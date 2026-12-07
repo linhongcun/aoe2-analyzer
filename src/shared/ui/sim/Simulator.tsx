@@ -42,7 +42,7 @@ export default function Simulator({
   const cmpRelic = S.cmp && S.cmp !== S.civ ? unitRelicBonus(S.cmp, u) : null;
   const effectiveCost = origin ? undefined : buildSimEffectiveCost(u, 'unit', S.civ, S.age, S.sel, S.costTechs, cur.bt);
   const costSlot = origin ? (
-    <p className="sim-form-cost-note" data-t="sim-form-cost-note">
+    <p className="sim-form-cost-note ds-subcard ds-row ds-text2-sm" data-t="sim-form-cost-note">
       <Icon name="info" className="ic" />
       <span>
         无独立训练造价 · 造价归属{origin.kind === 'dismount' ? '骑乘原单位' : '原单位'}「{origin.ownerZh}」（

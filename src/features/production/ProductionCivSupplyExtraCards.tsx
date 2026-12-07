@@ -31,7 +31,7 @@ interface ExtraCardProps {
 
 function CivFieldError({ id, children }: { id: string; children: string }) {
   return (
-    <p className="production-field-error supply-field-error" id={id}>
+    <p className="production-field-error supply-field-error ds-row" id={id}>
       <Icon name="triangle-alert" />
       <span>{children}</span>
     </p>
@@ -49,8 +49,8 @@ export function GeorgianChurchAuraCard({ ctx, config, supply, mode, patchCiv }: 
     patchCiv({ churchAura: next });
   };
   return (
-    <section className="supply-section supply-civ-section" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-      <div className="supply-section-head">
+    <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
+      <div className="supply-section-head ds-row-wrap-between">
         <h3 id="supply-civ-title">
           {churchBld ? <BuildingIcon b={churchBld} /> : <Icon name="church" />}
           <span>
@@ -61,7 +61,7 @@ export function GeorgianChurchAuraCard({ ctx, config, supply, mode, patchCiv }: 
           {aura.length > 0 ? `已覆盖 ${aura.length} 项 · ×${mulText}` : '未覆盖'}
         </span>
       </div>
-      <div className="supply-civ-actions">
+      <div className="supply-civ-actions ds-wrap">
         <button type="button" className="btn" onClick={() => patchCiv({ churchAura: [...LEDGER_RESOURCE_ORDER] })}>
           全选 4 项
         </button>
@@ -69,14 +69,14 @@ export function GeorgianChurchAuraCard({ ctx, config, supply, mode, patchCiv }: 
           清空覆盖
         </button>
       </div>
-      <div className="church-aura-grid" role="group" aria-label="强化教堂光环覆盖资源">
+      <div className="church-aura-grid ds-grid-2" role="group" aria-label="强化教堂光环覆盖资源">
         {LEDGER_RESOURCE_ORDER.map((res) => {
           const checked = aura.includes(res);
           return (
-            <label key={res} className={`church-aura-tile${checked ? ' is-checked' : ''}`}>
+            <label key={res} className={`ds-subcard ds-row church-aura-tile${checked ? ' is-checked' : ''}`}>
               <input type="checkbox" checked={checked} onChange={() => toggleRes(res)} />
               <StatIcon k={RK[res] ?? ''} t="" />
-              <span className="church-aura-tile-body">
+              <span className="church-aura-tile-body ds-stack-md">
                 <strong>{RES_ZH[res]}村民</strong>
                 <small>
                   {checked ? (
@@ -122,8 +122,8 @@ export function GurjaraMillCard({
   const cowFood = cs.gurjaraMill.livestock.cow.food;
 
   return (
-    <section className="supply-section supply-civ-section" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-      <div className="supply-section-head">
+    <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
+      <div className="supply-section-head ds-row-wrap-between">
         <h3 id="supply-civ-title">
           {millBld ? <BuildingIcon b={millBld} /> : <Icon name="info" />}
           <span>瞿折罗专属 · 磨坊驻扎牲畜</span>
@@ -132,7 +132,7 @@ export function GurjaraMillCard({
           {anyInvalid ? '待修正数量' : mill.totalCount > 0 ? `外供 +${num(mill.foodPerMin)} 食/分` : '未驻扎 · +0 食/分'}
         </span>
       </div>
-      <div className="supply-grid-2">
+      <div className="supply-grid-2 ds-grid-2">
         <div className="production-field">
           <label htmlFor="production-supply-mill-sheep">
             绵羊类（<span className="num nw">{sheepFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）
@@ -197,8 +197,8 @@ export function WeiTuntianCard({ ctx, config, supply, selected, fieldErrors, mod
   };
 
   return (
-    <section className="supply-section supply-civ-section" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-      <div className="supply-section-head">
+    <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
+      <div className="supply-section-head ds-row-wrap-between">
         <h3 id="supply-civ-title">
           {tech ? <TechIcon t={tech} /> : <Icon name="info" />}
           <span>魏专属 · 屯田（常规陆军产食）</span>
@@ -225,7 +225,7 @@ export function WeiTuntianCard({ ctx, config, supply, selected, fieldErrors, mod
         </span>
       </label>
       {checked && (
-        <div className="supply-grid-2">
+        <div className="supply-grid-2 ds-grid-2">
           <div className="production-field">
             <label htmlFor="production-supply-tuntian-soldiers">
               场上合资格陆军存量（<span className="num nw">0–{SUPPLY_TUNTIAN_MAX}</span>）
@@ -243,7 +243,7 @@ export function WeiTuntianCard({ ctx, config, supply, selected, fieldErrors, mod
             />
             {soldiersInvalid && <CivFieldError id="production-supply-tuntian-soldiers-error">{SUPPLY_COUNT_ERRORS.tuntianSoldiers}</CivFieldError>}
           </div>
-          <div className="supply-civ-note-box">
+          <div className="supply-civ-note-box ds-subcard">
             <strong>合资格与人口口径</strong>
             <p className="note">仅限步兵、弓手、骑兵等常规陆军（不含攻城武器、战船、僧侣、英雄与村民）。</p>
           </div>

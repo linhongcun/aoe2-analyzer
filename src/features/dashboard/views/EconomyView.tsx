@@ -22,7 +22,7 @@ function jumpTo(id: string) {
 
 function EconomyLoading() {
   return (
-    <div className="econ-loading" role="status" aria-live="polite" aria-busy="true">
+    <div className="econ-loading ds-grid" role="status" aria-live="polite" aria-busy="true">
       <span className="dash-skeleton-bar" />
       <span className="dash-skeleton-bar short" />
       <p>正在加载经济与爆兵数据…</p>
@@ -32,7 +32,7 @@ function EconomyLoading() {
 
 function EconomyFatalError({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="econ-fatal" role="alert">
+    <div className="econ-fatal ds-row-between" role="alert">
       <div>
         <h2><Icon name="triangle-alert" /> 数据加载失败</h2>
         <p>经济或施工数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>

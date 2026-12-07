@@ -12,11 +12,9 @@
   color: var(--color-link);
   font-size: var(--fs-sm);
   text-decoration: none;
-  box-sizing: border-box;
 }
-.community-tool-entry:hover {
-  background: var(--color-link-soft);
-}
+.community-tool-entry:hover { background: var(--color-link-soft); }
+
 /* 市场预算主推入口悬停用 surface-2，避免浅色 accent 叠 accent-soft 对比度不足（issue 1760）。 */
 .community-tool-entry.market-budget-primary {
   border-color: var(--color-accent);
@@ -29,6 +27,7 @@
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
+
 /* issue 1781：生产页分段槽式子导航底座，保留非子导航 .community-tool-entry:hover 蓝色语义 */
 nav.team-sections {
   display: flex;
@@ -40,7 +39,6 @@ nav.team-sections {
   background: var(--color-control);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-sizing: border-box;
 }
 .team-sections .community-tool-entry {
   background: transparent;
@@ -56,10 +54,9 @@ nav.team-sections {
   font-weight: 700;
   box-shadow: var(--shadow-1);
 }
+
 /* 中和全局 .community-tool-entry:hover(--color-link-soft)，防止触屏设备(hover: none)点按后产生粘滞蓝底或白底闪烁 */
-.team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover {
-  background: transparent;
-}
+.team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover { background: transparent; }
 @media (hover: hover) {
   .team-sections .community-tool-entry:not([aria-current='page']):not([aria-disabled='true']):hover {
     background: var(--color-surface-2);
@@ -72,14 +69,4 @@ nav.team-sections {
   border-color: var(--color-border);
   color: var(--color-muted);
   cursor: not-allowed;
-}
-.team-sections .community-tool-entry:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.community-tool-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
 }

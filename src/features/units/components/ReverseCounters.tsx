@@ -337,7 +337,7 @@ export function ReverseCounters({
       onKeyDown={onKeyDown}
       onClickCapture={captureNavigation}
     >
-      <div className="ud-reverse-heading">
+      <div className="ud-reverse-heading ds-row-wrap">
         <h2 id="unit-reverse-title" tabIndex={-1}>
           <Icon name="swords" /> 克制与被克制
         </h2>
@@ -354,7 +354,7 @@ export function ReverseCounters({
       />
       <button
         type="button"
-        className="ud-counter-details-toggle"
+        className="ud-counter-details-toggle ds-subcard ds-row-between"
         data-t="counter-details-toggle"
         aria-expanded={effectiveDetailsOpen}
         aria-controls="unit-counter-details"

@@ -216,8 +216,8 @@ export default function CivList() {
           count: `${__CATALOG_COUNTS__.bonuses} 条`,
         }}
         toolbar={
-          <div className="civ-toolbar">
-            <div className="civ-toolbar-main">
+          <div className="civ-toolbar ds-panel ds-stack-md">
+            <div className="civ-toolbar-main ds-row">
               <div className="civ-search">
                 <label className="civ-sr" htmlFor="q">
                   搜索文明
@@ -235,11 +235,11 @@ export default function CivList() {
                 <kbd aria-hidden="true">/</kbd>
               </div>
               <div className="civ-toolbar-primary">
-                <div className="civ-toolbar-actions">
+                <div className="civ-toolbar-actions ds-row">
                   <button
                     ref={toggleRef}
                     type="button"
-                    className="civ-filter-toggle"
+                    className="civ-filter-toggle ds-row"
                     aria-expanded={panel === 'filter'}
                     aria-controls="filter-panel"
                     onClick={() => (panel === 'filter' ? closePanel() : setPanel('filter'))}
@@ -257,22 +257,22 @@ export default function CivList() {
               </div>
             </div>
             {showResultsBar && (
-              <div className="civ-toolbar-results">
+              <div className="civ-toolbar-results ds-row-wrap">
                 <p className="civ-result-title">
                   文明{' '}
                   <span id="cnt" className="num nw">
                     {result.loading ? '加载中' : result.blocked ? '条件无效' : `${result.civs.length} / ${civs.length}`}
                   </span>
                 </p>
-                <span className="civ-scope">{result.loading ? '正在核对科技树可用性' : result.blocked ? '存在无效条件' : '条件已生效'}</span>
+                <span className="civ-scope ds-muted-sm">{result.loading ? '正在核对科技树可用性' : result.blocked ? '存在无效条件' : '条件已生效'}</span>
               </div>
             )}
           </div>
         }
       />
-      <div className="civ-summary" aria-label="当前生效条件">
+      <div className="civ-summary ds-row-wrap" aria-label="当前生效条件">
         {filters.q.trim() && (
-          <span className="civ-chip">
+          <span className="civ-chip ds-row">
             名称：{filters.q.trim()}
             <button type="button" aria-label={`移除名称 ${filters.q.trim()}`} onClick={() => changeFilters({ q: '' })}>
               移除
@@ -280,7 +280,7 @@ export default function CivList() {
           </span>
         )}
         {filters.ty && (
-          <span className="civ-chip">
+          <span className="civ-chip ds-row">
             类型：{typeLabel(filters.ty)}
             <button type="button" aria-label={`移除类型 ${typeLabel(filters.ty)}`} onClick={() => changeFilters({ ty: '' })}>
               移除
@@ -288,7 +288,7 @@ export default function CivList() {
           </span>
         )}
         {filters.dlc && (
-          <span className="civ-chip">
+          <span className="civ-chip ds-row">
             DLC：{DLCS[Number(filters.dlc)]?.zh}
             <button type="button" aria-label={`移除 DLC ${DLCS[Number(filters.dlc)]?.zh ?? ''}`} onClick={() => changeFilters({ dlc: '' })}>
               移除
@@ -333,7 +333,7 @@ export default function CivList() {
         </div>
       )}
       <div className="civ-layout">
-        <section className="civ-results" aria-label="文明结果">
+        <section className="civ-results ds-flex-1" aria-label="文明结果">
           {result.loading ? (
             <p className="note" data-testid="requirements-loading" role="status">
               正在核对科技树可用性，请稍候。
@@ -356,8 +356,8 @@ export default function CivList() {
           )}
           <p className="civ-hint">点击文明名称直达完整资料，点击「速览」在当前页查看定位、独特单位与加成。</p>
         </section>
-        <aside id="filter-panel" className="civ-panel" hidden={panel !== 'filter'} aria-label="筛选文明">
-          <div className="civ-panel-head">
+        <aside id="filter-panel" className="civ-panel ds-panel" hidden={panel !== 'filter'} aria-label="筛选文明">
+          <div className="civ-panel-head ds-row-between">
             <h2>筛选文明</h2>
             <button ref={filterCloseRef} type="button" onClick={closePanel}>
               收起
@@ -415,7 +415,7 @@ export default function CivList() {
                   const kind = requirementKindLabel(ref.kind);
                   const on = selected.has(token);
                   return (
-                    <label className="civ-option" key={token}>
+                    <label className="civ-option ds-row" key={token}>
                       <input type="checkbox" checked={on} aria-label={`${on ? '移除' : '添加'}${kind} ${entity.zh}`} onChange={() => toggleRequirement(ref)} />
                       <span>{entity.zh}</span>
                       <small>{kind}</small>
@@ -430,22 +430,22 @@ export default function CivList() {
           </div>
           <p className="civ-notice">按本项目现有科技树的可用性筛选，不自动补齐升级前置科技，也不代表实战强度。</p>
         </aside>
-        <aside id="civ-preview" className="civ-panel civ-preview" hidden={!detailOpen} aria-label="文明速览">
+        <aside id="civ-preview" className="civ-panel civ-preview ds-panel" hidden={!detailOpen} aria-label="文明速览">
           {detailOpen && detail && (
             <>
-              <div className="civ-panel-head">
+              <div className="civ-panel-head ds-row-between">
                 <h2>文明速览</h2>
                 <button ref={detailCloseRef} type="button" onClick={closePanel}>
                   关闭
                 </button>
               </div>
-              <div className="civ-preview-id">
+              <div className="civ-preview-id ds-row">
                 <span className="civ-preview-crest">
                   <CivIcon c={detail} alt="" />
                 </span>
                 <div>
                   <h3>{detail.zh}</h3>
-                  <small className="civ-en">{detail.en}</small>
+                  <small className="civ-en ds-muted-sm">{detail.en}</small>
                 </div>
               </div>
               <p className="civ-type">{detail.desc}</p>

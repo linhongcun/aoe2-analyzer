@@ -96,9 +96,9 @@ export default function Market() {
       )}
       {!decoded.errors.length && (
         <ToolGrid className="market-layout">
-          <div className="market-panel">
+          <div className="market-panel ds-panel">
             <div className="market-toolbar">
-              <div className="market-switch" role="group" aria-label="编辑方案">
+              <div className="market-switch ds-surface ds-wrap" role="group" aria-label="编辑方案">
                 {([0, 1] as const).map((index) => (
                   <button
                     type="button"
@@ -124,18 +124,18 @@ export default function Market() {
             <PlanEditor key={active} plan={config.plans[active]} update={updatePlan} name={active === 0 ? 'A' : 'B'} />
           </div>
           <div className="market-side">
-            <section className="market-panel" aria-labelledby="market-compare-title">
+            <section className="market-panel ds-panel" aria-labelledby="market-compare-title">
               <h2 id="market-compare-title" className="calc-dock-target" tabIndex={-1}>
                 方案对照
               </h2>
               <p className="note">分别使用每份方案的初始库存和行情，不共用交易历史；不同资源分别列账。</p>
-              <div className="market-comparison">
+              <div className="market-comparison ds-grid-2">
                 {results.map((result, index) => {
                   const statusTone = result.errors.length ? 'bad' : result.failure ? 'warn' : result.trades.length ? 'good' : null;
                   const statusLabel = statusTone === 'bad' ? '输入暂停' : statusTone === 'warn' ? '部分停止' : statusTone === 'good' ? '全部可执行' : null;
                   return (
                     <div
-                      className={`market-summary ${index === 0 ? 'is-plan-a' : 'is-plan-b'}${result.errors.length ? ' is-error' : ''}`}
+                      className={`ds-subcard market-summary ${index === 0 ? 'is-plan-a' : 'is-plan-b'}${result.errors.length ? ' is-error' : ''}`}
                       key={index}
                       data-testid={`market-summary-${index}`}
                     >
@@ -275,7 +275,7 @@ function PlanEditor({ plan, update, name }: { plan: MarketPlan; update: (plan: M
   return (
     <div data-testid={`market-editor-${name}`}>
       <h2>方案 {name} 的初始状态</h2>
-      <div className="market-settings">
+      <div className="market-settings ds-wrap">
         <div className="market-civ-field">
           <label htmlFor={`market-civ-${planKey}`}>文明</label>
           <CivPicker
@@ -287,7 +287,7 @@ function PlanEditor({ plan, update, name }: { plan: MarketPlan; update: (plan: M
             onChange={(civ) => update({ ...plan, civ, guilds: false, unique: false })}
           />
         </div>
-        <label className="market-check">
+        <label className="market-check ds-row">
           <input
             type="checkbox"
             checked={plan.guilds}
@@ -297,7 +297,7 @@ function PlanEditor({ plan, update, name }: { plan: MarketPlan; update: (plan: M
           已研究行会{!marketHasGuilds(plan.civ) && '（该文明无此科技）'}
         </label>
         {(unique || plan.unique) && (
-          <label className="market-check">
+          <label className="market-check ds-row">
             <input type="checkbox" checked={plan.unique} onChange={(event) => update({ ...plan, unique: event.target.checked })} />
             已研究{unique?.name ?? '费率特色科技（该文明不可用）'}
           </label>
@@ -305,7 +305,7 @@ function PlanEditor({ plan, update, name }: { plan: MarketPlan; update: (plan: M
       </div>
       <fieldset>
         <legend>初始库存</legend>
-        <div className="market-fields">
+        <div className="market-fields ds-grid-2">
           {STOCK_RESOURCES.map((resource) => {
             const error = hint(`market-error-${planKey}-stock-${resource.toLowerCase()}`, `${RES_ZH[resource]}初始库存须`);
             return (
@@ -334,7 +334,7 @@ function PlanEditor({ plan, update, name }: { plan: MarketPlan; update: (plan: M
           单位为「每 {MARKET_DATA.engine.lot} 资源对应的黄金」。初始食物 {MARKET_DATA.engine.initial.Food}、木材 {MARKET_DATA.engine.initial.Wood}、石料{' '}
           {MARKET_DATA.engine.initial.Stone}。这里输入不含手续费的基价，不能填游戏面板里的买价或卖价。
         </p>
-        <div className="market-fields">
+        <div className="market-fields ds-grid-2">
           {MARKET_RESOURCES.map((resource) => {
             const error = hint(`market-error-${planKey}-base-${resource.toLowerCase()}`, `${RES_ZH[resource]}手续费前基价须`);
             return (
@@ -378,13 +378,13 @@ function PlanEditor({ plan, update, name }: { plan: MarketPlan; update: (plan: M
         </button>
       </div>
       {!plan.orders.length && <p>暂无交易，可添加第一项操作。</p>}
-      <ol className="market-orders">
+      <ol className="market-orders ds-grid-2">
         {plan.orders.map((order, index) => {
           const lotsError = hint(`market-error-${planKey}-order-${index + 1}-lots`, `第 ${index + 1} 项数量须`);
           return (
             <li key={index} data-testid="market-order">
               <h3>第 {index + 1} 项操作</h3>
-              <div className="market-order-fields">
+              <div className="market-order-fields ds-grid-2">
                 <label>
                   方向
                   <select
@@ -426,7 +426,7 @@ function PlanEditor({ plan, update, name }: { plan: MarketPlan; update: (plan: M
                   {lotsError.hint}
                 </label>
               </div>
-              <div className="market-order-actions">
+              <div className="market-order-actions ds-wrap">
                 <button type="button" className="btn" aria-label={`上移第 ${index + 1} 项`} disabled={index === 0} onClick={() => moveOrder(index, -1)}>
                   <Icon name="arrow-up" />
                   上移

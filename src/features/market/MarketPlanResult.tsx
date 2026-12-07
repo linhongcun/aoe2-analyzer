@@ -12,7 +12,7 @@ export function MarketPlanResult({ result, name }: { result: MarketResult; name:
   const failure = result.failure,
     pageCount = Math.ceil(result.trades.length / PAGE_SIZE);
   return (
-    <section className="market-panel" aria-labelledby="market-result-title" data-testid="market-result">
+    <section className="market-panel ds-panel" aria-labelledby="market-result-title" data-testid="market-result">
       <h2 id="market-result-title">方案 {name} 的预算明细</h2>
       {failure && (
         <div role="alert" className="market-error" data-testid="market-failure">
@@ -36,7 +36,7 @@ export function MarketPlanResult({ result, name }: { result: MarketResult; name:
         ))}
       </dl>
       <h3>下一笔报价（估算）</h3>
-      <div className="market-quotes">
+      <div className="market-quotes ds-grid-2">
         {MARKET_RESOURCES.map((resource) => (
           <div key={resource}>
             <h4>{RES_ZH[resource]}</h4>
@@ -79,7 +79,7 @@ export function MarketPlanResult({ result, name }: { result: MarketResult; name:
                   </td>
                   <td data-label="黄金变化">{signed(trade.gold)}</td>
                   <td data-label="预计库存">
-                    <span className="market-inventory">
+                    <span className="market-inventory ds-wrap">
                       {STOCK_RESOURCES.map((resource) => (
                         <span key={resource}>
                           {RES_ZH[resource]} {number(trade.stock[resource])}
@@ -98,7 +98,7 @@ export function MarketPlanResult({ result, name }: { result: MarketResult; name:
             </tbody>
           </table>
           {pageCount > 1 && (
-            <nav className="market-pagination" aria-label="交易明细分页">
+            <nav className="market-pagination ds-row" aria-label="交易明细分页">
               <button className="btn" type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>
                 上一页
               </button>

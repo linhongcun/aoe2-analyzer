@@ -31,8 +31,8 @@ const RES_UNIT_LABEL: Readonly<Record<GatherRes, string>> = Object.freeze({
 function HybridWoodRowCard({ row, heavyPlowWoodPer1k }: { row: HybridFoodWoodRow; heavyPlowWoodPer1k: number }) {
   const savePct = heavyPlowWoodPer1k > 0 ? ((1 - row.woodPer1kFood / heavyPlowWoodPer1k) * 100).toFixed(1) : '0.0';
   return (
-    <article className={`econ-hybrid-wood-row${row.highlight ? ' highlight' : ''}`} data-hybrid-wood-key={row.key}>
-      <div className="econ-hybrid-wood-head">
+    <article className={`ds-surface-2 econ-hybrid-wood-row${row.highlight ? ' highlight' : ''}`} data-hybrid-wood-key={row.key}>
+      <div className="econ-hybrid-wood-head ds-wrap">
         <strong>{row.label}</strong>
         <span className={`econ-hybrid-wood-val ${row.highlight ? 'econ-good' : 'econ-accent'}`}>
           {row.altWoodPer1kFood !== undefined ? (
@@ -46,7 +46,7 @@ function HybridWoodRowCard({ row, heavyPlowWoodPer1k }: { row: HybridFoodWoodRow
           )}
         </span>
       </div>
-      <p className="econ-hybrid-wood-desc">
+      <p className="econ-hybrid-wood-desc ds-text2-xs">
         {row.key === 'heavy-plow' && (
           <>
             <Num>{fmtCompact(row.woodCost)} 木</Num> / <Num>{fmtCompact(row.foodAmount)} 食</Num> · 基准 <Num>1.00×</Num>，帝王常规下限对照。
@@ -121,7 +121,7 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
               const civ = civByEn(item.civ);
               return (
                 <div className="econ-pop-row" data-pop-civ={item.civ}>
-                  <span className="econ-civ-inline">
+                  <span className="econ-civ-inline ds-row-sm">
                     {civ && <CivIcon c={civ} />}
                     <strong>{item.civZh}</strong>
                     {item.villagerUnitPop < 1 && (
@@ -147,47 +147,47 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
           note="下列机制不改变单名村民人口，或依赖现役军队存量，分母与左侧村民榜不同，单独对照。"
         >
           <div className="econ-nonvil-list">
-            <article className="econ-nonvil-item">
-              <div className="econ-nonvil-head">
-                <span className="econ-civ-inline">
+            <article className="econ-nonvil-item ds-subcard ds-grid-sm">
+              <div className="econ-nonvil-head ds-row-wrap-between">
+                <span className="econ-civ-inline ds-row-sm">
                   {civByEn('Georgians') && <CivIcon c={civByEn('Georgians')!} />}
                   <strong>格鲁吉亚 · 教堂光环 vs 阿兹瑙里骑兵</strong>
                 </span>
-                <span className="econ-tag-pill">军队空间</span>
+                <span className="econ-tag-pill ds-pill">军队空间</span>
               </div>
               <p>
                 强化教堂 <Num>9 格</Num>光环使陆上村民采集 <Num>+{churchPct}%</Num>（如伐木 <Num>{fmt2(highlights.georgians.baseWoodPerMin)}</Num> 至 <Num>{fmt2(highlights.georgians.churchAuraWoodPerMin)} 木/分</Num>），但村民仍占 <Num>1.0 人口</Num>；阿兹瑙里骑兵 <Num>{fmtCompact(highlights.georgians.aznauriCavalryPop)} 人口</Num>仅作用于适用骑兵，省出军队上限。
               </p>
-              <div className="econ-actions">
+              <div className="econ-actions ds-wrap">
                 <Link to={highlights.georgians.href}>打开教堂光环复算</Link>
               </div>
             </article>
 
-            <article className="econ-nonvil-item">
-              <div className="econ-nonvil-head">
-                <span className="econ-civ-inline">
+            <article className="econ-nonvil-item ds-subcard ds-grid-sm">
+              <div className="econ-nonvil-head ds-row-wrap-between">
+                <span className="econ-civ-inline ds-row-sm">
                   {civByEn('Wei') && <CivIcon c={civByEn('Wei')!} />}
                   <strong>魏 · 屯田（现役陆军副产）</strong>
                 </span>
-                <span className="econ-tag-pill">军队副产</span>
+                <span className="econ-tag-pill ds-pill">军队副产</span>
               </div>
               <p>
                 按已有陆军存量产食，每 <Num>100 名</Num>陆军约产 <Num>{fmtCompact(highlights.weiTuntian.foodPer100SoldiersPerMin)} 食/分</Num>（每兵 <Num>{fmtCompact(highlights.weiTuntian.foodPerSoldierPerMin)} 食/分</Num>）；军队本身仍占总人口，不可等同于零人口食物源。
               </p>
             </article>
 
-            <article className="econ-nonvil-item highlight">
-              <div className="econ-nonvil-head">
-                <span className="econ-civ-inline">
+            <article className="econ-nonvil-item highlight ds-subcard ds-grid-sm">
+              <div className="econ-nonvil-head ds-row-wrap-between">
+                <span className="econ-civ-inline ds-row-sm">
                   {civByEn('Bengalis') && <CivIcon c={civByEn('Bengalis')!} />}
                   <strong>孟加拉 · 大乘佛教实景</strong>
                 </span>
-                <span className="econ-tag-pill good">经济省人口</span>
+                <span className="econ-tag-pill good ds-pill">经济省人口</span>
               </div>
               <p>
                 <Num>{highlights.bengalisShowcase.villagers} 名</Num>经济村民仅占 <Num>{fmtCompact(highlights.bengalisShowcase.effectivePop)} 人口</Num>，在 <Num>200 人口</Num>对局中直接多出 <Num>{fmtCompact(highlights.bengalisShowcase.savedPop)} 人口</Num>给前线部队。
               </p>
-              <div className="econ-actions">
+              <div className="econ-actions ds-wrap">
                 <Link to={highlights.bengalisShowcase.href}>打开 <Num>{highlights.bengalisShowcase.villagers} 民</Num>实景复算</Link>
               </div>
             </article>
@@ -196,7 +196,7 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
       </div>
 
       <EconomyCard icon={<Icon name="compass" />} title="混合图每千食木耗与深海鱼航距曲线">
-        <div className="econ-warning-note econ-hybrid-banner" role="note">
+        <div className="econ-warning-note econ-hybrid-banner ds-tone-warn ds-row" role="note">
           <Icon name="triangle-alert" />
           <p>
             估算边界：每千食木耗按造价与理论储量折算，未计建场与补场停工；普通养鱼场满额实收（数据 <Num>700</Num> vs 社区 <Num>710</Num>）与马来造价取整均待客户端实测，耗尽时长随航距与捕鱼科技变化，不作固定免补承诺。
@@ -204,26 +204,26 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
         </div>
 
         <div className="econ-hybrid-grid">
-          <div className="econ-hybrid-wood-list">
+          <div className="econ-hybrid-wood-list ds-grid-sm">
             {hybrid.woodCostRows.map((row) => (
               <HybridWoodRowCard key={row.key} row={row} heavyPlowWoodPer1k={heavyPlowWoodPer1k} />
             ))}
           </div>
 
           <div className="econ-hybrid-fish">
-            <div className="econ-hybrid-fish-head">
+            <div className="econ-hybrid-fish-head ds-wrap">
               <h4>深海鱼（帝王 · 钓线 + 刺网）</h4>
-              <span className="econ-hybrid-fish-unit">单位：<Num>食/船/分</Num></span>
+              <span className="econ-hybrid-fish-unit ds-muted-xs">单位：<Num>食/船/分</Num></span>
             </div>
-            <div className="econ-hybrid-fish-rows">
+            <div className="econ-hybrid-fish-rows ds-grid-sm">
               {hybrid.deepFishRows.map((row) => {
                 const civ = row.isGenericBaseline ? null : civByEn(row.civ);
                 const w1 = row.rates[0]?.foodPerMin ?? 0;
                 const barPct = Math.max(8, Math.round((w1 / hybrid.maxDeepFishRate) * 100));
                 return (
-                  <div key={row.civ} className="econ-hybrid-fish-row" data-deep-fish-civ={row.civ}>
-                    <div className="econ-hybrid-fish-top">
-                      <span className="econ-civ-inline econ-hybrid-fish-civ">
+                  <div key={row.civ} className="econ-hybrid-fish-row ds-surface-2" data-deep-fish-civ={row.civ}>
+                    <div className="econ-hybrid-fish-top ds-row">
+                      <span className="econ-civ-inline econ-hybrid-fish-civ ds-row-sm">
                         {civ && <CivIcon c={civ} />}
                         <strong>{row.civZh}</strong>
                       </span>
@@ -237,7 +237,7 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
                         const overtakesDanes = row.civ === 'Dravidians' && danesVal !== undefined && point.foodPerMin > danesVal;
                         return (
                           <div key={point.walk} className={`econ-fish-cell${overtakesDanes ? ' good' : ''}`}>
-                            <span className="econ-fish-walk"><Num>{point.walk} 格</Num></span>
+                            <span className="econ-fish-walk ds-muted-xs"><Num>{point.walk} 格</Num></span>
                             <strong className="num nw">{fmt2(point.foodPerMin)}</strong>
                           </div>
                         );
@@ -247,10 +247,10 @@ export default function EconomyPopHybridSection({ ctx }: { ctx: EconomyContext }
                 );
               })}
             </div>
-            <p className="econ-inline-note">
+            <p className="econ-inline-note ds-inset ds-text2-xs">
               单位：<Num>食/船/分</Num>。达罗毗荼渔船额外载重使长航距衰减最缓，<Num>5–7 格</Num>反超丹麦人。
             </p>
-            <div className="econ-actions">
+            <div className="econ-actions ds-wrap">
               <Link className="btn btn-secondary econ-row-btn" to={hybrid.productionHref}>
                 <span className="econ-btn-label">去持续生产按航距复算</span>
                 <Icon name="arrow-right" />

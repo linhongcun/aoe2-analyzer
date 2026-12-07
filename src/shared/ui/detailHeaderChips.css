@@ -1,5 +1,4 @@
 /* issue 1639：单位、建筑与科技详情页头资料芯片统一规格（严格限定 .ud-tags/.bd-tags/.td-tags，不触碰正文 #unit-obtain 与文明页头）。 */
-
 :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is([data-t='building-dlc'], [data-t='tech-release']) {
   display: inline-flex;
   align-items: center;
@@ -7,27 +6,11 @@
 
 /* 拆离 .tag[data-tech-release]：:is() 的 specificity 取其参数中最高者，类+属性选择器会把整条规则抬高，
    压过窄屏媒体查询里 a.ud-tag/a.bd-tag/a.td-tag 的 44px 触控高度；两类目标分开登记，互不抬升。 */
-:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(.ud-tag, .bd-tag, .td-tag) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  min-height: 32px;
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-tag);
-  color: var(--color-text-2);
-  font-size: 13px;
-  line-height: 1.2;
-  text-decoration: none;
-}
-
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(.ud-tag, .bd-tag, .td-tag),
 :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) .tag[data-tech-release] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  box-sizing: border-box;
   min-height: 32px;
   margin: 0;
   padding: 4px 10px;
@@ -38,12 +21,10 @@
   line-height: 1.2;
   text-decoration: none;
 }
-
 :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) .dlcb.big {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  box-sizing: border-box;
   min-height: 32px;
   margin: 0;
   padding: 4px 10px 4px 5px;
@@ -54,23 +35,17 @@
   font-size: 13px;
   line-height: 1.2;
 }
-
 :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) .dlcb.big .dlci {
   width: 22px;
   height: 22px;
   flex: 0 0 auto;
 }
-
-:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag) {
-  position: relative;
-}
-
+:is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag) { position: relative; }
 :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag):hover {
   background: var(--color-control);
   color: var(--color-text);
 }
-
-@media (min-width: 601px) {
+@media (min-width: 721px) {
   :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag)::after {
     content: '';
     position: absolute;
@@ -81,8 +56,7 @@
     transform: translateY(-50%);
   }
 }
-
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   :is(.ud, .bd, .td) :is(.ud-tags, .bd-tags, .td-tags) :is(a.ud-tag, a.bd-tag, a.td-tag) {
     min-height: 44px;
     min-width: 44px;

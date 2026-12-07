@@ -128,7 +128,7 @@ export function JumpToBuilding({ targets, status, onConfirm }: { targets: readon
             onClick={() => confirmAt(index)}
           >
             <span className="tjump-opt-name">{target.name}</span>
-            {target.kind ? <span className="tjump-opt-kind">{target.kind}</span> : null}
+            {target.kind ? <span className="tjump-opt-kind ds-muted-xs">{target.kind}</span> : null}
           </li>
         ))}
       </ul>

@@ -41,16 +41,16 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
     const scopeLabel = `${EVAL_AGE_SHORT_ZH[age]}海战`;
     body = (
       <>
-        <div className="dash-naval-leaders">
+        <div className="dash-naval-leaders ds-grid-2">
           {result.leaders.map((leader) => {
             const axis = NAVAL_AXES.find((item) => item.key === leader.axis)!;
             return (
-              <article key={leader.axis} className={`dash-leader-card${leader.unlocked ? '' : ' locked'}`}>
-                <span className="dash-leader-axis">{axis.zh}</span>
+              <article key={leader.axis} className={`ds-subcard ds-grid-sm dash-leader-card${leader.unlocked ? '' : ' locked'}`}>
+                <span className="dash-leader-axis ds-field-label">{axis.zh}</span>
                 {leader.unlocked ? (
                   <>
                     <strong className="num nw">{formatTenth(leader.score10)}</strong>
-                    <div className="dash-leader-civs">
+                    <div className="dash-leader-civs ds-wrap">
                       {leader.leaders.map((en) => <DashboardCivName key={en} en={en} />)}
                     </div>
                   </>
@@ -61,7 +61,7 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
             );
           })}
         </div>
-        <div className="dash-table-wrap">
+        <div className="dash-table-wrap ds-surface">
           <table className="dash-table dash-naval-table">
             <thead><tr><th>排名</th><th>文明</th><th>6 项均分</th><th>最高单项</th><th>缺线说明</th><th className="actions">核对</th></tr></thead>
             <tbody>

@@ -67,16 +67,16 @@ export function SandboxDuelOmissionsCard({ mode, result }: { readonly mode: 'ab'
   ];
 
   return (
-    <div className="sde-disclosures">
+    <div className="sde-disclosures ds-grid-sm">
       {entries.length > 0 && (
         <section className="sde-omissions" aria-labelledby="sde-omissions-title" data-testid="sde-omissions">
-          <h4 id="sde-omissions-title" className="sde-omissions-head">
+          <h4 id="sde-omissions-title" className="sde-omissions-head ds-row">
             <Icon name="triangle-alert" />
             <span>已剥离与有损省略明细（不写入 PK 参数）</span>
           </h4>
-          <ul className="sde-omissions-list">
+          <ul className="sde-omissions-list ds-list-reset">
             {entries.map((item) => (
-              <li key={item.key} className="sde-omission-row">
+              <li key={item.key} className="sde-omission-row ds-row-sm">
                 <span className="sde-omission-side nw">{item.sideTag}</span>
                 <span className="sde-omission-text">
                   <strong>{item.title}</strong>
@@ -107,7 +107,7 @@ export function SandboxDuelOmissionsCard({ mode, result }: { readonly mode: 'ab'
           </ul>
         </section>
       )}
-      <p className="sde-boundary-note" data-testid="sde-boundary-note">
+      <p className="sde-boundary-note ds-inset ds-row-sm ds-text2-xs" data-testid="sde-boundary-note">
         <Icon name="info" />
         <span>仅送入该时刻已成军的可战单位与已完成适用军科；高地、走位、建筑火力、治疗/招降与后续增援不在单位 PK 常规伤害模型内。</span>
       </p>

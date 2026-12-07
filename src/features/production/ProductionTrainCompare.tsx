@@ -223,7 +223,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
                 />
               </label>
               {invalidDraft && (
-                <p className="train-compare-field-error" id="train-compare-target-error">
+                <p className="train-compare-field-error ds-row" id="train-compare-target-error">
                   <Icon name="triangle-alert" />
                   <span>
                     目标数量须为 <span className="num nw">1–1000</span> 的整数。
@@ -238,7 +238,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
           <p className="note">
             {context.core.techById[315]?.zh}、{context.core.techById[493]?.zh}属于帝王时代科技，本城堡档不计入。
           </p>
-          <details className="train-compare-selection">
+          <details className="train-compare-selection ds-surface">
             <summary>
               选择文明（已选 <span className="num nw">{result.civs.length} 个</span>）
             </summary>
@@ -312,7 +312,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
                             <span className="num nw">{num(row.line.seconds)} 秒</span>
                           </td>
                           <td>
-                            <span className="train-compare-cost">
+                            <span className="train-compare-cost ds-wrap">
                               <CostView c={row.line.cost} />
                             </span>
                           </td>

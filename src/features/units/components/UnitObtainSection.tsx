@@ -62,13 +62,13 @@ export function UnitObtainSection({
     if (x.type !== 'UniqueUnit') return null;
     const names = uniqueCivs(x, tree).map((en) => civByEn(en)?.zh ?? en);
     if (!names.length || names.length > 3) return null;
-    return <span className="ud-node-meta">{names.join('、')}</span>;
+    return <span className="ud-node-meta ds-muted-sm">{names.join('、')}</span>;
   };
   return (
     <>
       <section className="ud-section" id="unit-obtain" aria-label="如何获得与升级">
         <h2>如何获得与升级</h2>
-        <p className="ud-obtain">
+        <p className="ud-obtain ds-row-wrap">
           {trainingBuilding}
           <span className="num nw">
             <Icon name="clock" />

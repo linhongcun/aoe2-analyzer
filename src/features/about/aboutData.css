@@ -2,17 +2,15 @@
 #about-data .ds-kicker { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; color: var(--color-accent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; }
 #about-data .ds-diamond { width: 6px; height: 6px; transform: rotate(45deg); background: var(--color-accent-graphic); }
 #about-data .page-heading { margin: 0 0 18px; font-family: var(--font-serif); font-size: var(--fs-h1); line-height: 1.18; }
-#about-data .about-summary,
-#about-data .about-card { margin: 0 0 18px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
+#about-data .about-summary, #about-data .about-card { margin: 0 0 18px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
 #about-data .about-summary { border-left: 3px solid var(--color-accent-border); }
 #about-data .about-summary p:first-child { margin-top: 0; }
 #about-data .about-summary p:last-child { margin-bottom: 0; }
 #about-data .about-card h2 { margin: 0 0 12px; font-family: var(--font-serif); font-size: var(--fs-h2); }
-#about-data .about-patch-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-#about-data .about-patch-list a { display: flex; align-items: center; gap: 4px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; }
+#about-data .about-patch-list { gap: 10px; }
+#about-data .about-patch-list a { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; }
 #about-data .about-actions .btn { min-height: 44px; padding: 0 16px; border-radius: var(--radius-md); text-decoration: none; }
 @media (max-width: 720px) {
   #about-data .about-patch-list { grid-template-columns: minmax(0, 1fr); }
-  #about-data .about-summary,
-  #about-data .about-card { padding: 14px; }
+  #about-data .about-summary, #about-data .about-card { padding: 14px; }
 }

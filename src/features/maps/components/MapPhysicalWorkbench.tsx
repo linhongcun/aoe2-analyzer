@@ -323,9 +323,9 @@ export default function MapPhysicalWorkbench({
   return (
     <section className="map-wb" aria-labelledby="map-wb-title" data-testid="map-physical-workbench">
       {/* 工作台头部与 3 枚口径微标 */}
-      <header className="map-wb-header">
-        <div className="map-wb-title-row">
-          <h4 id="map-wb-title" className="map-wb-title">
+      <header className="map-wb-header ds-stack-md">
+        <div className="map-wb-title-row ds-row-wrap-between">
+          <h4 id="map-wb-title" className="map-wb-title ds-row">
             <span className="ds-diamond" aria-hidden="true" />
             {headerCopy.title}
           </h4>
@@ -337,7 +337,7 @@ export default function MapPhysicalWorkbench({
           </span>
         </div>
         <p className="note map-wb-intro">{headerCopy.intro}</p>
-        <div className="map-wb-provenance-badges" data-testid="map-wb-provenance-badges">
+        <div className="map-wb-provenance-badges ds-wrap" data-testid="map-wb-provenance-badges">
           <span className={`map-wb-pill map-wb-pill-${datBadge.tone} nw`}>
             <Icon name={datBadge.icon} className="ic map-wb-pill-ic" />
             {datBadge.label} · DE 188329
@@ -370,7 +370,7 @@ export default function MapPhysicalWorkbench({
       {!ready && (core.error || trees.error) ? (
         <div className="map-wb-warn-box" role="alert">
           <p>游戏核心数据或科技树加载失败，暂无法计算物理空间与时间账。</p>
-          <button type="button" className="map-wb-action-btn" onClick={retryCoreTrees}>
+          <button type="button" className="map-wb-action-btn ds-surface" onClick={retryCoreTrees}>
             重试加载数据
           </button>
         </div>
@@ -428,7 +428,7 @@ export default function MapPhysicalWorkbench({
           />
 
           {/* 团战区 3：纯文本范围说明条（零链接、零时间账、零战术卡） */}
-          <div className="map-wb-notice-bar is-status map-wb-scope-note" data-testid="map-wb-team-scope-note">
+          <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-team-scope-note">
             <Icon name="info" className="ic map-wb-inline-ic" />
             <span>
               2v2–4v4 模式专注地图物理尺度、多人数拓扑、空间距离与资源分布检视；1v1 物理时间账、战术推演卡与开局规划联动请切回 1v1 模式或在独立沙盘模块查看。

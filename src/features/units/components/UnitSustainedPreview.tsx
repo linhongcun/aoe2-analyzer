@@ -12,30 +12,30 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
   if (preview.kind === 'loading') {
     return (
       <div className="usp-box usp-loading" data-t="unit-sustained-loading">
-        <div className="usp-head">
-          <h3 className="usp-title">
+        <div className="usp-head ds-wrap">
+          <h3 className="usp-title ds-title-sm">
             <span className="num nw">1 座</span>
             {preview.buildingName}不停出兵
           </h3>
         </div>
-        <p className="usp-loading-note">正在按科技树计算持续出兵村民…</p>
+        <p className="usp-loading-note ds-muted-xs">正在按科技树计算持续出兵村民…</p>
       </div>
     );
   }
 
   return (
     <div className="usp-box" data-t="unit-sustained-preview">
-      <div className="usp-head">
-        <h3 className="usp-title">
+      <div className="usp-head ds-wrap">
+        <h3 className="usp-title ds-title-sm">
           <span className="num nw">1 座</span>
           {preview.buildingName}不停出兵
         </h3>
-        <span className="usp-total" data-t="unit-sustained-total">
+        <span className="usp-total ds-field-label" data-t="unit-sustained-total">
           共 <strong className="num nw">{preview.total} 名村民</strong>
         </span>
       </div>
 
-      <div className="usp-tray">
+      <div className="usp-tray ds-surface-2">
         <div className="usp-res-list">
           {preview.resources.map((res) => (
             <span key={res.key} className="usp-res-item" data-t={`usp-res-${res.key.toLowerCase()}`}>
@@ -47,14 +47,14 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
           ))}
         </div>
         {preview.trainCount > 1 && (
-          <p className="usp-pair-note" data-t="usp-pair-note">
+          <p className="usp-pair-note ds-text2-xs" data-t="usp-pair-note">
             成对训练：每次 <span className="num nw">{preview.trainCount} 只</span>，持续约{' '}
             <span className="num nw">{formatProductionNumber(preview.perMinute)} 只/分钟</span>
           </p>
         )}
       </div>
 
-      <p className="usp-basis" data-t="usp-basis">
+      <p className="usp-basis ds-muted-xs" data-t="usp-basis">
         {preview.mode === 'civ' ? (
           <>
             {preview.civZh} · {preview.ageLabel}
@@ -67,7 +67,7 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
       </p>
 
       {preview.hasEcoWarnings && (
-        <p className="usp-warn" data-t="usp-warn">
+        <p className="usp-warn ds-row" data-t="usp-warn">
           <Icon name="info" />
           <span>部分经济机制未计入，详见持续生产。</span>
         </p>

@@ -160,19 +160,19 @@ export function SandboxMacroHorizonSection({
     const activeMin = Math.round(activeSec / 60);
     const otherKind = hasA ? sideBKind : sideAKind;
     return (
-      <section className="sbx-macro-section is-single-hint" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-single-hint">
-        <div className="sbx-macro-head">
+      <section className="sbx-macro-section is-single-hint ds-card ds-grid-2" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-single-hint">
+        <div className="sbx-macro-head ds-row-wrap">
           <Icon name="trending-up" />
           <h3 id="sbx-macro-title">中前期多 TC 纵深宏观对照</h3>
         </div>
-        <div className="sbx-macro-guide">
+        <div className="sbx-macro-guide ds-inset ds-row-wrap-between">
           <p>
             仅方案 {activeSide} 开启了纵深推演（至 <span className="num nw">{formatClockSec(activeSec)}</span>
             ），同步两侧观察终点后可查看宏观交叉曲线与三层账本对照。
             {otherKind === 'preset' ? ' 仅自由推演方案支持纵深延展，可先在基线 A 卡片将其转为自由推演基线。' : ''}
           </p>
           {otherKind === 'custom' && onSyncBothHorizon && (
-            <button type="button" className="sbx-btn is-accent" data-testid="sbx-macro-sync-both" onClick={() => onSyncBothHorizon(activeMin)}>
+            <button type="button" className="sbx-btn is-accent ds-surface ds-row-sm" data-testid="sbx-macro-sync-both" onClick={() => onSyncBothHorizon(activeMin)}>
               同步两侧至 <span className="num nw">{activeMin}:00</span>
             </button>
           )}
@@ -329,15 +329,15 @@ export function SandboxMacroHorizonSection({
   };
 
   return (
-    <section className="sbx-macro-section" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-section">
-      <header className="sbx-macro-head">
+    <section className="sbx-macro-section ds-card ds-grid-2" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-section">
+      <header className="sbx-macro-head ds-row-wrap">
         <Icon name="trending-up" />
         <h3 id="sbx-macro-title">中前期多 TC 纵深与宏观交叉对照</h3>
         <span className="sbx-macro-horizon-pill num nw">公共观察上限 {formatClockSec(commonHorizonSec)}</span>
       </header>
 
       {comparison.horizonMismatch && (
-        <div className="sbx-macro-mismatch" role="status" data-testid="sbx-macro-mismatch">
+        <div className="sbx-macro-mismatch ds-inset ds-row-wrap-between" role="status" data-testid="sbx-macro-mismatch">
           <Icon name="info" />
           <span>
             双侧观察终点不同（A 至 <span className="num nw">{formatClockSec(comparison.horizonMismatch.horizonA)}</span>，B 至{' '}
@@ -347,27 +347,27 @@ export function SandboxMacroHorizonSection({
         </div>
       )}
 
-      <div className="sbx-macro-crossovers" data-testid="sbx-macro-crossovers">
-        <article className="sbx-cross-card" data-testid="sbx-cross-gross" data-status={comparison.grossGathered.status}>
-          <div className="sbx-cross-head">
+      <div className="sbx-macro-crossovers ds-grid-2" data-testid="sbx-macro-crossovers">
+        <article className="sbx-cross-card ds-subcard ds-grid-sm" data-testid="sbx-cross-gross" data-status={comparison.grossGathered.status}>
+          <div className="sbx-cross-head ds-row-wrap-between">
             <span className="sbx-cross-label">累计毛采集首次反超</span>
             <span className={`sbx-cross-badge num nw is-${grossMeta.tone}`}>{grossMeta.badge}</span>
           </div>
-          <p className="sbx-cross-detail">{grossMeta.detail}</p>
+          <p className="sbx-cross-detail ds-text2-xs">{grossMeta.detail}</p>
           {comparison.grossGathered.status === 'crossed' && comparison.grossGathered.crossoverAtSec !== null && (
-            <button type="button" className="sbx-cross-jump" onClick={() => selectSec(comparison.grossGathered.crossoverAtSec!)}>
+            <button type="button" className="sbx-cross-jump ds-surface ds-inline-sm" onClick={() => selectSec(comparison.grossGathered.crossoverAtSec!)}>
               定位至反超时刻 <span className="num nw">{formatExactClockSec(comparison.grossGathered.crossoverAtSec)}</span>
             </button>
           )}
         </article>
-        <article className="sbx-cross-card" data-testid="sbx-cross-net" data-status={comparison.netEcoPayback.status}>
-          <div className="sbx-cross-head">
+        <article className="sbx-cross-card ds-subcard ds-grid-sm" data-testid="sbx-cross-net" data-status={comparison.netEcoPayback.status}>
+          <div className="sbx-cross-head ds-row-wrap-between">
             <span className="sbx-cross-label">扣除扩张投资净回本</span>
             <span className={`sbx-cross-badge num nw is-${netMeta.tone}`}>{netMeta.badge}</span>
           </div>
-          <p className="sbx-cross-detail">{netMeta.detail}</p>
+          <p className="sbx-cross-detail ds-text2-xs">{netMeta.detail}</p>
           {comparison.netEcoPayback.status === 'crossed' && comparison.netEcoPayback.crossoverAtSec !== null && (
-            <button type="button" className="sbx-cross-jump" onClick={() => selectSec(comparison.netEcoPayback.crossoverAtSec!)}>
+            <button type="button" className="sbx-cross-jump ds-surface ds-inline-sm" onClick={() => selectSec(comparison.netEcoPayback.crossoverAtSec!)}>
               定位至净回本时刻 <span className="num nw">{formatExactClockSec(comparison.netEcoPayback.crossoverAtSec)}</span>
             </button>
           )}
@@ -376,8 +376,8 @@ export function SandboxMacroHorizonSection({
 
       <SandboxMacroTrendSvg comparison={comparison} selectedSec={selectedSec} labelA={labelA} labelB={labelB} onSelectSec={selectSec} />
 
-      <div className="sbx-macro-timebar" data-testid="sbx-macro-timebar">
-        <div className="sbx-macro-timebar-presets" role="group" aria-label="快捷观察时刻">
+      <div className="sbx-macro-timebar ds-subcard ds-row-wrap" data-testid="sbx-macro-timebar">
+        <div className="sbx-macro-timebar-presets ds-wrap" role="group" aria-label="快捷观察时刻">
           {comparison.windowSecs.map((sec) => {
             const active = Math.abs(selectedSec - sec) <= 0.5;
             return (
@@ -396,7 +396,7 @@ export function SandboxMacroHorizonSection({
         </div>
 
         <label className="sbx-time-slider-wrap">
-          <span className="sbx-time-slider-lbl">
+          <span className="sbx-time-slider-lbl ds-text2-xs">
             当前时刻 <strong className="num nw">{formatExactClockSec(selectedSec)}</strong>
           </span>
           <input
@@ -411,7 +411,7 @@ export function SandboxMacroHorizonSection({
           />
         </label>
 
-        <div className="sbx-time-input-wrap">
+        <div className="sbx-time-input-wrap ds-row-sm">
           <input
             type="text"
             className="sbx-time-input num"
@@ -427,21 +427,21 @@ export function SandboxMacroHorizonSection({
               }
             }}
           />
-          <button type="button" className="sbx-time-apply" onClick={commitClockInput}>
+          <button type="button" className="sbx-time-apply ds-surface" onClick={commitClockInput}>
             跳转
           </button>
         </div>
 
-        <div className="sbx-slot-actions" data-slot="macro-timebar-actions">
+        <div className="sbx-slot-actions ds-row-wrap" data-slot="macro-timebar-actions">
           {slotContent}
         </div>
       </div>
 
-      <div className="sbx-macro-windows" aria-label="多窗口速览">
+      <div className="sbx-macro-windows ds-grid-2-sm" aria-label="多窗口速览">
         {windowCards.map((w) => {
           const active = Math.abs(selectedSec - w.sec) <= 0.5;
           return (
-            <button key={w.sec} type="button" className={`sbx-win-card${active ? ' is-on' : ''}`} aria-pressed={active} onClick={() => selectSec(w.sec)}>
+            <button key={w.sec} type="button" className={`ds-subcard sbx-win-card${active ? ' is-on' : ''}`} aria-pressed={active} onClick={() => selectSec(w.sec)}>
               <span className="sbx-win-time num nw">{formatClockSec(w.sec)}</span>
               <span className="sbx-win-line">
                 活民 <strong className="num nw">{w.a.villagers.alive}</strong> / <strong className="num nw">{w.b.villagers.alive}</strong>
@@ -484,13 +484,13 @@ export function SandboxMacroHorizonSection({
       </div>
 
       <div className="cbo-cmp-cards sbx-macro-cards" data-testid="sbx-macro-ledger-cards">
-        <article className="cbo-cmp-card">
-          <div className="cbo-cmp-card-head">
+        <article className="cbo-cmp-card ds-subcard ds-grid-sm">
+          <div className="cbo-cmp-card-head ds-row-wrap-between">
             <h4>
               同秒三层宏观账本（<span className="num nw">约 {formatExactClockSec(selectedSec)}</span>）
             </h4>
           </div>
-          <dl className="cbo-cmp-card-rows">
+          <dl className="cbo-cmp-card-rows ds-grid-sm">
             {ledgerRows.map((row) => (
               <div className="cbo-cmp-card-row" key={row.id}>
                 <dt>

@@ -71,9 +71,9 @@ export function UnitCoreLiveSummaryBar({ civZh, activeAge, selectedCount, dps, p
   const ageText = activeAge ? `${AGE_SHORT[activeAge] ?? activeAge}时代` : '';
 
   return (
-    <div className="ud-live-summary" data-t="unit-core-live-summary" aria-label="实时变化摘要">
-      <div className="ud-live-sum-head">
-        <span className="ud-live-sum-ctx">
+    <div className="ud-live-summary ds-surface ds-stack-md" data-t="unit-core-live-summary" aria-label="实时变化摘要">
+      <div className="ud-live-sum-head ds-row-between">
+        <span className="ud-live-sum-ctx ds-text2-xs">
           {preview && civZh ? (
             <>
               <strong>{civZh}</strong>
@@ -90,15 +90,15 @@ export function UnitCoreLiveSummaryBar({ civZh, activeAge, selectedCount, dps, p
             '目录基础'
           )}
         </span>
-        <button type="button" className="ud-live-sum-jump" data-t="unit-core-jump-radar" onClick={onJumpRadar}>
+        <button type="button" className="ud-live-sum-jump ds-surface ds-inline-sm ds-field-label" data-t="unit-core-jump-radar" onClick={onJumpRadar}>
           <Icon name="arrow-up" />
           <span>看雷达</span>
         </button>
       </div>
 
-      <div className="ud-live-sum-body">
+      <div className="ud-live-sum-body ds-stack-md ds-text2-xs">
         {dps.applicable ? (
-          <div className="ud-live-sum-item is-dps" data-t="unit-core-sum-dps">
+          <div className="ud-live-sum-item is-dps ds-inline-wrap" data-t="unit-core-sum-dps">
             <span className="ud-live-sum-lab">裸 DPS</span>
             {dps.delta ? (
               <>
@@ -116,7 +116,7 @@ export function UnitCoreLiveSummaryBar({ civZh, activeAge, selectedCount, dps, p
             )}
           </div>
         ) : (
-          <div className="ud-live-sum-item is-dps" data-t="unit-core-sum-dps">
+          <div className="ud-live-sum-item is-dps ds-inline-wrap" data-t="unit-core-sum-dps">
             <span className="ud-live-sum-lab">生命</span>
             <strong className="num nw">{preview ? preview.grid.hp.valueText : formatHp(baseStats.hp)}</strong>
             {baseStats.rng > 0 && (
@@ -134,9 +134,9 @@ export function UnitCoreLiveSummaryBar({ civZh, activeAge, selectedCount, dps, p
 
         {hasDiff ? (
           visibleChanged.length > 0 && (
-            <div className="ud-live-sum-stats" data-t="unit-core-sum-stats">
+            <div className="ud-live-sum-stats ds-row-wrap" data-t="unit-core-sum-stats">
               {visibleChanged.map((item) => (
-                <span className="ud-live-sum-item" key={item.key} data-sum-stat={item.key}>
+                <span className="ud-live-sum-item ds-inline-wrap" key={item.key} data-sum-stat={item.key}>
                   <span className="ud-live-sum-lab">{item.label}</span>
                   <span className="num nw ud-live-sum-base">{item.baseText}</span>
                   <Icon name="arrow-right" className="ic ud-delta-arrow" />

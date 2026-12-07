@@ -55,26 +55,26 @@ export function UnitCorePanel({
 
   const modePill =
     effectiveMode === 'custom' ? (
-      <span className="ud-core-mode-pill is-custom" data-t="unit-core-mode-pill">
+      <span className="ud-core-mode-pill is-custom ds-inline-sm ds-field-label" data-t="unit-core-mode-pill">
         自选配置 · 已选 <span className="num nw">{selectedCount} 项</span>
       </span>
     ) : effectiveMode === 'full-tech' ? (
-      <span className="ud-core-mode-pill" data-t="unit-core-mode-pill">
+      <span className="ud-core-mode-pill ds-inline-sm ds-field-label" data-t="unit-core-mode-pill">
         帝王满科技 · <span className="num nw">{preview?.sources.appliedTechs.length ?? fullTechIds.length} 项</span>
       </span>
     ) : effectiveMode === 'civ-bonus' && preview ? (
-      <span className="ud-core-mode-pill" data-t="unit-core-mode-pill">
+      <span className="ud-core-mode-pill ds-inline-sm ds-field-label" data-t="unit-core-mode-pill">
         {ageShort(preview.activeAge)} · <span className="num nw">0 科技</span>
       </span>
     ) : (
-      <span className="ud-core-mode-pill" data-t="unit-core-mode-pill">
+      <span className="ud-core-mode-pill ds-inline-sm ds-field-label" data-t="unit-core-mode-pill">
         目录基础值
       </span>
     );
 
   return (
     <div className="ud-stats">
-      <div className="ud-core-head">
+      <div className="ud-core-head ds-row-wrap-between">
         <div className="ud-core-title-group">
           <h2 id="unit-core-title" tabIndex={-1}>
             实时战力画像
@@ -140,7 +140,7 @@ export function UnitCorePanel({
         setCiv={setCiv}
       />
       {preview?.mode === 'full-tech' && preview.fullTechSummary && (
-        <div className="ud-core-subbar is-full" data-t="unit-core-full-bar">
+        <div className="ud-core-subbar is-full ds-subcard ds-row-wrap-between ds-text2-sm" data-t="unit-core-full-bar">
           <AgeImg age={4} className="ud-core-age-ico" />
           {preview.fullTechSummary.hasTechs ? (
             <span>
@@ -153,7 +153,7 @@ export function UnitCorePanel({
         </div>
       )}
 
-      <div className={invalidCombatProjection ? 'ud-portrait-body is-invalid' : 'ud-portrait-body'}>
+      <div className={invalidCombatProjection ? 'ud-portrait-body is-invalid ds-stack-md' : 'ud-portrait-body ds-stack-md'}>
         <CatalogStats
           u={u}
           base={base}

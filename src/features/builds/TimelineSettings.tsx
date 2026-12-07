@@ -36,9 +36,9 @@ export function TimelineSettings({
   return (
     <div className="tl-settings-economy">
       {showMapControls && mapEnv && onSelectMap && onSelectTier && (
-        <div className="tl-map-ctl">
+        <div className="tl-map-ctl ds-row-wrap">
           <label className="tl-ctl">
-            <span className="tl-ctl-label">地图环境</span>
+            <span className="tl-ctl-label ds-muted-xs">地图环境</span>
             <select aria-label="地图环境" value={mapEnv.mapId ?? ''} onChange={(e) => onSelectMap(e.target.value || null)}>
               <option value="">通用标准陆图</option>
               {MODELED_BUILD_MAPS.map((m) => (

@@ -249,18 +249,18 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
   const compactAges = narrow && (bounds?.availableAges.length ?? 0) > 3;
 
   return (
-    <section ref={sectionRef} className="bd-section ucr" id="building-civ-rank" aria-label="各文明满科技对照">
+    <section ref={sectionRef} className="bd-section ucr ds-card" id="building-civ-rank" aria-label="各文明满科技对照">
       <div className="ucr-head">
         <h2>各文明满科技对照</h2>
-        <p className="ucr-sub">
+        <p className="ucr-sub ds-muted-sm">
           每个文明按建筑科技模拟器的「满科技」自动计入本方常驻团队加成，并研究完本时代能研究的建筑科技与造价科技；只列客观数值，不给综合分。
         </p>
         {building.id === 50 && (
           <>
-            <p className="ucr-sub" data-t="bcr-food-copy">
+            <p className="ucr-sub ds-muted-sm" data-t="bcr-food-copy">
               满科技按所选时代和各文明的科技树计算，含本方常驻团队加成。
             </p>
-            <p className="ucr-sub" data-t="bcr-food-metric">
+            <p className="ucr-sub ds-muted-sm" data-t="bcr-food-metric">
               单块新田可采食物（模型值） · 从建田到耗尽，每块田的食物量。
             </p>
           </>
@@ -269,7 +269,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
 
       {!data || !ctx || !bounds ? (
         treesRes.error ? (
-          <div className="ucr-empty" role="alert">
+          <div className="ucr-empty ds-subcard ds-row" role="alert">
             <p>科技树资料暂时未能读取，请重试。</p>
             <button type="button" className="bd-btn bcr-retry" onClick={treesRes.retry}>
               <Icon name="rotate-ccw" />
@@ -281,8 +281,8 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
         )
       ) : (
         <>
-          <div className="ucr-toolbar">
-            <div className="ucr-toolbar-left">
+          <div className="ucr-toolbar ds-row-wrap">
+            <div className="ucr-toolbar-left ds-row-wrap">
               {bounds.availableAges.length > 1 ? (
                 <AgePicker
                   variant="inline"
@@ -303,7 +303,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
                   onChange={(v) => handleAgeChange(Number(v))}
                 />
               ) : (
-                <span className="ucr-age-static">{ageLabel}满科技</span>
+                <span className="ucr-age-static ds-pill ds-text2-sm">{ageLabel}满科技</span>
               )}
               {data.totalCivCount > COLLAPSE_LIMIT && (
                 <div className="ucr-search-wrap">
@@ -311,14 +311,14 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
                 </div>
               )}
             </div>
-            <p className="ucr-count">
+            <p className="ucr-count ds-muted-sm">
               {ageLabel}可建造 <span className="num nw">{data.rows.length}</span> / <span className="num nw">{data.totalCivCount}</span> 个文明
             </p>
           </div>
 
           {data.rows.length >= 2 && data.champions.length > 0 && (
-            <div className="ucr-champs" role="group" aria-label="各项第一">
-              <span className="ucr-champs-label">各项第一</span>
+            <div className="ucr-champs ds-row" role="group" aria-label="各项第一">
+              <span className="ucr-champs-label ds-field-label">各项第一</span>
               <div className="ucr-champs-list">
                 {data.champions.map((champ) => {
                   const active = effectiveSortCol === champ.col && effectiveSortDir === champ.bestDir;
@@ -330,7 +330,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
                     <button
                       key={champ.col}
                       type="button"
-                      className={active ? 'ucr-champ is-on' : 'ucr-champ'}
+                      className={active ? 'ucr-champ is-on ds-surface ds-inline-sm' : 'ucr-champ ds-surface ds-inline-sm'}
                       aria-pressed={active}
                       onClick={() => handleChampionClick(champ.col, champ.bestDir)}
                     >
@@ -355,16 +355,16 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
             </div>
           )}
 
-          {data.commonTags.length > 0 && <p className="ucr-common">全部文明都有：{data.commonTags.join('、')}</p>}
+          {data.commonTags.length > 0 && <p className="ucr-common ds-text2-xs">全部文明都有：{data.commonTags.join('、')}</p>}
 
           {data.category === 'A' && data.garrisonStatus === 'loading' && (
-            <p className="bcr-status" role="status" data-t="bcr-garrison-loading">
+            <p className="bcr-status ds-row-wrap ds-muted-xs" role="status" data-t="bcr-garrison-loading">
               <Icon name="clock" />
               <span>正在读取驻军资料，空驻箭和满驻箭稍后显示；其他列已可排序。</span>
             </p>
           )}
           {data.category === 'A' && data.garrisonStatus === 'error' && (
-            <div className="bcr-status" role="status" data-t="bcr-garrison-error">
+            <div className="bcr-status ds-row-wrap ds-muted-xs" role="status" data-t="bcr-garrison-error">
               <span>驻军资料没有读取成功，空驻箭和满驻箭暂显示「—」。</span>
               <button type="button" className="bd-btn bcr-retry" onClick={() => setGarrisonAttempt((n) => n + 1)}>
                 <Icon name="rotate-ccw" />
@@ -374,13 +374,13 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
           )}
 
           {narrow && (
-            <div className="ucr-mobile-sort">
-              <label htmlFor="bcr-sort-select" className="ucr-ms-label">
+            <div className="ucr-mobile-sort ds-row">
+              <label htmlFor="bcr-sort-select" className="ucr-ms-label ds-field-label">
                 排序
               </label>
               <select
                 id="bcr-sort-select"
-                className="ucr-ms-select"
+                className="ucr-ms-select ds-flex-1"
                 value={effectiveSortCol}
                 onChange={(e) => {
                   const next = e.target.value as BuildingRankSortCol;
@@ -400,7 +400,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
               </select>
               <button
                 type="button"
-                className="ucr-ms-dir"
+                className="ucr-ms-dir ds-surface ds-inline-sm ds-field-label"
                 onClick={() => {
                   setSortCol(effectiveSortCol);
                   setSortDir(effectiveSortDir === 'desc' ? 'asc' : 'desc');
@@ -413,7 +413,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
           )}
 
           {filtered.emptyMessage ? (
-            <div className="ucr-empty" data-t="bcr-empty">
+            <div className="ucr-empty ds-subcard ds-row" data-t="bcr-empty">
               <p>{filtered.emptyMessage}</p>
               <button type="button" className="bd-btn" onClick={() => setQuery('')}>
                 清除搜索
@@ -450,7 +450,7 @@ export function BuildingCivRank({ building, core, onStabilityChange }: BuildingC
             </>
           )}
 
-          <ul className="ucr-notes">
+          <ul className="ucr-notes ds-muted-xs">
             {data.category === 'A' && (
               <li>
                 空驻箭：没有驻军时每次射出的箭数；满驻箭：建筑数据规定的驻军箭矢上限（与「驻军预览」的「箭矢上限」同源；单文明具体驻军能否打满上限可在「驻军预览」核对）。

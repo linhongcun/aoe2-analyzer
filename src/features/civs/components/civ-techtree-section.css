@@ -7,150 +7,64 @@
   padding: 20px 24px 24px;
   scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 45px) + 12px);
 }
-
-.civ-techtree > .civ-tt-title {
-  grid-column: 1;
-}
-
-.civ-techtree > .civ-tt-head {
-  grid-column: 2;
-  justify-content: flex-end;
-}
-
-.civ-techtree > :not(.civ-tt-title):not(.civ-tt-head) {
-  grid-column: 1 / -1;
-}
-
+.civ-techtree > .civ-tt-title { grid-column: 1; }
+.civ-techtree > .civ-tt-head { grid-column: 2; justify-content: flex-end; }
+.civ-techtree > :not(.civ-tt-title):not(.civ-tt-head) { grid-column: 1 / -1; }
 .civ-tt-head {
-  display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px 24px;
-  flex-wrap: wrap;
   margin-bottom: 6px;
 }
-
-.civ-tt-title {
-  flex: 1 1 320px;
-  min-width: 0;
-}
-
-.civ-tt-title h2 {
-  margin-bottom: 0;
-}
-
+.civ-tt-title { flex: 1 1 320px; min-width: 0; }
+.civ-tt-title h2 { margin-bottom: 0; }
 .civ-tt-tools {
-  display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
   flex: 0 0 auto;
   min-width: 0;
 }
-
-.civ-tt-jump {
-  display: contents;
-}
-
-.civ-tt-tools .tjump-field {
-  padding-bottom: 0;
-}
-
-.civ-tt-tools .tjump-status {
-  bottom: auto;
-  top: calc(100% + 2px);
-}
-
-.civ-tt-tools .tjump-list {
-  top: calc(100% + 2px + 1.3em + 4px);
-}
-
-.civ-tt-tools .cp-trigger,
-.civ-tt-tools .tjump-btn {
-  min-height: 44px;
-}
-
-.civ-tt-cmp {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  min-width: 0;
-}
-
-.civ-tt-cmp .civpick {
-  min-width: 0;
-}
-
+.civ-tt-jump { display: contents; }
+.civ-tt-tools .tjump-field { padding-bottom: 0; }
+.civ-tt-tools .tjump-status { bottom: auto; top: calc(100% + 2px); }
+.civ-tt-tools .tjump-list { top: calc(100% + 2px + 1.3em + 4px); }
+.civ-tt-tools .cp-trigger, .civ-tt-tools .tjump-btn { min-height: 44px; }
+.civ-tt-cmp { gap: 0; min-width: 0; }
+.civ-tt-cmp .civpick { min-width: 0; }
 .civ-tt-cmp .cp-trigger .cp-lab {
   color: var(--civ-ink-3);
   font-size: 13px;
   margin-right: 6px;
 }
-
 .civ-tt-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 44px;
   height: 44px;
   margin-left: 4px;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm, 6px);
-  background: var(--color-surface);
   color: var(--civ-ink-2);
   cursor: pointer;
 }
-
-.civ-tt-clear svg {
-  width: 16px;
-  height: 16px;
-}
-
-.civ-tt-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-  flex-wrap: wrap;
-  margin: 10px 0 0;
-}
-
+.civ-tt-clear svg, .civ-tt-hint svg { width: 16px; height: 16px; }
+.civ-tt-meta { gap: 6px 16px; margin: 10px 0 0; }
 .civ-tt-meta .tleg {
   margin: 0;
   flex: 1 1 auto;
   font-size: 13px;
   color: var(--civ-ink-2);
 }
-
 .civ-tt-hint {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-size: 13px;
   color: var(--civ-ink-3);
   white-space: nowrap;
 }
-
-.civ-tt-hint svg {
-  width: 16px;
-  height: 16px;
-}
-
 .civ-tt-frame {
   position: relative;
   margin-top: 8px;
   min-width: 0;
 }
-
-.civ-techtree .tscroll {
-  margin: 0;
-}
-
-.civ-techtree .tscroll:focus-visible {
-  outline: 2px solid var(--civ-focus);
-  outline-offset: 2px;
-}
-
+.civ-techtree .tscroll { margin: 0; }
+.civ-techtree .tscroll:focus-visible { outline: 2px solid var(--civ-focus); outline-offset: 2px; }
 .civ-tt-frame::after {
   content: '';
   position: absolute;
@@ -163,63 +77,39 @@
   background: linear-gradient(90deg, transparent, var(--color-bg));
   z-index: 5;
 }
-
-.civ-tt-frame.is-end::after {
-  display: none;
-}
-
-.civ-techtree .tother {
-  margin: 10px 0 0;
-  max-width: none;
-}
-
+.civ-tt-frame.is-end::after { display: none; }
+.civ-techtree .tother { margin: 10px 0 0; max-width: none; }
 .civ-tt-diff h3 {
   margin: 14px 0 6px;
   font-size: 14px;
   font-weight: 600;
 }
-
 .civ-tt-skel {
   height: 468px;
   margin: 0;
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: var(--color-bg);
-  display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 8px;
   color: var(--civ-ink-3);
   font-size: 13px;
 }
-
 .civ-tt-retry {
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm, 6px);
-  background: var(--color-surface);
   color: var(--color-text);
   cursor: pointer;
 }
-
 .civ-continue {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 20px;
   padding-bottom: 20px;
   border-bottom: 1px solid var(--civ-line);
   font-size: 14px;
   color: var(--civ-ink-3);
 }
-
-.civ-continue-lab {
-  margin-right: 4px;
-}
-
+.civ-continue-lab { margin-right: 4px; }
 .civ-read .civ-continue a {
   display: inline-flex;
   align-items: center;
@@ -230,48 +120,14 @@
   color: var(--civ-ink);
   text-decoration: none;
 }
-
-.civ-read .civ-continue a:hover {
-  background: var(--civ-lift);
-}
-
+.civ-read .civ-continue a:hover { background: var(--civ-lift); }
 @media (max-width: 720px) {
-  .civ-techtree {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .civ-techtree > .civ-tt-head {
-    grid-column: 1;
-    justify-content: flex-start;
-  }
-
-  .civ-tt-tools {
-    width: 100%;
-  }
-
-  .civ-tt-tools > * {
-    flex: 1 1 calc(50% - 4px);
-    min-width: 0;
-  }
-
-  .civ-tt-tools .cp-trigger {
-    width: 100%;
-  }
-
-  .civ-tt-tools .tjump-field {
-    flex-basis: 100%;
-  }
-
-  .civ-tt-hint {
-    display: none;
-  }
+  .civ-techtree { grid-template-columns: minmax(0, 1fr); }
+  .civ-techtree > .civ-tt-head { grid-column: 1; justify-content: flex-start; }
+  .civ-tt-tools, .civ-tt-tools .cp-trigger { width: 100%; }
+  .civ-tt-tools > * { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .civ-tt-tools .tjump-field { flex-basis: 100%; }
+  .civ-tt-hint { display: none; }
 }
-
-.civ-read .civ-techtree a.tbld {
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.civ-read .civ-techtree a.tbld:hover .tbld-name {
-  text-decoration: underline;
-}
+.civ-read .civ-techtree a.tbld { color: var(--color-text); text-decoration: none; }
+.civ-read .civ-techtree a.tbld:hover .tbld-name { text-decoration: underline; }

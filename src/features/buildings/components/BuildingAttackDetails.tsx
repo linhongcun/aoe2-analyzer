@@ -25,7 +25,7 @@ export function BuildingAttackDetails({ atk, atks }: AttackData) {
               <dl className="bd-attack-base bd-stat" data-stat="atk">
                 {base.map(({ classId, amount }, index) => (
                   <div key={index}>
-                    <dt className="bd-stat-lab">{BASE_LABELS[classId]}</dt>
+                    <dt className="bd-stat-lab ds-row ds-muted-sm">{BASE_LABELS[classId]}</dt>
                     <dd className="bd-stat-val num nw">{amount}</dd>
                   </div>
                 ))}
@@ -33,7 +33,7 @@ export function BuildingAttackDetails({ atk, atks }: AttackData) {
             ) : (
               atk != null && (
                 <dl className="bd-attack-base bd-stat" data-stat="atk">
-                  <dt className="bd-stat-lab">面板基础攻击</dt>
+                  <dt className="bd-stat-lab ds-row ds-muted-sm">面板基础攻击</dt>
                   <dd className="bd-stat-val num nw">{atk}</dd>
                 </dl>
               )

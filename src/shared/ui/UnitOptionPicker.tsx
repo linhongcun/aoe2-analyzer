@@ -461,12 +461,12 @@ export function UnitOptionPicker({
                     >
                       <UnitAvatar pic={opt.pic} zh={opt.zh} size="md" />
                       <span className="uop-opt-body">
-                        <span className="uop-opt-main">
+                        <span className="uop-opt-main ds-row-wrap">
                           <span className="uop-opt-zh">{opt.zh}</span>
                           <UnitTierBadge tier={opt.tier} />
                           {opt.siteBadge && <span className="uop-site nw">{opt.siteBadge}</span>}
                         </span>
-                        {opt.optionMeta && <span className="uop-opt-sub">{opt.optionMeta}</span>}
+                        {opt.optionMeta && <span className="uop-opt-sub ds-muted-xs">{opt.optionMeta}</span>}
                       </span>
                       {sel && <Icon name="check" className="ic uop-check" />}
                     </div>
@@ -524,13 +524,13 @@ export function UnitOptionPicker({
       >
         <UnitAvatar pic={curPic} zh={curZh} invalid={isInvalid} unknown={isUnknown} />
         <span className="uop-trigger-body">
-          <span className="uop-trigger-line">
+          <span className="uop-trigger-line ds-row-wrap">
             <span className="uop-trigger-zh">{curZh}</span>
             <UnitTierBadge tier={curTier} />
             {curSiteBadge && <span className="uop-site nw">{curSiteBadge}</span>}
             {isUnavailable && <span className="uop-status-bad nw">{statusText}</span>}
           </span>
-          {showTriggerMeta && <span className="uop-trigger-meta">{curTriggerMeta}</span>}
+          {showTriggerMeta && <span className="uop-trigger-meta ds-muted-xs">{curTriggerMeta}</span>}
         </span>
         <Icon name="chevron-down" className="ic uop-chevron" />
       </button>

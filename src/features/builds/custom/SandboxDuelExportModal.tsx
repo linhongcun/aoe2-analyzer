@@ -114,11 +114,11 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
           if (e.target === e.currentTarget && document.querySelectorAll('.cp-panel, .uop-panel').length === 0) onClose(true);
         }}
       />
-      <div className="sde-layer">
-        <div ref={dialogRef} className="sde-dialog" role="dialog" aria-modal="true" aria-labelledby="sde-modal-title" data-testid="sde-modal">
-          <header className="sde-head">
+      <div className="sde-layer ds-center">
+        <div ref={dialogRef} className="sde-dialog ds-surface" role="dialog" aria-modal="true" aria-labelledby="sde-modal-title" data-testid="sde-modal">
+          <header className="sde-head ds-row-wrap-between">
             <div className="sde-head-titles">
-              <p className="sde-kicker">
+              <p className="sde-kicker ds-inline-sm ds-field-label">
                 <span>SANDBOX</span>
                 <Icon name="arrow-right" className="ic sde-arrow-ic" />
                 <span>COMBAT DUEL</span>
@@ -127,20 +127,20 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
                 送入单位 PK 验算
               </h2>
             </div>
-            <div className="sde-head-right">
+            <div className="sde-head-right ds-row">
               <span className={`sde-proto-pill nw ${protocolBadge.cls}`} data-testid="sde-proto-pill">
                 {protocolBadge.text}
               </span>
-              <button ref={closeBtnRef} type="button" className="sde-close-btn" aria-label="关闭导出预览" onClick={() => onClose(true)}>
+              <button ref={closeBtnRef} type="button" className="sde-close-btn ds-surface ds-center" aria-label="关闭导出预览" onClick={() => onClose(true)}>
                 <Icon name="x" />
               </button>
             </div>
           </header>
 
           <div className="sde-body">
-            <div className="sde-toolbar">
-              <div className="sde-time-row">
-                <label htmlFor="sde-time-input" className="sde-time-lbl">
+            <div className="sde-toolbar ds-grid-sm">
+              <div className="sde-time-row ds-row-wrap">
+                <label htmlFor="sde-time-input" className="sde-time-lbl ds-row-sm">
                   <Icon name="clock" />
                   <span>取值时刻</span>
                 </label>
@@ -153,11 +153,11 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
                   aria-describedby={st.timeError ? 'sde-time-err' : undefined}
                   onChange={(e) => st.handleTimeDraftChange(e.currentTarget.value)}
                 />
-                <span className="sde-time-cap">
+                <span className="sde-time-cap ds-text2-xs">
                   上限 <span className="num nw">{formatSandboxClock(st.maxSec)}</span>
                 </span>
                 {st.keyNodes.length > 0 && (
-                  <div className="sde-key-nodes" role="group" aria-label="快捷关键节点">
+                  <div className="sde-key-nodes ds-wrap" role="group" aria-label="快捷关键节点">
                     {st.keyNodes.map((node) => {
                       const active = !st.timeError && Math.abs(st.activeSec - node.atSec) <= 0.05;
                       const clock = formatSandboxClock(node.atSec);
@@ -165,7 +165,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
                         <button
                           key={node.id}
                           type="button"
-                          className={`sde-node-pill${active ? ' is-on' : ''}`}
+                          className={`ds-surface ds-inline-sm sde-node-pill${active ? ' is-on' : ''}`}
                           aria-pressed={active}
                           data-node-kind={node.kind}
                           onClick={() => st.commitSec(node.atSec, true)}
@@ -190,7 +190,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
               )}
 
               <div className="sde-scout-row">
-                <label className="sde-scout-toggle">
+                <label className="sde-scout-toggle ds-row">
                   <input
                     type="checkbox"
                     id="sde-include-scout"
@@ -205,14 +205,14 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
                   </span>
                 </label>
                 {st.scoutCtrl.noteZh && (
-                  <p id="sde-scout-note" className={`sde-scout-note is-${st.scoutCtrl.tone}`} data-testid="sde-scout-note">
+                  <p id="sde-scout-note" className={`ds-text2-xs sde-scout-note is-${st.scoutCtrl.tone}`} data-testid="sde-scout-note">
                     {st.scoutCtrl.noteZh}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="sde-sides-grid">
+            <div className="sde-sides-grid ds-grid-2">
               <SandboxDuelSideCard
                 side="a"
                 headingTag={mode === 'ab' ? '方案 A' : '我方方案'}
@@ -268,26 +268,26 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
             <SandboxDuelOmissionsCard mode={mode} result={st.exportResult} />
 
             {st.share.status && (
-              <p {...st.share.statusProps} className="sde-share-status" data-testid="sde-share-status">
+              <p {...st.share.statusProps} className="sde-share-status ds-title-sm" data-testid="sde-share-status">
                 {st.share.status}
               </p>
             )}
             {st.share.manualLink && (
-              <label className="sde-manual-copy">
+              <label className="sde-manual-copy ds-text2-xs">
                 <span>手动复制单位 PK 验算链接</span>
                 <textarea aria-label="手动复制单位 PK 验算链接" readOnly value={st.share.manualLink} rows={2} onFocus={(e) => e.currentTarget.select()} />
               </label>
             )}
           </div>
 
-          <footer className="sde-foot">
+          <footer className="sde-foot ds-row-wrap-between">
             {!st.canExport && (
-              <p id="sde-block-summary" className="sde-block-summary" data-testid="sde-block-summary">
+              <p id="sde-block-summary" className="sde-block-summary ds-row-sm" data-testid="sde-block-summary">
                 <Icon name="circle-alert" />
                 <span>{blockSummary}</span>
               </p>
             )}
-            <div className="sde-foot-actions">
+            <div className="sde-foot-actions ds-row-wrap">
               {st.canExport && st.exportResult.routePath ? (
                 <a className="sde-cta is-ready" data-testid="sde-go-duel" href={`#${st.exportResult.routePath}`} onClick={handleGoDuel}>
                   <Icon name="swords" />

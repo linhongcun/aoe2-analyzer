@@ -20,7 +20,7 @@ function missingSuffix(missing: readonly MissingCoreUnit[]) {
 
 function MissingInline({ missing }: { missing: readonly MissingCoreUnit[] }) {
   if (!missing.length) return null;
-  return <span className="tl-missing-inline">(缺{missing[0]!.zh})</span>;
+  return <span className="tl-missing-inline ds-tone-bad">(缺{missing[0]!.zh})</span>;
 }
 
 /** 时间线控制区：文明 → 开局 → 次级参数；另含城堡分支与不可执行深链提示。 */
@@ -66,7 +66,7 @@ export function TimelineControls({
   return (
     <>
       {isBranch && boom && knights && (
-        <div className="tl-branch">
+        <div className="tl-branch ds-row-wrap ds-muted-sm">
           <span>城堡后分支：</span>
           {bo.id === 'fast-castle-boom' ? (
             <b>暴经济</b>
@@ -89,8 +89,8 @@ export function TimelineControls({
       )}
 
       <div className="tl-params" data-t="tl-params">
-        <div className="tl-ctl-civ">
-          <span className="tl-ctl-label">文明</span>
+        <div className="tl-ctl-civ ds-surface ds-row">
+          <span className="tl-ctl-label ds-muted-xs">文明</span>
           <CivPicker
             id="tlciv"
             label="文明"
@@ -122,7 +122,7 @@ export function TimelineControls({
           )}
         </button>
         <label className="tl-ctl tl-ctl-bo tl-desk-only">
-          <span className="tl-ctl-label">开局</span>
+          <span className="tl-ctl-label ds-muted-xs">开局</span>
           <select value={bo.id} onChange={(e) => set('bo', e.target.value)}>
             {orders.map((order) => (
               <option key={order.id} value={order.id}>
@@ -133,9 +133,9 @@ export function TimelineControls({
           </select>
         </label>
         {mapEnv && onSelectMap && onSelectTier && (
-          <div className="tl-map-ctl tl-desk-only">
+          <div className="tl-map-ctl tl-desk-only ds-row-wrap">
             <label className="tl-ctl">
-              <span className="tl-ctl-label">地图环境</span>
+              <span className="tl-ctl-label ds-muted-xs">地图环境</span>
               <select aria-label="地图环境" value={mapEnv.mapId ?? ''} onChange={(e) => onSelectMap(e.target.value || null)}>
                 <option value="">通用标准陆图</option>
                 {MODELED_BUILD_MAPS.map((m) => (
@@ -184,7 +184,7 @@ export function TimelineControls({
       </div>
 
       {q.civ && currentMissing.length > 0 && (
-        <div className="tl-infeasible-warning" role="status" data-t="infeasible-warn">
+        <div className="tl-infeasible-warning ds-row" role="status" data-t="infeasible-warn">
           <Icon name="triangle-alert" />
           <div>
             <b>

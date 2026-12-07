@@ -20,7 +20,7 @@ export const UNIT_SOURCE_METRICS: Readonly<Record<RankMetricCol, string>> = {
 
 export function sourceMetricValue(col: RankMetricCol, value: number, estimated = false) {
   return (
-    <span className="ucr-source-value">
+    <span className="ucr-source-value ds-inline-sm">
       <span className="num nw">
         {formatRankMetric(col, value)}
         {col === 'rof' || col === 'bt' ? ' 秒' : ''}

@@ -520,25 +520,6 @@ export function civCssOnly(before, after) {
   }
 }
 
-function cardsCssOnly(before, after) {
-  try {
-    return [before, after].every((source) => {
-      if (typeof source !== 'string') return false;
-      const root = postcss.parse(source);
-      let scoped = true;
-      root.walkAtRules((rule) => {
-        if (!['media', 'supports'].includes(rule.name)) scoped = false;
-      });
-      root.walkRules((rule) => {
-        if (rule.selectors.some((selector) => !/^\.same-dlc-(?:civs|toggle)(?=$|\s|[.:#>\[])/.test(selector) || /[+~]/.test(selector))) scoped = false;
-      });
-      return scoped;
-    });
-  } catch {
-    return false;
-  }
-}
-
 /** A local Duel stylesheet cannot escape its page root or introduce global at-rules. */
 export function duelCssOnly(before, after) {
   const sources = [before, after].filter((source) => source !== null);
@@ -574,15 +555,9 @@ const ownedFeatureCss = new Map([
   ['src/features/civs/components/civ-browse.css', /^#list(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-background.css', /^\.civ-(?:detail-background|background-credit)(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-professional-view.css', /^\.civ-pro(?:-author)?(?=$|\s|[.:#>\[])/],
-  ['src/features/civs/components/civRelatedTools.css', /^\.civ-related-tools(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-regional-units.css', /^\.civ-regional-[a-z-]+(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-regional-buildings.css', /^\.civ-regional-buildings(?=$|\s|[.:#>\[])/],
-  ['src/features/civs/components/civOverview.css', /^(?:\.detail\s+)?\.civ-[a-z-]+(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-unique-buildings.css', /^\.civ-unique-buildings(?=$|\s|[.:#>\[])/],
-]);
-const ownedCssExactSelectors = new Map([
-  ['src/features/civs/components/civRelatedTools.css', ['#detail .dtabs:has(+ .civ-related-tools)']],
-  ['src/features/civs/components/civOverview.css', ['#detail .dmain > .insight-slot']],
 ]);
 
 export function featureCssOnly(path, before, after) {
@@ -602,7 +577,6 @@ export function featureCssOnly(path, before, after) {
         rules++;
         for (const raw of rule.selectors) {
           const selector = raw.trim();
-          if (ownedCssExactSelectors.get(path)?.includes(selector)) continue;
           if (!rootSelector.test(selector) || /[+~\\]/.test(selector)) scoped = false;
         }
       });
@@ -677,10 +651,6 @@ export function planChanges(changes) {
     } else if (cssFiles.has(path)) {
       if (civCssOnly(before, after)) features.add('civs');
       else full = true;
-    } else if (path === 'src/shared/styles/issue62-cards.css') {
-      if (cardsCssOnly(before, after)) {
-        features.add('civs');
-      } else full = true;
     } else if (path === 'src/domain/chargeAttack.ts') {
       // 蓄力攻击模型已下沉 domain；仍由 techs profile 的 romanCharge710 覆盖。
       features.add('techs');

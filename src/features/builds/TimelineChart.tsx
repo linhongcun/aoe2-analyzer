@@ -20,7 +20,7 @@ const ROWS: { key: RowKey; zh: string }[] = [
 export function TimelineSegmentList({ v, tl }: { v: TimelineView; tl?: BuildTimeline }) {
   const harassWindows = tl?.harassmentReport?.windows ?? [];
   return (
-    <ul className="tl-segment-list" aria-label="全部时间线分段">
+    <ul className="tl-segment-list ds-grid-sm" aria-label="全部时间线分段">
       {ROWS.filter((row) => row.key !== 'stone' || v.rows.stone.length > 0).flatMap((row) =>
         v.rows[row.key].map((segment, index) => (
           <li key={`${row.key}-${index}`}>

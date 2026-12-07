@@ -1,18 +1,10 @@
-.civ-detail-background {
-  position: relative;
-  isolation: isolate;
-}
-
+.civ-detail-background { position: relative; isolation: isolate; }
 .civ-background-credit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0 12px;
   margin: 16px 0 0;
   color: var(--civ-ink-3, var(--color-muted));
   font-size: 13px;
 }
-
 .civ-background-credit a {
   display: inline-flex;
   align-items: center;

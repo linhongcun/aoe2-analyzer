@@ -16,7 +16,7 @@ export function CivBackground({ civ, className = '', children }: { civ: string; 
 export function CivIllustrationCredit({ civ }: { civ: string }) {
   const background = civBackground(civ);
   return background ? (
-    <p className="civ-background-credit">
+    <p className="civ-background-credit ds-row-wrap">
       <a href={background.sourceUrl}>背景插画 · AoE2 Companion</a>
       <span>© Microsoft</span>
     </p>

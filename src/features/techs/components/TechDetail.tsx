@@ -99,7 +99,7 @@ export default function TechDetail() {
                 <Breadcrumbs current={tech.zh} />
                 <TreeSummaryReturn civ={contextCiv} kind="t" id={tech.id} />
                 {contextCiv && (
-                  <nav className="ctx-bar" aria-label="文明相关入口">
+                  <nav className="ctx-bar ds-surface ds-row-wrap" aria-label="文明相关入口">
                     <Link className="ctx-civ-link ulink" to={`/civ/${contextCiv.en}`}>
                       <CivIcon c={contextCiv} /> {contextCiv.zh}
                     </Link>
@@ -156,7 +156,7 @@ export default function TechDetail() {
             {popChanges && <TechPopulationChanges key={tech.id} view={popChanges} unitById={core.unitById} buildingById={core.buildingById} />}
             {entries.length > 0 && <TechAffects tech={tech} entries={entries} units={core.units} unitById={core.unitById} fam={core.fam} techs={core.techs} />}
             {tech.desc.trim() && (
-              <section className="td-section" id="tech-notes" aria-label={tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}>
+              <section className="td-section ds-panel" id="tech-notes" aria-label={tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}>
                 <h2>{tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}</h2>
                 <p className="desc">
                   <Linked text={tech.desc} nl />
@@ -177,7 +177,7 @@ export default function TechDetail() {
             {tech.id === 93 && <BallisticsBoundaryNote techs={core.techs} />}
             {ageTech !== null && <AgeBuildingRequirements techId={ageTech} buildings={core.buildings} />}
             {tech.id === 884 && <ChargeAttack710 />}
-            <section className="td-section" id="tech-civs" aria-label={civsTitle}>
+            <section className="td-section ds-panel" id="tech-civs" aria-label={civsTitle}>
               <CivAvailability
                 entityKey={`tech-${tech.id}`}
                 entityKind="tech"
@@ -188,7 +188,7 @@ export default function TechDetail() {
               />
             </section>
             {(previous || next.length > 0) && (
-              <section className="td-section td-links" id="tech-links" aria-label="目录关联">
+              <section className="td-section td-links ds-panel" id="tech-links" aria-label="目录关联">
                 <h2>目录关联</h2>
                 <p className="td-kicker">目录里记下的前后项。</p>
                 {previous && (

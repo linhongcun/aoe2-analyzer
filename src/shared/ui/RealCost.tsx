@@ -5,7 +5,6 @@ import { countForTime, fmtClock, realCostOf, type GatherRes } from '../../domain
 import { AGE_ZH, RES_ZH } from '../../domain/ratings';
 import { Icon } from './Icon';
 import { minus } from '../utils/minus';
-import '../styles/real-cost-layout.css';
 
 const ORDER: GatherRes[] = ['Food', 'Wood', 'Gold', 'Stone'];
 

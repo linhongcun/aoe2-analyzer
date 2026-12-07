@@ -96,17 +96,17 @@ export function SandboxAbBaselineCard({
         ];
 
   return (
-    <section className="sbx-panel is-side-a" aria-labelledby="sbx-side-a-title" data-testid="sbx-side-a">
-      <header className="sbx-panel-head">
+    <section className="sbx-panel is-side-a ds-card ds-grid" aria-labelledby="sbx-side-a-title" data-testid="sbx-side-a">
+      <header className="sbx-panel-head ds-row-wrap-between">
         <span className="sbx-side-tag is-a" id="sbx-side-a-title">
           基线 A · 已锁定
         </span>
-        <span className="sbx-basis-pill" data-testid="sbx-basis-a">
+        <span className="sbx-basis-pill ds-field-label" data-testid="sbx-basis-a">
           {basis.labelZh}
         </span>
       </header>
 
-      <dl className="sbx-summary-grid">
+      <dl className="sbx-summary-grid ds-grid-2">
         {rows.map((row) => (
           <div key={row.label} className={`sbx-summary-item${row.isWide ? ' is-wide' : ''}`}>
             <dt>{row.label}</dt>
@@ -116,7 +116,7 @@ export function SandboxAbBaselineCard({
       </dl>
 
       {missingUnits.length > 0 && (
-        <div className="sbx-missing-warn" role="status" data-testid="sbx-missing-unit-warn">
+        <div className="sbx-missing-warn ds-row ds-tone-bad" role="status" data-testid="sbx-missing-unit-warn">
           <Icon name="triangle-alert" />
           <span>
             {civZh(sideA.kind === 'preset' ? sideA.civ : sideA.draft.civ)}缺少核心兵种「
@@ -126,10 +126,10 @@ export function SandboxAbBaselineCard({
       )}
 
       {sideA.kind === 'preset' ? (
-        <div className="sbx-upgrade-box">
+        <div className="sbx-upgrade-box ds-grid-sm">
           {convertible ? (
             <>
-              <button type="button" className="sbx-btn is-primary sbx-full-btn" onClick={onConvertToCustom} data-testid="sbx-convert-custom">
+              <button type="button" className="sbx-btn is-primary sbx-full-btn ds-surface ds-row-sm" onClick={onConvertToCustom} data-testid="sbx-convert-custom">
                 <Icon name="filter" />
                 <span>转为自由推演基线（按目标重算）</span>
               </button>
@@ -137,7 +137,7 @@ export function SandboxAbBaselineCard({
             </>
           ) : (
             <>
-              <button type="button" className="sbx-btn sbx-full-btn" disabled data-testid="sbx-convert-custom-disabled">
+              <button type="button" className="sbx-btn sbx-full-btn ds-surface ds-row-sm" disabled data-testid="sbx-convert-custom-disabled">
                 <Icon name="filter" />
                 <span>转为自由推演基线（水图暂不支持）</span>
               </button>
@@ -148,9 +148,9 @@ export function SandboxAbBaselineCard({
           )}
         </div>
       ) : (
-        <div className="sbx-upgrade-box">
+        <div className="sbx-upgrade-box ds-grid-sm">
           {sideA.conversionCaveats && sideA.conversionCaveats.length > 0 && (
-            <div className="sbx-caveat-box" role="status" data-testid="sbx-conversion-caveats">
+            <div className="sbx-caveat-box ds-row" role="status" data-testid="sbx-conversion-caveats">
               <Icon name="info" />
               <div>
                 <strong>口径已切换为自由推演 · 引擎求解</strong>
@@ -160,26 +160,26 @@ export function SandboxAbBaselineCard({
               </div>
             </div>
           )}
-          <button type="button" className="sbx-btn sbx-full-btn" onClick={onDeepEditA} data-testid="sbx-deep-edit-a">
+          <button type="button" className="sbx-btn sbx-full-btn ds-surface ds-row-sm" onClick={onDeepEditA} data-testid="sbx-deep-edit-a">
             <Icon name="filter" />
             <span>去自由推演深度编辑 A</span>
           </button>
         </div>
       )}
 
-      <details className="sbx-source-fold">
+      <details className="sbx-source-fold ds-surface-2">
         <summary>
           <span>更换基线 A 方案来源（8 套预置 / 本地收藏）</span>
           <Icon name="chevron-down" />
         </summary>
-        <div className="sbx-source-body">
-          <p className="sbx-source-label">社区预置经典场景（8 套）</p>
-          <div className="sbx-source-grid">
+        <div className="sbx-source-body ds-grid">
+          <p className="sbx-source-label ds-field-label">社区预置经典场景（8 套）</p>
+          <div className="sbx-source-grid ds-wrap">
             {buildOrders.map((bo) => (
               <button
                 key={bo.id}
                 type="button"
-                className={`sbx-source-chip${sideA.kind === 'preset' && sideA.boId === bo.id ? ' is-on' : ''}`}
+                className={`ds-surface sbx-source-chip${sideA.kind === 'preset' && sideA.boId === bo.id ? ' is-on' : ''}`}
                 onClick={() => onPickPresetA(bo.id)}
               >
                 {bo.name.zh}
@@ -188,15 +188,15 @@ export function SandboxAbBaselineCard({
           </div>
           {savedItems.length > 0 && (
             <>
-              <p className="sbx-source-label">
+              <p className="sbx-source-label ds-field-label">
                 本地收藏方案（<span className="num nw">{savedItems.length} 套</span>）
               </p>
-              <div className="sbx-source-grid">
+              <div className="sbx-source-grid ds-wrap">
                 {savedItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
-                    className={`sbx-source-chip${sideA.kind === 'custom' && sideA.savedId === item.id ? ' is-on' : ''}`}
+                    className={`ds-surface sbx-source-chip${sideA.kind === 'custom' && sideA.savedId === item.id ? ' is-on' : ''}`}
                     onClick={() => onPickSavedA(item)}
                   >
                     {item.name}

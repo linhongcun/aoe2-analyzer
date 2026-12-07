@@ -51,7 +51,7 @@ export default function CivCatalogResults({
           <Link className="civ-card-link" to={detailPath(civ.en)} onClick={(event) => onOpenDetail(civ.en, event)}>
             <CivIcon c={civ} alt="" />
             <span className="civ-names">
-              <span className="civ-zh">{civ.zh}</span> <small className="civ-en">{civ.en}</small>
+              <span className="civ-zh">{civ.zh}</span> <small className="civ-en ds-muted-sm">{civ.en}</small>
             </span>
           </Link>
         );

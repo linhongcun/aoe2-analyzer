@@ -1,52 +1,16 @@
-/* 共享游戏时代选择器 AgePicker 样式（issue 1942）；零硬编码色值，全走 tokens.css 令牌 */
-
-/* —— 装饰性时代图标与中性/告警占位 —— */
+/* 共享游戏时代选择器 AgePicker 专用样式（通用弹层与抽屉骨架见 src/shared/styles/picker-base.css） */
 .agep-ico {
   display: inline-block;
   object-fit: contain;
   flex-shrink: 0;
   pointer-events: none;
 }
-
-.agep-ico.is-trigger {
-  width: 20px;
-  height: 20px;
-}
-
-.agep-ico.is-option {
-  width: 22px;
-  height: 22px;
-}
-
-.agep-ico.is-inline {
-  width: 18px;
-  height: 18px;
-}
-
-.agep-ico.is-compact {
-  width: 16px;
-  height: 16px;
-}
-
-.cp-noico.agep-noico {
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  border: 1px dashed var(--color-border);
-  border-radius: 50%;
-  flex-shrink: 0;
-  box-sizing: border-box;
-}
-
-.cp-noico.agep-noico.is-option {
-  width: 22px;
-  height: 22px;
-}
-
+.agep-ico.is-trigger, .cp-noico.agep-noico { width: 20px; height: 20px; }
+.agep-ico.is-option, .cp-noico.agep-noico.is-option { width: 22px; height: 22px; }
+.agep-ico.is-inline { width: 18px; height: 18px; }
+.agep-ico.is-compact { width: 16px; height: 16px; }
+.cp-noico.agep-noico { flex-shrink: 0; }
 .agep-warn-ico {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 20px;
   height: 20px;
   border-radius: var(--radius-sm);
@@ -54,85 +18,32 @@
   background: var(--color-surface);
   color: var(--color-bad);
   flex-shrink: 0;
-  box-sizing: border-box;
 }
-
-.agep-warn-ico .ic {
-  width: 13px;
-  height: 13px;
-}
-
-/* —— Popover 触发器 —— */
-.civpick.agep-pick {
-  display: block;
-  width: 100%;
-  min-width: 0;
-}
-
+.agep-warn-ico .ic { width: 13px; height: 13px; }
 .civpick.agep-pick.is-auto {
   display: inline-flex;
   width: auto;
   max-width: 100%;
 }
-
 .cp-trigger.agep-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  gap: var(--space-2);
-  padding: 6px var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-control);
-  color: var(--color-text);
   font-size: var(--fs-sm);
   font-weight: 500;
   line-height: 1.35;
-  text-align: left;
-  box-sizing: border-box;
-  cursor: pointer;
 }
-
-.civpick.agep-pick.is-auto .cp-trigger.agep-trigger {
-  width: auto;
-  min-width: 136px;
-}
-
-.cp-trigger.agep-trigger:not(:disabled):hover,
-.cp-trigger.agep-trigger[aria-expanded='true'] {
-  border-color: var(--color-accent);
-}
-
+.civpick.agep-pick.is-auto .cp-trigger.agep-trigger { width: auto; min-width: 136px; }
 .cp-trigger.agep-trigger:disabled {
   background: var(--color-surface-2);
   color: var(--color-muted);
   opacity: 0.72;
-  cursor: not-allowed;
 }
-
-.cp-trigger.agep-trigger[aria-invalid='true'] {
-  border-color: var(--color-bad);
-  background: var(--color-bad-soft);
-  color: var(--color-bad);
-}
-
-.cp-trigger.agep-trigger:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  box-shadow: var(--focus-ring);
-}
-
-.agep-trigger-text {
+.cp-trigger.agep-trigger[aria-invalid='true'], .cp-trigger.agep-trigger[aria-invalid='true'] .agep-chevron { color: var(--color-bad); }
+.agep-trigger-text, .agep-opt-label {
   flex: 1 1 auto;
   min-width: 0;
-  font-weight: 600;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-
+.agep-trigger-text { font-weight: 600; }
 .agep-chevron {
   margin-left: auto;
   width: 16px;
@@ -141,310 +52,35 @@
   color: var(--color-muted);
   transition: transform 0.14s ease;
 }
-
-.cp-trigger.agep-trigger[aria-expanded='true'] .agep-chevron {
-  transform: rotate(180deg);
-}
-
-.cp-trigger.agep-trigger[aria-invalid='true'] .agep-chevron {
-  color: var(--color-bad);
-}
-
-/* —— Popover 弹层容器 —— */
-.cp-panel.agep-panel {
-  width: 260px;
-  max-width: calc(100vw - 32px);
-  border-color: var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  overflow: hidden;
-  box-sizing: border-box;
-  box-shadow: var(--shadow-3);
-}
-
-.agep-panel *,
-.agep-panel *::before,
-.agep-panel *::after {
-  box-sizing: border-box;
-}
-
-.agep-sheet-bar {
-  display: none;
-}
-
-.agep-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface);
-}
-
-.agep-head-title {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--color-text);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.agep-panel .cp-x.agep-desktop-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-muted);
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.agep-panel .cp-x.agep-desktop-close:hover {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
-
-.agep-panel button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-
-/* —— Popover 选项列表 —— */
-.agep-list {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  gap: 3px;
-  padding: var(--space-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.agep-list:focus {
-  outline: none;
-}
-
+.cp-trigger.agep-trigger[aria-expanded='true'] .agep-chevron { transform: rotate(180deg); }
 .agep-panel .cp-opt.agep-opt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  padding: 6px var(--space-2);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
   font-size: var(--fs-sm);
   font-weight: 500;
   line-height: 1.35;
-  cursor: pointer;
 }
-
-.agep-opt-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .agep-dis-meta {
-  display: inline-flex;
-  align-items: center;
   gap: 4px;
   margin-left: auto;
   flex-shrink: 0;
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
 }
-
 .agep-ban {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
 }
-
-.agep-check {
-  margin-left: auto;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.agep-dis-meta + .agep-check {
-  margin-left: 4px;
-}
-
-/* 已选态：淡琥珀洗底 + 正文字色 + 3px 左竖条 + 对勾 */
-.agep-panel .cp-opt.agep-opt.sel {
-  background: var(--color-accent-soft);
-  color: var(--color-text);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--color-accent);
-}
-
-.agep-panel .cp-opt.agep-opt.sel .agep-check {
-  color: var(--color-accent);
-}
-
-/* 聚焦 / 悬停态：实心强调底 + 反色字 + 外置焦点框 */
-.agep-panel .cp-opt.agep-opt.act,
-.agep-panel .cp-opt.agep-opt:not(.dis):hover {
-  background: var(--color-accent);
+.agep-dis-meta + .agep-check { margin-left: 4px; }
+.agep-panel .cp-opt.agep-opt.act .agep-check, .agep-panel .cp-opt.agep-opt:not(.dis):hover .agep-check {
   color: var(--color-on-accent);
 }
-
-.agep-panel .cp-opt.agep-opt.act {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-
-.agep-panel .cp-opt.agep-opt.sel.act,
-.agep-panel .cp-opt.agep-opt.sel:not(.dis):hover {
-  box-shadow: inset 3px 0 0 var(--color-on-accent);
-}
-
-.agep-panel .cp-opt.agep-opt.act .agep-check,
-.agep-panel .cp-opt.agep-opt:not(.dis):hover .agep-check {
-  color: var(--color-on-accent);
-}
-
-.agep-panel .cp-opt.agep-opt.act .agep-noico,
-.agep-panel .cp-opt.agep-opt:not(.dis):hover .agep-noico {
+.agep-panel .cp-opt.agep-opt.act .agep-noico, .agep-panel .cp-opt.agep-opt:not(.dis):hover .agep-noico {
   border-color: var(--color-on-accent);
 }
-
-/* 单选项禁用态 */
-.agep-panel .cp-opt.agep-opt.dis {
-  color: var(--color-muted);
-  cursor: not-allowed;
-}
-
-.agep-panel .cp-opt.agep-opt.dis .agep-ico {
-  filter: grayscale(1);
-  opacity: 0.55;
-}
-
-.agep-panel .cp-opt.agep-opt.dis:hover {
-  background: transparent;
-  color: var(--color-muted);
-}
-
-.agep-panel .cp-opt.agep-opt.sel.dis:hover {
-  background: var(--color-accent-soft);
-  color: var(--color-muted);
-}
-
-/* 桌面底栏 */
-.agep-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 6px var(--space-3);
-  border-top: 1px solid var(--color-line);
-  background: var(--color-surface-2);
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-}
-
-.agep-foot-keys {
-  white-space: nowrap;
-}
-
-/* —— 移动端底部抽屉（<= 899px） —— */
-@media (max-width: 899px) {
-  .cp-mask.agep-mask {
-    background: var(--color-scrim);
-  }
-
-  .cp-panel.agep-panel {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    max-width: none;
-    height: auto;
-    max-height: 78vh;
-    max-height: min(78dvh, calc(100dvh - 48px));
-    padding-bottom: env(safe-area-inset-bottom);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    border-bottom: none;
-  }
-
-  .agep-head,
-  .agep-foot {
-    display: none;
-  }
-
-  .agep-sheet-bar {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 8px var(--space-3) 0;
-    border-bottom: 1px solid var(--color-line);
-    background: var(--color-surface);
-  }
-
-  .agep-grip {
-    width: 40px;
-    height: 4px;
-    border-radius: var(--radius-pill);
-    background: var(--color-grip);
-  }
-
-  .agep-sheet-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: 44px;
-    margin-top: 4px;
-  }
-
-  .agep-sheet-title {
-    font-size: var(--fs-body);
-    font-weight: 700;
-    color: var(--color-text);
-  }
-
-  .agep-sheet-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-2);
-    cursor: pointer;
-  }
-
-  .agep-panel .cp-opt.agep-opt {
-    min-height: 52px;
-    padding: var(--space-2) var(--space-3);
-  }
-}
+.agep-panel .cp-opt.agep-opt.dis .agep-ico { filter: grayscale(1); opacity: 0.55; }
+.agep-panel .cp-opt.agep-opt.dis:hover { background: transparent; color: var(--color-muted); }
+.agep-panel .cp-opt.agep-opt.sel.dis:hover { background: var(--color-accent-soft); color: var(--color-muted); }
 
 /* —— Inline 平铺单选（chips / segmented / grid） —— */
-.agep-inline {
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-.agep-inline *,
-.agep-inline *::before,
-.agep-inline *::after {
-  box-sizing: border-box;
-}
-
+.agep-inline { min-width: 0; }
 .agep-radio {
   display: inline-flex;
   align-items: center;
@@ -457,61 +93,36 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text-2);
-  font: inherit;
   font-size: var(--fs-sm);
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
-  cursor: pointer;
 }
-
-.agep-radio:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.agep-radio:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.agep-radio-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-/* 1. chips（胶囊栏） */
+.agep-radio:disabled { opacity: 0.55; cursor: not-allowed; }
+.agep-radio-label { gap: 4px; min-width: 0; }
 .agep-inline.is-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-
 .agep-inline.is-chips.is-compact .agep-radio {
   padding: 6px 10px;
   gap: 5px;
   font-size: var(--fs-xs);
 }
-
-.agep-inline.is-chips .agep-radio:not(:disabled):not(.is-on):hover {
+.agep-inline:is(.is-chips, .is-grid) .agep-radio:not(:disabled):not(.is-on):hover {
   border-color: var(--color-accent-border);
   background: var(--color-surface-2);
   color: var(--color-text);
 }
-
-.agep-inline.is-chips .agep-radio.is-on,
-.agep-inline.is-chips .agep-radio.is-on:hover {
+.agep-inline:is(.is-chips, .is-grid) .agep-radio.is-on, .agep-inline:is(.is-chips, .is-grid) .agep-radio.is-on:hover {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
   color: var(--color-text);
   font-weight: 700;
   box-shadow: inset 0 -2px 0 var(--color-accent);
 }
-
-/* 2. segmented（分段轨道） */
 .agep-inline.is-segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -523,82 +134,44 @@
   background: var(--color-surface-2);
   max-width: 100%;
 }
-
 .agep-inline.is-segmented .agep-radio {
-  min-height: 44px;
   padding: 6px 10px;
   border-color: transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-2);
 }
-
 .agep-inline.is-segmented.is-compact .agep-radio {
   padding: 4px 8px;
   gap: 4px;
   font-size: var(--fs-xs);
 }
-
-.agep-inline.is-segmented .agep-radio:not(:disabled):not(.is-on):hover {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.agep-inline.is-segmented .agep-radio.is-on,
-.agep-inline.is-segmented .agep-radio.is-on:hover {
+.agep-inline.is-segmented .agep-radio:not(:disabled):not(.is-on):hover { background: var(--color-surface); color: var(--color-text); }
+.agep-inline.is-segmented .agep-radio.is-on, .agep-inline.is-segmented .agep-radio.is-on:hover {
   background: var(--color-surface);
   border-color: var(--color-accent-border);
   color: var(--color-accent);
   font-weight: 700;
   box-shadow: inset 0 -2px 0 var(--color-accent);
 }
-
-/* 3. grid（等列格，攻城攻方 2 列 / 目标建筑 4 列） */
 .agep-inline.is-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
 }
-
-.agep-inline.is-grid.is-cols-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
+.agep-inline.is-grid.is-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .agep-inline.is-grid .agep-radio {
   width: 100%;
   min-width: 0;
   padding: 6px 8px;
 }
-
 .agep-inline.is-grid.is-compact .agep-radio {
   gap: 4px;
-  padding: 6px 6px;
+  padding: 6px;
   font-size: var(--fs-xs);
 }
-
-.agep-inline.is-grid .agep-radio:not(:disabled):not(.is-on):hover {
-  border-color: var(--color-accent-border);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
-
-.agep-inline.is-grid .agep-radio.is-on,
-.agep-inline.is-grid .agep-radio.is-on:hover {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  color: var(--color-text);
-  font-weight: 700;
-  box-shadow: inset 0 -2px 0 var(--color-accent);
-}
-
-@media (max-width: 420px) {
-  .agep-inline.is-grid.is-compact {
-    gap: 3px;
-  }
-
-  .agep-inline.is-grid.is-compact .agep-radio {
-    padding: 0 4px;
-    gap: 3px;
-  }
+@media (max-width: 480px) {
+  .agep-inline.is-grid.is-compact { gap: 3px; }
+  .agep-inline.is-grid.is-compact .agep-radio { padding: 0 4px; gap: 3px; }
 }

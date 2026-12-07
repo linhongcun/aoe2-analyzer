@@ -40,7 +40,7 @@ export function TechRepeatableRule({ repeatable, researchScope }: { repeatable?:
   const state = repeatable === true ? 'repeatable' : repeatable === false ? 'once' : 'unknown';
   const { icon, label, description } = states[state];
   return (
-    <div className="td-special-rule" role="region" aria-label="256 倍科技特殊规则" data-t="tech-repeatable-rule">
+    <div className="td-special-rule ds-subcard" role="region" aria-label="256 倍科技特殊规则" data-t="tech-repeatable-rule">
       <details
         className="td-special-details"
         open={open}
@@ -49,17 +49,17 @@ export function TechRepeatableRule({ repeatable, researchScope }: { repeatable?:
           if (next !== open) setOpen(next);
         }}
       >
-        <summary className="td-special-summary">
-          <span className="td-special-summary-main">
-            <span className={`td-rep-badge is-${state}`}>
+        <summary className="td-special-summary ds-row-between">
+          <span className="td-special-summary-main ds-row">
+            <span className={`ds-pill td-rep-badge is-${state}`}>
               <Icon name={icon} />
               <span>
                 {mode}模式：{label}
               </span>
             </span>
-            <span className="td-special-summary-hint">仅 {mode}自定义 Mod（going above and beyond），普通对局不适用</span>
+            <span className="td-special-summary-hint ds-ellipsis ds-muted-sm">仅 {mode}自定义 Mod（going above and beyond），普通对局不适用</span>
           </span>
-          <span className="td-special-toggle">
+          <span className="td-special-toggle ds-inline-sm">
             <span>{open ? '收起说明' : '展开说明'}</span>
             <Icon name={open ? 'chevron-up' : 'chevron-down'} />
           </span>
@@ -73,10 +73,10 @@ export function TechRepeatableRule({ repeatable, researchScope }: { repeatable?:
             {researchScope}
             {description}
           </p>
-          <p className="td-special-boundary">
+          <p className="td-special-boundary ds-muted-sm">
             仅反映固定源标记；不承诺可研究满 <span className="num nw">256 次</span>，不推算叠加后的属性、费用或研究时间，也不涵盖地图触发器。
           </p>
-          <p className="td-special-source">
+          <p className="td-special-source ds-muted-sm">
             来源：aoe2techtree 固定源
             {DATA_SOURCES.patch && (
               <>

@@ -28,7 +28,7 @@ export function BuildingCostSidebarCard({ b, civ, discount, setDiscountAge, cons
       </div>
       {discount.kind === 'price' && (
         <div className="bd-discount-card" data-t="building-discount-price" data-age={discount.selectedAge}>
-          <div className="bd-discount-head">
+          <div className="bd-discount-head ds-row-wrap-between">
             <span className="bd-discount-label">{civByEn(civ!)?.zh ?? civ}折后造价</span>
             {discount.variesByAge ? (
               <AgePicker
@@ -49,11 +49,11 @@ export function BuildingCostSidebarCard({ b, civ, discount, setDiscountAge, cons
           </div>
           {discount.activeAtSelectedAge ? (
             <>
-              <div className="bd-discount-price-row" data-t="building-discount-amount">
+              <div className="bd-discount-price-row ds-wrap" data-t="building-discount-amount">
                 <span className="bd-discount-main">
                   <OrderedCost cost={discount.cost} base={discount.base} />
                 </span>
-                <span className="bd-discount-base">
+                <span className="bd-discount-base ds-inline-wrap ds-muted-sm">
                   目录原价{' '}
                   <s>
                     <OrderedCost cost={discount.base} />
@@ -75,11 +75,11 @@ export function BuildingCostSidebarCard({ b, civ, discount, setDiscountAge, cons
               </p>
             </>
           ) : (
-            <p className="bd-discount-wait" data-t="building-discount-wait">
+            <p className="bd-discount-wait ds-row-wrap ds-text2-sm" data-t="building-discount-wait">
               <OrderedCost cost={discount.base} /> · {AGE_ZH[discount.selectedAge]}暂无此折扣，{AGE_ZH[discount.firstDiscountAge]}起生效。
             </p>
           )}
-          <p className="bd-discount-scope">仅含文明被动折扣，不含下方建筑科技模拟器内的科技改价。</p>
+          <p className="bd-discount-scope ds-muted-xs">仅含文明被动折扣，不含下方建筑科技模拟器内的科技改价。</p>
         </div>
       )}
       {discount.kind === 'unapplied' && (
@@ -88,7 +88,7 @@ export function BuildingCostSidebarCard({ b, civ, discount, setDiscountAge, cons
         </p>
       )}
       <div className="bd-time" data-t="panel-time">
-        <div className="bd-stat-lab">
+        <div className="bd-stat-lab ds-row ds-muted-sm">
           <Icon name="clock" />
           面板工期
         </div>
@@ -98,7 +98,7 @@ export function BuildingCostSidebarCard({ b, civ, discount, setDiscountAge, cons
         <p className="bd-kicker">目录记录的面板工期，不是多人施工里的村民工时。</p>
       </div>
       <div className="bd-tools-wrap" data-t={construction ? 'construction-entry-block' : undefined}>
-        <div className="bd-tools">
+        <div className="bd-tools ds-row-wrap">
           {construction ? (
             <Link className="bd-btn ds-cta-primary" to={construction} data-t="construction-entry" data-testid="building-construction-entry">
               比较多人施工

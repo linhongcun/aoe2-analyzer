@@ -375,7 +375,7 @@ export function SandboxAbWorkbench({
   return (
     <div className="sbx-ab-root" data-testid="sandbox-ab-workbench">
       {horizonInvalidB && (
-        <div className="cbo-banner is-alert" role="alert" data-testid="sbx-horizon-alert">
+        <div className="cbo-banner is-alert ds-row" role="alert" data-testid="sbx-horizon-alert">
           <Icon name="circle-alert" />
           <div>
             <strong>推演观察终点参数有误</strong>
@@ -384,13 +384,13 @@ export function SandboxAbWorkbench({
         </div>
       )}
       {decodeNotices.length > 0 && (
-        <div className="cbo-banner is-link" role="status">
+        <div className="cbo-banner is-link ds-row" role="status">
           <Icon name="info" />
           <span>分享链接已自动容错修正：{decodeNotices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。</span>
         </div>
       )}
       {statusMsg && (
-        <p className="cbo-status-line" role="status" data-testid="sbx-status-line">
+        <p className="cbo-status-line ds-tone-link" role="status" data-testid="sbx-status-line">
           {statusMsg}
         </p>
       )}
@@ -434,25 +434,25 @@ export function SandboxAbWorkbench({
             onOpenSaveB={() => setSaveBOpen((x) => !x)}
           />
 
-          <section className="sbx-macro-presets" aria-label="宏观纵深一键对照预设" data-testid="sbx-macro-presets">
-            <div className="sbx-macro-presets-head">
+          <section className="sbx-macro-presets ds-subcard ds-grid-sm" aria-label="宏观纵深一键对照预设" data-testid="sbx-macro-presets">
+            <div className="sbx-macro-presets-head ds-row-wrap">
               <Icon name="trending-up" />
               <span>中前期多 TC 纵深一键对照（实算三层账本与交叉反超）</span>
             </div>
-            <div className="sbx-macro-presets-grid">
+            <div className="sbx-macro-presets-grid ds-grid-2">
               {SANDBOX_MACRO_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
-                  className="sbx-macro-preset-btn"
+                  className="sbx-macro-preset-btn ds-surface"
                   data-macro-preset={preset.id}
                   onClick={() => handleApplyMacroPreset(preset.id)}
                 >
-                  <span className="sbx-macro-preset-top">
+                  <span className="sbx-macro-preset-top ds-row-wrap-between">
                     <span className="sbx-macro-preset-title">{preset.title}</span>
                     <span className="sbx-macro-preset-badge num nw">{preset.badge}</span>
                   </span>
-                  <span className="sbx-macro-preset-sub">{preset.sub}</span>
+                  <span className="sbx-macro-preset-sub ds-muted-xs">{preset.sub}</span>
                 </button>
               ))}
             </div>
@@ -476,7 +476,7 @@ export function SandboxAbWorkbench({
             />
           )}
 
-          <div className="sbx-workbench">
+          <div className="sbx-workbench ds-grid-2">
             <SandboxAbBaselineCard
               sideA={abState.sideA}
               core={ctx.core}

@@ -57,15 +57,15 @@ export function CompareEvalControls({
 }) {
   const isNaval = theater === 'naval';
   return (
-    <div className="eval-controls" data-testid="compare-eval-controls">
-      <div className="eval-control-group">
-        <span className="eval-control-label">战场</span>
-        <div className="eval-seg" role="group" aria-label="评估战场">
+    <div className="eval-controls ds-surface ds-row-wrap" data-testid="compare-eval-controls">
+      <div className="eval-control-group ds-row">
+        <span className="eval-control-label ds-field-label">战场</span>
+        <div className="eval-seg ds-inline" role="group" aria-label="评估战场">
           {THEATER_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
-              className="eval-seg-btn"
+              className="eval-seg-btn ds-center"
               aria-pressed={theater === opt.value}
               onClick={() => onSliceChange?.({ theater: opt.value })}
             >
@@ -74,8 +74,8 @@ export function CompareEvalControls({
           ))}
         </div>
       </div>
-      <div className="eval-control-group">
-        <span className="eval-control-label">时代</span>
+      <div className="eval-control-group ds-row">
+        <span className="eval-control-label ds-field-label">时代</span>
         <AgePicker
           variant="inline"
           inlineStyle="segmented"
@@ -87,14 +87,14 @@ export function CompareEvalControls({
         />
       </div>
       {!isNaval && (
-        <div className="eval-control-group">
-          <span className="eval-control-label">黄金供给</span>
-          <div className="eval-seg" role="group" aria-label="黄金供给状态">
+        <div className="eval-control-group ds-row">
+          <span className="eval-control-label ds-field-label">黄金供给</span>
+          <div className="eval-seg ds-inline" role="group" aria-label="黄金供给状态">
             {GOLD_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
-                className="eval-seg-btn"
+                className="eval-seg-btn ds-center"
                 aria-pressed={goldState === opt.value}
                 onClick={() => onSliceChange?.({ gold: opt.value })}
               >
@@ -105,7 +105,7 @@ export function CompareEvalControls({
         </div>
       )}
       {isNaval && (
-        <p className="eval-controls-hint" data-testid="compare-naval-gold-hint">
+        <p className="eval-controls-hint ds-row" data-testid="compare-naval-gold-hint">
           <Icon name="info" className="ic" />
           <span>黄金供给：固定按黄金充足计。全部战斗舰船均耗黄金，缺金对照仅适用于陆战。</span>
         </p>
@@ -119,7 +119,7 @@ export function CompareEvalInvalidNote({ visible, theater = 'land' }: { visible:
   if (!visible) return null;
   const fallbackLabel = theater === 'naval' ? '海战能力 · 帝王时代' : '帝王时代 · 黄金充足';
   return (
-    <p className="eval-invalid-note" role="status" aria-live="polite" data-testid="compare-eval-invalid-note">
+    <p className="eval-invalid-note ds-surface ds-row" role="status" aria-live="polite" data-testid="compare-eval-invalid-note">
       <Icon name="info" className="ic" />
       <span>链接中的评估参数无效，已自动回退为「{fallbackLabel}」。</span>
     </p>
@@ -130,7 +130,7 @@ export function CompareEvalInvalidNote({ visible, theater = 'land' }: { visible:
 export function CompareTheaterInvalidNote({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (
-    <p className="eval-invalid-note" role="status" aria-live="polite" data-testid="compare-theater-invalid-note">
+    <p className="eval-invalid-note ds-surface ds-row" role="status" aria-live="polite" data-testid="compare-theater-invalid-note">
       <Icon name="info" className="ic" />
       <span>链接中的战场参数无效，已自动回退为「陆战能力」。</span>
     </p>
@@ -141,7 +141,7 @@ export function CompareTheaterInvalidNote({ visible }: { visible: boolean }) {
 export function CompareNavalGoldIgnoredNote({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (
-    <p className="eval-invalid-note" role="status" aria-live="polite" data-testid="compare-naval-gold-ignored-note">
+    <p className="eval-invalid-note ds-surface ds-row" role="status" aria-live="polite" data-testid="compare-naval-gold-ignored-note">
       <Icon name="info" className="ic" />
       <span>海战全部战斗舰船均耗黄金，已忽略链接中的缺金筛选并展示当前时代海战评估。</span>
     </p>

@@ -58,14 +58,14 @@ export function MixedTeamChecklist({ prefix, label, own }: { prefix: string; lab
           <span className="sim-team-auto-badge nw">已自动计入</span>
         </div>
         {own.map((item) => (
-          <div className="sim-team-own-item" key={item.index}>
-            <div className="sim-team-own-main">
+          <div className="sim-team-own-item ds-stack-md" key={item.index}>
+            <div className="sim-team-own-main ds-row-sm">
               <Icon name="check" className="ic sim-team-own-ic" />
               <span>
                 <NumWrappedText text={item.label} />
               </span>
             </div>
-            <p className="sim-team-own-meta">
+            <p className="sim-team-own-meta ds-muted-xs">
               适用<span className="num nw">第 {item.rows.join('、')} 行</span> · 1v1 本方常驻生效，已自动计入。
             </p>
           </div>

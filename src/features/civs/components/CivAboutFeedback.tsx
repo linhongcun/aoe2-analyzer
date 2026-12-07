@@ -9,9 +9,9 @@ export default function CivAboutFeedback({ civ }: { civ: string }) {
   const [expanded, setExpanded] = useState(false);
   const contentId = useId();
   return (
-    <footer className="civ-about-feedback">
-      <div className="civ-about-bar">
-        <button type="button" className="civ-about-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(!expanded)}>
+    <footer className="civ-about-feedback ds-muted-sm">
+      <div className="civ-about-bar ds-row-wrap-between">
+        <button type="button" className="civ-about-toggle ds-row" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(!expanded)}>
           关于与反馈 <span>{expanded ? '收起' : '展开'}</span>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} />
         </button>
@@ -19,7 +19,7 @@ export default function CivAboutFeedback({ civ }: { civ: string }) {
       </div>
       <div id={contentId} hidden={!expanded} className="civ-about-content">
         <p>{FEEDBACK_NOTE}</p>
-        <p className="civ-about-links">
+        <p className="civ-about-links ds-wrap">
           <FeedbackLink kind="data" /> <FeedbackLink kind="feature" />
         </p>
         <p>

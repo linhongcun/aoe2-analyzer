@@ -77,7 +77,7 @@ export function SandboxAbControlsBCustom({
   return (
     <>
       <div className={fieldCls('horizon')} data-testid="sbx-b-horizon-group">
-        <div className="sbx-ctrl-head">
+        <div className="sbx-ctrl-head ds-row-between">
           <span className="sbx-ctrl-label">中前期纵深观察终点</span>
           {changedTag('horizon')}
         </div>
@@ -94,20 +94,20 @@ export function SandboxAbControlsBCustom({
       </div>
 
       <div className={fieldCls('buildings')} data-testid="sbx-b-tc-group">
-        <div className="sbx-ctrl-head">
+        <div className="sbx-ctrl-head ds-row-between">
           <span className="sbx-ctrl-label">城镇中心数量与多 TC 产民</span>
           {changedTag('buildings') ?? changedTag('tcVillagers')}
         </div>
-        <div className="sbx-steppers">
-          <div className="sbx-stepper">
+        <div className="sbx-steppers ds-wrap">
+          <div className="sbx-stepper ds-row">
             <span>
               额外 TC
               {draft.civ === 'Britons' && draft.targetAge >= 3 ? '（137.5 木）' : draft.civ === 'Cumans' && draft.targetAge === 2 ? '（封建 270 秒）' : ''}
             </span>
-            <div className="sbx-stepper-ctrls">
+            <div className="sbx-stepper-ctrls ds-row-sm">
               <button
                 type="button"
-                className="sbx-step-btn"
+                className="sbx-step-btn ds-surface ds-center"
                 aria-label="减少对照组 B 额外城镇中心数量"
                 disabled={!canExtraTc || extraTcCount <= 0}
                 onClick={() =>
@@ -127,7 +127,7 @@ export function SandboxAbControlsBCustom({
               </strong>
               <button
                 type="button"
-                className="sbx-step-btn"
+                className="sbx-step-btn ds-surface ds-center"
                 aria-label="增加对照组 B 额外城镇中心数量"
                 disabled={!canExtraTc || extraTcCount >= extraTcMax}
                 onClick={() =>
@@ -145,12 +145,12 @@ export function SandboxAbControlsBCustom({
               </button>
             </div>
           </div>
-          <div className="sbx-stepper">
+          <div className="sbx-stepper ds-row">
             <span>产民 TC</span>
-            <div className="sbx-stepper-ctrls">
+            <div className="sbx-stepper-ctrls ds-row-sm">
               <button
                 type="button"
-                className="sbx-step-btn"
+                className="sbx-step-btn ds-surface ds-center"
                 aria-label="减少对照组 B 产民城镇中心数"
                 disabled={draft.tcVillagers <= (draft.militaryProduction.length > 0 ? 0 : 1)}
                 onClick={() =>
@@ -164,7 +164,7 @@ export function SandboxAbControlsBCustom({
               </strong>
               <button
                 type="button"
-                className="sbx-step-btn"
+                className="sbx-step-btn ds-surface ds-center"
                 aria-label="增加对照组 B 产民城镇中心数"
                 disabled={draft.tcVillagers >= tcCap}
                 onClick={() => onPatchCustomB((d) => ({ ...d, tcVillagers: Math.min(tcCap, d.tcVillagers + 1) }), 'tcVillagers')}
@@ -178,11 +178,11 @@ export function SandboxAbControlsBCustom({
       </div>
 
       <div className={fieldCls('deer')}>
-        <div className="sbx-ctrl-head">
+        <div className="sbx-ctrl-head ds-row-between">
           <span className="sbx-ctrl-label">推鹿数量</span>
           {changedTag('deer')}
         </div>
-        <div className="sbx-chip-row" role="group" aria-label="对照组 B 推鹿数量">
+        <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 推鹿数量">
           {DEER_OPTS.map((n) => (
             <button
               key={n}
@@ -198,11 +198,11 @@ export function SandboxAbControlsBCustom({
       </div>
 
       <div className={fieldCls('loom')}>
-        <div className="sbx-ctrl-head">
+        <div className="sbx-ctrl-head ds-row-between">
           <span className="sbx-ctrl-label">织布机时机</span>
           {changedTag('loom')}
         </div>
-        <div className="sbx-chip-row" role="group" aria-label="对照组 B 织布机时机">
+        <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 织布机时机">
           {LOOM_OPTS.map((opt) => (
             <button
               key={opt.v}
@@ -218,11 +218,11 @@ export function SandboxAbControlsBCustom({
       </div>
 
       <div className={fieldCls('ecoTechs')}>
-        <div className="sbx-ctrl-head">
+        <div className="sbx-ctrl-head ds-row-between">
           <span className="sbx-ctrl-label">过程经济科技</span>
           {changedTag('ecoTechs')}
         </div>
-        <div className="sbx-chip-row" role="group" aria-label="对照组 B 过程经济科技">
+        <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 过程经济科技">
           {catalog.techs
             .filter((t) => !t.hidden && t.available)
             .map((tech) => {
@@ -249,11 +249,11 @@ export function SandboxAbControlsBCustom({
       </div>
 
       <div className={fieldCls('market')}>
-        <div className="sbx-ctrl-head">
+        <div className="sbx-ctrl-head ds-row-between">
           <span className="sbx-ctrl-label">市场策略</span>
           {changedTag('market')}
         </div>
-        <div className="sbx-chip-row" role="group" aria-label="对照组 B 市场策略">
+        <div className="sbx-chip-row ds-wrap" role="group" aria-label="对照组 B 市场策略">
           <button
             type="button"
             className={`sbx-chip${draft.market.strategy === 'none' ? ' is-on' : ''}`}
@@ -286,17 +286,17 @@ export function SandboxAbControlsBCustom({
       </div>
 
       <div className={fieldCls('overrides')}>
-        <div className="sbx-ctrl-head">
+        <div className="sbx-ctrl-head ds-row-between">
           <span className="sbx-ctrl-label">点时代村民数</span>
           {changedTag('overrides')}
         </div>
-        <div className="sbx-steppers">
-          <div className="sbx-stepper">
+        <div className="sbx-steppers ds-wrap">
+          <div className="sbx-stepper ds-row">
             <span>点封建民</span>
-            <div className="sbx-stepper-ctrls">
+            <div className="sbx-stepper-ctrls ds-row-sm">
               <button
                 type="button"
-                className="sbx-step-btn"
+                className="sbx-step-btn ds-surface ds-center"
                 aria-label="减少点封建村民数"
                 disabled={fvCur <= 14}
                 onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalClickVils: Math.max(14, fvCur - 1) } }), 'overrides')}
@@ -308,7 +308,7 @@ export function SandboxAbControlsBCustom({
               </strong>
               <button
                 type="button"
-                className="sbx-step-btn"
+                className="sbx-step-btn ds-surface ds-center"
                 aria-label="增加点封建村民数"
                 disabled={fvCur >= 40}
                 onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalClickVils: Math.min(40, fvCur + 1) } }), 'overrides')}
@@ -318,12 +318,12 @@ export function SandboxAbControlsBCustom({
             </div>
           </div>
           {draft.targetAge >= 3 && (
-            <div className="sbx-stepper">
+            <div className="sbx-stepper ds-row">
               <span>封建补民</span>
-              <div className="sbx-stepper-ctrls">
+              <div className="sbx-stepper-ctrls ds-row-sm">
                 <button
                   type="button"
-                  className="sbx-step-btn"
+                  className="sbx-step-btn ds-surface ds-center"
                   aria-label="减少封建补民数"
                   disabled={fevCur <= 0}
                   onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalAddedVils: Math.max(0, fevCur - 1) } }), 'overrides')}
@@ -335,7 +335,7 @@ export function SandboxAbControlsBCustom({
                 </strong>
                 <button
                   type="button"
-                  className="sbx-step-btn"
+                  className="sbx-step-btn ds-surface ds-center"
                   aria-label="增加封建补民数"
                   disabled={fevCur >= 15}
                   onClick={() => onPatchCustomB((d) => ({ ...d, overrides: { ...d.overrides, feudalAddedVils: Math.min(15, fevCur + 1) } }), 'overrides')}
@@ -348,14 +348,14 @@ export function SandboxAbControlsBCustom({
         </div>
       </div>
 
-      <details className="sbx-more-fold" data-testid="sbx-more-fold">
+      <details className="sbx-more-fold ds-surface-2" data-testid="sbx-more-fold">
         <summary>
           <span>更多变量（目标时代、持续产兵、自动造房与维护开关）</span>
           <Icon name="chevron-down" />
         </summary>
-        <div className="sbx-more-body">
+        <div className="sbx-more-body ds-grid">
           <div className={fieldCls('targetAge')}>
-            <div className="sbx-ctrl-head">
+            <div className="sbx-ctrl-head ds-row-between">
               <span className="sbx-ctrl-label">目标时代</span>
               {changedTag('targetAge')}
             </div>
@@ -376,13 +376,13 @@ export function SandboxAbControlsBCustom({
           </div>
 
           <div className={fieldCls('militaryProduction')}>
-            <div className="sbx-ctrl-head">
+            <div className="sbx-ctrl-head ds-row-between">
               <label htmlFor="sbx-b-unit" className="sbx-ctrl-label">
                 主要持续产兵
               </label>
               {changedTag('militaryProduction')}
             </div>
-            <div className="sbx-unit-row">
+            <div className="sbx-unit-row ds-row-wrap">
               <UnitOptionPicker
                 id="sbx-b-unit"
                 label="对照组 B 持续产兵"
@@ -411,14 +411,14 @@ export function SandboxAbControlsBCustom({
           </div>
 
           <div className={fieldCls('house')}>
-            <div className="sbx-ctrl-head">
+            <div className="sbx-ctrl-head ds-row-between">
               <span className="sbx-ctrl-label">自动造房</span>
               {changedTag('house')}
             </div>
             {draft.civ === 'Huns' ? (
               <p className="note">匈奴不需要</p>
             ) : (
-              <div className="sbx-chip-row">
+              <div className="sbx-chip-row ds-wrap">
                 <button
                   type="button"
                   className={`sbx-chip${draft.house ? ' is-on' : ''}`}
@@ -440,11 +440,11 @@ export function SandboxAbControlsBCustom({
           </div>
 
           <div className={fieldCls('maintenance')}>
-            <div className="sbx-ctrl-head">
+            <div className="sbx-ctrl-head ds-row-between">
               <span className="sbx-ctrl-label">维护木耗（房屋扩容与农田续种）</span>
               {changedTag('maintenance')}
             </div>
-            <div className="sbx-chip-row">
+            <div className="sbx-chip-row ds-wrap">
               <button
                 type="button"
                 className={`sbx-chip${draft.maintenance ? ' is-on' : ''}`}

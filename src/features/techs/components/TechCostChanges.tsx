@@ -66,13 +66,13 @@ function EntityCostRow({
   const unit = row.entityKind === 'unit' ? unitById[row.id] : undefined;
   const building = row.entityKind === 'building' ? buildingById[row.id] : undefined;
   return (
-    <div className="td-cost-row" data-t="cost-change-row" data-entity-kind={row.entityKind} data-entity-id={row.id}>
+    <div className="td-cost-row ds-subcard ds-row-between" data-t="cost-change-row" data-entity-kind={row.entityKind} data-entity-id={row.id}>
       <Link className="td-cost-entity" to={row.href}>
         {building ? <BuildingIcon b={building} /> : unit ? <UnitIcon u={unit} /> : null}
         <span>{row.zh}</span>
       </Link>
-      <div className="td-cost-values">
-        <div className="td-cost-pair">
+      <div className="td-cost-values ds-row">
+        <div className="td-cost-pair ds-row-sm">
           <CostAmount cost={row.base} />
           <span className="td-cost-arrow" aria-label="改为">
             <Icon name="arrow-right" />
@@ -88,13 +88,13 @@ function EntityCostRow({
 function SubTechCostRow({ row, techById }: { row: TechSubCostRow; techById: Readonly<Record<number, Tech>> }) {
   const tech = techById[row.id];
   return (
-    <div className="td-cost-row" data-t="cost-tech-row" data-tech-id={row.id}>
+    <div className="td-cost-row ds-subcard ds-row-between" data-t="cost-tech-row" data-tech-id={row.id}>
       <Link className="td-cost-entity" to={row.href}>
         {tech && <TechIcon t={tech} />}
         <span>{row.zh}</span>
       </Link>
-      <div className="td-cost-values">
-        <div className="td-cost-pair">
+      <div className="td-cost-values ds-row">
+        <div className="td-cost-pair ds-row-sm">
           <CostAmount cost={row.base} />
           <span className="td-cost-arrow" aria-label="改为">
             <Icon name="arrow-right" />
@@ -121,14 +121,14 @@ export function TechCostChanges({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <section className="td-section td-cost-changes" id="tech-cost-changes" aria-label="费用变化" data-t="tech-cost-changes">
+    <section className="td-section td-cost-changes ds-panel" id="tech-cost-changes" aria-label="费用变化" data-t="tech-cost-changes">
       <h2>费用变化</h2>
       <p className="td-kicker">
         <CostWrappedText text={view.introText} />
       </p>
 
-      <div className="td-cost-pills" data-t="cost-summary-pills">
-        <span className="td-cost-pill">
+      <div className="td-cost-pills ds-wrap" data-t="cost-summary-pills">
+        <span className="td-cost-pill ds-pill ds-tone-link">
           <CostWrappedText text={view.countPill} />
         </span>
         {view.rulePills.map((pill) => (
@@ -137,13 +137,13 @@ export function TechCostChanges({
           </span>
         ))}
         {view.extraRows.length > 0 && (
-          <span className="td-cost-pill" data-t="cost-collapse-state">
+          <span className="td-cost-pill ds-pill ds-tone-link" data-t="cost-collapse-state">
             {expanded ? '明细已展开' : '默认收起明细'}
           </span>
         )}
       </div>
 
-      <div className="td-cost-list">
+      <div className="td-cost-list ds-stack-md">
         {view.previewRows.map((row) => (
           <EntityCostRow key={`${row.entityKind}-${row.id}`} row={row} unitById={unitById} buildingById={buildingById} />
         ))}
@@ -167,7 +167,7 @@ export function TechCostChanges({
               受影响单位明细
             </span>
           </summary>
-          <div className="td-cost-list">
+          <div className="td-cost-list ds-stack-md">
             {view.extraRows.map((row) => (
               <EntityCostRow key={`${row.entityKind}-${row.id}`} row={row} unitById={unitById} buildingById={buildingById} />
             ))}
@@ -183,7 +183,7 @@ export function TechCostChanges({
               同步改费的 <span className="num nw">{view.techRows.length} 项</span>科技研究费用明细
             </span>
           </summary>
-          <div className="td-cost-list">
+          <div className="td-cost-list ds-stack-md">
             {view.techRows.map((row) => (
               <SubTechCostRow key={row.id} row={row} techById={techById} />
             ))}
@@ -192,7 +192,7 @@ export function TechCostChanges({
       )}
 
       {view.actions.length > 0 && (
-        <div className="td-cost-actions" data-t="cost-actions">
+        <div className="td-cost-actions ds-wrap" data-t="cost-actions">
           {view.actions.map((action) => (
             <Link key={`${action.kind}-${action.to}`} className="td-cost-action" data-action={action.kind} to={action.to}>
               {action.label}

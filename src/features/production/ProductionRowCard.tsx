@@ -22,7 +22,7 @@ import { AppliedText } from './AppliedText';
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p className="production-field-error" id={id}>
+    <p className="production-field-error ds-row" id={id}>
       <Icon name="triangle-alert" />
       <span>{children}</span>
     </p>
@@ -136,7 +136,7 @@ export function ProductionRowCard({
         />
         {unitInvalid && <FieldError id={`production-unit-error-${index}`}>单位在当前文明、时代和科技方案下不可用，请重新选择。</FieldError>}
       </div>
-      <div className="production-row-controls">
+      <div className="production-row-controls ds-grid-2">
         <div className="production-field">
           <label htmlFor={`production-building-${index}`}>专用生产建筑</label>
           <select
@@ -177,7 +177,7 @@ export function ProductionRowCard({
         </div>
       </div>
       {line && (
-        <div className="production-line-result">
+        <div className="production-line-result ds-grid-sm">
           <div>
             <span>{line.trainCount > 1 ? '每对造价' : '单个造价'}</span>
             <CostView c={line.cost} />

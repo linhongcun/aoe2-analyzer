@@ -17,7 +17,6 @@ import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { UnitOptionPicker, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
 import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
-import './siegeCivPicker.css';
 
 const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
 
@@ -89,7 +88,7 @@ export function SiegeAttackerPanel({
   });
 
   return (
-    <section className="siege-panel" aria-labelledby="siege-attacker-title">
+    <section className="siege-panel ds-panel" aria-labelledby="siege-attacker-title">
       <h2 id="siege-attacker-title">攻方</h2>
       <div className="siege-field">
         <label htmlFor="siege-unit">攻城单位</label>
@@ -142,7 +141,7 @@ export function SiegeAttackerPanel({
           </div>
         </div>
         {isCountInvalid && (
-          <p id="siege-count-error" className="siege-field-error">
+          <p id="siege-count-error" className="siege-field-error ds-row">
             <Icon name="triangle-alert" />
             <span>
               数量须为 <span className="num nw">1–{SIEGE_MAX_COUNT}</span> 的整数。
@@ -169,7 +168,7 @@ export function SiegeAttackerPanel({
           />
         ) : (
           <div>
-            <span className="siege-age-lock" data-testid="siege-attacker-age-lock">
+            <span className="siege-age-lock ds-surface-2 ds-row-sm" data-testid="siege-attacker-age-lock">
               <Icon name="crown" />
               <span>仅限帝王时代</span>
             </span>
@@ -183,7 +182,7 @@ export function SiegeAttackerPanel({
         <legend>攻方攻城科技</legend>
         {attackerTechs.length > 0 ? (
           <>
-            <div className="siege-techs-bar">
+            <div className="siege-techs-bar ds-row-wrap">
               <button type="button" disabled={allTechsSelected} onClick={() => onTechsChange(attackerTechs.map((t) => t.id))}>
                 攻方满科技
               </button>
@@ -202,7 +201,7 @@ export function SiegeAttackerPanel({
                 const checked = config.techs.includes(t.id);
                 const costOnly = isSiegeCostOnlyTech(unit, t);
                 return (
-                  <label className={checked ? 'siege-check siege-check-active' : 'siege-check'} key={t.id}>
+                  <label className={checked ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'} key={t.id}>
                     <input type="checkbox" checked={checked} onChange={() => onTechsChange(toggleSiegeTech(t.id, config.techs, attackerTechs, techById))} />
                     <span>{t.zh}</span>
                     {t.type === 'UniqueTech' && <span className="siege-tech-tag nw">独科</span>}

@@ -1,20 +1,12 @@
-.garrison-preview {
-  min-width: 0;
-}
+.garrison-preview { min-width: 0; }
 .garrison-heading {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-4);
   justify-content: space-between;
   align-items: start;
   margin-bottom: var(--space-6);
 }
-.garrison-heading h2 {
-  margin: 0 0 var(--space-2);
-}
-.garrison-preview button,
-.garrison-preview select,
-.garrison-preview input:not([type='checkbox']) {
+.garrison-heading h2 { margin: 0 0 var(--space-2); }
+.garrison-preview button, .garrison-preview select, .garrison-preview input:not([type='checkbox']) {
   min-height: 44px;
   max-width: 100%;
 }
@@ -27,21 +19,13 @@
   margin: 0;
   min-width: 0;
 }
-.garrison-controls > div,
-.garrison-controls label,
-.garrison-manual {
+.garrison-controls > div, .garrison-controls label, .garrison-manual {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
-.garrison-controls input,
-.garrison-controls select,
-.garrison-controls .civpick,
-.garrison-controls .cp-trigger {
-  width: 100%;
-  box-sizing: border-box;
-}
+.garrison-controls input, .garrison-controls select, .garrison-controls .civpick, .garrison-controls .cp-trigger { width: 100%; }
 .garrison-techs {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -49,9 +33,7 @@
   padding: var(--space-4);
   min-width: 0;
 }
-.garrison-techs legend {
-  font-weight: 600;
-}
+.garrison-techs legend { font-weight: 600; }
 .garrison-tech-grid {
   display: flex;
   flex-wrap: wrap;
@@ -64,69 +46,39 @@
   align-items: center;
   gap: var(--space-2);
 }
-.garrison-tech-grid input {
-  flex: none;
-}
-.garrison-numbers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-}
+.garrison-tech-grid input { flex: none; }
+.garrison-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 .garrison-numbers div {
   padding: var(--space-4);
   background: var(--color-surface-2);
   border-radius: var(--radius-md);
   min-width: 0;
 }
-.garrison-numbers dt {
-  font-size: var(--fs-sm);
-  color: var(--color-muted);
-}
+.garrison-numbers dt { font-size: var(--fs-sm); color: var(--color-muted); }
 .garrison-numbers dd {
   font-size: var(--fs-num-xl);
   font-weight: 700;
   margin: var(--space-2) 0 0;
   white-space: nowrap;
 }
-.garrison-numbers .garrison-total {
-  background: var(--color-accent-soft);
-}
+.garrison-numbers .garrison-total { background: var(--color-accent-soft); }
 .garrison-status {
   padding: var(--space-4);
   border-left: 3px solid var(--color-accent);
   background: var(--color-surface-2);
 }
-.garrison-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-.garrison-facts div {
-  min-width: 0;
-}
-.garrison-facts dt {
-  font-size: var(--fs-sm);
-  color: var(--color-muted);
-}
-.garrison-facts dd {
-  margin: var(--space-1) 0 0;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+.garrison-facts { gap: var(--space-4); }
+.garrison-facts div { min-width: 0; }
+.garrison-facts dt { font-size: var(--fs-sm); color: var(--color-muted); }
+.garrison-facts dd { margin: var(--space-1) 0 0; white-space: nowrap; }
 .garrison-thresholds summary {
   cursor: pointer;
   min-height: 44px;
   display: flex;
   align-items: center;
 }
-.garrison-thresholds table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-.garrison-thresholds th,
-.garrison-thresholds td {
+.garrison-thresholds table { width: 100%; text-align: left; }
+.garrison-thresholds th, .garrison-thresholds td {
   padding: var(--space-2);
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
@@ -138,37 +90,21 @@
   padding: var(--space-4);
   overflow-wrap: anywhere;
 }
-.garrison-invalid {
-  margin: var(--space-2);
-  color: var(--color-bad);
-}
-.garrison-manual input {
-  width: 100%;
-  box-sizing: border-box;
-}
+.garrison-invalid { margin: var(--space-2); color: var(--color-bad); }
+.garrison-manual input { width: 100%; }
 .garrison-notes {
   margin-top: var(--space-6);
   border-top: 1px solid var(--color-border);
   padding-top: var(--space-4);
-  font-size: var(--fs-sm);
-  color: var(--color-muted);
 }
 .garrison-notes a {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
 }
-@media (max-width: 600px) {
-  .garrison-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .garrison-controls > div:first-child {
-    grid-column: 1 / -1;
-  }
-  .garrison-numbers div {
-    padding: var(--space-3) var(--space-2);
-  }
-  .garrison-numbers dt {
-    min-height: 38px;
-  }
+@media (max-width: 720px) {
+  .garrison-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .garrison-controls > div:first-child { grid-column: 1 / -1; }
+  .garrison-numbers div { padding: var(--space-3) var(--space-2); }
+  .garrison-numbers dt { min-height: 38px; }
 }

@@ -174,13 +174,13 @@ export function SiegeBudgetCompare({
   }
 
   return (
-    <section className="siege-panel sbg-section" data-testid="siege-budget-compare" aria-labelledby="sbg-title">
-      <div className="sbg-head">
+    <section className="siege-panel sbg-section ds-panel" data-testid="siege-budget-compare" aria-labelledby="sbg-title">
+      <div className="sbg-head ds-wrap">
         <div className="sbg-head-copy">
           <h2 id="sbg-title">同预算拆建筑横向对照</h2>
           <p className="siege-note sbg-desc">自动复用上方目标配置；点击任意可算方案，一键载入上方主面板重算与分享。</p>
         </div>
-        <div className="sbg-target-pill" data-testid="sbg-target-pill">
+        <div className="sbg-target-pill ds-subcard ds-inline-sm" data-testid="sbg-target-pill">
           <Icon name="shield" />
           <span>
             当前目标：{defenderZh} · {SIEGE_AGE_LABELS[config.bage]}
@@ -198,11 +198,11 @@ export function SiegeBudgetCompare({
         </div>
       </div>
 
-      <div className="sbg-toolbar">
-        <div className="sbg-row">
-          <div className="sbg-budget-control">
+      <div className="sbg-toolbar ds-subcard ds-stack-md">
+        <div className="sbg-row ds-row-wrap">
+          <div className="sbg-budget-control ds-row">
             <label htmlFor="sbg-budget">训练预算</label>
-            <div className={isBudgetInvalid ? 'sbg-input-wrap is-invalid' : 'sbg-input-wrap'}>
+            <div className={isBudgetInvalid ? 'sbg-input-wrap is-invalid ds-surface' : 'sbg-input-wrap ds-surface'}>
               <input
                 id="sbg-budget"
                 className="num"
@@ -216,7 +216,7 @@ export function SiegeBudgetCompare({
               <span className="sbg-input-unit nw">资</span>
             </div>
           </div>
-          <div className="sbg-chips" role="group" aria-label="常用预算">
+          <div className="sbg-chips ds-row-wrap" role="group" aria-label="常用预算">
             {SIEGE_BUDGET_CHIPS.map((chip) => (
               <button key={chip} type="button" className="num" aria-pressed={!isBudgetInvalid && config.budget === chip} onClick={() => onBudgetChip(chip)}>
                 {chip}
@@ -224,7 +224,7 @@ export function SiegeBudgetCompare({
             ))}
           </div>
           {isBudgetInvalid && (
-            <p id="sbg-budget-error" className="siege-field-error sbg-budget-error" data-testid="sbg-budget-error">
+            <p id="sbg-budget-error" className="siege-field-error sbg-budget-error ds-row" data-testid="sbg-budget-error">
               <Icon name="triangle-alert" />
               <span>
                 预算须为{' '}
@@ -237,7 +237,7 @@ export function SiegeBudgetCompare({
           )}
         </div>
 
-        <div className="sbg-row sbg-filters">
+        <div className="sbg-row sbg-filters ds-row-wrap">
           <AgePicker
             variant="inline"
             inlineStyle="chips"
@@ -259,7 +259,7 @@ export function SiegeBudgetCompare({
             ]}
             onChange={(v) => setEraView(v as SiegeBudgetEraView)}
           />
-          <div className="sbg-seg" role="group" aria-label="攻方科技预设" data-testid="sbg-tech-preset">
+          <div className="sbg-seg ds-row-wrap" role="group" aria-label="攻方科技预设" data-testid="sbg-tech-preset">
             <button type="button" aria-pressed={techPreset === 'full'} onClick={() => setTechPreset('full')}>
               满可用攻方科技
             </button>
@@ -267,7 +267,7 @@ export function SiegeBudgetCompare({
               无攻方科技
             </button>
           </div>
-          <div className="sbg-filter-chips">
+          <div className="sbg-filter-chips ds-row-wrap">
             <button
               type="button"
               className="sbg-chip-toggle"
@@ -296,17 +296,17 @@ export function SiegeBudgetCompare({
       </div>
 
       {isBudgetInvalid ? (
-        <p className="sbg-paused" data-testid="sbg-paused">
+        <p className="sbg-paused ds-subcard ds-text2-sm" data-testid="sbg-paused">
           已暂停同预算对照重算；上方主计算器仍可正常使用。
         </p>
       ) : !compare ? null : compare.status !== 'ok' ? (
-        <p className="sbg-paused" data-testid="sbg-target-stopped">
+        <p className="sbg-paused ds-subcard ds-text2-sm" data-testid="sbg-target-stopped">
           {compare.reason}
         </p>
       ) : (
-        <div className="sbg-zones">
+        <div className="sbg-zones ds-stack-md">
           {compare.emptyByFilter ? (
-            <p className="sbg-empty-filter" data-testid="sbg-empty-filter" role="status">
+            <p className="sbg-empty-filter ds-subcard ds-text2-sm" data-testid="sbg-empty-filter" role="status">
               当前筛选条件下没有符合的免城堡攻城方案；可关闭「仅免城堡」{effectiveOnlyCiv ? `或「仅看${currentCivZh}」` : ''}查看其余方案。
             </p>
           ) : (
@@ -344,8 +344,8 @@ export function SiegeBudgetCompare({
                           <td className="sbg-td-scheme">
                             <button type="button" className="sbg-row-btn" onClick={() => handleApply(row)}>
                               {u && <UnitIcon u={u} />}
-                              <span className="sbg-scheme-body">
-                                <span className="sbg-scheme-title">
+                              <span className="sbg-scheme-body ds-stack-md">
+                                <span className="sbg-scheme-title ds-row-wrap">
                                   <span className="nw">{row.unitZh}</span>
                                   <span className="sbg-civ-badge nw">{row.schemeLabel}</span>
                                   {active && <span className="sbg-active-badge nw">当前配置</span>}

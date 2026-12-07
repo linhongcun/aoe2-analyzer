@@ -32,8 +32,8 @@ function BreakpointMetric({ label, before, after, unit }: { label: string; befor
   const changed = before !== after;
   return (
     <div className={`combat-metric ${changed ? 'changed' : ''}`}>
-      <span className="combat-metric-label">{label}</span>
-      <span className="combat-metric-values">
+      <span className="combat-metric-label ds-text2-xs">{label}</span>
+      <span className="combat-metric-values ds-row">
         <span className="num nw">{formatCombatNumber(before)}{unit}</span>
         <Icon name="arrow-right" />
         <strong className="num nw">{formatCombatNumber(after)}{unit}</strong>
@@ -50,13 +50,13 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
   return (
     <article className="combat-card combat-breakpoint-card" data-breakpoint-id={card.id} data-conclusion={result.key}>
       <header className="combat-card-head">
-        <div className="combat-card-icons" aria-hidden="true">
+        <div className="combat-card-icons ds-row" aria-hidden="true">
           <UnitIcon u={attacker.unit} />
           <span className="combat-vs">×</span>
           <UnitIcon u={defender.unit} />
         </div>
         <div className="combat-card-titlebox">
-          <div className="combat-card-eyebrow">
+          <div className="combat-card-eyebrow ds-row-wrap ds-field-label">
             <span>{AGE_LABEL[card.era]}</span>
             <span className={`combat-result-pill ${result.key}`}>{result.label}</span>
           </div>
@@ -64,7 +64,7 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
         </div>
       </header>
 
-      <div className="combat-pairline">
+      <div className="combat-pairline ds-wrap ds-text2-sm">
         <span>
           {attacker.unit.zh} · <DashboardCivName en={attacker.spec.civ} icon={false} />
         </span>
@@ -75,16 +75,16 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
         <span className="combat-muted">防守</span>
       </div>
 
-      <div className="combat-metrics-grid">
+      <div className="combat-metrics-grid ds-grid-2">
         <BreakpointMetric label="满命中理论次数（100% 命中）" before={card.before.hitThreshold} after={card.after.hitThreshold} unit={` ${word}`} />
         <BreakpointMetric label="含命中率期望出手（对齐 PK 结果表）" before={card.before.expectedHits} after={card.after.expectedHits} unit=" 次" />
         <BreakpointMetric label="每次伤害" before={card.before.damagePerHit} after={card.after.damagePerHit} unit=" 点" />
         <BreakpointMetric label="含命中率平均伤害" before={card.before.expectedDamage} after={card.after.expectedDamage} unit=" 点" />
       </div>
 
-      {card.meleeSureHit && <p className="combat-inline-note">近战必中，两口径一致。</p>}
+      {card.meleeSureHit && <p className="combat-inline-note ds-text2-sm">近战必中，两口径一致。</p>}
       {!card.meleeSureHit && attacker.accPercent < 100 && (
-        <p className="combat-acc-align">
+        <p className="combat-acc-align ds-row">
           <Icon name="info" />
           <span>
             攻击方命中率 <span className="num nw">{attacker.accPercent}%</span>；「含命中率期望出手」与单位 PK 结果表的「击杀所需次数」完全一致（本例{' '}
@@ -94,20 +94,20 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
         </p>
       )}
       {card.after.bdr.netPositive && (
-        <p className="combat-inline-note combat-bdr-note">
+        <p className="combat-inline-note combat-bdr-note ds-text2-sm">
           额外伤害减免 <span className="num nw">{formatBdrPercent(card.after.bdr.rate)}</span> 已作用于非基础类别加伤。
         </p>
       )}
-      <p className="combat-change-summary">{card.changeSummary}</p>
+      <p className="combat-change-summary ds-text2-sm">{card.changeSummary}</p>
 
-      <dl className="combat-mini-stats">
+      <dl className="combat-mini-stats ds-grid-2-sm">
         <div><dt>防守血量</dt><dd className="num nw">{formatCombatNumber(defender.hp)}</dd></div>
         <div><dt>近防 / 远防</dt><dd className="num nw">{defender.ma} / {defender.pa}</dd></div>
         <div><dt>命中率</dt><dd className="num nw">{attacker.accPercent}%</dd></div>
         <div><dt>对比侧科技</dt><dd><TechNames card={card} /></dd></div>
       </dl>
 
-      <div className="combat-actions" aria-label={`${card.title} 复核入口`}>
+      <div className="combat-actions ds-wrap" aria-label={`${card.title} 复核入口`}>
         <Link className="combat-action" to={card.duelBefore1v1Href}>变化前 PK 1v1</Link>
         <Link className="combat-action primary" to={card.duel1v1Href}>变化后 PK 1v1</Link>
         <Link className="combat-action" to={card.duel5v5Href}>5v5</Link>
@@ -169,7 +169,7 @@ export function CombatBreakpointsSection({ cards }: { cards: readonly Breakpoint
         <span className="combat-count" role="status">显示 <span className="num nw">{filtered.length} / {cards.length}</span> 张对比卡</span>
       </div>
       {filtered.length ? (
-        <div className="combat-card-grid combat-breakpoint-grid">
+        <div className="combat-card-grid combat-breakpoint-grid ds-grid-2">
           {filtered.map((card) => <BreakpointCardView key={card.id} card={card} />)}
         </div>
       ) : (

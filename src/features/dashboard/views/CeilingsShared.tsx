@@ -9,9 +9,9 @@ import type { EarlyKind } from '../../../domain/dashboardCeilings';
 export function CeilingsEntityIcon({ kind, pic, zh }: { kind: EarlyKind; pic: number | string; zh: string }) {
   const folder = kind === 'unit' ? 'units' : kind === 'building' ? 'buildings' : 'techs';
   return (
-    <span className="ceil-entity-icon" aria-hidden="true">
+    <span className="ceil-entity-icon ds-surface" aria-hidden="true">
       <img src={img(`${folder}/${pic}.webp`)} alt="" loading="lazy" decoding="async" />
-      <span className="ceil-icon-alt">{zh}</span>
+      <span className="ceil-icon-alt sr-only">{zh}</span>
     </span>
   );
 }
@@ -19,7 +19,7 @@ export function CeilingsEntityIcon({ kind, pic, zh }: { kind: EarlyKind; pic: nu
 export function CeilingsCivChip({ en }: { en: string }) {
   const civ = civByEn(en);
   return (
-    <span className="ceil-civ-chip">
+    <span className="ceil-civ-chip ds-inline-sm">
       {civ && <CivIcon c={civ} alt="" />}
       <span>{civ?.zh ?? en}</span>
     </span>
@@ -32,7 +32,7 @@ export function CeilingsCivChips({ civs }: { civs: readonly string[] }) {
   const visible = expanded ? civs : civs.slice(0, 3);
   const hidden = Math.max(0, civs.length - visible.length);
   return (
-    <span className="ceil-civ-chips">
+    <span className="ceil-civ-chips ds-inline-wrap">
       {visible.map((en) => (
         <CeilingsCivChip key={en} en={en} />
       ))}
@@ -54,7 +54,7 @@ export function CeilingsCivChips({ civs }: { civs: readonly string[] }) {
 export function CeilingsLeaderMeta({ leaders, totalCivs }: { leaders: readonly string[]; totalCivs: number }) {
   const solo = leaders.length === 1;
   return (
-    <span className="ceil-leader-meta">
+    <span className="ceil-leader-meta ds-inline-sm ds-muted-xs">
       <span className={solo ? 'ceil-badge solo' : 'ceil-badge tied'}>{solo ? '独占' : `${leaders.length} 国并列`}</span>
       <span className="ceil-leader-count num nw">
         {leaders.length} / {totalCivs}
@@ -102,11 +102,11 @@ export function CeilingsEmptyState({
   actions?: ReactNode;
 }) {
   return (
-    <div className="ceil-empty" role="status">
+    <div className="ceil-empty ds-grid-sm" role="status">
       <Icon name={icon} />
       <h3>{title}</h3>
       <p>{children}</p>
-      {actions && <div className="ceil-empty-actions">{actions}</div>}
+      {actions && <div className="ceil-empty-actions ds-wrap">{actions}</div>}
     </div>
   );
 }

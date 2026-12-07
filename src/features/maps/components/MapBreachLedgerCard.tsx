@@ -44,17 +44,17 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
   const caveats = dedupeDefenderCaveats([...breachWall, ...breachGate], core.buildingById);
 
   return (
-    <section className="map-wb-card map-ledger-card" aria-labelledby="map-ledger-breach-head" data-testid="map-ledger-breach">
-      <div className="map-wb-card-head">
-        <h5 id="map-ledger-breach-head" className="map-wb-card-title">
+    <section className="map-wb-card map-ledger-card ds-card ds-stack-md" aria-labelledby="map-ledger-breach-head" data-testid="map-ledger-breach">
+      <div className="map-wb-card-head ds-row-wrap-between">
+        <h5 id="map-ledger-breach-head" className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="swords" className="ic map-wb-head-ic" />
           破石墙 / 拆城门时间账
         </h5>
         <span className="map-wb-pill map-wb-pill-good nw">目标：{AGE_ZH[state.age] ?? '城堡时代'}</span>
       </div>
 
-      <div className="map-breach-hp-bar">
-        <div className="map-breach-hp-row">
+      <div className="map-breach-hp-bar ds-inset ds-stack-md ds-text2-xs">
+        <div className="map-breach-hp-row ds-row-wrap">
           <span>石墙：</span>
           <span className={isFeudal ? 'map-breach-hp-active' : undefined}>
             <span className="num nw">{formatNumber(wallFeudalHp, 0)} HP</span>（封建）
@@ -64,7 +64,7 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
             <span className="num nw">{formatNumber(wallCastleHp, 0)} HP</span>（城堡/帝王）
           </span>
         </div>
-        <div className="map-breach-hp-row">
+        <div className="map-breach-hp-row ds-row-wrap">
           <span>城门：</span>
           <span className={isFeudal ? 'map-breach-hp-active' : undefined}>
             <span className="num nw">{formatNumber(gateFeudalHp, 0)} HP</span>（封建）
@@ -76,7 +76,7 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
         </div>
       </div>
 
-      <p className="map-breach-route">
+      <p className="map-breach-route ds-row-wrap ds-text2-xs">
         行军起点：前线攻城武器厂 <Icon name="arrow-right" className="ic map-wb-inline-ic" /> 敌方前墙 · {seedLabel}{' '}
         <span className="num nw">{workshopDistTiles !== null ? `${formatNumber(workshopDistTiles, 0)} 格` : '待补'}</span>（情景估算）
       </p>
@@ -84,12 +84,12 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
       {displayRows.length === 0 ? (
         <div className="map-wb-warn-box" data-testid="map-breach-empty-feudal">
           <p>当前文明在封建时代无常规攻城破墙单位（仅库曼在封建时代提前解锁攻城锤），不生成无效攻城工具链接。</p>
-          <button type="button" className="map-wb-action-btn" onClick={() => actions.switchAge(3)}>
+          <button type="button" className="map-wb-action-btn ds-surface" onClick={() => actions.switchAge(3)}>
             切至城堡时代查看破墙方案
           </button>
         </div>
       ) : (
-        <div className="map-breach-list">
+        <div className="map-breach-list ds-stack-md">
           {displayRows.map((row) => {
             const unit = core.unitById[row.unitId];
             const travelSec = row.wall.travel?.gameSeconds?.[state.seed] ?? null;
@@ -99,9 +99,9 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
               const wallTotal = row.wall.totalSeconds?.[state.seed] ?? null;
               const gateTotal = row.gate?.totalSeconds?.[state.seed] ?? null;
               return (
-                <div key={row.unitId} className="map-breach-item" data-breach-unit={row.unitId}>
-                  <div className="map-breach-item-head">
-                    <span className="map-breach-unit-name">
+                <div key={row.unitId} className="map-breach-item ds-surface ds-stack-md" data-breach-unit={row.unitId}>
+                  <div className="map-breach-item-head ds-row-wrap-between">
+                    <span className="map-breach-unit-name ds-row-sm">
                       {unit && <UnitIcon u={unit} />}
                       <strong>
                         <span className="num nw">
@@ -136,7 +136,7 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
                   )}
                   <p className="note map-breach-scope">{row.wall.costScopeNote}</p>
                   {(wallLink || gateLink) && (
-                    <div className="map-breach-links">
+                    <div className="map-breach-links ds-wrap">
                       {wallLink && (
                         <Link className="map-wb-deeplink" to={wallLink}>
                           在攻城计算器复算石墙
@@ -157,9 +157,9 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
 
             if (row.kind === 'mangonel_unavailable') {
               return (
-                <div key={row.unitId} className="map-breach-item is-muted" data-breach-unit={row.unitId}>
-                  <div className="map-breach-item-head">
-                    <span className="map-breach-unit-name">
+                <div key={row.unitId} className="map-breach-item is-muted ds-surface ds-stack-md" data-breach-unit={row.unitId}>
+                  <div className="map-breach-item-head ds-row-wrap-between">
+                    <span className="map-breach-unit-name ds-row-sm">
                       {unit && <UnitIcon u={unit} />}
                       <strong>{row.unitZh}</strong>
                     </span>
@@ -173,9 +173,9 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
             const badgeText = row.kind === 'mangonel_unsupported' ? '规则未核实' : '破口暂不推算';
             const badgeCls = row.kind === 'mangonel_unsupported' ? 'map-wb-pill-warn' : 'map-wb-pill-neutral';
             return (
-              <div key={row.unitId} className="map-breach-item is-muted" data-breach-unit={row.unitId}>
-                <div className="map-breach-item-head">
-                  <span className="map-breach-unit-name">
+              <div key={row.unitId} className="map-breach-item is-muted ds-surface ds-stack-md" data-breach-unit={row.unitId}>
+                <div className="map-breach-item-head ds-row-wrap-between">
+                  <span className="map-breach-unit-name ds-row-sm">
                     {unit && <UnitIcon u={unit} />}
                     <strong>{row.unitZh}</strong>
                   </span>
@@ -189,7 +189,7 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
                   <span className="num nw">{travelSec !== null ? `${formatNumber(travelSec, 1)} 秒` : '待补'}</span>
                 </p>
                 {row.wall.reason && <p className="note map-breach-line">{row.wall.reason}</p>}
-                <div className="map-breach-links">
+                <div className="map-breach-links ds-wrap">
                   <Link className="map-wb-deeplink" to={`/unit/${row.unitId}`}>
                     查看{row.unitZh}百科
                     <Icon name="external-link" className="ic map-wb-link-ic" />
@@ -202,7 +202,7 @@ export function MapBreachLedgerCard({ model, analysisCtx, state, breachWall, bre
       )}
 
       {caveats.length > 0 && (
-        <ul className="map-breach-caveats" data-testid="map-breach-defender-caveats">
+        <ul className="map-breach-caveats ds-stack-md ds-list-reset ds-tone-warn" data-testid="map-breach-defender-caveats">
           {caveats.map((item) => (
             <li key={item.key}>
               <Icon name="triangle-alert" className="ic map-wb-inline-ic" />

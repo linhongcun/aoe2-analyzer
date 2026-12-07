@@ -13,8 +13,8 @@ export function UnitCoreAgeSlot({ ages, value, disabled = false, onChange }: Uni
   if (ages.length === 0) {
     return (
       <div className="ud-age-slot is-static" data-t="unit-core-age-static">
-        <span className="ud-config-label">加成时代</span>
-        <span className="ud-age-static-tag">
+        <span className="ud-config-label ds-field-label">加成时代</span>
+        <span className="ud-age-static-tag ds-surface ds-row-sm ds-field-label">
           <AgeImg age={4} className="ud-core-age-ico" />
           <span>仅限帝王时代</span>
         </span>
@@ -24,7 +24,7 @@ export function UnitCoreAgeSlot({ ages, value, disabled = false, onChange }: Uni
   const activeValue = ages.includes(value) ? value : ages[0]!;
   return (
     <div className="ud-age-slot" data-t="unit-core-agebar">
-      <span className="ud-config-label">加成时代</span>
+      <span className="ud-config-label ds-field-label">加成时代</span>
       <AgePicker
         variant="inline"
         inlineStyle="segmented"

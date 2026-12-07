@@ -59,13 +59,13 @@ function BuildingCivTags({
   onToggle: (key: string) => void;
 }) {
   return (
-    <div className="ucr-civ-tags">
-      {row.earlyUnlock && <span className="ucr-tag is-early">提前解锁</span>}
+    <div className="ucr-civ-tags ds-row-wrap">
+      {row.earlyUnlock && <span className="ucr-tag is-early ds-inline-sm">提前解锁</span>}
       {row.tags.map((tag) => (
         <CivRankMechTag key={tag} text={tag} />
       ))}
       {row.missingTechs.length > 0 ? (
-        <span className="ucr-tag is-miss">
+        <span className="ucr-tag is-miss ds-inline-sm">
           <span>缺</span>{' '}
           {row.missingTechs.map((t, idx) => (
             <Fragment key={t.id}>
@@ -75,7 +75,7 @@ function BuildingCivTags({
           ))}
         </span>
       ) : (
-        <span className="ucr-all-tech">科技齐全</span>
+        <span className="ucr-all-tech ds-muted-xs">科技齐全</span>
       )}
       {row.autoSources?.map((group) => {
         const sharedLabel = row.autoSources?.some((other) => other.key !== group.key && other.kind === group.kind);
@@ -102,7 +102,7 @@ function BuildingSourceCards({ row, activeKey }: { row: BuildingCivRankRow; acti
   const groups = row.autoSources?.filter(({ key }) => activeKey === undefined || activeKey === key);
   if (!groups?.length) return null;
   return (
-    <div className="ucr-source-list">
+    <div className="ucr-source-list ds-grid-sm">
       {groups.map((group) => (
         <AutoRankCard
           key={group.key}
@@ -225,7 +225,7 @@ function DesktopOpenCell({
 
   return (
     <td className="ucr-action-cell">
-      <div className="bcr-open-group">{data.openSlots.map(renderSlot)}</div>
+      <div className="bcr-open-group ds-inline-sm">{data.openSlots.map(renderSlot)}</div>
     </td>
   );
 }
@@ -246,7 +246,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
     const activeMetricCol: BuildingRankMetricCol = sortCol === 'civ' ? data.defaultSortCol : sortCol;
     const activeMeta = BUILDING_RANK_COL_META_BY_KEY[activeMetricCol];
     return (
-      <div className="ucr-table-wrap is-mobile">
+      <div className="ucr-table-wrap is-mobile ds-surface">
         <table ref={tableRef} className="ucr-table ucr-table--mobile">
           <colgroup>
             <col className="ucr-m-civ" />
@@ -275,7 +275,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
                 <Fragment key={row.civ}>
                   <tr className="ucr-row" data-civ={row.civ} data-rank-civ={row.civ}>
                     <th scope="row" tabIndex={-1} className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
-                      <div className="ucr-civ-head">
+                      <div className="ucr-civ-head ds-row">
                         <CivIcon c={{ en: row.civ }} alt="" />
                         <span className="ucr-civ-name">{row.civZh}</span>
                       </div>
@@ -293,7 +293,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
                       <div className="ucr-detail-box">
                         <BuildingSourceCards row={row} />
                         <FoodFactDetail row={row} />
-                        <dl className="ucr-dl">
+                        <dl className="ucr-dl ds-grid-2">
                           {data.visibleCols.map((col) => {
                             const meta = BUILDING_RANK_COL_META_BY_KEY[col];
                             return (
@@ -306,7 +306,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
                             );
                           })}
                         </dl>
-                        <div className="bcr-dl-actions">
+                        <div className="bcr-dl-actions ds-stack-md">
                           <Link className="bd-btn ucr-dl-sim" to={simHref} state={WORKSPACE_LINK_STATE} data-bcr-open="sim">
                             <Icon name="flask-conical" />
                             <span>在模拟器打开{ageLabel}满科技</span>
@@ -339,7 +339,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
   const desktopStyle = { '--bcr-min-w': `${data.desktopMinWidthPx}px` } as CSSProperties;
 
   return (
-    <div className="ucr-table-wrap">
+    <div className="ucr-table-wrap ds-surface">
       <table ref={tableRef} className="ucr-table bcr-table--desktop" style={desktopStyle}>
         <colgroup>
           <col className="ucr-c-civ" />
@@ -353,7 +353,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
             <th scope="col" aria-sort={ariaSortFor(sortCol === 'civ', sortDir)}>
               <button
                 type="button"
-                className={sortCol === 'civ' ? 'ucr-sort is-civ is-on' : 'ucr-sort is-civ'}
+                className={sortCol === 'civ' ? 'ucr-sort is-civ is-on ds-inline-sm ds-field-label' : 'ucr-sort is-civ ds-inline-sm ds-field-label'}
                 title="按文明英文名排序"
                 onClick={() => onSort('civ')}
               >
@@ -368,7 +368,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
               const labelNode = meta.unitLabel ? (
                 <span className="ucr-th-stack">
                   <span>{meta.shortLabel}</span>
-                  <span className="ucr-th-unit">{meta.unitLabel}</span>
+                  <span className="ucr-th-unit ds-field-label">{meta.unitLabel}</span>
                 </span>
               ) : (
                 <span>{meta.shortLabel}</span>
@@ -376,12 +376,12 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
               return (
                 <th key={col} scope="col" aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}>
                   {sortable ? (
-                    <button type="button" className={active ? 'ucr-sort is-on' : 'ucr-sort'} title={meta.fullLabel} onClick={() => onSort(col)}>
+                    <button type="button" className={active ? 'ucr-sort is-on ds-inline-sm ds-field-label' : 'ucr-sort ds-inline-sm ds-field-label'} title={meta.fullLabel} onClick={() => onSort(col)}>
                       {labelNode}
                       <Icon name={sortIconFor(active, sortDir)} />
                     </button>
                   ) : (
-                    <span className="ucr-th-na" title={meta.fullLabel}>
+                    <span className="ucr-th-na ds-center ds-muted-xs" title={meta.fullLabel}>
                       {labelNode}
                     </span>
                   )}
@@ -401,7 +401,7 @@ export function BuildingCivRankTable({ ctx, data, rows, narrow: requestedNarrow,
               <Fragment key={row.civ}>
                 <tr className="ucr-row" data-civ={row.civ} data-rank-civ={row.civ}>
                   <th scope="row" tabIndex={-1} className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
-                    <div className="ucr-civ-head">
+                    <div className="ucr-civ-head ds-row">
                       <CivIcon c={{ en: row.civ }} alt="" />
                       <span className="ucr-civ-name">{row.civZh}</span>
                     </div>

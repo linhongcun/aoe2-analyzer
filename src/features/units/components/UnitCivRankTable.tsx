@@ -61,11 +61,11 @@ function CivTags({
 }) {
   const relic = row.relicBonus;
   return (
-    <div className="ucr-civ-tags">
-      {row.earlyUnlock && <span className="ucr-tag is-early">提前解锁</span>}
+    <div className="ucr-civ-tags ds-row-wrap">
+      {row.earlyUnlock && <span className="ucr-tag is-early ds-inline-sm">提前解锁</span>}
       {relic && (
         <span
-          className="ucr-tag is-relic"
+          className="ucr-tag is-relic ds-inline-sm"
           data-t="ucr-relic-tag"
           title={`驻守圣物：${AGE_ZH[relic.minAge] ?? `${relic.minAge}时代`}起每件攻击 +${relic.perRelicAtk}，最多 +${relic.maxAtk}；排行按 0 件计算`}
         >
@@ -83,7 +83,7 @@ function CivTags({
       )}
       {row.ignoreArmorTech && <CivRankIgnoreArmorTag techZh={row.ignoreArmorTech} />}
       {row.bonusDamageReduction !== undefined && row.bonusDamageReduction > 0 && (
-        <span className="ucr-tag is-modeled" data-t="ucr-bdr-tag" title={formatBdrDetail(row.bonusDamageReduction)}>
+        <span className="ucr-tag is-modeled ds-inline-sm" data-t="ucr-bdr-tag" title={formatBdrDetail(row.bonusDamageReduction)}>
           <span className="nw ucr-seg-sp">额外伤害减免</span>{' '}
           <span className="nw">
             <span className="num">{formatBdrSigned(row.bonusDamageReduction)}</span>（已计入）
@@ -97,7 +97,7 @@ function CivTags({
         <CivRankMechTag key={pill} text={`未计入：${pill}`} />
       ))}
       {row.missingTechs.length > 0 ? (
-        <span className="ucr-tag is-miss">
+        <span className="ucr-tag is-miss ds-inline-sm">
           <span>缺</span>{' '}
           {row.missingTechs.map((t, i) => (
             <Fragment key={t.id}>
@@ -107,7 +107,7 @@ function CivTags({
           ))}
         </span>
       ) : (
-        <span className="ucr-all-tech">科技齐全</span>
+        <span className="ucr-all-tech ds-muted-xs">科技齐全</span>
       )}
       {triggers.map((trigger) => {
         const { key, auto } = trigger;
@@ -145,7 +145,7 @@ function UnitRankSourceCards({ row, narrow, trigger }: { row: UnitCivRankRow; na
   const quote = narrow || trigger?.quoteKey === row.rankQuote?.quoteKey ? row.rankQuote : undefined;
   if (!sources?.length && !research?.length && !quote) return null;
   return (
-    <div className="ucr-source-list">
+    <div className="ucr-source-list ds-grid-sm">
       {sources?.map((group) => (
         <AutoRankCard key={group.key} group={group} civZh={row.civZh} labels={UNIT_SOURCE_METRICS} value={sourceMetricValue} />
       ))}
@@ -191,7 +191,7 @@ function SelectButton({ row, slot, full, onToggle }: { row: UnitCivRankRow; slot
         if (!disabled) onToggle(row.civ);
       }}
     >
-      <span className="ucr-circle" aria-hidden="true">
+      <span className="ucr-circle ds-center" aria-hidden="true">
         {slot ?? ''}
       </span>
     </button>
@@ -263,7 +263,7 @@ export function UnitCivRankTable({
     const activeMeta = RANK_COL_META_BY_KEY[activeMetricCol];
     const colSpan = showSelectCol ? 4 : 3;
     return (
-      <div className="ucr-table-wrap is-mobile">
+      <div className="ucr-table-wrap is-mobile ds-surface">
         <table ref={tableRef} className={showSelectCol ? 'ucr-table ucr-table--mobile' : 'ucr-table ucr-table--mobile is-no-duel'}>
           <colgroup>
             {showSelectCol && <col className="ucr-m-sel" />}
@@ -298,7 +298,7 @@ export function UnitCivRankTable({
                       </td>
                     )}
                     <th scope="row" tabIndex={-1} className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
-                      <div className="ucr-civ-head">
+                      <div className="ucr-civ-head ds-row">
                         <CivIcon c={{ en: row.civ }} alt="" />
                         <span className="ucr-civ-name">{row.civZh}</span>
                       </div>
@@ -315,7 +315,7 @@ export function UnitCivRankTable({
                     {expanded && (
                       <div className="ucr-detail-box">
                         <UnitRankSourceCards row={row} narrow />
-                        <dl className="ucr-dl">
+                        <dl className="ucr-dl ds-grid-2">
                           {RANK_METRIC_COLS.map((meta) => (
                             <div key={meta.col} className="ucr-dl-item">
                               <dt>{meta.fullLabel}</dt>
@@ -343,7 +343,7 @@ export function UnitCivRankTable({
   }
 
   return (
-    <div className="ucr-table-wrap">
+    <div className="ucr-table-wrap ds-surface">
       <table ref={tableRef} className={showSelectCol ? 'ucr-table ucr-table--desktop' : 'ucr-table ucr-table--desktop is-no-duel'}>
         <colgroup>
           {showSelectCol && <col className="ucr-c-sel" />}
@@ -359,7 +359,7 @@ export function UnitCivRankTable({
             <th scope="col" aria-sort={ariaSortFor(sortCol === 'civ', sortDir)}>
               <button
                 type="button"
-                className={sortCol === 'civ' ? 'ucr-sort is-civ is-on' : 'ucr-sort is-civ'}
+                className={sortCol === 'civ' ? 'ucr-sort is-civ is-on ds-inline-sm ds-field-label' : 'ucr-sort is-civ ds-inline-sm ds-field-label'}
                 title="按文明英文名排序"
                 onClick={() => onSort('civ')}
               >
@@ -373,7 +373,7 @@ export function UnitCivRankTable({
               const labelNode = meta.unitLabel ? (
                 <span className="ucr-th-stack">
                   <span>{meta.shortLabel}</span>
-                  <span className="ucr-th-unit">{meta.unitLabel}</span>
+                  <span className="ucr-th-unit ds-field-label">{meta.unitLabel}</span>
                 </span>
               ) : (
                 <span>{meta.shortLabel}</span>
@@ -381,12 +381,12 @@ export function UnitCivRankTable({
               return (
                 <th key={meta.col} scope="col" aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}>
                   {sortable ? (
-                    <button type="button" className={active ? 'ucr-sort is-on' : 'ucr-sort'} title={meta.fullLabel} onClick={() => onSort(meta.col)}>
+                    <button type="button" className={active ? 'ucr-sort is-on ds-inline-sm ds-field-label' : 'ucr-sort ds-inline-sm ds-field-label'} title={meta.fullLabel} onClick={() => onSort(meta.col)}>
                       {labelNode}
                       <Icon name={sortIconFor(active, sortDir)} />
                     </button>
                   ) : (
-                    <span className="ucr-th-na" title={meta.fullLabel}>
+                    <span className="ucr-th-na ds-center ds-muted-xs" title={meta.fullLabel}>
                       {labelNode}
                     </span>
                   )}
@@ -413,7 +413,7 @@ export function UnitCivRankTable({
                     </td>
                   )}
                   <th scope="row" tabIndex={-1} className={sortCol === 'civ' ? 'ucr-civ-cell is-sorted' : 'ucr-civ-cell'}>
-                    <div className="ucr-civ-head">
+                    <div className="ucr-civ-head ds-row">
                       <CivIcon c={{ en: row.civ }} alt="" />
                       <span className="ucr-civ-name">{row.civZh}</span>
                     </div>

@@ -111,7 +111,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
     requestAnimationFrame(() => focus(editorTitle.current));
   };
   const renderResearch = (field: 'done' | 'targets', query: string, setQuery: (value: string) => void) => (
-    <fieldset className="army-card">
+    <fieldset className="army-card ds-panel">
       <legend>{field === 'done' ? '已完成' : '本次目标'}</legend>
       <p className="note">{field === 'done' ? '只标记已经研究的项目；低级前置自动推导，不重收历史费用。' : '可选强化默认不选；形态必需和必要前置自动保留。'}</p>
       <label>
@@ -173,7 +173,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
             : undefined
         }
       />
-      <p className="army-boundary">
+      <p className="army-boundary ds-surface ds-row">
         <Icon name="info" />
         <span>
           本期只算新增训练与研究。假设已具备必要的训练与研究建筑，不核实建筑存量、不计建筑投资、升时代、人口住房、维修及其它转型投入；不提供成型时间。
@@ -204,14 +204,14 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
         </label>
       )}
       {!config ? (
-        <section className="army-card">
+        <section className="army-card ds-panel">
           <h2>无法打开这个方案链接</h2>
           <div role="alert">
             {decoded.errors.map((e) => (
               <p key={e}>{e}</p>
             ))}
           </div>
-          <div className="army-actions">
+          <div className="army-actions ds-row-wrap-between">
             <label>
               原始参数
               <textarea readOnly value={location.search} />
@@ -232,9 +232,9 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
         </section>
       ) : (
         <>
-          <div className="army-context army-card">
+          <div className="army-context army-card ds-panel">
             <h2>文明与时代</h2>
-            <div className="army-fields">
+            <div className="army-fields ds-grid-2">
               <div className="army-field">
                 <label htmlFor="army-civ">文明</label>
                 <CivPicker
@@ -263,7 +263,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
             <p className="note">按当前已到达时代计价，不比较跨时代研究顺序。切换后保留原有项，并重新核验。</p>
           </div>
           {decoded.dataChanged && (
-            <section className="army-card" role="alert">
+            <section className="army-card ds-panel" role="alert">
               <h2>数据版本已变化</h2>
               <p>
                 输入已保留，旧版金额不会沿用。确认后按当前 DE Update <span className="num">{ARMY_COST_DATA}</span> 重新核算。
@@ -281,7 +281,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
             </section>
           )}
           {loadingError ? (
-            <section className="army-card" role="alert">
+            <section className="army-card ds-panel" role="alert">
               <h2>研究与训练资料加载失败</h2>
               <p>方案输入已保留，尚未生成报价。</p>
               <button className="btn" type="button" onClick={() => window.location.reload()}>
@@ -293,7 +293,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
           ) : null}
           {editing ? (
             <section className="army-editor">
-              <div className="army-section-heading">
+              <div className="army-section-heading ds-row-wrap-between">
                 <h2 ref={editorTitle} tabIndex={-1}>
                   编辑研究
                 </h2>
@@ -309,7 +309,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                 </button>
               </div>
               <p>选择即时应用。取消手动标记只撤销手动意图，仍被需要的前置会继续保留。</p>
-              <div className="army-editor-columns">
+              <div className="army-editor-columns ds-grid-2">
                 {renderResearch('done', doneSearch, setDoneSearch)}
                 {renderResearch('targets', targetSearch, setTargetSearch)}
               </div>
@@ -317,8 +317,8 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
           ) : (
             <div className="army-workspace">
               <div className="army-inputs">
-                <section className="army-card">
-                  <div className="army-section-heading">
+                <section className="army-card ds-panel">
+                  <div className="army-section-heading ds-row-wrap-between">
                     <h2>新增训练兵种</h2>
                     <span className="nw num">{config.rows.length} / 12 行</span>
                   </div>
@@ -331,7 +331,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                       rowHasError = Boolean(line && line.status !== 'ok' && line.reason);
                     return (
                       <article className="army-unit-row" key={index}>
-                        <div className="army-section-heading">
+                        <div className="army-section-heading ds-row-wrap-between">
                           <button
                             id={`army-unit-${index}`}
                             className="army-unit-button"
@@ -371,7 +371,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                             <Icon name="x" />
                           </button>
                         </div>
-                        <div className="army-fields">
+                        <div className="army-fields ds-grid-2">
                           <label>
                             新增训练数量
                             <input
@@ -403,7 +403,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                           </p>
                         )}
                         {line?.subtotal && (
-                          <div className="army-line-total">
+                          <div className="army-line-total ds-wrap">
                             <span>
                               {isPair && line.billedBatches !== null ? (
                                 <>
@@ -425,7 +425,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                             <PairOddBillingHint qty={line.qtyValue} batches={line.billedBatches} delivered={line.deliveredQty} dataT="army-cost-pair-hint" />
                           )}
                         {line?.status === 'ok' && line.estimatedTechs.length > 0 && (
-                          <p className="army-boundary army-estimate-note" data-t="army-row-estimate-note" role="note">
+                          <p className="army-boundary army-estimate-note ds-surface ds-row" data-t="army-row-estimate-note" role="note">
                             <Icon name="triangle-alert" />
                             <span>已按可解码条目计入：{line.estimatedTechs.join('、')}；另含未解码资源或条件效果，本行单价与训练费仅为估算。</span>
                           </p>
@@ -497,15 +497,15 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                     </p>
                   </div>
                 </section>
-                <section className="army-card">
-                  <div className="army-section-heading">
+                <section className="army-card ds-panel">
+                  <div className="army-section-heading ds-row-wrap-between">
                     <h2>研究状态</h2>
                     <button className="btn" type="button" ref={editRef} onClick={openEditor}>
                       <Icon name="filter" />
                       编辑研究
                     </button>
                   </div>
-                  <div className="army-fields">
+                  <div className="army-fields ds-grid-2">
                     <div>
                       <h3>已完成</h3>
                       <strong className="num">{config.done.length} 项</strong>
@@ -517,7 +517,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                       <p className="note">所选强化，加必要升级与前置。</p>
                     </div>
                   </div>
-                  <div className="army-tags">
+                  <div className="army-tags ds-wrap">
                     {result?.ledger.map((e) => (
                       <span key={e.key}>
                         {e.name} · {STATES[e.status]}
@@ -536,7 +536,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
           )}
         </>
       )}
-      <footer className="army-footer">
+      <footer className="army-footer ds-wrap ds-muted-xs">
         <span>
           数据版本：DE Update <span className="num">{ARMY_COST_DATA}</span>
         </span>

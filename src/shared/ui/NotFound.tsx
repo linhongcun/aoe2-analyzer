@@ -33,7 +33,7 @@ export default function NotFound() {
   return (
     <section className="pane not-found-page">
       <Breadcrumbs current="找不到该页" />
-      <div className="not-found-card">
+      <div className="not-found-card ds-surface">
         <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />PAGE NOT FOUND · 404</p>
         <h1>找不到该页</h1>
         <p className="note">这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。</p>

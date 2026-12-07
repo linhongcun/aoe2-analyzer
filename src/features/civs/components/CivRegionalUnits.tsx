@@ -15,7 +15,7 @@ export function CivRegionalUnits({ civ, units }: { civ: string; units: readonly 
       {!units ? (
         <p role="status">正在加载区域单位…</p>
       ) : (
-        <div className="civ-regional-units">
+        <div className="civ-regional-units ds-grid-sm">
           {lines.map((line) => {
             const base = line[0]!;
             if (line.length === 1)
@@ -29,7 +29,7 @@ export function CivRegionalUnits({ civ, units }: { civ: string; units: readonly 
               <details key={`${civ}-${base.id}`} className="civ-regional-line">
                 <summary>
                   <UnitIcon u={base} />
-                  <span className="civ-regional-name">{base.zh}</span>
+                  <span className="civ-regional-name ds-flex-1">{base.zh}</span>
                   <span className="civ-regional-hint">升级线</span>
                   <Icon name="chevron-down" />
                 </summary>

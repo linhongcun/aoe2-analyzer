@@ -153,9 +153,9 @@ function EcoPayoffBody({
       {parseErrors.length > 0 && <p className="note">链接格式有误，设置暂时锁定。请重置方案后重新配置。</p>}
       <ToolGrid className="eco-columns">
         <fieldset className="eco-settings" disabled={parseErrors.length > 0}>
-          <section className="eco-card">
+          <section className="eco-card ds-panel">
             <h2>研究方案</h2>
-            <div className="eco-form-grid">
+            <div className="eco-form-grid ds-grid-2">
               <div className="eco-field">
                 <label htmlFor="eco-civ">文明</label>
                 <CivPicker
@@ -228,9 +228,9 @@ function EcoPayoffBody({
               </label>
             </div>
           </section>
-          <section className="eco-card">
+          <section className="eco-card ds-panel">
             <h2>固定村民人数</h2>
-            <div className="eco-form-grid">
+            <div className="eco-form-grid ds-grid-2">
               {PAYOFF_RESOURCES.map((r) => {
                 const error = fieldError(r, `${RES_ZH[r]}村民数须`);
                 return (
@@ -250,7 +250,7 @@ function EcoPayoffBody({
             </div>
             <p className="note">每项 0–200 人；人数固定，不计建造和走动干扰。食物基准按贴近磨坊的农田计算，仅用于静态劳动量折算。</p>
           </section>
-          <section className="eco-card">
+          <section className="eco-card ds-panel">
             <h2>已研究科技</h2>
             <p className="note">明确勾选已有科技。缺前置时停止计算，不自动补研究队列。推车仅作为已完成条件；其费用和 TC 占用不在本次比较中。</p>
             <button type="button" className="btn" onClick={() => update({ ...config, known: [] })}>
@@ -262,7 +262,7 @@ function EcoPayoffBody({
                 {available
                   .filter((t) => t.bz.replace(/\n/g, '') === group)
                   .map((t) => (
-                    <label className="eco-check" key={t.id}>
+                    <label className="eco-check ds-row" key={t.id}>
                       <input
                         type="checkbox"
                         aria-label={`已有${t.zh}`}

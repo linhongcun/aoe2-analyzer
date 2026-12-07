@@ -28,7 +28,7 @@ const unverifiedBody = (reason: string) => (ONE_REASON.has(reason) ? reason : `$
 export function SiegeBdrCallout({ bdr }: { bdr: SiegeBdrBreakdown }) {
   const keepMul = Number((1 - bdr.rate).toFixed(2));
   return (
-    <p className="siege-callout siege-callout-bdr" data-testid="siege-bdr-note">
+    <p className="siege-callout siege-callout-bdr ds-row" data-testid="siege-bdr-note">
       <Icon name="shield-half" />
       <span>
         波斯堡垒生效：基础近战与穿刺伤害全额保留（<span className="num nw">{formatSiegeDamage(bdr.baseDamage)}</span>），仅各类额外建筑伤害减免{' '}
@@ -51,7 +51,7 @@ export function SiegeRegenCallout({
 }) {
   const perSec = formatRegenAmount(regen.regenPerMin / 60);
   return (
-    <p className="siege-callout siege-callout-regen" data-testid="siege-regen-note">
+    <p className="siege-callout siege-callout-regen ds-row" data-testid="siege-regen-note">
       <Icon name="heart-pulse" />
       <span>
         自愈假设：按连续自愈 <span className="num nw">{regen.regenPerMin} HP/游戏分</span>（约 <span className="num nw">{perSec} HP/游戏秒</span>
@@ -93,7 +93,7 @@ export function SiegeResultCard({ u, b, config, counter, result, conditions }: S
         <h2 id="siege-result-title" className="calc-dock-target" tabIndex={-1}>
           {title}
         </h2>
-        <div className="siege-conds" data-testid="siege-conditions">
+        <div className="siege-conds ds-row-sm" data-testid="siege-conditions">
           <span className={conditions.attackerAgeCustom ? 'siege-cond siege-cond-active nw' : 'siege-cond nw'}>{conditions.civText}</span>
           <span className={conditions.techActive ? 'siege-cond siege-cond-active' : 'siege-cond siege-cond-muted'}>
             {conditions.techActive && <Icon name="flask-conical" />}
@@ -125,7 +125,7 @@ export function SiegeResultCard({ u, b, config, counter, result, conditions }: S
             </span>
           )}
         </div>
-        <dl className="siege-metrics">
+        <dl className="siege-metrics ds-grid-2-sm">
           <div>
             <dt>击数</dt>
             <dd className="num" data-testid="siege-hits">
@@ -150,7 +150,7 @@ export function SiegeResultCard({ u, b, config, counter, result, conditions }: S
             </dd>
           </div>
         </dl>
-        <dl className="siege-breakdown" data-testid="siege-breakdown">
+        <dl className="siege-breakdown ds-grid-2-sm" data-testid="siege-breakdown">
           <div>
             <dt>单击伤害</dt>
             <dd className="num" data-testid="siege-shot-damage">
@@ -205,7 +205,7 @@ export function SiegeResultCard({ u, b, config, counter, result, conditions }: S
           </h2>
         </div>
         <p className="siege-unbreakable-lead">单轮齐射未击毁目标，且两轮间隔回复已完全抵消本轮伤害，不输出无限耗时。</p>
-        <dl className="siege-breakdown" data-testid="siege-breakdown">
+        <dl className="siege-breakdown ds-grid-2-sm" data-testid="siege-breakdown">
           <div>
             <dt>每轮总伤害</dt>
             <dd className="num">{formatSiegeDamage(ub.volleyDamage)}</dd>
@@ -252,7 +252,7 @@ export function SiegeResultCard({ u, b, config, counter, result, conditions }: S
         {SIEGE_MANGONEL_IDS.includes(u.id) ? '规则未核实' : '数据未核实'}，暂不计算
       </h2>
       <p data-testid="siege-unverified-reason">{unverifiedBody(result.reason)}</p>
-      <div className="siege-gap-feedback">
+      <div className="siege-gap-feedback ds-row-wrap">
         <FeedbackLink kind="data" label="反馈数据缺口" />
       </div>
     </section>

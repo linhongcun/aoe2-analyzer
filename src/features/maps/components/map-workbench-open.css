@@ -21,9 +21,7 @@
   stroke-dasharray: 4 2.5;
   opacity: 0.78;
 }
-.map-open-ruler-arrow {
-  fill: var(--color-link);
-}
+.map-open-ruler-arrow { fill: var(--color-link); }
 .map-open-relocate-arc {
   fill: none;
   stroke: var(--color-accent);
@@ -45,11 +43,7 @@
   font-size: var(--fs-xs);
   line-height: 1.55;
 }
-.map-open-kpi-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
+.map-open-kpi-stack, .map-open-kpi-pair { gap: var(--space-2); }
 .map-open-kpi-focus {
   padding: 10px 12px;
   border: 1px solid var(--color-accent-border);
@@ -64,24 +58,8 @@
   color: var(--color-accent);
   line-height: 1.25;
 }
-.map-open-kpi-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-.map-open-kpi-box {
-  padding: 9px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  min-width: 0;
-}
-.map-open-kpi-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--color-muted);
-  line-height: 1.35;
-}
+.map-open-kpi-box { padding: 9px 10px; min-width: 0; }
+.map-open-kpi-label { line-height: 1.35; }
 .map-open-kpi-val {
   margin-top: 3px;
   font-size: var(--fs-body);
@@ -89,66 +67,25 @@
   color: var(--color-text);
   line-height: 1.25;
 }
-.map-open-kpi-meta {
-  margin-top: 2px;
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-  line-height: 1.4;
-}
-.map-open-inline-label {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px;
-}
+.map-open-kpi-meta { margin-top: 2px; line-height: 1.4; }
+.map-open-inline-label { gap: 3px; }
 .map-open-facts {
-  display: flex;
-  flex-direction: column;
   gap: 6px;
-  list-style: none;
-  margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
   line-height: 1.5;
 }
-.map-open-facts strong {
-  color: var(--color-text);
-}
+.map-open-facts strong { color: var(--color-text); }
 
 /* 6 出生位主金前/背轴向参照 */
-.map-open-axis-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-.map-open-axis-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
+.map-open-axis-box { gap: 8px; padding: 10px 12px; }
+.map-open-axis-head, .map-open-axis-chips { gap: 6px; }
 .map-open-axis-title {
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--color-text);
 }
-.map-open-axis-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .map-open-axis-chip {
-  display: inline-flex;
-  align-items: center;
   gap: 4px;
   padding: 3px 8px;
   border-radius: var(--radius-pill);
@@ -180,20 +117,9 @@
   border-radius: var(--radius-md);
   background: var(--color-warn-soft);
 }
-.map-zone-open-callout dt {
-  color: var(--color-warn);
-  font-weight: 700;
-}
-.map-zone-open-callout dd.map-zone-dl-note {
-  color: var(--color-text);
-}
-.map-zone-axis-details {
-  margin-top: var(--space-3);
-  padding: 0 var(--space-3) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
+.map-zone-open-callout dt { color: var(--color-warn); font-weight: 700; }
+.map-zone-open-callout dd.map-zone-dl-note { color: var(--color-text); }
+.map-zone-axis-details { margin-top: var(--space-3); padding: 0 var(--space-3) var(--space-2); }
 .map-zone-axis-details > summary {
   display: list-item;
   list-style-position: inside;
@@ -206,52 +132,22 @@
 }
 
 /* 开放图 2 组纯物理时间账 */
-.map-open-total-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-.map-open-travel-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
+.map-open-total-stack { align-items: flex-end; gap: 2px; }
+.map-open-travel-list { gap: 6px; }
 .map-open-travel-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: 6px 10px;
   padding: 8px 10px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
 }
-.map-open-travel-unit {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
+.map-open-travel-unit { display: inline-flex; min-width: 0; }
 .map-open-travel-unit .uico {
   width: 24px;
   height: 24px;
   margin: 0;
   flex: 0 0 auto;
 }
-.map-open-travel-name {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: var(--fs-sm);
-}
+.map-open-travel-name { gap: 1px; font-size: var(--fs-sm); }
 .map-open-travel-times {
-  display: flex;
-  flex-direction: column;
   align-items: flex-end;
   gap: 1px;
   margin-left: auto;
@@ -264,16 +160,10 @@
 }
 
 /* <=560px 首列 sticky 实底冻结（防深色透字） */
-.map-open-sticky-table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-@media (max-width: 560px) {
-  .map-open-kpi-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .map-open-sticky-table th:first-child,
-  .map-open-sticky-table td:first-child {
+.map-open-sticky-table { border-collapse: separate; border-spacing: 0; }
+@media (max-width: 720px) {
+  .map-open-kpi-pair { grid-template-columns: minmax(0, 1fr); }
+  .map-open-sticky-table th:first-child, .map-open-sticky-table td:first-child {
     position: sticky;
     left: 0;
     min-width: 108px;
@@ -282,22 +172,10 @@
     box-shadow: 4px 0 8px -4px var(--color-shadow);
     white-space: normal;
   }
-  .map-open-sticky-table th:first-child.nw,
-  .map-open-sticky-table td:first-child.nw {
-    max-width: none;
-    white-space: nowrap;
-  }
-  .map-open-sticky-table thead th:first-child {
-    z-index: 3;
-    background: var(--color-surface-2);
-  }
-  .map-open-sticky-table tbody td:first-child {
-    z-index: 2;
-    background: var(--color-surface);
-  }
+  .map-open-sticky-table th:first-child.nw, .map-open-sticky-table td:first-child.nw { max-width: none; white-space: nowrap; }
+  .map-open-sticky-table thead th:first-child { z-index: 3; background: var(--color-surface-2); }
+  .map-open-sticky-table tbody td:first-child { z-index: 2; background: var(--color-surface); }
 }
-@media (min-width: 960px) {
-  .map-open-spatial-grid {
-    grid-template-columns: 1.04fr 0.96fr;
-  }
+@media (min-width: 901px) {
+  .map-open-spatial-grid { grid-template-columns: 1.04fr 0.96fr; }
 }

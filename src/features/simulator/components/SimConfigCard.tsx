@@ -39,11 +39,11 @@ export function SimConfigCard({
   if (state.mode === 'not-found' || state.mode === 'invalid-data') {
     const isNotFound = state.mode === 'not-found';
     return (
-      <section className="simw-config is-minimal" aria-label="模拟对象" data-t="simw-config">
-        <div className="simw-config-row1">
-          <div className="simw-field simw-field-unit">
-            <span className="simw-label simw-label-sr-mobile">单位</span>
-            <div className="simw-unit-wrap">
+      <section className="simw-config is-minimal ds-panel ds-stack-md" aria-label="模拟对象" data-t="simw-config">
+        <div className="simw-config-row1 ds-wrap">
+          <div className="simw-field simw-field-unit ds-stack-md">
+            <span className="simw-label simw-label-sr-mobile ds-muted-sm">单位</span>
+            <div className="simw-unit-wrap ds-row">
               <UnitPicker
                 id="simunit"
                 label="单位"
@@ -78,11 +78,11 @@ export function SimConfigCard({
   const presetAges = [2, 3, 4].filter((a) => a >= minAge);
 
   return (
-    <section className="simw-config" aria-label="模拟对象" data-t="simw-config">
-      <div className="simw-config-row1">
-        <div className="simw-field simw-field-unit">
-          <span className="simw-label simw-label-sr-mobile">单位</span>
-          <div className="simw-unit-wrap">
+    <section className="simw-config ds-panel ds-stack-md" aria-label="模拟对象" data-t="simw-config">
+      <div className="simw-config-row1 ds-wrap">
+        <div className="simw-field simw-field-unit ds-stack-md">
+          <span className="simw-label simw-label-sr-mobile ds-muted-sm">单位</span>
+          <div className="simw-unit-wrap ds-row">
             <UnitPicker id="simunit" label="单位" list={unitList} value={owner} civ={state.civ} onChange={(u) => onSelectUnit(u.id)} />
             <Link className="simw-detail-btn" to={detailHref} aria-label={`查看${activeUnit.zh}详情`}>
               <Icon name="book-open" />
@@ -94,9 +94,9 @@ export function SimConfigCard({
         {(hasElite || formMeta) && (
           <div className="simw-toggles-row">
             {hasElite && (
-              <div className="simw-field simw-field-tier">
-                <span className="simw-label simw-label-sr-mobile">档位</span>
-                <div className="simw-seg" role="radiogroup" aria-label="普通或精锐" onKeyDown={radioKeyboard}>
+              <div className="simw-field simw-field-tier ds-stack-md">
+                <span className="simw-label simw-label-sr-mobile ds-muted-sm">档位</span>
+                <div className="simw-seg ds-surface" role="radiogroup" aria-label="普通或精锐" onKeyDown={radioKeyboard}>
                   <button type="button" role="radio" aria-checked={!eliteActive} tabIndex={!eliteActive ? 0 : -1} onClick={() => onSwitchTier('base')}>
                     普通
                   </button>
@@ -108,9 +108,9 @@ export function SimConfigCard({
             )}
 
             {formMeta && (
-              <div className="simw-field simw-field-form">
-                <span className="simw-label simw-label-sr-mobile">形态</span>
-                <div className="simw-seg" role="radiogroup" aria-label="单位形态" onKeyDown={radioKeyboard}>
+              <div className="simw-field simw-field-form ds-stack-md">
+                <span className="simw-label simw-label-sr-mobile ds-muted-sm">形态</span>
+                <div className="simw-seg ds-surface" role="radiogroup" aria-label="单位形态" onKeyDown={radioKeyboard}>
                   <button
                     type="button"
                     role="radio"
@@ -135,13 +135,13 @@ export function SimConfigCard({
           </div>
         )}
 
-        <div className="simw-field simw-field-civ">
-          <span className="simw-label simw-label-sr-mobile">文明</span>
+        <div className="simw-field simw-field-civ ds-stack-md">
+          <span className="simw-label simw-label-sr-mobile ds-muted-sm">文明</span>
           <CivPicker id="simciv" label="文明" value={state.civ} allowed={owner.civs} invalid={isUntrainable} compactTrigger onChange={onSelectCiv} />
         </div>
 
-        <div className="simw-field simw-field-age">
-          <label className="simw-label simw-label-sr-mobile" htmlFor="simage">
+        <div className="simw-field simw-field-age ds-stack-md">
+          <label className="simw-label simw-label-sr-mobile ds-muted-sm" htmlFor="simage">
             时代
           </label>
           <AgePicker
@@ -157,10 +157,10 @@ export function SimConfigCard({
         </div>
       </div>
 
-      <div className="simw-config-row2">
-        <div className="simw-preset-group">
-          <span className="simw-label simw-label-sr-mobile">一键预设</span>
-          <div className="simw-presets" role="group" aria-label="一键预设">
+      <div className="simw-config-row2 ds-row-wrap-between">
+        <div className="simw-preset-group ds-row-wrap">
+          <span className="simw-label simw-label-sr-mobile ds-muted-sm">一键预设</span>
+          <div className="simw-presets ds-row-wrap" role="group" aria-label="一键预设">
             <button type="button" disabled={isUntrainable} onClick={() => onApplyPreset('all')}>
               满科技
             </button>
@@ -175,9 +175,9 @@ export function SimConfigCard({
           </div>
         </div>
 
-        <div className="simw-row2-right">
-          <div className="simw-field-cmp">
-            <span className="simw-label simw-label-keep">对照</span>
+        <div className="simw-row2-right ds-row-wrap">
+          <div className="simw-field-cmp ds-row">
+            <span className="simw-label simw-label-keep ds-muted-sm">对照</span>
             <CivPicker
               id="simcmp"
               label="对照文明"

@@ -152,7 +152,7 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
     {
       id: 'relocate-gold',
       label: (
-        <span className="map-open-inline-label">
+        <span className="map-open-inline-label ds-inline-wrap">
           <span>主金</span>
           <Icon name="arrow-right" className="ic map-wb-inline-ic" />
           <span>备用金</span>
@@ -214,8 +214,8 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
 
   return (
     <section className="map-wb-section" aria-labelledby="map-open-ledgers-head" data-testid="map-open-ledgers">
-      <div className="map-wb-section-head">
-        <h4 id="map-open-ledgers-head" className="map-wb-section-title">
+      <div className="map-wb-section-head ds-row-wrap-between">
+        <h4 id="map-open-ledgers-head" className="map-wb-section-title ds-row">
           <span className="ds-diamond" aria-hidden="true" />
           开放图物理行军与转矿参照账（2 组）
         </h4>
@@ -224,9 +224,9 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
 
       <div className="map-ledgers-grid">
         {/* Card ①：双方 TC 间直线下界行军时间账 */}
-        <section className="map-wb-card map-ledger-card" aria-labelledby="map-open-travel-head" data-testid="map-open-travel-ledger">
-          <div className="map-wb-card-head">
-            <h5 id="map-open-travel-head" className="map-wb-card-title">
+        <section className="map-wb-card map-ledger-card ds-card ds-stack-md" aria-labelledby="map-open-travel-head" data-testid="map-open-travel-ledger">
+          <div className="map-wb-card-head ds-row-wrap-between">
+            <h5 id="map-open-travel-head" className="map-wb-card-title ds-row-sm ds-title-sm">
               <Icon name="footprints" className="ic map-wb-head-ic" />
               双方 TC 间直线下界行军时间账
             </h5>
@@ -234,10 +234,10 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
           </div>
 
           {scoutRow && (
-            <div className="map-ledger-total-bar">
+            <div className="map-ledger-total-bar ds-row-wrap-between">
               <div>
                 <div className="map-ledger-total-title">{scoutRow.name}单程直驱敌 TC</div>
-                <div className="map-ledger-submeta map-scout-route">
+                <div className="map-ledger-submeta map-scout-route ds-inline-sm">
                   <span>己方 TC 边缘</span>
                   <Icon name="arrow-right" className="ic map-wb-inline-ic" />
                   <span>敌方 TC 边缘</span>
@@ -249,26 +249,26 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
                   )}
                 </div>
               </div>
-              <div className="map-open-total-stack">
+              <div className="map-open-total-stack ds-stack-md">
                 <div className="map-ledger-total-val num nw">{formatNumber(scoutRow.gameSec, 1)} 秒</div>
                 <div className="map-ledger-submeta num nw">实时 {formatNumber(scoutRow.realSec, 1)} 秒</div>
               </div>
             </div>
           )}
 
-          <ul className="map-open-travel-list" data-testid="map-open-travel-rows">
+          <ul className="map-open-travel-list ds-stack-md ds-list-reset" data-testid="map-open-travel-rows">
             {travelRows.map((row) => {
               const unit = core.unitById[row.unitId];
               return (
-                <li key={row.unitId} className="map-open-travel-row" data-travel-unit={row.unitId}>
-                  <div className="map-open-travel-unit">
+                <li key={row.unitId} className="map-open-travel-row ds-surface-2 ds-row-wrap-between" data-travel-unit={row.unitId}>
+                  <div className="map-open-travel-unit ds-row">
                     {unit && <UnitIcon u={unit} />}
-                    <div className="map-open-travel-name">
+                    <div className="map-open-travel-name ds-stack-md">
                       <strong>{row.name}</strong>
                       <span className="note num nw">{formatNumber(row.speed, 2)} 格/秒</span>
                     </div>
                   </div>
-                  <div className="map-open-travel-times">
+                  <div className="map-open-travel-times ds-stack-md">
                     <span className="map-open-travel-main num nw">{formatNumber(row.gameSec, 1)} 秒</span>
                     <span className="note num nw">
                       实时 {formatNumber(row.realSec, 1)} 秒 · 区间 {formatNumber(row.minGameSec, 1)}–{formatNumber(row.maxGameSec, 1)} 秒
@@ -293,7 +293,7 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
             </p>
           )}
 
-          <p className="map-ledger-warn-note">
+          <p className="map-ledger-warn-note ds-row-sm ds-tone-warn">
             <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
             <span>
               直线下界理论最快参考（按 <span className="num nw">3 局</span> TC 边缘 <span className="num nw">66.22 / 68.07 / 73.00 格</span>
@@ -301,7 +301,7 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
             </span>
           </p>
 
-          <div className="map-ledger-footer">
+          <div className="map-ledger-footer ds-row-wrap-between">
             <span className="note">经本页「复制分析链接」分享复现</span>
             {scoutId !== null && (
               <Link className="map-wb-deeplink" to={`/unit/${scoutId}`}>
@@ -313,9 +313,9 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
         </section>
 
         {/* Card ②：本侧采集与转矿直线下界参照账 */}
-        <section className="map-wb-card map-ledger-card" aria-labelledby="map-open-gather-head" data-testid="map-open-gather-ledger">
-          <div className="map-wb-card-head">
-            <h5 id="map-open-gather-head" className="map-wb-card-title">
+        <section className="map-wb-card map-ledger-card ds-card ds-stack-md" aria-labelledby="map-open-gather-head" data-testid="map-open-gather-ledger">
+          <div className="map-wb-card-head ds-row-wrap-between">
+            <h5 id="map-open-gather-head" className="map-wb-card-title ds-row-sm ds-title-sm">
               <Icon name="move-horizontal" className="ic map-wb-head-ic" />
               本侧采集与转矿直线下界参照账
             </h5>
@@ -323,9 +323,9 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
           </div>
 
           {relocRes?.status === 'known' && relocRes.gameSeconds && relocRes.realSeconds && relocRes.outbound.effectiveSpeed !== null && (
-            <div className="map-ledger-total-bar">
+            <div className="map-ledger-total-bar ds-row-wrap-between">
               <div>
-                <div className="map-ledger-total-title map-open-inline-label">
+                <div className="map-ledger-total-title map-open-inline-label ds-inline-wrap">
                   <span>主金</span>
                   <Icon name="arrow-right" className="ic map-wb-inline-ic" />
                   <span>备用金村民单程转场下界</span>
@@ -340,7 +340,7 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
                   )}
                 </div>
               </div>
-              <div className="map-open-total-stack">
+              <div className="map-open-total-stack ds-stack-md">
                 <div className="map-ledger-total-val num nw">{formatNumber(relocRes.gameSeconds[seed], 1)} 秒</div>
                 <div className="map-ledger-submeta num nw">实时 {formatNumber(relocRes.realSeconds[seed], 1)} 秒</div>
               </div>
@@ -372,7 +372,7 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
             脚本最小距离按玩家出生点中心参数约束，而实测值为 TC（<span className="num nw">4×4</span>
             ）至矿/浆果占地边缘的最近欧氏直线下界，故实测边距通常小于脚本中心半径。
           </p>
-          <p className="map-ledger-warn-note">
+          <p className="map-ledger-warn-note ds-row-sm ds-tone-warn">
             <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
             <span>
               <span className="num nw">3 局 6 出生位</span>实测直线下界尚不足 <span className="num nw">30 局</span>
@@ -383,7 +383,7 @@ export function MapOpenLedgers({ model, analysisCtx, state }: MapOpenLedgersProp
       </div>
 
       {/* 底部常驻边界声明卡 */}
-      <div className="map-wb-notice-bar is-status map-wb-scope-note" data-testid="map-wb-open-scope-note">
+      <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-open-scope-note">
         <Icon name="info" className="ic map-wb-inline-ic" />
         <span>
           开放图模式专注{model.name} <span className="num nw">{model.matchSize}</span>{' '}

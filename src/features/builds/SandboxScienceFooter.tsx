@@ -3,8 +3,8 @@ import { Icon } from '../../shared/ui/Icon';
 
 export function SandboxScienceFooter() {
   return (
-    <section className="sbx-science-footer" aria-labelledby="sbx-science-title" data-testid="sandbox-science-footer">
-      <div className="sbx-science-head">
+    <section className="sbx-science-footer ds-subcard ds-text2-xs" aria-labelledby="sbx-science-title" data-testid="sandbox-science-footer">
+      <div className="sbx-science-head ds-row">
         <Icon name="info" />
         <h2 id="sbx-science-title">科学推演口径与未建模边界</h2>
       </div>

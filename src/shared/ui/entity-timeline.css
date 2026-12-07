@@ -1,7 +1,5 @@
 /* 文明、单位与建筑详情页极简纵向更新日志时间线（Issue 1643；issue 1670 升级对齐与 DLC 图标节点；issue 1876 语义徽章与分类筛选；issue 1930 时代发售年月、补丁时间与官方公告外链） */
-:is(.et-section, .et-root, .et-entry, .et-text, .et-filter-status > span) {
-  min-width: 0;
-}
+:is(.et-section, .et-root, .et-entry, .et-text, .et-filter-status > span) { min-width: 0; }
 :is(.et-head, .et-group-head) {
   display: flex;
   flex-wrap: wrap;
@@ -10,13 +8,8 @@
   gap: var(--space-1) var(--space-3);
   margin-bottom: var(--space-2);
 }
-.et-head {
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-4);
-}
-.et-group-head {
-  padding-top: var(--space-1);
-}
+.et-head { gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.et-group-head { padding-top: var(--space-1); }
 .et-title {
   margin: 0;
   color: var(--color-text);
@@ -27,28 +20,22 @@
   outline-offset: 4px;
   border-radius: 2px;
 }
+
 /* 防穿透守卫：(0,3,1) 隔离详情页 .ud h3 / .bd h3 / .civ-read h3|h4 (0,1,1) 的 margin 与字号侵入（issue 1670） */
 .et-section .et-root :is(h3, h4).et-group-title {
   margin: 0;
   color: var(--color-text);
   font: 700 var(--fs-body) / 22px var(--font-sans);
 }
-.et-section .et-root .et-group.is-latest :is(h3, h4).et-group-title {
-  color: var(--color-accent);
-}
+.et-section .et-root .et-group.is-latest :is(h3, h4).et-group-title { color: var(--color-accent); }
 :is(.et-count, .et-group-date, .et-group-count, .et-empty, .et-status-text, .et-source, .et-inline-ic, .et-arrow) {
   color: var(--color-muted);
 }
-:is(.et-count, .et-status-text, .et-shared-note, .et-filter-status, .et-toggle, .et-retry) {
-  font-size: var(--fs-sm);
-}
-:is(.et-group-date, .et-group-count, .et-ver, .et-impact, .et-source) {
-  font-size: var(--fs-xs);
-}
+:is(.et-count, .et-status-text, .et-shared-note, .et-filter-status, .et-toggle, .et-retry) { font-size: var(--fs-sm); }
+:is(.et-group-date, .et-group-count, .et-ver, .et-impact, .et-source) { font-size: var(--fs-xs); }
+
 /* 时代发售年月（issue 1930）：纳入 --color-muted 与 --fs-xs 共享组，margin-right: auto 保持右侧条数靠右对齐 */
-.et-group-date {
-  margin-right: auto;
-}
+.et-group-date { margin-right: auto; }
 :is(.et-shared-note, .et-filter-status, .et-empty, .et-error-text) {
   display: flex;
   align-items: flex-start;
@@ -58,19 +45,11 @@
 .et-shared-note {
   margin-bottom: var(--space-4);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
   color: var(--color-text-2);
   line-height: 1.5;
 }
-.et-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
+.et-filters { margin-bottom: var(--space-4); }
 .et-filter-btn {
   display: inline-flex;
   align-items: center;
@@ -79,7 +58,6 @@
   min-height: 44px;
   min-width: 44px;
   padding: 8px 14px;
-  box-sizing: border-box;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -92,15 +70,16 @@
   background: var(--color-surface-2);
   color: var(--color-text);
 }
+
 /* 防穿透守卫：(0,3,0) 覆写 .civ-read :where(button):focus-visible，避免双焦点环（issue 1876） */
 .et-section .et-filter-btn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   box-shadow: none;
 }
+
 /* 防穿透守卫：(0,4,0) 锁定各分类激活态及悬停态，防 base.css button:hover 洗掉激活色（issue 1876） */
-.et-section .et-filter-btn.is-all[aria-pressed='true'],
-.et-section .et-filter-btn.is-all[aria-pressed='true']:hover {
+.et-section .et-filter-btn.is-all[aria-pressed='true'], .et-section .et-filter-btn.is-all[aria-pressed='true']:hover {
   border-color: var(--color-selected);
   background: var(--color-selected);
   color: var(--color-on-selected);
@@ -109,14 +88,12 @@
 :root[data-theme='dark'] .et-section .et-filter-btn.is-all[aria-pressed='true']:hover {
   border-color: var(--color-accent-border);
 }
-.et-section .et-filter-btn.is-buff[aria-pressed='true'],
-.et-section .et-filter-btn.is-buff[aria-pressed='true']:hover {
+.et-section .et-filter-btn.is-buff[aria-pressed='true'], .et-section .et-filter-btn.is-buff[aria-pressed='true']:hover {
   border-color: var(--color-good);
   background: var(--color-good-soft);
   color: var(--color-good);
 }
-.et-section .et-filter-btn.is-nerf[aria-pressed='true'],
-.et-section .et-filter-btn.is-nerf[aria-pressed='true']:hover {
+.et-section .et-filter-btn.is-nerf[aria-pressed='true'], .et-section .et-filter-btn.is-nerf[aria-pressed='true']:hover {
   border-color: var(--color-bad);
   background: var(--color-bad-soft);
   color: var(--color-bad);
@@ -127,8 +104,7 @@
   background: var(--color-warn-soft);
   color: var(--color-warn);
 }
-.et-section .et-filter-btn.is-other[aria-pressed='true'],
-.et-section .et-filter-btn.is-other[aria-pressed='true']:hover {
+.et-section .et-filter-btn.is-other[aria-pressed='true'], .et-section .et-filter-btn.is-other[aria-pressed='true']:hover {
   border-color: var(--color-text-2);
   background: var(--color-tag);
   color: var(--color-text);
@@ -139,18 +115,10 @@
   height: 6px;
   border-radius: var(--radius-pill);
 }
-.et-filter-dot.is-buff {
-  background: var(--color-good);
-}
-.et-filter-dot.is-nerf {
-  background: var(--color-bad);
-}
-.et-filter-dot.is-rework {
-  background: var(--color-warn);
-}
-.et-filter-dot.is-other {
-  background: var(--color-muted);
-}
+.et-filter-dot.is-buff { background: var(--color-good); }
+.et-filter-dot.is-nerf { background: var(--color-bad); }
+.et-filter-dot.is-rework { background: var(--color-warn); }
+.et-filter-dot.is-other { background: var(--color-muted); }
 .et-filter-status {
   margin-bottom: var(--space-4);
   padding: var(--space-2) var(--space-3);
@@ -171,13 +139,8 @@
   margin: 0;
   padding: 0;
 }
-.et-group {
-  position: relative;
-  padding: 0 0 var(--space-5) 42px;
-}
-.et-group:last-child {
-  padding-bottom: 0;
-}
+.et-group { position: relative; padding: 0 0 var(--space-5) 42px; }
+.et-group:last-child { padding-bottom: 0; }
 .et-group::before {
   content: '';
   position: absolute;
@@ -185,9 +148,7 @@
   width: 2px;
   background: var(--color-border);
 }
-.et-group:last-child::before {
-  display: none;
-}
+.et-group:last-child::before { display: none; }
 .et-node {
   position: absolute;
   inset: 0 auto auto 0;
@@ -198,7 +159,6 @@
   width: 30px;
   height: 30px;
   padding: 2px;
-  box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -235,25 +195,17 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
 /* 44x44 触控热区零重叠间距（issue 1930）：-8px 负垂直外边距 × 2 = 16px，精确匹配 var(--space-4) */
-.et-entries {
-  gap: var(--space-4);
-}
-:is(.et-entry, .et-empty, .et-error-text) {
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
-}
+.et-entries { gap: var(--space-4); }
+:is(.et-entry, .et-empty, .et-error-text) { font-size: var(--fs-body); line-height: var(--lh-body); }
 .et-entry {
-  display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
   color: var(--color-text);
 }
 .et-entry-meta {
-  display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-4) var(--space-1);
   flex: 0 1 auto;
   min-width: 0;
@@ -267,18 +219,9 @@
   font-weight: 600;
   line-height: 1.4;
 }
-.et-impact.is-buff {
-  background: var(--color-good-soft);
-  color: var(--color-good);
-}
-.et-impact.is-nerf {
-  background: var(--color-bad-soft);
-  color: var(--color-bad);
-}
-.et-impact.is-rework {
-  background: var(--color-warn-soft);
-  color: var(--color-warn);
-}
+.et-impact.is-buff { background: var(--color-good-soft); color: var(--color-good); }
+.et-impact.is-nerf { background: var(--color-bad-soft); color: var(--color-bad); }
+.et-impact.is-rework { background: var(--color-warn-soft); color: var(--color-warn); }
 .et-impact.is-other {
   border-color: var(--color-border);
   background: var(--color-tag);
@@ -286,9 +229,7 @@
   font-weight: 500;
 }
 .et-vers {
-  display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-4) var(--space-2);
   flex: 0 1 auto;
   min-width: 0;
@@ -302,6 +243,7 @@
   font-family: var(--font-mono);
   line-height: 1.4;
 }
+
 /* 补丁版本标签三态胶囊（issue 1930） */
 .et-vtag {
   display: inline-flex;
@@ -310,17 +252,13 @@
 }
 .et-vtag-pill {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
   min-height: 28px;
   padding: 2px 8px;
-  box-sizing: border-box;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
   font-size: var(--fs-xs);
   line-height: 1.4;
 }
+
 /* 防穿透守卫：(0,4,1) 压过 .civ-read a (0,1,1) 与 base.css a；外层不设 border-radius 防 44x44 四角切角 */
 .et-section .et-root a.et-vtag.is-link {
   position: relative;
@@ -337,22 +275,12 @@
   background: var(--color-link-soft);
   color: var(--color-link);
 }
-.et-section .et-root a.et-vtag.is-link:hover .et-vtag-pill {
-  border-color: var(--color-link);
-}
-.et-section .et-root a.et-vtag.is-link:hover .et-vdate {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
+.et-section .et-root a.et-vtag.is-link:hover .et-vtag-pill { border-color: var(--color-link); }
+.et-section .et-root a.et-vtag.is-link:hover .et-vdate { text-decoration: underline; text-underline-offset: 2px; }
+
 /* 防穿透守卫：(0,5,1) 覆写 .civ-read :where(a, button, summary):focus-visible (0,2,0)，焦点环仅画在内层胶囊 */
-.et-section .et-root a.et-vtag.is-link:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-.et-section .et-root a.et-vtag.is-link:focus-visible .et-vtag-pill {
-  border-color: var(--color-focus);
-  box-shadow: var(--focus-ring);
-}
+.et-section .et-root a.et-vtag.is-link:focus-visible { outline: none; box-shadow: none; }
+.et-section .et-root a.et-vtag.is-link:focus-visible .et-vtag-pill { border-color: var(--color-focus); box-shadow: var(--focus-ring); }
 .et-vtag .et-ver {
   padding: 0;
   border: 0;
@@ -370,41 +298,23 @@
   height: 12px;
   color: var(--color-link);
 }
-.et-text {
-  flex: 1 1 200px;
-  overflow-wrap: anywhere;
-}
-:is(.et-cmp, .et-res, .et-old, .et-new) {
-  display: inline;
-}
+.et-text { flex: 1 1 200px; overflow-wrap: anywhere; }
+:is(.et-cmp, .et-res, .et-old, .et-new) { display: inline; }
 :is(.et-old, .et-new) {
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   box-decoration-break: clone;
 }
-.et-old {
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
-}
+.et-old { background: var(--color-surface-2); color: var(--color-text-2); }
 .et-new {
   background: var(--color-timeline-band);
   color: var(--color-text);
   font-weight: 600;
 }
-:is(.et-arrow, .et-ext-ic) {
-  width: 14px;
-  height: 14px;
-}
-.et-arrow {
-  margin-inline: 3px;
-  vertical-align: -2px;
-}
-.et-res {
-  white-space: nowrap;
-}
-.et-res + .et-res {
-  margin-left: 4px;
-}
+:is(.et-arrow, .et-ext-ic) { width: 14px; height: 14px; }
+.et-arrow { margin-inline: 3px; vertical-align: -2px; }
+.et-res { white-space: nowrap; }
+.et-res + .et-res { margin-left: 4px; }
 .et-res .si {
   width: 16px;
   height: 16px;
@@ -420,44 +330,29 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
 /* 防穿透守卫：(0,3,0) 特异性覆写 .civ-read .num (0,2,0) 琥珀高亮 */
-.et-section .et-root .num:not(.et-ver),
-.et-section .et-count .num,
-.et-section .et-toggle .num {
+.et-section .et-root .num:not(.et-ver), .et-section .et-count .num, .et-section .et-toggle .num {
   color: inherit;
   font-weight: inherit;
 }
-.et-section .et-root .et-ver.num {
-  color: var(--color-text-2);
-  font-weight: 600;
-}
+.et-section .et-root .et-ver.num { color: var(--color-text-2); font-weight: 600; }
+
 /* 防穿透守卫：(0,5,0) 压过既有 .et-section .et-root .et-ver.num (0,4,0) 与 .civ-read .num (0,2,0) */
-.et-section .et-root .et-vtag .et-ver.num {
-  color: var(--color-text);
-  font-weight: 600;
-}
+.et-section .et-root .et-vtag .et-ver.num { color: var(--color-text); font-weight: 600; }
+
 /* 防穿透守卫：(0,5,0) 与 (0,6,1) 压过既有 .et-section .et-root .num:not(.et-ver) (0,4,0)，锁定态 B / 态 A 日期色与字重 */
-.et-section .et-root .et-vtag .et-vdate.num {
-  color: var(--color-text-2);
-  font-weight: 400;
-}
+.et-section .et-root .et-vtag .et-vdate.num { color: var(--color-text-2); font-weight: 400; }
 .et-section .et-root a.et-vtag.is-link .et-vdate.num {
   border-left-color: currentColor;
   color: var(--color-link);
   font-weight: 400;
 }
+
 /* 防穿透守卫：(0,4,0)/(0,5,0) 锁定筛选胶囊计数色，隔离 .civ-read .num 琥珀色且禁用 opacity 降对比度（issue 1876） */
-.et-section .et-root .et-filter-count.num {
-  color: var(--color-muted);
-  font-weight: 500;
-}
-.et-section .et-filter-btn[aria-pressed='true'] .et-filter-count.num {
-  color: inherit;
-  font-weight: 600;
-}
-.et-actions {
-  margin-top: var(--space-4);
-}
+.et-section .et-root .et-filter-count.num { color: var(--color-muted); font-weight: 500; }
+.et-section .et-filter-btn[aria-pressed='true'] .et-filter-count.num { color: inherit; font-weight: 600; }
+.et-actions { margin-top: var(--space-4); }
 :is(.et-toggle, .et-retry, .et-source a) {
   display: inline-flex;
   align-items: center;
@@ -475,17 +370,9 @@
   font: 600 var(--fs-sm) / 1.4 var(--font-sans);
   cursor: pointer;
 }
-:is(.et-toggle, .et-retry):hover {
-  border-color: var(--color-muted);
-  background: var(--color-surface-2);
-}
-:is(.et-toggle, .et-retry, .et-source a):focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-.et-status-text {
-  margin: 0 0 var(--space-3);
-}
+:is(.et-toggle, .et-retry):hover { border-color: var(--color-muted); background: var(--color-surface-2); }
+:is(.et-toggle, .et-retry, .et-source a):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.et-status-text { margin: 0 0 var(--space-3); }
 .et-skel-list {
   gap: var(--space-4);
   padding-left: var(--space-6);
@@ -499,33 +386,17 @@
   background: var(--color-surface-2);
   animation: et-pulse 1.4s ease-in-out infinite;
 }
-.et-skel-bar.is-title {
-  width: 120px;
-  height: 16px;
-}
-.et-skel-bar.is-line {
-  width: 82%;
-}
-.et-skel-bar.is-short {
-  width: 56%;
-}
+.et-skel-bar.is-title { width: 120px; height: 16px; }
+.et-skel-bar.is-line { width: 82%; }
+.et-skel-bar.is-short { width: 56%; }
 @keyframes et-pulse {
-  50% {
-    opacity: 0.45;
-  }
+  50% { opacity: 0.45; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .et-skel-bar {
-    animation: none;
-  }
+  .et-skel-bar { animation: none; }
 }
-.et-error {
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-:is(.et-error-text, .et-error-text .et-inline-ic) {
-  color: var(--color-bad);
-}
+.et-error { align-items: flex-start; gap: var(--space-3); }
+:is(.et-error-text, .et-error-text .et-inline-ic) { color: var(--color-bad); }
 .et-source {
   display: flex;
   flex-wrap: wrap;
@@ -540,9 +411,7 @@
   color: var(--color-link);
   text-decoration: none;
 }
-.et-source a:hover {
-  text-decoration: underline;
-}
+.et-source a:hover { text-decoration: underline; }
 .et-source-note {
   flex: 1 0 100%;
   margin: 0;
@@ -551,21 +420,10 @@
   line-height: 1.5;
   text-align: start;
 }
-@media (max-width: 600px) {
-  .et-filter-btn {
-    padding: 8px 12px;
-  }
-  .et-group {
-    padding-left: 38px;
-  }
-  .et-entry-meta.has-vers {
-    flex: 1 1 100%;
-    align-items: baseline;
-  }
-  .et-entry-meta.has-vers .et-vers {
-    flex: 1 1 0;
-  }
-  :is(.et-toggle, .et-retry) {
-    width: 100%;
-  }
+@media (max-width: 720px) {
+  .et-filter-btn { padding: 8px 12px; }
+  .et-group { padding-left: 38px; }
+  .et-entry-meta.has-vers { flex: 1 1 100%; align-items: baseline; }
+  .et-entry-meta.has-vers .et-vers { flex: 1 1 0; }
+  :is(.et-toggle, .et-retry) { width: 100%; }
 }

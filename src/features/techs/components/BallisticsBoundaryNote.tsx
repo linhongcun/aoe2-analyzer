@@ -16,7 +16,7 @@ export function BallisticsBoundaryNote({ techs }: { techs: readonly CatalogTech[
       <p className="note" data-ballistics="pk">
         {PK_UNSIMULATED}
       </p>
-      <p className="community-tool-row">
+      <p className="community-tool-row ds-row-wrap">
         <Link className="community-tool-entry" to={DUEL_MODEL_PATH}>
           查看单位 PK 模型边界
         </Link>

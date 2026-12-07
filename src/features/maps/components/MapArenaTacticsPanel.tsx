@@ -84,9 +84,9 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
             : { tone: 'warn', text: `须升至${cutTargetAgeZh}时代解锁` };
 
   return (
-    <section className="map-wb-section map-model-tactics-section" aria-labelledby="map-arena-tactics-head" data-testid="map-arena-tactics">
-      <div className="map-wb-section-head">
-        <h4 id="map-arena-tactics-head" className="map-wb-section-title">
+    <section className="map-wb-section map-model-tactics-section ds-stack-md" aria-labelledby="map-arena-tactics-head" data-testid="map-arena-tactics">
+      <div className="map-wb-section-head ds-row-wrap-between">
+        <h4 id="map-arena-tactics-head" className="map-wb-section-title ds-row">
           <span className="ds-diamond" aria-hidden="true" />
           竞技场实算战术推演（5 类模型）
         </h4>
@@ -98,7 +98,7 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
       <p className="note map-wb-intro">
         以下 5 类战术卡直接消费上方工作台物理模型与 DE 188329 固定数据实算，不含手写文明排名；模型实算结论、下游单段复算工具与未建模实战变量严格分离。
       </p>
-      <div className="map-tactic-sync-bar" data-testid="map-arena-tactics-sync">
+      <div className="map-tactic-sync-bar ds-subcard ds-row" data-testid="map-arena-tactics-sync">
         <Icon name="info" className="ic map-wb-inline-ic" />
         <span>
           当前同步条件：<strong>{selfZh}</strong> vs <strong>{oppZh}</strong> · <span className="nw">{ageZh}时代</span> ·{' '}
@@ -107,7 +107,7 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
         </span>
       </div>
 
-      <div className="map-tactic-stack">
+      <div className="map-tactic-stack ds-stack-md">
         <CastleDropCard castleDrop={castleDrop} seed={state.seed} seedZh={seedZh} builders={state.builders} actions={actions} />
         <WallBreachCard
           wallBreach={wallBreach}
@@ -121,19 +121,19 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
         <RelicControlCard relicControl={relicControl} seed={state.seed} relics={state.relics} rmin={state.rmin} actions={actions} />
 
         {/* 卡 4：墙内安全发育与内矿枯竭拐点 */}
-        <div className="map-tactic-card" data-tactics-card="insideBoom">
-          <div className="map-tactic-head">
+        <div className="map-tactic-card ds-surface" data-tactics-card="insideBoom">
+          <div className="map-tactic-head ds-row-wrap">
             <span className="map-tactic-idx num nw">4</span>
             <Icon name="trending-up" className="ic map-wb-head-ic" />
             <h5 className="map-tactic-title">墙内安全发育与内矿枯竭拐点</h5>
             <span className="map-wb-pill map-wb-pill-good nw">已衔接开局规划器</span>
           </div>
-          <div className="map-tactic-body">
-            <div className="map-tactic-boom-grid">
-              <div className="map-tactic-metric">
-                <span className="map-tactic-k">墙内自然食物与封闭前提</span>
+          <div className="map-tactic-body ds-stack-md">
+            <div className="map-tactic-boom-grid ds-grid-2">
+              <div className="map-tactic-metric ds-subcard ds-stack-md">
+                <span className="map-tactic-k ds-muted-xs">墙内自然食物与封闭前提</span>
                 <strong className="map-tactic-v num nw">约 {formatNumber(insideBoom.naturalFoodBaseNet, 0)} 食物</strong>
-                <span className="map-tactic-sub">
+                <span className="map-tactic-sub ds-muted-xs">
                   <span className="num nw">{herdShortLabel} · 2 猪 · 6 浆果 + 3–4 鹿</span>（含模型腐损估算）；其中牲畜{' '}
                   <span className="num nw">
                     {herdCount} × {herdUnitFood} = {formatNumber(herdGrossFood, 0)} 毛食物
@@ -147,13 +147,13 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
                   ；{insideBoom.freeEarlyEnclosure ? '墙内封闭默认免早期木栅栏围家。' : ''}
                 </span>
               </div>
-              <div className="map-tactic-metric">
-                <span className="map-tactic-k">墙内名义矿源上限（RMS 名义毛量估算）</span>
+              <div className="map-tactic-metric ds-subcard ds-stack-md">
+                <span className="map-tactic-k ds-muted-xs">墙内名义矿源上限（RMS 名义毛量估算）</span>
                 <strong className="map-tactic-v num nw">
                   {insideBoom.insideGoldCap !== null ? `${formatNumber(insideBoom.insideGoldCap, 0)} 金` : '—'} /{' '}
                   {insideBoom.insideStoneCap !== null ? `${formatNumber(insideBoom.insideStoneCap, 0)} 石` : '—'}
                 </strong>
-                <span className="map-tactic-sub">
+                <span className="map-tactic-sub ds-muted-xs">
                   <span className="num nw">80%</span> 预警线：
                   <span className="num nw">{insideBoom.insideGoldWarnAt !== null ? `${formatNumber(insideBoom.insideGoldWarnAt, 0)} 金` : '—'}</span> /{' '}
                   <span className="num nw">{insideBoom.insideStoneWarnAt !== null ? `${formatNumber(insideBoom.insideStoneWarnAt, 0)} 石` : '—'}</span>
@@ -163,9 +163,9 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
             </div>
             <ArenaTacticBoundaryStrip title="未建模实战变量" items={insideBoom.boundaries} />
           </div>
-          <div className="map-tactic-footer">
+          <div className="map-tactic-footer ds-row-wrap-between">
             <span className="note">一键携竞技场 1v1 约束、当前文明、生成档位与起始牲畜进入开局规划器测算墙内矿枯竭拐点。</span>
-            <div className="map-tactic-footer-actions">
+            <div className="map-tactic-footer-actions ds-row-wrap">
               <Link className="map-tactic-link is-primary" to={insideBoom.customPlannerLink}>
                 <span>带竞技场条件进入自定义规划</span>
                 <Icon name="arrow-right" className="ic map-wb-link-ic" />
@@ -179,16 +179,16 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
         </div>
 
         {/* 卡 5：帝王背靠树林切树突袭 */}
-        <div className="map-tactic-card" data-tactics-card="backForestCut">
-          <div className="map-tactic-head">
+        <div className="map-tactic-card ds-surface" data-tactics-card="backForestCut">
+          <div className="map-tactic-head ds-row-wrap">
             <span className="map-tactic-idx num nw">5</span>
             <Icon name="tree-deciduous" className="ic map-wb-head-ic" />
             <h5 className="map-tactic-title">帝王背靠树林切树突袭</h5>
             <span className={`map-wb-pill map-wb-pill-${cutStatusPill.tone} nw`}>{cutStatusPill.text}</span>
           </div>
-          <div className="map-tactic-body">
+          <div className="map-tactic-body ds-stack-md">
             {!backForestCut.unlockedNow && (
-              <div className="map-tactic-degrade">
+              <div className="map-tactic-degrade ds-row-wrap">
                 <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
                 <span>
                   {selfZh}当前时代尚未解锁切树单位（须升至{cutTargetAgeZh}时代解锁），下方预览
@@ -199,28 +199,28 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
                 </button>
               </div>
             )}
-            <div className="map-tactic-rows">
+            <div className="map-tactic-rows ds-stack-md">
               {backForestCut.options.map((opt) => {
                 const unit = analysisCtx.core.unitById[opt.unitId];
                 const meta = CUT_TIER_META[opt.tier];
                 return (
-                  <div className="map-tactic-unit-row" key={opt.unitId} data-tactics-cut-unit={opt.unitId}>
-                    <div className="map-tactic-unit-main">
+                  <div className="map-tactic-unit-row ds-subcard ds-row-wrap-between" key={opt.unitId} data-tactics-cut-unit={opt.unitId}>
+                    <div className="map-tactic-unit-main ds-row">
                       {unit && <UnitIcon u={unit} />}
-                      <div className="map-tactic-unit-info">
-                        <div className="map-tactic-unit-title">
+                      <div className="map-tactic-unit-info ds-stack-md">
+                        <div className="map-tactic-unit-title ds-row-wrap">
                           <strong>{opt.unitName}</strong>
                           <span className={`map-wb-pill map-wb-pill-${meta.tone} nw`}>{meta.label}</span>
                           <span className="map-wb-pill map-wb-pill-neutral nw">{opt.unlockAge === 3 ? '城堡解锁' : '帝王解锁'}</span>
                         </div>
-                        <p className="map-tactic-unit-desc">
+                        <p className="map-tactic-unit-desc ds-muted-xs">
                           单价 <span className="num nw">{formatCostCompact(toCost(opt.cost))}</span> · 移速{' '}
                           <span className="num nw">{formatNumber(opt.speed, 2)} 格/秒</span>
                           {!opt.unlockedAtCurrentAge ? ` · 当前时代未解锁（${opt.unlockAge === 3 ? '城堡' : '帝王'}预览）` : ''}
                         </p>
                       </div>
                     </div>
-                    <div className="map-tactic-unit-actions">
+                    <div className="map-tactic-unit-actions ds-row-wrap">
                       <Link className="map-tactic-link is-secondary" to={opt.unitLink}>
                         <Icon name="book-open" className="ic map-wb-link-ic" />
                         <span>查看单位百科</span>
@@ -232,7 +232,7 @@ export function MapArenaTacticsPanel({ ctx }: { ctx: MapWorkbenchSlotContext }) 
             </div>
             <ArenaTacticBoundaryStrip title="未核实与未建模边界" items={backForestCut.boundaries} />
           </div>
-          <div className="map-tactic-footer">
+          <div className="map-tactic-footer ds-row-wrap-between">
             <span className="note">背林厚度与开路秒数未建模，仅提供对应切树单位百科入口，严禁以拆墙秒数代填。</span>
           </div>
         </div>

@@ -158,7 +158,7 @@ export function Side({
         <UnitIcon u={u} big />
         <div className="duel-head-main">
           <h2 className="duel-side-title">
-            <span className={`civ-side-badge is-${k}`}>{k.toUpperCase()} 方</span>
+            <span className={`ds-pill civ-side-badge is-${k}`}>{k.toUpperCase()} 方</span>
             <span>{u.zh}</span>
             {displayCount > 1 && <span className="tag duel-count-pill num nw">× {displayCount}</span>}
           </h2>

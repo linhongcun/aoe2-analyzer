@@ -21,7 +21,7 @@ export function DisplayedReloadNote({ unit, hasAttack }: { unit: Pick<Unit, 'rof
 
   return (
     <div className="ud-rof-diff">
-      <div className="ud-rof-diff-title">
+      <div className="ud-rof-diff-title ds-row-sm">
         <Icon name="info" />
         <span>
           {hasAttack ? (

@@ -48,17 +48,17 @@ export function ProductionSupplyPanel({
   const hasErrors = validation.errors.length > 0;
   const summary = supplyHeadBadge(config, supply, validation.fieldErrors, validation.errors.length);
   return (
-    <section className="production-supply-panel" aria-labelledby="production-supply-title">
+    <section className="production-supply-panel ds-surface" aria-labelledby="production-supply-title">
       <h2 id="production-supply-title" className="supply-accordion-heading">
         <button
           type="button"
           id="production-supply-toggle"
-          className="supply-accordion-head"
+          className="supply-accordion-head ds-grid-2"
           aria-expanded={expanded}
           aria-controls="production-supply-body"
           onClick={() => onExpandedChange(!expanded)}
         >
-          <span className="supply-accordion-title">
+          <span className="supply-accordion-title ds-row">
             <Icon name="filter" />
             <span>{SUPPLY_PANEL_TITLE}</span>
           </span>
@@ -70,7 +70,7 @@ export function ProductionSupplyPanel({
       </h2>
       {expanded && (
         <div className="supply-panel-body" id="production-supply-body">
-          <div className="supply-master-row">
+          <div className="supply-master-row ds-row-wrap-between">
             <label className="production-checkbox">
               <input
                 type="checkbox"
@@ -110,7 +110,7 @@ export function ProductionSupplyPanel({
 export function SupplyUrlNotice({ notices, onClear }: { notices?: readonly string[]; onClear: () => void }) {
   const list = notices?.length ? notices : [SUPPLY_NOTICE];
   return (
-    <div className="supply-url-notice" role="status" data-testid="supply-url-notice">
+    <div className="supply-url-notice ds-row-wrap-between" role="status" data-testid="supply-url-notice">
       <div>
         {list.map((text) => (
           <p key={text}>{text}</p>

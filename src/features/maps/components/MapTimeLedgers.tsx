@@ -79,8 +79,8 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
 
   return (
     <section className="map-wb-section" aria-labelledby="map-wb-ledgers-head" data-testid="map-time-ledgers">
-      <div className="map-wb-section-head">
-        <h4 id="map-wb-ledgers-head" className="map-wb-section-title">
+      <div className="map-wb-section-head ds-row-wrap-between">
+        <h4 id="map-wb-ledgers-head" className="map-wb-section-title ds-row">
           <span className="ds-diamond" aria-hidden="true" />
           竞技场物理时间账（4 组）
         </h4>
@@ -89,9 +89,9 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
 
       <div className="map-ledgers-grid">
         {/* ① 前置拍堡 / 拍塔时间账 */}
-        <section className="map-wb-card map-ledger-card" aria-labelledby="map-ledger-fwd-head" data-testid="map-ledger-forward">
-          <div className="map-wb-card-head">
-            <h5 id="map-ledger-fwd-head" className="map-wb-card-title">
+        <section className="map-wb-card map-ledger-card ds-card ds-stack-md" aria-labelledby="map-ledger-fwd-head" data-testid="map-ledger-forward">
+          <div className="map-wb-card-head ds-row-wrap-between">
+            <h5 id="map-ledger-fwd-head" className="map-wb-card-title ds-row-sm ds-title-sm">
               <Icon name="hammer" className="ic map-wb-head-ic" />
               前置拍堡 / 拍塔时间账
             </h5>
@@ -100,9 +100,9 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
             </span>
           </div>
 
-          <div className="map-builder-controls">
+          <div className="map-builder-controls ds-row-wrap">
             <span className="map-wb-label">施工村民</span>
-            <div className="map-wb-chip-group" role="group" aria-label="施工村民人数">
+            <div className="map-wb-chip-group ds-wrap" role="group" aria-label="施工村民人数">
               {BUILDER_PRESETS.map((n) => (
                 <button
                   key={n}
@@ -115,7 +115,7 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
                 </button>
               ))}
             </div>
-            <label className="map-builder-input-wrap">
+            <label className="map-builder-input-wrap ds-row-sm">
               <span className="map-wb-label nw">自定义</span>
               <input
                 type="number"
@@ -145,7 +145,7 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
               <p>{forwardDrop.errors.join('；') || '当前文明或时代不可建造该防御建筑，不生成施工计算器链接。'}</p>
               <button
                 type="button"
-                className="map-wb-action-btn"
+                className="map-wb-action-btn ds-surface"
                 onClick={() => (state.age < 3 ? actions.switchAge(3) : actions.switchOverlay(fallbackOverlay))}
               >
                 {state.age < 3 ? '切至城堡时代查看拍堡' : '切至当前可用防御建筑'}
@@ -153,9 +153,9 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
             </div>
           ) : (
             <>
-              <div className="map-ledger-split">
-                <div className="map-ledger-subbox">
-                  <div className="map-ledger-sublabel">行军段（理论最快）</div>
+              <div className="map-ledger-split ds-grid-2">
+                <div className="map-ledger-subbox ds-surface-2">
+                  <div className="map-ledger-sublabel ds-row-sm ds-field-label">行军段（理论最快）</div>
                   <div className="map-ledger-subval num nw">
                     {forwardDrop.status === 'unknown_travel' || !forwardDrop.travelSeconds
                       ? '行军距离待补'
@@ -184,8 +184,8 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
                   )}
                 </div>
 
-                <div className="map-ledger-subbox">
-                  <div className="map-ledger-sublabel">到场施工段（.dat）</div>
+                <div className="map-ledger-subbox ds-surface-2">
+                  <div className="map-ledger-sublabel ds-row-sm ds-field-label">到场施工段（.dat）</div>
                   <div className="map-ledger-subval num nw">{forwardDrop.buildSeconds !== null ? `${formatNumber(forwardDrop.buildSeconds, 2)} 秒` : '—'}</div>
                   <div className="map-ledger-submeta">
                     停采 <span className="num nw">{forwardDrop.buildForgone !== null ? `${formatNumber(forwardDrop.buildForgone, 2)} 木` : '—'}</span>
@@ -193,7 +193,7 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
                 </div>
               </div>
 
-              <div className="map-ledger-total-bar" data-testid="map-forward-total">
+              <div className="map-ledger-total-bar ds-row-wrap-between" data-testid="map-forward-total">
                 <div>
                   <div className="map-ledger-total-title">端到端合计（行军 + 施工）</div>
                   <div className="map-ledger-submeta">
@@ -220,12 +220,12 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
               <p className="note map-ledger-foot-note">
                 注：施工段停采按原伐木单程交仓 <span className="num nw">3 格</span>计，不与出门行军距离混算。
               </p>
-              <p className="map-ledger-warn-note">
+              <p className="map-ledger-warn-note ds-row-sm ds-tone-warn">
                 <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
                 <span>直线下界理论最快参考（不含绕行）；实战可走耗时待客户端多种子校准。</span>
               </p>
 
-              <div className="map-ledger-footer">
+              <div className="map-ledger-footer ds-row-wrap-between">
                 <span className="note">原工具仅复算到场后施工段</span>
                 {constructionLink && (
                   <Link className="map-wb-deeplink" to={constructionLink}>
@@ -254,17 +254,17 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
         />
 
         {/* ④ 侦察摸墙时间 */}
-        <section className="map-wb-card map-ledger-card" aria-labelledby="map-ledger-scout-head" data-testid="map-ledger-scout">
-          <div className="map-wb-card-head">
-            <h5 id="map-ledger-scout-head" className="map-wb-card-title">
+        <section className="map-wb-card map-ledger-card ds-card ds-stack-md" aria-labelledby="map-ledger-scout-head" data-testid="map-ledger-scout">
+          <div className="map-wb-card-head ds-row-wrap-between">
+            <h5 id="map-ledger-scout-head" className="map-wb-card-title ds-row-sm ds-title-sm">
               <Icon name="footprints" className="ic map-wb-head-ic" />
               侦察摸墙时间
             </h5>
             <span className="map-wb-pill map-wb-pill-warn nw">直线下界</span>
           </div>
 
-          <div className="map-scout-head">
-            <span className="map-breach-unit-name">
+          <div className="map-scout-head ds-row-wrap-between">
+            <span className="map-breach-unit-name ds-row-sm">
               {scoutUnit && <UnitIcon u={scoutUnit} />}
               <strong>
                 {scoutUnit?.zh ?? '初始斥候'}（{AGE_ZH[state.age] ?? '城堡时代'}移速）
@@ -278,10 +278,10 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
             </span>
           </div>
 
-          <div className="map-ledger-total-bar">
+          <div className="map-ledger-total-bar ds-row-wrap-between">
             <div>
               <div className="map-ledger-total-title">当前档位单程摸墙</div>
-              <div className="map-ledger-submeta map-scout-route">
+              <div className="map-ledger-submeta map-scout-route ds-inline-sm">
                 己方最近城门 <Icon name="arrow-right" className="ic map-wb-inline-ic" /> 最近敌墙或敌门
                 {gateToWallTiles !== null && (
                   <>
@@ -294,9 +294,9 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
             <div className="map-ledger-total-val num nw">{scoutCurSec !== null ? `${formatNumber(scoutCurSec, 1)} 秒` : '待补'}</div>
           </div>
 
-          <div className="map-ledger-split">
-            <div className="map-ledger-subbox">
-              <div className="map-ledger-sublabel">只算到最近敌门</div>
+          <div className="map-ledger-split ds-grid-2">
+            <div className="map-ledger-subbox ds-surface-2">
+              <div className="map-ledger-sublabel ds-row-sm ds-field-label">只算到最近敌门</div>
               <div className="map-ledger-subval num nw">{scoutGateOnlyCurSec !== null ? `${formatNumber(scoutGateOnlyCurSec, 1)} 秒` : '待补'}</div>
               <div className="map-ledger-submeta">
                 {gateOnlyCurTiles !== null ? (
@@ -309,8 +309,8 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
               </div>
             </div>
 
-            <div className="map-ledger-subbox">
-              <div className="map-ledger-sublabel">黑暗开局移速参考</div>
+            <div className="map-ledger-subbox ds-surface-2">
+              <div className="map-ledger-sublabel ds-row-sm ds-field-label">黑暗开局移速参考</div>
               <div className="map-ledger-subval num nw">{scoutDarkSec !== null ? `${formatNumber(scoutDarkSec, 1)} 秒` : '待补'}</div>
               <div className="map-ledger-submeta">
                 黑暗{' '}
@@ -353,12 +353,12 @@ export function MapTimeLedgers({ model, analysisCtx, state, derived, relicStatus
               '待补'
             )}
           </p>
-          <p className="map-ledger-warn-note">
+          <p className="map-ledger-warn-note ds-row-sm ds-tone-warn">
             <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
             <span>直线下界理论最快参考（不含绕行）；实战可走耗时待客户端多种子校准。</span>
           </p>
 
-          <div className="map-ledger-footer">
+          <div className="map-ledger-footer ds-row-wrap-between">
             <span className="note">经本页「复制分析链接」分享复现</span>
             {scoutActive.scoutUnitId !== null && (
               <Link className="map-wb-deeplink" to={`/unit/${scoutActive.scoutUnitId}`}>

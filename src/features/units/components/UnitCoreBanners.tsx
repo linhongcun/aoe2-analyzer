@@ -23,7 +23,7 @@ function Banner({
   dataT: string;
 }) {
   return (
-    <div className={`ud-core-banner is-${tone}`} role={role} data-t={dataT}>
+    <div className={`ds-wrap ud-core-banner is-${tone}`} role={role} data-t={dataT}>
       <Icon name={icon} />
       <div>
         <strong>{title}</strong>

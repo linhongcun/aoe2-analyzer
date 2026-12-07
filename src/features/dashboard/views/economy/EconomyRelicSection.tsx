@@ -17,20 +17,20 @@ import { EconomyCard, EconomySection, Num, NumText, fmt2, fmtCompact, joinWarnin
 function ThreeRelicRow({ item }: { item: ThreeRelicLineItem }) {
   const civ = civByEn(item.civ);
   return (
-    <li className="econ-three-row" data-three-relic-id={item.id}>
+    <li className="econ-three-row ds-subcard" data-three-relic-id={item.id}>
       <div className="econ-three-unit">
-        <span className="econ-civ-inline">
+        <span className="econ-civ-inline ds-row-sm">
           {civ && <CivIcon c={civ} />}
           <strong>{item.title}</strong>
         </span>
-        <span className="econ-three-meta"><NumText text={item.unitCostMeta} /></span>
+        <span className="econ-three-meta ds-muted-xs"><NumText text={item.unitCostMeta} /></span>
       </div>
       <div className="econ-three-ledger">
-        <span className={`econ-verdict-pill ${item.verdictTone}`}><NumText text={item.verdictLabel} /></span>
-        <p className="econ-three-main"><NumText text={item.goldLedgerSummary} /></p>
-        <p className="econ-three-sub"><NumText text={item.goldComparisonSummary} /></p>
+        <span className={`ds-pill econ-verdict-pill ${item.verdictTone}`}><NumText text={item.verdictLabel} /></span>
+        <p className="econ-three-main ds-title-sm"><NumText text={item.goldLedgerSummary} /></p>
+        <p className="econ-three-sub ds-text2-xs"><NumText text={item.goldComparisonSummary} /></p>
       </div>
-      <p className="econ-three-premise"><NumText text={item.fullPremiseNote} /></p>
+      <p className="econ-three-premise ds-text2-xs"><NumText text={item.fullPremiseNote} /></p>
       <div className="econ-three-action">
         <Link className="btn btn-secondary econ-row-btn" to={item.href}>
           <span className="econ-btn-label"><NumText text={item.buttonLabel} /></span>
@@ -78,11 +78,11 @@ export default function EconomyRelicSection({
       {error ? (
         <DashboardSliceError sliceLabel="1v1 圣物收益" onRetry={onRetry} />
       ) : pending || !relicResult || !singleRelic ? (
-        <div className="econ-loading compact" role="status" aria-live="polite" aria-busy="true">
+        <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">
           正在加载「1v1 圣物收益」数据…
         </div>
       ) : (
-        <div className="econ-relic-grid">
+        <div className="econ-relic-grid ds-grid-2">
           <EconomyCard
             title={<>常规圣物与特殊文明（占 <Num>0 人口</Num>）</>}
             note={
@@ -91,7 +91,7 @@ export default function EconomyRelicSection({
               </>
             }
           >
-            <div className="econ-relic-rows">
+            <div className="econ-relic-rows ds-grid-sm">
               {aztecs && (
                 <Link className="econ-relic-row" to={aztecs.href}>
                   <strong>阿兹特克</strong>
@@ -112,14 +112,14 @@ export default function EconomyRelicSection({
                 <em>研发大干道后</em>
               </Link>
             </div>
-            <p className="econ-inline-note">
+            <p className="econ-inline-note ds-inset ds-text2-xs">
               单件每分钟基准：常规 <Num>{fmtCompact(singleRelic.genericGold)} 金/分</Num> · 阿兹特克 <Num>{fmtCompact(singleRelic.aztecsGold)} 金/分</Num> · 印度斯坦大干道 <Num>{fmtCompact(singleRelic.hindustanisGtrGold)} 金/分</Num> · 勃艮第 <Num>{fmtCompact(singleRelic.burgundiansGold)} 金</Num> + <Num>{fmtCompact(singleRelic.burgundiansFood)} 食/分</Num>（敌方无神论使圣物产金减半至 <Num>{fmtCompact(singleRelic.atheismGold)} 金/分</Num>）。
             </p>
-            {armenians?.warnings.length ? <p className="econ-inline-note">{joinWarnings(armenians.warnings)}</p> : null}
+            {armenians?.warnings.length ? <p className="econ-inline-note ds-inset ds-text2-xs">{joinWarnings(armenians.warnings)}</p> : null}
           </EconomyCard>
 
           <EconomyCard icon={<Icon name="church" />} title="立陶宛圣物加攻档位" note={<>每多存 <Num>1 件</Num>圣物为骑士系加 <Num>1 攻</Num>（上限 <Num>+4</Num>），产金仍按左侧常规速度计算。</>}>
-            <div className="econ-lithuania-grid">
+            <div className="econ-lithuania-grid ds-grid-2-sm">
               {relicResult.lithuanianTiers.map((tier) => (
                 <Link key={tier.count} className="econ-lithuania-tier" to={tier.href}>
                   <strong><Num>{tier.count} 件</Num></strong>
@@ -128,13 +128,13 @@ export default function EconomyRelicSection({
                 </Link>
               ))}
             </div>
-            <p className="econ-inline-note">上限 <Num>+4 攻</Num>；适用于骑士、重装骑士、游侠、烈堤司与精锐烈堤司。</p>
+            <p className="econ-inline-note ds-inset ds-text2-xs">上限 <Num>+4 攻</Num>；适用于骑士、重装骑士、游侠、烈堤司与精锐烈堤司。</p>
           </EconomyCard>
         </div>
       )}
 
       {/* 子块二：按经济人口持续产金榜（不依赖圣物分片，独立可读） */}
-      <div className="econ-subblock" id="dash-econ-passive-gold">
+      <div className="econ-subblock ds-grid" id="dash-econ-passive-gold">
         <div className="econ-subhead">
           <div>
             <h3><Icon name="scale" /><span className="econ-heading-text">按经济人口持续产金榜（<Num>1v1</Num> 可再生源）</span></h3>
@@ -143,31 +143,31 @@ export default function EconomyRelicSection({
           <span className="dash-count-pill num nw">{passiveRows.length} 项可再生源</span>
         </div>
 
-        <ol className="econ-passive-list">
+        <ol className="econ-passive-list ds-grid-sm ds-list-reset">
           {passiveRows.map(({ rank, tied, item }) => {
             const civ = civByEn(item.civ);
             return (
-              <li key={item.key} className="econ-passive-row" data-passive-gold-key={item.key}>
+              <li key={item.key} className="econ-passive-row ds-card" data-passive-gold-key={item.key}>
                 <div className="econ-passive-rank">
                   <DashboardRankBadge rank={rank} tied={tied} />
                 </div>
                 <div className="econ-passive-source">
-                  <span className="econ-civ-inline">
+                  <span className="econ-civ-inline ds-row-sm">
                     {civ && <CivIcon c={civ} />}
                     <strong>{item.civZh} · {item.sourceLabel}</strong>
                   </span>
-                  <span className="econ-passive-cond"><NumText text={item.conditionLabel} /></span>
+                  <span className="econ-passive-cond ds-muted-xs"><NumText text={item.conditionLabel} /></span>
                 </div>
                 <div className="econ-passive-metric">
                   <strong className="econ-accent"><Num>{fmt2(item.goldPerPopPerMin)} {item.unitLabel}</Num></strong>
-                  {item.subMetricText && <span className="econ-passive-sub"><NumText text={item.subMetricText} /></span>}
+                  {item.subMetricText && <span className="econ-passive-sub ds-muted-xs"><NumText text={item.subMetricText} /></span>}
                   {item.conditionalEstimate && (
-                    <span className="econ-est-pill">
+                    <span className="econ-est-pill ds-seg">
                       含续建木工 <Num>约 {fmt2(item.conditionalEstimate.goldPerSupplyPopPerMin)} 金/人口/分</Num>
                     </span>
                   )}
                 </div>
-                <p className="econ-passive-note"><NumText text={item.detailNote} /></p>
+                <p className="econ-passive-note ds-text2-xs"><NumText text={item.detailNote} /></p>
                 <div className="econ-passive-action">
                   <Link className="btn btn-secondary econ-row-btn" to={item.href}>
                     <span className="econ-btn-label">去持续生产</span>
@@ -179,13 +179,13 @@ export default function EconomyRelicSection({
           })}
         </ol>
 
-        <p className="econ-inline-note">
+        <p className="econ-inline-note ds-inset ds-text2-xs">
           排除项：有限石矿（波兰采石换金）、有限鱼源（深海鱼/岸鱼）、战斗或拆建事件产金以及一次性科技产金，均不列入可持续被动产金榜。
         </p>
       </div>
 
       {/* 子块三：3 件圣物单建筑产线收支映射 */}
-      <div className="econ-subblock" id="dash-econ-three-relics">
+      <div className="econ-subblock ds-grid" id="dash-econ-three-relics">
         <div className="econ-subhead">
           <div>
             <h3><Icon name="factory" /><span className="econ-heading-text"><Num>3 件</Num>圣物（<Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)} 金/分</Num>）单建筑产线收支映射</span></h3>
@@ -196,31 +196,31 @@ export default function EconomyRelicSection({
         </div>
 
         {error ? (
-          <p className="econ-inline-note">
+          <p className="econ-inline-note ds-inset ds-text2-xs">
             圣物数据暂未加载，请点击上方「1v1 圣物收益」区域的重新加载按钮恢复 <Num>3 件</Num>圣物单建筑产线收支映射。
           </p>
         ) : pending || !threeRelic ? (
-          <div className="econ-loading compact" role="status" aria-live="polite" aria-busy="true">
+          <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">
             正在核算 3 圣物产线收支…
           </div>
         ) : (
           <div className="econ-three-groups">
-            <div className="econ-three-group">
-              <header className="econ-three-group-head">
+            <div className="econ-three-group ds-card">
+              <header className="econ-three-group-head ds-wrap">
                 <h4>纯 <Num>3 件</Num>圣物组</h4>
                 <span>仅凭 <Num>3 件</Num>圣物（<Num>{fmtCompact(threeRelic.baselineGoldPerMin)} 金/分</Num>）对照单座建筑金耗</span>
               </header>
-              <ol className="econ-three-list">
+              <ol className="econ-three-list ds-grid-sm ds-list-reset">
                 {threeRelic.pureRelicItems.map((item) => <ThreeRelicRow key={item.id} item={item} />)}
               </ol>
             </div>
 
-            <div className="econ-three-group joint">
-              <header className="econ-three-group-head">
+            <div className="econ-three-group joint ds-card">
+              <header className="econ-three-group-head ds-wrap">
                 <h4><Num>3 件</Num>圣物 + 专属非金矿联合供给组</h4>
                 <span>纯 <Num>3 件</Num>圣物无法覆盖，须叠加专属供给来源并计入供给人口</span>
               </header>
-              <ol className="econ-three-list">
+              <ol className="econ-three-list ds-grid-sm ds-list-reset">
                 {threeRelic.jointSupplyItems.map((item) => <ThreeRelicRow key={item.id} item={item} />)}
               </ol>
             </div>

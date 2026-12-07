@@ -15,7 +15,7 @@ function UnitCard({ item, unit, showBuilding }: { item: TechPopulationUnitItem; 
     <Link className="td-pop-unit" data-t="pop-unit-card" data-unit-id={item.id} to={item.href}>
       {unit && <UnitIcon u={unit} />}
       <span>{item.zh}</span>
-      {showBuilding && <span className="td-pop-unit-place">{item.buildingZh}</span>}
+      {showBuilding && <span className="td-pop-unit-place ds-field-label">{item.buildingZh}</span>}
     </Link>
   );
 }
@@ -32,7 +32,7 @@ function BuildingSubgroup({
   const building = buildingById[subgroup.buildingId];
   return (
     <div className="td-pop-subgroup" data-t="pop-building-group" data-building-id={subgroup.buildingId}>
-      <h3 className="td-pop-subhead">
+      <h3 className="td-pop-subhead ds-row">
         {building && <BuildingIcon b={building} />}
         <span>
           {subgroup.buildingZh}
@@ -41,7 +41,7 @@ function BuildingSubgroup({
           </span>
         </span>
       </h3>
-      <div className="td-pop-units">
+      <div className="td-pop-units ds-wrap">
         {subgroup.units.map((item) => (
           <UnitCard key={item.id} item={item} unit={unitById[item.id]} showBuilding={false} />
         ))}
@@ -63,13 +63,13 @@ function PopulationRuleCard({
   const extraCount = group.layout === 'grouped' ? group.extraSubgroups.reduce((sum, sub) => sum + sub.units.length, 0) : group.extraUnits.length;
 
   return (
-    <div className="td-pop-rule" data-t="pop-rule-group">
-      <div className="td-pop-rule-head">
-        <span className="td-pop-rule-caption">
+    <div className="td-pop-rule ds-subcard" data-t="pop-rule-group">
+      <div className="td-pop-rule-head ds-row-wrap-between">
+        <span className="td-pop-rule-caption ds-row-sm">
           <Icon name="users" />
           <span>每名单位研究后占用</span>
         </span>
-        <div className="td-cost-pair">
+        <div className="td-cost-pair ds-row-sm">
           <span className="td-cost-amount num nw">1 人口</span>
           <span className="td-cost-arrow" aria-label="改为">
             <Icon name="arrow-right" />
@@ -79,13 +79,13 @@ function PopulationRuleCard({
       </div>
 
       {group.layout === 'grouped' ? (
-        <div className="td-pop-subgroups">
+        <div className="td-pop-subgroups ds-stack-md">
           {group.previewSubgroups.map((sub) => (
             <BuildingSubgroup key={sub.buildingId} subgroup={sub} unitById={unitById} buildingById={buildingById} />
           ))}
         </div>
       ) : (
-        <div className="td-pop-units">
+        <div className="td-pop-units ds-wrap">
           {group.previewUnits.map((item) => (
             <UnitCard key={item.id} item={item} unit={unitById[item.id]} showBuilding />
           ))}
@@ -110,13 +110,13 @@ function PopulationRuleCard({
             </span>
           </summary>
           {group.layout === 'grouped' ? (
-            <div className="td-pop-subgroups">
+            <div className="td-pop-subgroups ds-stack-md">
               {group.extraSubgroups.map((sub) => (
                 <BuildingSubgroup key={sub.buildingId} subgroup={sub} unitById={unitById} buildingById={buildingById} />
               ))}
             </div>
           ) : (
-            <div className="td-pop-units">
+            <div className="td-pop-units ds-wrap">
               {group.extraUnits.map((item) => (
                 <UnitCard key={item.id} item={item} unit={unitById[item.id]} showBuilding />
               ))}
@@ -138,19 +138,19 @@ export function TechPopulationChanges({
   buildingById: Readonly<Record<number, Building>>;
 }) {
   return (
-    <section className="td-section td-pop-changes" id="tech-population-changes" aria-label="人口空间变化" data-t="tech-population-changes">
+    <section className="td-section td-pop-changes ds-panel" id="tech-population-changes" aria-label="人口空间变化" data-t="tech-population-changes">
       <h2>人口空间变化</h2>
       <p className="td-kicker">{view.introText}</p>
 
-      <div className="td-cost-pills" data-t="pop-summary-pills">
-        <span className="td-cost-pill">
+      <div className="td-cost-pills ds-wrap" data-t="pop-summary-pills">
+        <span className="td-cost-pill ds-pill ds-tone-link">
           <span>
             <span className="num nw">{view.totalUnits} 个</span>受影响单位
           </span>
         </span>
         {view.groups.map((group) => (
           <Fragment key={group.value}>
-            <span className="td-cost-pill">
+            <span className="td-cost-pill ds-pill ds-tone-link">
               <span>
                 每名占 <span className="num nw">{group.popText}</span>
               </span>
@@ -164,14 +164,14 @@ export function TechPopulationChanges({
         ))}
       </div>
 
-      <div className="td-pop-groups">
+      <div className="td-pop-groups ds-stack-md">
         {view.groups.map((group) => (
           <PopulationRuleCard key={group.value} group={group} unitById={unitById} buildingById={buildingById} />
         ))}
       </div>
 
       {view.action && (
-        <div className="td-cost-actions" data-t="pop-actions">
+        <div className="td-cost-actions ds-wrap" data-t="pop-actions">
           <Link className="td-cost-action" data-action={view.action.kind} to={view.action.to}>
             {view.action.label}
           </Link>

@@ -65,9 +65,9 @@ export function HarassmentReceiptStrip({
   if (ws.buildCamp > 0) parts.push(`补营 ${fmt1(ws.buildCamp)}`);
 
   return (
-    <section className="sbx-harass-receipt" aria-label="外部骚扰实算回执" data-testid="harass-receipt-strip">
-      <div className="sbx-harass-receipt-head">
-        <h3 className="sbx-harass-receipt-title">
+    <section className="sbx-harass-receipt ds-grid-2-sm" aria-label="外部骚扰实算回执" data-testid="harass-receipt-strip">
+      <div className="sbx-harass-receipt-head ds-row-wrap">
+        <h3 className="sbx-harass-receipt-title ds-row-sm ds-title-sm">
           <Icon name="shield-half" />
           <span>外部骚扰实算回执</span>
         </h3>
@@ -93,20 +93,20 @@ export function HarassmentReceiptStrip({
       </div>
 
       {parts.length > 0 && (
-        <p className="sbx-receipt-breakdown">
+        <p className="sbx-receipt-breakdown ds-text2-xs">
           停工工时分解（按并集去重实算，单位：村民秒）：<span className="num">{parts.join(' + ')}</span> ={' '}
           <strong className="num nw">{fmt1(ws.total)} 村民秒</strong>
         </p>
       )}
 
-      <ul className="sbx-receipt-items">
+      <ul className="sbx-receipt-items ds-list-reset">
         {report.receipts.map((rec, i) => {
           if (rec.type === 'raid_shelter') {
             const badge = RAID_STATUS_BADGE[rec.status];
             const taskZh = HARASSMENT_TASK_LABELS_ZH[rec.task];
             return (
-              <li key={`rs-${rec.inputIndex}-${i}`} className="sbx-receipt-item" data-testid={`harass-receipt-item-${i}`}>
-                <div className="sbx-receipt-item-top">
+              <li key={`rs-${rec.inputIndex}-${i}`} className="sbx-receipt-item ds-surface-2" data-testid={`harass-receipt-item-${i}`}>
+                <div className="sbx-receipt-item-top ds-row-wrap">
                   <span className={`sbx-receipt-pill ${badge.cls} nw`}>{badge.label}</span>
                   <strong>
                     <span className="num nw">{formatHarassmentClock(rec.atSec)}</span> {taskZh}停采躲 TC：实际{' '}
@@ -139,8 +139,8 @@ export function HarassmentReceiptStrip({
           const badge = CAMP_STATUS_BADGE[rec.campStatus];
           const siteZh = rec.distances.isOutsideWallThirdGold ? '墙外三金' : rec.distances.targetSite === 'third' ? '三金' : '次金';
           return (
-            <li key={`gr-${rec.inputIndex}-${i}`} className="sbx-receipt-item" data-testid={`harass-receipt-item-${i}`}>
-              <div className="sbx-receipt-item-top">
+            <li key={`gr-${rec.inputIndex}-${i}`} className="sbx-receipt-item ds-surface-2" data-testid={`harass-receipt-item-${i}`}>
+              <div className="sbx-receipt-item-top ds-row-wrap">
                 <span className={`sbx-receipt-pill ${badge.cls} nw`}>{badge.label}</span>
                 <strong>
                   <span className="num nw">{formatHarassmentClock(rec.atSec)}</span> 主金被压转{siteZh}（

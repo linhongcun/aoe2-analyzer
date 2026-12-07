@@ -49,8 +49,8 @@ export function UnitPeersPkBar({
     const manualHref = buildPeerManualDuelHref(current, contextCiv);
     const isWarriorPriest = current.id === 1811;
     return (
-      <div className="upeers-pk upeers-pk-unavailable" data-t="peers-duel-unavailable">
-        <p className="upeers-pk-note">
+      <div className="upeers-pk upeers-pk-unavailable ds-inset ds-row-between" data-t="peers-duel-unavailable">
+        <p className="upeers-pk-note ds-text2-sm">
           {isWarriorPriest
             ? '牧师战士具备近战攻击，但同组僧侣与传教士无普通攻击、模型不计算招降胜负，组内暂不提供一键 PK。'
             : '当前单位无普通攻击，单位 PK 模型无法计算招降胜负。'}
@@ -68,10 +68,10 @@ export function UnitPeersPkBar({
   const civAZh = cz(spec.civA) ?? spec.civA;
   const civBZh = cz(spec.civB) ?? spec.civB;
   return (
-    <div className="upeers-pk" data-t="peers-pk">
-      <div className="upeers-pk-main">
+    <div className="upeers-pk ds-inset" data-t="peers-pk">
+      <div className="upeers-pk-main ds-row-between">
         <div className="upeers-pk-left">
-          <div className="upeers-pk-opponents" role="radiogroup" aria-label="选择带入单位 PK 的参照对手" onKeyDown={radioKeyboard}>
+          <div className="upeers-pk-opponents ds-wrap" role="radiogroup" aria-label="选择带入单位 PK 的参照对手" onKeyDown={radioKeyboard}>
             {candidates.map((column: PeerColumn) => {
               const checked = column.id === selected.id;
               return (
@@ -81,10 +81,10 @@ export function UnitPeersPkBar({
                   role="radio"
                   tabIndex={checked ? 0 : -1}
                   aria-checked={checked}
-                  className={`upeers-opponent${checked ? ' is-selected' : ''}`}
+                  className={`ds-surface ds-row-sm upeers-opponent${checked ? ' is-selected' : ''}`}
                   onClick={() => setSelection({ unitId: current.id, opponentId: column.id })}
                 >
-                  <span className="upeers-opponent-check" aria-hidden="true">
+                  <span className="upeers-opponent-check ds-center" aria-hidden="true">
                     {checked && <Icon name="check" />}
                   </span>
                   <UnitIcon u={column.unit} />
@@ -93,7 +93,7 @@ export function UnitPeersPkBar({
               );
             })}
           </div>
-          <p className="upeers-pk-summary" aria-live="polite">
+          <p className="upeers-pk-summary ds-text2-sm" aria-live="polite">
             <span className="nw">
               {civAZh} {current.unit.zh}
             </span>{' '}
@@ -104,7 +104,7 @@ export function UnitPeersPkBar({
             · <span className="nw">{AGE_SHORT_ZH[spec.age as 1 | 2 | 3 | 4]}满科技</span> · <span className="num nw">{modeText(spec.mode, spec.budget)}</span>
           </p>
           {data.freeSummonUnitId === 1260 && (
-            <p className="upeers-free-note" data-t="peers-free-summon-note">
+            <p className="upeers-free-note ds-tone-warn" data-t="peers-free-summon-note">
               <Icon name="triangle-alert" />
               库曼雇佣兵为免费召唤、无训练造价，等资源 PK 将按城堡训练的精锐钦察（战斗属性相同）折算。
             </p>

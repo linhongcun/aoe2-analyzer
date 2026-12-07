@@ -17,7 +17,7 @@ function CivSummary({ column, cz }: { column: PeerColumn; cz: (en: string) => st
   const names = unit.civs.map((en) => cz(en) ?? en);
   const kind = typeShort(unit.type);
   return (
-    <span className="upeers-civs">
+    <span className="upeers-civs ds-muted-xs">
       {kind} · {names.length === 1 ? names[0] : names.length <= 3 ? names.join('、') : null}
       {names.length > 1 && (
         <>
@@ -64,8 +64,8 @@ function CellMain({ rowKey, cell, column }: { rowKey: string; cell: PeerMetricCe
 
 function ColumnHead({ column, cz }: { column: PeerColumn; cz: (en: string) => string | undefined }) {
   const inner = (
-    <span className="upeers-head-inner">
-      <span className="upeers-head-topline">
+    <span className="upeers-head-inner ds-stack-md">
+      <span className="upeers-head-topline ds-row-wrap">
         {column.crossAgeWarning && column.role === 'anchor' ? (
           <span className="upeers-cross-badge">
             <Icon name="triangle-alert" />
@@ -81,14 +81,14 @@ function ColumnHead({ column, cz }: { column: PeerColumn; cz: (en: string) => st
           </span>
         )}
       </span>
-      <span className="upeers-head-mainline">
+      <span className="upeers-head-mainline ds-row">
         <UnitIcon u={column.unit} />
-        <span className="upeers-head-names">
+        <span className="upeers-head-names ds-stack-md">
           <span className="upeers-head-zh nw">{column.unit.zh}</span>
           <span className="upeers-head-en nw">{column.unit.en}</span>
         </span>
       </span>
-      <span className="upeers-head-meta">
+      <span className="upeers-head-meta ds-stack-md">
         <span className={`upeers-age num nw${column.crossAgeWarning ? ' is-cross-age' : ''}`}>
           <AgeImg age={column.displayAge} />
           {AGE_SHORT_ZH[column.displayAge as 1 | 2 | 3 | 4]}时代
@@ -112,7 +112,7 @@ function ColumnHead({ column, cz }: { column: PeerColumn; cz: (en: string) => st
 
 export function UnitPeersTable({ data, cz }: { data: PeerComparisonResult; cz: (en: string) => string | undefined }) {
   return (
-    <div className="upeers-table-wrap" role="region" tabIndex={0} aria-label="同类对照属性表" data-t="peers-table-wrap">
+    <div className="upeers-table-wrap ds-surface" role="region" tabIndex={0} aria-label="同类对照属性表" data-t="peers-table-wrap">
       <table className={`upeers-table upeers-table-cols-${data.columns.length}`} data-t="peers-table">
         <colgroup>
           <col className="upeers-col-metric" />
@@ -148,7 +148,7 @@ export function UnitPeersTable({ data, cz }: { data: PeerComparisonResult; cz: (
                       <CellMain rowKey={row.key} cell={cell} column={column} />
                     </span>
                     {cell.subParts?.length || cell.sub ? (
-                      <span className="upeers-subvalue">{cell.subParts?.length ? <PartsView parts={cell.subParts} /> : cell.sub}</span>
+                      <span className="upeers-subvalue ds-field-label">{cell.subParts?.length ? <PartsView parts={cell.subParts} /> : cell.sub}</span>
                     ) : null}
                     {cell.changed && <span className="upeers-changed-label">变化</span>}
                   </td>

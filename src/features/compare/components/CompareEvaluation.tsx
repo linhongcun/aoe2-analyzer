@@ -78,14 +78,14 @@ function ScoreCell({
   if (status === 'locked') {
     return (
       <td className="compare-score-cell">
-        <span className="compare-empty-state">未解锁</span>
+        <span className="compare-empty-state ds-center ds-field-label">未解锁</span>
       </td>
     );
   }
   if (status === 'no-free-unit') {
     return (
       <td className="compare-score-cell">
-        <span className="compare-empty-state is-nofree">
+        <span className="compare-empty-state is-nofree ds-center ds-field-label">
           <span className="compare-nofree-dash">—</span>
           <span className="compare-nofree-paren">（</span>
           <span className="compare-nofree-label">无免金单位</span>
@@ -105,7 +105,7 @@ function ScoreCell({
   const fd = formatEvalDelta(delta);
   return (
     <td className="compare-score-cell">
-      <span className="compare-score-wrap">
+      <span className="compare-score-wrap ds-inline-sm">
         <span className={cls}>{score.toFixed(1)}</span>
         <span className={`compare-delta num nw is-${fd.kind}`} aria-label={fd.ariaLabel}>
           <span className="compare-delta-paren">(</span>
@@ -150,17 +150,17 @@ export function CompareEvaluationBoard({
   return (
     <div className="compare-board">
       <section className="compare-scores" aria-labelledby="compare-scores-title">
-        <div className="compare-scores-head">
+        <div className="compare-scores-head ds-row-wrap-between">
           <h3 id="compare-scores-title">
             陆战 <span className="num nw">7</span> 维能力对照
           </h3>
           {isNoneGold ? (
-            <span className="compare-scores-hint">
+            <span className="compare-scores-hint ds-muted-xs">
               <span className="compare-scores-hint-desktop">括号内为较同年代黄金充足态变化（+ 抬升 / − 回落 / 0.0 持平）；点击维度核对零金单位与前置条件</span>
               <span className="compare-scores-hint-mobile">次行为较同年代黄金充足态变化（+ 抬升 / − 回落）；点击维度核对零金单位与前置条件</span>
             </span>
           ) : (
-            <span className="compare-scores-hint">点击任一维度展开当前时代双文明客观证据</span>
+            <span className="compare-scores-hint ds-muted-xs">点击任一维度展开当前时代双文明客观证据</span>
           )}
         </div>
         <table id="ctab">
@@ -183,7 +183,7 @@ export function CompareEvaluationBoard({
                     <td>
                       <button type="button" className="compare-axis-btn" aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggleAxis(axis.key)}>
                         <span className="compare-axis-name">{axis.zh}</span>
-                        <span className="compare-axis-toggle">
+                        <span className="compare-axis-toggle ds-inline-sm ds-field-label">
                           <span className="compare-axis-toggle-text">{isOpen ? '收起' : '证据'}</span>
                           <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
                         </span>
@@ -227,7 +227,7 @@ export function CompareEvaluationBoard({
           showVertexDots={radarModel.showVertexDots}
           emptySideBadges={radarModel.emptySideBadges}
         />
-        <p className="compare-legend" data-testid="compare-legend">
+        <p className="compare-legend ds-wrap ds-muted-sm" data-testid="compare-legend">
           <span>
             <span className="compare-swatch compare-swatch-a" aria-hidden="true" />
             琥珀 = 文明 A「{a.zh}」
@@ -237,13 +237,13 @@ export function CompareEvaluationBoard({
             蓝色 = 文明 B「{b.zh}」
           </span>
           {radarModel.hasEmptyLegend && (
-            <span className="compare-legend-empty">
+            <span className="compare-legend-empty ds-row-sm">
               <span className="compare-swatch-empty" aria-hidden="true" />
               空心环 / 跨轴虚线 = 无免金单位（非 <span className="num nw">0.0</span> 分）
             </span>
           )}
         </p>
-        <p className="compare-radar-note" data-testid="compare-radar-note">
+        <p className="compare-radar-note ds-muted-xs" data-testid="compare-radar-note">
           {isNoneGold ? (
             radarModel.isFallback7 ? (
               <>
@@ -263,7 +263,7 @@ export function CompareEvaluationBoard({
           )}
         </p>
         {isNoneGold && (radarModel.hiddenAxes.length > 0 || hasSingleEmpty || radarModel.isFallback7) && (
-          <div className="compare-radar-hidden-note" data-testid="compare-radar-hidden-note">
+          <div className="compare-radar-hidden-note ds-surface-2 ds-text2-xs" data-testid="compare-radar-hidden-note">
             <Icon name="info" className="ic" />
             <div className="compare-radar-hidden-copy">
               {radarModel.hiddenAxes.length > 0 && (
@@ -357,7 +357,7 @@ export function CompareEvaluation({
 
   return (
     <section className="compare-eval" id="compare-eval" aria-labelledby="compare-eval-title">
-      <div className="compare-eval-head ratehead">
+      <div className="compare-eval-head ratehead ds-row-wrap">
         <h2 id="compare-eval-title" className="compare-section-title" tabIndex={-1}>
           {isNaval ? (
             <>
@@ -369,7 +369,7 @@ export function CompareEvaluation({
             </>
           )}
         </h2>
-        <span className="compare-data-badge">
+        <span className="compare-data-badge ds-surface-2 ds-inline-sm ds-field-label">
           <Icon name="database" className="ic" />
           DE <span className="num nw">{patch}</span> 数据派生
         </span>
@@ -380,8 +380,8 @@ export function CompareEvaluation({
       <CompareTheaterInvalidNote visible={theaterInvalidNote} />
       <CompareNavalGoldIgnoredNote visible={navalGoldIgnoredNote} />
       <CompareEvalInvalidNote visible={evalInvalidNote} theater={theater} />
-      <div className="compare-basis" data-testid="compare-rating-basis">
-        <div className="compare-basis-bar">
+      <div className="compare-basis ds-subcard" data-testid="compare-rating-basis">
+        <div className="compare-basis-bar ds-row-between">
           <p className="compare-summary" data-testid="compare-rating-summary">
             <CompareSliceSummary patch={patch} theater={theater} age={age} goldState={goldState} />
           </p>

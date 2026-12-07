@@ -63,7 +63,7 @@ function Reach({ fighter, count }: { fighter: Fighter; count: number }) {
           <>
             {' '}
             · 最小射程 <span className="num nw">{formatHp(minRange)} 格</span>（贴脸时仅前排 <span className="num nw">&lt; {formatHp(minRange)} 格</span>{' '}
-            停火，后排纵深仍可开火） <span className="contact-depth-badge">已按纵深排数区分停火</span>
+            停火，后排纵深仍可开火） <span className="contact-depth-badge ds-pill ds-tone-link">已按纵深排数区分停火</span>
           </>
         ) : (
           <>
@@ -146,7 +146,7 @@ export function GroupContact({
   return (
     <section className="contact-summary" data-t="duel-contact-boundary" aria-label={CONTACT_MODEL}>
       <h3>{CONTACT_MODEL}</h3>
-      <div className="contact-cards">
+      <div className="contact-cards ds-grid-2-sm">
         {hasKite && value.kite && <KiteSummaryCard kite={value.kite} status={status} headingLevel={4} />}
         {ranged && value.firstStrike && (
           <Card title="接敌与远程先手">
@@ -306,7 +306,7 @@ export function MixedContact({
   return (
     <section className="contact-summary" aria-label="本场接触面与接敌摘要">
       <h3>本场接触面与接敌摘要</h3>
-      <div className="contact-cards">
+      <div className="contact-cards ds-grid-2-sm">
         {hasKite && value.kite && <KiteSummaryCard kite={value.kite} mixed status={status} headingLevel={4} />}
         {lines.some((line) => line.fighter.ranged) && (
           <Card title="接敌与远程先手">

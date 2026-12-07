@@ -76,7 +76,7 @@ export function ArmyUnitPicker({ units, civ, fam, selectedUnitId, editingRowInde
         }
       }}
     >
-      <div className="army-picker-head">
+      <div className="army-picker-head ds-row-wrap-between">
         <span className="army-picker-title">
           {mode === 'edit' ? (
             <>
@@ -86,7 +86,7 @@ export function ArmyUnitPicker({ units, civ, fam, selectedUnitId, editingRowInde
             '添加新兵种'
           )}
         </span>
-        <span className="army-picker-count">
+        <span className="army-picker-count ds-muted-xs">
           已显示 <span className="num nw">{`${matches.length} / ${ordered.length}`}</span> 项
         </span>
       </div>
@@ -108,7 +108,7 @@ export function ArmyUnitPicker({ units, civ, fam, selectedUnitId, editingRowInde
         />
       </label>
       <div
-        className="army-picker-options"
+        className="army-picker-options ds-grid-sm"
         ref={listRef}
         role="listbox"
         aria-label={mode === 'edit' ? `第 ${editingRowIndex! + 1} 行可选兵种` : '添加新兵种列表'}
@@ -130,9 +130,9 @@ export function ArmyUnitPicker({ units, civ, fam, selectedUnitId, editingRowInde
             >
               <UnitAvatar pic={entry.u.pic} zh={entry.u.zh} size="md" />
               <span className="army-opt-body">
-                <span className="army-opt-main">
+                <span className="army-opt-main ds-row-wrap">
                   <span className="army-opt-zh">{entry.u.zh}</span>
-                  <span className="army-opt-site"> · {cleanBuildingName(entry.u.bz)}</span>
+                  <span className="army-opt-site ds-muted-xs"> · {cleanBuildingName(entry.u.bz)}</span>
                   <UnitTierBadge tier={tier} />
                   {unitEntryMatchKind(entry, query) === 'py' && <span className="up-badge up-badge-py">拼音命中</span>}
                 </span>

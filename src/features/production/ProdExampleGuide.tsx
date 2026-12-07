@@ -43,8 +43,8 @@ export function canShowArmyCostExample(
 export function ProdExampleGuide({ prompt, testId, onApply, children }: { prompt: string; testId: string; onApply: () => void; children: ReactNode }) {
   return (
     <div className="prod-example-guide">
-      <p className="prod-example-guide-text">{prompt}</p>
-      <button type="button" className="prod-example-chip" data-testid={testId} onClick={onApply}>
+      <p className="prod-example-guide-text ds-text2-sm">{prompt}</p>
+      <button type="button" className="prod-example-chip ds-surface ds-row" data-testid={testId} onClick={onApply}>
         <Icon name="sparkles" />
         <span>{children}</span>
       </button>

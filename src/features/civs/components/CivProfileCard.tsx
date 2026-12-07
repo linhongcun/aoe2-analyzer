@@ -77,43 +77,43 @@ export function CivProfileCard({ civ, formationCount, formationAges, formationsT
         准备一局
       </h2>
       <div className="civ-profile-prep" data-testid="civ-profile-prep">
-        <p className="civ-profile-section-title">本页配兵参考</p>
+        <p className="civ-profile-section-title ds-field-label">本页配兵参考</p>
         {formationCount > 0 ? (
           <Link className="civ-prep-link" data-testid="civ-profile-formations-jump" to={formationsTo ?? '#formations'} state={formationsState}>
-            <span className="civ-profile-icon civ-prep-icon" aria-hidden="true">
+            <span className="civ-profile-icon civ-prep-icon ds-surface ds-center" aria-hidden="true">
               <Icon name="compass" />
             </span>
             <span className="civ-prep-body">
-              <span className="civ-prep-head">
+              <span className="civ-prep-head ds-row-wrap">
                 <span className="civ-prep-title">推荐阵容</span>{' '}
                 <span className="civ-prep-count num nw" data-testid="civ-profile-formations-count">
                   {formationCount} 套
                 </span>
               </span>{' '}
-              <span className="civ-prep-meta" data-testid="civ-profile-formations-meta">
+              <span className="civ-prep-meta ds-muted-xs" data-testid="civ-profile-formations-meta">
                 {formationMeta}
               </span>
             </span>
             <Icon name="chevron-right" className="ic civ-profile-chevron" />
           </Link>
         ) : (
-          <p className="civ-prep-empty" data-testid="civ-profile-formations-empty">
+          <p className="civ-prep-empty ds-subcard ds-muted-xs" data-testid="civ-profile-formations-empty">
             本页暂未整理参考阵容，可先查看下方科技树或使用工具实算。
           </p>
         )}
       </div>
       <div className="civ-profile-tools-wrap">
-        <p id="civ-profile-tools-title" className="civ-profile-tools-title">
+        <p id="civ-profile-tools-title" className="civ-profile-tools-title ds-field-label">
           带入工具实算 · {civ.zh}
         </p>
-        <div className="civ-profile-tools" role="group" aria-labelledby="civ-profile-tools-title">
+        <div className="civ-profile-tools ds-grid-2-sm" role="group" aria-labelledby="civ-profile-tools-title">
           {tools.map((tool) => (
             <Link key={tool.testId} className="civ-tool-link" data-testid={tool.testId} to={tool.to}>
-              <span className="civ-profile-icon civ-tool-icon" aria-hidden="true">
+              <span className="civ-profile-icon civ-tool-icon ds-surface ds-center" aria-hidden="true">
                 <Icon name={tool.icon} />
               </span>
               <span className="civ-tool-body">
-                <span className="civ-tool-name">{tool.title}</span> <span className="civ-tool-desc">{tool.desc}</span>
+                <span className="civ-tool-name">{tool.title}</span> <span className="civ-tool-desc ds-muted-xs">{tool.desc}</span>
               </span>
               <Icon name="chevron-right" className="ic civ-profile-chevron" />
             </Link>

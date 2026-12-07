@@ -139,7 +139,7 @@ export function ReverseCounterDetails({
           </p>
         )}
 
-        <div className="ud-reverse-controls">
+        <div className="ud-reverse-controls ds-grid-2-sm">
           <div>
             <label>敌方文明</label>
             <CivPicker

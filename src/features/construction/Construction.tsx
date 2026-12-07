@@ -70,7 +70,7 @@ export default function Construction() {
     return {
       props: { 'aria-invalid': true as const, 'aria-describedby': id },
       hint: (
-        <span id={id} className="construction-field-error">
+        <span id={id} className="construction-field-error ds-row">
           <Icon name="triangle-alert" />
           <span>{renderNumText(message)}</span>
         </span>
@@ -151,10 +151,10 @@ export default function Construction() {
         </div>
       )}
       <ToolGrid className="construction-grid">
-        <section className="construction-panel" aria-labelledby="construction-config-title">
+        <section className="construction-panel ds-panel" aria-labelledby="construction-config-title">
           <h2 id="construction-config-title">施工配置</h2>
           <fieldset disabled={locked}>
-            <div className="construction-settings">
+            <div className="construction-settings ds-grid-2">
               <div className="construction-field">
                 <label htmlFor="construction-civ">文明</label>
                 <CivPicker
@@ -212,8 +212,8 @@ export default function Construction() {
                 />
                 {baselineError.hint}
               </label>
-              <div className="construction-quick-builders construction-wide">
-                <div className="construction-quick-head">
+              <div className="construction-quick-builders construction-wide ds-subcard ds-grid-sm">
+                <div className="construction-quick-head ds-row-wrap-between ds-text2-sm">
                   <span>快捷调配施工村民（同步上方输入）</span>
                   <span className="construction-quick-value num nw" data-testid="construction-quick-value">
                     {validBuilders !== null ? `${validBuilders} 名村民` : '待修正输入'}
@@ -229,12 +229,12 @@ export default function Construction() {
                   aria-label="快捷调配施工村民滑块"
                   onChange={(e) => update({ ...config, builders: e.target.value })}
                 />
-                <div className="construction-quick-chips" role="group" aria-label="快捷施工人数">
+                <div className="construction-quick-chips ds-wrap" role="group" aria-label="快捷施工人数">
                   {quickBuilderCounts.map((count) => (
                     <button
                       key={count}
                       type="button"
-                      className={validBuilders === count ? 'construction-chip is-active' : 'construction-chip'}
+                      className={validBuilders === count ? 'construction-chip is-active ds-surface ds-center' : 'construction-chip ds-surface ds-center'}
                       aria-pressed={validBuilders === count}
                       onClick={() => update({ ...config, builders: String(count) })}
                     >
@@ -244,7 +244,7 @@ export default function Construction() {
                 </div>
               </div>
             </div>
-            <label className="construction-check">
+            <label className="construction-check ds-row">
               <input type="checkbox" checked={config.hasTownCenter} onChange={(e) => update({ ...config, hasTownCenter: e.target.checked })} />
               已完成过首座城镇中心
             </label>
@@ -253,9 +253,9 @@ export default function Construction() {
             <p className="note">
               默认未研究；免费与前置科技自动联动。切换文明或时代会重置所选科技。保留从建筑模拟器带入的合法科技，没有施工效果的项目不改变工期。
             </p>
-            <div className="construction-techs">
+            <div className="construction-techs ds-grid-2">
               {available.map((t) => (
-                <label className="construction-check" key={t.id}>
+                <label className="construction-check ds-row" key={t.id}>
                   <input
                     type="checkbox"
                     checked={result.selected.has(t.id)}
@@ -271,7 +271,7 @@ export default function Construction() {
           </fieldset>
         </section>
         <section
-          className={`construction-panel construction-summary${errors.length > 0 ? ' is-error' : config.buildingId === 199 ? ' is-warn' : ''}`}
+          className={`ds-panel construction-panel construction-summary${errors.length > 0 ? ' is-error' : config.buildingId === 199 ? ' is-warn' : ''}`}
           aria-labelledby="construction-result-title"
         >
           <h2 id="construction-result-title" className="calc-dock-target" tabIndex={-1}>
@@ -293,7 +293,7 @@ export default function Construction() {
             result.target &&
             result.baseline && (
               <>
-                <dl className="construction-stats">
+                <dl className="construction-stats ds-grid-2">
                   <div>
                     <dt>理论完工时间</dt>
                     <dd data-testid="construction-seconds">{num(result.target.seconds)} 秒</dd>
@@ -342,11 +342,11 @@ export default function Construction() {
           <p className="construction-limit">理论同时施工：所有普通村民已到场。不计步行、阻挡、分批到达、战斗或维修；没有在游戏里实测。</p>
         </section>
       </ToolGrid>
-      <section className="construction-panel" aria-labelledby="construction-gather-title">
+      <section className="construction-panel ds-panel" aria-labelledby="construction-gather-title">
         <h2 id="construction-gather-title">可选：原采集任务</h2>
         <p className="note">同一批村民原本执行相同任务。仅在显式选择后输出该资源的停采量；经济科技使用上方已研究状态。</p>
         <fieldset disabled={locked}>
-          <div className="construction-settings">
+          <div className="construction-settings ds-grid-2">
             <label>
               原任务
               <select aria-label="原采集任务" value={config.task} onChange={(e) => update({ ...config, task: e.target.value as ConstructionTask })}>
@@ -390,9 +390,9 @@ export default function Construction() {
         )}
       </section>
       {!errors.length && (
-        <section className="construction-panel" aria-labelledby="construction-table-title">
+        <section className="construction-panel ds-panel" aria-labelledby="construction-table-title">
           <h2 id="construction-table-title">人数对照</h2>
-          <div className="construction-comparison">
+          <div className="construction-comparison ds-grid-2">
             {result.rows.map((row) => {
               const efficiencyPct =
                 result.single !== null && row.villagerSeconds > 0 ? Math.round(Math.min(1, Math.max(0, result.single / row.villagerSeconds)) * 100) : null;
@@ -430,7 +430,7 @@ export default function Construction() {
           </div>
         </section>
       )}
-      <section className="construction-panel">
+      <section className="construction-panel ds-panel">
         <h2>来源与支持范围</h2>
         <p>
           数据固定为 DE{__DATA_SOURCES__.patch.build}。当前目录 <span className="construction-number">38 类</span>建筑中，
@@ -452,7 +452,7 @@ export default function Construction() {
             计入科技与文明效果后，单个村民建造需 {num(result.baseTime!)} 秒，建造者工作速率 {num(result.builderRate!)}。
           </p>
         )}
-        <ul className="construction-warnings">
+        <ul className="construction-warnings ds-text2-sm">
           {result.warnings.map((w, i) => (
             <li key={i}>{w}</li>
           ))}

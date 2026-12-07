@@ -31,17 +31,17 @@ export type BattleReplayProps =
 export function BattleReplay(props: BattleReplayProps) {
   if (props.fallback) {
     return (
-      <section className="battle-replay br-fallback" aria-label="战斗过程回放" data-t="battle-replay">
-        <div className="br-head">
-          <div className="br-head-left">
+      <section className="battle-replay br-fallback ds-card" aria-label="战斗过程回放" data-t="battle-replay">
+        <div className="br-head ds-row-wrap-between">
+          <div className="br-head-left ds-row-wrap">
             <h3 className="duel-replay-title">战斗过程回放</h3>
-            <span className="br-phase is-link" data-t="replay-phase">
+            <span className="br-phase is-link ds-pill" data-t="replay-phase">
               <Icon name="info" />
               已降级为静态对照
             </span>
           </div>
         </div>
-        <div className="br-fallback-box" role="status" data-t="replay-fallback">
+        <div className="br-fallback-box ds-subcard ds-text2-sm" role="status" data-t="replay-fallback">
           <strong>当前对阵暂不绘制接近与接触过程动画</strong>
           <p>{props.fallback.reason}</p>
         </div>
@@ -100,20 +100,20 @@ function BattleReplayStage({ model, unitById }: { model: BattleReplayModel; unit
     }));
 
   return (
-    <section className="battle-replay" aria-label="战斗过程回放" data-t="battle-replay">
-      <div className="br-head">
-        <div className="br-head-left">
+    <section className="battle-replay ds-card" aria-label="战斗过程回放" data-t="battle-replay">
+      <div className="br-head ds-row-wrap-between">
+        <div className="br-head-left ds-row-wrap">
           <h3 className="duel-replay-title">战斗过程回放</h3>
-          <span className={`br-phase is-${snap.phaseTone}`} data-t="replay-phase">
+          <span className={`ds-pill br-phase is-${snap.phaseTone}`} data-t="replay-phase">
             <Icon name={snap.phaseIcon} />
             {snap.phaseLabel}
           </span>
         </div>
-        <div className="br-meta">
-          <span className="br-pill">
+        <div className="br-meta ds-row-wrap">
+          <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs">
             阵线间距 <span className="num nw">{gapText}</span>
           </span>
-          <span className="br-pill">
+          <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs">
             时刻{' '}
             <span className="num nw" data-t="replay-time">
               {Number(snap.t.toFixed(2))} / {Number(duration.toFixed(2))} 秒
@@ -138,7 +138,7 @@ function BattleReplayStage({ model, unitById }: { model: BattleReplayModel; unit
         onSpeedChange={setSpeed}
       />
 
-      <p className="br-note">{BOUNDARY_NOTES[model.kind]}</p>
+      <p className="br-note ds-muted-xs">{BOUNDARY_NOTES[model.kind]}</p>
     </section>
   );
 }

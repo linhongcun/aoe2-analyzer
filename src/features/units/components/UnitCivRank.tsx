@@ -261,15 +261,15 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
     <section className="ud-section ucr" id="unit-civ-rank" aria-label="各文明满科技对照">
       <div className="ucr-head">
         <h2>各文明满科技对照</h2>
-        <p className="ucr-sub">每个文明按单位 PK 的「满科技」自动计入本方常驻团队加成，并研究完本时代能研究的数值科技与造价科技；只列客观数值，不给综合分。</p>
+        <p className="ucr-sub ds-muted-sm">每个文明按单位 PK 的「满科技」自动计入本方常驻团队加成，并研究完本时代能研究的数值科技与造价科技；只列客观数值，不给综合分。</p>
       </div>
 
       {!data || !tableData ? (
         treeWaiting
       ) : (
         <>
-          <div className="ucr-toolbar">
-            <div className="ucr-toolbar-left">
+          <div className="ucr-toolbar ds-row-wrap">
+            <div className="ucr-toolbar-left ds-row-wrap">
               {bounds.availableAges.length > 1 ? (
                 <AgePicker
                   variant="inline"
@@ -281,7 +281,7 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
                   onChange={(v) => handleAgeChange(Number(v))}
                 />
               ) : (
-                <span className="ucr-age-static">{ageLabel}满科技</span>
+                <span className="ucr-age-static ds-pill ds-text2-sm">{ageLabel}满科技</span>
               )}
               {data.totalCivCount > COLLAPSE_LIMIT && (
                 <div className="ucr-search-wrap">
@@ -289,7 +289,7 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
                 </div>
               )}
             </div>
-            <p className="ucr-count">
+            <p className="ucr-count ds-muted-sm">
               {hasActiveTechFilter ? (
                 <>
                   符合科技筛选 <span className="num nw">{techFilteredRows.length}</span> / <span className="num nw">{data.rows.length}</span> 个{ageLabel}
@@ -324,7 +324,7 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
             onSelectChampion={handleChampionClick}
           />
 
-          {data.commonMechanisms.length > 0 && <p className="ucr-common">全部文明都有：{data.commonMechanisms.join('、')}（未计入单位 PK 模拟）</p>}
+          {data.commonMechanisms.length > 0 && <p className="ucr-common ds-text2-xs">全部文明都有：{data.commonMechanisms.join('、')}（未计入单位 PK 模拟）</p>}
 
           <UnitCivRankPkBar
             data={data}
@@ -340,13 +340,13 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
           />
 
           {narrow && (
-            <div className="ucr-mobile-sort">
-              <label htmlFor="ucr-sort-select" className="ucr-ms-label">
+            <div className="ucr-mobile-sort ds-row">
+              <label htmlFor="ucr-sort-select" className="ucr-ms-label ds-field-label">
                 排序
               </label>
               <select
                 id="ucr-sort-select"
-                className="ucr-ms-select"
+                className="ucr-ms-select ds-flex-1"
                 value={sortCol}
                 onChange={(e) => {
                   const next = e.target.value as RankSortCol;
@@ -361,7 +361,7 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
                 ))}
                 <option value="civ">文明</option>
               </select>
-              <button type="button" className="ucr-ms-dir" onClick={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}>
+              <button type="button" className="ucr-ms-dir ds-surface ds-inline-sm ds-field-label" onClick={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}>
                 <Icon name={sortDir === 'desc' ? 'arrow-down' : 'arrow-up'} />
                 <span>{sortDir === 'desc' ? '从高到低' : '从低到高'}</span>
               </button>
@@ -372,7 +372,7 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
             <UnitCivRankEmpty emptyState={emptyState} ageLabel={ageLabel} unitZh={unit.zh} onClearTechs={handleClearTechs} onClearSearch={() => setQuery('')} />
           ) : (
             <>
-              <p className="ucr-scope-note">「缺」和「科技齐全」仅指通用及区域科技。</p>
+              <p className="ucr-scope-note ds-muted-xs">「缺」和「科技齐全」仅指通用及区域科技。</p>
               <UnitCivRankTable
                 data={tableData}
                 rows={visibleRows}
@@ -404,7 +404,7 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
             </>
           )}
 
-          <ul className="ucr-notes">
+          <ul className="ucr-notes ds-muted-xs">
             {data.combatKind === 'normal' ? (
               <li>裸 DPS = 攻击 ÷ 攻击间隔，不计护甲、命中率和克制加成。</li>
             ) : data.combatKind === 'non-attacking' ? (

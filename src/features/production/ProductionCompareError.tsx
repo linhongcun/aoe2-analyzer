@@ -28,7 +28,7 @@ export function ProductionCompareError({ errors }: { errors: string[] }) {
         </ul>
       </div>
       <form
-        className="train-compare-error-form"
+        className="train-compare-error-form ds-grid"
         onSubmit={(event) => {
           event.preventDefault();
           navigate({ pathname: '/production', search: raw.startsWith('?') ? raw : '?' + raw });

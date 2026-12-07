@@ -58,24 +58,24 @@ export function FeudalTransitionCard({
 
   return (
     <section className="cbo-card cbo-ft-card" aria-labelledby="cbo-ft-title">
-      <div className="cbo-card-head">
+      <div className="cbo-card-head ds-row-wrap">
         <Icon name="swords" />
         <h3 id="cbo-ft-title">封建军事过渡</h3>
         <span className="cbo-pill">仅城堡目标开放 · 队列重叠点城</span>
       </div>
-      <button type="button" role="switch" aria-checked={enabled} className="cbo-switch" disabled={options.length === 0} onClick={toggle}>
+      <button type="button" role="switch" aria-checked={enabled} className="cbo-switch ds-surface ds-row" disabled={options.length === 0} onClick={toggle}>
         <span className="tl-knob" aria-hidden /> 先出封建兵压制，再转城堡
       </button>
       <p className="note">
         开局自带 <span className="num nw">1 斥候</span>单列计入总人口，不冲抵新训数量；默认末兵入队即点城（队列重叠）。
       </p>
       {enabled && value && activeOption && (
-        <div className="cbo-ft-grid">
+        <div className="cbo-ft-grid ds-grid-2">
           <div className="cbo-ft-field">
-            <label htmlFor="cbo-ft-unit" className="cbo-label">
+            <label htmlFor="cbo-ft-unit" className="cbo-label ds-muted-xs">
               过渡兵种
             </label>
-            <div className="cbo-ft-unit-row">
+            <div className="cbo-ft-unit-row ds-row">
               <UnitOptionPicker
                 id="cbo-ft-unit"
                 className="cbo-ft-picker"
@@ -88,8 +88,8 @@ export function FeudalTransitionCard({
             </div>
           </div>
           <div className="cbo-ft-field">
-            <span className="cbo-label">产兵建筑</span>
-            <span className="cbo-stepper" data-label="产兵建筑">
+            <span className="cbo-label ds-muted-xs">产兵建筑</span>
+            <span className="cbo-stepper ds-surface" data-label="产兵建筑">
               <button
                 type="button"
                 aria-label="封建过渡产兵建筑减少"
@@ -110,8 +110,8 @@ export function FeudalTransitionCard({
             </span>
           </div>
           <div className="cbo-ft-field">
-            <span className="cbo-label">新训数量</span>
-            <span className="cbo-stepper" data-label="新训数量">
+            <span className="cbo-label ds-muted-xs">新训数量</span>
+            <span className="cbo-stepper ds-surface" data-label="新训数量">
               <button
                 type="button"
                 aria-label="封建过渡新训数量减少"

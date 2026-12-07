@@ -114,7 +114,7 @@ export function MapOpenProvenanceDetails({ model }: MapOpenProvenanceDetailsProp
     {
       id: 'open-relocate-gold',
       route: (
-        <span className="map-open-inline-label">
+        <span className="map-open-inline-label ds-inline-wrap">
           <span>主金</span>
           <Icon name="arrow-right" className="ic map-wb-inline-ic" />
           <span>备用金转场直线下界</span>
@@ -242,7 +242,7 @@ export function MapOpenProvenanceDetails({ model }: MapOpenProvenanceDetailsProp
         </table>
       </div>
 
-      <h4 className="map-wb-dist-table-head">开放图距离口径对照（偏近 / 典型 / 偏远）</h4>
+      <h4 className="map-wb-dist-table-head ds-title-sm">开放图距离口径对照（偏近 / 典型 / 偏远）</h4>
       <div className="map-wb-table-wrap" tabIndex={0} aria-label="开放图距离口径对照表">
         <table className="map-wb-prov-table map-wb-dist-table" data-testid="map-distance-basis-table">
           <thead>
@@ -273,7 +273,7 @@ export function MapOpenProvenanceDetails({ model }: MapOpenProvenanceDetailsProp
 
       {replayRows.length > 0 && (
         <>
-          <h4 className="map-wb-dist-table-head">3 局 6 出生位原始官方录像实测明细（单位：格）</h4>
+          <h4 className="map-wb-dist-table-head ds-title-sm">3 局 6 出生位原始官方录像实测明细（单位：格）</h4>
           <div className="map-wb-table-wrap" tabIndex={0} aria-label="3 局 6 出生位原始官方录像实测明细表">
             <table className="map-wb-prov-table map-open-sticky-table" data-testid="map-open-replay-samples-table">
               <thead>

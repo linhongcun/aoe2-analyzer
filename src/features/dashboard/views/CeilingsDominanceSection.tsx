@@ -69,17 +69,17 @@ function itemActions(item: DominanceItem): CeilingsAction[] {
 function DominanceRow({ item }: { item: DominanceItem }) {
   return (
     <li className="ceil-dom-row">
-      <div className="ceil-row-main">
+      <div className="ceil-row-main ds-row">
         <CeilingsEntityIcon kind={item.entityKind} pic={item.pic} zh={item.zh} />
         <div className="ceil-row-copy">
-          <div className="ceil-row-titleline">
+          <div className="ceil-row-titleline ds-row-wrap">
             <h3>{item.zh}</h3>
             <span className={`ceil-kind-badge ${item.category}`}>{CATEGORY_LABEL[item.category]}</span>
           </div>
-          <p className="ceil-line-meta">
+          <p className="ceil-line-meta ds-muted-xs">
             {item.rootZh}线 · 第 <span className="num nw">{item.tier + 1}</span> 阶
           </p>
-          <div className="ceil-leaders-line">
+          <div className="ceil-leaders-line ds-row-wrap">
             <CeilingsCivChips civs={item.leaders} />
             <CeilingsLeaderMeta leaders={item.leaders} totalCivs={item.totalCivs} />
           </div>
@@ -144,8 +144,8 @@ export default function CeilingsDominanceSection({
   const noun = lineNoun(category);
 
   return (
-    <section id="thresholds-dominance" className="dash-topic ceil-topic" aria-labelledby="ceil-dom-title">
-      <header className="ceil-topic-head">
+    <section id="thresholds-dominance" className="dash-topic ceil-topic ds-surface" aria-labelledby="ceil-dom-title">
+      <header className="ceil-topic-head ds-grid-sm">
         <p className="ds-kicker">
           <Icon name="crown" />
           FULL-TECH NUMBER ONE
@@ -155,7 +155,7 @@ export default function CeilingsDominanceSection({
           <p>汇总同代满科技下，每个通用兵种和建筑在生命、射程、攻速、面板每秒伤害（不扣对手护甲）、训练速度或省金上的第一名。</p>
         </div>
       </header>
-      <div className="ceil-controls">
+      <div className="ceil-controls ds-inset ds-wrap">
         <DashboardAgeSegmented
           label="时代"
           value={String(age)}
@@ -181,7 +181,7 @@ export default function CeilingsDominanceSection({
             ))}
           </select>
         </label>
-        <label className="ceil-check">
+        <label className="ceil-check ds-row ds-text2-sm">
           <input type="checkbox" checked={showLowerForms} onChange={(event) => onShowLowerFormsChange(event.currentTarget.checked)} />
           <span>显示同兵线低阶形态</span>
         </label>
@@ -193,21 +193,21 @@ export default function CeilingsDominanceSection({
           按独立{noun}数排序；并列计入每个领先文明。当前 <span className="num nw">{view.summaries.length}</span> 国上榜。
         </p>
       </div>
-      <div className="ceil-civ-grid">
+      <div className="ceil-civ-grid ds-grid-2">
         {cards.map((summary, index) => {
           const active = selectedCiv === summary.civ;
           const top = index < 3;
           return (
-            <article key={summary.civ} className={`ceil-civ-card${active ? ' active' : ''}${top ? ' top' : ''}`}>
-              <div className="ceil-civ-card-top">
+            <article key={summary.civ} className={`ds-card ds-grid ceil-civ-card${active ? ' active' : ''}${top ? ' top' : ''}`}>
+              <div className="ceil-civ-card-top ds-row">
                 <span className="ceil-civ-rank num nw">第 {index + 1}</span>
                 {top && <Icon name="crown" />}
-                <button type="button" aria-pressed={active} className="ceil-civ-select" onClick={() => onSelectedCivChange(active ? null : summary.civ)}>
+                <button type="button" aria-pressed={active} className="ceil-civ-select ds-surface ds-row ds-flex-1" onClick={() => onSelectedCivChange(active ? null : summary.civ)}>
                   <CivIcon c={{ en: summary.civ }} alt="" />
                   <span>{summary.civZh}</span>
                 </button>
               </div>
-              <dl className="ceil-civ-stats">
+              <dl className="ceil-civ-stats ds-grid-2-sm">
                 <div>
                   <dt>{noun}</dt>
                   <dd className="num nw">{summary.lines}</dd>
@@ -245,7 +245,7 @@ export default function CeilingsDominanceSection({
       )}
 
       {selectedCiv && selectedZh && (
-        <div className="ceil-filter-status" role="status" aria-live="polite">
+        <div className="ceil-filter-status ds-row-between" role="status" aria-live="polite">
           <span>
             正在筛选 <strong>{selectedZh}</strong>：命中 <span className="num nw">{view.matchedCount}</span> 项，当前显示{' '}
             <span className="num nw">{view.items.length}</span> 项。
@@ -272,7 +272,7 @@ export default function CeilingsDominanceSection({
             ))}
           </ul>
           {remaining > 0 && (
-            <div className="ceil-more-actions">
+            <div className="ceil-more-actions ds-wrap">
               <button type="button" className="btn btn-secondary" onClick={() => setVisibleCount((count) => count + 20)}>
                 显示更多（剩余 <span className="num nw">{remaining}</span> 项）
               </button>

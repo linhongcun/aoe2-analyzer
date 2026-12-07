@@ -132,7 +132,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
     : null;
   return (
     <section className="garrison-preview" data-testid="garrison-preview" aria-labelledby="garrison-title">
-      <div className="garrison-heading">
+      <div className="garrison-heading ds-wrap">
         <div>
           <h2 id="garrison-title">驻军配置与弹丸预览</h2>
           <p className="note">按文明、时代和科技配置混合驻军，区分外部进入、生产后留驻与圣物存放。</p>
@@ -226,7 +226,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
           }
           const change = (patch: Partial<typeof row>) => update({ ...config, rows: config.rows.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
           return (
-            <div className="garrison-army-row" key={i}>
+            <div className="garrison-army-row ds-grid-2" key={i}>
               <div className="garrison-unit-field">
                 <label htmlFor={`garrison-unit-${i}`}>驻军单位</label>
                 <UnitOptionPicker
@@ -332,7 +332,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
         </div>
       ) : (
         <div data-testid="garrison-result">
-          <dl className="garrison-numbers garrison-capacity">
+          <dl className="garrison-numbers garrison-capacity ds-grid-2-sm">
             <div>
               <dt>实际驻扎容量</dt>
               <dd data-testid="garrison-capacity" className="num nw">
@@ -354,7 +354,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
           </dl>
           {firing ? (
             <>
-              <dl className="garrison-numbers">
+              <dl className="garrison-numbers ds-grid-2-sm">
                 <div>
                   <dt>基础{projectile}（无驻军）</dt>
                   <dd data-testid="garrison-base" className="num nw">
@@ -376,7 +376,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
               </dl>
               <GarrisonFiringStatus result={result} projectile={projectile} shortProjectile={shortProjectile} singleVillager={singleVillager} />
               <GarrisonFirepower result={result} building={b} projectile={projectile} shortProjectile={shortProjectile} />
-              <dl className="garrison-facts">
+              <dl className="garrison-facts ds-grid-2">
                 <div>
                   <dt>实际驻扎容量</dt>
                   <dd>
@@ -496,7 +496,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
           <input aria-label="驻军方案链接" readOnly value={manualLink} onFocus={(e) => e.target.select()} />
         </label>
       )}
-      <div className="garrison-notes">
+      <div className="garrison-notes ds-muted-sm">
         <h3>计算口径与限制</h3>
         <p>
           使用固定 DE {__DATA_SOURCES__.patch.build}{' '}

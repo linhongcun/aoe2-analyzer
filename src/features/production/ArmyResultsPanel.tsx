@@ -35,13 +35,13 @@ export function ArmyResultsPanel({
   const estimatedTechNames = [...new Set(estimatedLines.flatMap((l) => l.estimatedTechs))];
   return (
     <div className="army-results">
-      <section className="army-card">
-        <div className="army-section-heading army-result-heading">
+      <section className="army-card ds-panel">
+        <div className="army-section-heading army-result-heading ds-row-wrap-between">
           <h2 id="army-result-title" className="calc-dock-target" tabIndex={-1}>
             {result?.partial ? '已核实项目小计' : '本期新增费用合计'}
           </h2>
           {estimatedCount > 0 && (
-            <span className="army-estimate-badge" data-t="army-estimate-badge">
+            <span className="army-estimate-badge ds-tone-warn" data-t="army-estimate-badge">
               含估算项
             </span>
           )}
@@ -61,7 +61,7 @@ export function ArmyResultsPanel({
           <>
             <p className="note">{result.partial ? '仅包含已核实部分，不能代表整套阵容。' : '训练费与一次性研究费分别列示，再按资源相加。'}</p>
             {estimatedCount > 0 && (
-              <p className="army-boundary army-estimate-note" data-t="army-estimate-note" role="note">
+              <p className="army-boundary army-estimate-note ds-surface ds-row" data-t="army-estimate-note" role="note">
                 <Icon name="triangle-alert" />
                 <span>
                   有{' '}
@@ -81,7 +81,7 @@ export function ArmyResultsPanel({
             <ResourceGrid cost={result.researchTotal} />
             <p className="note">按实际研究动作去重，不乘训练数量。</p>
             {decimalCount > 0 && (
-              <p className="army-boundary army-decimal-note" data-t="army-decimal-note" role="note">
+              <p className="army-boundary army-decimal-note ds-surface ds-row" data-t="army-decimal-note" role="note">
                 <Icon name="info" />
                 <span>
                   有{' '}
@@ -99,12 +99,12 @@ export function ArmyResultsPanel({
             )}
           </>
         )}
-        <p className="army-boundary">
+        <p className="army-boundary ds-surface ds-row">
           <Icon name="info" />
           <span>共享研究只计一次；不同兵种线的升级与独立护甲研究分别计费。</span>
         </p>
       </section>
-      <section className="army-card">
+      <section className="army-card ds-panel">
         <h2>研究账本</h2>
         <p className="note">名称仅用于显示，按同一个实际研究动作计费。</p>
         {result?.ledger.map((entry) => (
@@ -113,7 +113,7 @@ export function ArmyResultsPanel({
         {!result?.ledger.length && <p className="note">暂无研究动作。</p>}
       </section>
       {result?.partial && (
-        <section className="army-card">
+        <section className="army-card ds-panel">
           <h2>未计入清单</h2>
           <ul>
             {result.training.lines.map(

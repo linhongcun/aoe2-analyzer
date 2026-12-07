@@ -65,18 +65,18 @@ function PolarCard({
   const shown = expanded ? ranked : sliceTopWithTies(ranked);
   const narrowCapCount = expanded ? shown.length : sliceTopWithTies(ranked, 5).length;
   return (
-    <article className="dash-subcard">
-      <header className="dash-subcard-head"><h3>{title}</h3><span className="dash-count-pill num nw">{ranked.length} 国</span></header>
-      <p className="dash-subcard-caption">{caption}</p>
-      <ol className="dash-mini-ranking">
+    <article className="dash-subcard ds-card">
+      <header className="dash-subcard-head ds-row-between"><h3>{title}</h3><span className="dash-count-pill num nw">{ranked.length} 国</span></header>
+      <p className="dash-subcard-caption ds-muted-xs">{caption}</p>
+      <ol className="dash-mini-ranking ds-grid-sm ds-list-reset">
         {shown.map(({ rank, tied, item: row }, index) => (
           <li key={row.en} className={!expanded && index >= narrowCapCount ? 'dash-row-wide-only' : undefined}>
-            <div className="dash-mini-main">
+            <div className="dash-mini-main ds-row-wrap">
               <DashboardRankBadge rank={rank} tied={tied} />
               <DashboardCivLink en={row.en} />
               {row.missingAxes.length > 0 && row.missingAxes.map((axis) => <span key={axis.key} className="dash-status-badge">无骑兵线 (<span className="num nw">{formatTenth(0)}</span>)</span>)}
               <DashboardRowCompare en={row.en} href={buildCompareEvalHref({ a: row.en })} scopeLabel="帝王" />
-              <div className="dash-mini-metrics">{metricText(kind, row)}</div>
+              <div className="dash-mini-metrics ds-text2-xs">{metricText(kind, row)}</div>
             </div>
           </li>
         ))}
@@ -107,11 +107,11 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
     const polarizedShown = expanded.polarized ? polarized : sliceTopWithTies(polarized);
     const polarizedNarrowCapCount = expanded.polarized ? polarizedShown.length : sliceTopWithTies(polarized, 5).length;
     body = (
-      <div className="dash-subcard-grid">
+      <div className="dash-subcard-grid ds-grid-3">
         <PolarCard kind="noShortage" title="最没短板（最弱项最高）" caption="最弱的一项依然拿高分，最难被针对；不代表综合均分第一。" ranked={result.noShortage} expanded={expanded.noShortage} onToggle={() => toggle('noShortage')} />
         <PolarCard kind="balanced" title="最均衡（各项最接近）" caption="同列展示 7 项均分：分数接近也可能整体偏低。" ranked={result.balanced} expanded={expanded.balanced} onToggle={() => toggle('balanced')} />
-        <article className="dash-subcard dash-polarized-card">
-          <header className="dash-subcard-head"><h3>最偏科（强弱差距最大）</h3><span className="dash-count-pill num nw">{polarized.length} 国</span></header>
+        <article className="dash-subcard dash-polarized-card ds-card">
+          <header className="dash-subcard-head ds-row-between"><h3>最偏科（强弱差距最大）</h3><span className="dash-count-pill num nw">{polarized.length} 国</span></header>
           <DashboardSegmented<Sample>
             label="范围"
             value={sample}
@@ -124,18 +124,18 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
               setSample(next);
             }}
           />
-          <p className="dash-subcard-caption">
+          <p className="dash-subcard-caption ds-muted-xs">
             {sample === 'allOk' ? '默认排除 5 个无骑兵的美洲文明，方便看传统偏科强国。' : '无骑兵文明会明确标出「无骑兵线 (0.0)」，不隐藏缺线事实。'}
           </p>
-          <ol className="dash-mini-ranking">
+          <ol className="dash-mini-ranking ds-grid-sm ds-list-reset">
             {polarizedShown.map(({ rank, tied, item: row }, index) => (
               <li key={row.en} className={!expanded.polarized && index >= polarizedNarrowCapCount ? 'dash-row-wide-only' : undefined}>
-                <div className="dash-mini-main">
+                <div className="dash-mini-main ds-row-wrap">
                   <DashboardRankBadge rank={rank} tied={tied} />
                   <DashboardCivLink en={row.en} />
                   {row.missingAxes.length > 0 && row.missingAxes.map((axis) => <span key={axis.key} className="dash-status-badge">无骑兵线 (<span className="num nw">{formatTenth(0)}</span>)</span>)}
                   <DashboardRowCompare en={row.en} href={buildCompareEvalHref({ a: row.en })} scopeLabel="帝王" />
-                  <div className="dash-mini-metrics">{metricText('polarized', row)}</div>
+                  <div className="dash-mini-metrics ds-text2-xs">{metricText('polarized', row)}</div>
                 </div>
               </li>
             ))}

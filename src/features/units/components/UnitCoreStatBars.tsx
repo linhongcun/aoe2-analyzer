@@ -87,7 +87,7 @@ function StatBarTile({
         <Icon name={icon} />
         <span>{label}</span>
       </div>
-      <div className="ud-stat-val-row">
+      <div className="ud-stat-val-row ds-wrap">
         <div className="ud-stat-val">
           <span className="num nw">{valueText}</span>
         </div>

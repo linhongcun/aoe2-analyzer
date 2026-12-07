@@ -52,8 +52,8 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
 
   return (
     <section className="map-wb-section" aria-labelledby="map-wb-zones-head" data-testid="map-zone-ledger">
-      <div className="map-wb-section-head">
-        <h4 id="map-wb-zones-head" className="map-wb-section-title">
+      <div className="map-wb-section-head ds-row-wrap-between">
+        <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row">
           <span className="ds-diamond" aria-hidden="true" />
           {isOpen ? '三分区开放资源账本与开局规则' : '三分区资源账本与开局规则'}
         </h4>
@@ -65,13 +65,13 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
         )}
       </div>
 
-      <div className="map-zone-grid">
-        <div className="map-wb-card map-zone-card">
-          <div className="map-wb-card-head">
-            <h5 className="map-wb-card-title">{isOpen ? '主基地周边资源（开放暴露）' : isTeamSize ? '单家墙内安全区' : '墙内安全区'}</h5>
+      <div className="map-zone-grid ds-grid-2">
+        <div className="map-wb-card map-zone-card ds-card ds-stack-md">
+          <div className="map-wb-card-head ds-row-wrap-between">
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{isOpen ? '主基地周边资源（开放暴露）' : isTeamSize ? '单家墙内安全区' : '墙内安全区'}</h5>
             <span className={`map-wb-pill ${isOpen ? 'map-wb-pill-warn' : 'map-wb-pill-good'} nw`}>{isOpen ? '无围墙保护' : '受墙林封闭'}</span>
           </div>
-          <dl className="map-zone-dl">
+          <dl className="map-zone-dl ds-stack-md">
             <div>
               <dt>{isOpen ? '主金' : '主金 + 次金'}</dt>
               <dd>
@@ -161,12 +161,12 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
           </dl>
         </div>
 
-        <div className="map-wb-card map-zone-card">
-          <div className="map-wb-card-head">
-            <h5 className="map-wb-card-title">{isOpen ? '次级与外围矿区' : '墙外近点扩张区'}</h5>
+        <div className="map-wb-card map-zone-card ds-card ds-stack-md">
+          <div className="map-wb-card-head ds-row-wrap-between">
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{isOpen ? '次级与外围矿区' : '墙外近点扩张区'}</h5>
             <span className="map-wb-pill map-wb-pill-link nw">{isOpen ? '被压转矿首选' : '内矿枯竭首跳'}</span>
           </div>
-          <dl className="map-zone-dl">
+          <dl className="map-zone-dl ds-stack-md">
             <div>
               <dt>{isOpen ? '副金 + 三金' : '墙外三金'}</dt>
               <dd>
@@ -201,7 +201,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
                 )}
                 {relocGoldMetric?.status === 'known' && (
                   <div>
-                    <dt className="map-open-inline-label">
+                    <dt className="map-open-inline-label ds-inline-wrap">
                       <span>主金</span>
                       <Icon name="arrow-right" className="ic map-wb-inline-ic" />
                       <span>备用金转场</span>
@@ -249,9 +249,9 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
           </dl>
         </div>
 
-        <div className="map-wb-card map-zone-card">
-          <div className="map-wb-card-head">
-            <h5 className="map-wb-card-title">{isOpen ? '中场公共与圣物区' : '中场公共争夺区'}</h5>
+        <div className="map-wb-card map-zone-card ds-card ds-stack-md">
+          <div className="map-wb-card-head ds-row-wrap-between">
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{isOpen ? '中场公共与圣物区' : '中场公共争夺区'}</h5>
             <span className="map-wb-pill map-wb-pill-warn nw">
               {isOpen && center.neutralMinesMinDistanceFromPlayerTiles !== undefined ? (
                 <>
@@ -264,7 +264,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
               )}
             </span>
           </div>
-          <dl className="map-zone-dl">
+          <dl className="map-zone-dl ds-stack-md">
             <div>
               <dt>中场圣物</dt>
               <dd>
@@ -323,7 +323,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
         </div>
       </div>
 
-      <div className="map-zone-summary-bar">
+      <div className="map-zone-summary-bar ds-subcard">
         <p>
           <strong>{isTeamSize ? `标准 ${model.matchSize} 单家开局实体：` : '标准 1v1 开局实体：'}</strong>
           <span className="num nw">{model.startingAssets.townCenterCount} 座</span>城镇中心 ·{' '}
@@ -341,7 +341,7 @@ export function MapZoneLedger({ model, zoneSummary, startingAssetsSelf, starting
       </div>
 
       {openGoldSamples && (
-        <details className="map-zone-axis-details" data-testid="map-open-axis-details">
+        <details className="map-zone-axis-details ds-surface" data-testid="map-open-axis-details">
           <summary>
             查看 <span className="num nw">{openGoldSamples.samples.length}</span> 出生位主金前/背轴向投影参照明细（
             <span className="num nw">

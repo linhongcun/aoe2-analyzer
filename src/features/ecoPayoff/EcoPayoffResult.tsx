@@ -32,7 +32,7 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
   return (
     <div className="eco-results calc-dock-target" id="eco-result" tabIndex={-1} aria-live="polite">
       {errors.length ? (
-        <section className="eco-card eco-errors" role="alert">
+        <section className="eco-card eco-errors ds-panel" role="alert">
           <p className="eco-lead" data-testid="eco-lead">
             当前方案无法计算，请先修正或重置。
           </p>
@@ -45,7 +45,7 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
         </section>
       ) : (
         <>
-          <section className={`eco-card eco-result-card${result.state !== 'ready' ? ' is-good' : !result.complete ? ' is-warn' : ''}`}>
+          <section className={`ds-panel eco-card eco-result-card${result.state !== 'ready' ? ' is-good' : !result.complete ? ' is-warn' : ''}`}>
             <p className="eco-lead" data-testid="eco-lead">
               {result.balance !== null && result.state === 'ready' && result.complete ? (
                 <>
@@ -59,7 +59,7 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
               {result.target?.zh}：{result.state === 'free' ? '自动免费，已获得' : result.state === 'already' ? '已研究，无新增投入' : '现在研究'}
             </h2>
             {result.state === 'ready' && result.extraNotes.length > 0 && (
-              <aside className="eco-extra-note" data-testid="eco-extra-note" role="note">
+              <aside className="eco-extra-note ds-alert" data-testid="eco-extra-note" role="note">
                 <Icon name="info" />
                 <p>
                   <strong>额外未计入收益：</strong>
@@ -84,7 +84,7 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
               </strong>
             </div>
             <h3>新增研究费用</h3>
-            <div className="eco-costs">
+            <div className="eco-costs ds-grid-2">
               {result.resources.map((r) => (
                 <span key={r.key}>
                   {RES_ZH[r.key]}{' '}
@@ -97,11 +97,11 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
             {result.costNotes.length > 0 && <p className="note">科研修正：{result.costNotes.join('；')}</p>}
             <p className="note">研究期间村民照常采集；完成后才开始累计额外收入。</p>
           </section>
-          <section className="eco-card">
+          <section className="eco-card ds-panel">
             <h2>逐资源收入与增量</h2>
-            <div className="eco-resource-grid">
+            <div className="eco-resource-grid ds-grid-2">
               {result.resources.map((r) => (
-                <article className="eco-resource" key={r.key} data-testid={'eco-resource-' + r.key}>
+                <article className="eco-resource ds-inset" key={r.key} data-testid={'eco-resource-' + r.key}>
                   <h3>
                     {RES_ZH[r.key]} · <span className="eco-number num nw">{r.workers} 人</span>
                   </h3>
@@ -133,7 +133,7 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
             </div>
             <p className="note">累计增量是额外采集量，尚未扣除上方研究费用；各资源分别核对，不直接相加。</p>
           </section>
-          <section className="eco-card">
+          <section className="eco-card ds-panel">
             <h2>等采集时间收支平衡</h2>
             <p className="eco-balance" data-testid="eco-balance">
               {!result.complete ? (
@@ -171,7 +171,7 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
             </details>
           </section>
           {result.warnings.length > 0 && (
-            <section className="eco-card eco-warnings">
+            <section className="eco-card eco-warnings ds-panel">
               <h2>具体未计入项</h2>
               <ul>
                 {result.warnings.map((w) => (

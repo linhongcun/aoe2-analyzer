@@ -19,7 +19,7 @@ export function BuildApplicability({
     <div className="build-applicability">
       {heading ? <h2 className="build-applicability-caption">{caption}</h2> : <p className="build-applicability-caption">{caption}</p>}
       {civs.length ? (
-        <div className="build-applicability-links">
+        <div className="build-applicability-links ds-wrap">
           {civs.map((civ) => (
             <Link key={civ} to={`/civ/${encodeURIComponent(civ)}`}>
               {civByEn(civ)?.zh ?? civ}

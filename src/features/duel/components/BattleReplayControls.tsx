@@ -35,14 +35,14 @@ export function BattleReplayControls({
   return (
     <>
       {markers.length > 0 && (
-        <div className="br-markers" role="group" aria-label="关键节点跳转">
+        <div className="br-markers ds-wrap-sm" role="group" aria-label="关键节点跳转">
           {markers.map((marker, idx) => {
             const active = idx === activeMarkerIndex;
             return (
               <button
                 key={marker.id}
                 type="button"
-                className={`br-marker${active ? ' is-active' : ''}`}
+                className={`ds-surface br-marker${active ? ' is-active' : ''}`}
                 aria-current={active ? 'step' : undefined}
                 data-t={`replay-marker-${marker.kind}`}
                 onClick={() => onSeek(marker.t)}
@@ -75,19 +75,19 @@ export function BattleReplayControls({
         </div>
       </div>
 
-      <div className="br-controls">
-        <div className="br-actions">
-          <button type="button" className="br-btn br-btn-pri" disabled={disabled} onClick={onTogglePlay}>
+      <div className="br-controls ds-row-wrap-between">
+        <div className="br-actions ds-row-wrap">
+          <button type="button" className="br-btn br-btn-pri ds-surface ds-row-sm" disabled={disabled} onClick={onTogglePlay}>
             <Icon name={playing ? 'pause' : 'play'} />
             {playing ? '暂停' : '播放'}
           </button>
-          <button type="button" className="br-btn" disabled={disabled} onClick={onReplay}>
+          <button type="button" className="br-btn ds-surface ds-row-sm" disabled={disabled} onClick={onReplay}>
             <Icon name="rotate-ccw" />
             重播
           </button>
         </div>
 
-        <div className="br-speed" role="radiogroup" aria-label="回放倍速" onKeyDown={radioKeyboard}>
+        <div className="br-speed ds-inline-sm" role="radiogroup" aria-label="回放倍速" onKeyDown={radioKeyboard}>
           {SPEEDS.map((x) => {
             const checked = speed === x;
             return (

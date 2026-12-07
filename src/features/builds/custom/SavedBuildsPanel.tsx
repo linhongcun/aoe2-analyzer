@@ -86,8 +86,8 @@ export function SavedBuildsPanel({
   };
 
   return (
-    <section className="cbo-saved-panel" aria-labelledby="cbo-saved-heading">
-      <div className="cbo-section-head">
+    <section className="cbo-saved-panel ds-card ds-grid" aria-labelledby="cbo-saved-heading">
+      <div className="cbo-section-head ds-row-wrap">
         <Icon name="scroll" />
         <h3 id="cbo-saved-heading" tabIndex={-1}>
           本地方案收藏
@@ -98,7 +98,7 @@ export function SavedBuildsPanel({
       </div>
 
       {corruptedCount > 0 && (
-        <div className="cbo-banner is-warn" role="status">
+        <div className="cbo-banner is-warn ds-row" role="status">
           <Icon name="triangle-alert" />
           <span>
             <strong>
@@ -110,7 +110,7 @@ export function SavedBuildsPanel({
       )}
 
       {memoryFallback && (
-        <div className="cbo-banner is-warn" role="status">
+        <div className="cbo-banner is-warn ds-row" role="status">
           <Icon name="triangle-alert" />
           <span>
             <strong>本地存储受限，已回退内存模式</strong> — 本次未持久化保存，刷新后将丢失；当页演算与双方案对照仍正常可用。
@@ -119,7 +119,7 @@ export function SavedBuildsPanel({
       )}
 
       {recalcNotice && (
-        <div className="cbo-banner is-link" role="status">
+        <div className="cbo-banner is-link ds-row" role="status">
           <Icon name="info" />
           <span>
             <strong>已按当前版本重新计算较早收藏</strong> — 「{recalcNotice.name}」保存于较早版本，已按当前数据（
@@ -130,12 +130,12 @@ export function SavedBuildsPanel({
       )}
 
       {items.length === 0 ? (
-        <div className="cbo-saved-empty">
+        <div className="cbo-saved-empty ds-inset ds-row ds-muted-sm">
           <Icon name="inbox" />
           <p>暂无本地收藏方案。请在「自定义规划」生成满意方案后点击「保存方案」，也可在下方直接用当前编辑方案与社区经典模板对照。</p>
         </div>
       ) : (
-        <ul className="cbo-saved-grid">
+        <ul className="cbo-saved-grid ds-grid-2 ds-list-reset">
           {items.map((item, idx) => {
             const civ = civByEn(item.goal.civ);
             const isA = selectedAId === item.id;
@@ -143,16 +143,16 @@ export function SavedBuildsPanel({
             const isEditing = editingId === item.id;
             const errId = `cbo-rename-err-${item.id}`;
             return (
-              <li className="cbo-saved-card" key={item.id}>
-                <div className="cbo-saved-head">
-                  <div className="cbo-saved-title-row">
+              <li className="cbo-saved-card ds-subcard ds-grid-sm" key={item.id}>
+                <div className="cbo-saved-head ds-row-between">
+                  <div className="cbo-saved-title-row ds-row">
                     {civ && <CivIcon c={civ} />}
                     <strong>{item.name}</strong>
                     {item.mapEnv && (
                       <span className="cbo-pill is-link nw">{formatMapEnvLabel(item.mapEnv.mapId, item.mapEnv.tier)}</span>
                     )}
                   </div>
-                  <div className="cbo-saved-tags">
+                  <div className="cbo-saved-tags ds-wrap">
                     {isA && <span className="cbo-pill is-good">基准 A</span>}
                     {isB && <span className="cbo-pill is-link">对照 B</span>}
                   </div>
@@ -189,7 +189,7 @@ export function SavedBuildsPanel({
                         {editError}
                       </p>
                     )}
-                    <div className="cbo-saved-actions">
+                    <div className="cbo-saved-actions ds-wrap">
                       <button type="button" className="cbo-primary-sm" onClick={() => commitEdit(item.id)}>
                         保存名称
                       </button>
@@ -205,7 +205,7 @@ export function SavedBuildsPanel({
                     </div>
                   </div>
                 ) : (
-                  <div className="cbo-saved-actions">
+                  <div className="cbo-saved-actions ds-wrap">
                     <button type="button" data-saved-load={item.id} className="cbo-primary-sm" onClick={() => onLoad(item)}>
                       载入
                     </button>

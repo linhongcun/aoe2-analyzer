@@ -259,10 +259,10 @@ export default function BuildingDetail() {
               </div>
             }
             meta={
-              <div className="dh-pill-bar bd-hero-pills" data-t="hero-cost-pills">
+              <div className="dh-pill-bar bd-hero-pills ds-row-wrap" data-t="hero-cost-pills">
                 {heroCostEntries.length > 0 && (
-                  <span className="dh-pill-group">
-                    <span className="dh-pill-label">目录造价</span>
+                  <span className="dh-pill-group ds-surface ds-row-sm">
+                    <span className="dh-pill-label ds-field-label">目录造价</span>
                     {heroCostEntries.map(([key, value]) => (
                       <span key={key} className="dh-pill-item num nw">
                         {RK[key] ? <StatIcon k={RK[key]} t="" /> : null}
@@ -272,8 +272,8 @@ export default function BuildingDetail() {
                   </span>
                 )}
                 {heroCostEntries.length > 0 && <span className="dh-pill-sep" aria-hidden="true" />}
-                <span className="dh-pill-group">
-                  <span className="dh-pill-label">面板工期</span>
+                <span className="dh-pill-group ds-surface ds-row-sm">
+                  <span className="dh-pill-label ds-field-label">面板工期</span>
                   <span className="dh-pill-item num nw">{b.bt}秒</span>
                 </span>
               </div>
@@ -291,7 +291,7 @@ export default function BuildingDetail() {
           />
         }
         contextBar={
-          <div className="bd-civ">
+          <div className="bd-civ ds-row-wrap">
             <CivPicker id="building-civ" label="选择文明" value={civ ?? ''} onChange={setCiv} allowed={b.civs} none="未指定文明" />
             <p className="bd-kicker" data-t="civ-scope">
               {unavailableCiv
@@ -303,7 +303,7 @@ export default function BuildingDetail() {
           </div>
         }
         main={
-          <section className="bd-core" id="building-core" aria-label="目录基础属性与造价">
+          <section className="bd-core ds-panel" id="building-core" aria-label="目录基础属性与造价">
             <div>
               <h2>目录基础属性</h2>
               <p className="bd-kicker">目录基础值，不随所选文明变化，未计文明加成与科技。</p>
@@ -355,10 +355,10 @@ export default function BuildingDetail() {
         asideLabel="权威造价与工期"
         mainRest={
           <>
-            <section className="bd-entry" id="building-workspace" aria-label="工作区">
+            <section className="bd-entry ds-panel" id="building-workspace" aria-label="工作区">
               <h2>工作区</h2>
               <p data-t="workspace-status">{workspaceStatus}</p>
-              <div className="bd-tools">
+              <div className="bd-tools ds-row-wrap">
                 {view.surface === 'overview' ? (
                   <button type="button" className="bd-btn" onClick={() => go({ tab: 'sim' })}>
                     打开科技模拟器
@@ -392,7 +392,7 @@ export default function BuildingDetail() {
                   unitTraining={{ building: b.id, requestedCiv: requestedCiv?.en, techs: core.techById }}
                 />
                 <BuildingCatalog key={`${b.id}-techs`} id="building-tech" title="研究" empty="这座建筑不研究科技" techs={techs} civ={civ} />
-                <section className="bd-section" id="building-notes" aria-label="适用说明">
+                <section className="bd-section ds-card" id="building-notes" aria-label="适用说明">
                   <h2>适用说明</h2>
                   {b.desc.trim() && (
                     <p className="bd-desc">
@@ -405,7 +405,7 @@ export default function BuildingDetail() {
                   <MarketFees buildingId={b.id} />
                   <DetailSource note={null} />
                 </section>
-                <section className="bd-section" id="building-civs" aria-label="相关">
+                <section className="bd-section ds-card" id="building-civs" aria-label="相关">
                   <h2>相关</h2>
                   <CivAvailability
                     entityKey={`building-${b.id}`}
@@ -423,14 +423,14 @@ export default function BuildingDetail() {
         fullWidth={
           <>
             {view.surface === 'sim' && (
-              <div className="bd-workspace" id="building-sim">
+              <div className="bd-workspace ds-surface" id="building-sim">
                 <Suspense fallback={<Loading />}>
                   <BuildingSimulator b={b} />
                 </Suspense>
               </div>
             )}
             {view.surface === 'garrison' && (
-              <div className="bd-workspace" id="building-garrison">
+              <div className="bd-workspace ds-surface" id="building-garrison">
                 {civ ? (
                   <Suspense fallback={<Loading />}>
                     <GarrisonPreview b={b} />
@@ -456,7 +456,7 @@ export default function BuildingDetail() {
 function Stat({ icon, stat, label, value, sub, id }: { icon: IconName; stat: string; label: string; value: string; sub?: ReactNode; id?: string }) {
   return (
     <div className="bd-stat" data-stat={stat} id={id}>
-      <div className="bd-stat-lab">
+      <div className="bd-stat-lab ds-row ds-muted-sm">
         <Icon name={icon} />
         {label}
       </div>

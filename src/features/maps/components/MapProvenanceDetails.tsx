@@ -427,7 +427,7 @@ export function MapProvenanceDetails({ model, role }: MapProvenanceDetailsProps)
         </table>
       </div>
 
-      <h4 className="map-wb-dist-table-head">
+      <h4 className="map-wb-dist-table-head ds-title-sm">
         {isTeamSize
           ? `距离口径对照（${model.matchSize} ${effectiveRole === 'pocket' ? '内家' : '边家'} · 偏近 / 典型 / 偏远）`
           : '距离口径对照（偏近 / 典型 / 偏远）'}

@@ -303,14 +303,14 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
       : [];
 
   return (
-    <div className="br-stage-wrap">
+    <div className="br-stage-wrap ds-surface-2">
       {clearedBadges.length > 0 && (
-        <div className="br-cleared-strip" data-t="replay-cleared-badges" role="status" aria-label="已清空前排记录">
+        <div className="br-cleared-strip ds-row-wrap" data-t="replay-cleared-badges" role="status" aria-label="已清空前排记录">
           {clearedBadges.map((ev) => {
             const tag = `${ev.side.toUpperCase()}${ev.rowIndex + 1}`;
             const rowName = (ev.side === 'a' ? model.a : model.b).rows[ev.rowIndex]?.name ?? '';
             return (
-              <span key={`clr-${ev.side}-${ev.rowIndex}`} className="br-cleared-pill" data-t="replay-row-cleared" data-row-tag={tag}>
+              <span key={`clr-${ev.side}-${ev.rowIndex}`} className="br-cleared-pill ds-inline-wrap ds-tone-warn" data-t="replay-row-cleared" data-row-tag={tag}>
                 <span className="nw">{tag} 前排清空</span>
                 <span aria-hidden="true">·</span>
                 <span>{rowName}</span>
@@ -463,24 +463,24 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
         })()}
       </svg>
 
-      <div className="br-legend" aria-hidden="true">
-        <span className="br-legend-item">
+      <div className="br-legend ds-row-wrap ds-text2-xs" aria-hidden="true">
+        <span className="br-legend-item ds-inline-sm">
           <i className="br-dot is-a-active" /> A 活跃出手
         </span>
-        <span className="br-legend-item">
+        <span className="br-legend-item ds-inline-sm">
           <i className="br-dot is-a-wait" /> A 后排排队
         </span>
-        <span className="br-legend-item">
+        <span className="br-legend-item ds-inline-sm">
           <i className="br-dot is-b-active" /> B 活跃出手
         </span>
-        <span className="br-legend-item">
+        <span className="br-legend-item ds-inline-sm">
           <i className="br-dot is-b-wait" /> B 后排排队
         </span>
-        <span className="br-legend-item">
+        <span className="br-legend-item ds-inline-sm">
           <i className="br-dot is-contact" /> 接触线
         </span>
         {retreatCapLines.length > 0 && (
-          <span className="br-legend-item" data-t="replay-legend-retreat-cap">
+          <span className="br-legend-item ds-inline-sm" data-t="replay-legend-retreat-cap">
             <i className={`br-dot is-retreat-cap${retreatCapLines.some((l) => l.hit) ? ' is-hit' : ''}`} />
             <span className="num nw">40 格</span>退距线
           </span>

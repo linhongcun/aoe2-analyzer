@@ -41,10 +41,10 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
   const isSingleScout = Number(showHerdChoice) + Number(capabilities.supportsGoldposScout) === 1;
 
   return (
-    <div className="map-wb-controls" data-testid="map-wb-controls">
+    <div className="map-wb-controls ds-card ds-stack-md" data-testid="map-wb-controls">
       {/* 行 0：对局规模（排位默认四档）与条件己方站位 */}
-      <div className={`map-wb-size-row${capabilities.supportsRoleChoice ? ' has-role-choice' : ''}`}>
-        <div className="map-wb-field map-wb-field-size">
+      <div className={`ds-grid-2 map-wb-size-row${capabilities.supportsRoleChoice ? ' has-role-choice' : ''}`}>
+        <div className="map-wb-field map-wb-field-size ds-stack-md">
           <span className="map-wb-label">对局规模（排位默认尺寸）</span>
           <div className="map-wb-seg map-wb-size-seg" role="group" aria-label="对局规模">
             {MAP_MATCH_SIZES.map((sz) => {
@@ -79,7 +79,7 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
         )}
 
         {capabilities.supportsRoleChoice && (
-          <div className="map-wb-field map-wb-field-role">
+          <div className="map-wb-field map-wb-field-role ds-stack-md">
             <span className="map-wb-label">
               己方站位（每队{' '}
               <span className="num nw">
@@ -106,19 +106,19 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
 
       {/* 行 1：双方文明、时代与档位 */}
       <div className="map-wb-control-grid">
-        <div className="map-wb-field map-wb-field-civ">
+        <div className="map-wb-field map-wb-field-civ ds-stack-md">
           <label htmlFor="map-wb-civ" className="map-wb-label">
             我方文明
           </label>
           <CivPicker id="map-wb-civ" label="我方文明" value={state.civ} onChange={(en) => actions.patchState({ civ: en })} />
         </div>
-        <div className="map-wb-field map-wb-field-opp">
+        <div className="map-wb-field map-wb-field-opp ds-stack-md">
           <label htmlFor="map-wb-opp" className="map-wb-label">
             对手文明
           </label>
           <CivPicker id="map-wb-opp" label="对手文明" value={state.opp} onChange={(en) => actions.patchState({ opp: en })} />
         </div>
-        <div className="map-wb-field map-wb-field-age">
+        <div className="map-wb-field map-wb-field-age ds-stack-md">
           <span className="map-wb-label">时代</span>
           <AgePicker
             variant="inline"
@@ -131,7 +131,7 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
             onChange={(v) => actions.switchAge(Number(v) as MapAnalysisAge)}
           />
         </div>
-        <div className="map-wb-field map-wb-field-seed">
+        <div className="map-wb-field map-wb-field-seed ds-stack-md">
           <span className="map-wb-label">{seedLabelText}</span>
           <div className="map-wb-seg" role="group" aria-label={seedLabelText}>
             {SEED_OPTIONS.map(([tier, label]) => (
@@ -154,7 +154,7 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
         <div className="map-wb-scout-row">
           <div className={`map-wb-scout-grid${isSingleScout ? ' is-single-scout' : ''}`}>
             {showHerdChoice && (
-              <div className="map-wb-field map-wb-field-herd">
+              <div className="map-wb-field map-wb-field-herd ds-stack-md">
                 <span className="map-wb-label">起始牲畜</span>
                 <div className="map-wb-seg" role="group" aria-label="起始牲畜">
                   {herdPresets.map((preset) => (
@@ -172,7 +172,7 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
               </div>
             )}
             {capabilities.supportsGoldposScout && (
-              <div className="map-wb-field map-wb-field-goldpos">
+              <div className="map-wb-field map-wb-field-goldpos ds-stack-md">
                 <span className="map-wb-label">敌方主金位置</span>
                 <div className="map-wb-seg" role="group" aria-label="敌方主金位置">
                   {GOLDPOS_OPTIONS.map(([id, label]) => (
@@ -201,9 +201,9 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
       )}
 
       {civNotices.length > 0 && (
-        <div className="map-wb-notices" data-testid="map-wb-civ-notices">
+        <div className="map-wb-notices ds-stack-md" data-testid="map-wb-civ-notices">
           {civNotices.map((item) => (
-            <div key={item.id} className={`map-wb-notice-bar is-${item.tone}`}>
+            <div key={item.id} className={`ds-row map-wb-notice-bar is-${item.tone}`}>
               <Icon name={item.tone === 'warn' ? 'triangle-alert' : 'info'} className="ic map-wb-inline-ic" />
               <span>{item.text}</span>
             </div>
@@ -212,7 +212,7 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
       )}
 
       {liveNotice && (
-        <div className="map-wb-notice-bar is-status" role="status" aria-live="polite" data-testid="map-wb-status-notice">
+        <div className="map-wb-notice-bar is-status ds-row" role="status" aria-live="polite" data-testid="map-wb-status-notice">
           <Icon name="info" className="ic map-wb-inline-ic" />
           <span>{liveNotice}</span>
         </div>

@@ -62,7 +62,7 @@ export default function AboutData() {
       </section>
       <section className="about-card" aria-labelledby="about-patch-title">
         <h2 id="about-patch-title">补丁数据变化</h2>
-        <ul className="about-patch-list">
+        <ul className="about-patch-list ds-grid-3 ds-list-reset">
           {PATCH_NOTES.map((b) => (
             <li key={b}>
               <a href={patchNoteUrl(b)} target="_blank" rel="noopener noreferrer" data-t="patch-note">

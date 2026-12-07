@@ -231,9 +231,9 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
       )}
 
       <ToolGrid className="healing-columns">
-        <section className="healing-card" aria-labelledby="healing-config-title">
+        <section className="healing-card ds-panel" aria-labelledby="healing-config-title">
           <h2 id="healing-config-title">恢复配置</h2>
-          <fieldset disabled={locked} className="healing-fields" aria-label="回血配置">
+          <fieldset disabled={locked} className="healing-fields ds-grid-2" aria-label="回血配置">
             <div className="healing-field">
               <label htmlFor="healing-civ">文明</label>
               <CivPicker
@@ -331,15 +331,15 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
               />
             </label>
             {(currentHpError || targetHpError) && (
-              <div className="healing-span healing-field-errors">
+              <div className="healing-span healing-field-errors ds-grid-sm">
                 {currentHpError && (
-                  <p id="healing-error-current-hp" className="healing-field-error">
+                  <p id="healing-error-current-hp" className="healing-field-error ds-row">
                     <Icon name="triangle-alert" />
                     <span>{renderNumText(currentHpError)}</span>
                   </p>
                 )}
                 {targetHpError && (
-                  <p id="healing-error-target-hp" className="healing-field-error">
+                  <p id="healing-error-target-hp" className="healing-field-error ds-row">
                     <Icon name="triangle-alert" />
                     <span>{renderNumText(targetHpError)}</span>
                   </p>
@@ -362,7 +362,7 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
           <fieldset disabled={locked} className="healing-techs">
             <legend>影响 HP 与治疗的已研究科技</legend>
             <p className="note">前置联动；免费及自动科技各生效一次。不从弹丸科技列表推断治疗效果。</p>
-            <div className="healing-tech-grid">
+            <div className="healing-tech-grid ds-grid-sm">
               {available.map((tech) => (
                 <label key={tech.id}>
                   <input
@@ -390,8 +390,8 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
           </p>
         </section>
 
-        <section className="healing-card healing-result" aria-labelledby="healing-result-title" data-testid="healing-result" data-status={displayStatus}>
-          <span className={`healing-status-pill is-${displayStatus}`}>{HEALING_PILL[displayStatus]}</span>
+        <section className="healing-card healing-result ds-panel" aria-labelledby="healing-result-title" data-testid="healing-result" data-status={displayStatus}>
+          <span className={`ds-pill healing-status-pill is-${displayStatus}`}>{HEALING_PILL[displayStatus]}</span>
           <h2 id="healing-result-title" className="calc-dock-target" tabIndex={-1}>
             {locked ? '链接无效，暂停计算' : STATUS_LABEL[result.status]}
           </h2>
@@ -410,7 +410,7 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
             <>
               <p>{result.reason}</p>
               {(result.status === 'valid' || result.status === 'complete') && (
-                <dl className="healing-metrics">
+                <dl className="healing-metrics ds-grid-2">
                   <div>
                     <dt>达到目标</dt>
                     <dd className="healing-number" data-testid="healing-seconds">
@@ -438,7 +438,7 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
               )}
               <h3>草药前后对照</h3>
               <p className="note">使用相同的绝对当前 HP 与目标 HP。若某侧最大 HP 不足，该侧暂停比较，不改变目标。</p>
-              <div className="healing-comparison">
+              <div className="healing-comparison ds-grid-2">
                 {comparison.map(({ label, value, testId }) => (
                   <section key={label} aria-label={label} data-testid={testId} data-status={value.status}>
                     <h4>{label}</h4>
@@ -449,7 +449,7 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
                 ))}
               </div>
               {multiplier !== null && (
-                <p className="healing-multiplier" data-testid="healing-multiplier">
+                <p className="healing-multiplier ds-text2-sm" data-testid="healing-multiplier">
                   草药后速率为原来的 <strong className="healing-number">{num(multiplier)} 倍</strong>，即增加{' '}
                   <strong className="healing-number">{num((multiplier - 1) * 100)}%</strong>。 百分比表示新增部分；免费草药不会再重复乘一次。
                 </p>
@@ -471,7 +471,7 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
         </section>
       </ToolGrid>
 
-      <section className="healing-card healing-boundary" aria-labelledby="healing-boundary-title">
+      <section className="healing-card healing-boundary ds-panel ds-text2-sm" aria-labelledby="healing-boundary-title">
         <h2 id="healing-boundary-title">来源与计算范围</h2>
         <p>
           固定数据：DE Update {__DATA_SOURCES__.patch.build}。建筑速率、相关科技与治疗资格由固定版 .dat 可复现导出，驻留权限复用驻军兼容性模型，最大 HP

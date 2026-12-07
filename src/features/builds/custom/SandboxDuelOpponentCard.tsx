@@ -95,9 +95,9 @@ export function SandboxDuelOpponentCard({
         </div>
       </header>
 
-      <p className="sde-opp-sub">同龄标杆对手（常规参照对手，可自由替换）</p>
+      <p className="sde-opp-sub ds-text2-xs">同龄标杆对手（常规参照对手，可自由替换）</p>
 
-      <div className="sde-opp-presets" role="group" aria-label="同龄标杆对手快捷预设">
+      <div className="sde-opp-presets ds-grid-3" role="group" aria-label="同龄标杆对手快捷预设">
         {presets.map((preset) => {
           const active =
             opponent.presetId === preset.id &&
@@ -110,7 +110,7 @@ export function SandboxDuelOpponentCard({
             <button
               key={preset.id}
               type="button"
-              className={`sde-opp-preset-btn${active ? ' is-on' : ''}`}
+              className={`ds-subcard sde-opp-preset-btn${active ? ' is-on' : ''}`}
               aria-pressed={active}
               data-opponent-preset={preset.id}
               onClick={() => onSelectPreset(preset)}
@@ -118,13 +118,13 @@ export function SandboxDuelOpponentCard({
               <span className="sde-opp-preset-main">
                 <span className="num nw">{preset.qty}</span> {unitZh}
               </span>
-              <span className="sde-opp-preset-civ">{presetCivZh}</span>
+              <span className="sde-opp-preset-civ ds-text2-xs">{presetCivZh}</span>
             </button>
           );
         })}
       </div>
 
-      <div className="sde-opp-form">
+      <div className="sde-opp-form ds-grid-sm">
         <div className="sde-opp-field">
           <span className="sde-field-lbl">对手文明</span>
           <CivPicker id="sde-opp-civ" value={opponent.civ} onChange={onCivChange} label="B 方对手文明" compactTrigger />
@@ -145,10 +145,10 @@ export function SandboxDuelOpponentCard({
           <label htmlFor="sde-opp-qty" className="sde-field-lbl">
             对手数量（<span className="num nw">1–200</span>）
           </label>
-          <div className="sde-stepper">
+          <div className="sde-stepper ds-row-sm">
             <button
               type="button"
-              className="sde-step-btn"
+              className="sde-step-btn ds-surface ds-center"
               aria-label="减少对手数量"
               disabled={parsedNum !== null && parsedNum <= 1}
               onClick={() => stepQty(-1)}
@@ -167,7 +167,7 @@ export function SandboxDuelOpponentCard({
             />
             <button
               type="button"
-              className="sde-step-btn"
+              className="sde-step-btn ds-surface ds-center"
               aria-label="增加对手数量"
               disabled={parsedNum !== null && parsedNum >= 200}
               onClick={() => stepQty(1)}
@@ -184,12 +184,12 @@ export function SandboxDuelOpponentCard({
 
         <div className="sde-opp-field">
           <span className="sde-field-lbl">对手适用军科（显式 ID 导出）</span>
-          <div className="sde-radio-seg" role="radiogroup" aria-label="对手适用军科开关">
+          <div className="sde-radio-seg ds-wrap" role="radiogroup" aria-label="对手适用军科开关">
             <button
               type="button"
               role="radio"
               aria-checked={!opponent.withStandardTechs}
-              className={`sde-radio-btn${!opponent.withStandardTechs ? ' is-on' : ''}`}
+              className={`ds-surface sde-radio-btn${!opponent.withStandardTechs ? ' is-on' : ''}`}
               data-testid="sde-opp-tech-none"
               onClick={() => onToggleTechs(false)}
             >
@@ -199,7 +199,7 @@ export function SandboxDuelOpponentCard({
               type="button"
               role="radio"
               aria-checked={opponent.withStandardTechs}
-              className={`sde-radio-btn${opponent.withStandardTechs ? ' is-on' : ''}`}
+              className={`ds-surface sde-radio-btn${opponent.withStandardTechs ? ' is-on' : ''}`}
               data-testid="sde-opp-tech-std"
               onClick={() => onToggleTechs(true)}
             >
@@ -212,7 +212,7 @@ export function SandboxDuelOpponentCard({
       <div className="sde-techs-box" data-testid="sde-techs-b">
         <span className="sde-techs-head">已生效适用军科（显式导出 · 不套满科）</span>
         {plan.techs.length > 0 ? (
-          <div className="sde-tech-pills">
+          <div className="sde-tech-pills ds-wrap">
             {plan.techs.map((t) => (
               <span key={t.id} className="sde-tech-pill nw">
                 {t.zh}

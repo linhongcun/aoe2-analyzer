@@ -189,7 +189,7 @@ function AgePickerInline({
             }}
           >
             {opt.age !== undefined && <AgeGlyph age={opt.age} size={compact ? 'compact' : 'inline'} />}
-            <span className="agep-radio-label">{opt.label}</span>
+            <span className="agep-radio-label ds-inline-sm">{opt.label}</span>
           </button>
         );
       })}
@@ -427,7 +427,7 @@ function AgePickerPopover({
                       )}
                       <span className="agep-opt-label">{opt.label}</span>
                       {opt.disabled && (
-                        <span className="agep-dis-meta">
+                        <span className="agep-dis-meta ds-inline-sm ds-muted-xs">
                           <span className="agep-dis-note nw">{opt.disabledNote ?? '不可用'}</span>
                           <Icon name="ban" className="ic agep-ban" />
                         </span>
@@ -466,7 +466,7 @@ function AgePickerPopover({
         onKeyDown={onTriggerKeyDown}
       >
         {isInvalid && !selectedOpt ? (
-          <span className="agep-warn-ico" aria-hidden="true">
+          <span className="agep-warn-ico ds-center" aria-hidden="true">
             <Icon name="triangle-alert" />
           </span>
         ) : selectedOpt?.age !== undefined ? (

@@ -20,7 +20,7 @@ export function ToolRelated({ label, links, flush = false }: { label?: string; l
   if (!links.length) return null;
   return (
     <nav className={flush ? 'tool-related tool-related-flush' : 'tool-related'} aria-label={label ?? '相关工具'}>
-      <span className="tool-related-label">{label ?? '相关工具'}</span>
+      <span className="tool-related-label ds-muted-sm">{label ?? '相关工具'}</span>
       {links.map((link) =>
         'to' in link ? (
           <Link key={link.to + link.label} className="tool-related-link" to={link.to}>
@@ -28,7 +28,7 @@ export function ToolRelated({ label, links, flush = false }: { label?: string; l
             <Icon name="chevron-right" />
           </Link>
         ) : (
-          <span key={link.label} className="tool-related-text">
+          <span key={link.label} className="tool-related-text ds-muted-sm">
             {link.label}
           </span>
         ),
@@ -132,7 +132,7 @@ function ToolMoreMenu({ items, triggerRef }: { items: ToolHeadAction[]; triggerR
         更多
       </button>
       {open && (
-        <div ref={menuRef} id={menuId} className="tool-more-menu" role="menu" aria-label="更多" onKeyDown={onMenuKey}>
+        <div ref={menuRef} id={menuId} className="tool-more-menu ds-surface" role="menu" aria-label="更多" onKeyDown={onMenuKey}>
           {items.map((item) => (
             <button
               key={item.label}

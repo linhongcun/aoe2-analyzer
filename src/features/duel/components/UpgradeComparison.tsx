@@ -33,7 +33,7 @@ function SideSummary({ plan }: { plan: Plan }) {
 }
 const techList = (items: Tech[], empty = '无') =>
   items.length ? (
-    <ul className="upgrade-tech-list">
+    <ul className="upgrade-tech-list ds-wrap">
       {items.map((t) => (
         <li key={t.id}>
           <TechLink t={t} />
@@ -48,7 +48,7 @@ function PlanCard({ label, plan, opponent, testId }: { label: string; plan: Plan
   const ra = plan.spec.relics && plan.spec.relics > 0 ? `&ra=${plan.spec.relics}` : '';
   const rb = opponent.spec.relics && opponent.spec.relics > 0 ? `&rb=${opponent.spec.relics}` : '';
   return (
-    <section className="upgrade-plan" data-t={testId} aria-label={label}>
+    <section className="upgrade-plan ds-surface-2" data-t={testId} aria-label={label}>
       <h3 className="upgrade-subtitle">{label}</h3>
       <p>
         <SideSummary plan={plan} />
@@ -239,7 +239,7 @@ export function UpgradeComparison({
         <h2 className="upgrade-title">升级前后对比</h2>
       </summary>
       <p className="note">保存当前 A 为升级前，固定 B；在上方 A 的科技详情选择方案。同一单位形态、文明、时代、本方常驻团队加成与圣物数，仅比较 1v1。</p>
-      <div className="upgrade-actions">
+      <div className="upgrade-actions ds-wrap">
         <button type="button" disabled={!canSave} onClick={save}>
           {hasBase ? '重新保存基准' : '保存为升级前'}
         </button>
@@ -271,7 +271,7 @@ export function UpgradeComparison({
             <SideSummary plan={comparison.opponent} />
             ；科技：{comparison.opponent.techs.map((t) => t.zh).join('、') || '无'}；双方数量：1 / 1。
           </p>
-          <div className="upgrade-plans">
+          <div className="upgrade-plans ds-grid-2">
             <PlanCard label="升级前" plan={comparison.before} opponent={comparison.opponent} testId="upgrade-before" />
             <PlanCard label="当前方案" plan={comparison.current} opponent={comparison.opponent} testId="upgrade-current" />
           </div>
@@ -332,7 +332,7 @@ export function UpgradeComparison({
             <p className="note">双方无普通攻击、爆炸单位缺少攻击间隔或无法完成击杀，无法比较胜负、战斗时长与剩余生命；保留可计算的每击指标。</p>
           )}
           {!comparison.added.length && !comparison.removed.length && <p className="note">尚无科技变化。</p>}
-          <div className="upgrade-investment">
+          <div className="upgrade-investment ds-grid-2">
             <section data-t="upgrade-added">
               <h3 className="upgrade-subtitle">新增科技</h3>
               {techList(comparison.added)}

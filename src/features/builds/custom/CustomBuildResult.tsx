@@ -190,7 +190,7 @@ export function CustomBuildResult({
 
   return (
     <section className="cbo-result" aria-labelledby="cbo-result-heading">
-      <header className="cbo-result-head">
+      <header className="cbo-result-head ds-row-wrap">
         <div>
           <h3 id="cbo-result-heading" tabIndex={-1}>
             {civ?.zh ?? '通用'} · {targetZh}自定义开局
@@ -210,7 +210,7 @@ export function CustomBuildResult({
             <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
           </p>
         </div>
-        <span className="cbo-basis-badge" data-testid="cbo-calc-basis">
+        <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
           {calcBasisLabel}
         </span>
         <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>
@@ -281,7 +281,7 @@ export function CustomBuildResult({
       {share.manualLink && <textarea aria-label="手动复制开局链接" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />}
 
       {degraded && (
-        <div className="cbo-banner is-warn" role="status">
+        <div className="cbo-banner is-warn ds-row" role="status">
           <Icon name="triangle-alert" />
           <span>
             {(civ?.zh ?? goal.civ) +
@@ -293,7 +293,7 @@ export function CustomBuildResult({
         </div>
       )}
       {result.status !== 'feasible' && (
-        <div className="cbo-banner is-alert" role={suppressAlert ? 'status' : 'alert'}>
+        <div className="cbo-banner is-alert ds-row" role={suppressAlert ? 'status' : 'alert'}>
           <Icon name="circle-alert" />
           <div>
             <strong>
@@ -307,7 +307,7 @@ export function CustomBuildResult({
                   <li key={x}>{x}</li>
                 ))}
             </ul>
-            <div className="cbo-banner-actions">
+            <div className="cbo-banner-actions ds-wrap">
               <button type="button" onClick={onEdit}>
                 返回修改目标
               </button>
@@ -324,7 +324,7 @@ export function CustomBuildResult({
       {v && timeline && order && (
         <>
           {result.status !== 'feasible' && <p className="cbo-best-attempt">未通过可行性门槛（仅供排查卡点）</p>}
-          <div className="cbo-summary-grid">
+          <div className="cbo-summary-grid ds-grid-2-sm">
             <section>
               <h4>到达{targetZh}</h4>
               <strong className="num nw">{fmt(timing.at)}</strong>
@@ -407,15 +407,15 @@ export function CustomBuildResult({
             </section>
           </div>
           {horizonEndSnap && timeline.macroTrace && (
-            <section className="cbo-horizon-snap" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
-              <div className="cbo-horizon-snap-head">
+            <section className="cbo-horizon-snap ds-card ds-grid" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
+              <div className="cbo-horizon-snap-head ds-row-wrap">
                 <h4 id="cbo-horizon-snap-title">
                   <Icon name="trending-up" />
                   <span>
                     中前期纵深终点快照（<span className="num nw">约 {formatClockSec(horizonEndSnap.atSec)}</span>）
                   </span>
                 </h4>
-                <div className="sbx-slot-actions" data-slot="result-snapshot-actions">
+                <div className="sbx-slot-actions ds-row-wrap" data-slot="result-snapshot-actions">
                   {renderSnapshotActions ? (
                     renderSnapshotActions({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap })
                   ) : (
@@ -430,8 +430,8 @@ export function CustomBuildResult({
                   )}
                 </div>
               </div>
-              <dl className="cbo-horizon-snap-grid">
-                <div className="cbo-horizon-snap-item">
+              <dl className="cbo-horizon-snap-grid ds-grid-2-sm">
+                <div className="cbo-horizon-snap-item ds-subcard">
                   <dt>终点活村民与运行 TC</dt>
                   <dd>
                     <span className="num nw">{horizonEndSnap.villagers.alive} 民</span> · <span className="num nw">{horizonEndSnap.activeTcCount} TC</span>
@@ -444,14 +444,14 @@ export function CustomBuildResult({
                     </span>
                   </dd>
                 </div>
-                <div className="cbo-horizon-snap-item">
+                <div className="cbo-horizon-snap-item ds-subcard">
                   <dt>累计毛采集（第 1 层）</dt>
                   <dd className="num nw">{symmetricRound(total4Stock(horizonEndSnap.economy.cumulativeGathered)).toLocaleString('en-US')}</dd>
                   <dd className="cbo-horizon-snap-sub">
                     当刻可用库存 <span className="num nw">{symmetricRound(total4Stock(horizonEndSnap.economy.stock)).toLocaleString('en-US')}</span>
                   </dd>
                 </div>
-                <div className="cbo-horizon-snap-item">
+                <div className="cbo-horizon-snap-item ds-subcard">
                   <dt>扣除扩张净盈余（第 3 层）</dt>
                   <dd className="num nw">{symmetricRound(netEcoSurplusOf(horizonEndSnap.economy)).toLocaleString('en-US')}</dd>
                   <dd className="cbo-horizon-snap-sub">
@@ -460,7 +460,7 @@ export function CustomBuildResult({
                     <span className="num nw">{timeline.macroTrace.autoHousesBuilt}</span>
                   </dd>
                 </div>
-                <div className="cbo-horizon-snap-item">
+                <div className="cbo-horizon-snap-item ds-subcard">
                   <dt>终点已成军战斗部队</dt>
                   <dd>
                     {horizonEndSnap.army.length > 0
@@ -482,7 +482,7 @@ export function CustomBuildResult({
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
           <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && (
-            <ol className="cbo-turning">
+            <ol className="cbo-turning ds-grid-sm">
               {result.feasibilityNotes.slice(0, 3).map((x) => (
                 <li key={x}>{x}</li>
               ))}
@@ -522,7 +522,7 @@ export function CustomBuildResult({
             set={(key, value) => key === 'step' && setStep(value === null ? null : Number(value) - 1)}
             depletedSteps={depletedSteps}
           />
-          <p className="cbo-provenance">
+          <p className="cbo-provenance ds-muted-xs">
             目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> ·
             含自然食物腐损与多人施工模型假设。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
           </p>

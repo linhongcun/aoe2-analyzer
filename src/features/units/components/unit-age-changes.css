@@ -1,8 +1,5 @@
 /* 单位详情「升时代自动变化」（Issue 1339）：独立样式表，仅用 tokens.css 语义令牌；显式高权重覆写后载入的 unit-detail.css 与 editorial-details.css。 */
-.ud .ud-age-changes .num {
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
-}
+.ud .ud-age-changes .num { font-family: var(--font-num); }
 .ud .ud-age-changes .ud-age-intro {
   margin: 0 0 var(--space-3);
   color: var(--color-muted);
@@ -25,14 +22,8 @@
   padding: var(--space-4);
   border-radius: var(--radius-md);
 }
-.ud .ud-age-changes .ud-age-card-upgrade {
-  border: 1px solid transparent;
-  background: var(--color-surface-2);
-}
-.ud .ud-age-changes .ud-age-card-active {
-  border: 1px dashed var(--color-border);
-  background: var(--color-surface);
-}
+.ud .ud-age-changes .ud-age-card-upgrade { border: 1px solid transparent; background: var(--color-surface-2); }
+.ud .ud-age-changes .ud-age-card-active { border: 1px dashed var(--color-border); background: var(--color-surface); }
 .ud .ud-age-changes h3 {
   margin: 0;
   color: var(--color-text);
@@ -65,10 +56,7 @@
   font-size: 14px;
   line-height: 1.45;
 }
-.ud .ud-age-changes .ud-age-label {
-  min-width: 0;
-  color: var(--color-text-2);
-}
+.ud .ud-age-changes .ud-age-label { min-width: 0; color: var(--color-text-2); }
 .ud .ud-age-changes .ud-age-val {
   display: inline-flex;
   flex-wrap: wrap;
@@ -78,9 +66,7 @@
   min-width: 0;
   color: var(--color-text);
 }
-.ud .ud-age-changes .ud-age-val strong {
-  font-weight: 700;
-}
+.ud .ud-age-changes .ud-age-val strong { font-weight: 700; }
 .ud .ud-age-changes .ud-age-arrow {
   display: inline-flex;
   align-items: center;
@@ -119,10 +105,7 @@
   font-size: 15px;
   line-height: 1.45;
 }
-.ud .ud-age-changes .ud-age-compact-title {
-  font-weight: 700;
-  color: var(--color-text);
-}
+.ud .ud-age-changes .ud-age-compact-title { font-weight: 700; color: var(--color-text); }
 .ud .ud-age-changes .ud-age-compact-stat {
   display: inline-flex;
   flex-wrap: wrap;
@@ -147,7 +130,4 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.ud .ud-age-changes .community-tool-entry {
-  min-width: 44px;
-  min-height: 44px;
-}
+.ud .ud-age-changes .community-tool-entry { min-width: 44px; min-height: 44px; }

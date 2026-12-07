@@ -31,8 +31,8 @@ export function PrereqBlock({ row }: { row: SiegeBudgetRowBase }) {
   const hasUpgrade = costEntries(row.upgradeCost).length > 0;
   const hasTech = costEntries(row.techCost).length > 0;
   return (
-    <div className="sbg-prereq">
-      <span className={row.requiresCastle ? 'sbg-gate sbg-gate-castle' : 'sbg-gate sbg-gate-free'}>
+    <div className="sbg-prereq ds-stack-md">
+      <span className={row.requiresCastle ? 'sbg-gate sbg-gate-castle ds-pill' : 'sbg-gate sbg-gate-free ds-pill'}>
         <Icon name={row.requiresCastle ? 'castle' : 'check'} />
         {row.requiresCastle ? (
           <span className="nw">
@@ -73,12 +73,12 @@ export function SiegeBudgetSecondaryZones({ unbreakable, insufficientBudget, unt
   return (
     <>
       {unbreakable.length > 0 && (
-        <div className="sbg-zone sbg-zone-unbreakable" data-testid="sbg-zone-unbreakable">
+        <div className="sbg-zone sbg-zone-unbreakable ds-subcard" data-testid="sbg-zone-unbreakable">
           <h3>持续打不掉（净伤 ≤ 0）</h3>
-          <ul className="sbg-zone-list">
+          <ul className="sbg-zone-list ds-stack-md ds-list-reset">
             {unbreakable.map((row) => (
-              <li key={row.key} className="sbg-zone-item">
-                <div className="sbg-zone-copy">
+              <li key={row.key} className="sbg-zone-item ds-row-wrap-between">
+                <div className="sbg-zone-copy ds-stack-md">
                   <strong>
                     {row.unitZh} · {row.schemeLabel}
                   </strong>
@@ -100,12 +100,12 @@ export function SiegeBudgetSecondaryZones({ unbreakable, insufficientBudget, unt
       )}
 
       {insufficientBudget.length > 0 && (
-        <div className="sbg-zone sbg-zone-insufficient" data-testid="sbg-zone-insufficient">
+        <div className="sbg-zone sbg-zone-insufficient ds-subcard" data-testid="sbg-zone-insufficient">
           <h3>预算不足 1 台</h3>
-          <ul className="sbg-zone-list">
+          <ul className="sbg-zone-list ds-stack-md ds-list-reset">
             {insufficientBudget.map((row) => (
-              <li key={row.key} className="sbg-zone-item">
-                <div className="sbg-zone-copy">
+              <li key={row.key} className="sbg-zone-item ds-row-wrap-between">
+                <div className="sbg-zone-copy ds-stack-md">
                   <strong>
                     {row.unitZh} · {row.schemeLabel}
                   </strong>
@@ -120,12 +120,12 @@ export function SiegeBudgetSecondaryZones({ unbreakable, insufficientBudget, unt
       )}
 
       {untrainable.length > 0 && (
-        <div className="sbg-zone sbg-zone-untrainable" data-testid="sbg-zone-untrainable">
+        <div className="sbg-zone sbg-zone-untrainable ds-subcard" data-testid="sbg-zone-untrainable">
           <h3>不可造</h3>
-          <ul className="sbg-zone-list">
+          <ul className="sbg-zone-list ds-stack-md ds-list-reset">
             {untrainable.map((row) => (
-              <li key={row.key} className="sbg-zone-item">
-                <div className="sbg-zone-copy">
+              <li key={row.key} className="sbg-zone-item ds-row-wrap-between">
+                <div className="sbg-zone-copy ds-stack-md">
                   <strong>{row.unitZh}</strong>
                   <span className="sbg-sub">{row.reason}</span>
                 </div>
@@ -136,12 +136,12 @@ export function SiegeBudgetSecondaryZones({ unbreakable, insufficientBudget, unt
       )}
 
       {unverified.length > 0 && (
-        <div className="sbg-zone sbg-zone-unverified" data-testid="sbg-zone-unverified">
+        <div className="sbg-zone sbg-zone-unverified ds-subcard" data-testid="sbg-zone-unverified">
           <h3>规则或数据未核实（不参与排名）</h3>
-          <ul className="sbg-zone-list">
+          <ul className="sbg-zone-list ds-stack-md ds-list-reset">
             {unverified.map((row) => (
-              <li key={row.key} className="sbg-zone-item">
-                <div className="sbg-zone-copy">
+              <li key={row.key} className="sbg-zone-item ds-row-wrap-between">
+                <div className="sbg-zone-copy ds-stack-md">
                   <strong>
                     {row.unitZh} · {row.schemeLabel}
                   </strong>

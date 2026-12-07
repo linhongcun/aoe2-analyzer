@@ -93,8 +93,8 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
   const ownerCivZh = (ownerCiv ? civByEn(ownerCiv)?.zh : undefined) ?? '归属文明';
 
   return (
-    <div ref={configRef} className="ud-core-config ds-card" data-t="unit-core-config">
-      <div className="ud-config-head">
+    <div ref={configRef} className="ud-core-config ds-card ds-stack-md" data-t="unit-core-config">
+      <div className="ud-config-head ds-row-between">
         <h2 className="ds-card-title ud-config-title">交互配置</h2>
         {effectiveCiv && !cannotTrain && (
           <button
@@ -114,8 +114,8 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
       </div>
 
       {cannotTrain ? (
-        <div className="ud-config-guide" data-t="unit-core-config-blocked">
-          <p className="ud-config-guide-text">
+        <div className="ud-config-guide ds-stack-md" data-t="unit-core-config-blocked">
+          <p className="ud-config-guide-text ds-text2-sm">
             {isSingleCiv
               ? `当前文明无法训练${u.zh}，实时配置已停用；可一键切回${ownerCivZh}。`
               : `当前文明无法训练${u.zh}，实时配置已停用；请先切换可训练文明。`}
@@ -136,8 +136,8 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
           </button>
         </div>
       ) : !effectiveCiv ? (
-        <div className="ud-config-guide" data-t="unit-core-config-guide">
-          <p className="ud-config-guide-text">
+        <div className="ud-config-guide ds-stack-md" data-t="unit-core-config-guide">
+          <p className="ud-config-guide-text ds-text2-sm">
             选定可训练{u.zh}的文明（共 <span className="num nw">{u.civs.length} 个</span>）后，即可在此直接点亮科技并实时更新雷达轮廓与裸 DPS。
           </p>
           <button type="button" className="ud-btn ud-config-guide-btn" data-t="unit-core-config-civ-guide" onClick={(event) => onPickCiv(event.currentTarget)}>
@@ -151,7 +151,7 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
 
           <div className="ud-config-techs" data-t="unit-core-tech-list">
             <div className="ud-config-techs-head">
-              <span className="ud-config-label">
+              <span className="ud-config-label ds-field-label">
                 点亮数值科技（
                 <span className="num nw">
                   {selectedCount} / {totalSelectable}
@@ -161,23 +161,23 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
             </div>
 
             {!treesReady ? (
-              <p className="ud-config-empty">
+              <p className="ud-config-empty ds-text2-sm">
                 {treesError ? '科技树加载失败，请先重试科技树后再勾选。' : treesPending ? '正在加载文明科技树…' : '等待科技树就绪…'}
               </p>
             ) : totalSelectable === 0 ? (
-              <p className="ud-config-empty" data-t="unit-core-no-techs">
+              <p className="ud-config-empty ds-text2-sm" data-t="unit-core-no-techs">
                 该文明暂无影响本单位的已建模数值或造价科技；仅文本机制与完整对照见下方模拟器。
               </p>
             ) : (
               selectableGroups.map((group) => (
                 <div className="ud-portrait-tech-group" key={group.building}>
                   <h3 className="ud-portrait-group-title">{group.building}</h3>
-                  <div className="ud-portrait-tech-grid">
+                  <div className="ud-portrait-tech-grid ds-grid-2">
                     {group.items.map((item) => (
                       <button
                         type="button"
                         key={item.tech.id}
-                        className={`ud-portrait-tech-btn${item.selected ? ' is-on' : ''}${item.aboveAge ? ' is-above-age' : ''}`}
+                        className={`ds-subcard ds-row ud-portrait-tech-btn${item.selected ? ' is-on' : ''}${item.aboveAge ? ' is-above-age' : ''}`}
                         aria-pressed={item.selected}
                         title={`${item.tech.zh}${item.shortEffect ? `（${item.shortEffect}）` : ''}`}
                         data-core-tech={item.tech.id}
@@ -188,12 +188,12 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
                         }}
                       >
                         <TechIcon t={item.tech} />
-                        <span className="ud-portrait-tech-copy">
-                          <span className="ud-portrait-tech-top">
-                            <span className="ud-portrait-tech-name">{item.tech.zh}</span>
+                        <span className="ud-portrait-tech-copy ds-stack-md">
+                          <span className="ud-portrait-tech-top ds-row">
+                            <span className="ud-portrait-tech-name ds-ellipsis">{item.tech.zh}</span>
                             {item.aboveAge && <span className="ud-portrait-tech-age nw">{AGE_SHORT[item.age] ?? item.age}</span>}
                           </span>
-                          {item.shortEffect && <span className="ud-portrait-tech-ef">{item.shortEffect}</span>}
+                          {item.shortEffect && <span className="ud-portrait-tech-ef ds-ellipsis ds-muted-xs">{item.shortEffect}</span>}
                         </span>
                       </button>
                     ))}
@@ -206,7 +206,7 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
       )}
 
       <div
-        className={statusMessage ? 'ud-config-status' : 'ud-config-status is-empty'}
+        className={statusMessage ? 'ud-config-status ds-text2-xs' : 'ud-config-status is-empty ds-text2-xs'}
         role="status"
         aria-live="polite"
         aria-atomic="true"

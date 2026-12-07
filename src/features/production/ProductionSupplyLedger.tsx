@@ -101,7 +101,7 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
 
   return (
     <div className="supply-ledger" data-testid="production-supply-ledger">
-      <div className="supply-kpi-strip" data-testid="supply-kpi-strip">
+      <div className="supply-kpi-strip ds-grid-2" data-testid="supply-kpi-strip">
         <section data-testid="supply-entities">
           <span>实体构成</span>
           <strong className="supply-entity-line">
@@ -179,17 +179,17 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
           const zeroSpendSurplus = resource.spend <= 0 && resource.rounded === 0 && resource.surplus > 0;
           return (
             <article
-              className={`production-resource supply-resource res-${resource.key.toLowerCase()}${inactive ? ' is-compact' : ''}`}
+              className={`ds-grid production-resource supply-resource res-${resource.key.toLowerCase()}${inactive ? ' is-compact' : ''}`}
               key={resource.key}
               data-testid={'production-resource-' + resource.key}
             >
-              <div className="supply-resource-head">
+              <div className="supply-resource-head ds-row-wrap-between">
                 <h3>
                   {RES_ZH[resource.key]}
                   {resource.key === 'Food' && <span className="supply-mini-badge">{khitanPasture ? '农田估算' : FOOD_TASK_LABELS[supply.foodTask]}</span>}
                   {hasAura && <span className="supply-mini-badge is-aura num nw">教堂光环 ×{churchMul}</span>}
                 </h3>
-                <div className="supply-resource-count">
+                <div className="supply-resource-count ds-row">
                   {covered && <span className="supply-covered-badge">外部已覆盖</span>}
                   <strong className={`production-number${covered ? ' is-covered' : ''}`}>{resource.rounded} 人</strong>
                 </div>
@@ -198,7 +198,7 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
                 <p className="note">无持续消耗与外部供给</p>
               ) : (
                 <>
-                  <dl className="supply-resource-lines">
+                  <dl className="supply-resource-lines ds-grid-sm">
                     <div>
                       <dt>毛需求</dt>
                       <dd className="num nw">{num(resource.spend)} / 分钟</dd>

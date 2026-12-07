@@ -41,7 +41,7 @@ export function UnavailSide({
         <UnitIcon u={u} big />
         <div className="duel-head-main">
           <h2 className="duel-side-title">
-            <span className={`civ-side-badge is-${k}`}>{k.toUpperCase()} 方</span>
+            <span className={`ds-pill civ-side-badge is-${k}`}>{k.toUpperCase()} 方</span>
             <span>{u.zh}</span>
           </h2>
           <small className="note duel-meta">

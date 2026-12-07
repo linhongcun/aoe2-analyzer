@@ -163,16 +163,16 @@ export function UnitRadarChart({ radar }: { radar: UnitPortraitRadarModel }) {
         </g>
       </svg>
 
-      <div className="ud-radar-legend" data-t="unit-radar-legend">
+      <div className="ud-radar-legend ds-row-wrap ds-muted-xs" data-t="unit-radar-legend">
         {radar.hasComparison ? (
           <>
-            <span className="ud-radar-legend-item">
+            <span className="ud-radar-legend-item ds-inline-sm">
               <svg width="18" height="8" viewBox="0 0 18 8" aria-hidden="true">
                 <line x1="0" y1="4" x2="18" y2="4" stroke="var(--color-accent)" strokeWidth="2.2" />
               </svg>
               <span>当前配置</span>
             </span>
-            <span className="ud-radar-legend-item">
+            <span className="ud-radar-legend-item ds-inline-sm">
               <svg width="18" height="8" viewBox="0 0 18 8" aria-hidden="true">
                 <line x1="0" y1="4" x2="18" y2="4" stroke="var(--color-muted)" strokeWidth="1.6" strokeDasharray="4 3" />
               </svg>
@@ -180,7 +180,7 @@ export function UnitRadarChart({ radar }: { radar: UnitPortraitRadarModel }) {
             </span>
           </>
         ) : (
-          <span className="ud-radar-legend-item">
+          <span className="ud-radar-legend-item ds-inline-sm">
             <svg width="18" height="8" viewBox="0 0 18 8" aria-hidden="true">
               <line x1="0" y1="4" x2="18" y2="4" stroke="var(--color-accent)" strokeWidth="2" />
             </svg>

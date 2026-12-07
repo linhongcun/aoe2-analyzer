@@ -1,5 +1,4 @@
 /* issue 1639：四类百科详情页共享单行横向粘性下划线章节导航栏（全语义令牌，零硬编码色值）。 */
-
 nav.detail-chapters {
   position: sticky;
   top: var(--detail-nav-top, var(--nav-h));
@@ -20,17 +19,12 @@ nav.detail-chapters {
   overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
-
-nav.detail-chapters::-webkit-scrollbar {
-  display: none;
-}
-
+nav.detail-chapters::-webkit-scrollbar { display: none; }
 nav.detail-chapters :is(a, button) {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
   min-width: 44px;
   min-height: 44px;
   margin: 0;
@@ -48,35 +42,26 @@ nav.detail-chapters :is(a, button) {
   white-space: nowrap;
   cursor: pointer;
 }
-
-nav.detail-chapters :is(a, button):hover {
-  background: transparent;
-  color: var(--color-text);
-}
-
+nav.detail-chapters :is(a, button):hover { background: transparent; color: var(--color-text); }
 nav.detail-chapters :is(a, button)[aria-current='location'] {
   border-bottom-color: var(--color-accent-graphic);
   background: transparent;
   color: var(--color-accent);
   font-weight: 600;
 }
-
 nav.detail-chapters :is(a, button):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
   border-radius: 4px;
 }
-
 nav.detail-chapters.has-right-fade:not(.has-left-fade) {
   -webkit-mask-image: linear-gradient(90deg, var(--color-text) 0%, var(--color-text) calc(100% - 38px), transparent 100%);
   mask-image: linear-gradient(90deg, var(--color-text) 0%, var(--color-text) calc(100% - 38px), transparent 100%);
 }
-
 nav.detail-chapters.has-left-fade:not(.has-right-fade) {
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) 100%);
   mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) 100%);
 }
-
 nav.detail-chapters.has-left-fade.has-right-fade {
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) calc(100% - 38px), transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) calc(100% - 38px), transparent 100%);

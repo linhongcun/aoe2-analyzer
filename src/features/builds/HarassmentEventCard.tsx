@@ -78,22 +78,22 @@ export function HarassmentEventCard({
     const taskValues = RAID_TASK_OPTIONS.map((x) => x.value);
 
     return (
-      <article className="sbx-ev-card is-raid-shelter" data-testid={`harass-card-${index}`} data-ev-type="raid_shelter">
-        <header className="sbx-ev-head">
-          <div className="sbx-ev-title">
+      <article className="sbx-ev-card is-raid-shelter ds-grid-2-sm" data-testid={`harass-card-${index}`} data-ev-type="raid_shelter">
+        <header className="sbx-ev-head ds-row-between">
+          <div className="sbx-ev-title ds-row-sm">
             <span className="sbx-ev-tag is-raid">停采躲 TC</span>
             <span>
               事件 <span className="num nw">{index + 1}</span>
             </span>
           </div>
-          <button type="button" className="sbx-ev-del" aria-label={`删除事件 ${index + 1}`} data-testid={`harass-del-${index}`} onClick={onDelete}>
+          <button type="button" className="sbx-ev-del ds-surface ds-center" aria-label={`删除事件 ${index + 1}`} data-testid={`harass-del-${index}`} onClick={onDelete}>
             <Icon name="x" />
           </button>
         </header>
 
-        <div className="sbx-ev-grid">
+        <div className="sbx-ev-grid ds-grid-2">
           <div className="sbx-ev-field">
-            <label className="sbx-ev-label" htmlFor={atId}>
+            <label className="sbx-ev-label ds-inline-wrap" htmlFor={atId}>
               触发时刻（MM:SS 或秒，0–3600）
             </label>
             <input
@@ -109,14 +109,14 @@ export function HarassmentEventCard({
               onChange={(e) => onChange({ atText: e.target.value })}
             />
             {errors.atText && (
-              <p id={`${atId}-err`} className="sbx-field-err">
+              <p id={`${atId}-err`} className="sbx-field-err ds-field-label">
                 {errors.atText}
               </p>
             )}
           </div>
 
           <div className="sbx-ev-field">
-            <label className="sbx-ev-label" htmlFor={countId}>
+            <label className="sbx-ev-label ds-inline-wrap" htmlFor={countId}>
               受扰人数（0–80 人）
             </label>
             <input
@@ -132,19 +132,19 @@ export function HarassmentEventCard({
               onChange={(e) => onChange({ countText: e.target.value })}
             />
             {errors.countText ? (
-              <p id={`${countId}-err`} className="sbx-field-err">
+              <p id={`${countId}-err`} className="sbx-field-err ds-field-label">
                 {errors.countText}
               </p>
             ) : isZeroCount ? (
-              <p className="sbx-ev-hint is-zero">人数为 0 时将跳过全过程，与无骚扰基线一致</p>
+              <p className="sbx-ev-hint is-zero ds-muted-xs">人数为 0 时将跳过全过程，与无骚扰基线一致</p>
             ) : null}
           </div>
 
           <div className="sbx-ev-field is-span2">
-            <label className="sbx-ev-label" htmlFor={durId}>
+            <label className="sbx-ev-label ds-inline-wrap" htmlFor={durId}>
               抵 TC 后驻留（0–600 秒）
             </label>
-            <div className="sbx-ev-input-row">
+            <div className="sbx-ev-input-row ds-row-wrap">
               <input
                 id={durId}
                 type="text"
@@ -157,7 +157,7 @@ export function HarassmentEventCard({
                 data-testid={`harass-dur-${index}`}
                 onChange={(e) => onChange({ durationText: e.target.value })}
               />
-              <div className="sbx-ev-chips" aria-label="快捷驻留时长">
+              <div className="sbx-ev-chips ds-wrap" aria-label="快捷驻留时长">
                 {DURATION_PRESETS.map((sec) => {
                   const active = durTrim === String(sec);
                   return (
@@ -175,19 +175,19 @@ export function HarassmentEventCard({
               </div>
             </div>
             {errors.durationText ? (
-              <p id={`${durId}-err`} className="sbx-field-err">
+              <p id={`${durId}-err`} className="sbx-field-err ds-field-label">
                 {errors.durationText}
               </p>
             ) : isZeroDur ? (
-              <p className="sbx-ev-hint is-zero">驻留为 0 秒时跳过往返，与无骚扰基线一致</p>
+              <p className="sbx-ev-hint is-zero ds-muted-xs">驻留为 0 秒时跳过往返，与无骚扰基线一致</p>
             ) : null}
           </div>
 
           <div className="sbx-ev-field is-span2">
-            <span className="sbx-ev-label" id={`${baseId}-task-lbl`}>
+            <span className="sbx-ev-label ds-inline-wrap" id={`${baseId}-task-lbl`}>
               受扰陆地工种
             </span>
-            <div className="sbx-ev-radios" role="radiogroup" aria-labelledby={`${baseId}-task-lbl`}>
+            <div className="sbx-ev-radios ds-wrap" role="radiogroup" aria-labelledby={`${baseId}-task-lbl`}>
               {RAID_TASK_OPTIONS.map((opt) => {
                 const checked = row.task === opt.value;
                 return (
@@ -237,22 +237,22 @@ export function HarassmentEventCard({
   const siteOptions: readonly GoldRelocateTargetSite[] = ['secondary', 'third'];
 
   return (
-    <article className="sbx-ev-card is-gold-relocate" data-testid={`harass-card-${index}`} data-ev-type="gold_relocate">
-      <header className="sbx-ev-head">
-        <div className="sbx-ev-title">
+    <article className="sbx-ev-card is-gold-relocate ds-grid-2-sm" data-testid={`harass-card-${index}`} data-ev-type="gold_relocate">
+      <header className="sbx-ev-head ds-row-between">
+        <div className="sbx-ev-title ds-row-sm">
           <span className="sbx-ev-tag is-relocate">主金被压转次金</span>
           <span>
             事件 <span className="num nw">{index + 1}</span>
           </span>
         </div>
-        <button type="button" className="sbx-ev-del" aria-label={`删除事件 ${index + 1}`} data-testid={`harass-del-${index}`} onClick={onDelete}>
+        <button type="button" className="sbx-ev-del ds-surface ds-center" aria-label={`删除事件 ${index + 1}`} data-testid={`harass-del-${index}`} onClick={onDelete}>
           <Icon name="x" />
         </button>
       </header>
 
-      <div className="sbx-ev-grid">
+      <div className="sbx-ev-grid ds-grid-2">
         <div className="sbx-ev-field">
-          <label className="sbx-ev-label" htmlFor={atId}>
+          <label className="sbx-ev-label ds-inline-wrap" htmlFor={atId}>
             触发时刻（MM:SS 或秒，0–3600）
           </label>
           <input
@@ -268,17 +268,17 @@ export function HarassmentEventCard({
             onChange={(e) => onChange({ atText: e.target.value })}
           />
           {errors.atText && (
-            <p id={`${atId}-err`} className="sbx-field-err">
+            <p id={`${atId}-err`} className="sbx-field-err ds-field-label">
               {errors.atText}
             </p>
           )}
         </div>
 
         <div className="sbx-ev-field is-span2">
-          <span className="sbx-ev-label" id={`${baseId}-camp-lbl`}>
+          <span className="sbx-ev-label ds-inline-wrap" id={`${baseId}-camp-lbl`}>
             次金营地应对策略
           </span>
-          <div className="sbx-ev-radios" role="radiogroup" aria-labelledby={`${baseId}-camp-lbl`}>
+          <div className="sbx-ev-radios ds-wrap" role="radiogroup" aria-labelledby={`${baseId}-camp-lbl`}>
             <button
               type="button"
               role="radio"
@@ -308,17 +308,17 @@ export function HarassmentEventCard({
               不补营长途回 TC
             </button>
           </div>
-          <p className="sbx-ev-hint" data-testid={`harass-camp-summary-${index}`}>
+          <p className="sbx-ev-hint ds-muted-xs" data-testid={`harass-camp-summary-${index}`}>
             当前文明实算口径：{campDesc.summaryZh}
           </p>
         </div>
 
         {supportsThird && mapGoldDefaults && (
           <div className="sbx-ev-field is-span2">
-            <span className="sbx-ev-label" id={`${baseId}-site-lbl`}>
+            <span className="sbx-ev-label ds-inline-wrap" id={`${baseId}-site-lbl`}>
               目标矿点（{mapGoldDefaults.mapName}）
             </span>
-            <div className="sbx-ev-radios" role="radiogroup" aria-labelledby={`${baseId}-site-lbl`}>
+            <div className="sbx-ev-radios ds-wrap" role="radiogroup" aria-labelledby={`${baseId}-site-lbl`}>
               <button
                 type="button"
                 role="radio"
@@ -350,11 +350,11 @@ export function HarassmentEventCard({
         )}
 
         <div className="sbx-ev-field is-span2">
-          <label className="sbx-ev-label" htmlFor={secId}>
+          <label className="sbx-ev-label ds-inline-wrap" htmlFor={secId}>
             <span>次金回 TC 单程（格，1–60）</span>
-            <span className="sbx-ev-src">{previewDist.secondarySourceLabelZh}</span>
+            <span className="sbx-ev-src ds-tone-muted">{previewDist.secondarySourceLabelZh}</span>
           </label>
-          <div className="sbx-ev-input-row">
+          <div className="sbx-ev-input-row ds-row-wrap">
             <input
               id={secId}
               type="text"
@@ -374,20 +374,20 @@ export function HarassmentEventCard({
             )}
           </div>
           {errors.secTilesText && (
-            <p id={`${secId}-err`} className="sbx-field-err">
+            <p id={`${secId}-err`} className="sbx-field-err ds-field-label">
               {errors.secTilesText}
             </p>
           )}
         </div>
 
         <div className="sbx-ev-field is-span2">
-          <label className="sbx-ev-label" htmlFor={walkId}>
+          <label className="sbx-ev-label ds-inline-wrap" htmlFor={walkId}>
             <span>主金</span>
             <Icon name="arrow-right" className="ic sbx-inline-ic" />
             <span>次金转场单程（格，1–60）</span>
-            <span className="sbx-ev-src">{previewDist.relocateSourceLabelZh}</span>
+            <span className="sbx-ev-src ds-tone-muted">{previewDist.relocateSourceLabelZh}</span>
           </label>
-          <div className="sbx-ev-input-row">
+          <div className="sbx-ev-input-row ds-row-wrap">
             <input
               id={walkId}
               type="text"
@@ -408,7 +408,7 @@ export function HarassmentEventCard({
             )}
           </div>
           {errors.walkTilesText && (
-            <p id={`${walkId}-err`} className="sbx-field-err">
+            <p id={`${walkId}-err`} className="sbx-field-err ds-field-label">
               {errors.walkTilesText}
             </p>
           )}

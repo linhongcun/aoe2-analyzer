@@ -38,7 +38,7 @@ const LOOM = [
 
 function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
   return (
-    <span className="cbo-stepper" data-label={label}>
+    <span className="cbo-stepper ds-surface" data-label={label}>
       <button type="button" aria-label={`${label}减少`} disabled={value <= min} onClick={() => onChange(value - 1)}>
         <Icon name="minus" />
       </button>
@@ -142,13 +142,13 @@ export function CustomBuildForm({
     const rows = catalog.buildings.filter((x) => x.group === group);
     if (!rows.length) return null;
     return (
-      <div className="cbo-building-group">
+      <div className="cbo-building-group ds-grid-sm">
         <h4>{title}</h4>
         {rows.map((opt) => {
           const count = buildingCount(draft, opt.buildingId);
           return (
             <div className="cbo-building-row" key={opt.buildingId}>
-              <span className="cbo-entity">
+              <span className="cbo-entity ds-row-sm">
                 <BuildingIcon b={opt.building} />
                 <span>{opt.zh}</span>
                 <small>
@@ -180,9 +180,9 @@ export function CustomBuildForm({
   };
 
   return (
-    <div className="cbo-form" aria-label="自定义目标配置">
+    <div className="cbo-form ds-grid" aria-label="自定义目标配置">
       <section className="cbo-card" aria-labelledby="cbo-age-title">
-        <div className="cbo-card-head">
+        <div className="cbo-card-head ds-row-wrap">
           <Icon name="castle" />
           <h3 id="cbo-age-title">目标时代</h3>
         </div>
@@ -215,7 +215,7 @@ export function CustomBuildForm({
       </section>
 
       <section className="cbo-card" aria-labelledby="cbo-buildings-title">
-        <div className="cbo-card-head">
+        <div className="cbo-card-head ds-row-wrap">
           <Icon name="hammer" />
           <h3 id="cbo-buildings-title">落地一次性建筑</h3>
           <span className="cbo-pill num nw">
@@ -233,7 +233,7 @@ export function CustomBuildForm({
         </p>
         {totalBuildings >= CUSTOM_MILESTONE_LIMIT && <p className="cbo-inline-error">最多选择 6 座落地建筑</p>}
         {draft.targetAge === 2 && draft.civ !== 'Cumans' && (
-          <p className="cbo-feudal-tc-note" data-testid="cbo-non-cumans-feudal-tc-note">
+          <p className="cbo-feudal-tc-note ds-text2-xs" data-testid="cbo-non-cumans-feudal-tc-note">
             封建时代仅库曼可额外建造 <span className="num nw">1 座</span>城镇中心（其余文明须至城堡时代解锁）。
           </p>
         )}
@@ -242,13 +242,13 @@ export function CustomBuildForm({
       </section>
 
       <section className="cbo-card" aria-labelledby="cbo-tech-title">
-        <div className="cbo-card-head">
+        <div className="cbo-card-head ds-row-wrap">
           <Icon name="flask-conical" />
           <h3 id="cbo-tech-title">过程经济科技</h3>
         </div>
         <div className="cbo-field">
-          <span className="cbo-label">织布机时机</span>
-          <div className="cbo-seg small" role="radiogroup" aria-label="织布机时机" onKeyDown={radioKeyboard}>
+          <span className="cbo-label ds-muted-xs">织布机时机</span>
+          <div className="cbo-seg small ds-wrap" role="radiogroup" aria-label="织布机时机" onKeyDown={radioKeyboard}>
             {LOOM.map(([id, zh]) => (
               <button key={id} type="button" role="radio" aria-checked={draft.loom === id} onClick={() => updateDraft((d) => ({ ...d, loom: id }))}>
                 {zh}
@@ -256,7 +256,7 @@ export function CustomBuildForm({
             ))}
           </div>
         </div>
-        <div className="cbo-techs">
+        <div className="cbo-techs ds-wrap">
           {catalog.techs
             .filter((x) => !x.hidden)
             .map((opt) => {
@@ -265,7 +265,7 @@ export function CustomBuildForm({
                 <button
                   key={opt.techId}
                   type="button"
-                  className={`cbo-chip${checked ? ' is-on' : ''}`}
+                  className={`ds-row-sm cbo-chip${checked ? ' is-on' : ''}`}
                   disabled={!opt.available}
                   aria-pressed={checked}
                   onClick={() =>
@@ -284,9 +284,9 @@ export function CustomBuildForm({
                   <TechIcon t={opt.tech} />
                   {opt.zh}
                   {checked && <Icon name="check" />}
-                  {opt.free && <span className="cbo-free">文明免费</span>}
-                  {!opt.free && opt.available && TECH_HINT[opt.techId] && <span className="cbo-tech-hint">{TECH_HINT[opt.techId]}</span>}
-                  {!opt.available && <span className="cbo-unavailable">不可用</span>}
+                  {opt.free && <span className="cbo-free ds-tone-good">文明免费</span>}
+                  {!opt.free && opt.available && TECH_HINT[opt.techId] && <span className="cbo-tech-hint ds-muted-xs">{TECH_HINT[opt.techId]}</span>}
+                  {!opt.available && <span className="cbo-unavailable ds-muted-xs">不可用</span>}
                 </button>
               );
             })}
@@ -295,13 +295,13 @@ export function CustomBuildForm({
       </section>
 
       <section className="cbo-card" aria-labelledby="cbo-prod-title">
-        <div className="cbo-card-head">
+        <div className="cbo-card-head ds-row-wrap">
           <Icon name="swords" />
           <h3 id="cbo-prod-title">落地后持续产兵</h3>
           <span className="note">决定稳态分民配比</span>
         </div>
         <div className="cbo-prod-row is-tc">
-          <span className="cbo-entity">
+          <span className="cbo-entity ds-row-sm">
             <UnitIcon u={core.unitById[83]!} /> 城镇中心 · 村民
           </span>
           <Stepper label="城镇中心产民数量" value={draft.tcVillagers} min={draft.militaryProduction.length ? 0 : 1} max={tcCap} onChange={setTc} />
@@ -352,7 +352,7 @@ export function CustomBuildForm({
           const name = core.buildingById[x.buildingId]?.zh ?? `建筑 ${x.buildingId}`;
           const fill = fillBuildingShortfall(draft, x.buildingId, name);
           return (
-            <div className="cbo-fill" key={x.buildingId}>
+            <div className="cbo-fill ds-grid-sm" key={x.buildingId}>
               <span>
                 持续训练需{' '}
                 <span className="num nw">
@@ -382,7 +382,7 @@ export function CustomBuildForm({
           type="button"
           role="switch"
           aria-checked={draft.maintenance}
-          className="cbo-switch"
+          className="cbo-switch ds-surface ds-row"
           onClick={() => updateDraft((d) => ({ ...d, maintenance: !d.maintenance }))}
         >
           <span className="tl-knob" aria-hidden /> 计入扩人口房屋与农田续种木耗
@@ -391,7 +391,7 @@ export function CustomBuildForm({
       </section>
 
       <section className="cbo-card" aria-labelledby="cbo-map-title">
-        <div className="cbo-card-head">
+        <div className="cbo-card-head ds-row-wrap">
           <Icon name="map" />
           <h3 id="cbo-map-title">地图食物与走距</h3>
           {mapModel && (
@@ -431,11 +431,11 @@ export function CustomBuildForm({
           </p>
         )}
         {showHerdChoice && (
-          <div className="cbo-map-food-row">
-            <span id="cbo-herd-label" className="cbo-map-food-label">
+          <div className="cbo-map-food-row ds-row-wrap">
+            <span id="cbo-herd-label" className="cbo-map-food-label ds-field-label">
               起始牲畜
             </span>
-            <div className="cbo-seg small" role="radiogroup" aria-labelledby="cbo-herd-label" onKeyDown={radioKeyboard}>
+            <div className="cbo-seg small ds-wrap" role="radiogroup" aria-labelledby="cbo-herd-label" onKeyDown={radioKeyboard}>
               {herdPresets.map((preset) => {
                 const checked = (activeHerdPreset?.id ?? draft.herd) === preset.id;
                 return (
@@ -454,11 +454,11 @@ export function CustomBuildForm({
             </div>
           </div>
         )}
-        <div className="cbo-map-food-row">
-          <span id="cbo-deer-label" className="cbo-map-food-label">
+        <div className="cbo-map-food-row ds-row-wrap">
+          <span id="cbo-deer-label" className="cbo-map-food-label ds-field-label">
             推鹿数量
           </span>
-          <div className="cbo-seg small" role="radiogroup" aria-labelledby="cbo-deer-label" onKeyDown={radioKeyboard}>
+          <div className="cbo-seg small ds-wrap" role="radiogroup" aria-labelledby="cbo-deer-label" onKeyDown={radioKeyboard}>
             {([0, 2, 3] as const).map((n) => (
               <button
                 key={n}

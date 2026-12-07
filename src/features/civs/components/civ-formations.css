@@ -1,16 +1,9 @@
 .civ-formations {
   margin-block: 20px;
   padding: 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
   font-size: 15px;
 }
-
-.civ-formations :is(h2, h3, h4, p) {
-  margin: 0;
-}
-
+.civ-formations :is(h2, h3, h4, p) { margin: 0; }
 .formation-section-head {
   display: flex;
   flex-wrap: wrap;
@@ -19,33 +12,16 @@
   gap: 8px 16px;
   margin-bottom: 6px;
 }
-
-.civ-formations h2 {
-  font-size: var(--fs-h2);
-}
-
-.civ-formations h3 {
-  font-size: 20px;
-}
-
-.civ-formations h4 {
-  font-size: 15px;
-}
-
+.civ-formations h2 { font-size: var(--fs-h2); }
+.civ-formations h3 { font-size: 20px; }
+.civ-formations h4 { font-size: 15px; }
 .formation-lead {
   color: var(--color-text-2);
   font-size: 14px;
   line-height: 1.55;
 }
-
-.formation-meta {
-  color: var(--color-muted);
-  font-size: 13px;
-}
-
-.civ-read .formation-meta .num {
-  font-weight: 500;
-}
+.formation-meta { color: var(--color-muted); font-size: 13px; }
+.civ-read .formation-meta .num { font-weight: 500; }
 
 /* Route tabs: one unified 2–4 lane control; no civilization-specific grid. */
 .formation-route-tabs {
@@ -54,7 +30,6 @@
   gap: 10px;
   margin-top: 14px;
 }
-
 .formation-route-tab {
   display: flex;
   min-width: 0;
@@ -71,19 +46,13 @@
   text-align: left;
   cursor: pointer;
 }
-
 .formation-route-tab.is-active {
   padding: 11px 13px;
   border: 2px solid var(--color-accent);
   background: var(--color-route-current);
   color: var(--color-on-route-current);
 }
-
-.formation-route-tab:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
+.formation-route-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .formation-tab-head {
   display: flex;
   align-items: center;
@@ -91,20 +60,17 @@
   gap: 8px;
   min-width: 0;
 }
-
 .formation-tab-title {
   min-width: 0;
   font-weight: 700;
   line-height: 1.3;
 }
-
 .formation-tab-check {
   width: 16px;
   height: 16px;
   flex: none;
   color: var(--color-accent);
 }
-
 .formation-tab-meta {
   display: flex;
   align-items: center;
@@ -114,11 +80,7 @@
   color: var(--color-text-2);
   font-size: 12px;
 }
-
-.formation-route-tab.is-active .formation-tab-age {
-  color: var(--color-text-2);
-}
-
+.formation-route-tab.is-active .formation-tab-age { color: var(--color-text-2); }
 .formation-candidate-badge {
   display: inline-flex;
   align-items: center;
@@ -140,12 +102,7 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
-
-.formation-warning,
-.formation-loading {
-  background: var(--color-surface-2);
-}
-
+.formation-warning, .formation-loading { background: var(--color-surface-2); }
 .formation-card-heading {
   display: flex;
   flex-wrap: wrap;
@@ -153,14 +110,12 @@
   justify-content: space-between;
   gap: 8px 14px;
 }
-
 .formation-head-meta {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
 }
-
 .formation-age-badge {
   display: inline-flex;
   align-items: center;
@@ -170,40 +125,30 @@
   font-weight: 500;
   white-space: nowrap;
 }
-
-.formation-age-badge img {
-  width: 15px;
-  height: 15px;
-}
-
+.formation-age-badge img { width: 15px; height: 15px; }
 .formation-card-grid {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
   gap: 24px;
   margin-top: 16px;
 }
-
-.formation-main-column,
-.formation-side-column {
+.formation-main-column, .formation-side-column {
   display: grid;
   align-content: start;
   gap: 16px;
   min-width: 0;
 }
-
 .formation-block {
   display: grid;
   gap: 10px;
   min-width: 0;
 }
-
 .formation-entity-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 8px;
   margin-top: 8px;
 }
-
 .formation-entity {
   display: flex;
   align-items: center;
@@ -217,39 +162,25 @@
   color: var(--color-text);
   text-decoration: none;
 }
-
-.formation-entity:hover {
-  border-color: var(--color-accent);
-}
-
+.formation-entity:hover { border-color: var(--color-accent); }
 .formation-entity img {
   width: 32px;
   height: 32px;
   flex: none;
 }
-
 .formation-entity b {
   min-width: 0;
   font-weight: 700;
   line-height: 1.25;
 }
-
 .formation-entity small {
   margin-left: auto;
   color: var(--color-muted);
   font-size: 12px;
   white-space: nowrap;
 }
-
-.formation-choice-groups {
-  display: grid;
-  gap: 8px;
-}
-
-.formation-choice-title {
-  margin-top: 4px;
-}
-
+.formation-choice-groups { display: grid; gap: 8px; }
+.formation-choice-title { margin-top: 4px; }
 .formation-choice {
   display: grid;
   gap: 4px;
@@ -257,27 +188,18 @@
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
 }
-
 .formation-choice-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
-
-.formation-choice-head small {
-  color: var(--color-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .formation-weakness {
   padding: 12px 14px;
   border-inline-start: 3px solid var(--color-warn);
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
 }
-
 .formation-weakness h4 {
   display: flex;
   align-items: center;
@@ -285,24 +207,17 @@
   margin-bottom: 5px;
   font-weight: 700;
 }
-
 .formation-warning-icon {
   width: 16px;
   height: 16px;
   color: var(--color-warn);
 }
-
-.formation-weakness p {
-  color: var(--color-text-2);
-  line-height: 1.55;
-}
-
+.formation-weakness p { color: var(--color-text-2); line-height: 1.55; }
 .formation-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
-
 .formation-action {
   display: inline-flex;
   align-items: center;
@@ -316,18 +231,12 @@
   text-decoration: none;
   white-space: nowrap;
 }
-
 .formation-action svg {
   width: 17px;
   height: 17px;
   flex: none;
 }
-
-.formation-action-primary {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
+.formation-action-primary { background: var(--color-accent); color: var(--color-on-accent); }
 .formation-action-secondary {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -335,21 +244,13 @@
 }
 
 /* issue 1779：提高按钮与实体链接特异性以压过 .civ-read a，确保双主题对比度达 WCAG AA。 */
-.civ-read a.formation-action-primary {
-  color: var(--color-on-accent);
-}
-
-.civ-read a.formation-action-secondary,
-.civ-read a.formation-entity {
-  color: var(--color-text);
-}
-
+.civ-read a.formation-action-primary { color: var(--color-on-accent); }
+.civ-read a.formation-action-secondary, .civ-read a.formation-entity { color: var(--color-text); }
 .formation-action-hint {
   color: var(--color-muted);
   font-size: 12px;
   line-height: 1.45;
 }
-
 .formation-state-links {
   display: flex;
   flex-wrap: wrap;
@@ -357,7 +258,6 @@
   gap: 10px;
   margin-top: 10px;
 }
-
 .formation-retry {
   min-height: 44px;
   padding: 8px 14px;
@@ -369,28 +269,13 @@
   font-weight: 700;
   cursor: pointer;
 }
-
-.formation-retry:disabled {
-  cursor: wait;
-  opacity: 0.68;
+.formation-retry:disabled { cursor: wait; opacity: 0.68; }
+@media (max-width: 900px) {
+  .formation-card-grid { grid-template-columns: 1fr; }
 }
-
-@media (max-width: 860px) {
-  .formation-card-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 650px) {
-  .civ-formations {
-    padding: 16px;
-  }
-
-  .formation-route-tabs {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
+@media (max-width: 720px) {
+  .civ-formations { padding: 16px; }
+  .formation-route-tabs { grid-template-columns: 1fr; gap: 6px; }
   .formation-route-tab {
     min-height: 44px;
     padding: 7px 10px;
@@ -399,25 +284,14 @@
     justify-content: space-between;
     gap: 8px;
   }
-
-  .formation-route-tab.is-active {
-    padding: 6px 9px;
-  }
-
-  .formation-tab-head {
-    flex: 1 1 auto;
-  }
-
-  .formation-tab-meta {
-    flex: none;
-  }
-
+  .formation-route-tab.is-active { padding: 6px 9px; }
+  .formation-tab-head { flex: 1 1 auto; }
+  .formation-tab-meta { flex: none; }
   .formation-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
-
   .formation-action {
     width: 100%;
     padding-inline: 8px;

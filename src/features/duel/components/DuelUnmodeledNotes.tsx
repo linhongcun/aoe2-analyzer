@@ -18,7 +18,7 @@ export type DuelUnmodeledNoteEntry = DuelUnmodeledInput & {
 function renderCoexistingMechanism(m: UnmodeledMechanism, key: string) {
   if (m.kind === 'multi-projectile') {
     return (
-      <p key={key} className="pk-unm-desc">
+      <p key={key} className="pk-unm-desc ds-text2-xs">
         <strong>额外弹丸未计入：</strong>
         额外弹丸造成的伤害未计入{m.techId ? `（${m.pill}）` : ''}；因此上面的上限只指主弹对单个目标。
       </p>
@@ -26,14 +26,14 @@ function renderCoexistingMechanism(m: UnmodeledMechanism, key: string) {
   }
   if (m.kind === 'splash') {
     return (
-      <p key={key} className="pk-unm-desc">
+      <p key={key} className="pk-unm-desc ds-text2-xs">
         <strong>波及伤害未计入：</strong>
         落点周围受波及的伤害未计入{m.techId ? `（${m.pill}）` : ''}；因此上面的上限只指主弹对单个目标。
       </p>
     );
   }
   return (
-    <p key={key} className="pk-unm-desc">
+    <p key={key} className="pk-unm-desc ds-text2-xs">
       <strong>{m.pill}：</strong>
       <NumWrappedText text={m.detail} />
     </p>
@@ -75,13 +75,13 @@ export function DuelUnmodeledNotes({
   if (!items.length && !standaloneAssumeHit.length && !vg.hasContent) return null;
 
   const assumeHitCallout = standaloneAssumeHit.length > 0 && (
-    <aside className="pk-callout is-info" data-t="pk-assume-hit" role="region" aria-label="按每击命中估算说明">
+    <aside className="pk-callout is-info ds-subcard" data-t="pk-assume-hit" role="region" aria-label="按每击命中估算说明">
       {standaloneAssumeHit.map((entry) => (
-        <p key={`${entry.side}-${entry.unit.id}`} className="pk-callout-title">
+        <p key={`${entry.side}-${entry.unit.id}`} className="pk-callout-title ds-title-sm">
           <strong>{mixed ? `${entry.badge} · ${entry.unit.zh} · 按每击命中估算` : `${entry.badge} 方${entry.unit.zh} · 按每击命中估算`}</strong>
         </p>
       ))}
-      <p className="pk-callout-body">
+      <p className="pk-callout-body ds-text2-sm">
         目录准确度 <span className="num nw">0%</span> 不表示打不中。本场把每次主弹都算作命中主目标，这是主弹对单个目标的输出上限。
       </p>
     </aside>
@@ -92,7 +92,7 @@ export function DuelUnmodeledNotes({
       <>
         {assumeHitCallout}
         {vg.hasContent && (
-          <aside className="pk-unmodeled" role="region" aria-label="本场未计入机制与专项说明">
+          <aside className="pk-unmodeled ds-subcard" role="region" aria-label="本场未计入机制与专项说明">
             <VgNotes sides={vgSides} group={group} usesContact={effectiveContact} />
           </aside>
         )}
@@ -109,31 +109,31 @@ export function DuelUnmodeledNotes({
   return (
     <>
       {assumeHitCallout}
-      <aside className="pk-unmodeled is-warn" data-t="pk-unmodeled" role="region" aria-label="本场未计入机制与专项说明">
-        <div className="pk-unm-head">
+      <aside className="pk-unmodeled is-warn ds-subcard" data-t="pk-unmodeled" role="region" aria-label="本场未计入机制与专项说明">
+        <div className="pk-unm-head ds-row">
           <Icon name="triangle-alert" className="ic" />
-          <div className="pk-unm-head-copy">
+          <div className="pk-unm-head-copy ds-flex-1">
             <h3 className="pk-unm-title">本场存在未计入机制，结果可能明显偏离实战</h3>
-            <p className="pk-unm-sub">{subtitle}</p>
+            <p className="pk-unm-sub ds-muted-sm">{subtitle}</p>
           </div>
         </div>
-        <div className="pk-unm-list">
+        <div className="pk-unm-list ds-stack-md">
           {items.map((item) => {
             const civZh = civByEn(item.civ)?.zh ?? item.civ;
             const hasAssumeHit = assumeHitKeys.has(`${item.side}:${item.unit.id}`);
             return (
-              <div key={`${item.side}-${item.unit.id}`} className="pk-unm-item" data-t="pk-unmodeled-item" data-side={item.side} data-unit={item.unit.id}>
-                <div className="pk-unm-row">
-                  <span className={`pk-unm-side is-${item.side}`}>{item.badge}</span>
-                  <span className="pk-unm-unit">
+              <div key={`${item.side}-${item.unit.id}`} className="pk-unm-item ds-surface" data-t="pk-unmodeled-item" data-side={item.side} data-unit={item.unit.id}>
+                <div className="pk-unm-row ds-row-wrap">
+                  <span className={`ds-pill pk-unm-side is-${item.side}`}>{item.badge}</span>
+                  <span className="pk-unm-unit ds-inline-sm">
                     <UnitIcon u={item.unit} />
                     <span>
                       {civZh} · {item.unit.zh}
                     </span>
                   </span>
-                  <span className="pk-unm-pills">
+                  <span className="pk-unm-pills ds-inline-wrap">
                     {item.mechanisms.map((m, i) => (
-                      <span key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-pill" data-kind={m.kind}>
+                      <span key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-pill ds-pill ds-tone-warn" data-kind={m.kind}>
                         {m.pill}
                       </span>
                     ))}
@@ -141,19 +141,19 @@ export function DuelUnmodeledNotes({
                 </div>
                 {hasAssumeHit ? (
                   <>
-                    <p className="pk-unm-desc" data-t="pk-assume-hit-inline">
+                    <p className="pk-unm-desc ds-text2-xs" data-t="pk-assume-hit-inline">
                       <strong>主弹 · 按每击命中估算：</strong>
                       目录准确度 <span className="num nw">0%</span> 不表示打不中。本场把每次主弹都算作命中主目标，这是主弹对单个目标的输出上限。
                     </p>
                     {item.mechanisms.map((m, i) => renderCoexistingMechanism(m, `${m.kind}-${m.techId ?? 'base'}-${i}`))}
                   </>
                 ) : item.mechanisms.length === 1 ? (
-                  <p className="pk-unm-desc">
+                  <p className="pk-unm-desc ds-text2-xs">
                     <NumWrappedText text={item.mechanisms[0]!.detail} />
                   </p>
                 ) : (
                   item.mechanisms.map((m, i) => (
-                    <p key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-desc">
+                    <p key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-desc ds-text2-xs">
                       <strong>{m.pill}：</strong>
                       <NumWrappedText text={m.detail} />
                     </p>

@@ -36,7 +36,7 @@ export function SiegeCompareTable({
   onSelectBuilding,
 }: SiegeCompareTableProps) {
   return (
-    <section className="siege-panel siege-compare" data-testid="siege-compare">
+    <section className="siege-panel siege-compare ds-panel" data-testid="siege-compare">
       <div className="sim-table-scroll" tabIndex={0} role="region" aria-label={`同组合对照表：${config.n} ${counter}${unit.zh}`}>
         <table aria-label={`同组合对照：${config.n} ${counter}${unit.zh}`}>
           <caption>
@@ -47,7 +47,7 @@ export function SiegeCompareTable({
               </span>
               {unit.zh}
             </span>
-            <span className="siege-compare-cond" data-testid="siege-compare-conditions">
+            <span className="siege-compare-cond ds-field-label" data-testid="siege-compare-conditions">
               {compareSegments.flatMap((segment, segIdx) =>
                 splitCompareTokens(segment).map((token, tokIdx) => (
                   <span key={`${segIdx}-${tokIdx}`} className="nw">

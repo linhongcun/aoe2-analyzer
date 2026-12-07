@@ -352,7 +352,7 @@ export default function UnitDetail() {
         aside={
           <>
             {!invalidCombatProjection && (
-              <div className="ud-aside-config-zone">
+              <div className="ud-aside-config-zone ds-stack-md">
                 {coreState.showLiveSummary && coreState.baseStatSet && coreState.summaryDps && (
                   <UnitCoreLiveSummaryBar
                     civZh={coreState.lockedCiv?.zh ?? null}

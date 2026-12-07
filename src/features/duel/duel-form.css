@@ -22,12 +22,8 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
-  box-sizing: border-box;
 }
-#duel .duel-form-block.is-subform {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-accent-ring);
-}
+#duel .duel-form-block.is-subform { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-ring); }
 #duel .duel-form-head {
   display: flex;
   flex-wrap: wrap;
@@ -62,10 +58,7 @@
   font-weight: 600;
   line-height: 1.4;
 }
-#duel .duel-form-kind-tag.is-subform {
-  background: var(--color-link-soft);
-  color: var(--color-link);
-}
+#duel .duel-form-kind-tag.is-subform { background: var(--color-link-soft); color: var(--color-link); }
 #duel .duel-form-seg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -86,11 +79,6 @@
   font-weight: 600;
   line-height: 1.3;
   cursor: pointer;
-  box-sizing: border-box;
-}
-#duel .duel-form-opt:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 #duel .duel-form-opt.is-main.is-on {
   background: var(--color-accent-soft);
@@ -113,10 +101,7 @@
   align-items: baseline;
   gap: 6px;
 }
-#duel .mix-form-row {
-  margin: var(--space-2) 0;
-  padding: var(--space-2) var(--space-3);
-}
+#duel .mix-form-row { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); }
 #duel .rc-form-origin-note {
   margin: var(--space-2) 0 0;
   font-size: var(--fs-xs);

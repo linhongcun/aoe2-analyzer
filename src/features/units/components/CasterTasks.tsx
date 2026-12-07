@@ -37,12 +37,12 @@ export function CasterTasks({ unit }: { unit: Unit }) {
     heal = unit.casterTasks?.find((t) => t.action === 105);
   const matchesWindow = convert?.value1 === UPDATE_99311.intervalMin && convert?.value2 === UPDATE_99311.intervalMax;
   return (
-    <section className="ud-caster-tasks" aria-label="施术任务与主动治疗边界" data-conversion="caster-tasks">
+    <section className="ud-caster-tasks ds-subcard" aria-label="施术任务与主动治疗边界" data-conversion="caster-tasks">
       <h3>施术任务与主动治疗边界</h3>
-      <div className="ud-caster-grid">
-        <div className="ud-caster-card">
+      <div className="ud-caster-grid ds-grid-2">
+        <div className="ud-caster-card ds-subcard">
           <h4>招降任务</h4>
-          <span className="ud-cr-badge is-resist">
+          <span className="ud-cr-badge is-resist ds-inline-sm">
             动作 <span className="num nw">104</span>
           </span>
           <p>
@@ -61,9 +61,9 @@ export function CasterTasks({ unit }: { unit: Unit }) {
             ；不单独证明 <span className="num nw">{UPDATE_99311.chancePercent}%</span> 概率或各专类目标全条件实测。
           </p>
         </div>
-        <div className="ud-caster-card">
+        <div className="ud-caster-card ds-subcard">
           <h4>主动治疗任务</h4>
-          <span className="ud-cr-badge is-warn">
+          <span className="ud-cr-badge is-warn ds-inline-sm">
             动作 <span className="num nw">105</span> · 未核实
           </span>
           <p>

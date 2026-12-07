@@ -13,15 +13,13 @@
   box-shadow: none;
   text-align: left;
 }
-
 .dh-hero:has(.cp-panel),
 .dh-hero:has(.detail-copy-fallback),
 .dh-hero:has(.detail-copy-toast),
 .dh-hero:has(.detail-copy-button.is-icon-only:is(:hover, :focus-visible)) {
   z-index: 10;
 }
-
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   .dh-hero:has(.cp-panel),
   .dh-hero:has(.detail-copy-fallback),
   .dh-hero:has(.detail-copy-toast),
@@ -39,25 +37,17 @@
   border-radius: 0;
   pointer-events: none;
 }
-
 .dh-hero-pattern {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle at 92% 14%, var(--color-accent-soft) 0%, transparent 52%),
-    linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-2) 100%);
+  background: radial-gradient(circle at 92% 14%, var(--color-accent-soft) 0%, transparent 52%), linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-2) 100%);
 }
-
 .dh-hero-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-mid) 56%, var(--color-hero-scrim-edge) 100%);
 }
-
-.dh-hero-token > .dh-hero-bg > .dh-hero-scrim {
-  opacity: 0.45;
-}
-
+.dh-hero-token > .dh-hero-bg > .dh-hero-scrim { opacity: 0.45; }
 .dh-hero-art {
   position: absolute;
   top: 0;
@@ -69,18 +59,12 @@
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 28%);
   mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 28%);
 }
-
-.dh-hero-top,
-.dh-hero-body {
+.dh-hero-top, .dh-hero-body {
   position: relative;
   z-index: 1;
   margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
 }
-
-.dh-hero-top {
-  padding-top: var(--space-3);
-}
-
+.dh-hero-top { padding-top: var(--space-3); }
 .dh-hero-body {
   display: grid;
   padding: var(--space-5) 0 var(--space-6);
@@ -88,27 +72,11 @@
   gap: var(--space-3) var(--space-5);
   align-items: start;
 }
-
-.dh-hero.no-media > .dh-hero-body {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.dh-hero.no-actions > .dh-hero-body {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
-.dh-hero.no-media.no-actions > .dh-hero-body {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.dh-media {
-  flex: 0 0 auto;
-}
-
-.dh-main {
-  min-width: 0;
-}
-
+.dh-hero.no-media > .dh-hero-body { grid-template-columns: minmax(0, 1fr) auto; }
+.dh-hero.no-actions > .dh-hero-body { grid-template-columns: auto minmax(0, 1fr); }
+.dh-hero.no-media.no-actions > .dh-hero-body { grid-template-columns: minmax(0, 1fr); }
+.dh-media { flex: 0 0 auto; }
+.dh-main { min-width: 0; }
 .dh-actions {
   display: flex;
   align-items: center;
@@ -119,18 +87,13 @@
 }
 
 /* issue 1779：让 CopyPageLink 回退框就近锚定按钮下方，抬高层叠后不被吸顶章节栏遮挡。 */
-.dh-hero .dh-actions .detail-copy {
-  position: relative;
-}
-
+.dh-hero .dh-actions .detail-copy { position: relative; }
 .dh-hero .detail-copy-fallback {
   top: calc(100% + 8px);
   right: 0;
   left: auto;
   width: min(300px, 70vw);
-  box-sizing: border-box;
 }
-
 .dh-kicker {
   margin: 0 0 var(--space-1);
   color: var(--color-accent);
@@ -143,7 +106,6 @@
 
 /* 单位、建筑与科技头图统一框装图标（桌面 84x84 内净 82x82，窄屏 60x60 内净 58x58） */
 :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) {
-  box-sizing: border-box;
   width: 84px;
   height: 84px;
   flex: 0 0 auto;
@@ -153,7 +115,6 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-1);
 }
-
 :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) > img.uico.big {
   display: block;
   width: 100%;
@@ -165,43 +126,24 @@
 }
 
 /* 建筑头图目录造价 + 面板工期成组胶囊（.dh-pill-group 整组防拆行） */
-.dh-pill-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
-}
-
+.dh-pill-bar { gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
 .dh-pill-group {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
   min-height: 30px;
   padding: 4px 10px;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--fs-sm);
   line-height: 1.3;
 }
-
-.dh-pill-label {
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
+.dh-pill-label { white-space: nowrap; }
 .dh-pill-sep {
   width: 1px;
   height: 16px;
   background: var(--color-border);
   flex: 0 0 auto;
 }
-
 .dh-pill-item {
   display: inline-flex;
   align-items: center;
@@ -210,83 +152,47 @@
   white-space: nowrap;
 }
 
-.dh-pill-item .rico {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-}
-
 /* 中和 BonusDetail 保留 .dhead 时的遗留 flex / :nth-child(2) 规则，避免拉伸 .dh-media */
-.detail .dh-hero.dhead {
-  display: block;
-}
-
-.detail .dh-hero.dhead > :nth-child(2) {
-  flex: initial;
-}
-
+.detail .dh-hero.dhead { display: block; }
+.detail .dh-hero.dhead > :nth-child(2) { flex: initial; }
 @media (max-width: 900px) {
   .dh-hero-body {
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-2) var(--space-3);
     padding: var(--space-3) 0 var(--space-4);
   }
-
   .dh-hero-art {
     width: 100%;
     object-position: 72% 26%;
     -webkit-mask-image: none;
     mask-image: none;
   }
-
   .dh-hero-scrim {
-    background: linear-gradient(
-      180deg,
-      var(--color-hero-scrim-strong) 0%,
-      var(--color-hero-scrim-strong) 56%,
-      var(--color-hero-scrim-mid) 86%,
-      var(--color-hero-scrim-edge) 100%
-    );
+    background: linear-gradient( 180deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-strong) 56%, var(--color-hero-scrim-mid) 86%, var(--color-hero-scrim-edge) 100% );
   }
-
-  .dh-hero.no-media > .dh-hero-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+  .dh-hero.no-media > .dh-hero-body { grid-template-columns: minmax(0, 1fr); }
   .dh-actions {
     position: relative;
     grid-column: 1 / -1;
     justify-content: flex-start;
   }
-
   .dh-hero .dh-actions .detail-copy:not(.is-icon-only),
   .dh-hero .dh-actions .detail-copy.is-icon-only:has(.detail-copy-fallback) {
     position: static;
   }
-
   .dh-hero .detail-copy-fallback {
     left: 0;
     right: 0;
     width: 100%;
     max-width: 100%;
   }
-
-  :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) {
-    width: 60px;
-    height: 60px;
-  }
+  :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) { width: 60px; height: 60px; }
 }
-
-@media (max-width: 600px) {
-  .dh-pill-sep {
-    display: none;
-  }
+@media (max-width: 720px) {
+  .dh-pill-sep { display: none; }
 }
-
 @media (max-width: 359px) {
-  .dh-hero .dh-actions .detail-copy.is-icon-only {
-    position: static;
-  }
+  .dh-hero .dh-actions .detail-copy.is-icon-only { position: static; }
 }
 
 /* —— 2. 共享详情外壳（DetailShell：960px 两栏吸顶 + 三段流 + 全宽跳出） —— */
@@ -296,68 +202,34 @@
   display: block;
   min-width: 0;
 }
-
 .ds-shell > :is(.ds-context-bar, .ds-grid, .ds-full, .detail-source) {
   margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
 }
 
 /* 统一锚点避让：严格对齐 DetailChapterNav 的 nav.bottom + 12px 边界判定 */
-.ds-shell [id] {
-  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px);
-}
+.ds-shell [id] { scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px); }
 
 /* 无 contextBar 直接紧接章节条时（文明/科技）留 20px > 12.5px，确保文明页初始高亮严格为「身份」 */
-.ds-shell > nav.detail-chapters {
-  margin-bottom: 0;
-}
-
-.ds-shell > nav.detail-chapters + .ds-grid {
-  margin-top: var(--space-5);
-}
-
-.ds-shell > nav.detail-chapters + .ds-context-bar {
-  margin-top: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.ds-context-bar {
-  min-width: 0;
-}
-
+.ds-shell > nav.detail-chapters { margin-bottom: 0; }
+.ds-shell > nav.detail-chapters + .ds-grid { margin-top: var(--space-5); }
+.ds-shell > nav.detail-chapters + .ds-context-bar { margin-block: var(--space-3); }
+.ds-context-bar, .ds-main, .ds-main-rest, .ds-aside, .ds-full, .ds-aside-sticky { min-width: 0; }
 .ds-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
-
-.ds-main,
-.ds-main-rest,
-.ds-aside,
-.ds-full {
-  min-width: 0;
-}
-
-.ds-main,
-.ds-main-rest {
+.ds-main, .ds-main-rest {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
 }
-
 .ds-aside {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
-
-.ds-aside-sticky {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 .ds-full {
   display: flex;
   flex-direction: column;
@@ -366,47 +238,22 @@
 }
 
 /* 科技详情窄屏：研究卡前置到作用对象之前 */
-.ds-grid.is-tech-order > .ds-aside {
-  order: -1;
-}
+.ds-grid.is-tech-order > .ds-aside { order: -1; }
 
 /* 桌面两栏断点严格对齐 UX 规格（>= 960px 双栏，< 960px 单列） */
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   .ds-grid.has-aside {
     grid-template-columns: minmax(0, 1fr) 332px;
     column-gap: var(--space-6);
     row-gap: var(--space-5);
     grid-template-areas: 'main aside';
   }
-
-  .ds-grid.has-aside.has-main-rest {
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      'main aside'
-      'main-rest aside';
-  }
-
-  .ds-grid.has-aside > .ds-main {
-    grid-area: main;
-  }
-
-  .ds-grid.has-aside > .ds-main-rest {
-    grid-area: main-rest;
-  }
-
-  .ds-grid.has-aside > .ds-aside {
-    grid-area: aside;
-    align-self: stretch;
-  }
-
-  .ds-grid.is-tech-order > .ds-aside {
-    order: 0;
-  }
-
-  .ds-aside-sticky {
-    position: sticky;
-    top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px);
-  }
+  .ds-grid.has-aside.has-main-rest { grid-template-rows: auto 1fr; grid-template-areas: 'main aside' 'main-rest aside'; }
+  .ds-grid.has-aside > .ds-main { grid-area: main; }
+  .ds-grid.has-aside > .ds-main-rest { grid-area: main-rest; }
+  .ds-grid.has-aside > .ds-aside { grid-area: aside; align-self: stretch; }
+  .ds-grid.is-tech-order > .ds-aside { order: 0; }
+  .ds-aside-sticky { position: sticky; top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px); }
 }
 
 /* —— 3. 共享右栏卡片与 CTA 原语 —— */
@@ -418,7 +265,6 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-1);
 }
-
 .ds-card-title {
   margin: 0 0 var(--space-3);
   color: var(--color-text);
@@ -427,21 +273,11 @@
   font-weight: 700;
   line-height: 1.3;
 }
-
-.ds-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
-.ds-cta-primary,
-.ds-cta-secondary {
+.ds-cta-primary, .ds-cta-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  box-sizing: border-box;
   min-height: 44px;
   padding: 0 var(--space-4);
   border-radius: var(--radius-md);
@@ -451,40 +287,25 @@
   text-decoration: none;
   cursor: pointer;
 }
-
 .ds-cta-primary {
   border: 1px solid var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-
 .ds-cta-primary:hover {
   border-color: var(--color-accent-hover);
   background: var(--color-accent-hover);
   color: var(--color-on-accent);
 }
-
 .ds-cta-secondary {
   border: 1px solid var(--color-border);
   background: var(--color-surface-2);
   color: var(--color-text);
 }
-
 .ds-cta-secondary:hover {
   border-color: var(--color-accent-border);
   background: var(--color-control);
   color: var(--color-text);
-}
-
-:is(.ds-cta-primary, .ds-cta-secondary):focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-@media (max-width: 600px) {
-  .ds-card {
-    padding: var(--space-4);
-  }
 }
 
 /* Hero 内反馈胶囊与操作控件在氛围图上保持不透明可读衬底。 */
@@ -493,21 +314,13 @@ main .dh-hero .crumbs-row > a.fbbtn[href] {
   background: var(--color-surface);
   color: var(--color-text-2);
 }
-main .dh-hero .crumbs-row > a.fbbtn[href]:hover {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
+main .dh-hero .crumbs-row > a.fbbtn[href]:hover { background: var(--color-surface-2); color: var(--color-text); }
 .dh-actions :is(.detail-copy-button, .cp-trigger, .civ-list-link) {
   border-color: var(--color-border);
   background: var(--color-surface);
 }
-
-.bon-hero {
-  border-bottom: 1px solid var(--color-border);
-}
-.bon-hero + .ds-grid {
-  margin-top: 20px;
-}
+.bon-hero { border-bottom: 1px solid var(--color-border); }
+.bon-hero + .ds-grid { margin-top: 20px; }
 .bon-hero .dh-hero-art {
   width: min(52%, 600px);
   object-fit: contain;
@@ -516,16 +329,12 @@ main .dh-hero .crumbs-row > a.fbbtn[href]:hover {
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
   mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
 }
-:root[data-theme='dark'] .bon-hero .dh-hero-art {
-  filter: invert(1) contrast(1.14) brightness(1.08);
-  mix-blend-mode: screen;
+:root[data-theme='dark'] .bon-hero .dh-hero-art { filter: invert(1) contrast(1.14) brightness(1.08); mix-blend-mode: screen; }
+@media (min-width: 721px) {
+  :root[data-theme='dark'] .bon-hero .dh-hero-art { opacity: 0.54; }
 }
-@media (min-width: 601px) {
-  :root[data-theme='dark'] .bon-hero .dh-hero-art {
-    opacity: 0.54;
-  }
-}
-@media (max-width: 600px) {
+@media (max-width: 720px) {
+  .ds-card { padding: var(--space-4); }
   .bon-hero .dh-hero-art {
     width: min(46%, 440px);
     object-fit: contain;

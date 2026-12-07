@@ -16,7 +16,7 @@ export function AccuracyBoundaryNote({ unit, techs }: { unit: AccuracyReading; t
 
   return (
     <div className="ud-trait-row" data-trait="accuracy" data-accuracy="panel">
-      <span className="ud-trait-label">
+      <span className="ud-trait-label ds-row-sm ds-field-label">
         <Icon name="crosshair" />
         准确度
       </span>
@@ -30,7 +30,7 @@ export function AccuracyBoundaryNote({ unit, techs }: { unit: AccuracyReading; t
             <span data-accuracy="percent">待确认</span>
           )}
         </strong>
-        {unit.id === 331 && <span className="ud-trait-sub">（打包记录）</span>}
+        {unit.id === 331 && <span className="ud-trait-sub ds-muted-sm">（打包记录）</span>}
         {ballisticsApplicable ? (
           facts?.found ? (
             <Link className="ud-trait-link" to={'/tech/' + facts.id} data-accuracy="ballistics" data-ballistics-applicable="true">
