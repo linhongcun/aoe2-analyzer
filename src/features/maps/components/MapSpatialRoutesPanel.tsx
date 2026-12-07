@@ -115,7 +115,7 @@ export function MapSpatialRoutesPanel({ model, role, seed, cards, activeRouteId,
               <span className="num nw">{activeCard.samples.length} 组样本</span>
             </span>
           </div>
-          <div className="map-wb-table-wrap">
+          <div className="map-wb-table-wrap" tabIndex={0} aria-label="当前路段逐槽实测表">
             <table className="map-wb-prov-table map-spatial-sample-table" data-testid="map-spatial-sample-table">
               <thead>
                 <tr>

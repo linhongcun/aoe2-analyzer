@@ -1,5 +1,9 @@
-.map-guide p { line-height: 1.7; }
-.map-guide .map-source { margin-top: 0; }
+.map-guide p {
+  line-height: 1.7;
+}
+.map-guide .map-source {
+  margin-top: 0;
+}
 
 /* 防错条款 3：防止 390px 段落行内链接（AoE2 Companion）被 .map-guide a 撑高行距；
    保留独立来源列表 <ul><li><a> 的 min-height: 44px，以及 >=601px 面包屑特例（issue 774）。 */
@@ -30,14 +34,18 @@
   box-shadow: none;
   text-align: left;
 }
-.map-guide .map-catalog button:hover { background: var(--color-surface-2); }
+.map-guide .map-catalog button:hover {
+  background: var(--color-surface-2);
+}
 .map-guide .map-catalog button[aria-pressed='true'] {
   background: var(--color-accent-soft);
   box-shadow: inset 3px 0 0 var(--color-accent-graphic);
 }
 
 /* 防错条款 1：修复暗色模式下选中行英文名对比度（--color-text-2 on --color-accent-soft = 7.87:1；浅色 9.64:1） */
-.map-guide .map-catalog button[aria-pressed='true'] .map-row-en { color: var(--color-text-2); }
+.map-guide .map-catalog button[aria-pressed='true'] .map-row-en {
+  color: var(--color-text-2);
+}
 .map-catalog img {
   display: block;
   width: 48px;
@@ -47,19 +55,29 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
 }
-.map-row-meta { min-width: 0; gap: 1px; }
-.map-row-zh, .map-row-en {
+.map-row-meta {
+  min-width: 0;
+  gap: 1px;
+}
+.map-row-zh,
+.map-row-en {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.map-row-zh { font-weight: 600; line-height: 1.3; }
+.map-row-zh {
+  font-weight: 600;
+  line-height: 1.3;
+}
 .map-row-en {
   color: var(--color-muted);
   font-size: var(--fs-xs);
   line-height: 1.3;
 }
-.map-row-tags { gap: 4px; margin-top: 2px; }
+.map-row-tags {
+  gap: 4px;
+  margin-top: 2px;
+}
 .map-tag {
   display: inline-flex;
   align-items: center;
@@ -80,7 +98,9 @@
   border: 1px solid var(--color-accent-border);
   font-weight: 600;
 }
-.map-detail-actions { display: inline-flex; }
+.map-detail-actions {
+  display: inline-flex;
+}
 .map-share-btn {
   display: inline-flex;
   min-height: 44px;
@@ -107,7 +127,10 @@
   min-height: 44px;
   font-size: var(--fs-xs);
 }
-.map-wb-fallback { margin: var(--space-4) 0; min-height: 420px; }
+.map-wb-fallback {
+  margin: var(--space-4) 0;
+  min-height: 420px;
+}
 
 /* Issue 1952：未建模目录图显式携带团战规模时的礼貌提示条与 CTA */
 .map-unmodeled-size-bar {
@@ -148,8 +171,13 @@
   font-weight: 600;
   flex: 0 0 auto;
 }
-.map-unmodeled-size-cta:hover { background: var(--color-surface); }
-.map-detail-head { gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); }
+.map-unmodeled-size-cta:hover {
+  background: var(--color-surface);
+}
+.map-detail-head {
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
 .map-detail-title {
   font-family: var(--font-serif);
   font-size: 24px;
@@ -164,8 +192,13 @@
   font-size: var(--fs-sm);
   font-weight: 400;
 }
-.map-overview { display: grid; gap: var(--space-4); }
-.map-overview figure { margin: 0; }
+.map-overview {
+  display: grid;
+  gap: var(--space-4);
+}
+.map-overview figure {
+  margin: 0;
+}
 .map-overview img {
   display: block;
   width: 224px;
@@ -176,9 +209,15 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
 }
-.map-overview figcaption { margin-top: var(--space-2); }
-.map-overview h4:first-child { margin-top: 0; }
-.map-overview p:last-child { margin-bottom: 0; }
+.map-overview figcaption {
+  margin-top: var(--space-2);
+}
+.map-overview h4:first-child {
+  margin-top: 0;
+}
+.map-overview p:last-child {
+  margin-bottom: 0;
+}
 
 /* 防错条款 2：恢复「来源与核对日期」原生折叠三角并保持 44px 触控高度与顶部分隔线 */
 .map-detail-provenance {
@@ -199,7 +238,9 @@
   min-height: 44px;
   padding-inline: 0.25rem;
 }
-.map-guide li { overflow-wrap: anywhere; }
+.map-guide li {
+  overflow-wrap: anywhere;
+}
 .map-filters {
   align-items: flex-end;
   gap: var(--space-3);
@@ -216,13 +257,17 @@
   font-size: var(--fs-xs);
   line-height: 1.3;
 }
-.map-filters .map-search { flex: 1 1 240px; }
+.map-filters .map-search {
+  flex: 1 1 240px;
+}
 .map-filter-row {
   flex: none;
   align-items: flex-end;
   min-width: 0;
 }
-.map-filter-row label { flex: 1 1 140px; }
+.map-filter-row label {
+  flex: 1 1 140px;
+}
 .map-search-wrap {
   position: relative;
   display: flex;
@@ -236,27 +281,54 @@
   color: var(--color-muted);
   pointer-events: none;
 }
-.map-filters input, .map-filters select, .map-filters button, .map-back { min-height: 44px; }
-#map-details:focus:not(:focus-visible) { outline: none; }
+.map-filters input,
+.map-filters select,
+.map-filters button,
+.map-back {
+  min-height: 44px;
+}
+#map-details:focus:not(:focus-visible) {
+  outline: none;
+}
 #map-details:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   box-shadow: var(--focus-ring);
 }
-.map-filters button { flex: none; white-space: nowrap; }
-.map-filters input, .map-filters select { width: 100%; border-radius: var(--radius-md); }
-.map-search-wrap input { padding-left: 36px; }
-.map-result-count { margin: 0 0 var(--space-2); }
-.map-workspace { display: block; }
-.map-list-pane, .map-detail-pane {
+.map-filters button {
+  flex: none;
+  white-space: nowrap;
+}
+.map-filters input,
+.map-filters select {
+  width: 100%;
+  border-radius: var(--radius-md);
+}
+.map-search-wrap input {
+  padding-left: 36px;
+}
+.map-result-count {
+  margin: 0 0 var(--space-2);
+}
+.map-workspace {
+  display: block;
+}
+.map-list-pane,
+.map-detail-pane {
   min-width: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
-.map-list-pane { padding: var(--space-2); }
-.map-list-pane:not(:has(.map-catalog)) { display: none; }
-.map-detail-pane { padding: var(--space-4); }
+.map-list-pane {
+  padding: var(--space-2);
+}
+.map-list-pane:not(:has(.map-catalog)) {
+  display: none;
+}
+.map-detail-pane {
+  padding: var(--space-4);
+}
 .map-guide .map-detail-pane article {
   margin: 0;
   padding: 0;
@@ -276,7 +348,10 @@
   border-radius: var(--radius-sm);
 }
 @media (min-width: 901px) {
-  .map-overview { grid-template-columns: 224px minmax(0, 1fr); align-items: start; }
+  .map-overview {
+    grid-template-columns: 224px minmax(0, 1fr);
+    align-items: start;
+  }
   .map-workspace:has(.map-catalog) {
     display: grid;
     grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
@@ -291,7 +366,9 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .map-workspace:not(:has(.map-detail-pane)) { grid-template-columns: minmax(0, 1fr); }
+  .map-workspace:not(:has(.map-detail-pane)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .map-workspace:not(:has(.map-detail-pane)) .map-list-pane {
     position: static;
     max-height: none;
@@ -299,14 +376,21 @@
   }
 }
 @media (max-width: 900px) {
-  .map-filters { flex-direction: column; align-items: stretch; }
-  .map-filters .map-search { flex: none; }
+  .map-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .map-filters .map-search {
+    flex: none;
+  }
   .map-filter-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
   }
-  .map-filter-row button { height: 44px; }
+  .map-filter-row button {
+    height: 44px;
+  }
   .map-list-pane {
     border: 0;
     padding: 0;
@@ -318,11 +402,43 @@
   .map-guide.is-detail .map-list-pane {
     display: none;
   }
-  .map-guide.is-detail .map-back { display: inline-flex; }
+  .map-guide.is-detail .map-back {
+    display: inline-flex;
+  }
 }
 
 /* issue 774（修 issue 771 回归）：地图页「所有链接 >=44px 热区」规则不应撑高共享面包屑；
    <=600px 的 44×44 触控热区仍由 editorial.css 的 nav.crumbs a 规则恢复。 */
 @media (min-width: 721px) {
-  .map-guide nav.crumbs a { min-height: 0; padding-inline: 0; }
+  .map-guide nav.crumbs a {
+    min-height: 0;
+    padding-inline: 0;
+  }
+}
+
+/* Issue 1988：页头沙盘轻入口需覆写工作区通用链接内边距，保持 44px 触控热区。 */
+.map-guide .map-workspace a.map-sandbox-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.map-guide .map-workspace a.map-sandbox-link:hover {
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  text-decoration: underline;
+}
+.map-guide .map-workspace a.map-sandbox-link .ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
 }

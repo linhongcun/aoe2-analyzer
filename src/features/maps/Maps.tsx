@@ -1,19 +1,20 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
 import { getMapAvailableMatchSizes, getMapPhysicalModel, hasMultiSizeMapModels } from '../../data/mapModels';
+import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
 import { isMapMatchSize } from '../../domain/mapSpatial';
 import { CatalogShell } from '../../shared/ui/CatalogShell';
 import { Icon } from '../../shared/ui/Icon';
 import { useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { buildMapAnalysisShareUrl, buildMapShareUrlFromSearch, parseMapAnalysisParams } from './mapAnalysisParams';
+import { buildMapSandboxHref, buildMapShareUrlFromSearch, canonicalizeMapSearchParams } from './mapAnalysisParams';
 import { mapMatchesQuery, selectMap } from './mapSelection';
 import { isMapsFromList, resolveMapSurface, withMapsFromList, withoutMapsFromList } from './mapSurface';
 import './maps.css';
 
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const LazyMapPhysicalWorkbench = lazy(() => import('./components/MapPhysicalWorkbenchHost'));
+const LazyMapPhysicalWorkbench = lazy(() => import('./components/MapPhysicalWorkbench'));
 const GROUPS: Record<string, string> = { open: '开放陆图', closed: '封闭陆图', hybrid: '水陆混合', water: '海图', nomad: '游牧开局', other: '其他地图' };
 const KNOWN_IDS = catalog.maps.map((map) => map.id);
 const mapName = (map: (typeof catalog.maps)[number]) => `${map.name} ${map.en}`;
@@ -43,18 +44,28 @@ export default function Maps() {
   const availableSizes = selected ? getMapAvailableMatchSizes(selected.id) : [];
   const basePhysicalModel = selected ? getMapPhysicalModel(selected.id) : undefined;
   const isOpenSelectedMap = basePhysicalModel?.topology.enclosedKind === 'open';
-  const parsedMapParams = selected ? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name, isOpenMap: isOpenSelectedMap }) : null;
-  const physicalModel = selected ? getMapPhysicalModel(selected.id, parsedMapParams?.state.size ?? '1v1') : undefined;
+  const hasHerdChoice = basePhysicalModel ? hasMapHerdChoice(basePhysicalModel) : false;
+  const missing = selection.kind === 'missing';
+  const canonical = canonicalizeMapSearchParams({
+    params,
+    rawMap: raw,
+    missing,
+    selectedId: selected?.id ?? null,
+    selectedName: selected?.name ?? null,
+    availableSizes,
+    isOpenMap: isOpenSelectedMap,
+    hasHerdChoice,
+  });
+  const parsedMapParams = canonical.parsed;
+  const physicalModel = selected && availableSizes.length > 0 ? getMapPhysicalModel(selected.id, parsedMapParams?.state.size ?? '1v1') : undefined;
   const multiSizeSupported = selected ? hasMultiSizeMapModels(selected.id) : false;
   const rawSizeParam = params.get('size')?.trim() ?? '';
   const unmodeledTeamSize = selected && availableSizes.length === 0 && isMapMatchSize(rawSizeParam) && rawSizeParam !== '1v1' ? rawSizeParam : null;
-  const missing = selection.kind === 'missing';
   const showDetail = resolveMapSurface({ raw, hasDetailTarget: Boolean(selected || missing) }) === 'detail';
   const isDesktopDualPane = useMediaQuery('(min-width: 900px)', true);
   const shouldMountWorkbench = Boolean(physicalModel && (showDetail || isDesktopDualPane));
   const prevNavRef = useRef<{ id: string | undefined; missing: boolean }>({ id: selected?.id, missing });
   const prevDetailRef = useRef<{ raw: string | null; id: string | undefined }>({ raw, id: raw !== null ? selected?.id : undefined });
-  const shareSearchRef = useRef<string | null>(null);
   const share = useShareLink({
     stateKey: `${selected?.id ?? ''}?${params.toString()}`,
     successMessage: '已复制分析链接。',
@@ -62,17 +73,28 @@ export default function Maps() {
   });
 
   useEffect(() => {
-    if (!physicalModel) shareSearchRef.current = null;
-  }, [physicalModel]);
+    if (!canonical.needsClean) return;
+    setParams(new URLSearchParams(canonical.canonicalSearch), { replace: true, state: location.state });
+  }, [canonical.needsClean, canonical.canonicalSearch, location.state, setParams]);
 
-  const handleWorkbenchParams = useCallback((nextParams: URLSearchParams) => setParams(nextParams, { replace: true, state: location.state }), [location.state, setParams]);
+  const currentSearch = params.toString();
+  const parsedNoticeText = parsedMapParams?.notices.join('；') ?? '';
+  const [cleanedNotice, setCleanedNotice] = useState<{ search: string; text: string } | null>(null);
+  if (typeof window !== 'undefined') {
+    if (parsedNoticeText && cleanedNotice?.text !== parsedNoticeText) setCleanedNotice({ search: currentSearch, text: parsedNoticeText });
+    else if (!parsedNoticeText && cleanedNotice && cleanedNotice.search !== currentSearch) setCleanedNotice(null);
+  }
+  const activeStatusNotice = parsedNoticeText || (cleanedNotice && cleanedNotice.search !== currentSearch ? cleanedNotice.text : '');
+
+  const handleWorkbenchParams = useCallback(
+    (nextParams: URLSearchParams) => setParams(nextParams, { replace: true, state: location.state }),
+    [location.state, setParams],
+  );
   const handleCopyAnalysisLink = () => {
     if (!selected || !physicalModel) return;
     void share.copy(() => {
       const baseHref = typeof document !== 'undefined' ? document.baseURI : window.location.href;
-      if (shareSearchRef.current) return buildMapShareUrlFromSearch(baseHref, shareSearchRef.current);
-      const parsed = parsedMapParams ?? parseMapAnalysisParams(params, { availableSizes, mapName: selected.name, isOpenMap: isOpenSelectedMap });
-      return buildMapAnalysisShareUrl(baseHref, selected.id, parsed.state, params, { isOpenMap: isOpenSelectedMap });
+      return buildMapShareUrlFromSearch(baseHref, canonical.canonicalSearch);
     });
   };
 
@@ -141,7 +163,8 @@ export default function Maps() {
     setQuery(nextQuery);
     setGroup(nextGroup);
   };
-  const showDirectory = () => (isMapsFromList(location.state) ? navigate(-1) : setParams(new URLSearchParams(), { replace: true, state: withoutMapsFromList(location.state) }));
+  const showDirectory = () =>
+    isMapsFromList(location.state) ? navigate(-1) : setParams(new URLSearchParams(), { replace: true, state: withoutMapsFromList(location.state) });
 
   return (
     <section className={`pane map-guide${showDetail ? ' is-detail' : ' is-list'}`}>
@@ -154,7 +177,10 @@ export default function Maps() {
         descriptionClassName="map-source"
         description={
           <>
-            图像与官方说明来自 <a href="https://app.aoe2companion.com/" target="_blank" rel="noopener noreferrer">AoE2 Companion</a>
+            图像与官方说明来自{' '}
+            <a href="https://app.aoe2companion.com/" target="_blank" rel="noopener noreferrer">
+              AoE2 Companion
+            </a>
             。预览用于辨认地形，实际布局随版本和随机种子变化；这里不表示当前天梯地图池。
           </>
         }
@@ -174,14 +200,30 @@ export default function Maps() {
                   <span>地图类型</span>
                   <select value={group} onChange={(e) => retarget(query, e.target.value)}>
                     <option value="all">全部类型</option>
-                    {Object.entries(GROUPS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                    {Object.entries(GROUPS).map(([key, label]) => (
+                      <option value={key} key={key}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
                 </label>
-                <button type="button" onClick={() => retarget('', 'all')}>清除筛选</button>
+                <button type="button" onClick={() => retarget('', 'all')}>
+                  清除筛选
+                </button>
               </div>
             </div>
             <p className="note map-result-count" role="status">
-              {filtered.length ? <>显示 <span className="num nw">{filtered.length} / {catalog.maps.length} 张</span>地图</> : '没有匹配的地图，请换一个名称或清除筛选。'}
+              {filtered.length ? (
+                <>
+                  显示{' '}
+                  <span className="num nw">
+                    {filtered.length} / {catalog.maps.length} 张
+                  </span>
+                  地图
+                </>
+              ) : (
+                '没有匹配的地图，请换一个名称或清除筛选。'
+              )}
             </p>
           </>
         }
@@ -191,12 +233,23 @@ export default function Maps() {
           {filtered.length > 0 && (
             <nav className="map-catalog" id="map-list" aria-label="选择地图">
               {filtered.map((map) => (
-                <button type="button" key={map.id} aria-label={mapName(map)} aria-pressed={selected?.id === map.id} aria-controls={selected ? 'map-details' : undefined} onClick={() => chooseMap(map.id)}>
+                <button
+                  type="button"
+                  key={map.id}
+                  aria-label={mapName(map)}
+                  aria-pressed={selected?.id === map.id}
+                  aria-controls={selected ? 'map-details' : undefined}
+                  onClick={() => chooseMap(map.id)}
+                >
                   <img src={`${import.meta.env.BASE_URL}${map.preview.image}`} width="48" height="48" loading="lazy" alt="" />
                   <span className="map-row-meta ds-stack-md">
                     <span className="map-row-zh">{map.name}</span>
-                    <span className="map-row-en" lang="en">{map.en}</span>
-                    <span className="map-row-tags ds-wrap"><span className="map-tag">{GROUPS[map.group] ?? GROUPS.other}</span></span>
+                    <span className="map-row-en" lang="en">
+                      {map.en}
+                    </span>
+                    <span className="map-row-tags ds-wrap">
+                      <span className="map-tag">{GROUPS[map.group] ?? GROUPS.other}</span>
+                    </span>
                   </span>
                 </button>
               ))}
@@ -205,8 +258,15 @@ export default function Maps() {
         </div>
         {(selected || missing) && (
           <div className="map-detail-pane" ref={detailPaneRef}>
-            <button type="button" className="map-back" onClick={showDirectory}><Icon name="arrow-left" />返回目录</button>
-            {missing && <p className="map-missing ds-tone-bad" role="alert">链接里的地图不存在</p>}
+            <button type="button" className="map-back" onClick={showDirectory}>
+              <Icon name="arrow-left" />
+              返回目录
+            </button>
+            {missing && (
+              <p className="map-missing ds-tone-bad" role="alert">
+                链接里的地图不存在
+              </p>
+            )}
             {selected && (
               <article id="map-details" ref={detailRef} aria-label={mapName(selected)} tabIndex={-1} data-map-id={selected.id}>
                 <div className="map-detail-head ds-row-wrap-between">
@@ -217,6 +277,17 @@ export default function Maps() {
                   </h3>
                   {physicalModel && (
                     <div className="map-detail-actions ds-row">
+                      {parsedMapParams && (
+                        <Link
+                          className="map-sandbox-link ds-row-sm"
+                          data-testid="map-sandbox-link"
+                          to={buildMapSandboxHref(selected.id, parsedMapParams.state)}
+                        >
+                          <Icon name="compass" className="ic" />
+                          <span>{parsedMapParams.state.size === '1v1' ? '进入沙盘推演' : '进入沙盘推演（1v1 模型）'}</span>
+                          <Icon name="arrow-right" className="ic" />
+                        </Link>
+                      )}
                       <button type="button" className="map-share-btn ds-subcard ds-row-sm" onClick={handleCopyAnalysisLink}>
                         <Icon name={share.copied ? 'check' : 'link'} className="ic" />
                         <span>{share.copied ? '已复制分析链接' : '复制分析链接'}</span>
@@ -226,7 +297,9 @@ export default function Maps() {
                 </div>
                 {physicalModel && (
                   <>
-                    <span className="share-link-status" {...share.statusProps}>{share.status}</span>
+                    <span className="share-link-status" {...share.statusProps}>
+                      {share.status}
+                    </span>
                     {share.manualLink && (
                       <div className="share-link-manual map-share-manual">
                         <label>
@@ -242,7 +315,8 @@ export default function Maps() {
                     <div className="map-unmodeled-size-copy">
                       <Icon name="info" className="ic" />
                       <span>
-                        「{selected.name}」暂未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型；当前仅「竞技场」支持 <span className="num nw">1v1–4v4</span> 多规模物理建模工作台。
+                        「{selected.name}」暂未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型；当前仅「竞技场」支持{' '}
+                        <span className="num nw">1v1–4v4</span> 多规模物理建模工作台。
                       </span>
                     </div>
                     <button type="button" className="map-unmodeled-size-cta nw" onClick={() => chooseMap('arena', { size: unmodeledTeamSize })}>
@@ -252,17 +326,29 @@ export default function Maps() {
                 )}
                 <div className="map-overview">
                   <figure>
-                    <img src={`${import.meta.env.BASE_URL}${selected.preview.image}`} width={selected.preview.width} height={selected.preview.height} alt={`${mapName(selected)}地图预览`} />
+                    <img
+                      src={`${import.meta.env.BASE_URL}${selected.preview.image}`}
+                      width={selected.preview.width}
+                      height={selected.preview.height}
+                      alt={`${mapName(selected)}地图预览`}
+                    />
                     <figcaption className="note">{mapName(selected)} · 地形示意</figcaption>
                   </figure>
                   <div>
-                    <h4>地图特点</h4><p>{selected.description}</p>
-                    <h4>地形与侦察</h4><p>{selected.scouting}</p>
-                    <h4>开局参考</h4><p>{selected.opening}</p>
+                    <h4>地图特点</h4>
+                    <p>{selected.description}</p>
+                    <h4>地形与侦察</h4>
+                    <p>{selected.scouting}</p>
                   </div>
                 </div>
                 {shouldMountWorkbench && physicalModel && (
-                  <Suspense fallback={<p className="note map-wb-fallback" role="status">{physicalModel.topology.enclosedKind === 'open' ? '正在加载 1v1 开放图物理建模工作台…' : '正在加载地图物理建模工作台…'}</p>}>
+                  <Suspense
+                    fallback={
+                      <p className="note map-wb-fallback" role="status">
+                        {physicalModel.topology.enclosedKind === 'open' ? '正在加载 1v1 开放图物理建模工作台…' : '正在加载地图物理建模工作台…'}
+                      </p>
+                    }
+                  >
                     <LazyMapPhysicalWorkbench
                       key={selected.id}
                       mapId={selected.id}
@@ -270,7 +356,7 @@ export default function Maps() {
                       availableSizes={availableSizes}
                       params={params}
                       onUpdateParams={handleWorkbenchParams}
-                      shareSearchRef={shareSearchRef}
+                      statusNotice={activeStatusNotice}
                       reselectToken={reselectToken}
                     />
                   </Suspense>
@@ -278,12 +364,28 @@ export default function Maps() {
                 <details className="map-detail-provenance">
                   <summary>来源与核对日期</summary>
                   <ul>
-                    <li><a href={selected.preview.sourceUrl} target="_blank" rel="noopener noreferrer">AoE2 Companion · {mapName(selected)}预览图（固定版本）</a></li>
-                    <li><a href={catalog.meta.sourceUrls.zh} target="_blank" rel="noopener noreferrer">AoE2 Companion · 中文地图名称与说明</a></li>
-                    <li><a href={catalog.meta.sourceUrls.en} target="_blank" rel="noopener noreferrer">AoE2 Companion · 英文地图名称与说明</a></li>
+                    <li>
+                      <a href={selected.preview.sourceUrl} target="_blank" rel="noopener noreferrer">
+                        AoE2 Companion · {mapName(selected)}预览图（固定版本）
+                      </a>
+                    </li>
+                    <li>
+                      <a href={catalog.meta.sourceUrls.zh} target="_blank" rel="noopener noreferrer">
+                        AoE2 Companion · 中文地图名称与说明
+                      </a>
+                    </li>
+                    <li>
+                      <a href={catalog.meta.sourceUrls.en} target="_blank" rel="noopener noreferrer">
+                        AoE2 Companion · 英文地图名称与说明
+                      </a>
+                    </li>
                   </ul>
                   <p className="note">
-                    名称、地图说明与图片于 <time className="nw" dateTime={catalog.meta.checkedAt}>{catalog.meta.checkedAt}</time> 核对。侦察与开局提示为本站整理，具体布局和资源以游戏内侦察为准。游戏图像及地图说明 © Microsoft。
+                    名称、地图说明与图片于{' '}
+                    <time className="nw" dateTime={catalog.meta.checkedAt}>
+                      {catalog.meta.checkedAt}
+                    </time>{' '}
+                    核对。地形与侦察说明为本站整理，具体布局和资源以游戏内侦察为准。游戏图像及地图说明 © Microsoft。
                   </p>
                 </details>
               </article>

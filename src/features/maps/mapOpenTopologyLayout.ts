@@ -24,8 +24,8 @@ export interface OpenForestPatch {
 export interface OpenTopologyLayoutInput {
   readonly model: MapPhysicalModel;
   readonly seed: DistanceTier;
-  readonly selfStartSummary: string;
-  readonly oppStartSummary: string;
+  readonly selfStartSummary?: string;
+  readonly oppStartSummary?: string;
 }
 
 export interface OpenTopologyLayout {
@@ -69,7 +69,9 @@ const readKnownTiles = (metric: DistanceMetric | undefined, seed: DistanceTier, 
   metric?.status === 'known' && Number.isFinite(metric.range[seed]) ? metric.range[seed] : fallback;
 
 export function computeOpenTopologyLayout(input: OpenTopologyLayoutInput): OpenTopologyLayout {
-  const { model, seed, selfStartSummary, oppStartSummary } = input;
+  const { model, seed } = input;
+  const selfStartSummary = input.selfStartSummary ?? '1 TC · 3 农 · 1 斥候';
+  const oppStartSummary = input.oppStartSummary ?? '1 TC · 3 农 · 1 斥候';
   const pxPerTile = INNER_SPAN / Math.max(1, model.topology.widthTiles);
   const center: TopoPoint = { x: HALF, y: HALF };
 
@@ -110,9 +112,13 @@ export function computeOpenTopologyLayout(input: OpenTopologyLayoutInput): OpenT
     clampPoint(addUV(enemyTc, -boarTiles * 0.55 * pxPerTile, boarTiles * 0.83 * pxPerTile)),
   ];
 
-  const relics = [center, addUV(center, -4 * pxPerTile, -17 * pxPerTile), addUV(center, 4 * pxPerTile, 17 * pxPerTile), addUV(center, -11 * pxPerTile, 26 * pxPerTile), addUV(center, 11 * pxPerTile, -26 * pxPerTile)].map(
-    (p) => clampPoint(p, 36),
-  );
+  const relics = [
+    center,
+    addUV(center, -4 * pxPerTile, -17 * pxPerTile),
+    addUV(center, 4 * pxPerTile, 17 * pxPerTile),
+    addUV(center, -11 * pxPerTile, 26 * pxPerTile),
+    addUV(center, 11 * pxPerTile, -26 * pxPerTile),
+  ].map((p) => clampPoint(p, 36));
   const ownNearWood = clampPoint(addUV(ownTc, -(woodTiles + 6) * pxPerTile, 4 * pxPerTile), 42);
   const forestPatches: OpenForestPatch[] = [
     { id: 'wood-self-near', cx: ownNearWood.x, cy: ownNearWood.y, rx: 24, ry: 16, rotateDeg: -22 },
@@ -121,12 +127,15 @@ export function computeOpenTopologyLayout(input: OpenTopologyLayoutInput): OpenT
     { id: 'wood-opp-flank', cx: 356, cy: 76, rx: 22, ry: 14, rotateDeg: -28 },
   ];
 
-  const relocateArcControl = clampPoint(addUV({ x: (ownMainGold.x + ownSecondaryGold.x) / 2, y: (ownMainGold.y + ownSecondaryGold.y) / 2 }, 12 * pxPerTile, -4 * pxPerTile), 30);
+  const relocateArcControl = clampPoint(
+    addUV({ x: (ownMainGold.x + ownSecondaryGold.x) / 2, y: (ownMainGold.y + ownSecondaryGold.y) / 2 }, 12 * pxPerTile, -4 * pxPerTile),
+    30,
+  );
   const rawLabels: TopoLabelBox[] = [
     makeTopoLabel('tc-ruler', `双 TC 边缘下界 ${tcEdgeTiles.toFixed(2)} 格`, 112, 198, 1, 'link'),
     makeTopoLabel('reloc-arc', `主金至备金 ${relocateTiles.toFixed(1)} 格`, 20, 224, 2, 'accent'),
-    makeTopoLabel('opp-start', `对手：${oppStartSummary}`, 196, 16, 2, 'surface'),
-    makeTopoLabel('self-start', `我方：${selfStartSummary}`, 10, 386, 2, 'surface'),
+    makeTopoLabel('opp-start', `对侧标准：${oppStartSummary}`, 196, 16, 2, 'surface'),
+    makeTopoLabel('self-start', `己侧标准：${selfStartSummary}`, 10, 386, 2, 'surface'),
     makeTopoLabel('forest-label', '零散林团（非封闭）', 22, 62, 3, 'surface'),
     makeTopoLabel('relics', `中场 ${model.zones.center.relicCount} 圣物`, 258, 256, 4, 'surface'),
   ];

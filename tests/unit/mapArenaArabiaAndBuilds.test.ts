@@ -12,25 +12,43 @@ import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/m
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { extractMapGoldRelocateDistances, resolveBuildMapEnv } from '../../src/domain/buildMapEnv';
 import { decodeConstruction } from '../../src/domain/construction';
-import { createMapAnalysisContext, type MapAnalysisContext } from '../../src/domain/mapAnalysis';
+import {
+  calculateForwardDropLedger,
+  calculateRelicControlLedger,
+  calculateTravelTime,
+  createMapAnalysisContext,
+  evaluateBreachOptions,
+  evaluateRangeCoverage,
+  type MapAnalysisContext,
+} from '../../src/domain/mapAnalysis';
 import { buildMapArenaTacticsModel } from '../../src/domain/mapArenaTactics';
 import { resolveLivestockUnitFood } from '../../src/domain/mapHerdPresets';
-import { projectMapToNaturalFoodConfig, resolveNaturalFoodUnitAmount, summarizeZoneResources } from '../../src/domain/mapModel';
+import {
+  getBuildingFootprint,
+  projectMapToNaturalFoodConfig,
+  resolveMapStartingAssets,
+  resolveNaturalFoodUnitAmount,
+  summarizeZoneResources,
+} from '../../src/domain/mapModel';
 import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { decodeSiegeWithTrim } from '../../src/domain/siege';
 import type { EcoData } from '../../src/domain/buildSim';
 import type { Trees } from '../../src/domain/types';
 import { compareBuilds, formatCountDiff, formatIdleDiff, formatTimeDiff, resolveCompareSlot } from '../../src/features/builds/custom/buildCompare';
 import { CUSTOM_BUILD_PRESETS, resolvePresetDraft, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
-import { cloneCustomBuildDraft, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
+import {
+  cloneCustomBuildDraft,
+  decodeCustomBuildQuery,
+  DEFAULT_CUSTOM_BUILD_DRAFT,
+  encodeCustomBuildQuery,
+} from '../../src/features/builds/custom/customBuildCodec';
 import { decodeCustomBuildHerd, encodeCustomBuildHerd, resolveTopBarHerd, supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
 import { draftFromSavedBuild, goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { createSavedBuildsStore } from '../../src/features/builds/custom/savedBuildsStore';
-import { defaultOverlayFor, parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
+import { parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
 import { computeOpenTopologyLayout } from '../../src/features/maps/mapOpenTopologyLayout';
 import { detectLabelOverlaps } from '../../src/features/maps/mapTopologyLayout';
 import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWorkbenchCapabilities';
-import { buildCivSpecialNotes, buildMapWorkbenchViewModel, buildOpenMapBaseDerived, normalizeStateWithCore } from '../../src/features/maps/mapWorkbenchViewModel';
 
 let core: Core;
 let trees: Trees;
@@ -48,7 +66,9 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
   it('derives sheep/cow food strictly from eco.json, fails closed on missing data & integrates herd into planner/codecs', () => {
     expect([resolveLivestockUnitFood(ECO, 'sheep'), resolveLivestockUnitFood(ECO, 'cow')]).toEqual([100, 150]);
     expect(() => resolveLivestockUnitFood({ animals: {}, civSupply: undefined } as never, 'cow')).toThrow();
-    expect([resolveNaturalFoodUnitAmount('eco.animals.sheep.food'), resolveNaturalFoodUnitAmount('eco.civSupply.gurjaraMill.livestock.cow.food')]).toEqual([100, 150]);
+    expect([resolveNaturalFoodUnitAmount('eco.animals.sheep.food'), resolveNaturalFoodUnitAmount('eco.civSupply.gurjaraMill.livestock.cow.food')]).toEqual([
+      100, 150,
+    ]);
 
     const arena = getMapPhysicalModel('arena', '1v1')!;
     const zoneSum = summarizeZoneResources(arena);
@@ -68,7 +88,10 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     const draft = { ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), mapId: 'arena', tier: 'typical' as const, herd: 'cow' as const };
     const qs = encodeCustomBuildQuery(draft, { generated: false });
     expect(decodeCustomBuildQuery(new URLSearchParams(qs), rulesFor).draft.herd).toBe('cow');
-    expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=arena&herd=horse'), rulesFor)).toMatchObject({ shouldCleanHerd: true, draft: { herd: 'sheep' } });
+    expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=arena&herd=horse'), rulesFor)).toMatchObject({
+      shouldCleanHerd: true,
+      draft: { herd: 'sheep' },
+    });
 
     const plannerCtx = { core, trees, eco: ECO as unknown as EcoData };
     const preset = CUSTOM_BUILD_PRESETS[0]!;
@@ -82,23 +105,28 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     // Saved builds & buildCompare diffs
     const store = createSavedBuildsStore(() => null);
     expect(store.read().items).toEqual([]);
-    const saved = { id: 's1', name: 'x', goal, simParams: {}, mapEnv: { mapId: 'arena', tier: 'typical' as const, herd: 'cow' as const }, savedAt: 1, updatedAt: 1, savedModelVersion: '1', savedDataPatch: '1' };
+    const saved = {
+      id: 's1',
+      name: 'x',
+      goal,
+      simParams: {},
+      mapEnv: { mapId: 'arena', tier: 'typical' as const, herd: 'cow' as const },
+      savedAt: 1,
+      updatedAt: 1,
+      savedModelVersion: '1',
+      savedDataPatch: '1',
+    };
     expect(draftFromSavedBuild(saved).herd).toBe('cow');
     const slotA = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'current' }, currentResult: planDraft(plannerCtx, sheepDraft), savedItems: [] })!;
     const slotB = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'current' }, currentResult: plannedCow, savedItems: [] })!;
     const cmp = compareBuilds(slotA, slotB);
-    expect([formatCountDiff(1, 2, '个').text.length > 0, formatIdleDiff(2, 1).text.length > 0, formatTimeDiff(3, 5).text.length > 0, cmp.groups.length > 0]).toEqual([
-      true, true, true, true,
-    ]);
+    expect([
+      formatCountDiff(1, 2, '个').text.length > 0,
+      formatIdleDiff(2, 1).text.length > 0,
+      formatTimeDiff(3, 5).text.length > 0,
+      cmp.groups.length > 0,
+    ]).toEqual([true, true, true, true]);
     expect(cmp.conditionDiffs.some((d) => d.includes('羊') && d.includes('牛'))).toBe(true);
-
-    // Goldpos 3-state (unknown/forward/back) & defense isolation
-    for (const gp of ['unknown', 'forward', 'back'] as const) {
-      const parsed = parseMapAnalysisParams(new URLSearchParams(`map=arena&goldpos=${gp}`));
-      expect(parsed.state.goldpos).toBe(gp);
-      const vm = buildMapWorkbenchViewModel({ model: arena, state: normalizeStateWithCore(parsed.state, core, trees, ctx.simCtx).state, analysisCtx: ctx, relicData });
-      if (gp === 'back') expect(vm.castleOffenseMainGoldCoverage.status).toBe('unavailable');
-    }
   });
 });
 
@@ -113,29 +141,92 @@ describe('Arena 5-card tactics engine across 56 civs x 3 ages (#1868 / #1895)', 
     for (const c of civs) {
       for (const age of [2, 3, 4] as const) {
         totalCombos++;
-        const st = normalizeStateWithCore({ ...baseState, civ: c.en, age, overlay: defaultOverlayFor(c.en, age) }, core, trees, ctx.simCtx).state;
-        const vm = buildMapWorkbenchViewModel({ model: arena, state: st, analysisCtx: ctx, relicData });
+        void baseState;
+        const wallThick = arena.topology.wallThicknessTiles;
+        const coverage = evaluateRangeCoverage(ctx, {
+          buildingId: 82,
+          civ: c.en,
+          age,
+          techIds: [],
+          targetDistanceInsideWall: arena.distances.mainGoldToWallTiles,
+          wallThicknessTiles: wallThick,
+          wallExternalSetbackTiles: 0,
+          buildingFootprint: getBuildingFootprint(arena, 82),
+        });
+        const forwardDrop = calculateForwardDropLedger(ctx, {
+          civ: c.en,
+          age,
+          buildingId: 82,
+          builders: 3,
+          travelDistance: arena.distances.ownTcToEnemyWallTiles,
+          hasTownCenter: true,
+          techIds: [],
+          originalTask: 'wood',
+          gatherWalkTiles: 3,
+          gatherFarmTiles: 0,
+          baselineBuilders: 1,
+        });
+        const breachInput = {
+          attackerCiv: c.en,
+          attackerAge: age,
+          defenderCiv: 'Franks',
+          defenderAge: age,
+          count: 2,
+          travelDistance: arena.distances.forwardWorkshopToEnemyWallTiles,
+        } as const;
+        const breachWall = evaluateBreachOptions(ctx, { ...breachInput, targetBuildingId: 117 });
+        const breachGate = evaluateBreachOptions(ctx, { ...breachInput, targetBuildingId: 487 });
+        const relicControl = calculateRelicControlLedger(ctx, {
+          relicData,
+          civ: c.en,
+          age,
+          opponentCiv: 'Franks',
+          relicCount: 3,
+          holdMinutes: 10,
+          grandTrunkRoad: false,
+          atheism: 'none',
+          distances: {
+            outboundToRelic: arena.distances.ownGateToRelicMedianTiles,
+            returnToMonastery: arena.distances.ownGateToRelicMedianTiles,
+            escortToRelic: arena.distances.ownGateToRelicMedianTiles,
+          },
+        });
+        const escortId = relicControl.collection.escortUnit.unitId;
+        const relicEscortNearest =
+          escortId === null
+            ? null
+            : calculateTravelTime(ctx, {
+                mode: 'one_way',
+                outbound: { unitId: escortId, civ: c.en, age, distance: arena.distances.ownGateToRelicNearestTiles },
+              });
+        const relicEscortFarthest =
+          escortId === null
+            ? null
+            : calculateTravelTime(ctx, {
+                mode: 'one_way',
+                outbound: { unitId: escortId, civ: c.en, age, distance: arena.distances.ownGateToRelicFarthestTiles },
+              });
         const tactics = buildMapArenaTacticsModel({
           model: arena,
           analysisCtx: ctx,
-          civ: st.civ,
-          opp: st.opp,
-          age: st.age,
-          seed: st.seed,
-          builders: st.builders,
-          relics: st.relics,
-          rmin: st.rmin,
-          herd: st.herd,
-          goldpos: st.goldpos,
-          castleOffenseMainGoldCoverage: vm.castleOffenseMainGoldCoverage,
-          forwardDrop: vm.forwardDrop,
-          breachWall: vm.breachWall,
-          breachGate: vm.breachGate,
-          relicControl: vm.relicControl,
-          relicEscortNearest: vm.relicEscortNearest,
-          relicEscortFarthest: vm.relicEscortFarthest,
-          zoneSummary: vm.zoneSummary,
-          startingAssetsSelf: vm.startingAssetsSelf,
+          civ: c.en,
+          opp: 'Franks',
+          age,
+          seed: 'typical',
+          builders: 3,
+          relics: 3,
+          rmin: 10,
+          herd: 'sheep',
+          goldpos: 'unknown',
+          castleOffenseMainGoldCoverage: coverage,
+          forwardDrop,
+          breachWall,
+          breachGate,
+          relicControl,
+          relicEscortNearest,
+          relicEscortFarthest,
+          zoneSummary: summarizeZoneResources(arena, { civ: c.en, herd: 'sheep' }),
+          startingAssetsSelf: resolveMapStartingAssets(arena, c.en, { core, trees }),
           relicStatus: 'ready',
         });
         expect(tactics.wallBreach.wallHp, `${c.en}/a${age}`).toBeGreaterThan(0);
@@ -182,15 +273,13 @@ describe('Arabia 1v1 open map physical model, relocation distances & open workbe
     });
     expect(extractMapGoldRelocateDistances(arena, 'typical')?.enclosedKind).toBe('mixed_wall_forest');
 
-    // Open map URL codec never leaks closed-map params; open topology zero label overlap
-    const parsed = parseMapAnalysisParams(new URLSearchParams('map=arabia&civ=Franks&age=3&goldpos=forward'), { isOpenMap: true });
-    expect(serializeMapAnalysisParams('arabia', parsed.state, undefined, { isOpenMap: true }).toString()).not.toContain('goldpos=');
-    const norm = normalizeStateWithCore(parsed.state, core, trees, ctx.simCtx, { isOpenMap: true });
-    const derived = buildOpenMapBaseDerived({ model: arabia, state: norm.state, analysisCtx: ctx });
-    expect(derived.zoneSummary.inside.gold.totalTiles).toBeGreaterThan(0);
-    expect(detectLabelOverlaps(computeOpenTopologyLayout({ model: arabia, seed: norm.state.seed, selfStartSummary: '我方', oppStartSummary: '对手' }).labelBoxes)).toEqual([]);
-    const mayanState = normalizeStateWithCore({ ...parsed.state, civ: 'Mayans' }, core, trees, ctx.simCtx, { isOpenMap: true }).state;
-    const mayanDerived = buildOpenMapBaseDerived({ model: arabia, state: mayanState, analysisCtx: ctx });
-    expect(buildCivSpecialNotes(arabia, mayanState, mayanDerived, core).length).toBeGreaterThan(0);
+    // Open map URL codec keeps only physical keys; open topology zero label overlap under real default labels
+    const parsed = parseMapAnalysisParams(new URLSearchParams('map=arabia&civ=Franks&age=3&goldpos=forward&seed=max&herd=cow'), { isOpenMap: true });
+    expect(serializeMapAnalysisParams('arabia', parsed.state, { isOpenMap: true }).toString()).toBe('map=arabia&seed=max&herd=cow');
+    expect(summarizeZoneResources(arabia, { herd: parsed.state.herd }).inside.gold.totalTiles).toBeGreaterThan(0);
+    for (const seed of ['min', 'typical', 'max'] as const) {
+      expect(detectLabelOverlaps(computeOpenTopologyLayout({ model: arabia, seed }).labelBoxes)).toEqual([]);
+    }
+    expect(computeOpenTopologyLayout({ model: arabia, seed: 'typical' }).labelBoxes.some((b) => b.text.includes('己侧标准：1 TC · 3 农 · 1 斥候'))).toBe(true);
   });
 });

@@ -6,9 +6,15 @@
   border-top: 1px solid var(--color-line);
   min-width: 0;
 }
-.map-wb .num { font-family: var(--font-num); }
-.map-wb-header { gap: var(--space-2); margin-bottom: var(--space-4); }
-.map-wb-title, .map-wb-section-title {
+.map-wb .num {
+  font-family: var(--font-num);
+}
+.map-wb-header {
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.map-wb-title,
+.map-wb-section-title {
   display: inline-flex;
   margin: 0;
   font-family: var(--font-serif);
@@ -56,8 +62,13 @@
   color: var(--color-bad);
   border-color: var(--color-bad-soft);
 }
-.map-wb-pill-neutral { background: var(--color-tag); color: var(--color-muted); }
-.map-wb-pill-ic, .map-wb-inline-ic, .map-wb-link-ic {
+.map-wb-pill-neutral {
+  background: var(--color-tag);
+  color: var(--color-muted);
+}
+.map-wb-pill-ic,
+.map-wb-inline-ic,
+.map-wb-link-ic {
   width: 14px;
   height: 14px;
   flex: 0 0 auto;
@@ -80,7 +91,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
-.map-wb-field { gap: 6px; min-width: 0; }
+.map-wb-field {
+  gap: 6px;
+  min-width: 0;
+}
 .map-wb-field .cp-trigger {
   min-height: 52px;
   padding: 6px 12px;
@@ -117,18 +131,28 @@
   line-height: 1.25;
   text-align: center;
 }
-.map-wb-seg button:hover { background: var(--color-surface); color: var(--color-text); }
-.map-wb-seg button.on { background: var(--color-selected); color: var(--color-on-selected); }
+.map-wb-seg button:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.map-wb-seg button.on {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
 .map-wb-age-picker {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 100%;
   min-height: 52px;
 }
-.map-wb-age-picker .agep-radio { min-width: 0; }
+.map-wb-age-picker .agep-radio {
+  min-width: 0;
+}
 
 /* 特例与状态提示条 */
-.map-wb-notices { gap: var(--space-2); }
+.map-wb-notices {
+  gap: var(--space-2);
+}
 .map-wb-notice-bar {
   align-items: flex-start;
   padding: 10px 12px;
@@ -152,19 +176,31 @@
   border-color: var(--color-accent-border);
   color: var(--color-text);
 }
-.map-wb-notice-bar .ic { margin-top: 3px; }
+.map-wb-notice-bar .ic {
+  margin-top: 3px;
+}
 
 /* 通用板块与卡片 */
-.map-wb-section { margin-top: var(--space-6); min-width: 0; }
-.map-wb-section-head { margin-bottom: var(--space-3); }
-.map-wb-card { min-width: 0; }
+.map-wb-section {
+  margin-top: var(--space-6);
+  min-width: 0;
+}
+.map-wb-section-head {
+  margin-bottom: var(--space-3);
+}
+.map-wb-card {
+  min-width: 0;
+}
 .map-wb-card-title {
   display: inline-flex;
   font-size: var(--fs-body);
   line-height: 1.35;
 }
-.map-wb-loading { margin: var(--space-3) 0; }
-.map-wb-warn-box, .map-wb-empty-box {
+.map-wb-loading {
+  margin: var(--space-3) 0;
+}
+.map-wb-warn-box,
+.map-wb-empty-box {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -177,9 +213,18 @@
   font-size: var(--fs-sm);
   line-height: 1.55;
 }
-.map-wb-empty-box { border-color: var(--color-border); background: var(--color-surface-2); }
-.map-wb-warn-box p, .map-wb-empty-box p { margin: 0; }
-.map-wb-inline-notice { flex-direction: row; align-items: flex-start; }
+.map-wb-empty-box {
+  border-color: var(--color-border);
+  background: var(--color-surface-2);
+}
+.map-wb-warn-box p,
+.map-wb-empty-box p {
+  margin: 0;
+}
+.map-wb-inline-notice {
+  flex-direction: row;
+  align-items: flex-start;
+}
 .map-wb-action-btn {
   min-height: 44px;
   padding: 8px 14px;
@@ -188,10 +233,14 @@
   font-size: var(--fs-sm);
   font-weight: 600;
 }
-.map-wb-action-btn:hover { background: var(--color-route-current); }
+.map-wb-action-btn:hover {
+  background: var(--color-route-current);
+}
 
 /* 板块二：三分区资源账本 */
-.map-zone-grid { grid-template-columns: minmax(0, 1fr); }
+.map-zone-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
 .map-zone-dl {
   gap: 8px;
   margin: 0;
@@ -205,8 +254,14 @@
   padding-bottom: 6px;
   border-bottom: 1px solid var(--color-line);
 }
-.map-zone-dl > div:last-child { padding-bottom: 0; border-bottom: 0; }
-.map-zone-dl dt { color: var(--color-muted); font-size: var(--fs-xs); }
+.map-zone-dl > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.map-zone-dl dt {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
 .map-zone-dl dd {
   margin: 0;
   color: var(--color-text);
@@ -226,15 +281,22 @@
   color: var(--color-text-2);
   line-height: 1.5;
 }
-.map-zone-civ-food { color: var(--color-good); font-size: var(--fs-xs); }
+.map-zone-civ-food {
+  color: var(--color-good);
+  font-size: var(--fs-xs);
+}
 .map-zone-summary-bar {
   margin-top: var(--space-3);
   padding: var(--space-3) var(--space-4);
   font-size: var(--fs-sm);
   line-height: 1.6;
 }
-.map-zone-summary-bar p { margin: 0; }
-.map-zone-summary-bar p + p { margin-top: 4px; }
+.map-zone-summary-bar p {
+  margin: 0;
+}
+.map-zone-summary-bar p + p {
+  margin-top: 4px;
+}
 
 /* 板块三：4 组物理时间账 */
 .map-ledgers-grid {
@@ -243,8 +305,12 @@
   gap: var(--space-4);
   align-items: stretch;
 }
-.map-relic-controls { gap: var(--space-2); }
-.map-wb-chip-group { gap: 6px; }
+.map-relic-controls {
+  gap: var(--space-2);
+}
+.map-wb-chip-group {
+  gap: 6px;
+}
 .map-wb-chip-group button {
   min-height: 44px;
   padding: 6px 10px;
@@ -260,7 +326,10 @@
   color: var(--color-on-selected);
   border-color: var(--color-selected);
 }
-.map-builder-input-wrap, .map-ledger-sublabel { display: inline-flex; }
+.map-builder-input-wrap,
+.map-ledger-sublabel {
+  display: inline-flex;
+}
 .map-builder-input-wrap input {
   width: 60px;
   min-height: 44px;
@@ -274,7 +343,9 @@
   color: var(--color-bad);
   font-size: var(--fs-xs);
 }
-.map-ledger-split { gap: var(--space-2); }
+.map-ledger-split {
+  gap: var(--space-2);
+}
 .map-ledger-subbox {
   padding: 10px 12px;
   border: 1px solid var(--color-line);
@@ -305,14 +376,18 @@
   background: var(--color-route-current);
   color: var(--color-on-route-current);
 }
-.map-ledger-total-title { font-size: var(--fs-sm); font-weight: 700; }
+.map-ledger-total-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
 .map-ledger-total-val {
   font-size: 20px;
   font-weight: 700;
   color: var(--color-accent);
   line-height: 1.25;
 }
-.map-ledger-foot-note, .map-relic-note {
+.map-ledger-foot-note,
+.map-relic-note {
   margin: 0;
   font-size: var(--fs-xs);
   line-height: 1.5;
@@ -326,13 +401,18 @@
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
-.map-ledger-warn-note .ic { margin-top: 2px; }
+.map-ledger-warn-note .ic {
+  margin-top: 2px;
+}
 .map-breach-route {
   gap: 4px;
   margin: 0;
   line-height: 1.5;
 }
-.map-dist-section, .map-dist-list { gap: 6px; }
+.map-dist-section,
+.map-dist-list {
+  gap: 6px;
+}
 .map-dist-title {
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -350,7 +430,10 @@
   background: var(--color-surface-2);
   font-size: var(--fs-xs);
 }
-.map-dist-name { font-weight: 600; color: var(--color-text); }
+.map-dist-name {
+  font-weight: 600;
+  color: var(--color-text);
+}
 .map-dist-vals {
   gap: 10px;
   margin-left: auto;
@@ -372,27 +455,50 @@
   font-weight: 700;
   text-decoration: none;
 }
-.map-wb-deeplink:hover { text-decoration: underline; }
+.map-wb-deeplink:hover {
+  text-decoration: underline;
+}
 
 /* 破墙卡片 */
-.map-breach-hp-bar { gap: 4px; padding: 8px 10px; }
-.map-breach-hp-row { gap: 4px; }
-.map-breach-hp-active { color: var(--color-text); font-weight: 700; }
-.map-breach-list { gap: var(--space-2); }
-.map-breach-item { gap: 4px; padding: 10px 12px; }
-.map-breach-item.is-muted { background: var(--color-surface-2); }
-.map-breach-unit-name { display: inline-flex; font-size: var(--fs-sm); }
+.map-breach-hp-bar {
+  gap: 4px;
+  padding: 8px 10px;
+}
+.map-breach-hp-row {
+  gap: 4px;
+}
+.map-breach-hp-active {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.map-breach-list {
+  gap: var(--space-2);
+}
+.map-breach-item {
+  gap: 4px;
+  padding: 10px 12px;
+}
+.map-breach-item.is-muted {
+  background: var(--color-surface-2);
+}
+.map-breach-unit-name {
+  display: inline-flex;
+  font-size: var(--fs-sm);
+}
 .map-breach-unit-name .uico {
   width: 22px;
   height: 22px;
   margin: 0;
 }
-.map-breach-line, .map-breach-scope {
+.map-breach-line,
+.map-breach-scope {
   margin: 0;
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
-.map-breach-links { gap: 4px 12px; }
+.map-breach-links {
+  gap: 4px 12px;
+}
 .map-breach-caveats {
   gap: 6px;
   padding: 10px 12px;
@@ -406,7 +512,9 @@
   align-items: flex-start;
   gap: 6px;
 }
-.map-scout-route { gap: 4px; }
+.map-scout-route {
+  gap: 4px;
+}
 
 /* 板块四：物理模型来源与口径说明（默认折叠） */
 .map-wb-provenance {
@@ -429,8 +537,12 @@
   max-width: 100%;
   margin-top: var(--space-2);
 }
-.map-wb-prov-table { width: 100%; font-size: var(--fs-xs); }
-.map-wb-prov-table th, .map-wb-prov-table td {
+.map-wb-prov-table {
+  width: 100%;
+  font-size: var(--fs-xs);
+}
+.map-wb-prov-table th,
+.map-wb-prov-table td {
   padding: 8px 10px;
   border-bottom: 1px solid var(--color-line);
   text-align: left;
@@ -442,7 +554,9 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.map-wb-dist-table-head { margin: var(--space-4) 0 0; }
+.map-wb-dist-table-head {
+  margin: var(--space-4) 0 0;
+}
 .map-wb-dist-table-note {
   margin: var(--space-2) 0 0;
   font-size: var(--fs-xs);
@@ -451,20 +565,120 @@
 
 /* 响应式断点 */
 @media (max-width: 379px) {
-  .map-ledger-split { grid-template-columns: minmax(0, 1fr); }
+  .map-ledger-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (min-width: 721px) {
-  .map-wb-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .map-wb-control-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (min-width: 901px) and (max-width: 1199px) {
-  .map-wb-field-opp .cp-panel { left: auto; right: 0; }
+  .map-wb-field-opp .cp-panel {
+    left: auto;
+    right: 0;
+  }
 }
 @media (min-width: 901px) {
-  .map-zone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .map-zone-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 @media (min-width: 1200px) {
-  .map-wb-control-grid { grid-template-columns: 1.05fr 1.05fr 1.15fr 0.9fr; }
+  .map-wb-control-grid {
+    grid-template-columns: 1.05fr 1.05fr 1.15fr 0.9fr;
+  }
 }
 @media (min-width: 901px) {
-  .map-ledgers-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .map-ledgers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Issue 1988：纯物理参数区与新空间几何面板。 */
+.map-wb-param-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.map-wb-param-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.map-wb-size-main {
+  display: block;
+}
+.map-wb-size-sub {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.map-wb-size-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+.map-wb-spatial-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  align-items: start;
+}
+.map-spatial1v1-intro {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.map-spatial1v1-group-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.map-spatial1v1-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--fs-xs);
+}
+.map-spatial1v1-item-head {
+  gap: 6px 10px;
+  font-weight: 600;
+}
+.map-spatial1v1-current {
+  font-weight: 700;
+  color: var(--color-text);
+}
+.map-spatial1v1-meta {
+  gap: 5px 8px;
+  font-size: var(--fs-xs);
+}
+.map-spatial1v1-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.map-spatial1v1-label {
+  gap: 3px;
+  min-width: 0;
+}
+@media (min-width: 901px) {
+  .map-wb-param-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .map-wb-param-note {
+    grid-column: 1 / -1;
+  }
+  .map-wb-spatial-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
