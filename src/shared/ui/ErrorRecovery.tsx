@@ -72,11 +72,11 @@ export function ErrorRecoveryView({ shell, kind, reloadReason, hashPath, error, 
       </div>
 
       <div className="er-actions ds-wrap">
-        <button type="button" className="er-btn er-btn-primary ds-pill" onClick={onReload}>
+        <button type="button" className="er-btn er-btn-primary ds-inline" onClick={onReload}>
           <Icon name="rotate-ccw" />
           <span>刷新页面</span>
         </button>
-        <button type="button" className="er-btn er-btn-secondary ds-pill" onClick={onGoHome}>
+        <button type="button" className="er-btn er-btn-secondary ds-inline" onClick={onGoHome}>
           <Icon name="home" />
           <span>返回首页</span>
         </button>
@@ -89,7 +89,7 @@ export function ErrorRecoveryView({ shell, kind, reloadReason, hashPath, error, 
       </p>
 
       {!isChunk && (
-        <details className="er-details ds-surface" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
+        <details className="er-details ds-surface-2" open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
           <summary className="er-summary ds-row-between">
             <span>查看错误详情（供排障参考）</span>
             <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} />
@@ -115,7 +115,7 @@ export function ErrorRecoveryView({ shell, kind, reloadReason, hashPath, error, 
         <header className="er-topbar">
           <a
             href="#/"
-            className="er-brand ds-pill"
+            className="er-brand ds-inline"
             onClick={(event) => {
               if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();

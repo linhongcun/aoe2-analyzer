@@ -456,7 +456,7 @@
 @media (min-width: 721px) {
   .map-wb-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 900px) and (max-width: 1199px) {
+@media (min-width: 901px) and (max-width: 1199px) {
   .map-wb-field-opp .cp-panel { left: auto; right: 0; }
 }
 @media (min-width: 901px) {

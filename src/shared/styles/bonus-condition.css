@@ -79,6 +79,12 @@
   gap: 4px;
   white-space: nowrap;
 }
+.bex-base-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
 .bex-tech-footnote {
   margin: var(--space-2) 0 0;
   font-size: var(--fs-xs);

@@ -1,11 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './app/App';
-import { installPreloadErrorRecovery } from './shared/utils/chunkRecoveryBrowser';
 import './shared/styles/tokens.css';
 import './shared/styles/base.css';
 import './shared/styles/primitives.css';
 import './shared/styles/picker-base.css';
+import App from './app/App';
+import { installPreloadErrorRecovery } from './shared/utils/chunkRecoveryBrowser';
 import './shared/styles/layout.css';
 import './shared/styles/editorial.css';
 import './shared/styles/bonus-condition.css';
