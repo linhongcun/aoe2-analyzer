@@ -8,7 +8,7 @@ import { CatalogShell } from '../../shared/ui/CatalogShell';
 import { Icon } from '../../shared/ui/Icon';
 import { useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { buildMapSandboxHref, buildMapShareUrlFromSearch, canonicalizeMapSearchParams } from './mapAnalysisParams';
+import { buildMapSandboxHref, buildMapShareUrlFromSearch, canonicalizeMapSearchParams, serializeMapAnalysisParams } from './mapAnalysisParams';
 import { mapMatchesQuery, selectMap } from './mapSelection';
 import { isMapsFromList, resolveMapSurface, withMapsFromList, withoutMapsFromList } from './mapSurface';
 import './maps.css';
@@ -94,7 +94,10 @@ export default function Maps() {
     if (!selected || !physicalModel) return;
     void share.copy(() => {
       const baseHref = typeof document !== 'undefined' ? document.baseURI : window.location.href;
-      return buildMapShareUrlFromSearch(baseHref, canonical.canonicalSearch);
+      const shareSearch = parsedMapParams
+        ? serializeMapAnalysisParams(selected.id, parsedMapParams.state, { isOpenMap: isOpenSelectedMap, hasHerdChoice }).toString()
+        : canonical.canonicalSearch;
+      return buildMapShareUrlFromSearch(baseHref, shareSearch);
     });
   };
 
