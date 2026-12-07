@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { validateDocument } from '../../scripts/content-schema.mjs';
-import { loadCore, loadTrees } from '../../src/data';
 import {
   getMapAvailableMatchSizes,
   getMapModelsForMap,
@@ -14,7 +13,6 @@ import {
   parseMapModelsData,
 } from '../../src/data/mapModels';
 import { MODELED_BUILD_MAPS } from '../../src/domain/buildMapEnv';
-import { calculateSpatialRouteTravelTime, createMapAnalysisContext } from '../../src/domain/mapAnalysis';
 import { summarizeZoneResources } from '../../src/domain/mapModel';
 import type { MapMatchSize, MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import { computeReplayMetricRange, generateRingTopologySlots, getSpatialRoute, getSpatialRoutes } from '../../src/domain/mapSpatial';
@@ -415,7 +413,7 @@ describe('Issue 1951 AC3：18 出生位实证反算验等、资源守恒与未�
 });
 
 describe('Issue 1951 AC5：开放图前向兼容（面向 Issue 1955 阿拉伯 1v1）', () => {
-  it('模拟开放图 arabia:1v1 通过 Schema v2、解析器及空间/拓扑/行军全部入口安全降级', async () => {
+  it('模拟开放图 arabia:1v1 通过 Schema v2、解析器及空间/拓扑/行军全部入口安全降级', () => {
     const openArabia = makeOpenArabia1v1Model();
     const doc = { meta: structuredClone(MAP_MODELS_DATA.meta), maps: [...structuredClone(MAP_MODELS_DATA.maps), openArabia] };
 
@@ -432,17 +430,5 @@ describe('Issue 1951 AC5：开放图前向兼容（面向 Issue 1955 阿拉伯 1
     expect(topo.edges).toEqual([]);
     expect(getSpatialRoutes(openParsed)).toEqual([]);
     expect(getSpatialRoute(openParsed, 'solo_to_enemy_wall', 'solo')).toBeUndefined();
-
-    const [core, trees] = await Promise.all([loadCore(), loadTrees()]);
-    const ctx = createMapAnalysisContext(core, trees);
-    const travel = calculateSpatialRouteTravelTime(ctx, openParsed, {
-      role: 'solo',
-      routeId: 'solo_to_enemy_wall',
-      unitId: 38,
-      civ: 'Franks',
-      age: 3,
-    });
-    expect(travel.status).toBe('unknown');
-    expect(travel.route).toBeNull();
   });
 });

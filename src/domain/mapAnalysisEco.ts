@@ -3,13 +3,14 @@
  */
 import { civByEn } from '../data';
 import { buildingAge } from './availabilityAge';
-import { calculateConstruction, constructionTechs, type ConstructionConfig, type ConstructionTask } from './construction';
+import { calculateConstruction, constructionTechs, idealConstructionSeconds, type ConstructionConfig, type ConstructionTask } from './construction';
 import {
   addRangeScalar,
   calculateTravelTime,
   divideRange,
   isValidAge,
   MAP_GAME_SPEED_STANDARD,
+  normalizeEngineCiv,
   positiveCostOnly,
   scaleRange,
   uniqueSortedIds,
@@ -24,6 +25,7 @@ import type {
   RelicPaybackSummary,
 } from './mapAnalysisTypes';
 import { resolveRelicEscortUnit } from './mapModel';
+import { gatherModel } from './realCost';
 import { calculateRelicIncome, validRelicIncomeData, type RelicIncomeConfig } from './relicIncome';
 import { unitCost } from './unitCost';
 
@@ -70,14 +72,66 @@ export function calculateForwardDropLedger(ctx: MapAnalysisContext, input: Forwa
     errors: [],
     warnings: [],
   };
-  if (!civByEn(input.civ)) return { ...base, errors: ['前置拍堡仅支持 56 个具名文明，不支持空文明或 Generic。'] };
+  const engineCiv = normalizeEngineCiv(input.civ);
+  if (engineCiv !== '' && !civByEn(engineCiv)) return { ...base, errors: ['文明不存在，无法计算前置施工时间账。'] };
   if (!isValidAge(input.age)) return { ...base, errors: ['时代须为黑暗至帝王时代。'] };
   if (!Number.isInteger(input.builders) || input.builders < 1 || input.builders > 200) return { ...base, errors: ['施工人数须为 1 至 200 的整数。'] };
   if (!Number.isInteger(baselineBuilders) || baselineBuilders < 1 || baselineBuilders > 200) return { ...base, errors: ['基准施工人数须为 1 至 200 的整数。'] };
   const building = ctx.core.buildingById[input.buildingId];
   if (!building) return { ...base, errors: [`建筑 ${input.buildingId} 不存在。`] };
-  if (!building.civs.includes(input.civ) || buildingAge(building, input.civ, ctx.trees) > input.age) {
+  const available =
+    engineCiv !== ''
+      ? building.civs.includes(engineCiv) && buildingAge(building, engineCiv, ctx.trees) <= input.age
+      : building.civs.length > 1 && building.age <= input.age;
+  if (!available) {
     return { ...base, status: 'unavailable', errors: ['当前文明或时代无法建造该建筑。'] };
+  }
+  if (engineCiv === '') {
+    const buildSeconds = idealConstructionSeconds(building.bt, input.builders);
+    if (buildSeconds === null) return { ...base, status: 'unavailable', errors: ['该建筑缺少有效建造时长。'] };
+    const buildVillagerSeconds = buildSeconds * input.builders;
+    const gather = originalTask !== '' ? gatherModel(input.age, '', { techIds: new Set(), walkTiles: gatherWalkTiles, farmTiles: gatherFarmTiles }) : null;
+    const gatherRatePerSec = originalTask !== '' && gather ? gather.rate[originalTask] : null;
+    const buildForgone = gatherRatePerSec !== null ? buildVillagerSeconds * gatherRatePerSec : null;
+    const baseBuildingCost = positiveCostOnly(building.cost);
+    const buildingCost = unitCost(building, '', input.age, []);
+    const effectiveBuildingCost = positiveCostOnly(buildingCost.cost);
+    const travel = calculateTravelTime(ctx, {
+      mode: 'one_way',
+      outbound: { unitId: VILLAGER_UNIT_ID, civ: 'Generic', age: input.age, distance: input.travelDistance, techIds: input.techIds },
+    });
+    const withBuild: ForwardDropLedgerResult = {
+      ...base,
+      villagerSpeed: travel.outbound.effectiveSpeed,
+      travel,
+      buildSeconds,
+      buildVillagerSeconds,
+      buildForgone,
+      gatherRatePerSec,
+      baseBuildingCost,
+      buildingCost,
+      effectiveBuildingCost,
+      constructionConfig: null,
+      constructionResult: null,
+    };
+    if (travel.status === 'invalid') return { ...withBuild, status: 'invalid', errors: [travel.reason ?? '村民行军参数无效。'] };
+    if (travel.status === 'unknown' || !travel.gameSeconds) return { ...withBuild, status: 'unknown_travel', errors: [] };
+    const travelSeconds = travel.gameSeconds;
+    const travelVillagerSeconds = scaleRange(travelSeconds, input.builders);
+    const travelForgone = gatherRatePerSec !== null ? scaleRange(travelVillagerSeconds, gatherRatePerSec) : null;
+    const totalSeconds = addRangeScalar(travelSeconds, buildSeconds);
+    return {
+      ...withBuild,
+      status: 'ok',
+      travelSeconds,
+      travelVillagerSeconds,
+      travelForgone,
+      totalSeconds,
+      totalRealSeconds: divideRange(totalSeconds, MAP_GAME_SPEED_STANDARD),
+      totalVillagerSeconds: addRangeScalar(travelVillagerSeconds, buildVillagerSeconds),
+      totalForgone: travelForgone !== null && buildForgone !== null ? addRangeScalar(travelForgone, buildForgone) : null,
+      errors: [],
+    };
   }
   const cCtx = { core: ctx.core, trees: ctx.trees };
   const probeConfig: ConstructionConfig = {
@@ -154,7 +208,8 @@ function validateInvestment(investment: RelicInvestment | undefined): string | n
 
 function resourcePayback(invest: number, perMin: number | null, firstSec: { min: number; typical: number; max: number } | null) {
   const post = invest > 0 && perMin !== null && perMin > 0 ? invest / perMin : null;
-  const endToEnd = post !== null && firstSec !== null ? { min: post + firstSec.min / 60, typical: post + firstSec.typical / 60, max: post + firstSec.max / 60 } : null;
+  const endToEnd =
+    post !== null && firstSec !== null ? { min: post + firstSec.min / 60, typical: post + firstSec.typical / 60, max: post + firstSec.max / 60 } : null;
   return { post, endToEnd };
 }
 
@@ -185,15 +240,17 @@ function buildRelicPayback(
 
 export function calculateRelicControlLedger(ctx: MapAnalysisContext, input: RelicControlInput): RelicControlLedgerResult {
   const age = input.age ?? 3;
-  const relicIncomeConfig: RelicIncomeConfig = {
-    civ: input.civ,
+  const isGeneric = input.civ === 'Generic' || input.civ === '';
+  const calcConfig: RelicIncomeConfig = {
+    civ: isGeneric ? 'Generic' : input.civ,
     count: String(input.relicCount),
     minutes: String(input.holdMinutes),
     target: '0',
     grandTrunkRoad: input.grandTrunkRoad ?? false,
     atheism: input.atheism ?? 'none',
   };
-  const income = calculateRelicIncome(relicIncomeConfig, input.relicData);
+  const income = calculateRelicIncome(calcConfig, input.relicData, isGeneric ? { allowGeneric: true } : undefined);
+  const relicIncomeConfig: RelicIncomeConfig | null = isGeneric ? null : calcConfig;
   const extraErrors: string[] = [];
   if (!isValidAge(age)) extraErrors.push('时代须为黑暗至帝王时代。');
   const invErr = validateInvestment(input.investment);

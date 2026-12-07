@@ -20,24 +20,17 @@ export type {
   RelicInvestment,
   RelicPaybackSummary,
   ScoutWallReachResult,
-  SpatialRouteTravelTimeInput,
-  SpatialRouteTravelTimeResult,
   TravelLegInput,
   TravelLegResult,
   TravelTimeInput,
   TravelTimeResult,
 } from './mapAnalysisTypes';
 
-export {
-  calculateScoutWallReachTime,
-  calculateSpatialRouteTravelTime,
-  calculateTravelTime,
-  createMapAnalysisContext,
-  MAP_GAME_SPEED_STANDARD,
-} from './mapAnalysisTravel';
+export { calculateScoutWallReachTime, calculateTravelTime, createMapAnalysisContext, MAP_GAME_SPEED_STANDARD } from './mapAnalysisTravel';
 
 export {
   ARENA_BREACH_CANDIDATE_UNIT_IDS,
+  GENERIC_BREACH_UNIT_IDS,
   calculateBreachLedger,
   detectDefenderWallCaveats,
   evaluateBreachOptions,

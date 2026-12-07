@@ -3,7 +3,7 @@
  */
 import { civByEn } from '../data';
 import { availableUnitAge, buildingAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
-import { buildingSimTechs, simulateBuilding } from './buildingSim';
+import { BUILDING_EFFECTS, buildingSimTechs, simulateBuilding } from './buildingSim';
 import {
   addRangeScalar,
   calculateTravelTime,
@@ -25,6 +25,7 @@ import type {
   RangeCoverageResult,
 } from './mapAnalysisTypes';
 import type { DistanceTier, TileRange } from './mapModelTypes';
+import type { Building, Effect, Tech } from './types';
 import {
   calculateSiege,
   normalizeSiegeTechs,
@@ -36,10 +37,11 @@ import {
   siegeAttackerTechs,
   type SiegeConfig,
 } from './siege';
-import { simTechs } from './simulator';
+import { applyEffects, simTechs, type SimContext } from './simulator';
 import { unitCost } from './unitCost';
 
 export const ARENA_BREACH_CANDIDATE_UNIT_IDS: readonly number[] = [1258, 1744, 422, 548, 1746, 440, 280, 550, 588, 1904, 1907, 331, 1942, 36];
+export const GENERIC_BREACH_UNIT_IDS: ReadonlySet<number> = new Set([1258, 422, 548, 36, 331, 440, 280, 550, 588]);
 
 const RANGE_GEOMETRY_ASSUMPTIONS: readonly string[] = [
   '建筑射程按边缘起算，不因建筑半径缩减贴墙外射有效射程。',
@@ -47,6 +49,25 @@ const RANGE_GEOMETRY_ASSUMPTIONS: readonly string[] = [
 ];
 
 const BREACH_COST_SCOPE_NOTE = '仅含单位有效训练造价，不含科技研究费与生产建筑造价。';
+
+/** 通用文明建筑射程科技：直接按 .dat 建筑效果表反查非独特科技，绕开空科技树。 */
+export function genericRangeTechsForBuilding(
+  simCtx: Pick<SimContext, 'techByEn'>,
+  building: Building,
+  age: 1 | 2 | 3 | 4,
+): readonly { readonly t: Tech; readonly ef: readonly Effect[] }[] {
+  const byId = new Map<number, { t: Tech; ef: readonly Effect[] }>();
+  for (const [en, rules] of Object.entries(BUILDING_EFFECTS)) {
+    const t = simCtx.techByEn[en];
+    if (!t || t.type === 'UniqueTech' || t.age > age || byId.has(t.id)) continue;
+    const ef = rules
+      .filter(([pred]) => pred(building))
+      .flatMap(([, effects]) => effects)
+      .filter((effect) => effect.s === 'rng');
+    if (ef.length) byId.set(t.id, { t, ef });
+  }
+  return [...byId.values()].sort((a, b) => a.t.age - b.t.age || a.t.id - b.t.id);
+}
 
 export function evaluateRangeCoverage(ctx: MapAnalysisContext, input: RangeCoverageInput): RangeCoverageResult {
   const wallThicknessTiles = input.wallThicknessTiles ?? 1;
@@ -86,17 +107,26 @@ export function evaluateRangeCoverage(ctx: MapAnalysisContext, input: RangeCover
     return { ...base, reason: `建筑 ${input.buildingId} 不存在。` };
   }
   const available =
-    engineCiv !== '' ? building.civs.includes(engineCiv) && buildingAge(building, engineCiv, ctx.trees) <= input.age : building.age <= input.age;
+    engineCiv !== ''
+      ? building.civs.includes(engineCiv) && buildingAge(building, engineCiv, ctx.trees) <= input.age
+      : building.civs.length > 1 && building.age <= input.age;
   if (!available) {
     return { ...base, reason: '当前文明或时代不可建造该建筑。' };
   }
   const simCtx = getSimCtx(ctx);
-  const availTechs = buildingSimTechs(simCtx, building, engineCiv);
-  const validTechIds = new Set(availTechs.filter((x) => x.ef && militaryTechAge(engineCiv, x.t.id, x.t.age) <= input.age).map((x) => x.t.id));
+  const genericTechs = engineCiv === '' ? genericRangeTechsForBuilding(simCtx, building, input.age) : null;
+  const availTechs = engineCiv === '' ? [] : buildingSimTechs(simCtx, building, engineCiv);
+  const validTechIds =
+    engineCiv === ''
+      ? new Set(genericTechs!.map((x) => x.t.id))
+      : new Set(availTechs.filter((x) => x.ef && militaryTechAge(engineCiv, x.t.id, x.t.age) <= input.age).map((x) => x.t.id));
   const uniqueRaw = uniqueSortedIds(input.techIds);
   const appliedTechIds = uniqueRaw.filter((id) => validTechIds.has(id));
   const droppedTechIds = uniqueRaw.filter((id) => !validTechIds.has(id));
-  const stats = simulateBuilding(simCtx, building, engineCiv, input.age, new Set(appliedTechIds));
+  const stats = simulateBuilding(simCtx, building, engineCiv, input.age, new Set(engineCiv === '' ? [] : appliedTechIds));
+  if (engineCiv === '' && genericTechs) {
+    for (const item of genericTechs) if (appliedTechIds.includes(item.t.id)) applyEffects(stats, item.ef);
+  }
   if (!Number.isFinite(stats.rng) || stats.rng <= 0) {
     return {
       ...base,
@@ -269,7 +299,7 @@ export function calculateBreachLedger(ctx: MapAnalysisContext, input: BreachLedg
       ? unit.civs.includes(engineCiv) &&
         hasLitTreeNode(ctx.trees, engineCiv, 'u', unit.id) &&
         availableUnitAge(engineCiv, unit.id, unit.age, treeNodeEarliestAge(ctx.trees, engineCiv, 'u', unit.id)) <= input.attackerAge
-      : unit.age <= input.attackerAge;
+      : GENERIC_BREACH_UNIT_IDS.has(unit.id) && unit.age <= input.attackerAge;
   if (!trainable) {
     return { ...base, reason: '当前攻方文明或时代无法训练该单位。' };
   }

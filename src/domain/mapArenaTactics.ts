@@ -7,7 +7,7 @@ import { ECO } from '../data/eco';
 import { availableUnitAge, hasLitTreeNode, treeNodeEarliestAge } from './availabilityAge';
 import type { EcoData } from './buildSim';
 import { simulateBuilding } from './buildingSim';
-import { calculateConstruction } from './construction';
+import { calculateConstruction, idealConstructionSeconds } from './construction';
 import { buildSafeConstructionLink, buildSafeRelicLink, buildSafeSiegeLink, dedupeDefenderCaveats, selectDisplayBreachRows } from './mapAnalysisDisplay';
 import { calculateForwardDropLedger } from './mapAnalysisEco';
 import type { RangeCoverageResult } from './mapAnalysisTypes';
@@ -15,7 +15,6 @@ import type {
   ArenaBackForestCutCardModel,
   ArenaBreachTacticRow,
   ArenaCastleDropCardModel,
-  ArenaInsideBoomCardModel,
   ArenaRelicControlCardModel,
   ArenaStoneWallEnclosure,
   ArenaWallBreachCardModel,
@@ -33,7 +32,6 @@ export type {
   ArenaBackForestCutCardModel,
   ArenaBreachTacticRow,
   ArenaCastleDropCardModel,
-  ArenaInsideBoomCardModel,
   ArenaRelicControlCardModel,
   ArenaStoneWallEnclosure,
   ArenaWallBreachCardModel,
@@ -53,6 +51,9 @@ const BACK_FOREST_CUT_CANDIDATES: readonly { readonly id: number; readonly tier:
   { id: 331, tier: 'point_fallback' },
   { id: 1942, tier: 'point_fallback' },
 ];
+
+const GENERIC_BACK_FOREST_CUT_IDS: ReadonlySet<number> = new Set([588, 550, 331]);
+const EMPTY_TECH_SET: ReadonlySet<number> = new Set();
 
 const fmtDec = (val: number, maxDecimals = 1): string => {
   const factor = 10 ** maxDecimals;
@@ -77,7 +78,8 @@ function resolveCastleDropCoverage(base: RangeCoverageResult, goldpos: MapEnemyG
 function buildCastleDropCard(input: MapArenaTacticsInput): ArenaCastleDropCardModel {
   const ageLocked = input.age < 3;
   const goldpos: MapEnemyGoldPosition = input.goldpos ?? 'unknown';
-  const civZh = civByEn(input.civ)?.zh ?? input.civ;
+  const isGeneric = input.civ === 'Generic' || input.civ === '';
+  const civZh = isGeneric ? '通用文明' : (civByEn(input.civ)?.zh ?? input.civ);
   const insideStoneRaw = input.zoneSummary.inside.stone.nominalAmount;
   const insideStoneCap = Number.isFinite(insideStoneRaw) && insideStoneRaw > 0 ? insideStoneRaw : null;
 
@@ -108,7 +110,9 @@ function buildCastleDropCard(input: MapArenaTacticsInput): ArenaCastleDropCardMo
   const civHighlights: string[] = [];
   if (forwardCastle?.buildSeconds !== null && forwardCastle?.buildSeconds !== undefined && forwardCastle.buildSeconds < genericBuildSec - 0.1) {
     const fasterPct = Math.round((1 - forwardCastle.buildSeconds / genericBuildSec) * 100);
-    civHighlights.push(`${civZh} ${input.builders} 民施工需 ${fmtDec(forwardCastle.buildSeconds, 2)} 秒（较通用基准 ${fmtDec(genericBuildSec, 1)} 秒快约 ${fasterPct}%）。`);
+    civHighlights.push(
+      `${civZh} ${input.builders} 民施工需 ${fmtDec(forwardCastle.buildSeconds, 2)} 秒（较通用基准 ${fmtDec(genericBuildSec, 1)} 秒快约 ${fasterPct}%）。`,
+    );
   }
   if (forwardCastle?.villagerSpeed !== null && forwardCastle?.villagerSpeed !== undefined && forwardCastle.villagerSpeed > genericSpeed + 1e-4) {
     const travelSec = forwardCastle.travelSeconds?.[input.seed];
@@ -128,7 +132,9 @@ function buildCastleDropCard(input: MapArenaTacticsInput): ArenaCastleDropCardMo
     const ratioPct = polishStoneGold(pCtx, 'stone', 100);
     if (ratioPct > 0) {
       const stoneNeed = effectiveStone ?? baseStone;
-      civHighlights.push(`${civZh}采石按 ${fmtDec(ratioPct, 1)}% 副产黄金（采满 ${fmtDec(stoneNeed, 0)} 石约副产 ${Math.round(polishStoneGold(pCtx, 'stone', stoneNeed))} 金），不含于黄金矿源消耗。`);
+      civHighlights.push(
+        `${civZh}采石按 ${fmtDec(ratioPct, 1)}% 副产黄金（采满 ${fmtDec(stoneNeed, 0)} 石约副产 ${Math.round(polishStoneGold(pCtx, 'stone', stoneNeed))} 金），不含于黄金矿源消耗。`,
+      );
     }
   }
 
@@ -161,10 +167,10 @@ function buildWallBreachCard(input: MapArenaTacticsInput): ArenaWallBreachCardMo
   const unverifiedRows: ArenaBreachTacticRow[] = [];
   for (const row of selectDisplayBreachRows(input.breachWall, input.breachGate, input.age, core.unitById)) {
     const supported = row.kind === 'supported';
-    if (!supported && row.wall.breachStatus === 'unavailable') continue;
     (supported ? verifiedRows : unverifiedRows).push({
       unitId: row.unitId,
       unitName: row.unitZh,
+      rowKind: row.kind,
       verified: supported,
       wall: row.wall,
       gate: row.gate,
@@ -190,7 +196,8 @@ function buildWallBreachCard(input: MapArenaTacticsInput): ArenaWallBreachCardMo
 
 function buildRelicControlCard(input: MapArenaTacticsInput): ArenaRelicControlCardModel {
   const { core, trees } = input.analysisCtx;
-  const civZh = civByEn(input.civ)?.zh ?? input.civ;
+  const isGeneric = input.civ === 'Generic' || input.civ === '';
+  const civZh = isGeneric ? '通用文明' : (civByEn(input.civ)?.zh ?? input.civ);
   const rc = input.relicControl;
 
   let stoneWallEnclosure: ArenaStoneWallEnclosure;
@@ -199,15 +206,18 @@ function buildRelicControlCard(input: MapArenaTacticsInput): ArenaRelicControlCa
   } else {
     const wallBldg = core.buildingById[117];
     const baseWallStone = wallBldg?.cost.Stone ?? 5;
-    const effStone = wallBldg ? (unitCost(wallBldg, input.civ, input.age, []).cost.Stone ?? baseWallStone) : baseWallStone;
+    const effStone = wallBldg ? (unitCost(wallBldg, isGeneric ? '' : input.civ, input.age, []).cost.Stone ?? baseWallStone) : baseWallStone;
     const totalStone = effStone * 4;
     const baseTotalStone = baseWallStone * 4;
-    const cons = calculateConstruction(
-      { core, trees },
-      { buildingId: 117, civ: input.civ, age: input.age, techs: [], builders: '1', baseline: '1', hasTownCenter: true, task: '', walk: '3', farm: '0' },
-    );
-    const singleVilBuildSec = Math.round((cons.target?.seconds ?? ECO.buildings[117]?.buildTime ?? 10) * 40) / 10;
-    const baseBuildSec = (ECO.buildings[117]?.buildTime ?? 10) * 4;
+    const baseWallBt = wallBldg?.bt ?? ECO.buildings[117]?.buildTime ?? 10;
+    const singleWallSec = isGeneric
+      ? (idealConstructionSeconds(baseWallBt, 1) ?? baseWallBt)
+      : (calculateConstruction(
+          { core, trees },
+          { buildingId: 117, civ: input.civ, age: input.age, techs: [], builders: '1', baseline: '1', hasTownCenter: true, task: '', walk: '3', farm: '0' },
+        ).target?.seconds ?? baseWallBt);
+    const singleVilBuildSec = Math.round(singleWallSec * 40) / 10;
+    const baseBuildSec = baseWallBt * 4;
     const notes = [
       ...(totalStone < baseTotalStone - 0.1 ? [`石料省至 ${fmtDec(totalStone, 1)} 石（通用 ${baseTotalStone} 石）`] : []),
       ...(singleVilBuildSec < baseBuildSec - 0.1 ? [`1 农围 4 格工时 ${fmtDec(singleVilBuildSec, 1)} 秒（通用 ${baseBuildSec} 秒）`] : []),
@@ -224,7 +234,9 @@ function buildRelicControlCard(input: MapArenaTacticsInput): ArenaRelicControlCa
   }
   const food = rc?.status === 'valid' ? rc.income.resources.Food : null;
   if (food?.perMinute != null && food.perMinute > 0 && food.total !== null) {
-    civNotes.push(`勃艮第已存放圣物除黄金外额外产出食物（当前 ${input.relics} 件 / ${input.rmin} 分钟合计 ${fmtDec(food.total, 0)} 食物），金、食收益分列核算。`);
+    civNotes.push(
+      `勃艮第已存放圣物除黄金外额外产出食物（当前 ${input.relics} 件 / ${input.rmin} 分钟合计 ${fmtDec(food.total, 0)} 食物），金、食收益分列核算。`,
+    );
   }
   if (input.civ === 'Aztecs') civNotes.push('阿兹特克圣物产金 +33%（团队加成同口径），中场护送可由鹰勇士系承担。');
   if (rc?.civHighlights.burmeseRelicsVisibleAtStart) civNotes.push('缅甸开局全图可见圣物位置，无需盲探中场，可提前规划斥候/轻骑与僧侣路线。');
@@ -250,57 +262,23 @@ function buildRelicControlCard(input: MapArenaTacticsInput): ArenaRelicControlCa
   };
 }
 
-function buildInsideBoomCard(input: MapArenaTacticsInput): ArenaInsideBoomCardModel {
-  const inside = input.zoneSummary.inside;
-  const naturalFoodBaseNet = Math.round(inside.estimatedGatherableFood.typical);
-  const naturalFoodCivNet =
-    inside.civAdjustedNetFood && Math.abs(inside.civAdjustedNetFood.typical - inside.estimatedGatherableFood.typical) > 1
-      ? Math.round(inside.civAdjustedNetFood.typical)
-      : null;
-  const insideGoldCap = inside.gold.nominalAmount > 0 ? inside.gold.nominalAmount : null;
-  const insideStoneCap = inside.stone.nominalAmount > 0 ? inside.stone.nominalAmount : null;
-  const herd = input.herd ?? input.zoneSummary.herd;
-
-  const customParams = new URLSearchParams({ mode: 'custom', map: input.model.mapId });
-  if (input.civ) customParams.set('civ', input.civ);
-  if (input.seed !== 'typical') customParams.set('tier', input.seed);
-  if (herd === 'cow') customParams.set('herd', 'cow');
-
-  // 严格把 map=arena 置于 bo= 之前，避免生成 /sandbox?bo= 前缀链接
-  const fcParams = new URLSearchParams({ map: input.model.mapId, bo: 'fast-castle-boom' });
-  if (input.civ) fcParams.set('civ', input.civ);
-  if (input.seed !== 'typical') fcParams.set('tier', input.seed);
-
-  return {
-    kind: 'insideBoom',
-    freeEarlyEnclosure: input.model.startingAssets.freeEarlyEnclosure,
-    herd,
-    herdPreset: input.zoneSummary.herdPreset,
-    naturalFoodBaseNet,
-    naturalFoodCivNet,
-    insideGoldCap,
-    insideGoldWarnAt: insideGoldCap !== null ? Math.round(insideGoldCap * 0.8) : null,
-    insideStoneCap,
-    insideStoneWarnAt: insideStoneCap !== null ? Math.round(insideStoneCap * 0.8) : null,
-    customPlannerLink: `/sandbox?${customParams.toString()}`,
-    fcTemplateLink: `/sandbox?${fcParams.toString()}`,
-    boundaries: [
-      `墙内矿源上限${insideGoldCap !== null && insideStoneCap !== null ? `（名义 ${fmtDec(insideGoldCap, 0)} 金 / ${fmtDec(insideStoneCap, 0)} 石）` : ''}取自 ${rmsName(input)} 簇大小名义毛量估算，未计极端随机种子矿点刷到墙外或被树阻挡。`,
-      '「无早期骚扰」为标准竞技场默认前提，未计极限封建冲车、塔爆翻墙或长线后期转兵。',
-    ],
-  };
-}
-
 function buildBackForestCutCard(input: MapArenaTacticsInput): ArenaBackForestCutCardModel {
   const { core, trees, simCtx } = input.analysisCtx;
+  const isGeneric = input.civ === 'Generic' || input.civ === '';
   const options: BackForestCutOption[] = [];
   for (const { id, tier } of BACK_FOREST_CUT_CANDIDATES) {
     const unit = core.unitById[id];
-    if (!unit || !unit.civs.includes(input.civ) || !hasLitTreeNode(trees, input.civ, 'u', id)) continue;
-    const unlockAge = availableUnitAge(input.civ, id, unit.age, treeNodeEarliestAge(trees, input.civ, 'u', id));
+    if (!unit) continue;
+    if (isGeneric) {
+      if (!GENERIC_BACK_FOREST_CUT_IDS.has(id)) continue;
+    } else if (!unit.civs.includes(input.civ) || !hasLitTreeNode(trees, input.civ, 'u', id)) {
+      continue;
+    }
+    const unlockAge = isGeneric ? unit.age : availableUnitAge(input.civ, id, unit.age, treeNodeEarliestAge(trees, input.civ, 'u', id));
     const evalAge = Math.max(input.age, unlockAge) as 1 | 2 | 3 | 4;
-    const cost = unitCost(unit, input.civ, evalAge, []).cost;
-    const simStats = simulate(simCtx, unit, input.civ, evalAge, new Set(), new Set());
+    const engineCiv = isGeneric ? '' : input.civ;
+    const cost = unitCost(unit, engineCiv, evalAge, []).cost;
+    const simStats = simulate(simCtx, unit, engineCiv, evalAge, EMPTY_TECH_SET, EMPTY_TECH_SET);
     options.push({
       unitId: id,
       unitName: unit.zh,
@@ -330,6 +308,5 @@ export const buildMapArenaTacticsModel = (input: MapArenaTacticsInput): MapArena
   castleDrop: buildCastleDropCard(input),
   wallBreach: buildWallBreachCard(input),
   relicControl: buildRelicControlCard(input),
-  insideBoom: buildInsideBoomCard(input),
   backForestCut: buildBackForestCutCard(input),
 });

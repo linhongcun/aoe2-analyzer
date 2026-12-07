@@ -4,6 +4,7 @@ import type { Core } from '../../../data';
 import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
+import { MAX_HARASSMENT_EVENTS } from '../../../domain/buildHarassmentTypes';
 import { extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import { Icon } from '../../../shared/ui/Icon';
@@ -46,6 +47,7 @@ export default function CustomBuildPlanner({
   const [savedRevision, setSavedRevision] = useState(0);
   const [hasInvalidHarassment, setHasInvalidHarassment] = useState(false);
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
+  const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
   const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
   const catalog = useMemo(
     () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: mapHasWater(draft.mapId) }),
@@ -97,6 +99,20 @@ export default function CustomBuildPlanner({
     const abState = buildMacroPresetAbState(ctx, presetId, planner.preservedFuture, planner.unknown);
     if (!abState) return;
     setSp(encodeSandboxAbQuery(abState), { replace: false });
+  };
+
+  const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
+  const handleAddGoldRelocate = () => {
+    setHarassmentRevealSignal((v) => v + 1);
+    if (hasInvalidHarassment) return;
+    if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate') || draft.harassmentEvents.length >= MAX_HARASSMENT_EVENTS) return;
+    planner.updateDraft(
+      (d) => ({
+        ...d,
+        harassmentEvents: [...d.harassmentEvents, { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' }],
+      }),
+      { autosolve: true },
+    );
   };
 
   if (activeMode === 'ab') {
@@ -217,6 +233,7 @@ export default function CustomBuildPlanner({
         siteDistances={siteDistances}
         mapGoldDefaults={mapGoldDefaults}
         suppressAlert={planner.marketLimit.invalid || hasInvalidHorizon}
+        revealSignal={harassmentRevealSignal}
         onChange={(next) => planner.updateDraft((d) => ({ ...d, harassmentEvents: next }), { autosolve: true })}
         onInvalidChange={setHasInvalidHarassment}
       />
@@ -241,6 +258,8 @@ export default function CustomBuildPlanner({
           onEdit={edit}
           onLockToAb={handleLockToAb}
           onCompareBaseline={handleCompareBaseline}
+          onAddGoldRelocate={handleAddGoldRelocate}
+          onRevealHarassment={handleRevealHarassment}
           onBuildSaved={(_item, meta) => {
             setSavedRevision((n) => n + 1);
             onSavedCountChange?.(meta.total);

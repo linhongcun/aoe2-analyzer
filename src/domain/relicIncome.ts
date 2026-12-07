@@ -145,8 +145,9 @@ export interface RelicIncomeResult {
   gap: number | null;
   lithuanian: { bonus: number; cap: number; thresholds: number[] } | null;
 }
-export function calculateRelicIncome(c: RelicIncomeConfig, d: RelicIncomeData): RelicIncomeResult {
-  const errors = validateRelicIncomeConfig(c);
+export function calculateRelicIncome(c: RelicIncomeConfig, d: RelicIncomeData, opts?: { readonly allowGeneric?: boolean }): RelicIncomeResult {
+  const allowGeneric = opts?.allowGeneric === true && c.civ === 'Generic';
+  const errors = validateRelicIncomeConfig(c).filter((err) => !(allowGeneric && err === '文明不存在，请重新选择。'));
   if (!validRelicIncomeData(d)) errors.push('固定圣物数据无法核对，暂停计算。');
   const result: RelicIncomeResult = {
     status: 'invalid',

@@ -1,10 +1,10 @@
 import { buildsPath, sandboxClassicAbPath } from '../../domain/buildRoute';
-import { detectWaterDependencies, extractMapSiteDistances, mapNominalMineCaps, resolveBuildMapEnv } from '../../domain/buildMapEnv';
+import { clampStrategyAge, detectWaterDependencies, extractMapSiteDistances, mapNominalMineCaps, resolveBuildMapEnv } from '../../domain/buildMapEnv';
 import { formatTimelineMapAssumptions } from './buildMapCopy';
 import { evaluateBuildMineDepletion } from '../../domain/buildMineDepletion';
 import type { DistanceTier } from '../../domain/mapModelTypes';
 import { sharePageUrl } from '../../domain/sharePage';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Check, TriangleAlert as Warn, Link2, Share2, X } from 'lucide-react';
 import { ECO as eco } from '../../data/eco';
@@ -31,6 +31,7 @@ import { TimelineSummary } from './TimelineSummary';
 import { BuildMapConflictCard } from './BuildMapConflictCard';
 import { BuildMineDepletionCard } from './BuildMineDepletionCard';
 import { encodeHarassmentParam } from '../../domain/buildHarassment';
+import { MAX_HARASSMENT_EVENTS } from '../../domain/buildHarassmentTypes';
 import { civSimNotes, noHouseCompare, simulateBuild, WALK } from '../../domain/buildSim';
 import { HarassmentReceiptStrip } from './HarassmentReceiptStrip';
 import { SandboxHarassmentPanel } from './SandboxHarassmentPanel';
@@ -48,6 +49,7 @@ import { buildsFocusState } from './buildsFocus';
 import { UPS } from './upgrades';
 import './timeline.css';
 
+const LazySandboxMapStrategySlot = lazy(() => import('./strategy/SandboxMapStrategySlot'));
 const UNIT_ZH = Object.fromEntries(CORE.units.map((u) => [String(u.id), u.zh]));
 const AGE_KEYS = ['', '', 'feudal', 'castle', 'imperial'] as const;
 
@@ -65,6 +67,14 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   const onSelectMap = (mapId: string | null) => patch(mapId ? { map: mapId } : { map: null, tier: null });
   const onSelectTier = (tier: DistanceTier) => patch({ tier: tier === 'typical' ? null : tier });
   const harass = useTimelineHarassment({ sp, boId: bo.id, civ: q.civ, mapModel: mapEnv.model, tier: mapEnv.tier, dist: q.dist, house: q.house, setParam: set });
+  const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
+  const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
+  const handleAddGoldRelocate = () => {
+    setHarassmentRevealSignal((v) => v + 1);
+    if (harass.hasInvalidDraft) return;
+    if (harass.events.some((ev) => ev.type === 'gold_relocate') || harass.events.length >= MAX_HARASSMENT_EVENTS) return;
+    harass.updateEvents([...harass.events, { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' }]);
+  };
 
   const unsupported = !!q.civ && !simSupport(q.civ);
   const simCiv = q.civ && !unsupported ? q.civ : 'Generic';
@@ -248,10 +258,26 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           </div>
 
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={mapEnv.tier} allowExtrapolation={false} />}
-          <SandboxHarassmentPanel events={harass.events} civ={simCiv} walkTiles={q.dist} siteDistances={siteDistances} mapGoldDefaults={harass.mapGoldDefaults} onChange={harass.updateEvents} onInvalidChange={harass.setHasInvalidDraft} />
+          <SandboxHarassmentPanel events={harass.events} civ={simCiv} walkTiles={q.dist} siteDistances={siteDistances} mapGoldDefaults={harass.mapGoldDefaults} revealSignal={harassmentRevealSignal} onChange={harass.updateEvents} onInvalidChange={harass.setHasInvalidDraft} />
           {tl.harassmentReport && !harass.hasInvalidDraft && <HarassmentReceiptStrip report={tl.harassmentReport} compareBaselinePath={harass.compareBaselineAbPath} />}
           <TimelineChart v={v} selectedStep={q.step} tl={tl} showAssume={showAssume} setShowAssume={setShowAssume} />
           <TimelineSteps bo={displayOrder} tl={tl} v={v} q={q} noHouses={noHouses} noNeedZh={noNeedZh} hint={hint} hideHint={hideHint} nodeLabel={nodeLabel} roam={roam} jump={jump} set={set} depletedSteps={depletedSteps} />
+          {!hasWaterConflict && mapEnv.kind === 'modeled' && mapEnv.model && (
+            <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
+              <LazySandboxMapStrategySlot
+                model={mapEnv.model}
+                core={CORE}
+                civ={simCiv}
+                tier={mapEnv.tier}
+                planTargetAge={clampStrategyAge(bo.target.age)}
+                suppressAlert={harass.hasInvalidDraft}
+                hasInvalidHarassment={harass.hasInvalidDraft}
+                harassmentEvents={harass.events}
+                onAddGoldRelocate={handleAddGoldRelocate}
+                onRevealHarassment={handleRevealHarassment}
+              />
+            </Suspense>
+          )}
           <p className="note">
             {source && <span className="tl-mob-only">来源 {source} · </span>}
             时间为模拟估算（<span className="num nw">{tl.model.version}</span>）。

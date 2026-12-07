@@ -1,0 +1,556 @@
+/* 沙盘竞技场 1v1 首层射程/摸墙与次层 4 互斥攻防主题样式（issue 1989 · 100% tokens.css 语义令牌） */
+.sbx-arena-range-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.sbx-arena-range-controls,
+.sbx-arena-target-list {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.sbx-arena-ctl-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sbx-arena-ctl-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.sbx-arena-bldg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sbx-arena-bldg-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.sbx-arena-bldg-btn.is-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+.sbx-arena-bldg-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sbx-arena-bldg-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.sbx-arena-bldg-copy strong {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.sbx-arena-bldg-dis {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+.sbx-arena-tech-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sbx-arena-tech-chip,
+.sbx-arena-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sbx-arena-tech-chip.is-on,
+.sbx-arena-chip.is-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+}
+
+.sbx-arena-range-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
+}
+.sbx-arena-range-summary strong {
+  font-size: var(--fs-h3);
+  color: var(--color-accent);
+}
+
+.sbx-arena-target-row {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  min-width: 0;
+}
+.sbx-arena-target-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+.sbx-arena-target-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: var(--fs-xs);
+}
+.sbx-arena-margin {
+  font-weight: 700;
+}
+.sbx-arena-margin.is-good {
+  color: var(--color-good);
+}
+.sbx-arena-margin.is-warn {
+  color: var(--color-warn);
+}
+.sbx-arena-margin.is-bad {
+  color: var(--color-bad);
+}
+.sbx-arena-margin.is-neutral {
+  color: var(--color-muted);
+}
+
+.sbx-arena-backgold-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.5;
+}
+
+.sbx-arena-scout-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.sbx-arena-scout-card {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.sbx-arena-scout-k {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.sbx-arena-scout-card strong {
+  font-size: var(--fs-h3);
+  color: var(--color-text);
+}
+
+/* 次层 4 互斥攻防主题 Tab */
+.sbx-arena-tabs-block {
+  padding: 0;
+}
+.sbx-arena-tablist {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.sbx-arena-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sbx-arena-tab-btn:hover {
+  background: var(--color-surface);
+}
+.sbx-arena-tab-btn:focus-visible,
+.sbx-arena-chip:focus-visible,
+.sbx-arena-num-input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.sbx-arena-tab-btn.is-on {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.sbx-arena-tab-btn .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.sbx-arena-tabpanel {
+  padding: var(--space-3);
+  min-width: 0;
+}
+.sbx-arena-tab-body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.sbx-arena-tab-body > * {
+  min-width: 0;
+}
+
+.sbx-arena-drop-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.sbx-arena-builder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.sbx-arena-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sbx-arena-custom-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sbx-arena-num-input {
+  width: 68px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.sbx-arena-num-input.is-invalid {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+}
+
+.sbx-arena-lock-card {
+  display: grid;
+  gap: var(--space-2);
+}
+.sbx-arena-lock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sbx-arena-premise-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.sbx-arena-premise-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sbx-arena-ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.sbx-arena-ledger-card {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.sbx-arena-ledger-card.is-accent {
+  border-color: var(--color-accent-border);
+}
+.sbx-arena-ledger-k {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+.sbx-arena-ledger-card strong {
+  font-size: var(--fs-h3);
+  color: var(--color-text);
+}
+.sbx-arena-ledger-card.is-accent strong {
+  color: var(--color-accent);
+}
+
+.sbx-arena-note-list,
+.sbx-arena-boundaries,
+.sbx-arena-caveat-ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.sbx-arena-note-list {
+  color: var(--color-text-2);
+}
+.sbx-arena-boundaries {
+  color: var(--color-muted);
+}
+.sbx-arena-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Tab 2 破墙拆门 */
+.sbx-arena-breach-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
+}
+.sbx-arena-breach-meta strong {
+  color: var(--color-text);
+}
+.sbx-arena-breach-list {
+  display: grid;
+  gap: var(--space-2);
+}
+.sbx-arena-breach-card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.sbx-arena-breach-card.is-dashed {
+  border-style: dashed;
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+.sbx-arena-breach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.sbx-arena-breach-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.sbx-arena-breach-nums > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+.sbx-arena-breach-nums strong {
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+.sbx-arena-breach-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Tab 3 圣物与围圣物 */
+.sbx-arena-relic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.sbx-arena-stage-card {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.sbx-arena-stage-card h4 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--color-text);
+}
+.sbx-arena-kv {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.sbx-arena-kv > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: var(--fs-xs);
+}
+.sbx-arena-kv dt {
+  color: var(--color-muted);
+}
+.sbx-arena-kv dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.sbx-arena-income-box,
+.sbx-arena-wall-box {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--fs-sm);
+}
+.sbx-arena-income-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sbx-arena-income-row strong {
+  color: var(--color-accent);
+}
+
+/* Tab 4 帝王切树 */
+.sbx-arena-cut-group {
+  display: grid;
+  gap: var(--space-2);
+}
+.sbx-arena-cut-group h4 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--color-text-2);
+}
+.sbx-arena-cut-list {
+  display: grid;
+  gap: 6px;
+}
+.sbx-arena-cut-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.sbx-arena-cut-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 900px) {
+  .sbx-arena-range-grid,
+  .sbx-arena-scout-grid,
+  .sbx-arena-ledger-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sbx-arena-tablist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .sbx-arena-bldg-grid,
+  .sbx-arena-ctl-pair,
+  .sbx-arena-relic-grid,
+  .sbx-arena-breach-nums {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sbx-arena-action-bar .sbx-ms-btn,
+  .sbx-arena-breach-links .sbx-ms-btn,
+  .sbx-arena-lock-actions .sbx-ms-btn {
+    width: 100%;
+  }
+}

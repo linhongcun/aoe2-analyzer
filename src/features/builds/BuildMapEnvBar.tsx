@@ -3,7 +3,7 @@
  * 置于「01 选择文明」下方、「02 选择开局战术」上方，跨经典模板 / 自定义规划 / 收藏对照透传生效。
  */
 import { Link } from 'react-router-dom';
-import { BUILD_MAP_TIER_LABELS, mapNominalMineCaps, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, buildPureMapModelHref, mapNominalMineCaps, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Icon } from '../../shared/ui/Icon';
 import { radioKeyboard } from '../../shared/ui/radioKeyboard';
@@ -18,24 +18,16 @@ export interface BuildMapNotice {
 
 export interface BuildMapEnvBarProps {
   readonly env: ResolvedBuildMapEnv;
-  readonly activeCivEn: string;
   readonly activeHerd?: MapHerdPresetId;
   readonly statusNotice?: BuildMapNotice | null;
   readonly onSelectMap: (mapId: string | null) => void;
   readonly onSelectTier: (tier: DistanceTier) => void;
 }
 
-export function BuildMapEnvBar({ env, activeCivEn, activeHerd = 'sheep', statusNotice, onSelectMap, onSelectTier }: BuildMapEnvBarProps) {
+export function BuildMapEnvBar({ env, activeHerd = 'sheep', statusNotice, onSelectMap, onSelectTier }: BuildMapEnvBarProps) {
   const isModeled = env.kind === 'modeled' && env.model !== null;
   const caps = mapNominalMineCaps(env.model);
-  const mapDetailHref = (() => {
-    if (!env.model) return '/maps';
-    const sp = new URLSearchParams({ map: env.model.mapId });
-    if (activeCivEn && activeCivEn !== 'Generic') sp.set('civ', activeCivEn);
-    if (env.tier !== 'typical') sp.set('seed', env.tier);
-    if (activeHerd === 'cow') sp.set('herd', 'cow');
-    return `/maps?${sp.toString()}`;
-  })();
+  const mapDetailHref = buildPureMapModelHref(env.model?.mapId ?? null, env.tier, activeHerd);
 
   return (
     <section className={`bo-map-env${isModeled ? ' is-modeled' : ''}`} aria-labelledby="bo-map-env-title" data-testid="build-map-env-bar">
