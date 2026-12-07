@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { expect, test, type Page } from '@playwright/test';
-import { guardPage, WIDTHS, wrappedNums } from './v0290-helpers';
+import { guardPage, WIDTHS, wrappedNums } from './fixtures';
 import { openAllDetails } from './relicDetails412';
 import {
   assertCompleteRecord,
