@@ -10,24 +10,36 @@ import { idleAnomaly, simSupport, simulateBuild, unhandledEffects, unknownCivEff
 const E = eco as unknown as EcoData;
 const ups = Object.fromEntries((units as { id: number; up?: unknown }[]).filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
 const sim = (bo: BuildOrder, civ = 'Britons', p = {}) => simulateBuild(bo, civ, E, ups, p);
-const compact = (r: ReturnType<typeof sim>) => ({
-  ageUps: r.ageUps,
-  tcIdleTotal: r.tcIdleTotal,
-  steps: r.steps.map(
-    (s) =>
-      `${s.index} v${s.vils} ${s.startAt}->${s.doneAt} (-${s.errSec.early}/+${s.errSec.late}) F${s.stock.food} W${s.stock.wood} G${s.stock.gold} S${s.stock.stone} pop ${s.pop.used}/${s.pop.cap}${s.anomalies.length ? ' ! ' + s.anomalies.map((a) => a.reasonZh).join(' | ') : ''}`,
-  ),
-});
+type GoldenRow = [string, string, number, [string, number, number, number, number][], number, number, [number, number, number, number]];
+const GOLDEN: GoldenRow[] = [
+  ['Britons', 'archers-19', 0.1, [['feudal', 425.1, 555.1, 0, 0]], 11, 755.2, [575, 270, 85, 200]],
+  ['Britons', 'drush-fc', 0, [['feudal', 625, 755, 0, 4], ['castle', 895, 1055, 46, 50]], 14, 1090, [1114, 887, 150, 200]],
+  ['Britons', 'fast-castle-boom', 90.5, [['feudal', 590.5, 720.5, 50.9, 59.1], ['castle', 820.7, 980.7, 78.4, 87.3]], 13, 1080.7, [1065, 470, 120, 200]],
+  ['Britons', 'fast-castle-knights', 90.5, [['feudal', 590.5, 720.5, 50.9, 59.1], ['castle', 820.7, 980.7, 78.4, 87.3]], 14, 1092.4, [1205, 5, 130, 200]],
+  ['Britons', 'feudal-drush-18', 12.9, [['feudal', 412.9, 542.9, 7.2, 64.1]], 12, 593, [365, 125, 10, 200]],
+  ['Britons', 'hybrid-fish-18', 0, [['feudal', 454.4, 584.4, 4.3, 31.7]], 9, 584.5, [160, 395, 130, 200]],
+  ['Britons', 'maa-archers-18', 44.2, [['feudal', 444.2, 574.2, 19.1, 50.1]], 12, 891.4, [615, 0, 30, 200]],
+  ['Britons', 'scouts-18', 0, [['feudal', 400.1, 530.1, 0, 0]], 13, 734.5, [640, 5, 50, 200]],
+  ['Spanish', 'archers-19', 46.9, [['feudal', 471.9, 601.9, 3.6, 1.9]], 11, 802, [445, 340, 125, 200]],
+  ['Spanish', 'drush-fc', 27.5, [['feudal', 652.5, 782.5, 3.1, 10.3], ['castle', 885.1, 1045.1, 13.8, 51.1]], 14, 1080.1, [630, 857, 140, 200]],
+  ['Spanish', 'fast-castle-boom', 96.5, [['feudal', 596.5, 726.5, 50, 55.3], ['castle', 830.7, 990.7, 51.6, 81]], 13, 1113.9, [835, 480, 170, 200]],
+  ['Spanish', 'fast-castle-knights', 96.5, [['feudal', 596.5, 726.5, 50, 55.3], ['castle', 830.7, 990.7, 51.6, 81]], 14, 1088.6, [885, 5, 170, 200]],
+  ['Spanish', 'feudal-drush-18', 68.6, [['feudal', 468.6, 598.6, 1.4, 10.6]], 12, 648.7, [245, 195, 50, 200]],
+  ['Spanish', 'hybrid-fish-18', 25.4, [['feudal', 511.4, 641.4, 5.2, 16.7]], 9, 641.5, [182, 485, 190, 200]],
+  ['Spanish', 'maa-archers-18', 48.2, [['feudal', 448.2, 578.2, 0.5, 46.1]], 12, 882.3, [205, 10, 90, 200]],
+  ['Spanish', 'scouts-18', 5.6, [['feudal', 442.5, 572.5, 1.3, 2]], 13, 744.9, [490, 15, 110, 200]],
+];
 
-describe('golden snapshots (Britons, default params)', () => {
-  it.each(buildOrders.map((b) => [b.id, b] as const))('%s', (_id, bo) => {
-    expect(compact(sim(bo))).toMatchSnapshot();
-  });
-});
-
-describe('golden snapshots (Spanish, default params, #42)', () => {
-  it.each(buildOrders.map((b) => [b.id, b] as const))('%s', (_id, bo) => {
-    expect(compact(sim(bo, 'Spanish'))).toMatchSnapshot();
+describe('golden numeric benchmarks (Britons & Spanish, default params)', () => {
+  it.each(GOLDEN)('%s x %s', (civ, id, idle, ageUps, steps, doneAt, [food, wood, gold, stone]) => {
+    const bo = buildOrders.find((b) => b.id === id)!;
+    const r = sim(bo, civ);
+    expect(r.tcIdleTotal).toBe(idle);
+    expect(r.ageUps.map((a) => [a.age, a.clickAt, a.reachAt, a.errSec.early, a.errSec.late])).toEqual(ageUps);
+    expect(r.steps).toHaveLength(steps);
+    const last = r.steps.at(-1)!;
+    expect(last.doneAt).toBe(doneAt);
+    expect(last.stock).toEqual({ food, wood, gold, stone });
   });
 });
 

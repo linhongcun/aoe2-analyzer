@@ -1,0 +1,209 @@
+"""单位目录与固定 .dat 派生字段回归校验（归并 combat_ability1366 / dat_tasks354 / population_space1499 / train_batch1384 / unit_charge1223 / unit_collision1263 / unit_conversion_1229 / unit_forms1456 / unit_projectiles_forms1296 / unit_types460 / unit_unmodeled1367 / units_zero_attacks1323）。"""
+import importlib
+import inspect
+import json
+import math
+import os
+import re
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+import army_research_build  # noqa: E402
+import dat_source  # noqa: E402
+import effects_build  # noqa: E402
+import units_build  # noqa: E402
+from unit_conversion import add_conversion_data  # noqa: E402
+from unit_types import unit_type  # noqa: E402
+
+SUBFORM_IDS = {1252, 1253, 1738, 1740, 1980}
+EXPECTED_FORM_PAIRS = [(1225, 1252), (1227, 1253), (1254, 1252), (1255, 1253), (1759, 1738), (1761, 1740), (1962, 1980)]
+EXPECTED_CHARGE_TARGETS = {
+    529: 64, 532: 64, 831: -1, 832: -1, 1103: 64, 1302: 64, 1901: 127, 1903: 127,
+    1948: 127, 1952: 127, 1968: 191, 1970: 191, 2569: 63, 2571: 63, 2703: 127,
+    2704: 127, 2705: 127, 2706: 127, 2711: 320, 2712: 320,
+}
+
+
+class UnitDatPipelineTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.units = json.loads((ROOT / 'data/game/units.json').read_text(encoding='utf-8'))
+        cls.effects = json.loads((ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
+        cls.eco = json.loads((ROOT / 'data/game/eco.json').read_text(encoding='utf-8'))
+        cls.garrison = json.loads((ROOT / 'data/game/garrison_general.json').read_text(encoding='utf-8'))
+        cls.ar = json.loads((ROOT / 'data/game/army_research.json').read_text(encoding='utf-8'))
+        cls.by_id = {u['id']: u for u in cls.units}
+        cls.dat = dat_source.load()
+
+    def test_units_build_offline_import_attack_pairs_conversion_and_unit_types(self):
+        # 离线无副作用导入
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch.dict(sys.modules, {'PIL': None, 'PIL.Image': None}):
+            sys.modules.pop('units_build', None)
+            mod = importlib.import_module('units_build')
+        self.assertTrue(callable(mod.attack_pairs) and callable(mod.combat_stats))
+
+        # attack_pairs 保留显式 0、类 14 映射、同类别去重及双非零 fail-closed
+        self.assertEqual(mod.attack_pairs([{'Class': 21, 'Amount': 0}, {'Class': 14, 'Amount': 0}, {'Class': 999, 'Amount': 0}]), [['标准建筑', 0], ['掠食动物', 0], ['类别999', 0]])
+        self.assertEqual(mod.attack_pairs([{'Class': 15, 'Amount': 0}, {'Class': 4, 'Amount': 10}, {'Class': 15, 'Amount': 6}]), [['弓手', 6], ['近战', 10]])
+        self.assertEqual(mod.attack_pairs([{'Class': 20, 'Amount': 0}, {'Class': 20, 'Amount': 0}]), [['攻城武器', 0]])
+        for bad in ([{'Class': 20, 'Amount': 5}, {'Class': 20, 'Amount': 8}], [{'Class': 20, 'Amount': -3}, {'Class': 20, 'Amount': 5}]):
+            with self.assertRaises(ValueError):
+                mod.attack_pairs(bad)
+
+        # unit_conversion & unit_types
+        u_rows = {uid: {'civs': []} for uid in range(3)}
+        add_conversion_data(u_rows, {'Techs': [None] * 846 + [{'Civ': 2, 'EffectID': 865}], 'Effects': [None] * 865 + [{'EffectCommands': []}], 'Civs': [{}, {'Units': [None, {'ConversionResistance': {'minTimeMod': 0}}]}, {'Name': 'Bengalis'}], 'CasterTasks': {}})
+        self.assertEqual(('conversionResistance' in u_rows[0], u_rows[1].get('conversionResistance'), 'conversionResistance' in u_rows[2]), (False, {'minTimeMod': 0}, False))
+        self.assertEqual((unit_type(1707, 'UniqueUnit'), unit_type(691, 'UniqueUnit'), unit_type(4, 'Unit')), ('RegionalUnit', 'UnitUpgrade', 'Unit'))
+
+    def test_derive_unit_dat_fields_semantics_and_fail_closed(self):
+        # derive_inherent_regen
+        self.assertEqual((units_build.derive_inherent_regen({'RegenRate': 40.0}), units_build.derive_inherent_regen({'RegenRate': 1e-9}), units_build.derive_inherent_regen({'RegenRate': 1e-6})), (40, None, 1e-6))
+        with self.assertRaises(KeyError):
+            units_build.derive_inherent_regen({})
+        for bad in (True, -1, '40', math.nan, math.inf):
+            with self.assertRaises(ValueError):
+                units_build.derive_inherent_regen({'RegenRate': bad})
+
+        # derive_charge_target
+        self.assertEqual((units_build.derive_charge_target({'ChargeTarget': 0}), units_build.derive_charge_target({'ChargeTarget': 127})), (None, 127))
+        with self.assertRaises(KeyError):
+            units_build.derive_charge_target({})
+        for bad in (True, 64.0, '64', None):
+            with self.assertRaises(ValueError):
+                units_build.derive_charge_target({'ChargeTarget': bad})
+
+        # derive_train_count
+        self.assertEqual((dat_source.derive_train_count({'SpawnTasks': []}, 4), dat_source.derive_train_count({'SpawnTasks': [{'cls': -1, 'unit': -1, 'v1': 2579.0, 'v2': 1.0}]}, 2579)), (1, 2))
+        for bad in ({}, {'SpawnTasks': None}, {'SpawnTasks': [{'cls': 0, 'unit': -1, 'v1': 2579.0, 'v2': 1.0}]}, {'SpawnTasks': [{'cls': -1, 'unit': -1, 'v1': 2579.0, 'v2': 1.5}]}):
+            with self.assertRaises(ValueError):
+                dat_source.derive_train_count(bad, 2579)
+
+        # derive_unmodeled_dat_fields + enrich_form_dat_fields
+        pt_table = [
+            None,
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 0, 'FriendlyFireDamage': 1.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 3, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.15000000596046448},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.5},
+            {'ProjectileHitMode': 0, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 3, 'FriendlyFireDamage': 0.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': -1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0},
+        ]
+        self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [1, -1], 'CombatTasks': []}, pt_table), {'projectilePassThrough': True})
+        self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [2, -1], 'CombatTasks': []}, pt_table), {'projectilePassThrough': True, 'projectilePassThroughRatio': 1})
+        self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [3, -1], 'CombatTasks': []}, pt_table), {'projectilePassThrough': True, 'projectilePassThroughRatio': 0.15})
+        for idx in (4, 5, 6):
+            self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [idx, -1], 'CombatTasks': []}, pt_table), {})
+        self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1], 'CombatTasks': [{'action': 157, 'attr': 109.0, 'v1': -180.0, 'v2': 3.0}]}, []), {'onHitEffect': 'dot'})
+        self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1], 'CombatTasks': [{'action': 160, 'attr': 9.0, 'v1': 0.33, 'v2': 0.5}]}, []), {'damagedTargetBonus': True})
+        self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1], 'CombatTasks': [{'action': 158, 'attr': 0.0, 'v1': 0.33, 'v2': -1.0}]}, []), {'lowHpTransform': True})
+        self.assertEqual(units_build.enrich_form_dat_fields({'Projectiles': [3, -1], 'CombatTasks': []}, pt_table), {'projectilePassThrough': True, 'projectilePassThroughRatio': 0.15})
+        with self.assertRaises(KeyError):
+            units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1]}, [])
+        with self.assertRaises(ValueError):
+            units_build.derive_unmodeled_dat_fields({'Projectiles': [1, -1], 'CombatTasks': []}, [None, {'ProjectileHitMode': True, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 0}])
+
+        # validate_pop_space_baselines fail-closed
+        du_pop = [None] * 1200
+        du_pop[83], du_pop[1123] = {'PopSpace': -1.0}, {'PopSpace': -0.5}
+        effects_build.validate_pop_space_baselines([{'a': 110, 'op': 'set', 'v': -0.9, 't': [83]}], du_pop, {83: {'id': 83}, 1123: {'id': 1123}}, owner='ok')
+        for bad_eco, bad_du in (
+            ([{'a': 110, 'op': 'set', 'v': -0.9, 't': [1123]}], du_pop),
+            ([{'a': 110, 'op': 'set', 'v': -0.9, 't': [83]}], [None] * 83 + [{'PopSpace': math.nan}]),
+            ([{'a': 110, 'op': 'set', 'v': -0.9, 't': [83]}], []),
+        ):
+            with self.assertRaises(ValueError):
+                effects_build.validate_pop_space_baselines(bad_eco, bad_du, {83: {'id': 83}, 1123: {'id': 1123}}, owner='bad')
+
+    def test_committed_units_forms_and_dat_cross_checks(self):
+        self.assertEqual(len(self.units), 248)
+        self.assertEqual(sorted((u['id'], u['form']['id']) for u in self.units if 'form' in u), EXPECTED_FORM_PAIRS)
+        self.assertTrue(SUBFORM_IDS.isdisjoint(self.by_id))
+
+        # 精确集合断言（regenRate / trainCount / chargeTarget / passThrough / onHitEffect / damagedTargetBonus / lowHpTransform / projectiles / zero attacks）
+        self.assertEqual({u['id']: u['regenRate'] for u in self.units if 'regenRate' in u}, {692: 40, 694: 40, 1966: 15})
+        self.assertEqual(sorted(u['id'] for u in self.units if 'trainCount' in u), [2579, 2581])
+        self.assertEqual(sorted(int(k) for k, v in self.eco['units'].items() if 'trainCount' in v), [2579, 2581])
+        self.assertEqual({u['id']: u['chargeTarget'] for u in self.units if 'chargeTarget' in u}, EXPECTED_CHARGE_TARGETS)
+        self.assertEqual([self.by_id[i]['rechargeRate'] for i in (1968, 1970)], [3199999949781598208, 3199999949781598208])
+        self.assertEqual(sorted(u['id'] for u in self.units if u.get('projectilePassThrough') is True), [279, 542, 1004, 1006, 1120, 1122, 1741, 1743, 1962])
+        self.assertEqual({u['id']: u['projectilePassThroughRatio'] for u in self.units if 'projectilePassThroughRatio' in u}, {1741: 1, 1743: 1})
+        self.assertEqual({u['id']: u['onHitEffect'] for u in self.units if 'onHitEffect' in u}, {1920: 'dot', 1922: 'dot', 1959: 'slow', 1961: 'slow', 2586: 'attack-speed', 2587: 'attack-speed'})
+        self.assertEqual(sorted(u['id'] for u in self.units if u.get('damagedTargetBonus')), [2566, 2568])
+        self.assertEqual(sorted(u['id'] for u in self.units if u.get('lowHpTransform')), [1974])
+        self.assertEqual({u['id']: u['totalProjectiles'] for u in self.units if 'totalProjectiles' in u}, {
+            73: 3, 559: 5, 1231: 3, 1233: 4, 1260: 4, 1704: 6, 1706: 6, 1750: 5, 1001: 5, 1003: 6,
+            1962: 5, 250: 4, 533: 4, 1795: 5, 1904: 8, 1907: 10, 831: 3, 832: 3, 2626: 3, 2627: 3, 2628: 3,
+        })
+        self.assertEqual({u['id'] for u in self.units if u.get('chargeMultiProjectiles')}, {1968, 1970, 1901, 1903, 1948, 1952})
+        self.assertEqual({u['id'] for u in self.units if u.get('hasSecondaryProjectile')}, {73, 559, 1231, 1233, 1260, 1704, 1706, 1750})
+        self.assertEqual(len([u for u in self.units if any(a == 0 for _, a in u['atks'])]), 215)
+        self.assertEqual(sorted(u['id'] for u in self.units if {'近战', '穿刺'}.issubset({n for n, _ in u['atks']})), [73, 279, 542, 559])
+        for item in self.units + [u['form'] for u in self.units if 'form' in u]:
+            names = [n for n, _ in item['atks']]
+            self.assertEqual(len(names), len(set(names)))
+            self.assertFalse(any(re.fullmatch(r'类别\d+', n) for n in names))
+
+        # 5 子形态 effects 隔离 & costDiscounts 零子形态泄漏
+        def rule_hits(tech_en, uid):
+            return [r for r in self.effects['techs'][tech_en]['rules'] if not r.get('b') and uid in r.get('t', ())]
+        for fid in (1738, 1740):
+            self.assertTrue(rule_hits('Forging', fid) and not rule_hits('Chemistry', fid))
+        for oid in (1759, 1761):
+            self.assertFalse(rule_hits('Forging', oid))
+        for fid in (1252, 1253):
+            self.assertTrue(rule_hits('Squires', fid) and not rule_hits('Bloodlines', fid))
+        for oid in (1225, 1227, 1254, 1255):
+            self.assertFalse(rule_hits('Squires', oid))
+        self.assertIn(1980, self.effects['ballistics']['units'])
+        for entries in self.effects['costDiscounts'].values():
+            for entry in entries:
+                for g in entry['groups']:
+                    self.assertFalse(set(g['units']) & SUBFORM_IDS)
+
+        # PopSpace a=110 不变量（Mahayana & Aznauri Cavalry）
+        self.assertEqual(sorted(en for en, rec in self.effects['techs'].items() if any(e.get('a') == 110 for e in rec.get('eco', []))), ['Aznauri Cavalry', 'Mahayana'])
+        self.assertEqual(sorted(k for k, n in self.ar['nodes'].items() if 'populationUnits' in n), ['834', '924'])
+        self.assertEqual((self.ar['nodes']['834']['populationUnits'], self.ar['nodes']['834']['combatUnits']), ([83, 125, 775], []))
+
+        # 固定 .dat 全量交叉校验（combatAbility / collisionRadius / regenRate / chargeTarget / trainCount / unmodeled / dat_tasks / PopSpace）
+        du = self.dat['Civs'][1]['Units']
+        ca_base = self.effects['combatAbilityBase']
+        self.assertEqual(len(ca_base), 248)
+        for u in self.units:
+            uid = u['id']
+            self.assertEqual(u['combatAbility'], du[uid]['CombatAbility'])
+            self.assertEqual(ca_base[str(uid)], du[uid]['CombatAbility'])
+            self.assertEqual(self.garrison['units'][str(uid)]['combatAbility'], du[uid]['CombatAbility'])
+            self.assertEqual(u.get('regenRate'), units_build.derive_inherent_regen(du[uid]))
+            self.assertEqual(u.get('chargeTarget'), units_build.derive_charge_target(du[uid]))
+            self.assertEqual(u.get('trainCount', 1), dat_source.derive_train_count(du[uid], uid))
+            self.assertEqual({k: u[k] for k in ('projectilePassThrough', 'projectilePassThroughRatio', 'onHitEffect', 'damagedTargetBonus', 'lowHpTransform') if k in u},
+                             units_build.derive_unmodeled_dat_fields(du[uid], du))
+            rx, ry = du[uid].get('CollisionSizeX'), du[uid].get('CollisionSizeY')
+            if all(type(r) in (float, int) and math.isfinite(r) and r > 0 for r in (rx, ry)):
+                self.assertEqual((u['collisionRadiusX'], u['collisionRadiusY']), (rx, ry))
+            if 'form' in u:
+                fid = u['form']['id']
+                self.assertEqual(u['form']['combatAbility'], du[fid]['CombatAbility'])
+                self.assertIsNone(units_build.derive_inherent_regen(du[fid]))
+                self.assertIsNone(units_build.derive_charge_target(du[fid]))
+        for uid in set(self.ar['nodes']['834']['populationUnits']) | set(self.ar['nodes']['924']['populationUnits']):
+            self.assertEqual(du[uid]['PopSpace'], -1.0)
+        # dat_tasks354：action 151 ResMul & 渔船渔网/深海鱼
+        for uid, mul in {1228: 213, 1230: 213, 2562: 287, 2564: 287, 2703: 297, 2704: 297, 82: 521, 2418: 521}.items():
+            rows = [t for t in self.dat['Tasks'][str(uid)] if t['Action'] == 151]
+            self.assertTrue(rows and all(t['ResMul'] == mul for t in rows))
+        fish = self.dat['Tasks']['13']
+        self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
+        self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
+        self.assertIn('dat.v30.%s.json', inspect.getsource(dat_source.parse))
+
+
+if __name__ == '__main__':
+    unittest.main()

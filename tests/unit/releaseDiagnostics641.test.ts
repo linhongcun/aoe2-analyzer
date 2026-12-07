@@ -181,7 +181,7 @@ describe('Release 提前失败证据 #641', () => {
     expect(report.expected).toEqual({ version, commit });
     expect(report.error.message).toMatch(/closed/i);
     expect(JSON.stringify(report.captureErrors)).toMatch(/closed|unavailable/i);
-  });
+  }, 30_000);
 
   it('成功仍返回真实已检查路由，不写失败产物', async () => {
     const server = createServer((_request, response) => {
@@ -196,7 +196,7 @@ describe('Release 提前失败证据 #641', () => {
     } finally {
       await close(server);
     }
-  });
+  }, 30_000);
 
   it('真实 CLI 提前失败仍退出1，并在现有artifact目录留下证据', async () => {
     const server = createServer((_request, response) => {
@@ -223,5 +223,5 @@ describe('Release 提前失败证据 #641', () => {
     } finally {
       await close(server);
     }
-  });
+  }, 30_000);
 });

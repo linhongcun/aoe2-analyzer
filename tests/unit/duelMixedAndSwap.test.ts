@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+import { CORE } from '../../src/data/core';
+import { countForBudget, duel, groupFight, type Fighter } from '../../src/domain/duel';
+import { isDuelExcludedUnit } from '../../src/domain/duelBudget';
+import { decodeDuelParams } from '../../src/domain/duelParams';
+import { fmtSide, parseSide, type SideSpec } from '../../src/domain/duelState';
+import {
+  decodeMixedDuel,
+  emptyMixedDuel,
+  emptyMixedDuelDecode,
+  emptyMixedSide,
+  encodeMixedDuel,
+  isMixedDuelLink,
+  isPureMixedDuelEntry,
+  mixedDataVersion,
+  mixedRawTeamDirty,
+  type MixedDuelInput,
+  type MixedSideInput,
+} from '../../src/domain/mixedDuelParams';
+import { mixedFight, type MixedFighter, type MixedFightResult } from '../../src/domain/mixedFight';
+import { resolveUnitOrForm } from '../../src/domain/unitForm';
+import { unitOptionLabel } from '../../src/domain/unitOptionLabel';
+import { buildDefaultMixedDuelParams, buildEnterMixedParams } from '../../src/features/duel/logic/duelKiteView';
+import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
+import { GROUP_STOP_LABELS, MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeGroup, summarizeMixed, summarizeOneVOne } from '../../src/features/duel/logic/duelSummary';
+import { swapMixedDuelInput, swapSingleDuelParams } from '../../src/features/duel/logic/duelSwap';
+import { canRecoverSingleDuelSide, formatMixedIdentitySubtitle, resolveActiveMixedPreset, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { ctx } from './helpers';
+
+const fullUnits = CORE.units.filter((u) => u.civs.length && !isDuelExcludedUnit(u.id));
+const fmtLabel = (u: (typeof fullUnits)[number]) => unitOptionLabel({ core: CORE }, u, fullUnits);
+const sideIn = (v: Partial<MixedSideInput> = {}): MixedSideInput => ({ ...emptyMixedSide(), civ: 'Japanese', rows: [{ uid: '359', qty: '20' }, { uid: '567', qty: '15' }], ...v });
+const getSide = (input = sideIn()) => resolveMixedSide(ctx, CORE, input, 'a');
+const sampleMix = (): MixedDuelInput => ({
+  ...emptyMixedDuel('fixed-data'),
+  a: { civ: 'Japanese', age: '4', techs: ['67', '68'], rows: [{ uid: '359', qty: '20' }, { uid: '567', qty: '15' }] },
+  b: { civ: 'Franks', age: '3', techs: [], rows: [{ uid: '283', qty: '2' }] },
+});
+
+const contact = { radiusX: 0.25, radiusY: 0.25, speed: 1, minRange: 0, firstHitDelay: 0, repeatableAttack: true };
+const mkFighter = (over: Partial<Fighter> = {}): Fighter => ({ name: 'F', hp: 10, attack: { 近战: 5 }, armor: { 近战: 0, 穿刺: 0 }, rof: 1, acc: 1, ranged: false, rng: 0, cost: {}, contact, ...over });
+const mRow = (uid: number, count = 1, over: Partial<Fighter> = {}): MixedFighter => ({ uid, count, fighter: mkFighter(over) });
+const validMix = (r: MixedFightResult) => {
+  if (r.status === 'error') throw new Error(r.reason);
+  return r;
+};
+
+describe('mixedDuel adapter, strict URL codec & UI summaries (#1054 / #1635 / #1682)', () => {
+  it('validates shared techs, quantities, totals, duplicates, early-age exceptions & caster fail-closed', () => {
+    const base = getSide(sideIn({ rows: [{ uid: '359', qty: '20' }, { uid: '542', qty: '8' }], techs: [] }));
+    const chem = getSide(sideIn({ rows: [{ uid: '359', qty: '20' }, { uid: '542', qty: '8' }], techs: ['47'] }));
+    expect(chem.errors).toEqual([]);
+    expect(chem.rows[0]?.resolved?.F.attack).toEqual(base.rows[0]?.resolved?.F.attack);
+    expect(chem.rows[1]?.resolved?.S.atk).toBe(base.rows[1]!.resolved!.S.atk + 1);
+
+    for (const badQty of ['', '0', '-1', '1.2', 'NaN', '201']) {
+      const r = getSide(sideIn({ rows: [{ uid: '359', qty: badQty }] }));
+      expect(r.army).toBeNull();
+      expect(r.errors.some((e) => e.field === 'mix-a-qty-0')).toBe(true);
+    }
+    expect(getSide(sideIn({ rows: [{ uid: '359', qty: '199' }, { uid: '567', qty: '1' }] })).errors).toEqual([]);
+    for (const bad of [
+      sideIn({ rows: [{ uid: '359', qty: '200' }, { uid: '567', qty: '1' }] }),
+      sideIn({ rows: [] }),
+      sideIn({ rows: [{ uid: '359', qty: '1' }, { uid: '359', qty: '1' }] }),
+      sideIn({ civ: 'NoSuchCiv' }),
+      sideIn({ age: '9' }),
+      sideIn({ techs: ['68'] }),
+      sideIn({ techs: ['67', '67'] }),
+      sideIn({ civ: 'Britons', age: '3', techs: ['47'], rows: [{ uid: '4', qty: '1' }] }),
+      sideIn({ civ: 'Franks', rows: [{ uid: '125', qty: '1' }] }),
+      sideIn({ civ: 'Franks', rows: [{ uid: '440', qty: '1' }] }),
+    ]) {
+      expect(getSide(bad).army).toBeNull();
+    }
+    for (const [civ, uid, age] of [['Burgundians', '283', '3'], ['Bohemians', '5', '3'], ['Armenians', '77', '2']] as const) {
+      expect(getSide(sideIn({ civ, age, rows: [{ uid, qty: '1' }] })).rows[0]?.resolved?.earlyAgeMarker).toMatchObject({ unitId: +uid, civ, age: +age });
+    }
+    expect(getSide(sideIn({ civ: 'Bohemians', age: '3', techs: ['47'], rows: [{ uid: '4', qty: '1' }] })).errors).toEqual([]);
+  });
+
+  it('roundtrips mixed URL params, cleans legacy team, detects malformed/pure entries & data version pins', () => {
+    const inp = sampleMix();
+    const q = encodeMixedDuel(inp);
+    expect(decodeMixedDuel(new URLSearchParams(q.toString()))).toEqual({ input: inp, errors: [], legacy: false, sharedErrors: [], sideErrors: { a: [], b: [] } });
+    expect(mixedRawTeamDirty(q)).toBe(false);
+
+    const legacyQ = encodeMixedDuel(inp);
+    legacyQ.set('ma', JSON.stringify({ ...inp.a, team: ['8'] }));
+    expect(mixedRawTeamDirty(legacyQ)).toBe(true);
+    expect(decodeMixedDuel(legacyQ).errors).toEqual([]);
+
+    const q1 = encodeMixedDuel({ ...inp, rule: 'queue-v1', data: 'old' });
+    expect(decodeMixedDuel(q1)).toMatchObject({ legacy: true, errors: [] });
+
+    const brokenA = encodeMixedDuel(inp);
+    brokenA.set('ma', '{');
+    expect(decodeMixedDuel(brokenA)).toMatchObject({ input: { b: inp.b }, sideErrors: { a: ['A 方链接 JSON 格式损坏'], b: [] } });
+
+    for (const k of ['rule', 'data', 'ma', 'mb']) {
+      const m = encodeMixedDuel(inp);
+      m.delete(k);
+      expect(decodeMixedDuel(m).errors.length).toBeGreaterThan(0);
+    }
+    for (const raw of ['m=mix', 'm=mix&', '&m=mix', 'm=%6dix']) expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(true);
+    for (const raw of ['', 'm=1', 'm=Mix', 'm=mix&m=n', 'm=mix&x=1', 'm=mix&ma=']) expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(false);
+    expect(isMixedDuelLink(new URLSearchParams('m=n&na=20'))).toBe(false);
+    expect(mixedDataVersion({ patch: { build: 188329 }, sources: { tree: { commit: 'abc' }, dat: { commit: 'def', sha256: 'hash' } } })).toBe('DE-188329|dat:hash|tree:abc');
+    expect(emptyMixedDuelDecode('fixed-data')).toMatchObject({ errors: [], input: { data: 'fixed-data', a: { rows: [] } } });
+  });
+
+  it('produces mixed summaries, active preset state, disambiguated subtitles & default mixed params', () => {
+    const defParams = buildDefaultMixedDuelParams(ctx, CORE.unitById)!;
+    const decDef = decodeMixedDuel(defParams);
+    expect(decDef.errors).toEqual([]);
+    expect(resolveActiveMixedPreset(decDef.input.a, resolveMixedSide(ctx, CORE, decDef.input.a, 'a'))).toBe('full');
+    expect(resolveActiveMixedPreset({ ...decDef.input.a, techs: [] }, resolveMixedSide(ctx, CORE, { ...decDef.input.a, techs: [] }, 'a'))).toBe('none');
+    expect(resolveActiveMixedPreset({ civ: 'Franks', age: '1', techs: [], rows: [{ uid: '74', qty: '10' }] }, resolveMixedSide(ctx, CORE, { civ: 'Franks', age: '1', techs: [], rows: [{ uid: '74', qty: '10' }] }, 'a'))).toBe('none');
+
+    const [vA, vB] = [resolveMixedSide(ctx, CORE, decDef.input.a, 'a'), resolveMixedSide(ctx, CORE, decDef.input.b, 'b')];
+    const winRes = mixedFight(vA.army!, vB.army!);
+    expect(summarizeMixed(winRes, decDef.input)?.headline).toContain('获胜');
+    expect(summarizeMixed(mixedFight(vA.army!, vA.army!), { ...decDef.input, b: decDef.input.a })).toMatchObject({ winner: 'draw', headline: '双方同刻全灭' });
+    expect(summarizeMixed({ status: 'error', reason: 'x' }, decDef.input)).toBeNull();
+    expect([MIXED_STALE_SUMMARY.winner, MIXED_READY_SUMMARY.winner]).toEqual(['warn', 'draw']);
+
+    // Subtitles: zero ID leaks & disambiguates dual-building pairs + subforms
+    const sub = (uid: number, civ: string) => formatMixedIdentitySubtitle(resolveUnitOrForm(CORE.units, CORE.unitById, uid)?.unit, String(uid), fmtLabel, 4, civ);
+    expect(sub(569, 'Franks')).toBe('Paladin · 帝王时代 · 法兰克');
+    expect(sub(41, 'Goths')).toBe('Huskarl · 城堡 · 帝王时代 · 哥特');
+    expect(sub(759, 'Goths')).toBe('Huskarl · 兵营 · 帝王时代 · 哥特');
+    expect(sub(1738, 'Bengalis')).toBe('Ratha (Melee) · 帝王时代 · 孟加拉');
+    for (const u of fullUnits) {
+      expect(formatMixedIdentitySubtitle(u, String(u.id), fmtLabel, 4, u.civs[0] ?? 'Franks')).not.toMatch(/\bID\s*\d+/i);
+    }
+  });
+});
+
+describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', () => {
+  it('verifies melee/ranged contact, reach depth, minRange window, speed=0, time/event limits & invalid guards', () => {
+    const archer = { ranged: true, rng: 4 };
+    const harmless = { ...archer, acc: 0 };
+    expect(validMix(mixedFight([mRow(1, 1, { hp: 5 })], [mRow(2, 1, { hp: 5 })]))).toMatchObject({ status: 'draw', duration: 0.5, contact: { firstFire: 'both' } });
+
+    const rBack = validMix(mixedFight([mRow(1, 8, { hp: 100 }), mRow(2, 7, archer), mRow(3, 6)], [mRow(4, 12, { hp: 100 })], { maxTime: 3 }));
+    expect([rBack.contact.a[1]!.maxRanged, rBack.contact.a[2]!.maxMelee]).toEqual([7, 0]);
+    expect(rBack.contact.firstStrike).toMatchObject({ side: 'a', volleys: 2 });
+
+    const def = [mRow(2, 16, { hp: 100, rof: 1000 })];
+    expect(validMix(mixedFight([mRow(1, 16, { rof: 0.25 })], def, { maxTime: 1 })).contact.a[0]!.maxMelee).toBe(4);
+    expect(validMix(mixedFight([mRow(1, 16, { rng: 1, rof: 0.25 })], def, { maxTime: 1 })).contact.a[0]!.maxMelee).toBe(12);
+
+    const rMin = validMix(mixedFight([mRow(1, 1, { ...archer, rof: 1, contact: { ...contact, minRange: 3 } })], [mRow(2, 1, { hp: 100 })], { maxTime: 4.5 }));
+    expect(rMin.contact).toMatchObject({ firstStrike: { side: 'a', duration: 1, volleys: 2 }, meleeAt: 4.5 });
+    expect(rMin.b.total.hp).toBe(90);
+
+    const still = { contact: { ...contact, speed: 0 } };
+    expect(mixedFight([mRow(1, 1, still)], [mRow(2, 1, still)])).toMatchObject({ status: 'error', reason: expect.stringContaining('无法移动接敌') });
+    expect(mixedFight([mRow(1, 2, harmless)], [mRow(2, 1, harmless)], { maxEvents: 1 })).toMatchObject({ status: 'limit', a: { total: { alive: 2 } } });
+    for (const bad of [[], [mRow(1), mRow(1)], [mRow(1, 201)], [mRow(1, 1, { rof: 0 })], [mRow(1, 1, { attack: {} })], [mRow(1, 1, { contact: { ...contact, radiusX: 0 } })]]) {
+      expect(mixedFight(bad, [mRow(5)]).status).toBe('error');
+    }
+
+    // Real data: Mongol Steppe Lancer vs Ram + equal-budget Samurai vs Paladin partial melee contact
+    const getR = (uid: number, civ: string, t: 'f' | number[] = 'f') => {
+      const r = resolve(ctx, CORE.unitById, { uid, civ, age: 4, ageSet: true, techs: t }, uid);
+      if (isUnavail(r)) throw new Error('unavail');
+      return r;
+    };
+    const [sam, pal] = [getR(560, 'Japanese'), getR(569, 'Spanish')];
+    const [na, nb] = [countForBudget(sam.training.price.cost, 5000)!, countForBudget(pal.training.price.cost, 5000)!];
+    const g = groupFight(sam.F, na, pal.F, nb);
+    expect(g.status !== 'error' && g.contact.a[0]!.maxMelee < na && g.contact.b[0]!.maxMelee < nb).toBe(true);
+  });
+
+  it('swaps single & mixed duel params losslessly, formats summaries & validates mixed recovery', () => {
+    const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f' };
+    const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' };
+    const swapTwice = (raw: string) => {
+      const step = (sp: URLSearchParams) => swapSingleDuelParams(sp, resolve(ctx, CORE.unitById, parseSide(sp.get('a'), DEF_A), DEF_A.uid), resolve(ctx, CORE.unitById, parseSide(sp.get('b'), DEF_B), DEF_B.uid), decodeDuelParams(sp));
+      const s1 = step(new URLSearchParams(raw));
+      return { s1, s2: step(s1) };
+    };
+    const nm = swapTwice('a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=20&nb=10&ka=1');
+    expect([nm.s1.get('na'), nm.s1.get('nb'), nm.s1.get('kb'), nm.s2.get('ka')]).toEqual(['10', '20', '1', '1']);
+    const unav = swapTwice('a=569.Aztecs.4.f.&b=359.Japanese.4.f.&m=1&be=1&base=569.Franks.4..');
+    expect([unav.s1.get('b'), unav.s1.get('be'), unav.s2.get('a')]).toEqual(['569.Aztecs.4.f', '1', '569.Aztecs.4.f']);
+    expect(swapMixedDuelInput(swapMixedDuelInput(sampleMix()))).toEqual(sampleMix());
+    expect(fmtSide({ ...parseSide('329.Berbers..f.', DEF_A), age: 3, ageSet: true, techs: 'c' })).toBe('329.Berbers.3.c');
+
+    const [a, b] = [resolve(ctx, CORE.unitById, DEF_A, DEF_A.uid) as Resolved, resolve(ctx, CORE.unitById, DEF_B, DEF_B.uid) as Resolved];
+    expect(summarizeOneVOne(a, a, duel(a.F, a.F))).toMatchObject({ winner: 'draw', headline: '平局（同时击杀）' });
+    const g = groupFight(a.F, 10, b.F, 10);
+    expect(summarizeGroup(a, b, g)?.headline).toContain('获胜');
+    expect(summarizeGroup(a, b, { status: 'error', reason: 'x', winner: null })).toBeNull();
+    expect(GROUP_STOP_LABELS.timeout).toBeTruthy();
+
+    // Mixed recovery allows 1v1-valid explosive/dark-spear while blocking invalid tech/age/qty
+    expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: [], rows: [{ uid: '440', qty: '10' }] }, false)).toBe(true);
+    expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: ['67', '68', '75'], rows: [{ uid: '38', qty: '10' }] }, false)).toBe(false);
+    expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: ['435'], rows: [{ uid: '38', qty: '10' }] }, false)).toBe(false);
+    expect(buildEnterMixedParams(a, b, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false }).get('m')).toBe('mix');
+  });
+});

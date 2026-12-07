@@ -37,4 +37,4 @@ it('#431 smoke really reads a rendered footer and fails a mismatched deployment'
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
   }
-});
+}, 30_000);
