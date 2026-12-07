@@ -266,3 +266,20 @@
 
 /* 移动端抽屉内预设按钮满足 44px 触控盒 */
 .tl-sheet .tl-seg button { min-width: 44px; min-height: 44px; }
+
+/* 预置时间线回跳地图页纯物理模型轻链（issue 1989） */
+.tl-map-model-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--color-link);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tl-map-model-link:hover { text-decoration: underline; }
+.tl-map-model-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tl-map-model-link .ic { width: 14px; height: 14px; flex: none; }

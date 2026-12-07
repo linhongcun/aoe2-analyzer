@@ -5,7 +5,7 @@ import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { getMapPhysicalModel } from '../../src/data/mapModels';
 import {
-  detectWaterDependencies, extractMapSiteDistances, formatMapEnvLabel,
+  buildPureMapModelHref, detectWaterDependencies, extractMapSiteDistances, formatMapEnvLabel,
   isWaterDependentBuildOrder, mapNominalMineCaps, resolveBuildMapEnv,
 } from '../../src/domain/buildMapEnv';
 import { createMineExtractionTracker, evaluateBuildMineDepletion, evaluateMineResource, type MineralExtractionTrack } from '../../src/domain/buildMineDepletion';
@@ -63,6 +63,13 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     expect(detectWaterDependencies(buildOrders.find((bo) => bo.id === 'hybrid-fish-18')!)).toMatchObject({ dependent: true, rules: ['dock', 'fishing_ship'] });
     expect([buildsPath('Spanish'), buildsPath('Spanish', { mapId: 'arena', tier: 'typical' }), buildsPath('Spanish', { mapId: 'arena', tier: 'min' })])
       .toEqual(['/sandbox?civ=Spanish', '/sandbox?civ=Spanish&map=arena', '/sandbox?civ=Spanish&map=arena&tier=min']);
+    expect([
+      buildPureMapModelHref(null),
+      buildPureMapModelHref('arena', 'typical', 'sheep'),
+      buildPureMapModelHref('arena', 'min', 'cow'),
+      buildPureMapModelHref('arabia', 'max', 'cow'),
+      buildPureMapModelHref('black-forest', 'max', 'cow'),
+    ]).toEqual(['/maps', '/maps?map=arena', '/maps?map=arena&seed=min&herd=cow', '/maps?map=arabia&seed=max&herd=cow', '/maps?map=black-forest&seed=max']);
   });
 
   it('无水体竞技场 URL 清理、目录隐藏船坞/海军、预设继承、收藏持久化与 8 组收藏对照', () => {

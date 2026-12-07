@@ -93,7 +93,6 @@ export function SandboxEnvStep({
             </div>
             <BuildMapEnvBar
               env={defaultMapEnv}
-              activeCivEn={defaultEnv.civ}
               activeHerd="sheep"
               statusNotice={null}
               onSelectMap={onSelectMap}
@@ -153,7 +152,6 @@ export function SandboxEnvStep({
 
       <BuildMapEnvBar
         env={mapEnv}
-        activeCivEn={activeCiv?.en ?? ''}
         activeHerd={activeHerd}
         statusNotice={mapStatusNotice}
         onSelectMap={onSelectMap}

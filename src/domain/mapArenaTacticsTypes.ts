@@ -10,13 +10,11 @@ import type {
   RelicControlLedgerResult,
   TravelTimeResult,
 } from './mapAnalysisTypes';
-import type { DedupedDefenderCaveat } from './mapAnalysisDisplay';
+import type { BreachRowKind, DedupedDefenderCaveat } from './mapAnalysisDisplay';
 import type {
   DistanceTier,
   MapBackGoldReference,
   MapEnemyGoldPosition,
-  MapHerdPresetId,
-  MapHerdPresetSummary,
   MapPhysicalModel,
   MapStartingAssetSummary,
   MapZoneResourceSummary,
@@ -34,7 +32,6 @@ export interface MapArenaTacticsInput {
   readonly builders: number;
   readonly relics: number;
   readonly rmin: 10 | 20;
-  readonly herd?: MapHerdPresetId;
   readonly goldpos?: MapEnemyGoldPosition;
   readonly castleOffenseMainGoldCoverage: RangeCoverageResult;
   readonly forwardDrop: ForwardDropLedgerResult;
@@ -65,6 +62,7 @@ export interface ArenaCastleDropCardModel {
 export interface ArenaBreachTacticRow {
   readonly unitId: number;
   readonly unitName: string;
+  readonly rowKind: BreachRowKind;
   readonly verified: boolean;
   readonly wall: BreachLedgerResult;
   readonly gate: BreachLedgerResult | null;
@@ -108,22 +106,6 @@ export interface ArenaRelicControlCardModel {
   readonly boundaries: readonly string[];
 }
 
-export interface ArenaInsideBoomCardModel {
-  readonly kind: 'insideBoom';
-  readonly freeEarlyEnclosure: boolean;
-  readonly herd: MapHerdPresetId;
-  readonly herdPreset: MapHerdPresetSummary | null;
-  readonly naturalFoodBaseNet: number;
-  readonly naturalFoodCivNet: number | null;
-  readonly insideGoldCap: number | null;
-  readonly insideGoldWarnAt: number | null;
-  readonly insideStoneCap: number | null;
-  readonly insideStoneWarnAt: number | null;
-  readonly customPlannerLink: string;
-  readonly fcTemplateLink: string;
-  readonly boundaries: readonly string[];
-}
-
 export type BackForestCutTier = 'range_aoe' | 'castle_early_elephant' | 'point_fallback';
 
 export interface BackForestCutOption {
@@ -151,6 +133,5 @@ export interface MapArenaTacticsModel {
   readonly castleDrop: ArenaCastleDropCardModel;
   readonly wallBreach: ArenaWallBreachCardModel;
   readonly relicControl: ArenaRelicControlCardModel;
-  readonly insideBoom: ArenaInsideBoomCardModel;
   readonly backForestCut: ArenaBackForestCutCardModel;
 }

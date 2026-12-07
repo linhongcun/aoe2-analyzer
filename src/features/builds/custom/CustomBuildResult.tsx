@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import { getMapPhysicalModel } from '../../../data/mapModels';
-import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, clampStrategyAge } from '../../../domain/buildMapEnv';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
@@ -29,6 +29,7 @@ import { SaveBuildDialogBar } from './SaveBuildDialogBar';
 import type { SavedCustomBuild } from './savedBuildsStore';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
 
+const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
 const RES4 = ['food', 'wood', 'gold', 'stone'] as const;
 const RES_SHORT = { food: '食', wood: '木', gold: '金', stone: '石' } as const;
 const fmt = (t: number | null) => (t === null ? '不适用' : `约 ${mmss(t)}`);
@@ -38,7 +39,7 @@ const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
 export function CustomBuildResult({
   draft, result, baseline, recommendations, shareQuery, core, ctx, snapshotLookup, hasInvalidSplitInput,
   hasInvalidHarassment = false, hasInvalidHorizon = false, suppressAlert = false, renderSnapshotActions,
-  updateOverrides, resetOverrides, markSplitInvalid, setStep, onEdit, onLockToAb, onCompareBaseline, onBuildSaved,
+  updateOverrides, resetOverrides, markSplitInvalid, setStep, onEdit, onLockToAb, onCompareBaseline, onAddGoldRelocate, onRevealHarassment, onBuildSaved,
 }: {
   draft: CustomBuildDraft;
   result: CustomBuildPlanResult;
@@ -60,6 +61,8 @@ export function CustomBuildResult({
   onEdit: () => void;
   onLockToAb?: () => void;
   onCompareBaseline?: () => void;
+  onAddGoldRelocate?: () => void;
+  onRevealHarassment?: () => void;
   onBuildSaved: (item: SavedCustomBuild, meta: { overwritten: boolean; memoryFallback: boolean; total: number }) => void;
 }) {
   const timeline = result.timeline ?? null;
@@ -294,6 +297,24 @@ export function CustomBuildResult({
             noHouses={timeline.noHouses} noNeedZh="匈奴不需要" hint={null} hideHint={() => undefined} nodeLabel={nodeLabel} roam={roam} jump={jump}
             set={(key, value) => key === 'step' && setStep(value === null ? null : Number(value) - 1)} depletedSteps={depletedSteps}
           />
+          {mapModel && (
+            <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
+              <LazySandboxMapStrategySlot
+                model={mapModel}
+                core={core}
+                trees={ctx.trees}
+                civ={goal.civ}
+                tier={draft.tier}
+                herd={draft.herd}
+                planTargetAge={clampStrategyAge(draft.targetAge)}
+                suppressAlert={suppressAlert || result.status !== 'feasible'}
+                hasInvalidHarassment={hasInvalidHarassment}
+                harassmentEvents={draft.harassmentEvents}
+                onAddGoldRelocate={onAddGoldRelocate}
+                onRevealHarassment={onRevealHarassment}
+              />
+            </Suspense>
+          )}
           <p className="cbo-provenance ds-muted-xs">
             目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 含自然食物腐损与多人施工模型假设。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
           </p>

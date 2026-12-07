@@ -6,7 +6,8 @@ import { MAP_CATALOG } from '../data/mapCatalog';
 import { getMapPhysicalModel, MAP_MODELS } from '../data/mapModels';
 import type { BuildOrder } from './buildOrder';
 import type { SiteDistanceKey, SiteDistances } from './buildSimPhysics';
-import type { DistanceMetric, DistanceTier, EnclosedKind, MapPhysicalModel, MapZoneMineralSpec } from './mapModelTypes';
+import type { DistanceMetric, DistanceTier, EnclosedKind, MapHerdPresetId, MapPhysicalModel, MapZoneMineralSpec } from './mapModelTypes';
+import { hasMapHerdChoice } from './mapHerdPresets';
 
 export type BuildMapEnvKind = 'generic' | 'modeled' | 'unmodeled_known' | 'unknown';
 
@@ -235,6 +236,21 @@ export function extractMapGoldRelocateDistances(model: MapPhysicalModel | null, 
     thirdGoldIsOutsideWall,
     thirdSourceLabelZh,
   };
+}
+
+export function buildPureMapModelHref(mapId: string | null | undefined, tier?: DistanceTier, herd?: MapHerdPresetId): string {
+  const id = mapId?.trim();
+  if (!id) return '/maps';
+  const sp = new URLSearchParams({ map: id });
+  if (tier && tier !== 'typical') sp.set('seed', tier);
+  if (herd === 'cow' && hasMapHerdChoice(getMapPhysicalModel(id))) sp.set('herd', 'cow');
+  return `/maps?${sp.toString()}`;
+}
+
+export function clampStrategyAge(age: number): 2 | 3 | 4 {
+  if (age <= 2) return 2;
+  if (age >= 4) return 4;
+  return 3;
 }
 
 export function mapHasWater(mapId: string | null | undefined): boolean {

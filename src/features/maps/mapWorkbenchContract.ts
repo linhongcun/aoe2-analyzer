@@ -22,7 +22,6 @@ export interface MapPhysicalWorkbenchProps {
   readonly availableSizes?: readonly MapMatchSize[];
   readonly params: URLSearchParams;
   readonly onUpdateParams: (next: URLSearchParams) => void;
-  readonly reselectToken?: number;
   /** Maps.tsx 在清洗旧链后保留的物理降级提示；缺省时回退当前地址解析提示。 */
   readonly statusNotice?: string;
 }

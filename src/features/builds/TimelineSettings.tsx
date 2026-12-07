@@ -1,6 +1,8 @@
-import { BUILD_MAP_TIER_LABELS, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
+import { Link } from 'react-router-dom';
+import { BUILD_MAP_TIER_LABELS, buildPureMapModelHref, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import { WALK } from '../../domain/buildSim';
 import type { DistanceTier } from '../../domain/mapModelTypes';
+import { Icon } from '../../shared/ui/Icon';
 import type { TimelineQuery } from './useTimelineSettings';
 
 const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
@@ -34,14 +36,20 @@ export function TimelineMapControls({
           ))}
         </select>
       </label>
-      {showTier && (
-        <div className="tl-seg" role="radiogroup" aria-label="布局档位">
-          {TIERS.map((tier) => (
-            <button key={tier} type="button" role="radio" aria-checked={mapEnv.tier === tier} onClick={() => onSelectTier(tier)}>
-              {BUILD_MAP_TIER_LABELS[tier]}
-            </button>
-          ))}
-        </div>
+      {showTier && mapEnv.model && (
+        <>
+          <div className="tl-seg" role="radiogroup" aria-label="布局档位">
+            {TIERS.map((tier) => (
+              <button key={tier} type="button" role="radio" aria-checked={mapEnv.tier === tier} onClick={() => onSelectTier(tier)}>
+                {BUILD_MAP_TIER_LABELS[tier]}
+              </button>
+            ))}
+          </div>
+          <Link className="tl-map-model-link nw" data-testid="timeline-map-model-link" to={buildPureMapModelHref(mapEnv.mapId, mapEnv.tier)}>
+            <span>查看{mapEnv.model.name}物理模型</span>
+            <Icon name="arrow-right" />
+          </Link>
+        </>
       )}
     </div>
   );

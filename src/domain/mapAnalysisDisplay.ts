@@ -2,7 +2,7 @@
  * 地图物理分析纯领域展示筛选与三工具安全深链编码（issue 1868，下沉自 mapWorkbenchFormat.ts）。
  * 零 React / features 依赖，严格只引用 mapAnalysisTypes，避免 domain-upward 与循环依赖。
  */
-import type { Core } from '../data';
+import { civByEn, type Core } from '../data';
 import { encodeConstruction } from './construction';
 import type { BreachLedgerResult, DefenderWallCaveat, ForwardDropLedgerResult, RelicControlLedgerResult } from './mapAnalysisTypes';
 import { encodeRelicIncome } from './relicIncome';
@@ -47,7 +47,7 @@ export function dedupeDefenderCaveats(rows: readonly BreachLedgerResult[], build
 }
 
 export function buildSafeConstructionLink(result: ForwardDropLedgerResult): string | null {
-  if ((result.status !== 'ok' && result.status !== 'unknown_travel') || !result.constructionConfig) return null;
+  if ((result.status !== 'ok' && result.status !== 'unknown_travel') || !result.constructionConfig || !civByEn(result.constructionConfig.civ)) return null;
   return `/construction?${encodeConstruction(result.constructionConfig)}`;
 }
 
@@ -57,7 +57,7 @@ export function buildSafeSiegeLink(row: BreachLedgerResult | null): string | nul
 }
 
 export function buildSafeRelicLink(result: RelicControlLedgerResult | null): string | null {
-  if (!result || result.status === 'invalid') return null;
+  if (!result || result.status === 'invalid' || !result.relicIncomeConfig || !civByEn(result.relicIncomeConfig.civ)) return null;
   return `/relic-income?${encodeRelicIncome(result.relicIncomeConfig)}`;
 }
 

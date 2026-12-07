@@ -26,6 +26,7 @@ export function SandboxHarassmentPanel({
   mapGoldDefaults,
   compact = false,
   suppressAlert = false,
+  revealSignal,
   onChange,
   onInvalidChange,
 }: {
@@ -36,6 +37,8 @@ export function SandboxHarassmentPanel({
   mapGoldDefaults?: HarassmentMapGoldDefaults;
   compact?: boolean;
   suppressAlert?: boolean;
+  /** 外部请求展开并定位聚焦的递增信号；仅在渲染期派生展开态，绝不改写草稿或事件。 */
+  revealSignal?: number;
   onChange: (next: HarassmentEvent[]) => void;
   onInvalidChange?: (invalid: boolean) => void;
 }) {
@@ -50,6 +53,17 @@ export function SandboxHarassmentPanel({
   const [syncedKey, setSyncedKey] = useState(externalKey);
   const [rows, setRows] = useState<HarassmentEventDraftRow[]>(() => events.map((ev, i) => eventToDraftRow(ev, `init-${i}`)));
   const [open, setOpen] = useState(() => events.length > 0);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const [syncedReveal, setSyncedReveal] = useState(revealSignal ?? 0);
+  if (revealSignal !== undefined && revealSignal !== syncedReveal) {
+    setSyncedReveal(revealSignal);
+    if (!open) setOpen(true);
+  }
+  useEffect(() => {
+    if (!revealSignal) return;
+    toggleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toggleRef.current?.focus({ preventScroll: true });
+  }, [revealSignal]);
 
   if (externalKey !== syncedKey) {
     setSyncedKey(externalKey);
@@ -122,8 +136,13 @@ export function SandboxHarassmentPanel({
   const bodyId = `sbx-harass-body-${uid}`;
 
   return (
-    <section className={`ds-card ds-grid-2 sbx-harass-panel${compact ? ' is-compact' : ''}`} aria-label="外部骚扰情景配置" data-testid="sandbox-harassment-panel">
+    <section
+      className={`ds-card ds-grid-2 sbx-harass-panel${compact ? ' is-compact' : ''}`}
+      aria-label="外部骚扰情景配置"
+      data-testid="sandbox-harassment-panel"
+    >
       <button
+        ref={toggleRef}
         type="button"
         className="sbx-harass-toggle ds-subcard ds-row-wrap"
         aria-expanded={open}

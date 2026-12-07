@@ -387,3 +387,27 @@
   .sbx-env-fold { margin-top: var(--space-2); }
   .sbx-btn { white-space: normal; }
 }
+
+/* A/B 对照已建模地图回跳纯物理模型轻链（issue 1989） */
+.sbx-ab-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-link);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+  justify-self: start;
+}
+.sbx-ab-map-link:hover { text-decoration: underline; }
+.sbx-ab-map-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.sbx-ab-map-link .ic { width: 14px; height: 14px; flex: none; }
+.sbx-summary-item dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}

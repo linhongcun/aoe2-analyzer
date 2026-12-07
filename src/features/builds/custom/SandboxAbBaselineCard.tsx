@@ -1,9 +1,11 @@
 /** 沙盘 A/B 实验台第 2 层左卡：基线 A 锁定摘要、经典→自由推演一键升维、缺兵警示与来源切换（issue 1953）。 */
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { missingCoreUnits } from '../../../domain/buildFeasibility';
 import { summarizeHarassmentEvents } from '../../../domain/buildHarassment';
-import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
+import { buildPureMapModelHref, formatMapEnvLabel } from '../../../domain/buildMapEnv';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { Icon } from '../../../shared/ui/Icon';
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
@@ -47,12 +49,21 @@ export function SandboxAbBaselineCard({
   const evA = sideA.kind === 'preset' ? (sideA.harassmentEvents ?? []) : sideA.draft.harassmentEvents;
   const harassText = evA.length > 0 ? summarizeHarassmentEvents(evA) : '无骚扰（顺风基线）';
 
-  const rows: { label: string; value: string; isWide?: boolean }[] =
+  const rows: { label: string; value: string; action?: ReactNode; isWide?: boolean }[] =
     sideA.kind === 'preset'
       ? [
           { label: '预置场景', value: presetOrder?.name.zh ?? sideA.boId },
           { label: '文明', value: civZh(sideA.civ) },
-          { label: '地图环境', value: formatMapEnvLabel(sideA.mapId, sideA.tier) },
+          {
+            label: '地图环境',
+            value: formatMapEnvLabel(sideA.mapId, sideA.tier),
+            action: sideA.mapId ? (
+              <Link className="sbx-ab-map-link nw" data-testid="sbx-a-map-model-link" to={buildPureMapModelHref(sideA.mapId, sideA.tier)}>
+                <span>查看物理模型</span>
+                <Icon name="arrow-right" />
+              </Link>
+            ) : undefined,
+          },
           { label: '走路距离', value: `${sideA.dist} 格` },
           { label: '自动造房', value: sideA.civ === 'Huns' ? '匈奴不需要' : sideA.house ? '开' : '关' },
           { label: '外部骚扰情景', value: harassText, isWide: true },
@@ -65,6 +76,16 @@ export function SandboxAbBaselineCard({
               sideA.draft.mapId && supportsMapHerdChoice(sideA.draft.mapId)
                 ? `${formatMapEnvLabel(sideA.draft.mapId, sideA.draft.tier)} · ${sideA.draft.herd === 'cow' ? '7 牛' : '8 羊'}`
                 : formatMapEnvLabel(sideA.draft.mapId, sideA.draft.tier),
+            action: sideA.draft.mapId ? (
+              <Link
+                className="sbx-ab-map-link nw"
+                data-testid="sbx-a-map-model-link"
+                to={buildPureMapModelHref(sideA.draft.mapId, sideA.draft.tier, sideA.draft.herd)}
+              >
+                <span>查看物理模型</span>
+                <Icon name="arrow-right" />
+              </Link>
+            ) : undefined,
           },
           {
             label: '目标时代与观察终点',
@@ -110,7 +131,10 @@ export function SandboxAbBaselineCard({
         {rows.map((row) => (
           <div key={row.label} className={`sbx-summary-item${row.isWide ? ' is-wide' : ''}`}>
             <dt>{row.label}</dt>
-            <dd>{row.value}</dd>
+            <dd>
+              <span>{row.value}</span>
+              {row.action}
+            </dd>
           </div>
         ))}
       </dl>
@@ -129,7 +153,12 @@ export function SandboxAbBaselineCard({
         <div className="sbx-upgrade-box ds-grid-sm">
           {convertible ? (
             <>
-              <button type="button" className="sbx-btn is-primary sbx-full-btn ds-surface ds-row-sm" onClick={onConvertToCustom} data-testid="sbx-convert-custom">
+              <button
+                type="button"
+                className="sbx-btn is-primary sbx-full-btn ds-surface ds-row-sm"
+                onClick={onConvertToCustom}
+                data-testid="sbx-convert-custom"
+              >
                 <Icon name="filter" />
                 <span>转为自由推演基线（按目标重算）</span>
               </button>

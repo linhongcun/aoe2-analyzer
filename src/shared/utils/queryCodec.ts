@@ -7,7 +7,6 @@ export interface ParamReader {
 
 export const STRICT_INT_RE = /^-?\d+$/;
 export const STRICT_POS_INT_RE = /^[1-9]\d*$/;
-export const NON_NEG_INT_RE = /^\d+$/;
 
 export const asSearchParams = (input: string | URLSearchParams): URLSearchParams =>
   new URLSearchParams(typeof input === 'string' ? input : input.toString());
@@ -44,16 +43,6 @@ export function parseEnumParam<T extends string>(
 
 export function splitCsvTokens(raw: string | null | undefined): string[] {
   return raw ? raw.split(',').map((x) => x.trim()).filter(Boolean) : [];
-}
-
-export function parsePosIntCsv(raw: string | null | undefined): number[] {
-  if (!raw) return [];
-  const ids = new Set<number>();
-  for (const token of splitCsvTokens(raw)) {
-    const id = parsePosInt(token);
-    if (id !== null) ids.add(id);
-  }
-  return [...ids].sort((a, b) => a - b);
 }
 
 export function pushUnique(list: string[], msg: string): void {

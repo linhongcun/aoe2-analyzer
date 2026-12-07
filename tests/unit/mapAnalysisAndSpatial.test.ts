@@ -21,7 +21,6 @@ import {
   calculateForwardDropLedger,
   calculateRelicControlLedger,
   calculateScoutWallReachTime,
-  calculateSpatialRouteTravelTime,
   calculateTravelTime,
   createMapAnalysisContext,
   dedupeDefenderCaveats,
@@ -295,10 +294,8 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
     const routes4v4 = getSpatialRoutes(arena4v4, { role: 'pocket' });
     expect(routes4v4.length).toBeGreaterThan(0);
     const route = getSpatialRoute(arena4v4, routes4v4[0]!.routeId, 'pocket')!;
-    const spTravel = calculateSpatialRouteTravelTime(ctx, arena4v4, { role: 'pocket', routeId: route.routeId, unitId: 38, civ: 'Franks', age: 3 });
     const directTravel = calculateTravelTime(ctx, { mode: 'one_way', outbound: { unitId: 38, civ: 'Franks', age: 3, distance: route.metric } });
-    expect(spTravel.travel?.status).toBe('known');
-    expect(spTravel.travel?.gameSeconds).toEqual(directTravel.gameSeconds);
+    expect(directTravel.status).toBe('known');
 
     for (const [sz, count] of [
       ['1v1', 2],

@@ -1,11 +1,12 @@
 /** 沙盘 A/B 实验台第 2 层右卡：对照组 B 同屏快捷变体调节区（复用 CivPicker / AgePicker / UnitOptionPicker，issue 1953）。 */
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { getMapPhysicalModel, MAP_MODELS } from '../../../data/mapModels';
 import { missingCoreUnits } from '../../../domain/buildFeasibility';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
-import { BUILD_MAP_TIER_LABELS, extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, buildPureMapModelHref, extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
@@ -189,6 +190,12 @@ export function SandboxAbControlsB({
                 </button>
               ))}
             </div>
+          )}
+          {curMapModel && (
+            <Link className="sbx-ab-map-link nw" data-testid="sbx-b-map-model-link" to={buildPureMapModelHref(curMapModel.mapId, curTier, customDraft?.herd)}>
+              <span>查看{curMapModel.name}物理模型</span>
+              <Icon name="arrow-right" />
+            </Link>
           )}
         </div>
 

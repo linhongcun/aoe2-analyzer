@@ -366,7 +366,6 @@ export default function Maps() {
                       params={params}
                       onUpdateParams={handleWorkbenchParams}
                       statusNotice={activeStatusNotice}
-                      reselectToken={reselectToken}
                     />
                   </Suspense>
                 )}

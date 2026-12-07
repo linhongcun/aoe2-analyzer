@@ -137,6 +137,7 @@ export function resolveStartingScoutUnitId(civ: string, core: Pick<Core, 'unitBy
   if (overrideScoutId !== undefined) {
     return core.unitById[overrideScoutId] ? overrideScoutId : null;
   }
+  if (civ === 'Generic' || civ === '') return core.unitById[448] ? 448 : null;
   if (!civByEn(civ)) return null;
   for (const id of STARTING_SCOUT_PRIORITY_IDS) {
     if (core.unitById[id]?.civs.includes(civ)) return id;
@@ -147,6 +148,11 @@ export function resolveStartingScoutUnitId(civ: string, core: Pick<Core, 'unitBy
 /** 按 availableUnitAge <= age 解析护送单位：age >= 3 走 [546, 753, 2552, 448]，age <= 2 走 [1755, 751, 2550, 448]。 */
 export function resolveRelicEscortUnit(civ: string, age: 1 | 2 | 3 | 4, core: Pick<Core, 'unitById'>, trees: Trees): ResolvedRelicEscortUnit {
   const civInfo = civByEn(civ);
+  if (civ === 'Generic' || civ === '') {
+    if (age >= 3 && core.unitById[546]) return { unitId: 546, isFallback: false, note: null };
+    if (age === 2 && core.unitById[448]) return { unitId: 448, isFallback: true, note: '封建时代轻骑兵尚未解锁，按斥候骑兵探路护送。' };
+    return { unitId: null, isFallback: false, note: '当前时代暂无可训练的圣物护送单位。' };
+  }
   if (!civInfo) return { unitId: null, isFallback: false, note: '文明无效，无法解析圣物护送单位。' };
   const candidates = age >= 3 ? RELIC_ESCORT_CASTLE_IDS : RELIC_ESCORT_EARLY_IDS;
   for (const uid of candidates) {
@@ -177,8 +183,9 @@ export function resolveMapBarrierPermissions(
   const wallId = model.startingAssets.presetWallBuildingId;
   const gateId = model.startingAssets.presetGateBuildingId;
   // 117 石墙与 487 城门不在 trees.json 顶层建筑块中，沿用 construction.ts / validateGoal.ts 同一口径核对 building.civs
-  const canBuildAdditionalWall = wallId !== null && Boolean(ctx.core.buildingById[wallId]?.civs.includes(civ));
-  const canBuildAdditionalGate = gateId !== null && Boolean(ctx.core.buildingById[gateId]?.civs.includes(civ));
+  const isGeneric = civ === 'Generic' || civ === '';
+  const canBuildAdditionalWall = wallId !== null && Boolean(isGeneric ? ctx.core.buildingById[wallId] : ctx.core.buildingById[wallId]?.civs.includes(civ));
+  const canBuildAdditionalGate = gateId !== null && Boolean(isGeneric ? ctx.core.buildingById[gateId] : ctx.core.buildingById[gateId]?.civs.includes(civ));
   const hasPresetGap =
     (model.startingAssets.initialPresetWall && !canBuildAdditionalWall) || (model.startingAssets.initialPresetGate && !canBuildAdditionalGate);
   return {

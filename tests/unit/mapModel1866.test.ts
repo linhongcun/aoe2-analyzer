@@ -143,6 +143,8 @@ describe('Issue 1866 算例 A：56 文明壁垒权限、开局斥候全量对账
     expect(resolveStartingScoutUnitId('Mayans', CORE)).toBe(751);
     expect(resolveStartingScoutUnitId('Franks', CORE)).toBe(448);
     expect(resolveStartingScoutUnitId('Franks', CORE, 751)).toBe(751);
+    expect(resolveStartingScoutUnitId('Generic', CORE)).toBe(448);
+    expect(resolveStartingScoutUnitId('', CORE)).toBe(448);
     expect(resolveStartingScoutUnitId('UnknownCiv', CORE)).toBeNull();
   });
 
@@ -179,6 +181,14 @@ describe('Issue 1866 算例 A：56 文明壁垒权限、开局斥候全量对账
       }
     }
     expect(darkAvailable.sort()).toEqual(['Incas', 'Mapuche', 'Muisca', 'Tupi']);
+
+    // Generic 通用文明护送：城堡+ 546、封建 448 回退、黑暗 null；屏障权限允许补石墙围圣物
+    expect(resolveRelicEscortUnit('Generic', 3, CORE, trees)).toEqual({ unitId: 546, isFallback: false, note: null });
+    expect(resolveRelicEscortUnit('Generic', 2, CORE, trees)).toMatchObject({ unitId: 448, isFallback: true });
+    expect(resolveRelicEscortUnit('Generic', 1, CORE, trees)).toMatchObject({ unitId: null, isFallback: false });
+    const genericBarriers = resolveMapBarrierPermissions(arena, 'Generic', { core: CORE, trees });
+    expect(genericBarriers.canWallRelicsWithStone).toBe(true);
+    expect(genericBarriers.presetVsBuildCaveat).toBeNull();
   });
 
   it('resolveMapStartingAssets 与 getBuildingFootprint 返回准确开局差异与建筑占地', async () => {
