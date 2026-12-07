@@ -8,8 +8,8 @@ interface ResourceState<T> {
   error: boolean;
   generation: number;
 }
-function useResource<T>(cached: T | null, load: () => Promise<T>) {
-  const [state, setState] = useState<ResourceState<T>>(() => ({ data: cached, pending: !cached, error: false, generation: 0 }));
+export function useLazyResource<T>(cached: T | null, load: () => Promise<T>, enabled = true) {
+  const [state, setState] = useState<ResourceState<T>>(() => ({ data: cached, pending: enabled && !cached, error: false, generation: 0 }));
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
   const mounted = useRef(false);
@@ -21,7 +21,7 @@ function useResource<T>(cached: T | null, load: () => Promise<T>) {
     };
   }, []);
   useEffect(() => {
-    if (state.data) return;
+    if (!enabled || state.data) return;
     let live = true;
     const ticket = ++generation.current;
     setState((current) => (current.data ? current : { data: null, pending: true, error: false, generation: ticket }));
@@ -54,7 +54,7 @@ function useResource<T>(cached: T | null, load: () => Promise<T>) {
     return () => {
       live = false;
     };
-  }, [load, attempt, state.data]);
+  }, [enabled, load, attempt, state.data]);
   const retry = useCallback(() => {
     if (!mounted.current || state.data || state.pending || generation.current !== state.generation) return;
     generation.current++;
@@ -66,8 +66,8 @@ function useResource<T>(cached: T | null, load: () => Promise<T>) {
 
 /** Three opted-in consumers preserve successful resources while retrying failures. */
 export function useCoreTrees() {
-  const core = useResource(coreCache, loadCore);
-  const trees = useResource(treesCache, loadTrees);
+  const core = useLazyResource(coreCache, loadCore);
+  const trees = useLazyResource(treesCache, loadTrees);
   const retry = useCallback(() => {
     core.retry();
     trees.retry();

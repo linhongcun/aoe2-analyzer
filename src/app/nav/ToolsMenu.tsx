@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { moveRovingFocus } from '../../shared/ui/focusTrap';
 import { Icon } from '../../shared/ui/Icon';
 import { NavItem } from './NavItem';
 import { PRIMARY_NAV_KEYS, QUICK_TOOL_KEYS, TOOL_GROUPS, navPlacement, splitGroupSubgroups } from '../../shared/nav/sections';
@@ -36,17 +37,7 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
     return () => document.removeEventListener('pointerdown', down);
   }, [drawerOpen, open]);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const items = visibleItems();
-    if (!items.length) return;
-    const index = items.indexOf(document.activeElement as HTMLElement);
-    let next: number;
-    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
-    else if (event.key === 'ArrowUp') next = (index + items.length - 1) % items.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = items.length - 1;
-    else return;
-    event.preventDefault();
-    items[next]?.focus();
+    moveRovingFocus(event, visibleItems());
   };
   if (drawerOpen) {
     return (

@@ -1,12 +1,12 @@
 /** issue 1795：满科数据视图编排；核心目录与领域引擎全部按需加载。 */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
-import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
-import { Icon } from '../../../shared/ui/Icon';
+import { useCallback, useMemo, useState } from 'react';
 import type { DominanceCategoryFilter, DominanceMetricFilter, RangeCategoryFilter } from '../../../domain/dashboardCeilings';
 import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
-import CeilingsRangeSection from './CeilingsRangeSection';
+import { Icon } from '../../../shared/ui/Icon';
+import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
+import { scrollToDashboardSection } from '../components/DashboardPrimitives';
 import CeilingsDominanceSection, { dominanceMetricColsForCategory } from './CeilingsDominanceSection';
+import CeilingsRangeSection from './CeilingsRangeSection';
 import './ceilings.css';
 
 type CeilingsEngineModule = typeof import('../../../domain/dashboardCeilings');
@@ -15,109 +15,20 @@ let enginePromise: Promise<CeilingsEngineModule> | null = null;
 
 function loadCeilingsEngine(): Promise<CeilingsEngineModule> {
   if (engineCache) return Promise.resolve(engineCache);
-  enginePromise ??= import('../../../domain/dashboardCeilings').then((mod) => {
-    engineCache = mod;
-    return mod;
-  });
+  enginePromise ??= import('../../../domain/dashboardCeilings')
+    .then((mod) => (engineCache = mod))
+    .catch((err: unknown) => {
+      enginePromise = null;
+      throw err;
+    });
   return enginePromise;
 }
 
-interface ResourceState<T> {
-  data: T | null;
-  pending: boolean;
-  error: boolean;
-  generation: number;
-}
-
-function useEngineResource() {
-  const [state, setState] = useState<ResourceState<CeilingsEngineModule>>(() => ({ data: engineCache, pending: !engineCache, error: false, generation: 0 }));
-  const [attempt, setAttempt] = useState(0);
-  const generation = useRef(0);
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  useEffect(() => {
-    if (state.data) return;
-    let live = true;
-    const ticket = ++generation.current;
-    setState((current) => (current.data ? current : { data: null, pending: true, error: false, generation: ticket }));
-    void loadCeilingsEngine().then(
-      (data) => {
-        if (live && generation.current === ticket)
-          setState((current) =>
-            live && generation.current === ticket && current.generation === ticket && !current.data
-              ? { data, pending: false, error: false, generation: ticket }
-              : current,
-          );
-      },
-      (error: unknown) => {
-        enginePromise = null;
-        handleDynamicImportError(
-          error,
-          () => {
-            if (live && generation.current === ticket)
-              setState((current) =>
-                live && generation.current === ticket && current.generation === ticket && !current.data
-                  ? { data: null, pending: false, error: true, generation: ticket }
-                  : current,
-              );
-          },
-          { manual: attempt > 0, shouldProceed: () => live && generation.current === ticket },
-        );
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [attempt, state.data]);
-  const retry = useCallback(() => {
-    if (!mounted.current || state.data || state.pending || generation.current !== state.generation) return;
-    generation.current++;
-    setState((current) => (current.data ? current : { ...current, pending: true, error: false }));
-    setAttempt((current) => current + 1);
-  }, [state.data, state.pending, state.generation]);
-  return { data: state.data, pending: state.pending, error: state.error, retry };
-}
-
-function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function CeilingsLoading() {
-  return (
-    <div className="dash-skeleton ceil-skeleton" role="status" aria-live="polite" aria-busy="true">
-      <span className="dash-skeleton-bar" />
-      <span className="dash-skeleton-bar short" />
-      <p>正在加载「满科之最」数据…</p>
-    </div>
-  );
-}
-
-function CeilingsError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="dash-error ceil-error" role="alert">
-      <div className="dash-error-copy">
-        <h3>
-          <Icon name="triangle-alert" /> 数据加载失败
-        </h3>
-        <p>核心目录或科技树数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
-      </div>
-      <div className="dash-error-actions">
-        <button type="button" className="btn btn-primary" onClick={onRetry}>
-          <Icon name="rotate-ccw" /> 重新加载
-        </button>
-      </div>
-    </div>
-  );
-}
+const AGE_LABEL: Record<CeilingsAge, string> = { 4: '帝王时代', 3: '城堡时代', 2: '封建时代' };
 
 export default function CeilingsView() {
   const coreTrees = useCoreTrees();
-  const engineRes = useEngineResource();
+  const engineRes = useLazyResource(engineCache, loadCeilingsEngine);
   const [rangeAge, setRangeAge] = useState<CeilingsAge>(4);
   const [rangeCategory, setRangeCategory] = useState<RangeCategoryFilter>('all');
   const [rangeShowLower, setRangeShowLower] = useState(false);
@@ -144,14 +55,10 @@ export default function CeilingsView() {
         : null,
     [engine, dominanceDataset, dominanceCategory, metricCol, selectedCiv, dominanceShowLower],
   );
-  const cachedRangeCounts = useMemo(() => {
-    if (!engine || !pool || !range) return {};
-    return {
-      4: engine.getCachedRangeCount(pool, 4),
-      3: engine.getCachedRangeCount(pool, 3),
-      2: engine.getCachedRangeCount(pool, 2),
-    };
-  }, [engine, pool, range]);
+  const cachedRangeCounts = useMemo(
+    () => (engine && pool && range ? { 4: engine.getCachedRangeCount(pool, 4), 3: engine.getCachedRangeCount(pool, 3), 2: engine.getCachedRangeCount(pool, 2) } : {}),
+    [engine, pool, range],
+  );
 
   const changeDominanceCategory = useCallback((next: DominanceCategoryFilter) => {
     setDominanceCategory(next);
@@ -161,21 +68,45 @@ export default function CeilingsView() {
     setMetricCol('all');
     setSelectedCiv(null);
   }, []);
-  const retry = () => {
-    coreTrees.retry();
-    engineRes.retry();
-  };
 
-  const pending = coreTrees.core.pending || coreTrees.trees.pending || engineRes.pending;
-  const error = coreTrees.core.error || coreTrees.trees.error || engineRes.error;
-  if (error) return <CeilingsError onRetry={retry} />;
-  if (pending || !range || !dominance) return <CeilingsLoading />;
-
+  if (coreTrees.core.error || coreTrees.trees.error || engineRes.error) {
+    return (
+      <div className="dash-error ceil-error" role="alert">
+        <div className="dash-error-copy">
+          <h3>
+            <Icon name="triangle-alert" /> 数据加载失败
+          </h3>
+          <p>核心目录或科技树数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
+        </div>
+        <div className="dash-error-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              coreTrees.retry();
+              engineRes.retry();
+            }}
+          >
+            <Icon name="rotate-ccw" /> 重新加载
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (coreTrees.core.pending || coreTrees.trees.pending || engineRes.pending || !range || !dominance) {
+    return (
+      <div className="dash-skeleton ceil-skeleton" role="status" aria-live="polite" aria-busy="true">
+        <span className="dash-skeleton-bar" />
+        <span className="dash-skeleton-bar short" />
+        <p>正在加载「满科之最」数据…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="ceil-view">
       <div className="ceil-anchor-grid ds-grid-2" aria-label="满科专题速览">
-        <button type="button" className="ceil-anchor-card ds-panel ds-row" onClick={() => jumpTo('thresholds-range')}>
+        <button type="button" className="ceil-anchor-card ds-panel ds-row" onClick={() => scrollToDashboardSection('thresholds-range')}>
           <span className="ceil-anchor-index num nw">01</span>
           <span className="ceil-anchor-copy ds-flex-1">
             <strong>谁射程最远</strong>
@@ -185,7 +116,7 @@ export default function CeilingsView() {
           </span>
           <Icon name="arrow-right" />
         </button>
-        <button type="button" className="ceil-anchor-card ds-panel ds-row" onClick={() => jumpTo('thresholds-dominance')}>
+        <button type="button" className="ceil-anchor-card ds-panel ds-row" onClick={() => scrollToDashboardSection('thresholds-dominance')}>
           <span className="ceil-anchor-index num nw">02</span>
           <span className="ceil-anchor-copy ds-flex-1">
             <strong>各兵种满科第一</strong>
@@ -225,5 +156,3 @@ export default function CeilingsView() {
     </div>
   );
 }
-
-const AGE_LABEL: Record<CeilingsAge, string> = { 4: '帝王时代', 3: '城堡时代', 2: '封建时代' };

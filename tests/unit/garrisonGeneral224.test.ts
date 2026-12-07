@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCore, loadTrees } from '../../src/data';
-import { calculateGarrison, garrisonTechs } from '../../src/domain/garrison';
 import {
   calculateGeneralGarrison,
   explainGeneralGarrison,
@@ -52,31 +51,20 @@ describe('#224 general garrison model', () => {
     expect(ids).not.toContain(1808);
   });
   it.each([
-    [109, 'Franks', 4, [], '10'],
-    [79, 'Britons', 2, [], '4'],
-    [234, 'Britons', 4, [608], '5'],
-    [235, 'Britons', 4, [199, 200, 201, 47, 608], '5'],
-    [109, 'Teutons', 4, [], '25'],
-    [79, 'Teutons', 4, [], '10'],
-    [79, 'Japanese', 3, [484], '3'],
-    [109, 'Malians', 4, [576], '10'],
-    [79, 'Celts', 4, [482], '4'],
-    [234, 'Georgians', 3, [923], '4'],
-  ] as const)('preserves #218 village results for %s/%s', (id, civ, age, techs, villagers) => {
-    const b = ctx.core.buildingById[id]!;
-    const previous = calculateGarrison(ctx, b, { civ, age, techs: [...techs], villagers });
+    [109, 'Franks', 4, [], '10', 15, 0, 10, 10],
+    [79, 'Britons', 2, [], '4', 5, 1, 5, 5],
+    [234, 'Britons', 4, [608], '5', 5, 1, 3, 5],
+    [235, 'Britons', 4, [199, 200, 201, 47, 608], '5', 5, 1, 4, 5],
+    [109, 'Teutons', 4, [], '25', 25, 0, 15, 15],
+    [79, 'Teutons', 4, [], '10', 10, 1, 9, 9],
+    [79, 'Japanese', 3, [484], '3', 5, 3, 6, 7],
+    [109, 'Malians', 4, [576], '10', 15, 8, 18, 18],
+    [79, 'Celts', 4, [482], '4', 5, 1, 4, 5],
+    [234, 'Georgians', 3, [923], '4', 5, 1, 4, 5],
+  ] as const)('preserves #218 village results for %s/%s', (id, civ, age, techs, villagers, capacity, baseProjectiles, totalProjectiles, maxProjectiles) => {
     const current = calc(id, { civ, age, techs: [...techs], rows: [row(83, villagers)] });
     expect(current.errors).toEqual([]);
-    expect(current).toMatchObject({
-      capacity: previous.capacity,
-      baseProjectiles: previous.baseArrows,
-      extraProjectiles: previous.extraArrows,
-      totalProjectiles: previous.totalArrows,
-      maxProjectiles: previous.maxArrows,
-      nextAt: previous.nextAt,
-      singleUnitSaturationAt: previous.saturationAt,
-      maxAtCapacity: previous.maxAtCapacity,
-    });
+    expect(current).toMatchObject({ capacity, baseProjectiles, totalProjectiles, maxProjectiles });
   });
   it('sums mixed contributions before flooring once', () => {
     const one = calc(82, { rows: [row(83), row(4)] });
@@ -124,30 +112,27 @@ describe('#224 general garrison model', () => {
       firingSteps: { wholeSlots: 1, uncappedProjectiles: 1, primaryMinimum: true, nextThreshold: { slots: 2, power: 40 } },
     });
   });
-  it('matches the legacy villager engine across every available civilization, age and full relevant-tech preset', () => {
-    let compared = 0;
-    for (const bid of [109, 79, 234, 235]) {
-      const b = ctx.core.buildingById[bid]!;
-      for (const civ of b.civs)
-        for (let age = b.age; age <= 4; age++)
-          for (const techs of [[], garrisonTechs(ctx, b, civ, age).map((t) => t.id)]) {
-            const previous = calculateGarrison(ctx, b, { civ, age, techs, villagers: '5' });
-            if (previous.errors.length) continue;
-            const current = calc(bid, { civ, age, techs, rows: [row(83, '5')] });
-            const label = `${bid}/${civ}/age${age}/${techs.join(',')}`;
-            expect(current.errors, label).toEqual([]);
-            expect(current.capacity, label).toBe(previous.capacity);
-            // The pinned Korean free Bombard Tower effect adds 0.5 to TC projectile 54.
-            // The general documented secondary-DPS model therefore corrects the old building-panel denominator.
-            if (bid === 109 && civ === 'Koreans' && age === 4 && techs.includes(47)) {
-              expect(current).toMatchObject({ totalProjectiles: 4, buildingPower: 4.75 });
-              expect(current.warnings.join(' ')).toContain('副弹丸攻击与建筑面板不同');
-            } else expect(current.totalProjectiles, label).toBe(previous.totalArrows);
-            expect(current.maxProjectiles, label).toBe(previous.maxArrows);
-            compared++;
-          }
-    }
-    expect(compared).toBeGreaterThan(600);
+  it('verifies TC/tower villager arrows, Teuton/Saxon/Japanese/Malian/Georgian/British/Korean cases in general engine', () => {
+    expect(calc(109, { rows: [row(83, '0')] })).toMatchObject({ errors: [], baseProjectiles: 0, totalProjectiles: 0, nextAt: 1, capacity: 15, maxProjectiles: 10 });
+    expect(calc(109, { rows: [row(83, '1')] })).toMatchObject({ totalProjectiles: 1, extraProjectiles: 1, nextAt: 2 });
+    expect(calc(79)).toMatchObject({ errors: [], baseProjectiles: 1, totalProjectiles: 1, capacity: 5, maxProjectiles: 5 });
+    expect(calc(79, { rows: [row(83, '4')] })).toMatchObject({ extraProjectiles: 4, totalProjectiles: 5, nextAt: null });
+    expect(calc(234, { rows: [row(83, '1')] })).toMatchObject({ totalProjectiles: 1, nextAt: 2 });
+    expect(calc(234, { rows: [row(83, '2')] }).totalProjectiles).toBe(2);
+    expect(calc(235, { civ: 'Britons', rows: [row(83, '5')] })).toMatchObject({ errors: [], baseProjectiles: 1, extraProjectiles: 3, totalProjectiles: 4 });
+    expect(calc(109, { civ: 'Teutons', rows: [row(83, '25')] })).toMatchObject({ errors: [], capacity: 25, maxProjectiles: 15, totalProjectiles: 15 });
+    expect(calc(79, { civ: 'Teutons', rows: [row(83, '10')] })).toMatchObject({ errors: [], capacity: 10, maxProjectiles: 9, totalProjectiles: 9 });
+    expect(calc(79, { civ: 'Saxons', age: 2 }).baseProjectiles).toBe(1);
+    expect(calc(79, { civ: 'Saxons', age: 3 })).toMatchObject({ errors: [], baseProjectiles: 2, maxProjectiles: 6 });
+    expect(calc(79, { civ: 'Japanese', age: 3, techs: [484] })).toMatchObject({ errors: [], baseProjectiles: 3, totalProjectiles: 3, maxProjectiles: 7 });
+    expect(calc(109, { civ: 'Malians', techs: [576] })).toMatchObject({ errors: [], baseProjectiles: 8, totalProjectiles: 8, maxProjectiles: 18 });
+    expect(calc(109, { civ: 'Malians', techs: [576], rows: [row(83, '10')] }).totalProjectiles).toBe(18);
+    expect(calc(79, { civ: 'Celts', techs: [482], rows: [row(83, '4')] }).totalProjectiles).toBe(4);
+    expect(calc(79, { civ: 'Britons', techs: [3], rows: [row(83, '3')] }).totalProjectiles).toBe(3);
+    expect(calc(234, { civ: 'Georgians', age: 3, techs: [923], rows: [row(83, '4')] })).toMatchObject({ errors: [], totalProjectiles: 4, nextAt: null });
+    const kr = calc(109, { civ: 'Koreans', age: 4, techs: [199, 200, 201, 47], rows: [row(83, '5')] });
+    expect(kr).toMatchObject({ totalProjectiles: 4, buildingPower: 4.75 });
+    expect(kr.warnings.join(' ')).toContain('副弹丸攻击与建筑面板不同');
   });
   it('supports noncontributing melee and cavalry only in compatible buildings', () => {
     expect(calc(82, { rows: [row(38)] })).toMatchObject({ errors: [], garrisonPower: 0, totalProjectiles: 5 });

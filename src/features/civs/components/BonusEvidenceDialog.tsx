@@ -5,6 +5,7 @@ import { saveBonusDialogRecoveryIntent } from '../../../domain/chunkRecovery';
 import type { CivBonusEnt } from '../../../domain/civBonus';
 import type { Civ } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
+import { trapFocusTab } from '../../../shared/ui/focusTrap';
 import { getSafeSessionStorage, handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { CivBonusText } from './civBonusText';
 import { createEvidenceLoader } from './evidenceLoader';
@@ -119,11 +120,6 @@ export function BonusEvidenceDialog({
     };
   }, [b.id, identityChanged, location.key, onDismiss, open, originScrollY]);
 
-  const focusables = (dialog: HTMLDialogElement) =>
-    Array.from(dialog.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')).filter(
-      (element) => element.getAttribute('aria-hidden') !== 'true' && element.getClientRects().length > 0,
-    );
-
   return (
     <dialog
       ref={dialogRef}
@@ -146,20 +142,10 @@ export function BonusEvidenceDialog({
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Tab' || !dialogRef.current) return;
-        const items = focusables(dialogRef.current);
-        if (!items.length) {
+        const selector = 'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+        if (!trapFocusTab(event, dialogRef.current, selector)) {
           event.preventDefault();
           titleRef.current?.focus({ preventScroll: true });
-          return;
-        }
-        const first = items[0]!;
-        const last = items[items.length - 1]!;
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === titleRef.current)) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
         }
       }}
     >

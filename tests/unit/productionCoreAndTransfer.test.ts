@@ -10,7 +10,6 @@ import ecoRaw from '../../data/game/eco.json';
 import garrisonGeneralRaw from '../../data/game/garrison_general.json';
 import { civs, loadCore, loadTrees } from '../../src/data';
 import { CORE } from '../../src/data/core';
-import { AUDITED_ECO_UNIT_IDS, TEACHING_COMPATIBILITY_188329 } from '../../src/data/teachingCompatibility188329';
 import { emptyArmyCost, encodeArmyCost } from '../../src/domain/armyCostConfig';
 import { priceAge } from '../../src/domain/costDiscount';
 import { DAT } from '../../src/domain/datEffects';
@@ -137,7 +136,6 @@ describe('Production core math, civ bonuses, fail-closed tech filters & localiza
     }
     const rt = plan({ civ: 'Huns', age: 4, techs: [315, 483], walk: 5, rows: [{ unit: 886, building: 101, count: '3' }] });
     expect(decodeProduction('?' + encodeProduction(rt))).toEqual({ config: rt, errors: [] });
-    expect([AUDITED_ECO_UNIT_IDS.length > 0, Object.keys(TEACHING_COMPATIBILITY_188329).length > 0]).toEqual([true, true]);
   });
 });
 

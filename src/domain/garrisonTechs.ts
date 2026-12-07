@@ -1,5 +1,6 @@
 /** Technology eligibility shared by construction and garrison previews. */
 import raw from '../../data/game/garrison_techs.json';
+import { deepFreeze } from '../shared/utils/deepFreeze';
 import type { Core } from '../data';
 import type { Building, Trees } from './types';
 import { civStatus } from './civStatus';
@@ -22,14 +23,6 @@ interface Config {
   techs: number[];
   rows: { unitId: number }[];
 }
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
-  }
-  return value;
-}
-
 export const GARRISON_TECH_DATA: GarrisonTechData = deepFreeze(raw as GarrisonTechData);
 export const GARRISON_NUMERIC_EFFECT_TECH_IDS: ReadonlySet<number> = new Set(GARRISON_TECH_DATA.numericEffectTechs ?? []);
 const DEFAULT_SHAPE_UPGRADES: ReadonlySet<number> = new Set(Object.values(GARRISON_TECH_DATA.unitUpgradeTechs ?? {}).flat());

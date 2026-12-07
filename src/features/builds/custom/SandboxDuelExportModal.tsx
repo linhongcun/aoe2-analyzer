@@ -9,6 +9,7 @@ import type { BuildTimeline } from '../../../domain/buildSim';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import type { SandboxSnapshotLookup } from '../../../domain/sandboxSnapshot';
 import type { Trees } from '../../../domain/types';
+import { DEFAULT_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
 import { Icon } from '../../../shared/ui/Icon';
 import { SandboxDuelOmissionsCard } from './SandboxDuelOmissionsCard';
 import { SandboxDuelOpponentCard } from './SandboxDuelOpponentCard';
@@ -35,15 +36,6 @@ export interface SandboxDuelExportModalProps {
   readonly onClose: (restoreFocus: boolean) => void;
 }
 
-function visibleFocusables(container: HTMLElement | null): HTMLElement[] {
-  if (!container) return [];
-  return [
-    ...container.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
-}
-
 function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'open'>) {
   const { mode, core, trees, labelA, labelB, onClose } = props;
   const navigate = useNavigate();
@@ -67,14 +59,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
         onClose(true);
         return;
       }
-      if (e.key === 'Tab' && !hasNestedPicker()) {
-        const items = visibleFocusables(dialogRef.current);
-        if (!items.length) return;
-        const idx = items.indexOf(document.activeElement as HTMLElement);
-        const next = e.shiftKey ? (idx <= 0 ? items.length - 1 : idx - 1) : idx === items.length - 1 ? 0 : idx + 1;
-        e.preventDefault();
-        items[next]!.focus();
-      }
+      if (e.key === 'Tab' && !hasNestedPicker()) trapFocusTab(e, dialogRef.current, DEFAULT_FOCUSABLE_SELECTOR);
     };
     window.addEventListener('keydown', onCaptureKeyDown, true);
     window.addEventListener('keydown', onKeyDown);

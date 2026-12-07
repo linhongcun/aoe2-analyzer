@@ -14,44 +14,32 @@ import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
 import { Icon } from '../../../shared/ui/Icon';
 import { ListHead } from '../../../shared/ui/layout';
-import { NumWrappedText, Steps } from '../../../shared/ui/widgets';
+import { NumWrappedText, SplitNumText, Steps } from '../../../shared/ui/widgets';
 import { compareLocationIsCurrent } from '../compareLocation';
 import { CompareEvaluation } from './CompareEvaluation';
 import './compare.css';
 import '../../../shared/ui/contextLinks.css';
 
 export const COMPARE_LEDE = '选定两个文明，对照资料与开局，查看陆战 7 维与海战 6 维客观评估。';
-
 const DATA_NOTE = '以下四项是文明机制资料，不由能力指数推导。';
 const OPENINGS_NOTE = '以下开局由维护者整理，仅作可选打法示例，不是官方推荐，也不由能力指数推导。请按地图、对手和当前局势调整。';
-
-const ROWS: [string, 'uu' | 'ct' | 'it' | 'tb'][] = [
-  ['特色兵种', 'uu'],
-  ['城堡科技', 'ct'],
-  ['帝王科技', 'it'],
-  ['团队加成', 'tb'],
-];
-const cell = (c: Civ, k: (typeof ROWS)[number][1]) => c[k];
+const ROWS: [string, 'uu' | 'ct' | 'it' | 'tb'][] = [['特色兵种', 'uu'], ['城堡科技', 'ct'], ['帝王科技', 'it'], ['团队加成', 'tb']];
 const civTypeLabel = (c: Civ) => c.ty.map((t) => TYPE_ZH[t]).join(' · ');
 const comparePage = PAGES.find((item) => item.key === 'compare');
-const COMPARE_SECTIONS = {
-  facts: { scrollId: 'compare-facts', focusId: 'compare-facts-title' },
-  eval: { scrollId: 'compare-eval', focusId: 'compare-eval-title' },
-} as const;
+const COMPARE_SECTIONS = { facts: { scrollId: 'compare-facts', focusId: 'compare-facts-title' }, eval: { scrollId: 'compare-eval', focusId: 'compare-eval-title' } } as const;
 type CompareSectionKey = keyof typeof COMPARE_SECTIONS;
 const compareHashKey = (hash: string): CompareSectionKey | null => (hash === '#compare-facts' ? 'facts' : hash === '#compare-eval' ? 'eval' : null);
-const compareScrollBehavior = () =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
 function scrollToCompareSection(key: CompareSectionKey) {
-  const ids = COMPARE_SECTIONS[key];
-  const target = document.getElementById(ids.scrollId);
+  const { scrollId, focusId } = COMPARE_SECTIONS[key];
+  const target = document.getElementById(scrollId);
   if (!target) return false;
-  target.scrollIntoView({ behavior: compareScrollBehavior(), block: 'start' });
-  document.getElementById(ids.focusId)?.focus({ preventScroll: true });
+  const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  document.getElementById(focusId)?.focus({ preventScroll: true });
   return true;
 }
 
-/** issue 772：坏参数/缺参的说明；地址栏被 replace 成完整参数后靠 location.state 保留一次。 */
 type CompareLinkNote = { kind: 'invalid' } | { kind: 'picked'; side: 'a' | 'b'; civ: string };
 interface CompareLocationState {
   compareLinkNote?: CompareLinkNote;
@@ -69,43 +57,37 @@ function resolveLinkNote(input: string): CompareLinkNote | null {
 
 function CivHead({ civ, side }: { civ: Civ; side: 'a' | 'b' }) {
   return (
-    <th className={side === 'a' ? 'compare-side-a' : 'compare-side-b'}>
-      <Link className="ctx-civ-link compare-civ-link" to={`/civ/${civ.en}`}>
-        <CivIcon c={civ} />
-        <span>{civ.zh}</span>
-      </Link>
+    <th className={`compare-side-${side}`}>
+      <Link className="ctx-civ-link compare-civ-link" to={`/civ/${civ.en}`}><CivIcon c={civ} /><span>{civ.zh}</span></Link>
     </th>
   );
 }
 
 const FACT_NUM_RE = /([+＋−-]?\d+(?:\.\d+)?(?:\s*(?:%|生命值|生命|射程|近甲|穿甲|护甲|伤害|格|名|座|年|秒|分钟|点|倍|次|个|只|条|辆|枚|支|根|件|HP))?)/g;
 
-function FactNumberText({ text }: { text: string }) {
-  return text.split(FACT_NUM_RE).map((part, index) =>
-    index % 2 ? (
-      <span className="num nw" key={index}>
-        {part}
-      </span>
-    ) : (
-      part
-    ),
+function FactCell({ raw }: { raw: string }) {
+  const { main, en, desc } = parseCompareFact(raw);
+  if (!en && !desc) return <SplitNumText text={main} pattern={FACT_NUM_RE} />;
+  return (
+    <div className="compare-fact-cell">
+      <span className="compare-fact-main"><SplitNumText text={main} pattern={FACT_NUM_RE} /></span>
+      {en && <span className="compare-fact-en ds-muted-xs">{en}</span>}
+      {desc && <span className="compare-fact-desc ds-text2-xs"><SplitNumText text={desc} pattern={FACT_NUM_RE} /></span>}
+    </div>
   );
 }
 
-function FactCell({ raw }: { raw: string }) {
-  const { main, en, desc } = parseCompareFact(raw);
-  if (!en && !desc) return <FactNumberText text={main} />;
+function CompareCivField({ side, civ, onChange }: { side: 'a' | 'b'; civ: Civ; onChange: (en: string) => void }) {
+  const label = side === 'a' ? '文明 A' : '文明 B';
+  const typeLabel = civTypeLabel(civ);
   return (
-    <div className="compare-fact-cell">
-      <span className="compare-fact-main">
-        <FactNumberText text={main} />
-      </span>
-      {en && <span className="compare-fact-en ds-muted-xs">{en}</span>}
-      {desc && (
-        <span className="compare-fact-desc ds-text2-xs">
-          <FactNumberText text={desc} />
-        </span>
-      )}
+    <div className={`compare-field compare-field-${side} civ-art-host`}>
+      <CivArtLayer civ={civ.en} side={side} mirror={side === 'b'} />
+      <div className="compare-field-head ds-row-wrap-between">
+        <span className={`civ-side-badge is-${side} ds-pill`} aria-hidden="true">{label}</span>
+        {typeLabel && <span className="compare-field-type ds-muted-xs">{typeLabel}</span>}
+      </div>
+      <CivPicker id={side === 'a' ? 'ca' : 'cb'} label={label} value={civ.en} onChange={onChange} />
     </div>
   );
 }
@@ -142,159 +124,79 @@ export default function Compare({ initialEvalData, initialNavalData }: { initial
   const previousHash = useRef<string | null>(null);
   useEffect(() => {
     const key = compareHashKey(location.hash);
-    if (!key) {
-      previousHash.current = null;
-      return;
-    }
+    if (!key) { previousHash.current = null; return; }
     if (previousHash.current === location.hash) return;
-    let frame = 0;
-    let tries = 0;
+    let frame = 0, tries = 0;
     const scrollWhenReady = () => {
-      if (scrollToCompareSection(key)) {
-        previousHash.current = location.hash;
-        return;
-      }
-      tries += 1;
-      if (tries < 8) frame = requestAnimationFrame(scrollWhenReady);
+      if (scrollToCompareSection(key)) { previousHash.current = location.hash; return; }
+      if (++tries < 8) frame = requestAnimationFrame(scrollWhenReady);
     };
     frame = requestAnimationFrame(scrollWhenReady);
     return () => cancelAnimationFrame(frame);
   }, [location.hash]);
 
-  const selectCivilization = (side: 'a' | 'b', civ: string) => {
-    const next = selectCompareCivilization(query, side, civ);
-    if (next !== null) navigate({ pathname: '/compare', search: next, hash: location.hash });
-  };
-  const swapCivilizations = () => {
-    const next = swapCompareCivilizations(query);
-    if (next !== null) navigate({ pathname: '/compare', search: next, hash: location.hash });
-  };
-  const changeEvalSlice = (next: Partial<{ theater: EvalTheater; age: EvalAge; gold: GoldState }>) => {
-    const nextSearch = selectCompareEvalSlice(query, next);
-    if (nextSearch !== null) navigate({ pathname: '/compare', search: nextSearch, hash: location.hash });
-  };
+  const goSearch = (next: string | null) => next !== null && navigate({ pathname: '/compare', search: next, hash: location.hash });
 
   return (
     <section id="compare" className="pane">
       <ListHead kicker="CIV COMPARISON" title={comparePage?.label ?? '文明对比'} desc={<NumWrappedText text={COMPARE_LEDE} />} level={1} />
       <div className="compare-toolbar ds-row-wrap-between">
         <div className="compare-pickers ds-flex-1">
-          <div className="compare-field compare-field-a civ-art-host">
-            <CivArtLayer civ={a.en} side="a" />
-            <div className="compare-field-head ds-row-wrap-between">
-              <span className="civ-side-badge is-a ds-pill" aria-hidden="true">
-                文明 A
-              </span>
-              {civTypeLabel(a) && <span className="compare-field-type ds-muted-xs">{civTypeLabel(a)}</span>}
-            </div>
-            <CivPicker id="ca" label="文明 A" value={a.en} onChange={(en) => selectCivilization('a', en)} />
-          </div>
+          <CompareCivField side="a" civ={a} onChange={(en) => goSearch(selectCompareCivilization(query, 'a', en))} />
           <button
-            type="button"
-            className="compare-swap ds-surface ds-inline-sm"
-            aria-label="互换 A、B 两个对比文明"
-            title={a.en === b.en ? 'A、B 文明相同时无需互换' : '互换 A、B 两个对比文明'}
-            disabled={a.en === b.en}
-            onClick={swapCivilizations}
+            type="button" className="compare-swap ds-surface ds-inline-sm" aria-label="互换 A、B 两个对比文明"
+            title={a.en === b.en ? 'A、B 文明相同时无需互换' : '互换 A、B 两个对比文明'} disabled={a.en === b.en}
+            onClick={() => goSearch(swapCompareCivilizations(query))}
           >
-            <Icon name="arrow-left-right" />
-            <span className="compare-swap-label">互换</span>
+            <Icon name="arrow-left-right" /><span className="compare-swap-label">互换</span>
           </button>
-          <div className="compare-field compare-field-b civ-art-host">
-            <CivArtLayer civ={b.en} side="b" mirror />
-            <div className="compare-field-head ds-row-wrap-between">
-              <span className="civ-side-badge is-b ds-pill" aria-hidden="true">
-                文明 B
-              </span>
-              {civTypeLabel(b) && <span className="compare-field-type ds-muted-xs">{civTypeLabel(b)}</span>}
-            </div>
-            <CivPicker id="cb" label="文明 B" value={b.en} onChange={(en) => selectCivilization('b', en)} />
-          </div>
+          <CompareCivField side="b" civ={b} onChange={(en) => goSearch(selectCompareCivilization(query, 'b', en))} />
         </div>
-        <div className="compare-share ds-stack-md">
-          <CopyPageLink key={search} />
-        </div>
+        <div className="compare-share ds-stack-md"><CopyPageLink key={search} /></div>
       </div>
       <nav className="compare-section-nav ds-wrap" aria-label="本页分区">
-        <button type="button" className="compare-section-link ds-center" onClick={() => scrollToCompareSection('facts')}>
-          资料
-        </button>
-        <button type="button" className="compare-section-link ds-center" onClick={() => scrollToCompareSection('eval')}>
-          能力评估
-        </button>
+        <button type="button" className="compare-section-link ds-center" onClick={() => scrollToCompareSection('facts')}>资料</button>
+        <button type="button" className="compare-section-link ds-center" onClick={() => scrollToCompareSection('eval')}>能力评估</button>
       </nav>
-      {linkNote?.kind === 'invalid' && (
-        <p className="note" role="status">
-          链接中的文明无效，已整组回退为默认对比。
-        </p>
-      )}
+      {linkNote?.kind === 'invalid' && <p className="note" role="status">链接中的文明无效，已整组回退为默认对比。</p>}
       {linkNote?.kind === 'picked' && (
         <p className="note" role="status">
           链接缺少{linkNote.side === 'b' ? '对手' : '我方'}文明，已自动选择「{civByEn(linkNote.civ)?.zh ?? linkNote.civ}」，请按实际补选。
         </p>
       )}
       <section className="compare-facts" id="compare-facts" aria-labelledby="compare-facts-title">
-        <h2 id="compare-facts-title" tabIndex={-1}>
-          资料对照
-        </h2>
+        <h2 id="compare-facts-title" tabIndex={-1}>资料对照</h2>
         <p className="note">{DATA_NOTE}</p>
         <table>
           <tbody>
-            <tr>
-              <th />
-              <CivHead civ={a} side="a" />
-              <CivHead civ={b} side="b" />
-            </tr>
+            <tr><th /><CivHead civ={a} side="a" /><CivHead civ={b} side="b" /></tr>
             {ROWS.map(([label, key]) => (
               <tr key={key}>
                 <td>{label}</td>
-                <td className="compare-side-a">
-                  <FactCell raw={cell(a, key)} />
-                </td>
-                <td className="compare-side-b">
-                  <FactCell raw={cell(b, key)} />
-                </td>
+                <td className="compare-side-a"><FactCell raw={a[key]} /></td>
+                <td className="compare-side-b"><FactCell raw={b[key]} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
       <section className="compare-openings" id="compare-openings" aria-labelledby="compare-openings-title" data-testid="compare-openings">
-        <h2 className="compare-section-title" id="compare-openings-title">
-          参考开局（打法示例）
-        </h2>
+        <h2 className="compare-section-title" id="compare-openings-title">参考开局（打法示例）</h2>
         <p className="note">{OPENINGS_NOTE}</p>
         <div className="compare-opening-cards">
-          {[
-            { side: 'a', civ: a },
-            { side: 'b', civ: b },
-          ].map(({ side, civ }) => (
+          {([{ side: 'a', civ: a }, { side: 'b', civ: b }] as const).map(({ side, civ }) => (
             <article className={`compare-opening-card compare-opening-card-${side}`} data-testid={`compare-opening-${side}`} key={side}>
-              <h3 className="compare-opening-heading">
-                <CivIcon c={civ} />
-                <span>
-                  文明 {side === 'a' ? 'A' : 'B'} · {civ.zh}
-                </span>
-              </h3>
-              <p className="compare-opening-steps">
-                <Steps s={civ.op} />
-              </p>
+              <h3 className="compare-opening-heading"><CivIcon c={civ} /><span>文明 {side === 'a' ? 'A' : 'B'} · {civ.zh}</span></h3>
+              <p className="compare-opening-steps"><Steps s={civ.op} /></p>
             </article>
           ))}
         </div>
       </section>
       <CompareEvaluation
-        a={a}
-        b={b}
-        theater={theater}
-        age={age}
-        goldState={gold}
-        evalInvalidNote={evalInvalidNote}
-        theaterInvalidNote={theaterInvalidNote}
-        navalGoldIgnoredNote={navalGoldIgnoredNote}
-        onSliceChange={changeEvalSlice}
-        initialData={initialEvalData}
-        initialNavalData={initialNavalData}
+        a={a} b={b} theater={theater} age={age} goldState={gold}
+        evalInvalidNote={evalInvalidNote} theaterInvalidNote={theaterInvalidNote} navalGoldIgnoredNote={navalGoldIgnoredNote}
+        onSliceChange={(next: Partial<{ theater: EvalTheater; age: EvalAge; gold: GoldState }>) => goSearch(selectCompareEvalSlice(query, next))}
+        initialData={initialEvalData} initialNavalData={initialNavalData}
       />
       <CivArtCredit civs={[a.en, b.en]} />
     </section>

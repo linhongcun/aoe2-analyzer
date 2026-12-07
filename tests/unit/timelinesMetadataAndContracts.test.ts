@@ -16,7 +16,6 @@ import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { TIMELINE_IMPACTS, assertTimelineShard, type TimelineGroup } from '../../src/data/entityTimelines';
-import { AUDITED_ECO_UNIT_IDS, TEACHING_COMPATIBILITY_188329 } from '../../src/data/teachingCompatibility188329';
 import { availableUnitAge, displayUnitAge, EARLY_UNIT_AGES, trainingUnitAge } from '../../src/domain/availabilityAge';
 import { simulateBuild, WALK, type Anomaly, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { buildingType, EXPLICIT_OTHER_BUILDINGS, TYPE_BY_EN } from '../../src/domain/buildings';
@@ -175,12 +174,10 @@ describe('Pass-through contract, teaching compatibility, site info & artifact ma
       rmSync(artDir, { recursive: true, force: true });
     }
     expect([
-      AUDITED_ECO_UNIT_IDS.length > 0,
-      TEACHING_COMPATIBILITY_188329.approvedPatch,
       Object.keys(DATA_SOURCES.sources ?? {}).length > 0,
       versionLabel(DATA_SOURCES).length > 0,
       /^v\d+\.\d+\.\d+/.test(appVersion()),
       FEEDBACK_NOTE.length > 0,
-    ]).toEqual([true, 188329, true, true, true, true]);
+    ]).toEqual([true, true, true, true]);
   });
 });

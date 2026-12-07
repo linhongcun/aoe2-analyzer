@@ -1,5 +1,5 @@
 /** issue 1873：下半区全宽「同预算拆建筑横向对照」（桌面 6 列表 / 窄屏单列卡片 / 五态分区 / 并列名次 / 点行原子联动）。 */
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { civByEn } from '../../data';
 import { formatBdrPercent } from '../../domain/damageCore';
 import { SIEGE_AGE_LABELS, SIEGE_BUDGET_CHIPS, SIEGE_BUDGET_MAX, SIEGE_BUDGET_MIN, SIEGE_MAX_COUNT, type DecodedSiegeConfig } from '../../domain/siege';
@@ -16,29 +16,13 @@ import type { Building } from '../../domain/types';
 import { AgePicker } from '../../shared/ui/AgePicker';
 import { UnitIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
+import { useMediaQuery } from '../../shared/ui/ToolShell';
 import { NARROW_PREVIEW_COUNT, SiegeBudgetNarrowCards } from './SiegeBudgetNarrowCards';
 import { PrereqBlock, SiegeBudgetSecondaryZones } from './SiegeBudgetZones';
 import { formatBudgetNumber, formatSiegeRealSeconds, formatSiegeSeconds } from './siegeDisplay';
 import './siegeBudgetCompare.css';
 
-function sameIds(a: readonly number[], b: readonly number[]): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
-function useIsNarrowBudget(): boolean {
-  const [narrow, setNarrow] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 720px)').matches : false,
-  );
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 720px)');
-    const onChange = () => setNarrow(mq.matches);
-    onChange();
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return narrow;
-}
+const sameIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 interface SiegeBudgetCompareProps {
   config: DecodedSiegeConfig;
@@ -65,7 +49,7 @@ export function SiegeBudgetCompare({
   onBudgetChip,
   onApplyRow,
 }: SiegeBudgetCompareProps) {
-  const isNarrow = useIsNarrowBudget();
+  const isNarrow = useMediaQuery('(max-width: 720px)');
   const [eraView, setEraView] = useState<SiegeBudgetEraView>('imperial');
   const [techPreset, setTechPreset] = useState<SiegeBudgetTechPreset>('full');
   const [castleFreeOnly, setCastleFreeOnly] = useState(false);
@@ -75,61 +59,38 @@ export function SiegeBudgetCompare({
   const effectiveOnlyCiv = onlyCurrentCiv && config.civ !== '';
   const currentCivZh = config.civ ? (civByEn(config.civ)?.zh ?? config.civ) : '';
   const defenderZh = config.dciv ? (civByEn(config.dciv)?.zh ?? config.dciv) : '通用';
-  const foldKey = [
-    config.budget,
-    eraView,
-    techPreset,
-    castleFreeOnly,
-    effectiveOnlyCiv ? config.civ : '',
-    config.bldg,
-    config.dciv,
-    config.bage,
-    config.armor.join(','),
-  ].join('|');
+  const foldKey = [config.budget, eraView, techPreset, castleFreeOnly, effectiveOnlyCiv ? config.civ : '', config.bldg, config.dciv, config.bage, config.armor.join(',')].join('|');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [prevFoldKey, setPrevFoldKey] = useState(foldKey);
-  const [prevNarrow, setPrevNarrow] = useState(isNarrow);
-  if (prevFoldKey !== foldKey || prevNarrow !== isNarrow) {
-    setPrevFoldKey(foldKey);
-    setPrevNarrow(isNarrow);
+  const [prevFold, setPrevFold] = useState({ foldKey, isNarrow });
+  if (prevFold.foldKey !== foldKey || prevFold.isNarrow !== isNarrow) {
+    setPrevFold({ foldKey, isNarrow });
     if (expandedKey !== null) setExpandedKey(null);
   }
   const toggleBtnRef = useRef<HTMLButtonElement>(null);
   const userCollapsedRef = useRef(false);
 
-  const compare = useMemo(() => {
-    if (isBudgetInvalid) return null;
-    return computeSiegeBudgetCompare({
-      targetBuilding,
-      defenderCiv: config.dciv,
-      targetAge: config.bage,
-      armor: config.armor,
-      budget: config.budget,
-      eraView,
-      techPreset,
-      onlyCurrentCiv: effectiveOnlyCiv,
-      currentCiv: config.civ,
-      castleFreeOnly,
-      catalog,
-    });
-  }, [
-    isBudgetInvalid,
-    targetBuilding,
-    config.dciv,
-    config.bage,
-    config.armor,
-    config.budget,
-    eraView,
-    techPreset,
-    effectiveOnlyCiv,
-    config.civ,
-    castleFreeOnly,
-    catalog,
-  ]);
+  const compare = useMemo(
+    () =>
+      isBudgetInvalid
+        ? null
+        : computeSiegeBudgetCompare({
+            targetBuilding,
+            defenderCiv: config.dciv,
+            targetAge: config.bage,
+            armor: config.armor,
+            budget: config.budget,
+            eraView,
+            techPreset,
+            onlyCurrentCiv: effectiveOnlyCiv,
+            currentCiv: config.civ,
+            castleFreeOnly,
+            catalog,
+          }),
+    [isBudgetInvalid, targetBuilding, config.dciv, config.bage, config.armor, config.budget, eraView, techPreset, effectiveOnlyCiv, config.civ, castleFreeOnly, catalog],
+  );
 
   const isRowActive = (row: SiegeBudgetRowBase) =>
     config.unit === row.unitId && config.n === row.count && config.aage === row.attackerAge && config.civ === row.repCiv && sameIds(config.techs, row.techIds);
-
   const canFold = isNarrow && compare?.status === 'ok' && !compare.emptyByFilter && compare.breakable.length > NARROW_PREVIEW_COUNT;
   const expanded = canFold && expandedKey === foldKey;
 
@@ -141,37 +102,20 @@ export function SiegeBudgetCompare({
   }, [expanded]);
 
   const handleToggleFold = () => {
-    if (expanded) {
-      userCollapsedRef.current = true;
-      setExpandedKey(null);
-    } else {
-      userCollapsedRef.current = false;
-      setExpandedKey(foldKey);
-    }
+    userCollapsedRef.current = expanded;
+    setExpandedKey(expanded ? null : foldKey);
   };
-
   const handleApply = (row: SiegeBudgetBreakableRow | SiegeBudgetUnbreakableRow) => {
     onApplyRow(row);
     setAppliedAnnouncement(`已载入主面板：${row.count} ${row.counter}${row.unitZh}（${row.schemeLabel}）。`);
   };
 
   const pillHp = compare?.status === 'ok' ? (compare.targetHp ?? targetHpFallback) : targetHpFallback;
-  const pillExtra: ReactNode[] = [];
-  if (armorTechNames.length) pillExtra.push(<span key="armor">{armorTechNames.join('、')}</span>);
-  if (compare?.status === 'ok' && compare.bdrRate > 0) {
-    pillExtra.push(
-      <span key="bdr">
-        额外伤减免 <span className="num nw">{formatBdrPercent(compare.bdrRate)}</span>
-      </span>,
-    );
-  }
-  if (compare?.status === 'ok' && compare.regenPerMin > 0) {
-    pillExtra.push(
-      <span key="regen">
-        自愈 <span className="num nw">{`${compare.regenPerMin} HP/分`}</span>
-      </span>,
-    );
-  }
+  const pillExtra: ReactNode[] = [
+    ...(armorTechNames.length ? [<span key="armor">{armorTechNames.join('、')}</span>] : []),
+    ...(compare?.status === 'ok' && compare.bdrRate > 0 ? [<span key="bdr">额外伤减免 <span className="num nw">{formatBdrPercent(compare.bdrRate)}</span></span>] : []),
+    ...(compare?.status === 'ok' && compare.regenPerMin > 0 ? [<span key="regen">自愈 <span className="num nw">{`${compare.regenPerMin} HP/分`}</span></span>] : []),
+  ];
 
   return (
     <section className="siege-panel sbg-section ds-panel" data-testid="siege-budget-compare" aria-labelledby="sbg-title">
@@ -183,15 +127,11 @@ export function SiegeBudgetCompare({
         <div className="sbg-target-pill ds-subcard ds-inline-sm" data-testid="sbg-target-pill">
           <Icon name="shield" />
           <span>
-            当前目标：{defenderZh} · {SIEGE_AGE_LABELS[config.bage]}
-            {targetBuilding.zh}
+            当前目标：{defenderZh} · {SIEGE_AGE_LABELS[config.bage]}{targetBuilding.zh}
             {pillHp !== null && (
               <>
                 （<span className="num nw">{`${pillHp} HP`}</span>
-                {pillExtra.map((item, idx) => (
-                  <Fragment key={idx}> · {item}</Fragment>
-                ))}
-                ）
+                {pillExtra.map((item, idx) => <Fragment key={idx}> · {item}</Fragment>)}）
               </>
             )}
           </span>
@@ -218,20 +158,14 @@ export function SiegeBudgetCompare({
           </div>
           <div className="sbg-chips ds-row-wrap" role="group" aria-label="常用预算">
             {SIEGE_BUDGET_CHIPS.map((chip) => (
-              <button key={chip} type="button" className="num" aria-pressed={!isBudgetInvalid && config.budget === chip} onClick={() => onBudgetChip(chip)}>
-                {chip}
-              </button>
+              <button key={chip} type="button" className="num" aria-pressed={!isBudgetInvalid && config.budget === chip} onClick={() => onBudgetChip(chip)}>{chip}</button>
             ))}
           </div>
           {isBudgetInvalid && (
             <p id="sbg-budget-error" className="siege-field-error sbg-budget-error ds-row" data-testid="sbg-budget-error">
               <Icon name="triangle-alert" />
               <span>
-                预算须为{' '}
-                <span className="num nw">
-                  {SIEGE_BUDGET_MIN}–{SIEGE_BUDGET_MAX}
-                </span>{' '}
-                的整数；已暂停预算对照重算，上方主计算器不受影响。点快捷档可快速恢复。
+                预算须为 <span className="num nw">{SIEGE_BUDGET_MIN}–{SIEGE_BUDGET_MAX}</span> 的整数；已暂停预算对照重算，上方主计算器不受影响。点快捷档可快速恢复。
               </span>
             </p>
           )}
@@ -245,38 +179,18 @@ export function SiegeBudgetCompare({
             testId="sbg-era-view"
             value={eraView}
             options={[
-              {
-                value: 'imperial',
-                age: 4,
-                label: (
-                  <>
-                    帝王主力（<span className="num nw">6 线</span>）
-                  </>
-                ),
-                ariaLabel: '帝王主力（6 线）',
-              },
+              { value: 'imperial', age: 4, label: <>帝王主力（<span className="num nw">6 线</span>）</>, ariaLabel: '帝王主力（6 线）' },
               { value: 'castle', age: 3, label: '城堡时代', ariaLabel: '城堡时代' },
             ]}
             onChange={(v) => setEraView(v as SiegeBudgetEraView)}
           />
           <div className="sbg-seg ds-row-wrap" role="group" aria-label="攻方科技预设" data-testid="sbg-tech-preset">
-            <button type="button" aria-pressed={techPreset === 'full'} onClick={() => setTechPreset('full')}>
-              满可用攻方科技
-            </button>
-            <button type="button" aria-pressed={techPreset === 'none'} onClick={() => setTechPreset('none')}>
-              无攻方科技
-            </button>
+            <button type="button" aria-pressed={techPreset === 'full'} onClick={() => setTechPreset('full')}>满可用攻方科技</button>
+            <button type="button" aria-pressed={techPreset === 'none'} onClick={() => setTechPreset('none')}>无攻方科技</button>
           </div>
           <div className="sbg-filter-chips ds-row-wrap">
-            <button
-              type="button"
-              className="sbg-chip-toggle"
-              data-testid="sbg-castle-free"
-              aria-pressed={castleFreeOnly}
-              onClick={() => setCastleFreeOnly((v) => !v)}
-            >
-              <Icon name="filter" />
-              <span>仅免城堡</span>
+            <button type="button" className="sbg-chip-toggle" data-testid="sbg-castle-free" aria-pressed={castleFreeOnly} onClick={() => setCastleFreeOnly((v) => !v)}>
+              <Icon name="filter" /><span>仅免城堡</span>
             </button>
             <button
               type="button"
@@ -287,8 +201,7 @@ export function SiegeBudgetCompare({
               title={!config.civ ? '先在上方选定攻方文明后可开启' : undefined}
               onClick={() => setOnlyCurrentCiv((v) => !v)}
             >
-              <Icon name="filter" />
-              <span>{config.civ ? `仅看${currentCivZh}` : '仅看当前攻方文明'}</span>
+              <Icon name="filter" /><span>{config.civ ? `仅看${currentCivZh}` : '仅看当前攻方文明'}</span>
             </button>
             {!config.civ && <span className="siege-note sbg-only-civ-hint">先在上方选定攻方文明后可开启</span>}
           </div>
@@ -296,13 +209,9 @@ export function SiegeBudgetCompare({
       </div>
 
       {isBudgetInvalid ? (
-        <p className="sbg-paused ds-subcard ds-text2-sm" data-testid="sbg-paused">
-          已暂停同预算对照重算；上方主计算器仍可正常使用。
-        </p>
+        <p className="sbg-paused ds-subcard ds-text2-sm" data-testid="sbg-paused">已暂停同预算对照重算；上方主计算器仍可正常使用。</p>
       ) : !compare ? null : compare.status !== 'ok' ? (
-        <p className="sbg-paused ds-subcard ds-text2-sm" data-testid="sbg-target-stopped">
-          {compare.reason}
-        </p>
+        <p className="sbg-paused ds-subcard ds-text2-sm" data-testid="sbg-target-stopped">{compare.reason}</p>
       ) : (
         <div className="sbg-zones ds-stack-md">
           {compare.emptyByFilter ? (
@@ -356,39 +265,23 @@ export function SiegeBudgetCompare({
                           </td>
                           <td className="sbg-td-budget">
                             <span className="sbg-main-val nw">
-                              <span className="num nw">{formatBudgetNumber(row.unitTotal)} 资</span> ×{' '}
-                              <span className="num nw">
-                                {row.count} {row.counter}
-                              </span>
+                              <span className="num nw">{formatBudgetNumber(row.unitTotal)} 资</span> × <span className="num nw">{row.count} {row.counter}</span>
                             </span>
                             <span className="sbg-sub">
-                              实花 <span className="num nw">{formatBudgetNumber(row.spent)}</span> · 余{' '}
-                              <span className="num nw">{formatBudgetNumber(row.remain)}</span>
+                              实花 <span className="num nw">{formatBudgetNumber(row.spent)}</span> · 余 <span className="num nw">{formatBudgetNumber(row.remain)}</span>
                             </span>
-                            {row.cappedByMaxCount && (
-                              <span className="sbg-cap-tag nw">
-                                受主面板上限 <span className="num nw">{SIEGE_MAX_COUNT}</span> 约束
-                              </span>
-                            )}
+                            {row.cappedByMaxCount && <span className="sbg-cap-tag nw">受主面板上限 <span className="num nw">{SIEGE_MAX_COUNT}</span> 约束</span>}
                           </td>
-                          <td className="sbg-td-hits">
-                            <span className="num nw">{row.hits} 轮</span>
-                          </td>
+                          <td className="sbg-td-hits"><span className="num nw">{row.hits} 轮</span></td>
                           <td className="sbg-td-time">
                             {row.isFirstVolleyKill ? (
-                              <span className="siege-first-kill nw">
-                                首轮击毁 · <span className="num nw">0 秒</span>
-                              </span>
+                              <span className="siege-first-kill nw">首轮击毁 · <span className="num nw">0 秒</span></span>
                             ) : (
                               <span className="sbg-time-main num nw">{formatSiegeSeconds(row.gameSeconds)} 秒</span>
                             )}
-                            <span className="sbg-sub nw">
-                              现实 <span className="num nw">{formatSiegeRealSeconds(row.realSeconds)} 秒</span>
-                            </span>
+                            <span className="sbg-sub nw">现实 <span className="num nw">{formatSiegeRealSeconds(row.realSeconds)} 秒</span></span>
                           </td>
-                          <td className="sbg-td-prereq">
-                            <PrereqBlock row={row} />
-                          </td>
+                          <td className="sbg-td-prereq"><PrereqBlock row={row} /></td>
                         </tr>
                       );
                     })}
@@ -407,7 +300,6 @@ export function SiegeBudgetCompare({
               />
             ))
           )}
-
           <SiegeBudgetSecondaryZones
             unbreakable={compare.unbreakable}
             insufficientBudget={compare.insufficientBudget}
@@ -419,12 +311,9 @@ export function SiegeBudgetCompare({
       )}
 
       <p className="siege-note sbg-foot">
-        口径：训练预算按食+木+金+石单兵折后总价取整（封顶 <span className="num nw">{SIEGE_MAX_COUNT} 台</span>
-        ）；一次性城堡、升级与科技费独立分列，按目录基础价提示（未计文明科技折扣与住房/攻城厂建造费）。
+        口径：训练预算按食+木+金+石单兵折后总价取整（封顶 <span className="num nw">{SIEGE_MAX_COUNT} 台</span>）；一次性城堡、升级与科技费独立分列，按目录基础价提示（未计文明科技折扣与住房/攻城厂建造费）。
       </p>
-      <p className={appliedAnnouncement ? 'siege-note sbg-status' : 'sr-only'} data-testid="sbg-status" role="status">
-        {appliedAnnouncement}
-      </p>
+      <p className={appliedAnnouncement ? 'siege-note sbg-status' : 'sr-only'} data-testid="sbg-status" role="status">{appliedAnnouncement}</p>
     </section>
   );
 }

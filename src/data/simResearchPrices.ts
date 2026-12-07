@@ -1,4 +1,5 @@
 import raw from '../../data/game/sim_research_prices.json';
+import { deepFreeze } from '../shared/utils/deepFreeze';
 import type { Cost } from '../domain/types';
 
 export type SimResearchAgeKey = '1' | '2' | '3' | '4';
@@ -29,14 +30,6 @@ export interface SimResearchPricesData {
   };
   readonly civs: Readonly<Record<string, Readonly<Record<string, SimResearchTechRecord>>>>;
   readonly orderModifiers: Readonly<Record<string, SimOrderModifierEntry>>;
-}
-
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const entry of Object.values(value as Record<string, unknown>)) deepFreeze(entry);
-  }
-  return value;
 }
 
 export const SIM_RESEARCH_PRICES: SimResearchPricesData = /*#__PURE__*/ deepFreeze(raw as SimResearchPricesData);

@@ -1,31 +1,41 @@
 import { useMemo, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
-import ShareImage from '../../../shared/ui/ShareImage';
+import { buildGroupReplay, buildOneVOneReplay } from '../../../domain/battleReplay';
 import type { KiteOptions } from '../../../domain/contactKite';
 import {
-  groupFight,
-  oneVOneFight,
   fighterUsesAssumeHit,
+  groupFight,
   NO_NORMAL_ATTACK_REASON,
+  oneVOneFight,
   unitIsNonAttackingCaster,
   type GroupResult,
   type OneVOneResult,
 } from '../../../domain/duel';
 import type { DuelBudgetPart } from '../../../domain/duelBudget';
 import { formatHp } from '../../../domain/hpFormat';
-import { buildGroupReplay, buildOneVOneReplay } from '../../../domain/battleReplay';
 import { Icon } from '../../../shared/ui/Icon';
-import { CounterSummary } from './CounterSummary';
-import { BattleReplay } from './BattleReplay';
-import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
-import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
-import { DuelMechNotes } from './IgnoreArmorNotes';
-import { OneTimeline, GroupTimeline } from './DuelTimeline';
-import { GroupContact } from './ContactSummary';
-import { DisengagedNotice, KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
+import ShareImage from '../../../shared/ui/ShareImage';
 import { hasAnyKiteEnabled, standingOpeningDelta } from '../logic/duelKiteView';
 import { r1, selectedTechsOf, type Resolved } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne } from '../logic/duelSummary';
+import { BattleReplay } from './BattleReplay';
+import { GroupContact } from './ContactSummary';
+import { CounterSummary } from './CounterSummary';
+import { GroupTimeline, OneTimeline } from './DuelTimeline';
+import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
+import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
+import { DuelMechNotes } from './IgnoreArmorNotes';
+import { DisengagedNotice, KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
+
+const unmodeledEntries = (A: Resolved, B: Resolved) => [
+  { side: 'a' as const, badge: 'A', unit: A.u, civ: A.civ, age: A.age, selectedTechs: selectedTechsOf(A), assumeHit: fighterUsesAssumeHit(A.F) },
+  { side: 'b' as const, badge: 'B', unit: B.u, civ: B.civ, age: B.age, selectedTechs: selectedTechsOf(B), assumeHit: fighterUsesAssumeHit(B.F) },
+];
+
+const vgSidesOf = (A: Resolved, B: Resolved, secA: number, secB: number) => [
+  { rowKey: 'a', k: 'a' as const, unitId: A.u.id, civ: A.civ, age: A.age, rof: A.S.rof, seconds: secA },
+  { rowKey: 'b', k: 'b' as const, unitId: B.u.id, civ: B.civ, age: B.age, rof: B.S.rof, seconds: secB },
+];
 
 export function OneVOne({
   A,
@@ -45,33 +55,24 @@ export function OneVOne({
   const r = result ?? oneVOneFight(A.F, B.F, kite ? { kite } : {});
   const summary = summarizeOneVOne(A, B, r);
   const wn = summary.headline;
-  const aNoAttack = !r.ab.canAttack;
-  const bNoAttack = !r.ba.canAttack;
+  const aNoAttack = !r.ab.canAttack,
+    bNoAttack = !r.ba.canAttack;
   const bothNoAttack = ('outcome' in r && r.outcome === 'both-no-attack') || (aNoAttack && bNoAttack);
-  const singleNoAttack = (aNoAttack || bNoAttack) && !bothNoAttack;
-  const hasCaster = unitIsNonAttackingCaster(A.u) || unitIsNonAttackingCaster(B.u);
-
   if (bothNoAttack) {
+    const hasCaster = unitIsNonAttackingCaster(A.u) || unitIsNonAttackingCaster(B.u);
     return (
       <div id="duel-res" className="posbox" data-t="duel-both-no-attack" ref={resultElRef}>
-        <h2 className="duel-win w-draw" ref={headingRef} tabIndex={-1}>
-          <Icon name={summary.icon} /> {wn}
-        </h2>
+        <h2 className="duel-win w-draw" ref={headingRef} tabIndex={-1}><Icon name={summary.icon} /> {wn}</h2>
         <p className="duel-no-atk-body">双方无法通过普通攻击分出胜负。{hasCaster ? '招降与治疗未计入。' : ''}</p>
       </div>
     );
   }
 
   const isContact = r.mode === 'contact';
-  const assumeHitA = fighterUsesAssumeHit(A.F);
-  const assumeHitB = fighterUsesAssumeHit(B.F);
+  const assumeHit = fighterUsesAssumeHit(A.F) || fighterUsesAssumeHit(B.F);
   const unitById = { [A.u.id]: A.u, [B.u.id]: B.u };
   const oneModel = isContact
-    ? buildOneVOneReplay(
-        r,
-        { uid: A.u.id, fighter: A.F, civZh: civByEn(A.civ)?.zh ?? A.civ },
-        { uid: B.u.id, fighter: B.F, civZh: civByEn(B.civ)?.zh ?? B.civ },
-      )
+    ? buildOneVOneReplay(r, { uid: A.u.id, fighter: A.F, civZh: civByEn(A.civ)?.zh ?? A.civ }, { uid: B.u.id, fighter: B.F, civZh: civByEn(B.civ)?.zh ?? B.civ })
     : null;
   const fmtTime = (ow: typeof r.ab) => (ow.time === null ? '—' : r1(ow.time) + 's');
   const fmtDps = (ow: typeof r.ab) => (ow.dps === null || !Number.isFinite(ow.dps) ? '—' : (Math.round(ow.dps * 100) / 100).toString());
@@ -83,29 +84,17 @@ export function OneVOne({
     ['DPS', fmtDps(r.ab), fmtDps(r.ba)],
   ];
   const dpsReason = r.ab.dpsReason || r.ba.dpsReason;
-  const noSide = aNoAttack ? 'A' : 'B';
-  const noUnit = aNoAttack ? A.u : B.u;
-  const foeUnit = aNoAttack ? B.u : A.u;
   const firstStrike = isContact ? r.contact.firstStrike : null;
   const hasFirstStrike = Boolean(firstStrike && firstStrike.volleys > 0);
   const oneKite = isContact ? r.contact.kite : undefined;
   const hasKite = hasAnyKiteEnabled(oneKite);
   const isDisengaged = isContact && r.status === 'disengaged';
-  const shareRemaining =
-    isContact && (r.status === 'timeout' || r.status === 'limit' || r.status === 'disengaged')
-      ? `A ${formatHp(r.aHp)} / B ${formatHp(r.bHp)}`
-      : formatHp(r.remaining);
-  const shareNote = isContact
-    ? hasKite
-      ? assumeHitA || assumeHitB
-        ? '一维接敌与边走边射（单方退距上限 40 格）；目录准确度 0% 单位按每击命中主目标估算；完整文明和科技参数见链接。'
-        : '一维接敌与边走边射（单方退距上限 40 格）；完整文明和科技参数见链接。'
-      : assumeHitA || assumeHitB
-        ? '一维接敌与射程先手模型（1 vs 1）；目录准确度 0% 单位按每击命中主目标估算；完整文明和科技参数见链接。'
-        : '一维接敌与射程先手模型（1 vs 1）；完整文明和科技参数见链接。'
-    : assumeHitA || assumeHitB
-      ? '忽略射程拉扯与操作；目录准确度 0% 单位按每击命中主目标估算；完整文明和科技参数见链接。'
-      : '忽略射程拉扯与操作；完整文明和科技参数见链接。';
+  const shareRemaining = isContact && (r.status === 'timeout' || r.status === 'limit' || r.status === 'disengaged') ? `A ${formatHp(r.aHp)} / B ${formatHp(r.bHp)}` : formatHp(r.remaining);
+  const sharePrefix = isContact ? (hasKite ? '一维接敌与边走边射（单方退距上限 40 格）' : '一维接敌与射程先手模型（1 vs 1）') : '忽略射程拉扯与操作';
+  const shareNote = `${sharePrefix}${assumeHit ? '；目录准确度 0% 单位按每击命中主目标估算' : ''}；完整文明和科技参数见链接。`;
+  const noUnit = aNoAttack ? A.u : B.u;
+  const foeUnit = aNoAttack ? B.u : A.u;
+
   return (
     <div id="duel-res" className="posbox" ref={resultElRef}>
       <h2 className={'duel-win w-' + summary.winner} ref={headingRef} tabIndex={-1}>
@@ -113,89 +102,52 @@ export function OneVOne({
         {isContact ? (
           r.status === 'win' && (r.winner === 'a' || r.winner === 'b') ? (
             <small className="note">
-              {' '}
-              · {hasFirstStrike ? '含接近与先手用时' : '含接近用时'} <span className="num nw">{r1(r.duration)} 秒</span> · 剩余生命{' '}
-              <span className="num nw">
-                {formatHp(r.remaining)} / {formatHp((r.winner === 'a' ? A : B).F.hp)}
-              </span>
+              {' '}· {hasFirstStrike ? '含接近与先手用时' : '含接近用时'} <span className="num nw">{r1(r.duration)} 秒</span> · 剩余生命{' '}
+              <span className="num nw">{formatHp(r.remaining)} / {formatHp((r.winner === 'a' ? A : B).F.hp)}</span>
               {hasFirstStrike && firstStrike && (
                 <>
                   （{firstStrike.side === r.winner ? '先手齐射' : '先手受击'} <span className="num nw">{firstStrike.volleys} 轮</span>
-                  {r.contact.meleeAt !== null && (
-                    <>
-                      ，<span className="num nw">{r1(r.contact.meleeAt)} 秒</span>近战接敌
-                    </>
-                  )}
-                  ）
+                  {r.contact.meleeAt !== null && <>，<span className="num nw">{r1(r.contact.meleeAt)} 秒</span>近战接敌</>}）
                 </>
               )}
             </small>
           ) : r.status === 'disengaged' ? (
             <small className="note">
-              {' '}
-              · 用时 <span className="num nw">{r1(r.duration)} 秒</span> · A 剩余 <span className="num nw">{r.aHp > 0 ? 1 : 0} / 1</span> · B 剩余{' '}
-              <span className="num nw">{r.bHp > 0 ? 1 : 0} / 1</span>
+              {' '}· 用时 <span className="num nw">{r1(r.duration)} 秒</span> · A 剩余 <span className="num nw">{r.aHp > 0 ? 1 : 0} / 1</span> · B 剩余 <span className="num nw">{r.bHp > 0 ? 1 : 0} / 1</span>
             </small>
           ) : r.status === 'timeout' || r.status === 'limit' ? (
             <small className="note">
-              {' '}
-              · 用时 <span className="num nw">{r1(r.duration)} 秒</span> · 剩余生命{' '}
-              <span className="num nw">
-                A {formatHp(r.aHp)} / B {formatHp(r.bHp)}
-              </span>
+              {' '}· 用时 <span className="num nw">{r1(r.duration)} 秒</span> · 剩余生命 <span className="num nw">A {formatHp(r.aHp)} / B {formatHp(r.bHp)}</span>
             </small>
           ) : (
-            <small className="note">
-              {' '}
-              · 用时 <span className="num nw">{r1(r.duration)} 秒</span>
-            </small>
+            <small className="note"> · 用时 <span className="num nw">{r1(r.duration)} 秒</span></small>
           )
         ) : (
           r.outcome === 'win' &&
           r.winner !== 'draw' && (
             <small className="note">
-              {' '}
-              · 用时 <span className="num nw">{r1(r.duration)}s</span> · 剩余生命{' '}
-              <span className="num nw">
-                {formatHp(r.remaining)} / {formatHp((r.winner === 'a' ? A : B).F.hp)}
-              </span>
+              {' '}· 用时 <span className="num nw">{r1(r.duration)}s</span> · 剩余生命 <span className="num nw">{formatHp(r.remaining)} / {formatHp((r.winner === 'a' ? A : B).F.hp)}</span>
             </small>
           )
         )}
       </h2>
       <DuelMechNotes a={A} b={B} />
-      {isDisengaged && oneKite && (
-        <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={oneKite.disengagedAt ?? r.duration} />
-      )}
-      {singleNoAttack && (
+      {isDisengaged && oneKite && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={oneKite.disengagedAt ?? r.duration} />}
+      {(aNoAttack || bNoAttack) && (
         <aside className="pk-callout is-info ds-subcard" data-t="pk-no-attack" role="region" aria-label="无普通攻击说明">
-          <p className="pk-callout-title ds-title-sm">
-            <strong>
-              {noSide} 方{noUnit.zh}没有普通攻击
-            </strong>
-          </p>
-          <p className="pk-callout-body ds-text2-sm">
-            {foeUnit.zh}不会受{noUnit.zh}的普通攻击伤害。{unitIsNonAttackingCaster(noUnit) ? '招降与治疗未计入。' : ''}
-          </p>
+          <p className="pk-callout-title ds-title-sm"><strong>{aNoAttack ? 'A' : 'B'} 方{noUnit.zh}没有普通攻击</strong></p>
+          <p className="pk-callout-body ds-text2-sm">{foeUnit.zh}不会受{noUnit.zh}的普通攻击伤害。{unitIsNonAttackingCaster(noUnit) ? '招降与治疗未计入。' : ''}</p>
         </aside>
       )}
       <DuelUnmodeledNotes
         usesContact={isContact}
-        entries={[
-          { side: 'a', badge: 'A', unit: A.u, civ: A.civ, age: A.age, selectedTechs: selectedTechsOf(A), assumeHit: assumeHitA },
-          { side: 'b', badge: 'B', unit: B.u, civ: B.civ, age: B.age, selectedTechs: selectedTechsOf(B), assumeHit: assumeHitB },
-        ]}
-        vgSides={[
-          { rowKey: 'a', k: 'a', unitId: A.u.id, civ: A.civ, age: A.age, rof: A.S.rof, seconds: isContact ? r.contact.a[0]!.meleeUnitSeconds : r.duration },
-          { rowKey: 'b', k: 'b', unitId: B.u.id, civ: B.civ, age: B.age, rof: B.S.rof, seconds: isContact ? r.contact.b[0]!.meleeUnitSeconds : r.duration },
-        ]}
+        entries={unmodeledEntries(A, B)}
+        vgSides={vgSidesOf(A, B, isContact ? r.contact.a[0]!.meleeUnitSeconds : r.duration, isContact ? r.contact.b[0]!.meleeUnitSeconds : r.duration)}
       />
       {hasKite && oneKite && (
         <section className="contact-summary kite-one-summary" data-t="duel-kite-summary" aria-label="拉扯与后撤摘要">
           <KiteSummaryCard kite={oneKite} status={r.mode === 'contact' ? r.status : undefined} headingLevel={3} />
-          <p className="note">
-            <KiteContactBoundary />
-          </p>
+          <p className="note"><KiteContactBoundary /></p>
         </section>
       )}
       {oneModel ? <BattleReplay model={oneModel} unitById={unitById} /> : !isContact ? <BattleReplay fallback={{ reason: r.fallbackReason }} /> : null}
@@ -203,69 +155,28 @@ export function OneVOne({
         title={`${A.u.zh} 对 ${B.u.zh}：${wn}`}
         stats={
           !isContact && r.outcome === 'no-kill'
-            ? [
-                ['模拟结果', wn],
-                ['双方数量', '1 / 1'],
-              ]
+            ? [['模拟结果', wn], ['双方数量', '1 / 1']]
             : isDisengaged && oneKite
-              ? [
-                  ['模拟用时', `${r1(r.duration)} 秒`],
-                  ['双方剩余', `A ${r.aHp > 0 ? 1 : 0}/1 · B ${r.bHp > 0 ? 1 : 0}/1`],
-                  ['累计后撤', `A ${oneKite.a.retreated.toFixed(1)} 格 · B ${oneKite.b.retreated.toFixed(1)} 格`],
-                ]
-              : [
-                  ['模拟用时', `${r1(r.duration)} 秒`],
-                  ['剩余生命', shareRemaining],
-                  ['双方数量', '1 / 1'],
-                ]
+              ? [['模拟用时', `${r1(r.duration)} 秒`], ['双方剩余', `A ${r.aHp > 0 ? 1 : 0}/1 · B ${r.bHp > 0 ? 1 : 0}/1`], ['累计后撤', `A ${oneKite.a.retreated.toFixed(1)} 格 · B ${oneKite.b.retreated.toFixed(1)} 格`]]
+              : [['模拟用时', `${r1(r.duration)} 秒`], ['剩余生命', shareRemaining], ['双方数量', '1 / 1']]
         }
         note={shareNote}
       />
       <CounterSummary a={A.F} b={B.F} />
       <table className="stat duel-tab">
-        <thead>
-          <tr>
-            <td></td>
-            <td>A {A.u.zh} 打 B</td>
-            <td>B {B.u.zh} 打 A</td>
-          </tr>
-        </thead>
+        <thead><tr><td></td><td>A {A.u.zh} 打 B</td><td>B {B.u.zh} 打 A</td></tr></thead>
         <tbody>
           {rows.map(([n, a, b], idx) => (
             <tr key={n}>
               <td>{n}</td>
-              {aNoAttack ? (
-                idx === 0 ? (
-                  <td rowSpan={rows.length} className="duel-no-atk-cell" data-t="duel-no-attack-a">
-                    {NO_NORMAL_ATTACK_REASON}
-                  </td>
-                ) : null
-              ) : (
-                <td className="num nw">{a}</td>
-              )}
-              {bNoAttack ? (
-                idx === 0 ? (
-                  <td rowSpan={rows.length} className="duel-no-atk-cell" data-t="duel-no-attack-b">
-                    {NO_NORMAL_ATTACK_REASON}
-                  </td>
-                ) : null
-              ) : (
-                <td className="num nw">{b}</td>
-              )}
+              {aNoAttack ? (idx === 0 ? <td rowSpan={rows.length} className="duel-no-atk-cell" data-t="duel-no-attack-a">{NO_NORMAL_ATTACK_REASON}</td> : null) : <td className="num nw">{a}</td>}
+              {bNoAttack ? (idx === 0 ? <td rowSpan={rows.length} className="duel-no-atk-cell" data-t="duel-no-attack-b">{NO_NORMAL_ATTACK_REASON}</td> : null) : <td className="num nw">{b}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-      {isContact && (
-        <p className="note" data-t="duel-tab-note">
-          上表「击杀用时」与 DPS 为无接近、无最小射程停火的单向静态理论值；本场实际交战用时与胜负见上方结果卡与回放。
-        </p>
-      )}
-      {dpsReason && (
-        <p className="note" data-t="dps-reason">
-          {dpsReason}
-        </p>
-      )}
+      {isContact && <p className="note" data-t="duel-tab-note">上表「击杀用时」与 DPS 为无接近、无最小射程停火的单向静态理论值；本场实际交战用时与胜负见上方结果卡与回放。</p>}
+      {dpsReason && <p className="note" data-t="dps-reason">{dpsReason}</p>}
       <OneTimeline A={A} B={B} result={r} />
     </div>
   );
@@ -299,27 +210,14 @@ export function Group({
     () => (g.status !== 'error' ? standingOpeningDelta([{ uid: A.u.id, count: na, fighter: A.F }], [{ uid: B.u.id, count: nb, fighter: B.F }], g.contact) : 0),
     [A, B, na, nb, g],
   );
-  if (g.status === 'error')
+  if (g.status === 'error') {
     return (
       <div id="duel-res" className="posbox" role="alert" ref={resultElRef}>
-        <h2 ref={headingRef} tabIndex={-1}>
-          群战结果未生成
-        </h2>
-        <p>
-          {errorParts
-            ? errorParts.map((part, index) =>
-                part.num ? (
-                  <span key={index} className="num nw">
-                    {part.text}
-                  </span>
-                ) : (
-                  part.text
-                ),
-              )
-            : g.reason}
-        </p>
+        <h2 ref={headingRef} tabIndex={-1}>群战结果未生成</h2>
+        <p>{errorParts ? errorParts.map((p, i) => (p.num ? <span key={i} className="num nw">{p.text}</span> : p.text)) : g.reason}</p>
       </div>
     );
+  }
   const summary = summarizeGroup(A, B, g, { na, nb })!;
   const wn = summary.headline;
   const groupModel = buildGroupReplay(
@@ -327,60 +225,24 @@ export function Group({
     { uid: A.u.id, fighter: A.F, count: na, civZh: civByEn(A.civ)?.zh ?? A.civ },
     { uid: B.u.id, fighter: B.F, count: nb, civZh: civByEn(B.civ)?.zh ?? B.civ },
   );
-  const unitById = { [A.u.id]: A.u, [B.u.id]: B.u };
   const hasKite = hasAnyKiteEnabled(g.contact.kite);
   const isDisengaged = g.status === 'disengaged';
-  const groupShareNote = hasKite
-    ? fighterUsesAssumeHit(A.F) || fighterUsesAssumeHit(B.F)
-      ? '一维接敌与边走边射（单方退距上限 40 格）；目录准确度 0% 单位按每击命中主目标估算，结果用于比较方案。'
-      : '一维接敌与边走边射（单方退距上限 40 格），结果用于比较方案。'
-    : fighterUsesAssumeHit(A.F) || fighterUsesAssumeHit(B.F)
-      ? '一维接敌与占位近似；目录准确度 0% 单位按每击命中主目标估算，结果用于比较方案。'
-      : '一维接敌与占位近似，结果用于比较方案。';
+  const assumeHit = fighterUsesAssumeHit(A.F) || fighterUsesAssumeHit(B.F);
+  const groupShareNote = `${hasKite ? '一维接敌与边走边射（单方退距上限 40 格）' : '一维接敌与占位近似'}${assumeHit ? '；目录准确度 0% 单位按每击命中主目标估算，' : '，'}结果用于比较方案。`;
+
   return (
     <div id="duel-res" className="posbox" ref={resultElRef}>
       <h2 className={'duel-win w-' + summary.winner} ref={headingRef} tabIndex={-1}>
         <Icon name={summary.icon} /> {wn}
         <small className="note">
-          {' '}
-          · 用时 <span className="num nw">{r1(g.duration)} 秒</span>
-          {g.status === 'win' && (
-            <>
-              {' '}
-              · 剩余 <span className="num nw">{g.winner === 'b' ? g.bAlive : g.aAlive} 个单位</span>、总生命{' '}
-              <span className="num nw">{formatHp(g.hpLeft)}</span>
-            </>
-          )}
-          {isDisengaged && (
-            <>
-              {' '}
-              · A 剩余{' '}
-              <span className="num nw">
-                {g.aAlive} / {na}
-              </span>{' '}
-              · B 剩余{' '}
-              <span className="num nw">
-                {g.bAlive} / {nb}
-              </span>
-            </>
-          )}
+          {' '}· 用时 <span className="num nw">{r1(g.duration)} 秒</span>
+          {g.status === 'win' && <> · 剩余 <span className="num nw">{g.winner === 'b' ? g.bAlive : g.aAlive} 个单位</span>、总生命 <span className="num nw">{formatHp(g.hpLeft)}</span></>}
+          {isDisengaged && <> · A 剩余 <span className="num nw">{g.aAlive} / {na}</span> · B 剩余 <span className="num nw">{g.bAlive} / {nb}</span></>}
         </small>
       </h2>
       <DuelMechNotes a={A} b={B} group na={na} nb={nb} />
-      {isDisengaged && g.contact.kite && (
-        <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={g.contact.kite.disengagedAt ?? g.duration} />
-      )}
-      <DuelUnmodeledNotes
-        group
-        entries={[
-          { side: 'a', badge: 'A', unit: A.u, civ: A.civ, age: A.age, selectedTechs: selectedTechsOf(A), assumeHit: fighterUsesAssumeHit(A.F) },
-          { side: 'b', badge: 'B', unit: B.u, civ: B.civ, age: B.age, selectedTechs: selectedTechsOf(B), assumeHit: fighterUsesAssumeHit(B.F) },
-        ]}
-        vgSides={[
-          { rowKey: 'a', k: 'a', unitId: A.u.id, civ: A.civ, age: A.age, rof: A.S.rof, seconds: g.contact.a[0]!.meleeUnitSeconds },
-          { rowKey: 'b', k: 'b', unitId: B.u.id, civ: B.civ, age: B.age, rof: B.S.rof, seconds: g.contact.b[0]!.meleeUnitSeconds },
-        ]}
-      />
+      {isDisengaged && g.contact.kite && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={g.contact.kite.disengagedAt ?? g.duration} />}
+      <DuelUnmodeledNotes group entries={unmodeledEntries(A, B)} vgSides={vgSidesOf(A, B, g.contact.a[0]!.meleeUnitSeconds, g.contact.b[0]!.meleeUnitSeconds)} />
       <GroupContact
         value={g.contact}
         status={g.status}
@@ -388,30 +250,12 @@ export function Group({
         b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough, ...g.contact.b[0]! }}
         standingDeltaVolleys={standingDeltaVolleys}
       />
-      <BattleReplay model={groupModel} unitById={unitById} />
-      <ShareImage
-        title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`}
-        stats={[
-          ['模拟用时', `${r1(g.duration)} 秒`],
-          ['A 存活', g.aAlive],
-          ['B 存活', g.bAlive],
-        ]}
-        note={groupShareNote}
-      />
+      <BattleReplay model={groupModel} unitById={{ [A.u.id]: A.u, [B.u.id]: B.u }} />
+      <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`} stats={[['模拟用时', `${r1(g.duration)} 秒`], ['A 存活', g.aAlive], ['B 存活', g.bAlive]]} note={groupShareNote} />
       <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} />
       <CounterSummary a={A.F} b={B.F} />
       <table className="stat duel-tab">
-        <tbody>
-          <tr>
-            <td>数量</td>
-            <td className="num nw">
-              A {na}，剩 {g.aAlive}
-            </td>
-            <td className="num nw">
-              B {nb}，剩 {g.bAlive}
-            </td>
-          </tr>
-        </tbody>
+        <tbody><tr><td>数量</td><td className="num nw">A {na}，剩 {g.aAlive}</td><td className="num nw">B {nb}，剩 {g.bAlive}</td></tr></tbody>
       </table>
       <TradeRow A={A} B={B} na={na} nb={nb} aAlive={g.aAlive} bAlive={g.bAlive} />
       <GroupTimeline result={g} na={na} nb={nb} />

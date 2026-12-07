@@ -6,53 +6,28 @@ import { AGE_ZH } from '../../../domain/ratings';
 import { makeSimContext } from '../../../domain/simulator';
 import type { Tech, Trees, Unit } from '../../../domain/types';
 import {
-  buildCivRankDuelHref,
-  buildUnitCivRank,
-  computeUnitCivRankSummary,
-  filterUnitCivRankRows,
-  RANK_COL_META_BY_KEY,
-  RANK_METRIC_COLS,
-  sortUnitCivRankRows,
-  unitRankAgeBounds,
-  unitRankCombatKind,
-  type RankMetricCol,
-  type RankSortCol,
-  type SortDir,
-  type UnitCivRankRow,
+  buildCivRankDuelHref, buildUnitCivRank, computeUnitCivRankSummary, filterUnitCivRankRows,
+  RANK_COL_META_BY_KEY, RANK_METRIC_COLS, sortUnitCivRankRows, unitRankAgeBounds, unitRankCombatKind,
+  type RankMetricCol, type RankSortCol, type SortDir, type UnitCivRankRow,
 } from '../../../domain/unitCivRank';
 import {
-  classifyUnitRankEmptyState,
-  filterRowsByTechs,
-  readUnitRankQuery,
-  reconcilePkOnTechFilter,
-  reconcileTechFilterOnAgeChange,
-  resolveUnitRankUrl,
-  stripUnitRankQuery,
-  withUnitRankQuery,
+  classifyUnitRankEmptyState, filterRowsByTechs, readUnitRankQuery, reconcilePkOnTechFilter,
+  reconcileTechFilterOnAgeChange, resolveUnitRankUrl, stripUnitRankQuery, withUnitRankQuery,
 } from '../../../domain/unitCivRankFilter';
 import { useNarrowTable } from '../../../shared/hooks/useNarrowTable';
-import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
-import { Icon } from '../../../shared/ui/Icon';
-import { NumWrappedText, SearchInput } from '../../../shared/ui/widgets';
+import { CivRankChampionsBar, CivRankMobileSort, CivRankMoreButton, CivRankToolbar } from '../../../shared/ui/CivRankPrimitives';
+import { NumWrappedText } from '../../../shared/ui/widgets';
 import { UnitCivRankRelicNotes, UnitCivRankTable } from './UnitCivRankTable';
-import { UnitCivRankChampions, UnitCivRankEmpty, UnitCivRankPkBar, UnitCivRankTechFilter, type UnitCivRankAgeNotice } from './UnitCivRankTechFilter';
+import { UnitCivRankEmpty, UnitCivRankPkBar, UnitCivRankTechFilter, type UnitCivRankAgeNotice } from './UnitCivRankTechFilter';
 import '../../../shared/styles/civ-rank.css';
 import './unit-civ-rank.css';
 
 const COLLAPSE_LIMIT = 12;
 
-interface UnitCivRankProps {
-  unit: Unit;
-  core: { techs: Tech[] };
-  trees: Trees | null;
-  treeWaiting: ReactNode;
-  onRankQuerySync?: (nextSearch: string) => void;
-}
-
-export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }: UnitCivRankProps) {
-  const loc = useLocation();
-  const nav = useNavigate();
-  const narrow = useNarrowTable();
+export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }: {
+  unit: Unit; core: { techs: Tech[] }; trees: Trees | null; treeWaiting: ReactNode; onRankQuerySync?: (nextSearch: string) => void;
+}) {
+  const loc = useLocation(), nav = useNavigate(), narrow = useNarrowTable();
   const bounds = useMemo(() => unitRankAgeBounds(unit), [unit]);
   const parsedQuery = useMemo(() => readUnitRankQuery(loc.search, bounds.availableAges), [loc.search, bounds.availableAges]);
   const initialCombat = unitRankCombatKind(unit);
@@ -78,53 +53,32 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
 
   if (prevSearch !== loc.search) {
     setPrevSearch(loc.search);
-    if (localSyncSearch === loc.search) {
-      setLocalSyncSearch(null);
-    } else {
+    if (localSyncSearch === loc.search) setLocalSyncSearch(null);
+    else {
       if (localSyncSearch !== null) setLocalSyncSearch(null);
-      if (parsedQuery.rankAge !== null) {
-        setAge(parsedQuery.rankAge);
-        setAgeNotice(null);
-      } else if (parsedQuery.hasRankTech) {
-        setAge(4);
-        setAgeNotice(null);
-      }
+      if (parsedQuery.rankAge !== null) { setAge(parsedQuery.rankAge); setAgeNotice(null); }
+      else if (parsedQuery.hasRankTech) { setAge(4); setAgeNotice(null); }
     }
   }
 
   const ctx = useMemo(() => (trees ? makeSimContext(core.techs, trees) : null), [core.techs, trees]);
-  const effectiveAge = Math.max(bounds.minAge, age);
-  const data = useMemo(() => (ctx ? buildUnitCivRank(ctx, unit, effectiveAge, {}) : null), [ctx, unit, effectiveAge]);
-  const rowByCiv = useMemo(() => {
-    const map = new Map<string, UnitCivRankRow>();
-    if (data) for (const r of data.rows) map.set(r.civ, r);
-    return map;
-  }, [data]);
-
-  const urlResolved = useMemo(
-    () => (data ? resolveUnitRankUrl(loc.search, data.filterTechs, bounds.availableAges) : null),
-    [data, loc.search, bounds.availableAges],
-  );
+  const data = useMemo(() => (ctx ? buildUnitCivRank(ctx, unit, Math.max(bounds.minAge, age), {}) : null), [ctx, unit, bounds.minAge, age]);
+  const rowByCiv = useMemo(() => new Map((data?.rows ?? []).map((r) => [r.civ, r])), [data]);
+  const urlResolved = useMemo(() => (data ? resolveUnitRankUrl(loc.search, data.filterTechs, bounds.availableAges) : null), [data, loc.search, bounds.availableAges]);
   const selectedTechIds = useMemo(() => urlResolved?.validTechIds ?? [], [urlResolved]);
-  const urlNotice = urlResolved?.notice ?? null;
   const hasActiveTechFilter = selectedTechIds.length > 0;
   const techFilteredRows = useMemo(() => (data ? filterRowsByTechs(data.rows, selectedTechIds) : []), [data, selectedTechIds]);
 
-  const activeSummary = useMemo(() => {
-    if (!data) return null;
-    return hasActiveTechFilter ? computeUnitCivRankSummary(techFilteredRows, data.applicableCols) : { bestValues: data.bestValues, champions: data.champions };
-  }, [data, hasActiveTechFilter, techFilteredRows]);
-
-  const tableData = useMemo(() => {
-    if (!data || !activeSummary) return null;
-    return hasActiveTechFilter ? { ...data, bestValues: activeSummary.bestValues, champions: activeSummary.champions } : data;
-  }, [data, activeSummary, hasActiveTechFilter]);
-
-  const sortedRows = useMemo(() => (data ? sortUnitCivRankRows(techFilteredRows, sortCol, sortDir) : []), [data, techFilteredRows, sortCol, sortDir]);
-  const filtered = useMemo(
-    () => (data ? filterUnitCivRankRows(sortedRows, query, unit, data.age) : { rows: [] as UnitCivRankRow[], emptyMessage: null }),
-    [data, sortedRows, query, unit],
+  const activeSummary = useMemo(
+    () => (!data ? null : hasActiveTechFilter ? computeUnitCivRankSummary(techFilteredRows, data.applicableCols) : { bestValues: data.bestValues, champions: data.champions }),
+    [data, hasActiveTechFilter, techFilteredRows],
   );
+  const tableData = useMemo(
+    () => (!data || !activeSummary ? null : hasActiveTechFilter ? { ...data, bestValues: activeSummary.bestValues, champions: activeSummary.champions } : data),
+    [data, activeSummary, hasActiveTechFilter],
+  );
+  const sortedRows = useMemo(() => (data ? sortUnitCivRankRows(techFilteredRows, sortCol, sortDir) : []), [data, techFilteredRows, sortCol, sortDir]);
+  const filtered = useMemo(() => (data ? filterUnitCivRankRows(sortedRows, query, unit, data.age) : { rows: [] as UnitCivRankRow[], emptyMessage: null }), [data, sortedRows, query, unit]);
   const selectedFilterTechs = useMemo(() => {
     if (!data || !hasActiveTechFilter) return [];
     const selSet = new Set(selectedTechIds);
@@ -132,32 +86,17 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
   }, [data, hasActiveTechFilter, selectedTechIds]);
 
   const emptyState = useMemo(
-    () =>
-      !data
-        ? { kind: 'none' as const }
-        : classifyUnitRankEmptyState({
-            selectedTechs: selectedFilterTechs,
-            techFilteredRows,
-            allAgeRows: data.rows,
-            filteredResult: filtered,
-            rawQuery: query,
-            unit,
-            age: data.age,
-          }),
+    () => (!data ? { kind: 'none' as const } : classifyUnitRankEmptyState({ selectedTechs: selectedFilterTechs, techFilteredRows, allAgeRows: data.rows, filteredResult: filtered, rawQuery: query, unit, age: data.age })),
     [data, selectedFilterTechs, techFilteredRows, filtered, query, unit],
   );
 
-  // 外部 / POP 导航改变科技筛选结果时同步裁剪 PK 槽位（纯文本 query 不触发）。
   const techScopeKey = `${age}:${selectedTechIds.join(',')}`;
   const [prevTechScopeKey, setPrevTechScopeKey] = useState(techScopeKey);
   if (data && prevTechScopeKey !== techScopeKey) {
     setPrevTechScopeKey(techScopeKey);
     if (hasActiveTechFilter && selected.length > 0) {
       const { keptCivs, removedNames } = reconcilePkOnTechFilter(selected, techFilteredRows, rowByCiv);
-      if (removedNames.length > 0) {
-        setSelected(keptCivs);
-        setRemovedNotice(`${removedNames.join('、')}不满足所选科技筛选，已从单位 PK 移出。`);
-      }
+      if (removedNames.length) { setSelected(keptCivs); setRemovedNotice(`${removedNames.join('、')}不满足所选科技筛选，已从单位 PK 移出。`); }
     }
   }
 
@@ -177,77 +116,48 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
     setAgeNotice(null);
     if (data && selected.length > 0) {
       const { keptCivs, removedNames } = reconcilePkOnTechFilter(selected, filterRowsByTechs(data.rows, nextIds), rowByCiv);
-      if (removedNames.length > 0) {
-        setSelected(keptCivs);
-        setRemovedNotice(`${removedNames.join('、')}不满足所选科技筛选，已从单位 PK 移出。`);
-      } else {
-        setRemovedNotice(null);
-      }
-    } else {
-      setRemovedNotice(null);
-    }
+      if (removedNames.length) { setSelected(keptCivs); setRemovedNotice(`${removedNames.join('、')}不满足所选科技筛选，已从单位 PK 移出。`); }
+      else setRemovedNotice(null);
+    } else setRemovedNotice(null);
     replaceRankSearch(withUnitRankQuery(loc.search, nextIds, nextIds.length > 0 && age !== 4 ? age : null));
   };
 
-  const handleClearTechs = () => {
-    setAgeNotice(null);
-    setRemovedNotice(null);
-    replaceRankSearch(stripUnitRankQuery(loc.search));
-  };
-
-  const handleDismissUrlNotice = () => {
-    replaceRankSearch(withUnitRankQuery(loc.search, selectedTechIds, hasActiveTechFilter && age !== 4 ? age : null));
-  };
+  const handleClearTechs = () => { setAgeNotice(null); setRemovedNotice(null); replaceRankSearch(stripUnitRankQuery(loc.search)); };
+  const handleDismissUrlNotice = () => replaceRankSearch(withUnitRankQuery(loc.search, selectedTechIds, hasActiveTechFilter && age !== 4 ? age : null));
 
   const handleAgeChange = (nextAge: number) => {
     if (nextAge === age) return;
     setAge(nextAge);
     const nextData = ctx ? buildUnitCivRank(ctx, unit, nextAge) : null;
-    const { keptIds, removedTechs } =
-      data && nextData ? reconcileTechFilterOnAgeChange(selectedTechIds, data.filterTechs, nextData.filterTechs) : { keptIds: [], removedTechs: [] };
+    const { keptIds, removedTechs } = data && nextData ? reconcileTechFilterOnAgeChange(selectedTechIds, data.filterTechs, nextData.filterTechs) : { keptIds: [], removedTechs: [] };
     const nextAgeZh = AGE_ZH[nextAge] ?? `${nextAge}时代`;
-    setAgeNotice(removedTechs.length > 0 ? { nextAgeZh, removedNames: removedTechs.map((t) => t.zh) } : null);
+    setAgeNotice(removedTechs.length ? { nextAgeZh, removedNames: removedTechs.map((t) => t.zh) } : null);
     if (hasActiveTechFilter || parsedQuery.hasRankTech || parsedQuery.hasRankAge) {
       replaceRankSearch(withUnitRankQuery(loc.search, keptIds, keptIds.length > 0 && nextAge !== 4 ? nextAge : null));
     }
-    if (selected.length === 0) {
-      setRemovedNotice(null);
-      return;
-    }
+    if (!selected.length) return setRemovedNotice(null);
     const nextMatchedCivs = nextData ? new Set(filterRowsByTechs(nextData.rows, keptIds).map((r) => r.civ)) : null;
-    const kept: string[] = [];
-    const untrainableNames: string[] = [];
-    const mismatchNames: string[] = [];
+    const kept: string[] = [], untrainable: string[] = [], mismatch: string[] = [];
     for (const civ of selected) {
-      if (trainingUnitAge(civ, unit.id, unit.age) > nextAge) untrainableNames.push(rowByCiv.get(civ)?.civZh ?? civ);
-      else if (nextMatchedCivs && !nextMatchedCivs.has(civ)) mismatchNames.push(rowByCiv.get(civ)?.civZh ?? civ);
+      if (trainingUnitAge(civ, unit.id, unit.age) > nextAge) untrainable.push(rowByCiv.get(civ)?.civZh ?? civ);
+      else if (nextMatchedCivs && !nextMatchedCivs.has(civ)) mismatch.push(rowByCiv.get(civ)?.civZh ?? civ);
       else kept.push(civ);
     }
     setSelected(kept);
-    const notices: string[] = [];
-    if (untrainableNames.length > 0) notices.push(`${untrainableNames.join('、')}${nextAgeZh}不能训练，已移出`);
-    if (mismatchNames.length > 0) notices.push(`${mismatchNames.join('、')}不满足所选科技筛选，已从单位 PK 移出。`);
-    setRemovedNotice(notices.length > 0 ? notices.join('；') : null);
+    const notices = [
+      ...(untrainable.length ? [`${untrainable.join('、')}${nextAgeZh}不能训练，已移出`] : []),
+      ...(mismatch.length ? [`${mismatch.join('、')}不满足所选科技筛选，已从单位 PK 移出。`] : []),
+    ];
+    setRemovedNotice(notices.length ? notices.join('；') : null);
   };
 
   const handleSort = (col: RankSortCol) => {
     if (sortCol === col) setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-    else {
-      setSortCol(col);
-      setSortDir(col === 'civ' ? 'asc' : RANK_COL_META_BY_KEY[col].bestDir);
-    }
-  };
-  const handleChampionClick = (col: RankMetricCol, bestDir: SortDir) => {
-    setSortCol(col);
-    setSortDir(bestDir);
+    else { setSortCol(col); setSortDir(col === 'civ' ? 'asc' : RANK_COL_META_BY_KEY[col].bestDir); }
   };
   const handleToggleSelect = (civ: string) => {
     setRemovedNotice(null);
     setSelected((prev) => (prev.includes(civ) ? prev.filter((item) => item !== civ) : prev.length >= 2 ? prev : [...prev, civ]));
-  };
-  const handleClearSelect = () => {
-    setRemovedNotice(null);
-    setSelected([]);
   };
 
   const selectedRows = selected.map((civ) => rowByCiv.get(civ)).filter((r): r is UnitCivRankRow => !!r);
@@ -255,7 +165,6 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
   const canLaunchDuel = allowDuelSelect && selectedRows.length === 2;
   const duelHref = canLaunchDuel ? buildCivRankDuelHref(unit.id, selectedRows[0]!, selectedRows[1]!, data.age, data.combatKind) : '';
   const ageLabel = AGE_ZH[data?.age ?? age] ?? `${age}时代`;
-  const activeChampions = activeSummary?.champions ?? [];
 
   return (
     <section className="ud-section ucr" id="unit-civ-rank" aria-label="各文明满科技对照">
@@ -264,108 +173,56 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
         <p className="ucr-sub ds-muted-sm">每个文明按单位 PK 的「满科技」自动计入本方常驻团队加成，并研究完本时代能研究的数值科技与造价科技；只列客观数值，不给综合分。</p>
       </div>
 
-      {!data || !tableData ? (
-        treeWaiting
-      ) : (
+      {!data || !tableData ? treeWaiting : (
         <>
-          <div className="ucr-toolbar ds-row-wrap">
-            <div className="ucr-toolbar-left ds-row-wrap">
-              {bounds.availableAges.length > 1 ? (
-                <AgePicker
-                  variant="inline"
-                  inlineStyle="segmented"
-                  className="ucr-ages"
-                  label="选择时代"
-                  value={String(data.age)}
-                  options={buildAgeOptions(bounds.availableAges as AgeNum[])}
-                  onChange={(v) => handleAgeChange(Number(v))}
-                />
-              ) : (
-                <span className="ucr-age-static ds-pill ds-text2-sm">{ageLabel}满科技</span>
-              )}
-              {data.totalCivCount > COLLAPSE_LIMIT && (
-                <div className="ucr-search-wrap">
-                  <SearchInput id="ucr-search" value={query} onChange={setQuery} placeholder="搜索文明" label="搜索文明" />
-                </div>
-              )}
-            </div>
-            <p className="ucr-count ds-muted-sm">
-              {hasActiveTechFilter ? (
-                <>
-                  符合科技筛选 <span className="num nw">{techFilteredRows.length}</span> / <span className="num nw">{data.rows.length}</span> 个{ageLabel}
-                  可训练文明
-                </>
-              ) : (
-                <>
-                  {ageLabel}可训练 <span className="num nw">{data.rows.length}</span> / <span className="num nw">{data.totalCivCount}</span> 个文明
-                </>
-              )}
-            </p>
-          </div>
-
-          <UnitCivRankTechFilter
-            filterTechs={data.filterTechs}
-            selectedTechIds={selectedTechIds}
-            matchedCount={techFilteredRows.length}
-            totalCount={data.rows.length}
-            ageNotice={ageNotice}
-            urlNotice={urlNotice}
-            onToggleTech={handleToggleTech}
-            onClearTechs={handleClearTechs}
-            onDismissUrlNotice={handleDismissUrlNotice}
+          <CivRankToolbar
+            availableAges={bounds.availableAges}
+            age={data.age}
+            ageLabel={ageLabel}
+            showSearch={data.totalCivCount > COLLAPSE_LIMIT}
+            searchId="ucr-search"
+            query={query}
+            onQueryChange={setQuery}
+            onAgeChange={handleAgeChange}
+            countNode={
+              hasActiveTechFilter
+                ? <>符合科技筛选 <span className="num nw">{techFilteredRows.length}</span> / <span className="num nw">{data.rows.length}</span> 个{ageLabel}可训练文明</>
+                : <>{ageLabel}可训练 <span className="num nw">{data.rows.length}</span> / <span className="num nw">{data.totalCivCount}</span> 个文明</>
+            }
           />
 
-          <UnitCivRankChampions
-            champions={activeChampions}
+          <UnitCivRankTechFilter
+            filterTechs={data.filterTechs} selectedTechIds={selectedTechIds} matchedCount={techFilteredRows.length}
+            totalCount={data.rows.length} ageNotice={ageNotice} urlNotice={urlResolved?.notice ?? null}
+            onToggleTech={handleToggleTech} onClearTechs={handleClearTechs} onDismissUrlNotice={handleDismissUrlNotice}
+          />
+
+          <CivRankChampionsBar
+            champions={activeSummary?.champions ?? []}
             matchedCount={techFilteredRows.length}
-            hasActiveTechFilter={hasActiveTechFilter}
+            labelNode={hasActiveTechFilter ? <>各项第一（当前 <span className="num nw">{techFilteredRows.length}</span> 家）</> : '各项第一'}
             sortCol={sortCol}
             sortDir={sortDir}
-            onSelectChampion={handleChampionClick}
+            onSelect={(col, dir) => { setSortCol(col); setSortDir(dir); }}
           />
 
           {data.commonMechanisms.length > 0 && <p className="ucr-common ds-text2-xs">全部文明都有：{data.commonMechanisms.join('、')}（未计入单位 PK 模拟）</p>}
 
           <UnitCivRankPkBar
-            data={data}
-            techFilteredRows={techFilteredRows}
-            selectedRows={selectedRows}
-            removedNotice={removedNotice}
-            ageLabel={ageLabel}
-            narrow={narrow}
-            canLaunchDuel={canLaunchDuel}
-            duelHref={duelHref}
-            onToggleSelect={handleToggleSelect}
-            onClearSelect={handleClearSelect}
+            data={data} techFilteredRows={techFilteredRows} selectedRows={selectedRows} removedNotice={removedNotice}
+            ageLabel={ageLabel} narrow={narrow} canLaunchDuel={canLaunchDuel} duelHref={duelHref}
+            onToggleSelect={handleToggleSelect} onClearSelect={() => { setRemovedNotice(null); setSelected([]); }}
           />
 
           {narrow && (
-            <div className="ucr-mobile-sort ds-row">
-              <label htmlFor="ucr-sort-select" className="ucr-ms-label ds-field-label">
-                排序
-              </label>
-              <select
-                id="ucr-sort-select"
-                className="ucr-ms-select ds-flex-1"
-                value={sortCol}
-                onChange={(e) => {
-                  const next = e.target.value as RankSortCol;
-                  setSortCol(next);
-                  setSortDir(next === 'civ' ? 'asc' : RANK_COL_META_BY_KEY[next].bestDir);
-                }}
-              >
-                {RANK_METRIC_COLS.filter((m) => data.applicableCols.includes(m.col)).map((m) => (
-                  <option key={m.col} value={m.col}>
-                    {m.fullLabel}
-                  </option>
-                ))}
-                <option value="civ">文明</option>
-              </select>
-              <button type="button" className="ucr-ms-dir ds-surface ds-inline-sm ds-field-label" onClick={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}>
-                <Icon name={sortDir === 'desc' ? 'arrow-down' : 'arrow-up'} />
-                <span>{sortDir === 'desc' ? '从高到低' : '从低到高'}</span>
-              </button>
-            </div>
+            <CivRankMobileSort
+              selectId="ucr-sort-select"
+              cols={RANK_METRIC_COLS.filter((m) => data.applicableCols.includes(m.col))}
+              sortCol={sortCol}
+              sortDir={sortDir}
+              onSelectCol={(next) => { setSortCol(next); setSortDir(next === 'civ' ? 'asc' : RANK_COL_META_BY_KEY[next].bestDir); }}
+              onToggleDir={() => setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+            />
           )}
 
           {emptyState.kind !== 'none' ? (
@@ -373,74 +230,31 @@ export function UnitCivRank({ unit, core, trees, treeWaiting, onRankQuerySync }:
           ) : (
             <>
               <p className="ucr-scope-note ds-muted-xs">「缺」和「科技齐全」仅指通用及区域科技。</p>
-              <UnitCivRankTable
-                data={tableData}
-                rows={visibleRows}
-                narrow={narrow}
-                sortCol={sortCol}
-                sortDir={sortDir}
-                selected={selected}
-                allowSelect={allowDuelSelect}
-                onSort={handleSort}
-                onToggleSelect={handleToggleSelect}
-              />
-              {!query.trim() && !hasActiveTechFilter && collapsibleCount > 0 && (
-                <div className="ucr-more-wrap">
-                  {hiddenCount > 0 ? (
-                    <button type="button" className="ud-btn ucr-more-btn" onClick={() => setShowAll(true)}>
-                      <span>
-                        显示其余 <span className="num nw">{hiddenCount}</span> 个文明
-                      </span>
-                      <Icon name="chevron-down" />
-                    </button>
-                  ) : (
-                    <button type="button" className="ud-btn ucr-more-btn" onClick={() => setShowAll(false)}>
-                      <span>收起</span>
-                      <Icon name="chevron-up" />
-                    </button>
-                  )}
-                </div>
-              )}
+              <UnitCivRankTable data={tableData} rows={visibleRows} narrow={narrow} sortCol={sortCol} sortDir={sortDir} selected={selected} allowSelect={allowDuelSelect} onSort={handleSort} onToggleSelect={handleToggleSelect} />
+              {!query.trim() && !hasActiveTechFilter && collapsibleCount > 0 && <CivRankMoreButton btnClassName="ud-btn" hiddenCount={hiddenCount} onToggle={setShowAll} />}
             </>
           )}
 
           <ul className="ucr-notes ds-muted-xs">
-            {data.combatKind === 'normal' ? (
-              <li>裸 DPS = 攻击 ÷ 攻击间隔，不计护甲、命中率和克制加成。</li>
-            ) : data.combatKind === 'non-attacking' ? (
-              <li>无普通攻击：攻击、攻击间隔和裸 DPS 不适用，默认按生命排序。</li>
-            ) : (
-              <li>爆炸单位，无攻击间隔：攻击间隔和裸 DPS 不适用，默认按攻击排序。</li>
-            )}
-            {data.rows.length < data.totalCivCount && (
-              <li>
-                其余 <span className="num nw">{data.totalCivCount - data.rows.length}</span> 个文明要到{AGE_ZH[data.standardAge]}才能训练{unit.zh}。
-              </li>
-            )}
+            <li>
+              {data.combatKind === 'normal' ? '裸 DPS = 攻击 ÷ 攻击间隔，不计护甲、命中率和克制加成。'
+                : data.combatKind === 'non-attacking' ? '无普通攻击：攻击、攻击间隔和裸 DPS 不适用，默认按生命排序。'
+                : '爆炸单位，无攻击间隔：攻击间隔和裸 DPS 不适用，默认按攻击排序。'}
+            </li>
+            {data.rows.length < data.totalCivCount && <li>其余 <span className="num nw">{data.totalCivCount - data.rows.length}</span> 个文明要到{AGE_ZH[data.standardAge]}才能训练{unit.zh}。</li>}
             {data.hasEstimatedCost && <li>「估算」：含尚未完全解码的造价科技，总价按已解码部分计算。</li>}
             <li>各文明数值与训练时间均已自动计入本方常驻团队加成，未计征招及建筑工作效率加成（完整产兵周期见「持续生产」）。</li>
             <li>「缺」：本时代其他文明能研究、这个文明研究不了的通用科技。</li>
             {data.filterTechs.length > 0 && (
-              <li data-t="ucr-tech-filter-note">
-                科技筛选仅列当前时代存在文明差异的通用与区域科技，勾选后按「同时具备（AND）」过滤文明，表内仍显示各文明满科技面板；按修道院非数值科技或独特科技筛选请前往「文明」页。
-              </li>
+              <li data-t="ucr-tech-filter-note">科技筛选仅列当前时代存在文明差异的通用与区域科技，勾选后按「同时具备（AND）」过滤文明，表内仍显示各文明满科技面板；按修道院非数值科技或独特科技筛选请前往「文明」页。</li>
             )}
             {data.hasBonusDamageReduction && (
-              <li data-t="ucr-bdr-note">
-                「额外伤害减免」：文明常驻减免非基础克制伤害，已计入科技模拟器与单位 PK，不改变上表 <span className="num nw">11</span> 列基础面板与排序。
-              </li>
+              <li data-t="ucr-bdr-note">「额外伤害减免」：文明常驻减免非基础克制伤害，已计入科技模拟器与单位 PK，不改变上表 <span className="num nw">11</span> 列基础面板与排序。</li>
             )}
             {data.hasModeledMech && (
-              <li data-t="ucr-modeled-note">
-                绿色实底标签（专属护甲类修正、克制伤害加成、无视护甲等）：已计入科技模拟器与单位 PK
-                结算，不改变上表基础数值列与排序；灰色「未计入：…」代表尚未纳入模拟。
-              </li>
+              <li data-t="ucr-modeled-note">绿色实底标签（专属护甲类修正、克制伤害加成、无视护甲等）：已计入科技模拟器与单位 PK 结算，不改变上表基础数值列与排序；灰色「未计入：…」代表尚未纳入模拟。</li>
             )}
-            {data.hasMountedReduction && (
-              <li data-t="ucr-armc-note">
-                <NumWrappedText text={ARMC_CLASS_NOTE} />
-              </li>
-            )}
+            {data.hasMountedReduction && <li data-t="ucr-armc-note"><NumWrappedText text={ARMC_CLASS_NOTE} /></li>}
             {data.hasRelicBonus && <UnitCivRankRelicNotes rows={data.rows} />}
           </ul>
         </>

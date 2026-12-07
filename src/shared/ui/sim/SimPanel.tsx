@@ -2,28 +2,26 @@
 import type { ReactNode } from 'react';
 import { AgePicker, buildAgeOptions, type AgeNum } from '../AgePicker';
 import { CivPicker } from '../CivPicker';
-import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { SimResearchPricesData } from '../../../data/simResearchPrices';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import type { CivRelicBonus } from '../../../domain/effects';
 import { toggleTech } from '../../../domain/prereq';
 import { AGE_ZH } from '../../../domain/ratings';
-import { allNumeric, presetUpTo, simGroup, type SimTech } from '../../../domain/simulator';
-import { quoteSimTechPrice, summarizeSimResearch } from '../../../domain/simResearchCost';
+import { allNumeric, presetUpTo, type SimTech } from '../../../domain/simulator';
+import { summarizeSimResearch } from '../../../domain/simResearchCost';
 import type { SimCostBadgeKind, SimEffectiveCostView } from '../../../domain/simEffectiveCost';
 import type { StatSet, Tech } from '../../../domain/types';
-import { TechIcon } from '../art';
 import { Icon } from '../Icon';
-import { RelicCountSelector } from '../RelicCountSelector';
 import { NumWrappedText } from '../widgets';
 import { fmtStat } from '../../utils/simFormat';
 import { DATA_SOURCES } from '../../utils/dataInfo';
 import { ArmorClasses, BonusTable, CLASS_AKA } from './SimCombatBasis';
 import { SimEffectiveCost } from './SimEffectiveCost';
 import { StatRows, type StatRow } from './SimPanelStats';
-import { SimResearchSummaryCard, SimRowPrice } from './SimResearchSummary';
+import { SimResearchSummaryCard } from './SimResearchSummary';
 import { SimTeamBonusCard, ownSimTeamBonuses, type SimTeamBonusItem } from './SimTeamBonusCard';
+import { SimTechGroupList } from './SimTechGroups';
 
 export { ArmorClasses, BonusTable, CLASS_AKA };
 export type { SimTeamBonusItem, StatRow };
@@ -86,8 +84,6 @@ export default function SimPanel(p: SimPanelProps) {
   const sidePrefix = p.embedded === 'duel-a' ? 'A 方' : p.embedded === 'duel-b' ? 'B 方' : '';
   const tot = summarizeSimResearch(p.avail, p.sel, p.civ, p.age, p.researchPrices);
   const thumbRof = (p.sel.has(437) ? p.avail.find((x) => x.t.id === 437)?.ef : null)?.filter((e) => e.s === 'rof') ?? [];
-  const groups: Record<string, SimTech[]> = {};
-  p.avail.forEach((x) => (groups[simGroup(x.t)] ??= []).push(x));
   const withExtra = (ids: Set<number>, scope: 'all' | number) => {
     p.presetExtra?.(scope).forEach((id) => ids.add(id));
     return ids;
@@ -193,62 +189,19 @@ export default function SimPanel(p: SimPanelProps) {
       )}
       <div className="two">
         <div>
-          {p.relicControl && (
-            <div className="simg" data-t="sim-match-conditions">
-              <Subheading className={p.headingLevel === undefined ? undefined : 'sim-group-title'}>对局条件</Subheading>
-              <RelicCountSelector
-                variant="sim"
-                value={p.relicControl.value}
-                maxRelics={p.relicControl.bonus.maxRelics}
-                perRelicAtk={p.relicControl.bonus.perRelicAtk}
-                maxAtk={p.relicControl.bonus.maxAtk}
-                ageLocked={p.age < p.relicControl.bonus.minAge}
-                onChange={p.relicControl.onChange}
-              />
-            </div>
-          )}
-          {Object.entries(groups).map(([g, l]) => (
-            <div className="simg" key={g}>
-              <Subheading className={p.headingLevel === undefined ? undefined : 'sim-group-title'}>{g}</Subheading>
-              {l.map(({ t, ef, scopeNote }) => {
-                const on = p.sel.has(t.id);
-                const checkable = !!ef || !!p.selectableWithoutEffect?.has(t.id);
-                const badge = p.costTechBadges?.get(t.id);
-                return (
-                  <label
-                    key={t.id}
-                    className={`simt${on ? ' on' : ''}${checkable ? '' : ' txt'}${militaryTechAge(p.civ, t.id, t.age) > p.age && !on ? ' late' : ''}`}
-                  >
-                    {checkable ? <input type="checkbox" checked={on} onChange={() => toggle(t.id)} /> : <span className="tag">仅文本</span>}
-                    <TechIcon t={t} />
-                    <Link className="ulink tlink" to={`/tech/${t.id}`}>
-                      {t.zh}
-                    </Link>
-                    {(badge === 'cost' || badge === 'partial') && (
-                      <span className="sim-cost-badge is-good nw" data-t="sim-cost-badge">
-                        影响造价
-                      </span>
-                    )}
-                    {(badge === 'partial' || badge === 'undecoded') && (
-                      <span className="sim-cost-badge is-warn nw" data-t="sim-undecoded-badge">
-                        含未解码效果
-                      </span>
-                    )}
-                    <small>{AGE_ZH[t.age]!.slice(0, 2)}</small>
-                    <SimRowPrice quote={quoteSimTechPrice(t, p.civ, p.age, p.researchPrices)} rt={t.rt} />
-                    {!ef && scopeNote ? (
-                      <div className="sim-scope-note" data-t="sim-scope-note">
-                        {scopeNote}
-                      </div>
-                    ) : (
-                      !ef && t.desc && <div className="note">{t.desc}</div>
-                    )}
-                  </label>
-                );
-              })}
-            </div>
-          ))}
-          {!p.avail.length && <p className="note">该文明没有可影响此对象的已编码科技</p>}
+          <SimTechGroupList
+            avail={p.avail}
+            civ={p.civ}
+            age={p.age}
+            sel={p.sel}
+            isCheckable={({ t, ef }) => !!ef || !!p.selectableWithoutEffect?.has(t.id)}
+            onToggle={toggle}
+            costTechBadges={p.costTechBadges}
+            researchPrices={p.researchPrices}
+            subheadingTag={Subheading}
+            subheadingClassName={p.headingLevel === undefined ? undefined : 'sim-group-title'}
+            relicControl={p.relicControl}
+          />
           <SimTeamBonusCard civ={p.civ} teamBonuses={p.teamBonuses} headingLevel={p.headingLevel} />
         </div>
         <div>

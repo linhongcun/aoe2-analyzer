@@ -1,5 +1,6 @@
 /** Issue 224/1526: shared garrison data, types, host lookup, and pure unit/relic firepower formulas. */
 import raw from '../../../data/game/garrison_general.json';
+import { deepFreeze } from '../../shared/utils/deepFreeze';
 import { GARRISON_TECH_DATA } from '../garrisonTechs';
 import { GARRISON_HOST_IDS as hostIds } from '../../data/garrisonHosts';
 import type { Core } from '../../data';
@@ -176,14 +177,6 @@ export interface StaticGarrisonIndex {
   conditionalZeroReq: number[];
   baseUnits: (GeneralGarrisonUnit | undefined)[] | null;
   scopeByBuilding: Map<number, BuildingProductionScope>;
-}
-
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
-  }
-  return value;
 }
 
 export const GENERAL_GARRISON_DATA = deepFreeze(raw as unknown as GeneralGarrisonData);
