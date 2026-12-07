@@ -14,9 +14,6 @@ import { EVAL_AGE_SHORT_ZH, EVAL_AGE_ZH, EVAL_GOLD_SHORT_ZH, EVAL_GOLD_ZH } from
 import { evaluateMilitaryAxes } from '../../src/domain/civEvaluationMilitary';
 import {
   buildFreeGoldTechPrereqs,
-  buildMilitaryBonusesAndUnmodeled,
-  buildMilitaryGaps,
-  formatUnitLine,
   FREE_GOLD_CONVERSION_TECHS,
   militaryEmptyReason,
 } from '../../src/domain/civEvaluationMilitaryEvidence';
@@ -35,7 +32,7 @@ import {
 import { resolveCompareQuery, selectCompareCivilization, selectCompareEvalSlice, swapCompareCivilizations } from '../../src/domain/compare';
 import { civStatus, makeSimContext } from '../../src/domain/simulator';
 import { NumWrappedText } from '../../src/shared/ui/widgets';
-import { buildAllLandEvaluations, civEvaluationDestForSlice, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
+import { civEvaluationDestForSlice, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
 
 const ctx = loadCivEvalContext();
 const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
@@ -47,9 +44,9 @@ describe('Issue 1564: 6 切面守恒、4 项免金 UT、时代门控与非贸易
   it('6 切片 56 国零污染、43 标准封建掷矛/38 非炮塔守恒与 4 项免金 UT 校验', () => {
     expect([LAND_SLICE_KEYS.length, landSliceFilename(4, 'full'), landSliceFilename(3, 'none')]).toEqual([6, 'civ_evaluation.json', 'civ_evaluation_a3_none.json']);
     expect([EVAL_AGE_ZH[2], EVAL_AGE_SHORT_ZH[3], EVAL_GOLD_ZH.none, EVAL_GOLD_SHORT_ZH.none]).toEqual(['封建时代', '城堡', '后期缺金（无贸易线）', '后期缺金']);
-    expect([typeof buildAllLandEvaluations, typeof evaluateMilitaryAxes, typeof buildMilitaryGaps, typeof buildMilitaryBonusesAndUnmodeled, typeof formatUnitLine]).toEqual([
-      'function', 'function', 'function', 'function', 'function',
-    ]);
+    const milA2 = evaluateMilitaryAxes(ctx, simCtx, 2, 'full');
+    expect(milA2.ranged.Franks!.score).toBe(pinnedSlices.a2_full.civs.Franks!.axes.ranged.score);
+    expect(milA2.cavalry.Franks!.lines.length).toBeGreaterThan(0);
 
     const skirmBonus = new Set(['Byzantines', 'Dravidians', 'Incas', 'Mapuche', 'Lithuanians']);
     const stdSkirms = Object.keys(pinnedSlices.a2_full.civs).filter((c) => pinnedSlices.a2_full.civs[c]!.axes.ranged.score === 4.4 && !skirmBonus.has(c));

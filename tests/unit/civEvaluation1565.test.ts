@@ -13,7 +13,7 @@ import { useNavalEvaluation, type NavalEvaluationState, type NavalLoaderMod } fr
 import { garrisonArrowsFor } from '../../src/domain/civEvaluationDefense';
 import { buildNavalRubric, buildNavalSliceSummary, EVAL_THEATER_SHORT_ZH, EVAL_THEATER_ZH } from '../../src/domain/civEvaluationMeta';
 import { evaluateNavalCivs, topNavalAxes, type EvaluateNavalCivsOptions } from '../../src/domain/civEvaluationNaval';
-import { computeNavalMissingTechs, computeNavalUnitPower, evaluateNavalCombatAxes, techCostMultiplier } from '../../src/domain/civEvaluationNavalCombat';
+import { computeNavalMissingTechs, computeNavalUnitPower, techCostMultiplier } from '../../src/domain/civEvaluationNavalCombat';
 import { DOCK_FORM_TARGET_BY_AGE, evaluateNavalWaterEcoAxis, NAVAL_ECO_TECH_IDS } from '../../src/domain/civEvaluationNavalEco';
 import {
   auditNavalUnitPool,
@@ -40,7 +40,7 @@ import { modeledFullProjectiles } from '../../src/domain/duelFighter';
 import { civStatus, makeSimContext } from '../../src/domain/simulator';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
 import { NumWrappedText } from '../../src/shared/ui/widgets';
-import { buildAllNavalEvaluations, buildNavalEvaluation, civEvaluationNavalDestForAge, formatCivEvaluationJson, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
+import { buildNavalEvaluation, civEvaluationNavalDestForAge, formatCivEvaluationJson, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
 
 const ctx = loadCivEvalContext();
 const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
@@ -66,7 +66,9 @@ describe('Issue 1565: 28 船坞单位池审计、海战红线与 #1679 多弹丸
     expect([DEFAULT_NAVAL_SLICE, NAVAL_SLICE_KEYS, navalSliceFilename(4), EVAL_THEATER_ZH.naval, EVAL_THEATER_SHORT_ZH.naval, DOCK_FORM_TARGET_BY_AGE]).toEqual([
       { age: 4, goldState: 'full', theater: 'naval' }, ['naval_a4', 'naval_a3', 'naval_a2'], 'civ_evaluation_naval_a4.json', '海战能力', '海战', { 2: 'unit:133', 3: 'unit:47', 4: 'unit:51' },
     ]);
-    expect([NAVAL_ECO_TECH_IDS[4].includes(373), typeof buildAllNavalEvaluations, typeof evaluateNavalCombatAxes, typeof evaluateNavalWaterEcoAxis]).toEqual([true, 'function', 'function', 'function']);
+    expect(NAVAL_ECO_TECH_IDS[4]).toContain(373);
+    const waterEcoA2 = evaluateNavalWaterEcoAxis(ctx, simCtx, 2);
+    expect(waterEcoA2.Vikings!.score).toBe(pinnedNaval.naval_a2.civs.Vikings!.axes.water_eco.score);
 
     const { naval_a4: a4, naval_a3: a3, naval_a2: a2 } = pinnedNaval;
     const noDemo = new Set(['Danes', 'Koreans', 'Portuguese', 'Saxons', 'Varangians', 'Vikings']);

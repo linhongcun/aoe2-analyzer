@@ -165,8 +165,11 @@ describe('Seven civilization-specific steady-state supply models & codecs (#1849
     const portCfg = mkPlan({ civ: 'Portuguese', age: 4, supply: mkSupply({}, { feitoria: '2' }) });
     expect(decodeProduction('?' + encodeProduction(portCfg)).config.supply?.civSpecific).toEqual({ feitoria: '2' });
     expect(normalizeProductionSupplyForContext(ctx, portCfg).config.supply?.civSpecific).toEqual({ feitoria: '2' });
-    expect(typeof mergeSyncedSupply).toBe('function');
-    expect(typeof syncedArmySupplyTechs).toBe('function');
+    const mergedSup = mergeSyncedSupply(mkSupply(), [834, 506, 754]);
+    expect([mergedSup.mahayana, mergedSup.grandTrunkRoad, mergedSup.civSpecific?.vineyards]).toEqual([true, true, true]);
+    const benLedger: ArmyCostConfig = { ...emptyArmyCost('Bengalis', '4'), rows: [{ unit: 83, qty: '10' }], done: ['t:834'] };
+    const benSettings = { ...emptyArmySupply(benLedger), stance: 'current' as const };
+    expect(syncedArmySupplyTechs(ctx, benLedger, benSettings, armySupplyResearch(ctx, benLedger)).automatic).toContain(834);
   });
 });
 

@@ -181,7 +181,7 @@ describe('Unit civ rank modeled mechanisms & unique techs (#1494 / #1697)', () =
         const trSel = selectTrainingIds('f', av, 4, trTechs, row.civ, unit.id, unit.chargeType ?? 0, unit.combatAbility ?? 0, unit.cls);
         const trQuote = quoteTraining(unit, row.civ, 4, trSel, trTechs);
         expect(quantizeRankMetric('hp', simRes.hp)).toBe(quantizeRankMetric('hp', row.hp));
-        expect(finiteOr(trQuote.price.cost.Gold ?? 0, 0)).toBeGreaterThanOrEqual(0);
+        expect(finiteOr(trQuote.price.cost.Gold ?? 0, -1)).toBe(trQuote.price.cost.Gold ?? 0);
         const uts = deriveRowUniqueTechs({
           ctx,
           unit,

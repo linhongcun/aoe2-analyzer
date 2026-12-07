@@ -44,7 +44,9 @@ beforeAll(async () => {
 
 describe('Tech tree identity, layout & off-column special buildings (#886 / #1364)', () => {
   it('verifies node identities, unique building marks, layout coordinates & off-column special buildings across all civs', () => {
-    expect([TW > 0, TH > 0, LW > 0, HD > 0, jumpScrollLeft(100, 2000) >= 0]).toEqual([true, true, true, true, true]);
+    expect([TW > 0, TH > 0, LW > 0, HD > 0, jumpScrollLeft(0, 2000), jumpScrollLeft(500, 2000) > 0, jumpScrollLeft(9999, 2000)]).toEqual([
+      true, true, true, true, 0, true, 2000,
+    ]);
     expect([
       treeNodeIdentity('u', 569, 'Unit'),
       treeNodeIdentity('u', 281, 'UniqueUnit')?.group,
@@ -61,9 +63,9 @@ describe('Tech tree identity, layout & off-column special buildings (#886 / #136
       expect(present.size).toBeGreaterThan(10);
       const laid = layoutTree(trees, c.en, null, exists);
       expect(laid.W).toBeGreaterThan(0);
-      const offCol = offColumnSpecialBuildings(c.en, core.buildings, blocks);
-      expect(Array.isArray(offCol)).toBe(true);
     }
+    expect(offColumnSpecialBuildings('Franks', core.buildings, trees.t.Franks!)).toEqual([]);
+    expect(offColumnSpecialBuildings('Sicilians', core.buildings, []).map((b) => b.id)).toContain(1665);
   });
 });
 
@@ -76,11 +78,11 @@ describe('Tech tree node preview model, layout & state machine (#1696)', () => {
     expect([
       previewSummary('u', pal.desc).length > 0,
       previewCostParts(pal.cost).length > 0,
-      previewCostLabel('u'),
-      previewCostLabel('t'),
+      previewCostLabel('u').length > 0,
+      previewCostLabel('t').length > 0,
       previewTime('u', pal)?.seconds,
       previewTime('t', thumb)?.seconds,
-    ]).toEqual([true, true, expect.any(String), expect.any(String), expect.any(Number), expect.any(Number)]);
+    ]).toEqual([true, true, true, true, pal.tt, thumb.rt]);
 
     const trigger = { trigger: 'cell' as const, mainAvail: true, cmpAvail: false };
     expect(previewStatusLines(trigger, '法兰克', '不列颠').length).toBeGreaterThan(0);
@@ -114,8 +116,8 @@ describe('Tech tree node preview model, layout & state machine (#1696)', () => {
       card: { width: 280, height: 180 },
       viewport: { width: 1280, height: 800 },
     });
-    expect(layout.x).toBeGreaterThanOrEqual(0);
-    expect(layout.y).toBeGreaterThanOrEqual(0);
+    expect(layout.x >= 0 && layout.x + 280 <= 1280).toBe(true);
+    expect(layout.y >= 0 && layout.y + 180 <= 800).toBe(true);
 
     // State machine lifecycle (hover open -> timer -> visible -> close)
     expect(TREE_PREVIEW_OPEN_DELAY_MS).toBeGreaterThan(0);
@@ -143,6 +145,6 @@ describe('Tech tree unavailable summary & navigation return memory (#1119)', () 
     const detail = treeSummaryDetail('Britons', 101, 'u', 569);
     expect(readTreeSummaryMemory({ treeSummary: mem }, 'Britons')).toEqual(expect.objectContaining({ civ: 'Britons' }));
     expect(treeSummaryReturn(detail, 'Britons', 'u', 569, '/unit/569')).not.toBeNull();
-    expect(consumeTreeSummaryHistory({ treeSummary: mem }, 'Britons', true)).toBeDefined();
+    expect(consumeTreeSummaryHistory({ usr: { treeSummary: mem } }, 'Britons', true)).toEqual({ usr: {} });
   });
 });

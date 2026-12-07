@@ -236,8 +236,12 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
     const mixIn = { civ: 'Franks', age: '4', techs: ['315'], rows: [{ uid: '569', qty: '10' }] };
     const mixView = resolveMixedSide(simCtx, CORE, mixIn, 'a');
     expect('to' in mixedTrainingTransfer(ctx, mixIn, 'a', mixView)).toBe(true);
-    expect(typeof isPureCombatUnmodeledTransferTech).toBe('function');
-    expect(typeof hasUnsupportedTransferResourceOrCost).toBe('function');
+    expect([
+      isPureCombatUnmodeledTransferTech('Curare', [{ res: 33, name: '资源33', v: 25, op: 'set' }]),
+      isPureCombatUnmodeledTransferTech('Butalmapu', [{ a: 100, op: 'mul', v: 0.85, t: [2569] }]),
+      hasUnsupportedTransferResourceOrCost([{ a: 100, op: 'mul', v: 0.8 }]),
+      hasUnsupportedTransferResourceOrCost([{ a: 100, op: 'mul', v: 0.8, t: [4] }]),
+    ]).toEqual([true, false, true, false]);
 
     // productionDraft (#1684)
     expect(draftKeyFor('Unknown', 3)).toBeNull();

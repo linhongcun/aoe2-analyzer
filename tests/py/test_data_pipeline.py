@@ -120,6 +120,15 @@ class DataPipelineTests(unittest.TestCase):
         self.assertTrue(any('ghostEconomy.ts' in e for e in coverage.check(ROOT, extra_economy=['ghostEconomy.ts'])))
         src_du = (ROOT / 'scripts/data_update.py').read_text(encoding='utf-8').replace('check=True', 'check=False')
         self.assertTrue(any('失败即停' in e for e in coverage.check(ROOT, sources={'scripts/data_update.py': src_du})))
+        # P2-1：civs_build 静默改写、eco_build 未登记 *_CONTEXT_TECHS 与成本策略漂移负例
+        for rel, mutate, needles in (
+            ('scripts/civs_build.py', lambda s: s.replace('unique-tech source changed; review civ_text_corrections.json', 'continue'), ('失败即停', 'civ_text_corrections.json')),
+            ('scripts/eco_build.py', lambda s: s + '\nFOO_CONTEXT_TECHS = (1,)\n', ('漏登记：eco_build.py 的 FOO_CONTEXT_TECHS',)),
+            ('src/domain/buildSim.ts', lambda s: s.replace('civDiscountFactors', 'removedCivDiscount'), ('buildSim.ts', 'civDiscountFactors')),
+            ('src/domain/costDiscount.ts', lambda s: s.replace('matchCostGroup', 'removedMatch'), ('costDiscount.ts', 'matchCostGroup')),
+        ):
+            errs = coverage.check(ROOT, sources={rel: mutate((ROOT / rel).read_text(encoding='utf-8'))})
+            self.assertTrue(any(all(n in e for n in needles) for e in errs), (rel, errs))
         with mock.patch.object(sys, 'argv', ['data_update.py']), mock.patch('data_update_coverage.check', return_value=['boom']), \
                 mock.patch.object(data_update, 'latest', side_effect=AssertionError('net')), mock.patch('builtins.print'):
             with self.assertRaises(SystemExit) as ctx:
@@ -199,10 +208,44 @@ class DataPipelineTests(unittest.TestCase):
         ]}
         rep, raw = bss.build(data, 'Mayans', [6, 1, 6])
         self.assertEqual((rep['closure']['ids'], [r['id'] for r in rep['selectedTechs']], rep['closure']['sha256']), ([1, 2, 3, 4, 5, 6], [1, 6], bss.fingerprint(raw['techClosure'])))
-        self.assertEqual(bss.check_budget(), [])
+        # 闭包中被省略科技变动仍改变指纹（防遗漏）；非法文明/科技/非整数引用 fail-closed
+        d_mut = copy.deepcopy(data)
+        d_mut['Techs'][4]['Cost'] = [[0, 100, 1]]
+        rep_mut, _ = bss.build(d_mut, 'Mayans', [6, 1, 6])
+        self.assertNotEqual(rep['closure']['sha256'], rep_mut['closure']['sha256'])
+        self.assertEqual(rep['selectedTechs'], rep_mut['selectedTechs'])
         with self.assertRaises(ValueError):
             bss.build(data, 'Missing')
-        # 历史固定示例与篡改 sha/markers 拒收
+        with self.assertRaises(ValueError):
+            bss.build(data, 'Mayans', [999])
+        d_frac = copy.deepcopy(data)
+        d_frac['Effects'][0]['EffectCommands'][0]['D'] = 3.5
+        with self.assertRaises(ValueError):
+            bss.build(d_frac, 'Mayans')
+
+        # 64 KiB 预算门禁负例：放行精确历史指纹、拒收新增/修改/缩小/删除历史大文件与超限 render
+        self.assertEqual(bss.check_budget(), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p_hist = root / 'data/evidence/mayans197-source.json'
+            p_hist.parent.mkdir(parents=True)
+            big = b' ' * (bss.MAX_REPORT_BYTES + 1)
+            p_hist.write_bytes(big)
+            baseline = {p_hist.relative_to(root).as_posix(): hashlib.sha256(big).hexdigest()}
+            self.assertEqual(bss.check_budget(root, baseline), [])
+            p_hist.write_bytes(big + b' ')
+            self.assertEqual(len(bss.check_budget(root, baseline)), 1)
+            p_hist.write_bytes(b'{}\n')
+            self.assertEqual(len(bss.check_budget(root, baseline)), 1)
+            p_hist.unlink()
+            self.assertEqual(len(bss.check_budget(root, baseline)), 1)
+            p_hist.write_bytes(big)
+            p_hist.with_name('new197-source.json').write_bytes(big)
+            self.assertEqual(len(bss.check_budget(root, baseline)), 1)
+        with self.assertRaises(ValueError):
+            bss.render({'dump': 'a' * bss.MAX_REPORT_BYTES})
+
+        # 历史固定示例与篡改 sha/commit/markers/normalizedVersion 拒收
         orig = EXAMPLE_SRC.read_bytes()
         self.assertEqual(json.loads(orig)['source'], HIST_PIN)
         h_data, h_pin = bss.load_source(EXAMPLE_SRC)
@@ -210,10 +253,21 @@ class DataPipelineTests(unittest.TestCase):
         self.assertEqual(bss.render(h_rep), orig)
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / 'bad.json'
+            for changes in ({'sha256': '0' * 64}, {'commit': bss.DAT['commit']}):
+                bad = json.loads(orig)
+                bad['source'].update(changes)
+                p.write_text(json.dumps(bad))
+                with self.assertRaisesRegex(SystemExit, 'sha256'):
+                    bss.load_source(p)
             bad = json.loads(orig)
-            bad['source']['sha256'] = '0' * 64
+            bad['source']['markers'] = {'civs': 999}
             p.write_text(json.dumps(bad))
-            with self.assertRaisesRegex(SystemExit, 'sha256'):
+            with self.assertRaisesRegex(SystemExit, '标记'):
+                bss.load_source(p)
+            bad = json.loads(orig)
+            bad['normalizedVersion'] = 'incorrect'
+            p.write_text(json.dumps(bad))
+            with self.assertRaisesRegex(ValueError, 'normalizedVersion'):
                 bss.load_source(p)
         out_bad = subprocess.run([sys.executable, str(ROOT / 'scripts/build_sim_source.py'), '--civ', 'Mayans', '--output', 'u.json', '--raw-output', str(ROOT / 'data/evidence/full-dump.json')], text=True, capture_output=True, check=False)
         self.assertEqual(out_bad.returncode, 2)

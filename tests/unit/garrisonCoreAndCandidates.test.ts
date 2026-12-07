@@ -36,7 +36,7 @@ import {
   getHealingCandidates,
   readHealingConfig,
 } from '../../src/domain/garrisonHealing';
-import { implicitShapeTechs } from '../../src/domain/garrisonTechs';
+import { GARRISON_TECH_DATA, implicitShapeTechs } from '../../src/domain/garrisonTechs';
 import { canonicalGarrisonUnitId, unitGarrisonSummary } from '../../src/features/units/garrisonSummary';
 
 let ctx: GeneralGarrisonContext;
@@ -118,7 +118,8 @@ describe('Candidate dedup, variant suppression, float32 precision & unitGarrison
     expect(getGarrisonBuildingAge(ctx.core.buildingById[1665]!, 'Sicilians', ctx.trees)).toBe(1);
     expect(getHealingCandidates(ctx, { ...DEFAULT_HEALING_CONFIG, buildingId: 82, civ: 'Franks', age: 4 }).length).toBeGreaterThan(0);
     expect(availableHealingTechs(ctx, { ...DEFAULT_HEALING_CONFIG, buildingId: 82, civ: 'Franks', age: 4 }).some((t) => t.id === 441)).toBe(true);
-    expect(freeHealingTechs(ctx, { ...DEFAULT_HEALING_CONFIG, buildingId: 82, civ: 'Teutons', age: 3 }).length).toBeGreaterThanOrEqual(0);
+    expect(freeHealingTechs(ctx, { ...DEFAULT_HEALING_CONFIG, buildingId: 82, civ: 'Teutons', age: 3 })).toContain(441);
+    expect(freeHealingTechs(ctx, { ...DEFAULT_HEALING_CONFIG, buildingId: 82, civ: 'Franks', age: 3 })).toEqual([]);
     expect(readHealingConfig(new URLSearchParams('hv=1&b=82&civ=Franks&age=4&u=38&entry=enter&techs=441&current=20&target=100'), ctx).errors).toEqual([]);
     expect(calculateGarrisonHealing(ctx, { ...DEFAULT_HEALING_CONFIG, buildingId: 82, civ: 'Franks', age: 4, unitId: 38, currentHp: '20', targetHp: '100', techs: [441] }).status).toBe('valid');
   });
@@ -145,7 +146,9 @@ describe('Candidate dedup, variant suppression, float32 precision & unitGarrison
     expect(tatSum.kind === 'hosts' && tatSum.rows.find((r) => r.building.id === 109)?.result?.totalProjectiles).toBe(6);
     expect(unitGarrisonSummary(ctx, 6, '').kind).toBe('select');
     expect(unitGarrisonSummary(ctx, 38, 'Aztecs').kind).toBe('unavailable');
-    expect(typeof implicitShapeTechs).toBe('function');
+    expect(implicitShapeTechs(ctx, ctx.core.buildingById[109]!, mkCfg('Britons', 4, [], [{ unitId: 492, count: '1', entry: 'enter' }]), GARRISON_TECH_DATA)).toEqual([237]);
+    expect(implicitShapeTechs(ctx, ctx.core.buildingById[235]!, mkCfg('Britons', 4), GARRISON_TECH_DATA)).toEqual([63, 140]);
+    expect(implicitShapeTechs(ctx, ctx.core.buildingById[109]!, mkCfg('Britons', 4, [], [{ unitId: 83, count: '1', entry: 'enter' }]), GARRISON_TECH_DATA)).toEqual([]);
     expect(civs).toHaveLength(56);
   });
 });

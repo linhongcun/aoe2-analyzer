@@ -95,7 +95,10 @@ describe('Population space C=110 (834/924) & resourceValue parser (#956 / #1499)
     const geoArmy = evaluateArmyCost(ctx, { ...emptyArmyCost('Georgians', '4'), rows: [{ unit: 38, qty: '10' }], targets: ['t:924'] });
     expect(geoArmy.blocked).toEqual([]);
     expect(armySupplyResearch(ctx, { ...emptyArmyCost('Bengalis', '4'), rows: [{ unit: 83, qty: '10' }], targets: ['t:834'] }).planned.find((c) => c.entry.id === 834)?.supported).toBe(false);
-    expect(typeof isUnclassifiedTransferEcoEffect).toBe('function');
+    expect([
+      isUnclassifiedTransferEcoEffect({ a: 100, op: 'mul', v: 0.8 }, new Set([4]), core.unitById),
+      isUnclassifiedTransferEcoEffect({ a: 100, op: 'mul', v: 0.8, t: [4] }, new Set([4]), core.unitById),
+    ]).toEqual([true, false]);
   });
 
   it('parses valid resource strings, rejects malformed inputs & compares before/after resource deltas (#956)', () => {

@@ -80,14 +80,18 @@ describe('CI scope planner, browser policy, PR docs-only & title validation (#51
     expect(prCappedExcludes('tests/e2e/smoke.spec.ts')).toBe(false);
     const prPolicy = applyBrowserPolicy(civsPlan, { GITHUB_EVENT_NAME: 'pull_request' });
     expect(prPolicy.e2e).toEqual(expect.arrayContaining(GATE_CORE_SMOKE_E2E));
-    expect(applyBrowserPolicy(shellPlan, { GITHUB_EVENT_NAME: 'pull_request' }).browser).toBeDefined();
+    expect(applyBrowserPolicy(shellPlan, { GITHUB_EVENT_NAME: 'pull_request' }).browser).toBe('full');
     expect(allowFullBrowser({ GITHUB_EVENT_NAME: 'pull_request' })).toBe(true);
     expect(() => validatePlan(prPolicy)).not.toThrow();
 
     // ci-run command building & Chromium detection
-    expect(testCommand(prPolicy, 'unit')).toBeDefined();
+    expect(testCommand({ ...prPolicy, unit: ['tests/unit/feedback.test.ts'] }, 'unit')).toEqual({
+      command: 'npx',
+      args: ['vitest', 'run', 'tests/unit/feedback.test.ts'],
+    });
+    expect(testCommand({ ...prPolicy, unit: [] }, 'unit')).toBeNull();
     expect(resolveTestFiles(['tests/unit/release*.test.ts'], 'unit').length).toBeGreaterThan(0);
-    expect(typeof unitLaunchesChromium(prPolicy)).toBe('boolean');
+    expect([unitLaunchesChromium(prPolicy), unitLaunchesChromium({ unit: ['tests/unit/releaseSmoke.test.ts'] })]).toEqual([false, true]);
     expect(needsHistoricalServer(['tests/e2e/smoke.spec.ts'])).toBe(false);
     expect(needsHistoricalServer(['tests/e2e/duelPreset372.spec.ts'])).toBe(true);
 

@@ -95,8 +95,8 @@ describe('Unit automatic age changes & multi-form projection (#1339 / #1456)', (
     expect([
       formatAutoStatValue(12.5, 'hp'),
       formatAutoStatDelta(2, 'atk'),
-      typeof entryMatchesCiv({ id: 0, age: 2, cls: [], ids: [], ef: [] } as never, core.unitById[448]!, 'Franks'),
-    ]).toEqual([expect.any(String), expect.stringContaining('+'), 'boolean']);
+      entryMatchesCiv({ id: 0, age: 2, cls: [], ids: [], ef: [] } as never, core.unitById[448]!, 'Franks'),
+    ]).toEqual(['12.50', '+2', true]);
 
     // Multi-form units (e.g. Ratha 1759 melee/ranged)
     const ownersWithForms = core.units.filter((u) => u.form);
@@ -106,7 +106,7 @@ describe('Unit automatic age changes & multi-form projection (#1339 / #1456)', (
       expect(sub.id).toBe(owner.form!.id);
       expect(findFormOwnersForSubform(core.units, owner.form!.id).map((o) => o.id)).toContain(owner.id);
       expect(resolveUnitOrForm(core.units, core.unitById, owner.form!.id)?.unit.id).toBe(owner.form!.id);
-      if (sub.formOrigin) expect(typeof subformBudgetNote(sub.formOrigin)).toBe('string');
+      if (sub.formOrigin) expect(subformBudgetNote(sub.formOrigin).length).toBeGreaterThan(0);
       const civ0 = owner.civs[0] ?? '';
       expect(ageComparison(ctx, core.unitById, { uid: sub.id, civ: civ0 }, { uid: owner.id, civ: civ0 })).toBeDefined();
       const upSide = { uid: owner.id, civ: civ0, age: 4, techs: [] };
@@ -148,14 +148,13 @@ describe('Unit core preview, portrait radar/DPS & core routes (#1941)', () => {
       deltaOf(10, 12, { civ: 2 }),
     ]).toEqual([4, 1.24, '1.5', '1.50', '+2.5', expect.anything()]);
     expect(reconcileDeltaParts({ civ: 20 }, 20, false, '').reduce((s, p) => s + p.delta, 0)).toBeCloseTo(20, 6);
-    expect(Array.isArray(ageAutoLinesFromSteps([], { isSubform: false }))).toBe(true);
-
+    expect(ageAutoLinesFromSteps([], { isSubform: false })).toEqual([]);
     // Portrait archetype, radar, DPS & short tech labels
     const arch = classifyUnitArchetype(pal, preview.baseStats.rng, preview.simStats.rng);
     const dps = buildUnitPortraitDps(pal, preview.baseStats, preview.simStats, undefined, true);
     const radar = buildUnitPortraitRadar(pal, preview.baseStats, preview.simStats, dps, true);
     expect([radar.axes.length, dps.value !== null, Object.keys(RADAR_SCALES).length > 0, STAT_BAR_ATK_MAX > 0]).toEqual([6, true, true, true]);
-    expect([clampRadarRatio(150, 100, '150').ratio, statBarScale('atk', arch).max > 0, typeof deriveTechShortEffect([{ s: 'hp', v: 20 }], false)]).toEqual([1, true, 'string']);
+    expect([clampRadarRatio(150, 100, '150').ratio, statBarScale('atk', arch).max > 0, deriveTechShortEffect([{ s: 'hp', v: 20 }], false)]).toEqual([1, true, '+20生命']);
 
     // Route helpers
     const loc = { pathname: '/unit/569', search: '?civ=Franks' };
@@ -172,7 +171,7 @@ describe('Unit core preview, portrait radar/DPS & core routes (#1941)', () => {
       expect.not.stringContaining('tab=sim'),
     ]);
     const split = splitTechsForTargetAge('Franks', fullIds, 3, core.techById);
-    expect(Array.isArray(split.kept)).toBe(true);
+    expect([split.kept.length < fullIds.length, split.message.length > 0]).toEqual([true, true]);
     const toggled = computeTechToggleOutcome('Franks', fullIds[0]!, new Set(fullIds), 4, fullIds.map((id) => core.techById[id]!), core.techById);
     expect(toggled?.sortedNext).not.toContain(fullIds[0]!);
     expect(knight.id).toBe(38);
@@ -196,7 +195,7 @@ describe('Unit sustained preview & peer comparisons (#1811 / #1881)', () => {
     if (sustained?.kind === 'ready' && sustained.productionConfig) {
       const direct = calculateProduction({ core, trees }, sustained.productionConfig);
       expect(sustained.total).toBeCloseTo(direct.total, 4);
-      expect(typeof formatProductionNumber(sustained.total)).toBe('string');
+      expect(Number(formatProductionNumber(sustained.total))).toBeGreaterThan(0);
     }
     expect([
       ratePerMinute(1, 30),

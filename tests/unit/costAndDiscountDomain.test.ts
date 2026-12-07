@@ -73,7 +73,10 @@ describe('ArmyCost Chinese res:85, Mapuche 1380 & codec (#1409 / #1463)', () => 
       researchPrice(ARMY_RESEARCH, 'Chinese', 4, 22, new Set())?.cost?.Gold,
     ]).toEqual([50, 47.5, 45, 42.5]);
     expect(hasDecimalCost({ Gold: 42.5 })).toBe(true);
-    expect(typeof evalConditionNode).toBe('function');
+    expect([
+      evalConditionNode(ARMY_RESEARCH, ARMY_RESEARCH.civs.Chinese!, 4, 22, new Set([101]), new Set(), 101),
+      evalConditionNode(ARMY_RESEARCH, ARMY_RESEARCH.civs.Chinese!, 4, 22, new Set(), new Set(), 22),
+    ]).toEqual([true, false]);
 
     const ageSet = new Set<number>(AGE_TECH_IDS);
     for (const c of civs) {
@@ -117,7 +120,10 @@ describe('Cost drift, costPolicy, unitCost stacking & simEffectiveCost (#858 / #
     expect([roundHalfPrice(39.84), roundHalfPrice(18.25), finalizeUnitPrice(18.5)]).toEqual([40, 18, 18.5]);
     expect(alignAggregatedFactor(0.8, { factor: 0.8, accumulated: 0.8 })).toBe(0.8);
     expect(civDiscountFactors(4, 'Koreans', 4).Wood?.factor).toBeCloseTo(0.5, 6);
-    expect(typeof matchCostGroup).toBe('function');
+    const korEntry = DAT.costDiscounts.Koreans![0]!;
+    expect(matchCostGroup('Koreans', korEntry, korEntry.groups[0]!, 4, 0.5)).toMatchObject({ pct: 50, raw: 0.5, via: 'own' });
+    expect(matchCostGroup('Koreans', korEntry, korEntry.groups[1]!, 4, 0.8)).toMatchObject({ pct: 20, raw: 0.8, via: 'other' });
+    expect(matchCostGroup('Koreans', korEntry, korEntry.groups[0]!, 4, 0.99)).toBeNull();
     expect(applyAggregatedResource(100, { add: -10, factor: 0.8 })).toBe(72);
 
     // unitCost single-effect filtering & zero-key guard (#1297)
@@ -146,7 +152,12 @@ describe('Cost drift, costPolicy, unitCost stacking & simEffectiveCost (#858 / #
     expect(buildingSimTechs(simCtx, bCastle, 'Slavs').length).toBeGreaterThan(0);
     expect(parseBuildingDiscountAge(bCastle.age, '3')).toBe(3);
     expect(buildingDiscountView(bCastle, 'Franks', '4').kind).toBe('price');
-    expect(typeof mergeTrainTotalCostTech).toBe('function');
+    const t1380 = core.techById[1380]!;
+    expect(mergeTrainTotalCostTech({ tech: t1380, supported: false, partial: true }, { tech: t1380, supported: true })).toEqual({
+      tech: t1380,
+      supported: true,
+      partial: true,
+    });
   });
 });
 
@@ -181,7 +192,7 @@ describe('Tupi Blackwood pair training, techDetailCost 199-tech scan & realCost 
     for (const t of core.techs) {
       const hasSim = techEffectEntries(t, core.units, core.buildings).length > 0;
       const cls = classifyTechDataConsumption(t, hasSim);
-      expect(cls.kind).toBeTruthy();
+      expect(['simulated', 'cost', 'consumed', 'unencoded']).toContain(cls.kind);
       const view = buildTechCostChangeView(t, hasSim, core, trees);
       if (view) costTechIds.push(t.id);
     }

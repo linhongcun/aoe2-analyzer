@@ -52,7 +52,9 @@ describe('Legacy v0.8–v0.30 pure domain regressions', () => {
       const tr = tradeLosses({ na: nPal, nb: nHalb, aAlive: gf.aAlive, bAlive: gf.bAlive, costA: pal.cost, costB: halb.cost });
       expect(formatTrade(tr).label.length).toBeGreaterThan(0);
     }
-    expect([Object.keys(SUBSTITUTES).length > 0, substituteIn(core.unitById, 39, 'Poles')]).toEqual([true, expect.any(Number)]);
+    expect([Object.keys(SUBSTITUTES).length, substituteIn(core.unitById, 39, 'Poles'), substituteIn(core.unitById, 39, 'Berbers'), substituteIn(core.unitById, 39, 'Aztecs')]).toEqual([
+      2, 2700, 39, null,
+    ]);
 
     // Cost discounts & realCost gather model + uncountedText (#129 / v0.90–v0.110 / #317)
     const knight = core.unitById[38]!;

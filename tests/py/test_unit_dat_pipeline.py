@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import army_research_build  # noqa: E402
 import dat_source  # noqa: E402
 import effects_build  # noqa: E402
+import stats_crosscheck  # noqa: E402
 import units_build  # noqa: E402
 from unit_conversion import add_conversion_data  # noqa: E402
 from unit_types import unit_type  # noqa: E402
@@ -41,11 +42,10 @@ class UnitDatPipelineTests(unittest.TestCase):
         cls.dat = dat_source.load()
 
     def test_units_build_offline_import_attack_pairs_conversion_and_unit_types(self):
-        # 离线无副作用导入
+        # 离线无副作用导入并实测 combat_stats / resolve_building_train_time
         with mock.patch.dict(os.environ, {}, clear=True), mock.patch.dict(sys.modules, {'PIL': None, 'PIL.Image': None}):
             sys.modules.pop('units_build', None)
             mod = importlib.import_module('units_build')
-        self.assertTrue(callable(mod.attack_pairs) and callable(mod.combat_stats))
 
         # attack_pairs 保留显式 0、类 14 映射、同类别去重及双非零 fail-closed
         self.assertEqual(mod.attack_pairs([{'Class': 21, 'Amount': 0}, {'Class': 14, 'Amount': 0}, {'Class': 999, 'Amount': 0}]), [['标准建筑', 0], ['掠食动物', 0], ['类别999', 0]])
@@ -54,6 +54,28 @@ class UnitDatPipelineTests(unittest.TestCase):
         for bad in ([{'Class': 20, 'Amount': 5}, {'Class': 20, 'Amount': 8}], [{'Class': 20, 'Amount': -3}, {'Class': 20, 'Amount': 5}]):
             with self.assertRaises(ValueError):
                 mod.attack_pairs(bad)
+
+        # combat_stats 在合成数据上实算 atks/arms/armc/cls 及基础面板
+        stats = mod.combat_stats({
+            'HP': 40, 'Attack': 11, 'MeleeArmor': 0, 'PierceArmor': 7, 'Range': 7, 'MinRange': 2,
+            'Speed': 0.65, 'LineOfSight': 9, 'ReloadTime': 3.6, 'AccuracyPercent': 100, 'BlastWidth': 0,
+            'Attacks': [{'Class': 4, 'Amount': 0}, {'Class': 3, 'Amount': 11}, {'Class': 17, 'Amount': 1}],
+            'Armours': [{'Class': 4, 'Amount': 0}, {'Class': 3, 'Amount': 7}, {'Class': 20, 'Amount': 0}],
+        })
+        self.assertEqual((stats['atks'], stats['arms'], stats['armc'], stats['cls']),
+                         ([['近战', 0], ['穿刺', 11], ['冲车', 1]], [['近战', 0], ['穿刺', 7]], [['攻城武器', 0]], [3, 4, 20]))
+        self.assertEqual((stats['hp'], stats['atk'], stats['ma'], stats['pa'], stats['rng'], stats['minr'], stats['spd'], stats['los'], stats['rof'], stats['acc']),
+                         (40, 11, 0, 7, 7, 2, 0.65, 9, 3.6, 100))
+
+        # resolve_building_train_time 优先级（TrainAt 匹配 > .dat TrainTime > fallback_tt）并与 stats_crosscheck 对齐
+        slot_u = {'TrainAt': [[82, 13], [12, 16]], 'TrainTime': 13}
+        self.assertEqual((mod.resolve_building_train_time(slot_u, 12, 99), stats_crosscheck.dat_train_time(slot_u, 12)), (16, 16))
+        u_1811 = {'TrainAt': [[104, 30]], 'TrainTime': 30}
+        self.assertEqual((mod.resolve_building_train_time(u_1811, 1806, 99), stats_crosscheck.dat_train_time(u_1811, 1806)), (30, 30))
+        empty_at = {'TrainAt': [], 'TrainTime': 21}
+        self.assertEqual((mod.resolve_building_train_time(empty_at, 12, 99), stats_crosscheck.dat_train_time(empty_at, 12)), (21, 21))
+        self.assertEqual(mod.resolve_building_train_time({'TrainAt': []}, 12, 21), 21)
+        self.assertEqual(mod.resolve_building_train_time({'TrainAt': [], 'TrainTime': 0}, 12, 21), 21)
 
         # unit_conversion & unit_types
         u_rows = {uid: {'civs': []} for uid in range(3)}

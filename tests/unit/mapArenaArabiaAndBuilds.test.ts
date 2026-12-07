@@ -52,7 +52,7 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
 
     const arena = getMapPhysicalModel('arena', '1v1')!;
     const zoneSum = summarizeZoneResources(arena);
-    expect([zoneSum.inside.gold.totalTiles, zoneSum.inside.stone.totalTiles]).toEqual([expect.any(Number), expect.any(Number)]);
+    expect([zoneSum.inside.gold.totalTiles > 0, zoneSum.inside.stone.totalTiles > 0]).toEqual([true, true]);
 
     // Planner cow herd integration & invalid herd guard
     const cowFood = projectMapToNaturalFoodConfig(arena, { herd: 'cow' });
@@ -87,7 +87,9 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     const slotA = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'current' }, currentResult: planDraft(plannerCtx, sheepDraft), savedItems: [] })!;
     const slotB = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'current' }, currentResult: plannedCow, savedItems: [] })!;
     const cmp = compareBuilds(slotA, slotB);
-    expect([typeof formatCountDiff(1, 2, '个').text, typeof formatIdleDiff(2, 1).text, typeof formatTimeDiff(3, 5).text, cmp.groups.length > 0]).toEqual(['string', 'string', 'string', true]);
+    expect([formatCountDiff(1, 2, '个').text.length > 0, formatIdleDiff(2, 1).text.length > 0, formatTimeDiff(3, 5).text.length > 0, cmp.groups.length > 0]).toEqual([
+      true, true, true, true,
+    ]);
     expect(cmp.conditionDiffs.some((d) => d.includes('羊') && d.includes('牛'))).toBe(true);
 
     // Goldpos 3-state (unknown/forward/back) & defense isolation
@@ -187,6 +189,8 @@ describe('Arabia 1v1 open map physical model, relocation distances & open workbe
     const derived = buildOpenMapBaseDerived({ model: arabia, state: norm.state, analysisCtx: ctx });
     expect(derived.zoneSummary.inside.gold.totalTiles).toBeGreaterThan(0);
     expect(detectLabelOverlaps(computeOpenTopologyLayout({ model: arabia, seed: norm.state.seed, selfStartSummary: '我方', oppStartSummary: '对手' }).labelBoxes)).toEqual([]);
-    expect(Array.isArray(buildCivSpecialNotes(arabia, norm.state, derived, core))).toBe(true);
+    const mayanState = normalizeStateWithCore({ ...parsed.state, civ: 'Mayans' }, core, trees, ctx.simCtx, { isOpenMap: true }).state;
+    const mayanDerived = buildOpenMapBaseDerived({ model: arabia, state: mayanState, analysisCtx: ctx });
+    expect(buildCivSpecialNotes(arabia, mayanState, mayanDerived, core).length).toBeGreaterThan(0);
   });
 });

@@ -3,7 +3,11 @@
  * cross-catalog data alignment, input validation & site metadata domain tests
  * (#3 / #279 / #280 / #281 / #282 / #288 / #338 / #820 / #1029 / #1403 / #1445).
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { checkDataFamilies } from '../../scripts/check-data-families.mjs';
 // @ts-expect-error 纯 JS 分层脚本
 import { classify, CORE_ISOLATED, CORE_MODULE, coreStaticViolations, layerViolations, LOADERS, RULES } from '../../scripts/check-layers.mjs';
@@ -27,23 +31,74 @@ import { commitUrl, versionLabel, type DataSources } from '../../src/shared/util
 import { appVersion } from '../../src/shared/utils/feedback';
 
 let trees: Trees;
+const tmpRoots: string[] = [];
+const makeTmpRoot = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'data-families-'));
+  tmpRoots.push(dir);
+  return dir;
+};
 
 beforeAll(async () => {
   trees = await loadTrees();
 });
+afterEach(() => tmpRoots.splice(0).forEach((r) => rmSync(r, { recursive: true, force: true })));
 
 describe('Architecture layer boundaries, data families & core singleton (#281 / #820 / #1029)', () => {
-  it('enforces zero layer/coreStatic violations, valid data families & CORE cache identity', async () => {
+  it('enforces zero layer/coreStatic violations, data-family fail-closed guards & CORE cache identity', async () => {
     expect(layerViolations()).toEqual([]);
     expect(coreStaticViolations([{ from: 'src/app/App.tsx', to: CORE_MODULE, typeOnly: false, dynamic: false }]).length).toBe(1);
     expect([
       LOADERS.size,
-      Object.keys(RULES).length > 0,
+      Object.keys(RULES).length,
       CORE_ISOLATED.length > 0,
       STATIC_CHECKS.length > 0,
       classify({ from: 'src/shared/ui/Icon.tsx', to: 'src/features/duel/Duel.tsx', typeOnly: false, dynamic: false }),
-    ]).toEqual([7, true, true, true, expect.any(String)]);
-    expect(checkDataFamilies().errors).toEqual([]);
+    ]).toEqual([7, 7, true, true, 'shared-upward']);
+    const famRes = checkDataFamilies();
+    expect([famRes.errors, famRes.files.length]).toEqual([[], 31]);
+
+    // P2-1: checkDataFamilies tempdir fail-closed guards (unregistered file, unknown auditStatus, missing test, non-null generator)
+    const root = makeTmpRoot();
+    for (const sub of ['scripts', 'data/sources', 'data/game', 'tests/unit']) mkdirSync(join(root, sub), { recursive: true });
+    writeFileSync(join(root, 'tests/unit/guard.test.ts'), '// fixture');
+    writeFileSync(join(root, 'data/sources/data_sources.json'), readFileSync('data/sources/data_sources.json'));
+    writeFileSync(join(root, 'data/game/garrison_hosts.json'), '[]');
+    const writeFam = (overrides: Record<string, unknown> = {}) =>
+      writeFileSync(
+        join(root, 'data/sources/data-families.json'),
+        JSON.stringify({
+          families: [
+            {
+              file: 'data/game/garrison_hosts.json',
+              generator: null,
+              pin: 'manual',
+              check: [],
+              tests: ['tests/unit/guard.test.ts'],
+              auditStatus: 'manual-input',
+              ...overrides,
+            },
+          ],
+        }),
+      );
+    writeFam();
+    writeFileSync(join(root, 'data/game/extra.json'), JSON.stringify({ meta: { generatedBy: 'scripts/extra_build.py', patch: 'DE Update 188329' } }));
+    expect(checkDataFamilies(root).errors.some((e: string) => e.includes('data/game/extra.json') && e.includes('未登记'))).toBe(true);
+    rmSync(join(root, 'data/game/extra.json'));
+    writeFam({ auditStatus: 'unknown' });
+    expect(checkDataFamilies(root).errors.some((e: string) => e.includes('auditStatus 未知'))).toBe(true);
+    writeFam({ tests: ['tests/unit/missing.test.ts'] });
+    expect(checkDataFamilies(root).errors.some((e: string) => e.includes('测试不存在'))).toBe(true);
+    writeFam({ generator: 'scripts/extra_build.py' });
+    expect(checkDataFamilies(root).errors.some((e: string) => e.includes('generator 必须为 null'))).toBe(true);
+
+    // Tracked JSON boundary check
+    const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+    const misplaced = tracked.filter(
+      (p) =>
+        p.endsWith('.json') &&
+        ['src/data/', 'src/content/', 'src/domain/', 'src/features/', 'docs/data/', 'docs/design/', 'tests/', 'scripts/'].some((pre) => p.startsWith(pre)),
+    );
+    expect(misplaced).toEqual([]);
 
     const loaded = await loadCore();
     expect(loaded).toBe(CORE);
@@ -67,8 +122,9 @@ describe('Cross-catalog data alignment, input validation & metadata helpers (#3 
     const fr = civByEn('Franks')!;
     const bonuses = civBonuses(fr);
     expect(bonuses.length).toBeGreaterThan(0);
-    expect([typeof bonusLevel(bonuses[0]!), Array.isArray(bonusUsage(bonuses[0]!)), typeof simSupport('Franks')]).toEqual([
-      'string', true, 'boolean',
+    const frEco = bonuses.find((b) => b.src === 'eco')!;
+    expect([['all', 'part', 'none'].includes(bonusLevel(frEco)), bonusUsage(frEco).length > 0, simSupport('Franks')]).toEqual([
+      true, true, true,
     ]);
     const acCfg = emptyArmyCost('Franks', '4');
     expect(armyResearchChoices({ core: CORE, trees }, acCfg).length).toBeGreaterThan(0);
@@ -97,10 +153,10 @@ describe('Cross-catalog data alignment, input validation & metadata helpers (#3 
       updated: '2026-10-01',
       sources: { a: { repo: 'SiegeEngineers/aoe2techtree', commit: 'abc', path: 'data/data.json', date: '2026-10-01', use: 'test' } },
     };
-    expect([versionLabel(ds), commitUrl(ds.sources.a!), typeof appVersion()]).toEqual([
+    expect([versionLabel(ds), commitUrl(ds.sources.a!), /^v\d+\.\d+\.\d+/.test(appVersion())]).toEqual([
       'DE 188329（2026-10-01）',
       'https://github.com/SiegeEngineers/aoe2techtree/tree/abc/data/data.json',
-      'string',
+      true,
     ]);
   });
 });

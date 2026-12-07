@@ -4,6 +4,9 @@
  * teaching compatibility & artifact/site info tests
  * (#45 / #190 / #195 / #486 / #818 / #837 / #1153 / #1876 / #1919).
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import effectsRaw from '../../data/game/effects.json';
 import { validateDocument } from '../../scripts/content-schema.mjs';
@@ -70,21 +73,21 @@ describe('Build timeline model, followups & shareCard (#45 / #818)', () => {
     const segs = rowSegments(anoms);
     expect(segs.length).toBeGreaterThan(0);
     expect([
-      typeof segLabel(segs[0]!),
-      typeof bottleneckLabel(anoms[0]!),
-      typeof prereqDetail({ age: 3, need: 2, missing: ['铁匠铺'] }),
+      segLabel(segs[0]!).length > 0,
+      bottleneckLabel(anoms[0]!).length > 0,
+      prereqDetail({ age: 3, need: 2, missing: ['铁匠铺'] }).includes('铁匠铺'),
       rowTime({ startAt: 10, researchAt: 15 }),
       (rangeText(60, { early: 5, late: 5 }) ?? '').length > 0,
       (rangeLabel(60, { early: 5, late: 5 }) ?? '').length > 0,
-    ]).toEqual(['string', 'string', 'string', 15, true, true]);
+    ]).toEqual([true, true, true, 15, true, true]);
     const sumBn = pickSummaryBottleneck(view.bottlenecks);
     expect([summaryParts(sumBn, '封建').reason.length > 0, summaryText(sumBn, '封建').main.length > 0]).toEqual([true, true]);
 
     const parsed = parseQuery(new URLSearchParams(`bo=${bo.id}&civ=Franks`), buildOrders.map((b) => b.id), ['Franks']);
     expect([parsed.bo, parsed.civ]).toEqual([bo.id, 'Franks']);
-    expect([Array.isArray(villagerGroups(tl)), typeof followupHint(tl.steps[0]!, false) === 'string' || followupHint(tl.steps[0]!, false) === null, stepEntities(bo.steps[0]!).length >= 0]).toEqual([
-      true, true, true,
-    ]);
+    expect(villagerGroups(tl).length).toBeGreaterThan(0);
+    expect(bo.steps.some((s) => stepEntities(s).length > 0)).toBe(true);
+    expect(followupHint(tl.steps[0]!, false)).toContain('房子');
 
     const card = buildShareCard({
       view,
@@ -125,9 +128,9 @@ describe('Entity timeline impacts, DLC introductions & catalog mappings (#190 / 
       unitDlc(CORE.unitById[569]!),
       buildingDlc(CORE.buildingById[1665]!),
       techDlc(CORE.techById[437]!),
-      typeof techUpdate(CORE.techById[437]!) === 'string' || techUpdate(CORE.techById[437]!) === undefined,
+      techUpdate(CORE.techById[437]!),
       techReleaseMatches(CORE.techById[437]!, '1'),
-    ]).toEqual([0, expect.any(Number), 1, true, true]);
+    ]).toEqual([0, 6, 1, undefined, true]);
     expect([
       EARLY_UNIT_AGES.Armenians?.[93] ?? displayUnitAge(93, 2, 'Armenians'),
       availableUnitAge('Armenians', 93, CORE.unitById[93]!.age, 1),
@@ -136,7 +139,7 @@ describe('Entity timeline impacts, DLC introductions & catalog mappings (#190 / 
       Object.keys(TYPE_BY_EN).length > 0,
       Object.keys(EXPLICIT_OTHER_BUILDINGS).length > 0,
       mainAttackType(CORE.unitById[569]!),
-    ]).toEqual([1, 1, 1, expect.any(String), true, true, '近战']);
+    ]).toEqual([1, 1, 1, 'military', true, true, '近战']);
   });
 });
 
@@ -145,21 +148,39 @@ describe('Pass-through contract, teaching compatibility, site info & artifact ma
     expect(validateDocument('data/game/effects.json', effectsRaw).valid).toBe(true);
     const pt = DAT.projectilePassThrough ?? {};
     expect(Object.keys(pt).length).toBeGreaterThan(0);
+    // Projectile pass-through & modeledFullProjectiles exact checks (250 Longship = 4, 2626 Hulk = 3, 4 Archer = 1)
+    expect([modeledFullProjectiles(CORE.unitById[250]!), modeledFullProjectiles(CORE.unitById[2626]!), modeledFullProjectiles(CORE.unitById[4]!)]).toEqual([4, 3, 1]);
+    expect(detectUnitUnmodeled({ unit: CORE.unitById[279]!, civ: 'Franks', age: 4, selectedTechs: [] }).length).toBeGreaterThan(0);
+    expect(detectUnitUnmodeled({ unit: CORE.unitById[4]!, civ: 'Franks', age: 4, selectedTechs: [] })).toEqual([]);
     for (const u of CORE.units) {
       const modeled = modeledFullProjectiles(u);
-      expect(modeled).toBeGreaterThanOrEqual(0);
-      expect(Array.isArray(detectUnitUnmodeled({ unit: u, civ: 'Franks', age: 4, selectedTechs: [] }))).toBe(true);
+      expect(Number.isInteger(modeled) && modeled >= 1, `unit=${u.id}`).toBe(true);
     }
 
     // Teaching compatibility & site/artifact info
+    const artDir = mkdtempSync(join(tmpdir(), 'site-art-'));
+    try {
+      writeFileSync(join(artDir, 'index.html'), '<!doctype html><title>ok</title>');
+      const manifest = createArtifactManifest({
+        directory: artDir,
+        commit: 'a'.repeat(40),
+        tree: 'b'.repeat(40),
+        version: 'v0.183.1',
+        repository: 'linhongcun/aoe2-analyzer',
+        runId: 12345,
+        plan: { features: [] },
+      });
+      expect([manifest.schema, manifest.commit, Object.keys(manifest.files)]).toEqual([1, 'a'.repeat(40), ['index.html']]);
+    } finally {
+      rmSync(artDir, { recursive: true, force: true });
+    }
     expect([
       AUDITED_ECO_UNIT_IDS.length > 0,
       TEACHING_COMPATIBILITY_188329.approvedPatch,
       Object.keys(DATA_SOURCES.sources ?? {}).length > 0,
       versionLabel(DATA_SOURCES).length > 0,
-      typeof appVersion,
+      /^v\d+\.\d+\.\d+/.test(appVersion()),
       FEEDBACK_NOTE.length > 0,
-      typeof createArtifactManifest,
-    ]).toEqual([true, 188329, true, true, 'function', true, 'function']);
+    ]).toEqual([true, 188329, true, true, true, true]);
   });
 });

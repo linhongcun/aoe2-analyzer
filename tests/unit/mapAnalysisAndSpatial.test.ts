@@ -213,18 +213,22 @@ describe('Map workbench URL codecs, 2D topology layouts & 56-civ safe deep links
       allowedPrimaryRoutesFor('4v4', 'pocket').length > 0,
       defaultPrimaryRouteFor('4v4', 'pocket') !== null,
       defaultEnemyAxisRouteFor('4v4', 'pocket') !== null,
-      typeof normalizePrimaryRouteId('4v4', 'pocket', 'bad') === 'string',
-      typeof isEnemySpatialRoute(firstRoute),
-      typeof getSpatialRoleCaveat('4v4', 'pocket'),
-      typeof extractModelReplayMatchId(arena4v4),
-    ]).toEqual([true, true, true, true, 'boolean', 'string', 'string']);
+      normalizePrimaryRouteId('4v4', 'pocket', 'bad') === defaultPrimaryRouteFor('4v4', 'pocket'),
+      isEnemySpatialRoute(defaultEnemyAxisRouteFor('4v4', 'pocket')!),
+      (getSpatialRoleCaveat('4v4', 'pocket') ?? '').length > 0,
+      extractModelReplayMatchId(arena4v4) !== null,
+    ]).toEqual([true, true, true, true, true, true, true]);
     expect(resolveEnemyAxisMeta('4v4', 'pocket', firstRoute)).toBeDefined();
     expect(buildSpatialRouteCards(arena4v4, 'pocket').length).toBeGreaterThan(0);
     expect(resolveMapWorkbenchCapabilities(arena4v4, getMapAvailableMatchSizes('arena')).viewMode).toBe('closed_team');
 
     const norm = normalizeStateWithCore(parsedDef.state, core, trees, ctx.simCtx);
     const vm = buildMapWorkbenchViewModel({ model: arena1v1, state: norm.state, analysisCtx: ctx, relicData });
-    expect([TOPO_VIEWBOX_SIZE > 0, selectDisplayBreachRows(vm.breachWall, vm.breachGate, norm.state.age, core.unitById).length > 0, dedupeDefenderCaveats(vm.breachWall, core.buildingById).length >= 0]).toEqual([true, true, true]);
+    const dedupSingle = dedupeDefenderCaveats(vm.breachWall, core.buildingById);
+    const dedupDoubled = dedupeDefenderCaveats([...vm.breachWall, ...vm.breachWall], core.buildingById);
+    expect([TOPO_VIEWBOX_SIZE > 0, selectDisplayBreachRows(vm.breachWall, vm.breachGate, norm.state.age, core.unitById).length > 0, dedupDoubled.length === dedupSingle.length]).toEqual([
+      true, true, true,
+    ]);
     const topo = computeTopologyLayout({
       model: arena1v1,
       seed: norm.state.seed,

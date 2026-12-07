@@ -176,25 +176,85 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
         self.assertFalse(effects_build.rules_have_owned_target([{'t': [1901], 'fx': [{'s': 'hp', 'op': 'mul', 'v': 1.25}]}], 'Italians', ours))
         self.assertTrue(effects_build.rules_have_owned_target([{'t': [5, 1901], 'fx': [{'s': 'atk', 'op': 'mul', 'v': 1.25}]}], 'Burgundians', ours))
         self.assertFalse(effects_build.rules_have_owned_target([{'t': [70], 'b': 1, 'fx': [{'s': 'hp', 'op': 'set', 'v': -1}]}], 'Huns', ours))
+        self.assertTrue(effects_build.rules_have_owned_target([{'t': [70], 'b': 1, 'fx': [{'s': 'hp', 'op': 'add', 'v': 50}]}], 'Britons', ours))
+        self.assertFalse(effects_build.rules_have_owned_target([{'t': [70], 'fx': [{'s': 'hp', 'op': 'add', 'v': 50}]}], 'Britons', ours))
+        self.assertFalse(effects_build.rules_have_owned_target([{'t': [5], 'b': 1, 'fx': [{'s': 'hp', 'op': 'add', 'v': 50}]}], 'Italians', ours))
+        self.assertFalse(effects_build.rules_have_owned_target([], 'Italians', ours))
         # 已提交 effects.json 的 rulesUnowned 仅 Huns-289 与 Italians-500
         flagged = [(c, sec, e['tech'], e['idx']) for c, rec in sorted(self.fx['civs'].items()) for sec in ('bonus', 'conditional') for e in rec.get(sec, []) if e.get('rulesUnowned')]
         self.assertEqual(flagged, [('Huns', 'bonus', 289, 0), ('Italians', 'bonus', 500, 3)])
 
-        # freshness: req 跳过、复位续乘、恒等抵消、高丽拆句 fail-closed、costPolicy 解析器 fail-closed
-        self.assertEqual(effects_build.freshness('Bloodlines +50%', [{'age': 1, 'req': ['Caravan'], 'rules': [], 'eco': [{'a': 13, 'op': 'mul', 'v': 1.0835, 't': [17], 'cls': None, 'unit': 17}]}])['ok'], None)
-        self.assertEqual(effects_build.freshness('Buildings cost -15% stone', [{'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 106, 'op': 'mul', 'v': 0.85, 't': [109], 'cls': 3, 'unit': None}, {'a': 106, 'op': 'mul', 'v': 1.17647, 't': [109], 'cls': None, 'unit': 109}]}])['ok'], None)
-        self.assertEqual(effects_build.freshness('Units +2.05 attack', [{'age': 1, 'req': [], 'rules': [{'t': [4], 'fx': [{'s': 'rof', 'v': 0.02}, {'s': 'atk', 'v': 2}]}], 'eco': []}])['ok'], False)
+        # (a) rulesUnowned=True 跳过非本国 rules 但保留 eco，且不带 rulesUnowned 对照例判 False
+        unowned_e = {'age': 4, 'rulesUnowned': True, 'rules': [{'t': [1901], 'fx': [{'s': 'hp', 'op': 'mul', 'v': 1.9}]}], 'eco': [{'a': 100, 'op': 'mul', 'v': 0.8, 't': [5], 'cls': None, 'unit': 5}]}
+        self.assertEqual(effects_build.freshness('Gunpowder Units cost -20%', [unowned_e]), {'ok': True, 'dat': [[20, 25]], 'text': [20.0]})
+        self.assertIs(effects_build.freshness('Gunpowder Units cost -20%', [{k: v for k, v in unowned_e.items() if k != 'rulesUnowned'}])['ok'], False)
+
+        # (b) req 跳过与去 req 负例对照；多时代复位后续乘（Incas-2）与恒等抵消（Incas-1 / 纯抵消）
+        req_e = {'age': 1, 'req': ['Caravan'], 'rules': [{'t': [17], 'fx': [{'s': 'spd', 'op': 'mul', 'v': 1.0835}]}], 'eco': [{'a': 13, 'op': 'mul', 'v': 1.0835, 't': [17], 'cls': None, 'unit': 17}]}
+        self.assertEqual(effects_build.freshness('Bloodlines and Caravan effects +50%', [req_e]), {'ok': None, 'dat': [], 'text': [50.0]})
+        self.assertEqual(effects_build.freshness('Bloodlines and Caravan effects +50%', [{**req_e, 'req': []}]), {'ok': False, 'dat': [8], 'text': [50.0]})
+        incas_es = [
+            {'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 103, 'op': 'mul', 'v': 0.85, 't': [4, 74], 'cls': 0, 'unit': None}]},
+            {'age': 2, 'req': [], 'rules': [], 'eco': [{'a': 103, 'op': 'mul', 'v': 1.174, 't': [4, 74], 'cls': 0, 'unit': None}, {'a': 103, 'op': 'mul', 'v': 0.8, 't': [4, 74], 'cls': 0, 'unit': None}]},
+            {'age': 3, 'req': [], 'rules': [], 'eco': [{'a': 103, 'op': 'mul', 'v': 1.25, 't': [4, 74], 'cls': 0, 'unit': None}, {'a': 103, 'op': 'mul', 'v': 0.75, 't': [4, 74], 'cls': 0, 'unit': None}]},
+            {'age': 4, 'req': [], 'rules': [], 'eco': [{'a': 103, 'op': 'mul', 'v': 1.328, 't': [4, 74], 'cls': 0, 'unit': None}, {'a': 103, 'op': 'mul', 'v': 0.7, 't': [4, 74], 'cls': 0, 'unit': None}]},
+        ]
+        self.assertEqual(effects_build.freshness('Military Units cost -15/20/25/30% food in Dark/Feudal/Castle/Imperial Age', incas_es), {'ok': True, 'dat': [[15, 18], [20, 25], [25, 34], [30, 44]], 'text': [15.0, 20.0, 25.0, 30.0]})
+        cancel_es = [
+            {'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 106, 'op': 'mul', 'v': 0.85, 't': [109], 'cls': None, 'unit': 109}]},
+            {'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 106, 'op': 'mul', 'v': 0.85, 't': [12, 109], 'cls': 3, 'unit': None}, {'a': 106, 'op': 'mul', 'v': 1.17647, 't': [109], 'cls': None, 'unit': 109}]},
+        ]
+        self.assertEqual(effects_build.freshness('Buildings cost -15% stone', cancel_es), {'ok': True, 'dat': [[15, 18]], 'text': [15.0]})
+        self.assertEqual(effects_build.freshness('Buildings cost -15% stone', [{'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 106, 'op': 'mul', 'v': 0.85, 't': [109], 'cls': 3, 'unit': None}, {'a': 106, 'op': 'mul', 'v': 1.17647, 't': [109], 'cls': None, 'unit': 109}]}]), {'ok': None, 'dat': [], 'text': [15.0]})
+
+        # (c) 拆分子规则按本国拥有目标独立累计（Shu-2 / Wei-1 模式）
+        shu_es = [
+            {'age': 3, 'req': [], 'rules': [{'t': [36, 1948, 1962], 'fx': [{'s': 'spd', 'op': 'mul', 'v': 1.1}]}], 'eco': []},
+            {'age': 4, 'req': [], 'rules': [{'t': [36], 'fx': [{'s': 'spd', 'op': 'mul', 'v': 1.045455}]}, {'t': [1948, 1962], 'fx': [{'s': 'spd', 'op': 'mul', 'v': 1.04545}]}], 'eco': []},
+        ]
+        self.assertEqual(effects_build.freshness('Siege Weapons and Siege Warships move +10/15% faster in Castle/Imperial Age', shu_es), {'ok': True, 'dat': [[9, 10], [13, 15]], 'text': [10.0, 15.0]})
+        wei_es = [
+            {'age': 3, 'req': [], 'rules': [{'t': [1944, 1946, 1952], 'fx': [{'s': 'hp', 'op': 'mul', 'v': 1.2}]}], 'eco': []},
+            {'age': 4, 'req': [], 'rules': [{'t': [1944, 1946], 'fx': [{'s': 'hp', 'op': 'mul', 'v': 1.08333}]}, {'t': [1952], 'fx': [{'s': 'hp', 'op': 'mul', 'v': 1.098}]}], 'eco': []},
+        ]
+        self.assertEqual(effects_build.freshness('Hei Guang Cavalry and Xianbei Raider +20/30% HP in Castle/Imperial Age', wei_es), {'ok': False, 'dat': [[17, 20], [23, 30], [24, 32]], 'text': [20.0, 30.0]})
+
+        # (d) ours + civ_en 过滤与空 t 回退 (cls, unit)（Persians / Vikings 模式）+ 不同 tol 去重不短路
+        mini_ours = {45: {'id': 45, '_b': 1, 'civs': ['Persians', 'Malay']}, 109: {'id': 109, '_b': 1, 'civs': ['Persians', 'Malay']}, 1189: {'id': 1189, '_b': 1, 'civs': ['Malay']}}
+        per_es = [{'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 13, 'op': 'mul', 'v': 1.05, 't': [109], 'cls': None, 'unit': 109}, {'a': 13, 'op': 'mul', 'v': 1.05, 't': [45], 'cls': None, 'unit': 45}, {'a': 13, 'op': 'mul', 'v': 1.9, 't': [1189], 'cls': None, 'unit': 1189}]}]
+        self.assertEqual(effects_build.freshness('Town Centers and Docks work +5% faster', per_es, civ_en='Persians', ours=mini_ours), {'ok': True, 'dat': [5], 'text': [5.0]})
+        self.assertIs(effects_build.freshness('Town Centers and Docks work +5% faster', per_es)['ok'], False)
+        vik_es = [
+            {'age': 2, 'req': [], 'rules': [], 'eco': [{'a': 100, 'op': 'mul', 'v': 0.9, 't': [], 'cls': 53, 'unit': None}]},
+            {'age': 3, 'req': [], 'rules': [], 'eco': [{'a': 100, 'op': 'mul', 'v': 0.94117, 't': [], 'cls': 53, 'unit': None}]},
+            {'age': 4, 'req': [], 'rules': [], 'eco': [{'a': 100, 'op': 'mul', 'v': 0.94117, 't': [], 'cls': 53, 'unit': None}]},
+        ]
+        self.assertEqual(effects_build.freshness('Warships cost -10/15/20% in Feudal/Castle/Imperial Age', vik_es, civ_en='Vikings', ours=mini_ours), {'ok': True, 'dat': [[10, 11], [15, 18], [20, 25]], 'text': [10.0, 15.0, 20.0]})
+        self.assertEqual(effects_build.freshness('Units +2.05 attack and +2.05% faster', [{'age': 1, 'req': [], 'rules': [{'t': [4], 'fx': [{'s': 'rof', 'v': 0.02}, {'s': 'atk', 'v': 2}]}], 'eco': []}]), {'ok': False, 'dat': [2], 'text': [2.05]})
+
+        # (e) 高丽拆句 fail-closed + costPolicy 解析器 fail-closed + cost_discounts 分桶前剔除子形态合成单测
         row = effects_build.REVIEWED_SPLIT_COST_GROUPS[0]
+        ship_ids = list(row['units'])
         bon = ['a', 'Ranged Soldiers and Infantry cost -50% wood', 'c', 'Warships cost -20% wood']
-        t390 = [{'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 104, 'op': 'mul', 'v': 0.5, 't': [4], 'cls': 0, 'unit': None}, {'a': 104, 'op': 'mul', 'v': 0.8, 't': list(row['units']), 'cls': 22, 'unit': None}]}]
+        t390 = [{'age': 1, 'req': [], 'rules': [], 'eco': [{'a': 104, 'op': 'mul', 'v': 0.5, 't': [4], 'cls': 0, 'unit': None}, {'a': 104, 'op': 'mul', 'v': 0.8, 't': ship_ids, 'cls': 22, 'unit': None}]}]
         self.assertIs(effects_build.freshness(bon[1], t390, civ_en='Koreans', filed_idx=1, bon_en=bon)['ok'], True)
-        self.assertIs(effects_build.freshness(bon[1], t390, civ_en='Koreans', filed_idx=1, bon_en=[bon[0], bon[1], bon[2], 'Warships cost -25% wood'])['ok'], False)
+        for bad_ship in ({'a': 104, 'op': 'mul', 'v': 0.75, 't': ship_ids, 'cls': 22, 'unit': None}, {'a': 105, 'op': 'mul', 'v': 0.8, 't': ship_ids, 'cls': 22, 'unit': None}, {'a': 104, 'op': 'mul', 'v': 0.8, 't': ship_ids[:-1], 'cls': 22, 'unit': None}):
+            self.assertIs(effects_build.freshness(bon[1], [{'age': 1, 'req': [], 'rules': [], 'eco': [t390[0]['eco'][0], bad_ship]}], civ_en='Koreans', filed_idx=1, bon_en=bon)['ok'], False)
+        for bad_line in ('Warships receive -20% bonus damage', 'Warships cost -20% gold', 'Warships cost -25% wood', 'Warships cost -20% wood in Castle/Imperial Age'):
+            self.assertIs(effects_build.freshness(bon[1], t390, civ_en='Koreans', filed_idx=1, bon_en=[bon[0], bon[1], bon[2], bad_line])['ok'], False)
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / 'costPolicy.ts'
             for bad_src in ('export const OTHER = [];', 'export const REVIEWED_SPLIT_COST_GROUPS = [];'):
                 p.write_text(bad_src, encoding='utf-8')
                 with self.assertRaises(ValueError):
                     effects_build.load_reviewed_split_cost_groups(p)
+
+        fake_civs = [{'en': 'SynthCiv', 'bonEn': ['Units cost -20% in Castle Age']}]
+        mk_out = lambda tids: {'civs': {'SynthCiv': {'bonus': [{'tech': 99991, 'age': 3, 'idx': 0, 'req': [], 'eco': [{'a': 100, 'op': 'mul', 'v': 0.8, 't': tids}], 'rules': []}]}}}
+        # 纯子形态必须在分桶前跳过，不得生成空 groups；混合时仅保留主形态并剔除子形态
+        self.assertEqual(effects_build.cost_discounts(mk_out([1738, 1740]), fake_civs), {})
+        cd_mixed = effects_build.cost_discounts(mk_out([4, 1738, 1740]), fake_civs)
+        self.assertEqual(cd_mixed['SynthCiv'][0]['groups'][0]['units'], [4])
 
         # 全站 freshness 收敛锚点（251 条：136 True / 113 None / 2 False = Gurjaras-2 & Wei-1）
         counts, falses = Counter(), []

@@ -6,8 +6,8 @@ import { loadCore, loadTrees } from '../../src/data';
 import { checkSemantics, type Action, type BuildOrder, type Task } from '../../src/domain/buildOrder';
 import { simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import {
-  CUSTOM_BUILD_SCHEMA_VERSION, FORAGE_BUSH_FOOD, computeSteadyState, farmCapacityModel, generateCandidateOrder,
-  makeCustomSimOptions, naturalFoodBudget, normalizeCivBuilding, planCustomBuild, solveCustomBuildPlan,
+  CUSTOM_BUILD_SCHEMA_VERSION, FORAGE_BUSH_FOOD, computeSteadyState,
+  normalizeCivBuilding, planCustomBuild, solveCustomBuildPlan,
   validateCustomBuildGoal, type CustomBuildGoal, type CustomBuildPlannerContext, type CustomSimOptions,
 } from '../../src/domain/customBuildPlanner';
 
@@ -45,9 +45,6 @@ const baseCustom = (patch: Partial<CustomSimOptions> = {}): CustomSimOptions => 
 describe('自定义规划器目标校验与稳态计算', () => {
   it('Facade 导出、默认规范化、ctx.eco 回退与 checkSemantics 特殊开局选项', () => {
     expect([FORAGE_BUSH_FOOD, planCustomBuild === solveCustomBuildPlan]).toEqual([125, true]);
-    for (const fn of [planCustomBuild, computeSteadyState, farmCapacityModel, generateCandidateOrder, makeCustomSimOptions, naturalFoodBudget]) {
-      expect(typeof fn).toBe('function');
-    }
     const ctxNoEco: CustomBuildPlannerContext = { core: ctx.core, trees: ctx.trees };
     const out = validateCustomBuildGoal(ctxNoEco, goal());
     expect(out.ok).toBe(true);

@@ -86,7 +86,7 @@ describe('Unit detail view, safety projection, return provenance & picker orderi
       closeUnitSimLocation({ pathname: '/unit/569', search: '?tab=sim&civ=Franks', hash: '' }).search,
       stripUnitRouteToBase('/unit/569', '?civ=Franks&relics=2', 'Franks', false).search,
     ]).toEqual([
-      expect.any(String),
+      '升级单位',
       true,
       expect.stringContaining('tab=rank'),
       expect.stringContaining('civ=Britons'),
@@ -94,8 +94,8 @@ describe('Unit detail view, safety projection, return provenance & picker orderi
       '?civ=Franks',
     ]);
     const quote = discountedCost(pal, 'Franks', 4);
-    expect(discountView('Franks', true, quote).kind).toBeDefined();
-    expect(Array.isArray(upgradeNotes(upgradeLine(pal, core.units, core.unitById), core.units))).toBe(true);
+    expect(discountView('Franks', true, quote).kind).toBe('omit');
+    expect(upgradeNotes(upgradeLine(pal, core.units, core.unitById), core.units).length).toBeGreaterThan(0);
 
     // Safety guards & form projection
     expect([coreSafeForUnitDetail(core), coreSafeForUnitDetail(null), treesSafeForUnitDetail(trees, ['Franks']), treesSafeForUnitDetail({}, ['Franks'])]).toEqual([
@@ -126,10 +126,10 @@ describe('Unit detail view, safety projection, return provenance & picker orderi
       unitEntryMatchesQuery(palEntry, '游侠'),
       unitEntryMatchKind(palEntry, '游侠'),
       unitEntryMatchesRole(palEntry, unitRoles(pal)[0] ?? ''),
-    ]).toEqual([true, true, expect.any(String), true]);
+    ]).toEqual([true, true, 'text', true]);
     const model = buildUnitPickerModel({ list: collapsed, civ: 'Franks', query: '游侠', role: '', onlyAvailable: false });
     expect(sliceUnitPickerRows(model.rows, 5).length).toBeGreaterThan(0);
-    expect(unitPickerEnterTarget('游侠', '游侠', sorted, 0, sorted)?.id).toBeDefined();
+    expect(unitPickerEnterTarget('游侠', '游侠', sorted, 0, sorted)?.id).toBe(569);
     expect(computeFixedPopoverLayout({ left: 20, top: 200, bottom: 244 }, 390, 844).placement).toBe('sheet');
     expect(computeFixedPopoverLayout({ left: 20, top: 900, bottom: 944 }, 1280, 800).offscreen).toBe(true);
 
@@ -163,8 +163,8 @@ describe('Unit display formatting, special civ/unit regressions & P0 guards', ()
 
     // Shu display names, Paladin alias & search
     const shu = civByEn('Shu')!;
-    expect(typeof civDisplayText(shu.bon[0] ?? '', 'Shu', core)).toBe('string');
-    expect(typeof civOpeningDisplayText(openingText(shu.op ?? '', core.units), 'Shu', core)).toBe('string');
+    expect(civDisplayText(shu.bon[0] ?? '', 'Shu', core).length).toBeGreaterThan(0);
+    expect(civOpeningDisplayText(openingText(shu.op ?? '', core.units), 'Shu', core).length).toBeGreaterThan(0);
     expect(civUniqueTechs('Shu', core.techs).length).toBeGreaterThan(0);
     expect(UNIT_ALIASES[569]).toContain('圣骑士');
     expect(searchRequirements(core, '圣骑士', 'unit').map((r) => r.ref)).toEqual([{ kind: 'unit', id: 569 }]);
@@ -196,7 +196,7 @@ describe('Unit display formatting, special civ/unit regressions & P0 guards', ()
       catalogAccuracyFeedsExpectedHit(core.unitById[4]!),
       ballisticsScope(4),
       unitHasNormalAttack(core.unitById[569]!),
-    ]).toEqual([expect.any(Boolean), expect.any(Boolean), expect.any(String), true]);
+    ]).toEqual([false, true, 'normal', true]);
     const portCiv = civByEn('Portuguese')!;
     const portBonuses = civBonuses(portCiv);
     expect(portBonuses.length).toBeGreaterThan(0);
