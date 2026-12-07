@@ -11,8 +11,12 @@ import { parseImports } from '../../scripts/check-layers.mjs';
 import { loadCore, loadTrees, type Core } from '../../src/data';
 import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/mapModels';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
+import { decodeConstruction } from '../../src/domain/construction';
 import {
   ARENA_BREACH_CANDIDATE_UNIT_IDS,
+  buildSafeConstructionLink,
+  buildSafeRelicLink,
+  buildSafeSiegeLink,
   calculateBreachLedger,
   calculateForwardDropLedger,
   calculateRelicControlLedger,
@@ -20,10 +24,15 @@ import {
   calculateSpatialRouteTravelTime,
   calculateTravelTime,
   createMapAnalysisContext,
+  dedupeDefenderCaveats,
   detectDefenderWallCaveats,
   evaluateBreachOptions,
   evaluateRangeCoverage,
   MAP_GAME_SPEED_STANDARD,
+  selectDisplayBreachRows,
+  type BreachDisplayRow,
+  type BreachRowKind,
+  type DedupedDefenderCaveat,
   type MapAnalysisContext,
 } from '../../src/domain/mapAnalysis';
 import { knownDistanceFromTiles, type UnknownDistanceMetric } from '../../src/domain/mapModel';
@@ -41,8 +50,8 @@ import {
   normalizeRoleForMatchSize,
   resolveSpatialDistance,
 } from '../../src/domain/mapSpatial';
-import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
-import { SIEGE_MANGONEL_REASON } from '../../src/domain/siege';
+import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
+import { decodeSiegeWithTrim, SIEGE_MANGONEL_REASON } from '../../src/domain/siege';
 import type { Trees } from '../../src/domain/types';
 
 import {
@@ -51,6 +60,7 @@ import {
   buildMapShareUrlFromSearch,
   canonicalizeMapSearchParams,
   MAP_ANALYSIS_CANONICAL_KEYS,
+  MAP_URL_CANONICAL_KEYS,
   parseMapAnalysisParams,
   serializeMapAnalysisParams,
 } from '../../src/features/maps/mapAnalysisParams';
@@ -193,15 +203,63 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
       investment: { Gold: 100 },
     });
     expect(relFr.status === 'valid' && relFr.income.resources.Gold.total).toBeCloseTo(900, 4);
-    expect(
-      calculateRelicControlLedger(ctx, {
-        relicData: {} as RelicIncomeData,
-        civ: 'Franks',
-        relicCount: 3,
-        holdMinutes: 10,
-        distances: { outboundToRelic: dist(20) },
-      }).status,
-    ).toBe('invalid');
+    const invalidRelic = calculateRelicControlLedger(ctx, {
+      relicData: {} as RelicIncomeData,
+      civ: 'Franks',
+      relicCount: 3,
+      holdMinutes: 10,
+      distances: { outboundToRelic: dist(20) },
+    });
+    expect(invalidRelic.status).toBe('invalid');
+
+    // Display helpers & safe downstream links exported from domain/mapAnalysis barrel
+    const byzWall = evaluateBreachOptions(ctx, {
+      attackerCiv: 'Franks',
+      attackerAge: 3,
+      defenderCiv: 'Byzantines',
+      defenderAge: 3,
+      targetBuildingId: 117,
+      travelDistance: dist(24),
+    });
+    const byzGate = evaluateBreachOptions(ctx, {
+      attackerCiv: 'Franks',
+      attackerAge: 3,
+      defenderCiv: 'Byzantines',
+      defenderAge: 3,
+      targetBuildingId: 487,
+      travelDistance: dist(24),
+    });
+    const dedupSingle: readonly DedupedDefenderCaveat[] = dedupeDefenderCaveats(byzWall, core.buildingById);
+    const dedupDoubled = dedupeDefenderCaveats([...byzWall, ...byzWall], core.buildingById);
+    const dedupWallAndGate = dedupeDefenderCaveats([...byzWall, ...byzGate], core.buildingById);
+    expect(dedupSingle.length).toBeGreaterThan(0);
+    expect(dedupSingle[0]!.targetLabel).toBe('石墙');
+    expect(dedupDoubled).toEqual(dedupSingle);
+    expect(dedupWallAndGate.length).toBeGreaterThan(dedupSingle.length);
+
+    const displayRows: readonly BreachDisplayRow[] = selectDisplayBreachRows(byzWall, byzGate, 3, core.unitById);
+    const displayKinds: readonly BreachRowKind[] = displayRows.map((row) => row.kind);
+    expect(displayKinds).toEqual(expect.arrayContaining(['supported', 'petard', 'mangonel_unsupported']));
+    const supportedBreach = displayRows.find((row) => row.kind === 'supported')!;
+    const unsupportedBreach = displayRows.find((row) => row.kind === 'mangonel_unsupported')!;
+    expect(supportedBreach.gate?.targetBuildingId).toBe(487);
+
+    const conLink = buildSafeConstructionLink(frDrop);
+    expect(conLink?.startsWith('/construction?')).toBe(true);
+    expect(decodeConstruction('?' + conLink!.split('?')[1]!).errors).toEqual([]);
+    expect(buildSafeConstructionLink({ ...frDrop, constructionConfig: null })).toBeNull();
+
+    const siegeLink = buildSafeSiegeLink(supportedBreach.wall);
+    expect(siegeLink?.startsWith('/siege?')).toBe(true);
+    const siegeDec = decodeSiegeWithTrim('?' + siegeLink!.split('?')[1]!, { units: core.units, buildings: core.buildings, techs: core.techs, trees });
+    expect([siegeDec.trimmedTechs, siegeDec.trimmedArmor]).toEqual([[], []]);
+    expect([buildSafeSiegeLink(unsupportedBreach.wall), buildSafeSiegeLink(null)]).toEqual([null, null]);
+
+    const relicLink = buildSafeRelicLink(relFr);
+    expect(relicLink?.startsWith('/relic-income?')).toBe(true);
+    expect(decodeRelicIncome('?' + relicLink!.split('?')[1]!).errors).toEqual([]);
+    expect([buildSafeRelicLink(invalidRelic), buildSafeRelicLink(null)]).toEqual([null, null]);
+
     expect(arena.mapId).toBe('arena');
   });
 });
@@ -270,6 +328,7 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
 describe('Map workbench URL codecs, 2D topology layouts & pure physical contracts (#1867 / #1952 / Issue 1988)', () => {
   it('enforces canonical 6-key URL roundtrip, silent legacy cleanup, zero-overlap layouts & sandbox href', () => {
     expect(MAP_ANALYSIS_CANONICAL_KEYS).toEqual(['size', 'role', 'route', 'seed', 'herd']);
+    expect(MAP_URL_CANONICAL_KEYS).toEqual(['map', ...MAP_ANALYSIS_CANONICAL_KEYS]);
     const arena1v1 = getMapPhysicalModel('arena', '1v1')!;
     const arena4v4 = getMapPhysicalModel('arena', '4v4')!;
     const parsedDef = parseMapAnalysisParams(new URLSearchParams('map=arena'));

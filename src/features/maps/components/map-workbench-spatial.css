@@ -90,6 +90,11 @@
   font-weight: 700;
   font-family: var(--font-num);
 }
+.map-topo-ruler-line {
+  stroke: var(--color-link);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
 .map-topo-scale-line { stroke: var(--color-text-2); stroke-width: 1.5; }
 .map-topo-scale-text {
   fill: var(--color-text-2);
@@ -108,6 +113,29 @@
 .map-topo-pill-text-surface { fill: var(--color-text); }
 .map-topo-pill-text-link { fill: var(--color-link); }
 .map-topo-pill-text-accent { fill: var(--color-on-accent); }
+.map-topo-key-scale {
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.map-topo-key-scale-head {
+  grid-column: 1 / -1;
+  gap: 6px var(--space-2);
+}
+.map-topo-key-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 9px 10px;
+  min-width: 0;
+}
+.map-topo-key-box strong {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
 .map-topo-legend { gap: 6px 12px; }
 .map-topo-legend li {
   display: inline-flex;

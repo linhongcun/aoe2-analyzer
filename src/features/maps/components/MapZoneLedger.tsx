@@ -171,7 +171,7 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
             {isOpen ? (
               <>
                 <div>
-                  <dt>空间约束说明</dt>
+                  <dt>脚本最小生成距</dt>
                   <dd>
                     副金/副石 <span className="num nw">≥ 22 格</span> · 三金 <span className="num nw">≥ 28 格</span>
                   </dd>

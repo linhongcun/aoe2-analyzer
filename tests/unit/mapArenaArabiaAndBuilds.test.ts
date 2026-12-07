@@ -133,7 +133,6 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
 describe('Arena 5-card tactics engine across 56 civs x 3 ages (#1868 / #1895)', () => {
   it('audits all 168 (56 civs x 3 ages) tactics models with zero bad links, 56/56 tree-cut & buildMapEnv', () => {
     const arena = getMapPhysicalModel('arena', '1v1')!;
-    const baseState = parseMapAnalysisParams(new URLSearchParams('map=arena')).state;
     let totalCombos = 0;
     let treeCutCovered = 0;
 
@@ -141,7 +140,6 @@ describe('Arena 5-card tactics engine across 56 civs x 3 ages (#1868 / #1895)', 
     for (const c of civs) {
       for (const age of [2, 3, 4] as const) {
         totalCombos++;
-        void baseState;
         const wallThick = arena.topology.wallThicknessTiles;
         const coverage = evaluateRangeCoverage(ctx, {
           buildingId: 82,

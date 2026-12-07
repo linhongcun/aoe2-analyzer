@@ -53,9 +53,8 @@
   .map-wb-role-readonly { justify-content: flex-end; min-height: 48px; }
 }
 
-/* 移动端 <560px 紧凑双列控制栏（覆盖 map-workbench-spatial.css 单列默认值；守卫 360px 按钮余量） */
+/* 移动端 <=720px 紧凑对局规模按钮（守卫 360px 按钮余量） */
 @media (max-width: 720px) {
-  .map-wb-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   .map-wb-size-seg button { padding: 6px 4px; font-size: var(--fs-xs); }
 }
 

@@ -1,5 +1,5 @@
 /** 多规模纯物理地图建模工作台总控容器（Issue 1988，按需懒加载，零 CORE / trees / relicIncome）。 */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { getMapAvailableMatchSizes } from '../../../data/mapModels';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import { summarizeZoneResources } from '../../../domain/mapModel';
@@ -26,15 +26,9 @@ import './map-workbench-spatial.css';
 import './map-workbench-multisize.css';
 import './map-workbench-open.css';
 
-export default function MapPhysicalWorkbench({ mapId, model, availableSizes, params, onUpdateParams, reselectToken, statusNotice }: MapPhysicalWorkbenchProps) {
+export default function MapPhysicalWorkbench({ mapId, model, availableSizes, params, onUpdateParams, statusNotice }: MapPhysicalWorkbenchProps) {
   const effectiveAvailableSizes = useMemo(() => availableSizes ?? getMapAvailableMatchSizes(mapId), [availableSizes, mapId]);
   const capabilities = useMemo(() => resolveMapWorkbenchCapabilities(model, effectiveAvailableSizes), [model, effectiveAvailableSizes]);
-  const [interactionNotice, setInteractionNotice] = useState<{ search: string; text: string } | null>(null);
-  const [prevReselectToken, setPrevReselectToken] = useState(reselectToken);
-  if (reselectToken !== prevReselectToken) {
-    setPrevReselectToken(reselectToken);
-    if (interactionNotice !== null) setInteractionNotice(null);
-  }
 
   const parsed = useMemo(
     () => parseMapAnalysisParams(params, { availableSizes: effectiveAvailableSizes, mapName: model.name, isOpenMap: capabilities.isOpenMap }),
@@ -47,7 +41,6 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     (patch: Partial<MapAnalysisState>) => {
       const candidate: MapAnalysisState = { ...activeState, ...patch };
       const nextParams = serializeMapAnalysisParams(mapId, candidate, { isOpenMap: capabilities.isOpenMap });
-      setInteractionNotice(null);
       onUpdateParams(nextParams);
     },
     [activeState, capabilities.isOpenMap, mapId, onUpdateParams],
@@ -103,7 +96,7 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     return routeId ? computeMultiTopologyLayout({ model, role: activeState.role, activeRouteId: routeId, seed: activeState.seed }) : null;
   }, [capabilities.viewMode, model, activeState.role, activeState.route, activeState.seed]);
 
-  const liveNotice = (interactionNotice?.search === params.toString() ? interactionNotice.text : '') || statusNotice || parsed.notices.join('；');
+  const liveNotice = statusNotice || parsed.notices.join('；');
   const headerCopy = useMemo(
     () =>
       buildWorkbenchHeaderCopy(model, {

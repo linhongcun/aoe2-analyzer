@@ -370,7 +370,7 @@ function MapOpenProvenanceDetails({ model }: { readonly model: MapPhysicalModel 
         ariaLabel="开放图物理模型来源与口径说明表"
         headers={['数据项', '口径分类', '固定来源与边界说明']}
         rows={toSourceRows([
-          ['dat', '矿块毛储量、动物单体食物、石墙单格厚度与建筑占地', datB!, '固定版本 DE 188329（empires2_x2_p1.dat），经站内同源引擎实时推导。'],
+          ['dat', '矿块毛储量、动物单体食物与建筑占地', datB!, '固定版本 DE 188329（empires2_x2_p1.dat），经站内同源引擎实时推导。'],
           [
             'rms',
             <>
@@ -392,7 +392,7 @@ function MapOpenProvenanceDetails({ model }: { readonly model: MapPhysicalModel 
             'boundary',
             '未建模实战变量',
             { tone: 'neutral', label: '边界声明' },
-            '实际寻路绕行、坡地高差伤害加成、围家林线缺口、前金暴露概率与极端子图种子均未计入理论秒数。',
+            '实际寻路绕行、坡地高差伤害加成、围家林线缺口、前金暴露概率与极端子图种子均未计入纯几何直线下界。',
           ],
         ])}
       />
@@ -438,7 +438,7 @@ export function MapProvenanceDetails({ model, role }: MapProvenanceDetailsProps)
         ariaLabel="物理模型来源与口径说明表"
         headers={['数据项', '口径分类', '固定来源与边界说明']}
         rows={toSourceRows([
-          ['dat', '矿块毛储量、动物单体食物、石墙单格厚度与建筑占地', datB!, '固定版本 DE 188329（empires2_x2_p1.dat），经站内同源引擎实时推导。'],
+          ['dat', '矿块毛储量、动物单体食物与建筑占地', datB!, '固定版本 DE 188329（empires2_x2_p1.dat），经站内同源引擎实时推导。'],
           [
             'rms',
             <>
