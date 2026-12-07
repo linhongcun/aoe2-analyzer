@@ -2,25 +2,9 @@
  * Issue 1563: Collapsible 4-card rubric panel for #/compare objective evaluation.
  */
 import type { CivEvaluationRubric } from '../../../domain/civEvaluationTypes';
-import { NumWrappedText } from '../../../shared/ui/widgets';
+import { RegexNumText } from '../../../shared/ui/EvidenceDisclosure';
 
 const RUBRIC_PROJECTILES_RE = /(每轮\s*×\d+)/g;
-
-function RubricBodyText({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(RUBRIC_PROJECTILES_RE).map((part, index) =>
-        index % 2 ? (
-          <span className="num nw" key={index}>
-            {part}
-          </span>
-        ) : (
-          <NumWrappedText key={index} text={part} />
-        ),
-      )}
-    </>
-  );
-}
 
 export function CompareRubric({ rubric, civCount = 56 }: { rubric: CivEvaluationRubric; civCount?: number }) {
   return (
@@ -40,7 +24,7 @@ export function CompareRubric({ rubric, civCount = 56 }: { rubric: CivEvaluation
           <article className="compare-rubric-card ds-subcard" key={card.title}>
             <h4>{card.title}</h4>
             <p>
-              <RubricBodyText text={card.body} />
+              <RegexNumText text={card.body} pattern={RUBRIC_PROJECTILES_RE} />
             </p>
           </article>
         ))}

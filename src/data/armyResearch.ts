@@ -1,4 +1,5 @@
 import raw from '../../data/game/army_research.json';
+import { deepFreeze } from '../shared/utils/deepFreeze';
 
 export interface ResearchCommand {
   Type: number;
@@ -30,12 +31,4 @@ export interface ArmyResearchData {
   fxTriggeredTechs?: number[];
   buildingTriggers: Record<string, number>;
 }
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const entry of Object.values(value as Record<string, unknown>)) deepFreeze(entry);
-  }
-  return value;
-}
-
 export const ARMY_RESEARCH = deepFreeze(raw as ArmyResearchData);

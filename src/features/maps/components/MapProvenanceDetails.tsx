@@ -1,481 +1,260 @@
 /**
- * 板块四：物理模型来源与口径说明（默认折叠，Issue 1867 / Issue 1908 / Issue 1952）。
- * 1v1 维持既有 4 行来源 + 12 行距离口径对照表零回归；
- * 2v2–4v4 动态读取当档排位录像号、脚本约束、当前角色全部 spatialRoutes（2 位小数三档与逐槽样本）及背金样本，
- * 并在 <=767px 通过 .map-wb-dist-table 首列 sticky 冻结防止横滑丢行标题。
+ * 板块四：物理模型来源与口径说明（默认折叠，Issue 1867 / 1908 / 1952 / 1958）。
+ * 统一承载封闭图（1v1 / 2v2–4v4）与开放图（1v1）4 行来源表、距离口径对照表与 3 局 6 出生位原始录像明细表。
  */
 import type { ReactNode } from 'react';
 import type { DistanceMeasurementBasis, DistanceMetric, MapPhysicalModel, MapPlayerRole } from '../../../domain/mapModelTypes';
 import { getSpatialRoutes } from '../../../domain/mapSpatial';
+import { EvidenceDisclosure, ProvenanceTable } from '../../../shared/ui/EvidenceDisclosure';
+import { Icon } from '../../../shared/ui/Icon';
 import { extractModelReplayMatchId } from '../mapSpatialUi';
 import { formatNumber, getDistanceBasisMeta, getProvenanceBadgeMeta } from '../mapWorkbenchFormat';
-import { MapOpenProvenanceDetails } from './MapOpenProvenanceDetails';
 
 export interface MapProvenanceDetailsProps {
   readonly model: MapPhysicalModel;
   readonly role?: MapPlayerRole;
 }
 
-interface DistanceBasisRow {
-  readonly id: string;
-  readonly route: string;
-  readonly basis: DistanceMeasurementBasis | 'mixed' | 'unknown';
-  readonly range: ReactNode;
-  readonly evidence: ReactNode;
-}
+type BasisKey = DistanceMeasurementBasis | 'mixed' | 'unknown';
+type DistRow = readonly [id: string, route: ReactNode, basis: BasisKey, range: ReactNode, evidence: ReactNode];
+type SrcRow = readonly [key: string, item: ReactNode, badge: { tone: string; label: string }, desc: ReactNode];
 
-function formatTierTriplet(metric: DistanceMetric, decimals: number): ReactNode {
-  if (metric.status !== 'known') return '待校准';
-  const { min, typical, max } = metric.range;
-  const fmt = (n: number) => (decimals > 0 ? n.toFixed(decimals) : formatNumber(n, 0));
-  return (
-    <span className="num nw">
-      {fmt(min)} / {fmt(typical)} / {fmt(max)} 格
-    </span>
+const Nw = ({ children }: { children: ReactNode }) => <span className="num nw">{children}</span>;
+const Pill = ({ tone, label }: { tone: string; label: string }) => <span className={`map-wb-pill map-wb-pill-${tone} nw`}>{label}</span>;
+const fmtFixed = (v: number | null) => (v !== null ? v.toFixed(2) : '—');
+const fmtTriplet = (m: DistanceMetric | undefined, dec = 0): ReactNode => {
+  if (!m || m.status !== 'known') return '待校准';
+  const f = (n: number) => (dec > 0 ? n.toFixed(dec) : formatNumber(n, 0));
+  return <Nw>{`${f(m.range.min)} / ${f(m.range.typical)} / ${f(m.range.max)} 格`}</Nw>;
+};
+const fmtShift = (m: DistanceMetric, add = 0) =>
+  m.status === 'known' ? `${formatNumber(m.range.min + add, 0)} / ${formatNumber(m.range.typical + add, 0)} / ${formatNumber(m.range.max + add, 0)} 格` : '—';
+const fmtSamples = (m: DistanceMetric, fb: string) =>
+  m.status === 'known' && m.samples?.directions.length ? m.samples.directions.map((d) => d.tiles.toFixed(2)).join(' / ') : fb;
+const slotTile = (m: DistanceMetric | undefined, mid: string, slot: string) =>
+  m?.status === 'known' ? (m.samples?.directions.find((d) => d.matchId === mid && d.fromSlot === slot)?.tiles ?? null) : null;
+
+function backGoldRow(model: MapPhysicalModel): DistRow {
+  const b = model.backGoldReference;
+  const ev = b ? (
+    <>
+      对局 <Nw>{b.sample.matchId}</Nw> {b.sample.playerLabelZh}（<Nw>1 局 1 家</Nw>）：距最近侧墙{' '}
+      <Nw>{b.sample.nearestSideWallTiles.toFixed(2)} 格</Nw>、距朝敌前门墙段 <Nw>{b.sample.enemyFacingGateWallTiles.toFixed(2)} 格</Nw>（隔{' '}
+      <Nw>{b.wallThicknessTiles} 格</Nw>墙为{' '}
+      <Nw>{`${b.sample.nearestSideWallAcrossTiles.toFixed(2)} / ${b.sample.enemyFacingGateWallAcrossTiles.toFixed(2)} 格`}</Nw>）；多局分布待校准。
+    </>
+  ) : (
+    '背金距墙的多局分布待校准。'
   );
+  return ['back-gold-to-wall', '背金：最近金矿格至石墙', 'unknown', '待校准', ev];
 }
 
-function formatSampleValues(metric: DistanceMetric): string | null {
-  if (metric.status !== 'known' || !metric.samples?.directions.length) return null;
-  return metric.samples.directions.map((d) => d.tiles.toFixed(2)).join(' / ');
-}
-
-function build1v1DistanceRows(model: MapPhysicalModel): readonly DistanceBasisRow[] {
-  const d = model.distances;
-  const backRef = model.backGoldReference;
-  const gateWallSamples = formatSampleValues(d.ownGateToEnemyGateTiles);
-  const gateOnlySamples = formatSampleValues(d.ownGateToEnemyGateOnlyTiles);
-  const farRelicSamples = formatSampleValues(d.ownGateToRelicFarthestTiles);
-  const tcGateRange = d.tcToOwnGateTiles.status === 'known' ? d.tcToOwnGateTiles.range : null;
-  const gateWallRange = d.ownGateToEnemyGateTiles.status === 'known' ? d.ownGateToEnemyGateTiles.range : null;
-  const mainGoldRange = d.mainGoldToWallTiles.status === 'known' ? d.mainGoldToWallTiles.range : null;
-
+function frontGoldRow(model: MapPhysicalModel, extraNote = ''): DistRow {
+  const w = model.topology.wallThicknessTiles;
   return [
-    {
-      id: 'script-wall-radius',
-      route: '出生点至预建石墙',
-      basis: 'rms_script_radius',
-      range: <span className="num nw">{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</span>,
-      evidence: `${model.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms'} ${model.rmsAnchor.scriptVersion} 脚本生成半径参数，不等同于实际可走步行距离。`,
-    },
-    {
-      id: 'script-relic-min',
-      route: '出生点至圣物',
-      basis: 'rms_script_radius',
-      range: <span className="num nw">≥ {formatNumber(model.zones.center.relicMinDistanceFromPlayerTiles, 0)} 格</span>,
-      evidence: (
-        <>
-          includes/relics.inc 请求全图 <span className="num nw">{model.zones.center.relicCount} 件</span>圣物距玩家出生点{' '}
-          <span className="num nw">≥ {formatNumber(model.zones.center.relicMinDistanceFromPlayerTiles, 0)} 格</span>。
-        </>
-      ),
-    },
-    {
-      id: 'gate-to-enemy-wall',
-      route: '己方最近城门至最近敌方前墙或城门',
-      basis: 'straight_line_lower_bound',
-      range: formatTierTriplet(d.ownGateToEnemyGateTiles, 0),
-      evidence: (
-        <>
-          两局（<span className="num nw">525588965</span>、<span className="num nw">525563805</span>）4 方向直线下界：
-          <span className="num nw">{gateWallSamples ?? '34.00 / 34.00 / 40.05 / 40.79'} 格</span>（不含绕行）。
-        </>
-      ),
-    },
-    {
-      id: 'gate-to-enemy-gate-only',
-      route: '己方最近城门至最近敌方城门',
-      basis: 'straight_line_lower_bound',
-      range: formatTierTriplet(d.ownGateToEnemyGateOnlyTiles, 0),
-      evidence: (
-        <>
-          两局 4 方向直线下界：<span className="num nw">{gateOnlySamples ?? '34.00 / 34.00 / 44.72 / 44.72'} 格</span>（不含绕行）。
-        </>
-      ),
-    },
-    {
-      id: 'gate-to-farthest-relic',
-      route: '己方最近城门至全图最远圣物（5 件）',
-      basis: 'straight_line_lower_bound',
-      range: formatTierTriplet(d.ownGateToRelicFarthestTiles, 0),
-      evidence: (
-        <>
-          两局 4 方向直线下界：<span className="num nw">{farRelicSamples ?? '38.95 / 41.05 / 53.85 / 61.33'} 格</span>（每件取最近己门，不含绕行）。
-        </>
-      ),
-    },
-    {
-      id: 'tc-to-own-gate',
-      route: '己方城镇中心至己方城门',
-      basis: 'scenario_estimate',
-      range: formatTierTriplet(d.tcToOwnGateTiles, 0),
-      evidence: (
-        <>
-          基于 <span className="num nw">{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</span>脚本墙半径与常规折算，未含多种子实走采样。
-        </>
-      ),
-    },
-    {
-      id: 'tc-to-enemy-wall',
-      route: '己方城镇中心至最近敌方前墙或城门（拍堡行军）',
-      basis: 'mixed',
-      range: formatTierTriplet(d.ownTcToEnemyWallTiles, 0),
-      evidence: (
-        <>
-          严格等于 TC 至己门（
-          <span className="num nw">
-            {tcGateRange ? `${formatNumber(tcGateRange.min, 0)} / ${formatNumber(tcGateRange.typical, 0)} / ${formatNumber(tcGateRange.max, 0)} 格` : '—'}
-          </span>
-          ）+ 己门至敌墙/门（
-          <span className="num nw">
-            {gateWallRange
-              ? `${formatNumber(gateWallRange.min, 0)} / ${formatNumber(gateWallRange.typical, 0)} / ${formatNumber(gateWallRange.max, 0)} 格`
-              : '—'}
-          </span>
-          ）。
-        </>
-      ),
-    },
-    {
-      id: 'workshop-to-enemy-wall',
-      route: '前线攻城武器厂至敌方前墙',
-      basis: 'scenario_estimate',
-      range: formatTierTriplet(d.forwardWorkshopToEnemyWallTiles, 0),
-      evidence: '假设前线攻城武器厂落于中场偏前安全位置，实际落点随对局变化。',
-    },
-    {
-      id: 'gate-to-nearest-relic',
-      route: '己方最近城门至近侧圣物',
-      basis: 'scenario_estimate',
-      range: formatTierTriplet(d.ownGateToRelicNearestTiles, 0),
-      evidence: (
-        <>
-          由圣物距出生点 <span className="num nw">≥ {formatNumber(model.zones.center.relicMinDistanceFromPlayerTiles, 0)} 格</span>扣除{' '}
-          <span className="num nw">{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</span>墙半径推导近侧单程情景区间。
-        </>
-      ),
-    },
-    {
-      id: 'gate-to-median-relic',
-      route: '己方最近城门至中位圣物',
-      basis: 'scenario_estimate',
-      range: formatTierTriplet(d.ownGateToRelicMedianTiles, 0),
-      evidence: '由中场轴向中位区域几何推导单程情景区间，未含多局种子采样。',
-    },
-    {
-      id: 'front-gold-to-wall',
-      route: '前金：最近金矿格至主金前方石墙内缘',
-      basis: 'scenario_estimate',
-      range: formatTierTriplet(d.mainGoldToWallTiles, 0),
-      evidence: (
-        <>
-          仅适用前金（叠 <span className="num nw">{model.topology.wallThicknessTiles} 格</span>墙后净距{' '}
-          <span className="num nw">
-            {mainGoldRange
-              ? `${formatNumber(mainGoldRange.min + model.topology.wallThicknessTiles, 0)} / ${formatNumber(mainGoldRange.typical + model.topology.wallThicknessTiles, 0)} / ${formatNumber(mainGoldRange.max + model.topology.wallThicknessTiles, 0)} 格`
-              : '—'}
-          </span>
-          ），按贴主金前方最近石墙外缘判定。
-        </>
-      ),
-    },
-    {
-      id: 'back-gold-to-wall',
-      route: '背金：最近金矿格至石墙',
-      basis: 'unknown',
-      range: '待校准',
-      evidence: backRef ? (
-        <>
-          对局 <span className="num nw">{backRef.sample.matchId}</span> {backRef.sample.playerLabelZh}（<span className="num nw">1 局 1 家</span>）：距最近侧墙{' '}
-          <span className="num nw">{backRef.sample.nearestSideWallTiles.toFixed(2)} 格</span>、距朝敌前门墙段{' '}
-          <span className="num nw">{backRef.sample.enemyFacingGateWallTiles.toFixed(2)} 格</span>（隔{' '}
-          <span className="num nw">{backRef.wallThicknessTiles} 格</span>
-          墙为{' '}
-          <span className="num nw">
-            {backRef.sample.nearestSideWallAcrossTiles.toFixed(2)} / {backRef.sample.enemyFacingGateWallAcrossTiles.toFixed(2)} 格
-          </span>
-          ）；多局分布待校准。
-        </>
-      ) : (
-        '背金距墙的多局分布待校准。'
-      ),
-    },
+    'front-gold-to-wall',
+    '前金：最近金矿格至主金前方石墙内缘',
+    'scenario_estimate',
+    fmtTriplet(model.distances.mainGoldToWallTiles),
+    <>仅适用前金（叠 <Nw>{w} 格</Nw>墙后净距 <Nw>{fmtShift(model.distances.mainGoldToWallTiles, w)}</Nw>）{extraNote}</>,
   ];
 }
 
-function buildTeamDistanceRows(model: MapPhysicalModel, role: MapPlayerRole): readonly DistanceBasisRow[] {
+function build1v1Rows(model: MapPhysicalModel): readonly DistRow[] {
   const d = model.distances;
-  const backRef = model.backGoldReference;
-  const goldSamples = model.goldPositionSamples;
-  const matchId = extractModelReplayMatchId(model);
-  const roleRoutes = getSpatialRoutes(model, { role });
-  const mainGoldRange = d.mainGoldToWallTiles.status === 'known' ? d.mainGoldToWallTiles.range : null;
-
-  const rows: DistanceBasisRow[] = [
-    {
-      id: 'script-wall-radius',
-      route: '出生点至预建石墙 / 名义出生环',
-      basis: 'rms_script_radius',
-      range: (
-        <span className="num nw">
-          {formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格
-          {model.teamLayout.nominalSpawnRingRadiusTiles !== undefined ? ` / 环 ${formatNumber(model.teamLayout.nominalSpawnRingRadiusTiles, 2)} 格` : ''}
-        </span>
-      ),
-      evidence: (
-        <>
-          {model.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms'} {model.rmsAnchor.scriptVersion} 请求墙半径{' '}
-          <span className="num nw">{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</span>
-          {model.teamLayout.nominalSpawnRingRadiusTiles !== undefined ? (
-            <>
-              、名义出生环半径 <span className="num nw">{formatNumber(model.teamLayout.nominalSpawnRingRadiusTiles, 2)} 格</span>
-            </>
-          ) : null}
-          ；不等同于实走距离。
-        </>
-      ),
-    },
-    {
-      id: 'script-relic-min',
-      route: '出生点至中场圣物（脚本约束）',
-      basis: 'rms_script_radius',
-      range: <span className="num nw">≥ {formatNumber(model.zones.center.relicMinDistanceFromPlayerTiles, 0)} 格</span>,
-      evidence: (
-        <>
-          全图 <span className="num nw">{model.zones.center.relicCount} 件</span>圣物距玩家{' '}
-          <span className="num nw">≥ {formatNumber(model.zones.center.relicMinDistanceFromPlayerTiles, 0)} 格</span>
-          {model.zones.center.relicTempMinSpacingTiles !== undefined ? (
-            <>
-              ，同批临时间距 <span className="num nw">{formatNumber(model.zones.center.relicTempMinSpacingTiles, 2)} 格</span>
-            </>
-          ) : null}
-          {model.zones.center.relicMinEdgeDistanceTiles !== undefined ? (
-            <>
-              ，最小距图边 <span className="num nw">{formatNumber(model.zones.center.relicMinEdgeDistanceTiles, 2)} 格</span>
-            </>
-          ) : null}
-          。
-        </>
-      ),
-    },
+  const wallR = formatNumber(model.topology.scriptWallRadiusTiles.value, 0);
+  const relicMin = formatNumber(model.zones.center.relicMinDistanceFromPlayerTiles, 0);
+  const rmsName = model.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms';
+  return [
+    ['script-wall-radius', '出生点至预建石墙', 'rms_script_radius', <Nw>{wallR} 格</Nw>, `${rmsName} ${model.rmsAnchor.scriptVersion} 脚本生成半径参数，不等同于实际可走步行距离。`],
+    ['script-relic-min', '出生点至圣物', 'rms_script_radius', <Nw>≥ {relicMin} 格</Nw>, <>includes/relics.inc 请求全图 <Nw>{model.zones.center.relicCount} 件</Nw>圣物距玩家出生点 <Nw>≥ {relicMin} 格</Nw>。</>],
+    ['gate-to-enemy-wall', '己方最近城门至最近敌方前墙或城门', 'straight_line_lower_bound', fmtTriplet(d.ownGateToEnemyGateTiles), <>两局（<Nw>525588965</Nw>、<Nw>525563805</Nw>）4 方向直线下界：<Nw>{fmtSamples(d.ownGateToEnemyGateTiles, '34.00 / 34.00 / 40.05 / 40.79')} 格</Nw>（不含绕行）。</>],
+    ['gate-to-enemy-gate-only', '己方最近城门至最近敌方城门', 'straight_line_lower_bound', fmtTriplet(d.ownGateToEnemyGateOnlyTiles), <>两局 4 方向直线下界：<Nw>{fmtSamples(d.ownGateToEnemyGateOnlyTiles, '34.00 / 34.00 / 44.72 / 44.72')} 格</Nw>（不含绕行）。</>],
+    ['gate-to-farthest-relic', '己方最近城门至全图最远圣物（5 件）', 'straight_line_lower_bound', fmtTriplet(d.ownGateToRelicFarthestTiles), <>两局 4 方向直线下界：<Nw>{fmtSamples(d.ownGateToRelicFarthestTiles, '38.95 / 41.05 / 53.85 / 61.33')} 格</Nw>（每件取最近己门，不含绕行）。</>],
+    ['tc-to-own-gate', '己方城镇中心至己方城门', 'scenario_estimate', fmtTriplet(d.tcToOwnGateTiles), <>基于 <Nw>{wallR} 格</Nw>脚本墙半径与常规折算，未含多种子实走采样。</>],
+    ['tc-to-enemy-wall', '己方城镇中心至最近敌方前墙或城门（拍堡行军）', 'mixed', fmtTriplet(d.ownTcToEnemyWallTiles), <>严格等于 TC 至己门（<Nw>{fmtShift(d.tcToOwnGateTiles)}</Nw>）+ 己门至敌墙/门（<Nw>{fmtShift(d.ownGateToEnemyGateTiles)}</Nw>）。</>],
+    ['workshop-to-enemy-wall', '前线攻城武器厂至敌方前墙', 'scenario_estimate', fmtTriplet(d.forwardWorkshopToEnemyWallTiles), '假设前线攻城武器厂落于中场偏前安全位置，实际落点随对局变化。'],
+    ['gate-to-nearest-relic', '己方最近城门至近侧圣物', 'scenario_estimate', fmtTriplet(d.ownGateToRelicNearestTiles), <>由圣物距出生点 <Nw>≥ {relicMin} 格</Nw>扣除 <Nw>{wallR} 格</Nw>墙半径推导近侧单程情景区间。</>],
+    ['gate-to-median-relic', '己方最近城门至中位圣物', 'scenario_estimate', fmtTriplet(d.ownGateToRelicMedianTiles), '由中场轴向中位区域几何推导单程情景区间，未含多局种子采样。'],
+    frontGoldRow(model, '，按贴主金前方最近石墙外缘判定。'),
+    backGoldRow(model),
   ];
+}
 
-  for (const route of roleRoutes) {
-    const dirs = route.metric.status === 'known' ? (route.metric.samples?.directions ?? []) : [];
-    const sampleDetail = dirs
-      .map((item) => {
-        const pair = item.fromSlot && item.toSlot ? (item.toSlot === 'relic' ? item.fromSlot : `${item.fromSlot}至${item.toSlot}`) : item.labelZh;
-        return `${pair} ${item.tiles.toFixed(2)}`;
-      })
-      .join(' / ');
-    rows.push({
-      id: `spatial-${route.routeId}`,
-      route: route.labelZh,
-      basis: route.metric.status === 'known' ? (route.metric.measurementBasis ?? 'straight_line_lower_bound') : 'unknown',
-      range: formatTierTriplet(route.metric, 2),
-      evidence: (
+function buildTeamRows(model: MapPhysicalModel, role: MapPlayerRole): readonly DistRow[] {
+  const d = model.distances;
+  const matchId = extractModelReplayMatchId(model);
+  const wallR = formatNumber(model.topology.scriptWallRadiusTiles.value, 0);
+  const relicMin = formatNumber(model.zones.center.relicMinDistanceFromPlayerTiles, 0);
+  const ring = model.teamLayout.nominalSpawnRingRadiusTiles;
+  const c = model.zones.center;
+  const fw = d.forwardWorkshopToEnemyWallTiles;
+  return [
+    [
+      'script-wall-radius',
+      '出生点至预建石墙 / 名义出生环',
+      'rms_script_radius',
+      <Nw>{`${wallR} 格${ring !== undefined ? ` / 环 ${formatNumber(ring, 2)} 格` : ''}`}</Nw>,
+      <>
+        {model.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms'} {model.rmsAnchor.scriptVersion} 请求墙半径 <Nw>{wallR} 格</Nw>
+        {ring !== undefined && <>、名义出生环半径 <Nw>{formatNumber(ring, 2)} 格</Nw></>}；不等同于实走距离。
+      </>,
+    ],
+    [
+      'script-relic-min',
+      '出生点至中场圣物（脚本约束）',
+      'rms_script_radius',
+      <Nw>≥ {relicMin} 格</Nw>,
+      <>
+        全图 <Nw>{c.relicCount} 件</Nw>圣物距玩家 <Nw>≥ {relicMin} 格</Nw>
+        {c.relicTempMinSpacingTiles !== undefined && <>，同批临时间距 <Nw>{formatNumber(c.relicTempMinSpacingTiles, 2)} 格</Nw></>}
+        {c.relicMinEdgeDistanceTiles !== undefined && <>，最小距图边 <Nw>{formatNumber(c.relicMinEdgeDistanceTiles, 2)} 格</Nw></>}。
+      </>,
+    ],
+    ...getSpatialRoutes(model, { role }).map((route): DistRow => {
+      const dirs = route.metric.status === 'known' ? (route.metric.samples?.directions ?? []) : [];
+      const detail = dirs.map((i) => `${i.fromSlot && i.toSlot ? (i.toSlot === 'relic' ? i.fromSlot : `${i.fromSlot}至${i.toSlot}`) : i.labelZh} ${i.tiles.toFixed(2)}`).join(' / ');
+      return [
+        `spatial-${route.routeId}`,
+        route.labelZh,
+        route.metric.status === 'known' ? (route.metric.measurementBasis ?? 'straight_line_lower_bound') : 'unknown',
+        fmtTriplet(route.metric, 2),
         <>
-          {matchId ? (
-            <>
-              对局 <span className="num nw">{matchId}</span>（<span className="num nw">1 局</span>单局样本，未多种子校准）直线下界：
-            </>
-          ) : (
-            '单局样本直线下界：'
-          )}
-          {sampleDetail ? <span className="num nw">{sampleDetail} 格</span> : route.metric.provenance.summary}（不含绕行）。
-        </>
-      ),
-    });
-  }
+          {matchId ? <>对局 <Nw>{matchId}</Nw>（<Nw>1 局</Nw>单局样本，未多种子校准）直线下界：</> : '单局样本直线下界：'}
+          {detail ? <Nw>{detail} 格</Nw> : route.metric.provenance.summary}（不含绕行）。
+        </>,
+      ];
+    }),
+    ['tc-to-own-gate', '己方城镇中心至己方城门', 'scenario_estimate', fmtTriplet(d.tcToOwnGateTiles), <>基于 <Nw>{wallR} 格</Nw>脚本墙半径折算，未含多种子实走采样。</>],
+    frontGoldRow(model, `。${model.goldPositionSamples?.axisNoteZh ?? ''}`),
+    [
+      'workshop-to-enemy-wall',
+      '敌前线攻城武器厂至我方前墙（防守位）',
+      fw.status === 'known' ? (fw.measurementBasis ?? 'scenario_estimate') : 'unknown',
+      fmtTriplet(fw, 2),
+      fw.status === 'unknown' ? fw.reason : fw.provenance.summary,
+    ],
+    backGoldRow(model),
+  ];
+}
 
-  rows.push(
-    {
-      id: 'tc-to-own-gate',
-      route: '己方城镇中心至己方城门',
-      basis: 'scenario_estimate',
-      range: formatTierTriplet(d.tcToOwnGateTiles, 0),
-      evidence: (
+function buildOpenRows(model: MapPhysicalModel): readonly DistRow[] {
+  const d = model.distances;
+  const open = (id: string, route: ReactNode, metric: DistanceMetric | undefined, ev: ReactNode): DistRow => [
+    id, route, 'straight_line_lower_bound', fmtTriplet(metric, 2), ev,
+  ];
+  return [
+    open('open-tc-to-tc', '双方城镇中心占地边缘直线下界', d.ownTcToEnemyTcTiles, <>3 局官方排位录像实测（对应中心距 <Nw>71.84 / 72.78 / 77.10 格</Nw>，不含绕行）。</>),
+    open('open-main-gold', 'TC 边缘至主金（7 块）', d.siteGoldFromTcTiles, <>3 局 6 出生位实测最近边缘直线下界；Arabia.rms 脚本最小生成距 <Nw>12 格</Nw>。</>),
+    open('open-secondary-gold', 'TC 边缘至较近备用金（4 块）', d.secondaryGoldFromTcTiles, <>3 局 6 出生位实测最近边缘直线下界；Arabia.rms 副金脚本最小距 <Nw>22 格</Nw>、三金 <Nw>28 格</Nw>。</>),
+    open(
+      'open-relocate-gold',
+      <span className="map-open-inline-label ds-inline-wrap"><span>主金</span><Icon name="arrow-right" className="ic map-wb-inline-ic" /><span>备用金转场直线下界</span></span>,
+      d.mainGoldToSecondaryGoldTiles,
+      '3 局 6 出生位主金与较近备用金簇最近边缘直线下界，供转矿耗时参照。',
+    ),
+    open('open-main-stone', 'TC 边缘至主石（5 块）', d.siteStoneFromTcTiles, <>3 局 6 出生位实测直线下界；Arabia.rms 主石脚本最小距 <Nw>16 格</Nw>（副石 <Nw>22 格</Nw>）。</>),
+    open('open-berries', 'TC 边缘至主浆果（6 丛）', d.siteBerriesFromTcTiles, <>3 局 6 出生位实测直线下界；Arabia.rms 浆果脚本最小距 <Nw>12 格</Nw>。</>),
+    open('open-wood', 'TC 边缘至最近连通林缘（≥ 10 格木）', d.siteWoodFromTcTiles, '树类 15 八邻连通片（排除散树）3 局 6 出生位实测最近林缘下界。'),
+    open('open-boar', 'TC 边缘至大型引猎（2 头）', d.siteBoarFromTcTiles, <>3 局 6 出生位野猪/貘开局坐标实测直线下界；脚本最小距 <Nw>18 格</Nw>。</>),
+    ['open-gold-axial', '主金前/背轴向暴露分布', 'unknown', '待校准', '3 局 6 出生位仅作方向参照（4 前 2 背），尚不足 30 局以上多种子统计分布，不输出概率。'],
+    ['open-relics-hill', '中场 5 圣物实测距离与高地分布', 'unknown', '待校准', <>圣物数量与最小距（<Nw>≥ {model.zones.center.relicMinDistanceFromPlayerTiles} 格</Nw>）遵循 includes/relics.inc 1v1 Tiny 标准；实测距与高地坡度保持未校准。</>],
+  ];
+}
+
+const toSourceRows = (items: readonly SrcRow[]) =>
+  items.map(([key, item, badge, desc]) => ({ key, cells: [{ content: item }, { content: <Pill tone={badge.tone} label={badge.label} /> }, { content: desc }] }));
+
+const toDistRows = (rows: readonly DistRow[]) =>
+  rows.map(([id, route, basis, range, ev]) => {
+    const b = getDistanceBasisMeta(basis);
+    return { key: id, dataAttr: { 'data-dist-row': id }, cells: [{ content: route }, { content: <Pill tone={b.tone} label={b.label} /> }, { content: range }, { content: ev }] };
+  });
+
+export function MapOpenProvenanceDetails({ model }: { readonly model: MapPhysicalModel }) {
+  const [datB, rmsB, estB] = (['dat_fixed', 'rms_script_bound', 'modeled_estimate'] as const).map(getProvenanceBadgeMeta);
+  const d = model.distances;
+  const openGold = model.goldPositionSamples?.matchIds !== undefined ? model.goldPositionSamples : null;
+  const matchListText = openGold ? openGold.matchIds.join('、') : '525844883、525842864、525822903';
+  const replayRows = (openGold?.samples ?? []).map((s) => ({
+    key: `${s.matchId}:${s.slot}`,
+    cells: [
+      `${s.matchId} / ${s.slot}`,
+      `${fmtFixed(slotTile(d.siteGoldFromTcTiles, s.matchId, s.slot))} / ${fmtFixed(slotTile(d.secondaryGoldFromTcTiles, s.matchId, s.slot))}`,
+      fmtFixed(slotTile(d.mainGoldToSecondaryGoldTiles, s.matchId, s.slot)),
+      fmtFixed(slotTile(d.siteStoneFromTcTiles, s.matchId, s.slot)),
+      fmtFixed(slotTile(d.siteBerriesFromTcTiles, s.matchId, s.slot)),
+      fmtFixed(slotTile(d.siteWoodFromTcTiles, s.matchId, s.slot)),
+      fmtFixed(slotTile(d.siteBoarFromTcTiles, s.matchId, s.slot)),
+      s.axialProjectionTiles !== null ? `${s.axialProjectionTiles > 0 ? `+${s.axialProjectionTiles.toFixed(2)}` : s.axialProjectionTiles.toFixed(2)} (${s.classification === 'forward' ? '前' : '背'})` : '—',
+    ].map((content) => ({ content, className: 'num nw' })),
+  }));
+
+  return (
+    <EvidenceDisclosure className="map-wb-provenance" testId="map-wb-provenance-details" summary="物理模型来源与口径说明（含 3 局官方录像实测表与未校准边界）">
+      <ProvenanceTable
+        ariaLabel="开放图物理模型来源与口径说明表"
+        headers={['数据项', '口径分类', '固定来源与边界说明']}
+        rows={toSourceRows([
+          ['dat', '单位移速、矿块毛储量、动物单体食物与建筑占地', datB!, '固定版本 DE 188329（empires2_x2_p1.dat），经站内同源引擎实时推导。'],
+          ['rms', <><Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、零预置围墙、主/副/三矿块数、8 羊 / 7 牛与鹿鸡互斥分支</>, rmsB!, `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成约束；鹿类与野鸡各占 50% 互斥，自然食物毛量未扣腐败。`],
+          ['est', '双方 TC 边缘距、本侧资源与主金转备用金直线下界、6 出生位主金轴向参照', estB!, <>源自 DE 188329 三场官方 1v1 排位录像（对局 <Nw>{matchListText}</Nw>，共 <Nw>6 个</Nw>出生位），三档严格为实测最小 / 中位 / 最大直线下界，非 30 局以上全量排位分位；不含绕行与高地坡度。</>],
+          ['boundary', '未建模实战变量', { tone: 'neutral', label: '边界声明' }, '实际寻路绕行、坡地高差伤害加成、围家林线缺口、前金暴露概率与极端子图种子均未计入理论秒数。'],
+        ])}
+      />
+      <h4 className="map-wb-dist-table-head ds-title-sm">开放图距离口径对照（偏近 / 典型 / 偏远）</h4>
+      <ProvenanceTable ariaLabel="开放图距离口径对照表" tableClassName="map-wb-prov-table map-wb-dist-table" testId="map-distance-basis-table" headers={['路段（起点至终点）', '口径', '三档', '依据']} rows={toDistRows(buildOpenRows(model))} />
+      {replayRows.length > 0 && (
         <>
-          基于 <span className="num nw">{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</span>脚本墙半径折算，未含多种子实走采样。
+          <h4 className="map-wb-dist-table-head ds-title-sm">3 局 6 出生位原始官方录像实测明细（单位：格）</h4>
+          <ProvenanceTable ariaLabel="3 局 6 出生位原始官方录像实测明细表" tableClassName="map-wb-prov-table map-open-sticky-table" testId="map-open-replay-samples-table" headers={['对局 / 槽位', '主金 / 备金', '主金至备金', '主石', '浆果', '最近林缘', '大型引猎', '主金轴向']} rows={replayRows} />
         </>
-      ),
-    },
-    {
-      id: 'front-gold-to-wall',
-      route: '前金：最近金矿格至主金前方石墙内缘',
-      basis: 'scenario_estimate',
-      range: formatTierTriplet(d.mainGoldToWallTiles, 0),
-      evidence: (
-        <>
-          仅适用前金（叠 <span className="num nw">{model.topology.wallThicknessTiles} 格</span>墙后净距{' '}
-          <span className="num nw">
-            {mainGoldRange
-              ? `${formatNumber(mainGoldRange.min + model.topology.wallThicknessTiles, 0)} / ${formatNumber(mainGoldRange.typical + model.topology.wallThicknessTiles, 0)} / ${formatNumber(mainGoldRange.max + model.topology.wallThicknessTiles, 0)} 格`
-              : '—'}
-          </span>
-          ）。{goldSamples?.axisNoteZh ?? ''}
-        </>
-      ),
-    },
-    {
-      id: 'workshop-to-enemy-wall',
-      route: '敌前线攻城武器厂至我方前墙（防守位）',
-      basis: d.forwardWorkshopToEnemyWallTiles.status === 'known' ? (d.forwardWorkshopToEnemyWallTiles.measurementBasis ?? 'scenario_estimate') : 'unknown',
-      range: formatTierTriplet(d.forwardWorkshopToEnemyWallTiles, 2),
-      evidence:
-        d.forwardWorkshopToEnemyWallTiles.status === 'unknown'
-          ? d.forwardWorkshopToEnemyWallTiles.reason
-          : d.forwardWorkshopToEnemyWallTiles.provenance.summary,
-    },
-    {
-      id: 'back-gold-to-wall',
-      route: '背金：最近金矿格至石墙',
-      basis: 'unknown',
-      range: '待校准',
-      evidence: backRef ? (
-        <>
-          对局 <span className="num nw">{backRef.sample.matchId}</span> {backRef.sample.playerLabelZh}（<span className="num nw">1 局 1 家</span>）：距最近侧墙{' '}
-          <span className="num nw">{backRef.sample.nearestSideWallTiles.toFixed(2)} 格</span>、距朝敌前门墙段{' '}
-          <span className="num nw">{backRef.sample.enemyFacingGateWallTiles.toFixed(2)} 格</span>（隔{' '}
-          <span className="num nw">{backRef.wallThicknessTiles} 格</span>
-          墙为{' '}
-          <span className="num nw">
-            {backRef.sample.nearestSideWallAcrossTiles.toFixed(2)} / {backRef.sample.enemyFacingGateWallAcrossTiles.toFixed(2)} 格
-          </span>
-          ）；多局分布待校准。
-        </>
-      ) : (
-        '背金距墙的多局分布待校准。'
-      ),
-    },
+      )}
+      <p className="note map-wb-dist-table-note">
+        以上实测值取自 <Nw>DE 188329</Nw> 三场官方 <Nw>1v1</Nw> 阿拉伯半岛排位录像（对局 <Nw>{matchListText}</Nw>），按 <Nw>4×4</Nw> TC 至单格矿/浆果占地边缘求最近欧氏直线下界，尚不足 <Nw>30 局</Nw>以上多种子统计分位；可走路径与高地坡度保持未校准。
+      </p>
+    </EvidenceDisclosure>
   );
-
-  return rows;
 }
 
 export function MapProvenanceDetails({ model, role }: MapProvenanceDetailsProps) {
-  if (model.topology.enclosedKind === 'open') {
-    return <MapOpenProvenanceDetails model={model} />;
-  }
-  const datBadge = getProvenanceBadgeMeta('dat_fixed');
-  const rmsBadge = getProvenanceBadgeMeta('rms_script_bound');
-  const estBadge = getProvenanceBadgeMeta('modeled_estimate');
-  const isTeamSize = model.matchSize !== '1v1';
-  const effectiveRole: MapPlayerRole = role ?? model.teamLayout.defaultRole;
+  if (model.topology.enclosedKind === 'open') return <MapOpenProvenanceDetails model={model} />;
+  const [datB, rmsB, estB] = (['dat_fixed', 'rms_script_bound', 'modeled_estimate'] as const).map(getProvenanceBadgeMeta);
+  const isTeam = model.matchSize !== '1v1';
+  const effRole: MapPlayerRole = role ?? model.teamLayout.defaultRole;
   const matchId = extractModelReplayMatchId(model);
-  const distanceRows = isTeamSize ? buildTeamDistanceRows(model, effectiveRole) : build1v1DistanceRows(model);
+  const rows = isTeam ? buildTeamRows(model, effRole) : build1v1Rows(model);
 
   return (
-    <details className="map-wb-provenance" data-testid="map-wb-provenance-details">
-      <summary>物理模型来源与口径说明（含待客户端校准项与未建模变量）</summary>
-      <div className="map-wb-table-wrap" tabIndex={0} aria-label="物理模型来源与口径说明表">
-        <table className="map-wb-prov-table">
-          <thead>
-            <tr>
-              <th>数据项</th>
-              <th>口径分类</th>
-              <th>固定来源与边界说明</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>{isTeamSize ? '单位移速、建筑射程与科技加成' : '单位移速、攻城破口、施工耗时、圣物产出、建筑射程'}</td>
-              <td>
-                <span className={`map-wb-pill map-wb-pill-${datBadge.tone} nw`}>{datBadge.label}</span>
-              </td>
-              <td>固定版本 DE 188329（empires2_x2_p1.dat），经站内同源引擎实时推导。</td>
-            </tr>
-            <tr>
-              <td>
-                <span className="num nw">
-                  {model.topology.widthTiles} × {model.topology.heightTiles} 格
-                </span>
-                尺寸、<span className="num nw">{model.topology.scriptWallRadiusTiles.value} 格</span>墙半径、三分区矿块数、
-                <span className="num nw">{model.zones.center.relicCount}</span> 圣物 ≥
-                <span className="num nw">{model.zones.center.relicMinDistanceFromPlayerTiles} 格</span>
-              </td>
-              <td>
-                <span className={`map-wb-pill map-wb-pill-${rmsBadge.tone} nw`}>{rmsBadge.label}</span>
-              </td>
-              <td>
-                Steam 官方 {model.rmsAnchor.scriptFile} {model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成参数；自然食物毛量未扣腐败。
-              </td>
-            </tr>
-            <tr>
-              <td>
-                {isTeamSize
-                  ? `${model.matchSize} 同角色空间路段直线下界、敌墙外至内主金/主石情景距离、背金样本`
-                  : '城门到敌墙与圣物的路程、敌墙外至内主金/主石距离、背靠树林切树深度'}
-              </td>
-              <td>
-                <span className={`map-wb-pill map-wb-pill-${estBadge.tone} nw`}>{estBadge.label}</span>
-              </td>
-              <td>
-                {isTeamSize
-                  ? `全部 ${model.matchSize} 空间距离取自 DE 188329 单局排位录像（对局 ${matchId ?? '—'}，sampleMatchCount = 1，未经多种子校准），三档对应本局同角色最小/中位/最大直线下界，不含绕行；背林切树深度、矿点外溢与城内总木量维持未校准占位。`
-                  : '三档按直线下界或情景估算给出（逐项见下表），都不是实走距离；未采样变量（如背林切树深度、矿点外溢比例、城门朝向、背金距墙）保留未知占位，待客户端多种子实测后更新校准。'}
-              </td>
-            </tr>
-            <tr>
-              <td>未建模实战变量</td>
-              <td>
-                <span className="map-wb-pill map-wb-pill-neutral nw">边界声明</span>
-              </td>
-              <td>林线缺口、坡地高差伤害加成、村民堵路微操、建筑寻路遮挡与极端随机种子均未计入理论秒数。</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
+    <EvidenceDisclosure className="map-wb-provenance" testId="map-wb-provenance-details" summary="物理模型来源与口径说明（含待客户端校准项与未建模变量）">
+      <ProvenanceTable
+        ariaLabel="物理模型来源与口径说明表"
+        headers={['数据项', '口径分类', '固定来源与边界说明']}
+        rows={toSourceRows([
+          ['dat', isTeam ? '单位移速、建筑射程与科技加成' : '单位移速、攻城破口、施工耗时、圣物产出、建筑射程', datB!, '固定版本 DE 188329（empires2_x2_p1.dat），经站内同源引擎实时推导。'],
+          ['rms', <><Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、<Nw>{model.topology.scriptWallRadiusTiles.value} 格</Nw>墙半径、三分区矿块数、<Nw>{model.zones.center.relicCount}</Nw> 圣物 ≥<Nw>{model.zones.center.relicMinDistanceFromPlayerTiles} 格</Nw></>, rmsB!, `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成参数；自然食物毛量未扣腐败。`],
+          [
+            'est',
+            isTeam ? `${model.matchSize} 同角色空间路段直线下界、敌墙外至内主金/主石情景距离、背金样本` : '城门到敌墙与圣物的路程、敌墙外至内主金/主石距离、背靠树林切树深度',
+            estB!,
+            isTeam
+              ? `全部 ${model.matchSize} 空间距离取自 DE 188329 单局排位录像（对局 ${matchId ?? '—'}，sampleMatchCount = 1，未经多种子校准），三档对应本局同角色最小/中位/最大直线下界，不含绕行；背林切树深度、矿点外溢与城内总木量维持未校准占位。`
+              : '三档按直线下界或情景估算给出（逐项见下表），都不是实走距离；未采样变量（如背林切树深度、矿点外溢比例、城门朝向、背金距墙）保留未知占位，待客户端多种子实测后更新校准。',
+          ],
+          ['boundary', '未建模实战变量', { tone: 'neutral', label: '边界声明' }, '林线缺口、坡地高差伤害加成、村民堵路微操、建筑寻路遮挡与极端随机种子均未计入理论秒数。'],
+        ])}
+      />
       <h4 className="map-wb-dist-table-head ds-title-sm">
-        {isTeamSize
-          ? `距离口径对照（${model.matchSize} ${effectiveRole === 'pocket' ? '内家' : '边家'} · 偏近 / 典型 / 偏远）`
-          : '距离口径对照（偏近 / 典型 / 偏远）'}
+        {isTeam ? `距离口径对照（${model.matchSize} ${effRole === 'pocket' ? '内家' : '边家'} · 偏近 / 典型 / 偏远）` : '距离口径对照（偏近 / 典型 / 偏远）'}
       </h4>
-      <div className="map-wb-table-wrap" tabIndex={0} aria-label="距离口径对照表">
-        <table className="map-wb-prov-table map-wb-dist-table" data-testid="map-distance-basis-table">
-          <thead>
-            <tr>
-              <th>路段（起点至终点）</th>
-              <th>口径</th>
-              <th>三档</th>
-              <th>依据</th>
-            </tr>
-          </thead>
-          <tbody>
-            {distanceRows.map((row) => {
-              const badge = getDistanceBasisMeta(row.basis);
-              return (
-                <tr key={row.id} data-dist-row={row.id}>
-                  <td>{row.route}</td>
-                  <td>
-                    <span className={`map-wb-pill map-wb-pill-${badge.tone} nw`}>{badge.label}</span>
-                  </td>
-                  <td>{row.range}</td>
-                  <td>{row.evidence}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <ProvenanceTable ariaLabel="距离口径对照表" tableClassName="map-wb-prov-table map-wb-dist-table" testId="map-distance-basis-table" headers={['路段（起点至终点）', '口径', '三档', '依据']} rows={toDistRows(rows)} />
       <p className="note map-wb-dist-table-note">
-        {isTeamSize ? (
-          <>
-            直线下界取 <span className="num nw">DE 188329</span> 单场 <span className="num nw">{model.matchSize}</span> 竞技场排位录像（对局{' '}
-            <span className="num nw">{matchId ?? '—'}</span>，<span className="num nw">1 局</span>
-            样本、未经多种子校准）开局对象的占地边缘间距，只是几何下界，不含绕行，也不是跨种子分位数。待采满 <span className="num nw">30 局</span>
-            以上同版随机种子后，再按分位数重定三档并给出可走距离。
-          </>
+        {isTeam ? (
+          <>直线下界取 <Nw>DE 188329</Nw> 单场 <Nw>{model.matchSize}</Nw> 竞技场排位录像（对局 <Nw>{matchId ?? '—'}</Nw>，<Nw>1 局</Nw>样本、未经多种子校准）开局对象的占地边缘间距，只是几何下界，不含绕行，也不是跨种子分位数。待采满 <Nw>30 局</Nw>以上同版随机种子后，再按分位数重定三档并给出可走距离。</>
         ) : (
-          <>
-            直线下界取 <span className="num nw">DE 188329</span> 两场 <span className="num nw">1v1</span> 竞技场录像（对局{' '}
-            <span className="num nw">525588965</span>、<span className="num nw">525563805</span>
-            ）开局对象的占地边缘间距，只是几何下界，不含绕行，也不是多局分布。待采满 <span className="num nw">30 局</span>
-            以上同版随机种子后，再按分位数重定三档并给出可走距离。
-          </>
+          <>直线下界取 <Nw>DE 188329</Nw> 两场 <Nw>1v1</Nw> 竞技场录像（对局 <Nw>525588965</Nw>、<Nw>525563805</Nw>）开局对象的占地边缘间距，只是几何下界，不含绕行，也不是多局分布。待采满 <Nw>30 局</Nw>以上同版随机种子后，再按分位数重定三档并给出可走距离。</>
         )}
       </p>
-    </details>
+    </EvidenceDisclosure>
   );
 }

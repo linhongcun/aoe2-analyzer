@@ -26,7 +26,6 @@ import { formatClock } from '../../src/domain/formatTime';
 import { simSupport } from '../../src/domain/simSupport';
 import type { Trees } from '../../src/domain/types';
 import { isUnitCostAttribute, UNIT_COST_RESOURCES } from '../../src/domain/unitCost';
-import { hasExactKeys, isClockText, isRecord, textCharacterProblem, textLength } from '../../src/domain/validate';
 import { commitUrl, versionLabel, type DataSources } from '../../src/shared/utils/dataInfo';
 import { appVersion } from '../../src/shared/utils/feedback';
 
@@ -133,19 +132,6 @@ describe('Cross-catalog data alignment, input validation & metadata helpers (#3 
     const ups = Object.fromEntries(CORE.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
     const tl = simulateBuild(buildOrders[0]!, 'Franks', ECO as unknown as EcoData, ups);
     expect([tl.steps.length > 0, formatClock(125)]).toEqual([true, '2:05']);
-
-    // validate.ts pure validators
-    expect([
-      isRecord({ a: 1 }),
-      isRecord(null),
-      hasExactKeys({ a: 1, b: 2 }, ['a', 'b']),
-      hasExactKeys({ a: 1, c: 2 }, ['a', 'b']),
-      textLength('abc'),
-      textCharacterProblem('normal'),
-      textCharacterProblem('\u0000'),
-      isClockText('12:34', { minuteDigits: 2, hourDigits: 2 }),
-      isClockText('bad', { minuteDigits: 2, hourDigits: 2 }),
-    ]).toEqual([true, false, true, false, 3, null, 'control', true, false]);
 
     // dataInfo & appVersion
     const ds: DataSources = {

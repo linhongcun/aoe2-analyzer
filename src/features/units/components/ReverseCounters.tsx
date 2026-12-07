@@ -1,27 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useNavigationType } from 'react-router-dom';
+import { civs, type Core } from '../../../data';
+import { buildReverseCounterCatalogMeta, hasValidCombatPairs, reverseCounterUnitLabel, reverseCounters, type ReverseCounterFilter, type ReverseCounterResult } from '../../../domain/reverseCounters';
+import type { Trees, Unit } from '../../../domain/types';
+import { summarizePositiveBonuses, summarizeReverseThreats } from '../../../domain/unitCounterSummary';
+import { Icon } from '../../../shared/ui/Icon';
+import { sessionWarrantsDetailsOpen, useReverseCounterSession, writeReverseCounterSession, type ReverseCounterLocation, type ReverseCounterSession } from '../reverseCounterSession';
+import { COUNTER_BONUS_HEADING_ID } from './CounterCombatBasis';
 import { pkButtonId } from './CounterGroup';
 import { CounterSummaryCards } from './CounterSummaryCards';
-import { COUNTER_BONUS_HEADING_ID } from './CounterCombatBasis';
 import { ReverseCounterDetails } from './ReverseCounterDetails';
-import { civs, type Core } from '../../../data';
-import {
-  buildReverseCounterCatalogMeta,
-  hasValidCombatPairs,
-  reverseCounterUnitLabel,
-  reverseCounters,
-  type ReverseCounterFilter,
-} from '../../../domain/reverseCounters';
-import { summarizePositiveBonuses, summarizeReverseThreats } from '../../../domain/unitCounterSummary';
-import type { Trees, Unit } from '../../../domain/types';
-import { Icon } from '../../../shared/ui/Icon';
-import {
-  sessionWarrantsDetailsOpen,
-  useReverseCounterSession,
-  writeReverseCounterSession,
-  type ReverseCounterLocation,
-  type ReverseCounterSession,
-} from '../reverseCounterSession';
 import { getPkUnavailableReason, selectPkSummaryMode } from './ReverseCounterPkSummary';
 import * as restoreNoteHelpers from './reverseCounterRestoreNote';
 import './reverse-counters.css';
@@ -44,8 +32,20 @@ interface Props {
 }
 
 type DetailsFocusTarget = 'bonus' | 'knight-case';
-
 const civNames = civs.map((civ) => civ.en);
+const filterFromRecord = (rec: ReverseCounterSession | null): ReverseCounterFilter => ({
+  civ: rec?.filters.civ && civNames.includes(rec.filters.civ) ? rec.filters.civ : '',
+  age: rec?.filters.age ?? null,
+});
+
+function findPkRow(res: ReverseCounterResult, openPk: { category: string; id: number } | null, core: Core, ready: boolean) {
+  if (!ready || !openPk || res.state !== 'ready') return null;
+  const row = res.groups.find((g) => g.category === openPk.category)?.rows.find((item) => item.damage > 0 && item.members.some((m) => m.id === openPk.id));
+  const member = row?.members.find((m) => m.id === openPk.id);
+  const currentUnit = core.unitById[openPk.id];
+  return row && member && currentUnit && member === currentUnit && hasValidCombatPairs(currentUnit) ? { ...row, unit: currentUnit } : null;
+}
+
 export function ReverseCounters({
   target,
   rawTarget,
@@ -66,23 +66,13 @@ export function ReverseCounters({
   const navigationType = useNavigationType();
   const explicitSectionNavigation = (location.hash === '#unit-notes' || location.hash === '#unit-reverse-counters') && navigationType !== 'POP';
   const currentSession = useReverseCounterSession(target.id, targetCiv, location);
-  const currentSessionIdentity = currentSession.identity;
-  const {
-    state: restoreNoteState,
-    setState: setRestoreNoteState,
-    note: restoreNote,
-    sessionIdentityRef: currentSessionIdentityRef,
-  } = restoreNoteHelpers.useRestoreNoteState(currentSessionIdentity);
-  const stored = currentSession.record;
+  const { identity: currentSessionIdentity, record: stored, markRestored } = currentSession;
+  const { state: restoreNoteState, setState: setRestoreNoteState, note: restoreNote, sessionIdentityRef: currentSessionIdentityRef } =
+    restoreNoteHelpers.useRestoreNoteState(currentSessionIdentity);
   const hasRestorableSession = sessionWarrantsDetailsOpen(stored);
   const restorable = hasRestorableSession ? stored : null;
-  const { markRestored } = currentSession;
-  const storedFilter = restorable?.filters;
-  const initialFilters: ReverseCounterFilter = {
-    civ: storedFilter?.civ && civNames.includes(storedFilter.civ) ? storedFilter.civ : '',
-    age: storedFilter?.age ?? null,
-  };
-  const [filter, setFilter] = useState<ReverseCounterFilter>(initialFilters);
+
+  const [filter, setFilter] = useState<ReverseCounterFilter>(() => filterFromRecord(restorable));
   const [collapsed, setCollapsed] = useState<string[]>(restorable?.collapsed ?? []);
   const [expandedRows, setExpandedRows] = useState<string[]>(restorable?.expandedRows ?? []);
   const [openPk, setOpenPk] = useState<{ category: string; id: number } | null>(detailOnly ? null : (restorable?.openPk ?? null));
@@ -91,16 +81,12 @@ export function ReverseCounters({
   const [detailsFocusJump, setDetailsFocusJump] = useState<{ target: DetailsFocusTarget; seq: number } | null>(null);
   const [originButton, setOriginButton] = useState('');
   const [defaultGroupsReady, setDefaultGroupsReady] = useState(!!restorable);
-  const [activeSessionIdentity, setActiveSessionIdentity] = useState(currentSession.identity);
-  const sessionStateReady = activeSessionIdentity === currentSession.identity;
+  const [activeSessionIdentity, setActiveSessionIdentity] = useState(currentSessionIdentity);
+  const sessionStateReady = activeSessionIdentity === currentSessionIdentity;
   if (!sessionStateReady) {
-    const next = currentSession.record;
-    const nextRestorable = sessionWarrantsDetailsOpen(next) ? next : null;
+    const nextRestorable = sessionWarrantsDetailsOpen(stored) ? stored : null;
     restoreNoteHelpers.clearRestoreNote(currentSessionIdentity, setRestoreNoteState);
-    setFilter({
-      civ: nextRestorable?.filters.civ && civNames.includes(nextRestorable.filters.civ) ? nextRestorable.filters.civ : '',
-      age: nextRestorable?.filters.age ?? null,
-    });
+    setFilter(filterFromRecord(nextRestorable));
     setCollapsed(nextRestorable?.collapsed ?? []);
     setExpandedRows(nextRestorable?.expandedRows ?? []);
     setOpenPk(detailOnly ? null : (nextRestorable?.openPk ?? null));
@@ -109,8 +95,9 @@ export function ReverseCounters({
     setDetailsFocusJump(null);
     setOriginButton('');
     setDefaultGroupsReady(!!nextRestorable);
-    setActiveSessionIdentity(currentSession.identity);
+    setActiveSessionIdentity(currentSessionIdentity);
   }
+
   const queryTrees = treesError || treesPending ? null : trees;
   const catalogMeta = useMemo(() => buildReverseCounterCatalogMeta(core.units, core.unitById), [core]);
   const targetLabel = useMemo(() => reverseCounterUnitLabel(core, target, catalogMeta), [core, target, catalogMeta]);
@@ -118,65 +105,39 @@ export function ReverseCounters({
   const baseResult = useMemo(() => reverseCounters(rawTarget, core.units, core, civNames, null, { civ: '', age: null }), [rawTarget, core]);
   const positiveSummary = useMemo(() => summarizePositiveBonuses(target), [target]);
   const threatSummary = useMemo(() => summarizeReverseThreats(rawTarget, baseResult, core, catalogMeta), [rawTarget, baseResult, core, catalogMeta]);
-  const knightSpearRow =
-    target.id === 38
-      ? baseResult.groups.find((group) => group.category === '骑兵')?.rows.find((row) => row.members.some((member) => member.id === 93))
-      : undefined;
+  const knightSpearRow = target.id === 38 ? baseResult.groups.find((g) => g.category === '骑兵')?.rows.find((row) => row.members.some((m) => m.id === 93)) : undefined;
   const knightMonk = target.id === 38 ? core.unitById[125] : undefined;
-  const result = useMemo(() => {
-    const targetDataWarning = targetIssues.some((field) => ['atks', 'armc', 'arms'].includes(field));
-    if ((targetDataWarning || corePending || coreError) && rawResult.state === 'ready') return { ...rawResult, state: 'partial' as const };
-    return rawResult;
-  }, [rawResult, targetIssues, corePending, coreError]);
   const targetDataWarning = targetIssues.some((field) => ['atks', 'armc', 'arms'].includes(field));
+  const result = useMemo(
+    () => ((targetDataWarning || corePending || coreError) && rawResult.state === 'ready' ? { ...rawResult, state: 'partial' as const } : rawResult),
+    [rawResult, targetDataWarning, corePending, coreError],
+  );
   const hasDataAnomaly = corePending || coreError || treesError || targetIssues.length > 0 || result.state !== 'ready';
-  const anomalyAutoOpen = hasDataAnomaly && !anomalyDismissed;
-  const effectiveDetailsOpen = detailsOpen || anomalyAutoOpen;
-  const basePkRow = useMemo(() => {
-    if (
-      !sessionStateReady ||
-      !openPk ||
-      corePending ||
-      coreError ||
-      baseResult.state !== 'ready' ||
-      targetIssues.length > 0 ||
-      !hasValidCombatPairs(rawTarget)
-    ) {
-      return null;
-    }
-    const group = baseResult.groups.find((item) => item.category === openPk.category);
-    const row = group?.rows.find((item) => item.damage > 0 && item.members.some((member) => member.id === openPk.id));
-    const member = row?.members.find((item) => item.id === openPk.id);
-    const currentUnit = core.unitById[openPk.id];
-    return row && member && currentUnit && member === currentUnit && hasValidCombatPairs(currentUnit) ? { ...row, unit: currentUnit } : null;
-  }, [sessionStateReady, openPk, corePending, coreError, targetIssues, rawTarget, baseResult, core]);
-  const filteredPkRow = useMemo(() => {
-    if (!sessionStateReady || !openPk || corePending || coreError || result.state !== 'ready') return null;
-    const group = result.groups.find((item) => item.category === openPk.category);
-    const row = group?.rows.find((item) => item.damage > 0 && item.members.some((member) => member.id === openPk.id));
-    const member = row?.members.find((item) => item.id === openPk.id);
-    const currentUnit = core.unitById[openPk.id];
-    return row && member && currentUnit && member === currentUnit && hasValidCombatPairs(currentUnit) ? { ...row, unit: currentUnit } : null;
-  }, [sessionStateReady, openPk, corePending, coreError, result, core]);
+  const effectiveDetailsOpen = detailsOpen || (hasDataAnomaly && !anomalyDismissed);
+  const basePkRow = useMemo(
+    () => findPkRow(baseResult, openPk, core, sessionStateReady && !corePending && !coreError && targetIssues.length === 0 && hasValidCombatPairs(rawTarget)),
+    [sessionStateReady, openPk, corePending, coreError, targetIssues, rawTarget, baseResult, core],
+  );
+  const filteredPkRow = useMemo(
+    () => findPkRow(result, openPk, core, sessionStateReady && !corePending && !coreError),
+    [sessionStateReady, openPk, corePending, coreError, result, core],
+  );
   const pkSummaryMode = selectPkSummaryMode(sessionStateReady && !!openPk, result.state, !!filteredPkRow, !!basePkRow);
   const pkAllowed = result.state === 'ready' && targetIssues.length === 0 && !corePending && !coreError;
   const pkUnavailableReason = getPkUnavailableReason(targetLabel, targetDataWarning, corePending, coreError, result.state);
-  const treeAvailabilityUnresolved = result.state === 'availability-unknown';
   const resolvePkButtonId = useCallback(
     (category: string, id: number) => {
-      const group = result.groups.find((item) => item.category === category);
-      const row = group?.rows.find((item) => item.members.some((member) => member.id === id));
+      const row = result.groups.find((item) => item.category === category)?.rows.find((item) => item.members.some((m) => m.id === id));
       return pkButtonId(category, row?.unit.id ?? id);
     },
     [result.groups],
   );
 
-  if (sessionStateReady && !defaultGroupsReady && result.groups.some((group) => group.rows.length)) {
-    const first = result.groups.find((group) => group.rows.length)?.category;
-    setCollapsed(result.groups.filter((group) => group.category !== first).map((group) => group.category));
+  if (sessionStateReady && !defaultGroupsReady && result.groups.some((g) => g.rows.length)) {
+    const first = result.groups.find((g) => g.rows.length)?.category;
+    setCollapsed(result.groups.filter((g) => g.category !== first).map((g) => g.category));
     setDefaultGroupsReady(true);
   }
-
   if (sessionStateReady && openPk && !corePending && !coreError && !filteredPkRow && !basePkRow) {
     setOpenPk(null);
     setOriginButton('');
@@ -186,32 +147,30 @@ export function ReverseCounters({
   const saveSession = useCallback(
     (anchor?: string, fallbackAnchor?: string, top?: number, focus?: string | null) => {
       const root = document.getElementById('unit-reverse-counters');
-      const viewportRows = effectiveDetailsOpen ? [...document.querySelectorAll<HTMLElement>('[data-reverse-row]')] : [];
-      const visible = viewportRows.find((row) => {
-        const rect = row.getBoundingClientRect();
-        return rect.bottom > 0 && rect.top < window.innerHeight;
-      });
+      const visible = effectiveDetailsOpen
+        ? [...document.querySelectorAll<HTMLElement>('[data-reverse-row]')].find((row) => {
+            const rect = row.getBoundingClientRect();
+            return rect.bottom > 0 && rect.top < window.innerHeight;
+          })
+        : undefined;
       const rootRect = root?.getBoundingClientRect();
       const rootVisible = !!rootRect && rootRect.bottom > 0 && rootRect.top < window.innerHeight;
-      const anchorElement = effectiveDetailsOpen ? (anchor && document.getElementById(anchor)) || visible || (rootVisible ? root : null) : null;
-      const fallbackElement = effectiveDetailsOpen
-        ? (fallbackAnchor && document.getElementById(fallbackAnchor)) || anchorElement?.closest('[data-reverse-group]') || null
-        : null;
+      const anchorEl = effectiveDetailsOpen ? (anchor && document.getElementById(anchor)) || visible || (rootVisible ? root : null) : null;
+      const fallbackEl = effectiveDetailsOpen ? (fallbackAnchor && document.getElementById(fallbackAnchor)) || anchorEl?.closest('[data-reverse-group]') || null : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
-      const value: ReverseCounterSession = {
+      writeReverseCounterSession(currentSession.key, {
         version: 1,
         location: { pathname: location.pathname, search: location.search, hash: location.hash },
         filters: effectiveDetailsOpen ? filter : { civ: '', age: null },
         collapsed,
         expandedRows,
         openPk: effectiveDetailsOpen ? openPk : null,
-        anchor: anchorElement?.id || null,
-        fallbackAnchor: anchorElement ? fallbackElement?.id || root?.id || null : null,
-        offset: top ?? anchorElement?.getBoundingClientRect().top ?? 0,
-        focus: effectiveDetailsOpen ? (focus === undefined ? (anchorElement ? active || null : null) : focus) : null,
+        anchor: anchorEl?.id || null,
+        fallbackAnchor: anchorEl ? fallbackEl?.id || root?.id || null : null,
+        offset: top ?? anchorEl?.getBoundingClientRect().top ?? 0,
+        focus: effectiveDetailsOpen ? (focus === undefined ? (anchorEl ? active || null : null) : focus) : null,
         detailsExpanded: effectiveDetailsOpen,
-      };
-      writeReverseCounterSession(currentSession.key, value);
+      });
     },
     [currentSession.key, location, filter, collapsed, expandedRows, openPk, effectiveDetailsOpen],
   );
@@ -248,14 +207,13 @@ export function ReverseCounters({
     if (!detailsFocusJump || !effectiveDetailsOpen) return;
     const jump = detailsFocusJump;
     const frame = requestAnimationFrame(() => {
-      const targetId = jump.target === 'bonus' ? COUNTER_BONUS_HEADING_ID : 'ud-reverse-case-title';
-      const element = document.getElementById(targetId);
+      const element = document.getElementById(jump.target === 'bonus' ? COUNTER_BONUS_HEADING_ID : 'ud-reverse-case-title');
       if (element) {
         const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         element.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
         element.focus({ preventScroll: true });
       }
-      setDetailsFocusJump((current) => (current?.seq === jump.seq ? null : current));
+      setDetailsFocusJump((cur) => (cur?.seq === jump.seq ? null : cur));
     });
     return () => cancelAnimationFrame(frame);
   }, [detailsFocusJump, effectiveDetailsOpen]);
@@ -264,25 +222,16 @@ export function ReverseCounters({
     markRestored();
     setAnomalyDismissed(false);
     setDetailsOpen(true);
-    setDetailsFocusJump((current) => ({ target: focusTarget, seq: (current?.seq ?? 0) + 1 }));
+    setDetailsFocusJump((cur) => ({ target: focusTarget, seq: (cur?.seq ?? 0) + 1 }));
   };
   const toggleDetails = () => {
     markRestored();
-    if (effectiveDetailsOpen) {
-      setDetailsOpen(false);
-      if (hasDataAnomaly) setAnomalyDismissed(true);
-    } else {
-      setAnomalyDismissed(false);
-      setDetailsOpen(true);
-    }
+    setDetailsOpen(!effectiveDetailsOpen);
+    setAnomalyDismissed(effectiveDetailsOpen ? hasDataAnomaly : false);
   };
-  const toggleGroup = (category: string) => {
+  const toggleListItem = (setter: React.Dispatch<React.SetStateAction<string[]>>, category: string) => {
     markRestored();
-    setCollapsed((current) => (current.includes(category) ? current.filter((item) => item !== category) : [...current, category]));
-  };
-  const expandRows = (category: string) => {
-    markRestored();
-    setExpandedRows((current) => (current.includes(category) ? current.filter((item) => item !== category) : [...current, category]));
+    setter((cur) => (cur.includes(category) ? cur.filter((item) => item !== category) : [...cur, category]));
   };
   const changeFilter = (next: ReverseCounterFilter) => {
     restoreNoteHelpers.clearRestoreNote(currentSessionIdentity, setRestoreNoteState);
@@ -297,11 +246,7 @@ export function ReverseCounters({
     markRestored();
     setOpenPk(null);
     requestAnimationFrame(() => {
-      const focus =
-        (focusId ? document.getElementById(focusId) : null) ??
-        document.getElementById('unit-reverse-title') ??
-        document.getElementById('unit-reverse-counters');
-      focus?.focus();
+      ((focusId ? document.getElementById(focusId) : null) ?? document.getElementById('unit-reverse-title') ?? document.getElementById('unit-reverse-counters'))?.focus();
     });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -322,9 +267,8 @@ export function ReverseCounters({
     markRestored();
     const row = link.closest<HTMLElement>('[data-reverse-row]');
     const group = link.closest<HTMLElement>('[data-reverse-group]');
-    const rowOffset = row?.getBoundingClientRect().top;
     const focus = link.id || (document.activeElement instanceof HTMLElement ? document.activeElement.id || null : null);
-    saveSession(row?.id ?? group?.id, group?.id, rowOffset, focus);
+    saveSession(row?.id ?? group?.id, group?.id, row?.getBoundingClientRect().top, focus);
   };
 
   return (
@@ -338,9 +282,7 @@ export function ReverseCounters({
       onClickCapture={captureNavigation}
     >
       <div className="ud-reverse-heading ds-row-wrap">
-        <h2 id="unit-reverse-title" tabIndex={-1}>
-          <Icon name="swords" /> 克制与被克制
-        </h2>
+        <h2 id="unit-reverse-title" tabIndex={-1}><Icon name="swords" /> 克制与被克制</h2>
         <span className="ud-reverse-source">基础目录 · 非胜率</span>
       </div>
       <CounterSummaryCards
@@ -352,24 +294,12 @@ export function ReverseCounters({
         onJumpToBonusBasis={() => requestDetailsFocus('bonus')}
         onJumpToKnightCase={() => requestDetailsFocus('knight-case')}
       />
-      <button
-        type="button"
-        className="ud-counter-details-toggle ds-subcard ds-row-between"
-        data-t="counter-details-toggle"
-        aria-expanded={effectiveDetailsOpen}
-        aria-controls="unit-counter-details"
-        onClick={toggleDetails}
-      >
+      <button type="button" className="ud-counter-details-toggle ds-subcard ds-row-between" data-t="counter-details-toggle" aria-expanded={effectiveDetailsOpen} aria-controls="unit-counter-details" onClick={toggleDetails}>
         <span>
           {effectiveDetailsOpen ? (
             '收起完整类别依据与筛选'
           ) : threatSummary.totalContributions > 0 ? (
-            <>
-              展开完整类别依据与筛选
-              <span className="nw">
-                （共 <span className="num nw">{threatSummary.totalContributions} 项</span>反向贡献）
-              </span>
-            </>
+            <>展开完整类别依据与筛选<span className="nw">（共 <span className="num nw">{threatSummary.totalContributions} 项</span>反向贡献）</span></>
           ) : (
             '展开护甲类别与筛选依据'
           )}
@@ -405,13 +335,13 @@ export function ReverseCounters({
             pkSummaryMode={pkSummaryMode}
             pkAllowed={pkAllowed}
             pkUnavailableReason={pkUnavailableReason}
-            treeAvailabilityUnresolved={treeAvailabilityUnresolved}
+            treeAvailabilityUnresolved={result.state === 'availability-unknown'}
             knightSpearRow={knightSpearRow}
             knightMonk={knightMonk}
             civNames={civNames}
             onFilterChange={changeFilter}
-            onToggleGroup={toggleGroup}
-            onExpandRows={expandRows}
+            onToggleGroup={(cat) => toggleListItem(setCollapsed, cat)}
+            onExpandRows={(cat) => toggleListItem(setExpandedRows, cat)}
             onOpenPk={openPkForRow}
             onClosePk={closePk}
             resolvePkButtonId={resolvePkButtonId}

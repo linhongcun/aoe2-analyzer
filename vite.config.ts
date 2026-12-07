@@ -60,7 +60,9 @@ export default defineConfig({
       output: {
         // Keep src/domain/relicIncome.ts out of the assets/relicIncome-*.js namespace so the lazy data chunk src/data/relicIncome.ts remains unique.
         manualChunks(id) {
-          if (id.replace(/\\/g, '/').endsWith('/src/domain/relicIncome.ts')) return 'relic-logic';
+          const norm = id.replace(/\\/g, '/');
+          if (norm.endsWith('/src/domain/relicIncome.ts')) return 'relic-logic';
+          if (norm.endsWith('/src/features/compare/components/CompareBoardShared.tsx')) return 'compare-board-shared';
         },
       },
     },

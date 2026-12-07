@@ -142,7 +142,7 @@
       "generator": "scripts/garrison_build.py",
       "pin": "dat",
       "check": ["python3 scripts/garrison_build.py --check"],
-      "tests": ["tests/py/test_garrison218.py", "tests/unit/garrison218.test.ts"],
+      "tests": ["tests/py/test_garrison218.py", "tests/unit/garrisonGeneral224.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {

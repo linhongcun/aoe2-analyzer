@@ -7,26 +7,10 @@ import type { BuildingWorkEvent, CustomSimOptions, CustomTimelineTrace, Producti
 
 type Alloc = Record<Task, number>;
 type LockedMeta = { total: number; origins: Partial<Record<Task, number>>; startedAt: number; villagerSeconds: number; building: number };
-interface DesiredSlot {
-  unitId: number;
-  buildingId: number;
-  slot: number;
-  trainSeconds: number;
-  batches: ProductionBatch[];
-  readyDoneCount: number;
-}
+interface DesiredSlot { unitId: number; buildingId: number; slot: number; trainSeconds: number; batches: ProductionBatch[]; readyDoneCount: number }
 type PaidBuild = { building: number; at: number };
-interface IdleMetric {
-  from: number;
-  to: number;
-  cause: 'pop' | 'food' | 'other';
-}
-interface AnomalyMetric {
-  type: string;
-  waitSec?: number;
-  from: number;
-  to: number;
-}
+interface IdleMetric { from: number; to: number; cause: 'pop' | 'food' | 'other' }
+interface AnomalyMetric { type: string; waitSec?: number; from: number; to: number }
 
 const EPS = 1e-9;
 const NATURAL_TASKS = new Set<Task>(['sheep', 'boar', 'deer', 'hunt', 'berries']);
@@ -56,450 +40,228 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     const startSlot = nextSlotByBuilding.get(line.buildingId) ?? 0;
     nextSlotByBuilding.set(line.buildingId, startSlot + line.count);
     return Array.from({ length: line.count }, (_, idx) => ({
-      unitId: line.unitId,
-      buildingId: line.buildingId,
-      slot: startSlot + idx,
-      trainSeconds: line.trainSeconds,
-      batches: [],
-      readyDoneCount: 0,
+      unitId: line.unitId, buildingId: line.buildingId, slot: startSlot + idx, trainSeconds: line.trainSeconds, batches: [], readyDoneCount: 0,
     }));
   });
-  const hasTcVilSlot = desired.some((slot) => slot.unitId === 83 && slot.buildingId === 109);
+  const hasTcVilSlot = desired.some((s) => s.unitId === 83 && s.buildingId === 109);
   const buildingPop = custom.buildingPop;
-  const maxCycleSec = desired.reduce((mx, slot) => Math.max(mx, slot.trainSeconds), 1);
+  const maxCycleSec = desired.reduce((mx, s) => Math.max(mx, s.trainSeconds), 1);
   const steadyPopPerMin = custom.steadyProduction.reduce((s, line) => s + line.popPerMinute, 0);
-  let steadyStartAt: number | null = null;
-  let preTargetAgePopBlockSec = 0;
-  let darkMaxSingleTcIdleSec = 0;
-  let feudalReachAt: number | null = null;
-  let targetAgeReachedAt: number | null = null;
+  let steadyStartAt: number | null = null, preTargetAgePopBlockSec = 0, darkMaxSingleTcIdleSec = 0;
+  let feudalReachAt: number | null = null, targetAgeReachedAt: number | null = null;
 
   const builderPlanFor = (building: number) => custom.builderPlans.find((x) => x.buildingId === building);
-  const completionAt = (building: number, slot: number) => completionTimes.get(building)?.[slot];
   const slotUnlockTech = (slot: DesiredSlot) => requiredTrainingUnlockTech(slot.unitId, slot.buildingId);
-  const slotUnlocked = (slot: DesiredSlot) => {
-    const unlock = slotUnlockTech(slot);
-    return unlock === undefined || techDoneAt.has(unlock);
-  };
-  const baseSlotReadyAt = (slot: DesiredSlot) => Math.max(steadyStartAt ?? 0, completionAt(slot.buildingId, slot.slot) ?? steadyStartAt ?? 0);
+  const slotUnlocked = (slot: DesiredSlot) => { const u = slotUnlockTech(slot); return u === undefined || techDoneAt.has(u); };
+  const baseSlotReadyAt = (slot: DesiredSlot) => Math.max(steadyStartAt ?? 0, completionTimes.get(slot.buildingId)?.[slot.slot] ?? steadyStartAt ?? 0);
   const slotReadyAt = (slot: DesiredSlot) => {
-    const unlock = slotUnlockTech(slot);
-    const unlockAt = unlock !== undefined ? (techDoneAt.get(unlock) ?? Number.POSITIVE_INFINITY) : 0;
-    return Math.max(baseSlotReadyAt(slot), unlockAt);
+    const u = slotUnlockTech(slot);
+    return Math.max(baseSlotReadyAt(slot), u !== undefined ? (techDoneAt.get(u) ?? Number.POSITIVE_INFINITY) : 0);
   };
-  const openBatch = (slot: DesiredSlot) => {
-    const last = slot.batches[slot.batches.length - 1];
-    return last && last.doneAt === null ? last : undefined;
+  const openBatch = (slot: DesiredSlot) => { const last = slot.batches[slot.batches.length - 1]; return last && last.doneAt === null ? last : undefined; };
+  const findSlot = (building: number, slotIndex: number, unit: number) =>
+    desired.find((x) => x.buildingId === building && x.slot === slotIndex && x.unitId === unit);
+
+  const scanSteadyWindow = (onSlot?: (slot: DesiredSlot, ready: number) => boolean) => {
+    let allDone = true, anyLocked = false, latestReady = steadyStartAt!, latestBaseReady = steadyStartAt!;
+    for (let i = 0; i < desired.length; i++) {
+      const slot = desired[i]!;
+      const baseReady = baseSlotReadyAt(slot);
+      if (baseReady > latestBaseReady) latestBaseReady = baseReady;
+      if (!slotUnlocked(slot)) { allDone = false; anyLocked = true; continue; }
+      if (slot.readyDoneCount < 3) allDone = false;
+      const ready = slotReadyAt(slot);
+      if (ready > latestReady) latestReady = ready;
+      if (onSlot?.(slot, ready)) return null;
+    }
+    const winEnd = anyLocked
+      ? Math.max(steadyStartAt!, latestBaseReady) + Math.max(240, 4 * maxCycleSec + 120)
+      : latestReady + Math.max(180, 4 * maxCycleSec + 60);
+    return { allDone, winEnd };
   };
 
   function verification(slot: DesiredSlot): SlotVerification {
-    const unlocked = slotUnlocked(slot);
-    if (!unlocked) {
-      return {
-        unitId: slot.unitId,
-        buildingId: slot.buildingId,
-        slot: slot.slot,
-        slotReadyAt: r1(baseSlotReadyAt(slot)),
-        batches: 0,
-        maxGapSec: 0,
-        continuous: false,
-      };
+    if (!slotUnlocked(slot)) {
+      return { unitId: slot.unitId, buildingId: slot.buildingId, slot: slot.slot, slotReadyAt: r1(baseSlotReadyAt(slot)), batches: 0, maxGapSec: 0, continuous: false };
     }
     const readyAt = slotReadyAt(slot);
-    const done = slot.batches
-      .filter((b): b is ProductionBatch & { doneAt: number } => b.doneAt !== null && b.startedAt + EPS >= readyAt)
-      .sort((a, b) => a.doneAt - b.doneAt);
+    const done = slot.batches.filter((b): b is ProductionBatch & { doneAt: number } => b.doneAt !== null && b.startedAt + EPS >= readyAt).sort((a, b) => a.doneAt - b.doneAt);
     const subtractTcResearch = (from: number, to: number): number => {
       if (slot.buildingId !== 109 || slot.slot !== 0 || to <= from) return Math.max(0, to - from);
       let covered = 0;
-      for (let i = 0; i < tcResearchIntervals.length; i++) {
-        const iv = tcResearchIntervals[i]!;
-        const lo = Math.max(from, iv.from);
-        const hi = Math.min(to, iv.to);
-        if (hi > lo) covered += hi - lo;
-      }
+      for (const iv of tcResearchIntervals) { const lo = Math.max(from, iv.from), hi = Math.min(to, iv.to); if (hi > lo) covered += hi - lo; }
       return Math.max(0, to - from - covered);
     };
-    let maxGap = 0;
-    if (done.length) {
-      maxGap = subtractTcResearch(readyAt, done[0]!.startedAt);
-      for (let i = 1; i < done.length; i++) {
-        const gap = subtractTcResearch(done[i - 1]!.doneAt, done[i]!.startedAt);
-        if (gap > maxGap) maxGap = gap;
-      }
-    }
-    return {
-      unitId: slot.unitId,
-      buildingId: slot.buildingId,
-      slot: slot.slot,
-      slotReadyAt: r1(readyAt),
-      batches: done.length,
-      maxGapSec: r1(maxGap),
-      continuous: done.length >= 3 && maxGap <= 2 + EPS,
-    };
-  }
-
-  function noteBuildingDone(building: number, at: number) {
-    const list = completionTimes.get(building) ?? [];
-    list.push(r1(at));
-    completionTimes.set(building, list);
-    if (building === 50) food.addFarmPlot(completedTechs, at);
+    let maxGap = done.length ? subtractTcResearch(readyAt, done[0]!.startedAt) : 0;
+    for (let i = 1; i < done.length; i++) maxGap = Math.max(maxGap, subtractTcResearch(done[i - 1]!.doneAt, done[i]!.startedAt));
+    return { unitId: slot.unitId, buildingId: slot.buildingId, slot: slot.slot, slotReadyAt: r1(readyAt), batches: done.length, maxGapSec: r1(maxGap), continuous: done.length >= 3 && maxGap <= 2 + EPS };
   }
 
   function releaseLocked(meta: LockedMeta, alloc: Alloc): Partial<Record<Task, number>> {
     const out: Partial<Record<Task, number>> = {};
     let left = meta.total;
-    const plan = builderPlanFor(meta.building)?.returnPlan;
-    if (plan) {
-      for (const [task, raw] of Object.entries(plan) as [Task, number][]) {
-        const n = Math.max(0, Math.min(left, Math.floor(raw)));
+    const drain = (entries: Partial<Record<Task, number>> | undefined, floor: boolean) => {
+      if (!entries) return;
+      for (const [task, raw] of Object.entries(entries) as [Task, number][]) {
+        if (left <= 0) break;
+        const n = Math.max(0, Math.min(left, floor ? Math.floor(raw) : raw));
         if (!n) continue;
         alloc[task] += n;
         out[task] = (out[task] ?? 0) + n;
         left -= n;
       }
-    }
-    for (const [task, raw] of Object.entries(meta.origins) as [Task, number][]) {
-      if (left <= 0) break;
-      const n = Math.min(left, raw);
-      alloc[task] += n;
-      out[task] = (out[task] ?? 0) + n;
-      left -= n;
-    }
+    };
+    drain(builderPlanFor(meta.building)?.returnPlan, true);
+    drain(meta.origins, false);
     return out;
   }
 
   return {
     completedTechs,
-    trainingSitesFor(unit: number): number[] | undefined {
-      return custom.trainingSites[unit];
-    },
-    onResearchComplete(id: number, at = 0) {
-      completedTechs.add(id);
-      if (!techDoneAt.has(id)) techDoneAt.set(id, r1(at));
-    },
-    noteTcResearchInterval(from: number, to: number) {
-      if (to > from + EPS) tcResearchIntervals.push({ from: r1(from), to: r1(to) });
-    },
+    trainingSitesFor: (unit: number): number[] | undefined => custom.trainingSites[unit],
+    onResearchComplete(id: number, at = 0) { completedTechs.add(id); if (!techDoneAt.has(id)) techDoneAt.set(id, r1(at)); },
+    noteTcResearchInterval(from: number, to: number) { if (to > from + EPS) tcResearchIntervals.push({ from: r1(from), to: r1(to) }); },
     noteTransitionQueued(unitId: number, buildingId: number, at: number): number | undefined {
       if (!ftConfig || unitId !== ftConfig.unitId || transitionBatches.length >= ftConfig.count) return undefined;
-      const index = transitionBatches.length;
       transitionBatches.push({ unitId, buildingId, queuedAt: r1(at), startedAt: null, doneAt: null });
-      return index;
+      return transitionBatches.length - 1;
     },
-    noteTransitionStarted(index: number, at: number) {
-      const batch = transitionBatches[index];
-      if (batch && batch.startedAt === null) batch.startedAt = r1(at);
-    },
-    noteTransitionFinished(index: number, at: number) {
-      const batch = transitionBatches[index];
-      if (batch && batch.doneAt === null) batch.doneAt = r1(at);
-    },
-    lockedBuilderCount() {
-      let n = 0;
-      for (const item of lockedList) n += locked.get(item)?.total ?? 0;
-      return n;
-    },
-    lockedOriginCount(task: Task) {
-      let n = 0;
-      for (const item of lockedList) n += locked.get(item)?.origins[task] ?? 0;
-      return n;
-    },
-    noteBuildPaid(building: number, at: number, pending?: object) {
-      if (pending) paidBuilds.set(pending, { building, at });
-      if (building === 50) food.noteFarmPaid(at);
-    },
-    startBuild(input: {
-      pending: object;
-      building: number;
-      count: number;
-      bt: number;
-      alloc: Alloc;
-      at: number;
-      availableForLock?: (task: Task) => number;
-    }): Record<string, unknown>[] | null {
+    noteTransitionStarted(index: number, at: number) { const b = transitionBatches[index]; if (b && b.startedAt === null) b.startedAt = r1(at); },
+    noteTransitionFinished(index: number, at: number) { const b = transitionBatches[index]; if (b && b.doneAt === null) b.doneAt = r1(at); },
+    lockedBuilderCount: () => { let n = 0; for (const item of lockedList) n += locked.get(item)?.total ?? 0; return n; },
+    lockedOriginCount: (task: Task) => { let n = 0; for (const item of lockedList) n += locked.get(item)?.origins[task] ?? 0; return n; },
+    noteBuildPaid(building: number, at: number, pending?: object) { if (pending) paidBuilds.set(pending, { building, at }); if (building === 50) food.noteFarmPaid(at); },
+    startBuild(input: { pending: object; building: number; count: number; bt: number; alloc: Alloc; at: number; availableForLock?: (task: Task) => number }): Record<string, unknown>[] | null {
       const plan = builderPlanFor(input.building);
       if (!plan) return null;
-      const out: Record<string, unknown>[] = [];
-      const taken: [Task, number][] = [];
-      const takenByTask: Partial<Record<Task, number>> = {};
-      const take = (task: Task, want: number) => {
-        const cap = input.availableForLock ? Math.max(0, input.availableForLock(task) - (takenByTask[task] ?? 0)) : input.alloc[task];
-        const n = takeFrom(input.alloc, task, Math.min(want, cap));
-        if (n) {
-          taken.push([task, n]);
-          takenByTask[task] = (takenByTask[task] ?? 0) + n;
-        }
-        return n;
-      };
-      const rollback = () => {
-        for (const [task, n] of taken) input.alloc[task] += n;
-        for (const construction of out) {
-          locked.delete(construction);
-          lockedList.delete(construction);
-        }
-        return null;
-      };
+      const out: Record<string, unknown>[] = [], taken: [Task, number][] = [], takenByTask: Partial<Record<Task, number>> = {};
+      const taskOrder = [...plan.fromPriority, ...FALLBACK_TASKS.filter((t) => !plan.fromPriority.includes(t))];
       const wantBuilders = Math.max(1, plan.builders);
       for (let i = 0; i < input.count; i++) {
         const origins: Partial<Record<Task, number>> = {};
         let need = wantBuilders;
-        for (const task of plan.fromPriority) {
+        for (const task of taskOrder) {
           if (need <= 0) break;
-          const n = take(task, need);
-          if (n) origins[task] = (origins[task] ?? 0) + n;
-          need -= n;
+          const cap = input.availableForLock ? Math.max(0, input.availableForLock(task) - (takenByTask[task] ?? 0)) : input.alloc[task];
+          const n = takeFrom(input.alloc, task, Math.min(need, cap));
+          if (n) { taken.push([task, n]); takenByTask[task] = (takenByTask[task] ?? 0) + n; origins[task] = (origins[task] ?? 0) + n; need -= n; }
         }
-        for (const task of FALLBACK_TASKS) {
-          if (need <= 0) break;
-          if (plan.fromPriority.includes(task)) continue;
-          const n = take(task, need);
-          if (n) origins[task] = (origins[task] ?? 0) + n;
-          need -= n;
+        const total = wantBuilders - need;
+        if (total < wantBuilders) {
+          for (const [task, n] of taken) input.alloc[task] += n;
+          for (const c of out) { locked.delete(c); lockedList.delete(c); }
+          return null;
         }
-        const total = Object.values(origins).reduce((sum, n) => sum + n, 0);
-        if (total < wantBuilders) return rollback();
-        const step = (input.pending as { step?: number }).step ?? 0;
-        const construction = { building: input.building, progress: 0, bt: input.bt, step, p: input.pending };
+        const construction = { building: input.building, progress: 0, bt: input.bt, step: (input.pending as { step?: number }).step ?? 0, p: input.pending };
         locked.set(construction, { total, origins, startedAt: input.at, villagerSeconds: 0, building: input.building });
         lockedList.add(construction);
         out.push(construction);
       }
       return out;
     },
-    isLockedConstruction(construction: object) {
-      return locked.has(construction);
-    },
-    lockedOriginsOf(construction: object): Partial<Record<Task, number>> | undefined {
-      return locked.get(construction)?.origins;
-    },
+    isLockedConstruction: (construction: object) => locked.has(construction),
+    lockedOriginsOf: (construction: object): Partial<Record<Task, number>> | undefined => locked.get(construction)?.origins,
     progressLocked(construction: object, tick: number, builderMultiplier: number) {
       const meta = locked.get(construction);
-      const c = construction as { progress: number; bt: number };
       if (!meta) return;
+      const c = construction as { progress: number; bt: number };
       c.progress += c.bt > 0 ? (tick * (meta.total + 2) * builderMultiplier) / (3 * c.bt) : 1;
       meta.villagerSeconds += meta.total * tick;
     },
     completeConstruction(construction: object, at: number, alloc: Alloc): Partial<Record<Task, number>> | null {
       const c = construction as { building: number; p?: object };
-      if (c.building > 0) noteBuildingDone(c.building, at);
+      if (c.building > 0) {
+        const list = completionTimes.get(c.building) ?? [];
+        list.push(r1(at));
+        completionTimes.set(c.building, list);
+        if (c.building === 50) food.addFarmPlot(completedTechs, at);
+      }
       const meta = locked.get(construction);
-      const paid = c.p ? paidBuilds.get(c.p) : undefined;
       if (meta) {
         const returned = releaseLocked(meta, alloc);
-        buildingEvents.push({
-          building: c.building,
-          startedAt: r1(meta.startedAt),
-          doneAt: r1(at),
-          builders: meta.total,
-          villagerSeconds: r1(meta.villagerSeconds),
-          returned,
-        });
+        buildingEvents.push({ building: c.building, startedAt: r1(meta.startedAt), doneAt: r1(at), builders: meta.total, villagerSeconds: r1(meta.villagerSeconds), returned });
         locked.delete(construction);
         lockedList.delete(construction);
         return returned;
-      } else if (c.building > 0 && paid) {
-        buildingEvents.push({ building: c.building, startedAt: r1(paid.at), doneAt: r1(at), builders: 1, villagerSeconds: 0, returned: {} });
       }
+      const paid = c.p ? paidBuilds.get(c.p) : undefined;
+      if (c.building > 0 && paid) buildingEvents.push({ building: c.building, startedAt: r1(paid.at), doneAt: r1(at), builders: 1, villagerSeconds: 0, returned: {} });
       return null;
     },
-    extraPopulation(building: number) {
-      return buildingPop[building] ?? 0;
-    },
-    tickFarms(allocFarm: number, woodCost: number, stock: Stock, tick: number, onReseedWood?: (woodSpent: number) => void): boolean {
-      return food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs, onReseedWood);
-    },
-    farmPlotCount() {
-      return food.farmState().plots.length;
-    },
-    steadyPopPerMin() {
-      return steadyPopPerMin;
-    },
-    drawWorkerNaturalFood(input: {
-      task: Task;
-      want: number;
-      yieldMul: number;
-      sheepYieldMul: number;
-      huntYieldMul: number;
-      born: number;
-      built: BuiltMap;
-      at: number;
-    }): { gained: number; depleted: boolean } {
-      if (!NATURAL_TASKS.has(input.task)) return { gained: input.want, depleted: false };
-      return food.drawNaturalSingle(input.task, input.want, input.yieldMul, input.sheepYieldMul, input.huntYieldMul, input.born, input.built, input.at);
-    },
-    drawWorkerNaturalFoodByIdx(
-      ti: number,
-      want: number,
-      yieldMul: number,
-      sheepYieldMul: number,
-      huntYieldMul: number,
-      born: number,
-      built: BuiltMap,
-      at: number,
-    ): { gained: number; depleted: boolean } {
-      return food.drawNaturalByIdx(ti, want, yieldMul, sheepYieldMul, huntYieldMul, born, built, at);
-    },
-    naturalReachable(ti: number, yieldMul: number, sheepYieldMul: number, huntYieldMul: number, born: number, built: BuiltMap): number {
-      return food.naturalReachable(ti, yieldMul, sheepYieldMul, huntYieldMul, born, built);
-    },
-    drawWorkerFarmFood(workerId: number, want: number): { gained: number; depleted: boolean } {
-      return food.drawFarmSingle(workerId, want);
-    },
-    releaseFarmPlot(workerId: number) {
-      food.releaseFarmPlot(workerId);
-    },
-    farmRemaining(workerId: number): number {
-      return food.farmRemaining(workerId);
-    },
+    extraPopulation: (building: number) => buildingPop[building] ?? 0,
+    tickFarms: (allocFarm: number, woodCost: number, stock: Stock, tick: number, onReseedWood?: (woodSpent: number) => void) =>
+      food.tickFarms(allocFarm, woodCost, stock, tick, completedTechs, onReseedWood),
+    farmPlotCount: () => food.farmState().plots.length,
+    steadyPopPerMin: () => steadyPopPerMin,
+    drawWorkerNaturalFood: (i: { task: Task; want: number; yieldMul: number; sheepYieldMul: number; huntYieldMul: number; born: number; built: BuiltMap; at: number }) =>
+      NATURAL_TASKS.has(i.task) ? food.drawNaturalSingle(i.task, i.want, i.yieldMul, i.sheepYieldMul, i.huntYieldMul, i.born, i.built, i.at) : { gained: i.want, depleted: false },
+    drawWorkerNaturalFoodByIdx: food.drawNaturalByIdx,
+    naturalReachable: food.naturalReachable,
+    drawWorkerFarmFood: food.drawFarmSingle,
+    releaseFarmPlot: food.releaseFarmPlot,
+    farmRemaining: food.farmRemaining,
+    advanceReseedingFarms: food.advanceReseeding,
     maxIdleSkipSec(allocFarm: number, at: number, built: BuiltMap): number {
       if (food.hasPendingFarmWork(allocFarm)) return 0;
       const reseedCap = food.minReseedLeftSec();
       if (steadyStartAt === null) return reseedCap;
-      let anyLocked = false;
-      let latestReady = steadyStartAt;
-      let latestBaseReady = steadyStartAt;
       let capAt = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < desired.length; i++) {
-        const slot = desired[i]!;
-        const baseReady = baseSlotReadyAt(slot);
-        if (baseReady > latestBaseReady) latestBaseReady = baseReady;
-        if (!slotUnlocked(slot)) {
-          anyLocked = true;
-          continue;
-        }
-        const ready = slotReadyAt(slot);
-        if (ready > latestReady) latestReady = ready;
-        if (slot.unitId === 83 && slot.buildingId === 109 && slot.slot === 0) continue;
-        if ((built.get(slot.buildingId) ?? 0) <= slot.slot) continue;
-        if (!openBatch(slot)) {
-          if (at + EPS >= ready) return 0;
-          if (ready < capAt) capAt = ready;
-        }
-      }
-      const winEnd = anyLocked
-        ? Math.max(steadyStartAt, latestBaseReady) + Math.max(240, 4 * maxCycleSec + 120)
-        : latestReady + Math.max(180, 4 * maxCycleSec + 60);
-      if (winEnd < capAt) capAt = winEnd;
-      return Math.min(reseedCap, Math.max(0, capAt - at));
+      const res = scanSteadyWindow((slot, ready) => {
+        if ((slot.unitId === 83 && slot.buildingId === 109 && slot.slot === 0) || (built.get(slot.buildingId) ?? 0) <= slot.slot || openBatch(slot)) return false;
+        if (at + EPS >= ready) return true;
+        if (ready < capAt) capAt = ready;
+        return false;
+      });
+      if (!res) return 0;
+      return Math.min(reseedCap, Math.max(0, Math.min(capAt, res.winEnd) - at));
     },
-    advanceReseedingFarms(dt: number) {
-      food.advanceReseeding(dt);
-    },
-    collectPrimary(input: {
-      task: Task;
-      count: number;
-      ratePerSec: number;
-      tick: number;
-      yieldMul: number;
-      sheepYieldMul?: number;
-      huntYieldMul?: number;
-      born: number;
-      built: BuiltMap;
-      stock: Stock;
-      farmWoodCost: number;
-      at: number;
-    }): number {
-      const gained = input.count * input.ratePerSec * input.tick;
-      if (input.task === 'farm') return food.collectFarm(input.count, input.ratePerSec, input.tick);
-      if (!NATURAL_TASKS.has(input.task)) return gained;
-      return food.collectNatural(
-        input.task,
-        gained,
-        input.yieldMul,
-        input.sheepYieldMul ?? input.yieldMul,
-        input.huntYieldMul ?? input.yieldMul,
-        input.born,
-        input.built,
-        input.at,
-      );
+    collectPrimary(i: { task: Task; count: number; ratePerSec: number; tick: number; yieldMul: number; sheepYieldMul?: number; huntYieldMul?: number; born: number; built: BuiltMap; stock: Stock; farmWoodCost: number; at: number }): number {
+      const gained = i.count * i.ratePerSec * i.tick;
+      if (i.task === 'farm') return food.collectFarm(i.count, i.ratePerSec, i.tick);
+      return NATURAL_TASKS.has(i.task) ? food.collectNatural(i.task, gained, i.yieldMul, i.sheepYieldMul ?? i.yieldMul, i.huntYieldMul ?? i.yieldMul, i.born, i.built, i.at) : gained;
     },
     noteAgeReached(age: number, at: number) {
       if (age === 2) feudalReachAt = r1(at);
-      if (age === custom.targetAge) {
-        targetAgeReachedAt = r1(at);
-        steadyStartAt ??= r1(at);
-      }
+      if (age === custom.targetAge) { targetAgeReachedAt = r1(at); steadyStartAt ??= r1(at); }
     },
-    shouldKeepTcVillagers() {
-      return steadyStartAt !== null && hasTcVilSlot;
-    },
-    isSteadyObserving() {
-      return steadyStartAt !== null;
-    },
-    autoHouseMargin(houseBuildTime: number) {
-      if (steadyStartAt === null) return 2;
-      return Math.max(2, Math.ceil(steadyPopPerMin * (houseBuildTime / 60)) + 1);
-    },
+    shouldKeepTcVillagers: () => steadyStartAt !== null && hasTcVilSlot,
+    isSteadyObserving: () => steadyStartAt !== null,
+    autoHouseMargin: (houseBuildTime: number) => (steadyStartAt === null ? 2 : Math.max(2, Math.ceil(steadyPopPerMin * (houseBuildTime / 60)) + 1)),
     slotStarted(building: number, slotIndex: number, unit: number, at: number, source: 'explicit' | 'steady') {
-      const slot = desired.find((x) => x.buildingId === building && x.slot === slotIndex && x.unitId === unit);
-      if (!slot || openBatch(slot)) return;
-      slot.batches.push({ unitId: unit, buildingId: building, slot: slotIndex, startedAt: r1(at), doneAt: null, source });
+      const slot = findSlot(building, slotIndex, unit);
+      if (slot && !openBatch(slot)) slot.batches.push({ unitId: unit, buildingId: building, slot: slotIndex, startedAt: r1(at), doneAt: null, source });
     },
     slotFinished(building: number, slotIndex: number, unit: number, at: number) {
-      const slot = desired.find((x) => x.buildingId === building && x.slot === slotIndex && x.unitId === unit);
-      const batch = slot ? openBatch(slot) : undefined;
+      const slot = findSlot(building, slotIndex, unit), batch = slot ? openBatch(slot) : undefined;
       if (!slot || !batch) return;
       batch.doneAt = r1(at);
       if (steadyStartAt !== null && batch.startedAt + EPS >= slotReadyAt(slot)) slot.readyDoneCount++;
     },
     fillSteadySlots(
-      input: {
-        at: number;
-        built: BuiltMap;
-        busy: (building: number, slot: number) => boolean;
-        queued: (building: number, unit: number) => boolean;
-        paying: (unit: number) => boolean;
-        start: (unit: number, building: number, slot: number) => number | null;
-      },
+      input: { at: number; built: BuiltMap; busy: (b: number, s: number) => boolean; queued: (b: number, u: number) => boolean; paying: (u: number) => boolean; start: (u: number, b: number, s: number) => number | null },
       filter: 'all' | 'tc_only' | 'non_tc' = 'all',
     ) {
       if (steadyStartAt === null) return;
-      for (let i = 0; i < desired.length; i++) {
-        const slot = desired[i]!;
+      for (const slot of desired) {
         const isExtraTc = slot.unitId === 83 && slot.buildingId === 109;
-        if (isExtraTc && slot.slot === 0) continue;
-        if (filter === 'tc_only' && !isExtraTc) continue;
-        if (filter === 'non_tc' && isExtraTc) continue;
-        if (!slotUnlocked(slot)) continue;
-        if ((input.built.get(slot.buildingId) ?? 0) <= slot.slot) continue;
-        if (input.at + EPS < slotReadyAt(slot) || openBatch(slot) || input.busy(slot.buildingId, slot.slot)) continue;
-        if (input.queued(slot.buildingId, slot.unitId) || input.paying(slot.unitId)) continue;
-        const seconds = input.start(slot.unitId, slot.buildingId, slot.slot);
-        if (seconds !== null)
+        if ((isExtraTc && slot.slot === 0) || (filter === 'tc_only' && !isExtraTc) || (filter === 'non_tc' && isExtraTc)) continue;
+        if (!slotUnlocked(slot) || (input.built.get(slot.buildingId) ?? 0) <= slot.slot || input.at + EPS < slotReadyAt(slot)) continue;
+        if (openBatch(slot) || input.busy(slot.buildingId, slot.slot) || input.queued(slot.buildingId, slot.unitId) || input.paying(slot.unitId)) continue;
+        if (input.start(slot.unitId, slot.buildingId, slot.slot) !== null) {
           slot.batches.push({ unitId: slot.unitId, buildingId: slot.buildingId, slot: slot.slot, startedAt: r1(input.at), doneAt: null, source: 'steady' });
+        }
       }
     },
     steadyWindowFinished(at: number) {
       if (custom.horizonSec !== undefined) return at >= custom.horizonSec - EPS;
       if (!desired.length) return true;
       if (steadyStartAt === null) return false;
-      let allDone = true;
-      let anyLocked = false;
-      let latestReady = steadyStartAt;
-      let latestBaseReady = steadyStartAt;
-      for (let i = 0; i < desired.length; i++) {
-        const slot = desired[i]!;
-        const baseReady = baseSlotReadyAt(slot);
-        if (baseReady > latestBaseReady) latestBaseReady = baseReady;
-        if (!slotUnlocked(slot)) {
-          allDone = false;
-          anyLocked = true;
-          continue;
-        }
-        if (slot.readyDoneCount < 3) allDone = false;
-        const ready = slotReadyAt(slot);
-        if (ready > latestReady) latestReady = ready;
-      }
-      if (allDone) return true;
-      if (anyLocked) return at >= Math.max(steadyStartAt, latestBaseReady) + Math.max(240, 4 * maxCycleSec + 120);
-      return at >= latestReady + Math.max(180, 4 * maxCycleSec + 60);
+      const res = scanSteadyWindow()!;
+      return res.allDone || at >= res.winEnd;
     },
     noteMetrics(idle: IdleMetric[], anomalies: AnomalyMetric[]) {
       const targetAt = targetAgeReachedAt ?? Number.POSITIVE_INFINITY;
-      preTargetAgePopBlockSec = anomalies
-        .filter((a) => a.type === 'pop_block' && a.from < targetAt)
-        .reduce((s, a) => s + Math.max(0, a.waitSec ?? a.to - a.from), 0);
+      preTargetAgePopBlockSec = anomalies.filter((a) => a.type === 'pop_block' && a.from < targetAt).reduce((s, a) => s + Math.max(0, a.waitSec ?? a.to - a.from), 0);
       const darkEnd = feudalReachAt ?? targetAt;
       darkMaxSingleTcIdleSec = idle.filter((x) => x.from < darkEnd).reduce((s, x) => Math.max(s, x.to - x.from), 0);
     },
@@ -507,17 +269,10 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     farmState: food.farmState,
     finish(at: number, steadyObserverVils: number, landingVillagers: Record<Res, number>): CustomTimelineTrace {
       return {
-        buildingEvents,
-        productionBatches: desired.flatMap((slot) => slot.batches),
-        slotVerifications: desired.map(verification),
-        farms: food.farmTrace(),
-        naturalFood: food.naturalFoodTrace(),
-        activeTcCount: Math.max(1, completionTimes.get(109)?.length ?? 1),
-        preTargetAgePopBlockSec: r1(preTargetAgePopBlockSec),
-        darkMaxSingleTcIdleSec: r1(darkMaxSingleTcIdleSec),
-        steadyObserverVils,
-        observationEndAt: r1(at),
-        landingVillagers,
+        buildingEvents, productionBatches: desired.flatMap((s) => s.batches), slotVerifications: desired.map(verification),
+        farms: food.farmTrace(), naturalFood: food.naturalFoodTrace(), activeTcCount: Math.max(1, completionTimes.get(109)?.length ?? 1),
+        preTargetAgePopBlockSec: r1(preTargetAgePopBlockSec), darkMaxSingleTcIdleSec: r1(darkMaxSingleTcIdleSec),
+        steadyObserverVils, observationEndAt: r1(at), landingVillagers,
         ...(ftConfig || transitionBatches.length ? { transitionBatches } : {}),
         ...(techDoneAt.size ? { techDoneAt: Object.fromEntries(techDoneAt) } : {}),
       };

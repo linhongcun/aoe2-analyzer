@@ -12,6 +12,60 @@ export const MAX_PEER_PROBES_PER_TECH = 256;
 export const MAX_SYNERGY_PROBES = 1024;
 export const POWER_STATS = new Set<GarrisonStat>(['attack', 'reload', 'firepower', 'total', 'max', 'projectile', 'secondaryProjectile']);
 
+export const isTrivialNoop = (e: GeneralGarrisonEffect): boolean => (e.op === 'add' && e.value === 0) || (e.op === 'mul' && e.value === 1);
+
+export const pushMapList = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
+  let list = map.get(key);
+  if (!list) map.set(key, (list = []));
+  list.push(value);
+};
+
+export function nestedWeakMap<T>(root: WeakMap<object, unknown>, keys: readonly object[], init: () => T): T {
+  let cur: WeakMap<object, unknown> = root;
+  for (let i = 0; i < keys.length - 1; i++) {
+    const k = keys[i]!;
+    let next = cur.get(k) as WeakMap<object, unknown> | undefined;
+    if (!next) cur.set(k, (next = new WeakMap()));
+    cur = next;
+  }
+  const last = keys[keys.length - 1]!;
+  let leaf = cur.get(last) as T | undefined;
+  if (leaf === undefined) cur.set(last, (leaf = init()));
+  return leaf;
+}
+
+export function walkTechPrereqs(
+  techById: Record<number, Tech | undefined>,
+  startId: number | null | undefined,
+  visit: (id: number) => boolean | void,
+): void {
+  const seen = new Set<number>();
+  let cur = startId;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    if (visit(cur) === false) break;
+    cur = techById[cur]?.pre;
+  }
+}
+
+export function collectSecProjFromRules(
+  ruleLists: readonly (readonly GeneralGarrisonRule[])[],
+  matchUnit: (unit: number) => boolean,
+  outProjs: Set<number>,
+): boolean {
+  let hasDynamic = false;
+  for (const list of ruleLists) {
+    for (const rule of list) {
+      for (const e of rule.effects) {
+        if (e.stat !== 'secondaryProjectile' || !matchUnit(e.unit)) continue;
+        if (e.op === 'set' && e.value >= 0) outProjs.add(e.value);
+        else if (e.op !== 'set') hasDynamic = true;
+      }
+    }
+  }
+  return hasDynamic;
+}
+
 export const isShootingBuilding = (B: GeneralGarrisonUnit | undefined): boolean =>
   !!B && B.attack > 0 && B.reload > 0 && (B.projectile >= 0 || B.secondaryProjectile >= 0);
 
@@ -33,55 +87,45 @@ export const buildingShootingDiff = (
   const validB = Number.isSafeInteger(bB.total) && bB.total >= 0 && Number.isSafeInteger(bB.max) && bB.max >= 0;
   if (validA !== validB) return true;
   if (!validA) return false;
-  const hasPrimaryA = bA.projectile >= 0;
-  const hasPrimaryB = bB.projectile >= 0;
-  const hasSecondaryA = bA.secondaryProjectile >= 0;
-  const hasSecondaryB = bB.secondaryProjectile >= 0;
-  if (hasPrimaryA !== hasPrimaryB || hasSecondaryA !== hasSecondaryB || bA.total !== bB.total || bA.max !== bB.max) return true;
-  const secAtkA = hasSecondaryA ? unitsA[bA.secondaryProjectile]?.attack : undefined;
-  const secAtkB = hasSecondaryB ? unitsB[bB.secondaryProjectile]?.attack : undefined;
-  const secMismatchA = hasSecondaryA && secAtkA !== bA.attack;
-  const secMismatchB = hasSecondaryB && secAtkB !== bB.attack;
-  if (secMismatchA !== secMismatchB) return true;
+  const hasSecA = bA.secondaryProjectile >= 0;
+  const hasSecB = bB.secondaryProjectile >= 0;
+  if ((bA.projectile >= 0) !== (bB.projectile >= 0) || hasSecA !== hasSecB || bA.total !== bB.total || bA.max !== bB.max) return true;
+  const secAtkA = hasSecA ? unitsA[bA.secondaryProjectile]?.attack : undefined;
+  const secAtkB = hasSecB ? unitsB[bB.secondaryProjectile]?.attack : undefined;
+  if ((hasSecA && secAtkA !== bA.attack) !== (hasSecB && secAtkB !== bB.attack)) return true;
   const pA = (secAtkA ?? bA.attack) / bA.reload;
   const pB = (secAtkB ?? bB.attack) / bB.reload;
-  const okA = pA > 0 && Number.isFinite(pA);
-  const okB = pB > 0 && Number.isFinite(pB);
-  if (okA !== okB) return true;
+  if ((pA > 0 && Number.isFinite(pA)) !== (pB > 0 && Number.isFinite(pB))) return true;
   return numbersDiffer(pA, pB);
 };
 
 // Detect IEEE-754 non-finite, underflow-to-zero, or overflow-to-Infinity/NaN risk across set/add/mul sequences.
 export const canExtremeFlip = (vals: (number | undefined)[], effects: readonly GeneralGarrisonEffect[]): boolean => {
-  let minPos = Infinity;
-  let maxPos = 0;
-  let addAbsSum = 0;
-  let shrinkProd = 1;
-  let growProd = 1;
-  let hasShrink = false;
-  let hasGrow = false;
-  for (const raw of vals) {
-    if (raw === undefined) continue;
-    if (!Number.isFinite(raw)) return true;
-    const v = Math.abs(raw);
+  let minPos = Infinity,
+    maxPos = 0,
+    addAbsSum = 0,
+    shrinkProd = 1,
+    growProd = 1,
+    hasShrink = false,
+    hasGrow = false;
+  const track = (v: number) => {
     if (v > 0) {
       if (v < minPos) minPos = v;
       if (v > maxPos) maxPos = v;
     }
+  };
+  for (const raw of vals) {
+    if (raw === undefined) continue;
+    if (!Number.isFinite(raw)) return true;
+    track(Math.abs(raw));
   }
   for (const e of effects) {
     if (!Number.isFinite(e.value)) return true;
     const v = Math.abs(e.value);
-    if (e.op === 'set') {
-      if (v > 0) {
-        if (v < minPos) minPos = v;
-        if (v > maxPos) maxPos = v;
-      }
-    } else if (e.op === 'add') {
-      if (v > 0) {
-        addAbsSum += v;
-        if (v < minPos) minPos = v;
-      }
+    if (e.op === 'set') track(v);
+    else if (e.op === 'add' && v > 0) {
+      addAbsSum += v;
+      if (v < minPos) minPos = v;
     } else if (e.op === 'mul') {
       if (v > 0 && v < 1) {
         hasShrink = true;
@@ -95,8 +139,7 @@ export const canExtremeFlip = (vals: (number | undefined)[], effects: readonly G
   if ((minPos < Infinity && minPos <= 1e-300) || maxPos >= 1e300) return true;
   if (hasShrink && minPos < Infinity && minPos * shrinkProd <= 1e-300) return true;
   const upper = (maxPos + addAbsSum) * growProd;
-  if ((hasGrow || addAbsSum > 0) && maxPos + addAbsSum > 0 && (!Number.isFinite(upper) || upper >= 1e300)) return true;
-  return false;
+  return (hasGrow || addAbsSum > 0) && maxPos + addAbsSum > 0 && (!Number.isFinite(upper) || upper >= 1e300);
 };
 
 /** Inspect reachable rules to detect unit reload/firepower/multi-projectile flip boundaries and building shooting effects. */
@@ -113,19 +156,8 @@ export function inspectStatFlipBounds(params: {
   availImpliedType60Rules: GeneralGarrisonRule[];
   activeShadowedDynRules: GeneralGarrisonRule[];
 }) {
-  const {
-    buildingId,
-    baseState,
-    powerUnitIds,
-    isPowerUnit,
-    initUnitField,
-    activeAgeRules,
-    stageAdvanceRules,
-    poolRules,
-    availFreeShapeRules,
-    availImpliedType60Rules,
-    activeShadowedDynRules,
-  } = params;
+  const { buildingId, baseState, powerUnitIds, isPowerUnit, initUnitField, activeAgeRules, stageAdvanceRules, poolRules, availFreeShapeRules, availImpliedType60Rules, activeShadowedDynRules } =
+    params;
   const allBuildingEffects: GeneralGarrisonEffect[] = [];
   const unitReloadEffects = new Map<number, GeneralGarrisonEffect[]>();
   const unitFpEffects = new Map<number, GeneralGarrisonEffect[]>();
@@ -140,72 +172,51 @@ export function inspectStatFlipBounds(params: {
     if (u.firepower < 0 || (initUnitField(id, 'firepower') ?? 0) < 0) negFpCapableUnits.add(id);
     if (u.total > 1 || (initUnitField(id, 'total') ?? 0) > 1) multiProjCandidates.add(id);
   }
-  const inspectRuleStats = (rule: GeneralGarrisonRule) => {
-    for (const e of rule.effects) {
-      if (e.unit === buildingId) allBuildingEffects.push(e);
-      if (!isPowerUnit(e.unit)) continue;
-      if (e.stat === 'reload' && !((e.op === 'add' && e.value === 0) || (e.op === 'mul' && e.value === 1))) {
-        reloadTouchedUnits.add(e.unit);
-        let relList = unitReloadEffects.get(e.unit);
-        if (!relList) {
-          relList = [];
-          unitReloadEffects.set(e.unit, relList);
+  for (const list of [activeAgeRules, stageAdvanceRules, poolRules, availFreeShapeRules, availImpliedType60Rules]) {
+    for (const rule of list) {
+      for (const e of rule.effects) {
+        if (e.unit === buildingId) allBuildingEffects.push(e);
+        if (!isPowerUnit(e.unit)) continue;
+        if (e.stat === 'reload' && !isTrivialNoop(e)) {
+          reloadTouchedUnits.add(e.unit);
+          pushMapList(unitReloadEffects, e.unit, e);
+          const baseReload = baseState.units[e.unit]?.reload ?? 0;
+          const initReload = initUnitField(e.unit, 'reload') ?? baseReload;
+          if (baseReload <= 0 || initReload <= 0 || (e.op === 'set' && e.value <= 0) || (e.op === 'mul' && e.value <= 0) || (e.op === 'add' && e.value < 0)) {
+            reloadInvalidFlipUnits.add(e.unit);
+          }
         }
-        relList.push(e);
-        const baseReload = baseState.units[e.unit]?.reload ?? 0;
-        const initReload = initUnitField(e.unit, 'reload') ?? baseReload;
-        if (baseReload <= 0 || initReload <= 0 || (e.op === 'set' && e.value <= 0) || (e.op === 'mul' && e.value <= 0) || (e.op === 'add' && e.value < 0)) {
-          reloadInvalidFlipUnits.add(e.unit);
+        if (e.stat === 'firepower') {
+          pushMapList(unitFpEffects, e.unit, e);
+          const baseFp = baseState.units[e.unit]?.firepower ?? 0;
+          const initFp = initUnitField(e.unit, 'firepower') ?? baseFp;
+          if (
+            Math.sign(baseFp) !== Math.sign(initFp) ||
+            (baseFp === 0 && !((e.op === 'add' && e.value === 0) || e.op === 'mul' || (e.op === 'set' && e.value === 0))) ||
+            (baseFp > 0 && ((e.op === 'set' && e.value <= 0) || (e.op === 'add' && e.value < 0) || (e.op === 'mul' && e.value <= 0))) ||
+            (baseFp < 0 && ((e.op === 'set' && e.value >= 0) || (e.op === 'add' && e.value > 0) || (e.op === 'mul' && e.value <= 0)))
+          ) {
+            fpSignFlipUnits.add(e.unit);
+          }
+          if (e.value < 0) negFpCapableUnits.add(e.unit);
         }
-      }
-      if (e.stat === 'firepower') {
-        let fpList = unitFpEffects.get(e.unit);
-        if (!fpList) {
-          fpList = [];
-          unitFpEffects.set(e.unit, fpList);
-        }
-        fpList.push(e);
-        const baseFp = baseState.units[e.unit]?.firepower ?? 0;
-        const initFp = initUnitField(e.unit, 'firepower') ?? baseFp;
-        if (
-          Math.sign(baseFp) !== Math.sign(initFp) ||
-          (baseFp === 0 && !((e.op === 'add' && e.value === 0) || e.op === 'mul' || (e.op === 'set' && e.value === 0))) ||
-          (baseFp > 0 && ((e.op === 'set' && e.value <= 0) || (e.op === 'add' && e.value < 0) || (e.op === 'mul' && e.value <= 0))) ||
-          (baseFp < 0 && ((e.op === 'set' && e.value >= 0) || (e.op === 'add' && e.value > 0) || (e.op === 'mul' && e.value <= 0)))
-        ) {
-          fpSignFlipUnits.add(e.unit);
-        }
-        if (((e.op === 'set' || e.op === 'add') && e.value < 0) || (e.op === 'mul' && e.value < 0)) {
-          negFpCapableUnits.add(e.unit);
+        if (e.stat === 'total' && ((e.op === 'set' && e.value > 1) || (e.op === 'add' && e.value > 0) || (e.op === 'mul' && (e.value > 1 || e.value < 0)))) {
+          multiProjCandidates.add(e.unit);
         }
       }
-      if (e.stat === 'total' && ((e.op === 'set' && e.value > 1) || (e.op === 'add' && e.value > 0) || (e.op === 'mul' && (e.value > 1 || e.value < 0)))) {
-        multiProjCandidates.add(e.unit);
-      }
-    }
-  };
-  for (const r of activeAgeRules) inspectRuleStats(r);
-  for (const r of stageAdvanceRules) inspectRuleStats(r);
-  for (const r of poolRules) inspectRuleStats(r);
-  for (const r of availFreeShapeRules) inspectRuleStats(r);
-  for (const r of availImpliedType60Rules) inspectRuleStats(r);
-  for (const [uid, relList] of unitReloadEffects) {
-    if (!reloadInvalidFlipUnits.has(uid) && canExtremeFlip([baseState.units[uid]?.reload, initUnitField(uid, 'reload')], relList)) {
-      reloadInvalidFlipUnits.add(uid);
     }
   }
+  for (const [uid, relList] of unitReloadEffects) {
+    if (!reloadInvalidFlipUnits.has(uid) && canExtremeFlip([baseState.units[uid]?.reload, initUnitField(uid, 'reload')], relList)) reloadInvalidFlipUnits.add(uid);
+  }
   for (const [uid, fpList] of unitFpEffects) {
-    if (!fpSignFlipUnits.has(uid) && canExtremeFlip([baseState.units[uid]?.firepower, initUnitField(uid, 'firepower')], fpList)) {
-      fpSignFlipUnits.add(uid);
-    }
+    if (!fpSignFlipUnits.has(uid) && canExtremeFlip([baseState.units[uid]?.firepower, initUnitField(uid, 'firepower')], fpList)) fpSignFlipUnits.add(uid);
   }
   let shadowedBuildingFlip = false;
   for (const r of activeShadowedDynRules) {
     for (const e of r.effects) {
-      if ((e.op === 'add' && e.value === 0) || (e.op === 'mul' && e.value === 1)) continue;
-      if (e.unit === buildingId && (e.stat === 'attack' || e.stat === 'reload' || e.stat === 'projectile' || e.stat === 'secondaryProjectile')) {
-        shadowedBuildingFlip = true;
-      }
+      if (isTrivialNoop(e)) continue;
+      if (e.unit === buildingId && (e.stat === 'attack' || e.stat === 'reload' || e.stat === 'projectile' || e.stat === 'secondaryProjectile')) shadowedBuildingFlip = true;
       if (!isPowerUnit(e.unit)) continue;
       if (e.stat === 'reload') {
         reloadTouchedUnits.add(e.unit);
@@ -213,20 +224,10 @@ export function inspectStatFlipBounds(params: {
       } else if (e.stat === 'firepower') {
         fpSignFlipUnits.add(e.unit);
         negFpCapableUnits.add(e.unit);
-      } else if (e.stat === 'total') {
-        multiProjCandidates.add(e.unit);
-      }
+      } else if (e.stat === 'total') multiProjCandidates.add(e.unit);
     }
   }
-  return {
-    allBuildingEffects,
-    negFpCapableUnits,
-    reloadTouchedUnits,
-    reloadInvalidFlipUnits,
-    fpSignFlipUnits,
-    multiProjCandidates,
-    shadowedBuildingFlip,
-  };
+  return { allBuildingEffects, negFpCapableUnits, reloadTouchedUnits, reloadInvalidFlipUnits, fpSignFlipUnits, multiProjCandidates, shadowedBuildingFlip };
 }
 
 /** Topological sort + prerequisite-closed subset enumeration over branch control techs (bounded by MAX_EXACT_CONTROL_SUBSETS). */
@@ -242,24 +243,13 @@ export function enumerateBranchSubsets(
   const dependents = new Map<number, number[]>();
   for (const bid of rawBranchTechs) {
     const reqs: number[] = [];
-    const seen = new Set<number>();
-    let pre = techById[bid]?.pre;
-    while (pre && poolIds.has(pre) && !seen.has(pre)) {
-      seen.add(pre);
-      if (mayBeAutoKnown(pre)) break;
+    walkTechPrereqs(techById, techById[bid]?.pre, (pre) => {
+      if (!poolIds.has(pre) || mayBeAutoKnown(pre)) return false;
       if (branchSet.has(pre)) reqs.push(pre);
-      pre = techById[pre]?.pre;
-    }
+    });
     branchPrereqs.set(bid, reqs);
     inDegree.set(bid, reqs.length);
-    for (const p of reqs) {
-      let list = dependents.get(p);
-      if (!list) {
-        list = [];
-        dependents.set(p, list);
-      }
-      list.push(bid);
-    }
+    for (const p of reqs) pushMapList(dependents, p, bid);
   }
   const branchTechs: number[] = [];
   const readyQueue = rawBranchTechs.filter((id) => (inDegree.get(id) ?? 0) === 0);
@@ -273,9 +263,7 @@ export function enumerateBranchSubsets(
       if (deg === 0) readyQueue.push(dep);
     }
   }
-  for (const id of rawBranchTechs) {
-    if (!branchTechs.includes(id)) branchTechs.push(id);
-  }
+  for (const id of rawBranchTechs) if (!branchTechs.includes(id)) branchTechs.push(id);
 
   const legalSubsets: number[][] = [];
   let subsetOverflow = false;
@@ -290,8 +278,7 @@ export function enumerateBranchSubsets(
     }
     const tid = branchTechs[idx]!;
     dfs(idx + 1);
-    if (subsetOverflow) return;
-    if (branchPrereqs.get(tid)!.every((p) => chosenSet.has(p))) {
+    if (!subsetOverflow && branchPrereqs.get(tid)!.every((p) => chosenSet.has(p))) {
       chosen.push(tid);
       chosenSet.add(tid);
       dfs(idx + 1);
@@ -301,7 +288,6 @@ export function enumerateBranchSubsets(
   };
   dfs(0);
   if (subsetOverflow) legalSubsets.length = MAX_EXACT_CONTROL_SUBSETS;
-
   return { branchTechs, branchSet, branchPrereqs, legalSubsets, subsetOverflow };
 }
 
@@ -316,64 +302,45 @@ export function partitionShapeGroups(params: {
   subsetOverflow: boolean;
 }) {
   const { shapeCandidates, baseFree, baseState, data, isNoopEffect, legalSubsetCount, subsetOverflow } = params;
-  const shapeGroupUnits: number[][] = [];
-  const shapeGroupHooks: number[][] = [];
-  if (shapeCandidates.length > 0) {
-    const byHook = new Map<string, { uids: number[]; hooks: number[] }>();
-    for (const sc of shapeCandidates) {
-      let entry = byHook.get(sc.hookSig);
-      if (!entry) {
-        entry = { uids: [], hooks: sc.hookTechs };
-        byHook.set(sc.hookSig, entry);
-      }
-      entry.uids.push(sc.uid);
-    }
-    for (const entry of byHook.values()) {
-      shapeGroupUnits.push(entry.uids);
-      shapeGroupHooks.push(entry.hooks);
-    }
+  const byHook = new Map<string, { uids: number[]; hooks: number[] }>();
+  for (const sc of shapeCandidates) {
+    let entry = byHook.get(sc.hookSig);
+    if (!entry) byHook.set(sc.hookSig, (entry = { uids: [], hooks: sc.hookTechs }));
+    entry.uids.push(sc.uid);
   }
+  const shapeGroupUnits = [...byHook.values()].map((e) => e.uids);
+  const shapeGroupHooks = [...byHook.values()].map((e) => e.hooks);
+
   const type60GroupsByStat = new Map<string, Set<number>>();
   for (let gi = 0; gi < shapeGroupHooks.length; gi++) {
     for (const tid of shapeGroupHooks[gi]!) {
       if (baseFree.has(tid)) continue;
       for (const e of data.techs[tid]?.effects ?? []) {
-        if (isNoopEffect(e)) continue;
-        if (baseState.units[e.unit]?.type !== 60) continue;
+        if (isNoopEffect(e) || baseState.units[e.unit]?.type !== 60) continue;
         const key = `${e.unit}:${e.stat}`;
         let groups = type60GroupsByStat.get(key);
-        if (!groups) {
-          groups = new Set();
-          type60GroupsByStat.set(key, groups);
-        }
+        if (!groups) type60GroupsByStat.set(key, (groups = new Set()));
         groups.add(gi);
       }
     }
   }
   const sensitiveGroupSet = new Set<number>();
-  for (const groups of type60GroupsByStat.values()) {
-    if (groups.size < 2) continue;
-    for (const gi of groups) sensitiveGroupSet.add(gi);
-  }
+  for (const groups of type60GroupsByStat.values()) if (groups.size >= 2) for (const gi of groups) sensitiveGroupSet.add(gi);
   const sensitiveGroupIndices: number[] = [];
   const commGroupIndices: number[] = [];
-  for (let gi = 0; gi < shapeGroupUnits.length; gi++) {
-    if (sensitiveGroupSet.has(gi)) sensitiveGroupIndices.push(gi);
-    else commGroupIndices.push(gi);
-  }
-  const orderedSubsetCount = (s: number): number => {
-    if (s === 0) return 1;
-    if (s > MAX_EXACT_SENSITIVE_SHAPES) return Infinity;
-    let total = 1;
+  for (let gi = 0; gi < shapeGroupUnits.length; gi++) (sensitiveGroupSet.has(gi) ? sensitiveGroupIndices : commGroupIndices).push(gi);
+
+  let orderedCount = 1;
+  if (sensitiveGroupIndices.length > MAX_EXACT_SENSITIVE_SHAPES) orderedCount = Infinity;
+  else {
     let perm = 1;
-    for (let j = 1; j <= s; j++) {
-      perm *= s - j + 1;
-      total += perm;
+    for (let j = 1; j <= sensitiveGroupIndices.length; j++) {
+      perm *= sensitiveGroupIndices.length - j + 1;
+      orderedCount += perm;
     }
-    return total;
-  };
+  }
   const commMaskCount = commGroupIndices.length <= MAX_EXACT_SHAPE_BITS ? 1 << commGroupIndices.length : Infinity;
-  const shapeStateCount = commMaskCount * orderedSubsetCount(sensitiveGroupIndices.length);
+  const shapeStateCount = commMaskCount * orderedCount;
   const stateSpaceOverflow = subsetOverflow || legalSubsetCount * shapeStateCount > MAX_EXACT_STATES;
 
   const sensitivePerms: number[][] = [[]];
@@ -430,25 +397,15 @@ export function buildNonControlIndex(pool: Tech[], controlSet: Set<number>, data
   for (const t of nonControlTechs) {
     for (const p of prereqChainInPool(t.id)) {
       nonCtrlPrereqIds.add(p);
-      let preList = nonCtrlByPrereq.get(p);
-      if (!preList) {
-        preList = [];
-        nonCtrlByPrereq.set(p, preList);
-      }
-      preList.push(t);
+      pushMapList(nonCtrlByPrereq, p, t);
     }
     const seenKeys = new Set<string>();
     for (const e of data.techs[t.id]!.effects) {
-      if ((e.op === 'add' && e.value === 0) || (e.op === 'mul' && e.value === 1)) continue;
+      if (isTrivialNoop(e)) continue;
       const key = `${e.unit}:${e.stat}`;
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
-        let list = nonControlTouchTechsByKey.get(key);
-        if (!list) {
-          list = [];
-          nonControlTouchTechsByKey.set(key, list);
-        }
-        list.push(t.id);
+        pushMapList(nonControlTouchTechsByKey, key, t.id);
       }
     }
   }

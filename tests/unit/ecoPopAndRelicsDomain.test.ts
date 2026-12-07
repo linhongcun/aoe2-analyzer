@@ -29,7 +29,6 @@ import {
 import { unitRelicBonus } from '../../src/domain/effects';
 import type { ProductionContext } from '../../src/domain/production';
 import { calculateRelicIncome, newRelicIncomeConfig, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
-import { parseResourceChange, parseResourceValue, segmentUnchanged } from '../../src/domain/resourceValue';
 import { makeSimContext } from '../../src/domain/simulator';
 import { buildTechPopulationChangeView, TECH_POP_COLLAPSE_THRESHOLD } from '../../src/domain/techDetailCost';
 import { techEffectEntries } from '../../src/domain/techDetailView';
@@ -99,18 +98,6 @@ describe('Population space C=110 (834/924) & resourceValue parser (#956 / #1499)
       isUnclassifiedTransferEcoEffect({ a: 100, op: 'mul', v: 0.8 }, new Set([4]), core.unitById),
       isUnclassifiedTransferEcoEffect({ a: 100, op: 'mul', v: 0.8, t: [4] }, new Set([4]), core.unitById),
     ]).toEqual([true, false]);
-  });
-
-  it('parses valid resource strings, rejects malformed inputs & compares before/after resource deltas (#956)', () => {
-    const parsed = parseResourceValue('60 食物、75 黄金、30 秒');
-    expect(parsed?.map((s) => (s.kind === 'resource' ? [s.resource, s.amount] : [s.kind, s.amount]))).toEqual([['Food', 60], ['Gold', 75], ['time', 30]]);
-    expect(parseResourceValue('100食物、50木材')).toHaveLength(2);
-    for (const bad of ['', '100', '+15%', '50木\n20金', '50木材、50木材', '30秒']) {
-      expect(parseResourceValue(bad), bad).toBeNull();
-    }
-    const ch = parseResourceChange({ before: '60 食物、75 黄金', after: '60 食物、70 黄金' })!;
-    expect(ch).not.toBeNull();
-    expect([segmentUnchanged(ch.before![0]!, ch.after), segmentUnchanged(ch.before![1]!, ch.after)]).toEqual([true, false]);
   });
 });
 

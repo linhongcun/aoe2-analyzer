@@ -33,13 +33,7 @@ export interface CivBranchEval {
   upgradeCompleteness: number;
 }
 
-interface FreeGoldTechSpec {
-  techId: number;
-  axis: MilAxisKey | 'monk';
-  unitIds: readonly number[];
-}
-
-export const FREE_GOLD_CONVERSION_TECHS: readonly FreeGoldTechSpec[] = Object.freeze([
+export const FREE_GOLD_CONVERSION_TECHS: readonly { techId: number; axis: MilAxisKey | 'monk'; unitIds: readonly number[] }[] = Object.freeze([
   { techId: 488, axis: 'ranged', unitIds: [4, 24] },
   { techId: 514, axis: 'cavalry', unitIds: [869, 871] },
   { techId: 625, axis: 'infantry', unitIds: [74, 75, 77, 473] },
@@ -52,20 +46,14 @@ const RES_ORDER: readonly [keyof Cost, string][] = [
   ['Gold', '黄金'],
   ['Stone', '石料'],
 ];
-
 const fmtStat = (v: number): string => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
 
 function formatCostZh(cost: Cost, includeZeroGold = false): string {
-  const parts: string[] = [];
-  for (const [key, zh] of RES_ORDER) {
-    const v = cost[key] ?? 0;
-    if (v > 0) parts.push(`${fmtStat(v)} ${zh}`);
-  }
+  const parts = RES_ORDER.flatMap(([k, zh]) => ((cost[k] ?? 0) > 0 ? [`${fmtStat(cost[k]!)} ${zh}`] : []));
   if (includeZeroGold && (cost.Gold ?? 0) === 0) parts.push('0 黄金');
   return parts.join(' / ');
 }
 
-/** Dynamically builds one-time gold research prerequisite notices for the 4 free-gold conversion UTs. */
 export function buildFreeGoldTechPrereqs(
   ctx: CivEvalContext,
   civEn: string,
@@ -84,49 +72,79 @@ export function buildFreeGoldTechPrereqs(
       .map((id) => ctx.core.unitById[id])
       .filter((u): u is Unit => !!u && u.civs.includes(civEn) && trainingUnitAge(civEn, u.id, u.age) <= age);
     if (!activeUnits.length) continue;
-
-    const sampleUnit = activeUnits[activeUnits.length - 1]!;
-    const converted = unitCost(sampleUnit, civEn, age, [t]).cost;
+    const converted = unitCost(activeUnits[activeUnits.length - 1]!, civEn, age, [t]).cost;
     if ((converted.Gold ?? 0) > 0) continue;
-
     const unitLabel = activeUnits.length >= 3 ? `${activeUnits[0]!.zh}至${activeUnits[activeUnits.length - 1]!.zh}` : activeUnits.map((u) => u.zh).join(' / ');
-    const item: FreeGoldTechPrereq = {
+    const orderMod = SIM_RESEARCH_PRICES.orderModifiers[String(t.id)];
+    out.push({
       techId: t.id,
       techZh: t.zh,
       unlockAge,
       researchCost: formatCostZh(t.cost),
       effectSummary: `生效后${unitLabel}训练费用转为 ${formatCostZh(converted, true)}`,
       disclaimer: '按科技已成形后持续训练口径计算，不免除一次性研发黄金。',
-    };
-    const orderMod = SIM_RESEARCH_PRICES.orderModifiers[String(t.id)];
-    if (orderMod && orderMod.civ === civEn && orderMod.targets.length > 0) {
-      item.orderNote = `另注：修道院 ${orderMod.targets.length} 项科技（含虔诚）改耗食物的效果受研究先后顺序影响，不作静态扣金。`;
-    }
-    out.push(item);
+      ...(orderMod && orderMod.civ === civEn && orderMod.targets.length > 0
+        ? { orderNote: `另注：修道院 ${orderMod.targets.length} 项科技（含虔诚）改耗食物的效果受研究先后顺序影响，不作静态扣金。` }
+        : {}),
+    });
   }
   return out;
 }
 
 export function formatUnitLine(ev: EvalUnitRow): EvalEvidenceLine {
   const { unit, row, rankResult } = ev;
-  const parts: string[] = [];
   const total = rankResult.rows.length;
   const rng = row.rng ?? 0;
   const hpRank = total >= 2 ? rankResult.rows.filter((x) => x.hp > row.hp + 1e-6).length + 1 : 0;
   const rngRank = total >= 2 && rng > 1 ? rankResult.rows.filter((x) => (x.rng ?? 0) > rng + 1e-6).length + 1 : 0;
-  parts.push(hpRank > 0 ? `${Math.round(row.hp)} HP 全站 #${hpRank}/${total}` : `${Math.round(row.hp)} HP`);
+  const parts = [hpRank > 0 ? `${Math.round(row.hp)} HP 全站 #${hpRank}/${total}` : `${Math.round(row.hp)} HP`];
   if (row.atk !== null) parts.push(`${fmtStat(row.atk)} 攻`);
   if (rng > 1) parts.push(rngRank === 1 && hpRank > 1 ? `${fmtStat(rng)} 射程 全站 #1/${total}` : `${fmtStat(rng)} 射程`);
   parts.push(`${Math.round(row.ma)}/${Math.round(row.pa)} 甲`);
-  let tail = '满科技';
-  if (row.missingTechs.length > 0) {
-    const missingStr = row.missingTechs.map((t) => t.zh).join('、');
-    tail = ev.bloodlinesCompensated && ev.effectiveMissingCount === 0 ? `缺${missingStr}，文明骑兵生命加成已高于常规满科技线` : `缺${missingStr}`;
-  }
-  const line: EvalEvidenceLine = { id: unit.id, zh: unit.zh, summary: `${parts.join(' / ')}（${tail}）` };
-  if (unit.type === 'RegionalUnit') line.regional = true;
-  return line;
+  const tail = !row.missingTechs.length
+    ? '满科技'
+    : ev.bloodlinesCompensated && ev.effectiveMissingCount === 0
+      ? `缺${row.missingTechs.map((t) => t.zh).join('、')}，文明骑兵生命加成已高于常规满科技线`
+      : `缺${row.missingTechs.map((t) => t.zh).join('、')}`;
+  return { id: unit.id, zh: unit.zh, summary: `${parts.join(' / ')}（${tail}）`, ...(unit.type === 'RegionalUnit' ? { regional: true } : {}) };
 }
+
+type GapSpec = { units?: readonly (readonly [readonly number[], string | ((u: (id: number) => string, m: ReadonlyMap<number, EvalUnitRow>) => string)])[]; techs?: readonly number[] };
+
+const GAP_RULES: Record<string, GapSpec> = {
+  'none:cavalry:4': { units: [[[441, 1707], (u, m) => (m.has(546) ? `缺${u(441)}` : `缺${u(546)}/${u(441)}`)]], techs: [435, 80, 75] },
+  'none:cavalry:3': { units: [[[546], (u) => `缺${u(546)}`]], techs: [435, 82] },
+  'none:cavalry:2': { techs: [81, 67] },
+  'none:ranged:4': { units: [[[6, 1155], (u) => `缺${u(6)}`]], techs: [201, 219, 47] },
+  'none:ranged:3': { units: [[[6], (u) => `缺${u(6)}`]], techs: [200, 212] },
+  'none:ranged:2': { techs: [199, 211] },
+  'none:infantry:4': { units: [[[359], (u, m) => (!m.has(358) ? `缺${u(358)}、${u(359)}` : `缺${u(359)}`)]], techs: [77, 75] },
+  'none:infantry:3': { units: [[[358], (u) => `缺${u(358)}`]], techs: [76, 215] },
+  'none:infantry:2': { techs: [74, 67] },
+  'full:cavalry:4': {
+    units: [
+      [[441, 1707], (u, m) => (m.has(546) ? `缺${u(441)}` : `缺${u(546)}/${u(441)}`)],
+      [[569, 1813, 1946, 1134], (u, m) => (m.has(283) ? `缺${u(569)}` : `缺${u(283)}线`)],
+    ],
+    techs: [435],
+  },
+  'full:ranged:4': { units: [[[492], (u) => `缺${u(492)}`], [[6, 1155], (u) => `缺${u(6)}`]], techs: [437, 201] },
+  'full:infantry:4': {
+    units: [
+      [[567, 1793], (u) => `缺${u(567)}`],
+      [[359], (u, m) => (!m.has(358) ? `缺${u(358)}、${u(359)}` : `缺${u(359)}`)],
+    ],
+    techs: [875],
+  },
+  'full:siege:4': { units: [[[36, 1709], (u) => `缺${u(36)}`], [[588, 1907], (u) => `缺${u(588)}`], [[548, 1746], (u) => `缺${u(548)}`]] },
+  'full:cavalry:3': { units: [[[546], (u) => `缺${u(546)}`], [[38, 283, 1944, 1132], '缺重骑线']], techs: [435, 39] },
+  'full:ranged:3': { units: [[[24], (u) => `缺${u(24)}`], [[6], (u) => `缺${u(6)}`]], techs: [437, 200] },
+  'full:infantry:3': { units: [[[77], (u) => `缺${u(77)}`], [[358], (u) => `缺${u(358)}`]], techs: [215, 76] },
+  'full:siege:3': { units: [[[1258, 422, 1744], '缺冲车/攻城象线'], [[280, 1904], '缺投石车/火箭推车线']] },
+  'full:cavalry:2': { units: [[[448], (u) => `缺${u(448)}`]], techs: [81, 67] },
+  'full:ranged:2': { units: [[[4], (u) => `缺${u(4)}`], [[7], (u) => `缺${u(7)}`]], techs: [199, 211] },
+  'full:infantry:2': { units: [[[75], (u) => `缺${u(75)}`], [[93], (u) => `缺${u(93)}`]], techs: [74, 67] },
+};
 
 export function buildMilitaryGaps(
   axis: MilAxisKey,
@@ -142,130 +160,29 @@ export function buildMilitaryGaps(
   const add = (text: string) => {
     if (text && !gaps.includes(text)) gaps.push(text);
   };
-  const techZh = (id: number): string => catalog.techById[id]?.zh ?? String(id);
+  const techZh = (id: number) => catalog.techById[id]?.zh ?? String(id);
+  const unitZh = (id: number) => catalog.unitById[id]?.zh ?? String(id);
   const addTechGap = (id: number) => {
     const zh = catalog.techById[id]?.zh;
     if (zh) add(`缺${zh}`);
   };
-  const unitZh = (id: number): string => catalog.unitById[id]?.zh ?? String(id);
   const anyBloodlinesComp = topBranches.some((b) => b.bestUnit.bloodlinesCompensated);
 
-  if (goldState === 'none') {
-    // Gold=none: strictly zero-gold unit lines & their relevant blacksmith/unit techs only (never flag gold units).
-    if (axis === 'cavalry') {
-      if (age === 4) {
-        if (!umap.has(441) && !umap.has(1707)) add(umap.has(546) ? `缺${unitZh(441)}` : `缺${unitZh(546)}/${unitZh(441)}`);
-        if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
-        if (st['t80'] !== 1) addTechGap(80);
-        if (st['t75'] !== 1) addTechGap(75);
-      } else if (age === 3) {
-        if (!umap.has(546)) add(`缺${unitZh(546)}`);
-        if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
-        if (st['t82'] !== 1) addTechGap(82);
-      } else {
-        if (st['t81'] !== 1) addTechGap(81);
-        if (st['t67'] !== 1) addTechGap(67);
-      }
-    } else if (axis === 'ranged') {
-      if (age === 4) {
-        if (!umap.has(6) && !umap.has(1155)) add(`缺${unitZh(6)}`);
-        if (st['t201'] !== 1) addTechGap(201);
-        if (st['t219'] !== 1) addTechGap(219);
-        if (st['t47'] !== 1) addTechGap(47);
-      } else if (age === 3) {
-        if (!umap.has(6)) add(`缺${unitZh(6)}`);
-        if (st['t200'] !== 1) addTechGap(200);
-        if (st['t212'] !== 1) addTechGap(212);
-      } else {
-        if (st['t199'] !== 1) addTechGap(199);
-        if (st['t211'] !== 1) addTechGap(211);
-      }
-    } else if (axis === 'infantry') {
-      if (age === 4) {
-        if (!umap.has(358) && !umap.has(359)) add(`缺${unitZh(358)}、${unitZh(359)}`);
-        else if (!umap.has(359)) add(`缺${unitZh(359)}`);
-        if (st['t77'] !== 1) addTechGap(77);
-        if (st['t75'] !== 1) addTechGap(75);
-      } else if (age === 3) {
-        if (!umap.has(358)) add(`缺${unitZh(358)}`);
-        if (st['t76'] !== 1) addTechGap(76);
-        if (st['t215'] !== 1) addTechGap(215);
-      } else {
-        if (st['t74'] !== 1) addTechGap(74);
-        if (st['t67'] !== 1) addTechGap(67);
-      }
-    }
-  } else if (age === 4) {
-    if (axis === 'cavalry') {
-      if (!umap.has(441) && !umap.has(1707)) add(umap.has(546) ? `缺${unitZh(441)}` : `缺${unitZh(546)}/${unitZh(441)}`);
-      if (!umap.has(569) && !umap.has(1813) && !umap.has(1946) && !umap.has(1134)) add(umap.has(283) ? `缺${unitZh(569)}` : `缺${unitZh(283)}线`);
-      if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
-    } else if (axis === 'ranged') {
-      if (!umap.has(492)) add(`缺${unitZh(492)}`);
-      if (!umap.has(6) && !umap.has(1155)) add(`缺${unitZh(6)}`);
-      if (st['t437'] !== 1) addTechGap(437);
-      if (st['t201'] !== 1) addTechGap(201);
-    } else if (axis === 'infantry') {
-      if (!umap.has(567) && !umap.has(1793)) add(`缺${unitZh(567)}`);
-      if (!umap.has(358) && !umap.has(359)) add(`缺${unitZh(358)}、${unitZh(359)}`);
-      else if (!umap.has(359)) add(`缺${unitZh(359)}`);
-      if (st['t875'] !== 1) addTechGap(875);
-    } else {
-      if (!umap.has(36) && !umap.has(1709)) add(`缺${unitZh(36)}`);
-      if (!umap.has(588) && !umap.has(1907)) add(`缺${unitZh(588)}`);
-      if (!umap.has(548) && !umap.has(1746)) add(`缺${unitZh(548)}`);
-      if (!hasSE) addTechGap(377);
-    }
-  } else if (age === 3) {
-    if (axis === 'cavalry') {
-      if (!umap.has(546)) add(`缺${unitZh(546)}`);
-      if (!umap.has(38) && !umap.has(283) && !umap.has(1944) && !umap.has(1132)) add('缺重骑线');
-      if (st['t435'] !== 1 && !anyBloodlinesComp) addTechGap(435);
-      if (st['t39'] !== 1) addTechGap(39);
-    } else if (axis === 'ranged') {
-      if (!umap.has(24)) add(`缺${unitZh(24)}`);
-      if (!umap.has(6)) add(`缺${unitZh(6)}`);
-      if (st['t437'] !== 1) addTechGap(437);
-      if (st['t200'] !== 1) addTechGap(200);
-    } else if (axis === 'infantry') {
-      if (!umap.has(77)) add(`缺${unitZh(77)}`);
-      if (!umap.has(358)) add(`缺${unitZh(358)}`);
-      if (st['t215'] !== 1) addTechGap(215);
-      if (st['t76'] !== 1) addTechGap(76);
-    } else {
-      // Castle Age siege: never flag Imperial-age Siege Engineers (377).
-      if (!umap.has(1258) && !umap.has(422) && !umap.has(1744)) add('缺冲车/攻城象线');
-      if (!umap.has(280) && !umap.has(1904)) add('缺投石车/火箭推车线');
-    }
-  } else {
-    // Feudal Age (age === 2)
-    if (axis === 'cavalry') {
-      if (!umap.has(448)) add(`缺${unitZh(448)}`);
-      if (st['t81'] !== 1) addTechGap(81);
-      if (st['t67'] !== 1) addTechGap(67);
-    } else if (axis === 'ranged') {
-      if (!umap.has(4)) add(`缺${unitZh(4)}`);
-      if (!umap.has(7)) add(`缺${unitZh(7)}`);
-      if (st['t199'] !== 1) addTechGap(199);
-      if (st['t211'] !== 1) addTechGap(211);
-    } else if (axis === 'infantry') {
-      if (!umap.has(75)) add(`缺${unitZh(75)}`);
-      if (!umap.has(93)) add(`缺${unitZh(93)}`);
-      if (st['t74'] !== 1) addTechGap(74);
-      if (st['t67'] !== 1) addTechGap(67);
-    }
+  const rule = GAP_RULES[`${goldState}:${axis}:${age}`];
+  for (const [anyIds, label] of rule?.units ?? []) {
+    if (!anyIds.some((id) => umap.has(id))) add(typeof label === 'function' ? label(unitZh, umap) : label);
   }
+  for (const tid of rule?.techs ?? []) {
+    if (tid === 435 && anyBloodlinesComp) continue;
+    if (st['t' + tid] !== 1) addTechGap(tid);
+  }
+  if (goldState === 'full' && axis === 'siege' && age === 4 && !hasSE) addTechGap(377);
 
   for (const b of topBranches.slice(0, 2)) {
     for (const mt of b.bestUnit.row.missingTechs) {
-      if (isNonFieldCombatTech(mt.id, axis, b.bestUnit.unit, catalog.techById)) continue;
-      if (mt.id === 435 && b.bestUnit.bloodlinesCompensated) continue;
+      if (isNonFieldCombatTech(mt.id, axis, b.bestUnit.unit, catalog.techById) || (mt.id === 435 && b.bestUnit.bloodlinesCompensated)) continue;
       if (gaps.length < 5) {
-        if (mt.id === 435 && anyBloodlinesComp) {
-          add(`${b.bestUnit.unit.zh}缺${techZh(435)}（未达常规满科技血统线）`);
-        } else {
-          add(`缺${catalog.techById[mt.id]?.zh ?? mt.zh}`);
-        }
+        add(mt.id === 435 && anyBloodlinesComp ? `${b.bestUnit.unit.zh}缺${techZh(435)}（未达常规满科技血统线）` : `缺${catalog.techById[mt.id]?.zh ?? mt.zh}`);
       }
     }
   }
@@ -273,15 +190,12 @@ export function buildMilitaryGaps(
 }
 
 const EARLY_UNLOCK_BONUS_RE = /提前一个时代|在(?:封建|城堡)时代(?:可用|可使用|可升级)|可在(?:封建|城堡)时代升级/;
-
 const AXIS_UNIT_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
   cavalry: new Set(ALL_MIL_BRANCHES.cavalry.flatMap((b) => b.unitIds)),
   ranged: new Set(ALL_MIL_BRANCHES.ranged.flatMap((b) => b.unitIds)),
   infantry: new Set(ALL_MIL_BRANCHES.infantry.flatMap((b) => b.unitIds)),
   siege: new Set(ALL_MIL_BRANCHES.siege.flatMap((b) => b.unitIds)),
 };
-
-/** Tech IDs registered in EARLY_MILITARY_TECH_AGES mapped to their military axis. */
 const AXIS_EARLY_TECH_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
   cavalry: new Set(),
   ranged: new Set([47, 436]),
@@ -289,12 +203,6 @@ const AXIS_EARLY_TECH_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
   siege: new Set([377]),
 };
 
-/**
- * Issue 1804: Filters early-unlock / early-upgrade military civ bonus lines against
- * availabilityAge.ts (EARLY_UNIT_AGES / EARLY_MILITARY_TECH_AGES).
- * An early-unlock advantage for entity E is active at slice `age` iff `earlyAge <= age && age < stdAge`.
- * Permanent bonuses ("从封建/城堡时代开始...") never match EARLY_UNLOCK_BONUS_RE and are always kept.
- */
 export function isEarlyMilitaryBonusActiveAtAge(
   civEn: string,
   axis: MilAxisKey,
@@ -303,28 +211,38 @@ export function isEarlyMilitaryBonusActiveAtAge(
   catalog: Pick<CivEvalContext['core'], 'unitById' | 'techById'>,
 ): boolean {
   if (!EARLY_UNLOCK_BONUS_RE.test(line)) return true;
-  const earlyUnits = Object.hasOwn(EARLY_UNIT_AGES, civEn) ? EARLY_UNIT_AGES[civEn] : undefined;
-  const earlyTechs = Object.hasOwn(EARLY_MILITARY_TECH_AGES, civEn) ? EARLY_MILITARY_TECH_AGES[civEn] : undefined;
-  let hasRelevantEntry = false;
-  if (earlyUnits) {
-    for (const [idStr, earlyAge] of Object.entries(earlyUnits)) {
-      const uid = Number(idStr);
-      if (!AXIS_UNIT_IDS[axis].has(uid)) continue;
-      hasRelevantEntry = true;
-      const stdAge = catalog.unitById[uid]?.age ?? 4;
-      if (earlyAge <= age && age < stdAge) return true;
+  let hasRelevant = false;
+  const checkMap = (rec: Record<string, number> | undefined, ids: ReadonlySet<number>, lookup: Readonly<Record<number, { age: number }>>) => {
+    if (!rec) return false;
+    for (const [idStr, earlyAge] of Object.entries(rec)) {
+      const id = Number(idStr);
+      if (!ids.has(id)) continue;
+      hasRelevant = true;
+      if (earlyAge <= age && age < (lookup[id]?.age ?? 4)) return true;
+    }
+    return false;
+  };
+  if (checkMap(Object.hasOwn(EARLY_UNIT_AGES, civEn) ? EARLY_UNIT_AGES[civEn] : undefined, AXIS_UNIT_IDS[axis], catalog.unitById)) return true;
+  if (checkMap(Object.hasOwn(EARLY_MILITARY_TECH_AGES, civEn) ? EARLY_MILITARY_TECH_AGES[civEn] : undefined, AXIS_EARLY_TECH_IDS[axis], catalog.techById)) return true;
+  return !hasRelevant;
+}
+
+export function collectBranchUniqueTechBonuses(
+  ctx: CivEvalContext,
+  civEn: string,
+  topBranches: readonly { bestUnit: { row: Pick<UnitCivRankRow, 'selTechIds' | 'activeUnmodeledTechIds'> } }[],
+  addBonus: (s: string) => void,
+): void {
+  const seenUt = new Set<number>();
+  for (const b of topBranches) {
+    for (const tid of [...b.bestUnit.row.selTechIds, ...b.bestUnit.row.activeUnmodeledTechIds]) {
+      const t = ctx.core.techById[tid];
+      if (t && t.type === 'UniqueTech' && t.civs.includes(civEn) && !seenUt.has(t.id)) {
+        seenUt.add(t.id);
+        addBonus(`独特科技「${t.zh}」`);
+      }
     }
   }
-  if (earlyTechs) {
-    for (const [idStr, earlyAge] of Object.entries(earlyTechs)) {
-      const tid = Number(idStr);
-      if (!AXIS_EARLY_TECH_IDS[axis].has(tid)) continue;
-      hasRelevantEntry = true;
-      const stdAge = catalog.techById[tid]?.age ?? 4;
-      if (earlyAge <= age && age < stdAge) return true;
-    }
-  }
-  return !hasRelevantEntry;
 }
 
 export function buildMilitaryBonusesAndUnmodeled(
@@ -336,55 +254,35 @@ export function buildMilitaryBonusesAndUnmodeled(
   topBranches: readonly CivBranchEval[],
 ): { bonuses: string[]; unmodeled: string[] } {
   const bonuses: string[] = [];
-  const addBonus = (s: string) => {
-    if (s && !bonuses.includes(s)) bonuses.push(s);
+  const unmodeled: string[] = [];
+  const pushUniq = (arr: string[], s: string) => {
+    if (s && !arr.includes(s)) arr.push(s);
   };
   for (const line of civ.bon) {
-    if (AXIS_BONUS_RE[axis].test(line) && isEarlyMilitaryBonusActiveAtAge(civ.en, axis, line, age, ctx.core) && bonuses.length < 3) addBonus(line);
+    if (AXIS_BONUS_RE[axis].test(line) && isEarlyMilitaryBonusActiveAtAge(civ.en, axis, line, age, ctx.core) && bonuses.length < 3) pushUniq(bonuses, line);
   }
-  const seenUt = new Set<number>();
-  for (const b of topBranches) {
-    for (const tid of [...b.bestUnit.row.selTechIds, ...b.bestUnit.row.activeUnmodeledTechIds]) {
-      const t = ctx.core.techById[tid];
-      if (t && t.type === 'UniqueTech' && t.civs.includes(civ.en) && !seenUt.has(t.id)) {
-        seenUt.add(t.id);
-        addBonus(`独特科技「${t.zh}」`);
-      }
-    }
-  }
-  if (axis === 'siege' && hasSE) addBonus('已拥有攻城技师（射程 +1 / 对建筑伤害 +20%）');
-  if (topBranches.some((b) => b.bestUnit.bloodlinesCompensated)) addBonus('缺血统但文明骑兵生命加成已高于常规满科技线');
+  collectBranchUniqueTechBonuses(ctx, civ.en, topBranches, (s) => pushUniq(bonuses, s));
+  if (axis === 'siege' && hasSE) pushUniq(bonuses, '已拥有攻城技师（射程 +1 / 对建筑伤害 +20%）');
+  if (topBranches.some((b) => b.bestUnit.bloodlinesCompensated)) pushUniq(bonuses, '缺血统但文明骑兵生命加成已高于常规满科技线');
 
-  const unmodeled: string[] = [];
-  const addUnm = (s: string) => {
-    if (s && !unmodeled.includes(s)) unmodeled.push(s);
-  };
   for (const b of topBranches) {
     const ev = b.bestUnit;
-    if (ev.unmodeledPills.length > 0) addUnm(`${ev.unit.zh}：${ev.unmodeledPills.join('、')}`);
-    if (ev.row.relicBonus) addUnm(`${ev.unit.zh}：圣物加攻（每枚 +${ev.row.relicBonus.perRelicAtk}，最高 +${ev.row.relicBonus.maxAtk}）`);
-    if (ev.unit.form) addUnm(`${ev.unit.zh}：具备可切换/二阶段形态「${ev.unit.form.zh}」`);
+    if (ev.unmodeledPills.length > 0) pushUniq(unmodeled, `${ev.unit.zh}：${ev.unmodeledPills.join('、')}`);
+    if (ev.row.relicBonus) pushUniq(unmodeled, `${ev.unit.zh}：圣物加攻（每枚 +${ev.row.relicBonus.perRelicAtk}，最高 +${ev.row.relicBonus.maxAtk}）`);
+    if (ev.unit.form) pushUniq(unmodeled, `${ev.unit.zh}：具备可切换/二阶段形态「${ev.unit.form.zh}」`);
   }
   return { bonuses: bonuses.slice(0, 5), unmodeled: unmodeled.slice(0, 4) };
 }
 
 export function militaryEmptyReason(axis: MilAxisKey, age: EvalAge, status: 'locked' | 'no-free-unit' | 'none'): string {
   if (status === 'locked') {
-    if (axis === 'siege' && age === 2) {
-      return '封建时代未解锁攻城武器厂与攻城兵种；进入城堡时代后方可建造攻城武器厂。';
-    }
-    if (axis === 'cavalry' && age === 2) {
-      return '本文明在封建时代尚未解锁骑兵单位；进入城堡时代后方可训练特色骑乘单位。';
-    }
+    if (axis === 'siege' && age === 2) return '封建时代未解锁攻城武器厂与攻城兵种；进入城堡时代后方可建造攻城武器厂。';
+    if (axis === 'cavalry' && age === 2) return '本文明在封建时代尚未解锁骑兵单位；进入城堡时代后方可训练特色骑乘单位。';
     return '当前时代尚未解锁本维可用支线。';
   }
   if (status === 'no-free-unit') {
-    if (axis === 'siege') {
-      return '当前时代所有攻城单位训练均消耗黄金，后期缺金（无贸易线）态本轴不计分。';
-    }
-    if (axis === 'cavalry') {
-      return '本文明在当前时代无持续训练零黄金的骑兵单位，后期缺金态本轴不计分。';
-    }
+    if (axis === 'siege') return '当前时代所有攻城单位训练均消耗黄金，后期缺金（无贸易线）态本轴不计分。';
+    if (axis === 'cavalry') return '本文明在当前时代无持续训练零黄金的骑兵单位，后期缺金态本轴不计分。';
     return '当前时代无持续训练零黄金的本维战斗单位，后期缺金态本轴不计分。';
   }
   return axis === 'cavalry' ? '本文明无可用骑兵支线' : '本文明无可用本维支线';

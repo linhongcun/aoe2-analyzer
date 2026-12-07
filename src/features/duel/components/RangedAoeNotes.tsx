@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   estimateMixedPassThroughExtraTargets,
   estimateMixedRangedSplashExtraTargets,
@@ -14,15 +14,63 @@ import type { MixedSideView } from '../logic/mixedDuel';
 
 const fmtAcc = (value: number) => String(Number(value.toFixed(1)));
 
-function RangedSplashDamagePhrase({ splash }: { splash: RangedSplashInfo }) {
-  return splash.isFixedTrueDamage ? (
+export function AoeDamagePhrase({ fixed, damage, fmtFixed, fmtPct }: { fixed: boolean; damage: number; fmtFixed: (v: number) => string; fmtPct: (v: number) => string }) {
+  return fixed ? (
     <>
-      固定 <span className="num nw">{formatRangedAoeFixed(splash.damage)} 点</span>无视护甲伤害
+      固定 <span className="num nw">{fmtFixed(damage)} 点</span>无视护甲伤害
     </>
   ) : (
     <>
-      <span className="num nw">{formatRangedAoePercent(splash.damage)}%</span> 比例
+      <span className="num nw">{fmtPct(damage)}%</span> 比例
     </>
+  );
+}
+
+export function AoeZeroTargetsSuffix({ isOneVOne, noun, suggestGroup = false }: { isOneVOne: boolean; noun: string; suggestGroup?: boolean }) {
+  return (
+    <>
+      {isOneVOne ? (
+        <>
+          <span className="num nw">1v1</span> {noun}
+        </>
+      ) : (
+        <>
+          敌方仅 <span className="num nw">1 名</span>目标
+        </>
+      )}
+      （副目标数为{' '}
+      <span className="nw">
+        <span className="num">0</span>），
+      </span>
+      {suggestGroup ? '' : ''}
+    </>
+  );
+}
+
+function AccBoostNote({
+  prefix,
+  boost,
+  kindLabel,
+  dataT,
+  side,
+  rowIndex,
+}: {
+  prefix: string;
+  boost: { techZh: string; from: number; to: number };
+  kindLabel: '溅射' | '穿透';
+  dataT: string;
+  side?: string;
+  rowIndex?: number;
+}) {
+  return (
+    <p className="note" data-t={dataT} data-side={side} data-row={rowIndex}>
+      {prefix}
+      {boost.techZh}另把主目标命中率由 <span className="num nw">{fmtAcc(boost.from)}%</span> 提到{' '}
+      <span className="nw">
+        <span className="num">{fmtAcc(boost.to)}%</span>，
+      </span>
+      已计入主目标期望伤害；这部分不是{kindLabel}收益。
+    </p>
   );
 }
 
@@ -60,6 +108,33 @@ function RangedSplashSourceSpan({ splash, suffix }: { splash: RangedSplashInfo; 
   );
 }
 
+const SplashPhrase = ({ splash }: { splash: RangedSplashInfo }) => (
+  <AoeDamagePhrase fixed={splash.isFixedTrueDamage} damage={splash.damage} fmtFixed={formatRangedAoeFixed} fmtPct={formatRangedAoePercent} />
+);
+
+const RadiusSpan = ({ radius, punct }: { radius: number; punct: string }) => (
+  <span className="nw">
+    <span className="num">{formatRangedAoeRadius(radius)} 格</span>
+    {punct}
+  </span>
+);
+
+function renderDualInactiveNote(
+  head: ReactNode,
+  group: boolean,
+  oneVOneTail: string,
+  singleEnemyTail: string,
+  dataT: string,
+) {
+  return (
+    <p className="note" data-t={dataT}>
+      {head}
+      <AoeZeroTargetsSuffix isOneVOne={!group} noun="仅单一目标" />
+      {!group ? oneVOneTail : singleEnemyTail}
+    </p>
+  );
+}
+
 export function hasMixedRangedAoe(a: MixedSideView, b: MixedSideView): boolean {
   return [...a.rows, ...b.rows].some((row) => Boolean(row.resolved?.rangedSplash || row.resolved?.passThrough));
 }
@@ -77,44 +152,25 @@ export function DuelRangedAoeNotes({ a, b, group = false, na = 1, nb = 1 }: { a:
         const splash = attacker.rangedSplash;
         if (!splash) return null;
         const sideLower = side.toLowerCase();
-        const radiusStr = formatRangedAoeRadius(splash.radius);
-        const accBoost = splash.accBoost;
         return (
           <Fragment key={`splash-${side}`}>
-            {!group ? (
-              <p className="note" data-t={`splash-note-${sideLower}`}>
-                {side} · {attacker.u.zh}具备远程溅射（{splash.sourceCompactLabel}，半径{' '}
-                <span className="nw">
-                  <span className="num">{radiusStr} 格</span>、
-                </span>
-                <RangedSplashDamagePhrase splash={splash} />
-                ）：<span className="num nw">1v1</span> 仅单一目标（副目标数为{' '}
-                <span className="nw">
-                  <span className="num">0</span>），
-                </span>
-                不触发溅射副伤；切至群战或混编可查看范围伤害。
-              </p>
-            ) : enemyCount <= 1 ? (
-              <p className="note" data-t={`splash-note-${sideLower}`}>
-                {side} · {attacker.u.zh}具备远程溅射（{splash.sourceCompactLabel}，半径{' '}
-                <span className="nw">
-                  <span className="num">{radiusStr} 格</span>、
-                </span>
-                <RangedSplashDamagePhrase splash={splash} />
-                ）：敌方仅 <span className="num nw">1 名</span>目标（副目标数为{' '}
-                <span className="nw">
-                  <span className="num">0</span>），
-                </span>
-                本场不触发溅射副伤。
-              </p>
+            {!group || enemyCount <= 1 ? (
+              renderDualInactiveNote(
+                <>
+                  {side} · {attacker.u.zh}具备远程溅射（{splash.sourceCompactLabel}，半径 <RadiusSpan radius={splash.radius} punct="、" />
+                  <SplashPhrase splash={splash} />
+                  ）：
+                </>,
+                group,
+                '不触发溅射副伤；切至群战或混编可查看范围伤害。',
+                '本场不触发溅射副伤。',
+                `splash-note-${sideLower}`,
+              )
             ) : (
               <p className="note" data-t={`splash-note-${sideLower}`}>
                 {side} · {attacker.u.zh}远程溅射（
                 <RangedSplashSourceSpan splash={splash} suffix="）：" />
-                半径{' '}
-                <span className="nw">
-                  <span className="num">{radiusStr} 格</span>，
-                </span>
+                半径 <RadiusSpan radius={splash.radius} punct="，" />
                 {splash.isFixedTrueDamage ? (
                   <>
                     对落点周围的副目标固定造成 <span className="num nw">{formatRangedAoeFixed(splash.damage)} 点</span>无视护甲伤害
@@ -131,15 +187,7 @@ export function DuelRangedAoeNotes({ a, b, group = false, na = 1, nb = 1 }: { a:
                 敌军（各自按护甲结算，分散扣血，不叠加到主目标）。
               </p>
             )}
-            {accBoost && (
-              <p className="note" data-t={`acc-boost-note-${sideLower}`}>
-                {side} · {accBoost.techZh}另把主目标命中率由 <span className="num nw">{fmtAcc(accBoost.from)}%</span> 提到{' '}
-                <span className="nw">
-                  <span className="num">{fmtAcc(accBoost.to)}%</span>，
-                </span>
-                已计入主目标期望伤害；这部分不是溅射收益。
-              </p>
-            )}
+            {splash.accBoost && <AccBoostNote prefix={`${side} · `} boost={splash.accBoost} kindLabel="溅射" dataT={`acc-boost-note-${sideLower}`} />}
           </Fragment>
         );
       })}
@@ -148,33 +196,21 @@ export function DuelRangedAoeNotes({ a, b, group = false, na = 1, nb = 1 }: { a:
         if (!pt) return null;
         const sideLower = side.toLowerCase();
         const pctStr = formatRangedAoePercent(pt.ratio);
-        const accBoost = pt.accBoost;
         return (
           <Fragment key={`pass-${side}`}>
-            {!group ? (
-              <p className="note" data-t={`pass-note-${sideLower}`}>
-                {side} · {attacker.u.zh}具备直线穿透（{pt.sourceLabel}，副伤{' '}
-                <span className="nw">
-                  <span className="num">{pctStr}%</span>）：
-                </span>
-                <span className="num nw">1v1</span> 仅单一目标（副目标数为{' '}
-                <span className="nw">
-                  <span className="num">0</span>），
-                </span>
-                不触发穿透副伤；切至群战或混编可查看范围伤害。
-              </p>
-            ) : enemyCount <= 1 ? (
-              <p className="note" data-t={`pass-note-${sideLower}`}>
-                {side} · {attacker.u.zh}具备直线穿透（{pt.sourceLabel}，副伤{' '}
-                <span className="nw">
-                  <span className="num">{pctStr}%</span>）：
-                </span>
-                敌方仅 <span className="num nw">1 名</span>目标（副目标数为{' '}
-                <span className="nw">
-                  <span className="num">0</span>），
-                </span>
-                本场不触发穿透副伤。
-              </p>
+            {!group || enemyCount <= 1 ? (
+              renderDualInactiveNote(
+                <>
+                  {side} · {attacker.u.zh}具备直线穿透（{pt.sourceLabel}，副伤{' '}
+                  <span className="nw">
+                    <span className="num">{pctStr}%</span>）：
+                  </span>
+                </>,
+                group,
+                '不触发穿透副伤；切至群战或混编可查看范围伤害。',
+                '本场不触发穿透副伤。',
+                `pass-note-${sideLower}`,
+              )
             ) : (
               <p className="note" data-t={`pass-note-${sideLower}`}>
                 {side} · {attacker.u.zh}直线穿透（{pt.sourceLabel}）：投射物穿过主目标后继续伤及身后同一直线上的敌军，副伤按{' '}
@@ -183,15 +219,7 @@ export function DuelRangedAoeNotes({ a, b, group = false, na = 1, nb = 1 }: { a:
                 （各自按护甲结算，分散扣血，不叠加到主目标）。
               </p>
             )}
-            {accBoost && (
-              <p className="note" data-t={`acc-boost-note-${sideLower}`}>
-                {side} · {accBoost.techZh}另把主目标命中率由 <span className="num nw">{fmtAcc(accBoost.from)}%</span> 提到{' '}
-                <span className="nw">
-                  <span className="num">{fmtAcc(accBoost.to)}%</span>，
-                </span>
-                已计入主目标期望伤害；这部分不是穿透收益。
-              </p>
-            )}
+            {pt.accBoost && <AccBoostNote prefix={`${side} · `} boost={pt.accBoost} kindLabel="穿透" dataT={`acc-boost-note-${sideLower}`} />}
           </Fragment>
         );
       })}
@@ -216,11 +244,10 @@ export function MixedRangedAoeNotes({ a, b, aTotal, bTotal }: { a: MixedSideView
 
         return atkView.rows.map((row, rowIndex) => {
           const resolved = row.resolved;
-          if (!resolved) return null;
+          const splash = resolved?.rangedSplash;
+          const pt = resolved?.passThrough;
+          if (!resolved || (!splash && !pt)) return null;
           const rowLabel = `${prefix}${rowIndex + 1} ${resolved.u.zh}`;
-          const splash = resolved.rangedSplash;
-          const pt = resolved.passThrough;
-          if (!splash && !pt) return null;
           return (
             <Fragment key={`mix-raoe-${side}-${rowIndex}`}>
               {splash && (
@@ -228,47 +255,32 @@ export function MixedRangedAoeNotes({ a, b, aTotal, bTotal }: { a: MixedSideView
                   <p className="note" data-t="mixed-splash-note" data-side={side} data-row={rowIndex}>
                     {enemyTotal <= 1 ? (
                       <>
-                        远程溅射：{rowLabel}（{splash.sourceCompactLabel}，半径{' '}
-                        <span className="nw">
-                          <span className="num">{formatRangedAoeRadius(splash.radius)} 格</span>、
-                        </span>
-                        <RangedSplashDamagePhrase splash={splash} />
-                        ）；敌方仅 <span className="num nw">1 名</span>目标（副目标数为{' '}
-                        <span className="nw">
-                          <span className="num">0</span>），
-                        </span>
+                        远程溅射：{rowLabel}（{splash.sourceCompactLabel}，半径 <RadiusSpan radius={splash.radius} punct="、" />
+                        <SplashPhrase splash={splash} />
+                        ）；
+                        <AoeZeroTargetsSuffix isOneVOne={false} noun="" />
                         本场不触发溅射副伤。
-                      </>
-                    ) : splash.isFixedTrueDamage ? (
-                      <>
-                        远程溅射：{rowLabel}（{splash.sourceCompactLabel}），半径{' '}
-                        <span className="nw">
-                          <span className="num">{formatRangedAoeRadius(splash.radius)} 格</span>、
-                        </span>
-                        对副目标固定造成 <span className="num nw">{formatRangedAoeFixed(splash.damage)} 点</span>无视护甲伤害，单发估计波及最多{' '}
-                        <span className="num nw">{estimateMixedRangedSplashExtraTargets(splash.radius, enemyRows, enemyTotal)} 名</span>
-                        敌军；同排优先分散扣血（不叠砸排头），同排不足时仅顺延至半径内后排。
                       </>
                     ) : (
                       <>
-                        远程溅射：{rowLabel}（{splash.sourceCompactLabel}），半径{' '}
-                        <span className="nw">
-                          <span className="num">{formatRangedAoeRadius(splash.radius)} 格</span>、
-                        </span>
-                        按 <span className="num nw">{formatRangedAoePercent(splash.damage)}%</span> 比例伤及副目标，单发估计波及最多{' '}
-                        <span className="num nw">{estimateMixedRangedSplashExtraTargets(splash.radius, enemyRows, enemyTotal)} 名</span>
-                        敌军；同排优先分散扣血（不叠砸排头），同排不足时仅顺延至半径内后排，各副目标按自身护甲独立结算。
+                        远程溅射：{rowLabel}（{splash.sourceCompactLabel}），半径 <RadiusSpan radius={splash.radius} punct="、" />
+                        {splash.isFixedTrueDamage ? (
+                          <>
+                            对副目标固定造成 <span className="num nw">{formatRangedAoeFixed(splash.damage)} 点</span>无视护甲伤害
+                          </>
+                        ) : (
+                          <>
+                            按 <span className="num nw">{formatRangedAoePercent(splash.damage)}%</span> 比例伤及副目标
+                          </>
+                        )}
+                        ，单发估计波及最多 <span className="num nw">{estimateMixedRangedSplashExtraTargets(splash.radius, enemyRows, enemyTotal)} 名</span>
+                        敌军；同排优先分散扣血（不叠砸排头），同排不足时仅顺延至半径内后排
+                        {splash.isFixedTrueDamage ? '。' : '，各副目标按自身护甲独立结算。'}
                       </>
                     )}
                   </p>
                   {splash.accBoost && (
-                    <p className="note" data-t="mixed-acc-boost-note" data-side={side} data-row={rowIndex}>
-                      {rowLabel}：{splash.accBoost.techZh}另把主目标命中率由 <span className="num nw">{fmtAcc(splash.accBoost.from)}%</span> 提到{' '}
-                      <span className="nw">
-                        <span className="num">{fmtAcc(splash.accBoost.to)}%</span>，
-                      </span>
-                      已计入主目标期望伤害；这部分不是溅射收益。
-                    </p>
+                    <AccBoostNote prefix={`${rowLabel}：`} boost={splash.accBoost} kindLabel="溅射" dataT="mixed-acc-boost-note" side={side} rowIndex={rowIndex} />
                   )}
                 </>
               )}
@@ -281,29 +293,19 @@ export function MixedRangedAoeNotes({ a, b, aTotal, bTotal }: { a: MixedSideView
                         <span className="nw">
                           <span className="num">{formatRangedAoePercent(pt.ratio)}%</span>）；
                         </span>
-                        敌方仅 <span className="num nw">1 名</span>目标（副目标数为{' '}
-                        <span className="nw">
-                          <span className="num">0</span>），
-                        </span>
+                        <AoeZeroTargetsSuffix isOneVOne={false} noun="" />
                         本场不触发穿透副伤。
                       </>
                     ) : (
                       <>
                         直线穿透：{rowLabel}（{pt.sourceLabel}），副伤按 <span className="num nw">{formatRangedAoePercent(pt.ratio)}%</span> 结算（
-                        {pt.ratioOriginLong}），单发估计贯穿最多{' '}
-                        <span className="num nw">{estimateMixedPassThroughExtraTargets(enemyRows, enemyTotal)} 名</span>
+                        {pt.ratioOriginLong}），单发估计贯穿最多 <span className="num nw">{estimateMixedPassThroughExtraTargets(enemyRows, enemyTotal)} 名</span>
                         身后敌军；前排未清空时也会沿射击方向穿入紧邻后排，各排按自身护甲独立结算。
                       </>
                     )}
                   </p>
                   {pt.accBoost && (
-                    <p className="note" data-t="mixed-acc-boost-note" data-side={side} data-row={rowIndex}>
-                      {rowLabel}：{pt.accBoost.techZh}另把主目标命中率由 <span className="num nw">{fmtAcc(pt.accBoost.from)}%</span> 提到{' '}
-                      <span className="nw">
-                        <span className="num">{fmtAcc(pt.accBoost.to)}%</span>，
-                      </span>
-                      已计入主目标期望伤害；这部分不是穿透收益。
-                    </p>
+                    <AccBoostNote prefix={`${rowLabel}：`} boost={pt.accBoost} kindLabel="穿透" dataT="mixed-acc-boost-note" side={side} rowIndex={rowIndex} />
                   )}
                 </>
               )}

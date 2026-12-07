@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pins from '../../data/sources/data_sources.json';
 import { ASSET_SOURCE_PINS, DATA_PATCH, DATA_SOURCES, DATA_UPDATED, SOURCE_PINS, sourceCommitUrl, sourcePatchNoteUrl } from '../../src/data/sources';
-import { TEACHING_COMPATIBILITY_188329 } from '../../src/data/teachingCompatibility188329';
 import { CIV_MECHANISMS } from '../../src/domain/buildSimMechanisms';
 
 describe('#801 来源 pin 访问器', () => {
@@ -21,10 +20,5 @@ describe('#801 来源 pin 访问器', () => {
       expect(typeof model.source.patch, civ).toBe('number');
       if (model.source.status === 'evidence-pinned') expect(model.source.evidence, civ).toBeTruthy();
     }
-  });
-
-  it('冻结的教学 review pin 仍与当前 DAT 一致', () => {
-    expect(TEACHING_COMPATIBILITY_188329.sources.dat.commit).toBe(SOURCE_PINS.dat.commit);
-    expect(TEACHING_COMPATIBILITY_188329.sources.dat.sha256).toBe(SOURCE_PINS.dat.sha256);
   });
 });

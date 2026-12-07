@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { LandAxisKey, NavalAxisKey } from '../../../domain/civEvaluationTypes';
 import { LAND_AXES, NAVAL_AXES } from '../../../domain/civEvaluationTypes';
+import { sliceTopWithTies, type RankedRow } from '../../../domain/dashboardRank';
 import { AgePicker, type AgePickerOption } from '../../../shared/ui/AgePicker';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -12,6 +13,12 @@ export function readDashboardFocusSection(state: unknown): string | null {
   const value = (state as { focusSection?: unknown }).focusSection;
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
+
+export function scrollToDashboardSection(id: string): void {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+export const deltaToneClass = (delta10: number): string => (delta10 > 0 ? 'win-delta-good' : delta10 < 0 ? 'win-delta-bad' : 'win-delta-flat');
 
 export function DashboardSliceSkeleton({ label }: { label: string }) {
   return (
@@ -230,4 +237,36 @@ export function navalAxisZh(key: NavalAxisKey): string {
 
 export function DashboardListNote({ children }: { children: ReactNode }) {
   return <p className="dash-list-note ds-muted-xs">{children}</p>;
+}
+
+export function DashboardMiniRankingCard<T extends { en: string }>({
+  title, caption, ranked, expanded, onToggle, scopeLabel, compareHref, renderMetrics, renderExtraBadges, headerExtra, className = '',
+}: {
+  title: string; caption: ReactNode; ranked: readonly RankedRow<T>[]; expanded: boolean; onToggle: () => void;
+  scopeLabel: string; compareHref: (en: string) => string; renderMetrics: (row: T) => ReactNode;
+  renderExtraBadges?: (row: T) => ReactNode; headerExtra?: ReactNode; className?: string;
+}) {
+  const shown = expanded ? ranked : sliceTopWithTies(ranked);
+  const narrowCapCount = expanded ? shown.length : sliceTopWithTies(ranked, 5).length;
+  return (
+    <article className={`dash-subcard ${className ? `${className} ` : ''}ds-card`}>
+      <header className="dash-subcard-head ds-row-between"><h3>{title}</h3><span className="dash-count-pill num nw">{ranked.length} 国</span></header>
+      {headerExtra}
+      <p className="dash-subcard-caption ds-muted-xs">{caption}</p>
+      <ol className="dash-mini-ranking ds-grid-sm ds-list-reset">
+        {shown.map(({ rank, tied, item: row }, index) => (
+          <li key={row.en} className={!expanded && index >= narrowCapCount ? 'dash-row-wide-only' : undefined}>
+            <div className="dash-mini-main ds-row-wrap">
+              <DashboardRankBadge rank={rank} tied={tied} />
+              <DashboardCivLink en={row.en} />
+              {renderExtraBadges?.(row)}
+              <DashboardRowCompare en={row.en} href={compareHref(row.en)} scopeLabel={scopeLabel} />
+              <div className="dash-mini-metrics ds-text2-xs">{renderMetrics(row)}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <DashboardExpandButton expanded={expanded} total={ranked.length} onToggle={onToggle} />
+    </article>
+  );
 }

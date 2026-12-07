@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { moveRovingFocus } from '../../shared/ui/focusTrap';
 import { Icon } from '../../shared/ui/Icon';
 import type { ThemePreference } from '../theme/theme';
 
@@ -23,22 +24,20 @@ export function ThemeMenu({ preference, onSelect }: { preference: ThemePreferenc
   const current = THEME_OPTIONS.find((option) => option.value === preference)!;
   useEffect(() => {
     if (!open) return;
-    const close = () => {
-      setOpen(false);
-      trigger.current?.focus();
-    };
     const pointer = (event: PointerEvent) => {
       if (!wrap.current?.contains(event.target as Node)) {
         setOpen(false);
         const target = event.target instanceof Element ? event.target : null;
-        const interactive = target?.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex], [contenteditable="true"]');
-        if (!interactive) returnFocusAfterClose(trigger.current);
+        if (!target?.closest('a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex], [contenteditable="true"]')) {
+          returnFocusAfterClose(trigger.current);
+        }
       }
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        close();
+        setOpen(false);
+        trigger.current?.focus();
       }
     };
     panel.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
@@ -49,18 +48,8 @@ export function ThemeMenu({ preference, onSelect }: { preference: ThemePreferenc
       document.removeEventListener('keydown', key);
     };
   }, [open]);
-  const move = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = [...(panel.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    let next: number;
-    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
-    else if (event.key === 'ArrowUp') next = (index + items.length - 1) % items.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = items.length - 1;
-    else return;
-    event.preventDefault();
-    items[next]?.focus();
-  };
+  const move = (event: ReactKeyboardEvent<HTMLDivElement>) =>
+    moveRovingFocus(event, [...(panel.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]);
   return (
     <div className="theme-control" ref={wrap}>
       <button ref={trigger} type="button" className="iconbtn" aria-label="外观" aria-haspopup="menu" aria-expanded={open} aria-controls="theme-menu" onClick={() => setOpen((value) => !value)}>
@@ -81,18 +70,8 @@ export function ThemeMenu({ preference, onSelect }: { preference: ThemePreferenc
 
 export function MobileTheme({ preference, onSelect }: { preference: ThemePreference; onSelect: (value: ThemePreference) => void }) {
   const move = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const options = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-    const index = options.indexOf(document.activeElement as HTMLButtonElement);
-    let next: number;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % options.length;
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index + options.length - 1) % options.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = options.length - 1;
-    else return;
-    event.preventDefault();
-    const option = THEME_OPTIONS[next];
-    if (option) onSelect(option.value);
-    options[next]?.focus();
+    const next = moveRovingFocus(event, [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')], true);
+    if (next >= 0 && THEME_OPTIONS[next]) onSelect(THEME_OPTIONS[next].value);
   };
   return (
     <section className="drawer-appearance">

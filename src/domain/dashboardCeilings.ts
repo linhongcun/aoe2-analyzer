@@ -1,7 +1,8 @@
 /** issue 1795：破阈值天花板与早一时代解锁视图的确定性纯领域聚合。 */
 import { civByEn } from '../data';
-import { buildBuildingRankSimHref, type BuildingCivRankResult, type BuildingCivRankRow } from './buildingCivRank';
+import { buildBuildingRankSimHref, type BuildingCivRankResult } from './buildingCivRank';
 import { BUILDING_RANK_COL_META_BY_KEY, quantizeBuildingRankMetric, type BuildingRankMetricCol } from './buildingCivRankMeta';
+import { RANK_EPS } from './civRankShared';
 import {
   buildCeilingsDuelHref,
   buildingLineRootAndTier,
@@ -18,14 +19,13 @@ import {
   type CeilingsPool,
   type CeilingsUnitSideRow,
 } from './dashboardCeilingsPool';
-import { RANK_EPS } from './civRankShared';
+import { buildCivRankSimHref, quantizeRankMetric, type UnitCivRankResult } from './unitCivRank';
+import { RANK_COL_META_BY_KEY, type RankMetricCol } from './unitCivRankMeta';
 
 export { getCeilingsPool } from './dashboardCeilingsPool';
 export type { CeilingsAge, CeilingsPool } from './dashboardCeilingsPool';
 export { computeEarlyUnlocks, strictUniqueMode } from './dashboardCeilingsEarly';
 export type { EarlyKind, EarlyUnlockItem } from './dashboardCeilingsEarly';
-import { buildCivRankSimHref, quantizeRankMetric, type UnitCivRankResult, type UnitCivRankRow } from './unitCivRank';
-import { RANK_COL_META_BY_KEY, type RankMetricCol } from './unitCivRankMeta';
 
 export type RangeCategory = 'land' | 'naval' | 'building';
 export type RangeCategoryFilter = RangeCategory | 'all';
@@ -142,16 +142,39 @@ const leaderZhs = (leaders: readonly string[]) => leaders.map(zhOf);
 const sortLeaders = (civs: readonly string[]) => [...civs].sort((a, b) => a.localeCompare(b));
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-function requiredUnitRow(res: UnitCivRankResult, civ: string): UnitCivRankRow {
-  const row = res.rows.find((r) => r.civ === civ);
-  if (!row) throw new Error(`单位 ${res.unitId} 缺少文明 ${civ} 的满科行`);
+function requiredRow<T extends { civ: string }>(rows: readonly T[], label: string, civ: string): T {
+  const row = rows.find((r) => r.civ === civ);
+  if (!row) throw new Error(`${label} 缺少文明 ${civ} 的满科行`);
   return row;
 }
 
-function requiredBuildingRow(res: BuildingCivRankResult, civ: string): BuildingCivRankRow {
-  const row = res.rows.find((r) => r.civ === civ);
-  if (!row) throw new Error(`建筑 ${res.buildingId} 缺少文明 ${civ} 的满科行`);
-  return row;
+function evalRangeScarce<T extends { civ: string; rng: number | null }>(rows: readonly T[], quantize: (v: number) => number, baseRaw: number) {
+  const valid = rows.filter((row) => row.rng !== null);
+  if (valid.length < 2) return null;
+  const vals = valid.map((row) => quantize(row.rng!));
+  const maxRng = Math.max(...vals);
+  if (!(maxRng > 1)) return null;
+  const mode = computeModeMinTie(vals);
+  if (!mode || !(maxRng > mode.mode + RANK_EPS)) return null;
+  const leaderRows = valid.filter((row) => Math.abs(quantize(row.rng!) - maxRng) <= RANK_EPS);
+  const scarce = leaderRows.length < valid.length / 2 || (valid.length === 2 && leaderRows.length === 1);
+  if (!scarce || leaderRows.length > CEILINGS_MAX_LEADERS) return null;
+  const leaders = sortLeaders(leaderRows.map((row) => row.civ));
+  const baseRng = quantize(baseRaw);
+  return {
+    valid,
+    maxRng,
+    modeRng: mode.mode,
+    tiedModes: mode.tiedModes,
+    baseRng,
+    diffMode: round2(maxRng - mode.mode),
+    diffBase: round2(maxRng - baseRng),
+    leaders,
+    leaderZhs: leaderZhs(leaders),
+    totalCivs: valid.length,
+    primaryCiv: leaders[0]!,
+    primaryCivZh: zhOf(leaders[0]!),
+  };
 }
 
 function sortRangeItems(items: RangeBreakerItem[]): RangeBreakerItem[] {
@@ -169,25 +192,12 @@ function sortRangeItems(items: RangeBreakerItem[]): RangeBreakerItem[] {
 export function computeRangeBreakers(pool: CeilingsPool, age: CeilingsAge): RangeBreakersResult {
   const raw: RangeBreakerItem[] = [];
   for (const [id, res] of getCeilingsUnitRanks(pool, age)) {
-    if (!res.applicableCols.includes('rng')) continue;
-    const u = pool.core.unitById[id];
-    if (!u) continue;
-    const valid = res.rows.filter((row) => row.rng !== null);
-    if (valid.length < 2) continue;
-    const vals = valid.map((row) => quantizeRankMetric('rng', row.rng!));
-    const maxRng = Math.max(...vals);
-    if (!(maxRng > 1)) continue;
-    const mode = computeModeMinTie(vals);
-    if (!mode || !(maxRng > mode.mode + RANK_EPS)) continue;
-    const leaderRows = valid.filter((row) => Math.abs(quantizeRankMetric('rng', row.rng!) - maxRng) <= RANK_EPS);
-    const scarce = leaderRows.length < valid.length / 2 || (valid.length === 2 && leaderRows.length === 1);
-    if (!scarce || leaderRows.length > CEILINGS_MAX_LEADERS) continue;
-    const leaders = sortLeaders(leaderRows.map((row) => row.civ));
-    const primaryCiv = leaders[0]!;
-    const primaryRow = requiredUnitRow(res, primaryCiv);
-    const opponent = res.canDuel ? pickMetricOpponent(valid, 'rng', new Set(leaders)) : null;
+    const u = res.applicableCols.includes('rng') ? pool.core.unitById[id] : undefined;
+    const stats = u ? evalRangeScarce(res.rows, (v) => quantizeRankMetric('rng', v), u.rng) : null;
+    if (!u || !stats) continue;
+    const primaryRow = requiredRow(res.rows, `单位 ${id}`, stats.primaryCiv);
+    const opponent = res.canDuel ? pickMetricOpponent(stats.valid, 'rng', new Set(stats.leaders)) : null;
     const line = unitLineRootAndTier(u, pool.core);
-    const baseRng = quantizeRankMetric('rng', u.rng);
     raw.push({
       key: `u:${id}`,
       age,
@@ -198,19 +208,19 @@ export function computeRangeBreakers(pool: CeilingsPool, age: CeilingsAge): Rang
       pic: u.pic,
       rootKey: `u:${line.rootId}`,
       tier: line.tier,
-      maxRng,
-      modeRng: mode.mode,
-      tiedModes: mode.tiedModes,
-      baseRng,
-      diffMode: round2(maxRng - mode.mode),
-      diffBase: round2(maxRng - baseRng),
-      leaders,
-      leaderZhs: leaderZhs(leaders),
-      totalCivs: valid.length,
+      maxRng: stats.maxRng,
+      modeRng: stats.modeRng,
+      tiedModes: stats.tiedModes,
+      baseRng: stats.baseRng,
+      diffMode: stats.diffMode,
+      diffBase: stats.diffBase,
+      leaders: stats.leaders,
+      leaderZhs: stats.leaderZhs,
+      totalCivs: stats.totalCivs,
       isMonkConversionRange: id === 125,
       canDuel: res.canDuel,
-      primaryCiv,
-      primaryCivZh: zhOf(primaryCiv),
+      primaryCiv: stats.primaryCiv,
+      primaryCivZh: stats.primaryCivZh,
       opponentCiv: opponent?.civ ?? null,
       opponentCivZh: opponent?.civZh ?? null,
       simHref: buildCivRankSimHref(id, primaryRow, age),
@@ -221,22 +231,10 @@ export function computeRangeBreakers(pool: CeilingsPool, age: CeilingsAge): Rang
 
   for (const [id, res] of getCeilingsDefensiveBuildingRanks(pool, age)) {
     const b = pool.core.buildingById[id];
-    if (!b) continue;
-    const valid = res.rows.filter((row) => row.rng !== null);
-    if (valid.length < 2) continue;
-    const vals = valid.map((row) => quantizeBuildingRankMetric('rng', row.rng!));
-    const maxRng = Math.max(...vals);
-    if (!(maxRng > 1)) continue;
-    const mode = computeModeMinTie(vals);
-    if (!mode || !(maxRng > mode.mode + RANK_EPS)) continue;
-    const leaderRows = valid.filter((row) => Math.abs(quantizeBuildingRankMetric('rng', row.rng!) - maxRng) <= RANK_EPS);
-    const scarce = leaderRows.length < valid.length / 2 || (valid.length === 2 && leaderRows.length === 1);
-    if (!scarce || leaderRows.length > CEILINGS_MAX_LEADERS) continue;
-    const leaders = sortLeaders(leaderRows.map((row) => row.civ));
-    const primaryCiv = leaders[0]!;
-    const primaryRow = requiredBuildingRow(res, primaryCiv);
+    const stats = b ? evalRangeScarce(res.rows, (v) => quantizeBuildingRankMetric('rng', v), b.rng) : null;
+    if (!b || !stats) continue;
+    const primaryRow = requiredRow(res.rows, `建筑 ${id}`, stats.primaryCiv);
     const line = buildingLineRootAndTier(b);
-    const baseRng = quantizeBuildingRankMetric('rng', b.rng);
     raw.push({
       key: `b:${id}`,
       age,
@@ -247,19 +245,19 @@ export function computeRangeBreakers(pool: CeilingsPool, age: CeilingsAge): Rang
       pic: b.pic,
       rootKey: `b:${line.rootId}`,
       tier: line.tier,
-      maxRng,
-      modeRng: mode.mode,
-      tiedModes: mode.tiedModes,
-      baseRng,
-      diffMode: round2(maxRng - mode.mode),
-      diffBase: round2(maxRng - baseRng),
-      leaders,
-      leaderZhs: leaderZhs(leaders),
-      totalCivs: valid.length,
+      maxRng: stats.maxRng,
+      modeRng: stats.modeRng,
+      tiedModes: stats.tiedModes,
+      baseRng: stats.baseRng,
+      diffMode: stats.diffMode,
+      diffBase: stats.diffBase,
+      leaders: stats.leaders,
+      leaderZhs: stats.leaderZhs,
+      totalCivs: stats.totalCivs,
       isMonkConversionRange: false,
       canDuel: false,
-      primaryCiv,
-      primaryCivZh: zhOf(primaryCiv),
+      primaryCiv: stats.primaryCiv,
+      primaryCivZh: stats.primaryCivZh,
       opponentCiv: null,
       opponentCivZh: null,
       simHref: buildBuildingRankSimHref(id, primaryRow, age),
@@ -274,11 +272,10 @@ export function computeRangeBreakers(pool: CeilingsPool, age: CeilingsAge): Rang
     list.push(item);
     byRoot.set(item.rootKey, list);
   }
-  const folded: RangeBreakerItem[] = [];
-  for (const list of byRoot.values()) {
+  const folded = [...byRoot.values()].map((list) => {
     list.sort((a, b) => b.tier - a.tier || b.maxRng - a.maxRng || a.id - b.id);
-    folded.push(list[0]!);
-  }
+    return list[0]!;
+  });
   return { age, unfolded: sortRangeItems(raw), folded: sortRangeItems(folded) };
 }
 
@@ -288,17 +285,11 @@ export function getCachedRangeCount(pool: CeilingsPool, age: CeilingsAge): numbe
   return computeRangeBreakers(pool, age).folded.length;
 }
 
-function unitDominanceActions(
-  id: number,
-  age: number,
-  res: UnitCivRankResult,
-  col: RankMetricCol,
-  leaders: readonly string[],
-): Pick<DominanceItem, 'primaryCiv' | 'primaryCivZh' | 'opponentCiv' | 'opponentCivZh' | 'simHref' | 'duelHref' | 'unitSides' | 'opponentUnitSide'> {
+function unitDominanceActions(id: number, age: number, res: UnitCivRankResult, col: RankMetricCol, leaders: readonly string[]) {
   const primaryCiv = leaders[0]!;
-  const primary = requiredUnitRow(res, primaryCiv);
+  const primary = requiredRow(res.rows, `单位 ${id}`, primaryCiv);
   const opponent = res.canDuel ? pickMetricOpponent(res.rows, col, new Set(leaders)) : null;
-  const sides = Object.fromEntries(leaders.map((civ) => [civ, unitSideRow(requiredUnitRow(res, civ))]));
+  const unitSides = Object.fromEntries(leaders.map((civ) => [civ, unitSideRow(requiredRow(res.rows, `单位 ${id}`, civ))]));
   return {
     primaryCiv,
     primaryCivZh: zhOf(primaryCiv),
@@ -306,56 +297,63 @@ function unitDominanceActions(
     opponentCivZh: opponent?.civZh ?? null,
     simHref: buildCivRankSimHref(id, primary, age),
     duelHref: opponent ? buildCeilingsDuelHref(id, unitSideRow(primary), unitSideRow(opponent), age) : null,
-    unitSides: sides,
+    unitSides,
     ...(opponent ? { opponentUnitSide: unitSideRow(opponent) } : {}),
   };
 }
 
-function buildingDominanceActions(
-  id: number,
-  age: number,
-  res: BuildingCivRankResult,
-  leaders: readonly string[],
-): Pick<DominanceItem, 'primaryCiv' | 'primaryCivZh' | 'simHref' | 'buildingSides'> {
+function buildingDominanceActions(id: number, age: number, res: BuildingCivRankResult, leaders: readonly string[]) {
   const primaryCiv = leaders[0]!;
-  const primary = requiredBuildingRow(res, primaryCiv);
-  const sides = Object.fromEntries(
-    leaders.map((civ) => {
-      const row = requiredBuildingRow(res, civ);
-      return [civ, { civ, simTechIds: [...row.simTechIds] }];
-    }),
-  );
-  return { primaryCiv, primaryCivZh: zhOf(primaryCiv), simHref: buildBuildingRankSimHref(id, primary, age), buildingSides: sides };
+  const primary = requiredRow(res.rows, `建筑 ${id}`, primaryCiv);
+  const buildingSides = Object.fromEntries(leaders.map((civ) => [civ, { civ, simTechIds: [...requiredRow(res.rows, `建筑 ${id}`, civ).simTechIds] }]));
+  return {
+    primaryCiv,
+    primaryCivZh: zhOf(primaryCiv),
+    opponentCiv: null,
+    opponentCivZh: null,
+    simHref: buildBuildingRankSimHref(id, primary, age),
+    duelHref: null,
+    buildingSides,
+  };
 }
 
 /** 区块二：直接复用详情满科冠军引擎并叠加看板稀缺上限。 */
 export function computeDominance(pool: CeilingsPool, age: CeilingsAge, includeOtherBuildings = false): DominanceDataset {
   const items: DominanceItem[] = [];
   const filteredLargeTies: DominanceLargeTie[] = [];
-  for (const [id, res] of getCeilingsUnitRanks(pool, age)) {
-    const u = pool.core.unitById[id];
-    if (!u) continue;
-    const line = unitLineRootAndTier(u, pool.core);
-    const root = pool.core.unitById[line.rootId];
-    for (const ch of res.champions) {
-      const leaders = sortLeaders(ch.civs.map((civ) => civ.civ));
-      const totalCivs = res.rows.filter((row) => row[ch.col] !== null).length;
+  const pushEntity = <C extends DominanceMetricCol>(
+    entityKind: 'unit' | 'building',
+    category: DominanceCategory,
+    id: number,
+    entity: { zh: string; pic: number | string },
+    line: { rootId: number; tier: number },
+    rootZh: string,
+    champions: readonly { col: C; label: string; value: number; formattedValue: string; civs: readonly { civ: string }[] }[],
+    countTotal: (col: C) => number,
+    metaOf: (col: C) => { shortLabel: string; unitLabel?: string },
+    canDuel: boolean,
+    actions: (col: C, leaders: readonly string[]) => Pick<DominanceItem, 'primaryCiv' | 'primaryCivZh' | 'opponentCiv' | 'opponentCivZh' | 'simHref' | 'duelHref' | 'unitSides' | 'opponentUnitSide' | 'buildingSides'>,
+  ) => {
+    const prefix = entityKind === 'unit' ? 'u' : 'b';
+    for (const ch of champions) {
+      const leaders = sortLeaders(ch.civs.map((c) => c.civ));
+      const totalCivs = countTotal(ch.col);
       if (leaders.length > CEILINGS_MAX_LEADERS) {
-        filteredLargeTies.push({ entityKind: 'unit', id, zh: u.zh, col: ch.col, leaders: leaders.length, totalCivs });
+        filteredLargeTies.push({ entityKind, id, zh: entity.zh, col: ch.col, leaders: leaders.length, totalCivs });
         continue;
       }
-      const meta = RANK_COL_META_BY_KEY[ch.col];
+      const meta = metaOf(ch.col);
       items.push({
-        key: `u:${id}:${ch.col}`,
+        key: `${prefix}:${id}:${ch.col}`,
         age,
-        category: u.b === 45 ? 'naval' : 'land',
-        entityKind: 'unit',
+        category,
+        entityKind,
         id,
-        zh: u.zh,
-        pic: u.pic,
-        rootKey: `u:${line.rootId}`,
+        zh: entity.zh,
+        pic: entity.pic,
+        rootKey: `${prefix}:${line.rootId}`,
         rootId: line.rootId,
-        rootZh: root?.zh ?? u.zh,
+        rootZh,
         tier: line.tier,
         col: ch.col,
         colLabel: ch.label,
@@ -366,56 +364,50 @@ export function computeDominance(pool: CeilingsPool, age: CeilingsAge, includeOt
         leaders,
         leaderZhs: leaderZhs(leaders),
         totalCivs,
-        canDuel: res.canDuel,
-        detailHref: `/unit/${id}`,
-        ...unitDominanceActions(id, age, res, ch.col, leaders),
+        canDuel,
+        detailHref: `/${entityKind}/${id}`,
+        ...actions(ch.col, leaders),
       });
     }
+  };
+
+  for (const [id, res] of getCeilingsUnitRanks(pool, age)) {
+    const u = pool.core.unitById[id];
+    if (!u) continue;
+    const line = unitLineRootAndTier(u, pool.core);
+    pushEntity(
+      'unit',
+      u.b === 45 ? 'naval' : 'land',
+      id,
+      u,
+      line,
+      pool.core.unitById[line.rootId]?.zh ?? u.zh,
+      res.champions,
+      (col) => res.rows.filter((r) => r[col] !== null).length,
+      (col) => RANK_COL_META_BY_KEY[col],
+      res.canDuel,
+      (col, leaders) => unitDominanceActions(id, age, res, col, leaders),
+    );
   }
 
   for (const [id, res] of getCeilingsBuildingRanks(pool, age, includeOtherBuildings)) {
     const b = pool.core.buildingById[id];
     if (!b) continue;
     const line = buildingLineRootAndTier(b);
-    const root = pool.core.buildingById[line.rootId];
-    for (const ch of res.champions) {
-      if (ch.col === 'baseProj' || ch.col === 'maxProj') continue;
-      const leaders = sortLeaders(ch.civs.map((civ) => civ.civ));
-      const totalCivs = res.rows.filter((row) => row[ch.col] !== null).length;
-      if (leaders.length > CEILINGS_MAX_LEADERS) {
-        filteredLargeTies.push({ entityKind: 'building', id, zh: b.zh, col: ch.col, leaders: leaders.length, totalCivs });
-        continue;
-      }
-      const meta = BUILDING_RANK_COL_META_BY_KEY[ch.col];
-      items.push({
-        key: `b:${id}:${ch.col}`,
-        age,
-        category: 'building',
-        entityKind: 'building',
-        id,
-        zh: b.zh,
-        pic: b.pic,
-        rootKey: `b:${line.rootId}`,
-        rootId: line.rootId,
-        rootZh: root?.zh ?? b.zh,
-        tier: line.tier,
-        col: ch.col,
-        colLabel: ch.label,
-        metricShortLabel: meta.shortLabel,
-        value: ch.value,
-        formattedValue: ch.formattedValue,
-        unitLabel: meta.unitLabel ?? (ch.col === 'hp' ? 'HP' : null),
-        leaders,
-        leaderZhs: leaderZhs(leaders),
-        totalCivs,
-        canDuel: false,
-        opponentCiv: null,
-        opponentCivZh: null,
-        detailHref: `/building/${id}`,
-        duelHref: null,
-        ...buildingDominanceActions(id, age, res, leaders),
-      });
-    }
+    const champions = res.champions.filter((ch): ch is (typeof res.champions)[number] & { col: Exclude<BuildingRankMetricCol, 'baseProj' | 'maxProj'> } => ch.col !== 'baseProj' && ch.col !== 'maxProj');
+    pushEntity(
+      'building',
+      'building',
+      id,
+      b,
+      line,
+      pool.core.buildingById[line.rootId]?.zh ?? b.zh,
+      champions,
+      (col) => res.rows.filter((r) => r[col] !== null).length,
+      (col) => BUILDING_RANK_COL_META_BY_KEY[col],
+      false,
+      (_col, leaders) => buildingDominanceActions(id, age, res, leaders),
+    );
   }
   return { age, items, filteredLargeTies };
 }
@@ -426,16 +418,13 @@ const metricOrder = (col: DominanceMetricCol) => {
   return index >= 0 ? index : METRIC_ORDER.length;
 };
 
-function compareDominanceItems(a: DominanceItem, b: DominanceItem): number {
-  return (
-    (a.leaders.length === 1 ? 0 : 1) - (b.leaders.length === 1 ? 0 : 1) ||
-    a.leaders.length - b.leaders.length ||
-    a.rootKey.localeCompare(b.rootKey, 'en', { numeric: true }) ||
-    b.tier - a.tier ||
-    a.id - b.id ||
-    metricOrder(a.col) - metricOrder(b.col)
-  );
-}
+const compareDominanceItems = (a: DominanceItem, b: DominanceItem) =>
+  (a.leaders.length === 1 ? 0 : 1) - (b.leaders.length === 1 ? 0 : 1) ||
+  a.leaders.length - b.leaders.length ||
+  a.rootKey.localeCompare(b.rootKey, 'en', { numeric: true }) ||
+  b.tier - a.tier ||
+  a.id - b.id ||
+  metricOrder(a.col) - metricOrder(b.col);
 
 function withPrimaryCiv(item: DominanceItem, civ: string): DominanceItem {
   if (civ === item.primaryCiv) return item;
@@ -452,12 +441,7 @@ function withPrimaryCiv(item: DominanceItem, civ: string): DominanceItem {
   }
   const side = item.buildingSides?.[civ];
   if (!side) return item;
-  return {
-    ...item,
-    primaryCiv: civ,
-    primaryCivZh: zhOf(civ),
-    simHref: buildBuildingRankSimHref(item.id, { civ, simTechIds: side.simTechIds }, item.age),
-  };
+  return { ...item, primaryCiv: civ, primaryCivZh: zhOf(civ), simHref: buildBuildingRankSimHref(item.id, { civ, simTechIds: side.simTechIds }, item.age) };
 }
 
 /** 区块二投影：先按选中文明归属过滤，再按文明/线/指标最高形态折叠，杜绝分叉串行。 */
@@ -469,16 +453,11 @@ export function projectDominanceView(
     (item) => (options.category === 'all' || item.category === options.category) && (options.metricCol === 'all' || item.col === options.metricCol),
   );
   const maxTier = new Map<string, number>();
+  const summaries = new Map<string, { lines: Set<string>; solo: number; tied: number; total: number }>();
   for (const item of scoped) {
     for (const civ of item.leaders) {
       const key = `${civ}|${item.rootKey}|${item.col}`;
       maxTier.set(key, Math.max(maxTier.get(key) ?? -1, item.tier));
-    }
-  }
-
-  const summaries = new Map<string, { lines: Set<string>; solo: number; tied: number; total: number }>();
-  for (const item of scoped) {
-    for (const civ of item.leaders) {
       const entry = summaries.get(civ) ?? { lines: new Set<string>(), solo: 0, tied: 0, total: 0 };
       entry.lines.add(item.rootKey);
       entry.total += 1;
@@ -494,10 +473,7 @@ export function projectDominanceView(
   const matched = options.selectedCiv ? scoped.filter((item) => item.leaders.includes(options.selectedCiv!)) : scoped;
   const visible = options.showLowerForms
     ? matched
-    : matched.filter((item) => {
-        const activeLeaders = options.selectedCiv ? [options.selectedCiv] : item.leaders;
-        return activeLeaders.some((civ) => maxTier.get(`${civ}|${item.rootKey}|${item.col}`) === item.tier);
-      });
+    : matched.filter((item) => (options.selectedCiv ? [options.selectedCiv] : item.leaders).some((civ) => maxTier.get(`${civ}|${item.rootKey}|${item.col}`) === item.tier));
   const items = visible.map((item) => (options.selectedCiv ? withPrimaryCiv(item, options.selectedCiv) : item)).sort(compareDominanceItems);
   return { items, scopeItems: scoped, summaries: ranked, totalCount: scoped.length, matchedCount: matched.length, selectedCiv: options.selectedCiv };
 }

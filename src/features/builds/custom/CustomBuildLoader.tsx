@@ -1,25 +1,13 @@
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { loadCore, loadTrees, type Core } from '../../../data';
 import type { DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import type { Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
+import { LazyBoundary } from '../../../shared/ui/LazyBoundary';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 
 type PlannerModule = typeof import('./CustomBuildPlanner');
 type Loaded = { core: Core; trees: Trees; mod: PlannerModule; datCivs?: Readonly<Record<string, DatCivLike>> };
-
-class PlannerBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch() {
-    this.props.onError();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 /** 自定义规划与收藏对照冷载边界：同一分包承载两 Tab 工作区并保持跨 Tab 状态。 */
 export default function CustomBuildLoader({
@@ -42,8 +30,7 @@ export default function CustomBuildLoader({
         if (live) setLoaded({ core, trees, mod, datCivs: datMod.DAT.civs });
       })
       .catch((error: unknown) => {
-        if (!live) return;
-        handleDynamicImportError(error, () => live && setFailed(true), { manual: attempt > 0, shouldProceed: () => live });
+        if (live) handleDynamicImportError(error, () => live && setFailed(true), { manual: attempt > 0, shouldProceed: () => live });
       });
     return () => {
       live = false;
@@ -74,7 +61,7 @@ export default function CustomBuildLoader({
     );
   const Planner = loaded.mod.default;
   return (
-    <PlannerBoundary key={attempt} onError={() => setFailed(true)}>
+    <LazyBoundary key={attempt} onError={() => setFailed(true)}>
       <Planner
         core={loaded.core}
         trees={loaded.trees}
@@ -83,6 +70,6 @@ export default function CustomBuildLoader({
         onSwitchToCustom={onSwitchToCustom}
         onSavedCountChange={onSavedCountChange}
       />
-    </PlannerBoundary>
+    </LazyBoundary>
   );
 }

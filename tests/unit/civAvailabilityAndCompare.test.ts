@@ -46,7 +46,7 @@ import { khmerModel } from '../../src/domain/khmerEconomy';
 import { simSupport as simSupportFn, simSupportReasons } from '../../src/domain/simSupport';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { noHouseCompareText, noteParts } from '../../src/features/builds/timelineModel';
-import { selectOpeningBuilds } from '../../src/features/civs/openingBuildChoices';
+import { selectOpeningBuilds } from '../../src/domain/openingBuildChoices';
 import { COMPARE_LEDE } from '../../src/features/compare/components/Compare';
 import { civMatches, enterTarget } from '../../src/shared/ui/CivPicker';
 

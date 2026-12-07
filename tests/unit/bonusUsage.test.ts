@@ -64,7 +64,7 @@ const inputsHash = () =>
       'specialIncome.ts', 'buildSimNotes.ts', 'roundHalfPrice.ts', 'costPolicy.ts', 'buildOrder.ts',
       'weiEconomy.ts', 'bengaliEconomy.ts', 'armenianEconomy.ts', 'georgianEconomy.ts', 'slavicEconomy.ts',
       'khmerEconomy.ts', 'jurchenEconomy.ts', 'chineseEconomy.ts', 'mapucheEconomy.ts', 'gurjaraEconomy.ts',
-      'polishEconomy.ts', 'romanEconomy.ts', 'khmerSource.ts', 'khmerPrerequisiteSource.ts',
+      'polishEconomy.ts', 'romanEconomy.ts', 'khmerSource.ts', 'khmerPrerequisiteSource.ts', 'civEcoSourceHelpers.ts',
     ].map((f) => readFileSync(fileURLToPath(new URL(`../../src/domain/${f}`, import.meta.url)), 'utf8')),
     readFileSync(fileURLToPath(new URL('../../data/game/construction.json', import.meta.url)), 'utf8'),
     readFileSync(fileURLToPath(new URL('../../src/data/construction.ts', import.meta.url)), 'utf8'),

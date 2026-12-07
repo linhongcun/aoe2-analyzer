@@ -2,14 +2,7 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
-import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
-import { Loading } from '../../shared/ui/widgets';
-import { CalcDock } from '../../shared/ui/CalcDock';
-import { CivPicker } from '../../shared/ui/CivPicker';
-import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
-import { RES_ZH } from '../../domain/ratings';
 import {
   calculateEcoPayoff,
   decodeEcoPayoff,
@@ -23,7 +16,14 @@ import {
   type EcoPayoffConfig,
 } from '../../domain/ecoPayoff';
 import type { ProductionContext } from '../../domain/production';
+import { RES_ZH } from '../../domain/ratings';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
+import { CalcDock } from '../../shared/ui/CalcDock';
+import { CivPicker } from '../../shared/ui/CivPicker';
+import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
+import { hashShareUrl, makeFieldHint, ManualShareLink, ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
+import { Loading } from '../../shared/ui/widgets';
 import { EcoPayoffResult } from './EcoPayoffResult';
 import './eco-payoff.css';
 
@@ -33,37 +33,18 @@ export default function EcoPayoff() {
     location = useLocation(),
     navigate = useNavigate();
   const decoded = useMemo(() => decodeEcoPayoff(location.search), [location.search]);
-  const {
-    copy: copyLink,
-    status,
-    manualLink,
-    reset: resetShare,
-  } = useShareLink({
+  const { copy: copyLink, status, manualLink, reset: resetShare } = useShareLink({
     stateKey: JSON.stringify([location.search, decoded.config]),
     successMessage: '方案链接已复制。',
     failureMessage: '自动复制失败，请手动复制下方方案链接。',
   });
-  if (!core || !trees)
-    return (
-      <section className="pane">
-        <Loading />
-      </section>
-    );
+  if (!core || !trees) return <section className="pane"><Loading /></section>;
   const write = (config: EcoPayoffConfig) => {
     resetShare();
     navigate({ pathname: '/eco-payoff', search: '?' + encodeEcoPayoff(config) }, { replace: true });
   };
   const update = (config: EcoPayoffConfig) => {
-    if (decoded.errors.length) return;
-    write(config);
-  };
-  const reset = () => write({ ...DEFAULT_PAYOFF, workers: { ...DEFAULT_PAYOFF.workers } });
-  const copy = async () => {
-    await copyLink(() => {
-      const url = new URL(window.location.href);
-      url.hash = '/eco-payoff?' + encodeEcoPayoff(decoded.config);
-      return url.href;
-    });
+    if (!decoded.errors.length) write(config);
   };
   return (
     <EcoPayoffBody
@@ -71,8 +52,8 @@ export default function EcoPayoff() {
       config={decoded.config}
       parseErrors={decoded.errors}
       update={update}
-      reset={reset}
-      copy={copy}
+      reset={() => write({ ...DEFAULT_PAYOFF, workers: { ...DEFAULT_PAYOFF.workers } })}
+      copy={() => copyLink(() => hashShareUrl('/eco-payoff', encodeEcoPayoff(decoded.config)))}
       shared={status ? { text: status, link: manualLink } : null}
     />
   );
@@ -92,41 +73,24 @@ function EcoPayoffBody({
   parseErrors: string[];
   update: (c: EcoPayoffConfig) => void;
   reset: () => void;
-  copy: () => Promise<void>;
+  copy: () => Promise<unknown>;
   shared: { text: string; link: string } | null;
 }) {
-  const result = calculateEcoPayoff(ctx, config),
-    available = payoffAvailable(ctx, config),
-    civTargets = payoffCivTargets(ctx, config);
+  const result = calculateEcoPayoff(ctx, config);
+  const available = payoffAvailable(ctx, config);
+  const civTargets = payoffCivTargets(ctx, config);
   const errors = [...parseErrors, ...result.errors];
   const groups = [...new Set(available.map((t) => t.bz.replace(/\n/g, '')))];
   const isGenericTarget = PAYOFF_TARGETS.some((id) => id === config.target);
   const isAvailableCivTarget = civTargets.some((t) => t.id === config.target);
   const unavailableCivTech = !isGenericTarget && !isAvailableCivTarget && isPayoffCivTechId(config.target) ? ctx.core.techById[config.target] : undefined;
   const isUnknownTarget = !isGenericTarget && !isAvailableCivTarget && !unavailableCivTech;
-  const fieldError = (key: string, prefix: string) => {
-    const error = result.errors.find((message) => message.startsWith(prefix));
-    const id = `eco-error-${key}`;
-    return {
-      props: { 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? id : undefined },
-      hint: error ? (
-        <span id={id} className="eco-field-error">
-          {error.split(/(\d+(?:[–-]\d+)*(?:\s*(?:分钟|游戏秒|格|字))?)/g).map((part, index) =>
-            index % 2 === 1 ? (
-              <span className="num nw" key={index}>
-                {part}
-              </span>
-            ) : (
-              part
-            ),
-          )}
-        </span>
-      ) : null,
-    };
-  };
+  const fieldError = (key: string, prefix: string) => makeFieldHint(`eco-error-${key}`, result.errors.find((m) => m.startsWith(prefix)));
   const minutesError = fieldError('minutes', '观察时长须');
   const distanceError = fieldError('distance', '单程距离须');
-  const relatedLinks = civAgeRelatedItems('/production', '持续生产工具', config.civ, config.age, parseErrors.length === 0);
+  const locked = parseErrors.length > 0;
+  const relatedLinks = civAgeRelatedItems('/production', '持续生产工具', config.civ, config.age, !locked);
+
   return (
     <section className="pane eco-payoff" data-testid="eco-payoff-page">
       <ToolPageHeader
@@ -138,21 +102,16 @@ function EcoPayoffBody({
             note={shared?.text}
             resultId="eco-result"
             actions={[
-              { label: '复制方案链接', icon: 'copy', primary: true, disabled: parseErrors.length > 0, onClick: () => void copy() },
+              { label: '复制方案链接', icon: 'copy', primary: true, disabled: locked, onClick: () => void copy() },
               { label: '重置', icon: 'rotate-ccw', onClick: reset },
             ]}
           />
         }
       />
-      {shared?.link && (
-        <label className="eco-manual">
-          方案链接
-          <input readOnly value={shared.link} onFocus={(e) => e.currentTarget.select()} />
-        </label>
-      )}
-      {parseErrors.length > 0 && <p className="note">链接格式有误，设置暂时锁定。请重置方案后重新配置。</p>}
+      <ManualShareLink label="方案链接" value={shared?.link ?? ''} className="eco-manual" />
+      {locked && <p className="note">链接格式有误，设置暂时锁定。请重置方案后重新配置。</p>}
       <ToolGrid className="eco-columns">
-        <fieldset className="eco-settings" disabled={parseErrors.length > 0}>
+        <fieldset className="eco-settings" disabled={locked}>
           <section className="eco-card ds-panel">
             <h2>研究方案</h2>
             <div className="eco-form-grid ds-grid-2">
@@ -162,7 +121,7 @@ function EcoPayoffBody({
                   id="eco-civ"
                   label="收益文明"
                   value={config.civ}
-                  disabled={parseErrors.length > 0}
+                  disabled={locked}
                   emptyText={!civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
                   invalid={!civByEn(config.civ)}
                   onChange={(civ) => update({ ...config, civ })}
@@ -176,7 +135,7 @@ function EcoPayoffBody({
                   label="收益时代"
                   value={String(config.age)}
                   options={buildAgeOptions()}
-                  disabled={parseErrors.length > 0}
+                  disabled={locked}
                   invalid={![1, 2, 3, 4].includes(config.age)}
                   invalidText="无效时代"
                   onChange={(v) => update({ ...config, age: Number(v) })}
@@ -186,44 +145,31 @@ function EcoPayoffBody({
                 待研究科技
                 <select aria-label="待研究科技" value={config.target} onChange={(e) => update({ ...config, target: +e.target.value })}>
                   {isUnknownTarget && <option value={config.target}>无效科技：{config.target}</option>}
-                  {PAYOFF_TARGETS.map((id) => (
-                    <option key={id} value={id} disabled={!available.some((t) => t.id === id)}>
-                      {ctx.core.techById[id]?.zh}
-                      {!available.some((t) => t.id === id) ? '（当前不可用）' : result.free.has(id) ? '（自动免费）' : ''}
-                    </option>
-                  ))}
+                  {PAYOFF_TARGETS.map((id) => {
+                    const has = available.some((t) => t.id === id);
+                    return (
+                      <option key={id} value={id} disabled={!has}>
+                        {ctx.core.techById[id]?.zh}
+                        {!has ? '（当前不可用）' : result.free.has(id) ? '（自动免费）' : ''}
+                      </option>
+                    );
+                  })}
                   {civTargets.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.zh}（{t.bz.replace(/\n/g, '')}独特科技{result.free.has(t.id) ? '，自动免费' : ''}）
                     </option>
                   ))}
-                  {unavailableCivTech && (
-                    <option value={config.target} disabled>
-                      {unavailableCivTech.zh}（当前不可用）
-                    </option>
-                  )}
+                  {unavailableCivTech && <option value={config.target} disabled>{unavailableCivTech.zh}（当前不可用）</option>}
                 </select>
               </label>
               <label>
                 观察时长（分钟）
-                <input
-                  {...minutesError.props}
-                  aria-label="观察时长"
-                  inputMode="decimal"
-                  value={config.minutes}
-                  onChange={(e) => update({ ...config, minutes: e.target.value })}
-                />
+                <input {...minutesError.props} aria-label="观察时长" inputMode="decimal" value={config.minutes} onChange={(e) => update({ ...config, minutes: e.target.value })} />
                 {minutesError.hint}
               </label>
               <label>
                 木金石单程距离（格）
-                <input
-                  aria-label="收益单程距离"
-                  {...distanceError.props}
-                  inputMode="decimal"
-                  value={config.distance}
-                  onChange={(e) => update({ ...config, distance: e.target.value })}
-                />
+                <input aria-label="收益单程距离" {...distanceError.props} inputMode="decimal" value={config.distance} onChange={(e) => update({ ...config, distance: e.target.value })} />
                 {distanceError.hint}
               </label>
             </div>
@@ -253,9 +199,7 @@ function EcoPayoffBody({
           <section className="eco-card ds-panel">
             <h2>已研究科技</h2>
             <p className="note">明确勾选已有科技。缺前置时停止计算，不自动补研究队列。推车仅作为已完成条件；其费用和 TC 占用不在本次比较中。</p>
-            <button type="button" className="btn" onClick={() => update({ ...config, known: [] })}>
-              清空手动选择
-            </button>
+            <button type="button" className="btn" onClick={() => update({ ...config, known: [] })}>清空手动选择</button>
             {groups.map((group) => (
               <fieldset className="eco-tech-group" key={group}>
                 <legend>{group}</legend>
@@ -268,9 +212,7 @@ function EcoPayoffBody({
                         aria-label={`已有${t.zh}`}
                         checked={result.known.has(t.id)}
                         disabled={result.free.has(t.id)}
-                        onChange={() =>
-                          update({ ...config, known: config.known.includes(t.id) ? config.known.filter((id) => id !== t.id) : [...config.known, t.id] })
-                        }
+                        onChange={() => update({ ...config, known: config.known.includes(t.id) ? config.known.filter((id) => id !== t.id) : [...config.known, t.id] })}
                       />
                       <span>
                         {t.zh}
@@ -282,11 +224,7 @@ function EcoPayoffBody({
               </fieldset>
             ))}
             {config.known.some((id) => !available.some((t) => t.id === id)) && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => update({ ...config, known: config.known.filter((id) => available.some((t) => t.id === id)) })}
-              >
+              <button type="button" className="btn" onClick={() => update({ ...config, known: config.known.filter((id) => available.some((t) => t.id === id)) })}>
                 清除不可用的已有科技
               </button>
             )}

@@ -70,22 +70,12 @@ export function calculateForwardDropLedger(ctx: MapAnalysisContext, input: Forwa
     errors: [],
     warnings: [],
   };
-  if (!civByEn(input.civ)) {
-    return { ...base, errors: ['前置拍堡仅支持 56 个具名文明，不支持空文明或 Generic。'] };
-  }
-  if (!isValidAge(input.age)) {
-    return { ...base, errors: ['时代须为黑暗至帝王时代。'] };
-  }
-  if (!Number.isInteger(input.builders) || input.builders < 1 || input.builders > 200) {
-    return { ...base, errors: ['施工人数须为 1 至 200 的整数。'] };
-  }
-  if (!Number.isInteger(baselineBuilders) || baselineBuilders < 1 || baselineBuilders > 200) {
-    return { ...base, errors: ['基准施工人数须为 1 至 200 的整数。'] };
-  }
+  if (!civByEn(input.civ)) return { ...base, errors: ['前置拍堡仅支持 56 个具名文明，不支持空文明或 Generic。'] };
+  if (!isValidAge(input.age)) return { ...base, errors: ['时代须为黑暗至帝王时代。'] };
+  if (!Number.isInteger(input.builders) || input.builders < 1 || input.builders > 200) return { ...base, errors: ['施工人数须为 1 至 200 的整数。'] };
+  if (!Number.isInteger(baselineBuilders) || baselineBuilders < 1 || baselineBuilders > 200) return { ...base, errors: ['基准施工人数须为 1 至 200 的整数。'] };
   const building = ctx.core.buildingById[input.buildingId];
-  if (!building) {
-    return { ...base, errors: [`建筑 ${input.buildingId} 不存在。`] };
-  }
+  if (!building) return { ...base, errors: [`建筑 ${input.buildingId} 不存在。`] };
   if (!building.civs.includes(input.civ) || buildingAge(building, input.civ, ctx.trees) > input.age) {
     return { ...base, status: 'unavailable', errors: ['当前文明或时代无法建造该建筑。'] };
   }
@@ -103,104 +93,53 @@ export function calculateForwardDropLedger(ctx: MapAnalysisContext, input: Forwa
     farm: String(gatherFarmTiles),
   };
   const validConsTechIds = new Set(constructionTechs(cCtx, probeConfig).map((t) => t.id));
-  const consTechIds = uniqueSortedIds(input.techIds).filter((id) => validConsTechIds.has(id));
-  const constructionConfig: ConstructionConfig = { ...probeConfig, techs: consTechIds };
+  const constructionConfig: ConstructionConfig = { ...probeConfig, techs: uniqueSortedIds(input.techIds).filter((id) => validConsTechIds.has(id)) };
   const constructionResult = calculateConstruction(cCtx, constructionConfig);
   if (constructionResult.errors.length > 0 || !constructionResult.target) {
-    return {
-      ...base,
-      status: 'invalid',
-      constructionConfig,
-      constructionResult,
-      errors: constructionResult.errors,
-      warnings: constructionResult.warnings,
-    };
+    return { ...base, status: 'invalid', constructionConfig, constructionResult, errors: constructionResult.errors, warnings: constructionResult.warnings };
   }
   const baseBuildingCost = positiveCostOnly(building.cost);
   const buildingCost = unitCost(building, input.civ, input.age, []);
   const effectiveBuildingCost = positiveCostOnly(buildingCost.cost);
   const travel = calculateTravelTime(ctx, {
     mode: 'one_way',
-    outbound: {
-      unitId: VILLAGER_UNIT_ID,
-      civ: input.civ,
-      age: input.age,
-      distance: input.travelDistance,
-      techIds: input.techIds,
-    },
+    outbound: { unitId: VILLAGER_UNIT_ID, civ: input.civ, age: input.age, distance: input.travelDistance, techIds: input.techIds },
   });
   const gatherRatePerSec = originalTask !== '' && constructionResult.gather ? constructionResult.gather.rate[originalTask] : null;
-  const buildSeconds = constructionResult.target.seconds;
-  const buildVillagerSeconds = constructionResult.target.villagerSeconds;
-  const buildForgone = constructionResult.target.forgone;
-  if (travel.status === 'invalid') {
-    return {
-      ...base,
-      status: 'invalid',
-      villagerSpeed: travel.outbound.effectiveSpeed,
-      travel,
-      buildSeconds,
-      buildVillagerSeconds,
-      buildForgone,
-      gatherRatePerSec,
-      baseBuildingCost,
-      buildingCost,
-      effectiveBuildingCost,
-      constructionConfig,
-      constructionResult,
-      errors: [travel.reason ?? '村民行军参数无效。'],
-      warnings: constructionResult.warnings,
-    };
-  }
-  if (travel.status === 'unknown' || !travel.gameSeconds) {
-    return {
-      ...base,
-      status: 'unknown_travel',
-      villagerSpeed: travel.outbound.effectiveSpeed,
-      travel,
-      buildSeconds,
-      buildVillagerSeconds,
-      buildForgone,
-      gatherRatePerSec,
-      baseBuildingCost,
-      buildingCost,
-      effectiveBuildingCost,
-      constructionConfig,
-      constructionResult,
-      errors: [],
-      warnings: constructionResult.warnings,
-    };
-  }
-  const travelSeconds = travel.gameSeconds;
-  const travelVillagerSeconds = scaleRange(travelSeconds, input.builders);
-  const travelForgone = gatherRatePerSec !== null ? scaleRange(travelVillagerSeconds, gatherRatePerSec) : null;
-  const totalSeconds = addRangeScalar(travelSeconds, buildSeconds);
-  const totalRealSeconds = divideRange(totalSeconds, MAP_GAME_SPEED_STANDARD);
-  const totalVillagerSeconds = addRangeScalar(travelVillagerSeconds, buildVillagerSeconds);
-  const totalForgone = travelForgone !== null && buildForgone !== null ? addRangeScalar(travelForgone, buildForgone) : null;
-  return {
+  const { seconds: buildSeconds, villagerSeconds: buildVillagerSeconds, forgone: buildForgone } = constructionResult.target;
+  const withBuild: ForwardDropLedgerResult = {
     ...base,
-    status: 'ok',
     villagerSpeed: travel.outbound.effectiveSpeed,
     travel,
-    travelSeconds,
-    travelVillagerSeconds,
-    travelForgone,
     buildSeconds,
     buildVillagerSeconds,
     buildForgone,
-    totalSeconds,
-    totalRealSeconds,
-    totalVillagerSeconds,
-    totalForgone,
     gatherRatePerSec,
     baseBuildingCost,
     buildingCost,
     effectiveBuildingCost,
     constructionConfig,
     constructionResult,
-    errors: [],
     warnings: constructionResult.warnings,
+  };
+  if (travel.status === 'invalid') return { ...withBuild, status: 'invalid', errors: [travel.reason ?? '村民行军参数无效。'] };
+  if (travel.status === 'unknown' || !travel.gameSeconds) return { ...withBuild, status: 'unknown_travel', errors: [] };
+
+  const travelSeconds = travel.gameSeconds;
+  const travelVillagerSeconds = scaleRange(travelSeconds, input.builders);
+  const travelForgone = gatherRatePerSec !== null ? scaleRange(travelVillagerSeconds, gatherRatePerSec) : null;
+  const totalSeconds = addRangeScalar(travelSeconds, buildSeconds);
+  return {
+    ...withBuild,
+    status: 'ok',
+    travelSeconds,
+    travelVillagerSeconds,
+    travelForgone,
+    totalSeconds,
+    totalRealSeconds: divideRange(totalSeconds, MAP_GAME_SPEED_STANDARD),
+    totalVillagerSeconds: addRangeScalar(travelVillagerSeconds, buildVillagerSeconds),
+    totalForgone: travelForgone !== null && buildForgone !== null ? addRangeScalar(travelForgone, buildForgone) : null,
+    errors: [],
   };
 }
 
@@ -208,11 +147,15 @@ function validateInvestment(investment: RelicInvestment | undefined): string | n
   if (!investment) return null;
   for (const key of ['Food', 'Wood', 'Gold', 'Stone'] as const) {
     const val = investment[key];
-    if (val !== undefined && (!Number.isFinite(val) || val < 0)) {
-      return '圣物控制投入资源须为非负有限数。';
-    }
+    if (val !== undefined && (!Number.isFinite(val) || val < 0)) return '圣物控制投入资源须为非负有限数。';
   }
   return null;
+}
+
+function resourcePayback(invest: number, perMin: number | null, firstSec: { min: number; typical: number; max: number } | null) {
+  const post = invest > 0 && perMin !== null && perMin > 0 ? invest / perMin : null;
+  const endToEnd = post !== null && firstSec !== null ? { min: post + firstSec.min / 60, typical: post + firstSec.typical / 60, max: post + firstSec.max / 60 } : null;
+  return { post, endToEnd };
 }
 
 function buildRelicPayback(
@@ -227,86 +170,50 @@ function buildRelicPayback(
     const val = investment?.[key];
     if (typeof val === 'number' && val > 0) nonGoldInvestment[key] = val;
   }
-  const postDepositGoldPaybackMinutes = goldInvestment > 0 && goldPerMinute !== null && goldPerMinute > 0 ? goldInvestment / goldPerMinute : null;
-  const endToEndGoldPaybackMinutes =
-    postDepositGoldPaybackMinutes !== null && firstRelicCollectionSec !== null
-      ? {
-          min: postDepositGoldPaybackMinutes + firstRelicCollectionSec.min / 60,
-          typical: postDepositGoldPaybackMinutes + firstRelicCollectionSec.typical / 60,
-          max: postDepositGoldPaybackMinutes + firstRelicCollectionSec.max / 60,
-        }
-      : null;
-  const foodInvestment = investment?.Food ?? 0;
-  const postDepositFoodPaybackMinutes = foodInvestment > 0 && foodPerMinute !== null && foodPerMinute > 0 ? foodInvestment / foodPerMinute : null;
-  const endToEndFoodPaybackMinutes =
-    postDepositFoodPaybackMinutes !== null && firstRelicCollectionSec !== null
-      ? {
-          min: postDepositFoodPaybackMinutes + firstRelicCollectionSec.min / 60,
-          typical: postDepositFoodPaybackMinutes + firstRelicCollectionSec.typical / 60,
-          max: postDepositFoodPaybackMinutes + firstRelicCollectionSec.max / 60,
-        }
-      : null;
+  const gold = resourcePayback(goldInvestment, goldPerMinute, firstRelicCollectionSec);
+  const food = resourcePayback(investment?.Food ?? 0, foodPerMinute, firstRelicCollectionSec);
   return {
     goldInvestment,
     nonGoldInvestment,
-    postDepositGoldPaybackMinutes,
-    endToEndGoldPaybackMinutes,
-    postDepositFoodPaybackMinutes,
-    endToEndFoodPaybackMinutes,
+    postDepositGoldPaybackMinutes: gold.post,
+    endToEndGoldPaybackMinutes: gold.endToEnd,
+    postDepositFoodPaybackMinutes: food.post,
+    endToEndFoodPaybackMinutes: food.endToEnd,
     crossResourceNote: CROSS_RESOURCE_NOTE,
   };
 }
 
 export function calculateRelicControlLedger(ctx: MapAnalysisContext, input: RelicControlInput): RelicControlLedgerResult {
   const age = input.age ?? 3;
-  const atheism = input.atheism ?? 'none';
-  const grandTrunkRoad = input.grandTrunkRoad ?? false;
   const relicIncomeConfig: RelicIncomeConfig = {
     civ: input.civ,
     count: String(input.relicCount),
     minutes: String(input.holdMinutes),
     target: '0',
-    grandTrunkRoad,
-    atheism,
+    grandTrunkRoad: input.grandTrunkRoad ?? false,
+    atheism: input.atheism ?? 'none',
   };
   const income = calculateRelicIncome(relicIncomeConfig, input.relicData);
   const extraErrors: string[] = [];
   if (!isValidAge(age)) extraErrors.push('时代须为黑暗至帝王时代。');
   const invErr = validateInvestment(input.investment);
   if (invErr) extraErrors.push(invErr);
-  const monkOutboundPreview = calculateTravelTime(ctx, {
-    mode: 'one_way',
-    outbound: {
-      unitId: MONK_UNIT_ID,
-      civ: input.civ,
-      age,
-      distance: input.distances.outboundToRelic,
-      techIds: input.monkTechIds,
-    },
-  });
-  const returnDistance = input.distances.returnToMonastery ?? input.distances.outboundToRelic;
-  const monkSpeed = monkOutboundPreview.outbound.effectiveSpeed;
+  const outboundLeg = { unitId: MONK_UNIT_ID, civ: input.civ, age, distance: input.distances.outboundToRelic, techIds: input.monkTechIds };
+  const monkSpeed = calculateTravelTime(ctx, { mode: 'one_way', outbound: outboundLeg }).outbound.effectiveSpeed;
   const monkRoundTrip = calculateTravelTime(ctx, {
     mode: 'round_trip',
-    outbound: {
-      unitId: MONK_UNIT_ID,
-      civ: input.civ,
-      age,
-      distance: input.distances.outboundToRelic,
-      techIds: input.monkTechIds,
-    },
+    outbound: outboundLeg,
     returnLeg: {
       unitId: MONK_CARRYING_RELIC_UNIT_ID,
       civ: input.civ,
       age,
-      distance: returnDistance,
+      distance: input.distances.returnToMonastery ?? input.distances.outboundToRelic,
       ...(monkSpeed !== null ? { effectiveSpeedOverride: monkSpeed } : {}),
     },
   });
   const monkAvailableAtAge = age >= 3;
   const firstRelicCollectionSec = monkAvailableAtAge && monkRoundTrip.status === 'known' ? monkRoundTrip.gameSeconds : null;
   const escortUnit = resolveRelicEscortUnit(input.civ, age, ctx.core, ctx.trees);
-  const escortDistance = input.distances.escortToRelic ?? input.distances.outboundToRelic;
   const escortTravel =
     escortUnit.unitId !== null
       ? calculateTravelTime(ctx, {
@@ -315,7 +222,7 @@ export function calculateRelicControlLedger(ctx: MapAnalysisContext, input: Reli
             unitId: escortUnit.unitId,
             civ: input.civ,
             age,
-            distance: escortDistance,
+            distance: input.distances.escortToRelic ?? input.distances.outboundToRelic,
             techIds: input.escortTechIds,
           },
         })
@@ -337,10 +244,7 @@ export function calculateRelicControlLedger(ctx: MapAnalysisContext, input: Reli
   };
   const errors = [...income.errors, ...extraErrors];
   const status = errors.length > 0 || income.status === 'invalid' ? 'invalid' : income.status;
-  const warnings = [...income.warnings];
-  if (!monkAvailableAtAge) {
-    warnings.push('僧侣须城堡时代方可训练；当前仅展示护送探路与预设已存放圣物收益。');
-  }
+  const warnings = [...income.warnings, ...(monkAvailableAtAge ? [] : ['僧侣须城堡时代方可训练；当前仅展示护送探路与预设已存放圣物收益。'])];
   const payback =
     status === 'invalid'
       ? null

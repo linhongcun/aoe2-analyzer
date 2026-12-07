@@ -9,11 +9,9 @@ import auditReport from '../../data/reports/garrison-audit.json';
 import { buildAudit, parseAuditUrl, validateInput } from '../../scripts/garrison_audit';
 import { civs, loadCore, loadTrees } from '../../src/data';
 import { CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID, FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../src/domain/gameIds';
-import { calculateGarrison, GARRISON_BUILDINGS, GARRISON_DATA, garrisonFreeTechs, garrisonTechs } from '../../src/domain/garrison';
 import { isSuppressedGarrisonUnit, unitAvailable } from '../../src/domain/garrison/snapshot';
 import { GENERAL_GARRISON_DATA } from '../../src/domain/garrison/types';
 import { SECONDARY_GARRISON_PRIMARY, suppressedHerdableIds } from '../../src/domain/garrison/variants';
-import { GARRISON_COVERAGE, GARRISON_GENERAL_ONLY_MODES, GARRISON_MODE_COVERAGE } from '../../src/domain/garrisonCoverage';
 import {
   calculateGeneralGarrison,
   explainGeneralGarrison,
@@ -71,26 +69,21 @@ describe('Garrison model audit (#1062) & legacy/general coverage contract (#905 
     expect(() => parseAuditUrl(sample.url.replace('tab=garrison', 'tab=other'), b, cfgSample)).toThrow();
   });
 
-  it('aligns legacy villager garrison with general model & auto-applies free Thumb Ring 437 without leaking 436', () => {
-    expect([GARRISON_BUILDINGS.length > 0, Object.keys(GARRISON_COVERAGE).length > 0, GARRISON_GENERAL_ONLY_MODES.length > 0, Object.keys(GARRISON_MODE_COVERAGE).length > 0]).toEqual([true, true, true, true]);
+  it('verifies TC/tower villager garrison hosts & auto-applies free Thumb Ring 437 without leaking 436', () => {
     expect([VILLAGER_UNIT_ID, FEMALE_VILLAGER_ID]).toEqual([83, 293]);
     const hosts = new Set(getGarrisonBuildings(ctx).map((b) => b.id));
-    for (const id of GARRISON_BUILDINGS) {
+    for (const id of [109, 79, 234, 235]) {
       expect(hosts.has(id), String(id)).toBe(true);
       const b = ctx.core.buildingById[id]!;
-      const leg = calculateGarrison({ core: ctx.core, trees: ctx.trees }, b, { civ: 'Franks', age: 4, techs: [], villagers: '5' });
-      const gen = calculateGeneralGarrison(ctx, b, mkCfg('Franks', 4, [], [{ unitId: 83, count: '5', entry: 'enter' }]));
-      expect([leg.capacity, leg.totalArrows], String(id)).toEqual([gen.capacity, gen.totalProjectiles]);
+      const gen = calculateGeneralGarrison(ctx, b, mkCfg('Britons', 4, [], [{ unitId: 83, count: '5', entry: 'enter' }]));
+      expect([gen.errors, gen.capacity > 0, (gen.totalProjectiles ?? 0) > 0], String(id)).toEqual([[], true, true]);
     }
-    expect(garrisonFreeTechs({ core: ctx.core, trees: ctx.trees }, ctx.core.buildingById[109]!, { civ: 'Franks', age: 4, techs: [], villagers: '0' })).toEqual([]);
-    expect(garrisonTechs({ core: ctx.core, trees: ctx.trees }, ctx.core.buildingById[79]!, 'Franks', 4).length).toBeGreaterThan(0);
 
     // Tatars auto-free 437 without exposing 436
     const tFree = getFreeGarrisonTechs(ctx, ctx.core.buildingById[109]!, mkCfg('Tatars', 3));
     const tAvail = getGarrisonTechs(ctx, ctx.core.buildingById[109]!, mkCfg('Tatars', 3));
     expect([tFree.includes(437), tAvail.some((t) => t.id === 436)]).toEqual([true, false]);
     expect(partitionGarrisonTechs(tAvail, tFree).automatic.some((t) => t.id === 437)).toBe(true);
-    expect(Object.keys(GARRISON_DATA).length).toBeGreaterThan(0);
   });
 });
 
