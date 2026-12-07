@@ -65,7 +65,7 @@ export function listMeta(bo: BuildOrder, civ = 'Generic', mapEnv?: CatalogMapEnv
   if (time === undefined) {
     const siteDistances = extractMapSiteDistances(model, tier);
     const simParams = siteDistances ? { siteDistances } : undefined;
-    time = timeText(simulateBuild(bo, simCiv, eco, UPS, simParams).ageUps, bo.target.age);
+    time = timeText(simulateBuild(bo, simCiv, eco, UPS, simParams, { skipTimelineSeries: true }).ageUps, bo.target.age);
     timeCache.set(cacheKey, time);
   }
   return {

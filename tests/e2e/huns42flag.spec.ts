@@ -36,7 +36,7 @@ test.afterAll(() => {
 
 async function open(page: Page, q: string) {
   await page.goto(`${BASE}#/builds?${q}`);
-  await expect(page.getByRole('list', { name: /时间线/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /时间线/ })).toBeVisible();
 }
 // 量行数前先等字体加载完、再等两帧让布局稳定；字体回退期间量到的高度会多算或少算一行（#145 A）
 const lines = async (page: Page, sel: string) => {

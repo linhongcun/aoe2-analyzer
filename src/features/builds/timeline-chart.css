@@ -1,0 +1,232 @@
+/* 沙盘单方案多维度实算曲线图样式（issue 1991）：
+ * 100% 消费 tokens.css 语义令牌与 color-mix()，零硬编码色；全交互控件 >= 44x44px。 */
+
+.tl-card {
+  --tlc-food: color-mix(in srgb, var(--res-food) 50%, var(--color-bad));
+  --tlc-wood: color-mix(in srgb, var(--res-wood) 58%, var(--color-good));
+  --tlc-gold: color-mix(in srgb, var(--res-gold) 55%, var(--color-warn));
+  --tlc-stone: color-mix(in srgb, var(--res-stone) 58%, var(--color-text));
+  --tlc-non-gather: color-mix(in srgb, var(--color-muted) 68%, var(--color-border));
+  --tlc-total-vils: var(--color-timeline-villager);
+  --tlc-pop-cap: var(--color-muted);
+  --tlc-pop-used: var(--color-accent);
+  --tlc-pop-vils: var(--color-good);
+  --tlc-pop-army: var(--color-link);
+  --tlc-pop-fish: var(--color-tree-tech-rg);
+}
+:root[data-theme='dark'] .tl-card {
+  --tlc-food: color-mix(in srgb, var(--res-food) 65%, var(--color-bad));
+  --tlc-wood: color-mix(in srgb, var(--res-wood) 38%, var(--color-good));
+  --tlc-gold: var(--res-gold);
+  --tlc-stone: color-mix(in srgb, var(--res-stone) 70%, var(--color-text));
+  --tlc-non-gather: color-mix(in srgb, var(--color-muted) 72%, var(--color-border));
+  --tlc-total-vils: var(--color-text-2);
+}
+
+.tl-chart { display: grid; gap: var(--space-3); min-width: 0; }
+
+/* —— 分区 1：顶部维度与形态栏 —— */
+.tlc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.tlc-dim-seg, .tlc-shape-seg {
+  display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px;
+  border-radius: var(--radius-md); background: var(--color-control);
+}
+.tlc-sub-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tlc-seg-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; padding: 0 var(--space-3);
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--color-text-2);
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.tlc-seg-btn:hover:not(.is-on) { color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 60%, transparent); }
+.tlc-seg-btn.is-on { background: var(--color-selected); color: var(--color-on-selected); }
+.tlc-total-switch {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; min-width: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text-2);
+  font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.tlc-total-switch.is-on { border-color: var(--color-accent-border); background: var(--color-surface-2); color: var(--color-text); }
+.tlc-switch-line { display: inline-block; width: 16px; height: 0; border-top: 2px dashed var(--tlc-total-vils); opacity: 0.45; }
+.tlc-total-switch.is-on .tlc-switch-line { opacity: 1; }
+
+/* —— 分区 2：顶部跨维度实时读数条 —— */
+.tlc-readout {
+  display: grid; gap: var(--space-2); padding: var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface-2); min-width: 0;
+}
+.tlc-readout-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.tlc-readout-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.tlc-clock { font-size: var(--fs-body); font-weight: 700; color: var(--color-text); }
+.tlc-age-badge, .tlc-mode-pill, .tlc-ext-pill, .tlc-timeout-pill {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4;
+}
+.tlc-age-badge { background: var(--color-route-current); color: var(--color-on-route-current); }
+.tlc-mode-pill { background: var(--color-tag); color: var(--color-text-2); }
+.tlc-mode-pill.is-locked { background: var(--color-accent); color: var(--color-on-accent); }
+.tlc-ext-pill { background: var(--color-link-soft); color: var(--color-link); }
+.tlc-timeout-pill { background: var(--color-bad-soft); color: var(--color-bad); }
+.tlc-readout-act { display: inline-flex; align-items: center; gap: var(--space-2); }
+.tlc-hint-desk, .tlc-hint-mob { font-size: var(--fs-xs); color: var(--color-muted); }
+.tlc-hint-mob { display: none; }
+.tlc-unlock-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px; min-width: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-accent-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-accent);
+  font: inherit; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.tlc-unlock-btn:hover { background: var(--color-accent-soft); }
+.tlc-unlock-btn .ic, .tlc-ctx-badge .ic, .tlc-ctx-jump .ic, .tlc-bn-pill-inner .ic, .tlc-foot .tl-est .ic {
+  width: 14px; height: 14px; flex: none;
+}
+
+.tlc-metrics { display: grid; grid-template-columns: 1.3fr 1.15fr 0.9fr 1.15fr; gap: var(--space-2); min-width: 0; }
+.tlc-mcard {
+  display: grid; gap: 6px; align-content: start; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border); border-top: 2px solid var(--color-border);
+  border-radius: var(--radius-md); background: var(--color-surface); min-width: 0;
+}
+.tlc-mcard.is-active {
+  border-top-color: var(--color-accent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+.tlc-mcard-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.tlc-mcard-title { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-2); }
+.tlc-mcard-sub { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text); }
+.tlc-kv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--fs-xs); color: var(--color-text); }
+.tlc-kv { display: inline-flex; align-items: center; gap: 4px; }
+.tlc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.tlc-sub-row {
+  display: flex; flex-wrap: wrap; gap: 4px 8px; padding-top: 5px;
+  border-top: 1px dashed var(--color-line); font-size: var(--fs-xs);
+}
+.tlc-sub-tag { color: var(--color-text-2); font-weight: 600; }
+.tlc-sub-tag.is-warn { color: var(--color-warn); font-weight: 700; }
+
+.tlc-context-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  padding-top: var(--space-2); border-top: 1px solid var(--color-line);
+}
+.tlc-ctx-bn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tlc-ctx-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: var(--radius-md); font-size: var(--fs-xs); font-weight: 600; line-height: 1.45;
+}
+.tlc-ctx-badge.is-bad { background: var(--color-bad-soft); color: var(--color-bad); }
+.tlc-ctx-badge.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }
+.tlc-ctx-badge.is-link { background: var(--color-link-soft); color: var(--color-link); }
+.tlc-ctx-jump {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px; min-width: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-bad); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-bad);
+  font: inherit; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.tlc-ctx-jump:hover { background: var(--color-bad-soft); }
+
+/* —— 分区 3：画布外上方主卡点跳步轨 —— */
+.tlc-top-rail { display: flex; flex-wrap: wrap; align-items: center; }
+.tlc-bn-pill {
+  display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%;
+  padding: 6px 0; margin-block: -6px; border: 0; background: transparent; font: inherit; cursor: pointer; text-align: left;
+}
+.tlc-bn-pill-inner {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-bad) 45%, transparent); border-radius: var(--radius-pill);
+  background: var(--color-bad-soft); color: var(--color-bad); font-size: var(--fs-xs); font-weight: 700; line-height: 1.35;
+}
+.tlc-bn-pill:hover .tlc-bn-pill-inner { border-color: var(--color-bad); }
+.tlc-bn-pill-sep { display: inline-block; width: 1px; height: 12px; background: color-mix(in srgb, var(--color-bad) 45%, transparent); }
+.tlc-bn-pill-step { display: inline-flex; align-items: center; gap: 3px; }
+
+/* —— 分区 4：SVG 实算曲线主画布与微轨 —— */
+.tlc-svg-wrap {
+  position: relative; width: 100%; min-width: 0;
+  border: 1px solid var(--color-line); border-radius: var(--radius-md);
+  background: var(--color-surface); touch-action: pan-y; overflow: hidden;
+}
+.tlc-svg { display: block; width: 100%; user-select: none; cursor: crosshair; }
+.tlc-svg text { font-variant-numeric: tabular-nums; font-family: var(--font-sans); }
+.tlc-bn-soft { fill: color-mix(in srgb, var(--color-bad) 9%, transparent); }
+.tlc-bn-top { fill: color-mix(in srgb, var(--color-bad) 16%, transparent); }
+.tlc-top-tag rect { stroke-width: 1; }
+.tlc-top-tag text { font-weight: 700; }
+.tlc-top-tag.is-focus rect { fill: var(--color-surface); stroke: var(--color-focus); }
+.tlc-top-tag.is-focus text { fill: var(--color-focus); }
+.tlc-top-tag.is-accent rect { fill: var(--color-route-current); stroke: var(--color-accent-border); }
+.tlc-top-tag.is-accent text { fill: var(--color-on-route-current); }
+.tlc-top-tag.is-warn rect { fill: var(--color-warn-soft); stroke: var(--color-warn); }
+.tlc-top-tag.is-warn text { fill: var(--color-warn); }
+.tlc-top-tag.is-bad rect { fill: var(--color-bad-soft); stroke: var(--color-bad); }
+.tlc-top-tag.is-bad text { fill: var(--color-bad); }
+.tlc-top-tag.is-link rect { fill: var(--color-link-soft); stroke: var(--color-link); }
+.tlc-top-tag.is-link text { fill: var(--color-link); }
+.tlc-age-pill rect { fill: var(--color-surface); stroke: var(--color-accent-border); stroke-width: 1; }
+.tlc-age-pill text { fill: var(--color-accent); font-weight: 600; }
+.tlc-mil-pill rect { fill: var(--color-link-soft); stroke: var(--color-link); stroke-width: 1; }
+.tlc-mil-pill text { fill: var(--color-link); font-weight: 600; }
+
+/* —— 分区 5：交互图例、防白板提示与估算栏 —— */
+.tlc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.tlc-legend-group { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 12px; }
+.tlc-legend-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; padding: 6px 0; margin-block: -6px;
+  border: 0; border-radius: 0; background: transparent; font: inherit; cursor: pointer;
+}
+.tlc-legend-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  background: var(--color-surface-2); color: var(--color-text);
+  font-size: var(--fs-xs); font-weight: 600; white-space: nowrap;
+}
+.tlc-legend-btn:hover .tlc-legend-pill { border-color: var(--color-accent-border); }
+.tlc-legend-btn.is-off .tlc-legend-pill {
+  border-style: dashed; background: transparent; color: var(--color-muted); text-decoration: line-through;
+}
+.tlc-lsw { display: block; flex: none; }
+.tlc-foot-right { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.tlc-static-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-3); font-size: var(--fs-xs); color: var(--color-muted); }
+.tlc-static-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tlc-sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; flex: none; }
+.tlc-sw.is-band { background: var(--color-timeline-band); border: 1px solid var(--color-accent-border); }
+.tlc-sw.is-bad { background: color-mix(in srgb, var(--color-bad) 22%, transparent); border: 1px solid var(--color-bad); }
+.tlc-sw.is-harass {
+  border: 1px solid var(--color-warn);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--color-warn) 45%, transparent) 0 3px, transparent 3px 6px);
+}
+.tlc-sw.is-horizon { background: var(--color-surface-2); border: 1px dashed var(--color-accent); }
+.tlc-sw.is-bonus { width: 8px; height: 8px; border-radius: 1px; transform: rotate(45deg); background: var(--color-accent); }
+.tlc-foot .tl-est {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 44px; min-width: 44px; padding: 0 var(--space-3);
+}
+.tlc-wb-hint {
+  margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 600;
+}
+
+/* —— 三档响应式断点（对齐 primitives.css） —— */
+@media (max-width: 900px) {
+  .tlc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .tlc-head { flex-direction: column; align-items: stretch; }
+  .tlc-dim-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .tlc-sub-controls { width: 100%; justify-content: space-between; }
+  .tlc-hint-desk { display: none; }
+  .tlc-hint-mob { display: inline; }
+  .tlc-foot { flex-direction: column; align-items: stretch; }
+  .tlc-foot-right { justify-content: space-between; }
+  .tlc-foot .tl-est { margin-left: auto; }
+}
+@media (max-width: 480px) {
+  .tlc-readout { padding: var(--space-2); }
+  .tlc-metrics { grid-template-columns: minmax(0, 1fr); }
+  .tlc-bn-pill-sep { display: none; }
+}

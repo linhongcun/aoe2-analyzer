@@ -340,6 +340,8 @@ export function createWorkerPool(
 
   return {
     get workers(): WorkerAgent[] { sched.flushAll(); return workers; },
+    /** 只读观测底层工人数组（不触发 sched.flushAll，专供 timelineSeries 分桶统计，严禁调用方写改）。 */
+    peekWorkers: (): readonly WorkerAgent[] => workers,
     ships,
     invalidateCache: () => (cacheDirty = true),
     markScheduleDirty: sched.markDirty,

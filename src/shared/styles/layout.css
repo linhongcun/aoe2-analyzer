@@ -717,141 +717,6 @@ a.tbld:hover span { color: var(--c-gold-hi); text-decoration: underline; }
   margin: var(--space-4) 0;
   position: relative;
 }
-.tl-chart {
-  position: relative;
-  --lab: 96px;
-  padding-top: 24px;
-}
-.tl-axis {
-  position: absolute;
-  top: 0;
-  left: var(--lab);
-  right: 0;
-  height: 20px;
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-.tl-axis span {
-  position: absolute;
-  transform: translateX(-50%);
-  font-family: var(--font-num);
-}
-.tl-row {
-  display: flex;
-  align-items: center;
-  height: 30px;
-}
-.tl-lab {
-  width: var(--lab);
-  flex: none;
-  font-size: var(--fs-sm);
-  color: var(--color-text-2);
-}
-.tl-track {
-  position: relative;
-  flex: 1;
-  height: 20px;
-  border-left: 1px solid var(--color-line);
-}
-
-/* issue 1781：色带与文字统一消费双主题语义令牌，固定资源色用固定前景防深色倒置 */
-.tl-bar {
-  position: absolute;
-  top: 0;
-  height: 20px;
-  border-radius: 5px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 20px;
-  padding: 0 6px;
-  color: var(--color-text);
-  overflow: hidden;
-  white-space: nowrap;
-}
-.tl-bar.is-sel { box-shadow: inset 0 0 0 2px var(--color-surface), 0 0 0 2px var(--color-focus); z-index: 2; }
-.k-food { background: var(--res-food); }
-.k-wood { background: var(--res-wood); }
-.k-gold { background: var(--res-gold); }
-.tl-bar.k-food, .tl-bar.k-gold { color: var(--color-on-resource-light); }
-.tl-bar.k-wood { color: var(--color-on-resource-dark); }
-.k-villager { background: var(--color-timeline-villager); }
-.tl-bar.k-villager { color: var(--color-on-timeline-villager); }
-.k-ageup { background: var(--color-timeline-ageup); }
-.tl-bar.k-ageup { color: var(--color-on-timeline-ageup); }
-.k-military { background: var(--color-surface); box-shadow: inset 0 0 0 1.5px var(--color-muted); }
-.tl-bar.k-military { color: var(--color-text); }
-.k-band { background: var(--color-timeline-band); box-shadow: inset 0 0 0 1px var(--color-accent-border); }
-.k-bad { background: var(--color-timeline-bad); color: var(--color-on-timeline-bad); }
-.tl-band {
-  position: absolute;
-  top: 0;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--color-timeline-band);
-  box-shadow: inset 0 0 0 1px var(--color-accent-border);
-}
-.tl-age {
-  position: absolute;
-  top: 0;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  transform: translateX(-7px);
-  color: var(--color-accent);
-  white-space: nowrap;
-}
-.tl-age-t { font-size: var(--fs-xs); }
-.tl-blocks {
-  position: absolute;
-  top: 20px;
-  bottom: 0;
-  left: var(--lab);
-  right: 0;
-  pointer-events: none;
-}
-.tl-block {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  min-width: 2px;
-}
-.tl-block.is-soft { background: color-mix(in srgb, var(--color-bad) 5%, transparent); }
-.tl-block.is-top {
-  background: color-mix(in srgb, var(--color-bad) 10%, transparent);
-  border-left: 1px solid var(--color-bad);
-  border-right: 1px solid var(--color-bad);
-  pointer-events: auto;
-}
-.tl-block-tag {
-  position: absolute;
-  top: -22px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--color-timeline-bad);
-  color: var(--color-on-timeline-bad);
-  font-size: var(--fs-xs);
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-}
-.tl-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-  margin-top: var(--space-3);
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-.tl-legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  margin-right: var(--space-1);
-  vertical-align: -1px;
-}
 .tl-est {
   display: inline-flex;
   align-items: center;
@@ -1060,18 +925,8 @@ a.tbld:hover span { color: var(--c-gold-hi); text-decoration: underline; }
 }
 .tl-primary:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 
-/* issue 1781：移动端（<=720px）甘特图重排并彻底清零最后两处 <12px 源规则 */
+/* issue 1781 / issue 1991：移动端（<=720px）时间线摘要、分享条与步骤重排 */
 @media (max-width: 720px) {
-  .tl-chart { --lab: 64px; padding-top: 22px; }
-  .tl-row { height: 28px; }
-  .tl-track, .tl-bar, .tl-band, .tl-age { height: 22px; line-height: 22px; }
-  .tl-bar {
-    font-size: var(--fs-xs);
-    padding: 0 5px;
-    border-radius: 4px;
-  }
-  .tl-lab { font-size: var(--fs-xs); }
-  .tl-blocks { top: 22px; }
   /* #3 Jony 44c7bed：390 宽摘要 2×2，标签不断行；只有到达时间是琥珀色 */
   .tl-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); }
   .tl-summary li { padding: 6px var(--space-2); }
@@ -1130,8 +985,6 @@ a.tbld:hover span { color: var(--c-gold-hi); text-decoration: underline; }
   }
   .tl-share-sticky .tl-share { width: 100%; min-height: 48px; }
   .tl-card { padding: var(--space-2) var(--space-3); margin: var(--space-2) 0; }
-  .tl-axis span.odd, .tl-age-t, .tl-block-tag { display: none; }
-  .tl-legend { margin-top: var(--space-1); gap: var(--space-1) var(--space-2); }
   .tl-extra-controls { margin: var(--space-1) 0; }
   .tl-steps { margin-top: var(--space-3); }
   .tl-step { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
@@ -1445,13 +1298,6 @@ a.tbld:hover span { color: var(--c-gold-hi); text-decoration: underline; }
     font-size: var(--fs-xs);
   }
 }
-
-/* 3. 开局时间线：首尾刻度不居中；到达时代第 2 个标记放第二行，靠右的向左展开 */
-.tl-chart .tl-axis span:first-child { transform: none; }
-.tl-chart .tl-axis span:last-child { transform: translateX(-100%); }
-.tl-row[data-row='age'] { height: 44px; align-items: flex-start; }
-.tl-row[data-row='age'] .tl-track > span:nth-child(even) .tl-age { top: 22px; }
-.tl-age.is-end { flex-direction: row-reverse; transform: translateX(calc(-100% + 7px)); }
 
 /* #78 第 7 项：主要卡点只在「原因」和「约 m:ss（起）」之间断行（Jony #78#issuecomment-6114971407） */
 .tl-cardprev .tl-v {

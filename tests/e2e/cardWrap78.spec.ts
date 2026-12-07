@@ -20,7 +20,7 @@ for (const width of [360, 375, 390] as const) {
     for (const q of CASES) {
       test(q, async ({ page }) => {
         await page.goto(`#/builds?${q}`);
-        await expect(page.getByRole('list', { name: /时间线/ })).toBeVisible();
+        await expect(page.getByRole('region', { name: /时间线/ })).toBeVisible();
         const main = (await page.locator('[data-t="sum-bottleneck"] b').textContent())!.trim();
         await page.locator('[data-t="share-card-btn"]').filter({ visible: true }).click();
         const v = page.getByRole('dialog', { name: '分享卡' }).locator('[data-t="card-cell-1"] .tl-v');

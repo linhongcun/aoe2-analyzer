@@ -291,7 +291,7 @@ export function CustomBuildResult({
           {result.feasibilityNotes.length > 0 && <ol className="cbo-turning ds-grid-sm">{result.feasibilityNotes.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ol>}
           <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} ctx={ctx} core={core} updateOverrides={updateOverrides} resetOverrides={resetOverrides} markSplitInvalid={markSplitInvalid} />
           {timeline.harassmentReport && !hasInvalidHarassment && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} onCompareBaseline={onCompareBaseline} />}
-          <TimelineChart v={v} tl={timeline} selectedStep={draft.step} showAssume={showAssume} setShowAssume={setShowAssume} chartMode="custom" />
+          <TimelineChart v={v} tl={timeline} selectedStep={draft.step} showAssume={showAssume} setShowAssume={setShowAssume} chartMode="custom" onSelectStep={jump} />
           <TimelineSteps
             bo={order} tl={timeline} v={v} q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
             noHouses={timeline.noHouses} noNeedZh="匈奴不需要" hint={null} hideHint={() => undefined} nodeLabel={nodeLabel} roam={roam} jump={jump}

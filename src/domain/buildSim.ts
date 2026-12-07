@@ -45,6 +45,14 @@ import {
   type SiteDistances,
 } from './buildSimPhysics';
 import { createWorkerPool, TASK_INDEX, type TaskPhysicsEntry, type WorkerAgent, type WorkerFoodDraw } from './buildSimWorkers';
+import {
+  classifyAllocFastBuckets,
+  classifyWorkerPoolBuckets,
+  createTimelineSeriesRecorder,
+  finalizeTimelineSeries,
+  isTimelineCombatUnit,
+  type TimelineSeriesTrace,
+} from './buildSimTimelineSeries';
 import type { ChineseRawTech } from './chineseEconomy';
 import { alignAggregatedFactor, civDiscountFactors } from './costPolicy';
 import { createCustomSimRuntime } from './customBuildPlanner/customSimState';
@@ -94,6 +102,12 @@ export {
   type SiteDistances,
 } from './buildSimPhysics';
 export type { BuildMarketFailureEvent, BuildMarketTradeEvent, BuildMineralExtraction, MineCapsInput };
+export {
+  findTimelineSeriesSampleAt,
+  type TimelineSeriesSample,
+  type TimelineSeriesTrace,
+  type TimelineSeriesVillagers,
+} from './buildSimTimelineSeries';
 
 const VARANGIAN_INCOME = SPECIAL_INCOME.find((rule) => rule.flag === 'varangianGold');
 
@@ -318,6 +332,7 @@ export interface BuildTimeline {
   ledgerAtRequestedSec?: HarassmentLedgerSnapshot;
   combatTrace?: CombatTimelineTrace;
   macroTrace?: MacroHorizonTrace;
+  readonly timelineSeries?: TimelineSeriesTrace;
   model: { version: string; assumptions: string[] };
 }
 
@@ -487,7 +502,7 @@ function calcResourceCost(
   return out;
 }
 
-function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P: SimParams, custom?: SimulateBuildCustom) {
+function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P: SimParams, custom?: SimulateBuildCustom, recordTimelineSeries = false) {
   const m = baseMods();
   const legacy = legacyCiv(eco, civ);
   const scope = simScope(eco, [bo], civ);
@@ -608,6 +623,9 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   };
   const startVils = mechanism.startingVillagers?.(scope) ?? 3;
   const macroLedger = fullCustom?.recordMacroTrace && fullCustom?.horizonSec !== undefined ? createMacroLedgerRecorder({ horizonSec: fullCustom.horizonSec, startVillagers: startVils }) : null;
+  const seriesRecorder = recordTimelineSeries ? createTimelineSeriesRecorder() : null;
+  let completedCombatArmy = 0;
+  let landingCapturedAt: number | null = null;
   for (let i = 0; i < startVils; i++) assign(0);
   const tcPopulation = mechanism.townCenterPopulation?.(scope) ?? 5;
   let popCap = Math.min(200, tcPopulation + m.popBonus);
@@ -849,6 +867,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     stock[res] += netAmount;
     ledger?.onDeposit(res, netAmount);
     macroLedger?.onDeposit(res, netAmount);
+    seriesRecorder?.onDeposit(res, netAmount);
     if ((mineTracker || harassmentRt) && (task === 'gold' || task === 'stone') && task === res) {
       const mayanMul = m.mayanProductivity[res] ?? 1;
       const inSteadyTail = Boolean(customRuntime && nextStep >= nSteps && completedStepsCount === nSteps);
@@ -871,6 +890,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           stock[extraRes] += value;
           ledger?.onDeposit(extraRes, value);
           macroLedger?.onDeposit(extraRes, value);
+          seriesRecorder?.onDeposit(extraRes, value);
           if (mineTracker && extraRes === 'gold' && value > 0) {
             if (task === 'stone' && !rule.flag) mineTracker.addPolishStoneGold(value);
             else if (rule.flag === 'varangianGold') mineTracker.addVarangianGold(value);
@@ -972,7 +992,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     horizonActive: boolean,
   ) => {
     unitBusy.delete(key);
-    if (active.job.combatBatch) active.job.combatBatch.doneAt = r1(t);
+    if (active.job.combatBatch) {
+      active.job.combatBatch.doneAt = r1(t);
+      if (isTimelineCombatUnit(active.job.unit)) completedCombatArmy++;
+    }
     if (active.job.transitionIndex !== undefined) customRuntime?.noteTransitionFinished(active.job.transitionIndex, t);
     else customRuntime?.slotFinished(b, slot, active.job.unit, t);
     if (active.job.unit === eco.fishingShip?.unit) {
@@ -1087,11 +1110,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     stock.food += shipFoodNet;
     ledger?.onDeposit('food', shipFoodNet);
     macroLedger?.onDeposit('food', shipFoodNet);
+    seriesRecorder?.onDeposit('food', shipFoodNet);
     const shipGold = VARANGIAN_INCOME?.income?.(m, 'fish', amount, scope)?.gold ?? 0;
     if (shipGold) {
       stock.gold += shipGold;
       ledger?.onDeposit('gold', shipGold);
       macroLedger?.onDeposit('gold', shipGold);
+      seriesRecorder?.onDeposit('gold', shipGold);
       if (mineTracker && shipGold > 0) mineTracker.addVarangianGold(shipGold);
     }
   };
@@ -1631,10 +1656,18 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       customRuntime.fillSteadySlots(steadySlotDriver, 'tc_only');
       customRuntime.fillSteadySlots(steadySlotDriver, 'non_tc');
     }
+    const stepsFinished = nextStep >= nSteps && completedStepsCount === nSteps && !(drainPaidBirth && tcState?.kind === 'vil');
+    if (stepsFinished && landingCapturedAt === null) landingCapturedAt = r1(t);
+    const atHorizon = horizonLimit !== undefined && Math.abs(t - horizonLimit) <= 1e-9;
+    let borrowedBuilders = -1;
+    const getBorrowedBuilders = () => {
+      if (borrowedBuilders < 0) {
+        borrowedBuilders = 0;
+        for (let i = 0; i < constructions.length; i++) if (constructions[i]!.borrowed) borrowedBuilders++;
+      }
+      return borrowedBuilders;
+    };
     if (macroLedger && horizonLimit !== undefined && t <= horizonLimit + 1e-9) {
-      const atHorizon = Math.abs(t - horizonLimit) <= 1e-9;
-      let borrowedBuilders = 0;
-      for (let i = 0; i < constructions.length; i++) if (constructions[i]!.borrowed) borrowedBuilders++;
       macroLedger.recordSampleIfNeeded({
         tick,
         atSec: t,
@@ -1648,14 +1681,36 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           wood: alloc.wood,
           gold: alloc.gold,
           stone: alloc.stone,
-          build: alloc.build + (customRuntime?.lockedBuilderCount() ?? 0) + borrowedBuilders,
+          build: alloc.build + (customRuntime?.lockedBuilderCount() ?? 0) + getBorrowedBuilders(),
           idle: idleVils + steadyObserverVils,
         },
         stock,
         force: tick === 0 || atHorizon,
       });
-      if (atHorizon && nextStep >= nSteps && doneAt.every((x) => x !== null) && !(drainPaidBirth && tcState?.kind === 'vil')) break;
     }
+    const atHorizonBreak = Boolean(macroLedger && horizonLimit !== undefined && t <= horizonLimit + 1e-9 && atHorizon && stepsFinished);
+    if (seriesRecorder) {
+      const normalBreak = stepsFinished && (!customRuntime || customRuntime.steadyWindowFinished(t));
+      const timeoutBreak = t >= (fullCustom?.maxTimeSec ?? MAX_T);
+      const lockedBuilders = customRuntime?.lockedBuilderCount() ?? 0;
+      const villagers = harassmentRt
+        ? classifyWorkerPoolBuckets(pool.peekWorkers(), lockedBuilders, idleVils, steadyObserverVils)
+        : classifyAllocFastBuckets(alloc, lockedBuilders, getBorrowedBuilders(), idleVils, steadyObserverVils);
+      seriesRecorder.recordIfNeeded({
+        atSec: t,
+        reachedAge: age as 1 | 2 | 3 | 4,
+        activeTcCount: tcBuiltCount,
+        aliveVillagers: born,
+        villagers,
+        stock,
+        popUsed: popUsed(),
+        popCap,
+        combatArmyCount: completedCombatArmy,
+        fishingShips,
+        force: tick === 0 || atHorizonBreak || normalBreak || timeoutBreak,
+      });
+    }
+    if (atHorizonBreak) break;
 
     pool.ensureCache(computeTaskPhysics);
     tickNow = t;
@@ -1761,6 +1816,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               } else c.progress += c.bt > 0 ? dt / c.bt : jump;
             }
           }
+          if (seriesRecorder) {
+            const jumpAt = r1(tick * TICK);
+            if (jumpAt - seriesRecorder.lastAtSec() >= 1.0 - 1e-9) seriesRecorder.recordJumpAnchor(jumpAt);
+          }
         }
       }
     }
@@ -1813,8 +1872,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     housePaidAt,
     tcIdleTotal: r1(tcIdleTotal),
     end: r1(t),
+    timedOut,
+    landingCapturedAt,
     huntFoodMul: m.huntFoodMul,
     combatTrace,
+    ...(seriesRecorder ? { seriesSamples: seriesRecorder.rawSamples() } : {}),
     ...(macroTrace ? { macroTrace } : {}),
     ...(customTrace ? { customTrace } : {}),
     ...(marketState.trades.length ? { marketTrades: marketState.trades } : {}),
@@ -1896,7 +1958,15 @@ export function simulateBuild(
   const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
   const skipErrorBand = !!fullCustom?.skipErrorBand;
   const errCustom = stripErrorBandCustom(custom);
-  const reuse = !skipErrorBand && !fullCustom?.mineCaps && !fullCustom?.multiTcHooks && !(P.harassmentEvents && P.harassmentEvents.length > 0) ? fullCustom?.reuseMainTimeline : undefined;
+  const wantTimelineSeries = !custom?.skipTimelineSeries;
+  const reuse =
+    !skipErrorBand &&
+    !fullCustom?.mineCaps &&
+    !fullCustom?.multiTcHooks &&
+    !(P.harassmentEvents && P.harassmentEvents.length > 0) &&
+    (!wantTimelineSeries || Boolean(fullCustom?.reuseMainTimeline?.timelineSeries))
+      ? fullCustom?.reuseMainTimeline
+      : undefined;
   const near = skipErrorBand ? undefined : runOnce(preparedBo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, errCustom);
   const far = skipErrorBand ? undefined : runOnce(preparedBo, civ, eco, ups, { ...P, walkTiles: WALK.presets.far }, errCustom);
   const band = (x: number | null, n: number | null, f: number | null): ErrBand => ({
@@ -1909,9 +1979,16 @@ export function simulateBuild(
       ...a,
       errSec: band(a.reachAt, near.ageUps.find((x) => AGE_NAME[x.age as 2 | 3 | 4] === a.age)?.reachAt ?? null, far.ageUps.find((x) => AGE_NAME[x.age as 2 | 3 | 4] === a.age)?.reachAt ?? null),
     }));
-    return { ...reuse, steps, ageUps };
+    const reusedOut: BuildTimeline = { ...reuse, steps, ageUps };
+    if (reuse.combatTrace && !Object.prototype.propertyIsEnumerable.call(reusedOut, 'combatTrace')) {
+      Object.defineProperty(reusedOut, 'combatTrace', { value: reuse.combatTrace, enumerable: Boolean(reuse.customTrace || reuse.macroTrace), configurable: true, writable: true });
+    }
+    if (reuse.timelineSeries && !Object.prototype.propertyIsEnumerable.call(reusedOut, 'timelineSeries')) {
+      Object.defineProperty(reusedOut, 'timelineSeries', { value: reuse.timelineSeries, enumerable: Boolean(reuse.customTrace || reuse.macroTrace), configurable: true, writable: true });
+    }
+    return reusedOut;
   }
-  const R = runOnce(preparedBo, civ, eco, ups, P, custom);
+  const R = runOnce(preparedBo, civ, eco, ups, P, custom, wantTimelineSeries);
   const nearR = near ?? R,
     farR = far ?? R;
   const steps: TimelineStep[] = preparedBo.steps.map((st, i) => {
@@ -1938,6 +2015,17 @@ export function simulateBuild(
     ...(a.clickPop !== undefined ? { clickPop: a.clickPop } : {}),
   }));
   const hasMarketActions = preparedBo.steps.some((st) => st.actions.some((a) => a.type === 'marketTrade'));
+  const timelineSeries = R.seriesSamples
+    ? finalizeTimelineSeries({
+        rawSamples: R.seriesSamples,
+        runEndSec: R.end,
+        landingCapturedAt: R.landingCapturedAt,
+        timedOut: R.timedOut,
+        horizonSec: fullCustom?.horizonSec,
+        steps,
+        ageUps,
+      })
+    : undefined;
   const out: BuildTimeline = {
     buildId: input.id,
     villagerEvents: R.villagerEvents,
@@ -1955,6 +2043,7 @@ export function simulateBuild(
     tcIdleTotal: R.tcIdleTotal,
     ...(R.customTrace || R.macroTrace ? { combatTrace: R.combatTrace } : {}),
     ...(R.macroTrace ? { macroTrace: R.macroTrace } : {}),
+    ...(timelineSeries && (R.customTrace || R.macroTrace) ? { timelineSeries } : {}),
     ...(R.customTrace ? { customTrace: R.customTrace } : {}),
     ...(R.marketTrades ? { marketTrades: R.marketTrades } : {}),
     ...(R.marketFailures ? { marketFailures: R.marketFailures } : {}),
@@ -1973,7 +2062,10 @@ export function simulateBuild(
       ],
     },
   };
-  if (!R.customTrace && !R.macroTrace) Object.defineProperty(out, 'combatTrace', { value: R.combatTrace, enumerable: false, configurable: true, writable: true });
+  if (!R.customTrace && !R.macroTrace) {
+    Object.defineProperty(out, 'combatTrace', { value: R.combatTrace, enumerable: false, configurable: true, writable: true });
+    if (timelineSeries) Object.defineProperty(out, 'timelineSeries', { value: timelineSeries, enumerable: false, configurable: true, writable: true });
+  }
   return out;
 }
 

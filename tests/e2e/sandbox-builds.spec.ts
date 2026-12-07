@@ -46,7 +46,7 @@ test('时间线核心交互：8 套模板可开、估算弹窗、异常态（卡
   expect(hrefs.length).toBeGreaterThanOrEqual(6);
   for (const href of hrefs) {
     await page.goto(href);
-    await expect(page.getByRole('list', { name: '时间线', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: '时间线', exact: true })).toBeVisible();
   }
 
   // 估算假设弹窗 + 误差带 + 步骤展开/收起 + 走路距离近/中/远单调性

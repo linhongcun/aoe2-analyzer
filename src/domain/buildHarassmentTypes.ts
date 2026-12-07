@@ -249,4 +249,6 @@ export interface BuildSimLedgerOptions {
   readonly captureLedger?: boolean;
   /** 预留给下游 issue 1955 多 TC 纵深注入的扩展钩子 */
   readonly multiTcHooks?: HarassmentMultiTcHooks;
+  /** 显式跳过主路径 timelineSeries 稀疏轨迹录制（求解器阶段 1 搜索循环与列表页摘要预览专用，默认 false） */
+  skipTimelineSeries?: boolean;
 }
