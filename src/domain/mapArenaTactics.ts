@@ -11,6 +11,8 @@ import { calculateConstruction, idealConstructionSeconds } from './construction'
 import { buildSafeConstructionLink, buildSafeRelicLink, buildSafeSiegeLink, dedupeDefenderCaveats, selectDisplayBreachRows } from './mapAnalysisDisplay';
 import { calculateForwardDropLedger } from './mapAnalysisEco';
 import type { RangeCoverageResult } from './mapAnalysisTypes';
+import { resolveBackGoldUnavailableReason } from './mapCalibrationSummary';
+import type { MapPhysicalModel } from './mapModelTypes';
 import type {
   ArenaBackForestCutCardModel,
   ArenaBreachTacticRow,
@@ -62,7 +64,7 @@ const fmtDec = (val: number, maxDecimals = 1): string => {
 
 const rmsName = (input: MapArenaTacticsInput) => input.model.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms';
 
-function resolveCastleDropCoverage(base: RangeCoverageResult, goldpos: MapEnemyGoldPosition): RangeCoverageResult {
+function resolveCastleDropCoverage(base: RangeCoverageResult, goldpos: MapEnemyGoldPosition, model: MapPhysicalModel): RangeCoverageResult {
   if (goldpos !== 'back') return base;
   return {
     ...base,
@@ -71,7 +73,7 @@ function resolveCastleDropCoverage(base: RangeCoverageResult, goldpos: MapEnemyG
     marginTiles: null,
     coveredByDistanceTier: null,
     marginByDistanceTier: null,
-    reason: '已侦察背金：前金压金模型不适用，背金距墙的多局分布待校准。',
+    reason: resolveBackGoldUnavailableReason(model),
   };
 }
 
@@ -143,7 +145,7 @@ function buildCastleDropCard(input: MapArenaTacticsInput): ArenaCastleDropCardMo
     ageLocked,
     goldpos,
     backGoldRef: input.model.backGoldReference ?? null,
-    coverage: resolveCastleDropCoverage(input.castleOffenseMainGoldCoverage, goldpos),
+    coverage: resolveCastleDropCoverage(input.castleOffenseMainGoldCoverage, goldpos, input.model),
     forwardCastle,
     insideStoneCap,
     castleStoneShare,

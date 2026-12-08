@@ -1,4 +1,6 @@
-/** Issue 1988 纯物理参数共享控制栏：规模/站位、生成或样本档位与起始牲畜。 */
+/** Issue 1988 / Issue 1995 纯物理参数共享控制栏：规模/站位、自适应多局分位档位与起始牲畜。 */
+import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatMapInt, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
 import type { DistanceTier, MapHerdPreset, MapPlayerRole } from '../../../domain/mapModelTypes';
 import { MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
 import { Icon } from '../../../shared/ui/Icon';
@@ -17,6 +19,7 @@ const ROLE_OPTIONS: readonly (readonly [MapPlayerRole, string])[] = [
 
 export interface MapWorkbenchControlsProps {
   readonly capabilities: MapWorkbenchCapabilities;
+  readonly calibration: MapCalibrationSummary;
   readonly state: MapAnalysisState;
   readonly actions: MapWorkbenchActions;
   readonly herdPresets: readonly MapHerdPreset[];
@@ -24,14 +27,19 @@ export interface MapWorkbenchControlsProps {
   readonly liveNotice: string;
 }
 
-export function MapWorkbenchControls({ capabilities, state, actions, herdPresets, showHerdChoice, liveNotice }: MapWorkbenchControlsProps) {
+export function MapWorkbenchControls({ capabilities, calibration, state, actions, herdPresets, showHerdChoice, liveNotice }: MapWorkbenchControlsProps) {
   const activeSpec = MAP_RANKED_SIZE_SPECS[state.size];
-  const seedLabelText = capabilities.isOpenMap ? '样本档位' : capabilities.isTeamSize ? '单局同角色档位' : '随机生成档位';
-  const physicalNote = capabilities.isOpenMap
+  const tierLabels = getQuantileTierLabels(calibration.state);
+  const isLegacyOpenSmallSample = capabilities.isOpenMap && calibration.state === 'small_sample';
+  const seedLabelText = isLegacyOpenSmallSample ? '样本档位' : tierLabels.groupLabel;
+
+  const physicalNote = isLegacyOpenSmallSample
     ? '3 局 6 出生位实测直线下界（最小 / 中位 / 最大），非 30 局以上全量排位分位，不含林木与坡地绕行；起始牲畜对应 Arabia.rms 8 羊（4+2+2）与 7 牛（3+2+2）变体。'
-    : capabilities.isTeamSize
-      ? '单局同角色档位对应本局同角色实测最小 / 中位 / 最大直线下界（1 局样本，不含绕行）；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。'
-      : '随机生成档位同步刷新 2D 拓扑标尺与 1v1 空间几何距离面板（前/背金并列展示，不含移速与射程判定）；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。';
+    : calibration.state === 'calibrated'
+      ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），主读数采用 8 邻接加权可通行路径并同步对照直线下界；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+      : calibration.state === 'small_sample'
+        ? `当前仅 ${formatMapInt(calibration.sampleMatchCount)} 局同版实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，非全量分位；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+        : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本生成区间下限 / 中位 / 上限。`;
 
   return (
     <div className="map-wb-controls ds-card ds-stack-md" data-testid="map-wb-controls">
@@ -63,11 +71,15 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
           </div>
           {!capabilities.supportsMultiSize && <p className="note map-wb-size-note">当前地图暂仅含 1v1 物理模型，2v2–4v4 尚未建模。</p>}
         </div>
-        {state.size === '2v2' && (
+        {capabilities.isScatteredNomad && state.size !== '1v1' ? (
+          <div className="map-wb-role-readonly" data-testid="map-wb-nomad-role-badge">
+            <span className="map-wb-pill map-wb-pill-neutral nw">3 散民随机分布 · 无固定边家/内家</span>
+          </div>
+        ) : state.size === '2v2' ? (
           <div className="map-wb-role-readonly" data-testid="map-wb-2v2-role-badge">
             <span className="map-wb-pill map-wb-pill-neutral nw">双边家 · 每队 2 边家，无内家</span>
           </div>
-        )}
+        ) : null}
         {capabilities.supportsRoleChoice && (
           <div className="map-wb-field map-wb-field-role ds-stack-md">
             <span className="map-wb-label">
@@ -97,7 +109,7 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
       <div className="map-wb-param-grid">
         <div className="map-wb-field map-wb-field-seed ds-stack-md">
           <span className="map-wb-label">{seedLabelText}</span>
-          <div className="map-wb-seg" role="group" aria-label={seedLabelText}>
+          <div className="map-wb-seg map-wb-seed-seg" role="group" aria-label={seedLabelText}>
             {SEED_OPTIONS.map(([tier, label]) => (
               <button
                 key={tier}
@@ -106,7 +118,8 @@ export function MapWorkbenchControls({ capabilities, state, actions, herdPresets
                 aria-pressed={state.seed === tier}
                 onClick={() => actions.patchState({ seed: tier })}
               >
-                {label}
+                <span className="map-wb-seed-main nw">{label}</span>
+                {!isLegacyOpenSmallSample && <span className="map-wb-seed-sub num nw">{tierLabels.tierCode[tier]}</span>}
               </button>
             ))}
           </div>

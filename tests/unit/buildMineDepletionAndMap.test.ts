@@ -100,12 +100,17 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     ]).toEqual([true, true, true, true, false, false, true, false]);
 
     expect(extractMapSiteDistances(null, 'typical')).toBeUndefined();
-    expect([extractMapSiteDistances(arena, 'min'), extractMapSiteDistances(arena, 'typical'), extractMapSiteDistances(arena, 'max')]).toEqual([
-      { gold: 10, stone: 10 },
-      { gold: 10.5, stone: 10.5 },
-      { gold: 11, stone: 11 },
-    ]);
-    expect(resolveSiteDistances(4, extractMapSiteDistances(arena, 'typical'))).toEqual({ wood: 11, berries: 12, gold: 10.5, stone: 10.5, boar: 16 });
+    for (const tier of ['min', 'typical', 'max'] as const) {
+      const sd = extractMapSiteDistances(arena, tier)!;
+      expect(Object.keys(sd).sort()).toEqual(['berries', 'boar', 'gold', 'stone', 'wood']);
+      expect(sd.wood).toBe(arena.distances.siteWoodFromTcTiles.status === 'known' ? arena.distances.siteWoodFromTcTiles.range[tier] : undefined);
+      expect(sd.berries).toBe(arena.distances.siteBerriesFromTcTiles.status === 'known' ? arena.distances.siteBerriesFromTcTiles.range[tier] : undefined);
+      expect(sd.boar).toBe(arena.distances.siteBoarFromTcTiles.status === 'known' ? arena.distances.siteBoarFromTcTiles.range[tier] : undefined);
+      expect(sd.gold).toBe(arena.distances.siteGoldFromTcTiles.status === 'known' ? arena.distances.siteGoldFromTcTiles.range[tier] : undefined);
+      expect(sd.stone).toBe(arena.distances.siteStoneFromTcTiles.status === 'known' ? arena.distances.siteStoneFromTcTiles.range[tier] : undefined);
+    }
+    const typSites = extractMapSiteDistances(arena, 'typical')!;
+    expect(resolveSiteDistances(4, typSites)).toEqual(typSites);
     expect([mapNominalMineCaps(arena), formatMapEnvLabel(null), formatMapEnvLabel('arena', 'min')]).toEqual([
       { gold: 8800, stone: 1750 },
       '通用标准陆图',

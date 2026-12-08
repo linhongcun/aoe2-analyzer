@@ -15,6 +15,7 @@ import { calculateForwardDropLedger, calculateRelicControlLedger } from './mapAn
 import { calculateScoutWallReachTime, calculateTravelTime, createMapAnalysisContext } from './mapAnalysisTravel';
 import type { MapAnalysisContext, RelicControlLedgerResult, TravelTimeResult } from './mapAnalysisTypes';
 import { buildMapArenaTacticsModel } from './mapArenaTactics';
+import { resolveBackGoldUnavailableReason, resolveMapCalibrationSummary } from './mapCalibrationSummary';
 import { getBuildingFootprint, resolveMapStartingAssets, summarizeZoneResources } from './mapModel';
 import type { DistanceMetric, DistanceTier, MapEnemyGoldPosition, MapPhysicalModel, MapStartingAssetSummary, MapZoneResourceSummary } from './mapModelTypes';
 import { polishContext, polishStoneGold } from './polishEconomy';
@@ -24,6 +25,7 @@ import {
   applyEnemyGoldposCoverage,
   ARENA_ENEMY_BERRIES_TO_WALL_UNKNOWN,
   ARENA_OVERLAY_BUILDING_IDS,
+  extractBackGoldDistribution,
   fmtArenaDec,
   getEnemyMainGoldRangeBadge,
   getStandardRangeBadge,
@@ -142,43 +144,27 @@ function buildArenaForwardTowerDrop(params: {
   readonly tier: DistanceTier;
   readonly builders: number;
   readonly goldpos: MapEnemyGoldPosition;
+  readonly backGoldReason: string;
   readonly rangeTechIds: readonly number[];
   readonly zoneSummary: MapZoneResourceSummary;
   readonly startingAssetsSelf: MapStartingAssetSummary;
 }): ArenaForwardTowerDropModel {
-  const { analysisCtx, model, civ, civZh, age, tier, builders, goldpos, rangeTechIds, zoneSummary, startingAssetsSelf } = params;
+  const { analysisCtx, model, civ, civZh, age, tier, builders, goldpos, backGoldReason, rangeTechIds, zoneSummary, startingAssetsSelf } = params;
   const buildingId: 79 | 1665 = civ === 'Sicilians' ? 1665 : 79;
   const building = analysisCtx.core.buildingById[buildingId];
   const buildingName = building?.zh ?? (buildingId === 1665 ? '城楼' : '瞭望箭塔');
   const wallThick = model.topology.wallThicknessTiles;
 
   const forwardTower = calculateForwardDropLedger(analysisCtx, {
-    civ,
-    age,
-    buildingId,
-    builders,
-    travelDistance: model.distances.ownTcToEnemyWallTiles,
-    hasTownCenter: true,
-    techIds: [],
-    originalTask: 'wood',
-    gatherWalkTiles: 3,
-    gatherFarmTiles: 0,
-    baselineBuilders: 1,
+    civ, age, buildingId, builders, travelDistance: model.distances.ownTcToEnemyWallTiles, hasTownCenter: true, techIds: [], originalTask: 'wood', gatherWalkTiles: 3, gatherFarmTiles: 0, baselineBuilders: 1,
   });
 
   const legalTowerTechSet = new Set(legalRangeTechsFor(analysisCtx, buildingId, civ, age).map((x) => x.tech.id));
-  const towerTechIds = rangeTechIds.filter((id) => legalTowerTechSet.has(id));
   const baseCoverage = evaluateRangeCoverage(analysisCtx, {
-    buildingId,
-    civ,
-    age,
-    techIds: towerTechIds,
-    targetDistanceInsideWall: model.distances.mainGoldToWallTiles,
-    wallThicknessTiles: wallThick,
-    wallExternalSetbackTiles: 0,
-    buildingFootprint: getBuildingFootprint(model, buildingId),
+    buildingId, civ, age, techIds: rangeTechIds.filter((id) => legalTowerTechSet.has(id)),
+    targetDistanceInsideWall: model.distances.mainGoldToWallTiles, wallThicknessTiles: wallThick, wallExternalSetbackTiles: 0, buildingFootprint: getBuildingFootprint(model, buildingId),
   });
-  const coverage = applyEnemyGoldposCoverage(baseCoverage, goldpos);
+  const coverage = applyEnemyGoldposCoverage(baseCoverage, goldpos, backGoldReason);
 
   const insideStoneRaw = zoneSummary.inside.stone.nominalAmount;
   const insideStoneCap = Number.isFinite(insideStoneRaw) && insideStoneRaw > 0 ? insideStoneRaw : null;
@@ -251,6 +237,9 @@ export function buildSandboxArenaStrategyModel(input: SandboxArenaStrategyInput)
   const oppCivZh = oppCiv ? (civByEn(oppCiv)?.zh ?? oppCiv) : '通用对手';
   const analysisCtx = input.analysisCtx ?? createMapAnalysisContext(core, trees);
   const wallThick = model.topology.wallThicknessTiles;
+  const calibration = resolveMapCalibrationSummary(model);
+  const backGoldDistribution = extractBackGoldDistribution(model, calibration);
+  const backGoldReason = resolveBackGoldUnavailableReason(model);
 
   const startingAssetsSelf = resolveMapStartingAssets(model, civ, { core, trees });
   const startingAssetsOpp = oppCiv ? resolveMapStartingAssets(model, oppCiv, { core, trees }) : null;
@@ -290,36 +279,15 @@ export function buildSandboxArenaStrategyModel(input: SandboxArenaStrategyInput)
   const rangeTargets: ArenaRangeTargetRow[] =
     anchor === 'enemy_outside_wall'
       ? (() => {
-          const goldRes = applyEnemyGoldposCoverage(evalCoverage(bid, model.distances.mainGoldToWallTiles, wallThick, activeTechs), goldpos);
+          const goldRes = applyEnemyGoldposCoverage(evalCoverage(bid, model.distances.mainGoldToWallTiles, wallThick, activeTechs), goldpos, backGoldReason);
           const tcRes = evalCoverage(bid, model.distances.tcToFrontWallTiles, wallThick, activeTechs);
           const stoneRes = evalCoverage(bid, model.distances.mainStoneToWallTiles, wallThick, activeTechs);
           const berryRes = evalCoverage(bid, ARENA_ENEMY_BERRIES_TO_WALL_UNKNOWN, wallThick, activeTechs);
           return [
-            {
-              id: 'enemyGold',
-              label: `敌墙内主金（${goldTiles} 块）`,
-              crossesWall: true,
-              isEnemyMainGold: true,
-              result: goldRes,
-              badge: getEnemyMainGoldRangeBadge(goldRes.status, goldpos),
-            },
+            { id: 'enemyGold', label: `敌墙内主金（${goldTiles} 块）`, crossesWall: true, isEnemyMainGold: true, result: goldRes, badge: getEnemyMainGoldRangeBadge(goldRes.status, goldpos) },
             { id: 'enemyTc', label: '敌方城镇中心', crossesWall: true, isEnemyMainGold: false, result: tcRes, badge: getStandardRangeBadge(tcRes.status) },
-            {
-              id: 'enemyStone',
-              label: `敌墙内主石（${stoneTiles} 块）`,
-              crossesWall: true,
-              isEnemyMainGold: false,
-              result: stoneRes,
-              badge: getStandardRangeBadge(stoneRes.status),
-            },
-            {
-              id: 'enemyBerries',
-              label: '敌方浆果丛（6 丛）',
-              crossesWall: true,
-              isEnemyMainGold: false,
-              result: berryRes,
-              badge: getStandardRangeBadge(berryRes.status),
-            },
+            { id: 'enemyStone', label: `敌墙内主石（${stoneTiles} 块）`, crossesWall: true, isEnemyMainGold: false, result: stoneRes, badge: getStandardRangeBadge(stoneRes.status) },
+            { id: 'enemyBerries', label: '敌方浆果丛（6 丛）', crossesWall: true, isEnemyMainGold: false, result: berryRes, badge: getStandardRangeBadge(berryRes.status) },
           ];
         })()
       : (() => {
@@ -328,64 +296,22 @@ export function buildSandboxArenaStrategyModel(input: SandboxArenaStrategyInput)
           const wsRes = evalCoverage(bid, model.distances.forwardWorkshopToEnemyWallTiles, wallThick, activeTechs);
           const relicRes = evalCoverage(bid, model.distances.ownGateToRelicNearestTiles, wallThick, activeTechs);
           return [
-            {
-              id: 'ownGoldDef',
-              label: `己方墙内主金保护（${goldTiles} 块）`,
-              crossesWall: false,
-              isEnemyMainGold: false,
-              result: ownGoldRes,
-              badge: getStandardRangeBadge(ownGoldRes.status),
-            },
-            {
-              id: 'ownStoneDef',
-              label: `己方墙内主石保护（${stoneTiles} 块）`,
-              crossesWall: false,
-              isEnemyMainGold: false,
-              result: ownStoneRes,
-              badge: getStandardRangeBadge(ownStoneRes.status),
-            },
-            {
-              id: 'forwardWorkshop',
-              label: '我方前墙外缘推进区',
-              crossesWall: true,
-              isEnemyMainGold: false,
-              result: wsRes,
-              badge: getStandardRangeBadge(wsRes.status),
-            },
-            {
-              id: 'nearestRelic',
-              label: '中场最近圣物压制',
-              crossesWall: true,
-              isEnemyMainGold: false,
-              result: relicRes,
-              badge: getStandardRangeBadge(relicRes.status),
-            },
+            { id: 'ownGoldDef', label: `己方墙内主金保护（${goldTiles} 块）`, crossesWall: false, isEnemyMainGold: false, result: ownGoldRes, badge: getStandardRangeBadge(ownGoldRes.status) },
+            { id: 'ownStoneDef', label: `己方墙内主石保护（${stoneTiles} 块）`, crossesWall: false, isEnemyMainGold: false, result: ownStoneRes, badge: getStandardRangeBadge(ownStoneRes.status) },
+            { id: 'forwardWorkshop', label: '我方前墙外缘推进区', crossesWall: true, isEnemyMainGold: false, result: wsRes, badge: getStandardRangeBadge(wsRes.status) },
+            { id: 'nearestRelic', label: '中场最近圣物压制', crossesWall: true, isEnemyMainGold: false, result: relicRes, badge: getStandardRangeBadge(relicRes.status) },
           ];
         })();
 
   const activeOverlayRange = rangeTargets.find((r) => r.result.effectiveRange !== null)?.result.effectiveRange ?? null;
   const legalCastleTechSet = new Set(legalRangeTechsFor(analysisCtx, 82, civ, age).map((x) => x.tech.id));
   const castleOffenseMainGoldCoverage = applyEnemyGoldposCoverage(
-    evalCoverage(
-      82,
-      model.distances.mainGoldToWallTiles,
-      wallThick,
-      activeTechs.filter((id) => legalCastleTechSet.has(id)),
-    ),
+    evalCoverage(82, model.distances.mainGoldToWallTiles, wallThick, activeTechs.filter((id) => legalCastleTechSet.has(id))),
     goldpos,
+    backGoldReason,
   );
   const forwardCastleDrop = calculateForwardDropLedger(analysisCtx, {
-    civ,
-    age,
-    buildingId: 82,
-    builders,
-    travelDistance: model.distances.ownTcToEnemyWallTiles,
-    hasTownCenter: true,
-    techIds: [],
-    originalTask: 'wood',
-    gatherWalkTiles: 3,
-    gatherFarmTiles: 0,
-    baselineBuilders: 1,
+    civ, age, buildingId: 82, builders, travelDistance: model.distances.ownTcToEnemyWallTiles, hasTownCenter: true, techIds: [], originalTask: 'wood', gatherWalkTiles: 3, gatherFarmTiles: 0, baselineBuilders: 1,
   });
 
   const breachCommon = {
@@ -455,17 +381,7 @@ export function buildSandboxArenaStrategyModel(input: SandboxArenaStrategyInput)
   });
 
   const towerDrop = buildArenaForwardTowerDrop({
-    analysisCtx,
-    model,
-    civ,
-    civZh,
-    age,
-    tier,
-    builders,
-    goldpos,
-    rangeTechIds: activeTechs,
-    zoneSummary,
-    startingAssetsSelf,
+    analysisCtx, model, civ, civZh, age, tier, builders, goldpos, backGoldReason, rangeTechIds: activeTechs, zoneSummary, startingAssetsSelf,
   });
 
   return {
@@ -477,6 +393,8 @@ export function buildSandboxArenaStrategyModel(input: SandboxArenaStrategyInput)
     tier,
     age,
     physicalHref: buildPureMapModelHref(model.mapId, tier, input.herd),
+    calibration,
+    backGoldDistribution,
     normalizedOverlay,
     overlayBuildingOptions,
     activeOverlayRange,

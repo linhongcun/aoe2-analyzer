@@ -1,0 +1,201 @@
+/**
+ * 页尾溯源区 Layer 1 纯数据行构造器（Issue 1995，零 React / 零 CORE / 零 ECO）。
+ * 统一使用 formatMapTiles1 与短原子词数组，严禁拼串单局 matchId 或对长中文挂 .nw。
+ */
+import type { MapCalibrationSummary } from '../../domain/mapCalibrationSummary';
+import {
+  formatDetourDelta,
+  formatDetourRatio,
+  formatMapInt,
+  formatMapTiles1,
+  getQuantileTierLabels,
+  resolveDualDistance,
+  resolveRoleProfileSlice,
+  wallExtQuantilesToClearanceMetric,
+} from '../../domain/mapMetricFormat';
+import type { DistanceMeasurementBasis, DistanceMetric, MapPhysicalModel, MapPlayerRole } from '../../domain/mapModelTypes';
+import { getSpatialRoutes } from '../../domain/mapSpatial';
+
+export interface ProvenanceSummaryCard {
+  readonly id: string;
+  readonly label: string;
+  readonly atoms: readonly string[];
+  readonly note: string;
+}
+
+export interface ProvenanceBasisRow {
+  readonly id: string;
+  readonly label: string;
+  readonly basis: DistanceMeasurementBasis | 'mixed' | 'unknown';
+  readonly tierText: string;
+  readonly extremeText: string;
+  readonly note: string;
+}
+
+export function buildProvenanceSummaryCards(model: MapPhysicalModel, calibration: MapCalibrationSummary): readonly ProvenanceSummaryCard[] {
+  const tierLabels = getQuantileTierLabels(calibration.state);
+  const sampleAtoms =
+    calibration.sampleMatchCount > 0
+      ? [
+          `${formatMapInt(calibration.sampleMatchCount)} 局`,
+          ...(calibration.observedCount !== null ? [`${formatMapInt(calibration.observedCount)} 观测位`] : []),
+        ]
+      : ['0 局实测'];
+  const sampleNote =
+    calibration.state === 'calibrated'
+      ? `已达 30+ 局多局校准门槛（${model.matchSize}）`
+      : calibration.state === 'small_sample'
+        ? `未满 30 局校准门槛（${model.matchSize}）`
+        : '仅脚本约束，当前规模无录像样本';
+
+  return [
+    {
+      id: 'version',
+      label: '版本与脚本',
+      atoms: [`DE ${calibration.dataBuild}`, `${calibration.scriptFile} ${model.rmsAnchor.scriptVersion}`],
+      note: '固定 .dat 与官方地图脚本参数',
+    },
+    {
+      id: 'samples',
+      label: '实测样本规模',
+      atoms: sampleAtoms,
+      note: sampleNote,
+    },
+    {
+      id: 'routing',
+      label: '空间测距口径',
+      atoms: calibration.hasWalkableMetrics ? ['8 邻接加权可走', '禁斜穿'] : ['欧氏直线下界'],
+      note: calibration.hasWalkableMetrics ? '城门外缘起算，同步对照直线下界' : '不含地形与建筑障碍绕行',
+    },
+    {
+      id: 'quantiles',
+      label: '分位与精度',
+      atoms: [`${tierLabels.minShort}/${tierLabels.typicalShort}/${tierLabels.maxShort}`, 'min–max', '1 位小数'],
+      note: '主屏与口径表 1 位小数，单局明细 2 位小数',
+    },
+  ];
+}
+
+function formatMetricTriplet(min: number, typical: number, max: number): string {
+  return `${formatMapTiles1(min)} / ${formatMapTiles1(typical)} / ${formatMapTiles1(max)} 格`;
+}
+
+function buildWalkableRow(id: string, label: string, metric: DistanceMetric | undefined, fallbackNote: string): ProvenanceBasisRow {
+  const dual = resolveDualDistance(metric);
+  if (!dual.known || !dual.primaryRange || !dual.metric) {
+    return { id, label, basis: 'unknown', tierText: '未采样', extremeText: '—', note: fallbackNote };
+  }
+  const p = dual.primaryRange;
+  const tierText = formatMetricTriplet(p.min, p.typical, p.max);
+  const extremeText = dual.extremeMinMax ? `${formatMapTiles1(dual.extremeMinMax[0])}–${formatMapTiles1(dual.extremeMinMax[1])} 格` : '—';
+
+  if (dual.mode === 'walkable' && dual.straightRange) {
+    const s = dual.straightRange;
+    const delta = formatDetourDelta(p.typical, s.typical);
+    const ratioStr = dual.detourQuantiles ? `×${dual.detourQuantiles.p50.toFixed(2)}` : formatDetourRatio(p.typical, s.typical);
+    const straightStr = `直线下界中位 ${formatMapTiles1(s.typical)} 格（${formatMapTiles1(s.min)}–${formatMapTiles1(s.max)} 格），绕行 ${delta}${ratioStr ? ` / ${ratioStr}` : ''}。`;
+    return { id, label, basis: 'walkable_path_bfs', tierText, extremeText, note: straightStr };
+  }
+
+  return {
+    id,
+    label,
+    basis: dual.metric.measurementBasis ?? 'straight_line_lower_bound',
+    tierText,
+    extremeText,
+    note: fallbackNote,
+  };
+}
+
+function buildWallClearanceRow(id: string, label: string, metric: DistanceMetric | undefined, wallThick: number, extraNote: string): ProvenanceBasisRow {
+  const dual = resolveDualDistance(metric);
+  if (!dual.known || !dual.primaryRange || !dual.metric) {
+    return { id, label, basis: 'unknown', tierText: '未采样', extremeText: '—', note: extraNote };
+  }
+  const r = dual.primaryRange;
+  const tierText = formatMetricTriplet(r.min, r.typical, r.max);
+  const extremeText = dual.extremeMinMax ? `${formatMapTiles1(dual.extremeMinMax[0])}–${formatMapTiles1(dual.extremeMinMax[1])} 格` : '—';
+  const extText = formatMetricTriplet(r.min + wallThick, r.typical + wallThick, r.max + wallThick);
+  return {
+    id,
+    label,
+    basis: dual.metric.measurementBasis ?? 'straight_line_lower_bound',
+    tierText,
+    extremeText,
+    note: `隔 ${formatMapInt(wallThick)} 格石墙外缘净距 ${extText}（纯直线净距，不含穿墙步行）。${extraNote}`,
+  };
+}
+
+export function buildProvenanceBasisRows(
+  model: MapPhysicalModel,
+  role: MapPlayerRole,
+  calibration: MapCalibrationSummary,
+): readonly ProvenanceBasisRow[] {
+  const d = model.distances;
+  const wallR = formatMapInt(model.topology.scriptWallRadiusTiles.value);
+  const wallThick = model.topology.wallThicknessTiles;
+  const relicMin = formatMapInt(model.zones.center.relicMinDistanceFromPlayerTiles);
+  const ring = model.teamLayout.nominalSpawnRingRadiusTiles;
+  const c = model.zones.center;
+  const rows: ProvenanceBasisRow[] = [
+    {
+      id: 'script-wall-radius',
+      label: model.matchSize === '1v1' ? '出生点至预建石墙（脚本）' : '出生点至预建石墙 / 名义出生环',
+      basis: 'rms_script_radius',
+      tierText: ring !== undefined && model.matchSize !== '1v1' ? `${wallR} 格 / 环 ${formatMapTiles1(ring)} 格` : `${wallR} 格`,
+      extremeText: '—',
+      note: `${calibration.scriptFile} ${model.rmsAnchor.scriptVersion} 脚本生成参数，不等同于实际可通行步距。`,
+    },
+    {
+      id: 'script-relic-min',
+      label: '出生点至中场圣物（脚本约束）',
+      basis: 'rms_script_radius',
+      tierText: `≥ ${relicMin} 格`,
+      extremeText: '—',
+      note: `全图 ${formatMapInt(c.relicCount)} 件圣物距出生点 ≥ ${relicMin} 格${c.relicTempMinSpacingTiles !== undefined ? `，同批临时间距 ${formatMapTiles1(c.relicTempMinSpacingTiles)} 格` : ''}。`,
+    },
+  ];
+
+  const enc = model.enclosureProfile;
+  const activeEnc = resolveRoleProfileSlice(enc, role) ?? enc;
+
+  if (model.matchSize === '1v1') {
+    rows.push(
+      buildWalkableRow('gate-to-enemy-wall', '己门至最近敌墙或城门', d.ownGateToEnemyGateTiles, '城门外缘至敌方最近石墙或城门。'),
+      buildWalkableRow('gate-to-enemy-gate-only', '己门至敌方城门（门对门）', d.ownGateToEnemyGateOnlyTiles, '严格城门对城门距离。'),
+      buildWalkableRow('tc-to-own-gate', '己方 TC 至己方城门', d.tcToOwnGateTiles, `对应脚本墙半径 ${wallR} 格实测距。`),
+      buildWalkableRow('tc-to-enemy-wall', '己方 TC 至最近敌墙或城门', d.ownTcToEnemyWallTiles, '独立多局实测，非分段分位机械直加。'),
+      buildWalkableRow('gate-to-nearest-relic', '己门至近侧圣物', d.ownGateToRelicNearestTiles, `全图 ${formatMapInt(c.relicCount)} 件圣物中最近 1 件。`),
+      buildWalkableRow('gate-to-median-relic', '己门至中位圣物', d.ownGateToRelicMedianTiles, '全图 5 件圣物排序中位 1 件。'),
+      buildWalkableRow('gate-to-farthest-relic', '己门至全图最远圣物', d.ownGateToRelicFarthestTiles, '全图 5 件圣物中最远 1 件。'),
+    );
+  } else {
+    for (const route of getSpatialRoutes(model, { role })) {
+      rows.push(buildWalkableRow(`spatial-${route.routeId}`, route.labelZh, route.metric, route.metric.provenance.summary));
+    }
+    rows.push(
+      buildWalkableRow('tc-to-own-gate', '己方 TC 至己方城门', d.tcToOwnGateTiles, `全图聚合实测，对应脚本墙半径 ${wallR} 格。`),
+      buildWalkableRow('tc-to-enemy-wall', '己方 TC 至最近敌墙或城门', d.ownTcToEnemyWallTiles, '独立多局实测，非分段分位机械直加。'),
+    );
+  }
+
+  const nonFrontMetric = activeEnc && enc ? wallExtQuantilesToClearanceMetric(activeEnc.nonFrontMainGoldNearestWallExt, wallThick, enc.provenance) : undefined;
+  rows.push(
+    buildWallClearanceRow('front-gold-to-wall', '前向主金至石墙内缘', d.mainGoldToWallTiles, wallThick, '仅统计前向扇区主金。'),
+    nonFrontMetric
+      ? buildWallClearanceRow('nonfront-gold-to-wall', '非前向主金（侧/背）至石墙内缘', nonFrontMetric, wallThick, '汇总侧向与背向主金。')
+      : { id: 'nonfront-gold-to-wall', label: '非前向主金（侧/背）至石墙内缘', basis: 'unknown', tierText: '未采样', extremeText: '—', note: '多局分布待校准。' },
+    buildWallClearanceRow('main-stone-to-wall', '主石至石墙内缘', d.mainStoneToWallTiles, wallThick, '统计全部有效主石。'),
+    buildWallClearanceRow('tc-to-front-wall', '己方 TC 至前墙内缘', d.tcToFrontWallTiles, wallThick, '4×4 城镇中心至最近石墙内缘。'),
+    {
+      id: 'back-forest-depth',
+      label: '背靠树林切树深度',
+      basis: 'unknown',
+      tierText: '未采样',
+      extremeText: '—',
+      note: '外围可砍伐林带无唯一固定路径厚度，保持未采样诚实边界。',
+    },
+  );
+
+  return rows;
+}

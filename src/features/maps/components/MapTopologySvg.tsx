@@ -1,7 +1,9 @@
-/** 1v1 比例 2D 封闭拓扑图 SVG 渲染器与纯物理图例栏（Issue 1988）。 */
+/** 1v1 比例 2D 封闭拓扑图 SVG 渲染器与纯物理图例栏（Issue 1988 / Issue 1995）。 */
+import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatMapInt, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
 import type { DistanceTier, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { TOPO_VIEWBOX_SIZE, type TopologyLayout } from '../mapTopologyLayout';
-import { formatNumber } from '../mapWorkbenchFormat';
+import { MapDualMetricReadout } from './MapDualMetricReadout';
 import { TopoCardShell, topoDiamondPath, TopoLabelLayer, topoPointsAttr, TopoScaleBar, TopoTcPair } from './MapTopologySvgBase';
 
 export interface MapTopologySvgProps {
@@ -9,6 +11,7 @@ export interface MapTopologySvgProps {
   readonly layout: TopologyLayout;
   readonly seed: DistanceTier;
   readonly seedLabel: string;
+  readonly calibration: MapCalibrationSummary;
 }
 
 const FOREST_RING_POINTS: readonly (readonly [number, number, number])[] = [
@@ -22,22 +25,16 @@ const FOREST_RING_POINTS: readonly (readonly [number, number, number])[] = [
   [382, 38, 28],
 ];
 
-function metricValue(model: MapPhysicalModel, key: 'ownGateToEnemyGateTiles' | 'ownTcToEnemyWallTiles', seedKey: 'min' | 'typical' | 'max'): number | null {
-  const metric = model.distances[key];
-  return metric.status === 'known' ? metric.range[seedKey] : null;
-}
+export function MapTopologySvg({ model, layout, seed, seedLabel, calibration }: MapTopologySvgProps) {
+  const tierLabels = getQuantileTierLabels(calibration.state);
 
-export function MapTopologySvg({ model, layout, seed, seedLabel }: MapTopologySvgProps) {
-  const seedKey = seed;
-  const gateTiles = metricValue(model, 'ownGateToEnemyGateTiles', seedKey);
-  const tcTiles = metricValue(model, 'ownTcToEnemyWallTiles', seedKey);
   return (
     <TopoCardShell
       headId={`map-topo-head-${model.mapId}`}
       title="2D 封闭空间比例拓扑示意"
       pill={
         <>
-          {seedLabel}档 ·{' '}
+          {seedLabel}（<span className="num nw">{tierLabels.tierCode[seed]}</span>） ·{' '}
           <span className="num nw">
             {model.topology.widthTiles}×{model.topology.heightTiles}
           </span>
@@ -51,7 +48,11 @@ export function MapTopologySvg({ model, layout, seed, seedLabel }: MapTopologySv
         { key: 'forest', swatchClass: 'map-topo-swatch-forest', label: '外围与背靠树林' },
         { key: 'wall', swatchClass: 'map-topo-swatch-wall', label: '预建石墙与城门' },
         { key: 'gold', swatchClass: 'map-topo-swatch-gold', label: '主金（前向示意）/ 外金' },
-        { key: 'back-gold', swatchClass: 'map-topo-swatch-gold-ghost', label: '主金（背向示意，距离待校准）' },
+        {
+          key: 'back-gold',
+          swatchClass: 'map-topo-swatch-gold-ghost',
+          label: calibration.state === 'calibrated' ? '主金（非前向实测）' : '主金（背向示意，距离待校准）',
+        },
         { key: 'stone', swatchClass: 'map-topo-swatch-stone', label: '主石 / 外石' },
         { key: 'food', swatchClass: 'map-topo-swatch-food', label: '自然食物' },
         {
@@ -67,19 +68,21 @@ export function MapTopologySvg({ model, layout, seed, seedLabel }: MapTopologySv
       afterFrame={
         <div className="map-topo-key-scale ds-grid-2" data-testid="map-topo-key-scale">
           <div className="map-topo-key-scale-head ds-row-wrap-between">
-            <span className="ds-field-label">关键尺度速览（{seedLabel}档）</span>
+            <span className="ds-field-label">
+              关键尺度速览（{seedLabel} <span className="num nw">{tierLabels.tierCode[seed]}</span>）
+            </span>
             <span className="map-wb-pill map-wb-pill-neutral nw">
-              墙半径 <span className="num nw">{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</span> · 墙厚{' '}
-              <span className="num nw">{formatNumber(model.topology.wallThicknessTiles, 0)} 格</span>
+              墙半径 <span className="num nw">{formatMapInt(model.topology.scriptWallRadiusTiles.value)} 格</span> · 墙厚{' '}
+              <span className="num nw">{formatMapInt(model.topology.wallThicknessTiles)} 格</span>
             </span>
           </div>
           <div className="map-topo-key-box ds-subcard">
             <span className="ds-muted-xs">己门至最近敌墙/门</span>
-            <strong className="num nw">{gateTiles !== null ? `${formatNumber(gateTiles, 0)} 格` : '待校准'}</strong>
+            <MapDualMetricReadout kind="walkable" metric={model.distances.ownGateToEnemyGateTiles} seed={seed} calibrationState={calibration.state} compact />
           </div>
           <div className="map-topo-key-box ds-subcard">
             <span className="ds-muted-xs">己方 TC 至最近敌墙/门</span>
-            <strong className="num nw">{tcTiles !== null ? `${formatNumber(tcTiles, 0)} 格` : '待校准'}</strong>
+            <MapDualMetricReadout kind="walkable" metric={model.distances.ownTcToEnemyWallTiles} seed={seed} calibrationState={calibration.state} compact />
           </div>
         </div>
       }

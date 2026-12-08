@@ -1,4 +1,5 @@
-/** Issue 1988 纯物理地图工作台格式化、口径微标映射与抬头文案（零 React）。 */
+/** Issue 1988 / Issue 1995 纯物理地图工作台格式化、口径微标映射与抬头文案（零 React）。 */
+import type { MapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { DistanceMeasurementBasis, DistanceTier, MapPhysicalModel, ProvenanceKind } from '../../domain/mapModelTypes';
 
 export interface ProvenanceBadgeMeta {
@@ -10,9 +11,9 @@ export interface ProvenanceBadgeMeta {
 export const PROVENANCE_KIND_META: Readonly<Record<string, ProvenanceBadgeMeta>> = {
   dat_fixed: { label: '.dat 实算', tone: 'good', icon: 'database' },
   rms_script_bound: { label: 'RMS 区间模型', tone: 'link', icon: 'map' },
-  modeled_estimate: { label: '待客户端校准项', tone: 'warn', icon: 'triangle-alert' },
-  unknown: { label: '未采样未知项', tone: 'warn', icon: 'triangle-alert' },
-  seed_measured: { label: '客户端种子采样', tone: 'good', icon: 'database' },
+  modeled_estimate: { label: '小样本实测 / 估算', tone: 'warn', icon: 'triangle-alert' },
+  unknown: { label: '未采样边界', tone: 'warn', icon: 'triangle-alert' },
+  seed_measured: { label: '多局排位实测', tone: 'good', icon: 'database' },
 };
 
 export function getProvenanceBadgeMeta(kind: ProvenanceKind | string): ProvenanceBadgeMeta {
@@ -36,34 +37,12 @@ export interface DistanceBasisBadgeMeta {
 }
 
 export function getDistanceBasisMeta(basis: DistanceMeasurementBasis | 'mixed' | 'unknown'): DistanceBasisBadgeMeta {
+  if (basis === 'walkable_path_bfs') return { label: '可通行路径', tone: 'link' };
   if (basis === 'rms_script_radius') return { label: '脚本半径', tone: 'link' };
   if (basis === 'straight_line_lower_bound') return { label: '直线下界', tone: 'warn' };
   if (basis === 'mixed') return { label: '情景估算 + 直线下界', tone: 'warn' };
-  if (basis === 'unknown') return { label: '待校准', tone: 'warn' };
+  if (basis === 'unknown') return { label: '未采样', tone: 'neutral' };
   return { label: '情景估算', tone: 'neutral' };
-}
-
-/** 扫描模型全部已登记 provenance，判断是否含待客户端校准或未知项。 */
-export function hasPendingCalibration(model: MapPhysicalModel): boolean {
-  const kinds: ProvenanceKind[] = [
-    model.topology.dimensionsProvenance.kind,
-    model.topology.waterProvenance.kind,
-    model.topology.wallThicknessProvenance.kind,
-    model.topology.scriptWallRadiusTiles.provenance.kind,
-    model.topology.backForestCuttableProvenance.kind,
-    model.topology.wallForestClosureRatio.provenance.kind,
-    model.topology.gatePlacement.provenance.kind,
-    model.topology.backForestCutDepthTiles.provenance.kind,
-    model.startingAssets.provenance.kind,
-    model.zones.inside.wood.woodTotal.provenance.kind,
-    model.zones.center.relicProvenance.kind,
-  ];
-  for (const metric of Object.values(model.distances)) {
-    if (metric) kinds.push(metric.provenance.kind);
-  }
-  if (model.backGoldReference) kinds.push(model.backGoldReference.provenance.kind);
-  if (model.goldPositionSamples) kinds.push(model.goldPositionSamples.provenance.kind);
-  return kinds.some((k) => k === 'modeled_estimate' || k === 'unknown');
 }
 
 export interface WorkbenchHeaderCopy {
@@ -71,30 +50,67 @@ export interface WorkbenchHeaderCopy {
   readonly metaSuffix: string;
   readonly intro: string;
   readonly rmsPillText: string;
-  readonly pendingPillText: string;
+  readonly openSmallSampleOverride?: string;
 }
 
 export function buildWorkbenchHeaderCopy(
   model: MapPhysicalModel,
-  opts: { readonly isOpenMap: boolean; readonly isTeamSize: boolean; readonly sizePresetZh: string },
+  opts: {
+    readonly isOpenMap: boolean;
+    readonly isTeamSize: boolean;
+    readonly sizePresetZh: string;
+    readonly calibration: MapCalibrationSummary;
+  },
 ): WorkbenchHeaderCopy {
-  const scriptBase = model.rmsAnchor.scriptFile.split('/').pop() ?? `${model.en}.rms`;
+  const { calibration } = opts;
+  const scriptBase = calibration.scriptFile;
+  const waterSuffix = !model.topology.hasWater ? (opts.isOpenMap ? ' · 开放陆图无水体' : ' · 陆图无水体') : '';
+  const metaSuffix = ` · ${opts.sizePresetZh}${waterSuffix}`;
+  const rmsPillText = `RMS 脚本约束 · ${model.en} ${model.rmsAnchor.scriptVersion}`;
+
   if (opts.isOpenMap) {
+    if (calibration.state === 'calibrated') {
+      return {
+        title: `${model.matchSize} 开放图物理建模工作台`,
+        metaSuffix,
+        intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局官方排位录像实测，切换多局分位档位（P10 / P50 / P90）或起始牲畜时同步刷新 2D 开放空间拓扑、双口径路径距离、基地资源实测与三分区资源账。`,
+        rmsPillText,
+      };
+    }
     return {
       title: `${model.matchSize} 开放图物理建模工作台`,
-      metaSuffix: ` · ${opts.sizePresetZh}${!model.topology.hasWater ? ' · 开放陆图无水体' : ''}`,
-      intro: `同源读取 DE 188329 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 3 场官方排位录像（6 出生位），切换样本档位或起始牲畜时同步刷新 2D 开放空间拓扑、7 行纯空间几何距离表与三分区开放资源账。`,
-      rmsPillText: `RMS 脚本约束 · ${model.en} ${model.rmsAnchor.scriptVersion}`,
-      pendingPillText: '3 局 6 出生位实测下界 · 非全量分位',
+      metaSuffix,
+      intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 3 场官方排位录像（6 出生位），切换样本档位或起始牲畜时同步刷新 2D 开放空间拓扑、7 行纯空间几何距离表与三分区开放资源账。`,
+      rmsPillText,
+      openSmallSampleOverride: '3 局 6 出生位实测下界 · 非全量分位',
     };
   }
+
+  const title = opts.isTeamSize ? `${model.matchSize} 物理空间建模工作台` : '1v1 物理空间建模工作台';
+  if (calibration.state === 'calibrated') {
+    return {
+      title,
+      metaSuffix,
+      intro: opts.isTeamSize
+        ? `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局官方 ${model.matchSize} 排位录像实测，切换规模、站位、路段、多局分位档位（P10 / P50 / P90）或起始牲畜时同步刷新 2D 环列拓扑、可通行与直线双口径距离、基地资源实测与三分区资源账。`
+        : `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局官方 1v1 排位录像实测，切换多局分位档位（P10 / P50 / P90）或起始牲畜时同步刷新 2D 比例拓扑、可通行与直线双口径距离、基地资源实测与三分区资源账。`,
+      rmsPillText,
+    };
+  }
+
+  if (calibration.state === 'small_sample') {
+    return {
+      title,
+      metaSuffix,
+      intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局同版实测录像（未满 30 局校准门槛），档位按实测最小 / 中位 / 最大展示，同步刷新 2D 拓扑、纯格数空间距离与三分区资源账。`,
+      rmsPillText,
+    };
+  }
+
   return {
-    title: opts.isTeamSize ? `${model.matchSize} 物理空间建模工作台` : '1v1 物理空间建模工作台',
-    metaSuffix: ` · ${opts.sizePresetZh}${!model.topology.hasWater ? ' · 陆图无水体' : ''}`,
-    intro: opts.isTeamSize
-      ? `同源读取 DE 188329 固定 .dat、Arena.rms ${model.rmsAnchor.scriptVersion} 脚本约束与 ${model.matchSize} 单局排位录像，切换规模、站位、路段、单局同角色档位或起始牲畜时同步刷新多人数 2D 拓扑、纯格数空间距离与三分区资源账。`
-      : `同源读取 DE 188329 固定 .dat、Arena.rms ${model.rmsAnchor.scriptVersion} 脚本约束与 2 场官方 1v1 排位录像，切换随机生成档位或起始牲畜时同步刷新 2D 比例拓扑、1v1 纯格数空间几何距离与三分区资源账。`,
-    rmsPillText: `RMS 脚本约束 · ${model.en} ${model.rmsAnchor.scriptVersion}`,
-    pendingPillText: opts.isTeamSize ? '单局直线下界 · 未经多种子校准' : '含待客户端校准项（部分距离区间）',
+    title,
+    metaSuffix,
+    intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat 与 ${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束（当前规模 0 局实测录像），仅提供客观脚本区间与三分区资源账。`,
+    rmsPillText,
   };
 }

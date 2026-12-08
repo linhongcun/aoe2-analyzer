@@ -1,20 +1,9 @@
 /**
- * 多规模地图物理工作台纯 UI 适配层（Issue 1952，零 React / 零 CORE / 零 ECO）。
- * 100% 消费 Issue 1951 mapSpatial 公开契约，提供 11 个团战主路段规范映射、22 组主/副路线配对、
- * 敌方参照轴元数据与角色口径提示，不含任何平行距离或矿量硬编码。
+ * 多规模地图物理工作台纯 UI 适配层（Issue 1952 / Issue 1995，零 React / 零 CORE / 零 ECO）。
+ * 100% 消费 mapSpatial 公开契约，提供 12 个团战主路段规范映射（含 4v4 双内家互援）、主/副路线配对与角色口径提示。
  */
 import type { MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialRelationKind, MapSpatialRoute, MapSpatialRouteId } from '../../domain/mapModelTypes';
-import { getSpatialRoute, getSpatialRoutes } from '../../domain/mapSpatial';
-
-export interface SpatialRouteSamplePair {
-  readonly fromSlot: string;
-  readonly toSlot: string;
-  readonly fromRoleShort: '边' | '内';
-  readonly toRoleShort: '边' | '内' | null;
-  readonly toSuffixZh: string;
-  readonly primaryTiles: number;
-  readonly secondaryTiles: number;
-}
+import { getSpatialRoute } from '../../domain/mapSpatial';
 
 export interface SpatialRoutePairCard {
   readonly primaryRouteId: MapSpatialRouteId;
@@ -26,7 +15,6 @@ export interface SpatialRoutePairCard {
   readonly relationKind: MapSpatialRelationKind;
   readonly relationBadgeZh: '对位敌家' | '跨侧敌家' | '己方驰援' | '公共争夺';
   readonly relationTone: 'bad' | 'warn' | 'link' | 'accent';
-  readonly samples: readonly SpatialRouteSamplePair[];
 }
 
 const PRIMARY_TO_SECONDARY: Readonly<Partial<Record<MapSpatialRouteId, MapSpatialRouteId>>> = {
@@ -37,6 +25,7 @@ const PRIMARY_TO_SECONDARY: Readonly<Partial<Record<MapSpatialRouteId, MapSpatia
   flank_to_relic_nearest: 'flank_to_relic_farthest',
   pocket_to_ally_same_flank_wall: 'pocket_to_ally_same_flank_gate',
   pocket_to_ally_opposite_flank_wall: 'pocket_to_ally_opposite_flank_gate',
+  pocket_to_ally_pocket_wall: 'pocket_to_ally_pocket_gate',
   pocket_to_direct_enemy_pocket_wall: 'pocket_to_direct_enemy_pocket_gate',
   pocket_to_same_enemy_flank_wall: 'pocket_to_same_enemy_flank_gate',
   pocket_to_opposite_enemy_flank_wall: 'pocket_to_opposite_enemy_flank_gate',
@@ -56,9 +45,19 @@ const ROUTES_2V2_FLANK: readonly MapSpatialRouteId[] = [
 
 const ROUTES_34_FLANK: readonly MapSpatialRouteId[] = ['flank_to_direct_enemy_wall', 'flank_to_ally_pocket_wall', 'flank_to_relic_nearest'];
 
-const ROUTES_34_POCKET: readonly MapSpatialRouteId[] = [
+const ROUTES_3V3_POCKET: readonly MapSpatialRouteId[] = [
   'pocket_to_ally_same_flank_wall',
   'pocket_to_ally_opposite_flank_wall',
+  'pocket_to_direct_enemy_pocket_wall',
+  'pocket_to_same_enemy_flank_wall',
+  'pocket_to_opposite_enemy_flank_wall',
+  'pocket_to_relic_nearest',
+];
+
+const ROUTES_4V4_POCKET: readonly MapSpatialRouteId[] = [
+  'pocket_to_ally_same_flank_wall',
+  'pocket_to_ally_opposite_flank_wall',
+  'pocket_to_ally_pocket_wall',
   'pocket_to_direct_enemy_pocket_wall',
   'pocket_to_same_enemy_flank_wall',
   'pocket_to_opposite_enemy_flank_wall',
@@ -73,6 +72,7 @@ const ROUTE_SHORT_LABELS: Readonly<Partial<Record<MapSpatialRouteId, string>>> =
   flank_to_relic_nearest: '中场圣物',
   pocket_to_ally_same_flank_wall: '同侧己边',
   pocket_to_ally_opposite_flank_wall: '异侧己边',
+  pocket_to_ally_pocket_wall: '同队另一内家',
   pocket_to_direct_enemy_pocket_wall: '对位敌内',
   pocket_to_same_enemy_flank_wall: '同侧敌边',
   pocket_to_opposite_enemy_flank_wall: '异侧敌边',
@@ -82,7 +82,7 @@ const ROUTE_SHORT_LABELS: Readonly<Partial<Record<MapSpatialRouteId, string>>> =
 export function allowedPrimaryRoutesFor(size: MapMatchSize, role: MapPlayerRole): readonly MapSpatialRouteId[] {
   if (size === '1v1') return [];
   if (size === '2v2') return role === 'flank' ? ROUTES_2V2_FLANK : [];
-  if (role === 'pocket') return ROUTES_34_POCKET;
+  if (role === 'pocket') return size === '4v4' ? ROUTES_4V4_POCKET : ROUTES_3V3_POCKET;
   if (role === 'flank') return ROUTES_34_FLANK;
   return [];
 }
@@ -119,19 +119,6 @@ function relationMetaFor(relationKind: MapSpatialRelationKind): {
   return { badge: '己方驰援', tone: 'link' };
 }
 
-function roleShortChar(role: MapPlayerRole | 'relic'): '边' | '内' | null {
-  if (role === 'pocket') return '内';
-  if (role === 'flank') return '边';
-  return null;
-}
-
-function sampleSuffixFor(size: MapMatchSize, primaryRouteId: MapSpatialRouteId): string {
-  if (size !== '3v3') return '';
-  if (primaryRouteId === 'pocket_to_ally_same_flank_wall') return '（较近）';
-  if (primaryRouteId === 'pocket_to_ally_opposite_flank_wall') return '（较远）';
-  return '';
-}
-
 export function buildSpatialRouteCards(model: MapPhysicalModel, role: MapPlayerRole): readonly SpatialRoutePairCard[] {
   if (model.matchSize === '1v1') return [];
   const primaryIds = allowedPrimaryRoutesFor(model.matchSize, role);
@@ -146,27 +133,6 @@ export function buildSpatialRouteCards(model: MapPhysicalModel, role: MapPlayerR
 
     const rel = relationMetaFor(primaryRoute.relationKind);
     const isRelic = primaryRoute.endpointKind === 'relic';
-    const fromRoleShort = roleShortChar(primaryRoute.fromRole) ?? '边';
-    const toRoleShort = roleShortChar(primaryRoute.toRole);
-    const toSuffixZh = sampleSuffixFor(model.matchSize, primaryRouteId);
-
-    const primaryDirs = primaryRoute.metric.status === 'known' ? (primaryRoute.metric.samples?.directions ?? []) : [];
-    const secondaryDirs = secondaryRoute.metric.status === 'known' ? (secondaryRoute.metric.samples?.directions ?? []) : [];
-    const samples: SpatialRouteSamplePair[] = [];
-    const len = Math.min(primaryDirs.length, secondaryDirs.length);
-    for (let i = 0; i < len; i += 1) {
-      const pDir = primaryDirs[i]!;
-      const sDir = secondaryDirs[i]!;
-      samples.push({
-        fromSlot: pDir.fromSlot ?? `P${i + 1}`,
-        toSlot: pDir.toSlot ?? (isRelic ? 'relic' : ''),
-        fromRoleShort,
-        toRoleShort,
-        toSuffixZh,
-        primaryTiles: pDir.tiles,
-        secondaryTiles: sDir.tiles,
-      });
-    }
 
     cards.push({
       primaryRouteId,
@@ -178,7 +144,6 @@ export function buildSpatialRouteCards(model: MapPhysicalModel, role: MapPlayerR
       relationKind: primaryRoute.relationKind,
       relationBadgeZh: rel.badge,
       relationTone: rel.tone,
-      samples,
     });
   }
 
@@ -189,21 +154,6 @@ export function getSpatialRoleCaveat(size: MapMatchSize, role: MapPlayerRole): s
   if (role !== 'pocket') return null;
   if (size === '3v3') {
     return '3v3 每队仅 1 名内家，两侧均有己边；下表以距本家 TC 较近的己边记为「同侧」，另一侧记为「异侧」。';
-  }
-  if (size === '4v4') {
-    return '同队另一名内家已在拓扑图按环序落位；本档录像未单独采样内家互援距离，不补编数值。';
-  }
-  return null;
-}
-
-export function extractModelReplayMatchId(model: MapPhysicalModel): string | null {
-  if (model.goldPositionSamples?.matchId) return model.goldPositionSamples.matchId;
-  if (model.backGoldReference?.sample.matchId) return model.backGoldReference.sample.matchId;
-  const routes = getSpatialRoutes(model);
-  for (const route of routes) {
-    if (route.metric.status === 'known' && route.metric.samples?.matchIds.length) {
-      return route.metric.samples.matchIds[0] ?? null;
-    }
   }
   return null;
 }

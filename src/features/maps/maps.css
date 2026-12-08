@@ -80,7 +80,7 @@
   border: 1px solid var(--color-accent-border);
   font-weight: 600;
 }
-.map-detail-actions { display: inline-flex; }
+.map-detail-actions { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
 .map-share-btn {
   display: inline-flex;
   min-height: 44px;

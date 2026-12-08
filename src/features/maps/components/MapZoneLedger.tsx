@@ -2,6 +2,7 @@
  * 板块二：三分区资源账本与开局规则（issue 1867）。
  * 100% 动态消费 issue 1866 summarizeZoneResources 与 resolveMapStartingAssets 输出，零硬编码。
  */
+import { formatMapInt, formatMapTiles1 } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel, MapZoneResourceSummary } from '../../../domain/mapModel';
 import { Icon } from '../../../shared/ui/Icon';
 import { formatNumber } from '../mapWorkbenchFormat';
@@ -135,6 +136,15 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
               <dd className="map-zone-dl-note">
                 {isOpen ? (
                   '基地散树 + 零散林团（非封闭背林）；可采总量待采样'
+                ) : model.enclosureProfile ? (
+                  <>
+                    墙内有效林带 <span className="num nw">{formatMapTiles1(model.enclosureProfile.insideWoodlineCount.p50)} 片</span> · 总树格{' '}
+                    <span className="num nw">{formatMapInt(model.enclosureProfile.insideTreeTiles.p50)} 格</span>（
+                    <span className="num nw">
+                      P10–P90 {formatMapInt(model.enclosureProfile.insideTreeTiles.p10)}–{formatMapInt(model.enclosureProfile.insideTreeTiles.p90)} 格
+                    </span>
+                    ）；{inside.wood.hasBackForest ? '外围背靠封闭树林可砍伐' : '内圈散树'}
+                  </>
                 ) : (
                   <>
                     {inside.wood.hasStragglerTrees ? '内圈散树' : ''}

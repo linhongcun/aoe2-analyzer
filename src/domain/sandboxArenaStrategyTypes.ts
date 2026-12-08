@@ -4,7 +4,9 @@
 import type { Core } from '../data';
 import type { ForwardDropLedgerResult, MapAnalysisContext, RangeCoverageResult, RangeCoverageStatus, ScoutWallReachResult } from './mapAnalysisTypes';
 import type { MapArenaTacticsModel } from './mapArenaTactics';
+import type { MapCalibrationSummary } from './mapCalibrationSummary';
 import type {
+  DistanceQuantileSummary,
   DistanceTier,
   MapBackGoldReference,
   MapEnemyGoldPosition,
@@ -117,6 +119,13 @@ export interface SandboxArenaStrategyInput {
   readonly analysisCtx?: Readonly<Required<MapAnalysisContext>>;
 }
 
+export interface ArenaBackGoldDistribution {
+  readonly sampleMatchCount: number;
+  readonly dataBuild: number;
+  readonly nearestWallExt: DistanceQuantileSummary;
+  readonly enemyGateWallExt: DistanceQuantileSummary | null;
+}
+
 export interface SandboxArenaStrategyModel {
   readonly civ: string;
   readonly civZh: string;
@@ -126,6 +135,8 @@ export interface SandboxArenaStrategyModel {
   readonly tier: DistanceTier;
   readonly age: SandboxStrategyAge;
   readonly physicalHref: string;
+  readonly calibration: MapCalibrationSummary;
+  readonly backGoldDistribution: ArenaBackGoldDistribution | null;
   readonly normalizedOverlay: NormalizedArenaOverlay;
   readonly overlayBuildingOptions: readonly ArenaOverlayBuildingOption[];
   readonly activeOverlayRange: number | null;
@@ -141,7 +152,18 @@ export interface SandboxArenaStrategyModel {
   readonly towerDrop: ArenaForwardTowerDropModel;
 }
 
-export function applyEnemyGoldposCoverage(base: RangeCoverageResult, goldpos: MapEnemyGoldPosition): RangeCoverageResult {
+export function extractBackGoldDistribution(model: MapPhysicalModel, calibration?: MapCalibrationSummary): ArenaBackGoldDistribution | null {
+  const enc = model.enclosureProfile;
+  if (!enc?.isMultiSeedCalibrated) return null;
+  return {
+    sampleMatchCount: enc.sampleMatchCount,
+    dataBuild: calibration?.dataBuild ?? 188329,
+    nearestWallExt: enc.nonFrontMainGoldNearestWallExt,
+    enemyGateWallExt: enc.nonFrontMainGoldEnemyGateWallExt ?? null,
+  };
+}
+
+export function applyEnemyGoldposCoverage(base: RangeCoverageResult, goldpos: MapEnemyGoldPosition, reasonOverride?: string): RangeCoverageResult {
   if (goldpos !== 'back') return base;
   return {
     ...base,
@@ -150,7 +172,7 @@ export function applyEnemyGoldposCoverage(base: RangeCoverageResult, goldpos: Ma
     marginTiles: null,
     coveredByDistanceTier: null,
     marginByDistanceTier: null,
-    reason: BACK_GOLD_UNAVAILABLE_REASON,
+    reason: reasonOverride ?? BACK_GOLD_UNAVAILABLE_REASON,
   };
 }
 

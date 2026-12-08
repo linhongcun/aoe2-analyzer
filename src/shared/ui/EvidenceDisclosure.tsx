@@ -1,4 +1,4 @@
-import type { ReactNode, SyntheticEvent } from 'react';
+import type { ReactNode, Ref, SyntheticEvent } from 'react';
 import { Icon, type IconName } from './Icon';
 import { NumWrappedText } from './widgets';
 
@@ -21,6 +21,8 @@ export function RegexNumText({ text, pattern }: { text: string; pattern: RegExp 
 
 /** Generic `<details>` disclosure shell for provenance, evidence, and methodology drawers. */
 export function EvidenceDisclosure({
+  id,
+  detailsRef,
   className,
   summaryClassName,
   summary,
@@ -29,6 +31,8 @@ export function EvidenceDisclosure({
   onToggle,
   children,
 }: {
+  id?: string;
+  detailsRef?: Ref<HTMLDetailsElement>;
   className?: string;
   summaryClassName?: string;
   summary: ReactNode;
@@ -38,7 +42,7 @@ export function EvidenceDisclosure({
   children: ReactNode;
 }) {
   return (
-    <details className={className} data-testid={testId} open={open} onToggle={onToggle}>
+    <details id={id} ref={detailsRef} className={className} data-testid={testId} open={open} onToggle={onToggle}>
       <summary className={summaryClassName}>{summary}</summary>
       {children}
     </details>

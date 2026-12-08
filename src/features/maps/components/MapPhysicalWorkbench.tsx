@@ -1,10 +1,16 @@
-/** 多规模纯物理地图建模工作台总控容器（Issue 1988，按需懒加载，零 CORE / trees / relicIncome）。 */
-import { useCallback, useMemo } from 'react';
-import { getMapAvailableMatchSizes } from '../../../data/mapModels';
+/** 多规模纯物理地图建模工作台总控容器（Issue 1988 / Issue 1995，按需懒加载，零 CORE / trees / relicIncome）。 */
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../../data/mapModels';
+import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import { summarizeZoneResources } from '../../../domain/mapModel';
 import type { MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../../domain/mapModelTypes';
-import { defaultRoleForMatchSize, getAvailableRolesForMatchSize, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
+import {
+  defaultRoleForMatchSize,
+  defaultRoleForModel,
+  getAvailableRolesForModel,
+  MAP_RANKED_SIZE_SPECS,
+} from '../../../domain/mapSpatial';
 import { Icon } from '../../../shared/ui/Icon';
 import { parseMapAnalysisParams, serializeMapAnalysisParams } from '../mapAnalysisParams';
 import { computeMultiTopologyLayout } from '../mapMultiTopologyLayout';
@@ -12,8 +18,11 @@ import { buildSpatialRouteCards, defaultPrimaryRouteFor, normalizePrimaryRouteId
 import { computeTopologyLayout } from '../mapTopologyLayout';
 import { resolveMapWorkbenchCapabilities } from '../mapWorkbenchCapabilities';
 import type { MapAnalysisState, MapPhysicalWorkbenchProps, MapWorkbenchActions } from '../mapWorkbenchContract';
-import { buildWorkbenchHeaderCopy, formatSeedLabel, getProvenanceBadgeMeta, hasPendingCalibration } from '../mapWorkbenchFormat';
+import { buildWorkbenchHeaderCopy, formatSeedLabel, getProvenanceBadgeMeta } from '../mapWorkbenchFormat';
 import { MapArena1v1SpatialPanel } from './MapArena1v1SpatialPanel';
+import { MapArenaPhysicalSlot } from './MapArenaPhysicalSlot';
+import { MapBaseStatsSection, type MapSpecificPhysicalSlotProps } from './MapBaseStatsSection';
+import { MapCalibrationBadge } from './MapCalibrationBadge';
 import { MapMultiTopologySvg } from './MapMultiTopologySvg';
 import { MapOpenWorkbenchBody } from './MapOpenWorkbenchBody';
 import { MapProvenanceDetails } from './MapProvenanceDetails';
@@ -24,11 +33,37 @@ import { MapZoneLedger } from './MapZoneLedger';
 import './map-workbench.css';
 import './map-workbench-spatial.css';
 import './map-workbench-multisize.css';
+import './map-workbench-stats.css';
+import './map-workbench-provenance.css';
 import './map-workbench-open.css';
+
+const renderArenaSpecificSlot = (props: MapSpecificPhysicalSlotProps) => <MapArenaPhysicalSlot {...props} />;
 
 export default function MapPhysicalWorkbench({ mapId, model, availableSizes, params, onUpdateParams, statusNotice }: MapPhysicalWorkbenchProps) {
   const effectiveAvailableSizes = useMemo(() => availableSizes ?? getMapAvailableMatchSizes(mapId), [availableSizes, mapId]);
   const capabilities = useMemo(() => resolveMapWorkbenchCapabilities(model, effectiveAvailableSizes), [model, effectiveAvailableSizes]);
+  const calibration = useMemo(() => resolveMapCalibrationSummary(model), [model]);
+
+  const provenanceScopeKey = `${mapId}:${model.matchSize}`;
+  const [provenanceState, setProvenanceState] = useState<{ readonly scopeKey: string; readonly open: boolean }>({
+    scopeKey: provenanceScopeKey,
+    open: false,
+  });
+  const provenanceOpen = provenanceState.scopeKey === provenanceScopeKey ? provenanceState.open : false;
+  const provenanceDetailsRef = useRef<HTMLDetailsElement>(null);
+
+  const handleJumpToProvenance = useCallback(() => {
+    setProvenanceState({ scopeKey: provenanceScopeKey, open: true });
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const el = provenanceDetailsRef.current;
+      if (!el) return;
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      const summary = el.querySelector<HTMLElement>('summary');
+      summary?.focus({ preventScroll: true });
+    });
+  }, [provenanceScopeKey]);
 
   const parsed = useMemo(
     () => parseMapAnalysisParams(params, { availableSizes: effectiveAvailableSizes, mapName: model.name, isOpenMap: capabilities.isOpenMap }),
@@ -49,17 +84,18 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
   const switchSize = useCallback(
     (nextSize: MapMatchSize) => {
       if (nextSize === activeState.size || !effectiveAvailableSizes.includes(nextSize)) return;
-      const nextRole = defaultRoleForMatchSize(nextSize);
+      const nextModel = getMapPhysicalModel(mapId, nextSize);
+      const nextRole = nextModel ? defaultRoleForModel(nextModel) : defaultRoleForMatchSize(nextSize);
       commitPatch({ size: nextSize, role: nextRole, route: defaultPrimaryRouteFor(nextSize, nextRole) });
     },
-    [activeState.size, effectiveAvailableSizes, commitPatch],
+    [activeState.size, effectiveAvailableSizes, mapId, commitPatch],
   );
   const switchRole = useCallback(
     (nextRole: MapPlayerRole) => {
-      if (nextRole === activeState.role || !getAvailableRolesForMatchSize(activeState.size).includes(nextRole)) return;
+      if (nextRole === activeState.role || !getAvailableRolesForModel(model).includes(nextRole)) return;
       commitPatch({ role: nextRole, route: defaultPrimaryRouteFor(activeState.size, nextRole) });
     },
-    [activeState.size, activeState.role, commitPatch],
+    [activeState.size, activeState.role, model, commitPatch],
   );
   const selectRoute = useCallback(
     (routeId: MapSpatialRouteId) => {
@@ -75,7 +111,6 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     [commitPatch, switchSize, switchRole, selectRoute],
   );
 
-  const pendingCalibration = useMemo(() => hasPendingCalibration(model), [model]);
   const herdPresets = useMemo(() => getMapHerdPresets(model), [model]);
   const showHerdChoice = useMemo(() => hasMapHerdChoice(model), [model]);
   const topoLayout = useMemo(
@@ -103,17 +138,12 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         isOpenMap: capabilities.isOpenMap,
         isTeamSize: capabilities.isTeamSize,
         sizePresetZh: MAP_RANKED_SIZE_SPECS[model.matchSize].sizePresetZh,
+        calibration,
       }),
-    [model, capabilities.isOpenMap, capabilities.isTeamSize],
+    [model, capabilities.isOpenMap, capabilities.isTeamSize, calibration],
   );
   const datBadge = getProvenanceBadgeMeta('dat_fixed');
   const rmsBadge = getProvenanceBadgeMeta('rms_script_bound');
-  const estBadge = getProvenanceBadgeMeta('modeled_estimate');
-  const badges = [
-    { icon: datBadge.icon, tone: datBadge.tone, text: `${datBadge.label} · DE 188329` },
-    { icon: rmsBadge.icon, tone: rmsBadge.tone, text: headerCopy.rmsPillText },
-    ...(pendingCalibration ? [{ icon: estBadge.icon, tone: estBadge.tone, text: headerCopy.pendingPillText, testId: 'map-wb-pending-badge' }] : []),
-  ];
 
   return (
     <section className="map-wb" aria-labelledby="map-wb-title" data-testid="map-physical-workbench">
@@ -132,17 +162,25 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         </div>
         <p className="note map-wb-intro">{headerCopy.intro}</p>
         <div className="map-wb-provenance-badges ds-wrap" data-testid="map-wb-provenance-badges">
-          {badges.map((badge) => (
-            <span key={badge.text} className={`map-wb-pill map-wb-pill-${badge.tone} nw`} data-testid={'testId' in badge ? badge.testId : undefined}>
-              <Icon name={badge.icon} className="ic map-wb-pill-ic" />
-              {badge.text}
-            </span>
-          ))}
+          <span className={`map-wb-pill map-wb-pill-${datBadge.tone} nw`}>
+            <Icon name={datBadge.icon} className="ic map-wb-pill-ic" />
+            {datBadge.label} · DE {calibration.dataBuild}
+          </span>
+          <span className={`map-wb-pill map-wb-pill-${rmsBadge.tone} nw`}>
+            <Icon name={rmsBadge.icon} className="ic map-wb-pill-ic" />
+            {headerCopy.rmsPillText}
+          </span>
+          <MapCalibrationBadge
+            summary={calibration}
+            onJumpToProvenance={calibration.state === 'rms_only' ? undefined : handleJumpToProvenance}
+            smallSampleTextOverride={headerCopy.openSmallSampleOverride}
+          />
         </div>
       </header>
 
       <MapWorkbenchControls
         capabilities={capabilities}
+        calibration={calibration}
         state={activeState}
         actions={actions}
         herdPresets={herdPresets}
@@ -159,6 +197,7 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
               model={model}
               role={activeState.role}
               seed={activeState.seed}
+              calibration={calibration}
               layout={multiTopoLayout}
               activeCard={activeSpatialCard}
               onSelectRoute={actions.selectRoute}
@@ -167,11 +206,20 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
               model={model}
               role={activeState.role}
               seed={activeState.seed}
+              calibration={calibration}
               cards={spatialCards}
               activeRouteId={activeState.route}
               onSelectRoute={actions.selectRoute}
+              onJumpToProvenance={handleJumpToProvenance}
             />
           </div>
+          <MapBaseStatsSection
+            model={model}
+            role={activeState.role}
+            seed={activeState.seed}
+            calibration={calibration}
+            renderSpecificSlot={renderArenaSpecificSlot}
+          />
           <MapZoneLedger model={model} zoneSummary={zoneSummary} />
           <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-team-scope-note">
             <Icon name="info" className="ic map-wb-inline-ic" />
@@ -180,18 +228,44 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
               模型）」前往沙盘（沙盘当前基于 1v1 模型）。
             </span>
           </div>
-          <MapProvenanceDetails model={model} role={activeState.role} />
         </>
       ) : topoLayout ? (
         <>
           <div className="map-wb-spatial-grid">
-            <MapTopologySvg model={model} layout={topoLayout} seed={activeState.seed} seedLabel={formatSeedLabel(activeState.seed)} />
-            <MapArena1v1SpatialPanel model={model} seed={activeState.seed} />
+            <MapTopologySvg
+              model={model}
+              layout={topoLayout}
+              seed={activeState.seed}
+              seedLabel={formatSeedLabel(activeState.seed)}
+              calibration={calibration}
+            />
+            <MapArena1v1SpatialPanel
+              model={model}
+              seed={activeState.seed}
+              calibration={calibration}
+              onJumpToProvenance={handleJumpToProvenance}
+            />
           </div>
+          <MapBaseStatsSection
+            model={model}
+            role={activeState.role}
+            seed={activeState.seed}
+            calibration={calibration}
+            renderSpecificSlot={renderArenaSpecificSlot}
+          />
           <MapZoneLedger model={model} zoneSummary={zoneSummary} />
-          <MapProvenanceDetails model={model} />
         </>
       ) : null}
+
+      <MapProvenanceDetails
+        id="map-wb-provenance-details"
+        detailsRef={provenanceDetailsRef}
+        model={model}
+        role={activeState.role}
+        calibration={calibration}
+        open={provenanceOpen}
+        onToggle={(e) => setProvenanceState({ scopeKey: provenanceScopeKey, open: e.currentTarget.open })}
+      />
     </section>
   );
 }

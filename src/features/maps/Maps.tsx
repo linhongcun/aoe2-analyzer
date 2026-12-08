@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
-import { getMapAvailableMatchSizes, getMapPhysicalModel, hasMultiSizeMapModels } from '../../data/mapModels';
+import { getMapAvailableMatchSizes, getMapPhysicalModel, hasMultiSizeMapModels, MAP_MODELS_ALL } from '../../data/mapModels';
+import { isSandboxSupportedMapId } from '../../domain/buildMapEnv';
 import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
 import { isMapMatchSize } from '../../domain/mapSpatial';
 import { CatalogShell } from '../../shared/ui/CatalogShell';
@@ -17,6 +18,8 @@ const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLa
 const LazyMapPhysicalWorkbench = lazy(() => import('./components/MapPhysicalWorkbench'));
 const GROUPS: Record<string, string> = { open: '开放陆图', closed: '封闭陆图', hybrid: '水陆混合', water: '海图', nomad: '游牧开局', other: '其他地图' };
 const KNOWN_IDS = catalog.maps.map((map) => map.id);
+const MULTI_SIZE_MAP_IDS = [...new Set(MAP_MODELS_ALL.map((m) => m.mapId))].filter((id) => hasMultiSizeMapModels(id));
+const MULTI_SIZE_MAP_NAMES = MULTI_SIZE_MAP_IDS.map((id) => catalog.maps.find((m) => m.id === id)?.name ?? id);
 const mapName = (map: (typeof catalog.maps)[number]) => `${map.name} ${map.en}`;
 const STICKY_TOP_OFFSET = 80;
 
@@ -241,27 +244,35 @@ export default function Maps() {
         <div className="map-list-pane" ref={listRef}>
           {filtered.length > 0 && (
             <nav className="map-catalog" id="map-list" aria-label="选择地图">
-              {filtered.map((map) => (
-                <button
-                  type="button"
-                  key={map.id}
-                  aria-label={mapName(map)}
-                  aria-pressed={selected?.id === map.id}
-                  aria-controls={selected ? 'map-details' : undefined}
-                  onClick={() => chooseMap(map.id)}
-                >
-                  <img src={`${import.meta.env.BASE_URL}${map.preview.image}`} width="48" height="48" loading="lazy" alt="" />
-                  <span className="map-row-meta ds-stack-md">
-                    <span className="map-row-zh">{map.name}</span>
-                    <span className="map-row-en" lang="en">
-                      {map.en}
+              {filtered.map((map) => {
+                const rowSizes = getMapAvailableMatchSizes(map.id);
+                return (
+                  <button
+                    type="button"
+                    key={map.id}
+                    aria-label={mapName(map)}
+                    aria-pressed={selected?.id === map.id}
+                    aria-controls={selected ? 'map-details' : undefined}
+                    onClick={() => chooseMap(map.id)}
+                  >
+                    <img src={`${import.meta.env.BASE_URL}${map.preview.image}`} width="48" height="48" loading="lazy" alt="" />
+                    <span className="map-row-meta ds-stack-md">
+                      <span className="map-row-zh">{map.name}</span>
+                      <span className="map-row-en" lang="en">
+                        {map.en}
+                      </span>
+                      <span className="map-row-tags ds-wrap">
+                        <span className="map-tag">{GROUPS[map.group] ?? GROUPS.other}</span>
+                        {rowSizes.length > 0 && (
+                          <span className="map-tag map-tag-model num nw" data-testid={`map-catalog-model-tag-${map.id}`}>
+                            {rowSizes.length > 1 ? '1v1–4v4 建模' : '1v1 建模'}
+                          </span>
+                        )}
+                      </span>
                     </span>
-                    <span className="map-row-tags ds-wrap">
-                      <span className="map-tag">{GROUPS[map.group] ?? GROUPS.other}</span>
-                    </span>
-                  </span>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </nav>
           )}
         </div>
@@ -286,7 +297,7 @@ export default function Maps() {
                   </h3>
                   {physicalModel && (
                     <div className="map-detail-actions ds-row">
-                      {parsedMapParams && (
+                      {parsedMapParams && isSandboxSupportedMapId(selected.id) && (
                         <Link
                           className="map-sandbox-link ds-row-sm"
                           data-testid="map-sandbox-link"
@@ -324,8 +335,8 @@ export default function Maps() {
                     <div className="map-unmodeled-size-copy">
                       <Icon name="info" className="ic" />
                       <span>
-                        「{selected.name}」暂未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型；当前仅「竞技场」支持{' '}
-                        <span className="num nw">1v1–4v4</span> 多规模物理建模工作台。
+                        「{selected.name}」暂未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型；当前已支持{' '}
+                        <span className="num nw">1v1–4v4</span> 多规模物理建模的地图：{MULTI_SIZE_MAP_NAMES.join('、')}。
                       </span>
                     </div>
                     <button type="button" className="map-unmodeled-size-cta nw" onClick={() => chooseMap('arena', { size: unmodeledTeamSize })}>
@@ -354,7 +365,7 @@ export default function Maps() {
                   <Suspense
                     fallback={
                       <p className="note map-wb-fallback" role="status">
-                        {physicalModel.topology.enclosedKind === 'open' ? '正在加载 1v1 开放图物理建模工作台…' : '正在加载地图物理建模工作台…'}
+                        正在加载物理空间建模工作台…
                       </p>
                     }
                   >

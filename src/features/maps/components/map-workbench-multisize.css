@@ -47,11 +47,6 @@
   align-items: center;
   min-height: 36px;
 }
-@media (min-width: 721px) {
-  .map-wb-size-row { grid-template-columns: minmax(0, 1.45fr) auto; }
-  .map-wb-size-row.has-role-choice { grid-template-columns: minmax(0, 1.45fr) minmax(210px, 0.85fr); }
-  .map-wb-role-readonly { justify-content: flex-end; min-height: 48px; }
-}
 
 /* 移动端 <=720px 紧凑对局规模按钮（守卫 360px 按钮余量） */
 @media (max-width: 720px) {
@@ -224,16 +219,10 @@
   font-weight: 700;
   color: var(--color-text);
 }
-.map-spatial-samples {
-  gap: 6px;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-line);
-}
-
 /* 团战底部纯文本范围说明 */
 .map-wb-scope-note { margin-top: var(--space-5); }
 
-/* 窄屏（<=767px）距离口径表首列 sticky 冻结防横滑丢行标题 */
+/* 窄屏（<=720px）距离口径表首列 sticky 冻结：专供迁移前阿拉伯开放图 MapOpenProvenanceDetails 零回归 */
 .map-wb-dist-table { border-collapse: separate; border-spacing: 0; }
 @media (max-width: 720px) {
   .map-wb-dist-table th:first-child, .map-wb-dist-table td:first-child {
@@ -248,4 +237,11 @@
   }
   .map-wb-dist-table thead th:first-child { z-index: 3; background: var(--color-surface-2); }
   .map-wb-dist-table tbody td:first-child { z-index: 2; background: var(--color-surface); }
+}
+
+/* 容器查询断点统一置于文件末尾（Issue 1995） */
+@container map-wb (min-width: 541px) {
+  .map-wb-size-row { grid-template-columns: minmax(0, 1.45fr) auto; }
+  .map-wb-size-row.has-role-choice { grid-template-columns: minmax(0, 1.45fr) minmax(210px, 0.85fr); }
+  .map-wb-role-readonly { justify-content: flex-end; min-height: 48px; }
 }

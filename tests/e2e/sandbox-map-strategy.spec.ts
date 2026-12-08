@@ -137,13 +137,18 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     // 禁用原生 <select>
     await expect(panel.locator('select')).toHaveCount(0);
 
-    // 射程 199 + 200 = 10 格，未侦察禁绿，背金实值 18.46 / 28（零 13.42），浆果未采样
+    // 射程 199 + 200 = 10 格，未侦察禁绿，非前向主金多局实测分位（零旧单局 525588965 / 18.46 / 13.42），浆果未采样
     await page.getByTestId('arena-rtech-200').click();
     await expect(page.getByTestId('arena-effective-range')).toContainText('10 格');
     await expect(panel.locator('[data-target-id="enemyGold"] [data-badge-tone]')).toHaveAttribute('data-badge-tone', 'warn');
-    await expect(page.getByTestId('arena-backgold-sample')).toContainText('18.46 格');
-    await expect(page.getByTestId('arena-backgold-sample')).toContainText('28 格');
-    expect(await panel.innerText()).not.toContain('13.42');
+    const backGoldNote = page.getByTestId('arena-backgold-sample');
+    await expect(backGoldNote).toContainText('非前向主金实测分位');
+    await expect(backGoldNote).toContainText('中位');
+    await expect(backGoldNote).toContainText('P10–P90');
+    const panelText = await panel.innerText();
+    expect(panelText).not.toContain('13.42');
+    expect(panelText).not.toContain('525588965');
+    expect(panelText).not.toContain('18.46');
     await expect(panel.locator('[data-target-id="enemyBerries"]')).toContainText('距石墙净距尚未采样校准');
 
     // 对手拜占庭 -> Tab 2 守方墙血警示；对手匈奴 -> Tab 3 无神论警示

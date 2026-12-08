@@ -53,16 +53,16 @@ describe('Issue 1866 地图物理模型数据与 Schema 校验', () => {
     badKind.maps[0]!.topology.dimensionsProvenance.kind = 'guess';
     expect(validateDocument('data/game/mapModels.json', badKind).valid).toBe(false);
 
-    const noAssumptions = clone() as { maps: { distances: { mainGoldToWallTiles: { provenance: Record<string, unknown> } } }[] };
-    delete noAssumptions.maps[0]!.distances.mainGoldToWallTiles.provenance.assumptions;
+    const noAssumptions = clone() as { maps: { distances: { forwardWorkshopToEnemyWallTiles: { provenance: Record<string, unknown> } } }[] };
+    delete noAssumptions.maps[0]!.distances.forwardWorkshopToEnemyWallTiles.provenance.assumptions;
     expect(validateDocument('data/game/mapModels.json', noAssumptions).valid).toBe(false);
 
     const knownWithUnknownKind = clone() as { maps: { distances: { mainGoldToWallTiles: { provenance: { kind: string } } } }[] };
     knownWithUnknownKind.maps[0]!.distances.mainGoldToWallTiles.provenance.kind = 'unknown';
     expect(validateDocument('data/game/mapModels.json', knownWithUnknownKind).valid).toBe(false);
 
-    const unknownWithRange = clone() as { maps: { distances: { siteWoodFromTcTiles: { range: unknown } } }[] };
-    unknownWithRange.maps[0]!.distances.siteWoodFromTcTiles.range = { min: 1, typical: 2, max: 3 };
+    const unknownWithRange = clone() as { maps: { topology: { backForestCutDepthTiles: { range: unknown } } }[] };
+    unknownWithRange.maps[0]!.topology.backForestCutDepthTiles.range = { min: 1, typical: 2, max: 3 };
     expect(validateDocument('data/game/mapModels.json', unknownWithRange).valid).toBe(false);
 
     const futureDate = clone() as { meta: { checkedAt: string } };
@@ -92,12 +92,35 @@ describe('Issue 1866 地图物理模型数据与 Schema 校验', () => {
     dup.maps.push(structuredClone(dup.maps[0]));
     expect(() => parseMapModelsData(dup)).toThrow(/重复/);
 
-    const badSum = clone() as { maps: { distances: { ownTcToEnemyWallTiles: { range: { min: number; typical: number; max: number } } } }[] };
-    badSum.maps[0]!.distances.ownTcToEnemyWallTiles.range = { min: 52, typical: 59, max: 64 };
+    const badSum = clone() as {
+      maps: { distances: { ownTcToEnemyWallTiles: { range: { min: number; typical: number; max: number }; samples?: unknown; provenance: { kind: string; assumptions?: string[] } } } }[];
+    };
+    const teMetric = badSum.maps[0]!.distances.ownTcToEnemyWallTiles;
+    delete teMetric.samples;
+    teMetric.provenance.kind = 'modeled_estimate';
+    teMetric.provenance.assumptions = ['合成两段直加校验夹具'];
+    teMetric.range = { min: 52, typical: 59, max: 64 };
     expect(() => parseMapModelsData(badSum)).toThrow(/ownTcToEnemyWallTiles/);
 
-    const badBackGold = clone() as { maps: { backGoldReference: { sample: { nearestSideWallAcrossTiles: number } } }[] };
-    badBackGold.maps[0]!.backGoldReference.sample.nearestSideWallAcrossTiles = 99;
+    const badBackGold = clone() as { maps: Record<string, unknown>[] };
+    badBackGold.maps[0]!.backGoldReference = {
+      status: 'unknown',
+      range: null,
+      unit: 'tiles',
+      reason: '夹具',
+      wallThicknessTiles: 1,
+      sample: {
+        version: 'DE Update 188329',
+        matchId: '525588965',
+        playerLabelZh: 'P1',
+        nearestSideWallTiles: 17.46,
+        enemyFacingGateWallTiles: 27,
+        nearestSideWallAcrossTiles: 99,
+        enemyFacingGateWallAcrossTiles: 28,
+        noteZh: '夹具',
+      },
+      provenance: { kind: 'unknown', version: 'DE Update 188329', sourceRef: 'fixture', unit: 'tiles', conditions: '夹具', summary: '夹具' },
+    };
     expect(() => parseMapModelsData(badBackGold)).toThrow(/backGoldReference/);
 
     const noSheepPreset = clone() as { maps: { zones: { inside: { naturalFood: { herdPresets: unknown[] } } } }[] };
@@ -229,29 +252,32 @@ describe('Issue 1866 算例 E（资源侧）：三分区账本、5 国黑暗修�
     expect(resolveNaturalFoodUnitAmount('eco.animals.deer.food')).toBe(140);
     expect(resolveNaturalFoodUnitAmount('FORAGE_BUSH_FOOD')).toBe(125);
 
-    expect(arena.distances.ownGateToEnemyGateTiles.status === 'known' && arena.distances.ownGateToEnemyGateTiles.range).toEqual({
-      min: 34,
-      typical: 38,
-      max: 42,
-    });
-    expect(arena.distances.ownGateToEnemyGateOnlyTiles.status === 'known' && arena.distances.ownGateToEnemyGateOnlyTiles.range).toEqual({
-      min: 34,
-      typical: 40,
-      max: 45,
-    });
-    expect(arena.distances.ownTcToEnemyWallTiles.status === 'known' && arena.distances.ownTcToEnemyWallTiles.range).toEqual({
-      min: 52,
-      typical: 58,
-      max: 64,
-    });
-    expect(arena.distances.ownGateToRelicFarthestTiles.status === 'known' && arena.distances.ownGateToRelicFarthestTiles.range).toEqual({
-      min: 39,
-      typical: 49,
-      max: 62,
-    });
-    expect(arena.backGoldReference?.status).toBe('unknown');
-    expect(arena.backGoldReference?.sample.nearestSideWallTiles).toBe(17.46);
-    expect(arena.backGoldReference?.sample.enemyFacingGateWallTiles).toBe(27);
+    for (const metric of [
+      arena.distances.ownGateToEnemyGateTiles,
+      arena.distances.ownGateToEnemyGateOnlyTiles,
+      arena.distances.ownTcToEnemyWallTiles,
+      arena.distances.ownGateToRelicFarthestTiles,
+    ]) {
+      expect(metric.status).toBe('known');
+      if (metric.status !== 'known') continue;
+      expect(metric.provenance.kind).toBe('seed_measured');
+      expect(metric.samples?.isMultiSeedCalibrated).toBe(true);
+      expect(metric.samples?.sampleMatchCount ?? 0).toBeGreaterThanOrEqual(30);
+      expect(metric.walkableCompanion?.algorithm).toBe('weighted_8dir_no_squeeze');
+      expect(metric.walkableCompanion?.range.typical ?? 0).toBeGreaterThanOrEqual(metric.range.typical);
+    }
+    expect(arena.backGoldReference).toBeUndefined();
+    expect(arena.enclosureProfile?.isMultiSeedCalibrated).toBe(true);
+    // 隔墙厚单次计数铁律：WallExt - wallThicknessTiles === mainGoldToWallTiles / mainStoneToWallTiles
+    const wt = arena.topology.wallThicknessTiles;
+    expect(
+      arena.distances.mainGoldToWallTiles.status === 'known' &&
+        Math.abs(arena.enclosureProfile!.frontMainGoldNearestWallExt.p50 - arena.distances.mainGoldToWallTiles.range.typical - wt),
+    ).toBeLessThanOrEqual(0.05);
+    expect(
+      arena.distances.mainStoneToWallTiles.status === 'known' &&
+        Math.abs(arena.enclosureProfile!.mainStoneNearestWallExt.p50 - arena.distances.mainStoneToWallTiles.range.typical - wt),
+    ).toBeLessThanOrEqual(0.05);
 
     const base = summarizeZoneResources(arena);
     expect(base.civ).toBeNull();
@@ -322,12 +348,10 @@ describe('Issue 1866 算例 E（资源侧）：三分区账本、5 国黑暗修�
 
     const sites = constraints.siteDistanceTiles!;
     expect(Object.keys(sites).sort()).toEqual(['berries', 'boar', 'gold', 'stone', 'wood']);
-    expect(sites.gold?.status).toBe('known');
-    expect(sites.gold?.provenance.kind).toBe('rms_script_bound');
-    expect(sites.stone?.status).toBe('known');
-    expect(sites.wood?.status).toBe('unknown');
-    expect(sites.berries?.status).toBe('unknown');
-    expect(sites.boar?.status).toBe('unknown');
+    for (const key of ['berries', 'boar', 'gold', 'stone', 'wood'] as const) {
+      expect(sites[key]?.status, key).toBe('known');
+      expect(sites[key]?.provenance.kind, key).toBe('seed_measured');
+    }
 
     const d = knownDistanceFromTiles(24);
     expect(d.status).toBe('known');

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
 import type { BackForestCutTier } from '../../../domain/mapArenaTacticsTypes';
+import type { DistanceMetric } from '../../../domain/mapModelTypes';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import type { SandboxStrategyAge } from '../../../domain/sandboxArabiaStrategy';
 import { ARENA_RELIC_COUNT_OPTIONS, ARENA_RELIC_MINUTES_OPTIONS, type SandboxArenaStrategyModel } from '../../../domain/sandboxArenaStrategyTypes';
@@ -28,6 +29,13 @@ const CUT_TIERS: readonly { readonly id: BackForestCutTier; readonly title: stri
   { id: 'castle_early_elephant', title: '重弩战象切树' },
   { id: 'point_fallback', title: '点状保底切树' },
 ];
+
+function relicBasisLabel(metric: DistanceMetric | undefined): string {
+  if (metric?.status !== 'known') return '情景估算';
+  if (metric.measurementBasis === 'walkable_path_bfs') return '可通行路径';
+  if (metric.measurementBasis === 'straight_line_lower_bound') return '直线下界';
+  return '情景估算';
+}
 
 export function SandboxArenaRelicTab({
   strategy,
@@ -129,15 +137,21 @@ export function SandboxArenaRelicTab({
               {rc.collection.escortUnit.note && <p className="sbx-ms-muted">{rc.collection.escortUnit.note}</p>}
               <dl className="sbx-arena-kv">
                 <div>
-                  <dt>最近圣物（情景估算 · {tierLabel}档）</dt>
+                  <dt>
+                    最近圣物（{relicBasisLabel(card.escortNearest?.outbound.distance)} · {tierLabel}档）
+                  </dt>
                   <dd className="num nw">{fmt(card.escortNearest?.gameSeconds?.[tier])} 秒</dd>
                 </div>
                 <div>
-                  <dt>中位圣物（情景估算 · {tierLabel}档）</dt>
+                  <dt>
+                    中位圣物（{relicBasisLabel(rc.collection.escortTravel?.outbound.distance)} · {tierLabel}档）
+                  </dt>
                   <dd className="num nw">{fmt(rc.collection.escortTravel?.gameSeconds?.[tier])} 秒</dd>
                 </div>
                 <div>
-                  <dt>最远圣物（直线下界 · {tierLabel}档）</dt>
+                  <dt>
+                    最远圣物（{relicBasisLabel(card.escortFarthest?.outbound.distance)} · {tierLabel}档）
+                  </dt>
                   <dd className="num nw">{fmt(card.escortFarthest?.gameSeconds?.[tier])} 秒</dd>
                 </div>
                 <div>

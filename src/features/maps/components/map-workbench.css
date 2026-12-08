@@ -5,6 +5,8 @@
   padding-top: var(--space-5);
   border-top: 1px solid var(--color-line);
   min-width: 0;
+  container-type: inline-size;
+  container-name: map-wb;
 }
 .map-wb .num { font-family: var(--font-num); }
 .map-wb-header { gap: var(--space-2); margin-bottom: var(--space-4); }
@@ -193,6 +195,7 @@
   margin-top: var(--space-6);
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-line);
+  scroll-margin-top: calc(var(--nav-h) + 16px);
 }
 .map-wb-provenance > summary {
   display: list-item;
@@ -229,11 +232,73 @@
   line-height: 1.55;
 }
 
-/* 响应式断点 */
-@media (min-width: 901px) {
-  .map-zone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Issue 1988 / Issue 1995：页头三态校准徽章、双行分位控件、纯物理参数区与新空间几何面板。 */
+.map-cal-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
 }
-/* Issue 1988：纯物理参数区与新空间几何面板。 */
+.map-cal-badge.is-good {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  border-color: var(--color-good);
+  cursor: pointer;
+}
+.map-cal-badge.is-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+  cursor: pointer;
+}
+.map-cal-badge.is-neutral {
+  background: var(--color-tag);
+  color: var(--color-muted);
+  min-height: 32px;
+}
+button.map-cal-badge:hover { filter: brightness(0.97); }
+.map-cal-badge-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.map-cal-badge-sep {
+  width: 1px;
+  height: 14px;
+  background: currentColor;
+  opacity: 0.35;
+  flex: 0 0 auto;
+}
+.map-cal-badge-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.map-wb-seed-seg button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 6px;
+}
+.map-wb-seed-main { font-size: var(--fs-sm); font-weight: 700; line-height: 1.2; }
+.map-wb-seed-sub { font-size: var(--fs-xs); font-weight: 500; line-height: 1.15; opacity: 0.88; }
+
 .map-wb-param-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -255,19 +320,25 @@
 .map-spatial1v1-item {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
+  gap: 6px;
+  padding: 10px 12px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
   font-size: var(--fs-xs);
 }
 .map-spatial1v1-item-head { gap: 6px 10px; font-weight: 600; }
-.map-spatial1v1-current { font-weight: 700; color: var(--color-text); }
-.map-spatial1v1-meta { gap: 5px 8px; font-size: var(--fs-xs); }
 .map-spatial1v1-note { margin: 0; font-size: var(--fs-xs); line-height: 1.5; }
 .map-spatial1v1-label { gap: 3px; min-width: 0; }
-@media (min-width: 901px) {
+
+/* 容器查询断点：统一置于样式表末尾，防止被单列基线覆写（Issue 1995）。 */
+@container map-wb (min-width: 560px) {
+  .map-zone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container map-wb (min-width: 660px) {
   .map-wb-param-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .map-wb-param-note { grid-column: 1 / -1; }
+}
+@container map-wb (min-width: 760px) {
+  .map-zone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

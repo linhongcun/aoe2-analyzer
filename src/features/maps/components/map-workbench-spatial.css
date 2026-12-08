@@ -162,10 +162,75 @@
   opacity: 0.55;
 }
 
-@media (min-width: 901px) {
-  .map-wb-spatial-grid { grid-template-columns: 1.06fr 0.94fr; }
+/* Issue 1995：原语 2 双口径读数与隔墙净距视觉区隔 */
+.map-dual-card.is-walkable { border-left: 3px solid var(--color-link); }
+.map-dual-card.is-clearance {
+  border-left: 3px solid var(--color-border);
+  background: var(--color-surface);
 }
+.map-dual-card.is-unknown {
+  border-left: 3px dashed var(--color-border);
+  background: var(--color-surface);
+}
+.map-dual-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.map-dual-main-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.map-dual-primary {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+.map-dual-readout.is-compact .map-dual-primary { font-size: var(--fs-body); }
+.map-dual-span {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.35;
+}
+.map-dual-sub-row {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.map-dual-unknown {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.45;
+}
+.map-spatial-anchor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-link);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.map-spatial-anchor-btn:hover { background: var(--color-link-soft); border-color: var(--color-link); }
 
-@media (min-width: 901px) {
+/* 容器查询断点置于文件末尾（Issue 1995）：消除 901px 单列下拓扑误吸顶。 */
+@container map-wb (min-width: 660px) {
+  .map-wb-spatial-grid { grid-template-columns: 1.06fr 0.94fr; }
   .map-topo-card { position: sticky; top: calc(var(--nav-h) + 12px); }
 }
