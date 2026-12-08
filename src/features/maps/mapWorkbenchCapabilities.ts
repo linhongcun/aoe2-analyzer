@@ -1,31 +1,67 @@
 /**
- * 地图物理工作台视图模式与能力声明（Issue 1988）。
+ * 地图物理工作台视图模式与能力声明（Issue 1988 / Issue 1994）。
  * 零 React / 零 CORE / 零 ECO，由 MapPhysicalModel 与可用规模列表确定性派生。
  */
+import { isSandboxSupportedMapId } from '../../domain/buildMapEnv';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
-import { hasRoleChoiceForMatchSize } from '../../domain/mapSpatial';
+import { hasRoleChoiceForModel } from '../../domain/mapSpatial';
 
-export type MapWorkbenchViewMode = 'closed_1v1' | 'closed_team' | 'open_1v1';
+export type MapWorkbenchViewMode = 'closed_1v1' | 'closed_team' | 'open_1v1' | 'unsupported';
 
 export interface MapWorkbenchCapabilities {
   readonly viewMode: MapWorkbenchViewMode;
   readonly isOpenMap: boolean;
   readonly isTeamSize: boolean;
+  readonly isScatteredNomad: boolean;
+  readonly isSupportedViewMode: boolean;
+  readonly supportsSandbox: boolean;
+  readonly hasMultiSeedCalibration: boolean;
   readonly availableSizes: readonly MapMatchSize[];
   readonly supportsMultiSize: boolean;
   readonly supportsRoleChoice: boolean;
 }
 
+function detectMultiSeedCalibration(model: MapPhysicalModel): boolean {
+  for (const metric of Object.values(model.distances)) {
+    if (metric?.status === 'known' && metric.samples?.isMultiSeedCalibrated === true) return true;
+  }
+  if (model.spatialRoutes?.some((r) => r.metric.status === 'known' && r.metric.samples?.isMultiSeedCalibrated === true)) {
+    return true;
+  }
+  const profiles = [
+    model.goldExposureStats,
+    model.elevationProfile,
+    model.enclosureProfile,
+    model.opennessProfile,
+    model.chokepointProfile,
+    model.nomadProfile,
+  ];
+  return profiles.some((p) => p?.isMultiSeedCalibrated === true);
+}
+
 export function resolveMapWorkbenchCapabilities(model: MapPhysicalModel, availableSizes: readonly MapMatchSize[]): MapWorkbenchCapabilities {
-  const isOpenMap = model.topology.enclosedKind === 'open';
+  const enclosedKind = model.topology.enclosedKind;
+  const isOpenMap = enclosedKind === 'open';
+  const isClosedWall = enclosedKind === 'full_wall' || enclosedKind === 'mixed_wall_forest';
   const isTeamSize = model.matchSize !== '1v1';
-  const viewMode: MapWorkbenchViewMode = isOpenMap ? 'open_1v1' : isTeamSize ? 'closed_team' : 'closed_1v1';
+  const isScatteredNomad = (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+
+  let viewMode: MapWorkbenchViewMode = 'unsupported';
+  if (!isScatteredNomad) {
+    if (isOpenMap && !isTeamSize) viewMode = 'open_1v1';
+    else if (isClosedWall) viewMode = isTeamSize ? 'closed_team' : 'closed_1v1';
+  }
+
   return {
     viewMode,
     isOpenMap,
     isTeamSize,
+    isScatteredNomad,
+    isSupportedViewMode: viewMode !== 'unsupported',
+    supportsSandbox: isSandboxSupportedMapId(model.mapId),
+    hasMultiSeedCalibration: detectMultiSeedCalibration(model),
     availableSizes,
     supportsMultiSize: availableSizes.length > 1,
-    supportsRoleChoice: hasRoleChoiceForMatchSize(model.matchSize),
+    supportsRoleChoice: hasRoleChoiceForModel(model),
   };
 }

@@ -64,6 +64,33 @@ export function normalizeRoleForMatchSize(
   return { role: fallback, changed: true };
 }
 
+export function getAvailableRolesForModel(model: MapPhysicalModel): readonly MapPlayerRole[] {
+  return model.teamLayout.availableRoles;
+}
+
+export function hasRoleChoiceForModel(model: MapPhysicalModel): boolean {
+  return model.teamLayout.availableRoles.length > 1;
+}
+
+export function defaultRoleForModel(model: MapPhysicalModel): MapPlayerRole {
+  return model.teamLayout.defaultRole;
+}
+
+export function normalizeRoleForModel(
+  model: MapPhysicalModel,
+  rawRole: string | null | undefined,
+): { readonly role: MapPlayerRole; readonly changed: boolean } {
+  const fallback = defaultRoleForModel(model);
+  if (rawRole === undefined || rawRole === null || rawRole === '') {
+    return { role: fallback, changed: false };
+  }
+  const trimmed = rawRole.trim();
+  if (isMapPlayerRole(trimmed) && getAvailableRolesForModel(model).includes(trimmed)) {
+    return { role: trimmed, changed: trimmed !== rawRole };
+  }
+  return { role: fallback, changed: true };
+}
+
 export function getSpatialRoutes(
   model: MapPhysicalModel,
   options?: {
@@ -114,7 +141,7 @@ export function resolveSpatialDistance(input: ResolveSpatialDistanceInput): Reso
       reason: `地图「${input.mapId}」暂无 ${targetSize} 物理模型数据。`,
     };
   }
-  const allowedRoles = getAvailableRolesForMatchSize(model.matchSize);
+  const allowedRoles = getAvailableRolesForModel(model);
   if (input.role !== undefined && (!isMapPlayerRole(input.role) || !allowedRoles.includes(input.role))) {
     return {
       status: 'invalid_role',
@@ -126,7 +153,7 @@ export function resolveSpatialDistance(input: ResolveSpatialDistanceInput): Reso
       reason: `角色「${String(input.role)}」在 ${model.matchSize} 下不可用（允许角色：${allowedRoles.join(' / ')}）。`,
     };
   }
-  const effectiveRole = input.role ?? defaultRoleForMatchSize(model.matchSize);
+  const effectiveRole = input.role ?? defaultRoleForModel(model);
   const route = getSpatialRoute(model, input.routeId, effectiveRole);
   if (!route) {
     return {
@@ -163,33 +190,62 @@ function resolveEdgeTargetSlot(routeId: MapSpatialRouteId, playerCount: number, 
   switch (routeId) {
     case 'solo_to_enemy_wall':
     case 'solo_to_enemy_gate':
+    case 'solo_to_enemy_tc':
+    case 'solo_to_enemy_choke':
       return 1;
+    case 'solo_to_nearest_enemy_tc_drop':
+      return playersPerTeam;
+    case 'solo_to_nearest_ally_tc_drop':
+      return playersPerTeam > 1 ? 1 : null;
     case 'flank_to_direct_enemy_wall':
     case 'flank_to_direct_enemy_gate':
+    case 'flank_to_direct_enemy_tc':
+    case 'flank_to_direct_enemy_choke':
       return playerCount - 1;
     case 'flank_to_ally_flank_wall':
     case 'flank_to_ally_flank_gate':
-      return 1;
+    case 'flank_to_ally_flank_tc':
+    case 'flank_to_ally_flank_choke':
+      return playersPerTeam - 1;
     case 'flank_to_cross_enemy_wall':
     case 'flank_to_cross_enemy_gate':
-      return 2;
+    case 'flank_to_cross_enemy_tc':
+    case 'flank_to_cross_enemy_choke':
+      return playersPerTeam;
     case 'flank_to_ally_pocket_wall':
     case 'flank_to_ally_pocket_gate':
-      return 1;
+    case 'flank_to_ally_pocket_tc':
+    case 'flank_to_ally_pocket_choke':
+      return playersPerTeam >= 3 ? 1 : null;
     case 'pocket_to_ally_same_flank_wall':
     case 'pocket_to_ally_same_flank_gate':
+    case 'pocket_to_ally_same_flank_tc':
+    case 'pocket_to_ally_same_flank_choke':
       return 0;
     case 'pocket_to_ally_opposite_flank_wall':
     case 'pocket_to_ally_opposite_flank_gate':
+    case 'pocket_to_ally_opposite_flank_tc':
+    case 'pocket_to_ally_opposite_flank_choke':
       return playersPerTeam - 1;
+    case 'pocket_to_ally_pocket_wall':
+    case 'pocket_to_ally_pocket_gate':
+    case 'pocket_to_ally_pocket_tc':
+    case 'pocket_to_ally_pocket_choke':
+      return playersPerTeam >= 4 ? 2 : null;
     case 'pocket_to_direct_enemy_pocket_wall':
     case 'pocket_to_direct_enemy_pocket_gate':
+    case 'pocket_to_direct_enemy_pocket_tc':
+    case 'pocket_to_direct_enemy_pocket_choke':
       return playerCount - 2;
     case 'pocket_to_same_enemy_flank_wall':
     case 'pocket_to_same_enemy_flank_gate':
+    case 'pocket_to_same_enemy_flank_tc':
+    case 'pocket_to_same_enemy_flank_choke':
       return playerCount - 1;
     case 'pocket_to_opposite_enemy_flank_wall':
     case 'pocket_to_opposite_enemy_flank_gate':
+    case 'pocket_to_opposite_enemy_flank_tc':
+    case 'pocket_to_opposite_enemy_flank_choke':
       return playersPerTeam;
     case 'solo_to_relic_nearest':
     case 'solo_to_relic_farthest':
@@ -216,7 +272,8 @@ export function generateRingTopologySlots(model: MapPhysicalModel, options?: { r
   const rawRadius = model.teamLayout.nominalSpawnRingRadiusTiles ?? round2(minSide * DEFAULT_SPAWN_RING_RATIO);
   const ringRadiusTiles = Math.min(rawRadius, minSide / 2);
 
-  const selfRole = normalizeRoleForMatchSize(model.matchSize, options?.selfRole).role;
+  const isScatteredNomad = (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+  const selfRole = normalizeRoleForModel(model, options?.selfRole).role;
   const selfSlotIndex = selfRole === 'pocket' ? 1 : 0;
 
   const stepRad = TWO_PI / playerCount;
@@ -226,7 +283,8 @@ export function generateRingTopologySlots(model: MapPhysicalModel, options?: { r
   for (let k = 0; k < playerCount; k++) {
     const team: 'self' | 'enemy' = k < playersPerTeam ? 'self' : 'enemy';
     const teamSlotIndex = k < playersPerTeam ? k : k - playersPerTeam;
-    const role: MapPlayerRole = playersPerTeam === 1 ? 'solo' : teamSlotIndex === 0 || teamSlotIndex === playersPerTeam - 1 ? 'flank' : 'pocket';
+    const role: MapPlayerRole =
+      isScatteredNomad || playersPerTeam === 1 ? 'solo' : teamSlotIndex === 0 || teamSlotIndex === playersPerTeam - 1 ? 'flank' : 'pocket';
     const angleRad = normalizeAngleRad(startRad + k * stepRad);
     const x = round2(centerX + ringRadiusTiles * Math.cos(angleRad));
     const y = round2(centerY + ringRadiusTiles * Math.sin(angleRad));

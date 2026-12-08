@@ -37,16 +37,20 @@ import {
 import { knownDistanceFromTiles, type UnknownDistanceMetric } from '../../src/domain/mapModel';
 import {
   defaultRoleForMatchSize,
+  defaultRoleForModel,
   generateRingTopologySlots,
   getAvailableRolesForMatchSize,
+  getAvailableRolesForModel,
   getSpatialRoute,
   getSpatialRoutes,
   hasRoleChoiceForMatchSize,
+  hasRoleChoiceForModel,
   isMapMatchSize,
   isMapPlayerRole,
   MAP_MATCH_SIZES,
   MAP_RANKED_SIZE_SPECS,
   normalizeRoleForMatchSize,
+  normalizeRoleForModel,
   resolveSpatialDistance,
 } from '../../src/domain/mapSpatial';
 import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
@@ -307,9 +311,15 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       expect(generateRingTopologySlots(m, { selfRole: defaultRoleForMatchSize(sz) }).slots).toHaveLength(count);
     }
 
-    // Cold-load static dependency guard: mapSpatial / mapModels must not pull CORE or ECO
+    // Cold-load static dependency guard: mapSpatial / mapModels / validators / manifests / buildMapEnv must not pull CORE or ECO
     const seen = new Set<string>();
-    const queue = ['src/domain/mapSpatial.ts', 'src/data/mapModels.ts'];
+    const queue = [
+      'src/domain/mapSpatial.ts',
+      'src/data/mapModels.ts',
+      'src/data/mapModelProfileValidators.ts',
+      'src/data/mapReplayManifests.ts',
+      'src/domain/buildMapEnv.ts',
+    ];
     while (queue.length) {
       const cur = queue.shift()!;
       if (seen.has(cur) || !/\.(?:ts|tsx|mjs|js)$/.test(cur)) continue;
@@ -319,6 +329,68 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       }
     }
     expect([...seen].some((p) => p.includes('src/data/core') || p.includes('src/data/eco') || p.includes('eco.json'))).toBe(false);
+
+    // Issue 1994: model-aware role normalization, 52 routes slot mapping & scattered_nomad ring topology
+    expect([
+      defaultRoleForModel(arena4v4),
+      getAvailableRolesForModel(arena4v4),
+      hasRoleChoiceForModel(arena4v4),
+      normalizeRoleForModel(arena4v4, 'pocket').role,
+    ]).toEqual(['flank', ['flank', 'pocket'], true, 'pocket']);
+
+    const mkRoute = <R extends NonNullable<(typeof arena4v4)['spatialRoutes']>[number]>(
+      routeId: R['routeId'],
+      fromRole: R['fromRole'],
+      toRole: R['toRole'],
+      relationKind: R['relationKind'],
+      endpointKind: R['endpointKind'],
+      typical: number,
+    ) => ({ routeId, fromRole, toRole, relationKind, endpointKind, labelZh: routeId, metric: dist(typical) });
+    const nomad4 = structuredClone(arena4v4);
+    nomad4.mapId = 'nomad';
+    nomad4.topology.enclosedKind = 'water_separated';
+    nomad4.startingAssets.townCenterCount = 0;
+    nomad4.teamLayout = {
+      ...nomad4.teamLayout,
+      flanksPerTeam: 0,
+      pocketsPerTeam: 0,
+      availableRoles: ['solo'],
+      defaultRole: 'solo',
+      spawnLayoutKind: 'scattered_nomad',
+    };
+    nomad4.spatialRoutes = [
+      mkRoute('solo_to_nearest_enemy_tc_drop', 'solo', 'solo', 'direct_enemy', 'tc_drop', 36),
+      mkRoute('solo_to_nearest_ally_tc_drop', 'solo', 'solo', 'ally_adjacent', 'tc_drop', 40),
+    ];
+    const nomadTopo = generateRingTopologySlots(nomad4, { selfRole: 'flank' });
+    expect([nomadTopo.selfRole, nomadTopo.slots.every((s) => s.role === 'solo'), nomadTopo.edges.map((e) => e.toSlotIndex)]).toEqual(['solo', true, [4, 1]]);
+    expect(resolveMapWorkbenchCapabilities(nomad4, ['4v4'])).toMatchObject({
+      viewMode: 'unsupported',
+      isSupportedViewMode: false,
+      isScatteredNomad: true,
+      supportsSandbox: false,
+      supportsRoleChoice: false,
+      hasMultiSeedCalibration: false,
+    });
+
+    const bf3 = structuredClone(getMapPhysicalModel('arena', '3v3')!);
+    bf3.mapId = 'black-forest';
+    bf3.topology.enclosedKind = 'forest_choke';
+    bf3.spatialRoutes = [
+      mkRoute('flank_to_ally_flank_choke', 'flank', 'flank', 'ally_opposite_side', 'choke_corridor', 60),
+      mkRoute('flank_to_cross_enemy_choke', 'flank', 'flank', 'cross_enemy', 'choke_corridor', 90),
+    ];
+    expect(generateRingTopologySlots(bf3, { selfRole: 'flank' }).edges.map((e) => e.toSlotIndex)).toEqual([2, 3]);
+    expect(resolveMapWorkbenchCapabilities(bf3, ['3v3'])).toMatchObject({ viewMode: 'unsupported', supportsSandbox: false });
+    const arena4Pocket = structuredClone(arena4v4);
+    arena4Pocket.spatialRoutes = [mkRoute('pocket_to_ally_pocket_gate', 'pocket', 'pocket', 'ally_adjacent', 'gate_only', 30)];
+    expect(generateRingTopologySlots(arena4Pocket, { selfRole: 'pocket' }).edges[0]!.toSlotIndex).toBe(2);
+    expect(resolveMapWorkbenchCapabilities(arena4v4, getMapAvailableMatchSizes('arena'))).toMatchObject({
+      viewMode: 'closed_team',
+      isSupportedViewMode: true,
+      supportsSandbox: true,
+      hasMultiSeedCalibration: false,
+    });
   });
 });
 

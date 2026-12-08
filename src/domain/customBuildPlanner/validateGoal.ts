@@ -3,7 +3,7 @@ import { civByEn } from '../../data';
 import { ECO } from '../../data/eco';
 import { getMapPhysicalModel } from '../../data/mapModels';
 import { buildingAge, litTreeIds } from '../availabilityAge';
-import { FISHING_SHIP_UNIT_ID, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
+import { FISHING_SHIP_UNIT_ID, isSandboxSupportedMapModel, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
 import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId, resolveLivestockUnitFood, resolveMapHerdPreset } from '../mapHerdPresets';
 import type { MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
 import { productionBuildings, productionTechAge, type ProductionConfig } from '../production';
@@ -93,7 +93,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
     }
     const rawMapId = typeof goal.mapContext.mapId === 'string' ? goal.mapContext.mapId.trim() : '';
     const model = rawMapId ? getMapPhysicalModel(rawMapId) : undefined;
-    if (!model) {
+    if (!isSandboxSupportedMapModel(model)) {
       errors.push(err('invalid_sim_params', 'mapContext.mapId', `地图环境「${rawMapId || '空'}」暂未建立物理模型。`));
     } else {
       mapModel = model;

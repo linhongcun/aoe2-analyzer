@@ -51,5 +51,6 @@ export const SCHEMA_CATALOG = {
 export function schemaFileFor(file) {
   if (Object.hasOwn(SCHEMA_CATALOG, file)) return SCHEMA_CATALOG[file];
   if (/^data\/game\/build-orders\/[a-z0-9-]+\.json$/u.test(file)) return 'data-build-order.json';
+  if (/^data\/game\/map-replay-manifests\/[a-z0-9-]+\.json$/u.test(file)) return 'data-map-replay-manifest.json';
   return null;
 }
