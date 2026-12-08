@@ -187,11 +187,15 @@ test('开阔平地共享接触面与侧翼展开（#2008）：双代旧链温和
     });
     expect(overlaps).toEqual([]);
   };
+  const stageSvg = replay.locator('[data-t="replay-stage-svg"]');
+  await expect(stageSvg).toHaveAttribute('viewBox', '0 0 760 220');
   await assertSvgNoTextOverlap();
   await page.setViewportSize({ width: 390, height: 900 });
+  await expect(stageSvg).toHaveAttribute('viewBox', '0 0 340 196');
   await assertSvgNoTextOverlap();
   await expectNoHorizontalOverflow(page);
   await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(stageSvg).toHaveAttribute('viewBox', '0 0 760 220');
 
   // 3. queue-v1 旧链展示名 & unknown-v9 fail-closed 报错
   const qV1 = new URLSearchParams({ m: 'mix', rule: 'queue-v1', data: CURRENT_DATA, ma, mb });
