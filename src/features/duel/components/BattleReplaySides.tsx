@@ -23,6 +23,7 @@ export function BattleReplaySides({ model, snap, unitById }: BattleReplaySidesPr
       alive: snap.aAlive,
       hp: snap.aHp,
       active: snap.aActive,
+      peak: model.aPeakActive,
     },
     {
       key: 'b' as const,
@@ -32,12 +33,13 @@ export function BattleReplaySides({ model, snap, unitById }: BattleReplaySidesPr
       alive: snap.bAlive,
       hp: snap.bHp,
       active: snap.bActive,
+      peak: model.bPeakActive,
     },
   ];
 
   return (
     <div className="br-sides ds-grid-2">
-      {sides.map(({ key, label, meta, rows, alive, hp, active }) => {
+      {sides.map(({ key, label, meta, rows, alive, hp, active, peak }) => {
         const firstMeta = meta.rows[0]!;
         const firstRow = rows[0];
         const firstUnit = unitById[firstMeta.uid];
@@ -68,13 +70,53 @@ export function BattleReplaySides({ model, snap, unitById }: BattleReplaySidesPr
               <div className={`br-bar-fill is-${key}`} style={{ width: `${pct}%` }} />
             </div>
 
-            {model.kind === 'mixed' ? (
+            <div className="br-facts ds-wrap ds-text2-xs">
+              <span className="br-fact is-active ds-surface ds-inline-sm">
+                当刻可出手 <span className="num nw">{active}</span>
+              </span>
+              {model.kind !== 'one' && (
+                <>
+                  <span className="br-fact ds-surface ds-inline-sm">
+                    后排候补 <span className="num nw">{waiting}</span>
+                  </span>
+                  <span className="br-fact is-peak ds-surface ds-inline-sm">
+                    全场峰值 <span className="num nw">{peak}</span>
+                  </span>
+                </>
+              )}
+              {model.kind !== 'mixed' && firstMeta.canFightAtMultipleDepths && !firstMeta.ranged && (firstRow?.ranks ?? 0) > 1 && (
+                <span className="br-fact ds-surface ds-inline-sm">
+                  <span className="num nw">{firstRow!.ranks} 排</span>同时出手
+                </span>
+              )}
+              {model.kind !== 'mixed' && firstMeta.ranged && (
+                <span className={`ds-surface ds-inline-sm br-fact${firstRow?.silencedByMinRange ? ' is-warn' : ''}`}>
+                  {firstRow?.silencedByMinRange ? (
+                    <>
+                      停火（<span className="num nw">&lt; {formatHp(firstMeta.minRange)} 格</span>）
+                    </>
+                  ) : (
+                    <>
+                      射程 <span className="num nw">{r1(firstMeta.rng)} 格</span>
+                    </>
+                  )}
+                </span>
+              )}
+              {snap.openingSide === key && snap.openingVolley >= 1 && (
+                <span className="br-fact is-warn ds-surface ds-inline-sm">
+                  先手齐射 <span className="num nw">第 {snap.openingVolley} 轮</span>
+                </span>
+              )}
+            </div>
+
+            {model.kind === 'mixed' && (
               <div className="br-mix-rows ds-stack-md">
                 {meta.rows.map((rm, idx) => {
                   const rs = rows[idx];
                   const rowAlive = rs?.alive ?? 0;
                   const rowActive = rs?.active ?? 0;
                   const rowCleared = rs?.cleared ?? rowAlive === 0;
+                  const rowFlankCoop = Boolean(rs?.flankCoop && !rowCleared);
                   const rowPct = rm.initial > 0 ? Math.max(0, Math.min(100, (rowAlive / rm.initial) * 100)) : 0;
                   const u = unitById[rm.uid];
                   return (
@@ -84,9 +126,14 @@ export function BattleReplaySides({ model, snap, unitById }: BattleReplaySidesPr
                           <span className="br-row-idx num nw">{idx + 1}</span>
                           {u && <UnitIcon u={u} />}
                           <span>{rm.name}</span>
+                          {rowFlankCoop && (
+                            <span className="br-flank-pill" data-t={`replay-flank-${key}-${idx}`}>
+                              侧翼协同
+                            </span>
+                          )}
                         </span>
                         <span className="br-mix-row-meta num nw">
-                          {rowCleared ? `0 / ${rm.initial} · 已清空` : `${rowAlive} / ${rm.initial}（活跃 ${rowActive}）`}
+                          {rowCleared ? `0 / ${rm.initial} · 已清空` : `${rowAlive} / ${rm.initial} · 当刻 ${rowActive}`}
                         </span>
                       </div>
                       <div className="br-bar" aria-hidden="true">
@@ -95,40 +142,6 @@ export function BattleReplaySides({ model, snap, unitById }: BattleReplaySidesPr
                     </div>
                   );
                 })}
-              </div>
-            ) : (
-              <div className="br-facts ds-wrap ds-text2-xs">
-                <span className="br-fact ds-surface ds-inline-sm">
-                  活跃出手 <span className="num nw">{active}</span>
-                </span>
-                {model.kind === 'group' && (
-                  <span className="br-fact ds-surface ds-inline-sm">
-                    后排排队 <span className="num nw">{waiting}</span>
-                  </span>
-                )}
-                {firstMeta.canFightAtMultipleDepths && !firstMeta.ranged && (firstRow?.ranks ?? 0) > 1 && (
-                  <span className="br-fact ds-surface ds-inline-sm">
-                    <span className="num nw">{firstRow!.ranks} 排</span>同时出手
-                  </span>
-                )}
-                {firstMeta.ranged && (
-                  <span className={`ds-surface ds-inline-sm br-fact${firstRow?.silencedByMinRange ? ' is-warn' : ''}`}>
-                    {firstRow?.silencedByMinRange ? (
-                      <>
-                        停火（<span className="num nw">&lt; {formatHp(firstMeta.minRange)} 格</span>）
-                      </>
-                    ) : (
-                      <>
-                        射程 <span className="num nw">{r1(firstMeta.rng)} 格</span>
-                      </>
-                    )}
-                  </span>
-                )}
-                {snap.openingSide === key && snap.openingVolley >= 1 && (
-                  <span className="br-fact is-warn ds-surface ds-inline-sm">
-                    先手齐射 <span className="num nw">第 {snap.openingVolley} 轮</span>
-                  </span>
-                )}
               </div>
             )}
           </div>

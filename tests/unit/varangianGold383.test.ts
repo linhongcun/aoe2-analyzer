@@ -61,17 +61,19 @@ describe('#383 瓦兰吉卫队产金', () => {
     expect(g).toMatchObject(before);
   });
 
-  it('固定数据的 25 对 25 群战只计五个可接敌的瓦兰吉卫队，直到模拟时限', () => {
+  it('固定数据的 25 对 25 群战按平地展开积分计算近战单位秒与产金，直到模拟时限', () => {
     const u = units.find((entry) => entry.id === 2704)!;
     const fighter = fighterFrom(u, simulate(ctx, u, 'Varangians', 4, new Set(), new Set()));
     const result = groupFight(fighter, 25, fighter, 25, 1);
     if (result.status === 'error') throw new Error(result.reason);
-    expect(result).toMatchObject({ status: 'timeout', aAlive: 25, bAlive: 25 });
+    expect(result).toMatchObject({ status: 'timeout', aAlive: 24, bAlive: 24 });
     expect(result.contact.meleeAt).not.toBeNull();
-    const expected = 5 * (1 - result.contact.meleeAt!);
-    for (const row of [result.contact.a[0]!, result.contact.b[0]!]) {
-      expect(row.meleeUnitSeconds).toBeCloseTo(expected, 9);
-      expect(varangianGold(2704, 'Varangians', row.meleeUnitSeconds)!.gold).toBeCloseTo(expected * 0.015909 * 50 * 1.3333);
+    const aRow = result.contact.a[0]!;
+    const bRow = result.contact.b[0]!;
+    expect(aRow.meleeUnitSeconds).toBeCloseTo(bRow.meleeUnitSeconds, 9);
+    expect(aRow.meleeUnitSeconds).toBeGreaterThan(aRow.firstVolley * (1 - result.contact.meleeAt!));
+    for (const row of [aRow, bRow]) {
+      expect(varangianGold(2704, 'Varangians', row.meleeUnitSeconds)!.gold).toBeCloseTo(row.meleeUnitSeconds * 0.015909 * 50 * 1.3333, 9);
     }
   });
 });

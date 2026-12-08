@@ -12,6 +12,15 @@ import {
   type KiteOptions,
   type KiteSummary,
 } from './contactKite';
+import { canMeleeStackRanks, computeFootprintPool, unitFootprintRadius } from './contactPerimeter';
+import {
+  collectReadyShots,
+  evaluateSideEligibility,
+  type Formation,
+  type RankInRange,
+  type RankShots,
+  type RowState,
+} from './contactEligibility';
 import {
   applyVolleyAttacks,
   ATTACK_CAP,
@@ -20,7 +29,6 @@ import {
   FIGHT_CAP,
   FIGHT_TIME,
   fighterHasAnyAoe,
-  meleeAcross,
   summarizeArmy,
   validateContactInputs,
   type ArmyLoss,
@@ -35,9 +43,13 @@ const EPS = 1e-9;
 type Side = 'a' | 'b';
 export type Timeline = [number, number, number][];
 export type FightEnd = 'win' | 'draw' | 'timeout' | 'limit' | 'disengaged';
-interface RowContact {
+export interface RowContact {
+  firstVolley: number;
   maxMelee: number;
   maxRanged: number;
+  expandDuration: number;
+  flankJoinAt: number | null;
+  flankJoinedBeforeFrontCleared: boolean;
   meleeUnitSeconds: number;
 }
 export interface ContactSummary {
@@ -58,46 +70,8 @@ interface ResolvedFight {
   replay?: ContactReplayTrace;
 }
 export type ContactResult =
-  (ResolvedFight & ({ status: 'win'; winner: Side } | { status: 'draw' | 'timeout' | 'limit' | 'disengaged' })) | { status: 'error'; reason: string };
-
-interface AttackClock {
-  aimAt: number | null;
-  cycleStart: number;
-  cycles: number;
-}
-interface RowState extends ArmyRow {
-  index: number;
-  radiusX: number;
-  radiusY: number;
-  speed: number;
-  minRange: number;
-  delay: number;
-  alive: number;
-  headHp: number;
-  unitHps: number[] | null;
-  splashCursor: number;
-  canFightAtMultipleDepths: boolean;
-  clocks: AttackClock[];
-}
-interface RankInRange {
-  first: number;
-  count: number;
-  distance: number;
-  minDist: number;
-  leaving: boolean;
-  leavingMin: boolean;
-}
-interface RankShots {
-  count: number;
-  distance: number;
-  minDist: number;
-  clocks: AttackClock[];
-}
-interface Formation {
-  rows: RowState[];
-  front: RowState;
-  setback: number[];
-}
+  | (ResolvedFight & ({ status: 'win'; winner: Side } | { status: 'draw' | 'timeout' | 'limit' | 'disengaged' }))
+  | { status: 'error'; reason: string };
 
 function formation(rows: RowState[]): Formation {
   let depth = 0;
@@ -116,6 +90,53 @@ function advance(front: RowState, gap: number): number {
 
 const survivors = (rows: RowState[]) => rows.reduce((count, row) => count + row.alive, 0);
 
+function makeRows(army: readonly ArmyRow[], enemyHasAoe: boolean): RowState[] {
+  return army.map((row, index) => {
+    const f = row.fighter.contact!;
+    const rx = f.radiusX!;
+    const ry = f.radiusY!;
+    return {
+      ...row,
+      index,
+      radiusX: rx,
+      radiusY: ry,
+      radius: unitFootprintRadius(rx, ry),
+      speed: f.speed,
+      minRange: f.minRange,
+      delay: f.firstHitDelay,
+      alive: row.count,
+      headHp: row.fighter.hp,
+      unitHps: enemyHasAoe ? new Array<number>(row.count).fill(row.fighter.hp) : null,
+      splashCursor: 0,
+      canFightAtMultipleDepths: (!row.fighter.ranged && canMeleeStackRanks(row.fighter.rng, rx)) || (row.fighter.ranged && f.minRange > 0),
+      clocks: [],
+      meleeEngagedAt: null,
+      flankStartAt: null,
+      flankReadyAt: null,
+      flankJoinAt: null,
+      flankJoinedBeforeFrontCleared: false,
+      activeExpandStartAt: null,
+      activeExpandDur: 0,
+      reportExpandDuration: 0,
+      reportExpandRecorded: false,
+      everFired: false,
+      firstVolley: 0,
+    };
+  });
+}
+
+function blankRowContacts(rows: readonly RowState[]): RowContact[] {
+  return rows.map(() => ({
+    firstVolley: 0,
+    maxMelee: 0,
+    maxRanged: 0,
+    expandDuration: 0,
+    flankJoinAt: null,
+    flankJoinedBeforeFrontCleared: false,
+    meleeUnitSeconds: 0,
+  }));
+}
+
 export function contactFight(
   a: readonly ArmyRow[],
   b: readonly ArmyRow[],
@@ -126,29 +147,8 @@ export function contactFight(
   const inputError = validateContactInputs(a, b, maxTime, maxEvents, maxAttacks);
   if (inputError) return error(inputError);
 
-  const aHasAoe = a.some((r) => fighterHasAnyAoe(r.fighter));
-  const bHasAoe = b.some((r) => fighterHasAnyAoe(r.fighter));
-  const make = (army: readonly ArmyRow[], enemyHasAoe: boolean): RowState[] =>
-    army.map((row, index) => {
-      const f = row.fighter.contact!;
-      return {
-        ...row,
-        index,
-        radiusX: f.radiusX!,
-        radiusY: f.radiusY!,
-        speed: f.speed,
-        minRange: f.minRange,
-        delay: f.firstHitDelay,
-        alive: row.count,
-        headHp: row.fighter.hp,
-        unitHps: enemyHasAoe ? new Array<number>(row.count).fill(row.fighter.hp) : null,
-        splashCursor: 0,
-        canFightAtMultipleDepths: (!row.fighter.ranged && row.fighter.rng + EPS >= 2 * f.radiusX!) || (row.fighter.ranged && f.minRange > 0),
-        clocks: [],
-      };
-    });
-  const A = make(a, bHasAoe),
-    B = make(b, aHasAoe);
+  const A = makeRows(a, b.some((r) => fighterHasAnyAoe(r.fighter)));
+  const B = makeRows(b, a.some((r) => fighterHasAnyAoe(r.fighter)));
   const ab = a.map((r) => b.map((t) => expectedHit(r.fighter, t.fighter)));
   const ba = b.map((r) => a.map((t) => expectedHit(r.fighter, t.fighter)));
   if ([...ab.flat(), ...ba.flat()].some((d) => !Number.isFinite(d) || d < 0)) return error('每击期望伤害无法解析');
@@ -163,11 +163,13 @@ export function contactFight(
     events = 0,
     attacks = 0;
   const timeline: Timeline = [[0, survivors(A), survivors(B)]];
-  const blank = (rows: RowState[]) => rows.map(() => ({ maxMelee: 0, maxRanged: 0, meleeUnitSeconds: 0 }));
-  const contact: ContactSummary = { meleeAt: null, firstStrike: null, firstFire: null, a: blank(A), b: blank(B) };
+  const contact: ContactSummary = { meleeAt: null, firstStrike: null, firstFire: null, a: blankRowContacts(A), b: blankRowContacts(B) };
   let opening: { side: Side; time: number; volleys: number } | null = null;
   let openingClosed = false;
   let lastAttack = -1;
+  let hadExpanding = false;
+  let flankExpandedNoted = false;
+
   const closeOpening = () => {
     openingClosed = true;
     if (opening && (time > opening.time || opening.volleys > 0))
@@ -176,6 +178,14 @@ export function contactFight(
   };
   const finish = (status: FightEnd): ContactResult => {
     closeOpening();
+    for (const [army, rows] of [[A, contact.a], [B, contact.b]] as const) {
+      army.forEach((r, i) => {
+        rows[i]!.firstVolley = r.firstVolley;
+        rows[i]!.expandDuration = r.reportExpandDuration;
+        rows[i]!.flankJoinAt = r.flankJoinAt;
+        rows[i]!.flankJoinedBeforeFrontCleared = r.flankJoinedBeforeFrontCleared;
+      });
+    }
     if (timeline.at(-1)![0] !== time) timeline.push([time, survivors(A), survivors(B)]);
     const disengagedAt = status === 'disengaged' ? time : null;
     if (kiteMode) {
@@ -194,16 +204,8 @@ export function contactFight(
   while (survivors(A) && survivors(B)) {
     const left = formation(A),
       right = formation(B);
-    let vxA: number,
-      vxB: number,
-      gapRate: number,
-      closingSpeed = 0,
-      openingSpeed = 0;
-    let retA = false,
-      retB = false,
-      bothEngaged = false,
-      aFrontMoving = false,
-      bFrontMoving = false;
+    let vxA: number, vxB: number, gapRate: number, closingSpeed: number, openingSpeed = 0;
+    let retA = false, retB = false, bothEngaged = false, aFrontMoving = false, bFrontMoving = false;
     let nextTime = Infinity;
     const schedule = (delay: number) => {
       if (delay > EPS) nextTime = Math.min(nextTime, time + delay);
@@ -230,100 +232,39 @@ export function contactFight(
       }
     }
 
-    const eligibility = (side: Formation, target: Formation, frontMoving: boolean, sideRetreating: boolean) =>
-      side.rows.map((row) => {
-        const eligible: RankInRange[] = [];
-        const { ranged, rng } = row.fighter;
-        const diameter = 2 * row.radiusX;
-        const setback = side.setback[row.index]!;
-        const firstSurvivor = row.canFightAtMultipleDepths ? row.count - row.alive : 0;
-        if ((frontMoving && row === side.front) || (sideRetreating && ranged)) {
-          for (let i = firstSurvivor; i < row.clocks.length; i++) {
-            const clock = row.clocks[i];
-            if (clock) clock.aimAt = null;
-          }
-          return eligible;
-        }
-        if (row.alive && ranged && row.minRange > 0) {
-          const frontRemMax = rng - (gap + setback);
-          const engaged = frontRemMax >= -EPS;
-          for (let rank = 0, placed = 0; placed < row.alive; rank++) {
-            const count = Math.min(2 * rank + 1, row.alive - placed);
-            const offset = setback + rank * diameter;
-            const minDist = gap + offset;
-            const distance = engaged ? Math.min(minDist, rng) : minDist;
-            if (distance - rng > EPS) {
-              if (closingSpeed > EPS && rng + EPS >= offset) schedule((minDist - rng) / closingSpeed);
-              break;
-            }
-            const remaining = minDist - row.minRange;
-            if (remaining >= -EPS) {
-              const canCrossMin = closingSpeed > EPS && row.minRange - offset > EPS;
-              if (canCrossMin && remaining > EPS) schedule(remaining / closingSpeed);
-              if (openingSpeed > EPS && frontRemMax > EPS) schedule(frontRemMax / openingSpeed);
-              const leavingMin = canCrossMin && Math.abs(remaining) <= EPS;
-              const leavingMax = openingSpeed > EPS && frontRemMax <= EPS;
-              eligible.push({ first: firstSurvivor + placed, count, distance, minDist, leaving: leavingMin || leavingMax, leavingMin });
-            } else if (openingSpeed > EPS) {
-              schedule((row.minRange - minDist) / openingSpeed);
-            }
-            placed += count;
-          }
-        } else {
-          const width = ranged ? row.alive : Math.min(row.alive, meleeAcross(row, target.front));
-          const ranks =
-            row.alive && (ranged || row === side.front)
-              ? Math.min(Math.ceil(row.alive / width), ranged ? 1 : 1 + Math.floor((Math.max(0, rng - setback) + EPS) / diameter))
-              : 0;
-          for (let rank = 0; rank < ranks; rank++) {
-            const offset = setback + rank * diameter;
-            const distance = gap + offset;
-            const remMax = rng - distance;
-            if (remMax < -EPS) {
-              if (closingSpeed > EPS && rng + EPS >= offset) schedule((distance - rng) / closingSpeed);
-              break;
-            }
-            const remaining = distance - row.minRange;
-            if (remaining < -EPS) {
-              if (openingSpeed > EPS) schedule((row.minRange - distance) / openingSpeed);
-              continue;
-            }
-            const canCrossMin = closingSpeed > EPS && row.minRange - offset > EPS;
-            if (canCrossMin && remaining > EPS) schedule(remaining / closingSpeed);
-            if (openingSpeed > EPS && remMax > EPS) schedule(remMax / openingSpeed);
-            const leavingMin = canCrossMin && Math.abs(remaining) <= EPS;
-            const leavingMax = openingSpeed > EPS && remMax <= EPS;
-            eligible.push({
-              first: firstSurvivor + rank * width,
-              count: Math.min(width, row.alive - rank * width),
-              distance,
-              minDist: distance,
-              leaving: leavingMin || leavingMax,
-              leavingMin,
-            });
-          }
-        }
-        const last = eligible.at(-1);
-        const from = eligible[0]?.first ?? row.clocks.length;
-        const to = last ? last.first + last.count : row.clocks.length;
-        for (let i = firstSurvivor; i < row.clocks.length; i++) {
-          if (i >= from && i < to) continue;
-          const clock = row.clocks[i];
-          if (clock) clock.aimAt = null;
-        }
-        return eligible;
-      });
-    const inA = eligibility(left, right, aFrontMoving, kiteMode && retA && vxA < -EPS),
-      inB = eligibility(right, left, bFrontMoving, kiteMode && retB && vxB > EPS);
-    const hasMeleeHit = (front: RowState, eligible: RankInRange[][]) => !front.fighter.ranged && eligible[front.index]!.some((r) => !r.leaving);
-    if (contact.meleeAt === null && (hasMeleeHit(left.front, inA) || hasMeleeHit(right.front, inB))) {
+    const poolA = computeFootprintPool(A, left.front);
+    const poolB = computeFootprintPool(B, right.front);
+    const onFlankJoin = recorder ? (side: Side, rowIndex: number) => recorder.noteFlankJoin(time, side, rowIndex) : undefined;
+    const resA = evaluateSideEligibility({
+      sideKey: 'a', side: left, enemySide: right, selfPool: poolA, enemyPool: poolB,
+      frontMoving: aFrontMoving, sideRetreating: kiteMode && retA && vxA < -EPS,
+      gap, time, closingSpeed, openingSpeed, schedule, onFlankJoin,
+    });
+    const resB = evaluateSideEligibility({
+      sideKey: 'b', side: right, enemySide: left, selfPool: poolB, enemyPool: poolA,
+      frontMoving: bFrontMoving, sideRetreating: kiteMode && retB && vxB > EPS,
+      gap, time, closingSpeed, openingSpeed, schedule, onFlankJoin,
+    });
+    const inA = resA.ranksByRow,
+      inB = resB.ranksByRow;
+    const anyExpanding = resA.sideExpanding || resB.sideExpanding;
+    const hasMeleeHit = (rows: RowState[], eligible: RankInRange[][]) => rows.some((r, i) => !r.fighter.ranged && eligible[i]!.some((rk) => !rk.leaving));
+    const meleeActiveNow = hasMeleeHit(A, inA) || hasMeleeHit(B, inB);
+    if (contact.meleeAt === null && meleeActiveNow) {
       contact.meleeAt = time;
       recorder?.noteTouch(gap);
       recorder?.noteMeleeContact(time);
     }
+    if (anyExpanding) {
+      hadExpanding = true;
+    } else if (hadExpanding && !flankExpandedNoted && meleeActiveNow) {
+      flankExpandedNoted = true;
+      recorder?.noteFlankExpanded(time);
+    }
+
     const aReady = inA.some((ranks) => ranks.length),
       bReady = inB.some((ranks) => ranks.length);
-    const rangedReady = (rows: RowState[], amounts: typeof inA, includeBoundary: boolean) =>
+    const rangedReady = (rows: RowState[], amounts: RankInRange[][], includeBoundary: boolean) =>
       rows.some((row, i) => row.fighter.ranged && amounts[i]!.some((rank) => includeBoundary || !rank.leaving));
     const aKiteHold = kiteMode && retA && gap <= left.front.fighter.rng + EPS;
     const bKiteHold = kiteMode && retB && gap <= right.front.fighter.rng + EPS;
@@ -339,32 +280,9 @@ export function contactFight(
       }
     }
     const leavingOpening = opening && !(opening.side === 'a' ? rangedReady(A, inA, false) || aKiteHold : rangedReady(B, inB, false) || bKiteHold);
-    const shots = (from: Formation, canAttack: typeof inA) =>
-      from.rows.map((row) => {
-        const ready: RankShots[] = [];
-        const setback = from.setback[row.index]!;
-        for (const { first, count, distance, minDist, leaving } of canAttack[row.index]!) {
-          const clocks: AttackClock[] = [];
-          const length = row.canFightAtMultipleDepths ? count : 1;
-          const maxCheckDist = row.fighter.ranged && row.minRange > 0 ? gap + setback : distance;
-          for (let i = first; i < first + length; i++) {
-            const clock = (row.clocks[i] ??= { aimAt: null, cycleStart: 0, cycles: 0 });
-            clock.aimAt ??= time === lastAttack ? time + Math.max(row.delay, 2 * EPS) : time + row.delay;
-            const due = Math.max(clock.aimAt, clock.cycleStart + clock.cycles * row.fighter.rof);
-            if (withinHorizon(due) && due - time <= EPS) clocks.push(clock);
-            else if (
-              !leaving &&
-              (!closingSpeed || minDist - closingSpeed * (due - time) + EPS >= row.minRange) &&
-              (!openingSpeed || maxCheckDist + openingSpeed * (due - time) - EPS <= row.fighter.rng)
-            )
-              nextTime = Math.min(nextTime, due);
-          }
-          if (clocks.length) ready.push({ count: row.canFightAtMultipleDepths ? clocks.length : count, distance, minDist, clocks });
-        }
-        return ready;
-      });
-    const aShots = shots(left, inA),
-      bShots = shots(right, inB);
+    const onNextDue = (due: number) => { nextTime = Math.min(nextTime, due); };
+    const aShots = collectReadyShots({ from: left, canAttack: inA, gap, time, lastAttack, closingSpeed, openingSpeed, withinHorizon, onNextDue });
+    const bShots = collectReadyShots({ from: right, canAttack: inB, gap, time, lastAttack, closingSpeed, openingSpeed, withinHorizon, onNextDue });
     const countShots = (ranks: RankShots[]) => ranks.reduce((total, rank) => total + rank.count, 0);
     const volleySize = [...aShots, ...bShots].reduce((n, ranks) => n + countShots(ranks), 0);
     if (volleySize) {
@@ -380,14 +298,25 @@ export function contactFight(
       }
       if (leavingOpening) closeOpening();
       lastAttack = time;
-      for (const [army, volley, elig, rows, ks, front] of [
-        [A, aShots, inA, contact.a, kA, left.front],
-        [B, bShots, inB, contact.b, kB, right.front],
+      for (const [sideKey, army, volley, elig, rows, ks, front] of [
+        ['a', A, aShots, inA, contact.a, kA, left.front],
+        ['b', B, bShots, inB, contact.b, kB, right.front],
       ] as const) {
         army.forEach((row, i) => {
           const ranks = volley[i]!;
           const fired = countShots(ranks);
           if (!fired) return;
+          if (!row.everFired) {
+            row.everFired = true;
+            if (row.fighter.ranged || (row === front && row.meleeEngagedAt !== null && Math.abs(time - row.meleeEngagedAt) <= EPS)) {
+              row.firstVolley = fired;
+            }
+          }
+          if (!row.fighter.ranged && row !== front && row.flankJoinAt === null) {
+            row.flankJoinAt = time;
+            row.flankJoinedBeforeFrontCleared = true;
+            recorder?.noteFlankJoin(time, sideKey, row.index);
+          }
           for (const { clocks } of ranks) {
             for (const clock of clocks) {
               const cooldown = clock.cycleStart + clock.cycles * row.fighter.rof;
@@ -450,12 +379,7 @@ export function contactFight(
     if (leavingOpening) closeOpening();
     if (!Number.isFinite(nextTime) && Math.abs(vxA) <= EPS && Math.abs(vxB) <= EPS) {
       if (kiteMode && bothEngaged && gap > Math.max(left.front.fighter.rng, right.front.fighter.rng) + EPS) return finish('disengaged');
-      const unreachable = (
-        [
-          ['A', left.front],
-          ['B', right.front],
-        ] as const
-      ).find(([, row]) => row.speed <= 0 && gap - row.fighter.rng > EPS);
+      const unreachable = ([['A', left.front], ['B', right.front]] as const).find(([, row]) => row.speed <= 0 && gap - row.fighter.rng > EPS);
       if (unreachable) return error(`${unreachable[0]} 方的${unreachable[1].fighter.name}无法移动接敌`);
     }
     const timeout = !withinHorizon(nextTime);
@@ -467,15 +391,19 @@ export function contactFight(
       if (retB && vxB > EPS) recorder?.noteKiteStart(time, 'b');
     }
     const kiteFrame = kiteMode ? { aRetreated: kA.retreated, bRetreated: kB.retreated, aRetreatCapHit: kA.capHit, bRetreatCapHit: kB.capHit } : undefined;
-    recorder?.recordSettled(time, gap, vxA, vxB, A, left.setback, inA, B, right.setback, inB, opening, kiteFrame);
-    for (const [front, eligible, rows] of [
-      [left.front, inA, contact.a],
-      [right.front, inB, contact.b],
-    ] as const) {
-      if (front.fighter.ranged) continue;
-      for (const { count, leaving } of eligible[front.index]!) {
-        if (!leaving) rows[front.index]!.meleeUnitSeconds += count * elapsed;
-      }
+    recorder?.recordSettled(time, gap, vxA, vxB, A, left.setback, inA, B, right.setback, inB, opening, anyExpanding, kiteFrame);
+    for (const [army, eligible, rows] of [[A, inA, contact.a], [B, inB, contact.b]] as const) {
+      army.forEach((row, i) => {
+        if (row.fighter.ranged || !row.alive) return;
+        let activeNow = 0;
+        for (const { count, leaving } of eligible[i]!) {
+          if (!leaving) {
+            rows[i]!.meleeUnitSeconds += count * elapsed;
+            activeNow += count;
+          }
+        }
+        if (activeNow > rows[i]!.maxMelee) rows[i]!.maxMelee = activeNow;
+      });
     }
     const prevGap = gap;
     gap = Math.max(0, gap + gapRate * elapsed);

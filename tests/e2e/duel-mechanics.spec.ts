@@ -14,10 +14,10 @@ test('无视护甲与目标抵抗（#1366）：烈堤司、复合弓、乌兹钢
   const bd = await openDetails(page, '[data-t="damage-breakdown"]');
   await expect(bd.locator('section[aria-label="A 伤害拆解"] [data-t="damage-total-A"]')).toHaveText('18');
 
-  // 3000 预算 0 圣物 vs &ra=2 胜负反转
-  await openHash('/duel?a=1236.Lithuanians.4.f.&b=554.Teutons.4.f.&m=r&bud=3000', { ready: '#duel-res' });
+  // 18 vs 26：0 圣物 vs &ra=2 胜负反转
+  await openHash('/duel?a=1236.Lithuanians.4.f.&b=554.Teutons.4.f.&m=n&na=18&nb=26', { ready: '#duel-res' });
   await expect(page.locator('#duel-res h2')).toContainText('B · 精锐条顿骑士 获胜');
-  await openHash('/duel?a=1236.Lithuanians.4.f.&b=554.Teutons.4.f.&m=r&bud=3000&ra=2', { ready: '#duel-res' });
+  await openHash('/duel?a=1236.Lithuanians.4.f.&b=554.Teutons.4.f.&m=n&na=18&nb=26&ra=2', { ready: '#duel-res' });
   await expect(page.locator('#duel-res h2')).toContainText('A · 精锐烈堤司 获胜');
 
   // 乌兹钢开关切换伤害 18 <-> 5；中型冲车抵抗照常扣甲（16）
@@ -34,7 +34,7 @@ test('无视护甲与目标抵抗（#1366）：烈堤司、复合弓、乌兹钢
 
 test('额外伤害减免（#1500）：孟加拉象兵 -25%、西西里重骑 -40% 与无视护甲共存容器', async ({ page, openHash }) => {
   await openHash('/duel?a=1134.Bengalis.4.f.&b=207.Hindustanis.4.f.&m=r&bud=3000', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('#duel-res h2.duel-win')).toContainText('A · 精锐象兵 获胜');
+  await expect(page.locator('#duel-res h2.duel-win')).toContainText('B · 帝王骆驼兵 获胜');
   await expect(page.locator('[data-t="bdr-note-a"]')).toHaveText('A · 精锐象兵额外伤害减免 -25%：受帝王骆驼兵的骑兵额外伤害由 18 降至 13.5。');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
 

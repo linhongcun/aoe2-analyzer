@@ -24,7 +24,7 @@ export interface AoeVolleyRow {
 
 const safeCollisionRadius = (r?: number): number => (typeof r === 'number' && Number.isFinite(r) && r > EPS ? r : DEFAULT_COLLISION_RADIUS);
 
-/** 近似方阵纵深排数（与 meleeAcross 的 sqrt(n) 阵型同源）。 */
+/** 近似方阵纵深排数（与开阔平地近战阵型同源）。 */
 export function formationRankDepth(count: number): number {
   return !Number.isFinite(count) || count <= 0 ? 0 : Math.ceil(Math.sqrt(Math.floor(count)));
 }

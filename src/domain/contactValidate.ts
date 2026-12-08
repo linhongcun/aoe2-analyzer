@@ -172,10 +172,6 @@ export function summarizeArmy(
   };
 }
 
-export function meleeAcross(row: { radiusY: number }, target: { alive: number; radiusY: number }): number {
-  return Math.max(1, Math.floor((Math.sqrt(target.alive) * target.radiusY) / row.radiusY + EPS));
-}
-
 function removeDeadUnits(row: { alive: number; headHp: number; unitHps: number[] | null; fighter: Pick<Fighter, 'hp'> }): void {
   const hps = row.unitHps;
   if (!hps) return;

@@ -1,7 +1,7 @@
 /** issue 1635：混编模式顶部状态横幅（从 MixedDuel 抽离，零语义与 DOM 契约变化）。 */
 import type { RefObject } from 'react';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
-import { MIXED_RULE_LABEL } from '../../../domain/mixedFight';
+import { isLegacyMixedRule, LEGACY_MIXED_RULE_LABELS, MIXED_RULE_LABEL } from '../../../domain/mixedFight';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { MixedFieldError } from '../logic/mixedDuel';
@@ -43,15 +43,18 @@ export function MixedBanners({
   onRetry: () => void;
   onFocusField: (id: string) => void;
 }) {
+  const legacyRuleLabel = isLegacyMixedRule(input.rule) ? LEGACY_MIXED_RULE_LABELS[input.rule] : input.rule;
   return (
     <>
       {legacy && (
         <section className="mix-warning mix-upgrade" aria-labelledby="mix-upgrade-title">
-          <h2 id="mix-upgrade-title">旧混编规则已停用</h2>
-          <p>已保留双方文明、时代、科技和单位顺序。继续后将按「{MIXED_RULE_LABEL}」重新计算。</p>
+          <h2 id="mix-upgrade-title">旧混编链接可升级至新平地规则</h2>
+          <p>
+            此链接保存于「{legacyRuleLabel}」。已完整保留双方文明、时代、科技、数量与行序；升级后将按「{MIXED_RULE_LABEL}」重新计算（开阔平地共享接触面，后排近战有侧翼空位且完成移位后可协同出手）。
+          </p>
           {dataMismatch && (
             <p>
-              这次也会使用当前游戏数据（<span className="num nw">DE {DATA_SOURCES.patch?.build ?? '未知'}</span>）。
+              同时将切换为当前站点固定数据（<span className="num nw">DE {DATA_SOURCES.patch?.build ?? '未知'}</span>）重新校验并计算。
             </p>
           )}
           <button type="button" className="pri" disabled={!ready} onClick={onUpgrade}>

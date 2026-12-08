@@ -67,8 +67,8 @@ describe('minRange 2r+1 group depth & monotonicity (#1296)', () => {
     const slinger = fighterFull(185, 'Muisca').F;
     const champ = fighterFull(567, 'Japanese').F;
     const rSling = groupFight(slinger, 40, champ, 42);
-    expect(rSling.status === 'win' && [rSling.winner, rSling.bAlive]).toEqual(['b', 11]);
-    expect(breakEven(slinger, champ, 42).n).toBe(47);
+    expect(rSling.status === 'win' && [rSling.winner, rSling.bAlive]).toEqual(['b', 21]);
+    expect(breakEven(slinger, champ, 42).n).toBe(51);
 
     const r200 = groupFight(fighterFull(6, 'Mayans').F, 200, fighterFull(492, 'Mayans').F, 200);
     expect(r200.status === 'win' && [r200.winner, r200.aAlive]).toEqual(['a', 133]);

@@ -55,7 +55,7 @@ test('等资源与等采集时间：文明费用折扣、.5 半价、来源浮�
 
   // N vs M 10v10 交换比与等采集时间（不含播种说明）
   await openHash('/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=n&na=10&nb=10', { ready: '[data-t="pk-trade"]' });
-  await expect(page.locator('[data-t="pk-trade"]')).toContainText('1 : 0.49');
+  await expect(page.locator('[data-t="pk-trade"]')).toContainText('1 : 1.48');
   await openHash('/duel?a=38.Franks.3.f.&b=329.Berbers.3.f.&m=t&vil=10&min=10', { ready: '#duel-res' });
   await expect(page.locator('#duel')).toContainText('不含播种');
 
@@ -77,22 +77,22 @@ test('等资源与等采集时间：文明费用折扣、.5 半价、来源浮�
   await expect(comp.locator('[data-metric]')).toHaveCount(0);
 });
 
-test('盈亏平衡（#25）：N vs M 21 门槛三档、1v1 3 门槛、改参变灰重算、200 上限与切模式清空', async ({ page, openHash }) => {
+test('盈亏平衡（#25）：N vs M 18 门槛三档、1v1 2 门槛、改参变灰重算、200 上限与切模式清空', async ({ page, openHash }) => {
   await openHash(`/duel?${AB}&m=n&na=10&nb=10`, { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
   await page.getByRole('button', { name: '算盈亏平衡' }).click();
-  await expect(page.locator('[data-t="be-n"]')).toHaveText('21');
+  await expect(page.locator('[data-t="be-n"]')).toHaveText('18');
   const rows = page.locator('.be-tab tbody tr');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('A 负（含平局）');
   await expect(rows.nth(1)).toContainText('A 胜');
   await expect(page).toHaveURL(/be=1/);
-  await page.getByRole('button', { name: /在 N vs M 中打开 21 vs 10/ }).click();
+  await page.getByRole('button', { name: /在 N vs M 中打开 18 vs 10/ }).click();
   await expect(page.locator('#duel-res .duel-win')).toContainText('A · 长戟兵 获胜');
 
   // 1v1 入口 + 改参数变灰 + 重算恢复
   await openHash(`/duel?${AB}&m=1`, { ready: '#duel-res' });
   await page.getByRole('button', { name: '算盈亏平衡' }).click();
-  await expect(page.locator('[data-t="be-n"]')).toHaveText('3');
+  await expect(page.locator('[data-t="be-n"]')).toHaveText('2');
   await page.getByRole('radio', { name: '无科技' }).first().click();
   await expect(page.locator('[data-t="be-stale"]')).toContainText('参数已变，请重新计算');
   await page.getByRole('button', { name: '重新计算' }).click();

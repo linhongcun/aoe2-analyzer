@@ -1,11 +1,18 @@
 import { rowTotalHp } from './contactValidate';
 import type { Fighter } from './duelFighter';
+export {
+  computeStageBounds,
+  MAX_TIMELINE_HITS,
+  resolveReplayBlindZone,
+  sampleContactHitTimes,
+  type ReplayBlindZone,
+  type StageBounds,
+} from './contactReplayUtils';
 
 const EPS = 1e-9;
 
 export type ReplaySide = 'a' | 'b';
 
-/** 含 'ranged-exchange'；预留 issue 1295 的 'kiting' 与 'disengaged'（本单不触发） */
 export type ReplayPhase = 'approach' | 'opening' | 'ranged-exchange' | 'melee' | 'row-shift' | 'kiting' | 'disengaged' | 'ended';
 
 export interface ContactReplayRowFrame {
@@ -14,7 +21,7 @@ export interface ContactReplayRowFrame {
   hp: number;
   /** 当刻 eligible 过滤 !rank.leaving 后的真实可持续出手人数（非单场峰值 maxMelee） */
   active: number;
-  /** 当刻过滤 !rank.leaving 后的有效出手排数（例如印加枪兵长 1 射程多排为 1–3） */
+  /** 当刻过滤 !rank.leaving 后的有效出手排数（例如印加枪兵长 1 射程多排为 1–2） */
   ranks: number;
   /** 本行相对己方当前最前排的纵深偏移（格） */
   setback: number;
@@ -24,15 +31,17 @@ export interface ContactReplayRowFrame {
   partialMinRangeSilence: boolean;
   /** 当刻是否已清空 */
   cleared: boolean;
+  /** 后排近战当刻正通过侧翼协同参战（行号 > 本方最前存活行且 active > 0） */
+  flankCoop?: boolean;
 }
 
 export interface ContactReplayFrame {
   t: number;
-  /** A/B 阵线绝对世界坐标（格）：由 gap 单向派生；issue 1295 后撤直接向负/正方向展开 */
+  /** A/B 阵线绝对世界坐标（格）：由 gap 单向派生；拉扯后撤直接向负/正方向展开 */
   aPos: number;
   bPos: number;
   gap: number;
-  /** 本时间段 [t, nextT) 内的恒定有符号世界速度（格/秒）：供 60fps 线性插值；issue 1295 后撤即 vxA < 0 / vxB > 0 */
+  /** 本时间段 [t, nextT) 内的恒定有符号世界速度（格/秒）：供 60fps 线性插值 */
   vxA: number;
   vxB: number;
   /** 本时刻实际出手人次（含 finish() 刷入的致死一击；驱动 1v1 OneTimeline 真实出手点与齐射反馈） */
@@ -45,7 +54,8 @@ export interface ContactReplayFrame {
   bFrontRow: number;
   aRows: ContactReplayRowFrame[];
   bRows: ContactReplayRowFrame[];
-  /** issue 1295 预留可选扩展字段（本单保持 undefined，不提前实现拉扯算法） */
+  /** 当刻是否有近战阵线正处于初接敌至全展开的爬坡过渡期 */
+  expanding?: boolean;
   aRetreated?: number;
   bRetreated?: number;
   aRetreatCapHit?: boolean;
@@ -56,6 +66,8 @@ export type ContactReplayEvent =
   | { kind: 'opening-start'; t: number; side: ReplaySide }
   | { kind: 'min-range-enter'; t: number; side: ReplaySide; minRange: number }
   | { kind: 'melee-contact'; t: number }
+  | { kind: 'flank-expanded'; t: number }
+  | { kind: 'flank-join'; t: number; side: ReplaySide; rowIndex: number }
   | { kind: 'row-cleared'; t: number; side: ReplaySide; rowIndex: number; uid: number; initial: number; stepDist: number; x: number }
   | { kind: 'kite-start'; t: number; side: ReplaySide }
   | { kind: 'retreat-cap'; t: number; side: ReplaySide; x: number }
@@ -68,7 +80,6 @@ export interface ContactReplayTrace {
   contactX: number | null;
   frames: ContactReplayFrame[];
   events: ContactReplayEvent[];
-  /** issue 1295 预留退距上限与脱离接战时间戳 */
   retreatCap?: number;
   disengagedAt?: number | null;
 }
@@ -89,6 +100,7 @@ export interface TraceRankInput {
   count: number;
   leaving: boolean;
   leavingMin?: boolean;
+  flankCoop?: boolean;
 }
 
 export interface TraceOpeningState {
@@ -115,6 +127,8 @@ export interface TraceRecorder {
   noteTouch(gap: number): void;
   noteOpeningStart(t: number, side: ReplaySide): void;
   noteMeleeContact(t: number): void;
+  noteFlankExpanded(t: number): void;
+  noteFlankJoin(t: number, side: ReplaySide, rowIndex: number): void;
   noteRowCleared(event: Omit<Extract<ContactReplayEvent, { kind: 'row-cleared' }>, 'kind'>): void;
   noteKiteStart(t: number, side: ReplaySide): void;
   noteRetreatCap(t: number, side: ReplaySide): number;
@@ -133,6 +147,7 @@ export interface TraceRecorder {
     bSetback: readonly number[],
     inB: readonly (readonly TraceRankInput[])[],
     opening: TraceOpeningState | null,
+    expanding: boolean,
     kiteFrame?: TraceKiteFrame,
   ): void;
   finalize(t: number, gap: number, aRows: readonly TraceRowInput[], bRows: readonly TraceRowInput[], kiteFinal?: TraceKiteFinal): ContactReplayTrace;
@@ -156,6 +171,7 @@ function buildRowFrames(
     const sustained = ranks.filter((rank) => !rank.leaving);
     const active = sustained.reduce((sum, rank) => sum + rank.count, 0);
     const rankCount = sustained.length;
+    const flankCoop = active > 0 && sustained.some((rank) => rank.flankCoop === true);
     const inMaxRng = eligible !== null && row.alive > 0 && row.fighter.ranged && row.minRange > 0 && gap + sb <= row.fighter.rng + EPS;
     const hasMinRangeBlocked = inMaxRng && (gap + sb < row.minRange - EPS || ranks.some((rank) => rank.leavingMin ?? rank.leaving));
     const silencedByMinRange = hasMinRangeBlocked && active === 0;
@@ -171,6 +187,7 @@ function buildRowFrames(
       silencedByMinRange,
       partialMinRangeSilence,
       cleared: row.alive === 0,
+      ...(flankCoop ? { flankCoop: true } : {}),
     };
   });
 }
@@ -193,6 +210,8 @@ export function createTraceRecorder(initialGap: number): TraceRecorder {
   let meleeMidX: number | null = null;
   let openingStarted = false;
   let meleeNoted = false;
+  let flankExpandedNoted = false;
+  const flankJoinNoted = new Set<string>();
   const minRangeNoted = { a: false, b: false };
   const kiteStartNoted = { a: false, b: false };
   const retreatCapNoted = { a: false, b: false };
@@ -236,6 +255,17 @@ export function createTraceRecorder(initialGap: number): TraceRecorder {
       meleeMidX = (aPos + bPos) / 2;
       events.push({ kind: 'melee-contact', t });
     },
+    noteFlankExpanded(t) {
+      if (flankExpandedNoted) return;
+      flankExpandedNoted = true;
+      events.push({ kind: 'flank-expanded', t });
+    },
+    noteFlankJoin(t, side, rowIndex) {
+      const key = `${side}:${rowIndex}`;
+      if (flankJoinNoted.has(key)) return;
+      flankJoinNoted.add(key);
+      events.push({ kind: 'flank-join', t, side, rowIndex });
+    },
     noteRowCleared(event) {
       events.push({ kind: 'row-cleared', ...event });
     },
@@ -278,7 +308,7 @@ export function createTraceRecorder(initialGap: number): TraceRecorder {
         bPos = aPos + newGap;
       }
     },
-    recordSettled(t, gap, vxA, vxB, aRows, aSetback, inA, bRows, bSetback, inB, opening, kiteFrame) {
+    recordSettled(t, gap, vxA, vxB, aRows, aSetback, inA, bRows, bSetback, inB, opening, expanding, kiteFrame) {
       noteTouch(gap);
       const aFired = pendingFiredA;
       const bFired = pendingFiredB;
@@ -311,6 +341,7 @@ export function createTraceRecorder(initialGap: number): TraceRecorder {
         bFrontRow: activeFrontIndex(bRows),
         aRows: aRowFrames,
         bRows: bRowFrames,
+        ...(expanding ? { expanding: true } : {}),
         ...(kiteFrame ?? {}),
       });
     },
@@ -356,132 +387,4 @@ export function createTraceRecorder(initialGap: number): TraceRecorder {
       };
     },
   };
-}
-
-export interface StageBounds {
-  minX: number;
-  maxX: number;
-  span: number;
-  originX: number;
-}
-
-export function computeStageBounds(trace: ContactReplayTrace): StageBounds {
-  const xs: number[] = [0, trace.initialGap];
-  for (const frame of trace.frames) {
-    if (Number.isFinite(frame.aPos)) xs.push(frame.aPos);
-    if (Number.isFinite(frame.bPos)) xs.push(frame.bPos);
-  }
-  for (const ev of trace.events) {
-    if ((ev.kind === 'row-cleared' || ev.kind === 'retreat-cap') && Number.isFinite(ev.x)) xs.push(ev.x);
-  }
-  if (trace.contactX !== null && Number.isFinite(trace.contactX)) xs.push(trace.contactX);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  return { minX, maxX, span: Math.max(1, maxX - minX), originX: trace.contactX ?? 0 };
-}
-
-export const MAX_TIMELINE_HITS = 60;
-
-/** 从 contactFight 轨迹抽取某侧出手时刻，超上限时等距抽样并保留首尾出手点。 */
-export function sampleContactHitTimes(trace: ContactReplayTrace | undefined, side: ReplaySide, maxHits = MAX_TIMELINE_HITS): number[] {
-  if (!trace || maxHits < 1) return [];
-  const raw: number[] = [];
-  for (const frame of trace.frames) {
-    if ((side === 'a' ? frame.aFired : frame.bFired) > 0) raw.push(frame.t);
-  }
-  if (raw.length <= maxHits) return raw;
-  if (maxHits === 1) return [raw[0]!];
-  const sampled: number[] = [];
-  const last = raw.length - 1;
-  for (let i = 0; i < maxHits; i++) {
-    const idx = Math.round((i * last) / (maxHits - 1));
-    sampled.push(raw[idx]!);
-  }
-  return sampled;
-}
-
-export interface ReplayBlindZone {
-  side: ReplaySide;
-  rowIndex: number;
-  minRange: number;
-  silenced: boolean;
-}
-
-interface BlindZoneRowMeta {
-  ranged: boolean;
-  minRange: number;
-}
-
-/** 统一挑选当前时刻对应的最小射程盲区目标，确保顶栏停火提示与画布盲区带严格同源。 */
-export function resolveReplayBlindZone(
-  aRows: readonly ContactReplayRowFrame[],
-  bRows: readonly ContactReplayRowFrame[],
-  aMeta: readonly BlindZoneRowMeta[],
-  bMeta: readonly BlindZoneRowMeta[],
-  events: readonly ContactReplayEvent[],
-  t: number,
-): ReplayBlindZone | null {
-  const sides = [
-    ['a', aRows, aMeta],
-    ['b', bRows, bMeta],
-  ] as const;
-  const latestEnterAt = (side: ReplaySide) => {
-    let best = Number.NEGATIVE_INFINITY;
-    for (const ev of events) {
-      if (ev.kind === 'min-range-enter' && ev.side === side && ev.t <= t + EPS && ev.t > best) best = ev.t;
-    }
-    return best;
-  };
-  const pickFrom = (pred: (row: ContactReplayRowFrame) => boolean, silenced: boolean): ReplayBlindZone | null => {
-    const list: ReplayBlindZone[] = [];
-    for (const [side, rows, metas] of sides) {
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i];
-        const m = metas[i];
-        if (r && m && r.alive > 0 && m.ranged && m.minRange > 0 && pred(r)) {
-          list.push({ side, rowIndex: i, minRange: m.minRange, silenced });
-          break;
-        }
-      }
-    }
-    if (!list.length) return null;
-    if (list.length === 1) return list[0]!;
-    return latestEnterAt(list[1]!.side) > latestEnterAt(list[0]!.side) + EPS ? list[1]! : list[0]!;
-  };
-  const full = pickFrom((r) => r.silencedByMinRange, true);
-  if (full) return full;
-  const partial = pickFrom((r) => r.partialMinRangeSilence, true);
-  if (partial) return partial;
-  const liveFor = (side: ReplaySide): ReplayBlindZone | null => {
-    const rows = side === 'a' ? aRows : bRows;
-    const metas = side === 'a' ? aMeta : bMeta;
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      const m = metas[i];
-      if (r && m && r.alive > 0 && m.ranged && m.minRange > 0) return { side, rowIndex: i, minRange: m.minRange, silenced: false };
-    }
-    return null;
-  };
-  let recentEv: Extract<ContactReplayEvent, { kind: 'min-range-enter' }> | null = null;
-  let nextEv: Extract<ContactReplayEvent, { kind: 'min-range-enter' }> | null = null;
-  for (const ev of events) {
-    if (ev.kind !== 'min-range-enter') continue;
-    if (ev.t <= t + EPS) {
-      if (!recentEv || ev.t >= recentEv.t) recentEv = ev;
-    } else if (!nextEv || ev.t < nextEv.t) {
-      nextEv = ev;
-    }
-  }
-  if (recentEv) {
-    const hit = liveFor(recentEv.side);
-    if (hit) return hit;
-  }
-  if (nextEv) {
-    const hit = liveFor(nextEv.side);
-    if (hit) return hit;
-  }
-  const aLive = liveFor('a');
-  const bLive = liveFor('b');
-  if (aLive && bLive) return aLive.minRange >= bLive.minRange ? aLive : bLive;
-  return aLive ?? bLive;
 }
