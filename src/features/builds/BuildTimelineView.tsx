@@ -31,8 +31,8 @@ import { TimelineSummary } from './TimelineSummary';
 import { BuildMapConflictCard } from './BuildMapConflictCard';
 import { BuildMineDepletionCard } from './BuildMineDepletionCard';
 import { encodeHarassmentParam } from '../../domain/buildHarassment';
-import { MAX_HARASSMENT_EVENTS } from '../../domain/buildHarassmentTypes';
 import { civSimNotes, noHouseCompare, simulateBuild, WALK } from '../../domain/buildSim';
+import { summarizeActiveHarassmentPills, toggleHarassmentPreset } from './harassmentPresets';
 import { HarassmentReceiptStrip } from './HarassmentReceiptStrip';
 import { SandboxHarassmentPanel } from './SandboxHarassmentPanel';
 import { useTimelineHarassment } from './useTimelineHarassment';
@@ -47,13 +47,14 @@ import { BuildApplicability } from './BuildApplicability';
 import { BuildTimelineDuelTrigger } from './custom/BuildTimelineDuelTrigger';
 import { buildsFocusState } from './buildsFocus';
 import { UPS } from './upgrades';
+import './sandboxPrimitives.css';
 import './timeline.css';
 
 const LazySandboxMapStrategySlot = lazy(() => import('./strategy/SandboxMapStrategySlot'));
 const UNIT_ZH = Object.fromEntries(CORE.units.map((u) => [String(u.id), u.zh]));
 const AGE_KEYS = ['', '', 'feudal', 'castle', 'imperial'] as const;
 
-/** #/builds?bo=…：开局时间线；布局与控件保留原状态和DOM。 */
+/** #/sandbox?bo=…：经典开局详情时间线；次要参数与骚扰 3 选预设统一收纳进设置折叠/抽屉（issue 2004）。 */
 export default function BuildTimelineView({ orders = buildOrders }: { orders?: BuildOrder[] }) {
   const { sp, q, bo, patch, set, warnOff, hideWarning, hintOff, hideHint, showAssume, setShowAssume, drawer, setDrawer, setBtn, sheet, close } = useTimelineSettings(orders);
   const routeLoc = useLocation();
@@ -67,14 +68,42 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   const onSelectMap = (mapId: string | null) => patch(mapId ? { map: mapId } : { map: null, tier: null });
   const onSelectTier = (tier: DistanceTier) => patch({ tier: tier === 'typical' ? null : tier });
   const harass = useTimelineHarassment({ sp, boId: bo.id, civ: q.civ, mapModel: mapEnv.model, tier: mapEnv.tier, dist: q.dist, house: q.house, setParam: set });
+
+  const [deskSettingsOpen, setDeskSettingsOpen] = useState(false);
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
-  const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
-  const handleAddGoldRelocate = () => {
-    setHarassmentRevealSignal((v) => v + 1);
-    if (harass.hasInvalidDraft) return;
-    if (harass.events.some((ev) => ev.type === 'gold_relocate') || harass.events.length >= MAX_HARASSMENT_EVENTS) return;
-    harass.updateEvents([...harass.events, { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' }]);
+  const handledRevealRef = useRef(0);
+
+  const openSettingsForViewport = () => {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches) {
+      setDrawer(true);
+    } else {
+      setDeskSettingsOpen(true);
+    }
   };
+  const handleRevealHarassment = () => {
+    openSettingsForViewport();
+    setHarassmentRevealSignal((v) => v + 1);
+  };
+  const handleAddGoldRelocate = () => {
+    openSettingsForViewport();
+    setHarassmentRevealSignal((v) => v + 1);
+    if (harass.events.some((ev) => ev.type === 'gold_relocate')) return;
+    harass.updateEvents(toggleHarassmentPreset(harass.events, 'gold-relocate-camp-1200'));
+  };
+
+  useEffect(() => {
+    if (harassmentRevealSignal <= handledRevealRef.current) return;
+    handledRevealRef.current = harassmentRevealSignal;
+    const frame = requestAnimationFrame(() => {
+      const container = drawer ? sheet.current : document.getElementById('tl-desk-settings-card');
+      const target =
+        container?.querySelector<HTMLElement>('[data-harass-preset="gold-relocate-camp-1200"]') ??
+        container?.querySelector<HTMLElement>('[data-testid="sandbox-harassment-panel"]');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [harassmentRevealSignal, drawer, sheet]);
 
   const unsupported = !!q.civ && !simSupport(q.civ);
   const simCiv = q.civ && !unsupported ? q.civ : 'Generic';
@@ -143,9 +172,9 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       el?.focus({ preventScroll: true });
     });
   };
-  const copy = () => { if (!harass.hasInvalidDraft) void copyLink(() => sharePageUrl('/sandbox', sp.toString(), document.baseURI)); };
+  const copy = () => { void copyLink(() => sharePageUrl('/sandbox', sp.toString(), document.baseURI)); };
 
-  const canCard = !unsupported && !hasWaterConflict && !harass.hasInvalidDraft;
+  const canCard = !unsupported && !hasWaterConflict;
   const card = useMemo(
     () =>
       buildShareCard({
@@ -163,7 +192,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
   const shareRow = (where: string) => (
     <>
       <div className="tl-share-row">
-        <button type="button" className="tl-share" onClick={copy} disabled={harass.hasInvalidDraft} aria-label="复制链接"><Link2 size={16} aria-hidden />复制链接</button>
+        <button type="button" className="tl-share" onClick={copy} aria-label="复制链接"><Link2 size={16} aria-hidden />复制链接</button>
         <button type="button" className="tl-share is-ghost" data-t="share-card-btn" onClick={openCard} aria-disabled={canCard ? undefined : true} aria-describedby={canCard ? undefined : `share-note-${where}`}>
           <Share2 size={16} aria-hidden />分享
         </button>
@@ -171,6 +200,52 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
       {!canCard && <span className="tl-share-note" id={`share-note-${where}`} data-t="share-note">{SHARE_DISABLED_NOTE}</span>}
     </>
   );
+
+  const resetDeskSettings = () => {
+    harass.clearNotices();
+    patch({ dist: null, house: null, ev: null });
+  };
+  const resetMobileSettings = () => {
+    harass.clearNotices();
+    patch({ dist: null, house: null, map: null, tier: null, ev: null });
+  };
+
+  const deskSettingsCard = (
+    <section id="tl-desk-settings-card" className="tl-desk-settings-card tl-desk-only ds-card ds-grid" aria-label="经济与骚扰设置">
+      <div className="tl-desk-settings-head ds-row-wrap-between">
+        <h2 className="ds-title-md">经济与骚扰设置</h2>
+        <button type="button" className="tl-desk-reset" onClick={resetDeskSettings}>
+          <Icon name="rotate-ccw" />
+          <span>恢复默认</span>
+        </button>
+      </div>
+      <div className="tl-desk-settings-sec ds-grid-sm">
+        <h3 className="ds-title-sm">经济参数</h3>
+        <TimelineSettings q={q} noHouses={noHouses} noNeedZh={noNeedZh} set={set} mapEnv={mapEnv} />
+      </div>
+      <div className="tl-desk-settings-sec ds-grid-sm">
+        <h3 className="ds-title-sm">外部骚扰预设</h3>
+        <SandboxHarassmentPanel
+          embedded
+          events={harass.events}
+          civ={simCiv}
+          walkTiles={q.dist}
+          siteDistances={siteDistances}
+          mapGoldDefaults={harass.mapGoldDefaults}
+          onChange={harass.updateEvents}
+        />
+      </div>
+    </section>
+  );
+
+  const harassActiveChip =
+    harass.events.length > 0 && !deskSettingsOpen && !drawer ? (
+      <button type="button" className="tl-harass-chip" data-testid="tl-harass-active-chip" onClick={openSettingsForViewport}>
+        <Icon name="shield-half" />
+        <span>已启骚扰：{summarizeActiveHarassmentPills(harass.events).join(' · ')}</span>
+        <span className="tl-harass-chip-act">调整</span>
+      </button>
+    ) : null;
 
   const fullAssumptions = [...tl.model.assumptions, ...(mapEnv.model ? formatTimelineMapAssumptions(mapEnv.model, mapEnv.tier) : [])];
   const depletedSteps = mineReport ? { goldStep: mineReport.gold.depletedStep, stoneStep: mineReport.stone.depletedStep, isOpenMap: mapEnv.model?.topology.enclosedKind === 'open' } : undefined;
@@ -184,22 +259,31 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         <p className="note"><NumUnitText text={bo.summary} />{source && ` · 来源 ${source}`}</p>
       </div>
 
-      <nav className="tl-back-nav ds-row-wrap-between" aria-label="沙盘列表与 A/B 导航">
-        <Link className="tl-back-btn" to={buildsPath(q.civ || undefined, mapEnvRouteRef)} state={buildsFocusState(bo.id)}><Icon name="arrow-left" /><span>返回沙盘列表</span></Link>
+      <nav className="tl-back-nav ds-row-wrap-between" aria-label="沙盘列表与对比导航">
+        <Link className="tl-back-btn" to={buildsPath(q.civ || undefined, mapEnvRouteRef)} state={buildsFocusState(bo.id)}>
+          <Icon name="arrow-left" />
+          <span>返回沙盘列表</span>
+        </Link>
         {!hasWaterConflict && (
-          <Link
-            className="tl-ab-btn" data-t="tl-launch-ab"
-            to={sandboxClassicAbPath({ boId: bo.id, civ: q.civ || undefined, mapId: mapEnv.mapId, tier: mapEnv.tier, dist: q.dist, house: q.house, ev: encodeHarassmentParam(harass.events) || null })}
-          >
-            <Icon name="scale" /><span>载入基线 A 发起 A/B 实验</span>
-          </Link>
+          <div className="tl-back-actions ds-row-wrap">
+            <Link
+              className="tl-ab-btn"
+              data-t="tl-launch-ab"
+              to={sandboxClassicAbPath({ boId: bo.id, civ: q.civ || undefined, mapId: mapEnv.mapId, tier: mapEnv.tier, dist: q.dist, house: q.house, ev: encodeHarassmentParam(harass.events) || null })}
+            >
+              <Icon name="scale" />
+              <span>去对比</span>
+            </Link>
+            {!unsupported && <BuildTimelineDuelTrigger timeline={tl} civ={q.civ || 'Generic'} labelZh={bo.name.zh} disabled={false} />}
+          </div>
         )}
-        {!unsupported && !hasWaterConflict && <BuildTimelineDuelTrigger timeline={tl} civ={q.civ || 'Generic'} labelZh={bo.name.zh} disabled={harass.hasInvalidDraft} />}
       </nav>
 
       <TimelineControls
         orders={orders} bo={bo} q={q} set={set} setBtn={setBtn} openSettings={() => setDrawer(true)}
-        settings={<TimelineSettings q={q} noHouses={noHouses} noNeedZh={noNeedZh} set={set} mapEnv={mapEnv} />}
+        deskSettingsOpen={deskSettingsOpen} onToggleDeskSettings={() => setDeskSettingsOpen((v) => !v)}
+        deskSettingsCard={deskSettingsCard} harassActiveChip={harassActiveChip}
+        harassmentCount={harass.events.length} noHouses={noHouses}
         unsupported={unsupported} missingById={missingById} currentMissing={missingById[bo.id] ?? []} civZh={civZh}
         noKnights={noKnights} branchPath={branchPath} mapEnv={mapEnv} onSelectMap={onSelectMap} onSelectTier={onSelectTier}
       />
@@ -261,8 +345,7 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
           </div>
 
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={mapEnv.tier} allowExtrapolation={false} />}
-          <SandboxHarassmentPanel events={harass.events} civ={simCiv} walkTiles={q.dist} siteDistances={siteDistances} mapGoldDefaults={harass.mapGoldDefaults} revealSignal={harassmentRevealSignal} onChange={harass.updateEvents} onInvalidChange={harass.setHasInvalidDraft} />
-          {tl.harassmentReport && !harass.hasInvalidDraft && <HarassmentReceiptStrip report={tl.harassmentReport} compareBaselinePath={harass.compareBaselineAbPath} />}
+          {tl.harassmentReport && <HarassmentReceiptStrip report={tl.harassmentReport} compareBaselinePath={harass.compareBaselineAbPath} />}
           <TimelineChart v={v} selectedStep={q.step} tl={tl} showAssume={showAssume} setShowAssume={setShowAssume} onSelectStep={jump} />
           <TimelineSteps bo={displayOrder} tl={tl} v={v} q={q} noHouses={noHouses} noNeedZh={noNeedZh} hint={hint} hideHint={hideHint} nodeLabel={nodeLabel} roam={roam} jump={jump} set={set} depletedSteps={depletedSteps} />
           {!hasWaterConflict && mapEnv.kind === 'modeled' && mapEnv.model && (
@@ -273,8 +356,8 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
                 civ={simCiv}
                 tier={mapEnv.tier}
                 planTargetAge={clampStrategyAge(bo.target.age)}
-                suppressAlert={harass.hasInvalidDraft}
-                hasInvalidHarassment={harass.hasInvalidDraft}
+                suppressAlert={false}
+                hasInvalidHarassment={false}
                 harassmentEvents={harass.events}
                 onAddGoldRelocate={handleAddGoldRelocate}
                 onRevealHarassment={handleRevealHarassment}
@@ -289,25 +372,46 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         </>
       )}
 
-      <section className="build-applicability-panel ds-card" aria-label="开局适用文明"><BuildApplicability order={bo} requestedCiv={q.civ} heading /></section>
+      <section className="build-applicability-panel" aria-label="开局适用文明">
+        <details className="sbx-fold" data-testid="tl-applicability-fold">
+          <summary className="sbx-fold-btn">
+            <span className="sbx-fold-head">适用文明</span>
+            <span className="sbx-pill num nw">{bo.civs.length ? `推荐 ${bo.civs.length} 个文明` : '通用'}</span>
+            <span className="sbx-fold-side"><Icon name="chevron-down" className="ic sbx-fold-chevron" /></span>
+          </summary>
+          <div className="sbx-fold-body">
+            <BuildApplicability order={bo} requestedCiv={q.civ} />
+          </div>
+        </details>
+      </section>
+
       {sources.length > 0 && (
         <section className="tl-sources" aria-label="开局来源与估算限制">
-          <h2>来源与估算限制</h2>
-          <p className="note">DE Update <span className="num nw">{__DATA_SOURCES__.patch.build}</span> · 模型 <span className="num nw">{tl.model.version}</span>。以下来源用于开局编排；时间、人口和分配由本站模拟估算。</p>
-          <ul className="tl-source-list ds-grid-sm">
-            {sources.map((item) => (
-              <li key={item.url}>
-                <a className="ulink" href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
-                {' · '}{item.author}{' · 核对 '}<span className="num nw">{item.accessed}</span>
-                <span className="tl-source-url ds-muted-xs">{item.url}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="note">{publicBuildLicense(bo.license, bo.sources)}</p>
-          <h3>完整估算假设</h3>
-          <ul className="note tl-assumptions">{fullAssumptions.map((item) => <li key={item}><NumUnitText text={item} /></li>)}</ul>
+          <details className="sbx-fold" data-testid="tl-sources-fold">
+            <summary className="sbx-fold-btn">
+              <span className="sbx-fold-head">来源与估算假设</span>
+              <span className="sbx-pill num nw">DE {__DATA_SOURCES__.patch.build} · {tl.model.version}</span>
+              <span className="sbx-fold-side"><Icon name="chevron-down" className="ic sbx-fold-chevron" /></span>
+            </summary>
+            <div className="sbx-fold-body">
+              <p className="note">DE Update <span className="num nw">{__DATA_SOURCES__.patch.build}</span> · 模型 <span className="num nw">{tl.model.version}</span>。以下来源用于开局编排；时间、人口和分配由本站模拟估算。</p>
+              <ul className="tl-source-list ds-grid-sm">
+                {sources.map((item) => (
+                  <li key={item.url}>
+                    <a className="ulink" href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
+                    {' · '}{item.author}{' · 核对 '}<span className="num nw">{item.accessed}</span>
+                    <span className="tl-source-url ds-muted-xs">{item.url}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="note">{publicBuildLicense(bo.license, bo.sources)}</p>
+              <h3>完整估算假设</h3>
+              <ul className="note tl-assumptions">{fullAssumptions.map((item) => <li key={item}><NumUnitText text={item} /></li>)}</ul>
+            </div>
+          </details>
         </section>
       )}
+
       {!hasWaterConflict && <div className="tl-share-sticky">{shareRow('mob')}</div>}
       {copied && <div className="tl-toast" {...statusProps} data-t="toast-copied"><Check size={16} strokeWidth={2} aria-hidden />链接已复制</div>}
       {manualLink && (
@@ -322,9 +426,23 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         <div className="tl-scrim" onClick={close}>
           <div ref={sheet} className="tl-sheet" role="dialog" aria-modal="true" aria-label="设置" onClick={(e) => e.stopPropagation()}>
             <div className="tl-sheet-head"><span className="tl-grab" aria-hidden /><b>设置</b><button type="button" className="tl-x" onClick={close} aria-label="关闭"><X size={18} aria-hidden /></button></div>
-            <div className="tl-sheet-body"><TimelineSettings q={q} noHouses={noHouses} noNeedZh={noNeedZh} set={set} mapEnv={mapEnv} showMapControls onSelectMap={onSelectMap} onSelectTier={onSelectTier} /></div>
+            <div className="tl-sheet-body">
+              <TimelineSettings q={q} noHouses={noHouses} noNeedZh={noNeedZh} set={set} mapEnv={mapEnv} showMapControls onSelectMap={onSelectMap} onSelectTier={onSelectTier} />
+              <div className="tl-sheet-section ds-grid-sm">
+                <h3 className="ds-title-sm">外部骚扰预设</h3>
+                <SandboxHarassmentPanel
+                  embedded
+                  events={harass.events}
+                  civ={simCiv}
+                  walkTiles={q.dist}
+                  siteDistances={siteDistances}
+                  mapGoldDefaults={harass.mapGoldDefaults}
+                  onChange={harass.updateEvents}
+                />
+              </div>
+            </div>
             <div className="tl-sheet-foot">
-              <button type="button" className="tl-ghost" onClick={() => patch({ dist: null, house: null, map: null, tier: null })}>恢复默认</button>
+              <button type="button" className="tl-ghost" onClick={resetMobileSettings}>恢复默认</button>
               <button type="button" className="tl-primary" onClick={close}>完成</button>
             </div>
           </div>

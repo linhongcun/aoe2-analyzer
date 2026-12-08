@@ -95,7 +95,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await ctx3.close();
   });
 
-  test('AC2：阿拉伯 1v1 行军窗口、阿兹特克无骑过滤与 #1954 四态外部骚扰联动（含非法草稿保护）', async ({ page, openHash }) => {
+  test('AC2：阿拉伯 1v1 行军窗口、阿兹特克无骑过滤与外部骚扰预设一键联动（含自由推演一次性定位不劫持）', async ({ page, openHash }) => {
     const tcTypical = fmtTiles(ARABIA_1V1.distances.ownTcToEnemyTcTiles.range.typical);
     const tcMax = fmtTiles(ARABIA_1V1.distances.ownTcToEnemyTcTiles.range.max);
     const relocTypical = fmtTiles(ARABIA_1V1.distances.mainGoldToSecondaryGoldTiles.range.typical);
@@ -123,20 +123,13 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(arPanel).toBeVisible();
     await expect(page.getByTestId('sbx-ms-summary')).toContainText(`${tcMax} 格`);
 
-    // 态 1 -> 一键追加转矿情景；态 2 -> 切查看态不重复追加
+    // 经典详情：一键启用「12:00 转次金补营」并展开桌面设置；再点查看不重复添加
     await page.getByTestId('arabia-reloc-add-btn').click();
-    await expect(page.getByTestId('harass-count-pill')).toContainText('1 / 4 条');
+    await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
+    await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('arabia-reloc-view-btn')).toBeVisible();
     await page.getByTestId('arabia-reloc-view-btn').click();
-    await expect(page.getByTestId('harass-count-pill')).toContainText('1 / 4 条');
-
-    // 态 0（P2-5）：写入非法草稿后点击联动钮，仅展开聚焦不覆写非法草稿
-    const timeInput = page.locator('[data-testid="sandbox-harassment-panel"] input[type="text"]').first();
-    await timeInput.fill('99:99');
-    await expect(page.getByTestId('harass-alert')).toBeVisible();
-    await expect(page.getByTestId('arabia-reloc-invalid-btn')).toBeVisible();
-    await page.getByTestId('arabia-reloc-invalid-btn').click();
-    await expect(timeInput).toHaveValue('99:99');
+    await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
 
     // 阿兹特克无骑过滤
     await openHash('/sandbox?map=arabia&bo=fast-castle-boom&civ=Aztecs', {
@@ -147,14 +140,26 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('arabia-hidden-units')).toContainText('阿兹特克科技树无骑士');
     await expect(page.getByTestId('arabia-scout-wiki-link')).toHaveAttribute('href', '#/unit/751');
 
-    // 态 3：已满 4 条上限禁加并给出上限提示
-    await openHash('/sandbox?map=arabia&bo=scouts-18&civ=Franks&ev=rs:600:w:2:30,rs:660:w:2:30,rs:720:w:2:30,rs:780:w:2:30', {
+    // 自由推演（P1-2）：点阿拉伯转次金联动自动展开高级设置并激活预设；后续手动折叠再展开不劫持焦点至骚扰区
+    await openHash('/sandbox?mode=custom&v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
+    await expect(page.getByTestId('cbo-adv-toggle')).toHaveAttribute('aria-expanded', 'false');
     await ensureStrategyExpanded(page);
-    await expect(page.getByTestId('arabia-reloc-add-btn')).toBeDisabled();
-    await expect(page.getByTestId('arabia-reloc-limit-note')).toContainText('已达 4 条上限');
+    await page.getByTestId('arabia-reloc-add-btn').click();
+    await expect(page.getByTestId('cbo-adv-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
+    await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // 手动折叠再展开高级设置，焦点停留在折叠按钮而不被劫持至骚扰预设
+    await page.getByTestId('cbo-adv-toggle').click();
+    await expect(page.getByTestId('cbo-adv-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await page.getByTestId('cbo-adv-toggle').click();
+    await expect(page.getByTestId('cbo-adv-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await page.waitForTimeout(100);
+    const activeTestId = await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '');
+    expect(activeTestId).toBe('cbo-adv-toggle');
   });
 
   test('AC3 + AC4：竞技场 4 主题、背金 18.46 格、4 东亚 280/1904、4 跨工具真实水合与唯一 role="alert"', async ({ browser, page, openHash }) => {
@@ -272,14 +277,6 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await pageErr.getByTestId('sbx-ms-toggle').click();
     await pageErr.getByTestId('arena-tab-btn-relic').click();
     await expect(pageErr.getByTestId('arena-relic-error')).toHaveAttribute('role', 'alert');
-    await expect(pageErr.getByRole('alert')).toHaveCount(1);
-
-    // 制造外部骚扰非法草稿 -> 圣物错误降级为 status，全页严格唯一 role="alert"
-    await pageErr.getByTestId('harass-toggle').click();
-    await pageErr.getByTestId('harass-add-raid').click();
-    await pageErr.locator('[data-testid="sandbox-harassment-panel"] input[type="text"]').first().fill('99:99');
-    await expect(pageErr.getByTestId('harass-alert')).toHaveAttribute('role', 'alert');
-    await expect(pageErr.getByTestId('arena-relic-error')).toHaveAttribute('role', 'status');
     await expect(pageErr.getByRole('alert')).toHaveCount(1);
 
     // 放行并重试恢复

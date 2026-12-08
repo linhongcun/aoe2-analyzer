@@ -24,8 +24,6 @@ import { CustomBuildOverrides } from './CustomBuildOverrides';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
 import { SandboxDuelExportModal } from './SandboxDuelExportModal';
 import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
-import { SaveBuildDialogBar } from './SaveBuildDialogBar';
-import type { SavedCustomBuild } from './savedBuildsStore';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
 
 const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
@@ -34,11 +32,27 @@ const RES_SHORT = { food: '食', wood: '木', gold: '金', stone: '石' } as con
 const fmt = (t: number | null) => (t === null ? '不适用' : `约 ${mmss(t)}`);
 const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
 
-/** 实算结果、异常诊断、四格摘要、条件石料轨与步骤明细。 */
+/** 自由推演实算结果区：3 按钮精简页头、去黑话延展快照、默认折叠标量微调与三大硬红线锚点（issue 2004）。 */
 export function CustomBuildResult({
-  draft, result, baseline, recommendations, shareQuery, core, ctx, snapshotLookup, hasInvalidSplitInput,
-  hasInvalidHarassment = false, hasInvalidHorizon = false, suppressAlert = false, renderSnapshotActions,
-  updateOverrides, resetOverrides, markSplitInvalid, setStep, onEdit, onLockToAb, onCompareBaseline, onAddGoldRelocate, onRevealHarassment, onBuildSaved,
+  draft,
+  result,
+  baseline,
+  recommendations,
+  shareQuery,
+  core,
+  ctx,
+  snapshotLookup,
+  hasInvalidHorizon = false,
+  suppressAlert = false,
+  renderSnapshotActions,
+  updateOverrides,
+  resetOverrides,
+  setStep,
+  onEdit,
+  onLockToAb,
+  onCompareBaseline,
+  onAddGoldRelocate,
+  onRevealHarassment,
 }: {
   draft: CustomBuildDraft;
   result: CustomBuildPlanResult;
@@ -48,38 +62,34 @@ export function CustomBuildResult({
   core: Core;
   ctx: PlannerContext;
   snapshotLookup?: SandboxSnapshotLookup;
-  hasInvalidSplitInput: boolean;
-  hasInvalidHarassment?: boolean;
   hasInvalidHorizon?: boolean;
   suppressAlert?: boolean;
   renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
-  markSplitInvalid: (phase: string, message: string | null) => void;
   setStep: (step: number | null) => void;
   onEdit: () => void;
   onLockToAb?: () => void;
   onCompareBaseline?: () => void;
   onAddGoldRelocate?: () => void;
   onRevealHarassment?: () => void;
-  onBuildSaved: (item: SavedCustomBuild, meta: { overwritten: boolean; memoryFallback: boolean; total: number }) => void;
 }) {
   const timeline = result.timeline ?? null;
   const order = result.order ?? result.bestAttempt?.order ?? null;
   const unitNames = useMemo(() => Object.fromEntries(core.units.map((u) => [String(u.id), u.zh])), [core]);
   const v = useMemo(() => (timeline ? buildView(timeline, (id) => unitNames[id] ?? id) : null), [timeline, unitNames]);
   const [showAssume, setShowAssume] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const duel = useSandboxDuelModal();
-  const blocked = result.status !== 'feasible' || hasInvalidSplitInput || hasInvalidHarassment || hasInvalidHorizon;
+  const blocked = result.status !== 'feasible' || hasInvalidHorizon;
   const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
   useEffect(() => {
     if (!share.copied) return;
     const timer = setTimeout(share.reset, 2000);
     return () => clearTimeout(timer);
   }, [share.copied, share.reset]);
-  const copy = () => { if (!blocked) void share.copy(customBuildShareUrl(shareQuery, document.baseURI)); };
+  const copy = () => {
+    if (!blocked) void share.copy(customBuildShareUrl(shareQuery, document.baseURI));
+  };
 
   const goal = result.goal as { targetAge: 2 | 3 | 4; civ: string };
   const targetZh = AGE_SHORT_ZH[goal.targetAge]!;
@@ -164,27 +174,27 @@ export function CustomBuildResult({
         <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">{overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}</span>
         <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>{result.status === 'feasible' ? '实算可行' : '未通过可行性门槛'}</span>
         <div className="cbo-actions">
-          {onLockToAb && <button type="button" className="cbo-primary-sm" disabled={blocked} onClick={onLockToAb} data-testid="cbo-lock-ab"><Icon name="scale" /> 锁定为基线 A 发起 A/B 实验</button>}
-          <button type="button" onClick={onEdit}>修改目标</button>
-          <button type="button" className="cbo-save-trigger" onClick={() => setSaveOpen((x) => !x)}><Icon name="scroll" /> 保存方案</button>
-          {!timeline?.macroTrace && <SandboxDuelLaunchButton testId="cbo-steady-duel-btn" variant="action" label="取某时刻部队送入单位 PK" disabled={blocked || !timeline} onOpen={(el) => duel.openAt(el)} />}
-          <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}><Icon name="copy" /> 复制链接</button>
+          {onLockToAb && (
+            <button type="button" className="cbo-primary-sm" disabled={blocked} onClick={onLockToAb} data-testid="cbo-lock-ab">
+              <Icon name="scale" /> 去对比
+            </button>
+          )}
+          <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
+            <Icon name="copy" /> 复制链接
+          </button>
+          <SandboxDuelLaunchButton
+            testId="cbo-steady-duel-btn"
+            variant="action"
+            label="送入单位 PK"
+            disabled={blocked || !timeline}
+            onOpen={(el) => duel.openAt(el, horizonEndSnap?.atSec)}
+          />
         </div>
       </header>
 
-      {saveOpen && (
-        <SaveBuildDialogBar
-          draft={draft} defaultName={`${civ?.zh ?? '通用'} ${targetZh}自定义`} onClose={() => setSaveOpen(false)}
-          onSaved={(item, meta) => {
-            setSaveFeedback(meta.memoryFallback ? `已将「${item.name}」暂存至当前会话内存（本地存储受限，刷新后将丢失）。` : meta.overwritten ? `已覆盖保存「${item.name}」（共 ${meta.total} 套收藏）。` : `已保存「${item.name}」至本地收藏（共 ${meta.total} 套）。`);
-            onBuildSaved(item, meta);
-          }}
-        />
-      )}
-      {saveFeedback && <p className="cbo-share-status" role="status">{saveFeedback}</p>}
       {blocked && (
         <p id="cbo-share-disabled-note" className="note">
-          {hasInvalidHorizon ? '推演观察终点参数有误，修正后可复制分享链接。' : hasInvalidHarassment ? '外部骚扰参数有误，修正后可复制分享链接。' : '当前方案阻断不可行，修正约束后可复制分享链接。'}
+          {hasInvalidHorizon ? '推演观察终点参数有误，修正后可复制分享链接。' : '当前方案阻断不可行，修正约束后可复制分享链接。'}
         </p>
       )}
       {share.status && <p {...share.statusProps} className="cbo-share-status">{share.status}</p>}
@@ -240,7 +250,7 @@ export function CustomBuildResult({
               {bonusCount > 0 && <span>时代赠村 <span className="num nw">+{bonusCount} 村民</span></span>}
             </section>
             <section>
-              <h4>落地稳态分民核对</h4>
+              <h4>落地分民核对</h4>
               <span>目标稳态 <span className="num nw">{RES4.map((r) => result.steadyState?.requiredVillagersCeil[r] ?? 0).join('/')}</span></span>
               <span>末步实算 <span className="num nw">{RES4.map((r) => result.steadyState?.landingVillagers[r] ?? 0).join('/')}</span></span>
               <span className={`cbo-status ${result.steadyState?.coversSteadySpend ? 'is-good' : 'is-bad'}`}>{result.steadyState?.coversSteadySpend ? '已接轨' : '存在缺口'}</span>
@@ -250,7 +260,10 @@ export function CustomBuildResult({
           {horizonEndSnap && timeline.macroTrace && (
             <section className="cbo-horizon-snap ds-card ds-grid" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
               <div className="cbo-horizon-snap-head ds-row-wrap">
-                <h4 id="cbo-horizon-snap-title"><Icon name="trending-up" /><span>中前期纵深终点快照（<span className="num nw">约 {formatClockSec(horizonEndSnap.atSec)}</span>）</span></h4>
+                <h4 id="cbo-horizon-snap-title">
+                  <Icon name="trending-up" />
+                  <span>延展终点状态（<span className="num nw">约 {formatClockSec(horizonEndSnap.atSec)}</span>）</span>
+                </h4>
                 <div className="sbx-slot-actions ds-row-wrap" data-slot="result-snapshot-actions">
                   {renderSnapshotActions ? renderSnapshotActions({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap }) : (
                     <SandboxDuelLaunchButton testId="cbo-horizon-duel-btn" sec={horizonEndSnap.atSec} labelPrefix="将" labelSuffix="部队送入单位 PK" disabled={blocked} onOpen={(el) => duel.openAt(el, horizonEndSnap.atSec)} />
@@ -259,22 +272,22 @@ export function CustomBuildResult({
               </div>
               <dl className="cbo-horizon-snap-grid ds-grid-2-sm">
                 <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>终点活村民与运行 TC</dt>
+                  <dt>村民与城镇中心</dt>
                   <dd><span className="num nw">{horizonEndSnap.villagers.alive} 民</span> · <span className="num nw">{horizonEndSnap.activeTcCount} TC</span></dd>
                   <dd className="cbo-horizon-snap-sub">食/木/金/石/建 <span className="num nw">{`${horizonEndSnap.villagers.byTask.food}/${horizonEndSnap.villagers.byTask.wood}/${horizonEndSnap.villagers.byTask.gold}/${horizonEndSnap.villagers.byTask.stone}/${horizonEndSnap.villagers.byTask.build}`}</span></dd>
                 </div>
                 <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>累计毛采集（第 1 层）</dt>
+                  <dt>累计总采集</dt>
                   <dd className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.cumulativeGathered))}</dd>
-                  <dd className="cbo-horizon-snap-sub">当刻可用库存 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.stock))}</span></dd>
+                  <dd className="cbo-horizon-snap-sub">当前可用库存 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.stock))}</span></dd>
                 </div>
                 <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>扣除扩张净盈余（第 3 层）</dt>
+                  <dt>扣除经济投入后净余</dt>
                   <dd className="num nw">{fmtInt(netEcoSurplusOf(horizonEndSnap.economy))}</dd>
-                  <dd className="cbo-horizon-snap-sub">经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span> · 自动新田 <span className="num nw">{timeline.macroTrace.autoFarmsBuilt}</span> / 补房 <span className="num nw">{timeline.macroTrace.autoHousesBuilt}</span></dd>
+                  <dd className="cbo-horizon-snap-sub">经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span> · 新田 <span className="num nw">{timeline.macroTrace.autoFarmsBuilt}</span> / 补房 <span className="num nw">{timeline.macroTrace.autoHousesBuilt}</span></dd>
                 </div>
                 <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>终点已成军战斗部队</dt>
+                  <dt>已成军部队</dt>
                   <dd>
                     {horizonEndSnap.army.length > 0 ? horizonEndSnap.army.map((r, i) => (
                       <span key={r.unitId}>{i > 0 ? '、' : ''}{core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`} <span className="num nw">×{r.count}</span></span>
@@ -288,8 +301,8 @@ export function CustomBuildResult({
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
           <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && <ol className="cbo-turning ds-grid-sm">{result.feasibilityNotes.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ol>}
-          <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} ctx={ctx} core={core} updateOverrides={updateOverrides} resetOverrides={resetOverrides} markSplitInvalid={markSplitInvalid} />
-          {timeline.harassmentReport && !hasInvalidHarassment && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} onCompareBaseline={onCompareBaseline} />}
+          <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} updateOverrides={updateOverrides} resetOverrides={resetOverrides} />
+          {timeline.harassmentReport && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} onCompareBaseline={onCompareBaseline} />}
           <TimelineChart v={v} tl={timeline} selectedStep={draft.step} showAssume={showAssume} setShowAssume={setShowAssume} chartMode="custom" onSelectStep={jump} />
           <TimelineSteps
             bo={order} tl={timeline} v={v} q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
@@ -307,7 +320,7 @@ export function CustomBuildResult({
                 herd={draft.herd}
                 planTargetAge={clampStrategyAge(draft.targetAge)}
                 suppressAlert={suppressAlert || result.status !== 'feasible'}
-                hasInvalidHarassment={hasInvalidHarassment}
+                hasInvalidHarassment={false}
                 harassmentEvents={draft.harassmentEvents}
                 onAddGoldRelocate={onAddGoldRelocate}
                 onRevealHarassment={onRevealHarassment}
@@ -315,13 +328,12 @@ export function CustomBuildResult({
             </Suspense>
           )}
           <p className="cbo-provenance ds-muted-xs">
-            目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 含自然食物腐损与多人施工模型假设。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
+            目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
           </p>
           <div className="cbo-mobile-actions">
-            {onLockToAb && <button type="button" disabled={blocked} onClick={onLockToAb}><Icon name="scale" /> 发起 A/B 实验</button>}
-            <button type="button" onClick={onEdit}>改目标</button>
-            <button type="button" onClick={() => setSaveOpen(true)}>保存方案</button>
+            {onLockToAb && <button type="button" disabled={blocked} onClick={onLockToAb}><Icon name="scale" /> 去对比</button>}
             <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}><Icon name="copy" /> 复制链接</button>
+            <button type="button" disabled={blocked || !timeline} onClick={(e) => duel.openAt(e.currentTarget, horizonEndSnap?.atSec)}><Icon name="swords" /> 送入 PK</button>
           </div>
         </>
       )}

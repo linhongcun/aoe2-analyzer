@@ -4,40 +4,18 @@ import type { SandboxMode } from './custom/sandboxAbTypes';
 
 export type BuildMode = SandboxMode;
 
-/** 步骤 02 同级三模式切换栏：预置经典场景 / 自由推演 / A/B 对照实验台（issue 1953）。 */
-export function BuildModeBar({
-  mode,
-  templateCount,
-  savedCount,
-  onChange,
-}: {
-  mode: BuildMode;
-  templateCount: number;
-  savedCount: number;
-  onChange: (mode: BuildMode) => void;
-}) {
+export interface BuildModeBarProps {
+  readonly mode: BuildMode;
+  readonly templateCount: number;
+  readonly onChange: (mode: BuildMode) => void;
+}
+
+/** 同级三模式切换栏：经典开局 / 自由推演 / 方案对比（issue 2004 / issue 2005 冻结共享契约）。 */
+export function BuildModeBar({ mode, templateCount, onChange }: BuildModeBarProps) {
   const tabs: { id: BuildMode; label: ReactNode; icon: 'list-ordered' | 'filter' | 'scale'; count?: number }[] = [
-    {
-      id: 'classic',
-      label: (
-        <span>
-          <span className="bo-mode-long">预置</span>经典场景
-        </span>
-      ),
-      icon: 'list-ordered',
-      count: templateCount,
-    },
+    { id: 'classic', label: <span>经典开局</span>, icon: 'list-ordered', count: templateCount },
     { id: 'custom', label: <span>自由推演</span>, icon: 'filter' },
-    {
-      id: 'ab',
-      label: (
-        <span>
-          A/B 对照<span className="bo-mode-long">实验台</span>
-        </span>
-      ),
-      icon: 'scale',
-      count: savedCount > 0 ? savedCount : undefined,
-    },
+    { id: 'ab', label: <span>方案对比</span>, icon: 'scale' },
   ];
   const roam = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;

@@ -13,7 +13,6 @@ import {
   hasCustomOverrides,
   type CustomBuildDraft,
 } from './customBuildCodec';
-import { checkCustomMarketLimits } from './customBuildCodecAdvanced';
 import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild, type CustomBuildPreset } from './customBuildCatalog';
 import {
@@ -45,7 +44,7 @@ function onlyTopBarDiffers(a: string, b: string): boolean {
   return pa.toString() === pb.toString();
 }
 
-/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，跨 A/B 实验台保活。 */
+/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，跨方案对比 Tab 保活（issue 2004）。 */
 export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'custom' | 'ab' = 'custom') {
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
@@ -64,7 +63,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   const [statusMessage, setStatusMessage] = useState('');
   const [recalcNotice, setRecalcNotice] = useState<RecalcNoticeMeta | null>(null);
   const [isSolving, setIsSolving] = useState(false);
-  const [invalidSplits, setInvalidSplits] = useState<Record<string, string>>({});
   const activeModeRef = useRef(activeMode);
   useEffect(() => {
     activeModeRef.current = activeMode;
@@ -94,6 +92,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     lastUrl.current = query;
     setSpRef.current(query, { replace });
   }, []);
+
   const commitDraft = useCallback(
     (next: CustomBuildDraft, options: { generated?: boolean; replace?: boolean; sync?: boolean } = {}) => {
       draftRef.current = next;
@@ -124,7 +123,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       };
       bundleRef.current = nextBundle;
       setBundle(nextBundle);
-      setInvalidSplits({});
       setIsSolving(false);
       writeUrl(input, true, options.replace ?? true, options.forceModeCustom);
       if (options.message) setStatusMessage(options.message);
@@ -191,7 +189,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     );
   }, [activeMode, initial.shouldCleanHerd, initial.hasPlanKeys]);
 
-  /** 外部 URL 变更（步骤 01 切换文明/地图/档位或浏览器前进/后退）异步同步。 */
+  /** 外部 URL 变更（顶栏切换文明/地图/档位或浏览器前进/后退）异步同步。 */
   useEffect(() => {
     if (activeMode === 'ab') return;
     const current = sp.toString();
@@ -231,7 +229,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
         if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
-        if (bundleRef.current && !checkCustomMarketLimits(reconciled.draft.market).invalid) {
+        if (bundleRef.current) {
           didInitialSolve.current = true;
           executeSolve(reconciled.draft, { focus: false, replace: true });
         }
@@ -244,7 +242,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       preservedFutureRef.current = decoded.preservedFutureParams;
       setPreservedFuture(decoded.preservedFutureParams);
       setNotices([...decoded.notices, ...reconciled.notices]);
-      setInvalidSplits({});
       draftRef.current = reconciled.draft;
       setDraft(reconciled.draft);
       if (decoded.hasPlanKeys) executeSolve(reconciled.draft, { focus: false, replace: true });
@@ -273,17 +270,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       const prevHerd = draftRef.current.herd;
       const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
       const herdChanged = reconciled.draft.herd !== prevHerd;
-      if (reconciled.draft.targetAge < 4) {
-        setInvalidSplits((old) => {
-          const dropCastle = reconciled.draft.targetAge === 2 && 'castle' in old;
-          const dropImp = 'imperial' in old;
-          if (!dropCastle && !dropImp) return old;
-          const next = { ...old };
-          if (dropCastle) delete next.castle;
-          if (dropImp) delete next.imperial;
-          return next;
-        });
-      }
       if (bundleRef.current === null && herdChanged) {
         commitDraft(reconciled.draft, { sync: false });
         setSpRef.current(
@@ -301,7 +287,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       }
       const message = [...reconciled.notices, ...(options.message ? [options.message] : [])].join(' ');
       if (message) setStatusMessage(message);
-      if (bundleRef.current && (herdChanged ? !checkCustomMarketLimits(reconciled.draft.market).invalid : Boolean(options.autosolve))) {
+      if (bundleRef.current && (herdChanged || Boolean(options.autosolve))) {
         solve(reconciled.draft, { focus: false, debounceMs: options.debounceMs });
       }
     },
@@ -317,7 +303,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
         herd: draftRef.current.herd,
       });
       const civZh = civByEn(next.civ)?.zh ?? '通用文明';
-      setInvalidSplits({});
       commitDraft(next, { generated: true });
       const message =
         preset.civ || next.civ !== prevCiv ? `已套用示例「${preset.title}」，文明已切换为${civZh}并完成计算。` : `已套用示例「${preset.title}」并完成计算。`;
@@ -334,7 +319,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     [updateDraft],
   );
   const resetOverrides = useCallback(() => {
-    setInvalidSplits({});
     const next = stripDraftOverrides(copyDraft(draftRef.current));
     const baseKey = customBuildConfigKey(next);
     const cached = baselineCache.current.get(baseKey);
@@ -380,15 +364,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     [updateDraft],
   );
 
-  const markSplitInvalid = useCallback((phase: string, message: string | null) => {
-    setInvalidSplits((old) => {
-      const next = { ...old };
-      if (message) next[phase] = message;
-      else delete next[phase];
-      return next;
-    });
-  }, []);
-
   const loadSavedBuild = useCallback(
     (saved: SavedCustomBuild) => {
       const restored = reconcileDraftForCivAge(ctx, draftFromSavedBuild(saved));
@@ -396,7 +371,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       const stale = isSavedBuildVersionMismatch(saved, MODEL_VERSION, patch);
       setRecalcNotice(stale ? { name: saved.name, patch, modelVersion: MODEL_VERSION } : null);
       setNotices(restored.notices);
-      setInvalidSplits({});
       draftRef.current = restored.draft;
       setDraft(restored.draft);
       executeSolve(restored.draft, {
@@ -409,7 +383,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     [ctx, executeSolve],
   );
 
-  const marketLimit = useMemo(() => checkCustomMarketLimits(draft.market), [draft.market]);
   const preview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
   const shareQuery = useMemo(
@@ -424,12 +397,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     isSolving,
     bundle,
     preview,
-    marketLimit,
     isDirty,
     shareQuery,
     unknown,
     preservedFuture,
-    markSplitInvalid,
     updateDraft,
     applyPreset,
     generate,
@@ -438,6 +409,5 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     resetOverrides,
     setStep,
     setTimelineSetting,
-    hasInvalidSplitInput: Object.keys(invalidSplits).length > 0,
   };
 }

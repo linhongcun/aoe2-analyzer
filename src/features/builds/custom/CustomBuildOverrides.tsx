@@ -1,22 +1,11 @@
-import { useMemo, useState } from 'react';
-import type { Core } from '../../../data';
-import type { Res } from '../../../domain/buildSim';
-import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult, CustomPhase } from '../../../domain/customBuildPlanner';
+import { useState } from 'react';
+import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { Icon } from '../../../shared/ui/Icon';
 import { mmss } from '../timelineModel';
 import type { CustomBuildDraft } from './customBuildCodec';
-import {
-  recommendationsFromResult,
-  resolveHeavyBuildDuration,
-  resultUsesResource,
-  type BaselineRecommendations,
-  type PlannerContext,
-} from './plannerAdapter';
+import { resultUsesResource, type BaselineRecommendations } from './plannerAdapter';
 
-const RES_ZH: Record<Res, string> = { food: '食', wood: '木', gold: '金', stone: '石' };
-const PHASE_ZH: Record<CustomPhase, string> = { dark: '黑暗末期', feudal: '封建过渡', castle: '城堡落地', imperial: '帝王落地' };
-const RES4: Res[] = ['food', 'wood', 'gold', 'stone'];
-type ScalarKey = 'feudalClickVils' | 'feudalAddedVils' | 'castleAddedVils' | 'stoneStartVil' | 'goldStartVil' | 'heavyBuilders';
+type ScalarKey = 'feudalClickVils' | 'feudalAddedVils' | 'castleAddedVils' | 'stoneStartVil' | 'goldStartVil';
 
 function SmallStepper({
   label,
@@ -50,46 +39,27 @@ function SmallStepper({
   );
 }
 
-const splitSum = (x: Partial<Record<Res, number>> | undefined) => RES4.reduce((s, r) => s + (x?.[r] ?? 0), 0);
-const cloneSplit = (x: Partial<Record<Res, number>> | undefined): Record<Res, number> => ({
-  food: x?.food ?? 0,
-  wood: x?.wood ?? 0,
-  gold: x?.gold ?? 0,
-  stone: x?.stone ?? 0,
-});
-
-/** 手动微调面板；用户硬锁值永远不被静默改写。 */
+/** 默认折叠标量微调卡：仅留 5 项标量步进器与恢复引擎推荐值，移除重型施工人数与四维手填分民（issue 2004）。 */
 export function CustomBuildOverrides({
   draft,
   result,
   baseline,
   recommendations,
-  ctx,
-  core,
   updateOverrides,
   resetOverrides,
-  markSplitInvalid,
 }: {
   draft: CustomBuildDraft;
   result: CustomBuildPlanResult;
   baseline: CustomBuildPlanResult;
   recommendations: BaselineRecommendations;
-  ctx: PlannerContext;
-  core: Core;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
-  markSplitInvalid: (phase: string, message: string | null) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const ov = draft.overrides;
-  const changed =
-    Object.values({
-      fv: ov.feudalClickVils,
-      fev: ov.feudalAddedVils,
-      cav: ov.castleAddedVils,
-      st: ov.stoneStartVil,
-      gd: ov.goldStartVil,
-      hb: ov.heavyBuilders,
-    }).filter((x) => x !== undefined).length + Object.keys(ov.phaseSplits ?? {}).length;
+  const changed = [ov.feudalClickVils, ov.feudalAddedVils, ov.castleAddedVils, ov.stoneStartVil, ov.goldStartVil].filter(
+    (x) => x !== undefined,
+  ).length;
 
   const baselineAt = baseline.milestones?.targetAgeReachedAt ?? null;
   const currentAt = result.milestones?.targetAgeReachedAt ?? null;
@@ -125,142 +95,57 @@ export function CustomBuildOverrides({
     updateOverrides(patch, notices.length ? notices.join(' ') : undefined);
   };
 
-  const phases = useMemo(
-    () => (draft.targetAge === 2 ? ['dark', 'feudal'] : draft.targetAge === 3 ? ['dark', 'feudal', 'castle'] : ['dark', 'feudal', 'castle', 'imperial']) as CustomPhase[],
-    [draft.targetAge],
-  );
-  const activeSplits = useMemo(() => {
-    const fromCurrent = result.order ? recommendationsFromResult(result).phaseSplits : {};
-    const out: Record<CustomPhase, Record<Res, number>> = {
-      dark: { food: 0, wood: 0, gold: 0, stone: 0 },
-      feudal: { food: 0, wood: 0, gold: 0, stone: 0 },
-      castle: { food: 0, wood: 0, gold: 0, stone: 0 },
-      imperial: { food: 0, wood: 0, gold: 0, stone: 0 },
-    };
-    for (const phase of phases) out[phase] = cloneSplit(fromCurrent[phase] ?? recommendations.phaseSplits[phase]);
-    return out;
-  }, [result, recommendations, phases]);
-
-  const initialSplits = useMemo(() => {
-    const out: Record<CustomPhase, Record<Res, number>> = {
-      dark: { food: 0, wood: 0, gold: 0, stone: 0 },
-      feudal: { food: 0, wood: 0, gold: 0, stone: 0 },
-      castle: { food: 0, wood: 0, gold: 0, stone: 0 },
-      imperial: { food: 0, wood: 0, gold: 0, stone: 0 },
-    };
-    for (const phase of phases) out[phase] = cloneSplit(ov.phaseSplits?.[phase] ?? activeSplits[phase]);
-    return out;
-  }, [ov.phaseSplits, activeSplits, phases]);
-
-  const splitKey = useMemo(() => JSON.stringify(initialSplits), [initialSplits]);
-  const [splitState, setSplitState] = useState<{
-    key: string;
-    resultRef: CustomBuildPlanResult;
-    values: Record<CustomPhase, Record<Res, number>>;
-  }>(() => ({
-    key: splitKey,
-    resultRef: result,
-    values: initialSplits,
-  }));
-  const splitInputs = splitState.key === splitKey && splitState.resultRef === result ? splitState.values : initialSplits;
-  const heavyRows = resolveHeavyBuildDuration(ctx, draft.buildings, ov.heavyBuilders ?? recommendations.heavyBuilders);
-
-  const commitSplit = (phase: CustomPhase, res: Res, raw: string) => {
-    const n = Math.max(0, Math.min(80, Number.parseInt(raw || '0', 10) || 0));
-    const next = { ...splitInputs, [phase]: { ...splitInputs[phase], [res]: n } };
-    setSplitState({ key: splitKey, resultRef: result, values: next });
-    const expected = splitSum(activeSplits[phase]);
-    const actual = splitSum(next[phase]);
-    if (actual !== expected) {
-      markSplitInvalid(phase, `${PHASE_ZH[phase]}合计 ${actual} 人，与该阶段 ${expected} 名村民不一致，请调整后再重算。`);
-      return;
-    }
-    markSplitInvalid(phase, null);
-    updateOverrides({ phaseSplits: { ...(ov.phaseSplits ?? {}), [phase]: next[phase] } });
-  };
+  const pillLabel = changed
+    ? `已微调 ${changed} 项${deltaSec ? ` · ${deltaSec > 0 ? '提前' : '延迟'} ${mmss(Math.abs(deltaSec))}` : ''}`
+    : '引擎推荐值';
 
   return (
-    <section className="cbo-overrides" aria-labelledby="cbo-overrides-heading">
-      <div className="cbo-section-head ds-row-wrap">
-        <Icon name="filter" />
-        <h3 id="cbo-overrides-heading" tabIndex={-1}>
-          手动微调（改动即时重算）
-        </h3>
-        <span className="cbo-pill num nw">
-          {changed
-            ? `已微调 ${changed} 项${deltaSec ? ` · ${deltaSec > 0 ? '提前' : '延迟'} ${mmss(Math.abs(deltaSec))}` : ''}`
-            : '引擎推荐值'}
+    <section className="sbx-fold cbo-overrides-fold" aria-label="微调参数">
+      <button
+        id="cbo-overrides-heading"
+        type="button"
+        className="sbx-fold-btn"
+        data-testid="cbo-overrides-toggle"
+        aria-expanded={open}
+        aria-controls="cbo-overrides-body"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="sbx-fold-head">
+          <Icon name="filter" />
+          <span>微调参数</span>
         </span>
-        <button type="button" className="cbo-reset" disabled={!changed} onClick={resetOverrides}>
-          <Icon name="rotate-ccw" /> 恢复引擎推荐值
-        </button>
-      </div>
-      <div className="cbo-override-grid ds-grid-2-sm">
-        <SmallStepper label="点封建村民" value={fv} min={14} max={40} rec={recommendations.feudalClickVils} onChange={(n) => setScalar('feudalClickVils', n)} />
-        {draft.targetAge >= 3 && (
-          <SmallStepper label="封建补民" value={fev} min={0} max={15} rec={recommendations.feudalAddedVils} onChange={(n) => setScalar('feudalAddedVils', n)} />
-        )}
-        {draft.targetAge === 4 && (
-          <SmallStepper label="城堡补民" value={cav} min={0} max={15} rec={recommendations.castleAddedVils} onChange={(n) => setScalar('castleAddedVils', n)} />
-        )}
-        {showStone && (
-          <SmallStepper label="采石切入" value={ov.stoneStartVil ?? recStone} min={8} max={stoneMax} rec={recStone} onChange={(n) => setScalar('stoneStartVil', n)} />
-        )}
-        {showGold && (
-          <SmallStepper label="采金切入" value={ov.goldStartVil ?? recGold} min={8} max={goldMax} rec={recGold} onChange={(n) => setScalar('goldStartVil', n)} />
-        )}
-      </div>
-      <details className="cbo-advanced">
-        <summary>高级微调：重型施工人数与阶段分民（食/木/金/石守恒）</summary>
-        <SmallStepper
-          label="重型建筑施工人数"
-          value={ov.heavyBuilders ?? recommendations.heavyBuilders}
-          min={1}
-          max={12}
-          rec={recommendations.heavyBuilders}
-          onChange={(n) => setScalar('heavyBuilders', n)}
-        />
-        {heavyRows.length > 0 && (
-          <p className="note">
-            {heavyRows
-              .map((x) => `${core.buildingById[x.buildingId]?.zh ?? x.buildingId} 合建约 ${Math.round(x.seconds)} 秒，停采 ${Math.round(x.villagerSeconds)} 村民秒`)
-              .join('；')}
-          </p>
-        )}
-        {phases.map((phase) => {
-          const expected = splitSum(activeSplits[phase]);
-          const actual = splitSum(splitInputs[phase]);
-          const bad = actual !== expected;
-          return (
-            <div className={`cbo-split${bad ? ' is-bad' : ''}`} key={phase}>
-              <span className="cbo-label ds-muted-xs">{PHASE_ZH[phase]}</span>
-              {RES4.map((res) => (
-                <label key={res} className="num nw">
-                  <span className="cbo-sr-only">{PHASE_ZH[phase]}</span>
-                  {RES_ZH[res]}
-                  <input
-                    type="number"
-                    min={0}
-                    max={80}
-                    value={splitInputs[phase][res]}
-                    aria-invalid={bad ? true : undefined}
-                    aria-describedby={bad ? `cbo-split-err-${phase}` : undefined}
-                    onChange={(e) => commitSplit(phase, res, e.target.value)}
-                  />
-                </label>
-              ))}
-              <span className="num nw">
-                {actual} / {expected} 人
-              </span>
-              {bad && (
-                <p id={`cbo-split-err-${phase}`} className="cbo-inline-error">
-                  {`${PHASE_ZH[phase]}合计 ${actual} 人，与该阶段 ${expected} 名村民不一致，请调整后再重算。`}
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </details>
+        <span className={`sbx-pill num nw${changed ? ' is-link' : ''}`}>{pillLabel}</span>
+        <span className="sbx-fold-side">
+          <span>{open ? '收起' : '展开微调'}</span>
+          <Icon name="chevron-down" className="ic sbx-fold-chevron" />
+        </span>
+      </button>
+
+      {open && (
+        <div id="cbo-overrides-body" className="sbx-fold-body">
+          <div className="cbo-overrides-bar ds-row-wrap-between">
+            <span className="note">改动即时重算，手动锁定的参数不会被引擎静默覆盖。</span>
+            <button type="button" className="cbo-reset" disabled={!changed} onClick={resetOverrides}>
+              <Icon name="rotate-ccw" /> 恢复引擎推荐值
+            </button>
+          </div>
+          <div className="cbo-override-grid ds-grid-2-sm">
+            <SmallStepper label="点封建村民" value={fv} min={14} max={40} rec={recommendations.feudalClickVils} onChange={(n) => setScalar('feudalClickVils', n)} />
+            {draft.targetAge >= 3 && (
+              <SmallStepper label="封建补民" value={fev} min={0} max={15} rec={recommendations.feudalAddedVils} onChange={(n) => setScalar('feudalAddedVils', n)} />
+            )}
+            {draft.targetAge === 4 && (
+              <SmallStepper label="城堡补民" value={cav} min={0} max={15} rec={recommendations.castleAddedVils} onChange={(n) => setScalar('castleAddedVils', n)} />
+            )}
+            {showStone && (
+              <SmallStepper label="采石切入" value={ov.stoneStartVil ?? recStone} min={8} max={stoneMax} rec={recStone} onChange={(n) => setScalar('stoneStartVil', n)} />
+            )}
+            {showGold && (
+              <SmallStepper label="采金切入" value={ov.goldStartVil ?? recGold} min={8} max={goldMax} rec={recGold} onChange={(n) => setScalar('goldStartVil', n)} />
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

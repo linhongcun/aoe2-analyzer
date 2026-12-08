@@ -40,9 +40,12 @@ export interface BaselineRecommendations {
 }
 
 function clonePlannerOverrides(ov: CustomBuildOverrides): CustomBuildOverrides {
+  const { phaseSplits, ...rest } = ov;
+  const entries = phaseSplits ? Object.entries(phaseSplits) : [];
+  if (entries.length === 0) return { ...rest };
   return {
-    ...ov,
-    phaseSplits: Object.fromEntries(Object.entries(ov.phaseSplits ?? {}).map(([phase, split]) => [phase, { ...(split ?? {}) }])),
+    ...rest,
+    phaseSplits: Object.fromEntries(entries.map(([phase, split]) => [phase, { ...(split ?? {}) }])),
   };
 }
 
@@ -253,27 +256,4 @@ export function resultUsesResource(result: CustomBuildPlanResult, res: Res, base
   const check = (r: CustomBuildPlanResult | null | undefined) =>
     !!r && ((r.milestones?.landingVillagers[res] ?? 0) > 0 || !!r.timeline?.steps.some((step) => step.villagers[res] > 0));
   return check(result) || check(baseline);
-}
-
-interface HeavyDurationRow {
-  buildingId: number;
-  baseSeconds: number;
-  seconds: number;
-  builders: number;
-  villagerSeconds: number;
-}
-/** 多人合建采用与领域求解器相同的 3n/(b+2) 口径，供高级微调实时说明。 */
-export function resolveHeavyBuildDuration(
-  ctx: PlannerContext,
-  buildings: readonly { buildingId: number; count: number }[],
-  builders: number,
-): HeavyDurationRow[] {
-  const eco = ctx.eco ?? ECO;
-  return buildings
-    .filter((x) => [82, 109, 1251].includes(x.buildingId) && x.count > 0)
-    .map((x) => {
-      const base = eco.buildings[x.buildingId]?.buildTime ?? (x.buildingId === 82 ? 200 : 150);
-      const seconds = (base * 3) / (builders + 2);
-      return { buildingId: x.buildingId, baseSeconds: base, seconds, builders, villagerSeconds: seconds * builders };
-    });
 }

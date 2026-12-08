@@ -15,9 +15,29 @@ import type { TimelineQuery } from './useTimelineSettings';
 const missingSuffix = (missing: readonly MissingCoreUnit[]) =>
   missing.length ? `（不适用：缺${missing.map((u) => u.zh).join('、')}）` : '';
 
-/** 时间线控制区：文明 → 开局 → 次级参数；另含城堡分支与不可执行深链提示。 */
+/** 时间线控制区：文明 → 开局 → 地图 → 桌面/手机设置折叠入口与收起态骚扰提醒胶囊（issue 2004）。 */
 export function TimelineControls({
-  orders, bo, q, set, setBtn, openSettings, settings, unsupported, missingById, currentMissing, civZh, noKnights, branchPath, mapEnv, onSelectMap, onSelectTier,
+  orders,
+  bo,
+  q,
+  set,
+  setBtn,
+  openSettings,
+  deskSettingsOpen,
+  onToggleDeskSettings,
+  deskSettingsCard,
+  harassActiveChip,
+  harassmentCount = 0,
+  noHouses = false,
+  unsupported,
+  missingById,
+  currentMissing,
+  civZh,
+  noKnights,
+  branchPath,
+  mapEnv,
+  onSelectMap,
+  onSelectTier,
 }: {
   orders: readonly BuildOrder[];
   bo: BuildOrder;
@@ -25,7 +45,12 @@ export function TimelineControls({
   set: (key: string, value: string | null) => void;
   setBtn: RefObject<HTMLButtonElement>;
   openSettings: () => void;
-  settings: ReactNode;
+  deskSettingsOpen: boolean;
+  onToggleDeskSettings: () => void;
+  deskSettingsCard: ReactNode;
+  harassActiveChip?: ReactNode;
+  harassmentCount?: number;
+  noHouses?: boolean;
   unsupported: boolean;
   missingById: Readonly<Record<string, readonly MissingCoreUnit[]>>;
   currentMissing: readonly MissingCoreUnit[];
@@ -36,7 +61,8 @@ export function TimelineControls({
   onSelectMap?: (mapId: string | null) => void;
   onSelectTier?: (tier: DistanceTier) => void;
 }) {
-  const changed = settingsChangedCount(q, mapEnv);
+  const mobileChanged = settingsChangedCount(q, mapEnv, harassmentCount, noHouses);
+  const deskChanged = settingsChangedCount(q, null, harassmentCount, noHouses);
   const isBranch = bo.id === 'fast-castle-boom' || bo.id === 'fast-castle-knights';
   const hasBranches = isBranch && orders.some((o) => o.id === 'fast-castle-boom') && orders.some((o) => o.id === 'fast-castle-knights');
   const branchLink = (id: string, label: string) => (bo.id === id ? <b>{label}</b> : <Link className="ulink" to={branchPath(id)}>{label}</Link>);
@@ -66,11 +92,11 @@ export function TimelineControls({
         </div>
         <button
           ref={setBtn} type="button" className="tl-setbtn tl-mob-only" onClick={openSettings}
-          aria-haspopup="dialog" aria-label={`设置${changed ? `（${changed} 项已改）` : ''}`}
+          aria-haspopup="dialog" aria-label={`设置${mobileChanged ? `（${mobileChanged} 项已改）` : ''}`}
         >
           <Settings2 size={16} aria-hidden />
           设置
-          {changed > 0 && <span className="tl-badge" data-t="settings-badge">{changed}</span>}
+          {mobileChanged > 0 && <span className="tl-badge" data-t="settings-badge">{mobileChanged}</span>}
         </button>
         <label className="tl-ctl tl-ctl-bo tl-desk-only">
           <span className="tl-ctl-label ds-muted-xs">开局</span>
@@ -81,6 +107,19 @@ export function TimelineControls({
         {mapEnv && onSelectMap && onSelectTier && (
           <TimelineMapControls className="tl-map-ctl tl-desk-only ds-row-wrap" mapEnv={mapEnv} showTier={Boolean(mapEnv.mapId)} onSelectMap={onSelectMap} onSelectTier={onSelectTier} />
         )}
+        <button
+          type="button"
+          className="tl-desk-settings-btn tl-desk-only"
+          data-testid="tl-desk-settings-btn"
+          aria-expanded={deskSettingsOpen}
+          aria-controls="tl-desk-settings-card"
+          onClick={onToggleDeskSettings}
+        >
+          <Settings2 size={16} aria-hidden />
+          <span>设置</span>
+          {deskChanged > 0 && <span className="tl-badge" data-t="desk-settings-badge">{deskChanged}</span>}
+          <Icon name="chevron-down" className="ic sbx-fold-chevron" />
+        </button>
         <div className="tl-chips tl-mob-only" role="radiogroup" aria-label="开局">
           {orders.map((order) => {
             const missing = missingById[order.id] ?? [];
@@ -96,8 +135,10 @@ export function TimelineControls({
             );
           })}
         </div>
-        <div className="tl-inline-settings tl-desk-only">{settings}</div>
       </div>
+
+      {deskSettingsOpen && deskSettingsCard}
+      {harassActiveChip}
 
       {q.civ && currentMissing.length > 0 && (
         <div className="tl-infeasible-warning ds-row" role="status" data-t="infeasible-warn">

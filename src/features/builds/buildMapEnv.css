@@ -1,8 +1,7 @@
-/* #/builds 地图环境条、墙内安全矿四态卡与无水体冲突阻断卡样式（issue 1868）。
+/* #/sandbox 地图环境条、安全矿四态卡与无水体冲突阻断卡样式（issue 1868 / issue 2004）。
  * 100% 消费 tokens.css 语义令牌，零硬编码色值，字号 >= 12px，交互热区 >= 44px。 */
 .bo-map-env {
-  margin-top: var(--space-3);
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -11,77 +10,12 @@
   min-width: 0;
 }
 .bo-map-env.is-modeled { border-color: var(--color-link); }
-.bo-map-env-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.bo-map-env-head {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.bo-map-env-head h3 {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--color-text);
-}
-.bo-map-env-head .ic {
-  width: 16px;
-  height: 16px;
-  color: var(--color-accent);
-  flex-shrink: 0;
-}
-.bo-map-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-.bo-map-seg {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-control);
-}
-.bo-map-seg button {
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.bo-map-seg.is-compact button { padding: 6px 10px; }
-.bo-map-seg button:hover { background: var(--color-surface); color: var(--color-text); }
-.bo-map-seg button.is-on { background: var(--color-selected); color: var(--color-on-selected); }
-.bo-map-seg button:focus-visible,
 .bo-map-model-link:focus-visible,
 .bo-map-status-link:focus-visible,
 .bo-conflict-btn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   box-shadow: var(--focus-ring);
-}
-.bo-map-tier-wrap {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.bo-map-tier-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--color-muted);
 }
 .bo-map-pill {
   display: inline-flex;
@@ -118,19 +52,6 @@
   color: var(--color-bad);
 }
 .bo-map-pill.is-neutral { background: var(--color-tag); color: var(--color-muted); }
-.bo-map-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-link-soft);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-}
-.bo-map-summary p { margin: 0; line-height: 1.5; }
 .bo-map-model-link, .bo-map-status-link {
   display: inline-flex;
   align-items: center;
@@ -139,9 +60,14 @@
   padding: 6px 10px;
   border-radius: var(--radius-md);
   color: var(--color-link);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-decoration: none;
+}
+.bo-map-model-link .ic, .bo-map-status-link .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 .bo-map-model-link:hover, .bo-map-status-link:hover { text-decoration: underline; }
 .bo-map-status {

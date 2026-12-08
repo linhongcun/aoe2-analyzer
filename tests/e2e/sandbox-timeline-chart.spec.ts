@@ -154,9 +154,11 @@ test('AC-5 自由推演 hz=25 纵深延展分界线与 cbo-horizon-snap 数值�
 
   const snapText = await page.getByTestId('cbo-horizon-snap').innerText();
   const vilsMatch = /(\d+)\s*民/.exec(snapText);
-  const gatheredMatch = /累计毛采集（第 1 层）\s*([0-9,]+)/.exec(snapText);
+  const gatheredMatch = /累计总采集\s*([0-9,]+)/.exec(snapText);
+  expect(snapText).not.toContain('第 1 层');
+  expect(snapText).not.toContain('第 3 层');
   expect(vilsMatch, 'cbo-horizon-snap 应含活村民数').not.toBeNull();
-  expect(gatheredMatch, 'cbo-horizon-snap 应含累计毛采集').not.toBeNull();
+  expect(gatheredMatch, 'cbo-horizon-snap 应含累计总采集').not.toBeNull();
 
   await page.locator('.tlc-svg-wrap').focus();
   await page.keyboard.press('End');
@@ -183,6 +185,7 @@ test('AC-6 同页调参保留已选维度且 URL 零侵入', async ({ page, open
   await dimGroup.getByRole('radio', { name: '实时库存' }).click();
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
+  await page.getByTestId('tl-desk-settings-btn').click();
   await page.getByRole('radio', { name: '远', exact: true }).click();
   await expect.poll(() => hashParams(page.url()).get('dist')).toBe('7');
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');

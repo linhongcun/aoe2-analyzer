@@ -437,5 +437,18 @@ describe('Issue 1989 · 沙盘地图策略 56 文明 + Generic × 3 时代全矩
     // 沙盘列表首页与预置时间线对 simulator.ts 保持零静态值依赖
     expect(collectStaticValueClosure('src/features/builds/BuildOrderList.tsx').has('src/domain/simulator.ts')).toBe(false);
     expect(collectStaticValueClosure('src/features/builds/BuildTimelineView.tsx').has('src/domain/simulator.ts')).toBe(false);
+    // 页底模型说明严格零仿真引擎冷载依赖（issue 2004）
+    const footerClosure = collectStaticValueClosure('src/features/builds/SandboxScienceFooter.tsx');
+    for (const bad of [
+      'src/domain/buildSim.ts',
+      'src/data/eco.ts',
+      'src/data/core.ts',
+      'data/game/trees.json',
+      'src/domain/simulator.ts',
+      'src/domain/relicIncome.ts',
+      'src/data/relicIncome.ts',
+    ]) {
+      expect(footerClosure.has(bad), `SandboxScienceFooter must not statically import ${bad}`).toBe(false);
+    }
   });
 });

@@ -3,7 +3,6 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
 import { getSandboxMapPhysicalModel, isSandboxSupportedMapId, resolveBuildMapEnv, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
-import { sandboxClassicAbPath } from '../../domain/buildRoute';
 import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Breadcrumbs } from '../../shared/ui/layout';
@@ -12,16 +11,16 @@ import { Icon } from '../../shared/ui/Icon';
 import { useLazyResource } from '../../shared/utils/useCoreTrees';
 import TimelineLoader from './TimelineLoader';
 import { BuildModeBar, type BuildMode } from './BuildModeBar';
-import { BuildTemplatesPanel, CountText } from './BuildTemplatesCatalog';
+import { BuildTemplatesPanel } from './BuildTemplatesCatalog';
 import { SandboxEnvStep, type SandboxDefaultEnv } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
 import CustomBuildLoader from './custom/CustomBuildLoader';
 import { SANDBOX_AB_B_KEYS, type SandboxMode } from './custom/sandboxAbTypes';
-import { countSavedBuilds } from './custom/savedBuildsStore';
 import { BuildContext } from './BuildContext';
 import { readBuildsFocus } from './buildsFocus';
 import { useBuildMapNotice } from './useBuildMapNotice';
 import type { ListMeta } from './listMeta';
+import './sandboxPrimitives.css';
 import './catalog.css';
 
 type ListMetaModule = typeof import('./listMeta');
@@ -67,7 +66,6 @@ function BuildCatalog({
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const targetCiv = activeCiv?.en ?? 'Generic';
   const envKey = `${mapEnv.mapId ?? 'generic'}:${mapEnv.tier}`;
-  const [savedCount, setSavedCount] = useState(() => countSavedBuilds());
   const isPlannerWorkspace = activeMode !== 'classic';
   const isAbMode = activeMode === 'ab';
   const isCustomMode = activeMode === 'custom';
@@ -106,7 +104,6 @@ function BuildCatalog({
     for (const key of ['step', 'view', 'mode', ...CUSTOM_PARAM_KEYS]) next.delete(key);
     return `/sandbox?${next}`;
   };
-  const abPath = (id: string) => sandboxClassicAbPath({ boId: id, civ: activeCiv?.en, mapId: mapEnv.mapId, tier: mapEnv.tier });
 
   const selectCiv = (en: string) => {
     if (isAbMode) return setDefaultEnv((prev) => ({ ...prev, civ: en }));
@@ -138,19 +135,10 @@ function BuildCatalog({
   const simSupported = activeCiv && listMetaMod ? listMetaMod.civSimSupported(activeCiv.en) : true;
   const defaultMapEnv = useMemo(() => resolveBuildMapEnv(defaultEnv.mapId, defaultEnv.tier), [defaultEnv.mapId, defaultEnv.tier]);
 
-  const statusPill =
-    activeMode === 'ab' ? <>A/B 对照 · <CountText n={savedCount} suffix="套收藏" /></>
-    : activeMode === 'custom' ? '目标导向自由推演'
-    : !activeCiv ? <>通用预览 · <CountText n={buildOrders.length} suffix="套" /></>
-    : loadingSelected ? `${activeCiv.zh} · 正在加载…`
-    : listMetaError ? `${activeCiv.zh} · 通用步骤预览`
-    : groups ? <>{activeCiv.zh} · <CountText n={groups.feasible.length} suffix="套可用" /></>
-    : `${activeCiv.zh} · 正在加载…`;
-
   const setMode = (mode: BuildMode) => {
     const next = new URLSearchParams(sp);
     next.delete('view'); next.delete('step');
-    if (mode === 'ab') { next.set('mode', 'ab'); setSavedCount(countSavedBuilds()); }
+    if (mode === 'ab') { next.set('mode', 'ab'); }
     else if (mode === 'custom') {
       next.set('mode', 'custom'); next.delete('bo');
       for (const k of SANDBOX_AB_B_KEYS) next.delete(k);
@@ -163,48 +151,46 @@ function BuildCatalog({
     setSp(next, { replace: false });
   };
 
+  const modeHeading = activeMode === 'classic' ? '经典开局列表' : activeMode === 'custom' ? '自由推演配置' : '方案对比工作台';
+
   return (
     <section className="pane" id="builds">
       <Breadcrumbs />
       <header className="bo-catalog-head">
         <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /><span>SANDBOX · DE {__DATA_SOURCES__.patch.build}</span></p>
         <h1 className="page-heading bo-catalog-title">沙盘</h1>
-        <p className="bo-catalog-lede">先选文明与地图环境，再浏览预置经典场景、自由推演开局，或一键固定基线做单变量 A/B 对照。</p>
+        <p className="bo-catalog-lede">选好文明与地图，浏览经典开局、自由推演方案，或对比不同思路的差距。</p>
       </header>
       {invalidBo && (
         <p className="note" role="status">
-          {isAbMode ? '链接中的预置场景无效，已为您保留 A/B 对照实验台。' : isCustomMode ? '链接中的预置场景无效，已为您保留自由推演模式。' : '链接中的预置场景无效，已显示全部预置经典场景。'}
+          {isAbMode ? '链接中的预置场景无效，已为您保留方案对比工作台。' : isCustomMode ? '链接中的预置场景无效，已为您保留自由推演模式。' : '链接中的预置场景无效，已显示全部经典开局。'}
         </p>
       )}
-      <SandboxEnvStep
-        isAbMode={isAbMode} isPlannerWorkspace={isPlannerWorkspace} activeCiv={activeCiv} mapEnv={mapEnv}
-        activeHerd={(isCustomMode && mapEnv.kind === 'modeled' && hasMapHerdChoice(mapEnv.model) && sp.get('herd')?.trim() === 'cow' ? 'cow' : 'sheep') as MapHerdPresetId}
-        mapStatusNotice={mapStatusNotice} defaultEnv={defaultEnv} defaultCivObj={civByEn(defaultEnv.civ)} defaultMapEnv={defaultMapEnv}
-        envFoldOpen={envFoldOpen} onToggleFold={() => setEnvFoldOpen((o) => !o)} loadingSelected={loadingSelected}
-        listMetaError={listMetaError} groups={groups} simSupported={simSupported} onSelectCiv={selectCiv} onSelectMap={selectMap} onSelectTier={selectTier}
-      />
-      {!isPlannerWorkspace && listMetaError && (
-        <div className="bo-load-error" role="alert"><Icon name="triangle-alert" /><span>开局数据加载失败，暂显示全部通用步骤。</span><button type="button" onClick={listMetaRes.retry}>重试</button></div>
-      )}
-      <section className="bo-step bo-step2" aria-labelledby="bo-step2-title">
-        <div className="bo-step-head">
-          <span className={`bo-step-no${activeCiv || isAbMode ? ' is-active' : ''}`}>02</span>
-          <h2 id="bo-step2-title">推演工作区</h2>
-          <span className="bo-step-pill">{statusPill}</span>
-        </div>
-        <BuildModeBar mode={activeMode} templateCount={buildOrders.length} savedCount={savedCount} onChange={setMode} />
+      <div className="sbx-shell">
+        <SandboxEnvStep
+          isAbMode={isAbMode} isPlannerWorkspace={isPlannerWorkspace} activeCiv={activeCiv} mapEnv={mapEnv}
+          activeHerd={(isCustomMode && mapEnv.kind === 'modeled' && hasMapHerdChoice(mapEnv.model) && sp.get('herd')?.trim() === 'cow' ? 'cow' : 'sheep') as MapHerdPresetId}
+          mapStatusNotice={mapStatusNotice} defaultEnv={defaultEnv} defaultCivObj={civByEn(defaultEnv.civ)} defaultMapEnv={defaultMapEnv}
+          envFoldOpen={envFoldOpen} onToggleFold={() => setEnvFoldOpen((o) => !o)} loadingSelected={loadingSelected}
+          listMetaError={listMetaError} groups={groups} simSupported={simSupported} onSelectCiv={selectCiv} onSelectMap={selectMap} onSelectTier={selectTier}
+        />
+        {!isPlannerWorkspace && listMetaError && (
+          <div className="bo-load-error" role="alert"><Icon name="triangle-alert" /><span>开局数据加载失败，暂显示全部通用步骤。</span><button type="button" onClick={listMetaRes.retry}>重试</button></div>
+        )}
+        <h2 className="sr-only">{modeHeading}</h2>
+        <BuildModeBar mode={activeMode} templateCount={buildOrders.length} onChange={setMode} />
         {isPlannerWorkspace ? (
           <div id={`bo-panel-${activeMode}`} role="tabpanel" aria-labelledby={`bo-tab-${activeMode}`}>
-            <CustomBuildLoader activeMode={activeMode === 'ab' ? 'ab' : 'custom'} onSwitchToCustom={() => setMode('custom')} onSavedCountChange={setSavedCount} />
+            <CustomBuildLoader activeMode={activeMode === 'ab' ? 'ab' : 'custom'} onSwitchToCustom={() => setMode('custom')} />
           </div>
         ) : (
           <BuildTemplatesPanel
             orders={buildOrders} activeCiv={activeCiv} mapEnv={mapEnv} metaMap={metaMap} loadingSelected={loadingSelected} listMetaError={listMetaError}
-            groups={groups} showInfeasible={showInfeasible} onToggleInfeasible={() => setExpandedInfeasibleCiv(showInfeasible ? null : targetCiv)} orderPath={orderPath} abPath={abPath}
+            groups={groups} showInfeasible={showInfeasible} onToggleInfeasible={() => setExpandedInfeasibleCiv(showInfeasible ? null : targetCiv)} orderPath={orderPath}
           />
         )}
-      </section>
-      <SandboxScienceFooter />
+        <SandboxScienceFooter />
+      </div>
       <p className="bo-feedback-empty"><FeedbackLink kind="data" /></p>
     </section>
   );

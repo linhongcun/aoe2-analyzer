@@ -18,7 +18,7 @@ import {
   type MilestoneGoalRow,
   type ProductionGoalRow,
 } from './customBuildCodec';
-import { FEUDAL_TRANSITION_BUILDING_IDS, FEUDAL_TRANSITION_DEFAULT_COUNT, FEUDAL_TRANSITION_UNIT_IDS } from './customBuildCodecAdvanced';
+import { FEUDAL_TRANSITION_BUILDING_IDS, FEUDAL_TRANSITION_DEFAULT_COUNT, FEUDAL_TRANSITION_UNIT_IDS, LEGACY_MARKET_CUSTOM_NOTICE } from './customBuildCodecAdvanced';
 
 export interface CustomPlannerDataContext {
   core: Core;
@@ -338,16 +338,24 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
     draft.tcVillagers = 1;
     mark('未添加额外产兵目标时至少保留 1 座城镇中心产民。');
   }
+  const hadLegacyOverrides =
+    draft.overrides.heavyBuilders !== undefined ||
+    Object.keys(draft.overrides.phaseSplits ?? {}).length > 0;
+  if (hadLegacyOverrides) {
+    delete draft.overrides.heavyBuilders;
+    delete draft.overrides.phaseSplits;
+    mark('旧链接中的高级施工人数或阶段分民微调已下线，已改由引擎自动计算。');
+  } else if (draft.overrides.phaseSplits) {
+    delete draft.overrides.phaseSplits;
+  }
   if (draft.targetAge === 2) {
-    const hadCastle = draft.overrides.feudalAddedVils !== undefined || draft.overrides.phaseSplits?.castle !== undefined;
+    const hadCastle = draft.overrides.feudalAddedVils !== undefined;
     delete draft.overrides.feudalAddedVils;
-    if (draft.overrides.phaseSplits) delete draft.overrides.phaseSplits.castle;
     if (hadCastle) mark('已切换至封建时代，已清理仅城堡时代有效的微调项。');
   }
   if (draft.targetAge < 4) {
-    const hadImp = draft.overrides.castleAddedVils !== undefined || draft.overrides.phaseSplits?.imperial !== undefined;
+    const hadImp = draft.overrides.castleAddedVils !== undefined;
     delete draft.overrides.castleAddedVils;
-    if (draft.overrides.phaseSplits) delete draft.overrides.phaseSplits.imperial;
     if (hadImp) mark('已切换至非帝王目标，已清理仅帝王时代有效的微调项。');
     if (draft.horizonMin !== null && draft.horizonMin > 30) {
       draft.horizonMin = 30;
@@ -368,15 +376,15 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
   const hasCastleGoal =
     draft.buildings.some((x) => x.buildingId === 82 || x.buildingId === 1251) ||
     draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
-  if (draft.market.strategy === 'buy-stone-castle' && !hasCastleGoal) {
+  if (draft.market.strategy === 'custom') {
+    draft.market = { strategy: 'none' };
+    mark(LEGACY_MARKET_CUSTOM_NOTICE);
+  } else if (draft.market.strategy === 'buy-stone-castle' && !hasCastleGoal) {
     draft.market = { strategy: 'none' };
     mark('当前目标不含城堡或营垒，已关闭用金买石拍堡策略。');
   } else if (draft.market.strategy === 'sell-stone-fast-castle' && (draft.targetAge < 3 || hasCastleGoal)) {
     draft.market = { strategy: 'none' };
     mark('当前目标不满足卖初始石抢升城条件，已切换为不使用市场。');
-  } else if (draft.targetAge === 2 && draft.market.strategy === 'custom' && draft.market.orders?.some((o) => o.timing !== 'feudal-market')) {
-    draft.market = { strategy: 'custom', orders: draft.market.orders.map((o) => ({ ...o, timing: 'feudal-market' })) };
-    mark('已切换至封建时代，自定义市场批次时机已自动归并为封建市场建成后。');
   }
   return { draft, notices };
 }
@@ -437,44 +445,27 @@ export interface CustomBuildPreset {
 }
 export const CUSTOM_BUILD_PRESETS: CustomBuildPreset[] = [
   {
-    id: 'bengalis-ratha',
-    title: '孟加拉 · 拍堡出战车',
-    sub: '城堡 · 1 城堡 · 战车',
-    civ: 'Bengalis',
-    age: 3,
-    buildings: [{ buildingId: 82, count: 1 }],
-    production: [{ unitId: 1759, buildingId: 82, count: 1 }],
-    ecoTechs: [202],
+    id: 'huns-scouts', title: '匈奴 · 封建斥候', sub: '封建 · 免房 · 1 马厩', civ: 'Huns', age: 2,
+    buildings: [{ buildingId: 101, count: 1 }], production: [{ unitId: 448, buildingId: 101, count: 1 }], ecoTechs: [202],
   },
   {
-    id: 'fc-knights',
-    title: '直城双马厩骑士',
-    sub: '城堡 · 2 马厩 · 沿用当前文明',
-    civ: null,
-    age: 3,
-    buildings: [{ buildingId: 101, count: 2 }],
-    production: [{ unitId: 38, buildingId: 101, count: 2 }],
-    ecoTechs: [202, 14],
+    id: 'fc-knights', title: '直城双马厩骑士', sub: '城堡 · 2 马厩 · 当前文明', civ: null, age: 3,
+    buildings: [{ buildingId: 101, count: 2 }], production: [{ unitId: 38, buildingId: 101, count: 2 }], ecoTechs: [202, 14],
   },
   {
-    id: 'khmer-ballista',
-    title: '高棉 · 免前置出重弩战象',
-    sub: '城堡 · 免前置 · 1 城堡',
-    civ: 'Khmer',
-    age: 3,
-    buildings: [{ buildingId: 82, count: 1 }],
-    production: [{ unitId: 1120, buildingId: 82, count: 1 }],
-    ecoTechs: [202],
+    id: 'bengalis-ratha', title: '孟加拉 · 拍堡出战车', sub: '城堡 · 1 城堡 · 战车', civ: 'Bengalis', age: 3,
+    buildings: [{ buildingId: 82, count: 1 }], production: [{ unitId: 1759, buildingId: 82, count: 1 }], ecoTechs: [202],
   },
   {
-    id: 'huns-scouts',
-    title: '匈奴 · 封建免房斥候',
-    sub: '封建 · 免房屋 · 1 马厩',
-    civ: 'Huns',
-    age: 2,
-    buildings: [{ buildingId: 101, count: 1 }],
-    production: [{ unitId: 448, buildingId: 101, count: 1 }],
-    ecoTechs: [202],
+    id: 'franks-scouts-castle', title: '法兰克 · 斥候转双厩骑士', sub: '封建 4 斥候 · 转 2 马厩', civ: 'Franks', age: 3,
+    buildings: [{ buildingId: 101, count: 2 }], production: [{ unitId: 38, buildingId: 101, count: 2 }], ecoTechs: [202, 14],
+    feudalTransition: { unitId: 448, buildingId: 101, buildingCount: 1, count: 4 },
+  },
+  {
+    id: 'turks-fast-imp', title: '土耳其 · 直帝火枪手推炮', sub: '帝王 · 免费化学 · 靶场+攻城', civ: 'Turks', age: 4,
+    buildings: [{ buildingId: 87, count: 1 }, { buildingId: 49, count: 1 }],
+    production: [{ unitId: 5, buildingId: 87, count: 1 }, { unitId: 36, buildingId: 49, count: 1 }],
+    ecoTechs: [202, 203],
   },
 ];
 
