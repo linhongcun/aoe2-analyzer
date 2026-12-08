@@ -177,7 +177,7 @@ describe('rangedSplash & passThrough (#1902)', () => {
     expect([breakEven(bbcOn.F, arb.F, 30, 40, groupFight).n, breakEven(bbcOff.F, arb.F, 30, 40, groupFight).n]).toEqual([5, 8]);
     const scorp = getRes(542, 'Romans');
     expect(groupFight(scorp.F, 15, arb.F, 30)).toMatchObject({ status: 'win', winner: 'a', aAlive: 11 });
-    expect(breakEven(getRes(1743, 'Gurjaras').F, halb.F, 30, 40, groupFight).n).toBe(5);
+    expect(breakEven(getRes(1743, 'Gurjaras').F, halb.F, 30, 40, groupFight).n).toBe(10);
     const [scorpSec, arbSec] = [realCost(scorp.training.price.cost, gatherModel(4, 'Romans')).total, realCost(arb.training.price.cost, gatherModel(4, 'Britons')).total];
     const nA = resolveSideBudgetCount('r', scorp.training.price.cost, scorpSec, { bud: 3000, vils: 10, mins: 10 }, unitTrainCount(scorp.u)).count!;
     const nB = resolveSideBudgetCount('r', arb.training.price.cost, arbSec, { bud: 3000, vils: 10, mins: 10 }, unitTrainCount(arb.u)).count!;

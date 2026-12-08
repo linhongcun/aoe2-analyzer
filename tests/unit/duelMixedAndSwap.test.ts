@@ -92,6 +92,10 @@ describe('mixedDuel adapter, strict URL codec & UI summaries (#1054 / #1635 / #1
 
     const q1 = encodeMixedDuel({ ...inp, rule: 'queue-v1', data: 'old' });
     expect(decodeMixedDuel(q1)).toMatchObject({ legacy: true, errors: [] });
+    const q2 = encodeMixedDuel({ ...inp, rule: 'frontline-v2', data: 'old' });
+    expect(decodeMixedDuel(q2)).toMatchObject({ legacy: true, errors: [] });
+    const qBad = encodeMixedDuel({ ...inp, rule: 'unknown-v9', data: 'old' });
+    expect(decodeMixedDuel(qBad)).toMatchObject({ legacy: false, sharedErrors: ['规则版本不受支持：unknown-v9'] });
 
     const brokenA = encodeMixedDuel(inp);
     brokenA.set('ma', '{');
@@ -145,10 +149,12 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
     const rBack = validMix(mixedFight([mRow(1, 8, { hp: 100 }), mRow(2, 7, archer), mRow(3, 6)], [mRow(4, 12, { hp: 100 })], { maxTime: 3 }));
     expect([rBack.contact.a[1]!.maxRanged, rBack.contact.a[2]!.maxMelee]).toEqual([7, 0]);
     expect(rBack.contact.firstStrike).toMatchObject({ side: 'a', volleys: 2 });
+    const rBackLong = validMix(mixedFight([mRow(1, 8, { hp: 100 }), mRow(2, 7, archer), mRow(3, 6)], [mRow(4, 12, { hp: 100 })], { maxTime: 10 }));
+    expect(rBackLong.contact.a[2]!.maxMelee).toBe(3);
 
     const def = [mRow(2, 16, { hp: 100, rof: 1000 })];
-    expect(validMix(mixedFight([mRow(1, 16, { rof: 0.25 })], def, { maxTime: 1 })).contact.a[0]!.maxMelee).toBe(4);
-    expect(validMix(mixedFight([mRow(1, 16, { rng: 1, rof: 0.25 })], def, { maxTime: 1 })).contact.a[0]!.maxMelee).toBe(12);
+    expect(validMix(mixedFight([mRow(1, 16, { rof: 0.25 })], def, { maxTime: 1 })).contact.a[0]!.maxMelee).toBe(5);
+    expect(validMix(mixedFight([mRow(1, 16, { rng: 1, rof: 0.25 })], def, { maxTime: 1 })).contact.a[0]!.maxMelee).toBe(10);
 
     const rMin = validMix(mixedFight([mRow(1, 1, { ...archer, rof: 1, contact: { ...contact, minRange: 3 } })], [mRow(2, 1, { hp: 100 })], { maxTime: 4.5 }));
     expect(rMin.contact).toMatchObject({ firstStrike: { side: 'a', duration: 1, volleys: 2 }, meleeAt: 4.5 });

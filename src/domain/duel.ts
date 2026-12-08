@@ -142,7 +142,7 @@ export function oneVOneFight(a: Fighter, b: Fighter, options: GroupFightOptions 
     return {
       ...duel(a, b),
       mode: 'static-fallback',
-      fallbackReason: `${parts.join('，')}，无法按一维接敌模型生成逐秒轨迹；下方保留原有 1v1 静态伤害与击杀对照结果。`,
+      fallbackReason: `${parts.join('，')}，无法按平地接敌模型生成逐秒轨迹；下方保留原有 1v1 静态伤害与击杀对照结果。`,
     };
   }
   const result = contactFight([{ uid: 1, count: 1, fighter: a }], [{ uid: 2, count: 1, fighter: b }], {
@@ -155,7 +155,7 @@ export function oneVOneFight(a: Fighter, b: Fighter, options: GroupFightOptions 
     return {
       ...duel(a, b),
       mode: 'static-fallback',
-      fallbackReason: `${cause}，无法按一维接敌模型生成逐秒轨迹；下方保留原有 1v1 静态伤害与击杀对照结果。`,
+      fallbackReason: `${cause}，无法按平地接敌模型生成逐秒轨迹；下方保留原有 1v1 静态伤害与击杀对照结果。`,
     };
   }
   const ab = oneWay(a, b);

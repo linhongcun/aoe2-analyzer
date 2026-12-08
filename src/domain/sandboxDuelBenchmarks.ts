@@ -1,5 +1,5 @@
 /**
- * 沙盘导出至单位 PK 的 C4 同龄标杆对手、对手可战单位目录、Generic 文明兼容校验与 frontline-v2 默认行序（issue 1959）。
+ * 沙盘导出至单位 PK 的 C4 同龄标杆对手、对手可战单位目录、Generic 文明兼容校验与混编默认行序（issue 1959）。
  * 纯函数，零 React、零 features/、零静态 CORE / eco.ts 依赖。
  */
 import { civByEn, type Core } from '../data';
@@ -199,7 +199,7 @@ export function civSupportsSnapshotUnits(
 }
 
 /**
- * 按 frontline-v2 受击序确定性排布默认行序：
+ * 按混编受击序确定性排布默认行序：
  * 近战（rng <= 1）在前、远程（rng > 1）在后，同类按射程升序、血量降序、行总有效造价降序、unitId 升序。
  */
 export function defaultFrontlineRowOrder<T extends FrontlineRowSortable>(rows: readonly T[]): T[] {

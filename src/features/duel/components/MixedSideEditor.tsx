@@ -232,7 +232,7 @@ export function MixedSideEditor({
           </button>
         ))}
       </div>
-      {input.rows.length > 1 && <p className="note mix-queue-note">按从上到下顺序受击；前排清空后下一行顶上。</p>}
+      {input.rows.length > 1 && <p className="note mix-queue-note">按从上到下顺序承伤；前排清空后由下一行接替承伤，后排近战在侧翼有空位且完成移位后可协同出手。</p>}
       <div id={`${prefix}-rows`} tabIndex={-1}>
         {fieldErrors('rows')}
         {input.rows.map((row, i) => (

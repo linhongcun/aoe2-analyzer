@@ -37,7 +37,7 @@ export function DuelModelNote({
         <KiteContactBoundary />
       ) : mode === '1' ? (
         <>
-          <span className="num nw">1v1</span> 有有效碰撞数据时按一维接敌与射程先手模拟（自爆或无普攻单位降级为 <span className="num nw">t=0</span> 静态对照）；
+          <span className="num nw">1v1</span> 有有效碰撞数据时按平地接敌与射程先手模拟（自爆或无普攻单位降级为 <span className="num nw">t=0</span> 静态对照）；
           <span className="num nw">1v1</span>{' '}
           仅单一目标，近战践踏、远程溅射与直线穿透都不触发副伤；不含走位/风筝、地形高低差、冲锋攻击、多弹丸与蓄力的溅射和穿透、
           {isChampiUnit(unitIdA) || isChampiUnit(unitIdB) ? '未建模的独特/特殊效果未计入；已建模数值科技按实际选择计算。' : '特殊能力与独特科技（仅文本）。'}

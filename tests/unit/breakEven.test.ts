@@ -32,22 +32,22 @@ describe('breakEven 口径', () => {
     expect(BREAK_EVEN_DEFAULT_B).toBe(10);
     expect(BREAK_EVEN_CAP).toBe(200);
   });
-  it('场景 1：21 个拜占庭长戟兵才能打赢 10 个法兰克游侠（满科技）', () => {
+  it('场景 1：18 个拜占庭长戟兵才能打赢 10 个法兰克游侠（满科技，平地接触面模型）', () => {
     const r = breakEven(halb, pala, 10);
-    expect(r.n).toBe(21);
+    expect(r.n).toBe(18);
     expect(r.rows.map((x) => [x.n, x.win])).toEqual([
-      [20, false],
-      [21, true],
-      [22, true],
+      [17, false],
+      [18, true],
+      [19, true],
     ]);
   });
-  it('场景 1 · 1v1：3 个长戟兵才能打赢 1 个游侠，N−1 档负', () => {
+  it('场景 1 · 1v1：2 个长戟兵才能打赢 1 个游侠，N−1 档负', () => {
     const r = breakEven(halb, pala, 1);
-    expect(r.n).toBe(3);
+    expect(r.n).toBe(2);
     expect(r.rows[0]!.r.winner).toBe('b');
   });
-  it('场景 2：城堡时代 12 个法兰克骑士才能打赢 10 个柏柏尔骆驼', () => {
-    expect(breakEven(knight, camel, 10).n).toBe(12);
+  it('场景 2：城堡时代 11 个法兰克骑士才能打赢 10 个柏柏尔骆驼', () => {
+    expect(breakEven(knight, camel, 10).n).toBe(11);
   });
   it('三档结果与直接调用 groupFight 完全相同', () => {
     for (const [a, b] of [

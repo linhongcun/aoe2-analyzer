@@ -12,6 +12,7 @@ import { DAT } from '../../src/domain/datEffects';
 import { costSum } from '../../src/domain/duel';
 import { adjustedDuelNumericParams, decodeDuelParams } from '../../src/domain/duelParams';
 import { parseSide } from '../../src/domain/duelState';
+import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { decodeMixedDuel, mixedDataVersion } from '../../src/domain/mixedDuelParams';
 import {
   buildSandboxDuelExport,
@@ -131,7 +132,7 @@ function assertDuelParamsValid(sp: URLSearchParams, protocol: 'n' | 'mix') {
   } else {
     const decoded = decodeMixedDuel(sp);
     expect(decoded.errors).toEqual([]);
-    expect(decoded.input).toMatchObject({ rule: 'frontline-v2', data: DATA_VER });
+    expect(decoded.input).toMatchObject({ rule: MIXED_RULE, data: DATA_VER });
     const [viewA, viewB] = [resolveMixedSide(simCtx, CORE, decoded.input.a, 'a'), resolveMixedSide(simCtx, CORE, decoded.input.b, 'b')];
     expect(viewA.errors).toEqual([]);
     expect(viewB.errors).toEqual([]);

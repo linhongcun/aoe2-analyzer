@@ -31,7 +31,7 @@ export function MixedRules() {
           <span className="mix-rules-main">
             <Icon name="info" className="ic mix-rules-ic" />
             <strong className="mix-rules-title">{MIXED_RULE_LABEL}</strong>
-            <span className="mix-rules-brief">按行序受击、近战占位与践踏、远程越排输出与溅射穿透</span>
+            <span className="mix-rules-brief">按行序承伤、共享接触面侧翼补位、远程越排输出与溅射穿透</span>
           </span>
           <span className="mix-rules-toggle">
             <span className="mix-rules-more">查看完整规则</span>
@@ -40,7 +40,9 @@ export function MixedRules() {
           </span>
         </summary>
         <div className="mix-rules-body">
-          <p>按行序受击，最前一行清空后由下一行顶上。前排近战能同时出手的人数受占位限制。后排远程进入射程后可以越过己方前排输出。</p>
+          <p>
+            按行序承伤，最前存活行优先受击，清空后由下一行顶上。开阔平地下近战各行共享接触周长、前排优先占位；后排近战在侧翼有空位且完成移位后可协同出手（普通主攻击仍优先命中敌方最前存活行）。后排远程进入射程后可越过己方前排输出。
+          </p>
           <ul>
             <li>
               每方 <span className="num nw">1–3 行</span>，最多 <span className="num nw">{FIGHT_CAP} 个单位</span>。
@@ -48,7 +50,9 @@ export function MixedRules() {
             <li>
               前排按移速接近。进入射程后开始首击前摇，之后按攻击间隔出手。缺少目录前摇时按零处理。单兵低于最小射程时无法开火；多人数远程行按纵深排数判定，仅贴脸低于最小射程的前排停火，后排纵深仍可开火。
             </li>
-            <li>后排近战等前排清空后才能接敌。先进入射程的一方可能有接敌前的齐射窗口。</li>
+            <li>
+              后排近战无需等前排清空：若前排未占满本方平地接触周长且后排完成绕侧移位，即可从侧翼协同出手；若前排已占满接触面，后排仍在后等候补位。先进入射程的一方可能有接敌前的齐射窗口。
+            </li>
             <li>同一时刻先快照双方存活攻击者，故该时刻被击杀的单位仍能完成本次攻击；之后不再出手。</li>
             <li>同刻攻击按本方行顺序逐击结算。清空前排后，仅对还在射程内的下一行继续结算，按新目标计算每击伤害。单击超出的伤害丢弃。</li>
             <li>

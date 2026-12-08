@@ -100,6 +100,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const [autoEligible, setAutoEligible] = useState(() => !loadError);
   const [hasRun, setHasRun] = useState(false);
   const [pendingUserEditRaw, setPendingUserEditRaw] = useState<string | null>(null);
+  const [pendingUpgradeRaw, setPendingUpgradeRaw] = useState<string | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   const [resultEl, setResultEl] = useState<HTMLElement | null>(null);
   const [calcEl, setCalcEl] = useState<HTMLDivElement | null>(null);
@@ -114,9 +115,12 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const [scope, setScope] = useState({ raw, core, trees, loadError });
   if (scope.raw !== raw || scope.core !== core || scope.trees !== trees || scope.loadError !== loadError) {
     const rawChanged = scope.raw !== raw;
+    const upgradeMatched = rawChanged && pendingUpgradeRaw !== null && pendingUpgradeRaw === raw;
+    if (rawChanged && pendingUpgradeRaw !== null) setPendingUpgradeRaw(null);
     setScope({ raw, core, trees, loadError });
     if (manualOutcome?.signature !== raw) setManualOutcome(null);
-    setExitMode(null); setShareFallback(''); setNotice(null);
+    setExitMode(null); setShareFallback('');
+    setNotice(upgradeMatched ? { kind: 'status', text: `已按「${MIXED_RULE_LABEL}」重新计算。` } : null);
     if (loadError) setAutoEligible(false);
     else if (rawChanged) {
       setPendingUserEditRaw(null);
@@ -169,8 +173,9 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     setNotice(null); setAutoEligible(false); setPendingUserEditRaw(signature);
     if (view?.a?.army && view.b?.army) {
       setHasRun(true); setManualOutcome({ signature, result: runMixedFight(view.a.army, view.b.army, kite) });
+      setPendingUpgradeRaw(signature);
       pendingResultFocusRef.current = { signature, scroll: false }; setFocusTick((t) => t + 1);
-    } else { setManualOutcome(null); upgradeFocus.current = signature; }
+    } else { setPendingUpgradeRaw(null); setManualOutcome(null); upgradeFocus.current = signature; }
     setParams(nextParams, { replace: true });
   };
   const exit = (mode: ExitMode, viaKeyboard = false) => {

@@ -90,7 +90,7 @@ export function OneVOne({
   const hasKite = hasAnyKiteEnabled(oneKite);
   const isDisengaged = isContact && r.status === 'disengaged';
   const shareRemaining = isContact && (r.status === 'timeout' || r.status === 'limit' || r.status === 'disengaged') ? `A ${formatHp(r.aHp)} / B ${formatHp(r.bHp)}` : formatHp(r.remaining);
-  const sharePrefix = isContact ? (hasKite ? '一维接敌与边走边射（单方退距上限 40 格）' : '一维接敌与射程先手模型（1 vs 1）') : '忽略射程拉扯与操作';
+  const sharePrefix = isContact ? (hasKite ? '平地基准叠加边走边射（单方退距上限 40 格）' : '平地接敌与射程先手模拟（1 vs 1）') : '忽略射程拉扯与操作';
   const shareNote = `${sharePrefix}${assumeHit ? '；目录准确度 0% 单位按每击命中主目标估算' : ''}；完整文明和科技参数见链接。`;
   const noUnit = aNoAttack ? A.u : B.u;
   const foeUnit = aNoAttack ? B.u : A.u;
@@ -228,7 +228,9 @@ export function Group({
   const hasKite = hasAnyKiteEnabled(g.contact.kite);
   const isDisengaged = g.status === 'disengaged';
   const assumeHit = fighterUsesAssumeHit(A.F) || fighterUsesAssumeHit(B.F);
-  const groupShareNote = `${hasKite ? '一维接敌与边走边射（单方退距上限 40 格）' : '一维接敌与占位近似'}${assumeHit ? '；目录准确度 0% 单位按每击命中主目标估算，' : '，'}结果用于比较方案。`;
+  const aPeak = A.F.ranged ? g.contact.a[0]!.maxRanged : g.contact.a[0]!.maxMelee;
+  const bPeak = B.F.ranged ? g.contact.b[0]!.maxRanged : g.contact.b[0]!.maxMelee;
+  const groupShareNote = `${hasKite ? `平地基准叠加边走边射（退距上限 40 格，峰值 ${aPeak} vs ${bPeak} 人）` : `平地共享接触面与侧翼展开估算（峰值 ${aPeak} vs ${bPeak} 人）`}${assumeHit ? '；目录准确度 0% 单位按每击命中主目标估算' : ''}；未计地形与微操，用于方案对比。`;
 
   return (
     <div id="duel-res" className="posbox" ref={resultElRef}>

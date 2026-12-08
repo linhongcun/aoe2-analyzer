@@ -11,10 +11,10 @@ const estimateSvgTextWidth = (text: string) =>
   Math.ceil([...text].reduce((w, ch) => w + (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/u.test(ch) ? 12.6 : 7.4), 0));
 
 const LEGEND_ITEMS = [
-  ['is-a-active', 'A 活跃出手'],
-  ['is-a-wait', 'A 后排排队'],
-  ['is-b-active', 'B 活跃出手'],
-  ['is-b-wait', 'B 后排排队'],
+  ['is-a-active', 'A 当刻可出手'],
+  ['is-a-wait', 'A 后排候补'],
+  ['is-b-active', 'B 当刻可出手'],
+  ['is-b-wait', 'B 后排候补'],
   ['is-contact', '接触线'],
 ] as const;
 
@@ -109,6 +109,8 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
     const waitBoxW = isNarrow ? 48 : 68;
     const waitX = clamp(xFront + dir * (18 + cols * colGap + (isNarrow ? 18 : 34)) - waitBoxW / 2, 4, W - waitBoxW - 4);
     const deadX = isA ? 6 : W - (isNarrow ? 44 : 64);
+    const deadOverlapsWait = wait > 0 && (isA ? waitX < deadX + 58 + 6 : waitX + waitBoxW > deadX - 6);
+    const deadTop = deadOverlapsWait ? laneY + 28 : laneY - 19;
 
     return (
       <g key={`side-${side}`}>
@@ -120,22 +122,29 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
           return <circle key={`${side}-d-${i}`} cx={clamp(xFront + dir * (10 + col * colGap), 10, W - 10)} cy={laneY + (row - (inCol - 1) / 2) * rowGap} r={dotR} fill={color} fillOpacity={active > 0 ? 0.95 : 0.45} />;
         })}
         {active > 0 && (
-          <text x={clamp(xFront + dir * 14, 24, W - 24)} y={laneY - 38} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--color-text)">
-            {multiDepth ? `${frontSnap!.ranks}排·${active}人` : `×${active}`}
+          <text
+            x={clamp(xFront + dir * 12, 8, W - 8)}
+            y={laneY - 38}
+            textAnchor={isA ? 'end' : 'start'}
+            fontSize={12}
+            fontWeight={600}
+            fill="var(--color-text)"
+          >
+            {multiDepth ? `${frontSnap!.ranks}排·当刻 ${active}` : `当刻 ${active}`}
           </text>
         )}
         {wait > 0 && (
           <g>
             <rect x={waitX} y={laneY - 22} width={waitBoxW} height={44} rx={6} fill={soft} fillOpacity={0.85} stroke={color} strokeDasharray="4 3" strokeWidth={1.2} />
-            <text x={waitX + waitBoxW / 2} y={laneY - 3} textAnchor="middle" fontSize={12} fill="var(--color-text)">后排</text>
+            <text x={waitX + waitBoxW / 2} y={laneY - 3} textAnchor="middle" fontSize={12} fill="var(--color-text)">候补</text>
             <text x={waitX + waitBoxW / 2} y={laneY + 13} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--color-text)">{wait}</text>
           </g>
         )}
         {!isNarrow && dead > 0 && (
           <g>
-            <rect x={deadX} y={laneY - 16} width={58} height={32} rx={6} fill="var(--color-surface)" fillOpacity={0.65} stroke="var(--color-border)" />
-            <text x={deadX + 29} y={laneY - 1} textAnchor="middle" fontSize={12} fill="var(--color-muted)">阵亡</text>
-            <text x={deadX + 29} y={laneY + 12} textAnchor="middle" fontSize={12} fill="var(--color-muted)">{dead}</text>
+            <rect x={deadX} y={deadTop} width={58} height={38} rx={6} fill="var(--color-surface)" fillOpacity={0.65} stroke="var(--color-border)" />
+            <text x={deadX + 29} y={deadTop + 16} textAnchor="middle" fontSize={12} fill="var(--color-muted)">阵亡</text>
+            <text x={deadX + 29} y={deadTop + 32} textAnchor="middle" fontSize={12} fill="var(--color-muted)">{dead}</text>
           </g>
         )}
       </g>
@@ -145,6 +154,12 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
   const bottomCaption = (() => {
     if (snap.phase === 'disengaged') return `双方脱离接战（间距 ${r1(snap.gap)} 格）`;
     if (snap.phase === 'kiting') return `远程拉扯后撤 · 间距 ${r1(snap.gap)} 格`;
+    if (snap.phase === 'row-shift') return `前排清空 · 推进换行（间距 ${r1(snap.gap)} 格）`;
+    if (snap.phase === 'ended') {
+      return model.kind === 'one'
+        ? `终局 · 用时 ${r1(model.duration)} 秒`
+        : `终局 · 全场峰值 ${model.aPeakActive} vs ${model.bPeakActive}`;
+    }
     if (snap.phase === 'melee') return formatMeleeCaption(model, snap);
     if (snap.phase === 'opening' && snap.openingSide) {
       const sideMeta = snap.openingSide === 'a' ? model.a : model.b;
@@ -176,7 +191,7 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
           })}
         </div>
       )}
-      <svg className="br-stage-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`战斗一维战线画布：${snap.phaseLabel}，阵线间距 ${r1(snap.gap)} 格`} data-t="replay-stage-svg">
+      <svg className="br-stage-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`开阔平地战线画布：${snap.phaseLabel}，阵线间距 ${r1(snap.gap)} 格`} data-t="replay-stage-svg">
         <defs>
           <marker id={arrowId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--color-warn)" />
@@ -224,8 +239,26 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
         {renderSide('a')}
         {renderSide('b')}
         <g data-t="replay-bottom-caption">
-          <rect x={W / 2 - capW / 2} y={footY - 14} width={capW} height={22} rx={11} fill={snap.phase === 'melee' ? 'var(--color-bad-soft)' : 'var(--color-surface)'} stroke={snap.phase === 'melee' ? 'var(--color-bad)' : 'var(--color-border)'} strokeWidth={1} />
-          <text x={W / 2} y={footY + 1} textAnchor="middle" fontSize={12} fontWeight={600} fill={snap.phase === 'melee' ? 'var(--color-bad)' : 'var(--color-text-2)'}>{bottomCaption}</text>
+          <rect
+            x={W / 2 - capW / 2}
+            y={footY - 14}
+            width={capW}
+            height={22}
+            rx={11}
+            fill={snap.phase === 'melee' ? (snap.expanding ? 'var(--color-warn-soft)' : 'var(--color-bad-soft)') : 'var(--color-surface)'}
+            stroke={snap.phase === 'melee' ? (snap.expanding ? 'var(--color-warn)' : 'var(--color-bad)') : 'var(--color-border)'}
+            strokeWidth={1}
+          />
+          <text
+            x={W / 2}
+            y={footY + 1}
+            textAnchor="middle"
+            fontSize={12}
+            fontWeight={600}
+            fill={snap.phase === 'melee' ? (snap.expanding ? 'var(--color-warn)' : 'var(--color-bad)') : 'var(--color-text-2)'}
+          >
+            {bottomCaption}
+          </text>
         </g>
       </svg>
       <div className="br-legend ds-row-wrap ds-text2-xs" aria-hidden="true">
