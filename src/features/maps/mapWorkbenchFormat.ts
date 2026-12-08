@@ -50,7 +50,6 @@ export interface WorkbenchHeaderCopy {
   readonly metaSuffix: string;
   readonly intro: string;
   readonly rmsPillText: string;
-  readonly openSmallSampleOverride?: string;
 }
 
 export function buildWorkbenchHeaderCopy(
@@ -69,20 +68,30 @@ export function buildWorkbenchHeaderCopy(
   const rmsPillText = `RMS 脚本约束 · ${model.en} ${model.rmsAnchor.scriptVersion}`;
 
   if (opts.isOpenMap) {
-    if (calibration.state === 'calibrated') {
+    const openTitle = `${model.matchSize} 开放图物理建模工作台`;
+    if (calibration.isMultiSeedCalibrated) {
       return {
-        title: `${model.matchSize} 开放图物理建模工作台`,
+        title: openTitle,
         metaSuffix,
-        intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局官方排位录像实测，切换多局分位档位（P10 / P50 / P90）或起始牲畜时同步刷新 2D 开放空间拓扑、双口径路径距离、基地资源实测与三分区资源账。`,
+        intro: opts.isTeamSize
+          ? `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局 ${model.matchSize} 排位录像实测分位，切换规模、站位、推进轴、多局分位档位或起始牲畜时同步刷新无围墙 2D 开放拓扑、双口径路径、开放地形与高地起伏实测及三分区开放资源账。`
+          : `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局 1v1 排位录像实测分位，切换多局分位档位或起始牲畜时同步刷新 2D 开放空间拓扑、双口径路径、开放地形与高地起伏实测及三分区开放资源账。`,
+        rmsPillText,
+      };
+    }
+    if (calibration.state === 'small_sample') {
+      return {
+        title: openTitle,
+        metaSuffix,
+        intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局同版排位录像实测（未满 30 局校准门槛），切换小样本实测档位或起始牲畜时同步刷新 2D 开放空间拓扑、双口径路径与三分区开放资源账。`,
         rmsPillText,
       };
     }
     return {
-      title: `${model.matchSize} 开放图物理建模工作台`,
+      title: openTitle,
       metaSuffix,
-      intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 3 场官方排位录像（6 出生位），切换样本档位或起始牲畜时同步刷新 2D 开放空间拓扑、7 行纯空间几何距离表与三分区开放资源账。`,
+      intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat 与 ${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束（当前规模 0 局实测录像），仅提供开放地形脚本约束与三分区开放资源账。`,
       rmsPillText,
-      openSmallSampleOverride: '3 局 6 出生位实测下界 · 非全量分位',
     };
   }
 

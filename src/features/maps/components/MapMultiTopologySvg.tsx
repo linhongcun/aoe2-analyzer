@@ -108,7 +108,7 @@ export function MapMultiTopologySvg({ model, role, seed, calibration, layout, ac
                 <span className="map-multi-kpi-label ds-field-label">{activeCard.isRelic ? '全图最远圣物' : '至城门（门对门）'}</span>
                 <MapDualMetricReadout
                   kind="walkable"
-                  metric={activeCard.secondaryRoute.metric}
+                  metric={activeCard.secondaryRoute?.metric}
                   seed={seed}
                   calibrationState={calibration.state}
                   compact
