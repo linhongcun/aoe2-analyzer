@@ -53,7 +53,7 @@ export default function CustomBuildPlanner({
     [core, trees, draft.civ, draft.targetAge, draft.mapId],
   );
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
-  const mapModel = useMemo(() => (draft.mapId ? getSandboxMapPhysicalModel(draft.mapId) : null), [draft.mapId]);
+  const mapModel = useMemo(() => getSandboxMapPhysicalModel(draft.mapId), [draft.mapId]);
   const siteDistances = useMemo(() => extractMapSiteDistances(mapModel, draft.tier), [mapModel, draft.tier]);
   const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(mapModel, draft.tier), [mapModel, draft.tier]);
   const currentResultForCompare = useMemo(

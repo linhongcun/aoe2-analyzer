@@ -216,7 +216,7 @@ export function resolveMapStartingAssets(
     townCenterCount: model.startingAssets.townCenterCount,
     villagerUnitId: model.startingAssets.villagerUnitId,
     startingVillagers: darkEco?.startingVillagers ?? model.startingAssets.baseVillagerCount,
-    startingScoutUnitId: resolveStartingScoutUnitId(civ, ctx.core, overrideScoutId),
+    startingScoutUnitId: model.startingAssets.scoutCount > 0 ? resolveStartingScoutUnitId(civ, ctx.core, overrideScoutId) : null,
     scoutCount: model.startingAssets.scoutCount,
     startingResourceDeltas: {
       food: start.food - BASE_START_RESOURCES.food,

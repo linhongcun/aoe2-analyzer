@@ -131,8 +131,9 @@ describe('Issue 1951 AC1：Schema v2、四规模排位强约束与全量 fail-cl
     };
     expect(MAP_MODELS_DATA.meta.datAnchor.sha256).toBe(sources.sources.dat.sha256);
     expect(MAP_MODELS_DATA.meta.datAnchor.commit).toBe(sources.sources.dat.commit);
-    expect(MAP_MODELS_ALL.length).toBeGreaterThanOrEqual(12);
+    expect(MAP_MODELS_ALL).toHaveLength(16);
     expect(getMapModelsForMap('arabia')).toHaveLength(4);
+    expect(getMapModelsForMap('nomad')).toHaveLength(4);
     expect(getMapModelsForMap('black-forest')).toHaveLength(4);
 
     const expected = [
@@ -354,7 +355,8 @@ describe('Issue 1951 AC2：复合键查表语义与 1v1 全链路绝对隔离', 
     expect(getMapAvailableMatchSizes('__proto__')).toEqual([]);
     expect(getMapModelsForMap('islands')).toEqual([]);
 
-    expect(MAP_MODELS.length).toBeGreaterThanOrEqual(3);
+    expect(MAP_MODELS).toHaveLength(4);
+    expect(MAP_MODELS.map((m) => m.mapId)).toEqual(['arena', 'arabia', 'nomad', 'black-forest']);
     expect(MAP_MODELS.every((m) => m.matchSize === '1v1')).toBe(true);
     expect(MAP_MODELS[0]!.mapId).toBe('arena');
     expect(MAP_MODELS[0]!.matchSize).toBe('1v1');

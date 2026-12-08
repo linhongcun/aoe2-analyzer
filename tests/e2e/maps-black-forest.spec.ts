@@ -149,9 +149,11 @@ test.describe('黑森林清单异常恢复与 #/sandbox 零污染隔离（Issue 
     await expect(page.getByTestId('map-manifest-table')).toBeVisible();
 
     // #/sandbox?map=black-forest 安全回退通用标准陆图，且选择器绝不含黑森林
-    await openHash('/sandbox?map=black-forest', { ready: 'main', viewport: { width: 1280, height: 900 } });
+    await openHash('/sandbox?map=black-forest', { ready: '[data-testid="build-map-env-status"]', viewport: { width: 1280, height: 900 } });
     await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);
-    await expect(page.locator('main')).toContainText(/通用标准陆图|尚未建立沙盘|未建/);
+    const bfSbStatus = page.getByTestId('build-map-env-status');
+    await expect(bfSbStatus).toContainText('「黑森林」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。');
+    await expect(bfSbStatus.getByRole('link', { name: /查看黑森林物理模型/ })).toHaveAttribute('href', /#\/maps\?map=black-forest$/);
 
     await openHash('/sandbox?mode=custom&map=black-forest', { ready: 'main', viewport: { width: 1280, height: 900 } });
     await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);

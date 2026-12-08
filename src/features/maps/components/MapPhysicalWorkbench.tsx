@@ -27,6 +27,7 @@ import { MapBaseStatsSection, type MapSpecificPhysicalSlotProps } from './MapBas
 import { MapCalibrationBadge } from './MapCalibrationBadge';
 import { MapForestChokeWorkbenchBody } from './MapForestChokeWorkbenchBody';
 import { MapMultiTopologySvg } from './MapMultiTopologySvg';
+import { MapNomadWorkbenchBody } from './MapNomadWorkbenchBody';
 import { MapOpenWorkbenchBody } from './MapOpenWorkbenchBody';
 import { MapProvenanceDetails } from './MapProvenanceDetails';
 import { MapSpatialRoutesPanel } from './MapSpatialRoutesPanel';
@@ -40,6 +41,7 @@ import './map-workbench-stats.css';
 import './map-workbench-provenance.css';
 import './map-workbench-open.css';
 import './map-workbench-forest.css';
+import './map-workbench-nomad.css';
 
 const renderArenaSpecificSlot = (props: MapSpecificPhysicalSlotProps) => <MapArenaPhysicalSlot {...props} />;
 
@@ -78,10 +80,12 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         availableSizes: effectiveAvailableSizes,
         defaultSize,
         enclosedKind,
+        mapId,
         mapName: model.name,
         isOpenMap: capabilities.isOpenMap,
+        isScatteredNomad: capabilities.isScatteredNomad,
       }),
-    [params, effectiveAvailableSizes, defaultSize, enclosedKind, model.name, capabilities.isOpenMap],
+    [params, effectiveAvailableSizes, defaultSize, enclosedKind, mapId, model.name, capabilities.isOpenMap, capabilities.isScatteredNomad],
   );
   const activeState = parsed.state;
   const zoneSummary = useMemo(() => summarizeZoneResources(model, { herd: activeState.herd }), [model, activeState.herd]);
@@ -93,10 +97,11 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         defaultSize,
         enclosedKind,
         isOpenMap: capabilities.isOpenMap,
+        isScatteredNomad: capabilities.isScatteredNomad,
       });
       onUpdateParams(nextParams);
     },
-    [activeState, capabilities.isOpenMap, defaultSize, enclosedKind, mapId, onUpdateParams],
+    [activeState, capabilities.isOpenMap, capabilities.isScatteredNomad, defaultSize, enclosedKind, mapId, onUpdateParams],
   );
 
   const routeFamily = useMemo(() => resolveRouteFamilyForModel(model, capabilities.isOpenMap), [model, capabilities.isOpenMap]);
@@ -219,7 +224,9 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         liveNotice={liveNotice}
       />
 
-      {capabilities.viewMode === 'open_1v1' || capabilities.viewMode === 'open_team' ? (
+      {capabilities.viewMode === 'nomad' ? (
+        <MapNomadWorkbenchBody model={model} seed={activeState.seed} calibration={calibration} onJumpToProvenance={handleJumpToProvenance} />
+      ) : capabilities.viewMode === 'open_1v1' || capabilities.viewMode === 'open_team' ? (
         <MapOpenWorkbenchBody
           model={model}
           state={activeState}

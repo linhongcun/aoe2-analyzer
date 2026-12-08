@@ -99,7 +99,7 @@ function sanitizeSavedMapEnv(raw: unknown): SavedBuildMapEnv | undefined {
   if (!model) return undefined;
   const tier = parseDistanceTier(typeof raw.tier === 'string' ? raw.tier : null).tier;
   const herd = hasMapHerdChoice(model) && isMapHerdPresetId(raw.herd) && raw.herd === 'cow' ? 'cow' : undefined;
-  return { mapId: raw.mapId, tier, ...(herd ? { herd } : {}) };
+  return { mapId: model.mapId, tier, ...(herd ? { herd } : {}) };
 }
 
 function parseSavedItem(raw: unknown): SavedCustomBuild | null {

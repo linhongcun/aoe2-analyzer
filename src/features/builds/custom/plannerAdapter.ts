@@ -54,7 +54,7 @@ function productionRowsFromDraft(draft: CustomBuildDraft): ProductionGoalRow[] {
 export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
   const production = productionRowsFromDraft(draft).filter((row) => row.count > 0);
   const market = cloneMarketGoal(draft.market);
-  const model = draft.mapId ? getSandboxMapPhysicalModel(draft.mapId) : null;
+  const model = getSandboxMapPhysicalModel(draft.mapId);
   const activeHerd: MapHerdPresetId = model && hasMapHerdChoice(model) && draft.herd === 'cow' ? 'cow' : 'sheep';
   const foodCfg = model ? projectMapToNaturalFoodConfig(model, { deerCount: draft.deer, herd: activeHerd }) : null;
   const mapFood = foodCfg
@@ -116,8 +116,8 @@ export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
   const deer = (rawDeer === 1 || rawDeer === 2 || rawDeer === 3 ? rawDeer : 0) as 0 | 1 | 2 | 3;
   const targetAge = (g.targetAge === 2 || g.targetAge === 3 || g.targetAge === 4 ? g.targetAge : 3) as 2 | 3 | 4;
   const rawMapId = saved.mapEnv?.mapId ?? g.mapContext?.mapId ?? null;
-  const model = rawMapId ? getSandboxMapPhysicalModel(rawMapId) : null;
-  const mapId = model ? rawMapId : null;
+  const model = getSandboxMapPhysicalModel(rawMapId);
+  const mapId = model ? model.mapId : null;
   const tier = mapId ? (saved.mapEnv?.tier ?? g.mapContext?.tier ?? 'typical') : 'typical';
   const rawHerd = saved.mapEnv?.herd ?? g.mapContext?.herd ?? g.mapFood?.herd;
   const herd = model && hasMapHerdChoice(model) && isMapHerdPresetId(rawHerd) ? rawHerd : 'sheep';

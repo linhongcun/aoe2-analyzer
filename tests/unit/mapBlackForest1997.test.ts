@@ -346,7 +346,12 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     expect([isSandboxSupportedMapId('black-forest'), getSandboxMapPhysicalModel('black-forest'), formatMapEnvLabel('black-forest'), mapHasWater('black-forest'), supportsMapHerdChoice('black-forest')]).toEqual([
       false, null, '通用标准陆图', true, false,
     ]);
-    expect(resolveBuildMapEnv('black-forest', 'max')).toMatchObject({ kind: 'unmodeled_known', mapId: null });
+    expect(resolveBuildMapEnv('black-forest', 'max')).toMatchObject({
+      kind: 'unmodeled_known',
+      mapId: null,
+      unmodeledCatalogMap: { id: 'black-forest', name: '黑森林', hasPhysicalModel: true },
+      notice: '「黑森林」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。',
+    });
     expect(resolveMapWorkbenchCapabilities(getMapPhysicalModel('black-forest', '4v4')!, BF_SIZES)).toMatchObject({
       viewMode: 'forest_choke', isForestChoke: true, supportsSandbox: false,
     });

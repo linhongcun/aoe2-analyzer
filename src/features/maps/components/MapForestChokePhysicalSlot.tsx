@@ -63,7 +63,7 @@ export function MapForestChokeEcoMiniCards({ model, seed, calibration }: MapSpec
             </span>
           </div>
         </div>
-        <span className="map-stat-kv-sub">常规野猪距 TC 实测见右侧基地采集距行</span>
+        <span className="map-stat-kv-sub">常规野猪距 TC 实测见基地采集距行</span>
       </div>
 
       <div className="map-bf-eco-card ds-subcard ds-stack-md" data-testid="map-bf-eco-pond">

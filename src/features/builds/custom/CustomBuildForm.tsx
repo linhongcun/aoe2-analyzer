@@ -74,7 +74,7 @@ export function CustomBuildForm({
   const hasCastleGoal = draft.buildings.some((x) => x.buildingId === 82 || x.buildingId === 1251) || draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
   const shortfalls = buildingShortfalls(draft);
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
-  const mapModel = draft.mapId ? getSandboxMapPhysicalModel(draft.mapId) : null;
+  const mapModel = getSandboxMapPhysicalModel(draft.mapId);
   const mapEnvResolved = resolveBuildMapEnv(draft.mapId, draft.tier);
   const herdPresets = getMapHerdPresets(mapModel);
   const showHerdChoice = hasMapHerdChoice(mapModel);

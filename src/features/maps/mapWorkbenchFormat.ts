@@ -44,15 +44,24 @@ export function formatSeedLabel(seed: DistanceTier): string {
   return seed === 'min' ? '偏近' : seed === 'max' ? '偏远' : '典型';
 }
 
+export type ProvenanceRowBasis =
+  | DistanceMeasurementBasis
+  | 'mixed'
+  | 'unknown'
+  | 'replay_action_stream'
+  | 'terrain_measured';
+
 export interface DistanceBasisBadgeMeta {
   readonly label: string;
   readonly tone: 'link' | 'warn' | 'neutral';
 }
 
-export function getDistanceBasisMeta(basis: DistanceMeasurementBasis | 'mixed' | 'unknown'): DistanceBasisBadgeMeta {
+export function getDistanceBasisMeta(basis: ProvenanceRowBasis): DistanceBasisBadgeMeta {
   if (basis === 'walkable_path_bfs') return { label: '可通行路径', tone: 'link' };
   if (basis === 'rms_script_radius') return { label: '脚本半径', tone: 'link' };
   if (basis === 'straight_line_lower_bound') return { label: '直线下界', tone: 'warn' };
+  if (basis === 'replay_action_stream') return { label: '动作流实测', tone: 'neutral' };
+  if (basis === 'terrain_measured') return { label: '地形实测', tone: 'neutral' };
   if (basis === 'mixed') return { label: '情景估算 + 直线下界', tone: 'warn' };
   if (basis === 'unknown') return { label: '未采样', tone: 'neutral' };
   return { label: '情景估算', tone: 'neutral' };
@@ -77,15 +86,31 @@ export function buildWorkbenchHeaderCopy(
 ): WorkbenchHeaderCopy {
   const { calibration } = opts;
   const scriptBase = calibration.scriptFile;
+  const isScatteredNomad = (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   const waterSuffix = opts.isForestChoke
     ? ' · 树海林道封闭'
     : !model.topology.hasWater
       ? opts.isOpenMap
         ? ' · 开放陆图无水体'
         : ' · 陆图无水体'
-      : '';
+      : isScatteredNomad
+        ? ' · 环海陆岛'
+        : '';
   const metaSuffix = ` · ${opts.sizePresetZh}${waterSuffix}`;
   const rmsPillText = `RMS 脚本约束 · ${model.en} ${model.rmsAnchor.scriptVersion}`;
+
+  if (isScatteredNomad) {
+    const title = `标准游牧 ${model.matchSize} 物理建模工作台（环海陆岛）`;
+    return {
+      title,
+      metaSuffix,
+      intro:
+        calibration.state === 'calibrated'
+          ? `标准游牧（环海陆岛，不含陆地游牧 / 水上游牧）：同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局官方 ${model.matchSize} 排位录像实测，切换规模或分位档位（P10 / P50 / P90）时同步刷新 2D 环海陆岛统计拓扑、散民落城与贴脸实测、外环渔场及全岛海陆离散资源账本。`
+          : `标准游牧（环海陆岛，不含陆地游牧 / 水上游牧）：同源读取 DE ${calibration.dataBuild} 固定 .dat 与 ${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束，呈现 0-TC 散民开局与外环海域渔场物理边界。`,
+      rmsPillText,
+    };
+  }
 
   if (opts.isForestChoke) {
     const title = `${model.matchSize} 林道隘口物理建模工作台`;

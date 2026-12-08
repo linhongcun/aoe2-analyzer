@@ -14,7 +14,7 @@ const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
 
 export interface BuildMapNotice {
   readonly text: string;
-  readonly catalogMap?: { readonly id: string; readonly name: string } | null;
+  readonly catalogMap?: { readonly id: string; readonly name: string; readonly hasPhysicalModel?: boolean } | null;
 }
 
 export interface BuildMapEnvBarProps {
@@ -164,7 +164,7 @@ export function BuildMapEnvBar({ env, activeHerd = 'sheep', statusNotice, onSele
           <span>{statusNotice.text}</span>
           {statusNotice.catalogMap && (
             <Link className="bo-map-status-link nw" to={`/maps?map=${encodeURIComponent(statusNotice.catalogMap.id)}`}>
-              查看{statusNotice.catalogMap.name}简介
+              {statusNotice.catalogMap.hasPhysicalModel ? `查看${statusNotice.catalogMap.name}物理模型` : `查看${statusNotice.catalogMap.name}简介`}
               <Icon name="arrow-right" />
             </Link>
           )}

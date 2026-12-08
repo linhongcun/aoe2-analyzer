@@ -32,16 +32,17 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
   const tierLabels = getQuantileTierLabels(calibration.state);
   const seedLabelText = tierLabels.groupLabel;
 
+  const herdNoteSuffix = showHerdChoice ? '；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。' : '。';
   const physicalNote = capabilities.isForestChoke
     ? calibration.state === 'calibrated'
-      ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方黑森林排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），林道步距采用 8 邻接加权可通行路径并同步对照直线下界，隘口格宽采用 4 邻接最小节点割；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+      ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方黑森林排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），林道步距采用 8 邻接加权可通行路径并同步对照直线下界，隘口格宽采用 4 邻接最小节点割${herdNoteSuffix}`
       : calibration.state === 'small_sample'
-        ? `当前为同版 DE ${calibration.dataBuild} 标准 2 人局 ${formatMapInt(calibration.sampleMatchCount)} 局实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，不标 P10 / P90；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
-        : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本静态区间下限 / 中位 / 上限；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+        ? `当前为同版 DE ${calibration.dataBuild} 标准 2 人局 ${formatMapInt(calibration.sampleMatchCount)} 局实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，不标 P10 / P90${herdNoteSuffix}`
+        : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本静态区间下限 / 中位 / 上限${herdNoteSuffix}`
     : calibration.state === 'calibrated'
-      ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），主读数采用 8 邻接加权可通行路径并同步对照直线下界；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+      ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），主读数采用 8 邻接加权可通行路径并同步对照直线下界${herdNoteSuffix}`
       : calibration.state === 'small_sample'
-        ? `当前仅 ${formatMapInt(calibration.sampleMatchCount)} 局同版实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，非全量分位；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+        ? `当前仅 ${formatMapInt(calibration.sampleMatchCount)} 局同版实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，非全量分位${herdNoteSuffix}`
         : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本生成区间下限 / 中位 / 上限。`;
 
   return (

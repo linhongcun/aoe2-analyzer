@@ -28,14 +28,17 @@ export interface ParseMapAnalysisOptions {
   readonly availableSizes?: readonly MapMatchSize[];
   readonly defaultSize?: MapMatchSize;
   readonly enclosedKind?: EnclosedKind;
+  readonly mapId?: string;
   readonly mapName?: string;
   readonly isOpenMap?: boolean;
+  readonly isScatteredNomad?: boolean;
   readonly hasHerdChoice?: boolean;
 }
 export interface SerializeMapAnalysisOptions {
   readonly defaultSize?: MapMatchSize;
   readonly enclosedKind?: EnclosedKind;
   readonly isOpenMap?: boolean;
+  readonly isScatteredNomad?: boolean;
   readonly hasHerdChoice?: boolean;
 }
 export interface ParsedMapAnalysisParams {
@@ -45,7 +48,7 @@ export interface ParsedMapAnalysisParams {
 
 export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseMapAnalysisOptions): ParsedMapAnalysisParams {
   const notices: string[] = [];
-  const rawMapId = params.get('map')?.trim() ?? '';
+  const rawMapId = options?.mapId?.trim() || params.get('map')?.trim() || '';
   const defaultSize = options?.defaultSize ?? getDefaultMatchSizeForMap(rawMapId, options?.availableSizes);
   const model = rawMapId ? (getMapPhysicalModel(rawMapId, defaultSize) ?? getMapPhysicalModel(rawMapId)) : undefined;
   const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
@@ -69,23 +72,29 @@ export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseM
   const sizeModel = rawMapId ? getMapPhysicalModel(rawMapId, size) : undefined;
   const enclosedKind = options?.enclosedKind ?? sizeModel?.topology.enclosedKind ?? model?.topology.enclosedKind;
   const routeFamily = resolveRouteFamilyForModel(sizeModel ?? model, isOpenMap, enclosedKind);
-  const isNomadLayout = (sizeModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+  const isNomadLayout = options?.isScatteredNomad ?? (sizeModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   const rawRole = params.get('role');
   const trimmedRole = rawRole?.trim() ?? '';
-  const role = sizeModel ? normalizeRoleForModel(sizeModel, rawRole).role : normalizeRoleForMatchSize(size, rawRole).role;
-  if (!downgradedSize && trimmedRole && isMapPlayerRole(trimmedRole) && role !== trimmedRole) {
-    notices.push(
-      isNomadLayout
-        ? '游牧地图 3 散民随机分布，无固定边家／内家，已自动按标准视角展示。'
-        : size === '1v1'
+  const role = isNomadLayout
+    ? 'solo'
+    : sizeModel
+      ? normalizeRoleForModel(sizeModel, rawRole).role
+      : normalizeRoleForMatchSize(size, rawRole).role;
+  if (!downgradedSize && trimmedRole !== '' && role !== trimmedRole) {
+    if (isNomadLayout) {
+      notices.push('游牧为 3 散民随机分布开局（无固定边家/内家），已忽略链接中的站位参数并按当前规模全岛实测展示。');
+    } else if (isMapPlayerRole(trimmedRole)) {
+      notices.push(
+        size === '1v1'
           ? '1v1 不区分边家／内家，已自动按 1v1 单人模式展示。'
           : size === '2v2'
             ? '2v2 仅含双边家（无内家），已自动切回「边家」。'
             : `${size} 请按边家或内家视角查看，已自动切回「边家」。`,
-    );
+      );
+    }
   }
 
-  const route = normalizePrimaryRouteId(size, role, params.get('route'), routeFamily, sizeModel);
+  const route = isNomadLayout ? null : normalizePrimaryRouteId(size, role, params.get('route'), routeFamily, sizeModel);
   const seed = parseEnumParam<DistanceTier>(params.get('seed'), VALID_SEEDS, DEFAULT_MAP_ANALYSIS_SEED);
   const rawHerd = params.get('herd')?.trim() ?? '';
   const herd: MapHerdPresetId = isMapHerdPresetId(rawHerd) ? rawHerd : DEFAULT_MAP_ANALYSIS_HERD;
@@ -105,15 +114,18 @@ export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisStat
   const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
   const enclosedKind = options?.enclosedKind ?? model?.topology.enclosedKind;
   const routeFamily = resolveRouteFamilyForModel(model, isOpenMap, enclosedKind);
+  const isNomadLayout = options?.isScatteredNomad ?? (model?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   const out = new URLSearchParams({ map: mapId });
   setIfNotDefault(out, 'size', state.size, defaultSize);
-  const defaultRole = sizeModel ? defaultRoleForModel(sizeModel) : defaultRoleForMatchSize(state.size);
-  setIfNotDefault(out, 'role', state.role, defaultRole);
-  const normRoute = normalizePrimaryRouteId(state.size, state.role, state.route, routeFamily, sizeModel);
-  const defRoute = defaultPrimaryRouteFor(state.size, state.role, routeFamily);
-  if (normRoute !== null && normRoute !== defRoute) out.set('route', normRoute);
+  if (!isNomadLayout) {
+    const defaultRole = sizeModel ? defaultRoleForModel(sizeModel) : defaultRoleForMatchSize(state.size);
+    setIfNotDefault(out, 'role', state.role, defaultRole);
+    const normRoute = normalizePrimaryRouteId(state.size, state.role, state.route, routeFamily, sizeModel);
+    const defRoute = defaultPrimaryRouteFor(state.size, state.role, routeFamily);
+    if (normRoute !== null && normRoute !== defRoute) out.set('route', normRoute);
+  }
   setIfNotDefault(out, 'seed', state.seed, DEFAULT_MAP_ANALYSIS_SEED);
-  if (hasHerdChoiceFor(mapId, defaultSize, options?.hasHerdChoice)) setIfNotDefault(out, 'herd', state.herd, DEFAULT_MAP_ANALYSIS_HERD);
+  if (!isNomadLayout && hasHerdChoiceFor(mapId, defaultSize, options?.hasHerdChoice)) setIfNotDefault(out, 'herd', state.herd, DEFAULT_MAP_ANALYSIS_HERD);
   return out;
 }
 
@@ -147,6 +159,7 @@ function parseWithInput(input: CanonicalizeMapSearchInput, params: URLSearchPara
     availableSizes: input.availableSizes,
     defaultSize,
     enclosedKind: input.enclosedKind,
+    mapId: input.selectedId ?? undefined,
     mapName: input.selectedName ?? undefined,
     isOpenMap: input.isOpenMap,
     hasHerdChoice: input.hasHerdChoice,

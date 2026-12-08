@@ -258,6 +258,7 @@ export interface MapNomadProfile {
     readonly inlandGt15: MapRatioSummary;
   };
   readonly firstDockBuildSec: DistanceQuantileSummary;
+  readonly firstDockBuildRatio?: MapRatioSummary;
   readonly dockToDeepFishWaterTiles: {
     readonly nearest1: DistanceQuantileSummary;
     readonly nearest2?: DistanceQuantileSummary;

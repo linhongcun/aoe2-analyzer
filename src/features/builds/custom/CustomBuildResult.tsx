@@ -97,7 +97,7 @@ export function CustomBuildResult({
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
   const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴不需要' : draft.house ? '开' : '关';
   const overrideCount = countDraftOverrides(draft.overrides);
-  const mapModel = draft.mapId ? getSandboxMapPhysicalModel(draft.mapId) : null;
+  const mapModel = getSandboxMapPhysicalModel(draft.mapId);
   const herdPreset = mapModel && hasMapHerdChoice(mapModel) ? resolveMapHerdPreset(mapModel, draft.herd) : null;
 
   const mineReport = useMemo(() => {

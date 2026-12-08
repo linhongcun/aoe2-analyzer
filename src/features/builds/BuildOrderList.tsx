@@ -116,11 +116,10 @@ function BuildCatalog({
     setSp(next, { replace: true });
   };
   const selectMap = (mapId: string | null) => {
-    const safeMapId = mapId && isSandboxSupportedMapId(mapId) ? mapId : null;
-    if (isAbMode) return setDefaultEnv((prev) => ({ ...prev, mapId: safeMapId, tier: safeMapId ? prev.tier : 'typical' }));
+    if (isAbMode) return setDefaultEnv((prev) => ({ ...prev, mapId, tier: mapId ? prev.tier : 'typical' }));
     clearAllMapNotices();
     const next = new URLSearchParams(sp);
-    if (safeMapId) { next.set('map', safeMapId); if (!hasMapHerdChoice(getSandboxMapPhysicalModel(safeMapId))) next.delete('herd'); }
+    if (mapId && isSandboxSupportedMapId(mapId)) { next.set('map', mapId); if (!hasMapHerdChoice(getSandboxMapPhysicalModel(mapId))) next.delete('herd'); }
     else { next.delete('map'); next.delete('tier'); next.delete('herd'); }
     setSp(next, { replace: true });
   };
