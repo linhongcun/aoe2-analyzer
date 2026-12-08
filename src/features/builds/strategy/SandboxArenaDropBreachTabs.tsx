@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
 import type { ArenaBreachTacticRow } from '../../../domain/mapArenaTacticsTypes';
+import { formatMapTiles1 } from '../../../domain/mapMetricFormat';
 import type { MapEnemyGoldPosition, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import type { SandboxStrategyAge } from '../../../domain/sandboxArabiaStrategy';
 import {
@@ -111,7 +112,7 @@ export function SandboxArenaDropTab({
     }
   };
 
-  const { tier, isGeneric, tactics, towerDrop, backGoldRef } = strategy;
+  const { tier, isGeneric, tactics, towerDrop, backGoldRef, backGoldDistribution } = strategy;
   const tierLabel = BUILD_MAP_TIER_LABELS[tier];
   const isCastleMode = dropMode === 'castle';
   const castleLocked = isCastleMode && tactics.castleDrop.ageLocked;
@@ -240,14 +241,26 @@ export function SandboxArenaDropTab({
             </div>
           </div>
 
-          {(goldpos === 'unknown' || goldpos === 'back') && backGoldRef?.sample && (
+          {(goldpos === 'unknown' || goldpos === 'back') && (backGoldDistribution || backGoldRef?.sample) && (
             <p className="sbx-arena-backgold-note">
               <Icon name="info" className="ic sbx-ms-mini-ic" />
-              <span>
-                背金样本（对局 <span className="num nw">{backGoldRef.sample.matchId}</span> {backGoldRef.sample.playerLabelZh}）：最近侧墙隔墙{' '}
-                <strong className="num nw">{fmt(backGoldRef.sample.nearestSideWallAcrossTiles, 2)} 格</strong>、朝敌前门墙段隔墙{' '}
-                <strong className="num nw">{fmt(backGoldRef.sample.enemyFacingGateWallAcrossTiles, 2)} 格</strong>。
-              </span>
+              {backGoldDistribution ? (
+                <span>
+                  <span className="num nw">{backGoldDistribution.sampleMatchCount} 局</span> <span className="nw">DE {backGoldDistribution.dataBuild}</span> 非前向主金实测分位：最近石墙外缘中位{' '}
+                  <strong className="num nw">{formatMapTiles1(backGoldDistribution.nearestWallExt.p50)} 格</strong>（
+                  <span className="num nw">P10–P90 {formatMapTiles1(backGoldDistribution.nearestWallExt.p10)}–{formatMapTiles1(backGoldDistribution.nearestWallExt.p90)} 格</span>）
+                  {backGoldDistribution.enemyGateWallExt && (
+                    <>、朝敌前门墙段外缘中位 <strong className="num nw">{formatMapTiles1(backGoldDistribution.enemyGateWallExt.p50)} 格</strong>（
+                      <span className="num nw">P10–P90 {formatMapTiles1(backGoldDistribution.enemyGateWallExt.p10)}–{formatMapTiles1(backGoldDistribution.enemyGateWallExt.p90)} 格</span>）</>
+                  )}。
+                </span>
+              ) : backGoldRef?.sample ? (
+                <span>
+                  背金样本（对局 <span className="num nw">{backGoldRef.sample.matchId}</span> {backGoldRef.sample.playerLabelZh}）：最近侧墙隔墙{' '}
+                  <strong className="num nw">{fmt(backGoldRef.sample.nearestSideWallAcrossTiles, 2)} 格</strong>、朝敌前门墙段隔墙{' '}
+                  <strong className="num nw">{fmt(backGoldRef.sample.enemyFacingGateWallAcrossTiles, 2)} 格</strong>。
+                </span>
+              ) : null}
             </p>
           )}
 

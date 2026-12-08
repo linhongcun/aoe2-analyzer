@@ -1,13 +1,30 @@
-import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import {
+  applyTheme,
+  expect,
+  expectAxeClean,
+  expectNoHorizontalOverflow,
+  expectNoWrappedNums,
+  hashParams,
+  test,
+  THEMES,
+} from './fixtures';
 
-test('标准随机地图目录：83 张地图、双卡客观详情、分类筛选与无效深链恢复（#935/#1757/Issue 1988）', async ({ page, openHash }) => {
+test('标准随机地图目录：83 张地图、建模微标、双卡客观详情、分类筛选与无效深链恢复（#935/#1757/Issue 1988/Issue 1995）', async ({ page, openHash }) => {
   await openHash('/maps', { ready: '#map-details', viewport: { width: 1280, height: 900 } });
   await expect(page.getByRole('heading', { level: 1, name: '标准随机地图', exact: true })).toBeVisible();
   await expect(page.locator('.cat-banner-metric')).toContainText('83');
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
   await expect(page.locator('[data-testid="map-sd3"], [data-testid="map-tactics"], [data-testid="map-positions"]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
+  // 左侧 83 图目录数据驱动建模微标
+  const arabiaRow = page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true });
+  const arenaRow = page.getByRole('button', { name: '竞技场 Arena', exact: true });
+  const bfRow = page.getByRole('button', { name: '黑森林 Black Forest', exact: true });
+  await expect(arabiaRow.locator('.map-tag-model')).toHaveText('1v1 建模');
+  await expect(arenaRow.locator('.map-tag-model')).toHaveText('1v1–4v4 建模');
+  await expect(bfRow.locator('.map-tag-model')).toHaveCount(0);
+
+  await bfRow.click();
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
   await expect(page.locator('#map-details .map-overview h4')).toHaveText(['地图特点', '地形与侦察']);
   await expect(page.locator('#map-details')).not.toContainText('开局参考');
@@ -28,7 +45,7 @@ test('标准随机地图目录：83 张地图、双卡客观详情、分类筛�
   await page.getByRole('button', { name: '清除筛选', exact: true }).click();
 });
 
-test('竞技场 1v1 纯物理工作台：空间几何面板、沙盘轻入口与旧策略链静默清洗（Issue 1988）', async ({ page, openHash }) => {
+test('竞技场 1v1 纯物理工作台：满校准绿标、双口径空间面板、共享基地统计、沙盘入口与旧链清洗（Issue 1988/Issue 1995）', async ({ page, openHash }) => {
   test.setTimeout(45_000);
   await openHash('/maps?map=arena&civ=Franks&opp=Goths&age=3&goldpos=forward&seed=max&herd=cow', {
     ready: '[data-testid="map-physical-workbench"]',
@@ -36,17 +53,29 @@ test('竞技场 1v1 纯物理工作台：空间几何面板、沙盘轻入口与
   });
   const wb = page.getByTestId('map-physical-workbench');
   await expect(page).toHaveURL(/#\/maps\?map=arena&seed=max&herd=cow$/);
-  await expect(wb.getByRole('group', { name: '随机生成档位' })).toBeVisible();
+  await expect(wb.getByRole('group', { name: '多局分位档位' })).toBeVisible();
   await expect(wb.locator('#map-wb-civ, #map-wb-opp, [data-testid="map-arena-tactics"], [data-testid="map-time-ledgers"]')).toHaveCount(0);
   await expect(wb.locator('a[href*="/construction"], a[href*="/siege"], a[href*="/relic-income"], a[href*="/unit/"]')).toHaveCount(0);
+
+  const badge = wb.getByTestId('map-wb-calibration-badge');
+  await expect(badge).toHaveAttribute('data-cal-state', 'calibrated');
+  await expect(badge).toContainText('已由 32 局 DE 188329 排位录像校准');
 
   const spatial = wb.getByTestId('map-arena-1v1-spatial-panel');
   await expect(spatial).toContainText('1v1 空间几何距离面板');
   await expect(spatial.locator('[data-spatial-item]')).toHaveCount(12);
-  await expect(spatial.locator('[data-spatial-item="gate-to-enemy-wall"]')).toContainText('42 格');
-  await expect(spatial.locator('[data-spatial-item="tc-to-enemy-wall"]')).toContainText('情景估算 + 直线下界');
-  await expect(spatial.locator('[data-spatial-item="back-forest-depth"]')).toContainText('待校准');
+  await expect(spatial.locator('[data-spatial-item="gate-to-enemy-wall"]')).toContainText('可通行路径');
+  await expect(spatial.locator('[data-spatial-item="gate-to-enemy-wall"]')).toContainText('直线下界');
+  await expect(spatial.locator('[data-spatial-item="front-gold-to-wall"]')).toContainText('隔墙净距');
+  await expect(spatial.locator('[data-spatial-item="back-forest-depth"]')).toContainText('未采样');
+  await expect(wb.getByTestId('map-arena-wall-clearance-card')).toBeVisible();
+  await expect(wb.getByTestId('map-arena-relic-split-card')).toContainText('3:2');
   await expect(wb.getByTestId('map-zone-ledger')).toContainText('三分区资源账本与开局规则');
+
+  // 点击页头校准徽章展开并聚焦页尾溯源区
+  await badge.click();
+  const provDetails = page.locator('#map-wb-provenance-details');
+  await expect(provDetails).toHaveAttribute('open', '');
 
   const sandbox = page.getByTestId('map-sandbox-link');
   await expect(sandbox).toContainText('进入沙盘推演');
@@ -54,7 +83,7 @@ test('竞技场 1v1 纯物理工作台：空间几何面板、沙盘轻入口与
   await expect(sandbox).toHaveAttribute('href', '#/sandbox?map=arena&tier=max');
 });
 
-test('竞技场 1v1–4v4 多规模纯物理工作台：规模/站位/路段与页头沙盘入口（#1952/Issue 1988）', async ({ page, openHash }) => {
+test('竞技场 1v1–4v4 多规模工作台：4v4 双内家互援节点、URL 规范化与无逐槽表（#1952/Issue 1995）', async ({ page, openHash }) => {
   await openHash('/maps?map=arena', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   const wb = page.getByTestId('map-physical-workbench');
   await expect(page.locator('#map-details .map-tag-model')).toHaveText('1v1–4v4 物理模型');
@@ -64,23 +93,36 @@ test('竞技场 1v1–4v4 多规模纯物理工作台：规模/站位/路段与�
 
   await sizeGroup.getByRole('button', { name: /4v4/ }).click();
   await expect.poll(() => hashParams(page).get('size')).toBe('4v4');
+  await expect(wb.getByTestId('map-wb-calibration-badge')).toHaveAttribute('data-cal-state', 'calibrated');
   await expect(wb.getByTestId('map-topology-svg')).toHaveAttribute('data-topo-mode', 'multi');
   await expect(wb.locator('[data-topo-slot]')).toHaveCount(8);
   await expect(wb.locator('[data-topo-relics="center"] path')).toHaveCount(9);
   await expect(wb.getByTestId('map-time-ledgers')).toHaveCount(0);
   await expect(wb.locator('a[href*="/sandbox"]')).toHaveCount(0);
-  await expect(wb.getByTestId('map-spatial-sample-table')).toContainText('13.60');
+  await expect(wb.getByTestId('map-spatial-sample-table')).toHaveCount(0);
 
   await wb.getByRole('group', { name: '己方站位' }).getByRole('button', { name: '内家' }).click();
   await expect.poll(() => hashParams(page).get('role')).toBe('pocket');
-  await expect(wb.getByTestId('map-spatial-sample-table')).toContainText('23.00');
+  await expect(wb.locator('[data-spatial-route="pocket_to_ally_pocket_wall"]')).toBeVisible();
+  await wb.locator('[data-topo-slot="2"]').click();
+  await expect.poll(() => hashParams(page).get('route')).toBe('pocket_to_ally_pocket_wall');
+
+  // 副路线 URL 规范化至主路线
+  await openHash('/maps?map=arena&size=4v4&role=pocket&route=pocket_to_ally_pocket_gate', {
+    ready: '[data-testid="map-physical-workbench"]',
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect.poll(() => hashParams(page).get('route')).toBe('pocket_to_ally_pocket_wall');
 
   const sandbox = page.getByTestId('map-sandbox-link');
   await expect(sandbox).toContainText('进入沙盘推演（1v1 模型）');
   await expect(sandbox).toHaveAttribute('href', '#/sandbox?map=arena');
 });
 
-test('阿拉伯半岛 1v1 开放图纯物理工作台：7 行几何距离表、零闭图文案、零 relicIncome 懒包与窄屏零溢出（#1958/Issue 1988）', async ({ page, openHash }) => {
+test('阿拉伯半岛 1v1 开放图纯物理工作台：7 行几何距离表、零闭图文案、零 relicIncome 懒包、态 B 锚点展开与窄屏零溢出（#1958/Issue 1988/Issue 1995）', async ({
+  page,
+  openHash,
+}) => {
   const jsUrls: string[] = [];
   page.on('request', (req) => {
     if (req.url().endsWith('.js')) jsUrls.push(req.url());
@@ -101,7 +143,161 @@ test('阿拉伯半岛 1v1 开放图纯物理工作台：7 行几何距离表、�
   await expect(wb).not.toContainText(/破石墙|墙内安全区|竞技场物理时间账/);
   expect(jsUrls.some((u) => u.includes('relicIncome'))).toBe(false);
 
+  // 点击阿拉伯页头态 B 校准按钮可靠展开并聚焦 #map-wb-provenance-details
+  const badge = wb.getByTestId('map-wb-calibration-badge');
+  await expect(badge).toHaveAttribute('data-cal-state', 'small_sample');
+  await badge.click();
+  const prov = page.locator('#map-wb-provenance-details');
+  await expect(prov).toHaveAttribute('open', '');
+  await expect(prov.locator('> summary')).toBeFocused();
+
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(wb).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test('按图懒加载分页溯源清单：零预拉、首展拉取、10 条/页分页、切规模复缓存与断网重试恢复（Issue 1995）', async ({ page, openHash }) => {
+  const manifestReqs: string[] = [];
+  page.on('request', (req) => {
+    if (/\/assets\/arena-[^/]+\.json$/.test(req.url())) manifestReqs.push(req.url());
+  });
+
+  await openHash('/maps?map=arena', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+  expect(manifestReqs).toHaveLength(0);
+
+  // 仅展开 Layer 1 仍零网络请求
+  const layer1 = page.locator('#map-wb-provenance-details');
+  await layer1.locator('> summary').click();
+  await expect(layer1).toHaveAttribute('open', '');
+  await expect(page.getByTestId('map-distance-basis-table')).toBeVisible();
+  expect(manifestReqs).toHaveLength(0);
+
+  // 首次展开 Layer 2 触发唯一 1 次拉取，每页 10 条
+  const layer2 = page.getByTestId('map-replay-manifest-details');
+  await layer2.locator('> summary').click();
+  await expect(page.getByTestId('map-manifest-table')).toBeVisible();
+  expect(manifestReqs).toHaveLength(1);
+  await expect(page.getByTestId('map-manifest-table').locator('tbody tr')).toHaveCount(10);
+  await expect(page.getByTestId('map-manifest-page-info')).toContainText('1 / 4');
+
+  await page.getByTestId('map-manifest-next').click();
+  await expect(page.getByTestId('map-manifest-page-info')).toContainText('2 / 4');
+
+  // 切 4v4 复位第 1 页并复用内存缓存（不重复请求）
+  await page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: /4v4/ }).click();
+  await expect(layer1).not.toHaveAttribute('open', '');
+  await layer1.locator('> summary').click();
+  await layer2.locator('> summary').click();
+  await expect(page.getByTestId('map-manifest-page-info')).toContainText('1 / 4');
+  expect(manifestReqs).toHaveLength(1);
+});
+
+test.describe('按图懒加载溯源清单异常恢复（允许注入断网错误）', () => {
+  test.use({ allowConsoleErrors: true });
+  test('拦截失败显报错并支持重新加载恢复（Issue 1995）', async ({ page, openHash, pageErrors }) => {
+    let failOnce = true;
+    await page.route('**/assets/arena-*.json', async (route) => {
+      if (failOnce) {
+        failOnce = false;
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    });
+
+    await openHash('/maps?map=arena', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+    await page.locator('#map-wb-provenance-details > summary').click();
+    await page.getByTestId('map-replay-manifest-details').locator('> summary').click();
+    await expect(page.getByTestId('map-manifest-error')).toBeVisible();
+    await page.getByTestId('map-manifest-retry').click();
+    await expect(page.getByTestId('map-manifest-table')).toBeVisible();
+    expect(pageErrors.filter((e) => !e.includes('ERR_FAILED'))).toEqual([]);
+  });
+});
+
+test('五视口 × 双主题零溢出、@container map-wb 列数守卫、不折行、44px 触控与 Axe WCAG AA 零违规（Issue 1995）', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  const viewports = [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 720, height: 900 },
+    { width: 901, height: 900 },
+    { width: 1280, height: 900 },
+  ] as const;
+
+  const colCount = async (sel: string): Promise<number> =>
+    page.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+
+  await openHash('/maps?map=arena&size=4v4&role=pocket', {
+    ready: '[data-testid="map-physical-workbench"]',
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+
+  // 展开双层溯源全量态
+  await page.locator('#map-wb-provenance-details > summary').click();
+  await page.getByTestId('map-replay-manifest-details').locator('> summary').click();
+  await expect(page.getByTestId('map-manifest-table')).toBeVisible();
+
+  for (const theme of THEMES) {
+    await applyTheme(page, theme);
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      await expectNoHorizontalOverflow(page, `arena 4v4 ${theme} ${vp.width}px`);
+
+      // .map-prov-summary-strip 及其全部子格零溢出
+      const stripOverflow = await page.locator('.map-prov-summary-strip').evaluate((el) => {
+        const bad: string[] = [];
+        if (el.scrollWidth > el.clientWidth + 1) bad.push(`strip:${el.scrollWidth}>${el.clientWidth}`);
+        el.querySelectorAll<HTMLElement>('.map-prov-summary-card').forEach((card, i) => {
+          if (card.scrollWidth > card.clientWidth + 1) bad.push(`card${i}:${card.scrollWidth}>${card.clientWidth}`);
+        });
+        return bad;
+      });
+      expect(stripOverflow, `summary-strip ${theme} ${vp.width}px`).toEqual([]);
+
+      await expectNoWrappedNums(page, '[data-testid="map-physical-workbench"]', `wrappedNums ${theme} ${vp.width}px`);
+
+      if (vp.width === 1280) {
+        expect(await colCount('.map-wb-spatial-grid'), `1280 spatial-grid ${theme}`).toBe(2);
+        expect(await colCount('.map-wb-param-grid'), `1280 param-grid ${theme}`).toBe(2);
+        expect(await colCount('.map-base-top-grid'), `1280 base-top-grid ${theme}`).toBe(2);
+        expect(await colCount('.map-zone-grid'), `1280 zone-grid ${theme}`).toBe(3);
+      }
+      if (vp.width === 901) {
+        expect(await colCount('.map-wb-size-row.has-role-choice'), `901 size-row ${theme}`).toBe(1);
+        expect(await colCount('.map-wb-param-grid'), `901 param-grid ${theme}`).toBe(1);
+        expect(await colCount('.map-wb-spatial-grid'), `901 spatial-grid ${theme}`).toBe(1);
+        const topoPos = await page.locator('.map-topo-card').first().evaluate((el) => getComputedStyle(el).position);
+        expect(topoPos, `901 topo-card non-sticky ${theme}`).not.toBe('sticky');
+      }
+      if (vp.width <= 720) {
+        await expect(page.getByTestId('map-manifest-list')).toBeVisible();
+        const provScroll = await page.locator('#map-wb-provenance-details').evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+        expect(provScroll, `provenance 0px scroll ${theme} ${vp.width}px`).toBe(true);
+      }
+      if (vp.width === 360 && theme === 'light') {
+        const undersized = await page.locator('[data-testid="map-physical-workbench"]').evaluate((root) => {
+          const bad: string[] = [];
+          root.querySelectorAll<HTMLElement>('button, a[href], summary').forEach((el) => {
+            if (!el.offsetParent) return;
+            const r = el.getBoundingClientRect();
+            if (r.height < 43.5 || r.width < 43.5) bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
+          });
+          return bad;
+        });
+        expect(undersized, '360px interactive targets >= 44x44').toEqual([]);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectAxeClean(page, { include: '[data-testid="map-physical-workbench"]', label: `axe arena 4v4 ${theme}` });
+  }
+
+  // 360px 阿拉伯 1v1 态 B 徽章零溢出
+  await openHash('/maps?map=arabia', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 360, height: 800 } });
+  const arBadgeOverflow = await page
+    .getByTestId('map-wb-calibration-badge')
+    .evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth + 1);
+  expect(arBadgeOverflow, '360px arabia badge fits viewport').toBe(true);
+  await expectNoHorizontalOverflow(page, '360px arabia');
 });

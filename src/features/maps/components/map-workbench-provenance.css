@@ -1,0 +1,218 @@
+/* 原语 4：页尾两层 <details> 共享溯源区、零溢出 4 列摘要条、<=720px 堆叠卡与分页条样式（Issue 1995）。 */
+.map-prov-body {
+  padding-top: var(--space-3);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* 4 列统计摘要条：基线 auto-fit + min-width: 0 + overflow-wrap: anywhere 防 1280px 溢出 */
+.map-prov-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.map-prov-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.map-prov-summary-label {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.map-prov-summary-atoms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+}
+.map-prov-atom {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--color-text);
+}
+.map-prov-summary-note {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* <=720px 零横滑堆叠卡 */
+.map-prov-tables { min-width: 0; }
+.map-prov-stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: var(--space-2);
+}
+.map-prov-stack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: var(--fs-xs);
+}
+.map-prov-stack-head { gap: 6px 8px; align-items: center; }
+.map-prov-stack-title {
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.map-prov-stack-desc {
+  margin: 0;
+  color: var(--color-text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.map-prov-stack-kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+}
+.map-prov-stack-kv > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.map-prov-stack-kv dt { color: var(--color-muted); font-size: var(--fs-xs); }
+.map-prov-stack-kv dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* Layer 2：按图懒加载录像溯源清单抽屉 */
+.map-manifest-drawer {
+  padding: 4px 12px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.map-manifest-summary {
+  display: list-item;
+  list-style-position: inside;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.map-manifest-summary-text { display: inline; }
+.map-manifest-body {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+  min-width: 0;
+}
+.map-manifest-status,
+.map-manifest-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+.map-manifest-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+  font-size: var(--fs-xs);
+}
+.map-manifest-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-bad);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-manifest-meta { gap: 6px 10px; }
+.map-manifest-meta .note { margin: 0; font-size: var(--fs-xs); }
+.map-manifest-date,
+.map-manifest-band {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+.map-manifest-sha {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+.map-manifest-metrics {
+  display: inline;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.map-manifest-card-sub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  color: var(--color-muted);
+}
+.map-manifest-card-metrics { color: var(--color-text-2); line-height: 1.5; }
+
+/* 覆写 base.css 全局 nav { display: flex; padding: 10px; } 防 360px 分页条折行溢出 */
+nav.map-manifest-pager {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin-top: var(--space-2);
+}
+.map-manifest-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-manifest-page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.map-manifest-page-info {
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+/* 容器查询断点置于文件末尾（Issue 1995） */
+@container map-wb (min-width: 720px) {
+  .map-prov-summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

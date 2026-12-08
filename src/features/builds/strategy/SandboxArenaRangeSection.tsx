@@ -4,6 +4,7 @@
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import { formatMapTiles1 } from '../../../domain/mapMetricFormat';
 import type { MapEnemyGoldPosition } from '../../../domain/mapModelTypes';
 import {
   GOLDPOS_OPTIONS,
@@ -54,7 +55,7 @@ export function SandboxArenaRangeSection({
   onSelectGoldpos,
   onToggleRangeTech,
 }: SandboxArenaRangeSectionProps) {
-  const { normalizedOverlay, overlayBuildingOptions, activeOverlayRange, rangeTargets, backGoldRef, tier } = strategy;
+  const { calibration, backGoldDistribution, normalizedOverlay, overlayBuildingOptions, activeOverlayRange, rangeTargets, backGoldRef, tier } = strategy;
   const tierLabel = BUILD_MAP_TIER_LABELS[tier];
   const activeBuildingName = core.buildingById[normalizedOverlay.buildingId]?.zh ?? `建筑 ${normalizedOverlay.buildingId}`;
 
@@ -224,16 +225,43 @@ export function SandboxArenaRangeSection({
                     </div>
                   )}
 
-                  {row.isEnemyMainGold && (goldpos === 'unknown' || goldpos === 'back') && backGoldRef?.sample && (
+                  {row.isEnemyMainGold && (goldpos === 'unknown' || goldpos === 'back') && (backGoldDistribution || backGoldRef?.sample) && (
                     <p className="sbx-arena-backgold-note" data-testid="arena-backgold-sample">
                       <Icon name="info" className="ic sbx-ms-mini-ic" />
-                      <span>
-                        {goldpos === 'back' ? '已侦察背金，行军与石料账照常可用。' : '未侦察不默认前金。'}
-                        对照样本（{backGoldRef.sample.version} 对局 <span className="num nw">{backGoldRef.sample.matchId}</span>{' '}
-                        {backGoldRef.sample.playerLabelZh}）：最近侧墙隔墙{' '}
-                        <strong className="num nw">{fmtTiles(backGoldRef.sample.nearestSideWallAcrossTiles)} 格</strong>、朝敌前门墙段隔墙{' '}
-                        <strong className="num nw">{fmtTiles(backGoldRef.sample.enemyFacingGateWallAcrossTiles)} 格</strong>。
-                      </span>
+                      {backGoldDistribution ? (
+                        <span>
+                          {goldpos === 'back' ? '已侦察背金，行军与石料账照常可用。' : '未侦察不默认前金。'}
+                          <span className="num nw">{backGoldDistribution.sampleMatchCount} 局</span>{' '}
+                          <span className="nw">DE {backGoldDistribution.dataBuild}</span> 非前向主金实测分位：最近石墙外缘中位{' '}
+                          <strong className="num nw">{formatMapTiles1(backGoldDistribution.nearestWallExt.p50)} 格</strong>（
+                          <span className="num nw">
+                            P10–P90 {formatMapTiles1(backGoldDistribution.nearestWallExt.p10)}–{formatMapTiles1(backGoldDistribution.nearestWallExt.p90)} 格
+                          </span>
+                          ）
+                          {backGoldDistribution.enemyGateWallExt && (
+                            <>
+                              、朝敌前门墙段外缘中位{' '}
+                              <strong className="num nw">{formatMapTiles1(backGoldDistribution.enemyGateWallExt.p50)} 格</strong>（
+                              <span className="num nw">
+                                P10–P90 {formatMapTiles1(backGoldDistribution.enemyGateWallExt.p10)}–
+                                {formatMapTiles1(backGoldDistribution.enemyGateWallExt.p90)} 格
+                              </span>
+                              ）
+                            </>
+                          )}
+                          。
+                        </span>
+                      ) : (
+                        backGoldRef?.sample && (
+                          <span>
+                            {goldpos === 'back' ? '已侦察背金，行军与石料账照常可用。' : '未侦察不默认前金。'}
+                            对照样本（{backGoldRef.sample.version} 对局 <span className="num nw">{backGoldRef.sample.matchId}</span>{' '}
+                            {backGoldRef.sample.playerLabelZh}）：最近侧墙隔墙{' '}
+                            <strong className="num nw">{fmtTiles(backGoldRef.sample.nearestSideWallAcrossTiles)} 格</strong>、朝敌前门墙段隔墙{' '}
+                            <strong className="num nw">{fmtTiles(backGoldRef.sample.enemyFacingGateWallAcrossTiles)} 格</strong>。
+                          </span>
+                        )
+                      )}
                     </p>
                   )}
                 </div>
@@ -250,7 +278,15 @@ export function SandboxArenaRangeSection({
             <h3 id="sbx-arena-scout-h">侦察摸墙窗口（{scoutName}）</h3>
             <span className="sbx-ms-muted num nw">{fmt(scoutSpeed, 2)} 格/秒</span>
           </div>
-          <span className="sbx-ms-pill is-neutral nw">直线下界</span>
+          <span className="sbx-ms-pill is-neutral nw">
+            {calibration.state === 'calibrated' ? (
+              <>
+                直线下界 · <span className="num nw">{calibration.sampleMatchCount} 局</span>排位分位
+              </>
+            ) : (
+              '直线下界'
+            )}
+          </span>
         </header>
 
         <div className="sbx-arena-scout-grid">
@@ -284,7 +320,16 @@ export function SandboxArenaRangeSection({
         </div>
 
         <footer className="sbx-ms-block-foot">
-          <p className="sbx-ms-muted">直线下界理论最快参考（不含绕行）；实战可走耗时待客户端多种子校准。</p>
+          <p className="sbx-ms-muted">
+            {calibration.state === 'calibrated' ? (
+              <>
+                直线下界理论最快参考（<span className="num nw">{calibration.sampleMatchCount} 局</span>{' '}
+                <span className="nw">DE {calibration.dataBuild}</span> 排位分位，不含障碍绕行；含绕门可通行实测步距见竞技场物理模型页）。
+              </>
+            ) : (
+              '直线下界理论最快参考（不含绕行）；实战可走耗时待客户端多种子校准。'
+            )}
+          </p>
           <Link className="sbx-ms-btn nw" to={`/unit/${scoutId}`} data-testid="arena-scout-wiki-link">
             <Icon name="book-open" />
             <span>查看初始侦察百科</span>

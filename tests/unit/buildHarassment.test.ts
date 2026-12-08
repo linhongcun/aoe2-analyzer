@@ -220,7 +220,9 @@ describe('骚扰模拟：守恒、算例 ①②③、重叠免疫与转次金状
     const arena = getMapPhysicalModel('arena')!, arabia = getMapPhysicalModel('arabia')!;
     const aTyp = extractMapGoldRelocateDefaults(arena, 'typical')!;
     const arTyp = extractMapGoldRelocateDefaults(arabia, 'typical')!;
-    expect([aTyp.secondaryGoldToTcTiles, aTyp.thirdGoldToTcTiles, aTyp.thirdGoldIsOutsideWall]).toEqual([12.5, 26.5, true]);
+    const expectedArenaSecGold =
+      arena.distances.secondaryGoldFromTcTiles?.status === 'known' ? arena.distances.secondaryGoldFromTcTiles.range.typical : undefined;
+    expect([aTyp.secondaryGoldToTcTiles, aTyp.thirdGoldToTcTiles, aTyp.thirdGoldIsOutsideWall]).toEqual([expectedArenaSecGold, 26.5, true]);
     expect([arTyp.secondaryGoldToTcTiles, arTyp.relocateWalkTiles, arTyp.secondaryGoldOutsideInsideCap]).toEqual([18.99, 29.37, true]);
     expect(arTyp.secondaryGoldToTcTiles).toBe(extractMapGoldRelocateDistances(arabia, 'typical')!.secondaryGoldFromTcTiles);
     const arenaSd = resolveSiteDistances(4, extractMapSiteDistances(arena, 'typical'));

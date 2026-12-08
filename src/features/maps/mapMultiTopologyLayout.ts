@@ -1,4 +1,5 @@
-/** 多人数（2v2 / 3v3 / 4v4）2D 比例环列拓扑图纯几何与碰撞避让引擎（Issue 1952）。 */
+/** 多人数（2v2 / 3v3 / 4v4）2D 比例环列拓扑图纯几何与碰撞避让引擎（Issue 1952 / Issue 1995）。 */
+import { formatMapTiles1, resolveDualDistance } from '../../domain/mapMetricFormat';
 import type { DistanceTier, MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialRouteId, RingTopologySlot } from '../../domain/mapModelTypes';
 import { generateRingTopologySlots, getSpatialRoute } from '../../domain/mapSpatial';
 import {
@@ -70,6 +71,7 @@ const ROUTE_SHORT_LABELS: Partial<Record<MapSpatialRouteId, string | ((size: Map
   flank_to_ally_pocket_wall: '友·内',
   pocket_to_ally_same_flank_wall: (s) => (s === '3v3' ? '友·近' : '友·同'),
   pocket_to_ally_opposite_flank_wall: (s) => (s === '3v3' ? '友·远' : '友·异'),
+  pocket_to_ally_pocket_wall: '友·内',
   pocket_to_direct_enemy_pocket_wall: '敌·内',
   pocket_to_same_enemy_flank_wall: '敌·同',
   pocket_to_opposite_enemy_flank_wall: '敌·异',
@@ -94,11 +96,6 @@ function buildRelicPoints(count: number): TopoPoint[] {
     }),
   ];
 }
-
-const formatBadgeTiles = (tiles: number): string => {
-  const rounded = Math.round(tiles * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-};
 
 export function computeMultiTopologyLayout(input: MultiTopologyLayoutInput): MultiTopologyLayout {
   const { model, role, activeRouteId, seed } = input;
@@ -180,9 +177,10 @@ export function computeMultiTopologyLayout(input: MultiTopologyLayoutInput): Mul
 
   const rawLabels: TopoLabelBox[] = [];
   const activeRoute = getSpatialRoute(model, activeRouteId, ring.selfRole);
-  if (routeLine && activeRoute?.metric.status === 'known') {
-    const val = activeRoute.metric.range[seed];
-    const badgeText = activeIsRelic ? `近 ${formatBadgeTiles(val)} 格` : `${formatBadgeTiles(val)} 格`;
+  const activeDual = activeRoute ? resolveDualDistance(activeRoute.metric) : null;
+  if (routeLine && activeDual?.known && activeDual.primaryRange) {
+    const val = activeDual.primaryRange[seed];
+    const badgeText = activeIsRelic ? `近 ${formatMapTiles1(val)} 格` : `${formatMapTiles1(val)} 格`;
     rawLabels.push(
       makeTopoLabel('route-badge', badgeText, (routeLine.from.x + routeLine.to.x) / 2, (routeLine.from.y + routeLine.to.y) / 2, 1, activeIsRelic ? 'accent' : activeIsAlly ? 'link' : 'accent', {
         padX: 12,

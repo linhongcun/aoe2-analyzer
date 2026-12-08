@@ -91,7 +91,6 @@ function makeOpenArabia1v1Model(): MapPhysicalModel {
       },
     },
     distances: {
-      ...base.distances,
       mainGoldToWallTiles: unkDist('开放图无预置石墙。'),
       mainStoneToWallTiles: unkDist('开放图无预置石墙。'),
       tcToFrontWallTiles: unkDist('开放图无预置石墙。'),
@@ -103,11 +102,20 @@ function makeOpenArabia1v1Model(): MapPhysicalModel {
       ownGateToRelicNearestTiles: unkDist('开放图未采样。'),
       ownGateToRelicMedianTiles: unkDist('开放图未采样。'),
       ownGateToRelicFarthestTiles: unkDist('开放图未采样。'),
+      siteGoldFromTcTiles: unkDist('开放图测试占位。'),
+      siteStoneFromTcTiles: unkDist('开放图测试占位。'),
+      siteWoodFromTcTiles: unkDist('开放图测试占位。'),
+      siteBerriesFromTcTiles: unkDist('开放图测试占位。'),
+      siteBoarFromTcTiles: unkDist('开放图测试占位。'),
     },
   };
+  delete openModel.roleSiteDistances;
   delete openModel.spatialRoutes;
   delete openModel.goldPositionSamples;
   delete openModel.backGoldReference;
+  delete openModel.goldExposureStats;
+  delete openModel.elevationProfile;
+  delete openModel.enclosureProfile;
   return openModel;
 }
 
@@ -188,46 +196,117 @@ describe('Issue 1951 AC1：Schema v2、四规模排位强约束与全量 fail-cl
     expect(() => parseMapModelsData(invRoute)).toThrow(/min <= typical <= max/);
 
     // 7. 非正样本值拒绝
-    const nonPosSample = clone() as { maps: { distances: { ownGateToEnemyGateTiles: { samples: { directions: { tiles: number }[] } } } }[] };
-    nonPosSample.maps[0]!.distances.ownGateToEnemyGateTiles.samples.directions[0]!.tiles = 0;
+    const nonPosSample = clone() as { maps: { distances: { ownGateToEnemyGateTiles: { samples: { directions: { labelZh: string; tiles: number }[] } } } }[] };
+    nonPosSample.maps[0]!.distances.ownGateToEnemyGateTiles.samples.directions = [{ labelZh: 'P1 至 P2', tiles: 0 }];
     expect(() => parseMapModelsData(nonPosSample)).toThrow(/数据.*校验/);
 
-    // 8. ownTcToEnemyWallTiles 求和失配
-    const badSum = clone() as { maps: { matchSize: string; distances: { ownTcToEnemyWallTiles: { range: { typical: number } } } }[] };
-    badSum.maps.find((m) => m.matchSize === '4v4')!.distances.ownTcToEnemyWallTiles.range.typical = 40;
+    // 8. ownTcToEnemyWallTiles 无独立样本时合成求和失配
+    const badSum = clone() as {
+      maps: { matchSize: string; distances: { ownTcToEnemyWallTiles: { range: { typical: number }; samples?: unknown; provenance: { kind: string; assumptions?: string[] } } } }[];
+    };
+    const m4Sum = badSum.maps.find((m) => m.matchSize === '4v4')!.distances.ownTcToEnemyWallTiles;
+    delete m4Sum.samples;
+    m4Sum.provenance.kind = 'modeled_estimate';
+    m4Sum.provenance.assumptions = ['合成两段直加回归夹具'];
+    m4Sum.range.typical = 40;
     expect(() => parseMapModelsData(badSum)).toThrow(/ownTcToEnemyWallTiles/);
 
-    // 9. backGoldReference 隔墙距失配
-    const badBg = clone() as { maps: { matchSize: string; backGoldReference: { sample: { nearestSideWallAcrossTiles: number } } }[] };
-    badBg.maps.find((m) => m.matchSize === '3v3')!.backGoldReference.sample.nearestSideWallAcrossTiles = 12;
+    // 9. backGoldReference 隔墙距失配（独立夹具保持校验器覆盖）
+    const badBg = clone() as { maps: Record<string, unknown>[] };
+    badBg.maps[2]!.backGoldReference = {
+      status: 'unknown',
+      range: null,
+      unit: 'tiles',
+      reason: '夹具测试',
+      wallThicknessTiles: 1,
+      sample: {
+        version: 'DE Update 188329',
+        matchId: '525588965',
+        playerLabelZh: 'P5',
+        nearestSideWallTiles: 8.06,
+        enemyFacingGateWallTiles: 31.3,
+        nearestSideWallAcrossTiles: 12,
+        enemyFacingGateWallAcrossTiles: 32.3,
+        noteZh: '夹具测试',
+      },
+      provenance: { kind: 'unknown', version: 'DE Update 188329', sourceRef: 'fixture', unit: 'tiles', conditions: '夹具', summary: '夹具' },
+    };
     expect(() => parseMapModelsData(badBg)).toThrow(/backGoldReference/);
 
-    // 10. goldPositionSamples 符号冲突与隔墙距失配
-    const badGoldSign = clone() as {
-      maps: { matchSize: string; goldPositionSamples?: { samples: { classification: string; axialProjectionTiles: number }[] } }[];
-    };
-    badGoldSign.maps.find((m) => m.matchSize === '2v2')!.goldPositionSamples!.samples[0]!.classification = 'forward';
+    // 10. goldPositionSamples 符号冲突与隔墙距失配（独立夹具保持校验器覆盖）
+    const makeClosedGoldFixture = (classification: string, across: number) => ({
+      status: 'unknown',
+      unit: 'tiles',
+      wallThicknessTiles: 1,
+      version: 'DE Update 188329',
+      matchId: '525588965',
+      sampleMatchCount: 1,
+      isMultiSeedCalibrated: false,
+      reason: '夹具测试',
+      axisNoteZh: '夹具轴向说明',
+      samples: [
+        {
+          slot: 'P1',
+          role: 'flank',
+          referenceOpponentSlot: 'P2',
+          centroid: { x: 40, y: 40 },
+          axialProjectionTiles: -5.2,
+          classification,
+          nearestOwnWallOrGateTiles: 10,
+          enemyFacingGateWallTiles: 25,
+          nearestOwnWallOrGateAcrossTiles: 11,
+          enemyFacingGateWallAcrossTiles: across,
+        },
+      ],
+      provenance: { kind: 'unknown', version: 'DE Update 188329', sourceRef: 'fixture', unit: 'tiles', conditions: '夹具', summary: '夹具' },
+    });
+    const badGoldSign = clone() as { maps: Record<string, unknown>[] };
+    badGoldSign.maps[1]!.goldPositionSamples = makeClosedGoldFixture('forward', 26);
     expect(() => parseMapModelsData(badGoldSign)).toThrow(/符号冲突/);
 
-    const badGoldAcross = clone() as {
-      maps: { matchSize: string; goldPositionSamples?: { samples: { enemyFacingGateWallAcrossTiles: number }[] } }[];
-    };
-    badGoldAcross.maps.find((m) => m.matchSize === '4v4')!.goldPositionSamples!.samples[1]!.enemyFacingGateWallAcrossTiles = 99;
+    const badGoldAcross = clone() as { maps: Record<string, unknown>[] };
+    badGoldAcross.maps[3]!.goldPositionSamples = makeClosedGoldFixture('back', 99);
     expect(() => parseMapModelsData(badGoldAcross)).toThrow(/隔墙距离/);
 
     // 11. modeled_estimate 缺 assumptions（构建期 Schema 拒收）
-    const noAssump = clone() as { maps: { matchSize: string; spatialRoutes: { metric: { provenance: Record<string, unknown> } }[] }[] };
-    delete noAssump.maps.find((m) => m.matchSize === '2v2')!.spatialRoutes[0]!.metric.provenance.assumptions;
+    const noAssump = clone() as { maps: { distances: { forwardWorkshopToEnemyWallTiles: { provenance: Record<string, unknown> } } }[] };
+    delete noAssump.maps[0]!.distances.forwardWorkshopToEnemyWallTiles.provenance.assumptions;
     expect(validateDocument('data/game/mapModels.json', noAssump).valid).toBe(false);
 
-    // 12. 团战路线 typical 偏离样本中位数
-    const tamperedMedian = clone() as { maps: { matchSize: string; spatialRoutes: { metric: { range: { typical: number } } }[] }[] };
-    tamperedMedian.maps.find((m) => m.matchSize === '4v4')!.spatialRoutes[0]!.metric.range.typical = 20;
+    // 12. 团战未校准单局路线 typical 偏离样本中位数（独立夹具保持 Tier A 守卫）
+    const tamperedMedian = clone() as {
+      maps: { matchSize: string; spatialRoutes: { metric: Record<string, unknown> }[] }[];
+    };
+    const r4Metric = tamperedMedian.maps.find((m) => m.matchSize === '4v4')!.spatialRoutes[0]!.metric;
+    r4Metric.provenance = {
+      kind: 'modeled_estimate',
+      version: 'DE Update 188329',
+      sourceRef: 'fixture',
+      unit: 'tiles',
+      conditions: '单局夹具',
+      summary: '单局夹具',
+      assumptions: ['单局夹具'],
+    };
+    r4Metric.range = { min: 20, typical: 21, max: 30 };
+    r4Metric.samples = {
+      version: 'DE Update 188329',
+      matchIds: ['525588965'],
+      sampleMatchCount: 1,
+      isMultiSeedCalibrated: false,
+      measurementNoteZh: '单局夹具',
+      directions: [
+        { matchId: '525588965', fromSlot: 'P1', toSlot: 'P2', labelZh: 'P1 至 P2', tiles: 20 },
+        { matchId: '525588965', fromSlot: 'P2', toSlot: 'P1', labelZh: 'P2 至 P1', tiles: 30 },
+      ],
+    };
+    delete r4Metric.walkableCompanion;
     expect(() => parseMapModelsData(tamperedMedian)).toThrow(/样本确定性推导值/);
 
     // 13. 未满 30 局标多种子校准
-    const earlyCal = clone() as { maps: { matchSize: string; spatialRoutes: { metric: { samples: { isMultiSeedCalibrated: boolean } } }[] }[] };
-    earlyCal.maps.find((m) => m.matchSize === '3v3')!.spatialRoutes[0]!.metric.samples.isMultiSeedCalibrated = true;
+    const earlyCal = clone() as { maps: { matchSize: string; spatialRoutes: { metric: { samples: { sampleMatchCount: number; isMultiSeedCalibrated: boolean } } }[] }[] };
+    const r3Samples = earlyCal.maps.find((m) => m.matchSize === '3v3')!.spatialRoutes[0]!.metric.samples;
+    r3Samples.sampleMatchCount = 29;
+    r3Samples.isMultiSeedCalibrated = true;
     expect(() => parseMapModelsData(earlyCal)).toThrow(/30/);
 
     // 14. publicText 泄露 SHA / 内部路径（构建期 Schema 拒收）
@@ -275,29 +354,21 @@ describe('Issue 1951 AC2：复合键查表语义与 1v1 全链路绝对隔离', 
     expect(MODELED_BUILD_MAPS[0]!.matchSize).toBe('1v1');
     expect(MAP_MODEL_BY_ID['arena']!.matchSize).toBe('1v1');
 
-    // 1v1 既有校准数值零漂移
-    expect(arena1v1!.distances.ownGateToEnemyGateTiles.status === 'known' && arena1v1!.distances.ownGateToEnemyGateTiles.range).toEqual({
-      min: 34,
-      typical: 38,
-      max: 42,
-    });
-    expect(arena1v1!.distances.ownGateToEnemyGateOnlyTiles.status === 'known' && arena1v1!.distances.ownGateToEnemyGateOnlyTiles.range).toEqual({
-      min: 34,
-      typical: 40,
-      max: 45,
-    });
-    expect(arena1v1!.distances.ownGateToRelicFarthestTiles.status === 'known' && arena1v1!.distances.ownGateToRelicFarthestTiles.range).toEqual({
-      min: 39,
-      typical: 49,
-      max: 62,
-    });
-    expect(arena1v1!.backGoldReference?.sample.nearestSideWallTiles).toBe(17.46);
-    expect(arena1v1!.backGoldReference?.sample.enemyFacingGateWallTiles).toBe(27);
+    // 1v1 升级为 ≥30 局官方排位实测分位 + 可通行伴随，旧单局字段清空
+    const g2w = arena1v1!.distances.ownGateToEnemyGateTiles;
+    expect(g2w.status === 'known' && g2w.samples?.isMultiSeedCalibrated).toBe(true);
+    expect(g2w.status === 'known' && (g2w.samples?.sampleMatchCount ?? 0)).toBeGreaterThanOrEqual(30);
+    expect(g2w.status === 'known' && g2w.walkableCompanion?.algorithm).toBe('weighted_8dir_no_squeeze');
+    expect(arena1v1!.backGoldReference).toBeUndefined();
+    expect(arena1v1!.goldPositionSamples).toBeUndefined();
+    expect(arena1v1!.enclosureProfile?.isMultiSeedCalibrated).toBe(true);
+    expect(arena1v1!.enclosureProfile?.relicSplit1v1).toBeDefined();
   });
 });
 
-describe('Issue 1951 AC3：18 出生位实证反算验等、资源守恒与未测项零编造', () => {
-  it('全部 44 条团战路段 range 严格等于样本确定性推导，且强标单局未多种子校准口径', () => {
+describe('Issue 1951 / Issue 1995 AC3：46 条团战路段 30+ 局校准、资源守恒与未测项零编造', () => {
+  it('全部 46 条团战路段（含 4v4 双内家互援）均达 ≥30 局多种子校准、严格对齐分位并配可通行伴随', () => {
+    expect(computeReplayMetricRange([13.6, 20, 22.2])).toEqual(independentMedianRange([13.6, 20, 22.2]));
     let teamRouteCount = 0;
     for (const size of ['2v2', '3v3', '4v4'] as const) {
       const model = getMapPhysicalModel('arena', size)!;
@@ -307,83 +378,54 @@ describe('Issue 1951 AC3：18 出生位实证反算验等、资源守恒与未�
         expect(route.metric.status).toBe('known');
         if (route.metric.status !== 'known') continue;
         expect(route.metric.measurementBasis).toBe('straight_line_lower_bound');
-        expect(route.metric.provenance.kind).toBe('modeled_estimate');
-        expect(route.metric.samples?.sampleMatchCount).toBe(1);
-        expect(route.metric.samples?.isMultiSeedCalibrated).toBe(false);
-        const tiles = route.metric.samples!.directions.map((d) => d.tiles);
-        expect(route.metric.range).toEqual(computeReplayMetricRange(tiles));
-        expect(route.metric.range).toEqual(independentMedianRange(tiles));
+        expect(route.metric.provenance.kind).toBe('seed_measured');
+        expect(route.metric.samples?.manifestMapId).toBe('arena');
+        expect(route.metric.samples?.isMultiSeedCalibrated).toBe(true);
+        expect(route.metric.samples?.sampleMatchCount ?? 0).toBeGreaterThanOrEqual(30);
+        const q = route.metric.samples!.quantiles!;
+        expect(route.metric.range).toEqual({ min: q.p10, typical: q.p50, max: q.p90 });
+        expect(route.metric.walkableCompanion?.algorithm).toBe('weighted_8dir_no_squeeze');
+        expect(route.metric.walkableCompanion?.range.typical ?? 0).toBeGreaterThanOrEqual(route.metric.range.typical);
+        expect(route.metric.walkableCompanion?.detourRatio?.min ?? 0).toBeGreaterThanOrEqual(1);
       }
     }
-    expect(teamRouteCount).toBe(44);
+    expect(teamRouteCount).toBe(46);
   });
 
-  it('锁定关键边/内区分例、全 18 出生位前背金样本、四档墙内资源守恒与团战未知字段', () => {
+  it('锁定 4v4 双内家互援路线、四档 Profile 块、3v3/4v4 角色分层采集距、墙内资源守恒与团战诚实未知边界', () => {
+    const m1 = getMapPhysicalModel('arena', '1v1')!;
     const m2 = getMapPhysicalModel('arena', '2v2')!;
     const m3 = getMapPhysicalModel('arena', '3v3')!;
     const m4 = getMapPhysicalModel('arena', '4v4')!;
 
-    // 4v4 边家 P2→P1：墙/门 13.60 vs 纯门 22.20
-    const r4FlankWall = getSpatialRoute(m4, 'flank_to_direct_enemy_wall', 'flank')!;
-    const r4FlankGate = getSpatialRoute(m4, 'flank_to_direct_enemy_gate', 'flank')!;
-    expect(r4FlankWall.metric.status === 'known' && r4FlankWall.metric.samples!.directions.find((d) => d.fromSlot === 'P2' && d.toSlot === 'P1')?.tiles).toBe(
-      13.6,
-    );
-    expect(r4FlankGate.metric.status === 'known' && r4FlankGate.metric.samples!.directions.find((d) => d.fromSlot === 'P2' && d.toSlot === 'P1')?.tiles).toBe(
-      22.2,
-    );
+    // 4v4 新增双内家互援路线（墙/门 + 城门）且 3v3 不含
+    expect(getSpatialRoute(m4, 'pocket_to_ally_pocket_wall', 'pocket')?.metric.status).toBe('known');
+    expect(getSpatialRoute(m4, 'pocket_to_ally_pocket_gate', 'pocket')?.metric.status).toBe('known');
+    expect(getSpatialRoute(m3, 'pocket_to_ally_pocket_wall', 'pocket')).toBeUndefined();
 
-    // 4v4 内家 P3→同侧 P1 (23.00 / 23.77) vs 异侧 P7 (64.47 / 67.12)
+    // 4v4 内家至同侧己边典型距离显著短于至异侧己边
     const r4SameW = getSpatialRoute(m4, 'pocket_to_ally_same_flank_wall', 'pocket')!;
-    const r4SameG = getSpatialRoute(m4, 'pocket_to_ally_same_flank_gate', 'pocket')!;
     const r4OppW = getSpatialRoute(m4, 'pocket_to_ally_opposite_flank_wall', 'pocket')!;
-    const r4OppG = getSpatialRoute(m4, 'pocket_to_ally_opposite_flank_gate', 'pocket')!;
-    expect(r4SameW.metric.status === 'known' && r4SameW.metric.samples!.directions.find((d) => d.fromSlot === 'P3' && d.toSlot === 'P1')?.tiles).toBe(23);
-    expect(r4SameG.metric.status === 'known' && r4SameG.metric.samples!.directions.find((d) => d.fromSlot === 'P3' && d.toSlot === 'P1')?.tiles).toBe(23.77);
-    expect(r4OppW.metric.status === 'known' && r4OppW.metric.samples!.directions.find((d) => d.fromSlot === 'P3' && d.toSlot === 'P7')?.tiles).toBe(64.47);
-    expect(r4OppG.metric.status === 'known' && r4OppG.metric.samples!.directions.find((d) => d.fromSlot === 'P3' && d.toSlot === 'P7')?.tiles).toBe(67.12);
+    expect(r4SameW.metric.status === 'known' && r4OppW.metric.status === 'known' && r4SameW.metric.range.typical < r4OppW.metric.range.typical).toBe(true);
 
-    // 3v3 独内 P1/P2 同侧与异侧可追溯
-    const r3SameW = getSpatialRoute(m3, 'pocket_to_ally_same_flank_wall', 'pocket')!;
-    const r3SameG = getSpatialRoute(m3, 'pocket_to_ally_same_flank_gate', 'pocket')!;
-    const r3OppW = getSpatialRoute(m3, 'pocket_to_ally_opposite_flank_wall', 'pocket')!;
-    const r3OppG = getSpatialRoute(m3, 'pocket_to_ally_opposite_flank_gate', 'pocket')!;
-    expect(r3SameW.metric.status === 'known' && r3SameW.metric.samples!.directions.map((d) => [d.fromSlot, d.toSlot, d.tiles])).toEqual([
-      ['P1', 'P3', 24.04],
-      ['P2', 'P4', 31],
-    ]);
-    expect(r3SameG.metric.status === 'known' && r3SameG.metric.samples!.directions.map((d) => [d.fromSlot, d.toSlot, d.tiles])).toEqual([
-      ['P1', 'P3', 26.42],
-      ['P2', 'P4', 31.26],
-    ]);
-    expect(r3OppW.metric.status === 'known' && r3OppW.metric.samples!.directions.map((d) => [d.fromSlot, d.toSlot, d.tiles])).toEqual([
-      ['P1', 'P5', 32],
-      ['P2', 'P6', 34.48],
-    ]);
-    expect(r3OppG.metric.status === 'known' && r3OppG.metric.samples!.directions.map((d) => [d.fromSlot, d.toSlot, d.tiles])).toEqual([
-      ['P1', 'P5', 32.98],
-      ['P2', 'P6', 36.67],
-    ]);
-
-    // 18 个出生位主金前背样本 + 3 档背金参照均为 unknown
-    const totalGoldSamples = m2.goldPositionSamples!.samples.length + m3.goldPositionSamples!.samples.length + m4.goldPositionSamples!.samples.length;
-    expect(totalGoldSamples).toBe(18);
-    expect(m2.goldPositionSamples!.status).toBe('unknown');
-    expect(m3.goldPositionSamples!.status).toBe('unknown');
-    expect(m4.goldPositionSamples!.status).toBe('unknown');
-    expect(m3.goldPositionSamples!.samples.find((s) => s.slot === 'P5')).toMatchObject({
-      classification: 'back',
-      nearestOwnWallOrGateTiles: 8.06,
-      enemyFacingGateWallTiles: 31.3,
-    });
-    expect(m4.goldPositionSamples!.samples.find((s) => s.slot === 'P2')).toMatchObject({
-      classification: 'back',
-      nearestOwnWallOrGateTiles: 14.42,
-      enemyFacingGateWallTiles: 35.61,
-    });
-    expect(m2.backGoldReference).toMatchObject({ status: 'unknown', sample: { nearestSideWallTiles: 10, enemyFacingGateWallTiles: 28 } });
-    expect(m3.backGoldReference).toMatchObject({ status: 'unknown', sample: { nearestSideWallTiles: 8.06, enemyFacingGateWallTiles: 31.3 } });
-    expect(m4.backGoldReference).toMatchObject({ status: 'unknown', sample: { nearestSideWallTiles: 14.42, enemyFacingGateWallTiles: 35.61 } });
+    // 全 4 档完成三大 Profile 块校准并移除旧单局字段
+    for (const model of [m1, m2, m3, m4]) {
+      expect(model.backGoldReference).toBeUndefined();
+      expect(model.goldPositionSamples).toBeUndefined();
+      expect(model.goldExposureStats?.isMultiSeedCalibrated).toBe(true);
+      expect(model.goldExposureStats?.provenance.kind).toBe('seed_measured');
+      expect(model.elevationProfile?.isMultiSeedCalibrated).toBe(true);
+      expect(model.elevationProfile?.provenance.kind).toBe('seed_measured');
+      expect(model.enclosureProfile?.isMultiSeedCalibrated).toBe(true);
+      expect(model.enclosureProfile?.provenance.kind).toBe('seed_measured');
+    }
+    for (const model of [m3, m4]) {
+      expect(model.roleSiteDistances?.flank?.siteWoodFromTcTiles?.status).toBe('known');
+      expect(model.roleSiteDistances?.pocket?.siteGoldFromTcTiles?.status).toBe('known');
+      expect(model.goldExposureStats?.roleBreakdown?.pocket?.awayFromCenterBackRatio).toBeDefined();
+      expect(model.enclosureProfile?.roleBreakdown?.flank).toBeDefined();
+      expect(model.enclosureProfile?.roleBreakdown?.pocket).toBeDefined();
+    }
 
     // 竞技场四档单家墙内资源完全守恒
     for (const model of getMapModelsForMap('arena')) {
@@ -395,13 +437,14 @@ describe('Issue 1951 AC3：18 出生位实证反算验等、资源守恒与未�
       expect(cowSum.herdPreset).toMatchObject({ count: 7, grossFood: 1050, netFoodTypical: 945 });
     }
 
-    // 团战全部未实测项严格为 unknown
+    // 团战全量基础距离已实测升级，未实测项继续诚实保持 unknown
     for (const model of [m2, m3, m4]) {
-      expect(model.distances.ownGateToRelicMedianTiles.status).toBe('unknown');
+      expect(model.distances.ownGateToRelicMedianTiles.status).toBe('known');
+      expect(model.distances.siteWoodFromTcTiles.status).toBe('known');
+      expect(model.distances.siteBerriesFromTcTiles.status).toBe('known');
+      expect(model.distances.siteBoarFromTcTiles.status).toBe('known');
+      expect(model.distances.siteDeerFromTcTiles?.status).toBe('known');
       expect(model.distances.forwardWorkshopToEnemyWallTiles.status).toBe('unknown');
-      expect(model.distances.siteWoodFromTcTiles.status).toBe('unknown');
-      expect(model.distances.siteBerriesFromTcTiles.status).toBe('unknown');
-      expect(model.distances.siteBoarFromTcTiles.status).toBe('unknown');
       expect(model.topology.backForestCutDepthTiles.status).toBe('unknown');
       expect(model.topology.wallForestClosureRatio.status).toBe('unknown');
       expect(model.topology.gatePlacement.status).toBe('unknown');

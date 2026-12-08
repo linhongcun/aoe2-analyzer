@@ -2,7 +2,7 @@
 import { getMapPhysicalModel } from '../../data/mapModels';
 import { DEFAULT_MAP_HERD_PRESET_ID, hasMapHerdChoice, isMapHerdPresetId } from '../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId, MapMatchSize } from '../../domain/mapModelTypes';
-import { defaultRoleForMatchSize, isMapMatchSize, isMapPlayerRole, normalizeRoleForMatchSize } from '../../domain/mapSpatial';
+import { defaultRoleForMatchSize, defaultRoleForModel, isMapMatchSize, isMapPlayerRole, normalizeRoleForMatchSize, normalizeRoleForModel } from '../../domain/mapSpatial';
 import { parseEnumParam, setIfNotDefault } from '../../shared/utils/queryCodec';
 import { defaultPrimaryRouteFor, normalizePrimaryRouteId } from './mapSpatialUi';
 import type { MapAnalysisState } from './mapWorkbenchContract';
@@ -50,16 +50,20 @@ export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseM
     }
   }
 
+  const sizeModel = rawMapId ? getMapPhysicalModel(rawMapId, size) : undefined;
+  const isNomadLayout = (sizeModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   const rawRole = params.get('role');
   const trimmedRole = rawRole?.trim() ?? '';
-  const role = normalizeRoleForMatchSize(size, rawRole).role;
+  const role = sizeModel ? normalizeRoleForModel(sizeModel, rawRole).role : normalizeRoleForMatchSize(size, rawRole).role;
   if (!isOpenMap && !downgradedSize && trimmedRole && isMapPlayerRole(trimmedRole) && role !== trimmedRole) {
     notices.push(
-      size === '1v1'
-        ? '1v1 不区分边家／内家，已自动按 1v1 单人模式展示。'
-        : size === '2v2'
-          ? '2v2 仅含双边家（无内家），已自动切回「边家」。'
-          : `${size} 请按边家或内家视角查看，已自动切回「边家」。`,
+      isNomadLayout
+        ? '游牧地图 3 散民随机分布，无固定边家／内家，已自动按标准视角展示。'
+        : size === '1v1'
+          ? '1v1 不区分边家／内家，已自动按 1v1 单人模式展示。'
+          : size === '2v2'
+            ? '2v2 仅含双边家（无内家），已自动切回「边家」。'
+            : `${size} 请按边家或内家视角查看，已自动切回「边家」。`,
     );
   }
 
@@ -77,12 +81,13 @@ function hasHerdChoiceFor(mapId: string, explicit?: boolean): boolean {
 }
 
 export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisState, options?: SerializeMapAnalysisOptions): URLSearchParams {
-  const model = getMapPhysicalModel(mapId);
+  const model = getMapPhysicalModel(mapId, state.size) ?? getMapPhysicalModel(mapId);
   const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
   const out = new URLSearchParams({ map: mapId });
   if (!isOpenMap) {
     setIfNotDefault(out, 'size', state.size, DEFAULT_MAP_ANALYSIS_SIZE);
-    setIfNotDefault(out, 'role', state.role, defaultRoleForMatchSize(state.size));
+    const defaultRole = model ? defaultRoleForModel(model) : defaultRoleForMatchSize(state.size);
+    setIfNotDefault(out, 'role', state.role, defaultRole);
     if (state.size !== '1v1') {
       const normRoute = normalizePrimaryRouteId(state.size, state.role, state.route);
       if (normRoute !== null && normRoute !== defaultPrimaryRouteFor(state.size, state.role)) out.set('route', normRoute);

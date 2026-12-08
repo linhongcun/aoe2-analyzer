@@ -1,7 +1,15 @@
-/** 沙盘底部科学推演口径与未建模边界披露卡（issue 1953 / issue 1954 / issue 1955 · 零仿真引擎冷载导入）。 */
+/** 沙盘底部科学推演口径与未建模边界披露卡（issue 1953 / issue 1954 / issue 1955 / issue 1995 · 零仿真引擎冷载导入）。 */
+import { getMapPhysicalModel } from '../../data/mapModels';
+import { resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
+import { formatMapTiles1 } from '../../domain/mapMetricFormat';
 import { Icon } from '../../shared/ui/Icon';
 
 export function SandboxScienceFooter() {
+  const arenaModel = getMapPhysicalModel('arena', '1v1');
+  const arenaCal = arenaModel ? resolveMapCalibrationSummary(arenaModel) : null;
+  const arenaSec = arenaModel?.distances.secondaryGoldFromTcTiles;
+  const arenaReloc = arenaModel?.distances.mainGoldToSecondaryGoldTiles;
+  const arenaCalibrated = arenaCal?.state === 'calibrated' && arenaSec?.status === 'known';
   return (
     <section className="sbx-science-footer ds-subcard ds-text2-xs" aria-labelledby="sbx-science-title" data-testid="sandbox-science-footer">
       <div className="sbx-science-head ds-row">
@@ -20,9 +28,34 @@ export function SandboxScienceFooter() {
       <p>
         距离来源层级：阿拉伯半岛 <span className="num nw">1v1</span> 副金（<span className="num nw">17.03–19.42 格</span>）与主金至备用金转场（
         <span className="num nw">20.1–32.14 格</span>）取自录像实测直线下界，三金（<span className="num nw">28 格</span>）取自{' '}
-        <span className="nw">Arabia.rms</span> 脚本请求半径；竞技场 <span className="num nw">1v1</span> 次金（
-        <span className="num nw">12–13 格</span>）与墙外三金（<span className="num nw">26–27 格</span>）取自 <span className="nw">Arena.rms</span>{' '}
-        脚本请求半径（非实走距）；通用标准陆图默认次金回 <span className="nw">TC</span> 为基准主金 <span className="num nw">+5 格</span>
+        <span className="nw">Arabia.rms</span> 脚本请求半径；
+        {arenaCalibrated && arenaCal && arenaSec?.status === 'known' ? (
+          <>
+            竞技场 <span className="num nw">1v1</span> 墙内采集、次金（
+            <span className="num nw">
+              {formatMapTiles1(arenaSec.range.min)}–{formatMapTiles1(arenaSec.range.max)} 格
+            </span>
+            ）
+            {arenaReloc?.status === 'known' && (
+              <>
+                与主金至次金转场（
+                <span className="num nw">
+                  {formatMapTiles1(arenaReloc.range.min)}–{formatMapTiles1(arenaReloc.range.max)} 格
+                </span>
+                ）
+              </>
+            )}
+            取自 <span className="num nw">{arenaCal.sampleMatchCount} 局</span> <span className="nw">DE {arenaCal.dataBuild}</span> 排位录像实测分位，墙外三金回{' '}
+            <span className="nw">TC</span>（<span className="num nw">26–27 格</span>）沿用 <span className="nw">Arena.rms</span> 脚本请求半径（距外墙与己门见地图工作台实测）；
+          </>
+        ) : (
+          <>
+            竞技场 <span className="num nw">1v1</span> 次金（
+            <span className="num nw">12–13 格</span>）与墙外三金（<span className="num nw">26–27 格</span>）取自 <span className="nw">Arena.rms</span>{' '}
+            脚本请求半径（非实走距）；
+          </>
+        )}
+        通用标准陆图默认次金回 <span className="nw">TC</span> 为基准主金 <span className="num nw">+5 格</span>
         情景输入；未提供实测转场距时由正交几何公式估算；全部距离支持 <span className="num nw">1–60 格</span>显式覆写。
       </p>
       <p>

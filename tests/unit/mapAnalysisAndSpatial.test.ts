@@ -34,6 +34,7 @@ import {
   type DedupedDefenderCaveat,
   type MapAnalysisContext,
 } from '../../src/domain/mapAnalysis';
+import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { knownDistanceFromTiles, type UnknownDistanceMetric } from '../../src/domain/mapModel';
 import {
   defaultRoleForMatchSize,
@@ -72,7 +73,6 @@ import {
   allowedPrimaryRoutesFor,
   buildSpatialRouteCards,
   defaultPrimaryRouteFor,
-  extractModelReplayMatchId,
   getSpatialRoleCaveat,
   normalizePrimaryRouteId,
 } from '../../src/features/maps/mapSpatialUi';
@@ -311,10 +311,12 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       expect(generateRingTopologySlots(m, { selfRole: defaultRoleForMatchSize(sz) }).slots).toHaveLength(count);
     }
 
-    // Cold-load static dependency guard: mapSpatial / mapModels / validators / manifests / buildMapEnv must not pull CORE or ECO
+    // Cold-load static dependency guard: mapSpatial / mapCalibrationSummary / mapMetricFormat / mapModels / validators / manifests / buildMapEnv must not pull CORE or ECO
     const seen = new Set<string>();
     const queue = [
       'src/domain/mapSpatial.ts',
+      'src/domain/mapCalibrationSummary.ts',
+      'src/domain/mapMetricFormat.ts',
       'src/data/mapModels.ts',
       'src/data/mapModelProfileValidators.ts',
       'src/data/mapReplayManifests.ts',
@@ -358,6 +360,11 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       defaultRole: 'solo',
       spawnLayoutKind: 'scattered_nomad',
     };
+    nomad4.distances = Object.fromEntries(Object.keys(nomad4.distances).map((k) => [k, unknownDist])) as unknown as typeof nomad4.distances;
+    delete nomad4.roleSiteDistances;
+    delete nomad4.goldExposureStats;
+    delete nomad4.elevationProfile;
+    delete nomad4.enclosureProfile;
     nomad4.spatialRoutes = [
       mkRoute('solo_to_nearest_enemy_tc_drop', 'solo', 'solo', 'direct_enemy', 'tc_drop', 36),
       mkRoute('solo_to_nearest_ally_tc_drop', 'solo', 'solo', 'ally_adjacent', 'tc_drop', 40),
@@ -389,7 +396,7 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       viewMode: 'closed_team',
       isSupportedViewMode: true,
       supportsSandbox: true,
-      hasMultiSeedCalibration: false,
+      hasMultiSeedCalibration: true,
     });
   });
 });
@@ -446,14 +453,21 @@ describe('Map workbench URL codecs, 2D topology layouts & pure physical contract
     const parsed4v4 = parseMapAnalysisParams(new URLSearchParams('map=arena&size=4v4&role=pocket'));
     expect(serializeMapAnalysisParams('arena', parsed4v4.state).toString()).toContain('size=4v4');
     expect([
-      allowedPrimaryRoutesFor('4v4', 'pocket').length > 0,
+      allowedPrimaryRoutesFor('4v4', 'pocket').includes('pocket_to_ally_pocket_wall'),
+      allowedPrimaryRoutesFor('3v3', 'pocket').includes('pocket_to_ally_pocket_wall'),
       defaultPrimaryRouteFor('4v4', 'pocket') !== null,
       normalizePrimaryRouteId('4v4', 'pocket', 'bad') === defaultPrimaryRouteFor('4v4', 'pocket'),
-      (getSpatialRoleCaveat('4v4', 'pocket') ?? '').length > 0,
-      extractModelReplayMatchId(arena4v4) !== null,
-    ]).toEqual([true, true, true, true, true]);
-    expect(buildSpatialRouteCards(arena4v4, 'pocket').length).toBeGreaterThan(0);
+      getSpatialRoleCaveat('4v4', 'pocket'),
+      (getSpatialRoleCaveat('3v3', 'pocket') ?? '').length > 0,
+      resolveMapCalibrationSummary(arena4v4).state,
+    ]).toEqual([true, false, true, true, null, true, 'calibrated']);
+    expect(buildSpatialRouteCards(arena4v4, 'pocket')).toHaveLength(7);
+    expect(buildSpatialRouteCards(getMapPhysicalModel('arena', '3v3')!, 'pocket')).toHaveLength(6);
     expect(resolveMapWorkbenchCapabilities(arena4v4, getMapAvailableMatchSizes('arena')).viewMode).toBe('closed_team');
+    const allyPocketLayout = computeMultiTopologyLayout({ model: arena4v4, role: 'pocket', activeRouteId: 'pocket_to_ally_pocket_wall', seed: 'typical' });
+    expect(allyPocketLayout.activeTargetSlotIndex).toBe(2);
+    expect(allyPocketLayout.slots.find((s) => s.slotIndex === 2)?.boundRouteId).toBe('pocket_to_ally_pocket_wall');
+    expect(detectLabelOverlaps(allyPocketLayout.labelBoxes)).toEqual([]);
 
     expect(TOPO_VIEWBOX_SIZE).toBeGreaterThan(0);
     for (const seed of ['min', 'typical', 'max'] as const) {

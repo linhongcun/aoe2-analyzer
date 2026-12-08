@@ -1,17 +1,20 @@
-/** 多人数（2v2 / 3v3 / 4v4）交互式 2D 比例拓扑图 SVG 渲染器、图外双终点摘要条与 6 项图例（Issue 1952）。 */
+/** 多人数（2v2 / 3v3 / 4v4）交互式 2D 比例拓扑图 SVG 渲染器、图外双终点摘要条与 6 项图例（Issue 1952 / Issue 1995）。 */
 import type { KeyboardEvent } from 'react';
+import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatMapInt, formatMapTiles1, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
 import type { DistanceTier, MapPhysicalModel, MapPlayerRole, MapSpatialRouteId } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
 import type { MultiTopologyLayout } from '../mapMultiTopologyLayout';
 import type { SpatialRoutePairCard } from '../mapSpatialUi';
 import { TOPO_VIEWBOX_SIZE } from '../mapTopologyLayout';
-import { formatNumber, formatSeedLabel } from '../mapWorkbenchFormat';
+import { MapDualMetricReadout } from './MapDualMetricReadout';
 import { TopoCardShell, topoDiamondPath, TopoLabelLayer, topoPointsAttr, TopoScaleBar } from './MapTopologySvgBase';
 
 export interface MapMultiTopologySvgProps {
   readonly model: MapPhysicalModel;
   readonly role: MapPlayerRole;
   readonly seed: DistanceTier;
+  readonly calibration: MapCalibrationSummary;
   readonly layout: MultiTopologyLayout;
   readonly activeCard: SpatialRoutePairCard | null;
   readonly onSelectRoute: (routeId: MapSpatialRouteId) => void;
@@ -24,11 +27,9 @@ const onActivateKey = (event: KeyboardEvent<SVGGElement>, action: () => void) =>
   }
 };
 
-export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, onSelectRoute }: MapMultiTopologySvgProps) {
+export function MapMultiTopologySvg({ model, role, seed, calibration, layout, activeCard, onSelectRoute }: MapMultiTopologySvgProps) {
   const roleZh = role === 'pocket' ? '内家' : '边家';
-  const seedLabel = formatSeedLabel(seed);
-  const primaryRange = activeCard?.primaryRoute.metric.status === 'known' ? activeCard.primaryRoute.metric.range : null;
-  const secondaryRange = activeCard?.secondaryRoute.metric.status === 'known' ? activeCard.secondaryRoute.metric.range : null;
+  const tierLabels = getQuantileTierLabels(calibration.state);
 
   return (
     <TopoCardShell
@@ -67,13 +68,13 @@ export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, onS
           swatchClass: 'map-multi-swatch-ring',
           label: (
             <>
-              名义出生环半径 <span className="num nw">{formatNumber(layout.ringRadiusTiles, 2)} 格</span>
+              名义出生环半径 <span className="num nw">{formatMapTiles1(layout.ringRadiusTiles)} 格</span>
             </>
           ),
         },
       ]}
       afterFrame={
-        activeCard && primaryRange && secondaryRange ? (
+        activeCard ? (
           <div className="map-multi-summary ds-stack-md" data-testid="map-multi-summary">
             <div className="map-multi-summary-head ds-row-wrap-between">
               <span className="map-multi-summary-route ds-inline-wrap">
@@ -81,26 +82,38 @@ export function MapMultiTopologySvg({ model, role, seed, layout, activeCard, onS
                 <Icon name="arrow-right" className="ic map-wb-inline-ic" />
                 <strong>{activeCard.shortLabelZh}</strong>
               </span>
-              <span className="map-wb-pill map-wb-pill-warn nw">直线下界 · 1 局样本</span>
+              {calibration.state === 'calibrated' ? (
+                <span className="map-wb-pill map-wb-pill-link nw">
+                  可通行路径 · <span className="num nw">{formatMapInt(calibration.sampleMatchCount)} 局</span>{' '}
+                  <span className="num nw">{tierLabels.tierCode[seed]}</span>
+                </span>
+              ) : (
+                <span className="map-wb-pill map-wb-pill-warn nw">
+                  直线下界 · <span className="num nw">{formatMapInt(calibration.sampleMatchCount)} 局</span>样本
+                </span>
+              )}
             </div>
             <div className="map-multi-kpi-grid ds-grid-2">
-              {(
-                [
-                  [activeCard.isRelic ? '最近圣物下界' : '至任意墙/门', primaryRange],
-                  [activeCard.isRelic ? '全图最远圣物下界' : '至城门（门对门）', secondaryRange],
-                ] as const
-              ).map(([label, rng]) => (
-                <div key={label} className="map-multi-kpi-box ds-surface ds-stack-md">
-                  <span className="map-multi-kpi-label ds-field-label">{label}</span>
-                  <span className="map-multi-kpi-val num nw">{rng[seed].toFixed(2)} 格</span>
-                  <span className="map-multi-kpi-meta ds-muted-xs">
-                    {seedLabel} · 区间{' '}
-                    <span className="num nw">
-                      {rng.min.toFixed(2)}–{rng.max.toFixed(2)} 格
-                    </span>
-                  </span>
-                </div>
-              ))}
+              <div className="map-multi-kpi-box ds-surface ds-stack-md">
+                <span className="map-multi-kpi-label ds-field-label">{activeCard.isRelic ? '最近圣物' : '至任意墙/门'}</span>
+                <MapDualMetricReadout
+                  kind="walkable"
+                  metric={activeCard.primaryRoute.metric}
+                  seed={seed}
+                  calibrationState={calibration.state}
+                  compact
+                />
+              </div>
+              <div className="map-multi-kpi-box ds-surface ds-stack-md">
+                <span className="map-multi-kpi-label ds-field-label">{activeCard.isRelic ? '全图最远圣物' : '至城门（门对门）'}</span>
+                <MapDualMetricReadout
+                  kind="walkable"
+                  metric={activeCard.secondaryRoute.metric}
+                  seed={seed}
+                  calibrationState={calibration.state}
+                  compact
+                />
+              </div>
             </div>
           </div>
         ) : null

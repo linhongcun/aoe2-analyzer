@@ -4,6 +4,7 @@
  */
 import { Link } from 'react-router-dom';
 import { BUILD_MAP_TIER_LABELS, buildPureMapModelHref, mapNominalMineCaps, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
+import { resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Icon } from '../../shared/ui/Icon';
 import { radioKeyboard } from '../../shared/ui/radioKeyboard';
@@ -27,6 +28,7 @@ export interface BuildMapEnvBarProps {
 export function BuildMapEnvBar({ env, activeHerd = 'sheep', statusNotice, onSelectMap, onSelectTier }: BuildMapEnvBarProps) {
   const isModeled = env.kind === 'modeled' && env.model !== null;
   const caps = mapNominalMineCaps(env.model);
+  const calibration = env.model ? resolveMapCalibrationSummary(env.model) : null;
   const mapDetailHref = buildPureMapModelHref(env.model?.mapId ?? null, env.tier, activeHerd);
 
   return (
@@ -86,18 +88,46 @@ export function BuildMapEnvBar({ env, activeHerd = 'sheep', statusNotice, onSele
         <div className="bo-map-summary" data-testid="build-map-env-summary">
           <p>
             {env.model.topology.enclosedKind === 'open' ? (
+              calibration?.state === 'calibrated' ? (
+                <>
+                  开放地形无预置围墙 ·{' '}
+                  {caps?.gold !== null && caps?.gold !== undefined && caps?.stone !== null && caps?.stone !== undefined && (
+                    <>
+                      名义主矿 <span className="num nw">{caps.gold.toLocaleString('zh-CN')} 金</span> /{' '}
+                      <span className="num nw">{caps.stone.toLocaleString('zh-CN')} 石</span>（<span className="nw">.dat / RMS</span>） ·{' '}
+                    </>
+                  )}
+                  <span className="num nw">{calibration.sampleMatchCount} 局</span> <span className="nw">DE {calibration.dataBuild}</span> 排位实测校准（
+                  <span className="num nw">P10 / P50 / P90</span>） · {!env.model.topology.hasWater ? '无水体 · ' : ''}
+                  站距已单次注入模型（不重复扣行军）
+                </>
+              ) : (
+                <>
+                  开放地形无预置围墙 ·{' '}
+                  {caps?.gold !== null && caps?.gold !== undefined && caps?.stone !== null && caps?.stone !== undefined && (
+                    <>
+                      名义主矿 <span className="num nw">{caps.gold.toLocaleString('zh-CN')} 金</span> /{' '}
+                      <span className="num nw">{caps.stone.toLocaleString('zh-CN')} 石</span>（
+                      {env.model.rmsAnchor.scriptFile.split('/').pop() ?? `${env.model.en}.rms`} 估算）·{' '}
+                    </>
+                  )}
+                  <span className="num nw">3 局 6 出生位</span>直线下界（待 <span className="num nw">≥ 30 局</span>校准）·{' '}
+                  {!env.model.topology.hasWater ? '无水体 · ' : ''}
+                  站距已单次注入模型（不重复扣行军）
+                </>
+              )
+            ) : calibration?.state === 'calibrated' ? (
               <>
-                开放地形无预置围墙 ·{' '}
+                {env.model.startingAssets.freeEarlyEnclosure ? '墙内封闭免早期木栅栏围家 · ' : ''}
                 {caps?.gold !== null && caps?.gold !== undefined && caps?.stone !== null && caps?.stone !== undefined && (
                   <>
                     名义主矿 <span className="num nw">{caps.gold.toLocaleString('zh-CN')} 金</span> /{' '}
-                    <span className="num nw">{caps.stone.toLocaleString('zh-CN')} 石</span>（
-                    {env.model.rmsAnchor.scriptFile.split('/').pop() ?? `${env.model.en}.rms`} 估算）·{' '}
+                    <span className="num nw">{caps.stone.toLocaleString('zh-CN')} 石</span>（<span className="nw">.dat / RMS</span>） ·{' '}
                   </>
                 )}
-                <span className="num nw">3 局 6 出生位</span>直线下界（待 <span className="num nw">≥ 30 局</span>校准）·{' '}
-                {!env.model.topology.hasWater ? '无水体 · ' : ''}
-                站距已单次注入模型（不重复扣行军）
+                <span className="num nw">{calibration.sampleMatchCount} 局</span> <span className="nw">DE {calibration.dataBuild}</span> 排位实测校准（
+                <span className="num nw">P10 / P50 / P90</span>） · {!env.model.topology.hasWater ? '无水体 · ' : ''}
+                墙内采集与次金站距已单次注入模型（不重复扣行军）
               </>
             ) : (
               <>

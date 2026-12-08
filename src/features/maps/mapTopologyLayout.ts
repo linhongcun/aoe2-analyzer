@@ -1,4 +1,5 @@
-/** 1v1 比例 2D 封闭拓扑图纯几何引擎（Issue 1988，零 React / 零策略态）。 */
+/** 1v1 比例 2D 封闭拓扑图纯几何引擎（Issue 1988 / Issue 1995，零 React / 零策略态）。 */
+import { formatMapTiles1, resolveDualDistance } from '../../domain/mapMetricFormat';
 import type { DistanceMetric, DistanceTier, MapPhysicalModel } from '../../domain/mapModelTypes';
 import {
   detectLabelOverlaps,
@@ -77,7 +78,8 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
   const wallThick = model.topology.wallThicknessTiles;
   const center: TopoPoint = { x: HALF, y: HALF };
 
-  const wallDist = readTiles(model.distances.ownGateToEnemyGateTiles, seed, 38);
+  const wallDual = resolveDualDistance(model.distances.ownGateToEnemyGateTiles);
+  const wallDist = { value: wallDual.primaryRange?.[seed] ?? 38, known: wallDual.known };
   const tcToWall = readTiles(model.distances.tcToFrontWallTiles, seed, 18);
   const mainGold = readTiles(model.distances.mainGoldToWallTiles, seed, 9);
   const mainStone = readTiles(model.distances.mainStoneToWallTiles, seed, 9.5);
@@ -124,7 +126,11 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
   const outerGoldPoints = [addUV(ownGate, 6 * pxPerTile, 18 * pxPerTile), addUV(enemyGate, -6 * pxPerTile, -18 * pxPerTile)];
   const outerStonePoints = [addUV(ownGate, 4 * pxPerTile, -20 * pxPerTile), addUV(enemyGate, -4 * pxPerTile, 20 * pxPerTile)];
 
-  const wallDistLabel = wallDist.known ? `己门至敌墙/门 ${Math.round(wallDist.value)} 格` : '己门至敌墙/门 待校准';
+  const wallDistLabel = wallDual.known && wallDual.primaryRange
+    ? wallDual.mode === 'walkable'
+      ? `己门至敌墙可走 ${formatMapTiles1(wallDual.primaryRange[seed])} 格`
+      : `己门至敌墙/门 ${formatMapTiles1(wallDual.primaryRange[seed])} 格`
+    : '己门至敌墙/门 待校准';
   const scaleBarTiles = model.topology.scriptWallRadiusTiles.value;
   const labelBoxes = resolveTopoLabelCollisions(
     [

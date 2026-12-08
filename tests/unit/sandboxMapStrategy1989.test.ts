@@ -290,10 +290,45 @@ describe('Issue 1989 · 沙盘地图策略 56 文明 + Generic × 3 时代全矩
     expect(spUnknown.activeOverlayRange).toBe(10);
     const goldRow = spUnknown.rangeTargets.find((r) => r.id === 'enemyGold')!;
     expect(goldRow.badge.tone).toBe('warn');
-    expect(goldRow.result.marginByDistanceTier).toEqual({ min: 1, typical: 0, max: -1 });
-    expect(spUnknown.backGoldRef?.sample.nearestSideWallAcrossTiles).toBe(18.46);
-    expect(spUnknown.backGoldRef?.sample.enemyFacingGateWallAcrossTiles).toBe(28);
+    const mg = arena.distances.mainGoldToWallTiles;
+    expect(mg.status).toBe('known');
+    if (mg.status === 'known') {
+      const wt = arena.topology.wallThicknessTiles;
+      expect(goldRow.result.marginByDistanceTier?.min).toBeCloseTo(10 - (mg.range.min + wt), 4);
+      expect(goldRow.result.marginByDistanceTier?.typical).toBeCloseTo(10 - (mg.range.typical + wt), 4);
+      expect(goldRow.result.marginByDistanceTier?.max).toBeCloseTo(10 - (mg.range.max + wt), 4);
+    }
+    expect(spUnknown.calibration.state).toBe('calibrated');
+    expect(spUnknown.calibration.sampleMatchCount).toBeGreaterThanOrEqual(30);
+    expect(spUnknown.backGoldRef).toBeNull();
+    expect(spUnknown.backGoldDistribution?.nearestWallExt).toEqual(arena.enclosureProfile!.nonFrontMainGoldNearestWallExt);
+    expect(spUnknown.backGoldDistribution?.enemyGateWallExt).toEqual(arena.enclosureProfile!.nonFrontMainGoldEnemyGateWallExt);
     expect(JSON.stringify(spUnknown)).not.toContain('13.42');
+    expect(JSON.stringify(spUnknown)).not.toContain('525588965');
+
+    const spBack = buildSandboxArenaStrategyModel({
+      model: arena,
+      core,
+      trees,
+      civ: 'Spanish',
+      oppCiv: 'Byzantines',
+      tier: 'typical',
+      age: 3,
+      overlayBuildingId: 82,
+      anchor: 'enemy_outside_wall',
+      goldpos: 'back',
+      rangeTechIds: [199, 200],
+      builders: 8,
+      relics: 3,
+      relicMinutes: 10,
+      relicData,
+      relicStatus: 'ready',
+      analysisCtx,
+    });
+    const backGoldRow = spBack.rangeTargets.find((r) => r.id === 'enemyGold')!;
+    expect(backGoldRow.result.status).toBe('unavailable');
+    expect(backGoldRow.result.reason).toContain('非前向主金距墙多局实测分位');
+    expect(backGoldRow.result.reason).not.toContain('待校准');
 
     // 敌方浆果丛采用专用未采样常量，绝不绑定 siteBerriesFromTcTiles
     const berryRow = spUnknown.rangeTargets.find((r) => r.id === 'enemyBerries')!;

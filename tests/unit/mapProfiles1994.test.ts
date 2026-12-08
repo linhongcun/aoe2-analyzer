@@ -204,6 +204,10 @@ function makeNomad4v4Model(): MapPhysicalModel {
       provenance: seedProv(),
     },
   };
+  delete m.roleSiteDistances;
+  delete m.goldExposureStats;
+  delete m.elevationProfile;
+  delete m.enclosureProfile;
   delete m.goldPositionSamples;
   delete m.backGoldReference;
   return m;
@@ -239,8 +243,11 @@ function makeRichArena4v4AndBfModel() {
     flank: { siteWoodFromTcTiles: makeCalibratedMetric('arena'), siteGoldFromTcTiles: makeCalibratedMetric('arena') },
     pocket: { siteWoodFromTcTiles: makeCalibratedMetric('arena'), siteStoneFromTcTiles: makeCalibratedMetric('arena') },
   };
+  const baseRoutes = (arena4.spatialRoutes ?? []).filter(
+    (r) => r.routeId !== 'pocket_to_ally_pocket_wall' && r.routeId !== 'pocket_to_ally_pocket_gate',
+  );
   arena4.spatialRoutes = [
-    ...(arena4.spatialRoutes ?? []),
+    ...baseRoutes,
     ...(
       [
         ['pocket_to_ally_pocket_wall', 'wall_or_gate', '己内家至友内家墙'],
@@ -377,6 +384,12 @@ function makeRichArena4v4AndBfModel() {
   bf4.name = '黑森林';
   bf4.en = 'Black Forest';
   bf4.topology.enclosedKind = 'forest_choke';
+  for (const metric of Object.values(bf4.distances)) {
+    if (metric?.status === 'known' && metric.samples?.manifestMapId) {
+      metric.samples = { ...metric.samples, manifestMapId: 'black-forest' };
+    }
+  }
+  delete bf4.roleSiteDistances;
   const bfRoutes = [
     ['flank_to_direct_enemy_choke', 'flank', 'flank', 'direct_enemy'],
     ['flank_to_cross_enemy_choke', 'flank', 'flank', 'cross_enemy'],

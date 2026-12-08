@@ -1,0 +1,2253 @@
+{
+  "schemaVersion": 1,
+  "mapId": "arena",
+  "generatedAt": "2026-12-08",
+  "targetBuild": 188329,
+  "sizes": {
+    "1v1": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_1v1"
+      ],
+      "ratingBands": [
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 arena 1v1 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526298479",
+          "profileId": "24086100",
+          "guid": "3c220ca1-53b1-ea44-9c88-29e6daa35bc3",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c93c95f9b53599003f84eee3183f2a00f5d6e75791a7a8cac32cfafb277d81e5",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 48.67,
+            "primaryRouteStraightTiles": 47.38,
+            "detourRatio": 1.027
+          }
+        },
+        {
+          "matchId": "526298315",
+          "profileId": "10871483",
+          "guid": "b5cf275d-fc16-a24f-b6b0-c83645fa9d49",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e3ac54baaa5321ad142cc7d032657542d23f6f320934c91cbc036377d180a6f6",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 51.66,
+            "primaryRouteStraightTiles": 50.09,
+            "detourRatio": 1.031
+          }
+        },
+        {
+          "matchId": "526298078",
+          "profileId": "18911810",
+          "guid": "0050f782-f339-2e42-9b9a-169c55f2cbdc",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c30408c550dc8b364290c3b49f70c08296ee1b0fec15a28720fd935a1c410c55",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 48.53,
+            "primaryRouteStraightTiles": 44.78,
+            "detourRatio": 1.084
+          }
+        },
+        {
+          "matchId": "526297967",
+          "profileId": "2776665",
+          "guid": "d3acb29e-a8af-6f43-b883-7161b62d6cff",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b12e43de35e1150a95888aa648ee333123e6bbe2fff1f1b16fab0d9243c93de9",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 42.28,
+            "primaryRouteStraightTiles": 38.95,
+            "detourRatio": 1.086
+          }
+        },
+        {
+          "matchId": "526297701",
+          "profileId": "23930419",
+          "guid": "e09d1018-3c57-e247-b8d0-f616b36c1547",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "222e34edb701dae956635601bd7b8f786d9919c3c41a3a2ff88f7018c403b9b7",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 57.01,
+            "primaryRouteStraightTiles": 53.0,
+            "detourRatio": 1.076
+          }
+        },
+        {
+          "matchId": "526297528",
+          "profileId": "2241414",
+          "guid": "73388105-fdec-f04b-9f07-13ee8e08b5f7",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "289d44e6b656e3ee5ce6b2e541e4b021351e0a9faa5bc1a5b39d9e9e3a087890",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 54.08,
+            "primaryRouteStraightTiles": 51.86,
+            "detourRatio": 1.043
+          }
+        },
+        {
+          "matchId": "526297465",
+          "profileId": "506834",
+          "guid": "0bf622e6-6205-af45-ba13-9fff64397acc",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a3fd82f474e86c0024113491c376e198f527e8af04501cab19ad0eaf0ffb1c1d",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 42.04,
+            "primaryRouteStraightTiles": 38.01,
+            "detourRatio": 1.106
+          }
+        },
+        {
+          "matchId": "526297157",
+          "profileId": "6203546",
+          "guid": "664c2aa6-af2f-6848-9201-53d62c55c598",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "2b6495a3e92c840464188f795927714988828d67d38148de1926a3136474cf71",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 57.36,
+            "primaryRouteStraightTiles": 52.77,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526297085",
+          "profileId": "24282164",
+          "guid": "ddcf2ef5-5b0e-e94e-a448-39526a5fe490",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f15cd07643a757802f65ce48aa20d8b2e1be4c427320d084fb145de1b3d375ff",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 50.21,
+            "primaryRouteStraightTiles": 46.17,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526296939",
+          "profileId": "6053589",
+          "guid": "7de27847-0889-1a42-abdc-10e2db6d6143",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a313969505e7d4cbb94d634753989be744fe24e7da94a62526289274131e200d",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 57.36,
+            "primaryRouteStraightTiles": 52.77,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526296579",
+          "profileId": "22137737",
+          "guid": "dfae6bb3-78c4-e74b-b07e-a44bc13462f5",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "855889741af46e6755d50864c0df1187bb2a64c823d199da4c346e2fc44246e4",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 52.66,
+            "primaryRouteStraightTiles": 49.65,
+            "detourRatio": 1.061
+          }
+        },
+        {
+          "matchId": "526296426",
+          "profileId": "21976438",
+          "guid": "8faaeaec-269b-6242-874b-6d9c7a48d6f9",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "28d90d042a16234ed536501c027ccd00c0e52e57aea442c1270bd1cb61a636b2",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 56.21,
+            "primaryRouteStraightTiles": 51.92,
+            "detourRatio": 1.083
+          }
+        },
+        {
+          "matchId": "526296291",
+          "profileId": "3262150",
+          "guid": "0c249721-27b2-e64f-a3bf-5f182c38ff16",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c659171d3d96a20a0de87326fb253baa00f606d2e5034d5b0c16109a959d8ddb",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 54.67,
+            "primaryRouteStraightTiles": 52.01,
+            "detourRatio": 1.051
+          }
+        },
+        {
+          "matchId": "526296276",
+          "profileId": "2587948",
+          "guid": "03562ab7-e2cc-fe4f-bcda-df9837bcf734",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "af76cf59d5b79ca36251f7a8a191e31c31e1d3dc267ab64c2451e75bda75d06b",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 56.87,
+            "primaryRouteStraightTiles": 52.2,
+            "detourRatio": 1.089
+          }
+        },
+        {
+          "matchId": "526296322",
+          "profileId": "212225",
+          "guid": "612ee932-d5ef-f449-bdd2-a6f426b61f4f",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d857122a59dbbc0fd6cae2daa335144b9f2e597a8a37e8583d6f200b9ddd6549",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 57.67,
+            "primaryRouteStraightTiles": 54.41,
+            "detourRatio": 1.06
+          }
+        },
+        {
+          "matchId": "526296040",
+          "profileId": "23589104",
+          "guid": "5eee6817-3148-2d48-84e1-8cd8375e3811",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "01b9ade565d8ad9c61deda5b316d45813e4bd3d5dc6a248c85d89e7cfb4d6949",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 52.56,
+            "primaryRouteStraightTiles": 49.03,
+            "detourRatio": 1.072
+          }
+        },
+        {
+          "matchId": "526296057",
+          "profileId": "4499696",
+          "guid": "c38f52b5-3c7b-cd47-961d-bb9c003950af",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "de0e0bc8284bf89649012819bcbafd7faab469568dfd27b888bef9d72b123fd0",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 54.08,
+            "primaryRouteStraightTiles": 50.7,
+            "detourRatio": 1.067
+          }
+        },
+        {
+          "matchId": "526295798",
+          "profileId": "5469229",
+          "guid": "97a5a0ee-b596-b145-86df-da172a8215d2",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ddf0920fe746375add1529370b7bf41c007dc466e55fb9b3b6582d4d00dc0a49",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 46.83,
+            "primaryRouteStraightTiles": 43.91,
+            "detourRatio": 1.066
+          }
+        },
+        {
+          "matchId": "526295856",
+          "profileId": "26451045",
+          "guid": "f43abe9f-c66a-f444-a3c8-a2c2b24b9ef4",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "3e148b18159213ca4734fe437584638e54b214e6fd5cdbe44e2b2fa3d56a4492",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 56.67,
+            "primaryRouteStraightTiles": 53.41,
+            "detourRatio": 1.061
+          }
+        },
+        {
+          "matchId": "526295874",
+          "profileId": "8986153",
+          "guid": "edaebd70-cb65-0644-99a3-189fcfca6f90",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c409aa686a9718a6755e83762ad0564800d6a15156515cd57f6edb1f5d6ec174",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 57.94,
+            "primaryRouteStraightTiles": 53.23,
+            "detourRatio": 1.089
+          }
+        },
+        {
+          "matchId": "526295806",
+          "profileId": "2205743",
+          "guid": "cb0bd593-c869-9b40-bad6-25f107e96abd",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "5098817d0ef8da1c845857462672493fe7bc158c3d42d3eda170c30f8204c554",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 27.07,
+            "primaryRouteStraightTiles": 25.32,
+            "detourRatio": 1.069
+          }
+        },
+        {
+          "matchId": "526295767",
+          "profileId": "2761699",
+          "guid": "91864c3e-58e6-4147-8805-7d81d5a4b2f0",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "957334ad96cea7189a4b9e3014d0732c5ce35e7eefd88f80a1e3a10e939a17fc",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 52.21,
+            "primaryRouteStraightTiles": 47.43,
+            "detourRatio": 1.101
+          }
+        },
+        {
+          "matchId": "526295544",
+          "profileId": "23651637",
+          "guid": "379ec90d-8ccc-f64a-a425-e12a2c554c21",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a478502c9b469b794d0786f405f3d15a6342b7acfe5e5c1487b115c29aa903e3",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 35.11,
+            "primaryRouteStraightTiles": 33.42,
+            "detourRatio": 1.051
+          }
+        },
+        {
+          "matchId": "526295556",
+          "profileId": "21109950",
+          "guid": "9b9f1b3d-dd3f-7d45-a6fe-dda600127618",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "76998aa61b3a01592ff8a9397db4aa5df592cdbf5b58f9e93d31b6b0165954dc",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 44.97,
+            "primaryRouteStraightTiles": 40.8,
+            "detourRatio": 1.102
+          }
+        },
+        {
+          "matchId": "526295550",
+          "profileId": "15895419",
+          "guid": "e17ac49c-0109-8c40-8e01-ff01e2b28cef",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "50610962fa11b9ec44b77a3d186a4e9f22f53b795d9993522692149bf560d11b",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 44.56,
+            "primaryRouteStraightTiles": 39.32,
+            "detourRatio": 1.133
+          }
+        },
+        {
+          "matchId": "526295474",
+          "profileId": "1178705",
+          "guid": "63d756be-1aa9-2040-bf58-8a4b5fbd5ac3",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "10e53738c879ffde1b42b68988482eb5ae17befa7f8e968ac8620a063815c7e3",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 56.91,
+            "primaryRouteStraightTiles": 54.12,
+            "detourRatio": 1.052
+          }
+        },
+        {
+          "matchId": "526295388",
+          "profileId": "1059362",
+          "guid": "c4b7a55f-8c7f-5a4b-85aa-a6cd049d1e91",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "46d33a2732ece55fa9296a2a116555fbc47e4531592b97639b7c7f9ce1da9d7d",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 56.04,
+            "primaryRouteStraightTiles": 51.55,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526295323",
+          "profileId": "26459187",
+          "guid": "c05bba1b-013a-ba48-ad4a-7b10e0c980b4",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0200436ed8574f2a1235a1360433d841fd527647fc95cd5c2ae9bd07902eea4a",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 57.67,
+            "primaryRouteStraightTiles": 54.34,
+            "detourRatio": 1.061
+          }
+        },
+        {
+          "matchId": "526295311",
+          "profileId": "21614282",
+          "guid": "6724d880-ebba-dc46-88bc-1707db406fb5",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a83dceec698b7ee1198a5557ed5430fcedd6dba3e640a0886f7983e4e9292556",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 52.18,
+            "primaryRouteStraightTiles": 48.37,
+            "detourRatio": 1.079
+          }
+        },
+        {
+          "matchId": "526295315",
+          "profileId": "2779587",
+          "guid": "1077fcab-d6d7-ad43-84e7-70415c8f0670",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "16aa12e56919c23ce1fb69c2a31a2d734c4ea36d8feacea6cea9a26a258edeca",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 54.7,
+            "primaryRouteStraightTiles": 50.16,
+            "detourRatio": 1.09
+          }
+        },
+        {
+          "matchId": "526295216",
+          "profileId": "2272973",
+          "guid": "43d03286-2de7-f647-bd5e-56c46a3335fd",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a5cb06bb7a700eefa4db76337bdf4507a27f49a1c4b41f0df0099150118bd767",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 47.83,
+            "primaryRouteStraightTiles": 46.1,
+            "detourRatio": 1.038
+          }
+        },
+        {
+          "matchId": "526295230",
+          "profileId": "2109597",
+          "guid": "ab30a01f-ee17-2648-bd7e-7cd41e3deefe",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b13c5bdc648e0ca26803751374eab084393c004fa254fb9b5773d83fc27efac3",
+          "actualGridDim": 120,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 49.94,
+            "primaryRouteStraightTiles": 46.14,
+            "detourRatio": 1.082
+          }
+        }
+      ]
+    },
+    "2v2": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_team"
+      ],
+      "ratingBands": [
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 arena 2v2 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526297393",
+          "profileId": "19854530",
+          "guid": "59ec8598-2925-154c-8f45-20ca3105a6c8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "faab5a9565e3c3acccf89f6cf4889097b9936ae5e47c91a13413a4812128426b",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.91,
+            "primaryRouteStraightTiles": 37.12,
+            "detourRatio": 1.074
+          }
+        },
+        {
+          "matchId": "526296373",
+          "profileId": "23597766",
+          "guid": "997d8ba1-6bd3-9a45-b046-457fd593100c",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "12ebdf2e6dcf3ed2d9945c92955a6916a180c130b2c4eb80ae92db158aaf0d1b",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 59.25,
+            "primaryRouteStraightTiles": 54.94,
+            "detourRatio": 1.079
+          }
+        },
+        {
+          "matchId": "526296089",
+          "profileId": "2486538",
+          "guid": "0e25b328-5b6f-4442-90b1-d3c777161f21",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e3f6c9aff305fc8436af5d4839affbedb9cc4c9039f6cabffa6ef121d0bad6a7",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 44.56,
+            "primaryRouteStraightTiles": 41.73,
+            "detourRatio": 1.067
+          }
+        },
+        {
+          "matchId": "526295924",
+          "profileId": "2737694",
+          "guid": "e79748ad-25b5-514e-8bb6-a42a19c60b21",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7cec053f405399ff92f2304fd12cb980914b29a62cb1069e50ebdfe2581bf39b",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 50.11,
+            "primaryRouteStraightTiles": 46.55,
+            "detourRatio": 1.077
+          }
+        },
+        {
+          "matchId": "526295653",
+          "profileId": "17303106",
+          "guid": "451a5088-eef0-b943-ae44-7857f119312b",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "caf9a20f41ccf54f302bceb5f42ac05c31d4c15752dcb76c244aba4e2da79c33",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 59.49,
+            "primaryRouteStraightTiles": 57.19,
+            "detourRatio": 1.041
+          }
+        },
+        {
+          "matchId": "526294536",
+          "profileId": "1993088",
+          "guid": "c58474b6-aead-344e-aac0-1a56e3a051f5",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "31cd06a30fd7b297bd2d13dfdae8be2b0c4c0fe6ca52e4fbc4bafb899a38dbed",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 48.95,
+            "primaryRouteStraightTiles": 47.56,
+            "detourRatio": 1.036
+          }
+        },
+        {
+          "matchId": "526294484",
+          "profileId": "2942293",
+          "guid": "24bdd416-7b92-734f-9351-abf4fde95577",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "69d59f5dc47be5fd01bc807d00b4febf98a9c634f6cdeb321e0af013215ea33c",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 54.15,
+            "primaryRouteStraightTiles": 49.8,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526294299",
+          "profileId": "15149940",
+          "guid": "967bc926-dc2b-4949-aa37-8b2b36fcb822",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "962768f61fac0b560bd7dee5646f38cde8c70648a9fcdda5f70760fd41a47460",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 48.23,
+            "primaryRouteStraightTiles": 44.44,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526294080",
+          "profileId": "1195701",
+          "guid": "d6f3db3c-e234-6d4f-9f55-578309dd029c",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "1dbf8b500d74d0706192de93b952a329c4ae5033c095fa531cecdc1c50e9c5b7",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 52.42,
+            "primaryRouteStraightTiles": 48.41,
+            "detourRatio": 1.085
+          }
+        },
+        {
+          "matchId": "526293592",
+          "profileId": "1880405",
+          "guid": "00e520ad-071a-de41-88b8-73b885510ff2",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "efe132e91780c5c2c5659101ede6f307f861fdfbb37cd130e3a55ece2eb9013b",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 48.32,
+            "primaryRouteStraightTiles": 44.95,
+            "detourRatio": 1.073
+          }
+        },
+        {
+          "matchId": "526293444",
+          "profileId": "1561584",
+          "guid": "6d886626-d8e1-8c48-bc11-33d672cd0325",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "200821aee44fa5878e9268852830032273e7866138237a1dcc120b0ada308028",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 42.94,
+            "primaryRouteStraightTiles": 40.86,
+            "detourRatio": 1.058
+          }
+        },
+        {
+          "matchId": "526293264",
+          "profileId": "14935187",
+          "guid": "ec9ad4c1-4ee7-6f42-9090-f296d12cd5e2",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c8f3a9d88b44033feb905d9830ba3c25b0b967c6e368ec39fb1a11a48ad42f7e",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 55.77,
+            "primaryRouteStraightTiles": 52.76,
+            "detourRatio": 1.053
+          }
+        },
+        {
+          "matchId": "526293167",
+          "profileId": "251670",
+          "guid": "b1af889d-49b1-8842-8c44-7942ed516789",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b778f9e4c49d4216de502ccae302eea5533a061e708115622e8f0fb79900f413",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 45.85,
+            "primaryRouteStraightTiles": 42.68,
+            "detourRatio": 1.072
+          }
+        },
+        {
+          "matchId": "526292775",
+          "profileId": "895703",
+          "guid": "46524e09-349c-e145-a7c2-545854ad4273",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "787675cc178092f70586acb1cc3f54f69d40db554d80fbb0792837099c75b948",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 59.83,
+            "primaryRouteStraightTiles": 55.54,
+            "detourRatio": 1.079
+          }
+        },
+        {
+          "matchId": "526292634",
+          "profileId": "267018",
+          "guid": "68d7c67b-1ea6-7b4a-b9c2-5d9ec22532b0",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "1afb99a04f37328feb619f4e65c805917819806cd7d545997246112ccb8571f7",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 48.07,
+            "primaryRouteStraightTiles": 46.14,
+            "detourRatio": 1.042
+          }
+        },
+        {
+          "matchId": "526292455",
+          "profileId": "538889",
+          "guid": "d7b1730b-a017-7a47-b982-aafd507f45d4",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "5c8409a294f2596108bd03cfd50f7ebd27f4623dc7591496241071a780f78e31",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 49.44,
+            "primaryRouteStraightTiles": 45.74,
+            "detourRatio": 1.08
+          }
+        },
+        {
+          "matchId": "526292106",
+          "profileId": "7063786",
+          "guid": "d6295116-5da4-5d43-8641-5c53ae63f8ac",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "79d3745f7be737a16416aae671c4c111058540f63c231a03bde347d5394a2f65",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 60.73,
+            "primaryRouteStraightTiles": 57.3,
+            "detourRatio": 1.06
+          }
+        },
+        {
+          "matchId": "526291807",
+          "profileId": "22966059",
+          "guid": "e09177fa-98dd-1b43-83e9-ae4d052ebc7c",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "643909aac851aebd2e87d80ac03c8f2be8eb2d3c9daa98551f02d288580cb7d3",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 53.88,
+            "primaryRouteStraightTiles": 49.62,
+            "detourRatio": 1.086
+          }
+        },
+        {
+          "matchId": "526291391",
+          "profileId": "2619858",
+          "guid": "2c24598a-c915-e441-83aa-17a922bd6a4d",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "77d20cb57651718a03b8d8ef64a40509ea5c44df05cdd91a3d3ee6b1175f63db",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 46.36,
+            "primaryRouteStraightTiles": 44.75,
+            "detourRatio": 1.034
+          }
+        },
+        {
+          "matchId": "526291279",
+          "profileId": "25693849",
+          "guid": "3917f3c4-557a-5c47-aea0-a34a3d9a58cd",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "5081815ca9fccd4c74d601e9695257a035b97ad204dc9f70e152bd856530b4d0",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 60.56,
+            "primaryRouteStraightTiles": 56.57,
+            "detourRatio": 1.071
+          }
+        },
+        {
+          "matchId": "526290956",
+          "profileId": "559189",
+          "guid": "d5f71b57-a17b-eb4d-825a-404df170b3e3",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4370b56f5beef11953d143fb7dd7737ed4391c186d6d188773dacd4b9038bbaf",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 48.45,
+            "primaryRouteStraightTiles": 47.1,
+            "detourRatio": 1.03
+          }
+        },
+        {
+          "matchId": "526290671",
+          "profileId": "1944943",
+          "guid": "be71f4a0-96f5-0d46-bafb-6db11cfa6391",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "71a07345b99aeaf337eaed5a937b73acd2dfa4df3f28899696fd8fcb615c757b",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 50.04,
+            "primaryRouteStraightTiles": 49.03,
+            "detourRatio": 1.021
+          }
+        },
+        {
+          "matchId": "526290591",
+          "profileId": "25221560",
+          "guid": "37c01822-0341-7f43-8517-dd8ce938c067",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "65d712075a28e75c9e094e80104b5b848cf90f28c355d4f2a081e6c7f1a23326",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 47.82,
+            "primaryRouteStraightTiles": 43.92,
+            "detourRatio": 1.089
+          }
+        },
+        {
+          "matchId": "526290166",
+          "profileId": "11180762",
+          "guid": "11ea0215-4111-3a4e-95a6-17033ae5189b",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6810967d0b090ccbf2c9dc7baabcf2ed88127c9a66be8932fc3dbfc9896beaec",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 46.18,
+            "primaryRouteStraightTiles": 42.5,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526289956",
+          "profileId": "228636",
+          "guid": "1790ed49-f6a7-1047-9a5d-2be404c17ea6",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "92ebfa2fd47aacd0502820b16724751f4ca640c6dcba0f6e5c67f4f352bab794",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 46.65,
+            "primaryRouteStraightTiles": 43.22,
+            "detourRatio": 1.081
+          }
+        },
+        {
+          "matchId": "526289231",
+          "profileId": "20208022",
+          "guid": "cc5725cc-0bbd-fa44-9d57-74284464a26f",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6d91677f9bb79aa3cc4bde3f7a6696079b719349be3b9af95275d86fc721297e",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 57.25,
+            "primaryRouteStraightTiles": 53.71,
+            "detourRatio": 1.066
+          }
+        },
+        {
+          "matchId": "526288885",
+          "profileId": "25321363",
+          "guid": "df15a60c-60a9-7c4c-a117-76cab4c20382",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ec5d0f60aac56f2079b2671c7ada9555bc92602c9e6a82ad43a14ffd48071990",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 58.22,
+            "primaryRouteStraightTiles": 51.16,
+            "detourRatio": 1.146
+          }
+        },
+        {
+          "matchId": "526288777",
+          "profileId": "1701452",
+          "guid": "333e6a20-c33c-4b4f-ad0e-887db4335bd6",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e15369b2e82c6bbb57a6470d919bd641675d9ae50a4488a5da140d501c010122",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 54.2,
+            "primaryRouteStraightTiles": 49.75,
+            "detourRatio": 1.09
+          }
+        },
+        {
+          "matchId": "526288593",
+          "profileId": "19012387",
+          "guid": "96cdac52-c686-b246-905a-27bd5374c759",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4ec251739ee769c07dc145965e6c68351fd2c1448359eff6b71a9cc089434603",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 51.78,
+            "primaryRouteStraightTiles": 47.93,
+            "detourRatio": 1.081
+          }
+        },
+        {
+          "matchId": "526288375",
+          "profileId": "4937715",
+          "guid": "1a045e38-f333-ab4f-9122-ca5dedd68056",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0c7deb288a4127469e48fc137d0f8d59d3a9bf6165448cdda654fea9b6af3594",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 40.71,
+            "primaryRouteStraightTiles": 36.97,
+            "detourRatio": 1.101
+          }
+        },
+        {
+          "matchId": "526288277",
+          "profileId": "6080108",
+          "guid": "1d04c3ef-4e0d-274c-8795-2681e2b1c5a3",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "5b0e5f873108b65253659d7f7e73443c282c6f28aa11158490b46f08efbaf435",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 60.06,
+            "primaryRouteStraightTiles": 56.39,
+            "detourRatio": 1.065
+          }
+        },
+        {
+          "matchId": "526288160",
+          "profileId": "895703",
+          "guid": "415d6f2c-8970-5f40-9eed-b63650f68868",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "220f58fed00edf55b642040251dd1dfc48e3aa45dafc29a388aff773d19ce63b",
+          "actualGridDim": 168,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 54.01,
+            "primaryRouteStraightTiles": 50.12,
+            "detourRatio": 1.077
+          }
+        }
+      ]
+    },
+    "3v3": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_team"
+      ],
+      "ratingBands": [
+        "0-1000",
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 arena 3v3 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526296756",
+          "profileId": "12000884",
+          "guid": "0b34a35c-6595-c64f-b242-2f983ba411de",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "147e804273e1480f114af6a5b51c03de5bb17c35e5089160643fb2e0db3d193e",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 30.36,
+            "primaryRouteStraightTiles": 28.72,
+            "detourRatio": 1.058
+          }
+        },
+        {
+          "matchId": "526296610",
+          "profileId": "25666711",
+          "guid": "3850f514-4b23-344f-b6b7-499b173f2123",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "dabdf1dc66ad414d4bb2bd762137f6756cbac6953585752b779d34d6e1efee06",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 40.11,
+            "primaryRouteStraightTiles": 36.89,
+            "detourRatio": 1.087
+          }
+        },
+        {
+          "matchId": "526295193",
+          "profileId": "2355193",
+          "guid": "514461fb-53ba-7047-9c8a-1c80f231fca1",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "26db2e3b39db8591efa4a5a9f0d007ebe4e69cd42fcd5b06369c8e551b50352e",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 36.08,
+            "primaryRouteStraightTiles": 33.56,
+            "detourRatio": 1.075
+          }
+        },
+        {
+          "matchId": "526294983",
+          "profileId": "1039893",
+          "guid": "69e12042-c635-4441-8062-0b9598e2ef8a",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d40f4d08733305690688d75bf06f54e1e56e851a6316c4b2dc2e408830cbab54",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 33.42,
+            "primaryRouteStraightTiles": 30.46,
+            "detourRatio": 1.097
+          }
+        },
+        {
+          "matchId": "526294685",
+          "profileId": "2336141",
+          "guid": "7123fffd-3097-0c4b-86f5-ed04e52604cc",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c3be2e8de2937661cca6e1cdee9f741fa26f671fb5934f139c22a16967d523e7",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 38.82,
+            "primaryRouteStraightTiles": 36.53,
+            "detourRatio": 1.066
+          }
+        },
+        {
+          "matchId": "526294437",
+          "profileId": "10190503",
+          "guid": "27c271e6-2983-ba4e-b6d0-04620b0a1ec2",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "676e6eb176507bf893d43d60a3b9e56cf4461b976eb0ced65a4e3c594f8b0f3f",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 30.8,
+            "primaryRouteStraightTiles": 20.91,
+            "detourRatio": 1.479
+          }
+        },
+        {
+          "matchId": "526293809",
+          "profileId": "2382067",
+          "guid": "27d817af-bf26-9745-aa6e-4eab37a40b9a",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7b181a2c4613e0a800e070687684fc2107a665a39fad0dfb6fdbf1f8fa894057",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 33.07,
+            "primaryRouteStraightTiles": 31.36,
+            "detourRatio": 1.052
+          }
+        },
+        {
+          "matchId": "526293751",
+          "profileId": "11620811",
+          "guid": "2ed333f0-abf6-aa44-bb32-78273a77eea7",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a32517e209fa37c2275e55f70496023942fc36e40b141edabc1edd555b225ae0",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 38.61,
+            "primaryRouteStraightTiles": 36.12,
+            "detourRatio": 1.068
+          }
+        },
+        {
+          "matchId": "526293618",
+          "profileId": "20081757",
+          "guid": "b398bac0-7a96-c841-9a72-3ceea5a959cb",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "97a23574361b7057ab340f3dd07890b4c4b4b7d76aa323ef97c4790d29c884a7",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.78,
+            "primaryRouteStraightTiles": 36.62,
+            "detourRatio": 1.088
+          }
+        },
+        {
+          "matchId": "526293310",
+          "profileId": "2628585",
+          "guid": "b554185d-023a-e342-9337-b35242a35b66",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "db088a7c70d9437a1ab60c43d7a2d7d0f7a20a1a4c7e610696410fab53b51f68",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 37.36,
+            "primaryRouteStraightTiles": 36.07,
+            "detourRatio": 1.036
+          }
+        },
+        {
+          "matchId": "526292767",
+          "profileId": "5206528",
+          "guid": "ddaa4fe8-011a-eb47-9b75-1c558424ea1f",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "78d7236a61421f6a846421cb1bbf93507f74dc5495c68089c1fb3cb0b43630d9",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 31.37,
+            "primaryRouteStraightTiles": 29.47,
+            "detourRatio": 1.065
+          }
+        },
+        {
+          "matchId": "526291424",
+          "profileId": "3006951",
+          "guid": "307c4153-2af0-0d45-8350-c44cecf9ae64",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0d4cad71e3d4ca1829a4e5bc96259fafc1179afbfa42c4b993213170a464c724",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 31.96,
+            "primaryRouteStraightTiles": 29.74,
+            "detourRatio": 1.073
+          }
+        },
+        {
+          "matchId": "526291143",
+          "profileId": "5630242",
+          "guid": "9a466ba3-89ae-944f-b582-cc950d58f580",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "094c9afd3bde075fa1bf127e524dac344a8d313bc8574321b7255d600cfd6741",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.01,
+            "primaryRouteStraightTiles": 35.68,
+            "detourRatio": 1.093
+          }
+        },
+        {
+          "matchId": "526290857",
+          "profileId": "3524817",
+          "guid": "378205e1-3b5a-2a4a-a59a-881c133a9f45",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0ea825355c54d879918332bac43f25791032c5bd7a0dcdc48f72da29d4e4e9b9",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 45.33,
+            "primaryRouteStraightTiles": 41.53,
+            "detourRatio": 1.092
+          }
+        },
+        {
+          "matchId": "526290516",
+          "profileId": "6532547",
+          "guid": "50be7435-c486-164b-abfc-e4c37bb54ab0",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "9c7ff04de700d1558de3037b929529b35b08f818d198146c91535b3be8b0df6c",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 46.51,
+            "primaryRouteStraightTiles": 44.31,
+            "detourRatio": 1.05
+          }
+        },
+        {
+          "matchId": "526290289",
+          "profileId": "9806716",
+          "guid": "878cac11-085c-f147-8f8b-2f251c54ec1b",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ce9369e2e88f7578c65f53bf58a6b272e8b7184b1e2811c95559f749c2ea4384",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 29.25,
+            "primaryRouteStraightTiles": 27.34,
+            "detourRatio": 1.07
+          }
+        },
+        {
+          "matchId": "526290256",
+          "profileId": "5704852",
+          "guid": "92351a70-cba2-1140-9f52-74a8148a8871",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "1d7dd5eb848ee871e76f68e36f99c856ba58a8e86a21c8c9f1507b5bffe8700c",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 37.94,
+            "primaryRouteStraightTiles": 35.08,
+            "detourRatio": 1.081
+          }
+        },
+        {
+          "matchId": "526290042",
+          "profileId": "20191548",
+          "guid": "29dca969-09fa-7e43-9088-75969c476369",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "fc1669e1ce4ab39da886a1db79be8be93af3400477aaa61c7e7b9dbd659ef8c1",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.96,
+            "primaryRouteStraightTiles": 36.68,
+            "detourRatio": 1.089
+          }
+        },
+        {
+          "matchId": "526289857",
+          "profileId": "5382639",
+          "guid": "e0c2e650-0f6a-9a4b-94bc-818541219731",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e159721f9625c3ecbcfba4ceadb5e8bd91e94d391a320a9f1707cb9a1cce55a6",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.32,
+            "primaryRouteStraightTiles": 36.91,
+            "detourRatio": 1.065
+          }
+        },
+        {
+          "matchId": "526289667",
+          "profileId": "21529757",
+          "guid": "e63da66c-c957-e140-bc21-ccfd27bbbce9",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f97fa0aae70a8bfe6d13ed21b4c3e73e1d1fbdb88791454810708d94eb009ef9",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 38.33,
+            "primaryRouteStraightTiles": 35.12,
+            "detourRatio": 1.091
+          }
+        },
+        {
+          "matchId": "526288415",
+          "profileId": "944618",
+          "guid": "6f5119b3-9e31-0c4a-b01b-c3bfde4e142f",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "329db7ecfea8412719360a6b8b36d54b85cc060cd49d16f97e2bcd01f0eefdf6",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.61,
+            "primaryRouteStraightTiles": 36.8,
+            "detourRatio": 1.076
+          }
+        },
+        {
+          "matchId": "526288540",
+          "profileId": "5784458",
+          "guid": "80a9dec0-1fd6-474b-a55a-9b21671a0ce1",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "9f2fb0bbee0420626088d4d732f3c617307c6d16b0c0238944f43dfb33b4175f",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 37.25,
+            "primaryRouteStraightTiles": 34.25,
+            "detourRatio": 1.088
+          }
+        },
+        {
+          "matchId": "526288428",
+          "profileId": "4279771",
+          "guid": "278b7fe0-8bd6-064d-b167-74762e6b5ed0",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e7d79cfdcf7c2818510f83cf8524d522fe32082c306ea6609e8469b450275c07",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 37.86,
+            "primaryRouteStraightTiles": 36.47,
+            "detourRatio": 1.038
+          }
+        },
+        {
+          "matchId": "526288011",
+          "profileId": "25616625",
+          "guid": "6bbcf890-ca9a-9743-817f-92ec522629e2",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d3f65c9954fedf6e11c7f34fbb57bfe642192a854274450aeb71d8d7af13d68e",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 35.66,
+            "primaryRouteStraightTiles": 33.03,
+            "detourRatio": 1.081
+          }
+        },
+        {
+          "matchId": "526286866",
+          "profileId": "26385603",
+          "guid": "20191e65-9665-374d-9145-2dbdc2d1693e",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "8ad0c3082fba8afe507c9aa89578de465ccda5892cd66ae45e972b17e45b9b00",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.85,
+            "primaryRouteStraightTiles": 36.76,
+            "detourRatio": 1.084
+          }
+        },
+        {
+          "matchId": "526285899",
+          "profileId": "18680855",
+          "guid": "3ec81cf7-083e-394e-ab69-4719179ae80f",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a8b1dff2d07095be3f0b5203ffe4e10d203a80ad646726bd4c4c97b7f55164d9",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 38.64,
+            "primaryRouteStraightTiles": 35.65,
+            "detourRatio": 1.084
+          }
+        },
+        {
+          "matchId": "526284851",
+          "profileId": "10449319",
+          "guid": "c574db5b-7080-844f-861b-7e6e1b487264",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f77104dd0ebb810a1bbea146c7b8e89b88be875d7f28dc3da8eeb26bf612855d",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 35.08,
+            "primaryRouteStraightTiles": 32.5,
+            "detourRatio": 1.081
+          }
+        },
+        {
+          "matchId": "526283889",
+          "profileId": "2756253",
+          "guid": "795328fb-93f6-344e-a760-5a38dc950a5d",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4406bf68cd25afb274b3f74356c84965078fd20a0446e29a615452eb0d0c778e",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 40.14,
+            "primaryRouteStraightTiles": 37.12,
+            "detourRatio": 1.081
+          }
+        },
+        {
+          "matchId": "526283616",
+          "profileId": "10279636",
+          "guid": "b6a250be-03bd-c444-b8cc-73d467e4a25a",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f66dc6f293966f356fcf0f1a8323133f24f4b322d9510a4cb4a4a1a459d61cfd",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 45.65,
+            "primaryRouteStraightTiles": 42.58,
+            "detourRatio": 1.072
+          }
+        },
+        {
+          "matchId": "526281661",
+          "profileId": "343659",
+          "guid": "45d23ab8-5eca-ae4a-ad5c-c8c632798212",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4f00db44442b1358e5d49278b8e25cc18d5bed653cff4838b198377df495d646",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 38.57,
+            "primaryRouteStraightTiles": 36.73,
+            "detourRatio": 1.052
+          }
+        },
+        {
+          "matchId": "526280287",
+          "profileId": "5785803",
+          "guid": "9933bd3a-b6c2-7741-8cfc-855c244ca91f",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "494ee234b1e1f451ad7a81ca233ee6de97e51faadcd23d817ea2e5cc8a527a4e",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 40.3,
+            "primaryRouteStraightTiles": 36.88,
+            "detourRatio": 1.093
+          }
+        },
+        {
+          "matchId": "526279139",
+          "profileId": "1993088",
+          "guid": "3e0da3f8-d556-624d-afd3-7c590b65a1da",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b987c717a93be5cf915407443b346317ee6d4fad74af94ae195dbc627dc0e66e",
+          "actualGridDim": 200,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 35.28,
+            "primaryRouteStraightTiles": 33.39,
+            "detourRatio": 1.056
+          }
+        }
+      ]
+    },
+    "4v4": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_team"
+      ],
+      "ratingBands": [
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 arena 4v4 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526296769",
+          "profileId": "17554625",
+          "guid": "504c4b30-6f6c-9e4e-8a06-75da166ab455",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "26f81052e963d313338e50a70ddf3e115a669cfa26f7e867de1290cb5ceebd05",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 31.57,
+            "primaryRouteStraightTiles": 29.77,
+            "detourRatio": 1.061
+          }
+        },
+        {
+          "matchId": "526296183",
+          "profileId": "5550798",
+          "guid": "36c9d7cf-d7d0-4949-9e63-7cc3b4ac6d64",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "031aae345a99c795ed3fcb3ea6dd58b433478c74e2bd7a7c457cda3187d325c9",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 29.37,
+            "primaryRouteStraightTiles": 27.99,
+            "detourRatio": 1.052
+          }
+        },
+        {
+          "matchId": "526295545",
+          "profileId": "17922954",
+          "guid": "05bba832-d995-b547-90e4-b52d81576dbe",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "fb8095badc259b4282b232ed2904d02b68c3723109d9d723a250856eeffbc083",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 25.92,
+            "primaryRouteStraightTiles": 24.32,
+            "detourRatio": 1.065
+          }
+        },
+        {
+          "matchId": "526295305",
+          "profileId": "5769344",
+          "guid": "482535af-5286-e94c-a702-6f5bf95fc2b8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e866a2f5ba6fcab55f16fdce1205bd7a6147f67b0af7269d848cfd61fee4cf8c",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 26.3,
+            "primaryRouteStraightTiles": 24.01,
+            "detourRatio": 1.096
+          }
+        },
+        {
+          "matchId": "526295307",
+          "profileId": "25203602",
+          "guid": "9f1337ff-8e6c-f64c-bcc6-74fd2bb3e6e6",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "31031b79d223134a114ae816a3959f4d9155a03692cd5314ed31d58d623e5f55",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 30.25,
+            "primaryRouteStraightTiles": 28.31,
+            "detourRatio": 1.068
+          }
+        },
+        {
+          "matchId": "526295294",
+          "profileId": "2880678",
+          "guid": "090e7963-1fc9-7846-890b-7d89af89cf30",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b79ab8afb804ace3ba06a7b692f22da479628ef1c5c6bf3d54d0abc39a96c7dc",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.27,
+            "primaryRouteStraightTiles": 37.87,
+            "detourRatio": 1.037
+          }
+        },
+        {
+          "matchId": "526295197",
+          "profileId": "25146766",
+          "guid": "74d134ed-555e-1647-a194-b6d2169b44ec",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "824ddd4f5d033a609eaad1baa14972dc6e8636fe910fb7d12c354f7f30eb0686",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 29.07,
+            "primaryRouteStraightTiles": 27.3,
+            "detourRatio": 1.065
+          }
+        },
+        {
+          "matchId": "526294633",
+          "profileId": "20057191",
+          "guid": "7bf71335-5b6e-0946-b109-825c658a9c89",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "2677e5e76d532ddd5d57b7f613d9b05e0d58d8b46468079f6b4a9002af2f08cb",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 31.58,
+            "primaryRouteStraightTiles": 29.82,
+            "detourRatio": 1.062
+          }
+        },
+        {
+          "matchId": "526294517",
+          "profileId": "2204002",
+          "guid": "0f985600-ede3-0749-ae5a-ee85e5a7440f",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "659dbb98645fa512efcb59e0eef62feb9fa958a86452c14a387721d185c516cb",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 28.46,
+            "primaryRouteStraightTiles": 26.92,
+            "detourRatio": 1.057
+          }
+        },
+        {
+          "matchId": "526294509",
+          "profileId": "798321",
+          "guid": "8af4a842-f007-c047-b563-e5e40b50fa57",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "35a2b899aa4d443ec19182cc600152847d9bd5aea071ea1731a99898b16b307f",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 38.65,
+            "primaryRouteStraightTiles": 36.83,
+            "detourRatio": 1.051
+          }
+        },
+        {
+          "matchId": "526294501",
+          "profileId": "18816533",
+          "guid": "d29dca22-fd58-f040-98ec-92a0d1dfa3dd",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "dacc8df6dbf6a7391e44b1975077a5fe1ff7316f8e575632e1cc7c609ae9996c",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 27.63,
+            "primaryRouteStraightTiles": 25.61,
+            "detourRatio": 1.079
+          }
+        },
+        {
+          "matchId": "526294223",
+          "profileId": "24115291",
+          "guid": "8689d8b8-0649-d043-9bff-4068c7b6e56e",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f4d4f69bfcc21a61dc77351fb36346b9027696f9dc799e4ec4be54ecb6333ecb",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 29.64,
+            "primaryRouteStraightTiles": 27.05,
+            "detourRatio": 1.098
+          }
+        },
+        {
+          "matchId": "526294127",
+          "profileId": "12125263",
+          "guid": "f3dd1887-b417-3e43-b3fa-86e5361486e0",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "906f92e0bf303e7312486eb33a0e686b872ffb8647cb0a41e17c63c5ac3e14b3",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 27.46,
+            "primaryRouteStraightTiles": 26.18,
+            "detourRatio": 1.05
+          }
+        },
+        {
+          "matchId": "526293927",
+          "profileId": "12359490",
+          "guid": "4f040a7c-7c93-554e-a3e4-cece5c942188",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "546eb05bd7419146825e869041957b71580f3b507d1ee7c8cd4d038cde1553e0",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 26.49,
+            "primaryRouteStraightTiles": 24.53,
+            "detourRatio": 1.081
+          }
+        },
+        {
+          "matchId": "526293890",
+          "profileId": "1831758",
+          "guid": "1db45d72-c0dc-8344-b401-c751bb2f7da8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "fcc012910d9dfb1197ba4e7e269abaa926784563cd3b98508301a7980f5b7811",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 29.96,
+            "primaryRouteStraightTiles": 28.05,
+            "detourRatio": 1.069
+          }
+        },
+        {
+          "matchId": "526293532",
+          "profileId": "458919",
+          "guid": "29746714-6b6e-fb45-a3fe-73dd9cf0787f",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0f4445040bfec8174d2492ac3725c297d681fb665be52324d1b32e646cdc8145",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.86,
+            "primaryRouteStraightTiles": 37.87,
+            "detourRatio": 1.052
+          }
+        },
+        {
+          "matchId": "526292961",
+          "profileId": "5637894",
+          "guid": "7a32edc1-5d49-c249-8624-fe904cc61b64",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4567f7785c7c9848b9657c17a02a8f128e90399c8b423e64953346cb01e93bd1",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 39.86,
+            "primaryRouteStraightTiles": 37.83,
+            "detourRatio": 1.052
+          }
+        },
+        {
+          "matchId": "526292840",
+          "profileId": "1019677",
+          "guid": "3306979d-8c15-d848-b295-59eb5f0875a2",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ddf1845ab5b1a3d5c6d994ca306193c83f506235752aca85d08fd255cf6b8f3f",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 28.9,
+            "primaryRouteStraightTiles": 26.05,
+            "detourRatio": 1.109
+          }
+        },
+        {
+          "matchId": "526292754",
+          "profileId": "19191959",
+          "guid": "6cd7375a-718f-d245-be8c-852965c98a8b",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "8f273cc4b5feceebcfbad89a93f1db37ffb6da1854f9771e5154bc5b9391d418",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 30.18,
+            "primaryRouteStraightTiles": 27.55,
+            "detourRatio": 1.095
+          }
+        },
+        {
+          "matchId": "526292758",
+          "profileId": "2148630",
+          "guid": "3da2efb2-5564-6240-8882-ce57a0632ebe",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "de209e35ec532778d060155401b381fb34205cd3f2777da2c6aad995116aa335",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 29.71,
+            "primaryRouteStraightTiles": 26.64,
+            "detourRatio": 1.113
+          }
+        },
+        {
+          "matchId": "526292569",
+          "profileId": "2945899",
+          "guid": "727f8a4b-4475-cd4e-8c5f-2a4917c3ad31",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "83bf115427c854376bf47e2fc508968e0c2452618618c009cb4f4ba29b02a5d1",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 31.14,
+            "primaryRouteStraightTiles": 28.47,
+            "detourRatio": 1.094
+          }
+        },
+        {
+          "matchId": "526292548",
+          "profileId": "993231",
+          "guid": "4b0360be-f7a9-654f-be8f-dd429e3cec32",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "185362f52162a6960b9f8d0c98541a0dffe2bdb7c1d89b4f0152cf5507a15719",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 34.04,
+            "primaryRouteStraightTiles": 31.08,
+            "detourRatio": 1.096
+          }
+        },
+        {
+          "matchId": "526292476",
+          "profileId": "12614361",
+          "guid": "1f41161f-35c7-d444-9f06-ec8e968f0b40",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d1e042a0b96b0cd9ab718cd382b01f5371887ca09701af076f9075c6725a1ade",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 30.38,
+            "primaryRouteStraightTiles": 27.35,
+            "detourRatio": 1.112
+          }
+        },
+        {
+          "matchId": "526292386",
+          "profileId": "19764836",
+          "guid": "d6e2331e-226b-e44a-b47f-af123c3fa730",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "08d042923277828630eab02aaed05bbf6781ab0d5be19827977fb0adf0d7985f",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 28.8,
+            "primaryRouteStraightTiles": 26.23,
+            "detourRatio": 1.1
+          }
+        },
+        {
+          "matchId": "526292189",
+          "profileId": "3327558",
+          "guid": "8f73fa8a-f38f-c647-81bd-9d0d9008d4df",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a1b2f3cb6210b2b60c4b20a48c77647b9890bbabb1afe8f371cc2ae67ac33bd4",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 28.87,
+            "primaryRouteStraightTiles": 27.61,
+            "detourRatio": 1.046
+          }
+        },
+        {
+          "matchId": "526291944",
+          "profileId": "2261052",
+          "guid": "5a88ec4d-383e-ef4a-bd13-cccb2f65c8ec",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b26f9513d894072dcd99dbb8554e9666c1c8d3f143f2a4ba4919838ebff54f2d",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 40.39,
+            "primaryRouteStraightTiles": 35.2,
+            "detourRatio": 1.167
+          }
+        },
+        {
+          "matchId": "526291904",
+          "profileId": "10510617",
+          "guid": "21cb8ba6-a41b-4748-ba0d-13ac199234c8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ac4036a7171feb359113a8a2bdeaa1dab644f4adff96b8a5685a5dab06e6558d",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 27.04,
+            "primaryRouteStraightTiles": 25.51,
+            "detourRatio": 1.064
+          }
+        },
+        {
+          "matchId": "526291891",
+          "profileId": "23575088",
+          "guid": "85c7db06-172b-874c-a10f-2f49a7f012ad",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e68f897236641ac1b0fc77a08bce2de8e37e528572a3007ff2bf7f39c0d0cdad",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 27.57,
+            "primaryRouteStraightTiles": 25.82,
+            "detourRatio": 1.067
+          }
+        },
+        {
+          "matchId": "526291785",
+          "profileId": "23479629",
+          "guid": "563fdfb0-f4cd-6d43-9be1-c6aebcdbdcc6",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "9e5becd0c0dcbcabef219d3538221147823a4766c13df77750693e66aa9aa7ce",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 32.33,
+            "primaryRouteStraightTiles": 29.84,
+            "detourRatio": 1.084
+          }
+        },
+        {
+          "matchId": "526291181",
+          "profileId": "26134943",
+          "guid": "e8dc7b9c-0048-e940-a061-f52e318fa884",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "688e5201a0a813fc1ad1b01a2d2ac50321cc5ce702c3469541d409cd98e46239",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 29.18,
+            "primaryRouteStraightTiles": 26.21,
+            "detourRatio": 1.114
+          }
+        },
+        {
+          "matchId": "526291037",
+          "profileId": "1749499",
+          "guid": "486c4288-4893-e54f-853b-c31a45b17a28",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "275574c27969063ac9f9519da6980cdef0ab144f7d6c7d02789ff3dc1a385aab",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 30.19,
+            "primaryRouteStraightTiles": 28.06,
+            "detourRatio": 1.076
+          }
+        },
+        {
+          "matchId": "526290853",
+          "profileId": "361405",
+          "guid": "50bcd48c-5868-4f45-9995-59905e6f1277",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e9cf0e436cd773e8006c7ec1ac091cf729de07fabffb2f9842b9887e5e98d4e0",
+          "actualGridDim": 220,
+          "summaryMetrics": {
+            "primaryRouteWalkableTiles": 26.92,
+            "primaryRouteStraightTiles": 24.91,
+            "detourRatio": 1.081
+          }
+        }
+      ]
+    }
+  }
+}

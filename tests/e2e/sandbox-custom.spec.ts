@@ -193,7 +193,10 @@ test('外部骚扰引擎（#1954）：4 条/1 条转次金上限、99:99 校验�
 
   // 竞技场三金 + 多文明投放建筑 + 阿拉伯实测下界
   await openHash('/sandbox?bo=fast-castle-boom&map=arena&ev=gr:720:c', { ready: '[data-testid="harass-site-secondary-0"]' });
+  await expect(page.getByTestId('harass-card-0')).toContainText('录像实测直线下界');
+  await page.getByTestId('harass-site-third-0').click();
   await expect(page.getByTestId('harass-card-0')).toContainText('Arena.rms');
+  await page.getByTestId('harass-site-secondary-0').click();
   await pickCiv(page, '#tlciv', 'Japanese');
   await expect(page.getByTestId('harass-camp-summary-0')).toContainText('50 木');
   await pickCiv(page, '#tlciv', 'Armenians');
