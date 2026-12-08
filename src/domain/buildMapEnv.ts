@@ -55,6 +55,14 @@ export function isSandboxSupportedMapId(mapId: string | null | undefined): boole
   return isSandboxSupportedMapModel(getMapPhysicalModel(trimmed, '1v1'));
 }
 
+/** 沙盘专用 1v1 物理模型读取器（Issue 1997）：非白名单/0-TC/游牧地图一律返回 null。 */
+export function getSandboxMapPhysicalModel(mapId: string | null | undefined): MapPhysicalModel | null {
+  const trimmed = mapId?.trim() ?? '';
+  if (!trimmed) return null;
+  const model = getMapPhysicalModel(trimmed, '1v1');
+  return isSandboxSupportedMapModel(model) ? model : null;
+}
+
 export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS.filter(isSandboxSupportedMapModel));
 
 export function parseDistanceTier(raw: string | null | undefined): { tier: DistanceTier; invalid: boolean } {
@@ -274,7 +282,7 @@ export function clampStrategyAge(age: number): 2 | 3 | 4 {
 
 export function mapHasWater(mapId: string | null | undefined): boolean {
   if (!mapId) return true;
-  return getMapPhysicalModel(mapId)?.topology.hasWater ?? true;
+  return getSandboxMapPhysicalModel(mapId)?.topology.hasWater ?? true;
 }
 
 export function isWaterBuilding(buildingId: number): boolean {
@@ -328,7 +336,7 @@ export function isWaterDependentBuildOrder(order: Pick<BuildOrder, 'steps'>): bo
 
 export function formatMapEnvLabel(mapId: string | null, tier: DistanceTier = 'typical'): string {
   if (!mapId) return '通用标准陆图';
-  const model = getMapPhysicalModel(mapId);
+  const model = getSandboxMapPhysicalModel(mapId);
   if (!model) return '通用标准陆图';
   return `${model.name} 1v1 · ${BUILD_MAP_TIER_LABELS[tier]}`;
 }

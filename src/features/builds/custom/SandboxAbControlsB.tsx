@@ -3,10 +3,16 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
-import { getMapPhysicalModel, MAP_MODELS } from '../../../data/mapModels';
 import { missingCoreUnits } from '../../../domain/buildFeasibility';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
-import { BUILD_MAP_TIER_LABELS, buildPureMapModelHref, extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
+import {
+  BUILD_MAP_TIER_LABELS,
+  buildPureMapModelHref,
+  extractMapSiteDistances,
+  getSandboxMapPhysicalModel,
+  mapHasWater,
+  MODELED_BUILD_MAPS,
+} from '../../../domain/buildMapEnv';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
@@ -78,7 +84,7 @@ export function SandboxAbControlsB({
   const curTier = sideB.kind === 'preset' ? sideB.tier : sideB.draft.tier;
   const curDist = sideB.kind === 'preset' ? sideB.dist : sideB.draft.dist;
   const curHarassment = sideB.kind === 'preset' ? (sideB.harassmentEvents ?? []) : sideB.draft.harassmentEvents;
-  const curMapModel = useMemo(() => (curMapId ? (getMapPhysicalModel(curMapId) ?? null) : null), [curMapId]);
+  const curMapModel = useMemo(() => (curMapId ? getSandboxMapPhysicalModel(curMapId) : null), [curMapId]);
   const bSiteDistances = useMemo(() => extractMapSiteDistances(curMapModel, curTier), [curMapModel, curTier]);
   const bMapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(curMapModel, curTier), [curMapModel, curTier]);
   const missingPresetUnits = useMemo(() => {
@@ -158,7 +164,7 @@ export function SandboxAbControlsB({
             >
               通用标准陆图
             </button>
-            {MAP_MODELS.map((m) => (
+            {MODELED_BUILD_MAPS.map((m) => (
               <button
                 key={m.mapId}
                 type="button"
@@ -204,7 +210,7 @@ export function SandboxAbControlsB({
             <div className="sbx-ctrl-head ds-row-between">
               <span className="sbx-ctrl-label">
                 {(() => {
-                  const herdMapName = MAP_MODELS.find((m) => m.mapId === customDraft.mapId)?.name;
+                  const herdMapName = MODELED_BUILD_MAPS.find((m) => m.mapId === customDraft.mapId)?.name;
                   return herdMapName ? `起始牲畜（${herdMapName}）` : '起始牲畜';
                 })()}
               </span>

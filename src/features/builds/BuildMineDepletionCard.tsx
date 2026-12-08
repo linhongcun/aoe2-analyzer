@@ -2,8 +2,7 @@
  * 墙内安全矿消耗与扩张拐点统一四态卡片（issue 1868）。
  * 兼容自定义开局规划（含 +60 分钟有界稳态外推）与经典时间线（无稳态外推）。
  */
-import { getMapPhysicalModel } from '../../data/mapModels';
-import { BUILD_MAP_TIER_LABELS } from '../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, getSandboxMapPhysicalModel } from '../../domain/buildMapEnv';
 import type { BuildMineDepletionReport, MineDepletionStatus, MineResourceEvaluation, NonMineMineralNotes } from '../../domain/buildMineDepletion';
 import type { DistanceTier } from '../../domain/mapModelTypes';
 import { Icon } from '../../shared/ui/Icon';
@@ -229,7 +228,7 @@ export function BuildMineDepletionCard({
   readonly tier: DistanceTier;
   readonly allowExtrapolation: boolean;
 }) {
-  const mapModel = getMapPhysicalModel(report.mapId);
+  const mapModel = getSandboxMapPhysicalModel(report.mapId);
   const isOpen = mapModel?.topology.enclosedKind === 'open';
   const scriptBase = mapModel?.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms';
   const goldTiles = mapModel ? mapModel.zones.inside.gold.clusters.reduce((s, c) => s + c.tiles, 0) : null;

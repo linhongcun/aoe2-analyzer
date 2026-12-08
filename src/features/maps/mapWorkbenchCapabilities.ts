@@ -6,11 +6,12 @@ import { isSandboxSupportedMapId } from '../../domain/buildMapEnv';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import { hasRoleChoiceForModel } from '../../domain/mapSpatial';
 
-export type MapWorkbenchViewMode = 'closed_1v1' | 'closed_team' | 'open_1v1' | 'unsupported';
+export type MapWorkbenchViewMode = 'closed_1v1' | 'closed_team' | 'open_1v1' | 'forest_choke' | 'unsupported';
 
 export interface MapWorkbenchCapabilities {
   readonly viewMode: MapWorkbenchViewMode;
   readonly isOpenMap: boolean;
+  readonly isForestChoke: boolean;
   readonly isTeamSize: boolean;
   readonly isScatteredNomad: boolean;
   readonly isSupportedViewMode: boolean;
@@ -42,6 +43,7 @@ function detectMultiSeedCalibration(model: MapPhysicalModel): boolean {
 export function resolveMapWorkbenchCapabilities(model: MapPhysicalModel, availableSizes: readonly MapMatchSize[]): MapWorkbenchCapabilities {
   const enclosedKind = model.topology.enclosedKind;
   const isOpenMap = enclosedKind === 'open';
+  const isForestChoke = enclosedKind === 'forest_choke';
   const isClosedWall = enclosedKind === 'full_wall' || enclosedKind === 'mixed_wall_forest';
   const isTeamSize = model.matchSize !== '1v1';
   const isScatteredNomad = (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
@@ -49,12 +51,14 @@ export function resolveMapWorkbenchCapabilities(model: MapPhysicalModel, availab
   let viewMode: MapWorkbenchViewMode = 'unsupported';
   if (!isScatteredNomad) {
     if (isOpenMap && !isTeamSize) viewMode = 'open_1v1';
+    else if (isForestChoke) viewMode = 'forest_choke';
     else if (isClosedWall) viewMode = isTeamSize ? 'closed_team' : 'closed_1v1';
   }
 
   return {
     viewMode,
     isOpenMap,
+    isForestChoke,
     isTeamSize,
     isScatteredNomad,
     isSupportedViewMode: viewMode !== 'unsupported',

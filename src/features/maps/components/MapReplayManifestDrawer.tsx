@@ -185,8 +185,14 @@ export function MapReplayManifestDrawer({
                     </div>
                     <div className="map-manifest-card-sub">
                       <span>
-                        {LEADERBOARD_ZH[entry.leaderboard]} · <span className="num nw">{entry.ratingBand}</span> ·{' '}
-                        <span className="num nw">{entry.playedAt}</span>
+                        {LEADERBOARD_ZH[entry.leaderboard]} · <span className="num nw">{entry.ratingBand}</span>
+                        {slice.revealMapBreakdown.exploredMatchCount > 0 && (
+                          <>
+                            {' '}
+                            · <span className="nw">{entry.revealMap === 'explored' ? '探索视野' : '常规视野'}</span>
+                          </>
+                        )}{' '}
+                        · <span className="num nw">{entry.playedAt}</span>
                       </span>
                       <code className="map-manifest-sha">{entry.replaySha256.slice(0, 12)}</code>
                     </div>
@@ -219,7 +225,10 @@ export function MapReplayManifestDrawer({
                         </td>
                         <td>
                           <span>{LEADERBOARD_ZH[entry.leaderboard]}</span>
-                          <span className="map-manifest-band num nw">{entry.ratingBand}</span>
+                          <span className="map-manifest-band num nw">
+                            {entry.ratingBand}
+                            {slice.revealMapBreakdown.exploredMatchCount > 0 ? ` · ${entry.revealMap === 'explored' ? '探索' : '常规'}` : ''}
+                          </span>
                         </td>
                         <td>
                           <span className="map-wb-pill map-wb-pill-good nw">

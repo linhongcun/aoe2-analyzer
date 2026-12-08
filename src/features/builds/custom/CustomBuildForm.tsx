@@ -1,6 +1,5 @@
 import type { Core } from '../../../data';
-import { getMapPhysicalModel } from '../../../data/mapModels';
-import { BUILD_MAP_TIER_LABELS, mapNominalMineCaps, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, getSandboxMapPhysicalModel, mapNominalMineCaps, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
 import { unitTierOf } from '../../../domain/family';
 import { getMapHerdPresets, hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
@@ -75,7 +74,7 @@ export function CustomBuildForm({
   const hasCastleGoal = draft.buildings.some((x) => x.buildingId === 82 || x.buildingId === 1251) || draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
   const shortfalls = buildingShortfalls(draft);
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
-  const mapModel = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
+  const mapModel = draft.mapId ? getSandboxMapPhysicalModel(draft.mapId) : null;
   const mapEnvResolved = resolveBuildMapEnv(draft.mapId, draft.tier);
   const herdPresets = getMapHerdPresets(mapModel);
   const showHerdChoice = hasMapHerdChoice(mapModel);

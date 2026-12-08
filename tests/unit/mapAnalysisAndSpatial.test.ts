@@ -321,6 +321,7 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       'src/data/mapModelProfileValidators.ts',
       'src/data/mapReplayManifests.ts',
       'src/domain/buildMapEnv.ts',
+      'src/features/maps/mapForestChokeTopologyLayout.ts',
     ];
     while (queue.length) {
       const cur = queue.shift()!;
@@ -388,7 +389,12 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       mkRoute('flank_to_cross_enemy_choke', 'flank', 'flank', 'cross_enemy', 'choke_corridor', 90),
     ];
     expect(generateRingTopologySlots(bf3, { selfRole: 'flank' }).edges.map((e) => e.toSlotIndex)).toEqual([2, 3]);
-    expect(resolveMapWorkbenchCapabilities(bf3, ['3v3'])).toMatchObject({ viewMode: 'unsupported', supportsSandbox: false });
+    expect(resolveMapWorkbenchCapabilities(bf3, ['3v3'])).toMatchObject({
+      viewMode: 'forest_choke',
+      isForestChoke: true,
+      isSupportedViewMode: true,
+      supportsSandbox: false,
+    });
     const arena4Pocket = structuredClone(arena4v4);
     arena4Pocket.spatialRoutes = [mkRoute('pocket_to_ally_pocket_gate', 'pocket', 'pocket', 'ally_adjacent', 'gate_only', 30)];
     expect(generateRingTopologySlots(arena4Pocket, { selfRole: 'pocket' }).edges[0]!.toSlotIndex).toBe(2);

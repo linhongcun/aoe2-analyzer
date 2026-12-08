@@ -1,0 +1,217 @@
+/* 黑森林 1v1-4v4 树海林道拓扑、隘口结构实测卡、双生态微卡与 0 局静态占位样式（Issue 1997）。
+ * 100% 消费 tokens.css 语义变量，零原始色值；全部 @container map-wb 断点统一置于文件末尾防覆写。 */
+.map-bf-forest-bg {
+  fill: var(--color-good-soft);
+  stroke: var(--color-good);
+  stroke-width: 1.4;
+}
+.map-bf-canopy-dot {
+  fill: var(--color-good);
+  opacity: 0.14;
+}
+.map-bf-clearing {
+  fill: var(--color-surface);
+  stroke: var(--color-good);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.map-bf-clearing-center {
+  fill: var(--color-surface-2);
+  stroke: var(--color-accent-border);
+  stroke-dasharray: 3 3;
+}
+.map-bf-corridor-band {
+  fill: none;
+  stroke: var(--color-surface);
+  stroke-width: 14;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.map-bf-side-channel {
+  fill: none;
+  stroke: var(--color-warn);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 4;
+  opacity: 0.5;
+}
+.map-bf-straight-line {
+  stroke: var(--color-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.85;
+}
+.map-bf-route-curve {
+  fill: none;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+.map-bf-route-curve.is-enemy { stroke: var(--color-bad); }
+.map-bf-route-curve.is-ally { stroke: var(--color-link); }
+.map-bf-route-curve.is-relic { stroke: var(--color-accent); }
+.map-bf-caliper line {
+  stroke: var(--color-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.map-bf-solo-self-ring {
+  fill: none;
+  stroke: var(--color-link);
+  stroke-width: 2;
+}
+.map-bf-node-solo-self {
+  fill: var(--color-link);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+.map-bf-node-text-solo-self {
+  fill: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+}
+
+/* 7 项树海图例色块 */
+.map-bf-swatch-forest {
+  background: var(--color-good-soft);
+  border-color: var(--color-good);
+}
+.map-bf-swatch-straight {
+  background: transparent;
+  height: 0;
+  border: 0;
+  border-top: 2px dashed var(--color-muted);
+}
+.map-bf-swatch-bfs {
+  background: var(--color-bad);
+  height: 3px;
+  border: 0;
+}
+.map-bf-swatch-caliper {
+  background: transparent;
+  border-color: var(--color-text);
+  border-width: 1.5px;
+}
+.map-bf-swatch-side {
+  background: transparent;
+  height: 0;
+  border: 0;
+  border-top: 2px dashed var(--color-warn);
+}
+
+/* 右侧面板次列视觉区隔 */
+.map-bf-metric-secondary {
+  padding-left: 8px;
+  border-left: 1px solid var(--color-line);
+}
+
+/* 子块 A 下方黑森林双生态微卡 */
+.map-bf-eco-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+.map-bf-eco-card {
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 10px;
+}
+.map-bf-eco-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--fs-xs);
+}
+.map-bf-eco-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: var(--color-text-2);
+}
+.map-bf-eco-row strong { color: var(--color-text); }
+
+/* 扩展槽卡 1 / 卡 2 布局 */
+.map-bf-ratio-legend-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.map-bf-ratio-legend-2 li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-size: var(--fs-xs);
+}
+.map-bf-ratio-legend-2 strong {
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+.map-bf-dual-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.map-bf-right-slot-stack {
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* 1v1 0 局静态 RMS 约束占位卡 */
+.map-bf-rms-placeholder {
+  margin-top: var(--space-5);
+  border-left: 4px solid var(--color-accent);
+  gap: var(--space-3);
+}
+.map-bf-rms-desc {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.map-bf-switch-4v4-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+}
+.map-bf-switch-4v4-btn:hover { background: var(--color-accent-hover); }
+.map-bf-rms-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.map-bf-rms-item {
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.map-bf-rms-item strong {
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+
+/* 容器查询断点统一置于样式表末尾（Issue 1997）：保证 901px 内宽 455px 稳守单列、1280px 稳切多列。 */
+@container map-wb (min-width: 660px) {
+  .map-bf-eco-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .map-bf-rms-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

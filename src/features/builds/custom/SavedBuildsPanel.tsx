@@ -1,9 +1,8 @@
 /** 本地多方案收藏列表与三类容错提示（issue 1846）。 */
 import { useState } from 'react';
 import { civByEn } from '../../../data';
-import { getMapPhysicalModel } from '../../../data/mapModels';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
-import { formatMapEnvLabel } from '../../../domain/buildMapEnv';
+import { formatMapEnvLabel, getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
 import { hasMapHerdChoice, isMapHerdPresetId, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -16,7 +15,7 @@ function buildQuickSummary(item: SavedCustomBuild): string {
   if (!item.mapEnv) {
     tags.push('通用标准陆图（旧收藏默认）');
   } else {
-    const model = getMapPhysicalModel(item.mapEnv.mapId);
+    const model = getSandboxMapPhysicalModel(item.mapEnv.mapId);
     if (model && hasMapHerdChoice(model)) {
       const rawHerd = item.mapEnv.herd ?? item.goal.mapContext?.herd ?? item.goal.mapFood?.herd;
       const preset = resolveMapHerdPreset(model, isMapHerdPresetId(rawHerd) ? rawHerd : undefined);

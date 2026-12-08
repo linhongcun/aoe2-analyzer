@@ -9,6 +9,7 @@ import {
   defaultRoleForMatchSize,
   defaultRoleForModel,
   getAvailableRolesForModel,
+  getDefaultMatchSizeForMap,
   MAP_RANKED_SIZE_SPECS,
 } from '../../../domain/mapSpatial';
 import { Icon } from '../../../shared/ui/Icon';
@@ -23,6 +24,7 @@ import { MapArena1v1SpatialPanel } from './MapArena1v1SpatialPanel';
 import { MapArenaPhysicalSlot } from './MapArenaPhysicalSlot';
 import { MapBaseStatsSection, type MapSpecificPhysicalSlotProps } from './MapBaseStatsSection';
 import { MapCalibrationBadge } from './MapCalibrationBadge';
+import { MapForestChokeWorkbenchBody } from './MapForestChokeWorkbenchBody';
 import { MapMultiTopologySvg } from './MapMultiTopologySvg';
 import { MapOpenWorkbenchBody } from './MapOpenWorkbenchBody';
 import { MapProvenanceDetails } from './MapProvenanceDetails';
@@ -36,6 +38,7 @@ import './map-workbench-multisize.css';
 import './map-workbench-stats.css';
 import './map-workbench-provenance.css';
 import './map-workbench-open.css';
+import './map-workbench-forest.css';
 
 const renderArenaSpecificSlot = (props: MapSpecificPhysicalSlotProps) => <MapArenaPhysicalSlot {...props} />;
 
@@ -65,9 +68,19 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     });
   }, [provenanceScopeKey]);
 
+  const defaultSize = useMemo(() => getDefaultMatchSizeForMap(mapId, effectiveAvailableSizes), [mapId, effectiveAvailableSizes]);
+  const enclosedKind = model.topology.enclosedKind;
+
   const parsed = useMemo(
-    () => parseMapAnalysisParams(params, { availableSizes: effectiveAvailableSizes, mapName: model.name, isOpenMap: capabilities.isOpenMap }),
-    [params, effectiveAvailableSizes, model.name, capabilities.isOpenMap],
+    () =>
+      parseMapAnalysisParams(params, {
+        availableSizes: effectiveAvailableSizes,
+        defaultSize,
+        enclosedKind,
+        mapName: model.name,
+        isOpenMap: capabilities.isOpenMap,
+      }),
+    [params, effectiveAvailableSizes, defaultSize, enclosedKind, model.name, capabilities.isOpenMap],
   );
   const activeState = parsed.state;
   const zoneSummary = useMemo(() => summarizeZoneResources(model, { herd: activeState.herd }), [model, activeState.herd]);
@@ -75,10 +88,14 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
   const commitPatch = useCallback(
     (patch: Partial<MapAnalysisState>) => {
       const candidate: MapAnalysisState = { ...activeState, ...patch };
-      const nextParams = serializeMapAnalysisParams(mapId, candidate, { isOpenMap: capabilities.isOpenMap });
+      const nextParams = serializeMapAnalysisParams(mapId, candidate, {
+        defaultSize,
+        enclosedKind,
+        isOpenMap: capabilities.isOpenMap,
+      });
       onUpdateParams(nextParams);
     },
-    [activeState, capabilities.isOpenMap, mapId, onUpdateParams],
+    [activeState, capabilities.isOpenMap, defaultSize, enclosedKind, mapId, onUpdateParams],
   );
 
   const switchSize = useCallback(
@@ -86,25 +103,26 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
       if (nextSize === activeState.size || !effectiveAvailableSizes.includes(nextSize)) return;
       const nextModel = getMapPhysicalModel(mapId, nextSize);
       const nextRole = nextModel ? defaultRoleForModel(nextModel) : defaultRoleForMatchSize(nextSize);
-      commitPatch({ size: nextSize, role: nextRole, route: defaultPrimaryRouteFor(nextSize, nextRole) });
+      const nextKind = nextModel?.topology.enclosedKind ?? enclosedKind;
+      commitPatch({ size: nextSize, role: nextRole, route: defaultPrimaryRouteFor(nextSize, nextRole, nextKind) });
     },
-    [activeState.size, effectiveAvailableSizes, mapId, commitPatch],
+    [activeState.size, effectiveAvailableSizes, enclosedKind, mapId, commitPatch],
   );
   const switchRole = useCallback(
     (nextRole: MapPlayerRole) => {
       if (nextRole === activeState.role || !getAvailableRolesForModel(model).includes(nextRole)) return;
-      commitPatch({ role: nextRole, route: defaultPrimaryRouteFor(activeState.size, nextRole) });
+      commitPatch({ role: nextRole, route: defaultPrimaryRouteFor(activeState.size, nextRole, enclosedKind) });
     },
-    [activeState.size, activeState.role, model, commitPatch],
+    [activeState.size, activeState.role, enclosedKind, model, commitPatch],
   );
   const selectRoute = useCallback(
     (routeId: MapSpatialRouteId) => {
-      if (activeState.size === '1v1') return;
-      const canonicalId = normalizePrimaryRouteId(activeState.size, activeState.role, routeId);
+      if (defaultPrimaryRouteFor(activeState.size, activeState.role, enclosedKind) === null) return;
+      const canonicalId = normalizePrimaryRouteId(activeState.size, activeState.role, routeId, enclosedKind);
       if (!canonicalId || canonicalId === activeState.route) return;
       commitPatch({ route: canonicalId });
     },
-    [activeState.size, activeState.role, activeState.route, commitPatch],
+    [activeState.size, activeState.role, activeState.route, enclosedKind, commitPatch],
   );
   const actions = useMemo<MapWorkbenchActions>(
     () => ({ patchState: commitPatch, switchSize, switchRole, selectRoute }),
@@ -136,12 +154,17 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     () =>
       buildWorkbenchHeaderCopy(model, {
         isOpenMap: capabilities.isOpenMap,
+        isForestChoke: capabilities.isForestChoke,
         isTeamSize: capabilities.isTeamSize,
         sizePresetZh: MAP_RANKED_SIZE_SPECS[model.matchSize].sizePresetZh,
         calibration,
       }),
-    [model, capabilities.isOpenMap, capabilities.isTeamSize, calibration],
+    [model, capabilities.isOpenMap, capabilities.isForestChoke, capabilities.isTeamSize, calibration],
   );
+  const bfSmallSampleOverride =
+    capabilities.isForestChoke && calibration.state === 'small_sample'
+      ? `同版标准 2 人局 · ${calibration.sampleMatchCount} 局实测（未满 30 局校准门槛）`
+      : undefined;
   const datBadge = getProvenanceBadgeMeta('dat_fixed');
   const rmsBadge = getProvenanceBadgeMeta('rms_script_bound');
 
@@ -173,7 +196,7 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
           <MapCalibrationBadge
             summary={calibration}
             onJumpToProvenance={calibration.state === 'rms_only' ? undefined : handleJumpToProvenance}
-            smallSampleTextOverride={headerCopy.openSmallSampleOverride}
+            smallSampleTextOverride={bfSmallSampleOverride ?? headerCopy.openSmallSampleOverride}
           />
         </div>
       </header>
@@ -190,6 +213,15 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
 
       {capabilities.viewMode === 'open_1v1' ? (
         <MapOpenWorkbenchBody model={model} state={activeState} zoneSummary={zoneSummary} />
+      ) : capabilities.viewMode === 'forest_choke' ? (
+        <MapForestChokeWorkbenchBody
+          model={model}
+          state={activeState}
+          actions={actions}
+          calibration={calibration}
+          zoneSummary={zoneSummary}
+          onJumpToProvenance={handleJumpToProvenance}
+        />
       ) : capabilities.viewMode === 'closed_team' && multiTopoLayout ? (
         <>
           <div className="map-wb-spatial-grid">

@@ -4,7 +4,7 @@ import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
 import { getMapAvailableMatchSizes, getMapPhysicalModel, hasMultiSizeMapModels, MAP_MODELS_ALL } from '../../data/mapModels';
 import { isSandboxSupportedMapId } from '../../domain/buildMapEnv';
 import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
-import { isMapMatchSize } from '../../domain/mapSpatial';
+import { getDefaultMatchSizeForMap, isMapMatchSize } from '../../domain/mapSpatial';
 import { CatalogShell } from '../../shared/ui/CatalogShell';
 import { Icon } from '../../shared/ui/Icon';
 import { useMediaQuery } from '../../shared/ui/ToolShell';
@@ -45,8 +45,10 @@ export default function Maps() {
   const selection = selectMap({ raw, filteredIds: filtered.map((m) => m.id), knownIds: KNOWN_IDS, implicitId });
   const selected = selection.kind === 'map' ? catalog.maps.find((m) => m.id === selection.id) : undefined;
   const availableSizes = selected ? getMapAvailableMatchSizes(selected.id) : [];
-  const basePhysicalModel = selected ? getMapPhysicalModel(selected.id) : undefined;
-  const isOpenSelectedMap = basePhysicalModel?.topology.enclosedKind === 'open';
+  const defaultSize = selected ? getDefaultMatchSizeForMap(selected.id, availableSizes) : '1v1';
+  const basePhysicalModel = selected ? (getMapPhysicalModel(selected.id, defaultSize) ?? getMapPhysicalModel(selected.id)) : undefined;
+  const selectedEnclosedKind = basePhysicalModel?.topology.enclosedKind;
+  const isOpenSelectedMap = selectedEnclosedKind === 'open';
   const hasHerdChoice = basePhysicalModel ? hasMapHerdChoice(basePhysicalModel) : false;
   const missing = selection.kind === 'missing';
   const canonical = canonicalizeMapSearchParams({
@@ -56,11 +58,13 @@ export default function Maps() {
     selectedId: selected?.id ?? null,
     selectedName: selected?.name ?? null,
     availableSizes,
+    defaultSize,
+    enclosedKind: selectedEnclosedKind,
     isOpenMap: isOpenSelectedMap,
     hasHerdChoice,
   });
   const parsedMapParams = canonical.parsed;
-  const physicalModel = selected && availableSizes.length > 0 ? getMapPhysicalModel(selected.id, parsedMapParams?.state.size ?? '1v1') : undefined;
+  const physicalModel = selected && availableSizes.length > 0 ? getMapPhysicalModel(selected.id, parsedMapParams?.state.size ?? defaultSize) : undefined;
   const multiSizeSupported = selected ? hasMultiSizeMapModels(selected.id) : false;
   const rawSizeParam = params.get('size')?.trim() ?? '';
   const unmodeledTeamSize = selected && availableSizes.length === 0 && isMapMatchSize(rawSizeParam) && rawSizeParam !== '1v1' ? rawSizeParam : null;
@@ -104,7 +108,12 @@ export default function Maps() {
     void share.copy(() => {
       const baseHref = typeof document !== 'undefined' ? document.baseURI : window.location.href;
       const shareSearch = parsedMapParams
-        ? serializeMapAnalysisParams(selected.id, parsedMapParams.state, { isOpenMap: isOpenSelectedMap, hasHerdChoice }).toString()
+        ? serializeMapAnalysisParams(selected.id, parsedMapParams.state, {
+            defaultSize,
+            enclosedKind: selectedEnclosedKind,
+            isOpenMap: isOpenSelectedMap,
+            hasHerdChoice,
+          }).toString()
         : canonical.canonicalSearch;
       return buildMapShareUrlFromSearch(baseHref, shareSearch);
     });

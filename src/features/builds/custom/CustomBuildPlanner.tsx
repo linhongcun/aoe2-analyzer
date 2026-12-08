@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
-import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import { MAX_HARASSMENT_EVENTS } from '../../../domain/buildHarassmentTypes';
-import { extractMapSiteDistances, mapHasWater } from '../../../domain/buildMapEnv';
+import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapHasWater } from '../../../domain/buildMapEnv';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import { Icon } from '../../../shared/ui/Icon';
 import { SandboxHarassmentPanel } from '../SandboxHarassmentPanel';
@@ -54,7 +53,7 @@ export default function CustomBuildPlanner({
     [core, trees, draft.civ, draft.targetAge, draft.mapId],
   );
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
-  const mapModel = useMemo(() => (draft.mapId ? (getMapPhysicalModel(draft.mapId) ?? null) : null), [draft.mapId]);
+  const mapModel = useMemo(() => (draft.mapId ? getSandboxMapPhysicalModel(draft.mapId) : null), [draft.mapId]);
   const siteDistances = useMemo(() => extractMapSiteDistances(mapModel, draft.tier), [mapModel, draft.tier]);
   const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(mapModel, draft.tier), [mapModel, draft.tier]);
   const currentResultForCompare = useMemo(

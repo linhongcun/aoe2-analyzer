@@ -77,6 +77,23 @@ export function isMapPlayerRole(value: unknown): value is MapPlayerRole {
   return value === 'solo' || value === 'flank' || value === 'pocket';
 }
 
+const MAP_DEFAULT_MATCH_SIZE_BY_ID: Readonly<Record<string, MapMatchSize>> = Object.freeze({
+  'black-forest': '4v4',
+});
+
+/** 地图级默认对局规模（黑森林默认 4v4 满校准团战标杆档，其余地图默认 1v1）。 */
+export function getDefaultMatchSizeForMap(
+  mapId: string | null | undefined,
+  availableSizes?: readonly MapMatchSize[],
+): MapMatchSize {
+  const preferred: MapMatchSize =
+    mapId && Object.hasOwn(MAP_DEFAULT_MATCH_SIZE_BY_ID, mapId) ? MAP_DEFAULT_MATCH_SIZE_BY_ID[mapId]! : '1v1';
+  if (availableSizes && availableSizes.length > 0) {
+    return availableSizes.includes(preferred) ? preferred : availableSizes[0]!;
+  }
+  return preferred;
+}
+
 /** 确定性百分格整数半入中位数推导：零 IEEE-754 .xx5 舍入漂移 */
 export function computeReplayMetricRange(tilesList: readonly number[]): TileRange {
   if (tilesList.length === 0) throw new Error('样本距离数组不能为空');

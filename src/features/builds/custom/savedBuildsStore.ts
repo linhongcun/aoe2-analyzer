@@ -1,10 +1,9 @@
 /** 本地多方案收藏存储（issue 1846）：自建 localSlot，零 CORE 依赖，不改 sessionSlot.ts。 */
 import type { SimParams } from '../../../domain/buildSim';
 import type { CustomBuildGoal } from '../../../domain/customBuildPlanner';
-import { getMapPhysicalModel } from '../../../data/mapModels';
 import { hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
-import { parseDistanceTier } from '../../../domain/buildMapEnv';
+import { getSandboxMapPhysicalModel, parseDistanceTier } from '../../../domain/buildMapEnv';
 
 export const SAVED_BUILDS_STORAGE_KEY = 'aoe2-custom-builds-v1';
 export const SAVED_BUILDS_VERSION = 1;
@@ -96,7 +95,7 @@ export function localSlot(key: string, storage: () => Storage | null = () => (ty
 
 function sanitizeSavedMapEnv(raw: unknown): SavedBuildMapEnv | undefined {
   if (!isObj(raw) || typeof raw.mapId !== 'string') return undefined;
-  const model = getMapPhysicalModel(raw.mapId);
+  const model = getSandboxMapPhysicalModel(raw.mapId);
   if (!model) return undefined;
   const tier = parseDistanceTier(typeof raw.tier === 'string' ? raw.tier : null).tier;
   const herd = hasMapHerdChoice(model) && isMapHerdPresetId(raw.herd) && raw.herd === 'cow' ? 'cow' : undefined;

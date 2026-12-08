@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { buildOrders } from '../../data/buildOrders';
-import { getMapPhysicalModel } from '../../data/mapModels';
-import { resolveBuildMapEnv, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
+import { getSandboxMapPhysicalModel, isSandboxSupportedMapId, resolveBuildMapEnv, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import { sandboxClassicAbPath } from '../../domain/buildRoute';
 import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
@@ -43,10 +42,10 @@ function loadListMeta(): Promise<ListMetaModule> {
 
 function applyDefaultEnv(next: URLSearchParams, env: SandboxDefaultEnv, clearHerd: boolean) {
   if (env.civ) next.set('civ', env.civ); else next.delete('civ');
-  if (env.mapId) {
+  if (env.mapId && isSandboxSupportedMapId(env.mapId)) {
     next.set('map', env.mapId);
     if (env.tier === 'typical') next.delete('tier'); else next.set('tier', env.tier);
-    if (clearHerd && !hasMapHerdChoice(getMapPhysicalModel(env.mapId))) next.delete('herd');
+    if (clearHerd && !hasMapHerdChoice(getSandboxMapPhysicalModel(env.mapId))) next.delete('herd');
   } else {
     next.delete('map'); next.delete('tier');
     if (clearHerd) next.delete('herd');
@@ -117,10 +116,11 @@ function BuildCatalog({
     setSp(next, { replace: true });
   };
   const selectMap = (mapId: string | null) => {
-    if (isAbMode) return setDefaultEnv((prev) => ({ ...prev, mapId, tier: mapId ? prev.tier : 'typical' }));
+    const safeMapId = mapId && isSandboxSupportedMapId(mapId) ? mapId : null;
+    if (isAbMode) return setDefaultEnv((prev) => ({ ...prev, mapId: safeMapId, tier: safeMapId ? prev.tier : 'typical' }));
     clearAllMapNotices();
     const next = new URLSearchParams(sp);
-    if (mapId) { next.set('map', mapId); if (!hasMapHerdChoice(getMapPhysicalModel(mapId))) next.delete('herd'); }
+    if (safeMapId) { next.set('map', safeMapId); if (!hasMapHerdChoice(getSandboxMapPhysicalModel(safeMapId))) next.delete('herd'); }
     else { next.delete('map'); next.delete('tier'); next.delete('herd'); }
     setSp(next, { replace: true });
   };

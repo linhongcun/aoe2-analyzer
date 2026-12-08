@@ -4,8 +4,9 @@
  */
 import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapPercent, formatMapTiles1, getQuantileTierLabels, resolveRoleProfileSlice } from '../../../domain/mapMetricFormat';
-import type { DistanceQuantileSummary, DistanceTier, MapPhysicalModel, MapPlayerRole } from '../../../domain/mapModelTypes';
+import type { DistanceTier, MapPhysicalModel, MapPlayerRole } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
+import { resolveQuantileBand } from '../mapWorkbenchFormat';
 
 export interface MapElevationContrastCardProps {
   readonly model: MapPhysicalModel;
@@ -14,19 +15,15 @@ export interface MapElevationContrastCardProps {
   readonly calibration: MapCalibrationSummary;
 }
 
-function pickQuantile(q: DistanceQuantileSummary, seed: DistanceTier): number {
-  return seed === 'min' ? q.p10 : seed === 'max' ? q.p90 : q.p50;
-}
-
 export function MapElevationContrastCard({ model, role, seed, calibration }: MapElevationContrastCardProps) {
   const elevProfile = model.elevationProfile;
   if (!elevProfile) return null;
 
   const activeElevation = resolveRoleProfileSlice(elevProfile, role) ?? elevProfile;
   const tierLabels = getQuantileTierLabels(calibration.state);
-  const slopeQ = activeElevation.base15TileSlopeRatio;
-  const tcDeficitQ = activeElevation.tcLocalMaxDeficitTiles;
-  const midfieldQ = elevProfile.midfieldMaxElevationRange;
+  const slopeBand = resolveQuantileBand(activeElevation.base15TileSlopeRatio, seed, calibration.state);
+  const tcDeficitBand = resolveQuantileBand(activeElevation.tcLocalMaxDeficitTiles, seed, calibration.state);
+  const midfieldBand = resolveQuantileBand(elevProfile.midfieldMaxElevationRange, seed, calibration.state);
   const contrast = activeElevation.mainGoldElevationContrast;
 
   return (
@@ -42,31 +39,31 @@ export function MapElevationContrastCard({ model, role, seed, calibration }: Map
       <dl className="map-stat-kv-grid">
         <div className="map-stat-kv-box ds-subcard">
           <dt>基地 15 格不可建坡地</dt>
-          <dd className="num nw">{formatMapPercent(pickQuantile(slopeQ, seed))}</dd>
+          <dd className="num nw">{formatMapPercent(slopeBand.value)}</dd>
           <dd className="map-stat-kv-sub">
             {tierLabels.spanPrefix}{' '}
             <span className="num nw">
-              {formatMapPercent(slopeQ.p10)}–{formatMapPercent(slopeQ.p90)}
+              {formatMapPercent(slopeBand.lo)}–{formatMapPercent(slopeBand.hi)}
             </span>
           </dd>
         </div>
         <div className="map-stat-kv-box ds-subcard">
           <dt>TC 15 格局地最大高差</dt>
-          <dd className="num nw">{formatMapTiles1(pickQuantile(tcDeficitQ, seed))} 级</dd>
+          <dd className="num nw">{formatMapTiles1(tcDeficitBand.value)} 级</dd>
           <dd className="map-stat-kv-sub">
             {tierLabels.spanPrefix}{' '}
             <span className="num nw">
-              {formatMapTiles1(tcDeficitQ.p10)}–{formatMapTiles1(tcDeficitQ.p90)} 级
+              {formatMapTiles1(tcDeficitBand.lo)}–{formatMapTiles1(tcDeficitBand.hi)} 级
             </span>
           </dd>
         </div>
         <div className="map-stat-kv-box ds-subcard">
           <dt>中场区域最大高差</dt>
-          <dd className="num nw">{formatMapTiles1(pickQuantile(midfieldQ, seed))} 级</dd>
+          <dd className="num nw">{formatMapTiles1(midfieldBand.value)} 级</dd>
           <dd className="map-stat-kv-sub">
             {tierLabels.spanPrefix}{' '}
             <span className="num nw">
-              {formatMapTiles1(midfieldQ.p10)}–{formatMapTiles1(midfieldQ.p90)} 级
+              {formatMapTiles1(midfieldBand.lo)}–{formatMapTiles1(midfieldBand.hi)} 级
             </span>
           </dd>
         </div>

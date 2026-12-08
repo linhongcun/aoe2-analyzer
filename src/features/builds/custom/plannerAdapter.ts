@@ -1,9 +1,8 @@
 /** 自定义开局 UI 与纯领域求解引擎之间的唯一适配边界。 */
 import { ECO } from '../../../data/eco';
-import { getMapPhysicalModel } from '../../../data/mapModels';
 import { cloneHarassmentEvents, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { Res } from '../../../domain/buildSim';
-import { extractMapSiteDistances, mapNominalMineCaps } from '../../../domain/buildMapEnv';
+import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapNominalMineCaps } from '../../../domain/buildMapEnv';
 import { hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
 import type { MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
@@ -55,7 +54,7 @@ function productionRowsFromDraft(draft: CustomBuildDraft): ProductionGoalRow[] {
 export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
   const production = productionRowsFromDraft(draft).filter((row) => row.count > 0);
   const market = cloneMarketGoal(draft.market);
-  const model = draft.mapId ? getMapPhysicalModel(draft.mapId) : null;
+  const model = draft.mapId ? getSandboxMapPhysicalModel(draft.mapId) : null;
   const activeHerd: MapHerdPresetId = model && hasMapHerdChoice(model) && draft.herd === 'cow' ? 'cow' : 'sheep';
   const foodCfg = model ? projectMapToNaturalFoodConfig(model, { deerCount: draft.deer, herd: activeHerd }) : null;
   const mapFood = foodCfg
@@ -117,7 +116,7 @@ export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
   const deer = (rawDeer === 1 || rawDeer === 2 || rawDeer === 3 ? rawDeer : 0) as 0 | 1 | 2 | 3;
   const targetAge = (g.targetAge === 2 || g.targetAge === 3 || g.targetAge === 4 ? g.targetAge : 3) as 2 | 3 | 4;
   const rawMapId = saved.mapEnv?.mapId ?? g.mapContext?.mapId ?? null;
-  const model = rawMapId ? getMapPhysicalModel(rawMapId) : undefined;
+  const model = rawMapId ? getSandboxMapPhysicalModel(rawMapId) : null;
   const mapId = model ? rawMapId : null;
   const tier = mapId ? (saved.mapEnv?.tier ?? g.mapContext?.tier ?? 'typical') : 'typical';
   const rawHerd = saved.mapEnv?.herd ?? g.mapContext?.herd ?? g.mapFood?.herd;
