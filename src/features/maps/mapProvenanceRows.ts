@@ -16,13 +16,13 @@ import {
   wallExtQuantilesToClearanceMetric,
 } from '../../domain/mapMetricFormat';
 import type {
-  DistanceMeasurementBasis,
   DistanceMetric,
   MapBaseSiteDistanceKey,
   MapPhysicalModel,
   MapPlayerRole,
 } from '../../domain/mapModelTypes';
 import { getSpatialRoutes } from '../../domain/mapSpatial';
+import type { ProvenanceRowBasis } from './mapWorkbenchFormat';
 
 export interface ProvenanceSummaryCard {
   readonly id: string;
@@ -34,7 +34,7 @@ export interface ProvenanceSummaryCard {
 export interface ProvenanceBasisRow {
   readonly id: string;
   readonly label: string;
-  readonly basis: DistanceMeasurementBasis | 'mixed' | 'unknown';
+  readonly basis: ProvenanceRowBasis;
   readonly tierText: string;
   readonly extremeText: string;
   readonly note: string;
@@ -212,65 +212,76 @@ export function buildProvenanceBasisRows(
   const relicMin = formatMapInt(model.zones.center.relicMinDistanceFromPlayerTiles);
   const ring = model.teamLayout.nominalSpawnRingRadiusTiles;
   const c = model.zones.center;
-  const rows: ProvenanceBasisRow[] = [
-    {
+  const enc = model.enclosureProfile;
+  const activeEnc = resolveRoleProfileSlice(enc, role) ?? enc;
+  const hasWallEnclosure = Boolean(enc) || model.startingAssets.initialPresetWall || model.topology.wallThicknessTiles > 0;
+  const rows: ProvenanceBasisRow[] = [];
+  if (hasWallEnclosure) {
+    rows.push({
       id: 'script-wall-radius',
       label: model.matchSize === '1v1' ? '出生点至预建石墙（脚本）' : '出生点至预建石墙 / 名义出生环',
       basis: 'rms_script_radius',
       tierText: ring !== undefined && model.matchSize !== '1v1' ? `${wallR} 格 / 环 ${formatMapTiles1(ring)} 格` : `${wallR} 格`,
       extremeText: '—',
       note: `${calibration.scriptFile} ${model.rmsAnchor.scriptVersion} 脚本生成参数，不等同于实际可通行步距。`,
-    },
-    {
-      id: 'script-relic-min',
-      label: '出生点至中场圣物（脚本约束）',
-      basis: 'rms_script_radius',
-      tierText: `≥ ${relicMin} 格`,
-      extremeText: '—',
-      note: `全图 ${formatMapInt(c.relicCount)} 件圣物距出生点 ≥ ${relicMin} 格${c.relicTempMinSpacingTiles !== undefined ? `，同批临时间距 ${formatMapTiles1(c.relicTempMinSpacingTiles)} 格` : ''}。`,
-    },
-  ];
-
-  const enc = model.enclosureProfile;
-  const activeEnc = resolveRoleProfileSlice(enc, role) ?? enc;
+    });
+  }
+  rows.push({
+    id: 'script-relic-min',
+    label: '出生点至中场圣物（脚本约束）',
+    basis: 'rms_script_radius',
+    tierText: `≥ ${relicMin} 格`,
+    extremeText: '—',
+    note: `全图 ${formatMapInt(c.relicCount)} 件圣物距出生点 ≥ ${relicMin} 格${c.relicTempMinSpacingTiles !== undefined ? `，同批临时间距 ${formatMapTiles1(c.relicTempMinSpacingTiles)} 格` : ''}。`,
+  });
 
   if (model.matchSize === '1v1') {
-    rows.push(
-      buildWalkableRow('gate-to-enemy-wall', '己门至最近敌墙或城门', d.ownGateToEnemyGateTiles, '城门外缘至敌方最近石墙或城门。'),
-      buildWalkableRow('gate-to-enemy-gate-only', '己门至敌方城门（门对门）', d.ownGateToEnemyGateOnlyTiles, '严格城门对城门距离。'),
-      buildWalkableRow('tc-to-own-gate', '己方 TC 至己方城门', d.tcToOwnGateTiles, `对应脚本墙半径 ${wallR} 格实测距。`),
-      buildWalkableRow('tc-to-enemy-wall', '己方 TC 至最近敌墙或城门', d.ownTcToEnemyWallTiles, '独立多局实测，非分段分位机械直加。'),
-      buildWalkableRow('gate-to-nearest-relic', '己门至近侧圣物', d.ownGateToRelicNearestTiles, `全图 ${formatMapInt(c.relicCount)} 件圣物中最近 1 件。`),
-      buildWalkableRow('gate-to-median-relic', '己门至中位圣物', d.ownGateToRelicMedianTiles, '全图 5 件圣物排序中位 1 件。'),
-      buildWalkableRow('gate-to-farthest-relic', '己门至全图最远圣物', d.ownGateToRelicFarthestTiles, '全图 5 件圣物中最远 1 件。'),
-    );
+    if (hasWallEnclosure) {
+      rows.push(
+        buildWalkableRow('gate-to-enemy-wall', '己门至最近敌墙或城门', d.ownGateToEnemyGateTiles, '城门外缘至敌方最近石墙或城门。'),
+        buildWalkableRow('gate-to-enemy-gate-only', '己门至敌方城门（门对门）', d.ownGateToEnemyGateOnlyTiles, '严格城门对城门距离。'),
+        buildWalkableRow('tc-to-own-gate', '己方 TC 至己方城门', d.tcToOwnGateTiles, `对应脚本墙半径 ${wallR} 格实测距。`),
+        buildWalkableRow('tc-to-enemy-wall', '己方 TC 至最近敌墙或城门', d.ownTcToEnemyWallTiles, '独立多局实测，非分段分位机械直加。'),
+        buildWalkableRow('gate-to-nearest-relic', '己门至近侧圣物', d.ownGateToRelicNearestTiles, `全图 ${formatMapInt(c.relicCount)} 件圣物中最近 1 件。`),
+        buildWalkableRow('gate-to-median-relic', '己门至中位圣物', d.ownGateToRelicMedianTiles, '全图 5 件圣物排序中位 1 件。'),
+        buildWalkableRow('gate-to-farthest-relic', '己门至全图最远圣物', d.ownGateToRelicFarthestTiles, '全图 5 件圣物中最远 1 件。'),
+      );
+    } else {
+      for (const route of getSpatialRoutes(model, { role })) {
+        rows.push(buildWalkableRow(`spatial-${route.routeId}`, route.labelZh, route.metric, route.metric.provenance.summary));
+      }
+    }
   } else {
     for (const route of getSpatialRoutes(model, { role })) {
       rows.push(buildWalkableRow(`spatial-${route.routeId}`, route.labelZh, route.metric, route.metric.provenance.summary));
     }
-    rows.push(
-      buildWalkableRow('tc-to-own-gate', '己方 TC 至己方城门', d.tcToOwnGateTiles, `全图聚合实测，对应脚本墙半径 ${wallR} 格。`),
-      buildWalkableRow('tc-to-enemy-wall', '己方 TC 至最近敌墙或城门', d.ownTcToEnemyWallTiles, '独立多局实测，非分段分位机械直加。'),
-    );
+    if (hasWallEnclosure) {
+      rows.push(
+        buildWalkableRow('tc-to-own-gate', '己方 TC 至己方城门', d.tcToOwnGateTiles, `全图聚合实测，对应脚本墙半径 ${wallR} 格。`),
+        buildWalkableRow('tc-to-enemy-wall', '己方 TC 至最近敌墙或城门', d.ownTcToEnemyWallTiles, '独立多局实测，非分段分位机械直加。'),
+      );
+    }
   }
 
-  const nonFrontMetric = activeEnc && enc ? wallExtQuantilesToClearanceMetric(activeEnc.nonFrontMainGoldNearestWallExt, wallThick, enc.provenance) : undefined;
-  rows.push(
-    buildWallClearanceRow('front-gold-to-wall', '前向主金至石墙内缘', d.mainGoldToWallTiles, wallThick, '仅统计前向扇区主金。'),
-    nonFrontMetric
-      ? buildWallClearanceRow('nonfront-gold-to-wall', '非前向主金（侧/背）至石墙内缘', nonFrontMetric, wallThick, '汇总侧向与背向主金。')
-      : { id: 'nonfront-gold-to-wall', label: '非前向主金（侧/背）至石墙内缘', basis: 'unknown', tierText: '未采样', extremeText: '—', note: '多局分布待校准。' },
-    buildWallClearanceRow('main-stone-to-wall', '主石至石墙内缘', d.mainStoneToWallTiles, wallThick, '统计全部有效主石。'),
-    buildWallClearanceRow('tc-to-front-wall', '己方 TC 至前墙内缘', d.tcToFrontWallTiles, wallThick, '4×4 城镇中心至最近石墙内缘。'),
-    {
-      id: 'back-forest-depth',
-      label: '背靠树林切树深度',
-      basis: 'unknown',
-      tierText: '未采样',
-      extremeText: '—',
-      note: '外围可砍伐林带无唯一固定路径厚度，保持未采样诚实边界。',
-    },
-  );
+  if (hasWallEnclosure) {
+    const nonFrontMetric = activeEnc && enc ? wallExtQuantilesToClearanceMetric(activeEnc.nonFrontMainGoldNearestWallExt, wallThick, enc.provenance) : undefined;
+    rows.push(
+      buildWallClearanceRow('front-gold-to-wall', '前向主金至石墙内缘', d.mainGoldToWallTiles, wallThick, '仅统计前向扇区主金。'),
+      nonFrontMetric
+        ? buildWallClearanceRow('nonfront-gold-to-wall', '非前向主金（侧/背）至石墙内缘', nonFrontMetric, wallThick, '汇总侧向与背向主金。')
+        : { id: 'nonfront-gold-to-wall', label: '非前向主金（侧/背）至石墙内缘', basis: 'unknown', tierText: '未采样', extremeText: '—', note: '多局分布待校准。' },
+      buildWallClearanceRow('main-stone-to-wall', '主石至石墙内缘', d.mainStoneToWallTiles, wallThick, '统计全部有效主石。'),
+      buildWallClearanceRow('tc-to-front-wall', '己方 TC 至前墙内缘', d.tcToFrontWallTiles, wallThick, '4×4 城镇中心至最近石墙内缘。'),
+      {
+        id: 'back-forest-depth',
+        label: '背靠树林切树深度',
+        basis: 'unknown',
+        tierText: '未采样',
+        extremeText: '—',
+        note: '外围可砍伐林带无唯一固定路径厚度，保持未采样诚实边界。',
+      },
+    );
+  }
 
   return rows;
 }

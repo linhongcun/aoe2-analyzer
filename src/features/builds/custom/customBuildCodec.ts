@@ -1,11 +1,10 @@
 /** 自定义开局分享链接编解码：固定键序、缺省省略、单项容错。 */
 import type { CustomBuildOverrides, CustomMarketGoal, CustomPhase, CustomPhaseSplits, FeudalTransitionGoal } from '../../../domain/customBuildPlanner';
-import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
 import { cloneHarassmentEvents, decodeHarassmentParam, encodeHarassmentParam, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { Res } from '../../../domain/buildSim';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
-import { FISHING_SHIP_UNIT_ID, mapHasWater, resolveBuildMapEnv, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
+import { FISHING_SHIP_UNIT_ID, getSandboxMapPhysicalModel, mapHasWater, resolveBuildMapEnv, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
 import { appendExtraParams, hashRouteUrl, parseIntInRange, partitionExtraParams, pushUnique, setIfNotDefault, splitCsvTokens } from '../../../shared/utils/queryCodec';
 import { decodeCustomBuildHerd, encodeCustomBuildHerd } from './customBuildHerdCodec';
 import {
@@ -226,7 +225,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     notices,
   );
   const market = decodeMarketParam(sp.get('mkt'), notices);
-  const supportsThirdGold = extractMapGoldRelocateDefaults(mapId ? getMapPhysicalModel(mapId) : null, tier)?.thirdGoldToTcTiles != null;
+  const supportsThirdGold = extractMapGoldRelocateDefaults(getSandboxMapPhysicalModel(mapId), tier)?.thirdGoldToTcTiles != null;
   const evDecoded = decodeHarassmentParam(sp.get('ev'), { supportsThirdGold });
   for (const n of evDecoded.notices) pushUnique(notices, n);
   const hzDecoded = decodeHorizonParam(sp.get('hz'), targetAge);

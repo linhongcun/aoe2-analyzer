@@ -418,7 +418,7 @@ function assertNomadProfile(map: MapPhysicalModel, prof: MapNomadProfile, path: 
     `${path}/tc15TileReachable`,
     true,
   );
-  assertRatioMap(prof, ['offIslandVillagerSpawnRatio', 'tcAbandonRebuildRatio'], path);
+  assertRatioMap(prof, ['offIslandVillagerSpawnRatio', 'tcAbandonRebuildRatio', 'firstDockBuildRatio'], path);
   assertRatioMap(prof.coastlineBandRatios, ['coastalLe8', 'nearCoast8To15', 'inlandGt15'], `${path}/coastlineBandRatios`);
   assertRatioMap(prof.closeDropRates, ['under18PlayerRatio', 'under18MatchRatio', 'under25PlayerRatio', 'under25MatchRatio'], `${path}/closeDropRates`);
   assertRatioMap(

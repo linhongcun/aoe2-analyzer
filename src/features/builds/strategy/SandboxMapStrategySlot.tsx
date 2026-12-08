@@ -8,7 +8,7 @@ import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { loadTrees, treesCache, type Core } from '../../../data';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
-import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, isSandboxSupportedMapModel } from '../../../domain/buildMapEnv';
 import { calculateScoutWallReachTime, calculateTravelTime, createMapAnalysisContext } from '../../../domain/mapAnalysisTravel';
 import { resolveStartingScoutUnitId } from '../../../domain/mapModel';
 import type { DistanceTier, MapHerdPresetId, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -108,7 +108,7 @@ export default function SandboxMapStrategySlot({
     };
   }, [core, civ, isOpen, model, tier, activeAge]);
 
-  if (model.mapId !== 'arabia' && model.mapId !== 'arena') return null;
+  if (!isSandboxSupportedMapModel(model)) return null;
 
   return (
     <section

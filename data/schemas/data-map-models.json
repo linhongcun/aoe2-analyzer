@@ -1158,6 +1158,7 @@
           "additionalProperties": false
         },
         "firstDockBuildSec": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "firstDockBuildRatio": { "$ref": "#/$defs/ratioSummary" },
         "dockToDeepFishWaterTiles": {
           "type": "object",
           "properties": {

@@ -1,0 +1,2381 @@
+{
+  "schemaVersion": 1,
+  "mapId": "nomad",
+  "generatedAt": "2026-12-08",
+  "targetBuild": 188329,
+  "sizes": {
+    "1v1": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_1v1"
+      ],
+      "ratingBands": [
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 nomad 1v1 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526298431",
+          "profileId": "4468018",
+          "guid": "9bd46332-1a42-3046-9108-cb42e69de17f",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "faefdf99b9fe437cb871a7736fbf994d75c7e4835fa1a2c876627800fc91c8d3",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 60.62,
+            "nearestEnemyTcTiles": 37.0,
+            "primaryRouteWalkableTiles": 37.62,
+            "primaryRouteStraightTiles": 37.0
+          }
+        },
+        {
+          "matchId": "526297456",
+          "profileId": "17559020",
+          "guid": "ce2a59d9-7735-a94e-9d74-77435c2ccb04",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "185ce4400b984cc75d83663351d54f70a1e48dfe6b86efa77804a9a25516c5cf",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 86.11,
+            "nearestEnemyTcTiles": 19.92,
+            "primaryRouteWalkableTiles": 22.28,
+            "primaryRouteStraightTiles": 19.92
+          }
+        },
+        {
+          "matchId": "526297308",
+          "profileId": "15574695",
+          "guid": "aeb86cca-8983-e240-8696-ec4ab919d70e",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4d995bda3bdad66e201f3c7b95838ea97b1b83f15205be8820fc3bf0b04279ed",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 64.49,
+            "nearestEnemyTcTiles": 17.72,
+            "primaryRouteWalkableTiles": 19.07,
+            "primaryRouteStraightTiles": 17.72
+          }
+        },
+        {
+          "matchId": "526297191",
+          "profileId": "10802318",
+          "guid": "3a207d87-1281-f34b-ab2b-28be8050db65",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4234dbaccbc2328548c1c0227a3095dc966917f38bfbc3b994ccfc4287283e18",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 68.38,
+            "nearestEnemyTcTiles": 14.76,
+            "primaryRouteWalkableTiles": 15.9,
+            "primaryRouteStraightTiles": 14.76
+          }
+        },
+        {
+          "matchId": "526296753",
+          "profileId": "2225710",
+          "guid": "4729f905-6710-c04d-b16c-c9dcbd6703dd",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "2aa21afd519b956c5d500f53604be8e76491f23a7ebc2be2a444c0faa76a6f19",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 22.84,
+            "nearestEnemyTcTiles": 35.85,
+            "primaryRouteWalkableTiles": 40.25,
+            "primaryRouteStraightTiles": 35.85
+          }
+        },
+        {
+          "matchId": "526296589",
+          "profileId": "17185311",
+          "guid": "be90fc94-b67c-ea4b-b643-87996d6a3902",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0ef46934c0445bf74af2f5056342d3a15d5d96ec61707d8ee3dc09a8314073c4",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 48.84,
+            "nearestEnemyTcTiles": 32.56,
+            "primaryRouteWalkableTiles": 33.11,
+            "primaryRouteStraightTiles": 32.56
+          }
+        },
+        {
+          "matchId": "526296574",
+          "profileId": "17552895",
+          "guid": "7a715b6b-5880-ab48-9214-9baab5fe30c9",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d5a6bd5bb643fa7312809d3e271037751843e0adac2f5fa5f812afdc9da8c178",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 164.42,
+            "nearestEnemyTcTiles": 3.0,
+            "primaryRouteWalkableTiles": 3.0,
+            "primaryRouteStraightTiles": 3.0
+          }
+        },
+        {
+          "matchId": "526296388",
+          "profileId": "2019025",
+          "guid": "4c405fe8-b04a-f441-a34e-0dbe83ce7268",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6391795522584c5142b197e3246a2d17ab77fe6f032a205f631c513f322e1026",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 16.78,
+            "nearestEnemyTcTiles": 26.0,
+            "primaryRouteWalkableTiles": 26.62,
+            "primaryRouteStraightTiles": 26.0
+          }
+        },
+        {
+          "matchId": "526296363",
+          "profileId": "12156560",
+          "guid": "a7abafe4-7290-7a42-9ff6-2a918668e3dd",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ae9b91ff86cd5eefd4bd37e689400d5cae57b59ca87ba07a89c9f9224455574c",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 50.67,
+            "nearestEnemyTcTiles": 45.0,
+            "primaryRouteWalkableTiles": 61.49,
+            "primaryRouteStraightTiles": 45.0
+          }
+        },
+        {
+          "matchId": "526296098",
+          "profileId": "10299660",
+          "guid": "1de3760b-6572-a243-9db9-a34dc64179e3",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7358a457c434a9d3f5bdfc8b7f04eb9d3decec729daa0909e9eb7e1412a36d5e",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 26.11,
+            "nearestEnemyTcTiles": 37.2,
+            "primaryRouteWalkableTiles": 39.11,
+            "primaryRouteStraightTiles": 37.2
+          }
+        },
+        {
+          "matchId": "526295984",
+          "profileId": "5672141",
+          "guid": "81c19aae-9db2-ca46-906e-91ddf95ac47a",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "3ef2e43a8246cb595997ca489ef54d2d6c081c853c85a2f4f841be6fc05061dc",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 65.51,
+            "nearestEnemyTcTiles": 22.67,
+            "primaryRouteWalkableTiles": 24.01,
+            "primaryRouteStraightTiles": 22.67
+          }
+        },
+        {
+          "matchId": "526295982",
+          "profileId": "1730543",
+          "guid": "cac99571-ef36-f948-b895-0ae32a8f99f5",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b6ddbca6fe4d521f9edbbb2f62e3b324bdafcfdc579b994f0b79b06ecb3e948c",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 38.88,
+            "nearestEnemyTcTiles": 51.08,
+            "primaryRouteWalkableTiles": 55.28,
+            "primaryRouteStraightTiles": 51.08
+          }
+        },
+        {
+          "matchId": "526296094",
+          "profileId": "814242",
+          "guid": "060a6fe3-a8d0-074d-819b-e8d182df20ac",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6c4d2a7fef340a14d232270862c48916219fc9ce8474051f98a01445b4067e16",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 9.26,
+            "nearestEnemyTcTiles": 37.12,
+            "primaryRouteWalkableTiles": 40.04,
+            "primaryRouteStraightTiles": 37.12
+          }
+        },
+        {
+          "matchId": "526295319",
+          "profileId": "2533924",
+          "guid": "38f7ca2f-dc2c-fe40-b7bb-996ef9c03e3e",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a122e1a70ec87cadb4f4bde8f63f878dfab968391f906d22c9552a2942ab1cac",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 59.23,
+            "nearestEnemyTcTiles": 32.65,
+            "primaryRouteWalkableTiles": 33.7,
+            "primaryRouteStraightTiles": 32.65
+          }
+        },
+        {
+          "matchId": "526295171",
+          "profileId": "3341775",
+          "guid": "b1b4d3c9-5271-b848-bfb9-35a1e49c5e6b",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "58c4f8bfaad19f2b2eec2865ec1d9a1f00bd2c2a1879924d054a99a0a625bdec",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 43.77,
+            "nearestEnemyTcTiles": 35.47,
+            "primaryRouteWalkableTiles": 38.59,
+            "primaryRouteStraightTiles": 35.47
+          }
+        },
+        {
+          "matchId": "526295183",
+          "profileId": "4468018",
+          "guid": "ef598d6e-9a1c-4548-9df1-49e36dff42dc",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4cc7ec0a3e86283478d0b671b3f30a4849a0f671ee1c9039475a1beddf46cdf9",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 40.54,
+            "nearestEnemyTcTiles": 30.0,
+            "primaryRouteWalkableTiles": 34.14,
+            "primaryRouteStraightTiles": 30.0
+          }
+        },
+        {
+          "matchId": "526294990",
+          "profileId": "19290364",
+          "guid": "69af1ba8-ea10-7e4e-b0c9-7bf8f4d6d91f",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a804acbe4c8cbb7fceb679220a6820c2ba3016cb7b161503b3723514b22ac24a",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 63.67,
+            "nearestEnemyTcTiles": 24.76,
+            "primaryRouteWalkableTiles": 25.04,
+            "primaryRouteStraightTiles": 24.76
+          }
+        },
+        {
+          "matchId": "526294972",
+          "profileId": "2146962",
+          "guid": "35696ef4-5cac-f04b-8b52-655e2da6c086",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "71d881195abbf05acaa519e1eb1e4f3da12e0fe5f36edbecb3855a5a631b8642",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 59.2,
+            "nearestEnemyTcTiles": 59.67,
+            "primaryRouteWalkableTiles": 64.83,
+            "primaryRouteStraightTiles": 59.67
+          }
+        },
+        {
+          "matchId": "526295109",
+          "profileId": "8830131",
+          "guid": "ffe192fc-bedc-f142-9893-941846d015cf",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7b66618f0e4a6436a9896ade86276b5bae9b80c7221df00b22cbd8a0647aa997",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 50.27,
+            "nearestEnemyTcTiles": 24.6,
+            "primaryRouteWalkableTiles": 31.42,
+            "primaryRouteStraightTiles": 24.6
+          }
+        },
+        {
+          "matchId": "526295046",
+          "profileId": "19175686",
+          "guid": "851ed903-3f20-6c47-a4a9-86768c960f4f",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "992374fa84946caf7526272b3c6bfeba8c050754d60ad30a69e9e4cc9cb26757",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 51.69,
+            "nearestEnemyTcTiles": 33.0,
+            "primaryRouteWalkableTiles": 33.21,
+            "primaryRouteStraightTiles": 33.0
+          }
+        },
+        {
+          "matchId": "526294893",
+          "profileId": "15052077",
+          "guid": "fcf09834-56ee-9d4f-9ebd-ee269118d942",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "96747a5bd8db0e608f5d1560066b7f78206f26afec6e0e3a4ed16a40779d6178",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 77.27,
+            "nearestEnemyTcTiles": 30.02,
+            "primaryRouteWalkableTiles": 32.21,
+            "primaryRouteStraightTiles": 30.02
+          }
+        },
+        {
+          "matchId": "526294582",
+          "profileId": "23846617",
+          "guid": "05d1e3b5-93ac-b14e-8036-48399a923504",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b912570f92c95b32f1d25d9a604af478b2eda0f3102ff3bd08ddd736d9ffffb8",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 66.31,
+            "nearestEnemyTcTiles": 12.53,
+            "primaryRouteWalkableTiles": 13.49,
+            "primaryRouteStraightTiles": 12.53
+          }
+        },
+        {
+          "matchId": "526294546",
+          "profileId": "12266384",
+          "guid": "fd8cff23-6de0-2241-9753-dffa94355e09",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "5d10e8be7dd835aaef147dcde1f78e03fd140dbce68e4504e8bc5606176be640",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 6.19,
+            "nearestEnemyTcTiles": 84.15,
+            "primaryRouteWalkableTiles": 94.88,
+            "primaryRouteStraightTiles": 84.15
+          }
+        },
+        {
+          "matchId": "526294472",
+          "profileId": "727409",
+          "guid": "9a15cf15-419d-f446-a3f3-738de48cf978",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c0668eeebcd3a3642376e9ce40b775bd4c3fcc9ac72b568b5b1b0558565ceb2f",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 60.6,
+            "nearestEnemyTcTiles": 74.95,
+            "primaryRouteWalkableTiles": 82.56,
+            "primaryRouteStraightTiles": 74.95
+          }
+        },
+        {
+          "matchId": "526294215",
+          "profileId": "24305148",
+          "guid": "e97db783-49ef-614f-a2e7-7b1d4242e821",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7af7d1c5f9ab9f085121e038e9362f9d6aef2ba6b0b7cbff7c333b91f1698f1b",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 35.72,
+            "nearestEnemyTcTiles": 72.99,
+            "primaryRouteWalkableTiles": 77.59,
+            "primaryRouteStraightTiles": 72.99
+          }
+        },
+        {
+          "matchId": "526294046",
+          "profileId": "2422744",
+          "guid": "406b8967-eb4e-764b-8584-57ea2366214e",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "bd745cae11fb2d5aa68c980a6ad59926ee0ff9d125aabc78cdb8c920545590e4",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 26.3,
+            "nearestEnemyTcTiles": 71.87,
+            "primaryRouteWalkableTiles": 83.46,
+            "primaryRouteStraightTiles": 71.87
+          }
+        },
+        {
+          "matchId": "526293974",
+          "profileId": "5882244",
+          "guid": "9090b86c-8fde-9749-9d48-9aaaacaadbf3",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "1a26e6e7832efc851ae2a46fcfaaf1fad1778eea7b0a831f049b178dfae37ca9",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 189.01,
+            "nearestEnemyTcTiles": 45.88,
+            "primaryRouteWalkableTiles": 49.63,
+            "primaryRouteStraightTiles": 45.88
+          }
+        },
+        {
+          "matchId": "526293659",
+          "profileId": "24448684",
+          "guid": "01339411-a9b6-c44a-af5d-de279e61693e",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "1830d4947497109b64959d5f89c9c809c909b6331d86f68c18decbc037736d61",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 52.7,
+            "nearestEnemyTcTiles": 66.49,
+            "primaryRouteWalkableTiles": 70.8,
+            "primaryRouteStraightTiles": 66.49
+          }
+        },
+        {
+          "matchId": "526293601",
+          "profileId": "4499696",
+          "guid": "1aa6443f-c84d-174f-adb2-b923a75b34a4",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "a3151cf56c53b44e0149c49be88d3d87c8d69f71e821adc550e5638e0cf3577f",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 29.13,
+            "nearestEnemyTcTiles": 17.03,
+            "primaryRouteWalkableTiles": 17.41,
+            "primaryRouteStraightTiles": 17.03
+          }
+        },
+        {
+          "matchId": "526293562",
+          "profileId": "4894442",
+          "guid": "6a17cd69-dc4d-a542-8fa7-8e9dbea5bbc8",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6c1ad8c7721e1d6a0f8a8a7f1ddef97d6c603724ff55c3216ae95547cabf10bb",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 64.69,
+            "nearestEnemyTcTiles": 63.25,
+            "primaryRouteWalkableTiles": 68.28,
+            "primaryRouteStraightTiles": 63.25
+          }
+        },
+        {
+          "matchId": "526293293",
+          "profileId": "1917338",
+          "guid": "b0bb8b89-c4d7-f14a-abfc-cf510196ce6d",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "1811f4172e8b7e98b3ecae93d1059e0f906a5dba0efc022c75f01a36959d7194",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 28.52,
+            "nearestEnemyTcTiles": 13.0,
+            "primaryRouteWalkableTiles": 14.9,
+            "primaryRouteStraightTiles": 13.0
+          }
+        },
+        {
+          "matchId": "526293189",
+          "profileId": "4770095",
+          "guid": "e1f482fa-e625-c54a-88a8-35eccaf1db0f",
+          "leaderboard": "rm_1v1",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "9b22ed495f48e5cd22d32f9d76d78b0b6dae3778c4e1b699a790a875c7c9884a",
+          "actualGridDim": 126,
+          "summaryMetrics": {
+            "tcDropSecMedian": 55.34,
+            "nearestEnemyTcTiles": 33.0,
+            "primaryRouteWalkableTiles": 33.0,
+            "primaryRouteStraightTiles": 33.0
+          }
+        }
+      ]
+    },
+    "2v2": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_team"
+      ],
+      "ratingBands": [
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 nomad 2v2 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526299099",
+          "profileId": "22942771",
+          "guid": "f7782e44-30ba-a94c-bd5d-5f465992ccc3",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b13927c0988cd19c3d6eb9c344c3204c5905ea1d34f02f9a45fbc7ed430dee03",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 69.7,
+            "nearestEnemyTcTiles": 15.52,
+            "primaryRouteWalkableTiles": 23.16,
+            "primaryRouteStraightTiles": 21.92
+          }
+        },
+        {
+          "matchId": "526298130",
+          "profileId": "6767103",
+          "guid": "c18b30cf-4b62-1b43-a6e8-f7931d9d1bc9",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "97f66b965dfc26d79c2ee9f3ae1ba74f755a2346377bbb5cad0f44d3408f5936",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 26.12,
+            "nearestEnemyTcTiles": 41.34,
+            "primaryRouteWalkableTiles": 61.1,
+            "primaryRouteStraightTiles": 55.26
+          }
+        },
+        {
+          "matchId": "526295772",
+          "profileId": "6004832",
+          "guid": "0bffd0f3-c8fa-c041-b314-1ef826879582",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "52fe0bfaacd250f609812b4d092822f9e274ccc434667eb8493fd163763f9fdf",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 29.99,
+            "nearestEnemyTcTiles": 21.93,
+            "primaryRouteWalkableTiles": 50.11,
+            "primaryRouteStraightTiles": 47.48
+          }
+        },
+        {
+          "matchId": "526295585",
+          "profileId": "10250430",
+          "guid": "12f0c698-19db-8b46-adbf-48247d1e64eb",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c1048a761b9357730e83e92dfc85559c9236e8e915bc1681ce92aa98f6a9377e",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 18.72,
+            "nearestEnemyTcTiles": 42.0,
+            "primaryRouteWalkableTiles": 69.74,
+            "primaryRouteStraightTiles": 62.95
+          }
+        },
+        {
+          "matchId": "526294048",
+          "profileId": "2402692",
+          "guid": "43e1ae9b-ac93-fc44-bd30-f209aed1b4f9",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f48e53da27d60ae817b3c1b2c45a72ee808d2427f4baacaf9afb83c9c8e0de89",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 56.82,
+            "nearestEnemyTcTiles": 42.52,
+            "primaryRouteWalkableTiles": 72.01,
+            "primaryRouteStraightTiles": 65.24
+          }
+        },
+        {
+          "matchId": "526293940",
+          "profileId": "1945250",
+          "guid": "f4496074-4320-5e4e-9ba5-ca1c33ecd591",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e12bc0e6e3d32a6959587639ec22efe99b5244a3c69e1c02c0513bd63b3078bd",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 51.1,
+            "nearestEnemyTcTiles": 15.26,
+            "primaryRouteWalkableTiles": 32.81,
+            "primaryRouteStraightTiles": 27.96
+          }
+        },
+        {
+          "matchId": "526293143",
+          "profileId": "2255546",
+          "guid": "d7283b8f-16f5-ec47-a33c-8e77966da630",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "01f6e4e4f4f86549660bee957bf430244db76364a436c26f2e323ad79d1461e9",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 108.75,
+            "nearestEnemyTcTiles": 12.37,
+            "primaryRouteWalkableTiles": 22.19,
+            "primaryRouteStraightTiles": 20.17
+          }
+        },
+        {
+          "matchId": "526292270",
+          "profileId": "24439688",
+          "guid": "2aebbbd0-ccc0-754d-9e27-bbc98a7e5341",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e71fbf7229a03b54a7fd1ecb06ae1d154f34193d2b91891ad21f0994cd1b8e74",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 92.8,
+            "nearestEnemyTcTiles": 81.15,
+            "primaryRouteWalkableTiles": 94.78,
+            "primaryRouteStraightTiles": 86.26
+          }
+        },
+        {
+          "matchId": "526291627",
+          "profileId": "4917829",
+          "guid": "6884cabf-cb36-144b-ae6f-995887aa91b5",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "69aa397a744b1b309052c57eaecd246c8845cb947d520dff1086d29d5cc4a6bb",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 57.89,
+            "nearestEnemyTcTiles": 61.72,
+            "primaryRouteWalkableTiles": 81.39,
+            "primaryRouteStraightTiles": 71.46
+          }
+        },
+        {
+          "matchId": "526291272",
+          "profileId": "5582486",
+          "guid": "0af48e3b-1975-5746-974f-6b2f91b354c1",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "590374bcb9084862fe91712d87a213e3b7a81d67025520a8785ff3c54d7082c9",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 24.94,
+            "nearestEnemyTcTiles": 31.05,
+            "primaryRouteWalkableTiles": 59.55,
+            "primaryRouteStraightTiles": 55.78
+          }
+        },
+        {
+          "matchId": "526290967",
+          "profileId": "4195778",
+          "guid": "6cdf9fbe-9bf6-cc4a-90cc-a487dbba4050",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b5d40f22d2b32cb54b57013bb07b53ca200c74c5552b26f091cbc2ac93c73bf3",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 108.5,
+            "nearestEnemyTcTiles": 28.0,
+            "primaryRouteWalkableTiles": 37.42,
+            "primaryRouteStraightTiles": 35.67
+          }
+        },
+        {
+          "matchId": "526290329",
+          "profileId": "5802393",
+          "guid": "79019e27-d2bc-4449-a1be-62ffa6f9c86d",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c2576a29577f31fd6b329d689b56370931b7bac7edda1953a2cf542c4868fdf1",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 60.27,
+            "nearestEnemyTcTiles": 10.63,
+            "primaryRouteWalkableTiles": 39.73,
+            "primaryRouteStraightTiles": 36.45
+          }
+        },
+        {
+          "matchId": "526289723",
+          "profileId": "1983408",
+          "guid": "d490e482-5dc9-8447-9d0d-0f19f76b75ec",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b0fd2416f0b9baa810d6dfcacc573ac38a51a2478f4b1ed901a213148c1b92d9",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 28.36,
+            "nearestEnemyTcTiles": 42.0,
+            "primaryRouteWalkableTiles": 50.39,
+            "primaryRouteStraightTiles": 47.4
+          }
+        },
+        {
+          "matchId": "526289505",
+          "profileId": "5247094",
+          "guid": "ca0afa1a-6ac0-ba4e-a72d-5d7213cc8091",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "3ac545382473089b43090b27de48aa25b0737e4d92217e0f454fb61dc7575674",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 68.98,
+            "nearestEnemyTcTiles": 79.83,
+            "primaryRouteWalkableTiles": 89.67,
+            "primaryRouteStraightTiles": 83.28
+          }
+        },
+        {
+          "matchId": "526289308",
+          "profileId": "21936137",
+          "guid": "f8cda347-f462-bd4c-b8e8-aa06f0f97aef",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e968ec16bee35f36c898611530d9809f60a9e745406a606c69414790729a10ec",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 73.99,
+            "nearestEnemyTcTiles": 9.0,
+            "primaryRouteWalkableTiles": 20.49,
+            "primaryRouteStraightTiles": 16.08
+          }
+        },
+        {
+          "matchId": "526289069",
+          "profileId": "244275",
+          "guid": "788296b7-7577-0841-ad78-c3407b37a47c",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "3a28a861f7d1f77f3c09c5a2109029d7f7ecd13f65000c76d7709dd32b2eebc1",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 51.43,
+            "nearestEnemyTcTiles": 31.91,
+            "primaryRouteWalkableTiles": 50.9,
+            "primaryRouteStraightTiles": 47.35
+          }
+        },
+        {
+          "matchId": "526288902",
+          "profileId": "20725137",
+          "guid": "448d8bf8-ba50-2948-ac59-3c0f3b3d621a",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "efde3856673932733e8c1dc698625153f8fd3abf17fd08cfe407f46720e0c438",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 12.83,
+            "nearestEnemyTcTiles": 54.08,
+            "primaryRouteWalkableTiles": 60.67,
+            "primaryRouteStraightTiles": 55.06
+          }
+        },
+        {
+          "matchId": "526287544",
+          "profileId": "8187527",
+          "guid": "b2f8c1be-34ce-8443-a072-4f165a25816c",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "cd2113f42f81c5a7d90d2a4595cfde4db39cd4f0216a65d8c906a5d04b2fe9bb",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 110.62,
+            "nearestEnemyTcTiles": 21.1,
+            "primaryRouteWalkableTiles": 44.38,
+            "primaryRouteStraightTiles": 42.69
+          }
+        },
+        {
+          "matchId": "526286366",
+          "profileId": "4195778",
+          "guid": "f86e49f1-f1d2-7149-a7f4-2ee86bd25e96",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "791dc74dbdd1c66e789bab0067ca27fe52a51552f34ab284f395542b2ed1a549",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 37.89,
+            "nearestEnemyTcTiles": 29.61,
+            "primaryRouteWalkableTiles": 56.66,
+            "primaryRouteStraightTiles": 52.47
+          }
+        },
+        {
+          "matchId": "526286087",
+          "profileId": "4118084",
+          "guid": "61af8042-3a13-7d4e-94f2-2f27d4e841e1",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e1ee13618b489f39e367f16de3472ab68bac55d168bea08c4cb678fceb54eaab",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 24.93,
+            "nearestEnemyTcTiles": 21.4,
+            "primaryRouteWalkableTiles": 26.61,
+            "primaryRouteStraightTiles": 24.24
+          }
+        },
+        {
+          "matchId": "526285889",
+          "profileId": "5283441",
+          "guid": "639db229-1cec-be4a-ad1b-1fbb96e82210",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "3a380245922c474b970c482c43aa078f2df2be1492b6eec44649eef4cd5be829",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 18.04,
+            "nearestEnemyTcTiles": 42.95,
+            "primaryRouteWalkableTiles": 49.09,
+            "primaryRouteStraightTiles": 43.98
+          }
+        },
+        {
+          "matchId": "526285300",
+          "profileId": "3304069",
+          "guid": "b358d4c7-a9f5-1b46-9bc2-bee953fd9d2b",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "529e7a4db7f4016175acb3d6a3e5d7ddeb87de3424b7b2b97ca90f871e96cf68",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 11.83,
+            "nearestEnemyTcTiles": 19.65,
+            "primaryRouteWalkableTiles": 37.05,
+            "primaryRouteStraightTiles": 33.32
+          }
+        },
+        {
+          "matchId": "526284633",
+          "profileId": "4001861",
+          "guid": "b750a1cd-e982-d146-9ed7-d5068214f4db",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "71faef6561f98faa77809fafa16f48df3a9d220ac6d6b685172b38be0532c0ab",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 99.53,
+            "nearestEnemyTcTiles": 56.01,
+            "primaryRouteWalkableTiles": 58.02,
+            "primaryRouteStraightTiles": 57.5
+          }
+        },
+        {
+          "matchId": "526283926",
+          "profileId": "2470939",
+          "guid": "79fc8cfa-c938-9c4c-95e8-21ee5065d79e",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "2fa39e8a878a240503bac1ccb2f2e6660457400bd99fdfe1256a41c61c9a0ab4",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 20.86,
+            "nearestEnemyTcTiles": 39.81,
+            "primaryRouteWalkableTiles": 47.61,
+            "primaryRouteStraightTiles": 41.27
+          }
+        },
+        {
+          "matchId": "526283734",
+          "profileId": "649121",
+          "guid": "4eeb9c6a-c947-5c42-9e0b-45c5520bce83",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "15703cbe1fb4cdf5ef2f9aa51cc88a5c0cbc75d3e99f31c127715bf7ca37ed59",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 36.07,
+            "nearestEnemyTcTiles": 30.59,
+            "primaryRouteWalkableTiles": 56.71,
+            "primaryRouteStraightTiles": 51.44
+          }
+        },
+        {
+          "matchId": "526283636",
+          "profileId": "18708387",
+          "guid": "dd840d16-cbe1-5e4e-97e3-54d18e6381b3",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f6c8db5d220a32a0c242620b332c91f206bd408dcac93372a144627cbab8a112",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 12.08,
+            "nearestEnemyTcTiles": 39.6,
+            "primaryRouteWalkableTiles": 44.69,
+            "primaryRouteStraightTiles": 41.15
+          }
+        },
+        {
+          "matchId": "526282986",
+          "profileId": "4604239",
+          "guid": "afb822ff-485c-2947-8a59-59fcf68be5bd",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "dc4bed0e91049fc35456faa39245b5742146d6a90a2b3212cec76f72eec2ac4e",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 34.71,
+            "nearestEnemyTcTiles": 95.96,
+            "primaryRouteWalkableTiles": 102.52,
+            "primaryRouteStraightTiles": 96.15
+          }
+        },
+        {
+          "matchId": "526282496",
+          "profileId": "16783742",
+          "guid": "414bac9b-faf2-a24b-8a41-432858a583ff",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7a03e7814c58fa9c2a046593a1e22e6433d96a7c4c7669fcae24ad82ba1869df",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 33.9,
+            "nearestEnemyTcTiles": 61.66,
+            "primaryRouteWalkableTiles": 71.09,
+            "primaryRouteStraightTiles": 67.43
+          }
+        },
+        {
+          "matchId": "526282150",
+          "profileId": "2150345",
+          "guid": "086c2968-ad27-fe45-a388-eb4c2c373b43",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0b2dc72770a132e56548552d70ea7fc6e807742ecd99060af70748542d9f9467",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 39.5,
+            "nearestEnemyTcTiles": 44.91,
+            "primaryRouteWalkableTiles": 55.61,
+            "primaryRouteStraightTiles": 51.36
+          }
+        },
+        {
+          "matchId": "526281952",
+          "profileId": "2317696",
+          "guid": "06db7a4f-9c35-e34c-80a0-93f1d660e8f8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d1b3c8f04aa9af66ed95b126f0ed3df52e27679ecb530e2ae67cc44687825e1a",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 86.86,
+            "nearestEnemyTcTiles": 50.21,
+            "primaryRouteWalkableTiles": 66.77,
+            "primaryRouteStraightTiles": 60.47
+          }
+        },
+        {
+          "matchId": "526281541",
+          "profileId": "19556087",
+          "guid": "59912488-fcf5-ab4c-8115-41e828509100",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "435cf8777cbbb952a8c01331dc7f47ec8cb94bc34f99a8903ae572fa860d19e5",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 64.31,
+            "nearestEnemyTcTiles": 63.06,
+            "primaryRouteWalkableTiles": 83.83,
+            "primaryRouteStraightTiles": 77.73
+          }
+        },
+        {
+          "matchId": "526280681",
+          "profileId": "10169636",
+          "guid": "fb8a28ee-2db8-e94a-b5dc-7706afe1d096",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4724365b5a62959a3f8f59d51d09ad664a4a5748802b3063a5424b65ffaee271",
+          "actualGridDim": 176,
+          "summaryMetrics": {
+            "tcDropSecMedian": 60.3,
+            "nearestEnemyTcTiles": 54.92,
+            "primaryRouteWalkableTiles": 69.21,
+            "primaryRouteStraightTiles": 62.98
+          }
+        }
+      ]
+    },
+    "3v3": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_team"
+      ],
+      "ratingBands": [
+        "0-1000",
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 nomad 3v3 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526297860",
+          "profileId": "3327558",
+          "guid": "19a2e973-d4e1-db4b-bbf7-e9a51073e597",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f684057b21ce32042db43f8b0e452254b896ecc09b9b7a632855db39e23d37fb",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 39.36,
+            "nearestEnemyTcTiles": 21.95,
+            "primaryRouteWalkableTiles": 30.89,
+            "primaryRouteStraightTiles": 27.41
+          }
+        },
+        {
+          "matchId": "526295270",
+          "profileId": "2667632",
+          "guid": "b17e5c53-3347-5347-97a0-6e87ed722613",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "3e0780687288f26ce02bd576819bcfbeb9105d690edb7feeb57c6f489515cff4",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 36.4,
+            "nearestEnemyTcTiles": 32.0,
+            "primaryRouteWalkableTiles": 74.05,
+            "primaryRouteStraightTiles": 68.53
+          }
+        },
+        {
+          "matchId": "526293972",
+          "profileId": "16783742",
+          "guid": "3a0612df-1ec5-0f46-93c1-4c55927ac170",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "9abbb6907f62b1a15f21e67917509a22822acbd18ade982a3f90d40c33082066",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 55.41,
+            "nearestEnemyTcTiles": 29.0,
+            "primaryRouteWalkableTiles": 54.74,
+            "primaryRouteStraightTiles": 48.4
+          }
+        },
+        {
+          "matchId": "526292594",
+          "profileId": "379535",
+          "guid": "9d357ffd-d95a-c74f-ab35-880f23ee5aa9",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "090bb41009998708b1d20ef802ff2f2b9e418351bb3dcad2ae9d72119e754c5b",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 26.27,
+            "nearestEnemyTcTiles": 53.0,
+            "primaryRouteWalkableTiles": 73.25,
+            "primaryRouteStraightTiles": 64.69
+          }
+        },
+        {
+          "matchId": "526291673",
+          "profileId": "3484520",
+          "guid": "d6f960fd-0ae6-3845-9647-2a7e02f8edd6",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d07ae71f45b271ae535f85f224aa53039844ca064412a06f3df9cff93603bc59",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 47.71,
+            "nearestEnemyTcTiles": 44.6,
+            "primaryRouteWalkableTiles": 60.5,
+            "primaryRouteStraightTiles": 57.75
+          }
+        },
+        {
+          "matchId": "526290858",
+          "profileId": "695039",
+          "guid": "3855490f-0858-1141-b263-15d0c2c5341c",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4f5f69c3fa1684b94e1fbebba20b96dc620e8edd5025c7d35047f62dca86c532",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 77.52,
+            "nearestEnemyTcTiles": 26.63,
+            "primaryRouteWalkableTiles": 51.18,
+            "primaryRouteStraightTiles": 48.54
+          }
+        },
+        {
+          "matchId": "526290774",
+          "profileId": "905141",
+          "guid": "5f5b4ca5-75ff-114a-98ea-03ce13d51ef5",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "9395caf2aeb4204ec7b9d86ea73ee935bad28b6b9058b8c2fe959c906fe4241b",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 31.28,
+            "nearestEnemyTcTiles": 75.06,
+            "primaryRouteWalkableTiles": 92.2,
+            "primaryRouteStraightTiles": 83.27
+          }
+        },
+        {
+          "matchId": "526290154",
+          "profileId": "24695063",
+          "guid": "fcd5b91b-2ea3-2248-8e74-f4382eb53827",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e70bf5aec06111bc95e6ff22c01a4305f1921deb7d1ea10e56186641bb471eb1",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 42.81,
+            "nearestEnemyTcTiles": 40.26,
+            "primaryRouteWalkableTiles": 66.3,
+            "primaryRouteStraightTiles": 54.69
+          }
+        },
+        {
+          "matchId": "526288575",
+          "profileId": "1285977",
+          "guid": "4a6f59c0-68ec-ea48-b500-7d96f8de0ea8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "97a33323c023c2f1a7cf892bdecb96a7a7c902d415bd38a3fa85c6d682690db8",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 13.06,
+            "nearestEnemyTcTiles": 14.42,
+            "primaryRouteWalkableTiles": 48.21,
+            "primaryRouteStraightTiles": 44.83
+          }
+        },
+        {
+          "matchId": "526287736",
+          "profileId": "2080834",
+          "guid": "615edee1-8732-054e-8fc7-ecbd483caf74",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6ab4dbbe3d0a8fe0f66a9abc6b24efe96117379fff6f8a8da46cf691b75e835e",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 63.28,
+            "nearestEnemyTcTiles": 13.04,
+            "primaryRouteWalkableTiles": 37.06,
+            "primaryRouteStraightTiles": 34.03
+          }
+        },
+        {
+          "matchId": "526287455",
+          "profileId": "20700242",
+          "guid": "5a1d7974-a2d5-af42-b5ae-ebf3141cf07b",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b6b58b9d65ccdd472a9afa8e5310a649fb2501ca9b3f54babf74e1988a0e462a",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 35.74,
+            "nearestEnemyTcTiles": 22.47,
+            "primaryRouteWalkableTiles": 31.15,
+            "primaryRouteStraightTiles": 29.07
+          }
+        },
+        {
+          "matchId": "526286116",
+          "profileId": "4162309",
+          "guid": "bc220772-1d65-c740-8f8f-e7a54fbf6d16",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "bf443762469670c2edd5c2d95fd0a091c6f685b669f4a254f648993ae29b3819",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 51.91,
+            "nearestEnemyTcTiles": 16.12,
+            "primaryRouteWalkableTiles": 50.33,
+            "primaryRouteStraightTiles": 33.27
+          }
+        },
+        {
+          "matchId": "526285046",
+          "profileId": "9961500",
+          "guid": "3e9c277f-4cf9-b34b-a81d-dcc87b5560fe",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "8cbde8e5a53764657401415d9ddb31cbf996ef2cd5b017ce6eeecce86b2dfe18",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 11.24,
+            "nearestEnemyTcTiles": 15.81,
+            "primaryRouteWalkableTiles": 26.57,
+            "primaryRouteStraightTiles": 24.86
+          }
+        },
+        {
+          "matchId": "526284123",
+          "profileId": "9299939",
+          "guid": "85105680-2d40-4c4b-925f-5b933fbfad93",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0f183ddf9e619a126d98048c4affa23da02bdfdc264caaa10146c8337a78c87b",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 39.96,
+            "nearestEnemyTcTiles": 16.64,
+            "primaryRouteWalkableTiles": 38.35,
+            "primaryRouteStraightTiles": 36.0
+          }
+        },
+        {
+          "matchId": "526282804",
+          "profileId": "379535",
+          "guid": "a4ab5604-ae75-c341-ad80-34e993150554",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "9a716275262ce18804e44b8adde5273fe8ab73bcd6071e1579bab0bc13f7e5ba",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 20.86,
+            "nearestEnemyTcTiles": 23.32,
+            "primaryRouteWalkableTiles": 43.36,
+            "primaryRouteStraightTiles": 39.89
+          }
+        },
+        {
+          "matchId": "526282354",
+          "profileId": "21283574",
+          "guid": "0f451869-622e-1e4f-964a-3b071f96eebe",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "047bb539108b84092dd3f19c3fb2695a2e8b743ba2d61a8c38ce0e625ffd4802",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 34.96,
+            "nearestEnemyTcTiles": 16.0,
+            "primaryRouteWalkableTiles": 98.77,
+            "primaryRouteStraightTiles": 76.91
+          }
+        },
+        {
+          "matchId": "526281921",
+          "profileId": "6802813",
+          "guid": "92b1b0b9-703c-a242-9066-106a9a19ea07",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "37dea5ce0e9889607ec15b5171acc3a62eccf3f17c220e24a13f42b6f59a6261",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 62.69,
+            "nearestEnemyTcTiles": 49.37,
+            "primaryRouteWalkableTiles": 65.45,
+            "primaryRouteStraightTiles": 59.53
+          }
+        },
+        {
+          "matchId": "526281629",
+          "profileId": "3505890",
+          "guid": "1137bc15-d9f5-4143-b114-1802c0f6dc96",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "352a503586cc4a83e971b5615508980919066b23cd7cfcfc890fea2e60077a98",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 19.25,
+            "nearestEnemyTcTiles": 23.0,
+            "primaryRouteWalkableTiles": 61.79,
+            "primaryRouteStraightTiles": 55.74
+          }
+        },
+        {
+          "matchId": "526281013",
+          "profileId": "1663037",
+          "guid": "faf4589d-bdc3-7e4d-a6a6-fc6b2b0e2318",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "733186064e493de4e9b640c8a4c5a8cf231b9a235b74fa6a344ae8718d93a679",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 13.55,
+            "nearestEnemyTcTiles": 20.25,
+            "primaryRouteWalkableTiles": 53.16,
+            "primaryRouteStraightTiles": 49.21
+          }
+        },
+        {
+          "matchId": "526280824",
+          "profileId": "247149",
+          "guid": "f712db58-4dac-e64d-b569-f85a3d2885d7",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "e2cc4e406a87d42ef43e2d9b624dd820c30e0ec031e3d69bd171212cf7af9bdf",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 14.74,
+            "nearestEnemyTcTiles": 33.84,
+            "primaryRouteWalkableTiles": 44.77,
+            "primaryRouteStraightTiles": 41.86
+          }
+        },
+        {
+          "matchId": "526280725",
+          "profileId": "3027502",
+          "guid": "43f4b06d-d9b3-6b4c-bece-37c8bc7279f4",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "11ed2905f08c85bc2b7dc6dfd96683da1edc60ba0f7b09a7c2eb9789feb15e0c",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 34.04,
+            "nearestEnemyTcTiles": 44.0,
+            "primaryRouteWalkableTiles": 78.33,
+            "primaryRouteStraightTiles": 73.16
+          }
+        },
+        {
+          "matchId": "526280583",
+          "profileId": "26301959",
+          "guid": "f57bde84-130d-8848-ba6e-6dc13d239680",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "1e16c6521c2f5de76a0786696675cecc389f5d1b98e28080e388387f89c1d062",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 22.66,
+            "nearestEnemyTcTiles": 9.06,
+            "primaryRouteWalkableTiles": 39.59,
+            "primaryRouteStraightTiles": 36.77
+          }
+        },
+        {
+          "matchId": "526279808",
+          "profileId": "26458412",
+          "guid": "aa632c30-b870-ef41-8d35-26d51c88d5ae",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c808f5f4eef839ffad2455707893d2f6c971e0a98c60ecfd65cfd976a022e404",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 99.02,
+            "nearestEnemyTcTiles": 24.0,
+            "primaryRouteWalkableTiles": 46.54,
+            "primaryRouteStraightTiles": 43.45
+          }
+        },
+        {
+          "matchId": "526279756",
+          "profileId": "8753029",
+          "guid": "80f62e80-0c6b-eb40-b690-171bb16f6a2f",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ed892a35b6bd12c228d606192988caa725a237855cb5f016db45c84ec84f53d3",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 38.52,
+            "nearestEnemyTcTiles": 10.0,
+            "primaryRouteWalkableTiles": 27.47,
+            "primaryRouteStraightTiles": 24.5
+          }
+        },
+        {
+          "matchId": "526276170",
+          "profileId": "17830604",
+          "guid": "2e34852b-58a3-6348-b5ea-c3aa7ea06042",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6706d1fee186608585a6d5e766f9cf4512bf53fb4595ae056661d372c641c46c",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 80.78,
+            "nearestEnemyTcTiles": 23.35,
+            "primaryRouteWalkableTiles": 44.49,
+            "primaryRouteStraightTiles": 41.43
+          }
+        },
+        {
+          "matchId": "526268813",
+          "profileId": "26288640",
+          "guid": "975cea3e-c720-8f4b-a5cf-8a27c44b2186",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7c9ec8567742e15cafe90d8ddc23737e339a5f11c272de1ee228f1cce361764f",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 86.9,
+            "nearestEnemyTcTiles": 41.0,
+            "primaryRouteWalkableTiles": 62.79,
+            "primaryRouteStraightTiles": 57.73
+          }
+        },
+        {
+          "matchId": "526264144",
+          "profileId": "19191959",
+          "guid": "8c493baa-b1e4-db40-b2fd-809935ee507a",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b75f57ca4ee46ed8e816b6a8a65ecbf846ddf57a174469ba2509e1f70984c42d",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 49.17,
+            "nearestEnemyTcTiles": 19.0,
+            "primaryRouteWalkableTiles": 31.47,
+            "primaryRouteStraightTiles": 29.18
+          }
+        },
+        {
+          "matchId": "526259110",
+          "profileId": "21817341",
+          "guid": "fded81ff-0db4-014d-8c1f-27e816c5018b",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b75ed8a2dba7a256b239adfb84a7d91cec06f911f46c546a5570f3c19c0a2874",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 77.81,
+            "nearestEnemyTcTiles": 23.35,
+            "primaryRouteWalkableTiles": 44.77,
+            "primaryRouteStraightTiles": 41.8
+          }
+        },
+        {
+          "matchId": "526253574",
+          "profileId": "24370858",
+          "guid": "75cc5060-449b-264d-a423-1fd81d5f66ed",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "059f92d6f73c32e9dfff8197482b4fbb082988645e5ff2e15db27e5d376a6989",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 82.19,
+            "nearestEnemyTcTiles": 37.58,
+            "primaryRouteWalkableTiles": 74.85,
+            "primaryRouteStraightTiles": 68.82
+          }
+        },
+        {
+          "matchId": "526253487",
+          "profileId": "3940754",
+          "guid": "13e0e1a7-09b4-e843-a919-05db76a07e3c",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "22c7a430b41e6b7ccd61296122c2d8259c74b7d99de37f9fb71db3ba378ef3a7",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 66.93,
+            "nearestEnemyTcTiles": 107.0,
+            "primaryRouteWalkableTiles": 156.87,
+            "primaryRouteStraightTiles": 112.67
+          }
+        },
+        {
+          "matchId": "526252322",
+          "profileId": "12790186",
+          "guid": "63caf3dc-bc31-3642-9df7-73688dbd987b",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b0126f92b09c1d131dd2ff788a34c03a138af2814894932adea3fe4605ef106c",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 31.69,
+            "nearestEnemyTcTiles": 76.4,
+            "primaryRouteWalkableTiles": 102.07,
+            "primaryRouteStraightTiles": 92.47
+          }
+        },
+        {
+          "matchId": "526250141",
+          "profileId": "9505475",
+          "guid": "48b55246-19d3-2f47-a9fc-4d45517d8a6e",
+          "leaderboard": "rm_team",
+          "ratingBand": "0-1000",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "8f147bbad25d4cd5649dfa29fd1438b1dfa8faf4bd2f0bf1fb703d3d96e6e6fb",
+          "actualGridDim": 210,
+          "summaryMetrics": {
+            "tcDropSecMedian": 119.89,
+            "nearestEnemyTcTiles": 21.0,
+            "primaryRouteWalkableTiles": 51.18,
+            "primaryRouteStraightTiles": 47.43
+          }
+        }
+      ]
+    },
+    "4v4": {
+      "sampleMatchCount": 32,
+      "isMultiSeedCalibrated": true,
+      "leaderboardSources": [
+        "rm_team"
+      ],
+      "ratingBands": [
+        "any"
+      ],
+      "revealMapBreakdown": {
+        "normalMatchCount": 32,
+        "exploredMatchCount": 0
+      },
+      "noteZh": "DE Update 188329 nomad 4v4 官方录像实测溯源清单（共 32 局）。",
+      "entries": [
+        {
+          "matchId": "526296255",
+          "profileId": "285046",
+          "guid": "7b1cbb50-1bc7-574e-803b-fe22d3c44114",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "57b85104fd20f10ffd3e38133f2646c31887e3e01bc58cf6f697105b077ac338",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 19.09,
+            "nearestEnemyTcTiles": 40.0,
+            "primaryRouteWalkableTiles": 55.02,
+            "primaryRouteStraightTiles": 48.6
+          }
+        },
+        {
+          "matchId": "526295072",
+          "profileId": "10588316",
+          "guid": "d5c3c672-9ff1-c74e-80c1-3b0788ad1852",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0689f122dc8f4274edfb0bca02af5bebbffc06965d57d443226fd7dcca83c49b",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 25.62,
+            "nearestEnemyTcTiles": 25.0,
+            "primaryRouteWalkableTiles": 58.93,
+            "primaryRouteStraightTiles": 53.03
+          }
+        },
+        {
+          "matchId": "526294876",
+          "profileId": "18338248",
+          "guid": "9836f479-dfd6-ef44-9b24-f99632bfbac0",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d44d1a742df0654ccf5793669a38697d19f3fd48b631f52bfc4b4d19b800fe45",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 55.8,
+            "nearestEnemyTcTiles": 23.0,
+            "primaryRouteWalkableTiles": 51.3,
+            "primaryRouteStraightTiles": 48.02
+          }
+        },
+        {
+          "matchId": "526294471",
+          "profileId": "14583055",
+          "guid": "6fb3b57f-f726-fe47-a992-5ed6d1cb9e7f",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6f77945d248dc87970e955bc9ed42bd4c218fa8bb30b0c405e9d5e9e0b7f63c5",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 18.41,
+            "nearestEnemyTcTiles": 63.0,
+            "primaryRouteWalkableTiles": 73.75,
+            "primaryRouteStraightTiles": 69.64
+          }
+        },
+        {
+          "matchId": "526293781",
+          "profileId": "26014356",
+          "guid": "f0f9337f-92d5-e148-abdb-7f3ad3fe5d04",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "881638626eec10318248a297c6aa9f39611221a1599a7a8839b99d0dd998f75c",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 48.23,
+            "nearestEnemyTcTiles": 26.0,
+            "primaryRouteWalkableTiles": 50.26,
+            "primaryRouteStraightTiles": 46.22
+          }
+        },
+        {
+          "matchId": "526293191",
+          "profileId": "4147390",
+          "guid": "13a5a29c-7c1a-af4e-b77f-68678ff0508a",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "f9ddd9e99c1931f2e584ac66c3e123e16cf388170a367c5287b0a4e85bcf7314",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 16.77,
+            "nearestEnemyTcTiles": 10.0,
+            "primaryRouteWalkableTiles": 21.84,
+            "primaryRouteStraightTiles": 20.31
+          }
+        },
+        {
+          "matchId": "526293153",
+          "profileId": "964797",
+          "guid": "b14259ce-0aa5-e944-8d84-241d2c0e0ed8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "fcf260c56bf48fd4ba075c0568e48bfd35647869e4c122be13756747db737fa9",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 20.86,
+            "nearestEnemyTcTiles": 38.0,
+            "primaryRouteWalkableTiles": 63.63,
+            "primaryRouteStraightTiles": 57.5
+          }
+        },
+        {
+          "matchId": "526293019",
+          "profileId": "3562290",
+          "guid": "e7053323-a071-1745-a937-d205c571968b",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "890d34a830b39378abc5f02564f605bf054291e8dd49389958a4c7f7b336e5f1",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 66.55,
+            "nearestEnemyTcTiles": 32.0,
+            "primaryRouteWalkableTiles": 53.88,
+            "primaryRouteStraightTiles": 49.77
+          }
+        },
+        {
+          "matchId": "526292229",
+          "profileId": "18710303",
+          "guid": "b51699b5-ce71-7946-aca7-f4291991bd89",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6bfa70e1b4a708cf3e99b2688c3de85baf58eb92b99f4bafe0ee8d99486ff91e",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 80.27,
+            "nearestEnemyTcTiles": 21.02,
+            "primaryRouteWalkableTiles": 60.23,
+            "primaryRouteStraightTiles": 55.34
+          }
+        },
+        {
+          "matchId": "526291095",
+          "profileId": "13999567",
+          "guid": "7d43d829-767e-d54b-bbdd-865182ee0be6",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "2590895be9663264fbe7555b41a35b921eb5ece84b28f76fb4f4b6427c282c37",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 61.24,
+            "nearestEnemyTcTiles": 12.0,
+            "primaryRouteWalkableTiles": 55.44,
+            "primaryRouteStraightTiles": 52.33
+          }
+        },
+        {
+          "matchId": "526290989",
+          "profileId": "18154746",
+          "guid": "abbcec05-ac96-2e43-a136-7f7c32770ac8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "eb071b1970895bb3b1248d786e76a4912b444bf16c7e374b0c0f9cafaf710ad0",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 27.57,
+            "nearestEnemyTcTiles": 27.0,
+            "primaryRouteWalkableTiles": 54.95,
+            "primaryRouteStraightTiles": 51.32
+          }
+        },
+        {
+          "matchId": "526289906",
+          "profileId": "1960884",
+          "guid": "b08ad568-4cce-da43-889f-a09e719cb324",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "0d3ad3186475667eeedbd29b04640075c08c3404433d98e0ea2035739463eeaf",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 21.68,
+            "nearestEnemyTcTiles": 21.63,
+            "primaryRouteWalkableTiles": 41.8,
+            "primaryRouteStraightTiles": 36.79
+          }
+        },
+        {
+          "matchId": "526289031",
+          "profileId": "5465494",
+          "guid": "bbc35724-12b2-f240-ad98-af9dd402a690",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "b072fad6edf6f66de49551631c9eacd11999c0d15ac0758bb4b151c8ba8bba7c",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 33.25,
+            "nearestEnemyTcTiles": 37.0,
+            "primaryRouteWalkableTiles": 77.96,
+            "primaryRouteStraightTiles": 70.11
+          }
+        },
+        {
+          "matchId": "526288445",
+          "profileId": "15116013",
+          "guid": "84390df9-4314-bc47-b542-d647f7977d4d",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "34c34a3cdc060801e8a3a89fa3ebe72e42945925af3aaa74afbce2b06e52e1c5",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 26.69,
+            "nearestEnemyTcTiles": 16.49,
+            "primaryRouteWalkableTiles": 51.95,
+            "primaryRouteStraightTiles": 47.99
+          }
+        },
+        {
+          "matchId": "526288007",
+          "profileId": "6102935",
+          "guid": "5cee9875-1af6-3d47-b47e-ad99966bb00e",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "d33f5a06a758cc17762397b81d9ebcc9f77e0a22ecbd1d6e29e2effc1ac830e0",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 20.62,
+            "nearestEnemyTcTiles": 29.73,
+            "primaryRouteWalkableTiles": 53.18,
+            "primaryRouteStraightTiles": 47.96
+          }
+        },
+        {
+          "matchId": "526287815",
+          "profileId": "1877180",
+          "guid": "6978d2e6-0aa2-7947-9e52-91aa42179d40",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "c4ba501e1620b3a6890b45d9607ea1d470b54d3be41920f3e26defcb8fab3f6a",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 21.87,
+            "nearestEnemyTcTiles": 20.62,
+            "primaryRouteWalkableTiles": 39.21,
+            "primaryRouteStraightTiles": 36.08
+          }
+        },
+        {
+          "matchId": "526287652",
+          "profileId": "10546920",
+          "guid": "ac565166-5c80-8640-a8df-f538a2d4342d",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "40c2a382c653973f8df150151012572906d4d17c276c6bd429aea5f6fa0852a8",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 30.39,
+            "nearestEnemyTcTiles": 21.95,
+            "primaryRouteWalkableTiles": 62.16,
+            "primaryRouteStraightTiles": 56.11
+          }
+        },
+        {
+          "matchId": "526287469",
+          "profileId": "3333272",
+          "guid": "7dcc0581-e707-c64a-b47c-d7f491ecb8bc",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "407b586fd1e2373f4e92dece49822cc74ebfeb083f190679f180c5cc6511a040",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 42.05,
+            "nearestEnemyTcTiles": 17.69,
+            "primaryRouteWalkableTiles": 46.59,
+            "primaryRouteStraightTiles": 41.74
+          }
+        },
+        {
+          "matchId": "526286819",
+          "profileId": "16807978",
+          "guid": "363ff98c-79ea-3d47-bbf9-c4c08c57d6b4",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "ad5cdb6b70b1ebefbbfd2b53eace83e8a92ad85fc33542902bb763f9de83277e",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 22.67,
+            "nearestEnemyTcTiles": 36.77,
+            "primaryRouteWalkableTiles": 71.03,
+            "primaryRouteStraightTiles": 63.76
+          }
+        },
+        {
+          "matchId": "526286671",
+          "profileId": "19986583",
+          "guid": "72b9c534-ca67-994a-87e2-857879f910f7",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7b1f90cb9a465114c73ea291d533491e04d9fd17a91025d7c6b57bcd4c9e0bed",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 41.11,
+            "nearestEnemyTcTiles": 20.62,
+            "primaryRouteWalkableTiles": 54.96,
+            "primaryRouteStraightTiles": 51.46
+          }
+        },
+        {
+          "matchId": "526286344",
+          "profileId": "1742362",
+          "guid": "9dd4ec3f-5f5c-c147-ba9d-7e1d1f7d2ee4",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "7121e70ba0c3e3ea9c807d247046efb8d990a539fdd0d6353a460fe2ccfb7317",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 27.57,
+            "nearestEnemyTcTiles": 30.53,
+            "primaryRouteWalkableTiles": 44.83,
+            "primaryRouteStraightTiles": 42.08
+          }
+        },
+        {
+          "matchId": "526284718",
+          "profileId": "2487489",
+          "guid": "e9452789-c2de-da47-9c72-2329808f29a7",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "78d58471d4d69de47aa75c3d2754c87630c4d87841a2fefe58154bef3f43461a",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 47.23,
+            "nearestEnemyTcTiles": 31.0,
+            "primaryRouteWalkableTiles": 57.11,
+            "primaryRouteStraightTiles": 50.18
+          }
+        },
+        {
+          "matchId": "526284105",
+          "profileId": "114705",
+          "guid": "0479d2e0-66fb-c845-9169-67ea4ed378b4",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "659a34d2edda2e9f9fe2012defbecbc90ae71e1cb02fc6f953d41ab5de1634c7",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 53.69,
+            "nearestEnemyTcTiles": 15.62,
+            "primaryRouteWalkableTiles": 48.59,
+            "primaryRouteStraightTiles": 41.52
+          }
+        },
+        {
+          "matchId": "526283607",
+          "profileId": "11653029",
+          "guid": "75116650-d76b-b046-9478-2a9681f820a4",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4496a68096179f522c2e415287222e0a4644d6f19eb8c4224d3487bd9000ef3f",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 36.68,
+            "nearestEnemyTcTiles": 13.04,
+            "primaryRouteWalkableTiles": 68.0,
+            "primaryRouteStraightTiles": 64.39
+          }
+        },
+        {
+          "matchId": "526283035",
+          "profileId": "14788525",
+          "guid": "504ba658-a620-bc43-8cbc-7a62d1d5786d",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "01916c52380530de8bc737d0ea592c688347a81b8f43920bba3426505a47814d",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 59.91,
+            "nearestEnemyTcTiles": 19.0,
+            "primaryRouteWalkableTiles": 58.68,
+            "primaryRouteStraightTiles": 53.84
+          }
+        },
+        {
+          "matchId": "526282902",
+          "profileId": "10092461",
+          "guid": "8a35fcf5-36c3-2042-9a89-098d97f362c8",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "05a46c173b2c47fabb0477bb80287789648ff7b0946a5a71b70a6447dc7d6305",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 18.75,
+            "nearestEnemyTcTiles": 47.8,
+            "primaryRouteWalkableTiles": 68.55,
+            "primaryRouteStraightTiles": 62.65
+          }
+        },
+        {
+          "matchId": "526282387",
+          "profileId": "22469228",
+          "guid": "6b30c23b-f811-484e-b93d-aff59b43740a",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "42a3a5037cadbedb6a083d5d29be8e80b0cff110396f8f218328749e4935c9a5",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 61.36,
+            "nearestEnemyTcTiles": 38.83,
+            "primaryRouteWalkableTiles": 79.83,
+            "primaryRouteStraightTiles": 74.61
+          }
+        },
+        {
+          "matchId": "526281117",
+          "profileId": "10711393",
+          "guid": "dbb30ebb-6d17-754d-a035-4c90666dd808",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "8a5e6e23990c3440ae14e248627602b267541141dabe695de6b5e1ee85cdf5ca",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 23.91,
+            "nearestEnemyTcTiles": 48.0,
+            "primaryRouteWalkableTiles": 71.37,
+            "primaryRouteStraightTiles": 66.69
+          }
+        },
+        {
+          "matchId": "526281004",
+          "profileId": "25382471",
+          "guid": "05bc8bef-f2f0-144f-8456-519e505156bd",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "6f5c7d4f85670cec6ba2477c3e21dfa27b81fa7099c6f77796d3545d3a9e1fb0",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 27.75,
+            "nearestEnemyTcTiles": 37.54,
+            "primaryRouteWalkableTiles": 61.02,
+            "primaryRouteStraightTiles": 55.58
+          }
+        },
+        {
+          "matchId": "526280029",
+          "profileId": "25232695",
+          "guid": "28f42c4d-0735-5640-9e4f-f5e8d17c2705",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "4d44a92650f878e180bef1ec7ceb0b45f8a52d3ae0d7b308123bac725cbee5c1",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 52.59,
+            "nearestEnemyTcTiles": 21.63,
+            "primaryRouteWalkableTiles": 46.46,
+            "primaryRouteStraightTiles": 42.42
+          }
+        },
+        {
+          "matchId": "526279793",
+          "profileId": "19261353",
+          "guid": "b28ebf14-99e5-4c45-b012-b4882c5cdf17",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "fa845ce1ed1a16f477dc7fe81574c76fbf52fe1d17c90c79bc9bfdba30cb784c",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 76.14,
+            "nearestEnemyTcTiles": 35.78,
+            "primaryRouteWalkableTiles": 72.19,
+            "primaryRouteStraightTiles": 66.56
+          }
+        },
+        {
+          "matchId": "526278061",
+          "profileId": "26449115",
+          "guid": "6b28c0f3-7f46-fd4d-ad56-1620204d79fe",
+          "leaderboard": "rm_team",
+          "ratingBand": "any",
+          "revealMap": "normal",
+          "playedAt": "2026-12-07",
+          "build": 188329,
+          "replaySha256": "36d3e17d1b1eb75e0fe09c65ba466eab55b05e6bb37927487fa6d6a4df386b51",
+          "actualGridDim": 231,
+          "summaryMetrics": {
+            "tcDropSecMedian": 25.33,
+            "nearestEnemyTcTiles": 12.0,
+            "primaryRouteWalkableTiles": 32.04,
+            "primaryRouteStraightTiles": 29.32
+          }
+        }
+      ]
+    }
+  }
+}

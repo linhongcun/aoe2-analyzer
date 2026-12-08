@@ -59,7 +59,7 @@ function collectFiles(dir: string, out: string[] = []): string[] {
 
 describe('Issue 1996：阿拉伯半岛 1v1–4v4 数据落库与按图懒加载清单契约', () => {
   it('阿拉伯 4 档全满校准、8 项围墙距离保持 unknown、角色切片与 3 大 Profile 完备且清零旧 3 局文案', () => {
-    expect(MAP_MODELS_ALL).toHaveLength(8);
+    expect(MAP_MODELS_ALL).toHaveLength(12);
     expect(getMapAvailableMatchSizes('arabia')).toEqual(['1v1', '2v2', '3v3', '4v4']);
 
     for (const size of SIZES) {

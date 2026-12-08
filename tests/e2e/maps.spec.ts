@@ -428,3 +428,136 @@ test('五视口 × 双主题零溢出、@container map-wb 列数守卫、不折�
   expect(arBadgeOverflow, '360px arabia badge fits viewport').toBe(true);
   await expectNoHorizontalOverflow(page, '360px arabia');
 });
+
+test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑、按图懒加载与 0-TC 沙盘隔离（Issue 1998）', async ({ page, openHash }) => {
+  test.setTimeout(90_000);
+  const nomadManifestReqs: string[] = [];
+  const forbiddenReqs: string[] = [];
+  page.on('request', (req) => {
+    const u = req.url();
+    if (/\/assets\/nomad-[^/]+\.json(?:\?|$)/u.test(u)) nomadManifestReqs.push(u);
+    if (/\/assets\/(?:relicIncome|trees)-[^/]+\.js(?:\?|$)/u.test(u)) forbiddenReqs.push(u);
+  });
+
+  // 1. 默认 1v1 干净 URL、左目录自动亮标、页头隐藏沙盘按钮、零边/内家与零牲畜控件
+  await openHash('/maps?map=nomad', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+  expect(new URL(page.url()).hash).toBe('#/maps?map=nomad');
+  await expect(page.getByTestId('map-catalog-model-tag-nomad')).toContainText('1v1–4v4 建模');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: '己方站位' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: '起始牲畜' })).toHaveCount(0);
+  await expect(page.getByTestId('map-topology-svg')).toHaveAttribute('data-topo-mode', 'nomad');
+  await expect(page.getByTestId('map-nomad-close-drop-rates')).toContainText('1v1 玩家与整局同值');
+  await expect(page.getByTestId('map-nomad-zero-tc-declaration')).toContainText('0 座城镇中心');
+  await expect(page.getByTestId('map-wb-calibration-badge')).toContainText('DE 188329 排位录像校准');
+
+  // 2. 切 2v2 / 4v4 展示只读散民标签（绝无双边家），新增队友 TC 卡
+  await page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: /2v2/ }).click();
+  expect(new URL(page.url()).hash).toBe('#/maps?map=nomad&size=2v2');
+  await expect(page.getByTestId('map-wb-nomad-role-badge')).toContainText('3 散民随机分布 · 无固定边家/内家');
+  await expect(page.getByTestId('map-wb-2v2-role-badge')).toHaveCount(0);
+  await expect(page.getByTestId('map-nomad-ally-tc-card')).toBeVisible();
+
+  // 3. 懒加载守卫：首屏与 Layer 1 零请求 nomad-*.json，展开 Layer 2 恰好 1 次并支持分页
+  expect(nomadManifestReqs).toHaveLength(0);
+  const layer1 = page.locator('#map-wb-provenance-details');
+  await page.getByTestId('map-wb-calibration-badge').click();
+  await expect(layer1).toHaveAttribute('open', '');
+  await expect(layer1).not.toContainText('石墙内缘');
+  expect(nomadManifestReqs).toHaveLength(0);
+  const layer2 = page.getByTestId('map-replay-manifest-details');
+  await layer2.locator('> summary').click();
+  await expect(page.getByTestId('map-manifest-table')).toBeVisible();
+  expect(nomadManifestReqs).toHaveLength(1);
+  await expect(page.getByTestId('map-manifest-table').locator('tbody tr')).toHaveCount(10);
+  await page.getByTestId('map-manifest-next').click();
+  await expect(page.getByTestId('map-manifest-page-info')).toContainText('2 /');
+  expect(forbiddenReqs).toEqual([]);
+
+  // 4. 手工深链 &role=pocket 静默清洗 + role="status" 说明，切 2v2 后清除；&size=5v5 静默回落无提示
+  await openHash('/maps?map=nomad&size=4v4&role=pocket', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/maps?map=nomad&size=4v4');
+  await expect(page.getByTestId('map-wb-status-notice')).toContainText('游牧为 3 散民随机分布开局（无固定边家/内家），已忽略链接中的站位参数并按当前规模全岛实测展示。');
+  await page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: /2v2/ }).click();
+  await expect(page.getByTestId('map-wb-status-notice')).toHaveCount(0);
+
+  await openHash('/maps?map=nomad&size=5v5', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/maps?map=nomad');
+  await expect(page.getByTestId('map-wb-status-notice')).toHaveCount(0);
+
+  // 5. 跨页 #/sandbox 0-TC 隔离与回退文案对照（列表 + 时间线 + islands 未建模对照）
+  await openHash('/sandbox?map=nomad', { ready: '[data-testid="build-map-env-bar"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.getByRole('radiogroup', { name: '地图环境' })).not.toContainText('游牧');
+  const sbStatus = page.getByTestId('build-map-env-status');
+  await expect(sbStatus).toContainText('「游牧」为 0-TC 散民开局，暂不适用标准 TC 沙盘模型，已安全回退为「通用标准陆图」为您模拟。');
+  await expect(sbStatus.getByRole('link', { name: /查看游牧物理模型/ })).toHaveAttribute('href', /#\/maps\?map=nomad$/);
+
+  await openHash('/sandbox?bo=fast-castle-boom&map=nomad', { ready: '[data-testid="timeline-map-status"]', viewport: { width: 1280, height: 900 } });
+  const tlStatus = page.getByTestId('timeline-map-status');
+  await expect(tlStatus).toContainText('「游牧」为 0-TC 散民开局，暂不适用标准 TC 沙盘模型');
+  await expect(tlStatus.getByRole('link', { name: /查看游牧物理模型/ })).toHaveAttribute('href', /#\/maps\?map=nomad$/);
+
+  await openHash('/sandbox?map=islands', { ready: '[data-testid="build-map-env-status"]', viewport: { width: 1280, height: 900 } });
+  const islStatus = page.getByTestId('build-map-env-status');
+  await expect(islStatus).toContainText('「岛屿」暂未建立 1v1 物理模型');
+  await expect(islStatus.getByRole('link', { name: /查看岛屿简介/ })).toBeVisible();
+});
+
+test('标准游牧五视口 × 双主题零溢出、3 列账本级联守卫、不折行、44px 热区与 Axe 零违规（Issue 1998）', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  const viewports = [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 720, height: 900 },
+    { width: 901, height: 900 },
+    { width: 1280, height: 900 },
+  ] as const;
+  const colCount = async (sel: string): Promise<number> =>
+    page.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+
+  await openHash('/maps?map=nomad&size=4v4', {
+    ready: '[data-testid="map-physical-workbench"]',
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.locator('#map-wb-provenance-details > summary').click();
+  await page.getByTestId('map-replay-manifest-details').locator('> summary').click();
+  await expect(page.getByTestId('map-manifest-table')).toBeVisible();
+
+  for (const theme of THEMES) {
+    await applyTheme(page, theme);
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      await expectNoHorizontalOverflow(page, `nomad 4v4 ${theme} ${vp.width}px`);
+      await expectNoWrappedNums(page, '[data-testid="map-physical-workbench"]', `nomad wrappedNums ${theme} ${vp.width}px`);
+
+      if (vp.width === 1280) {
+        expect(await colCount('.map-wb-spatial-grid.is-nomad'), `1280 nomad spatial-grid ${theme}`).toBe(2);
+        expect(await colCount('.map-zone-grid'), `1280 nomad zone-grid 3 cols ${theme}`).toBe(3);
+        expect(await colCount('.map-prov-summary-strip'), `1280 nomad summary-strip 4 cols ${theme}`).toBe(4);
+      }
+      if (vp.width === 901) {
+        const topoPos = await page.locator('.map-topo-card').first().evaluate((el) => getComputedStyle(el).position);
+        expect(topoPos, `901 nomad topo-card non-sticky ${theme}`).not.toBe('sticky');
+      }
+      if (vp.width <= 720) {
+        const provScroll = await page.locator('#map-wb-provenance-details').evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+        expect(provScroll, `nomad provenance 0px scroll ${theme} ${vp.width}px`).toBe(true);
+      }
+      if (vp.width === 360 && theme === 'light') {
+        const undersized = await page.locator('[data-testid="map-physical-workbench"]').evaluate((root) => {
+          const bad: string[] = [];
+          root.querySelectorAll<HTMLElement>('button, a[href], summary').forEach((el) => {
+            if (!el.offsetParent) return;
+            const r = el.getBoundingClientRect();
+            if (r.height < 43.5 || r.width < 43.5) bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
+          });
+          return bad;
+        });
+        expect(undersized, '360px nomad interactive targets >= 44x44').toEqual([]);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectAxeClean(page, { include: '[data-testid="map-physical-workbench"]', label: `axe nomad 4v4 ${theme}` });
+  }
+});

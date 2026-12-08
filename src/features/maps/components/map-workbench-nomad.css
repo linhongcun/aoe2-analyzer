@@ -1,0 +1,279 @@
+/* 标准游牧（Nomad · 环海陆岛）工作台专属样式（Issue 1998）。
+ * 100% 消费 tokens.css 双主题令牌；严格置于全部共享 map-workbench*.css 之后导入；
+ * 严禁在基线声明 .map-zone-grid { grid-template-columns: ... } 以防覆写 map-workbench.css 末尾 2/3 列容器查询！
+ * 全部 @container map-wb 规则统一置于文件最末尾。 */
+
+/* 2D 环海陆岛拓扑 SVG 色阶 */
+.map-nomad-sea-bg {
+  fill: color-mix(in srgb, var(--color-link) 18%, var(--color-link-soft));
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.map-nomad-island {
+  fill: var(--color-surface);
+  stroke: var(--color-link);
+  stroke-width: 2.2;
+}
+.map-nomad-band-ring {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.72;
+}
+.map-nomad-band-ring.is-inner {
+  stroke-dasharray: 2 4;
+  opacity: 0.52;
+}
+.map-nomad-deep-fish {
+  fill: var(--color-link);
+  stroke: var(--color-surface);
+  stroke-width: 1;
+}
+.map-nomad-shore-fish {
+  fill: var(--color-good);
+  stroke: var(--color-surface);
+  stroke-width: 0.8;
+}
+.map-nomad-vil-tri {
+  fill: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  stroke: var(--color-accent);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.map-nomad-vil-walk {
+  stroke: var(--color-accent);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.85;
+}
+.map-nomad-vil-dot {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1.2;
+}
+.map-nomad-ring-18 {
+  fill: color-mix(in srgb, var(--color-bad) 10%, transparent);
+  stroke: var(--color-bad);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 3;
+}
+.map-nomad-ring-25 {
+  fill: none;
+  stroke: var(--color-warn);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+}
+.map-nomad-straight-line {
+  stroke: var(--color-text-2);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+  opacity: 0.75;
+}
+.map-nomad-straight-line.is-ally {
+  stroke: var(--color-good);
+  opacity: 0.65;
+}
+.map-nomad-walk-enemy {
+  fill: none;
+  stroke: var(--color-link);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.map-nomad-walk-ally {
+  fill: none;
+  stroke: var(--color-good);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.map-nomad-sec-ally {
+  fill: var(--color-good-soft);
+  stroke: var(--color-good);
+  stroke-width: 1.1;
+}
+.map-nomad-sec-enemy {
+  fill: var(--color-bad-soft);
+  stroke: var(--color-bad);
+  stroke-width: 1.1;
+}
+.map-nomad-water-path {
+  stroke: var(--color-link);
+  stroke-width: 1.3;
+  stroke-dasharray: 3 3;
+}
+.map-nomad-dock-box {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1.3;
+}
+.map-nomad-dock-text {
+  fill: var(--color-on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+}
+.map-nomad-tc-ally {
+  fill: var(--color-good);
+  stroke: var(--color-surface);
+  stroke-width: 1.4;
+}
+.map-nomad-tc-ally-text {
+  fill: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+}
+
+/* 拓扑图例色块 */
+.map-nomad-swatch-sea { background: color-mix(in srgb, var(--color-link) 28%, var(--color-link-soft)); border-color: var(--color-link); }
+.map-nomad-swatch-coast { background: var(--color-surface); border: 2px solid var(--color-link); }
+.map-nomad-swatch-vil { background: var(--color-accent); border-radius: var(--radius-pill); }
+.map-nomad-swatch-own { background: var(--color-link); }
+.map-nomad-swatch-enemy { background: var(--color-bad); }
+.map-nomad-swatch-ally { background: var(--color-good); }
+.map-nomad-swatch-close { background: transparent; border: 1.5px dashed var(--color-bad); border-radius: var(--radius-pill); }
+.map-nomad-swatch-dock { background: var(--color-accent); }
+
+/* 图外双 KPI 摘要条 */
+.map-nomad-topo-foot { gap: var(--space-3); min-width: 0; }
+.map-nomad-topo-kpi-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.map-nomad-topo-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 11px;
+}
+
+/* 板块一：双阈值贴脸卡与散民落城指标 */
+.map-nomad-subblock { gap: var(--space-2); min-width: 0; }
+.map-nomad-route-list { gap: var(--space-2); min-width: 0; }
+.map-nomad-close-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.map-nomad-close-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 11px;
+  border-left: 3px solid var(--color-border);
+}
+.map-nomad-close-card.is-bad { border-left-color: var(--color-bad); }
+.map-nomad-close-card.is-warn { border-left-color: var(--color-warn); }
+.map-nomad-close-title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-text);
+}
+.map-nomad-close-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.map-nomad-close-main strong {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+.map-nomad-close-sub {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.map-nomad-kv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+.map-nomad-caveat {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+/* 板块二：靠海占比条、海域 3 KPI、鱼类双卡与船坞三联格 */
+.map-nomad-seg-coast,
+.map-nomad-dot-coast { background: var(--color-link); }
+
+.map-nomad-kpi-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+.map-nomad-fish-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.map-nomad-inline-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.map-nomad-dock-card { gap: var(--space-2); }
+.map-nomad-dock-triplet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.map-nomad-dock-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 7px;
+}
+.map-nomad-dock-cell strong {
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+
+/* 板块三：全岛账本键值对 */
+.map-nomad-dd-pair {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  min-width: 0;
+}
+.map-nomad-total-sub {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* 容器查询断点：严格置于文件末尾（Issue 1998，不碰 .map-zone-grid grid-template-columns）。 */
+@container map-wb (min-width: 460px) {
+  .map-nomad-close-grid,
+  .map-nomad-kv-grid,
+  .map-nomad-fish-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .map-nomad-kpi-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container map-wb (min-width: 660px) {
+  .map-wb-spatial-grid.is-nomad {
+    grid-template-columns: 1.04fr 0.96fr;
+  }
+}

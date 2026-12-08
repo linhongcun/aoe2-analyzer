@@ -208,7 +208,10 @@ export default function BuildTimelineView({ orders = buildOrders }: { orders?: B
         <div className="bo-map-status" role="status" data-testid="timeline-map-status">
           <Icon name="info" /><span>{mapEnv.notice ?? cleanedMapNotice}</span>
           {mapEnv.unmodeledCatalogMap && (
-            <Link className="bo-map-status-link nw" to={`/maps?map=${encodeURIComponent(mapEnv.unmodeledCatalogMap.id)}`}>查看{mapEnv.unmodeledCatalogMap.name}简介<Icon name="arrow-right" /></Link>
+            <Link className="bo-map-status-link nw" to={`/maps?map=${encodeURIComponent(mapEnv.unmodeledCatalogMap.id)}`}>
+              {mapEnv.unmodeledCatalogMap.hasPhysicalModel ? `查看${mapEnv.unmodeledCatalogMap.name}物理模型` : `查看${mapEnv.unmodeledCatalogMap.name}简介`}
+              <Icon name="arrow-right" />
+            </Link>
           )}
         </div>
       )}

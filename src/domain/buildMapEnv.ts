@@ -3,7 +3,7 @@
  * 纯领域模块：100% CORE-free，供 #/builds 冷加载入口、自定义规划校验与时间线共享。
  */
 import { MAP_CATALOG } from '../data/mapCatalog';
-import { getMapPhysicalModel, MAP_MODELS } from '../data/mapModels';
+import { getMapAvailableMatchSizes, getMapPhysicalModel, MAP_MODELS } from '../data/mapModels';
 import type { BuildOrder } from './buildOrder';
 import type { SiteDistanceKey, SiteDistances } from './buildSimPhysics';
 import type { DistanceMetric, DistanceTier, EnclosedKind, MapHerdPresetId, MapPhysicalModel, MapZoneMineralSpec } from './mapModelTypes';
@@ -19,8 +19,8 @@ export interface ResolvedBuildMapEnv {
   readonly tier: DistanceTier;
   readonly model: MapPhysicalModel | null;
   readonly rawMapParam: string | null;
-  /** kind === 'unmodeled_known' 时携带目录地图元数据，供提示条渲染「查看{name}简介」链接 */
-  readonly unmodeledCatalogMap: { readonly id: string; readonly name: string; readonly en: string } | null;
+  /** kind === 'unmodeled_known' 时携带目录地图元数据，供提示条渲染「查看{name}物理模型 / 简介」链接 */
+  readonly unmodeledCatalogMap: { readonly id: string; readonly name: string; readonly en: string; readonly hasPhysicalModel?: boolean } | null;
   readonly notice: string | null;
   /** 仅 kind === 'unknown' 或非法/孤立 tier 时为 true，提示外层用 replace 清理坏参数 */
   readonly shouldCleanUrl: boolean;
@@ -50,9 +50,15 @@ export function isSandboxSupportedMapModel(model: MapPhysicalModel | null | unde
 }
 
 export function isSandboxSupportedMapId(mapId: string | null | undefined): boolean {
+  return getSandboxMapPhysicalModel(mapId) !== null;
+}
+
+/** 沙盘消费层统一查询入口：仅返回标准 TC 1v1 沙盘显式纳管模型，隔离黑森林与 0-TC 游牧（Issue 1998）。 */
+export function getSandboxMapPhysicalModel(mapId: string | null | undefined): MapPhysicalModel | null {
   const trimmed = mapId?.trim() ?? '';
-  if (!trimmed) return false;
-  return isSandboxSupportedMapModel(getMapPhysicalModel(trimmed, '1v1'));
+  if (!trimmed) return null;
+  const model = getMapPhysicalModel(trimmed, '1v1');
+  return isSandboxSupportedMapModel(model) ? model : null;
 }
 
 export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS.filter(isSandboxSupportedMapModel));
@@ -94,14 +100,22 @@ export function resolveBuildMapEnv(rawMap: string | null | undefined, rawTier?: 
   }
   const catalogMap = MAP_CATALOG.maps.find((m) => m.id === trimmed);
   if (catalogMap) {
+    const existingModel = getMapPhysicalModel(trimmed, '1v1');
+    const hasPhysicalModel = Boolean(existingModel) || getMapAvailableMatchSizes(trimmed).length > 0;
+    const isZeroTcNomad = existingModel?.startingAssets.townCenterCount === 0;
+    const notice = isZeroTcNomad
+      ? `「${catalogMap.name}」为 0-TC 散民开局，暂不适用标准 TC 沙盘模型，已安全回退为「通用标准陆图」为您模拟。`
+      : hasPhysicalModel
+        ? `「${catalogMap.name}」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。`
+        : `「${catalogMap.name}」暂未建立 1v1 物理模型，已安全回退为「通用标准陆图」为您模拟。`;
     return {
       kind: 'unmodeled_known',
       mapId: null,
       tier: 'typical',
       model: null,
       rawMapParam: trimmed,
-      unmodeledCatalogMap: { id: catalogMap.id, name: catalogMap.name, en: catalogMap.en },
-      notice: `「${catalogMap.name}」暂未建立 1v1 物理模型，已安全回退为「通用标准陆图」为您模拟。`,
+      unmodeledCatalogMap: { id: catalogMap.id, name: catalogMap.name, en: catalogMap.en, hasPhysicalModel },
+      notice,
       shouldCleanUrl: false,
     };
   }
@@ -274,7 +288,7 @@ export function clampStrategyAge(age: number): 2 | 3 | 4 {
 
 export function mapHasWater(mapId: string | null | undefined): boolean {
   if (!mapId) return true;
-  return getMapPhysicalModel(mapId)?.topology.hasWater ?? true;
+  return getSandboxMapPhysicalModel(mapId)?.topology.hasWater ?? true;
 }
 
 export function isWaterBuilding(buildingId: number): boolean {
@@ -328,7 +342,7 @@ export function isWaterDependentBuildOrder(order: Pick<BuildOrder, 'steps'>): bo
 
 export function formatMapEnvLabel(mapId: string | null, tier: DistanceTier = 'typical'): string {
   if (!mapId) return '通用标准陆图';
-  const model = getMapPhysicalModel(mapId);
+  const model = getSandboxMapPhysicalModel(mapId);
   if (!model) return '通用标准陆图';
   return `${model.name} 1v1 · ${BUILD_MAP_TIER_LABELS[tier]}`;
 }
