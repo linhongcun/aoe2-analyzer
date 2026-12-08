@@ -67,11 +67,17 @@ describe('Issue 1989 · 沙盘地图策略 56 文明 + Generic × 3 时代全矩
       const isGeneric = civ === 'Generic';
       for (const age of [2, 3, 4] as const) {
         combos++;
-        // 阿拉伯 1v1 策略实算无报错
+        // 阿拉伯 1v1 策略实算无报错（动态对齐校准后分位，零旧 3 局文案残留）
         const ar = buildSandboxArabiaStrategyModel({ model: arabia, core, trees, civ, tier: 'typical', age, analysisCtx });
+        const expectedArReloc =
+          arabia.distances.mainGoldToSecondaryGoldTiles?.status === 'known' ? arabia.distances.mainGoldToSecondaryGoldTiles.range.typical : -1;
         expect(ar.unitRows.length, `arabia ${civ}/a${age}`).toBeGreaterThanOrEqual(2);
         expect(ar.physicalHref).not.toContain('civ=');
-        expect(ar.goldRelocate.mainToSecondaryTiles).toBeCloseTo(29.37, 2);
+        expect(ar.goldRelocate.mainToSecondaryTiles).toBeCloseTo(expectedArReloc, 2);
+        expect(ar.calibration.state).toBe('calibrated');
+        expect(ar.calibration.sampleMatchCount).toBeGreaterThanOrEqual(30);
+        expect(ar.straightLineNoticeZh).toContain(`${ar.calibration.sampleMatchCount} 局`);
+        expect(ar.straightLineNoticeZh).not.toContain('3 局');
 
         // 竞技场 1v1 策略实算
         const model = buildSandboxArenaStrategyModel({

@@ -6,7 +6,7 @@ import { isSandboxSupportedMapId } from '../../domain/buildMapEnv';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import { hasRoleChoiceForModel } from '../../domain/mapSpatial';
 
-export type MapWorkbenchViewMode = 'closed_1v1' | 'closed_team' | 'open_1v1' | 'nomad' | 'unsupported';
+export type MapWorkbenchViewMode = 'closed_1v1' | 'closed_team' | 'open_1v1' | 'open_team' | 'nomad' | 'unsupported';
 
 export interface MapWorkbenchCapabilities {
   readonly viewMode: MapWorkbenchViewMode;
@@ -50,7 +50,7 @@ export function resolveMapWorkbenchCapabilities(model: MapPhysicalModel, availab
   if (isScatteredNomad) {
     viewMode = 'nomad';
   } else {
-    if (isOpenMap && !isTeamSize) viewMode = 'open_1v1';
+    if (isOpenMap) viewMode = isTeamSize ? 'open_team' : 'open_1v1';
     else if (isClosedWall) viewMode = isTeamSize ? 'closed_team' : 'closed_1v1';
   }
 

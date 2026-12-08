@@ -1,5 +1,29 @@
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, pickCiv, test, watchPageErrors, type Page } from './fixtures';
+
+interface MapModelDistanceRange {
+  readonly min: number;
+  readonly typical: number;
+  readonly max: number;
+}
+interface Arabia1v1Snapshot {
+  readonly distances: {
+    readonly ownTcToEnemyTcTiles: {
+      readonly range: MapModelDistanceRange;
+      readonly samples?: { readonly sampleMatchCount?: number };
+    };
+    readonly mainGoldToSecondaryGoldTiles: { readonly range: MapModelDistanceRange };
+  };
+}
+
+const ARABIA_1V1 = (
+  JSON.parse(readFileSync(new URL('../../data/game/mapModels.json', import.meta.url), 'utf8')) as {
+    readonly maps: readonly { readonly mapId: string; readonly matchSize: string }[];
+  }
+).maps.find((m) => m.mapId === 'arabia' && m.matchSize === '1v1') as unknown as Arabia1v1Snapshot;
+
+const fmtTiles = (val: number) => val.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
 async function ensureStrategyExpanded(page: Page) {
   const toggle = page.getByTestId('sbx-ms-toggle');
@@ -72,24 +96,32 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
   });
 
   test('AC2：阿拉伯 1v1 行军窗口、阿兹特克无骑过滤与 #1954 四态外部骚扰联动（含非法草稿保护）', async ({ page, openHash }) => {
+    const tcTypical = fmtTiles(ARABIA_1V1.distances.ownTcToEnemyTcTiles.range.typical);
+    const tcMax = fmtTiles(ARABIA_1V1.distances.ownTcToEnemyTcTiles.range.max);
+    const relocTypical = fmtTiles(ARABIA_1V1.distances.mainGoldToSecondaryGoldTiles.range.typical);
+    const sampleMatches = ARABIA_1V1.distances.ownTcToEnemyTcTiles.samples?.sampleMatchCount ?? 30;
+
     await openHash('/sandbox?map=arabia&bo=scouts-18&civ=Franks', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
-    await expect(page.getByTestId('sbx-ms-summary')).toContainText('68.07 格');
-    await expect(page.getByTestId('sbx-ms-summary')).toContainText('29.37 格');
+    await expect(page.getByTestId('sbx-ms-summary')).toContainText(`${tcTypical} 格`);
+    await expect(page.getByTestId('sbx-ms-summary')).toContainText(`${relocTypical} 格`);
 
     await page.getByTestId('sbx-ms-toggle').click();
-    await expect(page.getByTestId('arabia-strategy-panel')).toBeVisible();
+    const arPanel = page.getByTestId('arabia-strategy-panel');
+    await expect(arPanel).toBeVisible();
+    await expect(arPanel).toContainText(`${sampleMatches} 局`);
+    await expect(page.locator('main')).not.toContainText(/3 局|待 ≥ 30 局校准|17\.03–19\.42/);
     await expect(page.getByTestId('arabia-hidden-units')).toContainText('骑士须城堡时代解锁');
     await expect(page.getByTestId('arabia-scout-wiki-link')).toHaveAttribute('href', '#/unit/448');
 
-    // 切局部参照时代至城堡：骑士显现；切布局档位至偏远保持展开并重算 73 格
-    await page.getByTestId('arabia-strategy-panel').getByRole('radio', { name: '城堡' }).click();
+    // 切局部参照时代至城堡：骑士显现；切布局档位至偏远保持展开并重算偏远双 TC 距离
+    await arPanel.getByRole('radio', { name: '城堡' }).click();
     await expect(page.locator('[data-testid="arabia-travel-grid"] [data-unit-id="38"]')).toBeVisible();
     await page.getByRole('radiogroup', { name: '布局档位' }).getByRole('radio', { name: '偏远' }).click();
-    await expect(page.getByTestId('arabia-strategy-panel')).toBeVisible();
-    await expect(page.getByTestId('sbx-ms-summary')).toContainText('73 格');
+    await expect(arPanel).toBeVisible();
+    await expect(page.getByTestId('sbx-ms-summary')).toContainText(`${tcMax} 格`);
 
     // 态 1 -> 一键追加转矿情景；态 2 -> 切查看态不重复追加
     await page.getByTestId('arabia-reloc-add-btn').click();

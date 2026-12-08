@@ -34,7 +34,7 @@ const ARENA_SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
 const PLAYERS_PER_MATCH: Readonly<Record<MapMatchSize, number>> = { '1v1': 2, '2v2': 4, '3v3': 6, '4v4': 8 };
 
 describe('Issue 1995：resolveMapCalibrationSummary 四态分流、basename 与能力位一致性', () => {
-  it('竞技场 4 档全达 calibrated，阿拉伯 1v1 保持 small_sample，全站 5 条模型与 hasMultiSeedCalibration 100% 一致', () => {
+  it('竞技场与阿拉伯 4 档全达 calibrated，全站 8 条模型与 hasMultiSeedCalibration 100% 一致，内联小样本夹具保留 small_sample 覆盖', () => {
     for (const model of MAP_MODELS_ALL) {
       const summary = resolveMapCalibrationSummary(model);
       const cap = resolveMapWorkbenchCapabilities(model, getMapAvailableMatchSizes(model.mapId));
@@ -55,14 +55,42 @@ describe('Issue 1995：resolveMapCalibrationSummary 四态分流、basename 与�
       expect(isMetricMultiSeedCalibrated(model.topology.backForestCutDepthTiles)).toBe(false);
     }
 
-    const arabia = getMapPhysicalModel('arabia', '1v1')!;
-    const arSummary = resolveMapCalibrationSummary(arabia);
-    expect(arSummary.state).toBe('small_sample');
-    expect(arSummary.isMultiSeedCalibrated).toBe(false);
-    expect(arSummary.sampleMatchCount).toBe(3);
-    expect(arSummary.observedCount).toBeGreaterThanOrEqual(6);
-    expect(arSummary.manifestMapId).toBeNull();
-    expect(arSummary.scriptFile).toBe('Arabia.rms');
+    for (const size of ARENA_SIZES) {
+      const arabia = getMapPhysicalModel('arabia', size)!;
+      const arSummary = resolveMapCalibrationSummary(arabia);
+      expect(arSummary.state, `arabia:${size}`).toBe('calibrated');
+      expect(arSummary.isMultiSeedCalibrated, `arabia:${size}`).toBe(true);
+      expect(arSummary.sampleMatchCount, `arabia:${size}`).toBeGreaterThanOrEqual(30);
+      expect(arSummary.manifestMapId, `arabia:${size}`).toBe('arabia');
+      expect(arSummary.hasWalkableMetrics, `arabia:${size}`).toBe(true);
+      expect(arSummary.scriptFile, `arabia:${size}`).toBe('Arabia.rms');
+    }
+
+    // 内联合成 3 局小样本夹具：保留 small_sample 分支完整覆盖
+    const smallSampleFixture: MapPhysicalModel = structuredClone(getMapPhysicalModel('arabia', '1v1')!);
+    delete smallSampleFixture.goldExposureStats;
+    delete smallSampleFixture.elevationProfile;
+    delete smallSampleFixture.opennessProfile;
+    delete smallSampleFixture.spatialRoutes;
+    for (const m of Object.values(smallSampleFixture.distances)) {
+      if (m && m.status === 'known' && m.samples) {
+        m.samples = {
+          ...m.samples,
+          matchIds: ['1001', '1002', '1003'],
+          manifestMapId: undefined,
+          sampleMatchCount: 3,
+          observedCount: 6,
+          isMultiSeedCalibrated: false,
+        };
+      }
+    }
+    const ssSummary = resolveMapCalibrationSummary(smallSampleFixture);
+    expect(ssSummary.state).toBe('small_sample');
+    expect(ssSummary.isMultiSeedCalibrated).toBe(false);
+    expect(ssSummary.sampleMatchCount).toBe(3);
+    expect(ssSummary.observedCount).toBeGreaterThanOrEqual(6);
+    expect(ssSummary.manifestMapId).toBeNull();
+    expect(ssSummary.scriptFile).toBe('Arabia.rms');
   });
 
   it('黑森林小样本与 0 局 rms_only 态正确截断 scriptFile basename，全未知退化为 unknown', () => {

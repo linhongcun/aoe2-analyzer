@@ -111,7 +111,14 @@ export function BuildMapEnvBar({ env, activeHerd = 'sheep', statusNotice, onSele
                       {env.model.rmsAnchor.scriptFile.split('/').pop() ?? `${env.model.en}.rms`} 估算）·{' '}
                     </>
                   )}
-                  <span className="num nw">3 局 6 出生位</span>直线下界（待 <span className="num nw">≥ 30 局</span>校准）·{' '}
+                  {calibration && calibration.sampleMatchCount > 0 ? (
+                    <>
+                      <span className="num nw">{calibration.sampleMatchCount} 局</span>同版实测直线下界（未满{' '}
+                      <span className="num nw">30 局</span>校准门槛） ·{' '}
+                    </>
+                  ) : (
+                    <>RMS 脚本约束区间（0 局实测） · </>
+                  )}
                   {!env.model.topology.hasWater ? '无水体 · ' : ''}
                   站距已单次注入模型（不重复扣行军）
                 </>

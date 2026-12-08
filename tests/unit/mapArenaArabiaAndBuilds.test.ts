@@ -251,28 +251,37 @@ describe('Arena 5-card tactics engine across 56 civs x 3 ages (#1868 / #1895)', 
   }, 30000);
 });
 
-describe('Arabia 1v1 open map physical model, relocation distances & open workbench (#1958)', () => {
-  it('validates Arabia 1v1 Schema v2, 8 measured bounds, extractMapGoldRelocateDistances & open topology zero overlap', () => {
+describe('Arabia 1v1–4v4 open map physical model, relocation distances & open workbench (#1958 / Issue 1996)', () => {
+  it('validates Arabia 1v1–4v4 Schema v2, measured bounds, extractMapGoldRelocateDistances & open topology zero overlap', () => {
     expect(validateDocument('data/game/mapModels.json', mapModelsRaw).valid).toBe(true);
     const maps = (mapModelsRaw as { maps: { mapId: string; matchSize?: string }[] }).maps;
-    expect([maps[0]!.mapId, maps[4]!.mapId, maps[4]!.matchSize]).toEqual(['arena', 'arabia', '1v1']);
+    expect([maps[0]!.mapId, maps[4]!.mapId, maps[4]!.matchSize, maps[7]!.mapId, maps[7]!.matchSize]).toEqual(['arena', 'arabia', '1v1', 'arabia', '4v4']);
 
     const arabia = getMapPhysicalModel('arabia', '1v1')!;
+    const arabia4v4 = getMapPhysicalModel('arabia', '4v4')!;
     const arena = getMapPhysicalModel('arena', '1v1')!;
     expect(resolveMapWorkbenchCapabilities(arabia, getMapAvailableMatchSizes('arabia')).viewMode).toBe('open_1v1');
+    expect(resolveMapWorkbenchCapabilities(arabia4v4, getMapAvailableMatchSizes('arabia')).viewMode).toBe('open_team');
     expect(extractMapGoldRelocateDistances(null)).toBeNull();
+    const expectedSecMin = arabia.distances.secondaryGoldFromTcTiles?.status === 'known' ? arabia.distances.secondaryGoldFromTcTiles.range.min : -1;
     expect(extractMapGoldRelocateDistances(arabia, 'min')).toMatchObject({
       mapId: 'arabia',
       enclosedKind: 'open',
       tier: 'min',
-      secondaryGoldFromTcTiles: 17.03,
+      secondaryGoldFromTcTiles: expectedSecMin,
       secondarySourceBasis: 'straight_line_lower_bound',
     });
     expect(extractMapGoldRelocateDistances(arena, 'typical')?.enclosedKind).toBe('mixed_wall_forest');
 
-    // Open map URL codec keeps only physical keys; open topology zero label overlap under real default labels
+    // Open map URL codec keeps physical 6 keys across 1v1 & 2v2–4v4; open topology zero label overlap under real default labels
     const parsed = parseMapAnalysisParams(new URLSearchParams('map=arabia&civ=Franks&age=3&goldpos=forward&seed=max&herd=cow'), { isOpenMap: true });
     expect(serializeMapAnalysisParams('arabia', parsed.state, { isOpenMap: true }).toString()).toBe('map=arabia&seed=max&herd=cow');
+    const parsed4v4 = parseMapAnalysisParams(new URLSearchParams('map=arabia&size=4v4&role=pocket&route=pocket_to_ally_pocket_tc&seed=max'), {
+      isOpenMap: true,
+    });
+    expect(serializeMapAnalysisParams('arabia', parsed4v4.state, { isOpenMap: true }).toString()).toBe(
+      'map=arabia&size=4v4&role=pocket&route=pocket_to_ally_pocket_tc&seed=max',
+    );
     expect(summarizeZoneResources(arabia, { herd: parsed.state.herd }).inside.gold.totalTiles).toBeGreaterThan(0);
     for (const seed of ['min', 'typical', 'max'] as const) {
       expect(detectLabelOverlaps(computeOpenTopologyLayout({ model: arabia, seed }).labelBoxes)).toEqual([]);

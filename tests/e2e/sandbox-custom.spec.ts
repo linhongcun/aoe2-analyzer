@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -10,6 +11,18 @@ import {
   watchPageErrors,
   type Page,
 } from './fixtures';
+
+const ARABIA_1V1_SEC_GOLD = (() => {
+  const raw = JSON.parse(readFileSync(new URL('../../data/game/mapModels.json', import.meta.url), 'utf8')) as {
+    readonly maps: readonly {
+      readonly mapId: string;
+      readonly matchSize: string;
+      readonly distances: { readonly secondaryGoldFromTcTiles: { readonly range: { readonly typical: number } } };
+    }[];
+  };
+  const typical = raw.maps.find((m) => m.mapId === 'arabia' && m.matchSize === '1v1')!.distances.secondaryGoldFromTcTiles.range.typical;
+  return Math.round(typical * 100) / 100;
+})();
 
 const customTab = (page: Page) => page.getByRole('tab', { name: /自由推演/ });
 const templateTab = (page: Page) => page.getByRole('tab', { name: /经典场景/ });
@@ -205,7 +218,7 @@ test('外部骚扰引擎（#1954）：4 条/1 条转次金上限、99:99 校验�
   await expect(page.getByTestId('harass-camp-summary-0')).toContainText('聚落');
 
   await openHash('/sandbox?bo=fast-castle-boom&map=arabia&ev=gr:720:c', { ready: '[data-testid="harass-site-secondary-0"]' });
-  await expect(page.getByTestId('harass-site-secondary-0')).toContainText('18.99 格');
+  await expect(page.getByTestId('harass-site-secondary-0')).toContainText(`${ARABIA_1V1_SEC_GOLD} 格`);
   await expect(page.getByTestId('harass-site-third-0')).not.toContainText('墙外');
   await expectNoHorizontalOverflow(page);
 });

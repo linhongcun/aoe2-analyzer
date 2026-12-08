@@ -222,23 +222,6 @@
 /* 团战底部纯文本范围说明 */
 .map-wb-scope-note { margin-top: var(--space-5); }
 
-/* 窄屏（<=720px）距离口径表首列 sticky 冻结：专供迁移前阿拉伯开放图 MapOpenProvenanceDetails 零回归 */
-.map-wb-dist-table { border-collapse: separate; border-spacing: 0; }
-@media (max-width: 720px) {
-  .map-wb-dist-table th:first-child, .map-wb-dist-table td:first-child {
-    position: sticky;
-    left: 0;
-    width: 104px;
-    min-width: 104px;
-    max-width: 124px;
-    border-right: 1px solid var(--color-border);
-    box-shadow: 4px 0 8px -4px var(--color-shadow);
-    white-space: normal;
-  }
-  .map-wb-dist-table thead th:first-child { z-index: 3; background: var(--color-surface-2); }
-  .map-wb-dist-table tbody td:first-child { z-index: 2; background: var(--color-surface); }
-}
-
 /* 容器查询断点统一置于文件末尾（Issue 1995） */
 @container map-wb (min-width: 541px) {
   .map-wb-size-row { grid-template-columns: minmax(0, 1.45fr) auto; }

@@ -90,7 +90,7 @@ export function MapSpatialRoutesPanel({
                 </span>
                 <span className="map-spatial-metric-col ds-stack-md">
                   <span className="map-spatial-metric-label ds-muted-xs">{card.isRelic ? '全图最远圣物' : '至城门（门对门）'}</span>
-                  <MapDualMetricReadout kind="walkable" metric={card.secondaryRoute.metric} seed={seed} calibrationState={calibration.state} compact />
+                  <MapDualMetricReadout kind="walkable" metric={card.secondaryRoute?.metric} seed={seed} calibrationState={calibration.state} compact />
                 </span>
               </span>
             </button>

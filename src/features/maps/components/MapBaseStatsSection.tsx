@@ -3,7 +3,7 @@
  * 零分叉承接 Issue 1995 竞技场 / Issue 1996 阿拉伯 / Issue 1997 黑森林 / Issue 1998 游牧扩展槽。
  */
 import type { ReactNode } from 'react';
-import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { isMetricMultiSeedCalibrated, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import {
   formatMapInt,
   formatMapPercent,
@@ -125,9 +125,19 @@ export function MapBaseStatsSection({
           const metric = resolveRoleSiteMetric(model, role, def.key);
           const dual = resolveDualDistance(metric);
           if (def.optional && !dual.known) return null;
-          return { def, dual };
+          const rowSpanPrefix =
+            calibration.state === 'calibrated' && !isMetricMultiSeedCalibrated(metric) ? '最小–最大' : tierLabels.spanPrefix;
+          return { def, dual, rowSpanPrefix };
         })
-        .filter((row): row is { readonly def: (typeof siteDefs)[number]; readonly dual: ReturnType<typeof resolveDualDistance> } => row !== null)
+        .filter(
+          (
+            row,
+          ): row is {
+            readonly def: (typeof siteDefs)[number];
+            readonly dual: ReturnType<typeof resolveDualDistance>;
+            readonly rowSpanPrefix: string;
+          } => row !== null,
+        )
     : [];
 
   const specificSlotNode = renderSpecificSlot ? renderSpecificSlot(slotProps) : null;
@@ -235,7 +245,7 @@ export function MapBaseStatsSection({
           </div>
 
           <ul className="map-site-list ds-list-reset">
-            {siteRows.map(({ def, dual }) => (
+            {siteRows.map(({ def, dual, rowSpanPrefix }) => (
               <li key={def.key} className="map-site-row" data-site-key={def.key}>
                 <div className="map-site-left">
                   <span className="map-site-name">{def.label}</span>
@@ -246,7 +256,7 @@ export function MapBaseStatsSection({
                     <>
                       <strong className="num nw">{formatMapTiles1(dual.primaryRange[seed])} 格</strong>
                       <span className="map-site-range">
-                        {tierLabels.spanPrefix}{' '}
+                        {rowSpanPrefix}{' '}
                         <span className="num nw">
                           {formatMapTiles1(dual.primaryRange.min)}–{formatMapTiles1(dual.primaryRange.max)}
                         </span>

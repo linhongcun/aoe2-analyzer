@@ -4,7 +4,7 @@ import { DEFAULT_MAP_HERD_PRESET_ID, hasMapHerdChoice, isMapHerdPresetId } from 
 import type { DistanceTier, MapHerdPresetId, MapMatchSize } from '../../domain/mapModelTypes';
 import { defaultRoleForMatchSize, defaultRoleForModel, isMapMatchSize, isMapPlayerRole, normalizeRoleForMatchSize, normalizeRoleForModel } from '../../domain/mapSpatial';
 import { parseEnumParam, setIfNotDefault } from '../../shared/utils/queryCodec';
-import { defaultPrimaryRouteFor, normalizePrimaryRouteId } from './mapSpatialUi';
+import { defaultPrimaryRouteFor, normalizePrimaryRouteId, resolveRouteFamilyForModel } from './mapSpatialUi';
 import type { MapAnalysisState } from './mapWorkbenchContract';
 
 export const MAP_URL_CANONICAL_KEYS = ['map', 'size', 'role', 'route', 'seed', 'herd'] as const;
@@ -54,6 +54,7 @@ export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseM
   }
 
   const sizeModel = rawMapId ? getMapPhysicalModel(rawMapId, size) : undefined;
+  const routeFamily = resolveRouteFamilyForModel(sizeModel ?? model, isOpenMap);
   const isNomadLayout = options?.isScatteredNomad ?? (sizeModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   const rawRole = params.get('role');
   const trimmedRole = rawRole?.trim() ?? '';
@@ -62,7 +63,7 @@ export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseM
     : sizeModel
       ? normalizeRoleForModel(sizeModel, rawRole).role
       : normalizeRoleForMatchSize(size, rawRole).role;
-  if (!isOpenMap && !downgradedSize && trimmedRole !== '' && role !== trimmedRole) {
+  if (!downgradedSize && trimmedRole !== '' && role !== trimmedRole) {
     if (isNomadLayout) {
       notices.push('游牧为 3 散民随机分布开局（无固定边家/内家），已忽略链接中的站位参数并按当前规模全岛实测展示。');
     } else if (isMapPlayerRole(trimmedRole)) {
@@ -76,7 +77,7 @@ export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseM
     }
   }
 
-  const route = isOpenMap || isNomadLayout ? null : normalizePrimaryRouteId(size, role, params.get('route'));
+  const route = isNomadLayout ? null : normalizePrimaryRouteId(size, role, params.get('route'), routeFamily, sizeModel);
   const seed = parseEnumParam<DistanceTier>(params.get('seed'), VALID_SEEDS, DEFAULT_MAP_ANALYSIS_SEED);
   const rawHerd = params.get('herd')?.trim() ?? '';
   const herd: MapHerdPresetId = isMapHerdPresetId(rawHerd) ? rawHerd : DEFAULT_MAP_ANALYSIS_HERD;
@@ -90,19 +91,19 @@ function hasHerdChoiceFor(mapId: string, explicit?: boolean): boolean {
 }
 
 export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisState, options?: SerializeMapAnalysisOptions): URLSearchParams {
-  const model = getMapPhysicalModel(mapId, state.size) ?? getMapPhysicalModel(mapId);
+  const sizeModel = getMapPhysicalModel(mapId, state.size);
+  const model = sizeModel ?? getMapPhysicalModel(mapId);
   const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
+  const routeFamily = resolveRouteFamilyForModel(model, isOpenMap);
   const isNomadLayout = options?.isScatteredNomad ?? (model?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   const out = new URLSearchParams({ map: mapId });
-  if (!isOpenMap) {
-    setIfNotDefault(out, 'size', state.size, DEFAULT_MAP_ANALYSIS_SIZE);
-    if (!isNomadLayout) {
-      const defaultRole = model ? defaultRoleForModel(model) : defaultRoleForMatchSize(state.size);
-      setIfNotDefault(out, 'role', state.role, defaultRole);
-      if (state.size !== '1v1') {
-        const normRoute = normalizePrimaryRouteId(state.size, state.role, state.route);
-        if (normRoute !== null && normRoute !== defaultPrimaryRouteFor(state.size, state.role)) out.set('route', normRoute);
-      }
+  setIfNotDefault(out, 'size', state.size, DEFAULT_MAP_ANALYSIS_SIZE);
+  if (!isNomadLayout) {
+    const defaultRole = sizeModel ? defaultRoleForModel(sizeModel) : defaultRoleForMatchSize(state.size);
+    setIfNotDefault(out, 'role', state.role, defaultRole);
+    if (state.size !== '1v1') {
+      const normRoute = normalizePrimaryRouteId(state.size, state.role, state.route, routeFamily, sizeModel);
+      if (normRoute !== null && normRoute !== defaultPrimaryRouteFor(state.size, state.role, routeFamily)) out.set('route', normRoute);
     }
   }
   setIfNotDefault(out, 'seed', state.seed, DEFAULT_MAP_ANALYSIS_SEED);
