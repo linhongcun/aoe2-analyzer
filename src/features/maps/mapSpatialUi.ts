@@ -88,7 +88,7 @@ export function allowedPrimaryRoutesFor(size: MapMatchSize, role: MapPlayerRole)
 }
 
 export function defaultPrimaryRouteFor(size: MapMatchSize, role: MapPlayerRole): MapSpatialRouteId | null {
-  if (size === '1v1') return null;
+  if (size === '1v1' || role === 'solo') return null;
   if (role === 'pocket' && (size === '3v3' || size === '4v4')) return 'pocket_to_ally_same_flank_wall';
   return 'flank_to_direct_enemy_wall';
 }

@@ -9,6 +9,7 @@ import {
   detectWaterDependencies,
   extractMapSiteDistances,
   formatMapEnvLabel,
+  getSandboxMapPhysicalModel,
   isSandboxSupportedMapId,
   isSandboxSupportedMapModel,
   isWaterDependentBuildOrder,
@@ -83,6 +84,27 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     expect(resolveBuildMapEnv('arena', 'min')).toMatchObject({ kind: 'modeled', mapId: 'arena', tier: 'min', shouldCleanUrl: false });
     expect(resolveBuildMapEnv('arena', 'bad')).toMatchObject({ kind: 'modeled', mapId: 'arena', tier: 'typical', shouldCleanUrl: true });
     expect(resolveBuildMapEnv('black-forest', null)).toMatchObject({ kind: 'unmodeled_known', mapId: null, shouldCleanUrl: false });
+    expect(resolveBuildMapEnv('nomad', null)).toMatchObject({
+      kind: 'unmodeled_known',
+      mapId: null,
+      shouldCleanUrl: false,
+      unmodeledCatalogMap: { id: 'nomad', name: '游牧', en: 'Nomad', hasPhysicalModel: true },
+      notice: '「游牧」为 0-TC 散民开局，暂不适用标准 TC 沙盘模型，已安全回退为「通用标准陆图」为您模拟。',
+    });
+    expect(resolveBuildMapEnv('islands', null)).toMatchObject({
+      kind: 'unmodeled_known',
+      mapId: null,
+      shouldCleanUrl: false,
+      unmodeledCatalogMap: { id: 'islands', name: '岛屿', en: 'Islands', hasPhysicalModel: false },
+      notice: '「岛屿」暂未建立 1v1 物理模型，已安全回退为「通用标准陆图」为您模拟。',
+    });
+    expect(getSandboxMapPhysicalModel('nomad')).toBeNull();
+    expect(formatMapEnvLabel('nomad', 'min')).toBe('通用标准陆图');
+    const nomadGoalCheck = validateCustomBuildGoal(ctx, makeGoal({ mapContext: { mapId: 'nomad', tier: 'typical' } }));
+    expect(nomadGoalCheck.ok).toBe(false);
+    if (!nomadGoalCheck.ok) {
+      expect(nomadGoalCheck.errors.some((e) => e.code === 'invalid_sim_params' && e.field === 'mapContext.mapId')).toBe(true);
+    }
     expect(resolveBuildMapEnv('not-a-map', null)).toMatchObject({ kind: 'unknown', shouldCleanUrl: true });
     const mockNomad1v1 = structuredClone(arena);
     mockNomad1v1.mapId = 'nomad';
@@ -167,8 +189,16 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     expect(draftFromSavedBuild(items.find((x) => x.name === '通用孟加拉')!)).toMatchObject({ mapId: null, tier: 'typical' });
     const rawSaved = JSON.parse(storage.getItem('aoe2-custom-builds-v1')!) as { v: number; items: Record<string, unknown>[] };
     rawSaved.items[0]!.mapEnv = { mapId: 'invalid-map', tier: 'min' };
+    rawSaved.items[1]!.mapEnv = { mapId: 'nomad', tier: 'min' };
     storage.setItem('aoe2-custom-builds-v1', JSON.stringify(rawSaved));
-    expect([store.read().corruptedCount, store.read().items.length, 'mapEnv' in store.read().items[0]!]).toEqual([0, 2, false]);
+    const readAfterTamper = store.read();
+    expect([readAfterTamper.corruptedCount, readAfterTamper.items.length, 'mapEnv' in readAfterTamper.items[0]!, 'mapEnv' in readAfterTamper.items[1]!]).toEqual([
+      0,
+      2,
+      false,
+      false,
+    ]);
+    expect(goalFromDraft({ ...arenaDraft, mapId: 'nomad' }).mapContext).toBeUndefined();
 
     const slotGen = resolveCompareSlot({ ctx, source: { kind: 'current' }, currentResult: planDraft(ctx, genDraft), savedItems: [] })!;
     const slotArena = resolveCompareSlot({

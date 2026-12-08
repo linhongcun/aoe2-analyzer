@@ -2,7 +2,7 @@
  * 自定义开局 URL 起始牲畜（herd）编解码与顶栏同步辅助（Issue 1908）。
  * 严守零 ECO 静态可达，由 customBuildCodec 与 useCustomBuildPlanner 共享。
  */
-import { getMapPhysicalModel } from '../../../data/mapModels';
+import { getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
 import { DEFAULT_MAP_HERD_PRESET_ID, hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
 import type { MapHerdPresetId } from '../../../domain/mapModelTypes';
 
@@ -13,7 +13,7 @@ export interface CustomBuildHerdDecodeResult {
 }
 
 export function supportsMapHerdChoice(mapId: string | null): boolean {
-  return mapId !== null && hasMapHerdChoice(getMapPhysicalModel(mapId));
+  return mapId !== null && hasMapHerdChoice(getSandboxMapPhysicalModel(mapId));
 }
 
 export function resolveTopBarHerd(sp: URLSearchParams, mapId: string | null): MapHerdPresetId {

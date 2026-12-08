@@ -3,8 +3,7 @@
 import { civByEn } from '../../data';
 import { CORE } from '../../data/core';
 import { ECO as eco } from '../../data/eco';
-import { getMapPhysicalModel } from '../../data/mapModels';
-import { extractMapSiteDistances, isWaterDependentBuildOrder } from '../../domain/buildMapEnv';
+import { extractMapSiteDistances, getSandboxMapPhysicalModel, isWaterDependentBuildOrder } from '../../domain/buildMapEnv';
 import { simulateBuild } from '../../domain/buildSim';
 import type { BuildOrder } from '../../domain/buildOrder';
 import { classifyCivBuilds, missingCoreUnits, type CivBuildCatalog, type MissingCoreUnit } from '../../domain/buildFeasibility';
@@ -57,7 +56,7 @@ export const civSimSupported = (civ: string): boolean => simSupport(civ);
 export function listMeta(bo: BuildOrder, civ = 'Generic', mapEnv?: CatalogMapEnv): ListMeta {
   const valid = validCiv(civ);
   const simCiv = simulationCiv(civ);
-  const model = mapEnv?.mapId ? (getMapPhysicalModel(mapEnv.mapId) ?? null) : null;
+  const model = getSandboxMapPhysicalModel(mapEnv?.mapId);
   const tier = model ? (mapEnv?.tier ?? 'typical') : 'typical';
   const envKey = model ? `${model.mapId}:${tier}` : 'generic';
   const cacheKey = `${simCiv}\0${envKey}\0${bo.id}`;
@@ -85,7 +84,7 @@ export function classifyCatalogForCiv(civ: Pick<Civ, 'en' | 'op'>, orders: reado
 /** 目录批算：不可执行或无水体冲突开局只补元信息，不花费完整三轮模拟。 */
 export function buildCatalogMeta(orders: readonly BuildOrder[], civEn = 'Generic', mapEnv?: CatalogMapEnv): Record<string, ListMeta> {
   const valid = validCiv(civEn);
-  const model = mapEnv?.mapId ? (getMapPhysicalModel(mapEnv.mapId) ?? null) : null;
+  const model = getSandboxMapPhysicalModel(mapEnv?.mapId);
   const noWater = Boolean(model && !model.topology.hasWater);
   return Object.fromEntries(
     orders.map((bo) => {

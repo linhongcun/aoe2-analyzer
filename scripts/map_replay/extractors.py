@@ -1235,6 +1235,7 @@ def _extract_nomad_match(replay: ParsedReplay, match_size: str) -> dict[str, Any
     tc_vil_queue_secs: list[float] = []
     abandon_flags: list[bool] = []
     tc_coast_dists: list[float] = []
+    dock_flags: list[bool] = []
     dock_secs: list[float] = []
     dock_df1: list[float] = []
     dock_df2: list[float] = []
@@ -1305,7 +1306,10 @@ def _extract_nomad_match(replay: ParsedReplay, match_size: str) -> dict[str, Any
         if coast_cells:
             tc_coast_dists.append(min(box_edge_distance(tbox, tile_box(cx, cy)) for cx, cy in coast_cells))
 
-        if act.first_dock_sec is not None and act.first_dock_x is not None and act.first_dock_y is not None:
+        has_dock = act.first_dock_sec is not None and act.first_dock_x is not None and act.first_dock_y is not None
+        dock_flags.append(has_dock)
+        if has_dock:
+            assert act.first_dock_sec is not None and act.first_dock_x is not None and act.first_dock_y is not None
             dock_secs.append(act.first_dock_sec)
             if deep_fish:
                 db = dock_box(act.first_dock_x, act.first_dock_y)
@@ -1458,6 +1462,7 @@ def _extract_nomad_match(replay: ParsedReplay, match_size: str) -> dict[str, Any
                 "tcVilQueueSecs": tc_vil_queue_secs,
                 "abandonFlags": abandon_flags,
                 "tcCoastDists": tc_coast_dists,
+                "dockFlags": dock_flags,
                 "dockSecs": dock_secs,
                 "dockDf1": dock_df1,
                 "dockDf2": dock_df2,

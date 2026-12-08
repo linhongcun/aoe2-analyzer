@@ -213,6 +213,13 @@ describe('sandboxAb: preset conversion, zero-drift template snapshots, diff & UR
     const coldAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&hz=25&b_hz=0'), RULES_FOR, CTX);
     expect(coldAb.state.sideA.kind === 'custom' && coldAb.state.sideA.draft.horizonMin).toBe(25);
     expect(coldAb.state.sideB.kind === 'custom' && coldAb.state.sideB.draft.horizonMin).toBeNull();
+    const nomadAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&map=nomad&b_map=nomad'), RULES_FOR, CTX);
+    expect(nomadAb.state.sideA.kind === 'custom' && nomadAb.state.sideA.draft.mapId).toBeNull();
+    expect(nomadAb.state.sideB.kind === 'custom' && nomadAb.state.sideB.draft.mapId).toBeNull();
+    const nomadPresetAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&bo=fast-castle-boom&map=nomad&b_map=nomad'), RULES_FOR, CTX);
+    expect(nomadPresetAb.state.sideA.kind === 'preset' && nomadPresetAb.state.sideA.mapId).toBeNull();
+    expect(nomadPresetAb.state.sideB.kind === 'preset' && nomadPresetAb.state.sideB.mapId).toBeNull();
+    expect(nomadPresetAb.notices.some((n) => n.includes('0-TC 散民开局'))).toBe(true);
     expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&age=3&hz=45'), RULES_FOR).draft.horizonMin).toBe(30);
     expect(reconcileDraftForCivAge(CTX, { ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), targetAge: 3, horizonMin: 35 }).draft.horizonMin).toBe(30);
     expect(createCustomBuildCatalog(CTX, 'Cumans', 2).buildings.find((b) => b.buildingId === 109)?.max).toBe(1);

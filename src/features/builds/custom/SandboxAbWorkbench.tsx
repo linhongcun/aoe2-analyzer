@@ -6,8 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { buildOrders } from '../../../data/buildOrders';
 import { ECO } from '../../../data/eco';
-import { getMapPhysicalModel } from '../../../data/mapModels';
-import { detectWaterDependencies } from '../../../domain/buildMapEnv';
+import { detectWaterDependencies, getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
 import { captureBuildLedgerAtSec, MODEL_VERSION, type UpgradeData } from '../../../domain/buildSim';
 import { compareSandboxMacroHorizon, extractSandboxSnapshotAt, type SandboxSnapshotLookup } from '../../../domain/sandboxSnapshot';
 import { Icon } from '../../../shared/ui/Icon';
@@ -39,7 +38,7 @@ import './macroHorizon.css';
 
 function sideHasWaterConflict(side: SandboxSideConfig) {
   if (side.kind !== 'preset' || !side.mapId) return null;
-  const model = getMapPhysicalModel(side.mapId);
+  const model = getSandboxMapPhysicalModel(side.mapId);
   if (!model || model.topology.hasWater) return null;
   const order = buildOrders.find((b) => b.id === side.boId);
   if (!order) return null;

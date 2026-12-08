@@ -2,11 +2,10 @@
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import { ECO } from '../../../data/eco';
-import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { BuildOrder } from '../../../domain/buildOrder';
 import type { BuildHarassmentReport, HarassmentEvent } from '../../../domain/buildHarassmentTypes';
 import { cloneHarassmentEvents, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
-import { formatMapEnvLabel, extractMapSiteDistances, mapNominalMineCaps } from '../../../domain/buildMapEnv';
+import { formatMapEnvLabel, extractMapSiteDistances, getSandboxMapPhysicalModel, mapNominalMineCaps } from '../../../domain/buildMapEnv';
 import { isMapHerdPresetId } from '../../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { evaluateBuildMineDepletion, type BuildMineDepletionReport } from '../../../domain/buildMineDepletion';
@@ -131,7 +130,7 @@ function snapshotFromCustom(
   const landing = m?.landingVillagers ?? res.steadyState?.landingVillagers ?? ZERO_STOCK;
   const marketStrategy = goal.market?.strategy ?? 'none';
   const mapId = goal.mapContext?.mapId ?? null;
-  const mapModel = mapId ? getMapPhysicalModel(mapId) : null;
+  const mapModel = getSandboxMapPhysicalModel(mapId);
   const obsEnd = res.trace?.observationEndAt ?? tl?.steps.at(-1)?.doneAt ?? 0;
   const mineReport = mapModel && tl?.mineralExtraction
     ? evaluateBuildMineDepletion({ mapId: mapModel.mapId, mapName: mapModel.name, extraction: tl.mineralExtraction, allowExtrapolation: true, observationEndAt: obsEnd, landingMiners: landing, grossDrainPerVilPerMin: res.steadyState?.mineGrossDrainPerVilPerMin })
@@ -182,7 +181,7 @@ export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: str
   if (!bo) return null;
   const targetAge = (bo.target.age === 2 ? 2 : bo.target.age === 4 ? 4 : 3) as 2 | 3 | 4;
   const simCiv = civ && civ !== 'Generic' && simSupport(civ) ? civ : 'Generic';
-  const mapModel = env?.mapId ? (getMapPhysicalModel(env.mapId) ?? null) : null;
+  const mapModel = getSandboxMapPhysicalModel(env?.mapId);
   const mapId = mapModel ? mapModel.mapId : null;
   const tier: DistanceTier = mapModel ? (env?.tier ?? 'typical') : 'typical';
   const walkTiles = env?.dist ?? 4;

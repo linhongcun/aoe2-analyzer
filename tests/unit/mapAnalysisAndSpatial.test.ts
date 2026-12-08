@@ -321,6 +321,9 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       'src/data/mapModelProfileValidators.ts',
       'src/data/mapReplayManifests.ts',
       'src/domain/buildMapEnv.ts',
+      'src/features/maps/mapNomadFormat.ts',
+      'src/features/maps/mapNomadTopologyLayout.ts',
+      'src/features/maps/mapNomadProvenanceRows.ts',
     ];
     while (queue.length) {
       const cur = queue.shift()!;
@@ -372,8 +375,8 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
     const nomadTopo = generateRingTopologySlots(nomad4, { selfRole: 'flank' });
     expect([nomadTopo.selfRole, nomadTopo.slots.every((s) => s.role === 'solo'), nomadTopo.edges.map((e) => e.toSlotIndex)]).toEqual(['solo', true, [4, 1]]);
     expect(resolveMapWorkbenchCapabilities(nomad4, ['4v4'])).toMatchObject({
-      viewMode: 'unsupported',
-      isSupportedViewMode: false,
+      viewMode: 'nomad',
+      isSupportedViewMode: true,
       isScatteredNomad: true,
       supportsSandbox: false,
       supportsRoleChoice: false,

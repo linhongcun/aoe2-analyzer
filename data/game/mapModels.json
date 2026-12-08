@@ -17984,6 +17984,4782 @@
           "summary": "仅收录 3 场官方排位录像 6 个出生位的主金轴向投影参照读数（4 前 2 背），不输出前金概率或被压风险评分。"
         }
       }
+    },
+    {
+      "mapId": "nomad",
+      "matchSize": "1v1",
+      "name": "游牧",
+      "en": "Nomad",
+      "playerCount": 2,
+      "sizePreset": "tiny",
+      "checkedAt": "2026-12-08",
+      "teamLayout": {
+        "teamCount": 2,
+        "playersPerTeam": 1,
+        "flanksPerTeam": 0,
+        "pocketsPerTeam": 0,
+        "availableRoles": [
+          "solo"
+        ],
+        "defaultRole": "solo",
+        "spawnLayoutKind": "scattered_nomad",
+        "mapScaleSideFactor": 1.2,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/scaling.inc",
+          "unit": "players",
+          "conditions": "标准游牧 1v1 Tiny 排位标准随机地图",
+          "summary": "1v1 Tiny 标准游牧每队 1 人，开局 3 名散民随机散布主岛，无固定边家/内家站位；脚本边长倍率 1.05 对应实测网格 126×126 格。"
+        }
+      },
+      "rmsAnchor": {
+        "scriptFile": "gamedata_x2/Nomad.rms",
+        "scriptVersion": "v2.1",
+        "sha256": "e4e976d8b91b281507773b5c33c7ec2e5be9128c172813ab9aa73bde88a9e067",
+        "steamAppId": 813780,
+        "steamBuildId": 26272505,
+        "mapDepotId": 1039814,
+        "mapManifestId": "4831502727676048978",
+        "dataDepotId": 1022227,
+        "dataManifestId": "1780188553367886446",
+        "includes": [
+          "includes/scaling.inc",
+          "includes/themes.inc",
+          "includes/constants.inc",
+          "includes/water_preset.inc",
+          "includes/mainland.inc",
+          "includes/cliffs.inc",
+          "includes/town_centres.inc",
+          "includes/villagers.inc",
+          "includes/scouts.inc",
+          "includes/starting_resources.inc",
+          "includes/herdable.inc",
+          "includes/huntable.inc",
+          "includes/lureable.inc",
+          "includes/neritic.inc",
+          "includes/aquatic_freshwater.inc",
+          "includes/aquatic_saltwater.inc",
+          "includes/relics.inc"
+        ],
+        "publicNotes": "Steam 正式版标准游牧脚本 v2.1（环海陆岛，1v1 Tiny 实测网格 126×126 格）；仅记录公开生成约束与官方排位录像实测统计，不含版权源码。"
+      },
+      "topology": {
+        "widthTiles": 120,
+        "heightTiles": 120,
+        "dimensionsProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms:12; includes/scaling.inc",
+          "unit": "tiles",
+          "conditions": "标准游牧 1v1 Tiny 排位尺寸与 1.05 倍率",
+          "summary": "排位名义尺寸 120×120 格，Nomad.rms 设 MAPSCALE_MODIFIER 1.05，对局实际网格为 126×126 格。"
+        },
+        "hasWater": true,
+        "waterProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/water_preset.inc; includes/neritic.inc",
+          "unit": "boolean",
+          "conditions": "标准游牧 1v1 Tiny 环海陆岛",
+          "summary": "标准游牧为环海陆岛形态，主岛四周环绕可建船坞的外环海域并生成深海鱼与岸鱼（含箱龟）。"
+        },
+        "enclosedKind": "water_separated",
+        "wallThicknessTiles": 0,
+        "wallThicknessProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "tiles",
+          "conditions": "标准游牧 1v1 Tiny 无预置石墙",
+          "summary": "标准游牧开局不生成预置石墙或城门，墙厚为 0 格。"
+        },
+        "scriptWallRadiusTiles": {
+          "value": 0,
+          "isWalkableDistance": false,
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 无预置围墙",
+            "summary": "标准游牧无预置围墙，脚本墙半径参数为 0 格。"
+          }
+        },
+        "backForestCuttable": false,
+        "backForestCuttableProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "boolean",
+          "conditions": "标准游牧 1v1 Tiny 环海陆岛",
+          "summary": "标准游牧主岛外缘为环海海岸线，不存在竞技场/黑森林式封闭背林。"
+        },
+        "wallForestClosureRatio": {
+          "status": "unknown",
+          "value": null,
+          "unit": "ratio",
+          "reason": "标准游牧无预置石墙或封闭背林，闭合比例不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "ratio",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧无预置石墙或封闭背林，闭合比例不适用。"
+          }
+        },
+        "gatePlacement": {
+          "status": "unknown",
+          "value": null,
+          "unit": "enum",
+          "reason": "标准游牧无预置城门，门向不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "enum",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧无预置城门，门向不适用。"
+          }
+        },
+        "backForestCutDepthTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧无封闭背林通道，背林切树深度不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧无封闭背林通道，背林切树深度不适用。"
+          }
+        }
+      },
+      "startingAssets": {
+        "townCenterBuildingId": 109,
+        "townCenterCount": 0,
+        "villagerUnitId": 83,
+        "baseVillagerCount": 3,
+        "scoutCount": 0,
+        "initialPresetWall": false,
+        "presetWallBuildingId": null,
+        "initialPresetGate": false,
+        "presetGateBuildingId": null,
+        "freeEarlyEnclosure": false,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/villagers.inc",
+          "unit": "entities",
+          "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+          "summary": "标准游牧单家开局为 0 座城镇中心、3 名随机分散村民、0 名斥候，无预置石墙与城门（不含单文明特例）。"
+        }
+      },
+      "buildingFootprints": {
+        "109": {
+          "widthTiles": 4,
+          "heightTiles": 4,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:109",
+            "unit": "tiles",
+            "conditions": "城镇中心（109）标准占地",
+            "summary": "城镇中心占地 4×4 格，落城间距自建筑边缘起算。"
+          }
+        },
+        "45": {
+          "widthTiles": 3,
+          "heightTiles": 3,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:45",
+            "unit": "tiles",
+            "conditions": "船坞（45）标准占地",
+            "summary": "船坞占地 3×3 格，水上捕鱼距自船坞边缘起算。"
+          }
+        }
+      },
+      "zones": {
+        "inside": {
+          "naturalFood": {
+            "sheep": {
+              "entityId": 594,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.sheep.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 1v1 Tiny 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "boar": {
+              "entityId": 48,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.boar.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 1v1 Tiny 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "berries": {
+              "entityId": 59,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "FORAGE_BUSH_FOOD",
+              "themeSubstitutable": false,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 1v1 Tiny 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "deer": {
+              "entityId": 65,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.deer.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 1v1 Tiny 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            }
+          },
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "wood": {
+            "hasStragglerTrees": true,
+            "hasBackForest": false,
+            "woodTotal": {
+              "status": "unknown",
+              "value": null,
+              "unit": "wood",
+              "reason": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "wood",
+                "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+                "summary": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。"
+              }
+            }
+          }
+        },
+        "outsideNear": {
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "hasOuterForest": false
+        },
+        "center": {
+          "relicCount": 5,
+          "relicMinDistanceFromPlayerTiles": 0,
+          "relicTempMinSpacingTiles": 28.8,
+          "relicMinEdgeDistanceTiles": 7.2,
+          "relicProvenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms:1941-1944; includes/relics.inc:13-62",
+            "unit": "relics",
+            "conditions": "标准游牧 1v1 Tiny 无约束圣物生成规则",
+            "summary": "Nomad.rms 启用 RELIC_TYPE_UNRESTRICTED 与 RELIC_DISTANCE 0，Tiny 脚本目标为全岛 5 件圣物，多局实刷分位见游牧全岛实测账本。"
+          },
+          "relicPlacementNote": "全岛按脚本目标生成 5 件圣物，无固定距出生点下限，同批临时间距随地图倍率缩放。",
+          "hasNeutralExpansionMines": true,
+          "neutralMinesNote": "全岛金矿与石矿按陆岛离散分布生成，人均金石格数随规模变化并由多局官方录像实测统计。"
+        }
+      },
+      "distances": {
+        "mainGoldToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "mainStoneToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToFrontWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToOwnGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateOnlyTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownTcToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "forwardWorkshopToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicNearestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicMedianTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicFarthestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteGoldFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteStoneFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteWoodFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBerriesFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBoarFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 1v1 Tiny 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        }
+      },
+      "spatialRoutes": [
+        {
+          "routeId": "solo_to_nearest_enemy_tc_drop",
+          "fromRole": "solo",
+          "toRole": "solo",
+          "relationKind": "direct_enemy",
+          "endpointKind": "tc_drop",
+          "labelZh": "落城 TC 至最近敌方 TC",
+          "metric": {
+            "status": "known",
+            "range": {
+              "min": 14.76,
+              "typical": 33.0,
+              "max": 71.87
+            },
+            "unit": "tiles",
+            "fromZh": "己方最终落城 TC 边缘",
+            "toZh": "最近敌方最终落城 TC 边缘",
+            "measurementBasis": "straight_line_lower_bound",
+            "samples": {
+              "version": "DE Update 188329 官方排位录像实测（32 局）",
+              "matchIds": [],
+              "manifestMapId": "nomad",
+              "sampleMatchCount": 32,
+              "observedCount": 64,
+              "isMultiSeedCalibrated": true,
+              "measurementNoteZh": "1v1 标准游牧 32 局（64 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
+              "directions": [],
+              "quantiles": {
+                "p10": 14.76,
+                "p50": 33.0,
+                "p90": 71.87,
+                "min": 3.0,
+                "max": 84.15
+              },
+              "manifestSummary": {
+                "build": 188329,
+                "leaderboardSources": [
+                  "rm_1v1"
+                ],
+                "ratingBands": [
+                  "any"
+                ],
+                "analyzedAt": "2026-12-08",
+                "revealMapModes": [
+                  "normal"
+                ],
+                "noteZh": "标准游牧 1v1 32 局 DE 188329 官方排位录像实测（实测网格 126×126 格）。"
+              }
+            },
+            "detourRatio": {
+              "p10": 1.011,
+              "p50": 1.077,
+              "p90": 1.146,
+              "min": 1.0,
+              "max": 1.366
+            },
+            "walkableCompanion": {
+              "range": {
+                "min": 15.9,
+                "typical": 33.92,
+                "max": 77.59
+              },
+              "quantiles": {
+                "p10": 15.9,
+                "p50": 33.92,
+                "p90": 77.59,
+                "min": 3.0,
+                "max": 94.88
+              },
+              "detourRatio": {
+                "p10": 1.011,
+                "p50": 1.077,
+                "p90": 1.146,
+                "min": 1.0,
+                "max": 1.366
+              },
+              "algorithm": "weighted_8dir_no_squeeze",
+              "provenance": {
+                "kind": "seed_measured",
+                "version": "DE Update 188329",
+                "sourceRef": "nomad:1v1:solo_to_nearest_enemy_tc_drop:walkable",
+                "unit": "tiles",
+                "conditions": "标准游牧 1v1 Tiny 32 局官方排位录像实测",
+                "summary": "8 邻接加权（禁斜穿双障碍夹角）陆地可通行路径实测，中位 33.92 格（P10–P90：15.90–77.59 格）。"
+              }
+            },
+            "provenance": {
+              "kind": "seed_measured",
+              "version": "DE Update 188329",
+              "sourceRef": "nomad:1v1:solo_to_nearest_enemy_tc_drop",
+              "unit": "tiles",
+              "conditions": "标准游牧 1v1 Tiny 32 局官方排位录像实测",
+              "summary": "基于 32 局 DE 188329 官方排位录像实测落城 TC 边缘直线下界与可通行路径。"
+            }
+          }
+        }
+      ],
+      "elevationProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 64,
+        "isMultiSeedCalibrated": true,
+        "base15TileSlopeRatio": {
+          "p10": 0.0,
+          "p50": 0.074,
+          "p90": 0.164,
+          "min": 0.0,
+          "max": 0.328
+        },
+        "mainGoldElevationContrast": {
+          "higherCount": 2,
+          "flatCount": 46,
+          "lowerCount": 16,
+          "totalSpawns": 64,
+          "higherRatio": 0.031,
+          "flatRatio": 0.719,
+          "lowerRatio": 0.25
+        },
+        "tcLocalMaxDeficitTiles": {
+          "p10": 0.0,
+          "p50": 2.0,
+          "p90": 2.0,
+          "min": 0.0,
+          "max": 3.0
+        },
+        "midfieldMaxElevationRange": {
+          "p10": 2.0,
+          "p50": 2.0,
+          "p90": 3.0,
+          "min": 2.0,
+          "max": 3.0
+        },
+        "roleBreakdown": {
+          "solo": {
+            "sampleMatchCount": 32,
+            "observedCount": 64,
+            "base15TileSlopeRatio": {
+              "p10": 0.0,
+              "p50": 0.074,
+              "p90": 0.164,
+              "min": 0.0,
+              "max": 0.328
+            },
+            "mainGoldElevationContrast": {
+              "higherCount": 2,
+              "flatCount": 46,
+              "lowerCount": 16,
+              "totalSpawns": 64,
+              "higherRatio": 0.031,
+              "flatRatio": 0.719,
+              "lowerRatio": 0.25
+            },
+            "tcLocalMaxDeficitTiles": {
+              "p10": 0.0,
+              "p50": 2.0,
+              "p90": 2.0,
+              "min": 0.0,
+              "max": 3.0
+            }
+          }
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:1v1:elevationProfile",
+          "unit": "tiles",
+          "conditions": "标准游牧 1v1 Tiny 32 局官方排位录像实测",
+          "summary": "基于 32 局官方排位录像统计落城 TC 周边 15 格不可建坡地占比、最近金矿高差与全岛地形高程起伏。"
+        }
+      },
+      "nomadProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 64,
+        "isMultiSeedCalibrated": true,
+        "actualGridDimensionTiles": 126,
+        "actionWindowSec": 360,
+        "earlyDropoutCutoffSec": 300,
+        "excludedEarlyDropoutSpawns": 0,
+        "excludedNonThreeVilSpawns": 0,
+        "villagerSpreadTiles": {
+          "minEdge": {
+            "p10": 46.0,
+            "p50": 46.17,
+            "p90": 46.82,
+            "min": 46.0,
+            "max": 47.8
+          },
+          "midEdge": {
+            "p10": 46.1,
+            "p50": 46.69,
+            "p90": 48.35,
+            "min": 46.01,
+            "max": 54.34
+          },
+          "maxEdge": {
+            "p10": 60.1,
+            "p50": 65.5,
+            "p90": 74.0,
+            "min": 58.6,
+            "max": 80.45
+          },
+          "centroidDistance": {
+            "p10": 21.22,
+            "p50": 33.37,
+            "p90": 37.63,
+            "min": 16.78,
+            "max": 42.84
+          },
+          "walkToTcMean": {
+            "p10": 30.48,
+            "p50": 33.68,
+            "p90": 43.69,
+            "min": 28.47,
+            "max": 58.27
+          },
+          "walkToTcMax": {
+            "p10": 42.26,
+            "p50": 53.94,
+            "p90": 73.5,
+            "min": 33.8,
+            "max": 108.23
+          }
+        },
+        "mainIslandLandRatio": {
+          "p10": 1.0,
+          "p50": 1.0,
+          "p90": 1.0,
+          "min": 0.999,
+          "max": 1.0
+        },
+        "offIslandVillagerSpawnRatio": {
+          "count": 0,
+          "total": 192,
+          "ratio": 0.0
+        },
+        "tcDropFoundationSec": {
+          "p10": 5.9,
+          "p50": 29.08,
+          "p90": 66.07,
+          "min": 2.6,
+          "max": 189.01
+        },
+        "tcFirstVillagerQueueSec": {
+          "p10": 135.85,
+          "p50": 156.09,
+          "p90": 191.5,
+          "min": 123.59,
+          "max": 311.29
+        },
+        "tcAbandonRebuildRatio": {
+          "count": 3,
+          "total": 64,
+          "ratio": 0.047
+        },
+        "tcToCoastlineTiles": {
+          "p10": 3.71,
+          "p50": 13.5,
+          "p90": 29.61,
+          "min": 1.0,
+          "max": 38.0
+        },
+        "coastlineBandRatios": {
+          "coastalLe8": {
+            "count": 17,
+            "total": 64,
+            "ratio": 0.266
+          },
+          "nearCoast8To15": {
+            "count": 17,
+            "total": 64,
+            "ratio": 0.266
+          },
+          "inlandGt15": {
+            "count": 30,
+            "total": 64,
+            "ratio": 0.469
+          }
+        },
+        "dockToDeepFishWaterTiles": {
+          "nearest1": {
+            "p10": 1.82,
+            "p50": 3.71,
+            "p90": 7.39,
+            "min": 1.0,
+            "max": 11.66
+          },
+          "nearest2": {
+            "p10": 4.93,
+            "p50": 7.83,
+            "p90": 11.79,
+            "min": 2.41,
+            "max": 16.14
+          },
+          "nearest3": {
+            "p10": 7.24,
+            "p50": 10.9,
+            "p90": 18.82,
+            "min": 6.66,
+            "max": 32.21
+          }
+        },
+        "nearestEnemyTcTiles": {
+          "p10": 14.76,
+          "p50": 33.0,
+          "p90": 71.87,
+          "min": 3.0,
+          "max": 84.15
+        },
+        "nearestEnemyTcWalkableTiles": {
+          "p10": 15.9,
+          "p50": 33.92,
+          "p90": 77.59,
+          "min": 3.0,
+          "max": 94.88
+        },
+        "closeDropRates": {
+          "under18PlayerRatio": {
+            "count": 12,
+            "total": 64,
+            "ratio": 0.188
+          },
+          "under18MatchRatio": {
+            "count": 6,
+            "total": 32,
+            "ratio": 0.188
+          },
+          "under25PlayerRatio": {
+            "count": 20,
+            "total": 64,
+            "ratio": 0.312
+          },
+          "under25MatchRatio": {
+            "count": 10,
+            "total": 32,
+            "ratio": 0.312
+          }
+        },
+        "seaAreaRatio": {
+          "p10": 0.337,
+          "p50": 0.363,
+          "p90": 0.388,
+          "min": 0.32,
+          "max": 0.409
+        },
+        "coastlineTileCount": {
+          "p10": 476.6,
+          "p50": 545.0,
+          "p90": 626.5,
+          "min": 440.0,
+          "max": 658.0
+        },
+        "fisheryPerPlayer": {
+          "deepFishPerPlayer": {
+            "p10": 28.05,
+            "p50": 31.0,
+            "p90": 32.95,
+            "min": 27.0,
+            "max": 35.0
+          },
+          "shoreFishPerPlayer": {
+            "p10": 14.5,
+            "p50": 15.5,
+            "p90": 17.5,
+            "min": 14.0,
+            "max": 18.0
+          },
+          "usableLandTilesPerPlayer": {
+            "p10": 4073.75,
+            "p50": 4283.75,
+            "p90": 4504.3,
+            "min": 3926.0,
+            "max": 4635.5
+          },
+          "coastlineToDeepFishTiles": {
+            "p10": 4.41,
+            "p50": 5.83,
+            "p90": 11.49,
+            "min": 1.0,
+            "max": 26.24
+          }
+        },
+        "islandResourcesPerPlayer": {
+          "goldTilesPerPlayer": {
+            "p10": 18.0,
+            "p50": 24.0,
+            "p90": 27.0,
+            "min": 18.0,
+            "max": 30.0
+          },
+          "stoneTilesPerPlayer": {
+            "p10": 15.0,
+            "p50": 21.0,
+            "p90": 24.0,
+            "min": 15.0,
+            "max": 27.0
+          },
+          "relicCount": {
+            "p10": 5.0,
+            "p50": 5.0,
+            "p90": 5.0,
+            "min": 5.0,
+            "max": 5.0
+          },
+          "livestockPerPlayer": {
+            "p10": 1.0,
+            "p50": 7.5,
+            "p90": 8.5,
+            "min": 1.0,
+            "max": 8.5
+          },
+          "boarPerPlayer": {
+            "p10": 4.5,
+            "p50": 5.5,
+            "p90": 6.0,
+            "min": 4.0,
+            "max": 6.5
+          },
+          "deerPerPlayer": {
+            "p10": 18.0,
+            "p50": 21.0,
+            "p90": 25.5,
+            "min": 18.0,
+            "max": 27.0
+          },
+          "berriesPerPlayer": {
+            "p10": 15.0,
+            "p50": 17.5,
+            "p90": 24.5,
+            "min": 12.5,
+            "max": 31.5
+          },
+          "chickenPerPlayer": {
+            "p10": 9.0,
+            "p50": 12.0,
+            "p90": 18.0,
+            "min": 7.5,
+            "max": 21.0
+          }
+        },
+        "tc15TileReachable": {
+          "goldPresenceRatio": {
+            "count": 44,
+            "total": 64,
+            "ratio": 0.688
+          },
+          "stonePresenceRatio": {
+            "count": 40,
+            "total": 64,
+            "ratio": 0.625
+          },
+          "woodlinePresenceRatio": {
+            "count": 64,
+            "total": 64,
+            "ratio": 1.0
+          },
+          "shoreFishPresenceRatio": {
+            "count": 21,
+            "total": 64,
+            "ratio": 0.328
+          },
+          "nearestGoldTiles": {
+            "p10": 0.0,
+            "p50": 7.28,
+            "p90": 10.93,
+            "min": 0.0,
+            "max": 12.0
+          },
+          "nearestStoneTiles": {
+            "p10": 1.0,
+            "p50": 7.51,
+            "p90": 11.07,
+            "min": 0.0,
+            "max": 12.0
+          },
+          "nearestWoodlineTiles": {
+            "p10": 0.0,
+            "p50": 0.0,
+            "p90": 2.77,
+            "min": 0.0,
+            "max": 7.21
+          },
+          "nearestShoreFishTiles": {
+            "p10": 4.0,
+            "p50": 8.94,
+            "p90": 11.18,
+            "min": 2.0,
+            "max": 12.0
+          }
+        },
+        "civBonusCaveatZh": "排位自然样本包含各文明初始资源与建造速度差异（如西班牙造速、波斯/马里初始资源等），落城与首训时刻反映真实排位自然分布。",
+        "firstDockBuildRatio": {
+          "count": 38,
+          "total": 64,
+          "ratio": 0.594
+        },
+        "firstDockBuildSec": {
+          "p10": 24.59,
+          "p50": 65.1,
+          "p90": 257.93,
+          "min": 19.19,
+          "max": 332.29
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:1v1:nomadProfile",
+          "unit": "mixed",
+          "conditions": "标准游牧 1v1 Tiny（实测网格 126×126 格）32 局官方排位录像",
+          "summary": "基于 32 局 DE 188329 官方排位录像实测 3 散民几何、双锚点 TC 落城、外环海域渔场、15 格可及资源与全岛离散资源密度。"
+        }
+      }
+    },
+    {
+      "mapId": "nomad",
+      "matchSize": "2v2",
+      "name": "游牧",
+      "en": "Nomad",
+      "playerCount": 4,
+      "sizePreset": "medium",
+      "checkedAt": "2026-12-08",
+      "teamLayout": {
+        "teamCount": 2,
+        "playersPerTeam": 2,
+        "flanksPerTeam": 0,
+        "pocketsPerTeam": 0,
+        "availableRoles": [
+          "solo"
+        ],
+        "defaultRole": "solo",
+        "spawnLayoutKind": "scattered_nomad",
+        "mapScaleSideFactor": 1.68,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/scaling.inc",
+          "unit": "players",
+          "conditions": "标准游牧 2v2 Medium 排位标准随机地图",
+          "summary": "2v2 Medium 标准游牧每队 2 人，开局 3 名散民随机散布主岛，无固定边家/内家站位；脚本边长倍率 1.05 对应实测网格 176×176 格。"
+        }
+      },
+      "rmsAnchor": {
+        "scriptFile": "gamedata_x2/Nomad.rms",
+        "scriptVersion": "v2.1",
+        "sha256": "e4e976d8b91b281507773b5c33c7ec2e5be9128c172813ab9aa73bde88a9e067",
+        "steamAppId": 813780,
+        "steamBuildId": 26272505,
+        "mapDepotId": 1039814,
+        "mapManifestId": "4831502727676048978",
+        "dataDepotId": 1022227,
+        "dataManifestId": "1780188553367886446",
+        "includes": [
+          "includes/scaling.inc",
+          "includes/themes.inc",
+          "includes/constants.inc",
+          "includes/water_preset.inc",
+          "includes/mainland.inc",
+          "includes/cliffs.inc",
+          "includes/town_centres.inc",
+          "includes/villagers.inc",
+          "includes/scouts.inc",
+          "includes/starting_resources.inc",
+          "includes/herdable.inc",
+          "includes/huntable.inc",
+          "includes/lureable.inc",
+          "includes/neritic.inc",
+          "includes/aquatic_freshwater.inc",
+          "includes/aquatic_saltwater.inc",
+          "includes/relics.inc"
+        ],
+        "publicNotes": "Steam 正式版标准游牧脚本 v2.1（环海陆岛，2v2 Medium 实测网格 176×176 格）；仅记录公开生成约束与官方排位录像实测统计，不含版权源码。"
+      },
+      "topology": {
+        "widthTiles": 168,
+        "heightTiles": 168,
+        "dimensionsProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms:12; includes/scaling.inc",
+          "unit": "tiles",
+          "conditions": "标准游牧 2v2 Medium 排位尺寸与 1.05 倍率",
+          "summary": "排位名义尺寸 168×168 格，Nomad.rms 设 MAPSCALE_MODIFIER 1.05，对局实际网格为 176×176 格。"
+        },
+        "hasWater": true,
+        "waterProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/water_preset.inc; includes/neritic.inc",
+          "unit": "boolean",
+          "conditions": "标准游牧 2v2 Medium 环海陆岛",
+          "summary": "标准游牧为环海陆岛形态，主岛四周环绕可建船坞的外环海域并生成深海鱼与岸鱼（含箱龟）。"
+        },
+        "enclosedKind": "water_separated",
+        "wallThicknessTiles": 0,
+        "wallThicknessProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "tiles",
+          "conditions": "标准游牧 2v2 Medium 无预置石墙",
+          "summary": "标准游牧开局不生成预置石墙或城门，墙厚为 0 格。"
+        },
+        "scriptWallRadiusTiles": {
+          "value": 0,
+          "isWalkableDistance": false,
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 无预置围墙",
+            "summary": "标准游牧无预置围墙，脚本墙半径参数为 0 格。"
+          }
+        },
+        "backForestCuttable": false,
+        "backForestCuttableProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "boolean",
+          "conditions": "标准游牧 2v2 Medium 环海陆岛",
+          "summary": "标准游牧主岛外缘为环海海岸线，不存在竞技场/黑森林式封闭背林。"
+        },
+        "wallForestClosureRatio": {
+          "status": "unknown",
+          "value": null,
+          "unit": "ratio",
+          "reason": "标准游牧无预置石墙或封闭背林，闭合比例不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "ratio",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧无预置石墙或封闭背林，闭合比例不适用。"
+          }
+        },
+        "gatePlacement": {
+          "status": "unknown",
+          "value": null,
+          "unit": "enum",
+          "reason": "标准游牧无预置城门，门向不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "enum",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧无预置城门，门向不适用。"
+          }
+        },
+        "backForestCutDepthTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧无封闭背林通道，背林切树深度不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧无封闭背林通道，背林切树深度不适用。"
+          }
+        }
+      },
+      "startingAssets": {
+        "townCenterBuildingId": 109,
+        "townCenterCount": 0,
+        "villagerUnitId": 83,
+        "baseVillagerCount": 3,
+        "scoutCount": 0,
+        "initialPresetWall": false,
+        "presetWallBuildingId": null,
+        "initialPresetGate": false,
+        "presetGateBuildingId": null,
+        "freeEarlyEnclosure": false,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/villagers.inc",
+          "unit": "entities",
+          "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+          "summary": "标准游牧单家开局为 0 座城镇中心、3 名随机分散村民、0 名斥候，无预置石墙与城门（不含单文明特例）。"
+        }
+      },
+      "buildingFootprints": {
+        "109": {
+          "widthTiles": 4,
+          "heightTiles": 4,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:109",
+            "unit": "tiles",
+            "conditions": "城镇中心（109）标准占地",
+            "summary": "城镇中心占地 4×4 格，落城间距自建筑边缘起算。"
+          }
+        },
+        "45": {
+          "widthTiles": 3,
+          "heightTiles": 3,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:45",
+            "unit": "tiles",
+            "conditions": "船坞（45）标准占地",
+            "summary": "船坞占地 3×3 格，水上捕鱼距自船坞边缘起算。"
+          }
+        }
+      },
+      "zones": {
+        "inside": {
+          "naturalFood": {
+            "sheep": {
+              "entityId": 594,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.sheep.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 2v2 Medium 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "boar": {
+              "entityId": 48,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.boar.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 2v2 Medium 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "berries": {
+              "entityId": 59,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "FORAGE_BUSH_FOOD",
+              "themeSubstitutable": false,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 2v2 Medium 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "deer": {
+              "entityId": 65,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.deer.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 2v2 Medium 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            }
+          },
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "wood": {
+            "hasStragglerTrees": true,
+            "hasBackForest": false,
+            "woodTotal": {
+              "status": "unknown",
+              "value": null,
+              "unit": "wood",
+              "reason": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "wood",
+                "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+                "summary": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。"
+              }
+            }
+          }
+        },
+        "outsideNear": {
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "hasOuterForest": false
+        },
+        "center": {
+          "relicCount": 7,
+          "relicMinDistanceFromPlayerTiles": 0,
+          "relicTempMinSpacingTiles": 40.32,
+          "relicMinEdgeDistanceTiles": 10.08,
+          "relicProvenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms:1941-1944; includes/relics.inc:13-62",
+            "unit": "relics",
+            "conditions": "标准游牧 2v2 Medium 无约束圣物生成规则",
+            "summary": "Nomad.rms 启用 RELIC_TYPE_UNRESTRICTED 与 RELIC_DISTANCE 0，Medium 脚本目标为全岛 7 件圣物，多局实刷分位见游牧全岛实测账本。"
+          },
+          "relicPlacementNote": "全岛按脚本目标生成 7 件圣物，无固定距出生点下限，同批临时间距随地图倍率缩放。",
+          "hasNeutralExpansionMines": true,
+          "neutralMinesNote": "全岛金矿与石矿按陆岛离散分布生成，人均金石格数随规模变化并由多局官方录像实测统计。"
+        }
+      },
+      "distances": {
+        "mainGoldToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "mainStoneToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToFrontWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToOwnGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateOnlyTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownTcToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "forwardWorkshopToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicNearestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicMedianTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicFarthestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteGoldFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteStoneFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteWoodFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBerriesFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBoarFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 2v2 Medium 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        }
+      },
+      "spatialRoutes": [
+        {
+          "routeId": "solo_to_nearest_enemy_tc_drop",
+          "fromRole": "solo",
+          "toRole": "solo",
+          "relationKind": "direct_enemy",
+          "endpointKind": "tc_drop",
+          "labelZh": "落城 TC 至最近敌方 TC",
+          "metric": {
+            "status": "known",
+            "range": {
+              "min": 19.65,
+              "typical": 46.32,
+              "max": 87.08
+            },
+            "unit": "tiles",
+            "fromZh": "己方最终落城 TC 边缘",
+            "toZh": "最近敌方最终落城 TC 边缘",
+            "measurementBasis": "straight_line_lower_bound",
+            "samples": {
+              "version": "DE Update 188329 官方排位录像实测（32 局）",
+              "matchIds": [],
+              "manifestMapId": "nomad",
+              "sampleMatchCount": 32,
+              "observedCount": 127,
+              "isMultiSeedCalibrated": true,
+              "measurementNoteZh": "2v2 标准游牧 32 局（127 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
+              "directions": [],
+              "quantiles": {
+                "p10": 19.65,
+                "p50": 46.32,
+                "p90": 87.08,
+                "min": 9.0,
+                "max": 105.23
+              },
+              "manifestSummary": {
+                "build": 188329,
+                "leaderboardSources": [
+                  "rm_team"
+                ],
+                "ratingBands": [
+                  "any"
+                ],
+                "analyzedAt": "2026-12-08",
+                "revealMapModes": [
+                  "normal"
+                ],
+                "noteZh": "标准游牧 2v2 32 局 DE 188329 官方排位录像实测（实测网格 176×176 格）。"
+              }
+            },
+            "detourRatio": {
+              "p10": 1.033,
+              "p50": 1.079,
+              "p90": 1.155,
+              "min": 1.0,
+              "max": 1.916
+            },
+            "walkableCompanion": {
+              "range": {
+                "min": 22.21,
+                "typical": 50.18,
+                "max": 97.68
+              },
+              "quantiles": {
+                "p10": 22.21,
+                "p50": 50.18,
+                "p90": 97.68,
+                "min": 10.9,
+                "max": 112.32
+              },
+              "detourRatio": {
+                "p10": 1.033,
+                "p50": 1.079,
+                "p90": 1.155,
+                "min": 1.0,
+                "max": 1.916
+              },
+              "algorithm": "weighted_8dir_no_squeeze",
+              "provenance": {
+                "kind": "seed_measured",
+                "version": "DE Update 188329",
+                "sourceRef": "nomad:2v2:solo_to_nearest_enemy_tc_drop:walkable",
+                "unit": "tiles",
+                "conditions": "标准游牧 2v2 Medium 32 局官方排位录像实测",
+                "summary": "8 邻接加权（禁斜穿双障碍夹角）陆地可通行路径实测，中位 50.18 格（P10–P90：22.21–97.68 格）。"
+              }
+            },
+            "provenance": {
+              "kind": "seed_measured",
+              "version": "DE Update 188329",
+              "sourceRef": "nomad:2v2:solo_to_nearest_enemy_tc_drop",
+              "unit": "tiles",
+              "conditions": "标准游牧 2v2 Medium 32 局官方排位录像实测",
+              "summary": "基于 32 局 DE 188329 官方排位录像实测落城 TC 边缘直线下界与可通行路径。"
+            }
+          }
+        },
+        {
+          "routeId": "solo_to_nearest_ally_tc_drop",
+          "fromRole": "solo",
+          "toRole": "solo",
+          "relationKind": "ally_adjacent",
+          "endpointKind": "tc_drop",
+          "labelZh": "落城 TC 至最近己方队友 TC",
+          "metric": {
+            "status": "known",
+            "range": {
+              "min": 22.0,
+              "typical": 48.17,
+              "max": 92.46
+            },
+            "unit": "tiles",
+            "fromZh": "己方最终落城 TC 边缘",
+            "toZh": "最近己方队友最终落城 TC 边缘",
+            "measurementBasis": "straight_line_lower_bound",
+            "samples": {
+              "version": "DE Update 188329 官方排位录像实测（32 局）",
+              "matchIds": [],
+              "manifestMapId": "nomad",
+              "sampleMatchCount": 32,
+              "observedCount": 126,
+              "isMultiSeedCalibrated": true,
+              "measurementNoteZh": "2v2 标准游牧 32 局（126 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
+              "directions": [],
+              "quantiles": {
+                "p10": 22.0,
+                "p50": 48.17,
+                "p90": 92.46,
+                "min": 20.0,
+                "max": 113.07
+              },
+              "manifestSummary": {
+                "build": 188329,
+                "leaderboardSources": [
+                  "rm_team"
+                ],
+                "ratingBands": [
+                  "any"
+                ],
+                "analyzedAt": "2026-12-08",
+                "revealMapModes": [
+                  "normal"
+                ],
+                "noteZh": "标准游牧 2v2 32 局 DE 188329 官方排位录像实测（实测网格 176×176 格）。"
+              }
+            },
+            "detourRatio": {
+              "p10": 1.021,
+              "p50": 1.081,
+              "p90": 1.138,
+              "min": 1.0,
+              "max": 1.418
+            },
+            "walkableCompanion": {
+              "range": {
+                "min": 23.14,
+                "typical": 53.53,
+                "max": 100.99
+              },
+              "quantiles": {
+                "p10": 23.14,
+                "p50": 53.53,
+                "p90": 100.99,
+                "min": 20.41,
+                "max": 115.69
+              },
+              "detourRatio": {
+                "p10": 1.021,
+                "p50": 1.081,
+                "p90": 1.138,
+                "min": 1.0,
+                "max": 1.418
+              },
+              "algorithm": "weighted_8dir_no_squeeze",
+              "provenance": {
+                "kind": "seed_measured",
+                "version": "DE Update 188329",
+                "sourceRef": "nomad:2v2:solo_to_nearest_ally_tc_drop:walkable",
+                "unit": "tiles",
+                "conditions": "标准游牧 2v2 Medium 32 局官方排位录像实测",
+                "summary": "8 邻接加权（禁斜穿双障碍夹角）陆地可通行路径实测，中位 53.53 格（P10–P90：23.14–100.99 格）。"
+              }
+            },
+            "provenance": {
+              "kind": "seed_measured",
+              "version": "DE Update 188329",
+              "sourceRef": "nomad:2v2:solo_to_nearest_ally_tc_drop",
+              "unit": "tiles",
+              "conditions": "标准游牧 2v2 Medium 32 局官方排位录像实测",
+              "summary": "基于 32 局 DE 188329 官方排位录像实测落城 TC 边缘直线下界与可通行路径。"
+            }
+          }
+        }
+      ],
+      "elevationProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 127,
+        "isMultiSeedCalibrated": true,
+        "base15TileSlopeRatio": {
+          "p10": 0.0,
+          "p50": 0.078,
+          "p90": 0.197,
+          "min": 0.0,
+          "max": 0.314
+        },
+        "mainGoldElevationContrast": {
+          "higherCount": 4,
+          "flatCount": 79,
+          "lowerCount": 44,
+          "totalSpawns": 127,
+          "higherRatio": 0.031,
+          "flatRatio": 0.622,
+          "lowerRatio": 0.346
+        },
+        "tcLocalMaxDeficitTiles": {
+          "p10": 0.0,
+          "p50": 2.0,
+          "p90": 2.0,
+          "min": 0.0,
+          "max": 3.0
+        },
+        "midfieldMaxElevationRange": {
+          "p10": 2.0,
+          "p50": 3.0,
+          "p90": 3.0,
+          "min": 2.0,
+          "max": 3.0
+        },
+        "roleBreakdown": {
+          "solo": {
+            "sampleMatchCount": 32,
+            "observedCount": 127,
+            "base15TileSlopeRatio": {
+              "p10": 0.0,
+              "p50": 0.078,
+              "p90": 0.197,
+              "min": 0.0,
+              "max": 0.314
+            },
+            "mainGoldElevationContrast": {
+              "higherCount": 4,
+              "flatCount": 79,
+              "lowerCount": 44,
+              "totalSpawns": 127,
+              "higherRatio": 0.031,
+              "flatRatio": 0.622,
+              "lowerRatio": 0.346
+            },
+            "tcLocalMaxDeficitTiles": {
+              "p10": 0.0,
+              "p50": 2.0,
+              "p90": 2.0,
+              "min": 0.0,
+              "max": 3.0
+            }
+          }
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:2v2:elevationProfile",
+          "unit": "tiles",
+          "conditions": "标准游牧 2v2 Medium 32 局官方排位录像实测",
+          "summary": "基于 32 局官方排位录像统计落城 TC 周边 15 格不可建坡地占比、最近金矿高差与全岛地形高程起伏。"
+        }
+      },
+      "nomadProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 127,
+        "isMultiSeedCalibrated": true,
+        "actualGridDimensionTiles": 176,
+        "actionWindowSec": 360,
+        "earlyDropoutCutoffSec": 300,
+        "excludedEarlyDropoutSpawns": 1,
+        "excludedNonThreeVilSpawns": 0,
+        "villagerSpreadTiles": {
+          "minEdge": {
+            "p10": 65.0,
+            "p50": 65.07,
+            "p90": 65.62,
+            "min": 65.0,
+            "max": 65.92
+          },
+          "midEdge": {
+            "p10": 65.1,
+            "p50": 65.62,
+            "p90": 69.11,
+            "min": 65.01,
+            "max": 75.27
+          },
+          "maxEdge": {
+            "p10": 85.56,
+            "p50": 93.72,
+            "p90": 104.34,
+            "min": 75.8,
+            "max": 131.69
+          },
+          "centroidDistance": {
+            "p10": 29.24,
+            "p50": 47.57,
+            "p90": 52.65,
+            "min": 2.0,
+            "max": 66.16
+          },
+          "walkToTcMean": {
+            "p10": 43.74,
+            "p50": 49.37,
+            "p90": 63.57,
+            "min": 41.11,
+            "max": 101.58
+          },
+          "walkToTcMax": {
+            "p10": 64.8,
+            "p50": 77.14,
+            "p90": 102.93,
+            "min": 52.63,
+            "max": 148.2
+          }
+        },
+        "mainIslandLandRatio": {
+          "p10": 1.0,
+          "p50": 1.0,
+          "p90": 1.0,
+          "min": 0.999,
+          "max": 1.0
+        },
+        "offIslandVillagerSpawnRatio": {
+          "count": 0,
+          "total": 384,
+          "ratio": 0.0
+        },
+        "tcDropFoundationSec": {
+          "p10": 9.28,
+          "p50": 33.45,
+          "p90": 99.43,
+          "min": 2.74,
+          "max": 260.04
+        },
+        "tcFirstVillagerQueueSec": {
+          "p10": 146.46,
+          "p50": 168.08,
+          "p90": 222.25,
+          "min": 134.99,
+          "max": 353.76
+        },
+        "tcAbandonRebuildRatio": {
+          "count": 3,
+          "total": 127,
+          "ratio": 0.024
+        },
+        "tcToCoastlineTiles": {
+          "p10": 6.4,
+          "p50": 18.0,
+          "p90": 34.94,
+          "min": 1.0,
+          "max": 52.77
+        },
+        "coastlineBandRatios": {
+          "coastalLe8": {
+            "count": 18,
+            "total": 127,
+            "ratio": 0.142
+          },
+          "nearCoast8To15": {
+            "count": 34,
+            "total": 127,
+            "ratio": 0.268
+          },
+          "inlandGt15": {
+            "count": 75,
+            "total": 127,
+            "ratio": 0.591
+          }
+        },
+        "dockToDeepFishWaterTiles": {
+          "nearest1": {
+            "p10": 2.0,
+            "p50": 3.0,
+            "p90": 5.69,
+            "min": 1.21,
+            "max": 10.83
+          },
+          "nearest2": {
+            "p10": 4.24,
+            "p50": 6.41,
+            "p90": 11.0,
+            "min": 3.0,
+            "max": 23.07
+          },
+          "nearest3": {
+            "p10": 7.83,
+            "p50": 9.41,
+            "p90": 14.25,
+            "min": 5.66,
+            "max": 31.41
+          }
+        },
+        "nearestEnemyTcTiles": {
+          "p10": 19.65,
+          "p50": 46.32,
+          "p90": 87.08,
+          "min": 9.0,
+          "max": 105.23
+        },
+        "nearestEnemyTcWalkableTiles": {
+          "p10": 22.21,
+          "p50": 50.18,
+          "p90": 97.68,
+          "min": 10.9,
+          "max": 112.32
+        },
+        "closeDropRates": {
+          "under18PlayerRatio": {
+            "count": 12,
+            "total": 127,
+            "ratio": 0.094
+          },
+          "under18MatchRatio": {
+            "count": 5,
+            "total": 32,
+            "ratio": 0.156
+          },
+          "under25PlayerRatio": {
+            "count": 20,
+            "total": 127,
+            "ratio": 0.157
+          },
+          "under25MatchRatio": {
+            "count": 9,
+            "total": 32,
+            "ratio": 0.281
+          }
+        },
+        "seaAreaRatio": {
+          "p10": 0.335,
+          "p50": 0.365,
+          "p90": 0.396,
+          "min": 0.32,
+          "max": 0.432
+        },
+        "coastlineTileCount": {
+          "p10": 671.9,
+          "p50": 819.5,
+          "p90": 919.0,
+          "min": 645.0,
+          "max": 961.0
+        },
+        "fisheryPerPlayer": {
+          "deepFishPerPlayer": {
+            "p10": 25.25,
+            "p50": 27.5,
+            "p90": 29.23,
+            "min": 24.5,
+            "max": 30.25
+          },
+          "shoreFishPerPlayer": {
+            "p10": 10.5,
+            "p50": 11.88,
+            "p90": 12.95,
+            "min": 9.25,
+            "max": 13.75
+          },
+          "usableLandTilesPerPlayer": {
+            "p10": 3950.05,
+            "p50": 4168.12,
+            "p90": 4406.73,
+            "min": 3633.75,
+            "max": 4524.25
+          },
+          "coastlineToDeepFishTiles": {
+            "p10": 4.83,
+            "p50": 6.0,
+            "p90": 13.62,
+            "min": 2.41,
+            "max": 32.87
+          }
+        },
+        "islandResourcesPerPlayer": {
+          "goldTilesPerPlayer": {
+            "p10": 21.0,
+            "p50": 24.0,
+            "p90": 27.0,
+            "min": 19.5,
+            "max": 28.5
+          },
+          "stoneTilesPerPlayer": {
+            "p10": 18.15,
+            "p50": 22.5,
+            "p90": 24.0,
+            "min": 18.0,
+            "max": 25.5
+          },
+          "relicCount": {
+            "p10": 7.0,
+            "p50": 7.0,
+            "p90": 7.0,
+            "min": 6.0,
+            "max": 7.0
+          },
+          "livestockPerPlayer": {
+            "p10": 1.0,
+            "p50": 1.0,
+            "p90": 7.75,
+            "min": 1.0,
+            "max": 8.75
+          },
+          "boarPerPlayer": {
+            "p10": 4.25,
+            "p50": 4.75,
+            "p90": 5.25,
+            "min": 4.0,
+            "max": 5.5
+          },
+          "deerPerPlayer": {
+            "p10": 16.5,
+            "p50": 18.75,
+            "p90": 22.5,
+            "min": 15.75,
+            "max": 23.25
+          },
+          "berriesPerPlayer": {
+            "p10": 15.0,
+            "p50": 19.25,
+            "p90": 24.5,
+            "min": 13.75,
+            "max": 26.25
+          },
+          "chickenPerPlayer": {
+            "p10": 9.0,
+            "p50": 15.75,
+            "p90": 18.0,
+            "min": 8.25,
+            "max": 19.0
+          }
+        },
+        "tc15TileReachable": {
+          "goldPresenceRatio": {
+            "count": 93,
+            "total": 127,
+            "ratio": 0.732
+          },
+          "stonePresenceRatio": {
+            "count": 75,
+            "total": 127,
+            "ratio": 0.591
+          },
+          "woodlinePresenceRatio": {
+            "count": 127,
+            "total": 127,
+            "ratio": 1.0
+          },
+          "shoreFishPresenceRatio": {
+            "count": 16,
+            "total": 127,
+            "ratio": 0.126
+          },
+          "nearestGoldTiles": {
+            "p10": 0.0,
+            "p50": 5.1,
+            "p90": 10.86,
+            "min": 0.0,
+            "max": 12.04
+          },
+          "nearestStoneTiles": {
+            "p10": 0.0,
+            "p50": 7.0,
+            "p90": 11.37,
+            "min": 0.0,
+            "max": 12.0
+          },
+          "nearestWoodlineTiles": {
+            "p10": 0.0,
+            "p50": 0.0,
+            "p90": 2.0,
+            "min": 0.0,
+            "max": 10.0
+          },
+          "nearestShoreFishTiles": {
+            "p10": 5.05,
+            "p50": 8.27,
+            "p90": 10.17,
+            "min": 3.0,
+            "max": 11.4
+          }
+        },
+        "civBonusCaveatZh": "排位自然样本包含各文明初始资源与建造速度差异（如西班牙造速、波斯/马里初始资源等），落城与首训时刻反映真实排位自然分布。",
+        "firstDockBuildRatio": {
+          "count": 89,
+          "total": 127,
+          "ratio": 0.701
+        },
+        "firstDockBuildSec": {
+          "p10": 28.88,
+          "p50": 82.8,
+          "p90": 273.12,
+          "min": 8.37,
+          "max": 350.42
+        },
+        "nearestAllyTcTiles": {
+          "p10": 22.0,
+          "p50": 48.17,
+          "p90": 92.46,
+          "min": 20.0,
+          "max": 113.07
+        },
+        "nearestAllyTcWalkableTiles": {
+          "p10": 23.14,
+          "p50": 53.53,
+          "p90": 100.99,
+          "min": 20.41,
+          "max": 115.69
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:2v2:nomadProfile",
+          "unit": "mixed",
+          "conditions": "标准游牧 2v2 Medium（实测网格 176×176 格）32 局官方排位录像",
+          "summary": "基于 32 局 DE 188329 官方排位录像实测 3 散民几何、双锚点 TC 落城、外环海域渔场、15 格可及资源与全岛离散资源密度。"
+        }
+      }
+    },
+    {
+      "mapId": "nomad",
+      "matchSize": "3v3",
+      "name": "游牧",
+      "en": "Nomad",
+      "playerCount": 6,
+      "sizePreset": "normal",
+      "checkedAt": "2026-12-08",
+      "teamLayout": {
+        "teamCount": 2,
+        "playersPerTeam": 3,
+        "flanksPerTeam": 0,
+        "pocketsPerTeam": 0,
+        "availableRoles": [
+          "solo"
+        ],
+        "defaultRole": "solo",
+        "spawnLayoutKind": "scattered_nomad",
+        "mapScaleSideFactor": 2,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/scaling.inc",
+          "unit": "players",
+          "conditions": "标准游牧 3v3 Normal 排位标准随机地图",
+          "summary": "3v3 Normal 标准游牧每队 3 人，开局 3 名散民随机散布主岛，无固定边家/内家站位；脚本边长倍率 1.05 对应实测网格 210×210 格。"
+        }
+      },
+      "rmsAnchor": {
+        "scriptFile": "gamedata_x2/Nomad.rms",
+        "scriptVersion": "v2.1",
+        "sha256": "e4e976d8b91b281507773b5c33c7ec2e5be9128c172813ab9aa73bde88a9e067",
+        "steamAppId": 813780,
+        "steamBuildId": 26272505,
+        "mapDepotId": 1039814,
+        "mapManifestId": "4831502727676048978",
+        "dataDepotId": 1022227,
+        "dataManifestId": "1780188553367886446",
+        "includes": [
+          "includes/scaling.inc",
+          "includes/themes.inc",
+          "includes/constants.inc",
+          "includes/water_preset.inc",
+          "includes/mainland.inc",
+          "includes/cliffs.inc",
+          "includes/town_centres.inc",
+          "includes/villagers.inc",
+          "includes/scouts.inc",
+          "includes/starting_resources.inc",
+          "includes/herdable.inc",
+          "includes/huntable.inc",
+          "includes/lureable.inc",
+          "includes/neritic.inc",
+          "includes/aquatic_freshwater.inc",
+          "includes/aquatic_saltwater.inc",
+          "includes/relics.inc"
+        ],
+        "publicNotes": "Steam 正式版标准游牧脚本 v2.1（环海陆岛，3v3 Normal 实测网格 210×210 格）；仅记录公开生成约束与官方排位录像实测统计，不含版权源码。"
+      },
+      "topology": {
+        "widthTiles": 200,
+        "heightTiles": 200,
+        "dimensionsProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms:12; includes/scaling.inc",
+          "unit": "tiles",
+          "conditions": "标准游牧 3v3 Normal 排位尺寸与 1.05 倍率",
+          "summary": "排位名义尺寸 200×200 格，Nomad.rms 设 MAPSCALE_MODIFIER 1.05，对局实际网格为 210×210 格。"
+        },
+        "hasWater": true,
+        "waterProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/water_preset.inc; includes/neritic.inc",
+          "unit": "boolean",
+          "conditions": "标准游牧 3v3 Normal 环海陆岛",
+          "summary": "标准游牧为环海陆岛形态，主岛四周环绕可建船坞的外环海域并生成深海鱼与岸鱼（含箱龟）。"
+        },
+        "enclosedKind": "water_separated",
+        "wallThicknessTiles": 0,
+        "wallThicknessProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "tiles",
+          "conditions": "标准游牧 3v3 Normal 无预置石墙",
+          "summary": "标准游牧开局不生成预置石墙或城门，墙厚为 0 格。"
+        },
+        "scriptWallRadiusTiles": {
+          "value": 0,
+          "isWalkableDistance": false,
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 无预置围墙",
+            "summary": "标准游牧无预置围墙，脚本墙半径参数为 0 格。"
+          }
+        },
+        "backForestCuttable": false,
+        "backForestCuttableProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "boolean",
+          "conditions": "标准游牧 3v3 Normal 环海陆岛",
+          "summary": "标准游牧主岛外缘为环海海岸线，不存在竞技场/黑森林式封闭背林。"
+        },
+        "wallForestClosureRatio": {
+          "status": "unknown",
+          "value": null,
+          "unit": "ratio",
+          "reason": "标准游牧无预置石墙或封闭背林，闭合比例不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "ratio",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧无预置石墙或封闭背林，闭合比例不适用。"
+          }
+        },
+        "gatePlacement": {
+          "status": "unknown",
+          "value": null,
+          "unit": "enum",
+          "reason": "标准游牧无预置城门，门向不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "enum",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧无预置城门，门向不适用。"
+          }
+        },
+        "backForestCutDepthTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧无封闭背林通道，背林切树深度不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧无封闭背林通道，背林切树深度不适用。"
+          }
+        }
+      },
+      "startingAssets": {
+        "townCenterBuildingId": 109,
+        "townCenterCount": 0,
+        "villagerUnitId": 83,
+        "baseVillagerCount": 3,
+        "scoutCount": 0,
+        "initialPresetWall": false,
+        "presetWallBuildingId": null,
+        "initialPresetGate": false,
+        "presetGateBuildingId": null,
+        "freeEarlyEnclosure": false,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/villagers.inc",
+          "unit": "entities",
+          "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+          "summary": "标准游牧单家开局为 0 座城镇中心、3 名随机分散村民、0 名斥候，无预置石墙与城门（不含单文明特例）。"
+        }
+      },
+      "buildingFootprints": {
+        "109": {
+          "widthTiles": 4,
+          "heightTiles": 4,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:109",
+            "unit": "tiles",
+            "conditions": "城镇中心（109）标准占地",
+            "summary": "城镇中心占地 4×4 格，落城间距自建筑边缘起算。"
+          }
+        },
+        "45": {
+          "widthTiles": 3,
+          "heightTiles": 3,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:45",
+            "unit": "tiles",
+            "conditions": "船坞（45）标准占地",
+            "summary": "船坞占地 3×3 格，水上捕鱼距自船坞边缘起算。"
+          }
+        }
+      },
+      "zones": {
+        "inside": {
+          "naturalFood": {
+            "sheep": {
+              "entityId": 594,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.sheep.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 3v3 Normal 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "boar": {
+              "entityId": 48,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.boar.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 3v3 Normal 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "berries": {
+              "entityId": 59,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "FORAGE_BUSH_FOOD",
+              "themeSubstitutable": false,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 3v3 Normal 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "deer": {
+              "entityId": 65,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.deer.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 3v3 Normal 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            }
+          },
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "wood": {
+            "hasStragglerTrees": true,
+            "hasBackForest": false,
+            "woodTotal": {
+              "status": "unknown",
+              "value": null,
+              "unit": "wood",
+              "reason": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "wood",
+                "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+                "summary": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。"
+              }
+            }
+          }
+        },
+        "outsideNear": {
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "hasOuterForest": false
+        },
+        "center": {
+          "relicCount": 8,
+          "relicMinDistanceFromPlayerTiles": 0,
+          "relicTempMinSpacingTiles": 48,
+          "relicMinEdgeDistanceTiles": 12,
+          "relicProvenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms:1941-1944; includes/relics.inc:13-62",
+            "unit": "relics",
+            "conditions": "标准游牧 3v3 Normal 无约束圣物生成规则",
+            "summary": "Nomad.rms 启用 RELIC_TYPE_UNRESTRICTED 与 RELIC_DISTANCE 0，Normal 脚本目标为全岛 8 件圣物，多局实刷分位见游牧全岛实测账本。"
+          },
+          "relicPlacementNote": "全岛按脚本目标生成 8 件圣物，无固定距出生点下限，同批临时间距随地图倍率缩放。",
+          "hasNeutralExpansionMines": true,
+          "neutralMinesNote": "全岛金矿与石矿按陆岛离散分布生成，人均金石格数随规模变化并由多局官方录像实测统计。"
+        }
+      },
+      "distances": {
+        "mainGoldToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "mainStoneToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToFrontWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToOwnGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateOnlyTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownTcToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "forwardWorkshopToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicNearestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicMedianTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicFarthestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteGoldFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteStoneFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteWoodFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBerriesFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBoarFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 3v3 Normal 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        }
+      },
+      "spatialRoutes": [
+        {
+          "routeId": "solo_to_nearest_enemy_tc_drop",
+          "fromRole": "solo",
+          "toRole": "solo",
+          "relationKind": "direct_enemy",
+          "endpointKind": "tc_drop",
+          "labelZh": "落城 TC 至最近敌方 TC",
+          "metric": {
+            "status": "known",
+            "range": {
+              "min": 20.25,
+              "typical": 44.6,
+              "max": 93.65
+            },
+            "unit": "tiles",
+            "fromZh": "己方最终落城 TC 边缘",
+            "toZh": "最近敌方最终落城 TC 边缘",
+            "measurementBasis": "straight_line_lower_bound",
+            "samples": {
+              "version": "DE Update 188329 官方排位录像实测（32 局）",
+              "matchIds": [],
+              "manifestMapId": "nomad",
+              "sampleMatchCount": 32,
+              "observedCount": 191,
+              "isMultiSeedCalibrated": true,
+              "measurementNoteZh": "3v3 标准游牧 32 局（191 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
+              "directions": [],
+              "quantiles": {
+                "p10": 20.25,
+                "p50": 44.6,
+                "p90": 93.65,
+                "min": 9.06,
+                "max": 136.4
+              },
+              "manifestSummary": {
+                "build": 188329,
+                "leaderboardSources": [
+                  "rm_team"
+                ],
+                "ratingBands": [
+                  "0-1000",
+                  "any"
+                ],
+                "analyzedAt": "2026-12-08",
+                "revealMapModes": [
+                  "normal"
+                ],
+                "noteZh": "标准游牧 3v3 32 局 DE 188329 官方排位录像实测（实测网格 210×210 格）。"
+              }
+            },
+            "detourRatio": {
+              "p10": 1.032,
+              "p50": 1.081,
+              "p90": 1.249,
+              "min": 1.0,
+              "max": 2.656
+            },
+            "walkableCompanion": {
+              "range": {
+                "min": 23.07,
+                "typical": 47.73,
+                "max": 105.4
+              },
+              "quantiles": {
+                "p10": 23.07,
+                "p50": 47.73,
+                "p90": 105.4,
+                "min": 11.04,
+                "max": 193.72
+              },
+              "detourRatio": {
+                "p10": 1.032,
+                "p50": 1.081,
+                "p90": 1.249,
+                "min": 1.0,
+                "max": 2.656
+              },
+              "algorithm": "weighted_8dir_no_squeeze",
+              "provenance": {
+                "kind": "seed_measured",
+                "version": "DE Update 188329",
+                "sourceRef": "nomad:3v3:solo_to_nearest_enemy_tc_drop:walkable",
+                "unit": "tiles",
+                "conditions": "标准游牧 3v3 Normal 32 局官方排位录像实测",
+                "summary": "8 邻接加权（禁斜穿双障碍夹角）陆地可通行路径实测，中位 47.73 格（P10–P90：23.07–105.40 格）。"
+              }
+            },
+            "provenance": {
+              "kind": "seed_measured",
+              "version": "DE Update 188329",
+              "sourceRef": "nomad:3v3:solo_to_nearest_enemy_tc_drop",
+              "unit": "tiles",
+              "conditions": "标准游牧 3v3 Normal 32 局官方排位录像实测",
+              "summary": "基于 32 局 DE 188329 官方排位录像实测落城 TC 边缘直线下界与可通行路径。"
+            }
+          }
+        },
+        {
+          "routeId": "solo_to_nearest_ally_tc_drop",
+          "fromRole": "solo",
+          "toRole": "solo",
+          "relationKind": "ally_adjacent",
+          "endpointKind": "tc_drop",
+          "labelZh": "落城 TC 至最近己方队友 TC",
+          "metric": {
+            "status": "known",
+            "range": {
+              "min": 18.97,
+              "typical": 46.69,
+              "max": 90.82
+            },
+            "unit": "tiles",
+            "fromZh": "己方最终落城 TC 边缘",
+            "toZh": "最近己方队友最终落城 TC 边缘",
+            "measurementBasis": "straight_line_lower_bound",
+            "samples": {
+              "version": "DE Update 188329 官方排位录像实测（32 局）",
+              "matchIds": [],
+              "manifestMapId": "nomad",
+              "sampleMatchCount": 32,
+              "observedCount": 191,
+              "isMultiSeedCalibrated": true,
+              "measurementNoteZh": "3v3 标准游牧 32 局（191 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
+              "directions": [],
+              "quantiles": {
+                "p10": 18.97,
+                "p50": 46.69,
+                "p90": 90.82,
+                "min": 10.82,
+                "max": 146.99
+              },
+              "manifestSummary": {
+                "build": 188329,
+                "leaderboardSources": [
+                  "rm_team"
+                ],
+                "ratingBands": [
+                  "0-1000",
+                  "any"
+                ],
+                "analyzedAt": "2026-12-08",
+                "revealMapModes": [
+                  "normal"
+                ],
+                "noteZh": "标准游牧 3v3 32 局 DE 188329 官方排位录像实测（实测网格 210×210 格）。"
+              }
+            },
+            "detourRatio": {
+              "p10": 1.038,
+              "p50": 1.082,
+              "p90": 1.202,
+              "min": 1.0,
+              "max": 2.42
+            },
+            "walkableCompanion": {
+              "range": {
+                "min": 21.24,
+                "typical": 50.86,
+                "max": 96.64
+              },
+              "quantiles": {
+                "p10": 21.24,
+                "p50": 50.86,
+                "p90": 96.64,
+                "min": 16.0,
+                "max": 162.31
+              },
+              "detourRatio": {
+                "p10": 1.038,
+                "p50": 1.082,
+                "p90": 1.202,
+                "min": 1.0,
+                "max": 2.42
+              },
+              "algorithm": "weighted_8dir_no_squeeze",
+              "provenance": {
+                "kind": "seed_measured",
+                "version": "DE Update 188329",
+                "sourceRef": "nomad:3v3:solo_to_nearest_ally_tc_drop:walkable",
+                "unit": "tiles",
+                "conditions": "标准游牧 3v3 Normal 32 局官方排位录像实测",
+                "summary": "8 邻接加权（禁斜穿双障碍夹角）陆地可通行路径实测，中位 50.86 格（P10–P90：21.24–96.64 格）。"
+              }
+            },
+            "provenance": {
+              "kind": "seed_measured",
+              "version": "DE Update 188329",
+              "sourceRef": "nomad:3v3:solo_to_nearest_ally_tc_drop",
+              "unit": "tiles",
+              "conditions": "标准游牧 3v3 Normal 32 局官方排位录像实测",
+              "summary": "基于 32 局 DE 188329 官方排位录像实测落城 TC 边缘直线下界与可通行路径。"
+            }
+          }
+        }
+      ],
+      "elevationProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 191,
+        "isMultiSeedCalibrated": true,
+        "base15TileSlopeRatio": {
+          "p10": 0.0,
+          "p50": 0.073,
+          "p90": 0.19,
+          "min": 0.0,
+          "max": 0.383
+        },
+        "mainGoldElevationContrast": {
+          "higherCount": 6,
+          "flatCount": 139,
+          "lowerCount": 46,
+          "totalSpawns": 191,
+          "higherRatio": 0.031,
+          "flatRatio": 0.728,
+          "lowerRatio": 0.241
+        },
+        "tcLocalMaxDeficitTiles": {
+          "p10": 0.0,
+          "p50": 2.0,
+          "p90": 2.0,
+          "min": 0.0,
+          "max": 3.0
+        },
+        "midfieldMaxElevationRange": {
+          "p10": 2.0,
+          "p50": 3.0,
+          "p90": 3.0,
+          "min": 2.0,
+          "max": 3.0
+        },
+        "roleBreakdown": {
+          "solo": {
+            "sampleMatchCount": 32,
+            "observedCount": 191,
+            "base15TileSlopeRatio": {
+              "p10": 0.0,
+              "p50": 0.073,
+              "p90": 0.19,
+              "min": 0.0,
+              "max": 0.383
+            },
+            "mainGoldElevationContrast": {
+              "higherCount": 6,
+              "flatCount": 139,
+              "lowerCount": 46,
+              "totalSpawns": 191,
+              "higherRatio": 0.031,
+              "flatRatio": 0.728,
+              "lowerRatio": 0.241
+            },
+            "tcLocalMaxDeficitTiles": {
+              "p10": 0.0,
+              "p50": 2.0,
+              "p90": 2.0,
+              "min": 0.0,
+              "max": 3.0
+            }
+          }
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:3v3:elevationProfile",
+          "unit": "tiles",
+          "conditions": "标准游牧 3v3 Normal 32 局官方排位录像实测",
+          "summary": "基于 32 局官方排位录像统计落城 TC 周边 15 格不可建坡地占比、最近金矿高差与全岛地形高程起伏。"
+        }
+      },
+      "nomadProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 191,
+        "isMultiSeedCalibrated": true,
+        "actualGridDimensionTiles": 210,
+        "actionWindowSec": 360,
+        "earlyDropoutCutoffSec": 300,
+        "excludedEarlyDropoutSpawns": 1,
+        "excludedNonThreeVilSpawns": 0,
+        "villagerSpreadTiles": {
+          "minEdge": {
+            "p10": 77.0,
+            "p50": 77.1,
+            "p90": 77.52,
+            "min": 77.0,
+            "max": 78.45
+          },
+          "midEdge": {
+            "p10": 77.1,
+            "p50": 77.65,
+            "p90": 79.4,
+            "min": 77.01,
+            "max": 86.0
+          },
+          "maxEdge": {
+            "p10": 103.39,
+            "p50": 110.54,
+            "p90": 123.75,
+            "min": 89.69,
+            "max": 156.72
+          },
+          "centroidDistance": {
+            "p10": 34.45,
+            "p50": 56.43,
+            "p90": 62.7,
+            "min": 0.75,
+            "max": 78.71
+          },
+          "walkToTcMean": {
+            "p10": 52.15,
+            "p50": 59.94,
+            "p90": 78.77,
+            "min": 50.14,
+            "max": 124.91
+          },
+          "walkToTcMax": {
+            "p10": 78.73,
+            "p50": 95.81,
+            "p90": 131.51,
+            "min": 60.74,
+            "max": 157.17
+          }
+        },
+        "mainIslandLandRatio": {
+          "p10": 1.0,
+          "p50": 1.0,
+          "p90": 1.0,
+          "min": 0.999,
+          "max": 1.0
+        },
+        "offIslandVillagerSpawnRatio": {
+          "count": 0,
+          "total": 576,
+          "ratio": 0.0
+        },
+        "tcDropFoundationSec": {
+          "p10": 8.28,
+          "p50": 35.74,
+          "p90": 100.81,
+          "min": 2.39,
+          "max": 244.43
+        },
+        "tcFirstVillagerQueueSec": {
+          "p10": 151.93,
+          "p50": 176.58,
+          "p90": 237.59,
+          "min": 135.96,
+          "max": 354.86
+        },
+        "tcAbandonRebuildRatio": {
+          "count": 3,
+          "total": 191,
+          "ratio": 0.016
+        },
+        "tcToCoastlineTiles": {
+          "p10": 7.07,
+          "p50": 22.0,
+          "p90": 43.68,
+          "min": 1.0,
+          "max": 62.82
+        },
+        "coastlineBandRatios": {
+          "coastalLe8": {
+            "count": 27,
+            "total": 191,
+            "ratio": 0.141
+          },
+          "nearCoast8To15": {
+            "count": 41,
+            "total": 191,
+            "ratio": 0.215
+          },
+          "inlandGt15": {
+            "count": 123,
+            "total": 191,
+            "ratio": 0.644
+          }
+        },
+        "dockToDeepFishWaterTiles": {
+          "nearest1": {
+            "p10": 2.0,
+            "p50": 3.0,
+            "p90": 5.21,
+            "min": 1.0,
+            "max": 12.41
+          },
+          "nearest2": {
+            "p10": 3.83,
+            "p50": 6.83,
+            "p90": 10.59,
+            "min": 2.41,
+            "max": 17.0
+          },
+          "nearest3": {
+            "p10": 7.66,
+            "p50": 9.83,
+            "p90": 14.18,
+            "min": 5.83,
+            "max": 28.21
+          }
+        },
+        "nearestEnemyTcTiles": {
+          "p10": 20.25,
+          "p50": 44.6,
+          "p90": 93.65,
+          "min": 9.06,
+          "max": 136.4
+        },
+        "nearestEnemyTcWalkableTiles": {
+          "p10": 23.07,
+          "p50": 47.73,
+          "p90": 105.4,
+          "min": 11.04,
+          "max": 193.72
+        },
+        "closeDropRates": {
+          "under18PlayerRatio": {
+            "count": 17,
+            "total": 191,
+            "ratio": 0.089
+          },
+          "under18MatchRatio": {
+            "count": 8,
+            "total": 32,
+            "ratio": 0.25
+          },
+          "under25PlayerRatio": {
+            "count": 43,
+            "total": 191,
+            "ratio": 0.225
+          },
+          "under25MatchRatio": {
+            "count": 18,
+            "total": 32,
+            "ratio": 0.562
+          }
+        },
+        "seaAreaRatio": {
+          "p10": 0.338,
+          "p50": 0.363,
+          "p90": 0.402,
+          "min": 0.323,
+          "max": 0.418
+        },
+        "coastlineTileCount": {
+          "p10": 775.7,
+          "p50": 895.5,
+          "p90": 1082.1,
+          "min": 747.0,
+          "max": 1188.0
+        },
+        "fisheryPerPlayer": {
+          "deepFishPerPlayer": {
+            "p10": 21.35,
+            "p50": 23.42,
+            "p90": 25.48,
+            "min": 21.0,
+            "max": 26.33
+          },
+          "shoreFishPerPlayer": {
+            "p10": 8.0,
+            "p50": 8.67,
+            "p90": 10.3,
+            "min": 7.67,
+            "max": 10.5
+          },
+          "usableLandTilesPerPlayer": {
+            "p10": 3695.22,
+            "p50": 3979.17,
+            "p90": 4139.15,
+            "min": 3583.83,
+            "max": 4275.5
+          },
+          "coastlineToDeepFishTiles": {
+            "p10": 4.83,
+            "p50": 6.24,
+            "p90": 15.9,
+            "min": 2.0,
+            "max": 42.53
+          }
+        },
+        "islandResourcesPerPlayer": {
+          "goldTilesPerPlayer": {
+            "p10": 20.0,
+            "p50": 23.0,
+            "p90": 25.0,
+            "min": 17.0,
+            "max": 26.0
+          },
+          "stoneTilesPerPlayer": {
+            "p10": 18.0,
+            "p50": 21.0,
+            "p90": 23.9,
+            "min": 17.0,
+            "max": 25.0
+          },
+          "relicCount": {
+            "p10": 8.0,
+            "p50": 8.0,
+            "p90": 8.0,
+            "min": 7.0,
+            "max": 8.0
+          },
+          "livestockPerPlayer": {
+            "p10": 1.0,
+            "p50": 1.0,
+            "p90": 7.97,
+            "min": 1.0,
+            "max": 8.17
+          },
+          "boarPerPlayer": {
+            "p10": 4.0,
+            "p50": 4.33,
+            "p90": 5.0,
+            "min": 3.83,
+            "max": 5.0
+          },
+          "deerPerPlayer": {
+            "p10": 15.5,
+            "p50": 17.0,
+            "p90": 20.45,
+            "min": 14.33,
+            "max": 21.17
+          },
+          "berriesPerPlayer": {
+            "p10": 15.0,
+            "p50": 19.83,
+            "p90": 23.33,
+            "min": 14.17,
+            "max": 25.67
+          },
+          "chickenPerPlayer": {
+            "p10": 9.0,
+            "p50": 14.67,
+            "p90": 16.33,
+            "min": 8.5,
+            "max": 17.67
+          }
+        },
+        "tc15TileReachable": {
+          "goldPresenceRatio": {
+            "count": 121,
+            "total": 191,
+            "ratio": 0.634
+          },
+          "stonePresenceRatio": {
+            "count": 111,
+            "total": 191,
+            "ratio": 0.581
+          },
+          "woodlinePresenceRatio": {
+            "count": 191,
+            "total": 191,
+            "ratio": 1.0
+          },
+          "shoreFishPresenceRatio": {
+            "count": 32,
+            "total": 191,
+            "ratio": 0.168
+          },
+          "nearestGoldTiles": {
+            "p10": 0.0,
+            "p50": 6.0,
+            "p90": 11.0,
+            "min": 0.0,
+            "max": 12.0
+          },
+          "nearestStoneTiles": {
+            "p10": 1.41,
+            "p50": 7.62,
+            "p90": 11.0,
+            "min": 0.0,
+            "max": 12.0
+          },
+          "nearestWoodlineTiles": {
+            "p10": 0.0,
+            "p50": 0.0,
+            "p90": 1.41,
+            "min": 0.0,
+            "max": 7.21
+          },
+          "nearestShoreFishTiles": {
+            "p10": 5.04,
+            "p50": 9.35,
+            "p90": 11.4,
+            "min": 3.0,
+            "max": 12.0
+          }
+        },
+        "civBonusCaveatZh": "排位自然样本包含各文明初始资源与建造速度差异（如西班牙造速、波斯/马里初始资源等），落城与首训时刻反映真实排位自然分布。",
+        "firstDockBuildRatio": {
+          "count": 133,
+          "total": 191,
+          "ratio": 0.696
+        },
+        "firstDockBuildSec": {
+          "p10": 41.71,
+          "p50": 108.36,
+          "p90": 257.7,
+          "min": 5.68,
+          "max": 351.6
+        },
+        "nearestAllyTcTiles": {
+          "p10": 18.97,
+          "p50": 46.69,
+          "p90": 90.82,
+          "min": 10.82,
+          "max": 146.99
+        },
+        "nearestAllyTcWalkableTiles": {
+          "p10": 21.24,
+          "p50": 50.86,
+          "p90": 96.64,
+          "min": 16.0,
+          "max": 162.31
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:3v3:nomadProfile",
+          "unit": "mixed",
+          "conditions": "标准游牧 3v3 Normal（实测网格 210×210 格）32 局官方排位录像",
+          "summary": "基于 32 局 DE 188329 官方排位录像实测 3 散民几何、双锚点 TC 落城、外环海域渔场、15 格可及资源与全岛离散资源密度。"
+        }
+      }
+    },
+    {
+      "mapId": "nomad",
+      "matchSize": "4v4",
+      "name": "游牧",
+      "en": "Nomad",
+      "playerCount": 8,
+      "sizePreset": "large",
+      "checkedAt": "2026-12-08",
+      "teamLayout": {
+        "teamCount": 2,
+        "playersPerTeam": 4,
+        "flanksPerTeam": 0,
+        "pocketsPerTeam": 0,
+        "availableRoles": [
+          "solo"
+        ],
+        "defaultRole": "solo",
+        "spawnLayoutKind": "scattered_nomad",
+        "mapScaleSideFactor": 2.2,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/scaling.inc",
+          "unit": "players",
+          "conditions": "标准游牧 4v4 Large 排位标准随机地图",
+          "summary": "4v4 Large 标准游牧每队 4 人，开局 3 名散民随机散布主岛，无固定边家/内家站位；脚本边长倍率 1.05 对应实测网格 231×231 格。"
+        }
+      },
+      "rmsAnchor": {
+        "scriptFile": "gamedata_x2/Nomad.rms",
+        "scriptVersion": "v2.1",
+        "sha256": "e4e976d8b91b281507773b5c33c7ec2e5be9128c172813ab9aa73bde88a9e067",
+        "steamAppId": 813780,
+        "steamBuildId": 26272505,
+        "mapDepotId": 1039814,
+        "mapManifestId": "4831502727676048978",
+        "dataDepotId": 1022227,
+        "dataManifestId": "1780188553367886446",
+        "includes": [
+          "includes/scaling.inc",
+          "includes/themes.inc",
+          "includes/constants.inc",
+          "includes/water_preset.inc",
+          "includes/mainland.inc",
+          "includes/cliffs.inc",
+          "includes/town_centres.inc",
+          "includes/villagers.inc",
+          "includes/scouts.inc",
+          "includes/starting_resources.inc",
+          "includes/herdable.inc",
+          "includes/huntable.inc",
+          "includes/lureable.inc",
+          "includes/neritic.inc",
+          "includes/aquatic_freshwater.inc",
+          "includes/aquatic_saltwater.inc",
+          "includes/relics.inc"
+        ],
+        "publicNotes": "Steam 正式版标准游牧脚本 v2.1（环海陆岛，4v4 Large 实测网格 231×231 格）；仅记录公开生成约束与官方排位录像实测统计，不含版权源码。"
+      },
+      "topology": {
+        "widthTiles": 220,
+        "heightTiles": 220,
+        "dimensionsProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms:12; includes/scaling.inc",
+          "unit": "tiles",
+          "conditions": "标准游牧 4v4 Large 排位尺寸与 1.05 倍率",
+          "summary": "排位名义尺寸 220×220 格，Nomad.rms 设 MAPSCALE_MODIFIER 1.05，对局实际网格为 231×231 格。"
+        },
+        "hasWater": true,
+        "waterProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/water_preset.inc; includes/neritic.inc",
+          "unit": "boolean",
+          "conditions": "标准游牧 4v4 Large 环海陆岛",
+          "summary": "标准游牧为环海陆岛形态，主岛四周环绕可建船坞的外环海域并生成深海鱼与岸鱼（含箱龟）。"
+        },
+        "enclosedKind": "water_separated",
+        "wallThicknessTiles": 0,
+        "wallThicknessProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "tiles",
+          "conditions": "标准游牧 4v4 Large 无预置石墙",
+          "summary": "标准游牧开局不生成预置石墙或城门，墙厚为 0 格。"
+        },
+        "scriptWallRadiusTiles": {
+          "value": 0,
+          "isWalkableDistance": false,
+          "provenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 无预置围墙",
+            "summary": "标准游牧无预置围墙，脚本墙半径参数为 0 格。"
+          }
+        },
+        "backForestCuttable": false,
+        "backForestCuttableProvenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms",
+          "unit": "boolean",
+          "conditions": "标准游牧 4v4 Large 环海陆岛",
+          "summary": "标准游牧主岛外缘为环海海岸线，不存在竞技场/黑森林式封闭背林。"
+        },
+        "wallForestClosureRatio": {
+          "status": "unknown",
+          "value": null,
+          "unit": "ratio",
+          "reason": "标准游牧无预置石墙或封闭背林，闭合比例不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "ratio",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧无预置石墙或封闭背林，闭合比例不适用。"
+          }
+        },
+        "gatePlacement": {
+          "status": "unknown",
+          "value": null,
+          "unit": "enum",
+          "reason": "标准游牧无预置城门，门向不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "enum",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧无预置城门，门向不适用。"
+          }
+        },
+        "backForestCutDepthTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧无封闭背林通道，背林切树深度不适用。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧无封闭背林通道，背林切树深度不适用。"
+          }
+        }
+      },
+      "startingAssets": {
+        "townCenterBuildingId": 109,
+        "townCenterCount": 0,
+        "villagerUnitId": 83,
+        "baseVillagerCount": 3,
+        "scoutCount": 0,
+        "initialPresetWall": false,
+        "presetWallBuildingId": null,
+        "initialPresetGate": false,
+        "presetGateBuildingId": null,
+        "freeEarlyEnclosure": false,
+        "provenance": {
+          "kind": "rms_script_bound",
+          "version": "DE Update 188329 / Nomad.rms v2.1",
+          "sourceRef": "Nomad.rms; includes/villagers.inc",
+          "unit": "entities",
+          "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+          "summary": "标准游牧单家开局为 0 座城镇中心、3 名随机分散村民、0 名斥候，无预置石墙与城门（不含单文明特例）。"
+        }
+      },
+      "buildingFootprints": {
+        "109": {
+          "widthTiles": 4,
+          "heightTiles": 4,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:109",
+            "unit": "tiles",
+            "conditions": "城镇中心（109）标准占地",
+            "summary": "城镇中心占地 4×4 格，落城间距自建筑边缘起算。"
+          }
+        },
+        "45": {
+          "widthTiles": 3,
+          "heightTiles": 3,
+          "rangeMeasuredFrom": "edge",
+          "provenance": {
+            "kind": "dat_fixed",
+            "version": "DE Update 188329",
+            "sourceRef": "empires2_x2_p1.dat:building:45",
+            "unit": "tiles",
+            "conditions": "船坞（45）标准占地",
+            "summary": "船坞占地 3×3 格，水上捕鱼距自船坞边缘起算。"
+          }
+        }
+      },
+      "zones": {
+        "inside": {
+          "naturalFood": {
+            "sheep": {
+              "entityId": 594,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.sheep.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 4v4 Large 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "boar": {
+              "entityId": 48,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.boar.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 4v4 Large 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "berries": {
+              "entityId": 59,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "FORAGE_BUSH_FOOD",
+              "themeSubstitutable": false,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 4v4 Large 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            },
+            "deer": {
+              "entityId": 65,
+              "count": {
+                "min": 0,
+                "typical": 0,
+                "max": 0
+              },
+              "amountRef": "eco.animals.deer.food",
+              "themeSubstitutable": true,
+              "provenance": {
+                "kind": "rms_script_bound",
+                "version": "DE Update 188329 / Nomad.rms v2.1",
+                "sourceRef": "Nomad.rms; includes/herdable.inc; includes/huntable.inc; includes/lureable.inc",
+                "unit": "animals",
+                "conditions": "标准游牧 4v4 Large 无固定单家基地位",
+                "summary": "游牧开局无固定城镇中心与单家配发资源，全部陆地自然食物按全岛离散分布生成并由多局实测统计人均密度。"
+              }
+            }
+          },
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "wood": {
+            "hasStragglerTrees": true,
+            "hasBackForest": false,
+            "woodTotal": {
+              "status": "unknown",
+              "value": null,
+              "unit": "wood",
+              "reason": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。",
+              "provenance": {
+                "kind": "unknown",
+                "version": "DE Update 188329",
+                "sourceRef": "unmeasured",
+                "unit": "wood",
+                "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+                "summary": "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。"
+              }
+            }
+          }
+        },
+        "outsideNear": {
+          "gold": {
+            "gaiaEntityId": 66,
+            "perTileAmount": 800,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:66",
+              "unit": "gold",
+              "conditions": "标准金矿单格毛储量",
+              "summary": "标准金矿单格毛储量 800 金。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "stone": {
+            "gaiaEntityId": 102,
+            "perTileAmount": 350,
+            "perTileProvenance": {
+              "kind": "dat_fixed",
+              "version": "DE Update 188329",
+              "sourceRef": "empires2_x2_p1.dat:unit:102",
+              "unit": "stone",
+              "conditions": "标准石矿单格毛储量",
+              "summary": "标准石矿单格毛储量 350 石。"
+            },
+            "clusters": [],
+            "boundaryNote": "标准游牧无固定单家主副矿位，矿簇按全岛离散分布生成；人均金矿与石矿格数见多局实测统计。"
+          },
+          "hasOuterForest": false
+        },
+        "center": {
+          "relicCount": 9,
+          "relicMinDistanceFromPlayerTiles": 0,
+          "relicTempMinSpacingTiles": 52.8,
+          "relicMinEdgeDistanceTiles": 13.2,
+          "relicProvenance": {
+            "kind": "rms_script_bound",
+            "version": "DE Update 188329 / Nomad.rms v2.1",
+            "sourceRef": "Nomad.rms:1941-1944; includes/relics.inc:13-62",
+            "unit": "relics",
+            "conditions": "标准游牧 4v4 Large 无约束圣物生成规则",
+            "summary": "Nomad.rms 启用 RELIC_TYPE_UNRESTRICTED 与 RELIC_DISTANCE 0，Large 脚本目标为全岛 9 件圣物，多局实刷分位见游牧全岛实测账本。"
+          },
+          "relicPlacementNote": "全岛按脚本目标生成 9 件圣物，无固定距出生点下限，同批临时间距随地图倍率缩放。",
+          "hasNeutralExpansionMines": true,
+          "neutralMinesNote": "全岛金矿与石矿按陆岛离散分布生成，人均金石格数随规模变化并由多局官方录像实测统计。"
+        }
+      },
+      "distances": {
+        "mainGoldToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "mainStoneToWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToFrontWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "tcToOwnGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToEnemyGateOnlyTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownTcToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "forwardWorkshopToEnemyWallTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicNearestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicMedianTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "ownGateToRelicFarthestTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteGoldFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteStoneFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteWoodFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBerriesFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        },
+        "siteBoarFromTcTiles": {
+          "status": "unknown",
+          "range": null,
+          "unit": "tiles",
+          "reason": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。",
+          "provenance": {
+            "kind": "unknown",
+            "version": "DE Update 188329",
+            "sourceRef": "unmeasured",
+            "unit": "tiles",
+            "conditions": "标准游牧 4v4 Large 0-TC 散民开局",
+            "summary": "标准游牧为 0-TC 散民开局，无预置石墙、城门与固定单家基地位；落城后敌我 TC 与 15 格可及资源见游牧实测分布。"
+          }
+        }
+      },
+      "spatialRoutes": [
+        {
+          "routeId": "solo_to_nearest_enemy_tc_drop",
+          "fromRole": "solo",
+          "toRole": "solo",
+          "relationKind": "direct_enemy",
+          "endpointKind": "tc_drop",
+          "labelZh": "落城 TC 至最近敌方 TC",
+          "metric": {
+            "status": "known",
+            "range": {
+              "min": 20.74,
+              "typical": 48.08,
+              "max": 88.49
+            },
+            "unit": "tiles",
+            "fromZh": "己方最终落城 TC 边缘",
+            "toZh": "最近敌方最终落城 TC 边缘",
+            "measurementBasis": "straight_line_lower_bound",
+            "samples": {
+              "version": "DE Update 188329 官方排位录像实测（32 局）",
+              "matchIds": [],
+              "manifestMapId": "nomad",
+              "sampleMatchCount": 32,
+              "observedCount": 254,
+              "isMultiSeedCalibrated": true,
+              "measurementNoteZh": "4v4 标准游牧 32 局（254 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
+              "directions": [],
+              "quantiles": {
+                "p10": 20.74,
+                "p50": 48.08,
+                "p90": 88.49,
+                "min": 10.0,
+                "max": 143.28
+              },
+              "manifestSummary": {
+                "build": 188329,
+                "leaderboardSources": [
+                  "rm_team"
+                ],
+                "ratingBands": [
+                  "any"
+                ],
+                "analyzedAt": "2026-12-08",
+                "revealMapModes": [
+                  "normal"
+                ],
+                "noteZh": "标准游牧 4v4 32 局 DE 188329 官方排位录像实测（实测网格 231×231 格）。"
+              }
+            },
+            "detourRatio": {
+              "p10": 1.023,
+              "p50": 1.08,
+              "p90": 1.198,
+              "min": 1.0,
+              "max": 1.645
+            },
+            "walkableCompanion": {
+              "range": {
+                "min": 22.97,
+                "typical": 52.97,
+                "max": 95.46
+              },
+              "quantiles": {
+                "p10": 22.97,
+                "p50": 52.97,
+                "p90": 95.46,
+                "min": 10.0,
+                "max": 152.63
+              },
+              "detourRatio": {
+                "p10": 1.023,
+                "p50": 1.08,
+                "p90": 1.198,
+                "min": 1.0,
+                "max": 1.645
+              },
+              "algorithm": "weighted_8dir_no_squeeze",
+              "provenance": {
+                "kind": "seed_measured",
+                "version": "DE Update 188329",
+                "sourceRef": "nomad:4v4:solo_to_nearest_enemy_tc_drop:walkable",
+                "unit": "tiles",
+                "conditions": "标准游牧 4v4 Large 32 局官方排位录像实测",
+                "summary": "8 邻接加权（禁斜穿双障碍夹角）陆地可通行路径实测，中位 52.97 格（P10–P90：22.97–95.46 格）。"
+              }
+            },
+            "provenance": {
+              "kind": "seed_measured",
+              "version": "DE Update 188329",
+              "sourceRef": "nomad:4v4:solo_to_nearest_enemy_tc_drop",
+              "unit": "tiles",
+              "conditions": "标准游牧 4v4 Large 32 局官方排位录像实测",
+              "summary": "基于 32 局 DE 188329 官方排位录像实测落城 TC 边缘直线下界与可通行路径。"
+            }
+          }
+        },
+        {
+          "routeId": "solo_to_nearest_ally_tc_drop",
+          "fromRole": "solo",
+          "toRole": "solo",
+          "relationKind": "ally_adjacent",
+          "endpointKind": "tc_drop",
+          "labelZh": "落城 TC 至最近己方队友 TC",
+          "metric": {
+            "status": "known",
+            "range": {
+              "min": 19.24,
+              "typical": 43.97,
+              "max": 96.98
+            },
+            "unit": "tiles",
+            "fromZh": "己方最终落城 TC 边缘",
+            "toZh": "最近己方队友最终落城 TC 边缘",
+            "measurementBasis": "straight_line_lower_bound",
+            "samples": {
+              "version": "DE Update 188329 官方排位录像实测（32 局）",
+              "matchIds": [],
+              "manifestMapId": "nomad",
+              "sampleMatchCount": 32,
+              "observedCount": 254,
+              "isMultiSeedCalibrated": true,
+              "measurementNoteZh": "4v4 标准游牧 32 局（254 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
+              "directions": [],
+              "quantiles": {
+                "p10": 19.24,
+                "p50": 43.97,
+                "p90": 96.98,
+                "min": 10.77,
+                "max": 142.39
+              },
+              "manifestSummary": {
+                "build": 188329,
+                "leaderboardSources": [
+                  "rm_team"
+                ],
+                "ratingBands": [
+                  "any"
+                ],
+                "analyzedAt": "2026-12-08",
+                "revealMapModes": [
+                  "normal"
+                ],
+                "noteZh": "标准游牧 4v4 32 局 DE 188329 官方排位录像实测（实测网格 231×231 格）。"
+              }
+            },
+            "detourRatio": {
+              "p10": 1.043,
+              "p50": 1.084,
+              "p90": 1.21,
+              "min": 1.0,
+              "max": 2.183
+            },
+            "walkableCompanion": {
+              "range": {
+                "min": 22.81,
+                "typical": 48.35,
+                "max": 107.61
+              },
+              "quantiles": {
+                "p10": 22.81,
+                "p50": 48.35,
+                "p90": 107.61,
+                "min": 11.66,
+                "max": 170.26
+              },
+              "detourRatio": {
+                "p10": 1.043,
+                "p50": 1.084,
+                "p90": 1.21,
+                "min": 1.0,
+                "max": 2.183
+              },
+              "algorithm": "weighted_8dir_no_squeeze",
+              "provenance": {
+                "kind": "seed_measured",
+                "version": "DE Update 188329",
+                "sourceRef": "nomad:4v4:solo_to_nearest_ally_tc_drop:walkable",
+                "unit": "tiles",
+                "conditions": "标准游牧 4v4 Large 32 局官方排位录像实测",
+                "summary": "8 邻接加权（禁斜穿双障碍夹角）陆地可通行路径实测，中位 48.35 格（P10–P90：22.81–107.61 格）。"
+              }
+            },
+            "provenance": {
+              "kind": "seed_measured",
+              "version": "DE Update 188329",
+              "sourceRef": "nomad:4v4:solo_to_nearest_ally_tc_drop",
+              "unit": "tiles",
+              "conditions": "标准游牧 4v4 Large 32 局官方排位录像实测",
+              "summary": "基于 32 局 DE 188329 官方排位录像实测落城 TC 边缘直线下界与可通行路径。"
+            }
+          }
+        }
+      ],
+      "elevationProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 254,
+        "isMultiSeedCalibrated": true,
+        "base15TileSlopeRatio": {
+          "p10": 0.0,
+          "p50": 0.07,
+          "p90": 0.181,
+          "min": 0.0,
+          "max": 0.366
+        },
+        "mainGoldElevationContrast": {
+          "higherCount": 5,
+          "flatCount": 179,
+          "lowerCount": 70,
+          "totalSpawns": 254,
+          "higherRatio": 0.02,
+          "flatRatio": 0.705,
+          "lowerRatio": 0.276
+        },
+        "tcLocalMaxDeficitTiles": {
+          "p10": 0.0,
+          "p50": 2.0,
+          "p90": 2.0,
+          "min": 0.0,
+          "max": 3.0
+        },
+        "midfieldMaxElevationRange": {
+          "p10": 2.0,
+          "p50": 3.0,
+          "p90": 3.0,
+          "min": 2.0,
+          "max": 3.0
+        },
+        "roleBreakdown": {
+          "solo": {
+            "sampleMatchCount": 32,
+            "observedCount": 254,
+            "base15TileSlopeRatio": {
+              "p10": 0.0,
+              "p50": 0.07,
+              "p90": 0.181,
+              "min": 0.0,
+              "max": 0.366
+            },
+            "mainGoldElevationContrast": {
+              "higherCount": 5,
+              "flatCount": 179,
+              "lowerCount": 70,
+              "totalSpawns": 254,
+              "higherRatio": 0.02,
+              "flatRatio": 0.705,
+              "lowerRatio": 0.276
+            },
+            "tcLocalMaxDeficitTiles": {
+              "p10": 0.0,
+              "p50": 2.0,
+              "p90": 2.0,
+              "min": 0.0,
+              "max": 3.0
+            }
+          }
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:4v4:elevationProfile",
+          "unit": "tiles",
+          "conditions": "标准游牧 4v4 Large 32 局官方排位录像实测",
+          "summary": "基于 32 局官方排位录像统计落城 TC 周边 15 格不可建坡地占比、最近金矿高差与全岛地形高程起伏。"
+        }
+      },
+      "nomadProfile": {
+        "sampleMatchCount": 32,
+        "observedCount": 254,
+        "isMultiSeedCalibrated": true,
+        "actualGridDimensionTiles": 231,
+        "actionWindowSec": 360,
+        "earlyDropoutCutoffSec": 300,
+        "excludedEarlyDropoutSpawns": 2,
+        "excludedNonThreeVilSpawns": 0,
+        "villagerSpreadTiles": {
+          "minEdge": {
+            "p10": 84.01,
+            "p50": 84.1,
+            "p90": 84.59,
+            "min": 84.0,
+            "max": 86.88
+          },
+          "midEdge": {
+            "p10": 84.1,
+            "p50": 84.59,
+            "p90": 86.83,
+            "min": 84.0,
+            "max": 102.83
+          },
+          "maxEdge": {
+            "p10": 113.28,
+            "p50": 121.24,
+            "p90": 134.37,
+            "min": 103.75,
+            "max": 169.43
+          },
+          "centroidDistance": {
+            "p10": 37.55,
+            "p50": 61.75,
+            "p90": 68.43,
+            "min": 0.67,
+            "max": 84.76
+          },
+          "walkToTcMean": {
+            "p10": 56.8,
+            "p50": 65.65,
+            "p90": 85.56,
+            "min": 53.53,
+            "max": 140.79
+          },
+          "walkToTcMax": {
+            "p10": 85.77,
+            "p50": 103.87,
+            "p90": 147.58,
+            "min": 70.47,
+            "max": 185.5
+          }
+        },
+        "mainIslandLandRatio": {
+          "p10": 1.0,
+          "p50": 1.0,
+          "p90": 1.0,
+          "min": 0.999,
+          "max": 1.0
+        },
+        "offIslandVillagerSpawnRatio": {
+          "count": 0,
+          "total": 768,
+          "ratio": 0.0
+        },
+        "tcDropFoundationSec": {
+          "p10": 8.93,
+          "p50": 29.74,
+          "p90": 96.22,
+          "min": 2.73,
+          "max": 294.41
+        },
+        "tcFirstVillagerQueueSec": {
+          "p10": 153.71,
+          "p50": 173.8,
+          "p90": 226.66,
+          "min": 144.74,
+          "max": 317.8
+        },
+        "tcAbandonRebuildRatio": {
+          "count": 5,
+          "total": 254,
+          "ratio": 0.02
+        },
+        "tcToCoastlineTiles": {
+          "p10": 6.4,
+          "p50": 17.16,
+          "p90": 43.78,
+          "min": 0.0,
+          "max": 76.11
+        },
+        "coastlineBandRatios": {
+          "coastalLe8": {
+            "count": 39,
+            "total": 254,
+            "ratio": 0.154
+          },
+          "nearCoast8To15": {
+            "count": 65,
+            "total": 254,
+            "ratio": 0.256
+          },
+          "inlandGt15": {
+            "count": 150,
+            "total": 254,
+            "ratio": 0.591
+          }
+        },
+        "dockToDeepFishWaterTiles": {
+          "nearest1": {
+            "p10": 2.0,
+            "p50": 3.21,
+            "p90": 7.1,
+            "min": 1.0,
+            "max": 14.41
+          },
+          "nearest2": {
+            "p10": 4.1,
+            "p50": 6.91,
+            "p90": 10.22,
+            "min": 2.41,
+            "max": 25.83
+          },
+          "nearest3": {
+            "p10": 7.24,
+            "p50": 9.41,
+            "p90": 13.52,
+            "min": 5.83,
+            "max": 36.35
+          }
+        },
+        "nearestEnemyTcTiles": {
+          "p10": 20.74,
+          "p50": 48.08,
+          "p90": 88.49,
+          "min": 10.0,
+          "max": 143.28
+        },
+        "nearestEnemyTcWalkableTiles": {
+          "p10": 22.97,
+          "p50": 52.97,
+          "p90": 95.46,
+          "min": 10.0,
+          "max": 152.63
+        },
+        "closeDropRates": {
+          "under18PlayerRatio": {
+            "count": 19,
+            "total": 254,
+            "ratio": 0.075
+          },
+          "under18MatchRatio": {
+            "count": 7,
+            "total": 32,
+            "ratio": 0.219
+          },
+          "under25PlayerRatio": {
+            "count": 37,
+            "total": 254,
+            "ratio": 0.146
+          },
+          "under25MatchRatio": {
+            "count": 15,
+            "total": 32,
+            "ratio": 0.469
+          }
+        },
+        "seaAreaRatio": {
+          "p10": 0.335,
+          "p50": 0.37,
+          "p90": 0.398,
+          "min": 0.328,
+          "max": 0.405
+        },
+        "coastlineTileCount": {
+          "p10": 867.1,
+          "p50": 1143.5,
+          "p90": 1310.9,
+          "min": 821.0,
+          "max": 1369.0
+        },
+        "fisheryPerPlayer": {
+          "deepFishPerPlayer": {
+            "p10": 19.29,
+            "p50": 21.25,
+            "p90": 22.61,
+            "min": 18.0,
+            "max": 23.38
+          },
+          "shoreFishPerPlayer": {
+            "p10": 6.88,
+            "p50": 8.06,
+            "p90": 8.74,
+            "min": 6.38,
+            "max": 9.25
+          },
+          "usableLandTilesPerPlayer": {
+            "p10": 3365.06,
+            "p50": 3557.69,
+            "p90": 3791.96,
+            "min": 3329.5,
+            "max": 3844.0
+          },
+          "coastlineToDeepFishTiles": {
+            "p10": 4.41,
+            "p50": 6.24,
+            "p90": 18.14,
+            "min": 2.0,
+            "max": 43.53
+          }
+        },
+        "islandResourcesPerPlayer": {
+          "goldTilesPerPlayer": {
+            "p10": 18.75,
+            "p50": 20.62,
+            "p90": 21.75,
+            "min": 17.25,
+            "max": 24.0
+          },
+          "stoneTilesPerPlayer": {
+            "p10": 17.25,
+            "p50": 18.75,
+            "p90": 21.0,
+            "min": 14.25,
+            "max": 22.5
+          },
+          "relicCount": {
+            "p10": 8.0,
+            "p50": 9.0,
+            "p90": 9.0,
+            "min": 7.0,
+            "max": 9.0
+          },
+          "livestockPerPlayer": {
+            "p10": 1.0,
+            "p50": 5.94,
+            "p90": 6.74,
+            "min": 0.88,
+            "max": 6.88
+          },
+          "boarPerPlayer": {
+            "p10": 3.62,
+            "p50": 3.88,
+            "p90": 4.24,
+            "min": 3.38,
+            "max": 4.38
+          },
+          "deerPerPlayer": {
+            "p10": 14.14,
+            "p50": 16.5,
+            "p90": 17.62,
+            "min": 13.88,
+            "max": 18.38
+          },
+          "berriesPerPlayer": {
+            "p10": 12.56,
+            "p50": 15.31,
+            "p90": 20.91,
+            "min": 10.0,
+            "max": 21.88
+          },
+          "chickenPerPlayer": {
+            "p10": 7.54,
+            "p50": 9.38,
+            "p90": 14.73,
+            "min": 6.0,
+            "max": 15.88
+          }
+        },
+        "tc15TileReachable": {
+          "goldPresenceRatio": {
+            "count": 159,
+            "total": 254,
+            "ratio": 0.626
+          },
+          "stonePresenceRatio": {
+            "count": 155,
+            "total": 254,
+            "ratio": 0.61
+          },
+          "woodlinePresenceRatio": {
+            "count": 254,
+            "total": 254,
+            "ratio": 1.0
+          },
+          "shoreFishPresenceRatio": {
+            "count": 40,
+            "total": 254,
+            "ratio": 0.157
+          },
+          "nearestGoldTiles": {
+            "p10": 0.0,
+            "p50": 6.32,
+            "p90": 11.18,
+            "min": 0.0,
+            "max": 12.04
+          },
+          "nearestStoneTiles": {
+            "p10": 1.0,
+            "p50": 7.0,
+            "p90": 10.71,
+            "min": 0.0,
+            "max": 12.04
+          },
+          "nearestWoodlineTiles": {
+            "p10": 0.0,
+            "p50": 0.0,
+            "p90": 1.0,
+            "min": 0.0,
+            "max": 10.2
+          },
+          "nearestShoreFishTiles": {
+            "p10": 4.03,
+            "p50": 9.22,
+            "p90": 11.02,
+            "min": 2.0,
+            "max": 12.04
+          }
+        },
+        "civBonusCaveatZh": "排位自然样本包含各文明初始资源与建造速度差异（如西班牙造速、波斯/马里初始资源等），落城与首训时刻反映真实排位自然分布。",
+        "firstDockBuildRatio": {
+          "count": 206,
+          "total": 254,
+          "ratio": 0.811
+        },
+        "firstDockBuildSec": {
+          "p10": 37.91,
+          "p50": 81.26,
+          "p90": 225.52,
+          "min": 12.12,
+          "max": 344.88
+        },
+        "nearestAllyTcTiles": {
+          "p10": 19.24,
+          "p50": 43.97,
+          "p90": 96.98,
+          "min": 10.77,
+          "max": 142.39
+        },
+        "nearestAllyTcWalkableTiles": {
+          "p10": 22.81,
+          "p50": 48.35,
+          "p90": 107.61,
+          "min": 11.66,
+          "max": 170.26
+        },
+        "provenance": {
+          "kind": "seed_measured",
+          "version": "DE Update 188329",
+          "sourceRef": "nomad:4v4:nomadProfile",
+          "unit": "mixed",
+          "conditions": "标准游牧 4v4 Large（实测网格 231×231 格）32 局官方排位录像",
+          "summary": "基于 32 局 DE 188329 官方排位录像实测 3 散民几何、双锚点 TC 落城、外环海域渔场、15 格可及资源与全岛离散资源密度。"
+        }
+      }
     }
   ]
 }

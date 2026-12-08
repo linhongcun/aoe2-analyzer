@@ -1,12 +1,11 @@
 /** 沙盘 A/B 实验 URL 编解码（mode=ab&v=1 + 18 个增量 b_* + 未来扩展键无损透传，issue 1953）。 */
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
-import { getMapPhysicalModel } from '../../../data/mapModels';
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
 import {
   cloneHarassmentEvents, decodeHarassmentAbOverride, decodeHarassmentParam, encodeHarassmentParam, extractMapGoldRelocateDefaults,
 } from '../../../domain/buildHarassment';
-import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { getSandboxMapPhysicalModel, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
 import { sharePageUrl } from '../../../domain/sharePage';
 import { appendExtraParams, hashRouteUrl, parseIntInRange, partitionExtraParams, pushUnique, setIfNotDefault } from '../../../shared/utils/queryCodec';
@@ -143,7 +142,7 @@ function decodePresetFromSp(sp: URLSearchParams, fallbackBoId: string, notices: 
   }
 
   const house = has('house') ? get('house') !== '0' : (base?.house ?? true);
-  const supportsThirdGold = extractMapGoldRelocateDefaults(mapId ? getMapPhysicalModel(mapId) : null, tier)?.thirdGoldToTcTiles != null;
+  const supportsThirdGold = extractMapGoldRelocateDefaults(getSandboxMapPhysicalModel(mapId), tier)?.thirdGoldToTcTiles != null;
   let harassmentEvents: HarassmentEvent[] = cloneHarassmentEvents(base?.harassmentEvents);
   if (has('ev')) {
     const dec = prefix === 'b_' ? decodeHarassmentAbOverride(get('ev'), base?.harassmentEvents ?? [], { supportsThirdGold }) : decodeHarassmentParam(get('ev'), { supportsThirdGold });

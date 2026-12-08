@@ -690,6 +690,7 @@ class TestNomadActionsAndProfile(unittest.TestCase):
         rep = build_frozen_report("nomad", "1v1", [("9001", feat)], [], {}, 1, ["rm_1v1"], ["any"], 360)
         nprof = rep["mapSpecific"]["nomadProfile"]
         self.assertEqual(nprof["actualGridDimensionTiles"], 126)
+        self.assertEqual(nprof["firstDockBuildRatio"], {"count": 1, "total": 2, "ratio": 0.5})
         self.assertIsNotNone(nprof["fisheryPerPlayer"]["coastlineToDeepFishTiles"])
         self.assertIsNotNone(nprof["islandResourcesPerPlayer"]["livestockPerPlayer"])
 
@@ -773,6 +774,99 @@ class TestStatsGuardsAndRepoHygiene(unittest.TestCase):
         tracked = subprocess.check_output(["git", "ls-files"], cwd=REPO_ROOT, text=True).splitlines()
         forbidden = [f for f in tracked if f.endswith((".aoe2record", ".rms", ".rms2", ".zip"))]
         self.assertEqual(forbidden, [], f"Forbidden tracked binary/rms files: {forbidden}")
+
+    def test_assemble_nomad_projection_parity_and_guards(self) -> None:
+        from map_replay.assemble_nomad import assert_public_text, build_nomad_model, project_quantiles
+
+        projected = project_quantiles({"p10": 10.0, "p50": 20.0, "p90": 30.0, "min": 5.0, "max": 40.0, "mean": 21.5}, "test")
+        self.assertNotIn("mean", projected)
+        self.assertEqual(projected["p50"], 20.0)
+        with self.assertRaises(ValueError):
+            assert_public_text("见 data/game/mapModels.json", "bad")
+        with self.assertRaises(ValueError):
+            assert_public_text("详见 sha256 哈希", "bad")
+
+        q_st = {"p10": 15.0, "p50": 30.0, "p90": 60.0, "min": 8.0, "max": 80.0, "mean": 33.0}
+        q_wk = {"p10": 16.0, "p50": 32.0, "p90": 64.0, "min": 8.0, "max": 90.0, "mean": 35.0}
+        q_dt = {"p10": 1.01, "p50": 1.07, "p90": 1.15, "min": 1.0, "max": 1.3, "mean": 1.08}
+        q_any = {"p10": 10.0, "p50": 20.0, "p90": 30.0, "min": 5.0, "max": 40.0}
+        q_unit = {"p10": 0.2, "p50": 0.35, "p90": 0.45, "min": 0.1, "max": 0.5}
+        ratio_half = {"count": 30, "total": 60, "ratio": 0.5}
+        fake_report = {
+            "generatedAt": "2026-12-08",
+            "sampleMatchCount": 30,
+            "isMultiSeedCalibrated": True,
+            "leaderboardSources": ["rm_1v1"],
+            "ratingBandsQueried": ["any"],
+            "revealMapBreakdown": {"normalMatchCount": 30, "exploredMatchCount": 0},
+            "commonMetrics": {
+                "spatialRoutes": {
+                    "solo_to_nearest_enemy_tc_drop": {
+                        "fromRole": "solo",
+                        "toRole": "solo",
+                        "relationKind": "direct_enemy",
+                        "endpointKind": "tc_drop",
+                        "sampleMatchCount": 30,
+                        "observedCount": 60,
+                        "straight": q_st,
+                        "walkable": q_wk,
+                        "detourRatio": q_dt,
+                    }
+                },
+                "elevationProfile": {
+                    "sampleMatchCount": 30,
+                    "observedCount": 60,
+                    "isMultiSeedCalibrated": True,
+                    "base15TileSlopeRatio": q_unit,
+                    "mainGoldElevationContrast": {"higherCount": 10, "flatCount": 40, "lowerCount": 10, "totalSpawns": 60, "higherRatio": 0.167, "flatRatio": 0.667, "lowerRatio": 0.167},
+                    "tcLocalMaxDeficitTiles": q_any,
+                    "midfieldMaxElevationRange": q_any,
+                },
+            },
+            "mapSpecific": {
+                "nomadProfile": {
+                    "sampleMatchCount": 30,
+                    "observedCount": 60,
+                    "isMultiSeedCalibrated": True,
+                    "actualGridDimensionTiles": 126,
+                    "actionWindowSec": 360,
+                    "earlyDropoutCutoffSec": 300,
+                    "excludedEarlyDropoutSpawns": 0,
+                    "excludedNonThreeVilSpawns": 0,
+                    "villagerSpreadTiles": {"minEdge": q_any, "midEdge": q_any, "maxEdge": q_any, "centroidDistance": q_any, "walkToTcMean": q_any, "walkToTcMax": q_any},
+                    "mainIslandLandRatio": q_unit,
+                    "offIslandVillagerSpawnRatio": {"count": 0, "total": 180, "ratio": 0.0},
+                    "tcDropFoundationSec": q_any,
+                    "tcFirstVillagerQueueSec": q_any,
+                    "tcAbandonRebuildRatio": ratio_half,
+                    "tcToCoastlineTiles": q_any,
+                    "coastlineBandRatios": {"coastalLe8": {"count": 20, "total": 60, "ratio": 0.333}, "nearCoast8To15": {"count": 20, "total": 60, "ratio": 0.333}, "inlandGt15": {"count": 20, "total": 60, "ratio": 0.333}},
+                    "firstDockBuildSec": q_any,
+                    "firstDockBuildRatio": ratio_half,
+                    "dockToDeepFishWaterTiles": {"nearest1": q_any},
+                    "nearestEnemyTcTiles": {k: q_st[k] for k in ("p10", "p50", "p90", "min", "max")},
+                    "nearestEnemyTcWalkableTiles": {k: q_wk[k] for k in ("p10", "p50", "p90", "min", "max")},
+                    "nearestAllyTcTiles": None,
+                    "closeDropRates": {"under18PlayerRatio": ratio_half, "under18MatchRatio": ratio_half, "under25PlayerRatio": ratio_half, "under25MatchRatio": ratio_half},
+                    "seaAreaRatio": q_unit,
+                    "coastlineTileCount": q_any,
+                    "fisheryPerPlayer": {"deepFishPerPlayer": q_any, "shoreFishPerPlayer": q_any, "usableLandTilesPerPlayer": q_any, "coastlineToDeepFishTiles": q_any},
+                    "islandResourcesPerPlayer": {"goldTilesPerPlayer": q_any, "stoneTilesPerPlayer": q_any, "relicCount": q_any, "livestockPerPlayer": q_any, "boarPerPlayer": q_any, "deerPerPlayer": q_any, "berriesPerPlayer": q_any},
+                    "tc15TileReachable": {"goldPresenceRatio": ratio_half, "stonePresenceRatio": ratio_half, "woodlinePresenceRatio": ratio_half, "shoreFishPresenceRatio": ratio_half},
+                    "civBonusCaveatZh": "排位样本含文明差异。",
+                }
+            },
+        }
+        fake_manifest = {"sampleMatchCount": 30, "ratingBands": ["any"], "entries": [{}] * 30}
+        built = build_nomad_model("1v1", fake_report, fake_manifest)
+        self.assertEqual(built["zones"]["center"]["relicCount"], 5)
+        self.assertNotIn("mean", built["spatialRoutes"][0]["metric"]["samples"]["quantiles"])
+        self.assertNotIn("nearestAllyTcTiles", built["nomadProfile"])
+
+        # Reject < 30 matches
+        low_report = {**fake_report, "sampleMatchCount": 29, "isMultiSeedCalibrated": False}
+        with self.assertRaises(ValueError):
+            build_nomad_model("1v1", low_report, {"sampleMatchCount": 29, "entries": [{}] * 29})
 
 
 if __name__ == "__main__":

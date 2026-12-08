@@ -335,6 +335,8 @@ def _aggregate_arena(records: Sequence[tuple[str, dict[str, Any]]]) -> dict[str,
         "wallLeakSkippedSpawns": wall_leaks,
         **{k: v for k, v in summarize_spawns(all_spawns).items() if v is not None},
     }
+    if flags["dockBuild"]:
+        out["firstDockBuildRatio"] = compute_ratio(sum(1 for f in flags["dockBuild"] if f), len(flags["dockBuild"]))
     for k, vals in (
         ("outsideThirdGoldToWallExt", [s["outsideThirdGoldToWallExt"] for s in all_spawns if s["outsideThirdGoldToWallExt"] is not None]),
         ("outsideThirdGoldToOwnGate", [s["outsideThirdGoldToOwnGate"] for s in all_spawns if s["outsideThirdGoldToOwnGate"] is not None]),
@@ -476,6 +478,8 @@ def _aggregate_black_forest(records: Sequence[tuple[str, dict[str, Any]]], revea
         "corridorWolfCount": compute_quantiles(wolves, 2, False),
         "revealMapBreakdown": reveal_breakdown,
     }
+    if flags["dockBuild"]:
+        out["firstDockBuildRatio"] = compute_ratio(sum(1 for f in flags["dockBuild"] if f), len(flags["dockBuild"]))
     for k, vals in (
         ("sideChokeWidthTiles", side_w),
         ("thinForestWallTiles", thin_walls),
@@ -508,7 +512,7 @@ def _aggregate_nomad(records: Sequence[tuple[str, dict[str, Any]]], match_size: 
     }
     flags: dict[str, list[bool]] = {
         k: []
-        for k in ("abandon", "pU18", "pU25", "mU18", "mU25", "r15G", "r15S", "r15W", "r15F")
+        for k in ("abandon", "dockBuild", "pU18", "pU25", "mU18", "mU25", "r15G", "r15S", "r15W", "r15F")
     }
 
     for mid, feat in records:
@@ -557,6 +561,7 @@ def _aggregate_nomad(records: Sequence[tuple[str, dict[str, Any]]], match_size: 
         lists["r15WoodD"].extend(nm["r15WoodD"])
         lists["r15SfishD"].extend(nm["r15SfishD"])
         flags["abandon"].extend(nm["abandonFlags"])
+        flags["dockBuild"].extend(nm.get("dockFlags", []))
         flags["pU18"].extend(nm["playerU18Flags"])
         flags["pU25"].extend(nm["playerU25Flags"])
         if nm["playerU18Flags"]:
@@ -658,6 +663,8 @@ def _aggregate_nomad(records: Sequence[tuple[str, dict[str, Any]]], match_size: 
         },
         "civBonusCaveatZh": "排位自然样本包含各文明初始资源与建造速度差异（如西班牙造速、波斯/马里初始资源等），落城与首训时刻反映真实排位自然分布。",
     }
+    if flags["dockBuild"]:
+        out["firstDockBuildRatio"] = compute_ratio(sum(1 for f in flags["dockBuild"] if f), len(flags["dockBuild"]))
     for k, vals in (
         ("firstDockBuildSec", lists["dockSec"]),
         ("nearestAllyTcTiles", lists["allySt"]),

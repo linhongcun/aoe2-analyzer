@@ -1,5 +1,5 @@
 /** 双方案 7 组指标对照引擎：统一 B − A 中文方向，第 7 组分民跨口径绝不硬减。 */
-import { getMapPhysicalModel } from '../../../data/mapModels';
+import { getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
 import type { BuildMineDepletionReport, MineResourceEvaluation } from '../../../domain/buildMineDepletion';
 import type { Res, Stock } from '../../../domain/buildSim';
 import type { PopSnapshot } from '../../../domain/customBuildPlanner';
@@ -211,7 +211,7 @@ export function compareBuilds(slotA: CompareSlotSnapshot, slotB: CompareSlotSnap
     tone: d.tone,
   });
 
-  const isOpenMapId = (mapId: string | null) => Boolean(mapId && getMapPhysicalModel(mapId)?.topology.enclosedKind === 'open');
+  const isOpenMapId = (mapId: string | null) => Boolean(mapId && getSandboxMapPhysicalModel(mapId)?.topology.enclosedKind === 'open');
   const openA = isOpenMapId(slotA.conditions.mapId);
   const openB = isOpenMapId(slotB.conditions.mapId);
   const closedA = Boolean(slotA.conditions.mapId && !openA);

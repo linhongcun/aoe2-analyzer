@@ -9,6 +9,7 @@ import { formatMapInt, getQuantileTierLabels } from '../../../domain/mapMetricFo
 import type { DistanceMeasurementBasis, DistanceMetric, MapPhysicalModel, MapPlayerRole } from '../../../domain/mapModelTypes';
 import { EvidenceDisclosure, ProvenanceTable } from '../../../shared/ui/EvidenceDisclosure';
 import { Icon } from '../../../shared/ui/Icon';
+import { buildNomadProvenanceBasisRows, buildNomadProvenanceSummaryCards } from '../mapNomadProvenanceRows';
 import { buildProvenanceBasisRows, buildProvenanceSummaryCards } from '../mapProvenanceRows';
 import { formatNumber, getDistanceBasisMeta, getProvenanceBadgeMeta } from '../mapWorkbenchFormat';
 import { MapProvenanceBasisTable, type ProvenanceSourceRowItem } from './MapProvenanceBasisTable';
@@ -169,9 +170,11 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
 
   const effRole: MapPlayerRole = role ?? model.teamLayout.defaultRole;
   const isTeam = model.matchSize !== '1v1';
+  const isNomad = Boolean(model.nomadProfile);
+  const hasWallEnclosure = Boolean(model.enclosureProfile) || model.startingAssets.initialPresetWall || model.topology.wallThicknessTiles > 0;
   const tierLabels = getQuantileTierLabels(calibration.state);
-  const summaryCards = buildProvenanceSummaryCards(model, calibration);
-  const basisRows = buildProvenanceBasisRows(model, effRole, calibration);
+  const summaryCards = isNomad ? buildNomadProvenanceSummaryCards(model, calibration) : buildProvenanceSummaryCards(model, calibration);
+  const basisRows = isNomad ? buildNomadProvenanceBasisRows(model, calibration) : buildProvenanceBasisRows(model, effRole, calibration);
   const [datB, rmsB, measB] = (['dat_fixed', 'rms_script_bound', calibration.state === 'calibrated' ? 'seed_measured' : 'modeled_estimate'] as const).map(getProvenanceBadgeMeta);
 
   const summaryHeading =
@@ -181,37 +184,84 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
         ? `小样本实测统计摘要、距离口径与录像溯源（${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} · 未满 30 局门槛）`
         : `物理模型来源与脚本约束口径说明（0 局实测 · 仅 ${calibration.scriptFile}）`;
 
-  const sourceRows: readonly ProvenanceSourceRowItem[] = [
-    { key: 'dat', item: '矿块毛储量、动物单体食物与建筑占地', badgeTone: datB!.tone, badgeLabel: datB!.label, desc: `固定版本 DE ${calibration.dataBuild}（empires2_x2_p1.dat），经站内同源引擎实时推导。` },
-    {
-      key: 'rms',
-      item: <><Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、<Nw>{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</Nw>墙半径、三分区矿块数与 <Nw>{model.zones.center.relicCount}</Nw> 圣物约束</>,
-      badgeTone: rmsB!.tone,
-      badgeLabel: rmsB!.label,
-      desc: `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成约束；自然食物毛量未扣腐败。`,
-    },
-    {
-      key: 'measured',
-      item: '跨场可通行路径、基地资源采集距、主金三分档、墙距与高程实测',
-      badgeTone: measB!.tone,
-      badgeLabel: measB!.label,
-      desc:
-        calibration.state === 'calibrated'
-          ? `取自 ${formatMapInt(calibration.sampleMatchCount)} 局同版 DE ${calibration.dataBuild} 官方排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路与 R-7 分位统计。`
-          : `当前规模为 ${formatMapInt(calibration.sampleMatchCount)} 局实测，按实测极值/中位或脚本区间诚实呈现，不虚标全量分位。`,
-    },
-    {
-      key: 'boundary',
-      item: '未建模实战变量与纯物理边界',
-      badgeTone: 'neutral',
-      badgeLabel: '边界声明',
-      desc: '本页严格呈现纯物理几何与资源实测，不含文明加成、移速行军秒数、射程压制判定、村民堵路微操与背林切树唯一厚度。',
-    },
-  ];
+  const nomadGridDim = model.nomadProfile?.actualGridDimensionTiles ?? Math.floor(model.topology.widthTiles * 1.05);
+  const sourceRows: readonly ProvenanceSourceRowItem[] = isNomad
+    ? [
+        {
+          key: 'dat',
+          item: '矿块毛储量、渔场单处食物量与 TC / 船坞占地',
+          badgeTone: datB!.tone,
+          badgeLabel: datB!.label,
+          desc: `固定版本 DE ${calibration.dataBuild}（empires2_x2_p1.dat）：金矿 800 金、石矿 350 石、深海鱼 200–350 食（常规鱼 225 / 鲈鱼 200 / 马林与海豚 350）、岸鱼含箱龟 200 食，TC 4×4 格、船坞 3×3 格。`,
+        },
+        {
+          key: 'rms',
+          item: (
+            <>
+              名义 <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>（<Nw>×1.05</Nw> 实测{' '}
+              <Nw>{`${nomadGridDim} × ${nomadGridDim} 格`}</Nw>）、0-TC 散民与 <Nw>{model.zones.center.relicCount}</Nw> 圣物脚本约束
+            </>
+          ),
+          badgeTone: rmsB!.tone,
+          badgeLabel: rmsB!.label,
+          desc: `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc（环海陆岛、无预置石墙与城门、RELIC_TYPE_UNRESTRICTED）；全岛实刷圣物见下方分位。`,
+        },
+        {
+          key: 'measured',
+          item: '3 散民跨度、双锚点 TC 落城、敌我步距、外环渔场与 15 格可及资源实测',
+          badgeTone: measB!.tone,
+          badgeLabel: measB!.label,
+          desc: `取自 ${formatMapInt(calibration.sampleMatchCount)} 局同版 DE ${calibration.dataBuild} 官方排位录像（共 ${formatMapInt(model.nomadProfile?.observedCount ?? calibration.sampleMatchCount)} 个有效落城样本），经 8 邻接无穿角寻路、前 ${formatMapInt(model.nomadProfile?.actionWindowSec ?? 360)} 秒动作流与 R-7 分位统计。`,
+        },
+        {
+          key: 'boundary',
+          item: '未建模实战变量与 0-TC 纯物理边界',
+          badgeTone: 'neutral',
+          badgeLabel: '边界声明',
+          desc: `${model.nomadProfile?.civBonusCaveatZh ?? ''} 本页专注客观空间几何与海陆资源密度，不含抢海攻略、落城选址推荐、水战推演或文明控件；0-TC 游牧不纳入标准 TC 沙盘。`,
+        },
+      ]
+    : [
+        { key: 'dat', item: '矿块毛储量、动物单体食物与建筑占地', badgeTone: datB!.tone, badgeLabel: datB!.label, desc: `固定版本 DE ${calibration.dataBuild}（empires2_x2_p1.dat），经站内同源引擎实时推导。` },
+        {
+          key: 'rms',
+          item: hasWallEnclosure ? (
+            <>
+              <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、<Nw>{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</Nw>墙半径、三分区矿块数与 <Nw>{model.zones.center.relicCount}</Nw> 圣物约束
+            </>
+          ) : (
+            <>
+              <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、地形生成规则与 <Nw>{model.zones.center.relicCount}</Nw> 圣物约束
+            </>
+          ),
+          badgeTone: rmsB!.tone,
+          badgeLabel: rmsB!.label,
+          desc: `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成约束；自然食物毛量未扣腐败。`,
+        },
+        {
+          key: 'measured',
+          item: '跨场可通行路径、基地资源采集距、主金三分档、地形与高程实测',
+          badgeTone: measB!.tone,
+          badgeLabel: measB!.label,
+          desc:
+            calibration.state === 'calibrated'
+              ? `取自 ${formatMapInt(calibration.sampleMatchCount)} 局同版 DE ${calibration.dataBuild} 官方排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路与 R-7 分位统计。`
+              : `当前规模为 ${formatMapInt(calibration.sampleMatchCount)} 局实测，按实测极值/中位或脚本区间诚实呈现，不虚标全量分位。`,
+        },
+        {
+          key: 'boundary',
+          item: '未建模实战变量与纯物理边界',
+          badgeTone: 'neutral',
+          badgeLabel: '边界声明',
+          desc: '本页严格呈现纯物理几何与资源实测，不含文明加成、移速行军秒数、射程压制判定、村民堵路微操与背林切树唯一厚度。',
+        },
+      ];
 
-  const basisTitle = isTeam
-    ? `距离口径对照（${model.matchSize} ${effRole === 'pocket' ? '内家' : '边家'} · ${tierLabels.minShort} / ${tierLabels.typicalShort} / ${tierLabels.maxShort} 与 min–max）`
-    : `距离口径对照（${tierLabels.minShort} / ${tierLabels.typicalShort} / ${tierLabels.maxShort} 与 min–max）`;
+  const basisTitle = isNomad
+    ? `游牧实测口径对照（${model.matchSize} · ${tierLabels.minShort} / ${tierLabels.typicalShort} / ${tierLabels.maxShort} 与 min–max）`
+    : isTeam
+      ? `距离口径对照（${model.matchSize} ${effRole === 'pocket' ? '内家' : '边家'} · ${tierLabels.minShort} / ${tierLabels.typicalShort} / ${tierLabels.maxShort} 与 min–max）`
+      : `距离口径对照（${tierLabels.minShort} / ${tierLabels.typicalShort} / ${tierLabels.maxShort} 与 min–max）`;
   const tierHeader = `${tierLabels.minShort} / ${tierLabels.typicalShort} / ${tierLabels.maxShort}`;
 
   return (
