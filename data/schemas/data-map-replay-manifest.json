@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-map-replay-manifest.json",
+  "title": "AoE2 DE per-map replay provenance manifest",
+  "type": "object",
+  "$defs": {
+    "publicText": {
+      "allOf": [{ "$ref": "common.defs.json#/$defs/sourceText" }, { "$ref": "common.defs.json#/$defs/nonEmptyString" }]
+    },
+    "leaderboardKind": {
+      "type": "string",
+      "enum": ["rm_1v1", "rm_team", "unranked"]
+    },
+    "revealMapKind": {
+      "type": "string",
+      "enum": ["normal", "explored"]
+    },
+    "manifestEntrySummaryMetrics": {
+      "type": "object",
+      "properties": {
+        "primaryRouteWalkableTiles": { "type": "number", "minimum": 0 },
+        "primaryRouteStraightTiles": { "type": "number", "minimum": 0 },
+        "detourRatio": { "type": "number", "minimum": 1 },
+        "chokeCount": { "type": "integer", "minimum": 0 },
+        "mainChokeWidthTiles": { "type": "number", "minimum": 0 },
+        "tcDropSecMedian": { "type": "number", "minimum": 0 },
+        "nearestEnemyTcTiles": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "manifestEntry": {
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "pattern": "^[0-9]+$" },
+        "profileId": { "type": "string", "pattern": "^[0-9]+$" },
+        "guid": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "leaderboard": { "$ref": "#/$defs/leaderboardKind" },
+        "ratingBand": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+        "revealMap": { "$ref": "#/$defs/revealMapKind" },
+        "playedAt": { "type": "string", "format": "iso-date-past" },
+        "build": { "type": "integer", "minimum": 1 },
+        "replaySha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "actualGridDim": { "type": "integer", "minimum": 1 },
+        "summaryMetrics": { "$ref": "#/$defs/manifestEntrySummaryMetrics" }
+      },
+      "required": ["matchId", "profileId", "leaderboard", "ratingBand", "revealMap", "playedAt", "build", "replaySha256", "actualGridDim"],
+      "additionalProperties": false
+    },
+    "manifestSizeSlice": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 0 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "leaderboardSources": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/leaderboardKind" }
+        },
+        "ratingBands": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+        },
+        "revealMapBreakdown": {
+          "type": "object",
+          "properties": {
+            "normalMatchCount": { "type": "integer", "minimum": 0 },
+            "exploredMatchCount": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["normalMatchCount", "exploredMatchCount"],
+          "additionalProperties": false
+        },
+        "noteZh": { "$ref": "#/$defs/publicText" },
+        "entries": {
+          "type": "array",
+          "minItems": 0,
+          "items": { "$ref": "#/$defs/manifestEntry" }
+        }
+      },
+      "required": ["sampleMatchCount", "isMultiSeedCalibrated", "leaderboardSources", "ratingBands", "revealMapBreakdown", "noteZh", "entries"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "mapId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "generatedAt": { "type": "string", "format": "iso-date-past" },
+    "targetBuild": { "type": "integer", "minimum": 1 },
+    "sizes": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "1v1": { "$ref": "#/$defs/manifestSizeSlice" },
+        "2v2": { "$ref": "#/$defs/manifestSizeSlice" },
+        "3v3": { "$ref": "#/$defs/manifestSizeSlice" },
+        "4v4": { "$ref": "#/$defs/manifestSizeSlice" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["schemaVersion", "mapId", "generatedAt", "targetBuild", "sizes"],
+  "additionalProperties": false
+}

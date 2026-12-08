@@ -7,3 +7,6 @@ playwright-report/
 tsconfig.tsbuildinfo
 __pycache__/
 *.dat
+*.aoe2record
+*.rms
+*.rms2

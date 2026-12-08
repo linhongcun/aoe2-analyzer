@@ -5,7 +5,6 @@
 import raw from '../../data/game/mapModels.json';
 import { computeReplayMetricRange, isMapMatchSize, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from '../domain/mapMatchSizeSpecs';
 import type {
-  CountRange,
   DistanceMetric,
   MapBackGoldReference,
   MapGoldPositionReferenceGroup,
@@ -14,50 +13,29 @@ import type {
   MapModelsData,
   MapPhysicalModel,
   MapSpatialRoute,
-  TileRange,
 } from '../domain/mapModelTypes';
+import {
+  assertDistanceMetric,
+  assertMapProfiles,
+  assertMonotonicRange,
+  assertRoleSiteDistances,
+  MAP_MODEL_ERR_PREFIX,
+  MULTI_SEED_MIN_MATCHES,
+  SUM_EPS,
+} from './mapModelProfileValidators';
 
-const SUM_EPS = 1e-9;
-const MULTI_SEED_MIN_MATCHES = 30;
-const ERR_PREFIX = '数据校验失败（地图物理模型）：';
+export { MULTI_SEED_MIN_MATCHES };
+
+const ERR_PREFIX = MAP_MODEL_ERR_PREFIX;
 const HERD_AMOUNT_REFS = new Set(['eco.animals.sheep.food', 'eco.civSupply.gurjaraMill.livestock.cow.food']);
 const EMPTY_SIZES: readonly MapMatchSize[] = Object.freeze([]);
 const EMPTY_MODELS: readonly MapPhysicalModel[] = Object.freeze([]);
-
-function assertMonotonicRange(range: TileRange | CountRange, path: string, positiveMin = false): void {
-  const { min, typical, max } = range;
-  if (!Number.isFinite(min) || !Number.isFinite(typical) || !Number.isFinite(max)) {
-    throw new Error(`${ERR_PREFIX}${path} 含非法数值`);
-  }
-  if ((positiveMin ? min <= 0 : min < 0) || min > typical || typical > max) {
-    throw new Error(`${ERR_PREFIX}${path} 区间须满足 ${positiveMin ? '0 <' : '0 <='} min <= typical <= max`);
-  }
-}
-
-function assertDistanceMetric(metric: DistanceMetric, path: string): void {
-  if (metric.status !== 'known') return;
-  assertMonotonicRange(metric.range, `${path}.range`);
-  const samples = metric.samples;
-  if (!samples) return;
-  for (let i = 0; i < samples.directions.length; i++) {
-    const tiles = samples.directions[i]!.tiles;
-    if (!Number.isFinite(tiles) || tiles <= 0) {
-      throw new Error(`${ERR_PREFIX}${path}.samples.directions[${i}].tiles 须为正有限数`);
-    }
-  }
-  if (samples.sampleMatchCount !== undefined && samples.sampleMatchCount !== samples.matchIds.length) {
-    throw new Error(`${ERR_PREFIX}${path}.samples.sampleMatchCount 须等于 matchIds.length`);
-  }
-  const effectiveMatchCount = samples.sampleMatchCount ?? samples.matchIds.length;
-  if (samples.isMultiSeedCalibrated === true && effectiveMatchCount < MULTI_SEED_MIN_MATCHES) {
-    throw new Error(`${ERR_PREFIX}${path}.samples 未满 ${MULTI_SEED_MIN_MATCHES} 局不可标为多种子校准`);
-  }
-}
+const ALLY_POCKET_ROUTES = new Set(['pocket_to_ally_pocket_wall', 'pocket_to_ally_pocket_gate', 'pocket_to_ally_pocket_tc', 'pocket_to_ally_pocket_choke']);
 
 function assertRankedSizeConsistency(map: MapPhysicalModel, path: string): void {
   const spec = MAP_RANKED_SIZE_SPECS[map.matchSize];
   const tl = map.teamLayout;
-  const rolesMatch = tl.availableRoles.length === spec.availableRoles.length && spec.availableRoles.every((role) => tl.availableRoles.includes(role));
+  const isNomadLayout = (tl.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   if (
     map.playerCount !== spec.playerCount ||
     map.sizePreset !== spec.sizePreset ||
@@ -65,13 +43,26 @@ function assertRankedSizeConsistency(map: MapPhysicalModel, path: string): void 
     map.topology.heightTiles !== spec.heightTiles ||
     tl.teamCount !== spec.teamCount ||
     tl.playersPerTeam !== spec.playersPerTeam ||
-    tl.flanksPerTeam !== spec.flanksPerTeam ||
-    tl.pocketsPerTeam !== spec.pocketsPerTeam ||
-    tl.defaultRole !== spec.defaultRole ||
-    Math.abs(tl.mapScaleSideFactor - spec.mapScaleSideFactor) > SUM_EPS ||
-    !rolesMatch
+    Math.abs(tl.mapScaleSideFactor - spec.mapScaleSideFactor) > SUM_EPS
   ) {
-    throw new Error(`${ERR_PREFIX}${path} 排位规模 ${map.matchSize} 与人数、尺寸或队形角色规格失配`);
+    throw new Error(`${ERR_PREFIX}${path} 排位规模 ${map.matchSize} 与人数、尺寸或缩放因子规格失配`);
+  }
+  if (isNomadLayout) {
+    const nomadRolesOk = tl.availableRoles.length === 1 && tl.availableRoles[0] === 'solo';
+    if (tl.flanksPerTeam !== 0 || tl.pocketsPerTeam !== 0 || tl.defaultRole !== 'solo' || !nomadRolesOk) {
+      throw new Error(`${ERR_PREFIX}${path} scattered_nomad 须使用无固定边内家配置（flanks=0, pockets=0, availableRoles=['solo']）`);
+    }
+    if (map.startingAssets.townCenterCount !== 0) {
+      throw new Error(`${ERR_PREFIX}${path} scattered_nomad 初始 townCenterCount 必须为 0`);
+    }
+  } else {
+    const rolesMatch = tl.availableRoles.length === spec.availableRoles.length && spec.availableRoles.every((role) => tl.availableRoles.includes(role));
+    if (tl.flanksPerTeam !== spec.flanksPerTeam || tl.pocketsPerTeam !== spec.pocketsPerTeam || tl.defaultRole !== spec.defaultRole || !rolesMatch) {
+      throw new Error(`${ERR_PREFIX}${path} 排位规模 ${map.matchSize} 与队形角色规格失配`);
+    }
+    if (map.startingAssets.townCenterCount < 1) {
+      throw new Error(`${ERR_PREFIX}${path} 非 scattered_nomad 地图初始 townCenterCount 须 >= 1`);
+    }
   }
   const minSide = Math.min(map.topology.widthTiles, map.topology.heightTiles);
   if (tl.nominalSpawnRingRadiusTiles !== undefined) {
@@ -91,10 +82,11 @@ function assertRankedSizeConsistency(map: MapPhysicalModel, path: string): void 
 function assertSpatialRoutes(map: MapPhysicalModel, routes: readonly MapSpatialRoute[], basePath: string): void {
   const seenRouteIds = new Set<string>();
   const allowedRoles = new Set(map.teamLayout.availableRoles);
+  const isNomadLayout = (map.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   for (let ri = 0; ri < routes.length; ri++) {
     const route = routes[ri]!;
     const routePath = `${basePath}/${ri}`;
-    assertDistanceMetric(route.metric, `${routePath}/metric`);
+    assertDistanceMetric(route.metric, `${routePath}/metric`, map.mapId);
     if (seenRouteIds.has(route.routeId)) {
       throw new Error(`${ERR_PREFIX}${routePath}/routeId 重复「${route.routeId}」`);
     }
@@ -106,13 +98,28 @@ function assertSpatialRoutes(map: MapPhysicalModel, routes: readonly MapSpatialR
     if (isRelicTarget !== (route.relationKind === 'relic') || isRelicTarget !== (route.endpointKind === 'relic')) {
       throw new Error(`${ERR_PREFIX}${routePath} 圣物路线的 toRole / relationKind / endpointKind 必须同时为 relic`);
     }
+    if (ALLY_POCKET_ROUTES.has(route.routeId)) {
+      if (map.matchSize !== '4v4' || route.fromRole !== 'pocket' || route.toRole !== 'pocket' || route.relationKind !== 'ally_adjacent') {
+        throw new Error(`${ERR_PREFIX}${routePath} 双内家互援路线「${route.routeId}」仅允许在 4v4 中使用且须为 pocket -> pocket (ally_adjacent)`);
+      }
+    }
+    if (route.routeId === 'solo_to_nearest_enemy_tc_drop' || route.routeId === 'solo_to_nearest_ally_tc_drop') {
+      if (!isNomadLayout) {
+        throw new Error(`${ERR_PREFIX}${routePath} 游牧落城路线「${route.routeId}」仅允许出现在 scattered_nomad 地图`);
+      }
+      if (route.routeId === 'solo_to_nearest_ally_tc_drop' && map.matchSize === '1v1') {
+        throw new Error(`${ERR_PREFIX}${routePath} 1v1 禁止出现队友落城路线 solo_to_nearest_ally_tc_drop`);
+      }
+    }
     const metric = route.metric;
     if (
       map.matchSize !== '1v1' &&
       metric.status === 'known' &&
       metric.measurementBasis === 'straight_line_lower_bound' &&
       metric.samples &&
-      !metric.samples.isMultiSeedCalibrated
+      !metric.samples.isMultiSeedCalibrated &&
+      metric.samples.quantiles === undefined &&
+      metric.samples.directions.length > 0
     ) {
       if (metric.provenance.kind !== 'modeled_estimate') {
         throw new Error(`${ERR_PREFIX}${routePath}/metric/provenance.kind 团战未多种子校准直线下界须标为 modeled_estimate`);
@@ -290,16 +297,19 @@ export function parseMapModelsData(value: unknown): MapModelsData {
     }
     seenCompositeKeys.add(compositeKey);
     assertRankedSizeConsistency(map, mapPath);
-    assertDistanceMetric(map.topology.backForestCutDepthTiles, `${mapPath}/topology/backForestCutDepthTiles`);
+    const isNomadLayout = (map.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+    assertDistanceMetric(map.topology.backForestCutDepthTiles, `${mapPath}/topology/backForestCutDepthTiles`, map.mapId);
     for (const [key, metric] of Object.entries(map.distances) as [string, DistanceMetric | undefined][]) {
       if (!metric) continue;
-      assertDistanceMetric(metric, `${mapPath}/distances/${key}`);
+      assertDistanceMetric(metric, `${mapPath}/distances/${key}`, map.mapId);
       if (
         map.topology.enclosedKind === 'open' &&
         metric.status === 'known' &&
         metric.measurementBasis === 'straight_line_lower_bound' &&
         metric.samples &&
-        !metric.samples.isMultiSeedCalibrated
+        !metric.samples.isMultiSeedCalibrated &&
+        metric.samples.quantiles === undefined &&
+        metric.samples.directions.length > 0
       ) {
         if (metric.samples.sampleMatchCount !== metric.samples.matchIds.length) {
           throw new Error(`${ERR_PREFIX}${mapPath}/distances/${key}/samples/sampleMatchCount 须显式标注并等于 matchIds.length`);
@@ -313,13 +323,21 @@ export function parseMapModelsData(value: unknown): MapModelsData {
       }
     }
     const { tcToOwnGateTiles, ownGateToEnemyGateTiles, ownTcToEnemyWallTiles } = map.distances;
-    if (tcToOwnGateTiles.status === 'known' && ownGateToEnemyGateTiles.status === 'known' && ownTcToEnemyWallTiles.status === 'known') {
+    if (
+      tcToOwnGateTiles.status === 'known' &&
+      ownGateToEnemyGateTiles.status === 'known' &&
+      ownTcToEnemyWallTiles.status === 'known' &&
+      ownTcToEnemyWallTiles.samples === undefined
+    ) {
       for (const tier of ['min', 'typical', 'max'] as const) {
         const expected = tcToOwnGateTiles.range[tier] + ownGateToEnemyGateTiles.range[tier];
         if (Math.abs(ownTcToEnemyWallTiles.range[tier] - expected) > SUM_EPS) {
           throw new Error(`${ERR_PREFIX}${mapPath}/distances/ownTcToEnemyWallTiles.${tier} 须等于 tcToOwnGateTiles + ownGateToEnemyGateTiles`);
         }
       }
+    }
+    if (map.roleSiteDistances) {
+      assertRoleSiteDistances(map, map.roleSiteDistances, `${mapPath}/roleSiteDistances`);
     }
     if (map.spatialRoutes) {
       assertSpatialRoutes(map, map.spatialRoutes, `${mapPath}/spatialRoutes`);
@@ -330,6 +348,7 @@ export function parseMapModelsData(value: unknown): MapModelsData {
     if (map.goldPositionSamples) {
       assertGoldPositionSamples(map, map.goldPositionSamples, `${mapPath}/goldPositionSamples`);
     }
+    assertMapProfiles(map, mapPath);
     const nf = map.zones.inside.naturalFood;
     assertMonotonicRange(nf.sheep.count, `${mapPath}/zones/inside/naturalFood/sheep/count`);
     assertMonotonicRange(nf.boar.count, `${mapPath}/zones/inside/naturalFood/boar/count`);
@@ -345,6 +364,9 @@ export function parseMapModelsData(value: unknown): MapModelsData {
       ['outsideNear/stone', map.zones.outsideNear.stone],
     ] as const;
     for (const [label, spec] of specs) {
+      if (!isNomadLayout && spec.clusters.length === 0) {
+        throw new Error(`${ERR_PREFIX}${mapPath}/zones/${label}/clusters 非 scattered_nomad 地图不能为空`);
+      }
       for (let ci = 0; ci < spec.clusters.length; ci++) {
         assertMonotonicRange(spec.clusters[ci]!.requestedRadiusFromPlayer, `${mapPath}/zones/${label}/clusters/${ci}/requestedRadiusFromPlayer`);
       }

@@ -9,7 +9,7 @@
     },
     "provenanceKind": {
       "type": "string",
-      "enum": ["dat_fixed", "rms_script_bound", "modeled_estimate", "unknown"]
+      "enum": ["dat_fixed", "rms_script_bound", "modeled_estimate", "seed_measured", "unknown"]
     },
     "provenance": {
       "type": "object",
@@ -115,9 +115,13 @@
       "type": "string",
       "enum": ["direct_enemy", "cross_enemy", "ally_same_side", "ally_opposite_side", "ally_adjacent", "relic"]
     },
+    "spawnLayoutKind": {
+      "type": "string",
+      "enum": ["ring_team_positions", "scattered_nomad"]
+    },
     "spatialEndpointKind": {
       "type": "string",
-      "enum": ["wall_or_gate", "gate_only", "relic"]
+      "enum": ["wall_or_gate", "gate_only", "tc_edge", "choke_corridor", "tc_drop", "relic"]
     },
     "spatialRouteId": {
       "type": "string",
@@ -140,6 +144,8 @@
         "pocket_to_ally_same_flank_gate",
         "pocket_to_ally_opposite_flank_wall",
         "pocket_to_ally_opposite_flank_gate",
+        "pocket_to_ally_pocket_wall",
+        "pocket_to_ally_pocket_gate",
         "pocket_to_direct_enemy_pocket_wall",
         "pocket_to_direct_enemy_pocket_gate",
         "pocket_to_same_enemy_flank_wall",
@@ -147,12 +153,110 @@
         "pocket_to_opposite_enemy_flank_wall",
         "pocket_to_opposite_enemy_flank_gate",
         "pocket_to_relic_nearest",
-        "pocket_to_relic_farthest"
+        "pocket_to_relic_farthest",
+        "solo_to_enemy_tc",
+        "flank_to_direct_enemy_tc",
+        "flank_to_cross_enemy_tc",
+        "flank_to_ally_flank_tc",
+        "flank_to_ally_pocket_tc",
+        "pocket_to_ally_same_flank_tc",
+        "pocket_to_ally_opposite_flank_tc",
+        "pocket_to_ally_pocket_tc",
+        "pocket_to_direct_enemy_pocket_tc",
+        "pocket_to_same_enemy_flank_tc",
+        "pocket_to_opposite_enemy_flank_tc",
+        "solo_to_enemy_choke",
+        "flank_to_direct_enemy_choke",
+        "flank_to_cross_enemy_choke",
+        "flank_to_ally_flank_choke",
+        "flank_to_ally_pocket_choke",
+        "pocket_to_ally_same_flank_choke",
+        "pocket_to_ally_opposite_flank_choke",
+        "pocket_to_ally_pocket_choke",
+        "pocket_to_direct_enemy_pocket_choke",
+        "pocket_to_same_enemy_flank_choke",
+        "pocket_to_opposite_enemy_flank_choke",
+        "solo_to_nearest_enemy_tc_drop",
+        "solo_to_nearest_ally_tc_drop"
       ]
     },
     "distanceMeasurementBasis": {
       "type": "string",
-      "enum": ["rms_script_radius", "straight_line_lower_bound", "scenario_estimate"]
+      "enum": ["rms_script_radius", "straight_line_lower_bound", "walkable_path_bfs", "scenario_estimate"]
+    },
+    "distanceQuantileSummary": {
+      "type": "object",
+      "properties": {
+        "p10": { "type": "number", "minimum": 0 },
+        "p50": { "type": "number", "minimum": 0 },
+        "p90": { "type": "number", "minimum": 0 },
+        "min": { "type": "number", "minimum": 0 },
+        "max": { "type": "number", "minimum": 0 }
+      },
+      "required": ["p10", "p50", "p90", "min", "max"],
+      "additionalProperties": false
+    },
+    "signedQuantileSummary": {
+      "type": "object",
+      "properties": {
+        "p10": { "type": "number" },
+        "p50": { "type": "number" },
+        "p90": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" }
+      },
+      "required": ["p10", "p50", "p90", "min", "max"],
+      "additionalProperties": false
+    },
+    "ratioSummary": {
+      "type": "object",
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 1 },
+        "ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["count", "total", "ratio"],
+      "additionalProperties": false
+    },
+    "replayManifestSummary": {
+      "type": "object",
+      "properties": {
+        "build": { "type": "integer", "minimum": 1 },
+        "leaderboardSources": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+        },
+        "ratingBands": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+        },
+        "analyzedAt": { "type": "string", "format": "iso-date-past" },
+        "revealMapModes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["normal", "explored"] }
+        },
+        "noteZh": { "$ref": "#/$defs/publicText" }
+      },
+      "required": ["build", "leaderboardSources", "analyzedAt"],
+      "additionalProperties": false
+    },
+    "walkableDistanceCompanion": {
+      "type": "object",
+      "properties": {
+        "range": { "$ref": "#/$defs/tileRange" },
+        "quantiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "detourRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "algorithm": { "const": "weighted_8dir_no_squeeze" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": ["range", "algorithm", "provenance"],
+      "additionalProperties": false
     },
     "distanceSampleDirection": {
       "type": "object",
@@ -172,20 +276,52 @@
         "version": { "$ref": "#/$defs/publicText" },
         "matchIds": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[0-9]+$" }
         },
+        "manifestMapId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
         "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
         "isMultiSeedCalibrated": { "type": "boolean" },
         "measurementNoteZh": { "$ref": "#/$defs/publicText" },
         "directions": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "items": { "$ref": "#/$defs/distanceSampleDirection" }
-        }
+        },
+        "quantiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "manifestSummary": { "$ref": "#/$defs/replayManifestSummary" }
       },
       "required": ["version", "matchIds", "measurementNoteZh", "directions"],
+      "allOf": [
+        {
+          "anyOf": [
+            { "type": "object", "properties": { "directions": { "type": "array", "minItems": 1 } } },
+            {
+              "type": "object",
+              "required": ["quantiles", "observedCount"],
+              "properties": {
+                "quantiles": { "type": "object" },
+                "observedCount": { "type": "integer", "minimum": 1 }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            { "type": "object", "properties": { "matchIds": { "type": "array", "minItems": 1 } } },
+            {
+              "type": "object",
+              "required": ["manifestMapId", "sampleMatchCount"],
+              "properties": {
+                "manifestMapId": { "type": "string" },
+                "sampleMatchCount": { "type": "integer", "minimum": 1 }
+              }
+            }
+          ]
+        }
+      ],
       "additionalProperties": false
     },
     "teamLayout": {
@@ -202,6 +338,7 @@
           "items": { "$ref": "#/$defs/playerRole" }
         },
         "defaultRole": { "$ref": "#/$defs/playerRole" },
+        "spawnLayoutKind": { "$ref": "#/$defs/spawnLayoutKind" },
         "mapScaleSideFactor": { "type": "number", "exclusiveMinimum": 0 },
         "nominalSpawnRingRadiusTiles": { "type": "number", "exclusiveMinimum": 0 },
         "spawnRingCircleRadiusPct": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 },
@@ -440,6 +577,8 @@
           "items": { "$ref": "#/$defs/distanceMeasurementBasis" }
         },
         "samples": { "$ref": "#/$defs/distanceReplaySampleGroup" },
+        "detourRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "walkableCompanion": { "$ref": "#/$defs/walkableDistanceCompanion" },
         "provenance": {
           "allOf": [
             { "$ref": "#/$defs/provenance" },
@@ -448,7 +587,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["dat_fixed", "rms_script_bound", "modeled_estimate"]
+                  "enum": ["dat_fixed", "rms_script_bound", "modeled_estimate", "seed_measured"]
                 }
               }
             }
@@ -557,13 +696,569 @@
         "perTileProvenance": { "$ref": "#/$defs/provenance" },
         "clusters": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "items": { "$ref": "#/$defs/mineCluster" }
         },
         "boundaryNote": { "$ref": "#/$defs/publicText" },
         "spilloverRatio": { "$ref": "#/$defs/unknownScalarMetric" }
       },
       "required": ["gaiaEntityId", "perTileAmount", "perTileProvenance", "clusters", "boundaryNote"],
+      "additionalProperties": false
+    },
+    "roleSiteDistanceSlice": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "siteWoodFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "secondWoodFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "siteBerriesFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "siteBoarFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "siteDeerFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "siteChickenFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "siteGoldFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "secondaryGoldFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+        "mainGoldToSecondaryGoldTiles": { "$ref": "#/$defs/distanceMetric" },
+        "siteStoneFromTcTiles": { "$ref": "#/$defs/distanceMetric" }
+      },
+      "additionalProperties": false
+    },
+    "roleSiteDistances": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "solo": { "$ref": "#/$defs/roleSiteDistanceSlice" },
+        "flank": { "$ref": "#/$defs/roleSiteDistanceSlice" },
+        "pocket": { "$ref": "#/$defs/roleSiteDistanceSlice" }
+      },
+      "additionalProperties": false
+    },
+    "goldExposureSectorCounts": {
+      "type": "object",
+      "properties": {
+        "forward": { "type": "integer", "minimum": 0 },
+        "side": { "type": "integer", "minimum": 0 },
+        "back": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["forward", "side", "back"],
+      "additionalProperties": false
+    },
+    "goldExposureSectorRatios": {
+      "type": "object",
+      "properties": {
+        "forward": { "type": "number", "minimum": 0, "maximum": 1 },
+        "side": { "type": "number", "minimum": 0, "maximum": 1 },
+        "back": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["forward", "side", "back"],
+      "additionalProperties": false
+    },
+    "roleGoldExposureSlice": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "sectorCounts": { "$ref": "#/$defs/goldExposureSectorCounts" },
+        "sectorRatios": { "$ref": "#/$defs/goldExposureSectorRatios" },
+        "axialProjectionQuantiles": { "$ref": "#/$defs/signedQuantileSummary" },
+        "awayFromCenterBackRatio": { "$ref": "#/$defs/ratioSummary" }
+      },
+      "required": ["sampleMatchCount", "observedCount", "sectorCounts", "sectorRatios", "axialProjectionQuantiles"],
+      "additionalProperties": false
+    },
+    "goldExposureStats": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "forwardCount": { "type": "integer", "minimum": 0 },
+        "backCount": { "type": "integer", "minimum": 0 },
+        "totalSpawns": { "type": "integer", "minimum": 1 },
+        "forwardRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sectorCounts": { "$ref": "#/$defs/goldExposureSectorCounts" },
+        "sectorRatios": { "$ref": "#/$defs/goldExposureSectorRatios" },
+        "axialProjectionQuantiles": { "$ref": "#/$defs/signedQuantileSummary" },
+        "roleBreakdown": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "solo": { "$ref": "#/$defs/roleGoldExposureSlice" },
+            "flank": { "$ref": "#/$defs/roleGoldExposureSlice" },
+            "pocket": { "$ref": "#/$defs/roleGoldExposureSlice" }
+          },
+          "additionalProperties": false
+        },
+        "dualForwardGoldRatio": { "$ref": "#/$defs/ratioSummary" },
+        "mainStoneExposure": {
+          "type": "object",
+          "properties": {
+            "sectorCounts": { "$ref": "#/$defs/goldExposureSectorCounts" },
+            "totalSpawns": { "type": "integer", "minimum": 1 },
+            "forwardRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "required": ["sectorCounts", "totalSpawns", "forwardRatio"],
+          "additionalProperties": false
+        },
+        "axisDefinitionZh": { "$ref": "#/$defs/publicText" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "isMultiSeedCalibrated",
+        "forwardCount",
+        "backCount",
+        "totalSpawns",
+        "forwardRatio",
+        "sectorCounts",
+        "sectorRatios",
+        "axialProjectionQuantiles",
+        "axisDefinitionZh",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "mainGoldElevationContrast": {
+      "type": "object",
+      "properties": {
+        "higherCount": { "type": "integer", "minimum": 0 },
+        "flatCount": { "type": "integer", "minimum": 0 },
+        "lowerCount": { "type": "integer", "minimum": 0 },
+        "totalSpawns": { "type": "integer", "minimum": 1 },
+        "higherRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "flatRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "lowerRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["higherCount", "flatCount", "lowerCount", "totalSpawns", "higherRatio", "flatRatio", "lowerRatio"],
+      "additionalProperties": false
+    },
+    "roleElevationSlice": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "base15TileSlopeRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "mainGoldElevationContrast": { "$ref": "#/$defs/mainGoldElevationContrast" },
+        "tcLocalMaxDeficitTiles": { "$ref": "#/$defs/distanceQuantileSummary" }
+      },
+      "required": ["sampleMatchCount", "observedCount", "base15TileSlopeRatio", "mainGoldElevationContrast", "tcLocalMaxDeficitTiles"],
+      "additionalProperties": false
+    },
+    "elevationProfile": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "base15TileSlopeRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "mainGoldElevationContrast": { "$ref": "#/$defs/mainGoldElevationContrast" },
+        "tcLocalMaxDeficitTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "midfieldMaxElevationRange": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "roleBreakdown": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "solo": { "$ref": "#/$defs/roleElevationSlice" },
+            "flank": { "$ref": "#/$defs/roleElevationSlice" },
+            "pocket": { "$ref": "#/$defs/roleElevationSlice" }
+          },
+          "additionalProperties": false
+        },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "isMultiSeedCalibrated",
+        "base15TileSlopeRatio",
+        "mainGoldElevationContrast",
+        "tcLocalMaxDeficitTiles",
+        "midfieldMaxElevationRange",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "roleEnclosureSlice": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "frontMainGoldNearestWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "nonFrontMainGoldNearestWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "frontMainGoldEnemyGateWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "nonFrontMainGoldEnemyGateWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "mainStoneNearestWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "frontGoldWithin8Ratio": { "$ref": "#/$defs/ratioSummary" },
+        "frontGoldWithin10Ratio": { "$ref": "#/$defs/ratioSummary" },
+        "mainGoldSpilloverRatio": { "$ref": "#/$defs/ratioSummary" },
+        "secondaryGoldSpilloverRatio": { "$ref": "#/$defs/ratioSummary" },
+        "mainStoneSpilloverRatio": { "$ref": "#/$defs/ratioSummary" },
+        "insideWoodlineCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "insideTreeTiles": { "$ref": "#/$defs/distanceQuantileSummary" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "frontMainGoldNearestWallExt",
+        "nonFrontMainGoldNearestWallExt",
+        "frontMainGoldEnemyGateWallExt",
+        "mainStoneNearestWallExt",
+        "frontGoldWithin8Ratio",
+        "frontGoldWithin10Ratio",
+        "mainGoldSpilloverRatio",
+        "secondaryGoldSpilloverRatio",
+        "mainStoneSpilloverRatio",
+        "insideWoodlineCount",
+        "insideTreeTiles"
+      ],
+      "additionalProperties": false
+    },
+    "enclosureProfile": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "frontMainGoldNearestWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "nonFrontMainGoldNearestWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "frontMainGoldEnemyGateWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "nonFrontMainGoldEnemyGateWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "mainStoneNearestWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "frontGoldWithin8Ratio": { "$ref": "#/$defs/ratioSummary" },
+        "frontGoldWithin10Ratio": { "$ref": "#/$defs/ratioSummary" },
+        "mainGoldSpilloverRatio": { "$ref": "#/$defs/ratioSummary" },
+        "secondaryGoldSpilloverRatio": { "$ref": "#/$defs/ratioSummary" },
+        "mainStoneSpilloverRatio": { "$ref": "#/$defs/ratioSummary" },
+        "outsideThirdGoldToWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "outsideThirdGoldToOwnGate": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "outsideSecondaryStoneToWallExt": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "outsideSecondaryStoneToOwnGate": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "insideWoodlineCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "insideTreeTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "relicSplit1v1": {
+          "type": "object",
+          "properties": {
+            "split32Ratio": { "$ref": "#/$defs/ratioSummary" },
+            "split41Ratio": { "$ref": "#/$defs/ratioSummary" },
+            "split50Ratio": { "$ref": "#/$defs/ratioSummary" }
+          },
+          "required": ["split32Ratio", "split41Ratio", "split50Ratio"],
+          "additionalProperties": false
+        },
+        "roleBreakdown": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "solo": { "$ref": "#/$defs/roleEnclosureSlice" },
+            "flank": { "$ref": "#/$defs/roleEnclosureSlice" },
+            "pocket": { "$ref": "#/$defs/roleEnclosureSlice" }
+          },
+          "additionalProperties": false
+        },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "isMultiSeedCalibrated",
+        "frontMainGoldNearestWallExt",
+        "nonFrontMainGoldNearestWallExt",
+        "frontMainGoldEnemyGateWallExt",
+        "mainStoneNearestWallExt",
+        "frontGoldWithin8Ratio",
+        "frontGoldWithin10Ratio",
+        "mainGoldSpilloverRatio",
+        "secondaryGoldSpilloverRatio",
+        "mainStoneSpilloverRatio",
+        "insideWoodlineCount",
+        "insideTreeTiles",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "roleOpennessSlice": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "blockedSectorRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "maxContiguousOpenArcDeg": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "firstWoodlineTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "secondWoodlineTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "backWoodlinePresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+        "baseCliffPresenceRatio": { "$ref": "#/$defs/ratioSummary" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "blockedSectorRatio",
+        "maxContiguousOpenArcDeg",
+        "firstWoodlineTiles",
+        "secondWoodlineTiles",
+        "backWoodlinePresenceRatio",
+        "baseCliffPresenceRatio"
+      ],
+      "additionalProperties": false
+    },
+    "opennessProfile": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "ringInnerTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "ringOuterTiles": { "type": "number", "exclusiveMinimum": 0 },
+        "sectorCount": { "type": "integer", "minimum": 1 },
+        "blockedSectorRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "maxContiguousOpenArcDeg": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "firstWoodlineTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "secondWoodlineTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "backWoodlinePresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+        "baseCliffPresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+        "huntBranchSplit": {
+          "type": "object",
+          "properties": {
+            "deerRatio": { "$ref": "#/$defs/ratioSummary" },
+            "chickenRatio": { "$ref": "#/$defs/ratioSummary" },
+            "deerDistanceTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "chickenDistanceTiles": { "$ref": "#/$defs/distanceQuantileSummary" }
+          },
+          "required": ["deerRatio", "chickenRatio"],
+          "additionalProperties": false
+        },
+        "roleBreakdown": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "solo": { "$ref": "#/$defs/roleOpennessSlice" },
+            "flank": { "$ref": "#/$defs/roleOpennessSlice" },
+            "pocket": { "$ref": "#/$defs/roleOpennessSlice" }
+          },
+          "additionalProperties": false
+        },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "isMultiSeedCalibrated",
+        "ringInnerTiles",
+        "ringOuterTiles",
+        "sectorCount",
+        "blockedSectorRatio",
+        "maxContiguousOpenArcDeg",
+        "firstWoodlineTiles",
+        "secondWoodlineTiles",
+        "backWoodlinePresenceRatio",
+        "baseCliffPresenceRatio",
+        "huntBranchSplit",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "chokepointProfile": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "noiseTreeIslandMinKeepTiles": { "type": "integer", "minimum": 1 },
+        "channelCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "extraChannelOccurrenceRatio": { "$ref": "#/$defs/ratioSummary" },
+        "mainChokeWidthTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "sideChokeWidthTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "widthBucketRatios": {
+          "type": "object",
+          "properties": {
+            "narrowLe6": { "$ref": "#/$defs/ratioSummary" },
+            "medium7To12": { "$ref": "#/$defs/ratioSummary" },
+            "wideGt12": { "$ref": "#/$defs/ratioSummary" }
+          },
+          "required": ["narrowLe6", "medium7To12", "wideGt12"],
+          "additionalProperties": false
+        },
+        "chokePositionBias": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "detourRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "thinForestWallTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "homePondPresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+        "shoreFishPerPond": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "regularBoarCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "extraBoarCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "corridorWolfCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "allyFlankPocketConnectedRatio": { "$ref": "#/$defs/ratioSummary" },
+        "revealMapBreakdown": {
+          "type": "object",
+          "properties": {
+            "normalMatchCount": { "type": "integer", "minimum": 0 },
+            "exploredMatchCount": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["normalMatchCount", "exploredMatchCount"],
+          "additionalProperties": false
+        },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "isMultiSeedCalibrated",
+        "noiseTreeIslandMinKeepTiles",
+        "channelCount",
+        "extraChannelOccurrenceRatio",
+        "mainChokeWidthTiles",
+        "widthBucketRatios",
+        "chokePositionBias",
+        "detourRatio",
+        "thinForestWallTiles",
+        "homePondPresenceRatio",
+        "regularBoarCount",
+        "extraBoarCount",
+        "corridorWolfCount",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "nomadProfile": {
+      "type": "object",
+      "properties": {
+        "sampleMatchCount": { "type": "integer", "minimum": 1 },
+        "observedCount": { "type": "integer", "minimum": 1 },
+        "isMultiSeedCalibrated": { "type": "boolean" },
+        "actualGridDimensionTiles": { "type": "integer", "minimum": 1 },
+        "actionWindowSec": { "type": "number", "exclusiveMinimum": 0 },
+        "earlyDropoutCutoffSec": { "type": "number", "exclusiveMinimum": 0 },
+        "excludedEarlyDropoutSpawns": { "type": "integer", "minimum": 0 },
+        "excludedNonThreeVilSpawns": { "type": "integer", "minimum": 0 },
+        "villagerSpreadTiles": {
+          "type": "object",
+          "properties": {
+            "minEdge": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "midEdge": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "maxEdge": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "centroidDistance": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "walkToTcMean": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "walkToTcMax": { "$ref": "#/$defs/distanceQuantileSummary" }
+          },
+          "required": ["minEdge", "midEdge", "maxEdge", "centroidDistance", "walkToTcMean", "walkToTcMax"],
+          "additionalProperties": false
+        },
+        "mainIslandLandRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "offIslandVillagerSpawnRatio": { "$ref": "#/$defs/ratioSummary" },
+        "tcDropFoundationSec": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "tcFirstVillagerQueueSec": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "tcAbandonRebuildRatio": { "$ref": "#/$defs/ratioSummary" },
+        "tcToCoastlineTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "coastlineBandRatios": {
+          "type": "object",
+          "properties": {
+            "coastalLe8": { "$ref": "#/$defs/ratioSummary" },
+            "nearCoast8To15": { "$ref": "#/$defs/ratioSummary" },
+            "inlandGt15": { "$ref": "#/$defs/ratioSummary" }
+          },
+          "required": ["coastalLe8", "nearCoast8To15", "inlandGt15"],
+          "additionalProperties": false
+        },
+        "firstDockBuildSec": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "dockToDeepFishWaterTiles": {
+          "type": "object",
+          "properties": {
+            "nearest1": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "nearest2": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "nearest3": { "$ref": "#/$defs/distanceQuantileSummary" }
+          },
+          "required": ["nearest1"],
+          "additionalProperties": false
+        },
+        "nearestEnemyTcTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "nearestEnemyTcWalkableTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "nearestAllyTcTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "nearestAllyTcWalkableTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "closeDropRates": {
+          "type": "object",
+          "properties": {
+            "under18PlayerRatio": { "$ref": "#/$defs/ratioSummary" },
+            "under18MatchRatio": { "$ref": "#/$defs/ratioSummary" },
+            "under25PlayerRatio": { "$ref": "#/$defs/ratioSummary" },
+            "under25MatchRatio": { "$ref": "#/$defs/ratioSummary" }
+          },
+          "required": ["under18PlayerRatio", "under18MatchRatio", "under25PlayerRatio", "under25MatchRatio"],
+          "additionalProperties": false
+        },
+        "seaAreaRatio": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "coastlineTileCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+        "fisheryPerPlayer": {
+          "type": "object",
+          "properties": {
+            "deepFishPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "shoreFishPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "usableLandTilesPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "coastlineToDeepFishTiles": { "$ref": "#/$defs/distanceQuantileSummary" }
+          },
+          "required": ["deepFishPerPlayer", "shoreFishPerPlayer", "usableLandTilesPerPlayer", "coastlineToDeepFishTiles"],
+          "additionalProperties": false
+        },
+        "islandResourcesPerPlayer": {
+          "type": "object",
+          "properties": {
+            "goldTilesPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "stoneTilesPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "relicCount": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "livestockPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "boarPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "deerPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "berriesPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "chickenPerPlayer": { "$ref": "#/$defs/distanceQuantileSummary" }
+          },
+          "required": ["goldTilesPerPlayer", "stoneTilesPerPlayer", "relicCount", "livestockPerPlayer", "boarPerPlayer", "deerPerPlayer", "berriesPerPlayer"],
+          "additionalProperties": false
+        },
+        "tc15TileReachable": {
+          "type": "object",
+          "properties": {
+            "goldPresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+            "stonePresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+            "woodlinePresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+            "shoreFishPresenceRatio": { "$ref": "#/$defs/ratioSummary" },
+            "nearestGoldTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "nearestStoneTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "nearestWoodlineTiles": { "$ref": "#/$defs/distanceQuantileSummary" },
+            "nearestShoreFishTiles": { "$ref": "#/$defs/distanceQuantileSummary" }
+          },
+          "required": ["goldPresenceRatio", "stonePresenceRatio", "woodlinePresenceRatio", "shoreFishPresenceRatio"],
+          "additionalProperties": false
+        },
+        "civBonusCaveatZh": { "$ref": "#/$defs/publicText" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "required": [
+        "sampleMatchCount",
+        "observedCount",
+        "isMultiSeedCalibrated",
+        "actualGridDimensionTiles",
+        "actionWindowSec",
+        "earlyDropoutCutoffSec",
+        "excludedEarlyDropoutSpawns",
+        "excludedNonThreeVilSpawns",
+        "villagerSpreadTiles",
+        "mainIslandLandRatio",
+        "offIslandVillagerSpawnRatio",
+        "tcDropFoundationSec",
+        "tcFirstVillagerQueueSec",
+        "tcAbandonRebuildRatio",
+        "tcToCoastlineTiles",
+        "coastlineBandRatios",
+        "firstDockBuildSec",
+        "dockToDeepFishWaterTiles",
+        "nearestEnemyTcTiles",
+        "nearestEnemyTcWalkableTiles",
+        "closeDropRates",
+        "seaAreaRatio",
+        "coastlineTileCount",
+        "fisheryPerPlayer",
+        "islandResourcesPerPlayer",
+        "tc15TileReachable",
+        "civBonusCaveatZh",
+        "provenance"
+      ],
       "additionalProperties": false
     },
     "mapPhysicalModel": {
@@ -664,7 +1359,7 @@
           "type": "object",
           "properties": {
             "townCenterBuildingId": { "type": "integer", "minimum": 1 },
-            "townCenterCount": { "type": "integer", "minimum": 1 },
+            "townCenterCount": { "type": "integer", "minimum": 0 },
             "villagerUnitId": { "type": "integer", "minimum": 1 },
             "baseVillagerCount": { "type": "integer", "minimum": 1 },
             "scoutCount": { "type": "integer", "minimum": 0 },
@@ -795,7 +1490,10 @@
             "siteBoarFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
             "ownTcToEnemyTcTiles": { "$ref": "#/$defs/distanceMetric" },
             "secondaryGoldFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
-            "mainGoldToSecondaryGoldTiles": { "$ref": "#/$defs/distanceMetric" }
+            "mainGoldToSecondaryGoldTiles": { "$ref": "#/$defs/distanceMetric" },
+            "siteDeerFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "siteChickenFromTcTiles": { "$ref": "#/$defs/distanceMetric" },
+            "secondWoodFromTcTiles": { "$ref": "#/$defs/distanceMetric" }
           },
           "required": [
             "mainGoldToWallTiles",
@@ -817,13 +1515,20 @@
           ],
           "additionalProperties": false
         },
+        "roleSiteDistances": { "$ref": "#/$defs/roleSiteDistances" },
         "spatialRoutes": {
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/spatialRoute" }
         },
         "goldPositionSamples": { "$ref": "#/$defs/goldPositionReferenceGroup" },
-        "backGoldReference": { "$ref": "#/$defs/backGoldReference" }
+        "backGoldReference": { "$ref": "#/$defs/backGoldReference" },
+        "goldExposureStats": { "$ref": "#/$defs/goldExposureStats" },
+        "elevationProfile": { "$ref": "#/$defs/elevationProfile" },
+        "enclosureProfile": { "$ref": "#/$defs/enclosureProfile" },
+        "opennessProfile": { "$ref": "#/$defs/opennessProfile" },
+        "chokepointProfile": { "$ref": "#/$defs/chokepointProfile" },
+        "nomadProfile": { "$ref": "#/$defs/nomadProfile" }
       },
       "required": [
         "mapId",
@@ -902,15 +1607,6 @@
                 "type": "object",
                 "properties": {
                   "playersPerTeam": { "const": 2 },
-                  "flanksPerTeam": { "const": 2 },
-                  "pocketsPerTeam": { "const": 0 },
-                  "availableRoles": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 1,
-                    "items": { "type": "string", "const": "flank" }
-                  },
-                  "defaultRole": { "const": "flank" },
                   "mapScaleSideFactor": { "const": 1.68 }
                 }
               }
@@ -939,16 +1635,6 @@
                 "type": "object",
                 "properties": {
                   "playersPerTeam": { "const": 3 },
-                  "flanksPerTeam": { "const": 2 },
-                  "pocketsPerTeam": { "const": 1 },
-                  "availableRoles": {
-                    "type": "array",
-                    "minItems": 2,
-                    "maxItems": 2,
-                    "uniqueItems": true,
-                    "items": { "type": "string", "enum": ["flank", "pocket"] }
-                  },
-                  "defaultRole": { "const": "flank" },
                   "mapScaleSideFactor": { "const": 2 }
                 }
               }
@@ -977,6 +1663,155 @@
                 "type": "object",
                 "properties": {
                   "playersPerTeam": { "const": 4 },
+                  "mapScaleSideFactor": { "const": 2.2 }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["teamLayout"],
+            "properties": {
+              "teamLayout": {
+                "type": "object",
+                "required": ["spawnLayoutKind"],
+                "properties": { "spawnLayoutKind": { "const": "scattered_nomad" } }
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "startingAssets": {
+                "type": "object",
+                "properties": { "townCenterCount": { "const": 0 } }
+              },
+              "teamLayout": {
+                "type": "object",
+                "properties": {
+                  "flanksPerTeam": { "const": 0 },
+                  "pocketsPerTeam": { "const": 0 },
+                  "availableRoles": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": { "type": "string", "const": "solo" }
+                  },
+                  "defaultRole": { "const": "solo" }
+                }
+              }
+            }
+          },
+          "else": {
+            "type": "object",
+            "properties": {
+              "startingAssets": {
+                "type": "object",
+                "properties": { "townCenterCount": { "type": "integer", "minimum": 1 } }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["matchSize"],
+            "properties": { "matchSize": { "const": "2v2" } },
+            "not": {
+              "type": "object",
+              "required": ["teamLayout"],
+              "properties": {
+                "teamLayout": {
+                  "type": "object",
+                  "required": ["spawnLayoutKind"],
+                  "properties": { "spawnLayoutKind": { "const": "scattered_nomad" } }
+                }
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "teamLayout": {
+                "type": "object",
+                "properties": {
+                  "flanksPerTeam": { "const": 2 },
+                  "pocketsPerTeam": { "const": 0 },
+                  "availableRoles": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": { "type": "string", "const": "flank" }
+                  },
+                  "defaultRole": { "const": "flank" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["matchSize"],
+            "properties": { "matchSize": { "const": "3v3" } },
+            "not": {
+              "type": "object",
+              "required": ["teamLayout"],
+              "properties": {
+                "teamLayout": {
+                  "type": "object",
+                  "required": ["spawnLayoutKind"],
+                  "properties": { "spawnLayoutKind": { "const": "scattered_nomad" } }
+                }
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "teamLayout": {
+                "type": "object",
+                "properties": {
+                  "flanksPerTeam": { "const": 2 },
+                  "pocketsPerTeam": { "const": 1 },
+                  "availableRoles": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "uniqueItems": true,
+                    "items": { "type": "string", "enum": ["flank", "pocket"] }
+                  },
+                  "defaultRole": { "const": "flank" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["matchSize"],
+            "properties": { "matchSize": { "const": "4v4" } },
+            "not": {
+              "type": "object",
+              "required": ["teamLayout"],
+              "properties": {
+                "teamLayout": {
+                  "type": "object",
+                  "required": ["spawnLayoutKind"],
+                  "properties": { "spawnLayoutKind": { "const": "scattered_nomad" } }
+                }
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "teamLayout": {
+                "type": "object",
+                "properties": {
                   "flanksPerTeam": { "const": 2 },
                   "pocketsPerTeam": { "const": 2 },
                   "availableRoles": {
@@ -986,8 +1821,7 @@
                     "uniqueItems": true,
                     "items": { "type": "string", "enum": ["flank", "pocket"] }
                   },
-                  "defaultRole": { "const": "flank" },
-                  "mapScaleSideFactor": { "const": 2.2 }
+                  "defaultRole": { "const": "flank" }
                 }
               }
             }

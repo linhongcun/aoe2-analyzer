@@ -36,7 +36,26 @@ export const BUILD_MAP_TIER_LABELS: Readonly<Record<DistanceTier, string>> = {
   max: '偏远',
 };
 
-export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS.filter((model) => model.matchSize === '1v1'));
+/** 沙盘当前显式纳管的标准 TC 1v1 地图白名单（Issue 1994，隔离黑森林与 0-TC 游牧）。 */
+export const SANDBOX_SUPPORTED_MAP_IDS: ReadonlySet<string> = new Set(['arena', 'arabia']);
+
+export function isSandboxSupportedMapModel(model: MapPhysicalModel | null | undefined): model is MapPhysicalModel {
+  return (
+    !!model &&
+    model.matchSize === '1v1' &&
+    model.startingAssets.townCenterCount > 0 &&
+    (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') !== 'scattered_nomad' &&
+    SANDBOX_SUPPORTED_MAP_IDS.has(model.mapId)
+  );
+}
+
+export function isSandboxSupportedMapId(mapId: string | null | undefined): boolean {
+  const trimmed = mapId?.trim() ?? '';
+  if (!trimmed) return false;
+  return isSandboxSupportedMapModel(getMapPhysicalModel(trimmed, '1v1'));
+}
+
+export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS.filter(isSandboxSupportedMapModel));
 
 export function parseDistanceTier(raw: string | null | undefined): { tier: DistanceTier; invalid: boolean } {
   if (raw === null || raw === undefined || raw === '') return { tier: 'typical', invalid: false };
@@ -61,7 +80,7 @@ export function resolveBuildMapEnv(rawMap: string | null | undefined, rawTier?: 
     };
   }
   const model = getMapPhysicalModel(trimmed);
-  if (model) {
+  if (isSandboxSupportedMapModel(model)) {
     return {
       kind: 'modeled',
       mapId: model.mapId,

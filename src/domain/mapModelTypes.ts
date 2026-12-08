@@ -4,15 +4,28 @@
  * 确保 src/data/mapModels.ts 与 src/domain/mapSpatial.ts 保持 100% CORE-free 与零 ECO 静态可达。
  */
 import type { NaturalFoodConfig } from './customBuildPlanner/types';
+import type {
+  DistanceQuantileSummary,
+  MapChokepointProfile,
+  MapElevationProfile,
+  MapEnclosureProfile,
+  MapGoldExposureStats,
+  MapNomadProfile,
+  MapOpennessProfile,
+  MapReplayManifestSummary,
+  MapRoleSiteDistances,
+  MapWalkableDistanceCompanion,
+} from './mapProfileTypes';
 import type { MapGoldPositionReferenceGroup, MapMatchSize, MapSizePreset, MapSpatialRoute, MapTeamLayout } from './mapSpatialTypes';
 
+export type * from './mapProfileTypes';
 export type * from './mapSpatialTypes';
 
-export type ProvenanceKind = 'dat_fixed' | 'rms_script_bound' | 'modeled_estimate' | 'unknown';
+export type ProvenanceKind = 'dat_fixed' | 'rms_script_bound' | 'modeled_estimate' | 'seed_measured' | 'unknown';
 export type DistanceTier = 'min' | 'typical' | 'max';
 export type MapHerdPresetId = 'sheep' | 'cow';
 export type MapEnemyGoldPosition = 'unknown' | 'forward' | 'back';
-export type DistanceMeasurementBasis = 'rms_script_radius' | 'straight_line_lower_bound' | 'scenario_estimate';
+export type DistanceMeasurementBasis = 'rms_script_radius' | 'straight_line_lower_bound' | 'walkable_path_bfs' | 'scenario_estimate';
 export type EnclosedKind = 'open' | 'mixed_wall_forest' | 'full_wall' | 'forest_choke' | 'water_separated';
 export type BuildSiteResourceKey = 'wood' | 'berries' | 'gold' | 'stone' | 'boar';
 
@@ -50,10 +63,14 @@ export interface MapDistanceSampleDirection {
 export interface MapDistanceReplaySampleGroup {
   readonly version: string;
   readonly matchIds: readonly string[];
+  readonly manifestMapId?: string;
   readonly sampleMatchCount?: number;
+  readonly observedCount?: number;
   readonly isMultiSeedCalibrated?: boolean;
   readonly measurementNoteZh: string;
   readonly directions: readonly MapDistanceSampleDirection[];
+  readonly quantiles?: DistanceQuantileSummary;
+  readonly manifestSummary?: MapReplayManifestSummary;
 }
 
 export interface KnownDistanceMetric {
@@ -65,6 +82,8 @@ export interface KnownDistanceMetric {
   measurementBasis?: DistanceMeasurementBasis;
   segmentBases?: readonly DistanceMeasurementBasis[];
   samples?: MapDistanceReplaySampleGroup;
+  detourRatio?: DistanceQuantileSummary;
+  walkableCompanion?: MapWalkableDistanceCompanion;
   provenance: Provenance;
 }
 
@@ -204,6 +223,12 @@ export interface MapDistances {
   readonly secondaryGoldFromTcTiles?: DistanceMetric;
   /** 己方主金至较近备用金占地边缘直线下界（格），供 Issue 1954 骚扰转矿消费；闭图省略 */
   readonly mainGoldToSecondaryGoldTiles?: DistanceMetric;
+  /** 可推猎物（鹿系）距 TC 距离（格）；按需落库 */
+  readonly siteDeerFromTcTiles?: DistanceMetric;
+  /** 不可推野鸡距 TC 距离（格）；按需落库 */
+  readonly siteChickenFromTcTiles?: DistanceMetric;
+  /** 第 2 近有效林缘距 TC 距离（格）；按需落库 */
+  readonly secondWoodFromTcTiles?: DistanceMetric;
 }
 
 export interface MapPhysicalModel {
@@ -288,9 +313,16 @@ export interface MapPhysicalModel {
     };
   };
   distances: MapDistances;
+  roleSiteDistances?: MapRoleSiteDistances;
   spatialRoutes?: readonly MapSpatialRoute[];
   goldPositionSamples?: MapGoldPositionReferenceGroup;
   backGoldReference?: MapBackGoldReference;
+  goldExposureStats?: MapGoldExposureStats;
+  elevationProfile?: MapElevationProfile;
+  enclosureProfile?: MapEnclosureProfile;
+  opennessProfile?: MapOpennessProfile;
+  chokepointProfile?: MapChokepointProfile;
+  nomadProfile?: MapNomadProfile;
 }
 
 export interface MapModelsData {

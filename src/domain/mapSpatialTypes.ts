@@ -11,7 +11,9 @@ export type MapSpatialTargetRole = MapPlayerRole | 'relic';
 
 export type MapSpatialRelationKind = 'direct_enemy' | 'cross_enemy' | 'ally_same_side' | 'ally_opposite_side' | 'ally_adjacent' | 'relic';
 
-export type MapSpatialEndpointKind = 'wall_or_gate' | 'gate_only' | 'relic';
+export type MapSpawnLayoutKind = 'ring_team_positions' | 'scattered_nomad';
+
+export type MapSpatialEndpointKind = 'wall_or_gate' | 'gate_only' | 'tc_edge' | 'choke_corridor' | 'tc_drop' | 'relic';
 
 export type MapSpatialRouteId =
   | 'solo_to_enemy_wall'
@@ -32,6 +34,8 @@ export type MapSpatialRouteId =
   | 'pocket_to_ally_same_flank_gate'
   | 'pocket_to_ally_opposite_flank_wall'
   | 'pocket_to_ally_opposite_flank_gate'
+  | 'pocket_to_ally_pocket_wall'
+  | 'pocket_to_ally_pocket_gate'
   | 'pocket_to_direct_enemy_pocket_wall'
   | 'pocket_to_direct_enemy_pocket_gate'
   | 'pocket_to_same_enemy_flank_wall'
@@ -39,7 +43,31 @@ export type MapSpatialRouteId =
   | 'pocket_to_opposite_enemy_flank_wall'
   | 'pocket_to_opposite_enemy_flank_gate'
   | 'pocket_to_relic_nearest'
-  | 'pocket_to_relic_farthest';
+  | 'pocket_to_relic_farthest'
+  | 'solo_to_enemy_tc'
+  | 'flank_to_direct_enemy_tc'
+  | 'flank_to_cross_enemy_tc'
+  | 'flank_to_ally_flank_tc'
+  | 'flank_to_ally_pocket_tc'
+  | 'pocket_to_ally_same_flank_tc'
+  | 'pocket_to_ally_opposite_flank_tc'
+  | 'pocket_to_ally_pocket_tc'
+  | 'pocket_to_direct_enemy_pocket_tc'
+  | 'pocket_to_same_enemy_flank_tc'
+  | 'pocket_to_opposite_enemy_flank_tc'
+  | 'solo_to_enemy_choke'
+  | 'flank_to_direct_enemy_choke'
+  | 'flank_to_cross_enemy_choke'
+  | 'flank_to_ally_flank_choke'
+  | 'flank_to_ally_pocket_choke'
+  | 'pocket_to_ally_same_flank_choke'
+  | 'pocket_to_ally_opposite_flank_choke'
+  | 'pocket_to_ally_pocket_choke'
+  | 'pocket_to_direct_enemy_pocket_choke'
+  | 'pocket_to_same_enemy_flank_choke'
+  | 'pocket_to_opposite_enemy_flank_choke'
+  | 'solo_to_nearest_enemy_tc_drop'
+  | 'solo_to_nearest_ally_tc_drop';
 
 export interface MapRankedSizeSpec {
   readonly matchSize: MapMatchSize;
@@ -64,6 +92,7 @@ export interface MapTeamLayout {
   readonly pocketsPerTeam: 0 | 1 | 2;
   readonly availableRoles: readonly MapPlayerRole[];
   readonly defaultRole: MapPlayerRole;
+  readonly spawnLayoutKind?: MapSpawnLayoutKind;
   readonly mapScaleSideFactor: number;
   readonly nominalSpawnRingRadiusTiles?: number;
   readonly spawnRingCircleRadiusPct?: number;

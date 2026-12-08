@@ -5,16 +5,35 @@ import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { getMapPhysicalModel } from '../../src/data/mapModels';
 import {
-  buildPureMapModelHref, detectWaterDependencies, extractMapSiteDistances, formatMapEnvLabel,
-  isWaterDependentBuildOrder, mapNominalMineCaps, resolveBuildMapEnv,
+  buildPureMapModelHref,
+  detectWaterDependencies,
+  extractMapSiteDistances,
+  formatMapEnvLabel,
+  isSandboxSupportedMapId,
+  isSandboxSupportedMapModel,
+  isWaterDependentBuildOrder,
+  mapNominalMineCaps,
+  resolveBuildMapEnv,
+  SANDBOX_SUPPORTED_MAP_IDS,
 } from '../../src/domain/buildMapEnv';
-import { createMineExtractionTracker, evaluateBuildMineDepletion, evaluateMineResource, type MineralExtractionTrack } from '../../src/domain/buildMineDepletion';
+import {
+  createMineExtractionTracker,
+  evaluateBuildMineDepletion,
+  evaluateMineResource,
+  type MineralExtractionTrack,
+} from '../../src/domain/buildMineDepletion';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { buildsPath } from '../../src/domain/buildRoute';
 import { resolveSiteDistances, simulateBuild, type UpgradeData } from '../../src/domain/buildSim';
 import { computeSteadyState, planCustomBuild, validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { compareBuilds, resolveCompareSlot } from '../../src/features/builds/custom/buildCompare';
-import { createCustomBuildCatalog, CUSTOM_BUILD_PRESETS, reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import {
+  createCustomBuildCatalog,
+  CUSTOM_BUILD_PRESETS,
+  reconcileDraftForCivAge,
+  resolvePresetDraft,
+  rulesForCustomBuild,
+} from '../../src/features/builds/custom/customBuildCatalog';
 import { decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
 import { draftFromSavedBuild, goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { createSavedBuildsStore } from '../../src/features/builds/custom/savedBuildsStore';
@@ -26,21 +45,34 @@ const rulesFor = rulesForCustomBuild({ core: CORE, trees });
 const UPS = Object.fromEntries(CORE.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
 
 const makeGoal = (overrides: Partial<CustomBuildGoal> = {}): CustomBuildGoal => ({
-  schemaVersion: 1, civ: 'Bengalis', targetAge: 3, milestoneBuildings: [{ buildingId: 82, count: 1 }],
-  steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 1759, buildingId: 82, count: 1 }],
-  techs: { loom: 'dark', ecoTechs: [202] }, mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 },
-  simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true }, overrides: {}, ...overrides,
+  schemaVersion: 1,
+  civ: 'Bengalis',
+  targetAge: 3,
+  milestoneBuildings: [{ buildingId: 82, count: 1 }],
+  steadyProduction: [
+    { unitId: 83, buildingId: 109, count: 1 },
+    { unitId: 1759, buildingId: 82, count: 1 },
+  ],
+  techs: { loom: 'dark', ecoTechs: [202] },
+  mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 },
+  simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true },
+  overrides: {},
+  ...overrides,
 });
 
 function makeMemStorage(): Storage {
   const map = new Map<string, string>();
   return {
-    get length() { return map.size; },
+    get length() {
+      return map.size;
+    },
     clear: () => map.clear(),
     getItem: (k: string) => map.get(k) ?? null,
     key: (i: number) => [...map.keys()][i] ?? null,
     removeItem: (k: string) => map.delete(k),
-    setItem: (k: string, v: string) => { map.set(k, v); },
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
   };
 }
 
@@ -52,17 +84,39 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     expect(resolveBuildMapEnv('arena', 'bad')).toMatchObject({ kind: 'modeled', mapId: 'arena', tier: 'typical', shouldCleanUrl: true });
     expect(resolveBuildMapEnv('black-forest', null)).toMatchObject({ kind: 'unmodeled_known', mapId: null, shouldCleanUrl: false });
     expect(resolveBuildMapEnv('not-a-map', null)).toMatchObject({ kind: 'unknown', shouldCleanUrl: true });
+    const mockNomad1v1 = structuredClone(arena);
+    mockNomad1v1.mapId = 'nomad';
+    mockNomad1v1.startingAssets.townCenterCount = 0;
+    mockNomad1v1.teamLayout = { ...mockNomad1v1.teamLayout, spawnLayoutKind: 'scattered_nomad' };
+    expect([
+      SANDBOX_SUPPORTED_MAP_IDS.has('arena'),
+      SANDBOX_SUPPORTED_MAP_IDS.has('arabia'),
+      isSandboxSupportedMapId('arena'),
+      isSandboxSupportedMapId('arabia'),
+      isSandboxSupportedMapId('black-forest'),
+      isSandboxSupportedMapId('nomad'),
+      isSandboxSupportedMapModel(arena),
+      isSandboxSupportedMapModel(mockNomad1v1),
+    ]).toEqual([true, true, true, true, false, false, true, false]);
 
     expect(extractMapSiteDistances(null, 'typical')).toBeUndefined();
-    expect([extractMapSiteDistances(arena, 'min'), extractMapSiteDistances(arena, 'typical'), extractMapSiteDistances(arena, 'max')])
-      .toEqual([{ gold: 10, stone: 10 }, { gold: 10.5, stone: 10.5 }, { gold: 11, stone: 11 }]);
+    expect([extractMapSiteDistances(arena, 'min'), extractMapSiteDistances(arena, 'typical'), extractMapSiteDistances(arena, 'max')]).toEqual([
+      { gold: 10, stone: 10 },
+      { gold: 10.5, stone: 10.5 },
+      { gold: 11, stone: 11 },
+    ]);
     expect(resolveSiteDistances(4, extractMapSiteDistances(arena, 'typical'))).toEqual({ wood: 11, berries: 12, gold: 10.5, stone: 10.5, boar: 16 });
-    expect([mapNominalMineCaps(arena), formatMapEnvLabel(null), formatMapEnvLabel('arena', 'min')]).toEqual([{ gold: 8800, stone: 1750 }, '通用标准陆图', '竞技场 1v1 · 偏近']);
+    expect([mapNominalMineCaps(arena), formatMapEnvLabel(null), formatMapEnvLabel('arena', 'min')]).toEqual([
+      { gold: 8800, stone: 1750 },
+      '通用标准陆图',
+      '竞技场 1v1 · 偏近',
+    ]);
 
     expect(buildOrders.filter((bo) => isWaterDependentBuildOrder(bo)).map((bo) => bo.id)).toEqual(['hybrid-fish-18']);
     expect(detectWaterDependencies(buildOrders.find((bo) => bo.id === 'hybrid-fish-18')!)).toMatchObject({ dependent: true, rules: ['dock', 'fishing_ship'] });
-    expect([buildsPath('Spanish'), buildsPath('Spanish', { mapId: 'arena', tier: 'typical' }), buildsPath('Spanish', { mapId: 'arena', tier: 'min' })])
-      .toEqual(['/sandbox?civ=Spanish', '/sandbox?civ=Spanish&map=arena', '/sandbox?civ=Spanish&map=arena&tier=min']);
+    expect([buildsPath('Spanish'), buildsPath('Spanish', { mapId: 'arena', tier: 'typical' }), buildsPath('Spanish', { mapId: 'arena', tier: 'min' })]).toEqual(
+      ['/sandbox?civ=Spanish', '/sandbox?civ=Spanish&map=arena', '/sandbox?civ=Spanish&map=arena&tier=min'],
+    );
     expect([
       buildPureMapModelHref(null),
       buildPureMapModelHref('arena', 'typical', 'sheep'),
@@ -87,7 +141,12 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     const arenaCat = createCustomBuildCatalog({ core: CORE, trees }, 'Malay', 3, { hasWater: false });
     expect(arenaCat.buildings.some((b) => b.buildingId === 45 || b.buildingId === 1189)).toBe(false);
     expect(arenaCat.units.some((u) => u.sites.includes(45) || u.sites.includes(1189) || u.unitId === 13)).toBe(false);
-    expect(reconcileDraftForCivAge({ core: CORE, trees }, { ...DEFAULT_CUSTOM_BUILD_DRAFT, mapId: 'arena', tier: 'typical', militaryProduction: [{ unitId: 539, buildingId: 45, count: 1 }] }).draft.militaryProduction).toEqual([]);
+    expect(
+      reconcileDraftForCivAge(
+        { core: CORE, trees },
+        { ...DEFAULT_CUSTOM_BUILD_DRAFT, mapId: 'arena', tier: 'typical', militaryProduction: [{ unitId: 539, buildingId: 45, count: 1 }] },
+      ).draft.militaryProduction,
+    ).toEqual([]);
 
     const preset = CUSTOM_BUILD_PRESETS.find((p) => p.id === 'bengalis-ratha')!;
     const genDraft = resolvePresetDraft({ core: CORE, trees }, preset, 'Bengalis');
@@ -107,9 +166,17 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     expect([store.read().corruptedCount, store.read().items.length, 'mapEnv' in store.read().items[0]!]).toEqual([0, 2, false]);
 
     const slotGen = resolveCompareSlot({ ctx, source: { kind: 'current' }, currentResult: planDraft(ctx, genDraft), savedItems: [] })!;
-    const slotArena = resolveCompareSlot({ ctx, source: { kind: 'current' }, currentResult: planDraft(ctx, resolvePresetDraft({ core: CORE, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical' })), savedItems: [] })!;
-    expect([compareBuilds(slotGen, slotGen).groups.length, compareBuilds(slotArena, slotGen).groups.length, compareBuilds(slotArena, slotGen).groups[0]!.id])
-      .toEqual([7, 8, 'mineCap']);
+    const slotArena = resolveCompareSlot({
+      ctx,
+      source: { kind: 'current' },
+      currentResult: planDraft(ctx, resolvePresetDraft({ core: CORE, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical' })),
+      savedItems: [],
+    })!;
+    expect([
+      compareBuilds(slotGen, slotGen).groups.length,
+      compareBuilds(slotArena, slotGen).groups.length,
+      compareBuilds(slotArena, slotGen).groups[0]!.id,
+    ]).toEqual([7, 8, 'mineCap']);
   });
 });
 
@@ -117,73 +184,160 @@ describe('矿源毛实采追踪、四态阈值与 +60m 稳态外推', () => {
   it('多文明非矿源排除、玛雅/马里毛净分离、步骤触顶 vs 稳态尾段触顶与无水体拒收', () => {
     const fc = buildOrders.find((b) => b.id === 'fast-castle-boom')!;
     expect('mineralExtraction' in simulateBuild(fc, 'Generic', ECO, UPS)).toBe(false);
-    const withCaps = simulateBuild(fc, 'Generic', ECO, UPS, { siteDistances: extractMapSiteDistances(arena, 'typical') }, { mineCaps: { gold: 8800, stone: 1750 } });
+    const withCaps = simulateBuild(
+      fc,
+      'Generic',
+      ECO,
+      UPS,
+      { siteDistances: extractMapSiteDistances(arena, 'typical') },
+      { mineCaps: { gold: 8800, stone: 1750 } },
+    );
     expect(withCaps.mineralExtraction).toBeDefined();
     expect(withCaps.ageUps.every((a) => a.clickVils === undefined)).toBe(true);
 
     const mineBo: BuildOrder = {
-      id: 'test-mine-order', name: { zh: '采矿', en: 'mine' }, summary: 'test', map: 'arena', style: 'other', difficulty: 'beginner', civs: [],
-      target: { vils: 16, age: 2 }, sources: [], review: { status: 'reviewed', date: '2026-01-01', notes: 't' }, license: 'CC0',
+      id: 'test-mine-order',
+      name: { zh: '采矿', en: 'mine' },
+      summary: 'test',
+      map: 'arena',
+      style: 'other',
+      difficulty: 'beginner',
+      civs: [],
+      target: { vils: 16, age: 2 },
+      sources: [],
+      review: { status: 'reviewed', date: '2026-01-01', notes: 't' },
+      license: 'CC0',
       steps: [
-        { vils: 3, actions: [{ type: 'gather', task: 'sheep', count: 3 }, { type: 'build', building: 584 }] },
+        {
+          vils: 3,
+          actions: [
+            { type: 'gather', task: 'sheep', count: 3 },
+            { type: 'build', building: 584 },
+          ],
+        },
         { vils: 6, actions: [{ type: 'gather', task: 'wood', count: 3 }] },
         { vils: 9, actions: [{ type: 'gather', task: 'gold', count: 3 }] },
         { vils: 12, actions: [{ type: 'gather', task: 'stone', count: 3 }] },
-        { vils: 16, actions: [{ type: 'gather', task: 'sheep', count: 4 }, { type: 'build', building: 68 }, { type: 'build', building: 562 }, { type: 'research', tech: 22 }] },
+        {
+          vils: 16,
+          actions: [
+            { type: 'gather', task: 'sheep', count: 4 },
+            { type: 'build', building: 68 },
+            { type: 'build', building: 562 },
+            { type: 'research', tech: 22 },
+          ],
+        },
         { vils: 16, actions: [{ type: 'ageUp', age: 2 }] },
       ],
     };
     const run = (civ: string) => simulateBuild(mineBo, civ, ECO, UPS, {}, { mineCaps: { gold: 8800, stone: 1750 } }).mineralExtraction!;
-    const mMay = run('Mayans'), mMal = run('Malians'), mPol = run('Poles');
+    const mMay = run('Mayans'),
+      mMal = run('Malians'),
+      mPol = run('Poles');
     expect(mMay.gold.minedNet / mMay.gold.minedGross).toBeCloseTo(1.15, 2);
     expect(mMay.stone.minedNet / mMay.stone.minedGross).toBeCloseTo(1.15, 2);
     expect(mMal.gold.minedNet / mMal.gold.minedGross).toBeCloseTo(1.1, 2);
     expect(mPol.nonMineNotes.polishStoneGoldTotal).toBeGreaterThan(0);
     expect(mPol.gold.minedNet).toBeCloseTo(mPol.gold.minedGross, 2);
-    expect([run('Ethiopians').nonMineNotes.ageUpGoldTotal, run('Spanish').nonMineNotes.spanishTechGoldTotal, run('Sicilians').nonMineNotes.startingStoneDelta, run('Aztecs').nonMineNotes.startingGoldDelta])
-      .toEqual([100, 20, 100, 50]);
+    expect([
+      run('Ethiopians').nonMineNotes.ageUpGoldTotal,
+      run('Spanish').nonMineNotes.spanishTechGoldTotal,
+      run('Sicilians').nonMineNotes.startingStoneDelta,
+      run('Aztecs').nonMineNotes.startingGoldDelta,
+    ]).toEqual([100, 20, 100, 50]);
     expect(run('Varangians').nonMineNotes.varangianGoldTotal).toBeGreaterThan(0);
 
-    const sarPlan = planCustomBuild(ctx, makeGoal({
-      civ: 'Saracens', milestoneBuildings: [{ buildingId: 101, count: 2 }],
-      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 38, buildingId: 101, count: 2 }],
-      market: { strategy: 'sell-stone-fast-castle', sellStoneLots: 2, buyFoodLots: 1 },
-      simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
-      mapContext: { mapId: 'arena', tier: 'typical' },
-    }));
-    expect([sarPlan.status, sarPlan.timeline!.mineralExtraction!.nonMineNotes.marketStoneNet, sarPlan.timeline!.mineralExtraction!.stone.minedGross]).toEqual(['feasible', -200, 0]);
+    const sarPlan = planCustomBuild(
+      ctx,
+      makeGoal({
+        civ: 'Saracens',
+        milestoneBuildings: [{ buildingId: 101, count: 2 }],
+        steadyProduction: [
+          { unitId: 83, buildingId: 109, count: 1 },
+          { unitId: 38, buildingId: 101, count: 2 },
+        ],
+        market: { strategy: 'sell-stone-fast-castle', sellStoneLots: 2, buyFoodLots: 1 },
+        simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
+        mapContext: { mapId: 'arena', tier: 'typical' },
+      }),
+    );
+    expect([sarPlan.status, sarPlan.timeline!.mineralExtraction!.nonMineNotes.marketStoneNet, sarPlan.timeline!.mineralExtraction!.stone.minedGross]).toEqual([
+      'feasible',
+      -200,
+      0,
+    ]);
 
     // 双堡步骤内触顶 vs 单堡纯稳态尾段触顶
-    const stepDeplete = planCustomBuild(ctx, makeGoal({
-      milestoneBuildings: [{ buildingId: 82, count: 2 }], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
-      simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
-      mapContext: { mapId: 'arena', tier: 'typical', mineCaps: { gold: 8800, stone: 900 } },
-    })).timeline!.mineralExtraction!.stone;
+    const stepDeplete = planCustomBuild(
+      ctx,
+      makeGoal({
+        milestoneBuildings: [{ buildingId: 82, count: 2 }],
+        steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+        simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
+        mapContext: { mapId: 'arena', tier: 'typical', mineCaps: { gold: 8800, stone: 900 } },
+      }),
+    ).timeline!.mineralExtraction!.stone;
     expect([stepDeplete.firstDepletedStep !== null, stepDeplete.depletedInSteadyWindow]).toEqual([true, false]);
 
-    const single = planCustomBuild(ctx, makeGoal({
-      simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
-      mapContext: { mapId: 'arena', tier: 'typical', mineCaps: { gold: 8800, stone: 1750 } },
-    }));
+    const single = planCustomBuild(
+      ctx,
+      makeGoal({
+        simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
+        mapContext: { mapId: 'arena', tier: 'typical', mineCaps: { gold: 8800, stone: 1750 } },
+      }),
+    );
     const tailCap = Math.floor(single.timeline!.mineralExtraction!.gold.minedGross - 20);
-    const tail = planCustomBuild(ctx, makeGoal({
-      simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
-      mapContext: { mapId: 'arena', tier: 'typical', mineCaps: { gold: tailCap, stone: 1750 } },
-    })).timeline!.mineralExtraction!.gold;
+    const tail = planCustomBuild(
+      ctx,
+      makeGoal({
+        simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'typical') },
+        mapContext: { mapId: 'arena', tier: 'typical', mineCaps: { gold: tailCap, stone: 1750 } },
+      }),
+    ).timeline!.mineralExtraction!.gold;
     expect([tail.firstDepletedStep, tail.depletedInSteadyWindow]).toEqual([null, true]);
 
     // 无水体拒收船坞/海港/海军与未建模地图报错
     for (const bad of [
-      makeGoal({ civ: 'Malay', milestoneBuildings: [{ buildingId: 45, count: 1 }], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], mapContext: { mapId: 'arena', tier: 'typical' } }),
-      makeGoal({ civ: 'Malay', milestoneBuildings: [{ buildingId: 1189, count: 1 }], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], mapContext: { mapId: 'arena', tier: 'typical' } }),
-      makeGoal({ civ: 'Generic', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 539, buildingId: 45, count: 1 }], mapContext: { mapId: 'arena', tier: 'typical' } }),
-      makeGoal({ civ: 'Generic', milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], mapContext: { mapId: 'black-forest' } }),
-    ]) expect(validateCustomBuildGoal(ctx, bad).ok).toBe(false);
+      makeGoal({
+        civ: 'Malay',
+        milestoneBuildings: [{ buildingId: 45, count: 1 }],
+        steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+        mapContext: { mapId: 'arena', tier: 'typical' },
+      }),
+      makeGoal({
+        civ: 'Malay',
+        milestoneBuildings: [{ buildingId: 1189, count: 1 }],
+        steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+        mapContext: { mapId: 'arena', tier: 'typical' },
+      }),
+      makeGoal({
+        civ: 'Generic',
+        milestoneBuildings: [],
+        steadyProduction: [
+          { unitId: 83, buildingId: 109, count: 1 },
+          { unitId: 539, buildingId: 45, count: 1 },
+        ],
+        mapContext: { mapId: 'arena', tier: 'typical' },
+      }),
+      makeGoal({
+        civ: 'Generic',
+        milestoneBuildings: [],
+        steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+        mapContext: { mapId: 'black-forest' },
+      }),
+    ])
+      expect(validateCustomBuildGoal(ctx, bad).ok).toBe(false);
   });
 
   it('四态边界（<80%/=80%/=100%/>100%/null）、+60m 稳态外推、玛雅/马里毛耗分离与 Tracker', () => {
     const mk = (g: number, cap: number | null, at: number | null = null): MineralExtractionTrack => ({
-      minedGross: g, minedNet: g, cap, firstDepletedAt: at, firstDepletedStep: at !== null ? 5 : null, depletedInSteadyWindow: false, grossByStep: [],
+      minedGross: g,
+      minedNet: g,
+      cap,
+      firstDepletedAt: at,
+      firstDepletedStep: at !== null ? 5 : null,
+      depletedInSteadyWindow: false,
+      grossByStep: [],
     });
     expect([
       evaluateMineResource({ resource: 'stone', track: mk(1399, 1750), allowExtrapolation: false }).status,
@@ -193,10 +347,35 @@ describe('矿源毛实采追踪、四态阈值与 +60m 稳态外推', () => {
       evaluateMineResource({ resource: 'gold', track: mk(600, null), allowExtrapolation: true }).status,
     ]).toEqual(['safe', 'approaching', 'depleted', 200, 'insufficient_evidence']);
 
-    expect(evaluateMineResource({ resource: 'gold', track: mk(600, 8800), allowExtrapolation: true, observationEndAt: 1200, landingMiners: 0, grossDrainPerVilPerMin: 16.5 }).extrapolation?.kind).toBe('no_miners');
-    const w60 = evaluateMineResource({ resource: 'gold', track: mk(680, 8800), allowExtrapolation: true, observationEndAt: 1272.4, landingMiners: 13, grossDrainPerVilPerMin: 16.52 });
+    expect(
+      evaluateMineResource({
+        resource: 'gold',
+        track: mk(600, 8800),
+        allowExtrapolation: true,
+        observationEndAt: 1200,
+        landingMiners: 0,
+        grossDrainPerVilPerMin: 16.5,
+      }).extrapolation?.kind,
+    ).toBe('no_miners');
+    const w60 = evaluateMineResource({
+      resource: 'gold',
+      track: mk(680, 8800),
+      allowExtrapolation: true,
+      observationEndAt: 1272.4,
+      landingMiners: 13,
+      grossDrainPerVilPerMin: 16.52,
+    });
     expect(w60.extrapolation?.kind).toBe('depletes_within_60m');
-    expect(evaluateMineResource({ resource: 'gold', track: mk(800, 8800), allowExtrapolation: true, observationEndAt: 1200, landingMiners: 1, grossDrainPerVilPerMin: 16.52 }).extrapolation?.kind).toBe('safe_beyond_60m');
+    expect(
+      evaluateMineResource({
+        resource: 'gold',
+        track: mk(800, 8800),
+        allowExtrapolation: true,
+        observationEndAt: 1200,
+        landingMiners: 1,
+        grossDrainPerVilPerMin: 16.52,
+      }).extrapolation?.kind,
+    ).toBe('safe_beyond_60m');
 
     const ss = (civ: string) => {
       const v = validateCustomBuildGoal(ctx, makeGoal({ civ, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }));
@@ -208,9 +387,17 @@ describe('矿源毛实采追踪、四态阈值与 +60m 稳态外推', () => {
     expect(sMal.incomePerVilPerMin.gold / sMal.mineGrossDrainPerVilPerMin!.gold).toBeCloseTo(1.1, 2);
 
     const tracker = createMineExtractionTracker({ gold: 100, stone: null }, 2);
-    tracker.record('gold', 60, 60, 10, 0, false); tracker.snapshotStep(0);
-    tracker.record('gold', 50, 50, 20, 1, false); tracker.snapshotStep(1);
+    tracker.record('gold', 60, 60, 10, 0, false);
+    tracker.snapshotStep(0);
+    tracker.record('gold', 50, 50, 20, 1, false);
+    tracker.snapshotStep(1);
     const rep = evaluateBuildMineDepletion({ mapId: 'arena', mapName: '竞技场', extraction: tracker.finish(), allowExtrapolation: false });
-    expect([rep.gold.status, rep.gold.deficit, rep.gold.depletedAt, rep.gold.depletedStep, rep.stone.status]).toEqual(['depleted', 10, 20, 1, 'insufficient_evidence']);
+    expect([rep.gold.status, rep.gold.deficit, rep.gold.depletedAt, rep.gold.depletedStep, rep.stone.status]).toEqual([
+      'depleted',
+      10,
+      20,
+      1,
+      'insufficient_evidence',
+    ]);
   });
 });
