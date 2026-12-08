@@ -131,7 +131,8 @@ describe('Issue 1951 AC1：Schema v2、四规模排位强约束与全量 fail-cl
     };
     expect(MAP_MODELS_DATA.meta.datAnchor.sha256).toBe(sources.sources.dat.sha256);
     expect(MAP_MODELS_DATA.meta.datAnchor.commit).toBe(sources.sources.dat.commit);
-    expect(MAP_MODELS_ALL.length).toBeGreaterThanOrEqual(9);
+    expect(MAP_MODELS_ALL.length).toBeGreaterThanOrEqual(12);
+    expect(getMapModelsForMap('arabia')).toHaveLength(4);
     expect(getMapModelsForMap('black-forest')).toHaveLength(4);
 
     const expected = [
@@ -330,7 +331,9 @@ describe('Issue 1951 AC2：复合键查表语义与 1v1 全链路绝对隔离', 
     expect(getMapPhysicalModel('arena', '3v3')?.matchSize).toBe('3v3');
     expect(getMapPhysicalModel('arena', '4v4')?.matchSize).toBe('4v4');
 
-    expect(getMapPhysicalModel('arabia', '4v4')).toBeUndefined();
+    expect(getMapPhysicalModel('arabia', '4v4')?.matchSize).toBe('4v4');
+    expect(getMapPhysicalModel('black-forest', '4v4')?.matchSize).toBe('4v4');
+    expect(getMapPhysicalModel('islands', '4v4')).toBeUndefined();
     expect(getMapPhysicalModel('arena', '5v5' as MapMatchSize)).toBeUndefined();
     expect(getMapPhysicalModel('arena', '' as MapMatchSize)).toBeUndefined();
     expect(getMapPhysicalModel('arena', null as unknown as MapMatchSize)).toBeUndefined();
@@ -341,14 +344,14 @@ describe('Issue 1951 AC2：复合键查表语义与 1v1 全链路绝对隔离', 
     expect(getMapAvailableMatchSizes('arena')).toEqual(['1v1', '2v2', '3v3', '4v4']);
     expect(hasMultiSizeMapModels('arena')).toBe(true);
     expect(getMapModelsForMap('arena').map((m) => m.matchSize)).toEqual(['1v1', '2v2', '3v3', '4v4']);
-    expect(getMapAvailableMatchSizes('arabia')).toEqual(['1v1']);
+    expect(getMapAvailableMatchSizes('arabia')).toEqual(['1v1', '2v2', '3v3', '4v4']);
+    expect(hasMultiSizeMapModels('arabia')).toBe(true);
+    expect(getMapModelsForMap('arabia')).toHaveLength(4);
     expect(getMapAvailableMatchSizes('black-forest')).toEqual(['1v1', '2v2', '3v3', '4v4']);
     expect(hasMultiSizeMapModels('black-forest')).toBe(true);
     expect(getMapModelsForMap('black-forest')).toHaveLength(4);
     expect(getMapAvailableMatchSizes('islands')).toEqual([]);
     expect(getMapAvailableMatchSizes('__proto__')).toEqual([]);
-    expect(hasMultiSizeMapModels('arabia')).toBe(false);
-    expect(getMapModelsForMap('arabia')).toHaveLength(1);
     expect(getMapModelsForMap('islands')).toEqual([]);
 
     expect(MAP_MODELS.length).toBeGreaterThanOrEqual(3);

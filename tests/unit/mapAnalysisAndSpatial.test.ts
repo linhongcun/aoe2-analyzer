@@ -322,6 +322,7 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       'src/data/mapReplayManifests.ts',
       'src/domain/buildMapEnv.ts',
       'src/features/maps/mapForestChokeTopologyLayout.ts',
+      'src/features/maps/mapOpenTeamTopologyLayout.ts',
     ];
     while (queue.length) {
       const cur = queue.shift()!;
@@ -450,11 +451,18 @@ describe('Map workbench URL codecs, 2D topology layouts & pure physical contract
       missing: false,
       selectedId: 'arabia',
       selectedName: '阿拉伯半岛',
-      availableSizes: ['1v1'],
+      availableSizes: ['1v1', '2v2', '3v3', '4v4'],
       isOpenMap: true,
       hasHerdChoice: true,
     });
     expect([bareDesktop.canonicalSearch, bareDesktop.parsed?.state.size, bareDesktop.parsed?.notices]).toEqual(['', '1v1', []]);
+    const arabia4v4 = getMapPhysicalModel('arabia', '4v4')!;
+    expect(resolveMapWorkbenchCapabilities(arabia4v4, getMapAvailableMatchSizes('arabia'))).toMatchObject({
+      viewMode: 'open_team',
+      isSupportedViewMode: true,
+      supportsMultiSize: true,
+      hasMultiSeedCalibration: true,
+    });
 
     const parsed4v4 = parseMapAnalysisParams(new URLSearchParams('map=arena&size=4v4&role=pocket'));
     expect(serializeMapAnalysisParams('arena', parsed4v4.state).toString()).toContain('size=4v4');

@@ -223,7 +223,15 @@ describe('骚扰模拟：守恒、算例 ①②③、重叠免疫与转次金状
     const expectedArenaSecGold =
       arena.distances.secondaryGoldFromTcTiles?.status === 'known' ? arena.distances.secondaryGoldFromTcTiles.range.typical : undefined;
     expect([aTyp.secondaryGoldToTcTiles, aTyp.thirdGoldToTcTiles, aTyp.thirdGoldIsOutsideWall]).toEqual([expectedArenaSecGold, 26.5, true]);
-    expect([arTyp.secondaryGoldToTcTiles, arTyp.relocateWalkTiles, arTyp.secondaryGoldOutsideInsideCap]).toEqual([18.99, 29.37, true]);
+    const expectedArabiaSecGold =
+      arabia.distances.secondaryGoldFromTcTiles?.status === 'known' ? arabia.distances.secondaryGoldFromTcTiles.range.typical : undefined;
+    const expectedArabiaReloc =
+      arabia.distances.mainGoldToSecondaryGoldTiles?.status === 'known' ? arabia.distances.mainGoldToSecondaryGoldTiles.range.typical : undefined;
+    expect([arTyp.secondaryGoldToTcTiles, arTyp.relocateWalkTiles, arTyp.secondaryGoldOutsideInsideCap]).toEqual([
+      expectedArabiaSecGold,
+      expectedArabiaReloc,
+      true,
+    ]);
     expect(arTyp.secondaryGoldToTcTiles).toBe(extractMapGoldRelocateDistances(arabia, 'typical')!.secondaryGoldFromTcTiles);
     const arenaSd = resolveSiteDistances(4, extractMapSiteDistances(arena, 'typical'));
     const mix = runPool({ workers: [{ task: 'gold', carried: 5.852, insideGold: 5.852 }, { task: 'gold', carried: 6.004, insideGold: 6.004 }], startStock: { food: 0, wood: 0, gold: 0, stone: 0 }, sd: arenaSd, walkTiles: 4, hasMainGoldCamp: true, mapGoldDefaults: aTyp, events: [{ type: 'gold_relocate', atSec: 0, campStrategy: 'walk_tc', targetSite: 'third' }], spawnEvents: [{ atSec: 10, task: 'gold' }], endSec: 260 });

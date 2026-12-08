@@ -1,9 +1,9 @@
 /**
- * 板块二：三分区资源账本与开局规则（issue 1867 / issue 1997）。
- * 100% 动态消费 issue 1866 summarizeZoneResources 与 resolveMapStartingAssets 输出，零硬编码。
+ * 板块二：三分区资源账本与开局规则（Issue 1867 / Issue 1995 / Issue 1996 / Issue 1997）。
+ * 100% 动态消费 summarizeZoneResources 与实测 Profile 输出，零硬编码全图矿数。
  */
 import { resolveMapCalibrationSummary, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
-import { formatMapInt, formatMapPercent, formatMapTiles1, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
+import { formatMapInt, formatMapPercent, formatMapTiles1, getQuantileTierLabels, resolveDualDistance } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel, MapZoneResourceSummary } from '../../../domain/mapModel';
 import { Icon } from '../../../shared/ui/Icon';
 import { formatNumber, resolveQuantileBand } from '../mapWorkbenchFormat';
@@ -47,11 +47,21 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
     return `${countText} ${labelName}`;
   });
   const outerRadius = outsideNear.gold.clusters[0]?.requestedRadiusFromPlayer;
-  const secGoldMetric = model.distances.secondaryGoldFromTcTiles;
-  const relocGoldMetric = model.distances.mainGoldToSecondaryGoldTiles;
-  const openGoldSamples = isOpen && model.goldPositionSamples && model.goldPositionSamples.matchIds !== undefined ? model.goldPositionSamples : null;
-  const forwardCount = openGoldSamples ? openGoldSamples.samples.filter((s) => s.classification === 'forward').length : 0;
-  const backCount = openGoldSamples ? openGoldSamples.samples.filter((s) => s.classification === 'back').length : 0;
+  const secGoldDual = resolveDualDistance(model.distances.secondaryGoldFromTcTiles);
+  const relocGoldDual = resolveDualDistance(model.distances.mainGoldToSecondaryGoldTiles);
+  const openness = model.opennessProfile;
+  const huntSplit = openness?.huntBranchSplit;
+
+  const berriesPerPlayer = inside.naturalFoodItems.find((item) => item.kind === 'berries')?.count.typical ?? 6;
+  const playerGoldQuotaTotal = model.playerCount * (inside.gold.totalTiles + outsideNear.gold.totalTiles);
+  const playerStoneQuotaTotal = model.playerCount * (inside.stone.totalTiles + outsideNear.stone.totalTiles);
+  const neutralPerResTiles =
+    center.neutralMinesClustersPerResource !== undefined && center.neutralMinesTilesPerCluster !== undefined
+      ? center.neutralMinesClustersPerResource * center.neutralMinesTilesPerCluster
+      : 0;
+  const totalGoldTiles = playerGoldQuotaTotal + neutralPerResTiles;
+  const totalStoneTiles = playerStoneQuotaTotal + neutralPerResTiles;
+  const totalBerryBushes = model.playerCount * berriesPerPlayer;
 
   return (
     <section className="map-wb-section" aria-labelledby="map-wb-zones-head" data-testid="map-zone-ledger">
@@ -142,11 +152,26 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
             </div>
             {isOpen && (
               <div className="map-zone-dl-block map-zone-open-callout" data-testid="map-open-deer-chicken-note">
-                <dt>鹿类 vs 野鸡（50% 互斥分支）</dt>
+                <dt>鹿群 vs 不可推野鸡（实测互斥分流）</dt>
                 <dd className="map-zone-dl-note">
-                  Arabia.rms 生态分支：鹿类（近群 <span className="num nw">20–28</span> / 远群 <span className="num nw">36–40 格</span>，各{' '}
-                  <span className="num nw">2–4 只</span>）与小猎物/野鸡（近群 <span className="num nw">18</span> / 远群 <span className="num nw">36–40 格</span>
-                  ，各 <span className="num nw">6–8 只</span>）各占 <span className="num nw">50%</span> 互斥，不会同时作为默认保底存量。
+                  Arabia.rms 生态分支：鹿群（近群 <span className="num nw">20–28</span> / 远群 <span className="num nw">36–40 格</span>，各{' '}
+                  <span className="num nw">2–4 只</span>）与不可推野鸡（近群 <span className="num nw">18</span> / 远群{' '}
+                  <span className="num nw">36–40 格</span>，各 <span className="num nw">6–8 只</span>）脚本按 <span className="num nw">50%</span>{' '}
+                  互斥，不会同时作为默认保底存量。
+                  {huntSplit && (
+                    <>
+                      {' '}
+                      本档实测分流：鹿群 <strong className="num nw">{formatMapPercent(huntSplit.deerRatio.ratio)}</strong>（
+                      <span className="num nw">
+                        {huntSplit.deerRatio.count}/{huntSplit.deerRatio.total}
+                      </span>
+                      ） · 野鸡 <strong className="num nw">{formatMapPercent(huntSplit.chickenRatio.ratio)}</strong>（
+                      <span className="num nw">
+                        {huntSplit.chickenRatio.count}/{huntSplit.chickenRatio.total}
+                      </span>
+                      ）。
+                    </>
+                  )}
                 </dd>
               </div>
             )}
@@ -161,7 +186,17 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
               <dt>木材</dt>
               <dd className="map-zone-dl-note">
                 {isOpen ? (
-                  '基地散树 + 零散林团（非封闭背林）；可采总量待采样'
+                  openness ? (
+                    <>
+                      基地散树 + 零散林团（非封闭背林）；第 1 / 2 近有效林缘中位{' '}
+                      <span className="num nw">
+                        {formatMapTiles1(openness.firstWoodlineTiles.p50)} / {formatMapTiles1(openness.secondWoodlineTiles.p50)} 格
+                      </span>
+                      ，背向有效林带出现率 <span className="num nw">{formatMapPercent(openness.backWoodlinePresenceRatio.ratio)}</span>。
+                    </>
+                  ) : (
+                    '基地散树 + 零散林团（非封闭背林）；可采总量待采样'
+                  )
                 ) : isForestChoke ? (
                   '主空地内圈散树 + 外围厚树海林带（支持重型投石车开林）；有效林缘距见上方实测'
                 ) : model.enclosureProfile ? (
@@ -242,17 +277,24 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
                     副金/副石 <span className="num nw">≥ 22 格</span> · 三金 <span className="num nw">≥ 28 格</span>
                   </dd>
                 </div>
-                {secGoldMetric?.status === 'known' && (
+                {secGoldDual.known && secGoldDual.primaryRange && (
                   <div>
                     <dt>TC 至较近备用金</dt>
                     <dd>
                       <span className="num nw">
-                        {secGoldMetric.range.min.toFixed(2)} / {secGoldMetric.range.typical.toFixed(2)} / {secGoldMetric.range.max.toFixed(2)} 格
+                        {formatMapTiles1(secGoldDual.primaryRange.min)} / {formatMapTiles1(secGoldDual.primaryRange.typical)} /{' '}
+                        {formatMapTiles1(secGoldDual.primaryRange.max)} 格
                       </span>
+                      {secGoldDual.mode === 'walkable' && secGoldDual.straightRange && (
+                        <span className="map-stat-muted">
+                          {' '}
+                          （直线 <span className="num nw">{formatMapTiles1(secGoldDual.straightRange.typical)}</span>）
+                        </span>
+                      )}
                     </dd>
                   </div>
                 )}
-                {relocGoldMetric?.status === 'known' && (
+                {relocGoldDual.known && relocGoldDual.primaryRange && (
                   <div>
                     <dt className="map-open-inline-label ds-inline-wrap">
                       <span>主金</span>
@@ -261,8 +303,15 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
                     </dt>
                     <dd>
                       <span className="num nw">
-                        {relocGoldMetric.range.min.toFixed(2)} / {relocGoldMetric.range.typical.toFixed(2)} / {relocGoldMetric.range.max.toFixed(2)} 格
+                        {formatMapTiles1(relocGoldDual.primaryRange.min)} / {formatMapTiles1(relocGoldDual.primaryRange.typical)} /{' '}
+                        {formatMapTiles1(relocGoldDual.primaryRange.max)} 格
                       </span>
+                      {relocGoldDual.mode === 'walkable' && relocGoldDual.straightRange && (
+                        <span className="map-stat-muted">
+                          {' '}
+                          （直线 <span className="num nw">{formatMapTiles1(relocGoldDual.straightRange.typical)}</span>）
+                        </span>
+                      )}
                     </dd>
                   </div>
                 )}
@@ -359,10 +408,12 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
               </>
             )}
             {isOpen && (
-              <div>
-                <dt>全图金矿与浆果核实</dt>
+              <div data-testid="map-open-total-mines">
+                <dt>全图按规模资源请求（{model.matchSize}）</dt>
                 <dd>
-                  <span className="num nw">36 金 · 24 石 · 12 浆果</span>
+                  <span className="num nw">
+                    {formatMapInt(totalGoldTiles)} 金 · {formatMapInt(totalStoneTiles)} 石 · {formatMapInt(totalBerryBushes)} 浆果
+                  </span>
                 </dd>
               </div>
             )}
@@ -431,42 +482,6 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
           )}
         </p>
       </div>
-
-      {openGoldSamples && (
-        <details className="map-zone-axis-details ds-surface" data-testid="map-open-axis-details">
-          <summary>
-            查看 <span className="num nw">{openGoldSamples.samples.length}</span> 出生位主金前/背轴向投影参照明细（
-            <span className="num nw">
-              {openGoldSamples.sampleMatchCount} 局 · {forwardCount} 前 {backCount} 背
-            </span>{' '}
-            · 非概率）
-          </summary>
-          <div className="map-wb-table-wrap" tabIndex={0} aria-label="6 出生位主金前背轴向投影参照明细表">
-            <table className="map-wb-prov-table map-open-sticky-table">
-              <thead>
-                <tr>
-                  <th>对局 / 槽位</th>
-                  <th>轴向投影（己 TC 至敌 TC）</th>
-                  <th>相对方位</th>
-                </tr>
-              </thead>
-              <tbody>
-                {openGoldSamples.samples.map((s) => (
-                  <tr key={`${s.matchId}:${s.slot}`}>
-                    <td className="num nw">
-                      {s.matchId} / {s.slot}
-                    </td>
-                    <td className="num nw">
-                      {s.axialProjectionTiles > 0 ? `+${s.axialProjectionTiles.toFixed(2)} 格` : `${s.axialProjectionTiles.toFixed(2)} 格`}
-                    </td>
-                    <td>{s.classification === 'forward' ? '前向（朝敌）' : '背向（远离敌）'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
     </section>
   );
 }

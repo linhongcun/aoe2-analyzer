@@ -10,6 +10,8 @@ import type { HarassmentMapGoldDefaults } from './buildHarassmentTypes';
 import { buildPureMapModelHref } from './buildMapEnv';
 import { calculateTravelTime, createMapAnalysisContext } from './mapAnalysisTravel';
 import type { MapAnalysisContext, TravelTimeResult } from './mapAnalysisTypes';
+import { resolveMapCalibrationSummary, type MapCalibrationSummary } from './mapCalibrationSummary';
+import { formatMapTiles1 } from './mapMetricFormat';
 import { resolveStartingScoutUnitId } from './mapModel';
 import type { DistanceMetric, DistanceTier, MapPhysicalModel, TileRange, UnknownDistanceMetric } from './mapModelTypes';
 import type { Trees, Unit } from './types';
@@ -45,6 +47,7 @@ interface SandboxArabiaStrategyModel {
   readonly isGeneric: boolean;
   readonly tier: DistanceTier;
   readonly age: SandboxStrategyAge;
+  readonly calibration: MapCalibrationSummary;
   readonly physicalHref: string;
   readonly tcDistanceRange: TileRange | null;
   readonly tcDistanceTiles: number | null;
@@ -84,8 +87,6 @@ const UNKNOWN_DISTANCE_FALLBACK: UnknownDistanceMetric = {
     summary: '当前地图缺少该直线下界测距。',
   },
 };
-
-const fmtTiles = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function resolveUnitAvailability(
   unit: Unit | undefined,
@@ -186,8 +187,13 @@ export function buildSandboxArabiaStrategyModel(input: SandboxArabiaStrategyInpu
     outbound: { unitId: 83, civ, age, distance: relocMetric },
   });
 
+  const calibration = resolveMapCalibrationSummary(model);
   const straightLineNoticeZh = tcDistanceRange
-    ? `直线下界（3 局 6 出生位实测 ${fmtTiles(tcDistanceRange.min)} / ${fmtTiles(tcDistanceRange.typical)} / ${fmtTiles(tcDistanceRange.max)} 格），不含树林、建筑、坡地与微操绕行。`
+    ? calibration.state === 'calibrated'
+      ? `直线下界（${calibration.sampleMatchCount} 局 DE ${calibration.dataBuild} 排位实测 P10 / P50 / P90：${formatMapTiles1(tcDistanceRange.min)} / ${formatMapTiles1(tcDistanceRange.typical)} / ${formatMapTiles1(tcDistanceRange.max)} 格），不含树林、建筑、坡地与微操绕行；含绕行的 8 邻接可通行路径详见阿拉伯半岛物理模型页。`
+      : calibration.sampleMatchCount > 0
+        ? `直线下界（${calibration.sampleMatchCount} 局同版实测最小 / 中位 / 最大：${formatMapTiles1(tcDistanceRange.min)} / ${formatMapTiles1(tcDistanceRange.typical)} / ${formatMapTiles1(tcDistanceRange.max)} 格，未满 30 局校准门槛），不含树林、建筑、坡地与微操绕行。`
+        : `直线下界（脚本参考区间：${formatMapTiles1(tcDistanceRange.min)} / ${formatMapTiles1(tcDistanceRange.typical)} / ${formatMapTiles1(tcDistanceRange.max)} 格），不含树林、建筑、坡地与微操绕行。`
     : '直线下界理论最快参考，不含树林、建筑、坡地与微操绕行。';
 
   return {
@@ -196,6 +202,7 @@ export function buildSandboxArabiaStrategyModel(input: SandboxArabiaStrategyInpu
     isGeneric,
     tier,
     age,
+    calibration,
     physicalHref: buildPureMapModelHref(model.mapId, tier),
     tcDistanceRange,
     tcDistanceTiles,

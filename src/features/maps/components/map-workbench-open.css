@@ -1,6 +1,5 @@
-/* 开放图（1v1）物理建模工作台样式（Issue 1958）。
- * 100% 消费 tokens.css 语义令牌，零硬编码色值，保持 map-workbench.css 低于 800 行，
- * 并通过 border-collapse: separate + 实底背景保证 <=560px 首列 sticky 冻结零透字。 */
+/* 开放图（1v1 / 2v2 / 3v3 / 4v4）物理建模工作台样式（Issue 1958 / Issue 1996）。
+ * 100% 消费 tokens.css 语义令牌，零硬编码色值，@container map-wb 断点统一置于文件最末尾。 */
 
 /* 开放图 2D 拓扑 SVG 语义类 */
 .map-open-terrain-bg {
@@ -13,6 +12,18 @@
   stroke: var(--color-line);
   stroke-width: 1;
   stroke-dasharray: 5 4;
+}
+.map-open-elev-halo {
+  fill: color-mix(in srgb, var(--color-accent-graphic) 12%, transparent);
+  stroke: color-mix(in srgb, var(--color-accent-graphic) 36%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.map-open-elev-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-accent-graphic) 36%, transparent);
+  stroke-width: 0.9;
+  stroke-dasharray: 3 3;
 }
 .map-open-forest-patch {
   fill: var(--color-good-soft);
@@ -29,6 +40,21 @@
   stroke-dasharray: 5 3;
   stroke-linecap: round;
 }
+.map-open-ref-line {
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+  opacity: 0.45;
+  stroke-linecap: round;
+}
+.map-open-ref-line.is-enemy { stroke: var(--color-bad); }
+.map-open-ref-line.is-ally { stroke: var(--color-link); }
+.map-open-ref-line.is-relic { stroke: var(--color-accent); }
+.map-open-route-arrow.is-enemy { fill: var(--color-bad); }
+.map-open-route-arrow.is-ally { fill: var(--color-link); }
+.map-open-route-arrow.is-relic { fill: var(--color-accent); }
+.map-open-node-btn { cursor: pointer; }
+.map-open-node-btn:focus { outline: none; }
+.map-open-node-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .map-open-swatch-reloc {
   background: transparent;
   border: 0;
@@ -36,81 +62,105 @@
   height: 0;
   width: 14px;
 }
-
-/* 右卡：开放空间几何速览 */
-.map-open-geo-intro {
-  margin: 0;
-  font-size: var(--fs-xs);
-  line-height: 1.55;
+.map-open-swatch-elev {
+  background: color-mix(in srgb, var(--color-accent-graphic) 14%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--color-accent-graphic) 55%, transparent);
+  border-radius: var(--radius-pill);
 }
-.map-open-kpi-stack, .map-open-kpi-pair { gap: var(--space-2); }
-.map-open-kpi-focus {
+.map-open-inline-label { gap: 3px; }
+
+/* 3v3 / 4v4 边家成对路径对照卡 */
+.map-arabia-paired-card {
   padding: 10px 12px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-md);
+  gap: 8px;
+  border-color: var(--color-accent-border);
   background: var(--color-route-current);
+}
+.map-arabia-paired-head { gap: 6px 8px; }
+.map-arabia-paired-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
   color: var(--color-on-route-current);
 }
-.map-open-kpi-focus-val {
-  margin-top: 2px;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-accent);
-  line-height: 1.25;
+.map-arabia-paired-grid { gap: 8px; }
+.map-arabia-paired-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
 }
-.map-open-kpi-box { padding: 9px 10px; min-width: 0; }
-.map-open-kpi-label { line-height: 1.35; }
-.map-open-kpi-val {
-  margin-top: 3px;
+.map-arabia-paired-cell strong {
   font-size: var(--fs-body);
-  font-weight: 700;
   color: var(--color-text);
   line-height: 1.25;
 }
-.map-open-kpi-meta { margin-top: 2px; line-height: 1.4; }
-.map-open-inline-label { gap: 3px; }
-.map-open-facts {
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-line);
-  line-height: 1.5;
-}
-.map-open-facts strong { color: var(--color-text); }
 
-/* 6 出生位主金前/背轴向参照 */
-.map-open-axis-box { gap: 8px; padding: 10px 12px; }
-.map-open-axis-head, .map-open-axis-chips { gap: 6px; }
-.map-open-axis-title {
-  font-size: var(--fs-xs);
+/* 独立紧凑板块「开放地形与高地起伏实测」（破除 .map-feature-slot 双列挤压） */
+.map-arabia-openness-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+  gap: var(--space-3);
+}
+.map-arabia-panel-head { gap: 6px 10px; }
+.map-arabia-kpi-grid,
+.map-arabia-detail-grid,
+.map-arabia-openness-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.map-arabia-openness-split { gap: 8px; }
+.map-arabia-detail-card {
+  padding: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.map-arabia-detail-title {
+  margin: 0;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--color-text);
-}
-.map-open-axis-chip {
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border);
-  font-size: var(--fs-xs);
-  font-weight: 600;
   line-height: 1.35;
 }
-.map-open-axis-chip.is-forward {
-  background: var(--color-warn-soft);
-  border-color: var(--color-warn);
-  color: var(--color-warn);
+.map-arabia-single-metric {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
 }
-.map-open-axis-chip.is-back {
-  background: var(--color-good-soft);
-  border-color: var(--color-good);
-  color: var(--color-good);
-}
-.map-open-axis-note {
-  margin: 0;
-  font-size: var(--fs-xs);
-  line-height: 1.45;
+.map-arabia-big-num {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
 }
 
-/* 三分区开放图鹿/鸡互斥框与 6 出生位折叠表 */
+/* 手机 <900px 次级细分默认单行折叠 */
+.map-arabia-subdetails {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.map-arabia-subdetails > summary {
+  display: list-item;
+  list-style-position: inside;
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.map-arabia-subdetails-body {
+  padding-bottom: var(--space-3);
+}
+
+/* 三分区开放图鹿/鸡互斥框 */
 .map-zone-open-callout {
   padding: 8px 10px;
   border: 1px solid var(--color-warn);
@@ -119,35 +169,13 @@
 }
 .map-zone-open-callout dt { color: var(--color-warn); font-weight: 700; }
 .map-zone-open-callout dd.map-zone-dl-note { color: var(--color-text); }
-.map-zone-axis-details { margin-top: var(--space-3); padding: 0 var(--space-3) var(--space-2); }
-.map-zone-axis-details > summary {
-  display: list-item;
-  list-style-position: inside;
-  min-height: 44px;
-  padding: 10px 0;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.5;
-  cursor: pointer;
-}
 
-/* <=560px 首列 sticky 实底冻结（防深色透字） */
-.map-open-sticky-table { border-collapse: separate; border-spacing: 0; }
-@media (max-width: 720px) {
-  .map-open-kpi-pair { grid-template-columns: minmax(0, 1fr); }
-  .map-open-sticky-table th:first-child, .map-open-sticky-table td:first-child {
-    position: sticky;
-    left: 0;
-    min-width: 108px;
-    max-width: 132px;
-    border-right: 1px solid var(--color-border);
-    box-shadow: 4px 0 8px -4px var(--color-shadow);
-    white-space: normal;
-  }
-  .map-open-sticky-table th:first-child.nw, .map-open-sticky-table td:first-child.nw { max-width: none; white-space: nowrap; }
-  .map-open-sticky-table thead th:first-child { z-index: 3; background: var(--color-surface-2); }
-  .map-open-sticky-table tbody td:first-child { z-index: 2; background: var(--color-surface); }
-}
-@media (min-width: 901px) {
+/* 容器查询断点统一置于文件最末尾（Issue 1996） */
+@container map-wb (min-width: 660px) {
   .map-open-spatial-grid { grid-template-columns: 1.04fr 0.96fr; }
+  .map-arabia-kpi-grid,
+  .map-arabia-detail-grid,
+  .map-arabia-openness-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

@@ -30,22 +30,19 @@ export interface MapWorkbenchControlsProps {
 export function MapWorkbenchControls({ capabilities, calibration, state, actions, herdPresets, showHerdChoice, liveNotice }: MapWorkbenchControlsProps) {
   const activeSpec = MAP_RANKED_SIZE_SPECS[state.size];
   const tierLabels = getQuantileTierLabels(calibration.state);
-  const isLegacyOpenSmallSample = capabilities.isOpenMap && calibration.state === 'small_sample';
-  const seedLabelText = isLegacyOpenSmallSample ? '样本档位' : tierLabels.groupLabel;
+  const seedLabelText = tierLabels.groupLabel;
 
-  const physicalNote = isLegacyOpenSmallSample
-    ? '3 局 6 出生位实测直线下界（最小 / 中位 / 最大），非 30 局以上全量排位分位，不含林木与坡地绕行；起始牲畜对应 Arabia.rms 8 羊（4+2+2）与 7 牛（3+2+2）变体。'
-    : capabilities.isForestChoke
-      ? calibration.state === 'calibrated'
-        ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方黑森林排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），林道步距采用 8 邻接加权可通行路径并同步对照直线下界，隘口格宽采用 4 邻接最小节点割；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
-        : calibration.state === 'small_sample'
-          ? `当前为同版 DE ${calibration.dataBuild} 标准 2 人局 ${formatMapInt(calibration.sampleMatchCount)} 局实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，不标 P10 / P90；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
-          : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本静态区间下限 / 中位 / 上限；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
-      : calibration.state === 'calibrated'
-        ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），主读数采用 8 邻接加权可通行路径并同步对照直线下界；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
-        : calibration.state === 'small_sample'
-          ? `当前仅 ${formatMapInt(calibration.sampleMatchCount)} 局同版实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，非全量分位；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
-          : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本生成区间下限 / 中位 / 上限。`;
+  const physicalNote = capabilities.isForestChoke
+    ? calibration.state === 'calibrated'
+      ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方黑森林排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），林道步距采用 8 邻接加权可通行路径并同步对照直线下界，隘口格宽采用 4 邻接最小节点割；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+      : calibration.state === 'small_sample'
+        ? `当前为同版 DE ${calibration.dataBuild} 标准 2 人局 ${formatMapInt(calibration.sampleMatchCount)} 局实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，不标 P10 / P90；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+        : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本静态区间下限 / 中位 / 上限；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+    : calibration.state === 'calibrated'
+      ? `基于 ${formatMapInt(calibration.sampleMatchCount)} 局 DE ${calibration.dataBuild} 官方排位录像实测分位（偏近 P10 / 典型 P50 / 偏远 P90），主读数采用 8 邻接加权可通行路径并同步对照直线下界；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+      : calibration.state === 'small_sample'
+        ? `当前仅 ${formatMapInt(calibration.sampleMatchCount)} 局同版实测（未满 30 局校准门槛），档位对应实测最小 / 中位 / 最大，非全量分位；起始牲畜对应 8 羊（4+2+2）与 7 牛（3+2+2）变体。`
+        : `当前规模 0 局实测，档位仅反映 ${calibration.scriptFile} 脚本生成区间下限 / 中位 / 上限。`;
 
   return (
     <div className="map-wb-controls ds-card ds-stack-md" data-testid="map-wb-controls">
@@ -125,7 +122,7 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
                 onClick={() => actions.patchState({ seed: tier })}
               >
                 <span className="map-wb-seed-main nw">{label}</span>
-                {!isLegacyOpenSmallSample && <span className="map-wb-seed-sub num nw">{tierLabels.tierCode[tier]}</span>}
+                <span className="map-wb-seed-sub num nw">{tierLabels.tierCode[tier]}</span>
               </button>
             ))}
           </div>

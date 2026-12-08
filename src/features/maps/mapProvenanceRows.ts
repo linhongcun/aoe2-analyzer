@@ -1,6 +1,6 @@
 /**
- * 页尾溯源区 Layer 1 纯数据行构造器（Issue 1995 / Issue 1997，零 React / 零 CORE / 零 ECO）。
- * 统一使用 formatMapTiles1 与短原子词数组，按 enclosureProfile / enclosedKind 条件分支围墙与林道口径行。
+ * 页尾溯源区 Layer 1 纯数据行构造器（Issue 1995 / Issue 1996 / Issue 1997，零 React / 零 CORE / 零 ECO）。
+ * 统一使用 formatMapTiles1 与短原子词数组，按 enclosedKind 精确分流开放图、林道隘口图与封闭石墙图。
  */
 import type { MapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import {
@@ -42,6 +42,7 @@ export interface ProvenanceBasisRow {
 }
 
 export function buildProvenanceSummaryCards(model: MapPhysicalModel, calibration: MapCalibrationSummary): readonly ProvenanceSummaryCard[] {
+  const isOpen = model.topology.enclosedKind === 'open';
   const tierLabels = getQuantileTierLabels(calibration.state);
   const isForestChoke = model.topology.enclosedKind === 'forest_choke';
   const reveal = model.chokepointProfile?.revealMapBreakdown;
@@ -73,7 +74,9 @@ export function buildProvenanceSummaryCards(model: MapPhysicalModel, calibration
       ? '建筑外缘起算可通行步距，4 邻接迭代最小节点割测隘口格宽'
       : '仅脚本生成参数，当前规模无录像样本'
     : calibration.hasWalkableMetrics
-      ? '城门外缘起算，同步对照直线下界'
+      ? isOpen
+        ? '城镇中心边缘起算，同步对照直线下界'
+        : '城门外缘起算，同步对照直线下界'
       : '不含地形与建筑障碍绕行';
 
   return [
@@ -183,6 +186,24 @@ const FOREST_SITE_PROVENANCE_ITEMS: readonly (readonly [MapBaseSiteDistanceKey, 
   ['siteBoarFromTcTiles', 'TC 边缘至常规引猎野猪', '主空地常规 2 头野猪距 TC 边缘实测距。'],
 ];
 
+const OPEN_BASE_SITE_ROWS: readonly {
+  readonly id: string;
+  readonly key: MapBaseSiteDistanceKey;
+  readonly label: string;
+  readonly fallback: string;
+  readonly optional?: boolean;
+}[] = [
+  { id: 'open-site-wood-1', key: 'siteWoodFromTcTiles', label: '己方 TC 边缘至第 1 近有效林缘', fallback: '剔除散树，按森林地形或 8 邻接有效林带实测。' },
+  { id: 'open-site-wood-2', key: 'secondWoodFromTcTiles', label: '己方 TC 边缘至第 2 近有效林缘', fallback: '按第 2 近独立有效林带实测。', optional: true },
+  { id: 'open-site-gold-1', key: 'siteGoldFromTcTiles', label: '己方 TC 边缘至主金（7 块）', fallback: '脚本最小距 12 格，开放地形无围护。' },
+  { id: 'open-site-gold-2', key: 'secondaryGoldFromTcTiles', label: '己方 TC 边缘至次金（4 块）', fallback: '脚本最小距 22 格，作为主要备金矿点。' },
+  { id: 'open-site-stone-1', key: 'siteStoneFromTcTiles', label: '己方 TC 边缘至主石（5 块）', fallback: '脚本最小距 16 格。' },
+  { id: 'open-site-berries', key: 'siteBerriesFromTcTiles', label: '己方 TC 边缘至主浆果（6 丛）', fallback: '脚本最小距 12 格。' },
+  { id: 'open-site-boar', key: 'siteBoarFromTcTiles', label: '己方 TC 边缘至大型引猎（2 野猪）', fallback: '脚本最小距 18 格。' },
+  { id: 'open-site-deer', key: 'siteDeerFromTcTiles', label: '己方 TC 边缘至可推猎物（鹿群）', fallback: '50% 鹿群分支按实际出现局数分流实测。', optional: true },
+  { id: 'open-site-chicken', key: 'siteChickenFromTcTiles', label: '己方 TC 边缘至不可推野鸡', fallback: '50% 野鸡分支按实际出现局数分流实测。', optional: true },
+];
+
 function buildForestChokeBasisRows(
   model: MapPhysicalModel,
   role: MapPlayerRole,
@@ -212,59 +233,64 @@ function buildForestChokeBasisRows(
       note: `全图 ${formatMapInt(c.relicCount)} 件圣物距出生点 ≥ ${relicMin} 格${c.relicTempMinSpacingTiles !== undefined ? `，同批临时间距 ${formatMapTiles1(c.relicTempMinSpacingTiles)} 格` : ''}。`,
     },
   ];
-
   for (const route of getSpatialRoutes(model, { role })) {
     rows.push(buildWalkableRow(`spatial-${route.routeId}`, route.labelZh, route.metric, route.metric.provenance.summary));
   }
-
   const cp = model.chokepointProfile;
   if (cp) {
     rows.push(
-      buildQuantileBandRow(
-        'choke-main-width',
-        '前线主隘口最窄格宽（最小节点割）',
-        'walkable_path_bfs',
-        cp.mainChokeWidthTiles,
-        calibration,
-        ' 格',
-        `剔除面积 < ${formatMapInt(cp.noiseTreeIslandMinKeepTiles)} 格噪点树岛后 4 邻接迭代最小节点割，等价理论最少封堵格数。`,
-      ),
+      buildQuantileBandRow('choke-main-width', '前线主隘口最窄格宽（最小节点割）', 'walkable_path_bfs', cp.mainChokeWidthTiles, calibration, ' 格', `剔除面积 < ${formatMapInt(cp.noiseTreeIslandMinKeepTiles)} 格噪点树岛后 4 邻接迭代最小节点割，等价理论最少封堵格数。`),
     );
     if (cp.sideChokeWidthTiles) {
-      rows.push(
-        buildQuantileBandRow(
-          'choke-side-width',
-          '额外侧道最窄格宽',
-          'walkable_path_bfs',
-          cp.sideChokeWidthTiles,
-          calibration,
-          ' 格',
-          '仅统计存在 ≥ 2 条独立林间通道对局中的副道最窄格宽。',
-        ),
-      );
+      rows.push(buildQuantileBandRow('choke-side-width', '额外侧道最窄格宽', 'walkable_path_bfs', cp.sideChokeWidthTiles, calibration, ' 格', '仅统计存在 ≥ 2 条独立林间通道对局中的副道最窄格宽。'));
     }
     rows.push(
-      buildQuantileBandRow(
-        'choke-thin-wall',
-        '相邻空地薄林壁厚度（最短穿林距）',
-        'straight_line_lower_bound',
-        cp.thinForestWallTiles,
-        calibration,
-        ' 格',
-        '两家相邻空地间穿越森林带的最短欧氏厚度（纯直线下界）。',
-      ),
+      buildQuantileBandRow('choke-thin-wall', '相邻空地薄林壁厚度（最短穿林距）', 'straight_line_lower_bound', cp.thinForestWallTiles, calibration, ' 格', '两家相邻空地间穿越森林带的最短欧氏厚度（纯直线下界）。'),
     );
   }
-
   if (calibration.state !== 'rms_only') {
     for (const [key, label, note] of FOREST_SITE_PROVENANCE_ITEMS) {
       const metric = resolveRoleSiteMetric(model, role, key);
-      if (metric?.status === 'known') {
-        rows.push(buildWalkableRow(`site-${key}`, label, metric, note));
-      }
+      if (metric?.status === 'known') rows.push(buildWalkableRow(`site-${key}`, label, metric, note));
     }
   }
+  return rows;
+}
 
+function buildOpenProvenanceBasisRows(model: MapPhysicalModel, role: MapPlayerRole): readonly ProvenanceBasisRow[] {
+  const d = model.distances;
+  const c = model.zones.center;
+  const relicMin = formatMapInt(c.relicMinDistanceFromPlayerTiles);
+  const rows: ProvenanceBasisRow[] = [
+    {
+      id: 'script-relic-min',
+      label: '出生点至中场圣物（脚本约束）',
+      basis: 'rms_script_radius',
+      tierText: `≥ ${relicMin} 格`,
+      extremeText: '—',
+      note: `全图 ${formatMapInt(c.relicCount)} 件圣物距出生点 ≥ ${relicMin} 格${c.relicTempMinSpacingTiles !== undefined ? `，同批临时间距 ${formatMapTiles1(c.relicTempMinSpacingTiles)} 格` : ''}。`,
+    },
+  ];
+  if (model.matchSize === '1v1') {
+    rows.push(
+      buildWalkableRow('open-tc-to-enemy-tc', '己方 TC 边缘至敌方 TC 边缘', d.ownTcToEnemyTcTiles, '1v1 双方城镇中心占地边缘实测间距。'),
+      buildWalkableRow('open-gold-relocate', '主金至较近备用金转场', d.mainGoldToSecondaryGoldTiles, '主金被压或采空后的备金转场实测距离。'),
+      buildWalkableRow('open-tc-to-relic-near', '己方 TC 边缘至近侧圣物', d.ownGateToRelicNearestTiles, `全图 ${formatMapInt(c.relicCount)} 件圣物中最近 1 件。`),
+      buildWalkableRow('open-tc-to-relic-med', '己方 TC 边缘至中位圣物', d.ownGateToRelicMedianTiles, `全图 ${formatMapInt(c.relicCount)} 件圣物排序中位 1 件。`),
+      buildWalkableRow('open-tc-to-relic-far', '己方 TC 边缘至最远圣物', d.ownGateToRelicFarthestTiles, `全图 ${formatMapInt(c.relicCount)} 件圣物中最远 1 件。`),
+    );
+  } else {
+    for (const route of getSpatialRoutes(model, { role })) {
+      rows.push(buildWalkableRow(`spatial-${route.routeId}`, route.labelZh, route.metric, route.metric.provenance.summary));
+    }
+    const relocMetric = resolveRoleSiteMetric(model, role, 'mainGoldToSecondaryGoldTiles');
+    rows.push(buildWalkableRow('open-gold-relocate', '主金至较近备用金转场', relocMetric, '按当前角色分层统计的主金至备金转场实测距离。'));
+  }
+  for (const item of OPEN_BASE_SITE_ROWS) {
+    const metric = resolveRoleSiteMetric(model, role, item.key);
+    if (item.optional && metric?.status !== 'known') continue;
+    rows.push(buildWalkableRow(item.id, item.label, metric, item.fallback));
+  }
   return rows;
 }
 
@@ -275,6 +301,9 @@ export function buildProvenanceBasisRows(
 ): readonly ProvenanceBasisRow[] {
   if (model.topology.enclosedKind === 'forest_choke') {
     return buildForestChokeBasisRows(model, role, calibration);
+  }
+  if (model.topology.enclosedKind === 'open') {
+    return buildOpenProvenanceBasisRows(model, role);
   }
 
   const d = model.distances;
