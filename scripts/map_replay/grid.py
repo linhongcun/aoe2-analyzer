@@ -142,12 +142,12 @@ def build_spatial_grid(replay: ParsedReplay, arena_gates_passable: bool = False)
             if oid in STONE_WALL_IDS or oid in GATE_POST_IDS:
                 wall_mask[idx] = 1
             elif oid in GATE_CENTER_IDS:
-                # 4-tile gate center spans 2 middle passable tiles around center
+                # 4-tile gate center spans only the 2 middle passable tiles (|dx|, |dy| <= 0.6), never perpendicular wall sides
                 gate_mask[idx] = 1
-                for dx, dy in DIRS_4:
+                for dx, dy in DIRS_8:
                     nx, ny = gx + dx, gy + dy
                     if 0 <= nx < w and 0 <= ny < h:
-                        if abs((nx + 0.5) - obj.x) <= 1.1 and abs((ny + 0.5) - obj.y) <= 1.1:
+                        if abs((nx + 0.5) - obj.x) <= 0.6 and abs((ny + 0.5) - obj.y) <= 0.6:
                             gate_mask[ny * w + nx] = 1
 
     # Remove gate_mask overlaps with gate posts
@@ -807,11 +807,13 @@ def analyze_black_forest_topology(
     comp0 = {i for i, d in enumerate(d_team0_all) if d >= 0}
     comp1 = {i for i, d in enumerate(d_team1_all) if d >= 0}
 
-    # Per-player BFS inside own team component (for accurate sector attribution & bias)
+    # Per-player BFS inside own team component (sector attribution) AND on unblocked passable_4 (symmetric chokePositionBias)
     player_dists: dict[int, list[int]] = {}
+    pre_player_dists: dict[int, list[int]] = {}
     for pid, (tx, ty) in players_tc.items():
         disk = _base_disk_cells(work_pass, w, h, tx, ty, min(chosen_radius, 4.0))
         player_dists[pid] = _bfs_4_distances(work_pass, w, h, disk)
+        pre_player_dists[pid] = _bfs_4_distances(passable_4, w, h, disk)
 
     # Also compute pre-cut unweighted shortest paths per front pair to distinguish main vs side choke
     def shortest_path_cells(p_a: int, p_b: int) -> set[int]:
@@ -860,19 +862,35 @@ def analyze_black_forest_topology(
             best = min(math.hypot((c % w) + 0.5 - tx, (c // w) + 0.5 - ty) for c in band)
         return best
 
+    def pre_dist_player_to_band(pid: int, band: Sequence[int]) -> float:
+        dmap = pre_player_dists[pid]
+        best = math.inf
+        for c in band:
+            d = dmap[c]
+            if d >= 0 and d < best:
+                best = float(d)
+        if best == math.inf:
+            tx, ty = players_tc[pid]
+            best = min(math.hypot((c % w) + 0.5 - tx, (c // w) + 0.5 - ty) for c in band)
+        return best
+
     is_1v1 = len(players_tc) == 2
     sector_bands: dict[str, list[dict[str, float | int | bool]]] = {}
     all_bands: list[dict[str, float | int | bool]] = []
 
     for b_s, b_t in raw_bands:
         d0_by_p = {p: dist_player_to_band(p, b_s) for p in team0}
-        d1_by_p = {p: dist_player_to_band(p, b_s) for p in team1}
+        d1_by_p = {p: dist_player_to_band(p, b_t) for p in team1}
         p0 = min(d0_by_p, key=lambda p: d0_by_p[p])
         p1 = min(d1_by_p, key=lambda p: d1_by_p[p])
 
-        # Equal-width midpoint distance for chokePositionBias (P2-3)
-        d0_mid = 0.5 * (d0_by_p[p0] + dist_player_to_band(p0, b_t)) if b_t is not b_s else d0_by_p[p0]
-        d1_mid = 0.5 * (d1_by_p[p1] + dist_player_to_band(p1, b_t)) if b_t is not b_s else d1_by_p[p1]
+        # Equal-width midpoint distance on unblocked passable_4 for symmetric 4-BFS chokePositionBias
+        if b_t is not b_s:
+            d0_mid = 0.5 * (pre_dist_player_to_band(p0, b_s) + pre_dist_player_to_band(p0, b_t))
+            d1_mid = 0.5 * (pre_dist_player_to_band(p1, b_s) + pre_dist_player_to_band(p1, b_t))
+        else:
+            d0_mid = pre_dist_player_to_band(p0, b_s)
+            d1_mid = pre_dist_player_to_band(p1, b_s)
         denom = d0_mid + d1_mid
         bias = min(d0_mid, d1_mid) / denom if denom > 1e-9 else 0.5
 
@@ -886,8 +904,8 @@ def analyze_black_forest_topology(
             elif r0 == "flank" and r1 == "flank" and s0 == s1:
                 sector = f"flank_{s0}"
             elif r0 == "flank" and r1 == "flank":
-                # P2-3: cross-side flanks -> nearer flank end
-                sector = f"flank_{s0}" if d0_by_p[p0] <= d1_by_p[p1] else f"flank_{s1}"
+                # P2-3: cross-side flanks -> nearer flank end (symmetric midpoint distance)
+                sector = f"flank_{s0}" if d0_mid <= d1_mid else f"flank_{s1}"
             elif r0 == "flank":
                 # P2-3: flank + pocket -> flank end
                 sector = f"flank_{s0}"

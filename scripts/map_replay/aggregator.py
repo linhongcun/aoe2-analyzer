@@ -254,7 +254,8 @@ def _aggregate_elevation(records: Sequence[tuple[str, dict[str, Any]]]) -> dict[
             if el["mainGoldContrast"] is not None:
                 rb["contrasts"].append(str(el["mainGoldContrast"]))
 
-    if not slopes:
+    main_contrast = compute_elevation_contrast(contrasts)
+    if not slopes or main_contrast is None:
         return None
     role_bd: dict[str, Any] = {}
     for role, rb in by_role.items():
@@ -272,7 +273,7 @@ def _aggregate_elevation(records: Sequence[tuple[str, dict[str, Any]]]) -> dict[
         "observedCount": len(slopes),
         "isMultiSeedCalibrated": len(mids) >= MULTI_SEED_MIN_MATCHES,
         "base15TileSlopeRatio": compute_quantiles(slopes, decimals=3, include_mean=False),
-        "mainGoldElevationContrast": compute_elevation_contrast(contrasts),
+        "mainGoldElevationContrast": main_contrast,
         "tcLocalMaxDeficitTiles": compute_quantiles(deficits, decimals=2, include_mean=False),
         "midfieldMaxElevationRange": compute_quantiles(midfields, decimals=2, include_mean=False),
     }
@@ -332,12 +333,17 @@ def _aggregate_arena(records: Sequence[tuple[str, dict[str, Any]]]) -> dict[str,
         "observedCount": len(all_spawns),
         "isMultiSeedCalibrated": len(mids) >= MULTI_SEED_MIN_MATCHES,
         "wallLeakSkippedSpawns": wall_leaks,
-        **summarize_spawns(all_spawns),
-        "outsideThirdGoldToWallExt": compute_quantiles([s["outsideThirdGoldToWallExt"] for s in all_spawns if s["outsideThirdGoldToWallExt"] is not None], 2, False),
-        "outsideThirdGoldToOwnGate": compute_quantiles([s["outsideThirdGoldToOwnGate"] for s in all_spawns if s["outsideThirdGoldToOwnGate"] is not None], 2, False),
-        "outsideSecondaryStoneToWallExt": compute_quantiles([s["outsideSecStoneToWallExt"] for s in all_spawns if s["outsideSecStoneToWallExt"] is not None], 2, False),
-        "outsideSecondaryStoneToOwnGate": compute_quantiles([s["outsideSecStoneToOwnGate"] for s in all_spawns if s["outsideSecStoneToOwnGate"] is not None], 2, False),
+        **{k: v for k, v in summarize_spawns(all_spawns).items() if v is not None},
     }
+    for k, vals in (
+        ("outsideThirdGoldToWallExt", [s["outsideThirdGoldToWallExt"] for s in all_spawns if s["outsideThirdGoldToWallExt"] is not None]),
+        ("outsideThirdGoldToOwnGate", [s["outsideThirdGoldToOwnGate"] for s in all_spawns if s["outsideThirdGoldToOwnGate"] is not None]),
+        ("outsideSecondaryStoneToWallExt", [s["outsideSecStoneToWallExt"] for s in all_spawns if s["outsideSecStoneToWallExt"] is not None]),
+        ("outsideSecondaryStoneToOwnGate", [s["outsideSecStoneToOwnGate"] for s in all_spawns if s["outsideSecStoneToOwnGate"] is not None]),
+    ):
+        q = compute_quantiles(vals, 2, False)
+        if q is not None:
+            out[k] = q
     if splits:
         n_sp = len(splits)
         out["relicSplit1v1"] = {
@@ -347,7 +353,7 @@ def _aggregate_arena(records: Sequence[tuple[str, dict[str, Any]]]) -> dict[str,
         }
     if len(by_role) > 1 or "flank" in by_role:
         out["roleBreakdown"] = {
-            r: {"sampleMatchCount": len(rm), "observedCount": len(rl), **summarize_spawns(rl)}
+            r: {"sampleMatchCount": len(rm), "observedCount": len(rl), **{k: v for k, v in summarize_spawns(rl).items() if v is not None}}
             for r, (rm, rl) in by_role.items()
         }
     return out
@@ -390,10 +396,14 @@ def _aggregate_arabia(records: Sequence[tuple[str, dict[str, Any]]]) -> dict[str
         "sectorCount": ARABIA_SECTOR_COUNT,
         **summarize_spawns(all_spawns),
         "huntBranchSplit": {
-            "deerRatio": compute_ratio(sum(1 for s in hunt_spawns if s["hasDeer"]), len(hunt_spawns)),
-            "chickenRatio": compute_ratio(sum(1 for s in hunt_spawns if s["hasChicken"]), len(hunt_spawns)),
-            "deerDistanceTiles": compute_quantiles([s["deerDist"] for s in all_spawns if s["deerDist"] is not None], 2, False),
-            "chickenDistanceTiles": compute_quantiles([s["chickenDist"] for s in all_spawns if s["chickenDist"] is not None], 2, False),
+            k: v
+            for k, v in {
+                "deerRatio": compute_ratio(sum(1 for s in hunt_spawns if s["hasDeer"]), len(hunt_spawns)),
+                "chickenRatio": compute_ratio(sum(1 for s in hunt_spawns if s["hasChicken"]), len(hunt_spawns)),
+                "deerDistanceTiles": compute_quantiles([s["deerDist"] for s in all_spawns if s["deerDist"] is not None], 2, False),
+                "chickenDistanceTiles": compute_quantiles([s["chickenDist"] for s in all_spawns if s["chickenDist"] is not None], 2, False),
+            }.items()
+            if v is not None
         },
     }
     if len(by_role) > 1 or "flank" in by_role:
@@ -453,7 +463,6 @@ def _aggregate_black_forest(records: Sequence[tuple[str, dict[str, Any]]], revea
         "channelCount": compute_quantiles(ch_cnts, 2, False),
         "extraChannelOccurrenceRatio": compute_ratio(sum(1 for f in extra_flags if f), len(extra_flags)),
         "mainChokeWidthTiles": compute_quantiles(main_w, 2, False),
-        "sideChokeWidthTiles": compute_quantiles(side_w, 2, False),
         "widthBucketRatios": {
             "narrowLe6": compute_ratio(sum(1 for wv in all_w if wv <= 6.0), nw),
             "medium7To12": compute_ratio(sum(1 for wv in all_w if 6.0 < wv <= 12.0), nw),
@@ -461,14 +470,20 @@ def _aggregate_black_forest(records: Sequence[tuple[str, dict[str, Any]]], revea
         },
         "chokePositionBias": compute_quantiles(biases, 3, False),
         "detourRatio": compute_quantiles(detours, 3, False),
-        "thinForestWallTiles": compute_quantiles(thin_walls, 2, False),
         "homePondPresenceRatio": compute_ratio(sum(1 for f in ponds if f), len(ponds)),
-        "shoreFishPerPond": compute_quantiles(pond_fish, 2, False),
         "regularBoarCount": compute_quantiles(reg_b, 2, False),
         "extraBoarCount": compute_quantiles(ext_b, 2, False),
         "corridorWolfCount": compute_quantiles(wolves, 2, False),
         "revealMapBreakdown": reveal_breakdown,
     }
+    for k, vals in (
+        ("sideChokeWidthTiles", side_w),
+        ("thinForestWallTiles", thin_walls),
+        ("shoreFishPerPond", pond_fish),
+    ):
+        q = compute_quantiles(vals, 2, False)
+        if q is not None:
+            out[k] = q
     if ally_conn:
         out["allyFlankPocketConnectedRatio"] = compute_ratio(sum(1 for f in ally_conn if f), len(ally_conn))
     return out
@@ -544,8 +559,10 @@ def _aggregate_nomad(records: Sequence[tuple[str, dict[str, Any]]], match_size: 
         flags["abandon"].extend(nm["abandonFlags"])
         flags["pU18"].extend(nm["playerU18Flags"])
         flags["pU25"].extend(nm["playerU25Flags"])
-        flags["mU18"].append(bool(nm["matchU18"]))
-        flags["mU25"].append(bool(nm["matchU25"]))
+        if nm["playerU18Flags"]:
+            flags["mU18"].append(bool(nm["matchU18"]))
+        if nm["playerU25Flags"]:
+            flags["mU25"].append(bool(nm["matchU25"]))
         flags["r15G"].extend(nm["r15GoldFlags"])
         flags["r15S"].extend(nm["r15StoneFlags"])
         flags["r15W"].extend(nm["r15WoodFlags"])
@@ -582,16 +599,17 @@ def _aggregate_nomad(records: Sequence[tuple[str, dict[str, Any]]], match_size: 
             "nearCoast8To15": compute_ratio(sum(1 for d in lists["tcCoast"] if 8.0 < d <= 15.0), n_tc),
             "inlandGt15": compute_ratio(sum(1 for d in lists["tcCoast"] if d > 15.0), n_tc),
         },
-        "firstDockBuildSec": compute_quantiles(lists["dockSec"], 2, False),
         "dockToDeepFishWaterTiles": {
-            "nearest1": compute_quantiles(lists["df1"], 2, False),
-            "nearest2": compute_quantiles(lists["df2"], 2, False),
-            "nearest3": compute_quantiles(lists["df3"], 2, False),
+            k: v
+            for k, v in {
+                "nearest1": compute_quantiles(lists["df1"], 2, False),
+                "nearest2": compute_quantiles(lists["df2"], 2, False),
+                "nearest3": compute_quantiles(lists["df3"], 2, False),
+            }.items()
+            if v is not None
         },
         "nearestEnemyTcTiles": compute_quantiles(lists["enemySt"], 2, False),
         "nearestEnemyTcWalkableTiles": compute_quantiles(lists["enemyWk"], 2, False),
-        "nearestAllyTcTiles": compute_quantiles(lists["allySt"], 2, False),
-        "nearestAllyTcWalkableTiles": compute_quantiles(lists["allyWk"], 2, False),
         "closeDropRates": {
             "under18PlayerRatio": compute_ratio(sum(1 for f in flags["pU18"] if f), len(flags["pU18"])),
             "under18MatchRatio": compute_ratio(sum(1 for f in flags["mU18"] if f), len(flags["mU18"])),
@@ -601,33 +619,53 @@ def _aggregate_nomad(records: Sequence[tuple[str, dict[str, Any]]], match_size: 
         "seaAreaRatio": compute_quantiles(lists["seaRatio"], 3, False),
         "coastlineTileCount": compute_quantiles(lists["coastCnt"], 2, False),
         "fisheryPerPlayer": {
-            "deepFishPerPlayer": compute_quantiles(lists["dfPerP"], 2, False),
-            "shoreFishPerPlayer": compute_quantiles(lists["sfPerP"], 2, False),
-            "usableLandTilesPerPlayer": compute_quantiles(lists["landPerP"], 2, False),
-            "coastlineToDeepFishTiles": compute_quantiles(lists["coastToDf"], 2, False),
+            k: v
+            for k, v in {
+                "deepFishPerPlayer": compute_quantiles(lists["dfPerP"], 2, False),
+                "shoreFishPerPlayer": compute_quantiles(lists["sfPerP"], 2, False),
+                "usableLandTilesPerPlayer": compute_quantiles(lists["landPerP"], 2, False),
+                "coastlineToDeepFishTiles": compute_quantiles(lists["coastToDf"], 2, False),
+            }.items()
+            if v is not None
         },
         "islandResourcesPerPlayer": {
-            "goldTilesPerPlayer": compute_quantiles(lists["goldPerP"], 2, False),
-            "stoneTilesPerPlayer": compute_quantiles(lists["stonePerP"], 2, False),
-            "relicCount": compute_quantiles(lists["relics"], 2, False),
-            "livestockPerPlayer": compute_quantiles(lists["livePerP"], 2, False),
-            "boarPerPlayer": compute_quantiles(lists["boarPerP"], 2, False),
-            "deerPerPlayer": compute_quantiles(lists["deerPerP"], 2, False),
-            "berriesPerPlayer": compute_quantiles(lists["berryPerP"], 2, False),
-            "chickenPerPlayer": compute_quantiles(lists["chickPerP"], 2, False),
+            k: v
+            for k, v in {
+                "goldTilesPerPlayer": compute_quantiles(lists["goldPerP"], 2, False),
+                "stoneTilesPerPlayer": compute_quantiles(lists["stonePerP"], 2, False),
+                "relicCount": compute_quantiles(lists["relics"], 2, False),
+                "livestockPerPlayer": compute_quantiles(lists["livePerP"], 2, False),
+                "boarPerPlayer": compute_quantiles(lists["boarPerP"], 2, False),
+                "deerPerPlayer": compute_quantiles(lists["deerPerP"], 2, False),
+                "berriesPerPlayer": compute_quantiles(lists["berryPerP"], 2, False),
+                "chickenPerPlayer": compute_quantiles(lists["chickPerP"], 2, False),
+            }.items()
+            if v is not None
         },
         "tc15TileReachable": {
-            "goldPresenceRatio": compute_ratio(sum(1 for f in flags["r15G"] if f), len(flags["r15G"])),
-            "stonePresenceRatio": compute_ratio(sum(1 for f in flags["r15S"] if f), len(flags["r15S"])),
-            "woodlinePresenceRatio": compute_ratio(sum(1 for f in flags["r15W"] if f), len(flags["r15W"])),
-            "shoreFishPresenceRatio": compute_ratio(sum(1 for f in flags["r15F"] if f), len(flags["r15F"])),
-            "nearestGoldTiles": compute_quantiles(lists["r15GoldD"], 2, False),
-            "nearestStoneTiles": compute_quantiles(lists["r15StoneD"], 2, False),
-            "nearestWoodlineTiles": compute_quantiles(lists["r15WoodD"], 2, False),
-            "nearestShoreFishTiles": compute_quantiles(lists["r15SfishD"], 2, False),
+            k: v
+            for k, v in {
+                "goldPresenceRatio": compute_ratio(sum(1 for f in flags["r15G"] if f), len(flags["r15G"])),
+                "stonePresenceRatio": compute_ratio(sum(1 for f in flags["r15S"] if f), len(flags["r15S"])),
+                "woodlinePresenceRatio": compute_ratio(sum(1 for f in flags["r15W"] if f), len(flags["r15W"])),
+                "shoreFishPresenceRatio": compute_ratio(sum(1 for f in flags["r15F"] if f), len(flags["r15F"])),
+                "nearestGoldTiles": compute_quantiles(lists["r15GoldD"], 2, False),
+                "nearestStoneTiles": compute_quantiles(lists["r15StoneD"], 2, False),
+                "nearestWoodlineTiles": compute_quantiles(lists["r15WoodD"], 2, False),
+                "nearestShoreFishTiles": compute_quantiles(lists["r15SfishD"], 2, False),
+            }.items()
+            if v is not None
         },
         "civBonusCaveatZh": "排位自然样本包含各文明初始资源与建造速度差异（如西班牙造速、波斯/马里初始资源等），落城与首训时刻反映真实排位自然分布。",
     }
+    for k, vals in (
+        ("firstDockBuildSec", lists["dockSec"]),
+        ("nearestAllyTcTiles", lists["allySt"]),
+        ("nearestAllyTcWalkableTiles", lists["allyWk"]),
+    ):
+        q = compute_quantiles(vals, 2, False)
+        if q is not None:
+            out[k] = q
     return out
 
 

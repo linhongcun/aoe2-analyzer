@@ -302,6 +302,27 @@ class TestDijkstraAndGeometry(unittest.TestCase):
             self.assertEqual(g_ar.land_passable[15 * w + 15], 1, f"gate {gid} should be passable")
             self.assertEqual(g_ar.land_passable[5 * w + 15], 0, "stone wall should block")
 
+        # P2-2: horizontal (64 at (15.0, 15.5)) & vertical (88 at (15.5, 15.0)) gates must NOT bleed perpendicularly
+        p_hgate = ParsedReplay(
+            TARGET_BUILD, 68.9, 0, "00000000-0000-4000-8000-000000000012", 29, 120, w, h, 0, 0, 200, 0, 2, 5, 0, 0, 0, "", False,
+            (), bytes([0] * (w * h)), tuple([0] * (w * h)),
+            (ReplayObject(80, 1, 64, 501, 15.0, 15.5, 0.0),),
+        )
+        g_hg = build_spatial_grid(p_hgate, arena_gates_passable=True)
+        self.assertEqual((g_hg.gate_mask[15 * w + 14], g_hg.gate_mask[15 * w + 15]), (1, 1))
+        self.assertEqual((g_hg.gate_mask[14 * w + 15], g_hg.gate_mask[16 * w + 15]), (0, 0))
+        self.assertEqual((g_hg.gate_mask[14 * w + 14], g_hg.gate_mask[16 * w + 14]), (0, 0))
+
+        p_vgate = ParsedReplay(
+            TARGET_BUILD, 68.9, 0, "00000000-0000-4000-8000-000000000013", 29, 120, w, h, 0, 0, 200, 0, 2, 5, 0, 0, 0, "", False,
+            (), bytes([0] * (w * h)), tuple([0] * (w * h)),
+            (ReplayObject(80, 1, 88, 502, 15.5, 15.0, 0.0),),
+        )
+        g_vg = build_spatial_grid(p_vgate, arena_gates_passable=True)
+        self.assertEqual((g_vg.gate_mask[14 * w + 15], g_vg.gate_mask[15 * w + 15]), (1, 1))
+        self.assertEqual((g_vg.gate_mask[15 * w + 14], g_vg.gate_mask[15 * w + 16]), (0, 0))
+        self.assertEqual((g_vg.gate_mask[14 * w + 14], g_vg.gate_mask[14 * w + 16]), (0, 0))
+
     def test_woodline_denoising_arabia_openness_exposure_and_elevation(self) -> None:
         w = h = 120
         elev = [0] * (w * h)
@@ -414,9 +435,60 @@ class TestBlackForestDinicAndArena(unittest.TestCase):
             self.assertEqual(len(bands), 1)
             self.assertEqual(bands[0]["width"], 6)
             self.assertTrue(bands[0]["is_main"])
-            # Equal-width straight corridor midpoint bias ~0.5 (P2-3)
-            self.assertGreater(float(bands[0]["bias"]), 0.40)
+            # Equal-width straight corridor midpoint bias ~0.5 (P2-3 / R1 P1-2)
+            self.assertGreaterEqual(float(bands[0]["bias"]), 0.49)
         self.assertTrue(all(res.ally_flank_pocket_connected))
+
+    def test_p1_2_bf_diagonal_and_u_shaped_corridor_symmetric_bias(self) -> None:
+        # Case A: 100% mirror-symmetric 1v1 45-degree diagonal corridor (b_t != b_s)
+        w = h = 120
+        terr = bytearray([10] * (w * h))
+
+        def carve(x0: int, y0: int, x1: int, y1: int) -> None:
+            for y in range(max(1, y0), min(h - 1, y1)):
+                for x in range(max(1, x0), min(w - 1, x1)):
+                    terr[y * w + x] = 0
+
+        carve(10, 10, 32, 32)
+        carve(88, 88, 110, 110)
+        for k in range(28, 92):
+            for off in range(-2, 3):
+                if 1 <= k + off < w - 1:
+                    terr[k * w + (k + off)] = 0
+        tcs = {1: (20.0, 20.0), 2: (100.0, 100.0)}
+        roles = assign_ring_roles([(1, 0, 20.0, 20.0), (2, 1, 100.0, 100.0)], w, h, "ring_team_positions")
+        parsed = ParsedReplay(
+            TARGET_BUILD, 68.9, 0, "00000000-0000-4000-8000-000000000014", 12, 120, w, h, 1, 0, 200, 0, 2, 5, 0, 0, 0, "", False,
+            (), bytes(terr), tuple([0] * (w * h)), (),
+        )
+        res_diag = analyze_black_forest_topology(build_spatial_grid(parsed, arena_gates_passable=False), tcs, roles)
+        self.assertTrue(res_diag.valid)
+        self.assertEqual(len(res_diag.all_bands), 1)
+        self.assertGreaterEqual(float(res_diag.all_bands[0]["bias"]), 0.49)
+
+        # Case B: 100% mirror-symmetric 1v1 U-shaped corridor (b_t != b_s)
+        terr_u = bytearray([10] * (w * h))
+
+        def carve_u(x0: int, y0: int, x1: int, y1: int) -> None:
+            for y in range(max(1, y0), min(h - 1, y1)):
+                for x in range(max(1, x0), min(w - 1, x1)):
+                    terr_u[y * w + x] = 0
+
+        carve_u(10, 55, 32, 77)
+        carve_u(88, 55, 110, 77)
+        carve_u(22, 18, 27, 60)  # left vertical arm
+        carve_u(22, 18, 98, 23)  # top horizontal bridge
+        carve_u(93, 18, 98, 60)  # right vertical arm
+        tcs_u = {1: (20.0, 66.0), 2: (100.0, 66.0)}
+        roles_u = assign_ring_roles([(1, 0, 20.0, 66.0), (2, 1, 100.0, 66.0)], w, h, "ring_team_positions")
+        parsed_u = ParsedReplay(
+            TARGET_BUILD, 68.9, 0, "00000000-0000-4000-8000-000000000015", 12, 120, w, h, 1, 0, 200, 0, 2, 5, 0, 0, 0, "", False,
+            (), bytes(terr_u), tuple([0] * (w * h)), (),
+        )
+        res_u = analyze_black_forest_topology(build_spatial_grid(parsed_u, arena_gates_passable=False), tcs_u, roles_u)
+        self.assertTrue(res_u.valid)
+        self.assertEqual(len(res_u.all_bands), 1)
+        self.assertGreaterEqual(float(res_u.all_bands[0]["bias"]), 0.49)
 
     def test_p1_1_extra_side_choke_and_thin_forest_wall(self) -> None:
         grid, tcs, roles = self._make_bf_4v4_grid(add_north_side_choke=True, add_thin_wall_4=True)
@@ -461,6 +533,47 @@ class TestBlackForestDinicAndArena(unittest.TestCase):
         self.assertEqual(len(ar["spawns"]), 1)
         self.assertAlmostEqual(ar["spawns"][0]["mgNearestWallExt"], 5.0, places=2)
         self.assertEqual(ar["relicSplit1v1"], "5:0")  # deterministic tie-break to P1
+
+    def test_p1_1_arena_multi_gate_nearest_gate_relic_walkable_and_split(self) -> None:
+        w = h = 120
+        objs: list[ReplayObject] = [
+            ReplayObject(80, 1, 109, 1, 30.0, 60.0, 0.0),
+            ReplayObject(80, 2, 109, 2, 85.0, 60.0, 0.0),
+            # P1 square wall [20..40] x [50..70] with TWO gates:
+            # North gate at (30, 50) placed FIRST in object list, East gate at (40, 60) SECOND
+            *[ReplayObject(80, 1, 117, 100 + i, 20.5 + i, 50.5, 0.0) for i in range(21) if 20 + i != 30],
+            *[ReplayObject(80, 1, 117, 130 + i, 20.5 + i, 70.5, 0.0) for i in range(21)],
+            *[ReplayObject(80, 1, 117, 160 + i, 20.5, 51.5 + i, 0.0) for i in range(19)],
+            *[ReplayObject(80, 1, 117, 190 + i, 40.5, 51.5 + i, 0.0) for i in range(19) if 51 + i != 60],
+            ReplayObject(80, 1, 64, 250, 30.5, 50.5, 0.0),  # gates_by_p[1][0]: North side gate (far from relic!)
+            ReplayObject(80, 1, 88, 251, 40.5, 60.5, 0.0),  # gates_by_p[1][1]: East front gate (9 tiles from relic!)
+            # P2 square wall [66..95] x [50..70] with West front gate at (66, 60) (15 tiles from relic!)
+            *[ReplayObject(80, 2, 117, 300 + i, 66.5 + i, 50.5, 0.0) for i in range(30)],
+            *[ReplayObject(80, 2, 117, 340 + i, 66.5 + i, 70.5, 0.0) for i in range(30)],
+            *[ReplayObject(80, 2, 117, 380 + i, 95.5, 51.5 + i, 0.0) for i in range(19)],
+            *[ReplayObject(80, 2, 117, 410 + i, 66.5, 51.5 + i, 0.0) for i in range(19) if 51 + i != 60],
+            ReplayObject(80, 2, 88, 450, 66.5, 60.5, 0.0),
+            # 5 relics at x=50 around y=60: 9 tiles from P1 East gate (40,60), 15 tiles from P2 West gate (66,60), 21+ from P1 North gate
+            *[ReplayObject(70, 0, 285, 500 + k, 50.5, 58.5 + k, 0.0) for k in range(5)],
+        ]
+        players = (
+            ReplayPlayerHeader(0, 1, "P1", 1, 101, 2, 2, 0),
+            ReplayPlayerHeader(1, 2, "P2", 1, 102, 3, 3, 1),
+        )
+        parsed = ParsedReplay(
+            TARGET_BUILD, 68.9, 0, "00000000-0000-4000-8000-000000000016", 29, 120, w, h, 0, 0, 200, 0, 2, 5, 0, 0, 0, "", False,
+            players, bytes([0] * (w * h)), tuple([0] * (w * h)), tuple(objs),
+        )
+        feat = extract_match_features(parsed, "arena", "1v1")
+        ar = feat["mapSpecific"]["arena"]
+        self.assertEqual(ar["wallLeaks"], 0)
+        # All 5 relics are strictly closer to P1's East gate (9 tiles) than P2's West gate (15 tiles)
+        self.assertEqual(ar["relicSplit1v1"], "5:0")
+        rn = feat["spatialRoutes"]["solo_to_relic_nearest"]
+        # P1 nearest relic is at (50, 60) -> straight=9.0, walkable=9.0, detour=1.000 (NOT clamped to 21.02!)
+        self.assertAlmostEqual(min(rn["straight"]), 9.0, places=3)
+        self.assertAlmostEqual(min(rn["walkable"]), 9.0, places=3)
+        self.assertAlmostEqual(min(rn["detour"]), 1.0, places=3)
 
 
 class TestNomadActionsAndProfile(unittest.TestCase):
@@ -549,7 +662,15 @@ class TestNomadActionsAndProfile(unittest.TestCase):
             (10, 0, 59, 36, 56.5, 50.5, 0),
             (70, 0, 285, 37, 60.5, 60.5, 0),
         ]
-        raw = build_synthetic_replay(map_id="nomad", match_size="1v1", terrains=bytes(terr), objects=objs, body_stream=bytes(stream))
+        elev = [0] * (w * h)
+        # Raised hill on enemy side of gold (33.5, 30.5) so Nomad elevation contrast is non-trivial (R1 P1-3)
+        for y in range(29, 33):
+            for x in range(36, 39):
+                elev[y * w + x] = 2
+
+        raw = build_synthetic_replay(
+            map_id="nomad", match_size="1v1", terrains=bytes(terr), elevations=elev, objects=objs, body_stream=bytes(stream)
+        )
         parsed = parse_and_validate_replay(raw, "nomad", "1v1")
         feat = extract_match_features(parsed, "nomad", "1v1")
         nm = feat["mapSpecific"]["nomad"]
@@ -571,6 +692,35 @@ class TestNomadActionsAndProfile(unittest.TestCase):
         self.assertEqual(nprof["actualGridDimensionTiles"], 126)
         self.assertIsNotNone(nprof["fisheryPerPlayer"]["coastlineToDeepFishTiles"])
         self.assertIsNotNone(nprof["islandResourcesPerPlayer"]["livestockPerPlayer"])
+
+        # R1 P1-3: Nomad elevationProfile.mainGoldElevationContrast MUST be non-null & schema-valid
+        eprof = rep["commonMetrics"]["elevationProfile"]
+        self.assertIsNotNone(eprof)
+        mc = eprof["mainGoldElevationContrast"]
+        self.assertIsNotNone(mc)
+        self.assertEqual(mc["totalSpawns"], 2)
+        self.assertEqual(mc["higherCount"] + mc["flatCount"] + mc["lowerCount"], 2)
+        self.assertGreaterEqual(mc["lowerCount"], 1)
+        self.assertIn("solo", eprof["roleBreakdown"])
+        self.assertEqual(eprof["roleBreakdown"]["solo"]["mainGoldElevationContrast"]["totalSpawns"], 2)
+
+        # R1 P2-3: one-sided dropout match (no valid enemy TC pairs) must NOT dilute matchU18/matchU25 denominator
+        dropout_feat = {
+            **feat,
+            "mapSpecific": {
+                "nomad": {
+                    **nm,
+                    "playerU18Flags": [],
+                    "playerU25Flags": [],
+                    "matchU18": False,
+                    "matchU25": False,
+                }
+            },
+        }
+        rep2 = build_frozen_report("nomad", "1v1", [("9001", feat), ("9002", dropout_feat)], [], {}, 2, ["rm_1v1"], ["any"], 360)
+        cd2 = rep2["mapSpecific"]["nomadProfile"]["closeDropRates"]
+        self.assertEqual(cd2["under18MatchRatio"], {"count": 1, "total": 1, "ratio": 1.0})
+        self.assertEqual(cd2["under25MatchRatio"], {"count": 1, "total": 1, "ratio": 1.0})
 
 
 class TestStatsGuardsAndRepoHygiene(unittest.TestCase):

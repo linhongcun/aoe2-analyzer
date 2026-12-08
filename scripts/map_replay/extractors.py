@@ -850,8 +850,9 @@ def _extract_arena_details(
             rdists: list[tuple[float, float | None]] = []
             for rel in relics:
                 rb = obj_tile_box(rel.x, rel.y)
-                st = min(box_edge_distance(tile_box(*g), rb) for g in s_gates)
-                wk = walkable_distance_to_box(dmap, grid.land_passable, w, h, tile_box(*s_gates[0]), rb) if dmap else None
+                nearest_g = min(s_gates, key=lambda g: box_edge_distance(tile_box(*g), rb))
+                st = box_edge_distance(tile_box(*nearest_g), rb)
+                wk = walkable_distance_to_box(dmap, grid.land_passable, w, h, tile_box(*nearest_g), rb) if dmap else None
                 if wk is not None:
                     wk = max(st, wk)
                 rdists.append((st, wk))
@@ -866,10 +867,14 @@ def _extract_arena_details(
                 c2 = 0
                 for rel in relics:
                     rb = obj_tile_box(rel.x, rel.y)
-                    s1 = min(box_edge_distance(tile_box(*g), rb) for g in gates_by_p[p1])
-                    s2 = min(box_edge_distance(tile_box(*g), rb) for g in gates_by_p[p2])
-                    w1 = walkable_distance_to_box(gate_dmaps[p1], grid.land_passable, w, h, tile_box(*gates_by_p[p1][0]), rb) or s1
-                    w2 = walkable_distance_to_box(gate_dmaps[p2], grid.land_passable, w, h, tile_box(*gates_by_p[p2][0]), rb) or s2
+                    g1 = min(gates_by_p[p1], key=lambda g: box_edge_distance(tile_box(*g), rb))
+                    g2 = min(gates_by_p[p2], key=lambda g: box_edge_distance(tile_box(*g), rb))
+                    s1 = box_edge_distance(tile_box(*g1), rb)
+                    s2 = box_edge_distance(tile_box(*g2), rb)
+                    wk1 = walkable_distance_to_box(gate_dmaps[p1], grid.land_passable, w, h, tile_box(*g1), rb)
+                    wk2 = walkable_distance_to_box(gate_dmaps[p2], grid.land_passable, w, h, tile_box(*g2), rb)
+                    w1 = max(s1, wk1) if wk1 is not None else s1
+                    w2 = max(s2, wk2) if wk2 is not None else s2
                     if abs(w1 - w2) >= 1e-6:
                         winner = p1 if w1 < w2 else p2
                     elif abs(s1 - s2) >= 1e-6:
@@ -1336,23 +1341,12 @@ def _extract_nomad_match(replay: ParsedReplay, match_size: str) -> dict[str, Any
         if f15:
             r15_sfish_d.append(min(f15))
 
-        per_player_elev.append(
-            {
-                "playerId": pid,
-                "role": "solo",
-                "siteDistances": {},
-                "herdKind": None,
-                "hasDeer": False,
-                "hasChicken": False,
-                "goldExposure": None,
-                "elevation": _extract_elevation_for_player(grid, tx, ty, None, 1.0, 0.0),
-            }
-        )
-
     if not valid_tc:
         raise ReplaySkipError("nomad_early_dropout", "no valid TC drops within window")
 
-    # Nearest enemy & ally TC distances + close-drop rates (<18 / <25) + spatialRoutes
+    # Nearest enemy & ally TC distances + close-drop rates (<18 / <25) + spatialRoutes + Nomad elevation
+    gold_clusters = cluster_points(gold_objs)
+    gold_cluster_cells = [(cl, _cluster_cells(cl, w, h)) for cl in gold_clusters]
     routes: dict[str, dict[str, Any]] = {}
     enemy_st_list: list[float] = []
     enemy_wk_list: list[float] = []
@@ -1366,8 +1360,10 @@ def _extract_nomad_match(replay: ParsedReplay, match_size: str) -> dict[str, Any
     for pid, (tx, ty) in valid_tc.items():
         tbox = tc_box(tx, ty)
         enemies = [q for q in valid_tc if player_team[q] != player_team[pid]]
+        ux, uy = _unit_vec(tx, ty, w / 2.0, h / 2.0)
         if enemies:
             best_e = min(enemies, key=lambda q: box_edge_distance(tbox, tc_box(*valid_tc[q])))
+            ux, uy = _unit_vec(tx, ty, *valid_tc[best_e])
             st = box_edge_distance(tbox, tc_box(*valid_tc[best_e]))
             wk = walkable_distance_to_box(tc_dmaps[pid], grid.land_passable, w, h, tbox, tc_box(*valid_tc[best_e]))
             enemy_st_list.append(st)
@@ -1382,6 +1378,25 @@ def _extract_nomad_match(replay: ParsedReplay, match_size: str) -> dict[str, Any
                 match_u18 = True
             if u25:
                 match_u25 = True
+
+        nearest_gold: list[ReplayObject] | None = None
+        if gold_cluster_cells:
+            nearest_gold = min(
+                gold_cluster_cells,
+                key=lambda item: min(box_edge_distance(tbox, tile_box(gx, gy)) for gx, gy in item[1]),
+            )[0]
+        per_player_elev.append(
+            {
+                "playerId": pid,
+                "role": "solo",
+                "siteDistances": {},
+                "herdKind": None,
+                "hasDeer": False,
+                "hasChicken": False,
+                "goldExposure": None,
+                "elevation": _extract_elevation_for_player(grid, tx, ty, nearest_gold, ux, uy),
+            }
+        )
         if match_size != "1v1":
             allies = [q for q in valid_tc if q != pid and player_team[q] == player_team[pid]]
             if allies:
