@@ -135,7 +135,19 @@ export default function SandboxArabiaStrategyPanel({
           <h3 id="sbx-arabia-travel-h">双方 TC 间直线下界行军到达窗口</h3>
           <div className="sbx-ms-badges">
             <span className="sbx-ms-pill nw">.dat 移速 · {ageLabel}</span>
-            <span className="sbx-ms-pill is-neutral nw">直线下界 · 3 局 6 出生位实测</span>
+            <span className="sbx-ms-pill is-neutral nw">
+              {strategy.calibration.state === 'calibrated' ? (
+                <>
+                  直线下界 · <span className="num nw">{strategy.calibration.sampleMatchCount} 局</span>排位实测分位
+                </>
+              ) : strategy.calibration.sampleMatchCount > 0 ? (
+                <>
+                  直线下界 · <span className="num nw">{strategy.calibration.sampleMatchCount} 局</span>同版实测
+                </>
+              ) : (
+                '直线下界 · 脚本参考'
+              )}
+            </span>
           </div>
         </header>
 
@@ -294,7 +306,7 @@ export default function SandboxArabiaStrategyPanel({
         )}
 
         <p className="sbx-ms-muted sbx-ms-foot-note">
-          其余 5 项纯地形测距（主金 / 主石 / 浆果 / 林缘 / 引猎与脚本最小距）与 2D 开放拓扑保留在地图页：
+          含绕行的 8 邻接可通行路径、开放地形高地起伏、主金暴露占比及 <span className="num nw">1v1–4v4</span> 多规模实测保留在地图页：
           <Link className="ulink" to={strategy.physicalHref}>
             前往查看{model.name}物理模型
           </Link>

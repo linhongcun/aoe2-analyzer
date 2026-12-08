@@ -1,4 +1,5 @@
-/** 开放图（1v1）比例 2D 空间拓扑纯几何引擎（Issue 1958，零 React / 零 CORE / 零 ECO）。 */
+/** 开放图（1v1）比例 2D 空间拓扑纯几何引擎（Issue 1958 / Issue 1996，零 React / 零 CORE / 零 ECO）。 */
+import { formatMapTiles1, resolveDualDistance } from '../../domain/mapMetricFormat';
 import type { DistanceMetric, DistanceTier, MapPhysicalModel } from '../../domain/mapModelTypes';
 import { DIRECTIONS_8, makeTopoLabel, resolveTopoLabelCollisions, TOPO_VIEWBOX_SIZE, type TopoLabelBox, type TopoPoint } from './mapTopologyShared';
 
@@ -13,6 +14,15 @@ const V_X = -U_Y;
 const V_Y = U_X;
 
 export interface OpenForestPatch {
+  readonly id: string;
+  readonly cx: number;
+  readonly cy: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly rotateDeg: number;
+}
+
+export interface OpenElevationHalo {
   readonly id: string;
   readonly cx: number;
   readonly cy: number;
@@ -53,6 +63,7 @@ export interface OpenTopologyLayout {
   readonly enemyFoodPoints: readonly TopoPoint[];
   readonly relics: readonly TopoPoint[];
   readonly forestPatches: readonly OpenForestPatch[];
+  readonly elevationHalos: readonly OpenElevationHalo[];
   readonly relocateArcControl: TopoPoint;
   readonly labelBoxes: readonly TopoLabelBox[];
 }
@@ -65,8 +76,14 @@ const clampPoint = (p: TopoPoint, pad = 28): TopoPoint => ({
   x: Math.max(pad, Math.min(TOPO_VIEWBOX_SIZE - pad, p.x)),
   y: Math.max(pad, Math.min(TOPO_VIEWBOX_SIZE - pad, p.y)),
 });
-const readKnownTiles = (metric: DistanceMetric | undefined, seed: DistanceTier, fallback: number): number =>
-  metric?.status === 'known' && Number.isFinite(metric.range[seed]) ? metric.range[seed] : fallback;
+
+function readPrimaryTiles(metric: DistanceMetric | undefined, seed: DistanceTier, fallback: number): { readonly val: number; readonly walkable: boolean } {
+  const dual = resolveDualDistance(metric);
+  if (dual.known && dual.primaryRange && Number.isFinite(dual.primaryRange[seed])) {
+    return { val: dual.primaryRange[seed], walkable: dual.mode === 'walkable' };
+  }
+  return { val: fallback, walkable: false };
+}
 
 export function computeOpenTopologyLayout(input: OpenTopologyLayoutInput): OpenTopologyLayout {
   const { model, seed } = input;
@@ -75,16 +92,21 @@ export function computeOpenTopologyLayout(input: OpenTopologyLayoutInput): OpenT
   const pxPerTile = INNER_SPAN / Math.max(1, model.topology.widthTiles);
   const center: TopoPoint = { x: HALF, y: HALF };
 
-  const tcEdgeTiles = readKnownTiles(model.distances.ownTcToEnemyTcTiles, seed, 68.07);
-  const mainGoldTiles = readKnownTiles(model.distances.siteGoldFromTcTiles, seed, 9.0);
-  const secondaryGoldTiles = readKnownTiles(model.distances.secondaryGoldFromTcTiles, seed, 18.99);
-  const relocateTiles = readKnownTiles(model.distances.mainGoldToSecondaryGoldTiles, seed, 29.37);
-  const stoneTiles = readKnownTiles(model.distances.siteStoneFromTcTiles, seed, 14.27);
-  const berriesTiles = readKnownTiles(model.distances.siteBerriesFromTcTiles, seed, 8.16);
-  const woodTiles = readKnownTiles(model.distances.siteWoodFromTcTiles, seed, 9.74);
-  const boarTiles = readKnownTiles(model.distances.siteBoarFromTcTiles, seed, 15.31);
+  const tcDual = readPrimaryTiles(model.distances.ownTcToEnemyTcTiles, seed, 68.07);
+  const tcStraightTiles =
+    model.distances.ownTcToEnemyTcTiles?.status === 'known' && Number.isFinite(model.distances.ownTcToEnemyTcTiles.range[seed])
+      ? model.distances.ownTcToEnemyTcTiles.range[seed]
+      : tcDual.val;
+  const tcEdgeTiles = tcDual.val;
+  const mainGoldTiles = readPrimaryTiles(model.distances.siteGoldFromTcTiles, seed, 9.0).val;
+  const secondaryGoldTiles = readPrimaryTiles(model.distances.secondaryGoldFromTcTiles, seed, 18.99).val;
+  const relocateTiles = readPrimaryTiles(model.distances.mainGoldToSecondaryGoldTiles, seed, 29.37).val;
+  const stoneTiles = readPrimaryTiles(model.distances.siteStoneFromTcTiles, seed, 14.27).val;
+  const berriesTiles = readPrimaryTiles(model.distances.siteBerriesFromTcTiles, seed, 8.16).val;
+  const woodTiles = readPrimaryTiles(model.distances.siteWoodFromTcTiles, seed, 9.74).val;
+  const boarTiles = readPrimaryTiles(model.distances.siteBoarFromTcTiles, seed, 15.31).val;
 
-  const halfCenterPx = ((tcEdgeTiles + TC_FOOTPRINT_TILES) / 2) * pxPerTile;
+  const halfCenterPx = Math.min(INNER_SPAN * 0.41, ((tcStraightTiles + TC_FOOTPRINT_TILES) / 2) * pxPerTile);
   const ownTc = addUV(center, -halfCenterPx, 0);
   const enemyTc = addUV(center, halfCenterPx, 0);
   const halfFootprintPx = (TC_FOOTPRINT_TILES / 2) * pxPerTile;
@@ -126,14 +148,23 @@ export function computeOpenTopologyLayout(input: OpenTopologyLayoutInput): OpenT
     { id: 'wood-south-east', cx: 332, cy: 318, rx: 28, ry: 17, rotateDeg: 20 },
     { id: 'wood-opp-flank', cx: 356, cy: 76, rx: 22, ry: 14, rotateDeg: -28 },
   ];
+  const elevationHalos: OpenElevationHalo[] = [
+    { id: 'hill-mid-west', cx: 162, cy: 142, rx: 46, ry: 30, rotateDeg: -18 },
+    { id: 'hill-mid-east', cx: 266, cy: 274, rx: 48, ry: 30, rotateDeg: 16 },
+    { id: 'hill-north', cx: 244, cy: 96, rx: 38, ry: 24, rotateDeg: 10 },
+    { id: 'hill-south', cx: 142, cy: 326, rx: 40, ry: 25, rotateDeg: -14 },
+  ];
 
   const relocateArcControl = clampPoint(
     addUV({ x: (ownMainGold.x + ownSecondaryGold.x) / 2, y: (ownMainGold.y + ownSecondaryGold.y) / 2 }, 12 * pxPerTile, -4 * pxPerTile),
     30,
   );
+  const tcLabelText = tcDual.walkable
+    ? `双 TC 可走 ${formatMapTiles1(tcEdgeTiles)} 格`
+    : `双 TC 直线 ${formatMapTiles1(tcEdgeTiles)} 格`;
   const rawLabels: TopoLabelBox[] = [
-    makeTopoLabel('tc-ruler', `双 TC 边缘下界 ${tcEdgeTiles.toFixed(2)} 格`, 112, 198, 1, 'link'),
-    makeTopoLabel('reloc-arc', `主金至备金 ${relocateTiles.toFixed(1)} 格`, 20, 224, 2, 'accent'),
+    makeTopoLabel('tc-ruler', tcLabelText, 118, 198, 1, 'link'),
+    makeTopoLabel('reloc-arc', `主金至备金 ${formatMapTiles1(relocateTiles)} 格`, 20, 224, 2, 'accent'),
     makeTopoLabel('opp-start', `对侧标准：${oppStartSummary}`, 196, 16, 2, 'surface'),
     makeTopoLabel('self-start', `己侧标准：${selfStartSummary}`, 10, 386, 2, 'surface'),
     makeTopoLabel('forest-label', '零散林团（非封闭）', 22, 62, 3, 'surface'),
@@ -174,6 +205,7 @@ export function computeOpenTopologyLayout(input: OpenTopologyLayoutInput): OpenT
     enemyFoodPoints,
     relics,
     forestPatches,
+    elevationHalos,
     relocateArcControl,
     labelBoxes,
   };

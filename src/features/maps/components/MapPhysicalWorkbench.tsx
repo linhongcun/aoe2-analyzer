@@ -14,7 +14,8 @@ import {
 import { Icon } from '../../../shared/ui/Icon';
 import { parseMapAnalysisParams, serializeMapAnalysisParams } from '../mapAnalysisParams';
 import { computeMultiTopologyLayout } from '../mapMultiTopologyLayout';
-import { buildSpatialRouteCards, defaultPrimaryRouteFor, normalizePrimaryRouteId } from '../mapSpatialUi';
+import { computeOpenTeamTopologyLayout } from '../mapOpenTeamTopologyLayout';
+import { buildSpatialRouteCards, defaultPrimaryRouteFor, normalizePrimaryRouteId, resolveRouteFamilyForModel } from '../mapSpatialUi';
 import { computeTopologyLayout } from '../mapTopologyLayout';
 import { resolveMapWorkbenchCapabilities } from '../mapWorkbenchCapabilities';
 import type { MapAnalysisState, MapPhysicalWorkbenchProps, MapWorkbenchActions } from '../mapWorkbenchContract';
@@ -81,30 +82,33 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     [activeState, capabilities.isOpenMap, mapId, onUpdateParams],
   );
 
+  const routeFamily = useMemo(() => resolveRouteFamilyForModel(model, capabilities.isOpenMap), [model, capabilities.isOpenMap]);
+
   const switchSize = useCallback(
     (nextSize: MapMatchSize) => {
       if (nextSize === activeState.size || !effectiveAvailableSizes.includes(nextSize)) return;
       const nextModel = getMapPhysicalModel(mapId, nextSize);
       const nextRole = nextModel ? defaultRoleForModel(nextModel) : defaultRoleForMatchSize(nextSize);
-      commitPatch({ size: nextSize, role: nextRole, route: defaultPrimaryRouteFor(nextSize, nextRole) });
+      const nextFamily = resolveRouteFamilyForModel(nextModel ?? model, capabilities.isOpenMap);
+      commitPatch({ size: nextSize, role: nextRole, route: defaultPrimaryRouteFor(nextSize, nextRole, nextFamily) });
     },
-    [activeState.size, effectiveAvailableSizes, mapId, commitPatch],
+    [activeState.size, effectiveAvailableSizes, mapId, model, capabilities.isOpenMap, commitPatch],
   );
   const switchRole = useCallback(
     (nextRole: MapPlayerRole) => {
       if (nextRole === activeState.role || !getAvailableRolesForModel(model).includes(nextRole)) return;
-      commitPatch({ role: nextRole, route: defaultPrimaryRouteFor(activeState.size, nextRole) });
+      commitPatch({ role: nextRole, route: defaultPrimaryRouteFor(activeState.size, nextRole, routeFamily) });
     },
-    [activeState.size, activeState.role, model, commitPatch],
+    [activeState.size, activeState.role, model, routeFamily, commitPatch],
   );
   const selectRoute = useCallback(
     (routeId: MapSpatialRouteId) => {
       if (activeState.size === '1v1') return;
-      const canonicalId = normalizePrimaryRouteId(activeState.size, activeState.role, routeId);
+      const canonicalId = normalizePrimaryRouteId(activeState.size, activeState.role, routeId, routeFamily, model);
       if (!canonicalId || canonicalId === activeState.route) return;
       commitPatch({ route: canonicalId });
     },
-    [activeState.size, activeState.role, activeState.route, commitPatch],
+    [activeState.size, activeState.role, activeState.route, routeFamily, model, commitPatch],
   );
   const actions = useMemo<MapWorkbenchActions>(
     () => ({ patchState: commitPatch, switchSize, switchRole, selectRoute }),
@@ -118,7 +122,7 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     [capabilities.viewMode, model, activeState.seed],
   );
   const spatialCards = useMemo(
-    () => (capabilities.viewMode === 'closed_team' ? buildSpatialRouteCards(model, activeState.role) : []),
+    () => (capabilities.viewMode === 'closed_team' || capabilities.viewMode === 'open_team' ? buildSpatialRouteCards(model, activeState.role) : []),
     [capabilities.viewMode, model, activeState.role],
   );
   const activeSpatialCard = useMemo(
@@ -127,8 +131,13 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
   );
   const multiTopoLayout = useMemo(() => {
     if (capabilities.viewMode !== 'closed_team') return null;
-    const routeId = activeState.route ?? defaultPrimaryRouteFor(model.matchSize, activeState.role);
+    const routeId = activeState.route ?? defaultPrimaryRouteFor(model.matchSize, activeState.role, 'closed_wall');
     return routeId ? computeMultiTopologyLayout({ model, role: activeState.role, activeRouteId: routeId, seed: activeState.seed }) : null;
+  }, [capabilities.viewMode, model, activeState.role, activeState.route, activeState.seed]);
+  const openTeamLayout = useMemo(() => {
+    if (capabilities.viewMode !== 'open_team') return null;
+    const routeId = activeState.route ?? defaultPrimaryRouteFor(model.matchSize, activeState.role, 'open_tc');
+    return routeId ? computeOpenTeamTopologyLayout({ model, role: activeState.role, activeRouteId: routeId, seed: activeState.seed }) : null;
   }, [capabilities.viewMode, model, activeState.role, activeState.route, activeState.seed]);
 
   const liveNotice = statusNotice || parsed.notices.join('；');
@@ -173,7 +182,6 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
           <MapCalibrationBadge
             summary={calibration}
             onJumpToProvenance={calibration.state === 'rms_only' ? undefined : handleJumpToProvenance}
-            smallSampleTextOverride={headerCopy.openSmallSampleOverride}
           />
         </div>
       </header>
@@ -188,8 +196,18 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         liveNotice={liveNotice}
       />
 
-      {capabilities.viewMode === 'open_1v1' ? (
-        <MapOpenWorkbenchBody model={model} state={activeState} zoneSummary={zoneSummary} />
+      {capabilities.viewMode === 'open_1v1' || capabilities.viewMode === 'open_team' ? (
+        <MapOpenWorkbenchBody
+          model={model}
+          state={activeState}
+          zoneSummary={zoneSummary}
+          calibration={calibration}
+          spatialCards={spatialCards}
+          activeSpatialCard={activeSpatialCard}
+          openTeamLayout={openTeamLayout}
+          onSelectRoute={actions.selectRoute}
+          onJumpToProvenance={handleJumpToProvenance}
+        />
       ) : capabilities.viewMode === 'closed_team' && multiTopoLayout ? (
         <>
           <div className="map-wb-spatial-grid">

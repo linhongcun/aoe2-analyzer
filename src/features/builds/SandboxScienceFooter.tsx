@@ -5,6 +5,11 @@ import { formatMapTiles1 } from '../../domain/mapMetricFormat';
 import { Icon } from '../../shared/ui/Icon';
 
 export function SandboxScienceFooter() {
+  const arabiaModel = getMapPhysicalModel('arabia', '1v1');
+  const arabiaCal = arabiaModel ? resolveMapCalibrationSummary(arabiaModel) : null;
+  const arabiaSec = arabiaModel?.distances.secondaryGoldFromTcTiles;
+  const arabiaReloc = arabiaModel?.distances.mainGoldToSecondaryGoldTiles;
+  const arabiaCalibrated = arabiaCal?.state === 'calibrated' && arabiaSec?.status === 'known';
   const arenaModel = getMapPhysicalModel('arena', '1v1');
   const arenaCal = arenaModel ? resolveMapCalibrationSummary(arenaModel) : null;
   const arenaSec = arenaModel?.distances.secondaryGoldFromTcTiles;
@@ -26,9 +31,32 @@ export function SandboxScienceFooter() {
         产农、库曼封建双 <span className="nw">TC</span> 与磨坊农田容量完工刻生效）。
       </p>
       <p>
-        距离来源层级：阿拉伯半岛 <span className="num nw">1v1</span> 副金（<span className="num nw">17.03–19.42 格</span>）与主金至备用金转场（
-        <span className="num nw">20.1–32.14 格</span>）取自录像实测直线下界，三金（<span className="num nw">28 格</span>）取自{' '}
-        <span className="nw">Arabia.rms</span> 脚本请求半径；
+        距离来源层级：
+        {arabiaCalibrated && arabiaCal && arabiaSec?.status === 'known' ? (
+          <>
+            阿拉伯半岛 <span className="num nw">1v1</span> 基地采集、副金（
+            <span className="num nw">
+              {formatMapTiles1(arabiaSec.range.min)}–{formatMapTiles1(arabiaSec.range.max)} 格
+            </span>
+            ）
+            {arabiaReloc?.status === 'known' && (
+              <>
+                与主金至备用金转场（
+                <span className="num nw">
+                  {formatMapTiles1(arabiaReloc.range.min)}–{formatMapTiles1(arabiaReloc.range.max)} 格
+                </span>
+                ）
+              </>
+            )}
+            取自 <span className="num nw">{arabiaCal.sampleMatchCount} 局</span> <span className="nw">DE {arabiaCal.dataBuild}</span> 排位录像实测分位，三金（
+            <span className="num nw">28 格</span>）取自 <span className="nw">Arabia.rms</span> 脚本请求半径；
+          </>
+        ) : (
+          <>
+            阿拉伯半岛 <span className="num nw">1v1</span> 副金与主金至备用金转场取自同版录像实测直线下界，三金（<span className="num nw">28 格</span>）取自{' '}
+            <span className="nw">Arabia.rms</span> 脚本请求半径；
+          </>
+        )}
         {arenaCalibrated && arenaCal && arenaSec?.status === 'known' ? (
           <>
             竞技场 <span className="num nw">1v1</span> 墙内采集、次金（
