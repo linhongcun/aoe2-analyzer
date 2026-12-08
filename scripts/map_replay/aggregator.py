@@ -335,8 +335,6 @@ def _aggregate_arena(records: Sequence[tuple[str, dict[str, Any]]]) -> dict[str,
         "wallLeakSkippedSpawns": wall_leaks,
         **{k: v for k, v in summarize_spawns(all_spawns).items() if v is not None},
     }
-    if flags["dockBuild"]:
-        out["firstDockBuildRatio"] = compute_ratio(sum(1 for f in flags["dockBuild"] if f), len(flags["dockBuild"]))
     for k, vals in (
         ("outsideThirdGoldToWallExt", [s["outsideThirdGoldToWallExt"] for s in all_spawns if s["outsideThirdGoldToWallExt"] is not None]),
         ("outsideThirdGoldToOwnGate", [s["outsideThirdGoldToOwnGate"] for s in all_spawns if s["outsideThirdGoldToOwnGate"] is not None]),
@@ -478,8 +476,6 @@ def _aggregate_black_forest(records: Sequence[tuple[str, dict[str, Any]]], revea
         "corridorWolfCount": compute_quantiles(wolves, 2, False),
         "revealMapBreakdown": reveal_breakdown,
     }
-    if flags["dockBuild"]:
-        out["firstDockBuildRatio"] = compute_ratio(sum(1 for f in flags["dockBuild"] if f), len(flags["dockBuild"]))
     for k, vals in (
         ("sideChokeWidthTiles", side_w),
         ("thinForestWallTiles", thin_walls),

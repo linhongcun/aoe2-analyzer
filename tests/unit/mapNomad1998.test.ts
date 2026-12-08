@@ -25,10 +25,12 @@ import { MapNomadWorkbenchBody } from '../../src/features/maps/components/MapNom
 import { MapProvenanceDetails } from '../../src/features/maps/components/MapProvenanceDetails';
 import { canonicalizeMapSearchParams, parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
 import { formatMapDurationMmSs } from '../../src/features/maps/mapNomadFormat';
+import { buildNomadProvenanceBasisRows } from '../../src/features/maps/mapNomadProvenanceRows';
 import { buildNomadTopologyLayout } from '../../src/features/maps/mapNomadTopologyLayout';
 import { defaultPrimaryRouteFor } from '../../src/features/maps/mapSpatialUi';
 import { detectLabelOverlaps, TOPO_VIEWBOX_SIZE } from '../../src/features/maps/mapTopologyShared';
 import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWorkbenchCapabilities';
+import { getDistanceBasisMeta } from '../../src/features/maps/mapWorkbenchFormat';
 import { trees } from './helpers';
 
 const NOMAD_SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
@@ -228,6 +230,17 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
     expect(html).not.toContain('码头与渔船经济');
     expect(html).not.toContain('推荐文明');
     expect(html).not.toContain('边路推荐');
+
+    const nomadBasisRows = buildNomadProvenanceBasisRows(m4, cal4);
+    expect(nomadBasisRows.find((r) => r.id === 'nomad-coast-df')?.basis).toBe('walkable_path_bfs');
+    expect(nomadBasisRows.find((r) => r.id === 'nomad-tc-drop-sec')?.basis).toBe('replay_action_stream');
+    expect(nomadBasisRows.find((r) => r.id === 'nomad-tc-vil-sec')?.basis).toBe('replay_action_stream');
+    expect(nomadBasisRows.find((r) => r.id === 'nomad-first-dock-sec')?.basis).toBe('replay_action_stream');
+    expect(nomadBasisRows.find((r) => r.id === 'nomad-elevation')?.basis).toBe('terrain_measured');
+    expect(getDistanceBasisMeta('replay_action_stream').label).toBe('动作流实测');
+    expect(getDistanceBasisMeta('terrain_measured').label).toBe('地形实测');
+    expect(html).toContain('动作流实测');
+    expect(html).toContain('地形实测');
 
     expect(MODELED_BUILD_MAPS.some((m) => m.mapId === 'nomad')).toBe(false);
     expect(isSandboxSupportedMapId('nomad')).toBe(false);

@@ -575,6 +575,48 @@ class TestBlackForestDinicAndArena(unittest.TestCase):
         self.assertAlmostEqual(min(rn["walkable"]), 9.0, places=3)
         self.assertAlmostEqual(min(rn["detour"]), 1.0, places=3)
 
+        # Regression: _aggregate_arena via build_frozen_report must succeed without Nomad-only keys
+        rep_ar = build_frozen_report("arena", "1v1", [("7001", feat)], [], {}, 1, ["rm_1v1"], ["any"], 360)
+        ar_prof = rep_ar["mapSpecific"]["enclosureProfile"]
+        self.assertIsNotNone(ar_prof)
+        self.assertEqual(ar_prof["sampleMatchCount"], 1)
+        self.assertEqual(ar_prof["observedCount"], 2)
+        self.assertEqual(ar_prof["relicSplit1v1"]["split50Ratio"], {"count": 1, "total": 1, "ratio": 1.0})
+        self.assertNotIn("firstDockBuildRatio", ar_prof)
+
+    def test_black_forest_build_frozen_report_regression(self) -> None:
+        w = h = 120
+        terr = bytearray([10] * (w * h))
+        for y in range(45, 75):
+            for x in range(15, 45):
+                terr[y * w + x] = 0
+            for x in range(75, 105):
+                terr[y * w + x] = 0
+        # 6-tile-wide main corridor connecting left & right clearings
+        for y in range(57, 63):
+            for x in range(45, 75):
+                terr[y * w + x] = 0
+        objs = (
+            ReplayObject(80, 1, 109, 1, 30.0, 60.0, 0.0),
+            ReplayObject(80, 2, 109, 2, 90.0, 60.0, 0.0),
+        )
+        players = (
+            ReplayPlayerHeader(0, 1, "P1", 1, 101, 2, 2, 0),
+            ReplayPlayerHeader(1, 2, "P2", 1, 102, 3, 3, 1),
+        )
+        parsed = ParsedReplay(
+            TARGET_BUILD, 68.9, 0, "00000000-0000-4000-8000-000000000017", 12, 120, w, h, 1, 0, 200, 0, 2, 5, 0, 0, 0, "", False,
+            players, bytes(terr), tuple([0] * (w * h)), objs,
+        )
+        feat_bf = extract_match_features(parsed, "black-forest", "1v1")
+        self.assertTrue(feat_bf["mapSpecific"]["blackForest"]["valid"])
+        rep_bf = build_frozen_report("black-forest", "1v1", [("7002", feat_bf)], [], {}, 1, ["rm_1v1"], ["any"], 360)
+        bf_prof = rep_bf["mapSpecific"]["chokepointProfile"]
+        self.assertIsNotNone(bf_prof)
+        self.assertEqual(bf_prof["sampleMatchCount"], 1)
+        self.assertAlmostEqual(bf_prof["mainChokeWidthTiles"]["p50"], 6.0, places=2)
+        self.assertNotIn("firstDockBuildRatio", bf_prof)
+
 
 class TestNomadActionsAndProfile(unittest.TestCase):
     def test_p1_6_and_p2_4_nomad_action_window_and_abandon_rules(self) -> None:

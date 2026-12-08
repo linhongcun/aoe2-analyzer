@@ -61,7 +61,7 @@ function durRow(id: string, label: string, q: DistanceQuantileSummary, note: str
   return {
     id,
     label,
-    basis: 'walkable_path_bfs',
+    basis: 'replay_action_stream',
     tierText: formatDurationTriplet(q),
     extremeText: formatDurationExtreme(q),
     note,
@@ -131,7 +131,15 @@ export function buildNomadProvenanceBasisRows(model: MapPhysicalModel, calibrati
     rows.push(tileRow('nomad-dock-df3', '首船坞至第 3 近深海鱼（水上）', 'walkable_path_bfs', np.dockToDeepFishWaterTiles.nearest3, '同上水上可通航路径，对应第 3 近深海鱼。'));
   }
 
-  rows.push(tileRow('nomad-coast-df', '海岸线至最近深海鱼', 'straight_line_lower_bound', np.fisheryPerPlayer.coastlineToDeepFishTiles, '可建船坞海岸线单元至最近深海鱼边缘距分布。'));
+  rows.push(
+    tileRow(
+      'nomad-coast-df',
+      '海岸线至最近深海鱼',
+      'walkable_path_bfs',
+      np.fisheryPerPlayer.coastlineToDeepFishTiles,
+      '可建船坞海岸线沿可通航水域至深海鱼的 8 邻接加权水上步距分布。',
+    ),
+  );
 
   const r15 = np.tc15TileReachable;
   if (r15.nearestWoodlineTiles) {
@@ -152,7 +160,7 @@ export function buildNomadProvenanceBasisRows(model: MapPhysicalModel, calibrati
     rows.push({
       id: 'nomad-elevation',
       label: '落城 15 格不可建坡地与高差',
-      basis: 'walkable_path_bfs',
+      basis: 'terrain_measured',
       tierText: `${formatMapPercent(ep.base15TileSlopeRatio.p10)} / ${formatMapPercent(ep.base15TileSlopeRatio.p50)} / ${formatMapPercent(ep.base15TileSlopeRatio.p90)}`,
       extremeText: `${formatMapPercent(ep.base15TileSlopeRatio.min)}–${formatMapPercent(ep.base15TileSlopeRatio.max)}`,
       note: `TC 周边最大高差中位 ${formatMapTiles1(ep.tcLocalMaxDeficitTiles.p50)} 级，中场最大高差中位 ${formatMapTiles1(ep.midfieldMaxElevationRange.p50)} 级。`,

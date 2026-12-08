@@ -31,15 +31,24 @@ export function formatSeedLabel(seed: DistanceTier): string {
   return seed === 'min' ? '偏近' : seed === 'max' ? '偏远' : '典型';
 }
 
+export type ProvenanceRowBasis =
+  | DistanceMeasurementBasis
+  | 'mixed'
+  | 'unknown'
+  | 'replay_action_stream'
+  | 'terrain_measured';
+
 export interface DistanceBasisBadgeMeta {
   readonly label: string;
   readonly tone: 'link' | 'warn' | 'neutral';
 }
 
-export function getDistanceBasisMeta(basis: DistanceMeasurementBasis | 'mixed' | 'unknown'): DistanceBasisBadgeMeta {
+export function getDistanceBasisMeta(basis: ProvenanceRowBasis): DistanceBasisBadgeMeta {
   if (basis === 'walkable_path_bfs') return { label: '可通行路径', tone: 'link' };
   if (basis === 'rms_script_radius') return { label: '脚本半径', tone: 'link' };
   if (basis === 'straight_line_lower_bound') return { label: '直线下界', tone: 'warn' };
+  if (basis === 'replay_action_stream') return { label: '动作流实测', tone: 'neutral' };
+  if (basis === 'terrain_measured') return { label: '地形实测', tone: 'neutral' };
   if (basis === 'mixed') return { label: '情景估算 + 直线下界', tone: 'warn' };
   if (basis === 'unknown') return { label: '未采样', tone: 'neutral' };
   return { label: '情景估算', tone: 'neutral' };

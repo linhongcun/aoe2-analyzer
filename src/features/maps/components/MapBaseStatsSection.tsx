@@ -70,9 +70,7 @@ export function MapBaseStatsSection({
   const tierLabels = getQuantileTierLabels(calibration.state);
   const isScatteredNomad = (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
   const roleZh = isScatteredNomad
-    ? model.matchSize === '1v1'
-      ? '1v1 全岛散民'
-      : `${model.matchSize} 全岛散民`
+    ? `${model.matchSize} 全岛散民`
     : model.matchSize === '1v1'
       ? '1v1'
       : model.matchSize === '2v2'

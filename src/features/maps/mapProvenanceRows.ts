@@ -13,8 +13,9 @@ import {
   resolveRoleProfileSlice,
   wallExtQuantilesToClearanceMetric,
 } from '../../domain/mapMetricFormat';
-import type { DistanceMeasurementBasis, DistanceMetric, MapPhysicalModel, MapPlayerRole } from '../../domain/mapModelTypes';
+import type { DistanceMetric, MapPhysicalModel, MapPlayerRole } from '../../domain/mapModelTypes';
 import { getSpatialRoutes } from '../../domain/mapSpatial';
+import type { ProvenanceRowBasis } from './mapWorkbenchFormat';
 
 export interface ProvenanceSummaryCard {
   readonly id: string;
@@ -26,7 +27,7 @@ export interface ProvenanceSummaryCard {
 export interface ProvenanceBasisRow {
   readonly id: string;
   readonly label: string;
-  readonly basis: DistanceMeasurementBasis | 'mixed' | 'unknown';
+  readonly basis: ProvenanceRowBasis;
   readonly tierText: string;
   readonly extremeText: string;
   readonly note: string;
