@@ -109,6 +109,8 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
     const waitBoxW = isNarrow ? 48 : 68;
     const waitX = clamp(xFront + dir * (18 + cols * colGap + (isNarrow ? 18 : 34)) - waitBoxW / 2, 4, W - waitBoxW - 4);
     const deadX = isA ? 6 : W - (isNarrow ? 44 : 64);
+    const deadOverlapsWait = wait > 0 && (isA ? waitX < deadX + 58 + 6 : waitX + waitBoxW > deadX - 6);
+    const deadTop = deadOverlapsWait ? laneY + 28 : laneY - 19;
 
     return (
       <g key={`side-${side}`}>
@@ -140,9 +142,9 @@ export function BattleStageSvg({ model, snap, isCompact, isNarrow }: BattleStage
         )}
         {!isNarrow && dead > 0 && (
           <g>
-            <rect x={deadX} y={laneY - 19} width={58} height={38} rx={6} fill="var(--color-surface)" fillOpacity={0.65} stroke="var(--color-border)" />
-            <text x={deadX + 29} y={laneY - 3} textAnchor="middle" fontSize={12} fill="var(--color-muted)">阵亡</text>
-            <text x={deadX + 29} y={laneY + 13} textAnchor="middle" fontSize={12} fill="var(--color-muted)">{dead}</text>
+            <rect x={deadX} y={deadTop} width={58} height={38} rx={6} fill="var(--color-surface)" fillOpacity={0.65} stroke="var(--color-border)" />
+            <text x={deadX + 29} y={deadTop + 16} textAnchor="middle" fontSize={12} fill="var(--color-muted)">阵亡</text>
+            <text x={deadX + 29} y={deadTop + 32} textAnchor="middle" fontSize={12} fill="var(--color-muted)">{dead}</text>
           </g>
         )}
       </g>

@@ -159,13 +159,39 @@ test('开阔平地共享接触面与侧翼展开（#2008）：双代旧链温和
   await expect(page.locator('.mix-info[role="status"]').first()).toContainText('已按「平地接触面与侧翼展开 v3」重新计算。');
   expect(hashParams(page.url()).get('rule')).toBe(MIXED_RULE);
 
-  // 2. 多近战侧翼协同摘要与回放验证（A2 斥候侧翼参战）
+  // 2. 多近战侧翼协同摘要与回放验证（A2 斥候侧翼参战 + A1 前排清空换行零重叠）
   await expect(page.locator('[data-t="contact-flank-a-1"]')).toHaveText('侧翼协同');
   const replay = page.getByTestId('mixed-result').locator('[data-t="battle-replay"]');
   await expect(replay.locator('.br-fact.is-peak').first()).toContainText('全场峰值');
   await replay.locator('[data-t="replay-marker-flank-join"]').first().click();
   await expect(replay.locator('[data-t="replay-phase"]')).toContainText('近战接敌 · 后排侧翼协同');
   await expect(replay.locator('[data-t="replay-flank-a-1"]')).toHaveText('侧翼协同');
+
+  await replay.locator('[data-t="replay-marker-row-cleared"]').first().click();
+  await expect(replay.locator('[data-t="replay-phase"]')).toContainText('前排清空 · 推进换行');
+  const assertSvgNoTextOverlap = async () => {
+    const overlaps = await replay.locator('[data-t="replay-stage-svg"]').evaluate((svg) => {
+      const boxes = [...svg.querySelectorAll('text')]
+        .map((el) => ({ text: el.textContent?.trim() ?? '', rect: el.getBoundingClientRect() }))
+        .filter((x) => x.rect.width > 0 && x.rect.height > 0);
+      const hits: string[] = [];
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i]!.rect, b = boxes[j]!.rect;
+          const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (ox > 0.5 && oy > 0.5) hits.push(`${boxes[i]!.text}<>${boxes[j]!.text}`);
+        }
+      }
+      return hits;
+    });
+    expect(overlaps).toEqual([]);
+  };
+  await assertSvgNoTextOverlap();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await assertSvgNoTextOverlap();
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // 3. queue-v1 旧链展示名 & unknown-v9 fail-closed 报错
   const qV1 = new URLSearchParams({ m: 'mix', rule: 'queue-v1', data: CURRENT_DATA, ma, mb });
