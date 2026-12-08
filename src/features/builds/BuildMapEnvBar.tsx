@@ -111,7 +111,7 @@ export function BuildMapEnvBar({
             <Link
               className="bo-map-model-link nw"
               data-testid={modelLinkTestId}
-              aria-label={`查看${env.model.name}物理模型`}
+              aria-label={`查看物理模型（${env.model.name}）`}
               to={mapDetailHref}
             >
               查看物理模型

@@ -3,7 +3,7 @@ import { ECO } from '../../../data/eco';
 import { cloneHarassmentEvents, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { Res } from '../../../domain/buildSim';
 import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapNominalMineCaps } from '../../../domain/buildMapEnv';
-import { hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
+import { hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import type { MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
 import {
@@ -24,7 +24,6 @@ import {
 import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
 import { cloneFeudalTransition, cloneMarketGoal } from './customBuildCodecAdvanced';
 import type { CustomPlannerDataContext } from './customBuildCatalog';
-import type { SavedCustomBuild } from './savedBuildsStore';
 
 export interface PlannerContext extends CustomPlannerDataContext {
   eco?: CustomBuildPlannerContext['eco'];
@@ -108,49 +107,6 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
   };
 }
 
-/** 从本地收藏条目还原为可编辑表单草稿。 */
-export function draftFromSavedBuild(saved: SavedCustomBuild): CustomBuildDraft {
-  const g = saved.goal;
-  const prod = g.steadyProduction ?? [];
-  const tcRow = prod.find((x) => x.unitId === 83 && x.buildingId === 109);
-  const mil = prod.filter((x) => !(x.unitId === 83 && x.buildingId === 109)).map((x) => ({ ...x }));
-  const sim = { ...(g.simParams ?? {}), ...(saved.simParams ?? {}) };
-  const rawDeer = g.mapFood?.deerCount ?? 0;
-  const deer = (rawDeer === 1 || rawDeer === 2 || rawDeer === 3 ? rawDeer : 0) as 0 | 1 | 2 | 3;
-  const targetAge = (g.targetAge === 2 || g.targetAge === 3 || g.targetAge === 4 ? g.targetAge : 3) as 2 | 3 | 4;
-  const rawMapId = saved.mapEnv?.mapId ?? g.mapContext?.mapId ?? null;
-  const model = getSandboxMapPhysicalModel(rawMapId);
-  const mapId = model ? model.mapId : null;
-  const tier = mapId ? (saved.mapEnv?.tier ?? g.mapContext?.tier ?? 'typical') : 'typical';
-  const rawHerd = saved.mapEnv?.herd ?? g.mapContext?.herd ?? g.mapFood?.herd;
-  const herd = model && hasMapHerdChoice(model) && isMapHerdPresetId(rawHerd) ? rawHerd : 'sheep';
-  const maxHorizonMin = targetAge === 4 ? 35 : 30;
-  const rawHorizonMin = typeof g.horizonSec === 'number' && Number.isFinite(g.horizonSec) ? Math.round(g.horizonSec / 60) : null;
-  const horizonMin = rawHorizonMin !== null ? Math.max(12, Math.min(maxHorizonMin, rawHorizonMin)) : null;
-  return {
-    civ: g.civ,
-    mapId,
-    tier,
-    herd,
-    targetAge,
-    buildings: (g.milestoneBuildings ?? []).map((x) => ({ ...x })),
-    ecoTechs: [...(g.techs?.ecoTechs ?? [202])],
-    loom: g.techs?.loom ?? 'dark',
-    tcVillagers: tcRow ? tcRow.count : mil.length ? 0 : 1,
-    militaryProduction: mil,
-    maintenance: g.maintenance?.includeHouses !== false && g.maintenance?.includeFarmReseed !== false,
-    deer,
-    dist: typeof sim.walkTiles === 'number' ? Math.max(1, Math.min(10, Math.round(sim.walkTiles))) : 4,
-    house: sim.autoHouses !== false,
-    step: null,
-    overrides: clonePlannerOverrides(g.overrides ?? {}),
-    market: cloneMarketGoal(g.market),
-    feudalTransition: g.targetAge === 3 ? cloneFeudalTransition(g.feudalTransition) : null,
-    harassmentEvents: cloneHarassmentEvents(sim.harassmentEvents),
-    horizonMin,
-  };
-}
-
 const plannerCtx = (ctx: PlannerContext): CustomBuildPlannerContext => ({ core: ctx.core, trees: ctx.trees, eco: ctx.eco ?? ECO });
 function validateDraft(ctx: PlannerContext, draft: CustomBuildDraft): ValidationResult {
   return validateCustomBuildGoal(plannerCtx(ctx), goalFromDraft(draft));
@@ -165,16 +121,6 @@ export function previewSteadyState(ctx: PlannerContext, draft: CustomBuildDraft)
   if (!validation.ok) return { ok: false, errors: validation.errors.map((x) => x.messageZh) };
   const context = plannerCtx(ctx);
   return { ok: true, steady: computeSteadyState(context, validation.normalized, context.eco ?? ECO) };
-}
-
-/** 纯训练稳态四资源分民（不含房屋扩容与农田续种维护木耗），供右侧稳态卡首行分列。 */
-export function pureTrainingVillagersCeil(steady: SteadyStateSummary): Record<Res, number> {
-  const calc = (r: Res) => {
-    const spend = steady.trainingSpendPerMin[r];
-    const income = steady.incomePerVilPerMin[r];
-    return spend > 0 && income > 0 ? Math.ceil(spend / income - 1e-9) : 0;
-  };
-  return { food: calc('food'), wood: calc('wood'), gold: calc('gold'), stone: calc('stone') };
 }
 
 const splitOfStep = (result: CustomBuildPlanResult, phase: 'feudal-click' | 'castle-click' | 'imperial-click'): Record<Res, number> | null => {

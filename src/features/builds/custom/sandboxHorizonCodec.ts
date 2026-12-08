@@ -25,8 +25,6 @@ export function decodeHorizonParam(raw: string | null, targetAge: CustomTargetAg
 export const encodeHorizonParam = (horizonMin: number | null): string | null =>
   horizonMin !== null && Number.isInteger(horizonMin) && horizonMin >= HORIZON_MIN_MIN ? String(horizonMin) : null;
 
-export const formatHorizonLabel = (horizonMin: number | null): string => (horizonMin === null ? '常规稳态' : `纵深至 ${horizonMin}:00`);
-
 export function validateHorizonDraftInput(raw: string, targetAge: CustomTargetAge): { ok: true; value: number } | { ok: false; messageZh: string } {
   const n = /^\d+$/.test(raw.trim()) ? parseIntInRange(raw, HORIZON_MIN_MIN, horizonMaxMinForAge(targetAge)) : null;
   return n !== null ? { ok: true, value: n } : { ok: false, messageZh: horizonErrorText(targetAge) };
@@ -41,16 +39,4 @@ export function formatExactClockSec(sec: number): string {
   const safe = Math.max(0, Math.round(sec * 10) / 10), whole = Math.floor(safe), tenth = Math.round((safe - whole) * 10);
   const base = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
   return tenth > 0 ? `${base}.${tenth}` : base;
-}
-
-export function parseClockSec(raw: string): number | null {
-  const t = raw.trim();
-  if (!t) return null;
-  const m = /^(\d{1,3}):([0-5]\d)(?:\.(\d))?$/.exec(t);
-  if (m) return Math.round((Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number(m[3]) / 10 : 0)) * 10) / 10;
-  if (/^\d+(?:\.\d)?$/.test(t)) {
-    const v = Number(t);
-    return Number.isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null;
-  }
-  return null;
 }

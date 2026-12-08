@@ -356,11 +356,6 @@
   color: var(--color-on-accent) !important;
   font-weight: 700;
 }
-.cbo-cmp-th-basis {
-  display: block;
-  margin-top: 2px;
-  font-weight: 500;
-}
 .cbo-result textarea {
   width: 100%;
   min-height: 74px;

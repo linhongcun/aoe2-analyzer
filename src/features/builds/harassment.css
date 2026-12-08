@@ -120,6 +120,7 @@
   background: var(--color-surface);
   min-width: 0;
 }
+.sbx-harass-receipt > * { min-width: 0; }
 .sbx-harass-receipt-head { min-width: 0; }
 .sbx-harass-receipt-title { display: inline-flex; }
 .sbx-harass-receipt-title .ic {
@@ -159,13 +160,21 @@
   text-decoration: none;
   cursor: pointer;
 }
-.sbx-receipt-ab-link:hover { background: var(--color-accent-hover); }
+.sbx-receipt-ab-link:hover {
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
 .sbx-receipt-ab-link .ic {
   width: 15px;
   height: 15px;
   flex: none;
 }
-.sbx-receipt-breakdown { margin: 0; line-height: 1.5; }
+.sbx-receipt-breakdown {
+  margin: 0;
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
 .sbx-receipt-items {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -179,36 +188,12 @@
   font-size: var(--fs-xs);
   color: var(--color-text);
   line-height: 1.5;
-}
-.sbx-receipt-item-top { gap: 6px; }
-.sbx-receipt-item-note { margin: 0; color: var(--color-text-2); }
-
-/* A/B 三态胶囊、策略重算披露条与基线 A 跨两列骚扰摘要 */
-.sbx-tri-badge {
-  padding: 2px 8px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-.sbx-tri-badge.is-not-reached { background: var(--color-bad-soft); color: var(--color-bad); }
-.sbx-tri-badge.is-not-applicable { background: var(--color-surface-2); color: var(--color-muted); }
-.sbx-tri-badge.is-beyond-window { background: var(--color-warn-soft); color: var(--color-warn); }
-.sbx-strategy-recalc {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-link);
-  border-left: 3px solid var(--color-link);
-  background: var(--color-link-soft);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
   min-width: 0;
+  overflow-wrap: break-word;
 }
-.sbx-strategy-recalc > .ic {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: var(--color-link);
-  margin-top: 2px;
-}
-.sbx-summary-item.is-wide { grid-column: 1 / -1; }
+.sbx-receipt-item-top { gap: 6px; min-width: 0; }
+.sbx-receipt-item-note { margin: 0; color: var(--color-text-2); min-width: 0; overflow-wrap: break-word; }
+
 @media (max-width: 720px) {
   .sbx-harass-presets { grid-template-columns: minmax(0, 1fr); }
   .sbx-receipt-ab-link {

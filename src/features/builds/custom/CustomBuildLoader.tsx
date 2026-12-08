@@ -9,15 +9,11 @@ import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBro
 type PlannerModule = typeof import('./CustomBuildPlanner');
 type Loaded = { core: Core; trees: Trees; mod: PlannerModule; datCivs?: Readonly<Record<string, DatCivLike>> };
 
-/** 自定义规划与收藏对照冷载边界：同一分包承载两 Tab 工作区并保持跨 Tab 状态。 */
+/** 自由推演与方案对比冷载边界：同一分包承载两 Tab 工作区并保持跨 Tab 状态。 */
 export default function CustomBuildLoader({
   activeMode = 'custom',
-  onSwitchToCustom,
-  onSavedCountChange,
 }: {
   activeMode?: 'custom' | 'ab';
-  onSwitchToCustom?: () => void;
-  onSavedCountChange?: (n: number) => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -56,20 +52,13 @@ export default function CustomBuildLoader({
   if (!loaded)
     return (
       <p className="note" role="status">
-        {activeMode === 'ab' ? '正在加载沙盘 A/B 对照实验台…' : '正在加载自由推演规划器…'}
+        {activeMode === 'ab' ? '正在加载方案对比…' : '正在加载自由推演规划器…'}
       </p>
     );
   const Planner = loaded.mod.default;
   return (
     <LazyBoundary key={attempt} onError={() => setFailed(true)}>
-      <Planner
-        core={loaded.core}
-        trees={loaded.trees}
-        datCivs={loaded.datCivs}
-        activeMode={activeMode}
-        onSwitchToCustom={onSwitchToCustom}
-        onSavedCountChange={onSavedCountChange}
-      />
+      <Planner core={loaded.core} trees={loaded.trees} datCivs={loaded.datCivs} activeMode={activeMode} />
     </LazyBoundary>
   );
 }

@@ -1,135 +1,97 @@
 /**
- * 沙盘 A/B 中前期多 TC 纵深宏观交叉对照专组（issue 1955 · 含 Rule 4 冻结槽位 data-slot="macro-timebar-actions"）。
+ * 沙盘方案对比精简双线趋势图区（受控 selectedSec，保留冻结槽位 data-slot="macro-timebar-actions"，issue 1955 / issue 2005）。
+ * 移除冗余 4 格多窗口卡、MM:SS 框与独立 9 行三层账本巨表，与下方 6-8 行精简对照表实时同刻联动。
  */
-import { useMemo, useState, type ReactNode } from 'react';
-import type { Core } from '../../../data';
-import type { BuildTimeline, Stock } from '../../../domain/buildSim';
-import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import type { ReactNode } from 'react';
+import type { BuildTimeline } from '../../../domain/buildSim';
 import {
-  compareSandboxMacroHorizon, extractSandboxSnapshotAt, netEcoSurplusOf, symmetricRound, total4Stock,
-  type MacroCrossoverMetric, type SandboxSnapshotLookup, type SandboxTimeSnapshot,
+  netEcoSurplusOf,
+  symmetricRound,
+  total4Stock,
+  type MacroCrossoverMetric,
+  type MacroHorizonComparison,
+  type SandboxTimeSnapshot,
 } from '../../../domain/sandboxSnapshot';
 import { Icon } from '../../../shared/ui/Icon';
-import { formatClockSec, formatExactClockSec, parseClockSec } from './sandboxHorizonCodec';
+import { formatClockSec, formatExactClockSec } from './sandboxHorizonCodec';
 import { SandboxMacroTrendSvg } from './SandboxMacroTrendSvg';
 
 type Tone = 'good' | 'warn' | 'neutral';
-const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
-const fmtSigned = (n: number) => {
-  const r = symmetricRound(n);
-  return r === 0 ? '0' : `${r > 0 ? '+' : '-'}${Math.abs(r).toLocaleString('en-US')}`;
-};
-const fmtStock4 = (s: Readonly<Stock>) => `${fmtInt(s.food)} / ${fmtInt(s.wood)} / ${fmtInt(s.gold)} / ${fmtInt(s.stone)}`;
-const diffTone = (d: number): Tone => (d > 0 ? 'good' : d < 0 ? 'warn' : 'neutral');
 
-function crossoverStatusText(m: MacroCrossoverMetric): { badge: string; tone: Tone; detail: string } {
+const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
+
+function crossoverBadge(m: MacroCrossoverMetric, verb: '反超' | '回本'): { text: string; tone: Tone } {
   const exp = `方案 ${m.expansionSide}`;
   if (m.status === 'crossed' && m.crossoverAtSec !== null) {
-    return { badge: `已反超 · 约 ${formatExactClockSec(m.crossoverAtSec)}`, tone: 'good', detail: `${exp}自 ${formatClockSec(m.scanStartSec)} 起扫后于约 ${formatExactClockSec(m.crossoverAtSec)} 稳定反超（终点 B−A：${fmtSigned(m.endDeltaBMinusA)}）。` };
+    return { text: `${exp} 约 ${formatExactClockSec(m.crossoverAtSec)} ${verb}`, tone: 'good' };
   }
   if (m.status === 'not_crossed') {
-    return { badge: `尚未反超（截至 ${formatClockSec(m.commonHorizonSec)}）`, tone: 'warn', detail: `${exp}在当前观察终点前未实现持续反超（终点 B−A：${fmtSigned(m.endDeltaBMinusA)}，不做窗口外外推）。` };
+    return { text: `截至 ${formatClockSec(m.commonHorizonSec)} 尚未${verb}`, tone: 'warn' };
   }
   if (m.status === 'always_ahead') {
-    return { badge: '全程领先', tone: 'good', detail: `${exp}自 ${formatClockSec(m.scanStartSec)} 起在全观察段内持续领先（终点 B−A：${fmtSigned(m.endDeltaBMinusA)}）。` };
+    return { text: `${exp} 全程领先`, tone: 'good' };
   }
-  return { badge: '全程持平', tone: 'neutral', detail: '两方案在当前观察终点内该项完全持平（终点差 0）。' };
+  return { text: '全程持平', tone: 'neutral' };
 }
 
-const StockCell = ({ stock }: { stock: Readonly<Stock> }) => (
-  <><strong className="num nw">{fmtInt(total4Stock(stock))}</strong><small className="sbx-macro-sub num">食/木/金/石 {fmtStock4(stock)}</small></>
-);
-const VillagerCell = ({ snap }: { snap: SandboxTimeSnapshot }) => (
-  <><strong className="num nw">{snap.villagers.alive} 民</strong> · <span className="num nw">{snap.activeTcCount} TC</span>（{AGE_SHORT_ZH[snap.reachedAge]}）</>
-);
-const TaskCell = ({ t }: { t: SandboxTimeSnapshot['villagers']['byTask'] }) => (
-  <span className="num nw">{`${t.food}/${t.wood}/${t.gold}/${t.stone}/${t.build}`}</span>
-);
-
-function renderArmyText(snap: SandboxTimeSnapshot, core: Core): ReactNode {
-  if (!snap.army.length) return <span className="note">无已成军战斗部队</span>;
-  return (
-    <span className="sbx-macro-entity-list">
-      {snap.army.map((row, idx) => (
-        <span key={row.unitId} className="sbx-macro-entity-item">
-          {idx > 0 ? '、' : ''}{core.unitById[row.unitId]?.zh ?? `单位 ${row.unitId}`} <span className="num nw">×{row.count}</span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function CrossoverCard({
-  testId, label, jumpLabel, metric, onJump,
+function CrossoverSummaryItem({
+  testId,
+  label,
+  verb,
+  metric,
+  onJump,
 }: {
-  testId: string; label: string; jumpLabel: string; metric: MacroCrossoverMetric; onJump: (sec: number) => void;
+  testId: string;
+  label: string;
+  verb: '反超' | '回本';
+  metric: MacroCrossoverMetric;
+  onJump: (sec: number) => void;
 }) {
-  const meta = crossoverStatusText(metric);
+  const badge = crossoverBadge(metric, verb);
   return (
-    <article className="sbx-cross-card ds-subcard ds-grid-sm" data-testid={testId} data-status={metric.status}>
-      <div className="sbx-cross-head ds-row-wrap-between">
-        <span className="sbx-cross-label">{label}</span>
-        <span className={`sbx-cross-badge num nw is-${meta.tone}`}>{meta.badge}</span>
-      </div>
-      <p className="sbx-cross-detail ds-text2-xs">{meta.detail}</p>
+    <div className="sbx-cross-item" data-testid={testId} data-status={metric.status}>
+      <span className="sbx-cross-label">{label}</span>
+      <span className={`sbx-pill is-${badge.tone === 'neutral' ? 'neutral' : badge.tone} num nw`}>{badge.text}</span>
       {metric.status === 'crossed' && metric.crossoverAtSec !== null && (
-        <button type="button" className="sbx-cross-jump ds-surface ds-inline-sm" onClick={() => onJump(metric.crossoverAtSec!)}>
-          {jumpLabel} <span className="num nw">{formatExactClockSec(metric.crossoverAtSec)}</span>
+        <button type="button" className="sbx-cross-jump-mini" onClick={() => onJump(metric.crossoverAtSec!)}>
+          定位 <span className="num nw">{formatClockSec(metric.crossoverAtSec)}</span>
         </button>
       )}
-    </article>
+    </div>
   );
 }
 
 export function SandboxMacroHorizonSection({
-  timelineA, timelineB, civA, civB, labelA, labelB, core, lookup, sideAKind, sideBKind, onSyncBothHorizon, renderTimebarActions,
+  timelineA,
+  timelineB,
+  comparison,
+  selectedSec,
+  snapA,
+  snapB,
+  labelA,
+  labelB,
+  sideAKind,
+  sideBKind,
+  onSelectSec,
+  onSyncBothHorizon,
+  renderTimebarActions,
 }: {
   timelineA: BuildTimeline | null;
   timelineB: BuildTimeline | null;
-  civA: string;
-  civB: string;
+  comparison: MacroHorizonComparison | null;
+  selectedSec: number;
+  snapA: SandboxTimeSnapshot | null;
+  snapB: SandboxTimeSnapshot | null;
   labelA: string;
   labelB: string;
-  core: Core;
-  lookup: SandboxSnapshotLookup;
   sideAKind: 'preset' | 'custom';
   sideBKind: 'preset' | 'custom';
+  onSelectSec: (sec: number) => void;
   onSyncBothHorizon?: (min: number) => void;
   renderTimebarActions?: (ctx: { selectedSec: number; snapshotA: SandboxTimeSnapshot; snapshotB: SandboxTimeSnapshot }) => ReactNode;
 }) {
   const hasA = Boolean(timelineA?.macroTrace);
   const hasB = Boolean(timelineB?.macroTrace);
-  const comparison = useMemo(() => (hasA && hasB && timelineA && timelineB ? compareSandboxMacroHorizon(timelineA, timelineB) : null), [hasA, hasB, timelineA, timelineB]);
-  const commonHorizonSec = comparison?.commonHorizonSec ?? 0;
-  const [prevHorizon, setPrevHorizon] = useState(commonHorizonSec);
-  const [selectedSec, setSelectedSec] = useState(commonHorizonSec);
-  const [clockText, setClockText] = useState(() => formatClockSec(commonHorizonSec));
-  if (prevHorizon !== commonHorizonSec) {
-    setPrevHorizon(commonHorizonSec);
-    if (commonHorizonSec > 0) { setSelectedSec(commonHorizonSec); setClockText(formatClockSec(commonHorizonSec)); }
-  }
-
-  const selectSec = (sec: number) => {
-    const clamped = Math.max(0, Math.min(commonHorizonSec, Math.round(sec * 10) / 10));
-    setSelectedSec(clamped);
-    setClockText(formatClockSec(clamped));
-  };
-  const snapA = useMemo(() => (comparison && timelineA ? extractSandboxSnapshotAt(timelineA, selectedSec, { lookup, civ: civA }) : null), [comparison, timelineA, selectedSec, lookup, civA]);
-  const snapB = useMemo(() => (comparison && timelineB ? extractSandboxSnapshotAt(timelineB, selectedSec, { lookup, civ: civB }) : null), [comparison, timelineB, selectedSec, lookup, civB]);
-  const windowCards = useMemo(() => {
-    if (!comparison || !timelineA || !timelineB) return [];
-    return comparison.windowSecs.map((sec) => {
-      const a = extractSandboxSnapshotAt(timelineA, sec, { lookup, civ: civA });
-      const b = extractSandboxSnapshotAt(timelineB, sec, { lookup, civ: civB });
-      return {
-        sec, a, b,
-        grossDiff: total4Stock(b.economy.cumulativeGathered) - total4Stock(a.economy.cumulativeGathered),
-        armyCountA: a.army.reduce((s, r) => s + r.count, 0),
-        armyCountB: b.army.reduce((s, r) => s + r.count, 0),
-      };
-    });
-  }, [comparison, timelineA, timelineB, lookup, civA, civB]);
-
   if (!hasA && !hasB) return null;
 
   if (!comparison || !snapA || !snapB) {
@@ -138,16 +100,21 @@ export function SandboxMacroHorizonSection({
     const activeMin = Math.round(activeSec / 60);
     const otherKind = hasA ? sideBKind : sideAKind;
     return (
-      <section className="sbx-macro-section is-single-hint ds-card ds-grid-2" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-single-hint">
-        <div className="sbx-macro-head ds-row-wrap"><Icon name="trending-up" /><h3 id="sbx-macro-title">中前期多 TC 纵深宏观对照</h3></div>
+      <section className="sbx-macro-section is-single-hint ds-card ds-grid-sm" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-single-hint">
+        <header className="sbx-macro-head ds-row-wrap">
+          <Icon name="trending-up" />
+          <h3 id="sbx-macro-title">双线对比趋势</h3>
+        </header>
         <div className="sbx-macro-guide ds-inset ds-row-wrap-between">
           <p>
-            仅方案 {activeSide} 开启了纵深推演（至 <span className="num nw">{formatClockSec(activeSec)}</span>），同步两侧观察终点后可查看宏观交叉曲线与三层账本对照。
-            {otherKind === 'preset' ? ' 仅自由推演方案支持纵深延展，可先在基线 A 卡片将其转为自由推演基线。' : ''}
+            仅方案 {activeSide} 开启了延展推演（至 <span className="num nw">{formatClockSec(activeSec)}</span>），同步两侧时长后即可查看双线对比趋势。
+            {otherKind === 'preset' ? ' 仅自由推演方案支持延展推演，请先将另一侧来源切为「自由推演」。' : ''}
           </p>
           {otherKind === 'custom' && onSyncBothHorizon && (
-            <button type="button" className="sbx-btn is-accent ds-surface ds-row-sm" data-testid="sbx-macro-sync-both" onClick={() => onSyncBothHorizon(activeMin)}>
-              同步两侧至 <span className="num nw">{activeMin}:00</span>
+            <button type="button" className="sbx-btn is-accent" data-testid="sbx-macro-sync-both" onClick={() => onSyncBothHorizon(activeMin)}>
+              <span>
+                同步两侧至 <span className="num nw">{activeMin}:00</span>
+              </span>
             </button>
           )}
         </div>
@@ -155,127 +122,88 @@ export function SandboxMacroHorizonSection({
     );
   }
 
-  const gDiff = total4Stock(snapB.economy.cumulativeGathered) - total4Stock(snapA.economy.cumulativeGathered);
-  const stDiff = total4Stock(snapB.economy.stock) - total4Stock(snapA.economy.stock);
-  const ecoDiff = total4Stock(snapB.economy.spentEco) - total4Stock(snapA.economy.spentEco);
-  const milA = total4Stock(snapA.economy.spentMilitary);
-  const milB = total4Stock(snapB.economy.spentMilitary);
-  const netA = netEcoSurplusOf(snapA.economy);
-  const netB = netEcoSurplusOf(snapB.economy);
-  const techText = (s: SandboxTimeSnapshot) => (s.completedTechIds.length ? s.completedTechIds.map((id) => core.techById[id]?.zh ?? `科技 ${id}`).join('、') : '无');
-  const armyCnt = (s: SandboxTimeSnapshot) => s.army.reduce((acc, r) => acc + r.count, 0);
-
-  const ledgerRows: { id: string; label: string; a: ReactNode; b: ReactNode; diff: string; diffTone?: Tone }[] = [
-    { id: 'vils', label: '活村民 / TC', a: <VillagerCell snap={snapA} />, b: <VillagerCell snap={snapB} />, diff: `${fmtSigned(snapB.villagers.alive - snapA.villagers.alive)} 民`, diffTone: diffTone(snapB.villagers.alive - snapA.villagers.alive) },
-    { id: 'byTask', label: '岗位分配（食/木/金/石/建）', a: <TaskCell t={snapA.villagers.byTask} />, b: <TaskCell t={snapB.villagers.byTask} />, diff: '当刻实时' },
-    { id: 'gross', label: '第 1 层 · 累计毛采集', a: <StockCell stock={snapA.economy.cumulativeGathered} />, b: <StockCell stock={snapB.economy.cumulativeGathered} />, diff: fmtSigned(gDiff), diffTone: diffTone(gDiff) },
-    { id: 'stock', label: '第 2 层 · 当刻可用库存', a: <StockCell stock={snapA.economy.stock} />, b: <StockCell stock={snapB.economy.stock} />, diff: fmtSigned(stDiff), diffTone: diffTone(stDiff) },
-    { id: 'spentEco', label: '第 3 层 · 经济扩张投资', a: <StockCell stock={snapA.economy.spentEco} />, b: <StockCell stock={snapB.economy.spentEco} />, diff: fmtSigned(ecoDiff) },
-    { id: 'netEco', label: '第 3 层 · 扣除扩张净盈余', a: <strong className="num nw">{fmtInt(netA)}</strong>, b: <strong className="num nw">{fmtInt(netB)}</strong>, diff: fmtSigned(netB - netA), diffTone: diffTone(netB - netA) },
-    { id: 'spentMil', label: '第 3 层 · 累计军事投入', a: <strong className="num nw">{fmtInt(milA)}</strong>, b: <strong className="num nw">{fmtInt(milB)}</strong>, diff: fmtSigned(milB - milA) },
-    { id: 'army', label: '当刻已成军战斗部队', a: renderArmyText(snapA, core), b: renderArmyText(snapB, core), diff: `${fmtSigned(armyCnt(snapB) - armyCnt(snapA))} 兵` },
-    { id: 'techs', label: '当刻已完成科技', a: <span>{techText(snapA)}</span>, b: <span>{techText(snapB)}</span>, diff: `${fmtSigned(snapB.completedTechIds.length - snapA.completedTechIds.length)} 项` },
-  ];
-
-  const commitClockInput = () => {
-    const parsed = parseClockSec(clockText);
-    if (parsed !== null) selectSec(parsed);
-    else setClockText(formatClockSec(selectedSec));
-  };
+  const commonHorizonSec = comparison.commonHorizonSec;
 
   return (
-    <section className="sbx-macro-section ds-card ds-grid-2" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-section">
+    <section className="sbx-macro-section ds-card ds-grid-sm" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-section">
       <header className="sbx-macro-head ds-row-wrap">
         <Icon name="trending-up" />
-        <h3 id="sbx-macro-title">中前期多 TC 纵深与宏观交叉对照</h3>
-        <span className="sbx-macro-horizon-pill num nw">公共观察上限 {formatClockSec(commonHorizonSec)}</span>
+        <h3 id="sbx-macro-title">双线对比趋势</h3>
+        <span className="sbx-pill num nw sbx-macro-horizon-pill">公共观察上限 {formatClockSec(commonHorizonSec)}</span>
       </header>
 
       {comparison.horizonMismatch && (
-        <div className="sbx-macro-mismatch ds-inset ds-row-wrap-between" role="status" data-testid="sbx-macro-mismatch">
+        <div className="sbx-macro-mismatch ds-inset ds-row" role="status" data-testid="sbx-macro-mismatch">
           <Icon name="info" />
           <span>
-            双侧观察终点不同（A 至 <span className="num nw">{formatClockSec(comparison.horizonMismatch.horizonA)}</span>，B 至{' '}
+            双侧推演时长不同（A 至 <span className="num nw">{formatClockSec(comparison.horizonMismatch.horizonA)}</span>，B 至{' '}
             <span className="num nw">{formatClockSec(comparison.horizonMismatch.horizonB)}</span>），已按公共上限{' '}
             <span className="num nw">{formatClockSec(comparison.horizonMismatch.commonHorizonSec)}</span> 截齐对照。
           </span>
         </div>
       )}
 
-      <div className="sbx-macro-crossovers ds-grid-2" data-testid="sbx-macro-crossovers">
-        <CrossoverCard testId="sbx-cross-gross" label="累计毛采集首次反超" jumpLabel="定位至反超时刻" metric={comparison.grossGathered} onJump={selectSec} />
-        <CrossoverCard testId="sbx-cross-net" label="扣除扩张投资净回本" jumpLabel="定位至净回本时刻" metric={comparison.netEcoPayback} onJump={selectSec} />
+      <div className="sbx-macro-crossovers" data-testid="sbx-macro-crossovers">
+        <CrossoverSummaryItem testId="sbx-cross-gross" label="累计总采集" verb="反超" metric={comparison.grossGathered} onJump={onSelectSec} />
+        <CrossoverSummaryItem testId="sbx-cross-net" label="扣除经济投入净余" verb="回本" metric={comparison.netEcoPayback} onJump={onSelectSec} />
       </div>
 
-      <SandboxMacroTrendSvg comparison={comparison} selectedSec={selectedSec} labelA={labelA} labelB={labelB} onSelectSec={selectSec} />
+      <div className="sbx-macro-readout" data-testid="sbx-macro-readout">
+        <span className="sbx-macro-readout-clock">
+          时刻 <strong className="num nw">{formatExactClockSec(selectedSec)}</strong>
+        </span>
+        <span className="sbx-macro-readout-side">
+          <span className="sbx-dot is-a" aria-hidden="true" />
+          <strong>A</strong> <span className="num nw">{snapA.villagers.alive} 民</span> · 总采{' '}
+          <span className="num nw">{fmtInt(total4Stock(snapA.economy.cumulativeGathered))}</span> · 净余{' '}
+          <span className="num nw">{fmtInt(netEcoSurplusOf(snapA.economy))}</span>
+        </span>
+        <span className="sbx-macro-readout-side">
+          <span className="sbx-dot is-b" aria-hidden="true" />
+          <strong>B</strong> <span className="num nw">{snapB.villagers.alive} 民</span> · 总采{' '}
+          <span className="num nw">{fmtInt(total4Stock(snapB.economy.cumulativeGathered))}</span> · 净余{' '}
+          <span className="num nw">{fmtInt(netEcoSurplusOf(snapB.economy))}</span>
+        </span>
+      </div>
+
+      <SandboxMacroTrendSvg comparison={comparison} selectedSec={selectedSec} labelA={labelA} labelB={labelB} onSelectSec={onSelectSec} />
 
       <div className="sbx-macro-timebar ds-subcard ds-row-wrap" data-testid="sbx-macro-timebar">
         <div className="sbx-macro-timebar-presets ds-wrap" role="group" aria-label="快捷观察时刻">
           {comparison.windowSecs.map((sec) => {
             const active = Math.abs(selectedSec - sec) <= 0.5;
             return (
-              <button key={sec} type="button" className={`sbx-time-pill num nw${active ? ' is-on' : ''}`} aria-pressed={active} data-window-sec={sec} onClick={() => selectSec(sec)}>
+              <button
+                key={sec}
+                type="button"
+                className={`sbx-time-pill num nw${active ? ' is-on' : ''}`}
+                aria-pressed={active}
+                data-window-sec={sec}
+                onClick={() => onSelectSec(sec)}
+              >
                 {formatClockSec(sec)}
               </button>
             );
           })}
         </div>
         <label className="sbx-time-slider-wrap">
-          <span className="sbx-time-slider-lbl ds-text2-xs">当前时刻 <strong className="num nw">{formatExactClockSec(selectedSec)}</strong></span>
-          <input type="range" className="sbx-time-slider" aria-label="观察时刻滑杆" min={0} max={commonHorizonSec} step={30} value={Math.min(commonHorizonSec, Math.round(selectedSec))} onChange={(e) => selectSec(Number(e.target.value))} />
-        </label>
-        <div className="sbx-time-input-wrap ds-row-sm">
+          <span className="sbx-time-slider-lbl ds-text2-xs">
+            观察时刻 <strong className="num nw">{formatExactClockSec(selectedSec)}</strong>
+          </span>
           <input
-            type="text" className="sbx-time-input num" aria-label="自定义观察时刻" value={clockText} placeholder="MM:SS"
-            onChange={(e) => setClockText(e.target.value)} onBlur={commitClockInput}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitClockInput(); } }}
+            type="range"
+            className="sbx-time-slider"
+            aria-label="观察时刻滑杆"
+            min={0}
+            max={commonHorizonSec}
+            step={30}
+            value={Math.min(commonHorizonSec, Math.round(selectedSec))}
+            onChange={(e) => onSelectSec(Number(e.target.value))}
           />
-          <button type="button" className="sbx-time-apply ds-surface" onClick={commitClockInput}>跳转</button>
+        </label>
+        <div className="sbx-slot-actions ds-row-wrap" data-slot="macro-timebar-actions">
+          {renderTimebarActions?.({ selectedSec, snapshotA: snapA, snapshotB: snapB })}
         </div>
-        <div className="sbx-slot-actions ds-row-wrap" data-slot="macro-timebar-actions">{renderTimebarActions?.({ selectedSec, snapshotA: snapA, snapshotB: snapB })}</div>
-      </div>
-
-      <div className="sbx-macro-windows ds-grid-2-sm" aria-label="多窗口速览">
-        {windowCards.map((w) => {
-          const active = Math.abs(selectedSec - w.sec) <= 0.5;
-          return (
-            <button key={w.sec} type="button" className={`ds-subcard sbx-win-card${active ? ' is-on' : ''}`} aria-pressed={active} onClick={() => selectSec(w.sec)}>
-              <span className="sbx-win-time num nw">{formatClockSec(w.sec)}</span>
-              <span className="sbx-win-line">活民 <strong className="num nw">{w.a.villagers.alive}</strong> / <strong className="num nw">{w.b.villagers.alive}</strong></span>
-              <span className="sbx-win-line">成军 <strong className="num nw">{w.armyCountA}</strong> / <strong className="num nw">{w.armyCountB}</strong></span>
-              <span className={`sbx-win-delta num nw ${w.grossDiff > 0 ? 'is-good' : w.grossDiff < 0 ? 'is-warn' : ''}`}>毛采 B−A {fmtSigned(w.grossDiff)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="cbo-cmp-table-wrap sbx-macro-table-wrap">
-        <table className="cbo-cmp-table sbx-macro-table" data-testid="sbx-macro-ledger-table">
-          <caption>同秒三层宏观账本（<span className="num nw">约 {formatExactClockSec(selectedSec)}</span>）</caption>
-          <thead><tr><th scope="col">指标</th><th scope="col">方案 A · {labelA}</th><th scope="col">方案 B · {labelB}</th><th scope="col">差值（B − A）</th></tr></thead>
-          <tbody>
-            {ledgerRows.map((row) => (
-              <tr key={row.id} data-macro-row={row.id}>
-                <th scope="row">{row.label}</th><td>{row.a}</td><td>{row.b}</td>
-                <td className={`num nw${row.diffTone ? ` is-${row.diffTone}` : ''}`}>{row.diff}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="cbo-cmp-cards sbx-macro-cards" data-testid="sbx-macro-ledger-cards">
-        <article className="cbo-cmp-card ds-subcard ds-grid-sm">
-          <div className="cbo-cmp-card-head ds-row-wrap-between"><h4>同秒三层宏观账本（<span className="num nw">约 {formatExactClockSec(selectedSec)}</span>）</h4></div>
-          <dl className="cbo-cmp-card-rows ds-grid-sm">
-            {ledgerRows.map((row) => (
-              <div className="cbo-cmp-card-row" key={row.id}>
-                <dt><span>{row.label}</span><span className={`num nw sbx-macro-card-diff${row.diffTone ? ` is-${row.diffTone}` : ''}`}>{row.diff}</span></dt>
-                <dd><div className="cbo-cmp-ab"><span><small>方案 A</small>{row.a}</span><span><small>方案 B</small>{row.b}</span></div></dd>
-              </div>
-            ))}
-          </dl>
-        </article>
       </div>
     </section>
   );

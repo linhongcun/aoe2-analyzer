@@ -2,6 +2,7 @@
  * 外部骚扰实算回执条（经典时间线与自由推演共用，issue 1954）。
  * 展示总停工村民秒、并集分段分解、各事件夹紧/持货守恒/7 态营地回执，以及一键「对照无骚扰基线」。
  */
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import type { BuildHarassmentReport, GoldRelocateCampStatus, RaidShelterStatus } from '../../domain/buildHarassmentTypes';
 import { formatHarassmentClock, HARASSMENT_TASK_LABELS_ZH } from '../../domain/buildHarassment';
@@ -94,8 +95,14 @@ export function HarassmentReceiptStrip({
 
       {parts.length > 0 && (
         <p className="sbx-receipt-breakdown ds-text2-xs">
-          停工工时分解（按并集去重实算，单位：村民秒）：<span className="num">{parts.join(' + ')}</span> ={' '}
-          <strong className="num nw">{fmt1(ws.total)} 村民秒</strong>
+          停工工时分解（按并集去重实算，单位：村民秒）：
+          {parts.map((part, idx) => (
+            <Fragment key={part}>
+              {idx > 0 ? ' + ' : ''}
+              <span className="num nw">{part}</span>
+            </Fragment>
+          ))}{' '}
+          = <strong className="num nw">{fmt1(ws.total)} 村民秒</strong>
         </p>
       )}
 

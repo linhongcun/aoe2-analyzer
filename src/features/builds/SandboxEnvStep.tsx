@@ -1,19 +1,13 @@
-/** 沙盘顶部统一紧凑环境条（先文明、再地图、后条件档位）及 mode=ab 过渡折叠条（issue 2004）。 */
+/** 沙盘顶部统一紧凑环境条（先文明、再地图、后条件档位；mode=ab 下隐藏，issue 2004 / issue 2005）。 */
 import { Link } from 'react-router-dom';
 import { civs } from '../../data';
-import { formatMapEnvLabel, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
+import type { ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import type { Civ } from '../../domain/types';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { BuildMapEnvBar, type BuildMapNotice } from './BuildMapEnvBar';
 import { BuildCatalogOverview, type BuildCatalogGroups } from './BuildTemplatesCatalog';
-
-export interface SandboxDefaultEnv {
-  readonly civ: string;
-  readonly mapId: string | null;
-  readonly tier: DistanceTier;
-}
 
 export function SandboxEnvStep({
   isAbMode,
@@ -22,11 +16,6 @@ export function SandboxEnvStep({
   mapEnv,
   activeHerd,
   mapStatusNotice,
-  defaultEnv,
-  defaultCivObj,
-  defaultMapEnv,
-  envFoldOpen,
-  onToggleFold,
   loadingSelected,
   listMetaError,
   groups,
@@ -41,11 +30,6 @@ export function SandboxEnvStep({
   mapEnv: ResolvedBuildMapEnv;
   activeHerd: MapHerdPresetId;
   mapStatusNotice: BuildMapNotice | null;
-  defaultEnv: SandboxDefaultEnv;
-  defaultCivObj: Civ | undefined;
-  defaultMapEnv: ResolvedBuildMapEnv;
-  envFoldOpen: boolean;
-  onToggleFold: () => void;
   loadingSelected: boolean;
   listMetaError: boolean;
   groups: BuildCatalogGroups | null;
@@ -54,56 +38,7 @@ export function SandboxEnvStep({
   onSelectMap: (mapId: string | null) => void;
   onSelectTier: (tier: DistanceTier) => void;
 }) {
-  if (isAbMode) {
-    return (
-      <div className="sbx-env-fold" data-testid="sbx-env-fold">
-        <button
-          type="button"
-          className="sbx-env-fold-btn ds-row-between"
-          data-testid="sbx-env-fold-btn"
-          aria-expanded={envFoldOpen}
-          aria-controls="sbx-env-fold-panel"
-          onClick={onToggleFold}
-        >
-          <span className="sbx-env-fold-main ds-row">
-            <span className="bo-step-no is-active">01</span>
-            <span>
-              默认起始环境：{defaultCivObj?.zh ?? '通用文明'} · {formatMapEnvLabel(defaultEnv.mapId, defaultEnv.tier)}
-            </span>
-          </span>
-          <span className="sbx-env-fold-side ds-row-sm ds-muted-xs">
-            <span className="sbx-env-fold-hint">A/B 各自独立调参 · {envFoldOpen ? '收起' : '展开改默认'}</span>
-            <Icon name={envFoldOpen ? 'chevron-up' : 'chevron-down'} />
-          </span>
-        </button>
-        {envFoldOpen && (
-          <div id="sbx-env-fold-panel" className="sbx-env-fold-panel ds-grid-sm">
-            <p className="note">仅作切回经典开局或自由推演时的默认起始环境，不改动当前锁定的方案对比。</p>
-            <div className="bo-civ-row">
-              <div className="bo-civ-picker">
-                <CivPicker
-                  id="bociv"
-                  label="默认起始文明"
-                  none="通用文明"
-                  emptyText={`搜索或选择文明（全部 ${civs.length} 个）`}
-                  value={defaultEnv.civ}
-                  onChange={onSelectCiv}
-                />
-              </div>
-            </div>
-            <BuildMapEnvBar
-              inline
-              env={defaultMapEnv}
-              activeHerd="sheep"
-              statusNotice={null}
-              onSelectMap={onSelectMap}
-              onSelectTier={onSelectTier}
-            />
-          </div>
-        )}
-      </div>
-    );
-  }
+  if (isAbMode) return null;
 
   return (
     <section

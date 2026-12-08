@@ -14,7 +14,6 @@ export function buildAbQueryFromCustomDraft(
   return encodeSandboxAbQuery({
     sideA: side,
     sideB: cloneSandboxSide(side),
-    lastChangedKey: null,
     preservedFutureParams,
     unknownParams,
   });

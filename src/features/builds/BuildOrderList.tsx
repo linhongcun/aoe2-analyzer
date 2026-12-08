@@ -12,7 +12,7 @@ import { useLazyResource } from '../../shared/utils/useCoreTrees';
 import TimelineLoader from './TimelineLoader';
 import { BuildModeBar, type BuildMode } from './BuildModeBar';
 import { BuildTemplatesPanel } from './BuildTemplatesCatalog';
-import { SandboxEnvStep, type SandboxDefaultEnv } from './SandboxEnvStep';
+import { SandboxEnvStep } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
 import CustomBuildLoader from './custom/CustomBuildLoader';
 import { SANDBOX_AB_B_KEYS, type SandboxMode } from './custom/sandboxAbTypes';
@@ -39,18 +39,6 @@ function loadListMeta(): Promise<ListMetaModule> {
   return pendingListMetaMod;
 }
 
-function applyDefaultEnv(next: URLSearchParams, env: SandboxDefaultEnv, clearHerd: boolean) {
-  if (env.civ) next.set('civ', env.civ); else next.delete('civ');
-  if (env.mapId && isSandboxSupportedMapId(env.mapId)) {
-    next.set('map', env.mapId);
-    if (env.tier === 'typical') next.delete('tier'); else next.set('tier', env.tier);
-    if (clearHerd && !hasMapHerdChoice(getSandboxMapPhysicalModel(env.mapId))) next.delete('herd');
-  } else {
-    next.delete('map'); next.delete('tier');
-    if (clearHerd) next.delete('herd');
-  }
-}
-
 function BuildCatalog({
   sp, setSp, mapEnv, cleanedMapNotice, invalidBo, focusId, currentInvalid, activeMode,
 }: {
@@ -69,16 +57,6 @@ function BuildCatalog({
   const isPlannerWorkspace = activeMode !== 'classic';
   const isAbMode = activeMode === 'ab';
   const isCustomMode = activeMode === 'custom';
-
-  const urlEnvKey = `${activeCiv?.en ?? ''}|${mapEnv.mapId ?? ''}|${mapEnv.tier}`;
-  const [defaultEnv, setDefaultEnv] = useState<SandboxDefaultEnv>(() => ({ civ: activeCiv?.en ?? '', mapId: mapEnv.mapId, tier: mapEnv.tier }));
-  const [syncedEnvKey, setSyncedEnvKey] = useState(urlEnvKey);
-  const [envFoldOpen, setEnvFoldOpen] = useState(false);
-  if (!isAbMode && syncedEnvKey !== urlEnvKey) {
-    setSyncedEnvKey(urlEnvKey);
-    setDefaultEnv({ civ: activeCiv?.en ?? '', mapId: mapEnv.mapId, tier: mapEnv.tier });
-    if (envFoldOpen) setEnvFoldOpen(false);
-  }
 
   const listMetaRes = useLazyResource(cachedListMetaMod, loadListMeta, !isPlannerWorkspace);
   const listMetaMod = listMetaRes.data ?? cachedListMetaMod;
@@ -106,14 +84,12 @@ function BuildCatalog({
   };
 
   const selectCiv = (en: string) => {
-    if (isAbMode) return setDefaultEnv((prev) => ({ ...prev, civ: en }));
     clearUnmodeledNotice();
     const next = new URLSearchParams(sp);
     if (en) next.set('civ', en); else next.delete('civ');
     setSp(next, { replace: true });
   };
   const selectMap = (mapId: string | null) => {
-    if (isAbMode) return setDefaultEnv((prev) => ({ ...prev, mapId, tier: mapId ? prev.tier : 'typical' }));
     clearAllMapNotices();
     const next = new URLSearchParams(sp);
     if (mapId && isSandboxSupportedMapId(mapId)) { next.set('map', mapId); if (!hasMapHerdChoice(getSandboxMapPhysicalModel(mapId))) next.delete('herd'); }
@@ -121,7 +97,6 @@ function BuildCatalog({
     setSp(next, { replace: true });
   };
   const selectTier = (tier: DistanceTier) => {
-    if (isAbMode) return setDefaultEnv((prev) => (prev.mapId ? { ...prev, tier } : prev));
     if (!mapEnv.mapId) return;
     const next = new URLSearchParams(sp);
     next.set('map', mapEnv.mapId);
@@ -133,20 +108,22 @@ function BuildCatalog({
   const showInfeasible = expandedInfeasibleCiv === targetCiv && !!activeCiv;
   const loadingSelected = !!activeCiv && !listMetaMod && !listMetaError;
   const simSupported = activeCiv && listMetaMod ? listMetaMod.civSimSupported(activeCiv.en) : true;
-  const defaultMapEnv = useMemo(() => resolveBuildMapEnv(defaultEnv.mapId, defaultEnv.tier), [defaultEnv.mapId, defaultEnv.tier]);
 
   const setMode = (mode: BuildMode) => {
     const next = new URLSearchParams(sp);
     next.delete('view'); next.delete('step');
-    if (mode === 'ab') { next.set('mode', 'ab'); }
-    else if (mode === 'custom') {
-      next.set('mode', 'custom'); next.delete('bo');
+    if (mode === 'ab') {
+      next.set('mode', 'ab');
+    } else if (mode === 'custom') {
+      next.set('mode', 'custom');
+      next.delete('bo');
       for (const k of SANDBOX_AB_B_KEYS) next.delete(k);
-      if (isAbMode) applyDefaultEnv(next, defaultEnv, true);
+      if (isAbMode && sp.has('bo')) next.delete('v');
+      if (mapEnv.kind !== 'modeled' || !hasMapHerdChoice(mapEnv.model)) next.delete('herd');
     } else {
-      next.delete('mode'); next.delete('bo');
+      next.delete('mode');
+      next.delete('bo');
       for (const k of CUSTOM_PARAM_KEYS) next.delete(k);
-      if (isAbMode) applyDefaultEnv(next, defaultEnv, false);
     }
     setSp(next, { replace: false });
   };
@@ -163,15 +140,14 @@ function BuildCatalog({
       </header>
       {invalidBo && (
         <p className="note" role="status">
-          {isAbMode ? '链接中的预置场景无效，已为您保留方案对比工作台。' : isCustomMode ? '链接中的预置场景无效，已为您保留自由推演模式。' : '链接中的预置场景无效，已显示全部经典开局。'}
+          {isAbMode ? '链接中的经典开局无效，已为您保留方案对比。' : isCustomMode ? '链接中的预置场景无效，已为您保留自由推演模式。' : '链接中的预置场景无效，已显示全部经典开局。'}
         </p>
       )}
       <div className="sbx-shell">
         <SandboxEnvStep
           isAbMode={isAbMode} isPlannerWorkspace={isPlannerWorkspace} activeCiv={activeCiv} mapEnv={mapEnv}
           activeHerd={(isCustomMode && mapEnv.kind === 'modeled' && hasMapHerdChoice(mapEnv.model) && sp.get('herd')?.trim() === 'cow' ? 'cow' : 'sheep') as MapHerdPresetId}
-          mapStatusNotice={mapStatusNotice} defaultEnv={defaultEnv} defaultCivObj={civByEn(defaultEnv.civ)} defaultMapEnv={defaultMapEnv}
-          envFoldOpen={envFoldOpen} onToggleFold={() => setEnvFoldOpen((o) => !o)} loadingSelected={loadingSelected}
+          mapStatusNotice={mapStatusNotice} loadingSelected={loadingSelected}
           listMetaError={listMetaError} groups={groups} simSupported={simSupported} onSelectCiv={selectCiv} onSelectMap={selectMap} onSelectTier={selectTier}
         />
         {!isPlannerWorkspace && listMetaError && (
@@ -181,7 +157,7 @@ function BuildCatalog({
         <BuildModeBar mode={activeMode} templateCount={buildOrders.length} onChange={setMode} />
         {isPlannerWorkspace ? (
           <div id={`bo-panel-${activeMode}`} role="tabpanel" aria-labelledby={`bo-tab-${activeMode}`}>
-            <CustomBuildLoader activeMode={activeMode === 'ab' ? 'ab' : 'custom'} onSwitchToCustom={() => setMode('custom')} />
+            <CustomBuildLoader activeMode={activeMode === 'ab' ? 'ab' : 'custom'} />
           </div>
         ) : (
           <BuildTemplatesPanel
