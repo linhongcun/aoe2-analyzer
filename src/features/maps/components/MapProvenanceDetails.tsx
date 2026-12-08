@@ -30,8 +30,10 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
   const isOpen = model.topology.enclosedKind === 'open';
   const effRole: MapPlayerRole = role ?? model.teamLayout.defaultRole;
   const isTeam = model.matchSize !== '1v1';
+  const isForestChoke = model.topology.enclosedKind === 'forest_choke';
   const isNomad = Boolean(model.nomadProfile);
   const hasWallEnclosure = Boolean(model.enclosureProfile) || model.startingAssets.initialPresetWall || model.topology.wallThicknessTiles > 0;
+  const reveal = model.chokepointProfile?.revealMapBreakdown;
   const tierLabels = getQuantileTierLabels(calibration.state);
   const summaryCards = isNomad ? buildNomadProvenanceSummaryCards(model, calibration) : buildProvenanceSummaryCards(model, calibration);
   const basisRows = isNomad ? buildNomadProvenanceBasisRows(model, calibration) : buildProvenanceBasisRows(model, effRole, calibration);
@@ -122,50 +124,91 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
             desc: '临时围家建筑、村民堵路微操、兵种移速/高地伤害系数与极端随机种子均未计入纯物理实测口径（策略推演请见 1v1 沙盘）。',
           },
         ]
-      : [
-          {
-            key: 'dat',
-            item: '矿块毛储量、动物单体食物与建筑占地',
-            badgeTone: datB!.tone,
-            badgeLabel: datB!.label,
-            desc: `固定版本 DE ${calibration.dataBuild}（empires2_x2_p1.dat），经站内同源引擎实时推导。`,
-          },
-          {
-            key: 'rms',
-            item: hasWallEnclosure ? (
-              <>
-                <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、
-                <Nw>{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</Nw>墙半径、三分区矿块数与 <Nw>{model.zones.center.relicCount}</Nw> 圣物约束
-              </>
-            ) : (
-              <>
-                <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、地形生成规则与 <Nw>{model.zones.center.relicCount}</Nw> 圣物约束
-              </>
-            ),
-            badgeTone: rmsB!.tone,
-            badgeLabel: rmsB!.label,
-            desc: `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成约束；自然食物毛量未扣腐败。`,
-          },
-          {
-            key: 'measured',
-            item: hasWallEnclosure
-              ? '跨场可通行路径、基地资源采集距、主金三分档、墙距与高程实测'
-              : '跨场可通行路径、基地资源采集距、主金三分档、地形与高程实测',
-            badgeTone: measB!.tone,
-            badgeLabel: measB!.label,
-            desc:
-              calibration.state === 'calibrated'
-                ? `取自 ${formatMapInt(calibration.sampleMatchCount)} 局同版 DE ${calibration.dataBuild} 官方排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路与 R-7 分位统计。`
-                : `当前规模为 ${formatMapInt(calibration.sampleMatchCount)} 局实测，按实测极值/中位或脚本区间诚实呈现，不虚标全量分位。`,
-          },
-          {
-            key: 'boundary',
-            item: '未建模实战变量与纯物理边界',
-            badgeTone: 'neutral',
-            badgeLabel: '边界声明',
-            desc: '本页严格呈现纯物理几何与资源实测，不含文明加成、移速行军秒数、射程压制判定、村民堵路微操与背林切树唯一厚度。',
-          },
-        ];
+      : isForestChoke
+        ? [
+            {
+              key: 'dat',
+              item: '矿块毛储量、动物单体食物与建筑占地',
+              badgeTone: datB!.tone,
+              badgeLabel: datB!.label,
+              desc: `固定版本 DE ${calibration.dataBuild}（empires2_x2_p1.dat），经站内同源引擎实时推导。`,
+            },
+            {
+              key: 'rms',
+              item: (
+                <>
+                  <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、零预建石墙、树海林道分隔与{' '}
+                  <Nw>{model.zones.center.relicCount}</Nw> 圣物约束
+                </>
+              ),
+              badgeTone: rmsB!.tone,
+              badgeLabel: rmsB!.label,
+              desc: `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成约束；自然食物毛量未扣腐败。`,
+            },
+            {
+              key: 'measured',
+              item: '跨林道可通行路径、林间通道数、最窄隘口格宽、基地资源采集距、主金三分档与高程实测',
+              badgeTone: measB!.tone,
+              badgeLabel: measB!.label,
+              desc:
+                calibration.state === 'calibrated'
+                  ? `取自 ${formatMapInt(calibration.sampleMatchCount)} 局同版 DE ${calibration.dataBuild} 官方黑森林排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路、4 邻接迭代最小节点割与 R-7 分位统计。`
+                  : calibration.state === 'small_sample'
+                    ? `Black Forest 1v1 自 2026-09-16 起未入 1v1 排位池，当前取自同版 DE ${calibration.dataBuild} 标准 2 人局共 ${formatMapInt(calibration.sampleMatchCount)} 局${reveal ? `（常规视野 ${formatMapInt(reveal.normalMatchCount)} 局 / 探索视野 ${formatMapInt(reveal.exploredMatchCount)} 局）` : ''}，按实测最小 / 中位 / 最大呈现，不标 P10 / P90。`
+                    : `当前 ${model.matchSize} 规模 0 局同版实测录像，仅呈现 ${calibration.scriptFile} 脚本静态约束。`,
+            },
+            {
+              key: 'boundary',
+              item: '未建模实战变量与纯物理边界',
+              badgeTone: 'neutral',
+              badgeLabel: '边界声明',
+              desc: '本页严格呈现纯物理林道几何与自然资源实测，不含围口教学、兵种移速与到达秒数、文明加成、射程压制判定或后期商路。',
+            },
+          ]
+        : [
+            {
+              key: 'dat',
+              item: '矿块毛储量、动物单体食物与建筑占地',
+              badgeTone: datB!.tone,
+              badgeLabel: datB!.label,
+              desc: `固定版本 DE ${calibration.dataBuild}（empires2_x2_p1.dat），经站内同源引擎实时推导。`,
+            },
+            {
+              key: 'rms',
+              item: hasWallEnclosure ? (
+                <>
+                  <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、
+                  <Nw>{formatNumber(model.topology.scriptWallRadiusTiles.value, 0)} 格</Nw>墙半径、三分区矿块数与 <Nw>{model.zones.center.relicCount}</Nw> 圣物约束
+                </>
+              ) : (
+                <>
+                  <Nw>{`${model.topology.widthTiles} × ${model.topology.heightTiles} 格`}</Nw>尺寸、地形生成规则与 <Nw>{model.zones.center.relicCount}</Nw> 圣物约束
+                </>
+              ),
+              badgeTone: rmsB!.tone,
+              badgeLabel: rmsB!.label,
+              desc: `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc 生成约束；自然食物毛量未扣腐败。`,
+            },
+            {
+              key: 'measured',
+              item: hasWallEnclosure
+                ? '跨场可通行路径、基地资源采集距、主金三分档、墙距与高程实测'
+                : '跨场可通行路径、基地资源采集距、主金三分档、地形与高程实测',
+              badgeTone: measB!.tone,
+              badgeLabel: measB!.label,
+              desc:
+                calibration.state === 'calibrated'
+                  ? `取自 ${formatMapInt(calibration.sampleMatchCount)} 局同版 DE ${calibration.dataBuild} 官方排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路与 R-7 分位统计。`
+                  : `当前规模为 ${formatMapInt(calibration.sampleMatchCount)} 局实测，按实测极值/中位或脚本区间诚实呈现，不虚标全量分位。`,
+            },
+            {
+              key: 'boundary',
+              item: '未建模实战变量与纯物理边界',
+              badgeTone: 'neutral',
+              badgeLabel: '边界声明',
+              desc: '本页严格呈现纯物理几何与资源实测，不含文明加成、移速行军秒数、射程压制判定、村民堵路微操与背林切树唯一厚度。',
+            },
+          ];
 
   const basisTitle = isNomad
     ? `游牧实测口径对照（${model.matchSize} · ${tierLabels.minShort} / ${tierLabels.typicalShort} / ${tierLabels.maxShort} 与 min–max）`

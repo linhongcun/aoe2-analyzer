@@ -75,7 +75,9 @@ export default function SandboxMapStrategySlot({
   const treesRes = useLazyResource(treesCache, loadTrees, expanded && !trees);
   const resolvedTrees: Trees | null = trees ?? treesRes.data;
 
+  const isSupported = isSandboxSupportedMapModel(model);
   const summary = useMemo(() => {
+    if (!isSupported) return null;
     const analysisCtx = createMapAnalysisContext(core, EMPTY_TREES);
     const scoutId = resolveStartingScoutUnitId(civ, core) ?? 448;
     const scoutName = core.unitById[scoutId]?.zh ?? '斥候骑兵';
@@ -106,9 +108,9 @@ export default function SandboxMapStrategySlot({
       scoutName,
       scoutWallSec: scoutWall.travel.gameSeconds?.[tier] ?? null,
     };
-  }, [core, civ, isOpen, model, tier, activeAge]);
+  }, [core, civ, isOpen, isSupported, model, tier, activeAge]);
 
-  if (!isSandboxSupportedMapModel(model)) return null;
+  if (!isSupported || !summary) return null;
 
   return (
     <section

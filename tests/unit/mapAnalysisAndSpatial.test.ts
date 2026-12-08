@@ -112,126 +112,40 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
     expect(calculateScoutWallReachTime(ctx, arena, { civ: 'Franks', age: 1, distanceOverride: dist(24) }).travel.status).toBe('known');
 
     // Breach ledger: Franks Castle Ram 1258 vs Age 2/3 Stone Wall 117, Cumans Feudal Ram, unavailable vs unsupported
-    const ramA2 = calculateBreachLedger(ctx, {
-      attackerCiv: 'Franks',
-      attackerAge: 3,
-      defenderAge: 2,
-      targetBuildingId: 117,
-      unitId: 1258,
-      travelDistance: dist(24),
-    });
-    const ramA3 = calculateBreachLedger(ctx, {
-      attackerCiv: 'Franks',
-      attackerAge: 3,
-      defenderAge: 3,
-      targetBuildingId: 117,
-      unitId: 1258,
-      travelDistance: dist(24),
-    });
+    const ramA2 = calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) });
+    const ramA3 = calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) });
     expect([ramA2.breachStatus, ramA3.breachStatus]).toEqual(['supported', 'supported']);
     expect(ramA3.totalSeconds!.typical).toBeGreaterThan(ramA2.totalSeconds!.typical);
-    expect(
-      calculateBreachLedger(ctx, { attackerCiv: 'Cumans', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) })
-        .breachStatus,
-    ).toBe('supported');
-    expect(
-      calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) })
-        .breachStatus,
-    ).toBe('unavailable');
-    expect(
-      calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, unitId: 280, travelDistance: dist(24) })
-        .breachStatus,
-    ).toBe('unsupported');
-    expect(
-      evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) }).length,
-    ).toBeGreaterThan(0);
+    expect(calculateBreachLedger(ctx, { attackerCiv: 'Cumans', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) }).breachStatus).toBe('supported');
+    expect(calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) }).breachStatus).toBe('unavailable');
+    expect(calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, unitId: 280, travelDistance: dist(24) }).breachStatus).toBe('unsupported');
+    expect(evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) }).length).toBeGreaterThan(0);
     expect(detectDefenderWallCaveats(ctx, 117, 'Byzantines', 3).length).toBeGreaterThan(0);
 
     // Range coverage 3 states (outOfRange, seedDependent, covered) & unknown distance fail-closed
     const gDist = knownDistanceFromTiles({ min: 9, typical: 10, max: 11 }, { kind: 'rms_script_bound', summary: 'gold' });
-    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Franks', age: 3, targetDistanceInsideWall: gDist })).toMatchObject({
-      status: 'outOfRange',
-      effectiveRange: 8,
-    });
-    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist }).status).toBe(
-      'seedDependent',
-    );
-    expect(
-      evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist, wallThicknessTiles: 0 })
-        .status,
-    ).toBe('covered');
+    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Franks', age: 3, targetDistanceInsideWall: gDist })).toMatchObject({ status: 'outOfRange', effectiveRange: 8 });
+    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist }).status).toBe('seedDependent');
+    expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Britons', age: 4, techIds: [199, 200, 201], targetDistanceInsideWall: gDist, wallThicknessTiles: 0 }).status).toBe('covered');
     expect(evaluateRangeCoverage(ctx, { buildingId: 82, civ: 'Franks', age: 3, targetDistanceInsideWall: unknownDist }).status).toBe('unknown');
 
     // Forward drop ledger: Franks discount vs Spanish faster build vs unknown distance fail-closed
-    const frDrop = calculateForwardDropLedger(ctx, {
-      civ: 'Franks',
-      age: 3,
-      buildingId: 82,
-      builders: 8,
-      travelDistance: dist(48),
-      originalTask: 'wood',
-      gatherWalkTiles: 3,
-    });
-    const spDrop = calculateForwardDropLedger(ctx, {
-      civ: 'Spanish',
-      age: 3,
-      buildingId: 82,
-      builders: 8,
-      travelDistance: dist(48),
-      originalTask: 'wood',
-      gatherWalkTiles: 3,
-    });
+    const frDrop = calculateForwardDropLedger(ctx, { civ: 'Franks', age: 3, buildingId: 82, builders: 8, travelDistance: dist(48), originalTask: 'wood', gatherWalkTiles: 3 });
+    const spDrop = calculateForwardDropLedger(ctx, { civ: 'Spanish', age: 3, buildingId: 82, builders: 8, travelDistance: dist(48), originalTask: 'wood', gatherWalkTiles: 3 });
     expect([frDrop.status, spDrop.status]).toEqual(['ok', 'ok']);
     expect(frDrop.effectiveBuildingCost!.Stone).toBeLessThan(650);
     expect(spDrop.buildSeconds!).toBeLessThan(frDrop.buildSeconds!);
-    expect(
-      calculateForwardDropLedger(ctx, {
-        civ: 'Franks',
-        age: 3,
-        buildingId: 82,
-        builders: 8,
-        travelDistance: unknownDist,
-        originalTask: 'wood',
-        gatherWalkTiles: 3,
-      }).status,
-    ).toBe('unknown_travel');
+    expect(calculateForwardDropLedger(ctx, { civ: 'Franks', age: 3, buildingId: 82, builders: 8, travelDistance: unknownDist, originalTask: 'wood', gatherWalkTiles: 3 }).status).toBe('unknown_travel');
 
     // Relic control ledger: 3 relics x 10 min = 900g Franks vs bad relicData fail-closed
-    const relFr = calculateRelicControlLedger(ctx, {
-      relicData,
-      civ: 'Franks',
-      relicCount: 3,
-      holdMinutes: 10,
-      distances: { outboundToRelic: dist(20) },
-      investment: { Gold: 100 },
-    });
+    const relFr = calculateRelicControlLedger(ctx, { relicData, civ: 'Franks', relicCount: 3, holdMinutes: 10, distances: { outboundToRelic: dist(20) }, investment: { Gold: 100 } });
     expect(relFr.status === 'valid' && relFr.income.resources.Gold.total).toBeCloseTo(900, 4);
-    const invalidRelic = calculateRelicControlLedger(ctx, {
-      relicData: {} as RelicIncomeData,
-      civ: 'Franks',
-      relicCount: 3,
-      holdMinutes: 10,
-      distances: { outboundToRelic: dist(20) },
-    });
+    const invalidRelic = calculateRelicControlLedger(ctx, { relicData: {} as RelicIncomeData, civ: 'Franks', relicCount: 3, holdMinutes: 10, distances: { outboundToRelic: dist(20) } });
     expect(invalidRelic.status).toBe('invalid');
 
     // Display helpers & safe downstream links exported from domain/mapAnalysis barrel
-    const byzWall = evaluateBreachOptions(ctx, {
-      attackerCiv: 'Franks',
-      attackerAge: 3,
-      defenderCiv: 'Byzantines',
-      defenderAge: 3,
-      targetBuildingId: 117,
-      travelDistance: dist(24),
-    });
-    const byzGate = evaluateBreachOptions(ctx, {
-      attackerCiv: 'Franks',
-      attackerAge: 3,
-      defenderCiv: 'Byzantines',
-      defenderAge: 3,
-      targetBuildingId: 487,
-      travelDistance: dist(24),
-    });
+    const byzWall = evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderCiv: 'Byzantines', defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) });
+    const byzGate = evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderCiv: 'Byzantines', defenderAge: 3, targetBuildingId: 487, travelDistance: dist(24) });
     const dedupSingle: readonly DedupedDefenderCaveat[] = dedupeDefenderCaveats(byzWall, core.buildingById);
     const dedupDoubled = dedupeDefenderCaveats([...byzWall, ...byzWall], core.buildingById);
     const dedupWallAndGate = dedupeDefenderCaveats([...byzWall, ...byzGate], core.buildingById);
@@ -321,6 +235,7 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       'src/data/mapModelProfileValidators.ts',
       'src/data/mapReplayManifests.ts',
       'src/domain/buildMapEnv.ts',
+      'src/features/maps/mapForestChokeTopologyLayout.ts',
       'src/features/maps/mapNomadFormat.ts',
       'src/features/maps/mapNomadTopologyLayout.ts',
       'src/features/maps/mapNomadProvenanceRows.ts',
@@ -392,7 +307,12 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       mkRoute('flank_to_cross_enemy_choke', 'flank', 'flank', 'cross_enemy', 'choke_corridor', 90),
     ];
     expect(generateRingTopologySlots(bf3, { selfRole: 'flank' }).edges.map((e) => e.toSlotIndex)).toEqual([2, 3]);
-    expect(resolveMapWorkbenchCapabilities(bf3, ['3v3'])).toMatchObject({ viewMode: 'unsupported', supportsSandbox: false });
+    expect(resolveMapWorkbenchCapabilities(bf3, ['3v3'])).toMatchObject({
+      viewMode: 'forest_choke',
+      isForestChoke: true,
+      isSupportedViewMode: true,
+      supportsSandbox: false,
+    });
     const arena4Pocket = structuredClone(arena4v4);
     arena4Pocket.spatialRoutes = [mkRoute('pocket_to_ally_pocket_gate', 'pocket', 'pocket', 'ally_adjacent', 'gate_only', 30)];
     expect(generateRingTopologySlots(arena4Pocket, { selfRole: 'pocket' }).edges[0]!.toSlotIndex).toBe(2);

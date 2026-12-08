@@ -1,10 +1,11 @@
 /**
- * 多规模地图物理工作台纯 UI 适配层（Issue 1952 / Issue 1995 / Issue 1996，零 React / 零 CORE / 零 ECO）。
- * 100% 消费 mapSpatial 与 mapMetricFormat 公开契约，支持封闭图（closed_wall）与开放图（open_tc）双路线族及边家成对路径对照。
+ * 多规模地图物理工作台纯 UI 适配层（Issue 1952 / Issue 1995 / Issue 1996 / Issue 1997，零 React / 零 CORE / 零 ECO）。
+ * 100% 消费 mapSpatial 与 mapMetricFormat 公开契约，支持封闭图（closed_wall）、开放图（open_tc）与林道隘口图（forest_choke）三路线族。
  */
 import { formatMapTiles1, resolveDualDistance } from '../../domain/mapMetricFormat';
 import type {
   DistanceTier,
+  EnclosedKind,
   MapMatchSize,
   MapPhysicalModel,
   MapPlayerRole,
@@ -14,7 +15,8 @@ import type {
 } from '../../domain/mapModelTypes';
 import { getSpatialRoute } from '../../domain/mapSpatial';
 
-export type MapSpatialRouteFamily = 'closed_wall' | 'open_tc';
+export type MapSpatialRouteFamily = 'closed_wall' | 'open_tc' | 'forest_choke';
+type MapSpatialRouteScope = MapSpatialRouteFamily | EnclosedKind;
 
 export interface SpatialRoutePairCard {
   readonly primaryRouteId: MapSpatialRouteId;
@@ -22,6 +24,19 @@ export interface SpatialRoutePairCard {
   readonly primaryRoute: MapSpatialRoute;
   readonly secondaryRoute: MapSpatialRoute | null;
   readonly isRelic: boolean;
+  readonly shortLabelZh: string;
+  readonly relationKind: MapSpatialRelationKind;
+  readonly relationBadgeZh: '对位敌家' | '跨侧敌家' | '己方驰援' | '公共争夺';
+  readonly relationTone: 'bad' | 'warn' | 'link' | 'accent';
+}
+
+export interface ForestChokeRouteCard {
+  readonly primaryRouteId: MapSpatialRouteId;
+  readonly primaryRoute: MapSpatialRoute;
+  readonly companionRelicRoute: MapSpatialRoute | null;
+  readonly isRelic: boolean;
+  readonly isDirectFrontChoke: boolean;
+  readonly isAlly: boolean;
   readonly shortLabelZh: string;
   readonly relationKind: MapSpatialRelationKind;
   readonly relationBadgeZh: '对位敌家' | '跨侧敌家' | '己方驰援' | '公共争夺';
@@ -98,13 +113,52 @@ const CLOSED_ROUTES_4V4_POCKET: readonly MapSpatialRouteId[] = [
   'pocket_to_relic_nearest',
 ];
 
+const FOREST_PRIMARY_TO_SECONDARY: Readonly<Partial<Record<MapSpatialRouteId, MapSpatialRouteId>>> = {
+  solo_to_relic_nearest: 'solo_to_relic_farthest',
+  flank_to_relic_nearest: 'flank_to_relic_farthest',
+  pocket_to_relic_nearest: 'pocket_to_relic_farthest',
+};
+
+const FOREST_SECONDARY_TO_PRIMARY: Readonly<Record<string, MapSpatialRouteId>> = Object.fromEntries(
+  Object.entries(FOREST_PRIMARY_TO_SECONDARY).map(([primary, secondary]) => [secondary, primary as MapSpatialRouteId]),
+);
+
+const FOREST_ROUTES_1V1_SOLO: readonly MapSpatialRouteId[] = ['solo_to_enemy_choke', 'solo_to_relic_nearest'];
+const FOREST_ROUTES_2V2_FLANK: readonly MapSpatialRouteId[] = [
+  'flank_to_direct_enemy_choke',
+  'flank_to_ally_flank_choke',
+  'flank_to_cross_enemy_choke',
+  'flank_to_relic_nearest',
+];
+const FOREST_ROUTES_34_FLANK: readonly MapSpatialRouteId[] = [
+  'flank_to_direct_enemy_choke',
+  'flank_to_ally_pocket_choke',
+  'flank_to_relic_nearest',
+];
+const FOREST_ROUTES_3V3_POCKET: readonly MapSpatialRouteId[] = [
+  'pocket_to_ally_same_flank_choke',
+  'pocket_to_ally_opposite_flank_choke',
+  'pocket_to_direct_enemy_pocket_choke',
+  'pocket_to_same_enemy_flank_choke',
+  'pocket_to_opposite_enemy_flank_choke',
+  'pocket_to_relic_nearest',
+];
+const FOREST_ROUTES_4V4_POCKET: readonly MapSpatialRouteId[] = [
+  'pocket_to_ally_same_flank_choke',
+  'pocket_to_ally_opposite_flank_choke',
+  'pocket_to_ally_pocket_choke',
+  'pocket_to_direct_enemy_pocket_choke',
+  'pocket_to_same_enemy_flank_choke',
+  'pocket_to_opposite_enemy_flank_choke',
+  'pocket_to_relic_nearest',
+];
+
 const OPEN_ROUTES_2V2_FLANK: readonly MapSpatialRouteId[] = [
   'flank_to_direct_enemy_tc',
   'flank_to_ally_flank_tc',
   'flank_to_cross_enemy_tc',
   'flank_to_relic_nearest',
 ];
-
 const OPEN_ROUTES_34_FLANK: readonly MapSpatialRouteId[] = [
   'flank_to_direct_enemy_tc',
   'flank_to_ally_pocket_tc',
@@ -112,7 +166,6 @@ const OPEN_ROUTES_34_FLANK: readonly MapSpatialRouteId[] = [
   'flank_to_cross_enemy_tc',
   'flank_to_relic_nearest',
 ];
-
 const OPEN_ROUTES_3V3_POCKET: readonly MapSpatialRouteId[] = [
   'pocket_to_ally_same_flank_tc',
   'pocket_to_ally_opposite_flank_tc',
@@ -121,7 +174,6 @@ const OPEN_ROUTES_3V3_POCKET: readonly MapSpatialRouteId[] = [
   'pocket_to_opposite_enemy_flank_tc',
   'pocket_to_relic_nearest',
 ];
-
 const OPEN_ROUTES_4V4_POCKET: readonly MapSpatialRouteId[] = [
   'pocket_to_ally_same_flank_tc',
   'pocket_to_ally_pocket_tc',
@@ -133,17 +185,29 @@ const OPEN_ROUTES_4V4_POCKET: readonly MapSpatialRouteId[] = [
 ];
 
 const CLOSED_ROUTE_SHORT_LABELS: Readonly<Partial<Record<MapSpatialRouteId, string>>> = {
+  solo_to_enemy_choke: '对位敌家',
+  solo_to_relic_nearest: '中场圣物',
   flank_to_direct_enemy_wall: '对位敌边',
+  flank_to_direct_enemy_choke: '对位敌边',
   flank_to_ally_flank_wall: '己方另一边',
+  flank_to_ally_flank_choke: '己方另一边',
   flank_to_cross_enemy_wall: '斜对敌边',
+  flank_to_cross_enemy_choke: '斜对敌边',
   flank_to_ally_pocket_wall: '相邻己内',
+  flank_to_ally_pocket_choke: '相邻己内',
   flank_to_relic_nearest: '中场圣物',
   pocket_to_ally_same_flank_wall: '同侧己边',
+  pocket_to_ally_same_flank_choke: '同侧己边',
   pocket_to_ally_opposite_flank_wall: '异侧己边',
+  pocket_to_ally_opposite_flank_choke: '异侧己边',
   pocket_to_ally_pocket_wall: '同队另一内家',
+  pocket_to_ally_pocket_choke: '同队另一内家',
   pocket_to_direct_enemy_pocket_wall: '对位敌内',
+  pocket_to_direct_enemy_pocket_choke: '对位敌内',
   pocket_to_same_enemy_flank_wall: '同侧敌边',
+  pocket_to_same_enemy_flank_choke: '同侧敌边',
   pocket_to_opposite_enemy_flank_wall: '异侧敌边',
+  pocket_to_opposite_enemy_flank_choke: '异侧敌边',
   pocket_to_relic_nearest: '中场圣物',
 };
 
@@ -162,23 +226,40 @@ const OPEN_ROUTE_SHORT_LABELS: Readonly<Partial<Record<MapSpatialRouteId, string
   pocket_to_relic_nearest: '中场圣物',
 };
 
+function toRouteFamily(scope?: MapSpatialRouteScope): MapSpatialRouteFamily {
+  if (scope === 'forest_choke') return 'forest_choke';
+  if (scope === 'open_tc' || scope === 'open') return 'open_tc';
+  return 'closed_wall';
+}
+
 export function resolveRouteFamilyForModel(
   model?: Pick<MapPhysicalModel, 'topology'> | null,
   isOpenMap?: boolean,
+  enclosedKind?: EnclosedKind,
 ): MapSpatialRouteFamily {
-  const open = isOpenMap ?? model?.topology.enclosedKind === 'open';
+  const kind = enclosedKind ?? model?.topology.enclosedKind;
+  if (kind === 'forest_choke') return 'forest_choke';
+  const open = isOpenMap ?? kind === 'open';
   return open ? 'open_tc' : 'closed_wall';
 }
 
 export function allowedPrimaryRoutesFor(
   size: MapMatchSize,
   role: MapPlayerRole,
-  routeFamily: MapSpatialRouteFamily = 'closed_wall',
+  routeFamilyOrKind: MapSpatialRouteScope = 'closed_wall',
   model?: MapPhysicalModel,
 ): readonly MapSpatialRouteId[] {
-  if (size === '1v1' || role === 'solo') return [];
+  const routeFamily = toRouteFamily(routeFamilyOrKind);
   let base: readonly MapSpatialRouteId[];
-  if (routeFamily === 'open_tc') {
+  if (routeFamily === 'forest_choke') {
+    if (size === '1v1') base = role === 'solo' ? FOREST_ROUTES_1V1_SOLO : [];
+    else if (size === '2v2') base = role === 'flank' ? FOREST_ROUTES_2V2_FLANK : [];
+    else if (role === 'pocket') base = size === '4v4' ? FOREST_ROUTES_4V4_POCKET : FOREST_ROUTES_3V3_POCKET;
+    else if (role === 'flank') base = FOREST_ROUTES_34_FLANK;
+    else base = [];
+  } else if (size === '1v1' || role === 'solo') {
+    return [];
+  } else if (routeFamily === 'open_tc') {
     if (size === '2v2') base = role === 'flank' ? OPEN_ROUTES_2V2_FLANK : [];
     else if (role === 'pocket') base = size === '4v4' ? OPEN_ROUTES_4V4_POCKET : OPEN_ROUTES_3V3_POCKET;
     else if (role === 'flank') base = OPEN_ROUTES_34_FLANK;
@@ -198,8 +279,14 @@ export function allowedPrimaryRoutesFor(
 export function defaultPrimaryRouteFor(
   size: MapMatchSize,
   role: MapPlayerRole,
-  routeFamily: MapSpatialRouteFamily = 'closed_wall',
+  routeFamilyOrKind: MapSpatialRouteScope = 'closed_wall',
 ): MapSpatialRouteId | null {
+  const routeFamily = toRouteFamily(routeFamilyOrKind);
+  if (routeFamily === 'forest_choke') {
+    if (size === '1v1') return 'solo_to_enemy_choke';
+    if (role === 'pocket' && (size === '3v3' || size === '4v4')) return 'pocket_to_ally_same_flank_choke';
+    return 'flank_to_direct_enemy_choke';
+  }
   if (size === '1v1' || role === 'solo') return null;
   if (routeFamily === 'open_tc') {
     if (role === 'pocket' && (size === '3v3' || size === '4v4')) return 'pocket_to_ally_same_flank_tc';
@@ -213,11 +300,12 @@ export function normalizePrimaryRouteId(
   size: MapMatchSize,
   role: MapPlayerRole,
   rawRoute: string | null | undefined,
-  routeFamily: MapSpatialRouteFamily = 'closed_wall',
+  routeFamilyOrKind: MapSpatialRouteScope = 'closed_wall',
   model?: MapPhysicalModel,
 ): MapSpatialRouteId | null {
+  const routeFamily = toRouteFamily(routeFamilyOrKind);
   const defaultRoute = defaultPrimaryRouteFor(size, role, routeFamily);
-  if (size === '1v1' || defaultRoute === null) return null;
+  if (defaultRoute === null) return null;
   const allowed = allowedPrimaryRoutesFor(size, role, routeFamily, model);
   const fallback = allowed.length === 0 || allowed.includes(defaultRoute) ? defaultRoute : (allowed[0] ?? null);
   if (fallback === null) return null;
@@ -226,7 +314,12 @@ export function normalizePrimaryRouteId(
   if (allowed.includes(trimmed as MapSpatialRouteId)) {
     return trimmed as MapSpatialRouteId;
   }
-  const secondaryMap = routeFamily === 'open_tc' ? OPEN_SECONDARY_TO_PRIMARY : CLOSED_SECONDARY_TO_PRIMARY;
+  const secondaryMap =
+    routeFamily === 'forest_choke'
+      ? FOREST_SECONDARY_TO_PRIMARY
+      : routeFamily === 'open_tc'
+        ? OPEN_SECONDARY_TO_PRIMARY
+        : CLOSED_SECONDARY_TO_PRIMARY;
   const mappedPrimary = secondaryMap[trimmed];
   if (mappedPrimary && allowed.includes(mappedPrimary)) {
     return mappedPrimary;
@@ -282,6 +375,40 @@ export function buildSpatialRouteCards(model: MapPhysicalModel, role: MapPlayerR
       secondaryRoute,
       isRelic,
       shortLabelZh: shortLabels[primaryRouteId] ?? primaryRoute.labelZh,
+      relationKind: primaryRoute.relationKind,
+      relationBadgeZh: rel.badge,
+      relationTone: rel.tone,
+    });
+  }
+
+  return cards;
+}
+
+export function buildForestChokeRouteCards(model: MapPhysicalModel, role: MapPlayerRole): readonly ForestChokeRouteCard[] {
+  const primaryIds = allowedPrimaryRoutesFor(model.matchSize, role, 'forest_choke');
+  const cards: ForestChokeRouteCard[] = [];
+
+  for (const primaryRouteId of primaryIds) {
+    const primaryRoute = getSpatialRoute(model, primaryRouteId, role);
+    if (!primaryRoute) continue;
+    const isRelic = primaryRoute.endpointKind === 'relic';
+    const companionId = isRelic ? FOREST_PRIMARY_TO_SECONDARY[primaryRouteId] : undefined;
+    const companionRelicRoute = companionId ? (getSpatialRoute(model, companionId, role) ?? null) : null;
+    const rel = relationMetaFor(primaryRoute.relationKind);
+    const isDirectFrontChoke = primaryRouteId === 'solo_to_enemy_choke' || primaryRouteId === 'flank_to_direct_enemy_choke';
+    const isAlly =
+      primaryRoute.relationKind === 'ally_same_side' ||
+      primaryRoute.relationKind === 'ally_opposite_side' ||
+      primaryRoute.relationKind === 'ally_adjacent';
+
+    cards.push({
+      primaryRouteId,
+      primaryRoute,
+      companionRelicRoute,
+      isRelic,
+      isDirectFrontChoke,
+      isAlly,
+      shortLabelZh: CLOSED_ROUTE_SHORT_LABELS[primaryRouteId] ?? primaryRoute.labelZh,
       relationKind: primaryRoute.relationKind,
       relationBadgeZh: rel.badge,
       relationTone: rel.tone,

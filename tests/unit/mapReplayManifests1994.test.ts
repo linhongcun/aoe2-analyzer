@@ -100,14 +100,16 @@ describe('Issue 1994：按图懒加载录像溯源清单', () => {
     store.clear('black-forest');
     expect(store.peek('black-forest')).toBeNull();
 
-    expect([hasMapReplayManifest('black-forest'), getMapReplayManifestUrl('black-forest'), peekMapReplayManifest('black-forest')]).toEqual([
+    expect([hasMapReplayManifest('islands'), getMapReplayManifestUrl('islands'), peekMapReplayManifest('islands')]).toEqual([
       false,
       null,
       null,
     ]);
-    expect(await loadMapReplayManifest('black-forest')).toBeNull();
+    expect(await loadMapReplayManifest('islands')).toBeNull();
     expect(hasMapReplayManifest('arena')).toBe(true);
     expect(getMapReplayManifestUrl('arena')).toBeTruthy();
+    expect(hasMapReplayManifest('black-forest')).toBe(true);
+    expect(getMapReplayManifestUrl('black-forest')).toBeTruthy();
     clearMapReplayManifestCache();
   });
 });

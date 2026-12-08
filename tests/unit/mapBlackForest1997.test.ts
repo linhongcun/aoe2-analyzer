@@ -1,0 +1,387 @@
+/**
+ * Issue 1997 集中单测：黑森林 1v1-4v4 实测数据与按图清单、assertGoldPositionSamples 双向校验、
+ * defaultSize='4v4' URL 往返、1v1 三段诚实态离线全覆盖、非石墙溯源行、全 29 主路段 SVG 0 叠字与全链路沙盘隔离。
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { validateDocument } from '../../scripts/content-schema.mjs';
+import { CORE } from '../../src/data/core';
+import { ECO } from '../../src/data/eco';
+import { getMapAvailableMatchSizes, getMapPhysicalModel, MAP_MODELS_DATA, parseMapModelsData } from '../../src/data/mapModels';
+import { parseMapReplayManifest } from '../../src/data/mapReplayManifests';
+import {
+  formatMapEnvLabel,
+  getSandboxMapPhysicalModel,
+  isSandboxSupportedMapId,
+  mapHasWater,
+  MODELED_BUILD_MAPS,
+  resolveBuildMapEnv,
+} from '../../src/domain/buildMapEnv';
+import { validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
+import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
+import { getDefaultMatchSizeForMap } from '../../src/domain/mapMatchSizeSpecs';
+import { getQuantileTierLabels } from '../../src/domain/mapMetricFormat';
+import type { DistanceQuantileSummary, DistanceTier, MapMatchSize, MapPhysicalModel, MapPlayerRole } from '../../src/domain/mapModelTypes';
+import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
+import { supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
+import { decodeSandboxAbQuery } from '../../src/features/builds/custom/sandboxAbCodec';
+import { createSavedBuildsStore } from '../../src/features/builds/custom/savedBuildsStore';
+import { canonicalizeMapSearchParams, parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
+import { computeForestChokeTopologyLayout, detectLabelOverlaps } from '../../src/features/maps/mapForestChokeTopologyLayout';
+import { buildProvenanceBasisRows, buildProvenanceSummaryCards } from '../../src/features/maps/mapProvenanceRows';
+import { allowedPrimaryRoutesFor, buildForestChokeRouteCards, normalizePrimaryRouteId } from '../../src/features/maps/mapSpatialUi';
+import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWorkbenchCapabilities';
+import { resolveQuantileBand } from '../../src/features/maps/mapWorkbenchFormat';
+import { trees } from './helpers';
+
+const BF_SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
+const BF_TEAM_SIZES: readonly MapMatchSize[] = ['2v2', '3v3', '4v4'];
+const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
+const ctx = { core: CORE, trees, eco: ECO };
+const rulesFor = rulesForCustomBuild({ core: CORE, trees });
+
+function makeMemStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() { return map.size; },
+    clear: () => map.clear(),
+    getItem: (k) => map.get(k) ?? null,
+    key: (i) => [...map.keys()][i] ?? null,
+    removeItem: (k) => map.delete(k),
+    setItem: (k, v) => { map.set(k, v); },
+  };
+}
+
+function makeUnkDist(reason: string) {
+  return {
+    status: 'unknown' as const,
+    range: null,
+    unit: 'tiles' as const,
+    reason,
+    provenance: { kind: 'unknown' as const, version: 'DE Update 188329', sourceRef: 'unmeasured', unit: 'tiles', conditions: '夹具', summary: reason },
+  };
+}
+
+function makeBf1v1Fixture(mode: 'stateA' | 'stateB' | 'stateC'): MapPhysicalModel {
+  const base = structuredClone(getMapPhysicalModel('black-forest', '1v1')!);
+  if (mode === 'stateC') {
+    delete base.spatialRoutes;
+    delete base.roleSiteDistances;
+    delete base.goldExposureStats;
+    delete base.elevationProfile;
+    delete base.chokepointProfile;
+    delete base.goldPositionSamples;
+    const unk = makeUnkDist('0 局实测静态占位');
+    base.distances = {
+      mainGoldToWallTiles: unk, mainStoneToWallTiles: unk, tcToFrontWallTiles: unk, tcToOwnGateTiles: unk,
+      ownGateToEnemyGateTiles: unk, ownGateToEnemyGateOnlyTiles: unk, ownTcToEnemyWallTiles: unk,
+      forwardWorkshopToEnemyWallTiles: unk, ownGateToRelicNearestTiles: unk, ownGateToRelicMedianTiles: unk,
+      ownGateToRelicFarthestTiles: unk, siteGoldFromTcTiles: unk, siteStoneFromTcTiles: unk,
+      siteWoodFromTcTiles: unk, siteBerriesFromTcTiles: unk, siteBoarFromTcTiles: unk,
+    };
+    return base;
+  }
+
+  const bf4 = structuredClone(getMapPhysicalModel('black-forest', '4v4')!);
+  const isCal = mode === 'stateA';
+  const n = isCal ? 32 : 14;
+  const obs = n * 2;
+  const reveal = isCal ? { normalMatchCount: 10, exploredMatchCount: 22 } : { normalMatchCount: 5, exploredMatchCount: 9 };
+  const prov = (unit: string) =>
+    isCal
+      ? { kind: 'seed_measured' as const, version: 'DE Update 188329', sourceRef: `DE 188329 bf 1v1 N=${n}`, unit, conditions: '1v1 校准夹具', summary: '1v1 校准夹具。' }
+      : {
+          kind: 'modeled_estimate' as const,
+          version: 'DE Update 188329',
+          sourceRef: `DE 188329 bf 1v1 N=${n}`,
+          unit,
+          conditions: '1v1 小样本夹具',
+          summary: '1v1 小样本夹具。',
+          assumptions: ['同版标准 2 人局未满 30 局，区间按最小 / 中位 / 最大呈现。'],
+        };
+  const qBand = (q: DistanceQuantileSummary) => (isCal ? { min: q.p10, typical: q.p50, max: q.p90 } : { min: q.min, typical: q.p50, max: q.max });
+  const mkMetric = (stQ: DistanceQuantileSummary, wkQ: DistanceQuantileSummary, fromZh: string, toZh: string) => ({
+    status: 'known' as const,
+    range: qBand(stQ),
+    unit: 'tiles' as const,
+    fromZh,
+    toZh,
+    measurementBasis: 'straight_line_lower_bound' as const,
+    samples: {
+      version: 'DE Update 188329',
+      matchIds: [] as string[],
+      manifestMapId: 'black-forest',
+      sampleMatchCount: n,
+      observedCount: obs,
+      isMultiSeedCalibrated: isCal,
+      measurementNoteZh: `黑森林 1v1 ${n} 局夹具`,
+      directions: [] as never[],
+      quantiles: stQ,
+      manifestSummary: {
+        build: 188329,
+        leaderboardSources: ['unranked'],
+        analyzedAt: '2026-12-08',
+        revealMapModes: ['normal', 'explored'] as ('normal' | 'explored')[],
+      },
+    },
+    provenance: prov('tiles'),
+    walkableCompanion: {
+      range: qBand(wkQ),
+      quantiles: wkQ,
+      algorithm: 'weighted_8dir_no_squeeze' as const,
+      detourRatio: { min: 1.02, p10: 1.05, p50: 1.12, p90: 1.24, max: 1.35 },
+      provenance: prov('tiles'),
+    },
+  });
+
+  base.spatialRoutes = [
+    {
+      routeId: 'solo_to_enemy_choke', fromRole: 'solo', toRole: 'solo', relationKind: 'direct_enemy', endpointKind: 'choke_corridor',
+      labelZh: '单人位至敌方城镇中心（林道隘口）',
+      metric: mkMetric({ min: 52, p10: 58, p50: 66, p90: 74, max: 82 }, { min: 58, p10: 65, p50: 76, p90: 88, max: 98 }, '己方城镇中心边缘', '敌方城镇中心边缘'),
+    },
+    {
+      routeId: 'solo_to_relic_nearest', fromRole: 'solo', toRole: 'relic', relationKind: 'relic', endpointKind: 'relic',
+      labelZh: '单人位至最近圣物',
+      metric: mkMetric({ min: 18, p10: 21, p50: 26, p90: 31, max: 35 }, { min: 19, p10: 22, p50: 28, p90: 34, max: 39 }, '己方城镇中心边缘', '最近圣物'),
+    },
+    {
+      routeId: 'solo_to_relic_farthest', fromRole: 'solo', toRole: 'relic', relationKind: 'relic', endpointKind: 'relic',
+      labelZh: '单人位至最远圣物',
+      metric: mkMetric({ min: 60, p10: 68, p50: 78, p90: 88, max: 96 }, { min: 66, p10: 76, p50: 90, p90: 104, max: 118 }, '己方城镇中心边缘', '最远圣物'),
+    },
+  ];
+  base.distances.siteGoldFromTcTiles = mkMetric(
+    { min: 6, p10: 7, p50: 8, p90: 9, max: 11 },
+    { min: 6.2, p10: 7.2, p50: 8.3, p90: 9.4, max: 11.5 },
+    '己方城镇中心边缘', '主金矿簇边缘',
+  );
+  const { allyFlankPocketConnectedRatio: _dropConn, ...cpBase } = structuredClone(bf4.chokepointProfile!);
+  void _dropConn;
+  base.chokepointProfile = { ...cpBase, sampleMatchCount: n, observedCount: n, isMultiSeedCalibrated: isCal, revealMapBreakdown: reveal, provenance: prov('tiles') };
+
+  const { roleBreakdown: _dropGeRole, ...geBase } = structuredClone(bf4.goldExposureStats!);
+  void _dropGeRole;
+  const sideCnt = Math.floor(n / 2);
+  base.goldExposureStats = {
+    ...geBase,
+    sampleMatchCount: n, observedCount: obs, totalSpawns: obs, forwardCount: n, backCount: n, forwardRatio: 0.5,
+    sectorCounts: { forward: n, side: sideCnt, back: n - sideCnt },
+    sectorRatios: { forward: Number((n / obs).toFixed(3)), side: Number((sideCnt / obs).toFixed(3)), back: Number(((n - sideCnt) / obs).toFixed(3)) },
+    isMultiSeedCalibrated: isCal, provenance: prov('ratio'),
+  };
+
+  const { roleBreakdown: _dropElRole, ...elBase } = structuredClone(bf4.elevationProfile!);
+  void _dropElRole;
+  base.elevationProfile = {
+    ...elBase,
+    sampleMatchCount: n, observedCount: obs, isMultiSeedCalibrated: isCal, provenance: prov('tiles'),
+    mainGoldElevationContrast: {
+      higherCount: 2, flatCount: obs - 4, lowerCount: 2, totalSpawns: obs,
+      higherRatio: Number((2 / obs).toFixed(3)), flatRatio: Number(((obs - 4) / obs).toFixed(3)), lowerRatio: Number((2 / obs).toFixed(3)),
+    },
+  };
+  return base;
+}
+
+describe('Issue 1997：黑森林 1v1–4v4 实测数据、按图清单与 assertGoldPositionSamples 双向校验', () => {
+  it('真实 mapModels.json 与 black-forest.json 清单通过严格校验，团战三档 ≥30 局且 thinForestWallTiles 非空', () => {
+    const schemaRes = validateDocument('data/game/mapModels.json', MAP_MODELS_DATA);
+    expect([schemaRes.valid, schemaRes.problems]).toEqual([true, []]);
+    expect(() => parseMapModelsData(MAP_MODELS_DATA)).not.toThrow();
+
+    const rawManifest = JSON.parse(readFileSync('data/game/map-replay-manifests/black-forest.json', 'utf8')) as unknown;
+    const manRes = validateDocument('data/game/map-replay-manifests/black-forest.json', rawManifest);
+    expect([manRes.valid, manRes.problems]).toEqual([true, []]);
+    const manifest = parseMapReplayManifest(rawManifest, 'black-forest');
+    expect(manifest.targetBuild).toBe(188329);
+
+    for (const size of BF_SIZES) {
+      const m = getMapPhysicalModel('black-forest', size)!;
+      expect([m.topology.enclosedKind, m.topology.wallThicknessTiles, m.topology.hasWater], size).toEqual(['forest_choke', 0, true]);
+      expect([m.startingAssets.initialPresetWall, m.startingAssets.initialPresetGate, m.zones.center.relicCount], size).toEqual([false, false, m.playerCount * 2]);
+      const slice = manifest.sizes[size]!;
+      expect(slice.entries, size).toHaveLength(slice.sampleMatchCount);
+      const cal = resolveMapCalibrationSummary(m);
+      expect([cal.sampleMatchCount, cal.isMultiSeedCalibrated, cal.scriptFile], size).toEqual([slice.sampleMatchCount, slice.isMultiSeedCalibrated, 'Black_Forest.rms']);
+    }
+
+    for (const size of BF_TEAM_SIZES) {
+      const cp = getMapPhysicalModel('black-forest', size)!.chokepointProfile!;
+      expect(cp.sampleMatchCount, size).toBeGreaterThanOrEqual(30);
+      expect(cp.isMultiSeedCalibrated, size).toBe(true);
+      expect(cp.thinForestWallTiles.p50, `${size}.thinForestWallTiles`).toBeGreaterThan(0);
+      expect(cp.mainChokeWidthTiles.p50, `${size}.mainChokeWidthTiles`).toBeGreaterThan(0);
+      const wb = cp.widthBucketRatios;
+      expect(wb.narrowLe6.count + wb.medium7To12.count + wb.wideGt12.count, size).toBe(wb.narrowLe6.total);
+      expect(cp.revealMapBreakdown!.normalMatchCount + cp.revealMapBreakdown!.exploredMatchCount, size).toBe(cp.sampleMatchCount);
+      expect(cp.allyFlankPocketConnectedRatio, size).toBeDefined();
+    }
+  });
+
+  it('assertGoldPositionSamples 放行 forest_choke 零墙厚，同时对竞技场零墙厚保持 fail-closed 拒收', () => {
+    const mkWalllessGold = () => ({
+      status: 'unknown' as const, unit: 'tiles' as const, wallThicknessTiles: 0 as const, version: 'DE Update 188329', matchIds: ['526296704'],
+      sampleMatchCount: 1, isMultiSeedCalibrated: false, reason: '夹具', axisNoteZh: '夹具主轴',
+      samples: [{
+        matchId: '526296704', slot: 'P1', role: 'flank' as const, referenceOpponentSlot: 'P2', centroid: { x: 40, y: 40 }, axialProjectionTiles: 4.5,
+        classification: 'forward' as const,
+      }],
+      provenance: { kind: 'unknown' as const, version: 'DE Update 188329', sourceRef: 'fixture', unit: 'tiles', conditions: '夹具', summary: '夹具' },
+    });
+
+    const bfDoc = structuredClone(MAP_MODELS_DATA);
+    bfDoc.maps.find((m) => m.mapId === 'black-forest' && m.matchSize === '4v4')!.goldPositionSamples = mkWalllessGold();
+    expect(() => parseMapModelsData(bfDoc)).not.toThrow();
+
+    const arenaDoc = structuredClone(MAP_MODELS_DATA);
+    const ar4 = arenaDoc.maps.find((m) => m.mapId === 'arena' && m.matchSize === '4v4')!;
+    ar4.topology = { ...ar4.topology, wallThicknessTiles: 0 };
+    ar4.goldPositionSamples = mkWalllessGold();
+    expect(() => parseMapModelsData(arenaDoc)).toThrow(/墙厚为正/);
+  });
+});
+
+describe('Issue 1997：defaultSize=4v4 URL 规范化、1v1 三段诚实态与非石墙溯源行', () => {
+  it('黑森林默认 4v4 省略 size、1v1 圣物路由可往返并归一副路由、2v2 非法 pocket 给出提示', () => {
+    expect([getDefaultMatchSizeForMap('black-forest'), getDefaultMatchSizeForMap('arena')]).toEqual(['4v4', '1v1']);
+    const bfAvail = getMapAvailableMatchSizes('black-forest');
+    const baseInput = {
+      rawMap: 'black-forest',
+      missing: false,
+      selectedId: 'black-forest',
+      selectedName: '黑森林',
+      availableSizes: bfAvail,
+      defaultSize: '4v4' as const,
+      enclosedKind: 'forest_choke' as const,
+      isOpenMap: false,
+      hasHerdChoice: true,
+    };
+
+    const cDef = canonicalizeMapSearchParams({ ...baseInput, params: new URLSearchParams('map=black-forest&size=4v4') });
+    expect([cDef.parsed!.state.size, cDef.parsed!.state.role, cDef.canonicalSearch]).toEqual(['4v4', 'flank', 'map=black-forest']);
+
+    const c1v1 = canonicalizeMapSearchParams({ ...baseInput, params: new URLSearchParams('map=black-forest&size=1v1&route=solo_to_relic_farthest') });
+    expect([c1v1.parsed!.state.size, c1v1.parsed!.state.route, c1v1.canonicalSearch]).toEqual(['1v1', 'solo_to_relic_nearest', 'map=black-forest&size=1v1&route=solo_to_relic_nearest']);
+    expect([normalizePrimaryRouteId('1v1', 'solo', 'solo_to_relic_farthest', 'forest_choke'), allowedPrimaryRoutesFor('1v1', 'solo', 'mixed_wall_forest')]).toEqual(['solo_to_relic_nearest', []]);
+
+    const ser = serializeMapAnalysisParams('black-forest', c1v1.parsed!.state, { defaultSize: '4v4', enclosedKind: 'forest_choke', hasHerdChoice: true });
+    expect(parseMapAnalysisParams(ser, { availableSizes: bfAvail, defaultSize: '4v4', enclosedKind: 'forest_choke', hasHerdChoice: true }).state).toEqual(c1v1.parsed!.state);
+
+    const c2v2 = canonicalizeMapSearchParams({ ...baseInput, params: new URLSearchParams('map=black-forest&size=2v2&role=pocket') });
+    expect(c2v2.parsed!.state.role).toBe('flank');
+    expect(c2v2.parsed!.notices.join(' ')).toContain('边家');
+  });
+
+  it('离线夹具完整覆盖 1v1 态 A / 态 B / 态 C，且 resolveQuantileBand 与非石墙溯源行零回归', () => {
+    const [mA, mB, mC] = (['stateA', 'stateB', 'stateC'] as const).map(makeBf1v1Fixture) as [MapPhysicalModel, MapPhysicalModel, MapPhysicalModel];
+    for (const fx of [mA, mB, mC]) {
+      const doc = { meta: structuredClone(MAP_MODELS_DATA.meta), maps: [...structuredClone(MAP_MODELS_DATA.maps.filter((x) => !(x.mapId === 'black-forest' && x.matchSize === '1v1'))), fx] };
+      expect(() => parseMapModelsData(doc)).not.toThrow();
+    }
+
+    const [calA, calB, calC] = [mA, mB, mC].map(resolveMapCalibrationSummary) as [
+      ReturnType<typeof resolveMapCalibrationSummary>,
+      ReturnType<typeof resolveMapCalibrationSummary>,
+      ReturnType<typeof resolveMapCalibrationSummary>,
+    ];
+    expect([calA.state, calB.state, calC.state, calC.scriptFile]).toEqual(['calibrated', 'small_sample', 'rms_only', 'Black_Forest.rms']);
+
+    const qSample = { min: 0, p10: 1, p50: 2, p90: 2, max: 4 };
+    expect(resolveQuantileBand(qSample, 'min', 'calibrated')).toEqual({ value: 1, lo: 1, hi: 2 });
+    expect(resolveQuantileBand(qSample, 'min', 'small_sample')).toEqual({ value: 0, lo: 0, hi: 4 });
+    expect(resolveQuantileBand(qSample, 'max', 'small_sample')).toEqual({ value: 4, lo: 0, hi: 4 });
+    expect(getQuantileTierLabels('small_sample').spanPrefix).toBe('最小–最大');
+    expect(buildProvenanceSummaryCards(mB, calB).map((c) => `${c.atoms.join(' ')} ${c.note}`).join(' ')).toContain('常规 5');
+
+    const bf4 = getMapPhysicalModel('black-forest', '4v4')!;
+    for (const [fx, cal] of [[mA, calA], [mB, calB], [mC, calC], [bf4, resolveMapCalibrationSummary(bf4)]] as const) {
+      const rows = buildProvenanceBasisRows(fx, fx.teamLayout.defaultRole, cal);
+      expect(rows.length).toBeGreaterThanOrEqual(cal.state === 'rms_only' ? 2 : 6);
+      expect(rows.map((r) => `${r.label}:${r.basis}:${r.note}`).join('\n')).not.toMatch(/预置石墙|己方城门|隔墙净距/);
+    }
+    const arena4 = getMapPhysicalModel('arena', '4v4')!;
+    expect(buildProvenanceBasisRows(arena4, 'flank', resolveMapCalibrationSummary(arena4)).some((r) => r.label.includes('城门') || r.label.includes('石墙'))).toBe(true);
+  });
+});
+
+describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路沙盘隔离', () => {
+  it('1v1-4v4 全 25 主路段卡片 × 3 档位（75 态）均 0 叠字、坐标有限且 1v1 精确水平投影', () => {
+    const modelsBySize: Record<MapMatchSize, MapPhysicalModel> = {
+      '1v1': makeBf1v1Fixture('stateA'),
+      '2v2': getMapPhysicalModel('black-forest', '2v2')!,
+      '3v3': getMapPhysicalModel('black-forest', '3v3')!,
+      '4v4': getMapPhysicalModel('black-forest', '4v4')!,
+    };
+    const roleCombos: readonly [MapMatchSize, MapPlayerRole][] = [
+      ['1v1', 'solo'], ['2v2', 'flank'], ['3v3', 'flank'], ['3v3', 'pocket'], ['4v4', 'flank'], ['4v4', 'pocket'],
+    ];
+
+    let totalCards = 0;
+    for (const [size, role] of roleCombos) {
+      const m = modelsBySize[size];
+      const cal = resolveMapCalibrationSummary(m);
+      const cards = buildForestChokeRouteCards(m, role);
+      totalCards += cards.length;
+      for (const card of cards) {
+        for (const seed of TIERS) {
+          const layout = computeForestChokeTopologyLayout({ model: m, role, activeRouteId: card.primaryRouteId, seed, calibrationState: cal.state });
+          expect(detectLabelOverlaps(layout.labelBoxes), `${size}:${role}:${card.primaryRouteId}:${seed}`).toEqual([]);
+          expect(layout.slots.every((s) => Number.isFinite(s.tc.x) && s.tc.x >= 0 && s.tc.x <= 420 && Number.isFinite(s.tc.y) && s.tc.y >= 0 && s.tc.y <= 420)).toBe(true);
+          if (size === '1v1') {
+            expect([layout.slots[0]!.roleChar, layout.slots[1]!.roleChar]).toEqual(['我', '敌']);
+            expect(layout.slots[0]!.tc.x).toBeCloseTo(65.6, 1);
+            expect(layout.slots[1]!.tc.x).toBeCloseTo(354.4, 1);
+            expect(layout.slots[0]!.tc.y).toBeCloseTo(210, 1);
+          }
+        }
+      }
+    }
+    expect(totalCards).toBe(25);
+  });
+
+  it('#/sandbox 全链路对 black-forest 严格隔离（URL/自定义/A-B/收藏篡改/目标校验）', () => {
+    expect(MODELED_BUILD_MAPS.map((m) => m.mapId)).toEqual(['arena', 'arabia']);
+    expect([isSandboxSupportedMapId('black-forest'), getSandboxMapPhysicalModel('black-forest'), formatMapEnvLabel('black-forest'), mapHasWater('black-forest'), supportsMapHerdChoice('black-forest')]).toEqual([
+      false, null, '通用标准陆图', true, false,
+    ]);
+    expect(resolveBuildMapEnv('black-forest', 'max')).toMatchObject({
+      kind: 'unmodeled_known',
+      mapId: null,
+      unmodeledCatalogMap: { id: 'black-forest', name: '黑森林', hasPhysicalModel: true },
+      notice: '「黑森林」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。',
+    });
+    expect(resolveMapWorkbenchCapabilities(getMapPhysicalModel('black-forest', '4v4')!, BF_SIZES)).toMatchObject({
+      viewMode: 'forest_choke', isForestChoke: true, supportsSandbox: false,
+    });
+
+    expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).draft.mapId).toBeNull();
+    const decAb = decodeSandboxAbQuery(new URLSearchParams('ab=1&b_map=black-forest&b_tier=max'), rulesFor, ctx);
+    expect(decAb.state.sideB.kind === 'preset' ? decAb.state.sideB.mapId : decAb.state.sideB.draft.mapId).toBeNull();
+
+    const storage = makeMemStorage();
+    const store = createSavedBuildsStore(() => storage);
+    storage.setItem(
+      'aoe2-custom-builds-v1',
+      JSON.stringify({
+        v: 1,
+        items: [{
+          id: 'tampered-bf', name: '篡改黑森林', savedAt: '2026-12-08T00:00:00Z',
+          goal: { schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], techs: { loom: 'none', ecoTechs: [] }, mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 }, simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true }, overrides: {} },
+          mapEnv: { mapId: 'black-forest', tier: 'typical' },
+        }],
+      }),
+    );
+    expect('mapEnv' in store.read().items[0]!).toBe(false);
+
+    const badGoal: CustomBuildGoal = {
+      schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+      techs: { loom: 'none', ecoTechs: [] }, mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 },
+      simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true }, overrides: {},
+      mapContext: { mapId: 'black-forest', tier: 'typical', hasWater: true },
+    };
+    const valRes = validateCustomBuildGoal(ctx, badGoal);
+    expect(valRes.ok).toBe(false);
+  });
+});

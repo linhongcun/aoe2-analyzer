@@ -53,7 +53,7 @@ export function isSandboxSupportedMapId(mapId: string | null | undefined): boole
   return getSandboxMapPhysicalModel(mapId) !== null;
 }
 
-/** 沙盘消费层统一查询入口：仅返回标准 TC 1v1 沙盘显式纳管模型，隔离黑森林与 0-TC 游牧（Issue 1998）。 */
+/** 沙盘消费层统一查询入口：仅返回标准 TC 1v1 沙盘显式纳管模型，隔离黑森林与 0-TC 游牧（Issue 1997 / Issue 1998）。 */
 export function getSandboxMapPhysicalModel(mapId: string | null | undefined): MapPhysicalModel | null {
   const trimmed = mapId?.trim() ?? '';
   if (!trimmed) return null;

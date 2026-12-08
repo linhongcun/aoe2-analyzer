@@ -150,7 +150,15 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
       buildPureMapModelHref('arena', 'min', 'cow'),
       buildPureMapModelHref('arabia', 'max', 'cow'),
       buildPureMapModelHref('black-forest', 'max', 'cow'),
-    ]).toEqual(['/maps', '/maps?map=arena', '/maps?map=arena&seed=min&herd=cow', '/maps?map=arabia&seed=max&herd=cow', '/maps?map=black-forest&seed=max']);
+      buildPureMapModelHref('islands', 'max', 'cow'),
+    ]).toEqual([
+      '/maps',
+      '/maps?map=arena',
+      '/maps?map=arena&seed=min&herd=cow',
+      '/maps?map=arabia&seed=max&herd=cow',
+      '/maps?map=black-forest&seed=max&herd=cow',
+      '/maps?map=islands&seed=max',
+    ]);
   });
 
   it('无水体竞技场 URL 清理、目录隐藏船坞/海军、预设继承、收藏持久化与 8 组收藏对照', () => {

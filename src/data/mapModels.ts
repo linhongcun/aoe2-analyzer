@@ -185,12 +185,15 @@ function assertGoldPositionSamples(map: MapPhysicalModel, group: MapGoldPosition
   if (group.isMultiSeedCalibrated === true && group.sampleMatchCount < MULTI_SEED_MIN_MATCHES) {
     throw new Error(`${ERR_PREFIX}${path} 未满 ${MULTI_SEED_MIN_MATCHES} 局不可标为多种子校准`);
   }
-  const isOpen = map.topology.enclosedKind === 'open';
+  const isWallless =
+    map.topology.enclosedKind === 'open' ||
+    map.topology.enclosedKind === 'forest_choke' ||
+    map.topology.enclosedKind === 'water_separated';
   const allowedRoles = new Set(map.teamLayout.availableRoles);
   const { widthTiles, heightTiles } = map.topology;
-  if (isOpen) {
+  if (isWallless) {
     if (group.matchIds === undefined || group.wallThicknessTiles !== 0 || group.matchIds.length === 0 || group.sampleMatchCount !== group.matchIds.length) {
-      throw new Error(`${ERR_PREFIX}${path} 开放图主金样本须保持 wallThicknessTiles === 0、提供 matchIds 且 sampleMatchCount === matchIds.length`);
+      throw new Error(`${ERR_PREFIX}${path} 无预置围墙图主金样本须保持 wallThicknessTiles === 0、提供 matchIds 且 sampleMatchCount === matchIds.length`);
     }
     const validMatchIds = new Set(group.matchIds);
     const seenKeys = new Set<string>();
@@ -228,7 +231,7 @@ function assertGoldPositionSamples(map: MapPhysicalModel, group: MapGoldPosition
       const rawSample = s as unknown as Record<string, unknown>;
       for (const wallKey of FORBIDDEN_OPEN_GOLD_WALL_KEYS) {
         if (rawSample[wallKey] !== undefined) {
-          throw new Error(`${ERR_PREFIX}${sp} 开放图样本严禁携带围墙距离字段 ${wallKey}`);
+          throw new Error(`${ERR_PREFIX}${sp} 无预置围墙图样本严禁携带围墙距离字段 ${wallKey}`);
         }
       }
     }

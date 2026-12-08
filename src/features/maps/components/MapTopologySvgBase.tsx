@@ -76,7 +76,7 @@ export function TopoCardShell({
   svgRole: 'img' | 'group';
   titleId: string;
   svgTitle: string;
-  mode?: 'open' | 'multi' | 'open-team' | 'nomad';
+  mode?: 'open' | 'multi' | 'open-team' | 'forest_choke' | 'nomad';
   legendAriaLabel: string;
   legendItems: readonly { key: string; swatchClass: string; label: ReactNode }[];
   afterFrame?: ReactNode;

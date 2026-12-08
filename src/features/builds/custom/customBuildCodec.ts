@@ -264,7 +264,7 @@ export function encodeCustomBuildQuery(
   if (options.includeMode !== false) sp.set('mode', 'custom');
   if (options.generated) sp.set('v', '1');
   setIfNotDefault(sp, 'civ', draft.civ, 'Generic');
-  if (draft.mapId !== null) {
+  if (draft.mapId !== null && getSandboxMapPhysicalModel(draft.mapId) !== null) {
     sp.set('map', draft.mapId);
     setIfNotDefault(sp, 'tier', draft.tier, 'typical');
     setIfNotDefault(sp, 'herd', encodeCustomBuildHerd(draft));

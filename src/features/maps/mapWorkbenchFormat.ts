@@ -1,6 +1,19 @@
-/** Issue 1988 / Issue 1995 纯物理地图工作台格式化、口径微标映射与抬头文案（零 React）。 */
-import type { MapCalibrationSummary } from '../../domain/mapCalibrationSummary';
-import type { DistanceMeasurementBasis, DistanceTier, MapPhysicalModel, ProvenanceKind } from '../../domain/mapModelTypes';
+/** Issue 1988 / Issue 1995 / Issue 1997 纯物理地图工作台格式化、分位区间取值与抬头文案（零 React）。 */
+import type { MapCalibrationState, MapCalibrationSummary } from '../../domain/mapCalibrationSummary';
+import type { DistanceMeasurementBasis, DistanceQuantileSummary, DistanceTier, MapPhysicalModel, ProvenanceKind } from '../../domain/mapModelTypes';
+
+/** 按校准态返回分位主值与区间端点：满校准取 P10–P90，小样本/未满校准严格取 min–max 防误标。 */
+export function resolveQuantileBand(
+  q: DistanceQuantileSummary,
+  seed: DistanceTier,
+  state: MapCalibrationState,
+): { readonly value: number; readonly lo: number; readonly hi: number } {
+  const isCal = state === 'calibrated';
+  const lo = isCal ? q.p10 : q.min;
+  const hi = isCal ? q.p90 : q.max;
+  const value = seed === 'min' ? lo : seed === 'max' ? hi : q.p50;
+  return { value, lo, hi };
+}
 
 export interface ProvenanceBadgeMeta {
   readonly label: string;
@@ -65,6 +78,7 @@ export function buildWorkbenchHeaderCopy(
   model: MapPhysicalModel,
   opts: {
     readonly isOpenMap: boolean;
+    readonly isForestChoke?: boolean;
     readonly isTeamSize: boolean;
     readonly sizePresetZh: string;
     readonly calibration: MapCalibrationSummary;
@@ -73,7 +87,15 @@ export function buildWorkbenchHeaderCopy(
   const { calibration } = opts;
   const scriptBase = calibration.scriptFile;
   const isScatteredNomad = (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
-  const waterSuffix = !model.topology.hasWater ? (opts.isOpenMap ? ' · 开放陆图无水体' : ' · 陆图无水体') : isScatteredNomad ? ' · 环海陆岛' : '';
+  const waterSuffix = opts.isForestChoke
+    ? ' · 树海林道封闭'
+    : !model.topology.hasWater
+      ? opts.isOpenMap
+        ? ' · 开放陆图无水体'
+        : ' · 陆图无水体'
+      : isScatteredNomad
+        ? ' · 环海陆岛'
+        : '';
   const metaSuffix = ` · ${opts.sizePresetZh}${waterSuffix}`;
   const rmsPillText = `RMS 脚本约束 · ${model.en} ${model.rmsAnchor.scriptVersion}`;
 
@@ -86,6 +108,32 @@ export function buildWorkbenchHeaderCopy(
         calibration.state === 'calibrated'
           ? `标准游牧（环海陆岛，不含陆地游牧 / 水上游牧）：同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局官方 ${model.matchSize} 排位录像实测，切换规模或分位档位（P10 / P50 / P90）时同步刷新 2D 环海陆岛统计拓扑、散民落城与贴脸实测、外环渔场及全岛海陆离散资源账本。`
           : `标准游牧（环海陆岛，不含陆地游牧 / 水上游牧）：同源读取 DE ${calibration.dataBuild} 固定 .dat 与 ${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束，呈现 0-TC 散民开局与外环海域渔场物理边界。`,
+      rmsPillText,
+    };
+  }
+
+  if (opts.isForestChoke) {
+    const title = `${model.matchSize} 林道隘口物理建模工作台`;
+    if (calibration.state === 'calibrated') {
+      return {
+        title,
+        metaSuffix,
+        intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局官方 ${model.matchSize} 排位录像实测，切换规模、站位、林间路段、多局分位档位（P10 / P50 / P90）或起始牲畜时同步刷新 2D 树海林道拓扑、8 邻接可通行绕行步距、4 邻接最小节点割隘口格宽与黑森林三分区资源账。`,
+        rmsPillText,
+      };
+    }
+    if (calibration.state === 'small_sample') {
+      return {
+        title,
+        metaSuffix,
+        intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${calibration.sampleMatchCount} 局同版标准 2 人局实测录像（未满 30 局校准门槛），档位按实测最小 / 中位 / 最大展示，同步刷新 2D 树海林道拓扑、实际绕行步距、隘口格宽与黑森林三分区资源账。`,
+        rmsPillText,
+      };
+    }
+    return {
+      title,
+      metaSuffix,
+      intro: `同源读取 DE ${calibration.dataBuild} 固定 .dat 与 ${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束（当前 ${model.matchSize} 规模 0 局实测录像），仅提供客观脚本约束与黑森林三分区资源账。`,
       rmsPillText,
     };
   }

@@ -37,16 +37,18 @@ test('标准随机地图目录：83 张地图、建模微标、双卡客观详�
   const bfRow = page.getByRole('button', { name: '黑森林 Black Forest', exact: true });
   await expect(arabiaRow.locator('.map-tag-model')).toHaveText('1v1–4v4 建模');
   await expect(arenaRow.locator('.map-tag-model')).toHaveText('1v1–4v4 建模');
-  await expect(bfRow.locator('.map-tag-model')).toHaveCount(0);
+  await expect(bfRow.locator('.map-tag-model')).toHaveText('1v1–4v4 建模');
 
-  await openHash('/maps?map=black-forest&size=4v4', { ready: '[data-testid="map-unmodeled-size-notice"]', viewport: { width: 1280, height: 900 } });
-  await expect(page.getByTestId('map-unmodeled-size-notice')).toContainText('竞技场、阿拉伯半岛');
+  await openHash('/maps?map=islands&size=4v4', { ready: '[data-testid="map-unmodeled-size-notice"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.getByTestId('map-unmodeled-size-notice')).toContainText('竞技场、阿拉伯半岛、游牧、黑森林');
 
   await openHash('/maps', { ready: '#map-details', viewport: { width: 1280, height: 900 } });
   await bfRow.click();
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
   await expect(page.locator('#map-details .map-overview h4')).toHaveText(['地图特点', '地形与侦察']);
   await expect(page.locator('#map-details')).not.toContainText('开局参考');
+  await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
+  await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
   const prov = page.locator('#map-details .map-detail-provenance');
   await prov.locator('summary').click();
   await expect(prov).toContainText('© Microsoft');

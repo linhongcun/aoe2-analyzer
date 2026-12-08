@@ -1,15 +1,17 @@
 /**
- * 板块二：三分区资源账本与开局规则（Issue 1867 / Issue 1995 / Issue 1996）。
- * 100% 动态消费 summarizeZoneResources 与实测 Profile 输出，零硬编码全图矿数与旧 6 出生位折叠表。
+ * 板块二：三分区资源账本与开局规则（Issue 1867 / Issue 1995 / Issue 1996 / Issue 1997）。
+ * 100% 动态消费 summarizeZoneResources 与实测 Profile 输出，零硬编码全图矿数。
  */
-import { formatMapInt, formatMapPercent, formatMapTiles1, resolveDualDistance } from '../../../domain/mapMetricFormat';
+import { resolveMapCalibrationSummary, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatMapInt, formatMapPercent, formatMapTiles1, getQuantileTierLabels, resolveDualDistance } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel, MapZoneResourceSummary } from '../../../domain/mapModel';
 import { Icon } from '../../../shared/ui/Icon';
-import { formatNumber } from '../mapWorkbenchFormat';
+import { formatNumber, resolveQuantileBand } from '../mapWorkbenchFormat';
 
 export interface MapZoneLedgerProps {
   readonly model: MapPhysicalModel;
   readonly zoneSummary: MapZoneResourceSummary;
+  readonly calibration?: MapCalibrationSummary;
 }
 
 const FOOD_LABELS: Readonly<Record<'sheep' | 'boar' | 'berries' | 'deer', { readonly name: string; readonly unit: string }>> = {
@@ -25,10 +27,17 @@ function formatRangeInt(min: number, max: number): string {
   return a === b ? formatNumber(a, 0) : `${formatNumber(a, 0)}–${formatNumber(b, 0)}`;
 }
 
-export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
+export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedgerProps) {
   const { inside, outsideNear, center } = zoneSummary;
   const isOpen = model.topology.enclosedKind === 'open';
+  const isForestChoke = model.topology.enclosedKind === 'forest_choke';
   const isTeamSize = model.matchSize !== '1v1';
+  const effectiveCalibration = calibration ?? resolveMapCalibrationSummary(model);
+  const tierLabels = getQuantileTierLabels(effectiveCalibration.state);
+  const cp = isForestChoke ? model.chokepointProfile : undefined;
+  const extraBoarBand = cp ? resolveQuantileBand(cp.extraBoarCount, 'typical', effectiveCalibration.state) : null;
+  const wolfBand = cp ? resolveQuantileBand(cp.corridorWolfCount, 'typical', effectiveCalibration.state) : null;
+  const fishBand = cp?.shoreFishPerPond ? resolveQuantileBand(cp.shoreFishPerPond, 'typical', effectiveCalibration.state) : null;
   const goldTilesExpr = inside.gold.clusters.map((c) => c.tiles).join(' + ');
   const outerGoldTilesExpr = outsideNear.gold.clusters.map((c) => c.tiles).join(' + ');
   const livestockUnitZh = zoneSummary.herdPreset?.unitZh ?? '羊';
@@ -59,21 +68,38 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
       <div className="map-wb-section-head ds-row-wrap-between">
         <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row">
           <span className="ds-diamond" aria-hidden="true" />
-          {isOpen ? '三分区开放资源账本与开局规则' : '三分区资源账本与开局规则'}
+          {isOpen ? '三分区开放资源账本与开局规则' : isForestChoke ? '黑森林三分区资源账本与开局规则' : '三分区资源账本与开局规则'}
         </h4>
-        {!model.topology.hasWater && (
+        {isForestChoke ? (
+          <span className="map-wb-pill map-wb-pill-link nw" data-testid="map-bf-water-pill">
+            <Icon name="info" className="ic map-wb-pill-ic" />
+            内陆概率小池塘（岸鱼）· 非海战水域
+          </span>
+        ) : !model.topology.hasWater ? (
           <span className="map-wb-pill map-wb-pill-neutral nw">
             <Icon name="info" className="ic map-wb-pill-ic" />
             无水体 · 海战与渔船不适用
           </span>
-        )}
+        ) : null}
       </div>
 
       <div className="map-zone-grid ds-grid-2">
         <div className="map-wb-card map-zone-card ds-card ds-stack-md">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{isOpen ? '主基地周边资源（开放暴露）' : isTeamSize ? '单家墙内安全区' : '墙内安全区'}</h5>
-            <span className={`map-wb-pill ${isOpen ? 'map-wb-pill-warn' : 'map-wb-pill-good'} nw`}>{isOpen ? '无围墙保护' : '受墙林封闭'}</span>
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">
+              {isOpen
+                ? '主基地周边资源（开放暴露）'
+                : isForestChoke
+                  ? isTeamSize
+                    ? '单家主空地安全区'
+                    : '己方主空地安全区'
+                  : isTeamSize
+                    ? '单家墙内安全区'
+                    : '墙内安全区'}
+            </h5>
+            <span className={`map-wb-pill ${isOpen ? 'map-wb-pill-warn' : 'map-wb-pill-good'} nw`}>
+              {isOpen ? '无围墙保护' : isForestChoke ? '树海林道分隔' : '受墙林封闭'}
+            </span>
           </div>
           <dl className="map-zone-dl ds-stack-md">
             <div>
@@ -171,6 +197,8 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
                   ) : (
                     '基地散树 + 零散林团（非封闭背林）；可采总量待采样'
                   )
+                ) : isForestChoke ? (
+                  '主空地内圈散树 + 外围厚树海林带（支持重型投石车开林）；有效林缘距见上方实测'
                 ) : model.enclosureProfile ? (
                   <>
                     墙内有效林带 <span className="num nw">{formatMapTiles1(model.enclosureProfile.insideWoodlineCount.p50)} 片</span> · 总树格{' '}
@@ -195,24 +223,52 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
 
         <div className="map-wb-card map-zone-card ds-card ds-stack-md">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{isOpen ? '次级与外围矿区' : '墙外近点矿区'}</h5>
-            <span className="map-wb-pill map-wb-pill-link nw">{isOpen ? '副金与外围矿簇' : '墙外近点矿区'}</span>
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">
+              {isOpen ? '次级与外围矿区' : isForestChoke ? '林间通道与外围资源' : '墙外近点矿区'}
+            </h5>
+            <span className="map-wb-pill map-wb-pill-link nw">
+              {isOpen ? '副金与外围矿簇' : isForestChoke ? '多猪 · 狼群 · 外围矿' : '墙外近点矿区'}
+            </span>
           </div>
           <dl className="map-zone-dl ds-stack-md">
             <div>
-              <dt>{isOpen ? '副金 + 三金' : '墙外三金'}</dt>
+              <dt>{isOpen ? '副金 + 三金' : isForestChoke ? '外围三金' : '墙外三金'}</dt>
               <dd>
                 <span className="num nw">{isOpen ? outerGoldTilesExpr : outsideNear.gold.totalTiles} 块</span>（名义{' '}
                 <span className="num nw">{formatNumber(outsideNear.gold.nominalAmount, 0)} 金</span>）
               </dd>
             </div>
             <div>
-              <dt>{isOpen ? '副石' : '墙外次石'}</dt>
+              <dt>{isOpen ? '副石' : isForestChoke ? '外围次石' : '墙外次石'}</dt>
               <dd>
                 <span className="num nw">{outsideNear.stone.totalTiles} 块</span>（名义{' '}
                 <span className="num nw">{formatNumber(outsideNear.stone.nominalAmount, 0)} 石</span>）
               </dd>
             </div>
+            {isForestChoke && extraBoarBand && (
+              <div>
+                <dt>外圈额外野猪</dt>
+                <dd>
+                  中位 <span className="num nw">{formatMapTiles1(extraBoarBand.value)} 头</span>（{tierLabels.spanPrefix}{' '}
+                  <span className="num nw">
+                    {formatMapTiles1(extraBoarBand.lo)}–{formatMapTiles1(extraBoarBand.hi)} 头
+                  </span>
+                  ）
+                </dd>
+              </div>
+            )}
+            {isForestChoke && wolfBand && (
+              <div>
+                <dt>主通道 6 格带狼群</dt>
+                <dd>
+                  中位 <span className="num nw">{formatMapTiles1(wolfBand.value)} 只</span>（{tierLabels.spanPrefix}{' '}
+                  <span className="num nw">
+                    {formatMapTiles1(wolfBand.lo)}–{formatMapTiles1(wolfBand.hi)} 只
+                  </span>
+                  ）
+                </dd>
+              </div>
+            )}
             {isOpen ? (
               <>
                 <div>
@@ -297,11 +353,15 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
 
         <div className="map-wb-card map-zone-card ds-card ds-stack-md">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">中场公共与圣物区</h5>
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{isForestChoke ? '中场圣物与内陆小池塘' : '中场公共与圣物区'}</h5>
             <span className="map-wb-pill map-wb-pill-warn nw">
               {isOpen && center.neutralMinesMinDistanceFromPlayerTiles !== undefined ? (
                 <>
                   中立矿 ≥ <span className="num nw">{center.neutralMinesMinDistanceFromPlayerTiles} 格</span>
+                </>
+              ) : isForestChoke ? (
+                <>
+                  圣物距 TC ≥ <span className="num nw">{center.relicMinDistanceFromPlayerTiles} 格</span>
                 </>
               ) : (
                 <>
@@ -317,6 +377,36 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
                 全图 <span className="num nw">{center.relicCount} 件</span>
               </dd>
             </div>
+            {isForestChoke && cp && (
+              <>
+                <div>
+                  <dt>主空地内陆小池塘</dt>
+                  <dd>
+                    <span className="num nw">{formatMapPercent(cp.homePondPresenceRatio.ratio)}</span>（
+                    <span className="num nw">
+                      {cp.homePondPresenceRatio.count}/{cp.homePondPresenceRatio.total}
+                    </span>{' '}
+                    出生位）
+                  </dd>
+                </div>
+                <div>
+                  <dt>单塘岸鱼</dt>
+                  <dd>
+                    {fishBand ? (
+                      <>
+                        中位 <span className="num nw">{formatMapTiles1(fishBand.value)} 条</span>（{tierLabels.spanPrefix}{' '}
+                        <span className="num nw">
+                          {formatMapTiles1(fishBand.lo)}–{formatMapTiles1(fishBand.hi)} 条
+                        </span>
+                        ）
+                      </>
+                    ) : (
+                      '当前样本未检出主空地鱼塘'
+                    )}
+                  </dd>
+                </div>
+              </>
+            )}
             {isOpen && (
               <div data-testid="map-open-total-mines">
                 <dt>全图按规模资源请求（{model.matchSize}）</dt>
@@ -373,10 +463,23 @@ export function MapZoneLedger({ model, zoneSummary }: MapZoneLedgerProps) {
 
       <div className="map-zone-summary-bar ds-subcard">
         <p>
-          <strong>{isTeamSize ? `标准 ${model.matchSize} 单家开局实体：` : '标准 1v1 开局实体：'}</strong>
-          <span className="num nw">{model.startingAssets.townCenterCount} 座</span>城镇中心 ·{' '}
-          <span className="num nw">{model.startingAssets.baseVillagerCount} 名</span>村民 · <span className="num nw">{model.startingAssets.scoutCount} 名</span>
-          初始斥候 · {isOpen ? '无预置石墙与城门（开放地形）' : '朝向中场预建石墙与城门'}（不含单文明开局特例，文明差异见沙盘）。
+          {isForestChoke ? (
+            <>
+              <strong>标准 {model.matchSize} 单家开局实体：</strong>
+              <span className="num nw">{model.startingAssets.townCenterCount} 座</span>城镇中心 ·{' '}
+              <span className="num nw">{model.startingAssets.baseVillagerCount} 名</span>村民 ·{' '}
+              <span className="num nw">{model.startingAssets.scoutCount} 名</span>
+              初始斥候 · 无预建石墙与城门（树海分隔、需自行封堵林间隘口）（不含单文明开局特例）。
+            </>
+          ) : (
+            <>
+              <strong>{isTeamSize ? `标准 ${model.matchSize} 单家开局实体：` : '标准 1v1 开局实体：'}</strong>
+              <span className="num nw">{model.startingAssets.townCenterCount} 座</span>城镇中心 ·{' '}
+              <span className="num nw">{model.startingAssets.baseVillagerCount} 名</span>村民 ·{' '}
+              <span className="num nw">{model.startingAssets.scoutCount} 名</span>
+              初始斥候 · {isOpen ? '无预置石墙与城门（开放地形）' : '朝向中场预建石墙与城门'}（不含单文明开局特例，文明差异见沙盘）。
+            </>
+          )}
         </p>
       </div>
     </section>

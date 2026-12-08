@@ -3,7 +3,14 @@
  * 零 CORE、零 ECO、零 React、零循环依赖，供冷载入口、工作台与后续沙盘模块直接消费。
  */
 import { getMapPhysicalModel } from '../data/mapModels';
-import { computeReplayMetricRange, isMapMatchSize, isMapPlayerRole, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from './mapMatchSizeSpecs';
+import {
+  computeReplayMetricRange,
+  getDefaultMatchSizeForMap,
+  isMapMatchSize,
+  isMapPlayerRole,
+  MAP_MATCH_SIZES,
+  MAP_RANKED_SIZE_SPECS,
+} from './mapMatchSizeSpecs';
 import type {
   MapMatchSize,
   MapPhysicalModel,
@@ -20,7 +27,7 @@ import type {
   RingTopologySlot,
 } from './mapModelTypes';
 
-export { computeReplayMetricRange, isMapMatchSize, isMapPlayerRole, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS };
+export { computeReplayMetricRange, getDefaultMatchSizeForMap, isMapMatchSize, isMapPlayerRole, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS };
 
 const TWO_PI = Math.PI * 2;
 const DEFAULT_SPAWN_RING_RATIO = 0.38;
