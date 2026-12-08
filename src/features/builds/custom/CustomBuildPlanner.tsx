@@ -3,28 +3,26 @@ import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
-import { MAX_HARASSMENT_EVENTS } from '../../../domain/buildHarassmentTypes';
 import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapHasWater } from '../../../domain/buildMapEnv';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import { Icon } from '../../../shared/ui/Icon';
-import { SandboxHarassmentPanel } from '../SandboxHarassmentPanel';
-import { createCustomBuildCatalog } from './customBuildCatalog';
+import { toggleHarassmentPreset } from '../harassmentPresets';
+import { createCustomBuildCatalog, type CustomBuildPreset } from './customBuildCatalog';
 import { cloneCustomBuildDraft, encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
-import { ADVANCED_CUSTOM_PRESETS } from './customBuildCodecAdvanced';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
 import { encodeSandboxAbQuery } from './sandboxAbCodec';
-import { buildMacroPresetAbState, SANDBOX_MACRO_PRESETS, type SandboxMacroPreset } from './sandboxMacroPresets';
 import { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft, SandboxAbWorkbench } from './SandboxAbWorkbench';
 import type { SavedCustomBuild } from './savedBuildsStore';
 import { SteadyStateCard } from './SteadyStateCard';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
+import '../sandboxPrimitives.css';
 import './customBuilds.css';
 import './customBuildsAdvanced.css';
 import './macroHorizon.css';
 
-/** 自由推演与 A/B 对照实验台统一工作区（跨 Tab 保活，全页唯一 role="alert"）。 */
+/** 自由推演与方案对比统一工作区（跨 Tab 保活，全页唯一 role="alert"，issue 2004）。 */
 export default function CustomBuildPlanner({
   core,
   trees,
@@ -43,10 +41,15 @@ export default function CustomBuildPlanner({
   const [, setSp] = useSearchParams();
   const planner = useCustomBuildPlanner(core, trees, activeMode);
   const { draft, bundle } = planner;
-  const [savedRevision, setSavedRevision] = useState(0);
-  const [hasInvalidHarassment, setHasInvalidHarassment] = useState(false);
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
+  const [prevMode, setPrevMode] = useState(activeMode);
+  if (activeMode !== prevMode) {
+    setPrevMode(activeMode);
+    if (hasInvalidHorizon) setHasInvalidHorizon(false);
+  }
+  const [horizonResetKey, setHorizonResetKey] = useState(0);
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
+
   const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
   const catalog = useMemo(
     () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: mapHasWater(draft.mapId) }),
@@ -66,7 +69,15 @@ export default function CustomBuildPlanner({
     document.getElementById('bo-tab-custom')?.focus({ preventScroll: true });
   };
 
+  const handleApplyPreset = (preset: CustomBuildPreset) => {
+    setHasInvalidHorizon(false);
+    setHorizonResetKey((k) => k + 1);
+    planner.applyPreset(preset);
+  };
+
   const handleLoadSaved = (saved: SavedCustomBuild) => {
+    setHasInvalidHorizon(false);
+    setHorizonResetKey((k) => k + 1);
     onSwitchToCustom?.();
     planner.loadSavedBuild(saved);
   };
@@ -94,22 +105,12 @@ export default function CustomBuildPlanner({
     setSp(query, { replace: false });
   };
 
-  const handleApplyMacroPreset = (presetId: SandboxMacroPreset['id']) => {
-    const abState = buildMacroPresetAbState(ctx, presetId, planner.preservedFuture, planner.unknown);
-    if (!abState) return;
-    setSp(encodeSandboxAbQuery(abState), { replace: false });
-  };
-
   const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
   const handleAddGoldRelocate = () => {
     setHarassmentRevealSignal((v) => v + 1);
-    if (hasInvalidHarassment) return;
-    if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate') || draft.harassmentEvents.length >= MAX_HARASSMENT_EVENTS) return;
+    if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate')) return;
     planner.updateDraft(
-      (d) => ({
-        ...d,
-        harassmentEvents: [...d.harassmentEvents, { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' }],
-      }),
+      (d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }),
       { autosolve: true },
     );
   };
@@ -118,12 +119,11 @@ export default function CustomBuildPlanner({
     return (
       <div className="cbo" data-civ={draft.civ}>
         <SandboxAbWorkbench
-          key={savedRevision}
           ctx={ctx}
           snapshotLookup={snapshotLookup}
           currentDraft={draft}
           hasCurrentResult={!!currentResultForCompare}
-          onSavedCountChange={(n) => onSavedCountChange?.(n)}
+          onSavedCountChange={onSavedCountChange}
           onLoadSaved={handleLoadSaved}
           onDeepEditDraft={handleDeepEditDraft}
         />
@@ -133,16 +133,7 @@ export default function CustomBuildPlanner({
 
   return (
     <div className="cbo" data-civ={draft.civ}>
-      {planner.marketLimit.invalid && planner.marketLimit.alertTitle && (
-        <div className="cbo-banner is-alert ds-row" role="alert">
-          <Icon name="circle-alert" />
-          <div>
-            <strong>{planner.marketLimit.alertTitle}</strong>
-            <p>{planner.marketLimit.alertBody}</p>
-          </div>
-        </div>
-      )}
-      {!planner.marketLimit.invalid && hasInvalidHorizon && (
+      {hasInvalidHorizon && (
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-horizon-alert">
           <Icon name="circle-alert" />
           <div>
@@ -162,7 +153,7 @@ export default function CustomBuildPlanner({
         </div>
       )}
       {planner.notices.length > 0 && (
-        <div className="cbo-banner is-link ds-row" role="status">
+        <div className="cbo-banner is-link ds-row" role="status" data-testid="cbo-decode-notices">
           <Icon name="info" />
           <span>分享链接已自动容错修正：{planner.notices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。</span>
         </div>
@@ -172,43 +163,16 @@ export default function CustomBuildPlanner({
           {planner.statusMessage}
         </p>
       )}
-      <CustomBuildPresets disabled={planner.isSolving} onApply={planner.applyPreset} />
-      <div className="cbo-adv-presets ds-grid-2-sm" aria-label="进阶实战示例">
-        {ADVANCED_CUSTOM_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            className="cbo-preset ds-subcard"
-            data-preset={preset.id}
-            disabled={planner.isSolving}
-            onClick={() => planner.applyPreset(preset)}
-          >
-            <span className="cbo-preset-title">{preset.title}</span>
-            <span className="cbo-preset-sub nw">{preset.sub}</span>
-          </button>
-        ))}
-        {SANDBOX_MACRO_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            className="cbo-preset ds-subcard"
-            data-macro-preset={preset.id}
-            disabled={planner.isSolving}
-            onClick={() => handleApplyMacroPreset(preset.id)}
-          >
-            <span className="cbo-preset-title">{preset.title}</span>
-            <span className="cbo-preset-sub">
-              A/B 纵深对照 · <span className="num nw">{preset.badge}</span>
-            </span>
-          </button>
-        ))}
-      </div>
+      <CustomBuildPresets disabled={planner.isSolving} onApply={handleApplyPreset} />
       <div className="cbo-layout">
         <CustomBuildForm
           draft={draft}
           catalog={catalog}
           core={core}
-          marketLimit={planner.marketLimit}
+          siteDistances={siteDistances}
+          mapGoldDefaults={mapGoldDefaults}
+          harassmentRevealSignal={harassmentRevealSignal}
+          horizonResetKey={horizonResetKey}
           updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
           setTimelineSetting={planner.setTimelineSetting}
           onHorizonInvalidChange={setHasInvalidHorizon}
@@ -221,21 +185,10 @@ export default function CustomBuildPlanner({
           solving={planner.isSolving}
           hasResult={!!bundle}
           onGenerate={() => {
-            if (!planner.marketLimit.invalid && !hasInvalidHarassment && !hasInvalidHorizon) planner.generate();
+            if (!hasInvalidHorizon) planner.generate();
           }}
         />
       </div>
-      <SandboxHarassmentPanel
-        events={draft.harassmentEvents}
-        civ={draft.civ}
-        walkTiles={draft.dist}
-        siteDistances={siteDistances}
-        mapGoldDefaults={mapGoldDefaults}
-        suppressAlert={planner.marketLimit.invalid || hasInvalidHorizon}
-        revealSignal={harassmentRevealSignal}
-        onChange={(next) => planner.updateDraft((d) => ({ ...d, harassmentEvents: next }), { autosolve: true })}
-        onInvalidChange={setHasInvalidHarassment}
-      />
       {bundle && (
         <CustomBuildResult
           draft={draft}
@@ -246,23 +199,16 @@ export default function CustomBuildPlanner({
           core={core}
           ctx={ctx}
           snapshotLookup={snapshotLookup}
-          hasInvalidSplitInput={planner.hasInvalidSplitInput}
-          hasInvalidHarassment={hasInvalidHarassment}
           hasInvalidHorizon={hasInvalidHorizon}
-          suppressAlert={planner.marketLimit.invalid || hasInvalidHarassment || hasInvalidHorizon}
+          suppressAlert={hasInvalidHorizon}
           updateOverrides={planner.updateOverrides}
           resetOverrides={planner.resetOverrides}
-          markSplitInvalid={planner.markSplitInvalid}
           setStep={planner.setStep}
           onEdit={edit}
           onLockToAb={handleLockToAb}
           onCompareBaseline={handleCompareBaseline}
           onAddGoldRelocate={handleAddGoldRelocate}
           onRevealHarassment={handleRevealHarassment}
-          onBuildSaved={(_item, meta) => {
-            setSavedRevision((n) => n + 1);
-            onSavedCountChange?.(meta.total);
-          }}
         />
       )}
     </div>

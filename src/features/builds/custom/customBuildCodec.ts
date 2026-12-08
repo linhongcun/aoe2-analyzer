@@ -1,11 +1,11 @@
-/** 自定义开局分享链接编解码：固定键序、缺省省略、单项容错。 */
-import type { CustomBuildOverrides, CustomMarketGoal, CustomPhase, CustomPhaseSplits, FeudalTransitionGoal } from '../../../domain/customBuildPlanner';
+/** 自定义开局分享链接编解码：固定键序、缺省省略、单项容错与旧高级参数优雅降级（issue 2004）。 */
+import type { CustomBuildOverrides, CustomMarketGoal, CustomPhaseSplits, FeudalTransitionGoal } from '../../../domain/customBuildPlanner';
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
-import { cloneHarassmentEvents, decodeHarassmentParam, encodeHarassmentParam, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
-import type { Res } from '../../../domain/buildSim';
+import { cloneHarassmentEvents, encodeHarassmentParam } from '../../../domain/buildHarassment';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { FISHING_SHIP_UNIT_ID, getSandboxMapPhysicalModel, mapHasWater, resolveBuildMapEnv, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
 import { appendExtraParams, hashRouteUrl, parseIntInRange, partitionExtraParams, pushUnique, setIfNotDefault, splitCsvTokens } from '../../../shared/utils/queryCodec';
+import { decodePresetHarassmentParam } from '../harassmentPresets';
 import { decodeCustomBuildHerd, encodeCustomBuildHerd } from './customBuildHerdCodec';
 import {
   cloneFeudalTransition, cloneMarketGoal, decodeFeudalTransitionParam, decodeMarketParam, DEFAULT_CUSTOM_MARKET,
@@ -49,11 +49,11 @@ const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXT
 const RESERVED = new Set<string>(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_AB_B_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
 const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
-const PHASES: CustomPhase[] = ['dark', 'feudal', 'castle', 'imperial'];
-const RES4: Res[] = ['food', 'wood', 'gold', 'stone'];
+const LEGACY_OV_KEYS = new Set(['hb', 'sp', 'ps']);
+const LEGACY_OV_NOTICE = '旧链接中的高级施工人数或阶段分民微调已下线，已改由引擎自动计算。';
 const OV_FIELDS: readonly [string, keyof CustomBuildOverrides, number, number][] = [
   ['fv', 'feudalClickVils', 14, 40], ['fev', 'feudalAddedVils', 0, 15], ['cav', 'castleAddedVils', 0, 15],
-  ['st', 'stoneStartVil', 4, 60], ['gd', 'goldStartVil', 4, 60], ['hb', 'heavyBuilders', 1, 12],
+  ['st', 'stoneStartVil', 4, 60], ['gd', 'goldStartVil', 4, 60],
 ];
 
 export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
@@ -62,10 +62,16 @@ export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
   overrides: {}, market: DEFAULT_CUSTOM_MARKET, feudalTransition: null, harassmentEvents: [], horizonMin: null,
 };
 
-const cloneOverrides = (ov: CustomBuildOverrides): CustomBuildOverrides => ({
-  ...ov,
-  phaseSplits: Object.fromEntries(Object.entries(ov.phaseSplits ?? {}).map(([p, s]) => [p, { ...(s ?? {}) }])) as CustomPhaseSplits,
-});
+function cloneOverrides(ov: CustomBuildOverrides): CustomBuildOverrides {
+  const { phaseSplits, ...rest } = ov;
+  const entries = phaseSplits ? Object.entries(phaseSplits) : [];
+  if (entries.length === 0) return { ...rest };
+  return {
+    ...rest,
+    phaseSplits: Object.fromEntries(entries.map(([p, s]) => [p, { ...(s ?? {}) }])) as CustomPhaseSplits,
+  };
+}
+
 export const cloneCustomBuildDraft = (draft: CustomBuildDraft): CustomBuildDraft => ({
   ...draft,
   buildings: draft.buildings.map((x) => ({ ...x })),
@@ -83,28 +89,23 @@ const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.l
 function decodeOverrides(raw: string | null, notices: string[]): CustomBuildOverrides {
   if (!raw) return {};
   const out: CustomBuildOverrides = {};
-  const splits: CustomPhaseSplits = {};
   const rangeMap = new Map(OV_FIELDS.map(([k, f, lo, hi]) => [k, [f, lo, hi] as const]));
   for (const item of splitCsvTokens(raw)) {
     const sep = item.indexOf(':');
     const key = sep >= 0 ? item.slice(0, sep) : item;
     const value = sep >= 0 ? item.slice(sep + 1) : '';
-    if (key === 'sp') {
-      const m = /^(dark|feudal|castle|imperial)\.(\d+)-(\d+)-(\d+)-(\d+)$/.exec(value);
-      if (!m) { pushUnique(notices, `微调项「${item}」格式不完整，已仅移除该子项。`); continue; }
-      const nums = m.slice(2).map(Number);
-      if (nums.some((n) => n > 80) || nums.reduce((s, n) => s + n, 0) > 80) {
-        pushUnique(notices, `微调项「${item}」阶段分民越界，已仅移除该子项。`); continue;
-      }
-      splits[m[1] as CustomPhase] = { food: nums[0]!, wood: nums[1]!, gold: nums[2]!, stone: nums[3]! };
+    if (LEGACY_OV_KEYS.has(key)) {
+      pushUnique(notices, LEGACY_OV_NOTICE);
       continue;
     }
     const range = rangeMap.get(key);
     const n = range ? parseIntInRange(value, range[1], range[2]) : null;
-    if (!range || n === null) { pushUnique(notices, `微调项「${item}」无效或越界，已仅移除该子项。`); continue; }
+    if (!range || n === null) {
+      pushUnique(notices, `微调项「${item}」无效或越界，已仅移除该子项。`);
+      continue;
+    }
     out[range[0]] = n as never;
   }
-  if (Object.keys(splits).length) out.phaseSplits = splits;
   return out;
 }
 
@@ -225,8 +226,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     notices,
   );
   const market = decodeMarketParam(sp.get('mkt'), notices);
-  const supportsThirdGold = extractMapGoldRelocateDefaults(getSandboxMapPhysicalModel(mapId), tier)?.thirdGoldToTcTiles != null;
-  const evDecoded = decodeHarassmentParam(sp.get('ev'), { supportsThirdGold });
+  const evDecoded = decodePresetHarassmentParam(sp.get('ev'));
   for (const n of evDecoded.notices) pushUnique(notices, n);
   const hzDecoded = decodeHorizonParam(sp.get('hz'), targetAge);
   if (hzDecoded.notice) pushUnique(notices, hzDecoded.notice);
@@ -246,10 +246,6 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
 const encodeOverrides = (ov: CustomBuildOverrides): string => {
   const rows: string[] = [];
   for (const [key, field] of OV_FIELDS) if (ov[field] !== undefined) rows.push(`${key}:${ov[field]}`);
-  for (const phase of PHASES) {
-    const s = ov.phaseSplits?.[phase];
-    if (s && RES4.every((r) => Number.isInteger(s[r]))) rows.push(`sp:${phase}.${s.food}-${s.wood}-${s.gold}-${s.stone}`);
-  }
   return rows.join(',');
 };
 
@@ -301,6 +297,6 @@ export function customBuildConfigKey(draft: CustomBuildDraft): string {
 }
 
 export const hasCustomOverrides = (ov: CustomBuildOverrides): boolean =>
-  OV_FIELDS.some(([, f]) => ov[f] !== undefined) || Object.keys(ov.phaseSplits ?? {}).length > 0;
+  OV_FIELDS.some(([, f]) => ov[f] !== undefined);
 
 export const customBuildShareUrl = (query: string, baseURI: string): string => hashRouteUrl('/sandbox', query, baseURI);

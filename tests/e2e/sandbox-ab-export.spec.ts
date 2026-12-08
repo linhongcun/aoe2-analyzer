@@ -1,7 +1,7 @@
 import { expect, expectNoHorizontalOverflow, test, watchPageErrors, type Page } from './fixtures';
 
 const customTab = (page: Page) => page.getByRole('tab', { name: /自由推演/ });
-const compareTab = (page: Page) => page.getByRole('tab', { name: /A\/B 对照/ });
+const compareTab = (page: Page) => page.getByRole('tab', { name: /方案对比/ });
 
 const invertSigned = (s: string) => {
   const t = s.trim();
@@ -16,22 +16,28 @@ test('本地收藏 CRUD、同名冲突二选一、7 组 A/B 对照、交换 A/B 
     viewport: { width: 1280, height: 900 },
   });
 
-  await page.getByRole('button', { name: '保存方案' }).first().click();
+  // 自由推演结果页头精简为 3 动作（去对比 / 复制链接 / 送入单位 PK，无保存方案按钮）
+  await expect(page.locator('.cbo-actions button')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: '保存方案' })).toHaveCount(0);
+  await page.getByTestId('cbo-lock-ab').click();
+  await expect(page).toHaveURL(/mode=ab/);
+  await expect(compareTab(page)).toHaveAttribute('aria-selected', 'true');
+
+  // 方案对比过渡工作台经「保存 B」验既有本地收藏 CRUD 与同名冲突二选一
+  await page.getByTestId('sbx-save-b').click();
   await page.locator('#cbo-save-input').fill('萨拉森 卖石抢城');
   await page.getByRole('button', { name: '确认保存' }).click();
-  await expect(compareTab(page)).toContainText('1');
+  await expect(page.locator('.cbo-saved-card')).toHaveCount(1);
 
   // 同名冲突 -> 另存为 (2)
-  await page.getByRole('button', { name: '保存方案' }).first().click();
+  await page.getByTestId('sbx-save-b').click();
   await page.locator('#cbo-save-input').fill('萨拉森 卖石抢城');
   await page.getByRole('button', { name: '确认保存' }).click();
   await expect(page.locator('.cbo-conflict-bar')).toContainText('已存在同名方案');
   await page.getByRole('button', { name: '另存为「萨拉森 卖石抢城 (2)」' }).click();
-  await expect(compareTab(page)).toContainText('2');
+  await expect(page.locator('.cbo-saved-card')).toHaveCount(2);
 
   await page.reload();
-  await expect(compareTab(page)).toContainText('2');
-  await compareTab(page).click();
   await expect(page.locator('.cbo-saved-card')).toHaveCount(2);
 
   // 复制、改名、删除与 7 组对照 + 交换 A/B

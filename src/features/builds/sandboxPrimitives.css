@@ -1,0 +1,413 @@
+/* 沙盘共享原语样式表（issue 2004 / issue 2005 冻结契约）：
+ * 100% 消费 src/shared/styles/tokens.css 语义令牌，零硬编码色值，交互热区 >= 44px，字号 >= 12px。
+ * 激活态一律使用 .is-on / [aria-checked='true'] / [aria-pressed='true']，禁用裸 .on 防全局染灰冲突。
+ * 响应式断点：桌面双栏 >= 961px · 平板横滑 721-960px · 移动紧凑 <= 720px · 极窄压测 <= 380px。
+ */
+
+/* —— 沙盘主壳 —— */
+.sbx-shell {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.sbx-shell > * { min-width: 0; }
+
+/* —— 统一顶部紧凑环境条（先文明，再地图，后条件档位） —— */
+.sbx-env-bar {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  min-width: 0;
+}
+.sbx-env-bar.is-modeled { border-color: var(--color-link); }
+.sbx-env-bar > * { min-width: 0; }
+.sbx-env-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.sbx-env-civ {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sbx-env-label {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.sbx-env-civ-picker {
+  flex: 0 1 224px;
+  width: 224px;
+  min-width: 170px;
+  max-width: 100%;
+}
+.sbx-env-civ-picker .civpick,
+.sbx-env-civ-picker .cp-trigger { width: 100%; }
+.sbx-env-civ-picker .cp-trigger {
+  min-height: 44px;
+  justify-content: flex-start;
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+}
+.sbx-env-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.sbx-env-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sbx-env-action:hover { border-color: var(--color-accent-border); color: var(--color-link); }
+.sbx-env-action:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+.sbx-env-action.is-ghost { background: transparent; color: var(--color-muted); }
+.sbx-env-action.is-ghost:hover { background: var(--color-control); color: var(--color-text); }
+.sbx-env-action.is-icon { width: 44px; padding: 0; }
+.sbx-env-action .ic { width: 15px; height: 15px; flex: none; }
+.sbx-env-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--color-line);
+  flex: none;
+}
+.sbx-map-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sbx-env-meta { margin: 0; }
+
+/* —— 紧凑分段单选槽 —— */
+.sbx-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  max-width: 100%;
+}
+.sbx-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sbx-seg.is-compact button {
+  padding: 6px 9px;
+  font-size: var(--fs-xs);
+}
+.sbx-seg button:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.sbx-seg button.is-on,
+.sbx-seg button[aria-checked='true'],
+.sbx-seg button[aria-pressed='true'] {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
+.sbx-seg button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+/* —— 轻量语义胶囊 —— */
+.sbx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.sbx-pill.is-link {
+  background: var(--color-link-soft);
+  border-color: var(--color-link-soft);
+  color: var(--color-link);
+}
+.sbx-pill.is-good {
+  background: var(--color-good-soft);
+  border-color: var(--color-good-soft);
+  color: var(--color-good);
+}
+.sbx-pill.is-warn {
+  background: var(--color-warn-soft);
+  border-color: var(--color-warn);
+  color: var(--color-warn);
+}
+.sbx-pill.is-bad {
+  background: var(--color-bad-soft);
+  border-color: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+/* —— 统一折叠披露卡（兼容 button[aria-expanded] 与 details/summary） —— */
+.sbx-fold {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  min-width: 0;
+}
+.sbx-fold-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px var(--space-3);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+}
+.sbx-fold > summary.sbx-fold-btn { list-style: none; }
+.sbx-fold > summary.sbx-fold-btn::-webkit-details-marker { display: none; }
+.sbx-fold-btn:hover { background: var(--color-surface-2); }
+.sbx-fold-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  box-shadow: var(--focus-ring);
+}
+.sbx-fold-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.sbx-fold-head .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--color-accent);
+  flex: none;
+}
+.sbx-fold-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.sbx-fold-hint {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.sbx-fold-side {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sbx-fold-chevron {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-muted);
+  transition: transform 150ms ease;
+}
+.sbx-fold[open] > summary .sbx-fold-chevron,
+.sbx-fold-btn[aria-expanded='true'] .sbx-fold-chevron,
+.sbx-model-note[open] > summary .sbx-fold-chevron {
+  transform: rotate(180deg);
+}
+.sbx-fold-body {
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.sbx-fold-body > * { min-width: 0; }
+
+/* —— 横向精选示例条（桌面 5 列 / issue 2005 .is-2col 2 列；<= 960px 横滑） —— */
+.sbx-preset-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+.sbx-preset-row.is-2col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sbx-preset-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
+}
+.sbx-preset-card {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-height: 56px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sbx-preset-card:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+}
+.sbx-preset-card:disabled { opacity: 0.55; cursor: not-allowed; }
+.sbx-preset-card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+/* —— 页底单行默认折叠模型说明 —— */
+.sbx-model-note {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+.sbx-model-note-head {
+  list-style: none;
+  min-height: 44px;
+  padding: 8px var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.sbx-model-note-head::-webkit-details-marker { display: none; }
+.sbx-model-note-head:hover { background: var(--color-surface-2); }
+.sbx-model-note-head:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
+}
+.sbx-model-note-head > .ic:first-child {
+  width: 16px;
+  height: 16px;
+  color: var(--color-accent);
+  flex: none;
+}
+.sbx-model-note-sub {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+.sbx-model-note-head > .sbx-fold-chevron { margin-left: auto; }
+.sbx-model-note-body {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--color-line);
+  display: grid;
+  gap: 6px;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.sbx-model-note-body p { margin: 0; }
+.sbx-model-note-body strong { color: var(--color-text); }
+
+/* —— 响应式断点 —— */
+@media (max-width: 960px) {
+  .sbx-preset-row {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-2);
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+  }
+  .sbx-preset-row.is-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+  .sbx-preset-card {
+    flex: 0 0 188px;
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 720px) {
+  .sbx-env-bar { padding: var(--space-2); border-radius: var(--radius-md); }
+  .sbx-env-divider { display: none; }
+  .sbx-env-civ { flex: 1 1 100%; flex-wrap: wrap; }
+  .sbx-env-civ-picker { flex: 1 1 170px; width: auto; min-width: 140px; }
+  .sbx-env-civ-picker .cp-trigger small { display: none; }
+  .sbx-map-inline { flex: 1 1 100%; }
+  .sbx-preset-row.is-2col { grid-template-columns: minmax(0, 1fr); }
+  .sbx-fold-btn { padding: 8px var(--space-2); }
+  .sbx-fold-body { padding: var(--space-2); }
+}
+@media (max-width: 380px) {
+  .sbx-seg button { padding: 6px 8px; font-size: var(--fs-xs); }
+  .sbx-seg.is-compact button { padding: 6px 7px; }
+  .sbx-preset-card { flex-basis: 172px; }
+}

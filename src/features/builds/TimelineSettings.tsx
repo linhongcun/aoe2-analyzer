@@ -101,14 +101,19 @@ export function TimelineSettings({
       </button>
       {noHouses && <span className="tl-no-need" data-t="no-need">{noNeedZh}</span>}
       <span className="note tl-setnote">
-        近/中/远及滑块同步联动各资源点与回仓距离；城镇中心旁羊与农田按近距计{!q.house && ' · 关掉可以看到不造房会卡在哪'}
-        {isModeled && ` · ${mapEnv?.model?.name ?? '竞技场'}站距已由模型单次注入`}
+        同步调整资源回仓距离（TC 旁羊与农田按近距计）{!q.house && ' · 关闭后可查看卡人口位置'}
+        {isModeled && ` · 已应用${mapEnv?.model?.name ?? '地图'}站距`}
       </span>
     </div>
   );
 }
 
-/** 移动端「设置」按钮上的徽标：统计经济参数与非默认地图环境项数，不含文明。 */
-export function settingsChangedCount(q: TimelineQuery, mapEnv?: Pick<ResolvedBuildMapEnv, 'mapId'> | null): number {
-  return (q.dist !== WALK.default ? 1 : 0) + (q.house ? 0 : 1) + (mapEnv?.mapId ? 1 : 0);
+/** 设置按钮计数徽标：统计经济参数、非默认地图环境与已启骚扰预设项数（不含文明，兼容旧 2 参签名）。 */
+export function settingsChangedCount(
+  q: TimelineQuery,
+  mapEnv?: Pick<ResolvedBuildMapEnv, 'mapId'> | null,
+  harassmentCount = 0,
+  noHouses = false,
+): number {
+  return (q.dist !== WALK.default ? 1 : 0) + (!noHouses && !q.house ? 1 : 0) + (mapEnv?.mapId ? 1 : 0) + Math.max(0, harassmentCount);
 }

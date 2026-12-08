@@ -1,24 +1,10 @@
-/** 市场策略配置小卡：4 档单选、实时费率胶囊、自动补建市场提示与最多 4 项/10 手自定义批次（issue 1846）。 */
+/** 市场策略 3 选预设控件（不用市场 / 卖石抢升城 / 买石拍堡，issue 1846 / issue 2004）。 */
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { resolveSimMarketFee } from '../../../domain/buildSimMarket';
-import type { CustomMarketGoal, CustomMarketOrder, MarketStrategy, MarketTradeTiming } from '../../../domain/customBuildPlanner';
-import type { MarketDraftLimitCheck } from './customBuildCodecAdvanced';
+import type { CustomMarketGoal } from '../../../domain/customBuildPlanner';
 
-const TIMINGS: { id: MarketTradeTiming; zh: string }[] = [
-  { id: 'feudal-market', zh: '封建市场建成后' },
-  { id: 'castle-research', zh: '升城途中' },
-  { id: 'castle-arrival', zh: '城堡到达后' },
-];
-const DIRECTIONS: { id: 'buy' | 'sell'; zh: string }[] = [
-  { id: 'buy', zh: '买入' },
-  { id: 'sell', zh: '卖出' },
-];
-const RESOURCES: { id: 'Stone' | 'Food' | 'Wood'; zh: string }[] = [
-  { id: 'Stone', zh: '石料' },
-  { id: 'Food', zh: '食物' },
-  { id: 'Wood', zh: '木材' },
-];
+type PresetMarketStrategy = 'none' | 'sell-stone-fast-castle' | 'buy-stone-castle';
 
 function feePillText(civ: string, ecoTechs: readonly number[], targetAge: 2 | 3 | 4): string {
   const done = new Set<number>();
@@ -38,7 +24,6 @@ export function MarketStrategyCard({
   ecoTechs,
   hasCastleGoal,
   market,
-  limitCheck,
   onChange,
 }: {
   civ: string;
@@ -46,15 +31,15 @@ export function MarketStrategyCard({
   ecoTechs: readonly number[];
   hasCastleGoal: boolean;
   market: CustomMarketGoal;
-  limitCheck: MarketDraftLimitCheck;
   onChange: (next: CustomMarketGoal) => void;
 }) {
   const canBuyStone = hasCastleGoal;
   const canSellStone = targetAge >= 3 && !hasCastleGoal;
-  const orders = market.orders ?? [];
   const feeText = feePillText(civ, ecoTechs, targetAge);
+  const activeStrategy: PresetMarketStrategy =
+    market.strategy === 'buy-stone-castle' || market.strategy === 'sell-stone-fast-castle' ? market.strategy : 'none';
 
-  const pickStrategy = (strategy: MarketStrategy) => {
+  const pickStrategy = (strategy: PresetMarketStrategy) => {
     if (strategy === 'none') {
       onChange({ strategy: 'none' });
       return;
@@ -63,100 +48,70 @@ export function MarketStrategyCard({
       onChange({ strategy: 'buy-stone-castle', buyStoneLots: market.buyStoneLots ?? 2 });
       return;
     }
-    if (strategy === 'sell-stone-fast-castle') {
-      onChange({ strategy: 'sell-stone-fast-castle', sellStoneLots: market.sellStoneLots ?? 2, buyFoodLots: market.buyFoodLots ?? 0 });
-      return;
-    }
-    const baseOrders: CustomMarketOrder[] = orders.length
-      ? orders.map((o) => ({ ...o }))
-      : [{ timing: 'feudal-market', resource: 'Stone', direction: 'sell', lots: 1 }];
-    onChange({ strategy: 'custom', orders: baseOrders });
-  };
-
-  const updateOrder = (index: number, patch: Partial<CustomMarketOrder>) => {
-    const next = orders.map((o, i) => (i === index ? { ...o, ...patch } : o));
-    onChange({ strategy: 'custom', orders: next });
-  };
-
-  const addOrder = () => {
-    if (orders.length >= 4 || limitCheck.totalLots >= 10) return;
-    const timing: MarketTradeTiming = targetAge === 2 ? 'feudal-market' : orders.length === 0 ? 'feudal-market' : 'castle-research';
     onChange({
-      strategy: 'custom',
-      orders: [...orders, { timing, resource: 'Food', direction: 'buy', lots: 1 }],
+      strategy: 'sell-stone-fast-castle',
+      sellStoneLots: market.sellStoneLots ?? 2,
+      buyFoodLots: market.buyFoodLots ?? 0,
     });
   };
 
-  const removeOrder = (index: number) => {
-    const next = orders.filter((_, i) => i !== index);
-    onChange(next.length ? { strategy: 'custom', orders: next } : { strategy: 'none' });
-  };
-
-  const strategyCards: { id: MarketStrategy; title: string; desc: string; disabled: boolean; disabledHint?: string }[] = [
-    { id: 'none', title: '不使用市场', desc: '纯采集推进，不安排市场交易', disabled: false },
-    {
-      id: 'buy-stone-castle',
-      title: '用金买石拍堡',
-      desc: '按拍堡石料缺口买 1–3 手石并转采金',
-      disabled: !canBuyStone,
-      disabledHint: '落地目标包含城堡或营垒时可用',
-    },
+  const strategyCards: { id: PresetMarketStrategy; title: string; desc: string; disabled: boolean; disabledHint?: string }[] = [
+    { id: 'none', title: '不用市场', desc: '纯采集推进，不安排市场交易', disabled: false },
     {
       id: 'sell-stone-fast-castle',
-      title: '卖初始石抢升城',
-      desc: '封建卖 1–2 手石提速，卖出后不可再用于拍堡',
+      title: '卖石抢升城',
+      desc: '封建卖 1–2 手石提速，不保留初始石拍堡',
       disabled: !canSellStone,
-      disabledHint: '需目标城堡或帝王且不保留初始石拍堡',
+      disabledHint: '需目标城堡/帝王且无城堡目标',
     },
-    { id: 'custom', title: '自定义买卖批次', desc: '最多 4 项，全方案合计 ≤ 10 手', disabled: false },
+    {
+      id: 'buy-stone-castle',
+      title: '买石拍堡',
+      desc: '按拍堡石料缺口买 1–3 手石并转采金',
+      disabled: !canBuyStone,
+      disabledHint: '目标含城堡或营垒时可用',
+    },
   ];
-
-  const visibleTimings = targetAge === 2 ? TIMINGS.filter((t) => t.id === 'feudal-market') : TIMINGS;
-  const errId = 'cbo-mkt-limit-err';
 
   return (
     <section className="cbo-card cbo-mkt-card" aria-labelledby="cbo-mkt-title">
       <div className="cbo-card-head ds-row-wrap">
         <Icon name="store" />
-        <h3 id="cbo-mkt-title">市场策略</h3>
-        <span className="cbo-pill num nw">{feeText}</span>
-      </div>
-      <p className="note">
-        与市场预算页同源逐笔报价（食 <span className="num nw">115</span> / 木 <span className="num nw">100</span> / 石 <span className="num nw">130</span>，每手{' '}
-        <span className="num nw">100</span>，买 <span className="num nw">+2</span> / 卖 <span className="num nw">-2</span>）。
-      </p>
-
-      <div className="cbo-mkt-grid ds-grid-2" role="radiogroup" aria-label="市场策略" onKeyDown={radioKeyboard}>
-        {strategyCards.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            role="radio"
-            aria-checked={market.strategy === opt.id}
-            disabled={opt.disabled}
-            className={`ds-surface cbo-mkt-opt${market.strategy === opt.id ? ' is-on' : ''}`}
-            onClick={() => pickStrategy(opt.id)}
-          >
-            <strong>{opt.title}</strong>
-            <span>{opt.disabled && opt.disabledHint ? opt.disabledHint : opt.desc}</span>
-          </button>
-        ))}
+        <h4 id="cbo-mkt-title">市场策略</h4>
+        <span className="sbx-pill num nw">{feeText}</span>
       </div>
 
-      {market.strategy !== 'none' && (
+      <div className="cbo-mkt-grid" role="radiogroup" aria-label="市场策略" onKeyDown={radioKeyboard}>
+        {strategyCards.map((opt) => {
+          const checked = activeStrategy === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              tabIndex={checked ? 0 : -1}
+              disabled={opt.disabled}
+              className={`ds-surface cbo-mkt-opt${checked ? ' is-on' : ''}`}
+              onClick={() => pickStrategy(opt.id)}
+            >
+              <strong>{opt.title}</strong>
+              <span>{opt.disabled && opt.disabledHint ? opt.disabledHint : opt.desc}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeStrategy !== 'none' && (
         <div className="cbo-mkt-status ds-row" role="status">
           <Icon name="info" />
-          <div>
-            <strong>已自动补建市场并锁定成交前置</strong>
-            <p>
-              已自动安排建造市场（<span className="num nw">175 木</span>，萨拉森 <span className="num nw">75 木</span> / <span className="num nw">60 秒</span>
-              ，共用升城建筑前置）。交易须在市场完工后执行；遇市场在建自动等待前置，余额不足则当手即停。
-            </p>
-          </div>
+          <p>
+            已自动安排补建市场（<span className="num nw">175 木</span>，萨拉森 <span className="num nw">75 木</span>），交易在市场完工后逐笔执行。
+          </p>
         </div>
       )}
 
-      {market.strategy === 'buy-stone-castle' && (
+      {activeStrategy === 'buy-stone-castle' && (
         <div className="cbo-mkt-sub ds-row-wrap">
           <span className="cbo-label ds-muted-xs">买石手数</span>
           <span className="cbo-stepper ds-surface" data-label="买石手数">
@@ -181,7 +136,7 @@ export function MarketStrategyCard({
         </div>
       )}
 
-      {market.strategy === 'sell-stone-fast-castle' && (
+      {activeStrategy === 'sell-stone-fast-castle' && (
         <div className="cbo-mkt-sub ds-row-wrap">
           <div className="cbo-mkt-sub-pair ds-row">
             <span className="cbo-label ds-muted-xs">卖出石料</span>
@@ -226,90 +181,6 @@ export function MarketStrategyCard({
                 <Icon name="plus" />
               </button>
             </span>
-          </div>
-        </div>
-      )}
-
-      {market.strategy === 'custom' && (
-        <div className="cbo-mkt-orders ds-grid-sm">
-          {orders.map((order, idx) => (
-            <div className={`ds-surface-2 ds-row cbo-mkt-row${limitCheck.invalid ? ' is-bad' : ''}`} key={idx}>
-              <select
-                className="cbo-mkt-timing"
-                aria-label={`交易批次 ${idx + 1} 时机`}
-                value={order.timing}
-                aria-invalid={limitCheck.invalid ? true : undefined}
-                aria-describedby={limitCheck.invalid ? errId : undefined}
-                onChange={(e) => updateOrder(idx, { timing: e.target.value as MarketTradeTiming })}
-              >
-                {visibleTimings.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.zh}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={`交易批次 ${idx + 1} 方向`}
-                value={order.direction}
-                onChange={(e) => updateOrder(idx, { direction: e.target.value as 'buy' | 'sell' })}
-              >
-                {DIRECTIONS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.zh}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={`交易批次 ${idx + 1} 资源`}
-                value={order.resource}
-                onChange={(e) => updateOrder(idx, { resource: e.target.value as 'Stone' | 'Food' | 'Wood' })}
-              >
-                {RESOURCES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.zh}
-                  </option>
-                ))}
-              </select>
-              <span className="cbo-stepper ds-surface" data-label={`交易批次 ${idx + 1} 手数`}>
-                <button
-                  type="button"
-                  aria-label={`交易批次 ${idx + 1} 手数减少`}
-                  disabled={order.lots <= 1}
-                  aria-invalid={limitCheck.invalid ? true : undefined}
-                  aria-describedby={limitCheck.invalid ? errId : undefined}
-                  onClick={() => updateOrder(idx, { lots: Math.max(1, order.lots - 1) })}
-                >
-                  <Icon name="minus" />
-                </button>
-                <span className="num nw">{order.lots} 手</span>
-                <button
-                  type="button"
-                  aria-label={`交易批次 ${idx + 1} 手数增加`}
-                  disabled={order.lots >= 5}
-                  aria-invalid={limitCheck.invalid ? true : undefined}
-                  aria-describedby={limitCheck.invalid ? errId : undefined}
-                  onClick={() => updateOrder(idx, { lots: Math.min(5, order.lots + 1) })}
-                >
-                  <Icon name="plus" />
-                </button>
-              </span>
-              <button type="button" className="cbo-icon-btn" aria-label={`删除交易批次 ${idx + 1}`} onClick={() => removeOrder(idx)}>
-                <Icon name="x" />
-              </button>
-            </div>
-          ))}
-          {limitCheck.invalid && limitCheck.inlineError && (
-            <p id={errId} className="cbo-inline-error">
-              {limitCheck.inlineError}
-            </p>
-          )}
-          <div className="cbo-mkt-foot ds-row-wrap-between">
-            <span className="cbo-pill num nw">
-              已配 {limitCheck.itemCount}/4 项 · 合计 {limitCheck.totalLots}/10 手
-            </span>
-            <button type="button" className="cbo-add" disabled={limitCheck.itemCount >= 4 || limitCheck.totalLots >= 10} onClick={addOrder}>
-              <Icon name="plus" /> 添加交易批次
-            </button>
           </div>
         </div>
       )}

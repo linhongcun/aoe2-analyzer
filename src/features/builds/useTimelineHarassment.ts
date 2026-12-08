@@ -1,12 +1,14 @@
 /**
- * 经典时间线页（BuildTimelineView）外部骚扰状态与 URL ev 参数管理 hook（issue 1954）。
- * 从 BuildTimelineView 抽离以守住 ESLint 单文件行数阈值（<= 520 行）。
+ * 经典时间线页（BuildTimelineView）外部骚扰状态与 URL ev 参数管理 hook（issue 1954 / issue 2004）。
+ * 采用 3 选预设适配器 decodePresetHarassmentParam，渲染期派生锁存容错提示（零 useEffect setState，
+ * 纯非法 ev= 静默清为 null 后不闪灭），并暴露 clearNotices 供恢复默认清锁。
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { HarassmentEvent, HarassmentMapGoldDefaults } from '../../domain/buildHarassmentTypes';
-import { decodeHarassmentParam, encodeHarassmentParam, extractMapGoldRelocateDefaults } from '../../domain/buildHarassment';
+import { encodeHarassmentParam, extractMapGoldRelocateDefaults } from '../../domain/buildHarassment';
 import { sandboxClassicAbPath } from '../../domain/buildRoute';
 import type { DistanceTier, MapPhysicalModel } from '../../domain/mapModelTypes';
+import { decodePresetHarassmentParam } from './harassmentPresets';
 
 export interface TimelineHarassmentState {
   readonly events: readonly HarassmentEvent[];
@@ -14,6 +16,7 @@ export interface TimelineHarassmentState {
   readonly mapGoldDefaults: HarassmentMapGoldDefaults | undefined;
   readonly hasInvalidDraft: boolean;
   readonly setHasInvalidDraft: (invalid: boolean) => void;
+  readonly clearNotices: () => void;
   readonly updateEvents: (next: HarassmentEvent[]) => void;
   readonly compareBaselineAbPath: string;
 }
@@ -37,16 +40,37 @@ export function useTimelineHarassment({
   house: boolean;
   setParam: (key: string, value: string | null) => void;
 }): TimelineHarassmentState {
-  const [hasInvalidDraft, setHasInvalidDraft] = useState(false);
-
   const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(mapModel, tier), [mapModel, tier]);
-  const supportsThirdGold = mapGoldDefaults?.thirdGoldToTcTiles != null;
   const rawEv = sp.get('ev');
+  const normRawEv = rawEv ?? '';
+  const decoded = useMemo(() => decodePresetHarassmentParam(rawEv), [rawEv]);
 
-  const decoded = useMemo(() => decodeHarassmentParam(rawEv, { supportsThirdGold }), [rawEv, supportsThirdGold]);
+  const [latched, setLatched] = useState<{
+    readonly boId: string;
+    readonly cleanEv: string;
+    readonly notices: readonly string[];
+  } | null>(null);
+
+  if (
+    decoded.shouldCleanUrl &&
+    (latched?.boId !== boId || latched.cleanEv !== decoded.cleanEncoded || latched.notices.join('|') !== decoded.notices.join('|'))
+  ) {
+    setLatched({ boId, cleanEv: decoded.cleanEncoded, notices: decoded.notices });
+  } else if (latched && (latched.boId !== boId || (!decoded.shouldCleanUrl && normRawEv !== latched.cleanEv))) {
+    setLatched(null);
+  }
+
+  useEffect(() => {
+    if (!decoded.shouldCleanUrl) return;
+    setParam('ev', decoded.cleanEncoded || null);
+  }, [rawEv, decoded.shouldCleanUrl, decoded.cleanEncoded, setParam]);
+
+  const setHasInvalidDraft = useCallback(() => undefined, []);
+  const clearNotices = useCallback(() => setLatched(null), []);
 
   const updateEvents = useCallback(
     (next: HarassmentEvent[]) => {
+      setLatched(null);
       const encoded = encodeHarassmentParam(next);
       setParam('ev', encoded || null);
     },
@@ -67,12 +91,20 @@ export function useTimelineHarassment({
     });
   }, [boId, civ, mapModel?.mapId, tier, dist, house, decoded.events]);
 
+  const notices =
+    decoded.notices.length > 0
+      ? decoded.notices
+      : latched && latched.boId === boId && normRawEv === latched.cleanEv
+        ? latched.notices
+        : [];
+
   return {
     events: decoded.events,
-    notices: decoded.notices,
+    notices,
     mapGoldDefaults,
-    hasInvalidDraft,
+    hasInvalidDraft: false,
     setHasInvalidDraft,
+    clearNotices,
     updateEvents,
     compareBaselineAbPath,
   };

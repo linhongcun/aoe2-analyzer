@@ -1,4 +1,7 @@
-.tl-back-nav { margin: var(--space-3) 0; padding: 0; }
+/* 经典开局详情时间线样式（issue 1959 / issue 1989 / issue 2004）。
+ * 注意：不覆盖 layout.css 中 section.pane.tl 在 @360 110px / @1280 0px 的 padding-bottom 规则。 */
+.tl-back-nav { margin: var(--space-3) 0; padding: 0; gap: var(--space-2); }
+.tl-back-actions { display: inline-flex; align-items: center; gap: var(--space-2); }
 .tl-ab-btn {
   display: inline-flex;
   align-items: center;
@@ -83,7 +86,10 @@
   color: var(--color-accent);
   text-decoration: none;
 }
-.tl-back-btn:focus-visible {
+.tl-back-btn:focus-visible,
+.tl-desk-settings-btn:focus-visible,
+.tl-desk-reset:focus-visible,
+.tl-harass-chip:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   box-shadow: var(--focus-ring);
@@ -93,23 +99,135 @@
   height: 16px;
   flex-shrink: 0;
 }
-.tl-sources {
-  margin-top: var(--space-6);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
-}
-.tl-sources h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-h3);
+
+/* 桌面折叠设置按钮、展开轻卡与收起态骚扰提醒胶囊（issue 2004） */
+.tl-desk-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  margin-left: auto;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tl-desk-settings-btn:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
+.tl-desk-settings-btn[aria-expanded='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-surface-2);
+}
+.tl-desk-settings-btn[aria-expanded='true'] .sbx-fold-chevron { transform: rotate(180deg); }
+.tl-desk-settings-card {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  min-width: 0;
+}
+.tl-desk-settings-head {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+.tl-desk-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tl-desk-reset:hover { border-color: var(--color-accent-border); }
+.tl-desk-reset .ic { width: 15px; height: 15px; flex: none; }
+.tl-desk-settings-sec + .tl-desk-settings-sec {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.tl-harass-chip {
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 var(--space-3);
+  padding: 8px var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-left: 3px solid var(--color-warn);
+  border-radius: var(--radius-md);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+}
+.tl-harass-chip > .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--color-warn);
+  flex: none;
+}
+.tl-harass-chip-act {
+  margin-left: auto;
+  color: var(--color-link);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 桌面/手机内联 TimelineSettings 与滑块 >= 44px 热区保护（覆写 layout.css 36px/40px） */
+.tl-params .tl-seg button,
+.tl-desk-settings-card .tl-seg button,
+.tl-desk-settings-card .tl-switch,
+.tl-sheet .tl-seg button,
+.tl-sheet .tl-switch {
+  min-width: 44px;
+  min-height: 44px;
+}
+.tl-desk-settings-card input[type='range'],
+.tl-sheet input[type='range'] {
+  min-height: 44px;
+}
+.tl-desk-settings-card .tl-settings-economy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 底部适用文明与来源假设外层地标去重复边框，由内层 .sbx-fold 呈现单层折叠卡 */
+.tl > .build-applicability-panel {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.tl-sources {
+  margin-top: var(--space-3);
+  padding-top: 0;
+  border-top: 0;
 }
 .tl-sources h3 {
-  margin: var(--space-4) 0 var(--space-2);
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-body);
   color: var(--color-text);
 }
 .tl-source-list {
-  margin: var(--space-3) 0;
+  margin: 0;
   padding-left: var(--space-5);
   font-size: var(--fs-sm);
   color: var(--color-text);
@@ -211,6 +329,39 @@
   text-decoration: none;
 }
 .tl-infeasible-link .ic { width: 14px; height: 14px; }
+
+/* 手机 .tl-sheet 底抽屉 Flex 纵排：头/底固定贴边不裁切，中段独立滚（issue 2004） */
+.tl .tl-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.tl .tl-sheet-head {
+  flex: none;
+  border-bottom: 1px solid var(--color-line);
+}
+.tl .tl-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  align-items: stretch;
+}
+.tl .tl-sheet-foot {
+  flex: none;
+  padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+.tl-sheet-section {
+  width: 100%;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  min-width: 0;
+}
+
 @media (max-width: 720px) {
   .tl > .crumbs-row { margin-bottom: 0; padding-bottom: 0; }
   .tl > .tl-back-nav {
@@ -247,13 +398,11 @@
   .tl > .tl-extra-controls { margin-block: 0; }
   .tl > .tl-extra-controls > summary { padding-block: var(--space-2); }
   .tl > .tl-steps { margin-top: var(--space-1); }
+  .tl > .build-applicability-panel { padding: 0; }
   .tl-ctl-civ .cp-trigger small { display: none; }
   .tl-branch { font-size: var(--fs-xs); }
   .tl-infeasible-warning { font-size: var(--fs-xs); padding: var(--space-2); }
 }
-
-/* 移动端抽屉内预设按钮满足 44px 触控盒 */
-.tl-sheet .tl-seg button { min-width: 44px; min-height: 44px; }
 
 /* 预置时间线回跳地图页纯物理模型轻链（issue 1989） */
 .tl-map-model-link {

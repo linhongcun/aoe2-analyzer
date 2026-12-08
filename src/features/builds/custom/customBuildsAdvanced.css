@@ -1,13 +1,20 @@
-/* 自定义开局规划器 3 期扩展样式（issue 1846）：市场策略、封建过渡、直帝、本地收藏与双方案对照。
+/* 自定义开局规划器扩展样式（issue 1846 / issue 2004）：市场 3 选、封建过渡、直帝、过渡收藏与对照。
  * 严格使用 tokens.css 语义令牌，零硬编码色值，字号 >= 12px，交互热区 >= 44px。 */
-.cbo-adv-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cbo-age-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* 高级设置子分组内嵌卡片去重复外框（保持 FeudalTransitionCard.tsx 零改动） */
+.cbo-adv-sec .cbo-card {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
 
 /* 封建军事过渡小卡 */
 .cbo-ft-grid {
   grid-template-columns: minmax(0, 1.4fr) auto auto;
   align-items: end;
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }
 .cbo-ft-field {
   display: grid;
@@ -15,7 +22,7 @@
   min-width: 0;
 }
 .cbo-ft-unit-row { min-width: 0; }
-.cbo-ft-unit-row select, .cbo-mkt-row select, .cbo-cmp-slot select {
+.cbo-ft-unit-row select, .cbo-cmp-slot select {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -36,48 +43,43 @@
 .cbo-ft-picker .uop-trigger { border-radius: var(--radius-md); background: var(--color-surface); }
 .cbo-ft-hint { grid-column: 1 / -1; margin: 0; }
 
-/* 市场策略小卡 */
-.cbo-mkt-grid { gap: var(--space-2); margin-top: var(--space-2); }
+/* 市场策略 3 选预设（桌面 3 列，<=720px 单列） */
+.cbo-mkt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
 .cbo-mkt-opt {
   min-height: 56px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-text);
   text-align: left;
   display: grid;
+  align-content: start;
   gap: 2px;
   cursor: pointer;
 }
 .cbo-mkt-opt strong { font-size: var(--fs-sm); }
 .cbo-mkt-opt span { font-size: var(--fs-xs); color: var(--color-muted); }
 .cbo-mkt-opt.is-on { border-color: var(--color-accent-border); background: var(--color-accent-soft); }
+.cbo-mkt-opt.is-on span { color: var(--color-text-2); }
 .cbo-mkt-opt:disabled { opacity: 0.58; cursor: not-allowed; }
 .cbo-mkt-status {
   align-items: flex-start;
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-link);
   border-radius: var(--radius-md);
   background: var(--color-link-soft);
   color: var(--color-text);
-  font-size: var(--fs-sm);
-}
-.cbo-mkt-status p {
-  margin: 2px 0 0;
   font-size: var(--fs-xs);
-  color: var(--color-text-2);
 }
-.cbo-mkt-sub { gap: var(--space-3); margin-top: var(--space-3); }
+.cbo-mkt-status .ic { width: 15px; height: 15px; color: var(--color-link); flex: none; margin-top: 2px; }
+.cbo-mkt-status p { margin: 0; line-height: 1.5; color: var(--color-text-2); }
+.cbo-mkt-sub { gap: var(--space-3); margin-top: var(--space-2); }
 .cbo-mkt-sub-pair { display: inline-flex; }
-.cbo-mkt-orders { margin-top: var(--space-3); }
-.cbo-mkt-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.75fr) minmax(0, 0.85fr) auto 44px;
-  padding: var(--space-2);
-  border: 1px solid var(--color-line);
-}
-.cbo-mkt-row.is-bad { border-color: var(--color-bad); background: var(--color-bad-soft); }
-.cbo-mkt-row select:focus-visible,
 .cbo-ft-unit-row select:focus-visible,
 .cbo-cmp-slot select:focus-visible,
 .cbo-save-row input:focus-visible,
@@ -86,9 +88,8 @@
   outline-offset: -2px;
   box-shadow: var(--focus-ring);
 }
-.cbo-mkt-foot { margin-top: var(--space-1); }
 
-/* 结果区 3 期扩展节点（直帝 / 封建过渡 / 市场流水） */
+/* 结果区扩展节点（直帝 / 封建过渡 / 市场流水） */
 .cbo-adv-nodes { margin-top: var(--space-3); }
 .cbo-adv-panel { padding: var(--space-3); }
 .cbo-adv-panel h4 { margin: 0; font-size: var(--fs-body); }
@@ -137,7 +138,7 @@
 .cbo-pill.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }
 .cbo-pill.is-link { background: var(--color-link-soft); color: var(--color-link); }
 
-/* 保存方案条与同名冲突 */
+/* 过渡期：mode=ab 保存方案条与同名冲突（留至 issue 2005 清理） */
 .cbo-save-bar { margin-top: var(--space-2); border: 1px solid var(--color-accent-border); }
 .cbo-save-row input, .cbo-rename-box input {
   flex: 1 1 220px;
@@ -184,7 +185,7 @@
 }
 .cbo-conflict-body p { margin: 0; font-size: var(--fs-sm); }
 
-/* Tab 3 收藏列表与双方案对照 */
+/* 过渡期：Tab 3 收藏列表与双方案对照 */
 .cbo-saved-panel, .cbo-cmp-panel { min-width: 0; }
 .cbo-saved-empty p { margin: 0; }
 .cbo-saved-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -250,7 +251,7 @@
 .cbo-cmp-diff.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }
 .cbo-cmp-diff.is-neutral { background: var(--color-control); color: var(--color-text-2); }
 
-/* 移动端对照小卡（桌面隐藏，<= 600px 显示） */
+/* 移动端对照小卡（桌面隐藏，<= 720px 显示） */
 .cbo-cmp-cards { display: none; gap: var(--space-3); }
 .cbo-cmp-card { min-width: 0; border: 1px solid var(--color-line); }
 .cbo-cmp-card-head h4 { margin: 0; font-size: var(--fs-sm); }
@@ -290,26 +291,13 @@
   .cbo-ladder, .cbo-saved-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .cbo-adv-presets, .cbo-ft-grid, .cbo-mkt-grid, .cbo-fi-dual, .cbo-saved-grid, .cbo-cmp-slots {
+  .cbo-ft-grid, .cbo-mkt-grid, .cbo-fi-dual, .cbo-saved-grid, .cbo-cmp-slots {
     grid-template-columns: minmax(0, 1fr);
   }
   .cbo-cmp-swap { margin-top: 0; }
-  .cbo-mkt-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cbo-mkt-row .cbo-mkt-timing { grid-column: 1 / -1; }
   .cbo-mkt-tx-main { flex-direction: column; align-items: flex-start; }
   .cbo-age-suffix, .cbo-cmp-table-wrap { display: none; }
   .cbo-ladder { grid-template-columns: minmax(0, 1fr); }
   .cbo-cmp-cards { display: grid; }
   .cbo-saved-panel, .cbo-cmp-panel { padding: var(--space-3); }
-  .cbo-mobile-actions {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: var(--space-1);
-  }
-  .cbo-result > .cbo-mobile-actions button { flex: 1 1 auto; width: auto; }
-  .cbo-mobile-actions button {
-    padding-inline: var(--space-1);
-    font-size: var(--fs-xs);
-    white-space: nowrap;
-  }
 }

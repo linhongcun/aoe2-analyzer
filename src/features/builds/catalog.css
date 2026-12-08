@@ -1,24 +1,11 @@
-/* 开局目录：先选文明，再选开局 */
+/* 开局目录：顶部环境条 + 三模式栏 + 经典开局卡片列表（issue 2004）
+ * 保留 .bo-step-no / .sbx-env-fold* / .bo-civ-row / .bo-civ-picker 供 mode=ab 过渡折叠条至 issue 2005。 */
 .bo-catalog-head { margin-bottom: var(--space-3); }
 .bo-catalog-title.page-heading { margin: 0; }
 .bo-catalog-lede {
   margin: var(--space-1) 0 0;
-  color: var(--c-muted);
+  color: var(--color-muted);
   font-size: var(--fs-sm);
-}
-.bo-step {
-  margin-top: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-lg);
-  background: var(--c-panel);
-}
-.bo-step-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: var(--space-2);
 }
 .bo-step-no {
   display: inline-flex;
@@ -26,26 +13,13 @@
   justify-content: center;
   width: 30px;
   height: 22px;
-  border-radius: 999px;
-  background: var(--c-tag);
-  color: var(--c-muted);
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-muted);
   font-size: var(--fs-xs);
   font-weight: 700;
 }
 .bo-step-no.is-active { background: var(--color-accent); color: var(--color-on-accent); }
-.bo-step-head h2 {
-  margin: 0;
-  font-size: var(--fs-h3);
-  line-height: 1.3;
-}
-.bo-step-side, .bo-step-pill { color: var(--c-muted); font-size: var(--fs-xs); }
-.bo-step-pill {
-  margin-left: auto;
-  padding: 3px 8px;
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
-  background: var(--c-control);
-}
 .bo-civ-row {
   display: grid;
   grid-template-columns: minmax(240px, 340px) auto;
@@ -57,33 +31,8 @@
   min-height: 44px;
   justify-content: flex-start;
   border-radius: var(--radius-md);
-  background: var(--c-control);
+  background: var(--color-control);
 }
-.bo-civ-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.bo-civ-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-md);
-  background: var(--c-control);
-  color: var(--c-text);
-  font: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.bo-civ-action:hover { border-color: var(--color-accent); color: var(--color-link); }
-.bo-civ-action.is-ghost { color: var(--c-muted); }
-.bo-civ-action .ic { width: 15px; height: 15px; }
 .bo-overview {
   display: flex;
   gap: 7px;
@@ -91,12 +40,13 @@
   margin: var(--space-2) 0 0;
   padding: 8px 10px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--c-border);
-  background: var(--c-control);
-  color: var(--c-muted);
+  border: 1px solid var(--color-border);
+  background: var(--color-control);
+  color: var(--color-muted);
   font-size: var(--fs-xs);
   line-height: 1.45;
 }
+.bo-overview.sbx-env-meta { margin: 0; }
 .bo-overview .ic {
   width: 15px;
   height: 15px;
@@ -118,7 +68,6 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: var(--space-3);
   padding: 10px 12px;
   border: 1px solid var(--color-bad);
   border-radius: var(--radius-md);
@@ -132,7 +81,7 @@
   padding: 8px 14px;
   border: 1px solid var(--color-bad);
   border-radius: var(--radius-md);
-  background: var(--c-panel);
+  background: var(--color-surface);
   color: var(--color-bad);
 }
 .bo-catalog-loading { margin: var(--space-2) 0 0; }
@@ -141,15 +90,16 @@
   align-items: center;
   gap: 8px;
   margin: var(--space-3) 0 8px;
-  color: var(--c-muted);
+  color: var(--color-muted);
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+.bo-group-head:first-child { margin-top: 0; }
 .bo-group-head::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--c-border);
+  border-top: 1px solid var(--color-border);
 }
 .bo-catalog-list {
   list-style: none;
@@ -166,7 +116,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: var(--space-3);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   scroll-margin-top: 76px;
@@ -178,14 +128,14 @@
   font-size: var(--fs-h3);
   line-height: 1.3;
 }
-.bo-catalog-name a { color: var(--c-text); text-decoration: none; }
+.bo-catalog-name a { color: var(--color-text); text-decoration: none; }
 .bo-catalog-name a:hover { color: var(--color-link); text-decoration: underline; }
 .bo-catalog-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 4px 0 0;
-  color: var(--c-muted);
+  color: var(--color-muted);
   font-size: var(--fs-xs);
 }
 .bo-catalog-dot { color: var(--color-muted); }
@@ -197,7 +147,7 @@
   width: fit-content;
   margin: 8px 0 0;
   padding: 3px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
   line-height: 1.35;
 }
@@ -223,15 +173,15 @@
   height: 15px;
   flex: 0 0 auto;
 }
-.bo-timebox.is-pending { color: var(--c-muted); background: var(--c-tag); }
+.bo-timebox.is-pending { color: var(--color-muted); background: var(--color-tag); }
 .bo-basis {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: inherit;
 }
 .bo-catalog-summary {
   margin: 8px 0 0;
-  color: var(--c-muted);
+  color: var(--color-muted);
   font-size: var(--fs-sm);
   line-height: 1.55;
 }
@@ -241,39 +191,13 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-.bo-catalog-ab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-link);
-  border-radius: var(--radius-md);
-  background: var(--color-link-soft);
-  color: var(--color-link);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.bo-catalog-ab .ic {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-.bo-catalog-ab.is-secondary {
-  border-color: var(--c-border);
-  background: var(--c-control);
-  color: var(--c-text);
-}
 .bo-catalog-go {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
   min-width: 118px;
-  padding: 8px 13px;
+  padding: 8px 14px;
   border-radius: var(--radius-md);
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -283,9 +207,9 @@
   white-space: nowrap;
 }
 .bo-catalog-go.is-secondary {
-  border: 1px solid var(--c-border);
-  background: var(--c-control);
-  color: var(--c-text);
+  border: 1px solid var(--color-border);
+  background: var(--color-control);
+  color: var(--color-text);
 }
 .bo-catalog-go:hover { filter: brightness(1.04); }
 .bo-infeasible { margin-top: var(--space-3); }
@@ -296,11 +220,11 @@
   align-items: center;
   gap: 8px;
   padding: 9px 10px;
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-bad);
   border-radius: var(--radius-md);
-  background: var(--c-control);
-  color: var(--c-text);
+  background: var(--color-control);
+  color: var(--color-text);
   font: inherit;
   cursor: pointer;
   text-align: left;
@@ -312,7 +236,7 @@
   flex: 0 0 auto;
 }
 .bo-infeasible-title { font-weight: 700; }
-.bo-infeasible-sub { color: var(--c-muted); font-size: var(--fs-xs); }
+.bo-infeasible-sub { color: var(--color-muted); font-size: var(--fs-xs); }
 .bo-infeasible-action {
   margin-left: auto;
   display: inline-flex;
@@ -325,43 +249,17 @@
 .bo-infeasible-action .ic { color: inherit; }
 .bo-infeasible-list { margin-top: 8px; }
 .bo-feedback-empty { margin: var(--space-3) 0 0; }
-@media (max-width: 900px) {
-  .bo-catalog-list, .bo-civ-row { grid-template-columns: 1fr; }
-  .bo-civ-actions { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-  .bo-civ-action {
-    width: 100%;
-    padding-inline: 6px;
-    white-space: nowrap;
-    text-align: center;
-  }
-}
-@media (max-width: 720px) {
-  .bo-step { padding: var(--space-2); border-radius: var(--radius-md); }
-  .bo-step-head { align-items: flex-start; }
-  .bo-step-pill {
-    margin-left: 0;
-    width: 100%;
-    text-align: center;
-  }
-  .bo-civ-picker .cp-trigger small { display: none; }
-  .bo-catalog-item { padding: var(--space-2); }
-  .bo-catalog-go, .bo-catalog-ab {
-    width: 100%;
-    white-space: normal;
-    text-align: center;
-  }
-  .bo-infeasible-toggle { flex-wrap: wrap; }
-  .bo-infeasible-action { width: 100%; justify-content: flex-end; }
-}
+
+/* 三模式切换栏（issue 2004 / issue 2005 冻结契约） */
 .bo-mode-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: var(--space-2) 0 var(--space-3);
+  gap: var(--space-1);
+  margin: 0;
   padding: 3px;
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--c-control);
+  background: var(--color-control);
   scroll-margin-top: calc(var(--nav-h) + var(--space-3));
 }
 .bo-mode-tab {
@@ -375,14 +273,15 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--c-text);
+  color: var(--color-text-2);
   font: inherit;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
+.bo-mode-tab:hover { background: var(--color-surface); color: var(--color-text); }
 .bo-mode-icon { display: inline-flex; align-items: center; }
-.bo-mode-tab.is-active { background: var(--color-accent); color: var(--color-on-accent); }
+.bo-mode-tab.is-active { background: var(--color-selected); color: var(--color-on-selected); }
 .bo-mode-tab:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
@@ -391,32 +290,20 @@
 .bo-mode-count { opacity: 0.86; font-size: var(--fs-xs); }
 .bo-civ-summary {
   margin-top: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: 6px 10px;
   border-left: 3px solid var(--color-accent);
   border-radius: var(--radius-md);
-  background: var(--c-control);
-  color: var(--c-text);
-  font-size: var(--fs-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
 }
+.bo-civ-summary.sbx-env-meta { margin-top: 0; }
 .bo-civ-summary p { margin: 0; }
 .bo-civ-summary p + p { margin-top: 2px; }
-@media (max-width: 720px) {
-  .bo-mode-bar {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .bo-mode-icon, .bo-mode-long { display: none; }
-  .bo-mode-tab {
-    padding-inline: 6px;
-    gap: 4px;
-    font-size: var(--fs-sm);
-  }
-}
 
-/* issue 1953：mode=ab 步骤 01 折叠条与底部科学推演口径披露卡 */
+/* issue 1953 过渡：mode=ab 默认环境折叠条（留至 issue 2005 清理） */
 .sbx-env-fold {
-  margin-bottom: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -439,31 +326,30 @@
 .sbx-env-fold-side { display: inline-flex; flex: none; }
 .sbx-env-fold-panel { padding: 0 12px 12px; border-top: 1px solid var(--color-line); }
 .sbx-env-fold-panel > .note { margin: var(--space-2) 0 0; }
+
+@media (max-width: 900px) {
+  .bo-catalog-list, .bo-civ-row { grid-template-columns: 1fr; }
+}
 @media (max-width: 720px) {
   .bo-catalog-head { margin-bottom: var(--space-2); }
-  .bo-step { margin-top: var(--space-2); padding: 10px 12px; }
+  .bo-civ-picker .cp-trigger small { display: none; }
+  .bo-catalog-item { padding: var(--space-2); }
+  .bo-catalog-go {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+  .bo-infeasible-toggle { flex-wrap: wrap; }
+  .bo-infeasible-action { width: 100%; justify-content: flex-end; }
+  .bo-mode-bar { gap: 4px; }
+  .bo-mode-icon { display: none; }
+  .bo-mode-tab {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: var(--fs-sm);
+  }
   .sbx-env-fold-hint { display: none; }
 }
-.sbx-science-footer {
-  display: grid;
-  gap: 6px;
-  margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  line-height: 1.6;
-}
-.sbx-science-head { gap: 6px; color: var(--color-text); }
-.sbx-science-head .ic {
-  width: 16px;
-  height: 16px;
-  color: var(--color-accent);
-  flex: none;
-}
-.sbx-science-footer h2 {
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-}
-.sbx-science-footer p { margin: 0; }
 @media (max-width: 380px) {
   .bo-mode-tab { padding-inline: 4px; font-size: var(--fs-xs); }
 }

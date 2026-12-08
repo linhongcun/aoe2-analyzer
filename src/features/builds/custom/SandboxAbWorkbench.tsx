@@ -58,7 +58,7 @@ export function SandboxAbWorkbench({
   snapshotLookup?: SandboxSnapshotLookup;
   currentDraft: CustomBuildDraft;
   hasCurrentResult: boolean;
-  onSavedCountChange: (n: number) => void;
+  onSavedCountChange?: (n: number) => void;
   onLoadSaved: (item: SavedCustomBuild) => void;
   onDeepEditDraft: (draft: CustomBuildDraft) => void;
 }) {
@@ -222,7 +222,7 @@ export function SandboxAbWorkbench({
 
   const syncAfterWrite = (items: SavedCustomBuild[], memoryFallback: boolean, message: string) => {
     setStoreState((old) => ({ items, corruptedCount: old.corruptedCount, memoryFallback }));
-    onSavedCountChange(items.length);
+    onSavedCountChange?.(items.length);
     setStatusMsg(message);
   };
 
@@ -304,7 +304,7 @@ export function SandboxAbWorkbench({
               onClose={() => setSaveBOpen(false)}
               onSaved={(item, meta) => {
                 setStoreState(savedBuildsStore.read());
-                onSavedCountChange(meta.total);
+                onSavedCountChange?.(meta.total);
                 setStatusMsg(meta.memoryFallback ? `已将「${item.name}」暂存至当前会话内存（本地存储受限，刷新后将丢失）。` : `已保存对照组 B「${item.name}」至本地收藏（共 ${meta.total} 套）。`);
               }}
             />

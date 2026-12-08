@@ -247,5 +247,3 @@ export function createSavedBuildsStore(storage?: () => Storage | null) {
 
 const defaultStore = createSavedBuildsStore();
 export const savedBuildsStore = defaultStore;
-/** 零 CORE 轻量计数，供 BuildOrderList.tsx 冷载渲染「收藏对照 {N}」。 */
-export const countSavedBuilds = () => defaultStore.count();

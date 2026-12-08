@@ -9,7 +9,7 @@ import type { classifyCatalogForCiv, ListMeta } from './listMeta';
 
 export type BuildCatalogGroups = ReturnType<typeof classifyCatalogForCiv>;
 
-export function CountText({ n, suffix }: { n: number; suffix: string }) {
+function CountText({ n, suffix }: { n: number; suffix: string }) {
   return (
     <span className="num nw">
       {n} {suffix}
@@ -32,26 +32,19 @@ export function BuildCatalogOverview({
   groups: BuildCatalogGroups | null;
   simSupported: boolean;
 }) {
+  if (!activeCiv) return null;
   if (isPlannerWorkspace) {
     return (
-      <div className="bo-civ-summary">
+      <div className="bo-civ-summary sbx-env-meta">
         {customCivSummary(activeCiv).map((line) => (
           <p key={line}>{line}</p>
         ))}
       </div>
     );
   }
-  if (!activeCiv) {
-    return (
-      <p className="bo-overview is-info">
-        <Icon name="info" />
-        <span>选定文明后，下方自动按该文明重算到达时间、置顶适配战术，并收起缺少核心兵种的开局。</span>
-      </p>
-    );
-  }
   if (loadingSelected) {
     return (
-      <p className="bo-overview is-info" role="status">
+      <p className="bo-overview sbx-env-meta is-info" role="status">
         <Icon name="info" />
         <span>正在按{activeCiv.zh}整理开局与到达时间…</span>
       </p>
@@ -60,7 +53,7 @@ export function BuildCatalogOverview({
   if (listMetaError || !groups) return null;
   if (!simSupported) {
     return (
-      <p className="bo-overview is-warn">
+      <p className="bo-overview sbx-env-meta is-warn">
         <Icon name="triangle-alert" />
         <span>{activeCiv.zh}经济加成暂未计入模拟，到达时间暂按通用估算</span>
       </p>
@@ -69,7 +62,7 @@ export function BuildCatalogOverview({
   const recCount = groups.recommended.length;
   const recLabel = groups.recommendKind === 'listed' ? '资料标注适用' : '常见开局参考';
   return (
-    <p className="bo-overview is-good">
+    <p className="bo-overview sbx-env-meta is-good">
       <Icon name="check" />
       <span>
         <CountText n={groups.feasible.length} suffix="套可用" />
@@ -100,7 +93,6 @@ export function BuildTemplatesPanel({
   showInfeasible,
   onToggleInfeasible,
   orderPath,
-  abPath,
 }: {
   orders: readonly BuildOrder[];
   activeCiv: Civ | undefined;
@@ -112,7 +104,6 @@ export function BuildTemplatesPanel({
   showInfeasible: boolean;
   onToggleInfeasible: () => void;
   orderPath: (id: string) => string;
-  abPath: (id: string) => string;
 }) {
   const cardFor = (
     order: BuildOrder,
@@ -131,7 +122,6 @@ export function BuildTemplatesPanel({
         key={order.id}
         order={order}
         to={orderPath(order.id)}
-        abPath={abPath(order.id)}
         meta={meta}
         timePending={!meta?.time && !waterConflict}
         feasible={feasible}

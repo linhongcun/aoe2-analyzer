@@ -4,7 +4,14 @@ test('沙盘目录两步式：通用 8 套、选法兰克置顶重算、阿兹�
   await openHash('/sandbox', { ready: '[data-t="build-order"]', viewport: { width: 1280, height: 900 } });
   await expect(page.getByRole('heading', { name: '沙盘', exact: true })).toBeVisible();
   await expect(page.locator('[data-t="build-order"]')).toHaveCount(8);
-  await expect(page.getByText('通用预览 · 8 套')).toBeVisible();
+  await expect(page.getByTestId('build-map-env-bar')).toBeVisible();
+  await expect(page.locator('[data-t="bo-launch-ab"]')).toHaveCount(0);
+  const footer = page.getByTestId('sandbox-science-footer');
+  await expect(footer).not.toHaveAttribute('open', '');
+  await footer.locator('summary').click();
+  await expect(footer).toHaveAttribute('open', '');
+  await expect(footer).toContainText('计算依据：');
+  await expect(footer).toContainText('未包含内容：');
 
   await pickCiv(page, '#bociv', 'Franks');
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Franks');
@@ -64,6 +71,7 @@ test('时间线核心交互：8 套模板可开、估算弹窗、异常态（卡
   await stepRows.nth(2).getByRole('button').click();
   await expect(detail).toHaveCount(0);
 
+  await page.getByTestId('tl-desk-settings-btn').click();
   const summary = page.getByRole('region', { name: /摘要/ });
   const feudalSec: number[] = [];
   for (const [name, d] of [
@@ -94,6 +102,9 @@ test('时间线核心交互：8 套模板可开、估算弹窗、异常态（卡
   await expect.poll(() => hashParams(page.url()).has('view')).toBe(false);
   await expect(page.locator('[data-anomaly~="idle_tc"]').first()).toBeAttached();
   const sources = page.getByRole('region', { name: '开局来源与估算限制', exact: true });
+  const sourcesFold = page.getByTestId('tl-sources-fold');
+  await expect(sourcesFold).not.toHaveAttribute('open', '');
+  await sourcesFold.locator('summary').click();
   await expect(sources).toContainText('MIT');
   await expect(sources).toContainText('Microsoft');
 });
@@ -108,7 +119,7 @@ test('时间线跨文明分支警示、单实例 tlciv、无骑士深链恢复�
   await expectNoWrappedNums(page, '#builds');
 
   await page.getByRole('link', { name: '查看阿兹特克可用开局' }).click();
-  await expect(page.locator('#bo-step2-title')).toBeVisible();
+  await expect(page.getByTestId('build-map-env-bar')).toBeVisible();
   await expect.poll(() => [hashParams(page.url()).get('civ'), hashParams(page.url()).get('bo')]).toEqual(['Aztecs', null]);
 
   // 清除文明恢复通用计算
@@ -116,6 +127,28 @@ test('时间线跨文明分支警示、单实例 tlciv、无骑士深链恢复�
   await pickCiv(page, '#tlciv', '');
   await expect.poll(() => hashParams(page.url()).get('civ')).toBeNull();
   await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按通用计');
+
+  // 手机 390px 底抽屉 .tl-sheet-foot 固定贴底不裁切；纯非法 ev= 静默清理后提示条持久可见且两端恢复默认均清锁（P1-1）
+  await openHash('/sandbox?bo=scouts-18&ev=rs:600:w:2:30', { ready: '[data-t="timeline"]', viewport: { width: 1280, height: 900 } });
+  await expect.poll(() => hashParams(page.url()).get('ev')).toBeNull();
+  await expect(page.getByTestId('timeline-harass-notice')).toBeVisible();
+  await page.waitForTimeout(150);
+  await expect(page.getByTestId('timeline-harass-notice')).toContainText('旧链接中的自定义骚扰参数已下线');
+  await page.getByTestId('tl-desk-settings-btn').click();
+  await page.locator('#tl-desk-settings-card').getByRole('button', { name: '恢复默认' }).click();
+  await expect(page.getByTestId('timeline-harass-notice')).toHaveCount(0);
+
+  await openHash('/sandbox?bo=scouts-18&ev=gr:720:c:3', { ready: '[data-t="timeline"]', viewport: { width: 390, height: 844 } });
+  await expect.poll(() => hashParams(page.url()).get('ev')).toBeNull();
+  await expect(page.getByTestId('timeline-harass-notice')).toBeVisible();
+  await page.locator('.tl-setbtn').click();
+  const sheetFoot = page.locator('.tl-sheet-foot');
+  await expect(sheetFoot).toBeVisible();
+  const footBox = (await sheetFoot.boundingBox())!;
+  expect(footBox.y + footBox.height).toBeLessThanOrEqual(844 + 0.5);
+  expect(footBox.y).toBeGreaterThanOrEqual(0);
+  await sheetFoot.getByRole('button', { name: '恢复默认' }).click();
+  await expect(page.getByTestId('timeline-harass-notice')).toHaveCount(0);
 });
 
 test('15 文明特殊开局机制回归（#197 归并巡检：精确断言 civ-note 专属机制且零 civ-warn）', async ({ page, openHash }) => {

@@ -94,7 +94,7 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     });
 
     const plannerCtx = { core, trees, eco: ECO as unknown as EcoData };
-    const preset = CUSTOM_BUILD_PRESETS[0]!;
+    const preset = CUSTOM_BUILD_PRESETS.find((p) => p.id === 'bengalis-ratha')!;
     const sheepDraft = resolvePresetDraft({ core, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical', herd: 'sheep' });
     const cowDraft = resolvePresetDraft({ core, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical', herd: 'cow' });
     const plannedCow = planDraft(plannerCtx, cowDraft);

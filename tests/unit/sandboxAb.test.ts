@@ -108,7 +108,7 @@ describe('sandboxAb: preset conversion, zero-drift template snapshots, diff & UR
   });
 
   it('diffSandboxInputs isolates civ cascades, Huns/Arena/Armenians, and keepOnlyLastChangedVar / reset / promote', () => {
-    const bengalisRatha = resolvePresetDraft(CTX, CUSTOM_BUILD_PRESETS[0]!, 'Bengalis');
+    const bengalisRatha = resolvePresetDraft(CTX, CUSTOM_BUILD_PRESETS.find((p) => p.id === 'bengalis-ratha')!, 'Bengalis');
     const sideA: SandboxSideConfig = { kind: 'custom', draft: cloneCustomBuildDraft(bengalisRatha) };
     expect(diffSandboxInputs(CTX, sideA, cloneSandboxSide(sideA)).status).toBe('identical');
 
