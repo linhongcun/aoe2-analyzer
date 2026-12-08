@@ -34,7 +34,8 @@ import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '.
 import { decodeSiegeWithTrim } from '../../src/domain/siege';
 import type { EcoData } from '../../src/domain/buildSim';
 import type { Trees } from '../../src/domain/types';
-import { compareBuilds, formatCountDiff, formatIdleDiff, formatTimeDiff, resolveCompareSlot } from '../../src/features/builds/custom/buildCompare';
+import { compareCompactBuilds, formatCountDiff, formatIdleDiff, formatTimeDiff } from '../../src/features/builds/custom/buildCompare';
+import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
 import { CUSTOM_BUILD_PRESETS, resolvePresetDraft, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
 import {
   cloneCustomBuildDraft,
@@ -43,8 +44,7 @@ import {
   encodeCustomBuildQuery,
 } from '../../src/features/builds/custom/customBuildCodec';
 import { decodeCustomBuildHerd, encodeCustomBuildHerd, resolveTopBarHerd, supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
-import { draftFromSavedBuild, goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
-import { createSavedBuildsStore } from '../../src/features/builds/custom/savedBuildsStore';
+import { goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
 import { computeOpenTopologyLayout } from '../../src/features/maps/mapOpenTopologyLayout';
 import { detectLabelOverlaps } from '../../src/features/maps/mapTopologyLayout';
@@ -102,31 +102,18 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     const goal = goalFromDraft(cowDraft);
     expect(goal).toBeDefined();
 
-    // Saved builds & buildCompare diffs
-    const store = createSavedBuildsStore(() => null);
-    expect(store.read().items).toEqual([]);
-    const saved = {
-      id: 's1',
-      name: 'x',
-      goal,
-      simParams: {},
-      mapEnv: { mapId: 'arena', tier: 'typical' as const, herd: 'cow' as const },
-      savedAt: 1,
-      updatedAt: 1,
-      savedModelVersion: '1',
-      savedDataPatch: '1',
-    };
-    expect(draftFromSavedBuild(saved).herd).toBe('cow');
-    const slotA = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'current' }, currentResult: planDraft(plannerCtx, sheepDraft), savedItems: [] })!;
-    const slotB = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'current' }, currentResult: plannedCow, savedItems: [] })!;
-    const cmp = compareBuilds(slotA, slotB);
+    // 8 羊 vs 7 牛精简方案对照与差值格式化函数
+    const slotA = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: sheepDraft } })!;
+    const slotB = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: cowDraft } })!;
+    const cmp = compareCompactBuilds({ slotA, slotB, snapA: null, snapB: null, core, syncClockSec: null });
     expect([
       formatCountDiff(1, 2, '个').text.length > 0,
       formatIdleDiff(2, 1).text.length > 0,
       formatTimeDiff(3, 5).text.length > 0,
-      cmp.groups.length > 0,
+      cmp.rows.length >= 6 && cmp.rows.length <= 8,
     ]).toEqual([true, true, true, true]);
-    expect(cmp.conditionDiffs.some((d) => d.includes('羊') && d.includes('牛'))).toBe(true);
+    expect(slotA.mineReport).not.toBeNull();
+    expect(slotB.mineReport).not.toBeNull();
   });
 });
 

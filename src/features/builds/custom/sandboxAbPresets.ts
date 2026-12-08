@@ -1,232 +1,79 @@
 /**
- * 沙盘预置经典场景双轨转换与计算口径辅助（issue 1953 · Rule 4 冻结契约）。
+ * 沙盘方案对比计算口径、快照解析与短标签消歧辅助（issue 1953 / issue 2005）。
  * 零 React 依赖，可独立单测；仅位于懒加载自定义分包内。
  */
+import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
-import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
-import { cloneHarassmentEvents } from '../../../domain/buildHarassment';
-import { detectWaterDependencies } from '../../../domain/buildMapEnv';
-import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
-import { countDraftOverrides, resolveCompareSlot, snapshotFromTemplate, type CompareSlotSnapshot } from './buildCompareSlots';
-import {
-  cloneCustomBuildDraft,
-  DEFAULT_CUSTOM_BUILD_DRAFT,
-  type CustomBuildDraft,
-  type CustomTargetAge,
-  type MilestoneGoalRow,
-  type ProductionGoalRow,
-} from './customBuildCodec';
-import { supportsMapHerdChoice } from './customBuildHerdCodec';
-import { reconcileDraftForCivAge, type CustomPlannerDataContext } from './customBuildCatalog';
+import { cloneHarassmentEvents, encodeHarassmentParam } from '../../../domain/buildHarassment';
+import { BUILD_MAP_TIER_LABELS, getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
+import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { summarizeActiveHarassmentPills } from '../harassmentPresets';
+import { resolveCompareSlot, snapshotFromTemplate, type CompareSlotSnapshot } from './buildCompareSlots';
+import { cloneCustomBuildDraft } from './customBuildCodec';
+import type { CustomPlannerDataContext } from './customBuildCatalog';
 import type { PlannerContext } from './plannerAdapter';
-import type { SandboxCalcBasis, SandboxPresetConversionResult, SandboxSideConfig } from './sandboxAbTypes';
+import type { SandboxCalcBasis, SandboxSideConfig } from './sandboxAbTypes';
 
-export interface ClassicPresetEnvInput {
-  readonly civ: string;
-  readonly mapId: string | null;
-  readonly tier: DistanceTier;
-  readonly herd?: MapHerdPresetId;
-  readonly dist: number;
-  readonly house: boolean;
-  readonly harassmentEvents?: readonly HarassmentEvent[];
-}
-
-interface PresetConversionSpec {
-  readonly targetAge: CustomTargetAge;
-  readonly buildings: readonly MilestoneGoalRow[];
-  readonly tcVillagers: number;
-  readonly militaryProduction: readonly ProductionGoalRow[];
-  readonly feudalTransition: CustomBuildDraft['feudalTransition'];
-  readonly ecoTechs: readonly number[];
-  readonly loom: CustomBuildDraft['loom'];
-  readonly deer: 0 | 1 | 2 | 3;
-  readonly caveats: readonly string[];
-}
-
-const PRESET_CONVERSION_SPECS: Readonly<Record<string, PresetConversionSpec>> = {
-  'archers-19': {
-    targetAge: 2,
-    buildings: [{ buildingId: 87, count: 1 }],
-    tcVillagers: 1,
-    militaryProduction: [{ unitId: 4, buildingId: 87, count: 1 }],
-    feudalTransition: null,
-    ecoTechs: [202],
-    loom: 'dark',
-    deer: 0,
-    caveats: ['经典步骤含铁匠铺、箭羽（199）与零星长矛兵补位；自由推演不含铁匠铺与箭羽（199），按封建单靶场持续出弓手目标重算分民。'],
-  },
-  'drush-fc': {
-    targetAge: 3,
-    buildings: [
-      { buildingId: 87, count: 1 },
-      { buildingId: 103, count: 1 },
-    ],
-    tcVillagers: 1,
-    militaryProduction: [{ unitId: 4, buildingId: 87, count: 1 }],
-    feudalTransition: { unitId: 74, buildingId: 12, buildingCount: 1, count: 3 },
-    ecoTechs: [14, 202],
-    loom: 'dark',
-    deer: 0,
-    caveats: ['经典步骤为黑暗时代出 3 民兵骚扰并配箭羽（199）；自由推演以「封建 3 民兵军事过渡」近似黑暗压制、不含箭羽，按城堡单靶场目标重算。'],
-  },
-  'fast-castle-boom': {
-    targetAge: 3,
-    buildings: [{ buildingId: 109, count: 2 }],
-    tcVillagers: 3,
-    militaryProduction: [],
-    feudalTransition: null,
-    ecoTechs: [14, 202, 203],
-    loom: 'none',
-    deer: 0,
-    caveats: ['经典步骤按 23+2 固定配村顺序运行；自由推演以城堡 3 TC 持续产农与经济科技为目标由求解器重算最短达城路径。'],
-  },
-  'fast-castle-knights': {
-    targetAge: 3,
-    buildings: [{ buildingId: 101, count: 2 }],
-    tcVillagers: 1,
-    militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
-    feudalTransition: null,
-    ecoTechs: [14, 202],
-    loom: 'none',
-    deer: 0,
-    caveats: ['经典步骤沿用 23+2 暴经济前半段到城转双厩；自由推演直接以城堡双马厩持续出骑士与 1 TC 产农为目标重算路径。'],
-  },
-  'feudal-drush-18': {
-    targetAge: 2,
-    buildings: [{ buildingId: 12, count: 1 }],
-    tcVillagers: 1,
-    militaryProduction: [{ unitId: 74, buildingId: 12, count: 1 }],
-    feudalTransition: null,
-    ecoTechs: [202],
-    loom: 'dark',
-    deer: 0,
-    caveats: ['经典步骤为 18 人口前置兵营出 2 民兵压制；自由推演按封建单兵营持续出民兵目标重新求解。'],
-  },
-  'maa-archers-18': {
-    targetAge: 2,
-    buildings: [
-      { buildingId: 12, count: 1 },
-      { buildingId: 87, count: 1 },
-      { buildingId: 103, count: 1 },
-    ],
-    tcVillagers: 1,
-    militaryProduction: [{ unitId: 4, buildingId: 87, count: 1 }],
-    feudalTransition: null,
-    ecoTechs: [202],
-    loom: 'dark',
-    deer: 2,
-    caveats: ['经典步骤含 3 民兵升级武士（Man-at-Arms）与箭羽（199）；自由推演不含武士升级与箭羽军事科技，按封建推 2 鹿单靶场出弓手目标重算。'],
-  },
-  'scouts-18': {
-    targetAge: 2,
-    buildings: [{ buildingId: 101, count: 1 }],
-    tcVillagers: 1,
-    militaryProduction: [{ unitId: 448, buildingId: 101, count: 1 }],
-    feudalTransition: null,
-    ecoTechs: [14, 202],
-    loom: 'dark',
-    deer: 0,
-    caveats: ['经典步骤含零星长矛兵补位；自由推演按封建单马厩持续出斥候骑兵目标重新求解分民。'],
-  },
+const UNIT_SHORT_ALIAS: Readonly<Record<string, string>> = {
+  斥候骑兵: '斥候',
+  弓箭手: '弓手',
+  精锐战车: '战车',
 };
 
-export const WATER_PRESET_CONVERSION_MESSAGE =
-  '当前自由推演求解器仅支持陆图经济，不含船坞与渔船食物求解；本场景继续以「经典步骤实算」支持文明、走距与自动造房对照。';
+const civShortOf = (civ: string): string => (civ === 'Generic' ? '通用' : (civByEn(civ)?.zh ?? civ));
 
-export function isClassicPresetConvertible(boId: string): boolean {
-  const order = buildOrders.find((b) => b.id === boId);
-  if (!order) return false;
-  if (detectWaterDependencies(order).dependent) return false;
-  return Object.hasOwn(PRESET_CONVERSION_SPECS, boId);
+const mapShortOf = (mapId: string | null): string => {
+  if (mapId === null) return '通用';
+  if (mapId === 'arena') return '竞技场';
+  if (mapId === 'arabia') return '阿拉伯';
+  return getSandboxMapPhysicalModel(mapId)?.name ?? mapId;
+};
+
+function unitShortOf(ctx: CustomPlannerDataContext, unitId: number): string {
+  const zh = ctx.core.unitById[unitId]?.zh;
+  if (!zh) return '兵';
+  return UNIT_SHORT_ALIAS[zh] ?? zh;
 }
 
-export function classicPresetToCustomDraft(ctx: CustomPlannerDataContext, boId: string, env: ClassicPresetEnvInput): SandboxPresetConversionResult {
-  const order = buildOrders.find((b) => b.id === boId);
-  if (!order) {
-    return {
-      ok: false,
-      boId,
-      reason: 'unknown_bo',
-      messageZh: `未找到编号为「${boId}」的预置经典场景，无法转为自由推演基线。`,
-    };
+function baseShortLabel(ctx: CustomPlannerDataContext, side: SandboxSideConfig): string {
+  if (side.kind === 'preset') {
+    const boName = buildOrders.find((b) => b.id === side.boId)?.name.zh ?? side.boId;
+    return `${civShortOf(side.civ)} · ${boName}`;
   }
-  if (detectWaterDependencies(order).dependent) {
-    return {
-      ok: false,
-      boId,
-      reason: 'water_dependent',
-      messageZh: WATER_PRESET_CONVERSION_MESSAGE,
-    };
+  const civShort = civShortOf(side.draft.civ);
+  const totalTc = 1 + (side.draft.buildings.find((b) => b.buildingId === 109)?.count ?? 0);
+  const m0 = side.draft.militaryProduction[0];
+  if (m0) {
+    const suffix = side.draft.militaryProduction.length > 1 ? '等' : '';
+    return `${civShort} · ${totalTc}TC ${m0.count}${unitShortOf(ctx, m0.unitId)}${suffix}`;
   }
-  const spec = PRESET_CONVERSION_SPECS[boId];
-  if (!spec) {
-    return {
-      ok: false,
-      boId,
-      reason: 'unknown_bo',
-      messageZh: `预置场景「${order.name.zh}」暂未定义自由推演目标映射。`,
-    };
-  }
-
-  const mapId = env.mapId ?? null;
-  const tier: DistanceTier = mapId ? env.tier : 'typical';
-  const herd: MapHerdPresetId = mapId && supportsMapHerdChoice(mapId) && env.herd === 'cow' ? 'cow' : 'sheep';
-  const raw: CustomBuildDraft = {
-    ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT),
-    civ: env.civ || 'Generic',
-    mapId,
-    tier,
-    herd,
-    targetAge: spec.targetAge,
-    buildings: spec.buildings.map((x) => ({ ...x })),
-    ecoTechs: [...spec.ecoTechs],
-    loom: spec.loom,
-    tcVillagers: spec.tcVillagers,
-    militaryProduction: spec.militaryProduction.map((x) => ({ ...x })),
-    maintenance: true,
-    deer: spec.deer,
-    dist: Math.max(1, Math.min(10, Math.round(env.dist || 4))),
-    house: env.house,
-    step: null,
-    overrides: {},
-    market: { strategy: 'none' },
-    feudalTransition: spec.feudalTransition ? { ...spec.feudalTransition } : null,
-    harassmentEvents: cloneHarassmentEvents(env.harassmentEvents),
-  };
-  const reconciled = reconcileDraftForCivAge(ctx, raw);
-  return {
-    ok: true,
-    draft: reconciled.draft,
-    boId,
-    caveats: [...spec.caveats],
-    reconcileNotices: reconciled.notices,
-  };
+  return `${civShort} · ${totalTc}TC 产民`;
 }
 
 export function calcBasisOfSide(side: SandboxSideConfig): SandboxCalcBasis {
   if (side.kind === 'preset') {
     return { kind: 'preset_steps', labelZh: '经典步骤实算' };
   }
-  const overrideCount = countDraftOverrides(side.draft.overrides);
-  if (overrideCount > 0) {
-    return {
-      kind: 'custom_overrides',
-      overrideCount,
-      labelZh: `自由推演 · 含手动微调（${overrideCount} 项）`,
-    };
-  }
-  return { kind: 'custom_solved', labelZh: '自由推演 · 引擎求解' };
+  return { kind: 'custom_solved', labelZh: '自由推演求解' };
 }
 
 export function cloneSandboxSide(side: SandboxSideConfig): SandboxSideConfig {
   if (side.kind === 'preset') {
     const ev = cloneHarassmentEvents(side.harassmentEvents);
-    return { ...side, ...(ev.length ? { harassmentEvents: ev } : { harassmentEvents: undefined }) };
+    return {
+      kind: 'preset',
+      boId: side.boId,
+      civ: side.civ,
+      mapId: side.mapId,
+      tier: side.tier,
+      dist: side.dist,
+      house: side.house,
+      ...(ev.length ? { harassmentEvents: ev } : {}),
+    };
   }
   return {
-    ...side,
+    kind: 'custom',
     draft: cloneCustomBuildDraft(side.draft),
-    ...(side.conversionCaveats ? { conversionCaveats: [...side.conversionCaveats] } : {}),
   };
 }
 
@@ -245,10 +92,68 @@ export function snapshotFromSandboxSide(ctx: PlannerContext, side: SandboxSideCo
     source: {
       kind: 'sandbox_custom',
       draft: side.draft,
-      label: side.label,
-      savedId: side.savedId,
     },
-    currentResult: null,
-    savedItems: [],
   });
+}
+
+/** 生成简洁可辨识的单侧短标签；当另一侧同名碰撞时按地图/档位、骚扰、推演时长、目标时代、市场策略逐级消歧。 */
+export function formatSandboxSideShortLabel(
+  ctx: CustomPlannerDataContext,
+  side: SandboxSideConfig,
+  otherSide?: SandboxSideConfig,
+): string {
+  const base = baseShortLabel(ctx, side);
+  if (!otherSide || base !== baseShortLabel(ctx, otherSide)) return base;
+
+  const mapSide = side.kind === 'preset' ? side.mapId : side.draft.mapId;
+  const tierSide = side.kind === 'preset' ? side.tier : side.draft.tier;
+  const mapOther = otherSide.kind === 'preset' ? otherSide.mapId : otherSide.draft.mapId;
+  const tierOther = otherSide.kind === 'preset' ? otherSide.tier : otherSide.draft.tier;
+  if (mapSide !== mapOther || (mapSide !== null && tierSide !== tierOther)) {
+    const tag = mapSide === mapOther && mapSide !== null ? `${mapShortOf(mapSide)}·${BUILD_MAP_TIER_LABELS[tierSide]}` : mapShortOf(mapSide);
+    return `${base} · ${tag}`;
+  }
+
+  const evSide = side.kind === 'preset' ? (side.harassmentEvents ?? []) : side.draft.harassmentEvents;
+  const evOther = otherSide.kind === 'preset' ? (otherSide.harassmentEvents ?? []) : otherSide.draft.harassmentEvents;
+  if (encodeHarassmentParam(evSide) !== encodeHarassmentParam(evOther)) {
+    if ((evSide.length > 0) !== (evOther.length > 0)) {
+      return `${base} · ${evSide.length > 0 ? '受骚扰' : '无骚扰'}`;
+    }
+    const pillTag = summarizeActiveHarassmentPills(evSide).join('+') || '受骚扰';
+    return `${base} · ${pillTag}`;
+  }
+
+  if (side.kind === 'custom' && otherSide.kind === 'custom') {
+    if (side.draft.horizonMin !== otherSide.draft.horizonMin) {
+      return `${base} · ${side.draft.horizonMin !== null ? `至 ${side.draft.horizonMin}:00` : '常规'}`;
+    }
+    if (side.draft.targetAge !== otherSide.draft.targetAge) {
+      return `${base} · ${AGE_SHORT_ZH[side.draft.targetAge]}时代`;
+    }
+    if (side.draft.market.strategy !== otherSide.draft.market.strategy) {
+      return `${base} · ${side.draft.market.strategy === 'none' ? '无市场' : '用市场'}`;
+    }
+  }
+
+  return base;
+}
+
+/** 生成手机 <=720px 折叠方案卡单行摘要（文明 · 地图档位 · 时长/TC 或经典名 · 骚扰）。 */
+export function buildSideMobileSummary(side: SandboxSideConfig): string {
+  const civShort = civShortOf(side.kind === 'preset' ? side.civ : side.draft.civ);
+  const mapId = side.kind === 'preset' ? side.mapId : side.draft.mapId;
+  const tier = side.kind === 'preset' ? side.tier : side.draft.tier;
+  const mapTag = mapId === null ? '通用陆图' : `${mapShortOf(mapId)} 1v1 ${BUILD_MAP_TIER_LABELS[tier]}`;
+  const ev = side.kind === 'preset' ? (side.harassmentEvents ?? []) : side.draft.harassmentEvents;
+  const harassTag = ev.length > 0 ? summarizeActiveHarassmentPills(ev).join('+') || '受骚扰' : '';
+
+  if (side.kind === 'preset') {
+    const boName = buildOrders.find((b) => b.id === side.boId)?.name.zh ?? side.boId;
+    return [civShort, mapTag, boName, harassTag].filter(Boolean).join(' · ');
+  }
+
+  const totalTc = 1 + (side.draft.buildings.find((b) => b.buildingId === 109)?.count ?? 0);
+  const horizonTag = side.draft.horizonMin !== null ? `至 ${side.draft.horizonMin}:00` : `${AGE_SHORT_ZH[side.draft.targetAge]}常规`;
+  return [civShort, mapTag, horizonTag, `${totalTc} TC`, harassTag].filter(Boolean).join(' · ');
 }

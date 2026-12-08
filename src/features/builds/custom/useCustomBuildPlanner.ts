@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
-import { MODEL_VERSION } from '../../../domain/buildSim';
 import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
 import type { CustomBuildOverrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import {
@@ -16,14 +15,12 @@ import {
 import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild, type CustomBuildPreset } from './customBuildCatalog';
 import {
-  draftFromSavedBuild,
   planDraft,
   previewSteadyState,
   recommendationsFromResult,
   stripDraftOverrides,
   type BaselineRecommendations,
 } from './plannerAdapter';
-import { currentDataPatchLabel, isSavedBuildVersionMismatch, type RecalcNoticeMeta, type SavedCustomBuild } from './savedBuildsStore';
 
 interface PlannerResultBundle {
   draft: CustomBuildDraft;
@@ -61,7 +58,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   const [preservedFuture, setPreservedFuture] = useState(initial.preservedFutureParams);
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
-  const [recalcNotice, setRecalcNotice] = useState<RecalcNoticeMeta | null>(null);
   const [isSolving, setIsSolving] = useState(false);
   const activeModeRef = useRef(activeMode);
   useEffect(() => {
@@ -82,8 +78,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     setSpRef.current = setSp;
   }, [setSp]);
 
-  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, replace = true, forceModeCustom = false) => {
-    if (!forceModeCustom && activeModeRef.current !== 'custom') return;
+  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, replace = true) => {
+    if (activeModeRef.current !== 'custom') return;
     const query = encodeCustomBuildQuery(nextDraft, {
       generated,
       unknown: unknownRef.current,
@@ -105,7 +101,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   );
 
   const executeSolve = useCallback(
-    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; forceModeCustom?: boolean } = {}) => {
+    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean } = {}) => {
       const result = planDraft(ctx, input);
       const baseDraft = stripDraftOverrides(input);
       const baseKey = customBuildConfigKey(baseDraft);
@@ -124,7 +120,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       bundleRef.current = nextBundle;
       setBundle(nextBundle);
       setIsSolving(false);
-      writeUrl(input, true, options.replace ?? true, options.forceModeCustom);
+      writeUrl(input, true, options.replace ?? true);
       if (options.message) setStatusMessage(options.message);
       if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
     },
@@ -364,25 +360,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     [updateDraft],
   );
 
-  const loadSavedBuild = useCallback(
-    (saved: SavedCustomBuild) => {
-      const restored = reconcileDraftForCivAge(ctx, draftFromSavedBuild(saved));
-      const patch = currentDataPatchLabel();
-      const stale = isSavedBuildVersionMismatch(saved, MODEL_VERSION, patch);
-      setRecalcNotice(stale ? { name: saved.name, patch, modelVersion: MODEL_VERSION } : null);
-      setNotices(restored.notices);
-      draftRef.current = restored.draft;
-      setDraft(restored.draft);
-      executeSolve(restored.draft, {
-        focus: true,
-        replace: false,
-        forceModeCustom: true,
-        message: `已载入本地收藏「${saved.name}」并按当前数据实时重算。`,
-      });
-    },
-    [ctx, executeSolve],
-  );
-
   const preview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
   const shareQuery = useMemo(
@@ -393,7 +370,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     draft,
     notices,
     statusMessage,
-    recalcNotice,
     isSolving,
     bundle,
     preview,
@@ -404,7 +380,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     updateDraft,
     applyPreset,
     generate,
-    loadSavedBuild,
     updateOverrides,
     resetOverrides,
     setStep,

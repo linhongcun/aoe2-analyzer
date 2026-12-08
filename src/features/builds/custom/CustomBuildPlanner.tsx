@@ -14,7 +14,6 @@ import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
 import { encodeSandboxAbQuery } from './sandboxAbCodec';
 import { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft, SandboxAbWorkbench } from './SandboxAbWorkbench';
-import type { SavedCustomBuild } from './savedBuildsStore';
 import { SteadyStateCard } from './SteadyStateCard';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 import '../sandboxPrimitives.css';
@@ -22,21 +21,17 @@ import './customBuilds.css';
 import './customBuildsAdvanced.css';
 import './macroHorizon.css';
 
-/** 自由推演与方案对比统一工作区（跨 Tab 保活，全页唯一 role="alert"，issue 2004）。 */
+/** 自由推演与方案对比统一工作区（跨 Tab 保活，全页唯一 role="alert"，issue 2004 / issue 2005）。 */
 export default function CustomBuildPlanner({
   core,
   trees,
   datCivs,
   activeMode = 'custom',
-  onSwitchToCustom,
-  onSavedCountChange,
 }: {
   core: Core;
   trees: Trees;
   datCivs?: Readonly<Record<string, DatCivLike>>;
   activeMode?: 'custom' | 'ab';
-  onSwitchToCustom?: () => void;
-  onSavedCountChange?: (n: number) => void;
 }) {
   const [, setSp] = useSearchParams();
   const planner = useCustomBuildPlanner(core, trees, activeMode);
@@ -75,13 +70,6 @@ export default function CustomBuildPlanner({
     planner.applyPreset(preset);
   };
 
-  const handleLoadSaved = (saved: SavedCustomBuild) => {
-    setHasInvalidHorizon(false);
-    setHorizonResetKey((k) => k + 1);
-    onSwitchToCustom?.();
-    planner.loadSavedBuild(saved);
-  };
-
   const handleLockToAb = () => {
     const query = buildAbQueryFromCustomDraft(draft, planner.preservedFuture, planner.unknown);
     setSp(query, { replace: false });
@@ -93,7 +81,6 @@ export default function CustomBuildPlanner({
     const query = encodeSandboxAbQuery({
       sideA: { kind: 'custom', draft: cleanA },
       sideB: { kind: 'custom', draft: cleanB },
-      lastChangedKey: 'harassment',
       preservedFutureParams: planner.preservedFuture,
       unknownParams: planner.unknown,
     });
@@ -123,8 +110,6 @@ export default function CustomBuildPlanner({
           snapshotLookup={snapshotLookup}
           currentDraft={draft}
           hasCurrentResult={!!currentResultForCompare}
-          onSavedCountChange={onSavedCountChange}
-          onLoadSaved={handleLoadSaved}
           onDeepEditDraft={handleDeepEditDraft}
         />
       </div>
@@ -140,16 +125,6 @@ export default function CustomBuildPlanner({
             <strong>推演观察终点参数有误</strong>
             <p>观察终点须在 12–30 分钟内（帝王目标可至 35 分钟），修正后可生成与复制分享链接。</p>
           </div>
-        </div>
-      )}
-      {planner.recalcNotice && (
-        <div className="cbo-banner is-link ds-row" role="status">
-          <Icon name="info" />
-          <span>
-            <strong>已按当前版本重新计算较早收藏</strong> — 「{planner.recalcNotice.name}」保存于较早版本，已按当前数据（
-            <span className="num nw">{planner.recalcNotice.patch}</span>）与模拟模型（
-            <span className="num nw">{planner.recalcNotice.modelVersion}</span>）实时重算。
-          </span>
         </div>
       )}
       {planner.notices.length > 0 && (

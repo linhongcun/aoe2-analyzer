@@ -20,16 +20,17 @@ import { resolveSiteDistances } from '../../src/domain/buildSimPhysics';
 import { RAID_PHASE_PRIORITY, TRANSFER_PHASE_PRIORITY } from '../../src/domain/buildSimWorkerHarassment';
 import { createWorkerPool, WorkerPhase } from '../../src/domain/buildSimWorkers';
 import type { Trees } from '../../src/domain/types';
-import { compareBuilds } from '../../src/features/builds/custom/buildCompare';
-import { buildHarassmentCompareGroup, resolveSymmetricCompareRefSec, symmetricRound } from '../../src/features/builds/custom/buildCompareHarassment';
+import { extractSandboxSnapshotAt } from '../../src/domain/sandboxSnapshot';
+import { compareCompactBuilds, symmetricRound } from '../../src/features/builds/custom/buildCompare';
 import { resolveCompareSlot, snapshotFromTemplate } from '../../src/features/builds/custom/buildCompareSlots';
 import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
 import { cloneCustomBuildDraft, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
 import { planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import {
-  decodeSandboxAbQuery, diffSandboxInputs, encodeSandboxAbQuery, keepOnlyLastChangedVar,
-  SANDBOX_FUTURE_EXTENSION_KEYS, snapshotFromSandboxSide, type SandboxAbState, type SandboxSideConfig,
+  decodeSandboxAbQuery, encodeSandboxAbQuery,
+  SANDBOX_FUTURE_EXTENSION_KEYS, snapshotFromSandboxSide, summarizeSandboxSideDiff, type SandboxAbState, type SandboxSideConfig,
 } from '../../src/features/builds/custom/sandboxAb';
+import { LEGACY_HARASSMENT_NOTICE } from '../../src/features/builds/harassmentPresets';
 
 const RES4: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const CTX = { core: CORE, trees: trees as unknown as Trees };
@@ -263,30 +264,30 @@ describe('全 57 文明转次金、钩子、D7 基线锁定、A/B 对称反号�
     const raidRes = planDraft(PLANNER_CTX, { ...cloneCustomBuildDraft(baseDraft), harassmentEvents: [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 }] });
     expect([baseRes.status, raidRes.status, raidRes.replayedLockedBaseline]).toEqual(['feasible', 'feasible', true]);
     expect(raidRes.order).toEqual(baseRes.order);
-    const snapA = resolveCompareSlot({ ctx: PLANNER_CTX, source: { kind: 'sandbox_custom', draft: baseDraft }, currentResult: null, savedItems: [] })!;
-    expect([snapA.milestoneStates?.firstUnitDone.state, snapA.milestoneStates?.buildingDone.state]).toEqual(['not_applicable', 'reached']);
-    expect(captureBuildLedgerAtSec(snapA.replayContext!.order, snapA.replayContext!.simCiv, ECO, UPS, snapA.replayContext!.simParams, 780, snapA.replayContext!.custom))
-      .toEqual(captureBuildLedgerAtSec(baseRes.order!, baseRes.civSupport?.simulatedEcoCiv ?? 'Generic', ECO, UPS, baseRes.goal.simParams ?? {}, 780, baseRes.simOptions));
+    const snapA = resolveCompareSlot({ ctx: PLANNER_CTX, source: { kind: 'sandbox_custom', draft: baseDraft } })!;
+    expect([snapA.feasible, snapA.milestones.buildingDoneAt !== null, snapA.calcBasisLabel]).toEqual([true, true, '自由推演求解']);
+    const cap1 = captureBuildLedgerAtSec(baseRes.order!, baseRes.civSupport?.simulatedEcoCiv ?? 'Generic', ECO, UPS, baseRes.goal.simParams ?? {}, 780, baseRes.simOptions);
+    const cap2 = captureBuildLedgerAtSec(raidRes.order!, raidRes.civSupport?.simulatedEcoCiv ?? 'Generic', ECO, UPS, raidRes.goal.simParams ?? {}, 780, raidRes.simOptions);
+    expect(cap1.gatheredTotal.wood).toBeGreaterThan(cap2.gatheredTotal.wood);
   }, 30_000);
 
-  it('A/B 交换 12 行对称反号、单变量过滤与 ev/b_ev 编解码往返及坏参容错', () => {
+  it('A/B 交换精简对照表全行对称反号（含外部骚扰停工行）、差异检测与 ev/b_ev 编解码降级容错', () => {
     expect([symmetricRound(12.5, 0), symmetricRound(-12.5, 0), symmetricRound(-0.0001, 1)]).toEqual([13, -13, 0]);
     const sideA: SandboxSideConfig = { kind: 'preset', boId: 'fast-castle-boom', civ: 'Generic', mapId: null, tier: 'typical', dist: 4, house: true };
     const sideB: SandboxSideConfig = { ...sideA, harassmentEvents: [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 }, { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' }] };
-    const snapA = snapshotFromSandboxSide(PLANNER_CTX, sideA)!, snapB = snapshotFromSandboxSide(PLANNER_CTX, sideB)!;
-    const ref = resolveSymmetricCompareRefSec(snapA.ages.castle, snapB.ages.castle, snapA.observationEndAt ?? 0, snapB.observationEndAt ?? 0);
-    expect(ref).toEqual(resolveSymmetricCompareRefSec(snapB.ages.castle, snapA.ages.castle, snapB.observationEndAt ?? 0, snapA.observationEndAt ?? 0));
-    const cap = (s: typeof snapA) => captureBuildLedgerAtSec(s.replayContext!.order, s.replayContext!.simCiv, ECO, UPS, s.replayContext!.simParams, ref.refSec, s.replayContext!.custom);
-    const lA = cap(snapA), lB = cap(snapB);
-    const gAB = buildHarassmentCompareGroup(snapA, snapB, lA, lB, ref), gBA = buildHarassmentCompareGroup(snapB, snapA, lB, lA, ref);
-    expect(gAB.rows).toHaveLength(12);
-    expect(compareBuilds(snapA, snapB, { prependGroups: [gAB] }).groups[0]!.id).toBe('harassment');
-    const inv = (s: string) => s === '—' || s === '持平' ? s : s.replace(/B 早 /g, '__E__').replace(/B 晚 /g, 'B 早 ').replace(/__E__/g, 'B 晚 ').replace(/B 多 /g, '__M__').replace(/B 少 /g, 'B 多 ').replace(/__M__/g, 'B 少 ').replace(/[+-](?=\d)/g, (m) => (m === '+' ? '-' : '+'));
+    const slotA = snapshotFromSandboxSide(PLANNER_CTX, sideA)!, slotB = snapshotFromSandboxSide(PLANNER_CTX, sideB)!;
+    const endA = extractSandboxSnapshotAt(slotA.timeline!, slotA.timeline!.steps.at(-1)!.doneAt, { civ: 'Generic' });
+    const endB = extractSandboxSnapshotAt(slotB.timeline!, slotB.timeline!.steps.at(-1)!.doneAt, { civ: 'Generic' });
+    const repAB = compareCompactBuilds({ slotA, slotB, snapA: endA, snapB: endB, core: CORE, syncClockSec: null });
+    const repBA = compareCompactBuilds({ slotA: slotB, slotB: slotA, snapA: endB, snapB: endA, core: CORE, syncClockSec: null });
+    expect(repAB.rows.some((r) => r.id === 'harassment' && r.label === '外部骚扰停工')).toBe(true);
+    expect(repAB.rows.length).toBeGreaterThanOrEqual(6);
+    expect(repAB.rows.length).toBeLessThanOrEqual(8);
+    const inv = (s: string) => s === '—' || s === '持平' ? s : s.replace(/B 早 /g, '__E__').replace(/B 晚 /g, 'B 早 ').replace(/__E__/g, 'B 晚 ').replace(/B 多 /g, '__M__').replace(/B 少 /g, 'B 多 ').replace(/__M__/g, 'B 少 ').replace(/[+-](?=[\d,])/g, (m) => (m === '+' ? '-' : '+'));
     const invT = (t: 'good' | 'warn' | 'neutral') => (t === 'good' ? 'warn' : t === 'warn' ? 'good' : 'neutral');
-    for (let i = 0; i < 12; i++) expect([gBA.rows[i]!.diff, gBA.rows[i]!.tone]).toEqual([inv(gAB.rows[i]!.diff), invT(gAB.rows[i]!.tone)]);
+    for (let i = 0; i < repAB.rows.length; i++) expect([repBA.rows[i]!.diff, repBA.rows[i]!.tone]).toEqual([inv(repAB.rows[i]!.diff), invT(repAB.rows[i]!.tone)]);
 
-    const kept = keepOnlyLastChangedVar(CTX, { sideA, sideB: { ...sideB, civ: 'Franks' }, lastChangedKey: 'harassment', preservedFutureParams: [], unknownParams: [] });
-    expect(diffSandboxInputs(CTX, kept.state.sideA, kept.state.sideB).singleChangedItem?.key).toBe('harassment');
+    expect(summarizeSandboxSideDiff(CTX, sideA, sideB).hasDiff).toBe(true);
 
     const four: HarassmentEvent[] = [
       { type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 },
@@ -299,14 +300,24 @@ describe('全 57 文明转次金、钩子、D7 基线锁定、A/B 对称反号�
     expect([decodeHarassmentAbOverride('', four).events, decodeHarassmentAbOverride('none', four).events, decodeHarassmentAbOverride(null, four).events]).toEqual([[], [], four]);
     expect(decodeHarassmentParam('badtok,rs:9999:w:4:30,rs:630:w:4:30,gr:720:c:3,gr:750:t:2,rs:660:g:2:20,rs:680:f:2:20,rs:700:s:2:20', { supportsThirdGold: false }).events).toHaveLength(4);
 
-    const abState: SandboxAbState = {
-      sideA: { ...sideA, mapId: 'arena', harassmentEvents: [four[0]!, four[2]!] }, sideB: { ...sideA, mapId: 'arena' },
-      lastChangedKey: null, preservedFutureParams: [['tc', '3'], ['b_tc', '1']], unknownParams: [['utm', 'ab']],
+    // 合法预设往返零提示且无损透传未来扩展参数；含非预设（三金）时经典轨剥离并报降级提示（N-2）
+    const presetAbState: SandboxAbState = {
+      sideA: { ...sideA, mapId: 'arena', harassmentEvents: [four[0]!] }, sideB: { ...sideA, mapId: 'arena' },
+      preservedFutureParams: [['tc', '3'], ['b_tc', '1']], unknownParams: [['utm', 'ab']],
     };
-    const sp = new URLSearchParams(encodeSandboxAbQuery(abState));
-    for (const k of SANDBOX_FUTURE_EXTENSION_KEYS) expect(sp.has(k)).toBe(true);
-    const decAb = decodeSandboxAbQuery(sp, RULES_FOR, CTX);
-    expect([decAb.notices, decAb.state.preservedFutureParams]).toEqual([[], abState.preservedFutureParams]);
+    const spPreset = new URLSearchParams(encodeSandboxAbQuery(presetAbState));
+    for (const k of SANDBOX_FUTURE_EXTENSION_KEYS) expect(spPreset.has(k)).toBe(true);
+    const decPreset = decodeSandboxAbQuery(spPreset, RULES_FOR, CTX);
+    expect([decPreset.notices, decPreset.state.preservedFutureParams]).toEqual([[], presetAbState.preservedFutureParams]);
+
+    const legacyAbState: SandboxAbState = {
+      sideA: { ...sideA, mapId: 'arena', harassmentEvents: [four[0]!, four[2]!] }, sideB: { ...sideA, mapId: 'arena' },
+      preservedFutureParams: [['tc', '3'], ['b_tc', '1']], unknownParams: [['utm', 'ab']],
+    };
+    const decLegacy = decodeSandboxAbQuery(new URLSearchParams(encodeSandboxAbQuery(legacyAbState)), RULES_FOR, CTX);
+    expect(decLegacy.notices).toContain(LEGACY_HARASSMENT_NOTICE);
+    expect(decLegacy.state.sideA.kind === 'preset' && decLegacy.state.sideA.harassmentEvents).toEqual([four[0]!]);
+    expect(decLegacy.state.preservedFutureParams).toEqual(legacyAbState.preservedFutureParams);
     const cdec = decodeCustomBuildQuery(new URLSearchParams(encodeCustomBuildQuery({ ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), harassmentEvents: [four[0]!] }, { generated: true })), RULES_FOR);
     expect(cdec.draft.harassmentEvents).toEqual([four[0]!]);
     expect(validateHarassmentEventDrafts([{ ...eventToDraftRow(four[0]!, 'd1'), atText: '99:99' }]).valid).toBe(false);

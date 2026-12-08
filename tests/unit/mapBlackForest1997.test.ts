@@ -26,7 +26,6 @@ import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuil
 import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
 import { supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
 import { decodeSandboxAbQuery } from '../../src/features/builds/custom/sandboxAbCodec';
-import { createSavedBuildsStore } from '../../src/features/builds/custom/savedBuildsStore';
 import { canonicalizeMapSearchParams, parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
 import { computeForestChokeTopologyLayout, detectLabelOverlaps } from '../../src/features/maps/mapForestChokeTopologyLayout';
 import { buildProvenanceBasisRows, buildProvenanceSummaryCards } from '../../src/features/maps/mapProvenanceRows';
@@ -40,18 +39,6 @@ const BF_TEAM_SIZES: readonly MapMatchSize[] = ['2v2', '3v3', '4v4'];
 const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
 const ctx = { core: CORE, trees, eco: ECO };
 const rulesFor = rulesForCustomBuild({ core: CORE, trees });
-
-function makeMemStorage(): Storage {
-  const map = new Map<string, string>();
-  return {
-    get length() { return map.size; },
-    clear: () => map.clear(),
-    getItem: (k) => map.get(k) ?? null,
-    key: (i) => [...map.keys()][i] ?? null,
-    removeItem: (k) => map.delete(k),
-    setItem: (k, v) => { map.set(k, v); },
-  };
-}
 
 function makeUnkDist(reason: string) {
   return {
@@ -341,7 +328,7 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     expect(totalCards).toBe(25);
   });
 
-  it('#/sandbox 全链路对 black-forest 严格隔离（URL/自定义/A-B/收藏篡改/目标校验）', () => {
+  it('#/sandbox 全链路对 black-forest 严格隔离（URL/自定义/A-B/目标校验）', () => {
     expect(MODELED_BUILD_MAPS.map((m) => m.mapId)).toEqual(['arena', 'arabia']);
     expect([isSandboxSupportedMapId('black-forest'), getSandboxMapPhysicalModel('black-forest'), formatMapEnvLabel('black-forest'), mapHasWater('black-forest'), supportsMapHerdChoice('black-forest')]).toEqual([
       false, null, '通用标准陆图', true, false,
@@ -359,21 +346,6 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).draft.mapId).toBeNull();
     const decAb = decodeSandboxAbQuery(new URLSearchParams('ab=1&b_map=black-forest&b_tier=max'), rulesFor, ctx);
     expect(decAb.state.sideB.kind === 'preset' ? decAb.state.sideB.mapId : decAb.state.sideB.draft.mapId).toBeNull();
-
-    const storage = makeMemStorage();
-    const store = createSavedBuildsStore(() => storage);
-    storage.setItem(
-      'aoe2-custom-builds-v1',
-      JSON.stringify({
-        v: 1,
-        items: [{
-          id: 'tampered-bf', name: '篡改黑森林', savedAt: '2026-12-08T00:00:00Z',
-          goal: { schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], techs: { loom: 'none', ecoTechs: [] }, mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 }, simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true }, overrides: {} },
-          mapEnv: { mapId: 'black-forest', tier: 'typical' },
-        }],
-      }),
-    );
-    expect('mapEnv' in store.read().items[0]!).toBe(false);
 
     const badGoal: CustomBuildGoal = {
       schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],

@@ -1,28 +1,32 @@
-/** 沙盘 A/B 实验 URL 编解码（mode=ab&v=1 + 18 个增量 b_* + 未来扩展键无损透传，issue 1953）。 */
+/** 沙盘方案对比 URL 编解码（mode=ab&v=1 + 20 个增量 b_* + 未来扩展键无损透传 + 双轨骚扰预设降级，issue 1953 / issue 2005）。 */
 import { civByEn } from '../../../data';
 import { buildOrders } from '../../../data/buildOrders';
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
-import {
-  cloneHarassmentEvents, decodeHarassmentAbOverride, decodeHarassmentParam, encodeHarassmentParam, extractMapGoldRelocateDefaults,
-} from '../../../domain/buildHarassment';
-import { getSandboxMapPhysicalModel, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { cloneHarassmentEvents, encodeHarassmentParam } from '../../../domain/buildHarassment';
+import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
-import { sharePageUrl } from '../../../domain/sharePage';
 import { appendExtraParams, hashRouteUrl, parseIntInRange, partitionExtraParams, pushUnique, setIfNotDefault } from '../../../shared/utils/queryCodec';
+import { decodePresetHarassmentParam, filterHarassmentToPresets } from '../harassmentPresets';
 import {
-  cloneCustomBuildDraft, customBuildShareUrl, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery,
-  type CustomBuildDraft, type CustomBuildRulesFor,
+  cloneCustomBuildDraft,
+  decodeCustomBuildQuery,
+  DEFAULT_CUSTOM_BUILD_DRAFT,
+  encodeCustomBuildQuery,
+  type CustomBuildDraft,
+  type CustomBuildRulesFor,
 } from './customBuildCodec';
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, type CustomPlannerDataContext } from './customBuildCatalog';
 import {
-  SANDBOX_AB_B_KEYS, SANDBOX_FUTURE_EXTENSION_KEYS,
-  type SandboxAbState, type SandboxCustomSide, type SandboxPresetSide, type SandboxSideConfig,
+  SANDBOX_AB_B_KEYS,
+  SANDBOX_FUTURE_EXTENSION_KEYS,
+  type SandboxAbState,
+  type SandboxCustomSide,
+  type SandboxPresetSide,
+  type SandboxSideConfig,
 } from './sandboxAbTypes';
 
-export { SANDBOX_AB_B_KEYS, SANDBOX_FUTURE_EXTENSION_KEYS };
-
-export interface SandboxAbDecodeResult {
+interface SandboxAbDecodeResult {
   readonly state: SandboxAbState;
   readonly notices: readonly string[];
   readonly hasExplicitPayload: boolean;
@@ -37,8 +41,23 @@ const FUTURE_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEY
 const AB_RESERVED: ReadonlySet<string> = new Set<string>(['mode', 'v', 'bo', 'step', ...ALL_CUSTOM_DIFF_KEYS, ...SANDBOX_AB_B_KEYS]);
 
 const DEFAULT_RESET_TOKEN: Readonly<Record<string, string>> = {
-  civ: 'Generic', map: 'generic', tier: 'typical', herd: 'sheep', age: '3', bld: 'none', tech: '202', loom: 'dark',
-  prod: '83:109:1', ft: 'none', mkt: 'none', maint: '1', deer: '0', dist: '4', house: '1', ov: 'none', hz: '0',
+  civ: 'Generic',
+  map: 'generic',
+  tier: 'typical',
+  herd: 'sheep',
+  age: '3',
+  bld: 'none',
+  tech: '202',
+  loom: 'dark',
+  prod: '83:109:1',
+  ft: 'none',
+  mkt: 'none',
+  maint: '1',
+  deer: '0',
+  dist: '4',
+  house: '1',
+  ov: 'none',
+  hz: '0',
 };
 
 function writePresetParams(sp: URLSearchParams, side: SandboxPresetSide): void {
@@ -120,7 +139,10 @@ function decodePresetFromSp(sp: URLSearchParams, fallbackBoId: string, notices: 
     const rawCiv = (get('civ') ?? '').trim();
     if (!rawCiv || rawCiv === 'Generic') civ = 'Generic';
     else if (civByEn(rawCiv)) civ = civByEn(rawCiv)!.en;
-    else { pushUnique(notices, `未知文明「${rawCiv}」，已回落为通用文明。`); civ = 'Generic'; }
+    else {
+      pushUnique(notices, `未知文明「${rawCiv}」，已回落为通用文明。`);
+      civ = 'Generic';
+    }
   }
 
   let mapId: string | null = base?.mapId ?? null;
@@ -138,24 +160,43 @@ function decodePresetFromSp(sp: URLSearchParams, fallbackBoId: string, notices: 
   if (has('dist')) {
     const parsed = parseIntInRange(get('dist'), 1, 10);
     if (parsed !== null) dist = parsed;
-    else { pushUnique(notices, '走路距离越界，已回落为中 4 格。'); dist = 4; }
+    else {
+      pushUnique(notices, '走路距离越界，已回落为中 4 格。');
+      dist = 4;
+    }
   }
 
   const house = has('house') ? get('house') !== '0' : (base?.house ?? true);
-  const supportsThirdGold = extractMapGoldRelocateDefaults(getSandboxMapPhysicalModel(mapId), tier)?.thirdGoldToTcTiles != null;
-  let harassmentEvents: HarassmentEvent[] = cloneHarassmentEvents(base?.harassmentEvents);
+  let harassmentEvents: HarassmentEvent[] = filterHarassmentToPresets(base?.harassmentEvents ?? []).events;
   if (has('ev')) {
-    const dec = prefix === 'b_' ? decodeHarassmentAbOverride(get('ev'), base?.harassmentEvents ?? [], { supportsThirdGold }) : decodeHarassmentParam(get('ev'), { supportsThirdGold });
-    for (const n of dec.notices) pushUnique(notices, n);
-    harassmentEvents = dec.events;
+    const rawEv = get('ev');
+    const trimmed = (rawEv ?? '').trim();
+    if (prefix === 'b_' && (!trimmed || trimmed.toLowerCase() === 'none')) {
+      harassmentEvents = [];
+    } else {
+      const dec = decodePresetHarassmentParam(rawEv);
+      for (const n of dec.notices) pushUnique(notices, n);
+      harassmentEvents = dec.events;
+    }
   }
 
   return { kind: 'preset', boId, civ, mapId, tier, dist, house, ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}) };
 }
 
 const B_CLEAR_TOKENS: Readonly<Record<string, readonly string[]>> = {
-  civ: ['', 'Generic'], herd: ['', 'sheep'], age: [''], bld: ['', 'none'], prod: [''], ft: ['', 'none'],
-  mkt: ['', 'none'], maint: ['1'], deer: ['0'], dist: [''], house: ['1'], ov: ['', 'none'], ev: ['', 'none'],
+  civ: ['', 'Generic'],
+  herd: ['', 'sheep'],
+  age: [''],
+  bld: ['', 'none'],
+  prod: [''],
+  ft: ['', 'none'],
+  mkt: ['', 'none'],
+  maint: ['1'],
+  deer: ['0'],
+  dist: [''],
+  house: ['1'],
+  ov: ['', 'none'],
+  ev: ['', 'none'],
 };
 
 function applyBOverridesToCustomSp(baseSp: URLSearchParams, srcSp: URLSearchParams): URLSearchParams {
@@ -164,8 +205,14 @@ function applyBOverridesToCustomSp(baseSp: URLSearchParams, srcSp: URLSearchPara
 
   if (srcSp.has('b_map')) {
     const v = (srcSp.get('b_map') ?? '').trim();
-    if (!v || v === 'generic') { bSp.delete('map'); bSp.delete('tier'); bSp.delete('herd'); }
-    else { bSp.set('map', v); if (!supportsMapHerdChoice(v)) bSp.delete('herd'); }
+    if (!v || v === 'generic') {
+      bSp.delete('map');
+      bSp.delete('tier');
+      bSp.delete('herd');
+    } else {
+      bSp.set('map', v);
+      if (!supportsMapHerdChoice(v)) bSp.delete('herd');
+    }
   }
   if (srcSp.has('b_tier') && bSp.has('map')) {
     const v = (srcSp.get('b_tier') ?? '').trim();
@@ -234,8 +281,13 @@ export function decodeSandboxAbQuery(sp: URLSearchParams, rulesFor: CustomBuildR
       sideA.kind === 'preset'
         ? sideA
         : {
-            kind: 'preset', boId: DEFAULT_PRESET_BO_ID, civ: sideA.draft.civ, mapId: sideA.draft.mapId,
-            tier: sideA.draft.tier, dist: sideA.draft.dist, house: sideA.draft.house,
+            kind: 'preset',
+            boId: DEFAULT_PRESET_BO_ID,
+            civ: sideA.draft.civ,
+            mapId: sideA.draft.mapId,
+            tier: sideA.draft.tier,
+            dist: sideA.draft.dist,
+            house: sideA.draft.house,
             ...(sideA.draft.harassmentEvents.length > 0 ? { harassmentEvents: cloneHarassmentEvents(sideA.draft.harassmentEvents) } : {}),
           };
     sideB = decodePresetFromSp(sp, basePreset.boId, notices, 'b_', basePreset);
@@ -247,7 +299,11 @@ export function decodeSandboxAbQuery(sp: URLSearchParams, rulesFor: CustomBuildR
       const seedDraft = cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
       if (sideA.kind === 'preset') {
         Object.assign(seedDraft, {
-          civ: sideA.civ, mapId: sideA.mapId, tier: sideA.tier, dist: sideA.dist, house: sideA.house,
+          civ: sideA.civ,
+          mapId: sideA.mapId,
+          tier: sideA.tier,
+          dist: sideA.dist,
+          house: sideA.house,
           harassmentEvents: cloneHarassmentEvents(sideA.harassmentEvents),
         });
       }
@@ -259,16 +315,7 @@ export function decodeSandboxAbQuery(sp: URLSearchParams, rulesFor: CustomBuildR
     sideB = { kind: 'custom', draft: { ...recB.draft, step: null } } satisfies SandboxCustomSide;
   }
 
-  return { state: { sideA, sideB, lastChangedKey: null, preservedFutureParams, unknownParams }, notices, hasExplicitPayload, versionFallback };
+  return { state: { sideA, sideB, preservedFutureParams, unknownParams }, notices, hasExplicitPayload, versionFallback };
 }
 
 export const sandboxAbShareUrl = (query: string, baseURI: string): string => hashRouteUrl('/sandbox', query, baseURI);
-
-export function sandboxSingleSideShareUrl(side: SandboxSideConfig, baseURI: string): string {
-  if (side.kind === 'preset') {
-    const sp = new URLSearchParams();
-    writePresetParams(sp, side);
-    return sharePageUrl('/sandbox', sp.toString(), baseURI);
-  }
-  return customBuildShareUrl(encodeCustomBuildQuery({ ...side.draft, step: null }, { generated: true }), baseURI);
-}

@@ -27,7 +27,8 @@ import type { BuildOrder } from '../../src/domain/buildOrder';
 import { buildsPath } from '../../src/domain/buildRoute';
 import { resolveSiteDistances, simulateBuild, type UpgradeData } from '../../src/domain/buildSim';
 import { computeSteadyState, planCustomBuild, validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
-import { compareBuilds, resolveCompareSlot } from '../../src/features/builds/custom/buildCompare';
+import { compareCompactBuilds } from '../../src/features/builds/custom/buildCompare';
+import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
 import {
   createCustomBuildCatalog,
   CUSTOM_BUILD_PRESETS,
@@ -36,8 +37,7 @@ import {
   rulesForCustomBuild,
 } from '../../src/features/builds/custom/customBuildCatalog';
 import { decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
-import { draftFromSavedBuild, goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
-import { createSavedBuildsStore } from '../../src/features/builds/custom/savedBuildsStore';
+import { goalFromDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { trees } from './helpers';
 
 const arena = getMapPhysicalModel('arena')!;
@@ -60,22 +60,6 @@ const makeGoal = (overrides: Partial<CustomBuildGoal> = {}): CustomBuildGoal => 
   overrides: {},
   ...overrides,
 });
-
-function makeMemStorage(): Storage {
-  const map = new Map<string, string>();
-  return {
-    get length() {
-      return map.size;
-    },
-    clear: () => map.clear(),
-    getItem: (k: string) => map.get(k) ?? null,
-    key: (i: number) => [...map.keys()][i] ?? null,
-    removeItem: (k: string) => map.delete(k),
-    setItem: (k: string, v: string) => {
-      map.set(k, v);
-    },
-  };
-}
 
 describe('地图环境解析、站距提取、水体规则与自定义集成', () => {
   it('buildMapEnv 解析、竞技场站距/矿上限、水体检测与路由生成', () => {
@@ -161,7 +145,7 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     ]);
   });
 
-  it('无水体竞技场 URL 清理、目录隐藏船坞/海军、预设继承、收藏持久化与 8 组收藏对照', () => {
+  it('无水体竞技场 URL 清理、目录隐藏船坞/海军、预设继承、nomad 隔离与精简对照矿耗校验', () => {
     const raw = 'mode=custom&v=1&civ=Bengalis&bld=82%3A1&prod=83%3A109%3A1%2C1759%3A82%3A1';
     const decV1 = decodeCustomBuildQuery(new URLSearchParams(raw), rulesFor);
     expect([decV1.draft.mapId, decV1.hasPlanKeys, encodeCustomBuildQuery(decV1.draft, { generated: true })]).toEqual([null, true, raw]);
@@ -188,38 +172,18 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     const arenaDraft = resolvePresetDraft({ core: CORE, trees }, preset, 'Spanish', { mapId: 'arena', tier: 'min' });
     expect(goalFromDraft(arenaDraft).mapContext).toEqual({ mapId: 'arena', tier: 'min', hasWater: false, mineCaps: { gold: 8800, stone: 1750 } });
 
-    const storage = makeMemStorage();
-    const store = createSavedBuildsStore(() => storage);
-    expect(store.save({ name: '通用孟加拉', goal: goalFromDraft(genDraft) }).ok).toBe(true);
-    expect(store.save({ name: '竞技场孟加拉', goal: goalFromDraft(arenaDraft), mapEnv: { mapId: 'arena', tier: 'max' } }).ok).toBe(true);
-    const items = store.read().items;
-    expect(draftFromSavedBuild(items.find((x) => x.name === '竞技场孟加拉')!)).toMatchObject({ mapId: 'arena', tier: 'max' });
-    expect(draftFromSavedBuild(items.find((x) => x.name === '通用孟加拉')!)).toMatchObject({ mapId: null, tier: 'typical' });
-    const rawSaved = JSON.parse(storage.getItem('aoe2-custom-builds-v1')!) as { v: number; items: Record<string, unknown>[] };
-    rawSaved.items[0]!.mapEnv = { mapId: 'invalid-map', tier: 'min' };
-    rawSaved.items[1]!.mapEnv = { mapId: 'nomad', tier: 'min' };
-    storage.setItem('aoe2-custom-builds-v1', JSON.stringify(rawSaved));
-    const readAfterTamper = store.read();
-    expect([readAfterTamper.corruptedCount, readAfterTamper.items.length, 'mapEnv' in readAfterTamper.items[0]!, 'mapEnv' in readAfterTamper.items[1]!]).toEqual([
-      0,
-      2,
-      false,
-      false,
-    ]);
     expect(goalFromDraft({ ...arenaDraft, mapId: 'nomad' }).mapContext).toBeUndefined();
 
-    const slotGen = resolveCompareSlot({ ctx, source: { kind: 'current' }, currentResult: planDraft(ctx, genDraft), savedItems: [] })!;
+    const slotGen = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: genDraft } })!;
     const slotArena = resolveCompareSlot({
       ctx,
-      source: { kind: 'current' },
-      currentResult: planDraft(ctx, resolvePresetDraft({ core: CORE, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical' })),
-      savedItems: [],
+      source: { kind: 'sandbox_custom', draft: resolvePresetDraft({ core: CORE, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical' }) },
     })!;
-    expect([
-      compareBuilds(slotGen, slotGen).groups.length,
-      compareBuilds(slotArena, slotGen).groups.length,
-      compareBuilds(slotArena, slotGen).groups[0]!.id,
-    ]).toEqual([7, 8, 'mineCap']);
+    expect(slotArena.mineReport).not.toBeNull();
+    expect(slotGen.mineReport).toBeNull();
+    const cmp = compareCompactBuilds({ slotA: slotArena, slotB: slotGen, snapA: null, snapB: null, core: CORE, syncClockSec: null });
+    expect(cmp.rows.length).toBeGreaterThanOrEqual(6);
+    expect(cmp.rows.length).toBeLessThanOrEqual(8);
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * 沙盘 A/B 宏观纵深 2D 趋势图（viewBox="0 0 520 215", padR=26, 3 视角切换，100% tokens.css 令牌，issue 1955）。
+ * 沙盘方案对比双线 2D 趋势图（viewBox="0 0 520 215", padR=26, 3 视角切换，100% tokens.css 令牌，issue 1955 / issue 2005）。
  */
 import { useMemo, useState } from 'react';
 import type { MacroHorizonComparison } from '../../../domain/sandboxSnapshot';
@@ -8,10 +8,10 @@ import { formatClockSec } from './sandboxHorizonCodec';
 
 type TrendView = 'vils' | 'gathered' | 'netEco';
 
-const VIEWS: readonly { readonly id: TrendView; readonly label: string; readonly unit: string }[] = [
-  { id: 'vils', label: '活村民曲线', unit: '人' },
-  { id: 'gathered', label: '累计毛采集', unit: '资源' },
-  { id: 'netEco', label: '净经济盈余', unit: '资源' },
+const VIEWS: readonly { readonly id: TrendView; readonly label: string }[] = [
+  { id: 'vils', label: '活村民' },
+  { id: 'gathered', label: '累计总采集' },
+  { id: 'netEco', label: '扣除经济投入净余' },
 ];
 
 const W = 520;
@@ -75,7 +75,6 @@ export function SandboxMacroTrendSvg({
     const endA = last ? { x: xOf(last.atSec), y: yOf(getA(last)) } : null;
     const endB = last ? { x: xOf(last.atSec), y: yOf(getB(last)) } : null;
 
-    // 约 4 条 Y 轴刻度与 4–5 条 X 轴刻度
     const yTicks = [0, 0.33, 0.67, 1].map((frac) => {
       const v = yLo + (yHi - yLo) * frac;
       return { v, y: yOf(v) };
@@ -103,7 +102,7 @@ export function SandboxMacroTrendSvg({
   return (
     <div className="sbx-macro-chart ds-subcard ds-grid-sm" data-testid="sbx-macro-chart">
       <div className="sbx-macro-chart-head ds-row-wrap-between">
-        <div className="sbx-macro-view-seg ds-wrap" role="radiogroup" aria-label="趋势图指标视角" onKeyDown={radioKeyboard}>
+        <div className="sbx-seg is-compact" role="radiogroup" aria-label="趋势图指标视角" onKeyDown={radioKeyboard}>
           {VIEWS.map((v) => {
             const checked = view === v.id;
             return (
@@ -111,7 +110,7 @@ export function SandboxMacroTrendSvg({
                 key={v.id}
                 type="button"
                 role="radio"
-                className={`ds-surface sbx-macro-view-btn${checked ? ' is-on' : ''}`}
+                className={checked ? 'is-on' : undefined}
                 aria-checked={checked}
                 tabIndex={checked ? 0 : -1}
                 data-trend-view={v.id}
@@ -128,14 +127,14 @@ export function SandboxMacroTrendSvg({
               <line x1="1" y1="6" x2="21" y2="6" stroke="var(--color-accent)" strokeWidth="2.5" />
               <circle cx="11" cy="6" r="3.5" fill="var(--color-accent)" />
             </svg>
-            <span>A · {labelA}</span>
+            <span>方案 A · {labelA}</span>
           </span>
           <span className="sbx-legend-item ds-row-sm">
             <svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">
               <line x1="1" y1="6" x2="21" y2="6" stroke="var(--color-link)" strokeWidth="2.5" strokeDasharray="5 3" />
               <rect x="8" y="3" width="6" height="6" fill="var(--color-link)" />
             </svg>
-            <span>B · {labelB}</span>
+            <span>方案 B · {labelB}</span>
           </span>
         </div>
       </div>
@@ -155,7 +154,6 @@ export function SandboxMacroTrendSvg({
             onSelectSec(Math.round((ratio * maxX) / 10) * 10);
           }}
         >
-          {/* 网格与 Y 轴 */}
           {vals.yTicks.map((tk, i) => (
             <g key={i}>
               <line x1={PAD_L} y1={tk.y} x2={W - PAD_R} y2={tk.y} stroke="var(--color-line)" strokeWidth="1" />
@@ -165,7 +163,6 @@ export function SandboxMacroTrendSvg({
             </g>
           ))}
 
-          {/* X 轴基线与时刻标签（padR=26 防右端裁切） */}
           <line x1={PAD_L} y1={PAD_T + PLOT_H} x2={W - PAD_R} y2={PAD_T + PLOT_H} stroke="var(--color-border)" strokeWidth="1" />
           {vals.xTicks.map((sec, idx) => {
             const x = vals.xOf(sec);
@@ -180,7 +177,6 @@ export function SandboxMacroTrendSvg({
             );
           })}
 
-          {/* 0 水平辅助线（仅净盈余出现负值时） */}
           {vals.yLo < 0 && vals.yHi > 0 && (
             <line
               x1={PAD_L}
@@ -194,7 +190,6 @@ export function SandboxMacroTrendSvg({
             />
           )}
 
-          {/* 交叉反超竖线与标签（14px） */}
           {crossX !== null && crossLabelX !== null && crossoverSec !== null && (
             <g>
               <line x1={crossX} y1={PAD_T} x2={crossX} y2={PAD_T + PLOT_H} stroke="var(--color-good)" strokeWidth="1.5" strokeDasharray="4 3" />
@@ -204,14 +199,11 @@ export function SandboxMacroTrendSvg({
             </g>
           )}
 
-          {/* 当前观察时刻参考线 */}
           <line x1={selX} y1={PAD_T} x2={selX} y2={PAD_T + PLOT_H} stroke="var(--color-text-2)" strokeWidth="1.25" strokeDasharray="3 3" />
 
-          {/* 曲线 A（实线 + 圆点） */}
           {vals.ptsA && <polyline fill="none" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinejoin="round" points={vals.ptsA} />}
           {vals.endA && <circle cx={vals.endA.x} cy={vals.endA.y} r="4" fill="var(--color-accent)" />}
 
-          {/* 曲线 B（粗虚线 + 方点） */}
           {vals.ptsB && <polyline fill="none" stroke="var(--color-link)" strokeWidth="2.5" strokeDasharray="6 4" strokeLinejoin="round" points={vals.ptsB} />}
           {vals.endB && <rect x={vals.endB.x - 3.5} y={vals.endB.y - 3.5} width="7" height="7" fill="var(--color-link)" />}
         </svg>

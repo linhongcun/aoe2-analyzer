@@ -1,11 +1,12 @@
-// 自定义开局目录、适配器、URL 编解码、本地收藏与 7 组方案对照（合并原 4 份 customBuildCatalog/Codec/Adapter/SavedCompare 测试）。
+// 自定义开局目录、适配器、URL 编解码与精简方案对照（issue 2004 / issue 2005）。
 import { describe, expect, it } from 'vitest';
 import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
-import { MODEL_VERSION, simulateBuild } from '../../src/domain/buildSim';
-import { CUSTOM_BUILD_SCHEMA_VERSION, validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
-import { compareBuilds, resolveCompareSlot } from '../../src/features/builds/custom/buildCompare';
+import { simulateBuild } from '../../src/domain/buildSim';
+import { CUSTOM_BUILD_SCHEMA_VERSION, validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
+import { compareCompactBuilds } from '../../src/features/builds/custom/buildCompare';
+import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
 import {
   buildingShortfalls, createCustomBuildCatalog, CUSTOM_BUILD_PRESETS, fillBuildingShortfall,
   isProductionAllowed, reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild,
@@ -15,11 +16,8 @@ import {
   DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery, hasCustomOverrides,
 } from '../../src/features/builds/custom/customBuildCodec';
 import {
-  goalFromDraft, planDraft, previewSteadyState, pureTrainingVillagersCeil, recommendationsFromResult, targetAgeTiming,
+  goalFromDraft, planDraft, previewSteadyState, recommendationsFromResult, targetAgeTiming,
 } from '../../src/features/builds/custom/plannerAdapter';
-import {
-  createSavedBuildsStore, isSavedBuildVersionMismatch, SAVED_BUILD_MODEL_VERSION, SAVED_BUILDS_MAX, SAVED_BUILDS_STORAGE_KEY,
-} from '../../src/features/builds/custom/savedBuildsStore';
 import {
   activeHarassmentPresetIds,
   decodePresetHarassmentParam,
@@ -39,18 +37,6 @@ const rules = rulesForCustomBuild({ core: CORE, trees });
 const draft = () => cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
 const decode = (q: string) => decodeCustomBuildQuery(new URLSearchParams(q), rules);
 const bengalisDraft = () => ({ ...draft(), civ: 'Bengalis', buildings: [{ buildingId: 82, count: 1 }], militaryProduction: [{ unitId: 1759, buildingId: 82, count: 1 }] });
-
-function mockStorage(init: Record<string, string> = {}, opts: { throwOnGet?: boolean; throwOnSet?: boolean } = {}): Storage {
-  const map = new Map<string, string>(Object.entries(init));
-  return {
-    get length() { return map.size; },
-    clear: () => map.clear(),
-    key: (i: number) => [...map.keys()][i] ?? null,
-    getItem(k: string) { if (opts.throwOnGet) throw new DOMException('Blocked', 'SecurityError'); return map.get(k) ?? null; },
-    setItem(k: string, v: string) { if (opts.throwOnSet) throw new DOMException('Quota', 'QuotaExceededError'); map.set(k, v); },
-    removeItem(k: string) { map.delete(k); },
-  };
-}
 
 describe('自定义开局目录、适配器与石料轨', () => {
   it('5 条精选示例、文明产地过滤、Generic 目录全项可校验、切文明/时代清理与防漏配 6 座上限', () => {
@@ -95,17 +81,16 @@ describe('自定义开局目录、适配器与石料轨', () => {
     expect(fillBuildingShortfall({ ...draft(), buildings: [{ buildingId: 82, count: 2 }, { buildingId: 101, count: 3 }], militaryProduction: [{ unitId: 6, buildingId: 87, count: 2 }] }, 87, '靶场').draft).toBeNull();
   });
 
-  it('plannerAdapter 稳态预览、纯训练分列、双人口推荐值、无石料轨模板与自定义石料轨合并', () => {
+  it('plannerAdapter 稳态预览、维护木耗增量、双人口推荐值、无石料轨模板与自定义石料轨合并', () => {
     const d0 = { ...bengalisDraft(), ecoTechs: [], maintenance: false };
     expect(goalFromDraft(d0)).toMatchObject({ schemaVersion: CUSTOM_BUILD_SCHEMA_VERSION, techs: { loom: 'dark', ecoTechs: [] }, maintenance: { includeHouses: false, includeFarmReseed: false } });
     expect(goalFromDraft({ ...bengalisDraft(), tcVillagers: 0 }).steadyProduction!.some((x) => x.unitId === 83)).toBe(false);
 
     const pOff = previewSteadyState(ctx, d0);
     expect(pOff.ok && pOff.steady.requiredVillagersCeil).toEqual({ food: 6, wood: 9, gold: 10, stone: 0 });
-    if (pOff.ok) expect(pureTrainingVillagersCeil(pOff.steady)).toEqual({ food: 6, wood: 9, gold: 10, stone: 0 });
 
-    const pOn = previewSteadyState(ctx, bengalisDraft());
-    expect(pOn.ok && pOn.steady.requiredVillagersCeil.wood > pureTrainingVillagersCeil(pOn.steady).wood).toBe(true);
+    const pOn = previewSteadyState(ctx, { ...d0, maintenance: true });
+    expect(pOff.ok && pOn.ok && pOn.steady.requiredVillagersCeil.wood > pOff.steady.requiredVillagersCeil.wood).toBe(true);
 
     const plan = planDraft(ctx, bengalisDraft());
     expect([plan.status, plan.milestones?.steadyWindowVerified]).toEqual(['feasible', true]);
@@ -120,7 +105,7 @@ describe('自定义开局目录、适配器与石料轨', () => {
   });
 });
 
-describe('自定义 URL 编解码、本地收藏持久化与 7 组方案对照', () => {
+describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () => {
   it('v=1 紧凑幂等编解码、loom=0、5 标量微调往返、旧参数（mkt=c / ov=hb,sp,ps / 非预设 ev）优雅降级与容错', () => {
     const q = encodeCustomBuildQuery(bengalisDraft(), { generated: true });
     expect(q).toBe('mode=custom&v=1&civ=Bengalis&bld=82%3A1&prod=83%3A109%3A1%2C1759%3A82%3A1');
@@ -245,44 +230,30 @@ describe('自定义 URL 编解码、本地收藏持久化与 7 组方案对照',
     ]);
   });
 
-  it('本地收藏 CRUD、20 套上限、坏 JSON 隔离、回退内存态与双方案 7 组对称对照', () => {
-    expect(SAVED_BUILD_MODEL_VERSION).toBe(MODEL_VERSION);
-    const goal = (civ = 'Bengalis'): CustomBuildGoal => goalFromDraft({ ...bengalisDraft(), civ });
-    const backing = mockStorage();
-    const store = createSavedBuildsStore(() => backing);
-    expect(store.save({ name: '   ', goal: goal() }).ok).toBe(false);
-    const a = store.save({ name: '方案A', goal: goal('Bengalis') });
-    expect(a.ok).toBe(true);
-    expect(store.save({ name: '方案A', goal: goal('Saracens') }, { onDuplicate: 'ask' })).toMatchObject({ ok: false, reason: 'duplicate_name', suggestedName: '方案A (2)' });
-    expect(store.save({ name: '方案A', goal: goal('Saracens') }, { onDuplicate: 'rename' })).toMatchObject({ ok: true });
-    const aId = a.ok ? a.item.id : '';
-    expect(store.save({ name: '方案A', goal: goal('Franks') }, { onDuplicate: 'overwrite' })).toMatchObject({ ok: true, overwritten: true });
-    const dup = store.duplicate(aId);
-    expect(dup.ok).toBe(true);
-    if (dup.ok) { dup.item.goal.civ = 'Turks'; expect(store.read().items.find((x) => x.id === aId)!.goal.civ).toBe('Franks'); }
-    expect(store.rename(aId, '新名').ok && store.remove(aId).items.every((x) => x.id !== aId)).toBe(true);
-
-    const capMem = mockStorage();
-    const capStore = createSavedBuildsStore(() => capMem);
-    for (let i = 1; i <= SAVED_BUILDS_MAX; i++) expect(capStore.save({ name: `S${i}`, goal: goal() }).ok).toBe(true);
-    expect(capStore.save({ name: 'S21', goal: goal() })).toMatchObject({ ok: false, reason: 'limit_reached' });
-
-    const mixed = createSavedBuildsStore(() => mockStorage({ [SAVED_BUILDS_STORAGE_KEY]: JSON.stringify({ v: 1, items: [{ id: 'g1', name: '好', goal: goal(), simParams: { walkTiles: 4, autoHouses: true }, savedAt: 1, updatedAt: 1, savedModelVersion: 'old', savedDataPatch: 'DE 170000' }, { id: 'b1', name: '', goal: null }, 'bad'] }) }));
-    expect([mixed.read().items.length, mixed.read().corruptedCount, isSavedBuildVersionMismatch(mixed.read().items[0]!, MODEL_VERSION, 'DE 188329')]).toEqual([1, 2, true]);
-    const blocked = createSavedBuildsStore(() => mockStorage({}, { throwOnGet: true, throwOnSet: true }));
-    expect([blocked.read().memoryFallback, blocked.save({ name: 'M', goal: goal() }).ok, blocked.isMemoryFallback()]).toEqual([true, true, true]);
-
-    const sarRes = planDraft(ctx, { ...draft(), civ: 'Saracens', targetAge: 3, buildings: [{ buildingId: 101, count: 2 }], militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }], market: { strategy: 'sell-stone-fast-castle', sellStoneLots: 2, buyFoodLots: 1 } });
-    const slotA = resolveCompareSlot({ ctx, source: { kind: 'current' }, currentResult: sarRes, currentLabel: 'A', savedItems: [] })!;
-    const slotB = resolveCompareSlot({ ctx, source: { kind: 'template', boId: 'fast-castle-knights', civ: 'Saracens' }, currentResult: null, savedItems: [] })!;
-    const slotC = resolveCompareSlot({ ctx, source: { kind: 'template', boId: 'scouts-18', civ: 'Franks' }, currentResult: null, savedItems: [] })!;
+  it('双方案精简对照（6-8 行）、跨口径不硬减保护与交换反对称', () => {
+    const sarDraft = {
+      ...draft(),
+      civ: 'Saracens',
+      targetAge: 3 as const,
+      buildings: [{ buildingId: 101, count: 2 }],
+      militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
+      market: { strategy: 'sell-stone-fast-castle' as const, sellStoneLots: 2 as const, buyFoodLots: 1 as const },
+    };
+    const slotA = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: sarDraft } })!;
+    const slotB = resolveCompareSlot({ ctx, source: { kind: 'template', boId: 'fast-castle-knights', civ: 'Saracens' } })!;
+    const slotC = resolveCompareSlot({ ctx, source: { kind: 'template', boId: 'scouts-18', civ: 'Franks' } })!;
+    expect([slotA.calcBasisLabel, slotB.calcBasisLabel]).toEqual(['自由推演求解', '经典步骤实算']);
     expect([slotB.clickPops.castle!.villagers > 20, slotB.stockAtTarget!.stepNumber]).toEqual([true, 13]);
-    expect(compareBuilds(slotB, slotC).groups.find((g) => g.id === 'villagers')!.summaryDiff).toBe('双模板实际分民');
+    expect(compareCompactBuilds({ slotA: slotB, slotB: slotC, snapA: null, snapB: null, core: CORE, syncClockSec: null }).basisMismatch).toBe(false);
 
-    const rep = compareBuilds(slotA, slotB);
-    expect([rep.groups.length, rep.hasConditionDiff, rep.groups.find((g) => g.id === 'villagers')!.basisMismatch]).toEqual([7, true, true]);
-    const cRow = rep.groups.find((g) => g.id === 'ages')!.rows.find((r) => r.id === 'age-3')!;
-    const sRow = compareBuilds(slotB, slotA).groups.find((g) => g.id === 'ages')!.rows.find((r) => r.id === 'age-3')!;
+    const rep = compareCompactBuilds({ slotA, slotB, snapA: null, snapB: null, core: CORE, syncClockSec: null });
+    expect(rep.rows.length).toBeGreaterThanOrEqual(6);
+    expect(rep.rows.length).toBeLessThanOrEqual(8);
+    expect(rep.basisMismatch).toBe(true);
+    expect(rep.rows.find((r) => r.id === 'villagers-split')!.diff).toBe('口径不同不硬减');
+
+    const cRow = rep.rows.find((r) => r.id === 'age-3')!;
+    const sRow = compareCompactBuilds({ slotA: slotB, slotB: slotA, snapA: null, snapB: null, core: CORE, syncClockSec: null }).rows.find((r) => r.id === 'age-3')!;
     if (cRow.diff.startsWith('B 晚')) expect(sRow.diff).toBe(cRow.diff.replace('B 晚', 'B 早'));
     else if (cRow.diff.startsWith('B 早')) expect(sRow.diff).toBe(cRow.diff.replace('B 早', 'B 晚'));
     else expect(sRow.diff).toBe('持平');

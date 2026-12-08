@@ -1,37 +1,10 @@
-/* 开局目录：顶部环境条 + 三模式栏 + 经典开局卡片列表（issue 2004）
- * 保留 .bo-step-no / .sbx-env-fold* / .bo-civ-row / .bo-civ-picker 供 mode=ab 过渡折叠条至 issue 2005。 */
+/* 开局目录：顶部环境条 + 三模式栏 + 经典开局卡片列表（issue 2004 / issue 2005） */
 .bo-catalog-head { margin-bottom: var(--space-3); }
 .bo-catalog-title.page-heading { margin: 0; }
 .bo-catalog-lede {
   margin: var(--space-1) 0 0;
   color: var(--color-muted);
   font-size: var(--fs-sm);
-}
-.bo-step-no {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 22px;
-  border-radius: var(--radius-pill);
-  background: var(--color-tag);
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
-.bo-step-no.is-active { background: var(--color-accent); color: var(--color-on-accent); }
-.bo-civ-row {
-  display: grid;
-  grid-template-columns: minmax(240px, 340px) auto;
-  gap: 8px;
-  align-items: center;
-}
-.bo-civ-picker .civpick, .bo-civ-picker .cp-trigger { width: 100%; }
-.bo-civ-picker .cp-trigger {
-  min-height: 44px;
-  justify-content: flex-start;
-  border-radius: var(--radius-md);
-  background: var(--color-control);
 }
 .bo-overview {
   display: flex;
@@ -302,37 +275,11 @@
 .bo-civ-summary p { margin: 0; }
 .bo-civ-summary p + p { margin-top: 2px; }
 
-/* issue 1953 过渡：mode=ab 默认环境折叠条（留至 issue 2005 清理） */
-.sbx-env-fold {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-.sbx-env-fold-btn {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.sbx-env-fold-main { display: inline-flex; min-width: 0; }
-.sbx-env-fold-side { display: inline-flex; flex: none; }
-.sbx-env-fold-panel { padding: 0 12px 12px; border-top: 1px solid var(--color-line); }
-.sbx-env-fold-panel > .note { margin: var(--space-2) 0 0; }
-
 @media (max-width: 900px) {
-  .bo-catalog-list, .bo-civ-row { grid-template-columns: 1fr; }
+  .bo-catalog-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
   .bo-catalog-head { margin-bottom: var(--space-2); }
-  .bo-civ-picker .cp-trigger small { display: none; }
   .bo-catalog-item { padding: var(--space-2); }
   .bo-catalog-go {
     width: 100%;
@@ -348,7 +295,6 @@
     gap: 4px;
     font-size: var(--fs-sm);
   }
-  .sbx-env-fold-hint { display: none; }
 }
 @media (max-width: 380px) {
   .bo-mode-tab { padding-inline: 4px; font-size: var(--fs-xs); }

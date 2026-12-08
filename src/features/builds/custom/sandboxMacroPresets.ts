@@ -18,8 +18,8 @@ export interface SandboxMacroPreset {
 export const SANDBOX_MACRO_PRESETS: readonly SandboxMacroPreset[] = [
   {
     id: 'castle-1tc-knights-vs-3tc-boom',
-    title: '城堡 1TC 双厩出兵进攻 vs 3TC 爆经济',
-    sub: '法兰克 · 城堡 1TC 双马厩骑士 对照 3TC 爆农 · 观察至 25:00',
+    title: '1TC 骑士 vs 3TC 爆经济',
+    sub: '法兰克 · 双厩骑士 对照 3TC 爆农',
     badge: '至 25:00',
     horizonMin: 25,
     sideA: {
@@ -45,8 +45,8 @@ export const SANDBOX_MACRO_PRESETS: readonly SandboxMacroPreset[] = [
   },
   {
     id: 'cumans-feudal-2tc-vs-1tc-scouts',
-    title: '库曼封建 2TC 扩张 vs 1TC 封建快攻',
-    sub: '库曼 · 封建 1TC 单马厩斥候 对照 封建双 TC 扩张 · 观察至 20:00',
+    title: '库曼封建 2TC vs 1TC 斥候',
+    sub: '库曼 · 封建双 TC 扩张 对照 单厩斥候',
     badge: '至 20:00',
     horizonMin: 20,
     sideA: {
@@ -103,7 +103,6 @@ export function buildMacroPresetAbState(
   return {
     sideA: { kind: 'custom', draft: draftA },
     sideB: { kind: 'custom', draft: draftB },
-    lastChangedKey: null,
     preservedFutureParams,
     unknownParams,
   };

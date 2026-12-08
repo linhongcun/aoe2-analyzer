@@ -20,6 +20,7 @@
 .sde-launch-slot:hover:not(:disabled), .sde-launch-action:hover:not(:disabled) {
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
 }
 .sde-launch-slot:disabled, .sde-launch-action:disabled, .sde-launch-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
 .sde-launch-slot .ic, .sde-launch-action .ic, .sde-launch-secondary .ic {
