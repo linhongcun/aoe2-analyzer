@@ -67,7 +67,6 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  margin-left: auto;
 }
 .bd .cp-trigger {
   min-height: 44px;

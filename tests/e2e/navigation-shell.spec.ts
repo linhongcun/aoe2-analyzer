@@ -251,6 +251,148 @@ test('四类详情页统一单行粘性章节栏与滚动不遮挡', async ({ pa
   }
 });
 
+test('详情氛围头图：长剑士专属底图、步兵回退与首屏露出', async ({ page, openHash }) => {
+  const assertAtmosphere = async (file: string, expectCore = false) => {
+    const art = page.locator('img.dh-hero-art').first();
+    await expect(art).toBeVisible();
+    expect(await art.getAttribute('src')).toMatch(new RegExp(`${file.replace(/\./g, '\\.')}$`));
+    await expect(art).toHaveJSProperty('naturalWidth', 1280);
+    await expect(art).toHaveJSProperty('naturalHeight', 720);
+    await expect(art).toHaveAttribute('alt', '');
+    await expect(art).toHaveAttribute('aria-hidden', 'true');
+    await expect(art).toHaveAttribute('decoding', 'async');
+    const heroHeight = await page.locator('.dh-hero').first().evaluate((el) => el.getBoundingClientRect().height);
+    expect(heroHeight).toBeGreaterThanOrEqual(320);
+    if (expectCore) {
+      const coreTop = await page.locator('#unit-core').evaluate((el) => el.getBoundingClientRect().top);
+      expect(coreTop).toBeLessThan(900);
+    }
+  };
+
+  await openHash('/unit/77', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  await assertAtmosphere('unit-77.webp', true);
+  await openHash('/unit/77?tab=sim', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  await assertAtmosphere('unit-77.webp', true);
+  await openHash('/unit/74', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  await assertAtmosphere('unit-infantry.webp');
+});
+
+test('详情氛围头图：三类页高度、移动左对齐、上下文与形态条', async ({ page, openHash }) => {
+  const desktopRoutes = [['/unit/77', '#unit h1'], ['/unit/8', '#unit h1'], ['/building/82', '#building h1'], ['/tech/15', '#tech h1']] as const;
+  for (const [route, ready] of desktopRoutes) {
+    await openHash(route, { ready, viewport: { width: 1280, height: 900 } });
+    const heroHeight = await page.locator('.dh-hero').first().evaluate((el) => el.getBoundingClientRect().height);
+    expect(heroHeight, route).toBeGreaterThanOrEqual(320);
+  }
+
+  const mobileRoutes = [
+    ['/unit/77', '#unit h1'],
+    ['/building/82', '#building h1'],
+    ['/tech/15', '#tech h1'],
+  ] as const;
+  for (const width of [390, 360] as const) {
+    const copyXs: number[] = [];
+    for (const [route, ready] of mobileRoutes) {
+      await openHash(route, { ready, viewport: { width, height: 844 } });
+      await expectNoHorizontalOverflow(page);
+      const copy = page.locator('.dh-actions .detail-copy-button').first();
+      await expect(copy).toBeVisible();
+      const copyBox = await copy.boundingBox();
+      expect(copyBox).not.toBeNull();
+      copyXs.push(copyBox!.x);
+      const crumbHit = await page.locator('.dh-hero-stage nav.crumbs a').first().evaluate((link) => {
+        const rect = link.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return { height: rect.height, hit: hit === link || link.contains(hit) };
+      });
+      expect(crumbHit.height, route).toBeGreaterThanOrEqual(44);
+      expect(crumbHit.hit, route).toBe(true);
+    }
+    expect(Math.max(...copyXs) - Math.min(...copyXs)).toBeLessThanOrEqual(1);
+  }
+
+  await openHash('/tech/15?civ=Britons', { ready: '#tech h1', viewport: { width: 1280, height: 900 } });
+  const topBody = await page.evaluate(() => {
+    const top = document.querySelector('.dh-hero-top')!.getBoundingClientRect();
+    const body = document.querySelector('.dh-hero-body')!.getBoundingClientRect();
+    return { topBottom: top.bottom, bodyTop: body.top };
+  });
+  expect(topBody.topBottom).toBeLessThanOrEqual(topBody.bodyTop);
+
+  await openHash('/unit/1759', { ready: '.ud-form-bar', viewport: { width: 1280, height: 900 } });
+  const formPosition = await page.evaluate(() => {
+    const hero = document.querySelector('.dh-hero')!.getBoundingClientRect();
+    const form = document.querySelector('.ud-form-bar')!.getBoundingClientRect();
+    const nav = document.querySelector('nav.ud-jump')!.getBoundingClientRect();
+    return { heroBottom: hero.bottom, formTop: form.top, formBottom: form.bottom, navTop: nav.top };
+  });
+  expect(formPosition.formTop).toBeGreaterThanOrEqual(formPosition.heroBottom);
+  expect(formPosition.formBottom).toBeLessThanOrEqual(formPosition.navTop);
+  await openHash('/unit/1699', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('#unit h1')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test('详情氛围头图：文明加成页零波及隔离', async ({ page, openHash }) => {
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }] as const) {
+    await openHash('/civ/Britons/bonus/0', { ready: '#bonus h1', viewport });
+    const hero = page.locator('.bon-hero').first();
+    await expect(hero).toBeVisible();
+    expect(await hero.evaluate((el) => el.classList.contains('dh-hero-stage'))).toBe(false);
+    const height = await hero.evaluate((el) => el.getBoundingClientRect().height);
+    if (viewport.width === 1280) expect(height).toBeLessThan(260);
+  }
+});
+
+test.describe('详情氛围头图异常态', () => {
+  test.use({ allowConsoleErrors: true });
+
+  test('缺图卸载后保留等高渐变回退且无页面运行时错误', async ({ page, openHash }) => {
+    const runtimeErrors: string[] = [];
+    page.on('pageerror', (error) => runtimeErrors.push(error.message));
+    await page.route('**/img/atmosphere/unit-77.webp', (route) => route.abort());
+    await openHash('/unit/77', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('img.dh-hero-art')).toHaveCount(0);
+    await expect(page.locator('.dh-hero-pattern')).toBeVisible();
+    const heroHeight = await page.locator('.dh-hero').first().evaluate((el) => el.getBoundingClientRect().height);
+    expect(heroHeight).toBeGreaterThanOrEqual(320);
+    expect(runtimeErrors).toEqual([]);
+  });
+});
+
+test('复制链接回退浮层保持视口内且不被吸顶栏遮挡', async ({ page, openHash }) => {
+  await page.addInitScript(() => {
+    const denied = { writeText: () => Promise.reject(new Error('clipboard denied')) };
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, get: () => denied });
+  });
+  await openHash('/unit/8', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  await page.locator('.dh-actions .detail-copy-button').first().click();
+  const fallback = page.locator('.detail-copy-fallback').first();
+  await expect(fallback).toBeVisible();
+
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }] as const) {
+    await page.setViewportSize(viewport);
+    const probe = await fallback.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        hit: hit instanceof Node && (hit === el || el.contains(hit)),
+      };
+    });
+    expect(probe.left).toBeGreaterThanOrEqual(0);
+    expect(probe.right).toBeLessThanOrEqual(probe.innerWidth);
+    expect(probe.top).toBeGreaterThanOrEqual(0);
+    expect(probe.bottom).toBeLessThanOrEqual(probe.innerHeight);
+    expect(probe.hit).toBe(true);
+  }
+});
+
 test('冷加载 JS 预算：首页不加载搜索分包，施工页受控在预算内', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   await context.route('**/*', (route) => route.continue());

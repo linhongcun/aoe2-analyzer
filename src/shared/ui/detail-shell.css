@@ -342,3 +342,105 @@ main .dh-hero .crumbs-row > a.fbbtn[href]:hover { background: var(--color-surfac
     opacity: 0.65;
   }
 }
+
+/* issue 2010：仅限单位/建筑/科技 16:9 氛围详情页（.dh-hero-stage），严格隔离 .bon-hero、.dh-hero-civ、首页与目录壳层。
+ * 全部遮罩仅经 color-mix(in srgb, var(--color-hero-surface) ...) 派生，不改动全局 --color-hero-scrim-* 与 tokens.css。 */
+.dh-hero-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+  border-bottom: 1px solid var(--color-line);
+}
+.dh-hero-stage > .dh-hero-top {
+  flex: 0 0 auto;
+  z-index: 2;
+}
+.dh-hero-stage > .dh-hero-top > .ctx-bar {
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-1) 0 0;
+  padding: 2px var(--space-3);
+}
+.dh-hero-stage > .dh-hero-body {
+  margin-top: auto;
+  align-items: start;
+  padding: var(--space-5) 0 var(--space-6);
+}
+.dh-hero-stage > .dh-hero-body > .dh-actions {
+  align-self: end;
+}
+.dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+  width: min(68%, 880px);
+  object-position: var(--dh-art-pos, 64% 24%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-text) 55%, transparent) 16%, var(--color-text) 32%);
+  mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-text) 55%, transparent) 16%, var(--color-text) 32%);
+}
+.dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    var(--color-hero-surface) 0%,
+    color-mix(in srgb, var(--color-hero-surface) 97%, transparent) 34%,
+    color-mix(in srgb, var(--color-hero-surface) 88%, transparent) 44%,
+    color-mix(in srgb, var(--color-hero-surface) 44%, transparent) 56%,
+    color-mix(in srgb, var(--color-hero-surface) 8%, transparent) 70%,
+    transparent 84%
+  );
+}
+@media (min-width: 901px) and (max-width: 1120px) {
+  .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
+    background: linear-gradient(
+      90deg,
+      var(--color-hero-surface) 0%,
+      color-mix(in srgb, var(--color-hero-surface) 97%, transparent) 42%,
+      color-mix(in srgb, var(--color-hero-surface) 88%, transparent) 54%,
+      color-mix(in srgb, var(--color-hero-surface) 44%, transparent) 66%,
+      color-mix(in srgb, var(--color-hero-surface) 10%, transparent) 78%,
+      transparent 90%
+    );
+  }
+}
+main .dh-hero-stage .crumbs-row > a.fbbtn[href] { box-shadow: var(--shadow-1); }
+.dh-hero-stage .dh-actions :is(.detail-copy-button, .eseg) { box-shadow: var(--shadow-1); }
+@media (max-width: 900px) {
+  .dh-hero-stage { min-height: 260px; }
+  .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: clamp(168px, 46vw, 240px);
+    object-position: var(--dh-art-pos-mobile, var(--dh-art-pos, 64% 24%));
+    -webkit-mask-image: linear-gradient(180deg, var(--color-text) 0%, var(--color-text) 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, var(--color-text) 0%, var(--color-text) 62%, transparent 100%);
+  }
+  .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      transparent clamp(84px, 22vw, 126px),
+      color-mix(in srgb, var(--color-hero-surface) 92%, transparent) clamp(114px, 30vw, 166px),
+      var(--color-hero-surface) clamp(132px, 35vw, 192px),
+      var(--color-hero-surface) 100%
+    );
+  }
+  .dh-hero-stage > .dh-hero-top { padding-top: var(--space-3); }
+  .dh-hero-stage > .dh-hero-top .crumbs-row { padding-bottom: 0; }
+  .dh-hero-stage > .dh-hero-top > .crumbs-row > nav.crumbs {
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: 100%;
+    padding: 5px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-1);
+  }
+  .dh-hero-stage > .dh-hero-body {
+    margin-top: 0;
+    align-items: start;
+    padding: clamp(92px, 24vw, 134px) 0 var(--space-4);
+  }
+  .dh-hero-stage > .dh-hero-body > .dh-actions {
+    align-self: start;
+    justify-content: flex-start;
+  }
+}
