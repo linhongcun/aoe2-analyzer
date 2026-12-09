@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import ts from 'typescript';
@@ -100,19 +100,6 @@ for (const c of read('civs')) {
   });
   c.bon.forEach((text, i) => add(`/civ/${c.en}/bonus/${i}`, `${c.zh}加成 ${i + 1}`, text));
   add(`/civ/${c.en}/bonus/team`, `${c.zh}团队加成`, c.tb);
-}
-for (const f of readdirSync(path.join(root, 'data/game/build-orders')).filter((f) => f.endsWith('.json'))) {
-  const b = read('build-orders/' + f.slice(0, -5));
-  add(`/sandbox/${b.id}`, b.name.zh, b.summary, {
-    route: `/sandbox?bo=${encodeURIComponent(b.id)}`,
-    kind: 'build',
-    stats: [
-      ['目标村民', b.target.vils],
-      ['步骤', b.steps.length],
-      ['目标时代', b.target.age],
-    ],
-    note: '时间以模拟结果为准；实战受地图和操作影响。',
-  });
 }
 const target = path.join(root, 'data/game/page-metadata.json');
 // 已有键保持原顺序，避免只因登记表遍历顺序变化而重写整份 JSON。

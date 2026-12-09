@@ -150,13 +150,13 @@ const ACTIVE_PAGES: readonly PageDef[] = [
   {
     key: 'sandbox', path: '/sandbox', kind: 'page', lane: 'tool', group: 'economy', primaryNav: true,
     label: '沙盘', en: 'Sandbox', icon: 'compass',
-    desc: '选好文明与地图，按 DE 188329 固定数据浏览 8 套经典开局、自由推演方案或对比不同思路的差距',
-    searchSub: '8 套经典开局、核心 3 项自由推演与方案对比', match: /^\/sandbox$/,
+    desc: '选好文明与地图，按 DE 188329 固定数据自由推演开局流程，或对比两套方案的差距',
+    searchSub: '核心 3 项自由推演与双方案对比', match: /^\/sandbox$/,
     aliases: ['builds', 'buildorder', 'build-orders', 'buildorders', 'build-order'],
     searchAliases: ['开局流程', '开局', 'Build Orders', 'build order', 'build-orders', 'kaiju', 'kjlc', '推演', '自由推演', '控制变量', 'A/B 对照', 'AB对照', '新手', '快攻'],
     searchPy: { py: 'shapan', pyi: 'sp' }, component: 'BuildOrderList',
     metaTitle: '沙盘',
-    metaDescription: '基于 DE 188329 固定数据的 1v1 经济与开局沙盘：浏览 8 套经典开局、自由推演开局目标与双方案对比。',
+    metaDescription: '基于 DE 188329 固定数据的 1v1 经济与开局沙盘：自由推演开局目标与双方案对比。',
   },
   {
     key: 'compare', path: '/compare', kind: 'page', lane: 'tool', group: 'reference',

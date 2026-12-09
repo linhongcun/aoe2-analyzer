@@ -1,214 +1,201 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
-import { buildOrders } from '../../data/buildOrders';
 import { getSandboxMapPhysicalModel, isSandboxSupportedMapId, resolveBuildMapEnv, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
-import { useLazyResource } from '../../shared/utils/useCoreTrees';
-import TimelineLoader from './TimelineLoader';
 import { BuildModeBar, type BuildMode } from './BuildModeBar';
-import { BuildTemplatesPanel } from './BuildTemplatesCatalog';
 import { SandboxEnvStep } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
 import CustomBuildLoader from './custom/CustomBuildLoader';
-import { SANDBOX_AB_B_KEYS, type SandboxMode } from './custom/sandboxAbTypes';
-import { BuildContext } from './BuildContext';
-import { readBuildsFocus } from './buildsFocus';
+import { SANDBOX_AB_B_KEYS, SANDBOX_LEGACY_CLASSIC_KEYS, type SandboxMode } from './custom/sandboxAbTypes';
 import { useBuildMapNotice } from './useBuildMapNotice';
-import type { ListMeta } from './listMeta';
 import './sandboxPrimitives.css';
-import './catalog.css';
 
-type ListMetaModule = typeof import('./listMeta');
-type MetaState = { civ: string; envKey: string; map: Record<string, ListMeta> };
+type LatchedLegacyNotice = { readonly cleanSearch: string; readonly text: string };
 
-const CUSTOM_PARAM_KEYS: readonly string[] = [
-  'v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'dist', 'house', 'step', 'herd', 'ev', 'hz',
-  ...SANDBOX_AB_B_KEYS,
-];
+const CUSTOM_TARGET_KEYS = ['age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'ev', 'hz'] as const;
 
-let cachedListMetaMod: ListMetaModule | null = null;
-let pendingListMetaMod: Promise<ListMetaModule> | null = null;
-function loadListMeta(): Promise<ListMetaModule> {
-  if (cachedListMetaMod) return Promise.resolve(cachedListMetaMod);
-  pendingListMetaMod ??= import('./listMeta').then((m) => (cachedListMetaMod = m)).catch((e: unknown) => { pendingListMetaMod = null; throw e; });
-  return pendingListMetaMod;
+function buildCleanedSearchParams(
+  prev: URLSearchParams,
+  opts: {
+    hasLegacyBo: boolean;
+    hasLegacyMode: boolean;
+    needCleanMap: boolean;
+    mapEnv: ResolvedBuildMapEnv;
+    hasCustomTargetKeys: boolean;
+  },
+): URLSearchParams {
+  const next = new URLSearchParams(prev);
+  for (const key of SANDBOX_LEGACY_CLASSIC_KEYS) next.delete(key);
+  if (opts.hasLegacyMode) next.delete('mode');
+  if (opts.hasLegacyBo && !opts.hasCustomTargetKeys) {
+    next.delete('step');
+    next.delete('v');
+  }
+  if (opts.needCleanMap) {
+    if (opts.mapEnv.kind === 'unknown') next.delete('map');
+    next.delete('tier');
+    if (opts.mapEnv.kind !== 'modeled') next.delete('herd');
+  }
+  return next;
 }
 
-function BuildCatalog({
-  sp, setSp, mapEnv, cleanedMapNotice, invalidBo, focusId, currentInvalid, activeMode,
-}: {
-  sp: URLSearchParams;
-  setSp: ReturnType<typeof useSearchParams>[1];
-  mapEnv: ResolvedBuildMapEnv;
-  cleanedMapNotice: string | null;
-  invalidBo: boolean;
-  focusId: string | null;
-  currentInvalid: boolean;
-  activeMode: SandboxMode;
-}) {
+/** #/sandbox：默认直达自由推演，二模式切换（自由推演 / 方案对比）与旧经典开局链接优雅降级（issue 2012）。 */
+export default function BuildOrderList() {
+  const [sp, setSp] = useSearchParams();
+  const location = useLocation();
+  const isAbMode = sp.get('mode') === 'ab';
+  const activeMode: SandboxMode = isAbMode ? 'ab' : 'custom';
+  const rawSearch = sp.toString();
+
+  const mapEnv = useMemo(() => resolveBuildMapEnv(sp.get('map'), sp.get('tier')), [sp]);
   const activeCiv = civByEn(sp.get('civ') ?? '');
-  const targetCiv = activeCiv?.en ?? 'Generic';
-  const envKey = `${mapEnv.mapId ?? 'generic'}:${mapEnv.tier}`;
-  const isPlannerWorkspace = activeMode !== 'classic';
-  const isAbMode = activeMode === 'ab';
-  const isCustomMode = activeMode === 'custom';
+  const locState = location.state as { buildsInvalidMapNotice?: string } | null;
+  const { mapStatusNotice, clearUnmodeledNotice, clearAllMapNotices } = useBuildMapNotice(mapEnv, locState?.buildsInvalidMapNotice ?? null);
 
-  const listMetaRes = useLazyResource(cachedListMetaMod, loadListMeta, !isPlannerWorkspace);
-  const listMetaMod = listMetaRes.data ?? cachedListMetaMod;
-  const listMetaError = Boolean(listMetaRes.error);
-  const [metaState, setMetaState] = useState<MetaState | null>(null);
-  const [expandedInfeasibleCiv, setExpandedInfeasibleCiv] = useState<string | null>(null);
-  const { mapStatusNotice, clearUnmodeledNotice, clearAllMapNotices } = useBuildMapNotice(mapEnv, cleanedMapNotice);
+  const hasLegacyBo = !isAbMode && sp.has('bo');
+  const hasLegacyMode = !isAbMode && sp.has('mode') && sp.get('mode') !== 'custom' && sp.get('mode') !== 'ab';
+  const hasLegacyView = !isAbMode && sp.has('view');
+  const hasLegacyVar = !isAbMode && sp.has('var');
+  const hasLegacyBKeys = !isAbMode && (sp.has('b_bo') || sp.has('b_kind'));
+  const needCleanLegacy = hasLegacyBo || hasLegacyMode || hasLegacyView || hasLegacyVar || hasLegacyBKeys;
+  const needCleanMap = !isAbMode && mapEnv.shouldCleanUrl;
+  const hasCustomTargetKeys = CUSTOM_TARGET_KEYS.some((k) => sp.has(k));
 
-  const groups = useMemo(() => (!isPlannerWorkspace && activeCiv && listMetaMod ? listMetaMod.classifyCatalogForCiv(activeCiv, buildOrders) : null), [activeCiv, listMetaMod, isPlannerWorkspace]);
+  const pendingLegacyText =
+    !isAbMode && (hasLegacyBo || hasLegacyMode || hasLegacyView)
+      ? activeCiv || mapEnv.kind === 'modeled'
+        ? '经典开局预设已下线，已保留文明与地图环境并进入自由推演。'
+        : '经典开局预设已下线，已为您进入自由推演。'
+      : null;
+
+  const expectedCleanSearch = useMemo(
+    () =>
+      needCleanLegacy || needCleanMap
+        ? buildCleanedSearchParams(sp, { hasLegacyBo, hasLegacyMode, needCleanMap, mapEnv, hasCustomTargetKeys }).toString()
+        : rawSearch,
+    [sp, needCleanLegacy, needCleanMap, hasLegacyBo, hasLegacyMode, mapEnv, hasCustomTargetKeys, rawSearch],
+  );
+
+  const [latchedLegacy, setLatchedLegacy] = useState<LatchedLegacyNotice | null>(null);
+  if (!isAbMode && pendingLegacyText) {
+    if (!latchedLegacy || latchedLegacy.cleanSearch !== expectedCleanSearch || latchedLegacy.text !== pendingLegacyText) {
+      setLatchedLegacy({ cleanSearch: expectedCleanSearch, text: pendingLegacyText });
+    }
+  } else if (latchedLegacy && (isAbMode || (!needCleanLegacy && rawSearch !== latchedLegacy.cleanSearch))) {
+    setLatchedLegacy(null);
+  }
+
   useEffect(() => {
-    if (!listMetaMod || listMetaError || isPlannerWorkspace) return;
-    let live = true;
-    const timer = setTimeout(() => { if (live) setMetaState({ civ: targetCiv, envKey, map: listMetaMod.buildCatalogMeta(buildOrders, targetCiv, { mapId: mapEnv.mapId, tier: mapEnv.tier }) }); }, 0);
-    return () => { live = false; clearTimeout(timer); };
-  }, [listMetaMod, listMetaError, targetCiv, envKey, mapEnv.mapId, mapEnv.tier, isPlannerWorkspace]);
-  useEffect(() => {
-    if (focusId && !currentInvalid && typeof document !== 'undefined' && buildOrders.some((b) => b.id === focusId)) document.getElementById(`bo-${focusId}`)?.scrollIntoView({ block: 'start' });
-  }, [focusId, currentInvalid, groups, metaState]);
+    if (isAbMode || (!needCleanLegacy && !needCleanMap)) return;
+    const nextState: Record<string, unknown> = { ...((location.state as Record<string, unknown> | null) ?? {}) };
+    if (mapEnv.kind === 'unknown' && mapEnv.notice) nextState.buildsInvalidMapNotice = mapEnv.notice;
+    setSp(
+      (prev) => buildCleanedSearchParams(prev, { hasLegacyBo, hasLegacyMode, needCleanMap, mapEnv, hasCustomTargetKeys }),
+      { replace: true, state: Object.keys(nextState).length ? nextState : location.state },
+    );
+  }, [isAbMode, needCleanLegacy, needCleanMap, hasLegacyBo, hasLegacyMode, mapEnv, hasCustomTargetKeys, setSp, location.state]);
 
-  const orderPath = (id: string) => {
-    const next = new URLSearchParams(sp);
-    next.set('bo', id);
-    for (const key of ['step', 'view', 'mode', ...CUSTOM_PARAM_KEYS]) next.delete(key);
-    return `/sandbox?${next}`;
-  };
+  const legacyNotice = !isAbMode
+    ? (pendingLegacyText ?? (latchedLegacy && rawSearch === latchedLegacy.cleanSearch ? latchedLegacy.text : null))
+    : null;
 
   const selectCiv = (en: string) => {
+    setLatchedLegacy(null);
     clearUnmodeledNotice();
     const next = new URLSearchParams(sp);
-    if (en) next.set('civ', en); else next.delete('civ');
+    if (en) next.set('civ', en);
+    else next.delete('civ');
     setSp(next, { replace: true });
   };
+
   const selectMap = (mapId: string | null) => {
+    setLatchedLegacy(null);
     clearAllMapNotices();
     const next = new URLSearchParams(sp);
-    if (mapId && isSandboxSupportedMapId(mapId)) { next.set('map', mapId); if (!hasMapHerdChoice(getSandboxMapPhysicalModel(mapId))) next.delete('herd'); }
-    else { next.delete('map'); next.delete('tier'); next.delete('herd'); }
+    if (mapId && isSandboxSupportedMapId(mapId)) {
+      next.set('map', mapId);
+      if (!hasMapHerdChoice(getSandboxMapPhysicalModel(mapId))) next.delete('herd');
+    } else {
+      next.delete('map');
+      next.delete('tier');
+      next.delete('herd');
+    }
     setSp(next, { replace: true });
   };
+
   const selectTier = (tier: DistanceTier) => {
     if (!mapEnv.mapId) return;
+    setLatchedLegacy(null);
     const next = new URLSearchParams(sp);
     next.set('map', mapEnv.mapId);
-    if (tier === 'typical') next.delete('tier'); else next.set('tier', tier);
+    if (tier === 'typical') next.delete('tier');
+    else next.set('tier', tier);
     setSp(next, { replace: true });
   };
 
-  const metaMap = metaState?.civ === targetCiv && metaState.envKey === envKey ? metaState.map : undefined;
-  const showInfeasible = expandedInfeasibleCiv === targetCiv && !!activeCiv;
-  const loadingSelected = !!activeCiv && !listMetaMod && !listMetaError;
-  const simSupported = activeCiv && listMetaMod ? listMetaMod.civSimSupported(activeCiv.en) : true;
-
   const setMode = (mode: BuildMode) => {
+    setLatchedLegacy(null);
     const next = new URLSearchParams(sp);
-    next.delete('view'); next.delete('step');
+    next.delete('view');
+    next.delete('step');
     if (mode === 'ab') {
       next.set('mode', 'ab');
-    } else if (mode === 'custom') {
-      next.set('mode', 'custom');
-      next.delete('bo');
-      for (const k of SANDBOX_AB_B_KEYS) next.delete(k);
-      if (isAbMode && sp.has('bo')) next.delete('v');
-      if (mapEnv.kind !== 'modeled' || !hasMapHerdChoice(mapEnv.model)) next.delete('herd');
     } else {
       next.delete('mode');
-      next.delete('bo');
-      for (const k of CUSTOM_PARAM_KEYS) next.delete(k);
+      for (const k of SANDBOX_AB_B_KEYS) next.delete(k);
+      for (const k of SANDBOX_LEGACY_CLASSIC_KEYS) next.delete(k);
+      if (!CUSTOM_TARGET_KEYS.some((k) => next.has(k))) next.delete('v');
+      if (mapEnv.kind !== 'modeled' || !hasMapHerdChoice(mapEnv.model)) next.delete('herd');
     }
     setSp(next, { replace: false });
   };
 
-  const modeHeading = activeMode === 'classic' ? '经典开局列表' : activeMode === 'custom' ? '自由推演配置' : '方案对比工作台';
+  const activeHerd: MapHerdPresetId =
+    !isAbMode && mapEnv.kind === 'modeled' && hasMapHerdChoice(mapEnv.model) && sp.get('herd')?.trim() === 'cow' ? 'cow' : 'sheep';
 
   return (
     <section className="pane" id="builds">
       <Breadcrumbs />
       <header className="bo-catalog-head">
-        <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /><span>SANDBOX · DE {__DATA_SOURCES__.patch.build}</span></p>
-        <h1 className="page-heading bo-catalog-title">沙盘</h1>
-        <p className="bo-catalog-lede">选好文明与地图，浏览经典开局、自由推演方案，或对比不同思路的差距。</p>
-      </header>
-      {invalidBo && (
-        <p className="note" role="status">
-          {isAbMode ? '链接中的经典开局无效，已为您保留方案对比。' : isCustomMode ? '链接中的预置场景无效，已为您保留自由推演模式。' : '链接中的预置场景无效，已显示全部经典开局。'}
+        <p className="ds-kicker">
+          <span className="ds-diamond" aria-hidden="true" />
+          <span>SANDBOX · DE {__DATA_SOURCES__.patch.build}</span>
         </p>
-      )}
+        <h1 className="page-heading bo-catalog-title">沙盘</h1>
+        <p className="bo-catalog-lede">选好文明与地图，按目标自由推演开局流程，或对比两套方案的差距。</p>
+      </header>
       <div className="sbx-shell">
+        {legacyNotice && (
+          <p className="bo-legacy-notice note" role="status" data-testid="bo-legacy-notice">
+            <Icon name="info" />
+            <span>{legacyNotice}</span>
+          </p>
+        )}
         <SandboxEnvStep
-          isAbMode={isAbMode} isPlannerWorkspace={isPlannerWorkspace} activeCiv={activeCiv} mapEnv={mapEnv}
-          activeHerd={(isCustomMode && mapEnv.kind === 'modeled' && hasMapHerdChoice(mapEnv.model) && sp.get('herd')?.trim() === 'cow' ? 'cow' : 'sheep') as MapHerdPresetId}
-          mapStatusNotice={mapStatusNotice} loadingSelected={loadingSelected}
-          listMetaError={listMetaError} groups={groups} simSupported={simSupported} onSelectCiv={selectCiv} onSelectMap={selectMap} onSelectTier={selectTier}
+          isAbMode={isAbMode}
+          activeCiv={activeCiv}
+          mapEnv={mapEnv}
+          activeHerd={activeHerd}
+          mapStatusNotice={mapStatusNotice}
+          onSelectCiv={selectCiv}
+          onSelectMap={selectMap}
+          onSelectTier={selectTier}
         />
-        {!isPlannerWorkspace && listMetaError && (
-          <div className="bo-load-error" role="alert"><Icon name="triangle-alert" /><span>开局数据加载失败，暂显示全部通用步骤。</span><button type="button" onClick={listMetaRes.retry}>重试</button></div>
-        )}
-        <h2 className="sr-only">{modeHeading}</h2>
-        <BuildModeBar mode={activeMode} templateCount={buildOrders.length} onChange={setMode} />
-        {isPlannerWorkspace ? (
-          <div id={`bo-panel-${activeMode}`} role="tabpanel" aria-labelledby={`bo-tab-${activeMode}`}>
-            <CustomBuildLoader activeMode={activeMode === 'ab' ? 'ab' : 'custom'} />
-          </div>
-        ) : (
-          <BuildTemplatesPanel
-            orders={buildOrders} activeCiv={activeCiv} mapEnv={mapEnv} metaMap={metaMap} loadingSelected={loadingSelected} listMetaError={listMetaError}
-            groups={groups} showInfeasible={showInfeasible} onToggleInfeasible={() => setExpandedInfeasibleCiv(showInfeasible ? null : targetCiv)} orderPath={orderPath}
-          />
-        )}
+        <h2 className="sr-only">{activeMode === 'custom' ? '自由推演配置' : '方案对比工作台'}</h2>
+        <BuildModeBar mode={activeMode} onChange={setMode} />
+        <div id={`bo-panel-${activeMode}`} role="tabpanel" aria-labelledby={`bo-tab-${activeMode}`}>
+          <CustomBuildLoader activeMode={activeMode} />
+        </div>
         <SandboxScienceFooter />
       </div>
-      <p className="bo-feedback-empty"><FeedbackLink kind="data" /></p>
+      <p className="bo-feedback-empty">
+        <FeedbackLink kind="data" />
+      </p>
     </section>
-  );
-}
-
-/** #/sandbox：外层唯一收口坏 bo/view/map/tier 链接清理与模式分流（ab > timeline > custom > classic）。 */
-export default function BuildOrderList() {
-  const [sp, setSp] = useSearchParams();
-  const location = useLocation();
-  const bo = sp.get('bo');
-  const mapEnv = useMemo(() => resolveBuildMapEnv(sp.get('map'), sp.get('tier')), [sp]);
-  const currentInvalid = !!bo && !buildOrders.some((b) => b.id === bo);
-  const staleView = sp.getAll('view').some((v) => v === 'practice' || v === 'print');
-  const needCleanMap = mapEnv.shouldCleanUrl;
-  const locState = location.state as { buildsInvalidBo?: boolean; buildsInvalidMapNotice?: string } | null;
-
-  useEffect(() => {
-    if (!currentInvalid && !staleView && !needCleanMap) return;
-    const nextState: Record<string, unknown> = { ...((location.state as Record<string, unknown> | null) ?? {}) };
-    if (currentInvalid) nextState.buildsInvalidBo = true;
-    if (mapEnv.kind === 'unknown' && mapEnv.notice) nextState.buildsInvalidMapNotice = mapEnv.notice;
-    setSp((prev) => {
-      const next = new URLSearchParams(prev);
-      if (currentInvalid) next.delete('bo');
-      if (staleView) next.delete('view');
-      if (needCleanMap) {
-        if (mapEnv.kind === 'unknown') next.delete('map');
-        next.delete('tier');
-        if (mapEnv.kind !== 'modeled') next.delete('herd');
-      }
-      return next;
-    }, { replace: true, state: Object.keys(nextState).length ? nextState : location.state });
-  }, [currentInvalid, staleView, needCleanMap, mapEnv.kind, mapEnv.notice, setSp, location.state]);
-
-  const isAbMode = sp.get('mode') === 'ab';
-  const isTimeline = !isAbMode && !!bo && buildOrders.some((b) => b.id === bo);
-  if (isTimeline) return <><BuildContext params={sp} /><TimelineLoader /></>;
-  const activeMode: SandboxMode = isAbMode ? 'ab' : sp.get('mode') === 'custom' ? 'custom' : 'classic';
-  return (
-    <BuildCatalog
-      sp={sp} setSp={setSp} mapEnv={mapEnv} cleanedMapNotice={locState?.buildsInvalidMapNotice ?? null}
-      invalidBo={currentInvalid || (locState?.buildsInvalidBo ?? false)} focusId={readBuildsFocus(location.state)} currentInvalid={currentInvalid} activeMode={activeMode}
-    />
   );
 }

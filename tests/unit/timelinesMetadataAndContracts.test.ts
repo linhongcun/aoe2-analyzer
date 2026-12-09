@@ -17,7 +17,7 @@ import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { TIMELINE_IMPACTS, assertTimelineShard, type TimelineGroup } from '../../src/data/entityTimelines';
 import { availableUnitAge, displayUnitAge, EARLY_UNIT_AGES, trainingUnitAge } from '../../src/domain/availabilityAge';
-import { simulateBuild, WALK, type Anomaly, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { simulateBuild, type Anomaly, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { buildingType, EXPLICIT_OTHER_BUILDINGS, TYPE_BY_EN } from '../../src/domain/buildings';
 import { DAT } from '../../src/domain/datEffects';
 import { DLCS } from '../../src/domain/dlc';
@@ -33,8 +33,7 @@ import {
   splitDefaultTimelineGroups,
   versionSortScore,
 } from '../../src/domain/timelineText';
-import { buildShareCard, SHARE_SITE, shortBoName } from '../../src/features/builds/shareCard';
-import { followupHint, stepEntities, villagerGroups } from '../../src/features/builds/timelineFollowups';
+import { stepEntities, villagerGroups } from '../../src/features/builds/timelineFollowups';
 import {
   bottleneckLabel,
   buildView,
@@ -86,23 +85,6 @@ describe('Build timeline model, followups & shareCard (#45 / #818)', () => {
     expect([parsed.bo, parsed.civ]).toEqual([bo.id, 'Franks']);
     expect(villagerGroups(tl).length).toBeGreaterThan(0);
     expect(bo.steps.some((s) => stepEntities(s).length > 0)).toBe(true);
-    expect(followupHint(tl.steps[0]!, false)).toContain('房子');
-
-    const card = buildShareCard({
-      view,
-      target: view.ages[0],
-      boId: bo.id,
-      boNameZh: bo.name.zh,
-      civEn: 'Franks',
-      civZh: '法兰克',
-      targetZh: '封建',
-      dist: WALK.default,
-      defaultDist: WALK.default,
-      house: true,
-      patchBuild: 188329,
-      siteRoot: 'linhongcun.github.io/aoe2-analyzer/',
-    });
-    expect([SHARE_SITE.length > 0, shortBoName('21P 斥候（通用）'), card.url.includes(bo.id)]).toEqual([true, '21P 斥候', true]);
   });
 });
 

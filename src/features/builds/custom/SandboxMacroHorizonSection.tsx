@@ -70,8 +70,6 @@ export function SandboxMacroHorizonSection({
   snapB,
   labelA,
   labelB,
-  sideAKind,
-  sideBKind,
   onSelectSec,
   onSyncBothHorizon,
   renderTimebarActions,
@@ -84,8 +82,6 @@ export function SandboxMacroHorizonSection({
   snapB: SandboxTimeSnapshot | null;
   labelA: string;
   labelB: string;
-  sideAKind: 'preset' | 'custom';
-  sideBKind: 'preset' | 'custom';
   onSelectSec: (sec: number) => void;
   onSyncBothHorizon?: (min: number) => void;
   renderTimebarActions?: (ctx: { selectedSec: number; snapshotA: SandboxTimeSnapshot; snapshotB: SandboxTimeSnapshot }) => ReactNode;
@@ -98,7 +94,6 @@ export function SandboxMacroHorizonSection({
     const activeSide = hasA ? 'A' : 'B';
     const activeSec = (hasA ? timelineA?.macroTrace?.horizonSec : timelineB?.macroTrace?.horizonSec) ?? 1200;
     const activeMin = Math.round(activeSec / 60);
-    const otherKind = hasA ? sideBKind : sideAKind;
     return (
       <section className="sbx-macro-section is-single-hint ds-card ds-grid-sm" aria-labelledby="sbx-macro-title" data-testid="sbx-macro-single-hint">
         <header className="sbx-macro-head ds-row-wrap">
@@ -108,9 +103,8 @@ export function SandboxMacroHorizonSection({
         <div className="sbx-macro-guide ds-inset ds-row-wrap-between">
           <p>
             仅方案 {activeSide} 开启了延展推演（至 <span className="num nw">{formatClockSec(activeSec)}</span>），同步两侧时长后即可查看双线对比趋势。
-            {otherKind === 'preset' ? ' 仅自由推演方案支持延展推演，请先将另一侧来源切为「自由推演」。' : ''}
           </p>
-          {otherKind === 'custom' && onSyncBothHorizon && (
+          {onSyncBothHorizon && (
             <button type="button" className="sbx-btn is-accent" data-testid="sbx-macro-sync-both" onClick={() => onSyncBothHorizon(activeMin)}>
               <span>
                 同步两侧至 <span className="num nw">{activeMin}:00</span>

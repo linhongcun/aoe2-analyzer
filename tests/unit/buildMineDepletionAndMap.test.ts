@@ -31,12 +31,10 @@ import { compareCompactBuilds } from '../../src/features/builds/custom/buildComp
 import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
 import {
   createCustomBuildCatalog,
-  CUSTOM_BUILD_PRESETS,
   reconcileDraftForCivAge,
-  resolvePresetDraft,
   rulesForCustomBuild,
 } from '../../src/features/builds/custom/customBuildCatalog';
-import { decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
+import { cloneCustomBuildDraft, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
 import { goalFromDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { trees } from './helpers';
 
@@ -145,14 +143,20 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     ]);
   });
 
-  it('无水体竞技场 URL 清理、目录隐藏船坞/海军、预设继承、nomad 隔离与精简对照矿耗校验', () => {
+  it('无水体竞技场 URL 清理、目录隐藏船坞/海军、nomad 隔离与精简对照矿耗校验', () => {
     const raw = 'mode=custom&v=1&civ=Bengalis&bld=82%3A1&prod=83%3A109%3A1%2C1759%3A82%3A1';
+    const canonical = 'v=1&civ=Bengalis&bld=82%3A1&prod=83%3A109%3A1%2C1759%3A82%3A1';
     const decV1 = decodeCustomBuildQuery(new URLSearchParams(raw), rulesFor);
-    expect([decV1.draft.mapId, decV1.hasPlanKeys, encodeCustomBuildQuery(decV1.draft, { generated: true })]).toEqual([null, true, raw]);
+    expect([decV1.draft.mapId, decV1.hasPlanKeys, decV1.notices, encodeCustomBuildQuery(decV1.draft, { generated: true })]).toEqual([
+      null,
+      true,
+      [],
+      canonical,
+    ]);
 
     const decArena = decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=arena&tier=min&civ=Spanish'), rulesFor);
     expect([decArena.hasPlanKeys, decArena.draft.mapId, decArena.draft.tier]).toEqual([false, 'arena', 'min']);
-    expect(encodeCustomBuildQuery(decArena.draft, { generated: false })).toBe('mode=custom&civ=Spanish&map=arena&tier=min');
+    expect(encodeCustomBuildQuery(decArena.draft, { generated: false })).toBe('civ=Spanish&map=arena&tier=min');
 
     const decNaval = decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=arena&prod=83:109:1,539:45:1'), rulesFor);
     expect(decNaval.draft.militaryProduction).toEqual([]);
@@ -167,18 +171,30 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
       ).draft.militaryProduction,
     ).toEqual([]);
 
-    const preset = CUSTOM_BUILD_PRESETS.find((p) => p.id === 'bengalis-ratha')!;
-    const genDraft = resolvePresetDraft({ core: CORE, trees }, preset, 'Bengalis');
-    const arenaDraft = resolvePresetDraft({ core: CORE, trees }, preset, 'Spanish', { mapId: 'arena', tier: 'min' });
+    const makeBengaliRathaDraft = (mapId: string | null, tier: 'min' | 'typical' | 'max' = 'typical') =>
+      reconcileDraftForCivAge(
+        { core: CORE, trees },
+        {
+          ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT),
+          civ: 'Bengalis',
+          mapId,
+          tier,
+          targetAge: 3,
+          buildings: [{ buildingId: 82, count: 1 }],
+          militaryProduction: [{ unitId: 1759, buildingId: 82, count: 1 }],
+        },
+      ).draft;
+    const genDraft = makeBengaliRathaDraft(null);
+    const arenaDraft = makeBengaliRathaDraft('arena', 'min');
     expect(goalFromDraft(arenaDraft).mapContext).toEqual({ mapId: 'arena', tier: 'min', hasWater: false, mineCaps: { gold: 8800, stone: 1750 } });
 
     expect(goalFromDraft({ ...arenaDraft, mapId: 'nomad' }).mapContext).toBeUndefined();
 
-    const slotGen = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: genDraft } })!;
+    const slotGen = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: genDraft } });
     const slotArena = resolveCompareSlot({
       ctx,
-      source: { kind: 'sandbox_custom', draft: resolvePresetDraft({ core: CORE, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical' }) },
-    })!;
+      source: { kind: 'sandbox_custom', draft: makeBengaliRathaDraft('arena', 'typical') },
+    });
     expect(slotArena.mineReport).not.toBeNull();
     expect(slotGen.mineReport).toBeNull();
     const cmp = compareCompactBuilds({ slotA: slotArena, slotB: slotGen, snapA: null, snapB: null, core: CORE, syncClockSec: null });

@@ -206,26 +206,11 @@ test('PK 与沙盘分享图生成、下载 PNG、复制链接与静态直达路�
   await page.goto(shareHref!);
   await expect(page.locator('.duel-win')).toHaveText(before);
 
-  // 沙盘分享卡数字与页面摘要一致 + 剪贴板复制含 Lucide Check 图标
-  await openHash('/sandbox?bo=fast-castle-boom&civ=Franks', { ready: '[data-t="timeline"]' });
-  const arrive = (await page.locator('[data-t="sum-arrive"] b').textContent())!.trim();
-  const shareBtn = page.locator('[data-t="share-card-btn"]').filter({ visible: true });
-  await shareBtn.click();
-  const dlg = page.getByRole('dialog', { name: '分享卡' });
-  await expect(dlg).toBeVisible();
-  await expect(dlg.locator('[data-t="card-cell-0"] b')).toHaveText(arrive);
-  await expect(dlg.locator('[data-t="card-basis"]')).toContainText(`游戏版本 ${PINS.patch.build}`);
-  const cardDl = page.waitForEvent('download');
-  await dlg.locator('[data-t="card-download"]').click();
-  expect((await cardDl).suggestedFilename()).toBe('aoe2-fast-castle-boom-Franks.png');
-  await page.keyboard.press('Escape');
-  await expect(dlg).toHaveCount(0);
-
-  await page.getByRole('button', { name: '复制链接', exact: true }).filter({ visible: true }).click();
-  const toast = page.locator('[data-t="toast-copied"]');
-  await expect(toast).toHaveText('链接已复制');
-  await expect(toast.locator('svg.lucide-check')).toHaveCount(1);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('/sandbox/fast-castle-boom/?civ=Franks');
+  // 自由推演结果区「复制链接」与剪贴板校验
+  await openHash('/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2', { ready: '.cbo-result' });
+  await page.getByRole('button', { name: '复制链接', exact: true }).first().click();
+  await expect(page.locator('.cbo-share-status')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('#/sandbox?v=1&civ=Franks');
 });
 
 test('四类详情页统一单行粘性章节栏与滚动不遮挡', async ({ page, openHash }) => {

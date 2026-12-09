@@ -494,8 +494,9 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
   await expect(sbStatus).toContainText('「游牧」为 0-TC 散民开局，暂不适用标准 TC 沙盘模型，已安全回退为「通用标准陆图」为您模拟。');
   await expect(sbStatus.getByRole('link', { name: /查看游牧物理模型/ })).toHaveAttribute('href', /#\/maps\?map=nomad$/);
 
-  await openHash('/sandbox?bo=fast-castle-boom&map=nomad', { ready: '[data-testid="timeline-map-status"]', viewport: { width: 1280, height: 900 } });
-  const tlStatus = page.getByTestId('timeline-map-status');
+  await openHash('/sandbox?bo=fast-castle-boom&map=nomad', { ready: '[data-testid="build-map-env-status"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线，已为您进入自由推演。');
+  const tlStatus = page.getByTestId('build-map-env-status');
   await expect(tlStatus).toContainText('「游牧」为 0-TC 散民开局，暂不适用标准 TC 沙盘模型');
   await expect(tlStatus.getByRole('link', { name: /查看游牧物理模型/ })).toHaveAttribute('href', /#\/maps\?map=nomad$/);
 

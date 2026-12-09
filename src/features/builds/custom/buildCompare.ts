@@ -1,4 +1,4 @@
-/** 双方案精简 6-8 行指标对照引擎：统一 B − A 中文方向、全行 symmetricRound 反对称与跨口径不硬减保护（issue 2005）。 */
+/** 双方案精简 6-8 行指标对照引擎：统一 B − A 中文方向与全行 symmetricRound 反对称（issue 2005 / issue 2012）。 */
 import type { Core } from '../../../data';
 import type { Res, Stock } from '../../../domain/buildSim';
 import type { PopSnapshot } from '../../../domain/customBuildPlanner';
@@ -21,7 +21,6 @@ export interface CompactComparisonReport {
   readonly syncClockSec: number | null;
   readonly slotA: CompareSlotSnapshot;
   readonly slotB: CompareSlotSnapshot;
-  readonly basisMismatch: boolean;
   readonly rows: readonly CompareMetricRow[];
 }
 
@@ -142,7 +141,6 @@ export function compareCompactBuilds(input: {
   readonly syncClockSec: number | null;
 }): CompactComparisonReport {
   const { slotA, slotB, snapA, snapB, core, syncClockSec } = input;
-  const basisMismatch = slotA.villagers.basis !== slotB.villagers.basis;
   const hasHarassmentEither = (slotA.harassmentEvents?.length ?? 0) > 0 || (slotB.harassmentEvents?.length ?? 0) > 0;
   const idleDiff = formatIdleDiff(slotA.tcIdleSec, slotB.tcIdleSec);
 
@@ -197,7 +195,7 @@ export function compareCompactBuilds(input: {
     ];
     if (hasHarassmentEither) rows.push(makeHarassmentRow(slotA, slotB));
 
-    return { mode: 'macro', syncClockSec, slotA, slotB, basisMismatch, rows };
+    return { mode: 'macro', syncClockSec, slotA, slotB, rows };
   }
 
   const rows: CompareMetricRow[] = [
@@ -251,9 +249,7 @@ export function compareCompactBuilds(input: {
     ),
   );
 
-  const vilDiff = basisMismatch
-    ? { text: '口径不同不硬减', tone: 'neutral' as CompareTone }
-    : fmtSignedIntDiff(total4Stock(slotA.villagers.split), total4Stock(slotB.villagers.split), '人', 'neutral');
+  const vilDiff = fmtSignedIntDiff(total4Stock(slotA.villagers.split), total4Stock(slotB.villagers.split), '人', 'neutral');
   rows.push(mkRow('villagers-split', '落地分民配比', fmtSplit(slotA.villagers.split), fmtSplit(slotB.villagers.split), vilDiff));
 
   const armyCntA = armyTotalCount(snapA);
@@ -274,5 +270,5 @@ export function compareCompactBuilds(input: {
     );
   }
 
-  return { mode: 'standard', syncClockSec: null, slotA, slotB, basisMismatch, rows };
+  return { mode: 'standard', syncClockSec: null, slotA, slotB, rows };
 }

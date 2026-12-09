@@ -1,44 +1,21 @@
-/** 双方案对照槽位类型与快照解析（自由推演 / 经典开局模板，issue 2005 精简收口）。 */
+/** 双方案对照槽位类型与快照解析（纯双侧自由推演，issue 2005 / issue 2012）。 */
 import { civByEn } from '../../../data';
-import { buildOrders } from '../../../data/buildOrders';
-import { ECO } from '../../../data/eco';
 import type { BuildHarassmentReport, HarassmentEvent } from '../../../domain/buildHarassmentTypes';
-import { cloneHarassmentEvents, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
-import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapNominalMineCaps } from '../../../domain/buildMapEnv';
-import type { DistanceTier } from '../../../domain/mapModelTypes';
+import { cloneHarassmentEvents } from '../../../domain/buildHarassment';
+import { getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
 import { evaluateBuildMineDepletion, type BuildMineDepletionReport } from '../../../domain/buildMineDepletion';
-import {
-  simulateBuild,
-  type BuildTimeline,
-  type Res,
-  type SimParams,
-  type SimulateBuildCustom,
-  type Stock,
-  type UpgradeData,
-} from '../../../domain/buildSim';
-import { simSupport } from '../../../domain/simSupport';
+import type { BuildTimeline, Res, Stock } from '../../../domain/buildSim';
 import type { CustomBuildOverrides, CustomBuildPlanResult, NormalizedCustomBuildGoal, PopSnapshot } from '../../../domain/customBuildPlanner';
 import { mmss } from '../timelineModel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { planDraft, type PlannerContext } from './plannerAdapter';
 
-type CompareSlotSource =
-  | { kind: 'template'; boId: string; civ: string; mapId?: string | null; tier?: DistanceTier; dist?: number; house?: boolean; harassmentEvents?: readonly HarassmentEvent[] }
-  | { kind: 'sandbox_custom'; draft: CustomBuildDraft; label?: string };
-
-interface TemplateSnapshotEnv {
-  readonly mapId?: string | null;
-  readonly tier?: DistanceTier;
-  readonly dist?: number;
-  readonly house?: boolean;
-  readonly harassmentEvents?: readonly HarassmentEvent[];
-}
+type CompareSlotSource = { kind: 'sandbox_custom'; draft: CustomBuildDraft; label?: string };
 
 export interface CompareSlotSnapshot {
   source: CompareSlotSource;
-  kind: 'template' | 'sandbox_custom';
+  kind: 'sandbox_custom';
   label: string;
-  calcBasisLabel: '经典步骤实算' | '自由推演求解';
   targetAge: 2 | 3 | 4;
   feasible: boolean;
   mineReport: BuildMineDepletionReport | null;
@@ -48,7 +25,7 @@ export interface CompareSlotSnapshot {
   tcIdleSec: number;
   market: { enabled: boolean; executedLots: number; fee: number | null; netDelta: Stock };
   stockAtTarget: { stepNumber: number; pointLabel: string; values: Stock } | null;
-  villagers: { basis: 'steady' | 'template-step'; basisLabel: string; split: Record<Res, number> };
+  villagers: { basis: 'steady'; basisLabel: string; split: Record<Res, number> };
   harassmentEvents?: readonly HarassmentEvent[];
   harassmentReport?: BuildHarassmentReport | null;
   readonly timeline?: BuildTimeline | null;
@@ -107,7 +84,6 @@ function snapshotFromCustom(source: CompareSlotSource, label: string, res: Custo
     source,
     kind: 'sandbox_custom',
     label,
-    calcBasisLabel: '自由推演求解',
     targetAge,
     feasible: res.status === 'feasible',
     mineReport,
@@ -129,73 +105,8 @@ function snapshotFromCustom(source: CompareSlotSource, label: string, res: Custo
   };
 }
 
-export function snapshotFromTemplate(ctx: PlannerContext, boId: string, civ: string, env?: TemplateSnapshotEnv): CompareSlotSnapshot | null {
-  const bo = buildOrders.find((x) => x.id === boId);
-  if (!bo) return null;
-  const targetAge = (bo.target.age === 2 ? 2 : bo.target.age === 4 ? 4 : 3) as 2 | 3 | 4;
-  const simCiv = civ && civ !== 'Generic' && simSupport(civ) ? civ : 'Generic';
-  const mapModel = getSandboxMapPhysicalModel(env?.mapId);
-  const mapId = mapModel ? mapModel.mapId : null;
-  const tier: DistanceTier = mapModel ? (env?.tier ?? 'typical') : 'typical';
-  const walkTiles = env?.dist ?? 4;
-  const autoHouses = env?.house ?? true;
-  const siteDistances = extractMapSiteDistances(mapModel, tier);
-  const mineCaps = mapNominalMineCaps(mapModel);
-  const harassmentEvents = cloneHarassmentEvents(env?.harassmentEvents);
-  const harassmentMapGoldDefaults = extractMapGoldRelocateDefaults(mapModel, tier);
-  const simParams: Partial<SimParams> = {
-    walkTiles,
-    autoHouses,
-    ...(siteDistances ? { siteDistances } : {}),
-    ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}),
-    ...(harassmentMapGoldDefaults ? { harassmentMapGoldDefaults } : {}),
-  };
-  const runOpts: SimulateBuildCustom = { includeAgeClickPop: true, ...(mineCaps ? { mineCaps } : {}) };
-  const upgrades = Object.fromEntries(ctx.core.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
-  const tl = simulateBuild(bo, simCiv, ctx.eco ?? ECO, upgrades, simParams, runOpts);
-  const ageOf = (k: 'feudal' | 'castle' | 'imperial') => tl.ageUps.find((x) => x.age === k);
-  const popOf = (k: 'feudal' | 'castle' | 'imperial'): PopSnapshot | null => {
-    const r = ageOf(k);
-    return r && r.clickVils !== undefined && r.clickPop !== undefined ? { villagers: r.clickVils, military: Math.max(0, r.clickPop - r.clickVils), totalPop: r.clickPop } : null;
-  };
-  const snap = stockAtAge(tl, targetAge);
-  const fallbackStep = tl.steps.at(-1);
-  const stepNum = (snap?.stepIndex ?? Math.max(0, tl.steps.length - 1)) + 1;
-  const stepAt = snap?.at ?? fallbackStep?.doneAt ?? 0;
-  const split = snap?.villagers ?? fallbackStep?.villagers ?? ZERO_STOCK;
-
-  return {
-    source: { kind: 'template', boId, civ, mapId, tier, dist: walkTiles, house: autoHouses, ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}) },
-    kind: 'template',
-    label: `${bo.name.zh}（${civZhOf(civ)}）`,
-    calcBasisLabel: '经典步骤实算',
-    targetAge,
-    feasible: !tl.anomalies.some((a) => a.type === 'timeout'),
-    mineReport: mapModel && tl.mineralExtraction ? evaluateBuildMineDepletion({ mapId: mapModel.mapId, mapName: mapModel.name, extraction: tl.mineralExtraction, allowExtrapolation: false }) : null,
-    ages: { feudal: ageOf('feudal')?.reachAt ?? null, castle: ageOf('castle')?.reachAt ?? null, imperial: ageOf('imperial')?.reachAt ?? null },
-    clickPops: { feudal: popOf('feudal'), castle: popOf('castle'), imperial: popOf('imperial') },
-    milestones: { buildingStartAt: null, buildingDoneAt: null, feudalLastUnitDoneAt: null, imperialFirstUnitDoneAt: null },
-    tcIdleSec: tl.tcIdleTotal,
-    market: { enabled: false, executedLots: 0, fee: null, netDelta: { ...ZERO_STOCK } },
-    stockAtTarget: snap ? { stepNumber: stepNum, pointLabel: `第 ${stepNum} 步约 ${mmss(stepAt)}`, values: snap.stock } : null,
-    villagers: { basis: 'template-step', basisLabel: `经典开局第 ${stepNum} 步（约 ${mmss(stepAt)}）实际分民`, split: { food: split.food, wood: split.wood, gold: split.gold, stone: split.stone } },
-    harassmentEvents,
-    harassmentReport: tl.harassmentReport ?? null,
-    timeline: tl,
-  };
-}
-
-export function resolveCompareSlot(input: { ctx: PlannerContext; source: CompareSlotSource }): CompareSlotSnapshot | null {
+export function resolveCompareSlot(input: { ctx: PlannerContext; source: CompareSlotSource }): CompareSlotSnapshot {
   const { ctx, source } = input;
-  if (source.kind === 'sandbox_custom') {
-    const fallbackLabel = source.draft.civ === 'Generic' ? '自由推演（通用文明）' : `自由推演（${civZhOf(source.draft.civ)}）`;
-    return snapshotFromCustom(source, source.label ?? fallbackLabel, planDraft(ctx, source.draft));
-  }
-  return snapshotFromTemplate(ctx, source.boId, source.civ, {
-    mapId: source.mapId ?? null,
-    tier: source.tier ?? 'typical',
-    dist: source.dist ?? 4,
-    house: source.house ?? true,
-    harassmentEvents: source.harassmentEvents,
-  });
+  const fallbackLabel = source.draft.civ === 'Generic' ? '自由推演（通用文明）' : `自由推演（${civZhOf(source.draft.civ)}）`;
+  return snapshotFromCustom(source, source.label ?? fallbackLabel, planDraft(ctx, source.draft));
 }

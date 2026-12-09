@@ -344,8 +344,8 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     });
 
     expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).draft.mapId).toBeNull();
-    const decAb = decodeSandboxAbQuery(new URLSearchParams('ab=1&b_map=black-forest&b_tier=max'), rulesFor, ctx);
-    expect(decAb.state.sideB.kind === 'preset' ? decAb.state.sideB.mapId : decAb.state.sideB.draft.mapId).toBeNull();
+    const decAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&b_map=black-forest&b_tier=max'), rulesFor, ctx);
+    expect(decAb.state.sideB.draft.mapId).toBeNull();
 
     const badGoal: CustomBuildGoal = {
       schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],

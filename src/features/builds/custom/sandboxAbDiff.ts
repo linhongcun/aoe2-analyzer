@@ -165,56 +165,38 @@ export function summarizeSandboxSideDiff(
   sideB: SandboxSideConfig,
 ): SandboxSideDiffSummary {
   const cascade: SandboxCascadeAdjustment[] = [];
+  const a = sideA.draft;
+  const b = sideB.draft;
+  let base = a;
   let hasDiff = false;
-
-  if (sideA.kind !== sideB.kind) {
+  if (a.civ !== b.civ) {
     hasDiff = true;
-  } else if (sideA.kind === 'preset' && sideB.kind === 'preset') {
-    const skipHunsHouse = sideA.civ === 'Huns' || sideB.civ === 'Huns';
-    if (sideA.civ !== sideB.civ && (sideA.civ === 'Huns') !== (sideB.civ === 'Huns')) {
-      cascade.push({ kind: 'reconcile_notice', textZh: '匈奴无需建造房屋（自动造房已由文明特性豁免）', affectsTarget: false });
-    }
-    hasDiff =
-      sideA.boId !== sideB.boId ||
-      sideA.civ !== sideB.civ ||
-      sideA.mapId !== sideB.mapId ||
-      (sideA.mapId !== null && sideA.tier !== sideB.tier) ||
-      sideA.dist !== sideB.dist ||
-      (!skipHunsHouse && sideA.house !== sideB.house) ||
-      encodeHarassmentParam(sideA.harassmentEvents) !== encodeHarassmentParam(sideB.harassmentEvents);
-  } else if (sideA.kind === 'custom' && sideB.kind === 'custom') {
-    const a = sideA.draft;
-    const b = sideB.draft;
-    let base = a;
-    if (a.civ !== b.civ) {
-      hasDiff = true;
-      const rec = reconcileDraftForCivAge(ctx, { ...cloneCustomBuildDraft(a), civ: b.civ });
-      base = rec.draft;
-      cascade.push(...buildCivCascade(ctx, a, rec.draft, rec.notices, b.civ));
-    }
-    const skipHunsHouse = a.civ === 'Huns' || b.civ === 'Huns';
-    const mapDiffers = base.mapId !== b.mapId || (base.mapId !== null && base.tier !== b.tier);
-    const herdDiffers = !mapDiffers && supportsMapHerdChoice(base.mapId) && supportsMapHerdChoice(b.mapId) && base.herd !== b.herd;
-    hasDiff =
-      hasDiff ||
-      mapDiffers ||
-      herdDiffers ||
-      base.deer !== b.deer ||
-      base.dist !== b.dist ||
-      (!skipHunsHouse && base.house !== b.house) ||
-      base.targetAge !== b.targetAge ||
-      base.loom !== b.loom ||
-      !sameNumArr(base.ecoTechs, b.ecoTechs) ||
-      !sameBuildings(base.buildings, b.buildings) ||
-      base.tcVillagers !== b.tcVillagers ||
-      !sameMilitary(base.militaryProduction, b.militaryProduction) ||
-      !sameFt(base.feudalTransition, b.feudalTransition) ||
-      !sameMarket(base.market, b.market) ||
-      base.maintenance !== b.maintenance ||
-      !sameScalarOverrides(base.overrides, b.overrides) ||
-      base.horizonMin !== b.horizonMin ||
-      encodeHarassmentParam(a.harassmentEvents) !== encodeHarassmentParam(b.harassmentEvents);
+    const rec = reconcileDraftForCivAge(ctx, { ...cloneCustomBuildDraft(a), civ: b.civ });
+    base = rec.draft;
+    cascade.push(...buildCivCascade(ctx, a, rec.draft, rec.notices, b.civ));
   }
+  const skipHunsHouse = a.civ === 'Huns' || b.civ === 'Huns';
+  const mapDiffers = base.mapId !== b.mapId || (base.mapId !== null && base.tier !== b.tier);
+  const herdDiffers = !mapDiffers && supportsMapHerdChoice(base.mapId) && supportsMapHerdChoice(b.mapId) && base.herd !== b.herd;
+  hasDiff =
+    hasDiff ||
+    mapDiffers ||
+    herdDiffers ||
+    base.deer !== b.deer ||
+    base.dist !== b.dist ||
+    (!skipHunsHouse && base.house !== b.house) ||
+    base.targetAge !== b.targetAge ||
+    base.loom !== b.loom ||
+    !sameNumArr(base.ecoTechs, b.ecoTechs) ||
+    !sameBuildings(base.buildings, b.buildings) ||
+    base.tcVillagers !== b.tcVillagers ||
+    !sameMilitary(base.militaryProduction, b.militaryProduction) ||
+    !sameFt(base.feudalTransition, b.feudalTransition) ||
+    !sameMarket(base.market, b.market) ||
+    base.maintenance !== b.maintenance ||
+    !sameScalarOverrides(base.overrides, b.overrides) ||
+    base.horizonMin !== b.horizonMin ||
+    encodeHarassmentParam(a.harassmentEvents) !== encodeHarassmentParam(b.harassmentEvents);
 
   const targetChanged = cascade.some((c) => c.affectsTarget);
   let cascadeSummaryZh: string | null = null;

@@ -5,8 +5,6 @@
  */
 import { readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BUILD_ALIAS_ROWS, BUILD_ALIASES } from '../../src/data/aliases';
-import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import {
   CHUNK_RELOAD_STORAGE_KEY,
@@ -54,16 +52,13 @@ describe('Search scoring, pinyin, aliases & route registry / retirement (#36 / #
     const sample: SearchItem[] = [
       { kind: 'unit', id: '569', zh: '游侠', en: 'Paladin', href: '/unit/569', sub: '', py: 'youxia', pyi: 'yx', aliases: ['圣骑士'] },
       { kind: 'unit', id: '38', zh: '骑士', en: 'Knight', href: '/unit/38', sub: '', py: 'qishi', pyi: 'qs' },
-      { kind: 'build', id: 'fast-castle-boom', zh: '直城爆经济', en: 'Fast Castle Boom', href: '/builds?bo=fast-castle-boom', sub: '', aliases: BUILD_ALIASES['fast-castle-boom'] ?? [] },
+      { kind: 'page', id: 'sandbox', zh: '沙盘', en: 'Sandbox', href: '/sandbox', sub: '', aliases: ['开局流程', '推演'] },
     ];
     expect([norm('  Paladin '), TIER.exact > TIER.alias]).toEqual(['paladin', true]);
     expect(score(sample[0]!, '游侠')).toBeGreaterThan(score(sample[0]!, 'yx'));
     expect(search(sample, '圣骑士')[0]?.id).toBe('569');
     expect(search(sample, 'yx')[0]?.id).toBe('569');
-    expect(BUILD_ALIAS_ROWS.length).toBeGreaterThan(0);
-    for (const id of Object.keys(BUILD_ALIASES)) {
-      expect(buildOrders.some((b) => b.id === id), id).toBe(true);
-    }
+    expect(PAGES.find((p) => p.key === 'sandbox')?.searchAliases).toEqual(expect.arrayContaining(['开局流程', '推演']));
 
     // Registry invariants & retired routes redirected to '/' (#891 / #1753 / #1771 / #1772)
     for (const key of ['events', 'players', 'player-detail']) {

@@ -120,17 +120,6 @@ test.describe('#359 科技链接虚线不再吃到时间轴留白', () => {
       expect(gap.covers).toBe(false);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     });
-
-  test('@360 时间轴容器仍留出底部分享条的 110px', async ({ page }) => {
-    await go(page, '/builds?bo=scouts-18', 360);
-    await expect(page.locator('section.pane.tl')).toHaveCSS('padding-bottom', '110px');
-    await expect(page.locator('.tl-steps')).toBeVisible();
-  });
-
-  test('@1280 时间轴容器没有那段底边留白', async ({ page }) => {
-    await go(page, '/builds?bo=scouts-18', 1280, 'light', 900);
-    await expect(page.locator('section.pane.tl')).toHaveCSS('padding-bottom', '0px');
-  });
 });
 
 test.describe('#366 评估口径说明不被「数据来源与反馈」盖住', () => {

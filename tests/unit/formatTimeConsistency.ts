@@ -10,7 +10,6 @@ import { simulateBuild, WALK, type EcoData, type UpgradeData } from '../../src/d
 import { simSupport } from '../../src/domain/simSupport';
 import { formatClock } from '../../src/domain/formatTime';
 import { buildView, rowTime, summaryText } from '../../src/features/builds/timelineModel';
-import { timeText } from '../../src/features/builds/listMeta';
 
 const UPS = Object.fromEntries((units as { id: number; up?: unknown }[]).filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
 const ECO = eco as unknown as EcoData;
@@ -46,11 +45,6 @@ export function checkCombo(boId: string, civ: string) {
         const main = summaryText(v.top, '').main;
         if (v.top.type === 'pop_block') expect(main, ctx).toBe(`卡人口 约 ${formatClock(v.top.from)} 起`);
         else expect(main.endsWith(` 约 ${formatClock(v.top.total!)}`), ctx).toBe(true);
-      }
-      // 列表页（通用、默认参数）
-      if (civ === 'Generic' && house && dist === WALK.default) {
-        const list = timeText(tl.ageUps, bo.target.age);
-        for (const a of tl.ageUps.filter((x) => list.includes(x.age === 'feudal' ? '封建' : '城堡'))) expect(list, ctx).toContain(formatClock(a.reachAt));
       }
     }
 }

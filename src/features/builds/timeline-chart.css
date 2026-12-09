@@ -230,3 +230,7 @@
   .tlc-metrics { grid-template-columns: minmax(0, 1fr); }
   .tlc-bn-pill-sep { display: none; }
 }
+
+/* 魏赠村明细（原 wei.css 并入，issue 2012） */
+.tl-wei-grants p { margin: 0; }
+.tl-wei-grants ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }

@@ -353,10 +353,6 @@ export function parseQuery(sp: URLSearchParams, boIds: string[], civIds: string[
   };
 }
 
-/** #3 390 宽 2×2 摘要：主要卡点文案超过这么多字时占满一整行（Jony 44c7bed，边界 >14） */
-export const BN_LONG_CHARS = 14;
-export const isLongBottleneck = (text: string) => [...text].length > BN_LONG_CHARS;
-
 /** #42：步骤说明拆段，不需要房子的文明（匈奴）把造房片段标成 skip（界面置灰 + 删除线 +「匈奴不需要」）。noHouses=false 时原样一段。 */
 export type NotePart = { text: string; skip?: true };
 export function noteParts(note: string, houseText: readonly string[] | undefined, noHouses: boolean): NotePart[] {

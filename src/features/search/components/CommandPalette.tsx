@@ -7,7 +7,7 @@ import { img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { useSearchIndex } from '../hooks';
 
-const KIND = { page: '页面', build: '开局', civ: '文明', unit: '单位', tech: '科技', building: '建筑', bonus: '加成' } as const;
+const KIND = { page: '页面', civ: '文明', unit: '单位', tech: '科技', building: '建筑', bonus: '加成' } as const;
 
 /** Ctrl/Cmd+K 全局命令面板 */
 export default function CommandPalette({ open, onClose, initialQuery }: { open: boolean; onClose: () => void; initialQuery?: string }) {
@@ -81,7 +81,7 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
           ) : (
             res.map((r, i) => {
               const pageIcon = r.kind === 'page' ? sectionOf(r.href.split(/[?#]/)[0] ?? r.href)?.icon : undefined;
-              const groupOf = (kind: string) => (kind === 'page' || kind === 'build' ? '页面与工具' : '资料条目');
+              const groupOf = (kind: string) => (kind === 'page' ? '页面与工具' : '资料条目');
               const group = groupOf(r.kind);
               const prevGroup = i > 0 ? groupOf(res[i - 1]!.kind) : undefined;
               return (

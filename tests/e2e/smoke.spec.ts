@@ -24,7 +24,7 @@ const ROUTES: [string, string][] = [
   ['#buildings', '#bgrid .card'],
   ['#/building/82', '#building h1'],
   ['#building/1251', '#building h1'],
-  ['#builds', '#builds [data-t="build-order"]'],
+  ['#builds', '#builds .cbo-layout'],
   ['#list', '#grid .card'],
   ['#civ/Armenians', '#detail h1'],
   ['#/civ/Franks', '#detail h1'],
@@ -126,7 +126,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/compare', '#ctab tr'],
     ['#/simulator', '#simwork .simtab'],
     ['#/duel', '#duel-res .duel-win'],
-    ['#/sandbox', '#builds [data-t="build-order"]'],
+    ['#/sandbox', '#builds .cbo-layout'],
     ['#/production', '[data-testid="production-page"]'],
   ];
   await page.goto('./');
@@ -492,14 +492,14 @@ test('footer data version links to about-data page with pins and patch notes', a
   await expect(page.locator('a[data-t="patch-note"]').first()).toHaveAttribute('href', new RegExp(`docs/patch-notes/${PINS.patch.build}\\.md$`));
 });
 
-test('build orders read-only list renders all entries with sources', async ({ page }) => {
+test('sandbox defaults to free planner without preset catalog and degrades legacy bo links', async ({ page }) => {
   await page.goto('./#/builds');
-  const items = page.locator('[data-t="build-order"]');
-  await expect(items).toHaveCount(8);
-  await expect(page.locator('.bo-steps, .tl-empty')).toHaveCount(0);
-  await expect(items.first()).not.toContainText('来源');
+  await expect(page.locator('#builds .cbo-layout')).toBeVisible();
+  await expect(page.locator('[data-t="build-order"]')).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveCount(2);
   await page.goto('./#/builds?bo=scouts-18');
-  await expect(page.getByRole('region', { name: '开局来源与估算限制' }).locator('a[href*="aoe2guide.com"]')).toHaveCount(1);
+  await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线');
+  await expect(page).toHaveURL(/#\/sandbox$/);
 });
 
 test('rating help: beside 能力评分, opens/closes by click, outside click and Esc, focus moves in and back', async ({ page }) => {

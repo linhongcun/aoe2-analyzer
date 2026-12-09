@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Route } from '@playwright/test';
-import { BUILD_ALIAS_ROWS } from '../../src/data/aliases';
 import { expect, expectAgeValue, expectAxeClean, expectNoHorizontalOverflow, pickAge, readUnitOptionValues, test, type Page } from './fixtures';
 
-const buildName = (id: string) =>
-  (JSON.parse(readFileSync(new URL(`../../data/game/build-orders/${id}.json`, import.meta.url), 'utf8')) as { name: { zh: string } }).name.zh;
 const monkName = (JSON.parse(readFileSync(new URL('../../data/game/units.json', import.meta.url), 'utf8')) as { id: number; zh: string }[]).find(
   (u) => u.id === 125,
 )!.zh;
@@ -38,7 +35,7 @@ async function holdChunk(page: Page, pattern: RegExp) {
   };
 }
 
-test('全局搜索懒加载：分包未到时占位非 option、提前输入不丢字、放行后出开局与单位别名', async ({ page, openHash }) => {
+test('全局搜索懒加载：分包未到时占位非 option、提前输入不丢字、放行后出沙盘与单位别名', async ({ page, openHash }) => {
   // 1. 扣住 CommandPalette 分包，验证加载外壳非 option 且输入保真
   const paletteGate = await holdChunk(page, /\/assets\/CommandPalette-[^/]+\.js(?:\?.*)?$/);
   try {
@@ -51,12 +48,12 @@ test('全局搜索懒加载：分包未到时占位非 option、提前输入不�
     await expect(loading).toBeVisible();
     await expect(loading).toHaveAttribute('role', 'presentation');
     await expect(list.getByRole('option')).toHaveCount(0);
-    await dialog.getByLabel('全局搜索', { exact: true }).fill('黑快直城');
+    await dialog.getByLabel('全局搜索', { exact: true }).fill('沙盘');
     paletteGate.release();
     await expect(loading).toHaveCount(0);
     const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
-    await expect(box).toHaveValue('黑快直城');
-    await expect(list.getByRole('option').filter({ hasText: buildName('drush-fc') })).toBeVisible();
+    await expect(box).toHaveValue('沙盘');
+    await expect(list.getByRole('option').filter({ hasText: '沙盘' }).first()).toBeVisible();
   } finally {
     await paletteGate.dispose();
   }
@@ -129,26 +126,19 @@ test('全局搜索空态 6 项高频直达、键盘导航与焦点归还、已�
   await expect(searchBtn).toBeFocused();
 });
 
-test('全局搜索开局别名、大小写/空格不敏感、单位优先与匈牙利轻骑兵消歧（#1055）', async ({ page, openHash }) => {
+test('全局搜索清净无经典预设、沙盘旧词直达、单位优先与匈牙利轻骑兵消歧（#1055）', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home' });
   const { box, options } = await openPalette(page);
 
-  for (const [alias, ids] of BUILD_ALIAS_ROWS.slice(0, 6)) {
-    await box.fill(alias);
-    const boHits = options.filter({ hasText: '沙盘 · 预置经典场景' });
-    await expect(boHits.first()).toBeVisible();
-    const texts = (await boHits.allInnerTexts()).slice(0, ids.length);
-    const names = ids.map(buildName);
-    for (const h of texts)
-      expect(
-        names.some((n) => h.includes(n)),
-        `${alias}: ${h}`,
-      ).toBe(true);
+  for (const q of ['开局', '推演', '开局流程']) {
+    await box.fill(q);
+    await expect(options.filter({ hasText: '沙盘' }).first()).toBeVisible();
+    await expect(options.filter({ hasText: '沙盘 · 预置经典场景' })).toHaveCount(0);
   }
+  await box.fill('黑快直城');
+  await expect(options.filter({ hasText: '沙盘 · 预置经典场景' })).toHaveCount(0);
 
-  // 大小写/空格不敏感与兵种词不被开局压过
-  await box.fill('Fast Castle');
-  await expect(options.filter({ hasText: buildName('fast-castle-boom') }).first()).toBeVisible();
+  // 兵种词精确命中单位且零预置经典场景干扰
   for (const q of ['武士', '骑士', '长剑']) {
     await box.fill(q);
     await expect(options.filter({ has: page.locator('.tag', { hasText: /^单位$/ }) }).first()).toBeVisible();
@@ -171,12 +161,12 @@ test('全局搜索开局别名、大小写/空格不敏感、单位优先与匈�
 });
 
 test('CivPicker 键盘过滤防竞态 Enter、方向键选择、Tab 关闭回焦与空态提示', async ({ page, openHash }) => {
-  await openHash('/sandbox?bo=scouts-18', { ready: '[data-t="timeline"]' });
-  const trigger = page.locator('#tlciv');
+  await openHash('/sandbox', { ready: '#bociv' });
+  const trigger = page.locator('#bociv');
 
   // 同一 tick 改值 + Enter 不得误选未匹配文明
   for (const text of ['法兰克', 'zzzz']) {
-    await openHash('/sandbox?bo=scouts-18', { ready: '[data-t="timeline"]' });
+    await openHash('/sandbox', { ready: '#bociv' });
     await trigger.click();
     await expect(page.locator('.cp-q')).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -191,14 +181,15 @@ test('CivPicker 键盘过滤防竞态 Enter、方向键选择、Tab 关闭回焦
   }
 
   // 正常输入 + Enter 选中法兰克，Tab 到关闭钮取消不改文明
-  await openHash('/sandbox?bo=scouts-18', { ready: '[data-t="timeline"]' });
+  await openHash('/sandbox', { ready: '#bociv' });
   await trigger.click();
   await expect(page.locator('.cp-q')).toBeFocused();
   await page.locator('.cp-q').fill('法兰克');
   await expect(page.locator('.cp-opt[data-civ="Franks"]')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/civ=Franks/);
-  await expect(page.locator('[data-t="sum-civ"]')).toHaveText('按法兰克计');
+  await expect(trigger).toContainText('法兰克');
+  await expect(page.locator('.bo-civ-summary')).toBeVisible();
 
   await trigger.click();
   await expect(page.locator('.cp-q')).toBeFocused();

@@ -20,8 +20,8 @@ const PAGES = [
   ['units', '#ugrid .unit-row'],
   ['unit/569/Franks/4?tab=sim', '#sim .simtab'],
   ['duel', '#duel-res'],
-  ['builds', '[data-t="build-order"]'],
-  ['builds?bo=scouts-18', '.tl-steps'],
+  ['sandbox', '.cbo-layout'],
+  ['sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2', '.cbo-result'],
   ['maps', '.map-guide'],
 ] as const;
 
@@ -215,10 +215,10 @@ test('#6 手机点击导航遮罩关闭抽屉并恢复菜单按钮焦点', async
   await expect(trigger).toBeFocused();
 });
 
-test('#6 开局页固定分享条不会遮挡手机导航的外观按钮', async ({ page }) => {
+test('#6 沙盘自由推演操作栏不会遮挡手机导航的外观按钮', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await ready(page, 'builds?bo=scouts-18', '.tl-steps');
-  await expect(page.locator('.tl-share-sticky')).toBeVisible();
+  await ready(page, 'sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2', '.cbo-result');
+  await expect(page.locator('.cbo-mobile-actions')).toBeVisible();
   await page.getByRole('button', { name: '菜单', exact: true }).click();
   const nav = page.getByRole('dialog', { name: '主导航', exact: true });
   await nav.getByRole('radio', { name: '深色', exact: true }).click();

@@ -6,14 +6,12 @@ export type BuildMode = SandboxMode;
 
 export interface BuildModeBarProps {
   readonly mode: BuildMode;
-  readonly templateCount: number;
   readonly onChange: (mode: BuildMode) => void;
 }
 
-/** 同级三模式切换栏：经典开局 / 自由推演 / 方案对比（issue 2004 / issue 2005 冻结共享契约）。 */
-export function BuildModeBar({ mode, templateCount, onChange }: BuildModeBarProps) {
-  const tabs: { id: BuildMode; label: ReactNode; icon: 'list-ordered' | 'filter' | 'scale'; count?: number }[] = [
-    { id: 'classic', label: <span>经典开局</span>, icon: 'list-ordered', count: templateCount },
+/** 同级二模式切换栏：自由推演 / 方案对比（issue 2012 收敛契约）。 */
+export function BuildModeBar({ mode, onChange }: BuildModeBarProps) {
+  const tabs: { id: BuildMode; label: ReactNode; icon: 'filter' | 'scale' }[] = [
     { id: 'custom', label: <span>自由推演</span>, icon: 'filter' },
     { id: 'ab', label: <span>方案对比</span>, icon: 'scale' },
   ];
@@ -49,7 +47,6 @@ export function BuildModeBar({ mode, templateCount, onChange }: BuildModeBarProp
             <Icon name={tab.icon} />
           </span>
           {tab.label}
-          {tab.count !== undefined && <span className="bo-mode-count num nw">{tab.count}</span>}
         </button>
       ))}
     </div>

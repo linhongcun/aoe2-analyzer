@@ -46,7 +46,6 @@ export function CustomBuildForm({
   siteDistances,
   mapGoldDefaults,
   harassmentRevealSignal,
-  horizonResetKey,
   updateDraft,
   setTimelineSetting,
   onHorizonInvalidChange,
@@ -57,7 +56,6 @@ export function CustomBuildForm({
   siteDistances?: Partial<SiteDistances>;
   mapGoldDefaults?: HarassmentMapGoldDefaults;
   harassmentRevealSignal: number;
-  horizonResetKey: number;
   updateDraft: Update;
   setTimelineSetting: (key: string, value: string | null) => void;
   onHorizonInvalidChange: (invalid: boolean) => void;
@@ -306,7 +304,6 @@ export function CustomBuildForm({
         siteDistances={siteDistances}
         mapGoldDefaults={mapGoldDefaults}
         harassmentRevealSignal={harassmentRevealSignal}
-        horizonResetKey={horizonResetKey}
         updateDraft={updateDraft}
         setTimelineSetting={setTimelineSetting}
         onHorizonInvalidChange={onHorizonInvalidChange}

@@ -5,12 +5,10 @@ import { buildingAge, litTreeIds, militaryTechAge } from '../../../domain/availa
 import { freeProductionTechs, productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
 import { requiredTrainingUnlockTech } from '../../../domain/trainingUnlocks';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
-import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { FISHING_SHIP_UNIT_ID, isWaterBuilding, isWaterDependentProduction, mapHasWater } from '../../../domain/buildMapEnv';
 import type { Building, Tech, Trees, Unit } from '../../../domain/types';
 import {
   cloneCustomBuildDraft,
-  DEFAULT_CUSTOM_BUILD_DRAFT,
   type CustomBuildCodecRules,
   type CustomBuildDraft,
   type CustomBuildRulesFor,
@@ -429,71 +427,4 @@ export function fillBuildingShortfall(
   else next.buildings.push({ buildingId, count: need });
   next.buildings.sort((a, b) => a.buildingId - b.buildingId);
   return { draft: next, error: null };
-}
-
-export interface CustomBuildPreset {
-  id: string;
-  title: string;
-  sub: string;
-  civ: string | null;
-  age: CustomTargetAge;
-  buildings: MilestoneGoalRow[];
-  production: ProductionGoalRow[];
-  ecoTechs: number[];
-  market?: CustomBuildDraft['market'];
-  feudalTransition?: CustomBuildDraft['feudalTransition'];
-}
-export const CUSTOM_BUILD_PRESETS: CustomBuildPreset[] = [
-  {
-    id: 'huns-scouts', title: '匈奴 · 封建斥候', sub: '封建 · 免房 · 1 马厩', civ: 'Huns', age: 2,
-    buildings: [{ buildingId: 101, count: 1 }], production: [{ unitId: 448, buildingId: 101, count: 1 }], ecoTechs: [202],
-  },
-  {
-    id: 'fc-knights', title: '直城双马厩骑士', sub: '城堡 · 2 马厩 · 当前文明', civ: null, age: 3,
-    buildings: [{ buildingId: 101, count: 2 }], production: [{ unitId: 38, buildingId: 101, count: 2 }], ecoTechs: [202, 14],
-  },
-  {
-    id: 'bengalis-ratha', title: '孟加拉 · 拍堡出战车', sub: '城堡 · 1 城堡 · 战车', civ: 'Bengalis', age: 3,
-    buildings: [{ buildingId: 82, count: 1 }], production: [{ unitId: 1759, buildingId: 82, count: 1 }], ecoTechs: [202],
-  },
-  {
-    id: 'franks-scouts-castle', title: '法兰克 · 斥候转双厩骑士', sub: '封建 4 斥候 · 转 2 马厩', civ: 'Franks', age: 3,
-    buildings: [{ buildingId: 101, count: 2 }], production: [{ unitId: 38, buildingId: 101, count: 2 }], ecoTechs: [202, 14],
-    feudalTransition: { unitId: 448, buildingId: 101, buildingCount: 1, count: 4 },
-  },
-  {
-    id: 'turks-fast-imp', title: '土耳其 · 直帝火枪手推炮', sub: '帝王 · 免费化学 · 靶场+攻城', civ: 'Turks', age: 4,
-    buildings: [{ buildingId: 87, count: 1 }, { buildingId: 49, count: 1 }],
-    production: [{ unitId: 5, buildingId: 87, count: 1 }, { unitId: 36, buildingId: 49, count: 1 }],
-    ecoTechs: [202, 203],
-  },
-];
-
-export function resolvePresetDraft(
-  ctx: CustomPlannerDataContext,
-  preset: CustomBuildPreset,
-  currentCiv: string,
-  mapEnv?: { mapId: string | null; tier: DistanceTier; herd?: MapHerdPresetId },
-): CustomBuildDraft {
-  let civ = preset.civ ?? currentCiv;
-  if (preset.id === 'fc-knights' && !isProductionAllowed(ctx, civ, preset.age, 38, 101)) civ = 'Generic';
-  const draft = cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
-  const mapId = mapEnv?.mapId ?? null;
-  Object.assign(draft, {
-    civ,
-    mapId,
-    tier: mapId ? (mapEnv?.tier ?? 'typical') : 'typical',
-    herd: mapId && mapEnv?.herd === 'cow' ? 'cow' : 'sheep',
-    targetAge: preset.age,
-    buildings: preset.buildings.map((x) => ({ ...x })),
-    ecoTechs: [...preset.ecoTechs],
-    militaryProduction: preset.production.map((x) => ({ ...x })),
-    tcVillagers: 1,
-    overrides: {},
-    market: preset.market
-      ? { ...preset.market, ...(preset.market.orders ? { orders: preset.market.orders.map((o) => ({ ...o })) } : {}) }
-      : { strategy: 'none' },
-    feudalTransition: preset.feudalTransition ? { ...preset.feudalTransition } : null,
-  });
-  return reconcileDraftForCivAge(ctx, draft).draft;
 }
