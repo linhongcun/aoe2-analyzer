@@ -16,8 +16,7 @@ import { HarassmentReceiptStrip } from '../HarassmentReceiptStrip';
 import { TimelineChart } from '../TimelineChart';
 import { TimelineSteps } from '../TimelineSteps';
 import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineModel';
-import { customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
-import { countDraftOverrides } from './buildCompareSlots';
+import { countDraftOverrides, customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
 import { targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
 import { formatClockSec } from './sandboxHorizonCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
@@ -32,7 +31,7 @@ const RES_SHORT = { food: '食', wood: '木', gold: '金', stone: '石' } as con
 const fmt = (t: number | null) => (t === null ? '不适用' : `约 ${mmss(t)}`);
 const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
 
-/** 自由推演实算结果区：3 按钮精简页头、去黑话延展快照、默认折叠标量微调与三大硬红线锚点（issue 2004）。 */
+/** 自由推演实算结果区：2 按钮精简页头与手机底栏、延展快照、默认折叠标量微调与三大硬红线锚点（issue 2004 / issue 2014）。 */
 export function CustomBuildResult({
   draft,
   result,
@@ -49,8 +48,6 @@ export function CustomBuildResult({
   resetOverrides,
   setStep,
   onEdit,
-  onLockToAb,
-  onCompareBaseline,
   onAddGoldRelocate,
   onRevealHarassment,
 }: {
@@ -69,8 +66,6 @@ export function CustomBuildResult({
   resetOverrides: () => void;
   setStep: (step: number | null) => void;
   onEdit: () => void;
-  onLockToAb?: () => void;
-  onCompareBaseline?: () => void;
   onAddGoldRelocate?: () => void;
   onRevealHarassment?: () => void;
 }) {
@@ -174,11 +169,6 @@ export function CustomBuildResult({
         <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">{overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}</span>
         <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>{result.status === 'feasible' ? '实算可行' : '未通过可行性门槛'}</span>
         <div className="cbo-actions">
-          {onLockToAb && (
-            <button type="button" className="cbo-primary-sm" disabled={blocked} onClick={onLockToAb} data-testid="cbo-lock-ab">
-              <Icon name="scale" /> 去对比
-            </button>
-          )}
           <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
             <Icon name="copy" /> 复制链接
           </button>
@@ -302,7 +292,7 @@ export function CustomBuildResult({
           <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && <ol className="cbo-turning ds-grid-sm">{result.feasibilityNotes.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ol>}
           <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} updateOverrides={updateOverrides} resetOverrides={resetOverrides} />
-          {timeline.harassmentReport && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} onCompareBaseline={onCompareBaseline} />}
+          {timeline.harassmentReport && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} />}
           <TimelineChart v={v} tl={timeline} selectedStep={draft.step} showAssume={showAssume} setShowAssume={setShowAssume} chartMode="custom" onSelectStep={jump} />
           <TimelineSteps
             bo={order} tl={timeline} v={v} q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
@@ -331,14 +321,13 @@ export function CustomBuildResult({
             目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
           </p>
           <div className="cbo-mobile-actions">
-            {onLockToAb && <button type="button" disabled={blocked} onClick={onLockToAb}><Icon name="scale" /> 去对比</button>}
             <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}><Icon name="copy" /> 复制链接</button>
-            <button type="button" disabled={blocked || !timeline} onClick={(e) => duel.openAt(e.currentTarget, horizonEndSnap?.atSec)}><Icon name="swords" /> 送入 PK</button>
+            <button type="button" className="cbo-mobile-primary" disabled={blocked || !timeline} onClick={(e) => duel.openAt(e.currentTarget, horizonEndSnap?.atSec)}><Icon name="swords" /> 送入 PK</button>
           </div>
         </>
       )}
       {duel.open && timeline && (
-        <SandboxDuelExportModal {...duel.modalProps} mode="single" core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={`${civ?.zh ?? '通用'} · ${targetZh}自定义开局`} />
+        <SandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={`${civ?.zh ?? '通用'} · ${targetZh}自定义开局`} />
       )}
     </section>
   );

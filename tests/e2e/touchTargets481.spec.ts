@@ -53,10 +53,13 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/sandbox');
       await expect(page.locator('.cbo-layout')).toBeVisible();
       await expect(page.locator('.bo-related')).toHaveCount(0);
-      for (const tab of await page.locator('.bo-mode-tab').all()) await touchTarget(tab);
+      await expect(page.locator('.bo-mode-tab')).toHaveCount(0);
+      const sandboxTargets = await page.locator('#builds .sbx-env-bar button, #builds .cbo-generate').all();
+      expect(sandboxTargets.length).toBeGreaterThan(0);
+      for (const ctrl of sandboxTargets) await touchTarget(ctrl);
       const referenceImage = info.outputPath(`reference-target-${width}-${theme}.png`);
       await page.screenshot({ path: referenceImage, fullPage: false });
-      await info.attach('沙盘模式栏热区', { path: referenceImage, contentType: 'image/png' });
+      await info.attach('沙盘环境条与主按钮热区', { path: referenceImage, contentType: 'image/png' });
       const footer = page.locator('footer.editorial-footer');
       await footer.locator('.footer-sources summary').click();
       await expect(footer.getByRole('link', { name: 'Lucide', exact: true })).toHaveAttribute('href', 'https://lucide.dev');

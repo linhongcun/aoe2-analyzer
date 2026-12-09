@@ -143,32 +143,6 @@
 .sbx-receipt-pill.is-bad { background: var(--color-bad-soft); color: var(--color-bad); }
 .sbx-receipt-pill.is-link { background: var(--color-link-soft); color: var(--color-link); }
 .sbx-receipt-pill.is-neutral { background: var(--color-surface-2); color: var(--color-muted); }
-.sbx-receipt-ab-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  margin-left: auto;
-  padding: 6px 12px;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-.sbx-receipt-ab-link:hover {
-  background: var(--color-accent-hover);
-  color: var(--color-on-accent);
-}
-.sbx-receipt-ab-link .ic {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
 .sbx-receipt-breakdown {
   margin: 0;
   line-height: 1.5;
@@ -196,9 +170,4 @@
 
 @media (max-width: 720px) {
   .sbx-harass-presets { grid-template-columns: minmax(0, 1fr); }
-  .sbx-receipt-ab-link {
-    margin-left: 0;
-    width: 100%;
-    justify-content: center;
-  }
 }

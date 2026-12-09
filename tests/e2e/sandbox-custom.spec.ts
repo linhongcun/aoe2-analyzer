@@ -11,9 +11,6 @@ import {
   type Page,
 } from './fixtures';
 
-const customTab = (page: Page) => page.getByRole('tab', { name: /自由推演/ });
-const compareTab = (page: Page) => page.getByRole('tab', { name: /方案对比/ });
-
 async function ensureAdvExpanded(page: Page) {
   const toggle = page.getByTestId('cbo-adv-toggle');
   await expect(toggle).toBeVisible();
@@ -29,7 +26,8 @@ test('自由推演默认直达、零精选示例、Canonical 省略 mode=custom 
 
   await page.goto('./#/sandbox');
   await expect(page.locator('.cbo-layout')).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '精选示例' })).toHaveCount(0);
   await expect(page.locator('.sbx-preset-row')).toHaveCount(0);
   await expect(page.locator('[data-macro-preset]')).toHaveCount(0);
@@ -73,6 +71,8 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await page.getByRole('button', { name: '生成开局方案' }).click();
   await expect(page.getByRole('heading', { name: /孟加拉 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-result .cbo-status.is-good').first()).toHaveText('实算可行');
+  await expect(page.locator('.cbo-actions button')).toHaveCount(2);
+  await expect(page.getByTestId('cbo-lock-ab')).toHaveCount(0);
   await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
   await expect(page.locator('.cbo-summary-grid')).toContainText('时代赠村');
 
@@ -114,7 +114,7 @@ test('自由推演推鹿摘要胶囊、默认折叠标量微调（无四维分�
   await expect(ovToggle).toContainText('引擎推荐值');
 });
 
-test('市场 3 选预设、观察终点折叠/切 Tab 清零、封建过渡与波希米亚城堡火枪手', async ({ page, openHash }) => {
+test('市场 3 选预设、观察终点折叠清零、封建过渡与波希米亚城堡火枪手', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   await openHash('/sandbox', { ready: '[data-testid="cbo-adv-toggle"]', viewport: { width: 1280, height: 900 } });
   await pickCiv(page, '#bociv', 'Saracens');
@@ -132,7 +132,7 @@ test('市场 3 选预设、观察终点折叠/切 Tab 清零、封建过渡与�
   await expect(page.locator('.cbo-mkt-ledger')).toContainText('费率 5%');
   await expect.poll(() => hashParams(page.url()).get('mkt')).toBe('sell-stone:2:1');
 
-  // 孟加拉买石拍堡 + 观察终点非法输入折叠与跨 Tab 清零不死锁
+  // 孟加拉买石拍堡 + 观察终点非法输入折叠清零不死锁
   await openHash('/sandbox?v=1&civ=Bengalis&bld=82:1&prod=83:109:1,1759:82:1&mkt=buy-stone:2', {
     ready: '.cbo-mkt-ledger',
     viewport: { width: 1280, height: 900 },
@@ -144,20 +144,10 @@ test('市场 3 选预设、观察终点折叠/切 Tab 清零、封建过渡与�
   await page.locator('#cbo-horizon-input').fill('99');
   await expect(page.getByTestId('cbo-horizon-alert')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(1);
-  // ① 收起高级设置立即清零并解锁主按钮
+  // 收起高级设置立即清零并解锁 2 键操作栏与主按钮
   await page.getByTestId('cbo-adv-toggle').click();
   await expect(page.getByTestId('cbo-horizon-alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '复制链接' }).first()).toBeEnabled();
-
-  // ② 展开态输 99 后切方案对比 Tab 再切回自由推演，alert 已清零且 CTA 可用
-  await ensureAdvExpanded(page);
-  await page.locator('[data-horizon-opt="custom"]').click();
-  await page.locator('#cbo-horizon-input').fill('99');
-  await expect(page.getByTestId('cbo-horizon-alert')).toBeVisible();
-  await compareTab(page).click();
-  await expect(page.getByTestId('sandbox-ab-workbench')).toBeVisible();
-  await customTab(page).click();
-  await expect(page.getByTestId('cbo-horizon-alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /重新生成方案|生成开局方案/ })).toBeEnabled();
 
   // 法兰克 4 斥候转城、阿兹特克无斥候与波希米亚城堡火枪手
@@ -204,6 +194,7 @@ test('外部骚扰 3 选预设、互斥清空、多文明补营与旧自由推�
   await expect(campBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(raidBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
+  await expect(page.getByTestId('harass-compare-baseline')).toHaveCount(0);
   await page.getByTestId('harass-clear-all').click();
   await expect(raidBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(tcBtn).toHaveAttribute('aria-pressed', 'false');
@@ -235,5 +226,68 @@ test('外部骚扰 3 选预设、互斥清空、多文明补营与旧自由推�
   await expect(decodeBanner).toContainText('高级施工人数或阶段分民微调已下线');
   await expect(decodeBanner).toContainText('自定义骚扰参数已下线');
   expect(await page.getByRole('alert').count()).toBeLessThanOrEqual(1);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('自由推演结果 2 键操作栏、不可行回焦锚点、库曼延展与单方案送入单位 PK（#1959）', async ({ browser, page, openHash }) => {
+  test.setTimeout(120_000);
+
+  // 1. /builds 旧路径透传 + 库曼封建双 TC 延展 20:00 快照 + 390px 吸底 2 键等分
+  await openHash('/builds?mode=custom&v=1&civ=Cumans&age=2&bld=109%3A1&prod=83%3A109%3A2&hz=20', {
+    ready: '[data-testid="cbo-horizon-snap"]',
+    viewport: { width: 390, height: 844 },
+  });
+  await expect(page).toHaveURL(/#\/sandbox\?v=1&civ=Cumans/);
+  await expect(page.getByTestId('cbo-horizon-snap')).toContainText('20:00');
+  await expect(page.locator('.cbo-mobile-actions button')).toHaveCount(2);
+  await expect(page.getByTestId('cbo-lock-ab')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+
+  // 2. 方案不可行失败横幅：唯一 role="alert"、双键禁用、点击「返回修改目标」可靠聚焦 #cbo-age-title
+  await openHash('/sandbox?v=1&age=2&bld=101:2&prod=83:109:1,448:101:2&ov=fv:14', {
+    ready: '.cbo-banner.is-alert',
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.locator('.cbo-actions button')).toHaveCount(2);
+  await expect(page.locator('.cbo-actions .cbo-copy')).toBeDisabled();
+  await expect(page.getByTestId('cbo-steady-duel-btn')).toBeDisabled();
+  await page.getByRole('button', { name: '返回修改目标' }).click();
+  await expect(page.locator('#cbo-age-title')).toBeFocused();
+
+  // 3. #1959 单方案延展 25:00 送入单位 PK：僧侣剥离、直达 #/duel 战果、冷载复现与后退返回沙盘
+  const singleUrl = '/sandbox?v=1&civ=Franks&age=3&bld=101:1,104:1&tech=14,202&prod=83:109:1,38:101:1,125:104:1&hz=25';
+  await openHash(singleUrl, { ready: '[data-testid="cbo-horizon-duel-btn"]', viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('cbo-horizon-duel-btn').click();
+  const modal = page.getByTestId('sde-modal');
+  await expect(modal).toBeVisible();
+  await expect(modal.getByTestId('sde-rows-a')).not.toContainText('僧侣');
+  await expect(modal.getByTestId('sde-omissions')).toContainText('僧侣');
+  const goLink = modal.getByTestId('sde-go-duel');
+  await expect(goLink).toHaveAttribute('href', /^#\/duel\?/);
+  await goLink.click();
+  await expect(page).toHaveURL(/#\/duel\?/);
+  await expect(page.locator('#duel-res, [data-testid="mixed-result"]').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-testid="mixed-data-mismatch"]')).toHaveCount(0);
+
+  const freshCtx = await browser.newContext();
+  const freshPage = await freshCtx.newPage();
+  const assertFresh = watchPageErrors(freshPage);
+  await freshPage.goto(page.url());
+  await expect(freshPage.locator('#duel-res, [data-testid="mixed-result"]').first()).toBeVisible({ timeout: 20_000 });
+  assertFresh();
+  await freshCtx.close();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/sandbox\?v=1&civ=Franks/);
+
+  // 4. 自由推演通用文明：首帧阻断待补选文明、侦察开关禁用且无 null 文案
+  await openHash('/sandbox?v=1&age=2&bld=87:1&prod=83:109:1,4:87:1', { ready: '[data-testid="cbo-steady-duel-btn"]', viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('cbo-steady-duel-btn').click();
+  await expect(modal).toBeVisible({ timeout: 20_000 });
+  await expect(modal.getByTestId('sde-proto-pill')).toContainText('待补全后可验算');
+  await expect(modal.getByTestId('sde-go-duel')).toBeDisabled();
+  await expect(modal.locator('#sde-include-scout')).toBeDisabled();
+  await expect(modal.locator('.sde-scout-toggle')).not.toContainText('null');
   await expectNoHorizontalOverflow(page);
 });

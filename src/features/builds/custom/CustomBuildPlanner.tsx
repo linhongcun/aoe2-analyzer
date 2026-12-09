@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
@@ -8,11 +7,8 @@ import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandbo
 import { Icon } from '../../../shared/ui/Icon';
 import { toggleHarassmentPreset } from '../harassmentPresets';
 import { createCustomBuildCatalog } from './customBuildCatalog';
-import { cloneCustomBuildDraft, encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildResult } from './CustomBuildResult';
-import { encodeSandboxAbQuery } from './sandboxAbCodec';
-import { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft, SandboxAbWorkbench } from './SandboxAbWorkbench';
 import { SteadyStateCard } from './SteadyStateCard';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 import '../sandboxPrimitives.css';
@@ -20,27 +16,19 @@ import './customBuilds.css';
 import './customBuildsAdvanced.css';
 import './macroHorizon.css';
 
-/** 自由推演与方案对比统一工作区（跨 Tab 保活，全页唯一 role="alert"，issue 2004 / issue 2005）。 */
+/** 单一自由推演工作区（全页至多 1 个 role="alert"，issue 2004 / issue 2014）。 */
 export default function CustomBuildPlanner({
   core,
   trees,
   datCivs,
-  activeMode = 'custom',
 }: {
   core: Core;
   trees: Trees;
   datCivs?: Readonly<Record<string, DatCivLike>>;
-  activeMode?: 'custom' | 'ab';
 }) {
-  const [, setSp] = useSearchParams();
-  const planner = useCustomBuildPlanner(core, trees, activeMode);
+  const planner = useCustomBuildPlanner(core, trees);
   const { draft, bundle } = planner;
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
-  const [prevMode, setPrevMode] = useState(activeMode);
-  if (activeMode !== prevMode) {
-    setPrevMode(activeMode);
-    if (hasInvalidHorizon) setHasInvalidHorizon(false);
-  }
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
 
   const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
@@ -52,36 +40,10 @@ export default function CustomBuildPlanner({
   const mapModel = useMemo(() => getSandboxMapPhysicalModel(draft.mapId), [draft.mapId]);
   const siteDistances = useMemo(() => extractMapSiteDistances(mapModel, draft.tier), [mapModel, draft.tier]);
   const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(mapModel, draft.tier), [mapModel, draft.tier]);
-  const currentResultForCompare = useMemo(
-    () => (bundle && encodeCustomBuildQuery(bundle.draft) === encodeCustomBuildQuery(draft) ? bundle.result : null),
-    [bundle, draft],
-  );
 
   const edit = () => {
-    document.getElementById('bo-tab-custom')?.scrollIntoView({ block: 'start' });
-    document.getElementById('bo-tab-custom')?.focus({ preventScroll: true });
-  };
-
-  const handleLockToAb = () => {
-    const query = buildAbQueryFromCustomDraft(draft, planner.preservedFuture, planner.unknown);
-    setSp(query, { replace: false });
-  };
-
-  const handleCompareBaseline = () => {
-    const cleanB = { ...cloneCustomBuildDraft(draft), step: null };
-    const cleanA = { ...cloneCustomBuildDraft(draft), step: null, harassmentEvents: [] };
-    const query = encodeSandboxAbQuery({
-      sideA: { kind: 'custom', draft: cleanA },
-      sideB: { kind: 'custom', draft: cleanB },
-      preservedFutureParams: planner.preservedFuture,
-      unknownParams: planner.unknown,
-    });
-    setSp(query, { replace: false });
-  };
-
-  const handleDeepEditDraft = (targetDraft: CustomBuildDraft) => {
-    const query = buildCustomEditQueryFromDraft(targetDraft, planner.preservedFuture, planner.unknown);
-    setSp(query, { replace: false });
+    document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
+    document.getElementById('cbo-age-title')?.focus({ preventScroll: true });
   };
 
   const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
@@ -93,20 +55,6 @@ export default function CustomBuildPlanner({
       { autosolve: true },
     );
   };
-
-  if (activeMode === 'ab') {
-    return (
-      <div className="cbo" data-civ={draft.civ}>
-        <SandboxAbWorkbench
-          ctx={ctx}
-          snapshotLookup={snapshotLookup}
-          currentDraft={draft}
-          hasCurrentResult={!!currentResultForCompare}
-          onDeepEditDraft={handleDeepEditDraft}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="cbo" data-civ={draft.civ}>
@@ -170,8 +118,6 @@ export default function CustomBuildPlanner({
           resetOverrides={planner.resetOverrides}
           setStep={planner.setStep}
           onEdit={edit}
-          onLockToAb={handleLockToAb}
-          onCompareBaseline={handleCompareBaseline}
           onAddGoldRelocate={handleAddGoldRelocate}
           onRevealHarassment={handleRevealHarassment}
         />

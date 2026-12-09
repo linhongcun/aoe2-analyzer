@@ -34,8 +34,8 @@ async function ensureStrategyExpanded(page: Page) {
 }
 
 test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测', () => {
-  test('AC1：自由推演/A-B 边界、冷载隔离与双图懒分包网络实证', async ({ browser }) => {
-    // 1. 裸 #/sandbox、A/B 对照、通用标准陆图自由推演：零策略 DOM、零策略懒包、零 assets/relicIncome-*.js
+  test('AC1：自由推演/旧 mode=ab 降级边界、冷载隔离与双图懒分包网络实证', async ({ browser }) => {
+    // 1. 裸 #/sandbox、旧 ?mode=ab 降级、通用标准陆图自由推演：零策略 DOM、零策略懒包、零 assets/relicIncome-*.js
     const ctx1 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page1 = await ctx1.newPage();
     const clean1 = watchPageErrors(page1);
@@ -47,7 +47,8 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page1.getByTestId('sandbox-map-strategy')).toHaveCount(0);
 
     await page1.goto('./#/sandbox?mode=ab');
-    await expect(page1.getByTestId('sandbox-ab-workbench')).toBeVisible();
+    await expect(page1.locator('.cbo-layout')).toBeVisible();
+    await expect(page1.getByTestId('bo-legacy-notice')).toBeVisible();
     await expect(page1.getByTestId('sandbox-map-strategy')).toHaveCount(0);
 
     await page1.goto('./#/sandbox?v=1&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1');
@@ -324,7 +325,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     // 1v1 严守：无 2v2/3v3/4v4 切换
     await expect(page.getByRole('button', { name: /2v2|3v3|4v4/ })).toHaveCount(0);
 
-    // 自由推演与 A/B 视图纯物理回跳 #/maps 均不含 civ=
+    // 自由推演与旧 mode=ab 降级视图纯物理回跳 #/maps 均不含 civ=
     await openHash('/sandbox?civ=Franks&map=arena&tier=min', { ready: '[data-testid="build-map-env-bar"]' });
     await expect(page.locator('[data-testid="build-map-env-bar"] a[href*="/maps"]')).toHaveAttribute('href', '#/maps?map=arena&seed=min');
 
@@ -332,10 +333,9 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.locator('[data-testid="build-map-env-bar"] a[href*="/maps"]')).toHaveAttribute('href', '#/maps?map=arena&seed=min&herd=cow');
 
     await openHash('/sandbox?mode=ab&v=1&civ=Franks&map=arena&tier=min&b_civ=Spanish&b_map=arabia&b_tier=max', {
-      ready: '[data-testid="sbx-side-a"]',
+      ready: '[data-testid="bo-legacy-notice"]',
     });
-    await expect(page.getByTestId('sbx-a-map-model-link')).toHaveAttribute('href', '#/maps?map=arena&seed=min');
-    await expect(page.getByTestId('sbx-b-map-model-link')).toHaveAttribute('href', '#/maps?map=arabia&seed=max');
+    await expect(page.locator('[data-testid="build-map-env-bar"] a[href*="/maps"]')).toHaveAttribute('href', '#/maps?map=arena&seed=min');
     await expect(page.getByTestId('sandbox-map-strategy')).toHaveCount(0);
   });
 

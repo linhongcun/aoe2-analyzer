@@ -6,7 +6,7 @@ import { Icon } from '../../../shared/ui/Icon';
 
 export interface SandboxDuelLaunchButtonProps {
   readonly testId: string;
-  readonly variant?: 'slot' | 'secondary' | 'action';
+  readonly variant?: 'slot' | 'action';
   readonly disabled?: boolean;
   readonly sec?: number;
   readonly label?: string;
@@ -27,7 +27,7 @@ export function SandboxDuelLaunchButton({
   ariaDescribedBy,
   onOpen,
 }: SandboxDuelLaunchButtonProps) {
-  const cls = variant === 'secondary' ? 'sbx-link-btn sde-launch-secondary' : variant === 'action' ? 'sde-launch-action' : 'sde-launch-slot';
+  const cls = variant === 'action' ? 'sde-launch-action' : 'sde-launch-slot';
   return (
     <button type="button" className={cls} disabled={disabled} aria-describedby={ariaDescribedBy} data-testid={testId} onClick={(e) => onOpen(e.currentTarget)}>
       <Icon name="swords" />

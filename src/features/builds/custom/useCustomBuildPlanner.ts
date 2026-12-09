@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
 import type { CustomBuildOverrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import { hasPendingSandboxLegacyClean } from '../sandboxLegacyKeys';
 import {
   cloneCustomBuildDraft,
   customBuildConfigKey,
@@ -41,11 +42,15 @@ function onlyTopBarDiffers(a: string, b: string): boolean {
   return pa.toString() === pb.toString();
 }
 
-/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，跨方案对比 Tab 保活（issue 2004）。 */
-export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'custom' | 'ab' = 'custom') {
+const hasPendingParentClean = (params: URLSearchParams): boolean =>
+  hasPendingSandboxLegacyClean(params) || resolveBuildMapEnv(params.get('map'), params.get('tier')).shouldCleanUrl;
+
+/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，防已退役参数清洗竞态（issue 2004 / issue 2014）。 */
+export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
   const [sp, setSp] = useSearchParams();
+  const location = useLocation();
   const parse = useCallback((text: string) => decodeCustomBuildQuery(new URLSearchParams(text), rulesFor), [rulesFor]);
   const [initial] = useState(() => {
     const decoded = parse(sp.toString());
@@ -59,16 +64,13 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [isSolving, setIsSolving] = useState(false);
-  const activeModeRef = useRef(activeMode);
-  useEffect(() => {
-    activeModeRef.current = activeMode;
-  }, [activeMode]);
   const draftRef = useRef(draft);
   const unknownRef = useRef(unknown);
   const preservedFutureRef = useRef(preservedFuture);
   const bundleRef = useRef(bundle);
   const setSpRef = useRef(setSp);
   const didInitialSolve = useRef(false);
+  const didCleanInitialHerd = useRef(false);
   const lastUrl = useRef(sp.toString());
   const solveToken = useRef(0);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,30 +80,34 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     setSpRef.current = setSp;
   }, [setSp]);
 
-  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, replace = true) => {
-    if (activeModeRef.current !== 'custom') return;
-    const query = encodeCustomBuildQuery(nextDraft, {
-      generated,
-      unknown: unknownRef.current,
-      preservedFutureParams: preservedFutureRef.current,
-    });
-    lastUrl.current = query;
-    setSpRef.current(query, { replace });
-  }, []);
+  const writeUrl = useCallback(
+    (nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
+      const query = encodeCustomBuildQuery(nextDraft, {
+        generated,
+        unknown: unknownRef.current,
+        preservedFutureParams: preservedFutureRef.current,
+      });
+      lastUrl.current = query;
+      const replace = options.replace ?? true;
+      const state = options.preserveLocationState;
+      setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
+    },
+    [],
+  );
 
   const commitDraft = useCallback(
     (next: CustomBuildDraft, options: { generated?: boolean; replace?: boolean; sync?: boolean } = {}) => {
       draftRef.current = next;
       setDraft(next);
       if (options.sync !== false && (options.generated || bundleRef.current !== null)) {
-        writeUrl(next, options.generated ?? bundleRef.current !== null, options.replace ?? true);
+        writeUrl(next, options.generated ?? bundleRef.current !== null, { replace: options.replace ?? true });
       }
     },
     [writeUrl],
   );
 
   const executeSolve = useCallback(
-    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean } = {}) => {
+    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown } = {}) => {
       const result = planDraft(ctx, input);
       const baseDraft = stripDraftOverrides(input);
       const baseKey = customBuildConfigKey(baseDraft);
@@ -120,7 +126,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       bundleRef.current = nextBundle;
       setBundle(nextBundle);
       setIsSolving(false);
-      writeUrl(input, true, options.replace ?? true);
+      writeUrl(input, true, { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
       if (options.message) setStatusMessage(options.message);
       if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
     },
@@ -158,21 +164,30 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     [],
   );
 
-  /** 首次打开带目标键的分享链接时异步自动重放；冷开 mode=ab 时跳过以免误解与篡改 URL。 */
+  /** 首次打开带目标键的分享链接时异步自动重放；待父壳清洗已退役或非法地图参数时跳过以免竞态覆盖 location.state。 */
   useEffect(() => {
-    if (activeMode === 'ab' || !initial.hasPlanKeys || didInitialSolve.current) return;
+    if (hasPendingParentClean(sp) || !initial.hasPlanKeys || didInitialSolve.current || sp.toString() !== lastUrl.current) return;
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current || didInitialSolve.current) return;
       didInitialSolve.current = true;
-      executeSolve(initial.draft, { focus: false });
+      executeSolve(initial.draft, { focus: false, preserveLocationState: location.state });
     });
     return () => cancelAnimationFrame(frame);
-  }, [activeMode, initial, executeSolve]);
+  }, [sp, initial, executeSolve, location.state]);
 
-  /** 未自动求解时函数式清理无效或孤立 herd 参数，保留 notices 且不与外层 map/tier 清理竞态；mode=ab 下跳过。 */
+  /** 未自动求解时一次性清理冷载的无效或孤立 herd 参数，保留 notices 且不与外层清洗竞态，亦不回删用户后续手选 herd=cow。 */
   useEffect(() => {
-    if (activeMode === 'ab' || !initial.shouldCleanHerd || initial.hasPlanKeys) return;
+    if (
+      didCleanInitialHerd.current ||
+      hasPendingParentClean(sp) ||
+      !initial.shouldCleanHerd ||
+      initial.hasPlanKeys ||
+      sp.toString() !== lastUrl.current
+    ) {
+      return;
+    }
+    didCleanInitialHerd.current = true;
     setSpRef.current(
       (prev) => {
         if (!prev.has('herd')) return prev;
@@ -181,21 +196,21 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
         lastUrl.current = next.toString();
         return next;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
-  }, [activeMode, initial.shouldCleanHerd, initial.hasPlanKeys]);
+  }, [sp, initial.shouldCleanHerd, initial.hasPlanKeys, location.state]);
 
-  /** 外部 URL 变更（顶栏切换文明/地图/档位或浏览器前进/后退）异步同步。 */
+  /** 外部 URL 变更（父壳清洗、顶栏切换文明/地图/档位或浏览器前进/后退）异步同步。 */
   useEffect(() => {
-    if (activeMode === 'ab') return;
+    if (hasPendingParentClean(sp)) return;
     const current = sp.toString();
     if (current === lastUrl.current) return;
     const prev = lastUrl.current;
-    lastUrl.current = current;
     const rawHerd = sp.get('herd');
     const nextMapForCheck = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
     const hasDirtyHerd = rawHerd !== null && (!supportsMapHerdChoice(nextMapForCheck.mapId) || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
-    if (!hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
+    const pendingInitialSolve = initial.hasPlanKeys && !didInitialSolve.current;
+    if (!pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
       const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
       const nextMap = nextMapForCheck;
       const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
@@ -205,13 +220,17 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
         nextMap.tier === draftRef.current.tier &&
         nextHerd === draftRef.current.herd
       ) {
+        lastUrl.current = current;
+        didCleanInitialHerd.current = true;
         return;
       }
     }
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current) return;
-      if (!hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
+      lastUrl.current = current;
+      didCleanInitialHerd.current = true;
+      if (!pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
         const nextMap = nextMapForCheck;
         const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
@@ -227,10 +246,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
         if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
         if (bundleRef.current) {
           didInitialSolve.current = true;
-          executeSolve(reconciled.draft, { focus: false, replace: true });
+          executeSolve(reconciled.draft, { focus: false, replace: true, preserveLocationState: location.state });
         }
         return;
       }
+      didInitialSolve.current = true;
       const decoded = parse(current);
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
       unknownRef.current = decoded.unknown;
@@ -240,7 +260,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       setNotices([...decoded.notices, ...reconciled.notices]);
       draftRef.current = reconciled.draft;
       setDraft(reconciled.draft);
-      if (decoded.hasPlanKeys) executeSolve(reconciled.draft, { focus: false, replace: true });
+      if (decoded.hasPlanKeys) executeSolve(reconciled.draft, { focus: false, replace: true, preserveLocationState: location.state });
       else {
         bundleRef.current = null;
         setBundle(null);
@@ -253,13 +273,13 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
               lastUrl.current = nextSp.toString();
               return nextSp;
             },
-            { replace: true },
+            { replace: true, state: location.state },
           );
         }
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [activeMode, sp, parse, ctx, executeSolve]);
+  }, [sp, initial.hasPlanKeys, parse, ctx, executeSolve, location.state]);
 
   const updateDraft = useCallback(
     (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number } = {}) => {
@@ -312,7 +332,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
       };
       bundleRef.current = restored;
       setBundle(restored);
-      writeUrl(next, true, true);
+      writeUrl(next, true, { replace: true });
       setStatusMessage('已恢复引擎推荐值。');
     } else {
       updateDraft((d) => ({ ...d, overrides: {} }), { autosolve: true, message: '已恢复引擎推荐值。' });
@@ -358,8 +378,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     preview,
     isDirty,
     shareQuery,
-    unknown,
-    preservedFuture,
     updateDraft,
     generate,
     updateOverrides,

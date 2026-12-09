@@ -4,7 +4,7 @@
  * 响应式断点：桌面双栏 >= 961px · 平板横滑 721-960px · 移动紧凑 <= 720px · 极窄压测 <= 380px。
  */
 
-/* 沙盘顶壳头、二模式栏、文明摘要与旧链提示（原 catalog.css 活样式并入，issue 2012） */
+/* 沙盘顶壳头、文明摘要与旧链提示（原 catalog.css 活样式并入，issue 2012 / issue 2014） */
 .bo-catalog-head { margin-bottom: var(--space-3); }
 .bo-catalog-title.page-heading { margin: 0; }
 .bo-catalog-lede {
@@ -13,42 +13,6 @@
   font-size: var(--fs-sm);
 }
 .bo-feedback-empty { margin: var(--space-3) 0 0; }
-.bo-mode-bar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1);
-  margin: 0;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-control);
-  scroll-margin-top: calc(var(--nav-h) + var(--space-3));
-}
-.bo-mode-tab {
-  scroll-margin-top: calc(var(--nav-h) + var(--space-3));
-  min-width: 0;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-2);
-  font: inherit;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.bo-mode-tab:hover { background: var(--color-surface); color: var(--color-text); }
-.bo-mode-icon { display: inline-flex; align-items: center; }
-.bo-mode-tab.is-active { background: var(--color-selected); color: var(--color-on-selected); }
-.bo-mode-tab:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-  box-shadow: var(--focus-ring);
-}
 .bo-civ-summary {
   margin-top: var(--space-2);
   padding: 6px 10px;
@@ -418,12 +382,6 @@
 /* —— 响应式断点 —— */
 @media (max-width: 720px) {
   .bo-catalog-head { margin-bottom: var(--space-2); }
-  .bo-mode-bar { gap: 4px; }
-  .bo-mode-tab {
-    padding-inline: 6px;
-    gap: 4px;
-    font-size: var(--fs-sm);
-  }
   .sbx-env-bar { padding: var(--space-2); border-radius: var(--radius-md); }
   .sbx-env-divider { display: none; }
   .sbx-env-civ { flex: 1 1 100%; flex-wrap: wrap; }
@@ -434,7 +392,6 @@
   .sbx-fold-body { padding: var(--space-2); }
 }
 @media (max-width: 380px) {
-  .bo-mode-tab { padding-inline: 4px; font-size: var(--fs-xs); }
   .sbx-seg button { padding: 6px 8px; font-size: var(--fs-xs); }
   .sbx-seg.is-compact button { padding: 6px 7px; }
 }

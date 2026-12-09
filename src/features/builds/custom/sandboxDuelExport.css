@@ -22,16 +22,11 @@
   border-color: var(--color-accent-hover);
   color: var(--color-on-accent);
 }
-.sde-launch-slot:disabled, .sde-launch-action:disabled, .sde-launch-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
-.sde-launch-slot .ic, .sde-launch-action .ic, .sde-launch-secondary .ic {
+.sde-launch-slot:disabled, .sde-launch-action:disabled { opacity: 0.55; cursor: not-allowed; }
+.sde-launch-slot .ic, .sde-launch-action .ic {
   width: 16px;
   height: 16px;
   flex: none;
-}
-.sde-launch-secondary {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
 }
 
 /* 弹层遮罩与居中容器（z-index 50/51 严格低于 CivPicker/UnitOptionPicker 60/61；禁 transform/filter/contain） */

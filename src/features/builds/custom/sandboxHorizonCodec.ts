@@ -1,4 +1,4 @@
-/** 沙盘纵深观察终点（hz / b_hz）纯编解码、边界校验与时刻格式化（issue 1955，CORE-free）。 */
+/** 沙盘纵深观察终点（hz）纯编解码、边界校验与时刻格式化（issue 1955 / issue 2014，CORE-free）。 */
 import { clampNum, parseIntInRange } from '../../../shared/utils/queryCodec';
 import type { CustomTargetAge } from './customBuildCodec';
 
@@ -33,10 +33,4 @@ export function validateHorizonDraftInput(raw: string, targetAge: CustomTargetAg
 export function formatClockSec(sec: number): string {
   const s = Math.max(0, Math.round(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-export function formatExactClockSec(sec: number): string {
-  const safe = Math.max(0, Math.round(sec * 10) / 10), whole = Math.floor(safe), tenth = Math.round((safe - whole) * 10);
-  const base = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-  return tenth > 0 ? `${base}.${tenth}` : base;
 }

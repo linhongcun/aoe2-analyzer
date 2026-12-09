@@ -1,9 +1,8 @@
 /**
- * 外部骚扰实算回执条（经典时间线与自由推演共用，issue 1954）。
- * 展示总停工村民秒、并集分段分解、各事件夹紧/持货守恒/7 态营地回执，以及一键「对照无骚扰基线」。
+ * 外部骚扰实算回执条（自由推演，issue 1954 / issue 2014）。
+ * 展示总停工村民秒、并集分段分解与各事件夹紧/持货守恒/7 态营地回执。
  */
 import { Fragment } from 'react';
-import { Link } from 'react-router-dom';
 import type { BuildHarassmentReport, GoldRelocateCampStatus, RaidShelterStatus } from '../../domain/buildHarassmentTypes';
 import { formatHarassmentClock, HARASSMENT_TASK_LABELS_ZH } from '../../domain/buildHarassment';
 import { Icon } from '../../shared/ui/Icon';
@@ -49,13 +48,9 @@ function fmtCampCost(cost: { food: number; wood: number; gold: number; stone: nu
 export function HarassmentReceiptStrip({
   report,
   replayedLockedBaseline = false,
-  compareBaselinePath,
-  onCompareBaseline,
 }: {
   report: BuildHarassmentReport;
   replayedLockedBaseline?: boolean;
-  compareBaselinePath?: string;
-  onCompareBaseline?: () => void;
 }) {
   const ws = report.workerSeconds;
   const parts: string[] = [];
@@ -80,17 +75,6 @@ export function HarassmentReceiptStrip({
             锁定无骚扰基线流程重放
           </span>
         )}
-        {compareBaselinePath ? (
-          <Link className="sbx-receipt-ab-link nw" to={compareBaselinePath} data-testid="harass-compare-baseline">
-            <Icon name="scale" />
-            <span>对照无骚扰基线</span>
-          </Link>
-        ) : onCompareBaseline ? (
-          <button type="button" className="sbx-receipt-ab-link nw" onClick={onCompareBaseline} data-testid="harass-compare-baseline">
-            <Icon name="scale" />
-            <span>对照无骚扰基线</span>
-          </button>
-        ) : null}
       </div>
 
       {parts.length > 0 && (

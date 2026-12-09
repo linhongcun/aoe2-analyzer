@@ -13,7 +13,6 @@ import { planCustomBuild, type CustomBuildGoal } from '../../src/domain/customBu
 import { DAT } from '../../src/domain/datEffects';
 import { projectMapToNaturalFoodConfig } from '../../src/domain/mapModel';
 import {
-  compareSandboxMacroHorizon,
   extractSandboxSnapshotAt,
   NON_COMBAT_ECO_UNIT_IDS,
   symmetricRound,
@@ -124,7 +123,7 @@ function runBrdControl(tcCount: 1 | 2 | 3, horizonSec: number): BuildTimeline {
 }
 
 describe('sandboxMacroHorizon: BRD control, 25:00 causal invariance, ledger, multi-TC & 4-civ rules', () => {
-  it('reproduces BRD 1TC/2TC/3TC exact table, 18:30.0 tie -> 18:30.1 crossover, anti-false-positive & swap symmetry', () => {
+  it('reproduces BRD 1TC/2TC/3TC exact table, symmetric rounding & multi-TC villagerGroups', () => {
     const [tl1, tl2, tl3] = [runBrdControl(1, 1500), runBrdControl(2, 1500), runBrdControl(3, 1500)];
     for (const [sec, v1, v2, v3, k1, d2, d3] of [
       [960, 30, 30, 30, 2, -96, -192],
@@ -137,19 +136,9 @@ describe('sandboxMacroHorizon: BRD control, 25:00 causal invariance, ledger, mul
       expect(s2.economy.cumulativeGathered.wood - s1.economy.cumulativeGathered.wood).toBeCloseTo(d2, 2);
       expect(s3.economy.cumulativeGathered.wood - s1.economy.cumulativeGathered.wood).toBeCloseTo(d3, 2);
     }
-    for (const tlX of [tl2, tl3]) {
-      expect(compareSandboxMacroHorizon(tl1, tlX).grossGathered).toMatchObject({ status: 'crossed', tieAtSec: 1110.0, crossoverAtSec: 1110.1 });
-    }
-    expect(compareSandboxMacroHorizon(runBrdControl(1, 1080), runBrdControl(3, 1080)).grossGathered).toMatchObject({ status: 'not_crossed', crossoverAtSec: null });
-
-    const a = makeMacroTl('a', [makeMacroSample(0, 3, 1, 0, 0), makeMacroSample(120, 8, 1, 400, 100), makeMacroSample(900, 28, 1, 5000, 600), makeMacroSample(1500, 52, 1, 12000, 1500)], 1500, null);
-    const b = makeMacroTl('b', [makeMacroSample(0, 3, 1, 0, 0), makeMacroSample(120, 8, 1, 450, 100), makeMacroSample(900, 28, 1, 5000, 1200), makeMacroSample(1500, 72, 3, 12200, 2500)], 1500, 900);
-    const cmp = compareSandboxMacroHorizon(a, b);
-    const swp = compareSandboxMacroHorizon(b, a);
-    expect(cmp.netEcoPayback).toMatchObject({ status: 'not_crossed', crossoverAtSec: null });
-    expect(swp.expansionSide).toBe('A');
-    expect(symmetricRound(swp.grossGathered.endDeltaBMinusA)).toBe(-symmetricRound(cmp.grossGathered.endDeltaBMinusA));
-    expect(compareSandboxMacroHorizon(a, a).grossGathered).toMatchObject({ status: 'tied', expansionSide: 'B', endDeltaBMinusA: 0 });
+    expect([symmetricRound(12.5), symmetricRound(-12.5), symmetricRound(-1e-13)]).toEqual([13, -13, 0]);
+    const sampleTl = makeMacroTl('a', [makeMacroSample(0, 3, 1, 0, 0), makeMacroSample(900, 28, 1, 5000, 600)], 900, null);
+    expect(total4Stock(extractSandboxSnapshotAt(sampleTl, 900).economy.cumulativeGathered)).toBe(5000);
 
     const multiTl = makeMacroTl('multi', [], 1200, 900);
     multiTl.villagerEvents = [

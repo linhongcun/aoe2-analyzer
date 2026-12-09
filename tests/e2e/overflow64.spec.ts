@@ -10,7 +10,7 @@ const SANDBOX_ROUTES = [
   { name: '自由推演封建弓手', route: '/sandbox?v=1&civ=Britons&age=2&bld=87:2&prod=83:109:1,4:87:2', readySel: '[data-testid="timeline-chart"]' },
   { name: '自由推演城堡骑士', route: '/sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2', readySel: '[data-testid="timeline-chart"]' },
   { name: '自由推演城堡三TC', route: '/sandbox?v=1&civ=Vikings&age=3&bld=109:2&prod=83:109:3', readySel: '[data-testid="timeline-chart"]' },
-  { name: '方案对比双自由推演', route: '/sandbox?mode=ab&v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2&b_civ=Britons&b_age=2&b_bld=87:2&b_prod=83:109:1,4:87:2', readySel: '[data-testid="sandbox-ab-workbench"]' },
+  { name: '自由推演延展与骚扰', route: '/sandbox?v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2&hz=25&ev=rs:630:w:4:30', readySel: '[data-testid="cbo-horizon-snap"]' },
 ] as const;
 
 /** 逐个元素检查右缘不超出视口（跳过自身可横向滚动容器里的内容） */

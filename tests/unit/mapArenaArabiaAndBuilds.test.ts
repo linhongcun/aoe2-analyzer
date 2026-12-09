@@ -34,8 +34,6 @@ import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '.
 import { decodeSiegeWithTrim } from '../../src/domain/siege';
 import type { EcoData } from '../../src/domain/buildSim';
 import type { Trees } from '../../src/domain/types';
-import { compareCompactBuilds, formatCountDiff, formatIdleDiff, formatTimeDiff } from '../../src/features/builds/custom/buildCompare';
-import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
 import {
   cloneCustomBuildDraft,
@@ -115,18 +113,11 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     const goal = goalFromDraft(cowDraft);
     expect(goal).toBeDefined();
 
-    // 8 羊 vs 7 牛精简方案对照与差值格式化函数
-    const slotA = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: sheepDraft } });
-    const slotB = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: cowDraft } });
-    const cmp = compareCompactBuilds({ slotA, slotB, snapA: null, snapB: null, core, syncClockSec: null });
-    expect([
-      formatCountDiff(1, 2, '个').text.length > 0,
-      formatIdleDiff(2, 1).text.length > 0,
-      formatTimeDiff(3, 5).text.length > 0,
-      cmp.rows.length >= 6 && cmp.rows.length <= 8,
-    ]).toEqual([true, true, true, true]);
-    expect(slotA.mineReport).not.toBeNull();
-    expect(slotB.mineReport).not.toBeNull();
+    // 8 羊与 7 牛单方案自由推演均可行且产出矿源毛实采轨迹
+    const plannedSheep = planDraft(plannerCtx, sheepDraft);
+    expect(plannedSheep.status).toBe('feasible');
+    expect(plannedSheep.timeline?.mineralExtraction).toBeDefined();
+    expect(plannedCow.timeline?.mineralExtraction).toBeDefined();
   });
 });
 
