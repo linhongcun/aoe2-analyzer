@@ -1,5 +1,5 @@
 /**
- * Rule 4 冻结契约统一出口：SandboxTimeSnapshot、timelineEndSec、extractSandboxSnapshotAt 与 compareSandboxMacroHorizon（issue 1955）。
+ * Rule 4 冻结契约统一出口：SandboxTimeSnapshot、timelineEndSec 与 extractSandboxSnapshotAt（issue 1955 / issue 2014）。
  * 严禁任何 React、features/、app/、CORE、eco.ts 或 datEffects.ts 运行时导入（零静态环）。
  */
 export {
@@ -19,10 +19,3 @@ export {
   type SandboxSnapshotVillagers,
   type SandboxTimeSnapshot,
 } from './sandboxSnapshotCore';
-export {
-  compareSandboxMacroHorizon,
-  type MacroCrossoverMetric,
-  type MacroCrossoverStatus,
-  type MacroHorizonChartPoint,
-  type MacroHorizonComparison,
-} from './sandboxMacroCompare';

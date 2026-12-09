@@ -1,4 +1,4 @@
-/** 沙盘顶部统一紧凑环境条（先文明、再地图、后条件档位；mode=ab 下隐藏，issue 2004 / issue 2012）。 */
+/** 沙盘顶部统一紧凑环境条（先文明、再地图、后条件档位，issue 2004 / issue 2012 / issue 2014）。 */
 import { Link } from 'react-router-dom';
 import { civs } from '../../data';
 import type { ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
@@ -10,7 +10,6 @@ import { BuildMapEnvBar, type BuildMapNotice } from './BuildMapEnvBar';
 import { customCivSummary } from './custom/customCivSummary';
 
 export function SandboxEnvStep({
-  isAbMode,
   activeCiv,
   mapEnv,
   activeHerd,
@@ -19,7 +18,6 @@ export function SandboxEnvStep({
   onSelectMap,
   onSelectTier,
 }: {
-  isAbMode: boolean;
   activeCiv: Civ | undefined;
   mapEnv: ResolvedBuildMapEnv;
   activeHerd: MapHerdPresetId;
@@ -28,8 +26,6 @@ export function SandboxEnvStep({
   onSelectMap: (mapId: string | null) => void;
   onSelectTier: (tier: DistanceTier) => void;
 }) {
-  if (isAbMode) return null;
-
   return (
     <section
       className={`sbx-env-bar${mapEnv.kind === 'modeled' ? ' is-modeled' : ''}`}

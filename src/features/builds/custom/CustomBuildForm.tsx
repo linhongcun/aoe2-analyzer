@@ -147,12 +147,12 @@ export function CustomBuildForm({
   };
 
   return (
-    <div className="cbo-form ds-grid" aria-label="自定义目标配置">
+    <div id="cbo-form-top" className="cbo-form ds-grid" aria-label="自定义目标配置">
       {/* 核心 1：目标时代 */}
       <section className="cbo-card cbo-card-compact" aria-labelledby="cbo-age-title">
         <div className="cbo-card-head ds-row-wrap">
           <Icon name="castle" />
-          <h3 id="cbo-age-title">目标时代</h3>
+          <h3 id="cbo-age-title" tabIndex={-1}>目标时代</h3>
         </div>
         <AgePicker
           variant="inline"

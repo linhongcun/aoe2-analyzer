@@ -27,15 +27,13 @@ import type { BuildOrder } from '../../src/domain/buildOrder';
 import { buildsPath } from '../../src/domain/buildRoute';
 import { resolveSiteDistances, simulateBuild, type UpgradeData } from '../../src/domain/buildSim';
 import { computeSteadyState, planCustomBuild, validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
-import { compareCompactBuilds } from '../../src/features/builds/custom/buildCompare';
-import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
 import {
   createCustomBuildCatalog,
   reconcileDraftForCivAge,
   rulesForCustomBuild,
 } from '../../src/features/builds/custom/customBuildCatalog';
 import { cloneCustomBuildDraft, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
-import { goalFromDraft } from '../../src/features/builds/custom/plannerAdapter';
+import { goalFromDraft, planDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { trees } from './helpers';
 
 const arena = getMapPhysicalModel('arena')!;
@@ -190,16 +188,10 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
 
     expect(goalFromDraft({ ...arenaDraft, mapId: 'nomad' }).mapContext).toBeUndefined();
 
-    const slotGen = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: genDraft } });
-    const slotArena = resolveCompareSlot({
-      ctx,
-      source: { kind: 'sandbox_custom', draft: makeBengaliRathaDraft('arena', 'typical') },
-    });
-    expect(slotArena.mineReport).not.toBeNull();
-    expect(slotGen.mineReport).toBeNull();
-    const cmp = compareCompactBuilds({ slotA: slotArena, slotB: slotGen, snapA: null, snapB: null, core: CORE, syncClockSec: null });
-    expect(cmp.rows.length).toBeGreaterThanOrEqual(6);
-    expect(cmp.rows.length).toBeLessThanOrEqual(8);
+    const resGen = planDraft(ctx, genDraft);
+    const resArena = planDraft(ctx, makeBengaliRathaDraft('arena', 'typical'));
+    expect(resArena.timeline?.mineralExtraction).toBeDefined();
+    expect(resGen.timeline?.mineralExtraction).toBeUndefined();
   });
 });
 

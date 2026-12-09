@@ -1,5 +1,5 @@
 /**
- * 自由推演 & A/B 共用的两段式纵深观察终点控件（issue 1955）。
+ * 自由推演两段式纵深观察终点控件（issue 1955 / issue 2014）。
  * 支持「常规稳态 / 16:00 / 20:00 / 25:00 / 自定义（12–30 分，帝王至 35 分）」，保留非法草稿并联动页顶唯一 alert。
  */
 import { useEffect, useState } from 'react';
@@ -17,8 +17,6 @@ export function SandboxHorizonControl({
   onInvalidChange,
   idPrefix = 'sbx-horizon',
   compact = false,
-  otherSideMin,
-  onSyncTarget,
 }: {
   value: number | null;
   targetAge: CustomTargetAge;
@@ -26,8 +24,6 @@ export function SandboxHorizonControl({
   onInvalidChange?: (invalid: boolean) => void;
   idPrefix?: string;
   compact?: boolean;
-  otherSideMin?: number | null;
-  onSyncTarget?: () => void;
 }) {
   const maxMin = horizonMaxMinForAge(targetAge);
   const [customMode, setCustomMode] = useState<boolean>(() => value !== null && !isPresetMin(value));
@@ -125,25 +121,6 @@ export function SandboxHorizonControl({
           <Icon name="clock" />
           <span>推演观察终点</span>
         </span>
-        {otherSideMin !== undefined && otherSideMin !== value && onSyncTarget && (
-          <button
-            type="button"
-            className="sbx-horizon-sync ds-inline-sm"
-            data-testid={`${idPrefix}-sync-btn`}
-            onClick={() => {
-              clearError();
-              onSyncTarget();
-            }}
-          >
-            {value === null ? (
-              '将 A 同步为常规稳态'
-            ) : (
-              <>
-                将 A 同步为 <span className="num nw">{value}:00</span>
-              </>
-            )}
-          </button>
-        )}
       </div>
 
       <div className="sbx-horizon-seg ds-wrap" role="radiogroup" aria-labelledby={labelId} onKeyDown={radioKeyboard}>

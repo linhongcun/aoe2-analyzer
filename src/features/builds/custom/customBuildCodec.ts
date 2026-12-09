@@ -11,7 +11,13 @@ import {
   cloneFeudalTransition, cloneMarketGoal, decodeFeudalTransitionParam, decodeMarketParam, DEFAULT_CUSTOM_MARKET,
   encodeFeudalTransitionParam, encodeMarketParam,
 } from './customBuildCodecAdvanced';
-import { SANDBOX_AB_B_KEYS, SANDBOX_FUTURE_EXTENSION_KEYS, SANDBOX_LEGACY_CLASSIC_KEYS } from './sandboxAbTypes';
+import {
+  hasPendingSandboxLegacyClean,
+  SANDBOX_CUSTOM_TARGET_KEYS,
+  SANDBOX_FUTURE_EXTENSION_KEYS,
+  SANDBOX_LEGACY_AB_B_KEYS,
+  SANDBOX_LEGACY_CLASSIC_KEYS,
+} from '../sandboxLegacyKeys';
 import { decodeHorizonParam, encodeHorizonParam } from './sandboxHorizonCodec';
 
 type LoomTiming = 'none' | 'dark' | 'feudal';
@@ -44,9 +50,8 @@ interface CustomBuildDecodeResult {
 }
 
 const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd', 'ev', 'hz'] as const;
-const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'ev', 'hz']);
 const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
-const RESERVED = new Set<string>(['mode', 'civ', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_AB_B_KEYS, ...SANDBOX_LEGACY_CLASSIC_KEYS]);
+const RESERVED = new Set<string>(['mode', 'civ', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_LEGACY_AB_B_KEYS, ...SANDBOX_LEGACY_CLASSIC_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
 const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const LEGACY_OV_KEYS = new Set(['hb', 'sp', 'ps']);
@@ -112,7 +117,9 @@ function decodeOverrides(raw: string | null, notices: string[]): CustomBuildOver
 export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuildRulesFor): CustomBuildDecodeResult {
   const notices: string[] = [];
   const { preservedFuture: preservedFutureParams, unknown } = partitionExtraParams(sp, RESERVED, FUTURE_EXTENSION_KEY_SET);
-  const hasPlanKeys = [...AUTO_SOLVE_KEYS].some((k) => sp.has(k));
+  const hasPlanKeys = hasPendingSandboxLegacyClean(sp)
+    ? SANDBOX_CUSTOM_TARGET_KEYS.some((k) => sp.has(k))
+    : sp.has('v') || SANDBOX_CUSTOM_TARGET_KEYS.some((k) => sp.has(k));
 
   const rawVersion = sp.get('v');
   const versionFallback = rawVersion !== null && (!/^\d+$/.test(rawVersion) || Number(rawVersion) !== 1);
@@ -298,5 +305,14 @@ export function customBuildConfigKey(draft: CustomBuildDraft): string {
 
 export const hasCustomOverrides = (ov: CustomBuildOverrides): boolean =>
   OV_FIELDS.some(([, f]) => ov[f] !== undefined);
+
+/** 统计手动微调项数（供自由推演结果区 CustomBuildResult.tsx 消费）。 */
+export function countDraftOverrides(ov: CustomBuildOverrides | undefined): number {
+  if (!ov) return 0;
+  const scalar = [ov.feudalClickVils, ov.feudalAddedVils, ov.castleAddedVils, ov.stoneStartVil, ov.goldStartVil, ov.heavyBuilders].filter(
+    (v) => v !== undefined,
+  ).length;
+  return scalar + Object.keys(ov.phaseSplits ?? {}).length;
+}
 
 export const customBuildShareUrl = (query: string, baseURI: string): string => hashRouteUrl('/sandbox', query, baseURI);

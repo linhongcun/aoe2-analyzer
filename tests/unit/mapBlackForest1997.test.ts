@@ -25,7 +25,6 @@ import type { DistanceQuantileSummary, DistanceTier, MapMatchSize, MapPhysicalMo
 import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
 import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
 import { supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
-import { decodeSandboxAbQuery } from '../../src/features/builds/custom/sandboxAbCodec';
 import { canonicalizeMapSearchParams, parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
 import { computeForestChokeTopologyLayout, detectLabelOverlaps } from '../../src/features/maps/mapForestChokeTopologyLayout';
 import { buildProvenanceBasisRows, buildProvenanceSummaryCards } from '../../src/features/maps/mapProvenanceRows';
@@ -328,7 +327,7 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     expect(totalCards).toBe(25);
   });
 
-  it('#/sandbox 全链路对 black-forest 严格隔离（URL/自定义/A-B/目标校验）', () => {
+  it('#/sandbox 全链路对 black-forest 严格隔离（URL/自由推演/旧 mode=ab 降级/目标校验）', () => {
     expect(MODELED_BUILD_MAPS.map((m) => m.mapId)).toEqual(['arena', 'arabia']);
     expect([isSandboxSupportedMapId('black-forest'), getSandboxMapPhysicalModel('black-forest'), formatMapEnvLabel('black-forest'), mapHasWater('black-forest'), supportsMapHerdChoice('black-forest')]).toEqual([
       false, null, '通用标准陆图', true, false,
@@ -344,8 +343,9 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     });
 
     expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).draft.mapId).toBeNull();
-    const decAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&b_map=black-forest&b_tier=max'), rulesFor, ctx);
-    expect(decAb.state.sideB.draft.mapId).toBeNull();
+    const decLegacyAb = decodeCustomBuildQuery(new URLSearchParams('mode=ab&map=black-forest&b_map=black-forest&b_tier=max'), rulesFor);
+    expect(decLegacyAb.draft.mapId).toBeNull();
+    expect(decLegacyAb.unknown.some(([k]) => k === 'b_map' || k === 'b_tier')).toBe(false);
 
     const badGoal: CustomBuildGoal = {
       schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],

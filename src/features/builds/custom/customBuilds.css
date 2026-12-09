@@ -25,7 +25,13 @@
   gap: var(--space-3);
   align-items: start;
 }
-.cbo-form { min-width: 0; }
+.cbo-form { min-width: 0; scroll-margin-top: calc(var(--nav-h) + var(--space-3)); }
+#cbo-age-title:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
 .cbo-card { display: grid; gap: var(--space-2); }
 .cbo-card-head .ic { width: 16px; height: 16px; color: var(--color-accent); flex: none; }
 .cbo-pill, .cbo-status {
@@ -336,11 +342,20 @@
   background: var(--color-tag);
   color: var(--color-text-2);
 }
-.cbo-primary-sm {
-  border-color: var(--color-accent) !important;
-  background: var(--color-accent) !important;
-  color: var(--color-on-accent) !important;
+.cbo-actions button.sde-launch-action {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: 700;
+}
+.cbo-actions button.sde-launch-action:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+.cbo-actions button.sde-launch-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .cbo-result textarea {
   width: 100%;
@@ -390,11 +405,22 @@
   bottom: 0;
   left: 0;
   display: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
   padding: var(--space-2);
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
+}
+.cbo-mobile-actions button.cbo-mobile-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+}
+.cbo-mobile-actions button.cbo-mobile-primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
 }
 .cbo-result .tl-est,
 .cbo-result .tl-node-list button,
@@ -427,7 +453,7 @@
   .cbo-summary-grid, .cbo-override-grid { grid-template-columns: minmax(0, 1fr); }
   .cbo-res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cbo-mobile-actions { display: grid; }
-  .cbo-result > .cbo-mobile-actions button { width: 100%; padding-inline: var(--space-1); font-size: var(--fs-xs); white-space: nowrap; }
+  .cbo-result > .cbo-mobile-actions button { width: 100%; padding-inline: var(--space-3); font-size: var(--fs-sm); white-space: nowrap; }
   .cbo-prod-row { align-items: stretch; }
   .cbo-prod-row select { width: 100%; max-width: none; }
   .cbo-prod-picker { flex: 1 1 100%; width: 100%; }

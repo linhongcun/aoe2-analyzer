@@ -112,20 +112,19 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await solveFreeBuild('v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2');
       await check(page.locator('[data-testid="sandbox-map-strategy"]')).toBeVisible();
 
-      // B. 方案对比纯化实算 + 一键送入 #/duel
-      await goto('/sandbox?mode=ab&v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&hz=20&b_bld=109:2&b_prod=83:109:3');
-      await check(page.locator('[data-testid="sandbox-ab-workbench"]')).toBeVisible();
-      await check(page.locator('[data-testid="sbx-kpi-grid"]')).toBeVisible();
-      await check(page.locator('[data-testid="sbx-macro-section"]')).toBeVisible();
-      await check(page.locator('[data-testid="sbx-compare-table"]')).toBeVisible();
-      await check(page.locator('[data-testid="sbx-macro-presets"]')).toHaveCount(0);
-      await check(page.locator('[data-testid="sbx-a-kind-preset"]')).toHaveCount(0);
-      await check(page.locator('[data-testid="sbx-cmp-basis-bar"]')).toHaveCount(0);
-      await page.locator('[data-testid="sbx-ab-duel-btn"]').click();
+      // B. 自由推演 2 键操作栏与单方案一键送入 #/duel
+      await check(page.locator('[role="tablist"]')).toHaveCount(0);
+      await check(page.locator('[data-testid="cbo-lock-ab"]')).toHaveCount(0);
+      await check(page.locator('.cbo-actions button')).toHaveCount(2);
+      await page.locator('[data-testid="cbo-steady-duel-btn"]').click();
       await check(page.locator('[data-testid="sde-modal"]')).toBeVisible();
-      await check(page.locator('[data-testid="sde-go-duel"]')).toBeVisible();
+      const goDuel = page.locator('[data-testid="sde-go-duel"]');
+      await check(goDuel).toBeVisible();
+      await check(goDuel).toBeEnabled();
+      await check(goDuel).toHaveAttribute('href', /^#\/duel\?/);
       await page.keyboard.press('Escape');
-      console.log('Verified free planner (Generic/Portuguese/Shu/Malians/Bengalis/Arabia strategy) and pure A/B compare + duel export');
+      await check(page.locator('[data-testid="sde-modal"]')).toHaveCount(0);
+      console.log('Verified free planner (Generic/Portuguese/Shu/Malians/Bengalis/Arabia strategy) and single-plan duel export');
 
       // C. 保留全部 /civ/*/bonus/* 文明加成对账与 /construction 防线
       await goto('/civ/Tatars/bonus/0');
@@ -216,10 +215,18 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         await check(page.locator('[data-testid="bo-legacy-notice"]')).toContainText('经典开局预设已下线，已为您进入自由推演。');
 
         await goto('/sandbox?mode=ab&v=1&bo=drush-fc&b_civ=Mayans');
-        await check(page).toHaveURL(/#\/sandbox\?mode=ab&v=1&b_civ=Mayans$/);
-        await check(page.locator('[data-testid="sbx-decode-notices"]')).toContainText('经典开局预设已下线，已保留双方环境参数并转为自由推演对比。');
-        await check(page.locator('[data-testid="bo-legacy-notice"]')).toHaveCount(0);
-        console.log('Verified legacy classic build-order link degradation across custom, /builds redirect, and mode=ab');
+        await check(page).toHaveURL(/#\/sandbox$/);
+        await check(page.locator('[data-testid="bo-legacy-notice"]')).toContainText('方案对比功能已下线，已为您进入自由推演；如需对比多套方案，可打开两个标签页。');
+        await check(page.locator('[role="alert"]')).toHaveCount(0);
+        await check(page.locator('[data-testid="sandbox-ab-workbench"]')).toHaveCount(0);
+        await check(page.locator('.cbo-result')).toHaveCount(0);
+
+        await goto('/sandbox?mode=ab&v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&b_civ=Mayans&b_bld=109:2');
+        await check(page).not.toHaveURL(/mode=ab|b_civ=|b_bld=/);
+        await check(page.locator('.cbo-result')).toBeVisible();
+        await check(page.locator('[data-testid="bo-legacy-notice"]')).toContainText('方案对比功能已下线，已保留方案 A 配置并进入自由推演；如需对比多套方案，可打开两个标签页。');
+        await check(page.locator('[role="alert"]')).toHaveCount(0);
+        console.log('Verified legacy classic and mode=ab link degradation across custom and /builds redirect');
       } else if (feature === 'patches') {
         await goto('/patches/185872');
         await check(page).toHaveURL(/#\/$/);

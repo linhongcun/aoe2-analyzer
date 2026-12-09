@@ -60,11 +60,8 @@ function collectSideEntries(plan: SandboxDuelSidePlan, sideTag: string): Omissio
   return out;
 }
 
-export function SandboxDuelOmissionsCard({ mode, result }: { readonly mode: 'ab' | 'single'; readonly result: SandboxDuelExportResult }) {
-  const entries: OmissionEntry[] = [
-    ...collectSideEntries(result.sideA, mode === 'ab' ? 'A 方' : '我方'),
-    ...(mode === 'ab' ? collectSideEntries(result.sideB, 'B 方') : []),
-  ];
+export function SandboxDuelOmissionsCard({ result }: { readonly result: SandboxDuelExportResult }) {
+  const entries: OmissionEntry[] = collectSideEntries(result.sideA, '我方');
 
   return (
     <div className="sde-disclosures ds-grid-sm">

@@ -1,11 +1,11 @@
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, pickCiv, test } from './fixtures';
 
-test('沙盘默认直达自由推演、二模式切换、顶部文明/地图环境条、页底折叠说明与文明详情直达', async ({ page, openHash }) => {
+test('沙盘单一自由推演直达、零模式切换栏、顶部文明/地图环境条、页底折叠说明与文明详情直达', async ({ page, openHash }) => {
   await openHash('/sandbox', { ready: '.cbo-layout', viewport: { width: 1280, height: 900 } });
   await expect(page.getByRole('heading', { name: '沙盘', exact: true })).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(2);
-  await expect(page.getByRole('tab', { name: /自由推演/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: /方案对比/ })).toHaveAttribute('aria-selected', 'false');
+  await expect(page.locator('.bo-catalog-lede')).toHaveText('选好文明与地图，按目标自由推演开局流程与经济曲线。');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.locator('[data-t="build-order"]')).toHaveCount(0);
   await expect(page.locator('.sbx-preset-row')).toHaveCount(0);
   await expect(page.getByTestId('build-map-env-bar')).toBeVisible();
@@ -24,17 +24,6 @@ test('沙盘默认直达自由推演、二模式切换、顶部文明/地图环�
   await page.getByRole('button', { name: '清除当前文明，恢复通用预览' }).click();
   await expect.poll(() => hashParams(page.url()).get('civ')).toBeNull();
 
-  // 键盘漫游二模式栏（ArrowRight / ArrowLeft）
-  const customTab = page.getByRole('tab', { name: /自由推演/ });
-  const compareTab = page.getByRole('tab', { name: /方案对比/ });
-  await customTab.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(compareTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('sandbox-ab-workbench')).toBeVisible();
-  await page.keyboard.press('ArrowLeft');
-  await expect(customTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.cbo-layout')).toBeVisible();
-
   // 文明详情「沙盘推演」直达自动携带 civ
   await openHash('/civ/Franks', { ready: '#detail h1' });
   await expect(page.getByTestId('civ-tool-builds')).toContainText('沙盘推演');
@@ -42,7 +31,7 @@ test('沙盘默认直达自由推演、二模式切换、顶部文明/地图环�
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Franks');
 });
 
-test('旧经典开局链接优雅降级：清洗 URL、唯一提示条、保留文明/地图且跨 SPA 跳转不残留', async ({ page, openHash }) => {
+test('旧经典与 mode=ab 链接优雅降级：清洗 URL、唯一提示条、保留方案 A、跨 SPA 清零与 S8/S9 回归', async ({ page, openHash }) => {
   // 1. 旧 ?bo= + 合法 civ & map -> 保留环境并提示
   await openHash('/sandbox?bo=scouts-18&civ=Franks&map=arabia', { ready: '[data-testid="bo-legacy-notice"]', viewport: { width: 1280, height: 900 } });
   await expect(page).toHaveURL(/#\/sandbox\?civ=Franks&map=arabia$/);
@@ -68,6 +57,45 @@ test('旧经典开局链接优雅降级：清洗 URL、唯一提示条、保留�
   await openHash('/sandbox?mode=templates&bo=drush-fc', { ready: '[data-testid="bo-legacy-notice"]' });
   await expect(page).toHaveURL(/#\/sandbox$/);
   await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线，已为您进入自由推演。');
+
+  // 4. 旧 mode=ab 携带有效方案 A（含默认 age=3 规范省略）-> 剥离 mode/b_*，自动求解且持久保留唯一提示条
+  await openHash(
+    '/sandbox?mode=ab&v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2&b_civ=Mayans&b_bld=109:2',
+    { ready: '.cbo-result', viewport: { width: 1280, height: 900 } },
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect.poll(() => [hashParams(page.url()).get('mode'), hashParams(page.url()).get('b_civ'), hashParams(page.url()).get('b_bld'), hashParams(page.url()).get('age')]).toEqual([null, null, null, null]);
+  await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Franks');
+  await expect(page.getByTestId('bo-legacy-notice')).toHaveText('方案对比功能已下线，已保留方案 A 配置并进入自由推演；如需对比多套方案，可打开两个标签页。');
+
+  // 顶栏切换文明后旧降级提示立即消失
+  await pickCiv(page, '#bociv', 'Britons');
+  await expect(page.getByTestId('bo-legacy-notice')).toHaveCount(0);
+
+  // 5. 空目标 ?mode=ab&v=1&b_civ=Mayans 与混带经典 ?mode=ab&v=1&bo=drush-fc&b_civ=Mayans -> 清孤立 v 不误求解，单一提示零双横幅
+  for (const dirtyRoute of ['/sandbox?mode=ab&v=1&b_civ=Mayans', '/sandbox?mode=ab&v=1&bo=drush-fc&b_civ=Mayans']) {
+    await openHash(dirtyRoute, { ready: '[data-testid="bo-legacy-notice"]', viewport: { width: 1280, height: 900 } });
+    await expect(page).toHaveURL(/#\/sandbox$/);
+    await expect(page.getByTestId('bo-legacy-notice')).toHaveCount(1);
+    await expect(page.getByTestId('bo-legacy-notice')).toHaveText('方案对比功能已下线，已为您进入自由推演；如需对比多套方案，可打开两个标签页。');
+    await expect(page.locator('.cbo-result')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+
+  // 6. S8 回归：带非法 map 的有效自由推演分享链在缓存挂载下仍自动求解且保留地图回退提示
+  await openHash('/sandbox?map=unknown&v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2', {
+    ready: '.cbo-result',
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect(page.getByTestId('build-map-env-status')).toBeVisible();
+  await expect.poll(() => hashParams(page.url()).get('map')).toBeNull();
+
+  // 7. S9 回归：空目标脏 herd 清洗后再手选 7 牛，合法 herd=cow 稳定保留不被回删
+  await openHash('/sandbox?map=arena&herd=bad', { ready: '.cbo-layout', viewport: { width: 1280, height: 900 } });
+  await expect.poll(() => hashParams(page.url()).get('herd')).toBeNull();
+  await page.getByTestId('cbo-adv-toggle').click();
+  await page.getByRole('radio', { name: '7 牛' }).click();
+  await expect.poll(() => hashParams(page.url()).get('herd')).toBe('cow');
 });
 
 test('自由推演代表文明机制实算无回归（魏 / 孟加拉 / 高棉 / 萨拉森 / 土耳其）', async ({ page, openHash }) => {

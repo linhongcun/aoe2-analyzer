@@ -1,4 +1,4 @@
-/* 中前期多 TC 纵深推演、观察终点控件、宏观交叉趋势图与零占位槽位样式（issue 1955 · 100% tokens.css 令牌） */
+/* 中前期多 TC 纵深推演、观察终点控件、延展终点快照与零占位槽位样式（issue 1955 / issue 2014 · 100% tokens.css 令牌） */
 
 /* Rule 4 冻结零占位槽位：空态严格零高度、非空自动右对齐并支持窄屏折行 */
 .sbx-slot-actions { display: inline-flex; margin-left: auto; }
@@ -27,20 +27,6 @@
   height: 15px;
   color: var(--color-accent);
   flex: none;
-}
-.sbx-horizon-sync {
-  gap: 4px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 6px 10px;
-  border: 1px solid var(--color-link);
-  border-radius: var(--radius-sm);
-  background: var(--color-link-soft);
-  color: var(--color-link);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: pointer;
 }
 .sbx-horizon-seg { gap: 6px; }
 .sbx-horizon-opt {
@@ -156,161 +142,10 @@
   line-height: 1.45;
 }
 
-/* 双线对比趋势区（issue 2005 精简） */
-.sbx-macro-section { grid-template-columns: minmax(0, 1fr); min-width: 0; }
-.sbx-macro-section > * { min-width: 0; }
-.sbx-macro-head h3 { margin: 0; font-size: var(--fs-h3); }
-.sbx-macro-head .ic {
-  width: 18px;
-  height: 18px;
-  color: var(--color-accent);
-  flex: none;
-}
-.sbx-macro-horizon-pill { margin-left: auto; }
-.sbx-macro-guide, .sbx-macro-mismatch {
-  background: var(--color-link-soft);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-.sbx-macro-guide p { margin: 0; flex: 1 1 240px; }
-.sbx-macro-mismatch .ic {
-  width: 15px;
-  height: 15px;
-  color: var(--color-link);
-  flex: none;
-}
-.sbx-macro-crossovers {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  min-width: 0;
-}
-.sbx-cross-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  min-width: 0;
-}
-.sbx-cross-label {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--color-text-2);
-}
-.sbx-cross-jump-mini {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-height: 44px;
-  padding: 4px 8px;
-  margin-block: -8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-link);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sbx-cross-jump-mini:hover {
-  background: var(--color-link-soft);
-  color: var(--color-link);
-}
-.sbx-macro-readout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px var(--space-3);
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
-}
-.sbx-macro-readout-clock strong { color: var(--color-text); }
-.sbx-macro-readout-side {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.sbx-macro-readout-side strong { color: var(--color-text); }
-.sbx-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  flex: none;
-  margin-top: 3px;
-}
-.sbx-dot.is-a {
-  border-radius: 50%;
-  background: var(--color-accent);
-}
-.sbx-dot.is-b {
-  border-radius: 1px;
-  background: var(--color-link);
-}
-
-/* SVG 趋势图 */
-.sbx-macro-chart { border: 1px solid var(--color-line); }
-.sbx-macro-legend { gap: var(--space-3); }
-.sbx-legend-item { display: inline-flex; }
-.sbx-macro-svg-wrap { width: 100%; min-width: 0; }
-.sbx-macro-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  cursor: pointer;
-}
-
-/* 观察时刻滑杆条 */
-.sbx-macro-timebar { gap: var(--space-2) var(--space-3); border: 1px solid var(--color-line); }
-.sbx-macro-timebar-presets { gap: 6px; }
-.sbx-time-pill {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 6px 11px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.sbx-time-pill.is-on,
-.sbx-time-pill.is-on:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-.sbx-time-slider-wrap {
-  display: grid;
-  gap: 4px;
-  flex: 1 1 180px;
-  min-width: 140px;
-}
-.sbx-time-slider {
-  width: 100%;
-  min-height: 44px;
-  accent-color: var(--color-accent);
-}
-
 @media (max-width: 900px) {
   .cbo-horizon-snap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .sbx-macro-crossovers, .cbo-horizon-snap-grid { grid-template-columns: minmax(0, 1fr); }
+  .cbo-horizon-snap-grid { grid-template-columns: minmax(0, 1fr); }
   .sbx-slot-actions { width: 100%; margin-left: 0; }
-  .sbx-macro-section { padding: var(--space-3); }
-  .sbx-macro-horizon-pill { margin-left: 0; }
 }

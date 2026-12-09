@@ -20,24 +20,20 @@ import './sandboxDuelCards.css';
 
 export interface SandboxDuelExportModalProps {
   readonly open: boolean;
-  readonly mode: 'ab' | 'single';
   readonly core: Core;
   readonly trees: Trees;
   readonly lookup: SandboxSnapshotLookup;
   readonly timelineA: BuildTimeline;
   readonly civA: string;
   readonly labelA: string;
-  readonly timelineB?: BuildTimeline | null;
-  readonly civB?: string;
-  readonly labelB?: string;
-  /** 可选：纵深入口显式传 selectedSec / atSec；非纵深入口省略，挂载时实时推导。 */
+  /** 可选：纵深入口显式传 atSec；非纵深入口省略，挂载时实时推导。 */
   readonly initialSec?: number;
   readonly triggerEl?: HTMLElement | null;
   readonly onClose: (restoreFocus: boolean) => void;
 }
 
 function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'open'>) {
-  const { mode, core, trees, labelA, labelB, onClose } = props;
+  const { core, trees, labelA, onClose } = props;
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -200,7 +196,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
             <div className="sde-sides-grid ds-grid-2">
               <SandboxDuelSideCard
                 side="a"
-                headingTag={mode === 'ab' ? '方案 A' : '我方方案'}
+                headingTag="我方方案"
                 label={labelA}
                 plan={st.exportResult.sideA}
                 core={core}
@@ -208,49 +204,29 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
                 civOverride={st.ovA.civOverride}
                 includeScoutRequested={st.includeScout}
                 manualQtyDrafts={st.ovA.manualQtyByUnitId}
-                onCivOverrideChange={(civ) => st.handleCivOverrideChange('a', civ)}
+                onCivOverrideChange={st.handleCivOverrideChange}
                 onJumpFirstUnit={(sec) => st.commitSec(sec, true)}
-                onToggleCandidate={(uid, checked) => st.handleToggleCandidate('a', uid, checked)}
-                onMoveRow={(uid, delta) => st.handleMoveRow('a', uid, delta)}
-                onCapModeChange={(m) => st.handleCapModeChange('a', m)}
-                onManualQtyChange={(uid, raw) => st.handleManualQtyChange('a', uid, raw)}
+                onToggleCandidate={st.handleToggleCandidate}
+                onMoveRow={st.handleMoveRow}
+                onCapModeChange={st.handleCapModeChange}
+                onManualQtyChange={st.handleManualQtyChange}
               />
 
-              {mode === 'ab' ? (
-                <SandboxDuelSideCard
-                  side="b"
-                  headingTag="方案 B"
-                  label={labelB ?? '方案 B'}
-                  plan={st.exportResult.sideB}
-                  core={core}
-                  trees={trees}
-                  civOverride={st.ovB.civOverride}
-                  includeScoutRequested={st.includeScout}
-                  manualQtyDrafts={st.ovB.manualQtyByUnitId}
-                  onCivOverrideChange={(civ) => st.handleCivOverrideChange('b', civ)}
-                  onJumpFirstUnit={(sec) => st.commitSec(sec, true)}
-                  onToggleCandidate={(uid, checked) => st.handleToggleCandidate('b', uid, checked)}
-                  onMoveRow={(uid, delta) => st.handleMoveRow('b', uid, delta)}
-                  onCapModeChange={(m) => st.handleCapModeChange('b', m)}
-                  onManualQtyChange={(uid, raw) => st.handleManualQtyChange('b', uid, raw)}
-                />
-              ) : (
-                <SandboxDuelOpponentCard
-                  core={core}
-                  trees={trees}
-                  simCtx={st.simCtx}
-                  opponent={st.opponent}
-                  plan={st.exportResult.sideB}
-                  onSelectPreset={st.handleSelectOpponentPreset}
-                  onCivChange={st.handleOpponentCivChange}
-                  onUnitChange={st.handleOpponentUnitChange}
-                  onQtyChange={st.handleOpponentQtyChange}
-                  onToggleTechs={st.handleOpponentTechToggle}
-                />
-              )}
+              <SandboxDuelOpponentCard
+                core={core}
+                trees={trees}
+                simCtx={st.simCtx}
+                opponent={st.opponent}
+                plan={st.exportResult.sideB}
+                onSelectPreset={st.handleSelectOpponentPreset}
+                onCivChange={st.handleOpponentCivChange}
+                onUnitChange={st.handleOpponentUnitChange}
+                onQtyChange={st.handleOpponentQtyChange}
+                onToggleTechs={st.handleOpponentTechToggle}
+              />
             </div>
 
-            <SandboxDuelOmissionsCard mode={mode} result={st.exportResult} />
+            <SandboxDuelOmissionsCard result={st.exportResult} />
 
             {st.share.status && (
               <p {...st.share.statusProps} className="sde-share-status ds-title-sm" data-testid="sde-share-status">

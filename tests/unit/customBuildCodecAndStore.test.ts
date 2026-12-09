@@ -1,20 +1,26 @@
-// 自定义开局目录、适配器、URL 编解码与精简方案对照（issue 2004 / issue 2005）。
+// 自定义开局目录、适配器、URL 编解码与已退役参数降级（issue 2004 / issue 2014）。
 import { describe, expect, it } from 'vitest';
 import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { simulateBuild } from '../../src/domain/buildSim';
 import { CUSTOM_BUILD_SCHEMA_VERSION, validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
-import { compareCompactBuilds } from '../../src/features/builds/custom/buildCompare';
-import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
+import { pageKey } from '../../src/domain/sharePage';
 import {
   buildingShortfalls, createCustomBuildCatalog, fillBuildingShortfall,
   isProductionAllowed, reconcileDraftForCivAge, rulesForCustomBuild,
 } from '../../src/features/builds/custom/customBuildCatalog';
 import {
-  cloneCustomBuildDraft, customBuildConfigKey, customBuildShareUrl, decodeCustomBuildQuery,
+  cloneCustomBuildDraft, countDraftOverrides, customBuildConfigKey, customBuildShareUrl, decodeCustomBuildQuery,
   DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery, hasCustomOverrides,
 } from '../../src/features/builds/custom/customBuildCodec';
+import {
+  hasPendingSandboxLegacyClean,
+  SANDBOX_CUSTOM_TARGET_KEYS,
+  SANDBOX_FUTURE_EXTENSION_KEYS,
+  SANDBOX_LEGACY_AB_B_KEYS,
+  SANDBOX_LEGACY_CLASSIC_KEYS,
+} from '../../src/features/builds/sandboxLegacyKeys';
 import {
   goalFromDraft, planDraft, previewSteadyState, recommendationsFromResult, targetAgeTiming,
 } from '../../src/features/builds/custom/plannerAdapter';
@@ -223,35 +229,44 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
     ]);
   });
 
-  it('双方案精简对照（6-8 行）、落地分民实算差值与交换反对称', () => {
-    const sarDraft = {
-      ...draft(),
-      civ: 'Saracens',
-      targetAge: 3 as const,
-      buildings: [{ buildingId: 101, count: 2 }],
-      militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
-      market: { strategy: 'sell-stone-fast-castle' as const, sellStoneLots: 2 as const, buyFoodLots: 1 as const },
-    };
-    const franksDraft = {
-      ...draft(),
-      civ: 'Franks',
-      targetAge: 3 as const,
-      buildings: [{ buildingId: 101, count: 2 }],
-      militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
-    };
-    const slotA = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: sarDraft } });
-    const slotB = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: franksDraft } });
-    expect([slotA.kind, slotB.kind]).toEqual(['sandbox_custom', 'sandbox_custom']);
+  it('countDraftOverrides、sandboxLegacyKeys 白名单、孤立 v 防误求解与单方案边界归并', () => {
+    expect(countDraftOverrides(undefined)).toBe(0);
+    expect(countDraftOverrides({})).toBe(0);
+    expect(countDraftOverrides({ feudalClickVils: 22, goldStartVil: 18 })).toBe(2);
+    expect(countDraftOverrides({ feudalClickVils: 22, phaseSplits: { dark: { food: 12 } } })).toBe(2);
 
-    const rep = compareCompactBuilds({ slotA, slotB, snapA: null, snapB: null, core: CORE, syncClockSec: null });
-    expect(rep.rows.length).toBeGreaterThanOrEqual(6);
-    expect(rep.rows.length).toBeLessThanOrEqual(8);
-    expect(rep.rows.find((r) => r.id === 'villagers-split')!.diff).not.toBe('口径不同不硬减');
+    expect(SANDBOX_LEGACY_AB_B_KEYS).toHaveLength(18);
+    expect(SANDBOX_LEGACY_CLASSIC_KEYS).toEqual(['bo', 'b_bo', 'b_kind', 'view', 'var']);
+    expect(SANDBOX_FUTURE_EXTENSION_KEYS).toEqual(['tc', 'b_tc']);
+    expect(SANDBOX_CUSTOM_TARGET_KEYS).toHaveLength(12);
 
-    const cRow = rep.rows.find((r) => r.id === 'age-3')!;
-    const sRow = compareCompactBuilds({ slotA: slotB, slotB: slotA, snapA: null, snapB: null, core: CORE, syncClockSec: null }).rows.find((r) => r.id === 'age-3')!;
-    if (cRow.diff.startsWith('B 晚')) expect(sRow.diff).toBe(cRow.diff.replace('B 晚', 'B 早'));
-    else if (cRow.diff.startsWith('B 早')) expect(sRow.diff).toBe(cRow.diff.replace('B 早', 'B 晚'));
-    else expect(sRow.diff).toBe('持平');
+    expect(hasPendingSandboxLegacyClean(new URLSearchParams('mode=ab'))).toBe(true);
+    expect(hasPendingSandboxLegacyClean(new URLSearchParams('mode=templates&bo=drush-fc'))).toBe(true);
+    expect(hasPendingSandboxLegacyClean(new URLSearchParams('b_civ=Mayans'))).toBe(true);
+    expect(hasPendingSandboxLegacyClean(new URLSearchParams('mode=custom&v=1&civ=Franks'))).toBe(false);
+    expect(hasPendingSandboxLegacyClean(new URLSearchParams('v=1&civ=Franks&bld=101:2'))).toBe(false);
+
+    // 孤立 v=1 防误求解：含 mode=ab / b_* / bo 时排除孤立 v，仅看 SANDBOX_CUSTOM_TARGET_KEYS
+    expect(decode('v=1').hasPlanKeys).toBe(true);
+    expect(decode('mode=ab&v=1&b_civ=Mayans').hasPlanKeys).toBe(false);
+    expect(decode('mode=ab&v=1&bo=drush-fc&b_civ=Mayans').hasPlanKeys).toBe(false);
+    expect(decode('mode=ab&v=1&civ=Franks&bld=101:2&b_civ=Mayans').hasPlanKeys).toBe(true);
+
+    // 归并原 sandboxAb.test.ts 单方案边界：hz 上夹、Cumans 封建双 TC、忽略 b_civ 且透传 tc 与 unknown、/builds pageKey
+    const hzClamped = decode('v=1&age=3&hz=45');
+    expect(hzClamped.draft.horizonMin).toBe(30);
+    expect(hzClamped.notices.some((n) => n.includes('超出范围'))).toBe(true);
+
+    const cumansFeudal = decode('v=1&civ=Cumans&age=2&bld=109:2&prod=83:109:2&hz=20');
+    expect(cumansFeudal.draft.buildings).toEqual([{ buildingId: 109, count: 1 }]);
+    expect(cumansFeudal.draft.tcVillagers).toBe(2);
+    expect(cumansFeudal.draft.horizonMin).toBe(20);
+
+    const raw = decode('mode=custom&civ=Franks&b_civ=Bengalis&tc=3&hz=25&x=keep');
+    const reencoded = new URLSearchParams(encodeCustomBuildQuery(raw.draft, { unknown: raw.unknown, preservedFutureParams: raw.preservedFutureParams }));
+    expect(reencoded.has('b_civ')).toBe(false);
+    expect(reencoded.get('tc')).toBe('3');
+    expect(reencoded.get('x')).toBe('keep');
+    expect(pageKey('/builds', '?mode=ab&bo=scouts-18')).toBe('/sandbox');
   });
 });
