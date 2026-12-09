@@ -1,0 +1,181 @@
+/**
+ * issue 2015：1–3 行混编自然列阵、严格 (x, y) ↔ (-x, y) 镜像坐标生成与单兵运行时初始化。
+ */
+import type { Cost, Unit } from '../types';
+import type { Fighter } from '../duelFighter';
+import { computeInitialGap, effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
+import { unitInitialSeed } from './rng';
+import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRowInput, type Sim2dRuntimeUnit, type Sim2dSide, type Sim2dUnitMeta, type UnitSpecialState } from './types';
+
+export function costSum(cost: Cost): number {
+  let total = 0;
+  for (const v of Object.values(cost)) {
+    if (typeof v === 'number' && Number.isFinite(v)) total += v;
+  }
+  return total;
+}
+
+export function createEmptySpecialState(): UnitSpecialState {
+  return {
+    charge: 0,
+    maxCharge: 0,
+    shieldCharges: 0,
+    kills: 0,
+    bonusAttack: 0,
+    bonusMaxHp: 0,
+    armorStripMelee: 0,
+    armorStripPierce: 0,
+  };
+}
+
+export interface CreateUnitParams {
+  id: number;
+  side: Sim2dSide;
+  rowIndex: number;
+  slotInRow: number;
+  uid: number;
+  fighter: Fighter;
+  pic?: Unit['pic'];
+  x: number;
+  y: number;
+  facing: number;
+  battleSeed: number;
+  isDynamicSpawn: boolean;
+}
+
+export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
+  const c = p.fighter.contact;
+  const collisionRadius = effectiveCollisionRadius(p.fighter);
+  const outlineRadius = effectiveOutlineRadius(p.fighter);
+  const rawDelay = c?.attackDelaySeconds ?? c?.firstHitDelay ?? 0;
+  const attackDelay = Math.max(0, Math.min(rawDelay, p.fighter.rof));
+  const projectileSpeed = c?.projectileSpeed ?? SIM2D_PHYSICS.DEFAULT_PROJ_SPEED;
+  return {
+    id: p.id,
+    side: p.side,
+    sideSign: p.side === 'a' ? 1 : -1,
+    rowIndex: p.rowIndex,
+    slotInRow: p.slotInRow,
+    uid: p.uid,
+    fighter: p.fighter,
+    pic: p.pic,
+    collisionRadius,
+    outlineRadius,
+    speed: Math.max(0, c?.speed ?? 0),
+    minRange: Math.max(0, c?.minRange ?? 0),
+    attackDelay,
+    projectileSpeed,
+    accuracyDispersion: Math.max(0, c?.accuracyDispersion ?? 0),
+    blastAttackLevel: c?.blastAttackLevel ?? 0,
+    friendlyFireDamage: c?.friendlyFireDamage ?? 1,
+    hasGuidance: Boolean(c?.ballistics || c?.projectileGuidance),
+    isDynamicSpawn: p.isDynamicSpawn,
+    maxHp: p.fighter.hp,
+    hp: p.fighter.hp,
+    alive: true,
+    x: p.x,
+    y: p.y,
+    vx: 0,
+    vy: 0,
+    facing: p.facing,
+    state: SIM2D_UNIT_STATE.Idle,
+    targetId: -1,
+    nextAttackStartAt: 0,
+    windupEndAt: null,
+    windupTargetId: -1,
+    attackFlashUntil: -1,
+    hasAttackedBefore: false,
+    stuckTime: 0,
+    lastProgressDist: Number.POSITIVE_INFINITY,
+    rngState: unitInitialSeed(p.battleSeed, p.rowIndex, p.slotInRow, p.fighter),
+    special: createEmptySpecialState(),
+  };
+}
+
+export function toUnitMeta(u: Sim2dRuntimeUnit): Sim2dUnitMeta {
+  return {
+    id: u.id,
+    side: u.side,
+    rowIndex: u.rowIndex,
+    uid: u.uid,
+    name: u.fighter.name,
+    ...(u.pic !== undefined ? { pic: u.pic } : {}),
+    maxHp: u.maxHp,
+    collisionRadius: u.collisionRadius,
+    outlineRadius: u.outlineRadius,
+    ranged: u.fighter.ranged,
+    rng: u.fighter.rng,
+    cost: u.fighter.cost,
+    costTotal: costSum(u.fighter.cost),
+  };
+}
+
+export interface FormationResult {
+  units: Sim2dRuntimeUnit[];
+  metas: Sim2dUnitMeta[];
+  initialGap: number;
+}
+
+function layoutSide(side: Sim2dSide, rows: readonly Sim2dRowInput[], frontEdgeDist: number, battleSeed: number, startId: number): Sim2dRuntimeUnit[] {
+  const sideSign: 1 | -1 = side === 'a' ? 1 : -1;
+  const facing = side === 'a' ? 0 : Math.PI;
+  // 自然列阵：近战行在前，远程行在后，同类保持原输入顺序
+  const indexed = rows.map((row, rowIndex) => ({ row, rowIndex }));
+  indexed.sort((x, y) => {
+    const xr = x.row.fighter.ranged ? 1 : 0;
+    const yr = y.row.fighter.ranged ? 1 : 0;
+    return xr !== yr ? xr - yr : x.rowIndex - y.rowIndex;
+  });
+
+  const out: Sim2dRuntimeUnit[] = [];
+  let cursorX = frontEdgeDist;
+  let nextId = startId;
+
+  for (const { row, rowIndex } of indexed) {
+    const rColl = effectiveCollisionRadius(row.fighter);
+    const rOut = effectiveOutlineRadius(row.fighter);
+    const pitch = Math.max(2 * rOut, 2 * rColl) * SIM2D_PHYSICS.FORMATION_SPACING;
+    const cols = Math.max(1, Math.round(Math.sqrt(row.count * SIM2D_PHYSICS.FORMATION_ASPECT)));
+    const ranks = Math.ceil(row.count / cols);
+
+    let slot = 0;
+    for (let rank = 0; rank < ranks; rank++) {
+      const inRank = Math.min(cols, row.count - slot);
+      const depth = cursorX + rOut + rank * pitch;
+      const x = -sideSign * depth;
+      for (let col = 0; col < inRank; col++) {
+        const y = (col - (inRank - 1) / 2) * pitch;
+        out.push(
+          createRuntimeUnit({
+            id: nextId++,
+            side,
+            rowIndex,
+            slotInRow: slot,
+            uid: row.uid,
+            fighter: row.fighter,
+            pic: row.pic,
+            x,
+            y,
+            facing,
+            battleSeed,
+            isDynamicSpawn: false,
+          }),
+        );
+        slot++;
+      }
+    }
+    cursorX += rOut + (ranks - 1) * pitch + rOut + SIM2D_PHYSICS.ROW_GAP;
+  }
+  return out;
+}
+
+/** 生成 A/B 严格镜像对称的初始编队（(x_B, y_B) === (-x_A_mirror, +y_A_mirror)） */
+export function buildFormations(a: readonly Sim2dRowInput[], b: readonly Sim2dRowInput[], battleSeed: number): FormationResult {
+  const initialGap = computeInitialGap(a, b);
+  const halfGap = initialGap / 2;
+  const unitsA = layoutSide('a', a, halfGap, battleSeed, 0);
+  const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length);
+  const units = [...unitsA, ...unitsB];
+  const metas = units.map(toUnitMeta);
+  return { units, metas, initialGap };
+}

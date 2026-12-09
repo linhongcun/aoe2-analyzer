@@ -1,0 +1,211 @@
+/**
+ * issue 2015：单局阵营摘要与多局批跑统计汇总（供 engine.ts 与 worker.ts 共用）。
+ */
+import type { Cost } from '../types';
+import { costSum } from './formation';
+import type { KiteSideState } from './steering';
+import {
+  SIM2D_ENGINE_VERSION,
+  type Sim2dBatchSample,
+  type Sim2dBatchSummary,
+  type Sim2dCostBreakdown,
+  type Sim2dRowInput,
+  type Sim2dRowSummary,
+  type Sim2dRuntimeUnit,
+  type Sim2dSide,
+  type Sim2dSideSummary,
+  type Sim2dSummary,
+} from './types';
+
+export interface RowCombatStats {
+  damageDealt: number;
+  shotsFired: number;
+  shotsHit: number;
+  strayHits: number;
+}
+
+function zeroCost(): Sim2dCostBreakdown {
+  return { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
+}
+
+function addCost(acc: { Food: number; Wood: number; Gold: number; Stone: number; total: number }, cost: Cost, count: number): void {
+  if (count <= 0) return;
+  acc.Food += (cost.Food ?? 0) * count;
+  acc.Wood += (cost.Wood ?? 0) * count;
+  acc.Gold += (cost.Gold ?? 0) * count;
+  acc.Stone += (cost.Stone ?? 0) * count;
+  acc.total += costSum(cost) * count;
+}
+
+export function buildSideSummary(
+  side: Sim2dSide,
+  rowsInput: readonly Sim2dRowInput[],
+  units: readonly Sim2dRuntimeUnit[],
+  stats: readonly RowCombatStats[],
+  kite: KiteSideState,
+): Sim2dSideSummary {
+  const rowCount = rowsInput.length;
+  const aliveArr = new Int32Array(rowCount);
+  const spawnedArr = new Int32Array(rowCount);
+  const hpArr = new Float64Array(rowCount);
+  const maxHpArr = new Float64Array(rowCount);
+
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i]!;
+    if (u.side !== side || u.rowIndex < 0 || u.rowIndex >= rowCount) continue;
+    if (u.isDynamicSpawn) spawnedArr[u.rowIndex]! += 1;
+    maxHpArr[u.rowIndex]! += u.maxHp;
+    if (u.alive) {
+      aliveArr[u.rowIndex]! += 1;
+      hpArr[u.rowIndex]! += u.hp;
+    }
+  }
+
+  const totalCost = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
+  let totalInit = 0;
+  let totalSpawned = 0;
+  let totalLost = 0;
+  let totalAlive = 0;
+  let totalHp = 0;
+  let totalMaxHp = 0;
+  let totalDmg = 0;
+
+  const rows: Sim2dRowSummary[] = [];
+  for (let r = 0; r < rowCount; r++) {
+    const inp = rowsInput[r]!;
+    const initial = inp.count;
+    const spawned = spawnedArr[r]!;
+    const alive = aliveArr[r]!;
+    const lost = Math.max(0, initial + spawned - alive);
+    const lostInitial = Math.min(initial, lost);
+    const lc = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
+    addCost(lc, inp.fighter.cost, lostInitial);
+    addCost(totalCost, inp.fighter.cost, lostInitial);
+    const st = stats[r]!;
+    const hp = hpArr[r]!;
+    const maxHpTotal = maxHpArr[r]!;
+    rows.push({
+      uid: inp.uid,
+      name: inp.fighter.name,
+      initial,
+      spawned,
+      lost,
+      alive,
+      hp,
+      maxHpTotal,
+      lostCost: lc,
+      damageDealt: st.damageDealt,
+      shotsFired: st.shotsFired,
+      shotsHit: st.shotsHit,
+      strayHits: st.strayHits,
+    });
+    totalInit += initial;
+    totalSpawned += spawned;
+    totalLost += lost;
+    totalAlive += alive;
+    totalHp += hp;
+    totalMaxHp += maxHpTotal;
+    totalDmg += st.damageDealt;
+  }
+
+  return {
+    rows,
+    total: {
+      initial: totalInit,
+      spawned: totalSpawned,
+      lost: totalLost,
+      alive: totalAlive,
+      hp: totalHp,
+      maxHpTotal: totalMaxHp,
+      lostCost: totalCost.total > 0 || totalCost.Food > 0 || totalCost.Wood > 0 || totalCost.Gold > 0 || totalCost.Stone > 0 ? totalCost : zeroCost(),
+      damageDealt: totalDmg,
+    },
+    kite: {
+      enabled: kite.enabled,
+      triggered: kite.triggered,
+      retreated: kite.retreated,
+      capHit: kite.capHit,
+      capHitAt: kite.capHitAt,
+    },
+  };
+}
+
+export function sampleFromSummary(seed: number, s: Sim2dSummary): Sim2dBatchSample {
+  return {
+    seed,
+    status: s.status,
+    winner: s.winner,
+    duration: s.duration,
+    aAlive: s.a.total.alive,
+    bAlive: s.b.total.alive,
+    aHp: s.a.total.hp,
+    bHp: s.b.total.hp,
+    aLostTotal: s.a.total.lostCost.total,
+    bLostTotal: s.b.total.lostCost.total,
+  };
+}
+
+export function aggregateBatchSamples(baseSeed: number, samples: readonly Sim2dBatchSample[], computeMs: number): Sim2dBatchSummary {
+  const runs = samples.length;
+  let aWins = 0;
+  let bWins = 0;
+  let draws = 0;
+  let incomplete = 0;
+  const durations: number[] = [];
+  let durSum = 0;
+  let aAliveSum = 0;
+  let aAliveMin = Number.POSITIVE_INFINITY;
+  let aAliveMax = 0;
+  let bAliveSum = 0;
+  let bAliveMin = Number.POSITIVE_INFINITY;
+  let bAliveMax = 0;
+  let aHpSum = 0;
+  let bHpSum = 0;
+  let aLostSum = 0;
+  let bLostSum = 0;
+
+  for (let i = 0; i < runs; i++) {
+    const s = samples[i]!;
+    if (s.winner === 'a') aWins++;
+    else if (s.winner === 'b') bWins++;
+    else if (s.winner === 'draw') draws++;
+    else incomplete++;
+    durations.push(s.duration);
+    durSum += s.duration;
+    aAliveSum += s.aAlive;
+    if (s.aAlive < aAliveMin) aAliveMin = s.aAlive;
+    if (s.aAlive > aAliveMax) aAliveMax = s.aAlive;
+    bAliveSum += s.bAlive;
+    if (s.bAlive < bAliveMin) bAliveMin = s.bAlive;
+    if (s.bAlive > bAliveMax) bAliveMax = s.bAlive;
+    aHpSum += s.aHp;
+    bHpSum += s.bHp;
+    aLostSum += s.aLostTotal;
+    bLostSum += s.bLostTotal;
+  }
+
+  durations.sort((x, y) => x - y);
+  const mid = Math.floor(durations.length / 2);
+  const median = durations.length % 2 === 1 ? durations[mid]! : (durations[mid - 1]! + durations[mid]!) / 2;
+
+  return {
+    engine: SIM2D_ENGINE_VERSION,
+    baseSeed,
+    runs,
+    aWins,
+    bWins,
+    draws,
+    incomplete,
+    aWinRate: aWins / runs,
+    bWinRate: bWins / runs,
+    duration: { mean: durSum / runs, median, min: durations[0]!, max: durations[durations.length - 1]! },
+    aAlive: { mean: aAliveSum / runs, min: aAliveMin, max: aAliveMax },
+    bAlive: { mean: bAliveSum / runs, min: bAliveMin, max: bAliveMax },
+    aHpMean: aHpSum / runs,
+    bHpMean: bHpSum / runs,
+    aLostTotalMean: aLostSum / runs,
+    bLostTotalMean: bLostSum / runs,
+    samples,
+    computeMs,
+  };
+}

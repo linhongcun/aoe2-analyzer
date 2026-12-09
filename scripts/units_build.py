@@ -164,6 +164,55 @@ def derive_charge_target(source_unit):
     return val if val != 0 else None
 
 
+def _norm_dat_float(val):
+    rounded = round(float(val), 6)
+    return int(rounded) if rounded.is_integer() else rounded
+
+
+def derive_outline_radii(source_unit):
+    """issue 2015：从固定 DAT 派生单位轮廓半径（OutlineSizeX/Y，fail-closed；规范化 6 位小数）。"""
+    ox, oy = source_unit['OutlineSizeX'], source_unit['OutlineSizeY']
+    for label, v in (('OutlineSizeX', ox), ('OutlineSizeY', oy)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
+            raise ValueError(f'Invalid {label}: {v!r}')
+    nx, ny = _norm_dat_float(ox), _norm_dat_float(oy)
+    if nx > 0 and ny > 0:
+        return (nx, ny)
+    return None
+
+
+def derive_projectile_speed(source_unit, dat_units):
+    """issue 2015：从固定 DAT 派生主投射物移速（Projectiles[0].Speed，无直接弹丸时单步追溯 Transform，fail-closed）。"""
+    projectiles = source_unit['Projectiles']
+    if not isinstance(projectiles, list):
+        raise ValueError(f'Invalid Projectiles: {projectiles!r}')
+    p0 = projectiles[0] if projectiles else -1
+    if isinstance(p0, bool) or not isinstance(p0, int):
+        raise ValueError(f'Invalid primary projectile id: {p0!r}')
+    if p0 < 0:
+        tr = source_unit.get('Transform', -1)
+        if isinstance(tr, bool) or not isinstance(tr, int):
+            raise ValueError(f'Invalid Transform unit id: {tr!r}')
+        if tr >= 0:
+            if tr >= len(dat_units) or dat_units[tr] is None:
+                raise ValueError(f'Missing Transform target {tr} in dat_units')
+            tr_projs = dat_units[tr]['Projectiles']
+            if not isinstance(tr_projs, list):
+                raise ValueError(f'Invalid Transform target {tr} Projectiles: {tr_projs!r}')
+            p0 = tr_projs[0] if tr_projs else -1
+            if isinstance(p0, bool) or not isinstance(p0, int):
+                raise ValueError(f'Invalid Transform target {tr} primary projectile id: {p0!r}')
+    if p0 < 0:
+        return None
+    if p0 >= len(dat_units) or dat_units[p0] is None:
+        raise ValueError(f'Missing primary projectile {p0} in dat_units')
+    spd = dat_units[p0]['Speed']
+    if isinstance(spd, bool) or not isinstance(spd, (int, float)) or not math.isfinite(spd) or spd < 0:
+        raise ValueError(f'Invalid Speed for projectile {p0}: {spd!r}')
+    norm = _norm_dat_float(spd)
+    return norm if norm > 0 else None
+
+
 def enrich_form_dat_fields(form_dat, dat_units):
     """Issue 1456：复用主单位同口径的固定 DAT 派生逻辑，为 .form 子形态补齐 8 项属性字段。"""
     if not form_dat:
@@ -175,6 +224,12 @@ def enrich_form_dat_fields(form_dat, dat_units):
     radii = (form_dat.get('CollisionSizeX'), form_dat.get('CollisionSizeY'))
     if all(type(radius) in (int, float) and 0 < radius < math.inf for radius in radii):
         out['collisionRadiusX'], out['collisionRadiusY'] = radii
+    outline = derive_outline_radii(form_dat)
+    if outline is not None:
+        out['outlineRadiusX'], out['outlineRadiusY'] = outline
+    proj_spd = derive_projectile_speed(form_dat, dat_units)
+    if proj_spd is not None:
+        out['projectileSpeed'] = proj_spd
     for field in ('BlastDamage', 'BlastAttackLevel', 'FriendlyFireDamage'):
         if field in form_dat:
             out[field[0].lower() + field[1:]] = form_dat[field]
@@ -317,6 +372,12 @@ def main():
             radii = (dat_unit.get('CollisionSizeX'), dat_unit.get('CollisionSizeY'))
             if all(type(radius) in (int, float) and 0 < radius < math.inf for radius in radii):
                 u['collisionRadiusX'], u['collisionRadiusY'] = radii
+            outline = derive_outline_radii(dat_unit)
+            if outline is not None:
+                u['outlineRadiusX'], u['outlineRadiusY'] = outline
+            proj_spd = derive_projectile_speed(dat_unit, _DU)
+            if proj_spd is not None:
+                u['projectileSpeed'] = proj_spd
         g = UU.get(str(u['id']))
         u['up'] = [g['Cost'], g['ResearchTime']] if g else None
         if g:

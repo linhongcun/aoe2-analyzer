@@ -1,0 +1,183 @@
+/**
+ * issue 2015：Web Worker 协议可序列化（P1-3）、8 TypedArray 零拷贝转移（R2 P2-1）、
+ * 防竞态取消控制器与首屏冷加载静态隔离闭环单测（AC-5）。
+ */
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { CORE } from '../../src/data/core';
+import { fighterFrom } from '../../src/domain/duelFighter';
+import {
+  createSim2dClient,
+  runSim2d,
+  SIM2D_DEFAULT_SEED,
+  type Sim2dBatchInput,
+  type Sim2dInput,
+  type Sim2dWorkerLike,
+  type Sim2dWorkerRequest,
+  type Sim2dWorkerResponse,
+} from '../../src/domain/sim2d';
+import { collectReplayTransferables } from '../../src/domain/sim2d/worker';
+import { presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
+// @ts-expect-error 纯 JS 分层脚本
+import { parseImports, ROOT } from '../../scripts/check-layers.mjs';
+import { ctx } from './helpers';
+
+function sampleInput(): Sim2dInput {
+  const pal = CORE.unitById[569]!;
+  const halb = CORE.unitById[359]!;
+  const fPal = fighterFrom(pal, simulate(ctx, pal, 'Franks', 4, presetUpTo(simTechs(ctx, pal, 'Franks'), 4, 'Franks'), new Set()));
+  const fHalb = fighterFrom(halb, simulate(ctx, halb, 'Bulgarians', 4, presetUpTo(simTechs(ctx, halb, 'Bulgarians'), 4, 'Bulgarians'), new Set()));
+  return {
+    a: [{ uid: 569, count: 4, fighter: fPal, pic: pal.pic }],
+    b: [{ uid: 359, count: 6, fighter: fHalb, pic: halb.pic }],
+    options: { seed: SIM2D_DEFAULT_SEED, enabledHookIds: ['demo-hook-id'] },
+  };
+}
+
+class MockWorker implements Sim2dWorkerLike {
+  readonly sent: Sim2dWorkerRequest[] = [];
+  terminated = false;
+  private msgListeners = new Set<(ev: { data?: unknown; message?: string }) => void>();
+  private errListeners = new Set<(ev: { data?: unknown; message?: string }) => void>();
+
+  postMessage(message: unknown): void {
+    // 严格校验每条出站消息 100% 满足 structuredClone
+    const cloned = structuredClone(message) as Sim2dWorkerRequest;
+    this.sent.push(cloned);
+  }
+  terminate(): void {
+    this.terminated = true;
+  }
+  addEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void {
+    (type === 'message' ? this.msgListeners : this.errListeners).add(listener);
+  }
+  removeEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void {
+    (type === 'message' ? this.msgListeners : this.errListeners).delete(listener);
+  }
+  emitMessage(data: Sim2dWorkerResponse): void {
+    for (const fn of this.msgListeners) fn({ data });
+  }
+  emitError(message: string): void {
+    for (const fn of this.errListeners) fn({ message });
+  }
+}
+
+describe('sim2d AC-5: wire serialization (P1-3), 8-buffer transferables (R2 P2-1) & race-safe Worker client', () => {
+  it('guarantees structuredClone safety for all wire requests and collects all 8 unique replay buffers', () => {
+    const inp = sampleInput();
+    const batchInp: Sim2dBatchInput = { a: inp.a, b: inp.b, runs: 3, baseSeed: SIM2D_DEFAULT_SEED, options: { enabledHookIds: ['x'] } };
+    const reqs: Sim2dWorkerRequest[] = [
+      { type: 'run', runId: 1, input: inp },
+      { type: 'batch', runId: 2, input: batchInp },
+      { type: 'cancel', runId: 2 },
+    ];
+    for (const req of reqs) {
+      expect(structuredClone(req)).toEqual(req);
+    }
+
+    const res = runSim2d(inp);
+    expect(res.status === 'ok' && res.replay !== undefined).toBe(true);
+    if (res.status === 'ok') {
+      const transfers = collectReplayTransferables(res.replay);
+      expect(transfers).toHaveLength(8);
+      expect(new Set(transfers).size).toBe(8);
+    }
+  });
+
+  it('handles run, batch progress, superseding cancellation, stale-packet drop, timeout terminate & error rebuild', async () => {
+    const workers: MockWorker[] = [];
+    const client = createSim2dClient({
+      workerFactory: () => {
+        const w = new MockWorker();
+        workers.push(w);
+        return w;
+      },
+      runTimeoutMs: 40,
+      batchTimeoutMs: 80,
+    });
+    const inp = sampleInput();
+    const realOut = runSim2d(inp);
+
+    // 1) Superseding run auto-cancels old runId and ignores stale result
+    const h1 = client.run(inp);
+    const h2 = client.run(inp);
+    expect(h2.runId).toBe(h1.runId + 1);
+    expect(await h1.promise).toEqual({ status: 'cancelled', runId: h1.runId });
+    workers[0]!.emitMessage({ type: 'result', runId: h1.runId, outcome: realOut }); // stale -> ignored
+    workers[0]!.emitMessage({ type: 'result', runId: h2.runId, outcome: realOut });
+    const r2 = await h2.promise;
+    expect(r2.status).toBe('ok');
+
+    // 2) Batch progress + completion
+    const ticks: Array<[number, number]> = [];
+    const hb = client.runBatch({ a: inp.a, b: inp.b, runs: 2 }, (c, t) => ticks.push([c, t]));
+    workers[0]!.emitMessage({ type: 'progress', runId: hb.runId, completed: 1, total: 2 });
+    workers[0]!.emitMessage({ type: 'progress', runId: hb.runId, completed: 2, total: 2 });
+    workers[0]!.emitMessage({
+      type: 'batch-result',
+      runId: hb.runId,
+      outcome: { status: 'fallback', reason: 'over-unit-cap', message: 'test' },
+    });
+    expect((await hb.promise).status).toBe('ok');
+    expect(ticks).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+
+    // 3) Timeout triggers terminate() and next call lazily rebuilds a fresh worker
+    const h3 = client.run(inp);
+    const r3 = await h3.promise;
+    expect(r3.status).toBe('error');
+    expect(workers[0]!.terminated).toBe(true);
+
+    const h4 = client.run(inp);
+    expect(workers).toHaveLength(2);
+    workers[1]!.emitError('boom');
+    expect((await h4.promise).status).toBe('error');
+    expect(workers[1]!.terminated).toBe(true);
+
+    client.dispose();
+  });
+
+  it('supports Node no-Worker dynamic sync fallback and respects allowSyncFallback: false', async () => {
+    const inp = sampleInput();
+    const fallbackClient = createSim2dClient({ allowSyncFallback: true });
+    const res = await fallbackClient.run(inp).promise;
+    expect(res.status === 'ok' && res.data.status === 'ok').toBe(true);
+
+    const prog: number[] = [];
+    const batchRes = await fallbackClient.runBatch({ a: inp.a, b: inp.b, runs: 2 }, (c) => prog.push(c)).promise;
+    expect(batchRes.status === 'ok' && batchRes.data.status === 'ok').toBe(true);
+    expect(prog).toEqual([2]);
+    fallbackClient.dispose();
+
+    const strictClient = createSim2dClient({ allowSyncFallback: false });
+    const err = await strictClient.run(inp).promise;
+    expect(err.status).toBe('error');
+    strictClient.dispose();
+  });
+
+  it('isolates main bundle & cold-load entries from any static dependency on src/domain/sim2d/', () => {
+    const protectedEntries = ['src/main.tsx', 'src/app/App.tsx', 'src/features/home/components/Home.tsx', 'src/domain/realCost.ts', 'src/domain/simulator.ts'];
+    for (const entry of protectedEntries) {
+      const seen = new Set<string>([entry]);
+      const queue = [entry];
+      let reachesSim2d: string | null = null;
+      for (let head = 0; head < queue.length && !reachesSim2d; head++) {
+        const cur = queue[head]!;
+        for (const edge of parseImports(join(ROOT, cur))) {
+          if (edge.typeOnly || edge.dynamic || !edge.to) continue;
+          if (edge.to.startsWith('src/domain/sim2d/')) {
+            reachesSim2d = `${cur} -> ${edge.to}`;
+            break;
+          }
+          if (!seen.has(edge.to) && edge.to.startsWith('src/')) {
+            seen.add(edge.to);
+            queue.push(edge.to);
+          }
+        }
+      }
+      expect(reachesSim2d, `${entry} must not statically reach src/domain/sim2d/`).toBeNull();
+    }
+  });
+});

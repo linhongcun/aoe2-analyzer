@@ -85,6 +85,7 @@ def unit(u):
     storages = [[r.type, r.amount, r.flag] for r in u.resource_storages]
     return {'Name': u.name, 'Class': u.class_, 'HP': u.hit_points, 'LOS': u.line_of_sight, 'Speed': u.speed, 'Garrison': u.garrison_capacity,
             'CollisionSizeX': u.collision_size_x, 'CollisionSizeY': u.collision_size_y,
+            'OutlineSizeX': u.outline_size_x, 'OutlineSizeY': u.outline_size_y,
             'Attacks': [[a.class_, a.amount] for a in t.attacks] if t else [], 'Armours': [[a.class_, a.amount] for a in t.armours] if t else [],
             'Range': t.max_range if t else 0, 'DisplayedRange': t.displayed_range if t else 0, 'ChargeType': u.creatable.charge_type if u.creatable else 0, 'MinRange': t.min_range if t else 0, 'Reload': t.reload_time if t else 0, 'Accuracy': t.accuracy_percent if t else 0,
             'Projectiles': [t.projectile_unit_id if t else -1, u.creatable.secondary_projectile_unit if u.creatable else -1],
@@ -172,6 +173,9 @@ def pop_space_sig(u):
 def charge_target_sig(u):
     if u is None: return None
     return u.creatable.charge_target if u.creatable else 0
+def outline_size_sig(u):
+    if u is None: return None
+    return (u.outline_size_x, u.outline_size_y)
 base_ct = [combat_tasks_sig(u) for u in d.civs[1].units]
 base_st = [spawn_tasks_sig(u) for u in d.civs[1].units]
 base_hm = [proj_hit_mode_sig(u) for u in d.civs[1].units]
@@ -181,7 +185,8 @@ base_ff = [friendly_fire_dmg_sig(u) for u in d.civs[1].units]
 base_rr = [regen_rate_sig(u) for u in d.civs[1].units]
 base_ps = [pop_space_sig(u) for u in d.civs[1].units]
 base_cht = [charge_target_sig(u) for u in d.civs[1].units]
-bad_ct, bad_st, bad_hm, bad_vm, bad_sm, bad_ff, bad_rr, bad_ps, bad_cht = [], [], [], [], [], [], [], [], []
+base_os = [outline_size_sig(u) for u in d.civs[1].units]
+bad_ct, bad_st, bad_hm, bad_vm, bad_sm, bad_ff, bad_rr, bad_ps, bad_cht, bad_os = [], [], [], [], [], [], [], [], [], []
 for c in d.civs:
     if c.name == 'Gaia' or c.name in ROR: continue
     n = max(len(base_ct), len(c.units))
@@ -205,7 +210,9 @@ for c in d.civs:
             bad_ps.append('%s #%s' % (c.name, i))
         if (base_cht[i] if i < len(base_cht) else None) != charge_target_sig(cu) and len(bad_cht) < 12:
             bad_cht.append('%s #%s' % (c.name, i))
-    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_vm) >= 12 and len(bad_sm) >= 12 and len(bad_ff) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12: break
+        if (base_os[i] if i < len(base_os) else None) != outline_size_sig(cu) and len(bad_os) < 12:
+            bad_os.append('%s #%s' % (c.name, i))
+    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_vm) >= 12 and len(bad_sm) >= 12 and len(bad_ff) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12 and len(bad_os) >= 12: break
 if bad_ct:
     raise SystemExit('文明单位特殊战斗任务（157/158/160）不一致（RoR 以外）：' + '；'.join(bad_ct))
 if bad_st:
@@ -224,6 +231,8 @@ if bad_ps:
     raise SystemExit('文明单位人口空间存储不一致（RoR 以外）：' + '；'.join(bad_ps))
 if bad_cht:
     raise SystemExit('文明单位充能目标掩码不一致（RoR 以外）：' + '；'.join(bad_cht))
+if bad_os:
+    raise SystemExit('文明单位轮廓尺寸不一致（RoR 以外）：' + '；'.join(bad_os))
 out = {
   'Techs': [{'Name': t.name, 'EffectID': t.effect_id, 'Civ': t.civ, 'RequiredTechs': list(t.required_techs), 'RequiredTechCount': t.required_tech_count,
              'ResearchLocation': max([r.location_id for r in t.research_locations] or [-1]),
@@ -274,7 +283,7 @@ def derive_train_count(source_unit, unit_id=None):
 
 def parse(p):
     """解析任意 .dat 文件为精简 JSON（按文件 sha256 缓存）。"""
-    j = CACHE / ('dat.v30.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
+    j = CACHE / ('dat.v31.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
     if not j.exists():
         try:
             subprocess.check_call([str(_venv_python()), '-c', _DUMP, str(p), str(j)])

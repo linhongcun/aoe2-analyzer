@@ -109,12 +109,12 @@ class UnitDatPipelineTests(unittest.TestCase):
         # derive_unmodeled_dat_fields + enrich_form_dat_fields
         pt_table = [
             None,
-            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 0, 'FriendlyFireDamage': 1.0},
-            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0},
-            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 3, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.15000000596046448},
-            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.5},
-            {'ProjectileHitMode': 0, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 3, 'FriendlyFireDamage': 0.0},
-            {'ProjectileHitMode': 1, 'ProjectileVanishMode': -1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 0, 'FriendlyFireDamage': 1.0, 'Speed': 7.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0, 'Speed': 6.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 3, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.15000000596046448, 'Speed': 8.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.5, 'Speed': 5.0},
+            {'ProjectileHitMode': 0, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 3, 'FriendlyFireDamage': 0.0, 'Speed': 4.0},
+            {'ProjectileHitMode': 1, 'ProjectileVanishMode': -1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0, 'Speed': 3.5},
         ]
         self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [1, -1], 'CombatTasks': []}, pt_table), {'projectilePassThrough': True})
         self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [2, -1], 'CombatTasks': []}, pt_table), {'projectilePassThrough': True, 'projectilePassThroughRatio': 1})
@@ -124,7 +124,37 @@ class UnitDatPipelineTests(unittest.TestCase):
         self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1], 'CombatTasks': [{'action': 157, 'attr': 109.0, 'v1': -180.0, 'v2': 3.0}]}, []), {'onHitEffect': 'dot'})
         self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1], 'CombatTasks': [{'action': 160, 'attr': 9.0, 'v1': 0.33, 'v2': 0.5}]}, []), {'damagedTargetBonus': True})
         self.assertEqual(units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1], 'CombatTasks': [{'action': 158, 'attr': 0.0, 'v1': 0.33, 'v2': -1.0}]}, []), {'lowHpTransform': True})
-        self.assertEqual(units_build.enrich_form_dat_fields({'Projectiles': [3, -1], 'CombatTasks': []}, pt_table), {'projectilePassThrough': True, 'projectilePassThroughRatio': 0.15})
+        self.assertEqual(
+            units_build.enrich_form_dat_fields({'Projectiles': [3, -1], 'CombatTasks': [], 'OutlineSizeX': 0.5, 'OutlineSizeY': 0.800000011920929}, pt_table),
+            {'outlineRadiusX': 0.5, 'outlineRadiusY': 0.8, 'projectileSpeed': 8, 'projectilePassThrough': True, 'projectilePassThroughRatio': 0.15},
+        )
+        # derive_outline_radii 正反例与 float32 规范化（issue 2015）
+        self.assertEqual(units_build.derive_outline_radii({'OutlineSizeX': 0.4000000059604645, 'OutlineSizeY': 1.0}), (0.4, 1))
+        self.assertIsNone(units_build.derive_outline_radii({'OutlineSizeX': 0.0, 'OutlineSizeY': 0.2}))
+        with self.assertRaises(KeyError):
+            units_build.derive_outline_radii({'OutlineSizeX': 0.2})
+        for bad in (True, -0.1, '0.2', math.nan, math.inf):
+            with self.assertRaises(ValueError):
+                units_build.derive_outline_radii({'OutlineSizeX': bad, 'OutlineSizeY': 0.2})
+        # derive_projectile_speed 正反例、Transform 缺键回退 -1 与单步追溯（issue 2015）
+        tr_table = [None, {'Speed': 3.50000001}, {'Projectiles': [1, -1]}, {'Speed': 0.0}]
+        self.assertEqual(units_build.derive_projectile_speed({'Projectiles': [1, -1]}, tr_table), 3.5)
+        self.assertIsNone(units_build.derive_projectile_speed({'Projectiles': [-1, -1]}, tr_table))
+        self.assertEqual(units_build.derive_projectile_speed({'Projectiles': [-1, -1], 'Transform': 2}, tr_table), 3.5)
+        self.assertIsNone(units_build.derive_projectile_speed({'Projectiles': [3, -1]}, tr_table))
+        with self.assertRaises(KeyError):
+            units_build.derive_projectile_speed({}, tr_table)
+        for bad_unit in (
+            {'Projectiles': 'bad'},
+            {'Projectiles': [True, -1]},
+            {'Projectiles': [99, -1]},
+            {'Projectiles': [-1, -1], 'Transform': True},
+            {'Projectiles': [-1, -1], 'Transform': 99},
+            {'Projectiles': [1, -1]},
+        ):
+            table = [None, {'Speed': -1.0}] if bad_unit == {'Projectiles': [1, -1]} else tr_table
+            with self.assertRaises(ValueError):
+                units_build.derive_projectile_speed(bad_unit, table)
         with self.assertRaises(KeyError):
             units_build.derive_unmodeled_dat_fields({'Projectiles': [-1, -1]}, [])
         with self.assertRaises(ValueError):
@@ -210,11 +240,23 @@ class UnitDatPipelineTests(unittest.TestCase):
             rx, ry = du[uid].get('CollisionSizeX'), du[uid].get('CollisionSizeY')
             if all(type(r) in (float, int) and math.isfinite(r) and r > 0 for r in (rx, ry)):
                 self.assertEqual((u['collisionRadiusX'], u['collisionRadiusY']), (rx, ry))
+            self.assertEqual((u['outlineRadiusX'], u['outlineRadiusY']), units_build.derive_outline_radii(du[uid]))
+            self.assertEqual(u.get('projectileSpeed'), units_build.derive_projectile_speed(du[uid], du))
             if 'form' in u:
                 fid = u['form']['id']
                 self.assertEqual(u['form']['combatAbility'], du[fid]['CombatAbility'])
+                self.assertEqual((u['form']['outlineRadiusX'], u['form']['outlineRadiusY']), units_build.derive_outline_radii(du[fid]))
+                self.assertEqual(u['form'].get('projectileSpeed'), units_build.derive_projectile_speed(du[fid], du))
                 self.assertIsNone(units_build.derive_inherent_regen(du[fid]))
                 self.assertIsNone(units_build.derive_charge_target(du[fid]))
+        # issue 2015：255 实体（248 主单位 + 7 子形态）轮廓与弹速全量覆盖与代表值核验
+        all_entities = self.units + [u['form'] for u in self.units if 'form' in u]
+        self.assertEqual(len(all_entities), 255)
+        self.assertEqual(sum('outlineRadiusX' in x and 'outlineRadiusY' in x for x in all_entities), 255)
+        self.assertEqual(sum('projectileSpeed' in x for x in all_entities), 107)
+        self.assertEqual(self.by_id[331]['projectileSpeed'], 3.5)
+        self.assertEqual((self.by_id[1225]['outlineRadiusX'], self.by_id[1225]['form']['outlineRadiusX']), (0.4, 0.2))
+        self.assertEqual((self.by_id[1962]['projectileSpeed'], self.by_id[1962]['form']['projectileSpeed']), (8, 8))
         for uid in set(self.ar['nodes']['834']['populationUnits']) | set(self.ar['nodes']['924']['populationUnits']):
             self.assertEqual(du[uid]['PopSpace'], -1.0)
         # dat_tasks354：action 151 ResMul & 渔船渔网/深海鱼
@@ -224,7 +266,7 @@ class UnitDatPipelineTests(unittest.TestCase):
         fish = self.dat['Tasks']['13']
         self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
         self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
-        self.assertIn('dat.v30.%s.json', inspect.getsource(dat_source.parse))
+        self.assertIn('dat.v31.%s.json', inspect.getsource(dat_source.parse))
 
 
 if __name__ == '__main__':
