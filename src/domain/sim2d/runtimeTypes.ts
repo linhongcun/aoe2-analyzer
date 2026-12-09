@@ -1,0 +1,166 @@
+/**
+ * issue 2015：2D 引擎运行时实体、弹道与面向 issue 2017（3/3）的进程内扩展钩子强类型契约。
+ * 注意：Sim2dHook 与 Sim2dRuntimeOptions 仅限进程内调用，绝不经 postMessage 序列化。
+ */
+import type { Unit } from '../types';
+import type { Fighter } from '../duelFighter';
+import type { Sim2dEffectKindCode, Sim2dProjectileKindCode, Sim2dSide, Sim2dUnitStateCode } from './types';
+
+export interface UnitSpecialState {
+  charge: number;
+  maxCharge: number;
+  shieldCharges: number;
+  kills: number;
+  bonusAttack: number;
+  bonusMaxHp: number;
+  armorStripMelee: number;
+  armorStripPierce: number;
+  custom?: Record<string, number | boolean>;
+}
+
+export interface Sim2dRuntimeUnit {
+  readonly id: number;
+  readonly side: Sim2dSide;
+  readonly sideSign: 1 | -1;
+  readonly rowIndex: number;
+  readonly slotInRow: number;
+  readonly uid: number;
+  readonly fighter: Fighter;
+  readonly pic?: Unit['pic'];
+  readonly collisionRadius: number;
+  readonly outlineRadius: number;
+  readonly speed: number;
+  readonly minRange: number;
+  readonly attackDelay: number;
+  readonly projectileSpeed: number;
+  readonly accuracyDispersion: number;
+  readonly blastAttackLevel: number;
+  readonly friendlyFireDamage: number;
+  readonly hasGuidance: boolean;
+  readonly isDynamicSpawn: boolean;
+  maxHp: number;
+  hp: number;
+  alive: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: number;
+  state: Sim2dUnitStateCode;
+  targetId: number;
+  nextAttackStartAt: number;
+  windupEndAt: number | null;
+  windupTargetId: number;
+  attackFlashUntil: number;
+  hasAttackedBefore: boolean;
+  stuckTime: number;
+  lastProgressDist: number;
+  rngState: number;
+  special: UnitSpecialState;
+}
+
+export interface Sim2dRuntimeProjectile {
+  readonly id: number;
+  readonly attackerId: number;
+  readonly attackerSide: Sim2dSide;
+  readonly attackerRowIndex: number;
+  readonly attackerFighter: Fighter;
+  readonly attackerBlastLevel: number;
+  readonly primaryTargetId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly landX: number;
+  readonly landY: number;
+  readonly dirX: number;
+  readonly dirY: number;
+  readonly flightDist: number;
+  readonly maxTravelDist: number;
+  readonly speed: number;
+  readonly kind: Sim2dProjectileKindCode;
+  readonly tier: 'ranged-splash' | 'pass-through' | 'single';
+  readonly isAccurate: boolean;
+  readonly isSecondary: boolean;
+  readonly flatDamageOverride?: number;
+  readonly flatBonusDamage?: number;
+  readonly damageMultiplier: number;
+  x: number;
+  y: number;
+  traveled: number;
+  active: boolean;
+  hitCount: number;
+  readonly hitUnitIds: Set<number>;
+}
+
+export interface Sim2dDynamicSpawnRequest {
+  readonly side: Sim2dSide;
+  readonly rowIndex: number;
+  readonly uid: number;
+  readonly fighter: Fighter;
+  readonly x: number;
+  readonly y: number;
+  readonly facing?: number;
+  readonly pic?: Unit['pic'];
+}
+
+export interface Sim2dDynamicProjectileRequest {
+  readonly attackerId: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly primaryTargetId?: number;
+  readonly speed?: number;
+  readonly flatDamage?: number;
+  readonly damageMultiplier?: number;
+  readonly isAccurate?: boolean;
+  readonly kind?: Sim2dProjectileKindCode;
+}
+
+export interface Sim2dEffectEmit {
+  readonly kind: Sim2dEffectKindCode;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly angle?: number;
+  readonly duration?: number;
+}
+
+export interface Sim2dPreAttackPatch {
+  readonly flatBonusDamage?: number;
+  readonly damageMultiplier?: number;
+  readonly ignoreArmor?: boolean;
+}
+
+export type Sim2dInterceptDecision = { readonly action: 'block' } | { readonly action: 'mitigate'; readonly multiplier: number };
+
+export interface Sim2dHitInfo {
+  readonly damage: number;
+  readonly isStray: boolean;
+  readonly isSplash: boolean;
+  readonly isPassThrough: boolean;
+  readonly isMelee: boolean;
+}
+
+export interface Sim2dHookContext {
+  readonly time: number;
+  readonly dt: number;
+  readonly units: readonly Sim2dRuntimeUnit[];
+  spawnUnit(req: Sim2dDynamicSpawnRequest): Sim2dRuntimeUnit | null;
+  spawnProjectile(req: Sim2dDynamicProjectileRequest): void;
+  emitEffect(effect: Sim2dEffectEmit): void;
+}
+
+export interface Sim2dHook {
+  readonly id: string;
+  onSpawn?(ctx: Sim2dHookContext, unit: Sim2dRuntimeUnit): void;
+  onTick?(ctx: Sim2dHookContext, unit: Sim2dRuntimeUnit, dt: number): void;
+  onPreAttack?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): Sim2dPreAttackPatch | void;
+  onProjectileSpawn?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, primary: Sim2dRuntimeProjectile): void;
+  onProjectileIntercept?(ctx: Sim2dHookContext, proj: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit): Sim2dInterceptDecision | void;
+  onHit?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit, hit: Sim2dHitInfo): void;
+  onDamaged?(ctx: Sim2dHookContext, victim: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | null, damage: number): void;
+  onDeath?(ctx: Sim2dHookContext, victim: Sim2dRuntimeUnit, killer: Sim2dRuntimeUnit | null): void;
+}
+
+/** 仅限进程内执行（单测或 worker.ts 内部解析 enabledHookIds 后传入），绝不经 postMessage 序列化 */
+export interface Sim2dRuntimeOptions {
+  readonly hooks?: readonly Sim2dHook[];
+}

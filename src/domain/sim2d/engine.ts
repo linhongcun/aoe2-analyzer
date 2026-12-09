@@ -1,0 +1,376 @@
+/**
+ * issue 2015：确定性 2D 逐单位物理战斗主引擎（runSim2d / runSim2dBatch）。
+ * 五阶段 Jacobi 同步循环 + 离手在途弹道尾流收敛 + 末帧严格 === 同源不变量。
+ */
+import { computeSingleHitDamage, inferProjectileKind, runPhase2WindupAndFire, runPhase4CommitDamage, type CombatContext, type PendingDamage } from './combat';
+import { checkSim2dEligibility } from './eligibility';
+import { buildFormations, createRuntimeUnit, toUnitMeta } from './formation';
+import { runPhase3Projectiles } from './projectiles';
+import { Sim2dRecorder } from './recorder';
+import { batchRunSeed, normalizeSeed } from './rng';
+import { SpatialGrid } from './spatialGrid';
+import { createSteeringScratch, runPhase1Steering, runPhase5MoveAndSeparate, type KiteSideState } from './steering';
+import { aggregateBatchSamples, buildSideSummary, sampleFromSummary, type RowCombatStats } from './summary';
+import {
+  SIM2D_DEFAULT_BATCH_RUNS,
+  SIM2D_ENGINE_VERSION,
+  SIM2D_MAX_BATCH_RUNS,
+  SIM2D_MAX_TIME,
+  SIM2D_MAX_TIME_LIMIT,
+  SIM2D_PHYSICS,
+  SIM2D_PROJ_KIND,
+  SIM2D_SNAPSHOT_FPS,
+  SIM2D_TICK_DT,
+  type Sim2dBatchInput,
+  type Sim2dBatchOutcome,
+  type Sim2dBatchSample,
+  type Sim2dDynamicProjectileRequest,
+  type Sim2dDynamicSpawnRequest,
+  type Sim2dHookContext,
+  type Sim2dInput,
+  type Sim2dOutcome,
+  type Sim2dRuntimeOptions,
+  type Sim2dRuntimeProjectile,
+  type Sim2dRuntimeUnit,
+  type Sim2dSide,
+  type Sim2dStatus,
+  type Sim2dSummary,
+} from './types';
+
+const EPS = 1e-9;
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+}
+
+/** 2D 确定性单局仿真（线协议 input 与进程内 runtime 严格解耦，回应 P1-3） */
+export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2dOutcome {
+  const t0 = nowMs();
+  const fallback = checkSim2dEligibility(input);
+  if (fallback) return fallback;
+
+  const opts = input.options;
+  const seed = normalizeSeed(opts?.seed);
+  const maxTime =
+    typeof opts?.maxTime === 'number' && Number.isFinite(opts.maxTime) && opts.maxTime > 0 ? Math.min(SIM2D_MAX_TIME_LIMIT, opts.maxTime) : SIM2D_MAX_TIME;
+  const dt = SIM2D_TICK_DT;
+  const recordReplay = opts?.recordReplay !== false;
+  const snapshotFps = opts?.snapshotFps ?? SIM2D_SNAPSHOT_FPS;
+  const friendlyFireOnAllies = Boolean(opts?.friendlyFireOnAllies);
+  const hooks = runtime?.hooks ?? [];
+
+  const { units, metas } = buildFormations(input.a, input.b, seed);
+  const unitsA: Sim2dRuntimeUnit[] = [];
+  const unitsB: Sim2dRuntimeUnit[] = [];
+  let maxCollR = 0.25;
+  let maxOutlineR = 0.25;
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i]!;
+    if (u.side === 'a') unitsA.push(u);
+    else unitsB.push(u);
+    if (u.collisionRadius > maxCollR) maxCollR = u.collisionRadius;
+    if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
+  }
+
+  const statsA: RowCombatStats[] = input.a.map(() => ({ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
+  const statsB: RowCombatStats[] = input.b.map(() => ({ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
+  const kiteA: KiteSideState = { enabled: Boolean(opts?.kite?.a), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
+  const kiteB: KiteSideState = { enabled: Boolean(opts?.kite?.b), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
+
+  const grid = new SpatialGrid(SIM2D_PHYSICS.SPATIAL_CELL_SIZE, Math.max(160, units.length * 2));
+  const scratch = createSteeringScratch(Math.max(160, units.length * 2));
+  const projectiles: Sim2dRuntimeProjectile[] = [];
+  const pending: PendingDamage[] = [];
+  const recorder = new Sim2dRecorder(recordReplay, input.a.length, input.b.length, snapshotFps);
+
+  let projIdSeq = 1;
+  let dynamicSlotSeq = 1000;
+  let time = 0;
+  let ticks = 0;
+  let firstFireAt: number | null = null;
+  let firstFireSide: Sim2dSide | 'both' | null = null;
+  let meleeContactAt: number | null = null;
+  let disengagedAt: number | null = null;
+  let noProgressTimer = 0;
+  let bothKitingTimer = 0;
+
+  const hookCtx: Sim2dHookContext = {
+    get time() {
+      return time;
+    },
+    dt,
+    units,
+    spawnUnit(req: Sim2dDynamicSpawnRequest): Sim2dRuntimeUnit | null {
+      const sideRows = req.side === 'a' ? input.a : input.b;
+      if (req.rowIndex < 0 || req.rowIndex >= sideRows.length) return null;
+      const u = createRuntimeUnit({
+        id: units.length,
+        side: req.side,
+        rowIndex: req.rowIndex,
+        slotInRow: dynamicSlotSeq++,
+        uid: req.uid,
+        fighter: req.fighter,
+        pic: req.pic,
+        x: req.x,
+        y: req.y,
+        facing: req.facing ?? (req.side === 'a' ? 0 : Math.PI),
+        battleSeed: seed,
+        isDynamicSpawn: true,
+      });
+      units.push(u);
+      metas.push(toUnitMeta(u));
+      if (u.side === 'a') unitsA.push(u);
+      else unitsB.push(u);
+      if (u.collisionRadius > maxCollR) maxCollR = u.collisionRadius;
+      if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
+      for (let h = 0; h < hooks.length; h++) hooks[h]!.onSpawn?.(hookCtx, u);
+      return u;
+    },
+    spawnProjectile(req: Sim2dDynamicProjectileRequest): void {
+      const attacker = req.attackerId >= 0 && req.attackerId < units.length ? units[req.attackerId] : undefined;
+      if (!attacker) return;
+      const dx = req.targetX - attacker.x;
+      const dy = req.targetY - attacker.y;
+      const flightDist = Math.max(1e-6, Math.hypot(dx, dy));
+      projectiles.push({
+        id: projIdSeq++,
+        attackerId: attacker.id,
+        attackerSide: attacker.side,
+        attackerRowIndex: attacker.rowIndex,
+        attackerFighter: attacker.fighter,
+        attackerBlastLevel: attacker.blastAttackLevel,
+        primaryTargetId: req.primaryTargetId ?? -1,
+        startX: attacker.x,
+        startY: attacker.y,
+        landX: req.targetX,
+        landY: req.targetY,
+        dirX: dx / flightDist,
+        dirY: dy / flightDist,
+        flightDist,
+        maxTravelDist: flightDist,
+        speed: req.speed ?? attacker.projectileSpeed,
+        kind: req.kind ?? SIM2D_PROJ_KIND.Secondary ?? inferProjectileKind(attacker.fighter),
+        tier: 'single',
+        isAccurate: req.isAccurate ?? true,
+        isSecondary: true,
+        ...(req.flatDamage !== undefined ? { flatDamageOverride: req.flatDamage } : {}),
+        damageMultiplier: req.damageMultiplier ?? 1,
+        x: attacker.x,
+        y: attacker.y,
+        traveled: 0,
+        active: true,
+        hitCount: 0,
+        hitUnitIds: new Set<number>(),
+      });
+    },
+    emitEffect(e) {
+      recorder.emitEffect(e, time);
+    },
+  };
+
+  if (hooks.length) {
+    for (let i = 0; i < units.length; i++) {
+      for (let h = 0; h < hooks.length; h++) hooks[h]!.onSpawn?.(hookCtx, units[i]!);
+    }
+  }
+
+  const combatCtx: CombatContext = {
+    units,
+    projectiles,
+    pending,
+    grid,
+    neighbors: scratch.neighbors,
+    statsA,
+    statsB,
+    hooks,
+    hookCtx,
+    friendlyFireOnAllies,
+    maxOutlineR,
+    time: 0,
+    dt,
+    nextProjId: () => projIdSeq++,
+    emitEffect: (e) => recorder.emitEffect(e, time),
+    onFirstFire: (side, u) => {
+      if (firstFireAt === null) {
+        firstFireAt = time;
+        firstFireSide = side;
+        recorder.recordEvent({ kind: 'first_fire', t: time, side, rowIndex: u.rowIndex, uid: u.uid, x: u.x, y: u.y });
+      } else if (Math.abs(firstFireAt - time) <= EPS && firstFireSide !== side) {
+        firstFireSide = 'both';
+      }
+    },
+    onMeleeContact: (u) => {
+      if (meleeContactAt === null) {
+        meleeContactAt = time;
+        recorder.recordEvent({ kind: 'melee_contact', t: time, side: u.side, rowIndex: u.rowIndex, uid: u.uid, x: u.x, y: u.y });
+      }
+    },
+    onRowDepleted: (side, rowIndex, uid) => recorder.recordEvent({ kind: 'row_depleted', t: time, side, rowIndex, uid }),
+    onDamageOccurred: () => {
+      noProgressTimer = 0;
+    },
+  };
+
+  recorder.capture(0, units, projectiles, true);
+
+  let status: Sim2dStatus = 'timeout';
+  let winner: Sim2dSide | 'draw' | null = null;
+  const maxTicks = Math.ceil(maxTime / dt);
+
+  for (let step = 0; step < maxTicks; step++) {
+    let aliveA = 0;
+    let aliveB = 0;
+    let hasMeleeA = false;
+    let hasMeleeB = false;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i]!;
+      if (!u.alive) continue;
+      if (u.side === 'a') {
+        aliveA++;
+        if (!u.fighter.ranged) hasMeleeA = true;
+      } else {
+        aliveB++;
+        if (!u.fighter.ranged) hasMeleeB = true;
+      }
+    }
+
+    const bothAlive = aliveA > 0 && aliveB > 0;
+    if (!bothAlive) {
+      const hasRelevantProj = projectiles.some((p) => p.active && ((aliveA === 0 && p.attackerSide === 'a') || (aliveB === 0 && p.attackerSide === 'b')));
+      if (!hasRelevantProj) break;
+    }
+
+    grid.rebuild(units);
+    scratch.incomingDmg.fill(0, 0, units.length);
+    for (let pIdx = 0; pIdx < projectiles.length; pIdx++) {
+      const p = projectiles[pIdx]!;
+      if (!p.active || !p.isAccurate || p.primaryTargetId < 0 || p.primaryTargetId >= units.length) continue;
+      const target = units[p.primaryTargetId]!;
+      if (!target.alive) continue;
+      const atk = p.attackerId >= 0 && p.attackerId < units.length ? units[p.attackerId] : undefined;
+      scratch.incomingDmg[target.id]! += p.flatDamageOverride ?? computeSingleHitDamage(p.attackerFighter, target, atk);
+    }
+
+    if (hooks.length) {
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i]!;
+        if (!u.alive) continue;
+        for (let h = 0; h < hooks.length; h++) hooks[h]!.onTick?.(hookCtx, u, dt);
+      }
+    }
+
+    combatCtx.time = time;
+    combatCtx.maxOutlineR = maxOutlineR;
+
+    if (bothAlive) {
+      runPhase1Steering({
+        units,
+        enemiesA: unitsA,
+        enemiesB: unitsB,
+        grid,
+        scratch,
+        kiteA,
+        kiteB,
+        hasMeleeA,
+        hasMeleeB,
+        time,
+        dt,
+        onKiteStart: (side) => recorder.recordEvent({ kind: 'kite_start', t: time, side }),
+      });
+      runPhase2WindupAndFire(combatCtx, true);
+    }
+
+    runPhase3Projectiles(combatCtx);
+    runPhase4CommitDamage(combatCtx);
+
+    ticks++;
+    time = Number((ticks * dt).toFixed(6));
+
+    if (bothAlive) {
+      runPhase5MoveAndSeparate(units, grid, scratch, kiteA, kiteB, maxCollR, dt, time, (side) => recorder.recordEvent({ kind: 'retreat_cap', t: time, side }));
+      noProgressTimer += dt;
+      bothKitingTimer = kiteA.activeRetreatThisTick && kiteB.activeRetreatThisTick ? bothKitingTimer + dt : 0;
+    }
+
+    recorder.capture(time, units, projectiles, false);
+
+    if (bothAlive) {
+      if (bothKitingTimer >= SIM2D_PHYSICS.DISENGAGE_SEC - EPS) {
+        status = 'disengaged';
+        winner = null;
+        disengagedAt = time;
+        recorder.recordEvent({ kind: 'disengaged', t: time, side: 'both' });
+        break;
+      }
+      if (noProgressTimer >= SIM2D_PHYSICS.NO_PROGRESS_SEC - EPS && projectiles.length === 0) {
+        if ((kiteA.triggered || kiteB.triggered) && (kiteA.enabled || kiteB.enabled)) {
+          status = 'disengaged';
+          disengagedAt = time;
+          recorder.recordEvent({ kind: 'disengaged', t: time, side: 'both' });
+        } else {
+          status = 'timeout';
+        }
+        winner = null;
+        break;
+      }
+    }
+  }
+
+  let finalAliveA = 0;
+  let finalAliveB = 0;
+  for (let i = 0; i < units.length; i++) {
+    if (!units[i]!.alive) continue;
+    if (units[i]!.side === 'a') finalAliveA++;
+    else finalAliveB++;
+  }
+  if (finalAliveA === 0 && finalAliveB === 0) {
+    status = 'draw';
+    winner = 'draw';
+  } else if (finalAliveA > 0 && finalAliveB === 0) {
+    status = 'win';
+    winner = 'a';
+  } else if (finalAliveB > 0 && finalAliveA === 0) {
+    status = 'win';
+    winner = 'b';
+  }
+
+  recorder.recordEvent({ kind: 'battle_end', t: time, ...(winner ? { side: winner === 'draw' ? 'both' : winner } : {}) });
+  recorder.capture(time, units, projectiles, true);
+
+  const summary: Sim2dSummary = {
+    engine: SIM2D_ENGINE_VERSION,
+    seed,
+    dt,
+    ticks,
+    status,
+    winner,
+    duration: time,
+    a: buildSideSummary('a', input.a, units, statsA, kiteA),
+    b: buildSideSummary('b', input.b, units, statsB, kiteB),
+    keyTimes: { firstFireAt, firstFireSide, meleeContactAt, disengagedAt },
+    computeMs: Math.max(0, nowMs() - t0),
+  };
+
+  const replay = recorder.finalize(metas);
+  return replay ? { status: 'ok', summary, replay } : { status: 'ok', summary };
+}
+
+/** 多局蒙特卡洛批跑（默认 5 局、recordReplay: false） */
+export function runSim2dBatch(input: Sim2dBatchInput, runtime?: Sim2dRuntimeOptions): Sim2dBatchOutcome {
+  const t0 = nowMs();
+  const fallback = checkSim2dEligibility(input);
+  if (fallback) return fallback;
+
+  const baseSeed = normalizeSeed(input.baseSeed);
+  const rawRuns = input.runs ?? SIM2D_DEFAULT_BATCH_RUNS;
+  const runs = Math.max(1, Math.min(SIM2D_MAX_BATCH_RUNS, Math.trunc(Number.isFinite(rawRuns) ? rawRuns : SIM2D_DEFAULT_BATCH_RUNS)));
+
+  const samples: Sim2dBatchSample[] = [];
+  for (let k = 0; k < runs; k++) {
+    const seed = batchRunSeed(baseSeed, k);
+    const res = runSim2d({ a: input.a, b: input.b, options: { ...input.options, seed, recordReplay: false } }, runtime);
+    if (res.status === 'fallback') return res;
+    samples.push(sampleFromSummary(seed, res.summary));
+  }
+  return { status: 'ok', batch: aggregateBatchSamples(baseSeed, samples, Math.max(0, nowMs() - t0)) };
+}

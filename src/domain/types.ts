@@ -49,6 +49,9 @@ export type UnitForm = Pick<
   | 'accuracyDispersion'
   | 'collisionRadiusX'
   | 'collisionRadiusY'
+  | 'outlineRadiusX'
+  | 'outlineRadiusY'
+  | 'projectileSpeed'
   | 'blastDamage'
   | 'blastAttackLevel'
   | 'friendlyFireDamage'
@@ -127,6 +130,11 @@ export interface Unit {
   /** 固定 DAT 的 X/Y 碰撞半径（格），用于群战接敌近似。 */
   collisionRadiusX?: number;
   collisionRadiusY?: number;
+  /** issue 2015：固定 DAT 的 X/Y 轮廓半径（格，OutlineSizeX/Y），用于 2D 边到边攻击与弹道受击圆。 */
+  outlineRadiusX?: number;
+  outlineRadiusY?: number;
+  /** issue 2015：固定 DAT 主投射物移速（格/秒，Projectiles[0].Speed；打包巨投 331 经 Transform→42→371 派生）。 */
+  projectileSpeed?: number;
   /** 固定 DAT 的显示用间隔（秒）；仅收录与目录基础间隔不同的读数。 */
   displayedReloadTime?: number;
   blast: number;

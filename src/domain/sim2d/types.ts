@@ -1,0 +1,334 @@
+/**
+ * issue 2015：单位 PK 2D 确定性物理战斗引擎与 Web Worker 冻结契约（零 UI、零 React、零 CORE 依赖）。
+ * 所有线协议类型（Sim2dInput / Sim2dBatchInput / Sim2dWorkerRequest / Sim2dWorkerResponse）严格满足 structuredClone。
+ */
+import type { Cost, Unit } from '../types';
+import type { Fighter } from '../duelFighter';
+import type { KiteOptions } from '../contactKite';
+
+export const SIM2D_ENGINE_VERSION = 'sim2d-v1' as const;
+export const SIM2D_MAX_PER_SIDE = 60;
+export const SIM2D_DEFAULT_SEED = 188329;
+export const SIM2D_TICK_DT = 0.05;
+export const SIM2D_MAX_TIME = 300;
+export const SIM2D_MAX_TIME_LIMIT = 600;
+export const SIM2D_SNAPSHOT_FPS = 10;
+export const SIM2D_MAX_SNAPSHOT_FRAMES = 1200;
+export const SIM2D_DEFAULT_BATCH_RUNS = 5;
+export const SIM2D_MAX_BATCH_RUNS = 20;
+export const SIM2D_UNIT_FRAME_STRIDE = 5; // [x, y, facing, hpRatio, stateCode]
+export const SIM2D_PROJ_STRIDE = 7; // [x, y, vx, vy, sideCode, kindCode, progress]
+export const SIM2D_EFFECT_STRIDE = 6; // [x, y, radius, angle, kindCode, ageRatio]（PassThroughRay 时 radius 存射线长度）
+
+export const SIM2D_PHYSICS = {
+  FORMATION_ASPECT: 2.0,
+  FORMATION_SPACING: 1.15,
+  ROW_GAP: 0.6,
+  MELEE_TOUCH_EPS: 0.05,
+  WINDUP_LENIENCY: 0.25,
+  PROJ_HIT_RADIUS: 0.06,
+  LANDING_WINDOW_DIST: 1.0,
+  CONGESTION_WEIGHT: 1.6,
+  SOFT_OVERKILL_FACTOR: 0.75,
+  PASS_THROUGH_EXTRA_DIST: 2.0,
+  DEFAULT_PROJ_SPEED: 7.0,
+  STUCK_RETARGET_SEC: 2.0,
+  NO_PROGRESS_SEC: 30.0,
+  DISENGAGE_SEC: 5.0,
+  SPATIAL_CELL_SIZE: 1.5,
+  MAX_FRAME_PROJECTILES: 120,
+  MAX_FRAME_EFFECTS: 80,
+} as const;
+
+/** 兼容 tsconfig isolatedModules: true 与 Vite esbuild，不使用 const enum */
+export const SIM2D_UNIT_STATE = { Idle: 0, Moving: 1, Windup: 2, Attacking: 3, Kiting: 4, Dead: 5 } as const;
+export type Sim2dUnitStateCode = (typeof SIM2D_UNIT_STATE)[keyof typeof SIM2D_UNIT_STATE];
+
+export const SIM2D_PROJ_KIND = { Arrow: 0, Bolt: 1, Stone: 2, Bullet: 3, Thrown: 4, Secondary: 5 } as const;
+export type Sim2dProjectileKindCode = (typeof SIM2D_PROJ_KIND)[keyof typeof SIM2D_PROJ_KIND];
+
+export const SIM2D_EFFECT_KIND = { Trample: 0, Splash: 1, PassThroughRay: 2, Death: 3, ShieldBlock: 4, Dismount: 5 } as const;
+export type Sim2dEffectKindCode = (typeof SIM2D_EFFECT_KIND)[keyof typeof SIM2D_EFFECT_KIND];
+
+export type Sim2dSide = 'a' | 'b';
+export type Sim2dStatus = 'win' | 'draw' | 'timeout' | 'disengaged';
+
+export interface Sim2dRowInput {
+  readonly uid: number;
+  readonly count: number;
+  readonly fighter: Fighter;
+  /** 与 src/domain/types.ts Unit['pic'] (number | string) 严格对齐 */
+  readonly pic?: Unit['pic'];
+}
+
+/** 100% 纯数据可序列化选项（严禁包含函数；进程内钩子走 Sim2dRuntimeOptions） */
+export interface Sim2dOptions {
+  /** 随机种子，缺省 SIM2D_DEFAULT_SEED (188329) */
+  readonly seed?: number;
+  /** 仿真时长上限（秒），缺省 SIM2D_MAX_TIME (300)，上限 600 */
+  readonly maxTime?: number;
+  /** 是否录制逐帧 2D 回放快照，缺省 true（batch 默认 false） */
+  readonly recordReplay?: boolean;
+  /** 快照采样帧率（Hz），缺省 SIM2D_SNAPSHOT_FPS (10) */
+  readonly snapshotFps?: number;
+  /** 远程拉扯选项，与现有 KiteOptions 完全同构 */
+  readonly kite?: KiteOptions;
+  /** 远程范围溅射（发射者 bal=1/2）是否对友军生效，默认 false；近战践踏始终免友伤 */
+  readonly friendlyFireOnAllies?: boolean;
+  /** 纯数据机制开关 ID 预留（issue 2015 忽略；issue 2017 由 worker.ts 在进程内映射为 Sim2dHook[]） */
+  readonly enabledHookIds?: readonly string[];
+}
+
+export interface Sim2dInput {
+  readonly a: readonly Sim2dRowInput[];
+  readonly b: readonly Sim2dRowInput[];
+  readonly options?: Sim2dOptions;
+}
+
+export type Sim2dFallbackReason = 'over-unit-cap' | 'non-repeatable-attack' | 'missing-collision' | 'invalid-stats' | 'zero-speed-unreachable';
+
+export interface Sim2dFallback {
+  readonly status: 'fallback';
+  readonly reason: Sim2dFallbackReason;
+  readonly message: string;
+  readonly side?: Sim2dSide;
+  readonly unitName?: string;
+  readonly limit?: number;
+}
+
+/** Food / Wood / Gold / Stone 按 Cost 同名键累计；total 按 duel.ts costSum(Cost) 同口径聚合 */
+export interface Sim2dCostBreakdown {
+  readonly Food: number;
+  readonly Wood: number;
+  readonly Gold: number;
+  readonly Stone: number;
+  readonly total: number;
+}
+
+export interface Sim2dRowSummary {
+  readonly uid: number;
+  readonly name: string;
+  readonly initial: number;
+  readonly spawned: number;
+  readonly lost: number;
+  readonly alive: number;
+  readonly hp: number;
+  readonly maxHpTotal: number;
+  readonly lostCost: Sim2dCostBreakdown;
+  readonly damageDealt: number;
+  readonly shotsFired: number;
+  readonly shotsHit: number;
+  readonly strayHits: number;
+}
+
+export interface Sim2dSideSummary {
+  readonly rows: readonly Sim2dRowSummary[];
+  readonly total: {
+    readonly initial: number;
+    readonly spawned: number;
+    readonly lost: number;
+    readonly alive: number;
+    readonly hp: number;
+    readonly maxHpTotal: number;
+    readonly lostCost: Sim2dCostBreakdown;
+    readonly damageDealt: number;
+  };
+  readonly kite: {
+    readonly enabled: boolean;
+    readonly triggered: boolean;
+    readonly retreated: number;
+    readonly capHit: boolean;
+    readonly capHitAt: number | null;
+  };
+}
+
+export interface Sim2dKeyTimes {
+  readonly firstFireAt: number | null;
+  readonly firstFireSide: Sim2dSide | 'both' | null;
+  readonly meleeContactAt: number | null;
+  readonly disengagedAt: number | null;
+}
+
+export interface Sim2dSummary {
+  readonly engine: typeof SIM2D_ENGINE_VERSION;
+  readonly seed: number;
+  readonly dt: number;
+  readonly ticks: number;
+  readonly status: Sim2dStatus;
+  readonly winner: Sim2dSide | 'draw' | null;
+  readonly duration: number;
+  readonly a: Sim2dSideSummary;
+  readonly b: Sim2dSideSummary;
+  readonly keyTimes: Sim2dKeyTimes;
+  readonly computeMs: number;
+}
+
+export interface Sim2dWorldBounds {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+}
+
+export interface Sim2dUnitMeta {
+  readonly id: number;
+  readonly side: Sim2dSide;
+  readonly rowIndex: number;
+  readonly uid: number;
+  readonly name: string;
+  readonly pic?: Unit['pic'];
+  readonly maxHp: number;
+  readonly collisionRadius: number;
+  readonly outlineRadius: number;
+  readonly ranged: boolean;
+  readonly rng: number;
+  readonly cost: Cost;
+  readonly costTotal: number;
+}
+
+export type Sim2dEventKind = 'first_fire' | 'melee_contact' | 'row_depleted' | 'kite_start' | 'retreat_cap' | 'disengaged' | 'battle_end';
+
+export interface Sim2dEvent {
+  readonly kind: Sim2dEventKind;
+  readonly t: number;
+  readonly side?: Sim2dSide | 'both';
+  readonly rowIndex?: number;
+  readonly uid?: number;
+  readonly x?: number;
+  readonly y?: number;
+}
+
+export interface Sim2dReplay {
+  readonly bounds: Sim2dWorldBounds;
+  readonly frameCount: number;
+  readonly unitCount: number;
+  readonly aRowCount: number;
+  readonly bRowCount: number;
+  readonly units: readonly Sim2dUnitMeta[];
+  /** Float64Array（长度 = frameCount）：严格守住 times[0] === 0 与 times[frameCount - 1] === summary.duration */
+  readonly times: Float64Array;
+  /** Float32Array（长度 = frameCount * unitCount * 5）：[x, y, facing, hpRatio, stateCode] */
+  readonly unitFrames: Float32Array;
+  /** Uint16Array（长度 = frameCount * (aRowCount + bRowCount)）：按 [A0..Ak, B0..Bm] 顺序存每帧存活数 */
+  readonly rowAlive: Uint16Array;
+  /** Float64Array（长度 = frameCount * (aRowCount + bRowCount)）：每帧每行剩余总血量，末帧与 summary 严格 === */
+  readonly rowHp: Float64Array;
+  /** CSR 布局活跃弹道：帧 f 区间 [projFrameOffsets[f], projFrameOffsets[f + 1])，每条 7 float */
+  readonly projFrameOffsets: Uint32Array;
+  readonly projectiles: Float32Array;
+  /**
+   * CSR 布局瞬态特效：帧 f 区间 [effectFrameOffsets[f], effectFrameOffsets[f + 1])，每条 6 float：[x, y, radius, angle, kindCode, ageRatio]。
+   * 注意：当 kindCode === SIM2D_EFFECT_KIND.PassThroughRay 时，radius 存穿透射线长度（格）。
+   */
+  readonly effectFrameOffsets: Uint32Array;
+  readonly effects: Float32Array;
+  /** 离散关键事件 */
+  readonly events: readonly Sim2dEvent[];
+}
+
+export type Sim2dOutcome = { readonly status: 'ok'; readonly summary: Sim2dSummary; readonly replay?: Sim2dReplay } | Sim2dFallback;
+
+export interface Sim2dBatchInput {
+  readonly a: readonly Sim2dRowInput[];
+  readonly b: readonly Sim2dRowInput[];
+  readonly baseSeed?: number;
+  /** 1..20，默认 5 */
+  readonly runs?: number;
+  readonly options?: Omit<Sim2dOptions, 'seed' | 'recordReplay'>;
+}
+
+export interface Sim2dBatchSample {
+  readonly seed: number;
+  readonly status: Sim2dStatus;
+  readonly winner: Sim2dSide | 'draw' | null;
+  readonly duration: number;
+  readonly aAlive: number;
+  readonly bAlive: number;
+  readonly aHp: number;
+  readonly bHp: number;
+  readonly aLostTotal: number;
+  readonly bLostTotal: number;
+}
+
+export interface Sim2dBatchSummary {
+  readonly engine: typeof SIM2D_ENGINE_VERSION;
+  readonly baseSeed: number;
+  readonly runs: number;
+  readonly aWins: number;
+  readonly bWins: number;
+  readonly draws: number;
+  readonly incomplete: number;
+  readonly aWinRate: number;
+  readonly bWinRate: number;
+  readonly duration: { readonly mean: number; readonly median: number; readonly min: number; readonly max: number };
+  readonly aAlive: { readonly mean: number; readonly min: number; readonly max: number };
+  readonly bAlive: { readonly mean: number; readonly min: number; readonly max: number };
+  readonly aHpMean: number;
+  readonly bHpMean: number;
+  readonly aLostTotalMean: number;
+  readonly bLostTotalMean: number;
+  readonly samples: readonly Sim2dBatchSample[];
+  readonly computeMs: number;
+}
+
+export type Sim2dBatchOutcome = { readonly status: 'ok'; readonly batch: Sim2dBatchSummary } | Sim2dFallback;
+
+export type {
+  Sim2dDynamicProjectileRequest,
+  Sim2dDynamicSpawnRequest,
+  Sim2dEffectEmit,
+  Sim2dHitInfo,
+  Sim2dHook,
+  Sim2dHookContext,
+  Sim2dInterceptDecision,
+  Sim2dPreAttackPatch,
+  Sim2dRuntimeOptions,
+  Sim2dRuntimeProjectile,
+  Sim2dRuntimeUnit,
+  UnitSpecialState,
+} from './runtimeTypes';
+
+/** 100% 满足 structuredClone，严禁携带函数 */
+export type Sim2dWorkerRequest =
+  | { readonly type: 'run'; readonly runId: number; readonly input: Sim2dInput }
+  | { readonly type: 'batch'; readonly runId: number; readonly input: Sim2dBatchInput }
+  | { readonly type: 'cancel'; readonly runId: number };
+
+export type Sim2dWorkerResponse =
+  | { readonly type: 'progress'; readonly runId: number; readonly completed: number; readonly total: number }
+  | { readonly type: 'result'; readonly runId: number; readonly outcome: Sim2dOutcome }
+  | { readonly type: 'batch-result'; readonly runId: number; readonly outcome: Sim2dBatchOutcome }
+  | { readonly type: 'cancelled'; readonly runId: number }
+  | { readonly type: 'error'; readonly runId: number; readonly message: string };
+
+export type Sim2dClientResult<T> =
+  | { readonly status: 'ok'; readonly runId: number; readonly data: T }
+  | { readonly status: 'cancelled'; readonly runId: number }
+  | { readonly status: 'error'; readonly runId: number; readonly message: string };
+
+export interface Sim2dWorkerLike {
+  postMessage(message: unknown, transfer?: Transferable[]): void;
+  terminate(): void;
+  addEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void;
+  removeEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void;
+}
+
+export interface Sim2dClientOptions {
+  readonly workerFactory?: () => Sim2dWorkerLike;
+  readonly runTimeoutMs?: number;
+  readonly batchTimeoutMs?: number;
+  readonly allowSyncFallback?: boolean;
+}
+
+export interface Sim2dClientHandle<T> {
+  readonly runId: number;
+  readonly promise: Promise<Sim2dClientResult<T>>;
+  cancel(): void;
+}
+
+export interface Sim2dClient {
+  run(input: Sim2dInput): Sim2dClientHandle<Sim2dOutcome>;
+  runBatch(input: Sim2dBatchInput, onProgress?: (completed: number, total: number) => void): Sim2dClientHandle<Sim2dBatchOutcome>;
+  cancelActive(): void;
+  dispose(): void;
+}

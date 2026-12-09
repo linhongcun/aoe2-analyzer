@@ -1,0 +1,285 @@
+/**
+ * issue 2015：Phase 3 三类弹道分层连续扫掠与落点结算（P1-1 / P1-2）。
+ * ① rangedSplash 仅落点结算圆形溅射（发射者 bal=1/2 + 受击友军 friendlyFireDamage + 负值真伤绝对值）；
+ * ② passThrough 全程扫掠 + PASS_THROUGH_EXTRA_DIST 延伸；
+ * ③ 常规单目标精准弹道中段仅扫掠主目标、末段落地窗口结算 50% 误伤；脱靶弹道于末段落地窗口扫掠 50% 误伤。
+ */
+import { activePassThrough, activeRangedSplash } from '../contactValidate';
+import { compareMirrorTie } from './steering';
+import { SIM2D_EFFECT_KIND, SIM2D_PHYSICS, type Sim2dRuntimeProjectile, type Sim2dRuntimeUnit } from './types';
+import { computeSingleHitDamage, rowStatsOf, runInterceptHooks, type CombatContext } from './combat';
+
+const EPS = 1e-9;
+
+function pointToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): { dist: number; t: number } {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  if (len2 <= EPS) {
+    const dx = px - ax;
+    const dy = py - ay;
+    return { dist: Math.sqrt(dx * dx + dy * dy), t: 0 };
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+  const dx = px - (ax + vx * t);
+  const dy = py - (ay + vy * t);
+  return { dist: Math.sqrt(dx * dx + dy * dy), t };
+}
+
+function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjectile, attacker: Sim2dRuntimeUnit | undefined): void {
+  const splash = activeRangedSplash(p.attackerFighter);
+  if (!splash) return;
+  const rs = rowStatsOf(ctx, p.attackerSide, p.attackerRowIndex);
+  ctx.grid.queryRadius(p.landX, p.landY, splash.radius + ctx.maxOutlineR + 0.1, ctx.neighbors);
+  let hitAnyEnemy = false;
+  for (let i = 0; i < ctx.neighbors.length; i++) {
+    const k = ctx.units[ctx.neighbors[i]!]!;
+    if (!k.alive) continue;
+    if (Math.hypot(k.x - p.landX, k.y - p.landY) - k.outlineRadius > splash.radius + 1e-6) continue;
+    if (k.side !== p.attackerSide) {
+      hitAnyEnemy = true;
+      const isPrimary = k.id === p.primaryTargetId;
+      const base = computeSingleHitDamage(p.attackerFighter, k, attacker);
+      const raw = isPrimary ? base : splash.damage < 0 ? Math.abs(splash.damage) : base * splash.damage;
+      const dmg = raw * p.damageMultiplier;
+      if (dmg > 0) {
+        ctx.pending.push({
+          attackerId: p.attackerId,
+          attackerSide: p.attackerSide,
+          attackerRowIndex: p.attackerRowIndex,
+          victimId: k.id,
+          damage: dmg,
+          isStray: false,
+          isSplash: !isPrimary,
+          isPassThrough: false,
+          isMelee: false,
+        });
+      }
+    } else if (ctx.friendlyFireOnAllies && (p.attackerBlastLevel === 1 || p.attackerBlastLevel === 2) && k.id !== p.attackerId) {
+      // P1-2：严格读取受击友军 friendlyFireDamage，并补齐负值真伤 Math.abs 分支
+      const rawAlly = splash.damage < 0 ? Math.abs(splash.damage) : computeSingleHitDamage(p.attackerFighter, k, attacker) * splash.damage;
+      const allyDmg = rawAlly * k.friendlyFireDamage * p.damageMultiplier;
+      if (allyDmg > 0) {
+        ctx.pending.push({
+          attackerId: p.attackerId,
+          attackerSide: p.attackerSide,
+          attackerRowIndex: p.attackerRowIndex,
+          victimId: k.id,
+          damage: allyDmg,
+          isStray: false,
+          isSplash: true,
+          isPassThrough: false,
+          isMelee: false,
+        });
+      }
+    }
+  }
+  if (hitAnyEnemy && rs) rs.shotsHit++;
+  ctx.emitEffect({ kind: SIM2D_EFFECT_KIND.Splash, x: p.landX, y: p.landY, radius: splash.radius, duration: 0.35 });
+}
+
+function sweepEnemiesOnSegment(
+  ctx: CombatContext,
+  p: Sim2dRuntimeProjectile,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  excludeId: number,
+): Array<{ unit: Sim2dRuntimeUnit; t: number }> {
+  const pad = ctx.maxOutlineR + SIM2D_PHYSICS.PROJ_HIT_RADIUS + 0.1;
+  ctx.grid.queryBox(Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad, ctx.neighbors);
+  const hits: Array<{ unit: Sim2dRuntimeUnit; t: number }> = [];
+  for (let i = 0; i < ctx.neighbors.length; i++) {
+    const k = ctx.units[ctx.neighbors[i]!]!;
+    if (!k.alive || k.side === p.attackerSide || k.id === excludeId) continue;
+    const res = pointToSegment(k.x, k.y, ax, ay, bx, by);
+    if (res.dist <= k.outlineRadius + SIM2D_PHYSICS.PROJ_HIT_RADIUS) hits.push({ unit: k, t: res.t });
+  }
+  hits.sort((u1, u2) => (Math.abs(u1.t - u2.t) > EPS ? u1.t - u2.t : compareMirrorTie(u1.unit, u2.unit)));
+  return hits;
+}
+
+function projectileBaseDamage(p: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | undefined): number {
+  if (p.flatDamageOverride !== undefined) return p.flatDamageOverride;
+  return computeSingleHitDamage(p.attackerFighter, target, attacker) + (p.flatBonusDamage ?? 0);
+}
+
+/** Phase 3：P1-1 三类弹道分层连续扫掠与落点结算 */
+export function runPhase3Projectiles(ctx: CombatContext): void {
+  const { projectiles, units, dt } = ctx;
+  for (let i = 0; i < projectiles.length; i++) {
+    const p = projectiles[i]!;
+    if (!p.active) continue;
+    const prevX = p.x;
+    const prevY = p.y;
+    const nextTraveled = Math.min(p.maxTravelDist, p.traveled + p.speed * dt);
+    const nextX = p.startX + p.dirX * nextTraveled;
+    const nextY = p.startY + p.dirY * nextTraveled;
+    const attacker = p.attackerId >= 0 && p.attackerId < units.length ? units[p.attackerId] : undefined;
+    const rs = rowStatsOf(ctx, p.attackerSide, p.attackerRowIndex);
+
+    // 类型 A：rangedSplash（仅抵达落点结算圆形溅射，飞行中段跳过单位碰撞，守 5c-1c）
+    if (p.tier === 'ranged-splash') {
+      p.x = nextX;
+      p.y = nextY;
+      p.traveled = nextTraveled;
+      if (nextTraveled >= p.flightDist - 1e-6) {
+        resolveRangedSplashDetonation(ctx, p, attacker);
+        p.active = false;
+      }
+      continue;
+    }
+
+    // 类型 B：passThrough（全程连续线段-圆扫掠并延伸 PASS_THROUGH_EXTRA_DIST = 2.0 格）
+    if (p.tier === 'pass-through') {
+      const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, -1);
+      const ratio = activePassThrough(p.attackerFighter)?.ratio ?? 0.5;
+      for (let h = 0; h < hits.length; h++) {
+        const k = hits[h]!.unit;
+        if (p.hitUnitIds.has(k.id)) continue;
+        const ic = runInterceptHooks(ctx, p, k);
+        if (ic.blocked) {
+          p.active = false;
+          break;
+        }
+        p.hitUnitIds.add(k.id);
+        const isFirst = p.hitCount === 0;
+        p.hitCount++;
+        const dmg = projectileBaseDamage(p, k, attacker) * (isFirst ? 1 : ratio) * p.damageMultiplier * ic.mult;
+        if (isFirst && rs) rs.shotsHit++;
+        if (dmg > 0) {
+          ctx.pending.push({
+            attackerId: p.attackerId,
+            attackerSide: p.attackerSide,
+            attackerRowIndex: p.attackerRowIndex,
+            victimId: k.id,
+            damage: dmg,
+            isStray: false,
+            isSplash: false,
+            isPassThrough: !isFirst,
+            isMelee: false,
+          });
+        }
+      }
+      p.x = nextX;
+      p.y = nextY;
+      p.traveled = nextTraveled;
+      if (p.active && nextTraveled >= p.maxTravelDist - 1e-6) {
+        ctx.emitEffect({
+          kind: SIM2D_EFFECT_KIND.PassThroughRay,
+          x: p.startX,
+          y: p.startY,
+          radius: p.traveled,
+          angle: Math.atan2(p.dirY, p.dirX),
+          duration: 0.25,
+        });
+        p.active = false;
+      }
+      continue;
+    }
+
+    // 类型 C：常规单目标抛射弹道
+    const reachedLand = nextTraveled >= p.flightDist - 1e-6;
+    const distToLand = Math.hypot(p.landX - nextX, p.landY - nextY);
+    const inLandingWindow = reachedLand || distToLand <= SIM2D_PHYSICS.LANDING_WINDOW_DIST;
+
+    if (p.isAccurate) {
+      const primary = p.primaryTargetId >= 0 && p.primaryTargetId < units.length ? units[p.primaryTargetId] : undefined;
+      if (primary && primary.alive) {
+        const seg = pointToSegment(primary.x, primary.y, prevX, prevY, nextX, nextY);
+        if (seg.dist <= primary.outlineRadius + SIM2D_PHYSICS.PROJ_HIT_RADIUS) {
+          const ic = runInterceptHooks(ctx, p, primary);
+          p.active = false;
+          if (!ic.blocked) {
+            const dmg = Math.max(1, projectileBaseDamage(p, primary, attacker) * p.damageMultiplier * ic.mult);
+            if (rs) rs.shotsHit++;
+            ctx.pending.push({
+              attackerId: p.attackerId,
+              attackerSide: p.attackerSide,
+              attackerRowIndex: p.attackerRowIndex,
+              victimId: primary.id,
+              damage: dmg,
+              isStray: false,
+              isSplash: false,
+              isPassThrough: false,
+              isMelee: false,
+            });
+          }
+          continue;
+        }
+      }
+      if (reachedLand) {
+        const winStart = Math.max(0, p.flightDist - SIM2D_PHYSICS.LANDING_WINDOW_DIST);
+        const wx = p.startX + p.dirX * Math.min(p.traveled, winStart);
+        const wy = p.startY + p.dirY * Math.min(p.traveled, winStart);
+        const strayHits = sweepEnemiesOnSegment(ctx, p, wx, wy, p.landX, p.landY, p.primaryTargetId);
+        if (strayHits.length > 0) {
+          const k = strayHits[0]!.unit;
+          const ic = runInterceptHooks(ctx, p, k);
+          if (!ic.blocked) {
+            const dmg = Math.max(1, projectileBaseDamage(p, k, attacker) * 0.5 * p.damageMultiplier * ic.mult);
+            if (rs) {
+              rs.shotsHit++;
+              rs.strayHits++;
+            }
+            ctx.pending.push({
+              attackerId: p.attackerId,
+              attackerSide: p.attackerSide,
+              attackerRowIndex: p.attackerRowIndex,
+              victimId: k.id,
+              damage: dmg,
+              isStray: true,
+              isSplash: false,
+              isPassThrough: false,
+              isMelee: false,
+            });
+          }
+        }
+        p.active = false;
+        continue;
+      }
+    } else if (inLandingWindow) {
+      const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, -1);
+      if (hits.length > 0) {
+        const k = hits[0]!.unit;
+        const ic = runInterceptHooks(ctx, p, k);
+        p.active = false;
+        if (!ic.blocked) {
+          const dmg = Math.max(1, projectileBaseDamage(p, k, attacker) * 0.5 * p.damageMultiplier * ic.mult);
+          if (rs) {
+            rs.shotsHit++;
+            rs.strayHits++;
+          }
+          ctx.pending.push({
+            attackerId: p.attackerId,
+            attackerSide: p.attackerSide,
+            attackerRowIndex: p.attackerRowIndex,
+            victimId: k.id,
+            damage: dmg,
+            isStray: true,
+            isSplash: false,
+            isPassThrough: false,
+            isMelee: false,
+          });
+        }
+        continue;
+      }
+    }
+
+    p.x = nextX;
+    p.y = nextY;
+    p.traveled = nextTraveled;
+    if (reachedLand) p.active = false;
+  }
+
+  let write = 0;
+  for (let i = 0; i < projectiles.length; i++) {
+    const p = projectiles[i]!;
+    if (p.active) {
+      if (write !== i) projectiles[write] = p;
+      write++;
+    }
+  }
+  projectiles.length = write;
+}

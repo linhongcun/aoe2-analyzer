@@ -7,6 +7,7 @@ const DEFAULT_UNITS = new Set(DAT.ballistics?.units ?? []);
 const DEFAULT_CHARGE_ONLY = new Set(DAT.ballistics?.chargeOnly ?? []);
 const DEFAULT_BUILDINGS = new Set(DAT.ballistics?.buildings ?? []);
 
+export const BALLISTICS_TECH_ID = 93;
 export const BALLISTICS_CHARGE_ONLY_NOTE = '仅蓄力远程攻击适用。普通攻击不受影响。';
 
 /** 依据固定 .dat 派生的弹道学弹丸表返回单位适用范围；不适用返回 null。 */
@@ -18,6 +19,17 @@ export function ballisticsScope(unitId: number, source: Pick<DatBallistics, 'uni
   }
   if (!source.units.includes(unitId)) return null;
   return source.chargeOnly.includes(unitId) ? 'charge-only' : 'normal';
+}
+
+/** issue 2015：判断某单位在已选科技集合下是否启用常规普攻弹道学提前量（仅 scope === 'normal' 且已选 t:93 时返回 true；投石车/非葡萄牙手推炮恒 false）。 */
+export function isBallisticsActiveForUnit(
+  unitId: number,
+  selectedTechIds: ReadonlySet<number> | readonly number[],
+  source: Pick<DatBallistics, 'units' | 'chargeOnly'> | null = DAT.ballistics ?? null,
+): boolean {
+  const hasBallistics = 'has' in selectedTechIds ? selectedTechIds.has(BALLISTICS_TECH_ID) : selectedTechIds.includes(BALLISTICS_TECH_ID);
+  if (!hasBallistics) return false;
+  return ballisticsScope(unitId, source) === 'normal';
 }
 
 /** 依据固定 .dat 派生的弹道学弹丸表判断攻击建筑是否适用弹道学（Issue 1510）。 */

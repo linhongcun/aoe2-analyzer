@@ -84,6 +84,15 @@
           "collisionRadiusY": {
             "$ref": "#/items/properties/collisionRadiusY"
           },
+          "outlineRadiusX": {
+            "$ref": "#/items/properties/outlineRadiusX"
+          },
+          "outlineRadiusY": {
+            "$ref": "#/items/properties/outlineRadiusY"
+          },
+          "projectileSpeed": {
+            "$ref": "#/items/properties/projectileSpeed"
+          },
           "blastDamage": {
             "$ref": "#/items/properties/blastDamage"
           },
@@ -112,6 +121,8 @@
         "dependentRequired": {
           "collisionRadiusX": ["collisionRadiusY"],
           "collisionRadiusY": ["collisionRadiusX"],
+          "outlineRadiusX": ["outlineRadiusY"],
+          "outlineRadiusY": ["outlineRadiusX"],
           "projectilePassThroughRatio": ["projectilePassThrough"]
         },
         "required": [
@@ -247,6 +258,9 @@
       },
       "collisionRadiusX": { "type": "number", "exclusiveMinimum": 0 },
       "collisionRadiusY": { "type": "number", "exclusiveMinimum": 0 },
+      "outlineRadiusX": { "type": "number", "exclusiveMinimum": 0 },
+      "outlineRadiusY": { "type": "number", "exclusiveMinimum": 0 },
+      "projectileSpeed": { "type": "number", "exclusiveMinimum": 0 },
       "blastDamage": { "type": "number" },
       "blastAttackLevel": { "type": "integer", "minimum": 0 },
       "friendlyFireDamage": { "type": "number", "minimum": 0 },
@@ -423,6 +437,8 @@
     "dependentRequired": {
       "collisionRadiusX": ["collisionRadiusY"],
       "collisionRadiusY": ["collisionRadiusX"],
+      "outlineRadiusX": ["outlineRadiusY"],
+      "outlineRadiusY": ["outlineRadiusX"],
       "projectilePassThroughRatio": ["projectilePassThrough"]
     },
     "required": [

@@ -22,6 +22,13 @@ export interface FighterPassThrough {
   ratio: number;
 }
 
+export interface FighterFromOptions {
+  /** issue 2015：是否启用弹道学（t:93 一阶提前量，由调用方按 isBallisticsActiveForUnit 传入，投石车/非葡萄牙手推炮恒 false） */
+  ballistics?: boolean;
+  /** issue 2015：是否启用特殊投射物导引（如葡萄牙火绳枪 Arquebus / 西班牙炮舰，默认 false） */
+  projectileGuidance?: boolean;
+}
+
 export interface Fighter {
   name: string;
   hp: number;
@@ -56,9 +63,26 @@ export interface Fighter {
   contact?: {
     radiusX?: number;
     radiusY?: number;
+    /** issue 2015：固定 .dat 轮廓半径（格） */
+    outlineRadiusX?: number;
+    outlineRadiusY?: number;
     speed: number;
     minRange: number;
     firstHitDelay: number;
+    /** issue 2015：完整 .dat 攻击前摇（秒），近战与远程统一透传 u.attackDelaySeconds ?? 0 */
+    attackDelaySeconds?: number;
+    /** issue 2015：主投射物移速（格/秒），来自固定 .dat Projectiles[0].Speed（331 经 Transform→42→371） */
+    projectileSpeed?: number;
+    /** issue 2015：.dat 落点散布原值 AccuracyDispersion */
+    accuracyDispersion?: number;
+    /** issue 2015：.dat 发射者本体 BlastAttackLevel（严禁读投射物 p0） */
+    blastAttackLevel?: number;
+    /** issue 2015：.dat 受方友军范围伤害倍率 FriendlyFireDamage（读取受击友军而非发射者） */
+    friendlyFireDamage?: number;
+    /** issue 2015：是否启用弹道学一阶提前量（默认 false） */
+    ballistics?: boolean;
+    /** issue 2015：是否启用特殊投射物导引（默认 false） */
+    projectileGuidance?: boolean;
     repeatableAttack: boolean;
   };
 }
@@ -122,7 +146,7 @@ export function mainAttackType(u: Pick<Unit, 'atks' | 'rng'>): '近战' | '穿�
   return u.rng > 1 ? '穿刺' : '近战';
 }
 
-export function fighterFrom(u: Unit, S: StatSet): Fighter {
+export function fighterFrom(u: Unit, S: StatSet, opts?: FighterFromOptions): Fighter {
   const canAttack = unitHasNormalAttack(u);
   const attack: Record<string, number> = {};
   if (canAttack) {
@@ -137,6 +161,23 @@ export function fighterFrom(u: Unit, S: StatSet): Fighter {
   Object.entries(S.armc).forEach(([k, v]) => (armor[k] = v));
   const clampedAcc = Math.min(100, Math.max(0, S.acc));
   const accuracyMode: AccuracyMode = canAttack && u.rng > 1 && u.acc === 0 && clampedAcc === 0 ? 'assume-hit' : 'catalog';
+  const contact: NonNullable<Fighter['contact']> = {
+    radiusX: u.collisionRadiusX,
+    radiusY: u.collisionRadiusY,
+    speed: S.spd,
+    minRange: S.minr,
+    firstHitDelay: u.rng > 1 ? (u.attackDelaySeconds ?? 0) : 0,
+    attackDelaySeconds: u.attackDelaySeconds ?? 0,
+    repeatableAttack: canAttack,
+  };
+  if (u.outlineRadiusX !== undefined) contact.outlineRadiusX = u.outlineRadiusX;
+  if (u.outlineRadiusY !== undefined) contact.outlineRadiusY = u.outlineRadiusY;
+  if (u.projectileSpeed !== undefined) contact.projectileSpeed = u.projectileSpeed;
+  if (u.accuracyDispersion !== undefined) contact.accuracyDispersion = u.accuracyDispersion;
+  if (u.blastAttackLevel !== undefined) contact.blastAttackLevel = u.blastAttackLevel;
+  if (u.friendlyFireDamage !== undefined) contact.friendlyFireDamage = u.friendlyFireDamage;
+  if (opts?.ballistics !== undefined) contact.ballistics = opts.ballistics;
+  if (opts?.projectileGuidance !== undefined) contact.projectileGuidance = opts.projectileGuidance;
   return {
     name: u.zh,
     hp: S.hp,
@@ -152,14 +193,7 @@ export function fighterFrom(u: Unit, S: StatSet): Fighter {
     ranged: u.rng > 1,
     rng: S.rng,
     cost: u.cost,
-    contact: {
-      radiusX: u.collisionRadiusX,
-      radiusY: u.collisionRadiusY,
-      speed: S.spd,
-      minRange: S.minr,
-      firstHitDelay: u.rng > 1 ? (u.attackDelaySeconds ?? 0) : 0,
-      repeatableAttack: canAttack,
-    },
+    contact,
   };
 }
 
