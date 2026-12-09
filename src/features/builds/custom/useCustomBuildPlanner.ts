@@ -42,6 +42,9 @@ function onlyTopBarDiffers(a: string, b: string): boolean {
   return pa.toString() === pb.toString();
 }
 
+const hasPendingParentClean = (params: URLSearchParams): boolean =>
+  hasPendingSandboxLegacyClean(params) || resolveBuildMapEnv(params.get('map'), params.get('tier')).shouldCleanUrl;
+
 /** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，防已退役参数清洗竞态（issue 2004 / issue 2014）。 */
 export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
@@ -161,9 +164,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [],
   );
 
-  /** 首次打开带目标键的分享链接时异步自动重放；待父壳清洗已退役参数时跳过以免竞态覆盖 location.state。 */
+  /** 首次打开带目标键的分享链接时异步自动重放；待父壳清洗已退役或非法地图参数时跳过以免竞态覆盖 location.state。 */
   useEffect(() => {
-    if (hasPendingSandboxLegacyClean(sp) || !initial.hasPlanKeys || didInitialSolve.current || sp.toString() !== lastUrl.current) return;
+    if (hasPendingParentClean(sp) || !initial.hasPlanKeys || didInitialSolve.current || sp.toString() !== lastUrl.current) return;
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current || didInitialSolve.current) return;
@@ -177,7 +180,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   useEffect(() => {
     if (
       didCleanInitialHerd.current ||
-      hasPendingSandboxLegacyClean(sp) ||
+      hasPendingParentClean(sp) ||
       !initial.shouldCleanHerd ||
       initial.hasPlanKeys ||
       sp.toString() !== lastUrl.current
@@ -199,12 +202,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
 
   /** 外部 URL 变更（父壳清洗、顶栏切换文明/地图/档位或浏览器前进/后退）异步同步。 */
   useEffect(() => {
-    if (hasPendingSandboxLegacyClean(sp)) return;
+    if (hasPendingParentClean(sp)) return;
     const current = sp.toString();
     if (current === lastUrl.current) return;
     const prev = lastUrl.current;
-    lastUrl.current = current;
-    didCleanInitialHerd.current = true;
     const rawHerd = sp.get('herd');
     const nextMapForCheck = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
     const hasDirtyHerd = rawHerd !== null && (!supportsMapHerdChoice(nextMapForCheck.mapId) || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
@@ -219,12 +220,16 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         nextMap.tier === draftRef.current.tier &&
         nextHerd === draftRef.current.herd
       ) {
+        lastUrl.current = current;
+        didCleanInitialHerd.current = true;
         return;
       }
     }
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current) return;
+      lastUrl.current = current;
+      didCleanInitialHerd.current = true;
       if (!pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
         const nextMap = nextMapForCheck;
