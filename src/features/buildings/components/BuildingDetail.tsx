@@ -199,7 +199,14 @@ export default function BuildingDetail() {
         hero={
           <DetailHero
             artMode="atmosphere"
-            atmosphereArt={{ src: img(`atmosphere/${atmosphere.file}`), width: atmosphere.width, height: atmosphere.height }}
+            atmosphereStage
+            atmosphereArt={{
+              src: img(`atmosphere/${atmosphere.file}`),
+              width: atmosphere.width,
+              height: atmosphere.height,
+              objectPosition: atmosphere.objectPosition,
+              mobileObjectPosition: atmosphere.mobileObjectPosition,
+            }}
             topRow={<Breadcrumbs current={b.zh} />}
             className="bd-id"
             dataT="building-identity"

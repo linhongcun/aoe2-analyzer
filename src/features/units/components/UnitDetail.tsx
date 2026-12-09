@@ -185,7 +185,15 @@ export default function UnitDetail() {
       <DetailShell
         hero={
           <DetailHero
-            artMode="atmosphere" atmosphereArt={{ src: img(`atmosphere/${atmosphere.file}`), width: atmosphere.width, height: atmosphere.height }}
+            artMode="atmosphere"
+            atmosphereStage
+            atmosphereArt={{
+              src: img(`atmosphere/${atmosphere.file}`),
+              width: atmosphere.width,
+              height: atmosphere.height,
+              objectPosition: atmosphere.objectPosition,
+              mobileObjectPosition: atmosphere.mobileObjectPosition,
+            }}
             topRow={<><Breadcrumbs current={u.zh} /><TreeSummaryReturn civ={context} kind="u" id={u.id} /></>}
             className="ud-id" dataT="unit-identity" media={<div className="ud-icon"><UnitIcon u={u} big /></div>}
             eyebrow={<p className="dh-kicker">UNIT PROFILE</p>}

@@ -93,7 +93,14 @@ export default function TechDetail() {
         hero={
           <DetailHero
             artMode="atmosphere"
-            atmosphereArt={{ src: img(`atmosphere/${atmosphere.file}`), width: atmosphere.width, height: atmosphere.height }}
+            atmosphereStage
+            atmosphereArt={{
+              src: img(`atmosphere/${atmosphere.file}`),
+              width: atmosphere.width,
+              height: atmosphere.height,
+              objectPosition: atmosphere.objectPosition,
+              mobileObjectPosition: atmosphere.mobileObjectPosition,
+            }}
             topRow={
               <>
                 <Breadcrumbs current={tech.zh} />
