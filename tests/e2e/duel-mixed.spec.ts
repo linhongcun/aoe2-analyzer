@@ -125,7 +125,7 @@ test('混编进阶机制集成：无视护甲部分抵抗、前排清空换行�
         { uid: '474', qty: '15' },
       ],
     }),
-    mb: JSON.stringify({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '359', qty: '65' }] }),
+    mb: JSON.stringify({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '359', qty: '50' }] }),
   });
   await openHash(`/duel?${q2}`, { ready: '[data-testid="mixed-duel"]' });
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
@@ -156,46 +156,28 @@ test('开阔平地共享接触面与侧翼展开（#2008）：双代旧链温和
   await expect(page.locator('.mix-warning')).toHaveCount(1);
   await page.getByRole('button', { name: '按新规则载入并计算', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible();
-  await expect(page.locator('.mix-info[role="status"]').first()).toContainText('已按「平地接触面与侧翼展开 v3」重新计算。');
+  await expect(page.locator('.mix-info[role="status"]').first()).toContainText('已按「开阔平地 2D 逐单位仿真」重新计算。');
   expect(hashParams(page.url()).get('rule')).toBe(MIXED_RULE);
 
-  // 2. 多近战侧翼协同摘要与回放验证（A2 斥候侧翼参战 + A1 前排清空换行零重叠）
-  await expect(page.locator('[data-t="contact-flank-a-1"]')).toHaveText('侧翼协同');
+  // 2. 2D 战场 Canvas 回放验证（零 SVG 残留、非空像素、前排清空节点与 390/1280px 零溢出）
   const replay = page.getByTestId('mixed-result').locator('[data-t="battle-replay"]');
-  await expect(replay.locator('.br-fact.is-peak').first()).toContainText('全场峰值');
-  await replay.locator('[data-t="replay-marker-flank-join"]').first().click();
-  await expect(replay.locator('[data-t="replay-phase"]')).toContainText('近战接敌 · 后排侧翼协同');
-  await expect(replay.locator('[data-t="replay-flank-a-1"]')).toHaveText('侧翼协同');
-
+  await expect(replay.locator('[data-t="replay-stage-svg"]')).toHaveCount(0);
+  const stageCanvas = replay.locator('[data-t="replay-stage-canvas"]');
+  await expect(stageCanvas).toBeVisible();
+  const hasPixels = await stageCanvas.evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const ctx = c.getContext('2d');
+    if (!ctx || c.width === 0 || c.height === 0) return false;
+    const data = ctx.getImageData(0, 0, Math.min(c.width, 64), Math.min(c.height, 64)).data;
+    return data.some((v, i) => i % 4 === 3 && v > 0);
+  });
+  expect(hasPixels).toBe(true);
   await replay.locator('[data-t="replay-marker-row-cleared"]').first().click();
-  await expect(replay.locator('[data-t="replay-phase"]')).toContainText('前排清空 · 推进换行');
-  const assertSvgNoTextOverlap = async () => {
-    const overlaps = await replay.locator('[data-t="replay-stage-svg"]').evaluate((svg) => {
-      const boxes = [...svg.querySelectorAll('text')]
-        .map((el) => ({ text: el.textContent?.trim() ?? '', rect: el.getBoundingClientRect() }))
-        .filter((x) => x.rect.width > 0 && x.rect.height > 0);
-      const hits: string[] = [];
-      for (let i = 0; i < boxes.length; i++) {
-        for (let j = i + 1; j < boxes.length; j++) {
-          const a = boxes[i]!.rect, b = boxes[j]!.rect;
-          const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-          const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-          if (ox > 0.5 && oy > 0.5) hits.push(`${boxes[i]!.text}<>${boxes[j]!.text}`);
-        }
-      }
-      return hits;
-    });
-    expect(overlaps).toEqual([]);
-  };
-  const stageSvg = replay.locator('[data-t="replay-stage-svg"]');
-  await expect(stageSvg).toHaveAttribute('viewBox', '0 0 760 220');
-  await assertSvgNoTextOverlap();
+  await expect(replay.locator('[data-t="replay-row-cleared"]').first()).toContainText('前排清空');
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect(stageSvg).toHaveAttribute('viewBox', '0 0 340 196');
-  await assertSvgNoTextOverlap();
   await expectNoHorizontalOverflow(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(stageSvg).toHaveAttribute('viewBox', '0 0 760 220');
+  await expectNoHorizontalOverflow(page);
 
   // 3. queue-v1 旧链展示名 & unknown-v9 fail-closed 报错
   const qV1 = new URLSearchParams({ m: 'mix', rule: 'queue-v1', data: CURRENT_DATA, ma, mb });
@@ -207,17 +189,17 @@ test('开阔平地共享接触面与侧翼展开（#2008）：双代旧链温和
   await expect(page.getByRole('heading', { name: '混编链接失效，未回退为默认对决' })).toBeVisible();
   await expect(page.locator('.mix-error')).toContainText('规则版本不受支持：unknown-v9');
 
-  // 4. 主场景 17 法兰克游侠 vs 27 保加利亚长戟兵：双格首轮/峰值 + 默认折叠详情 + 展开峰值回放
+  // 4. 主场景 17 法兰克游侠 vs 27 保加利亚长戟兵：2D 仿真摘要 + 默认折叠详情 + 2D Canvas 与近战接敌节点联动
   await openHash('/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=17&nb=27', { ready: '[data-t="duel-contact-boundary"]' });
   await expect(page.locator('#duel-res .duel-win')).toContainText('A · 游侠 获胜');
-  await expect(page.locator('[data-t="duel-contact-boundary"]')).toContainText('首轮实际攻击');
-  await expect(page.locator('[data-t="duel-contact-boundary"]')).toContainText('全场峰值');
+  await expect(page.locator('[data-t="duel-contact-boundary"]')).toContainText('2D 仿真摘要');
   const disclosure = page.locator('[data-t="contact-disclosure"]');
   expect(await disclosure.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
   await disclosure.locator('summary').click();
-  await expect(disclosure).toContainText('三项人数语义区分');
+  await expect(disclosure).toContainText('查看 2D 仿真口径、数据来源与适用边界');
   const gReplay = page.locator('[data-t="battle-replay"]');
-  await gReplay.locator('[data-t="replay-marker-flank-expanded"]').click();
-  await expect(gReplay.locator('[data-t="replay-phase"]')).toContainText('近战接敌 · 侧翼已展开');
+  await expect(gReplay.locator('[data-t="replay-stage-canvas"]')).toBeVisible();
+  await gReplay.locator('[data-t="replay-marker-melee-contact"]').click();
+  await expect(gReplay.locator('[data-t="replay-phase"]')).toContainText('近战接敌 · 包抄交锋中');
   await expectNoHorizontalOverflow(page);
 });

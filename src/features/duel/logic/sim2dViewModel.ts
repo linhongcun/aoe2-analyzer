@@ -1,0 +1,337 @@
+/**
+ * issue 2016：2D 战场回放视图模型、11 级顶栏阶段状态机与逐帧指标读取。
+ */
+import { costSum } from '../../../domain/duel';
+import {
+  SIM2D_UNIT_FRAME_STRIDE,
+  SIM2D_UNIT_STATE,
+  type Sim2dReplay,
+  type Sim2dRowInput,
+  type Sim2dSide,
+  type Sim2dSummary,
+} from '../../../domain/sim2d/types';
+import type { IconName } from '../../../shared/ui/Icon';
+import { deriveSim2dOpeningSummary, type Sim2dOpeningSummary } from './sim2dAdapter';
+import { alignEventFrame, buildReplayMarkersAndBanners, buildRetreatCapLines, scanBlindZoneFrames } from './sim2dViewModelHelpers';
+
+export { alignEventFrame };
+export type Sim2dReplayKind = 'one' | 'group' | 'mixed';
+
+export type Sim2dMarkerKind =
+  | 'start' | 'opening-start' | 'first-fire' | 'melee-contact' | 'first-kill'
+  | 'min-range-enter' | 'row-cleared' | 'kite-start' | 'retreat-cap' | 'disengaged' | 'end';
+
+export interface Sim2dReplayMarker {
+  readonly id: string;
+  readonly kind: Sim2dMarkerKind;
+  readonly frameIndex: number;
+  readonly t: number;
+  readonly label: string;
+  readonly side?: Sim2dSide;
+  readonly rowIndex?: number;
+}
+
+export interface Sim2dPhaseInfo {
+  readonly label: string;
+  readonly tone: 'link' | 'warn' | 'bad' | 'good';
+  readonly icon: IconName;
+}
+
+export interface Sim2dRetreatCapLine {
+  readonly side: Sim2dSide;
+  readonly x: number;
+  readonly hit: boolean;
+}
+
+export interface Sim2dRowMeta {
+  readonly side: Sim2dSide;
+  readonly rowIndex: number;
+  readonly uid: number;
+  readonly name: string;
+  readonly initial: number;
+  readonly maxHpTotal: number;
+  readonly unitCostTotal: number;
+  readonly ranged: boolean;
+  readonly rng: number;
+  readonly minRange: number;
+  readonly clearedAt: number | null;
+}
+
+export interface Sim2dClearedBanner {
+  readonly side: Sim2dSide;
+  readonly rowIndex: number;
+  readonly tag: string;
+  readonly name: string;
+  readonly initial: number;
+  readonly t: number;
+}
+
+export interface Sim2dSideFrameMetrics {
+  readonly alive: number;
+  readonly initial: number;
+  readonly dead: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly lostTotal: number;
+  readonly engaged: number;
+  readonly moving: number;
+  readonly blind: boolean;
+  readonly blindMinRange: number | null;
+  readonly rows: readonly {
+    readonly uid: number;
+    readonly name: string;
+    readonly initial: number;
+    readonly alive: number;
+    readonly hp: number;
+    readonly maxHp: number;
+    readonly engaged: number;
+    readonly moving: number;
+    readonly cleared: boolean;
+    readonly clearedAt: number | null;
+  }[];
+}
+
+export interface Sim2dFrameMetrics {
+  readonly frameIndex: number;
+  readonly t: number;
+  readonly phase: Sim2dPhaseInfo;
+  readonly openingSide: Sim2dSide | null;
+  readonly openingVolley: number;
+  readonly blindSide: Sim2dSide | 'both' | null;
+  readonly blindMinRange: number | null;
+  readonly a: Sim2dSideFrameMetrics;
+  readonly b: Sim2dSideFrameMetrics;
+  readonly clearedBanners: readonly Sim2dClearedBanner[];
+  readonly activeMarkerIndex: number;
+}
+
+export interface Sim2dReplayViewModel {
+  readonly kind: Sim2dReplayKind;
+  readonly summary: Sim2dSummary;
+  readonly replay: Sim2dReplay;
+  readonly aCivZh: string;
+  readonly bCivZh: string;
+  readonly aRows: readonly Sim2dRowMeta[];
+  readonly bRows: readonly Sim2dRowMeta[];
+  readonly aInitial: number;
+  readonly bInitial: number;
+  readonly aMaxHp: number;
+  readonly bMaxHp: number;
+  readonly hasRangedOrAoe: boolean;
+  readonly allMelee: boolean;
+  readonly opening: Sim2dOpeningSummary | null;
+  readonly openingEndAt: number | null;
+  readonly openingMinRof: number;
+  readonly openingEffDelay: number;
+  readonly markers: readonly Sim2dReplayMarker[];
+  readonly deathTimes: Float64Array;
+  readonly unitMinRanges: Float32Array;
+  readonly blindUnitMask: Uint8Array;
+  readonly frameBlindSide: readonly (Sim2dSide | 'both' | null)[];
+  readonly frameBlindMinRange: readonly (number | null)[];
+  readonly retreatCapLines: readonly Sim2dRetreatCapLine[];
+  readonly nonLastRowClearedTimes: readonly number[];
+  readonly clearedBannersAll: readonly Sim2dClearedBanner[];
+}
+
+const EPS = 1e-6;
+
+/** 二分查找最接近时刻 t 的帧索引。 */
+export function findSim2dFrameIndex(times: Float64Array, t: number): number {
+  const n = times.length;
+  if (n <= 1) return 0;
+  if (!Number.isFinite(t) || t <= 0) return 0;
+  if (t >= (times[n - 1] ?? 0) - EPS) return n - 1;
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if ((times[mid] ?? 0) <= t + EPS) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+export function buildSim2dReplayViewModel(params: {
+  kind: Sim2dReplayKind;
+  summary: Sim2dSummary;
+  replay: Sim2dReplay;
+  aRows: readonly Sim2dRowInput[];
+  bRows: readonly Sim2dRowInput[];
+  aCivZh: string;
+  bCivZh: string;
+}): Sim2dReplayViewModel {
+  const { kind, summary, replay, aRows, bRows, aCivZh, bCivZh } = params;
+  const clearedByKey = new Map<string, number>();
+  for (const ev of replay.events) {
+    if (ev.kind === 'row_depleted' && (ev.side === 'a' || ev.side === 'b') && ev.rowIndex !== undefined) {
+      const f = alignEventFrame(replay.times, ev.t);
+      const key = `${ev.side}:${ev.rowIndex}`;
+      if (!clearedByKey.has(key)) clearedByKey.set(key, replay.times[f] ?? ev.t);
+    }
+  }
+  const mapRows = (side: Sim2dSide, src: readonly Sim2dRowInput[]): Sim2dRowMeta[] =>
+    src.map((r, i) => ({
+      side,
+      rowIndex: i,
+      uid: r.uid,
+      name: r.fighter.name,
+      initial: r.count,
+      maxHpTotal: summary[side].rows[i]?.maxHpTotal ?? r.count * r.fighter.hp,
+      unitCostTotal: costSum(r.fighter.cost),
+      ranged: r.fighter.ranged,
+      rng: r.fighter.rng,
+      minRange: r.fighter.contact?.minRange ?? 0,
+      clearedAt: clearedByKey.get(`${side}:${i}`) ?? null,
+    }));
+  const aRowMetas = mapRows('a', aRows);
+  const bRowMetas = mapRows('b', bRows);
+  const aInitial = aRowMetas.reduce((s, r) => s + r.initial, 0);
+  const bInitial = bRowMetas.reduce((s, r) => s + r.initial, 0);
+  const allRowsIn = [...aRows, ...bRows];
+  const hasRangedOrAoe = allRowsIn.some((r) => r.fighter.ranged || Boolean(r.fighter.trample || r.fighter.rangedSplash || r.fighter.passThrough));
+  const allMelee = allRowsIn.every((r) => !r.fighter.ranged);
+
+  const blind = scanBlindZoneFrames(replay, aRows, bRows);
+  const opening = deriveSim2dOpeningSummary(summary, aRows, bRows, { a: blind.blindEnterAtA, b: blind.blindEnterAtB });
+  const openingEndAt = opening && summary.keyTimes.firstFireAt !== null ? summary.keyTimes.firstFireAt + opening.duration : null;
+  let openingMinRof = 1;
+  let openingEffDelay = 0;
+  if (opening) {
+    const ranged = (opening.side === 'a' ? aRows : bRows).filter((r) => r.fighter.ranged);
+    openingMinRof = ranged.reduce((m, r) => (r.fighter.rof > 0 && r.fighter.rof < m ? r.fighter.rof : m), Infinity);
+    if (!Number.isFinite(openingMinRof) || openingMinRof <= 0) openingMinRof = 1;
+    openingEffDelay = ranged.reduce((m, r) => Math.min(m, r.fighter.contact?.attackDelaySeconds ?? r.fighter.contact?.firstHitDelay ?? 0), Infinity);
+    if (!Number.isFinite(openingEffDelay)) openingEffDelay = 0;
+  }
+
+  const retreatCapLines = buildRetreatCapLines(summary, replay);
+  const { markers, clearedBannersAll, nonLastRowClearedTimes } = buildReplayMarkersAndBanners({
+    kind, summary, replay, aRowMetas, bRowMetas, aInitial, bInitial, allMelee, opening, firstBlindFrame: blind.firstBlindFrame,
+  });
+
+  return {
+    kind, summary, replay, aCivZh, bCivZh,
+    aRows: aRowMetas, bRows: bRowMetas, aInitial, bInitial,
+    aMaxHp: summary.a.total.maxHpTotal, bMaxHp: summary.b.total.maxHpTotal,
+    hasRangedOrAoe, allMelee, opening, openingEndAt, openingMinRof, openingEffDelay,
+    markers, deathTimes: blind.deathTimes, unitMinRanges: blind.unitMinRanges,
+    blindUnitMask: blind.blindUnitMask, frameBlindSide: blind.frameBlindSide, frameBlindMinRange: blind.frameBlindMinRange,
+    retreatCapLines, nonLastRowClearedTimes, clearedBannersAll,
+  };
+}
+
+/** 11 级顶栏实时阶段状态机（严格对齐 TRD §5.1）。 */
+export function deriveSim2dPhase(vm: Sim2dReplayViewModel, frameIndex: number): Sim2dPhaseInfo {
+  const { summary, replay, kind, opening, openingEndAt, openingMinRof, openingEffDelay, nonLastRowClearedTimes } = vm;
+  const last = Math.max(0, replay.frameCount - 1);
+  const f = Math.min(Math.max(0, frameIndex), last);
+  const t = replay.times[f] ?? 0;
+
+  if (summary.status === 'disengaged' && (f === last || (summary.keyTimes.disengagedAt !== null && t >= summary.keyTimes.disengagedAt - EPS))) {
+    return { label: '双方脱离接战', tone: 'link', icon: 'info' };
+  }
+  if (f === last && summary.status === 'timeout') return { label: '模拟已停止', tone: 'link', icon: 'info' };
+  if (f === last) return { label: '战斗结束', tone: 'good', icon: 'check' };
+
+  let anyKiting = false, anyMoving = false, anyMeleeCombat = false, anyRangedCombat = false;
+  const base = f * replay.unitCount;
+  for (let i = 0; i < replay.unitCount; i++) {
+    const state = replay.unitFrames[(base + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
+    if (state === SIM2D_UNIT_STATE.Dead) continue;
+    if (state === SIM2D_UNIT_STATE.Kiting) anyKiting = true;
+    if (state === SIM2D_UNIT_STATE.Moving) anyMoving = true;
+    if (state === SIM2D_UNIT_STATE.Windup || state === SIM2D_UNIT_STATE.Attacking) {
+      if (replay.units[i]!.ranged) anyRangedCombat = true;
+      else anyMeleeCombat = true;
+    }
+  }
+  const hasProj = (replay.projFrameOffsets[f + 1] ?? 0) > (replay.projFrameOffsets[f] ?? 0);
+
+  if (anyKiting) return { label: '远程拉扯后撤', tone: 'warn', icon: 'footprints' };
+  if (kind === 'mixed' && nonLastRowClearedTimes.some((ct) => ct <= t + EPS) && anyMoving && !anyMeleeCombat) {
+    return { label: '前排清空 · 推进换行', tone: 'warn', icon: 'footprints' };
+  }
+  const ffAt = summary.keyTimes.firstFireAt;
+  if (opening && ffAt !== null && openingEndAt !== null && t >= ffAt - EPS && t < openingEndAt - EPS) {
+    const volley = Math.min(opening.volleys, Math.max(1, Math.floor(Math.max(0, t - ffAt - openingEffDelay + EPS) / openingMinRof) + 1));
+    return { label: `远程先手齐射 · 第 ${volley} 轮`, tone: 'warn', icon: 'bow-arrow' };
+  }
+  if (kind === 'mixed' && anyMeleeCombat && (anyRangedCombat || hasProj)) return { label: '混编接敌 · 前后协同交锋', tone: 'bad', icon: 'swords' };
+  const inMelee = (summary.keyTimes.meleeContactAt !== null && t >= summary.keyTimes.meleeContactAt - EPS) || anyMeleeCombat;
+  if (kind === 'one' && inMelee) return { label: '近战接敌 · 换血中', tone: 'bad', icon: 'swords' };
+  if (kind !== 'one' && inMelee) return { label: '近战接敌 · 包抄交锋中', tone: 'bad', icon: 'swords' };
+  if (anyRangedCombat || hasProj || (ffAt !== null && t >= ffAt - EPS)) return { label: '远程对射 · 换血中', tone: 'bad', icon: 'bow-arrow' };
+  return { label: '前进接敌', tone: 'link', icon: 'footprints' };
+}
+
+/** 读取指定帧的实时战损指标与联动状态。 */
+export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: number): Sim2dFrameMetrics {
+  const { replay, aRows, bRows, opening, openingEndAt, openingMinRof, openingEffDelay, summary } = vm;
+  const f = Math.min(Math.max(0, frameIndex), Math.max(0, replay.frameCount - 1));
+  const t = replay.times[f] ?? 0;
+  const totalRows = replay.aRowCount + replay.bRowCount;
+  const rowBase = f * totalRows;
+  const unitBase = f * replay.unitCount;
+
+  const rowEngaged = new Uint16Array(totalRows);
+  const rowMoving = new Uint16Array(totalRows);
+  let aBlind = false, bBlind = false;
+  let aBlindMr: number | null = null, bBlindMr: number | null = null;
+
+  for (let i = 0; i < replay.unitCount; i++) {
+    const u = replay.units[i]!;
+    const flatRow = u.side === 'a' ? u.rowIndex : replay.aRowCount + u.rowIndex;
+    const state = replay.unitFrames[(unitBase + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
+    if (state === SIM2D_UNIT_STATE.Windup || state === SIM2D_UNIT_STATE.Attacking) rowEngaged[flatRow]!++;
+    else if (state === SIM2D_UNIT_STATE.Moving || state === SIM2D_UNIT_STATE.Kiting) rowMoving[flatRow]!++;
+    if (vm.blindUnitMask[unitBase + i] === 1) {
+      const mr = vm.unitMinRanges[i]!;
+      if (u.side === 'a') { aBlind = true; if (aBlindMr === null || mr < aBlindMr) aBlindMr = mr; }
+      else { bBlind = true; if (bBlindMr === null || mr < bBlindMr) bBlindMr = mr; }
+    }
+  }
+
+  const buildSide = (side: Sim2dSide, metas: readonly Sim2dRowMeta[], offset: number): Sim2dSideFrameMetrics => {
+    let alive = 0, hp = 0, lostTotal = 0, engaged = 0, moving = 0;
+    const rows = metas.map((rm, idx) => {
+      const flat = offset + idx;
+      const rAlive = replay.rowAlive[rowBase + flat] ?? 0;
+      const rHp = replay.rowHp[rowBase + flat] ?? 0;
+      const rEng = rowEngaged[flat] ?? 0;
+      const rMov = rowMoving[flat] ?? 0;
+      alive += rAlive;
+      hp += rHp;
+      lostTotal += Math.max(0, rm.initial - rAlive) * rm.unitCostTotal;
+      engaged += rEng;
+      moving += rMov;
+      return { uid: rm.uid, name: rm.name, initial: rm.initial, alive: rAlive, hp: rHp, maxHp: rm.maxHpTotal, engaged: rEng, moving: rMov, cleared: rAlive === 0, clearedAt: rm.clearedAt };
+    });
+    const initial = side === 'a' ? vm.aInitial : vm.bInitial;
+    return {
+      alive, initial, dead: Math.max(0, initial - alive), hp,
+      maxHp: side === 'a' ? vm.aMaxHp : vm.bMaxHp,
+      lostTotal: Math.round(lostTotal * 1000) / 1000, engaged, moving,
+      blind: side === 'a' ? aBlind : bBlind,
+      blindMinRange: side === 'a' ? aBlindMr : bBlindMr,
+      rows,
+    };
+  };
+
+  let openingSide: Sim2dSide | null = null;
+  let openingVolley = 0;
+  const ffAt = summary.keyTimes.firstFireAt;
+  if (opening && ffAt !== null && openingEndAt !== null && t >= ffAt - EPS && t < openingEndAt - EPS) {
+    openingSide = opening.side;
+    openingVolley = Math.min(opening.volleys, Math.max(1, Math.floor(Math.max(0, t - ffAt - openingEffDelay + EPS) / openingMinRof) + 1));
+  }
+  let activeMarkerIndex = 0;
+  for (let i = 0; i < vm.markers.length; i++) if (vm.markers[i]!.frameIndex <= f) activeMarkerIndex = i;
+
+  return {
+    frameIndex: f, t, phase: deriveSim2dPhase(vm, f), openingSide, openingVolley,
+    blindSide: vm.frameBlindSide[f] ?? null, blindMinRange: vm.frameBlindMinRange[f] ?? null,
+    a: buildSide('a', aRows, 0), b: buildSide('b', bRows, replay.aRowCount),
+    clearedBanners: vm.clearedBannersAll.filter((b) => b.t <= t + EPS), activeMarkerIndex,
+  };
+}

@@ -534,3 +534,36 @@
   #duel .rc-budget .duel-field-errors { align-items: flex-start; }
 }
 #duel .eseg button, #duel .rc-seg .seg button { border-radius: var(--radius-sm); }
+#duel .duel-engine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+#duel .duel-engine-pill.is-sim2d {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+#duel .duel-engine-pill.is-fallback {
+  background: var(--color-link-soft);
+  border-color: var(--color-border);
+  color: var(--color-link);
+}
+#duel .duel-sim2d-boot {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+}

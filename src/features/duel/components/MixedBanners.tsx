@@ -2,6 +2,7 @@
 import type { RefObject } from 'react';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import { isLegacyMixedRule, LEGACY_MIXED_RULE_LABELS, MIXED_RULE_LABEL } from '../../../domain/mixedFight';
+import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { MixedFieldError } from '../logic/mixedDuel';
@@ -50,7 +51,8 @@ export function MixedBanners({
         <section className="mix-warning mix-upgrade" aria-labelledby="mix-upgrade-title">
           <h2 id="mix-upgrade-title">旧混编链接可升级至新平地规则</h2>
           <p>
-            此链接保存于「{legacyRuleLabel}」。已完整保留双方文明、时代、科技、数量与行序；升级后将按「{MIXED_RULE_LABEL}」重新计算（开阔平地共享接触面，后排近战有侧翼空位且完成移位后可协同出手）。
+            此链接保存于「{legacyRuleLabel}」。已完整保留双方文明、时代、科技、数量与行序；升级后将按「{MIXED_RULE_LABEL}」重新计算（单侧{' '}
+            <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内运行 2D 逐单位仿真，超限自动回落快速解析引擎）。
           </p>
           {dataMismatch && (
             <p>

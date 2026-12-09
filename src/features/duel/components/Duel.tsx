@@ -5,7 +5,7 @@ import { isChampiUnit } from '../../../domain/champiCounters';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { damageByClass } from '../../../domain/duel';
 import { buildDuelBudgetErrorParts, isDuelExcludedUnit, replaceDuelUnitId, resolveSideBudgetCount } from '../../../domain/duelBudget';
-import { canonDuelKite, canonDuelParams, canonDuelRelics, decodeDuelKite, decodeDuelParams, decodeDuelRelics } from '../../../domain/duelParams';
+import { canonDuelKite, canonDuelParams, canonDuelRelics, canonDuelSeed, decodeDuelKite, decodeDuelParams, decodeDuelRelics, decodeDuelSeed, DUEL_DEFAULT_SEED } from '../../../domain/duelParams';
 import { fmtSide, parseSide, type SideSpec } from '../../../domain/duelState';
 import { unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
@@ -112,6 +112,8 @@ function DuelCalculator({
   const { mode, na, nb, bud, vils, mins } = decodedParams;
   const kite = decodeDuelKite(sp);
   const relics = decodeDuelRelics(sp);
+  const seed = decodeDuelSeed(sp);
+  const isCustomSeed = seed !== DUEL_DEFAULT_SEED;
   const eq = mode === 'r' || mode === 't';
   const A = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null), [core, ctx, aParam, hasUpgrade, relics.a]);
   const B = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(bParam, DEF_B, hasUpgrade), DEF_B.uid, relics.b) : null), [core, ctx, bParam, hasUpgrade, relics.b]);
@@ -130,7 +132,10 @@ function DuelCalculator({
     canon.set('m', mode);
   }
   const incoming = sp.toString();
-  const canonStr = canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax).toString();
+  const canonStr = canonDuelSeed(
+    canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax),
+    seed,
+  ).toString();
   const canonSearch = canonStr ? `?${canonStr}` : '';
   const { activeDrafts, numericErrors, hasNumericErrors, visibleParamsAdjusted, applySearch, set, onNumericChange, fieldVal } = useDuelNumericState({
     sp,
@@ -246,7 +251,7 @@ function DuelCalculator({
   return (
     <>
       <section id="duel" className="pane">
-        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，计算每击伤害、击杀次数与用时；支持群战与等资源对比" />
+        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，运行开阔平地 2D 逐单位实战仿真与回放；支持群战、等资源与混编" />
         <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
         <DuelModeBar
           active={eq ? 'r' : mode}
@@ -259,7 +264,7 @@ function DuelCalculator({
                 return;
               }
               pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
-              setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }));
+              setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined));
               return;
             }
             set({ m: nextMode }, ['be'], nextMode !== (eq ? 'r' : mode));
@@ -307,7 +312,21 @@ function DuelCalculator({
             <DuelFieldErrors errors={numericErrors} />
           </div>
         )}
-        <DuelStage A={A} B={B} mode={mode} cntA={sideCntA} cntB={sideCntB} bud={sideBud} kite={kiteOpt} budgetErrorParts={hasNumericErrors ? null : budgetErrorParts} inputErrors={numericErrors}>
+        <DuelStage
+          A={A}
+          B={B}
+          mode={mode}
+          cntA={sideCntA}
+          cntB={sideCntB}
+          bud={sideBud}
+          kite={kiteOpt}
+          seed={seed}
+          isCustomSeed={isCustomSeed}
+          onChangeSeed={(nextSeed) => set({ seed: String(nextSeed) })}
+          onResetSeed={() => set({}, ['seed'])}
+          budgetErrorParts={hasNumericErrors ? null : budgetErrorParts}
+          inputErrors={numericErrors}
+        >
           <div className="duel-sides">
             {renderSide('a')}
             <button

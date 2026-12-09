@@ -53,9 +53,18 @@ test('等资源与等采集时间：文明费用折扣、.5 半价、来源浮�
   await page.keyboard.press('Escape');
   await expect(costA.locator('[data-t="pk-pop"]')).toHaveCount(0);
 
-  // N vs M 10v10 交换比与等采集时间（不含播种说明）
+  // N vs M 10v10 交换比（2D 终局帧已损资源与 TradeRow 同源）与 17v27 交换比、等采集时间（不含播种说明）
   await openHash('/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=n&na=10&nb=10', { ready: '[data-t="pk-trade"]' });
-  await expect(page.locator('[data-t="pk-trade"]')).toContainText('1 : 1.48');
+  await expect(page.locator('[data-t="pk-trade-loss-b"]')).toContainText('B 损失 600');
+  await openHash('/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=17&nb=27', { ready: '[data-t="pk-trade"]' });
+  await expect(page.locator('[data-t="pk-trade-value"]')).toHaveText(/^1 : \d+\.\d{2}$/);
+  const replay17 = page.locator('[data-t="battle-replay"]');
+  await replay17.locator('[data-t="replay-marker-end"]').click();
+  const lostA17 = Number((await replay17.locator('[data-t="replay-live-lost-a"]').textContent())?.trim());
+  const lostB17 = Number((await replay17.locator('[data-t="replay-live-lost-b"]').textContent())?.trim());
+  expect(lostA17).toBeGreaterThan(0);
+  expect(lostB17).toBeGreaterThan(0);
+  await expect(page.locator('[data-t="pk-trade-value"]')).toHaveText(`1 : ${(lostB17 / lostA17).toFixed(2)}`);
   await openHash('/duel?a=38.Franks.3.f.&b=329.Berbers.3.f.&m=t&vil=10&min=10', { ready: '#duel-res' });
   await expect(page.locator('#duel')).toContainText('不含播种');
 
@@ -116,21 +125,30 @@ test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）�
   await page.keyboard.press('ArrowRight');
   await expect(speedGroup.getByRole('radio', { name: '2×', exact: true })).toHaveAttribute('aria-checked', 'true');
 
-  // 1v1 最小射程盲区（中国轻骑 vs 条顿手推炮）
+  // 1v1 最小射程盲区（中国轻骑 vs 条顿手推炮）：2D Canvas + 盲区停火胶囊 + 舞台语义属性
   await openHash('/duel?a=546.Chinese.4.f.&b=36.Teutons.4.f.&m=1', { ready: '[data-t="battle-replay"]' });
   await expect(page.locator('#duel-res .duel-win')).toContainText('先手受击 1 轮');
-  await replay.getByRole('button', { name: '突入盲区 5.27s', exact: true }).click();
-  await expect(replay.locator('[data-t="replay-blind-zone"]')).toBeVisible();
+  await replay.locator('[data-t="replay-marker-min-range-enter"]').click();
+  await expect(replay.locator('.br-stage-wrap')).toHaveAttribute('data-blind-zone', 'b');
+  await expect(replay.locator('[data-t="replay-blind-pill-b"]')).toContainText('盲区停火');
+  const hasPixels = await replay.locator('[data-t="replay-stage-canvas"]').evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const ctx = c.getContext('2d');
+    if (!ctx || c.width === 0 || c.height === 0) return false;
+    const data = ctx.getImageData(0, 0, Math.min(c.width, 64), Math.min(c.height, 64)).data;
+    return data.some((v, i) => i % 4 === 3 && v > 0);
+  });
+  expect(hasPixels).toBe(true);
 
   // 边走边射未触底（ka=1）与 40 格触底告警 + 双拉扯脱离接战 + A/B 互换同步 ka/kb
-  await openHash('/duel?a=2701.Franks.4.f.&b=359.Franks.4.f.&m=r&bud=3000', { ready: '[data-t="duel-kite-block-a"]' });
+  await openHash('/duel?a=2701.Franks.4.f.&b=359.Franks.4.f.&m=r&bud=1000', { ready: '[data-t="duel-kite-block-a"]' });
   await page.locator('[data-t="duel-kite-toggle-a"] [role="radio"]').nth(1).click();
   await expect(page).toHaveURL(/ka=1/);
   await expect(page.locator('[data-t="duel-kite-card"]')).toContainText('A · 边走边射（未触底）');
 
   await openHash('/duel?a=474.Magyars.4.f.&b=554.Teutons.4.f.&m=n&na=15&nb=30&ka=1', { ready: '[data-t="kite-status-pill"]' });
   await expect(page.locator('[data-t="kite-status-pill"]')).toContainText('已触及 40 格退距上限');
-  await expect(page.locator('[data-t="replay-retreat-cap"][data-side="a"][data-hit="true"]')).toHaveCount(1);
+  await expect(page.locator('.br-stage-wrap[data-retreat-cap-a="true"]')).toHaveCount(1);
 
   await openHash('/duel?a=474.Magyars.4.f.&b=492.Britons.4.f.&m=n&na=30&nb=42&ka=1&kb=1', { ready: '[data-t="duel-disengaged-notice"]' });
   await expect(page.locator('#duel-res .duel-win')).toContainText('双方脱离接战，暂无胜者');

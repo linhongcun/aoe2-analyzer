@@ -1,15 +1,46 @@
+/**
+ * issue 2016：单兵种对战调度舞台。
+ * 接入 useSim2dRun / useSim2dBatch，维护单兵配套输入快照（P1-1），移除外层参数 key 保零 CLS 与 resultElRef 连续，
+ * 冷载占位使用 data-t="duel-sim2d-boot"（绝不挂 #duel-res，P2-1）。
+ */
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { civByEn } from '../../../data';
+import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, oneVOneFight } from '../../../domain/duel';
 import { formatDuelBudgetErrorText, type DuelBudgetPart } from '../../../domain/duelBudget';
-import type { KiteOptions } from '../../../domain/contactKite';
 import { fmtSide, type Mode } from '../../../domain/duelState';
+import type { Sim2dInput, Sim2dRowInput } from '../../../domain/sim2d/types';
 import { Icon } from '../../../shared/ui/Icon';
+import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
 import type { DuelNumericError } from '../logic/duelNumericDraft';
-import { isUnavail, type SideState } from '../logic/duelSide';
-import { summarizeGroup, summarizeOneVOne } from '../logic/duelSummary';
+import { isUnavail, type Resolved, type SideState } from '../logic/duelSide';
+import { summarizeGroup, summarizeOneVOne, summarizeSim2dGroup, summarizeSim2dOneVOne } from '../logic/duelSummary';
+import {
+  buildSim2dKiteSummary,
+  buildSim2dRowInput,
+  formatSim2dFallback,
+  formatSim2dWorkerErrorFallback,
+  nextRandomSeed,
+  type DuelResolvedOutcome,
+} from '../logic/sim2dAdapter';
+import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { DuelInputInvalidCard } from './DuelNumericFeedback';
-import { DuelStickyResult } from './DuelStickyResult';
 import { Group, OneVOne } from './DuelResults';
+import { DuelStickyResult } from './DuelStickyResult';
+
+interface SingleSimMeta {
+  readonly mode: Mode;
+  readonly A: Resolved;
+  readonly B: Resolved;
+  readonly na: number;
+  readonly nb: number;
+  readonly bud: number;
+  readonly kite?: KiteOptions;
+  readonly seed: number;
+  readonly isCustomSeed: boolean;
+  readonly aRows: readonly Sim2dRowInput[];
+  readonly bRows: readonly Sim2dRowInput[];
+}
 
 export function DuelStage({
   A,
@@ -19,6 +50,10 @@ export function DuelStage({
   cntB,
   bud,
   kite,
+  seed,
+  isCustomSeed,
+  onChangeSeed,
+  onResetSeed,
   budgetErrorParts,
   inputErrors = [],
   children,
@@ -30,6 +65,10 @@ export function DuelStage({
   cntB: number | null;
   bud: number;
   kite?: KiteOptions;
+  seed: number;
+  isCustomSeed: boolean;
+  onChangeSeed: (nextSeed: number) => void;
+  onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null;
   inputErrors?: readonly DuelNumericError[];
   children: ReactNode;
@@ -37,57 +76,170 @@ export function DuelStage({
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
   const hasInputErrors = inputErrors.length > 0;
+  const bothAvail = !isUnavail(A) && !isUnavail(B);
+  const canSim = !hasInputErrors && bothAvail && !budgetErrorParts;
+  const na = mode === '1' ? 1 : (cntA ?? 0);
+  const nb = mode === '1' ? 1 : (cntB ?? 0);
   const kA = Number(Boolean(kite?.a));
   const kB = Number(Boolean(kite?.b));
-  const oneResult = useMemo(
-    () => (mode === '1' && !hasInputErrors && !isUnavail(A) && !isUnavail(B) ? oneVOneFight(A.F, B.F, kite ? { kite } : {}) : null),
-    [mode, hasInputErrors, A, B, kite],
-  );
-  const groupResult = useMemo(() => {
-    if (mode === '1' || hasInputErrors || isUnavail(A) || isUnavail(B)) return null;
-    if (budgetErrorParts) return { status: 'error' as const, reason: formatDuelBudgetErrorText(budgetErrorParts), winner: null };
-    return groupFight(A.F, cntA ?? 0, B.F, cntB ?? 0, { recordReplay: true, ...(kite ? { kite } : {}) });
-  }, [mode, hasInputErrors, A, B, cntA, cntB, kite, budgetErrorParts]);
-  const stickySummary = useMemo(() => {
-    if (hasInputErrors || isUnavail(A) || isUnavail(B)) return null;
-    if (mode === '1' && oneResult) return summarizeOneVOne(A, B, oneResult);
-    if (mode !== '1' && groupResult && cntA !== null && cntB !== null) return summarizeGroup(A, B, groupResult, { na: cntA, nb: cntB });
-    return null;
-  }, [mode, hasInputErrors, A, B, cntA, cntB, oneResult, groupResult]);
+  const modeKey = mode === '1' ? '1' : 'group';
+
+  const batchBaseSig = bothAvail
+    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, kA, kB, A.relics, B.relics].join('|')
+    : 'unavail';
+  const configSig = `${batchBaseSig}|seed=${seed}`;
+
+  const simSetup = useMemo<{ meta: SingleSimMeta; input: Sim2dInput } | null>(() => {
+    if (!canSim || isUnavail(A) || isUnavail(B)) return null;
+    const aRows = [buildSim2dRowInput(A, na)];
+    const bRows = [buildSim2dRowInput(B, nb)];
+    return {
+      meta: { mode, A, B, na, nb, bud: mode === 'r' ? bud : 0, kite, seed, isCustomSeed, aRows, bRows },
+      input: {
+        a: aRows,
+        b: bRows,
+        options: {
+          seed,
+          recordReplay: true,
+          ...(kite ? { kite } : {}),
+        },
+      },
+    };
+  }, [canSim, mode, A, B, na, nb, bud, kite, seed, isCustomSeed]);
+
+  const runState = useSim2dRun<SingleSimMeta>({
+    enabled: Boolean(simSetup),
+    configSig,
+    modeKey,
+    meta: simSetup?.meta ?? null,
+    simInput: simSetup?.input ?? null,
+  });
+
+  const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
+
+  const activeSnap = runState.fresh ?? runState.carryover;
+
+  const sim2dBundle = useMemo<{ meta: SingleSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
+    if (!activeSnap || runState.eligibilityFallback || runState.workerError) return null;
+    const { meta, outcome: raw } = activeSnap;
+    const replay = raw.replay;
+    if (!replay) return null;
+    const vm = buildSim2dReplayViewModel({
+      kind: meta.mode === '1' ? 'one' : 'group',
+      summary: raw.summary,
+      replay,
+      aRows: meta.aRows,
+      bRows: meta.bRows,
+      aCivZh: civByEn(meta.A.civ)?.zh ?? meta.A.civ,
+      bCivZh: civByEn(meta.B.civ)?.zh ?? meta.B.civ,
+    });
+    const kiteSummary = buildSim2dKiteSummary(raw.summary, meta.aRows, meta.bRows, replay);
+    const stickySummary =
+      meta.mode === '1' ? summarizeSim2dOneVOne(meta.A, meta.B, raw.summary) : summarizeSim2dGroup(meta.A, meta.B, raw.summary);
+    return {
+      meta,
+      outcome: {
+        engineKind: 'sim2d',
+        configSig: activeSnap.sig,
+        seed: meta.seed,
+        isCustomSeed: meta.isCustomSeed,
+        sim2d: { summary: raw.summary, replay, viewModel: vm, kiteSummary, opening: vm.opening },
+        stickySummary,
+      },
+    };
+  }, [activeSnap, runState.eligibilityFallback, runState.workerError]);
+
+  const fallbackBundle = useMemo<{ meta: SingleSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
+    if (!simSetup) return null;
+    if (!runState.eligibilityFallback && !runState.workerError) return null;
+    const { meta } = simSetup;
+    const notice = runState.eligibilityFallback
+      ? formatSim2dFallback(runState.eligibilityFallback, meta.na, meta.nb)
+      : formatSim2dWorkerErrorFallback(runState.workerError ?? '', meta.na, meta.nb);
+
+    if (meta.mode === '1') {
+      const oneFallback = oneVOneFight(meta.A.F, meta.B.F, meta.kite ? { kite: meta.kite } : {});
+      return {
+        meta,
+        outcome: {
+          engineKind: 'static-fallback',
+          configSig,
+          seed: meta.seed,
+          isCustomSeed: meta.isCustomSeed,
+          fallbackNotice: notice,
+          oneFallback,
+          stickySummary: summarizeOneVOne(meta.A, meta.B, oneFallback),
+        },
+      };
+    }
+
+    const groupFallback = groupFight(meta.A.F, meta.na, meta.B.F, meta.nb, { recordReplay: false, ...(meta.kite ? { kite: meta.kite } : {}) });
+    const engineKind = notice.kind === 'over-unit-cap' ? 'analytic-fallback' : 'static-fallback';
+    return {
+      meta,
+      outcome: {
+        engineKind,
+        configSig,
+        seed: meta.seed,
+        isCustomSeed: meta.isCustomSeed,
+        fallbackNotice: notice,
+        groupFallback,
+        stickySummary: summarizeGroup(meta.A, meta.B, groupFallback, { na: meta.na, nb: meta.nb }),
+      },
+    };
+  }, [simSetup, runState.eligibilityFallback, runState.workerError, configSig]);
+
+  const resolvedBundle = fallbackBundle ?? sim2dBundle;
+  const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
+  const handleRetrySeed = () => onChangeSeed(nextRandomSeed(seed));
+
   return (
     <>
       <DuelStickyResult summary={stickySummary} targetEl={resEl} headingRef={resHeadingRef} />
       {children}
       {hasInputErrors ? (
         <DuelInputInvalidCard errors={inputErrors} />
-      ) : isUnavail(A) || isUnavail(B) ? (
+      ) : !bothAvail ? (
         <div id="duel-pending" className="posbox duel-pending">
           <p data-t="pk-pending">
             <Icon name="info" className="ic" />
             先在上面选好能造的单位或文明，再出对战结果。
           </p>
         </div>
-      ) : mode === '1' ? (
+      ) : budgetErrorParts ? (
+        <div id="duel-res" className="posbox" role="alert" ref={setResEl}>
+          <h2 ref={resHeadingRef} tabIndex={-1}>群战结果未生成</h2>
+          <p>{budgetErrorParts.map((p, i) => (p.num ? <span key={i} className="num nw">{p.text}</span> : p.text))}</p>
+          <span className="sr-only">{formatDuelBudgetErrorText(budgetErrorParts)}</span>
+        </div>
+      ) : !resolvedBundle ? (
+        <div className="posbox duel-sim2d-boot" data-t="duel-sim2d-boot" role="status">
+          {runState.showPendingOverlay ? '正在后台推演 2D 战场…' : '正在准备 2D 战场…'}
+        </div>
+      ) : resolvedBundle.meta.mode === '1' ? (
         <OneVOne
-          key={[fmtSide(A.spec), fmtSide(B.spec), kA, kB, A.relics, B.relics].join('|')}
-          A={A}
-          B={B}
-          kite={kite}
-          result={oneResult ?? undefined}
+          A={resolvedBundle.meta.A}
+          B={resolvedBundle.meta.B}
+          outcome={resolvedBundle.outcome}
+          showPendingOverlay={runState.showPendingOverlay}
+          onRetrySeed={handleRetrySeed}
+          onResetSeed={onResetSeed}
+          batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}
         />
       ) : (
         <Group
-          key={[mode, fmtSide(A.spec), fmtSide(B.spec), cntA ?? 'null', cntB ?? 'null', kA, kB, A.relics, B.relics].join('|')}
-          A={A}
-          B={B}
-          na={cntA ?? 0}
-          nb={cntB ?? 0}
-          bud={mode === 'r' ? bud : 0}
-          kite={kite}
-          result={groupResult ?? undefined}
-          errorParts={budgetErrorParts ?? undefined}
+          A={resolvedBundle.meta.A}
+          B={resolvedBundle.meta.B}
+          na={resolvedBundle.meta.na}
+          nb={resolvedBundle.meta.nb}
+          bud={resolvedBundle.meta.bud}
+          outcome={resolvedBundle.outcome}
+          showPendingOverlay={runState.showPendingOverlay}
+          onRetrySeed={handleRetrySeed}
+          onResetSeed={onResetSeed}
+          batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}
         />

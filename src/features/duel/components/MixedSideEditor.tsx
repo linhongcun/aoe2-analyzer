@@ -66,6 +66,7 @@ export function formatMixedTechEffectText(opt: MixedTechOption): ReactNode {
   if (opt.numeric && opt.trample) return '匹配行数值与近战践踏计入';
   if (opt.trample) return '匹配行近战践踏计入';
   if (opt.numeric) return '匹配行数值计入';
+  if (opt.ballistics) return '匹配行 2D 弹道预判计入';
   if (opt.partial) return '部分费用已解码，另含未解码效果（不影响混编战果；带入训练费用按估算折算）';
   if (opt.cost) return '仅费用记录，不影响混编战果';
   return '文本效果未计入战斗';
@@ -140,7 +141,7 @@ export function MixedSideEditor({
         : options
             .filter(
               (t) =>
-                (t.numeric || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
+                (t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
                 militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge,
             )
             .map((t) => String(t.t.id));

@@ -13,10 +13,14 @@ import {
   isMixedDuelLink,
   isPureMixedDuelEntry,
   mixedDataVersion,
+  mixedRawSeedDirty,
   mixedRawTeamDirty,
   type MixedDuelInput,
   type MixedSideInput,
 } from '../../src/domain/mixedDuelParams';
+import { DUEL_DEFAULT_SEED } from '../../src/domain/duelParams';
+import { formatMixedTechEffectText } from '../../src/features/duel/components/MixedSideEditor';
+import { buildExitSingleDuelParams } from '../../src/features/duel/logic/mixedDuel';
 import { mixedFight, type MixedFighter, type MixedFightResult } from '../../src/domain/mixedFight';
 import { resolveUnitOrForm } from '../../src/domain/unitForm';
 import { unitOptionLabel } from '../../src/domain/unitOptionLabel';
@@ -206,5 +210,43 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
     expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: ['67', '68', '75'], rows: [{ uid: '38', qty: '10' }] }, false)).toBe(false);
     expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: ['435'], rows: [{ uid: '38', qty: '10' }] }, false)).toBe(false);
     expect(buildEnterMixedParams(a, b, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false }).get('m')).toBe('mix');
+
+    // issue 2016: mixed seed whitelist, swap preservation, cross-mode preservation & regular Ballistics preset/text
+    const seededMix: MixedDuelInput = { ...sampleMix(), seed: 77889 };
+    const seededQ = encodeMixedDuel(seededMix);
+    expect(seededQ.get('seed')).toBe('77889');
+    expect(decodeMixedDuel(seededQ).input.seed).toBe(77889);
+    expect(decodeMixedDuel(seededQ).errors).toEqual([]);
+    expect(mixedRawSeedDirty(seededQ)).toBe(false);
+    expect(encodeMixedDuel({ ...sampleMix(), seed: DUEL_DEFAULT_SEED }).has('seed')).toBe(false);
+
+    const dirtySeedQ = encodeMixedDuel(sampleMix());
+    dirtySeedQ.set('seed', 'invalid');
+    expect(decodeMixedDuel(dirtySeedQ).errors).toEqual([]);
+    expect(mixedRawSeedDirty(dirtySeedQ)).toBe(true);
+
+    expect(swapMixedDuelInput(seededMix).seed).toBe(77889);
+    const swapSingleSeed = swapSingleDuelParams(
+      new URLSearchParams('a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=20&nb=10&seed=45678'),
+      a,
+      b,
+      decodeDuelParams(new URLSearchParams('m=n&na=20&nb=10')),
+    );
+    expect(swapSingleSeed.get('seed')).toBe('45678');
+    expect(buildEnterMixedParams(a, b, 'n', { na: 10, nb: 10, cntA: 10, cntB: 10 }, { a: false, b: false }, 45678).get('seed')).toBe('45678');
+    const exitWithSeed = buildExitSingleDuelParams(CORE, seededMix, null, 'n');
+    expect(exitWithSeed.get('seed')).toBe('77889');
+
+    // Regular Ballistics (t:93) included in mixed preset & formatted as 2D ballistics effect (P2-2)
+    const arbSideInput: MixedSideInput = { civ: 'Britons', age: '4', techs: [], rows: [{ uid: '492', qty: '10' }] };
+    const arbView = resolveMixedSide(ctx, CORE, arbSideInput, 'a');
+    const balOpt = arbView.techs.find((o) => o.t.id === 93)!;
+    expect(balOpt.ballistics).toBe(true);
+    expect(formatMixedTechEffectText(balOpt)).toBe('匹配行 2D 弹道预判计入');
+    const fullIds = arbView.techs
+      .filter((t) => t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial)
+      .map((t) => String(t.t.id));
+    expect(fullIds).toContain('93');
+    expect(resolveActiveMixedPreset({ ...arbSideInput, techs: fullIds }, arbView)).toBe('full');
   });
 });

@@ -1,9 +1,19 @@
-import { isPlainRecord } from '../shared/utils/queryCodec';
+import { isPlainRecord, STRICT_POS_INT_RE } from '../shared/utils/queryCodec';
 import { isLegacyMixedRule, MIXED_RULE } from './mixedFight';
+
+const MIXED_DEFAULT_SEED = 188329;
+const MIXED_SEED_MAX = 0x7fffffff;
 
 export interface MixedRowInput { uid: string; qty: string; }
 export interface MixedSideInput { civ: string; age: string; techs: string[]; rows: MixedRowInput[]; kite?: boolean; relics?: string; }
-export interface MixedDuelInput { rule: string; data: string; a: MixedSideInput; b: MixedSideInput; }
+export interface MixedDuelInput { rule: string; data: string; a: MixedSideInput; b: MixedSideInput; seed?: number; }
+
+function parseValidMixedSeed(raw: string | null): number | undefined {
+  if (raw === null || !STRICT_POS_INT_RE.test(raw)) return undefined;
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n) || n < 1 || n > MIXED_SEED_MAX || n === MIXED_DEFAULT_SEED) return undefined;
+  return n;
+}
 
 export const emptyMixedSide = (): MixedSideInput => ({ civ: '', age: '4', techs: [], rows: [] });
 export const emptyMixedDuel = (data: string): MixedDuelInput => ({ rule: MIXED_RULE, data, a: emptyMixedSide(), b: emptyMixedSide() });
@@ -25,10 +35,10 @@ export function decodeMixedDuel(params: URLSearchParams): {
   input: MixedDuelInput; errors: string[]; sharedErrors: string[]; sideErrors: Record<'a' | 'b', string[]>; legacy: boolean;
 } {
   const sharedErrors: string[] = [], sideErrors = { a: [] as string[], b: [] as string[] };
-  const known = new Set(['m', 'rule', 'data', 'ma', 'mb']);
+  const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed']);
   for (const key of new Set(params.keys())) {
     if (!known.has(key)) sharedErrors.push(`未知混编参数：${key}`);
-    if (params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
+    if (key !== 'seed' && params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
   }
   if (params.get('m') !== 'mix') sharedErrors.push('混编模式标识无效');
   const rule = params.get('rule') ?? '';
@@ -62,7 +72,8 @@ export function decodeMixedDuel(params: URLSearchParams): {
       ...(typeof obj.relics === 'string' && /^[1-4]$/.test(obj.relics) ? { relics: obj.relics } : {}),
     };
   };
-  const input = { rule, data, a: side('a'), b: side('b') };
+  const seed = params.getAll('seed').length === 1 ? parseValidMixedSeed(params.get('seed')) : undefined;
+  const input: MixedDuelInput = { rule, data, a: side('a'), b: side('b'), ...(seed !== undefined ? { seed } : {}) };
   const errors = [...sharedErrors, ...sideErrors.a, ...sideErrors.b];
   return { input, errors, sharedErrors, sideErrors, legacy: isLegacyMixedRule(rule) && !errors.length };
 }
@@ -89,14 +100,32 @@ export const mixedRawRelicsDirty = (params: URLSearchParams): boolean =>
 export const mixedRawTeamDirty = (params: URLSearchParams): boolean =>
   hasRawSideMatch(params, (o) => 'team' in o);
 
+export const mixedRawSeedDirty = (params: URLSearchParams): boolean => {
+  const all = params.getAll('seed');
+  if (!all.length) return false;
+  if (all.length > 1) return true;
+  return parseValidMixedSeed(all[0] ?? null) === undefined;
+};
+
 const serializeMixedSide = (side: MixedSideInput): MixedSideInput => ({
   civ: side.civ, age: side.age, techs: side.techs, rows: side.rows,
   ...(side.kite === true ? { kite: true } : {}),
   ...(typeof side.relics === 'string' && /^[1-4]$/.test(side.relics) ? { relics: side.relics } : {}),
 });
 
-export const encodeMixedDuel = (input: MixedDuelInput): URLSearchParams =>
-  new URLSearchParams({ m: 'mix', rule: input.rule, data: input.data, ma: JSON.stringify(serializeMixedSide(input.a)), mb: JSON.stringify(serializeMixedSide(input.b)) });
+export const encodeMixedDuel = (input: MixedDuelInput): URLSearchParams => {
+  const out = new URLSearchParams({
+    m: 'mix',
+    rule: input.rule,
+    data: input.data,
+    ma: JSON.stringify(serializeMixedSide(input.a)),
+    mb: JSON.stringify(serializeMixedSide(input.b)),
+  });
+  if (typeof input.seed === 'number' && Number.isSafeInteger(input.seed) && input.seed >= 1 && input.seed <= MIXED_SEED_MAX && input.seed !== MIXED_DEFAULT_SEED) {
+    out.set('seed', String(input.seed));
+  }
+  return out;
+};
 
 export function mixedDataVersion(sources: { patch?: { build: number }; sources?: Record<string, { commit: string; sha256?: string }> }): string {
   const pins = Object.entries(sources.sources ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([n, p]) => `${n}:${p.sha256 ?? p.commit}`);

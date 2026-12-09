@@ -1,21 +1,24 @@
-import type { ReplayMarker } from '../../../domain/battleReplay';
+/**
+ * issue 2016：2D 战场回放控件（1× / 2× / 5× 倍速、播放/暂停/重播、滑块拖拽与冻结关键事件节点跳转）。
+ */
 import { Icon } from '../../../shared/ui/Icon';
+import type { Sim2dReplayMarker } from '../logic/sim2dViewModel';
 import { radioKeyboard } from './radioKeyboard';
 
-const SPEEDS = [0.5, 1, 2, 4] as const;
+const SPEEDS = [1, 2, 5] as const;
 
 interface BattleReplayControlsProps {
-  duration: number;
-  time: number;
-  playing: boolean;
-  speed: number;
-  phaseLabel: string;
-  markers: readonly ReplayMarker[];
-  activeMarkerIndex: number;
-  onSeek: (t: number) => void;
-  onTogglePlay: () => void;
-  onReplay: () => void;
-  onSpeedChange: (speed: number) => void;
+  readonly duration: number;
+  readonly time: number;
+  readonly playing: boolean;
+  readonly speed: number;
+  readonly phaseLabel: string;
+  readonly markers: readonly Sim2dReplayMarker[];
+  readonly activeMarkerIndex: number;
+  readonly onSeek: (t: number) => void;
+  readonly onTogglePlay: () => void;
+  readonly onReplay: () => void;
+  readonly onSpeedChange: (speed: number) => void;
 }
 
 export function BattleReplayControls({
@@ -79,11 +82,11 @@ export function BattleReplayControls({
         <div className="br-actions ds-row-wrap">
           <button type="button" className="br-btn br-btn-pri ds-surface ds-row-sm" disabled={disabled} onClick={onTogglePlay}>
             <Icon name={playing ? 'pause' : 'play'} />
-            {playing ? '暂停' : '播放'}
+            <span>{playing ? '暂停' : '播放'}</span>
           </button>
           <button type="button" className="br-btn ds-surface ds-row-sm" disabled={disabled} onClick={onReplay}>
             <Icon name="rotate-ccw" />
-            重播
+            <span>重播</span>
           </button>
         </div>
 

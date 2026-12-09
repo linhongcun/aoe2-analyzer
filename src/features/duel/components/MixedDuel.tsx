@@ -1,13 +1,20 @@
+/**
+ * issue 2016：混编对战主页面。
+ * 接入 2D Web Worker 引擎 + 配套快照承接（P1-1）、update(next, { preserveSeed? }) 三路区分（P1-2）、冷载占位不挂 mixed-result（P2-1）。
+ */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { civByEn } from '../../../data';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { formatMixedUnitReplacedNote, isDuelExcludedUnit, sanitizeMixedDuelUnits } from '../../../domain/duelBudget';
+import { DUEL_DEFAULT_SEED } from '../../../domain/duelParams';
 import type { Mode } from '../../../domain/duelState';
 import {
   decodeMixedDuel, emptyMixedDuel, emptyMixedDuelDecode, encodeMixedDuel, isPureMixedDuelEntry,
-  mixedDataVersion, mixedRawRelicsDirty, mixedRawTeamDirty, type MixedDuelInput,
+  mixedDataVersion, mixedRawRelicsDirty, mixedRawSeedDirty, mixedRawTeamDirty, type MixedDuelInput,
 } from '../../../domain/mixedDuelParams';
 import { mixedFight, MIXED_RULE, MIXED_RULE_LABEL, type MixedFightResult } from '../../../domain/mixedFight';
+import type { Sim2dInput, Sim2dRowInput } from '../../../domain/sim2d/types';
 import { makeSimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
@@ -16,11 +23,17 @@ import { Icon } from '../../../shared/ui/Icon';
 import { ListHead } from '../../../shared/ui/layout';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
+import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
 import { buildDefaultMixedDuelParams, mixedSideCanKite } from '../logic/duelKiteView';
-import { MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeMixed } from '../logic/duelSummary';
+import { MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeMixed, summarizeSim2dMixed } from '../logic/duelSummary';
 import { swapMixedDuelInput } from '../logic/duelSwap';
-import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, stripIneligibleMixedRelics } from '../logic/mixedDuel';
+import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView } from '../logic/mixedDuel';
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
+import {
+  buildSim2dKiteSummary, buildSim2dRowInput, formatSim2dFallback,
+  formatSim2dWorkerErrorFallback, nextRandomSeed, type DuelResolvedOutcome,
+} from '../logic/sim2dAdapter';
+import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelStickyResult } from './DuelStickyResult';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
@@ -33,9 +46,20 @@ const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
 const EMPTY_MIXED_DECODE = emptyMixedDuelDecode(DATA_VERSION);
 type ExitMode = Exclude<Mode, 't'>;
 
-function runMixedFight(a: Parameters<typeof mixedFight>[0], b: Parameters<typeof mixedFight>[1], kite?: KiteOptions): MixedFightResult {
+interface MixedSimMeta {
+  readonly input: MixedDuelInput;
+  readonly aView: MixedSideView;
+  readonly bView: MixedSideView;
+  readonly kite?: KiteOptions;
+  readonly seed: number;
+  readonly isCustomSeed: boolean;
+  readonly aRows: readonly Sim2dRowInput[];
+  readonly bRows: readonly Sim2dRowInput[];
+}
+
+function runMixedAnalyticFallback(a: Parameters<typeof mixedFight>[0], b: Parameters<typeof mixedFight>[1], kite?: KiteOptions): MixedFightResult {
   try {
-    return mixedFight(a, b, { recordReplay: true, ...(kite ? { kite } : {}) });
+    return mixedFight(a, b, { recordReplay: false, ...(kite ? { kite } : {}) });
   } catch {
     return { status: 'error', reason: '运算异常，未生成有效结果。请更换配置后重试。' };
   }
@@ -50,8 +74,14 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const { input: decodedInput, errors: protocolErrors, sharedErrors, sideErrors, legacy } = decoded;
   const rawRelicsDirty = useMemo(() => !pureEntry && mixedRawRelicsDirty(params), [params, pureEntry]);
   const rawTeamDirty = useMemo(() => !pureEntry && mixedRawTeamDirty(params), [params, pureEntry]);
-  const sanitized = useMemo(() => (pureEntry || protocolErrors.length ? { input: decodedInput, positions: [] as string[] } : sanitizeMixedDuelUnits(decodedInput)), [decodedInput, protocolErrors.length, pureEntry]);
+  const rawSeedDirty = useMemo(() => !pureEntry && mixedRawSeedDirty(params), [params, pureEntry]);
+  const sanitized = useMemo(
+    () => (pureEntry || protocolErrors.length ? { input: decodedInput, positions: [] as string[] } : sanitizeMixedDuelUnits(decodedInput)),
+    [decodedInput, protocolErrors.length, pureEntry],
+  );
   const input = sanitized.input;
+  const seed = input.seed ?? DUEL_DEFAULT_SEED;
+  const isCustomSeed = input.seed !== undefined && input.seed !== DUEL_DEFAULT_SEED;
   const linkStateReplaced = (location.state as { duelMixedUnitReplaced?: string[] } | null)?.duelMixedUnitReplaced;
   const replacedPositions = useMemo(() => (sanitized.positions.length ? sanitized.positions : (linkStateReplaced ?? [])), [sanitized.positions, linkStateReplaced]);
   const core = resources.core.data, trees = resources.trees.data;
@@ -64,12 +94,13 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     if ((rawRelicsDirty || Boolean(input.a.relics) || Boolean(input.b.relics)) && !core && !loadError) return;
     const nextA = core ? stripIneligibleMixedRelics(core, input.a) : input.a;
     const nextB = core ? stripIneligibleMixedRelics(core, input.b) : input.b;
-    if (!sanitized.positions.length && !rawRelicsDirty && nextA.relics === input.a.relics && nextB.relics === input.b.relics && !rawTeamDirty) return;
+    if (!sanitized.positions.length && !rawRelicsDirty && !rawSeedDirty && nextA.relics === input.a.relics && nextB.relics === input.b.relics && !rawTeamDirty) return;
     setParams(encodeMixedDuel({ ...input, a: nextA, b: nextB }), {
       replace: true,
       ...(replacedPositions.length ? { state: { duelMixedUnitReplaced: replacedPositions } } : {}),
     });
-  }, [sanitized, input, rawRelicsDirty, rawTeamDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, replacedPositions, pureEntry]);
+  }, [sanitized, input, rawRelicsDirty, rawTeamDirty, rawSeedDirty, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, replacedPositions, pureEntry]);
+
   useEffect(() => {
     if (!pureEntry || !core || !ctx || loadError) return;
     const nextParams = buildDefaultMixedDuelParams(ctx, core.unitById);
@@ -84,6 +115,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const fields = [...(view?.a?.errors ?? []), ...(view?.b?.errors ?? [])];
   const ready = !!core && !!ctx && !loadError && !pureEntry;
   const canCompute = ready && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !!view?.a?.army && !!view.b?.army;
+
   const training = useMemo(() => {
     if (!core || !trees || !view?.a || !view.b) return null;
     const from = (side: 'a' | 'b') => {
@@ -96,10 +128,11 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const unitEntries = useMemo(() => fullUnits.map((u) => ({ u })), [fullUnits]);
   const formatUnitLabel = useMemo(() => (core ? (unit: Unit) => unitOptionLabel({ core }, unit, fullUnits) : (unit: Unit) => unit.zh), [core, fullUnits]);
 
-  const [manualOutcome, setManualOutcome] = useState<{ signature: string; result: MixedFightResult } | null>(null);
+  const [computeSig, setComputeSig] = useState<string | null>(null);
   const [autoEligible, setAutoEligible] = useState(() => !loadError);
   const [hasRun, setHasRun] = useState(false);
   const [pendingUserEditRaw, setPendingUserEditRaw] = useState<string | null>(null);
+  const [pendingSeedRaw, setPendingSeedRaw] = useState<string | null>(null);
   const [pendingUpgradeRaw, setPendingUpgradeRaw] = useState<string | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   const [resultEl, setResultEl] = useState<HTMLElement | null>(null);
@@ -116,13 +149,15 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   if (scope.raw !== raw || scope.core !== core || scope.trees !== trees || scope.loadError !== loadError) {
     const rawChanged = scope.raw !== raw;
     const upgradeMatched = rawChanged && pendingUpgradeRaw !== null && pendingUpgradeRaw === raw;
+    const seedMatched = rawChanged && pendingSeedRaw !== null && pendingSeedRaw === raw;
     if (rawChanged && pendingUpgradeRaw !== null) setPendingUpgradeRaw(null);
+    if (rawChanged && pendingSeedRaw !== null) setPendingSeedRaw(null);
     setScope({ raw, core, trees, loadError });
-    if (manualOutcome?.signature !== raw) setManualOutcome(null);
+    if (!seedMatched && computeSig !== raw) setComputeSig(null);
     setExitMode(null); setShareFallback('');
     setNotice(upgradeMatched ? { kind: 'status', text: `已按「${MIXED_RULE_LABEL}」重新计算。` } : null);
     if (loadError) setAutoEligible(false);
-    else if (rawChanged) {
+    else if (rawChanged && !seedMatched) {
       setPendingUserEditRaw(null);
       if (pendingUserEditRaw !== raw) { setAutoEligible(true); setHasRun(false); }
     }
@@ -140,17 +175,101 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     const bOn = input.b.kite === true && Boolean(view?.b && mixedSideCanKite(view.b));
     return aOn || bOn ? { a: aOn, b: bOn } : undefined;
   }, [input.a.kite, input.b.kite, view]);
-  const manualResult = canCompute && manualOutcome?.signature === raw ? manualOutcome.result : null;
-  const autoResult = useMemo<MixedFightResult | null>(() => (autoEligible && canCompute && !manualResult && view?.a?.army && view.b?.army ? runMixedFight(view.a.army, view.b.army, kite) : null), [autoEligible, canCompute, manualResult, view, kite]);
-  const result = manualResult ?? autoResult;
-  const stale = !result && hasRun;
 
-  const update = (next: MixedDuelInput) => {
+  const shouldRun = canCompute && (autoEligible || computeSig === raw);
+  const stale = !shouldRun && hasRun;
+
+  const batchBaseSig = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }).toString(), [input]);
+
+  const simSetup = useMemo<{ meta: MixedSimMeta; input: Sim2dInput } | null>(() => {
+    if (!shouldRun || !view?.a?.army || !view.b?.army) return null;
+    const aRows = view.a.rows.map((r, i) => buildSim2dRowInput(r.resolved!, +input.a.rows[i]!.qty));
+    const bRows = view.b.rows.map((r, i) => buildSim2dRowInput(r.resolved!, +input.b.rows[i]!.qty));
+    return {
+      meta: { input, aView: view.a, bView: view.b, kite, seed, isCustomSeed, aRows, bRows },
+      input: {
+        a: aRows,
+        b: bRows,
+        options: { seed, recordReplay: true, ...(kite ? { kite } : {}) },
+      },
+    };
+  }, [shouldRun, view, input, kite, seed, isCustomSeed]);
+
+  const runState = useSim2dRun<MixedSimMeta>({
+    enabled: Boolean(simSetup),
+    configSig: raw,
+    modeKey: 'mix',
+    meta: simSetup?.meta ?? null,
+    simInput: simSetup?.input ?? null,
+  });
+
+  const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
+  const activeSnap = runState.fresh ?? runState.carryover;
+
+  const sim2dBundle = useMemo<{ meta: MixedSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
+    if (!shouldRun || !activeSnap || runState.eligibilityFallback || runState.workerError) return null;
+    const { meta, outcome: res } = activeSnap;
+    if (!res.replay) return null;
+    const vm = buildSim2dReplayViewModel({
+      kind: 'mixed', summary: res.summary, replay: res.replay, aRows: meta.aRows, bRows: meta.bRows,
+      aCivZh: civByEn(meta.input.a.civ)?.zh ?? meta.input.a.civ, bCivZh: civByEn(meta.input.b.civ)?.zh ?? meta.input.b.civ,
+    });
+    const kiteSummary = buildSim2dKiteSummary(res.summary, meta.aRows, meta.bRows, res.replay);
+    return {
+      meta,
+      outcome: {
+        engineKind: 'sim2d', configSig: activeSnap.sig, seed: meta.seed, isCustomSeed: meta.isCustomSeed,
+        sim2d: { summary: res.summary, replay: res.replay, viewModel: vm, kiteSummary, opening: vm.opening },
+        stickySummary: summarizeSim2dMixed(res.summary, meta.input),
+      },
+    };
+  }, [shouldRun, activeSnap, runState.eligibilityFallback, runState.workerError]);
+
+  const fallbackBundle = useMemo<{ meta: MixedSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
+    if (!simSetup) return null;
+    if (!runState.eligibilityFallback && !runState.workerError) return null;
+    const { meta } = simSetup;
+    const naTotal = meta.aRows.reduce((s, r) => s + r.count, 0);
+    const nbTotal = meta.bRows.reduce((s, r) => s + r.count, 0);
+    const noticeFb = runState.eligibilityFallback
+      ? formatSim2dFallback(runState.eligibilityFallback, naTotal, nbTotal)
+      : formatSim2dWorkerErrorFallback(runState.workerError ?? '', naTotal, nbTotal);
+    const mixedFallback = runMixedAnalyticFallback(meta.aView.army!, meta.bView.army!, meta.kite);
+    return {
+      meta,
+      outcome: {
+        engineKind: noticeFb.kind === 'over-unit-cap' ? 'analytic-fallback' : 'static-fallback',
+        configSig: raw,
+        seed: meta.seed,
+        isCustomSeed: meta.isCustomSeed,
+        fallbackNotice: noticeFb,
+        mixedFallback,
+        stickySummary: summarizeMixed(mixedFallback, meta.input),
+      },
+    };
+  }, [simSetup, runState.eligibilityFallback, runState.workerError, raw]);
+
+  const resolvedBundle = shouldRun ? (fallbackBundle ?? sim2dBundle) : null;
+  const fallbackError = resolvedBundle?.outcome.mixedFallback?.status === 'error' ? resolvedBundle.outcome.mixedFallback : null;
+  const hasVisibleResult = Boolean(resolvedBundle && !fallbackError);
+
+  // P1-2：update(next, { preserveSeed? }) 三路区分
+  const update = (next: MixedDuelInput, opts?: { preserveSeed?: boolean }) => {
     setNotice(null);
-    const nextParams = encodeMixedDuel(next), nextRaw = nextParams.toString();
+    const sanitizedNext: MixedDuelInput = opts?.preserveSeed ? next : { ...next, seed: undefined };
+    const nextParams = encodeMixedDuel(sanitizedNext), nextRaw = nextParams.toString();
     if (nextRaw === raw) return;
-    if (result) setHasRun(true);
-    setAutoEligible(false); setManualOutcome(null); setPendingUserEditRaw(nextRaw);
+    if (shouldRun) setHasRun(true);
+    setAutoEligible(false); setComputeSig(null); setPendingUserEditRaw(nextRaw);
+    setParams(nextParams, { replace: true });
+  };
+  const updateSeed = (nextSeed: number | undefined) => {
+    if (!canCompute) return;
+    const nextParams = encodeMixedDuel({ ...input, seed: nextSeed }), nextRaw = nextParams.toString();
+    if (nextRaw === raw) return;
+    setHasRun(true);
+    setPendingSeedRaw(nextRaw);
+    setComputeSig(nextRaw);
     setParams(nextParams, { replace: true });
   };
   const focusField = (id: string) => {
@@ -161,9 +280,9 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     el.focus(); el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   const compute = (scrollToResult = false) => {
-    if (!canCompute || !view?.a?.army || !view.b?.army) return;
+    if (!canCompute) return;
     setHasRun(true); setAutoEligible(false);
-    setManualOutcome({ signature: raw, result: runMixedFight(view.a.army, view.b.army, kite) });
+    setComputeSig(raw);
     pendingResultFocusRef.current = { signature: raw, scroll: scrollToResult };
     setFocusTick((t) => t + 1);
   };
@@ -172,10 +291,10 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     const nextParams = encodeMixedDuel({ ...input, rule: MIXED_RULE, data: DATA_VERSION }), signature = nextParams.toString();
     setNotice(null); setAutoEligible(false); setPendingUserEditRaw(signature);
     if (view?.a?.army && view.b?.army) {
-      setHasRun(true); setManualOutcome({ signature, result: runMixedFight(view.a.army, view.b.army, kite) });
+      setHasRun(true); setComputeSig(signature);
       setPendingUpgradeRaw(signature);
       pendingResultFocusRef.current = { signature, scroll: false }; setFocusTick((t) => t + 1);
-    } else { setPendingUpgradeRaw(null); setManualOutcome(null); upgradeFocus.current = signature; }
+    } else { setPendingUpgradeRaw(null); setComputeSig(null); upgradeFocus.current = signature; }
     setParams(nextParams, { replace: true });
   };
   const exit = (mode: ExitMode, viaKeyboard = false) => {
@@ -217,7 +336,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   };
   useLayoutEffect(() => {
     const pending = pendingResultFocusRef.current;
-    if (result && pending && pending.signature === raw) {
+    if (hasVisibleResult && pending && pending.signature === raw) {
       pendingResultFocusRef.current = null;
       if (pending.scroll && resultNodeRef.current) {
         const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -226,15 +345,18 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       } else resultHeading.current?.focus();
     } else if (pending && pending.signature !== raw) pendingResultFocusRef.current = null;
     if (upgradeFocus.current === raw) { upgradeFocus.current = null; configError.current?.focus(); }
-  }, [raw, result, focusTick]);
+  }, [raw, hasVisibleResult, focusTick]);
 
   const stickyState = useMemo(() => {
-    if (!canCompute || result?.status === 'error') return null;
-    if (result) { const summary = summarizeMixed(result, input); return summary ? { summary, tone: 'result' as const, targetEl: resultEl, ariaLabel: '当前混编对战结果摘要' } : null; }
+    if (!canCompute || fallbackError) return null;
+    if (resolvedBundle?.outcome.stickySummary) {
+      return { summary: resolvedBundle.outcome.stickySummary, tone: 'result' as const, targetEl: resultEl, ariaLabel: '当前混编对战结果摘要' };
+    }
+    if (shouldRun) return null;
     return stale
       ? { summary: MIXED_STALE_SUMMARY, tone: 'stale' as const, targetEl: calcEl, ariaLabel: '混编配置已变化提醒' }
       : { summary: MIXED_READY_SUMMARY, tone: 'ready' as const, targetEl: calcEl, ariaLabel: '混编配置已就绪提示' };
-  }, [canCompute, result, input, stale, resultEl, calcEl]);
+  }, [canCompute, fallbackError, resolvedBundle, shouldRun, stale, resultEl, calcEl]);
 
   const renderSide = (side: 'a' | 'b') => (
     <MixedSideEditor
@@ -246,7 +368,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
 
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">
-      <ListHead level={1} kicker="COMBAT DUEL" title="混编对战" desc="按行序配置两支军队，比较占位和射程先手对战损的影响。" />
+      <ListHead level={1} kicker="COMBAT DUEL" title="混编对战" desc="按行序配置两支军队（每侧最多 3 行），运行 2D 逐单位战场仿真与战损回放。" />
       {replacedPositions.length > 0 && <p className="note" role="status" data-t="duel-unit-replaced">{formatMixedUnitReplacedNote(replacedPositions)}</p>}
       <DuelModeBar active="mix" onSelect={(nextMode, trigger, viaKeyboard) => { if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard); }} />
       <MixedRules />
@@ -264,7 +386,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
           <legend className="sr-only">双方混编配置</legend>
           <div className="mix-sides">
             {renderSide('a')}
-            <button type="button" className="mix-swap" aria-label="互换 A、B 双方" onClick={() => update(swapMixedDuelInput(input))}>
+            <button type="button" className="mix-swap" aria-label="互换 A、B 双方" onClick={() => update(swapMixedDuelInput(input), { preserveSeed: true })}>
               <Icon name="arrow-left-right" />
               <span className="mix-swap-short" aria-hidden="true">互换</span>
               <span className="mix-swap-long" aria-hidden="true">互换 A / B 双方</span>
@@ -283,11 +405,30 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
         <label className="mix-share-fallback">完整混编配置链接（可选择复制）<textarea readOnly rows={4} value={shareFallback} onFocus={(e) => e.currentTarget.select()} /></label>
       )}
       <div className="mix-result-anchor" aria-live="polite" aria-atomic="true">
-        {!result && <p className="mix-info" role="status">{legacy ? '按新规则计算后，结果会显示在这里。' : stale ? '配置已变化，请重新计算。' : '尚未计算；修改配置后旧结果立即失效，请重新计算。'}</p>}
-        {result?.status === 'error' && <div role="alert" className="mix-error"><h2 ref={resultHeading} tabIndex={-1}>结果未生成</h2><p>{result.reason}</p></div>}
+        {!shouldRun && <p className="mix-info" role="status">{legacy ? '按新规则计算后，结果会显示在这里。' : stale ? '配置已变化，请重新计算。' : '尚未计算；修改配置后旧结果立即失效，请重新计算。'}</p>}
+        {shouldRun && !resolvedBundle && (
+          <div className="posbox duel-sim2d-boot" data-t="duel-sim2d-boot" role="status">
+            {runState.showPendingOverlay ? '正在后台推演 2D 战场…' : '正在准备 2D 战场…'}
+          </div>
+        )}
+        {fallbackError && <div role="alert" className="mix-error"><h2 ref={resultHeading} tabIndex={-1}>结果未生成</h2><p>{fallbackError.reason}</p></div>}
       </div>
-      {result && result.status !== 'error' && view?.a && view.b && (
-        <MixedResult result={result} input={input} a={view.a} b={view.b} formatUnitLabel={formatUnitLabel} resultElRef={bindResultEl} headingRef={resultHeading} onEdit={() => focusField('mix-a-civ')} onShare={share} />
+      {resolvedBundle && !fallbackError && (
+        <MixedResult
+          outcome={resolvedBundle.outcome}
+          input={resolvedBundle.meta.input}
+          a={resolvedBundle.meta.aView}
+          b={resolvedBundle.meta.bView}
+          showPendingOverlay={runState.showPendingOverlay}
+          onRetrySeed={() => updateSeed(nextRandomSeed(seed))}
+          onResetSeed={() => updateSeed(undefined)}
+          batch={batch}
+          formatUnitLabel={formatUnitLabel}
+          resultElRef={bindResultEl}
+          headingRef={resultHeading}
+          onEdit={() => focusField('mix-a-civ')}
+          onShare={share}
+        />
       )}
       <p className="note mix-footer">固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> · {MIXED_RULE_LABEL} · 拐点、盈亏平衡可在单兵种模式查看。</p>
       {core && view?.a && view.b && <CivArtCredit civs={[input.a.civ, input.b.civ]} />}

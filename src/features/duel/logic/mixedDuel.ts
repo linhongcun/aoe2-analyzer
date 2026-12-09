@@ -1,7 +1,9 @@
 import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
+import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
 import { isKiteEligible } from '../../../domain/contactKite';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
+import { DUEL_DEFAULT_SEED, DUEL_SEED_MAX } from '../../../domain/duelParams';
 import { fmtSide, type Mode } from '../../../domain/duelState';
 import { unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
@@ -27,6 +29,7 @@ export interface MixedFieldError {
 export interface MixedTechOption {
   t: Tech;
   numeric: boolean;
+  ballistics?: boolean;
   trample?: boolean;
   rangedSplash?: boolean;
   passThrough?: boolean;
@@ -163,10 +166,12 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
           const trample = isModeledMeleeTrampleTech(u, t);
           const rangedSplash = isModeledRangedSplashTech(u, t);
           const passThrough = isModeledPassThroughTech(u, t, input.civ);
+          const ballistics = t.id === BALLISTICS_TECH_ID && !chargeOnly && ballisticsScope(u.id) === 'normal';
           const rawUnmodeled = unmodeledIds.has(t.id);
           return {
             t,
             numeric: !!ef,
+            ballistics,
             trample,
             rangedSplash,
             passThrough,
@@ -180,6 +185,7 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
       ...costs.map(({ tech, supported, partial }) => ({
         t: tech,
         numeric: false,
+        ballistics: false,
         trample: false,
         rangedSplash: false,
         passThrough: false,
@@ -199,6 +205,7 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
           if (!current.chargeOnlyRows.includes(i)) current.chargeOnlyRows.push(i);
         }
         current.numeric ||= item.numeric;
+        if (item.ballistics) current.ballistics = true;
         if (item.trample) current.trample = true;
         if (item.rangedSplash) {
           current.rangedSplash = true;
@@ -219,6 +226,7 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
         if (item.partial) current.partial = true;
       } else {
         const next: MixedTechOption = { t: item.t, numeric: item.numeric, cost: item.cost, rows: [i] };
+        if (item.ballistics) next.ballistics = true;
         if (item.trample) next.trample = true;
         if (item.rangedSplash) {
           next.rangedSplash = true;
@@ -290,7 +298,7 @@ export function resolveActiveMixedPreset(input: MixedSideInput, view: MixedSideV
     view.techs
       .filter(
         (t) =>
-          (t.numeric || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
+          (t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
           militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge,
       )
       .map((t) => String(t.t.id)),
@@ -353,5 +361,8 @@ export function buildExitSingleDuelParams(
   const rb = parseRelicCount(input.b.relics);
   if (ra > 0 && firstUnitA && unitRelicBonus(input.a.civ, firstUnitA)) next.set('ra', String(ra));
   if (rb > 0 && firstUnitB && unitRelicBonus(input.b.civ, firstUnitB)) next.set('rb', String(rb));
+  if (typeof input.seed === 'number' && Number.isSafeInteger(input.seed) && input.seed >= 1 && input.seed <= DUEL_SEED_MAX && input.seed !== DUEL_DEFAULT_SEED) {
+    next.set('seed', String(input.seed));
+  }
   return next;
 }
