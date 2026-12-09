@@ -117,6 +117,8 @@ export interface Unit {
   totalProjectiles?: number;
   /** 固定 DAT 独立带攻击副弹丸标记（totalProjectiles 大于 1 且存在正攻击副弹丸时导出）。 */
   hasSecondaryProjectile?: boolean;
+  /** issue 2017：固定 DAT 独立副弹丸（Projectiles[1]）弹速与攻击类别表（排除溅射/穿透副弹丸）。 */
+  secondaryProjectile?: { speed: number; atks: [string, number][] };
   /** issue 1296：固定 DAT 充能多弹丸齐射标记（chargeType 为 6/7 且上限大于 1、基础非固有齐射时导出）。 */
   chargeMultiProjectiles?: boolean;
   /** 目录基础出手前摇（秒）。可缺失，零是有效读数。 */

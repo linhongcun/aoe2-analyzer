@@ -1,8 +1,15 @@
 /**
  * issue 2016：2D 战场 Canvas 纯渲染器主入口（热路径零对象分配、双主题纯令牌、预留 4px 血条间距）。
  */
-import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE } from '../../../domain/sim2d/types';
-import { drawCanvasHud, drawEffectsAndProjectiles, drawFacingMarker, drawUnitShape, type Sim2dCamera } from './sim2dCanvasLayers';
+import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE } from '../../../domain/sim2d/types';
+import {
+  drawCanvasHud,
+  drawEffectsAndProjectiles,
+  drawFacingMarker,
+  drawUnitShape,
+  type Sim2dCamera,
+} from './sim2dCanvasLayers';
+import { drawHussiteCoverSectors, drawUnitSpecialMarkers } from './sim2dCanvasSpecial';
 import { getSim2dUnitIcon } from './sim2dIconCache';
 import type { Sim2dPalette } from './sim2dPalette';
 import type { Sim2dReplayViewModel } from './sim2dViewModel';
@@ -128,7 +135,10 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     ctx.restore();
   }
 
-  // 2. 阵亡淡出层（0..2s 淡出，残留 0.12 幽灵环与叉号）
+  // 1.5 胡斯派战车后排 50% 掩护扇区（绘于单位底层，绝不遮挡图标）
+  drawHussiteCoverSectors(ctx, replay, frameBase, cam, palette);
+
+  // 2. 阵亡淡出层（0..2s 淡出，残留 0.12 幽灵环与叉号；严格跳过 Unborn）
   for (let i = 0; i < unitCount; i++) {
     const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
     if (unitFrames[off + 4] !== SIM2D_UNIT_STATE.Dead) continue;
@@ -162,7 +172,8 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
   let aliveCount = 0;
   for (let i = 0; i < unitCount; i++) {
     const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
-    if (unitFrames[off + 4] === SIM2D_UNIT_STATE.Dead) continue;
+    const st = unitFrames[off + 4];
+    if (st === SIM2D_UNIT_STATE.Dead || st === SIM2D_UNIT_STATE.Unborn) continue;
     sortedIndices[aliveCount] = i;
     sortedYs[aliveCount] = unitFrames[off + 1]!;
     aliveCount++;
@@ -237,6 +248,27 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     ctx.strokeStyle = palette.border;
     ctx.lineWidth = 0.8;
     ctx.strokeRect(bx, by, barW, barH);
+
+    if (replay.unitSpecialFrames) {
+      const spOff = (frameBase + i) * SIM2D_UNIT_SPECIAL_STRIDE;
+      drawUnitSpecialMarkers(
+        ctx,
+        u,
+        sx,
+        sy,
+        rPx,
+        bx,
+        by,
+        barW,
+        barH,
+        hpRatio,
+        replay.unitSpecialFrames[spOff] ?? 0,
+        replay.unitSpecialFrames[spOff + 1] ?? 0,
+        replay.unitSpecialFrames[spOff + 2] ?? 0,
+        replay.unitSpecialFrames[spOff + 3] ?? 0,
+        palette,
+      );
+    }
   }
 
   // 4. 特效与弹道层 + 5. HUD 层

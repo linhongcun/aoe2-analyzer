@@ -93,3 +93,56 @@
   font-weight: 600;
   line-height: 1.4;
 }
+
+/* issue 2017：2D 实算特色机制绿卡与降级可恢复机制副标 */
+.pk-modeled {
+  margin: var(--space-3) 0;
+  border-left: 4px solid var(--color-good);
+  color: var(--color-text);
+  min-width: 0;
+}
+.pk-mod-ic { color: var(--color-good); }
+.pk-mod-title-row {
+  align-items: center;
+  gap: var(--space-2);
+}
+.pk-mod-badge {
+  padding: 2px var(--space-2);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.pk-mod-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.pk-mod-pill .ic {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.pk-unm-pill-wrap {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pk-unm-rec-badge {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}

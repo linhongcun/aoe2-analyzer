@@ -72,14 +72,14 @@ describe('issue 2016: home bundle static isolation & tokens.css 14 canvas variab
     }
   });
 
-  it('verifies all 14 canvas palette tokens exist in both :root and dark theme of tokens.css', () => {
+  it('verifies all 16 canvas palette tokens exist in both :root and dark theme of tokens.css', () => {
     const css = readFileSync(resolvePath(ROOT, 'src/shared/styles/tokens.css'), 'utf8');
     const darkIdx = css.indexOf(":root[data-theme='dark']");
     expect(darkIdx).toBeGreaterThan(0);
     const lightBlock = css.slice(0, darkIdx);
     const darkBlock = css.slice(darkIdx);
     const vars = Object.values(SIM2D_PALETTE_TOKENS);
-    expect(vars).toHaveLength(14);
+    expect(vars).toHaveLength(16);
     for (const cssVar of vars) {
       expect(lightBlock, `light ${cssVar}`).toContain(`${cssVar}:`);
       expect(darkBlock, `dark ${cssVar}`).toContain(`${cssVar}:`);

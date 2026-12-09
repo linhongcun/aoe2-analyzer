@@ -40,6 +40,7 @@ export interface ScriptedUnmodeledData {
 }
 
 export interface ScriptedDetectedMechanism {
+  readonly scriptedId?: string;
   kind: ScriptedUnmodeledKind;
   pill: string;
   detail: string;
@@ -93,7 +94,7 @@ export function detectScriptedUnmodeled(input: {
     if (!entry.civs.includes(civ) || !entry.units.includes(unit.id)) continue;
     if (entry.requiresAllies && (!allies || allies.length === 0)) continue;
     if (entry.requiresRangedOpponent && (!opponents || !opponents.some((o) => o.rng > 1))) continue;
-    out.push({ kind: entry.kind, pill: entry.pill, detail: entry.detail });
+    out.push({ scriptedId: entry.id, kind: entry.kind, pill: entry.pill, detail: entry.detail });
   }
 
   for (const tech of selectedTechs) {

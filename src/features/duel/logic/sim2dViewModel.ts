@@ -3,13 +3,17 @@
  */
 import { costSum } from '../../../domain/duel';
 import {
+  SIM2D_SIDE_SPECIAL_STRIDE,
+  SIM2D_SPECIAL_MECH_ORDER,
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_STATE,
   type Sim2dReplay,
   type Sim2dRowInput,
   type Sim2dSide,
+  type Sim2dSpecialMechId,
   type Sim2dSummary,
 } from '../../../domain/sim2d/types';
+import { weightedCost } from '../../../domain/weightedCost';
 import type { IconName } from '../../../shared/ui/Icon';
 import { deriveSim2dOpeningSummary, type Sim2dOpeningSummary } from './sim2dAdapter';
 import { alignEventFrame, buildReplayMarkersAndBanners, buildRetreatCapLines, scanBlindZoneFrames } from './sim2dViewModelHelpers';
@@ -19,6 +23,7 @@ export type Sim2dReplayKind = 'one' | 'group' | 'mixed';
 
 export type Sim2dMarkerKind =
   | 'start' | 'opening-start' | 'first-fire' | 'melee-contact' | 'first-kill'
+  | 'first-dismount' | 'first-shield-break' | 'first-charge-hit'
   | 'min-range-enter' | 'row-cleared' | 'kite-start' | 'retreat-cap' | 'disengaged' | 'end';
 
 export interface Sim2dReplayMarker {
@@ -51,6 +56,7 @@ export interface Sim2dRowMeta {
   readonly initial: number;
   readonly maxHpTotal: number;
   readonly unitCostTotal: number;
+  readonly unitWeightedCost: number;
   readonly ranged: boolean;
   readonly rng: number;
   readonly minRange: number;
@@ -66,6 +72,12 @@ export interface Sim2dClearedBanner {
   readonly t: number;
 }
 
+export interface Sim2dSideSpecialPill {
+  readonly key: string;
+  readonly label: string;
+  readonly tone: 'good' | 'warn' | 'link' | 'neutral';
+}
+
 export interface Sim2dSideFrameMetrics {
   readonly alive: number;
   readonly initial: number;
@@ -73,10 +85,12 @@ export interface Sim2dSideFrameMetrics {
   readonly hp: number;
   readonly maxHp: number;
   readonly lostTotal: number;
+  readonly lostWeighted: number;
   readonly engaged: number;
   readonly moving: number;
   readonly blind: boolean;
   readonly blindMinRange: number | null;
+  readonly specialPills: readonly Sim2dSideSpecialPill[];
   readonly rows: readonly {
     readonly uid: number;
     readonly name: string;
@@ -132,6 +146,9 @@ export interface Sim2dReplayViewModel {
   readonly retreatCapLines: readonly Sim2dRetreatCapLine[];
   readonly nonLastRowClearedTimes: readonly number[];
   readonly clearedBannersAll: readonly Sim2dClearedBanner[];
+  readonly activeLegendMechs: readonly Sim2dSpecialMechId[];
+  readonly hasHussiteCoverA: boolean;
+  readonly hasHussiteCoverB: boolean;
 }
 
 const EPS = 1e-6;
@@ -179,6 +196,7 @@ export function buildSim2dReplayViewModel(params: {
       initial: r.count,
       maxHpTotal: summary[side].rows[i]?.maxHpTotal ?? r.count * r.fighter.hp,
       unitCostTotal: costSum(r.fighter.cost),
+      unitWeightedCost: weightedCost(r.fighter.cost),
       ranged: r.fighter.ranged,
       rng: r.fighter.rng,
       minRange: r.fighter.contact?.minRange ?? 0,
@@ -191,6 +209,22 @@ export function buildSim2dReplayViewModel(params: {
   const allRowsIn = [...aRows, ...bRows];
   const hasRangedOrAoe = allRowsIn.some((r) => r.fighter.ranged || Boolean(r.fighter.trample || r.fighter.rangedSplash || r.fighter.passThrough));
   const allMelee = allRowsIn.every((r) => !r.fighter.ranged);
+  const mechSet = new Set<Sim2dSpecialMechId>();
+  for (const r of allRowsIn) {
+    const sp = r.special;
+    if (!sp) continue;
+    if (sp.charge) mechSet.add('charge-attack');
+    if (sp.dismount) mechSet.add('dismount');
+    if (sp.regen) mechSet.add('regen');
+    if (sp.armorStrip) mechSet.add('armor-strip');
+    if (sp.killScaling) mechSet.add('kill-scaling');
+    if (sp.secondaryProjectile) mechSet.add('secondary-projectile');
+    if (sp.dodgeShield) mechSet.add('dodge-shield');
+    if (sp.hussiteCover) mechSet.add('hussite-cover');
+  }
+  const activeLegendMechs = SIM2D_SPECIAL_MECH_ORDER.filter((id) => mechSet.has(id));
+  const hasHussiteCoverA = aRows.some((r) => Boolean(r.special?.hussiteCover));
+  const hasHussiteCoverB = bRows.some((r) => Boolean(r.special?.hussiteCover));
 
   const blind = scanBlindZoneFrames(replay, aRows, bRows);
   const opening = deriveSim2dOpeningSummary(summary, aRows, bRows, { a: blind.blindEnterAtA, b: blind.blindEnterAtB });
@@ -218,6 +252,7 @@ export function buildSim2dReplayViewModel(params: {
     markers, deathTimes: blind.deathTimes, unitMinRanges: blind.unitMinRanges,
     blindUnitMask: blind.blindUnitMask, frameBlindSide: blind.frameBlindSide, frameBlindMinRange: blind.frameBlindMinRange,
     retreatCapLines, nonLastRowClearedTimes, clearedBannersAll,
+    activeLegendMechs, hasHussiteCoverA, hasHussiteCoverB,
   };
 }
 
@@ -238,7 +273,7 @@ export function deriveSim2dPhase(vm: Sim2dReplayViewModel, frameIndex: number): 
   const base = f * replay.unitCount;
   for (let i = 0; i < replay.unitCount; i++) {
     const state = replay.unitFrames[(base + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
-    if (state === SIM2D_UNIT_STATE.Dead) continue;
+    if (state === SIM2D_UNIT_STATE.Dead || state === SIM2D_UNIT_STATE.Unborn) continue;
     if (state === SIM2D_UNIT_STATE.Kiting) anyKiting = true;
     if (state === SIM2D_UNIT_STATE.Moving) anyMoving = true;
     if (state === SIM2D_UNIT_STATE.Windup || state === SIM2D_UNIT_STATE.Attacking) {
@@ -292,17 +327,48 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
     }
   }
 
+  const buildSidePills = (side: Sim2dSide): Sim2dSideSpecialPill[] => {
+    const sf = replay.sideSpecialFrames;
+    if (!sf) return [];
+    const sOff = (f * 2 + (side === 'a' ? 0 : 1)) * SIM2D_SIDE_SPECIAL_STRIDE;
+    const dismountAlive = Math.round(sf[sOff] ?? 0);
+    const maxStripRecv = Math.round(sf[sOff + 1] ?? 0);
+    const shieldBlocks = Math.round(sf[sOff + 2] ?? 0);
+    const hussiteAlive = Math.round(sf[sOff + 3] ?? 0);
+    const chargeHits = Math.round(sf[sOff + 4] ?? 0);
+    const regenHealed = Math.round(sf[sOff + 5] ?? 0);
+    const maxKillStacks = Math.round(sf[sOff + 6] ?? 0);
+    const pills: Sim2dSideSpecialPill[] = [];
+    if (dismountAlive > 0) pills.push({ key: 'dismount', label: `含下马续战 ${dismountAlive}`, tone: 'good' });
+    if (maxStripRecv > 0) pills.push({ key: 'armor-strip', label: `已遭剥甲（最高 -${maxStripRecv}）`, tone: 'warn' });
+    if (shieldBlocks > 0) pills.push({ key: 'dodge-shield', label: `护盾拦截 ${shieldBlocks} 箭`, tone: 'link' });
+    const hasCover = side === 'a' ? vm.hasHussiteCoverA : vm.hasHussiteCoverB;
+    if (hasCover) {
+      pills.push(
+        hussiteAlive > 0
+          ? { key: 'hussite-cover', label: '后排减伤 50% · 生效中', tone: 'link' }
+          : { key: 'hussite-cover', label: '战车阵亡 · 掩护失效', tone: 'neutral' },
+      );
+    }
+    if (chargeHits > 0) pills.push({ key: 'charge-attack', label: `蓄力重击已触发 ${chargeHits} 次`, tone: 'warn' });
+    if (regenHealed >= 1) pills.push({ key: 'regen', label: `累计回血 +${regenHealed}`, tone: 'good' });
+    if (maxKillStacks > 0) pills.push({ key: 'kill-scaling', label: `击杀成长最高 +${maxKillStacks} 攻`, tone: 'link' });
+    return pills;
+  };
+
   const buildSide = (side: Sim2dSide, metas: readonly Sim2dRowMeta[], offset: number): Sim2dSideFrameMetrics => {
-    let alive = 0, hp = 0, lostTotal = 0, engaged = 0, moving = 0;
+    let alive = 0, hp = 0, lostTotal = 0, lostWeighted = 0, engaged = 0, moving = 0;
     const rows = metas.map((rm, idx) => {
       const flat = offset + idx;
       const rAlive = replay.rowAlive[rowBase + flat] ?? 0;
       const rHp = replay.rowHp[rowBase + flat] ?? 0;
       const rEng = rowEngaged[flat] ?? 0;
       const rMov = rowMoving[flat] ?? 0;
+      const rDead = Math.max(0, rm.initial - rAlive);
       alive += rAlive;
       hp += rHp;
-      lostTotal += Math.max(0, rm.initial - rAlive) * rm.unitCostTotal;
+      lostTotal += rDead * rm.unitCostTotal;
+      lostWeighted += rDead * rm.unitWeightedCost;
       engaged += rEng;
       moving += rMov;
       return { uid: rm.uid, name: rm.name, initial: rm.initial, alive: rAlive, hp: rHp, maxHp: rm.maxHpTotal, engaged: rEng, moving: rMov, cleared: rAlive === 0, clearedAt: rm.clearedAt };
@@ -311,9 +377,12 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
     return {
       alive, initial, dead: Math.max(0, initial - alive), hp,
       maxHp: side === 'a' ? vm.aMaxHp : vm.bMaxHp,
-      lostTotal: Math.round(lostTotal * 1000) / 1000, engaged, moving,
+      lostTotal: Math.round(lostTotal * 1000) / 1000,
+      lostWeighted: Math.round(lostWeighted * 100) / 100,
+      engaged, moving,
       blind: side === 'a' ? aBlind : bBlind,
       blindMinRange: side === 'a' ? aBlindMr : bBlindMr,
+      specialPills: buildSidePills(side),
       rows,
     };
   };

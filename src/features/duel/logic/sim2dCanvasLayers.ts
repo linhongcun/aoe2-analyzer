@@ -138,7 +138,8 @@ function hasNearbyEnemy(replay: Sim2dReplay, frameBase: number, sideCode: number
     const u = units[i]!;
     if ((u.side === 'a' ? 0 : 1) === sideCode) continue;
     const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
-    if (unitFrames[off + 4] === SIM2D_UNIT_STATE.Dead) continue;
+    const st = unitFrames[off + 4];
+    if (st === SIM2D_UNIT_STATE.Dead || st === SIM2D_UNIT_STATE.Unborn) continue;
     if (Math.hypot(unitFrames[off]! - px, unitFrames[off + 1]! - py) <= 0.25 + u.outlineRadius) return true;
   }
   return false;
@@ -177,6 +178,47 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
       ctx.beginPath();
       ctx.arc(ex, ey, 5 + ageRatio * 9, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.ShieldBlock) {
+      ctx.strokeStyle = palette.shield;
+      ctx.globalAlpha = 0.85 * (1 - ageRatio);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(ex, ey, Math.max(7, radWorld * cam.scale * (0.75 + 0.35 * ageRatio)), angle - 0.9, angle + 0.9);
+      ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.Dismount) {
+      ctx.strokeStyle = palette.hpGood;
+      ctx.globalAlpha = 0.85 * (1 - ageRatio);
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(ex, ey, Math.max(8, radWorld * cam.scale * (0.6 + 0.7 * ageRatio)), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.ChargeBurst) {
+      ctx.strokeStyle = palette.hpWarn;
+      ctx.globalAlpha = 0.9 * (1 - ageRatio);
+      ctx.lineWidth = 2.4;
+      const r1 = Math.max(8, radWorld * cam.scale * (0.55 + 0.45 * ageRatio));
+      ctx.beginPath();
+      ctx.arc(ex, ey, r1, angle - 0.85, angle + 0.85);
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ex, ey, r1 + 4, angle - 0.65, angle + 0.65);
+      ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.ArmorStrip) {
+      ctx.strokeStyle = palette.hpWarn;
+      ctx.globalAlpha = 0.9 * (1 - ageRatio);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex, ey, Math.max(6, radWorld * cam.scale), -Math.PI * 0.65, -Math.PI * 0.05);
+      ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.HussiteMitigate) {
+      ctx.strokeStyle = palette.sideB;
+      ctx.globalAlpha = 0.85 * (1 - ageRatio);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex, ey, Math.max(7, radWorld * cam.scale * (0.7 + 0.35 * ageRatio)), angle - 0.85, angle + 0.85);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -199,7 +241,7 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
     const liftPx = arcLift * Math.sin(Math.PI * progress);
     const color = sideCode === 0 ? palette.sideA : palette.sideB;
     const vLen = Math.hypot(vx, vy) || 1;
-    const tailLen = kindCode === SIM2D_PROJ_KIND.Bolt || kindCode === SIM2D_PROJ_KIND.Bullet ? 11 : 8;
+    const tailLen = kindCode === SIM2D_PROJ_KIND.Secondary ? 5.5 : kindCode === SIM2D_PROJ_KIND.Bolt || kindCode === SIM2D_PROJ_KIND.Bullet ? 11 : 8;
 
     ctx.save();
     if (kindCode === SIM2D_PROJ_KIND.Stone) {
@@ -212,6 +254,20 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(sx, sy - liftPx, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kindCode === SIM2D_PROJ_KIND.Secondary) {
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.88;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([2.5, 2]);
+      ctx.beginPath();
+      ctx.moveTo(sx - (vx / vLen) * tailLen, sy - liftPx - (vy / vLen) * tailLen);
+      ctx.lineTo(sx, sy - liftPx);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(sx, sy - liftPx, 1.4, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.strokeStyle = color;

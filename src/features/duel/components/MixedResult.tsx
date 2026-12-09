@@ -251,7 +251,16 @@ export function MixedResult({
       )}
 
       <MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} />
-      <DuelUnmodeledNotes mixed group entries={unmodeledEntries} vgSides={vgSides} />
+      <DuelUnmodeledNotes
+        mixed
+        group
+        entries={unmodeledEntries}
+        vgSides={vgSides}
+        engineKind={outcome.engineKind}
+        activeSim2dMechs={sim?.activeSim2dMechs}
+        specialTelemetry={sim?.summary.specialTelemetry}
+        fallbackLimit={outcome.fallbackNotice?.limit}
+      />
 
       {sim ? (
         <>

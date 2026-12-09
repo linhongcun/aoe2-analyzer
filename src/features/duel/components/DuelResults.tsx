@@ -201,7 +201,7 @@ export function OneVOne({
           {s.status === 'win' && (s.winner === 'a' || s.winner === 'b') ? (
             <small className="note">
               {' '}· {hasOpening ? '含接近与先手用时' : '含接近用时'} <span className="num nw">{r1(s.duration)} 秒</span> · 剩余生命{' '}
-              <span className="num nw">{formatHp(winnerHp)} / {formatHp((s.winner === 'a' ? A : B).F.hp)}</span>
+              <span className="num nw">{formatHp(winnerHp)} / {formatHp(s[s.winner].total.maxHpTotal)}</span>
               {hasOpening && opening && (
                 <>
                   （{opening.side === s.winner ? '先手齐射' : '先手受击'} <span className="num nw">{opening.volleys} 轮</span>
@@ -223,7 +223,14 @@ export function OneVOne({
         </h2>
         <DuelMechNotes a={A} b={B} />
         {isDisengaged && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={sim.kiteSummary.disengagedAt ?? s.duration} />}
-        <DuelUnmodeledNotes usesContact entries={unmodeledEntries(A, B)} vgSides={vgSidesOf(A, B, vgSec[0], vgSec[1])} />
+        <DuelUnmodeledNotes
+          usesContact
+          entries={unmodeledEntries(A, B)}
+          vgSides={vgSidesOf(A, B, vgSec[0], vgSec[1])}
+          engineKind="sim2d"
+          activeSim2dMechs={sim.activeSim2dMechs}
+          specialTelemetry={s.specialTelemetry}
+        />
         {hasKite && (
           <section className="contact-summary kite-one-summary" data-t="duel-kite-summary" aria-label="拉扯与后撤摘要">
             <KiteSummaryCard kite={sim.kiteSummary} status={s.status} headingLevel={3} />
@@ -278,7 +285,13 @@ export function OneVOne({
           <p className="pk-callout-body ds-text2-sm">{foeUnit.zh}不会受{noUnit.zh}的普通攻击伤害。{unitIsNonAttackingCaster(noUnit) ? '招降与治疗未计入。' : ''}</p>
         </aside>
       )}
-      <DuelUnmodeledNotes usesContact={false} entries={unmodeledEntries(A, B)} vgSides={vgSidesOf(A, B, vgSec[0], vgSec[1])} />
+      <DuelUnmodeledNotes
+        usesContact={false}
+        entries={unmodeledEntries(A, B)}
+        vgSides={vgSidesOf(A, B, vgSec[0], vgSec[1])}
+        engineKind={outcome.engineKind}
+        fallbackLimit={outcome.fallbackNotice?.limit}
+      />
       {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} />}
       <ShareImage
         title={`${A.u.zh} 对 ${B.u.zh}：${wn}`}
@@ -302,6 +315,7 @@ export function Group({
   na,
   nb,
   bud,
+  budgetMode = 'r',
   outcome,
   showPendingOverlay,
   onRetrySeed,
@@ -315,6 +329,7 @@ export function Group({
   na: number;
   nb: number;
   bud: number;
+  budgetMode?: 'r' | 'w';
   outcome: DuelResolvedOutcome;
   showPendingOverlay?: boolean;
   onRetrySeed?: () => void;
@@ -367,13 +382,21 @@ export function Group({
         </h2>
         <DuelMechNotes a={A} b={B} group na={na} nb={nb} />
         {isDisengaged && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={sim.kiteSummary.disengagedAt ?? s.duration} />}
-        <DuelUnmodeledNotes group entries={unmodeledEntries(A, B)} vgSides={vgSidesOf(A, B, simVgSec![0], simVgSec![1])} />
+        <DuelUnmodeledNotes
+          group
+          entries={unmodeledEntries(A, B)}
+          vgSides={vgSidesOf(A, B, simVgSec![0], simVgSec![1])}
+          engineKind="sim2d"
+          activeSim2dMechs={sim.activeSim2dMechs}
+          specialTelemetry={s.specialTelemetry}
+        />
         <BattleReplay
           vm={sim.viewModel}
           activeSig={outcome.configSig}
           unitById={unitById}
           seed={outcome.seed}
           isCustomSeed={outcome.isCustomSeed}
+          budgetMode={budgetMode}
           showPendingOverlay={showPendingOverlay}
           onRetrySeed={onRetrySeed}
           onResetSeed={onResetSeed}
@@ -387,12 +410,12 @@ export function Group({
           b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough }}
         />
         <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`} stats={[['模拟用时', `${r1(s.duration)} 秒`], ['A 存活', s.a.total.alive], ['B 存活', s.b.total.alive]]} note={shareNote} />
-        <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} />
+        <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} />
         <CounterSummary a={A.F} b={B.F} />
         <table className="stat duel-tab">
           <tbody><tr><td>数量</td><td className="num nw">A {na}，剩 {s.a.total.alive}</td><td className="num nw">B {nb}，剩 {s.b.total.alive}</td></tr></tbody>
         </table>
-        <TradeRow A={A} B={B} na={na} nb={nb} aAlive={s.a.total.alive} bAlive={s.b.total.alive} />
+        <TradeRow A={A} B={B} na={na} nb={nb} aAlive={s.a.total.alive} bAlive={s.b.total.alive} budgetMode={budgetMode} />
         <GroupTimeline sim2d={sim2dTimeline} na={na} nb={nb} />
       </div>
     );
@@ -414,7 +437,13 @@ export function Group({
       </h2>
       <DuelMechNotes a={A} b={B} group na={na} nb={nb} />
       {isDisengaged && fbGroup.contact.kite && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={fbGroup.contact.kite.disengagedAt ?? fbGroup.duration} />}
-      <DuelUnmodeledNotes group entries={unmodeledEntries(A, B)} vgSides={vgSidesOf(A, B, fbGroup.contact.a[0]!.meleeUnitSeconds, fbGroup.contact.b[0]!.meleeUnitSeconds)} />
+      <DuelUnmodeledNotes
+        group
+        entries={unmodeledEntries(A, B)}
+        vgSides={vgSidesOf(A, B, fbGroup.contact.a[0]!.meleeUnitSeconds, fbGroup.contact.b[0]!.meleeUnitSeconds)}
+        engineKind={outcome.engineKind}
+        fallbackLimit={outcome.fallbackNotice?.limit}
+      />
       {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} />}
       <GroupContact
         value={fbGroup.contact}
@@ -424,12 +453,12 @@ export function Group({
         standingDeltaVolleys={standingDeltaVolleys}
       />
       <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`} stats={[['模拟用时', `${r1(fbGroup.duration)} 秒`], ['A 存活', fbGroup.aAlive], ['B 存活', fbGroup.bAlive]]} note={shareNote} />
-      <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} />
+      <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} />
       <CounterSummary a={A.F} b={B.F} />
       <table className="stat duel-tab">
         <tbody><tr><td>数量</td><td className="num nw">A {na}，剩 {fbGroup.aAlive}</td><td className="num nw">B {nb}，剩 {fbGroup.bAlive}</td></tr></tbody>
       </table>
-      <TradeRow A={A} B={B} na={na} nb={nb} aAlive={fbGroup.aAlive} bAlive={fbGroup.bAlive} />
+      <TradeRow A={A} B={B} na={na} nb={nb} aAlive={fbGroup.aAlive} bAlive={fbGroup.bAlive} budgetMode={budgetMode} />
       <GroupTimeline result={fbGroup} na={na} nb={nb} />
     </div>
   );

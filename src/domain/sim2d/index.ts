@@ -16,9 +16,12 @@ export {
   SIM2D_PHYSICS,
   SIM2D_PROJ_KIND,
   SIM2D_PROJ_STRIDE,
+  SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_SNAPSHOT_FPS,
+  SIM2D_SPECIAL_MECH_ORDER,
   SIM2D_TICK_DT,
   SIM2D_UNIT_FRAME_STRIDE,
+  SIM2D_UNIT_SPECIAL_STRIDE,
   SIM2D_UNIT_STATE,
   type Sim2dBatchInput,
   type Sim2dBatchOutcome,
@@ -48,13 +51,23 @@ export {
   type Sim2dPreAttackPatch,
   type Sim2dProjectileKindCode,
   type Sim2dReplay,
+  type Sim2dRowChargeConfig,
+  type Sim2dRowDismountConfig,
+  type Sim2dRowDodgeShieldConfig,
   type Sim2dRowInput,
+  type Sim2dRowKillScalingConfig,
+  type Sim2dRowRegenConfig,
+  type Sim2dRowSecondaryProjConfig,
+  type Sim2dRowSpecialConfig,
   type Sim2dRowSummary,
   type Sim2dRuntimeOptions,
   type Sim2dRuntimeProjectile,
   type Sim2dRuntimeUnit,
   type Sim2dSide,
+  type Sim2dSideSpecialTelemetry,
   type Sim2dSideSummary,
+  type Sim2dSpecialMechId,
+  type Sim2dSpecialTelemetry,
   type Sim2dStatus,
   type Sim2dSummary,
   type Sim2dUnitMeta,
@@ -68,4 +81,5 @@ export {
 
 export { checkSim2dEligibility } from './eligibility';
 export { runSim2d, runSim2dBatch } from './engine';
+export { NON_MILITARY_UIDS, resolveSpecialMechHooks } from './specialMechs';
 export { createSim2dClient } from './workerClient';

@@ -37,11 +37,15 @@ function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjec
     if (!k.alive) continue;
     if (Math.hypot(k.x - p.landX, k.y - p.landY) - k.outlineRadius > splash.radius + 1e-6) continue;
     if (k.side !== p.attackerSide) {
+      const ic = runInterceptHooks(ctx, p, k);
+      if (ic.blocked) continue;
       hitAnyEnemy = true;
       const isPrimary = k.id === p.primaryTargetId;
       const base = computeSingleHitDamage(p.attackerFighter, k, attacker);
       const raw = isPrimary ? base : splash.damage < 0 ? Math.abs(splash.damage) : base * splash.damage;
-      const dmg = raw * p.damageMultiplier;
+      const rawTotal = raw * p.damageMultiplier;
+      const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawTotal * ic.mult)) : rawTotal;
+      const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawTotal - dmg) : 0;
       if (dmg > 0) {
         ctx.pending.push({
           attackerId: p.attackerId,
@@ -53,6 +57,8 @@ function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjec
           isSplash: !isPrimary,
           isPassThrough: false,
           isMelee: false,
+          ...(p.isSecondary ? { isSecondary: true } : {}),
+          ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
         });
       }
     } else if (ctx.friendlyFireOnAllies && (p.attackerBlastLevel === 1 || p.attackerBlastLevel === 2) && k.id !== p.attackerId) {
@@ -100,8 +106,11 @@ function sweepEnemiesOnSegment(
   return hits;
 }
 
-function projectileBaseDamage(p: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | undefined): number {
+export function projectileBaseDamage(p: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | undefined): number {
   if (p.flatDamageOverride !== undefined) return p.flatDamageOverride;
+  if (p.attackOverride) {
+    return computeSingleHitDamage({ ...p.attackerFighter, attack: p.attackOverride }, target, undefined) + (p.flatBonusDamage ?? 0);
+  }
   return computeSingleHitDamage(p.attackerFighter, target, attacker) + (p.flatBonusDamage ?? 0);
 }
 
@@ -146,7 +155,9 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         p.hitUnitIds.add(k.id);
         const isFirst = p.hitCount === 0;
         p.hitCount++;
-        const dmg = projectileBaseDamage(p, k, attacker) * (isFirst ? 1 : ratio) * p.damageMultiplier * ic.mult;
+        const rawDmg = projectileBaseDamage(p, k, attacker) * (isFirst ? 1 : ratio) * p.damageMultiplier;
+        const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
+        const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
         if (isFirst && rs) rs.shotsHit++;
         if (dmg > 0) {
           ctx.pending.push({
@@ -159,6 +170,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             isSplash: false,
             isPassThrough: !isFirst,
             isMelee: false,
+            ...(p.isSecondary ? { isSecondary: true } : {}),
+            ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
           });
         }
       }
@@ -192,7 +205,9 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
           const ic = runInterceptHooks(ctx, p, primary);
           p.active = false;
           if (!ic.blocked) {
-            const dmg = Math.max(1, projectileBaseDamage(p, primary, attacker) * p.damageMultiplier * ic.mult);
+            const rawDmg = Math.max(1, projectileBaseDamage(p, primary, attacker) * p.damageMultiplier);
+            const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
+            const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
             if (rs) rs.shotsHit++;
             ctx.pending.push({
               attackerId: p.attackerId,
@@ -204,6 +219,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
               isSplash: false,
               isPassThrough: false,
               isMelee: false,
+              ...(p.isSecondary ? { isSecondary: true } : {}),
+              ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
             });
           }
           continue;
@@ -218,7 +235,10 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
           const k = strayHits[0]!.unit;
           const ic = runInterceptHooks(ctx, p, k);
           if (!ic.blocked) {
-            const dmg = Math.max(1, projectileBaseDamage(p, k, attacker) * 0.5 * p.damageMultiplier * ic.mult);
+            const strayFactor = p.fullStrayDamage ? 1 : 0.5;
+            const rawDmg = Math.max(1, projectileBaseDamage(p, k, attacker) * strayFactor * p.damageMultiplier);
+            const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
+            const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
             if (rs) {
               rs.shotsHit++;
               rs.strayHits++;
@@ -233,6 +253,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
               isSplash: false,
               isPassThrough: false,
               isMelee: false,
+              ...(p.isSecondary ? { isSecondary: true } : {}),
+              ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
             });
           }
         }
@@ -246,7 +268,10 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         const ic = runInterceptHooks(ctx, p, k);
         p.active = false;
         if (!ic.blocked) {
-          const dmg = Math.max(1, projectileBaseDamage(p, k, attacker) * 0.5 * p.damageMultiplier * ic.mult);
+          const strayFactor = p.fullStrayDamage ? 1 : 0.5;
+          const rawDmg = Math.max(1, projectileBaseDamage(p, k, attacker) * strayFactor * p.damageMultiplier);
+          const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
+          const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
           if (rs) {
             rs.shotsHit++;
             rs.strayHits++;
@@ -261,6 +286,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             isSplash: false,
             isPassThrough: false,
             isMelee: false,
+            ...(p.isSecondary ? { isSecondary: true } : {}),
+            ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
           });
         }
         continue;

@@ -10,15 +10,19 @@ import { applyBonusDamageResistanceEco, DAT, type DatEco } from '../../src/domai
 import { fighterFrom, groupFight, oneVOneFight } from '../../src/domain/duel';
 import {
   applicableUnmodeledTechIds,
+  collectDuelUnmodeled,
   detectUnitUnmodeled,
   effectiveCombatAbility,
   hasPositiveDamageReflection,
   hasPositiveEcoAttr,
   isSingleShotChargeProjectileEco,
   normalizeCombatAbility,
+  partitionDuelSpecialMechanisms,
   resolveTechChargeGrant,
   type UnmodeledKind,
 } from '../../src/domain/duelUnmodeled';
+import { SIM2D_SPECIAL_MECH_ORDER } from '../../src/domain/sim2d/types';
+import { projectSubformUnit } from '../../src/domain/unitForm';
 import { SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
 import { baseStats, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
 import type { Unit } from '../../src/domain/types';
@@ -198,5 +202,66 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       expect(evaluateArmyCost(prodCtx, cfg, ARMY_RESEARCH)).toMatchObject({ blocked: [], partial: false, total: expTotal });
     }
     expect(evaluateArmyCost(prodCtx, { ...emptyArmyCost('Khitans', '4'), rows: [{ unit: 1372, qty: '10' }], targets: ['t:1006'] }, ARMY_RESEARCH).ledger.find((l) => l.id === 1006)?.status).toBe('invalid');
+  });
+
+  it('issue 2017 partitionDuelSpecialMechanisms: 2D 实算分流、降级恢复与范围外机制守卫（零误伤跨页）', () => {
+    const allActive = new Set(SIM2D_SPECIAL_MECH_ORDER);
+    const runPart = (
+      entries: Parameters<typeof collectDuelUnmodeled>[0],
+      engineMode: 'sim2d' | 'analytic' | 'static',
+    ) => partitionDuelSpecialMechanisms(collectDuelUnmodeled(entries), { engineMode, activeSim2dMechs: allActive });
+
+    // 1. 7 类代表项在 sim2d 下全部移入 modeled，降级 analytic 下全部恢复 unmodeled 且 hasRecoverable=true
+    const cases: [number, string, number[], string][] = [
+      [1655, 'Burgundians', [], 'charge-attack'],
+      [38, 'Romans', [884], 'charge-attack'],
+      [1225, 'Bulgarians', [], 'dismount'],
+      [692, 'Vikings', [], 'regen'],
+      [1372, 'Khitans', [1007], 'regen'],
+      [1701, 'Poles', [], 'armor-strip'],
+      [725, 'Aztecs', [], 'kill-scaling'],
+      [1949, 'Wei', [], 'kill-scaling'],
+      [73, 'Chinese', [], 'secondary-projectile'],
+      [1001, 'Portuguese', [], 'secondary-projectile'],
+      [7, 'Mayans', [485], 'secondary-projectile'],
+      [539, 'Armenians', [], 'secondary-projectile'],
+      [1751, 'Gurjaras', [], 'dodge-shield'],
+    ];
+    for (const [uid, civ, tids, expectedMech] of cases) {
+      const entry = [{ side: 'a' as const, badge: 'A', unit: byId[uid]!, civ, age: 4, selectedTechs: tids.map((id) => techById[id]!) }];
+      const simP = runPart(entry, 'sim2d');
+      expect(simP.modeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId), `${uid}:${civ}`).toContain(expectedMech);
+      expect(simP.unmodeled.flatMap((e) => e.mechanisms).filter((m) => m.sim2dMechId === expectedMech), `${uid}:${civ}`).toEqual([]);
+      const fbP = runPart(entry, 'analytic');
+      expect(fbP.modeled).toEqual([]);
+      expect(fbP.hasRecoverable).toBe(true);
+      expect(fbP.unmodeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId), `${uid}:${civ}`).toContain(expectedMech);
+    }
+
+    // 2. 混编胡斯派战车 + 友军 + 敌方远程：hussite-cover + secondary-projectile 均入 modeled
+    const hussiteMix = runPart(
+      [
+        { side: 'a', badge: 'A1', unit: byId[1704]!, civ: 'Bohemians', age: 4, selectedTechs: [] },
+        { side: 'a', badge: 'A2', unit: byId[5]!, civ: 'Bohemians', age: 4, selectedTechs: [] },
+        { side: 'b', badge: 'B1', unit: byId[492]!, civ: 'Britons', age: 4, selectedTechs: [] },
+      ],
+      'sim2d',
+    );
+    expect(hussiteMix.modeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId)).toEqual(expect.arrayContaining(['secondary-projectile', 'hussite-cover']));
+
+    // 3. 范围外机制严禁被误移（532+909 虹吸管、1907 火箭推车、1252 单形态下马步兵、1070 盘蛇阵、1464 盾墙、1790 百夫长光环）
+    const dismounted1252 = projectSubformUnit(byId[1225]!, byId[1225]!.form!);
+    const outOfScope: [Unit, string, number[], string][] = [
+      [byId[532]!, 'Byzantines', [909], 'charge'],
+      [byId[1907]!, 'Koreans', [], 'multi-projectile'],
+      [dismounted1252, 'Bulgarians', [], 'dismount'],
+      [byId[1790]!, 'Romans', [], 'aura'],
+      [byId[4]!, 'Shu', [1069], 'multi-projectile'],
+      [byId[1959]!, 'Shu', [1070], 'aura'],
+    ];
+    for (const [u, civ, tids, expectedKind] of outOfScope) {
+      const p = runPart([{ side: 'a', badge: 'A', unit: u, civ, age: 4, selectedTechs: tids.map((id) => techById[id]!) }], 'sim2d');
+      expect(p.unmodeled.flatMap((e) => e.mechanisms).some((m) => m.kind === expectedKind && m.sim2dMechId === undefined), `${u.id}:${civ}:${expectedKind}`).toBe(true);
+    }
   });
 });

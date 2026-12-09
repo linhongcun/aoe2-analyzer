@@ -37,6 +37,8 @@ export function collectReplayTransferables(replay?: Sim2dReplay): Transferable[]
     replay.effectFrameOffsets.buffer as ArrayBuffer,
     replay.effects.buffer as ArrayBuffer,
   ]);
+  if (replay.unitSpecialFrames) unique.add(replay.unitSpecialFrames.buffer as ArrayBuffer);
+  if (replay.sideSpecialFrames) unique.add(replay.sideSpecialFrames.buffer as ArrayBuffer);
   return Array.from(unique);
 }
 

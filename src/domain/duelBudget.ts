@@ -7,6 +7,7 @@ import { CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID } from './gameIds';
 import type { MixedDuelInput } from './mixedDuelParams';
 import { countForTime, fmtClock } from './realCost';
 import type { Cost } from './types';
+import { formatWeighted, weightedBudgetSide } from './weightedCost';
 
 export function isDuelExcludedUnit(uid: number): boolean {
   return uid === CUMAN_MERCENARY_KIPCHAK_ID;
@@ -71,7 +72,7 @@ export interface DuelSideBudgetCount {
 }
 
 export function resolveSideBudgetCount(
-  mode: 'r' | 't',
+  mode: 'r' | 'w' | 't',
   cost: Cost,
   unitSec: number,
   budget: { bud: number; vils: number; mins: number },
@@ -84,6 +85,11 @@ export function resolveSideBudgetCount(
     if (batches === null) return { count: null, batches: null, trainCount: tc, error: 'zero-cost', unitCost, unitSec };
     const count = batches * tc;
     return { count, batches, trainCount: tc, error: count < 1 ? 'under-budget' : null, unitCost, unitSec };
+  }
+  if (mode === 'w') {
+    const res = weightedBudgetSide(cost, tc, budget.bud);
+    if (res.zeroCost) return { count: null, batches: null, trainCount: tc, error: 'zero-cost', unitCost: 0, unitSec };
+    return { count: res.count, batches: res.batches, trainCount: tc, error: res.underOne ? 'under-budget' : null, unitCost: res.unitWeighted, unitSec };
   }
   if (!Number.isFinite(unitCost) || unitCost <= 0 || !Number.isFinite(unitSec) || unitSec <= 0) {
     return { count: null, batches: null, trainCount: tc, error: 'zero-cost', unitCost, unitSec };
@@ -126,7 +132,7 @@ export function buildDuelBudgetErrorParts(
               { text: '（' },
               { text: `${trainCount} 只`, num: true },
               { text: `）${item.unitName}（每对 ` },
-              { text: String(unitCost), num: true },
+              { text: formatWeighted(unitCost), num: true },
               { text: '）' },
             ]
           : [
@@ -135,7 +141,7 @@ export function buildDuelBudgetErrorParts(
               { text: ' 不够训练 ' },
               { text: '1 个', num: true },
               { text: `${item.unitName}（每名 ` },
-              { text: String(unitCost), num: true },
+              { text: formatWeighted(unitCost), num: true },
               { text: '）' },
             ],
       );

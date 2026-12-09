@@ -96,8 +96,8 @@ def unit(u):
             'TotalProjectiles': round(u.creatable.total_projectiles, 4) if u.creatable else 0,
             'MaxTotalProjectiles': int(u.creatable.max_total_projectiles) if u.creatable else 0,
             'Transform': u.building.transform_unit if u.building else -1,
-            **({'BlastDamage': t.blast_damage, 'BlastAttackLevel': t.blast_attack_level,
-                'FriendlyFireDamage': t.friendly_fire_damage} if t else {}),
+            **({'BlastWidth': t.blast_width, 'BlastDamage': t.blast_damage, 'BlastAttackLevel': t.blast_attack_level,
+                'FriendlyFireDamage': t.friendly_fire_damage} if t else {'BlastWidth': 0}),
             'CombatAbility': t.break_off_combat if t else 0,
             'RegenRate': u.creatable.rear_attack_modifier if u.creatable else 0,
             'ProjectileHitMode': u.projectile.hit_mode if u.projectile else 0,
@@ -176,6 +176,17 @@ def charge_target_sig(u):
 def outline_size_sig(u):
     if u is None: return None
     return (u.outline_size_x, u.outline_size_y)
+def sec_proj_id_sig(u):
+    if u is None: return None
+    return u.creatable.secondary_projectile_unit if u.creatable else -1
+def sec_proj_stats_sig(u, units_list):
+    if u is None: return None
+    p1 = u.creatable.secondary_projectile_unit if u.creatable else -1
+    if p1 < 0: return None
+    if p1 >= len(units_list) or units_list[p1] is None: return ('missing', p1)
+    pu = units_list[p1]
+    pt = pu.type_50
+    return (pu.speed, tuple((a.class_, a.amount) for a in pt.attacks) if pt else (), pt.blast_width if pt else 0, pu.projectile.hit_mode if pu.projectile else 0)
 base_ct = [combat_tasks_sig(u) for u in d.civs[1].units]
 base_st = [spawn_tasks_sig(u) for u in d.civs[1].units]
 base_hm = [proj_hit_mode_sig(u) for u in d.civs[1].units]
@@ -186,7 +197,9 @@ base_rr = [regen_rate_sig(u) for u in d.civs[1].units]
 base_ps = [pop_space_sig(u) for u in d.civs[1].units]
 base_cht = [charge_target_sig(u) for u in d.civs[1].units]
 base_os = [outline_size_sig(u) for u in d.civs[1].units]
-bad_ct, bad_st, bad_hm, bad_vm, bad_sm, bad_ff, bad_rr, bad_ps, bad_cht, bad_os = [], [], [], [], [], [], [], [], [], []
+base_spid = [sec_proj_id_sig(u) for u in d.civs[1].units]
+base_spst = [sec_proj_stats_sig(u, d.civs[1].units) for u in d.civs[1].units]
+bad_ct, bad_st, bad_hm, bad_vm, bad_sm, bad_ff, bad_rr, bad_ps, bad_cht, bad_os, bad_spid, bad_spst = [], [], [], [], [], [], [], [], [], [], [], []
 for c in d.civs:
     if c.name == 'Gaia' or c.name in ROR: continue
     n = max(len(base_ct), len(c.units))
@@ -212,7 +225,11 @@ for c in d.civs:
             bad_cht.append('%s #%s' % (c.name, i))
         if (base_os[i] if i < len(base_os) else None) != outline_size_sig(cu) and len(bad_os) < 12:
             bad_os.append('%s #%s' % (c.name, i))
-    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_vm) >= 12 and len(bad_sm) >= 12 and len(bad_ff) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12 and len(bad_os) >= 12: break
+        if (base_spid[i] if i < len(base_spid) else None) != sec_proj_id_sig(cu) and len(bad_spid) < 12:
+            bad_spid.append('%s #%s' % (c.name, i))
+        if (base_spst[i] if i < len(base_spst) else None) != sec_proj_stats_sig(cu, c.units) and len(bad_spst) < 12:
+            bad_spst.append('%s #%s' % (c.name, i))
+    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_vm) >= 12 and len(bad_sm) >= 12 and len(bad_ff) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12 and len(bad_os) >= 12 and len(bad_spid) >= 12 and len(bad_spst) >= 12: break
 if bad_ct:
     raise SystemExit('文明单位特殊战斗任务（157/158/160）不一致（RoR 以外）：' + '；'.join(bad_ct))
 if bad_st:
@@ -233,6 +250,10 @@ if bad_cht:
     raise SystemExit('文明单位充能目标掩码不一致（RoR 以外）：' + '；'.join(bad_cht))
 if bad_os:
     raise SystemExit('文明单位轮廓尺寸不一致（RoR 以外）：' + '；'.join(bad_os))
+if bad_spid:
+    raise SystemExit('文明单位副弹丸 ID 不一致（RoR 以外）：' + '；'.join(bad_spid))
+if bad_spst:
+    raise SystemExit('文明单位副弹丸属性不一致（RoR 以外）：' + '；'.join(bad_spst))
 out = {
   'Techs': [{'Name': t.name, 'EffectID': t.effect_id, 'Civ': t.civ, 'RequiredTechs': list(t.required_techs), 'RequiredTechCount': t.required_tech_count,
              'ResearchLocation': max([r.location_id for r in t.research_locations] or [-1]),
@@ -283,7 +304,7 @@ def derive_train_count(source_unit, unit_id=None):
 
 def parse(p):
     """解析任意 .dat 文件为精简 JSON（按文件 sha256 缓存）。"""
-    j = CACHE / ('dat.v31.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
+    j = CACHE / ('dat.v32.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
     if not j.exists():
         try:
             subprocess.check_call([str(_venv_python()), '-c', _DUMP, str(p), str(j)])

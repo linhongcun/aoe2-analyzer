@@ -22,9 +22,10 @@ import {
   resolveTechChargeGrant,
   type TechChargeGrant,
 } from './duelUnmodeledEco';
-import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
+import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit, type ScriptedDetectedMechanism } from './scriptedUnmodeled';
 import { resolveMeleeTrample } from './meleeTrample';
 import { resolvePassThrough, resolveRangedSplash } from './rangedAoe';
+import type { Sim2dSpecialMechId } from './sim2d/types';
 import type { SimTech } from './simulator';
 import type { Tech, Unit } from './types';
 
@@ -55,6 +56,7 @@ export interface UnmodeledMechanism {
   detail: string;
   techId?: number;
   techEn?: string;
+  readonly sim2dMechId?: Sim2dSpecialMechId;
 }
 
 export interface DuelUnmodeledInput {
@@ -75,8 +77,21 @@ export interface DuelUnmodeledEntry {
 }
 
 const EPS = 1e-9;
-const mech = (kind: UnmodeledKind, pill: string, detail: string, tech?: Tech): UnmodeledMechanism =>
-  tech ? { kind, pill: `${pill} · ${tech.zh}`, detail, techId: tech.id, techEn: tech.en } : { kind, pill, detail };
+const mech = (kind: UnmodeledKind, pill: string, detail: string, tech?: Tech, sim2dMechId?: Sim2dSpecialMechId): UnmodeledMechanism => ({
+  kind,
+  pill: tech ? `${pill} · ${tech.zh}` : pill,
+  detail,
+  ...(tech ? { techId: tech.id, techEn: tech.en } : {}),
+  ...(sim2dMechId ? { sim2dMechId } : {}),
+});
+const isOrganGunScatter = (u: Unit): boolean =>
+  (u.totalProjectiles ?? 0) > 1 && !u.hasSecondaryProjectile && u.blast === 0 && !u.projectilePassThrough && u.acc === 0 && (u.accuracyDispersion ?? 0) > 0;
+function mapScriptedSim2dMechId(s: ScriptedDetectedMechanism): Sim2dSpecialMechId | undefined {
+  if (s.scriptedId === 'aztecs-jaguar-warrior-kill-scaling' || s.scriptedId === 'wei-tiger-cavalry-kill-scaling') return 'kill-scaling';
+  if (s.scriptedId === 'bohemians-hussite-wagon-rear-mitigation') return 'hussite-cover';
+  if (s.techId === 1007) return 'regen';
+  return undefined;
+}
 const techClause = (tech: Tech) => `（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）`;
 
 export function normalizeCombatAbility(ca?: number): number {
@@ -173,12 +188,12 @@ function detectChargeMechanism(
 ): UnmodeledMechanism | null {
   const ct = unit.chargeType ?? 0;
   if (!Number.isFinite(ct) || ct <= 0) return null;
-  if (ct === 4) return mech('charge', '充能投射物闪避', '当前未计入充能投射物闪避护盾；抗远程生存能力通常高于此处估算。');
+  if (ct === 4) return mech('charge', '充能投射物闪避', '当前未计入充能投射物闪避护盾；抗远程生存能力通常高于此处估算。', undefined, 'dodge-shield');
   if (ct === 5) return mech('charge', '充能近战格挡', '当前未计入充能近战格挡护盾；抗近战生存能力通常高于此处估算。');
   if (ct === 2) return mech('charge', '生命值充能', '当前未计入生命值充能机制；实战生存能力可能高于此处估算。');
   if (ct === 1 || ct === 3) {
     return unit.chargeEvent === 1
-      ? mech('charge', '蓄力增伤攻击', '当前仅按基础主攻击逐击结算，未计入蓄力攻击的周期额外增伤；实战爆发输出通常高于此处估算。')
+      ? mech('charge', '蓄力增伤攻击', '当前仅按基础主攻击逐击结算，未计入蓄力攻击的周期额外增伤；实战爆发输出通常高于此处估算。', undefined, 'charge-attack')
       : mech('charge', '充能特殊机制', '当前未计入该单位的充能特殊机制（非普通攻击增伤）；实战接敌或技能表现可能偏离此处估算。');
   }
   if (ct === 6 || ct === 7) {
@@ -206,7 +221,7 @@ function formatTechChargeMechanism(base: UnmodeledMechanism, tech: Tech): Unmode
   const insert = techClause(tech);
   const semiIdx = base.detail.indexOf('；');
   const detail = semiIdx >= 0 ? `${base.detail.slice(0, semiIdx)}${insert}${base.detail.slice(semiIdx)}` : `${base.detail}${insert}`;
-  return mech('charge', base.pill, detail, tech);
+  return mech('charge', base.pill, detail, tech, base.sim2dMechId);
 }
 
 export function detectUnitUnmodeled(input: {
@@ -263,11 +278,21 @@ export function detectUnitUnmodeled(input: {
   const intrinsicMulti = (unit.totalProjectiles ?? 0) > 1 && modeledFullProjectiles(unit) <= 1;
   const civMulti = (civMask & 2) !== 0 && activeCivBonuses.some((entry) => hasPositiveExtraProjectiles(entry.eco, unit.id));
   if (intrinsicMulti || civMulti) {
-    out.push(mech('multi-projectile', '多弹丸 / 副弹丸', multiDetail(intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : '')));
+    const multiSim2d: Sim2dSpecialMechId | undefined = unit.secondaryProjectile || isOrganGunScatter(unit) ? 'secondary-projectile' : undefined;
+    out.push(
+      mech(
+        'multi-projectile',
+        '多弹丸 / 副弹丸',
+        multiDetail(intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : ''),
+        undefined,
+        multiSim2d,
+      ),
+    );
   }
   forTechBit(2, (tech, eco) => {
     if (!hasPositiveExtraProjectiles(eco, unit.id) || isSingleShotChargeProjectileEco(eco, unit.id, techChargeById.get(tech.id) ?? null)) return;
-    out.push(mech('multi-projectile', '额外弹矢', multiDetail(`（已选科技「${tech.zh}」）`), tech));
+    const techMultiSim2d: Sim2dSpecialMechId | undefined = unit.secondaryProjectile ? 'secondary-projectile' : undefined;
+    out.push(mech('multi-projectile', '额外弹矢', multiDetail(`（已选科技「${tech.zh}」）`), tech, techMultiSim2d));
   });
 
   // 3. 践踏 / 溅射伤害
@@ -286,7 +311,7 @@ export function detectUnitUnmodeled(input: {
 
   // 4–5. 形态 / 下马
   if (unit.form?.kind === 'dismount') {
-    out.push(mech('dismount', '阵亡下马步兵阶段', '骑乘单位阵亡后的下马步兵二阶段未计入本场结算；实际总承伤与续战输出高于此处估算。'));
+    out.push(mech('dismount', '阵亡下马步兵阶段', '骑乘单位阵亡后的下马步兵二阶段未计入本场结算；实际总承伤与续战输出高于此处估算。', undefined, 'dismount'));
   } else if (unit.form?.kind === 'barrage' || unit.form?.kind === 'weapon') {
     out.push(mech('form-switch', '可切换形态', '仅按当前所选形态结算，未计入战斗中切换形态的效果。'));
   }
@@ -295,7 +320,8 @@ export function detectUnitUnmodeled(input: {
 
   // 6–8. combatAbility 位驱动未建模机制
   const effectiveCa = applyEffectiveCombatAbility(unit.combatAbility, unit.id, activeCivBonuses, selectedTechs, civMask, techMask);
-  if ((effectiveCa & 4) !== 0) out.push(mech('armor-strip', '撕裂护甲', '当前未计入每次攻击对目标护甲的削减；目标护甲越打越薄，实际输出通常高于此处估算。'));
+  if ((effectiveCa & 4) !== 0)
+    out.push(mech('armor-strip', '撕裂护甲', '当前未计入每次攻击对目标护甲的削减；目标护甲越打越薄，实际输出通常高于此处估算。', undefined, 'armor-strip'));
   if ((effectiveCa & 96) !== 0) out.push(mech('aura', '光环 / 编队增益', '当前未计入附近友军之间的光环或编队增益；成群作战时实际表现通常强于此处估算。'));
   if ((effectiveCa & 128) !== 0) {
     const [pill, detail] = (unit.onHitEffect && ON_HIT_MAP[unit.onHitEffect]) || ['命中特效', '当前未计入该单位命中时附带的特殊效果；实战表现可能偏离此处估算。'];
@@ -323,10 +349,12 @@ export function detectUnitUnmodeled(input: {
 
   // 12. 生命回复
   const regenDetail = (src: string) => `当前未计入战斗中的生命回复${src}；持久战中实际生存能力通常高于此处估算。`;
-  if (typeof unit.regenRate === 'number' && Number.isFinite(unit.regenRate) && unit.regenRate > EPS) out.push(mech('regen', '生命回复', regenDetail('（单位固有）')));
-  if ((civMask & 4) !== 0 && hasPositiveRegen(activeCivBonuses.flatMap((entry) => entry.eco), unit.id)) out.push(mech('regen', '生命回复', regenDetail('（文明加成）')));
+  if (typeof unit.regenRate === 'number' && Number.isFinite(unit.regenRate) && unit.regenRate > EPS)
+    out.push(mech('regen', '生命回复', regenDetail('（单位固有）'), undefined, 'regen'));
+  if ((civMask & 4) !== 0 && hasPositiveRegen(activeCivBonuses.flatMap((entry) => entry.eco), unit.id))
+    out.push(mech('regen', '生命回复', regenDetail('（文明加成）'), undefined, 'regen'));
   forTechBit(4, (tech, eco) => {
-    if (hasPositiveRegen(eco, unit.id)) out.push(mech('regen', '生命回复', regenDetail(techClause(tech)), tech));
+    if (hasPositiveRegen(eco, unit.id)) out.push(mech('regen', '生命回复', regenDetail(techClause(tech)), tech, 'regen'));
   });
 
   // 13–14. 阵亡回血 & 近战反伤
@@ -346,8 +374,55 @@ export function detectUnitUnmodeled(input: {
   }
 
   // 16. 脚本驱动未建模机制
-  out.push(...detectScriptedUnmodeled({ unit, civ, selectedTechs, allies, opponents }));
+  for (const s of detectScriptedUnmodeled({ unit, civ, selectedTechs, allies, opponents })) {
+    const sim2dMechId = mapScriptedSim2dMechId(s);
+    out.push({
+      kind: s.kind,
+      pill: s.pill,
+      detail: s.detail,
+      ...(s.techId !== undefined ? { techId: s.techId } : {}),
+      ...(s.techEn !== undefined ? { techEn: s.techEn } : {}),
+      ...(sim2dMechId ? { sim2dMechId } : {}),
+    });
+  }
   return out;
+}
+
+export interface DuelSpecialPartition {
+  readonly modeled: DuelUnmodeledEntry[];
+  readonly unmodeled: DuelUnmodeledEntry[];
+  readonly hasRecoverable: boolean;
+}
+
+/**
+ * issue 2017：按当前真实引擎模式与实际启用的 2D 机制集合，将检测结果无损分流为「本场已计入特色机制」与「剩余未建模提示」。
+ * 非 sim2d 引擎时 modeled 恒为空且全部恢复至 unmodeled（带 hasRecoverable 标记），绝不改动 detectUnitUnmodeled 跨页默认行为。
+ */
+export function partitionDuelSpecialMechanisms(
+  entries: readonly DuelUnmodeledEntry[],
+  opts: { engineMode: 'sim2d' | 'analytic' | 'static'; activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId> },
+): DuelSpecialPartition {
+  const modeled: DuelUnmodeledEntry[] = [];
+  const unmodeled: DuelUnmodeledEntry[] = [];
+  let hasRecoverable = false;
+
+  for (const entry of entries) {
+    if (opts.engineMode === 'sim2d' && opts.activeSim2dMechs?.size) {
+      const mList: UnmodeledMechanism[] = [];
+      const uList: UnmodeledMechanism[] = [];
+      for (const item of entry.mechanisms) {
+        if (item.sim2dMechId && opts.activeSim2dMechs.has(item.sim2dMechId)) mList.push(item);
+        else uList.push(item);
+      }
+      if (mList.length) modeled.push({ ...entry, mechanisms: mList });
+      if (uList.length) unmodeled.push({ ...entry, mechanisms: uList });
+    } else {
+      if (entry.mechanisms.some((m) => m.sim2dMechId !== undefined)) hasRecoverable = true;
+      unmodeled.push(entry);
+    }
+  }
+
+  return { modeled, unmodeled, hasRecoverable };
 }
 
 export function collectDuelUnmodeled(
