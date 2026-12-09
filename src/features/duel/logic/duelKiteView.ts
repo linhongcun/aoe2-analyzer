@@ -37,6 +37,7 @@ export function buildEnterMixedParams(
   mode: Mode,
   counts: { na: number; nb: number; cntA: number | null; cntB: number | null },
   kite: DuelKite,
+  seed?: number,
 ): URLSearchParams {
   const side = (s: Resolved, qty: string, kOn: boolean): MixedSideInput => ({
     civ: s.civ,
@@ -52,6 +53,7 @@ export function buildEnterMixedParams(
     data: mixedDataVersion(DATA_SOURCES),
     a: side(a, eq ? budgetMixedQty(counts.cntA) : clampMixedQty(counts.na), kite.a),
     b: side(b, eq ? budgetMixedQty(counts.cntB) : clampMixedQty(counts.nb), kite.b),
+    ...(seed !== undefined ? { seed } : {}),
   });
 }
 
@@ -102,33 +104,6 @@ export function mixedSideHasMeleeFront(view: MixedSideView): boolean {
 /** 是否任一方启用了拉扯模式。 */
 export function hasAnyKiteEnabled(kite: KiteSummary | undefined): boolean {
   return Boolean(kite && (kite.a.enabled || kite.b.enabled));
-}
-
-import type { BattleReplayModel } from '../../../domain/battleReplay';
-
-/** issue 1295 §4.1：仅触底或已触发拉扯且推算退距上限落入当前遍历包络内时返回 40 格参照线（严禁撑宽标尺）。 */
-export function computeRetreatCapLines(model: BattleReplayModel): { side: 'a' | 'b'; x: number; hit: boolean }[] {
-  const kite = model.contact.kite;
-  if (!kite) return [];
-  const cap = model.trace.retreatCap ?? 40;
-  const last = model.trace.frames.at(-1);
-  const { minX, maxX } = model.bounds;
-  const lines: { side: 'a' | 'b'; x: number; hit: boolean }[] = [];
-  for (const side of ['a', 'b'] as const) {
-    const ev = model.trace.events.find((e) => e.kind === 'retreat-cap' && e.side === side);
-    if (ev && ev.kind === 'retreat-cap' && Number.isFinite(ev.x)) {
-      lines.push({ side, x: ev.x, hit: true });
-      continue;
-    }
-    const summary = kite[side];
-    const lastRet = side === 'a' ? (last?.aRetreated ?? 0) : (last?.bRetreated ?? 0);
-    if (!summary.enabled || (!summary.triggered && !(lastRet > 1e-9)) || !last) continue;
-    const projectedX = side === 'a' ? last.aPos - (cap - lastRet) : last.bPos + (cap - lastRet);
-    if (Number.isFinite(projectedX) && projectedX >= minX - 1e-6 && projectedX <= maxX + 1e-6) {
-      lines.push({ side, x: projectedX, hit: false });
-    }
-  }
-  return lines;
 }
 
 /** UI 展示层单次计算相对站桩的先手多出齐射轮次（仅活跃拉扯且存在先手齐射时执行，< 1ms）。 */

@@ -4,8 +4,8 @@ import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { SideState } from './duelSide';
 
 /**
- * issue 1279：单兵 PK 一键互换 A / B 双方。
- * 对调 a/b（含不可用方保留所选文明）与数量 na/nb；保留模式、预算、来源上下文与 be（沿用 BreakEven stale 契约）。
+ * issue 1279 / issue 2016：单兵 PK 一键互换 A / B 双方。
+ * 对调 a/b（含不可用方保留所选文明）与数量 na/nb；保留模式、预算、seed、来源上下文与 be（沿用 BreakEven stale 契约）。
  */
 export function swapSingleDuelParams(sp: URLSearchParams, a: SideState, b: SideState, params: DuelParams): URLSearchParams {
   const next = new URLSearchParams(sp);

@@ -1,0 +1,142 @@
+/**
+ * issue 2016：2D 战场 Canvas 容器（ResizeObserver + DPR、双主题即时重绘、动态 aria-label、前排清空条、>120ms 遮罩与弹性图例）。
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatHp } from '../../../domain/hpFormat';
+import { drawSim2dCanvas } from '../logic/sim2dCanvasRenderer';
+import { observeSim2dTheme, readSim2dPalette } from '../logic/sim2dPalette';
+import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
+
+export interface BattleStageCanvasProps {
+  readonly vm: Sim2dReplayViewModel;
+  readonly metrics: Sim2dFrameMetrics;
+  readonly showPendingOverlay?: boolean;
+}
+
+function stageHeightForWidth(width: number): number {
+  if (width <= 720) return 252;
+  return Math.max(300, Math.min(340, Math.round(width * 0.34)));
+}
+
+export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: BattleStageCanvasProps) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number }>({ width: 640, height: 300 });
+  const [redrawTick, setRedrawTick] = useState(0);
+
+  const triggerRedraw = useCallback(() => {
+    setRedrawTick((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const measure = () => {
+      const w = Math.max(240, Math.floor(host.clientWidth));
+      const h = stageHeightForWidth(w);
+      setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => observeSim2dTheme(triggerRedraw), [triggerRedraw]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
+    const targetW = Math.max(1, Math.round(size.width * dpr));
+    const targetH = Math.max(1, Math.round(size.height * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const palette = readSim2dPalette();
+    drawSim2dCanvas({
+      ctx,
+      width: size.width,
+      height: size.height,
+      vm,
+      frameIndex: metrics.frameIndex,
+      palette,
+      onIconReady: triggerRedraw,
+    });
+  }, [size.width, size.height, vm, metrics.frameIndex, redrawTick, triggerRedraw]);
+
+  const aCap = vm.retreatCapLines.find((l) => l.side === 'a');
+  const bCap = vm.retreatCapLines.find((l) => l.side === 'b');
+  const anyCapHit = vm.retreatCapLines.some((l) => l.hit);
+
+  const ariaLabel = `2D 战场回放，时刻 ${Number(metrics.t.toFixed(2))} 秒，阶段 ${metrics.phase.label}；A 方存活 ${metrics.a.alive} / ${metrics.a.initial}，剩余总血量 ${formatHp(metrics.a.hp)}，已损资源 ${formatHp(metrics.a.lostTotal)}；B 方存活 ${metrics.b.alive} / ${metrics.b.initial}，剩余总血量 ${formatHp(metrics.b.hp)}，已损资源 ${formatHp(metrics.b.lostTotal)}`;
+
+  return (
+    <div
+      className="br-stage-wrap ds-surface-2"
+      data-blind-zone={metrics.blindSide ?? undefined}
+      data-blind-zone-min-range={metrics.blindMinRange !== null ? formatHp(metrics.blindMinRange) : undefined}
+      data-retreat-cap-a={aCap?.hit ? 'true' : aCap ? 'projected' : undefined}
+      data-retreat-cap-b={bCap?.hit ? 'true' : bCap ? 'projected' : undefined}
+      data-retreat-cap-hit={anyCapHit ? 'true' : undefined}
+    >
+      {metrics.clearedBanners.length > 0 && (
+        <div className="br-cleared-strip ds-row-wrap" role="status">
+          {metrics.clearedBanners.map((b) => (
+            <span key={`${b.side}-${b.rowIndex}`} className="br-cleared-pill ds-surface" data-t="replay-row-cleared">
+              {b.tag} 前排清空 · {b.name} · <span className="num nw">0/{b.initial}</span> · <span className="num nw">@{Number(b.t.toFixed(2))}s</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="br-canvas-host" ref={hostRef} style={{ height: size.height }}>
+        <canvas
+          ref={canvasRef}
+          className="br-stage-canvas"
+          data-t="replay-stage-canvas"
+          role="img"
+          aria-label={ariaLabel}
+          style={{ width: size.width, height: size.height }}
+        />
+        {showPendingOverlay && (
+          <div className="br-pending-overlay" data-t="replay-pending-overlay" role="status">
+            <span>正在后台推演 2D 战场…</span>
+          </div>
+        )}
+      </div>
+
+      <div className="br-legend ds-wrap ds-muted-xs" aria-label="画布图例">
+        <span className="br-legend-item ds-inline-sm">
+          <i className="br-dot is-a-active" aria-hidden="true" />
+          A 阵营（实心箭头）
+        </span>
+        <span className="br-legend-item ds-inline-sm">
+          <i className="br-dot is-b-active" aria-hidden="true" />
+          B 阵营（双环箭头）
+        </span>
+        {vm.hasRangedOrAoe && (
+          <span className="br-legend-item ds-inline-sm">
+            <i className="br-dot is-proj" aria-hidden="true" />
+            弹道 / 溅射 / 穿透
+          </span>
+        )}
+        <span className="br-legend-item ds-inline-sm">
+          <i className="br-dot is-dead" aria-hidden="true" />
+          阵亡位置
+        </span>
+        {vm.retreatCapLines.length > 0 && (
+          <span className="br-legend-item ds-inline-sm">
+            <i className={`br-dot is-retreat-cap${anyCapHit ? ' is-hit' : ''}`} aria-hidden="true" />
+            40 格退距线
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,9 +1,10 @@
 import { civByEn } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
+import { BALLISTICS_TECH_ID, ballisticsScope, isBallisticsActiveForUnit } from '../../../domain/ballistics';
 import type { CostDiscount } from '../../../domain/costDiscount';
 import { hasIgnoreArmor } from '../../../domain/damageCore';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
-import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
+import { getProjectileGuidanceScope, keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { fighterFrom, type Fighter } from '../../../domain/duel';
 import { unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker, type TrainingQuote } from '../../../domain/duelTrainingCost';
@@ -258,6 +259,12 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
   const resolvedSpec = resolvedTechs === spec.techs ? spec : { ...spec, techs: resolvedTechs };
   const costs = applicableTrainingTechs(ctx, owner, civ, age, earlyAgeMarker);
   const sel = selectTrainingIds(resolvedSpec.techs, avail, age, costs, civ, u.id, u.chargeType ?? 0, u.combatAbility ?? 0, u.cls);
+  if ((resolvedSpec.techs === 'f' || resolvedSpec.techs === 'c') && ballisticsScope(u.id) === 'normal') {
+    const ballisticsEntry = avail.find((item) => item.t.id === BALLISTICS_TECH_ID);
+    if (ballisticsEntry && militaryTechAge(civ, BALLISTICS_TECH_ID, ballisticsEntry.t.age) <= age) {
+      sel.add(BALLISTICS_TECH_ID);
+    }
+  }
   const relicBonus = unitRelicBonus(civ, u);
   const effectiveRelics = relicBonus ? Math.min(relicBonus.maxRelics, Math.max(0, Math.floor(Number.isFinite(relics) ? relics : 0))) : 0;
   const intrinsicIgnoreArmor = hasIgnoreArmor(u.combatAbility);
@@ -306,7 +313,14 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
   const rawPassThrough = resolvePassThrough(u, civ, selectedTechs, S.rof);
   const passAcc = rawPassThrough?.sourceTechId !== undefined ? accBoostByTechId.get(rawPassThrough.sourceTechId) : undefined;
   const passThrough = rawPassThrough && passAcc && passAcc.to > passAcc.from ? { ...rawPassThrough, accBoost: passAcc } : (rawPassThrough ?? undefined);
-  const baseFighter = fighterFrom(u, S);
+  const ballistics = isBallisticsActiveForUnit(u.id, sel);
+  const projectileGuidance =
+    selectedTechs.some((t) => {
+      const scope = getProjectileGuidanceScope(t.en);
+      return Boolean(scope?.tracking && t.civs.includes(civ) && scope.units.includes(u.id));
+    }) ||
+    (civ === 'Spanish' && (u.id === 420 || u.id === 691));
+  const baseFighter = fighterFrom(u, S, { ballistics, projectileGuidance });
   return {
     spec: resolvedSpec,
     u,

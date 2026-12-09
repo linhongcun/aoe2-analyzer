@@ -1,72 +1,134 @@
+/**
+ * issue 2016：2D 战场回放总控组件（渲染期派生播放头重置 P1-1、零外层 key 卸载、超限/静态降级卡、复试与多局均值条）。
+ */
 import { useEffect, useState } from 'react';
-import { isLargeAggregate, replayAt, type BattleReplayModel, type ReplayKind } from '../../../domain/battleReplay';
-import { formatHp } from '../../../domain/hpFormat';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
+import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
+import type { Sim2dFallbackNotice } from '../logic/sim2dAdapter';
+import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleReplayControls } from './BattleReplayControls';
+import { BattleReplayRetryBar } from './BattleReplayRetryBar';
 import { BattleReplaySides } from './BattleReplaySides';
-import { BattleStageSvg } from './BattleStageSvg';
+import { BattleStageCanvas } from './BattleStageCanvas';
 import '../battle-replay.css';
 
-const NARROW_QUERY = '(max-width: 640px)';
-
-const BOUNDARY_NOTES: Record<ReplayKind, string> = {
-  group: '开阔平地共享接触面与侧翼展开示意回放，与本场模拟结算严格同源；当刻可出手人数随伤亡与展开进度变化，不等同于全场峰值；不含高地、窄口与走位躲箭。',
-  mixed: '开阔平地混编示意回放，按行序承伤并在侧翼有空位时反映后排近战协同出手，与本场混编结算严格同源；不含高地与微操。',
-  one: '1v1 与群战共用开阔平地接敌引擎（1 vs 1），胜负、剩余生命与接近/先手过程严格同源。',
-};
+const REPLAY_NOTE_2D =
+  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行与目标分散；不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 
 export type BattleReplayProps =
   | {
-      model: BattleReplayModel;
-      unitById: Record<number, Unit>;
-      fallback?: never;
+      readonly vm: Sim2dReplayViewModel;
+      readonly activeSig: string;
+      readonly unitById: Record<number, Unit>;
+      readonly seed: number;
+      readonly isCustomSeed: boolean;
+      readonly showPendingOverlay?: boolean;
+      readonly onRetrySeed?: () => void;
+      readonly onResetSeed?: () => void;
+      readonly batch?: UseSim2dBatchController;
+      readonly fallback?: never;
     }
   | {
-      fallback: { reason: string };
-      model?: never;
-      unitById?: never;
+      readonly fallback: Sim2dFallbackNotice;
+      readonly vm?: never;
+      readonly activeSig?: never;
+      readonly unitById?: never;
+      readonly seed?: never;
+      readonly isCustomSeed?: never;
+      readonly showPendingOverlay?: never;
+      readonly onRetrySeed?: never;
+      readonly onResetSeed?: never;
+      readonly batch?: never;
     };
 
 export function BattleReplay(props: BattleReplayProps) {
   if (props.fallback) {
+    const fb = props.fallback;
+    const isOverCap = fb.kind === 'over-unit-cap';
     return (
-      <section className="battle-replay br-fallback ds-card" aria-label="战斗过程回放" data-t="battle-replay">
+      <section className="battle-replay br-fallback ds-card" aria-label="2D 战场回放" data-t="battle-replay">
         <div className="br-head ds-row-wrap-between">
           <div className="br-head-left ds-row-wrap">
-            <h3 className="duel-replay-title">战斗过程回放</h3>
+            <h3 className="duel-replay-title">2D 战场回放</h3>
             <span className="br-phase is-link ds-pill" data-t="replay-phase">
               <Icon name="info" />
-              已降级为静态对照
+              {isOverCap ? '已回落快速解析引擎' : '已回落静态对照'}
             </span>
           </div>
         </div>
         <div className="br-fallback-box ds-subcard ds-text2-sm" role="status" data-t="replay-fallback">
-          <strong>当前对阵暂不绘制接近与接触过程动画</strong>
-          <p>{props.fallback.reason}</p>
+          {isOverCap ? (
+            <>
+              <strong>
+                单侧人数超过 2D 逐单位仿真上限（每侧最多 <span className="num nw">{fb.limit} 人</span>），暂不绘制 2D 战场回放
+              </strong>
+              <p>
+                当前对阵规模为 <span className="num nw">A {fb.na} vs B {fb.nb}</span>，已超过 2D 逐单位仿真单侧上限（每侧最多{' '}
+                <span className="num nw">{fb.limit} 个单位</span>）。
+              </p>
+              <p>
+                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含高地、窄口与复杂微操）即时算出；将单侧人数调至{' '}
+                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真与回放。
+              </p>
+            </>
+          ) : (
+            <>
+              <strong>当前对阵暂不适用 2D 逐单位战场仿真</strong>
+              <p>{fb.detailText}</p>
+              <p>下方保留既有伤害拆解与对照结果；更换为具正常碰撞与重复普攻的战斗单位即可启用 2D 逐单位仿真与回放。</p>
+            </>
+          )}
         </div>
       </section>
     );
   }
-  return <BattleReplayStage model={props.model} unitById={props.unitById} />;
+
+  return (
+    <BattleReplay2DStage
+      vm={props.vm}
+      activeSig={props.activeSig}
+      unitById={props.unitById}
+      seed={props.seed}
+      isCustomSeed={props.isCustomSeed}
+      showPendingOverlay={props.showPendingOverlay}
+      onRetrySeed={props.onRetrySeed}
+      onResetSeed={props.onResetSeed}
+      batch={props.batch}
+    />
+  );
 }
 
-function BattleReplayStage({ model, unitById }: { model: BattleReplayModel; unitById: Record<number, Unit> }) {
-  const [{ time, playing }, setPlayback] = useState({ time: 0, playing: false });
+function BattleReplay2DStage({
+  vm,
+  activeSig,
+  unitById,
+  seed,
+  isCustomSeed,
+  showPendingOverlay = false,
+  onRetrySeed,
+  onResetSeed,
+  batch,
+}: {
+  readonly vm: Sim2dReplayViewModel;
+  readonly activeSig: string;
+  readonly unitById: Record<number, Unit>;
+  readonly seed: number;
+  readonly isCustomSeed: boolean;
+  readonly showPendingOverlay?: boolean;
+  readonly onRetrySeed?: () => void;
+  readonly onResetSeed?: () => void;
+  readonly batch?: UseSim2dBatchController;
+}) {
+  // P1-1：渲染期派生播放头重置（零外层 key 卸载，零 set-state-in-effect）
+  const [playback, setPlayback] = useState<{ sig: string; time: number; playing: boolean }>({ sig: activeSig, time: 0, playing: false });
   const [speed, setSpeed] = useState(1);
-  const [isNarrow, setIsNarrow] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY).matches : false,
-  );
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia(NARROW_QUERY);
-    const sync = () => setIsNarrow(mq.matches);
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
+  const activePlayback = playback.sig === activeSig ? playback : { sig: activeSig, time: 0, playing: false };
+  const duration = vm.summary.duration;
+  const clampedTime = Math.max(0, Math.min(duration, activePlayback.time));
+  const playing = activePlayback.playing && duration > 0;
 
-  const duration = model.duration;
   useEffect(() => {
     if (!playing || duration <= 0) return;
     let last = performance.now();
@@ -75,70 +137,84 @@ function BattleReplayStage({ model, unitById }: { model: BattleReplayModel; unit
       const delta = Math.min(Math.max(0, (now - last) / 1000), 0.1) * speed;
       last = now;
       setPlayback((prev) => {
-        const next = Math.min(duration, prev.time + delta);
-        return { time: next, playing: next < duration };
+        const baseTime = prev.sig === activeSig ? prev.time : 0;
+        const next = Math.min(duration, baseTime + delta);
+        return { sig: activeSig, time: next, playing: next < duration };
       });
       frameId = requestAnimationFrame(tick);
     };
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, [playing, speed, duration]);
+  }, [playing, speed, duration, activeSig]);
 
-  const isCompact = isNarrow || isLargeAggregate(model);
-  const snap = replayAt(model, time);
-  const gapText =
-    snap.gap <= 1e-6
-      ? '0.0 格（已贴身）'
-      : snap.silencedMinRange !== null
-        ? `${snap.gap.toFixed(1)} 格（< ${formatHp(snap.silencedMinRange)} 格停火）`
-        : `${snap.gap.toFixed(1)} 格`;
+  const frameIndex = findSim2dFrameIndex(vm.replay.times, clampedTime);
+  const metrics = getSim2dFrameMetrics(vm, frameIndex);
 
   const togglePlay = () =>
-    setPlayback((prev) => ({
-      time: prev.time >= duration ? 0 : prev.time,
-      playing: !prev.playing,
-    }));
+    setPlayback((prev) => {
+      const curTime = prev.sig === activeSig ? prev.time : 0;
+      const curPlaying = prev.sig === activeSig ? prev.playing : false;
+      return {
+        sig: activeSig,
+        time: curTime >= duration ? 0 : curTime,
+        playing: !curPlaying,
+      };
+    });
 
   return (
-    <section className="battle-replay ds-card" aria-label="战斗过程回放" data-t="battle-replay">
+    <section className="battle-replay ds-card" aria-label="2D 战场回放" data-t="battle-replay">
       <div className="br-head ds-row-wrap-between">
         <div className="br-head-left ds-row-wrap">
-          <h3 className="duel-replay-title">战斗过程回放</h3>
-          <span className={`ds-pill br-phase is-${snap.phaseTone}`} data-t="replay-phase">
-            <Icon name={snap.phaseIcon} />
-            {snap.phaseLabel}
+          <h3 className="duel-replay-title">2D 战场回放</h3>
+          <span className={`ds-pill br-phase is-${metrics.phase.tone}`} data-t="replay-phase">
+            <Icon name={metrics.phase.icon} />
+            {metrics.phase.label}
           </span>
         </div>
         <div className="br-meta ds-row-wrap">
-          <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs">
-            阵线间距 <span className="num nw">{gapText}</span>
+          <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs" data-t="replay-seed-pill">
+            {isCustomSeed ? (
+              <>
+                布阵 <span className="num nw">#{seed}</span>
+              </>
+            ) : (
+              '默认固定布阵'
+            )}
           </span>
           <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs">
             时刻{' '}
             <span className="num nw" data-t="replay-time">
-              {Number(snap.t.toFixed(2))} / {Number(duration.toFixed(2))} 秒
+              {Number(metrics.t.toFixed(2))} / {Number(duration.toFixed(2))} 秒
             </span>
           </span>
         </div>
       </div>
 
-      <BattleStageSvg model={model} snap={snap} isCompact={isCompact} isNarrow={isNarrow} />
-      <BattleReplaySides model={model} snap={snap} unitById={unitById} />
+      <BattleStageCanvas vm={vm} metrics={metrics} showPendingOverlay={showPendingOverlay} />
+      <BattleReplaySides vm={vm} metrics={metrics} unitById={unitById} />
       <BattleReplayControls
         duration={duration}
-        time={snap.t}
+        time={metrics.t}
         playing={playing}
         speed={speed}
-        phaseLabel={snap.phaseLabel}
-        markers={model.markers}
-        activeMarkerIndex={snap.activeMarkerIndex}
-        onSeek={(nextT) => setPlayback({ time: nextT, playing: false })}
+        phaseLabel={metrics.phase.label}
+        markers={vm.markers}
+        activeMarkerIndex={metrics.activeMarkerIndex}
+        onSeek={(nextT) => setPlayback({ sig: activeSig, time: nextT, playing: false })}
         onTogglePlay={togglePlay}
-        onReplay={() => setPlayback({ time: 0, playing: true })}
+        onReplay={() => setPlayback({ sig: activeSig, time: 0, playing: true })}
         onSpeedChange={setSpeed}
       />
 
-      <p className="br-note ds-muted-xs">{BOUNDARY_NOTES[model.kind]}</p>
+      <BattleReplayRetryBar
+        seed={seed}
+        isCustomSeed={isCustomSeed}
+        onRetrySeed={onRetrySeed}
+        onResetSeed={onResetSeed}
+        batch={batch}
+      />
+
+      <p className="br-note ds-muted-xs">{REPLAY_NOTE_2D}</p>
     </section>
   );
 }

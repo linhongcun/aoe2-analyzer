@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   adjustedDuelNumericParams,
   canonDuelParams,
+  canonDuelSeed,
   decodeDuelParams,
+  decodeDuelSeed,
+  DUEL_DEFAULT_SEED,
   parseDuelNumericInput,
   type DuelNumericKey,
   type DuelParams,
 } from '../../src/domain/duelParams';
+import { SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d/types';
 import type { Mode } from '../../src/domain/duelState';
 import { DEFAULT_MIN, DEFAULT_VILS } from '../../src/domain/realCost';
 import {
@@ -358,5 +362,21 @@ describe('#281 ④ canonDuelParams', () => {
     expect(canon('m=t&vil=10&min=10')).toBe('m=t');
     expect(canon('m=t&vil=12.7&min=500')).toBe('m=t&vil=12&min=120');
     expect(canon('m=t&bud=4000')).toBe('m=t&bud=4000');
+  });
+});
+
+describe('issue 2016 duel seed codec', () => {
+  it('locks DUEL_DEFAULT_SEED === SIM2D_DEFAULT_SEED and roundtrips valid custom seeds only', () => {
+    expect(DUEL_DEFAULT_SEED).toBe(SIM2D_DEFAULT_SEED);
+    expect(decodeDuelSeed(q(''))).toBe(DUEL_DEFAULT_SEED);
+    expect(decodeDuelSeed(q('seed=12345'))).toBe(12345);
+    for (const bad of ['', '0', '-5', '1.5', 'abc', '999999999999']) {
+      expect(decodeDuelSeed(q(`seed=${bad}`)), bad).toBe(DUEL_DEFAULT_SEED);
+    }
+    expect(decodeDuelSeed(q('seed=1001&seed=1002'))).toBe(DUEL_DEFAULT_SEED);
+
+    expect(canonDuelSeed(q('m=n&seed=188329'), DUEL_DEFAULT_SEED).toString()).toBe('m=n');
+    expect(canonDuelSeed(q('m=n'), 54321).toString()).toBe('m=n&seed=54321');
+    expect(canonDuelSeed(q('m=n&seed=abc'), DUEL_DEFAULT_SEED).toString()).toBe('m=n');
   });
 });

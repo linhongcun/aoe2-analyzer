@@ -3,6 +3,7 @@ import type { DuelResult, GroupResult, OneVOneResult } from '../../../domain/due
 import { formatHp } from '../../../domain/hpFormat';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { MixedFightResult } from '../../../domain/mixedFight';
+import type { Sim2dSummary } from '../../../domain/sim2d/types';
 import { r1, type Resolved } from './duelSide';
 
 export const GROUP_STOP_LABELS = {
@@ -170,3 +171,130 @@ export const MIXED_READY_SUMMARY: DuelSummary = {
   headline: '双方配置已就绪',
   metrics: [{ prefix: '点右侧按钮生成战果', value: '' }],
 };
+
+/** issue 2016：2D 1v1 胜负结论与指标单一真源，供结果卡与窄屏吸顶条共用。 */
+export function summarizeSim2dOneVOne(a: Resolved, b: Resolved, s: Sim2dSummary): DuelSummary {
+  if (s.status === 'disengaged') {
+    return {
+      winner: 'draw',
+      icon: 'info',
+      headline: GROUP_STOP_LABELS.disengaged,
+      metrics: [
+        { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
+        { prefix: 'A 剩余 ', value: `${s.a.total.alive} / 1` },
+        { prefix: 'B 剩余 ', value: `${s.b.total.alive} / 1` },
+      ],
+    };
+  }
+  if (s.status === 'timeout') {
+    return {
+      winner: 'draw',
+      icon: 'info',
+      headline: GROUP_STOP_LABELS.timeout,
+      metrics: [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }],
+    };
+  }
+  if (s.status === 'draw' || s.winner === 'draw' || s.winner === null) {
+    return {
+      winner: 'draw',
+      icon: 'trophy',
+      headline: '平局（同时击杀）',
+      metrics: [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }],
+    };
+  }
+  const winnerSide = s.winner === 'a' ? a : b;
+  const winnerHp = s.winner === 'a' ? s.a.total.hp : s.b.total.hp;
+  return {
+    winner: s.winner,
+    icon: 'trophy',
+    headline: `${s.winner === 'a' ? 'A' : 'B'} · ${winnerSide.u.zh} 获胜`,
+    metrics: [
+      { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
+      { prefix: '剩余生命 ', value: `${formatHp(winnerHp)} / ${formatHp(winnerSide.F.hp)}` },
+    ],
+  };
+}
+
+/** issue 2016：2D 群战 / 等资源 / 等采集时间 胜负结论与指标单一真源。 */
+export function summarizeSim2dGroup(a: Resolved, b: Resolved, s: Sim2dSummary): DuelSummary {
+  if (s.status === 'disengaged') {
+    return {
+      winner: 'draw',
+      icon: 'info',
+      headline: GROUP_STOP_LABELS.disengaged,
+      metrics: [
+        { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
+        { prefix: 'A 剩余 ', value: `${s.a.total.alive} / ${s.a.total.initial}` },
+        { prefix: 'B 剩余 ', value: `${s.b.total.alive} / ${s.b.total.initial}` },
+      ],
+    };
+  }
+  if (s.status === 'timeout') {
+    return {
+      winner: 'draw',
+      icon: 'info',
+      headline: GROUP_STOP_LABELS.timeout,
+      metrics: [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }],
+    };
+  }
+  if (s.status === 'draw' || s.winner === 'draw' || s.winner === null) {
+    return {
+      winner: 'draw',
+      icon: 'trophy',
+      headline: '平局 / 同归于尽',
+      metrics: [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }],
+    };
+  }
+  const winnerSide = s.winner === 'a' ? a : b;
+  const winnerTotals = s.winner === 'a' ? s.a.total : s.b.total;
+  return {
+    winner: s.winner,
+    icon: 'trophy',
+    headline: `${s.winner === 'a' ? 'A' : 'B'} · ${winnerSide.u.zh} 获胜`,
+    metrics: [
+      { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
+      { prefix: '剩余 ', value: `${winnerTotals.alive} 个单位` },
+      { prefix: '总生命 ', value: formatHp(winnerTotals.hp) },
+    ],
+  };
+}
+
+/** issue 2016：2D 混编胜负结论与指标单一真源。 */
+export function summarizeSim2dMixed(s: Sim2dSummary, input: MixedDuelInput): DuelSummary {
+  if (s.status === 'win' && (s.winner === 'a' || s.winner === 'b')) {
+    const side = s.winner;
+    const civZh = civByEn(input[side].civ)?.zh ?? input[side].civ;
+    const army = s[side];
+    return {
+      winner: side,
+      icon: 'trophy',
+      headline: `${side.toUpperCase()} 方 · ${civZh}获胜`,
+      metrics: [
+        { prefix: '用时 ', value: `${formatHp(s.duration)} 游戏秒` },
+        { prefix: '剩余 ', value: `${army.total.alive} / ${army.total.initial} 个` },
+      ],
+    };
+  }
+  if (s.status === 'draw') {
+    return {
+      winner: 'draw',
+      icon: 'trophy',
+      headline: '双方同刻全灭',
+      metrics: [
+        { prefix: '用时 ', value: `${formatHp(s.duration)} 游戏秒` },
+        { prefix: '双方均无存活', value: '' },
+      ],
+    };
+  }
+  const stopLabel = s.status === 'disengaged' ? GROUP_STOP_LABELS.disengaged : GROUP_STOP_LABELS.timeout;
+  return {
+    winner: 'draw',
+    icon: 'info',
+    headline: stopLabel,
+    metrics: [
+      { prefix: '用时 ', value: `${formatHp(s.duration)} 游戏秒` },
+      { prefix: 'A 剩 ', value: `${s.a.total.alive} / ${s.a.total.initial}` },
+      { prefix: 'B 剩 ', value: `${s.b.total.alive} / ${s.b.total.initial}` },
+    ],
+  };
+}

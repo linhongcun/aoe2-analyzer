@@ -73,6 +73,24 @@ export function decodeDuelRelics(q: ParamReader): DuelRelics {
   return { a: read('ra'), b: read('rb') };
 }
 
+export const DUEL_DEFAULT_SEED = 188329;
+export const DUEL_SEED_MAX = 0x7fffffff;
+
+export function decodeDuelSeed(q: ParamReader, defaultSeed = DUEL_DEFAULT_SEED): number {
+  if (q.getAll && q.getAll('seed').length > 1) return defaultSeed;
+  const raw = q.get('seed');
+  if (raw === null || !STRICT_POS_INT_RE.test(raw)) return defaultSeed;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 1 && n <= DUEL_SEED_MAX ? n : defaultSeed;
+}
+
+export function canonDuelSeed(base: URLSearchParams, seed: number, defaultSeed = DUEL_DEFAULT_SEED): URLSearchParams {
+  const canon = new URLSearchParams(base);
+  const valid = Number.isSafeInteger(seed) && seed >= 1 && seed <= DUEL_SEED_MAX && seed !== defaultSeed;
+  setOrDelete(canon, 'seed', valid ? String(seed) : null);
+  return canon;
+}
+
 export function canonDuelRelics(base: URLSearchParams, relics: DuelRelics, maxBySide?: { a: number; b: number }): URLSearchParams {
   const canon = new URLSearchParams(base);
   for (const [k, v, lim] of [['ra', relics.a, maxBySide?.a ?? DEFAULT_MAX_RELICS], ['rb', relics.b, maxBySide?.b ?? DEFAULT_MAX_RELICS]] as const) {

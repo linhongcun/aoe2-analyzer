@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { useCore } from '../../../data/hooks';
 import { militaryTechAge } from '../../../domain/availabilityAge';
+import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
 import { DPS_UNAVAILABLE_REASON, fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
 import type { SideSpec } from '../../../domain/duelState';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
@@ -277,13 +278,27 @@ export function Side({
             sel={side.sel}
             cmp=""
             avail={[...side.avail, ...side.training.costs.filter((item) => !side.avail.some((row) => row.t.id === item.tech.id)).map((item) => ({ t: item.tech, ef: null }))]}
-            selectableWithoutEffect={new Set([...side.training.costs.map((item) => item.tech.id), ...applicableUnmodeledTechIds(side.avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls), ...side.sel])}
+            selectableWithoutEffect={
+              new Set([
+                ...side.training.costs.map((item) => item.tech.id),
+                ...applicableUnmodeledTechIds(side.avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls),
+                ...(ballisticsScope(u.id) === 'normal' ? [BALLISTICS_TECH_ID] : []),
+                ...side.sel,
+              ])
+            }
             presetExtra={(scope) => {
               const limit = scope === 'all' ? 4 : scope;
               const unmodeled = applicableUnmodeledTechIds(side.avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
+              const includeBallistics = ballisticsScope(u.id) === 'normal';
               return new Set([
                 ...side.training.costs.filter((item) => item.supported && militaryTechAge(side.civ, item.tech.id, item.tech.age) <= limit).map((item) => item.tech.id),
-                ...side.avail.filter((row) => unmodeled.has(row.t.id) && militaryTechAge(side.civ, row.t.id, row.t.age) <= limit).map((row) => row.t.id),
+                ...side.avail
+                  .filter(
+                    (row) =>
+                      (unmodeled.has(row.t.id) || (includeBallistics && row.t.id === BALLISTICS_TECH_ID)) &&
+                      militaryTechAge(side.civ, row.t.id, row.t.age) <= limit,
+                  )
+                  .map((row) => row.t.id),
               ]);
             }}
             techById={core.techById}

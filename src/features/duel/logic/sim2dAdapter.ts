@@ -1,0 +1,327 @@
+/**
+ * issue 2016：#/duel 与 2D 确定性物理引擎之间的纯逻辑适配器（零 React、零 DOM）。
+ */
+import { RETREAT_CAP, type KiteSummary, type SideKiteSummary } from '../../../domain/contactKite';
+import type { GroupResult, OneVOneResult } from '../../../domain/duel';
+import type { MixedFightResult } from '../../../domain/mixedFight';
+import {
+  SIM2D_DEFAULT_SEED,
+  SIM2D_MAX_BATCH_RUNS,
+  SIM2D_MAX_PER_SIDE,
+  SIM2D_UNIT_FRAME_STRIDE,
+  SIM2D_UNIT_STATE,
+  type Sim2dFallback,
+  type Sim2dFallbackReason,
+  type Sim2dReplay,
+  type Sim2dRowInput,
+  type Sim2dSide,
+  type Sim2dSummary,
+} from '../../../domain/sim2d/types';
+import { perUnitCost, unitTrainCount } from '../../../domain/trainBatch';
+import type { Resolved } from './duelSide';
+import type { DuelSummary } from './duelSummary';
+import type { Sim2dReplayViewModel } from './sim2dViewModel';
+
+export const DUEL_SIM2D_BATCH_RUNS = Math.min(10, SIM2D_MAX_BATCH_RUNS);
+
+export type DuelEngineKind = 'sim2d' | 'analytic-fallback' | 'static-fallback';
+
+export interface Sim2dOpeningSummary {
+  readonly side: Sim2dSide;
+  readonly volleys: number;
+  readonly duration: number;
+}
+
+export interface Sim2dFallbackNotice {
+  readonly kind: 'over-unit-cap' | 'static-fallback';
+  readonly reason: Sim2dFallbackReason | 'worker-error';
+  readonly limit: number;
+  readonly na: number;
+  readonly nb: number;
+  readonly detailText: string;
+}
+
+export interface DuelResolvedOutcome {
+  readonly engineKind: DuelEngineKind;
+  readonly configSig: string;
+  readonly seed: number;
+  readonly isCustomSeed: boolean;
+  readonly sim2d?: {
+    readonly summary: Sim2dSummary;
+    readonly replay: Sim2dReplay;
+    readonly viewModel: Sim2dReplayViewModel;
+    readonly kiteSummary: KiteSummary;
+    readonly opening: Sim2dOpeningSummary | null;
+  };
+  readonly fallbackNotice?: Sim2dFallbackNotice;
+  readonly oneFallback?: OneVOneResult;
+  readonly groupFallback?: GroupResult;
+  readonly mixedFallback?: MixedFightResult;
+  readonly stickySummary: DuelSummary | null;
+}
+
+const EPS = 1e-6;
+
+/** 将 Resolved 转换为 Sim2dRowInput，单价按 perUnitCost 与 TradeRow 严格同口径折算。 */
+export function buildSim2dRowInput(resolved: Resolved, count: number): Sim2dRowInput {
+  const trainCount = unitTrainCount(resolved.owner);
+  const unitCost = perUnitCost(resolved.training.price.cost, trainCount);
+  return {
+    uid: resolved.u.id,
+    count,
+    pic: resolved.u.pic,
+    fighter: {
+      ...resolved.F,
+      cost: unitCost,
+    },
+  };
+}
+
+function buildSideKite(
+  side: Sim2dSide,
+  summary: Sim2dSummary,
+  rows: readonly Sim2dRowInput[],
+  replay?: Sim2dReplay,
+): SideKiteSummary {
+  const raw = summary[side].kite;
+  const firstRangedIdx = rows.findIndex((r) => r.fighter.ranged);
+  const hadMeleeFront = firstRangedIdx > 0;
+
+  let capHitX: number | null = null;
+  if (raw.capHit && replay) {
+    const capEv = replay.events.find((e) => e.kind === 'retreat_cap' && e.side === side);
+    if (capEv && typeof capEv.x === 'number' && Number.isFinite(capEv.x)) {
+      capHitX = capEv.x;
+    }
+  }
+
+  const clearedFrontNames: string[] = [];
+  let lastClearedMeleeFrontT: number | null = null;
+  if (hadMeleeFront) {
+    for (let i = 0; i < firstRangedIdx; i++) {
+      const row = rows[i]!;
+      if (!row.fighter.ranged && (summary[side].rows[i]?.alive ?? 0) === 0) {
+        if (!clearedFrontNames.includes(row.fighter.name)) {
+          clearedFrontNames.push(row.fighter.name);
+        }
+        if (replay) {
+          const depEv = replay.events.find((e) => e.kind === 'row_depleted' && e.side === side && e.rowIndex === i);
+          if (depEv && (lastClearedMeleeFrontT === null || depEv.t > lastClearedMeleeFrontT)) {
+            lastClearedMeleeFrontT = depEv.t;
+          }
+        }
+      }
+    }
+  }
+
+  let activatedAt: number | null = null;
+  if (hadMeleeFront && raw.triggered) {
+    const kiteEv = replay?.events.find((e) => e.kind === 'kite_start' && e.side === side);
+    activatedAt = kiteEv ? kiteEv.t : lastClearedMeleeFrontT;
+  }
+
+  const rangedNames: string[] = [];
+  for (const row of rows) {
+    if (row.fighter.ranged && !rangedNames.includes(row.fighter.name)) {
+      rangedNames.push(row.fighter.name);
+    }
+  }
+
+  const primaryRanged = firstRangedIdx >= 0 ? rows[firstRangedIdx]! : null;
+  const rawDelay = primaryRanged ? (primaryRanged.fighter.contact?.attackDelaySeconds ?? primaryRanged.fighter.contact?.firstHitDelay ?? 0) : 0;
+  const attackDelaySeconds = primaryRanged ? Math.max(0, Math.min(rawDelay, primaryRanged.fighter.rof)) : 0;
+  const moveWindowSeconds = primaryRanged ? Math.max(0, primaryRanged.fighter.rof - attackDelaySeconds) : 0;
+
+  return {
+    enabled: raw.enabled,
+    triggered: raw.triggered,
+    retreated: raw.retreated,
+    retreatCap: RETREAT_CAP,
+    capHit: raw.capHit,
+    capHitAt: raw.capHitAt,
+    capHitX,
+    activatedAt,
+    clearedFrontNames,
+    rangedName: rangedNames.join('、'),
+    attackDelaySeconds,
+    moveWindowSeconds,
+    hadMeleeFront,
+  };
+}
+
+/** 13 字段完整拉扯摘要适配器（零修改 issue 2015 引擎契约，100% 复用 KiteSummaryCard）。 */
+export function buildSim2dKiteSummary(
+  summary: Sim2dSummary,
+  aRows: readonly Sim2dRowInput[],
+  bRows: readonly Sim2dRowInput[],
+  replay?: Sim2dReplay,
+): KiteSummary {
+  return {
+    a: buildSideKite('a', summary, aRows, replay),
+    b: buildSideKite('b', summary, bRows, replay),
+    disengagedAt: summary.keyTimes.disengagedAt,
+  };
+}
+
+/** 同源推导单侧远程先手轮次（按 shotsFired 与盲区/近战接敌截断约束，1v1 结论行与回放共用）。 */
+export function deriveSim2dOpeningSummary(
+  summary: Sim2dSummary,
+  aRows: readonly Sim2dRowInput[],
+  bRows: readonly Sim2dRowInput[],
+  blindEnterAt?: Partial<Record<Sim2dSide, number | null>>,
+): Sim2dOpeningSummary | null {
+  const { firstFireAt, firstFireSide, meleeContactAt } = summary.keyTimes;
+  if (firstFireAt === null || (firstFireSide !== 'a' && firstFireSide !== 'b')) return null;
+  const rows = firstFireSide === 'a' ? aRows : bRows;
+  const rangedIndices: number[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i]!.fighter.ranged) rangedIndices.push(i);
+  }
+  if (!rangedIndices.length) return null;
+  if (meleeContactAt !== null && firstFireAt >= meleeContactAt - EPS) return null;
+
+  const sideSummary = summary[firstFireSide];
+  let sideShotsFired = 0;
+  let minRof = Infinity;
+  let minDelay = Infinity;
+  for (const idx of rangedIndices) {
+    sideShotsFired += sideSummary.rows[idx]?.shotsFired ?? 0;
+    const f = rows[idx]!.fighter;
+    if (f.rof > 0 && f.rof < minRof) minRof = f.rof;
+    const d = f.contact?.attackDelaySeconds ?? f.contact?.firstHitDelay ?? 0;
+    if (d < minDelay) minDelay = d;
+  }
+  if (sideShotsFired <= 0 || !Number.isFinite(minRof) || minRof <= 0) return null;
+
+  const blindAt = blindEnterAt?.[firstFireSide] ?? null;
+  const openingEnd = Math.min(meleeContactAt ?? summary.duration, blindAt ?? Infinity);
+  const duration = Math.max(0, openingEnd - firstFireAt);
+  const effDelay = Number.isFinite(minDelay) ? Math.max(0, minDelay) : 0;
+  const estimated = Math.max(1, Math.floor(Math.max(0, duration - effDelay + EPS) / minRof) + 1);
+  const volleys = Math.min(sideShotsFired, estimated);
+  return { side: firstFireSide, volleys, duration };
+}
+
+export function formatSim2dFallback(fb: Sim2dFallback, na: number, nb: number): Sim2dFallbackNotice {
+  if (fb.reason === 'over-unit-cap') {
+    return {
+      kind: 'over-unit-cap',
+      reason: fb.reason,
+      limit: fb.limit ?? SIM2D_MAX_PER_SIDE,
+      na,
+      nb,
+      detailText: fb.message,
+    };
+  }
+  return {
+    kind: 'static-fallback',
+    reason: fb.reason,
+    limit: SIM2D_MAX_PER_SIDE,
+    na,
+    nb,
+    detailText: fb.message,
+  };
+}
+
+export function formatSim2dWorkerErrorFallback(message: string, na: number, nb: number): Sim2dFallbackNotice {
+  return {
+    kind: 'static-fallback',
+    reason: 'worker-error',
+    limit: SIM2D_MAX_PER_SIDE,
+    na,
+    nb,
+    detailText: message || '2D 后台推演异常，已自动回落快速解析引擎。',
+  };
+}
+
+/** 从 2D 帧缓冲抽取群战存活阶梯线 [t, aAlive, bAlive][]。 */
+export function buildSim2dGroupTimeline(replay: Sim2dReplay): [number, number, number][] {
+  const { frameCount, aRowCount, bRowCount, times, rowAlive } = replay;
+  const totalRows = aRowCount + bRowCount;
+  const out: [number, number, number][] = [];
+  let prevA = -1;
+  let prevB = -1;
+  for (let f = 0; f < frameCount; f++) {
+    const base = f * totalRows;
+    let aAlive = 0;
+    let bAlive = 0;
+    for (let i = 0; i < aRowCount; i++) aAlive += rowAlive[base + i] ?? 0;
+    for (let i = 0; i < bRowCount; i++) bAlive += rowAlive[base + aRowCount + i] ?? 0;
+    if (f === 0 || f === frameCount - 1 || aAlive !== prevA || bAlive !== prevB) {
+      out.push([times[f] ?? 0, aAlive, bAlive]);
+      prevA = aAlive;
+      prevB = bAlive;
+    }
+  }
+  return out;
+}
+
+/** 从 2D 1v1 帧缓冲按对手血量阶降抽取攻击命中时刻点（最多 maxHits 个）。 */
+export function sampleSim2dOneHitTimes(replay: Sim2dReplay, attackerSide: Sim2dSide, maxHits = 60): number[] {
+  const defenderIdx = replay.units.findIndex((u) => u.side !== attackerSide);
+  if (defenderIdx < 0 || replay.frameCount <= 1) return [];
+  const { frameCount, unitCount, times, unitFrames } = replay;
+  const raw: number[] = [];
+  let prevHpRatio = unitFrames[defenderIdx * SIM2D_UNIT_FRAME_STRIDE + 3] ?? 1;
+  for (let f = 1; f < frameCount; f++) {
+    const hpRatio = unitFrames[(f * unitCount + defenderIdx) * SIM2D_UNIT_FRAME_STRIDE + 3] ?? 0;
+    if (hpRatio < prevHpRatio - EPS) {
+      raw.push(times[f] ?? 0);
+    }
+    prevHpRatio = hpRatio;
+  }
+  if (raw.length <= maxHits) return raw;
+  const out: number[] = [];
+  for (let i = 0; i < maxHits; i++) {
+    const idx = Math.round((i / (maxHits - 1)) * (raw.length - 1));
+    out.push(raw[idx]!);
+  }
+  return out;
+}
+
+/** 积分指定侧指定行的交战单位·秒（Windup 或 Attacking 状态）。 */
+export function computeSim2dEngagedSeconds(replay: Sim2dReplay, side: Sim2dSide, rowIndex: number): number {
+  const { frameCount, unitCount, times, unitFrames, units } = replay;
+  if (frameCount <= 1) return 0;
+  const indices: number[] = [];
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i]!;
+    if (u.side === side && u.rowIndex === rowIndex) indices.push(i);
+  }
+  if (!indices.length) return 0;
+  let total = 0;
+  for (let f = 1; f < frameCount; f++) {
+    const dt = Math.max(0, (times[f] ?? 0) - (times[f - 1] ?? 0));
+    if (dt <= 0) continue;
+    let active = 0;
+    const frameBase = f * unitCount;
+    for (const uIdx of indices) {
+      const stateCode = unitFrames[(frameBase + uIdx) * SIM2D_UNIT_FRAME_STRIDE + 4];
+      if (stateCode === SIM2D_UNIT_STATE.Windup || stateCode === SIM2D_UNIT_STATE.Attacking) {
+        active++;
+      }
+    }
+    total += active * dt;
+  }
+  return total;
+}
+
+/** 生成 1000..999999 的随机正整数复试种子（排除 prevSeed 与默认固定种子）。 */
+export function nextRandomSeed(prevSeed: number): number {
+  const MIN = 1000;
+  const SPAN = 999000;
+  const pick = (): number => {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return MIN + (buf[0]! % SPAN);
+    }
+    return MIN + Math.floor(Math.random() * SPAN);
+  };
+  for (let i = 0; i < 16; i++) {
+    const candidate = pick();
+    if (candidate !== prevSeed && candidate !== SIM2D_DEFAULT_SEED) return candidate;
+  }
+  const fallback = ((prevSeed + 7919) % SPAN) + MIN;
+  return fallback === SIM2D_DEFAULT_SEED ? fallback + 1 : fallback;
+}

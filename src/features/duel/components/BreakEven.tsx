@@ -83,7 +83,7 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
           <Icon name="scale" /> 算盈亏平衡
         </button>
         <small className="note">
-          A 至少要多少个才能打赢 <span className="num nw">B × {nb}</span>
+          A 至少要多少个才能打赢 <span className="num nw">B × {nb}</span>（批量反解走快速解析引擎，打开后可在 2D 逐单位仿真中核验）
         </small>
       </div>
     );
@@ -105,8 +105,12 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
       )}
       <section className={'be-card' + (stale ? ' is-stale' : '')} aria-label="盈亏平衡点">
         <h2 className="be-title">
-          <Icon name="scale" /> 盈亏平衡点
+          <Icon name="scale" /> 盈亏平衡点{' '}
+          <span className="duel-engine-pill is-fallback">快速解析引擎</span>
         </h2>
+        <p className="note">
+          盈亏平衡需连续试算多档人数，自动复用快速解析引擎估算门槛（开阔平地共享接触面近似，不含高地、窄口与复杂微操）；点击下方「在 N vs M 中打开」可切入 2D 逐单位仿真复核实战细节。
+        </p>
         {r.interrupted ? (
           <div className="be-cap" role="status">
             <b>盈亏平衡计算中止</b>

@@ -1,0 +1,246 @@
+/**
+ * issue 2016：2D 战场 Canvas 纯渲染器主入口（热路径零对象分配、双主题纯令牌、预留 4px 血条间距）。
+ */
+import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE } from '../../../domain/sim2d/types';
+import { drawCanvasHud, drawEffectsAndProjectiles, drawFacingMarker, drawUnitShape, type Sim2dCamera } from './sim2dCanvasLayers';
+import { getSim2dUnitIcon } from './sim2dIconCache';
+import type { Sim2dPalette } from './sim2dPalette';
+import type { Sim2dReplayViewModel } from './sim2dViewModel';
+
+export interface Sim2dCanvasDrawParams {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly width: number;
+  readonly height: number;
+  readonly vm: Sim2dReplayViewModel;
+  readonly frameIndex: number;
+  readonly palette: Sim2dPalette;
+  readonly onIconReady?: () => void;
+}
+
+const DEATH_FADE_SEC = 2.0;
+const MIN_WORLD_W = 8;
+const MIN_WORLD_H = 5;
+const HP_GAP_PX = 4; // 预留 issue 2017 机制徽标 4px 间距
+
+let sortedIndices = new Int32Array(0);
+let sortedYs = new Float32Array(0);
+
+function ensureSortBuffers(n: number) {
+  if (sortedIndices.length < n) {
+    sortedIndices = new Int32Array(n);
+    sortedYs = new Float32Array(n);
+  }
+}
+
+export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, onIconReady }: Sim2dCanvasDrawParams): void {
+  if (width <= 0 || height <= 0) return;
+  const { replay, deathTimes, blindUnitMask, retreatCapLines } = vm;
+  const f = Math.min(Math.max(0, frameIndex), Math.max(0, replay.frameCount - 1));
+  const t = replay.times[f] ?? 0;
+  const { bounds, units, unitCount, unitFrames } = replay;
+
+  let maxOutR = 0.25;
+  for (let i = 0; i < unitCount; i++) if (units[i]!.outlineRadius > maxOutR) maxOutR = units[i]!.outlineRadius;
+  const padWorld = Math.max(1.8, maxOutR * 3);
+  const worldW = Math.max(MIN_WORLD_W, bounds.maxX - bounds.minX + padWorld * 2);
+  const worldH = Math.max(MIN_WORLD_H, bounds.maxY - bounds.minY + padWorld * 2);
+  const cx = (bounds.minX + bounds.maxX) * 0.5;
+  const cy = (bounds.minY + bounds.maxY) * 0.5;
+  const scale = Math.min(width / worldW, height / worldH);
+  const toX = (wx: number) => width * 0.5 + (wx - cx) * scale;
+  const toY = (wy: number) => height * 0.5 + (wy - cy) * scale;
+  const gridStep = scale * 2 >= 42 ? 2 : 5;
+  const cam: Sim2dCamera = { width, height, cx, cy, scale, gridStep, toX, toY };
+
+  ctx.save();
+  // 1. 地层：平地底色 + 阵营洗底 + 网格 + 中轴 + 40 格退距线 + 盲区环
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(0, 0, width, height);
+
+  const midScreenX = Math.min(width, Math.max(0, toX(0)));
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = palette.sideASoft;
+  ctx.fillRect(0, 0, midScreenX, height);
+  ctx.fillStyle = palette.sideBSoft;
+  ctx.fillRect(midScreenX, 0, width - midScreenX, height);
+  ctx.globalAlpha = 1;
+
+  const visMinX = cx - width / (2 * scale);
+  const visMaxX = cx + width / (2 * scale);
+  const visMinY = cy - height / (2 * scale);
+  const visMaxY = cy + height / (2 * scale);
+  ctx.strokeStyle = palette.grid;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let gx = Math.floor(visMinX / gridStep) * gridStep; gx <= visMaxX; gx += gridStep) {
+    const sx = Math.round(toX(gx)) + 0.5;
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx, height);
+  }
+  for (let gy = Math.floor(visMinY / gridStep) * gridStep; gy <= visMaxY; gy += gridStep) {
+    const sy = Math.round(toY(gy)) + 0.5;
+    ctx.moveTo(0, sy);
+    ctx.lineTo(width, sy);
+  }
+  ctx.stroke();
+
+  ctx.save();
+  ctx.strokeStyle = palette.border;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(midScreenX, 0);
+  ctx.lineTo(midScreenX, height);
+  ctx.stroke();
+  ctx.restore();
+
+  for (const line of retreatCapLines) {
+    const lx = toX(line.x);
+    if (lx < -4 || lx > width + 4) continue;
+    ctx.save();
+    ctx.strokeStyle = line.hit ? palette.hpWarn : palette.muted;
+    ctx.lineWidth = line.hit ? 1.8 : 1.2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(lx, 0);
+    ctx.lineTo(lx, height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = `600 11px ${palette.fontSans}`;
+    ctx.fillStyle = line.hit ? palette.hpWarn : palette.muted;
+    ctx.fillText(`${line.side.toUpperCase()} 40格`, Math.min(width - 48, Math.max(6, lx + 4)), 16);
+    ctx.restore();
+  }
+
+  const frameBase = f * unitCount;
+  for (let i = 0; i < unitCount; i++) {
+    if (blindUnitMask[frameBase + i] !== 1) continue;
+    const mr = vm.unitMinRanges[i]!;
+    if (mr <= 0) continue;
+    const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
+    ctx.save();
+    ctx.strokeStyle = palette.hpWarn;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.65;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(toX(unitFrames[off]!), toY(unitFrames[off + 1]!), Math.max(8, mr * scale), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2. 阵亡淡出层（0..2s 淡出，残留 0.12 幽灵环与叉号）
+  for (let i = 0; i < unitCount; i++) {
+    const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
+    if (unitFrames[off + 4] !== SIM2D_UNIT_STATE.Dead) continue;
+    const dtDead = deathTimes[i]! >= 0 ? Math.max(0, t - deathTimes[i]!) : DEATH_FADE_SEC;
+    const alpha = dtDead < DEATH_FADE_SEC ? 0.12 + 0.45 * (1 - dtDead / DEATH_FADE_SEC) : 0.12;
+    const sx = toX(unitFrames[off]!);
+    const sy = toY(unitFrames[off + 1]!);
+    const rPx = Math.min(18, Math.max(6, units[i]!.outlineRadius * scale));
+    const cross = Math.max(3, rPx * 0.42);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(sx, sy, rPx * 0.78, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = units[i]!.side === 'a' ? palette.sideA : palette.sideB;
+    ctx.beginPath();
+    ctx.moveTo(sx - cross, sy - cross);
+    ctx.lineTo(sx + cross, sy + cross);
+    ctx.moveTo(sx + cross, sy - cross);
+    ctx.lineTo(sx - cross, sy + cross);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. 存活单位层（按 y 升序渲染）
+  ensureSortBuffers(unitCount);
+  let aliveCount = 0;
+  for (let i = 0; i < unitCount; i++) {
+    const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
+    if (unitFrames[off + 4] === SIM2D_UNIT_STATE.Dead) continue;
+    sortedIndices[aliveCount] = i;
+    sortedYs[aliveCount] = unitFrames[off + 1]!;
+    aliveCount++;
+  }
+  for (let i = 1; i < aliveCount; i++) {
+    const keyIdx = sortedIndices[i]!;
+    const keyY = sortedYs[i]!;
+    let j = i - 1;
+    while (j >= 0 && sortedYs[j]! > keyY) {
+      sortedIndices[j + 1] = sortedIndices[j]!;
+      sortedYs[j + 1] = sortedYs[j]!;
+      j--;
+    }
+    sortedIndices[j + 1] = keyIdx;
+    sortedYs[j + 1] = keyY;
+  }
+
+  for (let k = 0; k < aliveCount; k++) {
+    const i = sortedIndices[k]!;
+    const u = units[i]!;
+    const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
+    const sx = toX(unitFrames[off]!);
+    const sy = toY(unitFrames[off + 1]!);
+    const facing = unitFrames[off + 2]!;
+    const hpRatio = Math.max(0, Math.min(1, unitFrames[off + 3]!));
+    const stateCode = unitFrames[off + 4]!;
+    const rPx = Math.min(18, Math.max(6, u.outlineRadius * scale));
+    const sideColor = u.side === 'a' ? palette.sideA : palette.sideB;
+    const icon = rPx >= 9 ? getSim2dUnitIcon(u.pic, onIconReady) : null;
+
+    drawUnitShape(ctx, sx, sy, rPx, u, sideColor, palette.surface, icon);
+    drawFacingMarker(ctx, sx, sy, rPx, facing, u.side, sideColor, palette.surface);
+
+    if (stateCode === SIM2D_UNIT_STATE.Windup) {
+      ctx.save();
+      ctx.strokeStyle = palette.hpWarn;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, rPx + 2.6, facing - 0.75, facing + 0.75);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (!u.ranged && stateCode === SIM2D_UNIT_STATE.Attacking) {
+      ctx.save();
+      ctx.strokeStyle = sideColor;
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(sx, sy, rPx + 6, facing - 0.65, facing + 0.65);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (blindUnitMask[frameBase + i] === 1) {
+      ctx.save();
+      ctx.strokeStyle = palette.hpWarn;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 2]);
+      ctx.beginPath();
+      ctx.arc(sx, sy, rPx + 4.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const barW = Math.max(14, Math.min(34, rPx * 2.1));
+    const barH = rPx >= 11 ? 4 : 3;
+    const bx = sx - barW * 0.5;
+    const by = sy - rPx - HP_GAP_PX - barH;
+    ctx.fillStyle = palette.control;
+    ctx.fillRect(bx, by, barW, barH);
+    ctx.fillStyle = hpRatio > 0.5 ? palette.hpGood : hpRatio > 0.25 ? palette.hpWarn : palette.hpBad;
+    ctx.fillRect(bx, by, barW * hpRatio, barH);
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(bx, by, barW, barH);
+  }
+
+  // 4. 特效与弹道层 + 5. HUD 层
+  drawEffectsAndProjectiles(ctx, replay, f, cam, palette);
+  drawCanvasHud(ctx, cam, palette);
+  ctx.restore();
+}
