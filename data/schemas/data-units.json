@@ -232,6 +232,32 @@
       "rechargeDuration": { "type": "number", "minimum": 0 },
       "totalProjectiles": { "type": "integer", "minimum": 2 },
       "hasSecondaryProjectile": { "type": "boolean" },
+      "secondaryProjectile": {
+        "type": "object",
+        "properties": {
+          "speed": { "type": "number", "exclusiveMinimum": 0 },
+          "atks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "required": ["speed", "atks"],
+        "additionalProperties": false
+      },
       "chargeMultiProjectiles": { "type": "boolean" },
       "attackDelaySeconds": {
         "type": "number",

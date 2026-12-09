@@ -1,0 +1,282 @@
+/**
+ * issue 2017：#/duel 单兵与混编共用的 2D 特色战斗机制配置适配器（纯函数，零 React/UI）。
+ * 严守：副弹丸增量仅聚合 a === 107（禁叠加 a === 102）；下马步兵经 projectSubformUnit + simTechs + selectTrainingIds 精确派生且 cost = {}。
+ */
+import { DAT, extractRegenPerMinEffects, type DatEco } from '../../../domain/datEffects';
+import { fighterFrom } from '../../../domain/duel';
+import { selectTrainingIds } from '../../../domain/duelTrainingCost';
+import { resolveTechChargeGrant } from '../../../domain/duelUnmodeledEco';
+import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit } from '../../../domain/scriptedUnmodeled';
+import {
+  SIM2D_SPECIAL_MECH_ORDER,
+  type Sim2dRowChargeConfig,
+  type Sim2dRowInput,
+  type Sim2dRowSpecialConfig,
+  type Sim2dSpecialMechId,
+} from '../../../domain/sim2d/types';
+import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
+import type { Tech, Unit } from '../../../domain/types';
+import { projectSubformUnit } from '../../../domain/unitForm';
+import { selectedTechsOf, type Resolved } from './duelSide';
+import { buildSim2dRowInput } from './sim2dAdapter';
+
+const EPS = 1e-9;
+
+function applyOp(val: number, op: string | undefined, v: number): number {
+  if (op === 'set') return v;
+  if (op === 'mul') return val * v;
+  return val + v;
+}
+
+function activeCivBonusEntries(civ: string, age: number, selectedEn: ReadonlySet<string>) {
+  return (DAT.civs[civ]?.bonus ?? []).filter(
+    (entry) => entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selectedEn.has(reqEn))),
+  );
+}
+
+/** 仅聚合 a === 107（TotalProjectiles）正增量，严禁叠加 a === 102（MaxTotalProjectiles）防止副弹双计。 */
+function extraProjFromEcoA107(eco: readonly DatEco[] | undefined, unitId: number): number {
+  if (!eco?.length) return 0;
+  let delta = 0;
+  for (const item of eco) {
+    if (item.a !== 107 || !item.t?.includes(unitId) || typeof item.v !== 'number' || !Number.isFinite(item.v)) continue;
+    if (item.op === 'add' && item.v > 0) delta += item.v;
+    else if (item.op === 'set' && item.v > 1) delta = Math.max(delta, item.v - 1);
+  }
+  return Math.max(0, Math.round(delta));
+}
+
+function isOrganGunScatter(u: Unit): boolean {
+  return (
+    (u.totalProjectiles ?? 0) > 1 &&
+    !u.hasSecondaryProjectile &&
+    u.blast === 0 &&
+    !u.projectilePassThrough &&
+    u.acc === 0 &&
+    (u.accuracyDispersion ?? 0) > 0
+  );
+}
+
+function deriveChargeConfig(u: Unit, selectedTechs: readonly Tech[]): Sim2dRowChargeConfig | undefined {
+  const ct = u.chargeType ?? 0;
+  if ((ct === 1 || ct === 3) && u.chargeEvent === 1 && (u.maxCharge ?? 0) > 0 && (u.rechargeRate ?? 0) > 0) {
+    return {
+      type: ct,
+      maxCharge: u.maxCharge!,
+      rechargeRate: u.rechargeRate!,
+      ...(u.chargeTarget !== undefined ? { targetMask: u.chargeTarget } : {}),
+      ...(ct === 3 && u.blast > 0 && (u.blastDamage ?? 0) > 0 ? { blastRadius: u.blast, blastDamage: u.blastDamage } : {}),
+    };
+  }
+  // 科技赋予近战蓄力（如罗马 884 野战军：a:62=1, a:61=1, a:59+5, a:60+0.25）；严禁涵盖 chargeType 6/7
+  for (const tech of selectedTechs) {
+    const eco = DAT.techs[tech.en]?.eco;
+    const grant = resolveTechChargeGrant(eco, u.id, ct);
+    if (!grant || (grant.chargeType !== 1 && grant.chargeType !== 3) || grant.chargeEvent !== 1) continue;
+    let maxCharge = 0;
+    let rechargeRate = 0;
+    for (const item of eco ?? []) {
+      if (!item.t?.includes(u.id) || typeof item.v !== 'number' || !Number.isFinite(item.v)) continue;
+      if (item.a === 59) maxCharge = applyOp(maxCharge, item.op, item.v);
+      else if (item.a === 60) rechargeRate = applyOp(rechargeRate, item.op, item.v);
+    }
+    if (maxCharge > 0 && rechargeRate > 0) {
+      return {
+        type: grant.chargeType,
+        maxCharge,
+        rechargeRate,
+        ...(u.chargeTarget !== undefined ? { targetMask: u.chargeTarget } : {}),
+      };
+    }
+  }
+  return undefined;
+}
+
+function deriveDismountConfig(ctx: SimContext, resolved: Resolved): Sim2dRowSpecialConfig['dismount'] | undefined {
+  const u = resolved.u;
+  if (u.form?.kind !== 'dismount') return undefined;
+  const dismountUnit = projectSubformUnit(u, u.form);
+  const avail = simTechs(ctx, dismountUnit, resolved.civ);
+  let dSel: Set<number>;
+  if (resolved.spec.techs === 'f' || resolved.spec.techs === 'c') {
+    dSel = selectTrainingIds(
+      resolved.spec.techs,
+      avail,
+      resolved.age,
+      [],
+      resolved.civ,
+      dismountUnit.id,
+      dismountUnit.chargeType ?? 0,
+      dismountUnit.combatAbility ?? 0,
+      dismountUnit.cls,
+    );
+  } else {
+    const availIds = new Set(avail.map((x) => x.t.id));
+    dSel = new Set(resolved.spec.techs.filter((id) => availIds.has(id)));
+  }
+  const dStats = simulate(ctx, dismountUnit, resolved.civ, resolved.age, dSel, new Set());
+  const dFighter = { ...fighterFrom(dismountUnit, dStats), cost: {} };
+  return {
+    uid: dismountUnit.id,
+    fighter: dFighter,
+    pic: u.pic,
+    collisionRadius: dismountUnit.collisionRadiusX ?? 0.2,
+    outlineRadius: dismountUnit.outlineRadiusX ?? 0.2,
+  };
+}
+
+function deriveRowSpecial(
+  ctx: SimContext,
+  resolved: Resolved,
+  allies: readonly Unit[],
+  opponents: readonly Unit[],
+): { special?: Sim2dRowSpecialConfig; mechIds: Sim2dSpecialMechId[] } {
+  const u = resolved.u;
+  const selectedTechs = selectedTechsOf(resolved);
+  const selectedEn = new Set(selectedTechs.map((t) => t.en));
+  const activeBonuses = activeCivBonusEntries(resolved.civ, resolved.age, selectedEn);
+
+  const mechIds: Sim2dSpecialMechId[] = [];
+  let regen: Sim2dRowSpecialConfig['regen'];
+  let armorStrip: true | undefined;
+  let killScaling: Sim2dRowSpecialConfig['killScaling'];
+  let secondaryProjectile: Sim2dRowSpecialConfig['secondaryProjectile'];
+  let dodgeShield: Sim2dRowSpecialConfig['dodgeShield'];
+  let hussiteCover: true | undefined;
+
+  // ① 蓄力 / 冲锋攻击
+  const charge = deriveChargeConfig(u, selectedTechs);
+  if (charge) mechIds.push('charge-attack');
+
+  // ② 阵亡下马二阶段
+  const dismount = deriveDismountConfig(ctx, resolved);
+  if (dismount) mechIds.push('dismount');
+
+  // ③ 战斗生命回复（固有 + 文明/科技 a:109 + 脚本科技 1007 斡鲁朵骑兵）
+  let regenPerMin = typeof u.regenRate === 'number' && Number.isFinite(u.regenRate) && u.regenRate > EPS ? u.regenRate : 0;
+  for (const bonus of activeBonuses) {
+    for (const ef of extractRegenPerMinEffects(bonus.eco, u.id)) {
+      if (ef.s === 'regenPerMin') regenPerMin = applyOp(regenPerMin, ef.op, ef.v);
+    }
+  }
+  for (const tech of selectedTechs) {
+    for (const ef of extractRegenPerMinEffects(DAT.techs[tech.en]?.eco, u.id)) {
+      if (ef.s === 'regenPerMin') regenPerMin = applyOp(regenPerMin, ef.op, ef.v);
+    }
+  }
+  const flatRatePerSec = regenPerMin > EPS ? regenPerMin / 60 : 0;
+  const hasOrdo = selectedTechs.some((t) => t.id === 1007 && hasScriptedUnmodeledTechForUnit(t.en, u.id, u.cls));
+  const combatPctPerSec = hasOrdo ? 0.025 : undefined;
+  if (flatRatePerSec > EPS || combatPctPerSec) {
+    regen = { flatRatePerSec, ...(combatPctPerSec ? { combatPctPerSec } : {}) };
+    mechIds.push('regen');
+  }
+
+  // ④ 撕裂护甲（combatAbility & 4）
+  if ((resolved.S.ca & 4) !== 0) {
+    armorStrip = true;
+    mechIds.push('armor-strip');
+  }
+
+  // ⑤ 击杀属性成长 & ⑦B 胡斯派后排减伤（复用 scriptedUnmodeled.ts 唯一真源）
+  const scripted = detectScriptedUnmodeled({ unit: u, civ: resolved.civ, selectedTechs, allies, opponents });
+  for (const s of scripted) {
+    if (s.scriptedId === 'aztecs-jaguar-warrior-kill-scaling') {
+      killScaling = { attackPerKill: 1, hpPerKill: 0, maxStacks: 4 };
+      mechIds.push('kill-scaling');
+    } else if (s.scriptedId === 'wei-tiger-cavalry-kill-scaling') {
+      killScaling = { attackPerKill: 1, hpPerKill: 10, maxStacks: 4 };
+      mechIds.push('kill-scaling');
+    } else if (s.scriptedId === 'bohemians-hussite-wagon-rear-mitigation') {
+      hussiteCover = true;
+      mechIds.push('hussite-cover');
+    }
+  }
+
+  // ⑥ 独立副弹丸与风琴炮散射
+  if (u.secondaryProjectile) {
+    let extraProj = 0;
+    for (const bonus of activeBonuses) extraProj += extraProjFromEcoA107(bonus.eco, u.id);
+    for (const tech of selectedTechs) extraProj += extraProjFromEcoA107(DAT.techs[tech.en]?.eco, u.id);
+    const count = Math.max(0, (u.totalProjectiles ?? 1) - 1) + extraProj;
+    if (count > 0) {
+      const attacks: Record<string, number> = {};
+      for (const [clsName, amt] of u.secondaryProjectile.atks) attacks[clsName] = amt;
+      secondaryProjectile = {
+        mode: 'secondary-entity',
+        count,
+        speed: u.secondaryProjectile.speed,
+        attacks,
+      };
+      mechIds.push('secondary-projectile');
+    }
+  } else if (isOrganGunScatter(u)) {
+    const count = Math.max(0, (u.totalProjectiles ?? 1) - 1);
+    if (count > 0) {
+      secondaryProjectile = {
+        mode: 'scatter-self',
+        count,
+        dispersion: u.accuracyDispersion ?? 0.6,
+      };
+      mechIds.push('secondary-projectile');
+    }
+  }
+
+  // ⑦A 施里瓦姆沙充能躲箭盾（chargeType === 4）
+  if (u.chargeType === 4 && (u.maxCharge ?? 0) > 0 && (u.rechargeRate ?? 0) > 0) {
+    dodgeShield = { maxCharges: u.maxCharge!, rechargeRate: u.rechargeRate! };
+    mechIds.push('dodge-shield');
+  }
+
+  if (!mechIds.length) return { mechIds };
+  return {
+    special: {
+      ...(charge ? { charge } : {}),
+      ...(dismount ? { dismount } : {}),
+      ...(regen ? { regen } : {}),
+      ...(armorStrip ? { armorStrip } : {}),
+      ...(killScaling ? { killScaling } : {}),
+      ...(secondaryProjectile ? { secondaryProjectile } : {}),
+      ...(dodgeShield ? { dodgeShield } : {}),
+      ...(hussiteCover ? { hussiteCover } : {}),
+    },
+    mechIds,
+  };
+}
+
+export interface Sim2dSpecialRowSource {
+  readonly resolved: Resolved;
+  readonly count: number;
+}
+
+export interface Sim2dSpecialBundle {
+  readonly a: Sim2dRowInput[];
+  readonly b: Sim2dRowInput[];
+  readonly enabledHookIds: Sim2dSpecialMechId[];
+  readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
+}
+
+/** 统一构造含全部 7 类特色机制配置与拓扑序 enabledHookIds 的 2D 输入包（单兵与混编共用）。 */
+export function buildSim2dSpecialBundle(
+  ctx: SimContext,
+  aItems: readonly Sim2dSpecialRowSource[],
+  bItems: readonly Sim2dSpecialRowSource[],
+): Sim2dSpecialBundle {
+  const activeSet = new Set<Sim2dSpecialMechId>();
+  const aUnits = aItems.map((x) => x.resolved.u);
+  const bUnits = bItems.map((x) => x.resolved.u);
+
+  const buildSide = (items: readonly Sim2dSpecialRowSource[], ownUnits: readonly Unit[], oppUnits: readonly Unit[]): Sim2dRowInput[] =>
+    items.map((item, idx) => {
+      const base = buildSim2dRowInput(item.resolved, item.count);
+      const allies = ownUnits.filter((u, i) => i !== idx && u.id !== item.resolved.u.id);
+      const { special, mechIds } = deriveRowSpecial(ctx, item.resolved, allies, oppUnits);
+      for (const id of mechIds) activeSet.add(id);
+      return special ? { ...base, special } : base;
+    });
+
+  const a = buildSide(aItems, aUnits, bUnits);
+  const b = buildSide(bItems, bUnits, aUnits);
+  const enabledHookIds = SIM2D_SPECIAL_MECH_ORDER.filter((id) => activeSet.has(id));
+  return { a, b, enabledHookIds, activeMechs: activeSet };
+}

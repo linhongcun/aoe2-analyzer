@@ -5,7 +5,16 @@ import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
 import { computeInitialGap, effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
 import { unitInitialSeed } from './rng';
-import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRowInput, type Sim2dRuntimeUnit, type Sim2dSide, type Sim2dUnitMeta, type UnitSpecialState } from './types';
+import {
+  SIM2D_PHYSICS,
+  SIM2D_UNIT_STATE,
+  type Sim2dRowInput,
+  type Sim2dRowSpecialConfig,
+  type Sim2dRuntimeUnit,
+  type Sim2dSide,
+  type Sim2dUnitMeta,
+  type UnitSpecialState,
+} from './types';
 
 export function costSum(cost: Cost): number {
   let total = 0;
@@ -21,6 +30,7 @@ export function createEmptySpecialState(): UnitSpecialState {
     maxCharge: 0,
     shieldCharges: 0,
     kills: 0,
+    killStacks: 0,
     bonusAttack: 0,
     bonusMaxHp: 0,
     armorStripMelee: 0,
@@ -41,12 +51,16 @@ export interface CreateUnitParams {
   facing: number;
   battleSeed: number;
   isDynamicSpawn: boolean;
+  spawnKind?: 'dismount' | 'extra';
+  collisionRadius?: number;
+  outlineRadius?: number;
+  nextAttackStartAt?: number;
 }
 
 export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
   const c = p.fighter.contact;
-  const collisionRadius = effectiveCollisionRadius(p.fighter);
-  const outlineRadius = effectiveOutlineRadius(p.fighter);
+  const collisionRadius = p.collisionRadius ?? effectiveCollisionRadius(p.fighter);
+  const outlineRadius = p.outlineRadius ?? effectiveOutlineRadius(p.fighter);
   const rawDelay = c?.attackDelaySeconds ?? c?.firstHitDelay ?? 0;
   const attackDelay = Math.max(0, Math.min(rawDelay, p.fighter.rof));
   const projectileSpeed = c?.projectileSpeed ?? SIM2D_PHYSICS.DEFAULT_PROJ_SPEED;
@@ -70,6 +84,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     friendlyFireDamage: c?.friendlyFireDamage ?? 1,
     hasGuidance: Boolean(c?.ballistics || c?.projectileGuidance),
     isDynamicSpawn: p.isDynamicSpawn,
+    ...(p.spawnKind ? { spawnKind: p.spawnKind } : {}),
     maxHp: p.fighter.hp,
     hp: p.fighter.hp,
     alive: true,
@@ -80,11 +95,12 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     facing: p.facing,
     state: SIM2D_UNIT_STATE.Idle,
     targetId: -1,
-    nextAttackStartAt: 0,
+    nextAttackStartAt: p.nextAttackStartAt ?? 0,
     windupEndAt: null,
     windupTargetId: -1,
     attackFlashUntil: -1,
     hasAttackedBefore: false,
+    lastAttackAt: Number.NEGATIVE_INFINITY,
     stuckTime: 0,
     lastProgressDist: Number.POSITIVE_INFINITY,
     rngState: unitInitialSeed(p.battleSeed, p.rowIndex, p.slotInRow, p.fighter),
@@ -92,7 +108,8 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
   };
 }
 
-export function toUnitMeta(u: Sim2dRuntimeUnit): Sim2dUnitMeta {
+export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConfig): Sim2dUnitMeta {
+  const isDismountSpawn = u.spawnKind === 'dismount';
   return {
     id: u.id,
     side: u.side,
@@ -105,8 +122,14 @@ export function toUnitMeta(u: Sim2dRuntimeUnit): Sim2dUnitMeta {
     outlineRadius: u.outlineRadius,
     ranged: u.fighter.ranged,
     rng: u.fighter.rng,
-    cost: u.fighter.cost,
-    costTotal: costSum(u.fighter.cost),
+    cost: isDismountSpawn ? {} : u.fighter.cost,
+    costTotal: isDismountSpawn ? 0 : costSum(u.fighter.cost),
+    ...(u.isDynamicSpawn ? { isDynamicSpawn: true } : {}),
+    ...(u.spawnKind ? { spawnKind: u.spawnKind } : {}),
+    ...(rowSpecial?.dodgeShield && !u.isDynamicSpawn ? { shieldMax: rowSpecial.dodgeShield.maxCharges } : {}),
+    ...(rowSpecial?.charge && !u.isDynamicSpawn ? { hasCharge: true } : {}),
+    ...(rowSpecial?.killScaling && !u.isDynamicSpawn ? { killScaleMax: rowSpecial.killScaling.maxStacks } : {}),
+    ...(rowSpecial?.hussiteCover && !u.isDynamicSpawn ? { hasHussiteCover: true } : {}),
   };
 }
 
@@ -176,6 +199,6 @@ export function buildFormations(a: readonly Sim2dRowInput[], b: readonly Sim2dRo
   const unitsA = layoutSide('a', a, halfGap, battleSeed, 0);
   const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length);
   const units = [...unitsA, ...unitsB];
-  const metas = units.map(toUnitMeta);
+  const metas = units.map((u) => toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special));
   return { units, metas, initialGap };
 }

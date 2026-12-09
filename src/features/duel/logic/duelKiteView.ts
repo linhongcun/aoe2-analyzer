@@ -47,7 +47,7 @@ export function buildEnterMixedParams(
     ...(kOn ? { kite: true } : {}),
     ...(s.relics > 0 ? { relics: String(s.relics) } : {}),
   });
-  const eq = mode === 'r' || mode === 't';
+  const eq = mode === 'r' || mode === 'w' || mode === 't';
   return encodeMixedDuel({
     rule: MIXED_RULE,
     data: mixedDataVersion(DATA_SOURCES),

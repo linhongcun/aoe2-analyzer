@@ -3,9 +3,21 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatHp } from '../../../domain/hpFormat';
+import type { Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import { drawSim2dCanvas } from '../logic/sim2dCanvasRenderer';
 import { observeSim2dTheme, readSim2dPalette } from '../logic/sim2dPalette';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
+
+const SPECIAL_LEGEND_META: Readonly<Record<Sim2dSpecialMechId, readonly [string, string]>> = {
+  dismount: ['is-mech-dismount', '下马重生'],
+  'secondary-projectile': ['is-mech-secproj', '主弹道 / 独立副弹丸'],
+  'armor-strip': ['is-mech-strip', '破甲削减'],
+  'dodge-shield': ['is-mech-shield', '躲箭护盾 / 格挡波纹'],
+  'hussite-cover': ['is-mech-hussite', '后排 50% 远程减伤区'],
+  'charge-attack': ['is-mech-charge', '蓄力就绪 / 爆发'],
+  regen: ['is-mech-regen', '战斗回血'],
+  'kill-scaling': ['is-mech-kill', '击杀成长叠层'],
+};
 
 export interface BattleStageCanvasProps {
   readonly vm: Sim2dReplayViewModel;
@@ -136,6 +148,15 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
             40 格退距线
           </span>
         )}
+        {vm.activeLegendMechs.map((mechId) => {
+          const [dotClass, label] = SPECIAL_LEGEND_META[mechId];
+          return (
+            <span key={mechId} className="br-legend-item ds-inline-sm" data-t={`replay-legend-${mechId}`}>
+              <i className={`br-dot ${dotClass}`} aria-hidden="true" />
+              {label}
+            </span>
+          );
+        })}
       </div>
     </div>
   );

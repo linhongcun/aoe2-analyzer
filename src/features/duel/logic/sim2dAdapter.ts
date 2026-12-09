@@ -15,6 +15,7 @@ import {
   type Sim2dReplay,
   type Sim2dRowInput,
   type Sim2dSide,
+  type Sim2dSpecialMechId,
   type Sim2dSummary,
 } from '../../../domain/sim2d/types';
 import { perUnitCost, unitTrainCount } from '../../../domain/trainBatch';
@@ -52,6 +53,7 @@ export interface DuelResolvedOutcome {
     readonly viewModel: Sim2dReplayViewModel;
     readonly kiteSummary: KiteSummary;
     readonly opening: Sim2dOpeningSummary | null;
+    readonly activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>;
   };
   readonly fallbackNotice?: Sim2dFallbackNotice;
   readonly oneFallback?: OneVOneResult;

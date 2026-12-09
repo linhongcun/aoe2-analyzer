@@ -31,7 +31,7 @@ export function DuelModelNote({
       </span>
       （来源：Fandom「Armor class」、aoe2.rocks 伤害计算）。攻击方带「无视护甲」且目标不抵抗时，近战、穿刺护甲按 <span className="num nw">0</span>{' '}
       计。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害先按同类相减再按比例折减，合计后仍最低为 <span className="num nw">1</span>
-      。同型满额多弹丸单位按单发保底 <span className="num nw">1</span> 伤害后再乘以每轮发数结算；含独立副弹丸、散射或溅射的多弹丸单位仍按单发主攻击估算并在结果区标注未计入。
+      。同型满额多弹丸单位按单发保底 <span className="num nw">1</span> 伤害后再乘以每轮发数结算；在 2D 逐单位仿真中已实算首批 7 类高频特色战斗机制（近战蓄力、保加利亚阵亡下马、战斗回血、撕裂护甲、击杀成长、独立副弹丸/风琴炮散射、躲箭盾与混编胡斯派战车后排 50% 远程减伤），其余未建模机制及超限回落解析时暂未计入的项均在结果区逐条标注。
       {kiteOpt ? (
         <KiteContactBoundary />
       ) : mode === '1' ? (

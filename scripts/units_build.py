@@ -15,6 +15,7 @@ if _SCRIPT_DIR not in sys.path:
 from attack_classes import ATTACK_CLASS_NAMES as CL  # noqa: E402
 from catalog_description import clean_description  # noqa: E402
 from projectile_scope import normalize_positive_ratio  # noqa: E402
+from secondary_projectile import collect_extra_proj_unit_ids, derive_secondary_projectile  # noqa: E402
 from unit_types import unit_type  # noqa: E402
 
 
@@ -334,6 +335,8 @@ def main():
 
     _DAT = _dat_load()
     _DU = _DAT['Civs'][1]['Units']
+    _DE = _DAT['Effects']
+    _EXTRA_PROJ_IDS = collect_extra_proj_unit_ids(_DE, _DU, units.keys())
     # #11 时代校正：aoe2techtree 的 age_id 对升级单位不可靠（长剑士/长戟兵/冠军剑士等低一个时代）。
     # 取 .dat 中该单位升级科技（unit_upgrades[id].ID）前置链里的最高时代科技：101 封建=2，102 城堡=3，103 帝王=4。
     _AGE_TECH = {101: 2, 102: 3, 103: 4}
@@ -409,6 +412,12 @@ def main():
                     u['totalProjectiles'] = int(round(tp))
                     if has_sec_damage:
                         u['hasSecondaryProjectile'] = True
+            sec_proj = derive_secondary_projectile(
+                u['id'], source_unit, _DU, _DE, _EXTRA_PROJ_IDS,
+                has_secondary_projectile=bool(u.get('hasSecondaryProjectile')),
+            )
+            if sec_proj is not None:
+                u['secondaryProjectile'] = sec_proj
             if (
                 u.get('chargeType') in (6, 7)
                 and type(mtp) in (int, float)

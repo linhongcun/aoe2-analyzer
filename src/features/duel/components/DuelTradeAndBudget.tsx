@@ -3,6 +3,7 @@ import { costSum } from '../../../domain/duel';
 import { formatTrade, tradeLosses } from '../../../domain/trade';
 import { batchesForQty, ceilToBatch, isPairTrained, unitTrainCount } from '../../../domain/trainBatch';
 import type { Unit } from '../../../domain/types';
+import { formatWeighted, weightedCost, weightedTradeRatio } from '../../../domain/weightedCost';
 import { CostView } from '../../../shared/ui/art';
 import { PairHintLine } from '../../../shared/ui/PairTrainingHint';
 import { isUnavail, type Resolved, type SideState } from '../logic/duelSide';
@@ -37,8 +38,55 @@ export function DuelNPairHints({ A, B, na, nb }: { A: SideState; B: SideState; n
   );
 }
 
-export function BudgetSummary({ A, B, na, nb, bud }: { A: Resolved; B: Resolved; na: number; nb: number; bud: number }) {
+export function BudgetSummary({
+  A,
+  B,
+  na,
+  nb,
+  bud,
+  budgetMode = 'r',
+}: {
+  A: Resolved;
+  B: Resolved;
+  na: number;
+  nb: number;
+  bud: number;
+  budgetMode?: 'r' | 'w';
+}) {
   if (bud <= 0) return null;
+  if (budgetMode === 'w') {
+    return (
+      <div className="pk-budget-summary is-weighted" data-t="pk-budget-summary">
+        <p className="note">
+          <strong>
+            加权预算 <span className="num nw">{bud}</span>
+          </strong>
+          （折算公式：食 <span className="num nw">×1.0</span> · 木 <span className="num nw">×0.9</span> · 金 <span className="num nw">×1.1</span>）
+        </p>
+        {(
+          [
+            ['A', A, na],
+            ['B', B, nb],
+          ] as const
+        ).map(([key, side, count]) => {
+          const tc = unitTrainCount(side.owner);
+          const isPair = tc > 1;
+          const rawUnit = costSum(side.training.price.cost);
+          const unitW = weightedCost(side.training.price.cost);
+          const batches = isPair ? batchesForQty(count, tc) : count;
+          const spentW = Math.round(batches * unitW * 100) / 100;
+          const spentRaw = batches * rawUnit;
+          return (
+            <p key={key} className="note">
+              {key} {side.u.zh} <span className="num nw">× {count}</span>：{isPair ? '每对加权价' : '加权单价'}{' '}
+              <span className="num nw">{formatWeighted(unitW)}</span>（原价 <span className="num nw">{rawUnit}</span>），加权投入{' '}
+              <span className="num nw">{formatWeighted(spentW)}</span>（原始总资源 <span className="num nw">{spentRaw}</span>）
+            </p>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <p className="note" data-t="pk-budget-summary">
       预算 <span className="num nw">{bud}</span>：
@@ -74,8 +122,29 @@ export function BudgetSummary({ A, B, na, nb, bud }: { A: Resolved; B: Resolved;
   );
 }
 
-/** issue 107 / issue 1384 交换比：只计阵亡单位，按单只折算价；金按 1:1 计入 */
-export function TradeRow({ A, B, na, nb, aAlive, bAlive }: { A: Resolved; B: Resolved; na: number; nb: number; aAlive: number; bAlive: number }) {
+const fmtRatioNum = (v: number) => {
+  const r = Math.round(v * 100) / 100;
+  return r.toFixed(2).replace(/\.?0+$/, '');
+};
+
+/** issue 107 / issue 1384 / issue 2017 交换比：只计阵亡单位；支持纯总资源 1:1:1 与加权性价比双口径 */
+export function TradeRow({
+  A,
+  B,
+  na,
+  nb,
+  aAlive,
+  bAlive,
+  budgetMode = 'r',
+}: {
+  A: Resolved;
+  B: Resolved;
+  na: number;
+  nb: number;
+  aAlive: number;
+  bAlive: number;
+  budgetMode?: 'r' | 'w';
+}) {
   const t = tradeLosses({
     na,
     nb,
@@ -87,6 +156,51 @@ export function TradeRow({ A, B, na, nb, aAlive, bAlive }: { A: Resolved; B: Res
     trainCountB: unitTrainCount(B.owner),
   });
   const f = formatTrade(t);
+  if (budgetMode === 'w') {
+    const wt = weightedTradeRatio(t.a.res, t.b.res);
+    const bothLost = wt.weightedRatio !== null && wt.rawRatio !== null;
+    const wRatioStr = wt.weightedRatio !== null ? fmtRatioNum(wt.weightedRatio) : null;
+    const rRatioStr = wt.rawRatio !== null ? fmtRatioNum(wt.rawRatio) : null;
+    return (
+      <div className="pk-trade is-weighted" data-t="pk-trade">
+        <p className="pk-trade-main">
+          加权交换比（A : B）{' '}
+          <b className="pk-trade-value num nw" data-t="pk-trade-value">
+            {bothLost ? `1 : ${wRatioStr}` : f.value}
+          </b>
+          {bothLost && (
+            <span className="pk-trade-raw-pill num nw" data-t="pk-trade-raw-ratio">
+              原始 1:1:1 交换比 1 : {rRatioStr}
+            </span>
+          )}
+        </p>
+        {bothLost && (
+          <p className="note">
+            A 每损失 <span className="num nw">1</span> 加权资源，B 损失 <span className="num nw">{wRatioStr}</span>（按食{' '}
+            <span className="num nw">1.0</span> · 木 <span className="num nw">0.9</span> · 金 <span className="num nw">1.1</span> 折算）
+          </p>
+        )}
+        {(['a', 'b'] as const).map((k) => {
+          const wLoss = k === 'a' ? wt.aWeighted : wt.bWeighted;
+          return (
+            <p key={k} className="note pk-trade-loss" data-t={`pk-trade-loss-${k}`}>
+              <span className="num nw">
+                {k.toUpperCase()} 损失 {formatWeighted(wLoss)} 加权
+              </span>
+              （原始总资源 <span className="num nw">{t[k].total}</span>，阵亡 <span className="num nw">{t[k].dead}</span>
+              {t[k].dead > 0 && (
+                <>
+                  ：<CostView c={t[k].res} />
+                </>
+              )}
+              ）
+            </p>
+          );
+        })}
+        <p className="note">只计阵亡单位，存活单位掉的血不算；加权口径按食 1.0 / 木 0.9 / 金 1.1 计入，括号内为原始 1:1:1 训练总价。</p>
+      </div>
+    );
+  }
   return (
     <div className="pk-trade" data-t="pk-trade">
       <p className="pk-trade-main">

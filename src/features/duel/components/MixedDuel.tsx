@@ -14,7 +14,7 @@ import {
   mixedDataVersion, mixedRawRelicsDirty, mixedRawSeedDirty, mixedRawTeamDirty, type MixedDuelInput,
 } from '../../../domain/mixedDuelParams';
 import { mixedFight, MIXED_RULE, MIXED_RULE_LABEL, type MixedFightResult } from '../../../domain/mixedFight';
-import type { Sim2dInput, Sim2dRowInput } from '../../../domain/sim2d/types';
+import type { Sim2dInput, Sim2dRowInput, Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import { makeSimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
@@ -30,9 +30,10 @@ import { swapMixedDuelInput } from '../logic/duelSwap';
 import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView } from '../logic/mixedDuel';
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import {
-  buildSim2dKiteSummary, buildSim2dRowInput, formatSim2dFallback,
+  buildSim2dKiteSummary, formatSim2dFallback,
   formatSim2dWorkerErrorFallback, nextRandomSeed, type DuelResolvedOutcome,
 } from '../logic/sim2dAdapter';
+import { buildSim2dSpecialBundle } from '../logic/sim2dSpecialAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelStickyResult } from './DuelStickyResult';
@@ -44,7 +45,7 @@ import '../mixed-duel.css';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
 const EMPTY_MIXED_DECODE = emptyMixedDuelDecode(DATA_VERSION);
-type ExitMode = Exclude<Mode, 't'>;
+type ExitMode = Exclude<Mode, 't' | 'w'>;
 
 interface MixedSimMeta {
   readonly input: MixedDuelInput;
@@ -55,6 +56,7 @@ interface MixedSimMeta {
   readonly isCustomSeed: boolean;
   readonly aRows: readonly Sim2dRowInput[];
   readonly bRows: readonly Sim2dRowInput[];
+  readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
 }
 
 function runMixedAnalyticFallback(a: Parameters<typeof mixedFight>[0], b: Parameters<typeof mixedFight>[1], kite?: KiteOptions): MixedFightResult {
@@ -182,18 +184,26 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const batchBaseSig = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }).toString(), [input]);
 
   const simSetup = useMemo<{ meta: MixedSimMeta; input: Sim2dInput } | null>(() => {
-    if (!shouldRun || !view?.a?.army || !view.b?.army) return null;
-    const aRows = view.a.rows.map((r, i) => buildSim2dRowInput(r.resolved!, +input.a.rows[i]!.qty));
-    const bRows = view.b.rows.map((r, i) => buildSim2dRowInput(r.resolved!, +input.b.rows[i]!.qty));
+    if (!shouldRun || !ctx || !view?.a?.army || !view.b?.army) return null;
+    const bundle = buildSim2dSpecialBundle(
+      ctx,
+      view.a.rows.map((r, i) => ({ resolved: r.resolved!, count: +input.a.rows[i]!.qty })),
+      view.b.rows.map((r, i) => ({ resolved: r.resolved!, count: +input.b.rows[i]!.qty })),
+    );
     return {
-      meta: { input, aView: view.a, bView: view.b, kite, seed, isCustomSeed, aRows, bRows },
+      meta: { input, aView: view.a, bView: view.b, kite, seed, isCustomSeed, aRows: bundle.a, bRows: bundle.b, activeMechs: bundle.activeMechs },
       input: {
-        a: aRows,
-        b: bRows,
-        options: { seed, recordReplay: true, ...(kite ? { kite } : {}) },
+        a: bundle.a,
+        b: bundle.b,
+        options: {
+          seed,
+          recordReplay: true,
+          ...(kite ? { kite } : {}),
+          ...(bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
+        },
       },
     };
-  }, [shouldRun, view, input, kite, seed, isCustomSeed]);
+  }, [shouldRun, ctx, view, input, kite, seed, isCustomSeed]);
 
   const runState = useSim2dRun<MixedSimMeta>({
     enabled: Boolean(simSetup),
@@ -219,7 +229,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       meta,
       outcome: {
         engineKind: 'sim2d', configSig: activeSnap.sig, seed: meta.seed, isCustomSeed: meta.isCustomSeed,
-        sim2d: { summary: res.summary, replay: res.replay, viewModel: vm, kiteSummary, opening: vm.opening },
+        sim2d: { summary: res.summary, replay: res.replay, viewModel: vm, kiteSummary, opening: vm.opening, activeSim2dMechs: meta.activeMechs },
         stickySummary: summarizeSim2dMixed(res.summary, meta.input),
       },
     };

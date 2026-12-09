@@ -187,6 +187,7 @@ export function useSim2dBatch(batchBaseSig: string, simInput: Sim2dInput | null,
               ...(simInput.options.maxTime !== undefined ? { maxTime: simInput.options.maxTime } : {}),
               ...(simInput.options.kite ? { kite: simInput.options.kite } : {}),
               ...(simInput.options.friendlyFireOnAllies !== undefined ? { friendlyFireOnAllies: simInput.options.friendlyFireOnAllies } : {}),
+              ...(simInput.options.enabledHookIds?.length ? { enabledHookIds: simInput.options.enabledHookIds } : {}),
             },
           }
         : {}),

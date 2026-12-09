@@ -3,12 +3,14 @@ import { costSum } from '../../../domain/duel';
 import type { TrainingQuote } from '../../../domain/duelTrainingCost';
 import type { Unit } from '../../../domain/types';
 import { subformBudgetNote } from '../../../domain/unitForm';
+import { formatWeighted, weightedCost } from '../../../domain/weightedCost';
 import { trainingLines } from '../logic/trainingCostView';
 
 export function TrainingPrice({
   quote,
   sel,
   bud,
+  budgetMode = 'r',
   count,
   batches,
   trainCount = 1,
@@ -17,6 +19,7 @@ export function TrainingPrice({
   quote: TrainingQuote;
   sel: ReadonlySet<number>;
   bud: number;
+  budgetMode?: 'r' | 'w';
   count: number | null;
   batches?: number | null;
   trainCount?: number;
@@ -25,8 +28,12 @@ export function TrainingPrice({
   const { lines, notes } = trainingLines(quote, sel);
   const tc = Number.isInteger(trainCount) && trainCount > 1 ? trainCount : 1;
   const isPair = tc > 1;
+  const isWeighted = budgetMode === 'w';
   const effectiveBatches = batches !== undefined ? batches : count;
-  const spent = (effectiveBatches ?? 0) * costSum(quote.price.cost);
+  const rawUnitCost = costSum(quote.price.cost);
+  const unitWeighted = weightedCost(quote.price.cost);
+  const spent = (effectiveBatches ?? 0) * rawUnitCost;
+  const weightedSpent = Math.round((effectiveBatches ?? 0) * unitWeighted * 100) / 100;
   if (!lines.length && !notes.length && bud <= 0) return null;
   return (
     <div>
@@ -75,15 +82,41 @@ export function TrainingPrice({
               )}
             </span>
           </div>
-          <div className="pk-brow">
-            <span>训练投入</span>
-            <span className="num nw" data-t="pk-spent">
-              {spent} / {bud}
-            </span>
-          </div>
+          {isWeighted ? (
+            <>
+              <div className="pk-brow">
+                <span>{isPair ? '每对加权价' : '单兵加权价'}</span>
+                <span className="pk-w-val">
+                  <span className="num nw" data-t="pk-weighted-unit">{formatWeighted(unitWeighted)}</span>
+                  <span className="pk-w-sub num nw">原总价 {rawUnitCost}</span>
+                </span>
+              </div>
+              <div className="pk-brow">
+                <span>加权投入</span>
+                <span className="pk-w-val">
+                  <span className="num nw" data-t="pk-spent">
+                    {formatWeighted(weightedSpent)} / {bud}
+                  </span>
+                  <span className="pk-w-sub num nw">原资源 {spent}</span>
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="pk-brow">
+              <span>训练投入</span>
+              <span className="num nw" data-t="pk-spent">
+                {spent} / {bud}
+              </span>
+            </div>
+          )}
           {formOrigin ? (
             <p className="note" data-t="pk-budget-origin">
               {subformBudgetNote(formOrigin)}
+            </p>
+          ) : isWeighted ? (
+            <p className="note">
+              按已选科技后的{isPair ? <>每对（<span className="num nw">{tc} 只</span>）</> : '单兵'}加权成本（食 <span className="num nw">×1.0</span> + 木{' '}
+              <span className="num nw">×0.9</span> + 金 <span className="num nw">×1.1</span>）折算，不含一次研究费用；卡头数字仍为有效训练原价。
             </p>
           ) : isPair ? (
             <p className="note">

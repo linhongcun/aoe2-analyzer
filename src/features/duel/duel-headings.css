@@ -386,11 +386,39 @@
   border-radius: var(--radius-md);
 }
 #duel .duel-side .cp-trigger { border-radius: var(--radius-md); }
-#duel .fbar button.on, #duel .duel-presets button.on, #duel .eseg button.on, #duel .rc-seg .seg button.on {
+#duel .fbar button.on, #duel .duel-presets button.on, #duel .eseg button.on {
   background: var(--color-accent-soft);
   border: 1px solid var(--color-accent-border);
   color: var(--color-accent);
   font-weight: 700;
+}
+#duel .rc-seg .seg button.on {
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent);
+  color: var(--color-text);
+  font-weight: 700;
+}
+#duel .rc-seg .seg {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  gap: 2px;
+}
+#duel .rc-seg .seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 0 var(--space-3);
+}
+@media (max-width: 420px) {
+  #duel .rc-seg .seg { width: 100%; }
+  #duel .rc-seg .seg button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    font-size: var(--fs-xs);
+  }
 }
 #duel .duel-side .civpick:not(.agep-pick.is-auto) { display: flex; width: 100%; }
 #duel .duel-side .cp-trigger:not(.agep-trigger) { width: 100%; min-height: 44px; }
@@ -566,4 +594,106 @@
   align-items: center;
   color: var(--color-text-2);
   font-size: var(--fs-sm);
+}
+
+/* issue 2017：加权性价比辅助条、卡内加权对照与双口径交换比样式 */
+#duel .wbb {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+#duel .wbb-formula {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.45;
+}
+#duel .wbb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+#duel .wbb-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+#duel .wbb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#duel .wbb-btn:hover { border-color: var(--color-accent); }
+#duel .wbb-btn.is-on {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: 700;
+}
+#duel .wbb-fit-btn.is-pri {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+}
+#duel .wbb-cap-pill {
+  padding: 4px var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+#duel .wbb-cap-pill.is-in {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+#duel .wbb-cap-pill.is-over {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+#duel .pk-w-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+#duel .pk-w-sub {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+#duel .pk-budget-summary.is-weighted p { margin: 2px 0; }
+#duel .pk-trade-raw-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--space-2);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  vertical-align: middle;
 }

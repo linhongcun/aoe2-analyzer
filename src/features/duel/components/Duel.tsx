@@ -40,6 +40,7 @@ import { MixedDuel } from './MixedDuel';
 import { radioKeyboard } from './radioKeyboard';
 import { UpgradeComparison } from './UpgradeComparison';
 import { useDuelNumericState } from './useDuelNumericState';
+import { WeightedBudgetBar } from './WeightedBudgetBar';
 
 const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f' };
 const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' };
@@ -114,7 +115,7 @@ function DuelCalculator({
   const relics = decodeDuelRelics(sp);
   const seed = decodeDuelSeed(sp);
   const isCustomSeed = seed !== DUEL_DEFAULT_SEED;
-  const eq = mode === 'r' || mode === 't';
+  const eq = mode === 'r' || mode === 'w' || mode === 't';
   const A = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null), [core, ctx, aParam, hasUpgrade, relics.a]);
   const B = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(bParam, DEF_B, hasUpgrade), DEF_B.uid, relics.b) : null), [core, ctx, bParam, hasUpgrade, relics.b]);
 
@@ -219,7 +220,8 @@ function DuelCalculator({
   };
   const sideCntA = hasNumericErrors ? null : cntA;
   const sideCntB = hasNumericErrors ? null : cntB;
-  const sideBud = mode === 'r' && !hasNumericErrors ? bud : 0;
+  const budgetMode: 'r' | 'w' = mode === 'w' ? 'w' : 'r';
+  const sideBud = (mode === 'r' || mode === 'w') && !hasNumericErrors ? bud : 0;
 
   const renderSide = (k: 'a' | 'b') => {
     const side = k === 'a' ? A : B;
@@ -235,6 +237,7 @@ function DuelCalculator({
         count={k === 'a' ? sideCntA : sideCntB}
         batches={hasNumericErrors ? null : ((k === 'a' ? budgetA : budgetB)?.batches ?? null)}
         bud={sideBud}
+        budgetMode={budgetMode}
         time={mode === 't' ? [vils, mins] : null}
         hideTimeCount={mode === 't' && hasNumericErrors}
         context={productionContext!}
@@ -251,7 +254,7 @@ function DuelCalculator({
   return (
     <>
       <section id="duel" className="pane">
-        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，运行开阔平地 2D 逐单位实战仿真与回放；支持群战、等资源与混编" />
+        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，运行开阔平地 2D 逐单位实战仿真与回放；支持群战、等资源/加权性价比与混编" />
         <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
         <DuelModeBar
           active={eq ? 'r' : mode}
@@ -279,10 +282,10 @@ function DuelCalculator({
               <DuelFieldErrors errors={numericErrors} />
             </>
           )}
-          {mode === 'r' && (
+          {(mode === 'r' || mode === 'w') && (
             <>
               <div className="duel-mode-extra">
-                <DuelNumericField fieldKey="bud" label="资源预算" value={fieldVal('bud', bud)} invalid={activeDrafts.bud !== undefined} onChange={onNumericChange} />
+                <DuelNumericField fieldKey="bud" label={mode === 'w' ? '加权预算' : '资源预算'} value={fieldVal('bud', bud)} invalid={activeDrafts.bud !== undefined} onChange={onNumericChange} />
               </div>
               <DuelFieldErrors errors={numericErrors} />
             </>
@@ -293,13 +296,32 @@ function DuelCalculator({
           <div className="rc-seg">
             <span className="seg" role="radiogroup" aria-label="比法" data-t="rc-toggle" onKeyDown={radioKeyboard}>
               <button type="button" role="radio" aria-checked={mode === 'r'} tabIndex={mode === 'r' ? 0 : -1} className={mode === 'r' ? 'on' : undefined} onClick={() => set({ m: 'r' }, ['vil', 'min'], mode !== 'r')}>
-                等资源
+                纯总资源
+              </button>
+              <button type="button" role="radio" aria-checked={mode === 'w'} tabIndex={mode === 'w' ? 0 : -1} className={mode === 'w' ? 'on' : undefined} onClick={() => set({ m: 'w' }, ['vil', 'min'], mode !== 'w')}>
+                <Icon name="scale" className="ic" />加权性价比
               </button>
               <button type="button" role="radio" aria-checked={mode === 't'} tabIndex={mode === 't' ? 0 : -1} className={mode === 't' ? 'on' : undefined} onClick={() => set({ m: 't' }, [], mode !== 't')}>
                 <Icon name="clock" className="ic" />等采集时间
               </button>
             </span>
           </div>
+        )}
+        {mode === 'w' && (
+          <WeightedBudgetBar
+            bud={bud}
+            A={A}
+            B={B}
+            cntA={sideCntA}
+            cntB={sideCntB}
+            hasInputErrors={hasNumericErrors}
+            onSelectBudget={(nextBud) => {
+              const nextSp = new URLSearchParams(sp);
+              nextSp.set('m', 'w');
+              nextSp.set('bud', String(nextBud));
+              applySearch(nextSp, {});
+            }}
+          />
         )}
         {mode === 't' && (
           <div className="rc-budget" data-t="rc-budget">
@@ -313,6 +335,7 @@ function DuelCalculator({
           </div>
         )}
         <DuelStage
+          ctx={ctx}
           A={A}
           B={B}
           mode={mode}

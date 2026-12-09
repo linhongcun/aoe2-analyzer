@@ -17,6 +17,8 @@ export const SIM2D_PALETTE_TOKENS = {
   hpWarn: '--color-warn',
   hpBad: '--color-bad',
   control: '--color-control',
+  shield: '--color-tree-tech-rg',
+  killStack: '--color-tree-unit-uq',
 } as const;
 
 export type Sim2dPaletteKey = keyof typeof SIM2D_PALETTE_TOKENS;
@@ -49,6 +51,8 @@ export function readSim2dPalette(root?: Element | null): Sim2dPalette {
     hpWarn: read(SIM2D_PALETTE_TOKENS.hpWarn),
     hpBad: read(SIM2D_PALETTE_TOKENS.hpBad),
     control: read(SIM2D_PALETTE_TOKENS.control),
+    shield: read(SIM2D_PALETTE_TOKENS.shield),
+    killStack: read(SIM2D_PALETTE_TOKENS.killStack),
     fontSans: read('--font-sans') || 'sans-serif',
     fontNum: read('--font-num') || 'sans-serif',
   };

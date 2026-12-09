@@ -23,6 +23,7 @@ import type {
 
 const EPS = 1e-6;
 const fmtMarkerSec = (t: number) => String(Number(t.toFixed(2)));
+const isUnitOnField = (state: number | undefined): boolean => state !== SIM2D_UNIT_STATE.Dead && state !== SIM2D_UNIT_STATE.Unborn;
 
 /** 向上取帧对齐：找最小 f 使 times[f] >= t - 1e-6，钳至 frameCount - 1（防坑 #4）。 */
 export function alignEventFrame(times: Float64Array, t: number): number {
@@ -47,7 +48,7 @@ function computeSideAnchorX(replay: Sim2dReplay, side: Sim2dSide, frameIndex: nu
     const u = units[i]!;
     if (u.side !== side || !u.ranged) continue;
     const off = (base + i) * SIM2D_UNIT_FRAME_STRIDE;
-    if (unitFrames[off + 4] !== SIM2D_UNIT_STATE.Dead) {
+    if (isUnitOnField(unitFrames[off + 4])) {
       sum += unitFrames[off] ?? 0;
       cnt++;
     }
@@ -55,7 +56,9 @@ function computeSideAnchorX(replay: Sim2dReplay, side: Sim2dSide, frameIndex: nu
   if (cnt > 0) return sum / cnt;
   for (let i = 0; i < unitCount; i++) {
     if (units[i]!.side !== side) continue;
-    sum += unitFrames[(base + i) * SIM2D_UNIT_FRAME_STRIDE] ?? 0;
+    const off = (base + i) * SIM2D_UNIT_FRAME_STRIDE;
+    if (!isUnitOnField(unitFrames[off + 4])) continue;
+    sum += unitFrames[off] ?? 0;
     cnt++;
   }
   return cnt > 0 ? sum / cnt : null;
@@ -100,7 +103,7 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
         if (mr <= 0) continue;
         const u = units[i]!;
         const uOff = (base + i) * SIM2D_UNIT_FRAME_STRIDE;
-        if (unitFrames[uOff + 4] === SIM2D_UNIT_STATE.Dead) continue;
+        if (!isUnitOnField(unitFrames[uOff + 4])) continue;
         const ux = unitFrames[uOff]!;
         const uy = unitFrames[uOff + 1]!;
         let hasTooClose = false;
@@ -109,7 +112,7 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
           const foe = units[j]!;
           if (foe.side === u.side) continue;
           const fOff = (base + j) * SIM2D_UNIT_FRAME_STRIDE;
-          if (unitFrames[fOff + 4] === SIM2D_UNIT_STATE.Dead) continue;
+          if (!isUnitOnField(unitFrames[fOff + 4])) continue;
           const edgeDist = Math.hypot(unitFrames[fOff]! - ux, unitFrames[fOff + 1]! - uy) - u.collisionRadius - foe.collisionRadius;
           if (edgeDist >= mr - 1e-3 && edgeDist <= u.rng + 1e-3) {
             hasInBand = true;
@@ -195,6 +198,9 @@ export function buildReplayMarkersAndBanners(params: {
   const kiteStartSeen = new Set<Sim2dSide>();
   const retreatCapSeen = new Set<Sim2dSide>();
   const rowClearedSeen = new Set<string>();
+  const dismountSeen = new Set<Sim2dSide>();
+  const shieldBreakSeen = new Set<Sim2dSide>();
+  const chargeHitSeen = new Set<Sim2dSide>();
 
   const pushEvent = (ev: Sim2dEvent) => {
     const f = alignEventFrame(times, ev.t);
@@ -242,6 +248,22 @@ export function buildReplayMarkersAndBanners(params: {
     if (ev.kind === 'disengaged' && !addedDisengaged) {
       addedDisengaged = true;
       markers.push({ id: `disengaged-${f}`, kind: 'disengaged', frameIndex: f, t, label: `脱离接战 ${ts}s` });
+      return;
+    }
+    if (ev.kind === 'first_dismount' && (ev.side === 'a' || ev.side === 'b') && !dismountSeen.has(ev.side) && f > 0 && f < lastFrame) {
+      dismountSeen.add(ev.side);
+      markers.push({ id: `first-dismount-${ev.side}`, kind: 'first-dismount', frameIndex: f, t, label: `${ev.side.toUpperCase()} 首次下马 ${ts}s`, side: ev.side });
+      return;
+    }
+    if (ev.kind === 'first_shield_break' && (ev.side === 'a' || ev.side === 'b') && !shieldBreakSeen.has(ev.side) && f > 0 && f < lastFrame) {
+      shieldBreakSeen.add(ev.side);
+      markers.push({ id: `first-shield-break-${ev.side}`, kind: 'first-shield-break', frameIndex: f, t, label: `${ev.side.toUpperCase()} 首次破盾 ${ts}s`, side: ev.side });
+      return;
+    }
+    if (ev.kind === 'first_charge_hit' && (ev.side === 'a' || ev.side === 'b') && !chargeHitSeen.has(ev.side) && f > 0 && f < lastFrame) {
+      const label = chargeHitSeen.size === 0 ? `蓄力首击 ${ts}s` : `${ev.side.toUpperCase()} 蓄力首击 ${ts}s`;
+      chargeHitSeen.add(ev.side);
+      markers.push({ id: `first-charge-hit-${ev.side}`, kind: 'first-charge-hit', frameIndex: f, t, label, side: ev.side });
     }
   };
 
@@ -269,8 +291,8 @@ export function buildReplayMarkersAndBanners(params: {
   }
 
   const orderRank: Record<Sim2dMarkerKind, number> = {
-    start: 0, 'opening-start': 1, 'first-fire': 2, 'min-range-enter': 3, 'melee-contact': 4,
-    'first-kill': 5, 'row-cleared': 6, 'kite-start': 7, 'retreat-cap': 8, disengaged: 9, end: 10,
+    start: 0, 'opening-start': 1, 'first-fire': 2, 'min-range-enter': 3, 'first-shield-break': 4, 'melee-contact': 5,
+    'first-charge-hit': 6, 'first-kill': 7, 'first-dismount': 8, 'row-cleared': 9, 'kite-start': 10, 'retreat-cap': 11, disengaged: 12, end: 13,
   };
   markers.sort((a, b) => a.frameIndex - b.frameIndex || orderRank[a.kind] - orderRank[b.kind]);
   return { markers, clearedBannersAll, nonLastRowClearedTimes };

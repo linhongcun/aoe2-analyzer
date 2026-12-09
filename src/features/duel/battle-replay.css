@@ -122,6 +122,33 @@
   border-top: 2px dashed var(--color-muted);
 }
 .br-dot.is-retreat-cap.is-hit { border-top-color: var(--color-warn); }
+.br-dot.is-mech-dismount {
+  background: transparent;
+  border: 1.8px dashed var(--color-good);
+}
+.br-dot.is-mech-secproj {
+  width: 12px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px dashed var(--color-accent);
+}
+.br-dot.is-mech-strip,
+.br-dot.is-mech-charge {
+  background: var(--color-warn);
+}
+.br-dot.is-mech-shield {
+  background: var(--color-tree-tech-rg);
+}
+.br-dot.is-mech-hussite {
+  background: var(--color-link-soft);
+  border: 1.5px dashed var(--color-link);
+}
+.br-dot.is-mech-regen {
+  background: var(--color-good);
+}
+.br-dot.is-mech-kill {
+  background: var(--color-tree-unit-uq);
+}
 
 /* 双栏实时战损卡（防坑 #2 & #3：flex column 纵向排布，不与 .num.nw 冲突） */
 .br-sides { margin-top: var(--space-3); }
@@ -222,6 +249,16 @@
   background: var(--color-warn-soft);
   border-color: var(--color-warn);
   color: var(--color-warn);
+}
+.br-fact.is-good {
+  background: var(--color-good-soft);
+  border-color: var(--color-good);
+  color: var(--color-good);
+}
+.br-fact.is-link {
+  background: var(--color-link-soft);
+  border-color: var(--color-link);
+  color: var(--color-link);
 }
 .br-mix-rows { gap: var(--space-2); margin-top: var(--space-2); }
 .br-mix-row {
@@ -448,7 +485,8 @@
 }
 @media (max-width: 720px) {
   .battle-replay { padding: var(--space-3); }
-  .br-sides { grid-template-columns: minmax(0, 1fr); }
+  .br-sides,
+  .br-sides.ds-grid-2 { grid-template-columns: minmax(0, 1fr); }
   .br-controls { align-items: stretch; }
   .br-speed { width: 100%; justify-content: space-between; }
   .br-speed button { flex: 1 1 0; }

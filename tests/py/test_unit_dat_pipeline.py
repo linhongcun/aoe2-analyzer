@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import army_research_build  # noqa: E402
 import dat_source  # noqa: E402
 import effects_build  # noqa: E402
+import secondary_projectile  # noqa: E402
 import stats_crosscheck  # noqa: E402
 import units_build  # noqa: E402
 from unit_conversion import add_conversion_data  # noqa: E402
@@ -160,6 +161,36 @@ class UnitDatPipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             units_build.derive_unmodeled_dat_fields({'Projectiles': [1, -1], 'CombatTasks': []}, [None, {'ProjectileHitMode': True, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 0}])
 
+        # issue 2017：secondaryProjectile 派生（Effect 808 升级推导、穿透/溅射排除、fail-closed）
+        sp_dat_units = [
+            None,
+            {'Speed': 7.5, 'Attacks': [[11, 3], [3, 3], [17, 3]], 'BlastWidth': 0, 'ProjectileHitMode': 0},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0.2, 'ProjectileHitMode': 0},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 1},
+            {'Speed': 0.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 0},
+            {'Speed': 7.0, 'Attacks': [], 'BlastWidth': 0, 'ProjectileHitMode': 0},
+        ]
+        sp_effects = [
+            {'EffectCommands': [{'Type': 3, 'A': 1704, 'B': 1706, 'C': -1, 'D': 0}, {'Type': 4, 'A': 1, 'B': -1, 'C': 9, 'D': 770}]},
+            {'EffectCommands': [{'Type': 4, 'A': 7, 'B': -1, 'C': 107, 'D': 1}]},
+        ]
+        self.assertEqual(secondary_projectile.collect_extra_proj_unit_ids(sp_effects, sp_dat_units, {7, 1704}), {7})
+        self.assertEqual(
+            secondary_projectile.derive_secondary_projectile(1706, {'Projectiles': [0, 1]}, sp_dat_units, sp_effects, set(), has_secondary_projectile=True),
+            {'speed': 7.5, 'atks': [['所有建筑', 3], ['穿刺', 5], ['冲车', 3]]},
+        )
+        self.assertIsNone(secondary_projectile.derive_secondary_projectile(1942, {'Projectiles': [0, 2]}, sp_dat_units, [], {1942}))
+        self.assertIsNone(secondary_projectile.derive_secondary_projectile(4, {'Projectiles': [0, 3]}, sp_dat_units, [], {4}))
+        for bad_unit, bad_effs, has_sec in (
+            ({'Projectiles': [0, -1]}, [], True),
+            ({'Projectiles': [0, 99]}, [], True),
+            ({'Projectiles': [0, 4]}, [], True),
+            ({'Projectiles': [0, 5]}, [], True),
+            ({'Projectiles': [0, 1]}, [{'EffectCommands': [{'Type': 3, 'B': 1706}, {'Type': 4, 'A': 1, 'C': 9, 'D': -1}]}], True),
+        ):
+            with self.assertRaises(ValueError):
+                secondary_projectile.derive_secondary_projectile(1706, bad_unit, sp_dat_units, bad_effs, set(), has_secondary_projectile=has_sec)
+
         # validate_pop_space_baselines fail-closed
         du_pop = [None] * 1200
         du_pop[83], du_pop[1123] = {'PopSpace': -1.0}, {'PopSpace': -0.5}
@@ -194,6 +225,15 @@ class UnitDatPipelineTests(unittest.TestCase):
         })
         self.assertEqual({u['id'] for u in self.units if u.get('chargeMultiProjectiles')}, {1968, 1970, 1901, 1903, 1948, 1952})
         self.assertEqual({u['id'] for u in self.units if u.get('hasSecondaryProjectile')}, {73, 559, 1231, 1233, 1260, 1704, 1706, 1750})
+        # issue 2017：units.json 精确导出 16 条 secondaryProjectile（含 1706 经 Effect 808 穿刺=5 与目录 1260；排除 1904/1907/1001/1003/4/279/1942）
+        sec_map = {u['id']: u['secondaryProjectile'] for u in self.units if 'secondaryProjectile' in u}
+        self.assertEqual(len(sec_map), 16)
+        self.assertEqual(set(sec_map), {6, 7, 21, 73, 442, 539, 559, 1010, 1012, 1155, 1231, 1233, 1260, 1704, 1706, 1750})
+        self.assertEqual(sec_map[1706], {'speed': 7.5, 'atks': [['所有建筑', 3], ['穿刺', 5], ['冲车', 3]]})
+        self.assertEqual(sec_map[73], {'speed': 7, 'atks': [['近战', 0], ['穿刺', 3]]})
+        self.assertEqual(sec_map[539], {'speed': 6, 'atks': [['船只', 1], ['骆驼', 1]]})
+        for excluded in (1904, 1907, 1001, 1003, 4, 279, 1942, 1948, 831, 1795):
+            self.assertNotIn(excluded, sec_map)
         self.assertEqual(len([u for u in self.units if any(a == 0 for _, a in u['atks'])]), 215)
         self.assertEqual(sorted(u['id'] for u in self.units if {'近战', '穿刺'}.issubset({n for n, _ in u['atks']})), [73, 279, 542, 559])
         for item in self.units + [u['form'] for u in self.units if 'form' in u]:
@@ -266,7 +306,7 @@ class UnitDatPipelineTests(unittest.TestCase):
         fish = self.dat['Tasks']['13']
         self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
         self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
-        self.assertIn('dat.v31.%s.json', inspect.getsource(dat_source.parse))
+        self.assertIn('dat.v32.%s.json', inspect.getsource(dat_source.parse))
 
 
 if __name__ == '__main__':

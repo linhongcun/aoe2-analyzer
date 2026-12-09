@@ -47,14 +47,23 @@ export function buildSideSummary(
   const rowCount = rowsInput.length;
   const aliveArr = new Int32Array(rowCount);
   const spawnedArr = new Int32Array(rowCount);
+  const hasDismountArr = new Uint8Array(rowCount);
   const hpArr = new Float64Array(rowCount);
   const maxHpArr = new Float64Array(rowCount);
+
+  for (let r = 0; r < rowCount; r++) {
+    if (rowsInput[r]?.special?.dismount) hasDismountArr[r] = 1;
+  }
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (u.side !== side || u.rowIndex < 0 || u.rowIndex >= rowCount) continue;
-    if (u.isDynamicSpawn) spawnedArr[u.rowIndex]! += 1;
-    maxHpArr[u.rowIndex]! += u.maxHp;
+    if (u.isDynamicSpawn) {
+      spawnedArr[u.rowIndex]! += 1;
+      if (u.spawnKind === 'dismount') hasDismountArr[u.rowIndex] = 1;
+    } else {
+      maxHpArr[u.rowIndex]! += u.maxHp;
+    }
     if (u.alive) {
       aliveArr[u.rowIndex]! += 1;
       hpArr[u.rowIndex]! += u.hp;
@@ -76,8 +85,9 @@ export function buildSideSummary(
     const initial = inp.count;
     const spawned = spawnedArr[r]!;
     const alive = aliveArr[r]!;
-    const lost = Math.max(0, initial + spawned - alive);
-    const lostInitial = Math.min(initial, lost);
+    const isDismountRow = hasDismountArr[r] === 1;
+    const lost = isDismountRow ? Math.max(0, initial - alive) : Math.max(0, initial + spawned - alive);
+    const lostInitial = isDismountRow ? lost : Math.min(initial, lost);
     const lc = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
     addCost(lc, inp.fighter.cost, lostInitial);
     addCost(totalCost, inp.fighter.cost, lostInitial);

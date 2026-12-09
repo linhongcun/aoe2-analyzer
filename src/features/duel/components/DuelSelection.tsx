@@ -52,6 +52,7 @@ export function Side({
   count,
   batches,
   bud,
+  budgetMode = 'r',
   time,
   hideTimeCount = false,
   context,
@@ -70,6 +71,7 @@ export function Side({
   count: number | null;
   batches?: number | null;
   bud: number;
+  budgetMode?: 'r' | 'w';
   time: [number, number] | null;
   hideTimeCount?: boolean;
   context: ProductionContext;
@@ -175,7 +177,7 @@ export function Side({
         }
       />
       <div data-t={`pk-cost-${k}`}>
-        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} count={count} batches={batches} trainCount={tc} formOrigin={u.formOrigin} />
+        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} budgetMode={budgetMode} count={count} batches={batches} trainCount={tc} formOrigin={u.formOrigin} />
         <CostDiscountBlock unit={owner.zh} civ={civZh} d={side.disc} />
       </div>
       {time && (

@@ -9,7 +9,8 @@ import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, oneVOneFight } from '../../../domain/duel';
 import { formatDuelBudgetErrorText, type DuelBudgetPart } from '../../../domain/duelBudget';
 import { fmtSide, type Mode } from '../../../domain/duelState';
-import type { Sim2dInput, Sim2dRowInput } from '../../../domain/sim2d/types';
+import type { Sim2dInput, Sim2dRowInput, Sim2dSpecialMechId } from '../../../domain/sim2d/types';
+import type { SimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
 import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
 import type { DuelNumericError } from '../logic/duelNumericDraft';
@@ -17,12 +18,12 @@ import { isUnavail, type Resolved, type SideState } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne, summarizeSim2dGroup, summarizeSim2dOneVOne } from '../logic/duelSummary';
 import {
   buildSim2dKiteSummary,
-  buildSim2dRowInput,
   formatSim2dFallback,
   formatSim2dWorkerErrorFallback,
   nextRandomSeed,
   type DuelResolvedOutcome,
 } from '../logic/sim2dAdapter';
+import { buildSim2dSpecialBundle } from '../logic/sim2dSpecialAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { DuelInputInvalidCard } from './DuelNumericFeedback';
 import { Group, OneVOne } from './DuelResults';
@@ -40,9 +41,11 @@ interface SingleSimMeta {
   readonly isCustomSeed: boolean;
   readonly aRows: readonly Sim2dRowInput[];
   readonly bRows: readonly Sim2dRowInput[];
+  readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
 }
 
 export function DuelStage({
+  ctx,
   A,
   B,
   mode,
@@ -58,6 +61,7 @@ export function DuelStage({
   inputErrors = [],
   children,
 }: {
+  ctx: SimContext;
   A: SideState;
   B: SideState;
   mode: Mode;
@@ -91,21 +95,34 @@ export function DuelStage({
 
   const simSetup = useMemo<{ meta: SingleSimMeta; input: Sim2dInput } | null>(() => {
     if (!canSim || isUnavail(A) || isUnavail(B)) return null;
-    const aRows = [buildSim2dRowInput(A, na)];
-    const bRows = [buildSim2dRowInput(B, nb)];
+    const bundle = buildSim2dSpecialBundle(ctx, [{ resolved: A, count: na }], [{ resolved: B, count: nb }]);
     return {
-      meta: { mode, A, B, na, nb, bud: mode === 'r' ? bud : 0, kite, seed, isCustomSeed, aRows, bRows },
+      meta: {
+        mode,
+        A,
+        B,
+        na,
+        nb,
+        bud: mode === 'r' || mode === 'w' ? bud : 0,
+        kite,
+        seed,
+        isCustomSeed,
+        aRows: bundle.a,
+        bRows: bundle.b,
+        activeMechs: bundle.activeMechs,
+      },
       input: {
-        a: aRows,
-        b: bRows,
+        a: bundle.a,
+        b: bundle.b,
         options: {
           seed,
           recordReplay: true,
           ...(kite ? { kite } : {}),
+          ...(bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
         },
       },
     };
-  }, [canSim, mode, A, B, na, nb, bud, kite, seed, isCustomSeed]);
+  }, [canSim, ctx, mode, A, B, na, nb, bud, kite, seed, isCustomSeed]);
 
   const runState = useSim2dRun<SingleSimMeta>({
     enabled: Boolean(simSetup),
@@ -143,7 +160,7 @@ export function DuelStage({
         configSig: activeSnap.sig,
         seed: meta.seed,
         isCustomSeed: meta.isCustomSeed,
-        sim2d: { summary: raw.summary, replay, viewModel: vm, kiteSummary, opening: vm.opening },
+        sim2d: { summary: raw.summary, replay, viewModel: vm, kiteSummary, opening: vm.opening, activeSim2dMechs: meta.activeMechs },
         stickySummary,
       },
     };
@@ -235,6 +252,7 @@ export function DuelStage({
           na={resolvedBundle.meta.na}
           nb={resolvedBundle.meta.nb}
           bud={resolvedBundle.meta.bud}
+          budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : 'r'}
           outcome={resolvedBundle.outcome}
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}

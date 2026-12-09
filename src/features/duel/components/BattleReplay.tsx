@@ -14,7 +14,7 @@ import { BattleStageCanvas } from './BattleStageCanvas';
 import '../battle-replay.css';
 
 const REPLAY_NOTE_2D =
-  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行与目标分散；不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与本场已计入特色机制；不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 
 export type BattleReplayProps =
   | {
@@ -23,6 +23,7 @@ export type BattleReplayProps =
       readonly unitById: Record<number, Unit>;
       readonly seed: number;
       readonly isCustomSeed: boolean;
+      readonly budgetMode?: 'r' | 'w';
       readonly showPendingOverlay?: boolean;
       readonly onRetrySeed?: () => void;
       readonly onResetSeed?: () => void;
@@ -36,6 +37,7 @@ export type BattleReplayProps =
       readonly unitById?: never;
       readonly seed?: never;
       readonly isCustomSeed?: never;
+      readonly budgetMode?: never;
       readonly showPendingOverlay?: never;
       readonly onRetrySeed?: never;
       readonly onResetSeed?: never;
@@ -69,7 +71,7 @@ export function BattleReplay(props: BattleReplayProps) {
               </p>
               <p>
                 为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含高地、窄口与复杂微操）即时算出；将单侧人数调至{' '}
-                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真与回放。
+                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放与特色战斗机制实算。
               </p>
             </>
           ) : (
@@ -91,6 +93,7 @@ export function BattleReplay(props: BattleReplayProps) {
       unitById={props.unitById}
       seed={props.seed}
       isCustomSeed={props.isCustomSeed}
+      budgetMode={props.budgetMode}
       showPendingOverlay={props.showPendingOverlay}
       onRetrySeed={props.onRetrySeed}
       onResetSeed={props.onResetSeed}
@@ -105,6 +108,7 @@ function BattleReplay2DStage({
   unitById,
   seed,
   isCustomSeed,
+  budgetMode = 'r',
   showPendingOverlay = false,
   onRetrySeed,
   onResetSeed,
@@ -115,6 +119,7 @@ function BattleReplay2DStage({
   readonly unitById: Record<number, Unit>;
   readonly seed: number;
   readonly isCustomSeed: boolean;
+  readonly budgetMode?: 'r' | 'w';
   readonly showPendingOverlay?: boolean;
   readonly onRetrySeed?: () => void;
   readonly onResetSeed?: () => void;
@@ -191,7 +196,7 @@ function BattleReplay2DStage({
       </div>
 
       <BattleStageCanvas vm={vm} metrics={metrics} showPendingOverlay={showPendingOverlay} />
-      <BattleReplaySides vm={vm} metrics={metrics} unitById={unitById} />
+      <BattleReplaySides vm={vm} metrics={metrics} unitById={unitById} budgetMode={budgetMode} />
       <BattleReplayControls
         duration={duration}
         time={metrics.t}

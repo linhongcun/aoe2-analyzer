@@ -9,8 +9,8 @@ export interface SideSpec {
   ageSet?: boolean;
   techs: TechSpec;
 }
-/** 't' = 等资源里的「等采集时间」（issue 88），预算参数 vil / min，默认 10/10 不写进 URL */
-export type Mode = '1' | 'n' | 'r' | 't';
+/** 'w' = 等资源里的「加权性价比」（issue 2017，预算参数 bud）；'t' = 等资源里的「等采集时间」（issue 88，预算参数 vil / min，默认 10/10 不写进 URL） */
+export type Mode = '1' | 'n' | 'r' | 'w' | 't';
 
 const list = (s: string) =>
   s

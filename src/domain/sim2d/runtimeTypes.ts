@@ -4,13 +4,15 @@
  */
 import type { Unit } from '../types';
 import type { Fighter } from '../duelFighter';
-import type { Sim2dEffectKindCode, Sim2dProjectileKindCode, Sim2dSide, Sim2dUnitStateCode } from './types';
+import type { Sim2dEffectKindCode, Sim2dEvent, Sim2dProjectileKindCode, Sim2dSide, Sim2dUnitStateCode } from './types';
 
 export interface UnitSpecialState {
   charge: number;
   maxCharge: number;
   shieldCharges: number;
   kills: number;
+  /** issue 2017：独立受控击杀成长叠层，仅由 killScaling.onDeath 校验前置条件后写入并封顶 maxStacks */
+  killStacks: number;
   bonusAttack: number;
   bonusMaxHp: number;
   armorStripMelee: number;
@@ -38,6 +40,7 @@ export interface Sim2dRuntimeUnit {
   readonly friendlyFireDamage: number;
   readonly hasGuidance: boolean;
   readonly isDynamicSpawn: boolean;
+  readonly spawnKind?: 'dismount' | 'extra';
   maxHp: number;
   hp: number;
   alive: boolean;
@@ -53,6 +56,7 @@ export interface Sim2dRuntimeUnit {
   windupTargetId: number;
   attackFlashUntil: number;
   hasAttackedBefore: boolean;
+  lastAttackAt: number;
   stuckTime: number;
   lastProgressDist: number;
   rngState: number;
@@ -80,6 +84,8 @@ export interface Sim2dRuntimeProjectile {
   readonly tier: 'ranged-splash' | 'pass-through' | 'single';
   readonly isAccurate: boolean;
   readonly isSecondary: boolean;
+  readonly attackOverride?: Readonly<Record<string, number>>;
+  readonly fullStrayDamage?: boolean;
   readonly flatDamageOverride?: number;
   readonly flatBonusDamage?: number;
   readonly damageMultiplier: number;
@@ -94,21 +100,30 @@ export interface Sim2dRuntimeProjectile {
 export interface Sim2dDynamicSpawnRequest {
   readonly side: Sim2dSide;
   readonly rowIndex: number;
+  readonly slotInRow?: number;
+  readonly spawnKind?: 'dismount' | 'extra';
   readonly uid: number;
   readonly fighter: Fighter;
   readonly x: number;
   readonly y: number;
   readonly facing?: number;
   readonly pic?: Unit['pic'];
+  readonly collisionRadius?: number;
+  readonly outlineRadius?: number;
+  readonly nextAttackDelay?: number;
 }
 
 export interface Sim2dDynamicProjectileRequest {
   readonly attackerId: number;
+  readonly startX?: number;
+  readonly startY?: number;
   readonly targetX: number;
   readonly targetY: number;
   readonly primaryTargetId?: number;
   readonly speed?: number;
   readonly flatDamage?: number;
+  readonly attackOverride?: Readonly<Record<string, number>>;
+  readonly fullStrayDamage?: boolean;
   readonly damageMultiplier?: number;
   readonly isAccurate?: boolean;
   readonly kind?: Sim2dProjectileKindCode;
@@ -125,6 +140,8 @@ export interface Sim2dEffectEmit {
 
 export interface Sim2dPreAttackPatch {
   readonly flatBonusDamage?: number;
+  readonly meleeAttackBonus?: number;
+  readonly chargeBlast?: { readonly radius: number; readonly damage: number };
   readonly damageMultiplier?: number;
   readonly ignoreArmor?: boolean;
 }
@@ -137,6 +154,8 @@ export interface Sim2dHitInfo {
   readonly isSplash: boolean;
   readonly isPassThrough: boolean;
   readonly isMelee: boolean;
+  readonly isSecondary?: boolean;
+  readonly mitigatedDamage?: number;
 }
 
 export interface Sim2dHookContext {
@@ -146,6 +165,7 @@ export interface Sim2dHookContext {
   spawnUnit(req: Sim2dDynamicSpawnRequest): Sim2dRuntimeUnit | null;
   spawnProjectile(req: Sim2dDynamicProjectileRequest): void;
   emitEffect(effect: Sim2dEffectEmit): void;
+  recordEvent?(ev: Sim2dEvent): void;
 }
 
 export interface Sim2dHook {

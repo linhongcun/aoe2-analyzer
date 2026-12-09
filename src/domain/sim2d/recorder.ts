@@ -7,13 +7,16 @@ import {
   SIM2D_MAX_SNAPSHOT_FRAMES,
   SIM2D_PHYSICS,
   SIM2D_PROJ_STRIDE,
+  SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_UNIT_FRAME_STRIDE,
+  SIM2D_UNIT_SPECIAL_STRIDE,
   SIM2D_UNIT_STATE,
   type Sim2dEffectEmit,
   type Sim2dEvent,
   type Sim2dReplay,
   type Sim2dRuntimeProjectile,
   type Sim2dRuntimeUnit,
+  type Sim2dSpecialTelemetry,
   type Sim2dUnitMeta,
 } from './types';
 
@@ -30,6 +33,8 @@ interface ActiveEffect {
 interface RawFrame {
   t: number;
   unitData: Float32Array;
+  unitSpecialData?: Uint8Array;
+  sideSpecialData?: Float32Array;
   rowAlive: Uint16Array;
   rowHp: Float64Array;
   projData: Float32Array;
@@ -38,6 +43,7 @@ interface RawFrame {
 
 export class Sim2dRecorder {
   private readonly enabled: boolean;
+  private readonly recordSpecial: boolean;
   private readonly aRowCount: number;
   private readonly bRowCount: number;
   private readonly sampleInterval: number;
@@ -51,8 +57,9 @@ export class Sim2dRecorder {
   private maxY = 4;
   private hasBounds = false;
 
-  constructor(enabled: boolean, aRowCount: number, bRowCount: number, snapshotFps: number) {
+  constructor(enabled: boolean, aRowCount: number, bRowCount: number, snapshotFps: number, recordSpecial = false) {
     this.enabled = enabled;
+    this.recordSpecial = recordSpecial;
     this.aRowCount = aRowCount;
     this.bRowCount = bRowCount;
     const fps = Number.isFinite(snapshotFps) && snapshotFps > 0 ? Math.min(60, snapshotFps) : 10;
@@ -93,7 +100,13 @@ export class Sim2dRecorder {
     if (y + pad > this.maxY) this.maxY = y + pad;
   }
 
-  capture(time: number, units: readonly Sim2dRuntimeUnit[], projectiles: readonly Sim2dRuntimeProjectile[], force: boolean): void {
+  capture(
+    time: number,
+    units: readonly Sim2dRuntimeUnit[],
+    projectiles: readonly Sim2dRuntimeProjectile[],
+    force: boolean,
+    telemetry?: Sim2dSpecialTelemetry,
+  ): void {
     if (!this.enabled) return;
     if (!force && time + 1e-9 < this.nextSampleAt) return;
     if (!force) {
@@ -113,9 +126,16 @@ export class Sim2dRecorder {
 
     const unitCount = units.length;
     const unitData = new Float32Array(unitCount * SIM2D_UNIT_FRAME_STRIDE);
+    const unitSpecialData = this.recordSpecial ? new Uint8Array(unitCount * SIM2D_UNIT_SPECIAL_STRIDE) : undefined;
+    const sideSpecialData = this.recordSpecial ? new Float32Array(2 * SIM2D_SIDE_SPECIAL_STRIDE) : undefined;
     const totalRows = this.aRowCount + this.bRowCount;
     const rowAlive = new Uint16Array(totalRows);
     const rowHp = new Float64Array(totalRows);
+
+    let dismountAliveA = 0;
+    let dismountAliveB = 0;
+    let hussiteAliveA = 0;
+    let hussiteAliveB = 0;
 
     for (let i = 0; i < unitCount; i++) {
       const u = units[i]!;
@@ -133,6 +153,41 @@ export class Sim2dRecorder {
           rowHp[rIdx]! += u.hp;
         }
       }
+      if (unitSpecialData) {
+        const sBase = i * SIM2D_UNIT_SPECIAL_STRIDE;
+        if (u.alive) {
+          const sp = u.special;
+          unitSpecialData[sBase] = sp.maxCharge > 0 ? Math.max(0, Math.min(100, Math.round((sp.charge / sp.maxCharge) * 100))) : 0;
+          unitSpecialData[sBase + 1] = Math.max(0, Math.min(255, sp.shieldCharges));
+          unitSpecialData[sBase + 2] = Math.max(0, Math.min(255, Math.max(sp.armorStripMelee, sp.armorStripPierce)));
+          const regenBit = sp.custom?.regenActive ? 0x10 : 0;
+          const hussiteBit = sp.custom?.hussiteActive ? 0x20 : 0;
+          unitSpecialData[sBase + 3] = (sp.killStacks & 0x0f) | regenBit | hussiteBit;
+          if (u.spawnKind === 'dismount') {
+            if (u.side === 'a') dismountAliveA++;
+            else dismountAliveB++;
+          }
+          if (hussiteBit) {
+            if (u.side === 'a') hussiteAliveA++;
+            else hussiteAliveB++;
+          }
+        }
+      }
+    }
+
+    if (sideSpecialData && telemetry) {
+      const writeSide = (offset: number, sideTel: Sim2dSpecialTelemetry['a'], dismountAlive: number, hussiteAlive: number) => {
+        sideSpecialData[offset] = dismountAlive;
+        sideSpecialData[offset + 1] = sideTel.maxArmorStrippedReceived;
+        sideSpecialData[offset + 2] = sideTel.shieldBlocks;
+        sideSpecialData[offset + 3] = hussiteAlive;
+        sideSpecialData[offset + 4] = sideTel.chargeHits;
+        sideSpecialData[offset + 5] = sideTel.regenHealed;
+        sideSpecialData[offset + 6] = sideTel.maxKillStacks;
+        sideSpecialData[offset + 7] = sideTel.secondaryDamage;
+      };
+      writeSide(0, telemetry.a, dismountAliveA, hussiteAliveA);
+      writeSide(SIM2D_SIDE_SPECIAL_STRIDE, telemetry.b, dismountAliveB, hussiteAliveB);
     }
 
     const projCount = Math.min(projectiles.length, SIM2D_PHYSICS.MAX_FRAME_PROJECTILES);
@@ -162,11 +217,21 @@ export class Sim2dRecorder {
       effectData[base + 5] = Math.max(0, Math.min(1, (time - ef.bornAt) / ef.duration));
     }
 
+    const frame: RawFrame = {
+      t: time,
+      unitData,
+      ...(unitSpecialData ? { unitSpecialData } : {}),
+      ...(sideSpecialData ? { sideSpecialData } : {}),
+      rowAlive,
+      rowHp,
+      projData,
+      effectData,
+    };
     // 末帧若与前一采样时刻重合则原地覆写以保证单调与末帧严格对齐
     if (force && this.frames.length > 0 && Math.abs(this.frames[this.frames.length - 1]!.t - time) <= 1e-9) {
-      this.frames[this.frames.length - 1] = { t: time, unitData, rowAlive, rowHp, projData, effectData };
+      this.frames[this.frames.length - 1] = frame;
     } else {
-      this.frames.push({ t: time, unitData, rowAlive, rowHp, projData, effectData });
+      this.frames.push(frame);
     }
   }
 
@@ -194,6 +259,8 @@ export class Sim2dRecorder {
 
     const times = new Float64Array(frameCount);
     const unitFrames = new Float32Array(frameCount * unitCount * SIM2D_UNIT_FRAME_STRIDE);
+    const unitSpecialFrames = this.recordSpecial ? new Uint8Array(frameCount * unitCount * SIM2D_UNIT_SPECIAL_STRIDE) : undefined;
+    const sideSpecialFrames = this.recordSpecial ? new Float32Array(frameCount * 2 * SIM2D_SIDE_SPECIAL_STRIDE) : undefined;
     const rowAlive = new Uint16Array(frameCount * totalRows);
     const rowHp = new Float64Array(frameCount * totalRows);
     const projFrameOffsets = new Uint32Array(frameCount + 1);
@@ -214,12 +281,18 @@ export class Sim2dRecorder {
     for (let f = 0; f < frameCount; f++) {
       const fr = kept[f]!;
       times[f] = fr.t;
-      // 兼容动态 spawnUnit：早期帧短于最终 unitCount 时，未出生槽位默认为 Dead
+      // 兼容动态 spawnUnit：早期帧短于最终 unitCount 时，未出生槽位记为 Unborn（unitSpecialFrames 保持全 0）
       const frameUnitBase = f * unitCount * SIM2D_UNIT_FRAME_STRIDE;
       unitFrames.set(fr.unitData, frameUnitBase);
       const existingUnits = fr.unitData.length / SIM2D_UNIT_FRAME_STRIDE;
       for (let u = existingUnits; u < unitCount; u++) {
-        unitFrames[frameUnitBase + u * SIM2D_UNIT_FRAME_STRIDE + 4] = SIM2D_UNIT_STATE.Dead;
+        unitFrames[frameUnitBase + u * SIM2D_UNIT_FRAME_STRIDE + 4] = SIM2D_UNIT_STATE.Unborn;
+      }
+      if (unitSpecialFrames && fr.unitSpecialData) {
+        unitSpecialFrames.set(fr.unitSpecialData, f * unitCount * SIM2D_UNIT_SPECIAL_STRIDE);
+      }
+      if (sideSpecialFrames && fr.sideSpecialData) {
+        sideSpecialFrames.set(fr.sideSpecialData, f * 2 * SIM2D_SIDE_SPECIAL_STRIDE);
       }
       rowAlive.set(fr.rowAlive, f * totalRows);
       rowHp.set(fr.rowHp, f * totalRows);
@@ -251,6 +324,8 @@ export class Sim2dRecorder {
       effectFrameOffsets,
       effects,
       events: this.events,
+      ...(unitSpecialFrames ? { unitSpecialFrames } : {}),
+      ...(sideSpecialFrames ? { sideSpecialFrames } : {}),
     };
   }
 }

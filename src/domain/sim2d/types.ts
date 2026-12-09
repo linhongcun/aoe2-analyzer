@@ -17,6 +17,8 @@ export const SIM2D_MAX_SNAPSHOT_FRAMES = 1200;
 export const SIM2D_DEFAULT_BATCH_RUNS = 5;
 export const SIM2D_MAX_BATCH_RUNS = 20;
 export const SIM2D_UNIT_FRAME_STRIDE = 5; // [x, y, facing, hpRatio, stateCode]
+export const SIM2D_UNIT_SPECIAL_STRIDE = 4; // [chargePct, shieldLeft, armorStrip, flags]
+export const SIM2D_SIDE_SPECIAL_STRIDE = 8; // [dismountAlive, maxArmorStrippedReceived, shieldBlocks, hussiteAliveWithCover, chargeHits, regenHealed, maxKillStacks, secondaryDamage]
 export const SIM2D_PROJ_STRIDE = 7; // [x, y, vx, vy, sideCode, kindCode, progress]
 export const SIM2D_EFFECT_STRIDE = 6; // [x, y, radius, angle, kindCode, ageRatio]（PassThroughRay 时 radius 存射线长度）
 
@@ -36,19 +38,122 @@ export const SIM2D_PHYSICS = {
   NO_PROGRESS_SEC: 30.0,
   DISENGAGE_SEC: 5.0,
   SPATIAL_CELL_SIZE: 1.5,
-  MAX_FRAME_PROJECTILES: 120,
+  MAX_FRAME_PROJECTILES: 240,
   MAX_FRAME_EFFECTS: 80,
 } as const;
 
 /** 兼容 tsconfig isolatedModules: true 与 Vite esbuild，不使用 const enum */
-export const SIM2D_UNIT_STATE = { Idle: 0, Moving: 1, Windup: 2, Attacking: 3, Kiting: 4, Dead: 5 } as const;
+export const SIM2D_UNIT_STATE = { Idle: 0, Moving: 1, Windup: 2, Attacking: 3, Kiting: 4, Dead: 5, Unborn: 6 } as const;
 export type Sim2dUnitStateCode = (typeof SIM2D_UNIT_STATE)[keyof typeof SIM2D_UNIT_STATE];
 
 export const SIM2D_PROJ_KIND = { Arrow: 0, Bolt: 1, Stone: 2, Bullet: 3, Thrown: 4, Secondary: 5 } as const;
 export type Sim2dProjectileKindCode = (typeof SIM2D_PROJ_KIND)[keyof typeof SIM2D_PROJ_KIND];
 
-export const SIM2D_EFFECT_KIND = { Trample: 0, Splash: 1, PassThroughRay: 2, Death: 3, ShieldBlock: 4, Dismount: 5 } as const;
+export const SIM2D_EFFECT_KIND = {
+  Trample: 0,
+  Splash: 1,
+  PassThroughRay: 2,
+  Death: 3,
+  ShieldBlock: 4,
+  Dismount: 5,
+  ChargeBurst: 6,
+  ArmorStrip: 7,
+  HussiteMitigate: 8,
+} as const;
 export type Sim2dEffectKindCode = (typeof SIM2D_EFFECT_KIND)[keyof typeof SIM2D_EFFECT_KIND];
+
+export type Sim2dSpecialMechId =
+  | 'charge-attack'
+  | 'dismount'
+  | 'regen'
+  | 'armor-strip'
+  | 'kill-scaling'
+  | 'secondary-projectile'
+  | 'dodge-shield'
+  | 'hussite-cover';
+
+export const SIM2D_SPECIAL_MECH_ORDER: readonly Sim2dSpecialMechId[] = [
+  'charge-attack',
+  'regen',
+  'dodge-shield',
+  'hussite-cover',
+  'secondary-projectile',
+  'armor-strip',
+  'kill-scaling',
+  'dismount',
+] as const;
+
+export interface Sim2dRowChargeConfig {
+  readonly type: 1 | 3;
+  readonly maxCharge: number;
+  readonly rechargeRate: number;
+  readonly targetMask?: number;
+  readonly blastRadius?: number;
+  readonly blastDamage?: number;
+}
+
+export interface Sim2dRowDismountConfig {
+  readonly uid: number;
+  readonly fighter: Fighter;
+  readonly pic?: Unit['pic'];
+  readonly collisionRadius?: number;
+  readonly outlineRadius?: number;
+}
+
+export interface Sim2dRowRegenConfig {
+  readonly flatRatePerSec: number;
+  readonly combatPctPerSec?: number;
+}
+
+export interface Sim2dRowKillScalingConfig {
+  readonly attackPerKill: number;
+  readonly hpPerKill: number;
+  readonly maxStacks: number;
+}
+
+export interface Sim2dRowSecondaryProjConfig {
+  readonly mode: 'secondary-entity' | 'scatter-self';
+  readonly count: number;
+  readonly speed?: number;
+  readonly attacks?: Readonly<Record<string, number>>;
+  readonly dispersion?: number;
+}
+
+export interface Sim2dRowDodgeShieldConfig {
+  readonly maxCharges: number;
+  readonly rechargeRate: number;
+}
+
+export interface Sim2dRowSpecialConfig {
+  readonly charge?: Sim2dRowChargeConfig;
+  readonly dismount?: Sim2dRowDismountConfig;
+  readonly regen?: Sim2dRowRegenConfig;
+  readonly armorStrip?: boolean;
+  readonly killScaling?: Sim2dRowKillScalingConfig;
+  readonly secondaryProjectile?: Sim2dRowSecondaryProjConfig;
+  readonly dodgeShield?: Sim2dRowDodgeShieldConfig;
+  readonly hussiteCover?: boolean;
+}
+
+export interface Sim2dSideSpecialTelemetry {
+  chargeHits: number;
+  dismountCount: number;
+  dismountDamage: number;
+  regenHealed: number;
+  maxArmorStrippedBySelf: number;
+  maxArmorStrippedReceived: number;
+  maxKillStacks: number;
+  totalKillStacksGained: number;
+  secondaryHits: number;
+  secondaryDamage: number;
+  shieldBlocks: number;
+  hussiteMitigated: number;
+}
+
+export interface Sim2dSpecialTelemetry {
+  readonly a: Sim2dSideSpecialTelemetry;
+  readonly b: Sim2dSideSpecialTelemetry;
+}
 
 export type Sim2dSide = 'a' | 'b';
 export type Sim2dStatus = 'win' | 'draw' | 'timeout' | 'disengaged';
@@ -59,6 +164,8 @@ export interface Sim2dRowInput {
   readonly fighter: Fighter;
   /** 与 src/domain/types.ts Unit['pic'] (number | string) 严格对齐 */
   readonly pic?: Unit['pic'];
+  /** issue 2017：纯数据特色机制配置（100% structuredClone 可克隆） */
+  readonly special?: Sim2dRowSpecialConfig;
 }
 
 /** 100% 纯数据可序列化选项（严禁包含函数；进程内钩子走 Sim2dRuntimeOptions） */
@@ -160,6 +267,7 @@ export interface Sim2dSummary {
   readonly a: Sim2dSideSummary;
   readonly b: Sim2dSideSummary;
   readonly keyTimes: Sim2dKeyTimes;
+  readonly specialTelemetry?: Sim2dSpecialTelemetry;
   readonly computeMs: number;
 }
 
@@ -184,9 +292,25 @@ export interface Sim2dUnitMeta {
   readonly rng: number;
   readonly cost: Cost;
   readonly costTotal: number;
+  readonly isDynamicSpawn?: boolean;
+  readonly spawnKind?: 'dismount' | 'extra';
+  readonly shieldMax?: number;
+  readonly hasCharge?: boolean;
+  readonly killScaleMax?: number;
+  readonly hasHussiteCover?: boolean;
 }
 
-export type Sim2dEventKind = 'first_fire' | 'melee_contact' | 'row_depleted' | 'kite_start' | 'retreat_cap' | 'disengaged' | 'battle_end';
+export type Sim2dEventKind =
+  | 'first_fire'
+  | 'melee_contact'
+  | 'row_depleted'
+  | 'kite_start'
+  | 'retreat_cap'
+  | 'disengaged'
+  | 'battle_end'
+  | 'first_dismount'
+  | 'first_shield_break'
+  | 'first_charge_hit';
 
 export interface Sim2dEvent {
   readonly kind: Sim2dEventKind;
@@ -224,6 +348,10 @@ export interface Sim2dReplay {
   readonly effects: Float32Array;
   /** 离散关键事件 */
   readonly events: readonly Sim2dEvent[];
+  /** issue 2017：可选紧凑单位特色机制通道（长度 = frameCount * unitCount * 4） */
+  readonly unitSpecialFrames?: Uint8Array;
+  /** issue 2017：可选紧凑阵营特色机制实时统计通道（长度 = frameCount * 2 * 8） */
+  readonly sideSpecialFrames?: Float32Array;
 }
 
 export type Sim2dOutcome = { readonly status: 'ok'; readonly summary: Sim2dSummary; readonly replay?: Sim2dReplay } | Sim2dFallback;

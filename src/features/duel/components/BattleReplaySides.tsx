@@ -3,6 +3,7 @@
  */
 import { formatHp } from '../../../domain/hpFormat';
 import type { Unit } from '../../../domain/types';
+import { formatWeighted } from '../../../domain/weightedCost';
 import { UnitIcon } from '../../../shared/ui/art';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 
@@ -10,11 +11,13 @@ interface BattleReplaySidesProps {
   readonly vm: Sim2dReplayViewModel;
   readonly metrics: Sim2dFrameMetrics;
   readonly unitById: Record<number, Unit>;
+  readonly budgetMode?: 'r' | 'w';
 }
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
 
-export function BattleReplaySides({ vm, metrics, unitById }: BattleReplaySidesProps) {
+export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: BattleReplaySidesProps) {
+  const isWeighted = budgetMode === 'w';
   const sides = [
     { key: 'a' as const, label: 'A', civZh: vm.aCivZh, rowMetas: vm.aRows, data: metrics.a },
     { key: 'b' as const, label: 'B', civZh: vm.bCivZh, rowMetas: vm.bRows, data: metrics.b },
@@ -67,11 +70,22 @@ export function BattleReplaySides({ vm, metrics, unitById }: BattleReplaySidesPr
                 <dd className="br-live-sub num nw">共 {formatHp(data.maxHp)}</dd>
               </div>
               <div className="br-live-cell ds-surface">
-                <dt>已损资源</dt>
+                <dt>{isWeighted ? '已损加权资源' : '已损资源'}</dt>
                 <dd className="br-live-val num nw" data-t={`replay-live-lost-${key}`}>
-                  {formatHp(data.lostTotal)}
+                  {isWeighted ? formatWeighted(data.lostWeighted) : formatHp(data.lostTotal)}
                 </dd>
-                <dd className="br-live-sub num nw">{data.dead > 0 ? `阵亡 ${data.dead}` : '无阵亡'}</dd>
+                {isWeighted ? (
+                  data.dead > 0 ? (
+                    <>
+                      <dd className="br-live-sub num nw">阵亡 {data.dead}</dd>
+                      <dd className="br-live-sub num nw">原 {formatHp(data.lostTotal)}</dd>
+                    </>
+                  ) : (
+                    <dd className="br-live-sub num nw">无阵亡</dd>
+                  )
+                ) : (
+                  <dd className="br-live-sub num nw">{data.dead > 0 ? `阵亡 ${data.dead}` : '无阵亡'}</dd>
+                )}
               </div>
             </dl>
 
@@ -99,6 +113,15 @@ export function BattleReplaySides({ vm, metrics, unitById }: BattleReplaySidesPr
                   先手齐射 <span className="num nw">第 {metrics.openingVolley} 轮</span>
                 </span>
               )}
+              {data.specialPills.map((pill) => (
+                <span
+                  key={pill.key}
+                  className={`br-fact is-special is-${pill.tone} ds-surface ds-inline-sm`}
+                  data-t={`replay-special-pill-${key}-${pill.key}`}
+                >
+                  {pill.label}
+                </span>
+              ))}
             </div>
 
             {vm.kind === 'mixed' && (

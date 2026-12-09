@@ -20,6 +20,11 @@ import {
   swapDuelNumericDrafts,
   syncDuelDraftBundle,
 } from '../../src/features/duel/logic/duelNumericDraft';
+import { buildEnterMixedParams } from '../../src/features/duel/logic/duelKiteView';
+import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
+import { swapSingleDuelParams } from '../../src/features/duel/logic/duelSwap';
+import { CORE } from '../../src/data/core';
+import { ctx } from './helpers';
 
 /**
  * #281 ④ / #1483：Duel URL 数值参数解码与写回对照。
@@ -27,7 +32,7 @@ import {
  * 消除旧版 na/nb/bud 保留小数导致与页面计算口径分裂的缺陷。
  */
 function referenceDecode(sp: URLSearchParams) {
-  const mode = (['1', 'n', 'r', 't'].includes(sp.get('m') ?? '') ? sp.get('m') : '1') as Mode;
+  const mode = (['1', 'n', 'r', 'w', 't'].includes(sp.get('m') ?? '') ? sp.get('m') : '1') as Mode;
   const na = Math.max(1, Math.min(200, Math.floor(Number(sp.get('na'))) || 10)),
     nb = Math.max(1, Math.min(200, Math.floor(Number(sp.get('nb'))) || 10)),
     bud = Math.max(100, Math.min(100000, Math.floor(Number(sp.get('bud'))) || 3000));
@@ -36,7 +41,7 @@ function referenceDecode(sp: URLSearchParams) {
   return { mode, na, nb, bud, vils, mins };
 }
 function referenceCanon(canon: URLSearchParams, { mode, na, nb, bud, vils, mins }: DuelParams) {
-  if (mode === 'r') canon.set('bud', String(bud));
+  if (mode === 'r' || mode === 'w') canon.set('bud', String(bud));
   if (mode === 't' && vils !== DEFAULT_VILS) canon.set('vil', String(vils));
   else canon.delete('vil');
   if (mode === 't' && mins !== DEFAULT_MIN) canon.set('min', String(mins));
@@ -95,7 +100,7 @@ const NUMS: (string | null)[] = [
   '+8',
   '０',
 ];
-const MODES: (string | null)[] = [null, '', '1', 'n', 'r', 't', 'x', 'N', 'R', '11', ' n'];
+const MODES: (string | null)[] = [null, '', '1', 'n', 'r', 'w', 't', 'x', 'N', 'R', 'W', '11', ' n'];
 const KEYS = ['na', 'nb', 'bud', 'vil', 'min'] as const;
 
 /** 确定性的伪随机组合（不依赖 Math.random，失败可复现） */
@@ -164,9 +169,9 @@ describe('#281 ④ decodeDuelParams', () => {
     expect(DEFAULT_MIN).toBe(10);
   });
 
-  it('模式：只认 1 / n / r / t，其余（大小写、空白、空串）回落 1v1', () => {
-    for (const m of ['1', 'n', 'r', 't']) expect(decodeDuelParams(q(`m=${m}`)).mode).toBe(m);
-    for (const m of ['', 'x', 'N', 'R', '11', '%20n', '0']) expect(decodeDuelParams(q(`m=${m}`)).mode).toBe('1');
+  it('模式：只认 1 / n / r / w / t，其余（大小写、空白、空串）回落 1v1', () => {
+    for (const m of ['1', 'n', 'r', 'w', 't']) expect(decodeDuelParams(q(`m=${m}`)).mode).toBe(m);
+    for (const m of ['', 'x', 'N', 'R', 'W', '11', '%20n', '0']) expect(decodeDuelParams(q(`m=${m}`)).mode).toBe('1');
   });
 
   it('正常值原样取用', () => {
@@ -378,5 +383,34 @@ describe('issue 2016 duel seed codec', () => {
     expect(canonDuelSeed(q('m=n&seed=188329'), DUEL_DEFAULT_SEED).toString()).toBe('m=n');
     expect(canonDuelSeed(q('m=n'), 54321).toString()).toBe('m=n&seed=54321');
     expect(canonDuelSeed(q('m=n&seed=abc'), DUEL_DEFAULT_SEED).toString()).toBe('m=n');
+  });
+});
+
+describe('issue 2017 m=w 加权性价比 URL 编解码、互换与切入混编守卫', () => {
+  it('m=w&bud=... 规范写回、钳界与互换保留，同时不改变 m=r/m=t 老链', () => {
+    expect(decodeDuelParams(q('m=w&bud=2586'))).toMatchObject({ mode: 'w', bud: 2586 });
+    expect(canonDuelParams(q('m=w'), decodeDuelParams(q('m=w'))).toString()).toBe('m=w&bud=3000');
+    expect(canonDuelParams(q('m=w&bud=50'), decodeDuelParams(q('m=w&bud=50'))).toString()).toBe('m=w&bud=100');
+    expect(adjustedDuelNumericParams(q('m=w&bud=50'), decodeDuelParams(q('m=w&bud=50')))).toEqual([{ key: 'bud', value: 100 }]);
+    expect(canonDuelParams(q('m=r&bud=3000'), decodeDuelParams(q('m=r&bud=3000'))).toString()).toBe('m=r&bud=3000');
+    expect(canonDuelParams(q('m=t&vil=15&min=20'), decodeDuelParams(q('m=t&vil=15&min=20'))).toString()).toBe('m=t&vil=15&min=20');
+
+    const a = resolve(ctx, CORE.unitById, { uid: 569, civ: 'Franks', age: 4, techs: 'f' }, 569);
+    const b = resolve(ctx, CORE.unitById, { uid: 359, civ: 'Byzantines', age: 4, techs: 'f' }, 359);
+    expect(isUnavail(a) || isUnavail(b)).toBe(false);
+    if (isUnavail(a) || isUnavail(b)) return;
+    const sp = q('a=569.Franks.4.f&b=359.Byzantines.4.f&m=w&bud=2586');
+    const swapped = swapSingleDuelParams(sp, a, b, decodeDuelParams(sp));
+    expect(swapped.get('m')).toBe('w');
+    expect(swapped.get('bud')).toBe('2586');
+    expect(swapped.get('a')).toBe('359.Byzantines.4.f');
+    expect(swapped.get('b')).toBe('569.Franks.4.f');
+
+    // P1-2：m=w 切入混编保留加权折算人数 cntA / cntB
+    const mixed = buildEnterMixedParams(a, b, 'w', { na: 10, nb: 10, cntA: 18, cntB: 60 }, { a: false, b: false });
+    const ma = JSON.parse(mixed.get('ma') ?? '{}') as { rows?: { uid: string; qty: string }[] };
+    const mb = JSON.parse(mixed.get('mb') ?? '{}') as { rows?: { uid: string; qty: string }[] };
+    expect(ma.rows).toEqual([{ uid: '569', qty: '18' }]);
+    expect(mb.rows).toEqual([{ uid: '359', qty: '60' }]);
   });
 });

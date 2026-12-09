@@ -16,9 +16,9 @@ export const DUEL_NUMERIC_BOUNDS: Readonly<Record<DuelNumericKey, DuelNumericBou
   na: { min: 1, max: 200, def: 10 }, nb: { min: 1, max: 200, def: 10 }, bud: { min: 100, max: 100000, def: 3000 },
   vil: { min: 1, max: 200, def: DEFAULT_VILS }, min: { min: 1, max: 120, def: DEFAULT_MIN },
 };
-export const DUEL_MODE_NUMERIC_KEYS: Readonly<Record<Mode, readonly DuelNumericKey[]>> = { '1': [], n: ['na', 'nb'], r: ['bud'], t: ['vil', 'min'] };
+export const DUEL_MODE_NUMERIC_KEYS: Readonly<Record<Mode, readonly DuelNumericKey[]>> = { '1': [], n: ['na', 'nb'], r: ['bud'], w: ['bud'], t: ['vil', 'min'] };
 
-const MODES: readonly string[] = ['1', 'n', 'r', 't'];
+const MODES: readonly string[] = ['1', 'n', 'r', 'w', 't'];
 const decodeInt = (raw: string | null, b: DuelNumericBound) => parseClampedFloorInt(raw, b.min, b.max, b.def);
 
 export const parseDuelNumericInput = (key: DuelNumericKey, raw: string): number | null => {
@@ -52,7 +52,7 @@ export function adjustedDuelNumericParams(q: ParamReader, decoded: DuelParams): 
 
 export function canonDuelParams(base: URLSearchParams, p: DuelParams): URLSearchParams {
   const canon = new URLSearchParams(base);
-  if (p.mode === 'r') canon.set('bud', String(p.bud));
+  if (p.mode === 'r' || p.mode === 'w') canon.set('bud', String(p.bud));
   setOrDelete(canon, 'vil', p.mode === 't' && p.vils !== DEFAULT_VILS ? String(p.vils) : null);
   setOrDelete(canon, 'min', p.mode === 't' && p.mins !== DEFAULT_MIN ? String(p.mins) : null);
   if (p.mode === 'n') { canon.set('na', String(p.na)); canon.set('nb', String(p.nb)); }
