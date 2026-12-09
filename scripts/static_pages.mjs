@@ -8,7 +8,7 @@ const template = readFileSync('dist/index.html', 'utf8');
 const site = new URL(process.env.SITE_URL ?? 'https://linhongcun.github.io/aoe2-analyzer/');
 if (!site.pathname.endsWith('/')) site.pathname += '/';
 const escape = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const imageKey = (key, meta) => (key === '/' ? 'default' : ['civ', 'build'].includes(meta.kind) ? key.slice(1).replaceAll('/', '-') : 'default');
+const imageKey = (key, meta) => (key === '/' ? 'default' : meta.kind === 'civ' ? key.slice(1).replaceAll('/', '-') : 'default');
 mkdirSync('dist/og', { recursive: true });
 if (process.env.CI_SKIP_PLAYWRIGHT === '1') {
   console.log('跳过 OG 截图：pull_request 且 browser=false，未安装 Playwright chromium。');
@@ -54,10 +54,10 @@ for (const [key, meta] of Object.entries(pages)) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'index.html'), html);
 }
-// issue 1953：历史兼容轨（dist/builds/ 与 8 个 dist/builds/<boId>/），HTTP 200、noindex、canonical 指向 /sandbox/...，不入 sitemap.xml。
+// issue 1953 / issue 2012：保留历史兼容轨 dist/builds/（HTTP 200、noindex、canonical 指向 /sandbox/，不入 sitemap.xml）。
 let legacyCount = 0;
 for (const [key, meta] of Object.entries(pages)) {
-  if (key !== '/sandbox' && !key.startsWith('/sandbox/')) continue;
+  if (key !== '/sandbox') continue;
   const legacyKey = key.replace(/^\/sandbox/, '/builds');
   const legacyRel = legacyKey.slice(1) + '/';
   const canonicalRel = key.slice(1) + '/';

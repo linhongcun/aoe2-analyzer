@@ -421,7 +421,6 @@ describe('Issue 1989 · 沙盘地图策略 56 文明 + Generic × 3 时代全矩
     ];
     for (const entry of [
       'src/features/builds/BuildOrderList.tsx',
-      'src/features/builds/BuildTimelineView.tsx',
       'src/features/builds/strategy/SandboxMapStrategySlot.tsx',
       'src/features/builds/strategy/SandboxArabiaStrategyPanel.tsx',
       'src/domain/sandboxArabiaStrategy.ts',
@@ -434,9 +433,8 @@ describe('Issue 1989 · 沙盘地图策略 56 文明 + Generic × 3 时代全矩
         expect(mod.startsWith('src/features/maps/'), `${entry} must not import features/maps (${mod})`).toBe(false);
       }
     }
-    // 沙盘列表首页与预置时间线对 simulator.ts 保持零静态值依赖
+    // 沙盘入口对 simulator.ts 保持零静态值依赖
     expect(collectStaticValueClosure('src/features/builds/BuildOrderList.tsx').has('src/domain/simulator.ts')).toBe(false);
-    expect(collectStaticValueClosure('src/features/builds/BuildTimelineView.tsx').has('src/domain/simulator.ts')).toBe(false);
     // 页底模型说明严格零仿真引擎冷载依赖（issue 2004）
     const footerClosure = collectStaticValueClosure('src/features/builds/SandboxScienceFooter.tsx');
     for (const bad of [

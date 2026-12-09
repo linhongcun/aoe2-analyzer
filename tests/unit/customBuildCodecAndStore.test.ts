@@ -8,8 +8,8 @@ import { CUSTOM_BUILD_SCHEMA_VERSION, validateCustomBuildGoal } from '../../src/
 import { compareCompactBuilds } from '../../src/features/builds/custom/buildCompare';
 import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
 import {
-  buildingShortfalls, createCustomBuildCatalog, CUSTOM_BUILD_PRESETS, fillBuildingShortfall,
-  isProductionAllowed, reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild,
+  buildingShortfalls, createCustomBuildCatalog, fillBuildingShortfall,
+  isProductionAllowed, reconcileDraftForCivAge, rulesForCustomBuild,
 } from '../../src/features/builds/custom/customBuildCatalog';
 import {
   cloneCustomBuildDraft, customBuildConfigKey, customBuildShareUrl, decodeCustomBuildQuery,
@@ -39,17 +39,7 @@ const decode = (q: string) => decodeCustomBuildQuery(new URLSearchParams(q), rul
 const bengalisDraft = () => ({ ...draft(), civ: 'Bengalis', buildings: [{ buildingId: 82, count: 1 }], militaryProduction: [{ unitId: 1759, buildingId: 82, count: 1 }] });
 
 describe('自定义开局目录、适配器与石料轨', () => {
-  it('5 条精选示例、文明产地过滤、Generic 目录全项可校验、切文明/时代清理与防漏配 6 座上限', () => {
-    expect(CUSTOM_BUILD_PRESETS.map((x) => x.id)).toEqual([
-      'huns-scouts',
-      'fc-knights',
-      'bengalis-ratha',
-      'franks-scouts-castle',
-      'turks-fast-imp',
-    ]);
-    const knights = CUSTOM_BUILD_PRESETS.find((x) => x.id === 'fc-knights')!;
-    expect([resolvePresetDraft(ctx, knights, 'Franks').civ, resolvePresetDraft(ctx, knights, 'Bengalis').civ]).toEqual(['Franks', 'Generic']);
-
+  it('文明产地过滤、Generic 目录全项可校验、切文明/时代清理与防漏配 6 座上限', () => {
     const beng = createCustomBuildCatalog(ctx, 'Bengalis', 3);
     expect([beng.units.some((x) => x.unitId === 38), isProductionAllowed(ctx, 'Bengalis', 3, 1759, 82), isProductionAllowed(ctx, 'Khmer', 3, 1120, 101)]).toEqual([false, true, false]);
     expect(createCustomBuildCatalog(ctx, 'Bulgarians', 3).units.find((x) => x.unitId === 1254)?.sites).toEqual([1251]);
@@ -108,9 +98,12 @@ describe('自定义开局目录、适配器与石料轨', () => {
 describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () => {
   it('v=1 紧凑幂等编解码、loom=0、5 标量微调往返、旧参数（mkt=c / ov=hb,sp,ps / 非预设 ev）优雅降级与容错', () => {
     const q = encodeCustomBuildQuery(bengalisDraft(), { generated: true });
-    expect(q).toBe('mode=custom&v=1&civ=Bengalis&bld=82%3A1&prod=83%3A109%3A1%2C1759%3A82%3A1');
+    expect(q).toBe('v=1&civ=Bengalis&bld=82%3A1&prod=83%3A109%3A1%2C1759%3A82%3A1');
     expect(customBuildShareUrl(q, 'https://example.com/aoe2-analyzer/')).toBe(`https://example.com/aoe2-analyzer/#/sandbox?${q}`);
     expect(encodeCustomBuildQuery(decode(q).draft, { generated: true })).toBe(q);
+    // 兼容旧 mode=custom&... 链接无损解码且零提示
+    const legacyMode = decode(`mode=custom&${q}`);
+    expect([legacyMode.notices, encodeCustomBuildQuery(legacyMode.draft, { generated: true })]).toEqual([[], q]);
 
     expect([decode(encodeCustomBuildQuery({ ...draft(), loom: 'none' }, { generated: true })).draft.loom, decode('mode=custom&v=1&loom=none').draft.loom]).toEqual(['none', 'none']);
 
@@ -230,7 +223,7 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
     ]);
   });
 
-  it('双方案精简对照（6-8 行）、跨口径不硬减保护与交换反对称', () => {
+  it('双方案精简对照（6-8 行）、落地分民实算差值与交换反对称', () => {
     const sarDraft = {
       ...draft(),
       civ: 'Saracens',
@@ -239,18 +232,21 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
       militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
       market: { strategy: 'sell-stone-fast-castle' as const, sellStoneLots: 2 as const, buyFoodLots: 1 as const },
     };
-    const slotA = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: sarDraft } })!;
-    const slotB = resolveCompareSlot({ ctx, source: { kind: 'template', boId: 'fast-castle-knights', civ: 'Saracens' } })!;
-    const slotC = resolveCompareSlot({ ctx, source: { kind: 'template', boId: 'scouts-18', civ: 'Franks' } })!;
-    expect([slotA.calcBasisLabel, slotB.calcBasisLabel]).toEqual(['自由推演求解', '经典步骤实算']);
-    expect([slotB.clickPops.castle!.villagers > 20, slotB.stockAtTarget!.stepNumber]).toEqual([true, 13]);
-    expect(compareCompactBuilds({ slotA: slotB, slotB: slotC, snapA: null, snapB: null, core: CORE, syncClockSec: null }).basisMismatch).toBe(false);
+    const franksDraft = {
+      ...draft(),
+      civ: 'Franks',
+      targetAge: 3 as const,
+      buildings: [{ buildingId: 101, count: 2 }],
+      militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
+    };
+    const slotA = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: sarDraft } });
+    const slotB = resolveCompareSlot({ ctx, source: { kind: 'sandbox_custom', draft: franksDraft } });
+    expect([slotA.kind, slotB.kind]).toEqual(['sandbox_custom', 'sandbox_custom']);
 
     const rep = compareCompactBuilds({ slotA, slotB, snapA: null, snapB: null, core: CORE, syncClockSec: null });
     expect(rep.rows.length).toBeGreaterThanOrEqual(6);
     expect(rep.rows.length).toBeLessThanOrEqual(8);
-    expect(rep.basisMismatch).toBe(true);
-    expect(rep.rows.find((r) => r.id === 'villagers-split')!.diff).toBe('口径不同不硬减');
+    expect(rep.rows.find((r) => r.id === 'villagers-split')!.diff).not.toBe('口径不同不硬减');
 
     const cRow = rep.rows.find((r) => r.id === 'age-3')!;
     const sRow = compareCompactBuilds({ slotA: slotB, slotB: slotA, snapA: null, snapB: null, core: CORE, syncClockSec: null }).rows.find((r) => r.id === 'age-3')!;

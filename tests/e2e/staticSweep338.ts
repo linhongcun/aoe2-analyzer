@@ -54,7 +54,6 @@ export async function coldStaticPage(page: Page, route: string, ready: (page: Pa
   // #1914 窄屏裸 /maps 直接呈现目录 h1；带 ?map= 详情态隐藏目录 h1 并呈现 h3.map-detail-title。
   const heading = route === '/maps' ? page.locator('main h1, main h3.map-detail-title') : page.locator('main h1, main h2');
   await expect(heading.locator('visible=true').first()).toBeVisible();
-  if (route.startsWith('/builds?bo=') && !new URLSearchParams(route.split('?')[1]).has('view')) await expect(page.locator('main h1.tl-title')).toHaveText(/\S/);
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await ready(page, route);

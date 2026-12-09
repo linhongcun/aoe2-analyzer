@@ -24,7 +24,7 @@ async function touchTarget(link: Locator) {
     await link.evaluate((element) => {
       const box = element.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return hit?.closest('a') === element;
+      return hit?.closest('a, button') === element;
     }),
   ).toBe(true);
 }
@@ -50,13 +50,13 @@ for (const width of [360, 375, 390, 1280])
       for (const button of await market.getByRole('button').all()) await expect(button).toHaveAccessibleName(/\S/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-      await page.goto('./#/builds');
+      await page.goto('./#/sandbox');
+      await expect(page.locator('.cbo-layout')).toBeVisible();
       await expect(page.locator('.bo-related')).toHaveCount(0);
-      const action = page.locator('.bo-catalog-go').first();
-      await touchTarget(action);
+      for (const tab of await page.locator('.bo-mode-tab').all()) await touchTarget(tab);
       const referenceImage = info.outputPath(`reference-target-${width}-${theme}.png`);
       await page.screenshot({ path: referenceImage, fullPage: false });
-      await info.attach('开局目录操作热区', { path: referenceImage, contentType: 'image/png' });
+      await info.attach('沙盘模式栏热区', { path: referenceImage, contentType: 'image/png' });
       const footer = page.locator('footer.editorial-footer');
       await footer.locator('.footer-sources summary').click();
       await expect(footer.getByRole('link', { name: 'Lucide', exact: true })).toHaveAttribute('href', 'https://lucide.dev');

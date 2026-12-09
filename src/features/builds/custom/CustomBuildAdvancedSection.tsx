@@ -97,7 +97,6 @@ export interface CustomBuildAdvancedSectionProps {
   readonly siteDistances?: Partial<SiteDistances>;
   readonly mapGoldDefaults?: HarassmentMapGoldDefaults;
   readonly harassmentRevealSignal: number;
-  readonly horizonResetKey: number;
   readonly updateDraft: (
     fn: (draft: CustomBuildDraft) => CustomBuildDraft,
     options?: { autosolve?: boolean; message?: string; debounceMs?: number },
@@ -113,7 +112,6 @@ export function CustomBuildAdvancedSection({
   siteDistances,
   mapGoldDefaults,
   harassmentRevealSignal,
-  horizonResetKey,
   updateDraft,
   setTimelineSetting,
   onHorizonInvalidChange,
@@ -306,7 +304,7 @@ export function CustomBuildAdvancedSection({
               </div>
             </div>
             <TimelineSettings
-              q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
+              q={{ dist: draft.dist, house: draft.house }}
               noHouses={noHouses}
               noNeedZh="匈奴不需要"
               set={setTimelineSetting}
@@ -339,7 +337,6 @@ export function CustomBuildAdvancedSection({
           {/* 4. 推演观察终点 */}
           <div className="cbo-adv-sec">
             <SandboxHorizonControl
-              key={horizonResetKey}
               compact
               value={draft.horizonMin}
               targetAge={draft.targetAge}

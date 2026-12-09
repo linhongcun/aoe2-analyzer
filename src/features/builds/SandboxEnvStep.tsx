@@ -1,4 +1,4 @@
-/** 沙盘顶部统一紧凑环境条（先文明、再地图、后条件档位；mode=ab 下隐藏，issue 2004 / issue 2005）。 */
+/** 沙盘顶部统一紧凑环境条（先文明、再地图、后条件档位；mode=ab 下隐藏，issue 2004 / issue 2012）。 */
 import { Link } from 'react-router-dom';
 import { civs } from '../../data';
 import type { ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
@@ -7,33 +7,23 @@ import type { Civ } from '../../domain/types';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { BuildMapEnvBar, type BuildMapNotice } from './BuildMapEnvBar';
-import { BuildCatalogOverview, type BuildCatalogGroups } from './BuildTemplatesCatalog';
+import { customCivSummary } from './custom/customCivSummary';
 
 export function SandboxEnvStep({
   isAbMode,
-  isPlannerWorkspace,
   activeCiv,
   mapEnv,
   activeHerd,
   mapStatusNotice,
-  loadingSelected,
-  listMetaError,
-  groups,
-  simSupported,
   onSelectCiv,
   onSelectMap,
   onSelectTier,
 }: {
   isAbMode: boolean;
-  isPlannerWorkspace: boolean;
   activeCiv: Civ | undefined;
   mapEnv: ResolvedBuildMapEnv;
   activeHerd: MapHerdPresetId;
   mapStatusNotice: BuildMapNotice | null;
-  loadingSelected: boolean;
-  listMetaError: boolean;
-  groups: BuildCatalogGroups | null;
-  simSupported: boolean;
   onSelectCiv: (en: string) => void;
   onSelectMap: (mapId: string | null) => void;
   onSelectTier: (tier: DistanceTier) => void;
@@ -89,14 +79,13 @@ export function SandboxEnvStep({
         />
       </div>
 
-      <BuildCatalogOverview
-        isPlannerWorkspace={isPlannerWorkspace}
-        activeCiv={activeCiv}
-        loadingSelected={loadingSelected}
-        listMetaError={listMetaError}
-        groups={groups}
-        simSupported={simSupported}
-      />
+      {activeCiv && (
+        <div className="bo-civ-summary sbx-env-meta">
+          {customCivSummary(activeCiv).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
 
       {mapStatusNotice && (
         <div className="bo-map-status" role="status" data-testid="build-map-env-status">

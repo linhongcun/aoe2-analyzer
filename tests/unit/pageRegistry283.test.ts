@@ -5,7 +5,7 @@ import { LAZY_COMPONENTS, PAGES, PLACEMENT_ALLOWLIST, hasEntryPlacement } from '
 import { HOME_CORE_SECTIONS, HOME_GROUPS, WIKI, sectionOf } from '../../src/shared/nav/sections';
 
 const allow = new Set<string>(PLACEMENT_ALLOWLIST);
-const generated = (path: string) => /^\/(unit|tech|building|civ|tree|sandbox)\//.test(path);
+const generated = (path: string) => /^\/(unit|tech|building|civ|tree)\//.test(path);
 
 describe('页面登记表 #283', () => {
   it('每条登记都有路由，路由表只从登记表生成', () => {
@@ -77,6 +77,7 @@ describe('页面登记表 #283', () => {
     const buildsRedirect = PAGES.find((page) => page.key === 'builds-redirect');
     expect(buildsRedirect).toMatchObject({ path: '/builds', kind: 'redirect', redirectTo: '/sandbox', redirectKeepSearch: true, entry: 'none' });
     expect(PAGE_META['/builds']).toBeUndefined();
+    expect(Object.keys(PAGE_META).some((path) => path.startsWith('/sandbox/'))).toBe(false);
     const legacyRoutes = PAGES.filter((page) => page.path.startsWith('/patches'));
     expect(legacyRoutes.map((page) => page.path)).toEqual(['/patches', '/patches/:id']);
     expect(legacyRoutes.every((page) => page.entry === 'none' && !page.lane)).toBe(true);

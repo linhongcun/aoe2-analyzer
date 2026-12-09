@@ -1,16 +1,8 @@
-/** 沙盘方案对比 URL 编解码（mode=ab&v=1 + 20 个增量 b_* + 未来扩展键无损透传 + 双轨骚扰预设降级，issue 1953 / issue 2005）。 */
-import { civByEn } from '../../../data';
-import { buildOrders } from '../../../data/buildOrders';
-import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
-import { cloneHarassmentEvents, encodeHarassmentParam } from '../../../domain/buildHarassment';
+/** 沙盘方案对比 URL 编解码（mode=ab&v=1 + 18 个增量 b_* + 未来扩展键无损透传 + 旧经典参数优雅降级，issue 1953 / issue 2005 / issue 2012）。 */
 import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
-import type { DistanceTier } from '../../../domain/mapModelTypes';
-import { appendExtraParams, hashRouteUrl, parseIntInRange, partitionExtraParams, pushUnique, setIfNotDefault } from '../../../shared/utils/queryCodec';
-import { decodePresetHarassmentParam, filterHarassmentToPresets } from '../harassmentPresets';
+import { appendExtraParams, hashRouteUrl, partitionExtraParams, pushUnique } from '../../../shared/utils/queryCodec';
 import {
-  cloneCustomBuildDraft,
   decodeCustomBuildQuery,
-  DEFAULT_CUSTOM_BUILD_DRAFT,
   encodeCustomBuildQuery,
   type CustomBuildDraft,
   type CustomBuildRulesFor,
@@ -20,10 +12,9 @@ import { reconcileDraftForCivAge, type CustomPlannerDataContext } from './custom
 import {
   SANDBOX_AB_B_KEYS,
   SANDBOX_FUTURE_EXTENSION_KEYS,
+  SANDBOX_LEGACY_CLASSIC_KEYS,
   type SandboxAbState,
   type SandboxCustomSide,
-  type SandboxPresetSide,
-  type SandboxSideConfig,
 } from './sandboxAbTypes';
 
 interface SandboxAbDecodeResult {
@@ -31,14 +22,19 @@ interface SandboxAbDecodeResult {
   readonly notices: readonly string[];
   readonly hasExplicitPayload: boolean;
   readonly versionFallback: boolean;
+  readonly shouldCleanUrl: boolean;
 }
 
-const DEFAULT_PRESET_BO_ID = 'fast-castle-boom';
-const CUSTOM_ONLY_KEYS = ['herd', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'hz'] as const;
-const SHARED_ENV_KEYS = ['civ', 'map', 'tier', 'dist', 'house', 'ev'] as const;
 const ALL_CUSTOM_DIFF_KEYS = ['civ', 'map', 'tier', 'herd', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'ov', 'ev', 'hz'] as const;
 const FUTURE_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
-const AB_RESERVED: ReadonlySet<string> = new Set<string>(['mode', 'v', 'bo', 'step', ...ALL_CUSTOM_DIFF_KEYS, ...SANDBOX_AB_B_KEYS]);
+const AB_RESERVED: ReadonlySet<string> = new Set<string>([
+  'mode',
+  'v',
+  'step',
+  ...ALL_CUSTOM_DIFF_KEYS,
+  ...SANDBOX_AB_B_KEYS,
+  ...SANDBOX_LEGACY_CLASSIC_KEYS,
+]);
 
 const DEFAULT_RESET_TOKEN: Readonly<Record<string, string>> = {
   civ: 'Generic',
@@ -60,30 +56,10 @@ const DEFAULT_RESET_TOKEN: Readonly<Record<string, string>> = {
   hz: '0',
 };
 
-function writePresetParams(sp: URLSearchParams, side: SandboxPresetSide): void {
-  sp.set('bo', side.boId);
-  setIfNotDefault(sp, 'civ', side.civ, 'Generic');
-  if (side.mapId) {
-    sp.set('map', side.mapId);
-    setIfNotDefault(sp, 'tier', side.tier, 'typical');
-  }
-  setIfNotDefault(sp, 'dist', side.dist, 4);
-  if (!side.house) sp.set('house', '0');
-  setIfNotDefault(sp, 'ev', encodeHarassmentParam(side.harassmentEvents));
-}
-
-function presetParamMap(side: SandboxPresetSide): Map<string, string | null> {
-  const sp = new URLSearchParams();
-  writePresetParams(sp, side);
-  return new Map(['bo', ...SHARED_ENV_KEYS].map((k) => [k, sp.get(k)]));
-}
-
 function customParamMap(draft: CustomBuildDraft): Map<string, string | null> {
   const sp = new URLSearchParams(encodeCustomBuildQuery({ ...draft, step: null }, { generated: false, includeMode: false }));
   return new Map(ALL_CUSTOM_DIFF_KEYS.map((k) => [k, sp.has(k) ? sp.get(k)! : null]));
 }
-
-const DEFAULT_CUSTOM_MAP = customParamMap(DEFAULT_CUSTOM_BUILD_DRAFT);
 
 function encodeDiffField(sp: URLSearchParams, key: string, valA: string | null, valB: string | null): void {
   if (valA === valB) return;
@@ -95,92 +71,19 @@ function encodeDiffField(sp: URLSearchParams, key: string, valA: string | null, 
 export function encodeSandboxAbQuery(state: SandboxAbState): string {
   const sp = new URLSearchParams({ mode: 'ab', v: '1' });
   const { sideA, sideB } = state;
-  if (sideA.kind === 'preset') writePresetParams(sp, sideA);
-  else for (const [k, v] of new URLSearchParams(encodeCustomBuildQuery({ ...sideA.draft, step: null }, { generated: false, includeMode: false }))) sp.set(k, v);
+  for (const [k, v] of new URLSearchParams(encodeCustomBuildQuery({ ...sideA.draft, step: null }, { generated: false, includeMode: false }))) {
+    sp.set(k, v);
+  }
 
-  const mapA = sideA.kind === 'preset' ? presetParamMap(sideA) : customParamMap(sideA.draft);
-  const mapB = sideB.kind === 'preset' ? presetParamMap(sideB) : customParamMap(sideB.draft);
-
-  if (sideA.kind === 'preset' && sideB.kind === 'preset') {
-    if (sideB.boId !== sideA.boId) sp.set('b_bo', sideB.boId);
-    for (const k of SHARED_ENV_KEYS) if (k !== 'tier' || sideB.mapId !== null) encodeDiffField(sp, k, mapA.get(k) ?? null, mapB.get(k) ?? null);
-  } else if (sideA.kind === 'custom' && sideB.kind === 'custom') {
-    for (const k of ALL_CUSTOM_DIFF_KEYS) {
-      if ((k === 'tier' && sideB.draft.mapId === null) || (k === 'herd' && !supportsMapHerdChoice(sideB.draft.mapId))) continue;
-      encodeDiffField(sp, k, mapA.get(k) ?? null, mapB.get(k) ?? null);
-    }
-  } else if (sideA.kind === 'preset' && sideB.kind === 'custom') {
-    sp.set('b_kind', 'custom');
-    for (const k of SHARED_ENV_KEYS) if (k !== 'tier' || sideB.draft.mapId !== null) encodeDiffField(sp, k, mapA.get(k) ?? null, mapB.get(k) ?? null);
-    for (const k of CUSTOM_ONLY_KEYS) if (k !== 'herd' || supportsMapHerdChoice(sideB.draft.mapId)) encodeDiffField(sp, k, DEFAULT_CUSTOM_MAP.get(k) ?? null, mapB.get(k) ?? null);
-  } else if (sideA.kind === 'custom' && sideB.kind === 'preset') {
-    sp.set('b_kind', 'preset');
-    sp.set('b_bo', sideB.boId);
-    for (const k of SHARED_ENV_KEYS) if (k !== 'tier' || sideB.mapId !== null) encodeDiffField(sp, k, mapA.get(k) ?? null, mapB.get(k) ?? null);
+  const mapA = customParamMap(sideA.draft);
+  const mapB = customParamMap(sideB.draft);
+  for (const k of ALL_CUSTOM_DIFF_KEYS) {
+    if ((k === 'tier' && sideB.draft.mapId === null) || (k === 'herd' && !supportsMapHerdChoice(sideB.draft.mapId))) continue;
+    encodeDiffField(sp, k, mapA.get(k) ?? null, mapB.get(k) ?? null);
   }
 
   appendExtraParams(sp, state.preservedFutureParams, state.unknownParams, AB_RESERVED, FUTURE_KEY_SET);
   return sp.toString();
-}
-
-function decodePresetFromSp(sp: URLSearchParams, fallbackBoId: string, notices: string[], prefix: '' | 'b_', base?: SandboxPresetSide): SandboxPresetSide {
-  const get = (k: string) => sp.get(`${prefix}${k}`);
-  const has = (k: string) => sp.has(`${prefix}${k}`);
-
-  let boId = base?.boId ?? fallbackBoId;
-  const rawBo = get('bo');
-  if (rawBo !== null) {
-    if (buildOrders.some((b) => b.id === rawBo)) boId = rawBo;
-    else pushUnique(notices, `预置场景「${rawBo}」无效，已回落为「${buildOrders.find((b) => b.id === boId)?.name.zh ?? boId}」。`);
-  }
-
-  let civ = base?.civ ?? 'Generic';
-  if (has('civ')) {
-    const rawCiv = (get('civ') ?? '').trim();
-    if (!rawCiv || rawCiv === 'Generic') civ = 'Generic';
-    else if (civByEn(rawCiv)) civ = civByEn(rawCiv)!.en;
-    else {
-      pushUnique(notices, `未知文明「${rawCiv}」，已回落为通用文明。`);
-      civ = 'Generic';
-    }
-  }
-
-  let mapId: string | null = base?.mapId ?? null;
-  let tier: DistanceTier = base?.tier ?? 'typical';
-  if (has('map') || has('tier')) {
-    const rawMap = has('map') ? (get('map') ?? '').trim() : mapId;
-    const eff = rawMap === '' || rawMap === 'generic' ? null : rawMap;
-    const env = resolveBuildMapEnv(eff, has('tier') ? get('tier') : eff === mapId ? tier : null);
-    if (env.notice && eff !== null) pushUnique(notices, env.notice);
-    mapId = env.mapId;
-    tier = env.mapId ? env.tier : 'typical';
-  }
-
-  let dist = base?.dist ?? 4;
-  if (has('dist')) {
-    const parsed = parseIntInRange(get('dist'), 1, 10);
-    if (parsed !== null) dist = parsed;
-    else {
-      pushUnique(notices, '走路距离越界，已回落为中 4 格。');
-      dist = 4;
-    }
-  }
-
-  const house = has('house') ? get('house') !== '0' : (base?.house ?? true);
-  let harassmentEvents: HarassmentEvent[] = filterHarassmentToPresets(base?.harassmentEvents ?? []).events;
-  if (has('ev')) {
-    const rawEv = get('ev');
-    const trimmed = (rawEv ?? '').trim();
-    if (prefix === 'b_' && (!trimmed || trimmed.toLowerCase() === 'none')) {
-      harassmentEvents = [];
-    } else {
-      const dec = decodePresetHarassmentParam(rawEv);
-      for (const n of dec.notices) pushUnique(notices, n);
-      harassmentEvents = dec.events;
-    }
-  }
-
-  return { kind: 'preset', boId, civ, mapId, tier, dist, house, ...(harassmentEvents.length > 0 ? { harassmentEvents } : {}) };
 }
 
 const B_CLEAR_TOKENS: Readonly<Record<string, readonly string[]>> = {
@@ -201,7 +104,7 @@ const B_CLEAR_TOKENS: Readonly<Record<string, readonly string[]>> = {
 
 function applyBOverridesToCustomSp(baseSp: URLSearchParams, srcSp: URLSearchParams): URLSearchParams {
   const bSp = new URLSearchParams(baseSp);
-  for (const k of ['bo', 'mode', 'v', ...SANDBOX_AB_B_KEYS]) bSp.delete(k);
+  for (const k of ['mode', 'v', ...SANDBOX_AB_B_KEYS, ...SANDBOX_LEGACY_CLASSIC_KEYS]) bSp.delete(k);
 
   if (srcSp.has('b_map')) {
     const v = (srcSp.get('b_map') ?? '').trim();
@@ -251,71 +154,59 @@ export function decodeSandboxAbQuery(sp: URLSearchParams, rulesFor: CustomBuildR
   const versionFallback = rawVersion !== null && (!/^\d+$/.test(rawVersion) || Number(rawVersion) !== 1);
   if (versionFallback) pushUnique(notices, '分享链接版本高于或不同于当前支持的 v1，已按 v1 尽力解析。');
 
-  const hasBo = sp.has('bo');
+  const hasLegacyClassicPreset = sp.has('bo') || sp.has('b_bo') || sp.get('b_kind') === 'preset';
+  if (hasLegacyClassicPreset) {
+    pushUnique(notices, '经典开局预设已下线，已保留双方环境参数并转为自由推演对比。');
+  }
+
   const hasAnyBKey = SANDBOX_AB_B_KEYS.some((k) => sp.has(k));
-  const customKeysPresent = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'hz'].some((k) => sp.has(k));
-  const hasExplicitPayload = hasBo || hasAnyBKey || customKeysPresent;
-  const sideAIsPreset = hasBo || (!customKeysPresent && !hasAnyBKey);
+  const hasAPayloadKey = ['v', ...ALL_CUSTOM_DIFF_KEYS].some((k) => sp.has(k));
+  const hasExplicitPayload = hasLegacyClassicPreset || hasAnyBKey || hasAPayloadKey;
 
-  let sideA: SandboxSideConfig;
-  let aCustomSp: URLSearchParams | null = null;
-  if (sideAIsPreset) {
-    sideA = decodePresetFromSp(sp, DEFAULT_PRESET_BO_ID, notices, '');
-  } else {
-    const cleanA = new URLSearchParams(sp);
-    cleanA.delete('v');
-    for (const k of SANDBOX_AB_B_KEYS) cleanA.delete(k);
-    const decodedA = decodeCustomBuildQuery(cleanA, rulesFor);
-    const recA = reconcileDraftForCivAge(ctx, decodedA.draft);
-    for (const n of [...decodedA.notices, ...recA.notices]) pushUnique(notices, n);
-    sideA = { kind: 'custom', draft: { ...recA.draft, step: null } };
-    aCustomSp = new URLSearchParams(encodeCustomBuildQuery(sideA.draft, { generated: false, includeMode: false }));
+  // A/B 地图环境提示传播：先规范化 B 侧 generic 与条件 b_tier，再统一调用 resolveBuildMapEnv
+  const mapEnvA = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
+  if (mapEnvA.notice) pushUnique(notices, mapEnvA.notice);
+
+  let mapEnvBShouldClean = false;
+  if (sp.has('b_map') || sp.has('b_tier')) {
+    const rawBMap = sp.has('b_map') ? (sp.get('b_map') ?? '').trim() : mapEnvA.mapId;
+    const effBMap = !rawBMap || rawBMap === 'generic' ? null : rawBMap;
+    const rawBTier = sp.has('b_tier')
+      ? (sp.get('b_tier') ?? '').trim()
+      : effBMap !== null && effBMap === mapEnvA.mapId
+        ? mapEnvA.tier
+        : null;
+    const mapEnvB = resolveBuildMapEnv(effBMap, rawBTier);
+    if (mapEnvB.notice) pushUnique(notices, mapEnvB.notice);
+    mapEnvBShouldClean = mapEnvB.shouldCleanUrl;
   }
 
-  const rawBKind = sp.get('b_kind');
-  const bKind: 'preset' | 'custom' = rawBKind === 'preset' ? 'preset' : rawBKind === 'custom' ? 'custom' : sideA.kind;
+  const cleanA = new URLSearchParams(sp);
+  cleanA.delete('v');
+  for (const k of SANDBOX_AB_B_KEYS) cleanA.delete(k);
+  for (const k of SANDBOX_LEGACY_CLASSIC_KEYS) cleanA.delete(k);
+  const decodedA = decodeCustomBuildQuery(cleanA, rulesFor);
+  const recA = reconcileDraftForCivAge(ctx, decodedA.draft);
+  for (const n of [...decodedA.notices, ...recA.notices]) pushUnique(notices, n);
+  const sideA: SandboxCustomSide = { kind: 'custom', draft: { ...recA.draft, step: null } };
 
-  let sideB: SandboxSideConfig;
-  if (bKind === 'preset') {
-    const basePreset: SandboxPresetSide =
-      sideA.kind === 'preset'
-        ? sideA
-        : {
-            kind: 'preset',
-            boId: DEFAULT_PRESET_BO_ID,
-            civ: sideA.draft.civ,
-            mapId: sideA.draft.mapId,
-            tier: sideA.draft.tier,
-            dist: sideA.draft.dist,
-            house: sideA.draft.house,
-            ...(sideA.draft.harassmentEvents.length > 0 ? { harassmentEvents: cloneHarassmentEvents(sideA.draft.harassmentEvents) } : {}),
-          };
-    sideB = decodePresetFromSp(sp, basePreset.boId, notices, 'b_', basePreset);
-  } else {
-    let baseForB: URLSearchParams;
-    if (sideA.kind === 'custom' && aCustomSp) {
-      baseForB = aCustomSp;
-    } else {
-      const seedDraft = cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
-      if (sideA.kind === 'preset') {
-        Object.assign(seedDraft, {
-          civ: sideA.civ,
-          mapId: sideA.mapId,
-          tier: sideA.tier,
-          dist: sideA.dist,
-          house: sideA.house,
-          harassmentEvents: cloneHarassmentEvents(sideA.harassmentEvents),
-        });
-      }
-      baseForB = new URLSearchParams(encodeCustomBuildQuery(seedDraft, { generated: false, includeMode: false }));
-    }
-    const decodedB = decodeCustomBuildQuery(applyBOverridesToCustomSp(baseForB, sp), rulesFor);
-    const recB = reconcileDraftForCivAge(ctx, decodedB.draft);
-    for (const n of [...decodedB.notices, ...recB.notices]) pushUnique(notices, n);
-    sideB = { kind: 'custom', draft: { ...recB.draft, step: null } } satisfies SandboxCustomSide;
-  }
+  const baseForB = new URLSearchParams(encodeCustomBuildQuery(sideA.draft, { generated: false, includeMode: false }));
+  const decodedB = decodeCustomBuildQuery(applyBOverridesToCustomSp(baseForB, sp), rulesFor);
+  const recB = reconcileDraftForCivAge(ctx, decodedB.draft);
+  for (const n of [...decodedB.notices, ...recB.notices]) pushUnique(notices, n);
+  const sideB: SandboxCustomSide = { kind: 'custom', draft: { ...recB.draft, step: null } };
 
-  return { state: { sideA, sideB, preservedFutureParams, unknownParams }, notices, hasExplicitPayload, versionFallback };
+  const shouldCleanUrl =
+    notices.length > 0 ||
+    sp.has('bo') ||
+    sp.has('b_bo') ||
+    sp.has('b_kind') ||
+    sp.has('view') ||
+    sp.has('var') ||
+    mapEnvA.shouldCleanUrl ||
+    mapEnvBShouldClean;
+
+  return { state: { sideA, sideB, preservedFutureParams, unknownParams }, notices, hasExplicitPayload, versionFallback, shouldCleanUrl };
 }
 
 export const sandboxAbShareUrl = (query: string, baseURI: string): string => hashRouteUrl('/sandbox', query, baseURI);

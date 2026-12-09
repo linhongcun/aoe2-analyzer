@@ -13,7 +13,7 @@ import {
   type CustomBuildDraft,
 } from './customBuildCodec';
 import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
-import { reconcileDraftForCivAge, resolvePresetDraft, rulesForCustomBuild, type CustomBuildPreset } from './customBuildCatalog';
+import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
 import {
   planDraft,
   previewSteadyState,
@@ -290,23 +290,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     [ctx, commitDraft, solve],
   );
 
-  const applyPreset = useCallback(
-    (preset: CustomBuildPreset) => {
-      const prevCiv = draftRef.current.civ;
-      const next = resolvePresetDraft(ctx, preset, prevCiv, {
-        mapId: draftRef.current.mapId,
-        tier: draftRef.current.tier,
-        herd: draftRef.current.herd,
-      });
-      const civZh = civByEn(next.civ)?.zh ?? '通用文明';
-      commitDraft(next, { generated: true });
-      const message =
-        preset.civ || next.civ !== prevCiv ? `已套用示例「${preset.title}」，文明已切换为${civZh}并完成计算。` : `已套用示例「${preset.title}」并完成计算。`;
-      solve(next, { message });
-    },
-    [ctx, commitDraft, solve],
-  );
-
   const generate = useCallback(() => solve(draftRef.current), [solve]);
   const updateOverrides = useCallback(
     (patch: Partial<CustomBuildOverrides>, message?: string) => {
@@ -378,7 +361,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, activeMode: 'cus
     unknown,
     preservedFuture,
     updateDraft,
-    applyPreset,
     generate,
     updateOverrides,
     resetOverrides,

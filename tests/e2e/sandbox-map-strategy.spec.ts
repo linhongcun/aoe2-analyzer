@@ -34,8 +34,8 @@ async function ensureStrategyExpanded(page: Page) {
 }
 
 test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测', () => {
-  test('AC1：四视图边界、冷载隔离与三层双图懒分包网络实证', async ({ browser }) => {
-    // 1. 列表首页、A/B 对照、通用标准陆图：零策略 DOM、零策略懒包、零 assets/relicIncome-*.js
+  test('AC1：自由推演/A-B 边界、冷载隔离与双图懒分包网络实证', async ({ browser }) => {
+    // 1. 裸 #/sandbox、A/B 对照、通用标准陆图自由推演：零策略 DOM、零策略懒包、零 assets/relicIncome-*.js
     const ctx1 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page1 = await ctx1.newPage();
     const clean1 = watchPageErrors(page1);
@@ -43,32 +43,32 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     page1.on('request', (req) => reqs1.push(req.url()));
 
     await page1.goto('./#/sandbox');
-    await expect(page1.locator('[data-t="build-order"]')).toHaveCount(8);
+    await expect(page1.locator('.cbo-layout')).toBeVisible();
     await expect(page1.getByTestId('sandbox-map-strategy')).toHaveCount(0);
 
     await page1.goto('./#/sandbox?mode=ab');
-    await expect(page1.getByTestId('sbx-macro-presets')).toBeVisible();
+    await expect(page1.getByTestId('sandbox-ab-workbench')).toBeVisible();
     await expect(page1.getByTestId('sandbox-map-strategy')).toHaveCount(0);
 
-    await page1.goto('./#/sandbox?bo=scouts-18');
-    await expect(page1.locator('[data-t="timeline"]')).toBeVisible();
+    await page1.goto('./#/sandbox?v=1&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1');
+    await expect(page1.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
     await expect(page1.getByTestId('sandbox-map-strategy')).toHaveCount(0);
 
     expect(reqs1.filter((u) => /SandboxMapStrategySlot|SandboxArabiaStrategyPanel|SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
     clean1();
     await ctx1.close();
 
-    // 2. 阿拉伯预置时间线：折叠态零 trees-*.js 与零策略重包；展开后仅加载阿拉伯与 trees，仍零竞技场与零 relicIncome-*.js
+    // 2. 阿拉伯自由推演：折叠态零策略重包；展开后仅加载阿拉伯，仍零竞技场与零 relicIncome-*.js
     const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page2 = await ctx2.newPage();
     const clean2 = watchPageErrors(page2);
     const reqs2: string[] = [];
     page2.on('request', (req) => reqs2.push(req.url()));
 
-    await page2.goto('./#/sandbox?map=arabia&bo=scouts-18&civ=Franks');
-    await expect(page2.getByTestId('sandbox-map-strategy')).toBeVisible();
+    await page2.goto('./#/sandbox?v=1&map=arabia&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1');
+    await expect(page2.getByTestId('sandbox-map-strategy')).toBeVisible({ timeout: 20_000 });
     await expect(page2.getByTestId('sbx-ms-toggle')).toHaveAttribute('aria-expanded', 'false');
-    expect(reqs2.filter((u) => /\/assets\/trees-|SandboxArabiaStrategyPanel|SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
+    expect(reqs2.filter((u) => /SandboxArabiaStrategyPanel|SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
 
     await page2.getByTestId('sbx-ms-toggle').click();
     await expect(page2.getByTestId('arabia-strategy-panel')).toBeVisible();
@@ -77,15 +77,15 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     clean2();
     await ctx2.close();
 
-    // 3. 竞技场预置时间线：折叠态零 Arena 与零 relicIncome-*.js；展开后按需加载唯一 assets/relicIncome-*.js
+    // 3. 竞技场自由推演：折叠态零 Arena 与零 relicIncome-*.js；展开后按需加载唯一 assets/relicIncome-*.js
     const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page3 = await ctx3.newPage();
     const clean3 = watchPageErrors(page3);
     const reqs3: string[] = [];
     page3.on('request', (req) => reqs3.push(req.url()));
 
-    await page3.goto('./#/sandbox?map=arena&bo=fast-castle-knights&civ=Spanish');
-    await expect(page3.getByTestId('sandbox-map-strategy')).toBeVisible();
+    await page3.goto('./#/sandbox?v=1&map=arena&civ=Spanish&bld=101:2&prod=83:109:1,38:101:2');
+    await expect(page3.getByTestId('sandbox-map-strategy')).toBeVisible({ timeout: 20_000 });
     expect(reqs3.filter((u) => /SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
 
     await page3.getByTestId('sbx-ms-toggle').click();
@@ -101,7 +101,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     const relocTypical = fmtTiles(ARABIA_1V1.distances.mainGoldToSecondaryGoldTiles.range.typical);
     const sampleMatches = ARABIA_1V1.distances.ownTcToEnemyTcTiles.samples?.sampleMatchCount ?? 30;
 
-    await openHash('/sandbox?map=arabia&bo=scouts-18&civ=Franks', {
+    await openHash('/sandbox?v=1&map=arabia&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -123,16 +123,8 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(arPanel).toBeVisible();
     await expect(page.getByTestId('sbx-ms-summary')).toContainText(`${tcMax} 格`);
 
-    // 经典详情：一键启用「12:00 转次金补营」并展开桌面设置；再点查看不重复添加
-    await page.getByTestId('arabia-reloc-add-btn').click();
-    await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
-    await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('arabia-reloc-view-btn')).toBeVisible();
-    await page.getByTestId('arabia-reloc-view-btn').click();
-    await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
-
     // 阿兹特克无骑过滤
-    await openHash('/sandbox?map=arabia&bo=fast-castle-boom&civ=Aztecs', {
+    await openHash('/sandbox?v=1&map=arabia&civ=Aztecs&age=3', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -140,8 +132,8 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('arabia-hidden-units')).toContainText('阿兹特克科技树无骑士');
     await expect(page.getByTestId('arabia-scout-wiki-link')).toHaveAttribute('href', '#/unit/751');
 
-    // 自由推演（P1-2）：点阿拉伯转次金联动自动展开高级设置并激活预设；后续手动折叠再展开不劫持焦点至骚扰区
-    await openHash('/sandbox?mode=custom&v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2', {
+    // 自由推演（P1-2）：点阿拉伯转次金联动自动展开高级设置并激活预设；再点查看不重复添加；后续手动折叠再展开不劫持焦点至骚扰区
+    await openHash('/sandbox?v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -150,6 +142,9 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await page.getByTestId('arabia-reloc-add-btn').click();
     await expect(page.getByTestId('cbo-adv-toggle')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
+    await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('arabia-reloc-view-btn')).toBeVisible();
+    await page.getByTestId('arabia-reloc-view-btn').click();
     await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
 
     // 手动折叠再展开高级设置，焦点停留在折叠按钮而不被劫持至骚扰预设
@@ -162,9 +157,9 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     expect(activeTestId).toBe('cbo-adv-toggle');
   });
 
-  test('AC3 + AC4：竞技场 4 主题、背金 18.46 格、4 东亚 280/1904、4 跨工具真实水合与唯一 role="alert"', async ({ browser, page, openHash }) => {
+  test('AC3 + AC4：竞技场 4 主题、4 东亚 280/1904、4 跨工具真实水合与唯一 role="alert"', async ({ browser, page, openHash }) => {
     test.setTimeout(90_000);
-    await openHash('/sandbox?map=arena&bo=fast-castle-knights&civ=Spanish', {
+    await openHash('/sandbox?v=1&map=arena&civ=Spanish&bld=101:2&prod=83:109:1,38:101:2', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -217,7 +212,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     }
 
     // 西西里 1665 城楼拍塔与切离自动回退
-    await openHash('/sandbox?map=arena&bo=fast-castle-boom&civ=Sicilians', {
+    await openHash('/sandbox?v=1&map=arena&civ=Sicilians&age=3', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -226,7 +221,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await page.getByTestId('arena-overlay-bldg-1665').click();
     await page.getByTestId('arena-drop-mode-tower').click();
     await expect(page.getByTestId('arena-drop-ledger')).toContainText('城楼造价');
-    await pickCiv(page, '#tlciv', 'Spanish');
+    await pickCiv(page, '#bociv', 'Spanish');
     await expect(page.getByTestId('arena-normalize-note')).toContainText('自动切换为城堡');
     // 时代降级同步清理 rangeTechIds：帝王勾选护腕(201) -> 降回城堡 -> 再切帝王不自动复选
     const arenaAgeGroup = page.getByRole('radiogroup', { name: '竞技场策略参照时代' });
@@ -238,7 +233,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('arena-rtech-201')).toHaveAttribute('aria-pressed', 'false');
 
     // 库曼封建：拍堡锁 + 拍塔可用 + 1,080 HP 锤墙 + 禁围圣物
-    await openHash('/sandbox?map=arena&bo=scouts-18&civ=Cumans', {
+    await openHash('/sandbox?v=1&map=arena&civ=Cumans&age=2&bld=101:1&prod=83:109:1,448:101:1', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -256,7 +251,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('arena-relic-wall-blocked')).toBeVisible();
 
     // 中国 4 东亚文明：完整展示 280 不可训虚线卡与 1904 规则未核实虚线卡且零 /siege 链
-    await openHash('/sandbox?map=arena&bo=fast-castle-boom&civ=Chinese', {
+    await openHash('/sandbox?v=1&map=arena&civ=Chinese&age=3', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -267,13 +262,13 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(unv.locator('[data-unit-id="1904"][data-row-kind="rocket_cart"]')).toContainText('规则未核实');
     await expect(unv.locator('a[href*="/siege"]')).toHaveCount(0);
 
-    // 圣物分包失败 -> 单 alert + 重试恢复；叠加非法骚扰草稿 -> 全页仍唯一 role="alert"
+    // 圣物分包失败 -> 单 alert + 重试恢复
     const ctxErr = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const pageErr = await ctxErr.newPage();
     let blockRelic = true;
     await pageErr.route(/\/assets\/relicIncome-[^/]+\.js(?:\?.*)?$/, (route) => (blockRelic ? route.abort() : route.continue()));
-    await pageErr.goto('./#/sandbox?map=arena&bo=fast-castle-boom&civ=Franks');
-    await expect(pageErr.getByTestId('sandbox-map-strategy')).toBeVisible();
+    await pageErr.goto('./#/sandbox?v=1&map=arena&civ=Franks&age=3');
+    await expect(pageErr.getByTestId('sandbox-map-strategy')).toBeVisible({ timeout: 20_000 });
     await pageErr.getByTestId('sbx-ms-toggle').click();
     await pageErr.getByTestId('arena-tab-btn-relic').click();
     await expect(pageErr.getByTestId('arena-relic-error')).toHaveAttribute('role', 'alert');
@@ -289,7 +284,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     const ctxCustomErr = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const pageCustomErr = await ctxCustomErr.newPage();
     await pageCustomErr.route(/\/assets\/relicIncome-[^/]+\.js(?:\?.*)?$/, (route) => route.abort());
-    await pageCustomErr.goto('./#/sandbox?mode=custom&v=1&civ=Spanish&map=arena&age=3&bld=82:4&prod=83:109:1');
+    await pageCustomErr.goto('./#/sandbox?v=1&civ=Spanish&map=arena&age=3&bld=82:4&prod=83:109:1');
     await expect(pageCustomErr.locator('.cbo-result')).toBeVisible({ timeout: 25_000 });
     await expect(pageCustomErr.getByRole('alert')).toHaveCount(1);
     await pageCustomErr.getByTestId('sbx-ms-toggle').click();
@@ -299,8 +294,8 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await ctxCustomErr.close();
   });
 
-  test('AC5 + AC6 + AC7：Generic 通用基线零坏链、URL 不可变、四视图纯物理回跳 #/maps 与 1v1 严守', async ({ page, openHash }) => {
-    await openHash('/sandbox?map=arena&bo=fast-castle-boom', {
+  test('AC5 + AC6 + AC7：Generic 通用基线零坏链、URL 不可变、纯物理回跳 #/maps 与 1v1 严守', async ({ page, openHash }) => {
+    await openHash('/sandbox?v=1&map=arena', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
@@ -329,17 +324,14 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     // 1v1 严守：无 2v2/3v3/4v4 切换
     await expect(page.getByRole('button', { name: /2v2|3v3|4v4/ })).toHaveCount(0);
 
-    // 四视图纯物理回跳 #/maps 均不含 civ=
+    // 自由推演与 A/B 视图纯物理回跳 #/maps 均不含 civ=
     await openHash('/sandbox?civ=Franks&map=arena&tier=min', { ready: '[data-testid="build-map-env-bar"]' });
     await expect(page.locator('[data-testid="build-map-env-bar"] a[href*="/maps"]')).toHaveAttribute('href', '#/maps?map=arena&seed=min');
 
-    await openHash('/sandbox?bo=fast-castle-boom&civ=Franks&map=arena&tier=min', { ready: '[data-testid="timeline-map-model-link"]' });
-    await expect(page.getByTestId('timeline-map-model-link')).toHaveAttribute('href', '#/maps?map=arena&seed=min');
-
-    await openHash('/sandbox?mode=custom&civ=Franks&map=arena&tier=min&herd=cow', { ready: '[data-testid="build-map-env-bar"]' });
+    await openHash('/sandbox?civ=Franks&map=arena&tier=min&herd=cow', { ready: '[data-testid="build-map-env-bar"]' });
     await expect(page.locator('[data-testid="build-map-env-bar"] a[href*="/maps"]')).toHaveAttribute('href', '#/maps?map=arena&seed=min&herd=cow');
 
-    await openHash('/sandbox?mode=ab&v=1&bo=fast-castle-boom&civ=Franks&map=arena&tier=min&b_civ=Spanish&b_map=arabia&b_tier=max', {
+    await openHash('/sandbox?mode=ab&v=1&civ=Franks&map=arena&tier=min&b_civ=Spanish&b_map=arabia&b_tier=max', {
       ready: '[data-testid="sbx-side-a"]',
     });
     await expect(page.getByTestId('sbx-a-map-model-link')).toHaveAttribute('href', '#/maps?map=arena&seed=min');
@@ -350,8 +342,8 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
   test('AC9：1280/390/360 浅深双主题零溢出、不折行、44px 触控盒、配色隔离与 Axe WCAG 2A/2AA 零违规', async ({ page, openHash }) => {
     test.setTimeout(120_000);
     for (const [route, readySel, isArena] of [
-      ['/sandbox?map=arabia&bo=scouts-18&civ=Franks', '[data-testid="arabia-strategy-panel"]', false],
-      ['/sandbox?map=arena&bo=fast-castle-knights&civ=Spanish', '[data-testid="arena-strategy-panel"]', true],
+      ['/sandbox?v=1&map=arabia&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1', '[data-testid="arabia-strategy-panel"]', false],
+      ['/sandbox?v=1&map=arena&civ=Spanish&bld=101:2&prod=83:109:1,38:101:2', '[data-testid="arena-strategy-panel"]', true],
     ] as const) {
       for (const theme of ['light', 'dark'] as const) {
         for (const width of [1280, 390, 360] as const) {
@@ -365,7 +357,6 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
           await ensureStrategyExpanded(page);
           await expect(page.locator(readySel)).toBeVisible();
           if (width === 1280) {
-            // 预置时间线内 .sbx-ms-shell 不继承 .pane.tl 的链接蓝，且真实链接保持链接蓝
             const colors = await page.evaluate(() => {
               const shell = document.querySelector<HTMLElement>('[data-testid="sandbox-map-strategy"]');
               const physLink = document.querySelector<HTMLElement>('[data-testid="sbx-ms-physical-link"]');
@@ -407,7 +398,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
 
     // 360px 窄屏专项巡检：中国（440/280/1904 三张虚线卡）与勃艮第（圣物产食胶囊）全 4 Tab 零溢出且虚线卡右框在容器内
     for (const civ of ['Chinese', 'Burgundians'] as const) {
-      await openHash(`/sandbox?map=arena&bo=fast-castle-boom&civ=${civ}`, {
+      await openHash(`/sandbox?v=1&map=arena&civ=${civ}&age=3`, {
         ready: '[data-testid="sandbox-map-strategy"]',
         viewport: { width: 360, height: 844 },
       });

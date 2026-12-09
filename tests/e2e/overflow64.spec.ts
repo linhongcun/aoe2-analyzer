@@ -6,7 +6,12 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 const WIDTHS = [360, 375, 390, 1280] as const;
-const BUILDS = ['archers-19', 'drush-fc', 'fast-castle-boom', 'feudal-drush-18', 'maa-archers-18', 'scouts-18'] as const;
+const SANDBOX_ROUTES = [
+  { name: '自由推演封建弓手', route: '/sandbox?v=1&civ=Britons&age=2&bld=87:2&prod=83:109:1,4:87:2', readySel: '[data-testid="timeline-chart"]' },
+  { name: '自由推演城堡骑士', route: '/sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2', readySel: '[data-testid="timeline-chart"]' },
+  { name: '自由推演城堡三TC', route: '/sandbox?v=1&civ=Vikings&age=3&bld=109:2&prod=83:109:3', readySel: '[data-testid="timeline-chart"]' },
+  { name: '方案对比双自由推演', route: '/sandbox?mode=ab&v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2&b_civ=Britons&b_age=2&b_bld=87:2&b_prod=83:109:1,4:87:2', readySel: '[data-testid="sandbox-ab-workbench"]' },
+] as const;
 
 /** 逐个元素检查右缘不超出视口（跳过自身可横向滚动容器里的内容） */
 async function eachInViewport(page: Page, root: string) {
@@ -85,25 +90,11 @@ for (const width of WIDTHS) {
       await noHScroll(page);
     });
 
-    for (const bo of BUILDS) {
-      test(`开局 ${bo}：无横向溢出，时代标记不重叠`, async ({ page }) => {
-        await page.goto(`./#/builds?bo=${bo}`);
-        await expect(page.getByRole('region', { name: /时间线/ })).toBeVisible();
+    for (const item of SANDBOX_ROUTES) {
+      test(`沙盘 ${item.name}：无横向溢出`, async ({ page }) => {
+        await page.goto(`./#${item.route}`);
+        await expect(page.locator(item.readySel)).toBeVisible();
         await noHScroll(page);
-        const rects = await page.evaluate(() =>
-          [...document.querySelectorAll('[data-age-label]')].map((e) => {
-            const r = e.getBoundingClientRect();
-            return { l: r.left, r: r.right, t: r.top, b: r.bottom };
-          }),
-        );
-        expect(rects.length).toBeGreaterThan(0);
-        for (let i = 0; i < rects.length; i++)
-          for (let j = i + 1; j < rects.length; j++) {
-            const A = rects[i]!,
-              B = rects[j]!;
-            const overlap = A.l < B.r && B.l < A.r && A.t < B.b && B.t < A.b;
-            expect(overlap, `时代标记 ${i} 与 ${j} 重叠`).toBe(false);
-          }
       });
     }
   });

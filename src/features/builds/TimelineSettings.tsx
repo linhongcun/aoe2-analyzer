@@ -1,80 +1,26 @@
-import { Link } from 'react-router-dom';
-import { BUILD_MAP_TIER_LABELS, buildPureMapModelHref, MODELED_BUILD_MAPS, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
+import type { ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import { WALK } from '../../domain/buildSim';
-import type { DistanceTier } from '../../domain/mapModelTypes';
-import { Icon } from '../../shared/ui/Icon';
-import type { TimelineQuery } from './useTimelineSettings';
 
-const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
 const PRESETS = [
   ['近', WALK.presets.near],
   ['中', WALK.presets.mid],
   ['远', WALK.presets.far],
 ] as const;
 
-export function TimelineMapControls({
-  mapEnv,
-  showTier,
-  className = 'tl-map-ctl ds-row-wrap',
-  onSelectMap,
-  onSelectTier,
-}: {
-  mapEnv: ResolvedBuildMapEnv;
-  showTier: boolean;
-  className?: string;
-  onSelectMap: (mapId: string | null) => void;
-  onSelectTier: (tier: DistanceTier) => void;
-}) {
-  return (
-    <div className={className}>
-      <label className="tl-ctl">
-        <span className="tl-ctl-label ds-muted-xs">地图环境</span>
-        <select aria-label="地图环境" value={mapEnv.mapId ?? ''} onChange={(e) => onSelectMap(e.target.value || null)}>
-          <option value="">通用标准陆图</option>
-          {MODELED_BUILD_MAPS.map((m) => (
-            <option key={m.mapId} value={m.mapId}>{m.name} 1v1</option>
-          ))}
-        </select>
-      </label>
-      {showTier && mapEnv.model && (
-        <>
-          <div className="tl-seg" role="radiogroup" aria-label="布局档位">
-            {TIERS.map((tier) => (
-              <button key={tier} type="button" role="radio" aria-checked={mapEnv.tier === tier} onClick={() => onSelectTier(tier)}>
-                {BUILD_MAP_TIER_LABELS[tier]}
-              </button>
-            ))}
-          </div>
-          <Link className="tl-map-model-link nw" data-testid="timeline-map-model-link" to={buildPureMapModelHref(mapEnv.mapId, mapEnv.tier)}>
-            <span>查看{mapEnv.model.name}物理模型</span>
-            <Icon name="arrow-right" />
-          </Link>
-        </>
-      )}
-    </div>
-  );
-}
-
 /** 时间线经济设置：走路距离与自动造房。文明是页面主流程控件，不进抽屉。 */
 export function TimelineSettings({
-  q, noHouses = false, noNeedZh = '', set, mapEnv, showMapControls = false, onSelectMap, onSelectTier,
+  q, noHouses = false, noNeedZh = '', set, mapEnv,
 }: {
-  q: TimelineQuery;
+  q: { readonly dist: number; readonly house: boolean };
   noHouses?: boolean;
   noNeedZh?: string;
   set: (key: string, value: string | null) => void;
   mapEnv?: ResolvedBuildMapEnv | null;
-  showMapControls?: boolean;
-  onSelectMap?: (mapId: string | null) => void;
-  onSelectTier?: (tier: DistanceTier) => void;
 }) {
   const dot = (on: boolean) => on && <span className="tl-dot" aria-label="非默认" />;
   const isModeled = Boolean(mapEnv?.mapId && mapEnv.model);
   return (
     <div className="tl-settings-economy">
-      {showMapControls && mapEnv && onSelectMap && onSelectTier && (
-        <TimelineMapControls mapEnv={mapEnv} showTier={isModeled} onSelectMap={onSelectMap} onSelectTier={onSelectTier} />
-      )}
       <div className="tl-seg" role="radiogroup" aria-label="走路距离预设">
         {PRESETS.map(([zh, d]) => (
           <button key={d} type="button" role="radio" aria-checked={q.dist === d} aria-label={zh} onClick={() => set('dist', String(d))}>
@@ -106,14 +52,4 @@ export function TimelineSettings({
       </span>
     </div>
   );
-}
-
-/** 设置按钮计数徽标：统计经济参数、非默认地图环境与已启骚扰预设项数（不含文明，兼容旧 2 参签名）。 */
-export function settingsChangedCount(
-  q: TimelineQuery,
-  mapEnv?: Pick<ResolvedBuildMapEnv, 'mapId'> | null,
-  harassmentCount = 0,
-  noHouses = false,
-): number {
-  return (q.dist !== WALK.default ? 1 : 0) + (!noHouses && !q.house ? 1 : 0) + (mapEnv?.mapId ? 1 : 0) + Math.max(0, harassmentCount);
 }

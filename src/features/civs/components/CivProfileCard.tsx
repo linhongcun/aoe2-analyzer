@@ -36,9 +36,9 @@ export function CivProfileCard({ civ, formationCount, formationAges, formationsT
     {
       testId: 'civ-profile-tool-builds',
       to: `/sandbox?civ=${civ.en}`,
-      icon: 'list-ordered',
-      title: '开局流程',
-      desc: '看升时代时点与分步配村',
+      icon: 'compass',
+      title: '沙盘推演',
+      desc: '自由推演经济与升时代时点',
     },
     {
       testId: 'civ-profile-tool-production',

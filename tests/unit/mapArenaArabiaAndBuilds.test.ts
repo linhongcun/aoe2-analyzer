@@ -36,7 +36,7 @@ import type { EcoData } from '../../src/domain/buildSim';
 import type { Trees } from '../../src/domain/types';
 import { compareCompactBuilds, formatCountDiff, formatIdleDiff, formatTimeDiff } from '../../src/features/builds/custom/buildCompare';
 import { resolveCompareSlot } from '../../src/features/builds/custom/buildCompareSlots';
-import { CUSTOM_BUILD_PRESETS, resolvePresetDraft, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import { reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
 import {
   cloneCustomBuildDraft,
   decodeCustomBuildQuery,
@@ -94,17 +94,30 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     });
 
     const plannerCtx = { core, trees, eco: ECO as unknown as EcoData };
-    const preset = CUSTOM_BUILD_PRESETS.find((p) => p.id === 'bengalis-ratha')!;
-    const sheepDraft = resolvePresetDraft({ core, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical', herd: 'sheep' });
-    const cowDraft = resolvePresetDraft({ core, trees }, preset, 'Bengalis', { mapId: 'arena', tier: 'typical', herd: 'cow' });
+    const makeBengaliArenaDraft = (herd: 'sheep' | 'cow') =>
+      reconcileDraftForCivAge(
+        { core, trees },
+        {
+          ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT),
+          civ: 'Bengalis',
+          mapId: 'arena',
+          tier: 'typical',
+          herd,
+          targetAge: 3,
+          buildings: [{ buildingId: 82, count: 1 }],
+          militaryProduction: [{ unitId: 1759, buildingId: 82, count: 1 }],
+        },
+      ).draft;
+    const sheepDraft = makeBengaliArenaDraft('sheep');
+    const cowDraft = makeBengaliArenaDraft('cow');
     const plannedCow = planDraft(plannerCtx, cowDraft);
     expect(plannedCow.status).toBe('feasible');
     const goal = goalFromDraft(cowDraft);
     expect(goal).toBeDefined();
 
     // 8 羊 vs 7 牛精简方案对照与差值格式化函数
-    const slotA = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: sheepDraft } })!;
-    const slotB = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: cowDraft } })!;
+    const slotA = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: sheepDraft } });
+    const slotB = resolveCompareSlot({ ctx: plannerCtx, source: { kind: 'sandbox_custom', draft: cowDraft } });
     const cmp = compareCompactBuilds({ slotA, slotB, snapA: null, snapB: null, core, syncClockSec: null });
     expect([
       formatCountDiff(1, 2, '个').text.length > 0,

@@ -3,7 +3,7 @@ import extraPy from '../../data/game/search-py.json';
 import { PAGES } from '../shared/nav/pageRegistry';
 
 export interface SearchItem {
-  kind: 'civ' | 'unit' | 'tech' | 'building' | 'bonus' | 'page' | 'build';
+  kind: 'civ' | 'unit' | 'tech' | 'building' | 'bonus' | 'page';
   id: string;
   zh: string;
   en: string;
@@ -35,7 +35,7 @@ export const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 
 /** issue 162 加成和页面共用构建时生成的拼音，排序与其他类型一致。 */
 export function withSearchPy(it: SearchItem): SearchItem {
-  if (!['bonus', 'page'].includes(it.kind) || it.id.startsWith('bo-')) return it;
+  if (!['bonus', 'page'].includes(it.kind)) return it;
   const table = extraPy as Record<string, { py: string; pyi: string }>;
   const lookup = (name: string) => PAGES.find((page) => page.label === name)?.searchPy ?? table[name];
   const fields = lookup(it.zh);
@@ -78,8 +78,7 @@ function score1(zh: string, en: string, q: string): number {
   if (z.includes(q) || e.includes(q)) return TIER.sub;
   return 0;
 }
-// 开局（build）沿用原 page 的 KIND_ORDER 位次；具体开局同分时靠 late 排在实体结果之后。
-const KIND_ORDER = { page: 0, build: 0, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6 } as const;
+const KIND_ORDER = { page: 0, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6 } as const;
 /** issue 145 E：给只靠拼音命中的结果最多预留这么多位，并提前展示 */
 export const PY_RESERVE = 5;
 /**

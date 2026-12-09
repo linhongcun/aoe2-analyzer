@@ -1,7 +1,7 @@
 /** Civilization-specific disclosures, in the same prefix / row / mechanism / tail order as the simulator. */
 import { buildOrders as ALL_BOS } from '../data/buildOrders';
 import { armenianContext, ARMENIAN_CART_NOTE, ARMENIAN_RESEARCH_NOTE } from './armenianEconomy';
-import { bengaliRewardFamily, BENGALI_KNIGHT_TEMPLATE_NOTE, BENGALI_SHARE_TEXT, BENGALI_SPAWN_NOTE } from './bengaliEconomy';
+import { bengaliRewardFamily, BENGALI_KNIGHT_TEMPLATE_NOTE, BENGALI_SPAWN_NOTE } from './bengaliEconomy';
 import type { EcoData, EffectRow } from './buildSim';
 import * as rules from './buildSimCivRules';
 import { RES234_IRRELEVANT_TECH, simScope, techAtomicOk } from './buildSimCoverage';
@@ -15,7 +15,7 @@ import { mapucheNotes } from './mapucheEconomy';
 import { polishNotes } from './polishEconomy';
 import { romanNotes } from './romanEconomy';
 import { slavicContext, slavicHasFarmAssignment, SLAVIC_FARM_NOTE } from './slavicEconomy';
-import { weiRewardFamily, WEI_KNIGHT_TEMPLATE_NOTE, WEI_SHARE_TEXT, WEI_SPAWN_NOTE } from './weiEconomy';
+import { weiRewardFamily, WEI_KNIGHT_TEMPLATE_NOTE, WEI_SPAWN_NOTE } from './weiEconomy';
 
 interface NotesInput {
   eco: EcoData;
@@ -113,11 +113,4 @@ export function civSimNotes(eco: EcoData, civ: string, boId?: string): string[] 
     out.push(`猎物食物 ×${Math.round(mods.huntFoodMul * 100) / 100}；对其他采集的作用未核实`);
   }
   return out;
-}
-
-/** 分享卡投影：复用 civSimNotes，但保留现有 BO 条件（Shu/Mayan 模板只在其原 BO 出现）。 */
-export function shareCardNotes(eco: EcoData, civ: string, boId?: string): string[] {
-  return civSimNotes(eco, civ, boId)
-    .map((note) => (note === WEI_SPAWN_NOTE ? WEI_SHARE_TEXT : note === BENGALI_SPAWN_NOTE ? BENGALI_SHARE_TEXT : note))
-    .filter((note) => (note === rules.SHU_KNIGHT_TEMPLATE_NOTE ? boId === 'fast-castle-knights' : note === rules.MAYAN_CAVALRY_TEMPLATE_NOTE ? boId === 'scouts-18' || boId === 'fast-castle-knights' : true));
 }

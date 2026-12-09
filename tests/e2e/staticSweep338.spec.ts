@@ -4,11 +4,11 @@ import { guardPage } from './fixtures';
 
 guardPage();
 for (const width of [360, 1280])
-  test(`#338 cold timeline readiness keeps the single timeline h1 after #770 @${width}`, async ({ page }) => {
+  test(`#338 cold sandbox readiness keeps the single h1 @${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let visited = false;
-    await coldStaticPage(page, '/builds?bo=archers-19', async () => {
-      await expect(page.locator('main h1.tl-title')).toContainText('19 人口单靶场弓手速攻');
+    await coldStaticPage(page, '/sandbox', async () => {
+      await expect(page.locator('main h1')).toContainText('沙盘');
       await expect(page.locator('main h1')).toHaveCount(1);
       visited = true;
     });

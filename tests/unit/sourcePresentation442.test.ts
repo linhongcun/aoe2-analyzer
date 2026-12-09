@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildOrders } from '../../src/data/buildOrders';
-import { visibleSources } from '../../src/features/builds/sources';
 import type { Source } from '../../src/domain/buildOrder';
 import { publicBuildLicense, publicBuildPresentation, publicBuildSources } from '../../src/domain/sourcePresentation.mjs';
 import { checkSourcePresentation, validateSourcePresentation } from '../../scripts/check-source-presentation.mjs';
@@ -16,7 +15,7 @@ const buildFile = (id: string) => `data/game/build-orders/${id}.json`;
 describe('#442 公开开局来源与原始证据分离', () => {
   it.each(buildOrders)('$id 的公开来源不带内部 ref/path，保留链接、作者与日期', (order) => {
     const before = JSON.stringify(order);
-    const sources = visibleSources(order.sources);
+    const sources = publicBuildSources(order.sources);
     expect(sources).toHaveLength(order.sources.length);
     expect(sources.map(({ title, url, author, accessed }) => ({ title, url, author, accessed }))).toEqual(
       order.sources.map(({ title, url, author, accessed }) => ({ title, url, author, accessed })),

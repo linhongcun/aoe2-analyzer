@@ -38,20 +38,22 @@ async function contrast(el: Locator) {
 }
 
 for (const scheme of ['light', 'dark'] as const)
-  test(`390 ${scheme}：点开 drush-fc 第 9 步后，两行卡点文字对比度 ≥ 4.5（含 :focus 与悬停）`, async ({ page }) => {
+  test(`390 ${scheme}：点开自由推演含卡点步骤后，卡点文字对比度 ≥ 4.5（含 :focus 与悬停）`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('#/builds?bo=drush-fc');
+    await page.goto('#/sandbox?v=1&civ=Britons&age=3&bld=87:2&prod=83:109:1,4:87:2');
     await page.evaluate((t) => (document.documentElement.dataset.theme = t), scheme);
-    const row = page.locator('.tl-steps > li').nth(8);
+    const row = page.locator('.tl-steps > li:has([data-t="row-seg"])').first();
+    await expect(row).toBeVisible();
     const btn = row.locator('.tl-step');
     await btn.tap().catch(() => btn.click());
     await expect(row).toHaveAttribute('data-selected', 'true');
     await btn.focus();
     await btn.hover();
     const segs = row.locator('[data-t="row-seg"]');
-    await expect(segs).toHaveCount(2);
-    for (let i = 0; i < 2; i++) expect(await contrast(segs.nth(i)), `第 ${i + 1} 行`).toBeGreaterThanOrEqual(4.5);
+    const count = await segs.count();
+    expect(count).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < count; i++) expect(await contrast(segs.nth(i)), `第 ${i + 1} 行`).toBeGreaterThanOrEqual(4.5);
     // 悬停底色不是 base.css 的铜色
     const bg = await btn.evaluate((e) => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor);
     const bronze = await page.evaluate(() => {

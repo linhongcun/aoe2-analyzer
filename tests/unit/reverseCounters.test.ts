@@ -121,7 +121,7 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');
     const pageMeta = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([855, 297]);
+    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([847, 297]);
     for (const p of retired) expect(pageMeta[p]).toBeUndefined();
   });
 });

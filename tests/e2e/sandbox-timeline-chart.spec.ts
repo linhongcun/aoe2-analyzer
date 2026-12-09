@@ -33,7 +33,7 @@ async function assertAllChartButtonsTouchReady(page: Page) {
 }
 
 test('AC-2 方案 A 四维键盘切换、折线/堆叠闭合、防白板与 P2-3 自动回显后再切换', async ({ page, openHash }) => {
-  await openHash('/sandbox?bo=fast-castle-knights&civ=Franks&ev=gr:720:c,rs:630:w:4:30', {
+  await openHash('/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30', {
     ready: '[data-testid="timeline-chart"]',
     viewport: { width: 1280, height: 900 },
   });
@@ -91,7 +91,7 @@ test('AC-2 方案 A 四维键盘切换、折线/堆叠闭合、防白板与 P2-3
 });
 
 test('AC-3 & AC-4 跨维读数条、锁定与键盘步进播报、骚扰落点与卡点跳步解耦', async ({ page, openHash }) => {
-  await openHash('/sandbox?bo=fast-castle-knights&civ=Franks&ev=gr:720:c,rs:630:w:4:30', {
+  await openHash('/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30', {
     ready: '[data-testid="timeline-chart"]',
     viewport: { width: 1280, height: 900 },
   });
@@ -177,7 +177,7 @@ test('AC-5 自由推演 hz=25 纵深延展分界线与 cbo-horizon-snap 数值�
 });
 
 test('AC-6 同页调参保留已选维度且 URL 零侵入', async ({ page, openHash }) => {
-  await openHash('/sandbox?bo=scouts-18&civ=Franks', {
+  await openHash('/sandbox?v=1&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1', {
     ready: '[data-testid="timeline-chart"]',
     viewport: { width: 1280, height: 900 },
   });
@@ -185,12 +185,12 @@ test('AC-6 同页调参保留已选维度且 URL 零侵入', async ({ page, open
   await dimGroup.getByRole('radio', { name: '实时库存' }).click();
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
-  await page.getByTestId('tl-desk-settings-btn').click();
+  await page.getByTestId('cbo-adv-toggle').click();
   await page.getByRole('radio', { name: '远', exact: true }).click();
   await expect.poll(() => hashParams(page.url()).get('dist')).toBe('7');
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
-  await pickCiv(page, '#tlciv', 'Bengalis');
+  await pickCiv(page, '#bociv', 'Bengalis');
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Bengalis');
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
@@ -200,11 +200,11 @@ test('AC-6 同页调参保留已选维度且 URL 零侵入', async ({ page, open
   }
 });
 
-test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行、零撞字、触控锁定、P2-2 留白一致与 Axe 0 违规', async ({ page, openHash }) => {
+test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行、零撞字、触控锁定、纵向留白与 Axe 0 违规', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   const routes = [
-    '/sandbox?bo=fast-castle-knights&civ=Franks&ev=gr:720:c,rs:630:w:4:30',
-    '/sandbox?bo=scouts-18&civ=Britons&house=0',
+    '/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30',
+    '/sandbox?v=1&civ=Britons&age=2&bld=101:1&prod=83:109:1,448:101:1&house=0',
   ] as const;
 
   for (const theme of ['light', 'dark'] as const) {
@@ -226,12 +226,11 @@ test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行�
       }
     }
 
-    // 360px 不列颠卡人口超时截断压测 + 触控锁定/解锁
+    // 360px 不列颠无自动造房卡人口压测 + 触控锁定/解锁
     await openHash(routes[1], { ready: '[data-testid="timeline-chart"]', viewport: { width: 360, height: 844 }, theme });
-    await expect(page.getByTestId('tl-readout')).toContainText('超时截断');
     await expectNoHorizontalOverflow(page);
     await expectNoWrappedNums(page, '#builds');
-    await assertNoSvgRectOverlap(page, '[data-x-tick]', `${theme}@360 超时 X 轴刻度`);
+    await assertNoSvgRectOverlap(page, '[data-x-tick]', `${theme}@360 卡人口 X 轴刻度`);
     await assertAllChartButtonsTouchReady(page);
 
     const svg = page.locator('.tlc-svg');
@@ -244,13 +243,8 @@ test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行�
     await expect(page.getByTestId('tlc-unlock')).toHaveCount(0);
   }
 
-  // P2-2：<=720px 下经典预置与自由推演的 .tl-card 纵向 padding 一致（非 0）
-  await openHash('/sandbox?bo=scouts-18&civ=Franks', { ready: '[data-testid="timeline-chart"]', viewport: { width: 390, height: 844 } });
-  const classicPad = await page.locator('.tl-card').evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)];
-  });
-  await openHash('/sandbox?mode=custom&v=1&civ=Bengalis&map=arena&bld=82:1&prod=83:109:1,1759:82:1', {
+  // <=720px 下 .tl-card 纵向 padding > 0
+  await openHash('/sandbox?v=1&civ=Bengalis&map=arena&bld=82:1&prod=83:109:1,1759:82:1', {
     ready: '[data-testid="timeline-chart"]',
     viewport: { width: 390, height: 844 },
   });
@@ -258,6 +252,6 @@ test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行�
     const cs = getComputedStyle(el);
     return [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)];
   });
-  expect(classicPad[0]).toBeGreaterThan(0);
-  expect(classicPad).toEqual(customPad);
+  expect(customPad[0]).toBeGreaterThan(0);
+  expect(customPad[1]).toBeGreaterThan(0);
 });

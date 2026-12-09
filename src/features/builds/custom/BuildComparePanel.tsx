@@ -53,13 +53,6 @@ export function BuildComparePanel({
         <p className="note">请先选择两套可对比的方案。</p>
       ) : (
         <>
-          {report.basisMismatch && (
-            <p className="sbx-cmp-basis-bar ds-row" role="status" data-testid="sbx-cmp-basis-bar">
-              <Icon name="info" />
-              <span>方案 A 与 B 推演口径不同（经典步骤实算 vs 自由推演求解），分民配比按各自口径分列、不强行相减。</span>
-            </p>
-          )}
-
           <div className="sbx-cmp-table-wrap">
             <table className="sbx-cmp-table" data-testid="sbx-compare-table">
               <thead>
@@ -67,11 +60,9 @@ export function BuildComparePanel({
                   <th scope="col">指标</th>
                   <th scope="col">
                     <span className="sbx-cmp-th-side is-a">方案 A · {labelA}</span>
-                    <small className="sbx-cmp-th-basis">{report.slotA.calcBasisLabel}</small>
                   </th>
                   <th scope="col">
                     <span className="sbx-cmp-th-side is-b">方案 B · {labelB}</span>
-                    <small className="sbx-cmp-th-basis">{report.slotB.calcBasisLabel}</small>
                   </th>
                   <th scope="col">差值（B − A）</th>
                 </tr>
@@ -97,14 +88,12 @@ export function BuildComparePanel({
                 <span className="sbx-dot is-a" aria-hidden="true" />
                 <div>
                   <strong>方案 A · {labelA}</strong>
-                  <small>{report.slotA.calcBasisLabel}</small>
                 </div>
               </div>
               <div className="sbx-cmp-legend-side is-b">
                 <span className="sbx-dot is-b" aria-hidden="true" />
                 <div>
                   <strong>方案 B · {labelB}</strong>
-                  <small>{report.slotB.calcBasisLabel}</small>
                 </div>
               </div>
             </div>

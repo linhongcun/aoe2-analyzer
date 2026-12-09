@@ -7,8 +7,7 @@ import { PAGES } from '../../shared/nav/pageRegistry';
 import { collapse } from '../../domain/family';
 import { allCivBonuses } from '../../domain/civBonus';
 import { TYPE_ZH } from '../../domain/ratings';
-import { buildOrders } from '../../data/buildOrders';
-import { BUILD_ALIASES, TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
+import { TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
 import { civNote, dupIdsIn } from '../../domain/dupNames';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 
@@ -181,18 +180,6 @@ export function useSearchIndex(): SearchItem[] {
         sub: `${civByEn(b.civ)!.zh} · ${b.team ? '团队加成' : '文明加成'}`,
         img: `civs/${b.civ.toLowerCase()}.webp`,
         alt: [civByEn(b.civ)!.zh + b.zh],
-      }),
-    );
-    buildOrders.forEach((b) =>
-      items.push({
-        kind: 'build',
-        id: 'bo-' + b.id,
-        zh: b.name.zh,
-        en: b.name.en,
-        href: `/sandbox?bo=${b.id}`,
-        sub: '沙盘 · 预置经典场景',
-        aliases: BUILD_ALIASES[b.id],
-        late: true,
       }),
     );
     return [...items, ...searchEntries, ...MODE_TASKS].map(withSearchPy);

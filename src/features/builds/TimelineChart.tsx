@@ -27,7 +27,6 @@ import {
   type VillagerShape,
 } from './timelineChartModel';
 import { RES_ZH, mmss, type RowKey, type TimelineView } from './timelineModel';
-import './wei.css';
 import './timeline-labels.css';
 import './harassment.css';
 import './timeline-chart.css';

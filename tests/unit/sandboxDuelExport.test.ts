@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { civs, loadTrees } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
@@ -315,13 +313,6 @@ describe('sandboxDuelExport: boundaries, 56 civs starting scout, cap scaling, cl
     expect(parseSandboxTimeInput(formatSandboxClock(895.46), 895.46)).toEqual({ ok: true, sec: 895.46 });
     for (const bad of ['', '   ', '-1', '99:99', '18:60', '1:5', '1:05.12', '10:00:00', 'abc', '1500.1']) {
       expect(parseSandboxTimeInput(bad, 1500)).toEqual({ ok: false });
-    }
-
-    // Cold-load zero static import guard on BuildTimelineDuelTrigger
-    const src = readFileSync(resolvePath(process.cwd(), 'src/features/builds/custom/BuildTimelineDuelTrigger.tsx'), 'utf8');
-    const staticImports = [...src.matchAll(/^import\s+(?!type\b)[^;]+from\s+['"]([^'"]+)['"]/gm)].map((m) => m[1]);
-    for (const forbidden of ['sandboxDuelExport', 'sandboxDuelBenchmarks', 'SandboxDuelExportModal', 'sandboxSnapshotLookup', 'datEffects', 'trees']) {
-      expect(staticImports.some((s) => s?.includes(forbidden)), forbidden).toBe(false);
     }
   });
 });

@@ -24,7 +24,7 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
   { path: '/techs', ready: '#tgrid .tech-row', h1: /科技/ },
   { path: '/maps', ready: '.map-guide', h1: /地图/ },
   { path: '/bonuses', ready: '#blist li', h1: /文明加成/ },
-  { path: '/sandbox', ready: '#builds [data-t="build-order"]', h1: /沙盘/, axe: true },
+  { path: '/sandbox', ready: '#builds .cbo-layout', h1: /沙盘/, axe: true },
   { path: '/compare', ready: '#ctab tr', h1: /文明对比/, axe: true },
   { path: '/dashboard', ready: '#dashboard', h1: /数据看板/ },
   { path: '/simulator', ready: '#simwork .simtab', h1: /科技模拟器/, axe: true },
@@ -117,7 +117,7 @@ test('全量历史下线与兼容重定向路由单次 replace 落地且不污�
     ['/tree/Britons', '#/civ/Britons#techtree', '#detail h1'],
     ['/garrison', '#/garrison-healing', '[data-testid="garrison-healing-page"]'],
     ['/garrison-general', '#/garrison-healing', '[data-testid="garrison-healing-page"]'],
-    ['/builds?bo=scouts-18&civ=Franks', '#/sandbox?bo=scouts-18&civ=Franks', '#builds[data-t="timeline"]'],
+    ['/builds?bo=scouts-18&civ=Franks', '#/sandbox?civ=Franks', '[data-testid="bo-legacy-notice"]'],
   ];
 
   for (const [oldPath, expectedHash, ready] of redirects) {

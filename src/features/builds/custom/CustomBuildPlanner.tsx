@@ -7,10 +7,9 @@ import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapHasWater } from
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import { Icon } from '../../../shared/ui/Icon';
 import { toggleHarassmentPreset } from '../harassmentPresets';
-import { createCustomBuildCatalog, type CustomBuildPreset } from './customBuildCatalog';
+import { createCustomBuildCatalog } from './customBuildCatalog';
 import { cloneCustomBuildDraft, encodeCustomBuildQuery, type CustomBuildDraft } from './customBuildCodec';
 import { CustomBuildForm } from './CustomBuildForm';
-import { CustomBuildPresets } from './CustomBuildPresets';
 import { CustomBuildResult } from './CustomBuildResult';
 import { encodeSandboxAbQuery } from './sandboxAbCodec';
 import { buildAbQueryFromCustomDraft, buildCustomEditQueryFromDraft, SandboxAbWorkbench } from './SandboxAbWorkbench';
@@ -42,7 +41,6 @@ export default function CustomBuildPlanner({
     setPrevMode(activeMode);
     if (hasInvalidHorizon) setHasInvalidHorizon(false);
   }
-  const [horizonResetKey, setHorizonResetKey] = useState(0);
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
 
   const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
@@ -62,12 +60,6 @@ export default function CustomBuildPlanner({
   const edit = () => {
     document.getElementById('bo-tab-custom')?.scrollIntoView({ block: 'start' });
     document.getElementById('bo-tab-custom')?.focus({ preventScroll: true });
-  };
-
-  const handleApplyPreset = (preset: CustomBuildPreset) => {
-    setHasInvalidHorizon(false);
-    setHorizonResetKey((k) => k + 1);
-    planner.applyPreset(preset);
   };
 
   const handleLockToAb = () => {
@@ -138,7 +130,6 @@ export default function CustomBuildPlanner({
           {planner.statusMessage}
         </p>
       )}
-      <CustomBuildPresets disabled={planner.isSolving} onApply={handleApplyPreset} />
       <div className="cbo-layout">
         <CustomBuildForm
           draft={draft}
@@ -147,7 +138,6 @@ export default function CustomBuildPlanner({
           siteDistances={siteDistances}
           mapGoldDefaults={mapGoldDefaults}
           harassmentRevealSignal={harassmentRevealSignal}
-          horizonResetKey={horizonResetKey}
           updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
           setTimelineSetting={planner.setTimelineSetting}
           onHorizonInvalidChange={setHasInvalidHorizon}

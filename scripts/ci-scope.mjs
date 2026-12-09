@@ -53,7 +53,7 @@ export const PROFILES = {
   home: profile(['home876'], ['smoke', 'editorial6', 'home876', 'homeQuickTools1638']),
   shell: profile(['nav', 'theme6', 'pageRegistry283'], ['smoke', 'navigation272', 'editorial6', 'skipLink294', 'searchLoading395', 'feedbackTap295']),
   builds: profile(
-    [...sourceChecks, 'sources', 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'build41', 'v0300-335'],
+    [...sourceChecks, 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'build41', 'v0300-335'],
     ['sourcePresentation442', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
   ),
   civs: profile(
@@ -273,7 +273,7 @@ export const PROFILES = {
   ),
   names: profile(['aliases44'], ['dupNames44']),
   links: profile(['dlc-linker'], ['civText402']),
-  share: profile(['share78', 'shareCard'], ['share78', 'shareCard', 'shareLink286']),
+  share: profile(['share78'], ['share78', 'shareLink286']),
 };
 /** Every ordinary gate includes the cold-built site smoke, including documentation/version-only changes. */
 export const GATE_CORE_SMOKE_E2E = ['tests/e2e/smoke.spec.ts'];
@@ -371,8 +371,7 @@ const TIMELINE_OWNERS = [
   /timelineModel/,
   /timelineFollowups/,
   /timeline-labels/,
-  /Timeline(?:Chart|Segment|Settings|Loader)/,
-  /BuildTimelineView/,
+  /Timeline(?:Chart|Segment|Settings)/,
 ];
 const sourcePresentationFiles = new Map([
   ['src/domain/sourcePresentation.mjs', ['builds']],

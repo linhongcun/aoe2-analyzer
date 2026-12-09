@@ -10,8 +10,8 @@ async function palette(page: Page, q: string) {
   return page.locator('.cmdk-list li, .cmdk-empty');
 }
 async function picker(page: Page, q: string) {
-  await page.goto('./#/builds?bo=scouts-18');
-  await page.locator('#tlciv').click();
+  await page.goto('./#/sandbox');
+  await page.locator('#bociv').click();
   await expect(page.locator('.cp-q')).toBeFocused();
   await page.locator('.cp-q').fill(q);
 }

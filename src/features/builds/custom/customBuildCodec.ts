@@ -11,7 +11,7 @@ import {
   cloneFeudalTransition, cloneMarketGoal, decodeFeudalTransitionParam, decodeMarketParam, DEFAULT_CUSTOM_MARKET,
   encodeFeudalTransitionParam, encodeMarketParam,
 } from './customBuildCodecAdvanced';
-import { SANDBOX_AB_B_KEYS, SANDBOX_FUTURE_EXTENSION_KEYS } from './sandboxAbTypes';
+import { SANDBOX_AB_B_KEYS, SANDBOX_FUTURE_EXTENSION_KEYS, SANDBOX_LEGACY_CLASSIC_KEYS } from './sandboxAbTypes';
 import { decodeHorizonParam, encodeHorizonParam } from './sandboxHorizonCodec';
 
 type LoomTiming = 'none' | 'dark' | 'feudal';
@@ -46,7 +46,7 @@ interface CustomBuildDecodeResult {
 const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd', 'ev', 'hz'] as const;
 const AUTO_SOLVE_KEYS = new Set(['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'ov', 'ev', 'hz']);
 const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
-const RESERVED = new Set<string>(['mode', 'civ', 'bo', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_AB_B_KEYS]);
+const RESERVED = new Set<string>(['mode', 'civ', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_AB_B_KEYS, ...SANDBOX_LEGACY_CLASSIC_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
 const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const LEGACY_OV_KEYS = new Set(['hb', 'sp', 'ps']);
@@ -257,7 +257,7 @@ export function encodeCustomBuildQuery(
   } = {},
 ): string {
   const sp = new URLSearchParams();
-  if (options.includeMode !== false) sp.set('mode', 'custom');
+  if (options.includeMode === true) sp.set('mode', 'custom');
   if (options.generated) sp.set('v', '1');
   setIfNotDefault(sp, 'civ', draft.civ, 'Generic');
   if (draft.mapId !== null && getSandboxMapPhysicalModel(draft.mapId) !== null) {

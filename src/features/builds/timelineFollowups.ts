@@ -1,5 +1,5 @@
 import type { Step } from '../../domain/buildOrder';
-import type { BuildTimeline, TimelineStep, VillagerEvent } from '../../domain/buildSim';
+import type { BuildTimeline, VillagerEvent } from '../../domain/buildSim';
 
 /** 只合并实际连续的训练；房屋、研究及异常均打断折叠组。 */
 export function villagerGroups(tl: BuildTimeline): VillagerEvent[][] {
@@ -17,10 +17,6 @@ export function villagerGroups(tl: BuildTimeline): VillagerEvent[][] {
     else groups.push([event]);
   }
   return groups;
-}
-
-export function followupHint(step: TimelineStep, noHouses: boolean): string | null {
-  return !noHouses && step.pop.cap < 200 && step.pop.cap - step.pop.used <= 2 ? '接下来记得补房子，人口空位已不多；自动造房仍需要足够木材。' : null;
 }
 
 export function stepEntities(step: Step) {

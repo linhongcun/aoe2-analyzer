@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
-import { getMapPhysicalModel } from '../../src/data/mapModels';
-import { extractMapSiteDistances, mapNominalMineCaps } from '../../src/domain/buildMapEnv';
-import { simulateBuild, type UpgradeData } from '../../src/domain/buildSim';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { extractSandboxSnapshotAt } from '../../src/domain/sandboxSnapshot';
 import { canonicalMetaKey, pageKey } from '../../src/domain/sharePage';
@@ -16,13 +12,10 @@ import {
   formatTimeDiff,
   symmetricRound,
 } from '../../src/features/builds/custom/buildCompare';
-import { snapshotFromTemplate } from '../../src/features/builds/custom/buildCompareSlots';
 import {
   createCustomBuildCatalog,
-  CUSTOM_BUILD_PRESETS,
   milestoneBuildingMax,
   reconcileDraftForCivAge,
-  resolvePresetDraft,
   rulesForCustomBuild,
 } from '../../src/features/builds/custom/customBuildCatalog';
 import {
@@ -31,11 +24,11 @@ import {
   DEFAULT_CUSTOM_BUILD_DRAFT,
   encodeCustomBuildQuery,
   hasCustomOverrides,
+  type CustomBuildDraft,
 } from '../../src/features/builds/custom/customBuildCodec';
 import { LEGACY_MARKET_CUSTOM_NOTICE } from '../../src/features/builds/custom/customBuildCodecAdvanced';
 import {
   buildSideMobileSummary,
-  calcBasisOfSide,
   cloneSandboxSide,
   decodeSandboxAbQuery,
   encodeSandboxAbQuery,
@@ -43,12 +36,12 @@ import {
   resetVariantToBaseline,
   SANDBOX_AB_B_KEYS,
   SANDBOX_FUTURE_EXTENSION_KEYS,
+  SANDBOX_LEGACY_CLASSIC_KEYS,
   snapshotFromSandboxSide,
   summarizeSandboxSideDiff,
   type SandboxAbState,
   type SandboxSideConfig,
 } from '../../src/features/builds/custom/sandboxAb';
-import { buildMacroPresetAbState } from '../../src/features/builds/custom/sandboxMacroPresets';
 import { LEGACY_HARASSMENT_NOTICE } from '../../src/features/builds/harassmentPresets';
 import treesJson from '../../data/game/trees.json';
 
@@ -56,11 +49,36 @@ const TREES = treesJson as unknown as Trees;
 const CTX = { core: CORE, trees: TREES };
 const PLANNER_CTX = { core: CORE, trees: TREES, eco: ECO };
 const RULES_FOR = rulesForCustomBuild(CTX);
-const UPS = Object.fromEntries(CORE.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
+
+const makeSide = (patch: Partial<CustomBuildDraft>): SandboxSideConfig => ({
+  kind: 'custom',
+  draft: reconcileDraftForCivAge(CTX, { ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), ...patch }).draft,
+});
+
+const makeFranks1TcVs3Tc = (): { sideA: SandboxSideConfig; sideB: SandboxSideConfig } => ({
+  sideA: makeSide({
+    civ: 'Franks',
+    targetAge: 3,
+    buildings: [{ buildingId: 101, count: 2 }],
+    ecoTechs: [202, 14],
+    tcVillagers: 1,
+    militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
+    horizonMin: 25,
+  }),
+  sideB: makeSide({
+    civ: 'Franks',
+    targetAge: 3,
+    buildings: [{ buildingId: 109, count: 2 }],
+    ecoTechs: [202, 14],
+    tcVillagers: 3,
+    militaryProduction: [],
+    horizonMin: 25,
+  }),
+});
 
 const invertDiffText = (s: string) => {
   const t = s.trim();
-  if (t === '持平' || t === '—' || t === '目标时代不同' || t === '口径不同不硬减') return t;
+  if (t === '持平' || t === '—' || t === '目标时代不同') return t;
   return t
     .replace(/B 早 /g, '__E__')
     .replace(/B 晚 /g, 'B 早 ')
@@ -73,36 +91,7 @@ const invertDiffText = (s: string) => {
 
 const invertTone = (t: 'good' | 'warn' | 'neutral') => (t === 'good' ? 'warn' : t === 'warn' ? 'good' : 'neutral');
 
-describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, short labels & URL codec', () => {
-  it('snapshotFromTemplate matches simulateBuild with zero drift and Franks vs Bengalis 23+2 delta is B earlier 0:16', () => {
-    for (const bo of buildOrders) {
-      const snap = snapshotFromTemplate(PLANNER_CTX, bo.id, 'Franks', { mapId: null, tier: 'typical', dist: 7, house: false })!;
-      const tl = simulateBuild(bo, 'Franks', ECO, UPS, { walkTiles: 7, autoHouses: false }, { includeAgeClickPop: true });
-      expect(snap.ages.feudal).toBe(tl.ageUps.find((a) => a.age === 'feudal')?.reachAt ?? null);
-      expect(snap.ages.castle).toBe(tl.ageUps.find((a) => a.age === 'castle')?.reachAt ?? null);
-      expect(snap.tcIdleSec).toBe(tl.tcIdleTotal);
-    }
-    const arena = getMapPhysicalModel('arena')!;
-    const aSnap = snapshotFromTemplate(PLANNER_CTX, 'fast-castle-boom', 'Bengalis', { mapId: 'arena', tier: 'max', dist: 4, house: true })!;
-    const aTl = simulateBuild(
-      buildOrders.find((b) => b.id === 'fast-castle-boom')!,
-      'Bengalis',
-      ECO,
-      UPS,
-      { walkTiles: 4, autoHouses: true, siteDistances: extractMapSiteDistances(arena, 'max')! },
-      { includeAgeClickPop: true, mineCaps: mapNominalMineCaps(arena) ?? undefined },
-    );
-    expect(aSnap.ages.castle).toBe(aTl.ageUps.find((a) => a.age === 'castle')?.reachAt ?? null);
-    expect(aSnap.mineReport).not.toBeNull();
-
-    const sA = snapshotFromSandboxSide(PLANNER_CTX, { kind: 'preset', boId: 'fast-castle-boom', civ: 'Franks', mapId: null, tier: 'typical', dist: 4, house: true })!;
-    const sB = snapshotFromSandboxSide(PLANNER_CTX, { kind: 'preset', boId: 'fast-castle-boom', civ: 'Bengalis', mapId: null, tier: 'typical', dist: 4, house: true })!;
-    const cmp = compareCompactBuilds({ slotA: sA, slotB: sB, snapA: null, snapB: null, core: CORE, syncClockSec: null });
-    expect(cmp.rows.find((r) => r.id === 'age-3')!.diff).toBe('B 早 0:16');
-    expect(cmp.rows.length).toBeGreaterThanOrEqual(6);
-    expect(cmp.rows.length).toBeLessThanOrEqual(8);
-  });
-
+describe('sandboxAb: pure dual custom snapshots, compact compare, symmetric rounding, short labels & URL codec', () => {
   it('enforces half-integer anti-symmetry in symmetricRound / formatTimeDiff / formatIdleDiff / formatCountDiff', () => {
     for (const v of [0.5, 1.5, 2.5, 12.5]) {
       expect(symmetricRound(v, 0)).toBe(-symmetricRound(-v, 0));
@@ -136,8 +125,12 @@ describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, 
   });
 
   it('summarizeSandboxSideDiff isolates civ cascades, single-line summary, resetVariantToBaseline & short-label disambiguation', () => {
-    const bengalisRatha = resolvePresetDraft(CTX, CUSTOM_BUILD_PRESETS.find((p) => p.id === 'bengalis-ratha')!, 'Bengalis');
-    const sideA: SandboxSideConfig = { kind: 'custom', draft: cloneCustomBuildDraft(bengalisRatha) };
+    const sideA = makeSide({
+      civ: 'Bengalis',
+      targetAge: 3,
+      buildings: [{ buildingId: 82, count: 1 }],
+      militaryProduction: [{ unitId: 1759, buildingId: 82, count: 1 }],
+    });
     expect(summarizeSandboxSideDiff(CTX, sideA, cloneSandboxSide(sideA))).toMatchObject({
       hasDiff: false,
       cascade: [],
@@ -145,7 +138,7 @@ describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, 
       cascadeSummaryZh: null,
     });
 
-    const sideBFranks: SandboxSideConfig = { kind: 'custom', draft: { ...cloneCustomBuildDraft(bengalisRatha), civ: 'Franks', militaryProduction: [] } };
+    const sideBFranks: SandboxSideConfig = { kind: 'custom', draft: { ...cloneCustomBuildDraft(sideA.draft), civ: 'Franks', militaryProduction: [] } };
     const civDiff = summarizeSandboxSideDiff(CTX, sideA, sideBFranks);
     expect(civDiff.hasDiff).toBe(true);
     expect(civDiff.targetChanged).toBe(true);
@@ -172,45 +165,45 @@ describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, 
     const st: SandboxAbState = { sideA, sideB: sideBFranks, preservedFutureParams: [], unknownParams: [] };
     const reset = resetVariantToBaseline(st);
     expect(summarizeSandboxSideDiff(CTX, reset.sideA, reset.sideB).hasDiff).toBe(false);
-    expect(calcBasisOfSide(sideA)).toEqual({ kind: 'custom_solved', labelZh: '自由推演求解' });
-    expect(calcBasisOfSide({ kind: 'preset', boId: 'scouts-18', civ: 'Franks', mapId: null, tier: 'typical', dist: 4, house: true })).toEqual({
-      kind: 'preset_steps',
-      labelZh: '经典步骤实算',
-    });
 
-    // 同文明双方案短标签消歧（1TC vs 3TC、地图/档位、双骚扰子集碰撞 R2-P2-1、时长/时代/市场）
-    const macro1 = buildMacroPresetAbState(CTX, 'castle-1tc-knights-vs-3tc-boom')!;
+    // 同文明双方案短标签消歧（1TC vs 3TC、地图/档位、双骚扰子集碰撞、时长/时代/市场）
+    const macro1 = makeFranks1TcVs3Tc();
     expect(formatSandboxSideShortLabel(CTX, macro1.sideA, macro1.sideB)).toBe('法兰克 · 1TC 2骑士');
     expect(formatSandboxSideShortLabel(CTX, macro1.sideB, macro1.sideA)).toBe('法兰克 · 3TC 产民');
 
-    const fcName = buildOrders.find((b) => b.id === 'fast-castle-boom')!.name.zh;
-    const basePreset: SandboxSideConfig = { kind: 'preset', boId: 'fast-castle-boom', civ: 'Franks', mapId: 'arena', tier: 'min', dist: 4, house: true };
-    const sameMapOtherTier: SandboxSideConfig = { ...basePreset, tier: 'max' };
-    expect(formatSandboxSideShortLabel(CTX, basePreset, sameMapOtherTier)).toBe(`法兰克 · ${fcName} · 竞技场·偏近`);
-    expect(formatSandboxSideShortLabel(CTX, sameMapOtherTier, basePreset)).toBe(`法兰克 · ${fcName} · 竞技场·偏远`);
+    const baseArenaMin = makeSide({ civ: 'Franks', mapId: 'arena', tier: 'min' });
+    const sameMapOtherTier = makeSide({ civ: 'Franks', mapId: 'arena', tier: 'max' });
+    expect(formatSandboxSideShortLabel(CTX, baseArenaMin, sameMapOtherTier)).toBe('法兰克 · 1TC 产民 · 竞技场·偏近');
+    expect(formatSandboxSideShortLabel(CTX, sameMapOtherTier, baseArenaMin)).toBe('法兰克 · 1TC 产民 · 竞技场·偏远');
 
-    const raidOnly: SandboxSideConfig = { ...basePreset, harassmentEvents: [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 }] };
-    const raidAndGold: SandboxSideConfig = {
-      ...basePreset,
+    const raidOnly = makeSide({
+      civ: 'Franks',
+      mapId: 'arena',
+      tier: 'min',
+      harassmentEvents: [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 }],
+    });
+    const raidAndGold = makeSide({
+      civ: 'Franks',
+      mapId: 'arena',
+      tier: 'min',
       harassmentEvents: [
         { type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 },
         { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' },
       ],
-    };
-    expect(formatSandboxSideShortLabel(CTX, raidOnly, basePreset)).toContain('受骚扰');
-    expect(formatSandboxSideShortLabel(CTX, basePreset, raidOnly)).toContain('无骚扰');
-    expect(formatSandboxSideShortLabel(CTX, raidAndGold, raidOnly)).toBe(`法兰克 · ${fcName} · 10:30 斥候冲林+12:00 转次金补营`);
-    expect(formatSandboxSideShortLabel(CTX, raidOnly, raidAndGold)).toBe(`法兰克 · ${fcName} · 10:30 斥候冲林`);
+    });
+    expect(formatSandboxSideShortLabel(CTX, raidOnly, baseArenaMin)).toContain('受骚扰');
+    expect(formatSandboxSideShortLabel(CTX, baseArenaMin, raidOnly)).toContain('无骚扰');
+    expect(formatSandboxSideShortLabel(CTX, raidAndGold, raidOnly)).toBe('法兰克 · 1TC 产民 · 10:30 斥候冲林+12:00 转次金补营');
+    expect(formatSandboxSideShortLabel(CTX, raidOnly, raidAndGold)).toBe('法兰克 · 1TC 产民 · 10:30 斥候冲林');
     expect(buildSideMobileSummary(macro1.sideA)).toContain('法兰克');
     expect(buildSideMobileSummary(macro1.sideA)).toContain('至 25:00');
   });
 
-  it('compareCompactBuilds handles macro 7-8 rows, standard 6-8 rows, nullable snapshots, age/basis mismatch & full-row anti-symmetry', () => {
-    const macro1 = buildMacroPresetAbState(CTX, 'castle-1tc-knights-vs-3tc-boom')!;
-    const slotA = snapshotFromSandboxSide(PLANNER_CTX, macro1.sideA)!;
-    const slotB = snapshotFromSandboxSide(PLANNER_CTX, macro1.sideB)!;
-    expect(slotA.calcBasisLabel).toBe('自由推演求解');
-    expect(slotB.calcBasisLabel).toBe('自由推演求解');
+  it('compareCompactBuilds handles macro 7-8 rows, standard 6-8 rows, nullable snapshots, age mismatch & full-row anti-symmetry', () => {
+    const macro1 = makeFranks1TcVs3Tc();
+    const slotA = snapshotFromSandboxSide(PLANNER_CTX, macro1.sideA);
+    const slotB = snapshotFromSandboxSide(PLANNER_CTX, macro1.sideB);
+    expect([slotA.kind, slotB.kind]).toEqual(['sandbox_custom', 'sandbox_custom']);
 
     const snapA = extractSandboxSnapshotAt(slotA.timeline!, 1500, { civ: 'Franks' });
     const snapB = extractSandboxSnapshotAt(slotB.timeline!, 1500, { civ: 'Franks' });
@@ -222,23 +215,29 @@ describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, 
       expect([repBA.rows[i]!.diff, repBA.rows[i]!.tone]).toEqual([invertDiffText(repAB.rows[i]!.diff), invertTone(repAB.rows[i]!.tone)]);
     }
 
-    // P2-1：snapA / snapB 为 null（不可行方案）仍正常输出 6-8 行，缺快照格优雅回退
+    // snapA / snapB 为 null（不可行方案）仍正常输出 6-8 行，缺快照格优雅回退
     const nullSnapRep = compareCompactBuilds({ slotA, slotB, snapA: null, snapB: null, core: CORE, syncClockSec: null });
     expect(nullSnapRep.mode).toBe('standard');
     expect(nullSnapRep.rows.length).toBeGreaterThanOrEqual(6);
     expect(nullSnapRep.rows.length).toBeLessThanOrEqual(8);
     expect(nullSnapRep.rows.find((r) => r.id === 'army-end')).toMatchObject({ valueA: '未达到', valueB: '未达到', diff: '—' });
 
-    // 跨目标时代 + 跨口径保护
-    const feudalTpl = snapshotFromSandboxSide(PLANNER_CTX, { kind: 'preset', boId: 'scouts-18', civ: 'Franks', mapId: null, tier: 'typical', dist: 4, house: true })!;
-    const crossRep = compareCompactBuilds({ slotA: feudalTpl, slotB: slotA, snapA: null, snapB: null, core: CORE, syncClockSec: null });
-    expect(crossRep.basisMismatch).toBe(true);
+    // 跨目标时代（封建自由推演 vs 城堡自由推演）：库存标目标时代不同，落地分民实算差值
+    const feudalSide = makeSide({
+      civ: 'Franks',
+      targetAge: 2,
+      buildings: [{ buildingId: 101, count: 1 }],
+      militaryProduction: [{ unitId: 448, buildingId: 101, count: 1 }],
+    });
+    const feudalSlot = snapshotFromSandboxSide(PLANNER_CTX, feudalSide);
+    const crossRep = compareCompactBuilds({ slotA: feudalSlot, slotB: slotA, snapA: null, snapB: null, core: CORE, syncClockSec: null });
     expect(crossRep.rows.find((r) => r.id === 'stock-target')!.diff).toBe('目标时代不同');
-    expect(crossRep.rows.find((r) => r.id === 'villagers-split')!.diff).toBe('口径不同不硬减');
+    expect(crossRep.rows.find((r) => r.id === 'villagers-split')!.diff).not.toBe('口径不同不硬减');
   }, 20_000);
 
-  it('roundtrips default-reset b_*, cross-kind, hz/b_hz, dual-track legacy degradation, Cumans, pageKey & macro presets', () => {
-    expect(SANDBOX_AB_B_KEYS).toHaveLength(20);
+  it('roundtrips 18 b_* keys, generic B-map normalization, legacy classic degradation, hz/b_hz, Cumans & pageKey', () => {
+    expect(SANDBOX_AB_B_KEYS).toHaveLength(18);
+    expect(SANDBOX_LEGACY_CLASSIC_KEYS).toEqual(['bo', 'b_bo', 'b_kind', 'view', 'var']);
     expect(SANDBOX_FUTURE_EXTENSION_KEYS).toEqual(['tc', 'b_tc']);
 
     const nonDefaultA: SandboxSideConfig = {
@@ -269,29 +268,52 @@ describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, 
       expect(sp.get(k!)).toBe(v);
     }
     const dec = decodeSandboxAbQuery(sp, RULES_FOR, CTX);
-    expect(dec.notices).toEqual([]);
+    expect([dec.notices, dec.shouldCleanUrl]).toEqual([[], false]);
     expect(dec.state.preservedFutureParams).toEqual(st.preservedFutureParams);
-    expect(dec.state.sideB.kind === 'custom' && hasCustomOverrides(dec.state.sideB.draft.overrides)).toBe(false);
+    expect(hasCustomOverrides(dec.state.sideB.draft.overrides)).toBe(false);
 
-    // Pitfall #2：经典开局 A/B 旧 ev/b_ev 非预设剥离降级，b_ev= 与 b_ev=none 清空零误报
-    const legacyPresetAb = decodeSandboxAbQuery(
-      new URLSearchParams('mode=ab&v=1&bo=fast-castle-boom&ev=rs:600:w:2:30,rs:630:w:4:30&b_ev=gr:720:c:3'),
+    // R1 P1-3 回归：A 侧有地图且 B 侧显式 b_map=generic 或仅切换 b_tier 时零误报、不触发 shouldCleanUrl
+    const bGeneric = decodeSandboxAbQuery(new URLSearchParams('mode=ab&v=1&map=arabia&tier=min&b_map=generic'), RULES_FOR, CTX);
+    expect([bGeneric.notices, bGeneric.shouldCleanUrl, bGeneric.state.sideA.draft.mapId, bGeneric.state.sideA.draft.tier, bGeneric.state.sideB.draft.mapId]).toEqual([
+      [],
+      false,
+      'arabia',
+      'min',
+      null,
+    ]);
+    const bTierOnly = decodeSandboxAbQuery(new URLSearchParams('mode=ab&v=1&map=arabia&tier=min&b_tier=typical'), RULES_FOR, CTX);
+    expect([bTierOnly.notices, bTierOnly.shouldCleanUrl, bTierOnly.state.sideA.draft.tier, bTierOnly.state.sideB.draft.mapId, bTierOnly.state.sideB.draft.tier]).toEqual([
+      [],
+      false,
+      'min',
+      'arabia',
+      'typical',
+    ]);
+    const bOrphanTier = decodeSandboxAbQuery(new URLSearchParams('mode=ab&v=1&map=arabia&b_map=generic&b_tier=min'), RULES_FOR, CTX);
+    expect([bOrphanTier.shouldCleanUrl, bOrphanTier.state.sideB.draft.mapId]).toEqual([true, null]);
+
+    // 旧经典 A/B 链接降级：保留双方环境参数，转为双侧自由推演并输出唯一规范提示与 shouldCleanUrl=true
+    const legacyClassicAb = decodeSandboxAbQuery(
+      new URLSearchParams('mode=ab&v=1&bo=fast-castle-boom&civ=Franks&b_civ=Mayans'),
       RULES_FOR,
       CTX,
     );
-    expect(legacyPresetAb.notices).toContain(LEGACY_HARASSMENT_NOTICE);
-    expect(legacyPresetAb.state.sideA.kind === 'preset' && legacyPresetAb.state.sideA.harassmentEvents).toEqual([
-      { type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 },
-    ]);
-    expect(legacyPresetAb.state.sideB.kind === 'preset' && legacyPresetAb.state.sideB.harassmentEvents).toBeUndefined();
+    expect(legacyClassicAb.notices).toEqual(['经典开局预设已下线，已保留双方环境参数并转为自由推演对比。']);
+    expect(legacyClassicAb.shouldCleanUrl).toBe(true);
+    expect([legacyClassicAb.state.sideA.draft.civ, legacyClassicAb.state.sideB.draft.civ]).toEqual(['Franks', 'Mayans']);
+    expect(encodeSandboxAbQuery(legacyClassicAb.state)).toBe('mode=ab&v=1&civ=Franks&b_civ=Mayans');
 
-    const clearBEmpty = decodeSandboxAbQuery(new URLSearchParams('mode=ab&v=1&bo=fast-castle-boom&ev=rs:630:w:4:30&b_ev='), RULES_FOR, CTX);
-    const clearBNone = decodeSandboxAbQuery(new URLSearchParams('mode=ab&v=1&bo=fast-castle-boom&ev=rs:630:w:4:30&b_ev=none'), RULES_FOR, CTX);
+    const legacyBKindPreset = decodeSandboxAbQuery(new URLSearchParams('mode=ab&b_kind=preset&b_bo=scouts-18'), RULES_FOR, CTX);
+    expect(legacyBKindPreset.notices).toContain('经典开局预设已下线，已保留双方环境参数并转为自由推演对比。');
+    expect(legacyBKindPreset.shouldCleanUrl).toBe(true);
+    expect(legacyBKindPreset.state.unknownParams).toEqual([]);
+
+    // 自由推演 A/B 清空 b_ev= / b_ev=none 零误报；旧 mkt=c / ov=hb,ps / 非预设 ev 优雅降级
+    const clearBEmpty = decodeSandboxAbQuery(new URLSearchParams('mode=ab&v=1&ev=rs:630:w:4:30&b_ev='), RULES_FOR, CTX);
+    const clearBNone = decodeSandboxAbQuery(new URLSearchParams('mode=ab&v=1&ev=rs:630:w:4:30&b_ev=none'), RULES_FOR, CTX);
     expect([clearBEmpty.notices, clearBNone.notices]).toEqual([[], []]);
-    expect(clearBEmpty.state.sideB.kind === 'preset' && clearBEmpty.state.sideB.harassmentEvents).toBeUndefined();
-    expect(clearBNone.state.sideB.kind === 'preset' && clearBNone.state.sideB.harassmentEvents).toBeUndefined();
+    expect([clearBEmpty.state.sideB.draft.harassmentEvents, clearBNone.state.sideB.draft.harassmentEvents]).toEqual([[], []]);
 
-    // 自定义 A/B 旧 mkt=c / ov=hb,ps / b_ev 非预设同步优雅降级，保留 fv:23
     const legacyCustomAb = decodeSandboxAbQuery(
       new URLSearchParams('mode=ab&v=1&civ=Franks&mkt=c:fm.s.s.5&ov=fv:23,hb:4,ps:dark.12-6-2-0&b_ev=rs:600:w:2:30'),
       RULES_FOR,
@@ -299,30 +321,15 @@ describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, 
     );
     expect(legacyCustomAb.notices).toContain(LEGACY_MARKET_CUSTOM_NOTICE);
     expect(legacyCustomAb.notices).toContain(LEGACY_HARASSMENT_NOTICE);
-    expect(legacyCustomAb.state.sideA.kind === 'custom' && legacyCustomAb.state.sideA.draft.overrides).toEqual({ feudalClickVils: 23 });
-
-    const crossSp = new URLSearchParams(
-      encodeSandboxAbQuery({
-        sideA: defaultB,
-        sideB: { kind: 'preset', boId: 'fast-castle-boom', civ: 'Franks', mapId: 'arena', tier: 'typical', dist: 4, house: true },
-        preservedFutureParams: [],
-        unknownParams: [],
-      }),
-    );
-    expect(crossSp.get('b_kind')).toBe('preset');
-    expect(crossSp.has('b_bld')).toBe(false);
-    expect(decodeSandboxAbQuery(crossSp, RULES_FOR, CTX).state.sideB.kind).toBe('preset');
+    expect(legacyCustomAb.state.sideA.draft.overrides).toEqual({ feudalClickVils: 23 });
 
     const coldAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&hz=25&b_hz=0'), RULES_FOR, CTX);
-    expect(coldAb.state.sideA.kind === 'custom' && coldAb.state.sideA.draft.horizonMin).toBe(25);
-    expect(coldAb.state.sideB.kind === 'custom' && coldAb.state.sideB.draft.horizonMin).toBeNull();
+    expect(coldAb.state.sideA.draft.horizonMin).toBe(25);
+    expect(coldAb.state.sideB.draft.horizonMin).toBeNull();
     const nomadAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&map=nomad&b_map=nomad'), RULES_FOR, CTX);
-    expect(nomadAb.state.sideA.kind === 'custom' && nomadAb.state.sideA.draft.mapId).toBeNull();
-    expect(nomadAb.state.sideB.kind === 'custom' && nomadAb.state.sideB.draft.mapId).toBeNull();
-    const nomadPresetAb = decodeSandboxAbQuery(new URLSearchParams('mode=ab&bo=fast-castle-boom&map=nomad&b_map=nomad'), RULES_FOR, CTX);
-    expect(nomadPresetAb.state.sideA.kind === 'preset' && nomadPresetAb.state.sideA.mapId).toBeNull();
-    expect(nomadPresetAb.state.sideB.kind === 'preset' && nomadPresetAb.state.sideB.mapId).toBeNull();
-    expect(nomadPresetAb.notices.some((n) => n.includes('0-TC 散民开局'))).toBe(true);
+    expect([nomadAb.state.sideA.draft.mapId, nomadAb.state.sideB.draft.mapId, nomadAb.shouldCleanUrl]).toEqual([null, null, true]);
+    expect(nomadAb.notices.some((n) => n.includes('0-TC 散民开局'))).toBe(true);
+
     expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&age=3&hz=45'), RULES_FOR).draft.horizonMin).toBe(30);
     expect(reconcileDraftForCivAge(CTX, { ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), targetAge: 3, horizonMin: 35 }).draft.horizonMin).toBe(30);
     expect(createCustomBuildCatalog(CTX, 'Cumans', 2).buildings.find((b) => b.buildingId === 109)?.max).toBe(1);
@@ -335,9 +342,7 @@ describe('sandboxAb: zero-drift snapshots, compact compare, symmetric rounding, 
     const raw = decodeCustomBuildQuery(new URLSearchParams('mode=custom&civ=Franks&b_civ=Bengalis&tc=3&hz=25&x=keep'), RULES_FOR);
     expect(new URLSearchParams(encodeCustomBuildQuery(raw.draft, { unknown: raw.unknown, preservedFutureParams: raw.preservedFutureParams })).has('b_civ')).toBe(false);
     expect(pageKey('/builds', '?mode=ab&bo=scouts-18')).toBe('/sandbox');
-    expect(canonicalMetaKey('/sandbox', '/sandbox', '?bo=fast-castle-boom')).toBe('/sandbox/fast-castle-boom');
-    expect(buildMacroPresetAbState(CTX, 'castle-1tc-knights-vs-3tc-boom')?.sideA.kind).toBe('custom');
-    expect(buildMacroPresetAbState(CTX, 'cumans-feudal-2tc-vs-1tc-scouts')?.sideB.kind).toBe('custom');
+    expect(canonicalMetaKey('/sandbox', '/sandbox', '?bo=fast-castle-boom')).toBe('/sandbox');
 
     const dualArch = validateCustomBuildGoal(PLANNER_CTX, {
       schemaVersion: 1,
