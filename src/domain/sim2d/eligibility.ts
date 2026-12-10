@@ -32,11 +32,16 @@ export function effectiveCombatRadius(f: Pick<Fighter, 'contact'>): number {
   return computeCombatRadius(effectiveCollisionRadius(f), effectiveOutlineRadius(f));
 }
 
-/** 开局前后阵型前沿间距（对齐现网 1 + maxRng） */
+function rowEffectiveOpenRange(row: Sim2dRowInput): number {
+  const opener = row.special?.rangedCharge?.mode === 'melee-opener' ? row.special.rangedCharge.range : 0;
+  return Math.max(row.fighter.rng, opener);
+}
+
+/** 开局前后阵型前沿间距（对齐现网 1 + maxRng，issue 2046 纳入近战先手远程充能射程） */
 export function computeInitialGap(a: readonly Sim2dRowInput[], b: readonly Sim2dRowInput[]): number {
   let maxRng = 0;
-  for (const row of a) if (row.fighter.rng > maxRng) maxRng = row.fighter.rng;
-  for (const row of b) if (row.fighter.rng > maxRng) maxRng = row.fighter.rng;
+  for (const row of a) maxRng = Math.max(maxRng, rowEffectiveOpenRange(row));
+  for (const row of b) maxRng = Math.max(maxRng, rowEffectiveOpenRange(row));
   return 1 + maxRng;
 }
 

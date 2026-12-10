@@ -8,7 +8,7 @@ import { drawSim2dCanvas } from '../logic/sim2dCanvasRenderer';
 import { observeSim2dTheme, readSim2dPalette } from '../logic/sim2dPalette';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 
-const SPECIAL_LEGEND_META: Readonly<Record<Sim2dSpecialMechId, readonly [string, string]>> = {
+const SPECIAL_LEGEND_META: Readonly<Partial<Record<Sim2dSpecialMechId, readonly [string, string]>>> = {
   'unit-aura': ['is-mech-unit-aura', '光环范围（源阵亡失效）'],
   'formation-aura': ['is-mech-formation-aura', '编队实时增益'],
   dismount: ['is-mech-dismount', '下马重生'],
@@ -21,6 +21,11 @@ const SPECIAL_LEGEND_META: Readonly<Record<Sim2dSpecialMechId, readonly [string,
   'charge-attack': ['is-mech-charge', '蓄力就绪 / 爆发'],
   regen: ['is-mech-regen', '战斗回血'],
   'kill-scaling': ['is-mech-kill', '击杀成长叠层'],
+  'on-hit-dot': ['is-mech-dot', '流血 / 箭毒持续伤害'],
+  'on-hit-slow': ['is-mech-slow', '命中减速（-15%）'],
+  'low-hp-transform': ['is-mech-transform', '低血破盾变身'],
+  'death-heal': ['is-mech-death-heal', '同伴阵亡回血圈（6 格）'],
+  'ranged-charge': ['is-mech-ranged-charge', '充能远程就绪 / 齐射'],
 };
 
 export interface BattleStageCanvasProps {
@@ -175,7 +180,9 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
           </span>
         )}
         {vm.activeLegendMechs.map((mechId) => {
-          const [dotClass, label] = SPECIAL_LEGEND_META[mechId];
+          const meta = SPECIAL_LEGEND_META[mechId];
+          if (!meta) return null;
+          const [dotClass, label] = meta;
           return (
             <span key={mechId} className="br-legend-item ds-inline-sm" data-t={`replay-legend-${mechId}`}>
               <i className={`br-dot ${dotClass}`} aria-hidden="true" />

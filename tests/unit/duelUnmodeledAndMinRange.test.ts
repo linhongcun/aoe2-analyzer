@@ -289,6 +289,29 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       [1910, 'Jurchens', [], 'melee-shield'],
       [6, 'Khitans', [1006], 'melee-reflection'],
       [1922, 'Khitans', [1006], 'melee-reflection'],
+      // issue 2046：命中状态特效、伤员/低血/阵亡、陆战充能远程爆发与葡萄牙火绳枪
+      [1920, 'Khitans', [], 'on-hit-dot'],
+      [1922, 'Khitans', [], 'on-hit-dot'],
+      [4, 'Tupi', [1393], 'on-hit-dot'],
+      [2579, 'Tupi', [1393], 'on-hit-dot'],
+      [1959, 'Shu', [1070], 'on-hit-slow'],
+      [2586, 'Muisca', [], 'on-hit-attack-speed'],
+      [2566, 'Mapuche', [], 'damaged-bonus'],
+      [567, 'Danes', [1484], 'damaged-bonus'],
+      [1974, 'Wu', [], 'low-hp-transform'],
+      [2562, 'Muisca', [], 'death-heal'],
+      [1952, 'Wei', [], 'ranged-charge'],
+      [1901, 'Khitans', [], 'ranged-charge'],
+      [1968, 'Wu', [], 'ranged-charge'],
+      [2569, 'Mapuche', [], 'ranged-charge'],
+      [2705, 'Saxons', [1464], 'ranged-charge'],
+      [2703, 'Varangians', [1474], 'ranged-charge'],
+      [5, 'Portuguese', [573], 'projectile-guidance'],
+      [36, 'Portuguese', [573], 'projectile-guidance'],
+      [420, 'Portuguese', [573], 'projectile-guidance'],
+      [691, 'Portuguese', [573], 'projectile-guidance'],
+      [1001, 'Portuguese', [573], 'projectile-guidance'],
+      [1003, 'Portuguese', [573], 'projectile-guidance'],
     ];
     for (const [uid, civ, tids, expectedMech] of cases) {
       const entry = [{ side: 'a' as const, badge: 'A', unit: byId[uid]!, civ, age: 4, selectedTechs: tids.map((id) => techById[id]!) }];
@@ -323,18 +346,18 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       expect.arrayContaining(['secondary-projectile', 'hussite-cover']),
     );
 
-    // 3. 范围外机制严禁被误移（532+909 虹吸管、1907 火箭推车、1252 单形态下马步兵、1069 连弩齐射及 issue 2046 白毦减速/辽刀流血/火矛与扈从充能远程/伤员增伤）
+    // 3. 范围外机制严禁被误移（532+909 虹吸管、1907 火箭推车、1252 单形态下马步兵、1069 连弩齐射、火焰弓固有溅射、海战龟船/楼船/燃烧弹/赤壁战术、约姆斯维京对船）
     const dismounted1252 = projectSubformUnit(byId[1225]!, byId[1225]!.form!);
     const outOfScope: [Unit, string, number[], string][] = [
       [byId[532]!, 'Byzantines', [909], 'charge'],
       [byId[1907]!, 'Koreans', [], 'multi-projectile'],
       [dismounted1252, 'Bulgarians', [], 'dismount'],
       [byId[4]!, 'Shu', [1069], 'multi-projectile'],
-      [byId[1959]!, 'Shu', [1070], 'on-hit'],
-      [byId[1922]!, 'Khitans', [1006], 'on-hit'],
-      [byId[1901]!, 'Khitans', [], 'charge'],
-      [byId[2705]!, 'Saxons', [1464], 'charge'],
-      [byId[2566]!, 'Purus', [], 'damaged-bonus'],
+      [byId[1970]!, 'Wu', [], 'splash'],
+      [byId[831]!, 'Koreans', [], 'charge'],
+      [byId[1948]!, 'Chinese', [], 'charge'],
+      [byId[1948]!, 'Jurchens', [997], 'charge'],
+      [byId[532]!, 'Persians', [910], 'death-explosion'],
     ];
     for (const [u, civ, tids, expectedKind] of outOfScope) {
       const p = runPart([{ side: 'a', badge: 'A', unit: u, civ, age: 4, selectedTechs: tids.map((id) => techById[id]!) }], 'sim2d');
@@ -343,5 +366,23 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
         `${u.id}:${civ}:${expectedKind}`,
       ).toBe(true);
     }
+    // 吴国赤壁战术（1080）对船只保留在黄卡（sim2dMechId === undefined）
+    const redCliffVsShip = runPart(
+      [
+        { side: 'a', badge: 'A', unit: byId[527]!, civ: 'Wu', age: 4, selectedTechs: [techById[1080]!] },
+        { side: 'b', badge: 'B', unit: byId[539]!, civ: 'Britons', age: 4, selectedTechs: [] },
+      ],
+      'sim2d',
+    );
+    expect(redCliffVsShip.unmodeled.flatMap((e) => e.mechanisms).some((m) => m.kind === 'on-hit' && m.techId === 1080 && m.sim2dMechId === undefined)).toBe(true);
+    // 约姆斯维京对船只保留充能远程在黄卡（sim2dMechId === undefined）
+    const jomsVsShip = runPart(
+      [
+        { side: 'a', badge: 'A', unit: byId[2711]!, civ: 'Danes', age: 4, selectedTechs: [] },
+        { side: 'b', badge: 'B', unit: byId[539]!, civ: 'Britons', age: 4, selectedTechs: [] },
+      ],
+      'sim2d',
+    );
+    expect(jomsVsShip.unmodeled.flatMap((e) => e.mechanisms).some((m) => m.kind === 'charge' && m.sim2dMechId === undefined)).toBe(true);
   });
 });

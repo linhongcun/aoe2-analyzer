@@ -22,7 +22,15 @@ import {
   resolveTechChargeGrant,
   type TechChargeGrant,
 } from './duelUnmodeledEco';
-import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit, type ScriptedDetectedMechanism } from './scriptedUnmodeled';
+import {
+  FORM_ORIGIN_MAP,
+  isModeledLandRangedCharge,
+  isOrganGunScatter,
+  mapScriptedSim2dMechId,
+  ON_HIT_MAP,
+  type UnmodeledKind,
+} from './duelUnmodeledMeta';
+import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
 import { resolveMeleeTrample } from './meleeTrample';
 import { resolvePassThrough, resolveRangedSplash } from './rangedAoe';
 import type { Sim2dSpecialMechId } from './sim2d/types';
@@ -37,25 +45,7 @@ export {
   resolveTechChargeGrant,
   type TechChargeGrant,
 };
-
-export type UnmodeledKind =
-  | 'charge'
-  | 'multi-projectile'
-  | 'splash'
-  | 'dismount'
-  | 'form-switch'
-  | 'armor-strip'
-  | 'aura'
-  | 'on-hit'
-  | 'pass-through'
-  | 'damaged-bonus'
-  | 'low-hp-transform'
-  | 'regen'
-  | 'death-heal'
-  | 'damage-reflection'
-  | 'projectile-guidance'
-  | 'kill-scaling'
-  | 'death-explosion';
+export type { UnmodeledKind };
 
 export interface UnmodeledMechanism {
   kind: UnmodeledKind;
@@ -95,15 +85,6 @@ const mech = (kind: UnmodeledKind, pill: string, detail: string, tech?: Tech, si
   ...(tech ? { techId: tech.id, techEn: tech.en } : {}),
   ...(sim2dMechId ? { sim2dMechId } : {}),
 });
-const isOrganGunScatter = (u: Unit): boolean =>
-  (u.totalProjectiles ?? 0) > 1 && !u.hasSecondaryProjectile && u.blast === 0 && !u.projectilePassThrough && u.acc === 0 && (u.accuracyDispersion ?? 0) > 0;
-function mapScriptedSim2dMechId(s: ScriptedDetectedMechanism): Sim2dSpecialMechId | undefined {
-  if (s.scriptedId === 'aztecs-jaguar-warrior-kill-scaling' || s.scriptedId === 'wei-tiger-cavalry-kill-scaling') return 'kill-scaling';
-  if (s.scriptedId === 'bohemians-hussite-wagon-rear-mitigation') return 'hussite-cover';
-  if (s.techId === 1007) return 'regen';
-  if (s.techId === 1070 || s.techId === 1464) return 'formation-aura';
-  return undefined;
-}
 const techClause = (tech: Tech) => `（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）`;
 
 export function normalizeCombatAbility(ca?: number): number {
@@ -210,24 +191,13 @@ function detectChargeMechanism(
   }
   if (ct === 6 || ct === 7) {
     if (!allowsRangedChargeTarget(unit, opponents)) return null;
+    const rcMechId: Sim2dSpecialMechId | undefined = isModeledLandRangedCharge(unit) ? 'ranged-charge' : undefined;
     return unit.chargeMultiProjectiles === true
-      ? mech('charge', '充能多箭齐射', '当前仅按基础单次主攻击逐击结算，未计入充能多弹丸齐射；实战爆发输出通常高于此处估算。')
-      : mech('charge', '充能远程攻击', '当前仅按基础主攻击逐击结算，未计入充能远程攻击；实战输出或压制能力可能高于此处估算。');
+      ? mech('charge', '充能多箭齐射', '当前仅按基础单次主攻击逐击结算，未计入充能多弹丸齐射；实战爆发输出通常高于此处估算。', undefined, rcMechId)
+      : mech('charge', '充能远程攻击', '当前仅按基础主攻击逐击结算，未计入充能远程攻击；实战输出或压制能力可能高于此处估算。', undefined, rcMechId);
   }
   return mech('charge', '充能特殊机制', '当前未计入该单位的充能特殊机制；实战表现可能偏离此处估算。');
 }
-
-const ON_HIT_MAP: Record<string, readonly [string, string]> = {
-  dot: ['命中后持续伤害', '当前未计入命中后的持续伤害；实际输出通常高于此处估算。'],
-  slow: ['命中减速', '当前未计入命中后使目标减速；目标更难脱离或追击，实战表现通常高于此处估算。'],
-  'attack-speed': ['越战越快', '当前按固定攻击间隔结算，未计入持续作战后攻击速度的提升；长时间缠斗时实际输出通常高于此处估算。'],
-};
-
-const FORM_ORIGIN_MAP: Record<string, readonly [UnmodeledKind, string, string]> = {
-  dismount: ['dismount', '单形态下马阶段', '当前仅按阵亡后的下马步兵形态独立结算，未计入阵亡前的骑乘阶段承伤与输出。'],
-  weapon: ['form-switch', '可切换形态', '当前仅按近战模式持续交战结算，未计入战斗中切换为远程模式的效果。'],
-  barrage: ['form-switch', '可切换形态', '当前仅按掩护模式持续交战结算，未计入战斗中切换为集中射击的效果。'],
-};
 
 function formatTechChargeMechanism(base: UnmodeledMechanism, tech: Tech): UnmodeledMechanism {
   const insert = techClause(tech);
@@ -349,15 +319,13 @@ export function detectUnitUnmodeled(input: {
     out.push(mech('aura', '光环 / 编队增益', '当前未计入附近友军之间的光环或编队增益；成群作战时实际表现通常强于此处估算。', undefined, auraSim2d));
   }
   if ((effectiveCa & 128) !== 0) {
-    const [pill, detail] = (unit.onHitEffect && ON_HIT_MAP[unit.onHitEffect]) || [
-      '命中特效',
-      '当前未计入该单位命中时附带的特殊效果；实战表现可能偏离此处估算。',
-    ];
-    out.push(mech('on-hit', pill, detail));
+    const mapped = unit.onHitEffect ? ON_HIT_MAP[unit.onHitEffect] : undefined;
+    if (mapped) out.push(mech('on-hit', mapped[0], mapped[1], undefined, mapped[2]));
+    else out.push(mech('on-hit', '命中特效', '当前未计入该单位命中时附带的特殊效果；实战表现可能偏离此处估算。'));
   }
   for (const tech of selectedTechs) {
     if (hasProjectilePoison(tech.en, unit.id)) {
-      out.push(mech('on-hit', '命中后持续伤害', `当前未计入命中后的中毒持续伤害${techClause(tech)}；实际输出通常高于此处估算。`, tech));
+      out.push(mech('on-hit', '命中后持续伤害', `当前未计入命中后的中毒持续伤害${techClause(tech)}；实际输出通常高于此处估算。`, tech, 'on-hit-dot'));
     }
   }
 
@@ -373,9 +341,17 @@ export function detectUnitUnmodeled(input: {
 
   // 10–11. 伤员增伤 & 低血变形态
   if (unit.damagedTargetBonus === true)
-    out.push(mech('damaged-bonus', '对伤员递增伤害', '当前未计入对已受伤目标的递增伤害；越打越痛，实际输出通常高于此处估算。'));
+    out.push(mech('damaged-bonus', '对伤员递增伤害', '当前未计入对已受伤目标的递增伤害；越打越痛，实际输出通常高于此处估算。', undefined, 'damaged-bonus'));
   if (unit.lowHpTransform === true)
-    out.push(mech('low-hp-transform', '受伤后变形态', '当前未计入受到一定伤害后的形态变化（移动和攻击变强、护甲变弱）；实战表现可能偏离此处估算。'));
+    out.push(
+      mech(
+        'low-hp-transform',
+        '受伤后变形态',
+        '当前未计入受到一定伤害后的形态变化（移动和攻击变强、护甲变弱）；实战表现可能偏离此处估算。',
+        undefined,
+        'low-hp-transform',
+      ),
+    );
 
   // 12. 生命回复
   const regenDetail = (src: string) => `当前未计入战斗中的生命回复${src}；持久战中实际生存能力通常高于此处估算。`;
@@ -395,7 +371,9 @@ export function detectUnitUnmodeled(input: {
 
   // 13–14. 阵亡回血 & 近战反伤
   if (unit.deathHealAura === true)
-    out.push(mech('death-heal', '同伴阵亡回血', '当前未计入附近格查战士被击败时的生命回复；成群作战、持续减员时实际生存能力通常高于此处估算。'));
+    out.push(
+      mech('death-heal', '同伴阵亡回血', '当前未计入附近格查战士被击败时的生命回复；成群作战、持续减员时实际生存能力通常高于此处估算。', undefined, 'death-heal'),
+    );
   forTechBit(8, (tech, eco) => {
     if (hasPositiveDamageReflection(eco, unit.id))
       out.push(
@@ -415,7 +393,9 @@ export function detectUnitUnmodeled(input: {
     if (!scope || !tech.civs.includes(civ) || !scope.units.includes(unit.id)) continue;
     const label = projectileGuidanceLabel(scope);
     const detail = projectileGuidanceDuelDetail(scope, tech.zh);
-    if (label && detail) out.push(mech('projectile-guidance', label, detail, tech));
+    const guidanceMechId: Sim2dSpecialMechId | undefined =
+      scope.tracking && scope.speed && typeof scope.unitSpeedDeltas?.[String(unit.id)] === 'number' ? 'projectile-guidance' : undefined;
+    if (label && detail) out.push(mech('projectile-guidance', label, detail, tech, guidanceMechId));
   }
 
   // 16. 脚本驱动未建模机制

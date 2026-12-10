@@ -414,6 +414,14 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
   const passAcc = rawPassThrough?.sourceTechId !== undefined ? accBoostByTechId.get(rawPassThrough.sourceTechId) : undefined;
   const passThrough = rawPassThrough && passAcc && passAcc.to > passAcc.from ? { ...rawPassThrough, accBoost: passAcc } : (rawPassThrough ?? undefined);
   const ballistics = isBallisticsActiveForUnit(u.id, sel);
+  let projectileSpeedDelta = 0;
+  for (const t of selectedTechs) {
+    const scope = getProjectileGuidanceScope(t.en);
+    if (scope?.speed && t.civs.includes(civ) && scope.units.includes(u.id)) {
+      const d = scope.unitSpeedDeltas?.[String(u.id)];
+      if (typeof d === 'number' && Number.isFinite(d) && d > 0) projectileSpeedDelta += d;
+    }
+  }
   const projectileGuidance =
     selectedTechs.some((t) => {
       const scope = getProjectileGuidanceScope(t.en);
@@ -421,7 +429,12 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
     }) ||
     (civ === 'Spanish' && (u.id === 420 || u.id === 691));
   const friendlyFire = resolveFriendlyFireDamage(u, civ, age, selectedTechs);
-  const baseFighter = fighterFrom(u, S, { ballistics, projectileGuidance, friendlyFireDamage: friendlyFire.effective });
+  const baseFighter = fighterFrom(u, S, {
+    ballistics,
+    projectileGuidance,
+    ...(projectileSpeedDelta > 0 ? { projectileSpeedDelta } : {}),
+    friendlyFireDamage: friendlyFire.effective,
+  });
   return {
     spec: resolvedSpec,
     u,

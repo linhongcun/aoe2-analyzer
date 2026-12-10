@@ -38,7 +38,7 @@ function rawFrameBytes(fr: RawFrame): number {
 
 function estimateFinalReplayBytes(kept: readonly RawFrame[], unitCount: number, totalRows: number, recordSpecial: boolean): number {
   const fCount = kept.length;
-  const fixedPerFrame = 8 + 20 * unitCount + (recordSpecial ? 4 * unitCount + 2 * SIM2D_SIDE_SPECIAL_STRIDE * 4 : 0) + 10 * totalRows;
+  const fixedPerFrame = 8 + 20 * unitCount + (recordSpecial ? SIM2D_UNIT_SPECIAL_STRIDE * unitCount + 2 * SIM2D_SIDE_SPECIAL_STRIDE * 4 : 0) + 10 * totalRows;
   let projEffFloats = 0;
   for (let i = 0; i < fCount; i++) {
     const fr = kept[i]!;
@@ -198,6 +198,8 @@ export class Sim2dRecorder {
     let formSerpentPctB = 0;
     let formShieldWallA = 0;
     let formShieldWallB = 0;
+    let slowedAliveA = 0;
+    let slowedAliveB = 0;
 
     for (let i = 0; i < unitCount; i++) {
       const u = units[i]!;
@@ -228,6 +230,22 @@ export class Sim2dRecorder {
           const auraSourceBit = sp.custom?.auraSourceActive ? 0x40 : 0;
           const formationBuffBit = sp.custom?.formationBuffActive ? 0x80 : 0;
           unitSpecialData[sBase + 3] = (sp.killStacks & 0x0f) | regenBit | hussiteBit | auraSourceBit | formationBuffBit;
+          let bleedBit = 0;
+          let poisonBit = 0;
+          for (let d = 0; d < sp.dotInstances.length; d++) {
+            const inst = sp.dotInstances[d]!;
+            if (inst.expiresAt <= time + 1e-6) continue;
+            if (inst.kind === 'bleed') bleedBit = 0x01;
+            else poisonBit = 0x02;
+          }
+          const slowedBit = sp.slowUntil > time + 1e-6 ? 0x04 : 0;
+          const lowHpBit = sp.lowHpTransformed ? 0x08 : 0;
+          const rcReadyBit = sp.rangedChargeMax > 0 && sp.rangedCharge >= 1 - 1e-6 ? 0x10 : 0;
+          unitSpecialData[sBase + 4] = bleedBit | poisonBit | slowedBit | lowHpBit | rcReadyBit;
+          if (slowedBit) {
+            if (u.side === 'a') slowedAliveA++;
+            else slowedAliveB++;
+          }
           if (u.spawnKind === 'dismount') {
             if (u.side === 'a') dismountAliveA++;
             else dismountAliveB++;
@@ -258,6 +276,7 @@ export class Sim2dRecorder {
         formMonaspa: number,
         formSerpentPct: number,
         formShieldWall: number,
+        slowedAlive: number,
       ) => {
         sideSpecialData[offset] = dismountAlive;
         sideSpecialData[offset + 1] = sideTel.maxArmorStrippedReceived;
@@ -274,10 +293,22 @@ export class Sim2dRecorder {
         sideSpecialData[offset + 12] = formShieldWall;
         sideSpecialData[offset + 13] = sideTel.meleeShieldBlocks;
         sideSpecialData[offset + 14] = sideTel.meleeReflectionDamage;
-        sideSpecialData[offset + 15] = 0;
+        sideSpecialData[offset + 15] = Math.round(sideTel.bleedDamage);
+        sideSpecialData[offset + 16] = Math.round(sideTel.poisonDamage);
+        sideSpecialData[offset + 17] = slowedAlive;
+        sideSpecialData[offset + 18] = sideTel.atkSpeedPeakStacks;
+        sideSpecialData[offset + 19] = sideTel.atkSpeedMinRof;
+        sideSpecialData[offset + 20] = Math.round(sideTel.damagedBonusDamage);
+        sideSpecialData[offset + 21] = Math.round(sideTel.hamaskBonusDamage);
+        sideSpecialData[offset + 22] = sideTel.lowHpTransformUnits;
+        sideSpecialData[offset + 23] = Math.round(sideTel.deathHealHealed);
+        sideSpecialData[offset + 24] = sideTel.rangedChargeShots;
+        sideSpecialData[offset + 25] = 0;
+        sideSpecialData[offset + 26] = 0;
+        sideSpecialData[offset + 27] = 0;
       };
-      writeSide(0, telemetry.a, dismountAliveA, hussiteAliveA, formMonaspaA, formSerpentPctA, formShieldWallA);
-      writeSide(SIM2D_SIDE_SPECIAL_STRIDE, telemetry.b, dismountAliveB, hussiteAliveB, formMonaspaB, formSerpentPctB, formShieldWallB);
+      writeSide(0, telemetry.a, dismountAliveA, hussiteAliveA, formMonaspaA, formSerpentPctA, formShieldWallA, slowedAliveA);
+      writeSide(SIM2D_SIDE_SPECIAL_STRIDE, telemetry.b, dismountAliveB, hussiteAliveB, formMonaspaB, formSerpentPctB, formShieldWallB, slowedAliveB);
     }
 
     const projCount = Math.min(projectiles.length, SIM2D_PHYSICS.MAX_FRAME_PROJECTILES);

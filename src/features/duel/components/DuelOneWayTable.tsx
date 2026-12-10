@@ -65,8 +65,8 @@ export function StaticOneWayTable({
       </table>
       {showNote && (
         <p className="note" data-t="duel-tab-note">
-          上表「击杀用时」与 DPS 为无接近、无最小射程停火的单向静态理论值；本场实际交战用时与胜负见上方结果卡与回放
-          {elevationActive ? '（不含高地坡度倍率；下方升级对比、伤害拆解与时代对比亦为平地基线）。' : '。'}
+          上表「击杀用时」与 DPS 为无接近、无最小射程停火的单向静态理论值（不含命中特效、动态状态与充能爆发等 2D 特色机制
+          {elevationActive ? '，亦不含高地坡度倍率；下方升级对比、伤害拆解与时代对比为平地基线）；本场实际交战用时与胜负见上方结果卡与回放。' : '）；本场实际交战用时与胜负见上方结果卡与回放。'}
         </p>
       )}
       {dpsReason && <p className="note" data-t="dps-reason">{dpsReason}</p>}

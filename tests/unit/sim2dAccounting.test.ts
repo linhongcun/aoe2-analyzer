@@ -48,9 +48,9 @@ describe('sim2d statistics accounting regression', () => {
       }
     }
 
-    // 阵型、远程分火与前摇取消不吞 ROF 生效后，风琴炮多释放 9 轮完整 1+5 齐射，主副弹丸记账仍严格守恒
+    // 火绳枪 573 弹速 +0.5（7.5->8.0）生效后，精锐风琴炮以 76 轮完整 1+5 齐射提前收官，主副弹丸记账仍严格守恒
     const organ = byIdResult.get('organ-briton')!.summary.a.rows[0]!;
-    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([480, 196, 136]);
+    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([456, 190, 124]);
     expect(organ.shotsFired % 6).toBe(0);
     const hussite = byIdResult.get('hussite-briton')!.summary.a.rows[0]!;
     expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1350, 763]);

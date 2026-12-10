@@ -7,8 +7,9 @@
 import { activePassThrough, activeRangedSplash } from '../contactValidate';
 import { isStandardRangedBlastLevel } from '../rangedAoeGeom';
 import type { Fighter } from '../duelFighter';
+import { isOrganicLandTarget } from './specialMechs/targetClassifier';
 import { compareMirrorTie } from './targeting';
-import { SIM2D_EFFECT_KIND, SIM2D_PHYSICS, type Sim2dRuntimeProjectile, type Sim2dRuntimeUnit } from './types';
+import { SIM2D_EFFECT_KIND, SIM2D_PHYSICS, type Sim2dPreAttackPatch, type Sim2dRuntimeProjectile, type Sim2dRuntimeUnit } from './types';
 import {
   computeCachedHitDamage,
   computeRawSingleHitDamage,
@@ -136,6 +137,11 @@ function resolveOverrideFighter(base: Fighter, attackOverride: Readonly<Record<s
   return fighter;
 }
 
+function projectilePatchForTarget(p: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit): Sim2dPreAttackPatch | undefined {
+  if (p.ignoreOrganicArmor && isOrganicLandTarget(target)) return { ignoreArmor: true };
+  return undefined;
+}
+
 function projectileRawDamage(
   p: Sim2dRuntimeProjectile,
   target: Sim2dRuntimeUnit,
@@ -143,11 +149,12 @@ function projectileRawDamage(
   overrideFighterCache?: OverrideFighterCache,
 ): number {
   if (p.flatDamageOverride !== undefined) return p.flatDamageOverride;
+  const patch = projectilePatchForTarget(p, target);
   if (p.attackOverride) {
     const atkFighter = resolveOverrideFighter(p.attackerFighter, p.attackOverride, overrideFighterCache);
-    return computeRawSingleHitDamage(atkFighter, target, undefined) + (p.flatBonusDamage ?? 0);
+    return computeRawSingleHitDamage(atkFighter, target, undefined, patch) + (p.flatBonusDamage ?? 0);
   }
-  return computeRawSingleHitDamage(p.attackerFighter, target, attacker) + (p.flatBonusDamage ?? 0);
+  return computeRawSingleHitDamage(p.attackerFighter, target, attacker, patch) + (p.flatBonusDamage ?? 0);
 }
 
 function resolveProjScaledDamage(
@@ -173,11 +180,12 @@ export function projectileBaseDamage(
 ): number {
   if (eleMult !== 1) return Math.max(1, projectileRawDamage(p, target, attacker, overrideFighterCache) * p.damageMultiplier * eleMult);
   if (p.flatDamageOverride !== undefined) return p.flatDamageOverride;
+  const patch = projectilePatchForTarget(p, target);
   if (p.attackOverride) {
     const atkFighter = resolveOverrideFighter(p.attackerFighter, p.attackOverride, overrideFighterCache);
-    return computeCachedHitDamage(atkFighter, target, undefined, undefined, 1, baseDamageCache) + (p.flatBonusDamage ?? 0);
+    return computeCachedHitDamage(atkFighter, target, undefined, patch, 1, baseDamageCache) + (p.flatBonusDamage ?? 0);
   }
-  return computeCachedHitDamage(p.attackerFighter, target, attacker, undefined, 1, baseDamageCache) + (p.flatBonusDamage ?? 0);
+  return computeCachedHitDamage(p.attackerFighter, target, attacker, patch, 1, baseDamageCache) + (p.flatBonusDamage ?? 0);
 }
 
 /** Phase 3：P1-1 三类弹道分层连续扫掠与落点结算 */
@@ -211,7 +219,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       // issue 2024：脱靶穿透弹丸排除主目标防贴脸自击，并按 DE 188329 统一非主目标倍率（passThroughRatio，护甲后保底 1 伤）结算
       const isStrayShot = !p.isAccurate && !p.fullStrayDamage;
       const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, isStrayShot ? p.primaryTargetId : -1);
-      const ratio = activePassThrough(p.attackerFighter)?.ratio ?? 0.5;
+      const ratio = p.passThroughRatioOverride ?? activePassThrough(p.attackerFighter)?.ratio ?? 0.5;
       for (let h = 0; h < hits.length; h++) {
         const k = hits[h]!.unit;
         if (p.hitUnitIds.has(k.id)) continue;
@@ -244,6 +252,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             isPassThrough: !isFirst,
             isMelee: false,
             ...(p.isSecondary ? { isSecondary: true } : {}),
+            ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
+            ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
             ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
           });
         }
@@ -294,6 +304,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
               isPassThrough: false,
               isMelee: false,
               ...(p.isSecondary ? { isSecondary: true } : {}),
+              ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
+              ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
               ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
             });
           }
@@ -329,6 +341,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
               isPassThrough: false,
               isMelee: false,
               ...(p.isSecondary ? { isSecondary: true } : {}),
+              ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
+              ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
               ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
             });
           }
@@ -365,6 +379,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             isPassThrough: false,
             isMelee: false,
             ...(p.isSecondary ? { isSecondary: true } : {}),
+            ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
+            ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
             ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
           });
         }

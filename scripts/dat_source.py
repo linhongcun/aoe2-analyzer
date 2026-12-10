@@ -103,7 +103,7 @@ def unit(u):
             'ProjectileHitMode': u.projectile.hit_mode if u.projectile else 0,
             'ProjectileVanishMode': u.projectile.vanish_mode if u.projectile else 0,
             'ProjectileSmartMode': u.projectile.smart_mode if u.projectile else 0,
-            'CombatTasks': [{'action': x.action_type, 'attr': x.search_wait_time, 'v1': x.work_value_1, 'v2': x.work_value_2, 'flag': x.combat_level_flag, 'dip': x.target_diplomacy}
+            'CombatTasks': [{'action': x.action_type, 'attr': x.search_wait_time, 'v1': x.work_value_1, 'v2': x.work_value_2, 'range': x.work_range, 'flag': x.combat_level_flag, 'dip': x.target_diplomacy}
                             for x in (u.bird.tasks if u.bird else []) if x.action_type in (157, 158, 160)],
             'AuraTasks': [{'cls': x.class_id, 'unit': x.unit_id, 'attr': x.search_wait_time, 'v1': x.work_value_1, 'v2': x.work_value_2, 'range': x.work_range, 'dip': x.target_diplomacy}
                           for x in (u.bird.tasks if u.bird else []) if x.action_type == 155],
@@ -148,7 +148,7 @@ if bad:
     raise SystemExit('文明单位任务不一致（RoR 以外）：' + '；'.join(bad))
 def combat_tasks_sig(u):
     if u is None: return None
-    return tuple((x.action_type, x.search_wait_time, x.work_value_1, x.work_value_2, x.combat_level_flag, x.target_diplomacy)
+    return tuple((x.action_type, x.search_wait_time, x.work_value_1, x.work_value_2, x.work_range, x.combat_level_flag, x.target_diplomacy)
                  for x in (u.bird.tasks if u.bird else []) if x.action_type in (157, 158, 160))
 def spawn_tasks_sig(u):
     if u is None: return None
@@ -196,6 +196,17 @@ def aura_tasks_sig(u):
     if u is None: return None
     return tuple((x.class_id, x.unit_id, x.search_wait_time, x.work_value_1, x.work_value_2, x.work_range, x.target_diplomacy)
                  for x in (u.bird.tasks if u.bird else []) if x.action_type == 155)
+def charge_proj_sig(u, units_list):
+    if u is None: return None
+    cp = u.creatable.charge_projectile_unit if u.creatable else -1
+    if cp < 0: return None
+    if cp >= len(units_list) or units_list[cp] is None: return ('missing', cp)
+    pu = units_list[cp]
+    pt = pu.type_50
+    return (cp, pu.speed, pt.accuracy_dispersion if pt else None, pt.break_off_combat if pt else 0,
+            pu.projectile.smart_mode if pu.projectile else 0,
+            tuple((a.class_, a.amount) for a in pt.attacks) if pt else (),
+            combat_tasks_sig(pu))
 base_ct = [combat_tasks_sig(u) for u in d.civs[1].units]
 base_st = [spawn_tasks_sig(u) for u in d.civs[1].units]
 base_hm = [proj_hit_mode_sig(u) for u in d.civs[1].units]
@@ -210,7 +221,8 @@ base_spid = [sec_proj_id_sig(u) for u in d.civs[1].units]
 base_spst = [sec_proj_stats_sig(u, d.civs[1].units) for u in d.civs[1].units]
 base_ucls = [unit_class_sig(u) for u in d.civs[1].units]
 base_at = [aura_tasks_sig(u) for u in d.civs[1].units]
-bad_ct, bad_st, bad_hm, bad_vm, bad_sm, bad_ff, bad_rr, bad_ps, bad_cht, bad_os, bad_spid, bad_spst, bad_ucls, bad_at = [], [], [], [], [], [], [], [], [], [], [], [], [], []
+base_chp = [charge_proj_sig(u, d.civs[1].units) for u in d.civs[1].units]
+bad_ct, bad_st, bad_hm, bad_vm, bad_sm, bad_ff, bad_rr, bad_ps, bad_cht, bad_os, bad_spid, bad_spst, bad_ucls, bad_at, bad_chp = [], [], [], [], [], [], [], [], [], [], [], [], [], [], []
 for c in d.civs:
     if c.name == 'Gaia' or c.name in ROR: continue
     n = max(len(base_ct), len(c.units))
@@ -244,7 +256,9 @@ for c in d.civs:
             bad_ucls.append('%s #%s' % (c.name, i))
         if (base_at[i] if i < len(base_at) else None) != aura_tasks_sig(cu) and len(bad_at) < 12:
             bad_at.append('%s #%s' % (c.name, i))
-    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_vm) >= 12 and len(bad_sm) >= 12 and len(bad_ff) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12 and len(bad_os) >= 12 and len(bad_spid) >= 12 and len(bad_spst) >= 12 and len(bad_ucls) >= 12 and len(bad_at) >= 12: break
+        if (base_chp[i] if i < len(base_chp) else None) != charge_proj_sig(cu, c.units) and len(bad_chp) < 12:
+            bad_chp.append('%s #%s' % (c.name, i))
+    if len(bad_ct) >= 12 and len(bad_st) >= 12 and len(bad_hm) >= 12 and len(bad_vm) >= 12 and len(bad_sm) >= 12 and len(bad_ff) >= 12 and len(bad_rr) >= 12 and len(bad_ps) >= 12 and len(bad_cht) >= 12 and len(bad_os) >= 12 and len(bad_spid) >= 12 and len(bad_spst) >= 12 and len(bad_ucls) >= 12 and len(bad_at) >= 12 and len(bad_chp) >= 12: break
 if bad_ct:
     raise SystemExit('文明单位特殊战斗任务（157/158/160）不一致（RoR 以外）：' + '；'.join(bad_ct))
 if bad_st:
@@ -273,6 +287,8 @@ if bad_ucls:
     raise SystemExit('文明单位 Class 不一致（RoR 以外）：' + '；'.join(bad_ucls))
 if bad_at:
     raise SystemExit('文明单位光环任务（155）不一致（RoR 以外）：' + '；'.join(bad_at))
+if bad_chp:
+    raise SystemExit('文明单位充能弹丸属性不一致（RoR 以外）：' + '；'.join(bad_chp))
 out = {
   'Techs': [{'Name': t.name, 'EffectID': t.effect_id, 'Civ': t.civ, 'RequiredTechs': list(t.required_techs), 'RequiredTechCount': t.required_tech_count,
              'ResearchLocation': max([r.location_id for r in t.research_locations] or [-1]),
@@ -323,7 +339,7 @@ def derive_train_count(source_unit, unit_id=None):
 
 def parse(p):
     """解析任意 .dat 文件为精简 JSON（按文件 sha256 缓存）。"""
-    j = CACHE / ('dat.v33.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
+    j = CACHE / ('dat.v34.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
     if not j.exists():
         try:
             subprocess.check_call([str(_venv_python()), '-c', _DUMP, str(p), str(j)])

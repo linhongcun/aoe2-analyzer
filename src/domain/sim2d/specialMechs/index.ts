@@ -14,11 +14,14 @@ import { createArmorStripHook } from './armorStrip';
 import { createChargeAttackHook } from './chargeAttack';
 import { createDismountHook } from './dismount';
 import { createDodgeShieldHook } from './dodgeShield';
+import { createDamagedBonusHook, createDeathHealHook, createLowHpTransformHook } from './dynamicStates';
 import { createFormationAuraHook } from './formationAura';
 import { createHussiteCoverHook } from './hussiteCover';
 import { createKillScalingHook, NON_MILITARY_UIDS } from './killScaling';
 import { createMeleeReflectionHook } from './meleeReflection';
 import { createMeleeShieldHook } from './meleeShield';
+import { createOnHitAttackSpeedHook, createOnHitDotHook, createOnHitSlowHook } from './onHitEffects';
+import { createRangedChargeHook } from './rangedCharge';
 import { createRegenHook } from './regen';
 import { createSecondaryProjectileHook } from './secondaryProjectile';
 import { createUnitAuraHook } from './unitAura';
@@ -30,9 +33,13 @@ type MechFactory = (input: Sim2dInput, telemetry: Sim2dSpecialTelemetry) => Sim2
 const MECH_FACTORIES: Readonly<Record<Sim2dSpecialMechId, MechFactory>> = {
   'unit-aura': createUnitAuraHook,
   'formation-aura': createFormationAuraHook,
+  'low-hp-transform': createLowHpTransformHook,
+  'ranged-charge': createRangedChargeHook,
   'charge-attack': createChargeAttackHook,
+  'damaged-bonus': createDamagedBonusHook,
   dismount: createDismountHook,
   regen: createRegenHook,
+  'death-heal': createDeathHealHook,
   'armor-strip': createArmorStripHook,
   'kill-scaling': createKillScalingHook,
   'secondary-projectile': createSecondaryProjectileHook,
@@ -40,6 +47,10 @@ const MECH_FACTORIES: Readonly<Record<Sim2dSpecialMechId, MechFactory>> = {
   'melee-shield': createMeleeShieldHook,
   'melee-reflection': createMeleeReflectionHook,
   'hussite-cover': createHussiteCoverHook,
+  'on-hit-dot': createOnHitDotHook,
+  'on-hit-slow': createOnHitSlowHook,
+  'on-hit-attack-speed': createOnHitAttackSpeedHook,
+  'projectile-guidance': () => ({ id: 'projectile-guidance' }),
 };
 
 function createEmptyRowTelemetry(): Sim2dRowSpecialTelemetry {
@@ -66,6 +77,26 @@ function createEmptyRowTelemetry(): Sim2dRowSpecialTelemetry {
     meleeShieldBlockedDamage: 0,
     meleeReflectionHits: 0,
     meleeReflectionDamage: 0,
+    bleedTriggers: 0,
+    bleedDamage: 0,
+    poisonTriggers: 0,
+    poisonDamage: 0,
+    slowTriggers: 0,
+    slowUniqueTargets: 0,
+    atkSpeedTriggers: 0,
+    atkSpeedPeakStacks: 0,
+    atkSpeedMinRof: 0,
+    damagedBonusMaxAtk: 0,
+    damagedBonusDamage: 0,
+    hamaskBonusMaxAtk: 0,
+    hamaskBonusDamage: 0,
+    deathHealZones: 0,
+    deathHealHealed: 0,
+    lowHpTransformUnits: 0,
+    lowHpRevertCount: 0,
+    rangedChargeShots: 0,
+    rangedChargeDamage: 0,
+    rangedChargeSlows: 0,
   };
 }
 
@@ -95,6 +126,26 @@ function createEmptySideTelemetry(rowCount: number): Sim2dSideSpecialTelemetry {
     meleeShieldBlockedDamage: 0,
     meleeReflectionHits: 0,
     meleeReflectionDamage: 0,
+    bleedTriggers: 0,
+    bleedDamage: 0,
+    poisonTriggers: 0,
+    poisonDamage: 0,
+    slowTriggers: 0,
+    slowUniqueTargets: 0,
+    atkSpeedTriggers: 0,
+    atkSpeedPeakStacks: 0,
+    atkSpeedMinRof: 0,
+    damagedBonusMaxAtk: 0,
+    damagedBonusDamage: 0,
+    hamaskBonusMaxAtk: 0,
+    hamaskBonusDamage: 0,
+    deathHealZones: 0,
+    deathHealHealed: 0,
+    lowHpTransformUnits: 0,
+    lowHpRevertCount: 0,
+    rangedChargeShots: 0,
+    rangedChargeDamage: 0,
+    rangedChargeSlows: 0,
     rows: Array.from({ length: rowCount }, createEmptyRowTelemetry),
   };
 }

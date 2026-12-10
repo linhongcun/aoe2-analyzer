@@ -383,7 +383,74 @@ class UnitDatPipelineTests(unittest.TestCase):
         fish = self.dat['Tasks']['13']
         self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
         self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
-        self.assertIn('dat.v33.%s.json', inspect.getsource(dat_source.parse))
+        self.assertIn('dat.v34.%s.json', inspect.getsource(dat_source.parse))
+
+        # issue 2046：全目录 255 实体生物/机械攻城零差异、低血/阵亡/命中参数与 6 组陆战充能弹丸校验
+        mech_by_dat = {x['id'] for x in all_entities if x['datClass'] in (13, 51, 54, 55)}
+        mech_by_arm = {x['id'] for x in all_entities if 20 in x['cls'] and 8 not in x['cls'] and 30 not in x['cls']}
+        self.assertEqual(mech_by_dat, mech_by_arm)
+        self.assertEqual(len(mech_by_dat), 19)
+        for bio_siege in (1120, 1122, 1744, 1746, 1923, 1962, 1980):
+            ent = self.by_id.get(bio_siege) or next(u['form'] for u in self.units if u.get('form', {}).get('id') == bio_siege)
+            self.assertEqual(ent['datClass'], 12)
+        ship_by_dat = {x['id'] for x in all_entities if x['datClass'] in (2, 20, 21, 22)}
+        ship_by_arm = {x['id'] for x in all_entities if 16 in x['cls']}
+        self.assertEqual(ship_by_dat, ship_by_arm)
+        self.assertEqual(
+            {u['id']: u['onHitParams'] for u in self.units if 'onHitParams' in u},
+            {
+                1920: {'kind': 'dot', 'dps': 3, 'duration': 3},
+                1922: {'kind': 'dot', 'dps': 3, 'duration': 3},
+                1959: {'kind': 'slow', 'speedMult': 0.85, 'duration': 10},
+                1961: {'kind': 'slow', 'speedMult': 0.85, 'duration': 10},
+                2586: {'kind': 'attack-speed', 'rofDelta': -0.2, 'duration': 5},
+                2587: {'kind': 'attack-speed', 'rofDelta': -0.2, 'duration': 5},
+            },
+        )
+        self.assertEqual(
+            {u['id']: u['damagedTargetParams'] for u in self.units if 'damagedTargetParams' in u},
+            {2566: {'attackStep': 1, 'missingHpStep': 0.15}, 2568: {'attackStep': 1, 'missingHpStep': 0.15}},
+        )
+        self.assertEqual(
+            {u['id']: u['lowHpTransformDetail'] for u in self.units if 'lowHpTransformDetail' in u},
+            {
+                1974: {
+                    'targetUid': 1976,
+                    'threshold': 45,
+                    'meleeAttackDelta': 3,
+                    'pierceArmorDelta': -3,
+                    'meleeArmorDelta': 0,
+                    'speedDelta': 0.1,
+                    'rofDelta': 0,
+                }
+            },
+        )
+        self.assertEqual(
+            {u['id']: u['deathHealDetail'] for u in self.units if 'deathHealDetail' in u},
+            {
+                2562: {'range': 6, 'duration': 3, 'healPerSec': 1.666667, 'nonStacking': True, 'targetUnits': [2562, 2564]},
+                2564: {'range': 6, 'duration': 3, 'healPerSec': 1.666667, 'nonStacking': True, 'targetUnits': [2562, 2564]},
+            },
+        )
+        rc_map = {u['id']: u['rangedChargeProjectile'] for u in self.units if 'rangedChargeProjectile' in u}
+        self.assertEqual(set(rc_map), {1901, 1903, 1952, 1968, 1970, 2569, 2571, 2703, 2704, 2705, 2706})
+        for excluded in (831, 832, 1948, 2711, 2712):
+            self.assertNotIn(excluded, rc_map)
+        self.assertEqual(dict(rc_map[1901]['attacks'])['穿刺'], 3)
+        self.assertEqual(dict(rc_map[1903]['attacks'])['穿刺'], 4)
+        self.assertEqual(dict(rc_map[1968]['attacks'])['穿刺'], 5)
+        self.assertEqual(dict(rc_map[1970]['attacks'])['穿刺'], 6)
+        self.assertEqual(dict(rc_map[1970]['attacks'])['船只'], 4)
+        self.assertEqual(rc_map[1952]['count'], 6)
+        self.assertEqual(rc_map[1952]['secondary']['count'], 5)
+        self.assertEqual(rc_map[2569]['onHitSlow'], {'speedMult': 0.85, 'duration': 10})
+        self.assertTrue(rc_map[2703]['inheritsUnitAttack'])
+        self.assertEqual(rc_map[2703]['grantedByTechId'], 1474)
+        self.assertEqual(rc_map[2703]['smartMode'], 9)
+        for u in self.units:
+            if 'form' in u:
+                for forbidden in ('onHitParams', 'damagedTargetParams', 'lowHpTransformDetail', 'deathHealDetail', 'rangedChargeProjectile'):
+                    self.assertNotIn(forbidden, u['form'])
 
 
 if __name__ == '__main__':

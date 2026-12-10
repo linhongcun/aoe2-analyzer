@@ -23,8 +23,8 @@ export const SIM2D_MAX_SNAPSHOT_FRAMES = 1200;
 export const SIM2D_DEFAULT_BATCH_RUNS = 5;
 export const SIM2D_MAX_BATCH_RUNS = 20;
 export const SIM2D_UNIT_FRAME_STRIDE = 5; // [x, y, facing, hpRatio, stateCode]
-export const SIM2D_UNIT_SPECIAL_STRIDE = 4; // [chargePct, shieldLeft, armorStrip, flags]
-export const SIM2D_SIDE_SPECIAL_STRIDE = 16; // [0..7 既有, 8 auraCoveredNow, 9 auraSourceState, 10 formMonaspa, 11 formSerpentPct, 12 formShieldWall, 13 meleeShieldBlocks, 14 meleeReflectionDamage, 15 reserved]
+export const SIM2D_UNIT_SPECIAL_STRIDE = 5; // [chargePct, shieldLeft, armorStrip, flags, statusFlags]
+export const SIM2D_SIDE_SPECIAL_STRIDE = 28; // [0..7 既有, 8..14 issue 2045, 15..24 issue 2046, 25..27 reserved]
 export const SIM2D_PROJ_STRIDE = 7; // [x, y, vx, vy, sideCode, kindCode, progress]
 export const SIM2D_EFFECT_STRIDE = 6; // [x, y, radius, angle, kindCode, ageRatio]（PassThroughRay 时 radius 存射线长度）
 
@@ -73,18 +73,30 @@ export const SIM2D_EFFECT_KIND = {
   MeleeShieldBlock: 9,
   MeleeReflect: 10,
   AuraLost: 11,
+  LowHpTransform: 12,
+  DeathHealZone: 13,
+  RangedChargeBurst: 14,
 } as const;
 export type Sim2dEffectKindCode = (typeof SIM2D_EFFECT_KIND)[keyof typeof SIM2D_EFFECT_KIND];
 
 export {
   SIM2D_SPECIAL_MECH_ORDER,
+  type Sim2dRangedChargeVariant,
   type Sim2dRowChargeConfig,
+  type Sim2dRowDamagedBonusConfig,
+  type Sim2dRowDeathHealConfig,
   type Sim2dRowDismountConfig,
   type Sim2dRowDodgeShieldConfig,
   type Sim2dRowFormationAuraConfig,
   type Sim2dRowKillScalingConfig,
+  type Sim2dRowLowHpTransformConfig,
   type Sim2dRowMeleeReflectionConfig,
   type Sim2dRowMeleeShieldConfig,
+  type Sim2dRowOnHitAttackSpeedConfig,
+  type Sim2dRowOnHitDotConfig,
+  type Sim2dRowOnHitSlowConfig,
+  type Sim2dRowProjectileGuidanceConfig,
+  type Sim2dRowRangedChargeConfig,
   type Sim2dRowRegenConfig,
   type Sim2dRowSecondaryProjConfig,
   type Sim2dRowSpecialConfig,
@@ -268,7 +280,10 @@ export type Sim2dEventKind =
   | 'first_shield_break'
   | 'first_charge_hit'
   | 'first_melee_shield_break'
-  | 'aura_source_lost';
+  | 'aura_source_lost'
+  | 'first_low_hp_transform'
+  | 'first_death_heal'
+  | 'first_ranged_charge';
 
 export interface Sim2dEvent {
   readonly kind: Sim2dEventKind;
@@ -306,9 +321,9 @@ export interface Sim2dReplay {
   readonly effects: Float32Array;
   /** 离散关键事件 */
   readonly events: readonly Sim2dEvent[];
-  /** issue 2017：可选紧凑单位特色机制通道（长度 = frameCount * unitCount * 4） */
+  /** issue 2017 / issue 2046：可选紧凑单位特色机制通道（长度 = frameCount * unitCount * 5） */
   readonly unitSpecialFrames?: Uint8Array;
-  /** issue 2017 / issue 2045：可选紧凑阵营特色机制实时统计通道（长度 = frameCount * 2 * 16） */
+  /** issue 2017 / issue 2045 / issue 2046：可选紧凑阵营特色机制实时统计通道（长度 = frameCount * 2 * 28） */
   readonly sideSpecialFrames?: Float32Array;
 }
 
@@ -376,6 +391,8 @@ export {
   type Sim2dTerrain,
 } from './battleEnv';
 export type {
+  Sim2dDotDamageRequest,
+  Sim2dDotInstance,
   Sim2dDynamicProjectileRequest,
   Sim2dDynamicSpawnRequest,
   Sim2dEffectEmit,

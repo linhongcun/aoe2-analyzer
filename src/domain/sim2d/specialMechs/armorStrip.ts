@@ -15,12 +15,12 @@ export function createArmorStripHook(input: Sim2dInput, telemetry: Sim2dSpecialT
     onHit(ctx, attacker, target, hit) {
       if (attacker.isDynamicSpawn || !hit.isMelee || hit.isSplash || !target.alive) return;
       if (!rowSpecial(input, attacker)?.armorStrip) return;
-      const maxM = Math.max(0, (target.fighter.armor['近战'] ?? 0) + target.special.formationArmorBonus);
-      const maxP = Math.max(0, (target.fighter.armor['穿刺'] ?? 0) + target.special.formationArmorBonus);
+      const maxM = Math.max(0, (target.fighter.armor['近战'] ?? 0) + target.special.formationArmorBonus + target.special.lowHpMeleeArmorDelta);
+      const maxP = Math.max(0, (target.fighter.armor['穿刺'] ?? 0) + target.special.formationArmorBonus + target.special.lowHpPierceArmorDelta);
       const oldM = target.special.armorStripMelee;
       const oldP = target.special.armorStripPierce;
-      const nextM = Math.min(maxM, oldM + 1);
-      const nextP = Math.min(maxP, oldP + 1);
+      const nextM = Math.max(oldM, Math.min(maxM, oldM + 1));
+      const nextP = Math.max(oldP, Math.min(maxP, oldP + 1));
       if (nextM > oldM || nextP > oldP) {
         target.special.armorStripMelee = nextM;
         target.special.armorStripPierce = nextP;

@@ -78,6 +78,59 @@ export interface UnitAuraTask {
   readonly targetClasses?: readonly number[];
 }
 
+export type UnitOnHitParams =
+  | { readonly kind: 'dot'; readonly dps: number; readonly duration: number }
+  | { readonly kind: 'slow'; readonly speedMult: number; readonly duration: number }
+  | { readonly kind: 'attack-speed'; readonly rofDelta: number; readonly duration: number };
+
+export interface UnitDamagedTargetParams {
+  readonly attackStep: number;
+  readonly missingHpStep: number;
+}
+
+export interface UnitLowHpTransformDetail {
+  readonly targetUid: number;
+  readonly threshold: number;
+  readonly meleeAttackDelta: number;
+  readonly pierceArmorDelta: number;
+  readonly meleeArmorDelta: number;
+  readonly speedDelta: number;
+  readonly rofDelta: number;
+}
+
+export interface UnitDeathHealDetail {
+  readonly range: number;
+  readonly duration: number;
+  readonly healPerSec: number;
+  readonly nonStacking: boolean;
+  readonly targetUnits: readonly number[];
+}
+
+export interface UnitRangedChargeProjectile {
+  readonly projId: number;
+  readonly speed: number;
+  readonly dispersion: number;
+  readonly count: number;
+  readonly attacks: readonly [string, number][];
+  readonly smartMode?: number;
+  readonly inheritsUnitAttack?: boolean;
+  readonly rawIgnoreArmor?: boolean;
+  readonly onHitSlow?: { readonly speedMult: number; readonly duration: number };
+  readonly secondary?: {
+    readonly projId: number;
+    readonly count: number;
+    readonly speed: number;
+    readonly dispersion: number;
+    readonly attacks: readonly [string, number][];
+  };
+  readonly techMods?: readonly {
+    readonly techId: number;
+    readonly attacks: readonly [string, number][];
+    readonly applyToSecondary?: boolean;
+  }[];
+  readonly grantedByTechId?: number;
+}
+
 export interface Unit {
   conversionResistance?: ConversionResistance;
   bengaliConversion?: { minTimeMod: number; maxTimeMod: number; bonusDamageReduction: number };
@@ -169,12 +222,22 @@ export interface Unit {
   projectilePassThroughRatio?: number;
   /** issue 1367：固定 DAT 命中特效细分枚举（action_type 157 参数确定性映射；参数不明时省略并由运行时兜底）。 */
   onHitEffect?: 'dot' | 'slow' | 'attack-speed';
+  /** issue 2046：固定 DAT 命中特效精确参数（由 CombatTasks action 157 自动派生）。 */
+  readonly onHitParams?: UnitOnHitParams;
   /** issue 1367：固定 DAT 对受伤目标递增伤害标记（action_type 160，属性 9）。 */
   damagedTargetBonus?: boolean;
+  /** issue 2046：固定 DAT 对受伤目标递增伤害精确参数（由 CombatTasks action 160 自动派生）。 */
+  readonly damagedTargetParams?: UnitDamagedTargetParams;
   /** issue 1367：固定 DAT 低血量破盾变形态标记（action_type 158，v2 < 0）。 */
   lowHpTransform?: boolean;
+  /** issue 2046：固定 DAT 低血变形态目标与属性差值（由 Task 158 双向对称派生）。 */
+  readonly lowHpTransformDetail?: UnitLowHpTransformDetail;
   /** issue 1403：固定 DAT 阵亡回血光环标记（BloodUnitID 指向 CombatAbility & 32 实体）。 */
   deathHealAura?: boolean;
+  /** issue 2046：固定 DAT 阵亡回血圈范围、时长与速率参数（由 BloodUnitID 血迹单位派生）。 */
+  readonly deathHealDetail?: UnitDeathHealDetail;
+  /** issue 2046：固定 DAT 陆战充能远程弹丸元数据（含精锐升级合成与目录科技增益）。 */
+  readonly rangedChargeProjectile?: UnitRangedChargeProjectile;
   /** issue 1446：固定 DAT 单位固有每分钟生命回复速率（仅正值时导出，如狂战士 40、刘备 15）。 */
   regenRate?: number;
   /** issue 1384：固定 DAT Task 156 每批训练产出数（仅 > 1 时导出，如黑檀木步弓手为 2）。 */

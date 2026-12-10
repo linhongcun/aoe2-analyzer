@@ -128,6 +128,7 @@ export interface DatProjectilePassThroughScope extends DatProjectileScope {
 export interface DatProjectileGuidanceScope extends DatProjectileScope {
   tracking: boolean;
   speed: boolean;
+  unitSpeedDeltas?: Readonly<Record<string, number>>;
 }
 export interface DatFile {
   costDiscounts: Record<string, DatCostDiscount[]>;

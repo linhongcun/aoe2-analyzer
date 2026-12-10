@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dat_source import DAT as DAT_SRC, load as load_dat  # noqa: E402
 from projectile_scope import (  # noqa: E402
     guidance_projectile_scopes,
+    guidance_projectile_speed_deltas,
     guided_projectile_ids,
     pass_through_projectile_scope,
     split_projectile_units,
@@ -1236,12 +1237,29 @@ def main():
         g_units = sorted(set(t_units) | set(s_units))
         g_blds = sorted(set(t_blds) | set(s_blds))
         if g_units or g_blds:
-            projectile_guidance[t['en']] = {
+            entry = {
                 'units': g_units,
                 'buildings': g_blds,
                 'tracking': bool(t_units or t_blds),
                 'speed': bool(s_units or s_blds),
             }
+            if s_units:
+                pid_deltas = guidance_projectile_speed_deltas(raw_cmds, dat_units)
+                unit_speed_deltas = {}
+                for uid in s_units:
+                    deltas = set()
+                    for f in unit_forms[uid]:
+                        for p in dat_units[f]['Projectiles']:
+                            if p >= 0 and p in pid_deltas:
+                                deltas.add(pid_deltas[p])
+                        cp = dat_units[f]['ChargeProjectile']
+                        if cp >= 0 and cp in pid_deltas:
+                            deltas.add(pid_deltas[cp])
+                    if len(deltas) != 1:
+                        raise ValueError(f"Inconsistent or missing speed deltas for tech {tid} ({t['en']}) unit {uid}: {deltas!r}")
+                    unit_speed_deltas[str(uid)] = next(iter(deltas))
+                entry['unitSpeedDeltas'] = unit_speed_deltas
+            projectile_guidance[t['en']] = entry
     out['projectileGuidance'] = projectile_guidance
 
     # ---- #1366 目录单位基础 combatAbility（属性 63 位掩码；全量 248 目录单位，供 effects.ts 零耦合折叠 a:63） ----

@@ -155,12 +155,12 @@ test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例
   await expect(yellowFallback).toContainText('当前降级口径未计入以下特色机制');
   await expect(yellowFallback.locator('[data-t="pk-unmodeled-recoverable-badge"]').first()).toHaveText('2D 可实算 · 降级未计入');
 
-  // 7. 与范围外机制共存：蜀汉白毦兵(1959，盘蛇阵已迁绿卡 + 命中减速留黄卡) vs 保加利亚骑兵(1225，下马)
-  await openHash('/duel?a=1959.Shu.4.f.&b=1225.Bulgarians.4.f.&m=n&na=10&nb=10', { ready: '#duel-res' });
+  // 7. 与范围外机制共存：吴国精锐火焰弓箭手(1970，充能多箭齐射入绿卡 + 固有溅射伤害留黄卡) vs 保加利亚骑兵(1225，下马)
+  await openHash('/duel?a=1970.Wu.4.f.&b=1225.Bulgarians.4.f.&m=n&na=10&nb=10', { ready: '#duel-res' });
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('阵亡下马二阶段');
-  await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('盘蛇阵');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('命中减速');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('盘蛇阵');
+  await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('充能多箭齐射');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('固有溅射伤害');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('充能多箭齐射');
 });
 
 test('多宽度（1280 / 390 / 360）× 浅深双主题零溢出、数字不折行与 Axe WCAG AA 零违规', async ({ page, openHash }) => {

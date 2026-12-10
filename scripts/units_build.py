@@ -132,6 +132,327 @@ def derive_unmodeled_dat_fields(source_unit, dat_units):
     return out
 
 
+def derive_on_hit_and_damaged_params(source_unit):
+    """issue 2046：从固定 DAT CombatTasks 提取命中特效精确参数（onHitParams）与伤员增伤参数（damagedTargetParams）。"""
+    tasks = source_unit['CombatTasks']
+    if not isinstance(tasks, list):
+        raise ValueError(f'Invalid CombatTasks: {tasks!r}')
+    out = {}
+    hit_params = []
+    for task in tasks:
+        action = task['action']
+        attr = task['attr']
+        v1 = task['v1']
+        v2 = task['v2']
+        if action == 157:
+            attr_int = round(attr)
+            if abs(attr - attr_int) < 1e-6 and v2 > 0 and v1 < 0:
+                if attr_int == 109:
+                    hit_params.append({'kind': 'dot', 'dps': _norm_dat_float(-v1 / 60.0), 'duration': _norm_dat_float(v2)})
+                elif attr_int == 5:
+                    hit_params.append({'kind': 'slow', 'speedMult': _norm_dat_float(1.0 + v1), 'duration': _norm_dat_float(v2)})
+                elif attr_int == 10 and abs(task.get('range', 0.0)) < 1e-6:
+                    hit_params.append({'kind': 'attack-speed', 'rofDelta': _norm_dat_float(v1), 'duration': _norm_dat_float(v2)})
+                else:
+                    hit_params.append(None)
+            else:
+                hit_params.append(None)
+        elif action == 160:
+            if abs(attr - 9) < 1e-6 and v1 > 0 and v2 > 0:
+                out['damagedTargetParams'] = {
+                    'attackStep': _norm_dat_float(v1),
+                    'missingHpStep': _norm_dat_float(v2),
+                }
+    if len(hit_params) == 1 and hit_params[0] is not None:
+        out['onHitParams'] = hit_params[0]
+    return out
+
+
+def derive_low_hp_transform_detail(unit_id, source_unit, dat_units):
+    """issue 2046：从固定 DAT Task 158 双向阈值任务派生低血形态差值（fail-closed）。"""
+    tasks = source_unit['CombatTasks']
+    if not isinstance(tasks, list):
+        raise ValueError(f'Invalid CombatTasks for unit {unit_id}: {tasks!r}')
+    down_tasks = [t for t in tasks if t['action'] == 158 and t['v1'] > 0 and t['v2'] < 0]
+    if not down_tasks:
+        return None
+    if len(down_tasks) != 1:
+        raise ValueError(f'Multiple low-hp transform tasks for unit {unit_id}: {down_tasks!r}')
+    task = down_tasks[0]
+    target_id = int(round(task['v1']))
+    threshold = _norm_dat_float(abs(task['v2']))
+    if target_id < 0 or target_id >= len(dat_units) or dat_units[target_id] is None:
+        raise ValueError(f'Missing low-hp transform target {target_id} for unit {unit_id}')
+    target = dat_units[target_id]
+    rev_ok = any(
+        rt['action'] == 158
+        and int(round(rt['v1'])) == unit_id
+        and abs(rt['v2'] - abs(task['v2'])) < 1e-6
+        for rt in target['CombatTasks']
+    )
+    if not rev_ok:
+        raise ValueError(f'Missing symmetric reverse Task 158 on target {target_id} for unit {unit_id}')
+
+    def _cls_amount(pairs, cls_id):
+        for cid, amt in pairs:
+            if cid == cls_id:
+                return amt
+        return 0
+
+    return {
+        'targetUid': target_id,
+        'threshold': threshold,
+        'meleeAttackDelta': _cls_amount(target['Attacks'], 4) - _cls_amount(source_unit['Attacks'], 4),
+        'pierceArmorDelta': _cls_amount(target['Armours'], 3) - _cls_amount(source_unit['Armours'], 3),
+        'meleeArmorDelta': _cls_amount(target['Armours'], 4) - _cls_amount(source_unit['Armours'], 4),
+        'speedDelta': _norm_dat_float(target['Speed'] - source_unit['Speed']),
+        'rofDelta': _norm_dat_float(target['Reload'] - source_unit['Reload']),
+    }
+
+
+def derive_death_heal_detail(source_unit, dat_units):
+    """issue 2046：从固定 DAT BloodUnitID 血迹单位派生阵亡回血圈精确参数（fail-closed）。"""
+    if not derive_death_heal_aura(source_unit, dat_units):
+        return None
+    blood_id = source_unit['BloodUnitID']
+    blood = dat_units[blood_id]
+    hp = blood['HP']
+    regen = blood['RegenRate']
+    if isinstance(hp, bool) or not isinstance(hp, (int, float)) or not math.isfinite(hp) or hp <= 0:
+        raise ValueError(f'Invalid BloodUnit {blood_id} HP: {hp!r}')
+    if isinstance(regen, bool) or not isinstance(regen, (int, float)) or not math.isfinite(regen) or regen >= 0:
+        raise ValueError(f'Invalid BloodUnit {blood_id} RegenRate: {regen!r}')
+    aura_tasks = [
+        t for t in blood['AuraTasks']
+        if abs(t['attr'] - 109) < 1e-6 and t['dip'] == 4 and t['v1'] > 0 and t['range'] > 0
+    ]
+    if not aura_tasks:
+        raise ValueError(f'Missing heal AuraTasks on BloodUnit {blood_id}')
+    sigs = {(_norm_dat_float(t['v1']), _norm_dat_float(t['v2']), _norm_dat_float(t['range'])) for t in aura_tasks}
+    if len(sigs) != 1:
+        raise ValueError(f'Inconsistent heal AuraTasks on BloodUnit {blood_id}: {sigs!r}')
+    v1_norm, v2_norm, rng_norm = next(iter(sigs))
+    target_units = sorted({t['unit'] for t in aura_tasks if type(t['unit']) is int and t['unit'] >= 0})
+    if not target_units:
+        raise ValueError(f'Empty targetUnits on BloodUnit {blood_id}')
+    return {
+        'range': rng_norm,
+        'duration': _norm_dat_float(hp / (-regen / 60.0)),
+        'healPerSec': _norm_dat_float(v1_norm / 60.0),
+        'nonStacking': bool(v2_norm > 0),
+        'targetUnits': target_units,
+    }
+
+
+_SHIP_DAT_CLASSES = frozenset((2, 20, 21, 22))
+
+
+def _decode_c9_attack(d_val, context):
+    if isinstance(d_val, bool) or not isinstance(d_val, (int, float)) or not math.isfinite(d_val) or d_val < 0 or abs(d_val - round(d_val)) >= 1e-6:
+        raise ValueError(f'Invalid C=9 attack D={d_val!r} for {context}')
+    d_int = int(round(d_val))
+    cls_id = d_int // 256
+    delta = d_int % 256
+    if cls_id not in CL:
+        raise ValueError(f'Unknown C=9 attack class {cls_id!r} for {context}')
+    return cls_id, delta
+
+
+def _parse_proj_attacks(proj, pid):
+    order = []
+    by_cls = {}
+    for pair in proj['Attacks']:
+        cls_id, amount = pair
+        if cls_id not in CL:
+            raise ValueError(f'Unknown attack class {cls_id!r} on charge projectile {pid}')
+        if cls_id not in by_cls:
+            order.append(cls_id)
+            by_cls[cls_id] = amount
+        else:
+            prev = by_cls[cls_id]
+            if prev != 0 and amount != 0:
+                raise ValueError(f'Duplicate non-zero attack class {cls_id} on charge projectile {pid}')
+            if prev == 0 and amount != 0:
+                by_cls[cls_id] = amount
+    return order, by_cls
+
+
+def _apply_upgrade_c9(order, by_cls, cmds, pid, context):
+    for c in cmds:
+        if c['Type'] in (0, 4) and c['A'] == pid and c['C'] == 9:
+            cls_id, delta = _decode_c9_attack(c['D'], context)
+            if cls_id not in by_cls:
+                order.append(cls_id)
+                by_cls[cls_id] = delta
+            elif c['Type'] == 4:
+                by_cls[cls_id] += delta
+            else:
+                by_cls[cls_id] = delta
+
+
+def derive_ranged_charge_projectile(unit_id, source_unit, dat_units, dat_effects, dat_techs, unit_upgrades, catalog_tech_ids=None):
+    """issue 2046：从固定 DAT 零硬编码派生陆战充能远程弹丸元数据（含精锐升级合成与目录科技 C=9 增益）。"""
+    if source_unit['Class'] in _SHIP_DAT_CLASSES:
+        return None
+    ct = source_unit['ChargeType']
+    ctgt = source_unit['ChargeTarget']
+    land_mask_ok = ctgt == 0 or (ctgt & 0xbf) != 0
+    chg_pid = -1
+    count = 1
+    sec_pid = -1
+    granted_by_tech_id = None
+
+    if ct in (6, 7) and land_mask_ok:
+        chg_pid = source_unit['ChargeProjectile']
+        if type(chg_pid) is not int or chg_pid < 0 or chg_pid >= len(dat_units) or dat_units[chg_pid] is None:
+            raise ValueError(f'Missing ChargeProjectile {chg_pid!r} for land ranged charge unit {unit_id}')
+        mtp = source_unit.get('MaxTotalProjectiles', 0)
+        count = int(mtp) if type(mtp) in (int, float) and mtp > 1 else 1
+        p1 = (source_unit.get('Projectiles') or [-1, -1])[1]
+        if type(p1) is int and p1 >= 0 and count > 1 and p1 != chg_pid:
+            sec_pid = p1
+    elif catalog_tech_ids and land_mask_ok:
+        for tid in sorted(catalog_tech_ids):
+            if tid < 0 or tid >= len(dat_techs):
+                continue
+            eid = dat_techs[tid]['EffectID']
+            if eid < 0 or eid >= len(dat_effects):
+                continue
+            cmds = dat_effects[eid]['EffectCommands']
+            has_ranged_ct = any(
+                c['Type'] == 0 and c['A'] == unit_id and c['C'] == 62 and int(round(c['D'])) in (6, 7)
+                for c in cmds
+            )
+            c125 = [c for c in cmds if c['Type'] == 0 and c['A'] == unit_id and c['C'] == 125 and c['D'] >= 0]
+            if has_ranged_ct and c125:
+                chg_pid = int(round(c125[-1]['D']))
+                granted_by_tech_id = tid
+                count = 1
+                break
+        if chg_pid < 0:
+            return None
+    else:
+        return None
+
+    if chg_pid >= len(dat_units) or dat_units[chg_pid] is None:
+        raise ValueError(f'Invalid charge projectile {chg_pid} for unit {unit_id}')
+    proj = dat_units[chg_pid]
+    spd = proj['Speed']
+    if isinstance(spd, bool) or not isinstance(spd, (int, float)) or not math.isfinite(spd) or spd <= 0:
+        raise ValueError(f'Invalid Speed {spd!r} on charge projectile {chg_pid} for unit {unit_id}')
+    disp = proj.get('AccuracyDispersion')
+    disp_norm = _norm_dat_float(disp) if type(disp) in (int, float) and math.isfinite(disp) and disp >= 0 else 0
+
+    order, by_cls = _parse_proj_attacks(proj, chg_pid)
+    sec_order, sec_by_cls = ([], {})
+    sec_proj = None
+    if sec_pid >= 0:
+        if sec_pid >= len(dat_units) or dat_units[sec_pid] is None:
+            raise ValueError(f'Invalid secondary charge projectile {sec_pid} for unit {unit_id}')
+        sec_proj = dat_units[sec_pid]
+        sec_order, sec_by_cls = _parse_proj_attacks(sec_proj, sec_pid)
+
+    # 精锐升级弹丸加成合成（如 982 精锐火矛、1074 精锐火焰弓）
+    upgrade_tid = None
+    g = (unit_upgrades or {}).get(str(unit_id))
+    if g and isinstance(g.get('ID'), int):
+        upgrade_tid = g['ID']
+        if 0 <= upgrade_tid < len(dat_techs):
+            up_eid = dat_techs[upgrade_tid]['EffectID']
+            if 0 <= up_eid < len(dat_effects):
+                up_cmds = dat_effects[up_eid]['EffectCommands']
+                _apply_upgrade_c9(order, by_cls, up_cmds, chg_pid, f'unit {unit_id} upgrade {upgrade_tid} proj {chg_pid}')
+                if sec_pid >= 0:
+                    _apply_upgrade_c9(sec_order, sec_by_cls, up_cmds, sec_pid, f'unit {unit_id} upgrade {upgrade_tid} proj {sec_pid}')
+
+    attacks = [[CL[cid], by_cls[cid]] for cid in order]
+    smart_mode = proj.get('ProjectileSmartMode', 0)
+    if type(smart_mode) is not int or smart_mode < 0:
+        raise ValueError(f'Invalid ProjectileSmartMode {smart_mode!r} on charge projectile {chg_pid}')
+
+    out = {
+        'projId': chg_pid,
+        'speed': _norm_dat_float(spd),
+        'dispersion': disp_norm,
+        'count': count,
+        'attacks': attacks,
+    }
+    if smart_mode > 0:
+        out['smartMode'] = smart_mode
+    if not attacks or (smart_mode & 8) != 0:
+        out['inheritsUnitAttack'] = True
+    if (proj['CombatAbility'] & 1) != 0:
+        out['rawIgnoreArmor'] = True
+
+    slow_tasks = [
+        t for t in proj['CombatTasks']
+        if t['action'] == 157 and abs(t['attr'] - 5) < 1e-6 and t['v1'] < 0 and t['v2'] > 0
+    ]
+    if slow_tasks:
+        st = slow_tasks[0]
+        out['onHitSlow'] = {
+            'speedMult': _norm_dat_float(1.0 + st['v1']),
+            'duration': _norm_dat_float(st['v2']),
+        }
+
+    if sec_proj is not None:
+        sec_spd = sec_proj['Speed']
+        sec_disp = sec_proj.get('AccuracyDispersion')
+        out['secondary'] = {
+            'projId': sec_pid,
+            'count': count - 1,
+            'speed': _norm_dat_float(sec_spd),
+            'dispersion': _norm_dat_float(sec_disp) if type(sec_disp) in (int, float) and math.isfinite(sec_disp) and sec_disp >= 0 else 0,
+            'attacks': [[CL[cid], sec_by_cls[cid]] for cid in sec_order],
+        }
+
+    if catalog_tech_ids:
+        tech_mods = []
+        for tid in sorted(catalog_tech_ids):
+            if tid == upgrade_tid or tid < 0 or tid >= len(dat_techs):
+                continue
+            eid = dat_techs[tid]['EffectID']
+            if eid < 0 or eid >= len(dat_effects):
+                continue
+            cmds = dat_effects[eid]['EffectCommands']
+            p_order, p_deltas = [], {}
+            s_order, s_deltas = [], {}
+            for c in cmds:
+                if c['Type'] in (0, 4) and c['C'] == 9:
+                    if c['A'] == chg_pid:
+                        cid, delta = _decode_c9_attack(c['D'], f'tech {tid} proj {chg_pid}')
+                        if cid not in p_deltas:
+                            p_order.append(cid)
+                            p_deltas[cid] = delta
+                        else:
+                            p_deltas[cid] += delta
+                    elif sec_pid >= 0 and c['A'] == sec_pid:
+                        cid, delta = _decode_c9_attack(c['D'], f'tech {tid} sec proj {sec_pid}')
+                        if cid not in s_deltas:
+                            s_order.append(cid)
+                            s_deltas[cid] = delta
+                        else:
+                            s_deltas[cid] += delta
+            if p_order:
+                mod = {
+                    'techId': tid,
+                    'attacks': [[CL[cid], p_deltas[cid]] for cid in p_order],
+                }
+                if s_order:
+                    if s_deltas != p_deltas:
+                        raise ValueError(f'Tech {tid} modifies secondary charge proj {sec_pid} differently from primary {chg_pid}: {s_deltas!r} vs {p_deltas!r}')
+                    mod['applyToSecondary'] = True
+                tech_mods.append(mod)
+            elif s_order:
+                raise ValueError(f'Tech {tid} modifies secondary charge proj {sec_pid} without primary {chg_pid}')
+        if tech_mods:
+            out['techMods'] = tech_mods
+
+    if granted_by_tech_id is not None:
+        out['grantedByTechId'] = granted_by_tech_id
+    return out
+
+
 def derive_death_heal_aura(source_unit, dat_units):
     """#1403：从固定 DAT 派生阵亡回血光环标记（BloodUnitID 指向 CombatAbility & 32 实体，fail-closed）。"""
     blood_id = source_unit['BloodUnitID']
@@ -412,6 +733,7 @@ def main():
     # 取 .dat 中该单位升级科技（unit_upgrades[id].ID）前置链里的最高时代科技：101 封建=2，102 城堡=3，103 帝王=4。
     _AGE_TECH = {101: 2, 102: 3, 103: 4}
     _DT = _DAT['Techs']
+    _CATALOG_TECH_IDS = {int(k) for k in (d['data'].get('Tech') or {}).keys() if str(k).isdigit()}
 
     def techAge(t, seen=()):
         if t in _AGE_TECH:
@@ -504,8 +826,20 @@ def main():
             if charge_target is not None:
                 u['chargeTarget'] = charge_target
             u.update(derive_unmodeled_dat_fields(source_unit, _DU))
+            u.update(derive_on_hit_and_damaged_params(source_unit))
+            low_hp_detail = derive_low_hp_transform_detail(u['id'], source_unit, _DU)
+            if low_hp_detail is not None:
+                u['lowHpTransformDetail'] = low_hp_detail
             if derive_death_heal_aura(source_unit, _DU):
                 u['deathHealAura'] = True
+            death_heal_detail = derive_death_heal_detail(source_unit, _DU)
+            if death_heal_detail is not None:
+                u['deathHealDetail'] = death_heal_detail
+            rc_proj = derive_ranged_charge_projectile(
+                u['id'], source_unit, _DU, _DE, _DT, UU, _CATALOG_TECH_IDS,
+            )
+            if rc_proj is not None:
+                u['rangedChargeProjectile'] = rc_proj
             regen_rate = derive_inherent_regen(source_unit)
             if regen_rate is not None:
                 u['regenRate'] = regen_rate

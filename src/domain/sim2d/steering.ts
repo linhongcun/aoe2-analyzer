@@ -3,6 +3,7 @@
  */
 import { RETREAT_CAP } from '../contactKite';
 import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
+import { findMeleeOpenerTarget, isMeleeOpenerReady, isMeleeOpenerWindowOk } from './combatRangedCharge';
 import {
   computeChaseFireStopDist,
   computeRetreatDirection,
@@ -20,7 +21,7 @@ import {
   selectMeleeTarget,
   selectRangedTarget,
 } from './targeting';
-import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRuntimeUnit, type Sim2dSide } from './types';
+import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRowSpecialConfig, type Sim2dRuntimeUnit, type Sim2dSide } from './types';
 
 export { combatEdgeDistance, compareMirrorTie, edgeDistance, isAboveMinRange };
 
@@ -73,9 +74,11 @@ export function ensureSteeringScratch(s: SteeringScratch, n: number): void {
   s.combatRadii = new Float64Array(cap);
 }
 
-/** issue 2045：含外放移速光环的当 tick 有效移速（格/秒） */
+/** issue 2045 / issue 2046：含外放移速光环、吴剑士低血增速与白毦/掷石绳命中减速的当 tick 有效移速（格/秒） */
 export function effectiveUnitSpeed(u: Sim2dRuntimeUnit): number {
-  return u.speed * u.special.auraSpeedMult;
+  const base = u.speed + u.special.lowHpSpeedDelta;
+  if (!(base > 0)) return 0;
+  return Math.max(0.05, base * u.special.auraSpeedMult * u.special.slowSpeedMult);
 }
 
 function computeFlankDirection(
@@ -146,6 +149,10 @@ export interface Phase1Context {
   hasMeleeB: boolean;
   maxCombatR: number;
   chokeHalfWidth?: number;
+  rowSpecials?: {
+    readonly a: readonly (Sim2dRowSpecialConfig | undefined)[];
+    readonly b: readonly (Sim2dRowSpecialConfig | undefined)[];
+  };
   time: number;
   dt: number;
   estimateRangedDamage: (u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit) => number;
@@ -209,14 +216,20 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       continue;
     }
 
-    // 活跃前摇期间原地完成挥击/拉弓（目标仍合法时绝不打断）
+    // 活跃前摇期间原地完成挥击/拉弓（目标仍合法时绝不打断；issue 2046 放行近战先手远程充能前摇窗口）
     if (u.windupEndAt !== null) {
       const wt = u.windupTargetId >= 0 && u.windupTargetId < units.length ? units[u.windupTargetId] : undefined;
       if (wt && wt.alive) {
-        const wd = u.fighter.ranged ? edgeDistance(u, wt) : combatEdgeDistance(u, wt);
-        const reachOk = u.fighter.ranged
-          ? isAboveMinRange(u.minRange, wd) && wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
-          : wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY;
+        let reachOk: boolean;
+        if (u.windupIsRangedCharge) {
+          const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+          reachOk = Boolean(rcCfg && u.special.rangedCharge >= 1 - 1e-6 && isMeleeOpenerWindowOk(u, wt, rcCfg, SIM2D_PHYSICS.WINDUP_LENIENCY));
+        } else {
+          const wd = u.fighter.ranged ? edgeDistance(u, wt) : combatEdgeDistance(u, wt);
+          reachOk = u.fighter.ranged
+            ? isAboveMinRange(u.minRange, wd) && wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
+            : wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY;
+        }
         if (reachOk) {
           u.targetId = wt.id;
           u.vx = 0;
@@ -232,10 +245,24 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       u.windupStartAt = null;
       u.windupEndAt = null;
       u.windupTargetId = -1;
+      u.windupIsRangedCharge = false;
       u.nextAttackStartAt = Number.NEGATIVE_INFINITY;
     }
 
     if (!u.fighter.ranged) {
+      const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+      if (isMeleeOpenerReady(u, rcCfg)) {
+        const openerTarget = findMeleeOpenerTarget(u, u.side === 'a' ? aliveB : aliveA, rcCfg!);
+        if (openerTarget) {
+          u.targetId = openerTarget.id;
+          u.vx = 0;
+          u.vy = 0;
+          u.stuckTime = 0;
+          u.facing = Math.atan2(openerTarget.y - u.y, openerTarget.x - u.x);
+          u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
+          continue;
+        }
+      }
       const target =
         u.side === 'a'
           ? selectMeleeTarget(u, aliveB, units, scratch.meleeSlots, maxCombatB)

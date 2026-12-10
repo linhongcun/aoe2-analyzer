@@ -5,7 +5,7 @@
  */
 import { civByEn } from '../../../data';
 import { collectDuelUnmodeled, partitionDuelSpecialMechanisms, type DuelUnmodeledInput, type UnmodeledMechanism } from '../../../domain/duelUnmodeled';
-import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry } from '../../../domain/sim2d/types';
+import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
@@ -53,6 +53,7 @@ export function DuelUnmodeledNotes({
   engineKind,
   activeSim2dMechs,
   specialTelemetry,
+  simSummary,
   fallbackLimit = SIM2D_MAX_PER_SIDE,
   fallbackReason,
 }: {
@@ -64,6 +65,7 @@ export function DuelUnmodeledNotes({
   engineKind?: DuelEngineKind;
   activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>;
   specialTelemetry?: Sim2dSpecialTelemetry;
+  simSummary?: Sim2dSummary;
   fallbackLimit?: number;
   fallbackReason?: Sim2dFallbackNotice['reason'];
 }) {
@@ -83,7 +85,7 @@ export function DuelUnmodeledNotes({
   });
 
   const assumeHitKeys = new Set(entries.filter((e) => e.assumeHit).map((e) => `${e.side}:${e.unit.id}`));
-  const coveredKeys = new Set(allItems.map((item) => `${item.side}:${item.unit.id}`));
+  const coveredKeys = new Set(items.map((item) => `${item.side}:${item.unit.id}`));
   const standaloneAssumeHit: DuelUnmodeledNoteEntry[] = [];
   const seenStandalone = new Set<string>();
   for (const entry of entries) {
@@ -100,7 +102,7 @@ export function DuelUnmodeledNotes({
 
   const modeledViews = modeled.map((item) => {
     const rowTel = resolveRowSpecialTelemetry(specialTelemetry?.[item.side], item.rowIndex);
-    const views = item.mechanisms.map((m) => buildModeledMechanismView(item, m, entries, rowTel));
+    const views = item.mechanisms.map((m) => buildModeledMechanismView(item, m, entries, rowTel, { simSummary, group, mixed }));
     return { item, views };
   });
   const hasAnyInactive = modeledViews.some(({ views }) => views.some((v) => !v.active));
@@ -126,7 +128,7 @@ export function DuelUnmodeledNotes({
         {modeledViews.map(({ item, views }) => {
           const civZh = civByEn(item.civ)?.zh ?? item.civ;
           return (
-            <div key={`${item.side}-${item.unit.id}`} className="pk-unm-item ds-surface">
+            <div key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`} className="pk-unm-item ds-surface">
               <div className="pk-unm-row ds-row-wrap">
                 <span className={`ds-pill pk-unm-side is-${item.side}`}>{item.badge}</span>
                 <span className="pk-unm-unit ds-inline-sm">
@@ -176,7 +178,7 @@ export function DuelUnmodeledNotes({
   const assumeHitCallout = standaloneAssumeHit.length > 0 && (
     <aside className="pk-callout is-info ds-subcard" data-t="pk-assume-hit" role="region" aria-label="按每击命中估算说明">
       {standaloneAssumeHit.map((entry) => (
-        <p key={`${entry.side}-${entry.unit.id}`} className="pk-callout-title ds-title-sm">
+        <p key={`${entry.side}-${entry.rowIndex ?? 's'}-${entry.unit.id}`} className="pk-callout-title ds-title-sm">
           <strong>{mixed ? `${entry.badge} · ${entry.unit.zh} · 按每击命中估算` : `${entry.badge} 方${entry.unit.zh} · 按每击命中估算`}</strong>
         </p>
       ))}
@@ -233,7 +235,7 @@ export function DuelUnmodeledNotes({
             const hasAssumeHit = assumeHitKeys.has(`${item.side}:${item.unit.id}`);
             return (
               <div
-                key={`${item.side}-${item.unit.id}`}
+                key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`}
                 className="pk-unm-item ds-surface"
                 data-t="pk-unmodeled-item"
                 data-side={item.side}

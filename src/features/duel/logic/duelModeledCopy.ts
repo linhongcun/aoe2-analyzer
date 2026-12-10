@@ -2,8 +2,9 @@
  * issue 2045：2D 实算特色机制绿卡纯文案与生效/未触发/混编按行分计映射（零 React/DOM，严守体验设计第一部分逐字稿）。
  */
 import type { DuelUnmodeledEntry, DuelUnmodeledInput, UnmodeledMechanism } from '../../../domain/duelUnmodeled';
-import type { Sim2dRowSpecialTelemetry, Sim2dSideSpecialTelemetry } from '../../../domain/sim2d/types';
+import type { Sim2dRowSpecialTelemetry, Sim2dSideSpecialTelemetry, Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
+import { buildStatusChargeMechanismView, statusChargeBasePillLabel } from './duelModeledStatusCopy';
 
 export type ModeledTelemetrySource = Sim2dRowSpecialTelemetry | Sim2dSideSpecialTelemetry;
 
@@ -60,6 +61,8 @@ export function modeledBasePillLabel(m: UnmodeledMechanism, unit: Unit): string 
   if (id === 'secondary-projectile') return `独立副弹丸${suffix}`;
   if (id === 'dodge-shield') return '充能躲箭盾';
   if (id === 'hussite-cover') return '后排远程减伤 50%';
+  const statusLabel = statusChargeBasePillLabel(m);
+  if (statusLabel) return statusLabel;
   return m.pill;
 }
 
@@ -213,6 +216,7 @@ export function buildModeledMechanismView(
   m: UnmodeledMechanism,
   allEntries: readonly DuelUnmodeledInput[],
   tel?: ModeledTelemetrySource,
+  opts?: { simSummary?: Sim2dSummary; group?: boolean; mixed?: boolean },
 ): ModeledMechanismView {
   const baseLabel = modeledBasePillLabel(m, item.unit);
   const id = m.sim2dMechId;
@@ -236,6 +240,18 @@ export function buildModeledMechanismView(
       : '受非投射物近战攻击时反弹 25% 护甲结算后伤害（无视护甲）；本场对手无非投射物近战攻击（远程与近战投射物不触发），本行触发 0 次（反伤 0 点）。';
     return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail };
   }
+
+  const statusView = buildStatusChargeMechanismView({
+    item,
+    m,
+    baseLabel,
+    allEntries,
+    tel,
+    simSummary: opts?.simSummary,
+    group: opts?.group,
+    mixed: opts?.mixed,
+  });
+  if (statusView) return statusView;
 
   return {
     mech: m,

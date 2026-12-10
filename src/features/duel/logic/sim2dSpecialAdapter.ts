@@ -24,6 +24,7 @@ import type { Tech, Unit } from '../../../domain/types';
 import { projectSubformUnit } from '../../../domain/unitForm';
 import { selectedTechsOf, type Resolved } from './duelSide';
 import { buildSim2dRowInput } from './sim2dAdapter';
+import { deriveStatusAndChargeConfigs } from './sim2dSpecialStatusAdapter';
 
 const EPS = 1e-9;
 
@@ -326,6 +327,10 @@ function deriveRowSpecial(
     mechIds.push('melee-reflection');
   }
 
+  // ⑩ issue 2046：命中状态特效、伤员/低血/阵亡、陆战充能远程与火绳枪弹速闭环
+  const statusAndCharge = deriveStatusAndChargeConfigs(resolved, selectedTechs);
+  for (const id of statusAndCharge.mechIds) mechIds.push(id);
+
   if (!mechIds.length) return { mechIds };
   return {
     special: {
@@ -341,6 +346,14 @@ function deriveRowSpecial(
       ...(meleeShield ? { meleeShield } : {}),
       ...(meleeReflection ? { meleeReflection } : {}),
       ...(hussiteCover ? { hussiteCover } : {}),
+      ...(statusAndCharge.onHitDot ? { onHitDot: statusAndCharge.onHitDot } : {}),
+      ...(statusAndCharge.onHitSlow ? { onHitSlow: statusAndCharge.onHitSlow } : {}),
+      ...(statusAndCharge.onHitAttackSpeed ? { onHitAttackSpeed: statusAndCharge.onHitAttackSpeed } : {}),
+      ...(statusAndCharge.damagedBonus ? { damagedBonus: statusAndCharge.damagedBonus } : {}),
+      ...(statusAndCharge.lowHpTransform ? { lowHpTransform: statusAndCharge.lowHpTransform } : {}),
+      ...(statusAndCharge.deathHeal ? { deathHeal: statusAndCharge.deathHeal } : {}),
+      ...(statusAndCharge.rangedCharge ? { rangedCharge: statusAndCharge.rangedCharge } : {}),
+      ...(statusAndCharge.projectileGuidance ? { projectileGuidance: statusAndCharge.projectileGuidance } : {}),
     },
     mechIds,
   };

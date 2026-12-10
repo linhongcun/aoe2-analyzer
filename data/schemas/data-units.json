@@ -338,9 +338,161 @@
       "projectilePassThrough": { "type": "boolean" },
       "projectilePassThroughRatio": { "type": "number", "exclusiveMinimum": 0 },
       "onHitEffect": { "type": "string", "enum": ["dot", "slow", "attack-speed"] },
+      "onHitParams": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "dot" },
+              "dps": { "type": "number", "exclusiveMinimum": 0 },
+              "duration": { "type": "number", "exclusiveMinimum": 0 }
+            },
+            "required": ["kind", "dps", "duration"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "slow" },
+              "speedMult": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+              "duration": { "type": "number", "exclusiveMinimum": 0 }
+            },
+            "required": ["kind", "speedMult", "duration"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "attack-speed" },
+              "rofDelta": { "type": "number", "exclusiveMaximum": 0 },
+              "duration": { "type": "number", "exclusiveMinimum": 0 }
+            },
+            "required": ["kind", "rofDelta", "duration"],
+            "additionalProperties": false
+          }
+        ]
+      },
       "damagedTargetBonus": { "type": "boolean" },
+      "damagedTargetParams": {
+        "type": "object",
+        "properties": {
+          "attackStep": { "type": "number", "exclusiveMinimum": 0 },
+          "missingHpStep": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 }
+        },
+        "required": ["attackStep", "missingHpStep"],
+        "additionalProperties": false
+      },
       "lowHpTransform": { "type": "boolean" },
+      "lowHpTransformDetail": {
+        "type": "object",
+        "properties": {
+          "targetUid": { "type": "integer", "minimum": 0 },
+          "threshold": { "type": "number", "exclusiveMinimum": 0 },
+          "meleeAttackDelta": { "type": "number" },
+          "pierceArmorDelta": { "type": "number" },
+          "meleeArmorDelta": { "type": "number" },
+          "speedDelta": { "type": "number" },
+          "rofDelta": { "type": "number" }
+        },
+        "required": ["targetUid", "threshold", "meleeAttackDelta", "pierceArmorDelta", "meleeArmorDelta", "speedDelta", "rofDelta"],
+        "additionalProperties": false
+      },
       "deathHealAura": { "type": "boolean" },
+      "deathHealDetail": {
+        "type": "object",
+        "properties": {
+          "range": { "type": "number", "exclusiveMinimum": 0 },
+          "duration": { "type": "number", "exclusiveMinimum": 0 },
+          "healPerSec": { "type": "number", "exclusiveMinimum": 0 },
+          "nonStacking": { "type": "boolean" },
+          "targetUnits": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "required": ["range", "duration", "healPerSec", "nonStacking", "targetUnits"],
+        "additionalProperties": false
+      },
+      "rangedChargeProjectile": {
+        "type": "object",
+        "properties": {
+          "projId": { "type": "integer", "minimum": 0 },
+          "speed": { "type": "number", "exclusiveMinimum": 0 },
+          "dispersion": { "type": "number", "minimum": 0 },
+          "count": { "type": "integer", "minimum": 1 },
+          "attacks": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "smartMode": { "type": "integer", "minimum": 0 },
+          "inheritsUnitAttack": { "type": "boolean" },
+          "rawIgnoreArmor": { "type": "boolean" },
+          "onHitSlow": {
+            "type": "object",
+            "properties": {
+              "speedMult": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+              "duration": { "type": "number", "exclusiveMinimum": 0 }
+            },
+            "required": ["speedMult", "duration"],
+            "additionalProperties": false
+          },
+          "secondary": {
+            "type": "object",
+            "properties": {
+              "projId": { "type": "integer", "minimum": 0 },
+              "count": { "type": "integer", "minimum": 1 },
+              "speed": { "type": "number", "exclusiveMinimum": 0 },
+              "dispersion": { "type": "number", "minimum": 0 },
+              "attacks": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            },
+            "required": ["projId", "count", "speed", "dispersion", "attacks"],
+            "additionalProperties": false
+          },
+          "techMods": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "techId": { "type": "integer", "minimum": 0 },
+                "attacks": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "applyToSecondary": { "type": "boolean" }
+              },
+              "required": ["techId", "attacks"],
+              "additionalProperties": false
+            }
+          },
+          "grantedByTechId": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["projId", "speed", "dispersion", "count", "attacks"],
+        "additionalProperties": false
+      },
       "regenRate": { "type": "number", "exclusiveMinimum": 0 },
       "atks": {
         "type": "array",

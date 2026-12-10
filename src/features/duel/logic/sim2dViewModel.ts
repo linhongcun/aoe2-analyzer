@@ -17,6 +17,7 @@ import type { IconName } from '../../../shared/ui/Icon';
 import type { DuelBattleEnvView } from './duelEnvView';
 import { deriveSim2dOpeningSummary, type Sim2dOpeningSummary } from './sim2dAdapter';
 import { alignEventFrame, buildReplayMarkersAndBanners, buildRetreatCapLines, buildSideSpecialPills, scanBlindZoneFrames } from './sim2dViewModelHelpers';
+import { collectStatusLegendMechs } from './sim2dViewModelStatus';
 
 export { alignEventFrame };
 export type Sim2dReplayKind = 'one' | 'group' | 'mixed';
@@ -32,6 +33,9 @@ export type Sim2dMarkerKind =
   | 'first-melee-shield-break'
   | 'first-charge-hit'
   | 'aura-source-lost'
+  | 'first-low-hp-transform'
+  | 'first-death-heal'
+  | 'first-ranged-charge'
   | 'min-range-enter'
   | 'row-cleared'
   | 'kite-start'
@@ -301,6 +305,7 @@ export function buildSim2dReplayViewModel(params: {
     if (sp.meleeReflection && ((spTel?.a.meleeReflectionHits ?? 0) > 0 || (spTel?.b.meleeReflectionHits ?? 0) > 0)) mechSet.add('melee-reflection');
     if (sp.hussiteCover) mechSet.add('hussite-cover');
   }
+  collectStatusLegendMechs(spTel, mechSet);
   const activeLegendMechs = SIM2D_SPECIAL_MECH_ORDER.filter((id) => mechSet.has(id));
   const hasHussiteCoverA = aRows.some((r) => Boolean(r.special?.hussiteCover));
   const hasHussiteCoverB = bRows.some((r) => Boolean(r.special?.hussiteCover));

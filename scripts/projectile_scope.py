@@ -142,21 +142,8 @@ def pass_through_projectile_scope(commands):
     return set(matched.keys()), next(iter(ratios))
 
 
-def guidance_projectile_scopes(commands, dat_units):
-    """从原始 EffectCommands 提取投射物追踪（C=19 bit 0）与弹速提升（Type==60 投射物 C=5 净正增量）弹丸 ID 集合（#1509）。
-
-    显式契约（严格 fail-closed）：
-    - commands 必须是原始 .dat EffectCommands 字典列表（遇非字典抛 TypeError）；
-    - 每条命令先校验 Type 与 C 为严格 int（否则抛 ValueError），仅处理属性修改命令 Type in (0, 4, 5, 10, 14, 15)；
-    - C=19（ProjectileSmartMode）：仅接受 Type in (0, 4)、严格 int 且 A >= 0（拒收按类 A < 0）及有限整数值 D；
-      按命令顺序跟踪位掩码（Type=0 置位、Type=4 累加），仅保留 val > 0 且 (val & 1) == 1 的弹丸 ID
-      （精确排除仅置 bit 1 +2 的直线穿透科技 902/1379，并防御负值补码误匹配）；
-    - C=5（Speed）：先校验 A 为严格 int；A < 0 时校验 B 为严格 int，若 B == 11（投射物类）则无条件 fail-closed 抛 ValueError，
-      其余常规单位类别跳过；A >= 0 时校验目标在 dat_units 有效且非 None（否则抛 ValueError），读取 dat_units[A]['Type']
-      （缺键抛 KeyError），非 Type == 60 常规单位跳过；对具体投射物（Type == 60）仅接受 Type in (0, 4, 5) 与有限非 bool D，
-      校验基速 dat_units[A]['Speed'] 后按命令顺序跟踪相对基速的净正向增量（> 1e-6）。
-    返回 (tracking_pids, speed_pids)。
-    """
+def _parse_guidance_commands(commands, dat_units):
+    """内部 fail-closed 解析器：返回 (tracking_pids, speed_deltas_by_pid)。"""
     smart_mode = {}
     proj_speed = {}
     for c in commands:
@@ -218,8 +205,27 @@ def guidance_projectile_scopes(commands, dat_units):
             else:
                 proj_speed[a] = cur * float(d)
     tracking_pids = {pid for pid, val in smart_mode.items() if val > 0 and (val & 1) == 1}
-    speed_pids = {pid for pid, spd in proj_speed.items() if spd > float(dat_units[pid]['Speed']) + 1e-6}
-    return tracking_pids, speed_pids
+    speed_deltas = {}
+    for pid, spd in proj_speed.items():
+        delta = spd - float(dat_units[pid]['Speed'])
+        if delta > 1e-6:
+            speed_deltas[pid] = normalize_positive_ratio(delta, context=f'projectile {pid} C=5 speed delta')
+    return tracking_pids, speed_deltas
+
+
+def guidance_projectile_scopes(commands, dat_units):
+    """从原始 EffectCommands 提取投射物追踪（C=19 bit 0）与弹速提升（Type==60 投射物 C=5 净正增量）弹丸 ID 集合（#1509）。
+
+    保持原 2 元组返回签名 (tracking_pids, speed_pids) 以兼容全部既有调用方。
+    """
+    tracking_pids, speed_deltas = _parse_guidance_commands(commands, dat_units)
+    return tracking_pids, set(speed_deltas.keys())
+
+
+def guidance_projectile_speed_deltas(commands, dat_units):
+    """issue 2046：从原始 EffectCommands 提取 Type==60 投射物 C=5 净正弹速增量映射 {proj_id: norm_delta}（fail-closed）。"""
+    _, speed_deltas = _parse_guidance_commands(commands, dat_units)
+    return speed_deltas
 
 
 def split_projectile_units(dat_units, forms_by_uid, catalog_units, guided_pids):

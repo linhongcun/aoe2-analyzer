@@ -349,9 +349,9 @@ describe('issue 2045 sim2d 编队与英雄光环、铁浮屠近战格挡盾与�
     const breakFrame = alignEventFrame(okCoust.replay!.times, breakEv!.t);
     expect(okCoust.replay!.times[breakFrame]).toBeCloseTo(breakEv!.t, 6);
     expect(okCoust.replay!.sideSpecialFrames![breakFrame * 2 * SIM2D_SIDE_SPECIAL_STRIDE + 13]).toBeGreaterThanOrEqual(1);
-    // unitSpecialFrames 保持 4 字节步幅，t=0 满盾 byte1 === 1
+    // unitSpecialFrames 保留 byte 0..3 原布局（issue 2046 扩展 byte 4 状态位至 5 字节），t=0 满盾 byte1 === 1
     expect(okCoust.replay!.unitSpecialFrames![1]).toBe(1);
-    expect(SIM2D_UNIT_SPECIAL_STRIDE).toBe(4);
+    expect(SIM2D_UNIT_SPECIAL_STRIDE).toBe(5);
 
     // 2. P2-1：对乌鲁米剑士（chargeBlast 近战溅射）与斯拉夫步兵践踏均能触发近战格挡
     const vsUrumi = expectOk(

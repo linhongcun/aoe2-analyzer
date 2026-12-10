@@ -27,6 +27,8 @@ export interface FighterFromOptions {
   ballistics?: boolean;
   /** issue 2015：是否启用特殊投射物导引（如葡萄牙火绳枪 Arquebus / 西班牙炮舰，默认 false） */
   projectileGuidance?: boolean;
+  /** issue 2046：投射物飞行速度增量（如葡萄牙火绳枪 +0.5 / +0.2 格/秒，默认 0） */
+  projectileSpeedDelta?: number;
   /** issue 2022：经 .dat 属性 119 折叠后的受击友军误伤倍率（缺省回退 u.friendlyFireDamage） */
   friendlyFireDamage?: number;
 }
@@ -174,7 +176,10 @@ export function fighterFrom(u: Unit, S: StatSet, opts?: FighterFromOptions): Fig
   };
   if (u.outlineRadiusX !== undefined) contact.outlineRadiusX = u.outlineRadiusX;
   if (u.outlineRadiusY !== undefined) contact.outlineRadiusY = u.outlineRadiusY;
-  if (u.projectileSpeed !== undefined) contact.projectileSpeed = u.projectileSpeed;
+  if (u.projectileSpeed !== undefined) {
+    const delta = opts?.projectileSpeedDelta ?? 0;
+    contact.projectileSpeed = delta !== 0 ? Number((u.projectileSpeed + delta).toFixed(6)) : u.projectileSpeed;
+  }
   if (u.accuracyDispersion !== undefined) contact.accuracyDispersion = u.accuracyDispersion;
   if (u.blastAttackLevel !== undefined) contact.blastAttackLevel = u.blastAttackLevel;
   const resolvedFfd = opts?.friendlyFireDamage ?? u.friendlyFireDamage;
