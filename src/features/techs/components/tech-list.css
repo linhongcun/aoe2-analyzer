@@ -99,7 +99,6 @@
     grid-template-columns: 1fr;
     gap: var(--space-2);
   }
-  #techs #tgrid[data-view='grid'] { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
   #techs .tech-chips button { padding: 0 8px; }
@@ -309,6 +308,7 @@
 #techs .tech-empty { padding: var(--space-8) var(--space-4); text-align: center; }
 #techs .tech-empty p { margin: 0 0 var(--space-3); font-size: 16px; }
 @media (max-width: 720px) {
+  #techs #tgrid[data-view='grid'] { grid-template-columns: 1fr; }
   #techs .tech-head { display: none; }
   #techs .tech-row {
     grid-template-columns: minmax(0, 1fr);

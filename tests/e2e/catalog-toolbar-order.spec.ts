@@ -187,3 +187,34 @@ test('640px 三页面板内 Escape 收起回焦，科技 AgePicker 分层响应'
   await expect(filterPanel).toBeHidden();
   await expect(toggle).toBeFocused();
 });
+
+test('390px 四目录网格视图列宽正常不挤压', async ({ page, openHash }) => {
+  const viewport = { width: 390, height: 844 };
+
+  for (const item of [
+    { name: '科技', hash: '/techs', root: '#techs', ready: '#tgrid .tech-row', grid: '#tgrid', card: '#tgrid .tech-card', singleCol: true, minWidth: 300 },
+    { name: '单位', hash: '/units', root: '#units', ready: '#ugrid .unit-row', grid: '#ugrid', card: '#ugrid .unit-card', singleCol: true, minWidth: 300 },
+    { name: '文明', hash: '/civs', root: '#list', ready: '#grid .card', grid: '#grid', card: '#grid .card', singleCol: true, minWidth: 300 },
+    { name: '建筑', hash: '/buildings', root: '#buildings', ready: '#bgrid .b-card', grid: '#bgrid', card: '#bgrid .b-card', singleCol: false, minWidth: 150 },
+  ] as const) {
+    await openHash(item.hash, { ready: item.ready, viewport });
+    const gridBtn = page.locator(`${item.root} .cat-view-toggle`).getByRole('button', { name: '网格', exact: true });
+    if ((await gridBtn.getAttribute('aria-pressed')) !== 'true') {
+      await gridBtn.click();
+    }
+    await expect(gridBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(item.grid)).toHaveAttribute('data-view', 'grid');
+    const cards = page.locator(item.card);
+    await expect(cards.first()).toBeVisible();
+    const first = await requiredBox(cards.nth(0));
+    const second = await requiredBox(cards.nth(1));
+    expect(first.width, `${item.name} 390px 网格首卡宽度不被挤压`).toBeGreaterThanOrEqual(item.minWidth);
+    if (item.singleCol) {
+      expect(second.top, `${item.name} 390px 网格应单列纵向堆叠`).toBeGreaterThanOrEqual(first.bottom - 0.5);
+    } else {
+      const third = await requiredBox(cards.nth(2));
+      expect(third.top, `${item.name} 390px 网格应双列排布不挤成三列`).toBeGreaterThanOrEqual(first.bottom - 0.5);
+    }
+    await expectNoHorizontalOverflow(page, `${item.name} 390px 网格视图无横向滚动`);
+  }
+});
