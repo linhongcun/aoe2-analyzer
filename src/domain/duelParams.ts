@@ -111,3 +111,28 @@ export function canonDuelFriendlyFire(base: URLSearchParams, friendlyFireOnAllie
   setOrDelete(canon, 'ff', !friendlyFireOnAllies && (eligible ?? true) ? '0' : null);
   return canon;
 }
+
+export type DuelElevation = 'flat' | 'a' | 'b';
+export type DuelTerrainFormation = 'open' | 'staggered' | 'chokepoint';
+export interface DuelEnvState {
+  readonly elevation: DuelElevation;
+  readonly terrainFormation: DuelTerrainFormation;
+}
+
+/** issue 2047：解码战场环境（el=a|b，tf=s|c），缺失/重复/非法/显式默认均静默回落平地开阔。 */
+export function decodeDuelEnv(q: ParamReader): DuelEnvState {
+  const rawEl = q.getAll && q.getAll('el').length > 1 ? null : q.get('el');
+  const elevation: DuelElevation = rawEl === 'a' || rawEl === 'b' ? rawEl : 'flat';
+  const rawTf = q.getAll && q.getAll('tf').length > 1 ? null : q.get('tf');
+  const terrainFormation: DuelTerrainFormation = rawTf === 's' ? 'staggered' : rawTf === 'c' ? 'chokepoint' : 'open';
+  return { elevation, terrainFormation };
+}
+
+/** issue 2047：规范化战场环境 URL 参数；默认态省略，1v1（allowTerrainFormation=false）静默剥离 tf。 */
+export function canonDuelEnv(base: URLSearchParams, env: DuelEnvState, allowTerrainFormation = true): URLSearchParams {
+  const canon = new URLSearchParams(base);
+  setOrDelete(canon, 'el', env.elevation === 'a' || env.elevation === 'b' ? env.elevation : null);
+  const tfCode = allowTerrainFormation ? (env.terrainFormation === 'staggered' ? 's' : env.terrainFormation === 'chokepoint' ? 'c' : null) : null;
+  setOrDelete(canon, 'tf', tfCode);
+  return canon;
+}

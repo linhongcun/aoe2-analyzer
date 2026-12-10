@@ -1,7 +1,7 @@
 import { civByEn } from '../../../data';
 import { contactFight, contactFighterError, type ArmyRow, type ContactSummary } from '../../../domain/contactFight';
 import { isKiteEligible, type KiteSummary } from '../../../domain/contactKite';
-import { DUEL_NUMERIC_BOUNDS, type DuelKite } from '../../../domain/duelParams';
+import { DUEL_NUMERIC_BOUNDS, type DuelEnvState, type DuelKite } from '../../../domain/duelParams';
 import { unitRelicBonus } from '../../../domain/effects';
 import type { Mode, SideSpec } from '../../../domain/duelState';
 import { encodeMixedDuel, mixedDataVersion, type MixedSideInput } from '../../../domain/mixedDuelParams';
@@ -40,6 +40,7 @@ export function buildEnterMixedParams(
   kite: DuelKite,
   seed?: number,
   friendlyFireOff?: boolean,
+  env?: DuelEnvState,
 ): URLSearchParams {
   const side = (s: Resolved, qty: string, kOn: boolean): MixedSideInput => ({
     civ: s.civ,
@@ -51,6 +52,9 @@ export function buildEnterMixedParams(
   });
   const eq = mode === 'r' || mode === 'w' || mode === 't';
   const keepFfOff = Boolean(friendlyFireOff && mode !== '1' && singleDuelHasModeledSplash(a, b));
+  const elevation = env && (env.elevation === 'a' || env.elevation === 'b') ? env.elevation : undefined;
+  const terrainFormation =
+    env && mode !== '1' && (env.terrainFormation === 'staggered' || env.terrainFormation === 'chokepoint') ? env.terrainFormation : undefined;
   return encodeMixedDuel({
     rule: MIXED_RULE,
     data: mixedDataVersion(DATA_SOURCES),
@@ -58,6 +62,8 @@ export function buildEnterMixedParams(
     b: side(b, eq ? budgetMixedQty(counts.cntB) : clampMixedQty(counts.nb), kite.b),
     ...(seed !== undefined ? { seed } : {}),
     ...(keepFfOff ? { friendlyFire: false as const } : {}),
+    ...(elevation ? { elevation } : {}),
+    ...(terrainFormation ? { terrainFormation } : {}),
   });
 }
 

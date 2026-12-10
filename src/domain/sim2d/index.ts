@@ -3,6 +3,7 @@
  * 绝不静态导入 ./worker，Worker 入口仅由 workerClient.ts 按需以 module Worker 方式拉起。
  */
 export {
+  SIM2D_BATTLE_ENV_PHYSICS,
   SIM2D_DEFAULT_BATCH_RUNS,
   SIM2D_DEFAULT_SEED,
   SIM2D_EFFECT_KIND,
@@ -36,10 +37,14 @@ export {
   type Sim2dDynamicSpawnRequest,
   type Sim2dEffectEmit,
   type Sim2dEffectKindCode,
+  type Sim2dElevation,
+  type Sim2dElevationModifiers,
+  type Sim2dElevationModifiersBySide,
   type Sim2dEvent,
   type Sim2dEventKind,
   type Sim2dFallback,
   type Sim2dFallbackReason,
+  type Sim2dFormation,
   type Sim2dHitInfo,
   type Sim2dHook,
   type Sim2dHookContext,
@@ -70,6 +75,7 @@ export {
   type Sim2dSpecialTelemetry,
   type Sim2dStatus,
   type Sim2dSummary,
+  type Sim2dTerrain,
   type Sim2dUnitMeta,
   type Sim2dUnitStateCode,
   type Sim2dWorkerLike,

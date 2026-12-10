@@ -8,13 +8,15 @@ import { civByEn } from '../../../data';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, oneVOneFight } from '../../../domain/duel';
 import { formatDuelBudgetErrorText, type DuelBudgetPart } from '../../../domain/duelBudget';
+import type { DuelElevation, DuelEnvState, DuelTerrainFormation } from '../../../domain/duelParams';
 import { fmtSide, type Mode } from '../../../domain/duelState';
-import type { Sim2dInput, Sim2dRowInput, Sim2dSpecialMechId } from '../../../domain/sim2d/types';
+import { SIM2D_MAX_PER_SIDE, type Sim2dInput, type Sim2dRowInput, type Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import type { SimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
 import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
+import { buildDuelBattleEnvView, buildSim2dEnvOptions, type DuelBattleEnvView } from '../logic/duelEnvView';
 import type { DuelNumericError } from '../logic/duelNumericDraft';
-import { isUnavail, type Resolved, type SideState } from '../logic/duelSide';
+import { isUnavail, selectedTechsOf, type Resolved, type SideState } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne, summarizeSim2dGroup, summarizeSim2dOneVOne } from '../logic/duelSummary';
 import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, singleDuelHasModeledSplash } from '../logic/friendlyFireView';
 import {
@@ -26,6 +28,7 @@ import {
 } from '../logic/sim2dAdapter';
 import { buildSim2dSpecialBundle } from '../logic/sim2dSpecialAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
+import { BattleEnvBar } from './BattleEnvBar';
 import { DuelInputInvalidCard } from './DuelNumericFeedback';
 import { Group, OneVOne } from './DuelResults';
 import { DuelStickyResult } from './DuelStickyResult';
@@ -42,6 +45,7 @@ interface SingleSimMeta {
   readonly seed: number;
   readonly isCustomSeed: boolean;
   readonly friendlyFireOnAllies: boolean;
+  readonly envView: DuelBattleEnvView;
   readonly aRows: readonly Sim2dRowInput[];
   readonly bRows: readonly Sim2dRowInput[];
   readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
@@ -60,6 +64,9 @@ export function DuelStage({
   isCustomSeed,
   friendlyFireOnAllies = true,
   onChangeFriendlyFire,
+  env = { elevation: 'flat', terrainFormation: 'open' },
+  onChangeElevation,
+  onChangeTerrainFormation,
   onChangeSeed,
   onResetSeed,
   budgetErrorParts,
@@ -78,6 +85,9 @@ export function DuelStage({
   isCustomSeed: boolean;
   friendlyFireOnAllies?: boolean;
   onChangeFriendlyFire?: (enabled: boolean) => void;
+  env?: DuelEnvState;
+  onChangeElevation?: (next: DuelElevation) => void;
+  onChangeTerrainFormation?: (next: DuelTerrainFormation) => void;
   onChangeSeed: (nextSeed: number) => void;
   onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null;
@@ -97,9 +107,19 @@ export function DuelStage({
   const hasModeledSplash = bothAvail && singleDuelHasModeledSplash(A, B);
   const effectiveFf = mode === '1' || !hasModeledSplash ? true : friendlyFireOnAllies;
   const showFfToggle = mode !== '1' && canSim && hasModeledSplash && Boolean(onChangeFriendlyFire);
+  const envView = useMemo(
+    () =>
+      buildDuelBattleEnvView({
+        env,
+        isOneVOne: mode === '1',
+        sideA: !isUnavail(A) ? { civ: A.civ, age: A.age, techs: selectedTechsOf(A) } : null,
+        sideB: !isUnavail(B) ? { civ: B.civ, age: B.age, techs: selectedTechsOf(B) } : null,
+      }),
+    [env, mode, A, B],
+  );
 
   const batchBaseSig = bothAvail
-    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, kA, kB, A.relics, B.relics, Number(effectiveFf)].join('|')
+    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, kA, kB, A.relics, B.relics, Number(effectiveFf), envView.elevation, envView.effectiveTf].join('|')
     : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
@@ -118,6 +138,7 @@ export function DuelStage({
         seed,
         isCustomSeed,
         friendlyFireOnAllies: effectiveFf,
+        envView,
         aRows: bundle.a,
         bRows: bundle.b,
         activeMechs: bundle.activeMechs,
@@ -131,10 +152,11 @@ export function DuelStage({
           friendlyFireOnAllies: effectiveFf,
           ...(kite ? { kite } : {}),
           ...(bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
+          ...buildSim2dEnvOptions(envView),
         },
       },
     };
-  }, [canSim, ctx, mode, A, B, na, nb, bud, kite, seed, isCustomSeed, effectiveFf]);
+  }, [canSim, ctx, mode, A, B, na, nb, bud, kite, seed, isCustomSeed, effectiveFf, envView]);
 
   const runState = useSim2dRun<SingleSimMeta>({
     enabled: Boolean(simSetup),
@@ -161,6 +183,7 @@ export function DuelStage({
       bRows: meta.bRows,
       aCivZh: civByEn(meta.A.civ)?.zh ?? meta.A.civ,
       bCivZh: civByEn(meta.B.civ)?.zh ?? meta.B.civ,
+      envView: meta.envView,
     });
     const kiteSummary = buildSim2dKiteSummary(raw.summary, meta.aRows, meta.bRows, replay);
     const stickySummary =
@@ -221,11 +244,27 @@ export function DuelStage({
   const resolvedBundle = fallbackBundle ?? sim2dBundle;
   const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
   const handleRetrySeed = () => onChangeSeed(nextRandomSeed(seed));
+  const envFallbackKind =
+    runState.eligibilityFallback?.reason === 'over-unit-cap'
+      ? 'over-unit-cap'
+      : runState.eligibilityFallback || runState.workerError
+        ? 'static-fallback'
+        : null;
 
   return (
     <>
       <DuelStickyResult summary={stickySummary} targetEl={resEl} headingRef={resHeadingRef} />
       {children}
+      {bothAvail && onChangeElevation && onChangeTerrainFormation && (
+        <BattleEnvBar
+          envView={envView}
+          isOneVOne={mode === '1'}
+          fallbackKind={canSim ? envFallbackKind : null}
+          capLimit={runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE}
+          onChangeElevation={onChangeElevation}
+          onChangeTerrainFormation={onChangeTerrainFormation}
+        />
+      )}
       {showFfToggle && !isUnavail(A) && !isUnavail(B) && (
         <FriendlyFireToggle
           enabled={effectiveFf}
@@ -260,6 +299,7 @@ export function DuelStage({
           A={resolvedBundle.meta.A}
           B={resolvedBundle.meta.B}
           outcome={resolvedBundle.outcome}
+          envView={resolvedBundle.meta.envView}
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
           onResetSeed={onResetSeed}
@@ -276,6 +316,7 @@ export function DuelStage({
           bud={resolvedBundle.meta.bud}
           budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : 'r'}
           outcome={resolvedBundle.outcome}
+          envView={resolvedBundle.meta.envView}
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
           onRestoreFriendlyFire={onChangeFriendlyFire ? () => onChangeFriendlyFire(true) : undefined}
           showPendingOverlay={runState.showPendingOverlay}

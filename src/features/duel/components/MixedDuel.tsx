@@ -11,7 +11,7 @@ import { DUEL_DEFAULT_SEED } from '../../../domain/duelParams';
 import type { Mode } from '../../../domain/duelState';
 import {
   decodeMixedDuel, emptyMixedDuel, emptyMixedDuelDecode, encodeMixedDuel, isPureMixedDuelEntry,
-  mixedDataVersion, mixedRawFriendlyFireDirty, mixedRawRelicsDirty, mixedRawSeedDirty, mixedRawTeamDirty, type MixedDuelInput,
+  mixedDataVersion, mixedRawEnvDirty, mixedRawFriendlyFireDirty, mixedRawRelicsDirty, mixedRawSeedDirty, mixedRawTeamDirty, type MixedDuelInput,
 } from '../../../domain/mixedDuelParams';
 import { mixedFight, MIXED_RULE, MIXED_RULE_LABEL, type MixedFightResult } from '../../../domain/mixedFight';
 import { SIM2D_MAX_PER_SIDE, type Sim2dInput, type Sim2dRowInput, type Sim2dSpecialMechId } from '../../../domain/sim2d/types';
@@ -24,6 +24,9 @@ import { ListHead } from '../../../shared/ui/layout';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
+import {
+  buildMixedBattleEnvView, buildSim2dEnvOptions, patchMixedEnvInput, resolveMixedEnvFallbackKind, type DuelBattleEnvView,
+} from '../logic/duelEnvView';
 import { buildDefaultMixedDuelParams, mixedSideCanKite } from '../logic/duelKiteView';
 import { MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeMixed, summarizeSim2dMixed } from '../logic/duelSummary';
 import { swapMixedDuelInput } from '../logic/duelSwap';
@@ -36,6 +39,7 @@ import {
 } from '../logic/sim2dAdapter';
 import { buildSim2dSpecialBundle } from '../logic/sim2dSpecialAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
+import { BattleEnvBar } from './BattleEnvBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelStickyResult } from './DuelStickyResult';
 import { FriendlyFireToggle } from './FriendlyFireToggle';
@@ -57,6 +61,7 @@ interface MixedSimMeta {
   readonly seed: number;
   readonly isCustomSeed: boolean;
   readonly friendlyFireOnAllies: boolean;
+  readonly envView: DuelBattleEnvView;
   readonly aRows: readonly Sim2dRowInput[];
   readonly bRows: readonly Sim2dRowInput[];
   readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
@@ -81,6 +86,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const rawTeamDirty = useMemo(() => !pureEntry && mixedRawTeamDirty(params), [params, pureEntry]);
   const rawSeedDirty = useMemo(() => !pureEntry && mixedRawSeedDirty(params), [params, pureEntry]);
   const rawFfDirty = useMemo(() => !pureEntry && mixedRawFriendlyFireDirty(params), [params, pureEntry]);
+  const rawEnvDirty = useMemo(() => !pureEntry && mixedRawEnvDirty(params), [params, pureEntry]);
   const sanitized = useMemo(
     () => (pureEntry || protocolErrors.length ? { input: decodedInput, positions: [] as string[] } : sanitizeMixedDuelUnits(decodedInput)),
     [decodedInput, protocolErrors.length, pureEntry],
@@ -111,6 +117,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const canCompute = ready && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !!view?.a?.army && !!view.b?.army;
   const mixedHasModeledSplash = Boolean(view?.a && view.b && mixedDuelHasModeledSplash(view.a, view.b));
   const effectiveFf = mixedHasModeledSplash ? input.friendlyFire !== false : true;
+  const envView = useMemo(() => buildMixedBattleEnvView(input, view), [input, view]);
 
   useEffect(() => {
     if (pureEntry || protocolErrors.length || legacy || dataMismatch) return;
@@ -119,12 +126,12 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     const nextB = core ? stripIneligibleMixedRelics(core, input.b) : input.b;
     const stripFf = input.friendlyFire === false && canCompute && !mixedHasModeledSplash;
     const nextFf = stripFf ? undefined : input.friendlyFire;
-    if (!sanitized.positions.length && !rawRelicsDirty && !rawSeedDirty && !rawFfDirty && !stripFf && nextA.relics === input.a.relics && nextB.relics === input.b.relics && !rawTeamDirty) return;
+    if (!sanitized.positions.length && !rawRelicsDirty && !rawSeedDirty && !rawFfDirty && !rawEnvDirty && !stripFf && nextA.relics === input.a.relics && nextB.relics === input.b.relics && !rawTeamDirty) return;
     setParams(encodeMixedDuel({ ...input, a: nextA, b: nextB, ...(nextFf === false ? { friendlyFire: false as const } : { friendlyFire: undefined }) }), {
       replace: true,
       ...(replacedPositions.length ? { state: { duelMixedUnitReplaced: replacedPositions } } : {}),
     });
-  }, [sanitized, input, rawRelicsDirty, rawTeamDirty, rawSeedDirty, rawFfDirty, canCompute, mixedHasModeledSplash, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, replacedPositions, pureEntry]);
+  }, [sanitized, input, rawRelicsDirty, rawTeamDirty, rawSeedDirty, rawFfDirty, rawEnvDirty, canCompute, mixedHasModeledSplash, core, loadError, protocolErrors.length, legacy, dataMismatch, setParams, replacedPositions, pureEntry]);
 
   const training = useMemo(() => {
     if (!core || !trees || !view?.a || !view.b) return null;
@@ -199,28 +206,16 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       view.b.rows.map((r, i) => ({ resolved: r.resolved!, count: +input.b.rows[i]!.qty })),
     );
     return {
-      meta: { input, aView: view.a, bView: view.b, kite, seed, isCustomSeed, friendlyFireOnAllies: effectiveFf, aRows: bundle.a, bRows: bundle.b, activeMechs: bundle.activeMechs },
+      meta: { input, aView: view.a, bView: view.b, kite, seed, isCustomSeed, friendlyFireOnAllies: effectiveFf, envView, aRows: bundle.a, bRows: bundle.b, activeMechs: bundle.activeMechs },
       input: {
         a: bundle.a,
         b: bundle.b,
-        options: {
-          seed,
-          recordReplay: true,
-          friendlyFireOnAllies: effectiveFf,
-          ...(kite ? { kite } : {}),
-          ...(bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
-        },
+        options: { seed, recordReplay: true, friendlyFireOnAllies: effectiveFf, ...(kite ? { kite } : {}), ...(bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}), ...buildSim2dEnvOptions(envView) },
       },
     };
-  }, [shouldRun, ctx, view, input, kite, seed, isCustomSeed, effectiveFf]);
+  }, [shouldRun, ctx, view, input, kite, seed, isCustomSeed, effectiveFf, envView]);
 
-  const runState = useSim2dRun<MixedSimMeta>({
-    enabled: Boolean(simSetup),
-    configSig: raw,
-    modeKey: 'mix',
-    meta: simSetup?.meta ?? null,
-    simInput: simSetup?.input ?? null,
-  });
+  const runState = useSim2dRun<MixedSimMeta>({ enabled: Boolean(simSetup), configSig: raw, modeKey: 'mix', meta: simSetup?.meta ?? null, simInput: simSetup?.input ?? null });
 
   const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
   const activeSnap = runState.fresh ?? runState.carryover;
@@ -231,7 +226,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     if (!res.replay) return null;
     const vm = buildSim2dReplayViewModel({
       kind: 'mixed', summary: res.summary, replay: res.replay, aRows: meta.aRows, bRows: meta.bRows,
-      aCivZh: civByEn(meta.input.a.civ)?.zh ?? meta.input.a.civ, bCivZh: civByEn(meta.input.b.civ)?.zh ?? meta.input.b.civ,
+      aCivZh: civByEn(meta.input.a.civ)?.zh ?? meta.input.a.civ, bCivZh: civByEn(meta.input.b.civ)?.zh ?? meta.input.b.civ, envView: meta.envView,
     });
     const kiteSummary = buildSim2dKiteSummary(res.summary, meta.aRows, meta.bRows, res.replay);
     return {
@@ -298,14 +293,14 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     setComputeSig(nextRaw);
     setParams(nextParams, { replace: true });
   };
-  const updateFriendlyFire = (nextOn: boolean) => {
-    const nextInput: MixedDuelInput = nextOn ? { ...input, friendlyFire: undefined } : { ...input, friendlyFire: false };
+  const applyInstantToggle = (nextInput: MixedDuelInput) => {
     if (!shouldRun) return update(nextInput, { preserveSeed: true });
     const nextParams = encodeMixedDuel(nextInput), nextRaw = nextParams.toString();
     if (nextRaw === raw) return;
     setHasRun(true); setPendingSeedRaw(nextRaw); setComputeSig(nextRaw);
     setParams(nextParams, { replace: true });
   };
+  const updateFriendlyFire = (nextOn: boolean) => applyInstantToggle(nextOn ? { ...input, friendlyFire: undefined } : { ...input, friendlyFire: false });
   const focusField = (id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -402,7 +397,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
 
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">
-      <ListHead level={1} kicker="COMBAT DUEL" title="混编对战" desc="按行序配置两支军队（每侧最多 3 行），运行 2D 逐单位战场仿真与战损回放。" />
+      <ListHead level={1} kicker="COMBAT DUEL" title="混编对战" desc="按行序配置两支军队（每侧最多 3 行），运行 2D 逐单位战场仿真与战损回放；支持高地坡度、散阵与窄口环境。" />
       {replacedPositions.length > 0 && <p className="note" role="status" data-t="duel-unit-replaced">{formatMixedUnitReplacedNote(replacedPositions)}</p>}
       <DuelModeBar active="mix" onSelect={(nextMode, trigger, viaKeyboard) => { if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard); }} />
       <MixedRules />
@@ -428,6 +423,15 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
             {renderSide('b')}
           </div>
         </fieldset>
+      )}
+      {core && view?.a && view.b && !protocolErrors.length && !legacy && !dataMismatch && (
+        <BattleEnvBar
+          envView={envView}
+          fallbackKind={resolveMixedEnvFallbackKind(canCompute, runState.eligibilityFallback, runState.workerError, view.a.total ?? 0, view.b.total ?? 0)}
+          capLimit={runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE}
+          onChangeElevation={(nextEl) => applyInstantToggle(patchMixedEnvInput(input, { elevation: nextEl }))}
+          onChangeTerrainFormation={(nextTf) => applyInstantToggle(patchMixedEnvInput(input, { terrainFormation: nextTf }))}
+        />
       )}
       {canCompute && mixedHasModeledSplash && view?.a && view.b && (
         <FriendlyFireToggle
@@ -463,6 +467,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
           input={resolvedBundle.meta.input}
           a={resolvedBundle.meta.aView}
           b={resolvedBundle.meta.bView}
+          envView={resolvedBundle.meta.envView}
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
           onRestoreFriendlyFire={() => updateFriendlyFire(true)}
           showPendingOverlay={runState.showPendingOverlay}

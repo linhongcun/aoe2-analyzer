@@ -2,6 +2,7 @@
  * issue 2016：2D 战场 Canvas 纯渲染器主入口（热路径零对象分配、双主题纯令牌、预留 4px 血条间距）。
  */
 import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE } from '../../../domain/sim2d/types';
+import { drawEnvTerrainLayer, drawEnvTopBadges } from './sim2dCanvasEnv';
 import {
   drawCanvasHud,
   drawEffectsAndProjectiles,
@@ -91,15 +92,21 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
   }
   ctx.stroke();
 
-  ctx.save();
-  ctx.strokeStyle = palette.border;
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath();
-  ctx.moveTo(midScreenX, 0);
-  ctx.lineTo(midScreenX, height);
-  ctx.stroke();
-  ctx.restore();
+  if (vm.envView && !vm.envView.isDefault) {
+    drawEnvTerrainLayer(ctx, cam, midScreenX, palette, vm.envView);
+  }
+  if (!vm.envView?.highSide) {
+    ctx.save();
+    ctx.strokeStyle = palette.border;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(midScreenX, 0);
+    ctx.lineTo(midScreenX, height);
+    ctx.stroke();
+    ctx.restore();
+  }
 
+  const retreatLabelY = vm.envView?.highSide ? 38 : 16;
   for (const line of retreatCapLines) {
     const lx = toX(line.x);
     if (lx < -4 || lx > width + 4) continue;
@@ -114,7 +121,7 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     ctx.setLineDash([]);
     ctx.font = `600 11px ${palette.fontSans}`;
     ctx.fillStyle = line.hit ? palette.hpWarn : palette.muted;
-    ctx.fillText(`${line.side.toUpperCase()} 40格`, Math.min(width - 48, Math.max(6, lx + 4)), 16);
+    ctx.fillText(`${line.side.toUpperCase()} 40格`, Math.min(width - 48, Math.max(6, lx + 4)), retreatLabelY);
     ctx.restore();
   }
 
@@ -271,8 +278,9 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     }
   }
 
-  // 4. 特效与弹道层 + 5. HUD 层
+  // 4. 特效与弹道层 + 5. 顶角环境标注与 HUD 层
   drawEffectsAndProjectiles(ctx, replay, f, cam, palette);
-  drawCanvasHud(ctx, cam, palette);
+  drawEnvTopBadges(ctx, cam, palette, vm.envView);
+  drawCanvasHud(ctx, cam, palette, vm.envView?.hudWatermark);
   ctx.restore();
 }

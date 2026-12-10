@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
+import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import type { Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleReplayControls } from './BattleReplayControls';
@@ -14,9 +15,17 @@ import { BattleStageCanvas } from './BattleStageCanvas';
 import '../battle-replay.css';
 
 const REPLAY_NOTE_2D =
-  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含建筑、治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 const REPLAY_NOTE_2D_FF_OFF =
-  '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照，不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+  '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；不含建筑、治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+
+function buildReplayFooterNote(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean): string {
+  if (!envView || envView.isDefault) {
+    return !friendlyFireOnAllies && hasModeledSplash ? REPLAY_NOTE_2D_FF_OFF : REPLAY_NOTE_2D;
+  }
+  const ffPart = !friendlyFireOnAllies && hasModeledSplash ? '；已手动关闭远程溅射友军误伤' : '';
+  return `2D 逐单位仿真（当前环境：${envView.envAndMultPhrase}${ffPart}；不含建筑、治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。`;
+}
 
 export type BattleReplayProps =
   | {
@@ -36,6 +45,7 @@ export type BattleReplayProps =
     }
   | {
       readonly fallback: Sim2dFallbackNotice;
+      readonly envView?: DuelBattleEnvView;
       readonly vm?: never;
       readonly activeSig?: never;
       readonly unitById?: never;
@@ -54,6 +64,7 @@ export function BattleReplay(props: BattleReplayProps) {
   if (props.fallback) {
     const fb = props.fallback;
     const isOverCap = fb.kind === 'over-unit-cap';
+    const fbEnv = props.envView;
     return (
       <section className="battle-replay br-fallback ds-card" aria-label="2D 战场回放" data-t="battle-replay">
         <div className="br-head ds-row-wrap-between">
@@ -76,15 +87,25 @@ export function BattleReplay(props: BattleReplayProps) {
                 <span className="num nw">{fb.limit} 个单位</span>）。
               </p>
               <p>
-                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地、窄口与复杂微操）即时算出；将单侧人数调至{' '}
-                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放、真实远程溅射友伤与特色战斗机制实算。
+                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地坡度、散阵/窄口与复杂微操）即时算出；将单侧人数调至{' '}
+                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放、真实远程溅射友伤与战场环境实算。
               </p>
+              {fbEnv && !fbEnv.isDefault && (
+                <p data-t="replay-fallback-env">
+                  当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。
+                </p>
+              )}
             </>
           ) : (
             <>
               <strong>当前对阵暂不适用 2D 逐单位战场仿真</strong>
               <p>{fb.detailText}</p>
               <p>下方保留既有伤害拆解与对照结果；更换为具正常碰撞与重复普攻的战斗单位即可启用 2D 逐单位仿真与回放。</p>
+              {fbEnv && !fbEnv.isDefault && (
+                <p data-t="replay-fallback-env">
+                  当前已选战场环境（{fbEnv.shortLabel}）在静态对照回落口径下暂不计入（分享链接已保留所选参数）。
+                </p>
+              )}
             </>
           )}
         </div>
@@ -227,12 +248,13 @@ function BattleReplay2DStage({
         kind={vm.kind}
         seed={seed}
         isCustomSeed={isCustomSeed}
+        envView={vm.envView}
         onRetrySeed={onRetrySeed}
         onResetSeed={onResetSeed}
         batch={batch}
       />
 
-      <p className="br-note ds-muted-xs">{!friendlyFireOnAllies && hasModeledSplash ? REPLAY_NOTE_2D_FF_OFF : REPLAY_NOTE_2D}</p>
+      <p className="br-note ds-muted-xs">{buildReplayFooterNote(vm.envView, friendlyFireOnAllies, hasModeledSplash)}</p>
     </section>
   );
 }

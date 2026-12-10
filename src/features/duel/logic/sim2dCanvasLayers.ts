@@ -293,7 +293,7 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
   }
 }
 
-export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, palette: Sim2dPalette) {
+export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, palette: Sim2dPalette, envWatermark = '开阔平地 2D') {
   const { width, height, gridStep, scale } = cam;
   const barPx = Math.max(24, Math.min(110, gridStep * scale));
   const hudY = height - 14;
@@ -321,7 +321,7 @@ export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, p
   ctx.font = `600 11px ${palette.fontNum}`;
   ctx.fillText(`${gridStep} 格`, 19 + barPx, hudY - 3);
 
-  const rightText = '开阔平地 2D';
+  const rightText = envWatermark;
   ctx.font = `500 11px ${palette.fontSans}`;
   const midW = ctx.measureText(rightText).width;
   const totalHudW = midW + 106;
@@ -348,6 +348,19 @@ export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, p
     drawVectorArrow(ctx, bArrX + 14, hudY - 7, bArrX, hudY - 7, 4);
     ctx.fillStyle = palette.sideB;
     ctx.fillText('B 侧', bArrX + 18, hudY - 3);
+  } else {
+    const compactW = midW + 16;
+    const cx = Math.max(barPx + 56, width - compactW - 8);
+    if (cx + compactW <= width - 4) {
+      ctx.fillStyle = palette.surface;
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(cx, hudY - 18, compactW, 22);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = palette.border;
+      ctx.strokeRect(cx + 0.5, hudY - 17.5, compactW - 1, 21);
+      ctx.fillStyle = palette.text2;
+      ctx.fillText(rightText, cx + 8, hudY - 3);
+    }
   }
   ctx.restore();
 }

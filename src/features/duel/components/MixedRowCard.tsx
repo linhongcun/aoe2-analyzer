@@ -13,6 +13,8 @@ import { Icon } from '../../../shared/ui/Icon';
 import { PairHintLine } from '../../../shared/ui/PairTrainingHint';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
 import { NumWrappedText } from '../../../shared/ui/widgets';
+import { mixedRowCivElevationNotes } from '../logic/duelEnvView';
+import { selectedTechsOf } from '../logic/duelSide';
 import { formatMixedIdentitySubtitle, type MixedRowView } from '../logic/mixedDuel';
 import { DuelFormToggle } from './DuelFormToggle';
 import { formatMixedRowTeamEffects } from './MixedTeamSection';
@@ -258,7 +260,11 @@ export function MixedRowCard({
               常驻文明加成：
               <NumWrappedText
                 text={
-                  [...civBonusNotes(r.u, r.civ), ...(r.friendlyFire.civReduced ? ['受友军误伤伤害 -50%（2D 仿真生效）'] : [])].join('；') || '无适用条目'
+                  [
+                    ...civBonusNotes(r.u, r.civ),
+                    ...(r.friendlyFire.civReduced ? ['受友军误伤伤害 -50%（2D 仿真生效）'] : []),
+                    ...mixedRowCivElevationNotes(r.civ, r.age, selectedTechsOf(r)),
+                  ].join('；') || '无适用条目'
                 }
               />
             </p>

@@ -86,6 +86,7 @@ export interface Sim2dRuntimeProjectile {
   readonly tier: 'ranged-splash' | 'pass-through' | 'single';
   readonly isAccurate: boolean;
   readonly isSecondary: boolean;
+  readonly exemptFromElevation?: boolean;
   readonly attackOverride?: Readonly<Record<string, number>>;
   readonly fullStrayDamage?: boolean;
   readonly flatDamageOverride?: number;
@@ -128,6 +129,7 @@ export interface Sim2dDynamicProjectileRequest {
   readonly fullStrayDamage?: boolean;
   readonly damageMultiplier?: number;
   readonly isAccurate?: boolean;
+  readonly exemptFromElevation?: boolean;
   readonly kind?: Sim2dProjectileKindCode;
 }
 

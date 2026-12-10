@@ -3,6 +3,7 @@
  */
 import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
+import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS, type Sim2dFormation, type Sim2dTerrain } from './battleEnv';
 import { computeCombatRadius, computeInitialGap, effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
 import { unitInitialSeed } from './rng';
 import {
@@ -142,9 +143,29 @@ export interface FormationResult {
   initialGap: number;
 }
 
-function layoutSide(side: Sim2dSide, rows: readonly Sim2dRowInput[], frontEdgeDist: number, battleSeed: number, startId: number): Sim2dRuntimeUnit[] {
+export interface FormationEnvOptions {
+  readonly formation?: Sim2dFormation;
+  readonly terrain?: Sim2dTerrain;
+}
+
+function layoutSide(
+  side: Sim2dSide,
+  rows: readonly Sim2dRowInput[],
+  frontEdgeDist: number,
+  battleSeed: number,
+  startId: number,
+  env?: FormationEnvOptions,
+): Sim2dRuntimeUnit[] {
   const sideSign: 1 | -1 = side === 'a' ? 1 : -1;
   const facing = side === 'a' ? 0 : Math.PI;
+  const isStaggered = env?.formation === 'staggered';
+  const chokeHalfWidth = env?.terrain === 'chokepoint' ? SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH : undefined;
+  const spacing = isStaggered
+    ? SIM2D_PHYSICS.FORMATION_SPACING * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT
+    : SIM2D_PHYSICS.FORMATION_SPACING;
+  const rowGap = isStaggered
+    ? SIM2D_PHYSICS.ROW_GAP * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT
+    : SIM2D_PHYSICS.ROW_GAP;
   // 自然列阵：近战行在前，远程行在后，同类保持原输入顺序
   const indexed = rows.map((row, rowIndex) => ({ row, rowIndex }));
   indexed.sort((x, y) => {
@@ -160,8 +181,14 @@ function layoutSide(side: Sim2dSide, rows: readonly Sim2dRowInput[], frontEdgeDi
   for (const { row, rowIndex } of indexed) {
     const rColl = effectiveCollisionRadius(row.fighter);
     const rOut = effectiveOutlineRadius(row.fighter);
-    const pitch = Math.max(2 * rOut, 2 * rColl, SIM2D_PHYSICS.FORMATION_MIN_UNIT_DIAMETER) * SIM2D_PHYSICS.FORMATION_SPACING;
-    const cols = Math.max(1, Math.round(Math.sqrt(row.count * SIM2D_PHYSICS.FORMATION_ASPECT)));
+    const pitch = Math.max(2 * rOut, 2 * rColl, SIM2D_PHYSICS.FORMATION_MIN_UNIT_DIAMETER) * spacing;
+    const naturalCols = Math.max(1, Math.round(Math.sqrt(row.count * SIM2D_PHYSICS.FORMATION_ASPECT)));
+    let cols = naturalCols;
+    if (chokeHalfWidth !== undefined) {
+      const maxY = Math.max(0, chokeHalfWidth - rColl);
+      const maxCols = Math.max(1, Math.floor((2 * maxY + 1e-9) / pitch) + 1);
+      cols = Math.min(naturalCols, maxCols);
+    }
     const ranks = Math.ceil(row.count / cols);
 
     let slot = 0;
@@ -169,8 +196,10 @@ function layoutSide(side: Sim2dSide, rows: readonly Sim2dRowInput[], frontEdgeDi
       const inRank = Math.min(cols, row.count - slot);
       const depth = cursorX + rOut + rank * pitch;
       const x = -sideSign * depth;
+      const staggerY = isStaggered && rank % 2 === 1 ? 0.5 * pitch : 0;
       for (let col = 0; col < inRank; col++) {
-        const y = (col - (inRank - 1) / 2) * pitch;
+        const rawY = (col - (inRank - 1) / 2) * pitch + staggerY;
+        const y = chokeHalfWidth !== undefined ? clampChokeY(rawY, rColl, chokeHalfWidth) : rawY;
         out.push(
           createRuntimeUnit({
             id: nextId++,
@@ -190,17 +219,22 @@ function layoutSide(side: Sim2dSide, rows: readonly Sim2dRowInput[], frontEdgeDi
         slot++;
       }
     }
-    cursorX += rOut + (ranks - 1) * pitch + rOut + SIM2D_PHYSICS.ROW_GAP;
+    cursorX += rOut + (ranks - 1) * pitch + rOut + rowGap;
   }
   return out;
 }
 
 /** 生成 A/B 严格镜像对称的初始编队（(x_B, y_B) === (-x_A_mirror, +y_A_mirror)） */
-export function buildFormations(a: readonly Sim2dRowInput[], b: readonly Sim2dRowInput[], battleSeed: number): FormationResult {
+export function buildFormations(
+  a: readonly Sim2dRowInput[],
+  b: readonly Sim2dRowInput[],
+  battleSeed: number,
+  env?: FormationEnvOptions,
+): FormationResult {
   const initialGap = computeInitialGap(a, b);
   const halfGap = initialGap / 2;
-  const unitsA = layoutSide('a', a, halfGap, battleSeed, 0);
-  const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length);
+  const unitsA = layoutSide('a', a, halfGap, battleSeed, 0, env);
+  const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length, env);
   const units = [...unitsA, ...unitsB];
   const metas = units.map((u) => toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special));
   return { units, metas, initialGap };

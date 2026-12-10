@@ -373,5 +373,12 @@ export function buildExitSingleDuelParams(
   if (keepFfOff) {
     next.set('ff', '0');
   }
+  if (input.elevation === 'a' || input.elevation === 'b') {
+    next.set('el', input.elevation);
+  }
+  if (mode !== '1') {
+    if (input.terrainFormation === 'staggered') next.set('tf', 's');
+    else if (input.terrainFormation === 'chokepoint') next.set('tf', 'c');
+  }
   return next;
 }

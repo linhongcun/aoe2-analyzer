@@ -303,6 +303,62 @@ export function resolveFriendlyFireDamage(
   const civFactor = base > 1e-9 ? safeAfterCiv / base : 1;
   return { base, effective, civReduced, civFactor };
 }
+
+export interface CivElevationModifiersInfo {
+  /** res 211：高打低额外伤害倍率加算（常规 0，鞑靼 +0.25） */
+  readonly highAttackBonus: number;
+  /** res 212：低打高额外伤害倍率加算（当前全 56 国 0） */
+  readonly lowAttackBonus: number;
+  /** res 272：低地受高地攻击承伤倍率加算（当前全 56 国 0） */
+  readonly highDefenseMod: number;
+  /** res 273：高地受低地攻击承伤倍率加算（常规 0，格鲁吉亚 -0.15） */
+  readonly lowDefenseMod: number;
+  readonly hasAny: boolean;
+}
+
+function applyElevationEco(
+  acc: { r211: number; r212: number; r272: number; r273: number },
+  eco: readonly DatEco[] | undefined,
+): void {
+  if (!eco?.length) return;
+  for (const item of eco) {
+    if ((item.op !== 'set' && item.op !== 'add' && item.op !== 'mul') || typeof item.v !== 'number' || !Number.isFinite(item.v)) continue;
+    if (item.res === 211) acc.r211 = applyEffectValue(acc.r211, item.op, item.v);
+    else if (item.res === 212) acc.r212 = applyEffectValue(acc.r212, item.op, item.v);
+    else if (item.res === 272) acc.r272 = applyEffectValue(acc.r272, item.op, item.v);
+    else if (item.res === 273) acc.r273 = applyEffectValue(acc.r273, item.op, item.v);
+  }
+}
+
+/** issue 2047：纯 .dat 驱动的文明高地坡度攻防修饰（res 211/212/272/273）折叠纯函数，零硬编码文明名。 */
+export function resolveCivElevationModifiers(
+  civ: string,
+  age: number,
+  selTechs: readonly Pick<Tech, 'en'>[] = [],
+  dat: Pick<DatFile, 'civs' | 'techs'> = DAT,
+): CivElevationModifiersInfo {
+  const acc = { r211: 0, r212: 0, r272: 0, r273: 0 };
+  const selEn = new Set(selTechs.map((t) => t.en));
+  for (const entry of dat.civs[civ]?.bonus ?? []) {
+    if (entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selEn.has(reqEn)))) {
+      applyElevationEco(acc, entry.eco);
+    }
+  }
+  for (const tech of selTechs) {
+    applyElevationEco(acc, dat.techs[tech.en]?.eco);
+  }
+  const clean = (n: number) => (Number.isFinite(n) ? n : 0);
+  const highAttackBonus = clean(acc.r211);
+  const lowAttackBonus = clean(acc.r212);
+  const highDefenseMod = clean(acc.r272);
+  const lowDefenseMod = clean(acc.r273);
+  const hasAny =
+    Math.abs(highAttackBonus) > 1e-9 ||
+    Math.abs(lowAttackBonus) > 1e-9 ||
+    Math.abs(highDefenseMod) > 1e-9 ||
+    Math.abs(lowDefenseMod) > 1e-9;
+  return { highAttackBonus, lowAttackBonus, highDefenseMod, lowDefenseMod, hasAny };
+}
 export const idPred = (ids: readonly number[]) => {
   const s = new Set(ids);
   return (x: { id: number }) => s.has(x.id);

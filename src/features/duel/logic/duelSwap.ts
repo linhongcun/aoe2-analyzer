@@ -1,5 +1,5 @@
 import { fmtSide } from '../../../domain/duelState';
-import { decodeDuelRelics, type DuelParams } from '../../../domain/duelParams';
+import { decodeDuelEnv, decodeDuelRelics, type DuelParams } from '../../../domain/duelParams';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { SideState } from './duelSide';
 
@@ -33,10 +33,16 @@ export function swapSingleDuelParams(sp: URLSearchParams, a: SideState, b: SideS
   else next.delete('ra');
   if (relics.a > 0) next.set('rb', String(relics.a));
   else next.delete('rb');
+  const env = decodeDuelEnv(sp);
+  if (env.elevation === 'a') next.set('el', 'b');
+  else if (env.elevation === 'b') next.set('el', 'a');
+  else next.delete('el');
   return next;
 }
 
-/** issue 1279：混编对战一键互换 A / B 双方（文明、时代、科技与全部兵种行）。 */
+/** issue 1279 / issue 2047：混编对战一键互换 A / B 双方（文明、时代、科技、兵种行与高地方位）。 */
 export function swapMixedDuelInput(input: MixedDuelInput): MixedDuelInput {
+  if (input.elevation === 'a') return { ...input, a: input.b, b: input.a, elevation: 'b' };
+  if (input.elevation === 'b') return { ...input, a: input.b, b: input.a, elevation: 'a' };
   return { ...input, a: input.b, b: input.a };
 }

@@ -6,7 +6,16 @@ const MIXED_SEED_MAX = 0x7fffffff;
 
 export interface MixedRowInput { uid: string; qty: string; }
 export interface MixedSideInput { civ: string; age: string; techs: string[]; rows: MixedRowInput[]; kite?: boolean; relics?: string; }
-export interface MixedDuelInput { rule: string; data: string; a: MixedSideInput; b: MixedSideInput; seed?: number; friendlyFire?: false; }
+export interface MixedDuelInput {
+  rule: string;
+  data: string;
+  a: MixedSideInput;
+  b: MixedSideInput;
+  seed?: number;
+  friendlyFire?: false;
+  elevation?: 'a' | 'b';
+  terrainFormation?: 'staggered' | 'chokepoint';
+}
 
 function parseValidMixedSeed(raw: string | null): number | undefined {
   if (raw === null || !STRICT_POS_INT_RE.test(raw)) return undefined;
@@ -35,10 +44,10 @@ export function decodeMixedDuel(params: URLSearchParams): {
   input: MixedDuelInput; errors: string[]; sharedErrors: string[]; sideErrors: Record<'a' | 'b', string[]>; legacy: boolean;
 } {
   const sharedErrors: string[] = [], sideErrors = { a: [] as string[], b: [] as string[] };
-  const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed', 'ff']);
+  const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed', 'ff', 'el', 'tf']);
   for (const key of new Set(params.keys())) {
     if (!known.has(key)) sharedErrors.push(`未知混编参数：${key}`);
-    if (key !== 'seed' && key !== 'ff' && params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
+    if (key !== 'seed' && key !== 'ff' && key !== 'el' && key !== 'tf' && params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
   }
   if (params.get('m') !== 'mix') sharedErrors.push('混编模式标识无效');
   const rule = params.get('rule') ?? '';
@@ -74,6 +83,10 @@ export function decodeMixedDuel(params: URLSearchParams): {
   };
   const seed = params.getAll('seed').length === 1 ? parseValidMixedSeed(params.get('seed')) : undefined;
   const friendlyFireOff = params.getAll('ff').length === 1 && params.get('ff') === '0';
+  const rawEl = params.getAll('el').length === 1 ? params.get('el') : null;
+  const elevation: 'a' | 'b' | undefined = rawEl === 'a' || rawEl === 'b' ? rawEl : undefined;
+  const rawTf = params.getAll('tf').length === 1 ? params.get('tf') : null;
+  const terrainFormation: 'staggered' | 'chokepoint' | undefined = rawTf === 's' ? 'staggered' : rawTf === 'c' ? 'chokepoint' : undefined;
   const input: MixedDuelInput = {
     rule,
     data,
@@ -81,6 +94,8 @@ export function decodeMixedDuel(params: URLSearchParams): {
     b: side('b'),
     ...(seed !== undefined ? { seed } : {}),
     ...(friendlyFireOff ? { friendlyFire: false as const } : {}),
+    ...(elevation ? { elevation } : {}),
+    ...(terrainFormation ? { terrainFormation } : {}),
   };
   const errors = [...sharedErrors, ...sideErrors.a, ...sideErrors.b];
   return { input, errors, sharedErrors, sideErrors, legacy: isLegacyMixedRule(rule) && !errors.length };
@@ -121,6 +136,14 @@ export const mixedRawFriendlyFireDirty = (params: URLSearchParams): boolean => {
   return all.length > 1 || all[0] !== '0';
 };
 
+export const mixedRawEnvDirty = (params: URLSearchParams): boolean => {
+  const els = params.getAll('el');
+  if (els.length > 1 || (els.length === 1 && els[0] !== 'a' && els[0] !== 'b')) return true;
+  const tfs = params.getAll('tf');
+  if (tfs.length > 1 || (tfs.length === 1 && tfs[0] !== 's' && tfs[0] !== 'c')) return true;
+  return false;
+};
+
 const serializeMixedSide = (side: MixedSideInput): MixedSideInput => ({
   civ: side.civ, age: side.age, techs: side.techs, rows: side.rows,
   ...(side.kite === true ? { kite: true } : {}),
@@ -140,6 +163,14 @@ export const encodeMixedDuel = (input: MixedDuelInput): URLSearchParams => {
   }
   if (input.friendlyFire === false) {
     out.set('ff', '0');
+  }
+  if (input.elevation === 'a' || input.elevation === 'b') {
+    out.set('el', input.elevation);
+  }
+  if (input.terrainFormation === 'staggered') {
+    out.set('tf', 's');
+  } else if (input.terrainFormation === 'chokepoint') {
+    out.set('tf', 'c');
   }
   return out;
 };

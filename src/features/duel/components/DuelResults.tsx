@@ -17,6 +17,7 @@ import {
   formatShareGroupAlive,
   mountedAliveOf,
 } from '../logic/dismountFormat';
+import { buildDuelEnvShareNote, type DuelBattleEnvView } from '../logic/duelEnvView';
 import { hasAnyKiteEnabled, standingOpeningDelta } from '../logic/duelKiteView';
 import { r1, selectedTechsOf, type Resolved } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne } from '../logic/duelSummary';
@@ -28,6 +29,7 @@ import {
   type DuelEngineKind,
   type DuelResolvedOutcome,
 } from '../logic/sim2dAdapter';
+import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { BattleReplay } from './BattleReplay';
 import { GroupContact, Sim2dGroupSummary } from './ContactSummary';
 import { CounterSummary } from './CounterSummary';
@@ -54,17 +56,7 @@ function EnginePill({ kind }: { kind: DuelEngineKind }) {
   );
 }
 
-export function buildShareNote(engineKind: DuelEngineKind, isCustomSeed: boolean, seed: number, friendlyFireOnAllies = true, hasModeledSplash = false): string {
-  if (engineKind === 'sim2d') {
-    const seedText = isCustomSeed ? `布阵 #${seed}` : '固定布阵';
-    const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '；默认计入标准远程溅射友军误伤' : '；已手动关闭远程溅射友军误伤（微操避伤参照）') : '';
-    return `2D 开阔平地逐单位仿真（${seedText}；含碰撞、前摇、弹道与目标分散${ffText}）；不含高地、窄口与复杂微操。`;
-  }
-  if (engineKind === 'analytic-fallback') {
-    return '快速解析引擎估算（单侧超 2D 上限自动回落；开阔平地共享接触面近似，不含远程溅射友军误伤）；不含高地、窄口与复杂微操。';
-  }
-  return '静态对照估算（当前对阵暂不适用 2D 逐单位仿真，忽略射程拉扯与操作）；完整文明和科技参数见链接。';
-}
+export const buildShareNote = buildDuelEnvShareNote;
 
 const unmodeledEntries = (A: Resolved, B: Resolved) => [
   { side: 'a' as const, badge: 'A', unit: A.u, civ: A.civ, age: A.age, selectedTechs: selectedTechsOf(A), assumeHit: fighterUsesAssumeHit(A.F) },
@@ -77,25 +69,11 @@ const vgSidesOf = (A: Resolved, B: Resolved, secA: number, secB: number) => [
 ];
 
 export function OneVOne({
-  A,
-  B,
-  outcome,
-  showPendingOverlay,
-  onRetrySeed,
-  onResetSeed,
-  batch,
-  resultElRef,
-  headingRef,
+  A, B, outcome, envView, showPendingOverlay, onRetrySeed, onResetSeed, batch, resultElRef, headingRef,
 }: {
-  A: Resolved;
-  B: Resolved;
-  outcome: DuelResolvedOutcome;
-  showPendingOverlay?: boolean;
-  onRetrySeed?: () => void;
-  onResetSeed?: () => void;
-  batch?: UseSim2dBatchController;
-  resultElRef?: Ref<HTMLDivElement>;
-  headingRef?: RefObject<HTMLHeadingElement>;
+  A: Resolved; B: Resolved; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView;
+  showPendingOverlay?: boolean; onRetrySeed?: () => void; onResetSeed?: () => void;
+  batch?: UseSim2dBatchController; resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>;
 }) {
   const sim = outcome.sim2d;
   const fallback = outcome.oneFallback;
@@ -139,7 +117,7 @@ export function OneVOne({
 
   const summary = outcome.stickySummary ?? summarizeOneVOne(A, B, fallback!);
   const wn = summary.headline;
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed);
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, true, false, envView);
 
   if (sim) {
     const s = sim.summary;
@@ -212,6 +190,7 @@ export function OneVOne({
             <p className="note"><KiteContactBoundary /></p>
           </section>
         )}
+        <BattleEnvResultBanner envView={envView} />
         <BattleReplay
           vm={sim.viewModel}
           activeSig={outcome.configSig}
@@ -233,7 +212,7 @@ export function OneVOne({
           note={shareNote}
         />
         <CounterSummary a={A.F} b={B.F} />
-        <StaticOneWayTable A={A} B={B} ab={ab} ba={ba} showNote />
+        <StaticOneWayTable A={A} B={B} ab={ab} ba={ba} showNote elevationActive={Boolean(envView?.highSide)} />
         <OneTimeline A={A} B={B} sim2d={sim2dTimeline} />
       </div>
     );
@@ -267,7 +246,7 @@ export function OneVOne({
         engineKind={outcome.engineKind}
         fallbackLimit={outcome.fallbackNotice?.limit}
       />
-      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} />}
+      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} />}
       <ShareImage
         title={`${A.u.zh} 对 ${B.u.zh}：${wn}`}
         stats={
@@ -285,10 +264,10 @@ export function OneVOne({
 }
 
 export function Group({
-  A, B, na, nb, bud, budgetMode = 'r', outcome, friendlyFireOnAllies = true, onRestoreFriendlyFire,
+  A, B, na, nb, bud, budgetMode = 'r', outcome, envView, friendlyFireOnAllies = true, onRestoreFriendlyFire,
   showPendingOverlay, onRetrySeed, onResetSeed, batch, resultElRef, headingRef,
 }: {
-  A: Resolved; B: Resolved; na: number; nb: number; bud: number; budgetMode?: 'r' | 'w'; outcome: DuelResolvedOutcome;
+  A: Resolved; B: Resolved; na: number; nb: number; bud: number; budgetMode?: 'r' | 'w'; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView;
   friendlyFireOnAllies?: boolean; onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean;
   onRetrySeed?: () => void; onResetSeed?: () => void; batch?: UseSim2dBatchController;
   resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>;
@@ -322,7 +301,7 @@ export function Group({
   const summary = outcome.stickySummary ?? summarizeGroup(A, B, g!, { na, nb })!;
   const wn = summary.headline;
   const hasModeledSplash = singleDuelHasModeledSplash(A, B);
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash);
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView);
 
   if (sim) {
     const s = sim.summary;
@@ -369,6 +348,7 @@ export function Group({
           specialTelemetry={s.specialTelemetry}
         />
         <FriendlyFireResultBox engineKind="sim2d" friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} result={buildSingleFriendlyFireResultView(s, A, B)} onRestore={onRestoreFriendlyFire} />
+        <BattleEnvResultBanner envView={envView} />
         <BattleReplay
           vm={sim.viewModel}
           activeSig={outcome.configSig}
@@ -389,6 +369,7 @@ export function Group({
           opening={sim.opening}
           friendlyFireOnAllies={friendlyFireOnAllies}
           hasModeledSplash={hasModeledSplash}
+          envView={envView}
           a={{ fighter: A.F, count: na, trample: A.trample, rangedSplash: A.rangedSplash, passThrough: A.passThrough }}
           b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough }}
         />
@@ -457,7 +438,7 @@ export function Group({
         engineKind={outcome.engineKind}
         fallbackLimit={outcome.fallbackNotice?.limit}
       />
-      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} />}
+      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} />}
       <GroupContact
         value={fbGroup.contact}
         status={fbGroup.status}

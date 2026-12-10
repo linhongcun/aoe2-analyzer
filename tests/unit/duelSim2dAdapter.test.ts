@@ -9,6 +9,7 @@ import { runSim2d, SIM2D_DEFAULT_SEED, SIM2D_MAX_PER_SIDE } from '../../src/doma
 import { tradeLosses } from '../../src/domain/trade';
 import { unitTrainCount } from '../../src/domain/trainBatch';
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
+import { buildDuelBattleEnvView, buildDuelEnvShareNote } from '../../src/features/duel/logic/duelEnvView';
 import {
   buildSim2dGroupTimeline,
   buildSim2dKiteSummary,
@@ -73,18 +74,33 @@ describe('issue 2016: home bundle static isolation & tokens.css 14 canvas variab
     }
   });
 
-  it('verifies all 16 canvas palette tokens exist in both :root and dark theme of tokens.css', () => {
+  it('verifies all 20 canvas palette tokens exist in both :root and dark theme of tokens.css & share note length <= 62', () => {
     const css = readFileSync(resolvePath(ROOT, 'src/shared/styles/tokens.css'), 'utf8');
     const darkIdx = css.indexOf(":root[data-theme='dark']");
     expect(darkIdx).toBeGreaterThan(0);
     const lightBlock = css.slice(0, darkIdx);
     const darkBlock = css.slice(darkIdx);
     const vars = Object.values(SIM2D_PALETTE_TOKENS);
-    expect(vars).toHaveLength(16);
+    expect(vars).toHaveLength(20);
     for (const cssVar of vars) {
       expect(lightBlock, `light ${cssVar}`).toContain(`${cssVar}:`);
       expect(darkBlock, `dark ${cssVar}`).toContain(`${cssVar}:`);
     }
+    const worstEnv = buildDuelBattleEnvView({
+      env: { elevation: 'a', terrainFormation: 'chokepoint' },
+      isOneVOne: false,
+      sideA: { civ: 'Georgians', age: 4 },
+      sideB: { civ: 'Tatars', age: 4 },
+    });
+    const note = buildDuelEnvShareNote('sim2d', true, 999999, false, true, worstEnv);
+    expect(note.length).toBeLessThanOrEqual(62);
+    const tatarEnv = buildDuelBattleEnvView({
+      env: { elevation: 'b', terrainFormation: 'staggered' },
+      isOneVOne: false,
+      sideA: { civ: 'Britons', age: 4 },
+      sideB: { civ: 'Tatars', age: 4 },
+    });
+    expect(buildDuelEnvShareNote('sim2d', true, 123456, true, true, tatarEnv).length).toBeLessThanOrEqual(62);
   });
 });
 

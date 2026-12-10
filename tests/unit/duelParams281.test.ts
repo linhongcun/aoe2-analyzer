@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustedDuelNumericParams,
+  canonDuelEnv,
   canonDuelFriendlyFire,
   canonDuelParams,
   canonDuelSeed,
+  decodeDuelEnv,
   decodeDuelFriendlyFire,
   decodeDuelParams,
   decodeDuelSeed,
@@ -431,5 +433,26 @@ describe('issue 2022 duel friendlyFire (ff=0) URL codec', () => {
     expect(canonDuelFriendlyFire(q('m=n&ff=0'), false, true).toString()).toBe('m=n&ff=0');
     expect(canonDuelFriendlyFire(q('m=n&ff=0'), false, false).toString()).toBe('m=n');
     expect(canonDuelFriendlyFire(q('m=1&ff=0'), false, false).toString()).toBe('m=1');
+  });
+});
+
+describe('issue 2047 duel battlefield environment (el / tf) URL codec', () => {
+  it('defaults to flat/open, roundtrips el=a|b and tf=s|c, strips tf in 1v1, and silently cleans invalid/duplicate params', () => {
+    expect(decodeDuelEnv(q(''))).toEqual({ elevation: 'flat', terrainFormation: 'open' });
+    expect(decodeDuelEnv(q('el=a&tf=s'))).toEqual({ elevation: 'a', terrainFormation: 'staggered' });
+    expect(decodeDuelEnv(q('el=b&tf=c'))).toEqual({ elevation: 'b', terrainFormation: 'chokepoint' });
+    for (const bad of ['flat', 'c', 'A', '1', '']) {
+      expect(decodeDuelEnv(q(`el=${bad}`)).elevation, bad).toBe('flat');
+    }
+    for (const bad of ['open', 'x', 'S', 'C', '']) {
+      expect(decodeDuelEnv(q(`tf=${bad}`)).terrainFormation, bad).toBe('open');
+    }
+    expect(decodeDuelEnv(q('el=a&el=b'))).toEqual({ elevation: 'flat', terrainFormation: 'open' });
+    expect(decodeDuelEnv(q('tf=s&tf=c'))).toEqual({ elevation: 'flat', terrainFormation: 'open' });
+
+    expect(canonDuelEnv(q('m=n&el=flat&tf=open'), { elevation: 'flat', terrainFormation: 'open' }, true).toString()).toBe('m=n');
+    expect(canonDuelEnv(q('m=n'), { elevation: 'a', terrainFormation: 'staggered' }, true).toString()).toBe('m=n&el=a&tf=s');
+    expect(canonDuelEnv(q('m=n'), { elevation: 'b', terrainFormation: 'chokepoint' }, true).toString()).toBe('m=n&el=b&tf=c');
+    expect(canonDuelEnv(q('m=1&el=a&tf=c'), { elevation: 'a', terrainFormation: 'chokepoint' }, false).toString()).toBe('m=1&el=a');
   });
 });

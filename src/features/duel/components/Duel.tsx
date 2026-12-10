@@ -5,7 +5,23 @@ import { isChampiUnit } from '../../../domain/champiCounters';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { damageByClass } from '../../../domain/duel';
 import { buildDuelBudgetErrorParts, isDuelExcludedUnit, replaceDuelUnitId, resolveSideBudgetCount } from '../../../domain/duelBudget';
-import { canonDuelFriendlyFire, canonDuelKite, canonDuelParams, canonDuelRelics, canonDuelSeed, decodeDuelFriendlyFire, decodeDuelKite, decodeDuelParams, decodeDuelRelics, decodeDuelSeed, DUEL_DEFAULT_SEED } from '../../../domain/duelParams';
+import {
+  canonDuelEnv,
+  canonDuelFriendlyFire,
+  canonDuelKite,
+  canonDuelParams,
+  canonDuelRelics,
+  canonDuelSeed,
+  decodeDuelEnv,
+  decodeDuelFriendlyFire,
+  decodeDuelKite,
+  decodeDuelParams,
+  decodeDuelRelics,
+  decodeDuelSeed,
+  DUEL_DEFAULT_SEED,
+  type DuelElevation,
+  type DuelTerrainFormation,
+} from '../../../domain/duelParams';
 import { fmtSide, parseSide, type SideSpec } from '../../../domain/duelState';
 import { unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
@@ -117,6 +133,7 @@ function DuelCalculator({
   const relics = decodeDuelRelics(sp);
   const seed = decodeDuelSeed(sp);
   const friendlyFire = decodeDuelFriendlyFire(sp);
+  const env = useMemo(() => decodeDuelEnv(sp), [sp]);
   const isCustomSeed = seed !== DUEL_DEFAULT_SEED;
   const eq = mode === 'r' || mode === 'w' || mode === 't';
   const A = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null), [core, ctx, aParam, hasUpgrade, relics.a]);
@@ -137,13 +154,17 @@ function DuelCalculator({
     canon.set('m', mode);
   }
   const incoming = sp.toString();
-  const canonStr = canonDuelFriendlyFire(
-    canonDuelSeed(
-      canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax),
-      seed,
+  const canonStr = canonDuelEnv(
+    canonDuelFriendlyFire(
+      canonDuelSeed(
+        canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax),
+        seed,
+      ),
+      friendlyFire,
+      canonFfEligible,
     ),
-    friendlyFire,
-    canonFfEligible,
+    env,
+    hasUpgrade ? true : mode !== '1',
   ).toString();
   const canonSearch = canonStr ? `?${canonStr}` : '';
   const { activeDrafts, numericErrors, hasNumericErrors, visibleParamsAdjusted, applySearch, set, onNumericChange, fieldVal } = useDuelNumericState({
@@ -303,7 +324,7 @@ function DuelCalculator({
   return (
     <>
       <section id="duel" className="pane">
-        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，运行开阔平地 2D 逐单位实战仿真与回放；支持群战、等资源/加权性价比与混编" />
+        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，运行 2D 逐单位实战仿真与回放；支持高地坡度、散阵/窄口环境、群战、等资源/加权性价比与混编" />
         <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
         <DuelModeBar
           active={eq ? 'r' : mode}
@@ -317,10 +338,10 @@ function DuelCalculator({
               }
               pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
               setSideNotices({});
-              setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire));
+              setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire, env));
               return;
             }
-            set({ m: nextMode }, ['be'], nextMode !== (eq ? 'r' : mode));
+            set({ m: nextMode }, nextMode === '1' ? ['be', 'tf'] : ['be'], nextMode !== (eq ? 'r' : mode));
           }}
         >
           {mode === 'n' && (
@@ -397,6 +418,11 @@ function DuelCalculator({
           isCustomSeed={isCustomSeed}
           friendlyFireOnAllies={friendlyFire}
           onChangeFriendlyFire={(nextOn) => set(nextOn ? {} : { ff: '0' }, nextOn ? ['ff'] : [])}
+          env={env}
+          onChangeElevation={(nextEl: DuelElevation) => set(nextEl === 'flat' ? {} : { el: nextEl }, nextEl === 'flat' ? ['el'] : [])}
+          onChangeTerrainFormation={(nextTf: DuelTerrainFormation) =>
+            set(nextTf === 'staggered' ? { tf: 's' } : nextTf === 'chokepoint' ? { tf: 'c' } : {}, nextTf === 'open' ? ['tf'] : [])
+          }
           onChangeSeed={(nextSeed) => set({ seed: String(nextSeed) })}
           onResetSeed={() => set({}, ['seed'])}
           budgetErrorParts={hasNumericErrors ? null : budgetErrorParts}

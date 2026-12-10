@@ -83,7 +83,7 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
           <Icon name="scale" /> 算盈亏平衡
         </button>
         <small className="note">
-          A 至少要多少个才能打赢 <span className="num nw">B × {nb}</span>（批量反解走快速解析引擎、不计远程溅射友军误伤，打开后可在 2D 逐单位仿真中核验）
+          A 至少要多少个才能打赢 <span className="num nw">B × {nb}</span>（批量反解走开阔平地快速解析引擎，暂不计高地、散阵、窄口与友军误伤；点击「在 N vs M 中打开」将保留当前战场环境并切入 2D 逐单位仿真复核）
         </small>
       </div>
     );
@@ -109,7 +109,7 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
           <span className="duel-engine-pill is-fallback">快速解析引擎</span>
         </h2>
         <p className="note">
-          盈亏平衡需连续试算多档人数，自动复用快速解析引擎估算门槛（开阔平地共享接触面近似，不含高地、窄口与复杂微操）；点击下方「在 N vs M 中打开」可切入 2D 逐单位仿真复核实战细节。
+          批量反解走开阔平地快速解析引擎，暂不计高地、散阵、窄口与友军误伤；点击「在 N vs M 中打开」将保留当前战场环境并切入 2D 逐单位仿真复核。
         </p>
         {r.interrupted ? (
           <div className="be-cap" role="status">

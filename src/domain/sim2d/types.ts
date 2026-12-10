@@ -5,6 +5,7 @@
 import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
 import type { KiteOptions } from '../contactKite';
+import type { Sim2dElevation, Sim2dElevationModifiersBySide, Sim2dFormation, Sim2dTerrain } from './battleEnv';
 
 export const SIM2D_ENGINE_VERSION = 'sim2d-v1' as const;
 export const SIM2D_MAX_PER_SIDE = 60;
@@ -189,6 +190,14 @@ export interface Sim2dOptions {
   readonly friendlyFireOnAllies?: boolean;
   /** 纯数据机制开关 ID 预留（issue 2015 忽略；issue 2017 由 worker.ts 在进程内映射为 Sim2dHook[]） */
   readonly enabledHookIds?: readonly string[];
+  /** issue 2047：高地坡度（默认 'flat'） */
+  readonly elevation?: Sim2dElevation;
+  /** issue 2047：双方文明高地修饰（外部由 datEffects 动态解析，缺省全 0） */
+  readonly elevationModifiers?: Sim2dElevationModifiersBySide;
+  /** issue 2047：初始阵型间距模式（默认 'standard'；'staggered' 为 2.0x 错排） */
+  readonly formation?: Sim2dFormation;
+  /** issue 2047：战场地形通道约束（默认 'open'；'chokepoint' 为对称窄口） */
+  readonly terrain?: Sim2dTerrain;
 }
 
 export interface Sim2dInput {
@@ -428,6 +437,7 @@ export interface Sim2dBatchSummary {
 
 export type Sim2dBatchOutcome = { readonly status: 'ok'; readonly batch: Sim2dBatchSummary } | Sim2dFallback;
 
+export { SIM2D_BATTLE_ENV_PHYSICS, type Sim2dElevation, type Sim2dElevationModifiers, type Sim2dElevationModifiersBySide, type Sim2dFormation, type Sim2dTerrain } from './battleEnv';
 export type {
   Sim2dDynamicProjectileRequest,
   Sim2dDynamicSpawnRequest,
