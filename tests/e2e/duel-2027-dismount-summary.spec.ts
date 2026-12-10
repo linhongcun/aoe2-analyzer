@@ -18,7 +18,7 @@ async function expectAxeZero(page: Page, label: string) {
   expect(res.violations, `${label} Axe violations`).toEqual([]);
 }
 
-test('AC-1 & AC-4: 17v41 全员失马零彻底阵亡——全 9 处同源拆解、双口径参照、10 局均值、存活双线、分享图与 390px 定位条', async ({
+test('AC-1 & AC-4: 17v41 失马零彻底阵亡——全 9 处同源拆解、双口径参照、10 局均值、存活双线、分享图与 390px 定位条', async ({
   page,
   openHash,
 }) => {
@@ -29,7 +29,7 @@ test('AC-1 & AC-4: 17v41 全员失马零彻底阵亡——全 9 处同源拆解�
 
   // ① 主横幅
   const headline = page.locator('#duel-res .duel-win');
-  await expect(headline).toContainText('0 骑乘 + 17 下马');
+  await expect(headline).toContainText('1 骑乘 + 16 下马');
 
   // ③ 2D 回放终局帧：纯数字节点保护 + 0 彻底阵亡 + 失马提醒
   const replay = page.locator('[data-t="battle-replay"]');
@@ -38,29 +38,29 @@ test('AC-1 & AC-4: 17v41 全员失马零彻底阵亡——全 9 处同源拆解�
   const aLostText = (await replay.locator('[data-t="replay-live-lost-a"]').textContent())?.trim() ?? '';
   expect(aAliveText).toBe('17');
   expect(aLostText).toBe('0');
-  await expect(replay.locator('[data-t="replay-live-dismount-a"]')).toHaveText('0骑+17下马');
-  await expect(replay.locator('[data-t="replay-live-dismount-lost-a"]')).toHaveText('失马 17 骑');
+  await expect(replay.locator('[data-t="replay-live-dismount-a"]')).toHaveText('1骑+16下马');
+  await expect(replay.locator('[data-t="replay-live-dismount-lost-a"]')).toHaveText('失马 16 骑');
   await expect(replay.locator('.br-side-card.is-a')).toContainText('0 彻底阵亡');
   await expect(replay.locator('.br-side-card.is-a')).not.toContainText('无阵亡');
 
   // ④ 2D 仿真摘要
-  await expect(page.locator('[data-t="contact-dismount-a"]')).toHaveText('0 骑乘 + 17 下马');
+  await expect(page.locator('[data-t="contact-dismount-a"]')).toHaveText('1 骑乘 + 16 下马');
 
   // ⑤ 数量表 + 双口径交换比（禁裸 A 无阵亡、禁 ∞、禁英文 total）
-  await expect(page.locator('#duel-res table.duel-tab-dismount')).toContainText('（0 骑 + 17 下马）');
-  await expect(page.locator('[data-t="pk-trade-value"]')).toHaveText('A 无彻底阵亡（17 骑全员失马）');
+  await expect(page.locator('#duel-res table.duel-tab-dismount')).toContainText('（1 骑 + 16 下马）');
+  await expect(page.locator('[data-t="pk-trade-value"]')).toHaveText('A 无彻底阵亡（16 骑失马）');
   await expect(page.locator('[data-t="pk-trade"]')).not.toContainText('∞');
   await expect(page.locator('[data-t="pk-trade"]')).not.toContainText('total');
-  await expect(page.locator('[data-t="pk-trade-loss-a"]')).toContainText('另 17 骑已下马失马');
-  await expect(page.locator('[data-t="pk-trade-ref-value"]')).toHaveText('1 : 1.01');
-  await expect(page.locator('[data-t="pk-trade-ref-raw-ratio"]')).toHaveText('原始 1:1:1 参照 1 : 1.11');
+  await expect(page.locator('[data-t="pk-trade-loss-a"]')).toContainText('另 16 骑已下马失马');
+  await expect(page.locator('[data-t="pk-trade-ref-value"]')).toHaveText('1 : 1.08');
+  await expect(page.locator('[data-t="pk-trade-ref-raw-ratio"]')).toHaveText('原始 1:1:1 参照 1 : 1.18');
   await expect(page.locator('[data-t="pk-trade-ref"]')).toContainText(`DE ${DATA_SOURCES.patch.build}`);
 
   // ⑦ 10 局均值参照 + .br-link-btn >= 44x44
   await replay.locator('[data-t="replay-multi-run"]').click();
   await expect(replay.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 15_000 });
-  await expect(replay.locator('[data-t="replay-multi-dismount-a"]')).toContainText('均 0 骑 + 17 下马');
-  await expect(replay.locator('[data-t="replay-multi-mounted-lost-a"]')).toContainText('失马全损均损 2210');
+  await expect(replay.locator('[data-t="replay-multi-dismount-a"]')).toContainText('均 1 骑 + 16 下马');
+  await expect(replay.locator('[data-t="replay-multi-mounted-lost-a"]')).toContainText('失马全损均损 2080');
   const collapseBox = await replay.locator('[data-t="replay-multi-panel"] .br-link-btn').boundingBox();
   expect(collapseBox!.width).toBeGreaterThanOrEqual(44);
   expect(collapseBox!.height).toBeGreaterThanOrEqual(44);
@@ -77,7 +77,7 @@ test('AC-1 & AC-4: 17v41 全员失马零彻底阵亡——全 9 处同源拆解�
   // ② 390px 浮底定位条
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(page.getByTestId('duel-sticky-result')).toContainText('剩余 17 个（全下马）');
+  await expect(page.getByTestId('duel-sticky-result')).toContainText('剩余 17 个（1骑+16下马）');
 });
 
 test('AC-1 补充分支：23v50（有死全失马）、23v35（部分失马零死）、21v52（全灭隐参照保虚线）与 23v22 百科直达', async ({

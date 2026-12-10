@@ -80,7 +80,7 @@ export function computeRetreatDirection(u: Sim2dRuntimeUnit, nearest: Sim2dRunti
   return bn > EPS ? [bx / bn, by / bn] : [-u.sideSign, 0];
 }
 
-/** 开启拉扯时按镜像不变序内联插入排序邻域索引，消除长战局网格遍历 ULP 偏置 */
+/** 按镜像不变序内联插入排序邻域索引，消除长战局网格遍历 ULP 偏置 */
 export function sortNeighborsMirrorOrder(nb: number[], units: readonly Sim2dRuntimeUnit[], selfSide: Sim2dSide): void {
   for (let p = 1; p < nb.length; p++) {
     const curIdx = nb[p]!;

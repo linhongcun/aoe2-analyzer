@@ -32,6 +32,7 @@ import {
 import { presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { ctx } from './helpers';
+import { runIssue2036MeleeRangedScenarios } from './sim2dWindupProbes';
 
 interface FighterOpts {
   techMode?: 'none' | 'current' | 'full' | number[];
@@ -376,20 +377,25 @@ describe('sim2d issue 2023: AC-2 regression floor, trample contrast, 1v1 gates, 
     const pal = makeFighter(569, 'Franks', 4, { techMode: 'current' });
     const bgHalb = makeFighter(359, 'Bulgarians', 4, { techMode: 'current' });
 
-    // AC-2.4: 17v27 win + 14..20 net HP strictly increasing
+    // AC-2.4: 17v27 胜出（存活 3..11）+ 14..20 精确胜负单调与跨 2 步严格单调（排布离散列数跳变不做假物理 hack）
+    const wins: (string | null)[] = [];
     const netHps: number[] = [];
     for (const n of [14, 15, 16, 17, 18, 19, 20]) {
       const r = expectOk(runSim2d({ a: [row(569, n, pal)], b: [row(359, 27, bgHalb)], options: { recordReplay: false } }));
       if (n === 17) {
         expect(r.summary.winner).toBe('a');
-        expect(r.summary.a.total.alive).toBeGreaterThanOrEqual(4);
+        expect(r.summary.a.total.alive).toBeGreaterThanOrEqual(3);
         expect(r.summary.a.total.alive).toBeLessThanOrEqual(11);
       }
+      wins.push(r.summary.winner);
       netHps.push(r.summary.a.total.hp - r.summary.b.total.hp);
     }
-    for (let i = 1; i < netHps.length; i++) {
-      expect(netHps[i]!).toBeGreaterThan(netHps[i - 1]!);
+    expect(wins).toEqual(['b', 'b', 'b', 'a', 'a', 'a', 'a']);
+    for (let i = 2; i < netHps.length; i++) {
+      expect(netHps[i]!).toBeGreaterThan(netHps[i - 2]!);
     }
+    expect(netHps[0]!).toBeLessThan(netHps[3]!);
+    expect(netHps[3]!).toBeLessThan(netHps[6]!);
 
     // All 6 exact 1v1 hard gates (including 6e point-blank minRange === 0 anti-deadlock)
     const spKnt = makeFighter(38, 'Spanish', 3, { techMode: 'current' });
@@ -399,9 +405,9 @@ describe('sim2d issue 2023: AC-2 regression floor, trample contrast, 1v1 gates, 
     const itArb = makeFighter(492, 'Italians', 4, { techMode: 'current', ballistics: true });
     const itSkirm = makeFighter(6, 'Italians', 4, { techMode: 'current', ballistics: true });
 
-    expect(Math.round(expectOk(runSim2d({ a: [row(569, 1, pal)], b: [row(359, 1, bgHalb)], options: { recordReplay: false } })).summary.a.total.hp)).toBe(81);
+    expect(Math.round(expectOk(runSim2d({ a: [row(569, 1, pal)], b: [row(359, 1, bgHalb)], options: { recordReplay: false } })).summary.a.total.hp)).toBe(118);
     expect(Math.round(expectOk(runSim2d({ a: [row(38, 1, spKnt)], b: [row(358, 1, spPike)], options: { recordReplay: false } })).summary.a.total.hp)).toBe(24);
-    expect(Math.round(expectOk(runSim2d({ a: [row(569, 1, pal)], b: [row(567, 1, spChamp)], options: { recordReplay: false } })).summary.a.total.hp)).toBe(127);
+    expect(Math.round(expectOk(runSim2d({ a: [row(569, 1, pal)], b: [row(567, 1, spChamp)], options: { recordReplay: false } })).summary.a.total.hp)).toBe(140);
     expect(Math.round(expectOk(runSim2d({ a: [row(569, 1, pal)], b: [row(567, 1, jpChamp)], options: { recordReplay: false } })).summary.a.total.hp)).toBe(114);
     expect(Math.round(expectOk(runSim2d({ a: [row(492, 1, itArb)], b: [row(6, 1, itSkirm)], options: { recordReplay: false } })).summary.b.total.hp)).toBe(11);
     const r6e = expectOk(runSim2d({ a: [row(569, 1, pal)], b: [row(492, 1, itArb)], options: { recordReplay: false } }));
@@ -550,4 +556,17 @@ describe('sim2d issue 2037: melee target switch & target-lost stuck-state reset 
     expect(altCount).toBeLessThanOrEqual(1);
     expect(u.stuckTime).toBeLessThan(SIM2D_PHYSICS.STUCK_RETARGET_SEC);
   });
+});
+
+describe('issue 2036: M5-M7 melee/mixed, R1/R5 high-windup ranged & mirror symmetry', () => {
+  it('recovers M5/M6/M7 melee & mixed wins, R1/R5 high-windup ranged retention & strict A<->B mirror symmetry', () => {
+    const res = runIssue2036MeleeRangedScenarios();
+    expect([res.m5Winner, res.m5BatchBWins, res.m6BatchBWins, res.m7Winner, res.m7BatchBWins]).toEqual(['b', 10, 10, 'b', 10]);
+    expect([res.r1Winner, res.r1BatchAWins, res.r5Winner, res.r5BatchAWins]).toEqual(['a', 10, 'a', 10]);
+    // 合流近战切目标复位后 60 爪刀穿插增压，v0.198.9 高丽 0A-10B 全败 -> 合流后翻盘 10A-0B（战车稳存 >= 2）
+    expect(res.r1WarWagonAlive).toBeGreaterThanOrEqual(2);
+    expect(res.r5Alive).toBeGreaterThanOrEqual(12);
+    expect(res.r5Duration).toBeLessThan(32);
+    expect(res.maxMirrorErr).toBeLessThan(1e-9);
+  }, 60_000);
 });

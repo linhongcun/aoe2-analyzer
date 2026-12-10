@@ -245,10 +245,10 @@ describe('issue 2027: 领域守恒不变式 I1-I4、逐帧同源、镜像对称�
       expect(aM).toBe(bM);
     }
 
-    // 17v41：总存活平直线（2 节点），骑乘轨迹捕捉阶梯下降至 0
+    // 17v43：总存活平直线（2 节点），骑乘轨迹捕捉阶梯下降至 0（全下马零死边界）
     const s17 = runScenario(
       [{ spec: { uid: 1225, civ: 'Bulgarians', age: 3, techs: 'f' }, count: 17 }],
-      [{ spec: { uid: 358, civ: 'Franks', age: 3, techs: 'f' }, count: 41 }],
+      [{ spec: { uid: 358, civ: 'Franks', age: 3, techs: 'f' }, count: 43 }],
     );
     const m17 = buildSim2dGroupTimelineMounted(s17.replay!);
     expect(m17.aHasDismount).toBe(true);
@@ -304,7 +304,7 @@ describe('issue 2027: duelSummary 全状态与 TradeRow F0-F5 渲染真值表', 
     const s1To: Sim2dSummary = { ...s1, status: 'timeout', winner: null };
     expect(summarizeSim2dOneVOne(eliteKonnik, camel, s1To).metrics[1]!.value).toContain('（下马）');
 
-    const s17 = runScenario([{ spec: { uid: 1225, civ: 'Bulgarians', age: 3, techs: 'f' }, count: 17 }], [{ spec: { uid: 358, civ: 'Franks', age: 3, techs: 'f' }, count: 41 }]).summary;
+    const s17 = runScenario([{ spec: { uid: 1225, civ: 'Bulgarians', age: 3, techs: 'f' }, count: 17 }], [{ spec: { uid: 358, civ: 'Franks', age: 3, techs: 'f' }, count: 43 }]).summary;
     expect(summarizeSim2dGroup(konnik, pike, s17).metrics[1]!.value).toBe('17 个（全下马）');
     const s23 = runScenario([{ spec: { uid: 1227, civ: 'Bulgarians', age: 4, techs: 'f' }, count: 23 }], [{ spec: { uid: 359, civ: 'Franks', age: 4, techs: 'f' }, count: 35 }]).summary;
     expect(summarizeSim2dGroup(eliteKonnik, pike, s23).metrics[1]!.value).toMatch(/^23 个\(\d+骑\+\d+下马\)$|^23 个（\d+骑\+\d+下马）$/);

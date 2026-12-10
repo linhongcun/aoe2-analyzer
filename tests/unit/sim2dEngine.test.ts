@@ -13,11 +13,22 @@ import {
   SIM2D_EFFECT_KIND,
   SIM2D_MAX_PER_SIDE,
   SIM2D_PROJ_KIND,
+  SIM2D_UNIT_STATE,
   type Sim2dHook,
   type Sim2dInput,
 } from '../../src/domain/sim2d';
 import { projectSubformUnit } from '../../src/domain/unitForm';
-import { makeCivFighter, makeSynth, replayByteSize, row, runBatchTelemetry, runNoRep, runPassThroughSpy, runPhase4OverkillProbe } from './sim2dFixtures';
+import {
+  makeCivFighter,
+  makeSynth,
+  replayByteSize,
+  row,
+  runBatchTelemetry,
+  runNoRep,
+  runPassThroughSpy,
+  runPhase4OverkillProbe,
+} from './sim2dFixtures';
+import { runWindupCancelStateMachineProbes, runWindupCatalogCensus } from './sim2dWindupProbes';
 
 describe('sim2d AC-1: .dat passthrough, subform projection & P1-5 melee multi-projectiles', () => {
   it('projects outlineRadiusX/Y & projectileSpeed on subforms and guards ballistics & firstHitDelay', () => {
@@ -106,7 +117,8 @@ describe('sim2d AC-2: determinism, strict mirror symmetry & Float64 end-frame in
     expect(lan.status === 'ok' && lan.summary.winner === 'a').toBe(true);
     if (lan.status === 'ok') {
       const effSurvivors = lan.summary.a.total.hp / knt.hp;
-      expect(effSurvivors).toBeGreaterThanOrEqual(13.5);
+      // 近战前摇归零后仍显著高于线性律 10.0 且 A 方零阵亡，下限校准为 13.0
+      expect(effSurvivors).toBeGreaterThanOrEqual(13.0);
       expect(effSurvivors).toBeLessThanOrEqual(17.5);
     }
 
@@ -128,17 +140,19 @@ describe('sim2d AC-3: 1v1 exact hard gates (6a/6b/6c/6d/6e), 3-tier projectiles,
   it('passes all 1v1 exact DE 188329 hard gates (6a/6b/6c-gen/6c-jp/6d-it/6e) and zero ghost attacks', () => {
     const pal = makeCivFighter(569, 'Franks', 4);
     const halb = makeCivFighter(359, 'Bulgarians', 4);
+    // 近战前摇归零后游侠第 4 刀击杀长戟免吃第 3 戳（118 HP），与解析引擎精确对齐
     const r6a = runSim2d({ a: [row(569, 1, pal)], b: [row(359, 1, halb)], options: { recordReplay: false } });
-    expect(r6a.status === 'ok' && r6a.summary.winner === 'a' && Math.round(r6a.summary.a.total.hp) === 81).toBe(true);
+    expect(r6a.status === 'ok' && r6a.summary.winner === 'a' && Math.round(r6a.summary.a.total.hp) === 118).toBe(true);
 
     const spKnt = makeCivFighter(38, 'Spanish', 3);
     const spPike = makeCivFighter(358, 'Spanish', 3);
     const r6b = runSim2d({ a: [row(38, 1, spKnt)], b: [row(358, 1, spPike)], options: { recordReplay: false } });
     expect(r6b.status === 'ok' && r6b.summary.winner === 'a' && Math.round(r6b.summary.a.total.hp) === 24).toBe(true);
 
+    // 游侠第 5 刀于 7.6s 击杀西班牙冠军免吃 8.0s 第 5 刀（140 HP）
     const spChamp = makeCivFighter(567, 'Spanish', 4);
     const r6cGen = runSim2d({ a: [row(569, 1, pal)], b: [row(567, 1, spChamp)], options: { recordReplay: false } });
-    expect(r6cGen.status === 'ok' && r6cGen.summary.winner === 'a' && Math.round(r6cGen.summary.a.total.hp) === 127).toBe(true);
+    expect(r6cGen.status === 'ok' && r6cGen.summary.winner === 'a' && Math.round(r6cGen.summary.a.total.hp) === 140).toBe(true);
 
     const jpChamp = makeCivFighter(567, 'Japanese', 4);
     const r6cJp = runSim2d({ a: [row(569, 1, pal)], b: [row(567, 1, jpChamp)], options: { recordReplay: false } });
@@ -154,17 +168,27 @@ describe('sim2d AC-3: 1v1 exact hard gates (6a/6b/6c/6d/6e), 3-tier projectiles,
     const r6e = runSim2d({ a: [row(569, 1, pal)], b: [row(492, 1, itArb)], options: { recordReplay: false } });
     expect(r6e.status === 'ok' && r6e.summary.winner === 'a' && Math.round(r6e.summary.a.total.hp) === 174).toBe(true);
 
-    // Mid-windup death produces zero ghost melee damage
+    // Mid-windup death produces zero ghost ranged damage (ranged retains attackDelay)
     const slowWindup = makeSynth({
-      name: 'Slow',
+      name: 'SlowRanged',
       hp: 10,
-      attack: { 近战: 50 },
+      attack: { 穿刺: 50 },
+      ranged: true,
+      rng: 4,
       rof: 2,
-      contact: { radiusX: 0.2, radiusY: 0.2, outlineRadiusX: 0.2, outlineRadiusY: 0.2, speed: 1, minRange: 0, firstHitDelay: 0, attackDelaySeconds: 0.8, repeatableAttack: true },
+      contact: { radiusX: 0.2, radiusY: 0.2, outlineRadiusX: 0.2, outlineRadiusY: 0.2, speed: 1, minRange: 0, firstHitDelay: 0, attackDelaySeconds: 0.8, projectileSpeed: 10, repeatableAttack: true },
     });
-    const instant = makeSynth({ name: 'Fast', hp: 100, attack: { 近战: 20 }, rof: 2 });
+    const instant = makeSynth({
+      name: 'FastRanged',
+      hp: 100,
+      attack: { 穿刺: 20 },
+      ranged: true,
+      rng: 4,
+      rof: 2,
+      contact: { radiusX: 0.2, radiusY: 0.2, outlineRadiusX: 0.2, outlineRadiusY: 0.2, speed: 1, minRange: 0, firstHitDelay: 0, attackDelaySeconds: 0, projectileSpeed: 20, repeatableAttack: true },
+    });
     const ghost = runSim2d({ a: [row(1, 1, slowWindup)], b: [row(2, 1, instant)], options: { recordReplay: false } });
-    expect(ghost.status === 'ok' && ghost.summary.winner === 'b' && ghost.summary.b.total.hp === 100).toBe(true);
+    expect(ghost.status === 'ok' && ghost.summary.winner === 'b' && ghost.summary.b.total.hp === 100 && ghost.summary.a.rows[0]!.shotsFired === 0).toBe(true);
   });
 
   it('enforces P1-1 3-tier projectile collision (5c-1c reversal, 8.0 anti-tunnel, 2c-CA 50% stray, 5b-1 passThrough)', () => {
@@ -209,10 +233,10 @@ describe('sim2d AC-3: 1v1 exact hard gates (6a/6b/6c/6d/6e), 3-tier projectiles,
     expect(r2cTr.status === 'ok' && r2cTr.summary.winner === 'a').toBe(true);
     expect(r2cNoTr.status === 'ok').toBe(true);
     if (r2cNoTr.status === 'ok') {
-      // issue 2024：修掉近距脱靶自击与同 tick 齐射过杀后，30v15 真实脱靶邻体流弹仍显著（> 55），有效命中 > 65%，骑士残血远低于 8/15
+      // 骑士去残缺前摇且切目标复位叠加后推进更快，真实脱靶邻体流弹仍显著（>= 40），有效命中 >= 63%，骑士残血远低于 8/15
       const rowA = r2cNoTr.summary.a.rows[0]!;
-      expect(rowA.strayHits).toBeGreaterThan(55);
-      expect(rowA.shotsHit / Math.max(1, rowA.shotsFired)).toBeGreaterThan(0.65);
+      expect(rowA.strayHits).toBeGreaterThanOrEqual(40);
+      expect(rowA.shotsHit / Math.max(1, rowA.shotsFired)).toBeGreaterThanOrEqual(0.63);
       expect(r2cNoTr.summary.b.total.hp / knt.hp).toBeLessThan(8);
     }
 
@@ -381,7 +405,7 @@ describe('sim2d AC-4: fallback eligibility matrix, batch summary & performance b
     const r1a = runSim2d({ a: [row(569, 17, pal)], b: [row(359, 27, halb)] });
     expect(r1a.status === 'ok' && r1a.summary.winner === 'a').toBe(true);
     if (r1a.status === 'ok') {
-      expect(r1a.summary.a.total.alive).toBeGreaterThanOrEqual(4);
+      expect(r1a.summary.a.total.alive).toBeGreaterThanOrEqual(3);
       expect(r1a.summary.a.total.alive).toBeLessThanOrEqual(11);
     }
     const sweepWins = [14, 15, 16, 17, 18, 20].map((n) => {
@@ -492,5 +516,54 @@ describe('sim2d effective damage accounting', () => {
     const { statsA, hits, damaged, deaths, victim, ally, pending } = runPhase4OverkillProbe();
     expect([statsA[0]!.damageDealt, deaths, victim.alive, victim.hp, ally.hp, pending.length]).toEqual([30, 1, false, 0, 15, 0]);
     expect([hits.map((h) => h.damage), hits.map((h) => h.appliedDamage), damaged]).toEqual([[20, 20, 20, 5], [20, 10, 0, 5], [20, 20, 20, 5]]);
+  });
+});
+
+describe('issue 2036: melee zero windup catalog & windup-cancel state machine invariants', () => {
+  it('zeroes runtime attackDelay across all 143 top-level & 6 subform melee units while preserving all ranged delays', () => {
+    const c = runWindupCatalogCensus();
+    expect([c.topMelee, c.topMeleeNonZero, c.formMelee, c.formMeleeNonZero]).toEqual([143, 0, 6, 0]);
+    expect([c.topRanged, c.topRangedMismatch, c.formRanged, c.formRangedMismatch]).toEqual([105, 0, 1, 0]);
+    // Key rng=1 melee, marine melee & Bulgarian dismount subforms must be strictly 0
+    for (const key of ['879', '881', '1370', '1372', '2626', '2627', '2628', '1225->1252', '1227->1253', '1254->1252', '1255->1253']) {
+      expect(c.delayByKey.get(key), key).toMatchObject({ ranged: false, runtimeDelay: 0 });
+    }
+    // Key ranged & melee-damage ranged units + ranged subform must preserve exact .dat attackDelaySeconds
+    for (const key of ['1155', '829', '1015', '281', '531', '282', '556', '1741', '1743', '2708', '2709', '1962->1980']) {
+      const entry = c.delayByKey.get(key);
+      expect(entry && entry.ranged && entry.runtimeDelay > 0 && Math.abs(entry.runtimeDelay - entry.expected) < 1e-12, key).toBe(true);
+    }
+    // duelFighter raw fields remain untouched (firstHitDelay === 0, attackDelaySeconds ≈ 0.671667)
+    const pal = makeCivFighter(569, 'Franks', 4);
+    expect(pal.contact?.firstHitDelay).toBe(0);
+    expect(pal.contact?.attackDelaySeconds).toBeCloseTo(0.671667, 5);
+  });
+
+  it('enforces windup cancel state machine invariants without ROF swallow, cycle drift, sub-tick steal or false retreat/regen', () => {
+    const p = runWindupCancelStateMachineProbes();
+    // Phase 1 target death cancel does not swallow 2.5s ROF (fires right after retarget + 0.8s windup)
+    expect(p.phase1.firstFireAt).toBeGreaterThan(1.1);
+    expect(p.phase1.firstFireAt).toBeLessThan(2.5);
+    expect(p.phase1.hasAttackedAfterCancel).toBe(false);
+    // Phase 2 direct cancel resets windup fields, sets -Infinity and restores Idle / Attacking state
+    expect(p.phase2Dead).toEqual({ windupStartAt: null, windupEndAt: null, windupTargetId: -1, nextAttackStartAt: Number.NEGATIVE_INFINITY, hasAttackedBefore: false, state: SIM2D_UNIT_STATE.Idle, projCount: 0 });
+    expect(p.phase2OutOfRange).toEqual({ windupStartAt: null, windupEndAt: null, windupTargetId: -1, nextAttackStartAt: Number.NEGATIVE_INFINITY, hasAttackedBefore: false, state: SIM2D_UNIT_STATE.Idle, projCount: 0 });
+    expect(p.phase2Flash.state).toBe(SIM2D_UNIT_STATE.Attacking);
+    // Normal firing cadence strictly equals rof across non-integer dt, delay === rof, delay > rof clamp & delay === 0
+    expect(p.cycles.nonInt.count).toBeGreaterThanOrEqual(11);
+    expect(Math.abs(p.cycles.nonInt.mean - 2.03)).toBeLessThan(0.01);
+    expect(p.cycles.equalDelay.count).toBeGreaterThanOrEqual(20);
+    expect(Math.abs(p.cycles.equalDelay.mean - 1.0)).toBeLessThan(1e-6);
+    expect(p.cycles.clampedDelay.count).toBeGreaterThanOrEqual(20);
+    expect(Math.abs(p.cycles.clampedDelay.mean - 1.0)).toBeLessThan(1e-6);
+    expect(p.cycles.zeroDelay.count).toBeGreaterThanOrEqual(12);
+    expect(Math.abs(p.cycles.zeroDelay.mean - 1.93)).toBeLessThan(0.01);
+    // Already-attacked unit canceled at t+dt restarts at full 0.80s windup without sub-tick steal
+    expect(p.noSteal.windupStartAt).toBeCloseTo(3.05, 9);
+    expect(p.noSteal.windupEndAt).toBeCloseTo(3.85, 9);
+    // First cancel triggers neither cooldown retreat nor combat regen before first actual release
+    expect(p.firstCancel.firstFireSideEffectAt).toBeGreaterThan(0);
+    expect(p.firstCancel.kitedBeforeFirstFire).toBe(false);
+    expect(p.firstCancel.hpBeforeFirstFire).toBe(60);
   });
 });

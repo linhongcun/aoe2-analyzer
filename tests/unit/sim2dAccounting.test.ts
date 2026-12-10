@@ -48,9 +48,9 @@ describe('sim2d statistics accounting regression', () => {
       }
     }
 
-    // issue 2023+2024 合流后阵型与远程分火生效，风琴炮/胡斯派战车仍严格遵守 issue 2026 主副弹丸 1+5 记账
+    // 阵型、远程分火与前摇取消不吞 ROF 生效后，风琴炮多释放 9 轮完整 1+5 齐射，主副弹丸记账仍严格守恒
     const organ = byIdResult.get('organ-briton')!.summary.a.rows[0]!;
-    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([426, 170, 112]);
+    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([480, 196, 136]);
     expect(organ.shotsFired % 6).toBe(0);
     const hussite = byIdResult.get('hussite-briton')!.summary.a.rows[0]!;
     expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1350, 763]);

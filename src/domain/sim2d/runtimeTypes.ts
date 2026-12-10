@@ -53,6 +53,7 @@ export interface Sim2dRuntimeUnit {
   state: Sim2dUnitStateCode;
   targetId: number;
   nextAttackStartAt: number;
+  windupStartAt: number | null;
   windupEndAt: number | null;
   windupTargetId: number;
   attackFlashUntil: number;
