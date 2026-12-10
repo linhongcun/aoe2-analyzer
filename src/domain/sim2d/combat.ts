@@ -339,7 +339,7 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
 
     if (allowNewStarts && u.windupEndAt === null && time >= u.nextAttackStartAt - EPS && u.targetId >= 0 && u.targetId < units.length) {
       const target = units[u.targetId]!;
-      if (target.alive && u.state !== SIM2D_UNIT_STATE.Kiting) {
+      if (target.alive && u.state !== SIM2D_UNIT_STATE.Kiting && u.state !== SIM2D_UNIT_STATE.Moving) {
         const d = edgeDistance(u, target);
         const canStart = u.fighter.ranged ? d >= u.minRange - 1e-6 && d <= u.fighter.rng + 1e-6 : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS;
         if (canStart) {
