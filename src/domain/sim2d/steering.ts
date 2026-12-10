@@ -2,6 +2,13 @@
  * issue 2015：Phase 1 索敌与移动意图 + Phase 5 位置积分与 3 轮 Jacobi 同步碰撞分离（含重合点镜像对称兜底法向）。
  */
 import { RETREAT_CAP } from '../contactKite';
+import {
+  computeChaseFireStopDist,
+  computeRetreatDirection,
+  computeRetreatThreatDist,
+  sortNeighborsMirrorOrder,
+  type ChaseEnemyKiteSnapshot,
+} from './kitePolicy';
 import type { SpatialGrid } from './spatialGrid';
 import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRuntimeUnit, type Sim2dSide } from './types';
 
@@ -223,6 +230,10 @@ export function runPhase1Steering(ctx: Phase1Context): void {
   scratch.meleeSlots.fill(0, 0, units.length);
   kiteA.activeRetreatThisTick = false;
   kiteB.activeRetreatThisTick = false;
+  const prevTriggeredA = kiteA.triggered;
+  const prevTriggeredB = kiteB.triggered;
+  const enemySnapForA: ChaseEnemyKiteSnapshot = { enabled: kiteB.enabled, prevTriggered: prevTriggeredB, capHit: kiteB.capHit, hasMeleeFront: hasMeleeB };
+  const enemySnapForB: ChaseEnemyKiteSnapshot = { enabled: kiteA.enabled, prevTriggered: prevTriggeredA, capHit: kiteA.capHit, hasMeleeFront: hasMeleeA };
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
@@ -340,12 +351,13 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       if (dist > EPS) u.facing = Math.atan2(dy, dx);
 
       const canKite = kite.enabled && !hasMeleeFront && !kite.capHit && u.speed > EPS;
-      const bothKiting = kiteA.enabled && kiteB.enabled && kiteA.triggered && kiteB.triggered && !kiteA.capHit && !kiteB.capHit && !hasMeleeA && !hasMeleeB;
+      const bothKiting = kiteA.enabled && kiteB.enabled && prevTriggeredA && prevTriggeredB && !kiteA.capHit && !kiteB.capHit && !hasMeleeA && !hasMeleeB;
       const nearest = sel.nearestEnemy;
       const inBlindZone = nearest !== null && u.minRange > EPS && sel.nearestDist < u.minRange - 1e-6;
       const inCooldownMoveWindow = u.hasAttackedBefore && time < u.nextAttackStartAt - dt * 0.5;
+      const threatDist = nearest !== null ? computeRetreatThreatDist(u, nearest) : 0;
       const shouldRetreat =
-        canKite && nearest !== null && (bothKiting || (inBlindZone && !sel.inAnnulus) || (inCooldownMoveWindow && sel.nearestDist <= u.fighter.rng + 0.5));
+        canKite && nearest !== null && (bothKiting || (inBlindZone && !sel.inAnnulus) || (inCooldownMoveWindow && sel.nearestDist <= threatDist + 1e-6));
 
       if (shouldRetreat && nearest) {
         if (!kite.triggered) {
@@ -353,17 +365,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
           ctx.onKiteStart(u.side);
         }
         kite.activeRetreatThisTick = true;
-        const rx = u.x - nearest.x;
-        const ry = u.y - nearest.y;
-        const rDist = Math.hypot(rx, ry);
-        const ux = rDist > EPS ? rx / rDist : -u.sideSign;
-        const uy = rDist > EPS ? ry / rDist : 0;
-        // 略偏主后撤轴，保持队列紧凑并平滑追踪累计后撤
-        const bx = 0.7 * -u.sideSign + 0.3 * ux;
-        const by = 0.3 * uy;
-        const bn = Math.hypot(bx, by);
-        const mx = bn > EPS ? bx / bn : -u.sideSign;
-        const my = bn > EPS ? by / bn : 0;
+        const [mx, my] = computeRetreatDirection(u, nearest);
         u.vx = mx * u.speed;
         u.vy = my * u.speed;
         u.facing = Math.atan2(my, mx);
@@ -371,14 +373,15 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         continue;
       }
 
-      if (sel.inAnnulus) {
+      const fireStopDist = !canKite ? computeChaseFireStopDist(u, target, u.side === 'a' ? enemySnapForA : enemySnapForB, dt) : u.fighter.rng;
+      if (sel.inAnnulus && d <= fireStopDist + 1e-6) {
         u.vx = 0;
         u.vy = 0;
         u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
         if (time >= u.nextAttackStartAt - EPS) {
           scratch.incomingDmg[target.id]! += estimateRangedDamage(u, target) * SIM2D_PHYSICS.SAME_TICK_RESERVE_WEIGHT;
         }
-      } else if (d > u.fighter.rng + 1e-6 && u.speed > EPS && dist > EPS) {
+      } else if (d > fireStopDist + 1e-6 && u.speed > EPS && dist > EPS) {
         u.vx = (dx / dist) * u.speed;
         u.vy = (dy / dist) * u.speed;
         u.state = SIM2D_UNIT_STATE.Moving;
@@ -404,12 +407,18 @@ export function runPhase5MoveAndSeparate(
   onRetreatCap: (side: Sim2dSide) => void,
 ): void {
   ensureSteeringScratch(scratch, units.length);
-  let maxStepA = 0;
-  let maxStepB = 0;
+  let sumStepA = 0;
+  let sumStepB = 0;
+  let aliveRangedA = 0;
+  let aliveRangedB = 0;
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (!u.alive) continue;
+    if (u.fighter.ranged) {
+      if (u.side === 'a') aliveRangedA++;
+      else aliveRangedB++;
+    }
     const stepX = u.vx * dt;
     const stepY = u.vy * dt;
     if (!Number.isFinite(stepX) || !Number.isFinite(stepY)) continue;
@@ -417,14 +426,16 @@ export function runPhase5MoveAndSeparate(
     u.y += stepY;
     if (u.state === SIM2D_UNIT_STATE.Kiting) {
       const step = Math.hypot(stepX, stepY);
-      if (u.side === 'a') maxStepA = Math.max(maxStepA, step);
-      else maxStepB = Math.max(maxStepB, step);
+      if (u.side === 'a') sumStepA += step;
+      else sumStepB += step;
     }
   }
 
+  const avgStepA = aliveRangedA > 0 ? sumStepA / aliveRangedA : 0;
+  const avgStepB = aliveRangedB > 0 ? sumStepB / aliveRangedB : 0;
   for (const [side, ks, step] of [
-    ['a', kiteA, maxStepA],
-    ['b', kiteB, maxStepB],
+    ['a', kiteA, avgStepA],
+    ['b', kiteB, avgStepB],
   ] as const) {
     if (step > EPS && !ks.capHit) {
       ks.retreated = Math.min(RETREAT_CAP, ks.retreated + step);
@@ -437,7 +448,8 @@ export function runPhase5MoveAndSeparate(
     }
   }
 
-  // 3 轮 Jacobi 同步碰撞分离
+  // 3 轮 Jacobi 同步碰撞分离（开启拉扯时按镜像不变序累加，消除长战局网格遍历 ULP 偏置）
+  const mirrorOrderSep = kiteA.enabled || kiteB.enabled;
   for (let iter = 0; iter < 3; iter++) {
     grid.rebuild(units);
     scratch.dxAcc.fill(0, 0, units.length);
@@ -446,6 +458,7 @@ export function runPhase5MoveAndSeparate(
       const a = units[i]!;
       if (!a.alive) continue;
       grid.queryRadius(a.x, a.y, a.combatRadius + maxCombatR + 0.05, scratch.neighbors);
+      if (mirrorOrderSep && scratch.neighbors.length > 1) sortNeighborsMirrorOrder(scratch.neighbors, units, a.side);
       for (let k = 0; k < scratch.neighbors.length; k++) {
         const j = scratch.neighbors[k]!;
         if (j === i) continue;
