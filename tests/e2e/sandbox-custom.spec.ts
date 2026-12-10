@@ -98,7 +98,9 @@ test('自由推演推鹿摘要胶囊、默认折叠标量微调（无四维分�
   });
   await ensureAdvExpanded(page);
   await page.getByRole('radio', { name: '3 鹿' }).click();
-  await page.getByRole('button', { name: '重新生成方案' }).click();
+  await expect(page.getByTestId('cbo-stale-badge')).toBeVisible();
+  await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
+  await page.locator('.cbo-steady .cbo-generate').click();
   await expect.poll(() => hashParams(page.url()).get('deer')).toBe('3');
   await expect(page.getByTestId('cbo-adv-toggle')).toContainText('推 3 鹿');
 

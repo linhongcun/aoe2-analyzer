@@ -17,6 +17,7 @@ export function SteadyStateCard({
   core,
   dirty,
   solving,
+  hasInvalidHorizon = false,
   onGenerate,
   hasResult,
 }: {
@@ -25,12 +26,16 @@ export function SteadyStateCard({
   core: Core;
   dirty: boolean;
   solving: boolean;
+  hasInvalidHorizon?: boolean;
   hasResult: boolean;
   onGenerate: () => void;
 }) {
   const steady = preview.ok ? preview.steady : null;
   const maintWoodPerMin = steady ? steady.houseMaintenancePerMin.wood + steady.farmReseedMaintenancePerMin.wood : 0;
   const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
+  const generateDescribedBy = [!steady ? 'cbo-steady-preview-err' : '', hasInvalidHorizon ? 'cbo-steady-horizon-err' : '']
+    .filter(Boolean)
+    .join(' ') || undefined;
 
   return (
     <aside className="cbo-steady" aria-labelledby="cbo-steady-title">
@@ -39,7 +44,7 @@ export function SteadyStateCard({
         {steady && <span className="sbx-pill num nw">共 {steady.requiredTotalVillagers} 人</span>}
       </div>
       {!steady && (
-        <p className="cbo-inline-error">
+        <p id="cbo-steady-preview-err" className="cbo-inline-error">
           {(preview as { errors?: string[] }).errors?.[0] ?? '当前目标暂无法估算，请调整配置。'}
         </p>
       )}
@@ -79,11 +84,23 @@ export function SteadyStateCard({
         </>
       )}
       {dirty && (
-        <p className="cbo-dirty ds-tone-link" role="status">
-          目标已变更，点击重新生成刷新时间线。
+        <p className="cbo-dirty" role="status">
+          <Icon name="clock" />
+          <span>条件已变更，下方旧结果已过期；点击重新生成刷新方案与导出链接。</span>
         </p>
       )}
-      <button type="button" className="cbo-generate" disabled={solving || !steady} onClick={onGenerate}>
+      {hasInvalidHorizon && (
+        <p id="cbo-steady-horizon-err" className="cbo-inline-error">
+          推演观察终点参数有误，请先在高级设置中修正或收起高级设置。
+        </p>
+      )}
+      <button
+        type="button"
+        className="cbo-generate"
+        disabled={solving || !steady || hasInvalidHorizon}
+        aria-describedby={generateDescribedBy}
+        onClick={onGenerate}
+      >
         <Icon name={solving ? 'refresh-cw' : 'play'} />
         {solving ? '正在实算…' : hasResult ? '重新生成方案' : '生成开局方案'}
       </button>
