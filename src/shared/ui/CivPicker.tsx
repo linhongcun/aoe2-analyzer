@@ -1,15 +1,38 @@
-/** 文明选择器：桌面弹层 / 窄屏底部抽屉，支持中英拼音搜索、按资料片分组、键盘导航与焦点陷阱。 */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { civByEn, civs } from '../../data';
-import { DLCS } from '../../domain/dlc';
-import { pyMatch } from '../../domain/search';
-import type { Civ } from '../../domain/types';
+/** 文明选择器（issue 2028 双模式）：桌面弹层 / 窄屏底部抽屉，支持中英拼音搜索、按资料片分组、双模式筛选与空态原因、键盘导航与焦点陷阱。 */
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { civByEn } from '../../data';
+import {
+  buildCivPickerModel,
+  civMatches,
+  enterTarget,
+  formatCivSheetTitle,
+  type CivPickerScope,
+} from '../../domain/civPickerModel';
 import { CivIcon, DlcImg } from './art';
 import { Icon } from './Icon';
 import { PickerSearchHead, handlePickerKeyDown, usePickerDismiss } from './PickerShell';
 import { Ban, SearchX } from 'lucide-react';
 
+export { civMatches, enterTarget, type CivPickerScope };
 export type CivPickerCloseReason = 'select' | 'clear' | 'cancel' | 'outside';
+
+const NUM_SPAN_RE = /(\d+(?:\s*\/\s*\d+)?(?:\s*个)?)/g;
+
+function WrapNums({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(NUM_SPAN_RE).map((part, idx) =>
+        idx % 2 ? (
+          <span className="num nw" key={idx}>
+            {part}
+          </span>
+        ) : (
+          <Fragment key={idx}>{part}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
 
 export interface CivPickerProps {
   id: string;
@@ -32,46 +55,37 @@ export interface CivPickerProps {
   invalid?: boolean;
   restoreFocusOnSelect?: boolean;
   onClose?: (reason: CivPickerCloseReason) => void;
+  /** 实体/筛选上下文（用于模式 1 与模式 2 的分组标题、顶部范围说明与搜索不可选真实原因）。 */
+  scope?: CivPickerScope;
+  /** 模式 1 开关：受限文明少于全站文明时默认展示全量文明并分组（可训练置顶 + 不可训练沉底选后自动换兵）。 */
+  allowUnavailable?: boolean;
+  /** 模式 2 对照文明上下文：当前主文明英文名，排除自身并展示对照专属说明与搜索主文明空态。 */
+  excludeCiv?: string;
 }
-
-export const civMatches = (c: Pick<Civ, 'zh' | 'en' | 'py' | 'pyi'>, ql: string) =>
-  !ql || c.zh.includes(ql) || c.en.toLowerCase().includes(ql) || pyMatch(c, ql.replace(/\s+/g, ''));
-
-export function enterTarget(
-  live: string,
-  shown: string,
-  opts: readonly { en: string; c?: Pick<Civ, 'zh' | 'en'> }[],
-  act: number,
-  pool: readonly Pick<Civ, 'zh' | 'en'>[],
-  hasNone: boolean,
-): string | undefined {
-  const ql = live.trim().toLowerCase();
-  const ok = (o: { en: string; c?: Pick<Civ, 'zh' | 'en'> }) => (o.c ? civMatches(o.c, ql) : hasNone && !ql);
-  if (ql === shown.trim().toLowerCase()) {
-    const o = opts[act];
-    if (o && ok(o)) return o.en;
-  }
-  if (!ql) return hasNone ? '' : pool[0]?.en;
-  return pool.find((c) => civMatches(c, ql))?.en;
-}
-
-type Row =
-  | { kind: 'head'; key: string; dlc: number | null; title: string }
-  | { kind: 'opt'; key: string; en: string; c?: Civ }
-  | { kind: 'dis'; key: string; c: Civ };
 
 export function CivPicker({
   id, value, onChange, allowed, none, label, suffix, isEnabled, disabledGroup, disabledNote,
   disabledNoteFor, disabledTitleFor, emptyText, selectedPrefix, hideEmptyIcon, compactTrigger,
-  disabled, invalid, restoreFocusOnSelect = true, onClose,
+  disabled, invalid, restoreFocusOnSelect = true, onClose, scope, allowUnavailable, excludeCiv,
 }: CivPickerProps) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [act, setAct] = useState(0);
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+
+  const scopeName = scope && 'name' in scope ? scope.name : '';
+  const allowedSig = allowed ? `${scope?.kind ?? ''}:${scopeName}:${allowUnavailable ? 1 : 0}:${allowed.join(',')}` : '';
+  const [prevAllowedSig, setPrevAllowedSig] = useState(allowedSig);
+  if (prevAllowedSig !== allowedSig) {
+    setPrevAllowedSig(allowedSig);
+    if (onlyAvailable) setOnlyAvailable(false);
+  }
+
   const btn = useRef<HTMLButtonElement>(null);
   const mask = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const openRef = useRef(false);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -80,37 +94,22 @@ export function CivPicker({
 
   const listId = useId();
   const cur = value ? civByEn(value) : undefined;
-  const all = useMemo(() => (allowed ? civs.filter((c) => allowed.includes(c.en)) : civs), [allowed]);
-  const pool = useMemo(() => (isEnabled ? all.filter((c) => isEnabled(c.en)) : all), [all, isEnabled]);
-  const off = useMemo(() => (isEnabled ? all.filter((c) => !isEnabled(c.en)) : []), [all, isEnabled]);
-
-  const rows: Row[] = useMemo(() => {
-    const ql = q.trim().toLowerCase();
-    const out: Row[] = [];
-    const tail = () => {
-      const hit = off.filter((c) => civMatches(c, ql));
-      if (!hit.length) return;
-      out.push({ kind: 'head', key: 'h-off', dlc: null, title: disabledGroup ?? '暂不可选' });
-      hit.forEach((c) => out.push({ kind: 'dis', key: 'off-' + c.en, c }));
-    };
-    if (none && !ql) out.push({ kind: 'opt', key: '__none', en: '' });
-    if (ql) {
-      pool.filter((c) => civMatches(c, ql)).forEach((c) => out.push({ kind: 'opt', key: c.en, en: c.en, c }));
-      tail();
-      return out;
-    }
-    const groups = new Map<number | null, Civ[]>();
-    pool.forEach((c) => groups.set(c.dlc, [...(groups.get(c.dlc) ?? []), c]));
-    [...groups.entries()]
-      .sort((a, b) => (a[0] ?? 99) - (b[0] ?? 99))
-      .forEach(([d, cs]) => {
-        out.push({ kind: 'head', key: 'h' + d, dlc: d, title: d == null ? '其他' : `${DLCS[d]!.zh} · ${DLCS[d]!.year}` });
-        cs.forEach((c) => out.push({ kind: 'opt', key: c.en, en: c.en, c }));
-      });
-    tail();
-    return out;
-  }, [q, pool, off, none, disabledGroup]);
-  const opts = rows.filter((r): r is Extract<Row, { kind: 'opt' }> => r.kind === 'opt');
+  const model = useMemo(
+    () =>
+      buildCivPickerModel({
+        allowed,
+        none,
+        query: q,
+        scope,
+        allowUnavailable,
+        excludeCiv,
+        onlyAvailable,
+        isEnabled,
+        disabledGroup,
+      }),
+    [allowed, none, q, scope, allowUnavailable, excludeCiv, onlyAvailable, isEnabled, disabledGroup],
+  );
+  const safeAct = model.opts.length ? Math.min(act, model.opts.length - 1) : 0;
 
   const close = useCallback((restoreFocus = true, reason: CivPickerCloseReason = 'cancel') => {
     if (!openRef.current) return;
@@ -124,29 +123,51 @@ export function CivPicker({
   const focusInput = useCallback(() => input.current?.focus(), []);
   usePickerDismiss(open, panel, btn, close, { maskRef: mask, onFocusOpen: focusInput, preventEscDefault: false });
   useEffect(() => {
-    if (open) panel.current?.querySelector(`[data-idx="${act}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [act, open]);
+    if (open && model.opts.length) {
+      panel.current?.querySelector(`[data-idx="${safeAct}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [safeAct, open, model.opts.length]);
+
+  const resetListScroll = () => {
+    setAct(0);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
 
   const pick = (en: string) => {
     onChange(en);
     close(restoreFocusOnSelect, en ? 'select' : 'clear');
   };
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) =>
     handlePickerKeyDown(e, {
       panel: panel.current,
-      focusSelector: 'input,button',
+      focusSelector: 'input:not([disabled]), button:not([disabled])',
       onEscape: () => close(true, 'cancel'),
-      canNavigate: (ev) => !(ev.key === 'Enter' && (ev.target as HTMLElement | null)?.closest('button')),
-      onArrow: (step) => setAct((a) => Math.max(0, Math.min(opts.length - 1, a + step))),
-      onEdge: (start) => setAct(start ? 0 : opts.length - 1),
+      canNavigate: (ev) => ev.target === input.current,
+      onArrow: (step) =>
+        setAct((a) => (!model.opts.length ? 0 : Math.max(0, Math.min(model.opts.length - 1, Math.min(a, model.opts.length - 1) + step)))),
+      onEdge: (start) => setAct(!model.opts.length ? 0 : start ? 0 : model.opts.length - 1),
       onEnter: () => {
-        const en = enterTarget(input.current?.value ?? q, q, opts, act, pool, !!none);
+        const en = enterTarget(input.current?.value ?? q, q, model.opts, safeAct, model.activePool, !!none);
         if (en !== undefined) pick(en);
       },
       preventHomeEnd: false,
     });
 
+  const handleEmptyAction = () => {
+    if (model.empty?.kind === 'mode1-filtered') {
+      setOnlyAvailable(false);
+    } else if (model.empty?.kind === 'mode2-excluded') {
+      setQ('');
+    }
+    resetListScroll();
+    input.current?.focus();
+  };
+
+  const sheetTitle = formatCivSheetTitle(label);
+  const unitScopeName = scope && 'name' in scope ? scope.name : '';
   let idx = -1;
+
   return (
     <span className="civpick">
       <button
@@ -164,7 +185,7 @@ export function CivPicker({
         onClick={() => {
           if (disabled) return;
           if (open) return close(true, 'cancel');
-          const i = opts.findIndex((o) => o.en === value);
+          const i = model.opts.findIndex((o) => o.en === value);
           setAct(i < 0 ? 0 : i);
           openRef.current = true;
           setOpen(true);
@@ -182,26 +203,73 @@ export function CivPicker({
         <>
           <div ref={mask} className="cp-mask" onMouseDown={(event) => { event.preventDefault(); close(true, 'cancel'); }} />
           <div ref={panel} className="cp-panel" role="dialog" aria-modal="true" aria-label={label} onKeyDown={onKey}>
+            <div className="cp-sheet-bar">
+              <span className="cp-grip" aria-hidden="true" />
+              <div className="cp-sheet-head">
+                <span className="cp-sheet-title">{sheetTitle}</span>
+                <button type="button" className="cp-sheet-close" aria-label="关闭" onClick={() => close(true, 'cancel')}>
+                  <Icon name="x" />
+                </button>
+              </div>
+            </div>
             <PickerSearchHead
               className="cp-head"
               inputRef={input}
               value={q}
-              onChange={(v) => { setQ(v); setAct(0); }}
+              onChange={(v) => { setQ(v); resetListScroll(); }}
               onClose={() => close(true, 'cancel')}
               placeholder="搜索文明（中/英）"
               listId={listId}
-              activeDescendant={opts[act] ? `${listId}-${act}` : undefined}
-              closeClassName="cp-x"
+              activeDescendant={model.opts[safeAct] ? `${listId}-${safeAct}` : undefined}
+              closeClassName="cp-x cp-desktop-close"
             />
-            <div className="cp-list" id={listId} role="listbox" aria-label={label}>
-              {rows.map((r) => {
-                if (r.kind === 'head')
+            {model.mode === 'mode1' && (
+              <div className="cp-controls">
+                <button
+                  type="button"
+                  className={'cp-filter-toggle' + (onlyAvailable ? ' is-on' : '')}
+                  aria-pressed={onlyAvailable}
+                  onClick={() => {
+                    setOnlyAvailable((v) => !v);
+                    resetListScroll();
+                  }}
+                >
+                  {onlyAvailable && <Icon name="check" className="ic cp-filter-check" />}
+                  <span>{`仅看可训练「${unitScopeName}」`}</span>
+                  <span className="num nw">{`（${model.availCount}）`}</span>
+                </button>
+              </div>
+            )}
+            {model.mode === 'mode2' && model.scopeBanner && (
+              <div className="cp-scope-bar" data-t="cp-scope-bar">
+                <Icon name="info" className="ic cp-scope-ic" />
+                <span>
+                  <WrapNums text={model.scopeBanner} />
+                </span>
+              </div>
+            )}
+            <div ref={listRef} className="cp-list" id={listId} role="listbox" aria-label={label} hidden={!model.hasVisibleItem}>
+              {model.rows.map((r) => {
+                if (r.kind === 'section') {
+                  return (
+                    <div key={r.key} className={`cp-sec is-${r.tone}`} data-civ-group={r.group} role="presentation">
+                      <span>{r.title}</span>
+                      <span className="num nw cp-sec-cnt">{r.count}</span>
+                    </div>
+                  );
+                }
+                if (r.kind === 'head') {
                   return (
                     <div key={r.key} className="cp-gh" role="presentation">
-                      {r.dlc != null && <DlcImg i={r.dlc} className="cp-dlc" />}
+                      {r.dlc != null && (
+                        <span className="cp-dlc-wrap" aria-hidden="true">
+                          <DlcImg i={r.dlc} className="cp-dlc" />
+                        </span>
+                      )}
                       {r.title}
                     </div>
                   );
+                }
                 if (r.kind === 'dis') {
                   const note = disabledNoteFor?.(r.c.en) ?? disabledNote;
                   const tip = `${r.c.zh}：${disabledTitleFor?.(r.c.en) ?? note ?? '暂不可选'}，暂不能选`;
@@ -224,15 +292,33 @@ export function CivPicker({
                     id={`${listId}-${i}`}
                     data-idx={i}
                     data-civ={r.en || '__none'}
+                    data-available={r.available ? 'true' : 'false'}
                     role="option"
                     aria-selected={sel}
-                    className={'cp-opt' + (i === act ? ' act' : '') + (sel ? ' sel' : '') + (r.c ? '' : ' none')}
+                    className={
+                      'cp-opt' +
+                      (i === safeAct ? ' act' : '') +
+                      (sel ? ' sel' : '') +
+                      (r.c ? '' : ' none') +
+                      (!r.available ? ' is-unavail' : '')
+                    }
                     onMouseMove={() => setAct(i)}
                     onClick={() => pick(r.en)}
                   >
                     {r.c ? <CivIcon c={r.c} /> : <span className="cp-noico" />}
                     <span className="cp-name">
-                      {r.c ? r.c.zh : none}
+                      {r.c ? (
+                        r.available ? (
+                          r.c.zh
+                        ) : (
+                          <span className="cp-row-main">
+                            <span className="cp-zh">{r.c.zh}</span>
+                            <span className="cp-swap-tag nw">换兵</span>
+                          </span>
+                        )
+                      ) : (
+                        none
+                      )}
                       {r.c && <small>{r.c.en}</small>}
                       {r.c && suffix && <small className="cp-suf">{suffix}</small>}
                     </span>
@@ -240,14 +326,55 @@ export function CivPicker({
                   </div>
                 );
               })}
-              {!rows.some((r) => r.kind !== 'head') && (
-                <div className="cp-empty" role="status">
-                  <SearchX size={24} aria-hidden />
-                  <p>没有找到“{q.trim()}”</p>
-                  <p className="cp-hint">可以试试英文名或拼音</p>
-                </div>
-              )}
             </div>
+            {model.empty && (
+              <div className="cp-empty" role="status" data-t="cp-empty">
+                <SearchX size={24} aria-hidden />
+                <p>
+                  <WrapNums text={model.empty.main} />
+                </p>
+                {model.empty.kind === 'not-found' ? (
+                  <p className="cp-hint">{model.empty.hint}</p>
+                ) : (
+                  <>
+                    <p className="cp-empty-sub">
+                      <WrapNums text={model.empty.sub} />
+                    </p>
+                    <button type="button" className="cp-empty-action" onClick={handleEmptyAction}>
+                      <Icon name="rotate-ccw" />
+                      {model.empty.actionLabel}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            {(model.mode === 'mode1' || model.mode === 'mode2') && (
+              <div className="cp-foot" data-t="cp-foot">
+                <span className="cp-foot-count">
+                  {model.mode === 'mode1' ? (
+                    onlyAvailable ? (
+                      <>
+                        已显示 <span className="num nw">{`${model.shownCivCount} / ${model.totalCivs}`}</span> 个文明（仅看可训练）
+                      </>
+                    ) : (
+                      <>
+                        已显示 <span className="num nw">{`${model.shownCivCount} / ${model.totalCivs}`}</span> 个文明（可训练{' '}
+                        <span className="num nw">{model.availCount}</span>）
+                      </>
+                    )
+                  ) : q.trim() ? (
+                    <>
+                      已匹配 <span className="num nw">{`${model.shownCivCount} / ${model.availCount}`}</span> 个可选文明
+                    </>
+                  ) : (
+                    <>
+                      可选 <span className="num nw">{`${model.availCount} / ${model.totalCivs}`}</span> 个文明
+                    </>
+                  )}
+                </span>
+                <span className="cp-foot-keys">方向键 · Enter · Esc</span>
+              </div>
+            )}
           </div>
         </>
       )}

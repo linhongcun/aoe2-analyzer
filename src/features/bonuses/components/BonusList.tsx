@@ -182,6 +182,7 @@ export default function BonusList() {
               label="跳到文明"
               value=""
               allowed={groups.map((group) => group.en)}
+              scope={{ kind: 'bonuses' }}
               disabled={groups.length === 0}
               emptyText="跳到文明…"
               hideEmptyIcon

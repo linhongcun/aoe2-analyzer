@@ -1,14 +1,18 @@
 import { civByEn } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { BALLISTICS_TECH_ID, ballisticsScope, isBallisticsActiveForUnit } from '../../../domain/ballistics';
+import { resolveFallbackUnit } from '../../../domain/civUnitFallback';
 import type { CostDiscount } from '../../../domain/costDiscount';
 import { hasIgnoreArmor } from '../../../domain/damageCore';
+import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { getProjectileGuidanceScope, keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { fighterFrom, type Fighter } from '../../../domain/duel';
 import { unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker, type TrainingQuote } from '../../../domain/duelTrainingCost';
+import type { Families } from '../../../domain/family';
 import { resolveMeleeTrample, type MeleeTrampleInfo } from '../../../domain/meleeTrample';
+import { prereqChain } from '../../../domain/prereq';
 import { resolvePassThrough, resolveRangedSplash, type PassThroughInfo, type RangedSplashInfo, type TechAccBoostInfo } from '../../../domain/rangedAoe';
 import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
 import type { StatSet, Tech, Trees, Unit } from '../../../domain/types';
@@ -221,6 +225,99 @@ export function switchSideCiv(
   const { age: nextAge } = resolveSideAge(data, nextCiv, u, spec.age, spec.ageSet);
   const aged = filterExplicitTechsForAge(spec.techs, data.techById, nextCiv, nextAge);
   return { ...spec, civ: nextCiv, techs: filterExplicitTechsForUnit(aged, data.techById, u.id, nextCiv, u.chargeType ?? 0, u.cls) };
+}
+
+export interface DuelAutoSwitchInfo {
+  civEn: string;
+  civZh: string;
+  fromUnitId: number;
+  fromUnitZh: string;
+  toUnitId: number;
+  toUnitZh: string;
+  exitedSubform: boolean;
+}
+
+export type DuelNoticeAction = 'keep' | 'clear' | DuelAutoSwitchInfo;
+
+export interface SwitchSideCivFallbackResult {
+  spec: SideSpec;
+  switched: DuelAutoSwitchInfo | null;
+}
+
+/**
+ * issue 2028：单位 PK 文明选择器模式 1 切文明入口（保留 switchSideCiv 原签名零破坏）。
+ * 目标文明可训练当前原单位时直接委托 switchSideCiv；不可训练时按五顺位确定性自动换兵，
+ * 同步退出子形态、校准最低可用时代并精确裁剪显式科技（含弹道学作用域与前置链收敛）。
+ */
+export function switchSideCivWithFallback(
+  ctx: SimContext,
+  data: { units: readonly Unit[]; byId: Record<number, Unit>; techById: Record<number, Tech>; trees: unknown; fam?: Families },
+  spec: SideSpec,
+  owner: Unit,
+  isSubform: boolean,
+  nextCiv: string,
+): SwitchSideCivFallbackResult {
+  if (owner.civs.includes(nextCiv)) {
+    return { spec: switchSideCiv(data, spec, owner, nextCiv), switched: null };
+  }
+  const pool = data.units.filter((u) => u.civs.length > 0 && !isDuelExcludedUnit(u.id));
+  const fallback = resolveFallbackUnit(owner, nextCiv, pool, data.byId, { fam: data.fam });
+  if (!fallback) {
+    return { spec: switchSideCiv(data, spec, owner, nextCiv), switched: null };
+  }
+  const target = fallback.unit;
+  const { age: nextAge, earlyAgeMarker } = resolveSideAge(data, nextCiv, target, spec.age, spec.ageSet);
+  let nextTechs: SideSpec['techs'];
+  if (Array.isArray(spec.techs)) {
+    const avail = simTechs(ctx, target, nextCiv);
+    const unmodeled = applicableUnmodeledTechIds(avail, target.id, target.combatAbility ?? 0, target.chargeType ?? 0, target.cls);
+    const includeBallistics = ballisticsScope(target.id) === 'normal';
+    const selectableAll = new Set<number>([
+      ...avail.filter((x) => x.ef !== null || (includeBallistics && x.t.id === BALLISTICS_TECH_ID)).map((x) => x.t.id),
+      ...unmodeled,
+      ...applicableTrainingTechs(ctx, target, nextCiv, nextAge, earlyAgeMarker).map((x) => x.tech.id),
+    ]);
+    const kept = new Set<number>();
+    for (const id of spec.techs) {
+      const tech = data.techById[id];
+      if (tech && selectableAll.has(id) && militaryTechAge(nextCiv, id, tech.age) <= nextAge) {
+        kept.add(id);
+      }
+    }
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const id of [...kept]) {
+        const tech = data.techById[id];
+        if (!tech || prereqChain(tech, data.techById).some((p) => selectableAll.has(p.id) && !kept.has(p.id))) {
+          kept.delete(id);
+          changed = true;
+        }
+      }
+    }
+    nextTechs = spec.techs.filter((id) => kept.has(id));
+  } else {
+    nextTechs = spec.techs === 'f' && nextAge < 4 ? 'c' : spec.techs;
+  }
+  const nextSpec: SideSpec = {
+    uid: target.id,
+    civ: nextCiv,
+    age: nextAge,
+    ageSet: spec.ageSet,
+    techs: nextTechs,
+  };
+  return {
+    spec: nextSpec,
+    switched: {
+      civEn: nextCiv,
+      civZh: civByEn(nextCiv)?.zh ?? nextCiv,
+      fromUnitId: owner.id,
+      fromUnitZh: owner.zh,
+      toUnitId: target.id,
+      toUnitZh: target.zh,
+      exitedSubform: isSubform,
+    },
+  };
 }
 
 export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideSpec, fallback: number, relics = 0): SideState {

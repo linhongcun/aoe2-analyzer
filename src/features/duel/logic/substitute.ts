@@ -4,8 +4,10 @@
  * 替代单位是否可用完全由 units.json 的 civs 判定，不手写文明清单。
  */
 
-/** 原单位 id → 区域替代单位 id（只做这两对，其他替代关系进 v0.9.0 候选） */
-export const SUBSTITUTES: Readonly<Record<number, number>> = { 39: 2700, 474: 2701 };
+import { SUBSTITUTES } from '../../../domain/civUnitFallback';
+
+/** 原单位 id → 区域替代单位 id（单源定义在 domain/civUnitFallback.ts，此处重导出保持兼容） */
+export { SUBSTITUTES };
 
 type CivUnit = { civs: readonly string[] };
 
