@@ -15,16 +15,16 @@ import { BattleStageCanvas } from './BattleStageCanvas';
 import '../battle-replay.css';
 
 const REPLAY_NOTE_2D =
-  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含建筑、治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含建筑、僧侣/建筑治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 const REPLAY_NOTE_2D_FF_OFF =
-  '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；不含建筑、治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+  '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；不含建筑、僧侣/建筑治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 
 function buildReplayFooterNote(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean): string {
   if (!envView || envView.isDefault) {
     return !friendlyFireOnAllies && hasModeledSplash ? REPLAY_NOTE_2D_FF_OFF : REPLAY_NOTE_2D;
   }
   const ffPart = !friendlyFireOnAllies && hasModeledSplash ? '；已手动关闭远程溅射友军误伤' : '';
-  return `2D 逐单位仿真（当前环境：${envView.envAndMultPhrase}${ffPart}；不含建筑、治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。`;
+  return `2D 逐单位仿真（当前环境：${envView.envAndMultPhrase}${ffPart}；不含建筑、僧侣/建筑治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。`;
 }
 
 export type BattleReplayProps =

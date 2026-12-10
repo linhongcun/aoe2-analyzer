@@ -4,15 +4,20 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
+import { BALLISTICS_TECH_ID, isBallisticsActiveForUnit } from '../../src/domain/ballistics';
 import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../src/domain/duelUnmodeled';
 import {
   runSim2d,
   SIM2D_DEFAULT_SEED,
+  SIM2D_PROJ_STRIDE,
   SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_SPECIAL_MECH_ORDER,
   SIM2D_UNIT_SPECIAL_STRIDE,
   type Sim2dRowInput,
+  type Sim2dRuntimeProjectile,
 } from '../../src/domain/sim2d';
+import { releaseMeleeOpenerChargeShot, solveInterceptForSpeed, type RangedChargeFireHost } from '../../src/domain/sim2d/combatRangedCharge';
+import { createRuntimeUnit } from '../../src/domain/sim2d/formation';
 import { buildModeledMechanismView, resolveRowSpecialTelemetry } from '../../src/features/duel/logic/duelModeledCopy';
 import { selectedTechsOf } from '../../src/features/duel/logic/duelSide';
 import { computeSim2dEngagedSeconds } from '../../src/features/duel/logic/sim2dAdapter';
@@ -290,6 +295,81 @@ describe('issue 2046: 陆战 6 组充能远程爆发、非目标隔离与火绳�
     const joms = runTechMatch({ uid: 2712, civ: 'Danes', techs: 'f', count: 8 }, { uid: 567, civ: 'Japanese', techs: 'f', count: 8 }, { recordReplay: false });
     expect(joms.bundle.a[0]!.special?.rangedCharge).toBeUndefined();
     expect(joms.ok.summary.specialTelemetry?.a.rangedChargeShots ?? 0).toBe(0);
+  });
+
+  it('撒克逊扈从部队（2705/2706）充能投枪响应弹道学（93）追踪提前量，同时守住全 6 组规则与 isBallisticsActiveForUnit 原语义', () => {
+    const dummyB = mustResolve({ uid: 492, civ: 'Britons', age: 4, techs: [] });
+    const selWith93 = new Set([BALLISTICS_TECH_ID]);
+    const chargeCfg = (uid: number, civ: string, techs: number[], age = 4) => {
+      const res = mustResolve({ uid, civ, age, techs });
+      const bundle = buildSim2dSpecialBundle(ctx, [{ resolved: res, count: 1 }], [{ resolved: dummyB, count: 1 }]);
+      return { res, cfg: bundle.a[0]!.special!.rangedCharge! };
+    };
+
+    // 1. 撒克逊 2705 / 2706：勾选 93 时 hasGuidance === true，未勾选为 false；isBallisticsActiveForUnit 维持 false
+    for (const [uid, age] of [[2705, 3], [2706, 4]] as const) {
+      const on = chargeCfg(uid, 'Saxons', [BALLISTICS_TECH_ID], age);
+      const off = chargeCfg(uid, 'Saxons', [], age);
+      expect(on.res.sel.has(BALLISTICS_TECH_ID)).toBe(true);
+      expect([on.cfg.hasGuidance, off.cfg.hasGuidance], `uid ${uid}`).toEqual([true, false]);
+      expect(isBallisticsActiveForUnit(uid, selWith93), `uid ${uid} normal ballistics`).toBe(false);
+      expect(on.res.F.contact?.ballistics, `uid ${uid} fighter ballistics`).toBe(false);
+    }
+
+    // 2. 全 6 组陆战充能远程单位勾选/不勾选 93 行为核验（无误伤）
+    const groups: readonly [number, string, number[], number[], boolean, boolean][] = [
+      [1968, 'Wu', [BALLISTICS_TECH_ID], [], true, false],
+      [1970, 'Wu', [BALLISTICS_TECH_ID], [], true, false],
+      [2703, 'Varangians', [1474, BALLISTICS_TECH_ID], [1474], true, true],
+      [2704, 'Varangians', [1474, BALLISTICS_TECH_ID], [1474], true, true],
+      [1901, 'Chinese', [BALLISTICS_TECH_ID], [], false, false],
+      [1903, 'Chinese', [BALLISTICS_TECH_ID], [], false, false],
+      [2569, 'Mapuche', [BALLISTICS_TECH_ID], [], true, false],
+      [2571, 'Mapuche', [BALLISTICS_TECH_ID], [], true, false],
+      [1952, 'Wei', [BALLISTICS_TECH_ID], [], true, false],
+    ];
+    for (const [uid, civ, tOn, tOff, expOn, expOff] of groups) {
+      expect([chargeCfg(uid, civ, tOn).cfg.hasGuidance, chargeCfg(uid, civ, tOff).cfg.hasGuidance], `uid ${uid}`).toEqual([expOn, expOff]);
+    }
+
+    // 3. 2D 引擎弹道提前量路径：2706 对横向移动敌军投枪，hasGuidance=true 走 solveInterceptForSpeed 提前量
+    const htOn = chargeCfg(2706, 'Saxons', [BALLISTICS_TECH_ID]);
+    const htOff = chargeCfg(2706, 'Saxons', []);
+    const fireWithCfg = (cfg: typeof htOn.cfg) => {
+      const projectiles: Sim2dRuntimeProjectile[] = [];
+      let seq = 1;
+      const noop = () => {};
+      const host: RangedChargeFireHost = {
+        projectiles, time: 0, dt: 0.05, nextProjId: () => seq++, emitEffect: noop, recordEvent: noop,
+        requestForceCapture: noop, onFirstFire: noop, incShotsFired: noop, firstRangedCharge: { a: false, b: false },
+      };
+      const shooter = createRuntimeUnit({ id: 0, side: 'a', rowIndex: 0, slotInRow: 0, uid: 2706, fighter: { ...htOn.res.F, acc: 1 }, x: 0, y: 0, facing: 0, battleSeed: 1, isDynamicSpawn: false });
+      shooter.special.rangedCharge = 1;
+      const target = createRuntimeUnit({ id: 1, side: 'b', rowIndex: 0, slotInRow: 0, uid: 441, fighter: dummyB.F, x: 6, y: 0, facing: Math.PI, battleSeed: 1, isDynamicSpawn: false });
+      target.vy = 1.8;
+      releaseMeleeOpenerChargeShot(host, shooter, target, cfg);
+      return { proj: projectiles[0]!, shooter, target };
+    };
+    const shotOn = fireWithCfg(htOn.cfg);
+    const shotOff = fireWithCfg(htOff.cfg);
+    const [leadX, leadY] = solveInterceptForSpeed(shotOn.shooter, shotOn.target, htOn.cfg.speed, true);
+    expect([shotOff.proj.landX, shotOff.proj.landY]).toEqual([shotOff.target.x, shotOff.target.y]);
+    expect(shotOn.proj.landX).toBeCloseTo(leadX, 6);
+    expect(shotOn.proj.landY).toBeCloseTo(leadY, 6);
+    expect(shotOn.proj.landY).toBeGreaterThan(shotOn.target.y + 0.5);
+
+    // 4. 完整 runSim2d 端到端验证：10 精锐扈从迎战冲锋匈牙利轻骑（441），勾选 93 后充能投枪飞行轨迹实走提前量
+    const simOn = runTechMatch({ uid: 2706, civ: 'Saxons', techs: [BALLISTICS_TECH_ID], count: 10 }, { uid: 441, civ: 'Magyars', techs: 'f', count: 10 });
+    const simOff = runTechMatch({ uid: 2706, civ: 'Saxons', techs: [], count: 10 }, { uid: 441, civ: 'Magyars', techs: 'f', count: 10 });
+    expect(simOn.ok.summary.specialTelemetry!.a.rangedChargeShots).toBeGreaterThan(0);
+    expect(simOff.ok.summary.specialTelemetry!.a.rangedChargeShots).toBeGreaterThan(0);
+    const aP = simOn.ok.replay!.projectiles;
+    const bP = simOff.ok.replay!.projectiles;
+    let maxProjDelta = 0;
+    for (let i = 0; i < Math.min(aP.length, bP.length); i += SIM2D_PROJ_STRIDE) {
+      maxProjDelta = Math.max(maxProjDelta, Math.abs(aP[i + 2]! - bP[i + 2]!), Math.abs(aP[i + 3]! - bP[i + 3]!), Math.abs(aP[i + 6]! - bP[i + 6]!));
+    }
+    expect(maxProjDelta).toBeGreaterThan(1e-3);
   });
 
   it('葡萄牙火绳枪（573）6 单位精确弹速增量与取消勾选回退', () => {

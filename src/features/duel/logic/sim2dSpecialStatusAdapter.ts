@@ -2,7 +2,7 @@
  * issue 2046：命中状态特效、伤员/低血/阵亡、陆战充能远程与火绳枪弹速的纯数据行配置推导。
  * 从 sim2dSpecialAdapter.ts 抽离，严守 ESLint 行数红线与 100% structuredClone 零函数契约。
  */
-import { isBallisticsActiveForUnit } from '../../../domain/ballistics';
+import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
 import { DAT } from '../../../domain/datEffects';
 import { getProjectileGuidanceScope, hasProjectilePoison } from '../../../domain/duelUnmodeledEco';
 import { hasScriptedUnmodeledTechForUnit } from '../../../domain/scriptedUnmodeled';
@@ -102,7 +102,7 @@ function deriveRangedChargeConfig(resolved: Resolved, selectedTechs: readonly Te
   }
 
   const targetMask = u.chargeTarget ?? (variant === 'bolas' ? 63 : variant === 'fire-archer' ? 191 : 127);
-  const hasGuidance = Boolean(((rcp.smartMode ?? 0) & 1) !== 0 || isBallisticsActiveForUnit(u.id, resolved.sel));
+  const hasGuidance = Boolean(((rcp.smartMode ?? 0) & 1) !== 0 || (resolved.sel.has(BALLISTICS_TECH_ID) && ballisticsScope(u.id) !== null));
 
   // PRD 拍板 #1：撒克逊投枪 2702/2707 含疑为克隆火矛残留的 ca=1，保守按常规穿刺甲落地；火矛 1925（无铁匠铺 techMods）启用无视生物护甲
   const ignoreOrganicArmor = Boolean(rcp.rawIgnoreArmor && !rcp.techMods?.length);
