@@ -1,6 +1,6 @@
 /** 文明加成：按文明分组，搜索、类别和计入档筛选，窄屏只吸顶搜索行。 */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { allCivBonuses, BONUS_CATS, type CivBonusEnt } from '../../../domain/civBonus';
 import { bonusLevel, LEVEL_ZH, type BonusLevel } from '../../../domain/bonusUsage';
@@ -114,9 +114,19 @@ function Segment({
 }
 
 export default function BonusList() {
+  const location = useLocation();
   const [q, setQ] = useSticky('bon.q', ''),
     [cat, setCat] = useSticky('bon.cat', ''),
     [lv, setLv] = useSticky('bon.lv', '');
+  const urlQuery = new URLSearchParams(location.search).get('q');
+  const incomingKey = urlQuery !== null ? `${location.key}:${urlQuery}` : null;
+  const [appliedIncomingKey, setAppliedIncomingKey] = useState<string | null>(null);
+  if (incomingKey !== null && appliedIncomingKey !== incomingKey) {
+    setAppliedIncomingKey(incomingKey);
+    setQ(urlQuery!);
+    setCat('');
+    setLv('');
+  }
   const rootRef = useRef<HTMLElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);

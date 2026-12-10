@@ -5,7 +5,12 @@
  */
 import { readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { civByEn, civs } from '../../src/data';
+import { TECH_AKA, UNIT_ALIASES } from '../../src/data/aliases';
 import { CORE } from '../../src/data/core';
+import { allCivBonuses } from '../../src/domain/civBonus';
+import { collapse } from '../../src/domain/family';
+import { TYPE_ZH } from '../../src/domain/ratings';
 import {
   CHUNK_RELOAD_STORAGE_KEY,
   CHUNK_RELOAD_WINDOW_MS,
@@ -23,7 +28,18 @@ import {
 import { isApplePlatform, searchShortcutLabel } from '../../src/domain/platform';
 import { canStepQuantity, parseStrictDecimal, stepQuantity } from '../../src/domain/qtyStepper';
 import { suggestRoutes } from '../../src/domain/routeSuggestions';
-import { norm, score, search, TIER, type SearchItem } from '../../src/domain/search';
+import {
+  BONUS_INLINE_LIMIT,
+  norm,
+  PY_RESERVE,
+  score,
+  search,
+  searchGrouped,
+  SIEGE_SEARCH_RAM_UNIT_ID,
+  TIER,
+  withSearchPy,
+  type SearchItem,
+} from '../../src/domain/search';
 import { canonicalMetaKey, pageKey, sharePageUrl } from '../../src/domain/sharePage';
 import { decideSimCanonical, parseUnitPath, routeWithQueryCiv, unitHashLocation, unitPath } from '../../src/domain/simRoute';
 import { hasEntryPlacement, LAZY_COMPONENTS, PAGES, SECTION_GROUPS } from '../../src/shared/nav/pageRegistry';
@@ -86,6 +102,237 @@ describe('Search scoring, pinyin, aliases & route registry / retirement (#36 / #
     expect(routeWithQueryCiv(r, 'Britons', ['Franks', 'Britons']).civ).toBe('Franks');
     expect(unitHashLocation('#/unit/569?civ=Franks')).toEqual({ pathname: '/unit/569', search: '?civ=Franks' });
     expect(decideSimCanonical('/unit/569/Franks/4/435', r, { civ: 'Franks', age: 4, ids: [435] }).kind).toBe('keep');
+  });
+});
+
+function buildFullSearchIndex(): SearchItem[] {
+  const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => ({
+    kind: 'page',
+    id: s.key,
+    zh: s.label,
+    en: s.en,
+    href: s.path,
+    sub: s.searchSub ?? s.desc,
+    aliases: s.searchAliases ? [...s.searchAliases] : undefined,
+    badge: s.lane === 'wiki' ? '百科' : '工具',
+  }));
+  const searchEntries: SearchItem[] = PAGES.filter((page) => page.searchEntry).map((page) => ({
+    kind: 'page',
+    id: page.key,
+    zh: page.label!,
+    en: page.en!,
+    href: page.path,
+    sub: page.desc!,
+    aliases: page.searchAliases ? [...page.searchAliases] : undefined,
+    badge: '子页',
+  }));
+  civs.forEach((c) =>
+    items.push({
+      kind: 'civ',
+      id: c.en,
+      zh: c.zh,
+      en: c.en,
+      href: `/civ/${c.en}`,
+      sub: c.ty.map((t) => TYPE_ZH[t]).join(' / '),
+      py: c.py,
+      pyi: c.pyi,
+    }),
+  );
+  collapse(CORE.units, CORE.fam).forEach(({ u, elite }) =>
+    items.push({
+      kind: 'unit',
+      id: String(u.id),
+      zh: u.zh,
+      en: u.en,
+      href: `/unit/${u.id}`,
+      sub: elite ? `${u.bz} · 含精锐` : u.bz,
+      alt: elite ? [elite.zh, elite.en.toLowerCase()] : undefined,
+      aliases: UNIT_ALIASES[u.id],
+      keywords: [...new Set([...u.armc, ...(elite?.armc ?? [])].map(([name]) => name).filter((name) => !/^类别\d+$/.test(name)))],
+      py: u.py,
+      pyi: u.pyi,
+      altPy: elite ? [{ py: elite.py, pyi: elite.pyi }] : undefined,
+    }),
+  );
+  CORE.techs.forEach((t) =>
+    items.push({
+      kind: 'tech',
+      id: String(t.id),
+      zh: t.zh,
+      en: t.en,
+      href: `/tech/${t.id}`,
+      sub: t.bz,
+      alt: TECH_AKA[t.id],
+      py: t.py,
+      pyi: t.pyi,
+    }),
+  );
+  CORE.buildings.forEach((b) =>
+    items.push({
+      kind: 'building',
+      id: String(b.id),
+      zh: b.zh,
+      en: b.en,
+      href: `/building/${b.id}`,
+      sub: '建筑',
+      py: b.py,
+      pyi: b.pyi,
+    }),
+  );
+  allCivBonuses(civs).forEach((b) =>
+    items.push({
+      kind: 'bonus',
+      id: b.id,
+      zh: b.zh,
+      en: b.en,
+      href: `/civ/${b.civ}/bonus/${b.idx}`,
+      sub: `${civByEn(b.civ)!.zh} · ${b.team ? '团队加成' : '文明加成'}`,
+      alt: [civByEn(b.civ)!.zh + b.zh],
+    }),
+  );
+  return [...items, ...searchEntries].map(withSearchPy);
+}
+
+describe('Grouped global search: unique groups, dynamic order, primary priority & bonusMore (#2057)', () => {
+  const fullIndex = buildFullSearchIndex();
+
+  it('produces unique group keys, dynamic pages/entities order, bonuses always last, and omits empty groups', () => {
+    expect(searchGrouped(fullIndex, '')).toEqual({ groups: [], bonusMore: null });
+    expect(searchGrouped(fullIndex, 'zzzzzz-not-found')).toEqual({ groups: [], bonusMore: null });
+
+    for (const q of ['建筑', '攻城', '冲车', '开局', '科技', '圣物', '经济']) {
+      const res = searchGrouped(fullIndex, q);
+      const keys = res.groups.map((g) => g.key);
+      expect(new Set(keys).size, q).toBe(keys.length);
+      expect(keys[0], q).toBe('pages');
+      if (keys.includes('bonuses')) expect(keys.at(-1), q).toBe('bonuses');
+    }
+
+    for (const q of ['市场', '城堡', '伐木']) {
+      const res = searchGrouped(fullIndex, q);
+      const keys = res.groups.map((g) => g.key);
+      expect(new Set(keys).size, q).toBe(keys.length);
+      expect(keys[0], q).toBe('entities');
+      expect(keys, q).toContain('pages');
+      expect(keys.at(-1), q).toBe('bonuses');
+    }
+
+    // Entities rank before bonuses for knight / archer / persians
+    const knight = searchGrouped(fullIndex, '骑士');
+    expect(knight.groups.map((g) => g.key)).toEqual(['entities', 'bonuses']);
+    const knightNames = knight.groups[0]!.items.map((x) => x.zh);
+    expect(knightNames).toEqual(expect.arrayContaining(['骑士', '骑士精神', '条顿骑士', '重装骑士', '游侠']));
+    expect(knight.bonusMore).toBeNull();
+  });
+
+  it('prioritizes primary items up to limit, caps inline bonuses at BONUS_INLINE_LIMIT, handles 0/N overflow and pure-bonus queries', () => {
+    for (const q of ['建筑', '城堡', '攻城', '科技']) {
+      const res = searchGrouped(fullIndex, q);
+      const primaryCount = res.groups.filter((g) => g.key !== 'bonuses').reduce((sum, g) => sum + g.items.length, 0);
+      const bonusGroup = res.groups.find((g) => g.key === 'bonuses')!;
+      expect(bonusGroup.items.length, q).toBeLessThanOrEqual(Math.min(30 - primaryCount, BONUS_INLINE_LIMIT));
+      expect(bonusGroup.shown, q).toBe(bonusGroup.items.length);
+      expect(bonusGroup.total, q).toBeGreaterThan(bonusGroup.shown);
+      expect(res.bonusMore, q).toEqual({
+        href: `/bonuses?q=${encodeURIComponent(q)}`,
+        total: bonusGroup.total,
+        shown: bonusGroup.shown,
+        query: q,
+        queryFiltered: true,
+      });
+    }
+
+    // Primary fills all 30 slots: bonuses group still appears with items=[] and bonusMore (shown=0, total>0)
+    for (const q of ['步兵', '骑兵']) {
+      const res = searchGrouped(fullIndex, q);
+      const entities = res.groups.find((g) => g.key === 'entities')!;
+      const bonuses = res.groups.find((g) => g.key === 'bonuses')!;
+      expect(entities.shown, q).toBe(30);
+      expect(entities.total, q).toBeGreaterThan(30);
+      expect(bonuses.items, q).toEqual([]);
+      expect(bonuses.shown, q).toBe(0);
+      expect(bonuses.total, q).toBeGreaterThan(0);
+      expect(res.bonusMore, q).toMatchObject({
+        href: `/bonuses?q=${encodeURIComponent(q)}`,
+        shown: 0,
+        total: bonuses.total,
+        query: q,
+        queryFiltered: true,
+      });
+    }
+
+    // Pure bonus queries unlock full limit (up to 30) instead of BONUS_INLINE_LIMIT
+    for (const q of ['食物', '升级', '视野']) {
+      const res = searchGrouped(fullIndex, q);
+      expect(res.groups.map((g) => g.key), q).toEqual(['bonuses']);
+      expect(res.groups[0]!.items.length, q).toBeGreaterThan(BONUS_INLINE_LIMIT);
+      expect(res.groups[0]!.items.length, q).toBeLessThanOrEqual(30);
+      expect(res.groups[0]!.shown, q).toBe(res.groups[0]!.total);
+      expect(res.bonusMore, q).toBeNull();
+    }
+  });
+
+  it('preserves PY_RESERVE in both primary and pure-bonus pools, handles pure-pinyin bonusMore fallback, and keeps siege ram href', () => {
+    // Primary pool PY_RESERVE
+    const primaryPool: SearchItem[] = [
+      ...Array.from({ length: 32 }, (_, i) => ({
+        kind: 'unit' as const,
+        id: `u-txt-${i}`,
+        zh: `单位${i}`,
+        en: `abUnit${i}`,
+        href: `/unit/${i}`,
+        sub: '',
+      })),
+      ...Array.from({ length: 8 }, (_, i) => ({
+        kind: 'unit' as const,
+        id: `u-py-${i}`,
+        zh: `拼音单位${i}`,
+        en: `other${i}`,
+        href: `/unit/100${i}`,
+        sub: '',
+        py: `abpy${i}`,
+      })),
+    ];
+    const primaryRes = searchGrouped(primaryPool, 'ab', 30);
+    const primaryPyHits = primaryRes.groups[0]!.items.filter((x) => x.id.startsWith('u-py-'));
+    expect(primaryPyHits.length).toBe(PY_RESERVE);
+
+    // Pure bonus pool PY_RESERVE
+    const bonusPool: SearchItem[] = [
+      ...Array.from({ length: 32 }, (_, i) => ({
+        kind: 'bonus' as const,
+        id: `b-txt-${i}`,
+        zh: `加成${i}`,
+        en: `abBonus${i}`,
+        href: `/civ/Britons/bonus/${i}`,
+        sub: '不列颠 · 文明加成',
+      })),
+      ...Array.from({ length: 8 }, (_, i) => ({
+        kind: 'bonus' as const,
+        id: `b-py-${i}`,
+        zh: `拼音加成${i}`,
+        en: `other${i}`,
+        href: `/civ/Franks/bonus/${i}`,
+        sub: '法兰克 · 文明加成',
+        py: `abpy${i}`,
+      })),
+    ];
+    const bonusRes = searchGrouped(bonusPool, 'ab', 30);
+    expect(bonusRes.groups[0]!.items.length).toBe(30);
+    expect(bonusRes.groups[0]!.items.filter((x) => x.id.startsWith('b-py-')).length).toBe(PY_RESERVE);
+    expect(bonusRes.bonusMore).toMatchObject({ href: '/bonuses?q=ab', queryFiltered: true, shown: 30, total: 40 });
+
+    // Pure pinyin truncation on real data ("gong") falls back to /bonuses without ?q=
+    const gong = searchGrouped(fullIndex, 'gong');
+    expect(gong.bonusMore).not.toBeNull();
+    expect(gong.bonusMore!.queryFiltered).toBe(false);
+    expect(gong.bonusMore!.href).toBe('/bonuses');
+
+    // Backward-compatible search() flattens searchGrouped() and preserves #554 siege ram href
+    const ramFlat = search(fullIndex, '冲车');
+    const ramGrouped = searchGrouped(fullIndex, '冲车');
+    expect(ramFlat).toEqual(ramGrouped.groups.flatMap((g) => g.items));
+    expect(ramFlat.find((x) => x.kind === 'page' && x.id === 'siege')?.href).toBe(`/siege?unit=${SIEGE_SEARCH_RAM_UNIT_ID}`);
   });
 });
 
