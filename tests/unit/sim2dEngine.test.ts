@@ -7,6 +7,9 @@ import { BALLISTICS_TECH_ID, isBallisticsActiveForUnit } from '../../src/domain/
 import { fighterFrom, type Fighter } from '../../src/domain/duelFighter';
 import { resolveMeleeTrample } from '../../src/domain/meleeTrample';
 import { resolvePassThrough, resolveRangedSplash } from '../../src/domain/rangedAoe';
+import { runPhase4CommitDamage, type CombatContext } from '../../src/domain/sim2d/combat';
+import { createRuntimeUnit } from '../../src/domain/sim2d/formation';
+import { SpatialGrid } from '../../src/domain/sim2d/spatialGrid';
 import {
   checkSim2dEligibility,
   runSim2d,
@@ -15,7 +18,9 @@ import {
   SIM2D_EFFECT_KIND,
   SIM2D_MAX_PER_SIDE,
   SIM2D_PROJ_KIND,
+  type Sim2dHitInfo,
   type Sim2dHook,
+  type Sim2dHookContext,
   type Sim2dInput,
   type Sim2dRowInput,
 } from '../../src/domain/sim2d';
@@ -495,5 +500,82 @@ describe('sim2d AC-4: fallback eligibility matrix, batch summary & performance b
       expect(batch.batch.samples).toHaveLength(5);
       expect(batch.batch.aWinRate + batch.batch.bWinRate).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+
+describe('sim2d effective damage accounting', () => {
+  it('clamps same-tick overkill without skipping hit or damaged hooks and excludes allied damage', () => {
+    const unit = (id: number, side: 'a' | 'b', slotInRow: number, uid: number, fighter: Fighter, x: number, y: number) =>
+      createRuntimeUnit({ id, side, rowIndex: 0, slotInRow, uid, fighter, x, y, facing: side === 'a' ? 0 : Math.PI, battleSeed: 1, isDynamicSpawn: false });
+    const attacker = unit(0, 'a', 0, 1, makeSynth({ name: 'Attacker' }), -1, 0);
+    const victim = unit(1, 'b', 0, 2, makeSynth({ name: 'Victim', hp: 30 }), 1, 0);
+    const ally = unit(2, 'a', 1, 3, makeSynth({ name: 'Ally', hp: 20 }), -1, 1);
+    const units = [attacker, victim, ally];
+    const statsA = [{ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
+    const statsB = [{ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
+    const hits: Sim2dHitInfo[] = [];
+    const damaged: number[] = [];
+    let deaths = 0;
+    const hook: Sim2dHook = {
+      id: 'effective-damage-probe',
+      onHit: (_ctx, _attacker, _target, hit) => hits.push(hit),
+      onDamaged: (_ctx, _victim, _attacker, damage) => damaged.push(damage),
+      onDeath: () => deaths++,
+    };
+    const hookCtx: Sim2dHookContext = {
+      time: 0,
+      dt: 0.05,
+      units,
+      spawnUnit: () => null,
+      spawnProjectile: () => undefined,
+      emitEffect: () => undefined,
+    };
+    const damage = (victimId: number, amount: number, isSplash = false) => ({
+      attackerId: 0,
+      attackerSide: 'a' as const,
+      attackerRowIndex: 0,
+      victimId,
+      damage: amount,
+      isStray: false,
+      isSplash,
+      isPassThrough: false,
+      isMelee: true,
+    });
+    const pending = [damage(1, 20), damage(1, 20), damage(1, 20), damage(2, 5, true)];
+    const combatCtx: CombatContext = {
+      units,
+      projectiles: [],
+      pending,
+      grid: new SpatialGrid(1.5, 8),
+      neighbors: [],
+      statsA,
+      statsB,
+      hooks: [hook],
+      hookCtx,
+      friendlyFireOnAllies: true,
+      maxOutlineR: 0.2,
+      maxCombatR: 0.2,
+      time: 0,
+      dt: 0.05,
+      nextProjId: () => 1,
+      emitEffect: () => undefined,
+      onFirstFire: () => undefined,
+      onMeleeContact: () => undefined,
+      onRowDepleted: () => undefined,
+      onDamageOccurred: () => undefined,
+    };
+
+    runPhase4CommitDamage(combatCtx);
+
+    expect(statsA[0]!.damageDealt).toBe(30);
+    expect(hits.map((hit) => hit.damage)).toEqual([20, 20, 20, 5]);
+    expect(hits.map((hit) => hit.appliedDamage)).toEqual([20, 10, 0, 5]);
+    expect(damaged).toEqual([20, 20, 20, 5]);
+    expect(deaths).toBe(1);
+    expect(victim.alive).toBe(false);
+    expect(victim.hp).toBe(0);
+    expect(ally.hp).toBe(15);
+    expect(pending).toHaveLength(0);
   });
 });

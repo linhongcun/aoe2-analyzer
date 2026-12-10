@@ -60,9 +60,9 @@ export function createDismountHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
         });
       }
     },
-    onHit(_ctx, attacker, _target, hit) {
-      if (attacker.spawnKind === 'dismount') {
-        telemetry[attacker.side].dismountDamage += hit.damage;
+    onHit(_ctx, attacker, target, hit) {
+      if (attacker.spawnKind === 'dismount' && target.side !== attacker.side) {
+        telemetry[attacker.side].dismountDamage += hit.appliedDamage;
       }
     },
   };
