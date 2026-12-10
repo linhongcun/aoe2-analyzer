@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { forwardRef, useCallback, useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { WIKI } from '../nav/sections';
 import { Icon, type IconName } from './Icon';
@@ -111,5 +111,141 @@ export function CatalogViewToggle({ value, onChange }: { value: 'grid' | 'compac
         <span>紧凑</span>
       </button>
     </div>
+  );
+}
+
+export const CATALOG_MOBILE_QUERY = '(max-width: 720px)';
+
+const cx = (...parts: readonly (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
+
+interface CatalogToolbarProps extends HTMLAttributes<HTMLDivElement> {
+  filterCard: ReactNode;
+  resultBar?: ReactNode;
+}
+
+export function CatalogToolbar({ filterCard, resultBar, className, ...rest }: CatalogToolbarProps) {
+  return (
+    <div {...rest} className={cx('cat-toolbar', className)} data-cat-toolbar="root">
+      <div className="cat-filter-card" data-cat-toolbar="filter-card">
+        {filterCard}
+      </div>
+      {resultBar}
+    </div>
+  );
+}
+
+interface CatalogFilterToggleProps {
+  count?: number;
+  open: boolean;
+  controls: string;
+  onClick: () => void;
+  alwaysVisible?: boolean;
+  className?: string;
+}
+
+export const CatalogFilterToggle = forwardRef<HTMLButtonElement, CatalogFilterToggleProps>(function CatalogFilterToggle(
+  { count = 0, open, controls, onClick, alwaysVisible = false, className },
+  ref,
+) {
+  const active = open || count > 0;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={cx('cat-filter-toggle', alwaysVisible && 'is-always', active && 'is-on', className)}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onClick}
+    >
+      <Icon name="filter" />
+      <span>{`筛选${count > 0 ? `（${count}）` : ''}`}</span>
+      <Icon name="chevron-down" className="ic cat-filter-chevron" />
+    </button>
+  );
+});
+
+interface CatalogResultBarProps {
+  count: ReactNode;
+  help?: ReactNode;
+  actions: ReactNode;
+  activeBar?: ReactNode;
+  className?: string;
+}
+
+export function CatalogResultBar({ count, help, actions, activeBar, className }: CatalogResultBarProps) {
+  return (
+    <div className={cx('cat-result-bar', className)} data-cat-toolbar="result-bar">
+      <div className="cat-result-count">{count}</div>
+      <div className="cat-result-help-slot">{help}</div>
+      <div className="cat-result-actions">{actions}</div>
+      {activeBar}
+    </div>
+  );
+}
+
+export interface CatalogHelpItem {
+  title: string;
+  body: ReactNode;
+}
+
+export function CatalogHelp({ items, className, listClassName }: { items: readonly CatalogHelpItem[]; className?: string; listClassName?: string }) {
+  return (
+    <details className={cx('cat-result-help', className)}>
+      <summary>
+        <Icon name="circle-help" />
+        <span>目录说明</span>
+        <Icon name="chevron-down" className="ic cat-help-chevron" />
+      </summary>
+      <dl className={cx('cat-help-list', listClassName)}>
+        {items.map((item) => (
+          <div key={item.title}>
+            <dt>{item.title}</dt>
+            <dd>{item.body}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+type HTMLElementRef<T extends HTMLElement> = { readonly current: T | null };
+
+interface UseCatalogFilterFoldOptions {
+  open: boolean;
+  close: () => void;
+  toggleRef: HTMLElementRef<HTMLButtonElement>;
+  panelRef: HTMLElementRef<HTMLDivElement>;
+}
+
+export function useCatalogFilterFold({ open, close, toggleRef, panelRef }: UseCatalogFilterFoldOptions) {
+  const focusedInPanel = useRef(false);
+
+  useEffect(() => {
+    const media = window.matchMedia(CATALOG_MOBILE_QUERY);
+    const trackFocus = (event: FocusEvent) => {
+      focusedInPanel.current = panelRef.current?.contains(event.target as Node) ?? false;
+    };
+    const change = () => {
+      if (media.matches && !open && (focusedInPanel.current || panelRef.current?.contains(document.activeElement))) toggleRef.current?.focus();
+    };
+    document.addEventListener('focusin', trackFocus);
+    media.addEventListener('change', change);
+    window.addEventListener('resize', change);
+    return () => {
+      document.removeEventListener('focusin', trackFocus);
+      media.removeEventListener('change', change);
+      window.removeEventListener('resize', change);
+    };
+  }, [open, panelRef, toggleRef]);
+
+  return useCallback(
+    (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && open && window.matchMedia(CATALOG_MOBILE_QUERY).matches) {
+        event.preventDefault();
+        close();
+        toggleRef.current?.focus();
+      }
+    },
+    [open, close, toggleRef],
   );
 }

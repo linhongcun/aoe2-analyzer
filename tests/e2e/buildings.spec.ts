@@ -4,6 +4,9 @@ test('建筑目录：38 座卡片、类型/时代/首发筛选、拼音检索与
   await openHash('/buildings', { ready: '#bgrid .b-card', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#buildings h1')).toHaveText('建筑');
   await expect(page.locator('#bcnt')).toHaveText('38 / 38 座建筑');
+  const help = page.locator('#buildings .cat-result-help');
+  await expect(help).not.toHaveAttribute('open', '');
+  await help.locator('> summary').click();
   await expect(page.getByRole('navigation', { name: '时代升级说明' }).getByRole('link', { name: '封建时代说明', exact: true })).toHaveAttribute(
     'href',
     '#/tech/101',
@@ -31,7 +34,7 @@ test('建筑目录：38 座卡片、类型/时代/首发筛选、拼音检索与
   await page.locator('#bq').fill('');
   await page.locator('#bdlc').selectOption('none');
   await expect(page.locator('#bcnt')).toHaveText('0 / 38 座建筑');
-  await expect(page.getByRole('status')).toContainText('没有符合条件的建筑');
+  await expect(page.locator('.b-empty[role="status"]')).toContainText('没有符合条件的建筑');
 });
 
 test('建筑详情、文明目录筛选、骡车文案与施工/回血入口（#899/#1911/#921）', async ({ page, openHash }) => {
