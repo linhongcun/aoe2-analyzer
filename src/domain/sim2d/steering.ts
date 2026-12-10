@@ -257,9 +257,9 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     const enemies = u.side === 'a' ? enemiesB : enemiesA;
 
     // 活跃前摇期间原地完成挥击/拉弓（目标仍合法时绝不打断）
-    if (u.windupEndAt !== null && u.windupTargetId >= 0 && u.windupTargetId < units.length) {
-      const wt = units[u.windupTargetId]!;
-      if (wt.alive) {
+    if (u.windupEndAt !== null) {
+      const wt = u.windupTargetId >= 0 && u.windupTargetId < units.length ? units[u.windupTargetId] : undefined;
+      if (wt && wt.alive) {
         const wd = u.fighter.ranged ? edgeDistance(u, wt) : combatEdgeDistance(u, wt);
         const reachOk = u.fighter.ranged
           ? isAboveMinRange(u.minRange, wd) && wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
@@ -276,8 +276,10 @@ export function runPhase1Steering(ctx: Phase1Context): void {
           continue;
         }
       }
+      u.windupStartAt = null;
       u.windupEndAt = null;
       u.windupTargetId = -1;
+      u.nextAttackStartAt = Number.NEGATIVE_INFINITY;
     }
 
     if (!u.fighter.ranged) {
@@ -455,8 +457,7 @@ export function runPhase5MoveAndSeparate(
     }
   }
 
-  // 3 轮 Jacobi 同步碰撞分离（开启拉扯时按镜像不变序累加，消除长战局网格遍历 ULP 偏置）
-  const mirrorOrderSep = kiteA.enabled || kiteB.enabled;
+  // 3 轮 Jacobi 同步碰撞分离（全量按镜像不变序累加，消除网格遍历 ULP 偏置）
   for (let iter = 0; iter < 3; iter++) {
     grid.rebuild(units);
     scratch.dxAcc.fill(0, 0, units.length);
@@ -465,7 +466,7 @@ export function runPhase5MoveAndSeparate(
       const a = units[i]!;
       if (!a.alive) continue;
       grid.queryRadius(a.x, a.y, a.combatRadius + maxCombatR + 0.05, scratch.neighbors);
-      if (mirrorOrderSep && scratch.neighbors.length > 1) sortNeighborsMirrorOrder(scratch.neighbors, units, a.side);
+      if (scratch.neighbors.length > 1) sortNeighborsMirrorOrder(scratch.neighbors, units, a.side);
       for (let k = 0; k < scratch.neighbors.length; k++) {
         const j = scratch.neighbors[k]!;
         if (j === i) continue;

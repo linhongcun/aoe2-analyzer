@@ -354,10 +354,9 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
         const canStart = u.fighter.ranged ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6 : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS;
         if (canStart) {
           const tStart = u.hasAttackedBefore && time - u.nextAttackStartAt <= dt + EPS ? u.nextAttackStartAt : time;
-          u.nextAttackStartAt = tStart + u.fighter.rof;
+          u.windupStartAt = tStart;
           u.windupEndAt = tStart + u.attackDelay;
           u.windupTargetId = target.id;
-          u.hasAttackedBefore = true;
           u.facing = Math.atan2(target.y - u.y, target.x - u.x);
           u.state = SIM2D_UNIT_STATE.Windup;
         }
@@ -366,14 +365,26 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
 
     if (u.windupEndAt !== null && time >= u.windupEndAt - EPS) {
       const target = u.windupTargetId >= 0 && u.windupTargetId < units.length ? units[u.windupTargetId]! : undefined;
+      const windupStart = u.windupStartAt ?? time;
+      u.windupStartAt = null;
       u.windupEndAt = null;
       u.windupTargetId = -1;
-      if (!target || !target.alive) continue;
+      if (!target || !target.alive) {
+        u.nextAttackStartAt = Number.NEGATIVE_INFINITY;
+        u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
+        continue;
+      }
       const d = u.fighter.ranged ? edgeDistance(u, target) : combatEdgeDistance(u, target);
       const reachOk = u.fighter.ranged
         ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
         : d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY;
-      if (!reachOk) continue;
+      if (!reachOk) {
+        u.nextAttackStartAt = Number.NEGATIVE_INFINITY;
+        u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
+        continue;
+      }
+      u.nextAttackStartAt = windupStart + u.fighter.rof;
+      u.hasAttackedBefore = true;
       u.attackFlashUntil = time + 0.15;
       u.lastAttackAt = time;
       u.state = SIM2D_UNIT_STATE.Attacking;
@@ -434,6 +445,7 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
       u.hp = 0;
       u.vx = 0;
       u.vy = 0;
+      u.windupStartAt = null;
       u.windupEndAt = null;
       u.windupTargetId = -1;
       u.state = SIM2D_UNIT_STATE.Dead;

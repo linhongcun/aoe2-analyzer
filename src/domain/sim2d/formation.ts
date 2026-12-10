@@ -62,7 +62,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
   const collisionRadius = p.collisionRadius ?? effectiveCollisionRadius(p.fighter);
   const outlineRadius = p.outlineRadius ?? effectiveOutlineRadius(p.fighter);
   const combatRadius = computeCombatRadius(collisionRadius, outlineRadius);
-  const rawDelay = c?.attackDelaySeconds ?? c?.firstHitDelay ?? 0;
+  const rawDelay = p.fighter.ranged ? (c?.attackDelaySeconds ?? c?.firstHitDelay ?? 0) : 0;
   const attackDelay = Math.max(0, Math.min(rawDelay, p.fighter.rof));
   const projectileSpeed = c?.projectileSpeed ?? SIM2D_PHYSICS.DEFAULT_PROJ_SPEED;
   return {
@@ -86,7 +86,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     friendlyFireDamage: c?.friendlyFireDamage ?? 1,
     hasGuidance: Boolean(c?.ballistics || c?.projectileGuidance),
     isDynamicSpawn: p.isDynamicSpawn,
-    ...(p.spawnKind ? { spawnKind: p.spawnKind } : {}),
+    spawnKind: p.spawnKind,
     maxHp: p.fighter.hp,
     hp: p.fighter.hp,
     alive: true,
@@ -98,6 +98,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     state: SIM2D_UNIT_STATE.Idle,
     targetId: -1,
     nextAttackStartAt: p.nextAttackStartAt ?? 0,
+    windupStartAt: null,
     windupEndAt: null,
     windupTargetId: -1,
     attackFlashUntil: -1,
