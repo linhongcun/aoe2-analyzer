@@ -149,4 +149,10 @@ test('AC-5: 1280/390/360px × 浅深双主题零溢出、数字不折行、44×4
       .filter((x) => x.rect.width > 0 && x.rect.height > 0 && (x.rect.height < 43.5 || x.rect.width < 43.5)),
   );
   expect(smallBtns).toEqual([]);
+
+  // 390px 竖排紧凑高度守卫（防 flex-basis 在 flex-direction: column 下撑出 ~200px 空白）
+  const toggleBox = await page.locator('[data-t="duel-ff-toggle"]').boundingBox();
+  const bannerBox = await page.locator('[data-t="duel-ff-off-banner"]').boundingBox();
+  expect(toggleBox?.height ?? 999).toBeLessThanOrEqual(220);
+  expect(bannerBox?.height ?? 999).toBeLessThanOrEqual(220);
 });
