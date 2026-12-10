@@ -67,10 +67,11 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
           const [s1, u1] = nextRand(attacker.rngState);
           const [s2, u2] = nextRand(s1);
           attacker.rngState = s2;
+          const minRDisp = (primaryTarget?.outlineRadius ?? 0) + 0.35;
           const rDisp =
             attacker.accuracyDispersion > 0
-              ? Math.max(0.35, attacker.accuracyDispersion * distAim * 0.5)
-              : Math.max(0.35, (0.45 * distAim) / Math.max(1, attacker.fighter.rng));
+              ? Math.max(minRDisp, attacker.accuracyDispersion * distAim * 0.5)
+              : Math.max(minRDisp, (0.45 * distAim) / Math.max(1, attacker.fighter.rng));
           const r = rDisp * Math.sqrt(u1);
           const theta = u2 * Math.PI * 2;
           targetX = baseX + r * Math.cos(theta) * attacker.sideSign;
