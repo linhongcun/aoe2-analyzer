@@ -2,7 +2,14 @@
  * issue 2015：确定性 2D 逐单位物理战斗主引擎（runSim2d / runSim2dBatch）。
  * 五阶段 Jacobi 同步循环 + 离手在途弹道尾流收敛 + 末帧严格 === 同源不变量。
  */
-import { inferProjectileKind, runPhase2WindupAndFire, runPhase4CommitDamage, type CombatContext, type PendingDamage } from './combat';
+import {
+  estimateRangedExpectedDamage,
+  inferProjectileKind,
+  runPhase2WindupAndFire,
+  runPhase4CommitDamage,
+  type CombatContext,
+  type PendingDamage,
+} from './combat';
 import { checkSim2dEligibility } from './eligibility';
 import { buildFormations, createRuntimeUnit, toUnitMeta } from './formation';
 import { projectileBaseDamage, runPhase3Projectiles } from './projectiles';
@@ -74,13 +81,13 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const { units, metas } = buildFormations(input.a, input.b, seed);
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];
-  let maxCollR = 0.25;
+  let maxCombatR = 0.25;
   let maxOutlineR = 0.25;
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (u.side === 'a') unitsA.push(u);
     else unitsB.push(u);
-    if (u.collisionRadius > maxCollR) maxCollR = u.collisionRadius;
+    if (u.combatRadius > maxCombatR) maxCombatR = u.combatRadius;
     if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
   }
 
@@ -137,7 +144,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       metas.push(toUnitMeta(u));
       if (u.side === 'a') unitsA.push(u);
       else unitsB.push(u);
-      if (u.collisionRadius > maxCollR) maxCollR = u.collisionRadius;
+      if (u.combatRadius > maxCombatR) maxCombatR = u.combatRadius;
       if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
       for (let h = 0; h < hooks.length; h++) hooks[h]!.onSpawn?.(hookCtx, u);
       return u;
@@ -211,6 +218,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     hookCtx,
     friendlyFireOnAllies,
     maxOutlineR,
+    maxCombatR,
     time: 0,
     dt,
     nextProjId: () => projIdSeq++,
@@ -286,6 +294,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
 
     combatCtx.time = time;
     combatCtx.maxOutlineR = maxOutlineR;
+    combatCtx.maxCombatR = maxCombatR;
 
     if (bothAlive) {
       runPhase1Steering({
@@ -298,8 +307,10 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         kiteB,
         hasMeleeA,
         hasMeleeB,
+        maxCombatR,
         time,
         dt,
+        estimateRangedDamage: estimateRangedExpectedDamage,
         onKiteStart: (side) => recorder.recordEvent({ kind: 'kite_start', t: time, side }),
       });
       runPhase2WindupAndFire(combatCtx, true);
@@ -312,7 +323,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     time = Number((ticks * dt).toFixed(6));
 
     if (bothAlive) {
-      runPhase5MoveAndSeparate(units, grid, scratch, kiteA, kiteB, maxCollR, dt, time, (side) => recorder.recordEvent({ kind: 'retreat_cap', t: time, side }));
+      runPhase5MoveAndSeparate(units, grid, scratch, kiteA, kiteB, maxCombatR, dt, time, (side) => recorder.recordEvent({ kind: 'retreat_cap', t: time, side }));
       noProgressTimer += dt;
       bothKitingTimer = kiteA.activeRetreatThisTick && kiteB.activeRetreatThisTick ? bothKitingTimer + dt : 0;
     }

@@ -3,7 +3,7 @@
  */
 import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
-import { computeInitialGap, effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
+import { computeCombatRadius, computeInitialGap, effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
 import { unitInitialSeed } from './rng';
 import {
   SIM2D_PHYSICS,
@@ -61,6 +61,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
   const c = p.fighter.contact;
   const collisionRadius = p.collisionRadius ?? effectiveCollisionRadius(p.fighter);
   const outlineRadius = p.outlineRadius ?? effectiveOutlineRadius(p.fighter);
+  const combatRadius = computeCombatRadius(collisionRadius, outlineRadius);
   const rawDelay = c?.attackDelaySeconds ?? c?.firstHitDelay ?? 0;
   const attackDelay = Math.max(0, Math.min(rawDelay, p.fighter.rof));
   const projectileSpeed = c?.projectileSpeed ?? SIM2D_PHYSICS.DEFAULT_PROJ_SPEED;
@@ -75,6 +76,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     pic: p.pic,
     collisionRadius,
     outlineRadius,
+    combatRadius,
     speed: Math.max(0, c?.speed ?? 0),
     minRange: Math.max(0, c?.minRange ?? 0),
     attackDelay,
@@ -157,7 +159,7 @@ function layoutSide(side: Sim2dSide, rows: readonly Sim2dRowInput[], frontEdgeDi
   for (const { row, rowIndex } of indexed) {
     const rColl = effectiveCollisionRadius(row.fighter);
     const rOut = effectiveOutlineRadius(row.fighter);
-    const pitch = Math.max(2 * rOut, 2 * rColl) * SIM2D_PHYSICS.FORMATION_SPACING;
+    const pitch = Math.max(2 * rOut, 2 * rColl, SIM2D_PHYSICS.FORMATION_MIN_UNIT_DIAMETER) * SIM2D_PHYSICS.FORMATION_SPACING;
     const cols = Math.max(1, Math.round(Math.sqrt(row.count * SIM2D_PHYSICS.FORMATION_ASPECT)));
     const ranks = Math.ceil(row.count / cols);
 

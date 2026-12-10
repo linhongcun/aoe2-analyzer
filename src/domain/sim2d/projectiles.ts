@@ -142,7 +142,9 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
 
     // 类型 B：passThrough（全程连续线段-圆扫掠并延伸 PASS_THROUGH_EXTRA_DIST = 2.0 格）
     if (p.tier === 'pass-through') {
-      const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, -1);
+      // issue 2024：脱靶穿透弹丸排除主目标防贴脸自击，并按 DE 188329 统一非主目标倍率（passThroughRatio，护甲后保底 1 伤）结算
+      const isStrayShot = !p.isAccurate && !p.fullStrayDamage;
+      const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, isStrayShot ? p.primaryTargetId : -1);
       const ratio = activePassThrough(p.attackerFighter)?.ratio ?? 0.5;
       for (let h = 0; h < hits.length; h++) {
         const k = hits[h]!.unit;
@@ -155,10 +157,14 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         p.hitUnitIds.add(k.id);
         const isFirst = p.hitCount === 0;
         p.hitCount++;
-        const rawDmg = projectileBaseDamage(p, k, attacker) * (isFirst ? 1 : ratio) * p.damageMultiplier;
+        const mult = p.isAccurate && isFirst ? 1 : ratio;
+        const rawDmg = Math.max(1, projectileBaseDamage(p, k, attacker) * mult * p.damageMultiplier);
         const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
         const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
-        if (isFirst && rs) rs.shotsHit++;
+        if (isFirst && rs) {
+          rs.shotsHit++;
+          if (isStrayShot) rs.strayHits++;
+        }
         if (dmg > 0) {
           ctx.pending.push({
             attackerId: p.attackerId,
@@ -166,7 +172,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             attackerRowIndex: p.attackerRowIndex,
             victimId: k.id,
             damage: dmg,
-            isStray: false,
+            isStray: isStrayShot,
             isSplash: false,
             isPassThrough: !isFirst,
             isMelee: false,
@@ -262,7 +268,9 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         continue;
       }
     } else if (inLandingWindow) {
-      const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, -1);
+      // issue 2024：真实脱靶弹道排除主目标防贴脸自击；显式豁免风琴炮 scatter-self（fullStrayDamage: true）
+      const excludeId = p.fullStrayDamage ? -1 : p.primaryTargetId;
+      const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, excludeId);
       if (hits.length > 0) {
         const k = hits[0]!.unit;
         const ic = runInterceptHooks(ctx, p, k);

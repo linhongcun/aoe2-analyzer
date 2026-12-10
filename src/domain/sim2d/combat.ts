@@ -6,7 +6,7 @@ import { activeMeleeTrample, activePassThrough, activeRangedSplash } from '../co
 import { damageByClass, fighterProjectiles, type Fighter } from '../duelFighter';
 import { nextRand } from './rng';
 import type { SpatialGrid } from './spatialGrid';
-import { edgeDistance } from './steering';
+import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './steering';
 import type { RowCombatStats } from './summary';
 import {
   SIM2D_EFFECT_KIND,
@@ -52,6 +52,7 @@ export interface CombatContext {
   hookCtx: Sim2dHookContext;
   friendlyFireOnAllies: boolean;
   maxOutlineR: number;
+  maxCombatR: number;
   time: number;
   dt: number;
   nextProjId: () => number;
@@ -97,6 +98,13 @@ export function computeSingleHitDamage(
   const ca = patch?.ignoreArmor ? (attackerFighter.combatAbility ?? 0) | 1 : attackerFighter.combatAbility;
   const base = totalDamage(damageByClass({ ...attackerFighter, attack: atk, combatAbility: ca }, { ...defender.fighter, armor: arm }));
   return Math.max(1, (base + (patch?.flatBonusDamage ?? 0)) * (patch?.damageMultiplier ?? 1));
+}
+
+/** issue 2024：远程单位单轮齐射对指定目标的期望精准伤害（护甲净伤 × 同型多弹丸数 × 有效精度）。 */
+export function estimateRangedExpectedDamage(u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): number {
+  const effAcc = u.fighter.accuracyMode === 'assume-hit' ? 1 : u.fighter.acc;
+  if (!(effAcc > 0)) return 0;
+  return computeSingleHitDamage(u.fighter, target, u) * fighterProjectiles(u.fighter) * effAcc;
 }
 
 export function inferProjectileKind(f: Fighter): Sim2dProjectileKindCode {
@@ -204,11 +212,11 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
   // issue 2017：chargeType=3（乌鲁米剑士）蓄力近战溅射，按主目标实伤 * blastDamage 写入同步扣血队列
   if (patch?.chargeBlast && patch.chargeBlast.radius > 0 && patch.chargeBlast.damage > 0) {
     const cb = patch.chargeBlast;
-    ctx.grid.queryRadius(target.x, target.y, cb.radius + ctx.maxOutlineR + 0.1, ctx.neighbors);
+    ctx.grid.queryRadius(target.x, target.y, cb.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
     for (let i = 0; i < ctx.neighbors.length; i++) {
       const k = ctx.units[ctx.neighbors[i]!]!;
       if (!k.alive || k.side === u.side || k.id === target.id) continue;
-      if (Math.hypot(k.x - target.x, k.y - target.y) - k.outlineRadius > cb.radius + 1e-6) continue;
+      if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > cb.radius + 1e-6) continue;
       const blastDmg = Math.max(1, Math.floor(mainDmg * cb.damage));
       ctx.pending.push({
         attackerId: u.id,
@@ -227,11 +235,11 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
   // 2D 原生近战圆形践踏：唯一冻结圆心为主目标当前世界坐标 (target.x, target.y)，无论 friendlyFireOnAllies 开闭均严格免友伤
   const trample = activeMeleeTrample(u.fighter);
   if (trample) {
-    ctx.grid.queryRadius(target.x, target.y, trample.radius + ctx.maxOutlineR + 0.1, ctx.neighbors);
+    ctx.grid.queryRadius(target.x, target.y, trample.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
     for (let i = 0; i < ctx.neighbors.length; i++) {
       const k = ctx.units[ctx.neighbors[i]!]!;
       if (!k.alive || k.side === u.side || k.id === target.id) continue;
-      if (Math.hypot(k.x - target.x, k.y - target.y) - k.outlineRadius > trample.radius + 1e-6) continue;
+      if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > trample.radius + 1e-6) continue;
       const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeSingleHitDamage(u.fighter, k, u) * trample.damage;
       if (secDmg > 0) {
         ctx.pending.push({
@@ -272,8 +280,10 @@ function releaseRangedAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Si
       const [s2, u2] = nextRand(s1);
       u.rngState = s2;
       const distAim = Math.hypot(aimX - u.x, aimY - u.y);
+      // issue 2024：脱靶弥散下限自目标轮廓边缘外算 0.35 格，避免近距脱靶落点全落于大轮廓主目标体内
+      const minRDisp = target.outlineRadius + 0.35;
       const rDisp =
-        u.accuracyDispersion > 0 ? Math.max(0.35, u.accuracyDispersion * distAim * 0.5) : Math.max(0.35, (0.45 * distAim) / Math.max(1, u.fighter.rng));
+        u.accuracyDispersion > 0 ? Math.max(minRDisp, u.accuracyDispersion * distAim * 0.5) : Math.max(minRDisp, (0.45 * distAim) / Math.max(1, u.fighter.rng));
       const r = rDisp * Math.sqrt(u1);
       const theta = u2 * Math.PI * 2;
       landX = aimX + r * Math.cos(theta) * u.sideSign;
@@ -340,8 +350,8 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
     if (allowNewStarts && u.windupEndAt === null && time >= u.nextAttackStartAt - EPS && u.targetId >= 0 && u.targetId < units.length) {
       const target = units[u.targetId]!;
       if (target.alive && u.state !== SIM2D_UNIT_STATE.Kiting && u.state !== SIM2D_UNIT_STATE.Moving) {
-        const d = edgeDistance(u, target);
-        const canStart = u.fighter.ranged ? d >= u.minRange - 1e-6 && d <= u.fighter.rng + 1e-6 : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS;
+        const d = u.fighter.ranged ? edgeDistance(u, target) : combatEdgeDistance(u, target);
+        const canStart = u.fighter.ranged ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6 : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS;
         if (canStart) {
           const tStart = u.hasAttackedBefore && time - u.nextAttackStartAt <= dt + EPS ? u.nextAttackStartAt : time;
           u.nextAttackStartAt = tStart + u.fighter.rof;
@@ -359,9 +369,9 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
       u.windupEndAt = null;
       u.windupTargetId = -1;
       if (!target || !target.alive) continue;
-      const d = edgeDistance(u, target);
+      const d = u.fighter.ranged ? edgeDistance(u, target) : combatEdgeDistance(u, target);
       const reachOk = u.fighter.ranged
-        ? d >= u.minRange - 1e-6 && d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
+        ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
         : d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY;
       if (!reachOk) continue;
       u.attackFlashUntil = time + 0.15;
