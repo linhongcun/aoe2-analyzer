@@ -217,7 +217,7 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     const group = runSpecial({ resolved: getRes(559, 'Chinese', 'f'), count: 5 }, { resolved: getRes(569, 'Franks', 'f'), count: 8 });
     expect(group.bundle.enabledHookIds).toContain('secondary-projectile');
     expect(group.opening).toMatchObject({ side: 'a', volleys: 3 });
-    expect(group.opening?.duration).toBeCloseTo(5.1, 6);
+    expect(group.opening?.duration).toBeCloseTo(5.4, 6);
   });
 
   it('builds complete 13-field KiteSummary for single kite, 40-tile cap, dual disengage & mixed cleared front', () => {

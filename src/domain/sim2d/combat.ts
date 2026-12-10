@@ -6,7 +6,7 @@ import { activeMeleeTrample, activePassThrough, activeRangedSplash } from '../co
 import { damageByClass, fighterProjectiles, type Fighter } from '../duelFighter';
 import { nextRand } from './rng';
 import type { SpatialGrid } from './spatialGrid';
-import { edgeDistance } from './steering';
+import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './steering';
 import type { RowCombatStats } from './summary';
 import {
   SIM2D_EFFECT_KIND,
@@ -52,6 +52,7 @@ export interface CombatContext {
   hookCtx: Sim2dHookContext;
   friendlyFireOnAllies: boolean;
   maxOutlineR: number;
+  maxCombatR: number;
   time: number;
   dt: number;
   nextProjId: () => number;
@@ -204,11 +205,11 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
   // issue 2017：chargeType=3（乌鲁米剑士）蓄力近战溅射，按主目标实伤 * blastDamage 写入同步扣血队列
   if (patch?.chargeBlast && patch.chargeBlast.radius > 0 && patch.chargeBlast.damage > 0) {
     const cb = patch.chargeBlast;
-    ctx.grid.queryRadius(target.x, target.y, cb.radius + ctx.maxOutlineR + 0.1, ctx.neighbors);
+    ctx.grid.queryRadius(target.x, target.y, cb.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
     for (let i = 0; i < ctx.neighbors.length; i++) {
       const k = ctx.units[ctx.neighbors[i]!]!;
       if (!k.alive || k.side === u.side || k.id === target.id) continue;
-      if (Math.hypot(k.x - target.x, k.y - target.y) - k.outlineRadius > cb.radius + 1e-6) continue;
+      if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > cb.radius + 1e-6) continue;
       const blastDmg = Math.max(1, Math.floor(mainDmg * cb.damage));
       ctx.pending.push({
         attackerId: u.id,
@@ -227,11 +228,11 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
   // 2D 原生近战圆形践踏：唯一冻结圆心为主目标当前世界坐标 (target.x, target.y)，无论 friendlyFireOnAllies 开闭均严格免友伤
   const trample = activeMeleeTrample(u.fighter);
   if (trample) {
-    ctx.grid.queryRadius(target.x, target.y, trample.radius + ctx.maxOutlineR + 0.1, ctx.neighbors);
+    ctx.grid.queryRadius(target.x, target.y, trample.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
     for (let i = 0; i < ctx.neighbors.length; i++) {
       const k = ctx.units[ctx.neighbors[i]!]!;
       if (!k.alive || k.side === u.side || k.id === target.id) continue;
-      if (Math.hypot(k.x - target.x, k.y - target.y) - k.outlineRadius > trample.radius + 1e-6) continue;
+      if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > trample.radius + 1e-6) continue;
       const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeSingleHitDamage(u.fighter, k, u) * trample.damage;
       if (secDmg > 0) {
         ctx.pending.push({
@@ -340,8 +341,10 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
     if (allowNewStarts && u.windupEndAt === null && time >= u.nextAttackStartAt - EPS && u.targetId >= 0 && u.targetId < units.length) {
       const target = units[u.targetId]!;
       if (target.alive && u.state !== SIM2D_UNIT_STATE.Kiting) {
-        const d = edgeDistance(u, target);
-        const canStart = u.fighter.ranged ? d >= u.minRange - 1e-6 && d <= u.fighter.rng + 1e-6 : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS;
+        const d = u.fighter.ranged ? edgeDistance(u, target) : combatEdgeDistance(u, target);
+        const canStart = u.fighter.ranged
+          ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6
+          : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS;
         if (canStart) {
           const tStart = u.hasAttackedBefore && time - u.nextAttackStartAt <= dt + EPS ? u.nextAttackStartAt : time;
           u.nextAttackStartAt = tStart + u.fighter.rof;
@@ -359,9 +362,9 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
       u.windupEndAt = null;
       u.windupTargetId = -1;
       if (!target || !target.alive) continue;
-      const d = edgeDistance(u, target);
+      const d = u.fighter.ranged ? edgeDistance(u, target) : combatEdgeDistance(u, target);
       const reachOk = u.fighter.ranged
-        ? d >= u.minRange - 1e-6 && d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
+        ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
         : d <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY;
       if (!reachOk) continue;
       u.attackFlashUntil = time + 0.15;

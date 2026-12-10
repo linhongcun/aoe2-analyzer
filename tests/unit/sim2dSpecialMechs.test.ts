@@ -442,9 +442,9 @@ describe('sim2d statistics accounting regression', () => {
     }
 
     const organ = byIdResult.get('organ-briton')!.summary.a.rows[0]!;
-    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([600, 319, 245]);
+    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([456, 182, 120]);
     const hussite = byIdResult.get('hussite-briton')!.summary.a.rows[0]!;
-    expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1266, 791]);
+    expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1650, 821]);
   });
 
   it('covers every dynamic secondary projectile family plus pass-through and ranged splash rows', () => {

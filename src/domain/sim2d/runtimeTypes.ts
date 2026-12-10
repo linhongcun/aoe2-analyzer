@@ -31,6 +31,7 @@ export interface Sim2dRuntimeUnit {
   readonly pic?: Unit['pic'];
   readonly collisionRadius: number;
   readonly outlineRadius: number;
+  readonly combatRadius: number;
   readonly speed: number;
   readonly minRange: number;
   readonly attackDelay: number;
