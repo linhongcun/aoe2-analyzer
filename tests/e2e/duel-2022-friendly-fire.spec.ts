@@ -81,7 +81,7 @@ test('AC-2 & AC-4: 单兵群战重投/战狼号 bal=0 友伤、对敌累计输�
   await expect(page.locator('[data-t="mixed-acc-boost-note"]')).toContainText('由 92% 提到 100%');
 });
 
-test('AC-3 & AC-5: 女真 -50% 实算披露、掷弹兵 1911 隔离、无溅射零噪音、0 友伤静默与超 60 人降级', async ({ page, openHash }) => {
+test('AC-3 & AC-5: 女真 -50% 实算披露、掷弹兵 1911 隔离、无溅射零噪音、0 友伤静默与超 120 人降级', async ({ page, openHash }) => {
   // 女真 20 长戟 + 6 手推炮 + 10 掷弹兵 vs 20 游侠
   const jurUrl = mixUrl(
     { civ: 'Jurchens', age: '4', techs: ['67', '68', '75', '74', '76', '377'], rows: [{ uid: '359', qty: '20' }, { uid: '36', qty: '6' }, { uid: '1911', qty: '10' }] },
@@ -107,13 +107,13 @@ test('AC-3 & AC-5: 女真 -50% 实算披露、掷弹兵 1911 隔离、无溅射�
   await expect(page.locator('[data-t="duel-ff-toggle"]')).toHaveCount(0);
   await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('掷弹兵');
 
-  // 无溅射 17 游侠 vs 27 长戟隐藏开关；纯远程 5 重投 vs 30 劲弩保留开关但隐藏统计卡；超 60 人降级态
+  // 无溅射 17 游侠 vs 27 长戟隐藏开关；纯远程 5 重投 vs 30 劲弩保留开关但隐藏统计卡；超 120 人降级态
   await openHash('/duel?a=569.Franks.4.c&b=359.Bulgarians.4.c&m=n&na=17&nb=27', { ready: '#duel-res' });
   await expect(page.locator('[data-t="duel-ff-toggle"]')).toHaveCount(0);
   await openHash('/duel?a=588.Celts.4.f&b=492.Britons.4.f&m=n&na=5&nb=30', { ready: '#duel-res' });
   await expect(page.locator('[data-t="duel-ff-toggle"]')).toBeVisible();
   await expect(page.locator('[data-t="duel-ff-summary"]')).toHaveCount(0);
-  await openHash('/duel?a=588.Slavs.4.f&b=569.Franks.4.f&m=n&na=65&nb=65', { ready: '#duel-res' });
+  await openHash('/duel?a=588.Slavs.4.f&b=569.Franks.4.f&m=n&na=130&nb=130', { ready: '#duel-res' });
   await expect(page.locator('[data-t="duel-ff-status"]')).toHaveText('超 2D 上限 · 解析暂不计');
   await expect(page.locator('[data-t="replay-fallback"]')).toContainText('不含远程溅射友军误伤');
 });

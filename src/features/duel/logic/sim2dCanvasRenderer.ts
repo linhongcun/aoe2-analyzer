@@ -59,6 +59,11 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
   const toY = (wy: number) => height * 0.5 + (wy - cy) * scale;
   const gridStep = scale * 2 >= 42 ? 2 : 5;
   const cam: Sim2dCamera = { width, height, cx, cy, scale, gridStep, toX, toY };
+  const denseMode = unitCount > 120 || scale < 13;
+  const compactMinR = scale < 12.5 ? 3.5 : scale < 16 ? 4.4 : 5.2;
+  const compactMaxR = scale < 12.5 ? 6.5 : 18;
+  const unitRadiusPx = (outlineR: number) =>
+    denseMode ? Math.min(compactMaxR, Math.max(compactMinR, outlineR * scale)) : Math.min(18, Math.max(6, outlineR * scale));
 
   ctx.save();
   // 1. 地层：平地底色 + 阵营洗底 + 网格 + 中轴 + 40 格退距线 + 盲区环
@@ -145,16 +150,17 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
   // 1.5 胡斯派战车后排 50% 掩护扇区（绘于单位底层，绝不遮挡图标）
   drawHussiteCoverSectors(ctx, replay, frameBase, cam, palette);
 
-  // 2. 阵亡淡出层（0..2s 淡出，残留 0.12 幽灵环与叉号；严格跳过 Unborn）
+  // 2. 阵亡淡出层（0..2s 淡出，常规残留 0.12 / 高密度 0.08 幽灵环与叉号；严格跳过 Unborn）
+  const restAlpha = denseMode ? 0.08 : 0.12;
   for (let i = 0; i < unitCount; i++) {
     const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
     if (unitFrames[off + 4] !== SIM2D_UNIT_STATE.Dead) continue;
     const dtDead = deathTimes[i]! >= 0 ? Math.max(0, t - deathTimes[i]!) : DEATH_FADE_SEC;
-    const alpha = dtDead < DEATH_FADE_SEC ? 0.12 + 0.45 * (1 - dtDead / DEATH_FADE_SEC) : 0.12;
+    const alpha = dtDead < DEATH_FADE_SEC ? restAlpha + 0.45 * (1 - dtDead / DEATH_FADE_SEC) : restAlpha;
     const sx = toX(unitFrames[off]!);
     const sy = toY(unitFrames[off + 1]!);
-    const rPx = Math.min(18, Math.max(6, units[i]!.outlineRadius * scale));
-    const cross = Math.max(3, rPx * 0.42);
+    const rPx = unitRadiusPx(units[i]!.outlineRadius);
+    const cross = Math.max(denseMode ? 2 : 3, rPx * 0.42);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = palette.border;
@@ -207,12 +213,13 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     const facing = unitFrames[off + 2]!;
     const hpRatio = Math.max(0, Math.min(1, unitFrames[off + 3]!));
     const stateCode = unitFrames[off + 4]!;
-    const rPx = Math.min(18, Math.max(6, u.outlineRadius * scale));
+    const rPx = unitRadiusPx(u.outlineRadius);
+    const compactUnit = denseMode && rPx < 5.6;
     const sideColor = u.side === 'a' ? palette.sideA : palette.sideB;
     const icon = rPx >= 9 ? getSim2dUnitIcon(u.pic, onIconReady) : null;
 
-    drawUnitShape(ctx, sx, sy, rPx, u, sideColor, palette.surface, icon);
-    drawFacingMarker(ctx, sx, sy, rPx, facing, u.side, sideColor, palette.surface);
+    drawUnitShape(ctx, sx, sy, rPx, u, sideColor, palette.surface, icon, compactUnit);
+    drawFacingMarker(ctx, sx, sy, rPx, facing, u.side, sideColor, palette.surface, compactUnit);
 
     if (stateCode === SIM2D_UNIT_STATE.Windup) {
       ctx.save();
@@ -244,17 +251,24 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
       ctx.restore();
     }
 
-    const barW = Math.max(14, Math.min(34, rPx * 2.1));
-    const barH = rPx >= 11 ? 4 : 3;
+    // issue 2044：全场存活 > 120 且高密度模式下仅绘制受损单位血条，避免步/骑混编割裂
+    const showHpBar = !(denseMode && aliveCount > 120) || hpRatio < 0.995;
+    const barW = denseMode ? Math.max(7.5, Math.min(20, rPx * 1.9)) : Math.max(14, Math.min(34, rPx * 2.1));
+    const barH = denseMode ? 2.4 : rPx >= 11 ? 4 : 3;
+    const hpGap = denseMode ? 2 : HP_GAP_PX;
     const bx = sx - barW * 0.5;
-    const by = sy - rPx - HP_GAP_PX - barH;
-    ctx.fillStyle = palette.control;
-    ctx.fillRect(bx, by, barW, barH);
-    ctx.fillStyle = hpRatio > 0.5 ? palette.hpGood : hpRatio > 0.25 ? palette.hpWarn : palette.hpBad;
-    ctx.fillRect(bx, by, barW * hpRatio, barH);
-    ctx.strokeStyle = palette.border;
-    ctx.lineWidth = 0.8;
-    ctx.strokeRect(bx, by, barW, barH);
+    const by = sy - rPx - hpGap - barH;
+    if (showHpBar) {
+      ctx.fillStyle = palette.control;
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.fillStyle = hpRatio > 0.5 ? palette.hpGood : hpRatio > 0.25 ? palette.hpWarn : palette.hpBad;
+      ctx.fillRect(bx, by, barW * hpRatio, barH);
+      if (!denseMode) {
+        ctx.strokeStyle = palette.border;
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(bx, by, barW, barH);
+      }
+    }
 
     if (replay.unitSpecialFrames) {
       const spOff = (frameBase + i) * SIM2D_UNIT_SPECIAL_STRIDE;

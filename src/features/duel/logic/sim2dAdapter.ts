@@ -27,6 +27,12 @@ export const DUEL_SIM2D_BATCH_RUNS = Math.min(10, SIM2D_MAX_BATCH_RUNS);
 
 export type DuelEngineKind = 'sim2d' | 'analytic-fallback' | 'static-fallback';
 
+export const MIXED_ENGINE_MODEL_LABEL: Readonly<Record<DuelEngineKind, string>> = {
+  sim2d: '开阔平地 2D 逐单位仿真',
+  'analytic-fallback': '开阔平地快速解析模型',
+  'static-fallback': '静态对照回落',
+};
+
 export interface Sim2dOpeningSummary {
   readonly side: Sim2dSide;
   readonly volleys: number;
@@ -34,8 +40,9 @@ export interface Sim2dOpeningSummary {
 }
 
 export interface Sim2dFallbackNotice {
-  readonly kind: 'over-unit-cap' | 'static-fallback';
+  readonly kind: 'over-unit-cap' | 'worker-error' | 'static-fallback';
   readonly reason: Sim2dFallbackReason | 'worker-error';
+  readonly isTimeout?: boolean;
   readonly limit: number;
   readonly na: number;
   readonly nb: number;
@@ -225,14 +232,21 @@ export function formatSim2dFallback(fb: Sim2dFallback, na: number, nb: number): 
   };
 }
 
-export function formatSim2dWorkerErrorFallback(message: string, na: number, nb: number): Sim2dFallbackNotice {
+export function formatSim2dWorkerErrorFallback(
+  message: string,
+  na: number,
+  nb: number,
+  isTimeout?: boolean,
+): Sim2dFallbackNotice {
+  const detailText = message || '2D 后台推演异常，已自动回落快速解析引擎。';
   return {
-    kind: 'static-fallback',
+    kind: 'worker-error',
     reason: 'worker-error',
+    isTimeout: isTimeout ?? /超时|timeout/i.test(detailText),
     limit: SIM2D_MAX_PER_SIDE,
     na,
     nb,
-    detailText: message || '2D 后台推演异常，已自动回落快速解析引擎。',
+    detailText,
   };
 }
 

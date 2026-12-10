@@ -33,17 +33,26 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
     a: isSideEligible(input.a, input.b),
     b: isSideEligible(input.b, input.a),
   };
+  const wagonsBySide: Record<Sim2dSide, Sim2dRuntimeUnit[]> = { a: [], b: [] };
+  const otherAllyAlive: Record<Sim2dSide, number> = { a: 0, b: 0 };
 
   return {
     id: 'hussite-cover',
     onSpawn(_ctx, unit) {
+      if (!HUSSITE_UIDS.has(unit.uid)) otherAllyAlive[unit.side]++;
       if (unit.isDynamicSpawn || !activeSide[unit.side]) return;
       if (rowSpecial(input, unit)?.hussiteCover) {
         if (!unit.special.custom) unit.special.custom = {};
         unit.special.custom.hussiteActive = true;
+        if (HUSSITE_UIDS.has(unit.uid)) wagonsBySide[unit.side].push(unit);
       }
     },
-    onTick(ctx, unit) {
+    onDeath(_ctx, victim) {
+      if (!HUSSITE_UIDS.has(victim.uid)) {
+        otherAllyAlive[victim.side] = Math.max(0, otherAllyAlive[victim.side] - 1);
+      }
+    },
+    onTick(_ctx, unit) {
       if (!unit.alive || unit.isDynamicSpawn) return;
       if (!rowSpecial(input, unit)?.hussiteCover) return;
       if (!unit.special.custom) unit.special.custom = {};
@@ -51,20 +60,21 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
         unit.special.custom.hussiteActive = false;
         return;
       }
-      unit.special.custom.hussiteActive = ctx.units.some((x) => x.alive && x.side === unit.side && !HUSSITE_UIDS.has(x.uid));
+      unit.special.custom.hussiteActive = otherAllyAlive[unit.side] > 0;
     },
     onProjectileIntercept(ctx, proj, target) {
       if (proj.attackerSide === target.side || HUSSITE_UIDS.has(target.uid)) return;
       if (!activeSide[target.side]) return;
+      const wagons = wagonsBySide[target.side];
+      if (!wagons.length) return;
       const dx = target.x - proj.startX;
       const dy = target.y - proj.startY;
       const len2 = dx * dx + dy * dy;
       if (len2 <= EPS) return;
 
-      for (let i = 0; i < ctx.units.length; i++) {
-        const w = ctx.units[i]!;
-        if (!w.alive || w.side !== target.side || w.isDynamicSpawn || !HUSSITE_UIDS.has(w.uid)) continue;
-        if (!rowSpecial(input, w)?.hussiteCover) continue;
+      for (let i = 0; i < wagons.length; i++) {
+        const w = wagons[i]!;
+        if (!w.alive) continue;
         const tProj = ((w.x - proj.startX) * dx + (w.y - proj.startY) * dy) / len2;
         if (tProj <= 0 || tProj >= 1) continue;
         const cx = proj.startX + dx * tProj;

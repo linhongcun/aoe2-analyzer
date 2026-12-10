@@ -69,10 +69,10 @@ const vgSidesOf = (A: Resolved, B: Resolved, secA: number, secB: number) => [
 ];
 
 export function OneVOne({
-  A, B, outcome, envView, showPendingOverlay, onRetrySeed, onResetSeed, batch, resultElRef, headingRef,
+  A, B, outcome, envView, showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, resultElRef, headingRef,
 }: {
   A: Resolved; B: Resolved; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView;
-  showPendingOverlay?: boolean; onRetrySeed?: () => void; onResetSeed?: () => void;
+  showPendingOverlay?: boolean; onRetrySeed?: () => void; onResetSeed?: () => void; onRetrySim2d?: () => void;
   batch?: UseSim2dBatchController; resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>;
 }) {
   const sim = outcome.sim2d;
@@ -117,7 +117,7 @@ export function OneVOne({
 
   const summary = outcome.stickySummary ?? summarizeOneVOne(A, B, fallback!);
   const wn = summary.headline;
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, true, false, envView);
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, true, false, envView, outcome.fallbackNotice?.reason);
 
   if (sim) {
     const s = sim.summary;
@@ -240,13 +240,14 @@ export function OneVOne({
         </aside>
       )}
       <DuelUnmodeledNotes
-        usesContact={false}
+        usesContact={r.mode === 'contact'}
         entries={unmodeledEntries(A, B)}
         vgSides={vgSidesOf(A, B, vgSec[0], vgSec[1])}
         engineKind={outcome.engineKind}
         fallbackLimit={outcome.fallbackNotice?.limit}
+        fallbackReason={outcome.fallbackNotice?.reason}
       />
-      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} />}
+      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} onRetry={onRetrySim2d} />}
       <ShareImage
         title={`${A.u.zh} 对 ${B.u.zh}：${wn}`}
         stats={
@@ -265,11 +266,11 @@ export function OneVOne({
 
 export function Group({
   A, B, na, nb, bud, budgetMode = 'r', outcome, envView, friendlyFireOnAllies = true, onRestoreFriendlyFire,
-  showPendingOverlay, onRetrySeed, onResetSeed, batch, resultElRef, headingRef,
+  showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, resultElRef, headingRef,
 }: {
   A: Resolved; B: Resolved; na: number; nb: number; bud: number; budgetMode?: 'r' | 'w'; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView;
   friendlyFireOnAllies?: boolean; onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean;
-  onRetrySeed?: () => void; onResetSeed?: () => void; batch?: UseSim2dBatchController;
+  onRetrySeed?: () => void; onResetSeed?: () => void; onRetrySim2d?: () => void; batch?: UseSim2dBatchController;
   resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>;
 }) {
   const sim = outcome.sim2d;
@@ -301,7 +302,7 @@ export function Group({
   const summary = outcome.stickySummary ?? summarizeGroup(A, B, g!, { na, nb })!;
   const wn = summary.headline;
   const hasModeledSplash = singleDuelHasModeledSplash(A, B);
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView);
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView, outcome.fallbackNotice?.reason);
 
   if (sim) {
     const s = sim.summary;
@@ -437,8 +438,9 @@ export function Group({
         vgSides={vgSidesOf(A, B, fbGroup.contact.a[0]!.meleeUnitSeconds, fbGroup.contact.b[0]!.meleeUnitSeconds)}
         engineKind={outcome.engineKind}
         fallbackLimit={outcome.fallbackNotice?.limit}
+        fallbackReason={outcome.fallbackNotice?.reason}
       />
-      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} />}
+      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} onRetry={onRetrySim2d} />}
       <GroupContact
         value={fbGroup.contact}
         status={fbGroup.status}

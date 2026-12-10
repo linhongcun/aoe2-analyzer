@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mixedDataVersion } from '../../src/domain/mixedDuelParams';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
-import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test } from './fixtures';
 
 const DATA_SOURCES = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'));
 const CURRENT_DATA = mixedDataVersion(DATA_SOURCES);
@@ -202,4 +202,47 @@ test('开阔平地共享接触面与侧翼展开（#2008）：双代旧链温和
   await gReplay.locator('[data-t="replay-marker-melee-contact"]').click();
   await expect(gReplay.locator('[data-t="replay-phase"]')).toContainText('近战接敌 · 包抄交锋中');
   await expectNoHorizontalOverflow(page);
+});
+
+test('issue 2044: 混编超 120 人回落全链口径自洽（眉标/徽标/规则/快照/页底）与 360/390/1280 双主题 Axe 0 违规', async ({ page, openHash }) => {
+  const qOver = new URLSearchParams({
+    m: 'mix',
+    rule: MIXED_RULE,
+    data: CURRENT_DATA,
+    ma: JSON.stringify({
+      civ: 'Goths',
+      age: '4',
+      techs: [],
+      rows: [
+        { uid: '359', qty: '80' },
+        { uid: '5', qty: '50' },
+      ],
+    }),
+    mb: JSON.stringify({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '40' }] }),
+  });
+  await openHash(`/duel?${qOver}`, { ready: '[data-testid="mixed-result"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+
+  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
+  await expect(page.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 开阔平地快速解析模型');
+  await expect(page.locator('[data-t="mix-footer"]')).toContainText('开阔平地快速解析模型');
+  await expect(page.locator('[data-t="replay-fallback"]')).toHaveAttribute('data-fallback-kind', 'over-unit-cap');
+  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('每侧最多 120 人');
+
+  // 展开规则与本次输入快照，核实无 60 残留且规则快照诚实标明超 120 回落
+  await page.locator('.mix-rules > details > summary').click();
+  await expect(page.locator('.mix-rules-body')).toContainText('超 120 人回落解析不计友伤');
+  await expect(page.locator('.mix-rules-body')).not.toContainText('超 60 人');
+  await page.locator('details.mix-input-snapshot > summary').click();
+  await expect(page.locator('[data-t="mix-snapshot-rule"]')).toContainText('单侧超 120 人自动回落');
+
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const width of [360, 390, 1280] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoHorizontalOverflow(page, `mix-overcap ${theme}@${width}`);
+      await expectNoWrappedNums(page, '#duel', `mix-overcap ${theme}@${width}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectAxeClean(page, { include: '#duel', tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], label: `mix-overcap ${theme}@1280` });
+  }
 });

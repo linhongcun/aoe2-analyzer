@@ -18,9 +18,12 @@ import {
   deriveSim2dOpeningSummary,
   DUEL_SIM2D_BATCH_RUNS,
   formatSim2dFallback,
+  formatSim2dWorkerErrorFallback,
+  MIXED_ENGINE_MODEL_LABEL,
   nextRandomSeed,
   sampleSim2dOneHitTimes,
 } from '../../src/features/duel/logic/sim2dAdapter';
+import { buildShareNote } from '../../src/features/duel/components/DuelResults';
 import { SIM2D_PALETTE_TOKENS } from '../../src/features/duel/logic/sim2dPalette';
 import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
 import { alignEventFrame, buildSim2dReplayViewModel, deriveSim2dPhase, getSim2dFrameMetrics } from '../../src/features/duel/logic/sim2dViewModel';
@@ -302,5 +305,22 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     // Fallback notice formatter uses dynamic SIM2D_MAX_PER_SIDE
     const fb = formatSim2dFallback({ status: 'fallback', reason: 'over-unit-cap', message: 'over cap', limit: SIM2D_MAX_PER_SIDE }, 150, 150);
     expect(fb).toMatchObject({ kind: 'over-unit-cap', limit: SIM2D_MAX_PER_SIDE, na: 150, nb: 150 });
+
+    // issue 2044: three-state worker-error notice, MIXED_ENGINE_MODEL_LABEL & buildShareNote attribution
+    const weTimeout = formatSim2dWorkerErrorFallback('2D 仿真超时（10000ms），已重置 Worker', 120, 120, true);
+    expect(weTimeout).toMatchObject({ kind: 'worker-error', reason: 'worker-error', isTimeout: true, limit: 120, na: 120, nb: 120 });
+    const weRuntime = formatSim2dWorkerErrorFallback('Worker runtime crash', 120, 120, false);
+    expect(weRuntime).toMatchObject({ kind: 'worker-error', reason: 'worker-error', isTimeout: false, limit: 120, na: 120, nb: 120 });
+    expect(formatSim2dWorkerErrorFallback('request timeout', 10, 10).isTimeout).toBe(true);
+    expect(MIXED_ENGINE_MODEL_LABEL).toEqual({
+      sim2d: '开阔平地 2D 逐单位仿真',
+      'analytic-fallback': '开阔平地快速解析模型',
+      'static-fallback': '静态对照回落',
+    });
+    const shareWorker = buildShareNote('analytic-fallback', false, 188329, true, false, null, 'worker-error');
+    expect(shareWorker).toBe('快速解析估算（2D 后台推演超时或异常回落；开阔平地近似，不含友伤）；不含建筑与治疗。');
+    expect(shareWorker).not.toContain('超 2D 上限');
+    const shareStaticWorker = buildShareNote('static-fallback', false, 188329, true, false, null, 'worker-error');
+    expect(shareStaticWorker).toContain('2D 后台推演超时或异常回落');
   });
 });

@@ -44,8 +44,12 @@ export interface UseSim2dRunState<TMeta> {
   readonly eligibilityFallback: Sim2dFallback | null;
   /** Worker 异常回落文案 */
   readonly workerError: string | null;
+  /** Worker 异常类型（timeout / runtime） */
+  readonly workerErrorKind: 'timeout' | 'runtime' | null;
   /** 仅单次推演耗时 > 120ms 为 true */
   readonly showPendingOverlay: boolean;
+  /** 事件驱动清错并在当前 URL 原地重建 2D 推演 */
+  readonly retry: () => void;
 }
 
 /** 单局 2D 推演 Hook：同步预检短路、单调 runId 防竞态、120ms 防抖遮罩、同模式配套快照承接。 */
@@ -59,8 +63,15 @@ export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput
   }, [enabled, simInput]);
 
   const [lastSnapshot, setLastSnapshot] = useState<Sim2dCommittedSnapshot<TMeta> | null>(null);
-  const [errorState, setErrorState] = useState<{ sig: string; message: string } | null>(null);
+  const [errorState, setErrorState] = useState<{ sig: string; message: string; kind: 'timeout' | 'runtime' } | null>(null);
   const [pendingSig, setPendingSig] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  const retry = useCallback(() => {
+    setErrorState(null);
+    setPendingSig(null);
+    setRetryNonce((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -94,11 +105,11 @@ export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput
       setPendingSig((prev) => (prev === configSig ? null : prev));
       if (res.status === 'cancelled') return;
       if (res.status === 'error') {
-        setErrorState({ sig: configSig, message: res.message });
+        setErrorState({ sig: configSig, message: res.message, kind: res.errorKind ?? 'runtime' });
         return;
       }
       if (res.data.status === 'fallback') {
-        setErrorState({ sig: configSig, message: res.data.message });
+        setErrorState({ sig: configSig, message: res.data.message, kind: 'runtime' });
         return;
       }
       setErrorState(null);
@@ -109,12 +120,14 @@ export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput
       clearTimeout(timer);
       handle.cancel();
     };
-  }, [enabled, configSig, modeKey, meta, simInput, eligibilityFallback]);
+  }, [enabled, configSig, modeKey, meta, simInput, eligibilityFallback, retryNonce]);
 
   const fresh = enabled && !eligibilityFallback && lastSnapshot?.sig === configSig ? lastSnapshot : null;
   const carryover =
     enabled && !eligibilityFallback && !fresh && lastSnapshot && lastSnapshot.modeKey === modeKey ? lastSnapshot : null;
-  const workerError = enabled && !eligibilityFallback && !fresh && errorState?.sig === configSig ? errorState.message : null;
+  const activeError = enabled && !eligibilityFallback && !fresh && errorState?.sig === configSig ? errorState : null;
+  const workerError = activeError?.message ?? null;
+  const workerErrorKind = activeError?.kind ?? null;
   const showPendingOverlay = enabled && !eligibilityFallback && !fresh && !workerError && pendingSig === configSig;
 
   return {
@@ -122,7 +135,9 @@ export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput
     carryover,
     eligibilityFallback,
     workerError,
+    workerErrorKind,
     showPendingOverlay,
+    retry,
   };
 }
 

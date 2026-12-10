@@ -9,6 +9,8 @@ import { fighterFrom } from '../../src/domain/duelFighter';
 import {
   createSim2dClient,
   runSim2d,
+  SIM2D_DEFAULT_BATCH_TIMEOUT_MS,
+  SIM2D_DEFAULT_RUN_TIMEOUT_MS,
   SIM2D_DEFAULT_SEED,
   type Sim2dBatchInput,
   type Sim2dInput,
@@ -124,17 +126,36 @@ describe('sim2d AC-5: wire serialization (P1-3), 8-buffer transferables (R2 P2-1
       [2, 2],
     ]);
 
-    // 3) Timeout triggers terminate() and next call lazily rebuilds a fresh worker
+    // 3) Timeout triggers terminate() with errorKind='timeout' and next call lazily rebuilds a fresh worker
+    expect(SIM2D_DEFAULT_RUN_TIMEOUT_MS).toBe(10_000);
+    expect(SIM2D_DEFAULT_BATCH_TIMEOUT_MS).toBe(30_000);
     const h3 = client.run(inp);
     const r3 = await h3.promise;
     expect(r3.status).toBe('error');
+    if (r3.status === 'error') expect(r3.errorKind).toBe('timeout');
     expect(workers[0]!.terminated).toBe(true);
 
     const h4 = client.run(inp);
     expect(workers).toHaveLength(2);
     workers[1]!.emitError('boom');
-    expect((await h4.promise).status).toBe('error');
+    const r4 = await h4.promise;
+    expect(r4.status).toBe('error');
+    if (r4.status === 'error') expect(r4.errorKind).toBe('runtime');
     expect(workers[1]!.terminated).toBe(true);
+
+    // 4) Worker error message also resets worker with errorKind='runtime' and next call recovers
+    const h5 = client.run(inp);
+    expect(workers).toHaveLength(3);
+    workers[2]!.emitMessage({ type: 'error', runId: h5.runId, message: 'worker runtime fail' });
+    const r5 = await h5.promise;
+    expect(r5.status).toBe('error');
+    if (r5.status === 'error') expect(r5.errorKind).toBe('runtime');
+    expect(workers[2]!.terminated).toBe(true);
+
+    const h6 = client.run(inp);
+    expect(workers).toHaveLength(4);
+    workers[3]!.emitMessage({ type: 'result', runId: h6.runId, outcome: realOut });
+    expect((await h6.promise).status).toBe('ok');
 
     client.dispose();
   });

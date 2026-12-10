@@ -131,13 +131,14 @@ test('AC-3 & P1-2: 确定性复现、单兵与混编换布阵写 seed、互换�
 });
 
 test('AC-4 & P1-1: 150v150 超限回落、自爆兵静态回落、盈亏平衡口径与快切防竞态', async ({ page, openHash }) => {
-  // 150 vs 150 超限自动回落快速解析（动态含 60、零 alert）
+  // 150 vs 150 超限自动回落快速解析（动态含 120、零 alert）
   await openHash('/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=150&nb=150', {
     ready: '#duel-res',
     viewport: { width: 1280, height: 900 },
   });
   await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
-  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('每侧最多 60 人');
+  await expect(page.locator('[data-t="replay-fallback"]')).toHaveAttribute('data-fallback-kind', 'over-unit-cap');
+  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('每侧最多 120 人');
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
   // 1v1 爆破兵（440）回落静态对照
@@ -191,4 +192,106 @@ test('AC-5: 浅/深双主题 × 360/390/1280px 零溢出零折行、Canvas 实�
       .filter((x) => x.rect.width > 0 && x.rect.height > 0 && (x.rect.height < 43.5 || x.rect.width < 43.5)),
   );
   expect(smallButtons).toEqual([]);
+});
+
+test('issue 2044: 61–120 满编直入 2D、120v120 画布与 10 局进度取消，以及 Worker 异常回落与原地重试恢复', async ({
+  page,
+  context,
+  openHash,
+}) => {
+  // 1) 71v25 哥特长戟 vs 立陶宛 4 圣物精锐烈堤司（原超 60 回落场景现直入 2D）
+  await openHash('/duel?a=359.Goths.4.f.&b=1236.Lithuanians.4.f.&m=r&bud=3000&rb=4', {
+    ready: '[data-t="battle-replay"]',
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真');
+  expect(await canvasPixelSignature(page)).not.toBe('');
+
+  // 2) 120v120 满编近战 2D Canvas 紧凑自适应渲染（高度 >= 340）与 10 局均值参照交互
+  await openHash('/duel?a=359.Goths.4.f.&b=569.Franks.4.f.&m=n&na=120&nb=120', {
+    ready: '[data-t="battle-replay"]',
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真');
+  const stageBox = await page.locator('[data-t="replay-stage-canvas"]').boundingBox();
+  expect(stageBox?.height ?? 0).toBeGreaterThanOrEqual(340);
+  expect(await canvasPixelSignature(page)).not.toBe('');
+
+  // 3) 独立上下文注入一次性首个 Worker 异常，验证单兵 120v120（含保加利亚骑兵）与混编 120v120 的 worker-error 兜底卡、口径自洽与重试恢复
+  const errPage = await context.newPage();
+  await errPage.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    let count = 0;
+    class FailFirstWorker extends EventTarget {
+      private native: Worker | null = null;
+      private failThis: boolean;
+      constructor(url: string | URL, opts?: WorkerOptions) {
+        super();
+        count++;
+        this.failThis = count === 1 || count === 3;
+        if (!this.failThis) {
+          this.native = new NativeWorker(url, opts);
+          this.native.addEventListener('message', (e) => this.dispatchEvent(new MessageEvent('message', { data: e.data })));
+          this.native.addEventListener('error', (e) => this.dispatchEvent(new ErrorEvent('error', { message: e.message })));
+        }
+      }
+      postMessage(msg: unknown, transfer?: Transferable[]) {
+        if (this.failThis) {
+          setTimeout(() => {
+            this.dispatchEvent(new ErrorEvent('error', { message: '2D 后台推演模拟异常' }));
+          }, 10);
+          return;
+        }
+        if (transfer) this.native!.postMessage(msg, transfer);
+        else this.native!.postMessage(msg);
+      }
+      terminate() {
+        this.native?.terminate();
+      }
+    }
+    Object.defineProperty(window, 'Worker', { value: FailFirstWorker, configurable: true, writable: true });
+  });
+
+  // 3a) 单兵 120v120 保加利亚骑兵 vs 游侠：首轮触发 worker-error -> 快速解析徽标、黄卡不误报超限、零 role="alert"、点击重试不改 URL 恢复 2D
+  await errPage.setViewportSize({ width: 1280, height: 900 });
+  await errPage.goto('./#/duel?a=1227.Bulgarians.4.f.&b=569.Franks.4.f.&m=n&na=120&nb=120');
+  await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
+  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
+  await expect(errPage.locator('[data-t="replay-fallback"]')).toContainText('2D 后台推演异常，已回落快速解析引擎');
+  await expect(errPage.locator('[data-t="pk-unmodeled"]')).toContainText('本次 2D 后台推演超时或异常');
+  await expect(errPage.locator('[data-t="pk-unmodeled"]')).not.toContainText('超过 2D 仿真上限');
+  await expect(errPage.locator('[role="alert"]')).toHaveCount(0);
+  const retryBtn = errPage.locator('[data-t="replay-worker-retry"]');
+  const retryBox = await retryBtn.boundingBox();
+  expect(retryBox!.width).toBeGreaterThanOrEqual(44);
+  expect(retryBox!.height).toBeGreaterThanOrEqual(44);
+  const singleUrlBefore = errPage.url();
+  await retryBtn.click();
+  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
+  await expect(errPage.locator('[data-t="replay-stage-canvas"]')).toBeVisible();
+  expect(errPage.url()).toBe(singleUrlBefore);
+
+  // 3b) 混编 120v120：首轮触发 worker-error -> 眉标/快照/页底口径自洽 -> 点击重试恢复 2D
+  const qMix120 = new URLSearchParams({
+    m: 'mix',
+    rule: MIXED_RULE,
+    data: CURRENT_DATA,
+    ma: JSON.stringify({ civ: 'Goths', age: '4', techs: [], rows: [{ uid: '359', qty: '120' }] }),
+    mb: JSON.stringify({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '120' }] }),
+  });
+  await errPage.goto(`./#/duel?${qMix120}`);
+  await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
+  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
+  await expect(errPage.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 开阔平地快速解析模型');
+  await expect(errPage.locator('[data-t="mix-footer"]')).toContainText('开阔平地快速解析模型');
+  await errPage.locator('details.mix-input-snapshot > summary').click();
+  await expect(errPage.locator('[data-t="mix-snapshot-rule"]')).toContainText('2D 后台推演超时/异常回落');
+  await expect(errPage.locator('[role="alert"]')).toHaveCount(0);
+  const mixUrlBefore = errPage.url();
+  await errPage.locator('[data-t="replay-worker-retry"]').click();
+  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
+  await expect(errPage.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 开阔平地 2D 逐单位仿真');
+  await expect(errPage.locator('[data-t="replay-stage-canvas"]')).toBeVisible();
+  expect(errPage.url()).toBe(mixUrlBefore);
+  await errPage.close();
 });

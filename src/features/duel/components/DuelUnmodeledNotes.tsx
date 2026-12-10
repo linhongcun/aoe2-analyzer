@@ -20,7 +20,7 @@ import type { Unit } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
-import type { DuelEngineKind } from '../logic/sim2dAdapter';
+import type { DuelEngineKind, Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { prepareVgDisplay, VgNotes, type VgSide } from './VgNotes';
 import '../unmodeled-notes.css';
 
@@ -127,6 +127,7 @@ export function DuelUnmodeledNotes({
   activeSim2dMechs,
   specialTelemetry,
   fallbackLimit = SIM2D_MAX_PER_SIDE,
+  fallbackReason,
 }: {
   entries: readonly DuelUnmodeledNoteEntry[];
   vgSides: readonly VgSide[];
@@ -137,6 +138,7 @@ export function DuelUnmodeledNotes({
   activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>;
   specialTelemetry?: Sim2dSpecialTelemetry;
   fallbackLimit?: number;
+  fallbackReason?: Sim2dFallbackNotice['reason'];
 }) {
   const allItems = collectDuelUnmodeled(entries, {
     omitModeledMeleeTrample: true,
@@ -249,9 +251,11 @@ export function DuelUnmodeledNotes({
 
   const warnTitle = hasRecoverable ? '当前降级口径未计入以下特色机制，结果可能明显偏离实战' : '本场存在未计入机制，结果可能明显偏离实战';
   const subtitle = hasRecoverable
-    ? engineKind === 'analytic-fallback'
-      ? `本场单侧人数超过 2D 仿真上限（每侧最多 ${fallbackLimit} 人），已自动回落快速解析引擎；标有「2D 可实算 · 降级未计入」的机制当前未计入，将单侧人数调至 ${fallbackLimit} 以内即可启用 2D 实算：`
-      : '当前对阵已回落静态对照，标有「2D 可实算 · 降级未计入」的机制当前未计入：'
+    ? fallbackReason === 'worker-error'
+      ? '本次 2D 后台推演超时或异常，已自动回落快速解析引擎；标有「2D 可实算 · 降级未计入」的机制当前未计入，可重新尝试 2D 推演或适当减少兵力后重算：'
+      : engineKind === 'analytic-fallback'
+        ? `本场单侧人数超过 2D 仿真上限（每侧最多 ${fallbackLimit} 人），已自动回落快速解析引擎；标有「2D 可实算 · 降级未计入」的机制当前未计入，将单侧人数调至 ${fallbackLimit} 以内即可启用 2D 实算：`
+        : '当前对阵已回落静态对照，标有「2D 可实算 · 降级未计入」的机制当前未计入：'
     : vg.hasContent
       ? '已合并展示本场未建模机制与瓦兰吉卫队专项说明（同项去重，不重复刷屏）：'
       : mixed

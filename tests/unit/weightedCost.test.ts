@@ -75,6 +75,22 @@ describe('issue 2017 weightedCost 加权性价比配兵', () => {
     // 零成本回落 100、极贵单位钳位 100000
     expect(fit2dWeightedBudget({}, 1, {}, 1, 60)).toBe(100);
     expect(fit2dWeightedBudget({ Gold: 5000 }, 1, { Gold: 5000 }, 1, 60)).toBe(100000);
+
+    // issue 2044：默认参数跟随 SIM2D_MAX_PER_SIDE = 120
+    const fitByz120 = fit2dWeightedBudget({ Food: 26, Wood: 19 }, 1, { Food: 60, Gold: 75 }, 1);
+    expect(fitByz120).toBe(5172);
+    expect(weightedBudgetSide({ Food: 26, Wood: 19 }, 1, fitByz120).count).toBe(120);
+    expect(weightedBudgetSide({ Food: 60, Gold: 75 }, 1, fitByz120).count).toBe(36);
+
+    const fitStd120 = fit2dWeightedBudget({ Food: 35, Wood: 25 }, 1, { Food: 60, Gold: 75 }, 1);
+    expect(fitStd120).toBe(6900);
+    expect(weightedBudgetSide({ Food: 35, Wood: 25 }, 1, fitStd120).count).toBe(120);
+    expect(weightedBudgetSide({ Food: 60, Gold: 75 }, 1, fitStd120).count).toBe(48);
+
+    // 成对单位（tc=2，60 对 = 120 只，无奇偶余数）
+    const fitPair120 = fit2dWeightedBudget({ Wood: 70, Gold: 40 }, 2, { Food: 60, Gold: 75 }, 1);
+    expect(fitPair120).toBe(6420);
+    expect(weightedBudgetSide({ Wood: 70, Gold: 40 }, 2, fitPair120).count).toBe(120);
   });
 
   it('weightedTradeRatio 输出加权与原始 1:1:1 双口径交换比，并正确处理单侧零阵亡', () => {
