@@ -2,7 +2,7 @@ import { civByEn } from '../../data';
 import type { ArmyCostConfig } from '../../domain/armyCostConfig';
 import { decodeProduction, encodeProduction, type ProductionConfig, type ProductionContext } from '../../domain/production';
 import { applyProductionDraft, applyTrainTotalDraft, draftKeyFor } from '../../domain/productionDraft';
-import { TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
+import { productionMode, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { isDefaultProduction, productionToTrainTotal, trainTotalToProduction, type ProductionTransferNotice } from '../../domain/productionTransfer';
 import { emptyTrainTotal, encodeTrainTotal, type TrainTotalConfig } from '../../domain/trainTotal';
 import { productionTransferState } from '../../shared/utils/productionTransferState';
@@ -32,22 +32,29 @@ export function buildProductionTargets({
 }): Partial<Record<ProductionModeKey, ProductionModeTransfer>> {
   const out: Partial<Record<ProductionModeKey, ProductionModeTransfer>> = {};
   const link = (query: string, notice: ProductionTransferNotice | null = null) => ({ to: '/production?' + query, state: productionTransferState(notice) });
-  const shared = armyContextQuery(search);
+  const isolated = current === 'compare' || productionMode(search).kind === 'error';
+  const shared = isolated ? '' : armyContextQuery(search);
   const unitName = (unit: number) => ctx?.core.unitById[unit]?.zh ?? `单位 ${unit}`;
   const techNames = (ids: number[]) => ids.map((id) => ctx?.core.techById[id]?.zh ?? `科技 ${id}`);
   const army = drafts.armyCost && decodeArmyCost(drafts.armyCost.search).config;
-  if (current !== 'army')
-    out.army =
-      army && drafts.armyCost
-        ? link(drafts.armyCost.search, {
-            source: 'army-cost',
-            civ: army.civ,
-            age: +army.age,
-            rowCount: army.rows.length,
-            doneCount: army.done.length,
-            targetCount: army.targets.length,
-          })
-        : link('mode=army-cost' + (shared ? '&' + shared : ''));
+  if (current !== 'army') {
+    if (army && drafts.armyCost) {
+      out.army = link(drafts.armyCost.search, {
+        source: 'army-cost',
+        civ: army.civ,
+        age: +army.age,
+        rowCount: army.rows.length,
+        doneCount: army.done.length,
+        targetCount: army.targets.length,
+      });
+    } else if (isolated) {
+      out.army = drafts.armyContext
+        ? link(new URLSearchParams({ mode: 'army-cost', civ: drafts.armyContext.civ, age: drafts.armyContext.age }).toString())
+        : link('mode=army-cost');
+    } else {
+      out.army = link('mode=army-cost' + (shared ? '&' + shared : ''));
+    }
+  }
   const compare = drafts.trainCompare && decodeTrainCompare(drafts.trainCompare.search).config;
   if (compare && drafts.trainCompare && current !== 'compare' && ctx) {
     const isFixed = link(drafts.trainCompare.search).to === TRAIN_COMPARE_ENTRY;
@@ -63,10 +70,15 @@ export function buildProductionTargets({
           },
     );
   }
+  const lastProduction = drafts.lastProductionKey ? drafts.production[drafts.lastProductionKey] : undefined;
+  if (isolated || (current === 'army' && !armyConfig)) {
+    if (current !== 'legacy') out.legacy = lastProduction ? link(lastProduction.search) : { to: '/production', state: null };
+    if (current !== 'total') out.total = drafts.lastTrainTotal ? link(drafts.lastTrainTotal.search) : link('mode=train-total');
+  }
   if (armyConfig) {
     const key = draftKeyFor(armyConfig.civ, +armyConfig.age);
-    if (key && drafts.production[key]) out.legacy = link(drafts.production[key].search);
-    if (key && drafts.trainTotal[key]) out.total = link(drafts.trainTotal[key].search);
+    out.legacy = key && drafts.production[key] ? link(drafts.production[key].search) : shared ? link(shared) : { to: '/production', state: null };
+    out.total = key && drafts.trainTotal[key] ? link(drafts.trainTotal[key].search) : link('mode=train-total' + (shared ? '&' + shared : ''));
   }
   if (!ctx) return out;
   if (productionConfig) {

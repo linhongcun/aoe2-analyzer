@@ -1,21 +1,27 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { CompareNumberText } from './CompareNumberText';
+import { readProductionDrafts } from './productionDrafts';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
+import { buildProductionTargets } from './productionTargets';
 
 export function ProductionCompareError({ errors }: { errors: string[] }) {
   const location = useLocation(),
     navigate = useNavigate();
   const [raw, setRaw] = useState(location.search);
+  const targets = useMemo(
+    () => buildProductionTargets({ ctx: null, current: 'compare', search: location.search, drafts: readProductionDrafts() }),
+    [location.search],
+  );
   return (
     <section className="pane train-compare-page">
       <ToolPageHeader
         kicker="PRODUCTION & COST"
         title={PRODUCTION_MODE_LABELS.compare}
-        top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} />}
-        subnav={<ProductionModeNav />}
+        top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} legacyTarget={targets.legacy} />}
+        subnav={<ProductionModeNav targets={targets} />}
       />
       <div role="alert">
         <p>对照链接无法完整恢复，未生成结果。</p>
