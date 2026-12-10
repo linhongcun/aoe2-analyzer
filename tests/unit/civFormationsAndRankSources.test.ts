@@ -1,6 +1,6 @@
 /**
  * Consolidated civ formations skeleton (56 civs / 126 routes), tower/donjon garrison & strategy sync
- * (#1758 / #1857 / #1858 / #1859 / #1860 / #1874 / #1931) and rank source counterfactuals + price stages (#1707).
+ * (issues 1758 / 1857 / 1858 / 1859 / 1860 / 1874 / 1931) and rank source counterfactuals + price stages (issue 1707).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -51,6 +51,22 @@ const unit = (id: number) => CORE.unitById[id]!;
 const building = (id: number) => CORE.buildingById[id]!;
 const byCiv = new Map(civFormationContent.map((entry) => [entry.civ, entry] as const));
 const allRoutes = civFormationContent.flatMap((entry) => entry.routes.map((route) => [entry.civ, route] as const));
+const formationWeaknessLock = {
+  'khmer-hussar-heavy-scorpion': '高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会',
+  'portuguese-cavalier-gunpowder-bbc': '重装骑士与火枪双金耗金高且缺钻井采金法，1v1 拖长战线金矿枯竭后续航承压',
+  'danes-jomsviking-so-skirmisher': '无劲弩、火枪、手推炮、重骑与游侠；重型投石车自动交战极易误伤前排约姆斯，须控火或拉距',
+  'celts-halberdier-siege-deathball': '无手推炮且缺护腕、扳指，阵地怕敌炮点名；重投混近战极易误伤清光己方长戟前排，须手动控火',
+  'ethiopians-siege-onager-skirmisher': '扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸',
+  'slavs-druzhina-infantry-hussar-siege': '皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火',
+  'china-chu-ko-nu': '诸葛弩与巨投争城堡产能与木金，无手推炮与攻城技师难远程清炮，轻骑前排忌硬撞长戟护卫强弓阵',
+  'lithuanians-winged-hussar-handcannon': '翼骑不享圣物加攻且缺鼓风炉，正面硬撞长戟护卫强弓阵极易速崩，须绕侧或补掷矛、攻城器',
+  'bulgarians-stirrups-cav-hca-siege': '重骑射缺射手锁甲怕掷矛与长弓，且翼骑前排忌正面硬撞长戟护卫强弓阵',
+  'italians-genoese-hussar-bbc': '无长戟、游侠、重投、重弩炮与骆驼；翼骑前排单薄，忌无微操正面硬接满配游侠＋劲弩双金',
+  'italians-pirotechnia-hc-hussar-bbc': '烟火之术与征招依赖城堡；翼骑前排单薄，忌无微操正面硬接满配游侠＋劲弩双金',
+  'koreans-war-wagon-halberdier': '战车依赖城堡且 1.00s 高前摇无法单独风筝长戟海，须靠前排护卫；长戟线缺鼓风炉',
+  'hindustani-handcannon-hussar': '火枪与翼骑同耗食物受经济与金流制约；翼骑前排怕强步兵＋劲弩混编正面绞杀，火枪射速慢须防崩线',
+  'bulgarians-krepost-konnik': '营垒前移受石料与空间限制，马镫与巨投仍赖城堡；虽凭下马可抗游侠与长戟，仍怕满配冠军剑士海且无手推炮',
+} as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
   quantizeRankMetric(col, before),
@@ -89,7 +105,7 @@ function trainingFixture(u: Unit, civ: string, age: number, ids: number[]) {
   return { quote, rankQuote, uniqueTechs, totalCost, gold, estimatedCost };
 }
 
-describe('Civ formations skeleton, schema, strategy sync & 126 runtime projections (#1758 / #1874)', () => {
+describe('Civ formations skeleton, schema, strategy sync & 126 runtime projections', () => {
   it('enforces 56 civs / 126 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
     expect([civFormationContent.length, allRoutes.length]).toEqual([56, 126]);
     expect(allRoutes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
@@ -118,15 +134,32 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
       badCase((r) => { r.age = 1 as never; }),
     ]).toEqual([false, false, false, false, false, false, false]);
 
-    // Untouched 117 routes canonical hash (#1874)
+    // Untouched 103 routes canonical hash
     const touchedIds = new Set([
       'incas-halberdier-slinger-zero-gold', 'bengalis-light-cav-ratha', 'bengalis-elephant-elephant-archer',
       'persians-castle-parthian-cav-archer', 'jurchens-castle-steppe-siege', 'berbers-hussar-genitour-zero-gold',
       'georgians-monaspa-field', 'varangians-jarl-hussar-siege', 'sicilians-serjeant-light-cavalry',
+      'khmer-hussar-heavy-scorpion', 'portuguese-cavalier-gunpowder-bbc', 'danes-jomsviking-so-skirmisher',
+      'celts-halberdier-siege-deathball', 'ethiopians-siege-onager-skirmisher', 'slavs-druzhina-infantry-hussar-siege',
+      'china-chu-ko-nu', 'lithuanians-winged-hussar-handcannon', 'bulgarians-stirrups-cav-hca-siege',
+      'italians-genoese-hussar-bbc', 'italians-pirotechnia-hc-hussar-bbc', 'koreans-war-wagon-halberdier',
+      'hindustani-handcannon-hussar', 'bulgarians-krepost-konnik',
     ]);
+    expect(touchedIds.size).toBe(23);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
-    expect(untouched.flatMap((e) => e.routes)).toHaveLength(117);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('9ee070cadb20e6d909128318568059f0cb74d8ca7550e991e4f825e9d0dfbfb8');
+    expect(untouched.flatMap((e) => e.routes)).toHaveLength(103);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('f9c971c3c14e38b4b735f21f454968e9b07f254b7d4a30fcd9570beaa11d0a49');
+    const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
+    for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
+      const route = routeById.get(id);
+      expect(route, id).toBeDefined();
+      if (!route) throw new Error(`missing formation route ${id}`);
+      expect(route.weakness, id).toBe(weakness);
+      expect([route.weakness.length > 0, route.weakness.length <= 60, route.weakness.includes('/'), route.weakness.includes('+')], id).toEqual([true, true, false, false]);
+    }
+    const forbiddenTerms = ['异教', '信念', '贸易', '商路', '队友', '团战', '同盟', '盟友', '团队', '2v2', '3v3', '4v4'];
+    const serializedFormations = JSON.stringify(civFormationContent);
+    expect(forbiddenTerms.filter((term) => serializedFormations.includes(term))).toEqual([]);
   });
 
   it('projects all 126 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
@@ -183,7 +216,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
   }, 30000);
 });
 
-describe('Tower garrison thresholds & Sicilians Donjon parity (#1857 / #1858 / #1859 / #1860 / #1931)', () => {
+describe('Tower garrison thresholds & Sicilians Donjon parity', () => {
   it('verifies tower/donjon garrison breakpoints, arrow-slot counterexample & cavalry exclusion', () => {
     const runGarrison = (bid: number, query: string) => {
       const b = building(bid);
@@ -257,7 +290,7 @@ describe('Tower garrison thresholds & Sicilians Donjon parity (#1857 / #1858 / #
   });
 });
 
-describe('Rank source counterfactuals, non-commuting replay, price stages & independent audit (#1707)', () => {
+describe('Rank source counterfactuals, non-commuting replay, price stages & independent audit', () => {
   it('isolates autoSources, own-team, building HP base reuse & non-commuting same-era replay', () => {
     const rankRow = (id: number, civ: string, age = 4) => buildUnitCivRank(simCtx, unit(id), age, {}).rows.find((r) => r.civ === civ)!;
     const turk = rankRow(5, 'Turks');
