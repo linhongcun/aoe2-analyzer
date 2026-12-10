@@ -4,7 +4,7 @@
  */
 import raw from '../../data/game/effects.json';
 import { applyEffectValue } from './numericEffects';
-import type { Effect, NumStat } from './types';
+import type { Effect, NumStat, Tech, Unit } from './types';
 
 export type DatOp = 'add' | 'mul' | 'set';
 export interface DatFx {
@@ -245,6 +245,64 @@ export function applyCombatAbilityEco(baseCa: number, eco: readonly DatEco[] | u
   }
   return ca;
 }
+
+export interface FriendlyFireDamageInfo {
+  /** 目录基础受击友伤倍率（缺省 1；掷弹兵 1911 为 0.5） */
+  readonly base: number;
+  /** 按原 .dat 顺序折叠生效文明加成与已选科技后的最终倍率（夹紧 >= 0） */
+  readonly effective: number;
+  /** 是否存在来自文明加成的友伤减免（如女真 Tech[1009] 对 12 军事大类 ×0.5） */
+  readonly civReduced: boolean;
+  /** 文明加成带来的净乘数（无减免为 1；女真军事单位为 0.5） */
+  readonly civFactor: number;
+}
+
+function applyFriendlyFireEco(baseVal: number, eco: readonly DatEco[] | undefined, unitId: number): number {
+  let val = baseVal;
+  if (!eco?.length) return val;
+  for (const item of eco) {
+    if (
+      item.a === 119 &&
+      item.t?.includes(unitId) &&
+      (item.op === 'set' || item.op === 'add' || item.op === 'mul') &&
+      typeof item.v === 'number' &&
+      Number.isFinite(item.v)
+    ) {
+      val = applyEffectValue(val, item.op, item.v);
+    }
+  }
+  return val;
+}
+
+/** issue 2022：纯 .dat 驱动的受击友军误伤倍率（属性 119）折叠纯函数，零硬编码文明/单位 ID。 */
+export function resolveFriendlyFireDamage(
+  unit: Pick<Unit, 'id' | 'friendlyFireDamage'>,
+  civ: string,
+  age: number,
+  selTechs: readonly Pick<Tech, 'en'>[],
+  dat: Pick<DatFile, 'civs' | 'techs'> = DAT,
+): FriendlyFireDamageInfo {
+  const base =
+    typeof unit.friendlyFireDamage === 'number' && Number.isFinite(unit.friendlyFireDamage) && unit.friendlyFireDamage >= 0
+      ? unit.friendlyFireDamage
+      : 1;
+  const selEn = new Set(selTechs.map((t) => t.en));
+  let afterCiv = base;
+  for (const entry of dat.civs[civ]?.bonus ?? []) {
+    if (entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selEn.has(reqEn)))) {
+      afterCiv = applyFriendlyFireEco(afterCiv, entry.eco, unit.id);
+    }
+  }
+  let val = afterCiv;
+  for (const tech of selTechs) {
+    val = applyFriendlyFireEco(val, dat.techs[tech.en]?.eco, unit.id);
+  }
+  const safeAfterCiv = Number.isFinite(afterCiv) ? Math.max(0, afterCiv) : base;
+  const effective = Number.isFinite(val) ? Math.max(0, val) : base;
+  const civReduced = safeAfterCiv < base - 1e-9;
+  const civFactor = base > 1e-9 ? safeAfterCiv / base : 1;
+  return { base, effective, civReduced, civFactor };
+}
 export const idPred = (ids: readonly number[]) => {
   const s = new Set(ids);
   return (x: { id: number }) => s.has(x.id);
@@ -274,6 +332,7 @@ const ECO_ATTR: Record<number, string> = {
   61: '充能触发事件',
   62: '充能类型',
   118: '近战伤害反弹',
+  119: '友军误伤伤害',
 };
 const CLS_ZH: Record<number, string> = {
   0: '弓兵类',

@@ -16,6 +16,7 @@ import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
 import type { DuelNumericError } from '../logic/duelNumericDraft';
 import { isUnavail, type Resolved, type SideState } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne, summarizeSim2dGroup, summarizeSim2dOneVOne } from '../logic/duelSummary';
+import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, singleDuelHasModeledSplash } from '../logic/friendlyFireView';
 import {
   buildSim2dKiteSummary,
   formatSim2dFallback,
@@ -28,6 +29,7 @@ import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { DuelInputInvalidCard } from './DuelNumericFeedback';
 import { Group, OneVOne } from './DuelResults';
 import { DuelStickyResult } from './DuelStickyResult';
+import { FriendlyFireToggle } from './FriendlyFireToggle';
 
 interface SingleSimMeta {
   readonly mode: Mode;
@@ -39,6 +41,7 @@ interface SingleSimMeta {
   readonly kite?: KiteOptions;
   readonly seed: number;
   readonly isCustomSeed: boolean;
+  readonly friendlyFireOnAllies: boolean;
   readonly aRows: readonly Sim2dRowInput[];
   readonly bRows: readonly Sim2dRowInput[];
   readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
@@ -55,6 +58,8 @@ export function DuelStage({
   kite,
   seed,
   isCustomSeed,
+  friendlyFireOnAllies = true,
+  onChangeFriendlyFire,
   onChangeSeed,
   onResetSeed,
   budgetErrorParts,
@@ -71,6 +76,8 @@ export function DuelStage({
   kite?: KiteOptions;
   seed: number;
   isCustomSeed: boolean;
+  friendlyFireOnAllies?: boolean;
+  onChangeFriendlyFire?: (enabled: boolean) => void;
   onChangeSeed: (nextSeed: number) => void;
   onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null;
@@ -87,9 +94,12 @@ export function DuelStage({
   const kA = Number(Boolean(kite?.a));
   const kB = Number(Boolean(kite?.b));
   const modeKey = mode === '1' ? '1' : 'group';
+  const hasModeledSplash = bothAvail && singleDuelHasModeledSplash(A, B);
+  const effectiveFf = mode === '1' || !hasModeledSplash ? true : friendlyFireOnAllies;
+  const showFfToggle = mode !== '1' && canSim && hasModeledSplash && Boolean(onChangeFriendlyFire);
 
   const batchBaseSig = bothAvail
-    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, kA, kB, A.relics, B.relics].join('|')
+    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, kA, kB, A.relics, B.relics, Number(effectiveFf)].join('|')
     : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
@@ -107,6 +117,7 @@ export function DuelStage({
         kite,
         seed,
         isCustomSeed,
+        friendlyFireOnAllies: effectiveFf,
         aRows: bundle.a,
         bRows: bundle.b,
         activeMechs: bundle.activeMechs,
@@ -117,12 +128,13 @@ export function DuelStage({
         options: {
           seed,
           recordReplay: true,
+          friendlyFireOnAllies: effectiveFf,
           ...(kite ? { kite } : {}),
           ...(bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
         },
       },
     };
-  }, [canSim, ctx, mode, A, B, na, nb, bud, kite, seed, isCustomSeed]);
+  }, [canSim, ctx, mode, A, B, na, nb, bud, kite, seed, isCustomSeed, effectiveFf]);
 
   const runState = useSim2dRun<SingleSimMeta>({
     enabled: Boolean(simSetup),
@@ -214,6 +226,16 @@ export function DuelStage({
     <>
       <DuelStickyResult summary={stickySummary} targetEl={resEl} headingRef={resHeadingRef} />
       {children}
+      {showFfToggle && !isUnavail(A) && !isUnavail(B) && (
+        <FriendlyFireToggle
+          enabled={effectiveFf}
+          splashUnitNames={collectModeledSplashNames([A, B])}
+          hasJurchenReduction={hasJurchenFriendlyFireReduction([A, B])}
+          isOverCap={runState.eligibilityFallback?.reason === 'over-unit-cap'}
+          capLimit={runState.eligibilityFallback?.limit}
+          onChange={onChangeFriendlyFire!}
+        />
+      )}
       {hasInputErrors ? (
         <DuelInputInvalidCard errors={inputErrors} />
       ) : !bothAvail ? (
@@ -254,6 +276,8 @@ export function DuelStage({
           bud={resolvedBundle.meta.bud}
           budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : 'r'}
           outcome={resolvedBundle.outcome}
+          friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
+          onRestoreFriendlyFire={onChangeFriendlyFire ? () => onChangeFriendlyFire(true) : undefined}
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
           onResetSeed={onResetSeed}

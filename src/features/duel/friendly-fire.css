@@ -1,0 +1,330 @@
+/* issue 2022：远程溅射友军误伤条件开关、按需友伤统计卡与关闭态提醒横幅（全语义令牌，浅/深双主题 WCAG AA 合规） */
+
+#duel .ff-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  min-width: 0;
+}
+#duel .ff-toggle.is-off {
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+}
+#duel .ff-toggle-info {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+#duel .ff-toggle-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+  margin-bottom: 4px;
+}
+#duel .ff-toggle-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+#duel .ff-toggle-title .ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--color-text-2);
+}
+#duel .ff-status-pill,
+#duel .ff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+#duel .ff-status-pill.is-good,
+#duel .ff-badge.is-good {
+  background: var(--color-good-soft);
+  border-color: var(--color-good);
+  color: var(--color-text);
+}
+#duel .ff-status-pill.is-warn,
+#duel .ff-badge.is-warn {
+  background: var(--color-warn-soft);
+  border-color: var(--color-warn);
+  color: var(--color-text);
+}
+#duel .ff-badge.is-bad {
+  background: var(--color-bad-soft);
+  border-color: var(--color-bad);
+  color: var(--color-text);
+}
+#duel .ff-badge .ic {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+#duel .ff-toggle-desc {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+#duel .ff-toggle-seg {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+}
+#duel .ff-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#duel .ff-seg-btn .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+#duel .ff-seg-btn.is-on-opt.is-selected {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: 600;
+}
+#duel .ff-seg-btn.is-off-opt.is-selected {
+  background: var(--color-warn-soft);
+  border-color: var(--color-warn);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* 按需友伤统计卡 & 关闭态提醒横幅 */
+#duel .ff-card,
+#duel .ff-off-banner {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  min-width: 0;
+}
+#duel .ff-card {
+  border-left: 3px solid var(--color-bad);
+  background: var(--color-surface);
+}
+#duel .ff-off-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+}
+#duel .ff-off-body {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+#duel .ff-head-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+#duel .ff-bad-ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-bad);
+}
+#duel .ff-warn-ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-warn);
+}
+#duel .ff-lead,
+#duel .ff-off-text,
+#duel .ff-foot,
+#duel .ff-jurchen-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--color-text-2);
+}
+#duel .ff-lead {
+  margin-bottom: var(--space-2);
+}
+#duel .ff-foot {
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+}
+#duel .ff-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-warn);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+  cursor: pointer;
+}
+#duel .ff-restore-btn .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+#duel .ff-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+#duel .ff-sides.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#duel .ff-side-box {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-2);
+  min-width: 0;
+}
+#duel .ff-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-sm);
+}
+#duel .ff-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
+}
+#duel .ff-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#duel .ff-kpi-label {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+#duel .ff-kpi-val {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--color-bad);
+  line-height: 1.25;
+}
+#duel .ff-sources {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--color-text);
+}
+#duel .ff-sources-label {
+  color: var(--color-muted);
+}
+#duel .ff-sources-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#duel .ff-source-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#duel .ff-source-item img {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+#duel .ff-jurchen-note {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+#duel .mix-ff-note {
+  margin: var(--space-2) 0 0;
+}
+
+@media (max-width: 780px) {
+  #duel .ff-toggle,
+  #duel .ff-off-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #duel .ff-toggle-info,
+  #duel .ff-off-body {
+    flex: none;
+  }
+  #duel .ff-toggle-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  #duel .ff-restore-btn {
+    width: 100%;
+  }
+  #duel .ff-sides.is-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  #duel .ff-seg-btn {
+    font-size: var(--fs-xs);
+    padding: 0 6px;
+    gap: 4px;
+  }
+  #duel .ff-seg-btn .ff-opt-ic {
+    display: none;
+  }
+}

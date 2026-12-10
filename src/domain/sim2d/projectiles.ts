@@ -1,10 +1,11 @@
 /**
  * issue 2015：Phase 3 三类弹道分层连续扫掠与落点结算（P1-1 / P1-2）。
- * ① rangedSplash 仅落点结算圆形溅射（发射者 bal=1/2 + 受击友军 friendlyFireDamage + 负值真伤绝对值）；
+ * ① rangedSplash 仅落点结算圆形溅射（发射者标准 bal∈{0,1,2} + 受击友军 friendlyFireDamage + 负值真伤绝对值）；
  * ② passThrough 全程扫掠 + PASS_THROUGH_EXTRA_DIST 延伸；
  * ③ 常规单目标精准弹道中段仅扫掠主目标、末段落地窗口结算 50% 误伤；脱靶弹道于末段落地窗口扫掠 50% 误伤。
  */
 import { activePassThrough, activeRangedSplash } from '../contactValidate';
+import { isStandardRangedBlastLevel } from '../rangedAoeGeom';
 import { compareMirrorTie } from './steering';
 import { SIM2D_EFFECT_KIND, SIM2D_PHYSICS, type Sim2dRuntimeProjectile, type Sim2dRuntimeUnit } from './types';
 import { computeSingleHitDamage, rowStatsOf, runInterceptHooks, type CombatContext } from './combat';
@@ -61,7 +62,7 @@ function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjec
           ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
         });
       }
-    } else if (ctx.friendlyFireOnAllies && (p.attackerBlastLevel === 1 || p.attackerBlastLevel === 2) && k.id !== p.attackerId) {
+    } else if (ctx.friendlyFireOnAllies && isStandardRangedBlastLevel(p.attackerBlastLevel) && k.id !== p.attackerId) {
       // P1-2：严格读取受击友军 friendlyFireDamage，并补齐负值真伤 Math.abs 分支
       const rawAlly = splash.damage < 0 ? Math.abs(splash.damage) : computeSingleHitDamage(p.attackerFighter, k, attacker) * splash.damage;
       const allyDmg = rawAlly * k.friendlyFireDamage * p.damageMultiplier;

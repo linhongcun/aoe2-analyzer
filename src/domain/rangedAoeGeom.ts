@@ -14,6 +14,10 @@ export const AOE_GEOM_EPS = 1e-6;
 const DEFAULT_COLLISION_RADIUS = 0.25;
 const EPS = 1e-9;
 
+/** issue 2022：Genie 标准远程溅射 BlastAttackLevel（低 2 位 0/1/2 伤友军，高位标志如 bit 2=4 火焰弓免友伤），零 JSON 供 rangedAoe 与 sim2d/projectiles 共用。 */
+export const isStandardRangedBlastLevel = (bal: number | undefined): boolean =>
+  typeof bal === 'number' && Number.isInteger(bal) && (bal & 3) <= 2 && (bal & 0xfc) === 0;
+
 export interface AoeVolleyRow {
   alive: number;
   unitHps: number[] | null;

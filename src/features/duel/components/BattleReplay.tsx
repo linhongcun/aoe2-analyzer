@@ -14,7 +14,9 @@ import { BattleStageCanvas } from './BattleStageCanvas';
 import '../battle-replay.css';
 
 const REPLAY_NOTE_2D =
-  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与本场已计入特色机制；不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+const REPLAY_NOTE_2D_FF_OFF =
+  '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照，不含高地、窄口与复杂微操），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 
 export type BattleReplayProps =
   | {
@@ -23,6 +25,8 @@ export type BattleReplayProps =
       readonly unitById: Record<number, Unit>;
       readonly seed: number;
       readonly isCustomSeed: boolean;
+      readonly friendlyFireOnAllies?: boolean;
+      readonly hasModeledSplash?: boolean;
       readonly budgetMode?: 'r' | 'w';
       readonly showPendingOverlay?: boolean;
       readonly onRetrySeed?: () => void;
@@ -37,6 +41,8 @@ export type BattleReplayProps =
       readonly unitById?: never;
       readonly seed?: never;
       readonly isCustomSeed?: never;
+      readonly friendlyFireOnAllies?: never;
+      readonly hasModeledSplash?: never;
       readonly budgetMode?: never;
       readonly showPendingOverlay?: never;
       readonly onRetrySeed?: never;
@@ -70,8 +76,8 @@ export function BattleReplay(props: BattleReplayProps) {
                 <span className="num nw">{fb.limit} 个单位</span>）。
               </p>
               <p>
-                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含高地、窄口与复杂微操）即时算出；将单侧人数调至{' '}
-                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放与特色战斗机制实算。
+                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地、窄口与复杂微操）即时算出；将单侧人数调至{' '}
+                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放、真实远程溅射友伤与特色战斗机制实算。
               </p>
             </>
           ) : (
@@ -93,6 +99,8 @@ export function BattleReplay(props: BattleReplayProps) {
       unitById={props.unitById}
       seed={props.seed}
       isCustomSeed={props.isCustomSeed}
+      friendlyFireOnAllies={props.friendlyFireOnAllies}
+      hasModeledSplash={props.hasModeledSplash}
       budgetMode={props.budgetMode}
       showPendingOverlay={props.showPendingOverlay}
       onRetrySeed={props.onRetrySeed}
@@ -108,6 +116,8 @@ function BattleReplay2DStage({
   unitById,
   seed,
   isCustomSeed,
+  friendlyFireOnAllies = true,
+  hasModeledSplash = false,
   budgetMode = 'r',
   showPendingOverlay = false,
   onRetrySeed,
@@ -119,6 +129,8 @@ function BattleReplay2DStage({
   readonly unitById: Record<number, Unit>;
   readonly seed: number;
   readonly isCustomSeed: boolean;
+  readonly friendlyFireOnAllies?: boolean;
+  readonly hasModeledSplash?: boolean;
   readonly budgetMode?: 'r' | 'w';
   readonly showPendingOverlay?: boolean;
   readonly onRetrySeed?: () => void;
@@ -220,7 +232,7 @@ function BattleReplay2DStage({
         batch={batch}
       />
 
-      <p className="br-note ds-muted-xs">{REPLAY_NOTE_2D}</p>
+      <p className="br-note ds-muted-xs">{!friendlyFireOnAllies && hasModeledSplash ? REPLAY_NOTE_2D_FF_OFF : REPLAY_NOTE_2D}</p>
     </section>
   );
 }

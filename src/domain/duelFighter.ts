@@ -27,6 +27,8 @@ export interface FighterFromOptions {
   ballistics?: boolean;
   /** issue 2015：是否启用特殊投射物导引（如葡萄牙火绳枪 Arquebus / 西班牙炮舰，默认 false） */
   projectileGuidance?: boolean;
+  /** issue 2022：经 .dat 属性 119 折叠后的受击友军误伤倍率（缺省回退 u.friendlyFireDamage） */
+  friendlyFireDamage?: number;
 }
 
 export interface Fighter {
@@ -175,7 +177,8 @@ export function fighterFrom(u: Unit, S: StatSet, opts?: FighterFromOptions): Fig
   if (u.projectileSpeed !== undefined) contact.projectileSpeed = u.projectileSpeed;
   if (u.accuracyDispersion !== undefined) contact.accuracyDispersion = u.accuracyDispersion;
   if (u.blastAttackLevel !== undefined) contact.blastAttackLevel = u.blastAttackLevel;
-  if (u.friendlyFireDamage !== undefined) contact.friendlyFireDamage = u.friendlyFireDamage;
+  const resolvedFfd = opts?.friendlyFireDamage ?? u.friendlyFireDamage;
+  if (resolvedFfd !== undefined) contact.friendlyFireDamage = resolvedFfd;
   if (opts?.ballistics !== undefined) contact.ballistics = opts.ballistics;
   if (opts?.projectileGuidance !== undefined) contact.projectileGuidance = opts.projectileGuidance;
   return {

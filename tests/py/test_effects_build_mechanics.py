@@ -256,7 +256,7 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
         cd_mixed = effects_build.cost_discounts(mk_out([4, 1738, 1740]), fake_civs)
         self.assertEqual(cd_mixed['SynthCiv'][0]['groups'][0]['units'], [4])
 
-        # 全站 freshness 收敛锚点（251 条：136 True / 113 None / 2 False = Gurjaras-2 & Wei-1）
+        # 全站 freshness 收敛锚点（252 条：136 True / 114 None / 2 False = Gurjaras-2 & Wei-1，含 issue 2022 女真 1009）
         counts, falses = Counter(), []
         for c, rec in sorted(self.fx['civs'].items()):
             for k, fr in sorted(rec['fresh'].items()):
@@ -264,8 +264,20 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
                 if fr['ok'] is False:
                     falses.append((c, k))
         self.assertEqual((sum(counts.values()), counts[True], counts[None], counts[False], falses),
-                         (251, 136, 113, 2, [('Gurjaras', '2'), ('Wei', '1')]))
+                         (252, 136, 114, 2, [('Gurjaras', '2'), ('Wei', '1')]))
         self.assertEqual(json.loads((ROOT / 'data/reports/effects-audit.json').read_text(encoding='utf-8'))['textMismatches'], 2)
+
+        # issue 2022：女真 Tech[1009]（a=119 × 0.5 覆盖 12 个军事大类，不含村民 83 / 僧侣 125），其余文明与普通科技零 a=119 污染
+        j_1009 = [b for b in self.fx['civs']['Jurchens']['bonus'] if b['tech'] == 1009]
+        self.assertEqual(len(j_1009), 1)
+        self.assertEqual((j_1009[0]['idx'], j_1009[0]['linked'], len(j_1009[0]['eco'])), (4, 'manual', 12))
+        self.assertEqual({e['cls'] for e in j_1009[0]['eco']}, {0, 6, 12, 13, 22, 35, 36, 44, 47, 51, 54, 55})
+        self.assertTrue(all(e['a'] == 119 and e['op'] == 'mul' and e['v'] == 0.5 for e in j_1009[0]['eco']))
+        j_targets = {uid for e in j_1009[0]['eco'] for uid in e['t']}
+        self.assertTrue({359, 1908, 36, 1911}.issubset(j_targets))
+        self.assertFalse(83 in j_targets or 125 in j_targets)
+        self.assertEqual([(c, b['tech']) for c, rec in self.fx['civs'].items() if c != 'Jurchens' for b in rec['bonus'] if any(e.get('a') == 119 for e in b['eco'])], [])
+        self.assertEqual([k for k, rec in self.fx['techs'].items() if any(e.get('a') == 119 for e in rec['eco'])], [])
 
 
 if __name__ == '__main__':

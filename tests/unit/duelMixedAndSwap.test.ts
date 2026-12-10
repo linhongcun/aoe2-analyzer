@@ -13,6 +13,7 @@ import {
   isMixedDuelLink,
   isPureMixedDuelEntry,
   mixedDataVersion,
+  mixedRawFriendlyFireDirty,
   mixedRawSeedDirty,
   mixedRawTeamDirty,
   type MixedDuelInput,
@@ -248,5 +249,40 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
       .map((t) => String(t.t.id));
     expect(fullIds).toContain('93');
     expect(resolveActiveMixedPreset({ ...arbSideInput, techs: fullIds }, arbView)).toBe('full');
+
+    // issue 2022: mixed ff=0 codec, dirty cleanup, swap preservation & cross-mode enter/exit
+    const ffMix: MixedDuelInput = {
+      ...sampleMix(),
+      a: { civ: 'Slavs', age: '4', techs: [], rows: [{ uid: '588', qty: '3' }] },
+      friendlyFire: false,
+    };
+    const ffQ = encodeMixedDuel(ffMix);
+    expect(ffQ.get('ff')).toBe('0');
+    expect(decodeMixedDuel(ffQ)).toMatchObject({ errors: [], input: { friendlyFire: false } });
+    expect(mixedRawFriendlyFireDirty(ffQ)).toBe(false);
+    expect(encodeMixedDuel(sampleMix()).has('ff')).toBe(false);
+
+    const dirtyFfQ = encodeMixedDuel(sampleMix());
+    dirtyFfQ.set('ff', '1');
+    expect(decodeMixedDuel(dirtyFfQ).errors).toEqual([]);
+    expect(decodeMixedDuel(dirtyFfQ).input.friendlyFire).toBeUndefined();
+    expect(mixedRawFriendlyFireDirty(dirtyFfQ)).toBe(true);
+    const dupFfQ = encodeMixedDuel(ffMix);
+    dupFfQ.append('ff', '0');
+    expect(decodeMixedDuel(dupFfQ).errors).toEqual([]);
+    expect(decodeMixedDuel(dupFfQ).input.friendlyFire).toBeUndefined();
+    expect(mixedRawFriendlyFireDirty(dupFfQ)).toBe(true);
+
+    expect(swapMixedDuelInput(ffMix).friendlyFire).toBe(false);
+    const soSide = resolve(ctx, CORE.unitById, { uid: 588, civ: 'Slavs', age: 4, techs: 'f' }, 588) as Resolved;
+    expect(buildEnterMixedParams(soSide, b, 'n', { na: 5, nb: 10, cntA: 5, cntB: 10 }, { a: false, b: false }, undefined, true).get('ff')).toBe('0');
+    expect(buildEnterMixedParams(soSide, b, '1', { na: 1, nb: 1, cntA: 1, cntB: 1 }, { a: false, b: false }, undefined, true).has('ff')).toBe(false);
+    expect(buildEnterMixedParams(a, b, 'n', { na: 10, nb: 10, cntA: 10, cntB: 10 }, { a: false, b: false }, undefined, true).has('ff')).toBe(false);
+
+    const ffMixView = { a: resolveMixedSide(ctx, CORE, ffMix.a, 'a'), b: resolveMixedSide(ctx, CORE, ffMix.b, 'b') };
+    expect(buildExitSingleDuelParams(CORE, ffMix, ffMixView, 'n').get('ff')).toBe('0');
+    expect(buildExitSingleDuelParams(CORE, ffMix, ffMixView, '1').has('ff')).toBe(false);
+    const nonSplashExitView = { a: resolveMixedSide(ctx, CORE, sampleMix().a, 'a'), b: resolveMixedSide(ctx, CORE, sampleMix().b, 'b') };
+    expect(buildExitSingleDuelParams(CORE, { ...sampleMix(), friendlyFire: false }, nonSplashExitView, 'n').has('ff')).toBe(false);
   });
 });

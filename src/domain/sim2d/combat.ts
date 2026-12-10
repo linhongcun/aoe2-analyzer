@@ -387,7 +387,7 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
 export function runPhase4CommitDamage(ctx: CombatContext): void {
   const { pending, units, hooks, hookCtx } = ctx;
   if (!pending.length) return;
-  const killerByVictim = new Map<number, Sim2dRuntimeUnit | null>();
+  const killerByVictim = new Map<number, { attacker: Sim2dRuntimeUnit | null; attackerSide: Sim2dSide; attackerRowIndex: number }>();
 
   for (let i = 0; i < pending.length; i++) {
     const d = pending[i]!;
@@ -399,8 +399,13 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     victim.hp -= d.damage;
     ctx.onDamageOccurred();
     const rs = rowStatsOf(ctx, d.attackerSide, d.attackerRowIndex);
-    if (rs && victim.side !== d.attackerSide) rs.damageDealt += applied;
-    if (victim.hp <= EPS && !killerByVictim.has(victim.id)) killerByVictim.set(victim.id, attacker);
+    if (rs) {
+      if (victim.side !== d.attackerSide) rs.damageDealt += applied;
+      else rs.friendlyFireDamage += applied;
+    }
+    if (victim.hp <= EPS && !killerByVictim.has(victim.id)) {
+      killerByVictim.set(victim.id, { attacker, attackerSide: d.attackerSide, attackerRowIndex: d.attackerRowIndex });
+    }
 
     if (hooks.length) {
       const info: Sim2dHitInfo = {
@@ -438,10 +443,26 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
 
   for (let i = 0; i < deadList.length; i++) {
     const victim = deadList[i]!;
-    const killer = killerByVictim.get(victim.id) ?? null;
-    if (killer) killer.special.kills++;
+    const fatal = killerByVictim.get(victim.id) ?? null;
+    const killer = fatal?.attacker ?? null;
+    if (killer && killer.side !== victim.side) killer.special.kills++;
     ctx.emitEffect({ kind: SIM2D_EFFECT_KIND.Death, x: victim.x, y: victim.y, radius: victim.outlineRadius, duration: 0.3 });
+    const unitsBefore = units.length;
     for (let h = 0; h < hooks.length; h++) hooks[h]!.onDeath?.(hookCtx, victim, killer);
+    let dismountedThisDeath = false;
+    if (!victim.isDynamicSpawn && units.length > unitsBefore) {
+      for (let uIdx = unitsBefore; uIdx < units.length; uIdx++) {
+        const spawned = units[uIdx]!;
+        if (spawned.spawnKind === 'dismount' && spawned.side === victim.side && spawned.rowIndex === victim.rowIndex) {
+          dismountedThisDeath = true;
+          break;
+        }
+      }
+    }
+    if (fatal && fatal.attackerSide === victim.side && !dismountedThisDeath) {
+      const ffRs = rowStatsOf(ctx, fatal.attackerSide, fatal.attackerRowIndex);
+      if (ffRs) ffRs.friendlyFireKills++;
+    }
     if (!units.some((x) => x.alive && x.side === victim.side && x.rowIndex === victim.rowIndex)) {
       ctx.onRowDepleted(victim.side, victim.rowIndex, victim.uid);
     }

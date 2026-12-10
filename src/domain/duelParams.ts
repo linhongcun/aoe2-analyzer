@@ -98,3 +98,16 @@ export function canonDuelRelics(base: URLSearchParams, relics: DuelRelics, maxBy
   }
   return canon;
 }
+
+/** issue 2022：默认开启远程溅射友伤（true）；仅当单键且严格等于 '0' 时返回 false。 */
+export function decodeDuelFriendlyFire(q: ParamReader): boolean {
+  if (q.getAll && q.getAll('ff').length > 1) return true;
+  return q.get('ff') !== '0';
+}
+
+/** issue 2022：仅在非默认关闭态且当前模式含已建模溅射时写入 ff=0，其余静默清除。 */
+export function canonDuelFriendlyFire(base: URLSearchParams, friendlyFireOnAllies: boolean, eligible?: boolean): URLSearchParams {
+  const canon = new URLSearchParams(base);
+  setOrDelete(canon, 'ff', !friendlyFireOnAllies && (eligible ?? true) ? '0' : null);
+  return canon;
+}

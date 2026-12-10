@@ -14,44 +14,25 @@ import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
-import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import ShareImage from '../../../shared/ui/ShareImage';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
-import { formatMixedDismountTag, formatMountedShort, formatShareMixedAlive } from '../logic/dismountFormat';
+import { formatMixedDismountTag, formatShareMixedAlive } from '../logic/dismountFormat';
 import { mixedSideCanKite, standingOpeningDelta } from '../logic/duelKiteView';
 import { selectedTechsOf } from '../logic/duelSide';
+import { buildMixedFriendlyFireResultView, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { mixedSideRelicMatchedUnits, type MixedSideView } from '../logic/mixedDuel';
 import { computeSim2dEngagedSeconds, type DuelEngineKind, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleReplay } from './BattleReplay';
 import { CONTACT_BOUNDARY, MixedContact, Sim2dMixedSummary, STOP_LABELS } from './ContactSummary';
 import { buildShareNote } from './DuelResults';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
+import { FriendlyFireResultBox } from './FriendlyFireResultBox';
 import { MixedMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice } from './KiteSummaryCard';
+import { ArmyResult, type ArmyTableData } from './MixedArmyResult';
 import '../mixed-rules.css';
-
-interface ArmyTableData {
-  readonly rows: readonly {
-    readonly uid: number;
-    readonly initial: number;
-    readonly lost: number;
-    readonly alive: number;
-    readonly hp: number;
-    readonly hasDismount?: boolean;
-    readonly dismountedAlive?: number;
-    readonly dismountedTotal?: number;
-  }[];
-  readonly total: {
-    readonly initial: number;
-    readonly lost: number;
-    readonly alive: number;
-    readonly hp: number;
-    readonly dismountedAlive?: number;
-    readonly dismountedTotal?: number;
-  };
-}
 
 const ENGINE_PILL_LABEL: Record<DuelEngineKind, string> = {
   sim2d: '2D 逐单位仿真',
@@ -85,7 +66,7 @@ export function MixedRules() {
           </p>
           <ul>
             <li>固定种子保证相同配置链接每次打开结果完全一致；可在回放区切换随机复试布阵或查看 10 局均值参照。</li>
-            <li>沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径。</li>
+            <li>沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D 仿真默认开启标准远程溅射友军误伤（含女真军事单位 -50% 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超 60 人回落解析不计友伤）。</li>
             <li>达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或双方拉扯脱离接战时停止，显示停止时的存活数量。</li>
             <li>{CONTACT_BOUNDARY}</li>
           </ul>
@@ -100,6 +81,8 @@ export function MixedResult({
   input,
   a,
   b,
+  friendlyFireOnAllies = true,
+  onRestoreFriendlyFire,
   showPendingOverlay,
   onRetrySeed,
   onResetSeed,
@@ -114,6 +97,8 @@ export function MixedResult({
   input: MixedDuelInput;
   a: MixedSideView;
   b: MixedSideView;
+  friendlyFireOnAllies?: boolean;
+  onRestoreFriendlyFire?: () => void;
   showPendingOverlay?: boolean;
   onRetrySeed?: () => void;
   onResetSeed?: () => void;
@@ -231,7 +216,9 @@ export function MixedResult({
   const aInfo = rangedInfo(a.army!, aArmyData);
   const bInfo = rangedInfo(b.army!, bArmyData);
   const disengagedAt = sim ? (sim.kiteSummary.disengagedAt ?? duration) : (fb?.contact.kite?.disengagedAt ?? duration);
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed);
+  const hasModeledSplash = mixedDuelHasModeledSplash(a, b);
+  const ffView = sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null;
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash);
   const shareTitle = `${civByEn(input.a.civ)?.zh ?? input.a.civ}混编 对 ${civByEn(input.b.civ)?.zh ?? input.b.civ}混编：${title}`;
 
   const aDisTotal = aArmyData.total.dismountedAlive ?? 0;
@@ -281,7 +268,7 @@ export function MixedResult({
         </p>
       )}
 
-      <MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} />
+      <MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
       <DuelUnmodeledNotes
         mixed
         group
@@ -292,6 +279,13 @@ export function MixedResult({
         specialTelemetry={sim?.summary.specialTelemetry}
         fallbackLimit={outcome.fallbackNotice?.limit}
       />
+      <FriendlyFireResultBox
+        engineKind={outcome.engineKind}
+        friendlyFireOnAllies={friendlyFireOnAllies}
+        hasModeledSplash={hasModeledSplash}
+        result={ffView}
+        onRestore={onRestoreFriendlyFire}
+      />
 
       {sim ? (
         <>
@@ -301,12 +295,22 @@ export function MixedResult({
             unitById={unitById}
             seed={outcome.seed}
             isCustomSeed={outcome.isCustomSeed}
+            friendlyFireOnAllies={friendlyFireOnAllies}
+            hasModeledSplash={hasModeledSplash}
             showPendingOverlay={showPendingOverlay}
             onRetrySeed={onRetrySeed}
             onResetSeed={onResetSeed}
             batch={batch}
           />
-          <Sim2dMixedSummary summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} a={sim2dLines(a)} b={sim2dLines(b)} />
+          <Sim2dMixedSummary
+            summary={sim.summary}
+            kiteSummary={sim.kiteSummary}
+            opening={sim.opening}
+            friendlyFireOnAllies={friendlyFireOnAllies}
+            hasModeledSplash={hasModeledSplash}
+            a={sim2dLines(a)}
+            b={sim2dLines(b)}
+          />
         </>
       ) : (
         <>
@@ -370,121 +374,14 @@ export function MixedResult({
           );
         })}
         <p>人数与顺序见上表；生命合计按每个存活个体实际生命相加。展示值四舍五入不影响逐击计算。</p>
+        {hasModeledSplash && (
+          <p data-t="mix-snapshot-ff">
+            {friendlyFireOnAllies ? '远程溅射友军误伤：开启（默认真实物理）。' : '远程溅射友军误伤：已关闭（假设避开友军）。'}
+          </p>
+        )}
         <p>规则：{MIXED_RULE_LABEL}（{input.rule}）。链接只保存配置，不回放历史战果；当前数据版本打开将自动计算。</p>
         <p className="mix-pin">固定数据标识：{input.data}</p>
       </details>
-    </section>
-  );
-}
-
-function ArmyResult({
-  side,
-  value,
-  view,
-  input,
-  formatUnitLabel,
-}: {
-  side: 'a' | 'b';
-  value: ArmyTableData;
-  view: MixedSideView;
-  input: MixedDuelInput;
-  formatUnitLabel: (unit: Unit) => string;
-}) {
-  const totalDis = value.total.dismountedAlive ?? 0;
-  const totalDisCount = value.total.dismountedTotal ?? 0;
-  return (
-    <section className="mix-army-result" aria-labelledby={`mix-${side}-result-title`}>
-      <div className="mix-side-head">
-        <h3 id={`mix-${side}-result-title`}>
-          {side.toUpperCase()} 方 · {civByEn(input[side].civ)?.zh}
-        </h3>
-        <span className="mix-side-summary">
-          <span className="num nw">剩余 {value.total.alive} / {value.total.initial}</span>
-          {totalDis > 0 && (
-            <>
-              {' '}
-              <span className="mix-dismount-pill" data-t={`mix-dismount-pill-${side}`}>
-                {formatMixedDismountTag(totalDis)}
-              </span>
-            </>
-          )}
-        </span>
-      </div>
-      <table className="mix-results-table">
-        <caption className="sr-only">{side.toUpperCase()} 方逐兵种损失及合计</caption>
-        <thead>
-          <tr>
-            {['单位', '初始（个）', '阵亡（个）', '剩余（个）', '剩余总生命'].map((s) => (
-              <th key={s} scope="col">{s}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {value.rows.map((r, i) => {
-            const unit = view.rows[i]?.unit;
-            const rDis = r.dismountedAlive ?? 0;
-            const rDisTotal = r.dismountedTotal ?? 0;
-            return (
-              <tr key={r.uid}>
-                <th scope="row">
-                  <span className="mix-result-unit">
-                    {unit && <UnitIcon u={unit} />}
-                    <span>
-                      {unit ? formatUnitLabel(unit) : ''}
-                      {unit?.en && <small className="note">{unit.en}</small>}
-                    </span>
-                  </span>
-                </th>
-                <td data-label="初始（个）" className="num nw">{r.initial}</td>
-                <td data-label="阵亡（个）">
-                  <span className="num nw">{r.lost}</span>
-                  {rDis > 0 && (
-                    <>
-                      {' '}
-                      <span className="mix-cell-sub is-warn num nw">失马 {rDisTotal} 骑</span>
-                    </>
-                  )}
-                </td>
-                <td data-label="剩余（个）">
-                  <span className="num nw">{r.alive}</span>
-                  {rDis > 0 && (
-                    <>
-                      {' '}
-                      <span className="mix-cell-sub is-good num nw">{formatMountedShort(r.alive, rDis)}</span>
-                    </>
-                  )}
-                </td>
-                <td data-label="剩余总生命" className="num nw">{formatHp(r.hp)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">本方合计</th>
-            <td data-label="初始（个）" className="num nw">{value.total.initial}</td>
-            <td data-label="阵亡（个）">
-              <span className="num nw">{value.total.lost}</span>
-              {totalDis > 0 && (
-                <>
-                  {' '}
-                  <span className="mix-cell-sub is-warn num nw">失马 {totalDisCount} 骑</span>
-                </>
-              )}
-            </td>
-            <td data-label="剩余（个）">
-              <span className="num nw">{value.total.alive}</span>
-              {totalDis > 0 && (
-                <>
-                  {' '}
-                  <span className="mix-cell-sub is-good num nw">{formatMixedDismountTag(totalDis)}</span>
-                </>
-              )}
-            </td>
-            <td data-label="剩余总生命" className="num nw">{formatHp(value.total.hp)}</td>
-          </tr>
-        </tfoot>
-      </table>
     </section>
   );
 }

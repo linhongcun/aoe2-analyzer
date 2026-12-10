@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustedDuelNumericParams,
+  canonDuelFriendlyFire,
   canonDuelParams,
   canonDuelSeed,
+  decodeDuelFriendlyFire,
   decodeDuelParams,
   decodeDuelSeed,
   DUEL_DEFAULT_SEED,
@@ -412,5 +414,22 @@ describe('issue 2017 m=w 加权性价比 URL 编解码、互换与切入混编�
     const mb = JSON.parse(mixed.get('mb') ?? '{}') as { rows?: { uid: string; qty: string }[] };
     expect(ma.rows).toEqual([{ uid: '569', qty: '18' }]);
     expect(mb.rows).toEqual([{ uid: '359', qty: '60' }]);
+  });
+});
+
+describe('issue 2022 duel friendlyFire (ff=0) URL codec', () => {
+  it('defaults to true, roundtrips ff=0 only when eligible, and silently cleans invalid/duplicate/1v1 params', () => {
+    expect(decodeDuelFriendlyFire(q(''))).toBe(true);
+    expect(decodeDuelFriendlyFire(q('ff=0'))).toBe(false);
+    for (const bad of ['1', 'true', 'false', 'abc', '']) {
+      expect(decodeDuelFriendlyFire(q(`ff=${bad}`)), bad).toBe(true);
+    }
+    expect(decodeDuelFriendlyFire(q('ff=0&ff=0'))).toBe(true);
+
+    expect(canonDuelFriendlyFire(q('m=n'), true, true).toString()).toBe('m=n');
+    expect(canonDuelFriendlyFire(q('m=n&ff=1'), true, true).toString()).toBe('m=n');
+    expect(canonDuelFriendlyFire(q('m=n&ff=0'), false, true).toString()).toBe('m=n&ff=0');
+    expect(canonDuelFriendlyFire(q('m=n&ff=0'), false, false).toString()).toBe('m=n');
+    expect(canonDuelFriendlyFire(q('m=1&ff=0'), false, false).toString()).toBe('m=1');
   });
 });

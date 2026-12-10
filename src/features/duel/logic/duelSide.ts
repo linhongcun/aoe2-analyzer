@@ -4,6 +4,7 @@ import { BALLISTICS_TECH_ID, ballisticsScope, isBallisticsActiveForUnit } from '
 import { resolveFallbackUnit } from '../../../domain/civUnitFallback';
 import type { CostDiscount } from '../../../domain/costDiscount';
 import { hasIgnoreArmor } from '../../../domain/damageCore';
+import { resolveFriendlyFireDamage, type FriendlyFireDamageInfo } from '../../../domain/datEffects';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { getProjectileGuidanceScope, keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
@@ -45,6 +46,8 @@ export interface Resolved {
   rangedSplash?: RangedSplashInfo;
   /** 本侧生效的单发主弹直线穿透信息（群战/混编入模，1v1 仅用于边界披露）。 */
   passThrough?: PassThroughInfo;
+  /** issue 2022：纯 .dat 折叠后的受击友军误伤倍率与女真文明减免信息。 */
+  friendlyFire: FriendlyFireDamageInfo;
   earlyAgeMarker?: TrainingAgeMarker;
   /** 本侧驻守圣物件数（仅对命中圣物加攻的文明与单位保留 0..maxRelics，其余为 0）。 */
   relics: number;
@@ -417,7 +420,8 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
       return Boolean(scope?.tracking && t.civs.includes(civ) && scope.units.includes(u.id));
     }) ||
     (civ === 'Spanish' && (u.id === 420 || u.id === 691));
-  const baseFighter = fighterFrom(u, S, { ballistics, projectileGuidance });
+  const friendlyFire = resolveFriendlyFireDamage(u, civ, age, selectedTechs);
+  const baseFighter = fighterFrom(u, S, { ballistics, projectileGuidance, friendlyFireDamage: friendlyFire.effective });
   return {
     spec: resolvedSpec,
     u,
@@ -441,6 +445,7 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
     ...(trample ? { trample } : {}),
     ...(rangedSplash ? { rangedSplash } : {}),
     ...(passThrough ? { passThrough } : {}),
+    friendlyFire,
     ...(earlyAgeMarker ? { earlyAgeMarker } : {}),
     relics: effectiveRelics,
   };
