@@ -42,8 +42,8 @@ export function DuelModelNote({
         </>
       ) : (
         <>
-          单侧 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内默认运行开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围溅射/践踏/穿透；单侧超{' '}
-          <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>自动回落快速解析引擎）。不含地形高地、窄口卡位、复杂微操、治疗与招降，适合对比方案趋势。
+          单侧 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内默认运行开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围溅射/践踏/穿透；标准远程溅射默认开启真实友军误伤及女真军事单位 <span className="num nw">-50%</span> 减免，可于页面切换关闭对照，近战践踏与直线穿透免友伤；单侧超{' '}
+          <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>自动回落快速解析引擎且不计友军误伤）。不含地形高地、窄口卡位、复杂微操、治疗与招降，适合对比方案趋势。
         </>
       )}
       {DUEL_COST_MODEL}

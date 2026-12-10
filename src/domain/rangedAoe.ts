@@ -18,6 +18,8 @@ import {
   techActivatesBlastAoe,
 } from './unitAoeProfile';
 
+import { isStandardRangedBlastLevel } from './rangedAoeGeom';
+
 export {
   AOE_GEOM_EPS,
   applyPassThroughSecondary,
@@ -27,6 +29,7 @@ export {
   estimatePassThroughExtraTargets,
   estimateRangedSplashExtraTargets,
   formationRankDepth,
+  isStandardRangedBlastLevel,
   MAX_PASS_THROUGH_EXTRA_TARGETS,
   MAX_RANGED_SPLASH_EXTRA_TARGETS,
   PASS_THROUGH_RAY_DEPTH,
@@ -92,9 +95,6 @@ export type RangedSplashGateUnit = Pick<
 >;
 export type PassThroughGateUnit = Pick<Unit, 'rng' | 'atks' | 'rof' | 'totalProjectiles' | 'hasSecondaryProjectile' | 'chargeMultiProjectiles' | 'acc'>;
 export type PassThroughTechInput = Pick<Tech, 'id' | 'en' | 'zh'> & { civs?: readonly string[] };
-
-export const isStandardRangedBlastLevel = (bal: number | undefined): boolean =>
-  typeof bal === 'number' && Number.isInteger(bal) && (bal & 3) <= 2 && (bal & 0xfc) === 0;
 
 export const passesStaticPassThroughGate = (unit: PassThroughGateUnit, effectiveRof: number): boolean =>
   unit.rng > 1 &&

@@ -83,7 +83,7 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
           <Icon name="scale" /> 算盈亏平衡
         </button>
         <small className="note">
-          A 至少要多少个才能打赢 <span className="num nw">B × {nb}</span>（批量反解走快速解析引擎，打开后可在 2D 逐单位仿真中核验）
+          A 至少要多少个才能打赢 <span className="num nw">B × {nb}</span>（批量反解走快速解析引擎、不计远程溅射友军误伤，打开后可在 2D 逐单位仿真中核验）
         </small>
       </div>
     );

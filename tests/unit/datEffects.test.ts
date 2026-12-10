@@ -1,7 +1,7 @@
 /** 生成效果（scripts/effects_build.py → data/game/effects.json）的已知值断言；来源：HSZemi/aoe2dat（DE 147949）EffectCommands + 当前补丁文本 */
 import { describe, expect, it } from 'vitest';
 import pins from '../../data/sources/data_sources.json';
-import { DAT } from '../../src/domain/datEffects';
+import { DAT, ecoText, resolveFriendlyFireDamage } from '../../src/domain/datEffects';
 import { BONUS_SRC, TEAM_BONUSES, TECH_SRC, bonusCoverage } from '../../src/domain/effects';
 import { simulate } from '../../src/domain/simulator';
 import { ctx, unit } from './helpers';
@@ -64,5 +64,13 @@ describe('generated .dat effects', () => {
     const c = bonusCoverage();
     expect(c.dat + c.manual).toBeGreaterThan(66);
     expect(Object.keys(TECH_SRC).length).toBeGreaterThan(32);
+  });
+  it('issue 2022: exports ECO_ATTR[119] and folds Jurchens Tech[1009] -50% military friendly fire damage', () => {
+    expect(ecoText({ a: 119, op: 'mul', v: 0.5, cls: 6, unit: null }, () => undefined)).toBe('步兵 友军误伤伤害 -50%');
+    expect(resolveFriendlyFireDamage(unit('Halberdier'), 'Jurchens', 4, [])).toEqual({ base: 1, effective: 0.5, civReduced: true, civFactor: 0.5 });
+    expect(resolveFriendlyFireDamage(unit('Villager'), 'Jurchens', 4, [])).toEqual({ base: 1, effective: 1, civReduced: false, civFactor: 1 });
+    expect(resolveFriendlyFireDamage(unit('Monk'), 'Jurchens', 4, [])).toEqual({ base: 1, effective: 1, civReduced: false, civFactor: 1 });
+    expect(resolveFriendlyFireDamage(unit('Halberdier'), 'Franks', 4, [])).toEqual({ base: 1, effective: 1, civReduced: false, civFactor: 1 });
+    expect(resolveFriendlyFireDamage(unit('Grenadier'), 'Jurchens', 4, [])).toEqual({ base: 0.5, effective: 0.25, civReduced: true, civFactor: 0.5 });
   });
 });

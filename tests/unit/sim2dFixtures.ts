@@ -171,8 +171,8 @@ export function runPhase4OverkillProbe() {
   const victim = unit(1, 'b', 0, 2, makeSynth({ name: 'Victim', hp: 30 }), 1, 0);
   const ally = unit(2, 'a', 1, 3, makeSynth({ name: 'Ally', hp: 20 }), -1, 1);
   const units = [attacker, victim, ally];
-  const statsA = [{ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
-  const statsB = [{ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
+  const statsA = [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
+  const statsB = [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
   const hits: Sim2dHitInfo[] = [];
   const damaged: number[] = [];
   let deaths = 0;

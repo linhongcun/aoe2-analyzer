@@ -19,6 +19,8 @@ import {
 
 export interface RowCombatStats {
   damageDealt: number;
+  friendlyFireDamage: number;
+  friendlyFireKills: number;
   shotsFired: number;
   shotsHit: number;
   strayHits: number;
@@ -91,6 +93,8 @@ export function buildSideSummary(
   let totalDismountedTotal = 0;
   let totalHasDismount = false;
   let totalDmg = 0;
+  let totalFfDmg = 0;
+  let totalFfKills = 0;
 
   const rows: Sim2dRowSummary[] = [];
   for (let r = 0; r < rowCount; r++) {
@@ -125,6 +129,8 @@ export function buildSideSummary(
       maxHpTotal,
       lostCost: lc,
       damageDealt: st.damageDealt,
+      friendlyFireDamage: st.friendlyFireDamage,
+      friendlyFireKills: st.friendlyFireKills,
       shotsFired: st.shotsFired,
       shotsHit: st.shotsHit,
       strayHits: st.strayHits,
@@ -145,6 +151,8 @@ export function buildSideSummary(
     totalDismountedTotal += dismountedTotal;
     if (isDismountRow) totalHasDismount = true;
     totalDmg += st.damageDealt;
+    totalFfDmg += st.friendlyFireDamage;
+    totalFfKills += st.friendlyFireKills;
   }
 
   const normalizeCost = (c: Sim2dCostBreakdown): Sim2dCostBreakdown =>
@@ -166,6 +174,8 @@ export function buildSideSummary(
       dismountedTotal: totalDismountedTotal,
       mountedLostCost: normalizeCost(totalMountedCost),
       aliveMaxHpTotal: totalAliveMaxHp,
+      friendlyFireDamage: totalFfDmg,
+      friendlyFireKills: totalFfKills,
     },
     kite: {
       enabled: kite.enabled,

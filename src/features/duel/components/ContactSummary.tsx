@@ -33,7 +33,9 @@ const GROUP_BRIEF =
 const MIXED_BRIEF =
   '快速解析引擎按开阔平地共享接触面近似估算：前排优先承伤与占位，后排近战有侧翼空位时协同出手；未计高地、窄口与微操。';
 const SIM2D_BRIEF =
-  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透）；不含高地、窄口与复杂微操。';
+  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透；默认计入标准远程溅射友军误伤与女真军事单位 -50% 减免）；不含高地、窄口与复杂微操。';
+const SIM2D_BRIEF_FF_OFF =
+  '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照）；不含高地、窄口与复杂微操。';
 
 interface Line {
   fighter: Fighter;
@@ -127,16 +129,16 @@ function ContactDisclosure({ sim2d = false }: { sim2d?: boolean }) {
       {sim2d ? (
         <ol className="contact-disclosure-list">
           <li>数据来源与阵型条件：单位碰撞半径、轮廓半径、移速、攻击前摇与投射物速度取自固定数据 <span className="num nw">DE {build}</span>；默认开阔平地确定性固定种子推演，相同链接复现一致。</li>
-          <li>2D 物理结算：逐单位执行移动包抄、碰撞分离、攻击前摇、弹道飞行与弹道学提前量、命中散布与流弹、近战圆形践踏及远程圆形溅射/直线穿透。</li>
-          <li>规模与回落：单侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>直接运行 2D 引擎；超过上限或用于盈亏平衡批量反解时自动回落快速解析引擎。</li>
-          <li>适用边界：不含地形高地、窄口卡位、阵型微操、多弹丸副伤、治疗与招降；未建模特殊能力另在结果区标明。</li>
+          <li>2D 物理结算：逐单位执行移动包抄、碰撞分离、攻击前摇、弹道飞行与弹道学提前量、命中散布与流弹、近战圆形践踏及远程圆形溅射/直线穿透；标准远程溅射默认计入对同侧友军的真实友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免），可于页面切换关闭对照微操避伤；近战践踏与直线穿透不伤及友军。</li>
+          <li>规模与回落：单侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>直接运行 2D 引擎；超过上限或用于盈亏平衡批量反解时自动回落快速解析引擎（不计远程溅射友军误伤）。</li>
+          <li>适用边界：不含地形高地、窄口卡位、阵型微操、多弹丸副伤、治疗与招降；未建模特殊能力（如掷弹兵固有溅射）另在结果区标明。</li>
         </ol>
       ) : (
         <ol className="contact-disclosure-list">
           <li>数据来源与平地条件：单位碰撞半径与移速取自固定数据 <span className="num nw">DE {build}</span>；单侧超过 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>时自动回落快速解析引擎以保持流畅。</li>
           <li>人数语义区分：「首轮实际攻击」为接敌初期首轮出手兵力；「全场峰值」为侧翼展开完成后的最高同时接敌人数。</li>
           <li>共享周长近似：采用确定性共享周长逐步展开估算，混编下普通主攻击优先命中敌方最前存活行。</li>
-          <li>适用边界：不含地形高地、窄口卡位、复杂微操、治疗与招降；将单侧人数调至 <span className="num nw">{SIM2D_MAX_PER_SIDE}</span> 以内可切入 2D 逐单位仿真。</li>
+          <li>适用边界：不含地形高地、窄口卡位、复杂微操、远程溅射友军误伤、治疗与招降；将单侧人数调至 <span className="num nw">{SIM2D_MAX_PER_SIDE}</span> 以内可切入 2D 逐单位仿真。</li>
         </ol>
       )}
     </details>
@@ -163,17 +165,22 @@ export function Sim2dGroupSummary({
   summary,
   kiteSummary,
   opening,
+  friendlyFireOnAllies = true,
+  hasModeledSplash = false,
   a,
   b,
 }: {
   summary: Sim2dSummary;
   kiteSummary: KiteSummary;
   opening: Sim2dOpeningSummary | null;
+  friendlyFireOnAllies?: boolean;
+  hasModeledSplash?: boolean;
   a: Sim2dSummaryLine;
   b: Sim2dSummaryLine;
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
   const ranged = a.fighter.ranged || b.fighter.ranged;
+  const brief = !friendlyFireOnAllies && hasModeledSplash ? SIM2D_BRIEF_FF_OFF : SIM2D_BRIEF;
   return (
     <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 仿真摘要">
       <h3>2D 仿真摘要</h3>
@@ -201,7 +208,7 @@ export function Sim2dGroupSummary({
                   )}
                 </div>
                 <div className="contact-kpi is-peak">
-                  <span className="contact-kpi-label">累计输出</span>
+                  <span className="contact-kpi-label">{totalSum.friendlyFireDamage > 0 ? '对敌累计输出' : '累计输出'}</span>
                   <span className="contact-kpi-val num nw">{formatHp(totalSum.damageDealt)}</span>
                 </div>
               </div>
@@ -219,9 +226,14 @@ export function Sim2dGroupSummary({
                 </GroupAoeBox>
               )}
               {line.fighter.ranged && line.rangedSplash && (
-                <GroupAoeBox dataT={`contact-splash-${side}`} heading={`远程溅射（${line.rangedSplash.sourceShortLabel}）`} singleTarget={single}>
+                <GroupAoeBox
+                  dataT={`contact-splash-${side}`}
+                  heading={`远程溅射（${line.rangedSplash.sourceShortLabel}）`}
+                  singleTarget={foe.count <= 1 && (!friendlyFireOnAllies || line.count <= 1)}
+                >
                   半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> ·{' '}
-                  {line.rangedSplash.isFixedTrueDamage ? <>副目标固定 <span className="num nw">{formatRangedAoeFixed(line.rangedSplash.damage)} 点</span>无视护甲</> : <>副目标受 <span className="num nw">{formatRangedAoePercent(line.rangedSplash.damage)}%</span> 比例伤</>}
+                  {line.rangedSplash.isFixedTrueDamage ? <>副目标固定 <span className="num nw">{formatRangedAoeFixed(line.rangedSplash.damage)} 点</span>无视护甲</> : <>副目标受 <span className="num nw">{formatRangedAoePercent(line.rangedSplash.damage)}%</span> 比例伤</>} ·{' '}
+                  {friendlyFireOnAllies ? '含友军误伤' : '已关闭友军误伤'}
                 </GroupAoeBox>
               )}
               {line.fighter.ranged && line.passThrough && (
@@ -233,7 +245,7 @@ export function Sim2dGroupSummary({
           );
         })}
       </div>
-      <p className="note">{hasKite ? <KiteContactBoundary /> : SIM2D_BRIEF}</p>
+      <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>
       <ContactDisclosure sim2d />
     </section>
   );
@@ -243,16 +255,21 @@ export function Sim2dMixedSummary({
   summary,
   kiteSummary,
   opening,
+  friendlyFireOnAllies = true,
+  hasModeledSplash = false,
   a,
   b,
 }: {
   summary: Sim2dSummary;
   kiteSummary: KiteSummary;
   opening: Sim2dOpeningSummary | null;
+  friendlyFireOnAllies?: boolean;
+  hasModeledSplash?: boolean;
   a: readonly Sim2dSummaryLine[];
   b: readonly Sim2dSummaryLine[];
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
+  const brief = !friendlyFireOnAllies && hasModeledSplash ? SIM2D_BRIEF_FF_OFF : SIM2D_BRIEF;
   return (
     <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 混编仿真摘要">
       <h3>2D 混编仿真摘要</h3>
@@ -267,7 +284,7 @@ export function Sim2dMixedSummary({
           <p className="contact-order-note">2D 战场按行序分层布阵，前排先接敌承伤、后排自动包抄或越排射击，终局战损与下方逐兵种表严格同源。</p>
         </Card>
       </div>
-      <p className="note">{hasKite ? <KiteContactBoundary /> : SIM2D_BRIEF}</p>
+      <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>
       <ContactDisclosure sim2d />
     </section>
   );

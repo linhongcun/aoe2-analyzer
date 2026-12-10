@@ -256,7 +256,11 @@ export function MixedRowCard({
             </p>
             <p className="note">
               常驻文明加成：
-              <NumWrappedText text={civBonusNotes(r.u, r.civ).join('；') || '无适用条目'} />
+              <NumWrappedText
+                text={
+                  [...civBonusNotes(r.u, r.civ), ...(r.friendlyFire.civReduced ? ['受友军误伤伤害 -50%（2D 仿真生效）'] : [])].join('；') || '无适用条目'
+                }
+              />
             </p>
           </>
         ) : (

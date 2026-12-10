@@ -6,7 +6,7 @@ const MIXED_SEED_MAX = 0x7fffffff;
 
 export interface MixedRowInput { uid: string; qty: string; }
 export interface MixedSideInput { civ: string; age: string; techs: string[]; rows: MixedRowInput[]; kite?: boolean; relics?: string; }
-export interface MixedDuelInput { rule: string; data: string; a: MixedSideInput; b: MixedSideInput; seed?: number; }
+export interface MixedDuelInput { rule: string; data: string; a: MixedSideInput; b: MixedSideInput; seed?: number; friendlyFire?: false; }
 
 function parseValidMixedSeed(raw: string | null): number | undefined {
   if (raw === null || !STRICT_POS_INT_RE.test(raw)) return undefined;
@@ -35,10 +35,10 @@ export function decodeMixedDuel(params: URLSearchParams): {
   input: MixedDuelInput; errors: string[]; sharedErrors: string[]; sideErrors: Record<'a' | 'b', string[]>; legacy: boolean;
 } {
   const sharedErrors: string[] = [], sideErrors = { a: [] as string[], b: [] as string[] };
-  const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed']);
+  const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed', 'ff']);
   for (const key of new Set(params.keys())) {
     if (!known.has(key)) sharedErrors.push(`未知混编参数：${key}`);
-    if (key !== 'seed' && params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
+    if (key !== 'seed' && key !== 'ff' && params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
   }
   if (params.get('m') !== 'mix') sharedErrors.push('混编模式标识无效');
   const rule = params.get('rule') ?? '';
@@ -73,7 +73,15 @@ export function decodeMixedDuel(params: URLSearchParams): {
     };
   };
   const seed = params.getAll('seed').length === 1 ? parseValidMixedSeed(params.get('seed')) : undefined;
-  const input: MixedDuelInput = { rule, data, a: side('a'), b: side('b'), ...(seed !== undefined ? { seed } : {}) };
+  const friendlyFireOff = params.getAll('ff').length === 1 && params.get('ff') === '0';
+  const input: MixedDuelInput = {
+    rule,
+    data,
+    a: side('a'),
+    b: side('b'),
+    ...(seed !== undefined ? { seed } : {}),
+    ...(friendlyFireOff ? { friendlyFire: false as const } : {}),
+  };
   const errors = [...sharedErrors, ...sideErrors.a, ...sideErrors.b];
   return { input, errors, sharedErrors, sideErrors, legacy: isLegacyMixedRule(rule) && !errors.length };
 }
@@ -107,6 +115,12 @@ export const mixedRawSeedDirty = (params: URLSearchParams): boolean => {
   return parseValidMixedSeed(all[0] ?? null) === undefined;
 };
 
+export const mixedRawFriendlyFireDirty = (params: URLSearchParams): boolean => {
+  const all = params.getAll('ff');
+  if (!all.length) return false;
+  return all.length > 1 || all[0] !== '0';
+};
+
 const serializeMixedSide = (side: MixedSideInput): MixedSideInput => ({
   civ: side.civ, age: side.age, techs: side.techs, rows: side.rows,
   ...(side.kite === true ? { kite: true } : {}),
@@ -123,6 +137,9 @@ export const encodeMixedDuel = (input: MixedDuelInput): URLSearchParams => {
   });
   if (typeof input.seed === 'number' && Number.isSafeInteger(input.seed) && input.seed >= 1 && input.seed <= MIXED_SEED_MAX && input.seed !== MIXED_DEFAULT_SEED) {
     out.set('seed', String(input.seed));
+  }
+  if (input.friendlyFire === false) {
+    out.set('ff', '0');
   }
   return out;
 };

@@ -185,7 +185,7 @@ export interface Sim2dOptions {
   readonly snapshotFps?: number;
   /** 远程拉扯选项，与现有 KiteOptions 完全同构 */
   readonly kite?: KiteOptions;
-  /** 远程范围溅射（发射者 bal=1/2）是否对友军生效，默认 false；近战践踏始终免友伤 */
+  /** 远程范围溅射（标准 bal∈{0,1,2}）是否对友军生效，默认 true（显式传 false 关闭）；近战践踏始终免友伤 */
   readonly friendlyFireOnAllies?: boolean;
   /** 纯数据机制开关 ID 预留（issue 2015 忽略；issue 2017 由 worker.ts 在进程内映射为 Sim2dHook[]） */
   readonly enabledHookIds?: readonly string[];
@@ -228,6 +228,8 @@ export interface Sim2dRowSummary {
   readonly maxHpTotal: number;
   readonly lostCost: Sim2dCostBreakdown;
   readonly damageDealt: number;
+  readonly friendlyFireDamage: number;
+  readonly friendlyFireKills: number;
   readonly shotsFired: number;
   readonly shotsHit: number;
   readonly strayHits: number;
@@ -254,6 +256,8 @@ export interface Sim2dSideSummary {
     readonly dismountedTotal: number;
     readonly mountedLostCost: Sim2dCostBreakdown;
     readonly aliveMaxHpTotal: number;
+    readonly friendlyFireDamage: number;
+    readonly friendlyFireKills: number;
   };
   readonly kite: {
     readonly enabled: boolean;

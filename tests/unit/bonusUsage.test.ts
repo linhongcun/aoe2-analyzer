@@ -127,7 +127,7 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
   });
 
   it('分类覆盖面、src=text 计数 6 条、Armenians-1 反事实与来源标签显隐', () => {
-    expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 76, 119, 30, 0]);
+    expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 76, 120, 29, 0]);
     const countedText = ECO.filter((b) => b.src === 'text' && bonusUsage(b).some((l) => l.on === true)).map((b) => b.id);
     expect(countedText).toEqual(['Armenians-1', 'Celts-0', 'Khmer-0', 'Koreans-0', 'Koreans-3', 'Turks-0']);
     expect(usageLevel(bonusUsage(byId('Armenians-1')))).toBe('all');

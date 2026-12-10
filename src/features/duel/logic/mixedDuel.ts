@@ -15,7 +15,7 @@ import { parseRelicCount } from '../../../domain/relicParams';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
-import { isModeledPassThroughTech, isModeledRangedSplashTech } from '../../../domain/rangedAoe';
+import { isModeledPassThroughTech, isModeledRangedSplashTech, isStandardRangedBlastLevel } from '../../../domain/rangedAoe';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
@@ -363,6 +363,15 @@ export function buildExitSingleDuelParams(
   if (rb > 0 && firstUnitB && unitRelicBonus(input.b.civ, firstUnitB)) next.set('rb', String(rb));
   if (typeof input.seed === 'number' && Number.isSafeInteger(input.seed) && input.seed >= 1 && input.seed <= DUEL_SEED_MAX && input.seed !== DUEL_DEFAULT_SEED) {
     next.set('seed', String(input.seed));
+  }
+  const firstResolvedA = view?.a?.rows[0]?.resolved;
+  const firstResolvedB = view?.b?.rows[0]?.resolved;
+  const keepFfOff =
+    mode !== '1' &&
+    input.friendlyFire === false &&
+    [firstResolvedA, firstResolvedB].some((r) => Boolean(r?.rangedSplash && isStandardRangedBlastLevel(r.u.blastAttackLevel)));
+  if (keepFfOff) {
+    next.set('ff', '0');
   }
   return next;
 }

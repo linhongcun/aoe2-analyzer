@@ -64,7 +64,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const dt = SIM2D_TICK_DT;
   const recordReplay = opts?.recordReplay !== false;
   const snapshotFps = opts?.snapshotFps ?? SIM2D_SNAPSHOT_FPS;
-  const friendlyFireOnAllies = Boolean(opts?.friendlyFireOnAllies);
+  const friendlyFireOnAllies = opts?.friendlyFireOnAllies !== false;
   const resolvedSpecial = resolveSpecialMechHooks(input);
   const hooks = [...resolvedSpecial.hooks];
   if (runtime?.hooks?.length) {
@@ -91,8 +91,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
   }
 
-  const statsA: RowCombatStats[] = input.a.map(() => ({ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
-  const statsB: RowCombatStats[] = input.b.map(() => ({ damageDealt: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
+  const statsA: RowCombatStats[] = input.a.map(() => ({ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
+  const statsB: RowCombatStats[] = input.b.map(() => ({ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
   const kiteA: KiteSideState = { enabled: Boolean(opts?.kite?.a), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
   const kiteB: KiteSideState = { enabled: Boolean(opts?.kite?.b), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
 

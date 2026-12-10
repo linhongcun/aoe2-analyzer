@@ -20,6 +20,7 @@ import {
 import { hasAnyKiteEnabled, standingOpeningDelta } from '../logic/duelKiteView';
 import { r1, selectedTechsOf, type Resolved } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne } from '../logic/duelSummary';
+import { buildSingleFriendlyFireResultView, singleDuelHasModeledSplash } from '../logic/friendlyFireView';
 import {
   buildSim2dGroupTimelineMounted,
   computeSim2dEngagedSeconds,
@@ -34,6 +35,7 @@ import { StaticOneWayTable } from './DuelOneWayTable';
 import { GroupTimeline, OneTimeline } from './DuelTimeline';
 import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
+import { FriendlyFireResultBox } from './FriendlyFireResultBox';
 import { DuelMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice, KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
 import '../duel-dismount.css';
@@ -52,13 +54,14 @@ function EnginePill({ kind }: { kind: DuelEngineKind }) {
   );
 }
 
-export function buildShareNote(engineKind: DuelEngineKind, isCustomSeed: boolean, seed: number): string {
+export function buildShareNote(engineKind: DuelEngineKind, isCustomSeed: boolean, seed: number, friendlyFireOnAllies = true, hasModeledSplash = false): string {
   if (engineKind === 'sim2d') {
     const seedText = isCustomSeed ? `布阵 #${seed}` : '固定布阵';
-    return `2D 开阔平地逐单位仿真（${seedText}；含碰撞、前摇、弹道与目标分散）；不含高地、窄口与复杂微操。`;
+    const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '；默认计入标准远程溅射友军误伤' : '；已手动关闭远程溅射友军误伤（微操避伤参照）') : '';
+    return `2D 开阔平地逐单位仿真（${seedText}；含碰撞、前摇、弹道与目标分散${ffText}）；不含高地、窄口与复杂微操。`;
   }
   if (engineKind === 'analytic-fallback') {
-    return '快速解析引擎估算（单侧超 2D 上限自动回落；开阔平地共享接触面近似）；不含高地、窄口与复杂微操。';
+    return '快速解析引擎估算（单侧超 2D 上限自动回落；开阔平地共享接触面近似，不含远程溅射友军误伤）；不含高地、窄口与复杂微操。';
   }
   return '静态对照估算（当前对阵暂不适用 2D 逐单位仿真，忽略射程拉扯与操作）；完整文明和科技参数见链接。';
 }
@@ -282,33 +285,13 @@ export function OneVOne({
 }
 
 export function Group({
-  A,
-  B,
-  na,
-  nb,
-  bud,
-  budgetMode = 'r',
-  outcome,
-  showPendingOverlay,
-  onRetrySeed,
-  onResetSeed,
-  batch,
-  resultElRef,
-  headingRef,
+  A, B, na, nb, bud, budgetMode = 'r', outcome, friendlyFireOnAllies = true, onRestoreFriendlyFire,
+  showPendingOverlay, onRetrySeed, onResetSeed, batch, resultElRef, headingRef,
 }: {
-  A: Resolved;
-  B: Resolved;
-  na: number;
-  nb: number;
-  bud: number;
-  budgetMode?: 'r' | 'w';
-  outcome: DuelResolvedOutcome;
-  showPendingOverlay?: boolean;
-  onRetrySeed?: () => void;
-  onResetSeed?: () => void;
-  batch?: UseSim2dBatchController;
-  resultElRef?: Ref<HTMLDivElement>;
-  headingRef?: RefObject<HTMLHeadingElement>;
+  A: Resolved; B: Resolved; na: number; nb: number; bud: number; budgetMode?: 'r' | 'w'; outcome: DuelResolvedOutcome;
+  friendlyFireOnAllies?: boolean; onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean;
+  onRetrySeed?: () => void; onResetSeed?: () => void; batch?: UseSim2dBatchController;
+  resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>;
 }) {
   const sim = outcome.sim2d;
   const g = outcome.groupFallback;
@@ -338,7 +321,8 @@ export function Group({
 
   const summary = outcome.stickySummary ?? summarizeGroup(A, B, g!, { na, nb })!;
   const wn = summary.headline;
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed);
+  const hasModeledSplash = singleDuelHasModeledSplash(A, B);
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash);
 
   if (sim) {
     const s = sim.summary;
@@ -374,7 +358,7 @@ export function Group({
             )}
           </small>
         </h2>
-        <DuelMechNotes a={A} b={B} group na={na} nb={nb} />
+        <DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind="sim2d" friendlyFireOnAllies={friendlyFireOnAllies} />
         {isDisengaged && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={sim.kiteSummary.disengagedAt ?? s.duration} />}
         <DuelUnmodeledNotes
           group
@@ -384,12 +368,15 @@ export function Group({
           activeSim2dMechs={sim.activeSim2dMechs}
           specialTelemetry={s.specialTelemetry}
         />
+        <FriendlyFireResultBox engineKind="sim2d" friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} result={buildSingleFriendlyFireResultView(s, A, B)} onRestore={onRestoreFriendlyFire} />
         <BattleReplay
           vm={sim.viewModel}
           activeSig={outcome.configSig}
           unitById={unitById}
           seed={outcome.seed}
           isCustomSeed={outcome.isCustomSeed}
+          friendlyFireOnAllies={friendlyFireOnAllies}
+          hasModeledSplash={hasModeledSplash}
           budgetMode={budgetMode}
           showPendingOverlay={showPendingOverlay}
           onRetrySeed={onRetrySeed}
@@ -400,6 +387,8 @@ export function Group({
           summary={s}
           kiteSummary={sim.kiteSummary}
           opening={sim.opening}
+          friendlyFireOnAllies={friendlyFireOnAllies}
+          hasModeledSplash={hasModeledSplash}
           a={{ fighter: A.F, count: na, trample: A.trample, rangedSplash: A.rangedSplash, passThrough: A.passThrough }}
           b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough }}
         />
@@ -459,7 +448,7 @@ export function Group({
           {isDisengaged && <> · A 剩余 <span className="num nw">{fbGroup.aAlive} / {na}</span> · B 剩余 <span className="num nw">{fbGroup.bAlive} / {nb}</span></>}
         </small>
       </h2>
-      <DuelMechNotes a={A} b={B} group na={na} nb={nb} />
+      <DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
       {isDisengaged && fbGroup.contact.kite && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={fbGroup.contact.kite.disengagedAt ?? fbGroup.duration} />}
       <DuelUnmodeledNotes
         group

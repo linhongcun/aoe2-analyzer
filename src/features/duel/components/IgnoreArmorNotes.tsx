@@ -11,6 +11,7 @@ import {
 } from '../../../domain/meleeTrample';
 import type { Resolved } from '../logic/duelSide';
 import type { MixedSideView } from '../logic/mixedDuel';
+import type { DuelEngineKind } from '../logic/sim2dAdapter';
 import { AoeDamagePhrase, AoeZeroTargetsSuffix, DuelRangedAoeNotes, hasMixedRangedAoe, MixedRangedAoeNotes } from './RangedAoeNotes';
 
 const fmtNum = (value: number) => String(Number(value.toFixed(3)));
@@ -41,7 +42,23 @@ const TramplePhrase = ({ trample }: { trample: MeleeTrampleInfo }) => (
 );
 
 /** 单位 PK 结果区「无视护甲」「额外伤害减免」与「近战践踏」已计入说明行（1v1、N vs M、等资源、等采集时间共用）。 */
-export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Resolved; b: Resolved; group?: boolean; na?: number; nb?: number }) {
+export function DuelMechNotes({
+  a,
+  b,
+  group = false,
+  na = 1,
+  nb = 1,
+  engineKind,
+  friendlyFireOnAllies = true,
+}: {
+  a: Resolved;
+  b: Resolved;
+  group?: boolean;
+  na?: number;
+  nb?: number;
+  engineKind?: DuelEngineKind;
+  friendlyFireOnAllies?: boolean;
+}) {
   const pairs = [
     ['A', a, b, nb],
     ['B', b, a, na],
@@ -110,7 +127,7 @@ export function DuelMechNotes({ a, b, group = false, na = 1, nb = 1 }: { a: Reso
           </p>
         );
       })}
-      <DuelRangedAoeNotes a={a} b={b} group={group} na={na} nb={nb} />
+      <DuelRangedAoeNotes a={a} b={b} group={group} na={na} nb={nb} engineKind={engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
     </div>
   );
 }
@@ -192,7 +209,21 @@ function buildMixedBdrGroups(a: MixedSideView, b: MixedSideView): MixedBdrGroup[
 }
 
 /** 混编结果区「无视护甲」「额外伤害减免」与「近战践踏」已计入说明行。 */
-export function MixedMechNotes({ a, b, aTotal, bTotal }: { a: MixedSideView; b: MixedSideView; aTotal: number; bTotal: number }) {
+export function MixedMechNotes({
+  a,
+  b,
+  aTotal,
+  bTotal,
+  engineKind,
+  friendlyFireOnAllies = true,
+}: {
+  a: MixedSideView;
+  b: MixedSideView;
+  aTotal: number;
+  bTotal: number;
+  engineKind?: DuelEngineKind;
+  friendlyFireOnAllies?: boolean;
+}) {
   const ignoreArmorNote = buildMixedIgnoreArmorNote(a, b);
   const bdrGroups = buildMixedBdrGroups(a, b);
   const trampleRows = (
@@ -279,7 +310,7 @@ export function MixedMechNotes({ a, b, aTotal, bTotal }: { a: MixedSideView; b: 
           </p>
         );
       })}
-      <MixedRangedAoeNotes a={a} b={b} aTotal={aTotal} bTotal={bTotal} />
+      <MixedRangedAoeNotes a={a} b={b} aTotal={aTotal} bTotal={bTotal} engineKind={engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
     </div>
   );
 }

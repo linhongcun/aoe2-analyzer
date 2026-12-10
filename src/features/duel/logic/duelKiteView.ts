@@ -10,6 +10,7 @@ import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { isUnavail, resolve, type Resolved, type SideState } from './duelSide';
+import { singleDuelHasModeledSplash } from './friendlyFireView';
 import type { MixedSideView } from './mixedDuel';
 
 const PRESET_ZH = { f: '满科技', c: '当前时代满科技' } as const;
@@ -38,6 +39,7 @@ export function buildEnterMixedParams(
   counts: { na: number; nb: number; cntA: number | null; cntB: number | null },
   kite: DuelKite,
   seed?: number,
+  friendlyFireOff?: boolean,
 ): URLSearchParams {
   const side = (s: Resolved, qty: string, kOn: boolean): MixedSideInput => ({
     civ: s.civ,
@@ -48,12 +50,14 @@ export function buildEnterMixedParams(
     ...(s.relics > 0 ? { relics: String(s.relics) } : {}),
   });
   const eq = mode === 'r' || mode === 'w' || mode === 't';
+  const keepFfOff = Boolean(friendlyFireOff && mode !== '1' && singleDuelHasModeledSplash(a, b));
   return encodeMixedDuel({
     rule: MIXED_RULE,
     data: mixedDataVersion(DATA_SOURCES),
     a: side(a, eq ? budgetMixedQty(counts.cntA) : clampMixedQty(counts.na), kite.a),
     b: side(b, eq ? budgetMixedQty(counts.cntB) : clampMixedQty(counts.nb), kite.b),
     ...(seed !== undefined ? { seed } : {}),
+    ...(keepFfOff ? { friendlyFire: false as const } : {}),
   });
 }
 
