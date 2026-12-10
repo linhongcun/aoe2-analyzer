@@ -1,4 +1,5 @@
 import { ARMY_COST_DATA, ARMY_COST_VERSION, emptyArmyCost, encodeArmyCost, type ArmyCostConfig } from '../../domain/armyCostConfig';
+import { productionMode } from '../../domain/productionMode';
 import { civByEn } from '../../data';
 
 export { encodeArmyCost };
@@ -38,8 +39,10 @@ export function decodeArmyCost(search: string): { config: ArmyCostConfig | null;
   return { config: errors.length ? null : config, errors, dataChanged: hasPlan && p.get('acdata') !== ARMY_COST_DATA };
 }
 
-/** All four modes share only a valid civilization/age at this boundary. */
+/** All four modes share only a valid civilization/age at this boundary; compare fixed age=3 and error links never leak (Issue 2051). */
 export function armyContextQuery(search: string): string {
+  const kind = productionMode(search).kind;
+  if (kind === 'compare' || kind === 'error') return '';
   const p = new URLSearchParams(search);
   const out = new URLSearchParams();
   const civ = p.get('civ');

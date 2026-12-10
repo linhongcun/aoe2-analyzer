@@ -30,7 +30,15 @@ import {
   type ProductionConfig,
   type ProductionContext,
 } from '../../src/domain/production';
-import { applyProductionDraft, applyTrainTotalDraft, draftKeyFor, isValidArmyCostForDraft, sanitizeProductionForDraft } from '../../src/domain/productionDraft';
+import {
+  applyProductionDraft,
+  applyTrainTotalDraft,
+  draftKeyFor,
+  isDefaultArmyCost,
+  isDefaultTrainTotal,
+  isValidArmyCostForDraft,
+  sanitizeProductionForDraft,
+} from '../../src/domain/productionDraft';
 import { productionMode, TRAIN_COMPARE_ENTRY } from '../../src/domain/productionMode';
 import { duelToTrainTotal, isDefaultProduction, productionToTrainTotal, trainTotalToProduction } from '../../src/domain/productionTransfer';
 import { gatherModel } from '../../src/domain/realCost';
@@ -53,8 +61,10 @@ import {
   isPureCombatUnmodeledTransferTech,
   mixedTrainingTransfer,
 } from '../../src/features/duel/logic/mixedTrainingTransfer';
-import { decodeArmyCost } from '../../src/features/production/armyCostCodec';
+import { DEFAULT_PRODUCTION_SUPPLY } from '../../src/domain/productionSupplyTypes';
+import { armyContextQuery, decodeArmyCost } from '../../src/features/production/armyCostCodec';
 import {
+  markLegacyProductionEdit,
   markProductionControlledEdit,
   productionContextChangeFor,
   readProductionDrafts,
@@ -266,5 +276,153 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
     expect(slot.read()).toBe('new');
     expect(encodeTrainTotal(total)).toContain('mode=train-total');
     expect(civs).toHaveLength(56);
+  });
+
+  it('preserves recent active drafts across train-compare, enforces defaults/resets/isolation & keeps production-only techs (Issue 2051)', () => {
+    const compareSearch = '?mode=train-compare&v=1&unit=38&age=3&n=10';
+    const cmpTargets = (s = compareSearch, c: ProductionContext | null = ctx) =>
+      buildProductionTargets({ ctx: c, current: 'compare', search: s, drafts: readProductionDrafts() });
+
+    // 1. No-draft compare & error fallbacks never leak age=3 and restore true default ages (3 / 4 / 4)
+    expect([
+      armyContextQuery(compareSearch),
+      trainTotalHrefFrom(compareSearch),
+      armyContextQuery('?mode=unknown&age=3&civ=Britons'),
+      trainTotalHrefFrom('?mode=unknown&age=3&civ=Britons'),
+    ]).toEqual(['', '/production?mode=train-total', '', '/production?mode=train-total']);
+    for (const t of [
+      cmpTargets(),
+      cmpTargets('?mode=train-compare&v=1&unit=4&age=2&n=20', null),
+    ]) {
+      expect([t.legacy, t.total, t.army]).toEqual([
+        { to: '/production', state: null },
+        { to: '/production?mode=train-total', state: null },
+        { to: '/production?mode=army-cost', state: null },
+      ]);
+    }
+    const freshTotalErr = buildProductionTargets({ ctx: null, current: 'total', search: '?mode=train-total&mode=train-total&age=3', drafts: readProductionDrafts() });
+    expect([freshTotalErr.legacy, freshTotalErr.army]).toEqual([{ to: '/production', state: null }, { to: '/production?mode=army-cost', state: null }]);
+
+    // 2. Production full fields (walk, farm, techs, paused 0 row, 0-row empty table, supply) & recent pointer / resets
+    const britProd = plan({
+      civ: 'Britons', age: 2, walk: 5, farm: 2, techs: [202],
+      rows: [{ unit: 4, building: 87, count: '2' }, { unit: 83, building: 109, count: '0' }],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics: '2' },
+    });
+    saveProductionDraft(britProd);
+    expect(readProductionDrafts().lastProductionKey).toBe('Britons:2');
+    const fromCompareProd = cmpTargets();
+    expect(readProductionTransfer(fromCompareProd.legacy!.state)).toBeNull();
+    expect(decodeProduction(fromCompareProd.legacy!.to.split('?')[1]!).config).toEqual(britProd);
+
+    saveProductionDraft({ ...DEFAULT_PRODUCTION, rows: [] });
+    expect(decodeProduction(cmpTargets().legacy!.to.split('?')[1]!).config.rows).toEqual([]);
+
+    // Explicit reset, manual return to default, and direct default URL all clear lastProductionKey without resurrecting Britons:2
+    saveProductionDraft(britProd);
+    resetProductionDraft(britProd);
+    expect([readProductionDrafts().lastProductionKey, cmpTargets().legacy]).toEqual([undefined, { to: '/production', state: null }]);
+
+    saveProductionDraft(britProd);
+    saveProductionDraft({ ...DEFAULT_PRODUCTION, walk: 5 });
+    markLegacyProductionEdit('?' + encodeProduction(DEFAULT_PRODUCTION), { ...DEFAULT_PRODUCTION, walk: 5 }, DEFAULT_PRODUCTION);
+    expect([readProductionDrafts().lastProductionKey, readProductionDrafts().production['Franks:3'], cmpTargets().legacy]).toEqual([undefined, undefined, { to: '/production', state: null }]);
+
+    saveProductionDraft(britProd);
+    saveProductionDraft(DEFAULT_PRODUCTION);
+    expect([readProductionDrafts().lastProductionKey, !!readProductionDrafts().production['Britons:2'], cmpTargets().legacy]).toEqual([undefined, true, { to: '/production', state: null }]);
+
+    // 3. TrainTotal: non-empty rows, 0-row non-default context, #1637 delete-to-empty never resurrects, default clears, invalid ignored
+    expect(isDefaultTrainTotal(emptyTrainTotal())).toBe(true);
+    const britTotal = { ...emptyTrainTotal('Britons', 2), rows: [{ unit: 4, qty: '15' }] };
+    saveTrainTotalDraft(britTotal);
+    expect(cmpTargets().total).toEqual({ to: '/production?' + encodeTrainTotal(britTotal), state: null });
+
+    const britTotalEmpty = emptyTrainTotal('Britons', 2);
+    saveTrainTotalDraft(britTotalEmpty);
+    expect([readProductionDrafts().trainTotal['Britons:2'], readProductionDrafts().lastTrainTotal?.search]).toEqual([undefined, encodeTrainTotal(britTotalEmpty)]);
+    expect(decodeTrainTotal(cmpTargets().total!.to.split('?')[1]!).config).toEqual(britTotalEmpty);
+    saveProductionDraft(britProd);
+    const prodToTotalAfterDelete = buildProductionTargets({ ctx, current: 'legacy', search: '?' + encodeProduction(britProd), productionConfig: britProd, drafts: readProductionDrafts() }).total!;
+    expect(readProductionTransfer(prodToTotalAfterDelete.state)).toMatchObject({ transferKind: 'initial' });
+
+    const civDetailTotal = emptyTrainTotal('Britons', 4);
+    saveTrainTotalDraft(civDetailTotal);
+    expect(cmpTargets().total).toEqual({ to: '/production?' + encodeTrainTotal(civDetailTotal), state: null });
+
+    saveTrainTotalDraft(emptyTrainTotal());
+    expect([readProductionDrafts().lastTrainTotal, cmpTargets().total]).toEqual([undefined, { to: '/production?mode=train-total', state: null }]);
+
+    saveTrainTotalDraft(britTotal);
+    saveTrainTotalDraft({ ...emptyTrainTotal('Unknown', 4), rows: [{ unit: 4, qty: '5' }] });
+    saveTrainTotalDraft({ ...emptyTrainTotal('Franks', 4), age: null, ageRaw: '9' });
+    expect(readProductionDrafts().lastTrainTotal?.search).toBe(encodeTrainTotal(britTotal));
+
+    // 4. ArmyCost: empty non-default context separated from filled ledger (no fake banner), direct switch still carries source (civ, age)
+    expect(isDefaultArmyCost(emptyArmyCost())).toBe(true);
+    saveArmyCostDraft(decodeArmyCost('?mode=army-cost&civ=Britons&age=2'));
+    expect([readProductionDrafts().armyCost, readProductionDrafts().armyContext?.civ, readProductionDrafts().armyContext?.age]).toEqual([undefined, 'Britons', '2']);
+    expect(cmpTargets().army).toEqual({ to: '/production?mode=army-cost&civ=Britons&age=2', state: null });
+    expect(cmpTargets('?mode=unknown&age=3', null).army).toEqual({ to: '/production?mode=army-cost&civ=Britons&age=2', state: null });
+
+    const hunsProd = plan({ civ: 'Huns', age: 3, rows: [{ unit: 38, building: 101, count: '2' }] });
+    expect(buildProductionTargets({ ctx, current: 'legacy', search: '?' + encodeProduction(hunsProd), productionConfig: hunsProd, drafts: readProductionDrafts() }).army)
+      .toEqual({ to: '/production?mode=army-cost&civ=Huns&age=3', state: null });
+
+    saveArmyCostDraft(decodeArmyCost('?mode=army-cost'));
+    expect([readProductionDrafts().armyContext, cmpTargets().army]).toEqual([undefined, { to: '/production?mode=army-cost', state: null }]);
+
+    const filledArmy = { ...emptyArmyCost('Britons', '2'), rows: [{ unit: 4, qty: '10' }] };
+    saveArmyCostDraft(decodeArmyCost('?' + encodeArmyCost(filledArmy)));
+    saveArmyCostDraft(decodeArmyCost('?mode=army-cost&acv=broken'));
+    saveArmyCostDraft(decodeArmyCost('?' + encodeArmyCost(emptyArmyCost('Franks', '4'), '100000')));
+    expect(readProductionDrafts().armyContext).toBeUndefined();
+    expect(readProductionTransfer(cmpTargets().army!.state)).toMatchObject({ source: 'army-cost', civ: 'Britons', age: 2, rowCount: 1 });
+    saveArmyCostDraft(decodeArmyCost('?mode=army-cost&civ=Britons&age=2'));
+    expect([readProductionDrafts().armyCost, readProductionDrafts().armyContext?.civ]).toEqual([undefined, 'Britons']);
+
+    // 5. Entering Compare from unsupported unit/age stays fixed or restores custom compare; invalid compare never clobbers
+    const archerProd = plan({ civ: 'Britons', age: 2, rows: [{ unit: 4, building: 87, count: '2' }] });
+    expect(buildProductionTargets({ ctx, current: 'legacy', search: '?' + encodeProduction(archerProd), productionConfig: archerProd, drafts: readProductionDrafts() }).compare).toBeUndefined();
+    const customCompare = 'mode=train-compare&v=1&unit=283&age=3&n=25&civs=Armenians%2CAztecs';
+    saveTrainCompareDraft(customCompare);
+    saveTrainCompareDraft('mode=train-compare&v=1&unit=4&age=2&n=20');
+    const customTarget = buildProductionTargets({ ctx, current: 'legacy', search: '?' + encodeProduction(archerProd), productionConfig: archerProd, drafts: readProductionDrafts() }).compare!;
+    expect([customTarget.to, readProductionTransfer(customTarget.state)]).toEqual(['/production?' + customCompare, expect.objectContaining({ source: 'train-compare', n: 25 })]);
+
+    // 6. Broken ArmyCost restores saved drafts; valid ArmyCost resolves consistent legacy target for breadcrumb; legacy/corrupt JSON recovery
+    saveProductionDraft(britProd);
+    saveTrainTotalDraft(britTotal);
+    const brokenArmyTargets = buildProductionTargets({ ctx, current: 'army', search: '?mode=army-cost&acv=broken', drafts: readProductionDrafts() });
+    expect([brokenArmyTargets.legacy?.to, brokenArmyTargets.total?.to]).toEqual(['/production?' + encodeProduction(britProd), '/production?' + encodeTrainTotal(britTotal)]);
+    const validArmyTargets = buildProductionTargets({ ctx, current: 'army', search: '?mode=army-cost&civ=Britons&age=2', armyConfig: emptyArmyCost('Britons', '2'), drafts: readProductionDrafts() });
+    expect(validArmyTargets.legacy?.to).toBe('/production?' + encodeProduction(britProd));
+
+    stored.set('aoe2-production-drafts-v1', JSON.stringify({ v: 1, production: { 'Britons:2': { search: encodeProduction(britProd), updatedAt: 1 } }, trainTotal: {} }));
+    expect([!!readProductionDrafts().production['Britons:2'], readProductionDrafts().lastProductionKey]).toEqual([true, undefined]);
+    stored.set('aoe2-production-drafts-v1', '{bad-json');
+    expect(readProductionDrafts()).toEqual({ v: 1, production: {}, trainTotal: {} });
+
+    // 7. applyProductionDraft preserves eco (202), train speed (315/457), civ supply (754/1061 before normalize), respects TrainTotal unlock/cost edits & skips free techs
+    const britMerged = applyProductionDraft(ctx, trainTotalToProduction(ctx, britTotal).config, britProd).config;
+    expect([britMerged.techs, britMerged.walk, britMerged.farm, britMerged.supply?.relics]).toEqual([[202], 5, 2, '2']);
+
+    const gothDraft = plan({ civ: 'Goths', age: 4, techs: [16, 202, 315, 457], rows: [{ unit: 74, building: 12, count: '3' }] });
+    expect(applyProductionDraft(ctx, trainTotalToProduction(ctx, { ...emptyTrainTotal('Goths', 4), techs: [], rows: [{ unit: 74, qty: '20' }] }).config, gothDraft).config.techs).toEqual([202, 315, 457]);
+
+    const persianDraft = plan({ civ: 'Persians', age: 3, techs: [202, 488], rows: [{ unit: 4, building: 87, count: '2' }] });
+    expect(applyProductionDraft(ctx, trainTotalToProduction(ctx, { ...emptyTrainTotal('Persians', 3), techs: [], rows: [{ unit: 4, qty: '10' }] }).config, persianDraft).config.techs).toEqual([202]);
+    expect(applyProductionDraft(ctx, trainTotalToProduction(ctx, { ...emptyTrainTotal('Persians', 3), techs: [488], rows: [{ unit: 4, qty: '10' }] }).config, plan({ civ: 'Persians', age: 3, techs: [202], rows: [{ unit: 4, building: 87, count: '2' }] })).config.techs).toEqual([202, 488]);
+
+    const burgDraft = plan({ civ: 'Burgundians', age: 4, techs: [202, 315, 754], rows: [{ unit: 283, building: 101, count: '2' }], supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, civSpecific: { vineyards: true } } });
+    const burgMerged = applyProductionDraft(ctx, trainTotalToProduction(ctx, { ...emptyTrainTotal('Burgundians', 4), rows: [{ unit: 283, qty: '10' }] }).config, burgDraft).config;
+    expect([burgMerged.techs, burgMerged.supply?.civSpecific?.vineyards]).toEqual([[202, 315, 754], true]);
+
+    const weiDraft = plan({ civ: 'Wei', age: 3, techs: [202, 1061], rows: [{ unit: 4, building: 87, count: '2' }], supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, civSpecific: { tuntianSoldiers: '20' } } });
+    const weiMerged = applyProductionDraft(ctx, trainTotalToProduction(ctx, { ...emptyTrainTotal('Wei', 3), rows: [{ unit: 4, qty: '10' }] }).config, weiDraft).config;
+    expect([weiMerged.techs, weiMerged.supply?.civSpecific?.tuntianSoldiers]).toEqual([[202, 1061], '20']);
+
+    const vikDraft = plan({ civ: 'Vikings', age: 3, techs: [202, 213, 249], rows: [{ unit: 4, building: 87, count: '2' }] });
+    expect(applyProductionDraft(ctx, trainTotalToProduction(ctx, { ...emptyTrainTotal('Vikings', 3), rows: [{ unit: 4, qty: '10' }] }).config, vikDraft).config.techs).toEqual([202]);
   });
 });

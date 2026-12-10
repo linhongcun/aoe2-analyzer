@@ -1,7 +1,10 @@
+import { emptyArmyCost } from '../../domain/armyCostConfig';
 import { decodeProduction, DEFAULT_PRODUCTION, encodeProduction, type ProductionConfig } from '../../domain/production';
 import { isDefaultProduction, type ProductionContextChange } from '../../domain/productionTransfer';
 import {
   draftKeyFor,
+  isDefaultArmyCost,
+  isDefaultTrainTotal,
   isEmptyArmyCost,
   isValidArmyCostForDraft,
   sanitizeArmyCostForDraft,
@@ -15,14 +18,22 @@ import { decodeTrainCompare } from './trainCompareCodec';
 import { decodeTrainTotal } from './trainTotalCodec';
 
 type Slot = { search: string; updatedAt: number };
+export interface ArmyCostContextSlot {
+  civ: string;
+  age: string;
+  updatedAt: number;
+}
 type ContextMode = 'production' | 'train-total';
 type Change = Omit<ProductionContextChange, 'kind'> & { v: 1; mode: ContextMode; at: number };
 export interface ProductionDrafts {
   v: 1;
   production: Record<string, Slot>;
   trainTotal: Record<string, Slot>;
+  lastProductionKey?: string;
+  lastTrainTotal?: Slot;
   trainCompare?: Slot;
   armyCost?: Slot;
+  armyContext?: ArmyCostContextSlot;
   lastContextChange?: Change;
 }
 const store = sessionSlot('aoe2-production-drafts-v1');
@@ -54,11 +65,32 @@ export function readProductionDrafts(): ProductionDrafts {
         }
       }
     }
+    if (typeof obj.lastProductionKey === 'string' && Object.hasOwn(result.production, obj.lastProductionKey)) {
+      result.lastProductionKey = obj.lastProductionKey;
+    }
+    if (slot(obj.lastTrainTotal)) {
+      const { config, warnings } = decodeTrainTotal(obj.lastTrainTotal.search);
+      if (!warnings.length && draftKeyFor(config.civ, config.age) && !isDefaultTrainTotal(config))
+        result.lastTrainTotal = { ...obj.lastTrainTotal, search: encodeTrainTotal(sanitizeTrainTotalForDraft(config)) };
+    }
     if (slot(obj.trainCompare) && decodeTrainCompare(obj.trainCompare.search).config) result.trainCompare = obj.trainCompare;
     if (slot(obj.armyCost)) {
       const { config, dataChanged } = decodeArmyCost(obj.armyCost.search);
       if (config && !dataChanged && isValidArmyCostForDraft(config) && !isEmptyArmyCost(config))
         result.armyCost = { ...obj.armyCost, search: encodeArmyCost(sanitizeArmyCostForDraft(config)) };
+    }
+    const ac = obj.armyContext;
+    if (
+      record(ac) &&
+      typeof ac.civ === 'string' &&
+      typeof ac.age === 'string' &&
+      typeof ac.updatedAt === 'number' &&
+      Number.isFinite(ac.updatedAt) &&
+      /^[1-4]$/.test(ac.age) &&
+      draftKeyFor(ac.civ, Number(ac.age)) &&
+      !isDefaultArmyCost(emptyArmyCost(ac.civ, ac.age))
+    ) {
+      result.armyContext = { civ: ac.civ, age: ac.age, updatedAt: ac.updatedAt };
     }
     const c = obj.lastContextChange;
     if (
@@ -89,10 +121,18 @@ function mutate(change: (drafts: ProductionDrafts) => void) {
 }
 export function saveProductionDraft(config: ProductionConfig) {
   const key = draftKeyFor(config.civ, config.age);
-  if (key && !isDefaultProduction(config))
-    mutate((d) => {
-      d.production[key] = makeSlot(encodeProduction(sanitizeProductionForDraft(config)));
-    });
+  if (!key) return;
+  if (isDefaultProduction(config)) {
+    if (readProductionDrafts().lastProductionKey !== undefined)
+      mutate((d) => {
+        delete d.lastProductionKey;
+      });
+    return;
+  }
+  mutate((d) => {
+    d.production[key] = makeSlot(encodeProduction(sanitizeProductionForDraft(config)));
+    d.lastProductionKey = key;
+  });
 }
 export function markLegacyProductionEdit(search: string, from: ProductionConfig, to: ProductionConfig) {
   markProductionControlledEdit(search, 'production', from, to);
@@ -102,6 +142,7 @@ export function markLegacyProductionEdit(search: string, from: ProductionConfig,
     if (key)
       mutate((drafts) => {
         delete drafts.production[key];
+        delete drafts.lastProductionKey;
       });
   }
 }
@@ -111,16 +152,29 @@ export function resetProductionDraft(config: ProductionConfig) {
       const key = draftKeyFor(ctx.civ, ctx.age);
       if (key) delete d.production[key];
     }
+    delete d.lastProductionKey;
     delete d.lastContextChange;
   });
 }
 export function saveTrainTotalDraft(config: TrainTotalConfig) {
   const key = draftKeyFor(config.civ, config.age);
-  if (key)
-    mutate((d) => {
-      if (config.rows.length) d.trainTotal[key] = makeSlot(encodeTrainTotal(sanitizeTrainTotalForDraft(config)));
-      else delete d.trainTotal[key];
-    });
+  if (!key) return;
+  const sanitized = sanitizeTrainTotalForDraft(config);
+  if (isDefaultTrainTotal(sanitized)) {
+    const current = readProductionDrafts();
+    if (current.trainTotal[key] || current.lastTrainTotal)
+      mutate((d) => {
+        delete d.trainTotal[key];
+        delete d.lastTrainTotal;
+      });
+    return;
+  }
+  const encoded = makeSlot(encodeTrainTotal(sanitized));
+  mutate((d) => {
+    if (sanitized.rows.length) d.trainTotal[key] = encoded;
+    else delete d.trainTotal[key];
+    d.lastTrainTotal = encoded;
+  });
 }
 export function saveTrainCompareDraft(search: string) {
   const query = search.replace(/^\?/, '');
@@ -132,9 +186,20 @@ export function saveTrainCompareDraft(search: string) {
 export function saveArmyCostDraft({ config, dataChanged }: ReturnType<typeof decodeArmyCost>) {
   // Do not silently confirm a recalculation by re-encoding an older data version.
   if (!config || dataChanged || !isValidArmyCostForDraft(config)) return;
+  if (isEmptyArmyCost(config)) {
+    const isDefault = isDefaultArmyCost(config);
+    const current = readProductionDrafts();
+    if (isDefault && !current.armyCost && !current.armyContext) return;
+    mutate((d) => {
+      delete d.armyCost;
+      if (isDefault) delete d.armyContext;
+      else d.armyContext = { civ: config.civ, age: config.age, updatedAt: Date.now() };
+    });
+    return;
+  }
   mutate((d) => {
-    if (isEmptyArmyCost(config)) delete d.armyCost;
-    else d.armyCost = makeSlot(encodeArmyCost(sanitizeArmyCostForDraft(config)));
+    d.armyCost = makeSlot(encodeArmyCost(sanitizeArmyCostForDraft(config)));
+    delete d.armyContext;
   });
 }
 let controlledEditToken: { search: string } | null = null;

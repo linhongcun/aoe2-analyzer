@@ -1,5 +1,6 @@
 import { civByEn } from '../../data';
 import { DEFAULT_PRODUCTION, PRODUCTION_LIMIT } from '../../domain/production';
+import { productionMode } from '../../domain/productionMode';
 import { TRAIN_TOTAL_DEFAULT_AGE, emptyTrainTotal, type TrainTotalConfig, type TrainTotalRow } from '../../domain/trainTotal';
 import { asSearchParams, parsePosInt } from '../../shared/utils/queryCodec';
 
@@ -10,6 +11,8 @@ const LEGACY = ['rows', 'walk', 'farm', 'building'];
 const VALID_AGES = new Set(['1', '2', '3', '4']);
 
 export function trainTotalHrefFrom(search: string): string {
+  const kind = productionMode(search).kind;
+  if (kind === 'compare' || kind === 'error') return '/production?mode=train-total';
   const params = new URLSearchParams(search), civ = params.get('civ'), age = params.get('age');
   return '/production?' + new URLSearchParams({
     mode: 'train-total',

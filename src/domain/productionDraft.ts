@@ -1,10 +1,10 @@
 import { civByEn } from '../data';
 import { CORE } from '../data/core';
-import type { ArmyCostConfig } from './armyCostConfig';
-import { productionBuildings, type ProductionConfig, type ProductionContext } from './production';
+import { emptyArmyCost, type ArmyCostConfig } from './armyCostConfig';
+import { freeProductionTechs, productionBuildings, productionTechs, type ProductionConfig, type ProductionContext } from './production';
 import { normalizeProductionSupplyForContext } from './productionSupplyCodec';
 import { SUPPLY_FEITORIA_MAX, SUPPLY_LIVESTOCK_MAX, SUPPLY_TUNTIAN_MAX, type ProductionCivSupplyConfig } from './productionSupplyTypes';
-import type { TrainTotalConfig } from './trainTotal';
+import { emptyTrainTotal, evaluateTrainTotal, type TrainTotalConfig } from './trainTotal';
 
 export type ProductionContextKey = `${string}:${number}`;
 
@@ -112,6 +112,22 @@ export function isEmptyArmyCost(config: ArmyCostConfig): boolean {
   return config.rows.length === 0 && config.done.length === 0 && config.targets.length === 0;
 }
 
+export function isDefaultTrainTotal(config: TrainTotalConfig): boolean {
+  const defaults = emptyTrainTotal();
+  return (
+    config.civ === defaults.civ &&
+    config.age === defaults.age &&
+    config.ageRaw === null &&
+    config.techs.length === 0 &&
+    config.rows.length === 0
+  );
+}
+
+export function isDefaultArmyCost(config: ArmyCostConfig): boolean {
+  const defaults = emptyArmyCost();
+  return isEmptyArmyCost(config) && config.civ === defaults.civ && config.age === defaults.age;
+}
+
 export function applyTrainTotalDraft(base: TrainTotalConfig, draft: TrainTotalConfig): { config: TrainTotalConfig; facts: TrainTotalRestoreFacts } {
   const rows = base.rows.map((row) => {
     const hit = draft.rows.find((candidate) => candidate.unit === row.unit && integerText(candidate.qty, 1, 1000) !== '');
@@ -179,7 +195,13 @@ export function applyProductionDraft(
     walk: draft.walk,
     farm: draft.farm,
   };
-  const merged: ProductionConfig = { ...base, rows: rows.map((item) => item.row), walk: draft.walk, farm: draft.farm };
+  const available = new Set(productionTechs(ctx, base).map((tech) => tech.id));
+  const free = freeProductionTechs(ctx, base);
+  const trainTotalPanelTechIds = new Set(evaluateTrainTotal(ctx, emptyTrainTotal(base.civ, base.age)).techs.map((choice) => choice.id));
+  // Preserve legal non-free production-only techs (eco gather, train speed, civ supply) outside TrainTotal panels (Issue 2051).
+  const preservedDraftTechs = draft.techs.filter((id) => available.has(id) && !free.has(id) && !trainTotalPanelTechIds.has(id));
+  const mergedTechs = [...new Set([...base.techs, ...preservedDraftTechs])].sort((a, b) => a - b);
+  const merged: ProductionConfig = { ...base, techs: mergedTechs, rows: rows.map((item) => item.row), walk: draft.walk, farm: draft.farm };
   if (draft.supply) merged.supply = normalizeProductionSupplyForContext(ctx, { ...merged, supply: draft.supply }).config.supply;
   return { config: merged, facts };
 }
