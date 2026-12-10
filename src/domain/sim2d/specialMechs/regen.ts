@@ -33,6 +33,7 @@ export function createRegenHook(input: Sim2dInput, telemetry: Sim2dSpecialTeleme
         telemetry[unit.side].regenHealed += actualHeal;
         const uRow = telemetry[unit.side].rows[unit.rowIndex];
         if (uRow) uRow.regenHealed += actualHeal;
+        ctx.notifyUnitHealed?.(unit);
       } else if (unit.special.custom?.regenActive) {
         unit.special.custom.regenActive = false;
       }

@@ -12,6 +12,7 @@ import army_research_build  # noqa: E402
 import dat_source  # noqa: E402
 from projectile_scope import (  # noqa: E402
     guidance_projectile_scopes,
+    guidance_projectile_speed_deltas,
     guided_projectile_ids,
     is_regular_cooldown_charge,
     normalize_positive_ratio,
@@ -128,6 +129,8 @@ class ProjectileScopePipelineTests(unittest.TestCase):
         self.assertEqual(guidance_projectile_scopes([{'Type': 0, 'A': 380, 'B': -1, 'C': 19, 'D': 1.0}, {'Type': 0, 'A': 506, 'B': -1, 'C': 19, 'D': 3.0}], du), ({380, 506}, set()))
         self.assertEqual(guidance_projectile_scopes([{'Type': 4, 'A': 380, 'B': -1, 'C': 19, 'D': 2.0}, {'Type': 4, 'A': 506, 'B': -1, 'C': 19, 'D': -1.0}], du), (set(), set()))
         self.assertEqual(guidance_projectile_scopes([{'Type': 4, 'A': 380, 'B': -1, 'C': 5, 'D': 0.5}, {'Type': 5, 'A': 506, 'B': -1, 'C': 5, 'D': 1.2}, {'Type': 5, 'A': -1, 'B': 12, 'C': 5, 'D': 1.1}], du), (set(), {380, 506}))
+        self.assertEqual(guidance_projectile_speed_deltas([{'Type': 4, 'A': 380, 'B': -1, 'C': 5, 'D': 0.5}, {'Type': 5, 'A': 506, 'B': -1, 'C': 5, 'D': 1.2}], du), {380: 0.5, 506: 0.6})
+        self.assertEqual(guidance_projectile_speed_deltas([{'Type': 4, 'A': 380, 'B': -1, 'C': 5, 'D': 0.5}, {'Type': 4, 'A': 380, 'B': -1, 'C': 5, 'D': -0.5}], du), {})
         self.assertEqual(guidance_projectile_scopes([{'Type': 4, 'A': 380, 'B': -1, 'C': 5, 'D': 0.5}, {'Type': 4, 'A': 380, 'B': -1, 'C': 5, 'D': -0.5}], du), (set(), set()))
         with self.assertRaises(ValueError):
             guidance_projectile_scopes([{'Type': 4, 'A': -1, 'B': 11, 'C': 5, 'D': 0.5}], du)
@@ -145,7 +148,18 @@ class ProjectileScopePipelineTests(unittest.TestCase):
         self.assertEqual((self.fx['techs']['Ballistics']['rules'], self.fx['techs']['Ballistics']['eco']), ([], []))
         # projectilePassThrough & projectileGuidance
         self.assertEqual(self.fx['projectilePassThrough'], {'Malon': {'units': [6, 7, 185, 2569, 2571], 'buildings': [], 'ratio': 0.3}, 'Pirotechnia': {'units': [5], 'buildings': [], 'ratio': 0.15}})
-        self.assertEqual(self.fx['projectileGuidance'], {'Arquebus': {'units': [5, 36, 420, 691, 1001, 1003], 'buildings': [236], 'tracking': True, 'speed': True}})
+        self.assertEqual(
+            self.fx['projectileGuidance'],
+            {
+                'Arquebus': {
+                    'units': [5, 36, 420, 691, 1001, 1003],
+                    'buildings': [236],
+                    'tracking': True,
+                    'speed': True,
+                    'unitSpeedDeltas': {'5': 0.5, '36': 0.2, '420': 0.5, '691': 0.5, '1001': 0.5, '1003': 0.5},
+                }
+            },
+        )
         self.assertEqual(self.fx['techs']['Arquebus'], {'id': 573, 'combat': True, 'rules': [], 'eco': []})
 
         # 固定 .dat 交叉核验（902 / 1379 / 573 / 93 / 997 / 1009）

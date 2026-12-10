@@ -192,6 +192,24 @@
   border-radius: 0;
   border-top: 2px solid var(--color-bad);
 }
+.br-dot.is-mech-dot {
+  background: var(--color-bad);
+}
+.br-dot.is-mech-slow {
+  background: transparent;
+  border: 1.8px dashed var(--color-tree-tech-rg);
+}
+.br-dot.is-mech-transform {
+  background: transparent;
+  border: 2px solid var(--color-warn);
+}
+.br-dot.is-mech-death-heal {
+  background: var(--color-good-soft);
+  border: 1.5px dashed var(--color-good);
+}
+.br-dot.is-mech-ranged-charge {
+  background: var(--color-warn);
+}
 .br-dot.is-env-high {
   border-radius: 2px;
   border: 1.5px solid var(--color-accent);

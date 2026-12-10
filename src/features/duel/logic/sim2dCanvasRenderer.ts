@@ -282,6 +282,7 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
         replay.unitSpecialFrames[spOff + 1] ?? 0,
         replay.unitSpecialFrames[spOff + 2] ?? 0,
         replay.unitSpecialFrames[spOff + 3] ?? 0,
+        replay.unitSpecialFrames[spOff + 4] ?? 0,
         facing,
         palette,
       );

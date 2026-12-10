@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { DATA_SOURCES, versionLabel } from '../../../shared/utils/dataInfo';
 import './unit-charge.css';
 
-type Charge = Pick<Unit, 'chargeType' | 'chargeEvent' | 'maxCharge' | 'rechargeRate' | 'rechargeDuration'>;
+type Charge = Pick<Unit, 'chargeType' | 'chargeEvent' | 'chargeTarget' | 'maxCharge' | 'rechargeRate' | 'rechargeDuration' | 'cls'>;
 interface ChargeKind {
   label: string;
   icon: IconName;
@@ -119,7 +119,11 @@ export function UnitCharge({ unit, base }: { unit: Charge; base?: Charge }) {
       ? '固定源归类为蓄力远程攻击（类型 1），但含非常规参数（负触发事件或极小换算值），不可解读为 0 秒冷却或无限触发；本期不推导目标类别或弹丸伤害。'
       : kind.description;
   const ct = unit.chargeType;
-  const modeledInSim2d = ct === 4 || ct === 5 || ((ct === 1 || ct === 3) && unit.chargeEvent === 1);
+  const modeledInSim2d =
+    ct === 4 ||
+    ct === 5 ||
+    ((ct === 1 || ct === 3) && unit.chargeEvent === 1) ||
+    ((ct === 6 || ct === 7) && !unit.cls.includes(16) && (unit.chargeTarget === undefined || (unit.chargeTarget & 0xbf) !== 0));
   return (
     <section className="ud-charge ds-subcard" aria-label="目录蓄力与充能参数" data-t="unit-charge">
       <header>

@@ -3,6 +3,7 @@
  */
 import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE, type Sim2dReplay, type Sim2dUnitMeta } from '../../../domain/sim2d/types';
 import type { Sim2dCamera } from './sim2dCanvasLayers';
+import { drawUnitStatusMarkers } from './sim2dCanvasStatus';
 import type { Sim2dPalette } from './sim2dPalette';
 
 /** issue 2045：底层绘制外放光环范围圈（仅 auraSourceActive bit 6 置位即实际覆盖 >= 1 名友军时绘制，零画布叠字）。 */
@@ -88,6 +89,7 @@ export function drawUnitSpecialMarkers(
   shieldLeft: number,
   armorStrip: number,
   flags: number,
+  statusFlags: number,
   facing: number,
   palette: Sim2dPalette,
 ) {
@@ -207,4 +209,7 @@ export function drawUnitSpecialMarkers(
     }
     ctx.restore();
   }
+
+  // issue 2046：命中 DoT 微滴、减速底弧、低血破盾外环与充能远程就绪弧
+  drawUnitStatusMarkers(ctx, sx, sy, rPx, statusFlags, palette);
 }

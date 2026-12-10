@@ -1,10 +1,28 @@
 /**
  * issue 2015：Phase 2 起手/前摇/近远释放与 Phase 4 同步伤害提交（含 P1-5 近战多弹丸走 damagePerHit）。
  */
-import { totalDamage } from '../damageCore';
 import { activeMeleeTrample, activePassThrough, activeRangedSplash } from '../contactValidate';
-import { damageByClass, fighterProjectiles, type Fighter } from '../duelFighter';
+import { fighterProjectiles } from '../duelFighter';
 import type { Sim2dElevationContext } from './battleEnv';
+import {
+  computeCachedHitDamage,
+  computeRawSingleHitDamage,
+  computeSingleHitDamage,
+  estimateRangedExpectedDamage,
+  inferProjectileKind,
+  type BaseDamageCache,
+  type OverrideFighterCache,
+} from './combatDamage';
+import { commitPendingDots } from './combatDot';
+import {
+  effectiveUnitRof,
+  isMeleeOpenerReady,
+  isMeleeOpenerWindowOk,
+  releaseMeleeOpenerChargeShot,
+  solveInterceptForSpeed,
+  tryReleaseRangedBurstShot,
+  type RangedChargeFireHost,
+} from './combatRangedCharge';
 import { commitPendingReflections } from './combatReflections';
 import { nextRand } from './rng';
 import type { SpatialGrid } from './spatialGrid';
@@ -13,20 +31,31 @@ import type { RowCombatStats } from './summary';
 import {
   SIM2D_EFFECT_KIND,
   SIM2D_PHYSICS,
-  SIM2D_PROJ_KIND,
   SIM2D_UNIT_STATE,
+  type Sim2dDotDamageRequest,
   type Sim2dEffectEmit,
   type Sim2dHitInfo,
   type Sim2dHook,
   type Sim2dHookContext,
   type Sim2dMeleeInterceptContext,
   type Sim2dPreAttackPatch,
-  type Sim2dProjectileKindCode,
   type Sim2dReflectionDamageRequest,
+  type Sim2dRowSpecialConfig,
   type Sim2dRuntimeProjectile,
   type Sim2dRuntimeUnit,
   type Sim2dSide,
+  type Sim2dSpecialTelemetry,
 } from './types';
+
+export {
+  computeCachedHitDamage,
+  computeRawSingleHitDamage,
+  computeSingleHitDamage,
+  estimateRangedExpectedDamage,
+  inferProjectileKind,
+  type BaseDamageCache,
+  type OverrideFighterCache,
+};
 
 const EPS = 1e-9;
 
@@ -41,17 +70,25 @@ export interface PendingDamage {
   isPassThrough: boolean;
   isMelee: boolean;
   isSecondary?: boolean;
+  rangedChargeRole?: 'primary' | 'secondary' | 'opener';
+  appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
+  konaBonusDamage?: number;
+  hamaskBonusDamage?: number;
   mitigatedDamage?: number;
 }
-
-export type BaseDamageCache = Map<Fighter, Map<Fighter, number>>;
-export type OverrideFighterCache = Map<Fighter, Map<Readonly<Record<string, number>>, Fighter>>;
 
 export interface CombatContext {
   units: Sim2dRuntimeUnit[];
   projectiles: Sim2dRuntimeProjectile[];
   pending: PendingDamage[];
   pendingReflections?: Sim2dReflectionDamageRequest[];
+  pendingDots?: Sim2dDotDamageRequest[];
+  rowSpecials?: {
+    readonly a: readonly (Sim2dRowSpecialConfig | undefined)[];
+    readonly b: readonly (Sim2dRowSpecialConfig | undefined)[];
+  };
+  specialTelemetry?: Sim2dSpecialTelemetry;
+  firstRangedCharge?: { a: boolean; b: boolean };
   grid: SpatialGrid;
   neighbors: number[];
   statsA: RowCombatStats[];
@@ -78,122 +115,12 @@ export function rowStatsOf(ctx: CombatContext, side: Sim2dSide, rowIndex: number
   return side === 'a' ? ctx.statsA[rowIndex] : ctx.statsB[rowIndex];
 }
 
-function resolveHitDamageRaw(attackerFighter: Fighter, defender: Sim2dRuntimeUnit, attackerUnit: Sim2dRuntimeUnit | undefined, patch: Sim2dPreAttackPatch | undefined, minBase: number): number {
-  const aSp = attackerUnit?.special;
-  const dSp = defender.special;
-  const hasBonus = Boolean(
-    (aSp && (aSp.bonusAttack !== 0 || aSp.formationAttackBonus !== 0)) ||
-    (dSp && (dSp.formationArmorBonus !== 0 || dSp.armorStripMelee !== 0 || dSp.armorStripPierce !== 0)) ||
-    patch,
-  );
-  if (!hasBonus) return totalDamage(damageByClass(attackerFighter, defender.fighter), minBase);
-  const atk: Record<string, number> = { ...attackerFighter.attack };
-  if (aSp && aSp.bonusAttack !== 0) {
-    if ('近战' in atk) atk['近战'] = (atk['近战'] ?? 0) + aSp.bonusAttack;
-    else if ('穿刺' in atk) atk['穿刺'] = (atk['穿刺'] ?? 0) + aSp.bonusAttack;
-  }
-  if (aSp && aSp.formationAttackBonus !== 0 && '近战' in atk) {
-    atk['近战'] = (atk['近战'] ?? 0) + aSp.formationAttackBonus;
-  }
-  if (patch?.meleeAttackBonus) atk['近战'] = (atk['近战'] ?? 0) + patch.meleeAttackBonus;
-  const arm: Record<string, number> = { ...defender.fighter.armor };
-  if ((dSp.formationArmorBonus !== 0 || dSp.armorStripMelee !== 0) && '近战' in arm) {
-    const boosted = (arm['近战'] ?? 0) + dSp.formationArmorBonus;
-    arm['近战'] = dSp.armorStripMelee > 0 && boosted > 0 ? Math.max(0, boosted - dSp.armorStripMelee) : boosted;
-  }
-  if ((dSp.formationArmorBonus !== 0 || dSp.armorStripPierce !== 0) && '穿刺' in arm) {
-    const boosted = (arm['穿刺'] ?? 0) + dSp.formationArmorBonus;
-    arm['穿刺'] = dSp.armorStripPierce > 0 && boosted > 0 ? Math.max(0, boosted - dSp.armorStripPierce) : boosted;
-  }
-  const ca = patch?.ignoreArmor ? (attackerFighter.combatAbility ?? 0) | 1 : attackerFighter.combatAbility;
-  const base = totalDamage(damageByClass({ ...attackerFighter, attack: atk, combatAbility: ca }, { ...defender.fighter, armor: arm }), minBase);
-  return (base + (patch?.flatBonusDamage ?? 0)) * (patch?.damageMultiplier ?? 1);
-}
-
-/** 未保底净伤（供远程高地外层 Math.max(1, ...) 口径复用） */
-export function computeRawSingleHitDamage(attackerFighter: Fighter, defender: Sim2dRuntimeUnit, attackerUnit?: Sim2dRuntimeUnit): number {
-  return resolveHitDamageRaw(attackerFighter, defender, attackerUnit, undefined, 0);
-}
-
-/** 单发基础伤害（elevationMult === 1 零漂移；非 1 时按最外层 Math.max(1, rawBase * elevationMult) 结算） */
-export function computeSingleHitDamage(
-  attackerFighter: Fighter,
-  defender: Sim2dRuntimeUnit,
-  attackerUnit?: Sim2dRuntimeUnit,
-  patch?: Sim2dPreAttackPatch,
-  elevationMult = 1,
-): number {
-  if (elevationMult === 1) return Math.max(1, resolveHitDamageRaw(attackerFighter, defender, attackerUnit, patch, 1));
-  return Math.max(1, resolveHitDamageRaw(attackerFighter, defender, attackerUnit, patch, 0) * elevationMult);
-}
-
-export function computeCachedHitDamage(af: Fighter, def: Sim2dRuntimeUnit, au?: Sim2dRuntimeUnit, patch?: Sim2dPreAttackPatch, eleMult = 1, cache?: BaseDamageCache): number {
-  const aSp = au?.special;
-  const dSp = def.special;
-  if (
-    eleMult === 1 &&
-    cache &&
-    !(aSp && (aSp.bonusAttack !== 0 || aSp.formationAttackBonus !== 0)) &&
-    !(dSp && (dSp.armorStripMelee !== 0 || dSp.armorStripPierce !== 0 || dSp.formationArmorBonus !== 0)) &&
-    !patch
-  ) {
-    let inner = cache.get(af);
-    if (!inner) cache.set(af, (inner = new Map()));
-    let dmg = inner.get(def.fighter);
-    if (dmg === undefined) inner.set(def.fighter, (dmg = totalDamage(damageByClass(af, def.fighter))));
-    return dmg;
-  }
-  return computeSingleHitDamage(af, def, au, patch, eleMult);
-}
-
-/** issue 2024：远程单位单轮齐射对指定目标的期望精准伤害（护甲净伤 × 同型多弹丸数 × 有效精度）。 */
-export function estimateRangedExpectedDamage(u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit, elevationMult = 1, baseDamageCache?: BaseDamageCache): number {
-  const effAcc = u.fighter.accuracyMode === 'assume-hit' ? 1 : u.fighter.acc;
-  if (!(effAcc > 0)) return 0;
-  return computeCachedHitDamage(u.fighter, target, u, undefined, elevationMult, baseDamageCache) * fighterProjectiles(u.fighter) * effAcc;
-}
-
-export function inferProjectileKind(f: Fighter): Sim2dProjectileKindCode {
-  if (activeRangedSplash(f)) return SIM2D_PROJ_KIND.Stone;
-  if (activePassThrough(f)) return SIM2D_PROJ_KIND.Bolt;
-  if ('近战' in f.attack && (f.attack['近战'] ?? 0) > 0) return SIM2D_PROJ_KIND.Thrown;
-  if ((f.contact?.projectileSpeed ?? 0) >= 7.4 && (f.contact?.accuracyDispersion ?? 0) >= 0.45) return SIM2D_PROJ_KIND.Bullet;
-  return SIM2D_PROJ_KIND.Arrow;
-}
-
-function solveInterceptAim(u: Sim2dRuntimeUnit, t: Sim2dRuntimeUnit): [number, number] {
-  if (!u.hasGuidance) return [t.x, t.y];
-  const dx = t.x - u.x;
-  const dy = t.y - u.y;
-  const v2 = t.vx * t.vx + t.vy * t.vy;
-  if (v2 <= EPS) return [t.x, t.y];
-  const s = u.projectileSpeed;
-  const a = v2 - s * s;
-  const b = 2 * (dx * t.vx + dy * t.vy);
-  const c = dx * dx + dy * dy;
-  let tau = -1;
-  if (Math.abs(a) <= EPS) {
-    if (Math.abs(b) > EPS) tau = -c / b;
-  } else {
-    const disc = b * b - 4 * a * c;
-    if (disc >= 0) {
-      const sq = Math.sqrt(disc);
-      const r1 = (-b - sq) / (2 * a);
-      const r2 = (-b + sq) / (2 * a);
-      if (r1 > 0 && r2 > 0) tau = Math.min(r1, r2);
-      else if (r1 > 0) tau = r1;
-      else if (r2 > 0) tau = r2;
-    }
-  }
-  if (!(tau > 0) || !Number.isFinite(tau)) tau = Math.hypot(dx, dy) / Math.max(0.1, s);
-  tau = Math.min(tau, 3.0);
-  return [t.x + t.vx * tau, t.y + t.vy * tau];
-}
-
 function runPreAttackHooks(ctx: CombatContext, attacker: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): Sim2dPreAttackPatch | undefined {
   if (!ctx.hooks.length) return undefined;
   let flat = 0;
   let meleeBonus = 0;
+  let konaBonusAtk = 0;
+  let hamaskBonusAtk = 0;
   let chargeBlast: Sim2dPreAttackPatch['chargeBlast'];
   let mult = 1;
   let ignoreArmor = false;
@@ -204,6 +131,8 @@ function runPreAttackHooks(ctx: CombatContext, attacker: Sim2dRuntimeUnit, targe
     touched = true;
     if (p.flatBonusDamage) flat += p.flatBonusDamage;
     if (p.meleeAttackBonus) meleeBonus += p.meleeAttackBonus;
+    if (p.konaBonusAtk) konaBonusAtk += p.konaBonusAtk;
+    if (p.hamaskBonusAtk) hamaskBonusAtk += p.hamaskBonusAtk;
     if (p.chargeBlast && !chargeBlast) chargeBlast = p.chargeBlast;
     if (p.damageMultiplier !== undefined) mult *= p.damageMultiplier;
     if (p.ignoreArmor) ignoreArmor = true;
@@ -212,6 +141,8 @@ function runPreAttackHooks(ctx: CombatContext, attacker: Sim2dRuntimeUnit, targe
     ? {
         flatBonusDamage: flat,
         ...(meleeBonus ? { meleeAttackBonus: meleeBonus } : {}),
+        ...(konaBonusAtk ? { konaBonusAtk } : {}),
+        ...(hamaskBonusAtk ? { hamaskBonusAtk } : {}),
         ...(chargeBlast ? { chargeBlast } : {}),
         damageMultiplier: mult,
         ignoreArmor,
@@ -240,10 +171,23 @@ function runMeleeInterceptHooks(ctx: CombatContext, attacker: Sim2dRuntimeUnit, 
   return false;
 }
 
-function effectiveRof(u: Sim2dRuntimeUnit): number {
-  const reduce = u.special.auraReloadReduce;
-  if (!(reduce > 0)) return u.fighter.rof;
-  return Math.max(u.attackDelay, u.fighter.rof * Math.max(0.05, 1 - reduce));
+function buildRangedChargeHost(ctx: CombatContext): RangedChargeFireHost {
+  return {
+    projectiles: ctx.projectiles,
+    time: ctx.time,
+    dt: ctx.dt,
+    nextProjId: ctx.nextProjId,
+    emitEffect: ctx.emitEffect,
+    recordEvent: (ev) => ctx.hookCtx.recordEvent?.(ev),
+    requestForceCapture: () => ctx.hookCtx.requestForceCapture?.(),
+    onFirstFire: ctx.onFirstFire,
+    incShotsFired: (side, rowIndex) => {
+      const rs = rowStatsOf(ctx, side, rowIndex);
+      if (rs) rs.shotsFired++;
+    },
+    specialTelemetry: ctx.specialTelemetry,
+    firstRangedCharge: ctx.firstRangedCharge ?? { a: false, b: false },
+  };
 }
 
 function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): void {
@@ -262,6 +206,18 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
     const patch = runPreAttackHooks(ctx, u, target);
     const mainDmg = computeCachedHitDamage(u.fighter, target, u, patch, eleMult, ctx.baseDamageCache);
     const primaryDmg = mainDmg * projs;
+    let konaBonusDamage = 0;
+    let hamaskBonusDamage = 0;
+    if (patch?.konaBonusAtk) {
+      const noKonaPatch: Sim2dPreAttackPatch = { ...patch, meleeAttackBonus: (patch.meleeAttackBonus ?? 0) - patch.konaBonusAtk };
+      const baseWithout = computeSingleHitDamage(u.fighter, target, u, noKonaPatch, eleMult) * projs;
+      konaBonusDamage = Math.max(0, primaryDmg - baseWithout);
+    }
+    if (patch?.hamaskBonusAtk) {
+      const noHamPatch: Sim2dPreAttackPatch = { ...patch, meleeAttackBonus: (patch.meleeAttackBonus ?? 0) - patch.hamaskBonusAtk };
+      const baseWithout = computeSingleHitDamage(u.fighter, target, u, noHamPatch, eleMult) * projs;
+      hamaskBonusDamage = Math.max(0, primaryDmg - baseWithout);
+    }
     if (rs) {
       rs.shotsFired += projs;
       rs.shotsHit += projs;
@@ -276,6 +232,8 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
       isSplash: false,
       isPassThrough: false,
       isMelee: true,
+      ...(konaBonusDamage > 0 ? { konaBonusDamage } : {}),
+      ...(hamaskBonusDamage > 0 ? { hamaskBonusDamage } : {}),
     });
 
     // issue 2017 / issue 2045：chargeType=3（乌鲁米剑士）蓄力近战溅射，副目标同步过近战格挡拦截
@@ -333,8 +291,10 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
 
 function releaseRangedAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): void {
   const patch = runPreAttackHooks(ctx, u, target);
+  const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+  if (tryReleaseRangedBurstShot(buildRangedChargeHost(ctx), u, target, rcCfg, patch)) return;
   const tier: Sim2dRuntimeProjectile['tier'] = activeRangedSplash(u.fighter) ? 'ranged-splash' : activePassThrough(u.fighter) ? 'pass-through' : 'single';
-  const [aimX, aimY] = solveInterceptAim(u, target);
+  const [aimX, aimY] = solveInterceptForSpeed(u, target, u.projectileSpeed, u.hasGuidance);
   const count = fighterProjectiles(u.fighter);
   const kind = inferProjectileKind(u.fighter);
   const rs = rowStatsOf(ctx, u.side, u.rowIndex);
@@ -422,13 +382,17 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
     if (allowNewStarts && u.windupEndAt === null && time >= u.nextAttackStartAt - EPS && u.targetId >= 0 && u.targetId < units.length) {
       const target = units[u.targetId]!;
       if (target.alive && u.state !== SIM2D_UNIT_STATE.Kiting && u.state !== SIM2D_UNIT_STATE.Moving) {
+        const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+        const canOpener = isMeleeOpenerReady(u, rcCfg) && isMeleeOpenerWindowOk(u, target, rcCfg!, 1e-6);
         const d = u.fighter.ranged ? edgeDistance(u, target) : combatEdgeDistance(u, target);
-        const canStart = u.fighter.ranged ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6 : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS;
+        const canStart = canOpener || (u.fighter.ranged ? isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6 : d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS);
         if (canStart) {
           const tStart = u.hasAttackedBefore && time - u.nextAttackStartAt <= dt + EPS ? u.nextAttackStartAt : time;
+          const delay = canOpener ? Math.max(0, Math.min(u.fighter.contact?.attackDelaySeconds ?? 0, u.fighter.rof)) : u.attackDelay;
           u.windupStartAt = tStart;
-          u.windupEndAt = tStart + u.attackDelay;
+          u.windupEndAt = tStart + delay;
           u.windupTargetId = target.id;
+          u.windupIsRangedCharge = canOpener;
           u.facing = Math.atan2(target.y - u.y, target.x - u.x);
           u.state = SIM2D_UNIT_STATE.Windup;
         }
@@ -438,13 +402,28 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
     if (u.windupEndAt !== null && time >= u.windupEndAt - EPS) {
       const target = u.windupTargetId >= 0 && u.windupTargetId < units.length ? units[u.windupTargetId]! : undefined;
       const windupStart = u.windupStartAt ?? time;
+      const wasRangedCharge = u.windupIsRangedCharge;
       u.windupStartAt = null;
       u.windupEndAt = null;
       u.windupTargetId = -1;
+      u.windupIsRangedCharge = false;
       if (!target || !target.alive) {
         u.nextAttackStartAt = Number.NEGATIVE_INFINITY;
         u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
         continue;
+      }
+      if (wasRangedCharge) {
+        const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+        if (rcCfg && u.special.rangedCharge >= 1 - 1e-6 && isMeleeOpenerWindowOk(u, target, rcCfg, SIM2D_PHYSICS.WINDUP_LENIENCY)) {
+          u.lastWindupStartAt = windupStart;
+          u.nextAttackStartAt = windupStart + effectiveUnitRof(u);
+          u.hasAttackedBefore = true;
+          u.attackFlashUntil = time + 0.15;
+          u.lastAttackAt = time;
+          u.state = SIM2D_UNIT_STATE.Attacking;
+          releaseMeleeOpenerChargeShot(buildRangedChargeHost(ctx), u, target, rcCfg);
+          continue;
+        }
       }
       const d = u.fighter.ranged ? edgeDistance(u, target) : combatEdgeDistance(u, target);
       const reachOk = u.fighter.ranged
@@ -455,7 +434,8 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
         u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
         continue;
       }
-      u.nextAttackStartAt = windupStart + effectiveRof(u);
+      u.lastWindupStartAt = windupStart;
+      u.nextAttackStartAt = windupStart + effectiveUnitRof(u);
       u.hasAttackedBefore = true;
       u.attackFlashUntil = time + 0.15;
       u.lastAttackAt = time;
@@ -468,8 +448,8 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
 
 /** Phase 4：同步伤害提交、阵亡清前摇（零幽灵攻击、保留在途弹道）与 Hook 派发 */
 export function runPhase4CommitDamage(ctx: CombatContext): void {
-  const { pending, pendingReflections = [], units, hooks, hookCtx } = ctx;
-  if (!pending.length && !pendingReflections.length) return;
+  const { pending, pendingReflections = [], pendingDots = [], units, hooks, hookCtx } = ctx;
+  if (!pending.length && !pendingReflections.length && !pendingDots.length) return;
   const killerByVictim = new Map<number, { attacker: Sim2dRuntimeUnit | null; attackerSide: Sim2dSide; attackerRowIndex: number }>();
 
   for (let i = 0; i < pending.length; i++) {
@@ -491,6 +471,8 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     }
 
     if (hooks.length) {
+      const clampedKona = d.konaBonusDamage ? Math.min(applied, d.konaBonusDamage) : 0;
+      const clampedHamask = d.hamaskBonusDamage ? Math.min(applied, d.hamaskBonusDamage) : 0;
       const info: Sim2dHitInfo = {
         damage: d.damage,
         appliedDamage: applied,
@@ -499,6 +481,10 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
         isPassThrough: d.isPassThrough,
         isMelee: d.isMelee,
         ...(d.isSecondary ? { isSecondary: true } : {}),
+        ...(d.rangedChargeRole ? { rangedChargeRole: d.rangedChargeRole } : {}),
+        ...(d.appliesSlowOnHit ? { appliesSlowOnHit: d.appliesSlowOnHit } : {}),
+        ...(clampedKona > 0 ? { konaBonusDamage: clampedKona } : {}),
+        ...(clampedHamask > 0 ? { hamaskBonusDamage: clampedHamask } : {}),
         ...(d.mitigatedDamage && d.mitigatedDamage > 0 ? { mitigatedDamage: d.mitigatedDamage } : {}),
       };
       for (let h = 0; h < hooks.length; h++) {
@@ -517,6 +503,15 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     emitEffect: ctx.emitEffect,
   });
 
+  commitPendingDots({
+    dots: pendingDots,
+    units,
+    rowStatsOf: (side, rowIndex) => rowStatsOf(ctx, side, rowIndex),
+    telemetry: ctx.specialTelemetry,
+    killerByVictim,
+    onDamageOccurred: ctx.onDamageOccurred,
+  });
+
   const deadList: Sim2dRuntimeUnit[] = [];
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
@@ -528,6 +523,7 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
       u.windupStartAt = null;
       u.windupEndAt = null;
       u.windupTargetId = -1;
+      u.windupIsRangedCharge = false;
       u.state = SIM2D_UNIT_STATE.Dead;
       deadList.push(u);
     }
@@ -559,4 +555,5 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
       ctx.onRowDepleted(victim.side, victim.rowIndex, victim.uid);
     }
   }
+  for (let h = 0; h < hooks.length; h++) hooks[h]!.onAfterDamageCommit?.(hookCtx);
 }

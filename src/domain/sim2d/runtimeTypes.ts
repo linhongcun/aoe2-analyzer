@@ -6,6 +6,24 @@ import type { Unit } from '../types';
 import type { Fighter } from '../duelFighter';
 import type { Sim2dEffectKindCode, Sim2dEvent, Sim2dProjectileKindCode, Sim2dSide, Sim2dUnitStateCode } from './types';
 
+export interface Sim2dDotInstance {
+  readonly attackerId: number;
+  readonly attackerSide: Sim2dSide;
+  readonly attackerRowIndex: number;
+  readonly kind: 'bleed' | 'poison';
+  readonly dps: number;
+  readonly expiresAt: number;
+}
+
+export interface Sim2dDotDamageRequest {
+  readonly attackerId: number;
+  readonly attackerSide: Sim2dSide;
+  readonly attackerRowIndex: number;
+  readonly victimId: number;
+  readonly damage: number;
+  readonly kind: 'bleed' | 'poison';
+}
+
 export interface UnitSpecialState {
   charge: number;
   maxCharge: number;
@@ -28,6 +46,20 @@ export interface UnitSpecialState {
   meleeShieldMax: number;
   meleeShieldCharge: number;
   meleeShieldCharges: number;
+  /** issue 2046：命中特效（DoT / 减速 / 越战越快）、低血变身与陆战充能远程运行时状态 */
+  dotInstances: Sim2dDotInstance[];
+  slowSpeedMult: number;
+  slowUntil: number;
+  atkSpeedExpiries: number[];
+  attackSpeedReduce: number;
+  lowHpTransformed: boolean;
+  lowHpAttackDelta: number;
+  lowHpMeleeArmorDelta: number;
+  lowHpPierceArmorDelta: number;
+  lowHpSpeedDelta: number;
+  lowHpRofDelta: number;
+  rangedCharge: number;
+  rangedChargeMax: number;
   custom?: Record<string, number | boolean>;
 }
 
@@ -65,9 +97,11 @@ export interface Sim2dRuntimeUnit {
   state: Sim2dUnitStateCode;
   targetId: number;
   nextAttackStartAt: number;
+  lastWindupStartAt: number;
   windupStartAt: number | null;
   windupEndAt: number | null;
   windupTargetId: number;
+  windupIsRangedCharge: boolean;
   attackFlashUntil: number;
   hasAttackedBefore: boolean;
   lastAttackAt: number;
@@ -104,6 +138,11 @@ export interface Sim2dRuntimeProjectile {
   readonly flatDamageOverride?: number;
   readonly flatBonusDamage?: number;
   readonly damageMultiplier: number;
+  readonly ignoreOrganicArmor?: boolean;
+  readonly appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
+  readonly rangedChargeRole?: 'primary' | 'secondary' | 'opener';
+  readonly inheritsAttackerMelee?: boolean;
+  readonly passThroughRatioOverride?: number;
   x: number;
   y: number;
   traveled: number;
@@ -142,7 +181,15 @@ export interface Sim2dDynamicProjectileRequest {
   readonly fullStrayDamage?: boolean;
   readonly damageMultiplier?: number;
   readonly isAccurate?: boolean;
+  readonly isSecondary?: boolean;
+  readonly tier?: 'ranged-splash' | 'pass-through' | 'single';
+  readonly maxTravelDist?: number;
   readonly exemptFromElevation?: boolean;
+  readonly ignoreOrganicArmor?: boolean;
+  readonly appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
+  readonly rangedChargeRole?: 'primary' | 'secondary' | 'opener';
+  readonly inheritsAttackerMelee?: boolean;
+  readonly passThroughRatioOverride?: number;
   readonly kind?: Sim2dProjectileKindCode;
 }
 
@@ -158,6 +205,8 @@ export interface Sim2dEffectEmit {
 export interface Sim2dPreAttackPatch {
   readonly flatBonusDamage?: number;
   readonly meleeAttackBonus?: number;
+  readonly konaBonusAtk?: number;
+  readonly hamaskBonusAtk?: number;
   readonly chargeBlast?: { readonly radius: number; readonly damage: number };
   readonly damageMultiplier?: number;
   readonly ignoreArmor?: boolean;
@@ -186,6 +235,11 @@ export interface Sim2dHitInfo {
   readonly isMelee: boolean;
   readonly isSecondary?: boolean;
   readonly isReflection?: boolean;
+  readonly isDot?: boolean;
+  readonly rangedChargeRole?: 'primary' | 'secondary' | 'opener';
+  readonly appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
+  readonly konaBonusDamage?: number;
+  readonly hamaskBonusDamage?: number;
   readonly mitigatedDamage?: number;
 }
 
@@ -199,6 +253,8 @@ export interface Sim2dHookContext {
   recordEvent?(ev: Sim2dEvent): void;
   requestForceCapture?(): void;
   queueReflectionDamage?(req: Sim2dReflectionDamageRequest): void;
+  queueDotDamage?(req: Sim2dDotDamageRequest): void;
+  notifyUnitHealed?(unit: Sim2dRuntimeUnit): void;
 }
 
 export interface Sim2dHook {
@@ -218,6 +274,8 @@ export interface Sim2dHook {
   onHit?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit, hit: Sim2dHitInfo): void;
   onDamaged?(ctx: Sim2dHookContext, victim: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | null, damage: number): void;
   onDeath?(ctx: Sim2dHookContext, victim: Sim2dRuntimeUnit, killer: Sim2dRuntimeUnit | null): void;
+  onUnitHealed?(ctx: Sim2dHookContext, unit: Sim2dRuntimeUnit): void;
+  onAfterDamageCommit?(ctx: Sim2dHookContext): void;
 }
 
 /** 仅限进程内执行（单测或 worker.ts 内部解析 enabledHookIds 后传入），绝不经 postMessage 序列化 */

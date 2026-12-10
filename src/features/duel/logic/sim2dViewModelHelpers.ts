@@ -23,6 +23,7 @@ import type {
   Sim2dRowMeta,
   Sim2dSideSpecialPill,
 } from './sim2dViewModel';
+import { appendStatusSpecialPills, dedupRangedChargeMarkers, pushStatusReplayMarker, type StatusMarkerSeen } from './sim2dViewModelStatus';
 
 const EPS = 1e-6;
 const fmtMarkerSec = (t: number) => String(Number(t.toFixed(2)));
@@ -206,6 +207,11 @@ export function buildReplayMarkersAndBanners(params: {
   const meleeShieldBreakSeen = new Set<Sim2dSide>();
   const auraLostSeen = new Set<Sim2dSide>();
   const chargeHitSeen = new Set<Sim2dSide>();
+  const statusSeen: StatusMarkerSeen = {
+    lowHpTransform: new Set<Sim2dSide>(),
+    deathHeal: new Set<Sim2dSide>(),
+    rangedCharge: new Set<Sim2dSide>(),
+  };
 
   const pushEvent = (ev: Sim2dEvent) => {
     const f = alignEventFrame(times, ev.t);
@@ -322,7 +328,9 @@ export function buildReplayMarkersAndBanners(params: {
       const label = chargeHitSeen.size === 0 ? `蓄力首击 ${ts}s` : `${ev.side.toUpperCase()} 蓄力首击 ${ts}s`;
       chargeHitSeen.add(ev.side);
       markers.push({ id: `first-charge-hit-${ev.side}`, kind: 'first-charge-hit', frameIndex: f, t, label, side: ev.side });
+      return;
     }
+    pushStatusReplayMarker(ev, f, t, ts, lastFrame, statusSeen, markers);
   };
 
   for (const ev of events) pushEvent(ev);
@@ -352,22 +360,26 @@ export function buildReplayMarkersAndBanners(params: {
     start: 0,
     'opening-start': 1,
     'first-fire': 2,
-    'min-range-enter': 3,
-    'first-shield-break': 4,
-    'melee-contact': 5,
-    'first-melee-shield-break': 6,
-    'first-charge-hit': 7,
-    'first-kill': 8,
-    'first-dismount': 9,
-    'aura-source-lost': 10,
-    'row-cleared': 11,
-    'kite-start': 12,
-    'retreat-cap': 13,
-    disengaged: 14,
-    end: 15,
+    'first-ranged-charge': 3,
+    'min-range-enter': 4,
+    'first-shield-break': 5,
+    'melee-contact': 6,
+    'first-melee-shield-break': 7,
+    'first-charge-hit': 8,
+    'first-low-hp-transform': 9,
+    'first-kill': 10,
+    'first-death-heal': 11,
+    'first-dismount': 12,
+    'aura-source-lost': 13,
+    'row-cleared': 14,
+    'kite-start': 15,
+    'retreat-cap': 16,
+    disengaged: 17,
+    end: 18,
   };
-  markers.sort((a, b) => a.frameIndex - b.frameIndex || orderRank[a.kind] - orderRank[b.kind]);
-  return { markers, clearedBannersAll, nonLastRowClearedTimes };
+  const finalMarkers = dedupRangedChargeMarkers(markers);
+  finalMarkers.sort((a, b) => a.frameIndex - b.frameIndex || orderRank[a.kind] - orderRank[b.kind]);
+  return { markers: finalMarkers, clearedBannersAll, nonLastRowClearedTimes };
 }
 
 export function buildSideSpecialPills(vm: Sim2dReplayViewModel, frameIndex: number, side: Sim2dSide, sideAlive: number): Sim2dSideSpecialPill[] {
@@ -425,5 +437,6 @@ export function buildSideSpecialPills(vm: Sim2dReplayViewModel, frameIndex: numb
   if (chargeHits > 0) pills.push({ key: 'charge-attack', label: `蓄力重击已触发 ${chargeHits} 次`, tone: 'warn' });
   if (regenHealed >= 1) pills.push({ key: 'regen', label: `累计回血 +${regenHealed}`, tone: 'good' });
   if (maxKillStacks > 0) pills.push({ key: 'kill-scaling', label: `击杀成长最高 +${maxKillStacks} 攻`, tone: 'link' });
+  appendStatusSpecialPills(sf, sOff, pills);
   return pills;
 }

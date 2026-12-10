@@ -59,12 +59,12 @@ test('AC-2 & AC-3: 莫纳斯帕翻盘/1v1 未触发、铁浮屠破盾节点、�
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('充能近战格挡盾 · 未触发');
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('触发 0 次');
 
-  // 4. 契丹 37 精锐辽刀 vs 22 法兰克游侠：札甲入绿卡、命中流血留黄卡（正交隔离 issue 2046）
+  // 4. 契丹 37 精锐辽刀 vs 22 法兰克游侠：札甲与命中流血双双入绿卡、零黄卡（issue 2045 + issue 2046）
   await openHash('/duel?a=1922.Khitans.4.f.&b=569.Franks.4.f.&m=r&bud=3000', { ready: '#duel-res' });
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('近战伤害反弹 · 札甲');
+  await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('命中后持续伤害');
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('累计触发');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('命中后持续伤害');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('札甲');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(page.locator('[data-t="replay-legend-melee-reflection"]')).toBeVisible();
 
   // 契丹掷矛 vs 纯远程劲弩：未触发 0 次且隐藏反伤图例
@@ -117,11 +117,9 @@ test('AC-3 & AC-4: 混编按行分计、罗马光环源阵亡落帧、唯一英�
   await expect(mixGreen).toContainText('英雄回血光环');
   await expect(mixGreen).toContainText('覆盖 35 名友军');
   await expect(mixRes.locator('[data-t="pk-hero-limit-note"]')).toHaveCount(0);
-  // 黄卡仅留白毦命中减速（严守正交边界）
-  const mixYellow = mixRes.locator('[data-t="pk-unmodeled"]');
-  await expect(mixYellow).toContainText('命中减速');
-  await expect(mixYellow).not.toContainText('盘蛇阵');
-  await expect(mixYellow).not.toContainText('光环');
+  // 盘蛇阵、英雄光环与白毦命中减速全部入绿卡、零黄卡（issue 2045 + issue 2046）
+  await expect(mixGreen).toContainText('命中减速');
+  await expect(mixRes.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(mixRes.locator('[data-t="replay-legend-unit-aura"]')).toBeVisible();
   await expect(mixRes.locator('[data-t="replay-legend-formation-aura"]')).toBeVisible();
 
@@ -201,7 +199,7 @@ test('AC-5: 1280px / 390px × 浅/深双主题零溢出、数字不折行与 Axe
     theme: 'light',
   });
   await expect(page.locator('[data-t="pk-modeled-card"]')).toBeVisible();
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toBeVisible();
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
 
   for (const theme of ['light', 'dark'] as const) {
     await applyTheme(page, theme);

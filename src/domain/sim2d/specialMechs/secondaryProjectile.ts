@@ -87,7 +87,7 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
       }
     },
     onHit(_ctx, attacker, target, hit) {
-      if (hit.isSecondary) {
+      if (hit.isSecondary && !hit.rangedChargeRole && Boolean(rowSpecial(input, attacker)?.secondaryProjectile)) {
         telemetry[attacker.side].secondaryHits += 1;
         const aRow = telemetry[attacker.side].rows[attacker.rowIndex];
         if (aRow) aRow.secondaryHits += 1;

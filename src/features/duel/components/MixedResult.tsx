@@ -61,7 +61,7 @@ export function MixedRules() {
         <div className="mix-rules-body">
           <p>
             按行序配置双方阵型（每方 <span className="num nw">1–3 行</span>）。单侧合计不超过 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>
-            时运行确定性 2D 逐单位战场仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围溅射/践踏/穿透）；超过上限（最多{' '}
+            时运行确定性 2D 逐单位战场仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、空间范围溅射/践踏/穿透、高地/散阵/窄口环境与已接入特色战斗机制）；超过上限（最多{' '}
             <span className="num nw">{FIGHT_CAP} 个单位</span>）时自动回落快速解析引擎。
           </p>
           <ul>
@@ -70,7 +70,7 @@ export function MixedRules() {
               沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D
               仿真支持高地坡度（含鞑靼、格鲁吉亚被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>
               通道，默认开启标准远程溅射友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超{' '}
-              <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>回落解析不计友伤与战场环境）。
+              <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>回落解析不计友伤、高地、散阵、窄口与上述特色机制）。
             </li>
             <li>
               达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或双方拉扯脱离接战时停止，显示停止时的存活数量。
@@ -318,6 +318,7 @@ export function MixedResult({
         engineKind={outcome.engineKind}
         activeSim2dMechs={sim?.activeSim2dMechs}
         specialTelemetry={sim?.summary.specialTelemetry}
+        simSummary={sim?.summary}
         fallbackLimit={outcome.fallbackNotice?.limit}
         fallbackReason={outcome.fallbackNotice?.reason}
       />

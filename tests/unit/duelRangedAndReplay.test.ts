@@ -81,7 +81,15 @@ describe('ballisticsScope (#1328), projectileGuidance (#1509) & tech targeting a
 
   it('tracks Arquebus (573) projectileGuidance across 6 Portuguese gunpowder units, Bombard Tower 236 & consumption classifier', () => {
     const ARQ_UNITS = [5, 36, 420, 691, 1001, 1003] as const;
-    expect(DAT.projectileGuidance).toEqual({ Arquebus: { units: [...ARQ_UNITS], buildings: [236], tracking: true, speed: true } });
+    expect(DAT.projectileGuidance).toEqual({
+      Arquebus: {
+        units: [...ARQ_UNITS],
+        buildings: [236],
+        tracking: true,
+        speed: true,
+        unitSpeedDeltas: { '5': 0.5, '36': 0.2, '420': 0.5, '691': 0.5, '1001': 0.5, '1003': 0.5 },
+      },
+    });
     expect(classifyTechDataConsumption(techById[573]!, false, { unitById: byId, buildingById: CORE.buildingById })).toMatchObject({
       kind: 'consumed',
       domains: ['unit-sim-notice', 'duel-unmodeled', 'unit-civ-rank-notice', 'building-sim-notice', 'building-combat-notice'],

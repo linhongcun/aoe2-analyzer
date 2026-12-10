@@ -183,6 +183,7 @@ export function OneVOne({
           engineKind="sim2d"
           activeSim2dMechs={sim.activeSim2dMechs}
           specialTelemetry={s.specialTelemetry}
+          simSummary={s}
         />
         {hasKite && (
           <section className="contact-summary kite-one-summary" data-t="duel-kite-summary" aria-label="拉扯与后撤摘要">
@@ -347,6 +348,7 @@ export function Group({
           engineKind="sim2d"
           activeSim2dMechs={sim.activeSim2dMechs}
           specialTelemetry={s.specialTelemetry}
+          simSummary={s}
         />
         <FriendlyFireResultBox engineKind="sim2d" friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} result={buildSingleFriendlyFireResultView(s, A, B)} onRestore={onRestoreFriendlyFire} />
         <BattleEnvResultBanner envView={envView} />

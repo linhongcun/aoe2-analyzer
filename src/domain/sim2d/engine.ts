@@ -35,6 +35,7 @@ import {
   type Sim2dBatchInput,
   type Sim2dBatchOutcome,
   type Sim2dBatchSample,
+  type Sim2dDotDamageRequest,
   type Sim2dDynamicProjectileRequest,
   type Sim2dDynamicSpawnRequest,
   type Sim2dHookContext,
@@ -126,6 +127,9 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const projectiles: Sim2dRuntimeProjectile[] = [];
   const pending: PendingDamage[] = [];
   const pendingReflections: Sim2dReflectionDamageRequest[] = [];
+  const pendingDots: Sim2dDotDamageRequest[] = [];
+  const rowSpecials = { a: input.a.map((r) => r.special), b: input.b.map((r) => r.special) };
+  const firstRangedCharge = { a: false, b: false };
   const recorder = new Sim2dRecorder(recordReplay, input.a.length, input.b.length, snapshotFps, resolvedSpecial.hasSpecial, chokeHalfWidth);
 
   let projIdSeq = 1;
@@ -204,16 +208,21 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         dirX: dx / flightDist,
         dirY: dy / flightDist,
         flightDist,
-        maxTravelDist: flightDist,
+        maxTravelDist: req.maxTravelDist ?? flightDist,
         speed: req.speed ?? attacker.projectileSpeed,
         kind: req.kind ?? SIM2D_PROJ_KIND.Secondary ?? inferProjectileKind(attacker.fighter),
-        tier: 'single',
+        tier: req.tier ?? 'single',
         isAccurate: req.isAccurate ?? true,
-        isSecondary: true,
+        isSecondary: req.isSecondary ?? true,
         ...(req.exemptFromElevation ? { exemptFromElevation: true } : {}),
         ...(req.attackOverride ? { attackOverride: req.attackOverride } : {}),
         ...(req.fullStrayDamage ? { fullStrayDamage: true } : {}),
         ...(req.flatDamage !== undefined ? { flatDamageOverride: req.flatDamage } : {}),
+        ...(req.ignoreOrganicArmor ? { ignoreOrganicArmor: true } : {}),
+        ...(req.appliesSlowOnHit ? { appliesSlowOnHit: req.appliesSlowOnHit } : {}),
+        ...(req.rangedChargeRole ? { rangedChargeRole: req.rangedChargeRole } : {}),
+        ...(req.inheritsAttackerMelee ? { inheritsAttackerMelee: true } : {}),
+        ...(req.passThroughRatioOverride !== undefined ? { passThroughRatioOverride: req.passThroughRatioOverride } : {}),
         damageMultiplier: req.damageMultiplier ?? 1,
         x: sx,
         y: sy,
@@ -235,6 +244,12 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     queueReflectionDamage(req) {
       pendingReflections.push(req);
     },
+    queueDotDamage(req) {
+      pendingDots.push(req);
+    },
+    notifyUnitHealed(u) {
+      for (let h = 0; h < hooks.length; h++) hooks[h]!.onUnitHealed?.(hookCtx, u);
+    },
   };
 
   if (hooks.length) {
@@ -250,6 +265,10 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     projectiles,
     pending,
     pendingReflections,
+    pendingDots,
+    rowSpecials,
+    specialTelemetry: resolvedSpecial.telemetry,
+    firstRangedCharge,
     grid,
     neighbors: scratch.neighbors,
     statsA,
@@ -313,7 +332,12 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     const bothAlive = aliveA > 0 && aliveB > 0;
     if (!bothAlive) {
       const hasRelevantProj = projectiles.some((p) => p.active && ((aliveA === 0 && p.attackerSide === 'a') || (aliveB === 0 && p.attackerSide === 'b')));
-      if (!hasRelevantProj) break;
+      const hasRelevantDot = units.some(
+        (u) =>
+          u.alive &&
+          u.special.dotInstances.some((inst) => inst.expiresAt > time + EPS && ((aliveA === 0 && inst.attackerSide === 'a') || (aliveB === 0 && inst.attackerSide === 'b'))),
+      );
+      if (!hasRelevantProj && !hasRelevantDot) break;
     }
 
     grid.rebuild(units);
@@ -354,6 +378,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         hasMeleeB,
         maxCombatR,
         ...(chokeHalfWidth !== undefined ? { chokeHalfWidth } : {}),
+        rowSpecials,
         time,
         dt,
         estimateRangedDamage: elevationCtx.isFlat
