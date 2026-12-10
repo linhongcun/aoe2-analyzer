@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { Fragment, useCallback, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCore } from '../../../data/hooks';
 import { BUILDING_TYPE_ZH, isUniqueBuilding } from '../../../domain/buildings';
@@ -8,30 +8,49 @@ import type { Building, BuildingType } from '../../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { BuildingIcon, CostView } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { CatalogShell, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
+import {
+  CatalogFilterToggle,
+  CatalogHelp,
+  CatalogResultBar,
+  CatalogShell,
+  CatalogToolbar,
+  CatalogViewToggle,
+  useCatalogFilterFold,
+  type CatalogHelpItem,
+} from '../../../shared/ui/CatalogShell';
 import { Loading, SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
 import { filterBuildings } from '../logic/filter';
 import './building-list.css';
 
-const DESKTOP_QUERY = '(min-width: 721px)';
-const ageGuides = [
+const AGE_GUIDES = [
   [101, '封建时代说明'],
   [102, '城堡时代说明'],
   [103, '帝王时代说明'],
 ] as const;
 
-function useDesktopList() {
-  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
-  useLayoutEffect(() => {
-    const media = window.matchMedia(DESKTOP_QUERY);
-    const apply = () => setDesktop(media.matches);
-    apply();
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
-  }, []);
-  return desktop;
-}
+const BUILDING_HELP_ITEMS: readonly CatalogHelpItem[] = [
+  { title: '造价口径', body: '造价为目录基础值，未计入文明折扣或科技改价。' },
+  { title: '时代口径', body: '时代按目录时代精确匹配，默认按目录数据顺序展示。' },
+  {
+    title: '升时代门槛',
+    body: (
+      <>
+        查看升时代所需建筑：{' '}
+        <nav className="b-age-guides" aria-label="时代升级说明">
+          {AGE_GUIDES.map(([id, label], index) => (
+            <Fragment key={id}>
+              {index > 0 ? ' ' : null}
+              <Link to={`/tech/${id}`}>
+                {label}
+              </Link>
+            </Fragment>
+          ))}
+        </nav>
+      </>
+    ),
+  },
+];
 
 function cardFlags(b: Pick<Building, 'civs' | 'dlc'>): string {
   const bits: string[] = [];
@@ -53,8 +72,10 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () =>
 
 export default function BuildingList() {
   const core = useCore();
-  const desktop = useDesktopList();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const panelId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [q, setQ] = useSticky('b.q', ''),
     [age, setAge] = useSticky('b.a', ''),
     [type, setType] = useSticky('b.t', ''),
@@ -77,60 +98,40 @@ export default function BuildingList() {
     setType('');
     setAge('');
     setDlc('');
+    document.getElementById('bq')?.focus();
   };
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef: toggle, panelRef: panel });
+  const secondaryCount = [age, dlc].filter(Boolean).length;
   const toolbar = (
-    <>
-      <div className="b-toolbar-top ds-row-wrap-between">
-        <nav className="b-guides ds-row-wrap" aria-label="时代升级说明">
-          {ageGuides.map(([id, label]) => (
-            <Link key={id} to={`/tech/${id}`}>
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <CatalogViewToggle value={view} onChange={setView} />
-      </div>
-      <div className="b-filters ds-panel">
-        <div className="b-search ds-row">
-          <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索中文、英文或拼音" label="搜索建筑，可搜中文、英文或拼音" />
-          {dirty && (
-            <button type="button" className="b-clear" onClick={reset}>
-              清空筛选
-            </button>
-          )}
-        </div>
-        <div className="b-type ds-row">
-          <p className="b-label ds-field-label" id="b-type-label">
-            类型
-          </p>
-          <div className="b-chips ds-wrap" role="group" aria-labelledby="b-type-label">
-            <Chip pressed={type === ''} onClick={() => setType('')}>
-              全部
-            </Chip>
-            {(Object.keys(BUILDING_TYPE_ZH) as BuildingType[]).map((key) => (
-              <Chip key={key} pressed={type === key} onClick={() => setType(key)}>
-                {BUILDING_TYPE_ZH[key]}
-              </Chip>
-            ))}
+    <CatalogToolbar
+      className="b-filters"
+      onKeyDown={onToolbarKeyDown}
+      filterCard={
+        <>
+          <div className="b-filters-primary">
+            <div className="b-search">
+              <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索中文、英文或拼音" label="搜索建筑，可搜中文、英文或拼音" />
+            </div>
+            <div className="b-type ds-row">
+              <p className="b-label ds-field-label" id="b-type-label">
+                类型
+              </p>
+              <div className="b-chips ds-wrap" role="group" aria-labelledby="b-type-label">
+                <Chip pressed={type === ''} onClick={() => setType('')}>
+                  全部
+                </Chip>
+                {(Object.keys(BUILDING_TYPE_ZH) as BuildingType[]).map((key) => (
+                  <Chip key={key} pressed={type === key} onClick={() => setType(key)}>
+                    {BUILDING_TYPE_ZH[key]}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+            <CatalogFilterToggle ref={toggle} count={secondaryCount} open={filtersOpen} controls={panelId} onClick={() => setFiltersOpen((value) => !value)} />
           </div>
-        </div>
-        <details
-          className="b-more"
-          open={desktop || moreOpen}
-          onToggle={(event) => {
-            if (window.matchMedia(DESKTOP_QUERY).matches) {
-              if (!event.currentTarget.open) event.currentTarget.open = true;
-              return;
-            }
-            setMoreOpen(event.currentTarget.open);
-          }}
-        >
-          <summary>
-            <span>筛选</span>
-            <Icon name="chevron-down" />
-          </summary>
-          <div className="b-secondary">
-            <div>
+          <div ref={panel} id={panelId} className="cat-filter-panel b-secondary" data-open={filtersOpen ? 'true' : 'false'}>
+            <div className="b-age-filter">
               <p className="b-label ds-field-label" id="b-age-label">
                 时代
               </p>
@@ -148,7 +149,7 @@ export default function BuildingList() {
               <label className="b-label ds-field-label" htmlFor="bdlc">
                 资料片
               </label>
-              <select id="bdlc" value={dlc} onChange={(event) => setDlc(event.target.value)}>
+              <select id="bdlc" className={dlc ? 'is-on' : undefined} value={dlc} onChange={(event) => setDlc(event.target.value)}>
                 <option value="">全部</option>
                 {DLCS.map((item, index) => (
                   <option key={item.en} value={String(index)}>
@@ -159,20 +160,31 @@ export default function BuildingList() {
               </select>
             </div>
           </div>
-        </details>
-      </div>
-      <div className="b-results-bar ds-row-wrap-between">
-        <div className="b-result ds-row-wrap">
-          <p className="b-count">
-            <span id="bcnt" className="num nw">
-              {r.length} / {all.length} 座建筑
+        </>
+      }
+      resultBar={
+        <CatalogResultBar
+          count={
+            <span id="bcnt" className="cat-result-cnt" role="status" aria-live="polite">
+              <span className="num nw">{`${r.length} / ${all.length}`}</span>{' '}
+              <span className="cat-result-unit nw">座建筑</span>
             </span>
-          </p>
-          {summary && <p className="b-summary ds-muted-sm">{summary}</p>}
-        </div>
-        <p className="b-note ds-muted-sm">造价为目录基础值。时代按目录时代精确匹配。</p>
-      </div>
-    </>
+          }
+          help={<CatalogHelp items={BUILDING_HELP_ITEMS} />}
+          actions={<CatalogViewToggle value={view} onChange={setView} />}
+          activeBar={
+            dirty ? (
+              <div className="cat-active-bar b-active-bar" data-cat-toolbar="active-bar">
+                {summary && <p className="cat-active-summary b-summary">已选：{summary}</p>}
+                <button type="button" className="cat-reset-btn" onClick={reset}>
+                  清空筛选
+                </button>
+              </div>
+            ) : undefined
+          }
+        />
+      }
+    />
   );
 
   return (

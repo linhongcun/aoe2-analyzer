@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import { useCore } from '../../../data/hooks';
@@ -15,7 +15,16 @@ import { UNIT_ROLE_ZH, type UnitRole } from '../../../domain/unitRoles';
 import { catalogueTrainingUnit, trainingSites } from '../../../domain/unitTrainingSites';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CostView, UnitIcon, img } from '../../../shared/ui/art';
-import { CatalogShell, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
+import {
+  CatalogFilterToggle,
+  CatalogHelp,
+  CatalogResultBar,
+  CatalogShell,
+  CatalogToolbar,
+  CatalogViewToggle,
+  useCatalogFilterFold,
+  type CatalogHelpItem,
+} from '../../../shared/ui/CatalogShell';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { Loading, SearchInput } from '../../../shared/ui/widgets';
@@ -28,6 +37,19 @@ const TYPES = [['', '全部'], ['UniqueUnit', '独特单位'], ['Unit', '通用�
 const TYPE_ZH: Record<string, string> = { UniqueUnit: '独特单位', Unit: '通用单位', UnitUpgrade: '升级单位', RegionalUnit: '区域单位' };
 const statClass = (v: number) => (v === 0 ? 'num nw is-zero' : 'num nw');
 const STAT_COLS = ['生命', '攻击', '近战护甲', '穿刺护甲', '射程'] as const;
+const UNIT_HELP_ITEMS: readonly CatalogHelpItem[] = [
+  { title: '属性口径', body: '生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。' },
+  {
+    title: '排序规则',
+    body: (
+      <>
+        默认顺序：通用单位优先（按建筑与时代）<Icon name="arrow-right" />区域单位<Icon name="arrow-right" />独特单位；选中文明时该文明独特单位排在最前。
+      </>
+    ),
+  },
+  { title: '兵种分类', body: '兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。' },
+  { title: '文明范围', body: '文明可用性按当前版本科技树，不计队友解锁。' },
+];
 
 function TrainingLabel({ unit, civ, core }: { unit: Unit; civ: string; core: Core }) {
   const available = trainingSites(unit, civ);
@@ -84,7 +106,7 @@ export default function UnitList() {
   const [q, setQ] = useSticky('u.q', ''), [t, setT] = useSticky('u.t', ''), [a, setA] = useSticky('u.a', ''), [dlc, setDlc] = useSticky('u.dlc', '');
   const [civ, setCiv] = useSticky('u.civ', ''), [role, setRole] = useSticky<UnitRole | ''>('u.role', ''), [view, setView] = useSticky<'grid' | 'compact'>('u.view', 'compact');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const panelId = useId(), toggle = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null), focusedInPanel = useRef(false);
+  const panelId = useId(), toggle = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
   const all = useMemo(() => (core ? projectUnitDisplayAges(core.units, civ) : []), [core, civ]);
   const fams = useMemo(() => (core ? collapse(all, core.fam) : []), [core, all]);
   const r = useMemo(
@@ -93,80 +115,87 @@ export default function UnitList() {
   );
   const dirty = Boolean(q || t || a || dlc || civ || role);
   const secondaryCount = [t, a, dlc].filter(Boolean).length;
-  const reset = () => { setQ(''); setT(''); setA(''); setDlc(''); setCiv(''); setRole(''); };
+  const reset = () => {
+    setQ('');
+    setT('');
+    setA('');
+    setDlc('');
+    setCiv('');
+    setRole('');
+    document.getElementById('uq')?.focus();
+  };
   const summary = [q && `搜索“${q}”`, civ && civByEn(civ)?.zh, role && UNIT_ROLE_ZH[role], t && TYPE_ZH[t], dlc && (dlc === 'none' ? '未标注' : DLCS[+dlc]?.zh), a && AGE_ZH[+a]].filter(Boolean).join(' · ');
   const dup = dupIdsIn(r.map((x) => x.u));
-
-  useEffect(() => {
-    const media = matchMedia('(max-width: 600px)');
-    const trackFocus = (e: FocusEvent) => { focusedInPanel.current = panel.current?.contains(e.target as Node) ?? false; };
-    const change = () => { if (media.matches && !filtersOpen && (focusedInPanel.current || panel.current?.contains(document.activeElement))) toggle.current?.focus(); };
-    document.addEventListener('focusin', trackFocus); media.addEventListener('change', change); window.addEventListener('resize', change);
-    return () => { document.removeEventListener('focusin', trackFocus); media.removeEventListener('change', change); window.removeEventListener('resize', change); };
-  }, [filtersOpen]);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef: toggle, panelRef: panel });
 
   const toolbar = (
-    <div
-      className="unit-filters" aria-label="筛选"
-      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && filtersOpen && matchMedia('(max-width: 600px)').matches) { setFiltersOpen(false); toggle.current?.focus(); } }}
-    >
-      <div className="unit-filter-card">
-        <div className="unit-filters-primary">
-          <div className="unit-search">
-            <SearchInput id="uq" value={q} onChange={setQ} placeholder="搜索单位（中文、英文、拼音或别名）" describedBy="unit-search-hint" />
-            <p className="unit-search-hint" id="unit-search-hint">可搜中文、英文、拼音或别名</p>
-          </div>
-          <CivPicker id="uciv" value={civ} onChange={setCiv} none="全部文明" label="可用文明" />
-          <select id="urole" aria-label="兵种" className={role ? 'is-on' : undefined} value={role} onChange={(e) => setRole(e.target.value as UnitRole | '')}>
-            <option value="">全部兵种</option>
-            {(Object.keys(UNIT_ROLE_ZH) as UnitRole[]).map((k) => <option key={k} value={k}>{UNIT_ROLE_ZH[k]}</option>)}
-          </select>
-          <button ref={toggle} type="button" className={`catalog-filter-toggle${secondaryCount || filtersOpen ? ' is-on' : ''}`} aria-expanded={filtersOpen} aria-controls={panelId} onClick={() => setFiltersOpen((o) => !o)}>
-            <Icon name="filter" /> 筛选{secondaryCount > 0 ? `（${secondaryCount}）` : ''}
-          </button>
-        </div>
-        {civ && <p className="unit-civ-note"><Icon name="info" /><span>文明可用性按当前版本科技树，不计队友解锁。</span></p>}
-        <div ref={panel} id={panelId} className="catalog-filter-panel unit-filters-secondary" data-open={filtersOpen ? 'true' : 'false'}>
-          <div className="unit-filter-row">
-            <div className="unit-filter-label">时代</div>
-            <AgePicker variant="inline" inlineStyle="chips" label="时代快捷筛选" className="unit-chips" value={a} options={[{ value: '', label: '全部' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })]} onChange={setA} />
-          </div>
-          <div className="unit-filter-row">
-            <div className="unit-filter-label">资料片</div>
-            <select id="udlc" aria-label="资料片" className={dlc ? 'is-on' : undefined} value={dlc} onChange={(e) => setDlc(e.target.value)}>
-              <option value="">全部</option>
-              {DLCS.map((item, i) => <option key={item.en} value={String(i)}>{item.zh}</option>)}
-              <option value="none">未标注</option>
+    <CatalogToolbar
+      className="unit-filters"
+      onKeyDown={onToolbarKeyDown}
+      filterCard={
+        <>
+          <div className="unit-filters-primary">
+            <div className="unit-search">
+              <SearchInput id="uq" value={q} onChange={setQ} placeholder="搜索单位（中文、英文、拼音或别名）" describedBy="unit-search-hint" />
+              <p className="unit-search-hint" id="unit-search-hint">可搜中文、英文、拼音或别名</p>
+            </div>
+            <CivPicker id="uciv" value={civ} onChange={setCiv} none="全部文明" label="可用文明" />
+            <select id="urole" aria-label="兵种" className={role ? 'is-on' : undefined} value={role} onChange={(e) => setRole(e.target.value as UnitRole | '')}>
+              <option value="">全部兵种</option>
+              {(Object.keys(UNIT_ROLE_ZH) as UnitRole[]).map((k) => <option key={k} value={k}>{UNIT_ROLE_ZH[k]}</option>)}
             </select>
+            <CatalogFilterToggle ref={toggle} count={secondaryCount} open={filtersOpen} controls={panelId} onClick={() => setFiltersOpen((value) => !value)} />
           </div>
-          <div className="unit-filter-row">
-            <div className="unit-filter-label">类别</div>
-            <div className="unit-chips" role="group" aria-label="单位类别">
-              {TYPES.map(([val, lbl]) => <button key={lbl} type="button" data-v={val} className={t === val ? 'on' : undefined} aria-pressed={t === val} onClick={() => setT(val)}>{lbl}</button>)}
+          {civ && (
+            <p className="unit-civ-note">
+              <Icon name="info" />
+              <span>文明可用性按当前版本科技树，不计队友解锁。</span>
+            </p>
+          )}
+          <div ref={panel} id={panelId} className="cat-filter-panel unit-filters-secondary" data-open={filtersOpen ? 'true' : 'false'}>
+            <div className="unit-filter-row">
+              <div className="unit-filter-label">时代</div>
+              <AgePicker variant="inline" inlineStyle="chips" label="时代快捷筛选" className="unit-chips" value={a} options={[{ value: '', label: '全部' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })]} onChange={setA} />
+            </div>
+            <div className="unit-filter-row">
+              <div className="unit-filter-label">资料片</div>
+              <select id="udlc" aria-label="资料片" className={dlc ? 'is-on' : undefined} value={dlc} onChange={(e) => setDlc(e.target.value)}>
+                <option value="">全部</option>
+                {DLCS.map((item, i) => <option key={item.en} value={String(i)}>{item.zh}</option>)}
+                <option value="none">未标注</option>
+              </select>
+            </div>
+            <div className="unit-filter-row">
+              <div className="unit-filter-label">类别</div>
+              <div className="unit-chips" role="group" aria-label="单位类别">
+                {TYPES.map(([val, lbl]) => <button key={lbl} type="button" data-v={val} className={t === val ? 'on' : undefined} aria-pressed={t === val} onClick={() => setT(val)}>{lbl}</button>)}
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-      <div className="unit-result-bar">
-        <p className="unit-count"><span id="ucnt" className="num nw">{`${r.length} / ${fams.length}`}</span> <span>个系列</span></p>
-        <details className="unit-help">
-          <summary><Icon name="circle-help" /><span>目录说明</span><Icon name="chevron-down" /></summary>
-          <dl className="unit-help-list">
-            <div><dt>属性口径</dt><dd>生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。</dd></div>
-            <div><dt>排序规则</dt><dd>默认顺序：通用单位优先（按建筑与时代）<Icon name="arrow-right" />区域单位<Icon name="arrow-right" />独特单位；选中文明时该文明独特单位排在最前。</dd></div>
-            <div><dt>兵种分类</dt><dd>兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。</dd></div>
-            <div><dt>文明范围</dt><dd>文明可用性按当前版本科技树，不计队友解锁。</dd></div>
-          </dl>
-        </details>
-        <div className="unit-result-actions"><CatalogViewToggle value={view} onChange={setView} /></div>
-        {dirty && (
-          <div className="unit-active-bar">
-            {summary && <p className="catalog-filter-active">已选：{summary}</p>}
-            <button type="button" className="unit-reset" onClick={(e) => { reset(); e.currentTarget.closest('.unit-filters')?.querySelector('input')?.focus(); }}>清空筛选</button>
-          </div>
-        )}
-      </div>
-    </div>
+        </>
+      }
+      resultBar={
+        <CatalogResultBar
+          count={
+            <>
+              <span id="ucnt" className="cat-result-cnt num nw" role="status" aria-live="polite">{`${r.length} / ${fams.length}`}</span>
+              <span className="cat-result-unit nw">个系列</span>
+            </>
+          }
+          help={<CatalogHelp items={UNIT_HELP_ITEMS} className="unit-help" listClassName="unit-help-list" />}
+          actions={<CatalogViewToggle value={view} onChange={setView} />}
+          activeBar={
+            dirty ? (
+              <div className="cat-active-bar unit-active-bar" data-cat-toolbar="active-bar">
+                {summary && <p className="cat-active-summary">已选：{summary}</p>}
+                <button type="button" className="cat-reset-btn" onClick={reset}>清空筛选</button>
+              </div>
+            ) : undefined
+          }
+        />
+      }
+    />
   );
 
   return (

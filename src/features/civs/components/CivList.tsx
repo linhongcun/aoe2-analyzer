@@ -7,7 +7,7 @@ import { DLCS } from '../../../domain/dlc';
 import { TYPE_ZH } from '../../../domain/ratings';
 import type { CivType } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
-import { CatalogShell, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
+import { CatalogFilterToggle, CatalogResultBar, CatalogShell, CatalogToolbar, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
@@ -65,7 +65,7 @@ export default function CivList() {
   }, [location.search, location.state, setParams]);
 
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
-  const showResultsBar = active || result.loading || result.blocked;
+  const filterCount = (filters.ty ? 1 : 0) + (filters.dlc ? 1 : 0) + conditions.length;
   const resolved = context ? resolveRequirements(conditions, context) : [];
   const selected = new Set(conditions.map((item) => item.token));
   const detail = detailEn ? civByEn(detailEn) : undefined;
@@ -84,6 +84,7 @@ export default function CivList() {
   const reset = () => {
     setOptionQuery('');
     commit({ q: '', ty: '', dlc: '' }, []);
+    searchRef.current?.focus();
   };
   const openListDetail = (en: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -159,6 +160,49 @@ export default function CivList() {
     ...(filters.ty ? [{ key: 'ty', label: `类型：${typeLabel(filters.ty)}`, aria: `移除类型 ${typeLabel(filters.ty)}`, onRemove: () => changeFilters({ ty: '' }) }] : []),
     ...(filters.dlc ? [{ key: 'dlc', label: `DLC：${DLCS[Number(filters.dlc)]?.zh}`, aria: `移除 DLC ${DLCS[Number(filters.dlc)]?.zh ?? ''}`, onRemove: () => changeFilters({ dlc: '' }) }] : []),
   ];
+  const resultCountContent = (
+    <>
+      <span id="cnt" className="cat-result-cnt num nw" role="status" aria-live="polite">
+        {result.loading ? '加载中' : result.blocked ? '条件无效' : `${result.civs.length} / ${civs.length}`}
+      </span>
+      <span className="cat-result-unit nw">{result.loading ? '正在核对科技树可用性' : result.blocked ? '存在无效条件' : '个文明'}</span>
+    </>
+  );
+  const activeFilterBar = active ? (
+    <div className="cat-active-bar civ-summary" data-cat-toolbar="active-bar" role="group" aria-label="当前生效条件">
+      {activeChips.map((chip) => (
+        <span key={chip.key} className="civ-chip ds-row">
+          {chip.label}
+          <button type="button" aria-label={chip.aria} onClick={chip.onRemove}>移除</button>
+        </span>
+      ))}
+      {(context ? resolved : conditions.map((c) => ({ ...c, entity: null, error: null }))).map((condition, index) => (
+        <span className={`civ-chip${condition.error ? ' invalid' : ''}`} key={`${condition.token}-${index}`} data-testid="requirement-chip">
+          {condition.error ? (
+            <span data-testid="requirement-invalid"><b>无效条件：{condition.token || '空条件'}</b><small>{condition.error}</small></span>
+          ) : condition.entity && condition.ref ? (
+            <><span>{requirementKindLabel(condition.ref.kind)}</span><Link to={`/${condition.ref.kind}/${condition.ref.id}`}>{condition.entity.zh}</Link></>
+          ) : (
+            <span>{condition.token || '条件'}</span>
+          )}
+          <button
+            type="button"
+            aria-label={
+              condition.error
+                ? `移除无效条件 ${condition.token || '空条件'}`
+                : condition.entity && condition.ref
+                  ? `移除${requirementKindLabel(condition.ref.kind)} ${condition.entity.zh}`
+                  : `移除条件 ${condition.token || '空条件'}`
+            }
+            onClick={() => removeCondition(index)}
+          >
+            移除
+          </button>
+        </span>
+      ))}
+      <button type="button" className="cat-reset-btn" onClick={reset}>清空筛选</button>
+    </div>
+  ) : undefined;
 
   return (
     <section id="list" className="pane">
@@ -171,67 +215,32 @@ export default function CivList() {
         description="直接查找，或按所需单位与科技缩小范围。"
         contextLink={{ to: '/bonuses', icon: 'crown', label: '按文明加成反查', count: `${__CATALOG_COUNTS__.bonuses} 条` }}
         toolbar={
-          <div className="civ-toolbar ds-panel ds-stack-md">
-            <div className="civ-toolbar-main ds-row">
-              <div className="civ-search">
-                <label className="civ-sr" htmlFor="q">搜索文明</label>
-                <Icon name="search" />
-                <input ref={searchRef} id="q" type="search" value={filters.q} placeholder="搜索文明，中英文或拼音" autoComplete="off" onChange={(e) => changeFilters({ q: e.target.value })} />
-                <kbd aria-hidden="true">/</kbd>
-              </div>
-              <div className="civ-toolbar-primary">
-                <div className="civ-toolbar-actions ds-row">
-                  <button ref={toggleRef} type="button" className="civ-filter-toggle ds-row" aria-expanded={panel === 'filter'} aria-controls="filter-panel" onClick={() => (panel === 'filter' ? closePanel() : setPanel('filter'))}>
-                    <Icon name="filter" />按条件筛选
-                  </button>
-                  {active && <button type="button" className="civ-reset" onClick={reset}>清空筛选</button>}
-                  <CatalogViewToggle value={view} onChange={setView} />
+          <CatalogToolbar
+            className="civ-toolbar"
+            filterCard={
+              <div className="civ-toolbar-main ds-row">
+                <div className="civ-search">
+                  <label className="civ-sr" htmlFor="q">搜索文明</label>
+                  <Icon name="search" />
+                  <input ref={searchRef} id="q" type="search" value={filters.q} placeholder="搜索文明，中英文或拼音" autoComplete="off" onChange={(e) => changeFilters({ q: e.target.value })} />
+                  <kbd aria-hidden="true">/</kbd>
+                </div>
+                <div className="civ-toolbar-primary">
+                  <CatalogFilterToggle
+                    ref={toggleRef}
+                    count={filterCount}
+                    open={panel === 'filter'}
+                    controls="filter-panel"
+                    alwaysVisible
+                    onClick={() => (panel === 'filter' ? closePanel() : setPanel('filter'))}
+                  />
                 </div>
               </div>
-            </div>
-            {showResultsBar && (
-              <div className="civ-toolbar-results ds-row-wrap">
-                <p className="civ-result-title">
-                  文明 <span id="cnt" className="num nw">{result.loading ? '加载中' : result.blocked ? '条件无效' : `${result.civs.length} / ${civs.length}`}</span>
-                </p>
-                <span className="civ-scope ds-muted-sm">{result.loading ? '正在核对科技树可用性' : result.blocked ? '存在无效条件' : '条件已生效'}</span>
-              </div>
-            )}
-          </div>
+            }
+            resultBar={<CatalogResultBar count={resultCountContent} actions={<CatalogViewToggle value={view} onChange={setView} />} activeBar={activeFilterBar} />}
+          />
         }
       />
-      <div className="civ-summary ds-row-wrap" aria-label="当前生效条件">
-        {activeChips.map((chip) => (
-          <span key={chip.key} className="civ-chip ds-row">
-            {chip.label}
-            <button type="button" aria-label={chip.aria} onClick={chip.onRemove}>移除</button>
-          </span>
-        ))}
-        {(context ? resolved : conditions.map((c) => ({ ...c, entity: null, error: null }))).map((condition, index) => (
-          <span className={`civ-chip${condition.error ? ' invalid' : ''}`} key={`${condition.token}-${index}`} data-testid="requirement-chip">
-            {condition.error ? (
-              <span data-testid="requirement-invalid"><b>无效条件：{condition.token || '空条件'}</b><small>{condition.error}</small></span>
-            ) : condition.entity && condition.ref ? (
-              <><span>{requirementKindLabel(condition.ref.kind)}</span><Link to={`/${condition.ref.kind}/${condition.ref.id}`}>{condition.entity.zh}</Link></>
-            ) : (
-              <span>{condition.token || '条件'}</span>
-            )}
-            <button
-              type="button"
-              aria-label={
-                condition.error
-                  ? `移除无效条件 ${condition.token || '空条件'}`
-                  : condition.entity && condition.ref
-                    ? `移除${requirementKindLabel(condition.ref.kind)} ${condition.entity.zh}`
-                    : `移除条件 ${condition.token || '空条件'}`
-              }
-              onClick={() => removeCondition(index)}
-            >
-              移除
-            </button>
-          </span>
-        ))}
-      </div>
       {result.blocked && (
         <div className="requirements-blocked" data-testid="requirements-blocked" role="alert">
           <strong>链接中的筛选条件无效</strong>

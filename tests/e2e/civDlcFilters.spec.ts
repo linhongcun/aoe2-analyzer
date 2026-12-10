@@ -27,7 +27,7 @@ async function expectCivs(page: Page, names: string[], filtered: boolean) {
     .toEqual([...names].sort());
   if (filtered) await expect(page.locator('#cnt')).toHaveText(`${names.length} / ${civs.length}`);
   else {
-    await expect(page.locator('#cnt')).toHaveCount(0);
+    await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
     await expect(page.locator('.cat-banner-metric strong')).toHaveText(String(civs.length));
   }
 }
@@ -39,7 +39,7 @@ test('所属版本下拉按文明首发筛选，不表示账号拥有', async ({
     civs.map((civ) => civ.en),
     false,
   );
-  await page.getByRole('button', { name: '按条件筛选', exact: true }).click();
+  await page.getByRole('button', { name: '筛选', exact: true }).click();
   const dlc = page.locator('#dlc');
   await expect(dlc.getByRole('option')).toHaveCount(DLCS.length + 1);
   await expect(page.getByText('按文明首发版本分类，不代表账号已拥有的内容。')).toBeVisible();
@@ -62,7 +62,7 @@ test('分享链接里的位置参数不参与列表，名称类型版本和单�
   await expect(page.locator('#grid .card')).toHaveCount(1);
   await expect(page.locator('#grid .card')).toHaveAttribute('data-civ', 'Franks');
   await expect(page.getByText('边位')).toHaveCount(0);
-  await page.getByRole('button', { name: '按条件筛选', exact: true }).click();
+  await page.getByRole('button', { name: '筛选（2）', exact: true }).click();
   await expect(page.locator('#pos')).toHaveCount(0);
   await page.locator('#option-search').fill('骑士');
   await page.getByRole('checkbox', { name: '添加单位 骑士', exact: true }).check();

@@ -1,25 +1,28 @@
-/* 科技目录：列对齐结果行。颜色只用语义令牌。≤720px 改为单列，次筛选默认收起。 */
+/* 科技目录：共享工具栏承载筛选卡与结果栏，结果行与卡片样式保留在本文件。 */
 #techs { font-size: 16px; min-width: 0; }
-#techs .tech-filters {
+#techs .tech-filters { min-width: 0; }
+#techs .tech-filters-primary {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
-  margin-bottom: var(--space-4);
-  padding: 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
 }
-#techs .tech-filters .sw, #techs .tech-filters .sw input { width: 100%; max-width: none; }
-#techs .tech-filters .sw input,
+#techs .tech-search { flex: 1 1 260px; min-width: 0; }
+#techs .tech-search .sw, #techs .tech-search .sw input { width: 100%; max-width: none; }
+#techs .tech-search .sw input,
 #techs .tech-field select,
 #techs .tech-field .agep-trigger,
-#techs .catalog-filter-toggle {
+#techs .cat-filter-toggle {
   min-height: 44px;
   border-radius: var(--radius-md);
 }
-#techs .tech-filters .sw input { background: var(--color-surface-2); }
+#techs .tech-search .sw input {
+  height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  background: var(--color-surface-2);
+}
 #techs .tech-chips {
   display: flex;
   flex-wrap: wrap;
@@ -27,35 +30,12 @@
   min-width: 0;
 }
 #techs .tech-chips button {
-  border-radius: var(--radius-md);
   min-width: 44px;
   min-height: 44px;
-}
-#techs .tech-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-width: 0;
-}
-#techs .tech-view-slot { margin-left: auto; flex: 0 0 auto; }
-#techs .tech-count {
-  margin: 0;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
-  font-weight: 700;
-}
-#techs .tech-basis, #techs .catalog-filter-active {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-#techs .catalog-filter-active { display: block; overflow-wrap: anywhere; }
-#techs .catalog-filter-reset, #techs .tech-empty button {
-  min-height: 44px;
-  color: var(--color-link);
-  background: transparent;
-  border-color: transparent;
+  white-space: nowrap;
 }
 #techs .tech-field {
   display: flex;
@@ -77,6 +57,54 @@
   background: var(--color-control);
 }
 #techs .tech-field select { height: 44px; }
+#techs #tb.is-on, #techs #tdlc.is-on {
+  background-color: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+  font-weight: 700;
+}
+#techs .tech-empty button {
+  min-height: 44px;
+  color: var(--color-link);
+  background: transparent;
+  border-color: transparent;
+}
+@media (min-width: 721px) {
+  #techs .tech-secondary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+}
+@media (max-width: 720px) {
+  #techs .tech-filters-primary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+  #techs .tech-search { grid-column: 1; grid-row: 1; }
+  #techs .tech-filters-primary > .cat-filter-toggle { grid-column: 2; grid-row: 1; }
+  #techs .tech-chips {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+  #techs .tech-chips button {
+    flex: 1 1 0;
+    padding: 0 10px;
+  }
+  #techs .tech-secondary[data-open='true'] {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+  #techs #tgrid[data-view='grid'] { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  #techs .tech-chips button { padding: 0 8px; }
+}
+
 #techs #tgrid {
   display: flex;
   flex-direction: column;
@@ -280,40 +308,7 @@
 }
 #techs .tech-empty { padding: var(--space-8) var(--space-4); text-align: center; }
 #techs .tech-empty p { margin: 0 0 var(--space-3); font-size: 16px; }
-@media (min-width: 721px) {
-  #techs .tech-secondary {
-    display: grid;
-    flex: none;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-    width: 100%;
-    min-width: 0;
-  }
-}
 @media (max-width: 720px) {
-  #techs .tech-filters { padding: 16px; }
-  #techs .catalog-filter-toggle {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: 4px;
-    justify-self: start;
-  }
-  #techs .catalog-filter-toggle .tech-chevron { width: 16px; height: 16px; }
-  #techs .catalog-filter-toggle[aria-expanded='true'] .tech-chevron { transform: rotate(180deg); }
-  #techs .tech-secondary {
-    display: none;
-    flex: none;
-    grid-template-columns: 1fr;
-    gap: var(--space-2);
-    width: 100%;
-    min-width: 0;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--color-line);
-  }
-  #techs .tech-secondary[data-open='true'] { display: grid; }
-  #techs #tgrid[data-view='grid'] { grid-template-columns: 1fr; }
-  #techs .tech-view-slot { flex-basis: 100%; margin-left: 0; }
   #techs .tech-head { display: none; }
   #techs .tech-row {
     grid-template-columns: minmax(0, 1fr);
