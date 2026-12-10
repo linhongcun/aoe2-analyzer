@@ -2,7 +2,14 @@
  * issue 2015：确定性 2D 逐单位物理战斗主引擎（runSim2d / runSim2dBatch）。
  * 五阶段 Jacobi 同步循环 + 离手在途弹道尾流收敛 + 末帧严格 === 同源不变量。
  */
-import { inferProjectileKind, runPhase2WindupAndFire, runPhase4CommitDamage, type CombatContext, type PendingDamage } from './combat';
+import {
+  estimateRangedExpectedDamage,
+  inferProjectileKind,
+  runPhase2WindupAndFire,
+  runPhase4CommitDamage,
+  type CombatContext,
+  type PendingDamage,
+} from './combat';
 import { checkSim2dEligibility } from './eligibility';
 import { buildFormations, createRuntimeUnit, toUnitMeta } from './formation';
 import { projectileBaseDamage, runPhase3Projectiles } from './projectiles';
@@ -303,6 +310,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         maxCombatR,
         time,
         dt,
+        estimateRangedDamage: estimateRangedExpectedDamage,
         onKiteStart: (side) => recorder.recordEvent({ kind: 'kite_start', t: time, side }),
       });
       runPhase2WindupAndFire(combatCtx, true);

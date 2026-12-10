@@ -120,15 +120,18 @@ function selectRangedTarget(
       nearestDist = d;
     }
     if (isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6) {
+      const inc = incomingDmg[e.id]!;
       const hpRatio = e.maxHp > EPS ? e.hp / e.maxHp : 1;
       const score = d + (e.id === u.targetId ? -0.35 : 0) + 2.2 * hpRatio;
-      if (e.hp - incomingDmg[e.id]! * SIM2D_PHYSICS.SOFT_OVERKILL_FACTOR > EPS && isBetter(bestNonOverkill, bestNonOverkillScore, e, score)) {
+      if (e.hp - inc * SIM2D_PHYSICS.SOFT_OVERKILL_FACTOR > EPS && isBetter(bestNonOverkill, bestNonOverkillScore, e, score)) {
         bestNonOverkill = e;
         bestNonOverkillScore = score;
       }
-      if (isBetter(bestAnnulus, bestAnnulusScore, e, score)) {
+      // issue 2024：满饱和回退按当前预占负载比打散溢出火力，单目标时仍必然选中
+      const overflowScore = score + SIM2D_PHYSICS.OVERFLOW_LOAD_WEIGHT * (inc / Math.max(1, e.maxHp));
+      if (isBetter(bestAnnulus, bestAnnulusScore, e, overflowScore)) {
         bestAnnulus = e;
-        bestAnnulusScore = score;
+        bestAnnulusScore = overflowScore;
       }
     } else if (d > u.fighter.rng + 1e-6 && isBetter(bestOutside, bestOutsideDist, e, d)) {
       bestOutside = e;
@@ -198,12 +201,24 @@ export interface Phase1Context {
   maxCombatR: number;
   time: number;
   dt: number;
+  estimateRangedDamage: (u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit) => number;
   onKiteStart: (side: Sim2dSide) => void;
 }
 
-/** Phase 1：纯读上一 Tick 状态，计算全员索敌与速度意图（零顺序偏置） */
+/** issue 2024：strict A<->B 镜像不变的同侧远程分火全序（就绪优先 → 前排优先 → compareMirrorTie）。 */
+function compareRangedFireOrder(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit, time: number): number {
+  const aReady = time >= a.nextAttackStartAt - EPS ? 0 : 1;
+  const bReady = time >= b.nextAttackStartAt - EPS ? 0 : 1;
+  if (aReady !== bReady) return aReady - bReady;
+  const aFront = -a.x * a.sideSign;
+  const bFront = -b.x * b.sideSign;
+  if (Math.abs(aFront - bFront) > EPS) return aFront - bFront;
+  return compareMirrorTie(a, b);
+}
+
+/** Phase 1：计算全员索敌与速度意图（含 issue 2024 三层远程预占与同侧镜像分火，零阵营顺序偏置） */
 export function runPhase1Steering(ctx: Phase1Context): void {
-  const { units, enemiesA, enemiesB, grid, scratch, kiteA, kiteB, hasMeleeA, hasMeleeB, maxCombatR, time, dt } = ctx;
+  const { units, enemiesA, enemiesB, grid, scratch, kiteA, kiteB, hasMeleeA, hasMeleeB, maxCombatR, time, dt, estimateRangedDamage } = ctx;
   ensureSteeringScratch(scratch, units.length);
   scratch.meleeSlots.fill(0, 0, units.length);
   kiteA.activeRetreatThisTick = false;
@@ -217,6 +232,9 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     if (!u.fighter.ranged) scratch.meleeSlots[t.id]!++;
   }
 
+  const rangedA: Sim2dRuntimeUnit[] = [];
+  const rangedB: Sim2dRuntimeUnit[] = [];
+
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (!u.alive) {
@@ -226,8 +244,6 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       continue;
     }
     const enemies = u.side === 'a' ? enemiesB : enemiesA;
-    const kite = u.side === 'a' ? kiteA : kiteB;
-    const hasMeleeFront = u.side === 'a' ? hasMeleeA : hasMeleeB;
 
     // 活跃前摇期间原地完成挥击/拉弓（目标仍合法时绝不打断）
     if (u.windupEndAt !== null && u.windupTargetId >= 0 && u.windupTargetId < units.length) {
@@ -243,6 +259,9 @@ export function runPhase1Steering(ctx: Phase1Context): void {
           u.vy = 0;
           u.facing = Math.atan2(wt.y - u.y, wt.x - u.x);
           u.state = SIM2D_UNIT_STATE.Windup;
+          if (u.fighter.ranged) {
+            scratch.incomingDmg[wt.id]! += estimateRangedDamage(u, wt) * SIM2D_PHYSICS.WINDUP_INCOMING_WEIGHT;
+          }
           continue;
         }
       }
@@ -290,67 +309,84 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       continue;
     }
 
-    // 远程单位索敌与 2D 拉扯
-    const sel = selectRangedTarget(u, enemies, scratch.incomingDmg);
-    const target = sel.target;
-    if (!target) {
-      u.targetId = -1;
-      u.vx = 0;
-      u.vy = 0;
-      u.state = SIM2D_UNIT_STATE.Idle;
-      continue;
-    }
-    u.targetId = target.id;
-    const d = edgeDistance(u, target);
-    const dx = target.x - u.x;
-    const dy = target.y - u.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > EPS) u.facing = Math.atan2(dy, dx);
+    if (u.side === 'a') rangedA.push(u);
+    else rangedB.push(u);
+  }
 
-    const canKite = kite.enabled && !hasMeleeFront && !kite.capHit && u.speed > EPS;
-    const bothKiting = kiteA.enabled && kiteB.enabled && kiteA.triggered && kiteB.triggered && !kiteA.capHit && !kiteB.capHit && !hasMeleeA && !hasMeleeB;
-    const nearest = sel.nearestEnemy;
-    const inBlindZone = nearest !== null && u.minRange > EPS && sel.nearestDist < u.minRange - 1e-6;
-    const inCooldownMoveWindow = u.hasAttackedBefore && time < u.nextAttackStartAt - dt * 0.5;
-    const shouldRetreat =
-      canKite && nearest !== null && (bothKiting || (inBlindZone && !sel.inAnnulus) || (inCooldownMoveWindow && sel.nearestDist <= u.fighter.rng + 0.5));
+  // issue 2024：两侧远程单位各自独立按镜像全序分火，写入目标集合严格不相交
+  for (const sideList of [rangedA, rangedB]) {
+    if (sideList.length > 1) sideList.sort((a, b) => compareRangedFireOrder(a, b, time));
+    for (let i = 0; i < sideList.length; i++) {
+      const u = sideList[i]!;
+      const enemies = u.side === 'a' ? enemiesB : enemiesA;
+      const kite = u.side === 'a' ? kiteA : kiteB;
+      const hasMeleeFront = u.side === 'a' ? hasMeleeA : hasMeleeB;
 
-    if (shouldRetreat && nearest) {
-      if (!kite.triggered) {
-        kite.triggered = true;
-        ctx.onKiteStart(u.side);
+      // 远程单位索敌与 2D 拉扯
+      const sel = selectRangedTarget(u, enemies, scratch.incomingDmg);
+      const target = sel.target;
+      if (!target) {
+        u.targetId = -1;
+        u.vx = 0;
+        u.vy = 0;
+        u.state = SIM2D_UNIT_STATE.Idle;
+        continue;
       }
-      kite.activeRetreatThisTick = true;
-      const rx = u.x - nearest.x;
-      const ry = u.y - nearest.y;
-      const rDist = Math.hypot(rx, ry);
-      const ux = rDist > EPS ? rx / rDist : -u.sideSign;
-      const uy = rDist > EPS ? ry / rDist : 0;
-      // 略偏主后撤轴，保持队列紧凑并平滑追踪累计后撤
-      const bx = 0.7 * -u.sideSign + 0.3 * ux;
-      const by = 0.3 * uy;
-      const bn = Math.hypot(bx, by);
-      const mx = bn > EPS ? bx / bn : -u.sideSign;
-      const my = bn > EPS ? by / bn : 0;
-      u.vx = mx * u.speed;
-      u.vy = my * u.speed;
-      u.facing = Math.atan2(my, mx);
-      u.state = SIM2D_UNIT_STATE.Kiting;
-      continue;
-    }
+      u.targetId = target.id;
+      const d = edgeDistance(u, target);
+      const dx = target.x - u.x;
+      const dy = target.y - u.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > EPS) u.facing = Math.atan2(dy, dx);
 
-    if (sel.inAnnulus) {
-      u.vx = 0;
-      u.vy = 0;
-      u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
-    } else if (d > u.fighter.rng + 1e-6 && u.speed > EPS && dist > EPS) {
-      u.vx = (dx / dist) * u.speed;
-      u.vy = (dy / dist) * u.speed;
-      u.state = SIM2D_UNIT_STATE.Moving;
-    } else {
-      u.vx = 0;
-      u.vy = 0;
-      u.state = SIM2D_UNIT_STATE.Idle;
+      const canKite = kite.enabled && !hasMeleeFront && !kite.capHit && u.speed > EPS;
+      const bothKiting = kiteA.enabled && kiteB.enabled && kiteA.triggered && kiteB.triggered && !kiteA.capHit && !kiteB.capHit && !hasMeleeA && !hasMeleeB;
+      const nearest = sel.nearestEnemy;
+      const inBlindZone = nearest !== null && u.minRange > EPS && sel.nearestDist < u.minRange - 1e-6;
+      const inCooldownMoveWindow = u.hasAttackedBefore && time < u.nextAttackStartAt - dt * 0.5;
+      const shouldRetreat =
+        canKite && nearest !== null && (bothKiting || (inBlindZone && !sel.inAnnulus) || (inCooldownMoveWindow && sel.nearestDist <= u.fighter.rng + 0.5));
+
+      if (shouldRetreat && nearest) {
+        if (!kite.triggered) {
+          kite.triggered = true;
+          ctx.onKiteStart(u.side);
+        }
+        kite.activeRetreatThisTick = true;
+        const rx = u.x - nearest.x;
+        const ry = u.y - nearest.y;
+        const rDist = Math.hypot(rx, ry);
+        const ux = rDist > EPS ? rx / rDist : -u.sideSign;
+        const uy = rDist > EPS ? ry / rDist : 0;
+        // 略偏主后撤轴，保持队列紧凑并平滑追踪累计后撤
+        const bx = 0.7 * -u.sideSign + 0.3 * ux;
+        const by = 0.3 * uy;
+        const bn = Math.hypot(bx, by);
+        const mx = bn > EPS ? bx / bn : -u.sideSign;
+        const my = bn > EPS ? by / bn : 0;
+        u.vx = mx * u.speed;
+        u.vy = my * u.speed;
+        u.facing = Math.atan2(my, mx);
+        u.state = SIM2D_UNIT_STATE.Kiting;
+        continue;
+      }
+
+      if (sel.inAnnulus) {
+        u.vx = 0;
+        u.vy = 0;
+        u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
+        if (time >= u.nextAttackStartAt - EPS) {
+          scratch.incomingDmg[target.id]! += estimateRangedDamage(u, target) * SIM2D_PHYSICS.SAME_TICK_RESERVE_WEIGHT;
+        }
+      } else if (d > u.fighter.rng + 1e-6 && u.speed > EPS && dist > EPS) {
+        u.vx = (dx / dist) * u.speed;
+        u.vy = (dy / dist) * u.speed;
+        u.state = SIM2D_UNIT_STATE.Moving;
+      } else {
+        u.vx = 0;
+        u.vy = 0;
+        u.state = SIM2D_UNIT_STATE.Idle;
+      }
     }
   }
 }

@@ -100,6 +100,13 @@ export function computeSingleHitDamage(
   return Math.max(1, (base + (patch?.flatBonusDamage ?? 0)) * (patch?.damageMultiplier ?? 1));
 }
 
+/** issue 2024：远程单位单轮齐射对指定目标的期望精准伤害（护甲净伤 × 同型多弹丸数 × 有效精度）。 */
+export function estimateRangedExpectedDamage(u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): number {
+  const effAcc = u.fighter.accuracyMode === 'assume-hit' ? 1 : u.fighter.acc;
+  if (!(effAcc > 0)) return 0;
+  return computeSingleHitDamage(u.fighter, target, u) * fighterProjectiles(u.fighter) * effAcc;
+}
+
 export function inferProjectileKind(f: Fighter): Sim2dProjectileKindCode {
   if (activeRangedSplash(f)) return SIM2D_PROJ_KIND.Stone;
   if (activePassThrough(f)) return SIM2D_PROJ_KIND.Bolt;
@@ -273,8 +280,10 @@ function releaseRangedAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Si
       const [s2, u2] = nextRand(s1);
       u.rngState = s2;
       const distAim = Math.hypot(aimX - u.x, aimY - u.y);
+      // issue 2024：脱靶弥散下限自目标轮廓边缘外算 0.35 格，避免近距脱靶落点全落于大轮廓主目标体内
+      const minRDisp = target.outlineRadius + 0.35;
       const rDisp =
-        u.accuracyDispersion > 0 ? Math.max(0.35, u.accuracyDispersion * distAim * 0.5) : Math.max(0.35, (0.45 * distAim) / Math.max(1, u.fighter.rng));
+        u.accuracyDispersion > 0 ? Math.max(minRDisp, u.accuracyDispersion * distAim * 0.5) : Math.max(minRDisp, (0.45 * distAim) / Math.max(1, u.fighter.rng));
       const r = rDisp * Math.sqrt(u1);
       const theta = u2 * Math.PI * 2;
       landX = aimX + r * Math.cos(theta) * u.sideSign;

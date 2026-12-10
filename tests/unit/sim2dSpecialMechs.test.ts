@@ -3,7 +3,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
-import type { SideSpec } from '../../src/domain/duelState';
 import type { Fighter } from '../../src/domain/duelFighter';
 import {
   NON_MILITARY_UIDS,
@@ -12,45 +11,12 @@ import {
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_SPECIAL_STRIDE,
   SIM2D_UNIT_STATE,
-  type Sim2dOutcome,
 } from '../../src/domain/sim2d/index';
-import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
 import { ctx } from './helpers';
+import { expectOk, makeSynth, mustResolve, runMatch, SIM2D_SECONDARY_CASES, SIM2D_STATS_SCENARIOS, specItem } from './sim2dFixtures';
 
 const byId = CORE.unitById;
-
-function mustResolve(spec: SideSpec): Resolved {
-  const s = resolve(ctx, byId, spec, spec.uid);
-  if (isUnavail(s)) throw new Error(`Expected available side: ${spec.uid}@${spec.civ}`);
-  return s;
-}
-
-function runMatch(
-  aList: readonly { spec: SideSpec; count: number }[],
-  bList: readonly { spec: SideSpec; count: number }[],
-  opts: { seed?: number; withHooks?: boolean; recordReplay?: boolean } = {},
-) {
-  const aItems = aList.map((x) => ({ resolved: mustResolve(x.spec), count: x.count }));
-  const bItems = bList.map((x) => ({ resolved: mustResolve(x.spec), count: x.count }));
-  const bundle = buildSim2dSpecialBundle(ctx, aItems, bItems);
-  const res = runSim2d({
-    a: bundle.a,
-    b: bundle.b,
-    options: {
-      seed: opts.seed ?? 188329,
-      recordReplay: opts.recordReplay ?? true,
-      ...(opts.withHooks !== false && bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
-    },
-  });
-  return { bundle, res };
-}
-
-function expectOk(outcome: Sim2dOutcome) {
-  expect(outcome.status).toBe('ok');
-  if (outcome.status !== 'ok') throw new Error(outcome.message);
-  return outcome;
-}
 
 describe('issue 2017 sim2d 7 类高频特色战斗机制实算（DE 188329）', () => {
   it('① 蓄力攻击：勃艮第马上轻装兵受近战护甲约束、乌鲁米蓄力溅射、罗马 884 野战军生效、排除 532+909 虹吸管', () => {
@@ -251,7 +217,7 @@ describe('issue 2017 sim2d 7 类高频特色战斗机制实算（DE 188329）', 
     const r = okPlain.replay!;
     const lastBase = (r.frameCount - 1) * r.unitCount;
     const paladinIdx = r.units.findIndex((u) => u.side === 'a');
-    expect((r.unitSpecialFrames![(lastBase + paladinIdx) * SIM2D_UNIT_SPECIAL_STRIDE + 3]! & 0x0f)).toBe(0);
+    expect(r.unitSpecialFrames![(lastBase + paladinIdx) * SIM2D_UNIT_SPECIAL_STRIDE + 3]! & 0x0f).toBe(0);
   });
 
   it('⑥ 独立副弹丸与散射：诸葛弩/精锐胡斯派(穿刺5)/风琴炮全伤散射；玛雅 485 与亚美尼亚箭船严格仅 +1（禁 a:102 双计）', () => {
@@ -279,13 +245,37 @@ describe('issue 2017 sim2d 7 类高频特色战斗机制实算（DE 188329）', 
     expect(ehussite.a[0]!.special?.secondaryProjectile).toMatchObject({ mode: 'secondary-entity', count: 5, speed: 7.5 });
     expect(ehussite.a[0]!.special?.secondaryProjectile?.attacks?.['穿刺']).toBe(5);
 
-    // 风琴炮散射（mode: scatter-self, count: 4）
+    // 风琴炮散射（mode: scatter-self, count: 4/5）：issue 2024 强制豁免 fullStrayDamage 防止 1v1 与群战被误杀归零
     const organ = runMatch(
       [{ spec: { uid: 1001, civ: 'Portuguese', age: 4, techs: 'f' }, count: 4 }],
       [{ spec: { uid: 567, civ: 'Japanese', age: 4, techs: 'f' }, count: 12 }],
     );
     expect(organ.bundle.a[0]!.special?.secondaryProjectile).toMatchObject({ mode: 'scatter-self', count: 4 });
     expect(expectOk(organ.res).summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
+
+    for (const [uid, na, nb] of [
+      [1001, 1, 1],
+      [1003, 1, 1],
+      [1003, 4, 12],
+    ] as const) {
+      const og = runMatch(
+        [{ spec: { uid, civ: 'Portuguese', age: 4, techs: 'f' }, count: na }],
+        [{ spec: { uid: 567, civ: 'Japanese', age: 4, techs: 'f' }, count: nb }],
+        { recordReplay: false },
+      );
+      expect(expectOk(og.res).summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
+    }
+
+    // issue 2024：secondary-entity 独立副弹丸（钦察/胡斯派/玛雅掷矛/亚美尼亚箭船）在脱靶防自击后仍保持正副伤输出
+    for (const [aSpec, na, bSpec, nb] of [
+      [{ uid: 1231, civ: 'Cumans', age: 4, techs: 'f' as const }, 10, { uid: 569, civ: 'Franks', age: 4, techs: 'f' as const }, 4],
+      [{ uid: 1706, civ: 'Bohemians', age: 4, techs: 'f' as const }, 3, { uid: 492, civ: 'Britons', age: 4, techs: 'f' as const }, 10],
+      [{ uid: 6, civ: 'Mayans', age: 4, techs: 'f' as const }, 10, { uid: 492, civ: 'Britons', age: 4, techs: 'f' as const }, 10],
+      [{ uid: 539, civ: 'Armenians', age: 4, techs: 'f' as const }, 5, { uid: 539, civ: 'Franks', age: 4, techs: 'f' as const }, 5],
+    ] as const) {
+      const sec = runMatch([{ spec: aSpec, count: na }], [{ spec: bSpec, count: nb }], { recordReplay: false });
+      expect(expectOk(sec.res).summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
+    }
 
     // 玛雅 485 胡尔切标枪手 & 亚美尼亚箭船严格仅按 a===107 计 +1 副弹（绝不叠加 a===102 成 +2）
     const mayaSkirm = buildSim2dSpecialBundle(
@@ -387,8 +377,6 @@ describe('issue 2017 sim2d 7 类高频特色战斗机制实算（DE 188329）', 
 
 
 describe('sim2d statistics accounting regression', () => {
-  const sp = (uid: number, civ: string): SideSpec => ({ uid, civ, age: 4, techs: 'f' });
-  const item = (uid: number, civ: string, count: number) => ({ spec: sp(uid, civ), count });
   const expectShotInvariant = (rows: readonly { shotsFired: number; shotsHit: number; strayHits: number }[]) => {
     for (const row of rows) {
       expect(row.strayHits).toBeGreaterThanOrEqual(0);
@@ -398,21 +386,8 @@ describe('sim2d statistics accounting regression', () => {
   };
 
   it('keeps benchmark effective damage non-negative, hp-conserved and telemetry bounded', () => {
-    const scenarios = [
-      { id: 'eth10', a: [item(588, 'Ethiopians', 10)], b: [item(6, 'Spanish', 50)], damageA: 1750 },
-      { id: 'eth9', a: [item(588, 'Ethiopians', 9)], b: [item(6, 'Spanish', 52)], damageA: 1820 },
-      { id: 'celts10', a: [item(588, 'Celts', 10)], b: [item(6, 'Spanish', 50)], damageA: 1750 },
-      { id: 'danes10', a: [item(588, 'Danes', 10)], b: [item(6, 'Spanish', 50)], damageA: 1750 },
-      { id: 'organ-aztec', a: [item(1003, 'Portuguese', 22)], b: [item(492, 'Aztecs', 41)], damageA: 1640 },
-      { id: 'organ-goth', a: [item(1003, 'Portuguese', 22)], b: [item(567, 'Goths', 59)] },
-      { id: 'organ-briton', a: [item(1003, 'Portuguese', 22)], b: [item(492, 'Britons', 41)] },
-      { id: 'hussite-briton', a: [item(1706, 'Bohemians', 15)], b: [item(492, 'Britons', 42)], damageA: 1680 },
-      { id: 'ckn-briton', a: [item(559, 'Chinese', 40)], b: [item(492, 'Britons', 42)], damageA: 1680 },
-      { id: 'kipchak-briton', a: [item(1233, 'Cumans', 31)], b: [item(492, 'Britons', 42)], damageA: 1680 },
-      { id: 'maya-briton', a: [item(6, 'Mayans', 50)], b: [item(492, 'Britons', 42)], damageA: 1680 },
-    ] as const;
     const byIdResult = new Map<string, ReturnType<typeof expectOk>>();
-    for (const scenario of scenarios) {
+    for (const scenario of SIM2D_STATS_SCENARIOS) {
       const ok = expectOk(runMatch(scenario.a, scenario.b).res);
       byIdResult.set(scenario.id, ok);
       const summary = ok.summary;
@@ -441,33 +416,17 @@ describe('sim2d statistics accounting regression', () => {
       }
     }
 
+    // issue 2023+2024 合流后阵型与远程分火生效，风琴炮/胡斯派战车仍严格遵守 issue 2026 主副弹丸 1+5 记账
     const organ = byIdResult.get('organ-briton')!.summary.a.rows[0]!;
-    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([456, 182, 120]);
+    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([426, 170, 112]);
+    expect(organ.shotsFired % 6).toBe(0);
     const hussite = byIdResult.get('hussite-briton')!.summary.a.rows[0]!;
-    expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1650, 821]);
+    expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1440, 766]);
+    expect(hussite.shotsFired % 6).toBe(0);
   });
 
   it('covers every dynamic secondary projectile family plus pass-through and ranged splash rows', () => {
-    const cases = [
-      { id: 'ckn', a: item(73, 'Chinese', 5), b: item(569, 'Franks', 6), secondary: true },
-      { id: 'elite-ckn', a: item(559, 'Chinese', 5), b: item(569, 'Franks', 6), secondary: true },
-      { id: 'kipchak', a: item(1231, 'Cumans', 5), b: item(569, 'Franks', 6), secondary: true },
-      { id: 'elite-kipchak', a: item(1233, 'Cumans', 5), b: item(569, 'Franks', 6), secondary: true },
-      { id: 'merc-kipchak', a: item(1260, 'Cumans', 5), b: item(569, 'Franks', 6), secondary: true },
-      { id: 'organ', a: item(1001, 'Portuguese', 5), b: item(567, 'Japanese', 10), secondary: true },
-      { id: 'elite-organ', a: item(1003, 'Portuguese', 5), b: item(567, 'Japanese', 10), secondary: true },
-      { id: 'hussite', a: item(1704, 'Bohemians', 4), b: item(492, 'Britons', 10), secondary: true },
-      { id: 'elite-hussite', a: item(1706, 'Bohemians', 4), b: item(492, 'Britons', 10), secondary: true },
-      { id: 'thirisadai', a: item(1750, 'Dravidians', 3), b: item(442, 'Franks', 5), secondary: true },
-      { id: 'maya-elite-skirm', a: item(6, 'Mayans', 10), b: item(492, 'Britons', 10), secondary: true },
-      { id: 'maya-skirm', a: item(7, 'Mayans', 10), b: item(492, 'Britons', 10), secondary: true },
-      { id: 'armenian-galley', a: item(539, 'Armenians', 4), b: item(442, 'Franks', 4), secondary: true },
-      { id: 'armenian-war-galley', a: item(21, 'Armenians', 4), b: item(442, 'Franks', 4), secondary: true },
-      { id: 'armenian-galleon', a: item(442, 'Armenians', 4), b: item(21, 'Franks', 4), secondary: true },
-      { id: 'heavy-scorpion', a: item(542, 'Bulgarians', 4), b: item(492, 'Italians', 12), secondary: false },
-      { id: 'siege-onager', a: item(588, 'Bulgarians', 2), b: item(492, 'Italians', 12), secondary: false },
-    ] as const;
-    for (const testCase of cases) {
+    for (const testCase of SIM2D_SECONDARY_CASES) {
       const { bundle, res } = runMatch([testCase.a], [testCase.b], { recordReplay: false });
       const ok = expectOk(res);
       if (testCase.secondary) expect(bundle.a[0]!.special?.secondaryProjectile, testCase.id).toBeDefined();
@@ -483,25 +442,17 @@ describe('sim2d statistics accounting regression', () => {
       [{ resolved: mustResolve({ uid: 492, civ: 'Britons', age: 4, techs: 'f' }), count: 8 }],
     );
     const secondary = byId[1155]!.secondaryProjectile!;
-    const attacks: Record<string, number> = {};
-    for (const [name, amount] of secondary.atks) attacks[name] = amount;
-    const row = {
-      ...base.a[0]!,
-      special: {
-        ...base.a[0]!.special,
-        secondaryProjectile: { mode: 'secondary-entity' as const, count: 1, speed: secondary.speed, attacks },
-      },
-    };
-    const res = runSim2d({ a: [row], b: base.b, options: { seed: 188329, recordReplay: false, enabledHookIds: ['secondary-projectile'] } });
-    const ok = expectOk(res);
+    const attacks = Object.fromEntries(secondary.atks);
+    const row = { ...base.a[0]!, special: { ...base.a[0]!.special, secondaryProjectile: { mode: 'secondary-entity' as const, count: 1, speed: secondary.speed, attacks } } };
+    const ok = expectOk(runSim2d({ a: [row], b: base.b, options: { seed: 188329, recordReplay: false, enabledHookIds: ['secondary-projectile'] } }));
     expectShotInvariant(ok.summary.a.rows);
     expect(ok.summary.specialTelemetry!.a.secondaryHits).toBeGreaterThan(0);
     expect(ok.summary.specialTelemetry!.a.secondaryDamage).toBeLessThanOrEqual(ok.summary.a.total.damageDealt + 1e-6);
   });
 
   it('keeps statistical mirror symmetry for damage, shots and secondary telemetry', () => {
-    const forward = expectOk(runMatch([item(1003, 'Portuguese', 8)], [item(492, 'Britons', 12)], { recordReplay: false }).res);
-    const swapped = expectOk(runMatch([item(492, 'Britons', 12)], [item(1003, 'Portuguese', 8)], { recordReplay: false }).res);
+    const forward = expectOk(runMatch([specItem(1003, 'Portuguese', 8)], [specItem(492, 'Britons', 12)], { recordReplay: false }).res);
+    const swapped = expectOk(runMatch([specItem(492, 'Britons', 12)], [specItem(1003, 'Portuguese', 8)], { recordReplay: false }).res);
     for (const key of ['damageDealt', 'shotsFired', 'shotsHit', 'strayHits'] as const) {
       expect(forward.summary.a.rows[0]![key]).toBeCloseTo(swapped.summary.b.rows[0]![key], 6);
       expect(forward.summary.b.rows[0]![key]).toBeCloseTo(swapped.summary.a.rows[0]![key], 6);
@@ -511,61 +462,20 @@ describe('sim2d statistics accounting regression', () => {
   });
 
   it('aligns dismount damage with clamped effective enemy damage on overkill hits', () => {
-    const melee = (name: string, hp: number, attack: number, rof: number): Fighter => ({
-      name,
-      hp,
-      attack: { 近战: attack },
-      armor: { 近战: 0, 穿刺: 0 },
-      rof,
-      acc: 1,
-      ranged: false,
-      rng: 0,
-      cost: {},
-      contact: {
-        radiusX: 0.2,
-        radiusY: 0.2,
-        outlineRadiusX: 0.2,
-        outlineRadiusY: 0.2,
-        speed: 1,
-        minRange: 0,
-        firstHitDelay: 0,
-        attackDelaySeconds: 0,
-        repeatableAttack: true,
-      },
-    });
+    const melee = (name: string, hp: number, attack: number, rof: number): Fighter => makeSynth({ name, hp, attack: { 近战: attack }, rof, cost: {} });
     const hits: { damage: number; appliedDamage: number }[] = [];
-    const res = runSim2d(
-      {
-        a: [
-          {
-            uid: 1225,
-            count: 1,
-            fighter: melee('Mounted', 20, 1, 2),
-            special: {
-              dismount: { uid: 1252, fighter: melee('Dismounted', 200, 50, 2), collisionRadius: 0.2, outlineRadius: 0.2 },
-            },
-          },
-        ],
-        b: [{ uid: 567, count: 1, fighter: melee('Target', 30, 20, 100) }],
-        options: { seed: 188329, recordReplay: false, enabledHookIds: ['dismount'] },
-      },
-      {
-        hooks: [
-          {
-            id: 'dismount-overkill-probe',
-            onHit: (_ctx, attacker, _target, hit) => {
-              if (attacker.spawnKind === 'dismount') hits.push({ damage: hit.damage, appliedDamage: hit.appliedDamage });
-            },
-          },
-        ],
-      },
+    const ok = expectOk(
+      runSim2d(
+        {
+          a: [{ uid: 1225, count: 1, fighter: melee('Mounted', 20, 1, 2), special: { dismount: { uid: 1252, fighter: melee('Dismounted', 200, 50, 2), collisionRadius: 0.2, outlineRadius: 0.2 } } }],
+          b: [{ uid: 567, count: 1, fighter: melee('Target', 30, 20, 100) }],
+          options: { seed: 188329, recordReplay: false, enabledHookIds: ['dismount'] },
+        },
+        { hooks: [{ id: 'dismount-overkill-probe', onHit: (_c, a, _t, h) => a.spawnKind === 'dismount' && hits.push({ damage: h.damage, appliedDamage: h.appliedDamage }) }] },
+      ),
     );
-    const ok = expectOk(res);
-    expect(hits.length).toBeGreaterThan(0);
-    expect(hits.some((hit) => hit.damage > hit.appliedDamage)).toBe(true);
-    expect(hits.every((hit) => hit.appliedDamage >= 0)).toBe(true);
-    const telemetry = ok.summary.specialTelemetry!.a;
-    expect(telemetry.dismountDamage).toBeGreaterThan(0);
-    expect(telemetry.dismountDamage).toBeLessThanOrEqual(ok.summary.a.total.damageDealt + 1e-6);
+    expect(hits.length > 0 && hits.some((h) => h.damage > h.appliedDamage) && hits.every((h) => h.appliedDamage >= 0)).toBe(true);
+    expect(ok.summary.specialTelemetry!.a.dismountDamage).toBeGreaterThan(0);
+    expect(ok.summary.specialTelemetry!.a.dismountDamage).toBeLessThanOrEqual(ok.summary.a.total.damageDealt + 1e-6);
   });
 });
