@@ -29,7 +29,14 @@ import type { Sim2dSpecialMechId } from './sim2d/types';
 import type { SimTech } from './simulator';
 import type { Tech, Unit } from './types';
 
-export { hasPositiveDamageReflection, hasPositiveEcoAttr, isSingleShotChargeProjectileEco, keepsScopedUnmodeledTech, resolveTechChargeGrant, type TechChargeGrant };
+export {
+  hasPositiveDamageReflection,
+  hasPositiveEcoAttr,
+  isSingleShotChargeProjectileEco,
+  keepsScopedUnmodeledTech,
+  resolveTechChargeGrant,
+  type TechChargeGrant,
+};
 
 export type UnmodeledKind =
   | 'charge'
@@ -66,6 +73,8 @@ export interface DuelUnmodeledInput {
   civ: string;
   age: number;
   selectedTechs: readonly Tech[];
+  rowIndex?: number;
+  count?: number;
 }
 
 export interface DuelUnmodeledEntry {
@@ -74,6 +83,8 @@ export interface DuelUnmodeledEntry {
   unit: Unit;
   civ: string;
   mechanisms: UnmodeledMechanism[];
+  rowIndex?: number;
+  count?: number;
 }
 
 const EPS = 1e-9;
@@ -90,6 +101,7 @@ function mapScriptedSim2dMechId(s: ScriptedDetectedMechanism): Sim2dSpecialMechI
   if (s.scriptedId === 'aztecs-jaguar-warrior-kill-scaling' || s.scriptedId === 'wei-tiger-cavalry-kill-scaling') return 'kill-scaling';
   if (s.scriptedId === 'bohemians-hussite-wagon-rear-mitigation') return 'hussite-cover';
   if (s.techId === 1007) return 'regen';
+  if (s.techId === 1070 || s.techId === 1464) return 'formation-aura';
   return undefined;
 }
 const techClause = (tech: Tech) => `（已选科技「${tech.zh}」；未勾选该科技时本项不会触发）`;
@@ -189,7 +201,7 @@ function detectChargeMechanism(
   const ct = unit.chargeType ?? 0;
   if (!Number.isFinite(ct) || ct <= 0) return null;
   if (ct === 4) return mech('charge', '充能投射物闪避', '当前未计入充能投射物闪避护盾；抗远程生存能力通常高于此处估算。', undefined, 'dodge-shield');
-  if (ct === 5) return mech('charge', '充能近战格挡', '当前未计入充能近战格挡护盾；抗近战生存能力通常高于此处估算。');
+  if (ct === 5) return mech('charge', '充能近战格挡', '当前未计入充能近战格挡护盾；抗近战生存能力通常高于此处估算。', undefined, 'melee-shield');
   if (ct === 2) return mech('charge', '生命值充能', '当前未计入生命值充能机制；实战生存能力可能高于此处估算。');
   if (ct === 1 || ct === 3) {
     return unit.chargeEvent === 1
@@ -235,7 +247,17 @@ export function detectUnitUnmodeled(input: {
   omitModeledRangedSplash?: boolean;
   omitModeledPassThrough?: boolean;
 }): UnmodeledMechanism[] {
-  const { unit, civ, age, selectedTechs, allies, opponents, omitModeledMeleeTrample = false, omitModeledRangedSplash = false, omitModeledPassThrough = false } = input;
+  const {
+    unit,
+    civ,
+    age,
+    selectedTechs,
+    allies,
+    opponents,
+    omitModeledMeleeTrample = false,
+    omitModeledRangedSplash = false,
+    omitModeledPassThrough = false,
+  } = input;
   const out: UnmodeledMechanism[] = [];
   const ranged = unit.rng > 1;
   const selectedEn = new Set(selectedTechs.map((t) => t.en));
@@ -322,9 +344,15 @@ export function detectUnitUnmodeled(input: {
   const effectiveCa = applyEffectiveCombatAbility(unit.combatAbility, unit.id, activeCivBonuses, selectedTechs, civMask, techMask);
   if ((effectiveCa & 4) !== 0)
     out.push(mech('armor-strip', '撕裂护甲', '当前未计入每次攻击对目标护甲的削减；目标护甲越打越薄，实际输出通常高于此处估算。', undefined, 'armor-strip'));
-  if ((effectiveCa & 96) !== 0) out.push(mech('aura', '光环 / 编队增益', '当前未计入附近友军之间的光环或编队增益；成群作战时实际表现通常强于此处估算。'));
+  if ((effectiveCa & 96) !== 0) {
+    const auraSim2d: Sim2dSpecialMechId = (effectiveCa & 64) !== 0 ? 'formation-aura' : 'unit-aura';
+    out.push(mech('aura', '光环 / 编队增益', '当前未计入附近友军之间的光环或编队增益；成群作战时实际表现通常强于此处估算。', undefined, auraSim2d));
+  }
   if ((effectiveCa & 128) !== 0) {
-    const [pill, detail] = (unit.onHitEffect && ON_HIT_MAP[unit.onHitEffect]) || ['命中特效', '当前未计入该单位命中时附带的特殊效果；实战表现可能偏离此处估算。'];
+    const [pill, detail] = (unit.onHitEffect && ON_HIT_MAP[unit.onHitEffect]) || [
+      '命中特效',
+      '当前未计入该单位命中时附带的特殊效果；实战表现可能偏离此处估算。',
+    ];
     out.push(mech('on-hit', pill, detail));
   }
   for (const tech of selectedTechs) {
@@ -344,24 +372,41 @@ export function detectUnitUnmodeled(input: {
   }
 
   // 10–11. 伤员增伤 & 低血变形态
-  if (unit.damagedTargetBonus === true) out.push(mech('damaged-bonus', '对伤员递增伤害', '当前未计入对已受伤目标的递增伤害；越打越痛，实际输出通常高于此处估算。'));
-  if (unit.lowHpTransform === true) out.push(mech('low-hp-transform', '受伤后变形态', '当前未计入受到一定伤害后的形态变化（移动和攻击变强、护甲变弱）；实战表现可能偏离此处估算。'));
+  if (unit.damagedTargetBonus === true)
+    out.push(mech('damaged-bonus', '对伤员递增伤害', '当前未计入对已受伤目标的递增伤害；越打越痛，实际输出通常高于此处估算。'));
+  if (unit.lowHpTransform === true)
+    out.push(mech('low-hp-transform', '受伤后变形态', '当前未计入受到一定伤害后的形态变化（移动和攻击变强、护甲变弱）；实战表现可能偏离此处估算。'));
 
   // 12. 生命回复
   const regenDetail = (src: string) => `当前未计入战斗中的生命回复${src}；持久战中实际生存能力通常高于此处估算。`;
   if (typeof unit.regenRate === 'number' && Number.isFinite(unit.regenRate) && unit.regenRate > EPS)
     out.push(mech('regen', '生命回复', regenDetail('（单位固有）'), undefined, 'regen'));
-  if ((civMask & 4) !== 0 && hasPositiveRegen(activeCivBonuses.flatMap((entry) => entry.eco), unit.id))
+  if (
+    (civMask & 4) !== 0 &&
+    hasPositiveRegen(
+      activeCivBonuses.flatMap((entry) => entry.eco),
+      unit.id,
+    )
+  )
     out.push(mech('regen', '生命回复', regenDetail('（文明加成）'), undefined, 'regen'));
   forTechBit(4, (tech, eco) => {
     if (hasPositiveRegen(eco, unit.id)) out.push(mech('regen', '生命回复', regenDetail(techClause(tech)), tech, 'regen'));
   });
 
   // 13–14. 阵亡回血 & 近战反伤
-  if (unit.deathHealAura === true) out.push(mech('death-heal', '同伴阵亡回血', '当前未计入附近格查战士被击败时的生命回复；成群作战、持续减员时实际生存能力通常高于此处估算。'));
+  if (unit.deathHealAura === true)
+    out.push(mech('death-heal', '同伴阵亡回血', '当前未计入附近格查战士被击败时的生命回复；成群作战、持续减员时实际生存能力通常高于此处估算。'));
   forTechBit(8, (tech, eco) => {
     if (hasPositiveDamageReflection(eco, unit.id))
-      out.push(mech('damage-reflection', '近战伤害反弹', `当前未计入受到近战攻击时的伤害反弹${techClause(tech)}；近战对拼时实际换血能力通常高于此处估算。`, tech));
+      out.push(
+        mech(
+          'damage-reflection',
+          '近战伤害反弹',
+          `当前未计入受到近战攻击时的伤害反弹${techClause(tech)}；近战对拼时实际换血能力通常高于此处估算。`,
+          tech,
+          'melee-reflection',
+        ),
+      );
   });
 
   // 15. 投射物追踪与弹速提升
@@ -439,7 +484,17 @@ export function collectDuelUnmodeled(
     const allies = entries.filter((e, idx) => idx !== i && e.side === entry.side && e.unit.id !== entry.unit.id).map((e) => e.unit);
     const opponents = entries.filter((e) => e.side !== entry.side).map((e) => e.unit);
     const mechanisms = detectUnitUnmodeled({ ...entry, allies, opponents, ...options });
-    if (mechanisms.length) out.push({ side: entry.side, badge: entry.badge, unit: entry.unit, civ: entry.civ, mechanisms });
+    if (mechanisms.length) {
+      out.push({
+        side: entry.side,
+        badge: entry.badge,
+        unit: entry.unit,
+        civ: entry.civ,
+        mechanisms,
+        ...(entry.rowIndex !== undefined ? { rowIndex: entry.rowIndex } : {}),
+        ...(entry.count !== undefined ? { count: entry.count } : {}),
+      });
+    }
   }
   return out;
 }

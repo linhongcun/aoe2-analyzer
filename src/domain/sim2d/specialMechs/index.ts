@@ -1,10 +1,11 @@
 /**
- * issue 2017：首批 7 类（8 钩子）高频特色战斗机制统一注册表与按拓扑序装配入口。
+ * issue 2017 / issue 2045：全量 12 项高频特色战斗机制统一注册表、按行分计遥测初始化与拓扑序装配入口。
  */
 import {
   SIM2D_SPECIAL_MECH_ORDER,
   type Sim2dHook,
   type Sim2dInput,
+  type Sim2dRowSpecialTelemetry,
   type Sim2dSideSpecialTelemetry,
   type Sim2dSpecialMechId,
   type Sim2dSpecialTelemetry,
@@ -13,16 +14,22 @@ import { createArmorStripHook } from './armorStrip';
 import { createChargeAttackHook } from './chargeAttack';
 import { createDismountHook } from './dismount';
 import { createDodgeShieldHook } from './dodgeShield';
+import { createFormationAuraHook } from './formationAura';
 import { createHussiteCoverHook } from './hussiteCover';
 import { createKillScalingHook, NON_MILITARY_UIDS } from './killScaling';
+import { createMeleeReflectionHook } from './meleeReflection';
+import { createMeleeShieldHook } from './meleeShield';
 import { createRegenHook } from './regen';
 import { createSecondaryProjectileHook } from './secondaryProjectile';
+import { createUnitAuraHook } from './unitAura';
 
 export { NON_MILITARY_UIDS };
 
 type MechFactory = (input: Sim2dInput, telemetry: Sim2dSpecialTelemetry) => Sim2dHook;
 
 const MECH_FACTORIES: Readonly<Record<Sim2dSpecialMechId, MechFactory>> = {
+  'unit-aura': createUnitAuraHook,
+  'formation-aura': createFormationAuraHook,
   'charge-attack': createChargeAttackHook,
   dismount: createDismountHook,
   regen: createRegenHook,
@@ -30,10 +37,12 @@ const MECH_FACTORIES: Readonly<Record<Sim2dSpecialMechId, MechFactory>> = {
   'kill-scaling': createKillScalingHook,
   'secondary-projectile': createSecondaryProjectileHook,
   'dodge-shield': createDodgeShieldHook,
+  'melee-shield': createMeleeShieldHook,
+  'melee-reflection': createMeleeReflectionHook,
   'hussite-cover': createHussiteCoverHook,
 };
 
-function createEmptySideTelemetry(): Sim2dSideSpecialTelemetry {
+function createEmptyRowTelemetry(): Sim2dRowSpecialTelemetry {
   return {
     chargeHits: 0,
     dismountCount: 0,
@@ -47,13 +56,53 @@ function createEmptySideTelemetry(): Sim2dSideSpecialTelemetry {
     secondaryDamage: 0,
     shieldBlocks: 0,
     hussiteMitigated: 0,
+    auraPeakCovered: 0,
+    auraHealed: 0,
+    auraLostAt: null,
+    formationPeakValue: 0,
+    formationPeakHpBonus: 0,
+    formationPeakAllies: 0,
+    meleeShieldBlocks: 0,
+    meleeShieldBlockedDamage: 0,
+    meleeReflectionHits: 0,
+    meleeReflectionDamage: 0,
   };
 }
 
-export function createSpecialMechTelemetry(): Sim2dSpecialTelemetry {
+function createEmptySideTelemetry(rowCount: number): Sim2dSideSpecialTelemetry {
   return {
-    a: createEmptySideTelemetry(),
-    b: createEmptySideTelemetry(),
+    chargeHits: 0,
+    dismountCount: 0,
+    dismountDamage: 0,
+    regenHealed: 0,
+    maxArmorStrippedBySelf: 0,
+    maxArmorStrippedReceived: 0,
+    maxKillStacks: 0,
+    totalKillStacksGained: 0,
+    secondaryHits: 0,
+    secondaryDamage: 0,
+    shieldBlocks: 0,
+    hussiteMitigated: 0,
+    auraPeakCovered: 0,
+    auraCoveredNow: 0,
+    auraSourceState: 0,
+    auraHealed: 0,
+    auraLostAt: null,
+    formationPeakValue: 0,
+    formationPeakHpBonus: 0,
+    formationPeakAllies: 0,
+    meleeShieldBlocks: 0,
+    meleeShieldBlockedDamage: 0,
+    meleeReflectionHits: 0,
+    meleeReflectionDamage: 0,
+    rows: Array.from({ length: rowCount }, createEmptyRowTelemetry),
+  };
+}
+
+export function createSpecialMechTelemetry(aRowCount = 0, bRowCount = 0): Sim2dSpecialTelemetry {
+  return {
+    a: createEmptySideTelemetry(aRowCount),
+    b: createEmptySideTelemetry(bRowCount),
   };
 }
 
@@ -68,7 +117,7 @@ export function resolveSpecialMechHooks(input: Sim2dInput): ResolvedSpecialMechs
   const rawIds = input.options?.enabledHookIds;
   if (!rawIds?.length) return { hooks: [], hasSpecial: false };
   const enabled = new Set<string>(rawIds);
-  const telemetry = createSpecialMechTelemetry();
+  const telemetry = createSpecialMechTelemetry(input.a.length, input.b.length);
   const hooks: Sim2dHook[] = [];
   for (const id of SIM2D_SPECIAL_MECH_ORDER) {
     if (enabled.has(id)) {

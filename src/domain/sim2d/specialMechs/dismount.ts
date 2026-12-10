@@ -2,14 +2,7 @@
  * issue 2017：机制 ② 阵亡下马二阶段（保加利亚骑兵 1225/1227/1254/1255 → 下马步兵 1252/1253）。
  * 显式传 slotInRow = 1000 + victim.slotInRow 与 spawnKind = 'dismount'，保持 A/B 严格镜像对称与战损不双算。
  */
-import {
-  SIM2D_EFFECT_KIND,
-  type Sim2dHook,
-  type Sim2dInput,
-  type Sim2dRowSpecialConfig,
-  type Sim2dRuntimeUnit,
-  type Sim2dSpecialTelemetry,
-} from '../types';
+import { SIM2D_EFFECT_KIND, type Sim2dHook, type Sim2dInput, type Sim2dRowSpecialConfig, type Sim2dRuntimeUnit, type Sim2dSpecialTelemetry } from '../types';
 
 function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
   const rows = u.side === 'a' ? input.a : input.b;
@@ -35,6 +28,7 @@ export function createDismountHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
         y: victim.y,
         facing: victim.facing,
         pic: cfg.pic ?? victim.pic,
+        ...(cfg.datClass !== undefined ? { datClass: cfg.datClass } : {}),
         collisionRadius: cfg.collisionRadius ?? 0.2,
         outlineRadius: cfg.outlineRadius ?? 0.2,
         nextAttackDelay: 0.1,
@@ -47,6 +41,8 @@ export function createDismountHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
         duration: 0.4,
       });
       telemetry[victim.side].dismountCount += 1;
+      const vRow = telemetry[victim.side].rows[victim.rowIndex];
+      if (vRow) vRow.dismountCount += 1;
       if (!firstDismount[victim.side]) {
         firstDismount[victim.side] = true;
         ctx.recordEvent?.({
@@ -63,6 +59,8 @@ export function createDismountHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
     onHit(_ctx, attacker, target, hit) {
       if (attacker.spawnKind === 'dismount' && target.side !== attacker.side) {
         telemetry[attacker.side].dismountDamage += hit.appliedDamage;
+        const aRow = telemetry[attacker.side].rows[attacker.rowIndex];
+        if (aRow) aRow.dismountDamage += hit.appliedDamage;
       }
     },
   };

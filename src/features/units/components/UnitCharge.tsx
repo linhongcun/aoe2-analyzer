@@ -17,7 +17,12 @@ const kinds: Record<number, ChargeKind> = {
   2: { label: '生命值充能', icon: 'heart', tone: 'defense', description: '固定源归类为生命值充能；具体换算与触发条件未核实。' },
   3: { label: '范围蓄力攻击', icon: 'swords', tone: 'attack', description: '充能用于范围蓄力攻击，与上方目录基础攻击力分列；容量不直接等同于实际伤害。' },
   4: { label: '投射物闪避', icon: 'shield', tone: 'defense', description: '充能用于投射物闪避，并非额外攻击；容量不直接等同于实际可躲次数。' },
-  5: { label: '近战格挡', icon: 'shield', tone: 'defense', description: '充能用于格挡近战攻击，并非额外攻击；实际减免与触发条件未核实。' },
+  5: {
+    label: '近战格挡',
+    icon: 'shield',
+    tone: 'defense',
+    description: '充能满层时格挡 1 次非投射物近战攻击并完全抵消伤害，破盾后按恢复速率重新充能；不拦截弓箭或近战投射物，且格挡敌方蓄力重击时不消耗敌方蓄力槽。',
+  },
   6: { label: '蓄力远程攻击（类型 1）', icon: 'bow-arrow', tone: 'attack', description: '固定源归类为蓄力远程攻击（类型 1）；本期不推导目标类别或弹丸伤害。' },
   7: { label: '蓄力远程攻击（类型 2）', icon: 'bow-arrow', tone: 'attack', description: '固定源归类为蓄力远程攻击（类型 2）；具体触发条件与发射效果未核实。' },
 };
@@ -113,6 +118,8 @@ export function UnitCharge({ unit, base }: { unit: Charge; base?: Charge }) {
     rare && unit.chargeType === 6
       ? '固定源归类为蓄力远程攻击（类型 1），但含非常规参数（负触发事件或极小换算值），不可解读为 0 秒冷却或无限触发；本期不推导目标类别或弹丸伤害。'
       : kind.description;
+  const ct = unit.chargeType;
+  const modeledInSim2d = ct === 4 || ct === 5 || ((ct === 1 || ct === 3) && unit.chargeEvent === 1);
   return (
     <section className="ud-charge ds-subcard" aria-label="目录蓄力与充能参数" data-t="unit-charge">
       <header>
@@ -148,7 +155,11 @@ export function UnitCharge({ unit, base }: { unit: Charge; base?: Charge }) {
         />
       </dl>
       <footer className="ud-charge-source">
-        <p>目录基础攻击力与攻击间隔不含蓄力；当前单位 PK 未计入蓄力／充能。</p>
+        <p>
+          {modeledInSim2d
+            ? '目录基础攻击力与攻击间隔不含蓄力；单位 PK 2D 逐单位仿真已计入该充能机制（超限回落快速解析时暂未计入）。'
+            : '目录基础攻击力与攻击间隔不含蓄力；当前单位 PK 暂未计入该蓄力／充能机制。'}
+        </p>
         来源：aoe2techtree 固定源 · <span className="num nw">{versionLabel(DATA_SOURCES)}</span> ·{' '}
         <a href={`https://github.com/${source.repo}/blob/${source.commit}/scripts/generateDataFiles.py#L416-L424`}>固定版本字段说明</a> ·{' '}
         <Link to="/about-data">数据说明</Link>

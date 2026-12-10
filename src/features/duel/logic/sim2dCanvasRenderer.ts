@@ -3,14 +3,8 @@
  */
 import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE } from '../../../domain/sim2d/types';
 import { drawEnvTerrainLayer, drawEnvTopBadges } from './sim2dCanvasEnv';
-import {
-  drawCanvasHud,
-  drawEffectsAndProjectiles,
-  drawFacingMarker,
-  drawUnitShape,
-  type Sim2dCamera,
-} from './sim2dCanvasLayers';
-import { drawHussiteCoverSectors, drawUnitSpecialMarkers } from './sim2dCanvasSpecial';
+import { drawCanvasHud, drawEffectsAndProjectiles, drawFacingMarker, drawUnitShape, type Sim2dCamera } from './sim2dCanvasLayers';
+import { drawHussiteCoverSectors, drawUnitAuraRings, drawUnitSpecialMarkers } from './sim2dCanvasSpecial';
 import { getSim2dUnitIcon } from './sim2dIconCache';
 import type { Sim2dPalette } from './sim2dPalette';
 import type { Sim2dReplayViewModel } from './sim2dViewModel';
@@ -147,7 +141,8 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     ctx.restore();
   }
 
-  // 1.5 胡斯派战车后排 50% 掩护扇区（绘于单位底层，绝不遮挡图标）
+  // 1.5 外放光环范围圈与胡斯派战车后排 50% 掩护扇区（绘于单位底层，绝不遮挡图标）
+  drawUnitAuraRings(ctx, replay, frameBase, cam, palette);
   drawHussiteCoverSectors(ctx, replay, frameBase, cam, palette);
 
   // 2. 阵亡淡出层（0..2s 淡出，常规残留 0.12 / 高密度 0.08 幽灵环与叉号；严格跳过 Unborn）
@@ -287,6 +282,7 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
         replay.unitSpecialFrames[spOff + 1] ?? 0,
         replay.unitSpecialFrames[spOff + 2] ?? 0,
         replay.unitSpecialFrames[spOff + 3] ?? 0,
+        facing,
         palette,
       );
     }

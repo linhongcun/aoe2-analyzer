@@ -38,7 +38,7 @@ function rawFrameBytes(fr: RawFrame): number {
 
 function estimateFinalReplayBytes(kept: readonly RawFrame[], unitCount: number, totalRows: number, recordSpecial: boolean): number {
   const fCount = kept.length;
-  const fixedPerFrame = 8 + 20 * unitCount + (recordSpecial ? 4 * unitCount + 64 : 0) + 10 * totalRows;
+  const fixedPerFrame = 8 + 20 * unitCount + (recordSpecial ? 4 * unitCount + 2 * SIM2D_SIDE_SPECIAL_STRIDE * 4 : 0) + 10 * totalRows;
   let projEffFloats = 0;
   for (let i = 0; i < fCount; i++) {
     const fr = kept[i]!;
@@ -51,15 +51,23 @@ function sampleEndpoints(source: readonly RawFrame[], maxFrames: number): RawFra
   const n = source.length;
   if (n <= maxFrames) return source.slice();
   if (maxFrames <= 2) return n >= 2 ? [source[0]!, source[n - 1]!] : source.slice();
-  const out: RawFrame[] = [source[0]!];
-  const innerSlots = maxFrames - 2;
-  const step = (n - 2) / innerSlots;
-  for (let i = 0; i < innerSlots; i++) {
-    const idx = 1 + Math.min(n - 3, Math.floor(i * step));
-    out.push(source[idx]!);
+  const pinned = new Set<number>([0, n - 1]);
+  for (let i = 1; i < n - 1; i++) {
+    if (source[i]!.forced && pinned.size < maxFrames) pinned.add(i);
   }
-  out.push(source[n - 1]!);
-  return out;
+  const candidates: number[] = [];
+  for (let i = 1; i < n - 1; i++) {
+    if (!pinned.has(i)) candidates.push(i);
+  }
+  const remainSlots = Math.max(0, maxFrames - pinned.size);
+  if (remainSlots > 0 && candidates.length > 0) {
+    const step = candidates.length / remainSlots;
+    for (let i = 0; i < remainSlots; i++) {
+      const idx = candidates[Math.min(candidates.length - 1, Math.floor(i * step))]!;
+      pinned.add(idx);
+    }
+  }
+  return [...pinned].sort((a, b) => a - b).map((idx) => source[idx]!);
 }
 
 interface ActiveEffect {
@@ -74,6 +82,7 @@ interface ActiveEffect {
 
 interface RawFrame {
   t: number;
+  forced?: boolean;
   unitData: Float32Array;
   unitSpecialData?: Uint8Array;
   sideSpecialData?: Float32Array;
@@ -183,6 +192,12 @@ export class Sim2dRecorder {
     let dismountAliveB = 0;
     let hussiteAliveA = 0;
     let hussiteAliveB = 0;
+    let formMonaspaA = 0;
+    let formMonaspaB = 0;
+    let formSerpentPctA = 0;
+    let formSerpentPctB = 0;
+    let formShieldWallA = 0;
+    let formShieldWallB = 0;
 
     for (let i = 0; i < unitCount; i++) {
       const u = units[i]!;
@@ -205,11 +220,14 @@ export class Sim2dRecorder {
         if (u.alive) {
           const sp = u.special;
           unitSpecialData[sBase] = sp.maxCharge > 0 ? Math.max(0, Math.min(100, Math.round((sp.charge / sp.maxCharge) * 100))) : 0;
-          unitSpecialData[sBase + 1] = Math.max(0, Math.min(255, sp.shieldCharges));
+          const shieldVal = sp.meleeShieldMax > 0 ? sp.meleeShieldCharges : sp.shieldCharges;
+          unitSpecialData[sBase + 1] = Math.max(0, Math.min(255, shieldVal));
           unitSpecialData[sBase + 2] = Math.max(0, Math.min(255, Math.max(sp.armorStripMelee, sp.armorStripPierce)));
           const regenBit = sp.custom?.regenActive ? 0x10 : 0;
           const hussiteBit = sp.custom?.hussiteActive ? 0x20 : 0;
-          unitSpecialData[sBase + 3] = (sp.killStacks & 0x0f) | regenBit | hussiteBit;
+          const auraSourceBit = sp.custom?.auraSourceActive ? 0x40 : 0;
+          const formationBuffBit = sp.custom?.formationBuffActive ? 0x80 : 0;
+          unitSpecialData[sBase + 3] = (sp.killStacks & 0x0f) | regenBit | hussiteBit | auraSourceBit | formationBuffBit;
           if (u.spawnKind === 'dismount') {
             if (u.side === 'a') dismountAliveA++;
             else dismountAliveB++;
@@ -218,12 +236,29 @@ export class Sim2dRecorder {
             if (u.side === 'a') hussiteAliveA++;
             else hussiteAliveB++;
           }
+          if (u.side === 'a') {
+            if (sp.formationAttackBonus > formMonaspaA) formMonaspaA = sp.formationAttackBonus;
+            if (sp.formationHpPct > formSerpentPctA) formSerpentPctA = sp.formationHpPct;
+            if (sp.formationArmorBonus > formShieldWallA) formShieldWallA = sp.formationArmorBonus;
+          } else {
+            if (sp.formationAttackBonus > formMonaspaB) formMonaspaB = sp.formationAttackBonus;
+            if (sp.formationHpPct > formSerpentPctB) formSerpentPctB = sp.formationHpPct;
+            if (sp.formationArmorBonus > formShieldWallB) formShieldWallB = sp.formationArmorBonus;
+          }
         }
       }
     }
 
     if (sideSpecialData && telemetry) {
-      const writeSide = (offset: number, sideTel: Sim2dSpecialTelemetry['a'], dismountAlive: number, hussiteAlive: number) => {
+      const writeSide = (
+        offset: number,
+        sideTel: Sim2dSpecialTelemetry['a'],
+        dismountAlive: number,
+        hussiteAlive: number,
+        formMonaspa: number,
+        formSerpentPct: number,
+        formShieldWall: number,
+      ) => {
         sideSpecialData[offset] = dismountAlive;
         sideSpecialData[offset + 1] = sideTel.maxArmorStrippedReceived;
         sideSpecialData[offset + 2] = sideTel.shieldBlocks;
@@ -232,9 +267,17 @@ export class Sim2dRecorder {
         sideSpecialData[offset + 5] = sideTel.regenHealed;
         sideSpecialData[offset + 6] = sideTel.maxKillStacks;
         sideSpecialData[offset + 7] = sideTel.secondaryDamage;
+        sideSpecialData[offset + 8] = sideTel.auraCoveredNow;
+        sideSpecialData[offset + 9] = sideTel.auraSourceState;
+        sideSpecialData[offset + 10] = formMonaspa;
+        sideSpecialData[offset + 11] = formSerpentPct;
+        sideSpecialData[offset + 12] = formShieldWall;
+        sideSpecialData[offset + 13] = sideTel.meleeShieldBlocks;
+        sideSpecialData[offset + 14] = sideTel.meleeReflectionDamage;
+        sideSpecialData[offset + 15] = 0;
       };
-      writeSide(0, telemetry.a, dismountAliveA, hussiteAliveA);
-      writeSide(SIM2D_SIDE_SPECIAL_STRIDE, telemetry.b, dismountAliveB, hussiteAliveB);
+      writeSide(0, telemetry.a, dismountAliveA, hussiteAliveA, formMonaspaA, formSerpentPctA, formShieldWallA);
+      writeSide(SIM2D_SIDE_SPECIAL_STRIDE, telemetry.b, dismountAliveB, hussiteAliveB, formMonaspaB, formSerpentPctB, formShieldWallB);
     }
 
     const projCount = Math.min(projectiles.length, SIM2D_PHYSICS.MAX_FRAME_PROJECTILES);
@@ -266,6 +309,7 @@ export class Sim2dRecorder {
 
     const frame: RawFrame = {
       t: time,
+      ...(force ? { forced: true } : {}),
       unitData,
       ...(unitSpecialData ? { unitSpecialData } : {}),
       ...(sideSpecialData ? { sideSpecialData } : {}),
@@ -277,8 +321,9 @@ export class Sim2dRecorder {
     // 末帧若与前一采样时刻重合则原地覆写以保证单调与末帧严格对齐
     const frameBytes = rawFrameBytes(frame);
     if (force && this.frames.length > 0 && Math.abs(this.frames[this.frames.length - 1]!.t - time) <= 1e-9) {
-      this.rawBytes -= rawFrameBytes(this.frames[this.frames.length - 1]!);
-      this.frames[this.frames.length - 1] = frame;
+      const prev = this.frames[this.frames.length - 1]!;
+      this.rawBytes -= rawFrameBytes(prev);
+      this.frames[this.frames.length - 1] = prev.forced ? { ...frame, forced: true } : frame;
       this.rawBytes += frameBytes;
     } else {
       this.frames.push(frame);
@@ -289,15 +334,17 @@ export class Sim2dRecorder {
     }
   }
 
-  /** issue 2044 Layer 1：录制期 RawFrame[] 超 6 MiB 时确定性 2x 压实（始终保留首帧与最新帧） */
+  /** issue 2044 Layer 1：录制期 RawFrame[] 超 6 MiB 时确定性 2x 压实（始终保留首帧、末帧与关键强制帧） */
   private compactRawFrames(time: number): void {
     const n = this.frames.length;
     const compacted: RawFrame[] = [this.frames[0]!];
     let bytes = rawFrameBytes(this.frames[0]!);
-    for (let i = 2; i < n - 1; i += 2) {
+    for (let i = 1; i < n - 1; i++) {
       const fr = this.frames[i]!;
-      compacted.push(fr);
-      bytes += rawFrameBytes(fr);
+      if (i % 2 === 0 || fr.forced) {
+        compacted.push(fr);
+        bytes += rawFrameBytes(fr);
+      }
     }
     const last = this.frames[n - 1]!;
     compacted.push(last);
@@ -309,7 +356,7 @@ export class Sim2dRecorder {
     this.nextSampleAt = time + this.sampleInterval * this.sampleStride;
   }
 
-  /** issue 2044 Layer 2：先限帧数 <= 1200，再按精确 10-buffer 字节上限 <= 5 MiB 端点保留均匀抽稀 */
+  /** issue 2044 Layer 2 + issue 2045：先限帧数 <= 1200（保留首尾与强制关键事件帧），再按精确 10-buffer 字节上限 <= 5 MiB 均匀抽稀 */
   private decimateFrames(unitCount: number, totalRows: number): RawFrame[] {
     let kept = this.frames.length <= SIM2D_MAX_SNAPSHOT_FRAMES ? this.frames : sampleEndpoints(this.frames, SIM2D_MAX_SNAPSHOT_FRAMES);
     let est = estimateFinalReplayBytes(kept, unitCount, totalRows, this.recordSpecial);
@@ -383,8 +430,7 @@ export class Sim2dRecorder {
     projFrameOffsets[frameCount] = projCursor / SIM2D_PROJ_STRIDE;
     effectFrameOffsets[frameCount] = effCursor / SIM2D_EFFECT_STRIDE;
 
-    const chokeBound =
-      this.chokeHalfWidth !== undefined ? this.chokeHalfWidth + SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_BOUNDS_PAD_Y : undefined;
+    const chokeBound = this.chokeHalfWidth !== undefined ? this.chokeHalfWidth + SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_BOUNDS_PAD_Y : undefined;
     const minY = chokeBound !== undefined ? Math.min(this.minY, -chokeBound) : this.minY;
     const maxY = chokeBound !== undefined ? Math.max(this.maxY, chokeBound) : this.maxY;
 

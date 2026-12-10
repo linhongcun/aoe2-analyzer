@@ -3,7 +3,6 @@
  */
 import { costSum } from '../../../domain/duel';
 import {
-  SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_SPECIAL_MECH_ORDER,
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_STATE,
@@ -17,15 +16,28 @@ import { weightedCost } from '../../../domain/weightedCost';
 import type { IconName } from '../../../shared/ui/Icon';
 import type { DuelBattleEnvView } from './duelEnvView';
 import { deriveSim2dOpeningSummary, type Sim2dOpeningSummary } from './sim2dAdapter';
-import { alignEventFrame, buildReplayMarkersAndBanners, buildRetreatCapLines, scanBlindZoneFrames } from './sim2dViewModelHelpers';
+import { alignEventFrame, buildReplayMarkersAndBanners, buildRetreatCapLines, buildSideSpecialPills, scanBlindZoneFrames } from './sim2dViewModelHelpers';
 
 export { alignEventFrame };
 export type Sim2dReplayKind = 'one' | 'group' | 'mixed';
 
 export type Sim2dMarkerKind =
-  | 'start' | 'opening-start' | 'first-fire' | 'melee-contact' | 'first-kill'
-  | 'first-dismount' | 'first-shield-break' | 'first-charge-hit'
-  | 'min-range-enter' | 'row-cleared' | 'kite-start' | 'retreat-cap' | 'disengaged' | 'end';
+  | 'start'
+  | 'opening-start'
+  | 'first-fire'
+  | 'melee-contact'
+  | 'first-kill'
+  | 'first-dismount'
+  | 'first-shield-break'
+  | 'first-melee-shield-break'
+  | 'first-charge-hit'
+  | 'aura-source-lost'
+  | 'min-range-enter'
+  | 'row-cleared'
+  | 'kite-start'
+  | 'retreat-cap'
+  | 'disengaged'
+  | 'end';
 
 export interface Sim2dReplayMarker {
   readonly id: string;
@@ -77,7 +89,7 @@ export interface Sim2dClearedBanner {
 export interface Sim2dSideSpecialPill {
   readonly key: string;
   readonly label: string;
-  readonly tone: 'good' | 'warn' | 'link' | 'neutral';
+  readonly tone: 'good' | 'warn' | 'bad' | 'link' | 'neutral';
 }
 
 export interface Sim2dSideFrameMetrics {
@@ -161,10 +173,34 @@ export interface Sim2dReplayViewModel {
   readonly activeLegendMechs: readonly Sim2dSpecialMechId[];
   readonly hasHussiteCoverA: boolean;
   readonly hasHussiteCoverB: boolean;
+  readonly auraLabelA: string | null;
+  readonly auraLabelB: string | null;
+  readonly formationKindA: 'monaspa' | 'coiled-serpent' | 'shield-wall' | null;
+  readonly formationKindB: 'monaspa' | 'coiled-serpent' | 'shield-wall' | null;
   readonly envView?: DuelBattleEnvView;
 }
 
 const EPS = 1e-6;
+
+function auraShortLabelOf(rows: readonly Sim2dRowInput[]): string | null {
+  for (const r of rows) {
+    const kind = r.special?.unitAura?.kind;
+    if (!kind) continue;
+    if (kind === 'centurion' || kind === 'elite-centurion') return '百夫长光环';
+    if (kind === 'caocao') return '曹操攻速光环';
+    if (kind === 'liubei') return '刘备回血光环';
+    if (kind === 'sunjian') return '孙坚移速光环';
+  }
+  return null;
+}
+
+function formationKindOf(rows: readonly Sim2dRowInput[]): 'monaspa' | 'coiled-serpent' | 'shield-wall' | null {
+  for (const r of rows) {
+    const kind = r.special?.formationAura?.kind;
+    if (kind) return kind;
+  }
+  return null;
+}
 
 /** 二分查找最接近时刻 t 的帧索引。 */
 export function findSim2dFrameIndex(times: Float64Array, t: number): number {
@@ -201,14 +237,37 @@ export function buildSim2dReplayViewModel(params: {
       if (!clearedByKey.has(key)) clearedByKey.set(key, replay.times[f] ?? ev.t);
     }
   }
-  const mapRows = (side: Sim2dSide, src: readonly Sim2dRowInput[]): Sim2dRowMeta[] =>
+  const totalRowsAll = replay.aRowCount + replay.bRowCount;
+  const peakRowHp = new Float64Array(totalRowsAll);
+  let peakSideHpA = 0;
+  let peakSideHpB = 0;
+  for (let f = 0; f < replay.frameCount; f++) {
+    const base = f * totalRowsAll;
+    let sumA = 0;
+    let sumB = 0;
+    for (let i = 0; i < replay.aRowCount; i++) {
+      const h = replay.rowHp[base + i] ?? 0;
+      if (h > peakRowHp[i]!) peakRowHp[i] = h;
+      sumA += h;
+    }
+    for (let i = 0; i < replay.bRowCount; i++) {
+      const flat = replay.aRowCount + i;
+      const h = replay.rowHp[base + flat] ?? 0;
+      if (h > peakRowHp[flat]!) peakRowHp[flat] = h;
+      sumB += h;
+    }
+    if (sumA > peakSideHpA) peakSideHpA = sumA;
+    if (sumB > peakSideHpB) peakSideHpB = sumB;
+  }
+
+  const mapRows = (side: Sim2dSide, src: readonly Sim2dRowInput[], flatOffset: number): Sim2dRowMeta[] =>
     src.map((r, i) => ({
       side,
       rowIndex: i,
       uid: r.uid,
       name: r.fighter.name,
       initial: r.count,
-      maxHpTotal: summary[side].rows[i]?.maxHpTotal ?? r.count * r.fighter.hp,
+      maxHpTotal: Math.max(summary[side].rows[i]?.maxHpTotal ?? r.count * r.fighter.hp, peakRowHp[flatOffset + i] ?? 0),
       unitCostTotal: costSum(r.fighter.cost),
       unitWeightedCost: weightedCost(r.fighter.cost),
       ranged: r.fighter.ranged,
@@ -217,17 +276,20 @@ export function buildSim2dReplayViewModel(params: {
       clearedAt: clearedByKey.get(`${side}:${i}`) ?? null,
       hasDismount: Boolean(r.special?.dismount || summary[side].rows[i]?.hasDismount),
     }));
-  const aRowMetas = mapRows('a', aRows);
-  const bRowMetas = mapRows('b', bRows);
+  const aRowMetas = mapRows('a', aRows, 0);
+  const bRowMetas = mapRows('b', bRows, replay.aRowCount);
   const aInitial = aRowMetas.reduce((s, r) => s + r.initial, 0);
   const bInitial = bRowMetas.reduce((s, r) => s + r.initial, 0);
   const allRowsIn = [...aRows, ...bRows];
   const hasRangedOrAoe = allRowsIn.some((r) => r.fighter.ranged || Boolean(r.fighter.trample || r.fighter.rangedSplash || r.fighter.passThrough));
   const allMelee = allRowsIn.every((r) => !r.fighter.ranged);
+  const spTel = summary.specialTelemetry;
   const mechSet = new Set<Sim2dSpecialMechId>();
   for (const r of allRowsIn) {
     const sp = r.special;
     if (!sp) continue;
+    if (sp.unitAura && ((spTel?.a.auraPeakCovered ?? 0) > 0 || (spTel?.b.auraPeakCovered ?? 0) > 0)) mechSet.add('unit-aura');
+    if (sp.formationAura && ((spTel?.a.formationPeakValue ?? 0) > 0 || (spTel?.b.formationPeakValue ?? 0) > 0)) mechSet.add('formation-aura');
     if (sp.charge) mechSet.add('charge-attack');
     if (sp.dismount) mechSet.add('dismount');
     if (sp.regen) mechSet.add('regen');
@@ -235,11 +297,17 @@ export function buildSim2dReplayViewModel(params: {
     if (sp.killScaling) mechSet.add('kill-scaling');
     if (sp.secondaryProjectile) mechSet.add('secondary-projectile');
     if (sp.dodgeShield) mechSet.add('dodge-shield');
+    if (sp.meleeShield) mechSet.add('melee-shield');
+    if (sp.meleeReflection && ((spTel?.a.meleeReflectionHits ?? 0) > 0 || (spTel?.b.meleeReflectionHits ?? 0) > 0)) mechSet.add('melee-reflection');
     if (sp.hussiteCover) mechSet.add('hussite-cover');
   }
   const activeLegendMechs = SIM2D_SPECIAL_MECH_ORDER.filter((id) => mechSet.has(id));
   const hasHussiteCoverA = aRows.some((r) => Boolean(r.special?.hussiteCover));
   const hasHussiteCoverB = bRows.some((r) => Boolean(r.special?.hussiteCover));
+  const auraLabelA = auraShortLabelOf(aRows);
+  const auraLabelB = auraShortLabelOf(bRows);
+  const formationKindA = formationKindOf(aRows);
+  const formationKindB = formationKindOf(bRows);
 
   const blind = scanBlindZoneFrames(replay, aRows, bRows);
   const opening = deriveSim2dOpeningSummary(summary, aRows, bRows, { a: blind.blindEnterAtA, b: blind.blindEnterAtB });
@@ -256,18 +324,52 @@ export function buildSim2dReplayViewModel(params: {
 
   const retreatCapLines = buildRetreatCapLines(summary, replay);
   const { markers, clearedBannersAll, nonLastRowClearedTimes } = buildReplayMarkersAndBanners({
-    kind, summary, replay, aRowMetas, bRowMetas, aInitial, bInitial, allMelee, opening, firstBlindFrame: blind.firstBlindFrame,
+    kind,
+    summary,
+    replay,
+    aRowMetas,
+    bRowMetas,
+    aInitial,
+    bInitial,
+    allMelee,
+    opening,
+    firstBlindFrame: blind.firstBlindFrame,
   });
 
   return {
-    kind, summary, replay, aCivZh, bCivZh,
-    aRows: aRowMetas, bRows: bRowMetas, aInitial, bInitial,
-    aMaxHp: summary.a.total.maxHpTotal, bMaxHp: summary.b.total.maxHpTotal,
-    hasRangedOrAoe, allMelee, opening, openingEndAt, openingMinRof, openingEffDelay,
-    markers, deathTimes: blind.deathTimes, unitMinRanges: blind.unitMinRanges,
-    blindUnitMask: blind.blindUnitMask, frameBlindSide: blind.frameBlindSide, frameBlindMinRange: blind.frameBlindMinRange,
-    retreatCapLines, nonLastRowClearedTimes, clearedBannersAll,
-    activeLegendMechs, hasHussiteCoverA, hasHussiteCoverB,
+    kind,
+    summary,
+    replay,
+    aCivZh,
+    bCivZh,
+    aRows: aRowMetas,
+    bRows: bRowMetas,
+    aInitial,
+    bInitial,
+    aMaxHp: Math.max(summary.a.total.maxHpTotal, peakSideHpA),
+    bMaxHp: Math.max(summary.b.total.maxHpTotal, peakSideHpB),
+    hasRangedOrAoe,
+    allMelee,
+    opening,
+    openingEndAt,
+    openingMinRof,
+    openingEffDelay,
+    markers,
+    deathTimes: blind.deathTimes,
+    unitMinRanges: blind.unitMinRanges,
+    blindUnitMask: blind.blindUnitMask,
+    frameBlindSide: blind.frameBlindSide,
+    frameBlindMinRange: blind.frameBlindMinRange,
+    retreatCapLines,
+    nonLastRowClearedTimes,
+    clearedBannersAll,
+    activeLegendMechs,
+    hasHussiteCoverA,
+    hasHussiteCoverB,
+    auraLabelA,
+    auraLabelB,
+    formationKindA,
+    formationKindB,
     ...(envView ? { envView } : {}),
   };
 }
@@ -285,7 +387,10 @@ export function deriveSim2dPhase(vm: Sim2dReplayViewModel, frameIndex: number): 
   if (f === last && summary.status === 'timeout') return { label: '模拟已停止', tone: 'link', icon: 'info' };
   if (f === last) return { label: '战斗结束', tone: 'good', icon: 'check' };
 
-  let anyKiting = false, anyMoving = false, anyMeleeCombat = false, anyRangedCombat = false;
+  let anyKiting = false,
+    anyMoving = false,
+    anyMeleeCombat = false,
+    anyRangedCombat = false;
   const base = f * replay.unitCount;
   for (let i = 0; i < replay.unitCount; i++) {
     const state = replay.unitFrames[(base + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
@@ -330,8 +435,10 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
   const rowDisAlive = new Uint16Array(totalRows);
   const rowDisTotal = new Uint16Array(totalRows);
   const rowAliveMaxHp = new Float64Array(totalRows);
-  let aBlind = false, bBlind = false;
-  let aBlindMr: number | null = null, bBlindMr: number | null = null;
+  let aBlind = false,
+    bBlind = false;
+  let aBlindMr: number | null = null,
+    bBlindMr: number | null = null;
 
   for (let i = 0; i < replay.unitCount; i++) {
     const u = replay.units[i]!;
@@ -347,43 +454,28 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
     else if (state === SIM2D_UNIT_STATE.Moving || state === SIM2D_UNIT_STATE.Kiting) rowMoving[flatRow]!++;
     if (vm.blindUnitMask[unitBase + i] === 1) {
       const mr = vm.unitMinRanges[i]!;
-      if (u.side === 'a') { aBlind = true; if (aBlindMr === null || mr < aBlindMr) aBlindMr = mr; }
-      else { bBlind = true; if (bBlindMr === null || mr < bBlindMr) bBlindMr = mr; }
+      if (u.side === 'a') {
+        aBlind = true;
+        if (aBlindMr === null || mr < aBlindMr) aBlindMr = mr;
+      } else {
+        bBlind = true;
+        if (bBlindMr === null || mr < bBlindMr) bBlindMr = mr;
+      }
     }
   }
 
-  const buildSidePills = (side: Sim2dSide): Sim2dSideSpecialPill[] => {
-    const sf = replay.sideSpecialFrames;
-    if (!sf) return [];
-    const sOff = (f * 2 + (side === 'a' ? 0 : 1)) * SIM2D_SIDE_SPECIAL_STRIDE;
-    const dismountAlive = Math.round(sf[sOff] ?? 0);
-    const maxStripRecv = Math.round(sf[sOff + 1] ?? 0);
-    const shieldBlocks = Math.round(sf[sOff + 2] ?? 0);
-    const hussiteAlive = Math.round(sf[sOff + 3] ?? 0);
-    const chargeHits = Math.round(sf[sOff + 4] ?? 0);
-    const regenHealed = Math.round(sf[sOff + 5] ?? 0);
-    const maxKillStacks = Math.round(sf[sOff + 6] ?? 0);
-    const pills: Sim2dSideSpecialPill[] = [];
-    if (dismountAlive > 0) pills.push({ key: 'dismount', label: `含下马续战 ${dismountAlive}`, tone: 'good' });
-    if (maxStripRecv > 0) pills.push({ key: 'armor-strip', label: `已遭剥甲（最高 -${maxStripRecv}）`, tone: 'warn' });
-    if (shieldBlocks > 0) pills.push({ key: 'dodge-shield', label: `护盾拦截 ${shieldBlocks} 箭`, tone: 'link' });
-    const hasCover = side === 'a' ? vm.hasHussiteCoverA : vm.hasHussiteCoverB;
-    if (hasCover) {
-      pills.push(
-        hussiteAlive > 0
-          ? { key: 'hussite-cover', label: '后排减伤 50% · 生效中', tone: 'link' }
-          : { key: 'hussite-cover', label: '战车阵亡 · 掩护失效', tone: 'neutral' },
-      );
-    }
-    if (chargeHits > 0) pills.push({ key: 'charge-attack', label: `蓄力重击已触发 ${chargeHits} 次`, tone: 'warn' });
-    if (regenHealed >= 1) pills.push({ key: 'regen', label: `累计回血 +${regenHealed}`, tone: 'good' });
-    if (maxKillStacks > 0) pills.push({ key: 'kill-scaling', label: `击杀成长最高 +${maxKillStacks} 攻`, tone: 'link' });
-    return pills;
-  };
-
   const buildSide = (side: Sim2dSide, metas: readonly Sim2dRowMeta[], offset: number): Sim2dSideFrameMetrics => {
-    let alive = 0, hp = 0, aliveMaxHp = 0, dismountedAlive = 0, dismountedTotal = 0;
-    let lostTotal = 0, lostWeighted = 0, mountedLostTotal = 0, mountedLostWeighted = 0, engaged = 0, moving = 0;
+    let alive = 0,
+      hp = 0,
+      aliveMaxHp = 0,
+      dismountedAlive = 0,
+      dismountedTotal = 0;
+    let lostTotal = 0,
+      lostWeighted = 0,
+      mountedLostTotal = 0,
+      mountedLostWeighted = 0,
+      engaged = 0,
+      moving = 0;
     const rows = metas.map((rm, idx) => {
       const flat = offset + idx;
       const rAlive = replay.rowAlive[rowBase + flat] ?? 0;
@@ -443,7 +535,7 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
       moving,
       blind: side === 'a' ? aBlind : bBlind,
       blindMinRange: side === 'a' ? aBlindMr : bBlindMr,
-      specialPills: buildSidePills(side),
+      specialPills: buildSideSpecialPills(vm, f, side, alive),
       rows,
     };
   };
@@ -459,9 +551,16 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
   for (let i = 0; i < vm.markers.length; i++) if (vm.markers[i]!.frameIndex <= f) activeMarkerIndex = i;
 
   return {
-    frameIndex: f, t, phase: deriveSim2dPhase(vm, f), openingSide, openingVolley,
-    blindSide: vm.frameBlindSide[f] ?? null, blindMinRange: vm.frameBlindMinRange[f] ?? null,
-    a: buildSide('a', aRows, 0), b: buildSide('b', bRows, replay.aRowCount),
-    clearedBanners: vm.clearedBannersAll.filter((b) => b.t <= t + EPS), activeMarkerIndex,
+    frameIndex: f,
+    t,
+    phase: deriveSim2dPhase(vm, f),
+    openingSide,
+    openingVolley,
+    blindSide: vm.frameBlindSide[f] ?? null,
+    blindMinRange: vm.frameBlindMinRange[f] ?? null,
+    a: buildSide('a', aRows, 0),
+    b: buildSide('b', bRows, replay.aRowCount),
+    clearedBanners: vm.clearedBannersAll.filter((b) => b.t <= t + EPS),
+    activeMarkerIndex,
   };
 }

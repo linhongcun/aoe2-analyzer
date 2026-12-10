@@ -58,9 +58,9 @@ function EnginePill({ kind }: { kind: DuelEngineKind }) {
 
 export const buildShareNote = buildDuelEnvShareNote;
 
-const unmodeledEntries = (A: Resolved, B: Resolved) => [
-  { side: 'a' as const, badge: 'A', unit: A.u, civ: A.civ, age: A.age, selectedTechs: selectedTechsOf(A), assumeHit: fighterUsesAssumeHit(A.F) },
-  { side: 'b' as const, badge: 'B', unit: B.u, civ: B.civ, age: B.age, selectedTechs: selectedTechsOf(B), assumeHit: fighterUsesAssumeHit(B.F) },
+const unmodeledEntries = (A: Resolved, B: Resolved, na = 1, nb = 1) => [
+  { side: 'a' as const, badge: 'A', unit: A.u, civ: A.civ, age: A.age, selectedTechs: selectedTechsOf(A), assumeHit: fighterUsesAssumeHit(A.F), rowIndex: 0, count: na },
+  { side: 'b' as const, badge: 'B', unit: B.u, civ: B.civ, age: B.age, selectedTechs: selectedTechsOf(B), assumeHit: fighterUsesAssumeHit(B.F), rowIndex: 0, count: nb },
 ];
 
 const vgSidesOf = (A: Resolved, B: Resolved, secA: number, secB: number) => [
@@ -342,7 +342,7 @@ export function Group({
         {isDisengaged && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={sim.kiteSummary.disengagedAt ?? s.duration} />}
         <DuelUnmodeledNotes
           group
-          entries={unmodeledEntries(A, B)}
+          entries={unmodeledEntries(A, B, na, nb)}
           vgSides={vgSidesOf(A, B, simVgSec![0], simVgSec![1])}
           engineKind="sim2d"
           activeSim2dMechs={sim.activeSim2dMechs}
@@ -434,7 +434,7 @@ export function Group({
       {isDisengaged && fbGroup.contact.kite && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={fbGroup.contact.kite.disengagedAt ?? fbGroup.duration} />}
       <DuelUnmodeledNotes
         group
-        entries={unmodeledEntries(A, B)}
+        entries={unmodeledEntries(A, B, na, nb)}
         vgSides={vgSidesOf(A, B, fbGroup.contact.a[0]!.meleeUnitSeconds, fbGroup.contact.b[0]!.meleeUnitSeconds)}
         engineKind={outcome.engineKind}
         fallbackLimit={outcome.fallbackNotice?.limit}

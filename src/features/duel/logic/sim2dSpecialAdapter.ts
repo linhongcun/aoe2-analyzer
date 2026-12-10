@@ -5,14 +5,19 @@
 import { DAT, extractRegenPerMinEffects, type DatEco } from '../../../domain/datEffects';
 import { fighterFrom } from '../../../domain/duel';
 import { selectTrainingIds } from '../../../domain/duelTrainingCost';
-import { resolveTechChargeGrant } from '../../../domain/duelUnmodeledEco';
-import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit } from '../../../domain/scriptedUnmodeled';
+import { resolveDamageReflectionRatio, resolveTechChargeGrant } from '../../../domain/duelUnmodeledEco';
+import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit, scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
 import {
   SIM2D_SPECIAL_MECH_ORDER,
   type Sim2dRowChargeConfig,
+  type Sim2dRowFormationAuraConfig,
   type Sim2dRowInput,
+  type Sim2dRowMeleeReflectionConfig,
+  type Sim2dRowMeleeShieldConfig,
   type Sim2dRowSpecialConfig,
+  type Sim2dRowUnitAuraConfig,
   type Sim2dSpecialMechId,
+  type Sim2dUnitAuraKind,
 } from '../../../domain/sim2d/types';
 import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
@@ -29,9 +34,7 @@ function applyOp(val: number, op: string | undefined, v: number): number {
 }
 
 function activeCivBonusEntries(civ: string, age: number, selectedEn: ReadonlySet<string>) {
-  return (DAT.civs[civ]?.bonus ?? []).filter(
-    (entry) => entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selectedEn.has(reqEn))),
-  );
+  return (DAT.civs[civ]?.bonus ?? []).filter((entry) => entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selectedEn.has(reqEn))));
 }
 
 /** 仅聚合 a === 107（TotalProjectiles）正增量，严禁叠加 a === 102（MaxTotalProjectiles）防止副弹双计。 */
@@ -48,12 +51,7 @@ function extraProjFromEcoA107(eco: readonly DatEco[] | undefined, unitId: number
 
 function isOrganGunScatter(u: Unit): boolean {
   return (
-    (u.totalProjectiles ?? 0) > 1 &&
-    !u.hasSecondaryProjectile &&
-    u.blast === 0 &&
-    !u.projectilePassThrough &&
-    u.acc === 0 &&
-    (u.accuracyDispersion ?? 0) > 0
+    (u.totalProjectiles ?? 0) > 1 && !u.hasSecondaryProjectile && u.blast === 0 && !u.projectilePassThrough && u.acc === 0 && (u.accuracyDispersion ?? 0) > 0
   );
 }
 
@@ -120,9 +118,84 @@ function deriveDismountConfig(ctx: SimContext, resolved: Resolved): Sim2dRowSpec
     uid: dismountUnit.id,
     fighter: dFighter,
     pic: u.pic,
+    ...(dismountUnit.datClass !== undefined ? { datClass: dismountUnit.datClass } : {}),
     collisionRadius: dismountUnit.collisionRadiusX ?? 0.2,
     outlineRadius: dismountUnit.outlineRadiusX ?? 0.2,
   };
+}
+
+function deriveUnitAuraConfig(u: Unit): Sim2dRowUnitAuraConfig | undefined {
+  const tasks = u.auraTasks?.filter((t) => t.mode === 'aura');
+  if (!tasks?.length) return undefined;
+  let range = 0;
+  let speedMult: number | undefined;
+  let reloadReduce: number | undefined;
+  let regenPerSec: number | undefined;
+  const targetUnitsSet = new Set<number>();
+  const targetClassesSet = new Set<number>();
+
+  for (const t of tasks) {
+    if (t.range > range) range = t.range;
+    if (t.targetUnits) for (const id of t.targetUnits) targetUnitsSet.add(id);
+    if (t.targetClasses) for (const c of t.targetClasses) targetClassesSet.add(c);
+    if (t.attr === 5 && t.v1 > 1) speedMult = Math.max(speedMult ?? 0, t.v1);
+    else if (t.attr === 10 && t.v1 > 0 && t.v1 < 1) reloadReduce = Math.max(reloadReduce ?? 0, t.v1);
+    else if (t.attr === 109 && t.v1 > 0) regenPerSec = Math.max(regenPerSec ?? 0, t.v1 / 60);
+  }
+  if (!(range > 0) || (!speedMult && !reloadReduce && !regenPerSec)) return undefined;
+
+  let kind: Sim2dUnitAuraKind;
+  if (speedMult && reloadReduce) kind = range >= 12 ? 'elite-centurion' : 'centurion';
+  else if (reloadReduce) kind = 'caocao';
+  else if (regenPerSec) kind = 'liubei';
+  else kind = 'sunjian';
+
+  const targetUnits = targetUnitsSet.size ? [...targetUnitsSet].sort((a, b) => a - b) : undefined;
+  const targetClasses = targetClassesSet.size ? [...targetClassesSet].sort((a, b) => a - b) : undefined;
+  return {
+    kind,
+    range,
+    ...(targetUnits ? { targetUnits } : {}),
+    ...(targetClasses ? { targetClasses } : {}),
+    ...(speedMult ? { speedMult } : {}),
+    ...(reloadReduce ? { reloadReduce } : {}),
+    ...(regenPerSec ? { regenPerSec } : {}),
+  };
+}
+
+function deriveFormationAuraConfig(u: Unit, scripted: readonly { techId?: number; techEn?: string }[]): Sim2dRowFormationAuraConfig | undefined {
+  const formTask = u.auraTasks?.find((t) => t.mode === 'formation' && t.attr === 9 && t.v1 > 0 && t.v2 > 0 && t.range > 0);
+  if (formTask) {
+    return {
+      kind: 'monaspa',
+      range: formTask.range,
+      maxBonus: formTask.v1,
+      capCount: formTask.v2,
+      sourceUnits: formTask.targetUnits?.length ? [...formTask.targetUnits] : [38, 283, 569, 1803, 1805, 1813],
+    };
+  }
+  for (const s of scripted) {
+    if (s.techId === 1070) {
+      const entry = s.techEn ? scriptedTechMechanism(s.techEn) : undefined;
+      return {
+        kind: 'coiled-serpent',
+        range: 15,
+        maxPct: 0.15,
+        capCount: 30,
+        sourceUnits: entry?.units?.length ? [...entry.units] : [93, 358, 359, 1959, 1961],
+      };
+    }
+    if (s.techId === 1464) {
+      return {
+        kind: 'shield-wall',
+        range: 7,
+        maxArmor: 3,
+        capCount: 44,
+        sourceClasses: [6],
+      };
+    }
+  }
+  return undefined;
 }
 
 function deriveRowSpecial(
@@ -142,7 +215,13 @@ function deriveRowSpecial(
   let killScaling: Sim2dRowSpecialConfig['killScaling'];
   let secondaryProjectile: Sim2dRowSpecialConfig['secondaryProjectile'];
   let dodgeShield: Sim2dRowSpecialConfig['dodgeShield'];
+  let meleeShield: Sim2dRowMeleeShieldConfig | undefined;
+  let meleeReflection: Sim2dRowMeleeReflectionConfig | undefined;
   let hussiteCover: true | undefined;
+
+  // 〇 外放英雄/百夫长光环（100% 数据驱动，1v1/独行态亦启用以保绿卡分流）
+  const unitAura = deriveUnitAuraConfig(u);
+  if (unitAura) mechIds.push('unit-aura');
 
   // ① 蓄力 / 冲锋攻击
   const charge = deriveChargeConfig(u, selectedTechs);
@@ -178,8 +257,10 @@ function deriveRowSpecial(
     mechIds.push('armor-strip');
   }
 
-  // ⑤ 击杀属性成长 & ⑦B 胡斯派后排减伤（复用 scriptedUnmodeled.ts 唯一真源）
+  // ⑤ 击杀属性成长、⑦B 胡斯派后排减伤 & 编队光环（莫纳斯帕/盘蛇阵/盾墙）
   const scripted = detectScriptedUnmodeled({ unit: u, civ: resolved.civ, selectedTechs, allies, opponents });
+  const formationAura = deriveFormationAuraConfig(u, scripted);
+  if (formationAura) mechIds.push('formation-aura');
   for (const s of scripted) {
     if (s.scriptedId === 'aztecs-jaguar-warrior-kill-scaling') {
       killScaling = { attackPerKill: 1, hpPerKill: 0, maxStacks: 4 };
@@ -228,9 +309,28 @@ function deriveRowSpecial(
     mechIds.push('dodge-shield');
   }
 
+  // ⑧ 女真铁浮屠充能近战格挡盾（chargeType === 5）
+  if (u.chargeType === 5 && (u.maxCharge ?? 0) > 0 && (u.rechargeRate ?? 0) > 0) {
+    meleeShield = { maxCharges: u.maxCharge!, rechargeRate: u.rechargeRate! };
+    mechIds.push('melee-shield');
+  }
+
+  // ⑨ 契丹札甲近战反伤（100% 由 effects.json a=118 驱动）
+  let reflectRatio = 0;
+  for (const tech of selectedTechs) {
+    const r = resolveDamageReflectionRatio(DAT.techs[tech.en]?.eco, u.id);
+    if (r > 0) reflectRatio += r;
+  }
+  if (reflectRatio > EPS) {
+    meleeReflection = { ratio: reflectRatio };
+    mechIds.push('melee-reflection');
+  }
+
   if (!mechIds.length) return { mechIds };
   return {
     special: {
+      ...(unitAura ? { unitAura } : {}),
+      ...(formationAura ? { formationAura } : {}),
       ...(charge ? { charge } : {}),
       ...(dismount ? { dismount } : {}),
       ...(regen ? { regen } : {}),
@@ -238,6 +338,8 @@ function deriveRowSpecial(
       ...(killScaling ? { killScaling } : {}),
       ...(secondaryProjectile ? { secondaryProjectile } : {}),
       ...(dodgeShield ? { dodgeShield } : {}),
+      ...(meleeShield ? { meleeShield } : {}),
+      ...(meleeReflection ? { meleeReflection } : {}),
       ...(hussiteCover ? { hussiteCover } : {}),
     },
     mechIds,

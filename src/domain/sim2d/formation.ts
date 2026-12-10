@@ -36,6 +36,16 @@ export function createEmptySpecialState(): UnitSpecialState {
     bonusMaxHp: 0,
     armorStripMelee: 0,
     armorStripPierce: 0,
+    auraSpeedMult: 1,
+    auraReloadReduce: 0,
+    auraRegenPerSec: 0,
+    formationAttackBonus: 0,
+    formationArmorBonus: 0,
+    formationHpBonus: 0,
+    formationHpPct: 0,
+    meleeShieldMax: 0,
+    meleeShieldCharge: 0,
+    meleeShieldCharges: 0,
   };
 }
 
@@ -47,6 +57,7 @@ export interface CreateUnitParams {
   uid: number;
   fighter: Fighter;
   pic?: Unit['pic'];
+  datClass?: number;
   x: number;
   y: number;
   facing: number;
@@ -75,6 +86,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     uid: p.uid,
     fighter: p.fighter,
     pic: p.pic,
+    ...(p.datClass !== undefined ? { datClass: p.datClass } : {}),
     collisionRadius,
     outlineRadius,
     combatRadius,
@@ -134,6 +146,8 @@ export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConf
     ...(rowSpecial?.charge && !u.isDynamicSpawn ? { hasCharge: true } : {}),
     ...(rowSpecial?.killScaling && !u.isDynamicSpawn ? { killScaleMax: rowSpecial.killScaling.maxStacks } : {}),
     ...(rowSpecial?.hussiteCover && !u.isDynamicSpawn ? { hasHussiteCover: true } : {}),
+    ...(rowSpecial?.unitAura && !u.isDynamicSpawn ? { auraRange: rowSpecial.unitAura.range } : {}),
+    ...(rowSpecial?.meleeShield && !u.isDynamicSpawn ? { hasMeleeShield: true } : {}),
   };
 }
 
@@ -160,12 +174,8 @@ function layoutSide(
   const facing = side === 'a' ? 0 : Math.PI;
   const isStaggered = env?.formation === 'staggered';
   const chokeHalfWidth = env?.terrain === 'chokepoint' ? SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH : undefined;
-  const spacing = isStaggered
-    ? SIM2D_PHYSICS.FORMATION_SPACING * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT
-    : SIM2D_PHYSICS.FORMATION_SPACING;
-  const rowGap = isStaggered
-    ? SIM2D_PHYSICS.ROW_GAP * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT
-    : SIM2D_PHYSICS.ROW_GAP;
+  const spacing = isStaggered ? SIM2D_PHYSICS.FORMATION_SPACING * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT : SIM2D_PHYSICS.FORMATION_SPACING;
+  const rowGap = isStaggered ? SIM2D_PHYSICS.ROW_GAP * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT : SIM2D_PHYSICS.ROW_GAP;
   // 自然列阵：近战行在前，远程行在后，同类保持原输入顺序
   const indexed = rows.map((row, rowIndex) => ({ row, rowIndex }));
   indexed.sort((x, y) => {
@@ -209,6 +219,7 @@ function layoutSide(
             uid: row.uid,
             fighter: row.fighter,
             pic: row.pic,
+            ...(row.datClass !== undefined ? { datClass: row.datClass } : {}),
             x,
             y,
             facing,
@@ -225,12 +236,7 @@ function layoutSide(
 }
 
 /** 生成 A/B 严格镜像对称的初始编队（(x_B, y_B) === (-x_A_mirror, +y_A_mirror)） */
-export function buildFormations(
-  a: readonly Sim2dRowInput[],
-  b: readonly Sim2dRowInput[],
-  battleSeed: number,
-  env?: FormationEnvOptions,
-): FormationResult {
+export function buildFormations(a: readonly Sim2dRowInput[], b: readonly Sim2dRowInput[], battleSeed: number, env?: FormationEnvOptions): FormationResult {
   const initialGap = computeInitialGap(a, b);
   const halfGap = initialGap / 2;
   const unitsA = layoutSide('a', a, halfGap, battleSeed, 0, env);

@@ -3,14 +3,7 @@
  * 全部随机抽样仅消费发射者独立 rngState 且对 X 偏移乘 sideSign，保证确定性与 A/B 严格镜像对称。
  */
 import { nextRand } from '../rng';
-import {
-  SIM2D_PROJ_KIND,
-  type Sim2dHook,
-  type Sim2dInput,
-  type Sim2dRowSpecialConfig,
-  type Sim2dRuntimeUnit,
-  type Sim2dSpecialTelemetry,
-} from '../types';
+import { SIM2D_PROJ_KIND, type Sim2dHook, type Sim2dInput, type Sim2dRowSpecialConfig, type Sim2dRuntimeUnit, type Sim2dSpecialTelemetry } from '../types';
 
 function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
   const rows = u.side === 'a' ? input.a : input.b;
@@ -96,7 +89,12 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
     onHit(_ctx, attacker, target, hit) {
       if (hit.isSecondary) {
         telemetry[attacker.side].secondaryHits += 1;
-        if (target.side !== attacker.side) telemetry[attacker.side].secondaryDamage += hit.appliedDamage;
+        const aRow = telemetry[attacker.side].rows[attacker.rowIndex];
+        if (aRow) aRow.secondaryHits += 1;
+        if (target.side !== attacker.side) {
+          telemetry[attacker.side].secondaryDamage += hit.appliedDamage;
+          if (aRow) aRow.secondaryDamage += hit.appliedDamage;
+        }
       }
     },
   };

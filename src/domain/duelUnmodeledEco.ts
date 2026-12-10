@@ -65,22 +65,26 @@ export const projectileGuidanceUnitScopeNote = (scope: GuidanceScope): string | 
   const m = guidanceMode(scope);
   return m === null
     ? null
-    : ([
-        '研究后该单位投射物具备移动目标追踪并提升飞行速度；面板数值（含移速）与 PK 伤害均未计入。',
-        '研究后该单位投射物具备移动目标追踪；面板数值与 PK 伤害均未计入。',
-        '研究后该单位投射物飞行速度提升；面板数值（含移速）与 PK 伤害均未计入。',
-      ] as const)[m];
+    : (
+        [
+          '研究后该单位投射物具备移动目标追踪并提升飞行速度；面板数值（含移速）与 PK 伤害均未计入。',
+          '研究后该单位投射物具备移动目标追踪；面板数值与 PK 伤害均未计入。',
+          '研究后该单位投射物飞行速度提升；面板数值（含移速）与 PK 伤害均未计入。',
+        ] as const
+      )[m];
 };
 
 export const projectileGuidanceBuildingScopeNote = (scope: GuidanceScope): string | null => {
   const m = guidanceMode(scope);
   return m === null
     ? null
-    : ([
-        '研究后本建筑投射物具备移动目标追踪并提升飞行速度；面板数值未计入。',
-        '研究后本建筑投射物具备移动目标追踪；面板数值未计入。',
-        '研究后本建筑投射物飞行速度提升；面板数值未计入。',
-      ] as const)[m];
+    : (
+        [
+          '研究后本建筑投射物具备移动目标追踪并提升飞行速度；面板数值未计入。',
+          '研究后本建筑投射物具备移动目标追踪；面板数值未计入。',
+          '研究后本建筑投射物飞行速度提升；面板数值未计入。',
+        ] as const
+      )[m];
 };
 
 export const projectileGuidanceDuelDetail = (scope: GuidanceScope, techZh: string): string | null => {
@@ -111,9 +115,9 @@ function hasAnyUnitMatchingAttr(eco: readonly DatEco[] | undefined, attr: number
   return false;
 }
 
-/** issue 1482：按命令顺序检测近战伤害反弹（a:118），支持后续 set 0 / mul 0 / 负 add 抵消。 */
-export function hasPositiveDamageReflection(eco: readonly DatEco[] | undefined, unitId: number): boolean {
-  if (!eco?.length) return false;
+/** issue 1482 / issue 2045：按命令顺序解析近战伤害反弹比例（a:118），支持后续 set 0 / mul 0 / 负 add 抵消。 */
+export function resolveDamageReflectionRatio(eco: readonly DatEco[] | undefined, unitId: number): number {
+  if (!eco?.length) return 0;
   let matched = false,
     val = 0;
   for (const item of eco) {
@@ -124,7 +128,12 @@ export function hasPositiveDamageReflection(eco: readonly DatEco[] | undefined, 
       val = next;
     }
   }
-  return matched && Number.isFinite(val) && val > EPS;
+  return matched && Number.isFinite(val) && val > EPS ? val : 0;
+}
+
+/** issue 1482：按命令顺序检测近战伤害反弹（a:118），支持后续 set 0 / mul 0 / 负 add 抵消。 */
+export function hasPositiveDamageReflection(eco: readonly DatEco[] | undefined, unitId: number): boolean {
+  return resolveDamageReflectionRatio(eco, unitId) > EPS;
 }
 
 export const hasAnyPositiveDamageReflection = (eco: readonly DatEco[] | undefined): boolean =>
@@ -182,16 +191,16 @@ export function keepsScopedUnmodeledTech(
   if (civ !== undefined && !tech.civs.includes(civ)) return false;
   return Boolean(
     poison?.units.includes(unitId) ||
-      passThrough?.units.includes(unitId) ||
-      guidance?.units.includes(unitId) ||
-      (scripted && matchesScriptedTechUnit(scripted, unitId, unitCls)) ||
-      hasPositiveDamageReflection(eco, unitId) ||
-      resolveTechChargeGrant(eco, unitId, baseChargeType) !== null ||
-      hasPositiveExtraProjectiles(eco, unitId) ||
-      hasPositiveSplash(eco, unitId) ||
-      hasPositiveRegen(eco, unitId) ||
-      eco?.some((item) => isUnitCostAttribute(item.a) && item.t?.includes(unitId)) ||
-      datTech?.rules.some((r) => !r.b && r.t.includes(unitId)),
+    passThrough?.units.includes(unitId) ||
+    guidance?.units.includes(unitId) ||
+    (scripted && matchesScriptedTechUnit(scripted, unitId, unitCls)) ||
+    hasPositiveDamageReflection(eco, unitId) ||
+    resolveTechChargeGrant(eco, unitId, baseChargeType) !== null ||
+    hasPositiveExtraProjectiles(eco, unitId) ||
+    hasPositiveSplash(eco, unitId) ||
+    hasPositiveRegen(eco, unitId) ||
+    eco?.some((item) => isUnitCostAttribute(item.a) && item.t?.includes(unitId)) ||
+    datTech?.rules.some((r) => !r.b && r.t.includes(unitId)),
   );
 }
 

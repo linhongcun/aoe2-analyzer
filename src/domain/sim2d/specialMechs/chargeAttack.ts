@@ -2,14 +2,7 @@
  * issue 2017：机制 ① 蓄力 / 冲锋攻击（chargeType ∈ {1, 3} && chargeEvent === 1）。
  * 覆盖勃艮第马上轻装兵（1655/1657）、乌鲁米剑士（1735/1737，含 chargeType=3 蓄力近战溅射）与罗马科技 884 野战军。
  */
-import {
-  SIM2D_EFFECT_KIND,
-  type Sim2dHook,
-  type Sim2dInput,
-  type Sim2dRowSpecialConfig,
-  type Sim2dRuntimeUnit,
-  type Sim2dSpecialTelemetry,
-} from '../types';
+import { SIM2D_EFFECT_KIND, type Sim2dHook, type Sim2dInput, type Sim2dRowSpecialConfig, type Sim2dRuntimeUnit, type Sim2dSpecialTelemetry } from '../types';
 
 const EPS = 1e-6;
 
@@ -54,6 +47,8 @@ export function createChargeAttackHook(input: Sim2dInput, telemetry: Sim2dSpecia
 
       attacker.special.charge = 0;
       telemetry[attacker.side].chargeHits += 1;
+      const aRow = telemetry[attacker.side].rows[attacker.rowIndex];
+      if (aRow) aRow.chargeHits += 1;
       const burstRadius = cfg.type === 3 && cfg.blastRadius ? cfg.blastRadius : attacker.outlineRadius + 0.35;
       ctx.emitEffect({
         kind: SIM2D_EFFECT_KIND.ChargeBurst,
@@ -77,9 +72,7 @@ export function createChargeAttackHook(input: Sim2dInput, telemetry: Sim2dSpecia
       }
       return {
         meleeAttackBonus: attacker.special.maxCharge,
-        ...(cfg.type === 3 && cfg.blastRadius && cfg.blastDamage
-          ? { chargeBlast: { radius: cfg.blastRadius, damage: cfg.blastDamage } }
-          : {}),
+        ...(cfg.type === 3 && cfg.blastRadius && cfg.blastDamage ? { chargeBlast: { radius: cfg.blastRadius, damage: cfg.blastDamage } } : {}),
       };
     },
   };
