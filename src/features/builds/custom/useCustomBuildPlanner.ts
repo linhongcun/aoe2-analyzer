@@ -99,34 +99,46 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     (next: CustomBuildDraft, options: { generated?: boolean; replace?: boolean; sync?: boolean } = {}) => {
       draftRef.current = next;
       setDraft(next);
-      if (options.sync !== false && (options.generated || bundleRef.current !== null)) {
+      if (options.sync === true) {
         writeUrl(next, options.generated ?? bundleRef.current !== null, { replace: options.replace ?? true });
       }
     },
     [writeUrl],
   );
 
+  const isCurrentDirty = useCallback(
+    () => !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(draftRef.current),
+    [],
+  );
+
   const executeSolve = useCallback(
     (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown } = {}) => {
-      const result = planDraft(ctx, input);
-      const baseDraft = stripDraftOverrides(input);
+      const configChanged = !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(input);
+      const solveInput = configChanged ? { ...copyDraft(input), step: null } : input;
+      const result = planDraft(ctx, solveInput);
+      const baseDraft = stripDraftOverrides(solveInput);
       const baseKey = customBuildConfigKey(baseDraft);
       let baseline = baselineCache.current.get(baseKey);
       if (!baseline) {
-        baseline = hasCustomOverrides(input.overrides) ? planDraft(ctx, baseDraft) : result;
+        baseline = hasCustomOverrides(solveInput.overrides) ? planDraft(ctx, baseDraft) : result;
         if (baselineCache.current.size >= 8) baselineCache.current.delete(baselineCache.current.keys().next().value!);
         baselineCache.current.set(baseKey, baseline);
       }
       const nextBundle: PlannerResultBundle = {
-        draft: copyDraft(input),
+        draft: copyDraft(solveInput),
         result,
         baseline,
         recommendations: recommendationsFromResult(baseline),
       };
       bundleRef.current = nextBundle;
       setBundle(nextBundle);
+      if (draftRef.current.step !== solveInput.step) {
+        const nextDraft = { ...copyDraft(draftRef.current), step: solveInput.step };
+        draftRef.current = nextDraft;
+        setDraft(nextDraft);
+      }
       setIsSolving(false);
-      writeUrl(input, true, { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
+      writeUrl(solveInput, true, { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
       if (options.message) setStatusMessage(options.message);
       if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
     },
@@ -313,11 +325,13 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const generate = useCallback(() => solve(draftRef.current), [solve]);
   const updateOverrides = useCallback(
     (patch: Partial<CustomBuildOverrides>, message?: string) => {
+      if (isCurrentDirty()) return;
       updateDraft((d) => ({ ...d, overrides: { ...d.overrides, ...patch } }), { autosolve: true, message });
     },
-    [updateDraft],
+    [updateDraft, isCurrentDirty],
   );
   const resetOverrides = useCallback(() => {
+    if (isCurrentDirty()) return;
     const next = stripDraftOverrides(copyDraft(draftRef.current));
     const baseKey = customBuildConfigKey(next);
     const cached = baselineCache.current.get(baseKey);
@@ -338,14 +352,27 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       updateDraft((d) => ({ ...d, overrides: {} }), { autosolve: true, message: '已恢复引擎推荐值。' });
     }
     requestAnimationFrame(() => document.getElementById('cbo-overrides-heading')?.focus());
-  }, [updateDraft, writeUrl]);
+  }, [updateDraft, writeUrl, isCurrentDirty]);
 
   const setStep = useCallback(
     (step: number | null) => {
-      const next = { ...copyDraft(draftRef.current), step };
-      commitDraft(next);
+      const currentBundle = bundleRef.current;
+      if (currentBundle) {
+        const nextSnap = { ...copyDraft(currentBundle.draft), step };
+        const nextBundle = { ...currentBundle, draft: nextSnap };
+        bundleRef.current = nextBundle;
+        setBundle(nextBundle);
+        if (!isCurrentDirty()) {
+          const nextDraft = { ...copyDraft(draftRef.current), step };
+          draftRef.current = nextDraft;
+          setDraft(nextDraft);
+        }
+        writeUrl(nextSnap, true, { replace: true });
+        return;
+      }
+      commitDraft({ ...copyDraft(draftRef.current), step });
     },
-    [commitDraft],
+    [commitDraft, writeUrl, isCurrentDirty],
   );
 
   const setTimelineSetting = useCallback(
@@ -366,8 +393,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const preview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
   const shareQuery = useMemo(
-    () => encodeCustomBuildQuery(draft, { generated: true, unknown, preservedFutureParams: preservedFuture }),
-    [draft, unknown, preservedFuture],
+    () => encodeCustomBuildQuery(bundle ? bundle.draft : draft, { generated: true, unknown, preservedFutureParams: preservedFuture }),
+    [bundle, draft, unknown, preservedFuture],
   );
   return {
     draft,

@@ -13,6 +13,8 @@ function SmallStepper({
   min,
   max,
   rec,
+  disabled = false,
+  ariaDescribedBy,
   onChange,
 }: {
   label: string;
@@ -20,17 +22,19 @@ function SmallStepper({
   min: number;
   max: number;
   rec: number;
+  disabled?: boolean;
+  ariaDescribedBy?: string;
   onChange: (n: number) => void;
 }) {
   return (
     <div className="cbo-override-item ds-inset">
       <span className="cbo-label ds-muted-xs">{label}</span>
       <span className="cbo-stepper ds-surface">
-        <button type="button" aria-label={`${label}减少`} disabled={value <= min} onClick={() => onChange(value - 1)}>
+        <button type="button" aria-label={`${label}减少`} disabled={disabled || value <= min} aria-describedby={ariaDescribedBy} onClick={() => onChange(value - 1)}>
           <Icon name="minus" />
         </button>
         <span className="num nw">{value}</span>
-        <button type="button" aria-label={`${label}增加`} disabled={value >= max} onClick={() => onChange(value + 1)}>
+        <button type="button" aria-label={`${label}增加`} disabled={disabled || value >= max} aria-describedby={ariaDescribedBy} onClick={() => onChange(value + 1)}>
           <Icon name="plus" />
         </button>
       </span>
@@ -45,6 +49,7 @@ export function CustomBuildOverrides({
   result,
   baseline,
   recommendations,
+  disabled = false,
   updateOverrides,
   resetOverrides,
 }: {
@@ -52,6 +57,7 @@ export function CustomBuildOverrides({
   result: CustomBuildPlanResult;
   baseline: CustomBuildPlanResult;
   recommendations: BaselineRecommendations;
+  disabled?: boolean;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
 }) {
@@ -124,24 +130,36 @@ export function CustomBuildOverrides({
       {open && (
         <div id="cbo-overrides-body" className="sbx-fold-body">
           <div className="cbo-overrides-bar ds-row-wrap-between">
-            <span className="note">改动即时重算，手动锁定的参数不会被引擎静默覆盖。</span>
-            <button type="button" className="cbo-reset" disabled={!changed} onClick={resetOverrides}>
+            {disabled ? (
+              <span id="cbo-overrides-stale-note" className="cbo-overrides-stale-note">
+                上方条件已变更，请先重新生成方案后再微调参数或恢复推荐值。
+              </span>
+            ) : (
+              <span className="note">改动即时重算，手动锁定的参数不会被引擎静默覆盖。</span>
+            )}
+            <button
+              type="button"
+              className="cbo-reset"
+              disabled={disabled || !changed}
+              aria-describedby={disabled ? 'cbo-overrides-stale-note' : undefined}
+              onClick={resetOverrides}
+            >
               <Icon name="rotate-ccw" /> 恢复引擎推荐值
             </button>
           </div>
           <div className="cbo-override-grid ds-grid-2-sm">
-            <SmallStepper label="点封建村民" value={fv} min={14} max={40} rec={recommendations.feudalClickVils} onChange={(n) => setScalar('feudalClickVils', n)} />
+            <SmallStepper label="点封建村民" value={fv} min={14} max={40} rec={recommendations.feudalClickVils} disabled={disabled} ariaDescribedBy={disabled ? 'cbo-overrides-stale-note' : undefined} onChange={(n) => setScalar('feudalClickVils', n)} />
             {draft.targetAge >= 3 && (
-              <SmallStepper label="封建补民" value={fev} min={0} max={15} rec={recommendations.feudalAddedVils} onChange={(n) => setScalar('feudalAddedVils', n)} />
+              <SmallStepper label="封建补民" value={fev} min={0} max={15} rec={recommendations.feudalAddedVils} disabled={disabled} ariaDescribedBy={disabled ? 'cbo-overrides-stale-note' : undefined} onChange={(n) => setScalar('feudalAddedVils', n)} />
             )}
             {draft.targetAge === 4 && (
-              <SmallStepper label="城堡补民" value={cav} min={0} max={15} rec={recommendations.castleAddedVils} onChange={(n) => setScalar('castleAddedVils', n)} />
+              <SmallStepper label="城堡补民" value={cav} min={0} max={15} rec={recommendations.castleAddedVils} disabled={disabled} ariaDescribedBy={disabled ? 'cbo-overrides-stale-note' : undefined} onChange={(n) => setScalar('castleAddedVils', n)} />
             )}
             {showStone && (
-              <SmallStepper label="采石切入" value={ov.stoneStartVil ?? recStone} min={8} max={stoneMax} rec={recStone} onChange={(n) => setScalar('stoneStartVil', n)} />
+              <SmallStepper label="采石切入" value={ov.stoneStartVil ?? recStone} min={8} max={stoneMax} rec={recStone} disabled={disabled} ariaDescribedBy={disabled ? 'cbo-overrides-stale-note' : undefined} onChange={(n) => setScalar('stoneStartVil', n)} />
             )}
             {showGold && (
-              <SmallStepper label="采金切入" value={ov.goldStartVil ?? recGold} min={8} max={goldMax} rec={recGold} onChange={(n) => setScalar('goldStartVil', n)} />
+              <SmallStepper label="采金切入" value={ov.goldStartVil ?? recGold} min={8} max={goldMax} rec={recGold} disabled={disabled} ariaDescribedBy={disabled ? 'cbo-overrides-stale-note' : undefined} onChange={(n) => setScalar('goldStartVil', n)} />
             )}
           </div>
         </div>
