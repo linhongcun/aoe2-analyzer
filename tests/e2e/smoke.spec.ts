@@ -496,7 +496,7 @@ test('sandbox defaults to free planner without preset catalog and degrades legac
   await page.goto('./#/builds');
   await expect(page.locator('#builds .cbo-layout')).toBeVisible();
   await expect(page.locator('[data-t="build-order"]')).toHaveCount(0);
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(page.getByRole('tablist', { name: '沙盘推演模式' })).toHaveCount(0);
   await page.goto('./#/builds?bo=scouts-18');
   await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线');
   await expect(page).toHaveURL(/#\/sandbox$/);
