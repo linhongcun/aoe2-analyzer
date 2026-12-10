@@ -40,6 +40,7 @@ import {
   type Sim2dHookContext,
   type Sim2dInput,
   type Sim2dOutcome,
+  type Sim2dReflectionDamageRequest,
   type Sim2dRuntimeOptions,
   type Sim2dRuntimeProjectile,
   type Sim2dRuntimeUnit,
@@ -98,8 +99,22 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
   }
 
-  const statsA: RowCombatStats[] = input.a.map(() => ({ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
-  const statsB: RowCombatStats[] = input.b.map(() => ({ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }));
+  const statsA: RowCombatStats[] = input.a.map(() => ({
+    damageDealt: 0,
+    friendlyFireDamage: 0,
+    friendlyFireKills: 0,
+    shotsFired: 0,
+    shotsHit: 0,
+    strayHits: 0,
+  }));
+  const statsB: RowCombatStats[] = input.b.map(() => ({
+    damageDealt: 0,
+    friendlyFireDamage: 0,
+    friendlyFireKills: 0,
+    shotsFired: 0,
+    shotsHit: 0,
+    strayHits: 0,
+  }));
   const kiteA: KiteSideState = { enabled: Boolean(opts?.kite?.a), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
   const kiteB: KiteSideState = { enabled: Boolean(opts?.kite?.b), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
 
@@ -110,12 +125,14 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const estimateRangedDamage = (u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit) => estimateRangedExpectedDamage(u, target, 1, baseDamageCache);
   const projectiles: Sim2dRuntimeProjectile[] = [];
   const pending: PendingDamage[] = [];
+  const pendingReflections: Sim2dReflectionDamageRequest[] = [];
   const recorder = new Sim2dRecorder(recordReplay, input.a.length, input.b.length, snapshotFps, resolvedSpecial.hasSpecial, chokeHalfWidth);
 
   let projIdSeq = 1;
   let dynamicSlotSeq = 1000;
   let time = 0;
   let ticks = 0;
+  let forceCaptureThisTick = false;
   let firstFireAt: number | null = null;
   let firstFireSide: Sim2dSide | 'both' | null = null;
   let meleeContactAt: number | null = null;
@@ -142,6 +159,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         uid: req.uid,
         fighter: req.fighter,
         pic: req.pic,
+        ...(req.datClass !== undefined ? { datClass: req.datClass } : {}),
         x: req.x,
         y: spawnY,
         facing: req.facing ?? (req.side === 'a' ? 0 : Math.PI),
@@ -211,18 +229,27 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     recordEvent(ev) {
       recorder.recordEvent(ev);
     },
+    requestForceCapture() {
+      forceCaptureThisTick = true;
+    },
+    queueReflectionDamage(req) {
+      pendingReflections.push(req);
+    },
   };
 
   if (hooks.length) {
     for (let i = 0; i < units.length; i++) {
       for (let h = 0; h < hooks.length; h++) hooks[h]!.onSpawn?.(hookCtx, units[i]!);
     }
+    grid.rebuild(units);
+    for (let h = 0; h < hooks.length; h++) hooks[h]!.onBeforeTick?.(hookCtx, 0);
   }
 
   const combatCtx: CombatContext = {
     units,
     projectiles,
     pending,
+    pendingReflections,
     grid,
     neighbors: scratch.neighbors,
     statsA,
@@ -302,6 +329,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     }
 
     if (hooks.length) {
+      for (let h = 0; h < hooks.length; h++) hooks[h]!.onBeforeTick?.(hookCtx, dt);
       for (let i = 0; i < units.length; i++) {
         const u = units[i]!;
         if (!u.alive) continue;
@@ -359,7 +387,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       bothKitingTimer = kiteA.activeRetreatThisTick && kiteB.activeRetreatThisTick ? bothKitingTimer + dt : 0;
     }
 
-    recorder.capture(time, units, projectiles, false, resolvedSpecial.telemetry);
+    recorder.capture(time, units, projectiles, forceCaptureThisTick, resolvedSpecial.telemetry);
+    forceCaptureThisTick = false;
 
     if (bothAlive) {
       if (bothKitingTimer >= SIM2D_PHYSICS.DISENGAGE_SEC - EPS) {

@@ -6,6 +6,7 @@ import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
 import type { KiteOptions } from '../contactKite';
 import type { Sim2dElevation, Sim2dElevationModifiersBySide, Sim2dFormation, Sim2dTerrain } from './battleEnv';
+import type { Sim2dRowSpecialConfig, Sim2dSpecialTelemetry } from './specialTypes';
 
 export const SIM2D_ENGINE_VERSION = 'sim2d-v1' as const;
 export const SIM2D_MAX_PER_SIDE = 120;
@@ -23,7 +24,7 @@ export const SIM2D_DEFAULT_BATCH_RUNS = 5;
 export const SIM2D_MAX_BATCH_RUNS = 20;
 export const SIM2D_UNIT_FRAME_STRIDE = 5; // [x, y, facing, hpRatio, stateCode]
 export const SIM2D_UNIT_SPECIAL_STRIDE = 4; // [chargePct, shieldLeft, armorStrip, flags]
-export const SIM2D_SIDE_SPECIAL_STRIDE = 8; // [dismountAlive, maxArmorStrippedReceived, shieldBlocks, hussiteAliveWithCover, chargeHits, regenHealed, maxKillStacks, secondaryDamage]
+export const SIM2D_SIDE_SPECIAL_STRIDE = 16; // [0..7 既有, 8 auraCoveredNow, 9 auraSourceState, 10 formMonaspa, 11 formSerpentPct, 12 formShieldWall, 13 meleeShieldBlocks, 14 meleeReflectionDamage, 15 reserved]
 export const SIM2D_PROJ_STRIDE = 7; // [x, y, vx, vy, sideCode, kindCode, progress]
 export const SIM2D_EFFECT_STRIDE = 6; // [x, y, radius, angle, kindCode, ageRatio]（PassThroughRay 时 radius 存射线长度）
 
@@ -69,101 +70,31 @@ export const SIM2D_EFFECT_KIND = {
   ChargeBurst: 6,
   ArmorStrip: 7,
   HussiteMitigate: 8,
+  MeleeShieldBlock: 9,
+  MeleeReflect: 10,
+  AuraLost: 11,
 } as const;
 export type Sim2dEffectKindCode = (typeof SIM2D_EFFECT_KIND)[keyof typeof SIM2D_EFFECT_KIND];
 
-export type Sim2dSpecialMechId =
-  | 'charge-attack'
-  | 'dismount'
-  | 'regen'
-  | 'armor-strip'
-  | 'kill-scaling'
-  | 'secondary-projectile'
-  | 'dodge-shield'
-  | 'hussite-cover';
-
-export const SIM2D_SPECIAL_MECH_ORDER: readonly Sim2dSpecialMechId[] = [
-  'charge-attack',
-  'regen',
-  'dodge-shield',
-  'hussite-cover',
-  'secondary-projectile',
-  'armor-strip',
-  'kill-scaling',
-  'dismount',
-] as const;
-
-export interface Sim2dRowChargeConfig {
-  readonly type: 1 | 3;
-  readonly maxCharge: number;
-  readonly rechargeRate: number;
-  readonly targetMask?: number;
-  readonly blastRadius?: number;
-  readonly blastDamage?: number;
-}
-
-export interface Sim2dRowDismountConfig {
-  readonly uid: number;
-  readonly fighter: Fighter;
-  readonly pic?: Unit['pic'];
-  readonly collisionRadius?: number;
-  readonly outlineRadius?: number;
-}
-
-export interface Sim2dRowRegenConfig {
-  readonly flatRatePerSec: number;
-  readonly combatPctPerSec?: number;
-}
-
-export interface Sim2dRowKillScalingConfig {
-  readonly attackPerKill: number;
-  readonly hpPerKill: number;
-  readonly maxStacks: number;
-}
-
-export interface Sim2dRowSecondaryProjConfig {
-  readonly mode: 'secondary-entity' | 'scatter-self';
-  readonly count: number;
-  readonly speed?: number;
-  readonly attacks?: Readonly<Record<string, number>>;
-  readonly dispersion?: number;
-}
-
-export interface Sim2dRowDodgeShieldConfig {
-  readonly maxCharges: number;
-  readonly rechargeRate: number;
-}
-
-export interface Sim2dRowSpecialConfig {
-  readonly charge?: Sim2dRowChargeConfig;
-  readonly dismount?: Sim2dRowDismountConfig;
-  readonly regen?: Sim2dRowRegenConfig;
-  readonly armorStrip?: boolean;
-  readonly killScaling?: Sim2dRowKillScalingConfig;
-  readonly secondaryProjectile?: Sim2dRowSecondaryProjConfig;
-  readonly dodgeShield?: Sim2dRowDodgeShieldConfig;
-  readonly hussiteCover?: boolean;
-}
-
-export interface Sim2dSideSpecialTelemetry {
-  chargeHits: number;
-  dismountCount: number;
-  dismountDamage: number;
-  regenHealed: number;
-  maxArmorStrippedBySelf: number;
-  maxArmorStrippedReceived: number;
-  maxKillStacks: number;
-  totalKillStacksGained: number;
-  secondaryHits: number;
-  secondaryDamage: number;
-  shieldBlocks: number;
-  hussiteMitigated: number;
-}
-
-export interface Sim2dSpecialTelemetry {
-  readonly a: Sim2dSideSpecialTelemetry;
-  readonly b: Sim2dSideSpecialTelemetry;
-}
+export {
+  SIM2D_SPECIAL_MECH_ORDER,
+  type Sim2dRowChargeConfig,
+  type Sim2dRowDismountConfig,
+  type Sim2dRowDodgeShieldConfig,
+  type Sim2dRowFormationAuraConfig,
+  type Sim2dRowKillScalingConfig,
+  type Sim2dRowMeleeReflectionConfig,
+  type Sim2dRowMeleeShieldConfig,
+  type Sim2dRowRegenConfig,
+  type Sim2dRowSecondaryProjConfig,
+  type Sim2dRowSpecialConfig,
+  type Sim2dRowSpecialTelemetry,
+  type Sim2dRowUnitAuraConfig,
+  type Sim2dSideSpecialTelemetry,
+  type Sim2dSpecialMechId,
+  type Sim2dSpecialTelemetry,
+  type Sim2dUnitAuraKind,
+} from './specialTypes';
 
 export type Sim2dSide = 'a' | 'b';
 export type Sim2dStatus = 'win' | 'draw' | 'timeout' | 'disengaged';
@@ -174,6 +105,8 @@ export interface Sim2dRowInput {
   readonly fighter: Fighter;
   /** 与 src/domain/types.ts Unit['pic'] (number | string) 严格对齐 */
   readonly pic?: Unit['pic'];
+  /** issue 2045：固定 DAT 单位类别（u.class_，用于三国英雄与盾墙目标判定） */
+  readonly datClass?: number;
   /** issue 2017：纯数据特色机制配置（100% structuredClone 可克隆） */
   readonly special?: Sim2dRowSpecialConfig;
 }
@@ -319,6 +252,8 @@ export interface Sim2dUnitMeta {
   readonly hasCharge?: boolean;
   readonly killScaleMax?: number;
   readonly hasHussiteCover?: boolean;
+  readonly auraRange?: number;
+  readonly hasMeleeShield?: boolean;
 }
 
 export type Sim2dEventKind =
@@ -331,7 +266,9 @@ export type Sim2dEventKind =
   | 'battle_end'
   | 'first_dismount'
   | 'first_shield_break'
-  | 'first_charge_hit';
+  | 'first_charge_hit'
+  | 'first_melee_shield_break'
+  | 'aura_source_lost';
 
 export interface Sim2dEvent {
   readonly kind: Sim2dEventKind;
@@ -371,7 +308,7 @@ export interface Sim2dReplay {
   readonly events: readonly Sim2dEvent[];
   /** issue 2017：可选紧凑单位特色机制通道（长度 = frameCount * unitCount * 4） */
   readonly unitSpecialFrames?: Uint8Array;
-  /** issue 2017：可选紧凑阵营特色机制实时统计通道（长度 = frameCount * 2 * 8） */
+  /** issue 2017 / issue 2045：可选紧凑阵营特色机制实时统计通道（长度 = frameCount * 2 * 16） */
   readonly sideSpecialFrames?: Float32Array;
 }
 
@@ -430,7 +367,14 @@ export interface Sim2dBatchSummary {
 
 export type Sim2dBatchOutcome = { readonly status: 'ok'; readonly batch: Sim2dBatchSummary } | Sim2dFallback;
 
-export { SIM2D_BATTLE_ENV_PHYSICS, type Sim2dElevation, type Sim2dElevationModifiers, type Sim2dElevationModifiersBySide, type Sim2dFormation, type Sim2dTerrain } from './battleEnv';
+export {
+  SIM2D_BATTLE_ENV_PHYSICS,
+  type Sim2dElevation,
+  type Sim2dElevationModifiers,
+  type Sim2dElevationModifiersBySide,
+  type Sim2dFormation,
+  type Sim2dTerrain,
+} from './battleEnv';
 export type {
   Sim2dDynamicProjectileRequest,
   Sim2dDynamicSpawnRequest,
@@ -439,7 +383,9 @@ export type {
   Sim2dHook,
   Sim2dHookContext,
   Sim2dInterceptDecision,
+  Sim2dMeleeInterceptContext,
   Sim2dPreAttackPatch,
+  Sim2dReflectionDamageRequest,
   Sim2dRuntimeOptions,
   Sim2dRuntimeProjectile,
   Sim2dRuntimeUnit,

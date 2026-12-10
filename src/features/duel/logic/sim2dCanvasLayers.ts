@@ -223,6 +223,43 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
       ctx.beginPath();
       ctx.arc(ex, ey, Math.max(7, radWorld * cam.scale * (0.7 + 0.35 * ageRatio)), angle - 0.85, angle + 0.85);
       ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.MeleeShieldBlock) {
+      const r1 = Math.max(8, radWorld * cam.scale * (0.7 + 0.45 * ageRatio));
+      ctx.strokeStyle = palette.shield;
+      ctx.globalAlpha = 0.92 * (1 - ageRatio);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(ex, ey, r1, angle - 0.85, angle + 0.85);
+      ctx.stroke();
+      ctx.globalAlpha = 0.62 * (1 - ageRatio);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(ex, ey, r1 + 4.5, angle - 0.7, angle + 0.7);
+      ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.MeleeReflect) {
+      const lenPx = Math.max(10, Math.min(28, radWorld * cam.scale));
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const tx = ex + cos * lenPx;
+      const ty = ey + sin * lenPx;
+      const mx = ex + cos * lenPx * 0.5 - sin * 3.5;
+      const my = ey + sin * lenPx * 0.5 + cos * 3.5;
+      ctx.strokeStyle = palette.hpBad;
+      ctx.globalAlpha = 0.92 * (1 - ageRatio);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+    } else if (kindCode === SIM2D_EFFECT_KIND.AuraLost) {
+      ctx.strokeStyle = palette.muted;
+      ctx.globalAlpha = 0.75 * (1 - ageRatio);
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(ex, ey, Math.max(12, radWorld * cam.scale * (0.45 + 0.65 * ageRatio)), 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
   }

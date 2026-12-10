@@ -75,6 +75,9 @@
           "combatAbility": {
             "$ref": "#/items/properties/combatAbility"
           },
+          "datClass": {
+            "$ref": "#/items/properties/datClass"
+          },
           "accuracyDispersion": {
             "$ref": "#/items/properties/accuracyDispersion"
           },
@@ -145,6 +148,7 @@
           "armc",
           "cls",
           "combatAbility",
+          "datClass",
           "kind"
         ],
         "additionalProperties": false
@@ -300,6 +304,36 @@
       "combatAbility": {
         "type": "integer",
         "minimum": 0
+      },
+      "datClass": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "auraTasks": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "properties": {
+            "mode": { "type": "string", "enum": ["aura", "formation"] },
+            "attr": { "type": "integer", "minimum": 0 },
+            "v1": { "type": "number" },
+            "v2": { "type": "number" },
+            "range": { "type": "number", "exclusiveMinimum": 0 },
+            "targetUnits": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "integer", "minimum": 0 }
+            },
+            "targetClasses": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "required": ["mode", "attr", "v1", "v2", "range"],
+          "additionalProperties": false
+        }
       },
       "projectilePassThrough": { "type": "boolean" },
       "projectilePassThroughRatio": { "type": "number", "exclusiveMinimum": 0 },
@@ -490,6 +524,7 @@
       "acc",
       "blast",
       "combatAbility",
+      "datClass",
       "atks",
       "arms",
       "armc",

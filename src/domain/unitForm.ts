@@ -98,6 +98,8 @@ export function projectSubformUnit(owner: Unit, form: UnitForm): Unit {
     armc: form.armc,
     cls: form.cls,
     combatAbility: form.combatAbility,
+    datClass: form.datClass,
+    auraTasks: undefined,
     accuracyDispersion: form.accuracyDispersion,
     collisionRadiusX: form.collisionRadiusX,
     collisionRadiusY: form.collisionRadiusY,

@@ -165,9 +165,80 @@ def derive_charge_target(source_unit):
     return val if val != 0 else None
 
 
-def _norm_dat_float(val):
-    rounded = round(float(val), 6)
+def _norm_dat_float(val, digits=6):
+    rounded = round(float(val), digits)
     return int(rounded) if rounded.is_integer() else rounded
+
+
+def derive_dat_class(source_unit, unit_id=None):
+    """issue 2045：从固定 DAT 派生单位 Class（u.class_，fail-closed 非负整数）。"""
+    if not isinstance(source_unit, dict) or 'Class' not in source_unit:
+        raise ValueError(f'Missing Class for unit {unit_id}: {source_unit!r}')
+    val = source_unit['Class']
+    if type(val) is not int or val < 0:
+        raise ValueError(f'Invalid Class for unit {unit_id}: {val!r}')
+    return val
+
+
+def derive_aura_tasks(source_unit, unit_id=None):
+    """issue 2045：从固定 DAT 派生 Task 155 光环/编队任务（严守 (CombatAbility & 96) != 0 且 target_diplomacy == 1，按 (mode, attr, v1, v2, range) 聚合，排除 clf 拆分）。"""
+    if not isinstance(source_unit, dict) or 'CombatAbility' not in source_unit or 'AuraTasks' not in source_unit:
+        raise ValueError(f'Missing CombatAbility/AuraTasks for unit {unit_id}: {source_unit!r}')
+    ca = source_unit['CombatAbility']
+    if type(ca) is not int or ca < 0:
+        raise ValueError(f'Invalid CombatAbility for unit {unit_id}: {ca!r}')
+    tasks = source_unit['AuraTasks']
+    if not isinstance(tasks, list):
+        raise ValueError(f'Invalid AuraTasks for unit {unit_id}: {tasks!r}')
+    if (ca & 96) == 0:
+        return None
+    mode = 'formation' if (ca & 64) != 0 else 'aura'
+    groups = {}
+    for task in tasks:
+        if not isinstance(task, dict):
+            raise ValueError(f'Invalid AuraTask entry for unit {unit_id}: {task!r}')
+        for key in ('cls', 'unit', 'attr', 'v1', 'v2', 'range', 'dip'):
+            if key not in task:
+                raise ValueError(f'Missing {key!r} in AuraTask for unit {unit_id}: {task!r}')
+        dip = task['dip']
+        if type(dip) is not int:
+            raise ValueError(f'Invalid AuraTask dip for unit {unit_id}: {task!r}')
+        if dip != 1:
+            continue
+        cls_id, tgt_unit = task['cls'], task['unit']
+        if type(cls_id) is not int or type(tgt_unit) is not int:
+            raise ValueError(f'Invalid AuraTask target for unit {unit_id}: {task!r}')
+        if cls_id < 0 and tgt_unit < 0:
+            raise ValueError(f'AuraTask missing both class and unit target for unit {unit_id}: {task!r}')
+        attr, v1, v2, rng = task['attr'], task['v1'], task['v2'], task['range']
+        for label, num in (('attr', attr), ('v1', v1), ('v2', v2), ('range', rng)):
+            if isinstance(num, bool) or not isinstance(num, (int, float)) or not math.isfinite(num):
+                raise ValueError(f'Invalid AuraTask {label} for unit {unit_id}: {task!r}')
+        attr_int = int(round(attr))
+        if attr_int < 0 or abs(attr - attr_int) >= 1e-6:
+            raise ValueError(f'Non-integer AuraTask attr for unit {unit_id}: {task!r}')
+        if rng <= 0:
+            raise ValueError(f'Non-positive AuraTask range for unit {unit_id}: {task!r}')
+        v1_norm = _norm_dat_float(v1, 7)
+        v2_norm = _norm_dat_float(v2, 6)
+        rng_norm = _norm_dat_float(rng, 6)
+        gkey = (mode, attr_int, v1_norm, v2_norm, rng_norm)
+        bucket = groups.setdefault(gkey, {'units': set(), 'classes': set()})
+        if tgt_unit >= 0:
+            bucket['units'].add(tgt_unit)
+        if cls_id >= 0:
+            bucket['classes'].add(cls_id)
+    if not groups:
+        return None
+    out = []
+    for (g_mode, attr_int, v1_norm, v2_norm, rng_norm), bucket in sorted(groups.items()):
+        rec = {'mode': g_mode, 'attr': attr_int, 'v1': v1_norm, 'v2': v2_norm, 'range': rng_norm}
+        if bucket['units']:
+            rec['targetUnits'] = sorted(bucket['units'])
+        if bucket['classes']:
+            rec['targetClasses'] = sorted(bucket['classes'])
+        out.append(rec)
+    return out
 
 
 def derive_outline_radii(source_unit):
@@ -398,6 +469,10 @@ def main():
         if type(combat_ability) is not int or combat_ability < 0:
             raise ValueError(f"Missing or invalid CombatAbility for unit {u['id']}: {combat_ability!r}")
         u['combatAbility'] = combat_ability
+        u['datClass'] = derive_dat_class(source_unit, u['id'])
+        aura_tasks = derive_aura_tasks(source_unit, u['id'])
+        if aura_tasks is not None:
+            u['auraTasks'] = aura_tasks
         if source_unit:
             for field in ('BlastDamage', 'BlastAttackLevel', 'FriendlyFireDamage'):
                 if field in source_unit:
@@ -480,6 +555,7 @@ def main():
             zh=f"{entry['zh']}（{zh_suffix}）",
             **combat_stats(alternate),
             combatAbility=form_ca,
+            datClass=derive_dat_class(form_dat, target),
             **enrich_form_dat_fields(form_dat, _DU),
         )
 

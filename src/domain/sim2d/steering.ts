@@ -73,6 +73,11 @@ export function ensureSteeringScratch(s: SteeringScratch, n: number): void {
   s.combatRadii = new Float64Array(cap);
 }
 
+/** issue 2045：含外放移速光环的当 tick 有效移速（格/秒） */
+export function effectiveUnitSpeed(u: Sim2dRuntimeUnit): number {
+  return u.speed * u.special.auraSpeedMult;
+}
+
 function computeFlankDirection(
   u: Sim2dRuntimeUnit,
   dirX: number,
@@ -115,10 +120,7 @@ function computeFlankDirection(
   let tangentW = 0.65;
   if (chokeHalfWidth !== undefined) {
     const maxY = Math.max(0, chokeHalfWidth - u.collisionRadius);
-    const wallBand = Math.max(
-      SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_MIN,
-      u.combatRadius * SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_RADIUS_MULT,
-    );
+    const wallBand = Math.max(SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_MIN, u.combatRadius * SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_RADIUS_MULT);
     if (Math.abs(u.y) >= maxY - wallBand && Math.abs(u.y) > 1e-6) wantYSign = u.y > 0 ? -1 : 1;
     axialW = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_FLANK_AXIAL_WEIGHT;
     tangentW = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_FLANK_TANGENT_WEIGHT;
@@ -258,13 +260,14 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       const dy = target.y - u.y;
       const dist = Math.hypot(dx, dy);
       if (dist > EPS) u.facing = Math.atan2(dy, dx);
+      const effSpeed = effectiveUnitSpeed(u);
       if (d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS) {
         u.vx = 0;
         u.vy = 0;
         u.stuckTime = 0;
         u.lastProgressDist = d;
         u.state = time <= u.attackFlashUntil ? SIM2D_UNIT_STATE.Attacking : SIM2D_UNIT_STATE.Idle;
-      } else if (u.speed > EPS && dist > EPS) {
+      } else if (effSpeed > EPS && dist > EPS) {
         if (d < u.lastProgressDist - 0.02) {
           u.stuckTime = 0;
           u.lastProgressDist = d;
@@ -272,8 +275,8 @@ export function runPhase1Steering(ctx: Phase1Context): void {
           u.stuckTime += dt;
         }
         const [mx, my] = computeFlankDirection(u, dx / dist, dy / dist, units, grid, scratch.neighbors, maxCombatR, ctx.chokeHalfWidth);
-        u.vx = mx * u.speed;
-        u.vy = my * u.speed;
+        u.vx = mx * effSpeed;
+        u.vy = my * effSpeed;
         u.state = SIM2D_UNIT_STATE.Moving;
       } else {
         u.vx = 0;
@@ -314,7 +317,8 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       const dist = Math.hypot(dx, dy);
       if (dist > EPS) u.facing = Math.atan2(dy, dx);
 
-      const canKite = kite.enabled && !hasMeleeFront && !kite.capHit && u.speed > EPS;
+      const effSpeed = effectiveUnitSpeed(u);
+      const canKite = kite.enabled && !hasMeleeFront && !kite.capHit && effSpeed > EPS;
       const bothKiting = kiteA.enabled && kiteB.enabled && prevTriggeredA && prevTriggeredB && !kiteA.capHit && !kiteB.capHit && !hasMeleeA && !hasMeleeB;
       const nearest = sel.nearestEnemy;
       const inBlindZone = nearest !== null && u.minRange > EPS && sel.nearestDist < u.minRange - 1e-6;
@@ -330,8 +334,8 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         }
         kite.activeRetreatThisTick = true;
         const [mx, my] = computeRetreatDirection(u, nearest);
-        u.vx = mx * u.speed;
-        u.vy = my * u.speed;
+        u.vx = mx * effSpeed;
+        u.vy = my * effSpeed;
         u.facing = Math.atan2(my, mx);
         u.state = SIM2D_UNIT_STATE.Kiting;
         continue;
@@ -345,9 +349,9 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         if (time >= u.nextAttackStartAt - EPS) {
           scratch.incomingDmg[target.id]! += estimateRangedDamage(u, target) * SIM2D_PHYSICS.SAME_TICK_RESERVE_WEIGHT;
         }
-      } else if (d > fireStopDist + 1e-6 && u.speed > EPS && dist > EPS) {
-        u.vx = (dx / dist) * u.speed;
-        u.vy = (dy / dist) * u.speed;
+      } else if (d > fireStopDist + 1e-6 && effSpeed > EPS && dist > EPS) {
+        u.vx = (dx / dist) * effSpeed;
+        u.vy = (dy / dist) * effSpeed;
         u.state = SIM2D_UNIT_STATE.Moving;
       } else {
         u.vx = 0;
@@ -441,10 +445,7 @@ export function runPhase5MoveAndSeparate(
         if (dist <= EPS) {
           // P2-4：严格镜像对称重合点兜底法向（窄口贴壁改为轴向跨行破平，防纯 Y 推墙死锁）
           if (a.side !== b.side) [nx, ny] = [-a.sideSign, 0];
-          else if (
-            chokeHalfWidth !== undefined &&
-            Math.abs(a.y) >= Math.max(0, chokeHalfWidth - Math.max(a.collisionRadius, b.collisionRadius)) - 1e-4
-          ) {
+          else if (chokeHalfWidth !== undefined && Math.abs(a.y) >= Math.max(0, chokeHalfWidth - Math.max(a.collisionRadius, b.collisionRadius)) - 1e-4) {
             const pushBack = a.slotInRow !== b.slotInRow ? a.slotInRow < b.slotInRow : a.rowIndex < b.rowIndex;
             [nx, ny] = [pushBack ? -a.sideSign : a.sideSign, 0];
           } else if (a.slotInRow !== b.slotInRow) [nx, ny] = [0, a.slotInRow < b.slotInRow ? -1 : 1];

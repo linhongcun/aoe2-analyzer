@@ -36,6 +36,11 @@ export function createKillScalingHook(input: Sim2dInput, telemetry: Sim2dSpecial
       if (killer.special.killStacks > telemetry[killer.side].maxKillStacks) {
         telemetry[killer.side].maxKillStacks = killer.special.killStacks;
       }
+      const kRow = telemetry[killer.side].rows[killer.rowIndex];
+      if (kRow) {
+        kRow.totalKillStacksGained += 1;
+        if (killer.special.killStacks > kRow.maxKillStacks) kRow.maxKillStacks = killer.special.killStacks;
+      }
     },
   };
 }

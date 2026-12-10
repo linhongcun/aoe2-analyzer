@@ -45,8 +45,16 @@ function expectedKindsForBase(u: Unit, civ: string, age: number): UnmodeledKind[
   const ct = u.chargeType ?? 0;
   const shipOrBldOnly = (ct === 6 || ct === 7) && typeof u.chargeTarget === 'number' && u.chargeTarget > 0 && (u.chargeTarget & 0xbf) === 0;
   if (ct > 0 && (!shipOrBldOnly || ((u.chargeTarget! & 0x40) !== 0 && u.cls.includes(16)))) out.push('charge');
-  const fullMulti = (u.totalProjectiles ?? 1) > 1 && !u.hasSecondaryProjectile && u.acc === 100 && !(u.accuracyDispersion && u.accuracyDispersion > 0) && !(u.blast > 0) && !(u.chargeType && u.chargeType > 0) && !u.projectilePassThrough;
-  if (((u.totalProjectiles ?? 0) > 1 && !fullMulti) || bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 102, 1) || hasPositiveEcoAttr(b.eco, u.id, 107, 1))) out.push('multi-projectile');
+  const fullMulti =
+    (u.totalProjectiles ?? 1) > 1 &&
+    !u.hasSecondaryProjectile &&
+    u.acc === 100 &&
+    !(u.accuracyDispersion && u.accuracyDispersion > 0) &&
+    !(u.blast > 0) &&
+    !(u.chargeType && u.chargeType > 0) &&
+    !u.projectilePassThrough;
+  if (((u.totalProjectiles ?? 0) > 1 && !fullMulti) || bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 102, 1) || hasPositiveEcoAttr(b.eco, u.id, 107, 1)))
+    out.push('multi-projectile');
   if (u.blast > 0 || bonuses.some((b) => hasPositiveEcoAttr(b.eco, u.id, 22, 1e-9))) out.push('splash');
   if (u.form?.kind === 'dismount') out.push('dismount');
   if (u.form?.kind === 'barrage' || u.form?.kind === 'weapon') out.push('form-switch');
@@ -109,7 +117,10 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       const civsToCheck = [...new Set([u.civs[0]!, ...(['Bengalis', 'Georgians', 'Wu', 'Poles'] as const).filter((c) => u.civs.includes(c))])];
       for (const civ of civsToCheck) {
         const list = detectUnitUnmodeled({ unit: u, civ, age: Math.max(u.age, 4), selectedTechs: [] });
-        expect(list.map((m) => m.kind), `${u.id}:${civ}`).toEqual(expectedKindsForBase(u, civ, Math.max(u.age, 4)));
+        expect(
+          list.map((m) => m.kind),
+          `${u.id}:${civ}`,
+        ).toEqual(expectedKindsForBase(u, civ, Math.max(u.age, 4)));
         for (const m of list) expect(forbidden.test(m.pill) || forbidden.test(m.detail)).toBe(false);
       }
     }
@@ -135,22 +146,48 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       [569, 'Franks', 4, []],
     ];
     for (const [uid, civ, age, pills] of pillCases) {
-      expect(detectUnitUnmodeled({ unit: byId[uid]!, civ, age, selectedTechs: [] }).map((m) => m.pill), `${uid}:${civ}`).toEqual(pills);
+      expect(
+        detectUnitUnmodeled({ unit: byId[uid]!, civ, age, selectedTechs: [] }).map((m) => m.pill),
+        `${uid}:${civ}`,
+      ).toEqual(pills);
     }
     // #1522 Jomsviking chargeTarget=320 only against ships
     expect(detectUnitUnmodeled({ unit: byId[2711]!, civ: 'Danes', age: 4, selectedTechs: [], opponents: [byId[569]!] })).toEqual([]);
-    expect(detectUnitUnmodeled({ unit: byId[2711]!, civ: 'Danes', age: 4, selectedTechs: [], opponents: [byId[442]!] }).map((m) => m.pill)).toEqual(['充能远程攻击']);
+    expect(detectUnitUnmodeled({ unit: byId[2711]!, civ: 'Danes', age: 4, selectedTechs: [], opponents: [byId[442]!] }).map((m) => m.pill)).toEqual([
+      '充能远程攻击',
+    ]);
 
     // combatAbility guards, BDR eco fold, subform regenRate isolation & regen deduplication in civ rank
-    expect([normalizeCombatAbility(-5), normalizeCombatAbility(Number.NaN), normalizeCombatAbility(132.9), hasIgnoreArmor(-1), hasResistIgnoreArmor(-2)]).toEqual([0, 0, 132, false, false]);
-    expect([applyBonusDamageResistanceEco(0, [{ a: 24, op: 'set', v: 0.25 }, { a: 24, op: 'mul', v: 0 }], 875), applyBonusDamageResistanceEco(0, [{ a: 24, op: 'set', v: Number.NaN }], 875)]).toEqual([0, 0]);
-    expect(resolveUnitForm({ ...CORE, units: CORE.units.map((u) => (u.id === 1962 ? { ...u, regenRate: 40 } : u)) }, 1980).rawTarget?.regenRate).toBeUndefined();
+    expect([
+      normalizeCombatAbility(-5),
+      normalizeCombatAbility(Number.NaN),
+      normalizeCombatAbility(132.9),
+      hasIgnoreArmor(-1),
+      hasResistIgnoreArmor(-2),
+    ]).toEqual([0, 0, 132, false, false]);
+    expect([
+      applyBonusDamageResistanceEco(
+        0,
+        [
+          { a: 24, op: 'set', v: 0.25 },
+          { a: 24, op: 'mul', v: 0 },
+        ],
+        875,
+      ),
+      applyBonusDamageResistanceEco(0, [{ a: 24, op: 'set', v: Number.NaN }], 875),
+    ]).toEqual([0, 0]);
+    expect(
+      resolveUnitForm({ ...CORE, units: CORE.units.map((u) => (u.id === 1962 ? { ...u, regenRate: 40 } : u)) }, 1980).rawTarget?.regenRate,
+    ).toBeUndefined();
     expect(buildUnitCivRank(ctx, { ...byId[567]!, regenRate: 30 }, 4).commonMechanisms).toContain('生命回复');
   });
 
   it('locks tech pass-through (902/1379), reflection (1006), tech charge (884/909/1474) & armyCost quotes', () => {
     expect(Object.fromEntries(units.filter((u) => u.regenRate !== undefined).map((u) => [u.id, u.regenRate]))).toEqual({ 692: 40, 694: 40, 1966: 15 });
-    expect(DAT.projectilePassThrough).toEqual({ Malon: { units: [6, 7, 185, 2569, 2571], buildings: [], ratio: 0.3 }, Pirotechnia: { units: [5], buildings: [], ratio: 0.15 } });
+    expect(DAT.projectilePassThrough).toEqual({
+      Malon: { units: [6, 7, 185, 2569, 2571], buildings: [], ratio: 0.3 },
+      Pirotechnia: { units: [5], buildings: [], ratio: 0.15 },
+    });
     expect(ARMY_RESEARCH.nodes['884']!.combatUnits).toEqual([38, 74, 75, 77, 283, 473, 567, 569, 1790, 1792, 1793, 1813]);
     expect(ARMY_RESEARCH.nodes['909']!.combatUnits).toEqual([529, 532, 1103, 1302]);
     expect(ARMY_RESEARCH.nodes['1474']!.combatUnits).toEqual([2703, 2704]);
@@ -171,13 +208,21 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
 
     // Pure boundary checks on reflection/charge/single-shot helpers
     const e = (a: number, op: string, v: number, t = [1922]): DatEco => ({ a, op, v, t });
-    expect([hasPositiveDamageReflection([e(118, 'add', 0.25)], 1922), hasPositiveDamageReflection([e(118, 'set', 0.25), e(118, 'mul', 0)], 1922)]).toEqual([true, false]);
+    expect([hasPositiveDamageReflection([e(118, 'add', 0.25)], 1922), hasPositiveDamageReflection([e(118, 'set', 0.25), e(118, 'mul', 0)], 1922)]).toEqual([
+      true,
+      false,
+    ]);
     expect(resolveTechChargeGrant([e(62, 'set', 6, [532]), e(61, 'set', 3, [532])], 532, 0)).toEqual({ chargeType: 6, chargeEvent: 3 });
     expect(resolveTechChargeGrant([e(62, 'set', 6, [532])], 532, 6)).toBeNull();
-    expect([isSingleShotChargeProjectileEco([e(107, 'set', 1, [2704])], 2704, { chargeType: 6, chargeEvent: 3 }), isSingleShotChargeProjectileEco([e(107, 'set', 2, [2704])], 2704, { chargeType: 6, chargeEvent: 3 })]).toEqual([true, false]);
+    expect([
+      isSingleShotChargeProjectileEco([e(107, 'set', 1, [2704])], 2704, { chargeType: 6, chargeEvent: 3 }),
+      isSingleShotChargeProjectileEco([e(107, 'set', 2, [2704])], 2704, { chargeType: 6, chargeEvent: 3 }),
+    ]).toEqual([true, false]);
 
     // Gothikon 1474 merges single-shot charge, Druzhina 513 offsets 281, Pirotechnia 902 stays in preset, Lamellar 1006 manual-only
-    expect(detectUnitUnmodeled({ unit: byId[2704]!, civ: 'Varangians', age: 4, selectedTechs: [techById[1474]!] }).map((m) => m.pill)).toEqual(['充能远程攻击 · 哥瑟砍']);
+    expect(detectUnitUnmodeled({ unit: byId[2704]!, civ: 'Varangians', age: 4, selectedTechs: [techById[1474]!] }).map((m) => m.pill)).toEqual([
+      '充能远程攻击 · 哥瑟砍',
+    ]);
     expect(detectUnitUnmodeled({ unit: byId[281]!, civ: 'Slavs', age: 4, selectedTechs: [techById[513]!] })).toEqual([]);
     const itPreset = presetUpTo(simTechs(ctx, byId[5]!, 'Italians'), 4, 'Italians');
     expect(itPreset.has(902)).toBe(true);
@@ -189,7 +234,9 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
     expect(applicableUnmodeledTechIds(khiAvail, 1922, liao.combatAbility ?? 0, liao.chargeType ?? 0).has(1006)).toBe(true);
     expect(khiPreset.has(1006)).toBe(false);
     const oppF = fighterFull(567, 'Japanese').F;
-    expect(oneVOneFight(fighterFrom(liao, simulate(ctx, liao, 'Khitans', 4, new Set([...khiPreset, 1006]), new Set())), oppF)).toEqual(oneVOneFight(fighterFrom(liao, simulate(ctx, liao, 'Khitans', 4, khiPreset, new Set())), oppF));
+    expect(oneVOneFight(fighterFrom(liao, simulate(ctx, liao, 'Khitans', 4, new Set([...khiPreset, 1006]), new Set())), oppF)).toEqual(
+      oneVOneFight(fighterFrom(liao, simulate(ctx, liao, 'Khitans', 4, khiPreset, new Set())), oppF),
+    );
 
     // ArmyCost exact quotes for Romans 884, Khitans 1006, Byzantines 909 & negative rejection
     for (const [civ, uid, qty, tid, expTotal] of [
@@ -201,15 +248,17 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       expect(armyResearchChoices(prodCtx, cfg, false, ARMY_RESEARCH)).toContain(tid);
       expect(evaluateArmyCost(prodCtx, cfg, ARMY_RESEARCH)).toMatchObject({ blocked: [], partial: false, total: expTotal });
     }
-    expect(evaluateArmyCost(prodCtx, { ...emptyArmyCost('Khitans', '4'), rows: [{ unit: 1372, qty: '10' }], targets: ['t:1006'] }, ARMY_RESEARCH).ledger.find((l) => l.id === 1006)?.status).toBe('invalid');
+    expect(
+      evaluateArmyCost(prodCtx, { ...emptyArmyCost('Khitans', '4'), rows: [{ unit: 1372, qty: '10' }], targets: ['t:1006'] }, ARMY_RESEARCH).ledger.find(
+        (l) => l.id === 1006,
+      )?.status,
+    ).toBe('invalid');
   });
 
   it('issue 2017 partitionDuelSpecialMechanisms: 2D 实算分流、降级恢复与范围外机制守卫（零误伤跨页）', () => {
     const allActive = new Set(SIM2D_SPECIAL_MECH_ORDER);
-    const runPart = (
-      entries: Parameters<typeof collectDuelUnmodeled>[0],
-      engineMode: 'sim2d' | 'analytic' | 'static',
-    ) => partitionDuelSpecialMechanisms(collectDuelUnmodeled(entries), { engineMode, activeSim2dMechs: allActive });
+    const runPart = (entries: Parameters<typeof collectDuelUnmodeled>[0], engineMode: 'sim2d' | 'analytic' | 'static') =>
+      partitionDuelSpecialMechanisms(collectDuelUnmodeled(entries), { engineMode, activeSim2dMechs: allActive });
 
     // 1. 7 类代表项在 sim2d 下全部移入 modeled，降级 analytic 下全部恢复 unmodeled 且 hasRecoverable=true
     const cases: [number, string, number[], string][] = [
@@ -226,16 +275,39 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       [7, 'Mayans', [485], 'secondary-projectile'],
       [539, 'Armenians', [], 'secondary-projectile'],
       [1751, 'Gurjaras', [], 'dodge-shield'],
+      // issue 2045：编队与英雄光环、铁浮屠近战格挡盾、契丹札甲近战反伤
+      [1803, 'Georgians', [], 'formation-aura'],
+      [1805, 'Georgians', [], 'formation-aura'],
+      [1790, 'Romans', [], 'unit-aura'],
+      [1792, 'Romans', [], 'unit-aura'],
+      [1954, 'Wei', [], 'unit-aura'],
+      [1966, 'Shu', [], 'unit-aura'],
+      [1978, 'Wu', [], 'unit-aura'],
+      [1959, 'Shu', [1070], 'formation-aura'],
+      [567, 'Saxons', [1464], 'formation-aura'],
+      [1908, 'Jurchens', [], 'melee-shield'],
+      [1910, 'Jurchens', [], 'melee-shield'],
+      [6, 'Khitans', [1006], 'melee-reflection'],
+      [1922, 'Khitans', [1006], 'melee-reflection'],
     ];
     for (const [uid, civ, tids, expectedMech] of cases) {
       const entry = [{ side: 'a' as const, badge: 'A', unit: byId[uid]!, civ, age: 4, selectedTechs: tids.map((id) => techById[id]!) }];
       const simP = runPart(entry, 'sim2d');
-      expect(simP.modeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId), `${uid}:${civ}`).toContain(expectedMech);
-      expect(simP.unmodeled.flatMap((e) => e.mechanisms).filter((m) => m.sim2dMechId === expectedMech), `${uid}:${civ}`).toEqual([]);
+      expect(
+        simP.modeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId),
+        `${uid}:${civ}`,
+      ).toContain(expectedMech);
+      expect(
+        simP.unmodeled.flatMap((e) => e.mechanisms).filter((m) => m.sim2dMechId === expectedMech),
+        `${uid}:${civ}`,
+      ).toEqual([]);
       const fbP = runPart(entry, 'analytic');
       expect(fbP.modeled).toEqual([]);
       expect(fbP.hasRecoverable).toBe(true);
-      expect(fbP.unmodeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId), `${uid}:${civ}`).toContain(expectedMech);
+      expect(
+        fbP.unmodeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId),
+        `${uid}:${civ}`,
+      ).toContain(expectedMech);
     }
 
     // 2. 混编胡斯派战车 + 友军 + 敌方远程：hussite-cover + secondary-projectile 均入 modeled
@@ -247,21 +319,29 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       ],
       'sim2d',
     );
-    expect(hussiteMix.modeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId)).toEqual(expect.arrayContaining(['secondary-projectile', 'hussite-cover']));
+    expect(hussiteMix.modeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId)).toEqual(
+      expect.arrayContaining(['secondary-projectile', 'hussite-cover']),
+    );
 
-    // 3. 范围外机制严禁被误移（532+909 虹吸管、1907 火箭推车、1252 单形态下马步兵、1070 盘蛇阵、1464 盾墙、1790 百夫长光环）
+    // 3. 范围外机制严禁被误移（532+909 虹吸管、1907 火箭推车、1252 单形态下马步兵、1069 连弩齐射及 issue 2046 白毦减速/辽刀流血/火矛与扈从充能远程/伤员增伤）
     const dismounted1252 = projectSubformUnit(byId[1225]!, byId[1225]!.form!);
     const outOfScope: [Unit, string, number[], string][] = [
       [byId[532]!, 'Byzantines', [909], 'charge'],
       [byId[1907]!, 'Koreans', [], 'multi-projectile'],
       [dismounted1252, 'Bulgarians', [], 'dismount'],
-      [byId[1790]!, 'Romans', [], 'aura'],
       [byId[4]!, 'Shu', [1069], 'multi-projectile'],
-      [byId[1959]!, 'Shu', [1070], 'aura'],
+      [byId[1959]!, 'Shu', [1070], 'on-hit'],
+      [byId[1922]!, 'Khitans', [1006], 'on-hit'],
+      [byId[1901]!, 'Khitans', [], 'charge'],
+      [byId[2705]!, 'Saxons', [1464], 'charge'],
+      [byId[2566]!, 'Purus', [], 'damaged-bonus'],
     ];
     for (const [u, civ, tids, expectedKind] of outOfScope) {
       const p = runPart([{ side: 'a', badge: 'A', unit: u, civ, age: 4, selectedTechs: tids.map((id) => techById[id]!) }], 'sim2d');
-      expect(p.unmodeled.flatMap((e) => e.mechanisms).some((m) => m.kind === expectedKind && m.sim2dMechId === undefined), `${u.id}:${civ}:${expectedKind}`).toBe(true);
+      expect(
+        p.unmodeled.flatMap((e) => e.mechanisms).some((m) => m.kind === expectedKind && m.sim2dMechId === undefined),
+        `${u.id}:${civ}:${expectedKind}`,
+      ).toBe(true);
     }
   });
 });

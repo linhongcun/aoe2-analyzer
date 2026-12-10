@@ -35,6 +35,11 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
   };
   const wagonsBySide: Record<Sim2dSide, Sim2dRuntimeUnit[]> = { a: [], b: [] };
   const otherAllyAlive: Record<Sim2dSide, number> = { a: 0, b: 0 };
+  const fallbackWagonRow: Record<Sim2dSide, number> = {
+    a: input.a.findIndex((r) => Boolean(r.special?.hussiteCover)),
+    b: input.b.findIndex((r) => Boolean(r.special?.hussiteCover)),
+  };
+  const mitigatorRowByTarget = new Map<number, number>();
 
   return {
     id: 'hussite-cover',
@@ -89,6 +94,7 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
             angle: Math.atan2(-proj.dirY, -proj.dirX),
             duration: 0.25,
           });
+          mitigatorRowByTarget.set(target.id, w.rowIndex);
           return { action: 'mitigate', multiplier: 0.5 };
         }
       }
@@ -97,6 +103,10 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
     onHit(_ctx, _attacker, target, hit) {
       if (hit.mitigatedDamage && hit.mitigatedDamage > 0) {
         telemetry[target.side].hussiteMitigated += hit.mitigatedDamage;
+        const wRowIdx = mitigatorRowByTarget.get(target.id) ?? fallbackWagonRow[target.side];
+        mitigatorRowByTarget.delete(target.id);
+        const wRow = wRowIdx >= 0 ? telemetry[target.side].rows[wRowIdx] : undefined;
+        if (wRow) wRow.hussiteMitigated += hit.mitigatedDamage;
       }
     },
   };

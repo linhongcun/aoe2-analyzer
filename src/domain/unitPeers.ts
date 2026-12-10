@@ -279,12 +279,14 @@ export function buildPeerDuelSpec(colA: PeerColumn, colB: PeerColumn, unitById: 
   const age = Math.max(1, Math.min(4, Math.max(duelMinAge(effOwnerA, civA), duelMinAge(effOwnerB, civB))));
   const techs: TechSpec = age === 4 ? 'f' : 'c';
   const suicide = colA.unit.rof <= 0 || colB.unit.rof <= 0;
-  const mode: Mode = suicide ? '1' : 'r';
+  const uniqueHero = colA.unit.cls.includes(36) || colB.unit.cls.includes(36);
+  const single = suicide || uniqueHero;
+  const mode: Mode = single ? '1' : 'r';
   const params = new URLSearchParams({
     a: fmtSide({ uid: effUidA, civ: civA, age, ageSet: true, techs }),
     b: fmtSide({ uid: effUidB, civ: civB, age, ageSet: true, techs }),
     m: mode,
-    ...(suicide ? {} : { bud: String(DUEL_NUMERIC_BOUNDS.bud.def) }),
+    ...(single ? {} : { bud: String(DUEL_NUMERIC_BOUNDS.bud.def) }),
   });
   return {
     href: `/duel?${params.toString()}`,
@@ -293,7 +295,7 @@ export function buildPeerDuelSpec(colA: PeerColumn, colB: PeerColumn, unitById: 
     age,
     techs,
     mode,
-    budget: suicide ? null : DUEL_NUMERIC_BOUNDS.bud.def,
+    budget: single ? null : DUEL_NUMERIC_BOUNDS.bud.def,
     replacedFreeSummon: colA.id !== effUidA || colB.id !== effUidB,
   };
 }

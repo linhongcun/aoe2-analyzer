@@ -69,8 +69,8 @@ test('AC-2 & AC-1: 鞑靼 +50% 与格鲁吉亚 -40% 高地实算、结果被动�
   await expect(page.locator('#duel-res .duel-win')).toContainText('B · 重装骑射手 获胜');
   await expect(page.locator('[data-t="replay-legend-elevation"]')).toContainText('B 占高地坡区');
 
-  // 格鲁吉亚 28 精锐莫纳斯帕占高地 vs 法兰克 22 游侠：平地负 -> 高地反杀
-  await openHash('/duel?a=1805.Georgians.4.f&b=569.Franks.4.f&m=n&na=28&nb=22', { ready: '#duel-res' });
+  // 格鲁吉亚 20 精锐莫纳斯帕占高地 vs 法兰克 22 游侠：平地负 -> 高地反杀（issue 2045 接入莫纳斯帕编队加攻后仍保持平地 B 胜 -> 高地 A 胜）
+  await openHash('/duel?a=1805.Georgians.4.f&b=569.Franks.4.f&m=n&na=20&nb=22', { ready: '#duel-res' });
   await expect(page.locator('#duel-res .duel-win')).toContainText('B · 游侠 获胜');
   await page.locator('[data-t="duel-env-el-a"]').click();
   expect(hashParams(page).get('el')).toBe('a');
@@ -151,7 +151,10 @@ test('AC-3 & AC-5: 散阵与窄口 2D Canvas、动态图例/aria-label、10 局�
 
 test('AC-4: 超 SIM2D_MAX_PER_SIDE 解析回落与 1v1 静态回落诚实披露并保留参数', async ({ page, openHash }) => {
   const overN = SIM2D_MAX_PER_SIDE + 5;
-  await openHash(`/duel?a=588.Slavs.4.f&b=569.Franks.4.f&m=n&na=${overN}&nb=${overN}&el=a&tf=c`, { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+  await openHash(`/duel?a=588.Slavs.4.f&b=569.Franks.4.f&m=n&na=${overN}&nb=${overN}&el=a&tf=c`, {
+    ready: '#duel-res',
+    viewport: { width: 1280, height: 900 },
+  });
   expect(hashParams(page).get('el')).toBe('a');
   expect(hashParams(page).get('tf')).toBe('c');
   await expect(page.locator('[data-t="duel-env-status"]')).toHaveText('超 2D 上限 · 解析暂不计');
@@ -197,11 +200,13 @@ test('AC-6: 360/390/1280px × 浅深双主题零溢出、数字不折行、44×4
 
   // 390px 触控区 >= 44x44 & 紧凑高度守卫
   await page.setViewportSize({ width: 390, height: 844 });
-  const smallBtns = await page.locator('[data-t="duel-env-bar"] button').evaluateAll((els) =>
-    els
-      .map((el) => ({ text: el.textContent?.trim() ?? '', rect: el.getBoundingClientRect() }))
-      .filter((x) => x.rect.width > 0 && x.rect.height > 0 && (x.rect.height < 43.5 || x.rect.width < 43.5)),
-  );
+  const smallBtns = await page
+    .locator('[data-t="duel-env-bar"] button')
+    .evaluateAll((els) =>
+      els
+        .map((el) => ({ text: el.textContent?.trim() ?? '', rect: el.getBoundingClientRect() }))
+        .filter((x) => x.rect.width > 0 && x.rect.height > 0 && (x.rect.height < 43.5 || x.rect.width < 43.5)),
+    );
   expect(smallBtns).toEqual([]);
   const barBox = await page.locator('[data-t="duel-env-bar"]').boundingBox();
   expect(barBox?.height ?? 999).toBeLessThanOrEqual(230);

@@ -1,24 +1,44 @@
 /**
  * issue 2017：2D 战场 Canvas 7 类特色战斗机制轻量矢量绘制层（纯语义令牌，零硬编码色，严守 killScaleMax 门控与窄屏防叠字退化）。
  */
-import {
-  SIM2D_UNIT_FRAME_STRIDE,
-  SIM2D_UNIT_SPECIAL_STRIDE,
-  SIM2D_UNIT_STATE,
-  type Sim2dReplay,
-  type Sim2dUnitMeta,
-} from '../../../domain/sim2d/types';
+import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE, type Sim2dReplay, type Sim2dUnitMeta } from '../../../domain/sim2d/types';
 import type { Sim2dCamera } from './sim2dCanvasLayers';
 import type { Sim2dPalette } from './sim2dPalette';
 
+/** issue 2045：底层绘制外放光环范围圈（仅 auraSourceActive bit 6 置位即实际覆盖 >= 1 名友军时绘制，零画布叠字）。 */
+export function drawUnitAuraRings(ctx: CanvasRenderingContext2D, replay: Sim2dReplay, frameBase: number, cam: Sim2dCamera, palette: Sim2dPalette) {
+  const spFrames = replay.unitSpecialFrames;
+  if (!spFrames) return;
+  const { unitCount, units, unitFrames } = replay;
+  for (let i = 0; i < unitCount; i++) {
+    const u = units[i]!;
+    if (!u.auraRange || u.auraRange <= 0) continue;
+    const uOff = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
+    const st = unitFrames[uOff + 4];
+    if (st === SIM2D_UNIT_STATE.Dead || st === SIM2D_UNIT_STATE.Unborn) continue;
+    const flags = spFrames[(frameBase + i) * SIM2D_UNIT_SPECIAL_STRIDE + 3] ?? 0;
+    if ((flags & 0x40) === 0) continue;
+
+    const sx = cam.toX(unitFrames[uOff]!);
+    const sy = cam.toY(unitFrames[uOff + 1]!);
+    const rPx = Math.max(18, u.auraRange * cam.scale);
+    ctx.save();
+    ctx.fillStyle = palette.hpGood;
+    ctx.globalAlpha = 0.08;
+    ctx.beginPath();
+    ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = palette.hpGood;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 /** 底层绘制胡斯派战车后排 50% 远程减伤掩护扇区（仅 hussiteActive bit 5 置位时绘制，绝不遮挡图标）。 */
-export function drawHussiteCoverSectors(
-  ctx: CanvasRenderingContext2D,
-  replay: Sim2dReplay,
-  frameBase: number,
-  cam: Sim2dCamera,
-  palette: Sim2dPalette,
-) {
+export function drawHussiteCoverSectors(ctx: CanvasRenderingContext2D, replay: Sim2dReplay, frameBase: number, cam: Sim2dCamera, palette: Sim2dPalette) {
   const spFrames = replay.unitSpecialFrames;
   if (!spFrames) return;
   const { unitCount, units, unitFrames } = replay;
@@ -68,8 +88,21 @@ export function drawUnitSpecialMarkers(
   shieldLeft: number,
   armorStrip: number,
   flags: number,
+  facing: number,
   palette: Sim2dPalette,
 ) {
+  // issue 2045：编队实时增益底部柔和绿弧（bit 7，45+ 步兵同屏不叠字）
+  if ((flags & 0x80) !== 0) {
+    ctx.save();
+    ctx.strokeStyle = palette.hpGood;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(sx, sy, rPx + 2.8, Math.PI * 0.22, Math.PI * 0.78);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // 下马步兵持续绿色细虚环
   if (u.spawnKind === 'dismount') {
     ctx.save();
@@ -94,6 +127,18 @@ export function drawUnitSpecialMarkers(
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(sx, sy, rPx + 3.5, start, start + span);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // issue 2045：女真铁浮屠前向亮青短实弧（位置区分躲箭盾顶部弧）
+  if (u.hasMeleeShield && shieldLeft > 0) {
+    ctx.save();
+    ctx.strokeStyle = palette.shield;
+    ctx.globalAlpha = 0.94;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(sx, sy, rPx + 3.8, facing - 0.65, facing + 0.65);
     ctx.stroke();
     ctx.restore();
   }

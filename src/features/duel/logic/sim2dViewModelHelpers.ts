@@ -3,6 +3,7 @@
  */
 import { RETREAT_CAP } from '../../../domain/contactKite';
 import {
+  SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_STATE,
   type Sim2dEvent,
@@ -17,8 +18,10 @@ import type {
   Sim2dMarkerKind,
   Sim2dReplayKind,
   Sim2dReplayMarker,
+  Sim2dReplayViewModel,
   Sim2dRetreatCapLine,
   Sim2dRowMeta,
+  Sim2dSideSpecialPill,
 } from './sim2dViewModel';
 
 const EPS = 1e-6;
@@ -200,6 +203,8 @@ export function buildReplayMarkersAndBanners(params: {
   const rowClearedSeen = new Set<string>();
   const dismountSeen = new Set<Sim2dSide>();
   const shieldBreakSeen = new Set<Sim2dSide>();
+  const meleeShieldBreakSeen = new Set<Sim2dSide>();
+  const auraLostSeen = new Set<Sim2dSide>();
   const chargeHitSeen = new Set<Sim2dSide>();
 
   const pushEvent = (ev: Sim2dEvent) => {
@@ -232,7 +237,15 @@ export function buildReplayMarkersAndBanners(params: {
       const rowMeta = (ev.side === 'a' ? aRowMetas : bRowMetas)[ev.rowIndex];
       if (rowMeta) clearedBannersAll.push({ side: ev.side, rowIndex: ev.rowIndex, tag, name: rowMeta.name, initial: rowMeta.initial, t });
       nonLastRowClearedTimes.push(t);
-      markers.push({ id: `row-cleared-${ev.side}-${ev.rowIndex}`, kind: 'row-cleared', frameIndex: f, t, label: `${tag} 前排清空 ${ts}s`, side: ev.side, rowIndex: ev.rowIndex });
+      markers.push({
+        id: `row-cleared-${ev.side}-${ev.rowIndex}`,
+        kind: 'row-cleared',
+        frameIndex: f,
+        t,
+        label: `${tag} 前排清空 ${ts}s`,
+        side: ev.side,
+        rowIndex: ev.rowIndex,
+      });
       return;
     }
     if (ev.kind === 'kite_start' && (ev.side === 'a' || ev.side === 'b') && !kiteStartSeen.has(ev.side) && f > 0 && f < lastFrame) {
@@ -242,7 +255,14 @@ export function buildReplayMarkersAndBanners(params: {
     }
     if (ev.kind === 'retreat_cap' && (ev.side === 'a' || ev.side === 'b') && !retreatCapSeen.has(ev.side) && f > 0 && f < lastFrame) {
       retreatCapSeen.add(ev.side);
-      markers.push({ id: `retreat-cap-${ev.side}`, kind: 'retreat-cap', frameIndex: f, t, label: `${ev.side.toUpperCase()} 触及 40 格上限 ${ts}s`, side: ev.side });
+      markers.push({
+        id: `retreat-cap-${ev.side}`,
+        kind: 'retreat-cap',
+        frameIndex: f,
+        t,
+        label: `${ev.side.toUpperCase()} 触及 40 格上限 ${ts}s`,
+        side: ev.side,
+      });
       return;
     }
     if (ev.kind === 'disengaged' && !addedDisengaged) {
@@ -252,12 +272,50 @@ export function buildReplayMarkersAndBanners(params: {
     }
     if (ev.kind === 'first_dismount' && (ev.side === 'a' || ev.side === 'b') && !dismountSeen.has(ev.side) && f > 0 && f < lastFrame) {
       dismountSeen.add(ev.side);
-      markers.push({ id: `first-dismount-${ev.side}`, kind: 'first-dismount', frameIndex: f, t, label: `${ev.side.toUpperCase()} 首次下马 ${ts}s`, side: ev.side });
+      markers.push({
+        id: `first-dismount-${ev.side}`,
+        kind: 'first-dismount',
+        frameIndex: f,
+        t,
+        label: `${ev.side.toUpperCase()} 首次下马 ${ts}s`,
+        side: ev.side,
+      });
       return;
     }
     if (ev.kind === 'first_shield_break' && (ev.side === 'a' || ev.side === 'b') && !shieldBreakSeen.has(ev.side) && f > 0 && f < lastFrame) {
       shieldBreakSeen.add(ev.side);
-      markers.push({ id: `first-shield-break-${ev.side}`, kind: 'first-shield-break', frameIndex: f, t, label: `${ev.side.toUpperCase()} 首次破盾 ${ts}s`, side: ev.side });
+      markers.push({
+        id: `first-shield-break-${ev.side}`,
+        kind: 'first-shield-break',
+        frameIndex: f,
+        t,
+        label: `${ev.side.toUpperCase()} 首次破盾 ${ts}s`,
+        side: ev.side,
+      });
+      return;
+    }
+    if (ev.kind === 'first_melee_shield_break' && (ev.side === 'a' || ev.side === 'b') && !meleeShieldBreakSeen.has(ev.side) && f > 0 && f < lastFrame) {
+      meleeShieldBreakSeen.add(ev.side);
+      markers.push({
+        id: `first-melee-shield-break-${ev.side}`,
+        kind: 'first-melee-shield-break',
+        frameIndex: f,
+        t,
+        label: `${ev.side.toUpperCase()} 首次近战格挡 ${ts}s`,
+        side: ev.side,
+      });
+      return;
+    }
+    if (ev.kind === 'aura_source_lost' && (ev.side === 'a' || ev.side === 'b') && !auraLostSeen.has(ev.side) && f > 0 && f < lastFrame) {
+      auraLostSeen.add(ev.side);
+      markers.push({
+        id: `aura-source-lost-${ev.side}`,
+        kind: 'aura-source-lost',
+        frameIndex: f,
+        t,
+        label: `${ev.side.toUpperCase()} 光环源阵亡 ${ts}s`,
+        side: ev.side,
+      });
       return;
     }
     if (ev.kind === 'first_charge_hit' && (ev.side === 'a' || ev.side === 'b') && !chargeHitSeen.has(ev.side) && f > 0 && f < lastFrame) {
@@ -291,9 +349,81 @@ export function buildReplayMarkersAndBanners(params: {
   }
 
   const orderRank: Record<Sim2dMarkerKind, number> = {
-    start: 0, 'opening-start': 1, 'first-fire': 2, 'min-range-enter': 3, 'first-shield-break': 4, 'melee-contact': 5,
-    'first-charge-hit': 6, 'first-kill': 7, 'first-dismount': 8, 'row-cleared': 9, 'kite-start': 10, 'retreat-cap': 11, disengaged: 12, end: 13,
+    start: 0,
+    'opening-start': 1,
+    'first-fire': 2,
+    'min-range-enter': 3,
+    'first-shield-break': 4,
+    'melee-contact': 5,
+    'first-melee-shield-break': 6,
+    'first-charge-hit': 7,
+    'first-kill': 8,
+    'first-dismount': 9,
+    'aura-source-lost': 10,
+    'row-cleared': 11,
+    'kite-start': 12,
+    'retreat-cap': 13,
+    disengaged: 14,
+    end: 15,
   };
   markers.sort((a, b) => a.frameIndex - b.frameIndex || orderRank[a.kind] - orderRank[b.kind]);
   return { markers, clearedBannersAll, nonLastRowClearedTimes };
+}
+
+export function buildSideSpecialPills(vm: Sim2dReplayViewModel, frameIndex: number, side: Sim2dSide, sideAlive: number): Sim2dSideSpecialPill[] {
+  const sf = vm.replay.sideSpecialFrames;
+  if (!sf) return [];
+  const sOff = (frameIndex * 2 + (side === 'a' ? 0 : 1)) * SIM2D_SIDE_SPECIAL_STRIDE;
+  const dismountAlive = Math.round(sf[sOff] ?? 0);
+  const maxStripRecv = Math.round(sf[sOff + 1] ?? 0);
+  const shieldBlocks = Math.round(sf[sOff + 2] ?? 0);
+  const hussiteAlive = Math.round(sf[sOff + 3] ?? 0);
+  const chargeHits = Math.round(sf[sOff + 4] ?? 0);
+  const regenHealed = Math.round(sf[sOff + 5] ?? 0);
+  const maxKillStacks = Math.round(sf[sOff + 6] ?? 0);
+  const auraCoveredNow = Math.round(sf[sOff + 8] ?? 0);
+  const auraSourceState = Math.round(sf[sOff + 9] ?? 0);
+  const formMonaspa = Math.round(sf[sOff + 10] ?? 0);
+  const formSerpentPct = sf[sOff + 11] ?? 0;
+  const formShieldWall = Math.round(sf[sOff + 12] ?? 0);
+  const meleeShieldBlocks = Math.round(sf[sOff + 13] ?? 0);
+  const meleeReflectionDmg = Math.round(sf[sOff + 14] ?? 0);
+  const sideTel = vm.summary.specialTelemetry?.[side];
+  const pills: Sim2dSideSpecialPill[] = [];
+  const auraLabel = side === 'a' ? vm.auraLabelA : vm.auraLabelB;
+  if (auraLabel) {
+    if (auraCoveredNow > 0) {
+      pills.push({ key: 'unit-aura', label: `${auraLabel}生效中 · 覆盖 ${auraCoveredNow} 人`, tone: 'good' });
+    } else if (auraSourceState === 2 && (sideTel?.auraPeakCovered ?? 0) > 0 && (sideAlive > 0 || sideTel?.auraLostAt !== null)) {
+      pills.push({ key: 'unit-aura', label: `${auraLabel}已失效`, tone: 'neutral' });
+    }
+  }
+  const formKind = side === 'a' ? vm.formationKindA : vm.formationKindB;
+  if (formKind && sideAlive > 0 && (sideTel?.formationPeakValue ?? 0) > 0) {
+    if (formKind === 'monaspa') {
+      pills.push({ key: 'formation-aura', label: `莫纳斯帕 +${formMonaspa} 攻`, tone: formMonaspa > 0 ? 'good' : 'neutral' });
+    } else if (formKind === 'coiled-serpent') {
+      const pctLabel = Number(formSerpentPct.toFixed(1));
+      pills.push({ key: 'formation-aura', label: `盘蛇阵 +${pctLabel}% 血`, tone: formSerpentPct > EPS ? 'good' : 'neutral' });
+    } else {
+      pills.push({ key: 'formation-aura', label: `盾墙 +${formShieldWall}/+${formShieldWall} 甲`, tone: formShieldWall > 0 ? 'good' : 'neutral' });
+    }
+  }
+  if (meleeShieldBlocks > 0) pills.push({ key: 'melee-shield', label: `近战格挡 ${meleeShieldBlocks} 次`, tone: 'link' });
+  if (meleeReflectionDmg >= 1) pills.push({ key: 'melee-reflection', label: `近战反伤 ${meleeReflectionDmg} 点`, tone: 'bad' });
+  if (dismountAlive > 0) pills.push({ key: 'dismount', label: `含下马续战 ${dismountAlive}`, tone: 'good' });
+  if (maxStripRecv > 0) pills.push({ key: 'armor-strip', label: `已遭剥甲（最高 -${maxStripRecv}）`, tone: 'warn' });
+  if (shieldBlocks > 0) pills.push({ key: 'dodge-shield', label: `护盾拦截 ${shieldBlocks} 箭`, tone: 'link' });
+  const hasCover = side === 'a' ? vm.hasHussiteCoverA : vm.hasHussiteCoverB;
+  if (hasCover) {
+    pills.push(
+      hussiteAlive > 0
+        ? { key: 'hussite-cover', label: '后排减伤 50% · 生效中', tone: 'link' }
+        : { key: 'hussite-cover', label: '战车阵亡 · 掩护失效', tone: 'neutral' },
+    );
+  }
+  if (chargeHits > 0) pills.push({ key: 'charge-attack', label: `蓄力重击已触发 ${chargeHits} 次`, tone: 'warn' });
+  if (regenHealed >= 1) pills.push({ key: 'regen', label: `累计回血 +${regenHealed}`, tone: 'good' });
+  if (maxKillStacks > 0) pills.push({ key: 'kill-scaling', label: `击杀成长最高 +${maxKillStacks} 攻`, tone: 'link' });
+  return pills;
 }

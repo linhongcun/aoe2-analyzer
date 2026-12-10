@@ -2,14 +2,7 @@
  * issue 2017：机制 ⑦A 施里瓦姆沙骑手充能躲箭盾（chargeType === 4：1751 满盾 5/0.25s⁻¹，1753 满盾 7/0.35s⁻¹）。
  * 拦截所有单体/副弹丸/直线穿透弹道（0 伤害不触发最小伤害 1），不拦截近战与 ranged-splash 投石车溅射。
  */
-import {
-  SIM2D_EFFECT_KIND,
-  type Sim2dHook,
-  type Sim2dInput,
-  type Sim2dRowSpecialConfig,
-  type Sim2dRuntimeUnit,
-  type Sim2dSpecialTelemetry,
-} from '../types';
+import { SIM2D_EFFECT_KIND, type Sim2dHook, type Sim2dInput, type Sim2dRowSpecialConfig, type Sim2dRuntimeUnit, type Sim2dSpecialTelemetry } from '../types';
 
 const EPS = 1e-9;
 
@@ -59,6 +52,8 @@ export function createDodgeShieldHook(input: Sim2dInput, telemetry: Sim2dSpecial
         duration: 0.25,
       });
       telemetry[target.side].shieldBlocks += 1;
+      const tRow = telemetry[target.side].rows[target.rowIndex];
+      if (tRow) tRow.shieldBlocks += 1;
       if (prevInt >= 1 && nextInt === 0 && !firstBreak[target.side]) {
         firstBreak[target.side] = true;
         ctx.recordEvent?.({

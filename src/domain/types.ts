@@ -46,6 +46,7 @@ export type UnitForm = Pick<
   | 'frameDelay'
   | 'garrisonCapacity'
   | 'combatAbility'
+  | 'datClass'
   | 'accuracyDispersion'
   | 'collisionRadiusX'
   | 'collisionRadiusY'
@@ -65,6 +66,16 @@ export interface ConversionResistance {
   chanceMod?: number;
   minTimeMod?: number;
   maxTimeMod?: number;
+}
+
+export interface UnitAuraTask {
+  readonly mode: 'aura' | 'formation';
+  readonly attr: number;
+  readonly v1: number;
+  readonly v2: number;
+  readonly range: number;
+  readonly targetUnits?: readonly number[];
+  readonly targetClasses?: readonly number[];
 }
 
 export interface Unit {
@@ -148,6 +159,10 @@ export interface Unit {
   garrisonCapacity?: number;
   /** 固定 DAT 属性 63（type_50.break_off_combat）完整位掩码（bit 1 无视护甲、bit 2 抵抗无视护甲等）。 */
   combatAbility?: number;
+  /** issue 2045：固定 DAT 单位类别（u.class_，如步兵 6、骑兵含战车 12）。 */
+  datClass?: number;
+  /** issue 2045：固定 DAT 激活态 Task 155 光环/编队元数据（仅 (combatAbility & 96) !== 0 且 target_diplomacy === 1）。 */
+  auraTasks?: readonly UnitAuraTask[];
   /** Issue 1367 / Issue 1919：固定 DAT 主投射物固有直线穿透标记（Projectiles[0] 满足 HitMode === 1 且 (VanishMode & 1) !== 0）。 */
   projectilePassThrough?: boolean;
   /** Issue 1919：固定 DAT 主投射物显式自定义穿透伤害倍率（仅固有直线穿透成立且 (SmartMode & 2) !== 0 时导出正有限数，如飞轮刃 1741/1743 为 1；SmartMode=0 时省略，绝不伪造引擎默认 0.5）。 */

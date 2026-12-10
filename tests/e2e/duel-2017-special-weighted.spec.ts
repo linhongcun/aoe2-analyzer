@@ -2,15 +2,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { mixedDataVersion } from '../../src/domain/mixedDuelParams';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
-import {
-  applyTheme,
-  expect,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  hashParams,
-  test,
-  type Page,
-} from './fixtures';
+import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
 
 const DATA_SOURCES = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'));
 const CURRENT_DATA = mixedDataVersion(DATA_SOURCES);
@@ -29,10 +21,7 @@ async function expectCanvasNonEmpty(page: Page, scope = '[data-t="battle-replay"
 }
 
 async function expectAxeZero(page: Page, label: string) {
-  const res = await new AxeBuilder({ page })
-    .include('main')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
+  const res = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(res.violations, `${label} Axe violations`).toEqual([]);
 }
 
@@ -92,10 +81,7 @@ test('加权性价比配兵（issue 2017 AC-1/AC-4）：三选切换、URL 分�
   expect(Number(mb.rows?.[0]?.qty)).toBe(120);
 });
 
-test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例/事件节点与超限降级恢复（issue 2017 AC-2/AC-3）', async ({
-  page,
-  openHash,
-}) => {
+test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例/事件节点与超限降级恢复（issue 2017 AC-2/AC-3）', async ({ page, openHash }) => {
   // 1. 保加利亚骑兵（下马二阶段）vs 勃艮第精锐马上轻装兵（蓄力攻击）
   await openHash('/duel?a=1225.Bulgarians.4.f.&b=1657.Burgundians.4.f.&m=n&na=8&nb=10', {
     ready: '#duel-res',
@@ -169,10 +155,12 @@ test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例
   await expect(yellowFallback).toContainText('当前降级口径未计入以下特色机制');
   await expect(yellowFallback.locator('[data-t="pk-unmodeled-recoverable-badge"]').first()).toHaveText('2D 可实算 · 降级未计入');
 
-  // 7. 与范围外机制共存：蜀汉白毦兵(1959，盘蛇阵) vs 保加利亚骑兵(1225，下马)
+  // 7. 与范围外机制共存：蜀汉白毦兵(1959，盘蛇阵已迁绿卡 + 命中减速留黄卡) vs 保加利亚骑兵(1225，下马)
   await openHash('/duel?a=1959.Shu.4.f.&b=1225.Bulgarians.4.f.&m=n&na=10&nb=10', { ready: '#duel-res' });
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('阵亡下马二阶段');
-  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('盘蛇阵');
+  await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('盘蛇阵');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toContainText('命中减速');
+  await expect(page.locator('[data-t="pk-unmodeled"]')).not.toContainText('盘蛇阵');
 });
 
 test('多宽度（1280 / 390 / 360）× 浅深双主题零溢出、数字不折行与 Axe WCAG AA 零违规', async ({ page, openHash }) => {

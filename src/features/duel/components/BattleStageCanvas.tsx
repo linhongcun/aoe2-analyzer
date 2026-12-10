@@ -9,10 +9,14 @@ import { observeSim2dTheme, readSim2dPalette } from '../logic/sim2dPalette';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 
 const SPECIAL_LEGEND_META: Readonly<Record<Sim2dSpecialMechId, readonly [string, string]>> = {
+  'unit-aura': ['is-mech-unit-aura', '光环范围（源阵亡失效）'],
+  'formation-aura': ['is-mech-formation-aura', '编队实时增益'],
   dismount: ['is-mech-dismount', '下马重生'],
   'secondary-projectile': ['is-mech-secproj', '主弹道 / 独立副弹丸'],
   'armor-strip': ['is-mech-strip', '破甲削减'],
   'dodge-shield': ['is-mech-shield', '躲箭护盾 / 格挡波纹'],
+  'melee-shield': ['is-mech-melee-shield', '近战格挡盾 / 破盾波纹'],
+  'melee-reflection': ['is-mech-melee-reflect', '近战反伤微闪'],
   'hussite-cover': ['is-mech-hussite', '后排 50% 远程减伤区'],
   'charge-attack': ['is-mech-charge', '蓄力就绪 / 爆发'],
   regen: ['is-mech-regen', '战斗回血'],
@@ -131,12 +135,10 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
 
       <div className="br-legend ds-wrap ds-muted-xs" aria-label="画布图例">
         <span className="br-legend-item ds-inline-sm">
-          <i className="br-dot is-a-active" aria-hidden="true" />
-          A 阵营（实心箭头）
+          <i className="br-dot is-a-active" aria-hidden="true" />A 阵营（实心箭头）
         </span>
         <span className="br-legend-item ds-inline-sm">
-          <i className="br-dot is-b-active" aria-hidden="true" />
-          B 阵营（双环箭头）
+          <i className="br-dot is-b-active" aria-hidden="true" />B 阵营（双环箭头）
         </span>
         {vm.hasRangedOrAoe && (
           <span className="br-legend-item ds-inline-sm">

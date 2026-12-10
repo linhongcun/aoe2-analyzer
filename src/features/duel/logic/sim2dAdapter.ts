@@ -79,6 +79,7 @@ export function buildSim2dRowInput(resolved: Resolved, count: number): Sim2dRowI
     uid: resolved.u.id,
     count,
     pic: resolved.u.pic,
+    ...(resolved.u.datClass !== undefined ? { datClass: resolved.u.datClass } : {}),
     fighter: {
       ...resolved.F,
       cost: unitCost,
@@ -86,12 +87,7 @@ export function buildSim2dRowInput(resolved: Resolved, count: number): Sim2dRowI
   };
 }
 
-function buildSideKite(
-  side: Sim2dSide,
-  summary: Sim2dSummary,
-  rows: readonly Sim2dRowInput[],
-  replay?: Sim2dReplay,
-): SideKiteSummary {
+function buildSideKite(side: Sim2dSide, summary: Sim2dSummary, rows: readonly Sim2dRowInput[], replay?: Sim2dReplay): SideKiteSummary {
   const raw = summary[side].kite;
   const firstRangedIdx = rows.findIndex((r) => r.fighter.ranged);
   const hadMeleeFront = firstRangedIdx > 0;
@@ -295,7 +291,10 @@ export function buildSim2dGroupTimelineMounted(replay: Sim2dReplay): Sim2dGroupT
   const aHasDismount = aDisIdx.length > 0;
   const bHasDismount = bDisIdx.length > 0;
   const points: Sim2dGroupTimelinePoint[] = [];
-  let prevA = -1, prevB = -1, prevAM = -1, prevBM = -1;
+  let prevA = -1,
+    prevB = -1,
+    prevAM = -1,
+    prevBM = -1;
   for (let f = 0; f < frameCount; f++) {
     const base = f * totalRows;
     let aAlive = 0;

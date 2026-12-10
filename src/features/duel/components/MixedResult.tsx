@@ -50,9 +50,7 @@ export function MixedRules() {
           <span className="mix-rules-main">
             <Icon name="info" className="ic mix-rules-ic" />
             <strong className="mix-rules-title">{MIXED_RULE_LABEL}</strong>
-            <span className="mix-rules-brief">
-              单侧 {SIM2D_MAX_PER_SIDE} 人以内运行 2D 逐单位仿真，超限自动回落快速解析引擎
-            </span>
+            <span className="mix-rules-brief">单侧 {SIM2D_MAX_PER_SIDE} 人以内运行 2D 逐单位仿真，超限自动回落快速解析引擎</span>
           </span>
           <span className="mix-rules-toggle">
             <span className="mix-rules-more">查看完整规则</span>
@@ -62,14 +60,21 @@ export function MixedRules() {
         </summary>
         <div className="mix-rules-body">
           <p>
-            按行序配置双方阵型（每方 <span className="num nw">1–3 行</span>）。单侧合计不超过{' '}
-            <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>时运行确定性 2D 逐单位战场仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围溅射/践踏/穿透）；超过上限（最多{' '}
+            按行序配置双方阵型（每方 <span className="num nw">1–3 行</span>）。单侧合计不超过 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>
+            时运行确定性 2D 逐单位战场仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围溅射/践踏/穿透）；超过上限（最多{' '}
             <span className="num nw">{FIGHT_CAP} 个单位</span>）时自动回落快速解析引擎。
           </p>
           <ul>
             <li>固定种子保证相同配置链接每次打开结果完全一致；可在回放区切换随机复试布阵或查看 10 局均值参照。</li>
-            <li>沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D 仿真支持高地坡度（含鞑靼、格鲁吉亚被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>通道，默认开启标准远程溅射友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>回落解析不计友伤与战场环境）。</li>
-            <li>达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或双方拉扯脱离接战时停止，显示停止时的存活数量。</li>
+            <li>
+              沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D
+              仿真支持高地坡度（含鞑靼、格鲁吉亚被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>
+              通道，默认开启标准远程溅射友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超{' '}
+              <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>回落解析不计友伤与战场环境）。
+            </li>
+            <li>
+              达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或双方拉扯脱离接战时停止，显示停止时的存活数量。
+            </li>
             <li>{CONTACT_BOUNDARY}</li>
           </ul>
         </div>
@@ -149,12 +154,14 @@ export function MixedResult({
                   age: row.resolved.age,
                   selectedTechs: selectedTechsOf(row.resolved),
                   assumeHit: fighterUsesAssumeHit(row.resolved.F),
+                  rowIndex: i,
+                  count: sideView.army?.[i]?.count ?? (Number(input[side].rows[i]?.qty) || 1),
                 },
               ]
             : [],
         ),
       ),
-    [a, b],
+    [a, b, input],
   );
 
   const vgSides = useMemo(
@@ -251,16 +258,35 @@ export function MixedResult({
             </span>
             {status === 'win' && winnerTotal && winnerDis > 0 && (
               <small className="note">
-                {' '}· 剩余 <span className="num nw">{winnerTotal.alive} / {winnerTotal.initial}</span>（
-                <span className="num nw">{formatMixedDismountTag(winnerDis)}</span>）
+                {' '}
+                · 剩余{' '}
+                <span className="num nw">
+                  {winnerTotal.alive} / {winnerTotal.initial}
+                </span>
+                （<span className="num nw">{formatMixedDismountTag(winnerDis)}</span>）
               </small>
             )}
             {showStopCounts && (
               <small className="note">
-                {' '}· A 剩余 <span className="num nw">{aArmyData.total.alive} / {aArmyData.total.initial}</span>
-                {aDisTotal > 0 && <>（<span className="num nw">{formatMixedDismountTag(aDisTotal)}</span>）</>} · B 剩余{' '}
-                <span className="num nw">{bArmyData.total.alive} / {bArmyData.total.initial}</span>
-                {bDisTotal > 0 && <>（<span className="num nw">{formatMixedDismountTag(bDisTotal)}</span>）</>}
+                {' '}
+                · A 剩余{' '}
+                <span className="num nw">
+                  {aArmyData.total.alive} / {aArmyData.total.initial}
+                </span>
+                {aDisTotal > 0 && (
+                  <>
+                    （<span className="num nw">{formatMixedDismountTag(aDisTotal)}</span>）
+                  </>
+                )}{' '}
+                · B 剩余{' '}
+                <span className="num nw">
+                  {bArmyData.total.alive} / {bArmyData.total.initial}
+                </span>
+                {bDisTotal > 0 && (
+                  <>
+                    （<span className="num nw">{formatMixedDismountTag(bDisTotal)}</span>）
+                  </>
+                )}
               </small>
             )}
           </h2>
@@ -272,15 +298,18 @@ export function MixedResult({
         <DisengagedNotice aName={aInfo.name} aRng={aInfo.rng} bName={bInfo.name} bRng={bInfo.rng} disengagedAt={disengagedAt} />
       ) : (
         <p role="status">
-          {status === 'timeout' || status === 'limit'
-            ? '下方显示停止时的存活数量。'
-            : status === 'draw'
-              ? '本次交锋双方同时全灭。'
-              : '结果对应本次配置。'}
+          {status === 'timeout' || status === 'limit' ? '下方显示停止时的存活数量。' : status === 'draw' ? '本次交锋双方同时全灭。' : '结果对应本次配置。'}
         </p>
       )}
 
-      <MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
+      <MixedMechNotes
+        a={a}
+        b={b}
+        aTotal={aArmyData.total.initial}
+        bTotal={bArmyData.total.initial}
+        engineKind={outcome.engineKind}
+        friendlyFireOnAllies={friendlyFireOnAllies}
+      />
       <DuelUnmodeledNotes
         mixed
         group
@@ -361,7 +390,8 @@ export function MixedResult({
       <details className="mix-input-snapshot">
         <summary>本次输入与版本</summary>
         {(['a', 'b'] as const).map((key) => {
-          const s = input[key], sideView = key === 'a' ? a : b;
+          const s = input[key],
+            sideView = key === 'a' ? a : b;
           const showMode = mixedSideCanKite(sideView);
           const showRelics = mixedSideRelicMatchedUnits(s.civ, sideView.rows).length > 0;
           const ownTeamLabels = TEAM_BONUSES.filter(([teamCiv, , applies]) => teamCiv === s.civ && sideView.rows.some((r) => r.unit && applies(r.unit))).map(
@@ -371,9 +401,20 @@ export function MixedResult({
             <p key={key}>
               {key.toUpperCase()}：{civByEn(s.civ)?.zh ?? s.civ} / {AGE_ZH[+s.age]} / 科技：
               {s.techs.map((id) => sideView.techs.find((o) => String(o.t.id) === id)?.t.zh ?? id).join('、') || '无科技'}
-              {ownTeamLabels.length > 0 && <> / 本方常驻团队加成：<NumWrappedText text={ownTeamLabels.join('、')} /></>}
+              {ownTeamLabels.length > 0 && (
+                <>
+                  {' '}
+                  / 本方常驻团队加成：
+                  <NumWrappedText text={ownTeamLabels.join('、')} />
+                </>
+              )}
               {showMode && <> / 作战模式：{s.kite === true ? '边走边射（拉扯）' : '站桩输出'}</>}
-              {showRelics && <> / 驻守圣物：<span className="num nw">{parseRelicCount(s.relics)} 件</span></>}
+              {showRelics && (
+                <>
+                  {' '}
+                  / 驻守圣物：<span className="num nw">{parseRelicCount(s.relics)} 件</span>
+                </>
+              )}
               <br />
               单位与数量：
               {s.rows.map((r, i) => {

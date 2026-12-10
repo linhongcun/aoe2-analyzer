@@ -17,6 +17,17 @@ export interface UnitSpecialState {
   bonusMaxHp: number;
   armorStripMelee: number;
   armorStripPierce: number;
+  /** issue 2045：外放光环、编队增益与铁浮屠近战格挡盾运行时状态 */
+  auraSpeedMult: number;
+  auraReloadReduce: number;
+  auraRegenPerSec: number;
+  formationAttackBonus: number;
+  formationArmorBonus: number;
+  formationHpBonus: number;
+  formationHpPct: number;
+  meleeShieldMax: number;
+  meleeShieldCharge: number;
+  meleeShieldCharges: number;
   custom?: Record<string, number | boolean>;
 }
 
@@ -29,6 +40,7 @@ export interface Sim2dRuntimeUnit {
   readonly uid: number;
   readonly fighter: Fighter;
   readonly pic?: Unit['pic'];
+  readonly datClass?: number;
   readonly collisionRadius: number;
   readonly outlineRadius: number;
   readonly combatRadius: number;
@@ -111,6 +123,7 @@ export interface Sim2dDynamicSpawnRequest {
   readonly y: number;
   readonly facing?: number;
   readonly pic?: Unit['pic'];
+  readonly datClass?: number;
   readonly collisionRadius?: number;
   readonly outlineRadius?: number;
   readonly nextAttackDelay?: number;
@@ -152,6 +165,18 @@ export interface Sim2dPreAttackPatch {
 
 export type Sim2dInterceptDecision = { readonly action: 'block' } | { readonly action: 'mitigate'; readonly multiplier: number };
 
+export interface Sim2dMeleeInterceptContext {
+  readonly isSplash: boolean;
+  readonly estimatedDamage: number;
+}
+
+export interface Sim2dReflectionDamageRequest {
+  readonly source: Sim2dRuntimeUnit;
+  readonly target: Sim2dRuntimeUnit;
+  readonly damage: number;
+  readonly onApplied?: (appliedDamage: number) => void;
+}
+
 export interface Sim2dHitInfo {
   readonly damage: number;
   readonly appliedDamage: number;
@@ -160,6 +185,7 @@ export interface Sim2dHitInfo {
   readonly isPassThrough: boolean;
   readonly isMelee: boolean;
   readonly isSecondary?: boolean;
+  readonly isReflection?: boolean;
   readonly mitigatedDamage?: number;
 }
 
@@ -171,12 +197,21 @@ export interface Sim2dHookContext {
   spawnProjectile(req: Sim2dDynamicProjectileRequest): void;
   emitEffect(effect: Sim2dEffectEmit): void;
   recordEvent?(ev: Sim2dEvent): void;
+  requestForceCapture?(): void;
+  queueReflectionDamage?(req: Sim2dReflectionDamageRequest): void;
 }
 
 export interface Sim2dHook {
   readonly id: string;
   onSpawn?(ctx: Sim2dHookContext, unit: Sim2dRuntimeUnit): void;
+  onBeforeTick?(ctx: Sim2dHookContext, dt: number): void;
   onTick?(ctx: Sim2dHookContext, unit: Sim2dRuntimeUnit, dt: number): void;
+  onMeleeIntercept?(
+    ctx: Sim2dHookContext,
+    attacker: Sim2dRuntimeUnit,
+    target: Sim2dRuntimeUnit,
+    info: Sim2dMeleeInterceptContext,
+  ): Sim2dInterceptDecision | void;
   onPreAttack?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): Sim2dPreAttackPatch | void;
   onProjectileSpawn?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, primary: Sim2dRuntimeProjectile): void;
   onProjectileIntercept?(ctx: Sim2dHookContext, proj: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit): Sim2dInterceptDecision | void;

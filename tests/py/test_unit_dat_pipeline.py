@@ -191,6 +191,46 @@ class UnitDatPipelineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 secondary_projectile.derive_secondary_projectile(1706, bad_unit, sp_dat_units, bad_effs, set(), has_secondary_projectile=has_sec)
 
+        # issue 2045：derive_dat_class 与 derive_aura_tasks 正反例、fail-closed 及排除休眠 Task 155 / clf 分组
+        self.assertEqual(units_build.derive_dat_class({'Class': 12}, 1962), 12)
+        for bad in ({}, {'Class': -1}, {'Class': True}, {'Class': 12.0}, {'Class': '12'}):
+            with self.assertRaises(ValueError):
+                units_build.derive_dat_class(bad, 1962)
+
+        self.assertIsNone(units_build.derive_aura_tasks({'CombatAbility': 0, 'AuraTasks': [{'cls': 0, 'unit': -1, 'attr': 10.0, 'v1': 0.1, 'v2': 1.0, 'range': 10.0, 'dip': 1}]}, 73))
+        self.assertIsNone(units_build.derive_aura_tasks({'CombatAbility': 2, 'AuraTasks': [{'cls': 12, 'unit': -1, 'attr': 5.0, 'v1': 1.1, 'v2': 1.0, 'range': 8.0, 'dip': 4}]}, 1962))
+        self.assertIsNone(units_build.derive_aura_tasks({'CombatAbility': 32, 'AuraTasks': [{'cls': 12, 'unit': -1, 'attr': 5.0, 'v1': 1.1, 'v2': 1.0, 'range': 8.0, 'dip': 4}]}, 1954))
+        self.assertEqual(
+            units_build.derive_aura_tasks({
+                'CombatAbility': 32,
+                'AuraTasks': [
+                    {'cls': 0, 'unit': -1, 'attr': 10.0, 'v1': 0.08695650100708008, 'v2': 1.0, 'range': 10.0, 'dip': 1},
+                    {'cls': 6, 'unit': -1, 'attr': 10.0, 'v1': 0.08695650100708008, 'v2': 1.0, 'range': 10.0, 'dip': 1},
+                ],
+            }, 1954),
+            [{'mode': 'aura', 'attr': 10, 'v1': 0.0869565, 'v2': 1, 'range': 10, 'targetClasses': [0, 6]}],
+        )
+        self.assertEqual(
+            units_build.derive_aura_tasks({
+                'CombatAbility': 96,
+                'AuraTasks': [
+                    {'cls': -1, 'unit': 1805, 'attr': 9.0, 'v1': 4.0, 'v2': 28.0, 'range': 15.0, 'dip': 1},
+                    {'cls': -1, 'unit': 38, 'attr': 9.0, 'v1': 4.0, 'v2': 28.0, 'range': 15.0, 'dip': 1},
+                ],
+            }, 1805),
+            [{'mode': 'formation', 'attr': 9, 'v1': 4, 'v2': 28, 'range': 15, 'targetUnits': [38, 1805]}],
+        )
+        for bad_aura in (
+            {'CombatAbility': 32},
+            {'CombatAbility': True, 'AuraTasks': []},
+            {'CombatAbility': 32, 'AuraTasks': 'bad'},
+            {'CombatAbility': 32, 'AuraTasks': [{'cls': -1, 'unit': -1, 'attr': 5.0, 'v1': 1.1, 'v2': 1.0, 'range': 10.0, 'dip': 1}]},
+            {'CombatAbility': 32, 'AuraTasks': [{'cls': 6, 'unit': -1, 'attr': 5.5, 'v1': 1.1, 'v2': 1.0, 'range': 10.0, 'dip': 1}]},
+            {'CombatAbility': 32, 'AuraTasks': [{'cls': 6, 'unit': -1, 'attr': 5.0, 'v1': 1.1, 'v2': 1.0, 'range': 0.0, 'dip': 1}]},
+        ):
+            with self.assertRaises(ValueError):
+                units_build.derive_aura_tasks(bad_aura, 1954)
+
         # validate_pop_space_baselines fail-closed
         du_pop = [None] * 1200
         du_pop[83], du_pop[1123] = {'PopSpace': -1.0}, {'PopSpace': -0.5}
@@ -282,13 +322,50 @@ class UnitDatPipelineTests(unittest.TestCase):
                 self.assertEqual((u['collisionRadiusX'], u['collisionRadiusY']), (rx, ry))
             self.assertEqual((u['outlineRadiusX'], u['outlineRadiusY']), units_build.derive_outline_radii(du[uid]))
             self.assertEqual(u.get('projectileSpeed'), units_build.derive_projectile_speed(du[uid], du))
+            self.assertEqual(u['datClass'], units_build.derive_dat_class(du[uid], uid))
+            self.assertEqual(u.get('auraTasks'), units_build.derive_aura_tasks(du[uid], uid))
             if 'form' in u:
                 fid = u['form']['id']
                 self.assertEqual(u['form']['combatAbility'], du[fid]['CombatAbility'])
+                self.assertEqual(u['form']['datClass'], units_build.derive_dat_class(du[fid], fid))
                 self.assertEqual((u['form']['outlineRadiusX'], u['form']['outlineRadiusY']), units_build.derive_outline_radii(du[fid]))
                 self.assertEqual(u['form'].get('projectileSpeed'), units_build.derive_projectile_speed(du[fid], du))
                 self.assertIsNone(units_build.derive_inherent_regen(du[fid]))
                 self.assertIsNone(units_build.derive_charge_target(du[fid]))
+                self.assertIsNone(units_build.derive_aura_tasks(du[fid], fid))
+        # issue 2045：255 实体 datClass 与 7 光环单位 auraTasks 精准核验（排除 73/559 诸葛弩与 1962/1980 战车休眠 Task 155）
+        inf_by_dat = {u['id'] for u in self.units if u['datClass'] == 6}
+        inf_by_arm = {u['id'] for u in self.units if 1 in u['cls']}
+        self.assertEqual(len(inf_by_dat), 76)
+        self.assertEqual(inf_by_dat, inf_by_arm)
+        self.assertEqual((self.by_id[1962]['datClass'], self.by_id[1962]['form']['datClass']), (12, 12))
+        self.assertEqual((self.by_id[1225]['datClass'], self.by_id[1225]['form']['datClass']), (12, 6))
+        self.assertEqual((self.by_id[1227]['datClass'], self.by_id[1227]['form']['datClass']), (12, 6))
+        aura_map = {u['id']: u['auraTasks'] for u in self.units if 'auraTasks' in u}
+        self.assertEqual(set(aura_map), {1790, 1792, 1803, 1805, 1954, 1966, 1978})
+        for dormant in (73, 559, 1962):
+            self.assertNotIn('auraTasks', self.by_id[dormant])
+        self.assertEqual(aura_map[1790], [
+            {'mode': 'aura', 'attr': 5, 'v1': 1.1, 'v2': 1, 'range': 10, 'targetUnits': [74, 75, 77, 473, 567, 1793]},
+            {'mode': 'aura', 'attr': 10, 'v1': 0.1666667, 'v2': 1, 'range': 10, 'targetUnits': [74, 75, 77, 473, 567, 1793]},
+        ])
+        self.assertEqual(aura_map[1792], [
+            {'mode': 'aura', 'attr': 5, 'v1': 1.15, 'v2': 1, 'range': 12, 'targetUnits': [74, 75, 77, 473, 567, 1793]},
+            {'mode': 'aura', 'attr': 10, 'v1': 0.1666667, 'v2': 1, 'range': 12, 'targetUnits': [74, 75, 77, 473, 567, 1793]},
+        ])
+        for mid in (1803, 1805):
+            self.assertEqual(aura_map[mid], [
+                {'mode': 'formation', 'attr': 9, 'v1': 4, 'v2': 28, 'range': 15, 'targetUnits': [38, 283, 569, 1803, 1805, 1813]},
+            ])
+        self.assertEqual(aura_map[1954], [
+            {'mode': 'aura', 'attr': 10, 'v1': 0.0869565, 'v2': 1, 'range': 10, 'targetClasses': [0, 6, 12, 23, 35, 36, 44, 47]},
+        ])
+        self.assertEqual(aura_map[1966], [
+            {'mode': 'aura', 'attr': 109, 'v1': 45, 'v2': 1, 'range': 10, 'targetClasses': [0, 4, 6, 12, 18, 19, 23, 35, 36, 43, 44, 47, 59]},
+        ])
+        self.assertEqual(aura_map[1978], [
+            {'mode': 'aura', 'attr': 5, 'v1': 1.15, 'v2': 1, 'range': 10, 'targetClasses': [0, 6, 12, 23, 35, 36, 44, 47]},
+        ])
         # issue 2015：255 实体（248 主单位 + 7 子形态）轮廓与弹速全量覆盖与代表值核验
         all_entities = self.units + [u['form'] for u in self.units if 'form' in u]
         self.assertEqual(len(all_entities), 255)
@@ -306,7 +383,7 @@ class UnitDatPipelineTests(unittest.TestCase):
         fish = self.dat['Tasks']['13']
         self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
         self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
-        self.assertIn('dat.v32.%s.json', inspect.getsource(dat_source.parse))
+        self.assertIn('dat.v33.%s.json', inspect.getsource(dat_source.parse))
 
 
 if __name__ == '__main__':
