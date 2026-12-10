@@ -293,9 +293,10 @@
 }
 #simwork .simw-secondary-link:hover { text-decoration: underline; }
 
-/* 桌面端彻底隐藏摘要条，防止读屏重复播报 */
+/* 桌面端彻底隐藏摘要条，防止读屏重复播报；对照文明弹层右对齐防右溢（issue 2028） */
 @media (min-width: 901px) {
   #simwork .simw-sticky-summary { display: none; }
+  #simwork .simw-field-cmp .cp-panel { left: auto; right: 0; }
 }
 
 /* <=900px 单栏 + 实时结果摘要条吸顶 */

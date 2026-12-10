@@ -5,6 +5,7 @@
 import { civByEn, civs } from '../data';
 import { EARLY_UNIT_AGES, militaryTechAge } from './availabilityAge';
 import { catalogCivByRouteEn } from './civRoute';
+import { resolveFallbackUnit } from './civUnitFallback';
 import { unitRelicBonus, type CivRelicBonus } from './effects';
 import { baseUnit, type Families } from './family';
 import { prereqChain, toggleTech } from './prereq';
@@ -95,6 +96,7 @@ export type SimWorkbenchState = SimReadyState | SimUntrainableState | SimNotFoun
 
 export interface SimAdjustments {
   switchedCiv?: { fromEn: string; toEn: string; unitZh: string };
+  switchedUnit?: { civEn: string; fromUnitZh: string; toUnitZh: string; exitedSubform?: boolean };
   removedTechIds: number[];
   adjustedAge?: number;
   clearedCmp?: boolean;
@@ -176,6 +178,11 @@ export function formatSimAdjustNotice(adj: SimAdjustments, techById: Record<numb
     const fromZh = civByEn(adj.switchedCiv.fromEn)?.zh ?? adj.switchedCiv.fromEn;
     const toZh = civByEn(adj.switchedCiv.toEn)?.zh ?? adj.switchedCiv.toEn;
     parts.push(`${fromZh}无法训练${adj.switchedCiv.unitZh}，已自动切换为${toZh}`);
+  }
+  if (adj.switchedUnit) {
+    const civZh = civByEn(adj.switchedUnit.civEn)?.zh ?? adj.switchedUnit.civEn;
+    const action = adj.switchedUnit.exitedSubform ? '已退出子形态并自动切换为' : '已自动切换为';
+    parts.push(`${civZh}无法训练${adj.switchedUnit.fromUnitZh}，${action}${adj.switchedUnit.toUnitZh}（可在单位选择器改选其他兵种）`);
   }
   if (adj.removedTechIds.length > 0) {
     const names = adj.removedTechIds.map((id) => techById[id]?.zh ?? String(id));
@@ -343,7 +350,32 @@ export function transitionToCiv(
   catalog: SimCatalogInput,
   ctx: SimContext,
 ): SimTransitionResult | null {
-  if (!prev.resolved.owner.civs.includes(nextCiv)) return null;
+  if (!civByEn(nextCiv)) return null;
+  if (!prev.resolved.owner.civs.includes(nextCiv)) {
+    const pool = catalog.units.filter((u) => u.civs.length > 0 && !hasInvalidUnitCombatData(u));
+    const fallback = resolveFallbackUnit(prev.resolved.owner, nextCiv, pool, catalog.unitById, { fam: catalog.fam });
+    if (!fallback) return null;
+    const targetResolved = resolveUnitOrForm(catalog.units, catalog.unitById, fallback.unit.id);
+    if (!targetResolved) return null;
+    const prevAge = prev.mode === 'ready' ? prev.age : DEFAULT_SIM_AGE;
+    const prevSel = prev.mode === 'ready' ? prev.sel : [];
+    const prevCmp = prev.mode === 'ready' ? prev.cmp : '';
+    const prevRelics = prev.mode === 'ready' ? prev.relics : 0;
+    const { state, removedTechIds } = buildReadyState(targetResolved, nextCiv, prevAge, prevSel, prevCmp, prevRelics, true, catalog, ctx);
+    const adjustments: SimAdjustments = {
+      switchedUnit: {
+        civEn: nextCiv,
+        fromUnitZh: prev.resolved.owner.zh,
+        toUnitZh: targetResolved.unit.zh,
+        exitedSubform: prev.resolved.isSubform || undefined,
+      },
+      removedTechIds,
+      adjustedAge: prev.mode === 'ready' && state.age !== prevAge ? state.age : undefined,
+      clearedCmp: Boolean(prevCmp && !state.cmp) || undefined,
+      clearedRelics: (!state.relicBonus && prevRelics > 0) || undefined,
+    };
+    return { next: state, adjustments, notice: formatSimAdjustNotice(adjustments, catalog.techById) };
+  }
   if (prev.mode === 'untrainable') {
     const { state } = buildReadyState(prev.resolved, nextCiv, DEFAULT_SIM_AGE, [], '', 0, true, catalog, ctx);
     return { next: state, adjustments: { removedTechIds: [] }, notice: null };

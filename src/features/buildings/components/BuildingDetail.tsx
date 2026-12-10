@@ -248,7 +248,15 @@ export default function BuildingDetail() {
         chapterNav={<DetailChapterNav items={chapterItems} className="bd-jump" routeKey={`${b.id}:${view.surface}`} clearBelowId={view.surface === 'overview' ? undefined : 'building-workspace'} />}
         contextBar={
           <div className="bd-civ ds-row-wrap">
-            <CivPicker id="building-civ" label="选择文明" value={civ ?? ''} onChange={(en) => go({ civ: en || null })} allowed={b.civs} none="未指定文明" />
+            <CivPicker
+              id="building-civ"
+              label="选择文明"
+              value={civ ?? ''}
+              onChange={(en) => go({ civ: en || null })}
+              allowed={b.civs}
+              scope={{ kind: 'building', name: b.zh }}
+              none="未指定文明"
+            />
             <p className="bd-kicker" data-t="civ-scope">
               {unavailableCiv
                 ? `${unavailableCiv.zh}没有这座建筑，当前展示全文明目录并集。可选择拥有该建筑的文明。`

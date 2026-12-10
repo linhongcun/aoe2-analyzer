@@ -100,7 +100,14 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
       <fieldset className="garrison-controls garrison-general-controls" aria-label="驻军配置" disabled={parseErrors.length > 0}>
         <div>
           <label htmlFor="garrison-civ">文明</label>
-          <CivPicker id="garrison-civ" label="驻军文明" value={config.civ} allowed={b.civs} onChange={(civ) => update({ ...config, civ, techs: [], rows: [] })} />
+          <CivPicker
+            id="garrison-civ"
+            label="驻军文明"
+            value={config.civ}
+            allowed={b.civs}
+            scope={{ kind: 'building', name: b.zh }}
+            onChange={(civ) => update({ ...config, civ, techs: [], rows: [] })}
+          />
         </div>
         <div>
           <label htmlFor="garrison-age">时代</label>

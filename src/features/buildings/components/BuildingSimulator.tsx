@@ -133,6 +133,7 @@ export default function BuildingSimulator({ b }: { b: Building }) {
         costTechBadges={costTechBadgeMap(costTechs)}
         effectiveCost={effectiveCost}
         researchCostNote="一次性研究投入，不计入单座建造价"
+        entityScope={{ kind: 'building', name: b.zh }}
         techById={core.techById}
         rows={rows}
         statHeadings={{ base: '目录基础', current: '当前设置下的近似模拟值', full: () => '对照' }}

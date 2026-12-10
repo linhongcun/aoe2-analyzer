@@ -1,5 +1,5 @@
 /** 工具：单位 PK（1v1 / N vs M / 等资源 / 混编），URL 与结果协调。 */
-import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { isChampiUnit } from '../../../domain/champiCounters';
 import type { KiteOptions } from '../../../domain/contactKite';
@@ -24,7 +24,7 @@ import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/use
 import '../duel-headings.css';
 import { buildEnterMixedParams, formatBreakEvenSide, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
-import { canonicalizeDuelSide, isUnavail, resolve, type SideState } from '../logic/duelSide';
+import { canonicalizeDuelSide, isUnavail, resolve, type DuelAutoSwitchInfo, type DuelNoticeAction, type SideState } from '../logic/duelSide';
 import { swapSingleDuelParams } from '../logic/duelSwap';
 import { AgeComparison } from './AgeComparison';
 import { BreakEven } from './BreakEven';
@@ -84,6 +84,7 @@ function DuelCalculator({
   const core = resources.core.data,
     trees = resources.trees.data;
   const [sp, setSp] = useSearchParams();
+  const [sideNotices, setSideNotices] = useState<Partial<Record<'a' | 'b', { sideKey: string; info: DuelAutoSwitchInfo }>>>({});
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
@@ -212,11 +213,37 @@ function DuelCalculator({
     : hasNegative
       ? '本场存在负伤害贡献；只对目标已入库且具有的护甲类别求和。'
       : '本场双方已匹配类别均无负伤害贡献，使用等价简式；一般规则保留负攻击扣减。';
-  const upd = (k: 'a' | 'b', s: SideSpec) => {
+  const upd = (k: 'a' | 'b', s: SideSpec, noticeAction: DuelNoticeAction = 'keep') => {
     const qtyKey = k === 'a' ? 'na' : 'nb';
+    const kiteKey = k === 'a' ? 'ka' : 'kb';
+    const relicKey = k === 'a' ? 'ra' : 'rb';
     const nextOwner = resolveUnitOrFormFromMap(core.unitById, s.uid)?.owner;
     const pairPatch = activeDrafts[qtyKey] !== undefined ? {} : pairBatchQtyPatch(mode, k, (k === 'a' ? A : B).owner, nextOwner, k === 'a' ? na : nb);
-    set({ [k]: fmtSide(s), ...pairPatch });
+    const nextSide = resolve(ctx, core.unitById, s, k === 'a' ? DEF_A.uid : DEF_B.uid, k === 'a' ? relics.a : relics.b);
+    const dropKeys: string[] = [];
+    const extraPatch: Record<string, string> = {};
+    const nextRelicMax = !isUnavail(nextSide) ? (unitRelicBonus(nextSide.civ, nextSide.u)?.maxRelics ?? 0) : 0;
+    const curRelics = k === 'a' ? relics.a : relics.b;
+    if (nextRelicMax <= 0) {
+      if (sp.has(relicKey)) dropKeys.push(relicKey);
+    } else if (curRelics > nextRelicMax) {
+      extraPatch[relicKey] = String(nextRelicMax);
+    }
+    const nextKiteEligible = resolveDuelKiteEligibility(mode, k === 'a' ? nextSide : A, k === 'b' ? nextSide : B);
+    if (!nextKiteEligible?.[k] && sp.has(kiteKey)) {
+      dropKeys.push(kiteKey);
+    }
+    if (noticeAction === 'clear') {
+      setSideNotices((prev) => {
+        if (!prev[k]) return prev;
+        const copy = { ...prev };
+        delete copy[k];
+        return copy;
+      });
+    } else if (noticeAction !== 'keep') {
+      setSideNotices((prev) => ({ ...prev, [k]: { sideKey: `${s.uid}.${s.civ}`, info: noticeAction } }));
+    }
+    set({ [k]: fmtSide(s), ...pairPatch, ...extraPatch }, dropKeys);
   };
   const sideCntA = hasNumericErrors ? null : cntA;
   const sideCntB = hasNumericErrors ? null : cntB;
@@ -227,13 +254,15 @@ function DuelCalculator({
     const side = k === 'a' ? A : B;
     const kiteKey = k === 'a' ? 'ka' : 'kb';
     const relicKey = k === 'a' ? 'ra' : 'rb';
+    const boundNotice = sideNotices[k];
+    const activeAutoSwitch = boundNotice && boundNotice.sideKey === `${side.u.id}.${side.civ}` ? boundNotice.info : null;
     return (
       <Side
         k={k}
         side={side}
         ctx={ctx}
         fams={fams}
-        onChange={(s) => upd(k, s)}
+        onChange={(s, noticeAction) => upd(k, s, noticeAction)}
         count={k === 'a' ? sideCntA : sideCntB}
         batches={hasNumericErrors ? null : ((k === 'a' ? budgetA : budgetB)?.batches ?? null)}
         bud={sideBud}
@@ -247,6 +276,15 @@ function DuelCalculator({
         relicBonus={k === 'a' ? relicBonusA : relicBonusB}
         relics={!isUnavail(side) ? side.relics : 0}
         onRelicsChange={(n) => set(n > 0 ? { [relicKey]: String(n) } : {}, n > 0 ? [] : [relicKey])}
+        autoSwitchNotice={activeAutoSwitch}
+        onDismissAutoSwitch={() =>
+          setSideNotices((prev) => {
+            if (!prev[k]) return prev;
+            const copy = { ...prev };
+            delete copy[k];
+            return copy;
+          })
+        }
       />
     );
   };
@@ -267,6 +305,7 @@ function DuelCalculator({
                 return;
               }
               pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
+              setSideNotices({});
               setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined));
               return;
             }
@@ -356,7 +395,10 @@ function DuelCalculator({
               type="button"
               className="duel-swap"
               aria-label="互换 A、B 双方"
-              onClick={() => applySearch(swapSingleDuelParams(sp, A, B, decodedParams), swapDuelNumericDrafts(mode, activeDrafts))}
+              onClick={() => {
+                setSideNotices({});
+                applySearch(swapSingleDuelParams(sp, A, B, decodedParams), swapDuelNumericDrafts(mode, activeDrafts));
+              }}
             >
               <Icon name="arrow-left-right" />
               <span className="duel-swap-short" aria-hidden="true">互换</span>

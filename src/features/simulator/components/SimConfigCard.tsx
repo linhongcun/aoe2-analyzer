@@ -137,7 +137,17 @@ export function SimConfigCard({
 
         <div className="simw-field simw-field-civ ds-stack-md">
           <span className="simw-label simw-label-sr-mobile ds-muted-sm">文明</span>
-          <CivPicker id="simciv" label="文明" value={state.civ} allowed={owner.civs} invalid={isUntrainable} compactTrigger onChange={onSelectCiv} />
+          <CivPicker
+            id="simciv"
+            label="文明"
+            value={state.civ}
+            allowed={owner.civs}
+            allowUnavailable
+            scope={{ kind: 'unit', name: owner.zh }}
+            invalid={isUntrainable}
+            compactTrigger
+            onChange={onSelectCiv}
+          />
         </div>
 
         <div className="simw-field simw-field-age ds-stack-md">
@@ -183,6 +193,8 @@ export function SimConfigCard({
               label="对照文明"
               value={cmpValue}
               allowed={owner.civs.filter((en) => en !== state.civ)}
+              scope={{ kind: 'unit', name: owner.zh }}
+              excludeCiv={state.civ}
               none="不对比"
               suffix="满科技"
               compactTrigger

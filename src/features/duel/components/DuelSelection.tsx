@@ -30,7 +30,17 @@ import SimPanel, { type StatRow } from '../../../shared/ui/sim/SimPanel';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { productionTransferState } from '../../../shared/utils/productionTransferState';
 import { SIM_ROWS } from '../../../shared/utils/simFormat';
-import { filterExplicitTechsForAge, isUnavail, r1, switchSideCiv, switchSideForm, switchSideUnit, type SideState } from '../logic/duelSide';
+import {
+  filterExplicitTechsForAge,
+  isUnavail,
+  r1,
+  switchSideCivWithFallback,
+  switchSideForm,
+  switchSideUnit,
+  type DuelAutoSwitchInfo,
+  type DuelNoticeAction,
+  type SideState,
+} from '../logic/duelSide';
 import { EMPTY_TRAINING_TECH } from '../logic/trainingCostView';
 import '../unmodeled-notes.css';
 import { CostDiscountBlock } from './CostDiscount';
@@ -62,12 +72,14 @@ export function Side({
   relicBonus = null,
   relics = 0,
   onRelicsChange,
+  autoSwitchNotice = null,
+  onDismissAutoSwitch,
 }: {
   k: 'a' | 'b';
   side: SideState;
   ctx?: SimContext;
   fams: ReturnType<typeof collapse>;
-  onChange: (s: SideSpec) => void;
+  onChange: (s: SideSpec, noticeAction?: DuelNoticeAction) => void;
   count: number | null;
   batches?: number | null;
   bud: number;
@@ -81,6 +93,8 @@ export function Side({
   relicBonus?: CivRelicBonus | null;
   relics?: number;
   onRelicsChange?: (relics: number) => void;
+  autoSwitchNotice?: DuelAutoSwitchInfo | null;
+  onDismissAutoSwitch?: () => void;
 }) {
   const core = useCore()!;
   const simCtx = useMemo(() => ctx ?? makeSimContext(context.core.techs, context.trees), [ctx, context.core.techs, context.trees]);
@@ -102,7 +116,7 @@ export function Side({
       <Icon name="arrow-right" />
     </Link>
   ) : null;
-  if (isUnavail(side)) return <UnavailSide k={k} side={side} fams={fams} formatUnitLabel={formatUnitLabel} onChange={onChange} transferLink={transferLink} context={context} />;
+  if (isUnavail(side)) return <UnavailSide k={k} side={side} ctx={simCtx} fams={fams} formatUnitLabel={formatUnitLabel} onChange={onChange} transferLink={transferLink} context={context} />;
 
   const { u, owner, isSubform, spec } = side;
   const tc = unitTrainCount(owner);
@@ -115,7 +129,7 @@ export function Side({
   const ownTeamLabels = TEAM_BONUSES.filter(([teamCiv, , f]) => teamCiv === side.civ && f(u)).map(([, label]) => label);
   const selectTier = (targetTier: Unit) => {
     const nextUid = isSubform ? (targetTier.form?.id ?? targetTier.id) : targetTier.id;
-    onChange(isSubform ? switchSideForm(simCtx, core.unitById, spec, nextUid) : switchSideUnit(core.techById, spec, nextUid, targetTier.chargeType ?? 0, targetTier.cls));
+    onChange(isSubform ? switchSideForm(simCtx, core.unitById, spec, nextUid) : switchSideUnit(core.techById, spec, nextUid, targetTier.chargeType ?? 0, targetTier.cls), 'clear');
   };
 
   const statCells: readonly (readonly [string, string, ReactNode])[] = [
@@ -201,8 +215,18 @@ export function Side({
         civ={side.civ}
         fams={fams}
         formatUnitLabel={formatUnitLabel}
-        onUnitChange={(x) => onChange(switchSideUnit(core.techById, spec, x.id, x.chargeType ?? 0, x.cls))}
-        onCivChange={(nextCiv) => onChange(switchSideCiv({ byId: context.core.unitById, techById: context.core.techById, trees: context.trees }, spec, owner, nextCiv))}
+        onUnitChange={(x) => onChange(switchSideUnit(core.techById, spec, x.id, x.chargeType ?? 0, x.cls), 'clear')}
+        onCivChange={(nextCiv) => {
+          const res = switchSideCivWithFallback(
+            simCtx,
+            { units: context.core.units, byId: context.core.unitById, techById: context.core.techById, trees: context.trees, fam: context.core.fam },
+            spec,
+            owner,
+            isSubform,
+            nextCiv,
+          );
+          onChange(res.spec, res.switched ?? 'clear');
+        }}
         unitExtra={
           elite && (
             <span className="eseg" role="radiogroup" aria-label="普通/精锐" onKeyDown={radioKeyboard}>
@@ -212,8 +236,23 @@ export function Side({
           )
         }
       />
+      {autoSwitchNotice && (
+        <div className="duel-autoswitch-notice" role="status" aria-live="polite" aria-atomic="true" data-t={`duel-autoswitch-${k}`}>
+          <Icon name="info" className="ic duel-autoswitch-ic" />
+          <span className="duel-autoswitch-text">
+            {autoSwitchNotice.exitedSubform
+              ? `${autoSwitchNotice.civZh}无法训练「${autoSwitchNotice.fromUnitZh}」，已退出子形态并自动切换为「${autoSwitchNotice.toUnitZh}」（可在上方单位选择器改选其他兵种）。`
+              : `${autoSwitchNotice.civZh}无法训练「${autoSwitchNotice.fromUnitZh}」，已自动切换为「${autoSwitchNotice.toUnitZh}」（可在上方单位选择器改选其他兵种）。`}
+          </span>
+          {onDismissAutoSwitch && (
+            <button type="button" className="duel-autoswitch-close" aria-label="关闭提示" onClick={onDismissAutoSwitch}>
+              <Icon name="x" />
+            </button>
+          )}
+        </div>
+      )}
       {owner.form && (
-        <DuelFormToggle owner={owner} activeSubform={isSubform} ariaLabel={`${k.toUpperCase()} 方形态`} onSelect={(nextUid) => onChange(switchSideForm(simCtx, core.unitById, spec, nextUid))} />
+        <DuelFormToggle owner={owner} activeSubform={isSubform} ariaLabel={`${k.toUpperCase()} 方形态`} onSelect={(nextUid) => onChange(switchSideForm(simCtx, core.unitById, spec, nextUid), 'clear')} />
       )}
       <div className="duel-age-presets">
         <AgePicker

@@ -5,13 +5,14 @@ import type { SideSpec } from '../../../domain/duelState';
 import type { collapse } from '../../../domain/family';
 import type { ProductionContext } from '../../../domain/production';
 import { AGE_ZH } from '../../../domain/ratings';
+import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { CivIcon, UnitIcon } from '../../../shared/ui/art';
 import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
-import { switchSideCiv, switchSideUnit, type Unavail } from '../logic/duelSide';
+import { switchSideCivWithFallback, switchSideUnit, type DuelNoticeAction, type Unavail } from '../logic/duelSide';
 
 export function DuelSideHead({
   k,
@@ -83,7 +84,16 @@ export function DuelSidePickers({
         {unitExtra}
       </div>
       <div className="duel-civ-slot">
-        <CivPicker id={`duel-${k}-civ`} label={`${k.toUpperCase()} 方文明`} value={civ} allowed={owner.civs} compactTrigger onChange={onCivChange} />
+        <CivPicker
+          id={`duel-${k}-civ`}
+          label={`${k.toUpperCase()} 方文明`}
+          value={civ}
+          allowed={owner.civs}
+          allowUnavailable
+          scope={{ kind: 'unit', name: owner.zh }}
+          compactTrigger
+          onChange={onCivChange}
+        />
       </div>
     </div>
   );
@@ -92,6 +102,7 @@ export function DuelSidePickers({
 export function UnavailSide({
   k,
   side,
+  ctx,
   fams,
   formatUnitLabel,
   onChange,
@@ -100,9 +111,10 @@ export function UnavailSide({
 }: {
   k: 'a' | 'b';
   side: Unavail;
+  ctx: SimContext;
   fams: ReturnType<typeof collapse>;
   formatUnitLabel: (unit: Unit) => string;
-  onChange: (s: SideSpec) => void;
+  onChange: (s: SideSpec, noticeAction?: DuelNoticeAction) => void;
   transferLink: ReactNode;
   context: ProductionContext;
 }) {
@@ -121,7 +133,7 @@ export function UnavailSide({
             <button
               type="button"
               className="pk-act pri"
-              onClick={() => onChange({ ...switchSideUnit(context.core.techById, spec, sub.id, sub.chargeType ?? 0, sub.cls), age: Math.max(spec.age, sub.age) })}
+              onClick={() => onChange({ ...switchSideUnit(context.core.techById, spec, sub.id, sub.chargeType ?? 0, sub.cls), age: Math.max(spec.age, sub.age) }, 'clear')}
             >
               换成{sub.zh}
             </button>
@@ -135,8 +147,18 @@ export function UnavailSide({
         civ={side.civ}
         fams={fams}
         formatUnitLabel={formatUnitLabel}
-        onUnitChange={(x) => onChange(switchSideUnit(context.core.techById, spec, x.id, x.chargeType ?? 0, x.cls))}
-        onCivChange={(c) => onChange(switchSideCiv({ byId: context.core.unitById, techById: context.core.techById, trees: context.trees }, spec, owner, c))}
+        onUnitChange={(x) => onChange(switchSideUnit(context.core.techById, spec, x.id, x.chargeType ?? 0, x.cls), 'clear')}
+        onCivChange={(c) => {
+          const res = switchSideCivWithFallback(
+            ctx,
+            { units: context.core.units, byId: context.core.unitById, techById: context.core.techById, trees: context.trees, fam: context.core.fam },
+            spec,
+            owner,
+            side.isSubform,
+            c,
+          );
+          onChange(res.spec, res.switched ?? 'clear');
+        }}
       />
       <div className="duel-card-foot duel-card-foot-unavail">{transferLink}</div>
     </div>

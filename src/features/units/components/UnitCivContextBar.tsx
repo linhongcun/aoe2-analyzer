@@ -31,6 +31,7 @@ export function UnitCivContextBar({ u, alternate, context, canTrain, onChangeCiv
             label="选择文明"
             value={context?.en ?? ''}
             allowed={u.civs}
+            scope={{ kind: 'unit', name: u.zh }}
             none="不指定"
             invalid={Boolean(context && !canTrain)}
             onChange={onChangeCiv}

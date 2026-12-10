@@ -73,6 +73,8 @@ export interface SimPanelProps {
   relicControl?: { value: number; bonus: CivRelicBonus; onChange: (relics: number) => void };
   /** 对比列文明受圣物加攻影响时的 0 圣物基线说明。 */
   cmpRelicNote?: { civZh: string; perRelicAtk: number; maxAtk: number };
+  /** issue 2028：固定实体模式 2 文明选择器上下文（单位/建筑详情 tab=sim 传入）。 */
+  entityScope?: { kind: 'unit' | 'building'; name: string };
   /** 可选研究价规则索引覆写（仅防御性单测注入使用；默认走内置派生索引）。 */
   researchPrices?: SimResearchPricesData;
 }
@@ -113,7 +115,7 @@ export default function SimPanel(p: SimPanelProps) {
       <div className="bar">
         {!p.embedded && (
           <>
-            文明 <CivPicker id="simciv" label="文明" value={p.civ} onChange={(en) => p.go(en, p.age, p.sel)} allowed={p.civs} />{' '}
+            文明 <CivPicker id="simciv" label="文明" value={p.civ} onChange={(en) => p.go(en, p.age, p.sel)} allowed={p.civs} scope={p.entityScope} />{' '}
           </>
         )}
         {!p.hideAge && (
@@ -163,6 +165,8 @@ export default function SimPanel(p: SimPanelProps) {
               value={p.cmp}
               onChange={p.setCmp}
               allowed={p.civs.filter((n) => n !== p.civ)}
+              scope={p.entityScope}
+              excludeCiv={p.civ}
               none="不对比"
               suffix="满科技"
             />

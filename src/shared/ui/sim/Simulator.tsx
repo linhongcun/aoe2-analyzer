@@ -69,6 +69,7 @@ export default function Simulator({
         researchCostNote={origin ? '一次性研究投入，不计入原单位训练价' : '一次性研究投入，不计入单兵训练价'}
         relicControl={S.relicBonus ? { value: S.relics, bonus: S.relicBonus, onChange: setRelics } : undefined}
         cmpRelicNote={cmpRelic ? { civZh: civByEn(S.cmp)?.zh ?? S.cmp, perRelicAtk: cmpRelic.perRelicAtk, maxAtk: cmpRelic.maxAtk } : undefined}
+        entityScope={{ kind: 'unit', name: u.zh }}
         techById={core.techById}
         rows={rows}
         base={baseStats(u)}

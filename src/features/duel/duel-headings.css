@@ -697,3 +697,49 @@
   font-weight: 600;
   vertical-align: middle;
 }
+
+/* issue 2028：侧卡文明切换自动换兵非阻断提示（role=status） */
+#duel .duel-autoswitch-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-link);
+  border-radius: var(--radius-sm);
+  background: var(--color-link-soft);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+#duel .duel-autoswitch-ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-link);
+}
+#duel .duel-autoswitch-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#duel .duel-autoswitch-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -6px -4px -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+#duel .duel-autoswitch-close:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
