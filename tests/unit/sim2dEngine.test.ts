@@ -17,7 +17,7 @@ import {
   type Sim2dInput,
 } from '../../src/domain/sim2d';
 import { projectSubformUnit } from '../../src/domain/unitForm';
-import { makeCivFighter, makeSynth, row, runBatchTelemetry, runNoRep, runPassThroughSpy } from './sim2dFixtures';
+import { makeCivFighter, makeSynth, replayByteSize, row, runBatchTelemetry, runNoRep, runPassThroughSpy, runPhase4OverkillProbe } from './sim2dFixtures';
 
 describe('sim2d AC-1: .dat passthrough, subform projection & P1-5 melee multi-projectiles', () => {
   it('projects outlineRadiusX/Y & projectileSpeed on subforms and guards ballistics & firstHitDelay', () => {
@@ -409,17 +409,7 @@ describe('sim2d AC-4: fallback eligibility matrix, batch summary & performance b
     expect(r60.status === 'ok').toBe(true);
     if (r60.status === 'ok') {
       expect(r60.summary.computeMs).toBeLessThanOrEqual(300);
-      const rep = r60.replay!;
-      const bytes =
-        rep.times.byteLength +
-        rep.unitFrames.byteLength +
-        rep.rowAlive.byteLength +
-        rep.rowHp.byteLength +
-        rep.projFrameOffsets.byteLength +
-        rep.projectiles.byteLength +
-        rep.effectFrameOffsets.byteLength +
-        rep.effects.byteLength;
-      expect(bytes).toBeLessThanOrEqual(3.85 * 1024 * 1024);
+      expect(replayByteSize(r60.replay!)).toBeLessThanOrEqual(3.85 * 1024 * 1024);
     }
 
     // Batch summary
@@ -494,5 +484,13 @@ describe('issue 2024: ranged volley focus-fire, close-range anti-self-hit & pass
     expect([rIt, rMapS, rMapB].every((r) => r.status === 'ok' && r.summary.a.rows[0]!.strayHits > 0)).toBe(true);
     expect(rScorp.status === 'ok' && rScorp.summary.a.rows[0]!.strayHits === 0).toBe(true);
     expect(runBatchTelemetry([row(5, 1, itHc)], [row(569, 1, makeCivFighter(569, 'Franks', 4))], 20).aStray).toBe(0);
+  });
+});
+
+describe('sim2d effective damage accounting', () => {
+  it('clamps same-tick overkill without skipping hit or damaged hooks and excludes allied damage', () => {
+    const { statsA, hits, damaged, deaths, victim, ally, pending } = runPhase4OverkillProbe();
+    expect([statsA[0]!.damageDealt, deaths, victim.alive, victim.hp, ally.hp, pending.length]).toEqual([30, 1, false, 0, 15, 0]);
+    expect([hits.map((h) => h.damage), hits.map((h) => h.appliedDamage), damaged]).toEqual([[20, 20, 20, 5], [20, 10, 0, 5], [20, 20, 20, 5]]);
   });
 });

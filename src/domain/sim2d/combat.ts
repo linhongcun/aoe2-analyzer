@@ -394,7 +394,7 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     const victim = units[d.victimId]!;
     if (!victim.alive || !(d.damage > 0)) continue;
     const attacker = d.attackerId >= 0 && d.attackerId < units.length ? units[d.attackerId]! : null;
-    const applied = Math.min(victim.hp, d.damage);
+    const applied = Math.max(0, Math.min(victim.hp, d.damage));
     victim.hp -= d.damage;
     ctx.onDamageOccurred();
     const rs = rowStatsOf(ctx, d.attackerSide, d.attackerRowIndex);
@@ -404,6 +404,7 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     if (hooks.length) {
       const info: Sim2dHitInfo = {
         damage: d.damage,
+        appliedDamage: applied,
         isStray: d.isStray,
         isSplash: d.isSplash,
         isPassThrough: d.isPassThrough,

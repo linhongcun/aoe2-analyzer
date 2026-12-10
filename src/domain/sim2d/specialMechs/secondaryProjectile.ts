@@ -91,10 +91,10 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
         });
       }
     },
-    onHit(_ctx, attacker, _target, hit) {
+    onHit(_ctx, attacker, target, hit) {
       if (hit.isSecondary) {
         telemetry[attacker.side].secondaryHits += 1;
-        telemetry[attacker.side].secondaryDamage += hit.damage;
+        if (target.side !== attacker.side) telemetry[attacker.side].secondaryDamage += hit.appliedDamage;
       }
     },
   };

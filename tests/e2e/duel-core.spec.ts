@@ -141,7 +141,7 @@ test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）�
   expect(hasPixels).toBe(true);
 
   // 边走边射未触底（ka=1）与 40 格触底告警 + 双拉扯脱离接战 + A/B 互换同步 ka/kb
-  await openHash('/duel?a=2701.Franks.4.f.&b=359.Franks.4.f.&m=r&bud=1000', { ready: '[data-t="duel-kite-block-a"]' });
+  await openHash('/duel?a=474.Magyars.4.f.&b=359.Franks.4.f.&m=r&bud=1000', { ready: '[data-t="duel-kite-block-a"]' });
   await page.locator('[data-t="duel-kite-toggle-a"] [role="radio"]').nth(1).click();
   await expect(page).toHaveURL(/ka=1/);
   await expect(page.locator('[data-t="duel-kite-card"]')).toContainText('A · 边走边射（未触底）');
