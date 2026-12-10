@@ -313,19 +313,41 @@ describe('issue 2025: Defect B (rational retreat), anti-regression, contracts, s
     });
     expect(b5.status === 'ok' && b5.summary.winner === 'a').toBe(true);
 
+    // issue 2037：等资源 42v42 与 35v40 锚定不触顶胜出；原 30v40（-25% 资源）保留触顶决胜与 10 局零未分守卫
+    const e1Eq = runSim2d({
+      a: [row(492, 'Britons', 42)],
+      b: [row(567, 'Japanese', 42)],
+      options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, kite: { a: true } },
+    });
+    expect(e1Eq.status === 'ok' && e1Eq.summary.winner === 'a' && !e1Eq.summary.a.kite.capHit).toBe(true);
+    const e1_35v40 = runSim2d({
+      a: [row(492, 'Britons', 35)],
+      b: [row(567, 'Japanese', 40)],
+      options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, kite: { a: true } },
+    });
+    expect(e1_35v40.status === 'ok' && e1_35v40.summary.winner === 'a' && !e1_35v40.summary.a.kite.capHit).toBe(true);
     const e1 = runSim2d({
       a: [row(492, 'Britons', 30)],
       b: [row(567, 'Japanese', 40)],
       options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, kite: { a: true } },
     });
-    expect(e1.status === 'ok' && e1.summary.winner === 'a').toBe(true);
+    expect(e1.status === 'ok' && e1.summary.status === 'win' && e1.summary.a.kite.capHit).toBe(true);
+    const e1Batch = runSim2dBatch({
+      a: [row(492, 'Britons', 30)],
+      b: [row(567, 'Japanese', 40)],
+      runs: 10,
+      baseSeed: SIM2D_DEFAULT_SEED,
+      options: { kite: { a: true } },
+    });
+    expect(e1Batch.status === 'ok' && e1Batch.batch.incomplete === 0).toBe(true);
 
+    // issue 2037：校准为近等资源 5 翼骑兵 + 15 重骑射 vs 22 日本冠军（原 25 冠军因 92% 冠军卡死 38.9s 产生虚假胜局）
     const mix = runSim2d({
       a: [row(441, 'Huns', 5), row(474, 'Huns', 15)],
-      b: [row(567, 'Japanese', 25)],
+      b: [row(567, 'Japanese', 22)],
       options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, kite: { a: true } },
     });
-    expect(mix.status === 'ok' && mix.summary.winner === 'a' && mix.summary.a.kite.triggered).toBe(true);
+    expect(mix.status === 'ok' && mix.summary.winner === 'a' && mix.summary.a.kite.triggered && !mix.summary.a.kite.capHit).toBe(true);
 
     const rattan = runSim2d({
       a: [row(1131, 'Vietnamese', 30)],
@@ -443,6 +465,90 @@ describe('issue 2025: Defect B (rational retreat), anti-regression, contracts, s
         rep.effectFrameOffsets.byteLength +
         rep.effects.byteLength;
       expect(bytes).toBeLessThanOrEqual(3.85 * 1024 * 1024);
+    }
+  });
+});
+
+describe('issue 2037: zero disengaged deadlock on seed=1205738673, 10-run batch & control stability', () => {
+  it('eliminates 163.55s disengaged deadlock, restores 10-run batch & removes Paladin/mixed chase tails', () => {
+    const tupi40 = [row(185, 'Tupi', 40)];
+    const jpChamp42 = [row(567, 'Japanese', 42)];
+
+    // AC-2.1: exact reproduction seed=1205738673 (was 163.55s disengaged)
+    const repro = runSim2d({ a: tupi40, b: jpChamp42, options: { seed: 1205738673, recordReplay: false, kite: { a: true } } });
+    expect(repro.status === 'ok').toBe(true);
+    if (repro.status === 'ok') {
+      expect(repro.summary.status).toBe('win');
+      expect(repro.summary.winner).toBe('b');
+      expect(repro.summary.duration).toBeLessThan(90);
+    }
+
+    // AC-2.2: 10-run batch (m=r 40v42 / equivalent m=n na=40&nb=42) -> 0 incomplete, bWins > aWins
+    const batch = runSim2dBatch({ a: tupi40, b: jpChamp42, runs: 10, baseSeed: SIM2D_DEFAULT_SEED, options: { kite: { a: true } } });
+    expect(batch.status === 'ok').toBe(true);
+    if (batch.status === 'ok') {
+      expect(batch.batch.incomplete).toBe(0);
+      expect(batch.batch.duration.max).toBeLessThan(90);
+      expect(batch.batch.bWins).toBeGreaterThan(batch.batch.aWins);
+    }
+
+    // AC-3.2: 40 Tupi Slinger[K] vs 22 Frankish Paladin -> 10B-0I and eliminates 89.85s chase tail
+    const palBatch = runSim2dBatch({
+      a: tupi40,
+      b: [row(569, 'Franks', 22)],
+      runs: 10,
+      baseSeed: SIM2D_DEFAULT_SEED,
+      options: { kite: { a: true } },
+    });
+    expect(palBatch.status === 'ok').toBe(true);
+    if (palBatch.status === 'ok') {
+      expect(palBatch.batch.bWins).toBe(10);
+      expect(palBatch.batch.incomplete).toBe(0);
+      expect(palBatch.batch.duration.max).toBeLessThan(60);
+    }
+
+    // AC-3.2: Tupi mixed front+back (10 Halb + 30 Slinger[K] vs 42 JP Champ) -> 0 incomplete, no 244.8s tail
+    const mixBatch = runSim2dBatch({
+      a: [row(359, 'Tupi', 10), row(185, 'Tupi', 30)],
+      b: jpChamp42,
+      runs: 10,
+      baseSeed: SIM2D_DEFAULT_SEED,
+      options: { kite: { a: true } },
+    });
+    expect(mixBatch.status === 'ok').toBe(true);
+    if (mixBatch.status === 'ok') {
+      expect(mixBatch.batch.incomplete).toBe(0);
+      expect(mixBatch.batch.duration.max).toBeLessThan(90);
+    }
+  });
+
+  it('keeps ka=0, 1v1 controls & strict A<->B mirror symmetry (< 1e-9) on issue 2037 reproduction pair', () => {
+    const ka0 = runSim2d({ a: [row(185, 'Tupi', 40)], b: [row(567, 'Japanese', 42)], options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false } });
+    expect(ka0.status === 'ok' && ka0.summary.winner === 'b').toBe(true);
+
+    const oneVOne = runSim2d({
+      a: [row(185, 'Tupi', 1)],
+      b: [row(567, 'Japanese', 1)],
+      options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, kite: { a: true } },
+    });
+    expect(oneVOne.status === 'ok' && oneVOne.summary.winner === 'b').toBe(true);
+
+    const r1 = runSim2d({
+      a: [row(185, 'Tupi', 40)],
+      b: [row(567, 'Japanese', 42)],
+      options: { seed: 1205738673, recordReplay: false, kite: { a: true } },
+    });
+    const r2 = runSim2d({
+      a: [row(567, 'Japanese', 42)],
+      b: [row(185, 'Tupi', 40)],
+      options: { seed: 1205738673, recordReplay: false, kite: { b: true } },
+    });
+    expect(r1.status === 'ok' && r2.status === 'ok').toBe(true);
+    if (r1.status === 'ok' && r2.status === 'ok') {
+      expect(Math.abs(r1.summary.duration - r2.summary.duration)).toBeLessThan(1e-9);
+      expect(Math.abs(r1.summary.a.total.hp - r2.summary.b.total.hp)).toBeLessThan(1e-9);
+      expect(Math.abs(r1.summary.b.total.hp - r2.summary.a.total.hp)).toBeLessThan(1e-9);
+      expect(Math.abs(r1.summary.a.kite.retreated - r2.summary.b.kite.retreated)).toBeLessThan(1e-9);
     }
   });
 });

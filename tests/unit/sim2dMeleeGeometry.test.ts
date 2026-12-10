@@ -8,10 +8,27 @@ import { isBallisticsActiveForUnit } from '../../src/domain/ballistics';
 import { fighterFrom, type Fighter } from '../../src/domain/duelFighter';
 import { resolveMeleeTrample } from '../../src/domain/meleeTrample';
 import { resolvePassThrough, resolveRangedSplash } from '../../src/domain/rangedAoe';
-import { runSim2d, runSim2dBatch, SIM2D_DEFAULT_SEED, type Sim2dHook, type Sim2dOutcome, type Sim2dRowInput } from '../../src/domain/sim2d';
+import {
+  runSim2d,
+  runSim2dBatch,
+  SIM2D_DEFAULT_SEED,
+  SIM2D_PHYSICS,
+  SIM2D_TICK_DT,
+  type Sim2dHook,
+  type Sim2dOutcome,
+  type Sim2dRowInput,
+} from '../../src/domain/sim2d';
 import { computeCombatRadius, effectiveCombatRadius } from '../../src/domain/sim2d/eligibility';
-import { buildFormations } from '../../src/domain/sim2d/formation';
-import { combatEdgeDistance, edgeDistance, isAboveMinRange } from '../../src/domain/sim2d/steering';
+import { buildFormations, createRuntimeUnit } from '../../src/domain/sim2d/formation';
+import { SpatialGrid } from '../../src/domain/sim2d/spatialGrid';
+import {
+  combatEdgeDistance,
+  createSteeringScratch,
+  edgeDistance,
+  isAboveMinRange,
+  runPhase1Steering,
+  type KiteSideState,
+} from '../../src/domain/sim2d/steering';
 import { presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { ctx } from './helpers';
@@ -195,9 +212,9 @@ describe('sim2d issue 2023: AC-1 core melee geometry fixes & 10-run batch', () =
     const r11v52 = expectOk(runSim2d({ a: [row(558, 11, we)], b: [row(359, 52, jpHalb)], options: { recordReplay: false } }));
     expect(r11v52.summary.winner).toBe('b');
 
-    // AC-1.2 Paladin vs Steppe Lancer & Japanese Champion
-    const r25v35 = expectOk(runSim2d({ a: [row(569, 25, pal)], b: [row(1372, 35, sl)], options: { recordReplay: false } }));
-    expect(r25v35.summary.winner).toBe('b');
+    // AC-1.2 Paladin vs Steppe Lancer & Japanese Champion (issue 2037 校准为 25v37，保持低于 1:1.615 纯面板兰彻斯特均势比)
+    const r25v37 = expectOk(runSim2d({ a: [row(569, 25, pal)], b: [row(1372, 37, sl)], options: { recordReplay: false } }));
+    expect(r25v37.summary.winner).toBe('b');
 
     const r30v60 = expectOk(runSim2d({ a: [row(569, 30, pal)], b: [row(567, 60, jpChamp)], options: { recordReplay: false } }));
     expect(r30v60.summary.winner).toBe('b');
@@ -412,5 +429,125 @@ describe('sim2d issue 2023: AC-2 regression floor, trample contrast, 1v1 gates, 
       rep.effectFrameOffsets.byteLength +
       rep.effects.byteLength;
     expect(bytes).toBeLessThanOrEqual(3.85 * 1024 * 1024);
+  });
+});
+
+describe('sim2d issue 2037: melee target switch & target-lost stuck-state reset invariants', () => {
+  const mkIdleKite = (): KiteSideState => ({ enabled: false, triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false });
+  const makeFixture = (enemyCoords: readonly [number, number][]) => {
+    const champ = makeFighter(567, 'Japanese', 4);
+    const dummyEnemy: Fighter = { ...makeFighter(492, 'Britons', 4), contact: { ...makeFighter(492, 'Britons', 4).contact!, speed: 0 } };
+    const mk = (id: number, side: 'a' | 'b', slot: number, f: Fighter, x: number, y: number) =>
+      createRuntimeUnit({
+        id,
+        side,
+        rowIndex: 0,
+        slotInRow: slot,
+        uid: side === 'b' ? 567 : 492,
+        fighter: f,
+        x,
+        y,
+        facing: side === 'b' ? Math.PI : 0,
+        battleSeed: 1,
+        isDynamicSpawn: false,
+      });
+    const u = mk(0, 'b', 0, champ, 0, 0);
+    const enemies = enemyCoords.map(([x, y], idx) => mk(idx + 1, 'a', idx, dummyEnemy, x, y));
+    const units = [u, ...enemies];
+    const grid = new SpatialGrid(SIM2D_PHYSICS.SPATIAL_CELL_SIZE, 16);
+    const scratch = createSteeringScratch(16);
+    const stepAt = (time: number) => {
+      grid.rebuild(units);
+      runPhase1Steering({
+        units,
+        enemiesA: enemies,
+        enemiesB: [u],
+        grid,
+        scratch,
+        kiteA: mkIdleKite(),
+        kiteB: mkIdleKite(),
+        hasMeleeA: false,
+        hasMeleeB: true,
+        maxCombatR: 0.5,
+        time,
+        dt: SIM2D_TICK_DT,
+        estimateRangedDamage: () => 0,
+        onKiteStart: () => {},
+      });
+    };
+    return { u, enemies, stepAt };
+  };
+
+  it('resets stuckTime & lastProgressDist on target switch (zero first-tick +dt, zero ping-pong) and on target loss', () => {
+    const { u, enemies, stepAt } = makeFixture([
+      [-0.4, 0],
+      [-4.0, -2.0],
+      [-4.4, 2.0],
+    ]);
+    const [deadOld, e1, e2] = enemies as [typeof u, typeof u, typeof u];
+
+    // Touch old target -> lastProgressDist ~ 0, then kill old target
+    stepAt(0);
+    expect(u.targetId).toBe(deadOld.id);
+    expect(u.lastProgressDist).toBeLessThan(0.1);
+    deadOld.alive = false;
+    u.stuckTime = 3.5;
+
+    // Switch tick: stuckTime === 0 (no spurious +dt), lastProgressDist === d(u, e1)
+    stepAt(SIM2D_TICK_DT);
+    expect(u.targetId).toBe(e1.id);
+    expect(u.stuckTime).toBe(0);
+    expect(u.lastProgressDist).toBeCloseTo(combatEdgeDistance(u, e1), 9);
+
+    // Advance 60 ticks toward e1: zero A->B->A ping-pong and monotonic approach until contact
+    const startDist = combatEdgeDistance(u, e1);
+    let switches = 0;
+    for (let k = 2; k <= 60; k++) {
+      u.x += u.vx * SIM2D_TICK_DT;
+      u.y += u.vy * SIM2D_TICK_DT;
+      const prev = u.targetId;
+      stepAt(k * SIM2D_TICK_DT);
+      if (u.targetId !== prev) switches++;
+    }
+    expect(switches).toBe(0);
+    expect(u.stuckTime).toBe(0);
+    expect(combatEdgeDistance(u, e1)).toBeLessThan(startDist - 2.0);
+
+    // Target-loss defensive reset: !target -> targetId = -1, stuckTime = 0, lastProgressDist = Infinity
+    e1.alive = false;
+    e2.alive = false;
+    u.stuckTime = 4.0;
+    u.lastProgressDist = 0.05;
+    stepAt(3.1);
+    expect(u.targetId).toBe(-1);
+    expect(u.stuckTime).toBe(0);
+    expect(u.lastProgressDist).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it('preserves 2.0s crowding retarget without Variant-B next-tick 1->2->1->2 ping-pong', () => {
+    const { u, enemies, stepAt } = makeFixture([
+      [-5.0, 0],
+      [-6.0, 0],
+    ]);
+    const e2 = enemies[1]!;
+
+    const history: number[] = [];
+    for (let tick = 0; tick < 55; tick++) {
+      // Keep u stationary to simulate full crowding blockage
+      stepAt(tick * SIM2D_TICK_DT);
+      if (tick === 41) {
+        // Triggered 2.0s crowding retarget to e2 and cleanly reset stuckTime to 0
+        expect(u.targetId).toBe(e2.id);
+        expect(u.stuckTime).toBe(0);
+      }
+      if (tick >= 41) history.push(u.targetId);
+    }
+    // No Variant-B 1-tick infinite alternation after retarget
+    let altCount = 0;
+    for (let i = 2; i < history.length; i++) {
+      if (history[i] !== history[i - 1] && history[i] === history[i - 2]) altCount++;
+    }
+    expect(altCount).toBeLessThanOrEqual(1);
+    expect(u.stuckTime).toBeLessThan(SIM2D_PHYSICS.STUCK_RETARGET_SEC);
   });
 });
