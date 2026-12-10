@@ -35,13 +35,171 @@ small { font-size: var(--fs-sm); }
 .stat td:not(:first-child), .stat th:not(:first-child), .compare-score { text-align: right; font-family: var(--font-num); }
 .stat td:first-child, .stat th:first-child { text-align: left; }
 .ulink { line-height: 1.7; }
+/* issue 2057：全局搜索头栏控件、三分组标题、加成 2 行收敛与专页跳转项 */
+.cmdk-in {
+  gap: 6px;
+  padding: 6px 6px 6px 14px;
+}
+.cmdk-in > .ic {
+  flex: none;
+  color: var(--color-muted);
+}
+.cmdk-clear,
+.cmdk-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+.cmdk-clear:focus-visible,
+.cmdk-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.cmdk-clear-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+  color: var(--color-text-2);
+}
+.cmdk-clear-dot .ic {
+  width: 14px;
+  height: 14px;
+}
+.cmdk-clear:hover .cmdk-clear-dot,
+.cmdk-clear:focus-visible .cmdk-clear-dot {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+.cmdk-close {
+  padding: 0 8px;
+}
+.cmdk-close-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+}
+.cmdk-close:hover .cmdk-close-kbd,
+.cmdk-close:focus-visible .cmdk-close-kbd {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+  color: var(--color-text);
+}
+.cmdk-close-label {
+  display: none;
+  align-items: center;
+  position: relative;
+  padding-left: 10px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--color-text-2);
+  white-space: nowrap;
+}
+.cmdk-close-label::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 18px;
+  transform: translateY(-50%);
+  background: var(--color-border);
+}
+.cmdk-close:hover .cmdk-close-label,
+.cmdk-close:focus-visible .cmdk-close-label {
+  color: var(--color-text);
+}
+.cmdk-list img,
+.cmdk-ph {
+  flex: none;
+}
 .cmdk-list li.cmdk-sec {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
   min-height: auto;
   padding: 6px 10px 4px;
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--color-muted);
   cursor: default;
+}
+.cmdk-list li.cmdk-sec:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+}
+.cmdk-t-bonus {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cmdk-bonus-zh {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+.cmdk-list li.on .cmdk-bonus-zh {
+  color: var(--color-on-route-current);
+}
+.cmdk-bonus-sub {
+  line-height: 1.35;
+}
+.cmdk-list li.cmdk-more {
+  margin-top: 4px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+}
+.cmdk-list li.cmdk-more .cmdk-more-ic {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.cmdk-list li.cmdk-more .cmdk-more-title {
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-link);
+}
+.cmdk-list li.cmdk-more .cmdk-more-sub {
+  line-height: 1.35;
+  color: var(--color-muted);
+}
+.cmdk-list li.cmdk-more.on {
+  background: var(--color-route-current);
+  border-color: var(--color-accent-border);
+  color: var(--color-on-route-current);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+.cmdk-list li.cmdk-more.on .cmdk-more-title {
+  color: var(--color-on-route-current);
+}
+.cmdk-list li.cmdk-more.on .cmdk-more-sub {
+  color: var(--color-text-2);
 }
 .cmdk-empty {
   margin: 0;
@@ -170,6 +328,37 @@ small { font-size: var(--fs-sm); }
   .sim-summary-time, .duel-win { font-size: 22px; }
   .duel-side { padding: var(--space-3); }
   .duel-tab td, .duel-tab th { padding: 6px 4px; }
+  /* issue 2057：窄屏弹窗高度、滚区弹性伸缩、隐藏桌面键位与切换可点关闭文字钮 */
+  .cmdk-mask {
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+  .cmdk {
+    display: flex;
+    flex-direction: column;
+    max-height: min(78dvh, calc(100dvh - 32px));
+  }
+  .cmdk-in {
+    gap: 4px;
+    padding: 4px 4px 4px 12px;
+  }
+  .cmdk-in input {
+    padding: 6px 2px;
+  }
+  .cmdk-list {
+    max-height: none;
+    flex: 1 1 auto;
+    overscroll-behavior: contain;
+  }
+  .cmdk-close-kbd,
+  .cmdk-foot-keys {
+    display: none;
+  }
+  .cmdk-close {
+    padding: 0 10px 0 6px;
+  }
+  .cmdk-close-label {
+    display: inline-flex;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
