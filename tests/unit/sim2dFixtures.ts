@@ -214,6 +214,7 @@ export function runPhase4OverkillProbe() {
     hookCtx,
     friendlyFireOnAllies: true,
     maxOutlineR: 0.2,
+    maxCombatR: 0.2,
     time: 0,
     dt: 0.05,
     nextProjId: () => 1,

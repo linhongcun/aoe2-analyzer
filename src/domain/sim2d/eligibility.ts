@@ -2,7 +2,7 @@
  * issue 2015：2D 仿真准入校验与自动降级单一事实源（对齐 contactValidate.ts + P2-4 补全）。
  */
 import type { Fighter } from '../duelFighter';
-import { SIM2D_MAX_PER_SIDE, type Sim2dFallback, type Sim2dInput, type Sim2dRowInput, type Sim2dSide } from './types';
+import { SIM2D_MAX_PER_SIDE, SIM2D_PHYSICS, type Sim2dFallback, type Sim2dInput, type Sim2dRowInput, type Sim2dSide } from './types';
 
 const EPS = 1e-9;
 
@@ -19,6 +19,17 @@ export function effectiveOutlineRadius(f: Pick<Fighter, 'contact'>): number {
     return Math.sqrt(ox * oy);
   }
   return effectiveCollisionRadius(f);
+}
+
+/** 凸悬挑统一近战战斗体半径（issue 2023）：rColl <= combatR <= max(rColl, rOut) */
+export function computeCombatRadius(collisionRadius: number, outlineRadius: number): number {
+  const overhang = Math.max(0, outlineRadius - collisionRadius);
+  const w = Math.min(1, overhang / SIM2D_PHYSICS.COMBAT_RADIUS_OVERHANG_REF);
+  return collisionRadius + w * overhang;
+}
+
+export function effectiveCombatRadius(f: Pick<Fighter, 'contact'>): number {
+  return computeCombatRadius(effectiveCollisionRadius(f), effectiveOutlineRadius(f));
 }
 
 /** 开局前后阵型前沿间距（对齐现网 1 + maxRng） */

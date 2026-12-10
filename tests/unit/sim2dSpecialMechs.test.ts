@@ -416,12 +416,12 @@ describe('sim2d statistics accounting regression', () => {
       }
     }
 
-    // issue 2024 修复远程齐射过杀后不列颠劲弩正常分火，风琴炮/胡斯派战车仍严格遵守 issue 2026 主副弹丸 1+5 记账
+    // issue 2023+2024 合流后阵型与远程分火生效，风琴炮/胡斯派战车仍严格遵守 issue 2026 主副弹丸 1+5 记账
     const organ = byIdResult.get('organ-briton')!.summary.a.rows[0]!;
-    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([486, 248, 188]);
+    expect([organ.shotsFired, organ.shotsHit, organ.strayHits]).toEqual([426, 170, 112]);
     expect(organ.shotsFired % 6).toBe(0);
     const hussite = byIdResult.get('hussite-briton')!.summary.a.rows[0]!;
-    expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1206, 778]);
+    expect([hussite.shotsFired, hussite.shotsHit]).toEqual([1440, 766]);
     expect(hussite.shotsFired % 6).toBe(0);
   });
 

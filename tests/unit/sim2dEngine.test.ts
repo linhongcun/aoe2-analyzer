@@ -388,7 +388,7 @@ describe('sim2d AC-4: fallback eligibility matrix, batch summary & performance b
       const r = runSim2d({ a: [row(569, n, pal)], b: [row(359, 27, halb)], options: { recordReplay: false } });
       return r.status === 'ok' ? r.summary.winner : null;
     });
-    expect(sweepWins).toEqual(['b', 'b', 'a', 'a', 'a', 'a']);
+    expect(sweepWins).toEqual(['b', 'b', 'b', 'a', 'a', 'a']);
 
     // 5a-1 (onager takes 1 volley before clearing) & 5c-2 (scorpion minRange=2 vs paladins)
     const so = makeCivFighter(588, 'Bulgarians', 4, { ballistics: false });

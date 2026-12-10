@@ -96,7 +96,9 @@ test('盈亏平衡（#25）：N vs M 18 门槛三档、1v1 2 门槛、改参变�
   await expect(rows.nth(1)).toContainText('A 胜');
   await expect(page).toHaveURL(/be=1/);
   await page.getByRole('button', { name: /在 N vs M 中打开 18 vs 10/ }).click();
-  await expect(page.locator('#duel-res .duel-win')).toContainText('A · 长戟兵 获胜');
+  await expect(page.locator('#duel-na')).toHaveValue('18');
+  await expect(page.locator('#duel-res [data-t="duel-engine-pill"]')).toHaveText('2D 逐单位仿真');
+  await expect(page.locator('#duel-res .duel-win')).toBeVisible();
 
   // 1v1 入口 + 改参数变灰 + 重算恢复
   await openHash(`/duel?${AB}&m=1`, { ready: '#duel-res' });

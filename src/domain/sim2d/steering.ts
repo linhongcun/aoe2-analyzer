@@ -50,6 +50,18 @@ export function edgeDistance(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
   return Math.sqrt(dx * dx + dy * dy) - a.outlineRadius - b.outlineRadius;
 }
 
+/** 近战战斗体边到边距离（issue 2023） */
+export function combatEdgeDistance(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return Math.sqrt(dx * dx + dy * dy) - a.combatRadius - b.combatRadius;
+}
+
+/** 远程最小射程守卫：minRange === 0 时永不因贴身负轮廓距停火（issue 2023） */
+export function isAboveMinRange(minRange: number, d: number): boolean {
+  return minRange <= EPS || d >= minRange - 1e-6;
+}
+
 /** 严格镜像对称平手比较器：(|y|, y, rowIndex, slotInRow) */
 export function compareMirrorTie(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
   const ay = Math.abs(a.y);
@@ -67,8 +79,8 @@ function selectMeleeTarget(u: Sim2dRuntimeUnit, enemies: readonly Sim2dRuntimeUn
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i]!;
     if (!e.alive) continue;
-    const d = edgeDistance(u, e);
-    const maxSlots = Math.max(3, Math.round((Math.PI * (e.collisionRadius + u.collisionRadius)) / Math.max(0.1, u.collisionRadius)));
+    const d = combatEdgeDistance(u, e);
+    const maxSlots = Math.max(3, Math.round((Math.PI * (e.combatRadius + u.combatRadius)) / Math.max(0.1, u.combatRadius)));
     const congFactor = isReachMelee && d <= u.fighter.rng + 0.5 ? SIM2D_PHYSICS.CONGESTION_WEIGHT * 0.35 : SIM2D_PHYSICS.CONGESTION_WEIGHT;
     let score = d + (congFactor * meleeSlots[e.id]!) / maxSlots;
     if (e.id === u.targetId) {
@@ -107,7 +119,7 @@ function selectRangedTarget(
       nearestEnemy = e;
       nearestDist = d;
     }
-    if (d >= u.minRange - 1e-6 && d <= u.fighter.rng + 1e-6) {
+    if (isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6) {
       const inc = incomingDmg[e.id]!;
       const hpRatio = e.maxHp > EPS ? e.hp / e.maxHp : 1;
       const score = d + (e.id === u.targetId ? -0.35 : 0) + 2.2 * hpRatio;
@@ -138,8 +150,10 @@ function computeFlankDirection(
   units: readonly Sim2dRuntimeUnit[],
   grid: SpatialGrid,
   neighbors: number[],
+  maxCombatR: number,
 ): [number, number] {
-  grid.queryRadius(u.x, u.y, u.collisionRadius * 3.0 + 0.3, neighbors);
+  const queryR = Math.max(u.combatRadius * 3.0 + 0.3, (u.combatRadius + maxCombatR) * 1.45 + 0.05);
+  grid.queryRadius(u.x, u.y, queryR, neighbors);
   let blocked = false;
   let blockerY = 0;
   for (let i = 0; i < neighbors.length; i++) {
@@ -148,7 +162,7 @@ function computeFlankDirection(
     const dx = f.x - u.x;
     const dy = f.y - u.y;
     const dist = Math.hypot(dx, dy);
-    const thresh = (u.collisionRadius + f.collisionRadius) * 1.45;
+    const thresh = (u.combatRadius + f.combatRadius) * 1.45;
     if (dist > EPS && dist < thresh) {
       const dot = (dx * dirX + dy * dirY) / dist;
       if (dot > 0.55) {
@@ -184,6 +198,7 @@ export interface Phase1Context {
   kiteB: KiteSideState;
   hasMeleeA: boolean;
   hasMeleeB: boolean;
+  maxCombatR: number;
   time: number;
   dt: number;
   estimateRangedDamage: (u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit) => number;
@@ -203,7 +218,7 @@ function compareRangedFireOrder(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit, time: 
 
 /** Phase 1：计算全员索敌与速度意图（含 issue 2024 三层远程预占与同侧镜像分火，零阵营顺序偏置） */
 export function runPhase1Steering(ctx: Phase1Context): void {
-  const { units, enemiesA, enemiesB, grid, scratch, kiteA, kiteB, hasMeleeA, hasMeleeB, time, dt, estimateRangedDamage } = ctx;
+  const { units, enemiesA, enemiesB, grid, scratch, kiteA, kiteB, hasMeleeA, hasMeleeB, maxCombatR, time, dt, estimateRangedDamage } = ctx;
   ensureSteeringScratch(scratch, units.length);
   scratch.meleeSlots.fill(0, 0, units.length);
   kiteA.activeRetreatThisTick = false;
@@ -234,9 +249,9 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     if (u.windupEndAt !== null && u.windupTargetId >= 0 && u.windupTargetId < units.length) {
       const wt = units[u.windupTargetId]!;
       if (wt.alive) {
-        const wd = edgeDistance(u, wt);
+        const wd = u.fighter.ranged ? edgeDistance(u, wt) : combatEdgeDistance(u, wt);
         const reachOk = u.fighter.ranged
-          ? wd >= u.minRange - 1e-6 && wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
+          ? isAboveMinRange(u.minRange, wd) && wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY
           : wd <= u.fighter.rng + SIM2D_PHYSICS.WINDUP_LENIENCY;
         if (reachOk) {
           u.targetId = wt.id;
@@ -264,7 +279,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         continue;
       }
       u.targetId = target.id;
-      const d = edgeDistance(u, target);
+      const d = combatEdgeDistance(u, target);
       const dx = target.x - u.x;
       const dy = target.y - u.y;
       const dist = Math.hypot(dx, dy);
@@ -282,7 +297,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         } else {
           u.stuckTime += dt;
         }
-        const [mx, my] = computeFlankDirection(u, dx / dist, dy / dist, units, grid, scratch.neighbors);
+        const [mx, my] = computeFlankDirection(u, dx / dist, dy / dist, units, grid, scratch.neighbors, maxCombatR);
         u.vx = mx * u.speed;
         u.vy = my * u.speed;
         u.state = SIM2D_UNIT_STATE.Moving;
@@ -327,7 +342,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       const canKite = kite.enabled && !hasMeleeFront && !kite.capHit && u.speed > EPS;
       const bothKiting = kiteA.enabled && kiteB.enabled && kiteA.triggered && kiteB.triggered && !kiteA.capHit && !kiteB.capHit && !hasMeleeA && !hasMeleeB;
       const nearest = sel.nearestEnemy;
-      const inBlindZone = nearest !== null && sel.nearestDist < u.minRange - 1e-6;
+      const inBlindZone = nearest !== null && u.minRange > EPS && sel.nearestDist < u.minRange - 1e-6;
       const inCooldownMoveWindow = u.hasAttackedBefore && time < u.nextAttackStartAt - dt * 0.5;
       const shouldRetreat =
         canKite && nearest !== null && (bothKiting || (inBlindZone && !sel.inAnnulus) || (inCooldownMoveWindow && sel.nearestDist <= u.fighter.rng + 0.5));
@@ -383,7 +398,7 @@ export function runPhase5MoveAndSeparate(
   scratch: SteeringScratch,
   kiteA: KiteSideState,
   kiteB: KiteSideState,
-  maxCollR: number,
+  maxCombatR: number,
   dt: number,
   time: number,
   onRetreatCap: (side: Sim2dSide) => void,
@@ -430,7 +445,7 @@ export function runPhase5MoveAndSeparate(
     for (let i = 0; i < units.length; i++) {
       const a = units[i]!;
       if (!a.alive) continue;
-      grid.queryRadius(a.x, a.y, a.collisionRadius + maxCollR + 0.05, scratch.neighbors);
+      grid.queryRadius(a.x, a.y, a.combatRadius + maxCombatR + 0.05, scratch.neighbors);
       for (let k = 0; k < scratch.neighbors.length; k++) {
         const j = scratch.neighbors[k]!;
         if (j === i) continue;
@@ -438,7 +453,7 @@ export function runPhase5MoveAndSeparate(
         if (!b.alive) continue;
         const dx = a.x - b.x;
         const dy = a.y - b.y;
-        const minDist = a.collisionRadius + b.collisionRadius;
+        const minDist = a.combatRadius + b.combatRadius;
         const dist2 = dx * dx + dy * dy;
         if (dist2 >= minDist * minDist) continue;
         const dist = Math.sqrt(dist2);
