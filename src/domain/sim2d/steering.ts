@@ -284,12 +284,19 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       const target = selectMeleeTarget(u, enemies, scratch.meleeSlots);
       if (!target) {
         u.targetId = -1;
+        u.stuckTime = 0;
+        u.lastProgressDist = Number.POSITIVE_INFINITY;
         u.vx = 0;
         u.vy = 0;
         u.state = SIM2D_UNIT_STATE.Idle;
         continue;
       }
-      u.targetId = target.id;
+      // issue 2037：近战切换目标时复位卡死计时与进展基准，防止旧目标贴身残留触发乒乓震荡
+      if (u.targetId !== target.id) {
+        u.targetId = target.id;
+        u.stuckTime = 0;
+        u.lastProgressDist = Number.POSITIVE_INFINITY;
+      }
       const d = combatEdgeDistance(u, target);
       const dx = target.x - u.x;
       const dy = target.y - u.y;

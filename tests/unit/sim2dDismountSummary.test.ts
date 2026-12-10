@@ -315,10 +315,12 @@ describe('issue 2027: duelSummary 全状态与 TradeRow F0-F5 渲染真值表', 
     ).summary;
     const mixInput = { a: { civ: 'Bulgarians' }, b: { civ: 'Franks' } } as unknown as MixedDuelInput;
     const mixWin = summarizeSim2dMixed(sMix, mixInput);
-    expect(mixWin.metrics[1]!.value).toContain('含 17 下马');
+    expect(sMix.winner).toBe('a');
+    expect(sMix.a.total.dismountedAlive).toBeGreaterThan(0);
+    expect(mixWin.metrics[1]!.value).toContain(`含 ${sMix.a.total.dismountedAlive} 下马`);
     expect(mixWin.metrics[1]!.value).not.toContain('骑');
     const mixTo = summarizeSim2dMixed({ ...sMix, status: 'timeout', winner: null }, mixInput);
-    expect(mixTo.metrics[1]!.value).toContain('含 17 下马');
+    expect(mixTo.metrics[1]!.value).toContain(`含 ${sMix.a.total.dismountedAlive} 下马`);
   });
 
   it('TradeRow 严格覆盖 F0/F1/F3/F4/F5，零 Infinity/NaN 与零英文 total 泄漏', () => {
