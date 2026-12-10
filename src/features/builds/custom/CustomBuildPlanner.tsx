@@ -56,6 +56,10 @@ export default function CustomBuildPlanner({
     );
   };
 
+  const handleGenerate = () => {
+    if (!hasInvalidHorizon && planner.preview.ok) planner.generate();
+  };
+
   return (
     <div className="cbo" data-civ={draft.civ}>
       {hasInvalidHorizon && (
@@ -96,15 +100,14 @@ export default function CustomBuildPlanner({
           core={core}
           dirty={planner.isDirty}
           solving={planner.isSolving}
+          hasInvalidHorizon={hasInvalidHorizon}
           hasResult={!!bundle}
-          onGenerate={() => {
-            if (!hasInvalidHorizon) planner.generate();
-          }}
+          onGenerate={handleGenerate}
         />
       </div>
       {bundle && (
         <CustomBuildResult
-          draft={draft}
+          draft={bundle.draft}
           result={bundle.result}
           baseline={bundle.baseline}
           recommendations={bundle.recommendations}
@@ -114,6 +117,10 @@ export default function CustomBuildPlanner({
           snapshotLookup={snapshotLookup}
           hasInvalidHorizon={hasInvalidHorizon}
           suppressAlert={hasInvalidHorizon}
+          isDirty={planner.isDirty}
+          isSolving={planner.isSolving}
+          previewOk={planner.preview.ok}
+          onGenerate={handleGenerate}
           updateOverrides={planner.updateOverrides}
           resetOverrides={planner.resetOverrides}
           setStep={planner.setStep}

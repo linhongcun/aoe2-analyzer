@@ -125,6 +125,32 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
     expect(hasCustomOverrides({ heavyBuilders: 5, phaseSplits: { dark: { food: 12, wood: 6, gold: 0, stone: 0 } } })).toBe(false);
     expect(customBuildConfigKey({ ...fb.draft, overrides: {}, step: null })).toBe(customBuildConfigKey(fb.draft));
 
+    // issue 2050：脏态配置键覆盖核心 3 项与高级目标/规则 6 项；step 与微调仅是结果视图/二次微调，不参与过期判定。
+    const baseKey = customBuildConfigKey(draft());
+    const manualCases: [string, ReturnType<typeof draft>][] = [
+      ['目标时代', { ...draft(), targetAge: 4 }],
+      ['持续产民', { ...draft(), tcVillagers: 2 }],
+      ['持续产兵', { ...draft(), militaryProduction: [{ unitId: 38, buildingId: 101, count: 1 }] }],
+      ['关键落地建筑', { ...draft(), buildings: [{ buildingId: 82, count: 1 }] }],
+      ['织布机', { ...draft(), loom: 'none' }],
+      ['经济科技', { ...draft(), ecoTechs: [14, 202] }],
+      ['推鹿数量', { ...draft(), deer: 3 }],
+      ['维护木耗开关', { ...draft(), maintenance: false }],
+      ['封建军事过渡', { ...draft(), feudalTransition: { unitId: 448, buildingId: 101, buildingCount: 1, count: 4 } }],
+      ['市场策略', { ...draft(), market: { strategy: 'sell-stone-fast-castle', sellStoneLots: 2 } }],
+    ];
+    for (const [label, next] of manualCases) expect(customBuildConfigKey(next), label).not.toBe(baseKey);
+    const viewOnly = { ...draft(), step: 7, overrides: { feudalClickVils: 22, stoneStartVil: 18 } };
+    expect(customBuildConfigKey(viewOnly)).toBe(baseKey);
+    const encodeWithoutViewKeys = (value: ReturnType<typeof draft>) => {
+      const sp = new URLSearchParams(encodeCustomBuildQuery(value, { generated: false }));
+      sp.delete('step');
+      sp.delete('ov');
+      return sp.toString();
+    };
+    for (const [, next] of manualCases) expect(customBuildConfigKey(next)).toBe(encodeWithoutViewKeys(next));
+    expect(customBuildConfigKey(viewOnly)).toBe(encodeWithoutViewKeys(viewOnly));
+
     const dirty = decode('mode=custom&v=99&civ=Bengalis&age=5&bld=82:3&tech=999,203&loom=bad&prod=38:101:2,1759:82:3,83:109:3&ov=fv:99,st:17');
     expect([dirty.versionFallback, dirty.draft.targetAge, dirty.draft.buildings, dirty.draft.tcVillagers, dirty.draft.overrides]).toEqual([true, 3, [{ buildingId: 82, count: 2 }], 1, { stoneStartVil: 17 }]);
 

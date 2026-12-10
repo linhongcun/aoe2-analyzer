@@ -81,6 +81,31 @@ function score1(zh: string, en: string, q: string): number {
 const KIND_ORDER = { page: 0, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6 } as const;
 /** issue 145 E：给只靠拼音命中的结果最多预留这么多位，并提前展示 */
 export const PY_RESERVE = 5;
+/** issue 2057：与主结果共存时，文明与团队加成最多内联展示条数 */
+export const BONUS_INLINE_LIMIT = 8;
+
+export type SearchGroupKey = 'pages' | 'entities' | 'bonuses';
+
+export interface SearchGroup {
+  key: SearchGroupKey;
+  items: SearchItem[];
+  shown: number;
+  total: number;
+}
+
+export interface SearchBonusMore {
+  href: string;
+  total: number;
+  shown: number;
+  query: string;
+  queryFiltered: boolean;
+}
+
+export interface GroupedSearchResult {
+  groups: SearchGroup[];
+  bonusMore: SearchBonusMore | null;
+}
+
 /**
  * issue 554：搜索词就是「冲车」时，攻城拆建筑页预填中型冲车。
  * 单位 id 与 `units.json` 里 Capped Ram 对齐，由单测锁住；不是默认攻城锤 1258。
@@ -91,16 +116,14 @@ function withSiegeRamHref(it: SearchItem, q: string): SearchItem {
   if (it.kind === 'page' && it.id === 'siege' && q === '冲车') return { ...it, href: `/siege?unit=${SIEGE_SEARCH_RAM_UNIT_ID}` };
   return it;
 }
-export function search(items: SearchItem[], raw: string, limit = 30): SearchItem[] {
-  const q = norm(raw);
-  if (!q || limit <= 0) return [];
-  const ranked = items
-    .map((it) => [score(it, q), it] as const)
-    .filter(([s]) => s > 0)
-    .sort(
-      (a, b) => b[0] - a[0] || Number(!!a[1].late) - Number(!!b[1].late) || KIND_ORDER[a[1].kind] - KIND_ORDER[b[1].kind] || a[1].zh.length - b[1].zh.length,
-    )
-    .map(([s, it]) => ({ s, it }));
+
+interface RankedItem {
+  s: number;
+  it: SearchItem;
+}
+
+function selectWithPyReserve(ranked: RankedItem[], limit: number): RankedItem[] {
+  if (limit <= 0 || !ranked.length) return [];
   const py = ranked.filter((x) => x.s === TIER.py);
   const text = ranked.filter((x) => x.s !== TIER.py);
   // 小 limit 也保留第一条中英文命中；最多让出 5 个位置给拼音。
@@ -112,7 +135,93 @@ export function search(items: SearchItem[], raw: string, limit = 30): SearchItem
   const selectedPy = py.filter((x) => selected.has(x));
   // 中英文精确/名称前缀命中（至少首条）优先，随后展示最多 5 条拼音，其余保持各自原顺序。
   const firstCount = Math.max(1, head.filter((x) => x.s >= TIER.prefix).length);
-  return [...head.slice(0, firstCount), ...selectedPy.slice(0, PY_RESERVE), ...head.slice(firstCount), ...selectedPy.slice(PY_RESERVE)].map((x) =>
-    withSiegeRamHref(x.it, q),
-  );
+  return [...head.slice(0, firstCount), ...selectedPy.slice(0, PY_RESERVE), ...head.slice(firstCount), ...selectedPy.slice(PY_RESERVE)];
+}
+
+/** 与 BonusList.tsx 的 matchQuery 保持逐项同口径：中/英文加成句、文明中文名、文明英文名。 */
+function bonusMatchesBonusListQuery(it: SearchItem, trimmed: string): boolean {
+  const ql = trimmed.toLowerCase();
+  if (!ql) return false;
+  if (it.zh.includes(ql) || it.en.toLowerCase().includes(ql)) return true;
+  const sep = it.sub.indexOf(' · ');
+  const civZh = sep >= 0 ? it.sub.slice(0, sep) : '';
+  if (civZh && civZh.includes(ql)) return true;
+  const civEn = /^\/civ\/([^/]+)\/bonus\//.exec(it.href)?.[1] ?? '';
+  return Boolean(civEn && civEn.toLowerCase().includes(ql));
+}
+
+export function searchGrouped(
+  items: SearchItem[],
+  raw: string,
+  limit = 30,
+  bonusInlineLimit = BONUS_INLINE_LIMIT,
+): GroupedSearchResult {
+  const trimmed = raw.trim();
+  const q = norm(raw);
+  if (!q || limit <= 0) return { groups: [], bonusMore: null };
+  const ranked: RankedItem[] = items
+    .map((it) => [score(it, q), it] as const)
+    .filter(([s]) => s > 0)
+    .sort(
+      (a, b) => b[0] - a[0] || Number(!!a[1].late) - Number(!!b[1].late) || KIND_ORDER[a[1].kind] - KIND_ORDER[b[1].kind] || a[1].zh.length - b[1].zh.length,
+    )
+    .map(([s, it]) => ({ s, it: withSiegeRamHref(it, q) }));
+
+  const rankedPrimary = ranked.filter((x) => x.it.kind !== 'bonus');
+  const rankedBonuses = ranked.filter((x) => x.it.kind === 'bonus');
+  const totalPages = rankedPrimary.filter((x) => x.it.kind === 'page').length;
+  const totalEntities = rankedPrimary.length - totalPages;
+  const totalBonuses = rankedBonuses.length;
+
+  const selectedPrimary = selectWithPyReserve(rankedPrimary, limit);
+  const selectedPages = selectedPrimary.filter((x) => x.it.kind === 'page');
+  const selectedEntities = selectedPrimary.filter((x) => x.it.kind !== 'page');
+
+  const pagesGroup: SearchGroup | null = selectedPages.length
+    ? { key: 'pages', items: selectedPages.map((x) => x.it), shown: selectedPages.length, total: totalPages }
+    : null;
+  const entitiesGroup: SearchGroup | null = selectedEntities.length
+    ? { key: 'entities', items: selectedEntities.map((x) => x.it), shown: selectedEntities.length, total: totalEntities }
+    : null;
+
+  const pagesMax = selectedPages.reduce((m, x) => Math.max(m, x.s), 0);
+  const entitiesMax = selectedEntities.reduce((m, x) => Math.max(m, x.s), 0);
+  const groups: SearchGroup[] = [];
+  if (pagesGroup && entitiesGroup) {
+    if (pagesMax >= entitiesMax) groups.push(pagesGroup, entitiesGroup);
+    else groups.push(entitiesGroup, pagesGroup);
+  } else if (pagesGroup) {
+    groups.push(pagesGroup);
+  } else if (entitiesGroup) {
+    groups.push(entitiesGroup);
+  }
+
+  const hasPrimary = selectedPrimary.length > 0;
+  const safeBonusLimit = Math.max(0, bonusInlineLimit);
+  const bonusCap = hasPrimary ? Math.min(Math.max(0, limit - selectedPrimary.length), safeBonusLimit) : limit;
+  const shownBonuses = bonusCap > 0 ? selectWithPyReserve(rankedBonuses, bonusCap) : [];
+  let bonusMore: SearchBonusMore | null = null;
+  if (totalBonuses > 0) {
+    groups.push({
+      key: 'bonuses',
+      items: shownBonuses.map((x) => x.it),
+      shown: shownBonuses.length,
+      total: totalBonuses,
+    });
+    if (totalBonuses > shownBonuses.length) {
+      const queryFiltered = rankedBonuses.some((x) => bonusMatchesBonusListQuery(x.it, trimmed));
+      bonusMore = {
+        href: queryFiltered ? `/bonuses?q=${encodeURIComponent(trimmed)}` : '/bonuses',
+        total: totalBonuses,
+        shown: shownBonuses.length,
+        query: trimmed,
+        queryFiltered,
+      };
+    }
+  }
+  return { groups, bonusMore };
+}
+
+export function search(items: SearchItem[], raw: string, limit = 30): SearchItem[] {
+  return searchGrouped(items, raw, limit).groups.flatMap((g) => g.items);
 }

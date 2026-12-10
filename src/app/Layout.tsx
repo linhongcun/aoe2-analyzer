@@ -28,6 +28,10 @@ function PalettePending({ onType, onClose }: { onType: (value: string) => void; 
   return (
     <CommandPaletteShell
       onClose={onClose}
+      onClear={() => {
+        setValue('');
+        onType('');
+      }}
       inputProps={{
         value,
         onChange: (e) => {

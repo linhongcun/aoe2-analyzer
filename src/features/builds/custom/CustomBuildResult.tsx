@@ -43,6 +43,10 @@ export function CustomBuildResult({
   snapshotLookup,
   hasInvalidHorizon = false,
   suppressAlert = false,
+  isDirty = false,
+  isSolving = false,
+  previewOk = true,
+  onGenerate,
   renderSnapshotActions,
   updateOverrides,
   resetOverrides,
@@ -61,6 +65,10 @@ export function CustomBuildResult({
   snapshotLookup?: SandboxSnapshotLookup;
   hasInvalidHorizon?: boolean;
   suppressAlert?: boolean;
+  isDirty?: boolean;
+  isSolving?: boolean;
+  previewOk?: boolean;
+  onGenerate?: () => void;
   renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
@@ -75,7 +83,24 @@ export function CustomBuildResult({
   const v = useMemo(() => (timeline ? buildView(timeline, (id) => unitNames[id] ?? id) : null), [timeline, unitNames]);
   const [showAssume, setShowAssume] = useState(false);
   const duel = useSandboxDuelModal();
-  const blocked = result.status !== 'feasible' || hasInvalidHorizon;
+  const blocked = result.status !== 'feasible' || hasInvalidHorizon || isDirty;
+  const canRegenerate = !isSolving && previewOk && !hasInvalidHorizon && Boolean(onGenerate);
+  const wasInfeasible = result.status !== 'feasible';
+  const staleTitle = wasInfeasible ? '上方条件已变更，下方旧方案未通过可行性门槛' : '上方条件已变更，下方为旧方案结果';
+  const staleBody = hasInvalidHorizon
+    ? '推演观察终点参数有误，请先在高级设置中修正或收起高级设置后再重新生成；导出与微调已暂停。'
+    : !previewOk
+      ? '当前上方配置存在冲突，请先修正目标配置后再重新生成；导出与微调已暂停。'
+      : wasInfeasible
+        ? '已暂停导出与结果内恢复操作，点击重新生成以验证修改后的条件是否可行。'
+        : '已暂停复制链接、送入单位 PK 与结果内微调，重新生成后恢复；浏览器地址栏仍保持旧方案链接。';
+  const mobileStaleMessage = hasInvalidHorizon
+    ? '观察终点有误，修正后可重算'
+    : !previewOk
+      ? '上方配置有冲突，修正后可重算'
+      : wasInfeasible
+        ? '条件已变更，旧方案未通过门槛'
+        : '条件已变更，旧结果已过期';
   const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
   useEffect(() => {
     if (!share.copied) return;
@@ -157,7 +182,7 @@ export function CustomBuildResult({
   const shareDescribed = blocked ? 'cbo-share-disabled-note' : undefined;
 
   return (
-    <section className="cbo-result" aria-labelledby="cbo-result-heading">
+    <section className={`cbo-result${isDirty ? ' is-stale' : ''}`} aria-labelledby="cbo-result-heading">
       <header className="cbo-result-head ds-row-wrap">
         <div>
           <h3 id="cbo-result-heading" tabIndex={-1}>{civ?.zh ?? '通用'} · {targetZh}自定义开局</h3>
@@ -167,7 +192,20 @@ export function CustomBuildResult({
           </p>
         </div>
         <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">{overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}</span>
-        <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>{result.status === 'feasible' ? '实算可行' : '未通过可行性门槛'}</span>
+        {isDirty ? (
+          <>
+            <span className="cbo-status is-stale" data-testid="cbo-stale-badge">
+              <Icon name="clock" /> 方案已过期
+            </span>
+            {wasInfeasible && (
+              <span className="cbo-status is-stale-prev" data-testid="cbo-stale-prev-status">
+                原未通过门槛
+              </span>
+            )}
+          </>
+        ) : (
+          <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>{result.status === 'feasible' ? '实算可行' : '未通过可行性门槛'}</span>
+        )}
         <div className="cbo-actions">
           <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
             <Icon name="copy" /> 复制链接
@@ -177,20 +215,42 @@ export function CustomBuildResult({
             variant="action"
             label="送入单位 PK"
             disabled={blocked || !timeline}
+            ariaDescribedBy={shareDescribed}
             onOpen={(el) => duel.openAt(el, horizonEndSnap?.atSec)}
           />
         </div>
       </header>
 
-      {blocked && (
+      {isDirty && (
+        <div className="cbo-stale-banner" role="status" data-testid="cbo-stale-banner">
+          <Icon name="clock" />
+          <div className="cbo-stale-banner-content">
+            <strong>{staleTitle}</strong>
+            <p id="cbo-share-disabled-note">{staleBody}</p>
+          </div>
+          <button
+            type="button"
+            className="cbo-stale-regenerate"
+            data-testid="cbo-stale-regenerate"
+            disabled={!canRegenerate}
+            aria-describedby={!canRegenerate ? 'cbo-share-disabled-note' : undefined}
+            onClick={onGenerate}
+          >
+            <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新生成方案'}
+          </button>
+        </div>
+      )}
+      {!isDirty && blocked && (
         <p id="cbo-share-disabled-note" className="note">
           {hasInvalidHorizon ? '推演观察终点参数有误，修正后可复制分享链接。' : '当前方案阻断不可行，修正约束后可复制分享链接。'}
         </p>
       )}
-      {share.status && <p {...share.statusProps} className="cbo-share-status">{share.status}</p>}
-      {share.manualLink && <textarea aria-label="手动复制开局链接" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />}
+      {!isDirty && share.status && <p {...share.statusProps} className="cbo-share-status">{share.status}</p>}
+      {!isDirty && share.manualLink && <textarea aria-label="手动复制开局链接" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />}
 
-      {result.civSupport && !result.civSupport.supported && (
+      <div className={`cbo-result-body${isDirty ? ' is-stale' : ''}`} data-testid="cbo-result-body">
+        {isDirty && <p className="cbo-stale-body-note">旧方案快照（仅供参考，仍可滚动查阅曲线与步骤）</p>}
+        {result.civSupport && !result.civSupport.supported && (
         <div className="cbo-banner is-warn ds-row" role="status">
           <Icon name="triangle-alert" />
           <span>{`${civ?.zh ?? goal.civ}部分经济机制未计入模拟（按通用经济估算）。未计入：${result.civSupport.reasons.join('；')}。仍成立：${result.civSupport.stillValidNotes.join('；')}`}</span>
@@ -207,7 +267,11 @@ export function CustomBuildResult({
             </ul>
             <div className="cbo-banner-actions ds-wrap">
               <button type="button" onClick={onEdit}>返回修改目标</button>
-              {hasCustomOverrides(draft.overrides) && <button type="button" onClick={resetOverrides}>恢复引擎推荐值</button>}
+              {hasCustomOverrides(draft.overrides) && (
+                <button type="button" disabled={isDirty} aria-describedby={isDirty ? 'cbo-share-disabled-note' : undefined} onClick={resetOverrides}>
+                  恢复引擎推荐值
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -256,7 +320,7 @@ export function CustomBuildResult({
                 </h4>
                 <div className="sbx-slot-actions ds-row-wrap" data-slot="result-snapshot-actions">
                   {renderSnapshotActions ? renderSnapshotActions({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap }) : (
-                    <SandboxDuelLaunchButton testId="cbo-horizon-duel-btn" sec={horizonEndSnap.atSec} labelPrefix="将" labelSuffix="部队送入单位 PK" disabled={blocked} onOpen={(el) => duel.openAt(el, horizonEndSnap.atSec)} />
+                    <SandboxDuelLaunchButton testId="cbo-horizon-duel-btn" sec={horizonEndSnap.atSec} labelPrefix="将" labelSuffix="部队送入单位 PK" disabled={blocked} ariaDescribedBy={shareDescribed} onOpen={(el) => duel.openAt(el, horizonEndSnap.atSec)} />
                   )}
                 </div>
               </div>
@@ -291,7 +355,7 @@ export function CustomBuildResult({
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
           <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && <ol className="cbo-turning ds-grid-sm">{result.feasibilityNotes.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ol>}
-          <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} updateOverrides={updateOverrides} resetOverrides={resetOverrides} />
+          <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} disabled={isDirty} updateOverrides={updateOverrides} resetOverrides={resetOverrides} />
           {timeline.harassmentReport && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} />}
           <TimelineChart v={v} tl={timeline} selectedStep={draft.step} showAssume={showAssume} setShowAssume={setShowAssume} chartMode="custom" onSelectStep={jump} />
           <TimelineSteps
@@ -320,13 +384,35 @@ export function CustomBuildResult({
           <p className="cbo-provenance ds-muted-xs">
             目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
           </p>
-          <div className="cbo-mobile-actions">
-            <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}><Icon name="copy" /> 复制链接</button>
-            <button type="button" className="cbo-mobile-primary" disabled={blocked || !timeline} onClick={(e) => duel.openAt(e.currentTarget, horizonEndSnap?.atSec)}><Icon name="swords" /> 送入 PK</button>
-          </div>
         </>
       )}
-      {duel.open && timeline && (
+      </div>
+      <div className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}`} data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}>
+        {isDirty ? (
+          <>
+            <span className="cbo-mobile-stale-copy">
+              <Icon name="clock" />
+              <span id="cbo-mobile-stale-msg">{mobileStaleMessage}</span>
+            </span>
+            <button
+              type="button"
+              className="cbo-mobile-primary"
+              data-testid="cbo-mobile-regenerate"
+              disabled={!canRegenerate}
+              aria-describedby={!canRegenerate ? 'cbo-mobile-stale-msg' : undefined}
+              onClick={onGenerate}
+            >
+              <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新生成方案'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}><Icon name="copy" /> 复制链接</button>
+            <button type="button" className="cbo-mobile-primary" disabled={blocked || !timeline} aria-describedby={shareDescribed} onClick={(e) => duel.openAt(e.currentTarget, horizonEndSnap?.atSec)}><Icon name="swords" /> 送入 PK</button>
+          </>
+        )}
+      </div>
+      {!isDirty && duel.open && timeline && (
         <SandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={`${civ?.zh ?? '通用'} · ${targetZh}自定义开局`} />
       )}
     </section>

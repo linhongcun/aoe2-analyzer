@@ -280,3 +280,196 @@ test('AgePicker（#1942）：桌面弹层键盘闭环、与 UnitOptionPicker 联
   await expectNoHorizontalOverflow(page);
   await page.keyboard.press('Escape');
 });
+
+test('全局搜索三分组聚合、实体优先、零高亮与加成行收敛（#2057）', async ({ page, openHash }) => {
+  await openHash('/', { ready: '#home h1', viewport: { width: 1280, height: 900 } });
+  const { dialog, box, options } = await openPalette(page);
+
+  for (const [q, expectedFirstGroup] of [
+    ['建筑', '页面与工具'],
+    ['市场', '百科条目'],
+    ['骑士', '百科条目'],
+    ['攻城', '页面与工具'],
+    ['开局', '页面与工具'],
+    ['波斯', '百科条目'],
+  ] as const) {
+    await box.fill(q);
+    await expect(options.first()).toBeVisible();
+    const secHeaders = await dialog.locator('.cmdk-sec > span:first-child').allTextContents();
+    expect(new Set(secHeaders).size, `${q}: 组标题不得重复`).toBe(secHeaders.length);
+    expect(secHeaders[0], `${q}: 首组顺序`).toBe(expectedFirstGroup);
+    if (secHeaders.includes('文明与团队加成')) {
+      expect(secHeaders.at(-1), `${q}: 加成组必须置底`).toBe('文明与团队加成');
+    }
+    expect(await dialog.locator('.cmdk-list mark').count(), `${q}: 零 <mark>`).toBe(0);
+    // 加成行只渲染 1 个 <small>（文明与类型副说明），不渲染英文长句 <small>
+    const bonusRows = dialog.locator('.cmdk-list li[role="option"]:not([data-cmdk-action="bonus-more"]) .cmdk-t-bonus');
+    const bonusCount = await bonusRows.count();
+    for (let i = 0; i < bonusCount; i++) {
+      await expect(bonusRows.nth(i).locator('small')).toHaveCount(1);
+    }
+  }
+
+  // 骑士前 5 项全为百科条目（含骑士、骑士精神、条顿骑士、重装骑士、游侠）
+  await box.fill('骑士');
+  const knightFirst5 = await options.evaluateAll((els) => els.slice(0, 5).map((el) => el.querySelector('.cmdk-t b')?.textContent?.trim() ?? ''));
+  expect(knightFirst5).toEqual(expect.arrayContaining(['骑士', '骑士精神', '条顿骑士', '重装骑士', '游侠']));
+  const knightFirst5Tags = await options.evaluateAll((els) => els.slice(0, 5).map((el) => el.querySelector('.tag')?.textContent?.trim() ?? ''));
+  expect(knightFirst5Tags).not.toContain('加成');
+
+  // 开局首项为沙盘
+  await box.fill('开局');
+  await expect(options.first().locator('.cmdk-t b')).toHaveText('沙盘');
+
+  // 攻城：25 条百科条目零截断
+  await box.fill('攻城');
+  await expect(dialog.locator('.cmdk-sec[data-group="entities"]')).toContainText('25 条');
+
+  // 波斯：前 3 项实体排在加成前
+  await box.fill('波斯');
+  const persianFirst3 = await options.evaluateAll((els) => els.slice(0, 3).map((el) => el.querySelector('.cmdk-t b')?.textContent?.trim() ?? ''));
+  expect(persianFirst3).toEqual(expect.arrayContaining(['波斯', '波斯步弓手', '战象']));
+});
+
+test('全局搜索加成截断跳转 #/bonuses?q=、主满 0/N 与纯拼音降级闭环（#2057）', async ({ page, openHash }) => {
+  // 1. 先在文明加成页设「海军」+「有计入」，验证跳转能清空旧筛选
+  await openHash('/bonuses', { ready: '#blist li', viewport: { width: 1280, height: 900 } });
+  await page.getByRole('radio', { name: '海军', exact: true }).click();
+  await page.getByRole('radio', { name: /^有计入/ }).click();
+
+  const { dialog, options } = await openPalette(page, '城堡');
+  await expect(dialog.locator('.cmdk-sec[data-group="entities"]')).toContainText('3 条');
+  const bonusSec = dialog.locator('.cmdk-sec[data-group="bonuses"]');
+  await expect(bonusSec).toContainText(/已显示 8 \/ (\d+) 条/);
+  const totalMatch = /已显示 8 \/ (\d+) 条/.exec((await bonusSec.textContent()) ?? '');
+  const castleBonusTotal = Number(totalMatch![1]);
+  expect(castleBonusTotal).toBeGreaterThan(8);
+
+  // 连续按 ArrowDown 移动至组尾 bonus-more，验证列表跟随滚动且可视
+  const bonusMore = dialog.locator('[data-cmdk-action="bonus-more"]');
+  await expect(bonusMore).toBeVisible();
+  const totalOpts = await options.count();
+  for (let i = 0; i < totalOpts - 1; i++) await page.keyboard.press('ArrowDown');
+  await expect(bonusMore).toHaveClass(/\bon\b/);
+  const scrollMetrics = await dialog.locator('.cmdk-list').evaluate((list) => {
+    const more = list.querySelector('[data-cmdk-action="bonus-more"]')!;
+    const lr = list.getBoundingClientRect();
+    const mr = more.getBoundingClientRect();
+    return { scrollTop: list.scrollTop, inView: mr.top >= lr.top - 1 && mr.bottom <= lr.bottom + 1 };
+  });
+  expect(scrollMetrics.scrollTop).toBeGreaterThan(0);
+  expect(scrollMetrics.inView).toBe(true);
+
+  // Enter 跳转至 #/bonuses?q=%E5%9F%8E%E5%A0%A1 并清空旧筛选
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/bonuses\?q=%E5%9F%8E%E5%A0%A1$/);
+  await expect(page.locator('#bq')).toHaveValue('城堡');
+  await expect(page.getByRole('radiogroup', { name: '类别', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radiogroup', { name: '计入', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#blist li')).toHaveCount(castleBonusTotal);
+
+  // 手动修改与清空 #bq 绝不被 URL 参数回写覆盖
+  await page.locator('#bq').fill('箭塔');
+  await expect(page.locator('#bq')).toHaveValue('箭塔');
+  await page.locator('#bq').fill('');
+  await expect(page.locator('#bq')).toHaveValue('');
+  await expect(page.locator('#blist li')).toHaveCount(281);
+
+  // 已在 #/bonuses?q=%E5%9F%8E%E5%A0%A1 页内二次唤起 ⌘K 再跳同一词，因 location.key 变化仍生效
+  const second = await openPalette(page, '城堡');
+  await second.dialog.locator('[data-cmdk-action="bonus-more"]').click();
+  await expect(page.locator('#bq')).toHaveValue('城堡');
+  await expect(page.locator('#blist li')).toHaveCount(castleBonusTotal);
+
+  // 步兵主结果占满 30 条 -> 0 / N 跳转
+  const inf = await openPalette(page, '步兵');
+  const infSec = inf.dialog.locator('.cmdk-sec[data-group="bonuses"]');
+  await expect(infSec).toContainText(/已显示 0 \/ \d+ 条/);
+  const infMore = inf.dialog.locator('[data-cmdk-action="bonus-more"]');
+  await expect(infMore).toContainText('前 30 条结果已满');
+  await infMore.click();
+  await expect(page).toHaveURL(/#\/bonuses\?q=%E6%AD%A5%E5%85%B5$/);
+  await expect(page.locator('#bq')).toHaveValue('步兵');
+
+  // 纯拼音 gong 截断 -> 降级跳 /bonuses（不含 ?q=）
+  const py = await openPalette(page, 'gong');
+  const pyMore = py.dialog.locator('[data-cmdk-action="bonus-more"]');
+  await expect(pyMore).toContainText('前往文明加成页浏览全部加成');
+  await pyMore.click();
+  await expect(page).toHaveURL(/#\/bonuses$/);
+});
+
+test('全局搜索键盘回顶、Tab 焦点循环、清空/关闭钮与 390px 移动端及无障碍闭环（#2057）', async ({ page, openHash }) => {
+  // 1. 桌面 1280px：ArrowUp 回顶、Tab/Shift+Tab 循环、清空与关闭回焦
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 900 } });
+  const searchBtn = page.getByRole('button', { name: '全局搜索', exact: true });
+  await searchBtn.click();
+  const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
+  const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
+  const clearBtn = dialog.getByRole('button', { name: '清空搜索', exact: true });
+  const closeBtn = dialog.getByRole('button', { name: '关闭搜索', exact: true });
+
+  await expect(box).toHaveAttribute('placeholder', '搜索文明、单位、科技或工具');
+  await expect(clearBtn).toHaveCount(0);
+
+  await box.fill('城堡');
+  await expect(dialog.locator('.cmdk-sec[data-group="entities"]')).toBeVisible();
+  await expect(clearBtn).toBeVisible();
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+  expect(await dialog.locator('.cmdk-list').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowUp');
+  expect(await dialog.locator('.cmdk-list').evaluate((el) => el.scrollTop)).toBe(0);
+
+  // Tab / Shift+Tab 在 input -> clear -> close 间受控循环
+  await page.keyboard.press('Tab');
+  await expect(clearBtn).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(closeBtn).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(box).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(closeBtn).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(clearBtn).toBeFocused();
+
+  // 在清空按钮按 Enter 仅清空并回焦输入框，不误触发结果跳转
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+  await expect(dialog.locator('[role="option"]')).toHaveCount(6);
+  await expect(page).toHaveURL(/#\/civs$/);
+
+  // 无结果态无空 listbox 且 Axe AA 0 违规
+  await box.fill('zzzz');
+  await expect(dialog.locator('.cmdk-empty')).toHaveText('无匹配结果');
+  await expect(dialog.locator('[role="listbox"]')).toHaveCount(0);
+  await expectAxeClean(page, { include: '.cmdk', label: 'cmdk-empty-1280' });
+
+  // 点击关闭按钮关闭并归还焦点至顶栏搜索按钮
+  await closeBtn.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(searchBtn).toBeFocused();
+
+  // 2. 移动端 390×844：占位符、隐藏桌面键位底栏、可点「关闭」钮、零溢出与 Axe AA 0 违规
+  await page.setViewportSize({ width: 390, height: 844 });
+  await searchBtn.click();
+  await expect(dialog).toBeVisible();
+  await expect(box).toHaveAttribute('placeholder', '搜索文明、单位、科技或工具');
+  await expect(dialog.locator('.cmdk-foot-keys')).toBeHidden();
+  await expect(dialog.locator('.cmdk-close-kbd')).toBeHidden();
+  await expect(dialog.locator('.cmdk-close-label')).toBeVisible();
+  await expect(dialog.locator('.cmdk-close-label')).toHaveText('关闭');
+
+  await box.fill('城堡');
+  await expect(dialog.locator('[data-cmdk-action="bonus-more"]')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectAxeClean(page, { include: '.cmdk', label: 'cmdk-castle-390-light' });
+
+  // 切换深色主题复检 Axe AA 0 违规
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await expectAxeClean(page, { include: '.cmdk', label: 'cmdk-castle-390-dark' });
+
+  await closeBtn.click();
+  await expect(dialog).toHaveCount(0);
+});

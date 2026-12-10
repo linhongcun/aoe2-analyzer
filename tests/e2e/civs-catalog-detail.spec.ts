@@ -7,7 +7,7 @@ test('文明目录筛选、必备条件、速览抽屉、紧凑视图与名称/�
   await expect(page.locator('#filter-panel')).toBeHidden();
 
   // 按条件筛选：DLC 西方霸主 + 单位骑士 -> Burgundians & Sicilians -> 单项移除 + 清空
-  await page.getByRole('button', { name: '按条件筛选', exact: true }).click();
+  await page.getByRole('button', { name: '筛选', exact: true }).click();
   await page.locator('#dlc').selectOption({ label: '西方霸主' });
   await page.locator('#option-search').fill('骑士');
   await page.getByRole('checkbox', { name: '添加单位 骑士', exact: true }).check();
