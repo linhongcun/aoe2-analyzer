@@ -17,6 +17,7 @@ import {
 import { SIM2D_MAX_PER_SIDE, type Sim2dSummary } from '../../../domain/sim2d/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
+import { formatMountedLong } from '../logic/dismountFormat';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
 import type { Sim2dOpeningSummary } from '../logic/sim2dAdapter';
 import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
@@ -193,6 +194,11 @@ export function Sim2dGroupSummary({
                 <div className="contact-kpi">
                   <span className="contact-kpi-label">终局存活</span>
                   <span className="contact-kpi-val num nw">{totalSum.alive} / {totalSum.initial} 人</span>
+                  {totalSum.dismountedAlive > 0 && (
+                    <span className="contact-kpi-sub is-good num nw" data-t={`contact-dismount-${side}`}>
+                      {formatMountedLong(totalSum.alive, totalSum.dismountedAlive)}
+                    </span>
+                  )}
                 </div>
                 <div className="contact-kpi is-peak">
                   <span className="contact-kpi-label">累计输出</span>

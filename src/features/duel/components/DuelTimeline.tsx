@@ -2,6 +2,7 @@ import { MAX_TIMELINE_HITS, sampleContactHitTimes } from '../../../domain/battle
 import type { DuelResult, GroupOutcome, OneVOneResult } from '../../../domain/duel';
 import type { Sim2dSide, Sim2dStatus } from '../../../domain/sim2d/types';
 import { r1, type Resolved } from '../logic/duelSide';
+import type { Sim2dGroupTimelineSeries } from '../logic/sim2dAdapter';
 
 export interface Sim2dOneTimelineData {
   readonly duration: number;
@@ -13,7 +14,8 @@ export interface Sim2dOneTimelineData {
 
 export interface Sim2dGroupTimelineData {
   readonly duration: number;
-  readonly timeline: readonly [number, number, number][];
+  readonly timeline?: readonly [number, number, number][];
+  readonly series?: Sim2dGroupTimelineSeries;
 }
 
 export function OneTimeline({ A, B, result, sim2d }: { A: Resolved; B: Resolved; result?: DuelResult | OneVOneResult; sim2d?: Sim2dOneTimelineData }) {
@@ -101,26 +103,66 @@ export function OneTimeline({ A, B, result, sim2d }: { A: Resolved; B: Resolved;
 
 export function GroupTimeline({ result, sim2d, na, nb }: { result?: GroupOutcome; sim2d?: Sim2dGroupTimelineData; na: number; nb: number }) {
   const duration = sim2d ? sim2d.duration : (result?.duration ?? 0);
-  const timeline = sim2d ? sim2d.timeline : (result?.timeline ?? []);
-  if (!timeline.length) return null;
+  const series = sim2d?.series;
+  const rawPoints = series
+    ? series.points
+    : (sim2d?.timeline ?? result?.timeline ?? []).map(([t, a, b]) => [t, a, b, a, b] as const);
+  if (!rawPoints.length) return null;
+  const aHasDismount = Boolean(series?.aHasDismount);
+  const bHasDismount = Boolean(series?.bHasDismount);
+  const hasDismountLine = aHasDismount || bHasDismount;
   const T = Math.max(duration, 0.01),
     W = 600,
     H = 120,
+    PAD_Y = hasDismountLine ? 4 : 0,
     M = Math.max(1, na, nb);
-  const path = (i: 1 | 2) =>
-    timeline
-      .map(([t, a, b], j) => {
-        const x = ((t / T) * W).toFixed(1);
-        const y = (H - ((i === 1 ? a : b) / M) * H).toFixed(1);
+  const yOf = (v: number) => (PAD_Y + (1 - v / M) * (H - PAD_Y * 2)).toFixed(1);
+  const path = (idx: 1 | 2 | 3 | 4) =>
+    rawPoints
+      .map((pt, j) => {
+        const x = ((pt[0] / T) * W).toFixed(1);
+        const y = yOf(pt[idx]);
         return j ? `H${x}V${y}` : `M${x},${y}`;
       })
       .join(' ') + `H${((duration / T) * W).toFixed(1)}`;
   return (
     <>
       <h3 className="duel-timeline-title">存活数量随时间变化</h3>
-      <svg className="duel-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="存活数量随时间变化">
+      {hasDismountLine && (
+        <div className="duel-chart-legend" data-t="duel-chart-legend">
+          <span className="duel-chart-leg-item">
+            <i className="duel-chart-swatch is-solid is-a" aria-hidden="true" />
+            {aHasDismount ? 'A 总存活（含下马）' : 'A 总存活'}
+          </span>
+          {aHasDismount && (
+            <span className="duel-chart-leg-item">
+              <i className="duel-chart-swatch is-dashed is-a" aria-hidden="true" />
+              A 骑乘存活
+            </span>
+          )}
+          <span className="duel-chart-leg-item">
+            <i className="duel-chart-swatch is-solid is-b" aria-hidden="true" />
+            {bHasDismount ? 'B 总存活（含下马）' : 'B 总存活'}
+          </span>
+          {bHasDismount && (
+            <span className="duel-chart-leg-item">
+              <i className="duel-chart-swatch is-dashed is-b" aria-hidden="true" />
+              B 骑乘存活
+            </span>
+          )}
+        </div>
+      )}
+      <svg
+        className="duel-chart"
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={hasDismountLine ? '存活数量随时间变化（含骑乘存活虚线）' : '存活数量随时间变化'}
+      >
         <path d={path(1)} className="ln-a" />
         <path d={path(2)} className="ln-b" />
+        {aHasDismount && <path d={path(3)} className="ln-a-mounted" data-t="duel-chart-mounted-a" />}
+        {bHasDismount && <path d={path(4)} className="ln-b-mounted" data-t="duel-chart-mounted-b" />}
       </svg>
       <div className="tl-axis">
         <span>0s</span>

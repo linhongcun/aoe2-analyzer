@@ -1,10 +1,11 @@
 /**
- * issue 2016：双侧实时战损联动卡（3 格 flex column 防折行 + 交战/绕侧/射程或盲区停火/先手齐射 + 混编 1–3 行进度条）。
+ * issue 2016 / issue 2027：双侧实时战损联动卡（3 格 flex column 防折行 + 骑乘/下马逐帧拆解 + 混编 1–3 行进度条）。
  */
 import { formatHp } from '../../../domain/hpFormat';
 import type { Unit } from '../../../domain/types';
 import { formatWeighted } from '../../../domain/weightedCost';
 import { UnitIcon } from '../../../shared/ui/art';
+import { effectiveOneMaxHp, formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 
 interface BattleReplaySidesProps {
@@ -28,14 +29,22 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
       {sides.map(({ key, label, civZh, rowMetas, data }) => {
         const firstMeta = rowMetas[0]!;
         const firstUnit = unitById[firstMeta.uid];
+        const hasDis = data.dismountedAlive > 0;
+        const oneMaxHp = effectiveOneMaxHp(data.aliveMaxHp, data.maxHp, data.dismountedAlive);
         const pct =
           vm.kind === 'one'
-            ? data.maxHp > 0
-              ? Math.max(0, Math.min(100, (data.hp / data.maxHp) * 100))
+            ? oneMaxHp > 0
+              ? Math.max(0, Math.min(100, (data.hp / oneMaxHp) * 100))
               : 0
             : data.initial > 0
               ? Math.max(0, Math.min(100, (data.alive / data.initial) * 100))
               : 0;
+        const liveDisLabel =
+          vm.kind === 'one'
+            ? '下马存活'
+            : vm.kind === 'mixed'
+              ? formatMixedDismountTag(data.dismountedAlive)
+              : `${data.mountedAlive}骑+${data.dismountedAlive}下马`;
 
         return (
           <div key={key} className={`ds-subcard br-side-card is-${key}`}>
@@ -45,8 +54,23 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                 {vm.kind !== 'mixed' && firstUnit && <UnitIcon u={firstUnit} />}
                 <span>{vm.kind === 'mixed' ? `${civZh} 混编` : `${firstMeta.name}（${civZh}）`}</span>
               </span>
-              <span className="br-side-val num nw" data-t={`replay-${label}`}>
-                {vm.kind === 'one' ? `${formatHp(data.hp)} / ${formatHp(data.maxHp)} 生命` : `${data.alive} / ${data.initial} 个单位`}
+              <span className="br-side-val" data-t={`replay-${label}`}>
+                {vm.kind === 'one' && hasDis && (
+                  <>
+                    <span className="br-dismount-chip" data-t={`replay-dismount-chip-${key}`}>下马存活</span>{' '}
+                  </>
+                )}
+                <span className="num nw">
+                  {vm.kind === 'one' ? `${formatHp(data.hp)} / ${formatHp(oneMaxHp)} 生命` : `${data.alive} / ${data.initial} 个单位`}
+                </span>
+                {vm.kind !== 'one' && hasDis && (
+                  <>
+                    {' '}
+                    <span className="br-side-sub is-good num nw">
+                      （{vm.kind === 'mixed' ? formatMixedDismountTag(data.dismountedAlive) : formatMountedShort(data.alive, data.dismountedAlive)}）
+                    </span>
+                  </>
+                )}
               </span>
             </div>
 
@@ -61,20 +85,43 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                   {data.alive}
                 </dd>
                 <dd className="br-live-sub num nw">共 {data.initial}</dd>
+                {hasDis && (
+                  <dd className="br-live-sub is-good num nw" data-t={`replay-live-dismount-${key}`}>
+                    {liveDisLabel}
+                  </dd>
+                )}
               </div>
               <div className="br-live-cell ds-surface">
                 <dt>剩余总血量</dt>
                 <dd className="br-live-val num nw" data-t={`replay-live-hp-${key}`}>
                   {formatHp(data.hp)}
                 </dd>
-                <dd className="br-live-sub num nw">共 {formatHp(data.maxHp)}</dd>
+                <dd className="br-live-sub num nw">共 {formatHp(vm.kind === 'one' ? oneMaxHp : data.maxHp)}</dd>
+                {vm.kind === 'one' && hasDis && <dd className="br-live-sub is-good num nw">下马满血</dd>}
               </div>
               <div className="br-live-cell ds-surface">
                 <dt>{isWeighted ? '已损加权资源' : '已损资源'}</dt>
                 <dd className="br-live-val num nw" data-t={`replay-live-lost-${key}`}>
                   {isWeighted ? formatWeighted(data.lostWeighted) : formatHp(data.lostTotal)}
                 </dd>
-                {isWeighted ? (
+                {hasDis ? (
+                  <>
+                    {data.dead > 0 ? (
+                      <>
+                        <dd className="br-live-sub num nw">阵亡 {data.dead}</dd>
+                        {isWeighted && <dd className="br-live-sub num nw">原 {formatHp(data.lostTotal)}</dd>}
+                      </>
+                    ) : (
+                      <dd className="br-live-sub num nw">0 彻底阵亡</dd>
+                    )}
+                    <dd className="br-live-sub is-warn num nw" data-t={`replay-live-dismount-lost-${key}`}>
+                      失马 {data.dismountedTotal} 骑
+                    </dd>
+                    <dd className="br-live-sub is-warn num nw">
+                      失马 {isWeighted ? formatWeighted(data.mountedLostWeighted) : formatHp(data.mountedLostTotal)}
+                    </dd>
+                  </>
+                ) : isWeighted ? (
                   data.dead > 0 ? (
                     <>
                       <dd className="br-live-sub num nw">阵亡 {data.dead}</dd>
@@ -131,6 +178,7 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                   const rowAlive = rs?.alive ?? 0;
                   const rowEngaged = rs?.engaged ?? 0;
                   const rowCleared = rs?.cleared ?? rowAlive === 0;
+                  const rowHasDis = Boolean(rs?.hasDismount && (rs?.dismountedAlive ?? 0) > 0 && !rowCleared);
                   const rowPct = rm.initial > 0 ? Math.max(0, Math.min(100, (rowAlive / rm.initial) * 100)) : 0;
                   const u = unitById[rm.uid];
                   return (
@@ -141,8 +189,18 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                           {u && <UnitIcon u={u} />}
                           <span>{rm.name}</span>
                         </span>
-                        <span className="br-mix-row-meta num nw">
-                          {rowCleared ? `0 / ${rm.initial} · 已清空` : `${rowAlive} / ${rm.initial} · 交战 ${rowEngaged}`}
+                        <span className="br-mix-row-meta">
+                          {rowCleared ? (
+                            <span className="num nw">0 / {rm.initial} · 已清空</span>
+                          ) : rowHasDis && rs ? (
+                            <>
+                              <span className="num nw">{rowAlive} / {rm.initial}</span>{' '}
+                              <span className="br-mix-dismount is-good num nw">（{formatMountedShort(rowAlive, rs.dismountedAlive)}）</span>{' '}
+                              <span className="num nw">· 交战 {rowEngaged}</span>
+                            </>
+                          ) : (
+                            <span className="num nw">{rowAlive} / {rm.initial} · 交战 {rowEngaged}</span>
+                          )}
                         </span>
                       </div>
                       <div className="br-bar" aria-hidden="true">

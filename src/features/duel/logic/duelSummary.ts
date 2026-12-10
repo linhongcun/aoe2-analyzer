@@ -4,6 +4,7 @@ import { formatHp } from '../../../domain/hpFormat';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { MixedFightResult } from '../../../domain/mixedFight';
 import type { Sim2dSummary } from '../../../domain/sim2d/types';
+import { effectiveOneMaxHp, formatMixedDismountTag, formatMountedCompactTag } from './dismountFormat';
 import { r1, type Resolved } from './duelSide';
 
 export const GROUP_STOP_LABELS = {
@@ -172,7 +173,7 @@ export const MIXED_READY_SUMMARY: DuelSummary = {
   metrics: [{ prefix: '点右侧按钮生成战果', value: '' }],
 };
 
-/** issue 2016：2D 1v1 胜负结论与指标单一真源，供结果卡与窄屏吸顶条共用。 */
+/** issue 2016 / issue 2027：2D 1v1 胜负结论与指标单一真源，供结果卡与窄屏吸顶条共用。 */
 export function summarizeSim2dOneVOne(a: Resolved, b: Resolved, s: Sim2dSummary): DuelSummary {
   if (s.status === 'disengaged') {
     return {
@@ -181,18 +182,18 @@ export function summarizeSim2dOneVOne(a: Resolved, b: Resolved, s: Sim2dSummary)
       headline: GROUP_STOP_LABELS.disengaged,
       metrics: [
         { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
-        { prefix: 'A 剩余 ', value: `${s.a.total.alive} / 1` },
-        { prefix: 'B 剩余 ', value: `${s.b.total.alive} / 1` },
+        { prefix: 'A 剩余 ', value: `${s.a.total.alive} / 1${s.a.total.dismountedAlive > 0 ? '（下马）' : ''}` },
+        { prefix: 'B 剩余 ', value: `${s.b.total.alive} / 1${s.b.total.dismountedAlive > 0 ? '（下马）' : ''}` },
       ],
     };
   }
   if (s.status === 'timeout') {
-    return {
-      winner: 'draw',
-      icon: 'info',
-      headline: GROUP_STOP_LABELS.timeout,
-      metrics: [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }],
-    };
+    const metrics: DuelSummaryMetric[] = [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }];
+    if (s.a.total.dismountedAlive > 0 || s.b.total.dismountedAlive > 0) {
+      metrics.push({ prefix: 'A 剩余 ', value: `${formatHp(s.a.total.hp)}${s.a.total.dismountedAlive > 0 ? '（下马）' : ''}` });
+      metrics.push({ prefix: 'B 剩余 ', value: `${formatHp(s.b.total.hp)}${s.b.total.dismountedAlive > 0 ? '（下马）' : ''}` });
+    }
+    return { winner: 'draw', icon: 'info', headline: GROUP_STOP_LABELS.timeout, metrics };
   }
   if (s.status === 'draw' || s.winner === 'draw' || s.winner === null) {
     return {
@@ -203,20 +204,23 @@ export function summarizeSim2dOneVOne(a: Resolved, b: Resolved, s: Sim2dSummary)
     };
   }
   const winnerSide = s.winner === 'a' ? a : b;
-  const winnerHp = s.winner === 'a' ? s.a.total.hp : s.b.total.hp;
+  const winnerTotals = s.winner === 'a' ? s.a.total : s.b.total;
+  const maxHp = effectiveOneMaxHp(winnerTotals.aliveMaxHpTotal, winnerSide.F.hp, winnerTotals.dismountedAlive);
+  const metrics: DuelSummaryMetric[] = [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }];
+  if (winnerTotals.dismountedAlive > 0) metrics.push({ prefix: '', value: '下马存活' });
+  metrics.push({ prefix: '剩余生命 ', value: `${formatHp(winnerTotals.hp)} / ${formatHp(maxHp)}` });
   return {
     winner: s.winner,
     icon: 'trophy',
     headline: `${s.winner === 'a' ? 'A' : 'B'} · ${winnerSide.u.zh} 获胜`,
-    metrics: [
-      { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
-      { prefix: '剩余生命 ', value: `${formatHp(winnerHp)} / ${formatHp(winnerSide.F.hp)}` },
-    ],
+    metrics,
   };
 }
 
-/** issue 2016：2D 群战 / 等资源 / 等采集时间 胜负结论与指标单一真源。 */
+/** issue 2016 / issue 2027：2D 群战 / 等资源 / 等采集时间 胜负结论与指标单一真源。 */
 export function summarizeSim2dGroup(a: Resolved, b: Resolved, s: Sim2dSummary): DuelSummary {
+  const sideRatio = (tot: Sim2dSummary['a']['total']) =>
+    `${tot.alive} / ${tot.initial}${tot.dismountedAlive > 0 ? `（${formatMountedCompactTag(tot.alive, tot.dismountedAlive)}）` : ''}`;
   if (s.status === 'disengaged') {
     return {
       winner: 'draw',
@@ -224,18 +228,18 @@ export function summarizeSim2dGroup(a: Resolved, b: Resolved, s: Sim2dSummary): 
       headline: GROUP_STOP_LABELS.disengaged,
       metrics: [
         { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
-        { prefix: 'A 剩余 ', value: `${s.a.total.alive} / ${s.a.total.initial}` },
-        { prefix: 'B 剩余 ', value: `${s.b.total.alive} / ${s.b.total.initial}` },
+        { prefix: 'A 剩余 ', value: sideRatio(s.a.total) },
+        { prefix: 'B 剩余 ', value: sideRatio(s.b.total) },
       ],
     };
   }
   if (s.status === 'timeout') {
-    return {
-      winner: 'draw',
-      icon: 'info',
-      headline: GROUP_STOP_LABELS.timeout,
-      metrics: [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }],
-    };
+    const metrics: DuelSummaryMetric[] = [{ prefix: '用时 ', value: `${r1(s.duration)} 秒` }];
+    if (s.a.total.dismountedAlive > 0 || s.b.total.dismountedAlive > 0) {
+      metrics.push({ prefix: 'A 剩余 ', value: sideRatio(s.a.total) });
+      metrics.push({ prefix: 'B 剩余 ', value: sideRatio(s.b.total) });
+    }
+    return { winner: 'draw', icon: 'info', headline: GROUP_STOP_LABELS.timeout, metrics };
   }
   if (s.status === 'draw' || s.winner === 'draw' || s.winner === null) {
     return {
@@ -247,31 +251,40 @@ export function summarizeSim2dGroup(a: Resolved, b: Resolved, s: Sim2dSummary): 
   }
   const winnerSide = s.winner === 'a' ? a : b;
   const winnerTotals = s.winner === 'a' ? s.a.total : s.b.total;
+  const aliveLabel =
+    winnerTotals.dismountedAlive > 0
+      ? `${winnerTotals.alive} 个（${formatMountedCompactTag(winnerTotals.alive, winnerTotals.dismountedAlive)}）`
+      : `${winnerTotals.alive} 个单位`;
   return {
     winner: s.winner,
     icon: 'trophy',
     headline: `${s.winner === 'a' ? 'A' : 'B'} · ${winnerSide.u.zh} 获胜`,
     metrics: [
       { prefix: '用时 ', value: `${r1(s.duration)} 秒` },
-      { prefix: '剩余 ', value: `${winnerTotals.alive} 个单位` },
+      { prefix: '剩余 ', value: aliveLabel },
       { prefix: '总生命 ', value: formatHp(winnerTotals.hp) },
     ],
   };
 }
 
-/** issue 2016：2D 混编胜负结论与指标单一真源。 */
+/** issue 2016 / issue 2027：2D 混编胜负结论与指标单一真源（总计级一律写「含 Y 下马」防误标）。 */
 export function summarizeSim2dMixed(s: Sim2dSummary, input: MixedDuelInput): DuelSummary {
+  const mixedRatio = (tot: Sim2dSummary['a']['total']) =>
+    `${tot.alive} / ${tot.initial}${tot.dismountedAlive > 0 ? `（${formatMixedDismountTag(tot.dismountedAlive)}）` : ''}`;
   if (s.status === 'win' && (s.winner === 'a' || s.winner === 'b')) {
     const side = s.winner;
     const civZh = civByEn(input[side].civ)?.zh ?? input[side].civ;
-    const army = s[side];
+    const tot = s[side].total;
     return {
       winner: side,
       icon: 'trophy',
       headline: `${side.toUpperCase()} 方 · ${civZh}获胜`,
       metrics: [
         { prefix: '用时 ', value: `${formatHp(s.duration)} 游戏秒` },
-        { prefix: '剩余 ', value: `${army.total.alive} / ${army.total.initial} 个` },
+        {
+          prefix: '剩余 ',
+          value: tot.dismountedAlive > 0 ? `${tot.alive} / ${tot.initial}（${formatMixedDismountTag(tot.dismountedAlive)}）` : `${tot.alive} / ${tot.initial} 个`,
+        },
       ],
     };
   }
@@ -293,8 +306,8 @@ export function summarizeSim2dMixed(s: Sim2dSummary, input: MixedDuelInput): Due
     headline: stopLabel,
     metrics: [
       { prefix: '用时 ', value: `${formatHp(s.duration)} 游戏秒` },
-      { prefix: 'A 剩 ', value: `${s.a.total.alive} / ${s.a.total.initial}` },
-      { prefix: 'B 剩 ', value: `${s.b.total.alive} / ${s.b.total.initial}` },
+      { prefix: 'A 剩 ', value: mixedRatio(s.a.total) },
+      { prefix: 'B 剩 ', value: mixedRatio(s.b.total) },
     ],
   };
 }

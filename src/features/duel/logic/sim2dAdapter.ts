@@ -258,6 +258,60 @@ export function buildSim2dGroupTimeline(replay: Sim2dReplay): [number, number, n
   return out;
 }
 
+export type Sim2dGroupTimelinePoint = readonly [t: number, aAlive: number, bAlive: number, aMounted: number, bMounted: number];
+
+export interface Sim2dGroupTimelineSeries {
+  readonly points: readonly Sim2dGroupTimelinePoint[];
+  readonly aHasDismount: boolean;
+  readonly bHasDismount: boolean;
+}
+
+/** issue 2027：从 2D 帧缓冲抽取含骑乘存活轨迹的群战阶梯线（不改原 buildSim2dGroupTimeline 3 元组签名）。 */
+export function buildSim2dGroupTimelineMounted(replay: Sim2dReplay): Sim2dGroupTimelineSeries {
+  const { frameCount, aRowCount, bRowCount, unitCount, times, rowAlive, unitFrames, units } = replay;
+  const totalRows = aRowCount + bRowCount;
+  const aDisIdx: number[] = [];
+  const bDisIdx: number[] = [];
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i]!;
+    if (!u.isDynamicSpawn || u.spawnKind !== 'dismount') continue;
+    if (u.side === 'a') aDisIdx.push(i);
+    else bDisIdx.push(i);
+  }
+  const aHasDismount = aDisIdx.length > 0;
+  const bHasDismount = bDisIdx.length > 0;
+  const points: Sim2dGroupTimelinePoint[] = [];
+  let prevA = -1, prevB = -1, prevAM = -1, prevBM = -1;
+  for (let f = 0; f < frameCount; f++) {
+    const base = f * totalRows;
+    let aAlive = 0;
+    let bAlive = 0;
+    for (let i = 0; i < aRowCount; i++) aAlive += rowAlive[base + i] ?? 0;
+    for (let i = 0; i < bRowCount; i++) bAlive += rowAlive[base + aRowCount + i] ?? 0;
+    let aDis = 0;
+    let bDis = 0;
+    const uBase = f * unitCount;
+    for (let i = 0; i < aDisIdx.length; i++) {
+      const st = unitFrames[(uBase + aDisIdx[i]!) * SIM2D_UNIT_FRAME_STRIDE + 4];
+      if (st !== SIM2D_UNIT_STATE.Dead && st !== SIM2D_UNIT_STATE.Unborn) aDis++;
+    }
+    for (let i = 0; i < bDisIdx.length; i++) {
+      const st = unitFrames[(uBase + bDisIdx[i]!) * SIM2D_UNIT_FRAME_STRIDE + 4];
+      if (st !== SIM2D_UNIT_STATE.Dead && st !== SIM2D_UNIT_STATE.Unborn) bDis++;
+    }
+    const aMounted = Math.max(0, aAlive - aDis);
+    const bMounted = Math.max(0, bAlive - bDis);
+    if (f === 0 || f === frameCount - 1 || aAlive !== prevA || bAlive !== prevB || aMounted !== prevAM || bMounted !== prevBM) {
+      points.push([times[f] ?? 0, aAlive, bAlive, aMounted, bMounted]);
+      prevA = aAlive;
+      prevB = bAlive;
+      prevAM = aMounted;
+      prevBM = bMounted;
+    }
+  }
+  return { points, aHasDismount, bHasDismount };
+}
+
 /** 从 2D 1v1 帧缓冲按对手血量阶降抽取攻击命中时刻点（最多 maxHits 个）。 */
 export function sampleSim2dOneHitTimes(replay: Sim2dReplay, attackerSide: Sim2dSide, maxHits = 60): number[] {
   const defenderIdx = replay.units.findIndex((u) => u.side !== attackerSide);
