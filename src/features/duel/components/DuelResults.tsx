@@ -4,20 +4,24 @@
 import { useMemo, type Ref, type RefObject } from 'react';
 import {
   fighterUsesAssumeHit,
-  NO_NORMAL_ATTACK_REASON,
   oneWay,
   unitIsNonAttackingCaster,
-  type OneWay,
 } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import { Icon } from '../../../shared/ui/Icon';
 import ShareImage from '../../../shared/ui/ShareImage';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
+import {
+  effectiveOneMaxHp,
+  formatMountedShort,
+  formatShareGroupAlive,
+  mountedAliveOf,
+} from '../logic/dismountFormat';
 import { hasAnyKiteEnabled, standingOpeningDelta } from '../logic/duelKiteView';
 import { r1, selectedTechsOf, type Resolved } from '../logic/duelSide';
 import { summarizeGroup, summarizeOneVOne } from '../logic/duelSummary';
 import {
-  buildSim2dGroupTimeline,
+  buildSim2dGroupTimelineMounted,
   computeSim2dEngagedSeconds,
   sampleSim2dOneHitTimes,
   type DuelEngineKind,
@@ -26,11 +30,13 @@ import {
 import { BattleReplay } from './BattleReplay';
 import { GroupContact, Sim2dGroupSummary } from './ContactSummary';
 import { CounterSummary } from './CounterSummary';
+import { StaticOneWayTable } from './DuelOneWayTable';
 import { GroupTimeline, OneTimeline } from './DuelTimeline';
 import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
 import { DuelMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice, KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
+import '../duel-dismount.css';
 
 const ENGINE_PILL_LABEL: Record<DuelEngineKind, string> = {
   sim2d: '2D 逐单位仿真',
@@ -66,57 +72,6 @@ const vgSidesOf = (A: Resolved, B: Resolved, secA: number, secB: number) => [
   { rowKey: 'a', k: 'a' as const, unitId: A.u.id, civ: A.civ, age: A.age, rof: A.S.rof, seconds: secA },
   { rowKey: 'b', k: 'b' as const, unitId: B.u.id, civ: B.civ, age: B.age, rof: B.S.rof, seconds: secB },
 ];
-
-function StaticOneWayTable({ A, B, ab, ba, showNote }: { A: Resolved; B: Resolved; ab: OneWay; ba: OneWay; showNote: boolean }) {
-  const aNoAttack = !ab.canAttack;
-  const bNoAttack = !ba.canAttack;
-  const fmtTime = (ow: OneWay) => (ow.time === null ? '—' : r1(ow.time) + 's');
-  const fmtDps = (ow: OneWay) => (ow.dps === null || !Number.isFinite(ow.dps) ? '—' : (Math.round(ow.dps * 100) / 100).toString());
-  const rows: [string, string, string][] = [
-    ['每击伤害', r1(ab.dmg), r1(ba.dmg)],
-    ['期望每击（含命中率）', r1(ab.expDmg), r1(ba.expDmg)],
-    ['击杀所需次数', Number.isFinite(ab.hits) ? String(ab.hits) : '—', Number.isFinite(ba.hits) ? String(ba.hits) : '—'],
-    ['击杀用时', fmtTime(ab), fmtTime(ba)],
-    ['DPS', fmtDps(ab), fmtDps(ba)],
-  ];
-  const dpsReason = ab.dpsReason || ba.dpsReason;
-  return (
-    <>
-      <table className="stat duel-tab">
-        <thead>
-          <tr>
-            <td></td>
-            <td>A {A.u.zh} 打 B</td>
-            <td>B {B.u.zh} 打 A</td>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([n, aVal, bVal], idx) => (
-            <tr key={n}>
-              <td>{n}</td>
-              {aNoAttack ? (
-                idx === 0 ? (
-                  <td rowSpan={rows.length} className="duel-no-atk-cell" data-t="duel-no-attack-a">{NO_NORMAL_ATTACK_REASON}</td>
-                ) : null
-              ) : (
-                <td className="num nw">{aVal}</td>
-              )}
-              {bNoAttack ? (
-                idx === 0 ? (
-                  <td rowSpan={rows.length} className="duel-no-atk-cell" data-t="duel-no-attack-b">{NO_NORMAL_ATTACK_REASON}</td>
-                ) : null
-              ) : (
-                <td className="num nw">{bVal}</td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {showNote && <p className="note" data-t="duel-tab-note">上表「击杀用时」与 DPS 为无接近、无最小射程停火的单向静态理论值；本场实际交战用时与胜负见上方结果卡与回放。</p>}
-      {dpsReason && <p className="note" data-t="dps-reason">{dpsReason}</p>}
-    </>
-  );
-}
 
 export function OneVOne({
   A,
@@ -189,9 +144,16 @@ export function OneVOne({
     const hasOpening = Boolean(opening && opening.volleys > 0);
     const hasKite = hasAnyKiteEnabled(sim.kiteSummary);
     const isDisengaged = s.status === 'disengaged';
-    const winnerHp = s.winner === 'a' ? s.a.total.hp : s.winner === 'b' ? s.b.total.hp : 0;
+    const winnerTotals = s.winner === 'a' ? s.a.total : s.winner === 'b' ? s.b.total : null;
+    const winnerHp = winnerTotals?.hp ?? 0;
+    const winnerDis = (winnerTotals?.dismountedAlive ?? 0) > 0;
+    const winnerMaxHp = winnerTotals ? effectiveOneMaxHp(winnerTotals.aliveMaxHpTotal, winnerTotals.maxHpTotal, winnerTotals.dismountedAlive) : 0;
     const shareRemaining =
-      s.status === 'timeout' || s.status === 'disengaged' ? `A ${formatHp(s.a.total.hp)} / B ${formatHp(s.b.total.hp)}` : formatHp(winnerHp);
+      s.status === 'timeout' || s.status === 'disengaged'
+        ? `A ${formatHp(s.a.total.hp)}${s.a.total.dismountedAlive > 0 ? '（下马）' : ''} / B ${formatHp(s.b.total.hp)}${s.b.total.dismountedAlive > 0 ? '（下马）' : ''}`
+        : winnerDis
+          ? `${formatHp(winnerHp)} / ${formatHp(winnerMaxHp)}（下马）`
+          : formatHp(winnerHp);
 
     return (
       <div id="duel-res" className="posbox" ref={resultElRef}>
@@ -200,8 +162,14 @@ export function OneVOne({
           <EnginePill kind="sim2d" />
           {s.status === 'win' && (s.winner === 'a' || s.winner === 'b') ? (
             <small className="note">
-              {' '}· {hasOpening ? '含接近与先手用时' : '含接近用时'} <span className="num nw">{r1(s.duration)} 秒</span> · 剩余生命{' '}
-              <span className="num nw">{formatHp(winnerHp)} / {formatHp(s[s.winner].total.maxHpTotal)}</span>
+              {' '}· {hasOpening ? '含接近与先手用时' : '含接近用时'} <span className="num nw">{r1(s.duration)} 秒</span>
+              {winnerDis && (
+                <>
+                  {' '}· <span className="duel-dismount-badge" data-t="duel-dismount-badge">下马形态存活</span>
+                </>
+              )}
+              {' '}· 剩余生命{' '}
+              <span className="num nw">{formatHp(winnerHp)} / {formatHp(winnerMaxHp)}</span>
               {hasOpening && opening && (
                 <>
                   （{opening.side === s.winner ? '先手齐射' : '先手受击'} <span className="num nw">{opening.volleys} 轮</span>
@@ -211,11 +179,15 @@ export function OneVOne({
             </small>
           ) : isDisengaged ? (
             <small className="note">
-              {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span> · A 剩余 <span className="num nw">{s.a.total.alive} / 1</span> · B 剩余 <span className="num nw">{s.b.total.alive} / 1</span>
+              {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span> · A 剩余 <span className="num nw">{s.a.total.alive} / 1</span>
+              {s.a.total.dismountedAlive > 0 && '（下马）'} · B 剩余 <span className="num nw">{s.b.total.alive} / 1</span>
+              {s.b.total.dismountedAlive > 0 && '（下马）'}
             </small>
           ) : s.status === 'timeout' ? (
             <small className="note">
-              {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span> · 剩余生命 <span className="num nw">A {formatHp(s.a.total.hp)} / B {formatHp(s.b.total.hp)}</span>
+              {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span> · 剩余生命{' '}
+              <span className="num nw">A {formatHp(s.a.total.hp)}{s.a.total.dismountedAlive > 0 ? '（下马）' : ''}</span> /{' '}
+              <span className="num nw">B {formatHp(s.b.total.hp)}{s.b.total.dismountedAlive > 0 ? '（下马）' : ''}</span>
             </small>
           ) : (
             <small className="note"> · 用时 <span className="num nw">{r1(s.duration)} 秒</span></small>
@@ -342,7 +314,10 @@ export function Group({
   const g = outcome.groupFallback;
   const unitById = useMemo(() => ({ [A.u.id]: A.u, [B.u.id]: B.u }), [A.u, B.u]);
 
-  const sim2dTimeline = useMemo(() => (sim ? { duration: sim.summary.duration, timeline: buildSim2dGroupTimeline(sim.replay) } : undefined), [sim]);
+  const sim2dTimeline = useMemo(
+    () => (sim ? { duration: sim.summary.duration, series: buildSim2dGroupTimelineMounted(sim.replay) } : undefined),
+    [sim],
+  );
   const simVgSec = useMemo(
     () => (sim ? ([computeSim2dEngagedSeconds(sim.replay, 'a', 0), computeSim2dEngagedSeconds(sim.replay, 'b', 0)] as const) : null),
     [sim],
@@ -369,6 +344,7 @@ export function Group({
     const s = sim.summary;
     const isDisengaged = s.status === 'disengaged';
     const winnerTotals = s.winner === 'b' ? s.b.total : s.a.total;
+    const hasAnyDis = s.a.total.dismountedAlive > 0 || s.b.total.dismountedAlive > 0;
     return (
       <div id="duel-res" className="posbox" ref={resultElRef}>
         <h2 className={'duel-win w-' + summary.winner} ref={headingRef} tabIndex={-1}>
@@ -376,8 +352,26 @@ export function Group({
           <EnginePill kind="sim2d" />
           <small className="note">
             {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span>
-            {s.status === 'win' && <> · 剩余 <span className="num nw">{winnerTotals.alive} 个单位</span>、总生命 <span className="num nw">{formatHp(winnerTotals.hp)}</span></>}
-            {isDisengaged && <> · A 剩余 <span className="num nw">{s.a.total.alive} / {na}</span> · B 剩余 <span className="num nw">{s.b.total.alive} / {nb}</span></>}
+            {s.status === 'win' && (
+              <>
+                {' '}· 剩余 <span className="num nw">{winnerTotals.alive} 个单位</span>
+                {winnerTotals.dismountedAlive > 0 && (
+                  <>
+                    （<span className="num nw">{mountedAliveOf(winnerTotals.alive, winnerTotals.dismountedAlive)} 骑乘</span> +{' '}
+                    <span className="num nw">{winnerTotals.dismountedAlive} 下马</span>）
+                  </>
+                )}
+                、总生命 <span className="num nw">{formatHp(winnerTotals.hp)}</span>
+              </>
+            )}
+            {isDisengaged && (
+              <>
+                {' '}· A 剩余 <span className="num nw">{s.a.total.alive} / {na}</span>
+                {s.a.total.dismountedAlive > 0 && <>（<span className="num nw">{formatMountedShort(s.a.total.alive, s.a.total.dismountedAlive)}</span>）</>}
+                {' '}· B 剩余 <span className="num nw">{s.b.total.alive} / {nb}</span>
+                {s.b.total.dismountedAlive > 0 && <>（<span className="num nw">{formatMountedShort(s.b.total.alive, s.b.total.dismountedAlive)}</span>）</>}
+              </>
+            )}
           </small>
         </h2>
         <DuelMechNotes a={A} b={B} group na={na} nb={nb} />
@@ -409,13 +403,43 @@ export function Group({
           a={{ fighter: A.F, count: na, trample: A.trample, rangedSplash: A.rangedSplash, passThrough: A.passThrough }}
           b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough }}
         />
-        <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`} stats={[['模拟用时', `${r1(s.duration)} 秒`], ['A 存活', s.a.total.alive], ['B 存活', s.b.total.alive]]} note={shareNote} />
+        <ShareImage
+          title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`}
+          stats={[
+            ['模拟用时', `${r1(s.duration)} 秒`],
+            ['A 存活', formatShareGroupAlive(s.a.total.alive, s.a.total.dismountedAlive)],
+            ['B 存活', formatShareGroupAlive(s.b.total.alive, s.b.total.dismountedAlive)],
+          ]}
+          note={shareNote}
+        />
         <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} />
         <CounterSummary a={A.F} b={B.F} />
-        <table className="stat duel-tab">
-          <tbody><tr><td>数量</td><td className="num nw">A {na}，剩 {s.a.total.alive}</td><td className="num nw">B {nb}，剩 {s.b.total.alive}</td></tr></tbody>
+        <table className={`stat duel-tab${hasAnyDis ? ' duel-tab-dismount' : ''}`}>
+          <tbody>
+            <tr>
+              <td>数量</td>
+              <td className="duel-tab-val">
+                <span className="num nw">A {na}，剩 {s.a.total.alive}</span>
+                {s.a.total.dismountedAlive > 0 && (
+                  <>
+                    {' '}
+                    <span className="duel-tab-sub is-good num nw">（{formatMountedShort(s.a.total.alive, s.a.total.dismountedAlive)}）</span>
+                  </>
+                )}
+              </td>
+              <td className="duel-tab-val">
+                <span className="num nw">B {nb}，剩 {s.b.total.alive}</span>
+                {s.b.total.dismountedAlive > 0 && (
+                  <>
+                    {' '}
+                    <span className="duel-tab-sub is-good num nw">（{formatMountedShort(s.b.total.alive, s.b.total.dismountedAlive)}）</span>
+                  </>
+                )}
+              </td>
+            </tr>
+          </tbody>
         </table>
-        <TradeRow A={A} B={B} na={na} nb={nb} aAlive={s.a.total.alive} bAlive={s.b.total.alive} budgetMode={budgetMode} />
+        <TradeRow A={A} B={B} na={na} nb={nb} aAlive={s.a.total.alive} bAlive={s.b.total.alive} budgetMode={budgetMode} dismount={{ a: s.a.total, b: s.b.total }} />
         <GroupTimeline sim2d={sim2dTimeline} na={na} nb={nb} />
       </div>
     );

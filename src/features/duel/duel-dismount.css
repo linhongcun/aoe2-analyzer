@@ -1,0 +1,44 @@
+/* issue 2027：下马形态胶囊、数量表拆解、失马全损参照卡与存活骑乘虚线图例（全选择器严守 #duel 前缀，禁 +/~） */
+#duel .duel-dismount-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-good);
+  border-radius: var(--radius-pill);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+#duel .duel-tab-dismount td:first-child { white-space: nowrap; }
+#duel .duel-tab-dismount span.duel-tab-sub { color: var(--color-good); font-size: var(--fs-xs); font-weight: 600; }
+@media (max-width: 559.98px) {
+  #duel .duel-tab-dismount span.duel-tab-sub { display: block; margin-top: 2px; }
+}
+#duel .pk-trade-ref {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-warn);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#duel .pk-trade-ref-main { margin: 0; }
+#duel .pk-trade-ref-note { margin-top: var(--space-1); color: var(--color-muted); }
+#duel .duel-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+#duel .duel-chart-leg-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#duel .duel-chart-swatch { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--color-text); }
+#duel .duel-chart-swatch.is-dashed { border-top-style: dashed; }
+#duel .duel-chart-swatch.is-a { border-top-color: var(--color-accent-graphic); }
+#duel .duel-chart-swatch.is-b { border-top-color: var(--color-link); }
+#duel .duel-chart path.ln-a-mounted { stroke: var(--color-accent-graphic); stroke-width: 2.2; stroke-dasharray: 6 4; }
+#duel .duel-chart path.ln-b-mounted { stroke: var(--color-link); stroke-width: 2.2; stroke-dasharray: 6 4; }

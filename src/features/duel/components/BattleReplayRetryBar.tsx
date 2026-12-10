@@ -3,8 +3,10 @@
  */
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
+import type { Sim2dReplayKind } from '../logic/sim2dViewModel';
 
 export interface BattleReplayRetryBarProps {
+  readonly kind?: Sim2dReplayKind;
   readonly seed: number;
   readonly isCustomSeed: boolean;
   readonly onRetrySeed?: () => void;
@@ -14,7 +16,7 @@ export interface BattleReplayRetryBarProps {
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
 
-export function BattleReplayRetryBar({ seed, isCustomSeed, onRetrySeed, onResetSeed, batch }: BattleReplayRetryBarProps) {
+export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, onRetrySeed, onResetSeed, batch }: BattleReplayRetryBarProps) {
   if (!onRetrySeed && !batch) return null;
   const batchState = batch?.state ?? { status: 'idle' as const };
   const batchActive = batchState.status === 'running' || batchState.status === 'done';
@@ -135,20 +137,36 @@ export function BattleReplayRetryBar({ seed, isCustomSeed, onRetrySeed, onResetS
                 范围 {r1(batchState.batch.duration.min)}–{r1(batchState.batch.duration.max)} 秒
               </dd>
             </div>
-            <div className="br-multi-kpi ds-surface">
-              <dt>A 平均剩余</dt>
-              <dd className="br-live-val num nw">{r1(batchState.batch.aAlive.mean)} 个</dd>
-              <dd className="br-live-sub num nw">
-                范围 {batchState.batch.aAlive.min}–{batchState.batch.aAlive.max} · 均损 {Math.round(batchState.batch.aLostTotalMean)}
-              </dd>
-            </div>
-            <div className="br-multi-kpi ds-surface">
-              <dt>B 平均剩余</dt>
-              <dd className="br-live-val num nw">{r1(batchState.batch.bAlive.mean)} 个</dd>
-              <dd className="br-live-sub num nw">
-                范围 {batchState.batch.bAlive.min}–{batchState.batch.bAlive.max} · 均损 {Math.round(batchState.batch.bLostTotalMean)}
-              </dd>
-            </div>
+            {(
+              [
+                ['a', 'A', batchState.batch.aAlive, batchState.batch.aLostTotalMean, batchState.batch.aDismountedAliveMean, batchState.batch.aMountedLostTotalMean],
+                ['b', 'B', batchState.batch.bAlive, batchState.batch.bLostTotalMean, batchState.batch.bDismountedAliveMean, batchState.batch.bMountedLostTotalMean],
+              ] as const
+            ).map(([sideKey, sideLabel, aliveStat, lostMean, disMean, mountedLostMean]) => (
+              <div key={sideKey} className="br-multi-kpi ds-surface">
+                <dt>{sideLabel} 平均剩余</dt>
+                <dd className="br-live-val num nw">{r1(aliveStat.mean)} 个</dd>
+                {disMean > 0 ? (
+                  <>
+                    <dd className="br-live-sub is-good num nw" data-t={`replay-multi-dismount-${sideKey}`}>
+                      {kind === 'mixed'
+                        ? `平均含 ${r1(disMean)} 下马`
+                        : `均 ${r1(Math.max(0, aliveStat.mean - disMean))} 骑 + ${r1(disMean)} 下马`}
+                    </dd>
+                    <dd className="br-live-sub num nw">
+                      范围 {aliveStat.min}–{aliveStat.max} · 彻底均损 {Math.round(lostMean)}
+                    </dd>
+                    <dd className="br-live-sub is-warn num nw" data-t={`replay-multi-mounted-lost-${sideKey}`}>
+                      失马全损均损 {Math.round(mountedLostMean)}
+                    </dd>
+                  </>
+                ) : (
+                  <dd className="br-live-sub num nw">
+                    范围 {aliveStat.min}–{aliveStat.max} · 均损 {Math.round(lostMean)}
+                  </dd>
+                )}
+              </div>
+            ))}
           </dl>
           <p className="br-multi-note ds-muted-xs">仅作随机布阵与弹道波动参照，不改动当前默认固定种子及分享链接。</p>
         </div>

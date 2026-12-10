@@ -231,6 +231,11 @@ export interface Sim2dRowSummary {
   readonly shotsFired: number;
   readonly shotsHit: number;
   readonly strayHits: number;
+  readonly hasDismount: boolean;
+  readonly dismountedAlive: number;
+  readonly dismountedTotal: number;
+  readonly mountedLostCost: Sim2dCostBreakdown;
+  readonly aliveMaxHpTotal: number;
 }
 
 export interface Sim2dSideSummary {
@@ -244,6 +249,11 @@ export interface Sim2dSideSummary {
     readonly maxHpTotal: number;
     readonly lostCost: Sim2dCostBreakdown;
     readonly damageDealt: number;
+    readonly hasDismount: boolean;
+    readonly dismountedAlive: number;
+    readonly dismountedTotal: number;
+    readonly mountedLostCost: Sim2dCostBreakdown;
+    readonly aliveMaxHpTotal: number;
   };
   readonly kite: {
     readonly enabled: boolean;
@@ -381,6 +391,10 @@ export interface Sim2dBatchSample {
   readonly bHp: number;
   readonly aLostTotal: number;
   readonly bLostTotal: number;
+  readonly aDismountedAlive: number;
+  readonly bDismountedAlive: number;
+  readonly aMountedLostTotal: number;
+  readonly bMountedLostTotal: number;
 }
 
 export interface Sim2dBatchSummary {
@@ -400,6 +414,10 @@ export interface Sim2dBatchSummary {
   readonly bHpMean: number;
   readonly aLostTotalMean: number;
   readonly bLostTotalMean: number;
+  readonly aDismountedAliveMean: number;
+  readonly bDismountedAliveMean: number;
+  readonly aMountedLostTotalMean: number;
+  readonly bMountedLostTotalMean: number;
   readonly samples: readonly Sim2dBatchSample[];
   readonly computeMs: number;
 }

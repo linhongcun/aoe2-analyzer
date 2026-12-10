@@ -212,6 +212,7 @@ function BattleReplay2DStage({
       />
 
       <BattleReplayRetryBar
+        kind={vm.kind}
         seed={seed}
         isCustomSeed={isCustomSeed}
         onRetrySeed={onRetrySeed}

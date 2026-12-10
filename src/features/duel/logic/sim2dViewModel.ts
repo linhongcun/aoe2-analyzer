@@ -61,6 +61,7 @@ export interface Sim2dRowMeta {
   readonly rng: number;
   readonly minRange: number;
   readonly clearedAt: number | null;
+  readonly hasDismount: boolean;
 }
 
 export interface Sim2dClearedBanner {
@@ -84,8 +85,14 @@ export interface Sim2dSideFrameMetrics {
   readonly dead: number;
   readonly hp: number;
   readonly maxHp: number;
+  readonly aliveMaxHp: number;
+  readonly dismountedAlive: number;
+  readonly dismountedTotal: number;
+  readonly mountedAlive: number;
   readonly lostTotal: number;
   readonly lostWeighted: number;
+  readonly mountedLostTotal: number;
+  readonly mountedLostWeighted: number;
   readonly engaged: number;
   readonly moving: number;
   readonly blind: boolean;
@@ -98,6 +105,10 @@ export interface Sim2dSideFrameMetrics {
     readonly alive: number;
     readonly hp: number;
     readonly maxHp: number;
+    readonly hasDismount: boolean;
+    readonly dismountedAlive: number;
+    readonly dismountedTotal: number;
+    readonly mountedAlive: number;
     readonly engaged: number;
     readonly moving: number;
     readonly cleared: boolean;
@@ -201,6 +212,7 @@ export function buildSim2dReplayViewModel(params: {
       rng: r.fighter.rng,
       minRange: r.fighter.contact?.minRange ?? 0,
       clearedAt: clearedByKey.get(`${side}:${i}`) ?? null,
+      hasDismount: Boolean(r.special?.dismount || summary[side].rows[i]?.hasDismount),
     }));
   const aRowMetas = mapRows('a', aRows);
   const bRowMetas = mapRows('b', bRows);
@@ -311,6 +323,9 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
 
   const rowEngaged = new Uint16Array(totalRows);
   const rowMoving = new Uint16Array(totalRows);
+  const rowDisAlive = new Uint16Array(totalRows);
+  const rowDisTotal = new Uint16Array(totalRows);
+  const rowAliveMaxHp = new Float64Array(totalRows);
   let aBlind = false, bBlind = false;
   let aBlindMr: number | null = null, bBlindMr: number | null = null;
 
@@ -318,6 +333,12 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
     const u = replay.units[i]!;
     const flatRow = u.side === 'a' ? u.rowIndex : replay.aRowCount + u.rowIndex;
     const state = replay.unitFrames[(unitBase + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
+    const isAlive = state !== SIM2D_UNIT_STATE.Dead && state !== SIM2D_UNIT_STATE.Unborn;
+    if (u.isDynamicSpawn && u.spawnKind === 'dismount') {
+      if (state !== SIM2D_UNIT_STATE.Unborn) rowDisTotal[flatRow]!++;
+      if (isAlive) rowDisAlive[flatRow]!++;
+    }
+    if (isAlive) rowAliveMaxHp[flatRow]! += u.maxHp;
     if (state === SIM2D_UNIT_STATE.Windup || state === SIM2D_UNIT_STATE.Attacking) rowEngaged[flatRow]!++;
     else if (state === SIM2D_UNIT_STATE.Moving || state === SIM2D_UNIT_STATE.Kiting) rowMoving[flatRow]!++;
     if (vm.blindUnitMask[unitBase + i] === 1) {
@@ -357,29 +378,65 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
   };
 
   const buildSide = (side: Sim2dSide, metas: readonly Sim2dRowMeta[], offset: number): Sim2dSideFrameMetrics => {
-    let alive = 0, hp = 0, lostTotal = 0, lostWeighted = 0, engaged = 0, moving = 0;
+    let alive = 0, hp = 0, aliveMaxHp = 0, dismountedAlive = 0, dismountedTotal = 0;
+    let lostTotal = 0, lostWeighted = 0, mountedLostTotal = 0, mountedLostWeighted = 0, engaged = 0, moving = 0;
     const rows = metas.map((rm, idx) => {
       const flat = offset + idx;
       const rAlive = replay.rowAlive[rowBase + flat] ?? 0;
       const rHp = replay.rowHp[rowBase + flat] ?? 0;
       const rEng = rowEngaged[flat] ?? 0;
       const rMov = rowMoving[flat] ?? 0;
+      const rDisAlive = rowDisAlive[flat] ?? 0;
+      const rDisTotal = rowDisTotal[flat] ?? 0;
+      const rAliveMaxHp = rowAliveMaxHp[flat] ?? 0;
       const rDead = Math.max(0, rm.initial - rAlive);
+      const rMountedAlive = rm.hasDismount ? Math.max(0, rAlive - rDisAlive) : rAlive;
+      const rMountedLostCount = rm.hasDismount ? Math.min(rm.initial, rDead + rDisAlive) : rDead;
       alive += rAlive;
       hp += rHp;
+      aliveMaxHp += rAliveMaxHp;
+      dismountedAlive += rDisAlive;
+      dismountedTotal += rDisTotal;
       lostTotal += rDead * rm.unitCostTotal;
       lostWeighted += rDead * rm.unitWeightedCost;
+      mountedLostTotal += rMountedLostCount * rm.unitCostTotal;
+      mountedLostWeighted += rMountedLostCount * rm.unitWeightedCost;
       engaged += rEng;
       moving += rMov;
-      return { uid: rm.uid, name: rm.name, initial: rm.initial, alive: rAlive, hp: rHp, maxHp: rm.maxHpTotal, engaged: rEng, moving: rMov, cleared: rAlive === 0, clearedAt: rm.clearedAt };
+      return {
+        uid: rm.uid,
+        name: rm.name,
+        initial: rm.initial,
+        alive: rAlive,
+        hp: rHp,
+        maxHp: rm.maxHpTotal,
+        hasDismount: rm.hasDismount,
+        dismountedAlive: rDisAlive,
+        dismountedTotal: rDisTotal,
+        mountedAlive: rMountedAlive,
+        engaged: rEng,
+        moving: rMov,
+        cleared: rAlive === 0,
+        clearedAt: rm.clearedAt,
+      };
     });
     const initial = side === 'a' ? vm.aInitial : vm.bInitial;
     return {
-      alive, initial, dead: Math.max(0, initial - alive), hp,
+      alive,
+      initial,
+      dead: Math.max(0, initial - alive),
+      hp,
       maxHp: side === 'a' ? vm.aMaxHp : vm.bMaxHp,
+      aliveMaxHp,
+      dismountedAlive,
+      dismountedTotal,
+      mountedAlive: Math.max(0, alive - dismountedAlive),
       lostTotal: Math.round(lostTotal * 1000) / 1000,
       lostWeighted: Math.round(lostWeighted * 100) / 100,
-      engaged, moving,
+      mountedLostTotal: Math.round(mountedLostTotal * 1000) / 1000,
+      mountedLostWeighted: Math.round(mountedLostWeighted * 100) / 100,
+      engaged,
+      moving,
       blind: side === 'a' ? aBlind : bBlind,
       blindMinRange: side === 'a' ? aBlindMr : bBlindMr,
       specialPills: buildSidePills(side),

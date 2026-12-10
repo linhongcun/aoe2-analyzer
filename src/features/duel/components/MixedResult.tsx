@@ -19,6 +19,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import ShareImage from '../../../shared/ui/ShareImage';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
+import { formatMixedDismountTag, formatMountedShort, formatShareMixedAlive } from '../logic/dismountFormat';
 import { mixedSideCanKite, standingOpeningDelta } from '../logic/duelKiteView';
 import { selectedTechsOf } from '../logic/duelSide';
 import { mixedSideRelicMatchedUnits, type MixedSideView } from '../logic/mixedDuel';
@@ -32,8 +33,24 @@ import { DisengagedNotice } from './KiteSummaryCard';
 import '../mixed-rules.css';
 
 interface ArmyTableData {
-  readonly rows: readonly { readonly uid: number; readonly initial: number; readonly lost: number; readonly alive: number; readonly hp: number }[];
-  readonly total: { readonly initial: number; readonly lost: number; readonly alive: number; readonly hp: number };
+  readonly rows: readonly {
+    readonly uid: number;
+    readonly initial: number;
+    readonly lost: number;
+    readonly alive: number;
+    readonly hp: number;
+    readonly hasDismount?: boolean;
+    readonly dismountedAlive?: number;
+    readonly dismountedTotal?: number;
+  }[];
+  readonly total: {
+    readonly initial: number;
+    readonly lost: number;
+    readonly alive: number;
+    readonly hp: number;
+    readonly dismountedAlive?: number;
+    readonly dismountedTotal?: number;
+  };
 }
 
 const ENGINE_PILL_LABEL: Record<DuelEngineKind, string> = {
@@ -217,6 +234,12 @@ export function MixedResult({
   const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed);
   const shareTitle = `${civByEn(input.a.civ)?.zh ?? input.a.civ}混编 对 ${civByEn(input.b.civ)?.zh ?? input.b.civ}混编：${title}`;
 
+  const aDisTotal = aArmyData.total.dismountedAlive ?? 0;
+  const bDisTotal = bArmyData.total.dismountedAlive ?? 0;
+  const winnerTotal = winner === 'a' ? aArmyData.total : winner === 'b' ? bArmyData.total : null;
+  const winnerDis = winnerTotal?.dismountedAlive ?? 0;
+  const showStopCounts = isDisengaged || (status === 'timeout' && (aDisTotal > 0 || bDisTotal > 0));
+
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <div className="mix-result-head">
@@ -227,10 +250,18 @@ export function MixedResult({
             <span className={`duel-engine-pill ${outcome.engineKind === 'sim2d' ? 'is-sim2d' : 'is-fallback'}`} data-t="duel-engine-pill">
               {ENGINE_PILL_LABEL[outcome.engineKind]}
             </span>
-            {isDisengaged && (
+            {status === 'win' && winnerTotal && winnerDis > 0 && (
               <small className="note">
-                {' '}· A 剩余 <span className="num nw">{aArmyData.total.alive} / {aArmyData.total.initial}</span> · B 剩余{' '}
+                {' '}· 剩余 <span className="num nw">{winnerTotal.alive} / {winnerTotal.initial}</span>（
+                <span className="num nw">{formatMixedDismountTag(winnerDis)}</span>）
+              </small>
+            )}
+            {showStopCounts && (
+              <small className="note">
+                {' '}· A 剩余 <span className="num nw">{aArmyData.total.alive} / {aArmyData.total.initial}</span>
+                {aDisTotal > 0 && <>（<span className="num nw">{formatMixedDismountTag(aDisTotal)}</span>）</>} · B 剩余{' '}
                 <span className="num nw">{bArmyData.total.alive} / {bArmyData.total.initial}</span>
+                {bDisTotal > 0 && <>（<span className="num nw">{formatMixedDismountTag(bDisTotal)}</span>）</>}
               </small>
             )}
           </h2>
@@ -291,8 +322,8 @@ export function MixedResult({
         title={shareTitle}
         stats={[
           ['模拟用时', `${formatHp(duration)} 游戏秒`],
-          ['A 存活', `${aArmyData.total.alive} / ${aArmyData.total.initial}`],
-          ['B 存活', `${bArmyData.total.alive} / ${bArmyData.total.initial}`],
+          ['A 存活', formatShareMixedAlive(aArmyData.total.alive, aArmyData.total.initial, aDisTotal)],
+          ['B 存活', formatShareMixedAlive(bArmyData.total.alive, bArmyData.total.initial, bDisTotal)],
         ]}
         note={shareNote}
       />
@@ -359,13 +390,25 @@ function ArmyResult({
   input: MixedDuelInput;
   formatUnitLabel: (unit: Unit) => string;
 }) {
+  const totalDis = value.total.dismountedAlive ?? 0;
+  const totalDisCount = value.total.dismountedTotal ?? 0;
   return (
     <section className="mix-army-result" aria-labelledby={`mix-${side}-result-title`}>
       <div className="mix-side-head">
         <h3 id={`mix-${side}-result-title`}>
           {side.toUpperCase()} 方 · {civByEn(input[side].civ)?.zh}
         </h3>
-        <span className="num nw">剩余 {value.total.alive} / {value.total.initial}</span>
+        <span className="mix-side-summary">
+          <span className="num nw">剩余 {value.total.alive} / {value.total.initial}</span>
+          {totalDis > 0 && (
+            <>
+              {' '}
+              <span className="mix-dismount-pill" data-t={`mix-dismount-pill-${side}`}>
+                {formatMixedDismountTag(totalDis)}
+              </span>
+            </>
+          )}
+        </span>
       </div>
       <table className="mix-results-table">
         <caption className="sr-only">{side.toUpperCase()} 方逐兵种损失及合计</caption>
@@ -379,6 +422,8 @@ function ArmyResult({
         <tbody>
           {value.rows.map((r, i) => {
             const unit = view.rows[i]?.unit;
+            const rDis = r.dismountedAlive ?? 0;
+            const rDisTotal = r.dismountedTotal ?? 0;
             return (
               <tr key={r.uid}>
                 <th scope="row">
@@ -391,8 +436,24 @@ function ArmyResult({
                   </span>
                 </th>
                 <td data-label="初始（个）" className="num nw">{r.initial}</td>
-                <td data-label="阵亡（个）" className="num nw">{r.lost}</td>
-                <td data-label="剩余（个）" className="num nw">{r.alive}</td>
+                <td data-label="阵亡（个）">
+                  <span className="num nw">{r.lost}</span>
+                  {rDis > 0 && (
+                    <>
+                      {' '}
+                      <span className="mix-cell-sub is-warn num nw">失马 {rDisTotal} 骑</span>
+                    </>
+                  )}
+                </td>
+                <td data-label="剩余（个）">
+                  <span className="num nw">{r.alive}</span>
+                  {rDis > 0 && (
+                    <>
+                      {' '}
+                      <span className="mix-cell-sub is-good num nw">{formatMountedShort(r.alive, rDis)}</span>
+                    </>
+                  )}
+                </td>
                 <td data-label="剩余总生命" className="num nw">{formatHp(r.hp)}</td>
               </tr>
             );
@@ -402,8 +463,24 @@ function ArmyResult({
           <tr>
             <th scope="row">本方合计</th>
             <td data-label="初始（个）" className="num nw">{value.total.initial}</td>
-            <td data-label="阵亡（个）" className="num nw">{value.total.lost}</td>
-            <td data-label="剩余（个）" className="num nw">{value.total.alive}</td>
+            <td data-label="阵亡（个）">
+              <span className="num nw">{value.total.lost}</span>
+              {totalDis > 0 && (
+                <>
+                  {' '}
+                  <span className="mix-cell-sub is-warn num nw">失马 {totalDisCount} 骑</span>
+                </>
+              )}
+            </td>
+            <td data-label="剩余（个）">
+              <span className="num nw">{value.total.alive}</span>
+              {totalDis > 0 && (
+                <>
+                  {' '}
+                  <span className="mix-cell-sub is-good num nw">{formatMixedDismountTag(totalDis)}</span>
+                </>
+              )}
+            </td>
             <td data-label="剩余总生命" className="num nw">{formatHp(value.total.hp)}</td>
           </tr>
         </tfoot>
