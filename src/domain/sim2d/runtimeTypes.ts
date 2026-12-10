@@ -150,6 +150,7 @@ export type Sim2dInterceptDecision = { readonly action: 'block' } | { readonly a
 
 export interface Sim2dHitInfo {
   readonly damage: number;
+  readonly appliedDamage: number;
   readonly isStray: boolean;
   readonly isSplash: boolean;
   readonly isPassThrough: boolean;

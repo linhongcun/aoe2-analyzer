@@ -150,6 +150,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       const dx = req.targetX - sx;
       const dy = req.targetY - sy;
       const flightDist = Math.max(1e-6, Math.hypot(dx, dy));
+      const rs = attacker.side === 'a' ? statsA[attacker.rowIndex] : statsB[attacker.rowIndex];
+      if (rs) rs.shotsFired++;
       projectiles.push({
         id: projIdSeq++,
         attackerId: attacker.id,

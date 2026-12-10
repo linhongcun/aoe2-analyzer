@@ -21,6 +21,7 @@ import {
   sampleSim2dOneHitTimes,
 } from '../../src/features/duel/logic/sim2dAdapter';
 import { SIM2D_PALETTE_TOKENS } from '../../src/features/duel/logic/sim2dPalette';
+import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
 import { alignEventFrame, buildSim2dReplayViewModel, deriveSim2dPhase, getSim2dFrameMetrics } from '../../src/features/duel/logic/sim2dViewModel';
 import { ctx } from './helpers';
 
@@ -193,6 +194,30 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     if (meleeRes.status === 'ok') {
       expect(deriveSim2dOpeningSummary(meleeRes.summary, [buildSim2dRowInput(pal, 1)], [buildSim2dRowInput(halb, 1)])).toBeNull();
     }
+  });
+
+  it('keeps opening volleys stable for secondary-projectile units in 1v1 and group battles', () => {
+    const runSpecial = (a: { resolved: Resolved; count: number }, b: { resolved: Resolved; count: number }) => {
+      const bundle = buildSim2dSpecialBundle(ctx, [a], [b]);
+      const res = runSim2d({
+        a: bundle.a,
+        b: bundle.b,
+        options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, enabledHookIds: bundle.enabledHookIds },
+      });
+      expect(res.status).toBe('ok');
+      if (res.status !== 'ok') throw new Error('expected ok');
+      return { bundle, opening: deriveSim2dOpeningSummary(res.summary, bundle.a, bundle.b) };
+    };
+
+    const one = runSpecial({ resolved: getRes(1003, 'Portuguese', 'f'), count: 1 }, { resolved: getRes(567, 'Goths', 'f'), count: 1 });
+    expect(one.bundle.enabledHookIds).toContain('secondary-projectile');
+    expect(one.opening).toMatchObject({ side: 'a', volleys: 2 });
+    expect(one.opening?.duration).toBeCloseTo(6.9, 6);
+
+    const group = runSpecial({ resolved: getRes(559, 'Chinese', 'f'), count: 5 }, { resolved: getRes(569, 'Franks', 'f'), count: 8 });
+    expect(group.bundle.enabledHookIds).toContain('secondary-projectile');
+    expect(group.opening).toMatchObject({ side: 'a', volleys: 3 });
+    expect(group.opening?.duration).toBeCloseTo(5.1, 6);
   });
 
   it('builds complete 13-field KiteSummary for single kite, 40-tile cap, dual disengage & mixed cleared front', () => {
