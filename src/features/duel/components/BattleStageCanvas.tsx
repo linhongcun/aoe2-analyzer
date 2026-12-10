@@ -25,15 +25,17 @@ export interface BattleStageCanvasProps {
   readonly showPendingOverlay?: boolean;
 }
 
-function stageHeightForWidth(width: number): number {
-  if (width <= 720) return 252;
+function stageHeightForWidth(width: number, largeScale: boolean): number {
+  if (width <= 720) return largeScale ? 284 : 252;
+  if (largeScale) return Math.max(340, Math.min(390, Math.round(width * 0.38)));
   return Math.max(300, Math.min(340, Math.round(width * 0.34)));
 }
 
 export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: BattleStageCanvasProps) {
+  const largeScale = vm.replay.unitCount > 120;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [size, setSize] = useState<{ width: number; height: number }>({ width: 640, height: 300 });
+  const [size, setSize] = useState<{ width: number; height: number }>({ width: 640, height: largeScale ? 340 : 300 });
   const [redrawTick, setRedrawTick] = useState(0);
 
   const triggerRedraw = useCallback(() => {
@@ -45,7 +47,7 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
     if (!host) return;
     const measure = () => {
       const w = Math.max(240, Math.floor(host.clientWidth));
-      const h = stageHeightForWidth(w);
+      const h = stageHeightForWidth(w, largeScale);
       setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
     measure();
@@ -53,7 +55,7 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
     const ro = new ResizeObserver(measure);
     ro.observe(host);
     return () => ro.disconnect();
-  }, []);
+  }, [largeScale]);
 
   useEffect(() => observeSim2dTheme(triggerRedraw), [triggerRedraw]);
 

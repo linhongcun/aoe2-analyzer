@@ -16,7 +16,7 @@ import {
 } from '../../../domain/sim2d/types';
 import type { Tech } from '../../../domain/types';
 import type { MixedSideView } from './mixedDuel';
-import type { DuelEngineKind } from './sim2dAdapter';
+import type { DuelEngineKind, Sim2dFallbackNotice } from './sim2dAdapter';
 
 export interface DuelEnvSideSpec {
   readonly civ: string;
@@ -254,6 +254,7 @@ export function buildDuelEnvShareNote(
   friendlyFireOnAllies = true,
   hasModeledSplash = false,
   envView?: DuelBattleEnvView | null,
+  fallbackReason?: Sim2dFallbackNotice['reason'],
 ): string {
   if (engineKind === 'sim2d') {
     if (!envView || envView.isDefault) {
@@ -270,9 +271,15 @@ export function buildDuelEnvShareNote(
   }
   if (engineKind === 'analytic-fallback') {
     const envNote = envView && !envView.isDefault ? `；暂不计${envView.shortLabel}` : '';
+    if (fallbackReason === 'worker-error') {
+      return `快速解析估算（2D 后台推演超时或异常回落；开阔平地近似，不含友伤${envNote}）；不含建筑与治疗。`;
+    }
     return `快速解析估算（超 2D 上限回落；开阔平地近似，不含友伤${envNote}）；不含建筑与治疗。`;
   }
   const envNote = envView && !envView.isDefault ? '（暂不计高地）' : '';
+  if (fallbackReason === 'worker-error') {
+    return `静态对照估算${envNote}（2D 后台推演超时或异常回落，忽略射程拉扯与操作）；完整参数见链接。`;
+  }
   return `静态对照估算${envNote}（暂不适用 2D 仿真，忽略射程拉扯与操作）；完整参数见链接。`;
 }
 

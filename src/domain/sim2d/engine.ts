@@ -8,7 +8,9 @@ import {
   inferProjectileKind,
   runPhase2WindupAndFire,
   runPhase4CommitDamage,
+  type BaseDamageCache,
   type CombatContext,
+  type OverrideFighterCache,
   type PendingDamage,
 } from './combat';
 import { checkSim2dEligibility, effectiveCollisionRadius } from './eligibility';
@@ -103,6 +105,9 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
 
   const grid = new SpatialGrid(SIM2D_PHYSICS.SPATIAL_CELL_SIZE, Math.max(160, units.length * 2));
   const scratch = createSteeringScratch(Math.max(160, units.length * 2));
+  const baseDamageCache: BaseDamageCache = new Map();
+  const overrideFighterCache: OverrideFighterCache = new Map();
+  const estimateRangedDamage = (u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit) => estimateRangedExpectedDamage(u, target, 1, baseDamageCache);
   const projectiles: Sim2dRuntimeProjectile[] = [];
   const pending: PendingDamage[] = [];
   const recorder = new Sim2dRecorder(recordReplay, input.a.length, input.b.length, snapshotFps, resolvedSpecial.hasSpecial, chokeHalfWidth);
@@ -225,6 +230,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     hooks,
     hookCtx,
     elevation: elevationCtx,
+    baseDamageCache,
+    overrideFighterCache,
     friendlyFireOnAllies,
     maxOutlineR,
     maxCombatR,
@@ -291,7 +298,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       if (!target.alive) continue;
       const atk = p.attackerId >= 0 && p.attackerId < units.length ? units[p.attackerId] : undefined;
       const eleMult = p.exemptFromElevation ? 1 : elevationCtx.mult(p.attackerSide, target.side);
-      scratch.incomingDmg[target.id]! += projectileBaseDamage(p, target, atk, eleMult);
+      scratch.incomingDmg[target.id]! += projectileBaseDamage(p, target, atk, eleMult, baseDamageCache, overrideFighterCache);
     }
 
     if (hooks.length) {
@@ -322,8 +329,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         time,
         dt,
         estimateRangedDamage: elevationCtx.isFlat
-          ? estimateRangedExpectedDamage
-          : (u, target) => estimateRangedExpectedDamage(u, target, elevationCtx.mult(u.side, target.side)),
+          ? estimateRangedDamage
+          : (u, target) => estimateRangedExpectedDamage(u, target, elevationCtx.mult(u.side, target.side), baseDamageCache),
         onKiteStart: (side) => recorder.recordEvent({ kind: 'kite_start', t: time, side }),
       });
       runPhase2WindupAndFire(combatCtx, true);

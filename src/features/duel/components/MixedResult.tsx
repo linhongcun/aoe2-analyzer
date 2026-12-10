@@ -24,7 +24,7 @@ import { mixedSideCanKite, standingOpeningDelta } from '../logic/duelKiteView';
 import { selectedTechsOf } from '../logic/duelSide';
 import { buildMixedFriendlyFireResultView, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { mixedSideRelicMatchedUnits, type MixedSideView } from '../logic/mixedDuel';
-import { computeSim2dEngagedSeconds, type DuelEngineKind, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
+import { computeSim2dEngagedSeconds, MIXED_ENGINE_MODEL_LABEL, type DuelEngineKind, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { BattleReplay } from './BattleReplay';
 import { CONTACT_BOUNDARY, MixedContact, Sim2dMixedSummary, STOP_LABELS } from './ContactSummary';
@@ -89,6 +89,7 @@ export function MixedResult({
   showPendingOverlay,
   onRetrySeed,
   onResetSeed,
+  onRetrySim2d,
   batch,
   formatUnitLabel,
   resultElRef,
@@ -106,6 +107,7 @@ export function MixedResult({
   showPendingOverlay?: boolean;
   onRetrySeed?: () => void;
   onResetSeed?: () => void;
+  onRetrySim2d?: () => void;
   batch?: UseSim2dBatchController;
   formatUnitLabel: (unit: Unit) => string;
   resultElRef?: Ref<HTMLElement>;
@@ -222,12 +224,12 @@ export function MixedResult({
   const disengagedAt = sim ? (sim.kiteSummary.disengagedAt ?? duration) : (fb?.contact.kite?.disengagedAt ?? duration);
   const hasModeledSplash = mixedDuelHasModeledSplash(a, b);
   const ffView = sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null;
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView);
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView, outcome.fallbackNotice?.reason);
   const shareTitle = `${civByEn(input.a.civ)?.zh ?? input.a.civ}混编 对 ${civByEn(input.b.civ)?.zh ?? input.b.civ}混编：${title}`;
   const eyebrowText =
     outcome.engineKind === 'sim2d' && envView && !envView.isDefault
       ? `混编结果 · 2D 逐单位仿真（${envView.shortLabel}）`
-      : `混编结果 · ${MIXED_RULE_LABEL}`;
+      : `混编结果 · ${MIXED_ENGINE_MODEL_LABEL[outcome.engineKind]}`;
 
   const aDisTotal = aArmyData.total.dismountedAlive ?? 0;
   const bDisTotal = bArmyData.total.dismountedAlive ?? 0;
@@ -239,7 +241,9 @@ export function MixedResult({
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <div className="mix-result-head">
         <div>
-          <p className="mix-eyebrow">{eyebrowText}</p>
+          <p className={`mix-eyebrow${outcome.engineKind !== 'sim2d' ? ' is-fallback' : ''}`} data-t="mix-result-eyebrow">
+            {eyebrowText}
+          </p>
           <h2 id="mix-result-title" ref={headingRef} tabIndex={-1}>
             {isDisengaged && <Icon name="info" />} {title}{' '}
             <span className={`duel-engine-pill ${outcome.engineKind === 'sim2d' ? 'is-sim2d' : 'is-fallback'}`} data-t="duel-engine-pill">
@@ -286,6 +290,7 @@ export function MixedResult({
         activeSim2dMechs={sim?.activeSim2dMechs}
         specialTelemetry={sim?.summary.specialTelemetry}
         fallbackLimit={outcome.fallbackNotice?.limit}
+        fallbackReason={outcome.fallbackNotice?.reason}
       />
       <FriendlyFireResultBox
         engineKind={outcome.engineKind}
@@ -324,7 +329,7 @@ export function MixedResult({
         </>
       ) : (
         <>
-          {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} />}
+          {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} onRetry={onRetrySim2d} />}
           {fb && <MixedContact value={fb.contact} status={fb.status} a={fbLines(a, 'a')} b={fbLines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />}
         </>
       )}
@@ -387,10 +392,24 @@ export function MixedResult({
         <p data-t="mix-snapshot-env">战场环境：{envView?.snapshotLine ?? '平地 · 标准开阔（默认）'}。</p>
         {hasModeledSplash && (
           <p data-t="mix-snapshot-ff">
-            {friendlyFireOnAllies ? '远程溅射友军误伤：开启（默认真实物理）。' : '远程溅射友军误伤：已关闭（假设避开友军）。'}
+            {outcome.engineKind !== 'sim2d'
+              ? '远程溅射友军误伤：当前已回落快速解析引擎，本场未计入友军误伤。'
+              : friendlyFireOnAllies
+                ? '远程溅射友军误伤：开启（默认真实物理）。'
+                : '远程溅射友军误伤：已关闭（假设避开友军）。'}
           </p>
         )}
-        <p>规则：{MIXED_RULE_LABEL}（{input.rule}）。链接只保存配置，不回放历史战果；当前数据版本打开将自动计算。</p>
+        <p data-t="mix-snapshot-rule">
+          规则：
+          {outcome.engineKind === 'sim2d'
+            ? `${MIXED_ENGINE_MODEL_LABEL.sim2d}（${input.rule}）`
+            : outcome.engineKind === 'analytic-fallback'
+              ? outcome.fallbackNotice?.reason === 'worker-error'
+                ? `${MIXED_ENGINE_MODEL_LABEL['analytic-fallback']}（2D 后台推演超时/异常回落；${input.rule}）`
+                : `${MIXED_ENGINE_MODEL_LABEL['analytic-fallback']}（单侧超 ${outcome.fallbackNotice?.limit ?? SIM2D_MAX_PER_SIDE} 人自动回落；${input.rule}）`
+              : `${MIXED_ENGINE_MODEL_LABEL['static-fallback']}（${input.rule}）`}
+          。链接只保存配置，不回放历史战果；当前数据版本打开将自动计算。
+        </p>
         <p className="mix-pin">固定数据标识：{input.data}</p>
       </details>
     </section>

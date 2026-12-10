@@ -49,6 +49,7 @@ export function drawUnitShape(
   sideColor: string,
   surfaceColor: string,
   icon: HTMLImageElement | null,
+  compact = false,
 ) {
   if (rPx >= 9 && icon) {
     ctx.save();
@@ -62,9 +63,9 @@ export function drawUnitShape(
   ctx.fillStyle = sideColor;
   ctx.beginPath();
   if (u.ranged) {
-    ctx.arc(sx, sy, Math.max(3, rPx * 0.68), 0, Math.PI * 2);
+    ctx.arc(sx, sy, Math.max(compact ? 2.3 : 3, rPx * 0.68), 0, Math.PI * 2);
   } else {
-    const d = Math.max(4, rPx * 0.78);
+    const d = Math.max(compact ? 2.7 : 4, rPx * 0.78);
     ctx.moveTo(sx, sy - d);
     ctx.lineTo(sx + d, sy);
     ctx.lineTo(sx, sy + d);
@@ -74,7 +75,7 @@ export function drawUnitShape(
   ctx.fill();
   if (u.side === 'b') {
     ctx.strokeStyle = surfaceColor;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = compact ? 0.9 : 1.2;
     ctx.stroke();
   }
 }
@@ -88,20 +89,23 @@ export function drawFacingMarker(
   side: 'a' | 'b',
   sideColor: string,
   surfaceColor: string,
+  compact = false,
 ) {
   const cos = Math.cos(facing);
   const sin = Math.sin(facing);
-  const tx = sx + cos * (rPx + 5.5);
-  const ty = sy + sin * (rPx + 5.5);
-  const bx = sx + cos * (rPx + 1.2);
-  const by = sy + sin * (rPx + 1.2);
-  const halfW = Math.min(4.2, Math.max(2.6, rPx * 0.34));
+  const tipOut = compact ? Math.max(2.4, rPx * 0.62) : 5.5;
+  const baseOut = compact ? 0.6 : 1.2;
+  const tx = sx + cos * (rPx + tipOut);
+  const ty = sy + sin * (rPx + tipOut);
+  const bx = sx + cos * (rPx + baseOut);
+  const by = sy + sin * (rPx + baseOut);
+  const halfW = compact ? Math.min(2.8, Math.max(1.6, rPx * 0.34)) : Math.min(4.2, Math.max(2.6, rPx * 0.34));
   const px = -sin * halfW;
   const py = cos * halfW;
 
   if (side === 'a') {
     ctx.strokeStyle = sideColor;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = compact ? 1.4 : 2.2;
     ctx.beginPath();
     ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
     ctx.stroke();
@@ -114,16 +118,16 @@ export function drawFacingMarker(
     ctx.fill();
   } else {
     ctx.strokeStyle = surfaceColor;
-    ctx.lineWidth = 3.4;
+    ctx.lineWidth = compact ? 2.2 : 3.4;
     ctx.beginPath();
     ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = sideColor;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = compact ? 1.3 : 2;
     ctx.beginPath();
     ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = compact ? 1.2 : 1.8;
     ctx.beginPath();
     ctx.moveTo(bx + px, by + py);
     ctx.lineTo(tx, ty);

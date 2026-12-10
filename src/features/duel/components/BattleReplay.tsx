@@ -42,10 +42,12 @@ export type BattleReplayProps =
       readonly onResetSeed?: () => void;
       readonly batch?: UseSim2dBatchController;
       readonly fallback?: never;
+      readonly onRetry?: never;
     }
   | {
       readonly fallback: Sim2dFallbackNotice;
       readonly envView?: DuelBattleEnvView;
+      readonly onRetry?: () => void;
       readonly vm?: never;
       readonly activeSig?: never;
       readonly unitById?: never;
@@ -64,19 +66,33 @@ export function BattleReplay(props: BattleReplayProps) {
   if (props.fallback) {
     const fb = props.fallback;
     const isOverCap = fb.kind === 'over-unit-cap';
+    const isWorkerError = fb.kind === 'worker-error';
+    const isTimeout = Boolean(fb.isTimeout);
     const fbEnv = props.envView;
     return (
       <section className="battle-replay br-fallback ds-card" aria-label="2D 战场回放" data-t="battle-replay">
         <div className="br-head ds-row-wrap-between">
           <div className="br-head-left ds-row-wrap">
             <h3 className="duel-replay-title">2D 战场回放</h3>
-            <span className="br-phase is-link ds-pill" data-t="replay-phase">
-              <Icon name="info" />
-              {isOverCap ? '已回落快速解析引擎' : '已回落静态对照'}
-            </span>
+            {isWorkerError ? (
+              <span className="br-phase is-warn ds-pill" data-t="replay-phase">
+                <Icon name="triangle-alert" />
+                {isTimeout ? '推演超时 · 已回落快速解析' : '后台异常 · 已回落快速解析'}
+              </span>
+            ) : (
+              <span className="br-phase is-link ds-pill" data-t="replay-phase">
+                <Icon name="info" />
+                {isOverCap ? '已回落快速解析引擎' : '已回落静态对照'}
+              </span>
+            )}
           </div>
         </div>
-        <div className="br-fallback-box ds-subcard ds-text2-sm" role="status" data-t="replay-fallback">
+        <div
+          className={`br-fallback-box${isWorkerError ? ' is-worker-error' : ''} ds-subcard ds-text2-sm`}
+          role="status"
+          data-t="replay-fallback"
+          data-fallback-kind={fb.kind}
+        >
           {isOverCap ? (
             <>
               <strong>
@@ -94,6 +110,30 @@ export function BattleReplay(props: BattleReplayProps) {
                 <p data-t="replay-fallback-env">
                   当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。
                 </p>
+              )}
+            </>
+          ) : isWorkerError ? (
+            <>
+              <strong>{isTimeout ? '2D 后台推演超时，已回落快速解析引擎' : '2D 后台推演异常，已回落快速解析引擎'}</strong>
+              <p>
+                当前对阵规模为 <span className="num nw">A {fb.na} vs B {fb.nb}</span>，本次 2D 逐单位推演
+                {isTimeout ? '未在保护时限内完成' : '未能正常完成'}，暂不绘制 2D 战场回放，后台计算线程已自动重置。
+              </p>
+              <p>
+                上方胜负、残兵与战损已自动改由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地、窄口与复杂微操）即时算出；可重新尝试 2D 推演，或适当减少兵力规模后重算。
+              </p>
+              {fbEnv && !fbEnv.isDefault && (
+                <p data-t="replay-fallback-env">
+                  当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。
+                </p>
+              )}
+              {props.onRetry && (
+                <div className="br-fallback-actions">
+                  <button type="button" className="br-sub-btn ds-surface" data-t="replay-worker-retry" onClick={props.onRetry}>
+                    <Icon name="refresh-cw" />
+                    <span>重新尝试 2D 推演</span>
+                  </button>
+                </div>
               )}
             </>
           ) : (

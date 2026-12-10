@@ -34,8 +34,8 @@ import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, mixedDuelHa
 import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView } from '../logic/mixedDuel';
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import {
-  buildSim2dKiteSummary, formatSim2dFallback,
-  formatSim2dWorkerErrorFallback, nextRandomSeed, type DuelResolvedOutcome,
+  buildSim2dKiteSummary, formatSim2dFallback, formatSim2dWorkerErrorFallback,
+  MIXED_ENGINE_MODEL_LABEL, nextRandomSeed, type DuelResolvedOutcome,
 } from '../logic/sim2dAdapter';
 import { buildSim2dSpecialBundle } from '../logic/sim2dSpecialAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
@@ -247,12 +247,12 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     const nbTotal = meta.bRows.reduce((s, r) => s + r.count, 0);
     const noticeFb = runState.eligibilityFallback
       ? formatSim2dFallback(runState.eligibilityFallback, naTotal, nbTotal)
-      : formatSim2dWorkerErrorFallback(runState.workerError ?? '', naTotal, nbTotal);
+      : formatSim2dWorkerErrorFallback(runState.workerError ?? '', naTotal, nbTotal, runState.workerErrorKind === 'timeout');
     const mixedFallback = runMixedAnalyticFallback(meta.aView.army!, meta.bView.army!, meta.kite);
     return {
       meta,
       outcome: {
-        engineKind: noticeFb.kind === 'over-unit-cap' ? 'analytic-fallback' : 'static-fallback',
+        engineKind: noticeFb.kind === 'over-unit-cap' || noticeFb.kind === 'worker-error' ? 'analytic-fallback' : 'static-fallback',
         configSig: raw,
         seed: meta.seed,
         isCustomSeed: meta.isCustomSeed,
@@ -261,7 +261,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
         stickySummary: summarizeMixed(mixedFallback, meta.input),
       },
     };
-  }, [simSetup, runState.eligibilityFallback, runState.workerError, raw]);
+  }, [simSetup, runState.eligibilityFallback, runState.workerError, runState.workerErrorKind, raw]);
 
   const resolvedBundle = shouldRun ? (fallbackBundle ?? sim2dBundle) : null;
   const fallbackError = resolvedBundle?.outcome.mixedFallback?.status === 'error' ? resolvedBundle.outcome.mixedFallback : null;
@@ -473,6 +473,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={() => updateSeed(nextRandomSeed(seed))}
           onResetSeed={() => updateSeed(undefined)}
+          onRetrySim2d={runState.retry}
           batch={batch}
           formatUnitLabel={formatUnitLabel}
           resultElRef={bindResultEl}
@@ -481,14 +482,13 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
           onShare={share}
         />
       )}
-      <p className="note mix-footer">固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> · {MIXED_RULE_LABEL} · 拐点、盈亏平衡可在单兵种模式查看。</p>
+      <p className="note mix-footer" data-t="mix-footer">
+        固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> ·{' '}
+        {hasVisibleResult ? MIXED_ENGINE_MODEL_LABEL[resolvedBundle!.outcome.engineKind] : <>单侧 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内运行 2D 逐单位仿真（超限回落快速解析）</>}{' '}
+        · 拐点、盈亏平衡可在单兵种模式查看。
+      </p>
       {core && view?.a && view.b && <CivArtCredit civs={[input.a.civ, input.b.civ]} />}
-      {exitMode && (
-        <MixedExitConfirm
-          onCancel={closeConfirm}
-          onConfirm={() => { const t = exitMode, kb = pendingKeyboardExit.current; setExitMode(null); exit(t, kb); }}
-        />
-      )}
+      {exitMode && <MixedExitConfirm onCancel={closeConfirm} onConfirm={() => { const t = exitMode, kb = pendingKeyboardExit.current; setExitMode(null); exit(t, kb); }} />}
     </section>
   );
 }

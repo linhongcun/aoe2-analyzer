@@ -1,5 +1,5 @@
 /**
- * issue 2015：Phase 1 索敌与移动意图 + Phase 5 位置积分与 3 轮 Jacobi 同步碰撞分离（含重合点镜像对称兜底法向）。
+ * issue 2015 / issue 2044：Phase 1 移动意图与绕翼 + Phase 5 位置积分与 3 轮 Jacobi 同步碰撞分离（索敌与距离辅助已抽离至 ./targeting）。
  */
 import { RETREAT_CAP } from '../contactKite';
 import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
@@ -11,7 +11,18 @@ import {
   type ChaseEnemyKiteSnapshot,
 } from './kitePolicy';
 import type { SpatialGrid } from './spatialGrid';
+import {
+  combatEdgeDistance,
+  compareMirrorTie,
+  compareRangedFireOrder,
+  edgeDistance,
+  isAboveMinRange,
+  selectMeleeTarget,
+  selectRangedTarget,
+} from './targeting';
 import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRuntimeUnit, type Sim2dSide } from './types';
+
+export { combatEdgeDistance, compareMirrorTie, edgeDistance, isAboveMinRange };
 
 const EPS = 1e-9;
 
@@ -29,7 +40,12 @@ export interface SteeringScratch {
   incomingDmg: Float64Array;
   dxAcc: Float64Array;
   dyAcc: Float64Array;
+  combatRadii: Float64Array;
   neighbors: number[];
+  aliveA: Sim2dRuntimeUnit[];
+  aliveB: Sim2dRuntimeUnit[];
+  rangedA: Sim2dRuntimeUnit[];
+  rangedB: Sim2dRuntimeUnit[];
 }
 
 export function createSteeringScratch(cap: number): SteeringScratch {
@@ -38,7 +54,12 @@ export function createSteeringScratch(cap: number): SteeringScratch {
     incomingDmg: new Float64Array(cap),
     dxAcc: new Float64Array(cap),
     dyAcc: new Float64Array(cap),
+    combatRadii: new Float64Array(cap),
     neighbors: [],
+    aliveA: [],
+    aliveB: [],
+    rangedA: [],
+    rangedB: [],
   };
 }
 
@@ -49,106 +70,7 @@ export function ensureSteeringScratch(s: SteeringScratch, n: number): void {
   s.incomingDmg = new Float64Array(cap);
   s.dxAcc = new Float64Array(cap);
   s.dyAcc = new Float64Array(cap);
-}
-
-/** 轮廓边到边距离 */
-export function edgeDistance(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return Math.sqrt(dx * dx + dy * dy) - a.outlineRadius - b.outlineRadius;
-}
-
-/** 近战战斗体边到边距离（issue 2023） */
-export function combatEdgeDistance(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return Math.sqrt(dx * dx + dy * dy) - a.combatRadius - b.combatRadius;
-}
-
-/** 远程最小射程守卫：minRange === 0 时永不因贴身负轮廓距停火（issue 2023） */
-export function isAboveMinRange(minRange: number, d: number): boolean {
-  return minRange <= EPS || d >= minRange - 1e-6;
-}
-
-/** 严格镜像对称平手比较器：(|y|, y, rowIndex, slotInRow) */
-export function compareMirrorTie(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
-  const ay = Math.abs(a.y);
-  const by = Math.abs(b.y);
-  if (Math.abs(ay - by) > EPS) return ay - by;
-  if (Math.abs(a.y - b.y) > EPS) return a.y - b.y;
-  if (a.rowIndex !== b.rowIndex) return a.rowIndex - b.rowIndex;
-  return a.slotInRow - b.slotInRow;
-}
-
-function selectMeleeTarget(u: Sim2dRuntimeUnit, enemies: readonly Sim2dRuntimeUnit[], meleeSlots: Int32Array): Sim2dRuntimeUnit | null {
-  let best: Sim2dRuntimeUnit | null = null;
-  let bestScore = Number.POSITIVE_INFINITY;
-  const isReachMelee = u.fighter.rng >= 0.5;
-  for (let i = 0; i < enemies.length; i++) {
-    const e = enemies[i]!;
-    if (!e.alive) continue;
-    const d = combatEdgeDistance(u, e);
-    const maxSlots = Math.max(3, Math.round((Math.PI * (e.combatRadius + u.combatRadius)) / Math.max(0.1, u.combatRadius)));
-    const congFactor = isReachMelee && d <= u.fighter.rng + 0.5 ? SIM2D_PHYSICS.CONGESTION_WEIGHT * 0.35 : SIM2D_PHYSICS.CONGESTION_WEIGHT;
-    let score = d + (congFactor * meleeSlots[e.id]!) / maxSlots;
-    if (e.id === u.targetId) {
-      score += u.stuckTime >= SIM2D_PHYSICS.STUCK_RETARGET_SEC ? 3.0 : -0.25;
-    }
-    if (best === null || score < bestScore - EPS || (Math.abs(score - bestScore) <= EPS && compareMirrorTie(e, best) < 0)) {
-      best = e;
-      bestScore = score;
-    }
-  }
-  return best;
-}
-
-function selectRangedTarget(
-  u: Sim2dRuntimeUnit,
-  enemies: readonly Sim2dRuntimeUnit[],
-  incomingDmg: Float64Array,
-): { target: Sim2dRuntimeUnit | null; inAnnulus: boolean; nearestEnemy: Sim2dRuntimeUnit | null; nearestDist: number } {
-  let bestNonOverkill: Sim2dRuntimeUnit | null = null;
-  let bestNonOverkillScore = Number.POSITIVE_INFINITY;
-  let bestAnnulus: Sim2dRuntimeUnit | null = null;
-  let bestAnnulusScore = Number.POSITIVE_INFINITY;
-  let bestOutside: Sim2dRuntimeUnit | null = null;
-  let bestOutsideDist = Number.POSITIVE_INFINITY;
-  let nearestEnemy: Sim2dRuntimeUnit | null = null;
-  let nearestDist = Number.POSITIVE_INFINITY;
-
-  const isBetter = (cur: Sim2dRuntimeUnit | null, curScore: number, cand: Sim2dRuntimeUnit, score: number) =>
-    cur === null || score < curScore - EPS || (Math.abs(score - curScore) <= EPS && compareMirrorTie(cand, cur) < 0);
-
-  for (let i = 0; i < enemies.length; i++) {
-    const e = enemies[i]!;
-    if (!e.alive) continue;
-    const d = edgeDistance(u, e);
-    if (isBetter(nearestEnemy, nearestDist, e, d)) {
-      nearestEnemy = e;
-      nearestDist = d;
-    }
-    if (isAboveMinRange(u.minRange, d) && d <= u.fighter.rng + 1e-6) {
-      const inc = incomingDmg[e.id]!;
-      const hpRatio = e.maxHp > EPS ? e.hp / e.maxHp : 1;
-      const score = d + (e.id === u.targetId ? -0.35 : 0) + 2.2 * hpRatio;
-      if (e.hp - inc * SIM2D_PHYSICS.SOFT_OVERKILL_FACTOR > EPS && isBetter(bestNonOverkill, bestNonOverkillScore, e, score)) {
-        bestNonOverkill = e;
-        bestNonOverkillScore = score;
-      }
-      // issue 2024：满饱和回退按当前预占负载比打散溢出火力，单目标时仍必然选中
-      const overflowScore = score + SIM2D_PHYSICS.OVERFLOW_LOAD_WEIGHT * (inc / Math.max(1, e.maxHp));
-      if (isBetter(bestAnnulus, bestAnnulusScore, e, overflowScore)) {
-        bestAnnulus = e;
-        bestAnnulusScore = overflowScore;
-      }
-    } else if (d > u.fighter.rng + 1e-6 && isBetter(bestOutside, bestOutsideDist, e, d)) {
-      bestOutside = e;
-      bestOutsideDist = d;
-    }
-  }
-  const annulusPick = bestNonOverkill ?? bestAnnulus;
-  if (annulusPick) return { target: annulusPick, inAnnulus: true, nearestEnemy, nearestDist };
-  return { target: bestOutside ?? nearestEnemy, inAnnulus: false, nearestEnemy, nearestDist };
+  s.combatRadii = new Float64Array(cap);
 }
 
 function computeFlankDirection(
@@ -170,9 +92,10 @@ function computeFlankDirection(
     if (f.id === u.id || !f.alive || f.side !== u.side) continue;
     const dx = f.x - u.x;
     const dy = f.y - u.y;
-    const dist = Math.hypot(dx, dy);
     const thresh = (u.combatRadius + f.combatRadius) * 1.45;
-    if (dist > EPS && dist < thresh) {
+    const dist2 = dx * dx + dy * dy;
+    if (dist2 > EPS * EPS && dist2 < thresh * thresh) {
+      const dist = Math.sqrt(dist2);
       const dot = (dx * dirX + dy * dirY) / dist;
       if (dot > 0.55) {
         blocked = true;
@@ -227,17 +150,6 @@ export interface Phase1Context {
   onKiteStart: (side: Sim2dSide) => void;
 }
 
-/** issue 2024：strict A<->B 镜像不变的同侧远程分火全序（就绪优先 → 前排优先 → compareMirrorTie）。 */
-function compareRangedFireOrder(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit, time: number): number {
-  const aReady = time >= a.nextAttackStartAt - EPS ? 0 : 1;
-  const bReady = time >= b.nextAttackStartAt - EPS ? 0 : 1;
-  if (aReady !== bReady) return aReady - bReady;
-  const aFront = -a.x * a.sideSign;
-  const bFront = -b.x * b.sideSign;
-  if (Math.abs(aFront - bFront) > EPS) return aFront - bFront;
-  return compareMirrorTie(a, b);
-}
-
 /** Phase 1：计算全员索敌与速度意图（含 issue 2024 三层远程预占与同侧镜像分火，零阵营顺序偏置） */
 export function runPhase1Steering(ctx: Phase1Context): void {
   const { units, enemiesA, enemiesB, grid, scratch, kiteA, kiteB, hasMeleeA, hasMeleeB, maxCombatR, time, dt, estimateRangedDamage } = ctx;
@@ -250,6 +162,29 @@ export function runPhase1Steering(ctx: Phase1Context): void {
   const enemySnapForA: ChaseEnemyKiteSnapshot = { enabled: kiteB.enabled, prevTriggered: prevTriggeredB, capHit: kiteB.capHit, hasMeleeFront: hasMeleeB };
   const enemySnapForB: ChaseEnemyKiteSnapshot = { enabled: kiteA.enabled, prevTriggered: prevTriggeredA, capHit: kiteA.capHit, hasMeleeFront: hasMeleeA };
 
+  const aliveA = scratch.aliveA;
+  const aliveB = scratch.aliveB;
+  aliveA.length = 0;
+  aliveB.length = 0;
+  let maxCombatA = 0;
+  let maxCombatB = 0;
+  let maxOutA = 0;
+  let maxOutB = 0;
+  for (let i = 0; i < enemiesA.length; i++) {
+    const u = enemiesA[i]!;
+    if (!u.alive) continue;
+    aliveA.push(u);
+    if (u.combatRadius > maxCombatA) maxCombatA = u.combatRadius;
+    if (u.outlineRadius > maxOutA) maxOutA = u.outlineRadius;
+  }
+  for (let i = 0; i < enemiesB.length; i++) {
+    const u = enemiesB[i]!;
+    if (!u.alive) continue;
+    aliveB.push(u);
+    if (u.combatRadius > maxCombatB) maxCombatB = u.combatRadius;
+    if (u.outlineRadius > maxOutB) maxOutB = u.outlineRadius;
+  }
+
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (!u.alive || u.targetId < 0 || u.targetId >= units.length) continue;
@@ -258,8 +193,10 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     if (!u.fighter.ranged) scratch.meleeSlots[t.id]!++;
   }
 
-  const rangedA: Sim2dRuntimeUnit[] = [];
-  const rangedB: Sim2dRuntimeUnit[] = [];
+  const rangedA = scratch.rangedA;
+  const rangedB = scratch.rangedB;
+  rangedA.length = 0;
+  rangedB.length = 0;
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
@@ -269,7 +206,6 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       u.state = SIM2D_UNIT_STATE.Dead;
       continue;
     }
-    const enemies = u.side === 'a' ? enemiesB : enemiesA;
 
     // 活跃前摇期间原地完成挥击/拉弓（目标仍合法时绝不打断）
     if (u.windupEndAt !== null) {
@@ -298,7 +234,10 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     }
 
     if (!u.fighter.ranged) {
-      const target = selectMeleeTarget(u, enemies, scratch.meleeSlots);
+      const target =
+        u.side === 'a'
+          ? selectMeleeTarget(u, aliveB, units, scratch.meleeSlots, maxCombatB)
+          : selectMeleeTarget(u, aliveA, units, scratch.meleeSlots, maxCombatA);
       if (!target) {
         u.targetId = -1;
         u.stuckTime = 0;
@@ -353,12 +292,13 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     if (sideList.length > 1) sideList.sort((a, b) => compareRangedFireOrder(a, b, time));
     for (let i = 0; i < sideList.length; i++) {
       const u = sideList[i]!;
-      const enemies = u.side === 'a' ? enemiesB : enemiesA;
+      const enemies = u.side === 'a' ? aliveB : aliveA;
+      const maxEnemyOutR = u.side === 'a' ? maxOutB : maxOutA;
       const kite = u.side === 'a' ? kiteA : kiteB;
       const hasMeleeFront = u.side === 'a' ? hasMeleeA : hasMeleeB;
 
       // 远程单位索敌与 2D 拉扯
-      const sel = selectRangedTarget(u, enemies, scratch.incomingDmg);
+      const sel = selectRangedTarget(u, enemies, scratch.incomingDmg, maxEnemyOutR);
       const target = sel.target;
       if (!target) {
         u.targetId = -1;
@@ -439,6 +379,7 @@ export function runPhase5MoveAndSeparate(
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
+    scratch.combatRadii[i] = u.combatRadius;
     if (!u.alive) continue;
     if (u.fighter.ranged) {
       if (u.side === 'a') aliveRangedA++;
@@ -475,27 +416,26 @@ export function runPhase5MoveAndSeparate(
     }
   }
 
-  // 3 轮 Jacobi 同步碰撞分离（全量按镜像不变序累加，消除网格遍历 ULP 偏置）
+  // 3 轮 Jacobi 同步碰撞分离（issue 2044：先筛实际重叠再按镜像不变序排序累加，无重叠即早退）
   for (let iter = 0; iter < 3; iter++) {
     grid.rebuild(units);
     scratch.dxAcc.fill(0, 0, units.length);
     scratch.dyAcc.fill(0, 0, units.length);
+    let anyOverlap = false;
     for (let i = 0; i < units.length; i++) {
       const a = units[i]!;
       if (!a.alive) continue;
-      grid.queryRadius(a.x, a.y, a.combatRadius + maxCombatR + 0.05, scratch.neighbors);
-      if (scratch.neighbors.length > 1) sortNeighborsMirrorOrder(scratch.neighbors, units, a.side);
-      for (let k = 0; k < scratch.neighbors.length; k++) {
+      const nCount = grid.queryOverlaps(i, a.x, a.y, a.combatRadius, maxCombatR, scratch.combatRadii, scratch.neighbors);
+      if (nCount === 0) continue;
+      anyOverlap = true;
+      if (nCount > 1) sortNeighborsMirrorOrder(scratch.neighbors, units, a.side);
+      for (let k = 0; k < nCount; k++) {
         const j = scratch.neighbors[k]!;
-        if (j === i) continue;
         const b = units[j]!;
-        if (!b.alive) continue;
         const dx = a.x - b.x;
         const dy = a.y - b.y;
         const minDist = a.combatRadius + b.combatRadius;
-        const dist2 = dx * dx + dy * dy;
-        if (dist2 >= minDist * minDist) continue;
-        const dist = Math.sqrt(dist2);
+        const dist = Math.sqrt(dx * dx + dy * dy);
         let nx: number;
         let ny: number;
         if (dist <= EPS) {
@@ -517,6 +457,7 @@ export function runPhase5MoveAndSeparate(
         scratch.dyAcc[i]! += ny * push;
       }
     }
+    if (!anyOverlap) break;
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!;
       if (!u.alive) continue;

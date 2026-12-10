@@ -41,8 +41,8 @@ test('加权性价比配兵（issue 2017 AC-1/AC-4）：三选切换、URL 分�
   context,
   openHash,
 }) => {
-  // 法兰克游侠(569) vs 拜占庭长戟兵(359)，默认 m=r 3000 切入「加权性价比」
-  await openHash('/duel?a=569.Franks.4.f.&b=359.Byzantines.4.f.&m=r&bud=3000', {
+  // 法兰克游侠(569) vs 拜占庭长戟兵(359)，m=r 6000 切入「加权性价比」（超 120 上限）
+  await openHash('/duel?a=569.Franks.4.f.&b=359.Byzantines.4.f.&m=r&bud=6000', {
     ready: '#duel-res',
     viewport: { width: 1280, height: 900 },
   });
@@ -57,16 +57,16 @@ test('加权性价比配兵（issue 2017 AC-1/AC-4）：三选切换、URL 分�
 
   await expect(page.locator('[data-t="weighted-budget-bar"]')).toBeVisible();
   expect(hashParams(page.url()).get('m')).toBe('w');
-  expect(hashParams(page.url()).get('bud')).toBe('3000');
+  expect(hashParams(page.url()).get('bud')).toBe('6000');
 
-  // 拜占庭长戟兵 3000 加权预算超 60 上限：显示「超 2D 上限」胶囊 + 「一键降至 2D 上限」主按钮
-  await expect(page.locator('[data-t="weighted-cap-pill"]')).toContainText('超 2D 上限');
+  // 拜占庭长戟兵 6000 加权预算超 120 上限：显示「超 2D 上限」胶囊 + 「一键降至 2D 上限（5172）」主按钮
+  await expect(page.locator('[data-t="weighted-cap-pill"]')).toContainText('超 2D 上限（每侧 ≤ 120）');
   const fitBtn = page.locator('[data-t="weighted-fit-2d-btn"]');
-  await expect(fitBtn).toContainText('一键降至 2D 上限');
+  await expect(fitBtn).toContainText('一键降至 2D 上限（5172）');
   await fitBtn.click();
 
   // 一键降至 2D 上限后立即进入 2D 精算规模内，且展示双口径交换比与实时「已损加权资源」
-  await expect(page.locator('[data-t="weighted-cap-pill"]')).toContainText('2D 精算规模内');
+  await expect(page.locator('[data-t="weighted-cap-pill"]')).toContainText('2D 精算规模内（每侧 ≤ 120）');
   await expect(page.locator('[data-t="pk-trade-value"]')).toBeVisible();
   await expect(page.locator('[data-t="pk-trade-raw-ratio"]')).toContainText('原始 1:1:1');
   await expect(page.locator('[data-t="battle-replay"]')).toContainText('已损加权资源');
@@ -74,7 +74,7 @@ test('加权性价比配兵（issue 2017 AC-1/AC-4）：三选切换、URL 分�
 
   // 分享 URL 在新标签页可 100% 复现 m=w 与加权预算
   const fitBud = hashParams(page.url()).get('bud');
-  expect(Number(fitBud)).toBeGreaterThan(0);
+  expect(fitBud).toBe('5172');
   const tab = await context.newPage();
   await tab.goto(page.url());
   await expect(tab.locator('[data-t="weighted-budget-bar"]')).toBeVisible();
@@ -83,13 +83,13 @@ test('加权性价比配兵（issue 2017 AC-1/AC-4）：三选切换、URL 分�
   expect(hashParams(tab.url()).get('bud')).toBe(fitBud);
   await tab.close();
 
-  // 从 m=w 切入混编保留加权折算人数（而非默认 10v10）
+  // 从 m=w 切入混编保留加权折算人数（120 而非默认 10v10）
   await page.getByRole('radio', { name: '混编', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   const ma = JSON.parse(hashParams(page.url()).get('ma') ?? '{}') as { rows?: { uid: string; qty: string }[] };
   const mb = JSON.parse(hashParams(page.url()).get('mb') ?? '{}') as { rows?: { uid: string; qty: string }[] };
   expect(ma.rows?.[0]?.uid).toBe('569');
-  expect(Number(mb.rows?.[0]?.qty)).toBe(60);
+  expect(Number(mb.rows?.[0]?.qty)).toBe(120);
 });
 
 test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例/事件节点与超限降级恢复（issue 2017 AC-2/AC-3）', async ({
@@ -161,8 +161,8 @@ test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例
   await expect(mixGreen).toContainText('独立副弹丸');
   await expect(page.getByTestId('mixed-result').locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
 
-  // 6. 80 vs 80 超 2D 上限降级：绿卡自动撤下，黄卡完整恢复并带「2D 可实算 · 降级未计入」徽标
-  await openHash('/duel?a=1225.Bulgarians.4.f.&b=1655.Burgundians.4.f.&m=n&na=80&nb=80', { ready: '#duel-res' });
+  // 6. 130 vs 130 超 2D 上限降级：绿卡自动撤下，黄卡完整恢复并带「2D 可实算 · 降级未计入」徽标
+  await openHash('/duel?a=1225.Bulgarians.4.f.&b=1655.Burgundians.4.f.&m=n&na=130&nb=130', { ready: '#duel-res' });
   await expect(page.locator('[data-t="pk-modeled-card"]')).toHaveCount(0);
   const yellowFallback = page.locator('[data-t="pk-unmodeled"]');
   await expect(yellowFallback).toBeVisible();
@@ -198,12 +198,14 @@ test('多宽度（1280 / 390 / 360）× 浅深双主题零溢出、数字不折�
     await expectAxeZero(page, `m=w ${theme} 360px`);
   }
 
-  // 场景 B：80 vs 80 超限降级黄卡浅/深双主题 Axe 0 违规
-  await openHash('/duel?a=1225.Bulgarians.4.f.&b=1655.Burgundians.4.f.&m=n&na=80&nb=80', {
+  // 场景 B：130 vs 130 超限降级黄卡浅/深双主题 Axe 0 违规（显式守卫确为降级黄卡而非 2D 绿卡）
+  await openHash('/duel?a=1225.Bulgarians.4.f.&b=1655.Burgundians.4.f.&m=n&na=130&nb=130', {
     ready: '#duel-res',
     viewport: { width: 1280, height: 900 },
     theme: 'light',
   });
+  await expect(page.locator('[data-t="pk-unmodeled"]')).toBeVisible();
+  await expect(page.locator('[data-t="pk-modeled-card"]')).toHaveCount(0);
   for (const theme of ['light', 'dark'] as const) {
     await applyTheme(page, theme);
     await expectAxeZero(page, `fallback ${theme} 1280px`);

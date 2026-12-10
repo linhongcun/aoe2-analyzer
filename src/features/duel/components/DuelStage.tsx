@@ -207,14 +207,14 @@ export function DuelStage({
     const { meta } = simSetup;
     const notice = runState.eligibilityFallback
       ? formatSim2dFallback(runState.eligibilityFallback, meta.na, meta.nb)
-      : formatSim2dWorkerErrorFallback(runState.workerError ?? '', meta.na, meta.nb);
+      : formatSim2dWorkerErrorFallback(runState.workerError ?? '', meta.na, meta.nb, runState.workerErrorKind === 'timeout');
 
     if (meta.mode === '1') {
       const oneFallback = oneVOneFight(meta.A.F, meta.B.F, meta.kite ? { kite: meta.kite } : {});
       return {
         meta,
         outcome: {
-          engineKind: 'static-fallback',
+          engineKind: notice.kind === 'worker-error' && oneFallback.mode === 'contact' ? 'analytic-fallback' : 'static-fallback',
           configSig,
           seed: meta.seed,
           isCustomSeed: meta.isCustomSeed,
@@ -226,7 +226,7 @@ export function DuelStage({
     }
 
     const groupFallback = groupFight(meta.A.F, meta.na, meta.B.F, meta.nb, { recordReplay: false, ...(meta.kite ? { kite: meta.kite } : {}) });
-    const engineKind = notice.kind === 'over-unit-cap' ? 'analytic-fallback' : 'static-fallback';
+    const engineKind = notice.kind === 'over-unit-cap' || notice.kind === 'worker-error' ? 'analytic-fallback' : 'static-fallback';
     return {
       meta,
       outcome: {
@@ -239,7 +239,7 @@ export function DuelStage({
         stickySummary: summarizeGroup(meta.A, meta.B, groupFallback, { na: meta.na, nb: meta.nb }),
       },
     };
-  }, [simSetup, runState.eligibilityFallback, runState.workerError, configSig]);
+  }, [simSetup, runState.eligibilityFallback, runState.workerError, runState.workerErrorKind, configSig]);
 
   const resolvedBundle = fallbackBundle ?? sim2dBundle;
   const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
@@ -303,6 +303,7 @@ export function DuelStage({
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
           onResetSeed={onResetSeed}
+          onRetrySim2d={runState.retry}
           batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}
@@ -322,6 +323,7 @@ export function DuelStage({
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
           onResetSeed={onResetSeed}
+          onRetrySim2d={runState.retry}
           batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}

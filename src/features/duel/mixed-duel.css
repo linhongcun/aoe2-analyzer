@@ -550,3 +550,4 @@
 @media (min-width: 901px) {
   .mix-side.side-b .cp-panel { left: auto; right: 0; }
 }
+.mix-eyebrow.is-fallback { color: var(--color-link); }

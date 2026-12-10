@@ -168,7 +168,7 @@ test('AC-3: 混编分层拆解与「含 Y 下马」防误标（骑兵行拆解�
   await expect(sticky).not.toContainText('骑');
 });
 
-test('AC-5: 镜像双虚线、非下马/单形态 1252/超 60 回落零噪音 + 360/390/1280 双主题零溢出零折行 Axe 0 违规', async ({
+test('AC-5: 镜像双虚线、非下马/单形态 1252/71v23 恢复 2D 下马绿卡/超 120 回落零噪音 + 360/390/1280 双主题零溢出零折行 Axe 0 违规', async ({
   page,
   openHash,
 }) => {
@@ -187,8 +187,13 @@ test('AC-5: 镜像双虚线、非下马/单形态 1252/超 60 回落零噪音 + 
   await expect(page.locator('[data-t="pk-trade-ref"]')).toHaveCount(0);
   await expect(page.locator('[data-t="duel-chart-legend"]')).toHaveCount(0);
 
-  // 超 60 人回落零噪音
-  await openHash('/duel?a=1225.Bulgarians.3.f&b=358.Franks.3.f&m=n&na=65&nb=100', { ready: '[data-t="replay-fallback"]' });
+  // 71v23 哥特长戟 vs 保加利亚精锐骑兵（issue 2044：不再因 A 超 60 连带抹除 B 下马二阶段）
+  await openHash('/duel?a=359.Goths.4.f&b=1227.Bulgarians.4.f&m=n&na=71&nb=23', { ready: '[data-t="pk-modeled-card"]' });
+  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真');
+  await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('阵亡下马二阶段');
+
+  // 超 120 人回落零噪音
+  await openHash('/duel?a=1225.Bulgarians.3.f&b=358.Franks.3.f&m=n&na=130&nb=130', { ready: '[data-t="replay-fallback"]' });
   await expect(page.locator('[data-t="pk-trade-ref"]')).toHaveCount(0);
 
   // 360 / 390 / 1280 × 浅/深双主题压测（17v41 回放切至终局态）

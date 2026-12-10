@@ -156,11 +156,13 @@ export function runPassThroughSpy(acc: number, targetPa: number, targetCount: nu
   return { hits, rowA: r.summary.a.rows[0]!, bHp: r.summary.b.total.hp };
 }
 
-/** 计算 2D 回放各 TypedArray 总字节数（供性能/体积预算断言复用）。 */
+/** 计算 2D 回放全部 10 个 TypedArray 总字节数（供性能/体积预算断言复用）。 */
 export function replayByteSize(rep: Sim2dReplay): number {
   return (
     rep.times.byteLength +
     rep.unitFrames.byteLength +
+    (rep.unitSpecialFrames?.byteLength ?? 0) +
+    (rep.sideSpecialFrames?.byteLength ?? 0) +
     rep.rowAlive.byteLength +
     rep.rowHp.byteLength +
     rep.projFrameOffsets.byteLength +

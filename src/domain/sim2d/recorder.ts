@@ -5,6 +5,8 @@
 import {
   SIM2D_BATTLE_ENV_PHYSICS,
   SIM2D_EFFECT_STRIDE,
+  SIM2D_MAX_RAW_BUFFER_BYTES,
+  SIM2D_MAX_REPLAY_BYTES,
   SIM2D_MAX_SNAPSHOT_FRAMES,
   SIM2D_PHYSICS,
   SIM2D_PROJ_STRIDE,
@@ -20,6 +22,45 @@ import {
   type Sim2dSpecialTelemetry,
   type Sim2dUnitMeta,
 } from './types';
+
+function rawFrameBytes(fr: RawFrame): number {
+  return (
+    8 +
+    fr.unitData.byteLength +
+    (fr.unitSpecialData?.byteLength ?? 0) +
+    (fr.sideSpecialData?.byteLength ?? 0) +
+    fr.rowAlive.byteLength +
+    fr.rowHp.byteLength +
+    fr.projData.byteLength +
+    fr.effectData.byteLength
+  );
+}
+
+function estimateFinalReplayBytes(kept: readonly RawFrame[], unitCount: number, totalRows: number, recordSpecial: boolean): number {
+  const fCount = kept.length;
+  const fixedPerFrame = 8 + 20 * unitCount + (recordSpecial ? 4 * unitCount + 64 : 0) + 10 * totalRows;
+  let projEffFloats = 0;
+  for (let i = 0; i < fCount; i++) {
+    const fr = kept[i]!;
+    projEffFloats += fr.projData.length + fr.effectData.length;
+  }
+  return fCount * fixedPerFrame + 8 * (fCount + 1) + 4 * projEffFloats;
+}
+
+function sampleEndpoints(source: readonly RawFrame[], maxFrames: number): RawFrame[] {
+  const n = source.length;
+  if (n <= maxFrames) return source.slice();
+  if (maxFrames <= 2) return n >= 2 ? [source[0]!, source[n - 1]!] : source.slice();
+  const out: RawFrame[] = [source[0]!];
+  const innerSlots = maxFrames - 2;
+  const step = (n - 2) / innerSlots;
+  for (let i = 0; i < innerSlots; i++) {
+    const idx = 1 + Math.min(n - 3, Math.floor(i * step));
+    out.push(source[idx]!);
+  }
+  out.push(source[n - 1]!);
+  return out;
+}
 
 interface ActiveEffect {
   kind: number;
@@ -49,6 +90,8 @@ export class Sim2dRecorder {
   private readonly aRowCount: number;
   private readonly bRowCount: number;
   private readonly sampleInterval: number;
+  private sampleStride = 1;
+  private rawBytes = 0;
   private nextSampleAt = 0;
   private readonly frames: RawFrame[] = [];
   private readonly events: Sim2dEvent[] = [];
@@ -113,7 +156,8 @@ export class Sim2dRecorder {
     if (!this.enabled) return;
     if (!force && time + 1e-9 < this.nextSampleAt) return;
     if (!force) {
-      while (this.nextSampleAt <= time + 1e-9) this.nextSampleAt += this.sampleInterval;
+      const step = this.sampleInterval * this.sampleStride;
+      while (this.nextSampleAt <= time + 1e-9) this.nextSampleAt += step;
     }
 
     // 清理过期瞬态特效
@@ -231,34 +275,62 @@ export class Sim2dRecorder {
       effectData,
     };
     // 末帧若与前一采样时刻重合则原地覆写以保证单调与末帧严格对齐
+    const frameBytes = rawFrameBytes(frame);
     if (force && this.frames.length > 0 && Math.abs(this.frames[this.frames.length - 1]!.t - time) <= 1e-9) {
+      this.rawBytes -= rawFrameBytes(this.frames[this.frames.length - 1]!);
       this.frames[this.frames.length - 1] = frame;
+      this.rawBytes += frameBytes;
     } else {
       this.frames.push(frame);
+      this.rawBytes += frameBytes;
+    }
+    if (!force && this.rawBytes > SIM2D_MAX_RAW_BUFFER_BYTES && this.frames.length >= 4) {
+      this.compactRawFrames(time);
     }
   }
 
-  /** 自适应抽稀至 <= SIM2D_MAX_SNAPSHOT_FRAMES，始终保留首帧与末帧 */
-  private decimateFrames(): RawFrame[] {
+  /** issue 2044 Layer 1：录制期 RawFrame[] 超 6 MiB 时确定性 2x 压实（始终保留首帧与最新帧） */
+  private compactRawFrames(time: number): void {
     const n = this.frames.length;
-    if (n <= SIM2D_MAX_SNAPSHOT_FRAMES) return this.frames;
-    const out: RawFrame[] = [this.frames[0]!];
-    const innerSlots = SIM2D_MAX_SNAPSHOT_FRAMES - 2;
-    const step = (n - 2) / innerSlots;
-    for (let i = 0; i < innerSlots; i++) {
-      const idx = 1 + Math.min(n - 3, Math.floor(i * step));
-      out.push(this.frames[idx]!);
+    const compacted: RawFrame[] = [this.frames[0]!];
+    let bytes = rawFrameBytes(this.frames[0]!);
+    for (let i = 2; i < n - 1; i += 2) {
+      const fr = this.frames[i]!;
+      compacted.push(fr);
+      bytes += rawFrameBytes(fr);
     }
-    out.push(this.frames[n - 1]!);
-    return out;
+    const last = this.frames[n - 1]!;
+    compacted.push(last);
+    bytes += rawFrameBytes(last);
+    this.frames.length = 0;
+    for (let i = 0; i < compacted.length; i++) this.frames.push(compacted[i]!);
+    this.rawBytes = bytes;
+    this.sampleStride *= 2;
+    this.nextSampleAt = time + this.sampleInterval * this.sampleStride;
+  }
+
+  /** issue 2044 Layer 2：先限帧数 <= 1200，再按精确 10-buffer 字节上限 <= 5 MiB 端点保留均匀抽稀 */
+  private decimateFrames(unitCount: number, totalRows: number): RawFrame[] {
+    let kept = this.frames.length <= SIM2D_MAX_SNAPSHOT_FRAMES ? this.frames : sampleEndpoints(this.frames, SIM2D_MAX_SNAPSHOT_FRAMES);
+    let est = estimateFinalReplayBytes(kept, unitCount, totalRows, this.recordSpecial);
+    if (est <= SIM2D_MAX_REPLAY_BYTES || kept.length <= 2) return kept;
+    for (let iter = 0; iter < 12 && est > SIM2D_MAX_REPLAY_BYTES && kept.length > 2; iter++) {
+      const ratio = SIM2D_MAX_REPLAY_BYTES / est;
+      const backoff = iter === 0 ? 1 : 0.95;
+      const rawTarget = Math.floor(kept.length * ratio * backoff);
+      const target = Math.max(2, Math.min(kept.length - 1, rawTarget));
+      kept = sampleEndpoints(this.frames, target);
+      est = estimateFinalReplayBytes(kept, unitCount, totalRows, this.recordSpecial);
+    }
+    return kept;
   }
 
   finalize(metas: readonly Sim2dUnitMeta[]): Sim2dReplay | undefined {
     if (!this.enabled) return undefined;
-    const kept = this.decimateFrames();
-    const frameCount = kept.length;
     const unitCount = metas.length;
     const totalRows = this.aRowCount + this.bRowCount;
+    const kept = this.decimateFrames(unitCount, totalRows);
+    const frameCount = kept.length;
 
     const times = new Float64Array(frameCount);
     const unitFrames = new Float32Array(frameCount * unitCount * SIM2D_UNIT_FRAME_STRIDE);

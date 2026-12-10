@@ -2,22 +2,21 @@
  * issue 2015：主线程防竞态 Web Worker 控制器（runId 单调递增、覆盖取消、看门狗 terminate 重建、无 Worker 动态 import('./engine') 回退）。
  * 绝不静态导入 ./engine 或 ./worker，保证主线程分包零冗余。
  */
-import type {
-  Sim2dBatchInput,
-  Sim2dBatchOutcome,
-  Sim2dClient,
-  Sim2dClientHandle,
-  Sim2dClientOptions,
-  Sim2dClientResult,
-  Sim2dInput,
-  Sim2dOutcome,
-  Sim2dWorkerLike,
-  Sim2dWorkerRequest,
-  Sim2dWorkerResponse,
+import {
+  SIM2D_DEFAULT_BATCH_TIMEOUT_MS,
+  SIM2D_DEFAULT_RUN_TIMEOUT_MS,
+  type Sim2dBatchInput,
+  type Sim2dBatchOutcome,
+  type Sim2dClient,
+  type Sim2dClientHandle,
+  type Sim2dClientOptions,
+  type Sim2dClientResult,
+  type Sim2dInput,
+  type Sim2dOutcome,
+  type Sim2dWorkerLike,
+  type Sim2dWorkerRequest,
+  type Sim2dWorkerResponse,
 } from './types';
-
-const DEFAULT_RUN_TIMEOUT_MS = 5000;
-const DEFAULT_BATCH_TIMEOUT_MS = 15000;
 
 interface ActiveJob<T> {
   readonly runId: number;
@@ -34,8 +33,8 @@ function defaultWorkerFactory(): Sim2dWorkerLike | null {
 }
 
 export function createSim2dClient(options: Sim2dClientOptions = {}): Sim2dClient {
-  const runTimeoutMs = options.runTimeoutMs ?? DEFAULT_RUN_TIMEOUT_MS;
-  const batchTimeoutMs = options.batchTimeoutMs ?? DEFAULT_BATCH_TIMEOUT_MS;
+  const runTimeoutMs = options.runTimeoutMs ?? SIM2D_DEFAULT_RUN_TIMEOUT_MS;
+  const batchTimeoutMs = options.batchTimeoutMs ?? SIM2D_DEFAULT_BATCH_TIMEOUT_MS;
   const allowSyncFallback = options.allowSyncFallback ?? true;
 
   let worker: Sim2dWorkerLike | null = null;
@@ -91,7 +90,8 @@ export function createSim2dClient(options: Sim2dClientOptions = {}): Sim2dClient
       return;
     }
     if (msg.type === 'error') {
-      settleActive({ status: 'error', runId: msg.runId, message: msg.message });
+      destroyWorker();
+      settleActive({ status: 'error', runId: msg.runId, errorKind: 'runtime', message: msg.message });
     }
   };
 
@@ -99,7 +99,7 @@ export function createSim2dClient(options: Sim2dClientOptions = {}): Sim2dClient
     const msg = ev.message || '2D 仿真 Worker 发生异常';
     const curRunId = active?.runId ?? seq;
     destroyWorker();
-    settleActive({ status: 'error', runId: curRunId, message: msg });
+    settleActive({ status: 'error', runId: curRunId, errorKind: 'runtime', message: msg });
   };
 
   const ensureWorker = (): Sim2dWorkerLike | null => {
@@ -152,7 +152,7 @@ export function createSim2dClient(options: Sim2dClientOptions = {}): Sim2dClient
       if (!allowSyncFallback) {
         return {
           runId,
-          promise: Promise.resolve({ status: 'error', runId, message: '当前环境不支持 Web Worker' }),
+          promise: Promise.resolve({ status: 'error', runId, errorKind: 'runtime', message: '当前环境不支持 Web Worker' }),
           cancel: () => undefined,
         };
       }
@@ -178,7 +178,7 @@ export function createSim2dClient(options: Sim2dClientOptions = {}): Sim2dClient
         })
         .catch((err) => {
           if (active === job && !job.settled) {
-            settleActive({ status: 'error', runId, message: err instanceof Error ? err.message : String(err) });
+            settleActive({ status: 'error', runId, errorKind: 'runtime', message: err instanceof Error ? err.message : String(err) });
           }
         });
       return { runId, promise, cancel: () => cancelJob(runId) };
@@ -196,7 +196,7 @@ export function createSim2dClient(options: Sim2dClientOptions = {}): Sim2dClient
       timer: setTimeout(() => {
         if (active === job && !job.settled) {
           destroyWorker();
-          settleActive({ status: 'error', runId, message: `2D 仿真超时（${timeoutMs}ms），已重置 Worker` });
+          settleActive({ status: 'error', runId, errorKind: 'timeout', message: `2D 仿真超时（${timeoutMs}ms），已重置 Worker` });
         }
       }, timeoutMs),
       settled: false,
@@ -206,7 +206,7 @@ export function createSim2dClient(options: Sim2dClientOptions = {}): Sim2dClient
       w.postMessage(reqBuilder(runId));
     } catch (err) {
       destroyWorker();
-      settleActive({ status: 'error', runId, message: err instanceof Error ? err.message : String(err) });
+      settleActive({ status: 'error', runId, errorKind: 'runtime', message: err instanceof Error ? err.message : String(err) });
     }
     return { runId, promise, cancel: () => cancelJob(runId) };
   };

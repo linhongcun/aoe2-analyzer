@@ -7,22 +7,13 @@ import { damageByClass, fighterProjectiles, type Fighter } from '../duelFighter'
 import type { Sim2dElevationContext } from './battleEnv';
 import { nextRand } from './rng';
 import type { SpatialGrid } from './spatialGrid';
-import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './steering';
+import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './targeting';
 import type { RowCombatStats } from './summary';
 import {
-  SIM2D_EFFECT_KIND,
-  SIM2D_PHYSICS,
-  SIM2D_PROJ_KIND,
-  SIM2D_UNIT_STATE,
-  type Sim2dEffectEmit,
-  type Sim2dHitInfo,
-  type Sim2dHook,
-  type Sim2dHookContext,
-  type Sim2dPreAttackPatch,
-  type Sim2dProjectileKindCode,
-  type Sim2dRuntimeProjectile,
-  type Sim2dRuntimeUnit,
-  type Sim2dSide,
+  SIM2D_EFFECT_KIND, SIM2D_PHYSICS, SIM2D_PROJ_KIND, SIM2D_UNIT_STATE,
+  type Sim2dEffectEmit, type Sim2dHitInfo, type Sim2dHook, type Sim2dHookContext,
+  type Sim2dPreAttackPatch, type Sim2dProjectileKindCode, type Sim2dRuntimeProjectile,
+  type Sim2dRuntimeUnit, type Sim2dSide,
 } from './types';
 
 const EPS = 1e-9;
@@ -41,6 +32,9 @@ export interface PendingDamage {
   mitigatedDamage?: number;
 }
 
+export type BaseDamageCache = Map<Fighter, Map<Fighter, number>>;
+export type OverrideFighterCache = Map<Fighter, Map<Readonly<Record<string, number>>, Fighter>>;
+
 export interface CombatContext {
   units: Sim2dRuntimeUnit[];
   projectiles: Sim2dRuntimeProjectile[];
@@ -52,6 +46,8 @@ export interface CombatContext {
   hooks: readonly Sim2dHook[];
   hookCtx: Sim2dHookContext;
   elevation?: Sim2dElevationContext;
+  baseDamageCache?: BaseDamageCache;
+  overrideFighterCache?: OverrideFighterCache;
   friendlyFireOnAllies: boolean;
   maxOutlineR: number;
   maxCombatR: number;
@@ -69,13 +65,7 @@ export function rowStatsOf(ctx: CombatContext, side: Sim2dSide, rowIndex: number
   return side === 'a' ? ctx.statsA[rowIndex] : ctx.statsB[rowIndex];
 }
 
-function resolveHitDamageRaw(
-  attackerFighter: Fighter,
-  defender: Sim2dRuntimeUnit,
-  attackerUnit: Sim2dRuntimeUnit | undefined,
-  patch: Sim2dPreAttackPatch | undefined,
-  minBase: number,
-): number {
+function resolveHitDamageRaw(attackerFighter: Fighter, defender: Sim2dRuntimeUnit, attackerUnit: Sim2dRuntimeUnit | undefined, patch: Sim2dPreAttackPatch | undefined, minBase: number): number {
   const aSp = attackerUnit?.special;
   const dSp = defender.special;
   const hasBonus = Boolean((aSp && aSp.bonusAttack !== 0) || (dSp && (dSp.armorStripMelee !== 0 || dSp.armorStripPierce !== 0)) || patch);
@@ -117,11 +107,24 @@ export function computeSingleHitDamage(
   return Math.max(1, resolveHitDamageRaw(attackerFighter, defender, attackerUnit, patch, 0) * elevationMult);
 }
 
+export function computeCachedHitDamage(af: Fighter, def: Sim2dRuntimeUnit, au?: Sim2dRuntimeUnit, patch?: Sim2dPreAttackPatch, eleMult = 1, cache?: BaseDamageCache): number {
+  const aSp = au?.special;
+  const dSp = def.special;
+  if (eleMult === 1 && cache && !(aSp && aSp.bonusAttack !== 0) && !(dSp && (dSp.armorStripMelee !== 0 || dSp.armorStripPierce !== 0)) && !patch) {
+    let inner = cache.get(af);
+    if (!inner) cache.set(af, (inner = new Map()));
+    let dmg = inner.get(def.fighter);
+    if (dmg === undefined) inner.set(def.fighter, (dmg = totalDamage(damageByClass(af, def.fighter))));
+    return dmg;
+  }
+  return computeSingleHitDamage(af, def, au, patch, eleMult);
+}
+
 /** issue 2024：远程单位单轮齐射对指定目标的期望精准伤害（护甲净伤 × 同型多弹丸数 × 有效精度）。 */
-export function estimateRangedExpectedDamage(u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit, elevationMult = 1): number {
+export function estimateRangedExpectedDamage(u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit, elevationMult = 1, baseDamageCache?: BaseDamageCache): number {
   const effAcc = u.fighter.accuracyMode === 'assume-hit' ? 1 : u.fighter.acc;
   if (!(effAcc > 0)) return 0;
-  return computeSingleHitDamage(u.fighter, target, u, undefined, elevationMult) * fighterProjectiles(u.fighter) * effAcc;
+  return computeCachedHitDamage(u.fighter, target, u, undefined, elevationMult, baseDamageCache) * fighterProjectiles(u.fighter) * effAcc;
 }
 
 export function inferProjectileKind(f: Fighter): Sim2dProjectileKindCode {
@@ -207,7 +210,7 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
   // P1-5：近战路径（含 2626/2627/2628 趸船系 projectiles = 3）统一按 damagePerHit（single * fighterProjectiles）结算
   const projs = fighterProjectiles(u.fighter);
   const eleMult = ctx.elevation ? ctx.elevation.mult(u.side, target.side) : 1;
-  const mainDmg = computeSingleHitDamage(u.fighter, target, u, patch, eleMult);
+  const mainDmg = computeCachedHitDamage(u.fighter, target, u, patch, eleMult, ctx.baseDamageCache);
   const primaryDmg = mainDmg * projs;
   const rs = rowStatsOf(ctx, u.side, u.rowIndex);
   if (rs) { rs.shotsFired += projs; rs.shotsHit += projs; }
@@ -256,7 +259,7 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
       if (!k.alive || k.side === u.side || k.id === target.id) continue;
       if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > trample.radius + 1e-6) continue;
       const secEle = ctx.elevation ? ctx.elevation.mult(u.side, k.side) : 1;
-      const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeSingleHitDamage(u.fighter, k, u, undefined, secEle) * trample.damage;
+      const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeCachedHitDamage(u.fighter, k, u, undefined, secEle, ctx.baseDamageCache) * trample.damage;
       if (secDmg > 0) {
         ctx.pending.push({
           attackerId: u.id,

@@ -8,7 +8,11 @@ import type { KiteOptions } from '../contactKite';
 import type { Sim2dElevation, Sim2dElevationModifiersBySide, Sim2dFormation, Sim2dTerrain } from './battleEnv';
 
 export const SIM2D_ENGINE_VERSION = 'sim2d-v1' as const;
-export const SIM2D_MAX_PER_SIDE = 60;
+export const SIM2D_MAX_PER_SIDE = 120;
+export const SIM2D_MAX_RAW_BUFFER_BYTES = 6 * 1024 * 1024;
+export const SIM2D_MAX_REPLAY_BYTES = 5 * 1024 * 1024;
+export const SIM2D_DEFAULT_RUN_TIMEOUT_MS = 10_000;
+export const SIM2D_DEFAULT_BATCH_TIMEOUT_MS = 30_000;
 export const SIM2D_DEFAULT_SEED = 188329;
 export const SIM2D_TICK_DT = 0.05;
 export const SIM2D_MAX_TIME = 300;
@@ -176,28 +180,17 @@ export interface Sim2dRowInput {
 
 /** 100% 纯数据可序列化选项（严禁包含函数；进程内钩子走 Sim2dRuntimeOptions） */
 export interface Sim2dOptions {
-  /** 随机种子，缺省 SIM2D_DEFAULT_SEED (188329) */
-  readonly seed?: number;
-  /** 仿真时长上限（秒），缺省 SIM2D_MAX_TIME (300)，上限 600 */
-  readonly maxTime?: number;
-  /** 是否录制逐帧 2D 回放快照，缺省 true（batch 默认 false） */
-  readonly recordReplay?: boolean;
-  /** 快照采样帧率（Hz），缺省 SIM2D_SNAPSHOT_FPS (10) */
-  readonly snapshotFps?: number;
-  /** 远程拉扯选项，与现有 KiteOptions 完全同构 */
-  readonly kite?: KiteOptions;
-  /** 远程范围溅射（标准 bal∈{0,1,2}）是否对友军生效，默认 true（显式传 false 关闭）；近战践踏始终免友伤 */
-  readonly friendlyFireOnAllies?: boolean;
-  /** 纯数据机制开关 ID 预留（issue 2015 忽略；issue 2017 由 worker.ts 在进程内映射为 Sim2dHook[]） */
-  readonly enabledHookIds?: readonly string[];
-  /** issue 2047：高地坡度（默认 'flat'） */
-  readonly elevation?: Sim2dElevation;
-  /** issue 2047：双方文明高地修饰（外部由 datEffects 动态解析，缺省全 0） */
-  readonly elevationModifiers?: Sim2dElevationModifiersBySide;
-  /** issue 2047：初始阵型间距模式（默认 'standard'；'staggered' 为 2.0x 错排） */
-  readonly formation?: Sim2dFormation;
-  /** issue 2047：战场地形通道约束（默认 'open'；'chokepoint' 为对称窄口） */
-  readonly terrain?: Sim2dTerrain;
+  readonly seed?: number; // 随机种子，缺省 SIM2D_DEFAULT_SEED (188329)
+  readonly maxTime?: number; // 仿真时长上限（秒），缺省 SIM2D_MAX_TIME (300)，上限 600
+  readonly recordReplay?: boolean; // 是否录制逐帧 2D 回放快照，缺省 true（batch 默认 false）
+  readonly snapshotFps?: number; // 快照采样帧率（Hz），缺省 SIM2D_SNAPSHOT_FPS (10)
+  readonly kite?: KiteOptions; // 远程拉扯选项，与现有 KiteOptions 完全同构
+  readonly friendlyFireOnAllies?: boolean; // 远程范围溅射（标准 bal∈{0,1,2}）是否对友军生效，默认 true
+  readonly enabledHookIds?: readonly string[]; // 纯数据机制开关 ID 预留（issue 2017 由 worker.ts 映射）
+  readonly elevation?: Sim2dElevation; // issue 2047：高地坡度（默认 'flat'）
+  readonly elevationModifiers?: Sim2dElevationModifiersBySide; // issue 2047：双方文明高地修饰（缺省全 0）
+  readonly formation?: Sim2dFormation; // issue 2047：初始阵型间距模式（默认 'standard' / 'staggered'）
+  readonly terrain?: Sim2dTerrain; // issue 2047：战场地形通道约束（默认 'open' / 'chokepoint'）
 }
 
 export interface Sim2dInput {
@@ -469,7 +462,7 @@ export type Sim2dWorkerResponse =
 export type Sim2dClientResult<T> =
   | { readonly status: 'ok'; readonly runId: number; readonly data: T }
   | { readonly status: 'cancelled'; readonly runId: number }
-  | { readonly status: 'error'; readonly runId: number; readonly message: string };
+  | { readonly status: 'error'; readonly runId: number; readonly message: string; readonly errorKind?: 'timeout' | 'runtime' };
 
 export interface Sim2dWorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void;
