@@ -4,9 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { BALLISTICS_TECH_ID, isBallisticsActiveForUnit } from '../../src/domain/ballistics';
-import { fighterFrom, type Fighter } from '../../src/domain/duelFighter';
-import { resolveMeleeTrample } from '../../src/domain/meleeTrample';
-import { resolvePassThrough, resolveRangedSplash } from '../../src/domain/rangedAoe';
+import { type Fighter } from '../../src/domain/duelFighter';
 import {
   checkSim2dEligibility,
   runSim2d,
@@ -17,74 +15,9 @@ import {
   SIM2D_PROJ_KIND,
   type Sim2dHook,
   type Sim2dInput,
-  type Sim2dRowInput,
 } from '../../src/domain/sim2d';
-import { allNumeric, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
 import { projectSubformUnit } from '../../src/domain/unitForm';
-import { ctx } from './helpers';
-
-interface BuildFighterOpts {
-  techMode?: 'none' | 'current' | 'full' | number[];
-  ballistics?: boolean;
-  projectileGuidance?: boolean;
-  excludeTechIds?: readonly number[];
-}
-
-function makeCivFighter(uid: number, civ: string, age: number, opts: BuildFighterOpts = {}): Fighter {
-  const u = CORE.unitById[uid]!;
-  const av = simTechs(ctx, u, civ);
-  const mode = opts.techMode ?? 'current';
-  const sel =
-    mode === 'none'
-      ? new Set<number>()
-      : mode === 'full'
-        ? allNumeric(av)
-        : mode === 'current'
-          ? presetUpTo(av, age, civ)
-          : new Set(mode);
-  if (opts.excludeTechIds) for (const id of opts.excludeTechIds) sel.delete(id);
-  const stats = simulate(ctx, u, civ, age, sel, new Set());
-  const selTechs = av.filter((x) => sel.has(x.t.id)).map((x) => x.t);
-  const ballistics = opts.ballistics ?? isBallisticsActiveForUnit(uid, sel);
-  const f = fighterFrom(u, stats, { ballistics, projectileGuidance: opts.projectileGuidance ?? false });
-  const trample = resolveMeleeTrample(u, civ, age, selTechs);
-  if (trample) f.trample = { radius: trample.radius, damage: trample.damage };
-  const splash = resolveRangedSplash(u, civ, age, selTechs, stats.rof);
-  if (splash) f.rangedSplash = { radius: splash.radius, damage: splash.damage };
-  const pt = resolvePassThrough(u, civ, selTechs, stats.rof);
-  if (pt) f.passThrough = { ratio: pt.ratio };
-  return f;
-}
-
-function row(uid: number, count: number, fighter: Fighter): Sim2dRowInput {
-  return { uid, count, fighter, pic: CORE.unitById[uid]?.pic };
-}
-
-function makeSynth(overrides: Partial<Fighter> = {}): Fighter {
-  return {
-    name: 'Synth',
-    hp: 100,
-    attack: { 近战: 10 },
-    armor: { 近战: 0, 穿刺: 0 },
-    rof: 2,
-    acc: 1,
-    ranged: false,
-    rng: 0,
-    cost: { Food: 50 },
-    contact: {
-      radiusX: 0.2,
-      radiusY: 0.2,
-      outlineRadiusX: 0.2,
-      outlineRadiusY: 0.2,
-      speed: 1.0,
-      minRange: 0,
-      firstHitDelay: 0,
-      attackDelaySeconds: 0,
-      repeatableAttack: true,
-    },
-    ...overrides,
-  };
-}
+import { makeCivFighter, makeSynth, row, runBatchTelemetry, runNoRep, runPassThroughSpy } from './sim2dFixtures';
 
 describe('sim2d AC-1: .dat passthrough, subform projection & P1-5 melee multi-projectiles', () => {
   it('projects outlineRadiusX/Y & projectileSpeed on subforms and guards ballistics & firstHitDelay', () => {
@@ -276,7 +209,10 @@ describe('sim2d AC-3: 1v1 exact hard gates (6a/6b/6c/6d/6e), 3-tier projectiles,
     expect(r2cTr.status === 'ok' && r2cTr.summary.winner === 'a').toBe(true);
     expect(r2cNoTr.status === 'ok').toBe(true);
     if (r2cNoTr.status === 'ok') {
-      expect(r2cNoTr.summary.a.rows[0]!.strayHits).toBeGreaterThan(100);
+      // issue 2024：修掉近距脱靶自击与同 tick 齐射过杀后，30v15 真实脱靶邻体流弹仍显著（> 55），有效命中 > 65%，骑士残血远低于 8/15
+      const rowA = r2cNoTr.summary.a.rows[0]!;
+      expect(rowA.strayHits).toBeGreaterThan(55);
+      expect(rowA.shotsHit / Math.max(1, rowA.shotsFired)).toBeGreaterThan(0.65);
       expect(r2cNoTr.summary.b.total.hp / knt.hp).toBeLessThan(8);
     }
 
@@ -495,5 +431,68 @@ describe('sim2d AC-4: fallback eligibility matrix, batch summary & performance b
       expect(batch.batch.samples).toHaveLength(5);
       expect(batch.batch.aWinRate + batch.batch.bWinRate).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('issue 2024: ranged volley focus-fire, close-range anti-self-hit & pass-through stray damage', () => {
+  it('AC-1: fixes synchronized volley overkill, keeps mirror symmetry & saturation firing', () => {
+    const [vikArb, briArb, ethArb] = ['Vikings', 'Britons', 'Ethiopians'].map((c) => makeCivFighter(492, c, 4, { techMode: 'full' }));
+    const [briLbC, ethArbC] = [makeCivFighter(530, 'Britons', 4, { techMode: 'current' }), makeCivFighter(492, 'Ethiopians', 4, { techMode: 'current' })];
+    for (const n of [42, 41, 39]) {
+      const r = runNoRep([row(492, n, vikArb!)], [row(492, n, briArb!)]);
+      expect(r.status === 'ok' && r.summary.winner === 'b').toBe(true);
+    }
+    expect(runBatchTelemetry([row(492, 42, vikArb!)], [row(492, 42, briArb!)], 10).bWinRate).toBeGreaterThanOrEqual(0.8);
+    expect(runBatchTelemetry([row(492, 42, ethArb!)], [row(492, 42, briArb!)], 10).bWinRate).toBeGreaterThanOrEqual(0.5);
+    const lb = runBatchTelemetry([row(530, 45, briLbC)], [row(492, 49, ethArbC)], 10);
+    expect(lb.aWinRate >= 0.8 && lb.aEffHitRate >= 0.72).toBe(true);
+    const mir = runNoRep([row(492, 30, briArb!)], [row(492, 30, briArb!)]);
+    expect(mir.status === 'ok' && mir.summary.status === 'draw' && mir.summary.winner === 'draw').toBe(true);
+    if (mir.status === 'ok') {
+      const [ra, rb] = [mir.summary.a.rows[0]!, mir.summary.b.rows[0]!];
+      expect(Math.abs(mir.summary.a.total.hp - mir.summary.b.total.hp)).toBeLessThan(1e-9);
+      expect([ra.shotsFired, ra.shotsHit, ra.strayHits]).toEqual([rb.shotsFired, rb.shotsHit, rb.strayHits]);
+    }
+    const [sw1, sw2] = [runNoRep([row(492, 42, vikArb!)], [row(492, 42, briArb!)]), runNoRep([row(492, 42, briArb!)], [row(492, 42, vikArb!)])];
+    expect(sw1.status === 'ok' && sw2.status === 'ok').toBe(true);
+    if (sw1.status === 'ok' && sw2.status === 'ok') {
+      expect(Math.max(Math.abs(sw1.summary.duration - sw2.summary.duration), Math.abs(sw1.summary.b.total.hp - sw2.summary.a.total.hp))).toBeLessThan(1e-9);
+      expect(sw1.summary.b.rows[0]!.shotsFired).toBe(sw2.summary.a.rows[0]!.shotsFired);
+    }
+    const sat = runNoRep([row(492, 42, briArb!)], [row(569, 1, makeCivFighter(569, 'Franks', 4))]);
+    expect(sat.status === 'ok' && sat.summary.winner === 'a' && sat.summary.a.rows[0]!.shotsFired >= 42).toBe(true);
+  }, 60_000);
+
+  it('AC-2 & AC-3: guards close-range anti-self-hit, dense stray hits & pass-through stray ratio', () => {
+    const arambai = makeCivFighter(1126, 'Burmese', 3, { techMode: 'current' });
+    const conq = makeCivFighter(771, 'Spanish', 3, { techMode: 'current' });
+    const knight = makeCivFighter(38, 'Franks', 3, { techMode: 'current' });
+    const bAram = runBatchTelemetry([row(1126, 1, arambai)], [row(38, 1, knight)], 20);
+    expect([bAram.aStray, bAram.bWins, bAram.aEffHitRate >= 0.12 && bAram.aEffHitRate <= 0.28]).toEqual([0, 20, true]);
+    const bConq = runBatchTelemetry([row(771, 1, conq)], [row(38, 1, knight)], 20);
+    expect([bConq.aStray, bConq.bWins >= 18, bConq.aEffHitRate >= 0.55 && bConq.aEffHitRate <= 0.75]).toEqual([0, true, true]);
+    const grp = runNoRep([row(1126, 30, arambai)], [row(24, 30, makeCivFighter(24, 'Vietnamese', 3, { techMode: 'current' }))]);
+    expect(grp.status === 'ok' && grp.summary.a.rows[0]!.strayHits / grp.summary.a.rows[0]!.shotsFired >= 0.2 && grp.summary.a.rows[0]!.shotsHit / grp.summary.a.rows[0]!.shotsFired >= 0.38).toBe(true);
+    // AC-3 synthetic: 1v1 miss -> 0 hit; dense miss -> base*0.15 (floor 1) & strayHits===shotsHit; accurate -> 20 / 3 & strayHits===0
+    const solo = runPassThroughSpy(0, 0, 1, 6);
+    expect([solo.rowA.shotsFired >= 4, solo.rowA.shotsHit, solo.rowA.strayHits, solo.bHp]).toEqual([true, 0, 0, 500]);
+    const mNorm = runPassThroughSpy(0, 0, 12, 8);
+    expect(mNorm.hits.length >= 2 && mNorm.hits.every((h) => h.isStray && Math.abs(h.damage - 3) < 1e-9)).toBe(true);
+    expect(mNorm.rowA.strayHits === mNorm.rowA.shotsHit && mNorm.rowA.shotsHit <= mNorm.rowA.shotsFired).toBe(true);
+    const mFloor = runPassThroughSpy(0, 18, 12, 8);
+    expect(mFloor.hits.length >= 1 && mFloor.hits.every((h) => h.isStray && h.damage === 1)).toBe(true);
+    const accPt = runPassThroughSpy(1, 0, 12, 8);
+    expect(accPt.rowA.strayHits === 0 && accPt.hits.some((h) => !h.isStray && !h.isPassThrough && h.damage === 20) && accPt.hits.some((h) => !h.isStray && h.isPassThrough && Math.abs(h.damage - 3) < 1e-9)).toBe(true);
+    // AC-3 real DE 188329 pass-through: Italian 902 Pirotechnia, Mapuche 1379 Malon (Skirm/Bolas) vs 100% Heavy Scorpion
+    const [itHc, briArb] = [makeCivFighter(5, 'Italians', 4, { techMode: 'full' }), makeCivFighter(492, 'Britons', 4, { techMode: 'full' })];
+    const [rIt, rMapS, rMapB, rScorp] = [
+      runNoRep([row(5, 39, itHc)], [row(6, 50, makeCivFighter(6, 'Spanish', 4, { techMode: 'full' }))]),
+      runNoRep([row(6, 30, makeCivFighter(6, 'Mapuche', 4, { techMode: 'full' }))], [row(492, 30, briArb)]),
+      runNoRep([row(2569, 20, makeCivFighter(2569, 'Mapuche', 4, { techMode: 'full' }))], [row(492, 20, briArb)]),
+      runNoRep([row(542, 8, makeCivFighter(542, 'Bulgarians', 4, { techMode: 'full' }))], [row(492, 30, briArb)]),
+    ];
+    expect([rIt, rMapS, rMapB].every((r) => r.status === 'ok' && r.summary.a.rows[0]!.strayHits > 0)).toBe(true);
+    expect(rScorp.status === 'ok' && rScorp.summary.a.rows[0]!.strayHits === 0).toBe(true);
+    expect(runBatchTelemetry([row(5, 1, itHc)], [row(569, 1, makeCivFighter(569, 'Franks', 4))], 20).aStray).toBe(0);
   });
 });

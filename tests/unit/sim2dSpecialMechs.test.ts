@@ -249,7 +249,7 @@ describe('issue 2017 sim2d 7 类高频特色战斗机制实算（DE 188329）', 
     const r = okPlain.replay!;
     const lastBase = (r.frameCount - 1) * r.unitCount;
     const paladinIdx = r.units.findIndex((u) => u.side === 'a');
-    expect((r.unitSpecialFrames![(lastBase + paladinIdx) * SIM2D_UNIT_SPECIAL_STRIDE + 3]! & 0x0f)).toBe(0);
+    expect(r.unitSpecialFrames![(lastBase + paladinIdx) * SIM2D_UNIT_SPECIAL_STRIDE + 3]! & 0x0f).toBe(0);
   });
 
   it('⑥ 独立副弹丸与散射：诸葛弩/精锐胡斯派(穿刺5)/风琴炮全伤散射；玛雅 485 与亚美尼亚箭船严格仅 +1（禁 a:102 双计）', () => {
@@ -277,13 +277,37 @@ describe('issue 2017 sim2d 7 类高频特色战斗机制实算（DE 188329）', 
     expect(ehussite.a[0]!.special?.secondaryProjectile).toMatchObject({ mode: 'secondary-entity', count: 5, speed: 7.5 });
     expect(ehussite.a[0]!.special?.secondaryProjectile?.attacks?.['穿刺']).toBe(5);
 
-    // 风琴炮散射（mode: scatter-self, count: 4）
+    // 风琴炮散射（mode: scatter-self, count: 4/5）：issue 2024 强制豁免 fullStrayDamage 防止 1v1 与群战被误杀归零
     const organ = runMatch(
       [{ spec: { uid: 1001, civ: 'Portuguese', age: 4, techs: 'f' }, count: 4 }],
       [{ spec: { uid: 567, civ: 'Japanese', age: 4, techs: 'f' }, count: 12 }],
     );
     expect(organ.bundle.a[0]!.special?.secondaryProjectile).toMatchObject({ mode: 'scatter-self', count: 4 });
     expect(expectOk(organ.res).summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
+
+    for (const [uid, na, nb] of [
+      [1001, 1, 1],
+      [1003, 1, 1],
+      [1003, 4, 12],
+    ] as const) {
+      const og = runMatch(
+        [{ spec: { uid, civ: 'Portuguese', age: 4, techs: 'f' }, count: na }],
+        [{ spec: { uid: 567, civ: 'Japanese', age: 4, techs: 'f' }, count: nb }],
+        { recordReplay: false },
+      );
+      expect(expectOk(og.res).summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
+    }
+
+    // issue 2024：secondary-entity 独立副弹丸（钦察/胡斯派/玛雅掷矛/亚美尼亚箭船）在脱靶防自击后仍保持正副伤输出
+    for (const [aSpec, na, bSpec, nb] of [
+      [{ uid: 1231, civ: 'Cumans', age: 4, techs: 'f' as const }, 10, { uid: 569, civ: 'Franks', age: 4, techs: 'f' as const }, 4],
+      [{ uid: 1706, civ: 'Bohemians', age: 4, techs: 'f' as const }, 3, { uid: 492, civ: 'Britons', age: 4, techs: 'f' as const }, 10],
+      [{ uid: 6, civ: 'Mayans', age: 4, techs: 'f' as const }, 10, { uid: 492, civ: 'Britons', age: 4, techs: 'f' as const }, 10],
+      [{ uid: 539, civ: 'Armenians', age: 4, techs: 'f' as const }, 5, { uid: 539, civ: 'Franks', age: 4, techs: 'f' as const }, 5],
+    ] as const) {
+      const sec = runMatch([{ spec: aSpec, count: na }], [{ spec: bSpec, count: nb }], { recordReplay: false });
+      expect(expectOk(sec.res).summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
+    }
 
     // 玛雅 485 胡尔切标枪手 & 亚美尼亚箭船严格仅按 a===107 计 +1 副弹（绝不叠加 a===102 成 +2）
     const mayaSkirm = buildSim2dSpecialBundle(
