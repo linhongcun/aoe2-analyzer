@@ -4,7 +4,21 @@
 import { NO_NORMAL_ATTACK_REASON, type OneWay } from '../../../domain/duel';
 import { r1, type Resolved } from '../logic/duelSide';
 
-export function StaticOneWayTable({ A, B, ab, ba, showNote }: { A: Resolved; B: Resolved; ab: OneWay; ba: OneWay; showNote: boolean }) {
+export function StaticOneWayTable({
+  A,
+  B,
+  ab,
+  ba,
+  showNote,
+  elevationActive = false,
+}: {
+  A: Resolved;
+  B: Resolved;
+  ab: OneWay;
+  ba: OneWay;
+  showNote: boolean;
+  elevationActive?: boolean;
+}) {
   const aNoAttack = !ab.canAttack;
   const bNoAttack = !ba.canAttack;
   const fmtTime = (ow: OneWay) => (ow.time === null ? '—' : r1(ow.time) + 's');
@@ -49,7 +63,12 @@ export function StaticOneWayTable({ A, B, ab, ba, showNote }: { A: Resolved; B: 
           ))}
         </tbody>
       </table>
-      {showNote && <p className="note" data-t="duel-tab-note">上表「击杀用时」与 DPS 为无接近、无最小射程停火的单向静态理论值；本场实际交战用时与胜负见上方结果卡与回放。</p>}
+      {showNote && (
+        <p className="note" data-t="duel-tab-note">
+          上表「击杀用时」与 DPS 为无接近、无最小射程停火的单向静态理论值；本场实际交战用时与胜负见上方结果卡与回放
+          {elevationActive ? '（不含高地坡度倍率；下方升级对比、伤害拆解与时代对比亦为平地基线）。' : '。'}
+        </p>
+      )}
       {dpsReason && <p className="note" data-t="dps-reason">{dpsReason}</p>}
     </>
   );

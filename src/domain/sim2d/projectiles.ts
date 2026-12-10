@@ -8,7 +8,7 @@ import { activePassThrough, activeRangedSplash } from '../contactValidate';
 import { isStandardRangedBlastLevel } from '../rangedAoeGeom';
 import { compareMirrorTie } from './steering';
 import { SIM2D_EFFECT_KIND, SIM2D_PHYSICS, type Sim2dRuntimeProjectile, type Sim2dRuntimeUnit } from './types';
-import { computeSingleHitDamage, rowStatsOf, runInterceptHooks, type CombatContext } from './combat';
+import { computeRawSingleHitDamage, computeSingleHitDamage, rowStatsOf, runInterceptHooks, type CombatContext } from './combat';
 
 const EPS = 1e-9;
 
@@ -42,9 +42,19 @@ function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjec
       if (ic.blocked) continue;
       hitAnyEnemy = true;
       const isPrimary = k.id === p.primaryTargetId;
-      const base = computeSingleHitDamage(p.attackerFighter, k, attacker);
-      const raw = isPrimary ? base : splash.damage < 0 ? Math.abs(splash.damage) : base * splash.damage;
-      const rawTotal = raw * p.damageMultiplier;
+      const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
+      let rawTotal: number;
+      if (eleMult === 1) {
+        const base = computeSingleHitDamage(p.attackerFighter, k, attacker);
+        const raw = isPrimary ? base : splash.damage < 0 ? Math.abs(splash.damage) : base * splash.damage;
+        rawTotal = raw * p.damageMultiplier;
+      } else if (isPrimary) {
+        rawTotal = Math.max(1, computeRawSingleHitDamage(p.attackerFighter, k, attacker) * p.damageMultiplier * eleMult);
+      } else if (splash.damage < 0) {
+        rawTotal = Math.abs(splash.damage) * p.damageMultiplier;
+      } else {
+        rawTotal = computeSingleHitDamage(p.attackerFighter, k, attacker, undefined, eleMult) * splash.damage * p.damageMultiplier;
+      }
       const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawTotal * ic.mult)) : rawTotal;
       const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawTotal - dmg) : 0;
       if (dmg > 0) {
@@ -107,7 +117,32 @@ function sweepEnemiesOnSegment(
   return hits;
 }
 
-export function projectileBaseDamage(p: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | undefined): number {
+function projectileRawDamage(p: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | undefined): number {
+  if (p.flatDamageOverride !== undefined) return p.flatDamageOverride;
+  if (p.attackOverride) {
+    return computeRawSingleHitDamage({ ...p.attackerFighter, attack: p.attackOverride }, target, undefined) + (p.flatBonusDamage ?? 0);
+  }
+  return computeRawSingleHitDamage(p.attackerFighter, target, attacker) + (p.flatBonusDamage ?? 0);
+}
+
+function resolveProjScaledDamage(
+  p: Sim2dRuntimeProjectile,
+  target: Sim2dRuntimeUnit,
+  attacker: Sim2dRuntimeUnit | undefined,
+  factor: number,
+  eleMult: number,
+): number {
+  if (eleMult === 1) return Math.max(1, projectileBaseDamage(p, target, attacker) * factor * p.damageMultiplier);
+  return Math.max(1, projectileRawDamage(p, target, attacker) * factor * p.damageMultiplier * eleMult);
+}
+
+export function projectileBaseDamage(
+  p: Sim2dRuntimeProjectile,
+  target: Sim2dRuntimeUnit,
+  attacker: Sim2dRuntimeUnit | undefined,
+  eleMult = 1,
+): number {
+  if (eleMult !== 1) return Math.max(1, projectileRawDamage(p, target, attacker) * p.damageMultiplier * eleMult);
   if (p.flatDamageOverride !== undefined) return p.flatDamageOverride;
   if (p.attackOverride) {
     return computeSingleHitDamage({ ...p.attackerFighter, attack: p.attackOverride }, target, undefined) + (p.flatBonusDamage ?? 0);
@@ -159,7 +194,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         const isFirst = p.hitCount === 0;
         p.hitCount++;
         const mult = p.isAccurate && isFirst ? 1 : ratio;
-        const rawDmg = Math.max(1, projectileBaseDamage(p, k, attacker) * mult * p.damageMultiplier);
+        const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
+        const rawDmg = resolveProjScaledDamage(p, k, attacker, mult, eleMult);
         const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
         const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
         if (isFirst && rs) {
@@ -212,7 +248,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
           const ic = runInterceptHooks(ctx, p, primary);
           p.active = false;
           if (!ic.blocked) {
-            const rawDmg = Math.max(1, projectileBaseDamage(p, primary, attacker) * p.damageMultiplier);
+            const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, primary.side);
+            const rawDmg = resolveProjScaledDamage(p, primary, attacker, 1, eleMult);
             const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
             const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
             if (rs) rs.shotsHit++;
@@ -243,7 +280,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
           const ic = runInterceptHooks(ctx, p, k);
           if (!ic.blocked) {
             const strayFactor = p.fullStrayDamage ? 1 : 0.5;
-            const rawDmg = Math.max(1, projectileBaseDamage(p, k, attacker) * strayFactor * p.damageMultiplier);
+            const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
+            const rawDmg = resolveProjScaledDamage(p, k, attacker, strayFactor, eleMult);
             const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
             const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
             if (rs) {
@@ -278,7 +316,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         p.active = false;
         if (!ic.blocked) {
           const strayFactor = p.fullStrayDamage ? 1 : 0.5;
-          const rawDmg = Math.max(1, projectileBaseDamage(p, k, attacker) * strayFactor * p.damageMultiplier);
+          const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
+          const rawDmg = resolveProjScaledDamage(p, k, attacker, strayFactor, eleMult);
           const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
           const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
           if (rs) {

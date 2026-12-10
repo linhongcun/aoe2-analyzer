@@ -36,14 +36,14 @@ export function DuelModelNote({
         <KiteContactBoundary />
       ) : mode === '1' ? (
         <>
-          <span className="num nw">1v1</span> 有有效碰撞与常规普攻时运行确定性 2D 逐单位仿真（自爆或无普攻单位回落静态对照）；
-          <span className="num nw">1v1</span> 仅单一目标，近战践踏、远程溅射与直线穿透都不触发副伤；不含地形高低差、窄口与复杂微操，
+          <span className="num nw">1v1</span> 有有效碰撞与常规普攻时运行确定性 2D 逐单位仿真（支持高地坡度及鞑靼/格鲁吉亚被动；自爆或无普攻单位回落静态对照且暂不计高地）；
+          <span className="num nw">1v1</span> 仅单一目标，近战践踏、远程溅射与直线穿透都不触发副伤；不含僧侣招降/治疗、建筑攻防、战中切形态与微操躲箭，
           {isChampiUnit(unitIdA) || isChampiUnit(unitIdB) ? '未建模的独特/特殊效果未计入；已建模数值科技按实际选择计算。' : '未建模特殊能力与仅文本科技另行提示。'}
         </>
       ) : (
         <>
-          单侧 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内默认运行开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围溅射/践踏/穿透；标准远程溅射默认开启真实友军误伤及女真军事单位 <span className="num nw">-50%</span> 减免，可于页面切换关闭对照，近战践踏与直线穿透免友伤；单侧超{' '}
-          <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>自动回落快速解析引擎且不计友军误伤）。不含地形高地、窄口卡位、复杂微操、治疗与招降，适合对比方案趋势。
+          单侧 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内运行 2D 逐单位仿真（默认开阔平地，支持高地坡度含鞑靼/格鲁吉亚被动、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>通道；含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围溅射/践踏/穿透；标准远程溅射默认开启真实友军误伤及女真军事单位 <span className="num nw">-50%</span> 减免，可于页面切换关闭对照，近战践踏与直线穿透免友伤；单侧超{' '}
+          <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>自动回落快速解析引擎且不计高地、散阵、窄口与友军误伤）。不含战中上下坡移位、僧侣招降/治疗、箭塔/城堡建筑攻防、战中切形态与微操躲箭，适合对比方案趋势。
         </>
       )}
       {DUEL_COST_MODEL}

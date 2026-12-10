@@ -4,6 +4,7 @@
 import { totalDamage } from '../damageCore';
 import { activeMeleeTrample, activePassThrough, activeRangedSplash } from '../contactValidate';
 import { damageByClass, fighterProjectiles, type Fighter } from '../duelFighter';
+import type { Sim2dElevationContext } from './battleEnv';
 import { nextRand } from './rng';
 import type { SpatialGrid } from './spatialGrid';
 import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './steering';
@@ -50,6 +51,7 @@ export interface CombatContext {
   statsB: RowCombatStats[];
   hooks: readonly Sim2dHook[];
   hookCtx: Sim2dHookContext;
+  elevation?: Sim2dElevationContext;
   friendlyFireOnAllies: boolean;
   maxOutlineR: number;
   maxCombatR: number;
@@ -67,44 +69,59 @@ export function rowStatsOf(ctx: CombatContext, side: Sim2dSide, rowIndex: number
   return side === 'a' ? ctx.statsA[rowIndex] : ctx.statsB[rowIndex];
 }
 
-/** 单发基础伤害（无 hooks 修饰时零分配直调 damageByClass + totalDamage） */
-export function computeSingleHitDamage(
+function resolveHitDamageRaw(
   attackerFighter: Fighter,
   defender: Sim2dRuntimeUnit,
-  attackerUnit?: Sim2dRuntimeUnit,
-  patch?: Sim2dPreAttackPatch,
+  attackerUnit: Sim2dRuntimeUnit | undefined,
+  patch: Sim2dPreAttackPatch | undefined,
+  minBase: number,
 ): number {
   const aSp = attackerUnit?.special;
   const dSp = defender.special;
   const hasBonus = Boolean((aSp && aSp.bonusAttack !== 0) || (dSp && (dSp.armorStripMelee !== 0 || dSp.armorStripPierce !== 0)) || patch);
-  if (!hasBonus) return totalDamage(damageByClass(attackerFighter, defender.fighter));
+  if (!hasBonus) return totalDamage(damageByClass(attackerFighter, defender.fighter), minBase);
   const atk: Record<string, number> = { ...attackerFighter.attack };
   if (aSp && aSp.bonusAttack !== 0) {
     if ('近战' in atk) atk['近战'] = (atk['近战'] ?? 0) + aSp.bonusAttack;
     else if ('穿刺' in atk) atk['穿刺'] = (atk['穿刺'] ?? 0) + aSp.bonusAttack;
   }
-  if (patch?.meleeAttackBonus) {
-    atk['近战'] = (atk['近战'] ?? 0) + patch.meleeAttackBonus;
-  }
+  if (patch?.meleeAttackBonus) atk['近战'] = (atk['近战'] ?? 0) + patch.meleeAttackBonus;
   const arm: Record<string, number> = { ...defender.fighter.armor };
   if (dSp.armorStripMelee !== 0 && '近战' in arm) {
     const orig = arm['近战'] ?? 0;
-    arm['近战'] = orig > 0 ? Math.max(0, orig - dSp.armorStripMelee) : orig;
+    if (orig > 0) arm['近战'] = Math.max(0, orig - dSp.armorStripMelee);
   }
   if (dSp.armorStripPierce !== 0 && '穿刺' in arm) {
     const orig = arm['穿刺'] ?? 0;
-    arm['穿刺'] = orig > 0 ? Math.max(0, orig - dSp.armorStripPierce) : orig;
+    if (orig > 0) arm['穿刺'] = Math.max(0, orig - dSp.armorStripPierce);
   }
   const ca = patch?.ignoreArmor ? (attackerFighter.combatAbility ?? 0) | 1 : attackerFighter.combatAbility;
-  const base = totalDamage(damageByClass({ ...attackerFighter, attack: atk, combatAbility: ca }, { ...defender.fighter, armor: arm }));
-  return Math.max(1, (base + (patch?.flatBonusDamage ?? 0)) * (patch?.damageMultiplier ?? 1));
+  const base = totalDamage(damageByClass({ ...attackerFighter, attack: atk, combatAbility: ca }, { ...defender.fighter, armor: arm }), minBase);
+  return (base + (patch?.flatBonusDamage ?? 0)) * (patch?.damageMultiplier ?? 1);
+}
+
+/** 未保底净伤（供远程高地外层 Math.max(1, ...) 口径复用） */
+export function computeRawSingleHitDamage(attackerFighter: Fighter, defender: Sim2dRuntimeUnit, attackerUnit?: Sim2dRuntimeUnit): number {
+  return resolveHitDamageRaw(attackerFighter, defender, attackerUnit, undefined, 0);
+}
+
+/** 单发基础伤害（elevationMult === 1 零漂移；非 1 时按最外层 Math.max(1, rawBase * elevationMult) 结算） */
+export function computeSingleHitDamage(
+  attackerFighter: Fighter,
+  defender: Sim2dRuntimeUnit,
+  attackerUnit?: Sim2dRuntimeUnit,
+  patch?: Sim2dPreAttackPatch,
+  elevationMult = 1,
+): number {
+  if (elevationMult === 1) return Math.max(1, resolveHitDamageRaw(attackerFighter, defender, attackerUnit, patch, 1));
+  return Math.max(1, resolveHitDamageRaw(attackerFighter, defender, attackerUnit, patch, 0) * elevationMult);
 }
 
 /** issue 2024：远程单位单轮齐射对指定目标的期望精准伤害（护甲净伤 × 同型多弹丸数 × 有效精度）。 */
-export function estimateRangedExpectedDamage(u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): number {
+export function estimateRangedExpectedDamage(u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit, elevationMult = 1): number {
   const effAcc = u.fighter.accuracyMode === 'assume-hit' ? 1 : u.fighter.acc;
   if (!(effAcc > 0)) return 0;
-  return computeSingleHitDamage(u.fighter, target, u) * fighterProjectiles(u.fighter) * effAcc;
+  return computeSingleHitDamage(u.fighter, target, u, undefined, elevationMult) * fighterProjectiles(u.fighter) * effAcc;
 }
 
 export function inferProjectileKind(f: Fighter): Sim2dProjectileKindCode {
@@ -189,13 +206,11 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
   const patch = runPreAttackHooks(ctx, u, target);
   // P1-5：近战路径（含 2626/2627/2628 趸船系 projectiles = 3）统一按 damagePerHit（single * fighterProjectiles）结算
   const projs = fighterProjectiles(u.fighter);
-  const mainDmg = computeSingleHitDamage(u.fighter, target, u, patch);
+  const eleMult = ctx.elevation ? ctx.elevation.mult(u.side, target.side) : 1;
+  const mainDmg = computeSingleHitDamage(u.fighter, target, u, patch, eleMult);
   const primaryDmg = mainDmg * projs;
   const rs = rowStatsOf(ctx, u.side, u.rowIndex);
-  if (rs) {
-    rs.shotsFired += projs;
-    rs.shotsHit += projs;
-  }
+  if (rs) { rs.shotsFired += projs; rs.shotsHit += projs; }
   ctx.onMeleeContact(u);
   ctx.pending.push({
     attackerId: u.id,
@@ -240,7 +255,8 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
       const k = ctx.units[ctx.neighbors[i]!]!;
       if (!k.alive || k.side === u.side || k.id === target.id) continue;
       if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > trample.radius + 1e-6) continue;
-      const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeSingleHitDamage(u.fighter, k, u) * trample.damage;
+      const secEle = ctx.elevation ? ctx.elevation.mult(u.side, k.side) : 1;
+      const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeSingleHitDamage(u.fighter, k, u, undefined, secEle) * trample.damage;
       if (secDmg > 0) {
         ctx.pending.push({
           attackerId: u.id,
@@ -441,13 +457,8 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (u.alive && u.hp <= EPS) {
-      u.alive = false;
-      u.hp = 0;
-      u.vx = 0;
-      u.vy = 0;
-      u.windupStartAt = null;
-      u.windupEndAt = null;
-      u.windupTargetId = -1;
+      u.alive = false; u.hp = 0; u.vx = 0; u.vy = 0;
+      u.windupStartAt = null; u.windupEndAt = null; u.windupTargetId = -1;
       u.state = SIM2D_UNIT_STATE.Dead;
       deadList.push(u);
     }

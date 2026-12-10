@@ -1,7 +1,8 @@
 /** 生成效果（scripts/effects_build.py → data/game/effects.json）的已知值断言；来源：HSZemi/aoe2dat（DE 147949）EffectCommands + 当前补丁文本 */
 import { describe, expect, it } from 'vitest';
 import pins from '../../data/sources/data_sources.json';
-import { DAT, ecoText, resolveFriendlyFireDamage } from '../../src/domain/datEffects';
+import { DAT, ecoText, resolveCivElevationModifiers, resolveFriendlyFireDamage } from '../../src/domain/datEffects';
+import { civs } from '../../src/data';
 import { BONUS_SRC, TEAM_BONUSES, TECH_SRC, bonusCoverage } from '../../src/domain/effects';
 import { simulate } from '../../src/domain/simulator';
 import { ctx, unit } from './helpers';
@@ -72,5 +73,18 @@ describe('generated .dat effects', () => {
     expect(resolveFriendlyFireDamage(unit('Monk'), 'Jurchens', 4, [])).toEqual({ base: 1, effective: 1, civReduced: false, civFactor: 1 });
     expect(resolveFriendlyFireDamage(unit('Halberdier'), 'Franks', 4, [])).toEqual({ base: 1, effective: 1, civReduced: false, civFactor: 1 });
     expect(resolveFriendlyFireDamage(unit('Grenadier'), 'Jurchens', 4, [])).toEqual({ base: 0.5, effective: 0.25, civReduced: true, civFactor: 0.5 });
+  });
+  it('issue 2047: resolveCivElevationModifiers scans all 56 civs from .dat without hardcoded civ names', () => {
+    expect(civs.length).toBeGreaterThanOrEqual(56);
+    for (const c of civs) {
+      const info = resolveCivElevationModifiers(c.en, 4, []);
+      if (c.en === 'Tatars') {
+        expect(info).toEqual({ highAttackBonus: 0.25, lowAttackBonus: 0, highDefenseMod: 0, lowDefenseMod: 0, hasAny: true });
+      } else if (c.en === 'Georgians') {
+        expect(info).toEqual({ highAttackBonus: 0, lowAttackBonus: 0, highDefenseMod: 0, lowDefenseMod: -0.15, hasAny: true });
+      } else {
+        expect(info, c.en).toEqual({ highAttackBonus: 0, lowAttackBonus: 0, highDefenseMod: 0, lowDefenseMod: 0, hasAny: false });
+      }
+    }
   });
 });

@@ -3,6 +3,7 @@
  * 严格守住首帧 t=0、末帧 times/rowAlive/rowHp 与 summary 严格 === 同源不变量，帧数上限 1200（自适应抽稀）。
  */
 import {
+  SIM2D_BATTLE_ENV_PHYSICS,
   SIM2D_EFFECT_STRIDE,
   SIM2D_MAX_SNAPSHOT_FRAMES,
   SIM2D_PHYSICS,
@@ -44,6 +45,7 @@ interface RawFrame {
 export class Sim2dRecorder {
   private readonly enabled: boolean;
   private readonly recordSpecial: boolean;
+  private readonly chokeHalfWidth?: number;
   private readonly aRowCount: number;
   private readonly bRowCount: number;
   private readonly sampleInterval: number;
@@ -57,9 +59,10 @@ export class Sim2dRecorder {
   private maxY = 4;
   private hasBounds = false;
 
-  constructor(enabled: boolean, aRowCount: number, bRowCount: number, snapshotFps: number, recordSpecial = false) {
+  constructor(enabled: boolean, aRowCount: number, bRowCount: number, snapshotFps: number, recordSpecial = false, chokeHalfWidth?: number) {
     this.enabled = enabled;
     this.recordSpecial = recordSpecial;
+    this.chokeHalfWidth = chokeHalfWidth;
     this.aRowCount = aRowCount;
     this.bRowCount = bRowCount;
     const fps = Number.isFinite(snapshotFps) && snapshotFps > 0 ? Math.min(60, snapshotFps) : 10;
@@ -308,8 +311,13 @@ export class Sim2dRecorder {
     projFrameOffsets[frameCount] = projCursor / SIM2D_PROJ_STRIDE;
     effectFrameOffsets[frameCount] = effCursor / SIM2D_EFFECT_STRIDE;
 
+    const chokeBound =
+      this.chokeHalfWidth !== undefined ? this.chokeHalfWidth + SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_BOUNDS_PAD_Y : undefined;
+    const minY = chokeBound !== undefined ? Math.min(this.minY, -chokeBound) : this.minY;
+    const maxY = chokeBound !== undefined ? Math.max(this.maxY, chokeBound) : this.maxY;
+
     return {
-      bounds: { minX: this.minX, maxX: this.maxX, minY: this.minY, maxY: this.maxY },
+      bounds: { minX: this.minX, maxX: this.maxX, minY, maxY },
       frameCount,
       unitCount,
       aRowCount: this.aRowCount,

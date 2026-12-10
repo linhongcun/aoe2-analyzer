@@ -1,0 +1,315 @@
+/* issue 2047：紧凑合组战场环境栏与结果区非默认环境提示卡（全语义令牌，浅/深双主题 WCAG AA，零硬编码色值，flex 胶囊不挂 .nw） */
+
+#duel .env-bar {
+  margin: var(--space-3) 0;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  min-width: 0;
+}
+
+#duel .env-bar.is-active {
+  border-left: 3px solid var(--color-accent);
+}
+
+#duel .env-bar.is-fallback {
+  border-left: 3px solid var(--color-muted);
+}
+
+#duel .env-bar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px var(--space-3);
+  min-width: 0;
+}
+
+#duel .env-bar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+  min-width: 0;
+}
+
+#duel .env-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+#duel .env-bar-title .ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--color-text-2);
+}
+
+#duel .env-status-pill,
+#duel .env-res-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+#duel .env-status-pill .ic,
+#duel .env-res-pill .ic {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+#duel .env-status-pill.is-active,
+#duel .env-res-pill.is-accent {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+
+#duel .env-status-pill.is-good,
+#duel .env-res-pill.is-good {
+  background: var(--color-good-soft);
+  border-color: var(--color-good);
+  color: var(--color-text);
+}
+
+#duel .env-status-pill.is-good .ic,
+#duel .env-res-pill.is-good .ic {
+  color: var(--color-good);
+}
+
+#duel .env-status-pill.is-neutral,
+#duel .env-res-pill.is-neutral {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-text-2);
+}
+
+#duel .env-bar-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+#duel .env-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#duel .env-group-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-text-2);
+  white-space: nowrap;
+  flex: none;
+}
+
+#duel .env-group-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--color-line);
+  flex: none;
+}
+
+#duel .env-seg {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-2);
+  min-width: 0;
+}
+
+#duel .env-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: calc(var(--radius-sm) - 2px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#duel .env-seg-btn:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+#duel .env-seg-btn.is-default-selected {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+#duel .env-seg-btn.is-a-selected {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+#duel .env-seg-btn.is-b-selected {
+  background: var(--color-link-soft);
+  border-color: var(--color-link);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+#duel .env-seg-btn.is-fb-selected {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-muted);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+#duel .env-bar-summary {
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--color-text-2);
+}
+
+/* 结果区非默认环境与高地被动提示卡 */
+#duel .env-res-banner {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  min-width: 0;
+}
+
+#duel .env-res-banner.is-passive {
+  border-left-color: var(--color-good);
+}
+
+#duel .env-res-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--space-2);
+  margin-bottom: 6px;
+}
+
+#duel .env-res-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+
+#duel .env-res-title .ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--color-accent);
+}
+
+#duel .env-res-banner.is-passive .env-res-title .ic {
+  color: var(--color-good);
+}
+
+#duel .env-res-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#duel .env-res-body p {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+#duel .env-res-body p:first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 960px) {
+  #duel .env-bar-main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #duel .env-bar-head {
+    justify-content: space-between;
+  }
+  #duel .env-group-divider {
+    display: none;
+  }
+  #duel .env-bar-groups {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  #duel .env-group {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  #duel .env-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  #duel .env-seg-btn {
+    padding: 0 4px;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 400px) {
+  #duel .env-bar {
+    padding: 8px 10px;
+  }
+  #duel .env-group {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 6px;
+  }
+  #duel .env-seg-btn {
+    padding: 0 2px;
+  }
+  #duel .env-res-pill {
+    white-space: normal;
+  }
+}

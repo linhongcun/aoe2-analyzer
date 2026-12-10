@@ -88,6 +88,7 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
           ...(cfg.attacks ? { attackOverride: cfg.attacks } : {}),
           fullStrayDamage: false,
           isAccurate,
+          exemptFromElevation: true,
           kind: SIM2D_PROJ_KIND.Secondary,
         });
       }

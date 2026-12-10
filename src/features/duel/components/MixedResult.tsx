@@ -19,11 +19,13 @@ import ShareImage from '../../../shared/ui/ShareImage';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { formatMixedDismountTag, formatShareMixedAlive } from '../logic/dismountFormat';
+import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { mixedSideCanKite, standingOpeningDelta } from '../logic/duelKiteView';
 import { selectedTechsOf } from '../logic/duelSide';
 import { buildMixedFriendlyFireResultView, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { mixedSideRelicMatchedUnits, type MixedSideView } from '../logic/mixedDuel';
 import { computeSim2dEngagedSeconds, type DuelEngineKind, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
+import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { BattleReplay } from './BattleReplay';
 import { CONTACT_BOUNDARY, MixedContact, Sim2dMixedSummary, STOP_LABELS } from './ContactSummary';
 import { buildShareNote } from './DuelResults';
@@ -66,7 +68,7 @@ export function MixedRules() {
           </p>
           <ul>
             <li>固定种子保证相同配置链接每次打开结果完全一致；可在回放区切换随机复试布阵或查看 10 局均值参照。</li>
-            <li>沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D 仿真默认开启标准远程溅射友军误伤（含女真军事单位 -50% 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超 60 人回落解析不计友伤）。</li>
+            <li>沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D 仿真支持高地坡度（含鞑靼、格鲁吉亚被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>通道，默认开启标准远程溅射友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>回落解析不计友伤与战场环境）。</li>
             <li>达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或双方拉扯脱离接战时停止，显示停止时的存活数量。</li>
             <li>{CONTACT_BOUNDARY}</li>
           </ul>
@@ -81,6 +83,7 @@ export function MixedResult({
   input,
   a,
   b,
+  envView,
   friendlyFireOnAllies = true,
   onRestoreFriendlyFire,
   showPendingOverlay,
@@ -97,6 +100,7 @@ export function MixedResult({
   input: MixedDuelInput;
   a: MixedSideView;
   b: MixedSideView;
+  envView?: DuelBattleEnvView;
   friendlyFireOnAllies?: boolean;
   onRestoreFriendlyFire?: () => void;
   showPendingOverlay?: boolean;
@@ -218,8 +222,12 @@ export function MixedResult({
   const disengagedAt = sim ? (sim.kiteSummary.disengagedAt ?? duration) : (fb?.contact.kite?.disengagedAt ?? duration);
   const hasModeledSplash = mixedDuelHasModeledSplash(a, b);
   const ffView = sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null;
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash);
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView);
   const shareTitle = `${civByEn(input.a.civ)?.zh ?? input.a.civ}混编 对 ${civByEn(input.b.civ)?.zh ?? input.b.civ}混编：${title}`;
+  const eyebrowText =
+    outcome.engineKind === 'sim2d' && envView && !envView.isDefault
+      ? `混编结果 · 2D 逐单位仿真（${envView.shortLabel}）`
+      : `混编结果 · ${MIXED_RULE_LABEL}`;
 
   const aDisTotal = aArmyData.total.dismountedAlive ?? 0;
   const bDisTotal = bArmyData.total.dismountedAlive ?? 0;
@@ -231,7 +239,7 @@ export function MixedResult({
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <div className="mix-result-head">
         <div>
-          <p className="mix-eyebrow">混编结果 · {MIXED_RULE_LABEL}</p>
+          <p className="mix-eyebrow">{eyebrowText}</p>
           <h2 id="mix-result-title" ref={headingRef} tabIndex={-1}>
             {isDisengaged && <Icon name="info" />} {title}{' '}
             <span className={`duel-engine-pill ${outcome.engineKind === 'sim2d' ? 'is-sim2d' : 'is-fallback'}`} data-t="duel-engine-pill">
@@ -289,6 +297,7 @@ export function MixedResult({
 
       {sim ? (
         <>
+          <BattleEnvResultBanner envView={envView} />
           <BattleReplay
             vm={sim.viewModel}
             activeSig={outcome.configSig}
@@ -308,13 +317,14 @@ export function MixedResult({
             opening={sim.opening}
             friendlyFireOnAllies={friendlyFireOnAllies}
             hasModeledSplash={hasModeledSplash}
+            envView={envView}
             a={sim2dLines(a)}
             b={sim2dLines(b)}
           />
         </>
       ) : (
         <>
-          {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} />}
+          {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} />}
           {fb && <MixedContact value={fb.contact} status={fb.status} a={fbLines(a, 'a')} b={fbLines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />}
         </>
       )}
@@ -374,6 +384,7 @@ export function MixedResult({
           );
         })}
         <p>人数与顺序见上表；生命合计按每个存活个体实际生命相加。展示值四舍五入不影响逐击计算。</p>
+        <p data-t="mix-snapshot-env">战场环境：{envView?.snapshotLine ?? '平地 · 标准开阔（默认）'}。</p>
         {hasModeledSplash && (
           <p data-t="mix-snapshot-ff">
             {friendlyFireOnAllies ? '远程溅射友军误伤：开启（默认真实物理）。' : '远程溅射友军误伤：已关闭（假设避开友军）。'}

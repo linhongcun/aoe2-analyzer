@@ -149,6 +149,29 @@
 .br-dot.is-mech-kill {
   background: var(--color-tree-unit-uq);
 }
+.br-dot.is-env-high {
+  border-radius: 2px;
+  border: 1.5px solid var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.br-dot.is-env-high.is-b {
+  border-color: var(--color-link);
+  background: var(--color-link-soft);
+}
+.br-dot.is-env-high.is-passive {
+  border-color: var(--color-good);
+  background: var(--color-good-soft);
+}
+.br-dot.is-env-choke {
+  width: 12px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px solid var(--color-text-2);
+}
+.br-dot.is-env-stagger {
+  background: transparent;
+  border: 1.8px dotted var(--color-accent);
+}
 
 /* 双栏实时战损卡（防坑 #2 & #3：flex column 纵向排布，不与 .num.nw 冲突） */
 .br-sides { margin-top: var(--space-3); }
@@ -480,6 +503,24 @@
   border-radius: var(--radius-sm);
 }
 .br-multi-head { gap: var(--space-2); margin-bottom: var(--space-2); align-items: center; font-size: 13px; color: var(--color-text); }
+.br-multi-head-main { gap: 6px var(--space-2); align-items: center; }
+.br-multi-env {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.br-multi-env.is-good {
+  border-color: var(--color-good);
+  background: var(--color-good-soft);
+}
 .br-multi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

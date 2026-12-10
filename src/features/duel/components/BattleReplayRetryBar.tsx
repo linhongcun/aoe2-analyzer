@@ -3,12 +3,14 @@
  */
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
+import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import type { Sim2dReplayKind } from '../logic/sim2dViewModel';
 
 export interface BattleReplayRetryBarProps {
   readonly kind?: Sim2dReplayKind;
   readonly seed: number;
   readonly isCustomSeed: boolean;
+  readonly envView?: DuelBattleEnvView;
   readonly onRetrySeed?: () => void;
   readonly onResetSeed?: () => void;
   readonly batch?: UseSim2dBatchController;
@@ -16,7 +18,7 @@ export interface BattleReplayRetryBarProps {
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
 
-export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, onRetrySeed, onResetSeed, batch }: BattleReplayRetryBarProps) {
+export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, envView, onRetrySeed, onResetSeed, batch }: BattleReplayRetryBarProps) {
   if (!onRetrySeed && !batch) return null;
   const batchState = batch?.state ?? { status: 'idle' as const };
   const batchActive = batchState.status === 'running' || batchState.status === 'done';
@@ -111,9 +113,16 @@ export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, onRet
       {batch && batchState.status === 'done' && (
         <div className="br-multi-panel ds-subcard" data-t="replay-multi-panel" role="status">
           <div className="br-multi-head ds-row-wrap-between">
-            <strong>
-              多局均值参照（<span className="num nw">{batchState.batch.runs} 局</span>不同布阵种子）
-            </strong>
+            <div className="br-multi-head-main ds-row-wrap">
+              <strong>
+                多局均值参照（<span className="num nw">{batchState.batch.runs} 局</span>不同布阵种子）
+              </strong>
+              {envView && !envView.isDefault && (
+                <span className={`br-multi-env${envView.hasAnyCivPassive ? ' is-good' : ''}`} data-t="replay-multi-env">
+                  环境：{envView.shortLabel}
+                </span>
+              )}
+            </div>
             <button type="button" className="br-link-btn" onClick={batch.dismiss}>
               收起
             </button>
@@ -168,7 +177,11 @@ export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, onRet
               </div>
             ))}
           </dl>
-          <p className="br-multi-note ds-muted-xs">仅作随机布阵与弹道波动参照，不改动当前默认固定种子及分享链接。</p>
+          <p className="br-multi-note ds-muted-xs">
+            {envView && !envView.isDefault
+              ? `已按当前环境（${envView.envAndMultPhrase}）实算；仅作随机布阵与弹道波动参照，不改动当前默认固定种子及分享链接。`
+              : '仅作随机布阵与弹道波动参照，不改动当前默认固定种子及分享链接。'}
+          </p>
         </div>
       )}
     </div>

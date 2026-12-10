@@ -2,6 +2,7 @@
  * issue 2015：Phase 1 索敌与移动意图 + Phase 5 位置积分与 3 轮 Jacobi 同步碰撞分离（含重合点镜像对称兜底法向）。
  */
 import { RETREAT_CAP } from '../contactKite';
+import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
 import {
   computeChaseFireStopDist,
   computeRetreatDirection,
@@ -158,6 +159,7 @@ function computeFlankDirection(
   grid: SpatialGrid,
   neighbors: number[],
   maxCombatR: number,
+  chokeHalfWidth?: number,
 ): [number, number] {
   const queryR = Math.max(u.combatRadius * 3.0 + 0.3, (u.combatRadius + maxCombatR) * 1.45 + 0.05);
   grid.queryRadius(u.x, u.y, queryR, neighbors);
@@ -180,17 +182,29 @@ function computeFlankDirection(
     }
   }
   if (!blocked) return [dirX, dirY];
-  // 镜像对称切向选择：优先沿阵型外侧绕翼（t_B = (-t_A.x, +t_A.y)）
+  // 镜像对称切向选择：开阔优先外侧绕翼；窄口贴壁带内折向中轴并加重轴向推进防假死锁
   const t1x = -dirY;
   const t1y = dirX;
   const t2x = dirY;
   const t2y = -dirX;
-  const wantYSign = Math.abs(u.y) > 1e-6 ? (u.y > 0 ? 1 : -1) : u.y >= blockerY ? 1 : -1;
+  let wantYSign = Math.abs(u.y) > 1e-6 ? (u.y > 0 ? 1 : -1) : u.y >= blockerY ? 1 : -1;
+  let axialW = 0.35;
+  let tangentW = 0.65;
+  if (chokeHalfWidth !== undefined) {
+    const maxY = Math.max(0, chokeHalfWidth - u.collisionRadius);
+    const wallBand = Math.max(
+      SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_MIN,
+      u.combatRadius * SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_RADIUS_MULT,
+    );
+    if (Math.abs(u.y) >= maxY - wallBand && Math.abs(u.y) > 1e-6) wantYSign = u.y > 0 ? -1 : 1;
+    axialW = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_FLANK_AXIAL_WEIGHT;
+    tangentW = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_FLANK_TANGENT_WEIGHT;
+  }
   const useT1 = Math.abs(t1y) > EPS ? t1y * wantYSign >= 0 : t1x * u.sideSign >= 0;
   const tx = useT1 ? t1x : t2x;
   const ty = useT1 ? t1y : t2y;
-  const bx = 0.35 * dirX + 0.65 * tx;
-  const by = 0.35 * dirY + 0.65 * ty;
+  const bx = axialW * dirX + tangentW * tx;
+  const by = axialW * dirY + tangentW * ty;
   const norm = Math.hypot(bx, by);
   return norm > EPS ? [bx / norm, by / norm] : [dirX, dirY];
 }
@@ -206,6 +220,7 @@ export interface Phase1Context {
   hasMeleeA: boolean;
   hasMeleeB: boolean;
   maxCombatR: number;
+  chokeHalfWidth?: number;
   time: number;
   dt: number;
   estimateRangedDamage: (u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit) => number;
@@ -317,7 +332,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         } else {
           u.stuckTime += dt;
         }
-        const [mx, my] = computeFlankDirection(u, dx / dist, dy / dist, units, grid, scratch.neighbors, maxCombatR);
+        const [mx, my] = computeFlankDirection(u, dx / dist, dy / dist, units, grid, scratch.neighbors, maxCombatR, ctx.chokeHalfWidth);
         u.vx = mx * u.speed;
         u.vy = my * u.speed;
         u.state = SIM2D_UNIT_STATE.Moving;
@@ -414,6 +429,7 @@ export function runPhase5MoveAndSeparate(
   dt: number,
   time: number,
   onRetreatCap: (side: Sim2dSide) => void,
+  chokeHalfWidth?: number,
 ): void {
   ensureSteeringScratch(scratch, units.length);
   let sumStepA = 0;
@@ -431,10 +447,12 @@ export function runPhase5MoveAndSeparate(
     const stepX = u.vx * dt;
     const stepY = u.vy * dt;
     if (!Number.isFinite(stepX) || !Number.isFinite(stepY)) continue;
+    const prevY = u.y;
     u.x += stepX;
-    u.y += stepY;
+    const nextY = chokeHalfWidth !== undefined ? clampChokeY(prevY + stepY, u.collisionRadius, chokeHalfWidth) : prevY + stepY;
+    u.y = nextY;
     if (u.state === SIM2D_UNIT_STATE.Kiting) {
-      const step = Math.hypot(stepX, stepY);
+      const step = chokeHalfWidth !== undefined ? Math.hypot(stepX, nextY - prevY) : Math.hypot(stepX, stepY);
       if (u.side === 'a') sumStepA += step;
       else sumStepB += step;
     }
@@ -481,9 +499,15 @@ export function runPhase5MoveAndSeparate(
         let nx: number;
         let ny: number;
         if (dist <= EPS) {
-          // P2-4：严格镜像对称重合点兜底法向
+          // P2-4：严格镜像对称重合点兜底法向（窄口贴壁改为轴向跨行破平，防纯 Y 推墙死锁）
           if (a.side !== b.side) [nx, ny] = [-a.sideSign, 0];
-          else if (a.slotInRow !== b.slotInRow) [nx, ny] = [0, a.slotInRow < b.slotInRow ? -1 : 1];
+          else if (
+            chokeHalfWidth !== undefined &&
+            Math.abs(a.y) >= Math.max(0, chokeHalfWidth - Math.max(a.collisionRadius, b.collisionRadius)) - 1e-4
+          ) {
+            const pushBack = a.slotInRow !== b.slotInRow ? a.slotInRow < b.slotInRow : a.rowIndex < b.rowIndex;
+            [nx, ny] = [pushBack ? -a.sideSign : a.sideSign, 0];
+          } else if (a.slotInRow !== b.slotInRow) [nx, ny] = [0, a.slotInRow < b.slotInRow ? -1 : 1];
           else [nx, ny] = [-a.sideSign, a.rowIndex < b.rowIndex ? -1 : 1];
         } else {
           [nx, ny] = [dx / dist, dy / dist];
@@ -500,7 +524,7 @@ export function runPhase5MoveAndSeparate(
       const ny = u.y + scratch.dyAcc[i]!;
       if (Number.isFinite(nx) && Number.isFinite(ny)) {
         u.x = nx;
-        u.y = ny;
+        u.y = chokeHalfWidth !== undefined ? clampChokeY(ny, u.collisionRadius, chokeHalfWidth) : ny;
       }
     }
   }

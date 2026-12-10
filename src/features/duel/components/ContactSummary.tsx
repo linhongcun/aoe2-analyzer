@@ -18,6 +18,7 @@ import { SIM2D_MAX_PER_SIDE, type Sim2dSummary } from '../../../domain/sim2d/typ
 import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { formatMountedLong } from '../logic/dismountFormat';
+import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
 import type { Sim2dOpeningSummary } from '../logic/sim2dAdapter';
 import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
@@ -33,9 +34,15 @@ const GROUP_BRIEF =
 const MIXED_BRIEF =
   '快速解析引擎按开阔平地共享接触面近似估算：前排优先承伤与占位，后排近战有侧翼空位时协同出手；未计高地、窄口与微操。';
 const SIM2D_BRIEF =
-  '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透；默认计入标准远程溅射友军误伤与女真军事单位 -50% 减免）；不含高地、窄口与复杂微操。';
+  '2D 逐单位仿真（默认开阔平地，支持高地坡度、散阵与窄口环境；含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透；默认计入标准远程溅射友军误伤与女真军事单位 -50% 减免）；不含战中上下坡移位、建筑、治疗、招降与微操躲箭。';
 const SIM2D_BRIEF_FF_OFF =
-  '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照）；不含高地、窄口与复杂微操。';
+  '2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照）；不含战中上下坡移位、建筑、治疗、招降与微操躲箭。';
+
+function formatSim2dBrief(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean): string {
+  const base = !friendlyFireOnAllies && hasModeledSplash ? SIM2D_BRIEF_FF_OFF : SIM2D_BRIEF;
+  if (!envView || envView.isDefault) return base;
+  return `当前环境：${envView.envAndMultPhrase}。${base}`;
+}
 
 interface Line {
   fighter: Fighter;
@@ -128,10 +135,10 @@ function ContactDisclosure({ sim2d = false }: { sim2d?: boolean }) {
       </summary>
       {sim2d ? (
         <ol className="contact-disclosure-list">
-          <li>数据来源与阵型条件：单位碰撞半径、轮廓半径、移速、攻击前摇与投射物速度取自固定数据 <span className="num nw">DE {build}</span>；默认开阔平地确定性固定种子推演，相同链接复现一致。</li>
-          <li>2D 物理结算：逐单位执行移动包抄、碰撞分离、攻击前摇、弹道飞行与弹道学提前量、命中散布与流弹、近战圆形践踏及远程圆形溅射/直线穿透；标准远程溅射默认计入对同侧友军的真实友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免），可于页面切换关闭对照微操避伤；近战践踏与直线穿透不伤及友军。</li>
-          <li>规模与回落：单侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>直接运行 2D 引擎；超过上限或用于盈亏平衡批量反解时自动回落快速解析引擎（不计远程溅射友军误伤）。</li>
-          <li>适用边界：不含地形高地、窄口卡位、阵型微操、多弹丸副伤、治疗与招降；未建模特殊能力（如掷弹兵固有溅射）另在结果区标明。</li>
+          <li>数据来源与战场环境：单位碰撞半径、轮廓半径、移速、攻击前摇与投射物速度取自固定数据 <span className="num nw">DE {build}</span>；默认开阔平地确定性固定种子推演，支持切换高地坡度（自动读取鞑靼高打低 <span className="num nw">+50%</span>、格鲁吉亚高地承伤 <span className="num nw">-40%</span> 文明被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>通道，相同链接复现一致。</li>
+          <li>2D 物理结算：逐单位执行移动包抄、碰撞分离、攻击前摇、弹道飞行与弹道学提前量、命中散布与流弹、近战圆形践踏及远程圆形溅射/直线穿透；高地按固定阵营高程差结算（独立副弹丸与固定真伤践踏免高地，最外层保底 <span className="num nw">1 点</span>伤害）；标准远程溅射默认计入对同侧友军的真实友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免），可于页面切换关闭对照微操避伤；近战践踏与直线穿透不伤及友军。</li>
+          <li>规模与回落：单侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>直接运行 2D 引擎；超过上限或用于盈亏平衡批量反解时自动回落快速解析引擎（不计高地、散阵、窄口与远程溅射友军误伤）。</li>
+          <li>适用边界：高地不模拟战中上下坡移位；不含僧侣招降/治疗、箭塔/城堡建筑攻防、战中切形态与微操躲箭；未建模特殊能力（如掷弹兵固有溅射）另在结果区标明。</li>
         </ol>
       ) : (
         <ol className="contact-disclosure-list">
@@ -167,6 +174,7 @@ export function Sim2dGroupSummary({
   opening,
   friendlyFireOnAllies = true,
   hasModeledSplash = false,
+  envView,
   a,
   b,
 }: {
@@ -175,12 +183,13 @@ export function Sim2dGroupSummary({
   opening: Sim2dOpeningSummary | null;
   friendlyFireOnAllies?: boolean;
   hasModeledSplash?: boolean;
+  envView?: DuelBattleEnvView;
   a: Sim2dSummaryLine;
   b: Sim2dSummaryLine;
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
   const ranged = a.fighter.ranged || b.fighter.ranged;
-  const brief = !friendlyFireOnAllies && hasModeledSplash ? SIM2D_BRIEF_FF_OFF : SIM2D_BRIEF;
+  const brief = formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash);
   return (
     <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 仿真摘要">
       <h3>2D 仿真摘要</h3>
@@ -257,6 +266,7 @@ export function Sim2dMixedSummary({
   opening,
   friendlyFireOnAllies = true,
   hasModeledSplash = false,
+  envView,
   a,
   b,
 }: {
@@ -265,11 +275,12 @@ export function Sim2dMixedSummary({
   opening: Sim2dOpeningSummary | null;
   friendlyFireOnAllies?: boolean;
   hasModeledSplash?: boolean;
+  envView?: DuelBattleEnvView;
   a: readonly Sim2dSummaryLine[];
   b: readonly Sim2dSummaryLine[];
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
-  const brief = !friendlyFireOnAllies && hasModeledSplash ? SIM2D_BRIEF_FF_OFF : SIM2D_BRIEF;
+  const brief = formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash);
   return (
     <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 混编仿真摘要">
       <h3>2D 混编仿真摘要</h3>

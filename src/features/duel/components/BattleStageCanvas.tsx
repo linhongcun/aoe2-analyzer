@@ -86,7 +86,9 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
   const bCap = vm.retreatCapLines.find((l) => l.side === 'b');
   const anyCapHit = vm.retreatCapLines.some((l) => l.hit);
 
-  const ariaLabel = `2D 战场回放，时刻 ${Number(metrics.t.toFixed(2))} 秒，阶段 ${metrics.phase.label}；A 方存活 ${metrics.a.alive} / ${metrics.a.initial}，剩余总血量 ${formatHp(metrics.a.hp)}，已损资源 ${formatHp(metrics.a.lostTotal)}；B 方存活 ${metrics.b.alive} / ${metrics.b.initial}，剩余总血量 ${formatHp(metrics.b.hp)}，已损资源 ${formatHp(metrics.b.lostTotal)}`;
+  const env = vm.envView;
+  const envAriaPart = env && !env.isDefault ? `，战场环境 ${env.envAndMultPhrase}` : '';
+  const ariaLabel = `2D 战场回放，时刻 ${Number(metrics.t.toFixed(2))} 秒，阶段 ${metrics.phase.label}${envAriaPart}；A 方存活 ${metrics.a.alive} / ${metrics.a.initial}，剩余总血量 ${formatHp(metrics.a.hp)}，已损资源 ${formatHp(metrics.a.lostTotal)}；B 方存活 ${metrics.b.alive} / ${metrics.b.initial}，剩余总血量 ${formatHp(metrics.b.hp)}，已损资源 ${formatHp(metrics.b.lostTotal)}`;
 
   return (
     <div
@@ -96,6 +98,8 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
       data-retreat-cap-a={aCap?.hit ? 'true' : aCap ? 'projected' : undefined}
       data-retreat-cap-b={bCap?.hit ? 'true' : bCap ? 'projected' : undefined}
       data-retreat-cap-hit={anyCapHit ? 'true' : undefined}
+      data-env-elevation={env?.elevation ?? 'flat'}
+      data-env-tf={env?.effectiveTf ?? 'open'}
     >
       {metrics.clearedBanners.length > 0 && (
         <div className="br-cleared-strip ds-row-wrap" role="status">
@@ -146,6 +150,24 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
           <span className="br-legend-item ds-inline-sm">
             <i className={`br-dot is-retreat-cap${anyCapHit ? ' is-hit' : ''}`} aria-hidden="true" />
             40 格退距线
+          </span>
+        )}
+        {env?.highSide && (
+          <span className="br-legend-item ds-inline-sm" data-t="replay-legend-elevation">
+            <i className={`br-dot is-env-high ${env.hasAnyCivPassive ? 'is-passive' : env.highSide === 'a' ? 'is-a' : 'is-b'}`} aria-hidden="true" />
+            {env.highSide.toUpperCase()} 占高地坡区
+          </span>
+        )}
+        {env?.effectiveTf === 'chokepoint' && (
+          <span className="br-legend-item ds-inline-sm" data-t="replay-legend-chokepoint">
+            <i className="br-dot is-env-choke" aria-hidden="true" />
+            窄口 4.0 格壁面
+          </span>
+        )}
+        {env?.effectiveTf === 'staggered' && (
+          <span className="br-legend-item ds-inline-sm" data-t="replay-legend-staggered">
+            <i className="br-dot is-env-stagger" aria-hidden="true" />
+            散阵 2.0× 错排
           </span>
         )}
         {vm.activeLegendMechs.map((mechId) => {

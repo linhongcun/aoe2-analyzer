@@ -15,6 +15,7 @@ import {
 } from '../../../domain/sim2d/types';
 import { weightedCost } from '../../../domain/weightedCost';
 import type { IconName } from '../../../shared/ui/Icon';
+import type { DuelBattleEnvView } from './duelEnvView';
 import { deriveSim2dOpeningSummary, type Sim2dOpeningSummary } from './sim2dAdapter';
 import { alignEventFrame, buildReplayMarkersAndBanners, buildRetreatCapLines, scanBlindZoneFrames } from './sim2dViewModelHelpers';
 
@@ -160,6 +161,7 @@ export interface Sim2dReplayViewModel {
   readonly activeLegendMechs: readonly Sim2dSpecialMechId[];
   readonly hasHussiteCoverA: boolean;
   readonly hasHussiteCoverB: boolean;
+  readonly envView?: DuelBattleEnvView;
 }
 
 const EPS = 1e-6;
@@ -188,8 +190,9 @@ export function buildSim2dReplayViewModel(params: {
   bRows: readonly Sim2dRowInput[];
   aCivZh: string;
   bCivZh: string;
+  envView?: DuelBattleEnvView;
 }): Sim2dReplayViewModel {
-  const { kind, summary, replay, aRows, bRows, aCivZh, bCivZh } = params;
+  const { kind, summary, replay, aRows, bRows, aCivZh, bCivZh, envView } = params;
   const clearedByKey = new Map<string, number>();
   for (const ev of replay.events) {
     if (ev.kind === 'row_depleted' && (ev.side === 'a' || ev.side === 'b') && ev.rowIndex !== undefined) {
@@ -265,6 +268,7 @@ export function buildSim2dReplayViewModel(params: {
     blindUnitMask: blind.blindUnitMask, frameBlindSide: blind.frameBlindSide, frameBlindMinRange: blind.frameBlindMinRange,
     retreatCapLines, nonLastRowClearedTimes, clearedBannersAll,
     activeLegendMechs, hasHussiteCoverA, hasHussiteCoverB,
+    ...(envView ? { envView } : {}),
   };
 }
 

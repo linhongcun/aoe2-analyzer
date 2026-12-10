@@ -2,6 +2,7 @@
  * issue 2015：确定性 2D 逐单位物理战斗主引擎（runSim2d / runSim2dBatch）。
  * 五阶段 Jacobi 同步循环 + 离手在途弹道尾流收敛 + 末帧严格 === 同源不变量。
  */
+import { clampChokeY, createElevationContext, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
 import {
   estimateRangedExpectedDamage,
   inferProjectileKind,
@@ -10,7 +11,7 @@ import {
   type CombatContext,
   type PendingDamage,
 } from './combat';
-import { checkSim2dEligibility } from './eligibility';
+import { checkSim2dEligibility, effectiveCollisionRadius } from './eligibility';
 import { buildFormations, createRuntimeUnit, toUnitMeta } from './formation';
 import { projectileBaseDamage, runPhase3Projectiles } from './projectiles';
 import { Sim2dRecorder } from './recorder';
@@ -65,6 +66,10 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const recordReplay = opts?.recordReplay !== false;
   const snapshotFps = opts?.snapshotFps ?? SIM2D_SNAPSHOT_FPS;
   const friendlyFireOnAllies = opts?.friendlyFireOnAllies !== false;
+  const elevationCtx = createElevationContext(opts);
+  const formationMode = opts?.formation === 'staggered' ? 'staggered' : 'standard';
+  const terrainMode = opts?.terrain === 'chokepoint' ? 'chokepoint' : 'open';
+  const chokeHalfWidth = terrainMode === 'chokepoint' ? SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH : undefined;
   const resolvedSpecial = resolveSpecialMechHooks(input);
   const hooks = [...resolvedSpecial.hooks];
   if (runtime?.hooks?.length) {
@@ -78,7 +83,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     }
   }
 
-  const { units, metas } = buildFormations(input.a, input.b, seed);
+  const { units, metas } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode });
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];
   let maxCombatR = 0.25;
@@ -100,7 +105,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const scratch = createSteeringScratch(Math.max(160, units.length * 2));
   const projectiles: Sim2dRuntimeProjectile[] = [];
   const pending: PendingDamage[] = [];
-  const recorder = new Sim2dRecorder(recordReplay, input.a.length, input.b.length, snapshotFps, resolvedSpecial.hasSpecial);
+  const recorder = new Sim2dRecorder(recordReplay, input.a.length, input.b.length, snapshotFps, resolvedSpecial.hasSpecial, chokeHalfWidth);
 
   let projIdSeq = 1;
   let dynamicSlotSeq = 1000;
@@ -122,6 +127,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     spawnUnit(req: Sim2dDynamicSpawnRequest): Sim2dRuntimeUnit | null {
       const sideRows = req.side === 'a' ? input.a : input.b;
       if (req.rowIndex < 0 || req.rowIndex >= sideRows.length) return null;
+      const spawnRColl = req.collisionRadius ?? effectiveCollisionRadius(req.fighter);
+      const spawnY = chokeHalfWidth !== undefined ? clampChokeY(req.y, spawnRColl, chokeHalfWidth) : req.y;
       const u = createRuntimeUnit({
         id: units.length,
         side: req.side,
@@ -131,7 +138,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         fighter: req.fighter,
         pic: req.pic,
         x: req.x,
-        y: req.y,
+        y: spawnY,
         facing: req.facing ?? (req.side === 'a' ? 0 : Math.PI),
         battleSeed: seed,
         isDynamicSpawn: true,
@@ -180,6 +187,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         tier: 'single',
         isAccurate: req.isAccurate ?? true,
         isSecondary: true,
+        ...(req.exemptFromElevation ? { exemptFromElevation: true } : {}),
         ...(req.attackOverride ? { attackOverride: req.attackOverride } : {}),
         ...(req.fullStrayDamage ? { fullStrayDamage: true } : {}),
         ...(req.flatDamage !== undefined ? { flatDamageOverride: req.flatDamage } : {}),
@@ -216,6 +224,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     statsB,
     hooks,
     hookCtx,
+    elevation: elevationCtx,
     friendlyFireOnAllies,
     maxOutlineR,
     maxCombatR,
@@ -281,7 +290,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       const target = units[p.primaryTargetId]!;
       if (!target.alive) continue;
       const atk = p.attackerId >= 0 && p.attackerId < units.length ? units[p.attackerId] : undefined;
-      scratch.incomingDmg[target.id]! += projectileBaseDamage(p, target, atk);
+      const eleMult = p.exemptFromElevation ? 1 : elevationCtx.mult(p.attackerSide, target.side);
+      scratch.incomingDmg[target.id]! += projectileBaseDamage(p, target, atk, eleMult);
     }
 
     if (hooks.length) {
@@ -308,9 +318,12 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         hasMeleeA,
         hasMeleeB,
         maxCombatR,
+        ...(chokeHalfWidth !== undefined ? { chokeHalfWidth } : {}),
         time,
         dt,
-        estimateRangedDamage: estimateRangedExpectedDamage,
+        estimateRangedDamage: elevationCtx.isFlat
+          ? estimateRangedExpectedDamage
+          : (u, target) => estimateRangedExpectedDamage(u, target, elevationCtx.mult(u.side, target.side)),
         onKiteStart: (side) => recorder.recordEvent({ kind: 'kite_start', t: time, side }),
       });
       runPhase2WindupAndFire(combatCtx, true);
@@ -323,7 +336,18 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     time = Number((ticks * dt).toFixed(6));
 
     if (bothAlive) {
-      runPhase5MoveAndSeparate(units, grid, scratch, kiteA, kiteB, maxCombatR, dt, time, (side) => recorder.recordEvent({ kind: 'retreat_cap', t: time, side }));
+      runPhase5MoveAndSeparate(
+        units,
+        grid,
+        scratch,
+        kiteA,
+        kiteB,
+        maxCombatR,
+        dt,
+        time,
+        (side) => recorder.recordEvent({ kind: 'retreat_cap', t: time, side }),
+        chokeHalfWidth,
+      );
       noProgressTimer += dt;
       bothKitingTimer = kiteA.activeRetreatThisTick && kiteB.activeRetreatThisTick ? bothKitingTimer + dt : 0;
     }

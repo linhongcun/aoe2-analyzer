@@ -8,8 +8,8 @@ import '../ranged-kite.css';
 export function KiteContactBoundary() {
   return (
     <>
-      平地基准叠加边走边射假设：按目录出手前摇（停顿）与攻击间隔估算理想移动窗口，单方累计后撤上限 <span className="num nw">40 格</span>
-      （触底后接战）；缺失目录前摇按 <span className="num nw">0 秒</span>处理。未计入地形高地、玩家微操失误、走位躲箭、攻城器拆装与转向。
+      边走边射假设：按目录出手前摇（停顿）与攻击间隔估算理想移动窗口，单方累计后撤上限 <span className="num nw">40 格</span>
+      （触底后接战）；缺失目录前摇按 <span className="num nw">0 秒</span>处理。2D 仿真下可叠加当前战场环境（超限解析回落为开阔平地）；未计入玩家微操失误、走位躲箭、攻城器拆装与转向。
     </>
   );
 }
