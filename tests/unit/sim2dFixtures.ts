@@ -10,15 +10,22 @@ import { resolvePassThrough, resolveRangedSplash } from '../../src/domain/ranged
 import {
   runSim2d,
   SIM2D_DEFAULT_SEED,
+  SIM2D_PROJ_KIND,
+  type Sim2dDynamicProjectileRequest,
   type Sim2dHitInfo,
   type Sim2dHook,
   type Sim2dHookContext,
+  type Sim2dInput,
   type Sim2dOutcome,
   type Sim2dReplay,
   type Sim2dRowInput,
+  type Sim2dRuntimeProjectile,
+  type Sim2dSide,
 } from '../../src/domain/sim2d';
 import { runPhase4CommitDamage, type CombatContext } from '../../src/domain/sim2d/combat';
 import { createRuntimeUnit } from '../../src/domain/sim2d/formation';
+import { createSpecialMechTelemetry } from '../../src/domain/sim2d/specialMechs';
+import { createSecondaryProjectileHook } from '../../src/domain/sim2d/specialMechs/secondaryProjectile';
 import { batchRunSeed } from '../../src/domain/sim2d/rng';
 import { SpatialGrid } from '../../src/domain/sim2d/spatialGrid';
 import { allNumeric, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
@@ -238,20 +245,23 @@ export function mustResolve(spec: SideSpec): Resolved {
 export function runMatch(
   aList: readonly { spec: SideSpec; count: number }[],
   bList: readonly { spec: SideSpec; count: number }[],
-  opts: { seed?: number; withHooks?: boolean; recordReplay?: boolean } = {},
+  opts: { seed?: number; withHooks?: boolean; recordReplay?: boolean; runtimeHooks?: readonly Sim2dHook[] } = {},
 ) {
   const aItems = aList.map((x) => ({ resolved: mustResolve(x.spec), count: x.count }));
   const bItems = bList.map((x) => ({ resolved: mustResolve(x.spec), count: x.count }));
   const bundle = buildSim2dSpecialBundle(ctx, aItems, bItems);
-  const res = runSim2d({
-    a: bundle.a,
-    b: bundle.b,
-    options: {
-      seed: opts.seed ?? 188329,
-      recordReplay: opts.recordReplay ?? true,
-      ...(opts.withHooks !== false && bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
+  const res = runSim2d(
+    {
+      a: bundle.a,
+      b: bundle.b,
+      options: {
+        seed: opts.seed ?? 188329,
+        recordReplay: opts.recordReplay ?? true,
+        ...(opts.withHooks !== false && bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
+      },
     },
-  });
+    opts.runtimeHooks?.length ? { hooks: opts.runtimeHooks } : undefined,
+  );
   return { bundle, res };
 }
 
@@ -296,3 +306,186 @@ export const SIM2D_SECONDARY_CASES = [
   { id: 'heavy-scorpion', a: specItem(542, 'Bulgarians', 4), b: specItem(492, 'Italians', 12), secondary: false },
   { id: 'siege-onager', a: specItem(588, 'Bulgarians', 2), b: specItem(492, 'Italians', 12), secondary: false },
 ] as const;
+
+export interface SecondaryRadialShot {
+  readonly side: Sim2dSide;
+  readonly primaryTargetId: number;
+  readonly baseX: number;
+  readonly baseY: number;
+  readonly landX: number;
+  readonly landY: number;
+  readonly radial: number;
+  readonly isAccurate: boolean;
+}
+
+function dispersionShooter(accuracyDispersion: number): Fighter {
+  return makeSynth({
+    name: 'DispersionShooter',
+    hp: 10000,
+    attack: { 穿刺: 1 },
+    rof: 0.5,
+    acc: 0,
+    ranged: true,
+    rng: 2,
+    cost: {},
+    contact: { ...makeSynth().contact!, speed: 0.6, projectileSpeed: 20, accuracyDispersion, attackDelaySeconds: 0, firstHitDelay: 0, repeatableAttack: true },
+  });
+}
+
+function dispersionTarget(outlineRadius: number): Fighter {
+  return makeSynth({
+    name: 'DispersionTarget',
+    hp: 10000,
+    attack: { 近战: 1 },
+    rof: 100,
+    rng: 0,
+    cost: {},
+    contact: {
+      ...makeSynth().contact!,
+      radiusX: outlineRadius,
+      radiusY: outlineRadius,
+      outlineRadiusX: outlineRadius,
+      outlineRadiusY: outlineRadius,
+      speed: 0,
+    },
+  });
+}
+
+export function createSecondarySpawnRecorder() {
+  const shots: SecondaryRadialShot[] = [];
+  let wrapped = false;
+  const hook: Sim2dHook = {
+    id: 'secondary-spawn-recorder',
+    onSpawn(ctx) {
+      if (wrapped) return;
+      wrapped = true;
+      const original = ctx.spawnProjectile;
+      ctx.spawnProjectile = (req) => {
+        const attacker = req.attackerId >= 0 ? ctx.units[req.attackerId] : undefined;
+        const target = req.primaryTargetId !== undefined && req.primaryTargetId >= 0 ? ctx.units[req.primaryTargetId] : undefined;
+        const baseX = target?.x ?? req.targetX;
+        const baseY = target?.y ?? req.targetY;
+        shots.push({
+          side: attacker?.side ?? 'a',
+          primaryTargetId: req.primaryTargetId ?? -1,
+          baseX,
+          baseY,
+          landX: req.targetX,
+          landY: req.targetY,
+          radial: Math.hypot(req.targetX - baseX, req.targetY - baseY),
+          isAccurate: req.isAccurate ?? true,
+        });
+        original(req);
+      };
+    },
+  };
+  return { hook, shots };
+}
+
+export function runSecondaryDispersionProbe(outlineRadius: number, accuracyDispersion: number, opts: { swapped?: boolean; seed?: number } = {}) {
+  const shooter: Sim2dRowInput = {
+    uid: 9101,
+    count: 1,
+    fighter: dispersionShooter(accuracyDispersion),
+    special: { secondaryProjectile: { mode: 'secondary-entity', count: 1, attacks: { 穿刺: 1 } } },
+  };
+  const target: Sim2dRowInput = { uid: 9102, count: 1, fighter: dispersionTarget(outlineRadius) };
+  const recorder = createSecondarySpawnRecorder();
+  const primary: SecondaryRadialShot[] = [];
+  const primaryProbe: Sim2dHook = {
+    id: 'secondary-primary-probe',
+    onProjectileSpawn(ctx, attacker, p) {
+      const t = p.primaryTargetId >= 0 ? ctx.units[p.primaryTargetId] : undefined;
+      const baseX = t?.x ?? p.landX;
+      const baseY = t?.y ?? p.landY;
+      primary.push({
+        side: attacker.side,
+        primaryTargetId: p.primaryTargetId,
+        baseX,
+        baseY,
+        landX: p.landX,
+        landY: p.landY,
+        radial: Math.hypot(p.landX - baseX, p.landY - baseY),
+        isAccurate: p.isAccurate,
+      });
+    },
+  };
+  const rows = opts.swapped ? { a: [target], b: [shooter] } : { a: [shooter], b: [target] };
+  const res = runSim2d(
+    { ...rows, options: { seed: opts.seed ?? 188329, maxTime: 8, recordReplay: false, enabledHookIds: ['secondary-projectile'] } },
+    { hooks: [recorder.hook, primaryProbe] },
+  );
+  expectOk(res);
+  return { primary, secondary: recorder.shots };
+}
+
+function makeProbeUnit(id: number, side: Sim2dSide, uid: number, fighter: Fighter, x: number, y = 0, slotInRow = 0) {
+  const facing = side === 'a' ? 0 : Math.PI;
+  return createRuntimeUnit({ id, side, rowIndex: 0, slotInRow, uid, fighter, x, y, facing, battleSeed: 1, isDynamicSpawn: false });
+}
+
+function directSecondaryProbe(opts: { primaryTargetId: number; accurate?: boolean; withTarget?: boolean }) {
+  const fighter = { ...dispersionShooter(0.33), acc: opts.accurate ? 1 : 0 };
+  const targetFighter = dispersionTarget(0.6);
+  const attacker = makeProbeUnit(0, 'a', 9101, fighter, -1);
+  const target = makeProbeUnit(1, 'b', 9102, targetFighter, 1);
+  attacker.rngState = 37;
+  const input: Sim2dInput = {
+    a: [{ uid: 9101, count: 1, fighter, special: { secondaryProjectile: { mode: 'secondary-entity', count: 1, attacks: { 穿刺: 1 } } } }],
+    b: [{ uid: 9102, count: 1, fighter: targetFighter }],
+  };
+  const spawned: Sim2dDynamicProjectileRequest[] = [];
+  const primary: Sim2dRuntimeProjectile = {
+    id: 1,
+    attackerId: 0,
+    attackerSide: 'a',
+    attackerRowIndex: 0,
+    attackerFighter: fighter,
+    attackerBlastLevel: 0,
+    primaryTargetId: opts.primaryTargetId,
+    startX: -1,
+    startY: 0,
+    landX: 1,
+    landY: 0,
+    dirX: 1,
+    dirY: 0,
+    flightDist: 2,
+    maxTravelDist: 2,
+    speed: 7,
+    kind: SIM2D_PROJ_KIND.Arrow,
+    tier: 'single',
+    isAccurate: opts.accurate === true,
+    isSecondary: false,
+    damageMultiplier: 1,
+    x: -1,
+    y: 0,
+    traveled: 0,
+    active: true,
+    hitCount: 0,
+    hitUnitIds: new Set<number>(),
+  };
+  createSecondaryProjectileHook(input, createSpecialMechTelemetry()).onProjectileSpawn?.(
+    {
+      time: 0,
+      dt: 0.05,
+      units: opts.withTarget ? [attacker, target] : [attacker],
+      spawnUnit: () => null,
+      spawnProjectile: (req) => spawned.push(req),
+      emitEffect: () => undefined,
+    },
+    attacker,
+    primary,
+  );
+  return { request: spawned[0], baseX: 1, baseY: 0 };
+}
+
+export const runOrphanSecondaryProbe = (primaryTargetId: number) => directSecondaryProbe({ primaryTargetId });
+export const runTargetMissSecondaryProbe = () => directSecondaryProbe({ primaryTargetId: 1, withTarget: true });
+export const runAccurateSecondaryProbe = () => directSecondaryProbe({ primaryTargetId: 1, accurate: true, withTarget: true });
+
+export function specWithoutThumb(uid: number, civ: string): SideSpec {
+  const full = mustResolve({ uid, civ, age: 4, techs: 'f' });
+  return { uid, civ, age: 4, techs: [...full.sel].filter((id) => id !== 437).sort((a, b) => a - b) };
+}
+
+export const specNoThumbItem = (uid: number, civ: string, count: number) => ({ spec: specWithoutThumb(uid, civ), count });
