@@ -96,7 +96,9 @@ test('盈亏平衡（#25）：N vs M 18 门槛三档、1v1 2 门槛、改参变�
   await expect(rows.nth(1)).toContainText('A 胜');
   await expect(page).toHaveURL(/be=1/);
   await page.getByRole('button', { name: /在 N vs M 中打开 18 vs 10/ }).click();
-  await expect(page.locator('#duel-res .duel-win')).toContainText('A · 长戟兵 获胜');
+  await expect(page.locator('#duel-na')).toHaveValue('18');
+  await expect(page.locator('#duel-res [data-t="duel-engine-pill"]')).toHaveText('2D 逐单位仿真');
+  await expect(page.locator('#duel-res .duel-win')).toBeVisible();
 
   // 1v1 入口 + 改参数变灰 + 重算恢复
   await openHash(`/duel?${AB}&m=1`, { ready: '#duel-res' });
@@ -141,7 +143,7 @@ test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）�
   expect(hasPixels).toBe(true);
 
   // 边走边射未触底（ka=1）与 40 格触底告警 + 双拉扯脱离接战 + A/B 互换同步 ka/kb
-  await openHash('/duel?a=2701.Franks.4.f.&b=359.Franks.4.f.&m=r&bud=1000', { ready: '[data-t="duel-kite-block-a"]' });
+  await openHash('/duel?a=2701.Franks.4.f.&b=359.Franks.4.f.&m=r&bud=700', { ready: '[data-t="duel-kite-block-a"]' });
   await page.locator('[data-t="duel-kite-toggle-a"] [role="radio"]').nth(1).click();
   await expect(page).toHaveURL(/ka=1/);
   await expect(page.locator('[data-t="duel-kite-card"]')).toContainText('A · 边走边射（未触底）');

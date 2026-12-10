@@ -74,13 +74,13 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const { units, metas } = buildFormations(input.a, input.b, seed);
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];
-  let maxCollR = 0.25;
+  let maxCombatR = 0.25;
   let maxOutlineR = 0.25;
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (u.side === 'a') unitsA.push(u);
     else unitsB.push(u);
-    if (u.collisionRadius > maxCollR) maxCollR = u.collisionRadius;
+    if (u.combatRadius > maxCombatR) maxCombatR = u.combatRadius;
     if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
   }
 
@@ -137,7 +137,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       metas.push(toUnitMeta(u));
       if (u.side === 'a') unitsA.push(u);
       else unitsB.push(u);
-      if (u.collisionRadius > maxCollR) maxCollR = u.collisionRadius;
+      if (u.combatRadius > maxCombatR) maxCombatR = u.combatRadius;
       if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
       for (let h = 0; h < hooks.length; h++) hooks[h]!.onSpawn?.(hookCtx, u);
       return u;
@@ -209,6 +209,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     hookCtx,
     friendlyFireOnAllies,
     maxOutlineR,
+    maxCombatR,
     time: 0,
     dt,
     nextProjId: () => projIdSeq++,
@@ -284,6 +285,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
 
     combatCtx.time = time;
     combatCtx.maxOutlineR = maxOutlineR;
+    combatCtx.maxCombatR = maxCombatR;
 
     if (bothAlive) {
       runPhase1Steering({
@@ -296,6 +298,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         kiteB,
         hasMeleeA,
         hasMeleeB,
+        maxCombatR,
         time,
         dt,
         onKiteStart: (side) => recorder.recordEvent({ kind: 'kite_start', t: time, side }),
@@ -310,7 +313,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     time = Number((ticks * dt).toFixed(6));
 
     if (bothAlive) {
-      runPhase5MoveAndSeparate(units, grid, scratch, kiteA, kiteB, maxCollR, dt, time, (side) => recorder.recordEvent({ kind: 'retreat_cap', t: time, side }));
+      runPhase5MoveAndSeparate(units, grid, scratch, kiteA, kiteB, maxCombatR, dt, time, (side) => recorder.recordEvent({ kind: 'retreat_cap', t: time, side }));
       noProgressTimer += dt;
       bothKitingTimer = kiteA.activeRetreatThisTick && kiteB.activeRetreatThisTick ? bothKitingTimer + dt : 0;
     }
