@@ -18,6 +18,7 @@ import {
   type BuildingAnchor,
 } from '../../../domain/buildingDetailView';
 import { BUILDING_TYPE_ZH } from '../../../domain/buildings';
+import { hasGarrisonHealing } from '../../../domain/garrisonHealingData';
 import { formatHp } from '../../../domain/hpFormat';
 import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
@@ -37,11 +38,12 @@ import NotFound from '../../../shared/ui/NotFound';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { Linked, Loading } from '../../../shared/ui/widgets';
 import { buildingAtmosphereArt } from '../../../shared/utils/atmosphereArt';
+import { clearBuildingCivGuide, focusBuildingElementAfterRender, openBuildingCivFrom, settleBuildingCivGuide } from '../buildingCivGuide';
 import { BuildingArmourDetails } from './BuildingArmourDetails';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
 import { BuildingCatalog } from './BuildingCatalog';
 import { BuildingCivRank } from './BuildingCivRank';
-import { BuildingCostSidebarCard } from './BuildingCostSidebarCard';
+import { BuildingCostSidebarCard, type BuildingCivUnlockNotice, type BuildingToolTarget } from './BuildingCostSidebarCard';
 import { FoodAmount } from './FoodAmount';
 import { MarketFees } from './MarketFees';
 import { RepairCosts } from './RepairCosts';
@@ -73,12 +75,15 @@ export default function BuildingDetail() {
   const scrolledSurfaceRef = useRef<string | null>(null);
   const routeScrollTarget = typeof (loc.state as { scrollTo?: string } | null)?.scrollTo === 'string' ? (loc.state as { scrollTo: string }).scrollTo : null;
   const [garrisonDiscountAge, setGarrisonDiscountAge] = useState<{ key: string; age: number } | null>(null);
+  const [unlockNotice, setUnlockNotice] = useState<BuildingCivUnlockNotice | null>(null);
   const currentBuildingId = b?.id ?? null;
   const [armourDisclosure, setArmourDisclosure] = useState<{ buildingId: number | null; open: boolean }>({ buildingId: currentBuildingId, open: false });
   if (armourDisclosure.buildingId !== currentBuildingId) setArmourDisclosure({ buildingId: currentBuildingId, open: false });
   const showCivRank = b ? supportsBuildingCivRank(b) : false;
   const { handleRankStability, resourcesReady: rankResourcesReady } = useBuildingRankStability(b?.id, showCivRank);
   const activateHistory = useBuildingHistoryScroll(id, loc.key, tab === 'history' && view.surface === 'overview' && !!b, rankResourcesReady);
+
+  useEffect(() => () => clearBuildingCivGuide(), [currentBuildingId]);
 
   useEffect(() => {
     if (tab === 'garrison' && b && !host) nav({ pathname: loc.pathname, search: patchBuildingSearch(loc.search, { tab: 'ov' }) }, { replace: true });
@@ -121,7 +126,27 @@ export default function BuildingDetail() {
   const workspaceStatus = `${host ? '查看科技效果，或配置驻军预览。' : '查看科技效果。'}${civ ? '' : '未指定文明时需先选择文明。'}`;
   const go = (patch: Record<string, string | null>) => {
     if (garrisonDiscountAge && (patch.tab !== undefined || patch.civ !== undefined)) setGarrisonDiscountAge(null);
+    if (patch.civ !== undefined) setUnlockNotice(null);
     nav({ pathname: loc.pathname, search: patchBuildingSearch(loc.search, patch) });
+  };
+  const handleGuideSelect = (target: BuildingToolTarget, trigger: HTMLElement | null) => {
+    const targetAnchorId = target === 'construction' ? 'building-construction-entry' : 'building-healing-entry';
+    const targetLabel = target === 'construction' ? '比较多人施工' : '算驻军回血';
+    const singleOwnerEn = b.civs.length === 1 ? (b.civs[0] ?? null) : null;
+    if (singleOwnerEn) {
+      const ownerZh = civByEn(singleOwnerEn)?.zh ?? singleOwnerEn;
+      if (garrisonDiscountAge) setGarrisonDiscountAge(null);
+      setUnlockNotice({
+        scopeKey: `${b.id}:${singleOwnerEn}`,
+        civName: ownerZh,
+        targetLabel,
+        fromUnavailable: Boolean(unavailableCiv),
+      });
+      nav({ pathname: loc.pathname, search: patchBuildingSearch(loc.search, { civ: singleOwnerEn }) });
+      focusBuildingElementAfterRender(targetAnchorId);
+      return;
+    }
+    openBuildingCivFrom(targetAnchorId, trigger);
   };
   const setDiscountAge = (nextAge: number) => {
     if (view.surface === 'garrison') {
@@ -249,10 +274,12 @@ export default function BuildingDetail() {
         contextBar={
           <div className="bd-civ ds-row-wrap">
             <CivPicker
+              key={b.id}
               id="building-civ"
               label="选择文明"
               value={civ ?? ''}
               onChange={(en) => go({ civ: en || null })}
+              onClose={(reason) => settleBuildingCivGuide(reason)}
               allowed={b.civs}
               scope={{ kind: 'building', name: b.zh }}
               none="未指定文明"
@@ -301,11 +328,15 @@ export default function BuildingDetail() {
           <BuildingCostSidebarCard
             b={b}
             civ={civ}
+            unavailableCivName={unavailableCiv?.zh ?? null}
             discount={discount}
             setDiscountAge={setDiscountAge}
             construction={buildingConstructionEntry(b.id, b.age, civ)}
             showSiege={siegeBuildingEntryVerified(b, core.unitById[SIEGE_DEFAULT_UNIT_ID])}
+            showHealing={hasGarrisonHealing(b.id)}
             healingHref={buildingHealingEntry(b.id, civ)}
+            unlockNotice={unlockNotice}
+            onGuideSelect={handleGuideSelect}
           />
         }
         asideLabel="权威造价与工期"
