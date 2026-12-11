@@ -1,0 +1,742 @@
+/* issue 2075：#/duel 混编防御建筑槽、驻军配置、3 档摆位、三段零双算账本与 2D 建筑回放专属样式。
+ * 全部选择器以 #duel 开头、禁用 + / ~ 组合器与全局 at-rule，满足 duelCssOnly(null, css) === true 与 lint:colors。 */
+
+#duel .mix-bldg-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+#duel .mix-bldg-entry-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#duel .mix-bldg-entry-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+#duel .mix-bldg-entry-btn .ic {
+  color: var(--color-accent);
+}
+
+#duel .mix-bldg-empty-sub {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+#duel .mix-bldg-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+#duel .mix-bldg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+#duel .mix-bldg-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+
+#duel .mix-bldg-head-left .ic {
+  color: var(--color-accent);
+}
+
+#duel .mix-bldg-count {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+#duel .mix-bldg-add-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#duel .mix-bldg-add-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+#duel .mix-bldg-overcap {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+#duel .mix-bldg-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+#duel .mix-bldg-slot {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+#duel .mix-bldg-slot.is-open {
+  border-color: var(--color-accent-border);
+}
+
+#duel .mix-bldg-slot.is-invalid {
+  border-color: var(--color-bad);
+}
+
+#duel .mix-bldg-summary-bar {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding: var(--space-1);
+}
+
+#duel .mix-bldg-summary-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+#duel .mix-bldg-summary-btn:hover {
+  background: var(--color-surface-2);
+}
+
+#duel .mix-bldg-sum-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#duel .mix-bldg-sum-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+#duel .mix-bldg-sum-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+#duel .mix-bldg-sum-sub {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.4;
+}
+
+#duel .mix-bldg-pos-pill,
+#duel .mix-bldg-warn-pill,
+#duel .mix-bldg-bad-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill, 999px);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+#duel .mix-bldg-pos-pill {
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  border: 1px solid var(--color-border);
+}
+
+#duel .mix-bldg-warn-pill {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  border: 1px solid var(--color-warn);
+}
+
+#duel .mix-bldg-bad-pill {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+  border: 1px solid var(--color-bad);
+}
+
+#duel .mix-bldg-chevron {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+}
+
+#duel .mix-bldg-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+#duel .mix-bldg-del-btn {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+#duel .mix-bldg-del-btn:hover {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+#duel .mix-bldg-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+#duel .mix-bldg-errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+#duel .mix-bldg-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+#duel .mix-bldg-field label,
+#duel .mix-bldg-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+
+#duel .mix-bldg-picker {
+  width: 100%;
+}
+
+#duel .mix-bldg-pos-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-control);
+}
+
+#duel .mix-bldg-pos-seg button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#duel .mix-bldg-pos-seg button.is-on {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+#duel .mix-bldg-pos-desc {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+#duel .mix-bldg-stats-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+#duel .mix-bldg-stats-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+#duel .mix-bldg-stats-line {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.5;
+}
+
+#duel .mix-bldg-tech-jump {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-link);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#duel .mix-bldg-tech-jump:hover {
+  border-color: var(--color-link);
+  background: var(--color-link-soft);
+}
+
+#duel .mix-bldg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+#duel .mix-bldg-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill, 999px);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+
+#duel .mix-bldg-pill.is-good {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  border-color: var(--color-good);
+}
+
+#duel .mix-bldg-pill.is-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+}
+
+#duel .mix-bldg-garrison {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+#duel .mix-bldg-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+#duel .mix-bldg-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  min-width: 0;
+}
+
+#duel .mix-bldg-kpi.is-bad {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+}
+
+#duel .mix-bldg-kpi-label {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+#duel .mix-bldg-kpi-val {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+#duel .mix-bldg-kpi-sub {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+
+#duel .mix-bldg-kpi-sub.is-bad {
+  color: var(--color-bad);
+  font-weight: 600;
+}
+
+#duel .mix-bldg-gar-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+#duel .mix-bldg-gar-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+#duel .mix-bldg-gar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+#duel .mix-bldg-gar-main .uop-pick {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+#duel .mix-bldg-gar-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+#duel .mix-bldg-gar-qty button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+#duel .mix-bldg-gar-qty input {
+  width: 52px;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+
+#duel .mix-bldg-fill-btn {
+  font-weight: 600;
+}
+
+#duel .mix-bldg-gar-del:hover {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+#duel .mix-bldg-relic-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+#duel .mix-bldg-gar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+#duel .mix-bldg-add-gar-btn {
+  align-self: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#duel .mix-bldg-add-gar-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+#duel .mix-bldg-gar-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+#duel .mix-training-neutral {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+/* 2D 回放顶栏射程圈开关、建筑图例与建筑实时血条 */
+#duel .br-range-toggle {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#duel .br-range-toggle.is-on {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+#duel .br-dot.is-bldg-sq {
+  border-radius: 3px;
+  border: 2px solid var(--color-accent);
+  background: var(--color-surface);
+}
+
+#duel .br-dot.is-bldg-proj {
+  border-radius: 0;
+  height: 2px;
+  width: 14px;
+  border-top: 2px dashed var(--color-link);
+  background: transparent;
+}
+
+#duel .br-dot.is-bldg-range {
+  border-radius: 999px;
+  border: 1.5px dashed var(--color-warn);
+  background: var(--color-warn-soft);
+}
+
+#duel .br-dot.is-bldg-eject {
+  border-radius: 999px;
+  border: 1.5px dashed var(--color-good);
+  background: var(--color-good-soft);
+}
+
+#duel .br-bldg-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+#duel .br-bldg-row {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+#duel .br-bldg-row.is-collapsed {
+  background: var(--color-surface-2);
+  border-style: dashed;
+}
+
+#duel .br-bldg-row.is-collapsed .uico,
+#duel .br-bldg-row.is-collapsed .uop-noico,
+#duel .br-bldg-row.is-collapsed .br-bar {
+  opacity: 0.65;
+}
+
+#duel .br-fallback-bldg-warn {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+/* 三段式零双算战损账本 */
+#duel .mix-ledger-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+
+#duel .mix-ledger-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  border: 1px solid var(--color-good);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+#duel .mix-ledger-badge.is-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+}
+
+#duel .mix-results-table .mix-group-row th {
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-line);
+}
+
+#duel .mix-ledger-sub {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+#duel .mix-ledger-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--space-1);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--color-border);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+#duel .mix-ledger-tag.is-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+}
+
+#duel .mix-ledger-tag.is-good {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+  border-color: var(--color-good);
+}
+
+#duel .mix-ledger-footnote {
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+#duel .mix-static-fallback-card {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  #duel .mix-bldg-del-text {
+    display: none;
+  }
+
+  #duel .mix-bldg-preview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #duel .mix-results-table.is-ledger .mix-group-row {
+    display: block;
+    margin-top: var(--space-2);
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+
+  #duel .mix-results-table.is-ledger .mix-group-row th {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+  }
+}

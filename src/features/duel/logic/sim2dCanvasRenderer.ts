@@ -2,6 +2,12 @@
  * issue 2016：2D 战场 Canvas 纯渲染器主入口（热路径零对象分配、双主题纯令牌、预留 4px 血条间距）。
  */
 import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE } from '../../../domain/sim2d/types';
+import {
+  drawAliveBuildings,
+  drawBuildingRangeRings,
+  drawCollapsedBuilding,
+  drawEjectedGarrisonMarker,
+} from './sim2dCanvasBuildings';
 import { drawEnvTerrainLayer, drawEnvTopBadges } from './sim2dCanvasEnv';
 import { drawCanvasHud, drawEffectsAndProjectiles, drawFacingMarker, drawUnitShape, type Sim2dCamera } from './sim2dCanvasLayers';
 import { drawHussiteCoverSectors, drawUnitAuraRings, drawUnitSpecialMarkers } from './sim2dCanvasSpecial';
@@ -16,6 +22,7 @@ export interface Sim2dCanvasDrawParams {
   readonly vm: Sim2dReplayViewModel;
   readonly frameIndex: number;
   readonly palette: Sim2dPalette;
+  readonly showBuildingRanges?: boolean;
   readonly onIconReady?: () => void;
 }
 
@@ -34,7 +41,7 @@ function ensureSortBuffers(n: number) {
   }
 }
 
-export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, onIconReady }: Sim2dCanvasDrawParams): void {
+export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, showBuildingRanges = true, onIconReady }: Sim2dCanvasDrawParams): void {
   if (width <= 0 || height <= 0) return;
   const { replay, deathTimes, blindUnitMask, retreatCapLines } = vm;
   const f = Math.min(Math.max(0, frameIndex), Math.max(0, replay.frameCount - 1));
@@ -125,7 +132,11 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
   }
 
   const frameBase = f * unitCount;
+  if (vm.hasBuildings) {
+    drawBuildingRangeRings(ctx, vm, f, cam, palette, showBuildingRanges);
+  }
   for (let i = 0; i < unitCount; i++) {
+    if (units[i]!.entityKind === 'building') continue;
     if (blindUnitMask[frameBase + i] !== 1) continue;
     const mr = vm.unitMinRanges[i]!;
     if (mr <= 0) continue;
@@ -145,16 +156,21 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
   drawUnitAuraRings(ctx, replay, frameBase, cam, palette);
   drawHussiteCoverSectors(ctx, replay, frameBase, cam, palette);
 
-  // 2. 阵亡淡出层（0..2s 淡出，常规残留 0.12 / 高密度 0.08 幽灵环与叉号；严格跳过 Unborn）
+  // 2. 阵亡/废墟淡出层（建筑绘碎石方座，其余绘幽灵环与叉号；严格跳过 Unborn）
   const restAlpha = denseMode ? 0.08 : 0.12;
   for (let i = 0; i < unitCount; i++) {
     const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
     if (unitFrames[off + 4] !== SIM2D_UNIT_STATE.Dead) continue;
+    const u = units[i]!;
     const dtDead = deathTimes[i]! >= 0 ? Math.max(0, t - deathTimes[i]!) : DEATH_FADE_SEC;
-    const alpha = dtDead < DEATH_FADE_SEC ? restAlpha + 0.45 * (1 - dtDead / DEATH_FADE_SEC) : restAlpha;
     const sx = toX(unitFrames[off]!);
     const sy = toY(unitFrames[off + 1]!);
-    const rPx = unitRadiusPx(units[i]!.outlineRadius);
+    if (u.entityKind === 'building') {
+      drawCollapsedBuilding(ctx, sx, sy, u.outlineRadius, u.side, dtDead, cam, palette);
+      continue;
+    }
+    const alpha = dtDead < DEATH_FADE_SEC ? restAlpha + 0.45 * (1 - dtDead / DEATH_FADE_SEC) : restAlpha;
+    const rPx = unitRadiusPx(u.outlineRadius);
     const cross = Math.max(denseMode ? 2 : 3, rPx * 0.42);
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -165,7 +181,7 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     ctx.arc(sx, sy, rPx * 0.78, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = units[i]!.side === 'a' ? palette.sideA : palette.sideB;
+    ctx.strokeStyle = u.side === 'a' ? palette.sideA : palette.sideB;
     ctx.beginPath();
     ctx.moveTo(sx - cross, sy - cross);
     ctx.lineTo(sx + cross, sy + cross);
@@ -175,10 +191,16 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     ctx.restore();
   }
 
-  // 3. 存活单位层（按 y 升序渲染）
+  // 3. 存活建筑主体层（位于废墟之上、可动单位之下）
+  if (vm.hasBuildings) {
+    drawAliveBuildings(ctx, vm, f, cam, palette, onIconReady);
+  }
+
+  // 4. 存活可移动单位层（跳过建筑，按 y 升序渲染）
   ensureSortBuffers(unitCount);
   let aliveCount = 0;
   for (let i = 0; i < unitCount; i++) {
+    if (units[i]!.entityKind === 'building') continue;
     const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
     const st = unitFrames[off + 4];
     if (st === SIM2D_UNIT_STATE.Dead || st === SIM2D_UNIT_STATE.Unborn) continue;
@@ -265,6 +287,10 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
       }
     }
 
+    if (u.spawnKind === 'garrison') {
+      drawEjectedGarrisonMarker(ctx, sx, sy, rPx, palette);
+    }
+
     if (replay.unitSpecialFrames) {
       const spOff = (frameBase + i) * SIM2D_UNIT_SPECIAL_STRIDE;
       drawUnitSpecialMarkers(
@@ -289,9 +315,11 @@ export function drawSim2dCanvas({ ctx, width, height, vm, frameIndex, palette, o
     }
   }
 
-  // 4. 特效与弹道层 + 5. 顶角环境标注与 HUD 层
+  // 5. 特效与弹道层 + 6. 顶角环境标注与 HUD 层
   drawEffectsAndProjectiles(ctx, replay, f, cam, palette);
   drawEnvTopBadges(ctx, cam, palette, vm.envView);
-  drawCanvasHud(ctx, cam, palette, vm.envView?.hudWatermark);
+  const baseWatermark = vm.envView?.hudWatermark ?? '开阔平地 2D';
+  const hudWatermark = vm.hasBuildings ? `${baseWatermark}${width < 420 ? ' ·建筑' : ' · 含阵地建筑'}` : baseWatermark;
+  drawCanvasHud(ctx, cam, palette, hudWatermark);
   ctx.restore();
 }

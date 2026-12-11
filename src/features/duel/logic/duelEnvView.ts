@@ -244,6 +244,8 @@ export function buildSim2dEnvOptions(envView: DuelBattleEnvView): Partial<Pick<S
   };
 }
 
+const clampShareTag = (tag: string, maxLen: number): string => (tag.length <= maxLen ? tag : tag.slice(0, Math.max(1, maxLen)));
+
 /**
  * 1200x630 分享图底注（默认态与非默认态均严格 <= 62 字，适配 ShareImage.tsx max=1080px / min 14px 零裁切）。
  */
@@ -255,7 +257,30 @@ export function buildDuelEnvShareNote(
   hasModeledSplash = false,
   envView?: DuelBattleEnvView | null,
   fallbackReason?: Sim2dFallbackNotice['reason'],
+  buildingTag?: string,
 ): string {
+  if (buildingTag) {
+    if (engineKind === 'sim2d') {
+      const seedText = isCustomSeed ? `#${seed}` : '固定布阵';
+      const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '；含友伤' : '；已关友伤') : '';
+      if (!envView || envView.isDefault) {
+        const tag = clampShareTag(buildingTag, 14);
+        return `2D 混编含阵地（${tag}；${seedText}${ffText}）；不含维修/进出/回血。`;
+      }
+      const fixedTail = `；${seedText}${ffText}）；不含维修/回血。`;
+      const prefix = `2D 阵地·${envView.shareEnvPhrase}（`;
+      const budget = Math.max(4, Math.min(14, 62 - (prefix.length + fixedTail.length)));
+      const tag = clampShareTag(buildingTag, budget);
+      return `${prefix}${tag}${fixedTail}`;
+    }
+    if (engineKind === 'analytic-fallback') {
+      if (fallbackReason === 'worker-error') {
+        return '快速解析估算（2D 推演异常回落；所配建筑与驻军未计入，不含友伤）。';
+      }
+      return '快速解析估算（超 120 上限回落；所配建筑与驻军未计入，不含友伤）。';
+    }
+    return '静态对照回落（当前建筑阵地无法交火或暂不适用 2D 仿真）；详见链接。';
+  }
   if (engineKind === 'sim2d') {
     if (!envView || envView.isDefault) {
       if (!isCustomSeed && !hasModeledSplash) {

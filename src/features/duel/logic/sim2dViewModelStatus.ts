@@ -2,8 +2,151 @@
  * issue 2046：2D 回放视图模型状态扩展（动态图例触发门控、阵营实时胶囊 [15..24] 与事件节点去重）。
  * 从 sim2dViewModel.ts / sim2dViewModelHelpers.ts 抽离以守住 ESLint 500/600 行线。
  */
-import type { Sim2dEvent, Sim2dSide, Sim2dSpecialMechId, Sim2dSpecialTelemetry } from '../../../domain/sim2d/types';
-import type { Sim2dReplayMarker, Sim2dSideSpecialPill } from './sim2dViewModel';
+import {
+  SIM2D_SPECIAL_MECH_ORDER,
+  SIM2D_UNIT_FRAME_STRIDE,
+  SIM2D_UNIT_STATE,
+  type Sim2dEvent,
+  type Sim2dReplay,
+  type Sim2dRowInput,
+  type Sim2dSide,
+  type Sim2dSpecialMechId,
+  type Sim2dSpecialTelemetry,
+} from '../../../domain/sim2d/types';
+import type { Sim2dPhaseInfo, Sim2dReplayMarker, Sim2dReplayViewModel, Sim2dSideSpecialPill } from './sim2dViewModel';
+
+const PHASE_EPS = 1e-6;
+
+export function computePeakRowHp(replay: Sim2dReplay): { peakRowHp: Float64Array; peakSideHpA: number; peakSideHpB: number } {
+  const totalRowsAll = replay.aRowCount + replay.bRowCount;
+  const peakRowHp = new Float64Array(totalRowsAll);
+  let peakSideHpA = 0;
+  let peakSideHpB = 0;
+  for (let f = 0; f < replay.frameCount; f++) {
+    const base = f * totalRowsAll;
+    let sumA = 0;
+    let sumB = 0;
+    for (let i = 0; i < replay.aRowCount; i++) {
+      const h = replay.rowHp[base + i] ?? 0;
+      if (h > peakRowHp[i]!) peakRowHp[i] = h;
+      sumA += h;
+    }
+    for (let i = 0; i < replay.bRowCount; i++) {
+      const flat = replay.aRowCount + i;
+      const h = replay.rowHp[base + flat] ?? 0;
+      if (h > peakRowHp[flat]!) peakRowHp[flat] = h;
+      sumB += h;
+    }
+    if (sumA > peakSideHpA) peakSideHpA = sumA;
+    if (sumB > peakSideHpB) peakSideHpB = sumB;
+  }
+  return { peakRowHp, peakSideHpA, peakSideHpB };
+}
+
+/** 二分查找最接近时刻 t 的帧索引。 */
+export function findSim2dFrameIndex(times: Float64Array, t: number): number {
+  const n = times.length;
+  if (n <= 1) return 0;
+  if (!Number.isFinite(t) || t <= 0) return 0;
+  if (t >= (times[n - 1] ?? 0) - PHASE_EPS) return n - 1;
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if ((times[mid] ?? 0) <= t + PHASE_EPS) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** 11 级顶栏实时阶段状态机（严格对齐 TRD）。 */
+export function deriveSim2dPhase(vm: Sim2dReplayViewModel, frameIndex: number): Sim2dPhaseInfo {
+  const { summary, replay, kind, opening, openingEndAt, openingMinRof, openingEffDelay, nonLastRowClearedTimes } = vm;
+  const last = Math.max(0, replay.frameCount - 1);
+  const f = Math.min(Math.max(0, frameIndex), last);
+  const t = replay.times[f] ?? 0;
+
+  if (summary.status === 'disengaged' && (f === last || (summary.keyTimes.disengagedAt !== null && t >= summary.keyTimes.disengagedAt - PHASE_EPS))) {
+    return { label: '双方脱离接战', tone: 'link', icon: 'info' };
+  }
+  if (f === last && summary.status === 'timeout') return { label: '模拟已停止', tone: 'link', icon: 'info' };
+  if (f === last) return { label: '战斗结束', tone: 'good', icon: 'check' };
+
+  let anyKiting = false,
+    anyMoving = false,
+    anyMeleeCombat = false,
+    anyRangedCombat = false;
+  const base = f * replay.unitCount;
+  for (let i = 0; i < replay.unitCount; i++) {
+    const state = replay.unitFrames[(base + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
+    if (state === SIM2D_UNIT_STATE.Dead || state === SIM2D_UNIT_STATE.Unborn) continue;
+    if (state === SIM2D_UNIT_STATE.Kiting) anyKiting = true;
+    if (state === SIM2D_UNIT_STATE.Moving) anyMoving = true;
+    if (state === SIM2D_UNIT_STATE.Windup || state === SIM2D_UNIT_STATE.Attacking) {
+      if (replay.units[i]!.ranged) anyRangedCombat = true;
+      else anyMeleeCombat = true;
+    }
+  }
+  const hasProj = (replay.projFrameOffsets[f + 1] ?? 0) > (replay.projFrameOffsets[f] ?? 0);
+
+  if (anyKiting) return { label: '远程拉扯后撤', tone: 'warn', icon: 'footprints' };
+  if (kind === 'mixed' && nonLastRowClearedTimes.some((ct) => ct <= t + PHASE_EPS) && anyMoving && !anyMeleeCombat) {
+    return { label: '前排清空 · 推进换行', tone: 'warn', icon: 'footprints' };
+  }
+  const ffAt = summary.keyTimes.firstFireAt;
+  if (opening && ffAt !== null && openingEndAt !== null && t >= ffAt - PHASE_EPS && t < openingEndAt - PHASE_EPS) {
+    const volley = Math.min(opening.volleys, Math.max(1, Math.floor(Math.max(0, t - ffAt - openingEffDelay + PHASE_EPS) / openingMinRof) + 1));
+    return { label: `远程先手齐射 · 第 ${volley} 轮`, tone: 'warn', icon: 'bow-arrow' };
+  }
+  if (kind === 'mixed' && anyMeleeCombat && (anyRangedCombat || hasProj)) return { label: '混编接敌 · 前后协同交锋', tone: 'bad', icon: 'swords' };
+  const inMelee = (summary.keyTimes.meleeContactAt !== null && t >= summary.keyTimes.meleeContactAt - PHASE_EPS) || anyMeleeCombat;
+  if (kind === 'one' && inMelee) return { label: '近战接敌 · 换血中', tone: 'bad', icon: 'swords' };
+  if (kind !== 'one' && inMelee) return { label: '近战接敌 · 包抄交锋中', tone: 'bad', icon: 'swords' };
+  if (anyRangedCombat || hasProj || (ffAt !== null && t >= ffAt - PHASE_EPS)) return { label: '远程对射 · 换血中', tone: 'bad', icon: 'bow-arrow' };
+  return { label: '前进接敌', tone: 'link', icon: 'footprints' };
+}
+
+export function auraShortLabelOf(rows: readonly Sim2dRowInput[]): string | null {
+  for (const r of rows) {
+    const kind = r.special?.unitAura?.kind;
+    if (!kind) continue;
+    if (kind === 'centurion' || kind === 'elite-centurion') return '百夫长光环';
+    if (kind === 'caocao') return '曹操攻速光环';
+    if (kind === 'liubei') return '刘备回血光环';
+    if (kind === 'sunjian') return '孙坚移速光环';
+  }
+  return null;
+}
+
+export function formationKindOf(rows: readonly Sim2dRowInput[]): 'monaspa' | 'coiled-serpent' | 'shield-wall' | null {
+  for (const r of rows) {
+    const kind = r.special?.formationAura?.kind;
+    if (kind) return kind;
+  }
+  return null;
+}
+
+export function collectActiveLegendMechs(allRowsIn: readonly Sim2dRowInput[], spTel: Sim2dSpecialTelemetry | undefined): Sim2dSpecialMechId[] {
+  const mechSet = new Set<Sim2dSpecialMechId>();
+  for (const r of allRowsIn) {
+    const sp = r.special;
+    if (!sp) continue;
+    if (sp.unitAura && ((spTel?.a.auraPeakCovered ?? 0) > 0 || (spTel?.b.auraPeakCovered ?? 0) > 0)) mechSet.add('unit-aura');
+    if (sp.formationAura && ((spTel?.a.formationPeakValue ?? 0) > 0 || (spTel?.b.formationPeakValue ?? 0) > 0)) mechSet.add('formation-aura');
+    if (sp.charge) mechSet.add('charge-attack');
+    if (sp.dismount) mechSet.add('dismount');
+    if (sp.regen) mechSet.add('regen');
+    if (sp.armorStrip) mechSet.add('armor-strip');
+    if (sp.killScaling) mechSet.add('kill-scaling');
+    if (sp.secondaryProjectile) mechSet.add('secondary-projectile');
+    if (sp.dodgeShield) mechSet.add('dodge-shield');
+    if (sp.meleeShield) mechSet.add('melee-shield');
+    if (sp.meleeReflection && ((spTel?.a.meleeReflectionHits ?? 0) > 0 || (spTel?.b.meleeReflectionHits ?? 0) > 0)) mechSet.add('melee-reflection');
+    if (sp.hussiteCover) mechSet.add('hussite-cover');
+  }
+  collectStatusLegendMechs(spTel, mechSet);
+  return SIM2D_SPECIAL_MECH_ORDER.filter((id) => mechSet.has(id));
+}
 
 export function collectStatusLegendMechs(spTel: Sim2dSpecialTelemetry | undefined, mechSet: Set<Sim2dSpecialMechId>): void {
   if (!spTel) return;

@@ -37,9 +37,19 @@ const SIM2D_BRIEF =
   '2D 逐单位仿真（默认开阔平地，支持高地坡度、散阵与窄口环境；含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透；默认计入标准远程溅射友军误伤与女真军事单位 -50% 减免）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。';
 const SIM2D_BRIEF_FF_OFF =
   '2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。';
+const SIM2D_MIXED_BRIEF =
+  '混编 2D 逐单位仿真（支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵、高地坡度、散阵与窄口、碰撞挤压、攻击前摇、弹道飞行、空间范围践踏/溅射/穿透与标准远程溅射友军误伤）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。';
+const SIM2D_MIXED_BRIEF_FF_OFF =
+  '混编 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。';
 
-function formatSim2dBrief(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean): string {
-  const base = !friendlyFireOnAllies && hasModeledSplash ? SIM2D_BRIEF_FF_OFF : SIM2D_BRIEF;
+function formatSim2dBrief(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean, mixed = false): string {
+  const base = mixed
+    ? !friendlyFireOnAllies && hasModeledSplash
+      ? SIM2D_MIXED_BRIEF_FF_OFF
+      : SIM2D_MIXED_BRIEF
+    : !friendlyFireOnAllies && hasModeledSplash
+      ? SIM2D_BRIEF_FF_OFF
+      : SIM2D_BRIEF;
   if (!envView || envView.isDefault) return base;
   return `当前环境：${envView.envAndMultPhrase}。${base}`;
 }
@@ -139,7 +149,7 @@ function ContactDisclosure({ sim2d = false }: { sim2d?: boolean }) {
           <li>2D 物理结算：逐单位执行移动包抄、碰撞分离、攻击前摇、弹道飞行与弹道学提前量、命中散布与流弹、近战圆形践踏及远程圆形溅射/直线穿透；高地按固定阵营高程差结算（独立副弹丸与固定真伤践踏免高地，最外层保底 <span className="num nw">1 点</span>伤害）；标准远程溅射默认计入对同侧友军的真实友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免），可于页面切换关闭对照微操避伤；近战践踏与直线穿透不伤及友军。</li>
           <li>特色机制实算：2D 引擎实算下马二阶段、剥甲、投射物闪避盾、胡斯派战车后排减伤、蓄力重击、固有回血、独立副弹丸、击杀成长、百夫长与三国英雄外放光环、莫纳斯帕/盘蛇阵/撒克逊盾墙编队光环、女真铁浮屠近战格挡盾（不耗敌方蓄力槽）与契丹札甲近战反伤（不可递归）、命中流血/箭毒/减速/叠攻速、伤员与失血增伤、同伴阵亡回血、吴国剑士低血变身、陆战充能远程爆发与葡萄牙火绳枪追踪提速；超限回落快速解析时暂未计入并在结果区标明，其余未建模机制另在黄卡列明。</li>
           <li>规模与回落：单侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>直接运行 2D 引擎；超过上限或用于盈亏平衡批量反解时自动回落快速解析引擎（不计高地、散阵、窄口、远程溅射友军误伤与上述 2D 实算特色机制）。</li>
-          <li>适用边界：高地不模拟战中上下坡移位；不含僧侣招降与僧侣/建筑治疗、箭塔/城堡建筑攻防、战中手动切形态与微操躲箭；其余未建模特殊能力（如火焰弓固有溅射、掷弹兵固有溅射、海战充能）另在结果区标明。</li>
+          <li>适用边界：高地不模拟战中上下坡移位；混编 2D 支持 9 种陆战防御建筑（箭塔系、城堡、城镇中心、炮塔、西西里城楼、保加利亚营垒、强化教堂）与驻军协同（含爆塔满血弹兵），单兵模式不含建筑攻防；均不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣招降与治疗、战中手动切形态与微操躲箭；其余未建模特殊能力（如火焰弓固有溅射、掷弹兵固有溅射、海战充能）另在结果区标明。</li>
         </ol>
       ) : (
         <ol className="contact-disclosure-list">
@@ -281,7 +291,15 @@ export function Sim2dMixedSummary({
   b: readonly Sim2dSummaryLine[];
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
-  const brief = formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash);
+  const brief = formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash, true);
+  const sideFormationText = (lines: readonly Sim2dSummaryLine[], bList: Sim2dSummary['a']['buildings']) => {
+    const parts = lines.map((l) => l.fighter.name);
+    for (const b of bList ?? []) {
+      const gar = b.garrisonInitial > 0 ? `（驻${b.garrisonInitial}）` : b.relicCount > 0 ? `（圣${b.relicCount}）` : '';
+      parts.push(`${b.name}×1${gar}`);
+    }
+    return parts.join(' / ') || '无';
+  };
   return (
     <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 混编仿真摘要">
       <h3>2D 混编仿真摘要</h3>
@@ -291,9 +309,9 @@ export function Sim2dMixedSummary({
           <Sim2dOpeningBlock summary={summary} opening={opening} />
         </Card>
         <Card title="阵型行序与2D交锋">
-          <p>A · {a.map((l) => l.fighter.name).join(' / ')}</p>
-          <p>B · {b.map((l) => l.fighter.name).join(' / ')}</p>
-          <p className="contact-order-note">2D 战场按行序分层布阵，前排先接敌承伤、后排自动包抄或越排射击，终局战损与下方逐兵种表严格同源。</p>
+          <p>A · {sideFormationText(a, summary.a.buildings)}</p>
+          <p>B · {sideFormationText(b, summary.b.buildings)}</p>
+          <p className="contact-order-note">2D 战场按行序分层布阵，前排先接敌承伤、后排自动包抄或越排射击，终局战损与下方战损表严格同源。</p>
         </Card>
       </div>
       <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>

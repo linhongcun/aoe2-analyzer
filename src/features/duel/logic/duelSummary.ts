@@ -267,24 +267,34 @@ export function summarizeSim2dGroup(a: Resolved, b: Resolved, s: Sim2dSummary): 
   };
 }
 
-/** issue 2016 / issue 2027：2D 混编胜负结论与指标单一真源（总计级一律写「含 Y 下马」防误标）。 */
+/** issue 2016 / issue 2027 / issue 2075：2D 混编胜负结论与指标单一真源（总计级一律写「含 Y 下马」防误标；含建筑时附建筑存活）。 */
 export function summarizeSim2dMixed(s: Sim2dSummary, input: MixedDuelInput): DuelSummary {
-  const mixedRatio = (tot: Sim2dSummary['a']['total']) =>
-    `${tot.alive} / ${tot.initial}${tot.dismountedAlive > 0 ? `（${formatMixedDismountTag(tot.dismountedAlive)}）` : ''}`;
+  const mixedRatio = (sideSummary: Sim2dSummary['a']) => {
+    const tot = sideSummary.total;
+    const bList = sideSummary.buildings;
+    const bTag = bList?.length ? `（含建筑 ${bList.filter((b) => b.alive).length}/${bList.length}）` : '';
+    const dTag = tot.dismountedAlive > 0 ? `（${formatMixedDismountTag(tot.dismountedAlive)}）` : '';
+    return `${tot.alive} / ${tot.initial}${bTag}${dTag}`;
+  };
   if (s.status === 'win' && (s.winner === 'a' || s.winner === 'b')) {
     const side = s.winner;
     const civZh = civByEn(input[side].civ)?.zh ?? input[side].civ;
-    const tot = s[side].total;
+    const sideSummary = s[side];
+    const tot = sideSummary.total;
+    const bList = sideSummary.buildings;
+    const bAlive = bList?.filter((b) => b.alive).length ?? 0;
+    const aliveVal = bList?.length
+      ? `${tot.alive} / ${tot.initial}（建筑 ${bAlive}/${bList.length}${tot.dismountedAlive > 0 ? ` · ${formatMixedDismountTag(tot.dismountedAlive)}` : ''}）`
+      : tot.dismountedAlive > 0
+        ? `${tot.alive} / ${tot.initial}（${formatMixedDismountTag(tot.dismountedAlive)}）`
+        : `${tot.alive} / ${tot.initial} 个`;
     return {
       winner: side,
       icon: 'trophy',
       headline: `${side.toUpperCase()} 方 · ${civZh}获胜`,
       metrics: [
         { prefix: '用时 ', value: `${formatHp(s.duration)} 游戏秒` },
-        {
-          prefix: '剩余 ',
-          value: tot.dismountedAlive > 0 ? `${tot.alive} / ${tot.initial}（${formatMixedDismountTag(tot.dismountedAlive)}）` : `${tot.alive} / ${tot.initial} 个`,
-        },
+        { prefix: '剩余 ', value: aliveVal },
       ],
     };
   }
@@ -306,8 +316,8 @@ export function summarizeSim2dMixed(s: Sim2dSummary, input: MixedDuelInput): Due
     headline: stopLabel,
     metrics: [
       { prefix: '用时 ', value: `${formatHp(s.duration)} 游戏秒` },
-      { prefix: 'A 剩 ', value: mixedRatio(s.a.total) },
-      { prefix: 'B 剩 ', value: mixedRatio(s.b.total) },
+      { prefix: 'A 剩 ', value: mixedRatio(s.a) },
+      { prefix: 'B 剩 ', value: mixedRatio(s.b) },
     ],
   };
 }

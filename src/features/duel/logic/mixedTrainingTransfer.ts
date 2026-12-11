@@ -12,7 +12,7 @@ import { findFormOwnersForSubform, FORM_KIND_META, resolveUnitOrForm } from '../
 import type { MixedFieldError, MixedSideView, MixedTechOption } from './mixedDuel';
 
 type MixedNotice = Extract<ProductionTransferNotice, { source: 'mixed-duel' }>;
-export type MixedTrainingTransfer = { errors: MixedFieldError[] } | { to: string; notice: MixedNotice };
+export type MixedTrainingTransfer = { errors: MixedFieldError[] } | { neutral: string } | { to: string; notice: MixedNotice };
 
 const unlockIds: readonly number[] = PRODUCTION_UNLOCK_TECH_IDS;
 // Pinned .dat (empires2_x2_p1.dat, DE Update 188329) + UGC Guide combat attributes in eco:
@@ -90,6 +90,9 @@ export function isUnclassifiedTransferEcoEffect(
 }
 
 export function mixedTrainingTransfer(context: ProductionContext, input: MixedSideInput, side: 'a' | 'b', view: MixedSideView): MixedTrainingTransfer {
+  if (input.rows.length === 0 && (input.buildings?.length ?? 0) > 0) {
+    return { neutral: '纯建筑守波不适用野战训练总价' };
+  }
   if (!view.army) return { errors: view.errors };
   const age = Number(input.age);
   const ids = input.techs.map(Number);
@@ -129,6 +132,11 @@ export function mixedTrainingTransfer(context: ProductionContext, input: MixedSi
   const setup = { civ: input.civ, age, techs: ids, walk: 0, farm: 0, rows: [] };
   for (const id of ids) {
     const tech = context.core.techById[id]!;
+    const opt = optionById.get(id);
+    if (opt && opt.rows.length === 0) {
+      omitted.push(`${tech.zh}（仅适用于防御建筑或驻军）`);
+      continue;
+    }
     const data = DAT.techs[tech.en];
     if (data?.id !== id) {
       fail('techs', `${tech.zh}的条件无法完整换算为训练计价。`);

@@ -21,6 +21,13 @@ export function MixedTrainingAction({
 }) {
   const label = `${side.toUpperCase()} 方`;
   const titleId = `mix-${side}-training-title`;
+  if ('neutral' in transfer) {
+    return (
+      <p className="note mix-training-neutral" data-t="mix-training-pure-bldg">
+        {transfer.neutral}
+      </p>
+    );
+  }
   if ('to' in transfer) {
     return (
       <aside className="mix-training is-ready" aria-labelledby={titleId}>
