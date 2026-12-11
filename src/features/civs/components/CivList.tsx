@@ -7,6 +7,7 @@ import { DLCS } from '../../../domain/dlc';
 import { TYPE_ZH } from '../../../domain/ratings';
 import type { CivType } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
+import { scrollToCatalogToolbar } from '../../../shared/ui/CatalogMobileBar';
 import { CatalogFilterToggle, CatalogResultBar, CatalogShell, CatalogToolbar, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
@@ -40,6 +41,9 @@ export default function CivList() {
   const [listReturnTargetEn, setListReturnTargetEn] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const stickyFilterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const filterOpenSourceRef = useRef<'toolbar' | 'sticky'>('toolbar');
+  const filterOpenSigRef = useRef('');
   const filterCloseRef = useRef<HTMLButtonElement>(null);
   const detailCloseRef = useRef<HTMLButtonElement>(null);
   const { key: sourceKey, idx: sourceIdx } = readReturnHistoryEntry();
@@ -66,6 +70,7 @@ export default function CivList() {
 
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
   const filterCount = (filters.ty ? 1 : 0) + (filters.dlc ? 1 : 0) + conditions.length;
+  const filterCondSig = `${filters.ty}\0${filters.dlc}\0${conditions.map((item) => item.token).join(',')}`;
   const resolved = context ? resolveRequirements(conditions, context) : [];
   const selected = new Set(conditions.map((item) => item.token));
   const detail = detailEn ? civByEn(detailEn) : undefined;
@@ -122,14 +127,44 @@ export default function CivList() {
     return () => window.cancelAnimationFrame(frame);
   }, [restoreRequest, result.loading, result.blocked, result.civs]);
 
+  const setStickyFilterBtnNode = useCallback((node: HTMLButtonElement | null) => {
+    stickyFilterBtnRef.current = node;
+  }, []);
+
+  const openFilterPanel = useCallback(
+    (source: 'toolbar' | 'sticky') => {
+      filterOpenSourceRef.current = source;
+      filterOpenSigRef.current = filterCondSig;
+      setPanel('filter');
+    },
+    [filterCondSig],
+  );
+
   const closePanel = useCallback(() => {
     const restore = detailOpen ? detailEn : null;
+    const closingFilter = panel === 'filter';
+    const condChanged = closingFilter && filterCondSig !== filterOpenSigRef.current;
+    const slotEl = closingFilter ? document.querySelector<HTMLElement>('#list .cat-toolbar-slot') : null;
+    const headerEl = closingFilter ? document.querySelector<HTMLElement>('header.topbar') : null;
+    const headerH = headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 60;
+    const toolbarOffscreen = Boolean(slotEl && slotEl.getBoundingClientRect().height > 0 && slotEl.getBoundingClientRect().bottom <= headerH);
     setPanel(null);
+    if (condChanged && toolbarOffscreen) {
+      scrollToCatalogToolbar(slotEl);
+      requestAnimationFrame(() => {
+        (toggleRef.current ?? searchRef.current)?.focus({ preventScroll: true });
+      });
+      return;
+    }
     requestAnimationFrame(() => {
-      const target = restore ? document.querySelector<HTMLButtonElement>(`#grid .card[data-civ="${CSS.escape(restore)}"] .civ-preview-btn`) : toggleRef.current;
+      const target = restore
+        ? document.querySelector<HTMLButtonElement>(`#grid .card[data-civ="${CSS.escape(restore)}"] .civ-preview-btn`)
+        : closingFilter && filterOpenSourceRef.current === 'sticky'
+          ? (stickyFilterBtnRef.current ?? document.querySelector<HTMLButtonElement>('#list [data-cat-mobile-filter="true"]') ?? toggleRef.current)
+          : toggleRef.current;
       (target ?? searchRef.current)?.focus({ preventScroll: true });
     });
-  }, [detailOpen, detailEn]);
+  }, [detailOpen, detailEn, panel, filterCondSig]);
 
   useEffect(() => {
     const target = detailOpen ? detailCloseRef.current : panel === 'filter' ? filterCloseRef.current : null;
@@ -232,7 +267,7 @@ export default function CivList() {
                     open={panel === 'filter'}
                     controls="filter-panel"
                     alwaysVisible
-                    onClick={() => (panel === 'filter' ? closePanel() : setPanel('filter'))}
+                    onClick={() => (panel === 'filter' ? closePanel() : openFilterPanel('toolbar'))}
                   />
                 </div>
               </div>
@@ -240,6 +275,22 @@ export default function CivList() {
             resultBar={<CatalogResultBar count={resultCountContent} actions={<CatalogViewToggle value={view} onChange={setView} />} activeBar={activeFilterBar} />}
           />
         }
+        mobileQuickBar={{
+          current: 'civs',
+          regionLabel: '快捷搜索与筛选文明',
+          searchLabel: '快速搜索文明',
+          searchPlaceholder: '搜索文明、英文或拼音',
+          primaryInputId: 'q',
+          query: filters.q,
+          onQueryChange: (value) => changeFilters({ q: value }),
+          activeFilterCount: filterCount,
+          filterMode: 'drawer',
+          onFilterTrigger: () => (panel === 'filter' ? closePanel() : openFilterPanel('sticky')),
+          filterExpanded: panel === 'filter',
+          filterControlsId: 'filter-panel',
+          primaryFilterRef: toggleRef,
+          onStickyFilterBtnNode: setStickyFilterBtnNode,
+        }}
       />
       {result.blocked && (
         <div className="requirements-blocked" data-testid="requirements-blocked" role="alert">

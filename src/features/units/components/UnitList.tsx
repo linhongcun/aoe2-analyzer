@@ -115,6 +115,7 @@ export default function UnitList() {
   );
   const dirty = Boolean(q || t || a || dlc || civ || role);
   const secondaryCount = [t, a, dlc].filter(Boolean).length;
+  const activeFilterCount = [civ, role, t, a, dlc].filter(Boolean).length;
   const reset = () => {
     setQ('');
     setT('');
@@ -200,7 +201,28 @@ export default function UnitList() {
 
   return (
     <section id="units" className="pane">
-      <CatalogShell current="units" title="单位" en="Units" metricUnit="个单位系列" metricNote="按升级系列折叠计数" description="查找单位并打开详情。" toolbar={toolbar} />
+      <CatalogShell
+        current="units"
+        title="单位"
+        en="Units"
+        metricUnit="个单位系列"
+        metricNote="按升级系列折叠计数"
+        description="查找单位并打开详情。"
+        toolbar={toolbar}
+        mobileQuickBar={{
+          current: 'units',
+          regionLabel: '快捷搜索与筛选单位',
+          searchLabel: '快速搜索单位',
+          searchPlaceholder: '搜索单位、拼音或别名',
+          primaryInputId: 'uq',
+          query: q,
+          onQueryChange: setQ,
+          activeFilterCount,
+          filterMode: 'scroll-to-panel',
+          onFilterTrigger: () => setFiltersOpen(true),
+          primaryFilterRef: toggle,
+        }}
+      />
       {!core ? <Loading /> : !r.length ? (
         <div className="unit-filter-empty" role="status">
           <Icon name="search" /><h2>没有符合条件的单位</h2><p>试试减少文明、兵种、时代或资料片等条件。</p>
