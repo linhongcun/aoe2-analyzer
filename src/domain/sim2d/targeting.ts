@@ -2,6 +2,8 @@
  * issue 2044：自 steering.ts 抽离的纯领域索敌与距离辅助模块（仅依赖 ./types，零循环引用）。
  * 通过数学精确下界剪枝与无闭包平手比较保持 <= 60 逐比特等价及 A<->B 严格镜像对称。
  */
+import { SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
+import type { SpatialGrid } from './spatialGrid';
 import { SIM2D_PHYSICS, type Sim2dRuntimeUnit } from './types';
 
 const EPS = 1e-9;
@@ -25,13 +27,16 @@ export function isAboveMinRange(minRange: number, d: number): boolean {
   return minRange <= EPS || d >= minRange - 1e-6;
 }
 
-/** 严格镜像对称平手比较器：(|y|, y, rowIndex, slotInRow) */
+/** 严格镜像对称平手比较器：(|y|, y, rowIndex, buildingIndex, slotInRow) */
 export function compareMirrorTie(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
   const ay = Math.abs(a.y);
   const by = Math.abs(b.y);
   if (Math.abs(ay - by) > EPS) return ay - by;
   if (Math.abs(a.y - b.y) > EPS) return a.y - b.y;
   if (a.rowIndex !== b.rowIndex) return a.rowIndex - b.rowIndex;
+  const ab = a.buildingIndex ?? -1;
+  const bb = b.buildingIndex ?? -1;
+  if (ab !== bb) return ab - bb;
   return a.slotInRow - b.slotInRow;
 }
 
@@ -195,4 +200,59 @@ export function selectRangedTarget(
   const annulusPick = bestNonOverkill ?? bestAnnulus;
   if (annulusPick) return { target: annulusPick, inAnnulus: true, nearestEnemy, nearestDist };
   return { target: bestOutside ?? nearestEnemy, inAnnulus: false, nearestEnemy, nearestDist };
+}
+
+/** 绕翼避障方向（镜像对称切向选择，窄口贴壁折向中轴防假死锁） */
+export function computeFlankDirection(
+  u: Sim2dRuntimeUnit,
+  dirX: number,
+  dirY: number,
+  units: readonly Sim2dRuntimeUnit[],
+  grid: SpatialGrid,
+  neighbors: number[],
+  maxCombatR: number,
+  chokeHalfWidth?: number,
+): [number, number] {
+  const queryR = Math.max(u.combatRadius * 3.0 + 0.3, (u.combatRadius + maxCombatR) * 1.45 + 0.05);
+  grid.queryRadius(u.x, u.y, queryR, neighbors);
+  let blocked = false;
+  let blockerY = 0;
+  for (let i = 0; i < neighbors.length; i++) {
+    const f = units[neighbors[i]!]!;
+    if (f.id === u.id || !f.alive || f.side !== u.side) continue;
+    const dx = f.x - u.x;
+    const dy = f.y - u.y;
+    const thresh = (u.combatRadius + f.combatRadius) * 1.45;
+    const dist2 = dx * dx + dy * dy;
+    if (dist2 > EPS * EPS && dist2 < thresh * thresh) {
+      const dist = Math.sqrt(dist2);
+      if ((dx * dirX + dy * dirY) / dist > 0.55) {
+        blocked = true;
+        blockerY = f.y;
+        break;
+      }
+    }
+  }
+  if (!blocked) return [dirX, dirY];
+  const t1x = -dirY;
+  const t1y = dirX;
+  const t2x = dirY;
+  const t2y = -dirX;
+  let wantYSign = Math.abs(u.y) > 1e-6 ? (u.y > 0 ? 1 : -1) : u.y >= blockerY ? 1 : -1;
+  let axialW = 0.35;
+  let tangentW = 0.65;
+  if (chokeHalfWidth !== undefined) {
+    const maxY = Math.max(0, chokeHalfWidth - u.collisionRadius);
+    const wallBand = Math.max(SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_MIN, u.combatRadius * SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_WALL_BAND_RADIUS_MULT);
+    if (Math.abs(u.y) >= maxY - wallBand && Math.abs(u.y) > 1e-6) wantYSign = u.y > 0 ? -1 : 1;
+    axialW = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_FLANK_AXIAL_WEIGHT;
+    tangentW = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_FLANK_TANGENT_WEIGHT;
+  }
+  const useT1 = Math.abs(t1y) > EPS ? t1y * wantYSign >= 0 : t1x * u.sideSign >= 0;
+  const tx = useT1 ? t1x : t2x;
+  const ty = useT1 ? t1y : t2y;
+  const bx = axialW * dirX + tangentW * tx;
+  const by = axialW * dirY + tangentW * ty;
+  const norm = Math.hypot(bx, by);
+  return norm > EPS ? [bx / norm, by / norm] : [dirX, dirY];
 }

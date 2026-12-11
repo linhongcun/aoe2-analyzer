@@ -212,7 +212,7 @@ export function createDeathHealHook(input: Sim2dInput, telemetry: Sim2dSpecialTe
 
       for (let i = 0; i < ctx.units.length; i++) {
         const u = ctx.units[i]!;
-        if (!u.alive || u.hp >= u.maxHp - EPS) continue;
+        if (!u.alive || u.entityKind === 'building' || u.hp >= u.maxHp - EPS) continue;
         let matched: ActiveHealZone | null = null;
         for (let k = 0; k < zones.length; k++) {
           const z = zones[k]!;

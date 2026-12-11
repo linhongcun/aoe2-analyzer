@@ -210,7 +210,7 @@ export class Sim2dRecorder {
       unitData[base + 2] = u.facing;
       unitData[base + 3] = u.alive && u.maxHp > 0 ? Math.max(0, Math.min(1, u.hp / u.maxHp)) : 0;
       unitData[base + 4] = u.alive ? u.state : SIM2D_UNIT_STATE.Dead;
-      if (u.alive) {
+      if (u.alive && u.rowIndex >= 0) {
         const rIdx = u.side === 'a' ? u.rowIndex : this.aRowCount + u.rowIndex;
         if (rIdx >= 0 && rIdx < totalRows) {
           rowAlive[rIdx]! += 1;

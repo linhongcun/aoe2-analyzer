@@ -13,7 +13,7 @@ export function createArmorStripHook(input: Sim2dInput, telemetry: Sim2dSpecialT
   return {
     id: 'armor-strip',
     onHit(ctx, attacker, target, hit) {
-      if (attacker.isDynamicSpawn || !hit.isMelee || hit.isSplash || !target.alive) return;
+      if (attacker.isDynamicSpawn || !hit.isMelee || hit.isSplash || !target.alive || target.entityKind === 'building') return;
       if (!rowSpecial(input, attacker)?.armorStrip) return;
       const maxM = Math.max(0, (target.fighter.armor['近战'] ?? 0) + target.special.formationArmorBonus + target.special.lowHpMeleeArmorDelta);
       const maxP = Math.max(0, (target.fighter.armor['穿刺'] ?? 0) + target.special.formationArmorBonus + target.special.lowHpPierceArmorDelta);

@@ -44,7 +44,7 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
   return {
     id: 'hussite-cover',
     onSpawn(_ctx, unit) {
-      if (!HUSSITE_UIDS.has(unit.uid)) otherAllyAlive[unit.side]++;
+      if (unit.entityKind !== 'building' && !HUSSITE_UIDS.has(unit.uid)) otherAllyAlive[unit.side]++;
       if (unit.isDynamicSpawn || !activeSide[unit.side]) return;
       if (rowSpecial(input, unit)?.hussiteCover) {
         if (!unit.special.custom) unit.special.custom = {};
@@ -53,7 +53,7 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
       }
     },
     onDeath(_ctx, victim) {
-      if (!HUSSITE_UIDS.has(victim.uid)) {
+      if (victim.entityKind !== 'building' && !HUSSITE_UIDS.has(victim.uid)) {
         otherAllyAlive[victim.side] = Math.max(0, otherAllyAlive[victim.side] - 1);
       }
     },
@@ -68,7 +68,7 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
       unit.special.custom.hussiteActive = otherAllyAlive[unit.side] > 0;
     },
     onProjectileIntercept(ctx, proj, target) {
-      if (proj.attackerSide === target.side || HUSSITE_UIDS.has(target.uid)) return;
+      if (proj.attackerSide === target.side || target.entityKind === 'building' || HUSSITE_UIDS.has(target.uid)) return;
       if (!activeSide[target.side]) return;
       const wagons = wagonsBySide[target.side];
       if (!wagons.length) return;

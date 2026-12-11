@@ -69,7 +69,12 @@ async function handleBatch(runId: number, input: Sim2dBatchInput): Promise<void>
       return;
     }
     const seed = batchRunSeed(baseSeed, k);
-    const res = runSim2d({ a: input.a, b: input.b, options: { ...input.options, seed, recordReplay: false } });
+    const res = runSim2d({
+      a: input.a,
+      b: input.b,
+      ...(input.buildings ? { buildings: input.buildings } : {}),
+      options: { ...input.options, seed, recordReplay: false },
+    });
     if (res.status === 'fallback') {
       scope?.postMessage({ type: 'batch-result', runId, outcome: res });
       return;

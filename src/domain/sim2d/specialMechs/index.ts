@@ -163,11 +163,14 @@ export interface ResolvedSpecialMechs {
   readonly hasSpecial: boolean;
 }
 
-/** 依据纯数据 input.options.enabledHookIds 按冻结拓扑序装配特殊机制钩子，100% 兼容 Worker 线协议。 */
+/** 依据纯数据 input.options.enabledHookIds 与建筑 onHitDot 按冻结拓扑序装配特殊机制钩子，100% 兼容 Worker 线协议。 */
 export function resolveSpecialMechHooks(input: Sim2dInput): ResolvedSpecialMechs {
   const rawIds = input.options?.enabledHookIds;
-  if (!rawIds?.length) return { hooks: [], hasSpecial: false };
-  const enabled = new Set<string>(rawIds);
+  const hasBuildingDot =
+    Boolean(input.buildings?.a?.some((b) => Boolean(b.onHitDot))) || Boolean(input.buildings?.b?.some((b) => Boolean(b.onHitDot)));
+  if (!rawIds?.length && !hasBuildingDot) return { hooks: [], hasSpecial: false };
+  const enabled = new Set<string>(rawIds ?? []);
+  if (hasBuildingDot) enabled.add('on-hit-dot');
   const telemetry = createSpecialMechTelemetry(input.a.length, input.b.length);
   const hooks: Sim2dHook[] = [];
   for (const id of SIM2D_SPECIAL_MECH_ORDER) {

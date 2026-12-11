@@ -41,8 +41,13 @@ export function createOnHitDotHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
       list.length = write;
     },
     onHit(ctx, attacker, target, hit) {
-      if (attacker.isDynamicSpawn || hit.isDot || hit.isReflection || target.side === attacker.side || !target.alive) return;
-      const cfg = rowSpecial(input, attacker)?.onHitDot;
+      if (hit.isDot || hit.isReflection || target.side === attacker.side || !target.alive) return;
+      const cfg =
+        attacker.entityKind === 'building' && attacker.buildingIndex !== undefined
+          ? (attacker.side === 'a' ? input.buildings?.a : input.buildings?.b)?.[attacker.buildingIndex]?.onHitDot
+          : attacker.isDynamicSpawn
+            ? undefined
+            : rowSpecial(input, attacker)?.onHitDot;
       if (!cfg) return;
       if (cfg.kind === 'bleed' && (!hit.isMelee || hit.isSplash)) return;
       if (cfg.kind === 'poison' && hit.isMelee) return;
@@ -59,7 +64,7 @@ export function createOnHitDotHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
       });
 
       const sideTel = telemetry[attacker.side];
-      const rowTel = sideTel.rows[attacker.rowIndex];
+      const rowTel = attacker.rowIndex >= 0 ? sideTel.rows[attacker.rowIndex] : undefined;
       if (cfg.kind === 'bleed') {
         sideTel.bleedTriggers += 1;
         if (rowTel) rowTel.bleedTriggers += 1;

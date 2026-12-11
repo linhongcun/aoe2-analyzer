@@ -15,7 +15,7 @@ export interface ReflectionKillerEntry {
 
 export function commitPendingReflections(params: {
   reflections: Sim2dReflectionDamageRequest[];
-  rowStatsOf: (side: Sim2dSide, rowIndex: number) => RowCombatStats | undefined;
+  rowStatsOf: (attackerId: number, side: Sim2dSide, rowIndex: number) => RowCombatStats | undefined;
   killerByVictim: Map<number, ReflectionKillerEntry>;
   onDamageOccurred: () => void;
   emitEffect: (e: Sim2dEffectEmit) => void;
@@ -33,7 +33,7 @@ export function commitPendingReflections(params: {
     const appliedRef = Math.max(0, Math.min(Math.max(0, target.hp), r.damage));
     target.hp -= r.damage;
     onDamageOccurred();
-    const rs = rowStatsOf(source.side, source.rowIndex);
+    const rs = rowStatsOf(source.id, source.side, source.rowIndex);
     if (rs && target.side !== source.side) {
       rs.damageDealt += appliedRef;
     }

@@ -6,6 +6,15 @@ import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
 import type { KiteOptions } from '../contactKite';
 import type { Sim2dElevation, Sim2dElevationModifiersBySide, Sim2dFormation, Sim2dTerrain } from './battleEnv';
+import type {
+  Sim2dBatchBuildingSampleFields,
+  Sim2dBatchBuildingSummaryFields,
+  Sim2dBuildingPlacement,
+  Sim2dBuildingsBySide,
+  Sim2dBuildingSummary,
+  Sim2dEntityKind,
+  Sim2dGarrisonSummary,
+} from './buildingTypes';
 import type { Sim2dRowSpecialConfig, Sim2dSpecialTelemetry } from './specialTypes';
 
 export const SIM2D_ENGINE_VERSION = 'sim2d-v1' as const;
@@ -76,6 +85,8 @@ export const SIM2D_EFFECT_KIND = {
   LowHpTransform: 12,
   DeathHealZone: 13,
   RangedChargeBurst: 14,
+  BuildingCollapse: 15,
+  GarrisonEject: 16,
 } as const;
 export type Sim2dEffectKindCode = (typeof SIM2D_EFFECT_KIND)[keyof typeof SIM2D_EFFECT_KIND];
 
@@ -141,6 +152,7 @@ export interface Sim2dOptions {
 export interface Sim2dInput {
   readonly a: readonly Sim2dRowInput[];
   readonly b: readonly Sim2dRowInput[];
+  readonly buildings?: Sim2dBuildingsBySide;
   readonly options?: Sim2dOptions;
 }
 
@@ -189,6 +201,8 @@ export interface Sim2dRowSummary {
 
 export interface Sim2dSideSummary {
   readonly rows: readonly Sim2dRowSummary[];
+  readonly buildings?: readonly Sim2dBuildingSummary[];
+  readonly garrison?: readonly Sim2dGarrisonSummary[];
   readonly total: {
     readonly initial: number;
     readonly spawned: number;
@@ -259,7 +273,15 @@ export interface Sim2dUnitMeta {
   readonly cost: Cost;
   readonly costTotal: number;
   readonly isDynamicSpawn?: boolean;
-  readonly spawnKind?: 'dismount' | 'extra';
+  readonly spawnKind?: 'dismount' | 'extra' | 'garrison';
+  readonly entityKind?: Sim2dEntityKind;
+  readonly bid?: number;
+  readonly minRange?: number;
+  readonly placement?: Sim2dBuildingPlacement;
+  readonly garrisonCapacity?: number;
+  readonly initialGarrisonCount?: number;
+  readonly initialRelicCount?: number;
+  readonly sourceBuildingIndex?: number;
   readonly shieldMax?: number;
   readonly hasCharge?: boolean;
   readonly killScaleMax?: number;
@@ -283,7 +305,9 @@ export type Sim2dEventKind =
   | 'aura_source_lost'
   | 'first_low_hp_transform'
   | 'first_death_heal'
-  | 'first_ranged_charge';
+  | 'first_ranged_charge'
+  | 'building_destroyed'
+  | 'garrison_ejected';
 
 export interface Sim2dEvent {
   readonly kind: Sim2dEventKind;
@@ -291,6 +315,9 @@ export interface Sim2dEvent {
   readonly side?: Sim2dSide | 'both';
   readonly rowIndex?: number;
   readonly uid?: number;
+  readonly buildingIndex?: number;
+  readonly bid?: number;
+  readonly ejectedCount?: number;
   readonly x?: number;
   readonly y?: number;
 }
@@ -332,13 +359,14 @@ export type Sim2dOutcome = { readonly status: 'ok'; readonly summary: Sim2dSumma
 export interface Sim2dBatchInput {
   readonly a: readonly Sim2dRowInput[];
   readonly b: readonly Sim2dRowInput[];
+  readonly buildings?: Sim2dBuildingsBySide;
   readonly baseSeed?: number;
   /** 1..20，默认 5 */
   readonly runs?: number;
   readonly options?: Omit<Sim2dOptions, 'seed' | 'recordReplay'>;
 }
 
-export interface Sim2dBatchSample {
+export interface Sim2dBatchSample extends Sim2dBatchBuildingSampleFields {
   readonly seed: number;
   readonly status: Sim2dStatus;
   readonly winner: Sim2dSide | 'draw' | null;
@@ -355,7 +383,7 @@ export interface Sim2dBatchSample {
   readonly bMountedLostTotal: number;
 }
 
-export interface Sim2dBatchSummary {
+export interface Sim2dBatchSummary extends Sim2dBatchBuildingSummaryFields {
   readonly engine: typeof SIM2D_ENGINE_VERSION;
   readonly baseSeed: number;
   readonly runs: number;
@@ -382,6 +410,18 @@ export interface Sim2dBatchSummary {
 
 export type Sim2dBatchOutcome = { readonly status: 'ok'; readonly batch: Sim2dBatchSummary } | Sim2dFallback;
 
+export {
+  SIM2D_DEFENSE_BUILDING_IDS,
+  SIM2D_MAX_BUILDINGS_PER_SIDE,
+  type Sim2dBuildingPlacement,
+  type Sim2dBuildingSecondaryConfig,
+  type Sim2dBuildingsBySide,
+  type Sim2dBuildingSlotInput,
+  type Sim2dBuildingSummary,
+  type Sim2dEntityKind,
+  type Sim2dGarrisonGroupInput,
+  type Sim2dGarrisonSummary,
+} from './buildingTypes';
 export {
   SIM2D_BATTLE_ENV_PHYSICS,
   type Sim2dElevation,

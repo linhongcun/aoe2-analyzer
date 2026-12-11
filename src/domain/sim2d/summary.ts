@@ -2,6 +2,7 @@
  * issue 2015：单局阵营摘要与多局批跑统计汇总（供 engine.ts 与 worker.ts 共用）。
  */
 import type { Cost } from '../types';
+import { augmentBatchSampleWithBuildings, augmentBatchSummaryWithBuildings } from './buildingSummary';
 import { costSum } from './formation';
 import type { KiteSideState } from './steering';
 import {
@@ -188,22 +189,25 @@ export function buildSideSummary(
 }
 
 export function sampleFromSummary(seed: number, s: Sim2dSummary): Sim2dBatchSample {
-  return {
-    seed,
-    status: s.status,
-    winner: s.winner,
-    duration: s.duration,
-    aAlive: s.a.total.alive,
-    bAlive: s.b.total.alive,
-    aHp: s.a.total.hp,
-    bHp: s.b.total.hp,
-    aLostTotal: s.a.total.lostCost.total,
-    bLostTotal: s.b.total.lostCost.total,
-    aDismountedAlive: s.a.total.dismountedAlive,
-    bDismountedAlive: s.b.total.dismountedAlive,
-    aMountedLostTotal: s.a.total.mountedLostCost.total,
-    bMountedLostTotal: s.b.total.mountedLostCost.total,
-  };
+  return augmentBatchSampleWithBuildings(
+    {
+      seed,
+      status: s.status,
+      winner: s.winner,
+      duration: s.duration,
+      aAlive: s.a.total.alive,
+      bAlive: s.b.total.alive,
+      aHp: s.a.total.hp,
+      bHp: s.b.total.hp,
+      aLostTotal: s.a.total.lostCost.total,
+      bLostTotal: s.b.total.lostCost.total,
+      aDismountedAlive: s.a.total.dismountedAlive,
+      bDismountedAlive: s.b.total.dismountedAlive,
+      aMountedLostTotal: s.a.total.mountedLostCost.total,
+      bMountedLostTotal: s.b.total.mountedLostCost.total,
+    },
+    s,
+  );
 }
 
 export function aggregateBatchSamples(baseSeed: number, samples: readonly Sim2dBatchSample[], computeMs: number): Sim2dBatchSummary {
@@ -257,28 +261,31 @@ export function aggregateBatchSamples(baseSeed: number, samples: readonly Sim2dB
   const mid = Math.floor(durations.length / 2);
   const median = durations.length % 2 === 1 ? durations[mid]! : (durations[mid - 1]! + durations[mid]!) / 2;
 
-  return {
-    engine: SIM2D_ENGINE_VERSION,
-    baseSeed,
-    runs,
-    aWins,
-    bWins,
-    draws,
-    incomplete,
-    aWinRate: aWins / runs,
-    bWinRate: bWins / runs,
-    duration: { mean: durSum / runs, median, min: durations[0]!, max: durations[durations.length - 1]! },
-    aAlive: { mean: aAliveSum / runs, min: aAliveMin, max: aAliveMax },
-    bAlive: { mean: bAliveSum / runs, min: bAliveMin, max: bAliveMax },
-    aHpMean: aHpSum / runs,
-    bHpMean: bHpSum / runs,
-    aLostTotalMean: aLostSum / runs,
-    bLostTotalMean: bLostSum / runs,
-    aDismountedAliveMean: aDisAliveSum / runs,
-    bDismountedAliveMean: bDisAliveSum / runs,
-    aMountedLostTotalMean: aMountedLostSum / runs,
-    bMountedLostTotalMean: bMountedLostSum / runs,
+  return augmentBatchSummaryWithBuildings(
+    {
+      engine: SIM2D_ENGINE_VERSION,
+      baseSeed,
+      runs,
+      aWins,
+      bWins,
+      draws,
+      incomplete,
+      aWinRate: aWins / runs,
+      bWinRate: bWins / runs,
+      duration: { mean: durSum / runs, median, min: durations[0]!, max: durations[durations.length - 1]! },
+      aAlive: { mean: aAliveSum / runs, min: aAliveMin, max: aAliveMax },
+      bAlive: { mean: bAliveSum / runs, min: bAliveMin, max: bAliveMax },
+      aHpMean: aHpSum / runs,
+      bHpMean: bHpSum / runs,
+      aLostTotalMean: aLostSum / runs,
+      bLostTotalMean: bLostSum / runs,
+      aDismountedAliveMean: aDisAliveSum / runs,
+      bDismountedAliveMean: bDisAliveSum / runs,
+      aMountedLostTotalMean: aMountedLostSum / runs,
+      bMountedLostTotalMean: bMountedLostSum / runs,
+      samples,
+      computeMs,
+    },
     samples,
-    computeMs,
-  };
+  );
 }

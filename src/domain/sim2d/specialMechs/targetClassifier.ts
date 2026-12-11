@@ -18,6 +18,7 @@ export function isShipUnit(u: Sim2dRuntimeUnit): boolean {
 }
 
 export function isOrganicLandTarget(u: Sim2dRuntimeUnit): boolean {
+  if (u.entityKind === 'building') return false;
   return !isMechanicalSiegeUnit(u) && !isShipUnit(u);
 }
 
