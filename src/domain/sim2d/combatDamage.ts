@@ -4,7 +4,16 @@
 import { totalDamage } from '../damageCore';
 import { activePassThrough, activeRangedSplash } from '../contactValidate';
 import { damageByClass, fighterProjectiles, type Fighter } from '../duelFighter';
-import { SIM2D_PROJ_KIND, type Sim2dPreAttackPatch, type Sim2dProjectileKindCode, type Sim2dRuntimeUnit } from './types';
+import {
+  SIM2D_PROJ_KIND,
+  type Sim2dHook,
+  type Sim2dHookContext,
+  type Sim2dMeleeInterceptContext,
+  type Sim2dPreAttackPatch,
+  type Sim2dProjectileKindCode,
+  type Sim2dRuntimeProjectile,
+  type Sim2dRuntimeUnit,
+} from './types';
 
 export type BaseDamageCache = Map<Fighter, Map<Fighter, number>>;
 export type OverrideFighterCache = Map<Fighter, Map<Readonly<Record<string, number>>, Fighter>>;
@@ -116,4 +125,76 @@ export function inferProjectileKind(f: Fighter): Sim2dProjectileKindCode {
   if ('近战' in f.attack && (f.attack['近战'] ?? 0) > 0) return SIM2D_PROJ_KIND.Thrown;
   if ((f.contact?.projectileSpeed ?? 0) >= 7.4 && (f.contact?.accuracyDispersion ?? 0) >= 0.45) return SIM2D_PROJ_KIND.Bullet;
   return SIM2D_PROJ_KIND.Arrow;
+}
+
+export function runPreAttackHooks(
+  hooks: readonly Sim2dHook[],
+  hookCtx: Sim2dHookContext,
+  attacker: Sim2dRuntimeUnit,
+  target: Sim2dRuntimeUnit,
+): Sim2dPreAttackPatch | undefined {
+  if (!hooks.length) return undefined;
+  let flat = 0;
+  let meleeBonus = 0;
+  let konaBonusAtk = 0;
+  let hamaskBonusAtk = 0;
+  let chargeBlast: Sim2dPreAttackPatch['chargeBlast'];
+  let mult = 1;
+  let ignoreArmor = false;
+  let touched = false;
+  for (let i = 0; i < hooks.length; i++) {
+    const p = hooks[i]!.onPreAttack?.(hookCtx, attacker, target);
+    if (!p) continue;
+    touched = true;
+    if (p.flatBonusDamage) flat += p.flatBonusDamage;
+    if (p.meleeAttackBonus) meleeBonus += p.meleeAttackBonus;
+    if (p.konaBonusAtk) konaBonusAtk += p.konaBonusAtk;
+    if (p.hamaskBonusAtk) hamaskBonusAtk += p.hamaskBonusAtk;
+    if (p.chargeBlast && !chargeBlast) chargeBlast = p.chargeBlast;
+    if (p.damageMultiplier !== undefined) mult *= p.damageMultiplier;
+    if (p.ignoreArmor) ignoreArmor = true;
+  }
+  return touched
+    ? {
+        flatBonusDamage: flat,
+        ...(meleeBonus ? { meleeAttackBonus: meleeBonus } : {}),
+        ...(konaBonusAtk ? { konaBonusAtk } : {}),
+        ...(hamaskBonusAtk ? { hamaskBonusAtk } : {}),
+        ...(chargeBlast ? { chargeBlast } : {}),
+        damageMultiplier: mult,
+        ignoreArmor,
+      }
+    : undefined;
+}
+
+export function runInterceptHooks(
+  hooks: readonly Sim2dHook[],
+  hookCtx: Sim2dHookContext,
+  proj: Sim2dRuntimeProjectile,
+  target: Sim2dRuntimeUnit,
+): { blocked: boolean; mult: number } {
+  if (!hooks.length) return { blocked: false, mult: 1 };
+  let mult = 1;
+  for (let i = 0; i < hooks.length; i++) {
+    const res = hooks[i]!.onProjectileIntercept?.(hookCtx, proj, target);
+    if (!res) continue;
+    if (res.action === 'block') return { blocked: true, mult: 0 };
+    if (res.action === 'mitigate') mult *= Math.max(0, res.multiplier);
+  }
+  return { blocked: false, mult };
+}
+
+export function runMeleeInterceptHooks(
+  hooks: readonly Sim2dHook[],
+  hookCtx: Sim2dHookContext,
+  attacker: Sim2dRuntimeUnit,
+  target: Sim2dRuntimeUnit,
+  info: Sim2dMeleeInterceptContext,
+): boolean {
+  if (!hooks.length) return false;
+  for (let i = 0; i < hooks.length; i++) {
+    const res = hooks[i]!.onMeleeIntercept?.(hookCtx, attacker, target, info);
+    if (res?.action === 'block') return true;
+  }
+  return false;
 }

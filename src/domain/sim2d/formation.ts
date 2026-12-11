@@ -4,11 +4,19 @@
 import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
 import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS, type Sim2dFormation, type Sim2dTerrain } from './battleEnv';
+import {
+  computeBuildingInitialGap,
+  hasBuildingsInput,
+  layoutSideBuildingsAndField,
+  toBuildingUnitMeta,
+} from './buildingPlacement';
 import { computeCombatRadius, computeInitialGap, effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
 import { unitInitialSeed } from './rng';
 import {
   SIM2D_PHYSICS,
   SIM2D_UNIT_STATE,
+  type Sim2dBuildingsBySide,
+  type Sim2dEntityKind,
   type Sim2dRowInput,
   type Sim2dRowSpecialConfig,
   type Sim2dRuntimeUnit,
@@ -76,9 +84,14 @@ export interface CreateUnitParams {
   facing: number;
   battleSeed: number;
   isDynamicSpawn: boolean;
-  spawnKind?: 'dismount' | 'extra';
+  spawnKind?: 'dismount' | 'extra' | 'garrison';
+  entityKind?: Sim2dEntityKind;
+  buildingIndex?: number;
+  garrisonGroupIndex?: number;
+  canFire?: boolean;
   collisionRadius?: number;
   outlineRadius?: number;
+  combatRadiusOverride?: number;
   nextAttackStartAt?: number;
 }
 
@@ -86,7 +99,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
   const c = p.fighter.contact;
   const collisionRadius = p.collisionRadius ?? effectiveCollisionRadius(p.fighter);
   const outlineRadius = p.outlineRadius ?? effectiveOutlineRadius(p.fighter);
-  const combatRadius = computeCombatRadius(collisionRadius, outlineRadius);
+  const combatRadius = p.combatRadiusOverride ?? computeCombatRadius(collisionRadius, outlineRadius);
   const rawDelay = p.fighter.ranged ? (c?.attackDelaySeconds ?? c?.firstHitDelay ?? 0) : 0;
   const attackDelay = Math.max(0, Math.min(rawDelay, p.fighter.rof));
   const projectileSpeed = c?.projectileSpeed ?? SIM2D_PHYSICS.DEFAULT_PROJ_SPEED;
@@ -111,6 +124,10 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     blastAttackLevel: c?.blastAttackLevel ?? 0,
     friendlyFireDamage: c?.friendlyFireDamage ?? 1,
     hasGuidance: Boolean(c?.ballistics || c?.projectileGuidance),
+    entityKind: p.entityKind ?? 'field',
+    ...(p.buildingIndex !== undefined ? { buildingIndex: p.buildingIndex } : {}),
+    ...(p.garrisonGroupIndex !== undefined ? { garrisonGroupIndex: p.garrisonGroupIndex } : {}),
+    ...(p.canFire !== undefined ? { canFire: p.canFire } : {}),
     isDynamicSpawn: p.isDynamicSpawn,
     spawnKind: p.spawnKind,
     maxHp: p.fighter.hp,
@@ -157,6 +174,7 @@ export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConf
     costTotal: isDismountSpawn ? 0 : costSum(u.fighter.cost),
     ...(u.isDynamicSpawn ? { isDynamicSpawn: true } : {}),
     ...(u.spawnKind ? { spawnKind: u.spawnKind } : {}),
+    ...(u.entityKind === 'garrison' ? { entityKind: 'garrison' as const, sourceBuildingIndex: u.buildingIndex } : {}),
     ...(rowSpecial?.dodgeShield && !u.isDynamicSpawn ? { shieldMax: rowSpecial.dodgeShield.maxCharges } : {}),
     ...(rowSpecial?.charge && !u.isDynamicSpawn ? { hasCharge: true } : {}),
     ...(rowSpecial?.killScaling && !u.isDynamicSpawn ? { killScaleMax: rowSpecial.killScaling.maxStacks } : {}),
@@ -177,27 +195,20 @@ export interface FormationEnvOptions {
   readonly terrain?: Sim2dTerrain;
 }
 
-function layoutSide(
+function layoutFieldSubset(
   side: Sim2dSide,
-  rows: readonly Sim2dRowInput[],
+  indexed: readonly { row: Sim2dRowInput; rowIndex: number }[],
   frontEdgeDist: number,
   battleSeed: number,
   startId: number,
   env?: FormationEnvOptions,
-): Sim2dRuntimeUnit[] {
+): { units: Sim2dRuntimeUnit[]; cursorX: number; nextId: number; rowGap: number } {
   const sideSign: 1 | -1 = side === 'a' ? 1 : -1;
   const facing = side === 'a' ? 0 : Math.PI;
   const isStaggered = env?.formation === 'staggered';
   const chokeHalfWidth = env?.terrain === 'chokepoint' ? SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH : undefined;
   const spacing = isStaggered ? SIM2D_PHYSICS.FORMATION_SPACING * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT : SIM2D_PHYSICS.FORMATION_SPACING;
   const rowGap = isStaggered ? SIM2D_PHYSICS.ROW_GAP * SIM2D_BATTLE_ENV_PHYSICS.STAGGERED_SPACING_MULT : SIM2D_PHYSICS.ROW_GAP;
-  // 自然列阵：近战行在前，远程行在后，同类保持原输入顺序
-  const indexed = rows.map((row, rowIndex) => ({ row, rowIndex }));
-  indexed.sort((x, y) => {
-    const xr = x.row.fighter.ranged ? 1 : 0;
-    const yr = y.row.fighter.ranged ? 1 : 0;
-    return xr !== yr ? xr - yr : x.rowIndex - y.rowIndex;
-  });
 
   const out: Sim2dRuntimeUnit[] = [];
   let cursorX = frontEdgeDist;
@@ -247,16 +258,56 @@ function layoutSide(
     }
     cursorX += rOut + (ranks - 1) * pitch + rOut + rowGap;
   }
-  return out;
+  return { units: out, cursorX, nextId, rowGap };
+}
+
+function layoutSide(
+  side: Sim2dSide,
+  rows: readonly Sim2dRowInput[],
+  frontEdgeDist: number,
+  battleSeed: number,
+  startId: number,
+  env?: FormationEnvOptions,
+): Sim2dRuntimeUnit[] {
+  const indexed = rows.map((row, rowIndex) => ({ row, rowIndex }));
+  indexed.sort((x, y) => {
+    const xr = x.row.fighter.ranged ? 1 : 0;
+    const yr = y.row.fighter.ranged ? 1 : 0;
+    return xr !== yr ? xr - yr : x.rowIndex - y.rowIndex;
+  });
+  return layoutFieldSubset(side, indexed, frontEdgeDist, battleSeed, startId, env).units;
 }
 
 /** 生成 A/B 严格镜像对称的初始编队（(x_B, y_B) === (-x_A_mirror, +y_A_mirror)） */
-export function buildFormations(a: readonly Sim2dRowInput[], b: readonly Sim2dRowInput[], battleSeed: number, env?: FormationEnvOptions): FormationResult {
-  const initialGap = computeInitialGap(a, b);
+export function buildFormations(
+  a: readonly Sim2dRowInput[],
+  b: readonly Sim2dRowInput[],
+  battleSeed: number,
+  env?: FormationEnvOptions,
+  buildings?: Sim2dBuildingsBySide,
+): FormationResult {
+  if (!hasBuildingsInput(buildings)) {
+    const initialGap = computeInitialGap(a, b);
+    const halfGap = initialGap / 2;
+    const unitsA = layoutSide('a', a, halfGap, battleSeed, 0, env);
+    const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length, env);
+    const units = [...unitsA, ...unitsB];
+    const metas = units.map((u) => toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special));
+    return { units, metas, initialGap };
+  }
+  const initialGap = computeBuildingInitialGap(a, b, buildings, env);
   const halfGap = initialGap / 2;
-  const unitsA = layoutSide('a', a, halfGap, battleSeed, 0, env);
-  const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length, env);
+  const bldsA = buildings?.a ?? [];
+  const bldsB = buildings?.b ?? [];
+  const unitsA = layoutSideBuildingsAndField('a', a, bldsA, halfGap, battleSeed, 0, layoutFieldSubset, env);
+  const unitsB = layoutSideBuildingsAndField('b', b, bldsB, halfGap, battleSeed, unitsA.length, layoutFieldSubset, env);
   const units = [...unitsA, ...unitsB];
-  const metas = units.map((u) => toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special));
+  const metas = units.map((u) => {
+    if (u.entityKind === 'building' && u.buildingIndex !== undefined) {
+      const slot = (u.side === 'a' ? bldsA : bldsB)[u.buildingIndex]!;
+      return toBuildingUnitMeta(u, slot, u.buildingIndex);
+    }
+    return toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special);
+  });
   return { units, metas, initialGap };
 }

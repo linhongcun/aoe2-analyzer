@@ -16,7 +16,7 @@ export function createKillScalingHook(input: Sim2dInput, telemetry: Sim2dSpecial
   return {
     id: 'kill-scaling',
     onDeath(_ctx, victim, killer) {
-      if (!killer || !killer.alive || killer.side === victim.side || killer.isDynamicSpawn) return;
+      if (!killer || !killer.alive || killer.side === victim.side || killer.isDynamicSpawn || victim.entityKind === 'building') return;
       const cfg = rowSpecial(input, killer)?.killScaling;
       if (!cfg) return;
       if (NON_MILITARY_UIDS.has(victim.uid)) return;

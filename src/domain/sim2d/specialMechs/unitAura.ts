@@ -21,6 +21,7 @@ function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConf
 }
 
 function matchesAuraTarget(cfg: Sim2dRowUnitAuraConfig, ally: Sim2dRuntimeUnit): boolean {
+  if (ally.entityKind === 'building') return false;
   if (cfg.targetUnits?.length && cfg.targetUnits.includes(ally.uid)) return true;
   if (cfg.targetClasses?.length && ally.datClass !== undefined && cfg.targetClasses.includes(ally.datClass)) return true;
   return false;

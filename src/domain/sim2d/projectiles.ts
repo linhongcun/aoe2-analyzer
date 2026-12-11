@@ -13,7 +13,7 @@ import { SIM2D_EFFECT_KIND, SIM2D_PHYSICS, type Sim2dPreAttackPatch, type Sim2dR
 import {
   computeCachedHitDamage,
   computeRawSingleHitDamage,
-  rowStatsOf,
+  entityStatsOf,
   runInterceptHooks,
   type BaseDamageCache,
   type CombatContext,
@@ -40,7 +40,7 @@ function pointToSegment(px: number, py: number, ax: number, ay: number, bx: numb
 function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjectile, attacker: Sim2dRuntimeUnit | undefined): void {
   const splash = activeRangedSplash(p.attackerFighter);
   if (!splash) return;
-  const rs = rowStatsOf(ctx, p.attackerSide, p.attackerRowIndex);
+  const rs = entityStatsOf(ctx, p.attackerId, p.attackerSide, p.attackerRowIndex);
   ctx.grid.queryRadius(p.landX, p.landY, splash.radius + ctx.maxOutlineR + 0.1, ctx.neighbors);
   let hitAnyEnemy = false;
   for (let i = 0; i < ctx.neighbors.length; i++) {
@@ -48,7 +48,7 @@ function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjec
     if (!k.alive) continue;
     if (Math.hypot(k.x - p.landX, k.y - p.landY) - k.outlineRadius > splash.radius + 1e-6) continue;
     if (k.side !== p.attackerSide) {
-      const ic = runInterceptHooks(ctx, p, k);
+      const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k);
       if (ic.blocked) continue;
       hitAnyEnemy = true;
       const isPrimary = k.id === p.primaryTargetId;
@@ -200,7 +200,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
     const nextX = p.startX + p.dirX * nextTraveled;
     const nextY = p.startY + p.dirY * nextTraveled;
     const attacker = p.attackerId >= 0 && p.attackerId < units.length ? units[p.attackerId] : undefined;
-    const rs = rowStatsOf(ctx, p.attackerSide, p.attackerRowIndex);
+    const rs = entityStatsOf(ctx, p.attackerId, p.attackerSide, p.attackerRowIndex);
 
     // 类型 A：rangedSplash（仅抵达落点结算圆形溅射，飞行中段跳过单位碰撞，守 5c-1c）
     if (p.tier === 'ranged-splash') {
@@ -223,7 +223,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       for (let h = 0; h < hits.length; h++) {
         const k = hits[h]!.unit;
         if (p.hitUnitIds.has(k.id)) continue;
-        const ic = runInterceptHooks(ctx, p, k);
+        const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k);
         if (ic.blocked) {
           p.active = false;
           break;
@@ -285,7 +285,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       if (primary && primary.alive) {
         const seg = pointToSegment(primary.x, primary.y, prevX, prevY, nextX, nextY);
         if (seg.dist <= primary.outlineRadius + SIM2D_PHYSICS.PROJ_HIT_RADIUS) {
-          const ic = runInterceptHooks(ctx, p, primary);
+          const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, primary);
           p.active = false;
           if (!ic.blocked) {
             const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, primary.side);
@@ -319,7 +319,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         const strayHits = sweepEnemiesOnSegment(ctx, p, wx, wy, p.landX, p.landY, p.primaryTargetId);
         if (strayHits.length > 0) {
           const k = strayHits[0]!.unit;
-          const ic = runInterceptHooks(ctx, p, k);
+          const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k);
           if (!ic.blocked) {
             const strayFactor = p.fullStrayDamage ? 1 : 0.5;
             const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
@@ -356,7 +356,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, excludeId);
       if (hits.length > 0) {
         const k = hits[0]!.unit;
-        const ic = runInterceptHooks(ctx, p, k);
+        const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k);
         p.active = false;
         if (!ic.blocked) {
           const strayFactor = p.fullStrayDamage ? 1 : 0.5;

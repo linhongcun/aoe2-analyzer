@@ -4,7 +4,7 @@
  */
 import type { Unit } from '../types';
 import type { Fighter } from '../duelFighter';
-import type { Sim2dEffectKindCode, Sim2dEvent, Sim2dProjectileKindCode, Sim2dSide, Sim2dUnitStateCode } from './types';
+import type { Sim2dEffectKindCode, Sim2dEntityKind, Sim2dEvent, Sim2dProjectileKindCode, Sim2dSide, Sim2dUnitStateCode } from './types';
 
 export interface Sim2dDotInstance {
   readonly attackerId: number;
@@ -84,8 +84,12 @@ export interface Sim2dRuntimeUnit {
   readonly blastAttackLevel: number;
   readonly friendlyFireDamage: number;
   readonly hasGuidance: boolean;
+  readonly entityKind: Sim2dEntityKind;
+  readonly buildingIndex?: number;
+  readonly garrisonGroupIndex?: number;
+  readonly canFire?: boolean;
   readonly isDynamicSpawn: boolean;
-  readonly spawnKind?: 'dismount' | 'extra';
+  readonly spawnKind?: 'dismount' | 'extra' | 'garrison';
   maxHp: number;
   hp: number;
   alive: boolean;
@@ -155,7 +159,7 @@ export interface Sim2dDynamicSpawnRequest {
   readonly side: Sim2dSide;
   readonly rowIndex: number;
   readonly slotInRow?: number;
-  readonly spawnKind?: 'dismount' | 'extra';
+  readonly spawnKind?: 'dismount' | 'extra' | 'garrison';
   readonly uid: number;
   readonly fighter: Fighter;
   readonly x: number;

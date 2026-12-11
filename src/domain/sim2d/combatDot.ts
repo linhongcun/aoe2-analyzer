@@ -10,7 +10,7 @@ const EPS = 1e-9;
 export interface CommitDotsParams {
   readonly dots: Sim2dDotDamageRequest[];
   readonly units: readonly Sim2dRuntimeUnit[];
-  readonly rowStatsOf: (side: Sim2dSide, rowIndex: number) => RowCombatStats | undefined;
+  readonly rowStatsOf: (attackerId: number, side: Sim2dSide, rowIndex: number) => RowCombatStats | undefined;
   readonly telemetry?: Sim2dSpecialTelemetry;
   readonly killerByVictim: Map<number, { attacker: Sim2dRuntimeUnit | null; attackerSide: Sim2dSide; attackerRowIndex: number }>;
   readonly onDamageOccurred: () => void;
@@ -31,7 +31,7 @@ export function commitPendingDots(params: CommitDotsParams): void {
     victim.hp = Math.max(0, victim.hp - applied);
     onDamageOccurred();
 
-    const rs = rowStatsOf(dot.attackerSide, dot.attackerRowIndex);
+    const rs = rowStatsOf(dot.attackerId, dot.attackerSide, dot.attackerRowIndex);
     if (rs) {
       if (victim.side !== dot.attackerSide) rs.damageDealt += applied;
       else rs.friendlyFireDamage += applied;
@@ -39,7 +39,7 @@ export function commitPendingDots(params: CommitDotsParams): void {
 
     if (telemetry && victim.side !== dot.attackerSide) {
       const sideTel = telemetry[dot.attackerSide];
-      const rowTel = sideTel.rows[dot.attackerRowIndex];
+      const rowTel = dot.attackerRowIndex >= 0 ? sideTel.rows[dot.attackerRowIndex] : undefined;
       if (dot.kind === 'bleed') {
         sideTel.bleedDamage += applied;
         if (rowTel) rowTel.bleedDamage += applied;

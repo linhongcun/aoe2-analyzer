@@ -3,6 +3,8 @@
  * 五阶段 Jacobi 同步循环 + 离手在途弹道尾流收敛 + 末帧严格 === 同源不变量。
  */
 import { clampChokeY, createElevationContext, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
+import { createBuildingRuntimeState, entityStatsOf, handleBuildingCollapse } from './buildingCombat';
+import { buildSideSummaryWithBuildings } from './buildingSummary';
 import {
   estimateRangedExpectedDamage,
   inferProjectileKind,
@@ -78,16 +80,13 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const hooks = [...resolvedSpecial.hooks];
   if (runtime?.hooks?.length) {
     const seen = new Set(hooks.map((h) => h.id));
-    for (let i = 0; i < runtime.hooks.length; i++) {
-      const h = runtime.hooks[i]!;
-      if (!seen.has(h.id)) {
-        seen.add(h.id);
-        hooks.push(h);
-      }
+    for (const h of runtime.hooks) {
+      if (!seen.has(h.id)) { seen.add(h.id); hooks.push(h); }
     }
   }
 
-  const { units, metas } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode });
+  const { units, metas } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode }, input.buildings);
+  const buildingState = createBuildingRuntimeState(input.buildings);
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];
   let maxCombatR = 0.25;
@@ -100,22 +99,9 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
   }
 
-  const statsA: RowCombatStats[] = input.a.map(() => ({
-    damageDealt: 0,
-    friendlyFireDamage: 0,
-    friendlyFireKills: 0,
-    shotsFired: 0,
-    shotsHit: 0,
-    strayHits: 0,
-  }));
-  const statsB: RowCombatStats[] = input.b.map(() => ({
-    damageDealt: 0,
-    friendlyFireDamage: 0,
-    friendlyFireKills: 0,
-    shotsFired: 0,
-    shotsHit: 0,
-    strayHits: 0,
-  }));
+  const zeroRowStats = (): RowCombatStats => ({ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 });
+  const statsA: RowCombatStats[] = input.a.map(zeroRowStats);
+  const statsB: RowCombatStats[] = input.b.map(zeroRowStats);
   const kiteA: KiteSideState = { enabled: Boolean(opts?.kite?.a), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
   const kiteB: KiteSideState = { enabled: Boolean(opts?.kite?.b), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
 
@@ -191,7 +177,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       const dx = req.targetX - sx;
       const dy = req.targetY - sy;
       const flightDist = Math.max(1e-6, Math.hypot(dx, dy));
-      const rs = attacker.side === 'a' ? statsA[attacker.rowIndex] : statsB[attacker.rowIndex];
+      const rs = entityStatsOf(combatCtx, attacker.id, attacker.side, attacker.rowIndex);
       if (rs) rs.shotsFired++;
       projectiles.push({
         id: projIdSeq++,
@@ -273,6 +259,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     neighbors: scratch.neighbors,
     statsA,
     statsB,
+    buildingState,
     hooks,
     hookCtx,
     elevation: elevationCtx,
@@ -301,6 +288,11 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       }
     },
     onRowDepleted: (side, rowIndex, uid) => recorder.recordEvent({ kind: 'row_depleted', t: time, side, rowIndex, uid }),
+    onBuildingCollapse: (victim) =>
+      handleBuildingCollapse({
+        ctx: combatCtx, victim, battleSeed: seed, chokeHalfWidth, unitsA, unitsB, metas,
+        onRadiusExpand: (cR, oR) => { if (cR > maxCombatR) maxCombatR = cR; if (oR > maxOutlineR) maxOutlineR = oR; },
+      }),
     onDamageOccurred: () => {
       noProgressTimer = 0;
     },
@@ -322,10 +314,10 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       if (!u.alive) continue;
       if (u.side === 'a') {
         aliveA++;
-        if (!u.fighter.ranged) hasMeleeA = true;
+        if (!u.fighter.ranged && u.entityKind !== 'building') hasMeleeA = true;
       } else {
         aliveB++;
-        if (!u.fighter.ranged) hasMeleeB = true;
+        if (!u.fighter.ranged && u.entityKind !== 'building') hasMeleeB = true;
       }
     }
 
@@ -423,7 +415,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         recorder.recordEvent({ kind: 'disengaged', t: time, side: 'both' });
         break;
       }
-      if (noProgressTimer >= SIM2D_PHYSICS.NO_PROGRESS_SEC - EPS && projectiles.length === 0) {
+      const hasActiveDot = units.some((u) => u.alive && u.special.dotInstances.some((inst) => inst.expiresAt > time + EPS));
+      if (noProgressTimer >= SIM2D_PHYSICS.NO_PROGRESS_SEC - EPS && projectiles.length === 0 && !hasActiveDot) {
         if ((kiteA.triggered || kiteB.triggered) && (kiteA.enabled || kiteB.enabled)) {
           status = 'disengaged';
           disengagedAt = time;
@@ -444,16 +437,9 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     if (units[i]!.side === 'a') finalAliveA++;
     else finalAliveB++;
   }
-  if (finalAliveA === 0 && finalAliveB === 0) {
-    status = 'draw';
-    winner = 'draw';
-  } else if (finalAliveA > 0 && finalAliveB === 0) {
-    status = 'win';
-    winner = 'a';
-  } else if (finalAliveB > 0 && finalAliveA === 0) {
-    status = 'win';
-    winner = 'b';
-  }
+  if (finalAliveA === 0 && finalAliveB === 0) { status = 'draw'; winner = 'draw'; }
+  else if (finalAliveA > 0 && finalAliveB === 0) { status = 'win'; winner = 'a'; }
+  else if (finalAliveB > 0 && finalAliveA === 0) { status = 'win'; winner = 'b'; }
 
   recorder.recordEvent({ kind: 'battle_end', t: time, ...(winner ? { side: winner === 'draw' ? 'both' : winner } : {}) });
   recorder.capture(time, units, projectiles, true, resolvedSpecial.telemetry);
@@ -466,8 +452,12 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     status,
     winner,
     duration: time,
-    a: buildSideSummary('a', input.a, units, statsA, kiteA),
-    b: buildSideSummary('b', input.b, units, statsB, kiteB),
+    a: buildingState.hasBuildingsA
+      ? buildSideSummaryWithBuildings('a', input.a, units, statsA, kiteA, buildingState)
+      : buildSideSummary('a', input.a, units, statsA, kiteA),
+    b: buildingState.hasBuildingsB
+      ? buildSideSummaryWithBuildings('b', input.b, units, statsB, kiteB, buildingState)
+      : buildSideSummary('b', input.b, units, statsB, kiteB),
     keyTimes: { firstFireAt, firstFireSide, meleeContactAt, disengagedAt },
     ...(resolvedSpecial.hasSpecial && resolvedSpecial.telemetry ? { specialTelemetry: resolvedSpecial.telemetry } : {}),
     computeMs: Math.max(0, nowMs() - t0),
@@ -490,7 +480,10 @@ export function runSim2dBatch(input: Sim2dBatchInput, runtime?: Sim2dRuntimeOpti
   const samples: Sim2dBatchSample[] = [];
   for (let k = 0; k < runs; k++) {
     const seed = batchRunSeed(baseSeed, k);
-    const res = runSim2d({ a: input.a, b: input.b, options: { ...input.options, seed, recordReplay: false } }, runtime);
+    const res = runSim2d(
+      { a: input.a, b: input.b, ...(input.buildings ? { buildings: input.buildings } : {}), options: { ...input.options, seed, recordReplay: false } },
+      runtime,
+    );
     if (res.status === 'fallback') return res;
     samples.push(sampleFromSummary(seed, res.summary));
   }

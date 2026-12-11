@@ -2,7 +2,23 @@
  * issue 2015：2D 仿真准入校验与自动降级单一事实源（对齐 contactValidate.ts + P2-4 补全）。
  */
 import type { Fighter } from '../duelFighter';
-import { SIM2D_MAX_PER_SIDE, SIM2D_PHYSICS, type Sim2dFallback, type Sim2dInput, type Sim2dRowInput, type Sim2dSide } from './types';
+import {
+  buildingCombatGarrisonCount,
+  buildingSlotCanFire,
+  hasAnyReachableStaticAttack,
+  hasBuildingsInput,
+} from './buildingPlacement';
+import { buildFormations } from './formation';
+import {
+  SIM2D_MAX_BUILDINGS_PER_SIDE,
+  SIM2D_MAX_PER_SIDE,
+  SIM2D_PHYSICS,
+  type Sim2dBuildingSlotInput,
+  type Sim2dFallback,
+  type Sim2dInput,
+  type Sim2dRowInput,
+  type Sim2dSide,
+} from './types';
 
 const EPS = 1e-9;
 
@@ -136,15 +152,93 @@ function checkRowFighter(side: Sim2dSide, row: Sim2dRowInput): Sim2dFallback | n
   return null;
 }
 
+function checkBuildingSlot(side: Sim2dSide, slot: Sim2dBuildingSlotInput): Sim2dFallback | null {
+  const label = sideLabel(side);
+  const f = slot.fighter;
+  if (
+    !Number.isSafeInteger(slot.bid) ||
+    slot.bid <= 0 ||
+    (slot.placement !== 'front' && slot.placement !== 'middle' && slot.placement !== 'rear') ||
+    !Number.isSafeInteger(slot.capacity) ||
+    slot.capacity < 0 ||
+    !Number.isSafeInteger(slot.primaryShots) ||
+    slot.primaryShots < 0
+  ) {
+    return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑槽位配置无效`, side, unitName: f.name };
+  }
+  const relicCount = slot.relicCount ?? 0;
+  if (!Number.isSafeInteger(relicCount) || relicCount < 0) {
+    return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」圣物数量无效`, side, unitName: f.name };
+  }
+  const combatGar = buildingCombatGarrisonCount(slot);
+  if (combatGar + relicCount > slot.capacity) {
+    return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」驻军数超过容量上限`, side, unitName: f.name };
+  }
+  if (!f.contact) {
+    return { status: 'fallback', reason: 'missing-collision', message: `${label}方建筑「${f.name}」缺少有效碰撞尺寸`, side, unitName: f.name };
+  }
+  const { radiusX, radiusY, speed, minRange, firstHitDelay, attackDelaySeconds, projectileSpeed } = f.contact;
+  if (radiusX === undefined || radiusY === undefined || !(radiusX > 0 && radiusY > 0) || !Number.isFinite(8 * radiusX) || !Number.isFinite(30 * radiusY)) {
+    return { status: 'fallback', reason: 'missing-collision', message: `${label}方建筑「${f.name}」缺少有效碰撞尺寸`, side, unitName: f.name };
+  }
+  const nums = [f.hp, f.acc, f.rng, speed, minRange, firstHitDelay, ...Object.values(f.attack), ...Object.values(f.armor)];
+  if (!nums.every(Number.isFinite) || f.hp <= EPS || speed < 0 || speed > EPS || f.acc < 0 || f.acc > 1 || f.rng < 0 || minRange < 0 || minRange > f.rng || firstHitDelay < 0) {
+    return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」战斗属性无效`, side, unitName: f.name };
+  }
+  if (attackDelaySeconds !== undefined && (!Number.isFinite(attackDelaySeconds) || attackDelaySeconds < 0)) {
+    return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」攻击前摇无效`, side, unitName: f.name };
+  }
+  if (projectileSpeed !== undefined && (!Number.isFinite(projectileSpeed) || projectileSpeed <= 0)) {
+    return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」弹道速度无效`, side, unitName: f.name };
+  }
+  if (slot.secondary !== undefined) {
+    const sec = slot.secondary;
+    if (
+      !Number.isSafeInteger(sec.count) ||
+      sec.count < 1 ||
+      !Number.isFinite(sec.speed) ||
+      sec.speed <= 0 ||
+      !Object.values(sec.attacks).every(Number.isFinite)
+    ) {
+      return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」副弹丸参数无效`, side, unitName: f.name };
+    }
+  }
+  if (buildingSlotCanFire(slot)) {
+    if (!Number.isFinite(f.rof) || f.rof <= 0) {
+      return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」攻击间隔无效`, side, unitName: f.name };
+    }
+    const hasPrimaryAtk = slot.primaryShots > 0 && Object.values(f.attack).some((n) => Number.isFinite(n) && n > 0);
+    const hasSecAtk = (slot.secondary?.count ?? 0) > 0 && Object.keys(slot.secondary?.attacks ?? {}).length > 0;
+    if (!hasPrimaryAtk && !hasSecAtk) {
+      return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」缺少有效攻击表`, side, unitName: f.name };
+    }
+  }
+  for (const g of slot.garrison ?? []) {
+    if (!Number.isSafeInteger(g.uid) || g.uid <= 0 || !Number.isSafeInteger(g.count) || g.count < 1) {
+      return { status: 'fallback', reason: 'invalid-stats', message: `${label}方建筑「${f.name}」驻军组数量无效`, side, unitName: f.name };
+    }
+    const gErr = checkRowFighter(side, g);
+    if (gErr) return gErr;
+  }
+  return null;
+}
+
 /** 唯一 2D 准入与自动降级判定入口；返回 null 表示通过校验 */
-export function checkSim2dEligibility(input: Pick<Sim2dInput, 'a' | 'b'>): Sim2dFallback | null {
-  for (const [side, rows] of [
-    ['a', input.a],
-    ['b', input.b],
+export function checkSim2dEligibility(input: Pick<Sim2dInput, 'a' | 'b' | 'buildings'> & { options?: Pick<NonNullable<Sim2dInput['options']>, 'formation' | 'terrain'> }): Sim2dFallback | null {
+  const hasBlds = hasBuildingsInput(input.buildings);
+  for (const [side, rows, blds] of [
+    ['a', input.a, input.buildings?.a ?? []],
+    ['b', input.b, input.buildings?.b ?? []],
   ] as const) {
     const label = sideLabel(side);
-    if (!rows.length || rows.length > 3) {
-      return { status: 'fallback', reason: 'invalid-stats', message: `${label}方须有 1–3 行单位`, side };
+    if (!hasBlds) {
+      if (!rows.length || rows.length > 3) {
+        return { status: 'fallback', reason: 'invalid-stats', message: `${label}方须有 1–3 行单位`, side };
+      }
+    } else {
+      if (rows.length > 3 || blds.length > SIM2D_MAX_BUILDINGS_PER_SIDE || rows.length + blds.length < 1) {
+        return { status: 'fallback', reason: 'invalid-stats', message: `${label}方须有 0–3 行单位、0–3 座建筑且至少 1 个参战槽位`, side };
+      }
     }
     const seen = new Set<number>();
     let totalCount = 0;
@@ -160,6 +254,11 @@ export function checkSim2dEligibility(input: Pick<Sim2dInput, 'a' | 'b'>): Sim2d
       totalCount += row.count;
       totalHp += row.count * row.fighter.hp;
     }
+    for (const bld of blds) {
+      totalCount += 1 + buildingCombatGarrisonCount(bld);
+      totalHp += bld.fighter.hp;
+      for (const g of bld.garrison ?? []) totalHp += g.count * g.fighter.hp;
+    }
     if (totalCount > SIM2D_MAX_PER_SIDE) {
       return {
         status: 'fallback',
@@ -173,22 +272,40 @@ export function checkSim2dEligibility(input: Pick<Sim2dInput, 'a' | 'b'>): Sim2d
       const err = checkRowFighter(side, row);
       if (err) return err;
     }
+    for (const bld of blds) {
+      const err = checkBuildingSlot(side, bld);
+      if (err) return err;
+    }
     if (!Number.isFinite(totalHp)) {
       return { status: 'fallback', reason: 'invalid-stats', message: `${label}方总生命超出数值范围`, side };
     }
   }
-  // P2-4：双方全部行均满足 speed <= 0 且初始前沿间距大于双方所有行 rng
+  // P2-4 / Issue 2074 §2.3：双方全部初始实体均满足 speed <= 0 时校验是否至少存在一方射程可达
   const allRows = [...input.a, ...input.b];
-  const allZeroSpeed = allRows.every((r) => (r.fighter.contact?.speed ?? 0) <= EPS);
+  const allBlds = [...(input.buildings?.a ?? []), ...(input.buildings?.b ?? [])];
+  const allZeroSpeed =
+    allRows.every((r) => (r.fighter.contact?.speed ?? 0) <= EPS) && allBlds.every((b) => (b.fighter.contact?.speed ?? 0) <= EPS);
   if (allZeroSpeed) {
-    const gap = computeInitialGap(input.a, input.b);
-    const maxRng = allRows.reduce((m, r) => Math.max(m, r.fighter.rng), 0);
-    if (gap > maxRng + EPS) {
-      return {
-        status: 'fallback',
-        reason: 'zero-speed-unreachable',
-        message: '双方均无法移动进入射程',
-      };
+    if (!hasBlds) {
+      const gap = computeInitialGap(input.a, input.b);
+      const maxRng = allRows.reduce((m, r) => Math.max(m, r.fighter.rng), 0);
+      if (gap > maxRng + EPS) {
+        return { status: 'fallback', reason: 'zero-speed-unreachable', message: '双方均无法移动进入射程' };
+      }
+    } else {
+      const preview = buildFormations(
+        input.a,
+        input.b,
+        0,
+        {
+          formation: input.options?.formation === 'staggered' ? 'staggered' : 'standard',
+          terrain: input.options?.terrain === 'chokepoint' ? 'chokepoint' : 'open',
+        },
+        input.buildings,
+      );
+      if (!hasAnyReachableStaticAttack(preview.units)) {
+        return { status: 'fallback', reason: 'zero-speed-unreachable', message: '双方均无法移动进入射程' };
+      }
     }
   }
   return null;
