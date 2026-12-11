@@ -5,7 +5,7 @@ import type { UnitTier } from '../../domain/family';
 import { norm, pyMatch } from '../../domain/search';
 import { img } from './art';
 import { visibleFocusables, PICKER_FOCUSABLE_SELECTOR } from './focusTrap';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { PickerEmptyState, PickerFoot, PickerPortalDialog, PickerSearchHead, handlePickerKeyDown, usePickerDismiss, useResetOnDisable, useScrollActiveOption } from './PickerShell';
 import { useFixedPopover } from './useFixedPopover';
 import './UnitOptionPicker.css';
@@ -16,6 +16,7 @@ export interface UnitOptionItem {
   zh: string;
   en?: string;
   pic?: number | string | null;
+  fallbackIcon?: IconName;
   tier?: UnitTier;
   siteBadge?: string;
   triggerMeta?: string;
@@ -29,6 +30,7 @@ export interface UnitOptionFallback {
   zh: string;
   en?: string;
   pic?: number | string | null;
+  fallbackIcon?: IconName;
   tier?: UnitTier;
   siteBadge?: string;
   triggerMeta?: string;
@@ -55,6 +57,7 @@ export interface UnitOptionPickerProps {
 
 export interface UnitAvatarProps {
   pic?: number | string | null;
+  fallbackIcon?: IconName;
   zh: string;
   size?: 'sm' | 'md';
   invalid?: boolean;
@@ -62,7 +65,7 @@ export interface UnitAvatarProps {
   className?: string;
 }
 
-export function UnitAvatar({ pic, zh, size = 'sm', invalid = false, unknown = false, className }: UnitAvatarProps) {
+export function UnitAvatar({ pic, fallbackIcon, zh, size = 'sm', invalid = false, unknown = false, className }: UnitAvatarProps) {
   const picKey = !unknown && pic !== undefined && pic !== null && pic !== '' && pic !== 0 && pic !== '0' ? String(pic) : '';
   const [brokenKey, setBrokenKey] = useState<string | null>(null);
   const cls = `${size === 'md' ? ' uop-av-md' : ''}${className ? ` ${className}` : ''}`;
@@ -72,7 +75,7 @@ export function UnitAvatar({ pic, zh, size = 'sm', invalid = false, unknown = fa
   const initial = unknown ? '' : (Array.from(zh.trim())[0] ?? '');
   return (
     <span className={`uop-noico${cls}${invalid || unknown ? ' is-invalid' : ''}`} aria-hidden="true">
-      {unknown || !initial ? <Icon name="circle-help" /> : initial}
+      {fallbackIcon ? <Icon name={fallbackIcon} /> : unknown || !initial ? <Icon name="circle-help" /> : initial}
     </span>
   );
 }
@@ -189,6 +192,7 @@ export function UnitOptionPicker({
   const isInvalid = invalid || isUnavailable;
   const curZh = selectedOption?.zh ?? fallback?.zh ?? (value ? `单位 ${value}` : '未选择');
   const curPic = selectedOption ? selectedOption.pic : fallback?.pic;
+  const curFallbackIcon = selectedOption ? selectedOption.fallbackIcon : fallback?.fallbackIcon;
   const curTier = selectedOption ? selectedOption.tier : fallback?.tier;
   const curSiteBadge = selectedOption ? selectedOption.siteBadge : fallback?.siteBadge;
   const curTriggerMeta = selectedOption ? selectedOption.triggerMeta : fallback?.triggerMeta;
@@ -217,7 +221,7 @@ export function UnitOptionPicker({
         onClick={() => (isOpen ? close(true) : openMenu())}
         onKeyDown={(e) => { if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); openMenu(); } }}
       >
-        <UnitAvatar pic={curPic} zh={curZh} invalid={isInvalid} unknown={isUnknown} />
+        <UnitAvatar pic={curPic} fallbackIcon={curFallbackIcon} zh={curZh} invalid={isInvalid} unknown={isUnknown} />
         <span className="uop-trigger-body">
           <span className="uop-trigger-line ds-row-wrap">
             <span className="uop-trigger-zh">{curZh}</span>
@@ -284,7 +288,7 @@ export function UnitOptionPicker({
                 onMouseMove={() => act !== idx && setAct(idx)}
                 onClick={() => pick(opt.value)}
               >
-                <UnitAvatar pic={opt.pic} zh={opt.zh} size="md" />
+                <UnitAvatar pic={opt.pic} fallbackIcon={opt.fallbackIcon} zh={opt.zh} size="md" />
                 <span className="uop-opt-body">
                   <span className="uop-opt-main ds-row-wrap">
                     <span className="uop-opt-zh">{opt.zh}</span>

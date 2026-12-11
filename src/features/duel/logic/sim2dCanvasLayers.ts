@@ -12,6 +12,7 @@ import {
   type Sim2dUnitMeta,
 } from '../../../domain/sim2d/types';
 import type { Sim2dPalette } from './sim2dPalette';
+import { drawBuildingEffect } from './sim2dCanvasBuildings';
 import { drawStatusAndChargeEffect } from './sim2dCanvasStatus';
 
 export interface Sim2dCamera {
@@ -261,7 +262,7 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
       ctx.beginPath();
       ctx.arc(ex, ey, Math.max(12, radWorld * cam.scale * (0.45 + 0.65 * ageRatio)), 0, Math.PI * 2);
       ctx.stroke();
-    } else {
+    } else if (!drawBuildingEffect(ctx, ex, ey, radWorld, kindCode, ageRatio, cam, palette)) {
       drawStatusAndChargeEffect(ctx, ex, ey, radWorld, kindCode, ageRatio, cam, palette);
     }
     ctx.restore();

@@ -7,7 +7,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import type { Sim2dFallbackNotice } from '../logic/sim2dAdapter';
-import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayViewModel } from '../logic/sim2dViewModel';
+import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayViewModel, type Sim2dReplayKind } from '../logic/sim2dViewModel';
 import { BattleReplayControls } from './BattleReplayControls';
 import { BattleReplayRetryBar } from './BattleReplayRetryBar';
 import { BattleReplaySides } from './BattleReplaySides';
@@ -18,8 +18,24 @@ const REPLAY_NOTE_2D =
   '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含建筑、僧侣/建筑治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 const REPLAY_NOTE_2D_FF_OFF =
   '开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；不含建筑、僧侣/建筑治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+const REPLAY_NOTE_MIXED_2D =
+  '混编 2D 逐单位仿真（支持 9 种陆战防御建筑与驻军协同，含主/副弹丸齐射、近射孔死角与爆塔满血弹兵；含碰撞挤压、前摇、弹道、目标分散、标准远程溅射友军误伤与已接入特色机制；仍不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
+const REPLAY_NOTE_MIXED_2D_FF_OFF =
+  '混编 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；支持 9 种陆战防御建筑与驻军协同，含主/副弹丸齐射、近射孔死角与爆塔满血弹兵；仍不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
 
-function buildReplayFooterNote(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean): string {
+function buildReplayFooterNote(
+  kind: Sim2dReplayKind,
+  envView: DuelBattleEnvView | undefined,
+  friendlyFireOnAllies: boolean,
+  hasModeledSplash: boolean,
+): string {
+  if (kind === 'mixed') {
+    if (!envView || envView.isDefault) {
+      return !friendlyFireOnAllies && hasModeledSplash ? REPLAY_NOTE_MIXED_2D_FF_OFF : REPLAY_NOTE_MIXED_2D;
+    }
+    const ffPart = !friendlyFireOnAllies && hasModeledSplash ? '；已手动关闭远程溅射友军误伤' : '';
+    return `混编 2D 逐单位仿真（当前环境：${envView.envAndMultPhrase}${ffPart}；支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵；仍不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。`;
+  }
   if (!envView || envView.isDefault) {
     return !friendlyFireOnAllies && hasModeledSplash ? REPLAY_NOTE_2D_FF_OFF : REPLAY_NOTE_2D;
   }
@@ -42,11 +58,13 @@ export type BattleReplayProps =
       readonly onResetSeed?: () => void;
       readonly batch?: UseSim2dBatchController;
       readonly fallback?: never;
+      readonly hasConfiguredBuildings?: never;
       readonly onRetry?: never;
     }
   | {
       readonly fallback: Sim2dFallbackNotice;
       readonly envView?: DuelBattleEnvView;
+      readonly hasConfiguredBuildings?: boolean;
       readonly onRetry?: () => void;
       readonly vm?: never;
       readonly activeSig?: never;
@@ -106,6 +124,12 @@ export function BattleReplay(props: BattleReplayProps) {
                 为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地坡度、散阵/窄口与复杂微操）即时算出；将单侧人数调至{' '}
                 <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放、真实远程溅射友伤与战场环境实算。
               </p>
+              {props.hasConfiguredBuildings && (
+                <p className="br-fallback-bldg-warn" data-t="replay-fallback-buildings">
+                  当前已回落快速解析引擎，所配防御建筑与驻军未计入本场战果，调至 <span className="num nw">≤ {fb.limit} 人</span>
+                  （含可战斗驻军与建筑座数）可启用含建筑 2D 仿真。
+                </p>
+              )}
               {fbEnv && !fbEnv.isDefault && (
                 <p data-t="replay-fallback-env">
                   当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。
@@ -201,6 +225,7 @@ function BattleReplay2DStage({
   // P1-1：渲染期派生播放头重置（零外层 key 卸载，零 set-state-in-effect）
   const [playback, setPlayback] = useState<{ sig: string; time: number; playing: boolean }>({ sig: activeSig, time: 0, playing: false });
   const [speed, setSpeed] = useState(1);
+  const [showBuildingRanges, setShowBuildingRanges] = useState(true);
 
   const activePlayback = playback.sig === activeSig ? playback : { sig: activeSig, time: 0, playing: false };
   const duration = vm.summary.duration;
@@ -250,6 +275,17 @@ function BattleReplay2DStage({
           </span>
         </div>
         <div className="br-meta ds-row-wrap">
+          {vm.hasBuildings && (
+            <button
+              type="button"
+              className={`br-range-toggle ds-surface${showBuildingRanges ? ' is-on' : ''}`}
+              aria-pressed={showBuildingRanges}
+              data-t="replay-range-toggle"
+              onClick={() => setShowBuildingRanges((v) => !v)}
+            >
+              {showBuildingRanges ? '隐藏射程圈' : '显示射程圈'}
+            </button>
+          )}
           <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs" data-t="replay-seed-pill">
             {isCustomSeed ? (
               <>
@@ -268,7 +304,7 @@ function BattleReplay2DStage({
         </div>
       </div>
 
-      <BattleStageCanvas vm={vm} metrics={metrics} showPendingOverlay={showPendingOverlay} />
+      <BattleStageCanvas vm={vm} metrics={metrics} showBuildingRanges={showBuildingRanges} showPendingOverlay={showPendingOverlay} />
       <BattleReplaySides vm={vm} metrics={metrics} unitById={unitById} budgetMode={budgetMode} />
       <BattleReplayControls
         duration={duration}
@@ -289,12 +325,22 @@ function BattleReplay2DStage({
         seed={seed}
         isCustomSeed={isCustomSeed}
         envView={vm.envView}
+        buildingTotals={
+          vm.hasBuildings
+            ? {
+                aBuildings: vm.summary.a.buildings?.length ?? 0,
+                bBuildings: vm.summary.b.buildings?.length ?? 0,
+                aGarrison: (vm.summary.a.garrison ?? []).reduce((s, g) => s + g.initial, 0),
+                bGarrison: (vm.summary.b.garrison ?? []).reduce((s, g) => s + g.initial, 0),
+              }
+            : undefined
+        }
         onRetrySeed={onRetrySeed}
         onResetSeed={onResetSeed}
         batch={batch}
       />
 
-      <p className="br-note ds-muted-xs">{buildReplayFooterNote(vm.envView, friendlyFireOnAllies, hasModeledSplash)}</p>
+      <p className="br-note ds-muted-xs">{buildReplayFooterNote(vm.kind, vm.envView, friendlyFireOnAllies, hasModeledSplash)}</p>
     </section>
   );
 }

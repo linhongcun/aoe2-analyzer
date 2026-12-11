@@ -7,7 +7,8 @@ import { DUEL_DEFAULT_SEED, DUEL_SEED_MAX } from '../../../domain/duelParams';
 import { fmtSide, type Mode } from '../../../domain/duelState';
 import { unitRelicBonus } from '../../../domain/effects';
 import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
-import type { MixedDuelInput, MixedSideInput } from '../../../domain/mixedDuelParams';
+import type { GeneralGarrisonContext } from '../../../domain/garrisonGeneral';
+import { MIXED_MAX_BUILDINGS_PER_SIDE, type MixedDuelInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { mixedFighterError, type MixedFighter } from '../../../domain/mixedFight';
 import { prereqChain } from '../../../domain/prereq';
 import { AGE_ZH } from '../../../domain/ratings';
@@ -21,6 +22,13 @@ import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { isUnavail, resolve, type Resolved } from './duelSide';
+import {
+  computeMixedSideEntityTotal,
+  resolveMixedBuildingSlot,
+  type MixedResolvedBuildingSlot,
+  type MixedSideEntityCounts,
+} from './mixedBuildings';
+import { mergeBuildingTechCandidates } from './mixedBuildingsSanitize';
 
 export interface MixedFieldError {
   field: string;
@@ -42,6 +50,12 @@ export interface MixedTechOption {
   partial?: boolean;
   rows: number[];
   chargeOnlyRows?: number[];
+  buildingIndices?: number[];
+  garrisonBuildingIndices?: number[];
+  buildingNumeric?: boolean;
+  buildingBallistics?: boolean;
+  buildingGarrison?: boolean;
+  buildingSpecial?: boolean;
 }
 export interface MixedRowView {
   unit?: Unit;
@@ -55,8 +69,29 @@ export interface MixedSideView {
   techs: MixedTechOption[];
   army: MixedFighter[] | null;
   total: number | null;
+  buildings?: MixedResolvedBuildingSlot[];
+  entityCounts?: MixedSideEntityCounts;
 }
 export const positiveId = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null);
+
+/** 混编单侧科技预设（当前时代科技 / 满科技）与高亮判定唯一共享谓词（覆盖野战、防御建筑与驻军科技）。 */
+export function isPresetSelectableMixedTech(t: MixedTechOption): boolean {
+  return Boolean(
+    t.numeric ||
+      t.ballistics ||
+      t.trample ||
+      t.rangedSplash ||
+      t.passThrough ||
+      t.unmodeled ||
+      t.cost ||
+      t.partial ||
+      t.buildingNumeric ||
+      t.buildingBallistics ||
+      t.buildingGarrison ||
+      t.buildingSpecial ||
+      t.garrisonBuildingIndices?.length,
+  );
+}
 
 /** 混编单侧命中圣物加攻的单位中文名（按行序去重，不依赖 row.resolved 以确保低时代仍显示禁用态）。 */
 export function mixedSideRelicMatchedUnits(civ: string, rows: readonly MixedRowView[]): string[] {
@@ -121,9 +156,12 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
   const fail = (field: string, message: string) => errors.push({ field: `mix-${side}-${field}`, message: `${side.toUpperCase()} 方${message}` });
   const civ = civByEn(input.civ);
   const age = /^[1-4]$/.test(input.age) ? +input.age : null;
+  const hasBuildings = (input.buildings?.length ?? 0) > 0;
   if (!civ || !ctx.trees.t[input.civ]) fail('civ', `文明无效：${input.civ || '未选择'}`);
   if (!age) fail('age', `时代无效：${input.age || '未选择'}`);
-  if (!input.rows.length || input.rows.length > 3) fail('rows', '须配置 1–3 行不同单位');
+  if (input.rows.length > 3) fail('rows', '最多配置 3 行不同单位');
+  else if (!input.rows.length && !hasBuildings) fail('rows', '至少需配置 1 行野战单位或 1 座防御建筑');
+  if ((input.buildings?.length ?? 0) > MIXED_MAX_BUILDINGS_PER_SIDE) fail('rows', `每侧最多配置 ${MIXED_MAX_BUILDINGS_PER_SIDE} 座防御建筑`);
   const seen = new Set<number>();
   const rows: MixedRowView[] = input.rows.map((row, i) => {
     const uid = positiveId(row.uid);
@@ -147,8 +185,9 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
     }
     return { unit: u, owner };
   });
-  const total = input.rows.every((r) => positiveId(r.qty) !== null) ? input.rows.reduce((s, r) => s + +r.qty, 0) : null;
-  if (total !== null && (!Number.isSafeInteger(total) || total < 1 || total > 200)) fail('rows', '合计须为 1–200 个单位');
+  const total =
+    input.rows.length === 0 ? 0 : input.rows.every((r) => positiveId(r.qty) !== null) ? input.rows.reduce((s, r) => s + +r.qty, 0) : null;
+  if (input.rows.length > 0 && total !== null && (!Number.isSafeInteger(total) || total < 1 || total > 200)) fail('rows', '合计须为 1–200 个单位');
   const candidates = new Map<number, MixedTechOption>();
   const status = civ ? civStatus(ctx.trees, input.civ) : {};
   rows.forEach(({ unit: u, owner }, i) => {
@@ -244,6 +283,16 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
       }
     }
   });
+  const gctx: GeneralGarrisonContext = { core, trees: ctx.trees };
+  const murderHolesByBldg = mergeBuildingTechCandidates({
+    simCtx: ctx,
+    gctx,
+    input,
+    civValid: Boolean(civ),
+    age,
+    status,
+    candidates,
+  });
   const techs = [...candidates.values()].sort((a, b) => a.t.age - b.t.age || a.t.id - b.t.id);
   const selected = new Set<number>();
   for (const raw of input.techs) {
@@ -276,12 +325,31 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
       fail(`unit-${i}`, `的${u.zh}${reason ?? '命中率无效'}`);
     }
   });
+  const buildingViews: MixedResolvedBuildingSlot[] = (input.buildings ?? []).map((slotInput, bIdx) => {
+    const slotView = resolveMixedBuildingSlot({
+      simCtx: ctx,
+      gctx,
+      civ: input.civ,
+      age,
+      side,
+      slotIndex: bIdx,
+      slotInput,
+      selectedTechIds: [...selected],
+      sideRelics,
+      hasMurderHolesTech: murderHolesByBldg[bIdx] ?? false,
+    });
+    for (const err of slotView.errors) errors.push(err);
+    return slotView;
+  });
+  const entityCounts = computeMixedSideEntityTotal(total ?? 0, input.buildings);
   return {
     errors,
     rows,
     techs,
-    total: errors.some((e) => e.field !== `mix-${side}-techs`) ? null : total,
+    total: errors.some((e) => e.field !== `mix-${side}-techs` && !e.field.startsWith(`mix-${side}-bldg-`)) ? null : total,
     army: errors.length ? null : rows.map((r, i) => ({ uid: r.unit!.id, count: +input.rows[i]!.qty, fighter: r.resolved!.F })),
+    ...(buildingViews.length ? { buildings: buildingViews } : {}),
+    entityCounts,
   };
 }
 
@@ -290,17 +358,16 @@ export type MixedPresetScope = 'none' | 'current' | 'full';
 /** issue 1635：纯派生混编单侧科技预设高亮状态（age 4 与满科技重合时优先高亮「满科技」；空科技集不双高亮）。 */
 export function resolveActiveMixedPreset(input: MixedSideInput, view: MixedSideView): MixedPresetScope | null {
   const validAge = /^[1-4]$/.test(input.age) ? Number(input.age) : null;
-  if (validAge === null || !input.rows.length) return null;
-  if (!civByEn(input.civ) || !view.rows.some((r) => Boolean(r.unit))) return null;
+  const hasAnyUnitOrBuilding = input.rows.length > 0 || (input.buildings?.length ?? 0) > 0;
+  if (validAge === null || !hasAnyUnitOrBuilding) return null;
+  if (!civByEn(input.civ)) return null;
+  const hasResolvedEntity = view.rows.some((r) => Boolean(r.unit)) || Boolean(view.buildings?.some((b) => b.available));
+  if (!hasResolvedEntity) return null;
   const selected = new Set(input.techs);
   if (selected.size !== input.techs.length) return null;
   const expectedIds = new Set(
     view.techs
-      .filter(
-        (t) =>
-          (t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
-          militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge,
-      )
+      .filter((t) => isPresetSelectableMixedTech(t) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge)
       .map((t) => String(t.t.id)),
   );
   if (expectedIds.size === 0) return selected.size === 0 ? 'none' : null;
@@ -336,11 +403,18 @@ export function buildExitSingleDuelParams(
   const side = (key: 'a' | 'b') => {
     const s = input[key];
     const age = +s.age;
+    const optById = new Map((view?.[key]?.techs ?? []).map((o) => [o.t.id, o]));
     const techs = [
       ...new Set(
         s.techs
           .map(positiveId)
-          .filter((id): id is number => id !== null && Boolean(core.techById[id]) && militaryTechAge(s.civ, id, core.techById[id]!.age) <= age),
+          .filter(
+            (id): id is number =>
+              id !== null &&
+              Boolean(core.techById[id]) &&
+              militaryTechAge(s.civ, id, core.techById[id]!.age) <= age &&
+              (!optById.has(id) || optById.get(id)!.rows.includes(0)),
+          ),
       ),
     ];
     return fmtSide({ uid: +s.rows[0]!.uid, civ: s.civ, age, ageSet: true, techs });

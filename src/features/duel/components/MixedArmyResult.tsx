@@ -1,13 +1,15 @@
 /**
- * 混编结果页单方逐兵种战损表（从 MixedResult.tsx 拆分以保持单文件 <= 500 行）。
+ * 混编结果页单方逐兵种战损表（零建筑时 100% 保持原 5 列表格；含防御建筑时委托 MixedBuildingLedger 渲染单表三段零双算账本）。
  */
 import { civByEn } from '../../../data';
 import { formatHp } from '../../../domain/hpFormat';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
+import type { Sim2dBuildingSummary, Sim2dCostBreakdown, Sim2dGarrisonSummary, Sim2dReplay } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
 import type { MixedSideView } from '../logic/mixedDuel';
+import { MixedBuildingLedger } from './MixedBuildingLedger';
 
 export interface ArmyTableData {
   readonly rows: readonly {
@@ -16,15 +18,19 @@ export interface ArmyTableData {
     readonly lost: number;
     readonly alive: number;
     readonly hp: number;
+    readonly lostCost?: Sim2dCostBreakdown;
     readonly hasDismount?: boolean;
     readonly dismountedAlive?: number;
     readonly dismountedTotal?: number;
   }[];
+  readonly buildings?: readonly Sim2dBuildingSummary[];
+  readonly garrison?: readonly Sim2dGarrisonSummary[];
   readonly total: {
     readonly initial: number;
     readonly lost: number;
     readonly alive: number;
     readonly hp: number;
+    readonly lostCost?: Sim2dCostBreakdown;
     readonly dismountedAlive?: number;
     readonly dismountedTotal?: number;
     readonly friendlyFireKills?: number;
@@ -36,14 +42,33 @@ export function ArmyResult({
   value,
   view,
   input,
+  replay,
+  buildingsExcludedByFallback = false,
   formatUnitLabel,
 }: {
   side: 'a' | 'b';
   value: ArmyTableData;
   view: MixedSideView;
   input: MixedDuelInput;
+  replay?: Sim2dReplay;
+  buildingsExcludedByFallback?: boolean;
   formatUnitLabel: (unit: Unit) => string;
 }) {
+  const hasAnyBuildings = (value.buildings?.length ?? 0) > 0 || (buildingsExcludedByFallback && (view.buildings?.length ?? 0) > 0);
+  if (hasAnyBuildings) {
+    return (
+      <MixedBuildingLedger
+        side={side}
+        value={value}
+        view={view}
+        input={input}
+        replay={replay}
+        buildingsExcludedByFallback={buildingsExcludedByFallback}
+        formatUnitLabel={formatUnitLabel}
+      />
+    );
+  }
+
   const totalDis = value.total.dismountedAlive ?? 0;
   const totalDisCount = value.total.dismountedTotal ?? 0;
   return (

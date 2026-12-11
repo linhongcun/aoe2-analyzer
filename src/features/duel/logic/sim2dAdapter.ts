@@ -15,6 +15,7 @@ import {
   type Sim2dReplay,
   type Sim2dRowInput,
   type Sim2dSide,
+  type Sim2dSideSummary,
   type Sim2dSpecialMechId,
   type Sim2dSummary,
 } from '../../../domain/sim2d/types';
@@ -182,19 +183,26 @@ export function deriveSim2dOpeningSummary(
   for (let i = 0; i < rows.length; i++) {
     if (rows[i]!.fighter.ranged) rangedIndices.push(i);
   }
-  if (!rangedIndices.length) return null;
   if (meleeContactAt !== null && firstFireAt >= meleeContactAt - EPS) return null;
 
   const sideSummary = summary[firstFireSide];
   let sideShotsFired = 0;
   let minRof = Infinity;
   let minDelay = Infinity;
-  for (const idx of rangedIndices) {
-    sideShotsFired += sideSummary.rows[idx]?.shotsFired ?? 0;
-    const f = rows[idx]!.fighter;
-    if (f.rof > 0 && f.rof < minRof) minRof = f.rof;
-    const d = f.contact?.attackDelaySeconds ?? f.contact?.firstHitDelay ?? 0;
-    if (d < minDelay) minDelay = d;
+  if (rangedIndices.length > 0) {
+    for (const idx of rangedIndices) {
+      sideShotsFired += sideSummary.rows[idx]?.shotsFired ?? 0;
+      const f = rows[idx]!.fighter;
+      if (f.rof > 0 && f.rof < minRof) minRof = f.rof;
+      const d = f.contact?.attackDelaySeconds ?? f.contact?.firstHitDelay ?? 0;
+      if (d < minDelay) minDelay = d;
+    }
+  } else {
+    const firingBldgs = (sideSummary.buildings ?? []).filter((b) => b.shotsFired > 0);
+    if (!firingBldgs.length) return null;
+    for (const b of firingBldgs) sideShotsFired += b.shotsFired;
+    minRof = 2;
+    minDelay = 0;
   }
   if (sideShotsFired <= 0 || !Number.isFinite(minRof) || minRof <= 0) return null;
 
@@ -393,4 +401,35 @@ export function nextRandomSeed(prevSeed: number): number {
   }
   const fallback = ((prevSeed + 7919) % SPAN) + MIN;
   return fallback === SIM2D_DEFAULT_SEED ? fallback + 1 : fallback;
+}
+
+/** 构造 1200x630 分享图底注用的精简阵地建筑标签（如 A2建筑25驻 / A1建10驻·B1建）；零建筑时返回 undefined。 */
+export function formatShareBuildingTag(
+  aSummary: Pick<Sim2dSideSummary, 'buildings'> | undefined,
+  bSummary: Pick<Sim2dSideSummary, 'buildings'> | undefined,
+): string | undefined {
+  const aB = aSummary?.buildings ?? [];
+  const bB = bSummary?.buildings ?? [];
+  if (!aB.length && !bB.length) return undefined;
+  const bothSides = aB.length > 0 && bB.length > 0;
+  const sideSeg = (prefix: 'A' | 'B', list: readonly NonNullable<Sim2dSideSummary['buildings']>[number][]) => {
+    if (!list.length) return '';
+    const gar = list.reduce((s, x) => s + x.garrisonInitial, 0);
+    const relic = list.reduce((s, x) => s + x.relicCount, 0);
+    const unitWord = bothSides ? '建' : '建筑';
+    const garPart = gar > 0 ? `${gar}驻` : relic > 0 ? `${relic}圣` : '';
+    return `${prefix}${list.length}${unitWord}${garPart}`;
+  };
+  return [sideSeg('A', aB), sideSeg('B', bB)].filter(Boolean).join('·');
+}
+
+/** 含防御建筑时的分享图单方存活指标卡（如 2/2建 · 18兵 或纯建筑 1/1建）。 */
+export function formatShareSideWithBuildings(side: Pick<Sim2dSideSummary, 'buildings' | 'rows' | 'garrison'>): string {
+  const bList = side.buildings ?? [];
+  const bAlive = bList.filter((b) => b.alive).length;
+  const bInit = bList.length;
+  const unitAlive = side.rows.reduce((s, r) => s + r.alive, 0) + (side.garrison ?? []).reduce((s, g) => s + g.alive, 0);
+  const unitInit = side.rows.reduce((s, r) => s + r.initial, 0) + (side.garrison ?? []).reduce((s, g) => s + g.initial, 0);
+  if (unitInit <= 0) return `${bAlive}/${bInit}建`;
+  return `${bAlive}/${bInit}建 · ${unitAlive}兵`;
 }

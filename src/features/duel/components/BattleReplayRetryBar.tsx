@@ -11,6 +11,12 @@ export interface BattleReplayRetryBarProps {
   readonly seed: number;
   readonly isCustomSeed: boolean;
   readonly envView?: DuelBattleEnvView;
+  readonly buildingTotals?: {
+    readonly aBuildings: number;
+    readonly bBuildings: number;
+    readonly aGarrison: number;
+    readonly bGarrison: number;
+  };
   readonly onRetrySeed?: () => void;
   readonly onResetSeed?: () => void;
   readonly batch?: UseSim2dBatchController;
@@ -18,7 +24,7 @@ export interface BattleReplayRetryBarProps {
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
 
-export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, envView, onRetrySeed, onResetSeed, batch }: BattleReplayRetryBarProps) {
+export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, envView, buildingTotals, onRetrySeed, onResetSeed, batch }: BattleReplayRetryBarProps) {
   if (!onRetrySeed && !batch) return null;
   const batchState = batch?.state ?? { status: 'idle' as const };
   const batchActive = batchState.status === 'running' || batchState.status === 'done';
@@ -148,13 +154,45 @@ export function BattleReplayRetryBar({ kind = 'group', seed, isCustomSeed, envVi
             </div>
             {(
               [
-                ['a', 'A', batchState.batch.aAlive, batchState.batch.aLostTotalMean, batchState.batch.aDismountedAliveMean, batchState.batch.aMountedLostTotalMean],
-                ['b', 'B', batchState.batch.bAlive, batchState.batch.bLostTotalMean, batchState.batch.bDismountedAliveMean, batchState.batch.bMountedLostTotalMean],
+                [
+                  'a',
+                  'A',
+                  batchState.batch.aAlive,
+                  batchState.batch.aLostTotalMean,
+                  batchState.batch.aDismountedAliveMean,
+                  batchState.batch.aMountedLostTotalMean,
+                  batchState.batch.aBuildingsAliveMean,
+                  buildingTotals?.aBuildings ?? 0,
+                  batchState.batch.aGarrisonAliveMean,
+                  buildingTotals?.aGarrison ?? 0,
+                ],
+                [
+                  'b',
+                  'B',
+                  batchState.batch.bAlive,
+                  batchState.batch.bLostTotalMean,
+                  batchState.batch.bDismountedAliveMean,
+                  batchState.batch.bMountedLostTotalMean,
+                  batchState.batch.bBuildingsAliveMean,
+                  buildingTotals?.bBuildings ?? 0,
+                  batchState.batch.bGarrisonAliveMean,
+                  buildingTotals?.bGarrison ?? 0,
+                ],
               ] as const
-            ).map(([sideKey, sideLabel, aliveStat, lostMean, disMean, mountedLostMean]) => (
+            ).map(([sideKey, sideLabel, aliveStat, lostMean, disMean, mountedLostMean, bMean, bTotal, gMean, gTotal]) => (
               <div key={sideKey} className="br-multi-kpi ds-surface">
                 <dt>{sideLabel} 平均剩余</dt>
                 <dd className="br-live-val num nw">{r1(aliveStat.mean)} 个</dd>
+                {bMean !== undefined && bTotal > 0 && (
+                  <dd className="br-live-sub num nw" data-t={`replay-multi-bldg-${sideKey}`}>
+                    建筑均存 {r1(bMean)} / {bTotal} 座
+                  </dd>
+                )}
+                {gMean !== undefined && gTotal > 0 && (
+                  <dd className="br-live-sub num nw" data-t={`replay-multi-gar-${sideKey}`}>
+                    驻军均存 {r1(gMean)} / {gTotal} 人
+                  </dd>
+                )}
                 {disMean > 0 ? (
                   <>
                     <dd className="br-live-sub is-good num nw" data-t={`replay-multi-dismount-${sideKey}`}>

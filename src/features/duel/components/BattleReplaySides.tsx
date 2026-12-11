@@ -6,7 +6,9 @@ import type { Unit } from '../../../domain/types';
 import { formatWeighted } from '../../../domain/weightedCost';
 import { UnitIcon } from '../../../shared/ui/art';
 import { effectiveOneMaxHp, formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
+import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildings';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
+import { BuildingThumb } from './BuildingOptionPicker';
 
 interface BattleReplaySidesProps {
   readonly vm: Sim2dReplayViewModel;
@@ -27,8 +29,8 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
   return (
     <div className="br-sides ds-grid-2">
       {sides.map(({ key, label, civZh, rowMetas, data }) => {
-        const firstMeta = rowMetas[0]!;
-        const firstUnit = unitById[firstMeta.uid];
+        const firstMeta = rowMetas[0];
+        const firstUnit = firstMeta ? unitById[firstMeta.uid] : undefined;
         const hasDis = data.dismountedAlive > 0;
         const oneMaxHp = effectiveOneMaxHp(data.aliveMaxHp, data.maxHp, data.dismountedAlive);
         const pct =
@@ -52,7 +54,7 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
               <span className="br-side-title ds-row-sm">
                 <span className={`ds-pill br-side-badge is-${key}`}>{label}</span>
                 {vm.kind !== 'mixed' && firstUnit && <UnitIcon u={firstUnit} />}
-                <span>{vm.kind === 'mixed' ? `${civZh} 混编` : `${firstMeta.name}（${civZh}）`}</span>
+                <span>{vm.kind === 'mixed' ? `${civZh} 混编` : `${firstMeta?.name ?? ''}（${civZh}）`}</span>
               </span>
               <span className="br-side-val" data-t={`replay-${label}`}>
                 {vm.kind === 'one' && hasDis && (
@@ -85,6 +87,18 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                   {data.alive}
                 </dd>
                 <dd className="br-live-sub num nw">共 {data.initial}</dd>
+                {(data.buildingsInitial ?? 0) > 0 && (
+                  <dd className="br-live-sub num nw" data-t={`replay-live-bldg-${key}`}>
+                    建筑 {data.buildingsAlive ?? 0}/{data.buildingsInitial}
+                  </dd>
+                )}
+                {(data.garrisonInitial ?? 0) > 0 && (
+                  <dd className="br-live-sub num nw" data-t={`replay-live-gar-${key}`}>
+                    {(data.garrisonEjected ?? 0) > 0
+                      ? `弹出 ${data.garrisonEjectedAlive ?? 0}/${data.garrisonEjected}`
+                      : `塔内 ${data.garrisonSheltered ?? 0}/${data.garrisonInitial}`}
+                  </dd>
+                )}
                 {hasDis && (
                   <dd className="br-live-sub is-good num nw" data-t={`replay-live-dismount-${key}`}>
                     {liveDisLabel}
@@ -149,7 +163,7 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                 </span>
               ) : (
                 vm.kind !== 'mixed' &&
-                firstMeta.ranged && (
+                firstMeta?.ranged && (
                   <span className="br-fact ds-surface ds-inline-sm">
                     射程 <span className="num nw">{r1(firstMeta.rng)} 格</span>
                   </span>
@@ -171,7 +185,41 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
               ))}
             </div>
 
-            {vm.kind === 'mixed' && (
+            {vm.kind === 'mixed' && data.buildings && data.buildings.length > 0 && (
+              <div className="br-bldg-rows">
+                {data.buildings.map((bm) => {
+                  const bPct = bm.maxHp > 0 ? Math.max(0, Math.min(100, (bm.hp / bm.maxHp) * 100)) : 0;
+                  return (
+                    <div key={`${key}-b-${bm.buildingIndex}`} className={`ds-stack-md br-bldg-row${bm.alive ? '' : ' is-collapsed'}`}>
+                      <div className="br-mix-row-top ds-row-between">
+                        <span className="br-mix-row-name ds-row-sm">
+                          <BuildingThumb pic={bm.pic} />
+                          <span>{bm.name}</span>
+                          <span className="mix-bldg-pos-pill nw">{BUILDING_PLACEMENT_META[bm.placement].label}</span>
+                        </span>
+                        <span className="br-mix-row-meta num nw">
+                          {bm.alive ? (
+                            <>
+                              {formatHp(bm.hp)} / {formatHp(bm.maxHp)} HP
+                              {bm.sheltered > 0 ? ` · 驻 ${bm.sheltered}` : bm.relicCount > 0 ? ` · 圣 ${bm.relicCount}` : ''}
+                            </>
+                          ) : bm.ejected > 0 ? (
+                            `已倒塌 · 弹出 ${bm.ejected} 人`
+                          ) : (
+                            '已倒塌'
+                          )}
+                        </span>
+                      </div>
+                      <div className="br-bar" aria-hidden="true">
+                        <div className={`br-bar-fill is-${key}`} style={{ width: `${bPct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {vm.kind === 'mixed' && rowMetas.length > 0 && (
               <div className="br-mix-rows ds-stack-md">
                 {rowMetas.map((rm, idx) => {
                   const rs = data.rows[idx];

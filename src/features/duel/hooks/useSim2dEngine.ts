@@ -194,6 +194,7 @@ export function useSim2dBatch(batchBaseSig: string, simInput: Sim2dInput | null,
     const batchInput: Sim2dBatchInput = {
       a: simInput.a,
       b: simInput.b,
+      ...(simInput.buildings ? { buildings: simInput.buildings } : {}),
       baseSeed: SIM2D_DEFAULT_SEED,
       runs: DUEL_SIM2D_BATCH_RUNS,
       ...(simInput.options

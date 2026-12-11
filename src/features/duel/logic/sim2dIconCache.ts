@@ -2,7 +2,7 @@
  * issue 2016：2D 战场 Canvas 单位图标 LRU(128) 图片缓存。
  * 复用站内 public/img/units/<pic>.webp，异步加载完成后回调重绘；加载失败静默退化几何标识。
  */
-import type { Unit } from '../../../domain/types';
+import type { Building, Unit } from '../../../domain/types';
 import { img } from '../../../shared/ui/art';
 
 const MAX_CACHE = 128;
@@ -24,10 +24,10 @@ function touch(key: string, entry: CacheEntry) {
   }
 }
 
-/** 返回已就绪的单位图标 HTMLImageElement；尚未加载时启动异步加载并在 onload 时回调 onReady。 */
-export function getSim2dUnitIcon(pic: Unit['pic'] | undefined, onReady?: () => void): HTMLImageElement | null {
+function getCachedIcon(ns: 'units' | 'buildings', pic: number | string | undefined | null, onReady?: () => void): HTMLImageElement | null {
   if (pic === undefined || pic === null || pic === '' || typeof Image === 'undefined') return null;
-  const key = String(pic);
+  const rawKey = String(pic);
+  const key = `${ns === 'units' ? 'u' : 'b'}:${rawKey}`;
   const existing = cache.get(key);
   if (existing) {
     touch(key, existing);
@@ -51,6 +51,16 @@ export function getSim2dUnitIcon(pic: Unit['pic'] | undefined, onReady?: () => v
     entry.status = 'error';
     entry.listeners.clear();
   };
-  el.src = img(`units/${key}.webp`);
+  el.src = img(`${ns}/${rawKey}.webp`);
   return el.complete && el.naturalWidth > 0 ? ((entry.status = 'ready'), el) : null;
+}
+
+/** 返回已就绪的单位图标 HTMLImageElement；尚未加载时启动异步加载并在 onload 时回调 onReady。 */
+export function getSim2dUnitIcon(pic: Unit['pic'] | undefined, onReady?: () => void): HTMLImageElement | null {
+  return getCachedIcon('units', pic, onReady);
+}
+
+/** 返回已就绪的防御建筑图标 HTMLImageElement（独立 b: 命名空间防与单位 pic 冲突）。 */
+export function getSim2dBuildingIcon(pic: Building['pic'] | Unit['pic'] | undefined, onReady?: () => void): HTMLImageElement | null {
+  return getCachedIcon('buildings', pic, onReady);
 }

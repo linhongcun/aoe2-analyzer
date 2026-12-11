@@ -7,6 +7,7 @@ import type { Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import { drawSim2dCanvas } from '../logic/sim2dCanvasRenderer';
 import { observeSim2dTheme, readSim2dPalette } from '../logic/sim2dPalette';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
+import { formatBuildingCanvasAria } from '../logic/sim2dViewModelBuildings';
 
 const SPECIAL_LEGEND_META: Readonly<Partial<Record<Sim2dSpecialMechId, readonly [string, string]>>> = {
   'unit-aura': ['is-mech-unit-aura', '光环范围（源阵亡失效）'],
@@ -31,6 +32,7 @@ const SPECIAL_LEGEND_META: Readonly<Partial<Record<Sim2dSpecialMechId, readonly 
 export interface BattleStageCanvasProps {
   readonly vm: Sim2dReplayViewModel;
   readonly metrics: Sim2dFrameMetrics;
+  readonly showBuildingRanges?: boolean;
   readonly showPendingOverlay?: boolean;
 }
 
@@ -40,7 +42,7 @@ function stageHeightForWidth(width: number, largeScale: boolean): number {
   return Math.max(300, Math.min(340, Math.round(width * 0.34)));
 }
 
-export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: BattleStageCanvasProps) {
+export function BattleStageCanvas({ vm, metrics, showBuildingRanges = true, showPendingOverlay = false }: BattleStageCanvasProps) {
   const largeScale = vm.replay.unitCount > 120;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -89,9 +91,10 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
       vm,
       frameIndex: metrics.frameIndex,
       palette,
+      showBuildingRanges,
       onIconReady: triggerRedraw,
     });
-  }, [size.width, size.height, vm, metrics.frameIndex, redrawTick, triggerRedraw]);
+  }, [size.width, size.height, vm, metrics.frameIndex, showBuildingRanges, redrawTick, triggerRedraw]);
 
   const aCap = vm.retreatCapLines.find((l) => l.side === 'a');
   const bCap = vm.retreatCapLines.find((l) => l.side === 'b');
@@ -99,7 +102,8 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
 
   const env = vm.envView;
   const envAriaPart = env && !env.isDefault ? `，战场环境 ${env.envAndMultPhrase}` : '';
-  const ariaLabel = `2D 战场回放，时刻 ${Number(metrics.t.toFixed(2))} 秒，阶段 ${metrics.phase.label}${envAriaPart}；A 方存活 ${metrics.a.alive} / ${metrics.a.initial}，剩余总血量 ${formatHp(metrics.a.hp)}，已损资源 ${formatHp(metrics.a.lostTotal)}；B 方存活 ${metrics.b.alive} / ${metrics.b.initial}，剩余总血量 ${formatHp(metrics.b.hp)}，已损资源 ${formatHp(metrics.b.lostTotal)}`;
+  const bldgAriaPart = vm.hasBuildings ? formatBuildingCanvasAria(metrics.a, metrics.b) : '';
+  const ariaLabel = `2D 战场回放，时刻 ${Number(metrics.t.toFixed(2))} 秒，阶段 ${metrics.phase.label}${envAriaPart}；A 方存活 ${metrics.a.alive} / ${metrics.a.initial}，剩余总血量 ${formatHp(metrics.a.hp)}，已损资源 ${formatHp(metrics.a.lostTotal)}；B 方存活 ${metrics.b.alive} / ${metrics.b.initial}，剩余总血量 ${formatHp(metrics.b.hp)}，已损资源 ${formatHp(metrics.b.lostTotal)}${bldgAriaPart}`;
 
   return (
     <div
@@ -178,6 +182,26 @@ export function BattleStageCanvas({ vm, metrics, showPendingOverlay = false }: B
             <i className="br-dot is-env-stagger" aria-hidden="true" />
             散阵 2.0× 错排
           </span>
+        )}
+        {vm.hasBuildings && (
+          <>
+            <span className="br-legend-item ds-inline-sm" data-t="replay-legend-bldg-sq">
+              <i className="br-dot is-bldg-sq" aria-hidden="true" />
+              防御建筑（方座 / 驻军徽章）
+            </span>
+            <span className="br-legend-item ds-inline-sm" data-t="replay-legend-bldg-proj">
+              <i className="br-dot is-bldg-proj" aria-hidden="true" />
+              实线主弹 / 虚线驻军副弹
+            </span>
+            <span className="br-legend-item ds-inline-sm" data-t="replay-legend-bldg-range">
+              <i className="br-dot is-bldg-range" aria-hidden="true" />
+              {vm.hasAnyBuildingMinRange ? '射程圈 / 琥珀近射孔死角' : '建筑射程圈'}
+            </span>
+            <span className="br-legend-item ds-inline-sm" data-t="replay-legend-bldg-eject">
+              <i className="br-dot is-bldg-eject" aria-hidden="true" />
+              废墟 / 绿环爆塔弹出驻军
+            </span>
+          </>
         )}
         {vm.activeLegendMechs.map((mechId) => {
           const meta = SPECIAL_LEGEND_META[mechId];

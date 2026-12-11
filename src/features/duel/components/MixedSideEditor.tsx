@@ -19,6 +19,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { RelicCountSelector } from '../../../shared/ui/RelicCountSelector';
 import { resolveSideArtCiv } from '../../../shared/utils/civBackgrounds';
 import {
+  isPresetSelectableMixedTech,
   mixedSideRelicMatchedUnits,
   resolveActiveMixedPreset,
   resolveMixedSide,
@@ -26,8 +27,11 @@ import {
   type MixedSideView,
   type MixedTechOption,
 } from '../logic/mixedDuel';
+import { computeMixedSideEntityTotal } from '../logic/mixedBuildings';
+import { canonicalizeSideBuildingGarrisons } from '../logic/mixedBuildingsSanitize';
 import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
+import { MixedBuildingsSection } from './MixedBuildingsSection';
 import { MixedRowCard } from './MixedRowCard';
 import { MixedTrainingAction } from './MixedTrainingAction';
 import { computeMixedOwnTeam, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
@@ -35,6 +39,13 @@ import { RangedModeToggle } from './RangedModeToggle';
 import '../unmodeled-notes.css';
 
 export function formatMixedTechEffectText(opt: MixedTechOption): ReactNode {
+  if (opt.rows.length === 0) {
+    if (opt.buildingNumeric) return '防御建筑战斗数值计入';
+    if (opt.buildingBallistics) return '防御建筑 2D 弹道预判计入';
+    if (opt.buildingGarrison) return '防御建筑驻军火力计入';
+    if (opt.buildingSpecial) return '防御建筑特色机制计入';
+    if (opt.garrisonBuildingIndices?.length) return '弹出驻军战斗数值计入';
+  }
   if (opt.splashRows?.length && opt.unmodeledRows?.length) {
     const splashNums = opt.splashRows.map((i) => i + 1).join('、');
     const unmNums = opt.unmodeledRows.map((i) => i + 1).join('、');
@@ -111,7 +122,7 @@ export function MixedSideEditor({
   const age = validAge ?? +input.age;
   const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const emitChange = (next: MixedSideInput, announcement?: string) => {
-    let out = stripIneligibleMixedRelics(core, next);
+    let out = canonicalizeSideBuildingGarrisons({ core, trees: ctx.trees }, stripIneligibleMixedRelics(core, next));
     if (out.kite === true && !mixedSideCanKite(resolveMixedSide(ctx, core, out, side))) {
       const { kite: _droppedKite, ...rest } = out;
       void _droppedKite;
@@ -134,23 +145,32 @@ export function MixedSideEditor({
     ) : null;
   const preset = (scope: 'none' | 'current' | 'full') => {
     const targetAge = scope === 'full' ? 4 : age;
-    const options = resolveMixedSide(ctx, core, { ...input, age: String(targetAge) }, side).techs;
+    const nextWithAge = canonicalizeSideBuildingGarrisons({ core, trees: ctx.trees }, { ...input, age: String(targetAge) });
+    const options = resolveMixedSide(ctx, core, nextWithAge, side).techs;
     const selected =
       scope === 'none'
         ? []
         : options
-            .filter(
-              (t) =>
-                (t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial) &&
-                militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge,
-            )
+            .filter((t) => isPresetSelectableMixedTech(t) && militaryTechAge(input.civ, t.t.id, t.t.age) <= targetAge)
             .map((t) => String(t.t.id));
     onChange(
-      { ...input, age: String(targetAge), techs: selected },
+      { ...nextWithAge, techs: selected },
       `${label}已应用${scope === 'none' ? '无科技' : scope === 'full' ? '帝王时代满科技' : '当前时代科技'}预设`,
     );
   };
-  const numeric = input.techs.filter((id) => view.techs.some((o) => String(o.t.id) === id && o.numeric)).length;
+  const numeric = input.techs.filter((id) => view.techs.some((o) => String(o.t.id) === id && Boolean(o.numeric || o.buildingNumeric))).length;
+  const entityCounts = view.entityCounts ?? computeMixedSideEntityTotal(view.total ?? 0, input.buildings);
+  const hasBuildings = (input.buildings?.length ?? 0) > 0;
+  const jumpToBuildingTech = (buildingIndex: number, hasMurderHoles: boolean) => {
+    const targetId =
+      hasMurderHoles && view.techs.some((o) => o.t.id === 322)
+        ? `${prefix}-tech-322`
+        : (() => {
+            const firstMatch = view.techs.find((o) => o.buildingIndices?.includes(buildingIndex));
+            return firstMatch ? `${prefix}-tech-${firstMatch.t.id}` : `${prefix}-techs`;
+          })();
+    focusField(targetId);
+  };
   const known = new Set(view.techs.map((o) => String(o.t.id)));
   const percentage = (qty: string) =>
     view.total !== null && view.total > 0 && input.rows.every((r) => /^[1-9]\d*$/.test(r.qty) && Number.isSafeInteger(+r.qty))
@@ -183,7 +203,20 @@ export function MixedSideEditor({
             </p>
           )}
         </div>
-        <span className="mix-side-total num nw">{view.total === null ? '数量待修正' : `${view.total} 个单位`}</span>
+        <span className="mix-side-total">
+          {hasBuildings ? (
+            <>
+              <span className="num nw">{entityCounts.fieldTotal} 兵</span> + <span className="num nw">{entityCounts.buildingCount} 建筑</span>
+              {entityCounts.combatGarrisonCount > 0 && (
+                <>
+                  （<span className="num nw">{entityCounts.combatGarrisonCount} 驻军</span>）
+                </>
+              )}
+            </>
+          ) : (
+            <span className="num nw">{view.total === null ? '数量待修正' : `${view.total} 个单位`}</span>
+          )}
+        </span>
       </header>
       <div className="mix-context">
         <div>
@@ -209,7 +242,7 @@ export function MixedSideEditor({
             invalid={!/^[1-4]$/.test(input.age) || errors('age').length > 0}
             invalidText={`无效时代：${input.age || '空'}`}
             describedBy={errors('age').length ? `${prefix}-age-error` : undefined}
-            onChange={(v) => onChange({ ...input, age: v })}
+            onChange={(v) => emitChange({ ...input, age: v })}
           />
           {fieldErrors('age')}
         </div>
@@ -264,7 +297,13 @@ export function MixedSideEditor({
           />
         ))}
       </div>
-      {!input.rows.length && <p className="mix-info">军队为空，请添加第一行单位；不会自动填入默认单位。</p>}
+      {!input.rows.length && (
+        <p className="mix-info">
+          {hasBuildings
+            ? '当前为纯建筑守波配置（0 行野战兵）；如需野战协同可点击下方「添加兵种」。'
+            : '野战部队与防御建筑均为空，请至少添加一行单位或一座防御建筑。'}
+        </p>
+      )}
       <footer className="mix-add">
         <button
           type="button"
@@ -283,11 +322,30 @@ export function MixedSideEditor({
             '已达 3 行上限；更换单位请在现有行选择'
           ) : (
             <>
-              <span className="num nw">最多 3 行</span> · <span className="num nw">合计 1–200 个单位</span>
+              <span className="num nw">0–3 行</span>野战兵 · 每侧至少 <span className="num nw">1</span> 参战实体
             </>
           )}
         </span>
       </footer>
+      <MixedBuildingsSection
+        side={side}
+        input={input}
+        core={core}
+        trees={ctx.trees}
+        buildingViews={view.buildings ?? []}
+        entityCounts={entityCounts}
+        onChangeBuildings={(nextBuildings, announcement) => {
+          const nextSide: MixedSideInput = nextBuildings?.length
+            ? { ...input, buildings: nextBuildings }
+            : (() => {
+                const { buildings: _dropped, ...rest } = input;
+                void _dropped;
+                return rest;
+              })();
+          emitChange(nextSide, announcement);
+        }}
+        onJumpTech={jumpToBuildingTech}
+      />
       {relicBonus && relicMatchedUnits.length > 0 && (
         <RelicCountSelector
           variant="mixed"
@@ -340,11 +398,16 @@ export function MixedSideEditor({
                 </p>
               ))}
             {view.techs.map((opt) => {
-              const { t, rows, chargeOnlyRows } = opt;
-              const scope = formatMixedBallisticsScope(rows, chargeOnlyRows ?? []);
+              const { t, rows, chargeOnlyRows, buildingIndices, garrisonBuildingIndices } = opt;
+              const scope = rows.length ? formatMixedBallisticsScope(rows, chargeOnlyRows ?? []) : null;
+              const targetParts: string[] = [];
+              if (rows.length) targetParts.push(`第 ${rows.map((i) => i + 1).join('、')} 行`);
+              if (buildingIndices?.length) targetParts.push(`建筑 ${buildingIndices.map((i) => i + 1).join('、')}`);
+              if (garrisonBuildingIndices?.length) targetParts.push(`驻军（建筑 ${garrisonBuildingIndices.map((i) => i + 1).join('、')}）`);
               return (
                 <label key={t.id} className="mix-check">
                   <input
+                    id={`${prefix}-tech-${t.id}`}
                     type="checkbox"
                     checked={input.techs.includes(String(t.id))}
                     disabled={militaryTechAge(input.civ, t.id, t.age) > age && !input.techs.includes(String(t.id))}
@@ -365,7 +428,7 @@ export function MixedSideEditor({
                   <span>
                     {t.zh}
                     <small>
-                      {AGE_ZH[t.age]} · 适用<span className="num nw">第 {rows.map((i) => i + 1).join('、')} 行</span> · {formatMixedTechEffectText(opt)}
+                      {AGE_ZH[t.age]} · 适用 <span className="num nw">{targetParts.join('、')}</span> · {formatMixedTechEffectText(opt)}
                     </small>
                     {scope && (
                       <span className="mix-check-scope" data-t="mix-scope-note">

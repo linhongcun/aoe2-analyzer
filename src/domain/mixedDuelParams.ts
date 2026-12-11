@@ -3,9 +3,40 @@ import { isLegacyMixedRule, MIXED_RULE } from './mixedFight';
 
 const MIXED_DEFAULT_SEED = 188329;
 const MIXED_SEED_MAX = 0x7fffffff;
+/** 与 SIM2D_MAX_BUILDINGS_PER_SIDE / SIM2D_DEFENSE_BUILDING_IDS 同值（零静态 sim2d 依赖，单测强断言对齐）。 */
+export const MIXED_MAX_BUILDINGS_PER_SIDE = 3;
+export const MIXED_MAX_GARRISON_GROUPS = 4;
+const MIXED_MAX_GARRISON_QTY = 25;
+const MIXED_DEFENSE_BUILDING_ID_SET = new Set(['79', '234', '235', '82', '109', '236', '1665', '1251', '1806']);
+
+export type MixedBuildingPlacement = 'front' | 'middle' | 'rear';
+export type MixedGarrisonEntry = 'enter' | 'created' | 'deposit';
+
+export interface MixedBuildingGarrisonInput {
+  uid: string;
+  qty: string;
+  /** 省略时由领域层按候选首选方式解析（圣物 285 固定 deposit，其余优先 enter，其次 created）。 */
+  entry?: MixedGarrisonEntry;
+}
+
+export interface MixedBuildingInput {
+  bid: string;
+  pos: MixedBuildingPlacement;
+  /** 仅非空时输出；最多 4 组。 */
+  garrison?: MixedBuildingGarrisonInput[];
+}
 
 export interface MixedRowInput { uid: string; qty: string; }
-export interface MixedSideInput { civ: string; age: string; techs: string[]; rows: MixedRowInput[]; kite?: boolean; relics?: string; }
+export interface MixedSideInput {
+  civ: string;
+  age: string;
+  techs: string[];
+  rows: MixedRowInput[];
+  /** 零建筑态严格省略该属性（既不输出 buildings: []，也不挂 buildings: undefined）。 */
+  buildings?: MixedBuildingInput[];
+  kite?: boolean;
+  relics?: string;
+}
 export interface MixedDuelInput {
   rule: string;
   data: string;
@@ -15,6 +46,81 @@ export interface MixedDuelInput {
   friendlyFire?: false;
   elevation?: 'a' | 'b';
   terrainFormation?: 'staggered' | 'chokepoint';
+}
+
+function isPlacement(v: unknown): v is MixedBuildingPlacement {
+  return v === 'front' || v === 'middle' || v === 'rear';
+}
+
+function isGarrisonEntry(v: unknown): v is MixedGarrisonEntry {
+  return v === 'enter' || v === 'created' || v === 'deposit';
+}
+
+function parseRawBuildings(raw: unknown): { buildings: MixedBuildingInput[]; dirty: boolean } {
+  if (!Array.isArray(raw)) return { buildings: [], dirty: true };
+  if (raw.length === 0) return { buildings: [], dirty: true };
+  let dirty = false;
+  const out: MixedBuildingInput[] = [];
+  for (const item of raw) {
+    if (out.length >= MIXED_MAX_BUILDINGS_PER_SIDE) {
+      dirty = true;
+      break;
+    }
+    if (!isPlainRecord(item)) {
+      dirty = true;
+      continue;
+    }
+    if (Object.keys(item).some((k) => k !== 'bid' && k !== 'pos' && k !== 'garrison')) dirty = true;
+    const bid = typeof item.bid === 'string' ? item.bid : '';
+    if (!MIXED_DEFENSE_BUILDING_ID_SET.has(bid)) {
+      dirty = true;
+      continue;
+    }
+    let pos: MixedBuildingPlacement = 'front';
+    if (isPlacement(item.pos)) pos = item.pos;
+    else dirty = true;
+
+    const garOut: MixedBuildingGarrisonInput[] = [];
+    if ('garrison' in item) {
+      if (!Array.isArray(item.garrison) || item.garrison.length === 0) {
+        dirty = true;
+      } else {
+        const seenUids = new Set<string>();
+        for (const g of item.garrison) {
+          if (garOut.length >= MIXED_MAX_GARRISON_GROUPS) {
+            dirty = true;
+            break;
+          }
+          if (!isPlainRecord(g)) {
+            dirty = true;
+            continue;
+          }
+          if (Object.keys(g).some((k) => k !== 'uid' && k !== 'qty' && k !== 'entry')) dirty = true;
+          const uid = typeof g.uid === 'string' ? g.uid : '';
+          const qty = typeof g.qty === 'string' ? g.qty : '';
+          const uidNum = STRICT_POS_INT_RE.test(uid) ? Number(uid) : NaN;
+          const qtyNum = STRICT_POS_INT_RE.test(qty) ? Number(qty) : NaN;
+          if (!Number.isSafeInteger(uidNum) || !Number.isSafeInteger(qtyNum) || qtyNum < 1 || qtyNum > MIXED_MAX_GARRISON_QTY) {
+            dirty = true;
+            continue;
+          }
+          if (seenUids.has(uid)) {
+            dirty = true;
+            continue;
+          }
+          seenUids.add(uid);
+          let entry: MixedGarrisonEntry | undefined;
+          if ('entry' in g) {
+            if (isGarrisonEntry(g.entry)) entry = g.entry;
+            else dirty = true;
+          }
+          garOut.push({ uid, qty, ...(entry ? { entry } : {}) });
+        }
+      }
+    }
+    out.push({ bid, pos, ...(garOut.length ? { garrison: garOut } : {}) });
+  }
+  return { buildings: out, dirty };
 }
 
 function parseValidMixedSeed(raw: string | null): number | undefined {
@@ -60,7 +166,7 @@ export function decodeMixedDuel(params: URLSearchParams): {
     let obj: unknown;
     try { obj = JSON.parse(params.get(`m${key}`) ?? ''); } catch { fail('链接 JSON 格式损坏'); return emptyMixedSide(); }
     if (!isPlainRecord(obj)) { fail('配置须为对象'); return emptyMixedSide(); }
-    if (Object.keys(obj).some((k) => !['civ', 'age', 'techs', 'team', 'rows', 'kite', 'relics'].includes(k))) fail('配置含未知字段');
+    if (Object.keys(obj).some((k) => !['civ', 'age', 'techs', 'team', 'rows', 'buildings', 'kite', 'relics'].includes(k))) fail('配置含未知字段');
     for (const k of ['civ', 'age']) if (typeof obj[k] !== 'string') fail(`${k} 字段格式无效`);
     if ('kite' in obj && typeof obj.kite !== 'boolean') fail('kite 字段须为布尔值');
     let techs: string[] = [];
@@ -75,8 +181,10 @@ export function decodeMixedDuel(params: URLSearchParams): {
       if (Object.keys(row).some((k) => !['uid', 'qty'].includes(k)) || typeof row.uid !== 'string' || typeof row.qty !== 'string') fail(`第 ${i + 1} 行字段格式无效`);
       return { uid: scalar(row.uid), qty: scalar(row.qty) };
     });
+    const parsedBuildings = 'buildings' in obj ? parseRawBuildings(obj.buildings).buildings : [];
     return {
       civ: scalar(obj.civ), age: scalar(obj.age), techs, rows,
+      ...(parsedBuildings.length ? { buildings: parsedBuildings } : {}),
       ...(obj.kite === true ? { kite: true } : {}),
       ...(typeof obj.relics === 'string' && /^[1-4]$/.test(obj.relics) ? { relics: obj.relics } : {}),
     };
@@ -123,6 +231,9 @@ export const mixedRawRelicsDirty = (params: URLSearchParams): boolean =>
 export const mixedRawTeamDirty = (params: URLSearchParams): boolean =>
   hasRawSideMatch(params, (o) => 'team' in o);
 
+export const mixedRawBuildingsDirty = (params: URLSearchParams): boolean =>
+  hasRawSideMatch(params, (o) => 'buildings' in o && parseRawBuildings(o.buildings).dirty);
+
 export const mixedRawSeedDirty = (params: URLSearchParams): boolean => {
   const all = params.getAll('seed');
   if (!all.length) return false;
@@ -144,11 +255,25 @@ export const mixedRawEnvDirty = (params: URLSearchParams): boolean => {
   return false;
 };
 
-const serializeMixedSide = (side: MixedSideInput): MixedSideInput => ({
-  civ: side.civ, age: side.age, techs: side.techs, rows: side.rows,
-  ...(side.kite === true ? { kite: true } : {}),
-  ...(typeof side.relics === 'string' && /^[1-4]$/.test(side.relics) ? { relics: side.relics } : {}),
-});
+const serializeMixedBuildings = (buildings?: readonly MixedBuildingInput[]): MixedBuildingInput[] | undefined => {
+  if (!buildings?.length) return undefined;
+  return buildings.map((b) => {
+    const garrison = b.garrison?.length
+      ? b.garrison.map((g) => ({ uid: g.uid, qty: g.qty, ...(g.entry ? { entry: g.entry } : {}) }))
+      : undefined;
+    return { bid: b.bid, pos: b.pos, ...(garrison ? { garrison } : {}) };
+  });
+};
+
+const serializeMixedSide = (side: MixedSideInput): MixedSideInput => {
+  const buildings = serializeMixedBuildings(side.buildings);
+  return {
+    civ: side.civ, age: side.age, techs: side.techs, rows: side.rows,
+    ...(buildings ? { buildings } : {}),
+    ...(side.kite === true ? { kite: true } : {}),
+    ...(typeof side.relics === 'string' && /^[1-4]$/.test(side.relics) ? { relics: side.relics } : {}),
+  };
+};
 
 export const encodeMixedDuel = (input: MixedDuelInput): URLSearchParams => {
   const out = new URLSearchParams({

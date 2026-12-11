@@ -23,6 +23,7 @@ import type {
   Sim2dRowMeta,
   Sim2dSideSpecialPill,
 } from './sim2dViewModel';
+import { buildBuildingCollapseMarkers, findFirstKillFrame } from './sim2dViewModelBuildings';
 import { appendStatusSpecialPills, dedupRangedChargeMarkers, pushStatusReplayMarker, type StatusMarkerSeen } from './sim2dViewModelStatus';
 
 const EPS = 1e-6;
@@ -75,9 +76,14 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
   let hasAnyMinRange = false;
   for (let i = 0; i < unitCount; i++) {
     const u = units[i]!;
-    const mr = (u.side === 'a' ? aRows : bRows)[u.rowIndex]?.fighter.contact?.minRange ?? 0;
+    const mr =
+      u.entityKind === 'building'
+        ? (u.minRange ?? 0)
+        : u.rowIndex >= 0
+          ? ((u.side === 'a' ? aRows : bRows)[u.rowIndex]?.fighter.contact?.minRange ?? 0)
+          : 0;
     unitMinRanges[i] = mr;
-    if (u.ranged && mr > 0) hasAnyMinRange = true;
+    if ((u.ranged || (u.entityKind === 'building' && u.rng > 0)) && mr > 0) hasAnyMinRange = true;
   }
   for (let f = 0; f < frameCount; f++) {
     const t = times[f] ?? 0;
@@ -180,16 +186,14 @@ export function buildReplayMarkersAndBanners(params: {
   replay: Sim2dReplay;
   aRowMetas: readonly Sim2dRowMeta[];
   bRowMetas: readonly Sim2dRowMeta[];
-  aInitial: number;
-  bInitial: number;
+  fieldInitialTotal: number;
   allMelee: boolean;
   opening: Sim2dOpeningSummary | null;
   firstBlindFrame: number | null;
 }) {
-  const { kind, summary, replay, aRowMetas, bRowMetas, aInitial, bInitial, allMelee, opening, firstBlindFrame } = params;
-  const { frameCount, times, rowAlive, aRowCount, bRowCount, events } = replay;
+  const { kind, summary, replay, aRowMetas, bRowMetas, fieldInitialTotal, allMelee, opening, firstBlindFrame } = params;
+  const { frameCount, times, aRowCount, bRowCount, events } = replay;
   const lastFrame = Math.max(0, frameCount - 1);
-  const totalRows = aRowCount + bRowCount;
 
   const clearedBannersAll: Sim2dClearedBanner[] = [];
   const nonLastRowClearedTimes: number[] = [];
@@ -334,17 +338,14 @@ export function buildReplayMarkersAndBanners(params: {
   };
 
   for (const ev of events) pushEvent(ev);
+  for (const m of buildBuildingCollapseMarkers(events, times, summary, alignEventFrame, fmtMarkerSec)) {
+    markers.push(m);
+  }
 
-  const initialTotal = aInitial + bInitial;
-  for (let f = 1; f < lastFrame; f++) {
-    let aliveSum = 0;
-    const base = f * totalRows;
-    for (let r = 0; r < totalRows; r++) aliveSum += rowAlive[base + r] ?? 0;
-    if (aliveSum < initialTotal) {
-      const t = times[f] ?? 0;
-      markers.push({ id: `first-kill-${f}`, kind: 'first-kill', frameIndex: f, t, label: `首杀 ${fmtMarkerSec(t)}s` });
-      break;
-    }
+  const firstKillFrame = findFirstKillFrame(replay, fieldInitialTotal, alignEventFrame);
+  if (firstKillFrame !== null) {
+    const t = times[firstKillFrame] ?? 0;
+    markers.push({ id: `first-kill-${firstKillFrame}`, kind: 'first-kill', frameIndex: firstKillFrame, t, label: `首杀 ${fmtMarkerSec(t)}s` });
   }
   if (firstBlindFrame !== null && firstBlindFrame > 0 && firstBlindFrame < lastFrame) {
     const t = times[firstBlindFrame] ?? 0;
@@ -371,11 +372,12 @@ export function buildReplayMarkersAndBanners(params: {
     'first-death-heal': 11,
     'first-dismount': 12,
     'aura-source-lost': 13,
-    'row-cleared': 14,
-    'kite-start': 15,
-    'retreat-cap': 16,
-    disengaged: 17,
-    end: 18,
+    'building-collapsed': 14,
+    'row-cleared': 15,
+    'kite-start': 16,
+    'retreat-cap': 17,
+    disengaged: 18,
+    end: 19,
   };
   const finalMarkers = dedupRangedChargeMarkers(markers);
   finalMarkers.sort((a, b) => a.frameIndex - b.frameIndex || orderRank[a.kind] - orderRank[b.kind]);

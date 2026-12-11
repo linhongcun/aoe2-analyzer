@@ -27,7 +27,10 @@ import { buildShareNote } from '../../src/features/duel/components/DuelResults';
 import { SIM2D_PALETTE_TOKENS } from '../../src/features/duel/logic/sim2dPalette';
 import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
 import { alignEventFrame, buildSim2dReplayViewModel, deriveSim2dPhase, getSim2dFrameMetrics } from '../../src/features/duel/logic/sim2dViewModel';
-import { ctx } from './helpers';
+import { formatShareBuildingTag, formatShareSideWithBuildings } from '../../src/features/duel/logic/sim2dAdapter';
+import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { buildMixedSimBuildings } from '../../src/features/duel/logic/mixedBuildingsSanitize';
+import { ctx, trees } from './helpers';
 
 const byId = CORE.unitById;
 
@@ -322,5 +325,77 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     expect(shareWorker).not.toContain('超 2D 上限');
     const shareStaticWorker = buildShareNote('static-fallback', false, 188329, true, false, null, 'worker-error');
     expect(shareStaticWorker).toContain('2D 后台推演超时或异常回落');
+  });
+
+  it('issue 2075: validates building share note <= 62 chars, rowIndex < 0 frame metrics parity, blind zone & batch forwarding', () => {
+    const worstEnv = buildDuelBattleEnvView({
+      env: { elevation: 'a', terrainFormation: 'chokepoint' },
+      isOneVOne: false,
+      sideA: { civ: 'Georgians', age: 4 },
+      sideB: { civ: 'Tatars', age: 4 },
+    });
+    const worstNote = buildDuelEnvShareNote('sim2d', true, 999999, false, true, worstEnv, undefined, 'A3建筑45驻·B3建筑45驻');
+    expect(worstNote.length).toBeLessThanOrEqual(62);
+    expect(buildDuelEnvShareNote('sim2d', false, 188329, true, false, null, undefined, 'A2建筑25驻').length).toBeLessThanOrEqual(62);
+    expect(buildDuelEnvShareNote('analytic-fallback', false, 188329, true, false, null, 'over-unit-cap', 'A1建筑').length).toBeLessThanOrEqual(62);
+    expect(buildDuelEnvShareNote('analytic-fallback', false, 188329, true, false, null, 'worker-error', 'A1建筑').length).toBeLessThanOrEqual(62);
+    expect(buildDuelEnvShareNote('static-fallback', false, 188329, true, false, null, 'zero-speed-unreachable', 'A1建筑').length).toBeLessThanOrEqual(62);
+
+    // Side A 12 Paladins vs Side B Watch Tower (no Murder Holes -> minRange=1) + 5 Crossbowmen (rowIndex === -1 on Side B)
+    const vA = resolveMixedSide(ctx, CORE, { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '12' }] }, 'a');
+    const vB = resolveMixedSide(
+      ctx,
+      CORE,
+      { civ: 'Britons', age: '4', techs: [], rows: [], buildings: [{ bid: '79', pos: 'front', garrison: [{ uid: '24', qty: '5', entry: 'enter' }] }] },
+      'b',
+    );
+    expect(vA.errors).toEqual([]);
+    expect(vB.errors).toEqual([]);
+    const aRows = [buildSim2dRowInput(vA.rows[0]!.resolved!, 12)];
+    const bldgs = buildMixedSimBuildings(vA, vB);
+    expect(bldgs?.b).toHaveLength(1);
+    const res = runSim2d({ a: aRows, b: [], buildings: bldgs, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } });
+    expect(res.status).toBe('ok');
+    if (res.status !== 'ok' || !res.replay) return;
+
+    const vm = buildSim2dReplayViewModel({
+      kind: 'mixed',
+      summary: res.summary,
+      replay: res.replay,
+      aRows,
+      bRows: [],
+      aCivZh: '法兰克',
+      bCivZh: '不列颠',
+    });
+    expect(vm.hasBuildings).toBe(true);
+    expect(vm.hasAnyBuildingMinRange).toBe(true);
+    // No false first-kill at frame 1 (0.1s)
+    const firstKill = vm.markers.find((m) => m.kind === 'first-kill');
+    if (firstKill) expect(firstKill.frameIndex).toBeGreaterThan(1);
+    // Collapsed building + ejected garrison merged into single building-collapsed marker
+    const collapseMarkers = vm.markers.filter((m) => m.kind === 'building-collapsed');
+    expect(collapseMarkers).toHaveLength(1);
+    expect(collapseMarkers[0]!.label).toContain('爆塔弹兵（5人）');
+
+    // Frame 0 & last frame parity + zero Side A pollution from Side B rowIndex === -1 entities
+    const m0 = getSim2dFrameMetrics(vm, 0);
+    expect(m0.a.rows[0]!.alive).toBe(12);
+    expect(m0.b.alive).toBe(6); // 1 Watch Tower + 5 sheltered Crossbowmen
+    expect(m0.b.buildingsAlive).toBe(1);
+    expect(m0.b.garrisonSheltered).toBe(5);
+    const mLast = getSim2dFrameMetrics(vm, res.replay.frameCount - 1);
+    expect(mLast.a.alive).toBe(res.summary.a.total.alive);
+    expect(mLast.b.alive).toBe(res.summary.b.total.alive);
+    expect(mLast.a.hp).toBeCloseTo(res.summary.a.total.hp, 4);
+    expect(mLast.b.hp).toBeCloseTo(res.summary.b.total.hp, 4);
+    expect(mLast.a.lostTotal).toBeCloseTo(res.summary.a.total.lostCost.total, 2);
+    expect(mLast.b.lostTotal).toBeCloseTo(res.summary.b.total.lostCost.total, 2);
+    expect(formatShareBuildingTag(res.summary.a, res.summary.b)).toBe('B1建筑5驻');
+    expect(formatShareSideWithBuildings(res.summary.b)).toContain('0/1建');
+
+    // Regression guard: useSim2dBatch forwards buildings to Sim2dBatchInput
+    const hookSrc = readFileSync(resolvePath(ROOT, 'src/features/duel/hooks/useSim2dEngine.ts'), 'utf8');
+    expect(hookSrc).toContain('...(simInput.buildings ? { buildings: simInput.buildings } : {})');
+    void trees;
   });
 });
