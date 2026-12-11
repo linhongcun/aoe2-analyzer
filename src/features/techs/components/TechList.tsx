@@ -60,6 +60,7 @@ export default function TechList() {
   const buildings = techBuildingOptions(all);
   const dirty = Boolean(q.trim() || ty || a || b || dlc);
   const secondary = [a, b, dlc].filter(Boolean).length;
+  const activeFilterCount = [ty, a, b, dlc].filter(Boolean).length;
   const summary = [q.trim() && `搜索「${q.trim()}」`, ty && TYPE_ZH[ty], a && AGE_ZH[+a], b, dlc && releaseSummary(dlc, unlabeled)].filter(Boolean).join(' · ');
   const reset = () => {
     setQ('');
@@ -162,6 +163,19 @@ export default function TechList() {
         metricNote="默认按首发版本排序"
         description="按名称、类别、时代、研究建筑或首发版本查找科技。"
         toolbar={toolbar}
+        mobileQuickBar={{
+          current: 'techs',
+          regionLabel: '快捷搜索与筛选科技',
+          searchLabel: '快速搜索科技',
+          searchPlaceholder: '搜索科技、拼音或效果',
+          primaryInputId: 'tq',
+          query: q,
+          onQueryChange: setQ,
+          activeFilterCount,
+          filterMode: 'scroll-to-panel',
+          onFilterTrigger: () => setOpen(true),
+          primaryFilterRef: toggle,
+        }}
       />
       {!core ? (
         <Loading />

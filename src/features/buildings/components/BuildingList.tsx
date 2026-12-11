@@ -103,6 +103,7 @@ export default function BuildingList() {
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
   const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef: toggle, panelRef: panel });
   const secondaryCount = [age, dlc].filter(Boolean).length;
+  const activeFilterCount = [type, age, dlc].filter(Boolean).length;
   const toolbar = (
     <CatalogToolbar
       className="b-filters"
@@ -197,6 +198,19 @@ export default function BuildingList() {
         metricNote="基于静态游戏数据"
         description="查找建筑并打开详情。"
         toolbar={toolbar}
+        mobileQuickBar={{
+          current: 'buildings',
+          regionLabel: '快捷搜索与筛选建筑',
+          searchLabel: '快速搜索建筑',
+          searchPlaceholder: '搜索建筑、英文或拼音',
+          primaryInputId: 'bq',
+          query: q,
+          onQueryChange: setQ,
+          activeFilterCount,
+          filterMode: 'scroll-to-panel',
+          onFilterTrigger: () => setFiltersOpen(true),
+          primaryFilterRef: toggle,
+        }}
       />
       {!core ? (
         <Loading />

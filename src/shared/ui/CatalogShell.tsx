@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { WIKI } from '../nav/sections';
+import { CatalogMobileBar, type CatalogMobileBarConfig } from './CatalogMobileBar';
 import { Icon, type IconName } from './Icon';
 import { Breadcrumbs } from './layout';
 import './catalog-shell.css';
@@ -30,6 +31,8 @@ interface CatalogShellProps {
   toolbar?: ReactNode;
   /** 仅 maps 窄屏详情面：保留 DOM，但 CSS 收成面包屑行。 */
   mobileDetailCrumbs?: boolean;
+  /** 窄屏（<=720px）目录工具栏离屏后的固定轻条配置（issue 2055）；未传则不启用。 */
+  mobileQuickBar?: CatalogMobileBarConfig;
 }
 
 export function CatalogShell({
@@ -44,14 +47,17 @@ export function CatalogShell({
   contextLink,
   toolbar,
   mobileDetailCrumbs = false,
+  mobileQuickBar,
 }: CatalogShellProps) {
+  const shellRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
   const currentSection = WIKI.find((section) => section.key === current);
   if (!currentSection) throw new Error(`未知百科目录：${current}`);
   const metricValue = __CATALOG_COUNTS__[current];
   const shellClass = `catalog-shell${mobileDetailCrumbs ? ' catalog-shell--mobile-detail' : ''}`;
 
   return (
-    <div className={shellClass}>
+    <div ref={shellRef} className={shellClass}>
       <section className="cat-banner">
         <div className="cat-banner-art" aria-hidden="true">
           <img src={`${import.meta.env.BASE_URL}img/atmosphere/home-hero.webp`} alt="" />
@@ -94,7 +100,12 @@ export function CatalogShell({
           </div>
         </div>
       </section>
-      {toolbar && <div className="cat-toolbar-slot">{toolbar}</div>}
+      {toolbar && (
+        <div ref={slotRef} className="cat-toolbar-slot">
+          {toolbar}
+        </div>
+      )}
+      {toolbar && mobileQuickBar && <CatalogMobileBar config={mobileQuickBar} shellRef={shellRef} slotRef={slotRef} />}
     </div>
   );
 }
