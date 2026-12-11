@@ -58,7 +58,7 @@ describe('首页门面 #876 / issue 1777', () => {
       expect(errorSpy).not.toHaveBeenCalled();
       for (const text of [
         '1V1 资料与计算 · AGE OF EMPIRES II: DE',
-        '基于决定版固定 .dat 数据的 1v1 资料库与模拟推演台。查文明与兵种，用沙盘做单变量 A/B 对照，算战斗对抗与产能费用。',
+        '基于决定版固定 .dat 数据的 1v1 资料库与模拟推演台。查文明与兵种，用沙盘自由推演开局与经济，做 2D 战斗仿真与产能核算。',
         '探索文明百科',
         '进入沙盘推演',
         '单位 PK 模拟',
@@ -78,6 +78,8 @@ describe('首页门面 #876 / issue 1777', () => {
       expect(html).toContain('decoding="async"');
       expect(html).toContain('fetchpriority="high"');
       expect(html).not.toContain('home-search');
+      expect(html).not.toContain('A/B 对照');
+      expect(html).not.toContain('方案对比');
       expect(html).not.toContain('∞');
     } finally {
       errorSpy.mockRestore();

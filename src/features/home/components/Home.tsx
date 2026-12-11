@@ -63,7 +63,7 @@ function HomeContent() {
         <div className="home-mast-content">
           <p className="home-kicker"><span className="ds-diamond" aria-hidden="true" />1V1 资料与计算 · AGE OF EMPIRES II: DE</p>
           <h1 id="site-title">帝国时代 II <span className="home-title-accent">分析器</span></h1>
-          <p className="home-lede">基于决定版固定 .dat 数据的 1v1 资料库与模拟推演台。查文明与兵种，用沙盘做单变量 A/B 对照，算战斗对抗与产能费用。</p>
+          <p className="home-lede">基于决定版固定 .dat 数据的 1v1 资料库与模拟推演台。查文明与兵种，用沙盘自由推演开局与经济，做 2D 战斗仿真与产能核算。</p>
           <div className="home-cta">
             <Link to="/civs" className="btn btn-primary"><Icon name="shield" />探索文明百科<Icon name="arrow-right" /></Link>
             <Link to="/sandbox" className="btn btn-secondary"><Icon name="compass" />进入沙盘推演<Icon name="arrow-right" /></Link>
