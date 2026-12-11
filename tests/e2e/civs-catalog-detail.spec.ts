@@ -1,5 +1,5 @@
 import civs from '../../data/game/civs.json' with { type: 'json' };
-import { expect, expectNoHorizontalOverflow, pickCiv, test } from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, pickCiv, test, type Locator, type Page } from './fixtures';
 
 test('文明目录筛选、必备条件、速览抽屉、紧凑视图与名称/拼音检索（#206/#857/#1828/#1685）', async ({ page, openHash }) => {
   await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
@@ -103,4 +103,421 @@ test('文明特色/区域单位与建筑、独特科技、背景艺术、推荐�
   await expect(page.locator('#detail a[href*="/compare?a=Franks"]').first()).toBeVisible();
   await expect(page.locator('#detail a[href*="/production?civ=Franks"]').first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+async function clickCenterExpectingLink(page: Page, target: Locator, expectedCiv: string): Promise<void> {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  expect(box, `目标元素应可见: ${expectedCiv}`).not.toBeNull();
+  const cx = box!.x + box!.width / 2;
+  const cy = box!.y + box!.height / 2;
+  const hit = await page.evaluate(
+    ([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return {
+        isCardLink: Boolean(el?.closest('a.civ-card-link')),
+        civ: el?.closest<HTMLElement>('.card')?.getAttribute('data-civ') ?? null,
+      };
+    },
+    [cx, cy] as const,
+  );
+  expect(hit).toEqual({ isCardLink: true, civ: expectedCiv });
+  await page.mouse.click(cx, cy);
+}
+
+test('文明目录整卡点击热区与速览隔离（桌面 1280 与手机 390 双视图，#2052）', async ({ page, openHash }) => {
+  // 1. 桌面 1280x800 网格视图：点击定位、补充标签、加成、独特单位、卡片留白均直达详情
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
+  const bohemians = page.locator('#grid .card[data-civ="Bohemians"]');
+
+  for (const sel of ['.civ-type', '.civ-type-badge', '.civ-bonus-preview', '.civ-unique']) {
+    await clickCenterExpectingLink(page, bohemians.locator(sel).first(), 'Bohemians');
+    await expect(page).toHaveURL(/#\/civ\/Bohemians$/);
+    await expect(page.locator('#detail h1')).toContainText('波希米亚');
+    await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
+  }
+
+  // 卡片留白区（右下角内缩 8px）命中主链接直达详情
+  await bohemians.scrollIntoViewIfNeeded();
+  const cardBox = (await bohemians.boundingBox())!;
+  const blankX = cardBox.x + cardBox.width - 8;
+  const blankY = cardBox.y + cardBox.height - 8;
+  const blankHit = await page.evaluate(
+    ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('a.civ-card-link')),
+    [blankX, blankY] as const,
+  );
+  expect(blankHit).toBe(true);
+  await page.mouse.click(blankX, blankY);
+  await expect(page).toHaveURL(/#\/civ\/Bohemians$/);
+
+  // 带筛选词时点击加成区直达详情并携带 civList 参数；点击速览按钮仅开速览
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
+  await page.getByRole('searchbox', { name: '搜索文明', exact: true }).fill('Bohemians');
+  await expect(page.locator('#grid .card')).toHaveCount(1);
+  await bohemians.locator('.civ-preview-btn').click();
+  await expect(page.locator('#civ-preview')).toBeVisible();
+  await expect(page).toHaveURL(/#\/civs\?q=Bohemians/);
+  await clickCenterExpectingLink(page, bohemians.locator('.civ-bonus-preview'), 'Bohemians');
+  await expect(page).toHaveURL(/#\/civ\/Bohemians\?civList=/);
+
+  // 2. 桌面 1280x800 紧凑视图：点击独特单位与行留白均直达详情；点击速览保持 #/civs
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
+  await expect(page.locator('#grid')).toHaveAttribute('data-view', 'compact');
+  await bohemians.locator('.civ-preview-btn').click();
+  await expect(page.locator('#civ-preview')).toBeVisible();
+  await expect(page).toHaveURL(/#\/civs$/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#civ-preview')).toBeHidden();
+
+  await clickCenterExpectingLink(page, bohemians.locator('.civ-unique'), 'Bohemians');
+  await expect(page).toHaveURL(/#\/civ\/Bohemians$/);
+
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
+  await expect(page.locator('#grid')).toHaveAttribute('data-view', 'compact');
+  await bohemians.scrollIntoViewIfNeeded();
+  const compactBox = (await bohemians.boundingBox())!;
+  const compactBlankX = compactBox.x + 8;
+  const compactBlankY = compactBox.y + compactBox.height - 6;
+  await page.mouse.click(compactBlankX, compactBlankY);
+  await expect(page).toHaveURL(/#\/civ\/Bohemians$/);
+
+  // 3. 手机 390x844 网格与紧凑双视图
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: '网格', exact: true }).click();
+  await expect(page.locator('#grid')).toHaveAttribute('data-view', 'grid');
+  await bohemians.locator('.civ-preview-btn').click();
+  await expect(page.locator('#civ-preview')).toBeVisible();
+  await expect(page).toHaveURL(/#\/civs$/);
+  await page.keyboard.press('Escape');
+  await clickCenterExpectingLink(page, bohemians.locator('.civ-type-badge').first(), 'Bohemians');
+  await expect(page).toHaveURL(/#\/civ\/Bohemians$/);
+
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 390, height: 844 } });
+  await clickCenterExpectingLink(page, bohemians.locator('.civ-bonus-preview'), 'Bohemians');
+  await expect(page).toHaveURL(/#\/civ\/Bohemians$/);
+
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
+  await bohemians.locator('.civ-preview-btn').click();
+  await expect(page.locator('#civ-preview')).toBeVisible();
+  await expect(page).toHaveURL(/#\/civs$/);
+  await page.keyboard.press('Escape');
+  await clickCenterExpectingLink(page, bohemians.locator('.civ-names'), 'Bohemians');
+  await expect(page).toHaveURL(/#\/civ\/Bohemians$/);
+});
+
+test('文明目录桌面 Hover 联动、速览隔离与键盘聚焦环无障碍零回归（#2052）', async ({ page, openHash }) => {
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
+  await page.getByRole('button', { name: '网格', exact: true }).click();
+
+  // 全 56 卡零嵌套交互元素 & 每卡严格 2 处 Tab 停靠
+  const a11yStructure = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#grid > .card')];
+    const nested = document.querySelectorAll('#grid > .card a button, #grid > .card button a, #grid > .card a a').length;
+    const focusCounts = cards.map((card) => card.querySelectorAll('a[href], button:not([disabled])').length);
+    return { count: cards.length, nested, allTwo: focusCounts.every((n) => n === 2) };
+  });
+  expect(a11yStructure).toEqual({ count: civs.length, nested: 0, allTwo: true });
+
+  // 网格 Hover 联动与速览隔离
+  const franks = page.locator('#grid .card[data-civ="Franks"]');
+  await franks.scrollIntoViewIfNeeded();
+  const readCardVisual = () =>
+    franks.evaluate((card) => {
+      const cs = getComputedStyle(card);
+      const zh = getComputedStyle(card.querySelector('.civ-zh')!);
+      const btn = getComputedStyle(card.querySelector('.civ-preview-btn')!);
+      return {
+        borderColor: cs.borderColor,
+        backgroundColor: cs.backgroundColor,
+        boxShadow: cs.boxShadow,
+        transform: cs.transform,
+        zhUnderline: zh.textDecorationLine.includes('underline'),
+        zhColor: zh.color,
+        btnBg: btn.backgroundColor,
+      };
+    });
+
+  const gridDefault = await readCardVisual();
+  const bonusBox = (await franks.locator('.civ-bonus-preview').boundingBox())!;
+  await page.mouse.move(bonusBox.x + bonusBox.width / 2, bonusBox.y + bonusBox.height / 2);
+  const bonusCursor = await page.evaluate(
+    ([x, y]) => getComputedStyle(document.elementFromPoint(x, y)!).cursor,
+    [bonusBox.x + bonusBox.width / 2, bonusBox.y + bonusBox.height / 2] as const,
+  );
+  expect(bonusCursor).toBe('pointer');
+  await expect
+    .poll(async () => {
+      const s = await readCardVisual();
+      return {
+        zhUnderline: s.zhUnderline,
+        zhChanged: s.zhColor !== gridDefault.zhColor,
+        borderChanged: s.borderColor !== gridDefault.borderColor,
+        hasShadow: s.boxShadow !== 'none',
+        transform: s.transform,
+      };
+    })
+    .toEqual({ zhUnderline: true, zhChanged: true, borderChanged: true, hasShadow: true, transform: 'none' });
+
+  const btnBox = (await franks.locator('.civ-preview-btn').boundingBox())!;
+  await page.mouse.move(btnBox.x + btnBox.width / 2, btnBox.y + btnBox.height / 2);
+  await expect
+    .poll(async () => {
+      const s = await readCardVisual();
+      return {
+        zhUnderline: s.zhUnderline,
+        transform: s.transform,
+        borderColor: s.borderColor,
+        boxShadow: s.boxShadow,
+        backgroundColor: s.backgroundColor,
+      };
+    })
+    .toEqual({
+      zhUnderline: false,
+      transform: 'none',
+      borderColor: gridDefault.borderColor,
+      boxShadow: 'none',
+      backgroundColor: gridDefault.backgroundColor,
+    });
+
+  const readFocus = (card: Locator) =>
+    card.evaluate((el) => {
+      const gridRect = document.getElementById('grid')!.getBoundingClientRect();
+      const cardRect = el.getBoundingClientRect();
+      const link = getComputedStyle(el.querySelector('.civ-card-link')!);
+      const cs = getComputedStyle(el);
+      const btn = getComputedStyle(el.querySelector('.civ-preview-btn')!);
+      return {
+        linkOutlineStyle: link.outlineStyle,
+        linkBoxShadow: link.boxShadow,
+        cardOutlineStyle: cs.outlineStyle,
+        cardOutlineWidth: cs.outlineWidth,
+        cardOutlineOffset: cs.outlineOffset,
+        btnOutlineStyle: btn.outlineStyle,
+        btnOutlineWidth: btn.outlineWidth,
+        withinGrid: cardRect.top >= gridRect.top && cardRect.bottom <= gridRect.bottom,
+      };
+    });
+
+  // 移开鼠标后测试键盘 Tab 聚焦环（网格）
+  await page.mouse.move(4, 4);
+  const firstCard = page.locator('#grid > .card').first();
+  await page.getByRole('button', { name: '紧凑', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(firstCard.locator('.civ-card-link')).toBeFocused();
+  expect(await readFocus(firstCard)).toMatchObject({
+    linkOutlineStyle: 'none',
+    linkBoxShadow: 'none',
+    cardOutlineStyle: 'solid',
+    cardOutlineWidth: '2px',
+    cardOutlineOffset: '2px',
+  });
+
+  await page.keyboard.press('Tab');
+  await expect(firstCard.locator('.civ-preview-btn')).toBeFocused();
+  expect(await readFocus(firstCard)).toMatchObject({ cardOutlineStyle: 'none', btnOutlineStyle: 'solid', btnOutlineWidth: '2px' });
+
+  // 紧凑视图 Hover 联动、速览提亮与内收聚焦环
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
+  await expect(page.locator('#grid')).toHaveAttribute('data-view', 'compact');
+  await page.mouse.move(4, 4);
+  await franks.scrollIntoViewIfNeeded();
+  const compactDefault = await readCardVisual();
+
+  const uuBox = (await franks.locator('.civ-unique').boundingBox())!;
+  await page.mouse.move(uuBox.x + uuBox.width / 2, uuBox.y + uuBox.height / 2);
+  const uuCursor = await page.evaluate(
+    ([x, y]) => getComputedStyle(document.elementFromPoint(x, y)!).cursor,
+    [uuBox.x + uuBox.width / 2, uuBox.y + uuBox.height / 2] as const,
+  );
+  expect(uuCursor).toBe('pointer');
+  await expect
+    .poll(async () => {
+      const s = await readCardVisual();
+      return {
+        zhUnderline: s.zhUnderline,
+        bgChanged: s.backgroundColor !== compactDefault.backgroundColor,
+        btnBgChanged: s.btnBg !== compactDefault.btnBg,
+        boxShadow: s.boxShadow,
+        transform: s.transform,
+      };
+    })
+    .toEqual({ zhUnderline: true, bgChanged: true, btnBgChanged: true, boxShadow: 'none', transform: 'none' });
+
+  const compactBtnBox = (await franks.locator('.civ-preview-btn').boundingBox())!;
+  await page.mouse.move(compactBtnBox.x + compactBtnBox.width / 2, compactBtnBox.y + compactBtnBox.height / 2);
+  await expect
+    .poll(async () => {
+      const s = await readCardVisual();
+      return {
+        zhUnderline: s.zhUnderline,
+        backgroundColor: s.backgroundColor,
+        boxShadow: s.boxShadow,
+        transform: s.transform,
+      };
+    })
+    .toEqual({ zhUnderline: false, backgroundColor: compactDefault.backgroundColor, boxShadow: 'none', transform: 'none' });
+
+  // 紧凑视图首行与末行内收聚焦环（outline-offset: -2px，不被 #grid 裁切）
+  await page.mouse.move(4, 4);
+  await page.getByRole('button', { name: '紧凑', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(firstCard.locator('.civ-card-link')).toBeFocused();
+  expect(await readFocus(firstCard)).toMatchObject({
+    linkOutlineStyle: 'none',
+    cardOutlineStyle: 'solid',
+    cardOutlineWidth: '2px',
+    cardOutlineOffset: '-2px',
+    withinGrid: true,
+  });
+
+  await page.keyboard.press('Tab');
+  await expect(firstCard.locator('.civ-preview-btn')).toBeFocused();
+  expect((await readFocus(firstCard)).cardOutlineStyle).toBe('none');
+
+  // 末行聚焦同样内收且不裁切
+  const lastCard = page.locator('#grid > .card').last();
+  await lastCard.scrollIntoViewIfNeeded();
+  await page.locator('#grid > .card').nth(civs.length - 2).locator('.civ-preview-btn').focus();
+  await page.keyboard.press('Tab');
+  await expect(lastCard.locator('.civ-card-link')).toBeFocused();
+  expect(await readFocus(lastCard)).toMatchObject({ cardOutlineStyle: 'solid', cardOutlineOffset: '-2px', withinGrid: true });
+});
+
+test('文明目录 #1828 回焦、五态优先级与紧凑态内收聚焦环（#2052）', async ({ page, openHash }) => {
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
+  await page.getByRole('searchbox', { name: '搜索文明', exact: true }).fill('波');
+  await expect(page.locator('#grid .card[data-civ="Bohemians"]')).toBeVisible();
+
+  await clickCenterExpectingLink(page, page.locator('#grid .card[data-civ="Bohemians"] .civ-unique'), 'Bohemians');
+  await expect(page).toHaveURL(/#\/civ\/Bohemians\?civList=/);
+
+  await page.getByRole('link', { name: '返回筛选结果' }).click();
+  await expect(page).toHaveURL(/#\/civs\?q=/);
+  await expect(page.locator('#grid')).toHaveAttribute('data-view', 'compact');
+  await expect(page.getByRole('searchbox', { name: '搜索文明', exact: true })).toHaveValue('波');
+
+  const card = page.locator('#grid .card[data-civ="Bohemians"]');
+  await expect(card).toHaveClass(/is-return-target/);
+  await expect(card.locator('.civ-card-link')).toBeFocused();
+
+  // 通过键盘切换触发 :focus-visible，校验紧凑态回程卡内收 -3px
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(card.locator('.civ-card-link')).toBeFocused();
+  const returnFocus = await card.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { outlineStyle: cs.outlineStyle, outlineOffset: cs.outlineOffset };
+  });
+  expect(returnFocus).toEqual({ outlineStyle: 'solid', outlineOffset: '-3px' });
+
+  // 打开速览：.is-previewing 优先覆盖 .is-return-target
+  const returnShadow = await card.evaluate((el) => getComputedStyle(el).boxShadow);
+  await card.locator('.civ-preview-btn').click();
+  await expect(page.locator('#civ-preview')).toBeVisible();
+  await expect(card).toHaveClass(/is-return-target/);
+  await expect(card).toHaveClass(/is-previewing/);
+  const previewShadow = await card.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(previewShadow).not.toBe(returnShadow);
+
+  // Escape 关闭速览：焦点回到速览按钮且恢复 .is-return-target
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#civ-preview')).toBeHidden();
+  await expect(card.locator('.civ-preview-btn')).toBeFocused();
+  await expect(card).toHaveClass(/is-return-target/);
+  await expect(card).not.toHaveClass(/is-previewing/);
+});
+
+test('文明目录手机 390 安全区、56 卡几何、提示文案与双宽双主题 Axe 零违规（#2052）', async ({ page, openHash }) => {
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: '网格', exact: true }).click();
+  await expect(page.locator('.civ-hint')).toHaveText('点击文明卡片直达完整资料，点击「速览」在当前页查看定位、独特单位与加成。');
+
+  // 网格视图全 56 卡安全区几何：零重叠 .civ-identity-meta、零溢出卡片外框、零横向溢出
+  const gridGeom = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll<HTMLElement>('#grid > .card')];
+    const issues: string[] = [];
+    for (const card of cards) {
+      const civ = card.getAttribute('data-civ') ?? '?';
+      const cardRect = card.getBoundingClientRect();
+      const btnRect = card.querySelector<HTMLElement>('.civ-preview-btn')!.getBoundingClientRect();
+      const metaRect = card.querySelector<HTMLElement>('.civ-identity-meta')!.getBoundingClientRect();
+      // 按钮 ::before 向外精确扩展上 12px、右 12px、下 4px、左 6px
+      const safe = {
+        top: btnRect.top - 12,
+        right: btnRect.right + 12,
+        bottom: btnRect.bottom + 4,
+        left: btnRect.left - 6,
+      };
+      if (safe.top < cardRect.top - 1 || safe.right > cardRect.right + 1 || safe.bottom > cardRect.bottom + 1 || safe.left < cardRect.left - 1) {
+        issues.push(`${civ}: safe-zone exceeds card`);
+      }
+      const overlapsMeta =
+        safe.left < metaRect.right && safe.right > metaRect.left && safe.top < metaRect.bottom && safe.bottom > metaRect.top;
+      if (overlapsMeta) issues.push(`${civ}: safe-zone overlaps identity-meta`);
+    }
+    return { count: cards.length, issues };
+  });
+  expect(gridGeom).toEqual({ count: civs.length, issues: [] });
+  await expectNoHorizontalOverflow(page);
+
+  // 网格视图速览按钮右上角外侧 +4px 命中速览按钮且真实点击仅开速览不跳详情
+  const firstBtn = page.locator('#grid > .card').first().locator('.civ-preview-btn');
+  await firstBtn.scrollIntoViewIfNeeded();
+  const firstBtnBox = (await firstBtn.boundingBox())!;
+  const gridCornerX = firstBtnBox.x + firstBtnBox.width + 4;
+  const gridCornerY = firstBtnBox.y - 4;
+  const gridCornerHit = await page.evaluate(
+    ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('button.civ-preview-btn')),
+    [gridCornerX, gridCornerY] as const,
+  );
+  expect(gridCornerHit).toBe(true);
+  await page.mouse.click(gridCornerX, gridCornerY);
+  await expect(page.locator('#civ-preview')).toBeVisible();
+  await expect(page).toHaveURL(/#\/civs$/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#civ-preview')).toBeHidden();
+
+  // 紧凑视图速览按钮右上角外侧 +4px 命中速览按钮且真实点击仅开速览不串扰相邻行
+  await page.getByRole('button', { name: '紧凑', exact: true }).click();
+  await expectNoHorizontalOverflow(page);
+  const secondCard = page.locator('#grid > .card').nth(1);
+  const secondCiv = (await secondCard.getAttribute('data-civ'))!;
+  const secondBtn = secondCard.locator('.civ-preview-btn');
+  await secondBtn.scrollIntoViewIfNeeded();
+  const secondBtnBox = (await secondBtn.boundingBox())!;
+  const compactCornerX = secondBtnBox.x + secondBtnBox.width + 4;
+  const compactCornerY = secondBtnBox.y - 4;
+  const compactCornerHit = await page.evaluate(
+    ([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return {
+        isBtn: Boolean(el?.closest('button.civ-preview-btn')),
+        civ: el?.closest<HTMLElement>('.card')?.getAttribute('data-civ') ?? null,
+      };
+    },
+    [compactCornerX, compactCornerY] as const,
+  );
+  expect(compactCornerHit).toEqual({ isBtn: true, civ: secondCiv });
+  await page.mouse.click(compactCornerX, compactCornerY);
+  await expect(page.locator('#civ-preview')).toBeVisible();
+  await expect(page).toHaveURL(/#\/civs$/);
+  await page.keyboard.press('Escape');
+
+  // 双宽 × 双主题 × 双视图 Axe 零违规
+  for (const vp of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(vp);
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      for (const viewLabel of ['网格', '紧凑'] as const) {
+        await page.getByRole('button', { name: viewLabel, exact: true }).click();
+        await expectAxeClean(page, { include: '#list', label: `${vp.width} ${theme} ${viewLabel}` });
+      }
+    }
+  }
 });
