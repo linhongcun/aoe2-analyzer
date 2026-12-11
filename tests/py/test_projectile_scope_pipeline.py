@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 
 import army_research_build  # noqa: E402
 import dat_source  # noqa: E402
+import effects_build  # noqa: E402
 from projectile_scope import (  # noqa: E402
     guidance_projectile_scopes,
     guidance_projectile_speed_deltas,
@@ -123,6 +124,42 @@ class ProjectileScopePipelineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pass_through_projectile_scope([bad_cmd])
 
+        # Type=3 投射物升级穿透正反例与 fail-closed（Issue 2073）
+        pt_du = [None] * 10
+        pt_du[1] = {'Type': 60, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 0, 'FriendlyFireDamage': 1.0}
+        pt_du[2] = {'Type': 60, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 1.0}
+        pt_du[3] = {'Type': 60, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 2, 'FriendlyFireDamage': 0.5}
+        pt_du[4] = {'Type': 60, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'ProjectileSmartMode': 0, 'FriendlyFireDamage': 1.0}
+        pt_du[5] = {'Type': 60, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 0, 'FriendlyFireDamage': 1.0}
+        self.assertEqual(pass_through_projectile_scope([{'Type': 3, 'A': 1, 'B': 2, 'C': -1, 'D': 0.0}], pt_du), ({1}, 1))
+        # 目标 SM=0 或源弹丸原本已穿透时零误报
+        self.assertEqual(pass_through_projectile_scope([{'Type': 3, 'A': 1, 'B': 4, 'C': -1, 'D': 0.0}], pt_du), (set(), None))
+        self.assertEqual(pass_through_projectile_scope([{'Type': 3, 'A': 2, 'B': 3, 'C': -1, 'D': 0.0}], pt_du), (set(), None))
+        # 异倍率 / 负目标 / 缺失目标均 fail-closed
+        with self.assertRaises(ValueError):
+            pass_through_projectile_scope(
+                [{'Type': 3, 'A': 1, 'B': 2, 'C': -1, 'D': 0.0}, {'Type': 3, 'A': 5, 'B': 3, 'C': -1, 'D': 0.0}],
+                pt_du,
+            )
+        for bad_t3 in (
+            {'Type': 3, 'A': -1, 'B': 2, 'C': -1, 'D': 0.0},
+            {'Type': 3, 'A': 1, 'B': 99, 'C': -1, 'D': 0.0},
+            {'Type': 3, 'A': 0, 'B': 2, 'C': -1, 'D': 0.0},
+        ):
+            with self.assertRaises(ValueError):
+                pass_through_projectile_scope([bad_t3], pt_du)
+
+        # _collect_entity_speed_deltas 正反例（建筑同实体异增量 fail-closed）
+        spd_du = [None] * 10
+        spd_du[1] = {'Projectiles': [5, -1], 'ChargeProjectile': -1}
+        spd_du[2] = {'Projectiles': [5, 6], 'ChargeProjectile': -1}
+        self.assertEqual(
+            effects_build._collect_entity_speed_deltas([1], {1: {1}}, spd_du, {5: 0.2}, tech_id=573, tech_en='Arquebus', kind='building'),
+            {'1': 0.2},
+        )
+        with self.assertRaises(ValueError):
+            effects_build._collect_entity_speed_deltas([2], {2: {2}}, spd_du, {5: 0.2, 6: 0.5}, tech_id=573, tech_en='Arquebus', kind='building')
+
         # guidance_projectile_scopes (C=19 bit0 & C=5 speed on Type==60)
         du = [None] * 600
         du[5], du[380], du[506] = {'Type': 70, 'Class': 0, 'Speed': 0.96}, {'Type': 60, 'Class': 11, 'Speed': 7.5}, {'Type': 60, 'Class': 11, 'Speed': 3.0}
@@ -147,7 +184,14 @@ class ProjectileScopePipelineTests(unittest.TestCase):
         self.assertEqual({k: n['chargeOnlyCombatUnits'] for k, n in self.ar['nodes'].items() if 'chargeOnlyCombatUnits' in n}, {'93': [2705, 2706]})
         self.assertEqual((self.fx['techs']['Ballistics']['rules'], self.fx['techs']['Ballistics']['eco']), ([], []))
         # projectilePassThrough & projectileGuidance
-        self.assertEqual(self.fx['projectilePassThrough'], {'Malon': {'units': [6, 7, 185, 2569, 2571], 'buildings': [], 'ratio': 0.3}, 'Pirotechnia': {'units': [5], 'buildings': [], 'ratio': 0.15}})
+        self.assertEqual(
+            self.fx['projectilePassThrough'],
+            {
+                'Svan Towers': {'units': [], 'buildings': [79, 234, 235], 'ratio': 1},
+                'Malon': {'units': [6, 7, 185, 2569, 2571], 'buildings': [], 'ratio': 0.3},
+                'Pirotechnia': {'units': [5], 'buildings': [], 'ratio': 0.15},
+            },
+        )
         self.assertEqual(
             self.fx['projectileGuidance'],
             {
@@ -157,18 +201,20 @@ class ProjectileScopePipelineTests(unittest.TestCase):
                     'tracking': True,
                     'speed': True,
                     'unitSpeedDeltas': {'5': 0.5, '36': 0.2, '420': 0.5, '691': 0.5, '1001': 0.5, '1003': 0.5},
+                    'buildingSpeedDeltas': {'236': 0.2},
                 }
             },
         )
         self.assertEqual(self.fx['techs']['Arquebus'], {'id': 573, 'combat': True, 'rules': [], 'eco': []})
 
-        # 固定 .dat 交叉核验（902 / 1379 / 573 / 93 / 997 / 1009）
+        # 固定 .dat 交叉核验（902 / 1379 / 923 / 47 / 573 / 93 / 997 / 1009）
         du, at, ae = self.dat['Civs'][1]['Units'], self.dat['Techs'], self.dat['Effects']
         cmds_of = lambda tid: ae[at[tid]['EffectID']]['EffectCommands'] if 0 <= at[tid]['EffectID'] < len(ae) else []
-        self.assertEqual(pass_through_projectile_scope(cmds_of(902)), ({380}, 0.15))
-        self.assertEqual(pass_through_projectile_scope(cmds_of(1379)), ({187, 365, 366, 376, 377, 538, 2572, 2573, 2574, 2575}, 0.3))
-        for neg in (997, 93, 573):
-            self.assertEqual(pass_through_projectile_scope(cmds_of(neg)), (set(), None))
+        self.assertEqual(pass_through_projectile_scope(cmds_of(902), du), ({380}, 0.15))
+        self.assertEqual(pass_through_projectile_scope(cmds_of(1379), du), ({187, 365, 366, 376, 377, 538, 2572, 2573, 2574, 2575}, 0.3))
+        self.assertEqual(pass_through_projectile_scope(cmds_of(923), du), ({504, 505}, 1))
+        for neg in (47, 997, 93, 573):
+            self.assertEqual(pass_through_projectile_scope(cmds_of(neg), du), (set(), None))
         with self.assertRaises(ValueError):
             pass_through_projectile_scope(cmds_of(1009))
         exp_573 = {368, 374, 380, 506, 537, 1119, 1733, 1789}

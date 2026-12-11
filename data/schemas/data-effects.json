@@ -360,6 +360,16 @@
               }
             },
             "additionalProperties": false
+          },
+          "buildingSpeedDeltas": {
+            "type": "object",
+            "patternProperties": {
+              "^[0-9]+$": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": ["units", "buildings", "tracking", "speed"],

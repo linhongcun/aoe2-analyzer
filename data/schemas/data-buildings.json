@@ -130,7 +130,94 @@
       "pyi": {
         "type": "string",
         "pattern": "^[a-z]*$"
+      },
+      "collisionRadiusX": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "collisionRadiusY": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "outlineRadiusX": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "outlineRadiusY": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "acc": {
+        "type": "number",
+        "minimum": 0
+      },
+      "accuracyDispersion": {
+        "type": "number",
+        "minimum": 0
+      },
+      "attackDelaySeconds": {
+        "type": "number",
+        "minimum": 0
+      },
+      "projectileId": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "projectileSpeed": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "secondaryProjectile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "speed": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "atks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "classId": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "label": {
+                  "$ref": "common.defs.json#/$defs/nonEmptyString"
+                }
+              },
+              "required": ["classId", "amount"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "speed", "atks"],
+        "additionalProperties": false
+      },
+      "blastDamage": {
+        "type": "number"
+      },
+      "blastAttackLevel": {
+        "type": "integer",
+        "minimum": 0
       }
+    },
+    "dependentRequired": {
+      "collisionRadiusX": ["collisionRadiusY"],
+      "collisionRadiusY": ["collisionRadiusX"],
+      "outlineRadiusX": ["outlineRadiusY"],
+      "outlineRadiusY": ["outlineRadiusX"],
+      "projectileId": ["projectileSpeed"],
+      "projectileSpeed": ["projectileId"]
     },
     "required": [
       "id",

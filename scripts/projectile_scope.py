@@ -65,31 +65,48 @@ def normalize_positive_ratio(raw, *, context='pass-through ratio'):
     return int(rounded) if rounded.is_integer() else rounded
 
 
-def pass_through_projectile_scope(commands):
-    """从原始 EffectCommands 字典列表提取科技赋予直线穿透的弹丸 ID 集合与唯一规范化倍率（#1446 / #1919）。
+def _is_custom_pass_through_proj(proj, pid):
+    """校验投射物是否具备自定义倍率直线穿透属性（HM=1、VM&1、SM&2、FF>0；字段异常 fail-closed）。"""
+    hm = proj['ProjectileHitMode']
+    if type(hm) is not int:
+        raise ValueError(f'Invalid ProjectileHitMode for projectile {pid}: {hm!r}')
+    vm = proj['ProjectileVanishMode']
+    if type(vm) is not int:
+        raise ValueError(f'Invalid ProjectileVanishMode for projectile {pid}: {vm!r}')
+    sm = proj['ProjectileSmartMode']
+    if type(sm) is not int:
+        raise ValueError(f'Invalid ProjectileSmartMode for projectile {pid}: {sm!r}')
+    ff = proj.get('FriendlyFireDamage', 0.0)
+    if isinstance(ff, bool) or not isinstance(ff, (int, float)) or not math.isfinite(ff):
+        raise ValueError(f'Invalid FriendlyFireDamage for projectile {pid}: {ff!r}')
+    return hm == 1 and vm > 0 and (vm & 1) != 0 and sm > 0 and (sm & 2) != 0 and round(float(ff), 6) > 0
+
+
+def pass_through_projectile_scope(commands, dat_units=None):
+    """从原始 EffectCommands 字典列表提取科技赋予直线穿透的弹丸 ID 集合与唯一规范化倍率（Issue 1446 / Issue 1919 / Issue 2073）。
 
     显式契约（严格 fail-closed）：
     - commands 必须是原始 .dat EffectCommands 字典列表（遇非字典立即抛 TypeError）；
     - 先校验每条命令的 Type 与 C 均为严格 int（否则抛 ValueError）；
-    - 仅处理属性修改命令 Type in (0, 4, 5, 10, 14, 15) 且 C in (19, 67, 68, 119)：
+    - 当传入 dat_units 时，优先处理 Type=3（Upgrade Unit）投射物→投射物升级命令（位于 C 过滤之前）：
+      - A/B 须为有效非负 int 且指向 dat_units 中存在的实体（越界/缺失/负值 fail-closed 抛 ValueError）；
+      - 当源/目标均为 Type==60 投射物、目标满足自定义穿透（HM=1、VM&1、SM&2、FF>0）且源投射物原本不具备该属性时，
+        收录源投射物 A 及规范化后的目标 FriendlyFireDamage 倍率；
+    - 其余处理属性修改命令 Type in (0, 4, 5, 10, 14, 15) 且 C in (19, 67, 68, 119)：
       - 目标 A 必须为严格 int 且 A >= 0（拒收按类 A < 0，保留对目录外 1009 Type=5 A=-1 C=119 的 fail-closed 拦截）；
       - C=67（HitMode）：仅接受 Type=0 与有限整数值 D，按命令顺序覆写；
       - C=68（VanishMode）：仅接受 Type=0 与有限整数值 D，按命令顺序覆写；
       - C=19（SmartMode）：接受 Type in (0, 4) 与有限整数值 D（兼容 93 弹道学 / 573 火绳枪 Type=0 与 902/1379 Type=4），
-        Type=0 置位、Type=4 累加，与 #1509 bit 0 追踪严格隔离；
+        Type=0 置位、Type=4 累加，与 bit 0 追踪严格隔离；
       - C=119（PassThroughDamage / FriendlyFireDamage）：仅接受 Type=0 与有限非 bool 数值 D，按命令顺序覆写（允许 D=0.0 清除前序正值）；
-    - 结算条件（同弹丸按命令顺序结算后须同时满足）：
-      1) hit_mode == 1
-      2) vanish_mode > 0 and (vanish_mode & 1) != 0（兼容 V=1 与 V=3，排除 997 V=2 与负补码）
-      3) smart_mode > 0 and (smart_mode & 2) != 0（仅 bit 1 自定义穿透倍率位，排除 93/573 bit 0 与负补码）
-      4) round(pass_dmg, 6) > 0（经 normalize_positive_ratio 规范化去 float32 尾噪）
-    - 若同一科技命中多颗弹丸且规范化后的 C=119 倍率不一致，必须 fail-closed 抛 ValueError；
+    - 若同一科技命中多颗弹丸且规范化后的穿透倍率不一致，必须 fail-closed 抛 ValueError；
     - 返回 (matched_pids, ratio)；无命中弹丸时返回 (set(), None)。
     """
     hit_mode = {}
     vanish_mode = {}
     smart_mode = {}
     pass_dmg = {}
+    upgraded = {}
     for c in commands:
         if not isinstance(c, dict):
             raise TypeError(f'pass_through_projectile_scope expects raw EffectCommands dict items, got {type(c).__name__}')
@@ -99,6 +116,27 @@ def pass_through_projectile_scope(commands):
         attr = c['C']
         if type(attr) is not int:
             raise ValueError(f'pass_through_projectile_scope encountered non-int command attribute {attr!r}: {c!r}')
+        if dat_units is not None and t == 3:
+            a = c['A']
+            b = c['B']
+            if type(a) is not int or a < 0 or type(b) is not int or b < 0:
+                raise ValueError(f'pass_through_projectile_scope encountered invalid Type=3 target: {c!r}')
+            if a >= len(dat_units) or dat_units[a] is None or b >= len(dat_units) or dat_units[b] is None:
+                raise ValueError(f'pass_through_projectile_scope encountered missing Type=3 entity ({a} -> {b}): {c!r}')
+            src_proj = dat_units[a]
+            dst_proj = dat_units[b]
+            if src_proj['Type'] == 60 and dst_proj['Type'] == 60:
+                if _is_custom_pass_through_proj(dst_proj, b) and not _is_custom_pass_through_proj(src_proj, a):
+                    ratio = normalize_positive_ratio(
+                        dst_proj['FriendlyFireDamage'],
+                        context=f'Type=3 pass-through ratio for projectile {a}->{b}',
+                    )
+                    if a in upgraded and upgraded[a] != ratio:
+                        raise ValueError(
+                            f'pass_through_projectile_scope encountered conflicting Type=3 ratios for projectile {a}: {upgraded[a]!r} vs {ratio!r}'
+                        )
+                    upgraded[a] = ratio
+            continue
         if attr not in (19, 67, 68, 119):
             continue
         if t not in (0, 4, 5, 10, 14, 15):
@@ -134,11 +172,17 @@ def pass_through_projectile_scope(commands):
         raw_ratio = pass_dmg.get(pid, 0.0)
         if hm == 1 and vm > 0 and (vm & 1) != 0 and sm > 0 and (sm & 2) != 0 and round(raw_ratio, 6) > 0:
             matched[pid] = normalize_positive_ratio(raw_ratio, context=f'C=119 pass-through ratio for projectile {pid}')
+    for pid, ratio in upgraded.items():
+        if pid in matched and matched[pid] != ratio:
+            raise ValueError(
+                f'pass_through_projectile_scope encountered conflicting C=119 and Type=3 ratios for projectile {pid}: {matched[pid]!r} vs {ratio!r}'
+            )
+        matched[pid] = ratio
     if not matched:
         return set(), None
     ratios = set(matched.values())
     if len(ratios) > 1:
-        raise ValueError(f'pass_through_projectile_scope encountered inconsistent C=119 ratios across projectiles: {matched!r}')
+        raise ValueError(f'pass_through_projectile_scope encountered inconsistent pass-through ratios across projectiles: {matched!r}')
     return set(matched.keys()), next(iter(ratios))
 
 
