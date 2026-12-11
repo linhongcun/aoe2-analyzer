@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, pickCiv, test } from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, pickCiv, test } from './fixtures';
 
 test('建筑目录：38 座卡片、类型/时代/首发筛选、拼音检索与会话保持（#881）', async ({ page, openHash }) => {
   await openHash('/buildings', { ready: '#bgrid .b-card', viewport: { width: 1280, height: 900 } });
@@ -43,8 +43,11 @@ test('建筑详情、文明目录筛选、骡车文案与施工/回血入口（#
   await expect(page.locator('#building')).toHaveAttribute('data-view', 'overview');
   await expect(page.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText('4800');
   await expect(page.locator('[data-t="panel-time"]')).toContainText('200秒');
-  await expect(page.locator('[data-t="construction-needs-civ"]')).toHaveText('先选择文明。');
+  await expect(page.locator('[data-t="tools-ready-group"]')).toContainText('立即可用');
+  await expect(page.locator('[data-t="construction-needs-civ"]')).toHaveText('点击任一入口打开文明选择，选完回到此处解锁。');
   await expect(page.getByTestId('building-siege-entry')).toBeVisible();
+  await expect(page.getByTestId('building-construction-guide')).toBeVisible();
+  await expect(page.getByTestId('building-healing-guide')).toBeVisible();
 
   // 选文明后默认只列可用，按节独立切换全部/可用，换文明复位范围
   await openHash('/building/82?civ=Franks', { ready: '#building-prod [data-t="catalog-row"]' });
@@ -188,4 +191,168 @@ test('建筑专项数值事实：农田食物总量（#736）、市场交易与�
   await openHash('/unit/83', { ready: '#unit h1' });
   await page.getByRole('link', { name: '查看修复费用', exact: true }).click();
   await expect(page).toHaveURL(/#\/building\/109#repair-cost$/);
+});
+
+test('建筑详情未选文明工具分组、就地选文明回焦与唯一文明一步解锁（#2058）', async ({ page, openHash }) => {
+  // 1. 三工具（城堡 82 / 城镇中心 109 / 瞭望箭塔 79）：立即可用区 + 需文明双入口
+  for (const id of [82, 109, 79] as const) {
+    await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('[data-t="tools-ready-group"]')).toBeVisible();
+    await expect(page.locator('[data-t="tools-ready-group"]')).toContainText('立即可用');
+    await expect(page.locator('[data-t="tools-ready-group"]')).toContainText('无需选择文明');
+    await expect(page.getByTestId('building-siege-entry')).toHaveAttribute('href', `#/siege?bldg=${id}`);
+    const guide = page.locator('[data-t="tools-civ-guide-group"]');
+    await expect(guide).toHaveAttribute('data-guide-mode', 'multi-civ');
+    await expect(guide).toContainText('需先选择文明');
+    await expect(guide.locator('[data-t="construction-needs-civ"]')).toHaveText('点击任一入口打开文明选择，选完回到此处解锁。');
+    await expect(page.getByTestId('building-construction-guide')).toContainText('比较多人施工');
+    await expect(page.getByTestId('building-construction-guide')).toContainText('去选文明');
+    await expect(page.getByTestId('building-healing-guide')).toContainText('算驻军回血');
+    await expect(page.getByTestId('building-healing-guide')).toContainText('去选文明');
+  }
+
+  // 2. 二工具（兵营 12 / 强化教堂 1806）：零立即可用区 + 双入口
+  for (const id of [12, 1806] as const) {
+    await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('[data-t="tools-ready-group"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="tools-civ-guide-group"]')).toHaveAttribute('data-guide-mode', 'multi-civ');
+    await expect(page.locator('[data-t="construction-needs-civ"]')).toHaveText('点击任一入口打开文明选择，选完回到此处解锁。');
+    await expect(page.getByTestId('building-construction-guide')).toBeVisible();
+    await expect(page.getByTestId('building-healing-guide')).toBeVisible();
+  }
+
+  // 3. 单工具（磨坊 68 / 铁匠铺 103）：零立即可用区 + 单入口
+  for (const id of [68, 103] as const) {
+    await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('[data-t="tools-ready-group"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="tools-civ-guide-group"]')).toHaveAttribute('data-guide-mode', 'multi-civ');
+    await expect(page.locator('[data-t="construction-needs-civ"]')).toHaveText('点击入口打开文明选择，选完回到此处解锁。');
+    await expect(page.getByTestId('building-construction-guide')).toBeVisible();
+    await expect(page.getByTestId('building-healing-guide')).toHaveCount(0);
+  }
+
+  // 4. 桌面滚屏吸顶态：点击引导打开 #building-civ 聚焦 .cp-q；Esc 取消回焦原按钮并还原 scrollY；选定不列颠停留概览并落焦已解锁链接
+  await openHash('/building/82', { ready: '#building h1', viewport: { width: 1440, height: 900 } });
+  await page.evaluate(() => window.scrollTo(0, 720));
+  const beforeDesktopY = await page.evaluate(() => window.scrollY);
+  await page.getByTestId('building-healing-guide').click();
+  await expect(page.locator('.cp-panel')).toBeVisible();
+  await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  await expect(page.getByTestId('building-healing-guide')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => Math.abs(window.scrollY - 720))).toBeLessThan(80);
+  expect(beforeDesktopY).toBeGreaterThan(400);
+
+  await page.getByTestId('building-healing-guide').click();
+  await page.locator('.cp-panel .cp-q').fill('不列颠');
+  await page.locator('.cp-panel [role="option"][data-civ="Britons"]').click();
+  await expect(page.locator('#building')).toHaveAttribute('data-view', 'overview');
+  await expect(page.getByTestId('building-healing-entry')).toBeFocused();
+  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', '#/garrison-healing?from=building&b=82&civ=Britons');
+  await expect(page.getByTestId('building-construction-entry')).toHaveAttribute('href', /#\/construction\?.*building=82.*civ=Britons/);
+  await expect(page.getByTestId('building-siege-entry')).toHaveAttribute('href', '#/siege?bldg=82');
+  await expect(page.locator('[data-t="civ-unlock-status"]')).toHaveCount(0);
+
+  // 5. 手机 390×844：点击引导直接弹底部抽屉且不滚页顶，关闭按钮恢复原位与焦点，选法兰克（折后卡展开）停留概览并落焦施工链接
+  await openHash('/building/82', { ready: '#building h1', viewport: { width: 390, height: 844 } });
+  await page.getByTestId('building-construction-guide').scrollIntoViewIfNeeded();
+  const mobileY = await page.evaluate(() => window.scrollY);
+  await page.getByTestId('building-construction-guide').click();
+  await expect(page.locator('.cp-panel')).toBeVisible();
+  await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
+  await page.locator('.cp-sheet-close').click();
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  await expect(page.getByTestId('building-construction-guide')).toBeFocused();
+  await expect.poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), mobileY)).toBeLessThan(80);
+
+  await page.getByTestId('building-construction-guide').click();
+  await page.locator('.cp-panel .cp-q').fill('法兰克');
+  await page.locator('.cp-panel [role="option"][data-civ="Franks"]').click();
+  await expect(page.locator('#building')).toHaveAttribute('data-view', 'overview');
+  await expect(page.locator('[data-t="building-discount-price"]')).toBeVisible();
+  await expect(page.getByTestId('building-construction-entry')).toBeFocused();
+
+  // 6. 唯一文明建筑（城楼 1665 双入口、大商站 1021 单入口）：冷载未选文明 -> 一步解锁不弹选择器 -> 状态条 -> 清空再手动重选不复活旧条
+  await openHash('/building/1665', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('#building-civ')).toHaveAttribute('data-value', '');
+  await expect(page.locator('[data-t="tools-civ-guide-group"]')).toHaveAttribute('data-guide-mode', 'single-civ');
+  await expect(page.locator('[data-t="tools-civ-guide-group"]')).toContainText('需先选定西西里');
+  await expect(page.locator('[data-t="construction-needs-civ"]')).toHaveText('仅西西里可建造，点击任一入口一步选定并解锁。');
+  await page.getByTestId('building-healing-guide').click();
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  expect(hashParams(page).get('civ')).toBe('Sicilians');
+  await expect(page.getByTestId('building-healing-entry')).toBeFocused();
+  const status1665 = page.locator('[data-t="civ-unlock-status"]');
+  await expect(status1665).toHaveAttribute('role', 'status');
+  await expect(status1665).toHaveText('已选定西西里，点「算驻军回血」进入。');
+
+  // 清空再手动重选同一文明，不得复活旧解锁状态条
+  await pickCiv(page, '#building-civ', '');
+  await expect(page.locator('[data-t="civ-unlock-status"]')).toHaveCount(0);
+  await pickCiv(page, '#building-civ', 'Sicilians');
+  await expect(page.locator('[data-t="civ-unlock-status"]')).toHaveCount(0);
+
+  await openHash('/building/1021', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('#building-civ')).toHaveAttribute('data-value', '');
+  await expect(page.locator('[data-t="construction-needs-civ"]')).toHaveText('仅葡萄牙可建造，点击入口一步选定并解锁。');
+  await page.getByTestId('building-construction-guide').click();
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  expect(hashParams(page).get('civ')).toBe('Portuguese');
+  await expect(page.getByTestId('building-construction-entry')).toBeFocused();
+  await expect(page.locator('[data-t="civ-unlock-status"]')).toHaveText('已选定葡萄牙，点「比较多人施工」进入。');
+
+  // 7. 不可建深链（营垒 1251?civ=Franks 唯一文明；炮塔 236?civ=Britons 多文明）
+  await openHash('/building/1251?civ=Franks', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+  expect(hashParams(page).get('civ')).toBe('Franks');
+  const unavailSingle = page.locator('[data-t="tools-civ-guide-group"]');
+  await expect(unavailSingle).toHaveClass(/is-unavailable/);
+  await expect(unavailSingle).toHaveAttribute('data-guide-mode', 'single-civ');
+  await expect(unavailSingle).toContainText('需切换为保加利亚');
+  await expect(unavailSingle.locator('[data-t="construction-needs-civ"]')).toHaveText('法兰克无法建造，仅保加利亚拥有；点击任一入口一步切回并解锁。');
+  await page.getByTestId('building-construction-guide').click();
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  expect(hashParams(page).get('civ')).toBe('Bulgarians');
+  await expect(page.getByTestId('building-construction-entry')).toBeFocused();
+  await expect(page.locator('[data-t="civ-unlock-status"]')).toHaveText('已切换为保加利亚，点「比较多人施工」进入。');
+
+  await openHash('/building/236?civ=Britons', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+  expect(hashParams(page).get('civ')).toBe('Britons');
+  const unavailMulti = page.locator('[data-t="tools-civ-guide-group"]');
+  await expect(unavailMulti).toHaveClass(/is-unavailable/);
+  await expect(unavailMulti).toHaveAttribute('data-guide-mode', 'multi-civ');
+  await expect(unavailMulti).toContainText('需切换可用文明');
+  await expect(unavailMulti.locator('[data-t="construction-needs-civ"]')).toHaveText('不列颠无法建造，点击任一入口改选可用文明。');
+  await page.getByTestId('building-construction-guide').click();
+  await expect(page.locator('.cp-panel')).toBeVisible();
+  await page.locator('.cp-panel .cp-q').fill('土耳其');
+  await page.locator('.cp-panel [role="option"][data-civ="Turks"]').click();
+  expect(hashParams(page).get('civ')).toBe('Turks');
+  await expect(page.getByTestId('building-construction-entry')).toBeFocused();
+
+  // 8. 跨建筑路由切换不残留旧抽屉
+  await openHash('/building/82', { ready: '#building h1', viewport: { width: 390, height: 844 } });
+  await page.getByTestId('building-construction-guide').click();
+  await expect(page.locator('.cp-panel')).toBeVisible();
+  await openHash('/building/68', { ready: '#building h1' });
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+});
+
+test('建筑详情未选文明工具区 360/390/1440 × 浅深双主题零溢出、触控高度与 WCAG AA（#2058）', async ({ page, openHash }) => {
+  for (const width of [360, 390, 1440] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openHash('/building/82', { ready: '#building h1', viewport: { width, height: 900 }, theme });
+      await applyTheme(page, theme);
+      await expectNoHorizontalOverflow(page, `building-82-${width}-${theme}`);
+      for (const testId of ['building-siege-entry', 'building-construction-guide', 'building-healing-guide'] as const) {
+        const box = await page.getByTestId(testId).boundingBox();
+        expect(box?.height ?? 0, `${testId}-${width}-${theme}`).toBeGreaterThanOrEqual(44);
+      }
+      await expectAxeClean(page, {
+        include: '.bd-cost-col',
+        tags: ['wcag2a', 'wcag2aa', 'wcag21aa'],
+        label: `building-82-tools-${width}-${theme}`,
+      });
+    }
+  }
 });

@@ -400,3 +400,134 @@
   line-height: 1.45;
 }
 .bd-discount-scope { margin: var(--space-2) 0 0; line-height: 1.45; }
+
+/* 建筑详情未选文明工具引导与立即可用分组（issue 2058） */
+.bd-tools-ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.bd-tools-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.bd-tools-ready-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-good);
+  font-weight: 700;
+}
+.bd-tools-group-meta {
+  color: var(--color-muted);
+}
+.bd-tools-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.bd-tools-guide.is-unavailable {
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+}
+.bd-tools-guide-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bd-tools-guide.is-unavailable .bd-tools-guide-title {
+  color: var(--color-warn);
+}
+.bd-tools-guide-desc {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.bd-tools-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.bd-cost-col .bd-btn.bd-btn-ready {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.bd-cost-col .bd-btn.bd-btn-guide {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-accent-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.bd-cost-col .bd-btn.bd-btn-guide:hover {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent-soft) 100%, var(--color-surface));
+  color: var(--color-text);
+}
+.bd-tool-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.bd-guide-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bd-tool-arrow {
+  flex: 0 0 auto;
+}
+.bd-unlock-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-good);
+  border-radius: var(--radius-sm);
+  background: var(--color-good-soft);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.bd-unlock-status .ic {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--color-good);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-cost-col .bd-btn.bd-btn-guide {
+    transition: none;
+  }
+}
