@@ -186,3 +186,99 @@ test('N vs M 手工数值校验（#1483）：非法草稿保留、单 alert、�
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
+
+test('科技详情与升级前后对比展开标识（issue 2056）：无障碍契约、键盘点击旋转、多模式、窄屏防挤压、减动效与混编隔离', async ({ page, openHash }) => {
+  await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+
+  const techA = page.locator('#duel-a .duel-tech');
+  const techB = page.locator('#duel-b .duel-tech');
+  const comp = page.locator('[data-t="upgrade-comparison"]');
+  const sumA = techA.locator('> summary');
+  const sumB = techB.locator('> summary');
+  const sumU = comp.locator('> .upgrade-summary');
+  const chevA = sumA.locator('.duel-tech-chevron');
+  const chevB = sumB.locator('.duel-tech-chevron');
+  const chevU = sumU.locator('.upgrade-chevron');
+
+  // 1. 三处标识存在与无障碍契约
+  for (const chev of [chevA, chevB, chevU]) {
+    await expect(chev).toBeVisible();
+    await expect(chev).toHaveAttribute('aria-hidden', 'true');
+    await expect(chev).toHaveCSS('transform', 'none');
+  }
+  for (const sum of [sumA, sumB, sumU]) {
+    await expect(sum).not.toHaveAttribute('aria-expanded');
+    await expect(sum).toHaveCSS('list-style-type', 'none');
+    const box = await sum.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await expect(sumA).toHaveText('科技详情（已选 7 项）');
+  await expect(sumB).toHaveText('科技详情（已选 8 项）');
+  await expect(sumU).toHaveText('升级前后对比');
+
+  // 2. 点击与键盘 Enter/Space 旋转联动 + 保存基准手动收起
+  await sumA.focus();
+  await page.keyboard.press('Enter');
+  expect(await techA.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+  await expect(chevA).toHaveCSS('transform', /^matrix\(-1,/);
+
+  await sumB.focus();
+  await page.keyboard.press('Space');
+  expect(await techB.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+  await expect(chevB).toHaveCSS('transform', /^matrix\(-1,/);
+
+  await sumU.click();
+  expect(await comp.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+  await expect(chevU).toHaveCSS('transform', /^matrix\(-1,/);
+  await comp.getByRole('button', { name: '保存为升级前', exact: true }).click();
+  expect(await comp.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+  await expect(chevU).toHaveCSS('transform', /^matrix\(-1,/);
+  await sumU.click();
+  expect(await comp.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
+  await expect(chevU).toHaveCSS('transform', 'none');
+
+  // 3. 多模式均渲染 3 处箭头
+  for (const query of [
+    'a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10',
+    'a=569.Franks.4.f&b=359.Japanese.4.f&m=r&bud=3000',
+    'a=569.Franks.4.f&b=359.Japanese.4.f&m=w&bud=3000',
+    'a=569.Franks.4.f&b=359.Japanese.4.f&m=t&vil=10&min=10',
+  ]) {
+    await openHash(`/duel?${query}`, { ready: '#duel-res' });
+    await expect(page.locator('#duel-a .duel-tech > summary .duel-tech-chevron')).toBeVisible();
+    await expect(page.locator('#duel-b .duel-tech > summary .duel-tech-chevron')).toBeVisible();
+    await expect(page.locator('[data-t="upgrade-comparison"] > .upgrade-summary .upgrade-chevron')).toBeVisible();
+  }
+
+  // 4. 390×844 防挤压、不重叠、高度 >= 44
+  await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', { ready: '#duel-res', viewport: { width: 390, height: 844 } });
+  await expectNoHorizontalOverflow(page);
+  for (const sideId of ['#duel-a', '#duel-b']) {
+    const summaryBox = await page.locator(`${sideId} .duel-tech > summary`).boundingBox();
+    const linkBox = await page.locator(`${sideId} .duel-transfer-link`).boundingBox();
+    expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    if (summaryBox && linkBox) {
+      const separated =
+        summaryBox.x + summaryBox.width <= linkBox.x + 1 ||
+        linkBox.x + linkBox.width <= summaryBox.x + 1 ||
+        summaryBox.y + summaryBox.height <= linkBox.y + 1 ||
+        linkBox.y + linkBox.height <= summaryBox.y + 1;
+      expect(separated).toBe(true);
+    }
+  }
+  expect((await page.locator('[data-t="upgrade-comparison"] > .upgrade-summary').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+  // 5. 减少动效偏好
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const durTech = await page.locator('#duel-a .duel-tech > summary .duel-tech-chevron').evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+  const durUpgrade = await page.locator('[data-t="upgrade-comparison"] > .upgrade-summary .upgrade-chevron').evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+  expect(durTech).toBeLessThanOrEqual(0.001);
+  expect(durUpgrade).toBeLessThanOrEqual(0.001);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // 6. 混编模式隔离
+  await openHash('/duel?m=mix', { ready: '#duel', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.mix-techs-chevron')).toHaveCount(2);
+  await expect(page.locator('.duel-tech-chevron')).toHaveCount(0);
+  await expect(page.locator('.upgrade-chevron')).toHaveCount(0);
+});
