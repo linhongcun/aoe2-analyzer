@@ -106,8 +106,8 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
     def test_contrast_parser_alpha_composite_and_cli(self):
         tokens_text = (ROOT / 'src/shared/styles/tokens.css').read_text(encoding='utf-8')
         themes = contrast.parse_blocks(tokens_text)
-        self.assertEqual((themes['light']['bg'], themes['dark']['bg']), ('#f7f7f2', '#101713'))
-        self.assertEqual((len(contrast.checks_for_theme(themes['light'])), len(contrast.checks_for_theme(themes['dark']))), (128, 128))
+        self.assertEqual((themes['light']['bg'], themes['dark']['bg']), ('#f6f5f1', '#0b1120'))
+        self.assertEqual((len(contrast.checks_for_theme(themes['light'])), len(contrast.checks_for_theme(themes['dark']))), (144, 144))
         # nested @media 不污染顶层 & 缺 dark 块报错 & 循环 var 报错 & alpha 合成
         parsed = contrast.parse_blocks(":root { --color-bg: #f7f7f2; --c-gold: var(--color-bg); }\n:root[data-theme='dark'] { --color-bg: #101713; }\n@media (max-width: 900px) { :root { --color-bg: #000001; } }")
         self.assertEqual((parsed['light']['bg'], contrast.resolve_var(parsed['light']['c-gold'], parsed['light'])), ('#f7f7f2', '#f7f7f2'))
@@ -122,10 +122,10 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
         # CLI 与不达标/缺 token 退出非零
         res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT)], cwd=str(ROOT), text=True, capture_output=True)
         self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
-        self.assertIn('全部 256 组达标', res.stdout)
+        self.assertIn('全部 288 组达标', res.stdout)
         with tempfile.TemporaryDirectory() as d:
             bad_p = Path(d) / 'bad.css'
-            bad_p.write_text(tokens_text.replace('--color-text: #242b23;', '--color-text: #f7f7f2;', 1), encoding='utf-8')
+            bad_p.write_text(tokens_text.replace('--color-text: #0f172a;', '--color-text: #f6f5f1;', 1), encoding='utf-8')
             bad_res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT), '--tokens', str(bad_p)], text=True, capture_output=True)
             self.assertNotEqual(bad_res.returncode, 0)
             self.assertIn('FAIL', bad_res.stdout)

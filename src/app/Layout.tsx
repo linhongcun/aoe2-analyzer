@@ -5,7 +5,7 @@ import { catalogCivByRouteEn } from '../domain/civRoute';
 import { searchShortcutLabel } from '../domain/platform';
 import CivAboutFeedback from '../features/civs/components/CivAboutFeedback';
 import { PAGES } from '../shared/nav/pageRegistry';
-import { PRIMARY_NAV_SECTIONS, QUICK_TOOL_SECTIONS } from '../shared/nav/sections';
+import { DRAWER_QUICK_SECTIONS, TOPBAR_DIRECT_SECTIONS, WIKI_MENU_SECTIONS } from '../shared/nav/sections';
 import { CommandPaletteShell } from '../shared/search/CommandPaletteShell';
 import { bindGlobalSearch } from '../shared/search/globalSearch';
 import '../shared/styles/community-tools.css';
@@ -14,8 +14,9 @@ import { Icon } from '../shared/ui/Icon';
 import { Loading } from '../shared/ui/widgets';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
 import { NavItem } from './nav/NavItem';
-import { MobileTheme, ThemeMenu } from './nav/ThemeControls';
+import { MobileTheme, ThemeSwitch } from './nav/ThemeControls';
 import { ToolsMenu } from './nav/ToolsMenu';
+import { WikiMenu } from './nav/WikiMenu';
 import { SiteFooter } from './SiteFooter';
 import { useTheme } from './theme/useTheme';
 
@@ -23,8 +24,16 @@ const loadCommandPalette = () => import('../features/search/components/CommandPa
 const CommandPalette = lazy(loadCommandPalette);
 const civDetailPath = PAGES.find((page) => page.key === 'civ-detail')!.path;
 
-function PalettePending({ onType, onClose }: { onType: (value: string) => void; onClose: () => void }) {
-  const [value, setValue] = useState('');
+function PalettePending({
+  initialQuery = '',
+  onType,
+  onClose,
+}: {
+  initialQuery?: string;
+  onType: (value: string) => void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(initialQuery);
   return (
     <CommandPaletteShell
       onClose={onClose}
@@ -47,7 +56,9 @@ function PalettePending({ onType, onClose }: { onType: (value: string) => void; 
       }}
     >
       <ul className="cmdk-list" role="listbox" aria-label="搜索结果">
-        <li className="note" role="presentation">加载中</li>
+        <li className="note" role="presentation">
+          加载中
+        </li>
       </ul>
     </CommandPaletteShell>
   );
@@ -62,21 +73,24 @@ function returnFocusAfterClose(target: HTMLElement | null) {
 
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname, search, hash } = useLocation();
+  const isHome = pathname === '/';
   const civMatch = matchPath({ path: civDetailPath, end: true }, pathname);
   const footerCiv = civMatch ? catalogCivByRouteEn(civs, civMatch.params.en ?? '') : undefined;
-  const { preference, select } = useTheme();
+  const { resolved, select } = useTheme();
   const nav = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
   const searchTrigger = useRef<HTMLElement | null>(null);
   const main = useRef<HTMLElement>(null);
   const [menuAt, setMenuAt] = useState<string | null>(null);
   const [cmdk, setCmdk] = useState(false);
+  const [cmdkSeq, setCmdkSeq] = useState(0);
   const [pendingQuery, setPendingQuery] = useState('');
   const menu = menuAt === pathname;
   const closeSearch = useCallback(() => setCmdk(false), []);
-  const openSearch = useCallback(() => {
+  const openSearch = useCallback((initialQuery?: string) => {
     searchTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setPendingQuery('');
+    setPendingQuery(initialQuery ?? '');
+    setCmdkSeq((n) => n + 1);
     setMenuAt(null);
     setCmdk(true);
   }, []);
@@ -179,87 +193,156 @@ export function Layout({ children }: { children: ReactNode }) {
       >
         跳到主内容
       </a>
-      <header className="topbar editorial-topbar">
-        <Link to="/" className="brand" aria-label="帝国时代 II 分析器">
-          <span className="brand-badge" aria-hidden="true"><Icon name="shield" className="ic hic" /></span>
-          <span className="brand-copy"><span className="brand-title">帝国时代 II</span><span className="brand-sub">ANALYZER | 分析器</span></span>
-        </Link>
-        {menu && <div className="nav-backdrop" aria-hidden="true" />}
-        <nav
-          ref={nav}
-          id="main-navigation"
-          className={menu ? 'mainnav open' : 'mainnav'}
-          aria-label="主导航"
-          role={menu ? 'dialog' : undefined}
-          aria-modal={menu || undefined}
-          onClick={(e) => {
-            if ((e.target as Element).closest('a[href]')) setMenuAt(null);
-          }}
-        >
-          <div className="drawer-head">
-            <span className="drawer-brand" aria-hidden="true"><span className="brand-badge"><Icon name="shield" /></span><span>帝国时代 II</span></span>
-            <button type="button" className="iconbtn drawer-close" aria-label="关闭菜单" onClick={() => setMenuAt(null)}><Icon name="x" /></button>
-          </div>
-          {menu && <MobileTheme preference={preference} onSelect={select} />}
-          <div className="ngroup">
-            <span className="nav-group-label">01 百科与沙盘</span>
-            <Link to="/" className={`nitem${pathname === '/' ? ' on' : ''}`} aria-current={pathname === '/' ? 'page' : undefined} data-t="home">
-              <Icon name="home" />首页
-            </Link>
-            {PRIMARY_NAV_SECTIONS.map((s) => <NavItem key={s.key} s={s} path={pathname} />)}
-            {menu && (
-              <>
-                <span className="nav-group-label">02 常用工具</span>
-                <div className="drawer-quick">
-                  {QUICK_TOOL_SECTIONS.map((s) => (
-                    <Link key={s.key} to={s.path} className={`drawer-quick-item${s.match.test(pathname) ? ' is-current' : ''}`} aria-current={s.match.test(pathname) ? 'page' : undefined}>
-                      <Icon name={s.icon} />{s.label}
-                    </Link>
+      <header className={`topbar editorial-topbar${isHome ? ' is-home' : ''}`}>
+        <div className="topbar-inner">
+          <Link to="/" className="brand" aria-label="帝国时代 II 分析器">
+            <span className="brand-badge" aria-hidden="true">
+              <Icon name="crown" />
+            </span>
+            <span className="brand-title">AoE2 分析器</span>
+          </Link>
+          {menu && <div className="nav-backdrop" aria-hidden="true" />}
+          <nav
+            ref={nav}
+            id="main-navigation"
+            className={menu ? 'mainnav open' : 'mainnav'}
+            aria-label="主导航"
+            role={menu ? 'dialog' : undefined}
+            aria-modal={menu || undefined}
+            onClick={(e) => {
+              if ((e.target as Element).closest('a[href]')) setMenuAt(null);
+            }}
+          >
+            <div className="drawer-head">
+              <span className="drawer-brand" aria-hidden="true">
+                <span className="brand-badge">
+                  <Icon name="crown" />
+                </span>
+                <span>AoE2 分析器</span>
+              </span>
+              <button type="button" className="iconbtn drawer-close" aria-label="关闭菜单" onClick={() => setMenuAt(null)}>
+                <Icon name="x" />
+              </button>
+            </div>
+            {menu && <MobileTheme resolved={resolved} onSelect={select} />}
+            <div className="ngroup">
+              {menu ? (
+                <>
+                  <span className="nav-group-label">01 百科目录</span>
+                  <Link to="/" className={`nitem${isHome ? ' on' : ''}`} aria-current={isHome ? 'page' : undefined} data-t="home">
+                    <Icon name="home" />
+                    首页
+                  </Link>
+                  {WIKI_MENU_SECTIONS.map((s) => (
+                    <NavItem key={s.key} s={s} path={pathname} />
                   ))}
-                </div>
-                <span className="nav-group-label">03 全部工具</span>
-              </>
+                  <span className="nav-group-label">02 常用工具</span>
+                  <div className="drawer-quick">
+                    {DRAWER_QUICK_SECTIONS.map((s) => (
+                      <Link
+                        key={s.key}
+                        to={s.path}
+                        className={`drawer-quick-item${s.match.test(pathname) ? ' is-current' : ''}`}
+                        aria-current={s.match.test(pathname) ? 'page' : undefined}
+                        data-t={s.key}
+                      >
+                        <Icon name={s.icon} />
+                        {s.label}
+                      </Link>
+                    ))}
+                  </div>
+                  <span className="nav-group-label">03 更多工具</span>
+                  <ToolsMenu key={`drawer:${pathname}`} path={pathname} drawerOpen />
+                </>
+              ) : (
+                <>
+                  <Link to="/" className={`nitem${isHome ? ' on' : ''}`} aria-current={isHome ? 'page' : undefined} data-t="home">
+                    <Icon name="home" />
+                    首页
+                  </Link>
+                  <WikiMenu path={pathname} />
+                  {TOPBAR_DIRECT_SECTIONS.map((s) => (
+                    <NavItem key={s.key} s={s} path={pathname} />
+                  ))}
+                  <ToolsMenu key={`bar:${pathname}`} path={pathname} drawerOpen={false} />
+                </>
+              )}
+            </div>
+            {menu && (
+              <div className="drawer-footer">
+                <Link
+                  to="/about-data"
+                  className={`drawer-data-link${pathname === '/about-data' ? ' on' : ''}`}
+                  aria-label={`关于数据（DE ${DATA_SOURCES.patch.build}），数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
+                >
+                  <Icon name="database" />
+                  <span>
+                    关于数据（DE <span className="num nw">{DATA_SOURCES.patch.build}</span>）
+                  </span>
+                </Link>
+                <a href={REPO} className="drawer-repo-link" target="_blank" rel="noopener noreferrer" aria-label="GitHub 开源仓库（在新标签页打开）">
+                  <Icon name="github" />
+                  <span>GitHub 开源仓库</span>
+                  <Icon name="external-link" className="ic drawer-ext-ic" />
+                </a>
+              </div>
             )}
-            <ToolsMenu key={menu ? `drawer:${pathname}` : `bar:${pathname}`} path={pathname} drawerOpen={menu} />
-          </div>
-          {menu && (
-            <div className="drawer-footer">
+          </nav>
+          <div className="topbar-controls">
+            <button
+              type="button"
+              className="searchbtn"
+              onClick={() => openSearch()}
+              onPointerEnter={() => void loadCommandPalette()}
+              onFocus={() => void loadCommandPalette()}
+              aria-label="全局搜索"
+            >
+              <Icon name="search" />
+              <span>全局搜索</span>
+              <kbd>{searchShortcutLabel()}</kbd>
+            </button>
+            {!isHome && (
               <Link
                 to="/about-data"
-                className={`drawer-data-link${pathname === '/about-data' ? ' on' : ''}`}
-                aria-label={`关于数据（DE ${DATA_SOURCES.patch.build}），数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
+                className="topbar-ver"
+                aria-label={`数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
               >
-                <Icon name="database" /><span>关于数据（DE {DATA_SOURCES.patch.build}）</span>
+                <span className="topbar-ver-dot" aria-hidden="true" />
+                <span className="num nw">DE {DATA_SOURCES.patch.build}</span>
               </Link>
-              <a href={REPO} className="drawer-repo-link" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库（在新标签页打开）">
-                <Icon name="github" /><span>GitHub 仓库</span><Icon name="external-link" className="ic drawer-ext-ic" />
-              </a>
-            </div>
-          )}
-        </nav>
-        <div className="topbar-controls">
+            )}
+            <ThemeSwitch resolved={resolved} onSelect={select} />
+            <a
+              href={REPO}
+              className="topbar-repo"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub 开源仓库（在新标签页打开）"
+              title="GitHub 开源仓库（在新标签页打开）"
+            >
+              <Icon name="github" />
+              <span>开源</span>
+            </a>
+          </div>
           <button
-            className="searchbtn"
-            onClick={openSearch}
-            onPointerEnter={() => void loadCommandPalette()}
-            onFocus={() => void loadCommandPalette()}
-            aria-label="全局搜索"
+            ref={burger}
+            type="button"
+            className="iconbtn burger"
+            aria-label="菜单"
+            aria-expanded={menu}
+            aria-controls="main-navigation"
+            onClick={() => setMenuAt(menu ? null : pathname)}
           >
-            <Icon name="search" /><span>搜索</span><kbd>{searchShortcutLabel()}</kbd>
+            <Icon name={menu ? 'x' : 'menu'} />
           </button>
-          <a href={REPO} className="iconbtn topbar-repo" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库（在新标签页打开）" title="GitHub 仓库（在新标签页打开）">
-            <Icon name="github" />
-          </a>
-          <ThemeMenu preference={preference} onSelect={select} />
         </div>
-        <button ref={burger} type="button" className="iconbtn burger" aria-label="菜单" aria-expanded={menu} aria-controls="main-navigation" onClick={() => setMenuAt(menu ? null : pathname)}>
-          <Icon name={menu ? 'x' : 'menu'} />
-        </button>
       </header>
-      <main ref={main} id="main-content"><Suspense fallback={<Loading />}>{children}</Suspense></main>
+      <main ref={main} id="main-content">
+        <Suspense fallback={<Loading />}>{children}</Suspense>
+      </main>
       {cmdk && (
-        <Suspense fallback={<PalettePending onType={setPendingQuery} onClose={closeSearch} />}>
-          <CommandPalette open onClose={closeSearch} initialQuery={pendingQuery} />
+        <Suspense fallback={<PalettePending key={cmdkSeq} initialQuery={pendingQuery} onType={setPendingQuery} onClose={closeSearch} />}>
+          <CommandPalette key={cmdkSeq} open onClose={closeSearch} initialQuery={pendingQuery} />
         </Suspense>
       )}
       {footerCiv ? <CivAboutFeedback key={footerCiv.en} civ={footerCiv.en} /> : <SiteFooter />}

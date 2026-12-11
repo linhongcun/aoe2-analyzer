@@ -252,8 +252,21 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     for bg_name, bg_color in [('home-hero-surface', home_surface), ('home-hero-stats-bg/white', stats_bg)]:
         rows.append(('home-hero-focus', bg_name, color(scope, 'home-hero-focus'), bg_color, UI, '首页深幕焦点'))
 
-    if len(rows) != 128:
-        raise AssertionError(f'contrast matrix drifted: expected 128 checks per theme, got {len(rows)}')
+    add(rows, scope, 'bento-dark-text', ['bento-dark'], TEXT, 'Bento 深蓝卡主标题')
+    add(rows, scope, 'bento-dark-sub', ['bento-dark'], TEXT, 'Bento 深蓝卡说明')
+    add(rows, scope, 'bento-dark-muted', ['bento-dark'], TEXT, 'Bento 深蓝卡弱化字')
+    add(rows, scope, 'bento-dark-accent', ['bento-dark'], TEXT, 'Bento 深蓝卡亮青强调')
+    add(rows, scope, 'bento-dark-gold', ['bento-dark'], UI, 'Bento 品牌皇冠金色标')
+    add(rows, scope, 'bento-dark-text', ['bento-dark-surface'], TEXT, 'Bento 深蓝数块数字')
+    add(rows, scope, 'bento-dark-muted', ['bento-dark-surface'], TEXT, 'Bento 深蓝数块标签')
+    add(rows, scope, 'bento-teal-text', ['bento-teal', 'bento-teal-hover'], TEXT, 'Bento 翡翠青卡主标题')
+    add(rows, scope, 'bento-teal-sub', ['bento-teal', 'bento-teal-hover'], TEXT, 'Bento 翡翠青卡说明')
+    add(rows, scope, 'bento-teal-icon', ['bento-teal'], UI, 'Bento 翡翠青卡装饰标')
+    add(rows, scope, 'bento-gold-text', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡主标题')
+    add(rows, scope, 'bento-gold-sub', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡说明')
+
+    if len(rows) != 144:
+        raise AssertionError(f'contrast matrix drifted: expected 144 checks per theme, got {len(rows)}')
     return rows
 
 

@@ -104,27 +104,28 @@ for (const width of [390, 1280])
       }
     });
 
-test('#6 首次访问默认浅色，主题菜单可用键盘关闭并恢复焦点', async ({ page }) => {
+test('#6 首次访问默认浅色，顶栏两态主题胶囊支持点击与键盘方向键直切', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await ready(page, '', '#home [data-testid="home-catalog"]');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const trigger = page.getByRole('button', { name: '外观', exact: true });
-  await trigger.click();
-  await expect(page.getByRole('menuitemradio', { name: '浅色', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menuitemradio', { name: '深色', exact: true })).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await page.locator('#home h1').click();
-  await expect(page.getByRole('menuitemradio', { name: '深色', exact: true })).toBeHidden();
-  await expect(trigger).toBeFocused();
+  const group = page.locator('header.topbar').getByRole('radiogroup', { name: '外观', exact: true });
+  const lightBtn = group.getByRole('radio', { name: '浅色', exact: true });
+  const darkBtn = group.getByRole('radio', { name: '深色', exact: true });
+  await expect(lightBtn).toHaveAttribute('aria-checked', 'true');
+  await lightBtn.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(darkBtn).toBeFocused();
+  await expect(darkBtn).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.keyboard.press('ArrowLeft');
+  await expect(lightBtn).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
-test('#6 外观菜单打开时进入全局搜索，焦点留在新搜索框并可直接输入', async ({ page }) => {
+test('#6 切换主题后进入首页全局搜索，焦点留在新搜索框并可直接输入', async ({ page }) => {
   await ready(page, '', '#home [data-testid="home-catalog"]');
-  await page.getByRole('button', { name: '外观', exact: true }).click();
-  await page.getByRole('button', { name: '全局搜索', exact: true }).click();
-  // 外点关闭的延迟焦点恢复必须先完成，避免只验证到弹层刚打开的一瞬。
+  await page.locator('header.topbar').getByRole('radio', { name: '深色', exact: true }).click();
+  await page.locator('.home-search-bar').click();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const search = page.getByPlaceholder(/搜索文明、单位、科技/);
   await expect(search).toBeFocused();
@@ -133,25 +134,25 @@ test('#6 外观菜单打开时进入全局搜索，焦点留在新搜索框并�
   await expect(page.locator('.cmdk-list [role="option"]').first()).toContainText('Paladin');
 });
 
-test('#6 已在单位 PK 时再次选择同一工具入口也关闭菜单', async ({ page }) => {
-  await ready(page, 'duel', '#duel-res');
+test('#6 已在生产与费用时再次选择同一工具入口也关闭菜单', async ({ page }) => {
+  await ready(page, 'production', '#production-summary-title');
   const tools = page.getByRole('button', { name: '工具', exact: true });
   await tools.click();
   const panel = page.locator('#tools-menu');
   await expect(panel).toBeVisible();
-  await panel.getByRole('link', { name: '单位 PK', exact: true }).click();
+  await panel.getByRole('link', { name: '生产与费用', exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(tools).toHaveAttribute('aria-expanded', 'false');
-  await expect(page).toHaveURL(/#\/duel(?:\?|$)/);
+  await expect(page).toHaveURL(/#\/production(?:\?|$)/);
 });
 
-test('#6 主题选择经刷新保留，系统选项响应系统变化，分享 URL 不混入主题', async ({ page, context }) => {
+test('#6 主题选择经刷新保留，历史 system 存储响应系统变化，分享 URL 不混入主题', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.emulateMedia({ colorScheme: 'light' });
   await ready(page, 'unit/281', '#unit h1');
   const url = page.url();
-  await page.getByRole('button', { name: '外观', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: '深色', exact: true }).click();
+  const group = page.locator('header.topbar').getByRole('radiogroup', { name: '外观', exact: true });
+  await group.getByRole('radio', { name: '深色', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(page.url()).toBe(url);
   await page.locator('#unit [data-t="unit-identity"]').getByRole('button', { name: '复制链接', exact: true }).click();
@@ -162,8 +163,8 @@ test('#6 主题选择经刷新保留，系统选项响应系统变化，分享 U
   expect(copied.hash).not.toContain('theme');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: '外观', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: '跟随系统', exact: true }).click();
+  await page.evaluate((key) => localStorage.setItem(key, 'system'), STORAGE_KEY);
+  await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -236,7 +237,7 @@ for (const width of WIDTHS)
     await expect(economyGroup.locator('a[href="#/sandbox"]')).toHaveCount(1);
     await expect(page.locator('#home [data-testid="start-game"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '配置本局', exact: true })).toHaveCount(0);
-    const search = page.locator('header.topbar .searchbtn');
+    const search = width > 900 ? page.locator('.home-search-bar') : page.locator('header.topbar .searchbtn');
     await search.click();
     await expect(page.getByPlaceholder(/搜索文明、单位、科技/)).toBeFocused();
     await page.keyboard.press('Escape');

@@ -1,27 +1,27 @@
 # 设计系统与扩展规范
 
-本文是 issue 1776 后站内 UI 的唯一设计系统入口，面向后续重构与新功能开发。产品需求、逐页完成态图和验收证据仍以原 Issue 为准；本文只沉淀可复用的工程规则。
+本文是 issue 2084（UX Pilot Direction 2）后站内 UI 的唯一设计系统入口，面向后续重构与新功能开发。产品需求、逐页完成态图和验收证据仍以原 Issue 为准；本文只沉淀可复用的工程规则。
 
 ## 1. 设计基因与双主题架构
 
-- 浅色为暖羊皮纸，深色为深墨绿；两者是同一语义层级，不是两套页面结构。
-- 主题只有 `light` / `dark` / `system` 三种偏好，存 `localStorage` 的 `aoe2-theme`，由 `src/app/theme` 解析，绝不写入 URL。
+- 浅色为暖灰白画布（`#f6f5f1`）+ 纯白浮卡（`#ffffff`）+ 深海石板蓝（`#0f172a`）/ 翡翠青（`#0c6e67`）/ 暖琥珀金（`#fde68a`），深色为同源深石板蓝（`#0b1120`）；两者是同一语义层级，不是两套页面结构。
+- 主题偏好存 `localStorage` 的 `aoe2-theme`（默认两态直切 `light` / `dark`，兼容历史 `'system'` 存储值），由 `src/app/theme` 解析，绝不写入 URL。
 - 背景层级固定为 `bg → surface → surface-2/control/tag`；边框用 `border/line`，文字用 `text/text-2/muted`，不要为局部页面另造灰阶。
-- 首页深幕 Hero 使用独立 `--color-home-hero-*` 令牌，详情与目录 Hero 共用 `--color-hero-surface` / `--color-hero-scrim-*`；脚本检查只能给静态下限，图片上文字仍需实显复核。
+- 首页核心焦点卡消费独立 `--color-bento-*`（18 项深蓝/翡翠青/暖金）令牌，兼容深幕语义令牌 `--color-home-hero-*` 与详情/目录共享的 `--color-hero-surface` / `--color-hero-scrim-*` 全部保留并对齐石板蓝色系；脚本检查只能给静态下限，图片上文字仍需实显复核。
 
 ## 2. 语义令牌选用决策树
 
-1. 先选语义：正文、说明、链接、增益、减益、提醒、选中、当前路线、科技树身份、时间轴或资源色。
+1. 先选语义：正文、说明、链接、增益、减益、提醒、选中、当前路线、Bento 焦点卡、科技树身份、时间轴或资源色。
 2. 再选承载面：`bg`、`surface`、`surface-2`、`control`、`tag` 或对应 soft 底。
-3. 古铜金分双轨：轨 A `--color-accent` 可用于文字、关键数字、激活态和主按钮填充；轨 B `--color-accent-border` / `--color-accent-graphic` 只用于装饰描边、菱形、进度和图标，不写小字正文。
+3. 翡翠青分双轨：轨 A `--color-accent` 可用于文字、关键数字、激活态和主按钮填充；轨 B `--color-accent-border` / `--color-accent-graphic` 只用于装饰描边、菱形、进度和图标，不写小字正文。
 4. `--c-*` 是兼容层，新代码必须直接消费 `--color-*`。既有键名会继续保留，未迁移页面不得因换值失去语义。
 5. 状态软底使用 `bad-soft/good-soft/warn-soft/link-soft` 与对应状态文字；半透明 `accent-soft` 应按父底色理解，不再手工混色。
 
 ## 3. 字阶、字体与图标红线
 
-- 字体全部本地：`--font-serif` 用 Georgia 与系统中文宋体/衬线栈，`--font-sans` 与 `--font-num` 用本地 Inter/系统栈；禁止新增外部字体或图标 CDN。
+- 字体全部本地无衬线：`--font-sans` 与 `--font-num` 用本地 Inter/系统中文无衬线栈，`--font-serif` 作为兼容别名指向 `var(--font-sans)`；禁止新增外部字体或图标 CDN。
 - 全站所有界面（含开局甘特图与图表刻度）文字计算字号不得低于 12px；`--fs-xs` 就是 12px 下限，全仓 `src/` 源码已清零 `<12px` 规则。数字与「数字+单位」继续用 `.num` / `.nw` 防折行。
-- 标题可用衬线，正文、表单和 dense 工具界面保持无衬线；不要为了“古典感”牺牲可读性。
+- 全站统一现代无衬线层次（标题通过字重、字号与紧凑字距区分层级），正文、表单和 dense 工具界面保持高可读性。
 - 图标只用 `Icon.tsx` 登记的 Lucide 或 `public/img` 游戏美术；零 emoji/Unicode 装饰符号。菱形微标用 `.ds-diamond` 的纯 CSS 几何并 `aria-hidden`。
 
 ## 4. 共享原语与壳组件目录
@@ -34,15 +34,15 @@
   - **时代单选统一约定**：凡从游戏时代（黑暗/封建/城堡/帝王及可选全量首项）单选一个时代的控件，必须复用 `src/shared/ui/AgePicker.tsx`，禁止新增原生时代 `<select>` 或手写平铺时代按钮组；表单配置与紧凑筛选用 `variant="popover"`（采用 `<label htmlFor={id}>` 兄弟结构，严禁 `<label>` 包裹组件，紧凑横排传 `widthMode="auto"`）；原有一键切换（目录图标栏、工作台、对比、攻城、数据看板）用 `variant="inline"`（`inlineStyle="chips" | "segmented" | "grid"`，统一 `radiogroup`/`radio`/`radioKeyboard`）；空选项（「全部」「全部时代」「不限」「全时代最高」）与无效旧值（「无效时代：…」）严禁借用具体时代图标；单代只读说明维持静态文本，不渲染单选项控件；全仓受 `tests/unit/agePicker1942.test.ts` 的 TypeScript AST 防回流守卫约束。
 - 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
 - 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。共享基础原语与统一全局 `:focus-visible` / `.num` / `.nw` / `.sr-only` / 卡片面板（`.ds-panel` / `.ds-card` / `.ds-subcard` / `.ds-surface`）/ 布局（`.ds-row*` / `.ds-wrap*` / `.ds-stack*` / `.ds-grid*`）/ 软状态色（`.ds-pill` / `.ds-tone-*`）集中定义于 `src/shared/styles/primitives.css`，四类选择器（`CivPicker` / `UnitPicker` / `UnitOptionPicker` / `AgePicker`）共享 `src/shared/styles/picker-base.css`；全站响应式断点统一为 3 档标准宽度（平板 `≤900px` / 移动 `≤720px` / 窄屏 `≤480px`，首页及 360/390 窄屏精细守卫按原契约保留）。Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
-- 计算与经济工具页统一采用「紧凑工具页头（`.ds-diamond` + `.ds-kicker` + 衬线 `<h1>` + `CalcDock`）→ 双层配置卡 ↔ 顶边语义色带结论卡」四层范式；圆角令牌阶梯为 `--radius-sm/md/lg/xl = 3/4/6/8px`，`--radius-pill` 仅留身份、分类、状态微标与细指示条。输入控件圆角统一 `--radius-sm`、内容区按钮统一 `--radius-md`；`CalcDock` 维持 `6px/4px` 独立契约，由 `calcDock.css` 与 `toolPageHeader.css` 共守 `var(--radius-lg)`。详情核心属性网格采用 `--color-surface` + `1px solid var(--color-line)` 细线分隔与 `--font-serif` 400 字重数值，长说明回退无衬线正文字阶；字段报错走条件 `aria-describedby`、页级汇总保持唯一 `role="alert"`；时间轴色带消费 `--color-timeline-*` 与 `--color-on-resource-light/dark`，移动端（`≤720px`）保持 `--lab: 64px` / 行高 `28px` / 条高 `22px` / `12px` 字号。
+- 现代 Bento 圆角阶梯为 `--radius-sm/md/lg/xl = 8/12/18/24px`，`--radius-pill = 999px`；全站内页内容容器维持 `--content-max: 1200px`（保护单位详情 4 列属性网格），首页及首页顶栏独立消费 `--home-max: 1104px`。计算与经济工具页沿用紧凑工具页头 + 双层配置卡 + 结论卡四层范式；字段报错走条件 `aria-describedby`、页级汇总保持唯一 `role="alert"`；时间轴色带消费 `--color-timeline-*` 与 `--color-on-resource-light/dark`，移动端（`≤720px`）保持 `--lab: 64px` / 行高 `28px` / 条高 `22px` / `12px` 字号。
 
 ## 5. 对比度、颜色门禁与 1v1 防线
 
-- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 256 组语义色对（含时间轴资源条与误差带）并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
-- `scripts/check-colors.mjs` 只允许 `tokens.css` 出现原始颜色值；源码注释不要写会被识别为颜色的 `#1776`，统一写 `issue 1776`。
+- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 288 组语义色对（含 32 组 Bento 焦点卡矩阵、时间轴资源条与误差带）并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
+- `scripts/check-colors.mjs` 只允许 `tokens.css` 出现原始颜色值；源码注释不要写会被识别为颜色的 `#2084` / `#1776`，统一写 `issue 2084` / `issue 1776`。
 - 焦点色统一 `--color-focus`。不要为追求一致而移平已有 `outline-offset`，也不要把全局链接强行加 `box-shadow` 外晕。
-- 首页与五类百科详情 Hero 采用 `:has()` 主容器解耦的全幅通栏几何，禁止 `100vw` 负外边距；内部内容按 `--page-gutter` 与 `--content-max` 单源居中。
-- 首页深幕只消费独立 `--color-home-hero-*` 令牌，禁止覆写详情/目录共用的 `--color-hero-scrim-*`；对比度矩阵保持 256 组全绿。
+- 首页独立消费 `--home-max: 1104px`，五类百科详情 Hero 继续采用 `:has()` 主容器解耦的全幅通栏几何，禁止 `100vw` 负外边距；内部内容按 `--page-gutter` 与 `--content-max` 单源居中。
+- 首页焦点卡消费 `--color-bento-*` 令牌，兼容深幕令牌 `--color-home-hero-*` 与详情/目录共用的 `--color-hero-scrim-*` 互不覆写；对比度矩阵保持 288 组全绿。
 - 详情氛围图必须有同等高度的 pattern/scrim 回退，加载失败卸载 `<img>` 后不得塌陷、破图或产生页面错误。
 - 1v1/组队/商路等已退役入口不得借设计稿或旧截图回流；页面登记、导航和首页结构以 `pageRegistry` 与当前主干为准。
 

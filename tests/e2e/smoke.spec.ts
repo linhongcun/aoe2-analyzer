@@ -185,8 +185,8 @@ test('nav: 工具 dropdown toggles on click, closes on outside click and Esc', a
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await tools.click();
-  await panel.getByRole('link', { name: '单位 PK' }).click();
-  await expect(page).toHaveURL(/#\/duel(\?|$)/); // #102 后带完整 a/b/m，见 v060-102
+  await panel.getByRole('link', { name: '生产与费用' }).click();
+  await expect(page).toHaveURL(/#\/production(\?|$)/);
   await expect(panel).toBeHidden();
   await expect(tools).toHaveClass(/\bon\b/);
 });
@@ -209,6 +209,7 @@ test('leaving a tech detail page does not crash (regression)', async ({ page }) 
   });
   await page.goto('./#tech/12');
   await expect(page.locator('#tech h1')).toBeVisible();
+  await page.getByRole('button', { name: '百科', exact: true }).click();
   await page.locator('nav.mainnav a[data-t="units"]').first().click();
   await expect(page.locator('#ugrid .unit-row').first()).toBeVisible();
   expect(errors).toEqual([]);

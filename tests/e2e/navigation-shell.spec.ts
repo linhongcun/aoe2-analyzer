@@ -7,24 +7,34 @@ const PINS = JSON.parse(
 const DATA_VERSION = `DE ${PINS.patch.build}（${PINS.patch.date}）`;
 const CHUNK_RELOAD_KEY = 'aoe2-chunk-reload';
 
-test('桌面导航与工具菜单：3 组 12 项去重、键盘导航、Esc/Tab 收起与覆盖首页全量入口', async ({ page, openHash }) => {
+test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 组 10 项去重、键盘导航与覆盖首页全量入口', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 } });
   const home = page.locator('#home');
   await expect(home.locator('.home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
+
+  const wikiTrigger = page.getByRole('button', { name: '百科', exact: true });
+  const wikiPanel = page.locator('#wiki-menu');
+  await wikiTrigger.click();
+  await expect(wikiPanel).toBeVisible();
+  await expect(wikiPanel.getByRole('link')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+  await expect(wikiPanel).toBeHidden();
+  await expect(wikiTrigger).toBeFocused();
 
   const trigger = page.getByRole('button', { name: '工具', exact: true });
   const panel = page.locator('#tools-menu');
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();
-  await expect(panel.locator('.tools-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
+  await expect(panel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
   await expect(panel.locator('details')).toHaveCount(0);
-  await expect(panel.getByRole('link')).toHaveCount(12);
+  await expect(panel.getByRole('link')).toHaveCount(10);
   await expect(panel.locator('a[href="#/civs"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/sandbox"]')).toHaveCount(0);
-  await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(1);
+  await expect(panel.locator('a[href="#/duel"]')).toHaveCount(0);
+  await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(0);
 
-  // 顶栏 + 工具面板并集完整覆盖首页所有活跃模块
+  // 顶栏（百科 6 + 直达 2 + 工具 10）并集完整覆盖首页所有 18 个活跃模块
   const homeHrefs = await home
     .locator('a[href^="#/"]')
     .evaluateAll((links) => [...new Set(links.map((l) => l.getAttribute('href')).filter((h) => h && h !== '#/about-data'))].sort());
@@ -51,37 +61,37 @@ test('桌面导航与工具菜单：3 组 12 项去重、键盘导航、Esc/Tab 
   await expect(panel).toBeHidden();
 });
 
-test('移动抽屉（360px）：只展开当前组、外观切换在首屏、真 2 列布局、唯一 aria-current 与 Esc 回焦', async ({ page, openHash }) => {
-  await openHash('/bonuses', { ready: '#blist li', viewport: { width: 360, height: 900 } });
+test('移动抽屉（360px）：只展开当前组、两态外观切换、3×2 常用工具、唯一 aria-current 与 Esc 回焦', async ({ page, openHash }) => {
+  await openHash('/siege', { ready: 'main h1', viewport: { width: 360, height: 900 } });
   const menuBtn = page.getByRole('button', { name: '菜单', exact: true });
   await menuBtn.click();
   const nav = page.getByRole('dialog', { name: '主导航', exact: true });
   await expect(nav).toBeVisible();
   expect(await nav.evaluate((el) => el.scrollHeight)).toBeLessThan(1500);
-  await expect(nav.locator('.drawer-quick a')).toHaveCount(4);
+  await expect(nav.locator('.drawer-quick a')).toHaveCount(6);
 
-  // /bonuses 仅展开第 3 组「资料与对比」，且唯一 aria-current 落在组内
+  // /siege 仅展开第 1 组「战斗模拟」，且唯一 aria-current 落在组内
   const groups = page.locator('#tools-menu > details');
-  await expect(groups).toHaveCount(3);
-  await expect(groups.nth(2)).toHaveJSProperty('open', true);
-  await expect(groups.nth(0)).toHaveJSProperty('open', false);
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(0)).toHaveJSProperty('open', true);
   await expect(groups.nth(1)).toHaveJSProperty('open', false);
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(groups.nth(2).locator('a[href="#/bonuses"]')).toHaveAttribute('aria-current', 'page');
+  await expect(groups.nth(0).locator('a[href="#/siege"]')).toHaveAttribute('aria-current', 'page');
 
-  // 外观切换立即可见并生效
+  // 外观切换立即可见并生效（两态直切）
   const appearance = page.getByRole('radiogroup', { name: '外观', exact: true });
   await expect(appearance).toBeInViewport();
+  await expect(appearance.getByRole('radio')).toHaveCount(2);
   await appearance.getByRole('radio', { name: '深色', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-  // 键盘展开其他组且不重复上方百科 4 项
-  const combat = groups.nth(0);
-  await combat.locator('summary').focus();
+  // 键盘展开第 2 组且不重复上方百科项
+  const economy = groups.nth(1);
+  await economy.locator('summary').focus();
   await page.keyboard.press('Enter');
-  await expect(combat).toHaveJSProperty('open', true);
-  await expect(combat.getByRole('link', { name: '攻城拆建筑', exact: true })).toBeVisible();
-  for (const href of ['#/civs', '#/units', '#/buildings', '#/techs']) {
+  await expect(economy).toHaveJSProperty('open', true);
+  await expect(economy.getByRole('link', { name: '市场买卖', exact: true })).toBeVisible();
+  for (const href of ['#/civs', '#/units', '#/buildings', '#/techs', '#/maps', '#/bonuses']) {
     await expect(page.locator(`#tools-menu a[href="${href}"]`)).toHaveCount(0);
   }
   await expectNoHorizontalOverflow(page);
@@ -125,31 +135,24 @@ test('Skip Link、壳层反馈兄弟结构与页脚/抽屉数据版本可读性'
   await page.emulateMedia({ media: 'screen' });
 });
 
-test('首页 Hero 图像、三主 CTA、动态统计与四态目录筛选（18 项落点保真）', async ({ page, openHash }) => {
+test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 18 项免 Tab 全显目录', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
-  const art = page.locator('.home-mast-art');
-  await expect(art).toBeVisible();
-  await expect(art).toHaveAttribute('alt', '');
+  await expect(page.locator('.home-mast-art')).toHaveCount(0);
   expect(statSync('public/img/atmosphere/home-hero.webp').size).toBeLessThanOrEqual(150 * 1024);
   await expect(page.locator('#site-title')).toHaveText('帝国时代 II 分析器');
+  await expect(page.locator('.home-ver-pill')).toContainText(`DE ${PINS.patch.build}`);
+  await expect(page.locator('.home-search-bar')).toBeVisible();
+  await expect(page.locator('.home-hot-chip')).toHaveText(['蒙古', '游侠', '双刃斧', '箭塔']);
   await expect(page.getByRole('link', { name: /探索文明百科/ })).toHaveAttribute('href', '#/civs');
   await expect(page.getByRole('link', { name: /进入沙盘推演/ })).toHaveAttribute('href', '#/sandbox');
   await expect(page.getByRole('link', { name: /单位 PK 模拟/ })).toHaveAttribute('href', '#/duel');
-  await expect(page.locator('.home-stat dt')).toHaveText(['决定版文明', '作战单位家族', '可研科技项', '游戏建筑']);
-  await expect(page.locator('.home-data-note')).toContainText(DATA_VERSION);
+  await expect(page.locator('.home-bento-stat dt')).toHaveText(['文明', '单位', '科技', '建筑']);
+  await expect(page.locator('.home-quick-card')).toHaveCount(3);
 
-  // 四态筛选（全部 18 / 战斗 4 / 经济 6 / 资料 8）与经济双分组头
   const catalog = page.locator('[data-testid="home-catalog"]');
+  await expect(catalog.locator('.home-group')).toHaveCount(3);
   await expect(catalog.locator('.home-card')).toHaveCount(18);
-  await page.locator('#home-tab-combat').click();
-  await expect(catalog.locator('.home-card')).toHaveCount(4);
-  await page.locator('#home-tab-economy').click();
-  await expect(catalog.locator('.home-card')).toHaveCount(6);
-  await expect(catalog.locator('.home-subgroup-title')).toHaveText(['沙盘与产能 · 3 项', '建造与金流 · 3 项']);
-  await page.locator('#home-tab-reference').click();
-  await expect(catalog.locator('.home-card')).toHaveCount(8);
-  await page.locator('#home-tab-all').click();
-  await expect(catalog.locator('.home-card')).toHaveCount(18);
+  await expect(page.locator('.home-tabs')).toHaveCount(0);
   for (const retired of ['/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review']) {
     await expect(catalog.locator(`a[href="${retired}"]`)).toHaveCount(0);
   }
