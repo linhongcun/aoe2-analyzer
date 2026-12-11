@@ -1,33 +1,28 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  DRAWER_QUICK_KEY_SET,
+  TOOL_GROUPS,
+  TOPBAR_TOOLS_EXCLUDED_KEYS,
+  WIKI_MENU_KEYS,
+  sectionOf,
+} from '../../shared/nav/sections';
 import { moveRovingFocus } from '../../shared/ui/focusTrap';
 import { Icon } from '../../shared/ui/Icon';
 import { NavItem } from './NavItem';
-import { PRIMARY_NAV_KEYS, QUICK_TOOL_KEYS, TOOL_GROUPS, navPlacement, splitGroupSubgroups } from '../../shared/nav/sections';
 
-function currentGroupKey(path: string) {
-  const placement = navPlacement(path);
-  return placement.type === 'detail' ? placement.group : null;
-}
-function toolsPath(path: string) {
-  const type = navPlacement(path).type;
-  return type === 'quick' || type === 'detail';
-}
 export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOpen?: boolean }) {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = !drawerOpen && openAt === path;
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const drawerGroups = TOOL_GROUPS.map((group) => ({
-    group,
-    sections: group.sections.filter((s) => !PRIMARY_NAV_KEYS.has(s.key) && !QUICK_TOOL_KEYS.includes(s.key)),
-  })).filter((entry) => entry.sections.length > 0);
-  const on = toolsPath(path);
-  const groupKey = currentGroupKey(path);
+  const activeSec = sectionOf(path);
+
   const visibleItems = () =>
     [...(panel.current?.querySelectorAll<HTMLElement>('a[href], summary') ?? [])].filter(
       (item) => item.getClientRects().length > 0 && !item.closest('details:not([open]) > :not(summary)'),
     );
+
   useEffect(() => {
     if (drawerOpen || !open) return;
     const down = (event: PointerEvent) => {
@@ -36,76 +31,51 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
     document.addEventListener('pointerdown', down);
     return () => document.removeEventListener('pointerdown', down);
   }, [drawerOpen, open]);
+
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     moveRovingFocus(event, visibleItems());
   };
+
   if (drawerOpen) {
+    const drawerGroups = TOOL_GROUPS.map((group) => ({
+      group,
+      sections: group.sections.filter((s) => !WIKI_MENU_KEYS.has(s.key) && !DRAWER_QUICK_KEY_SET.has(s.key)),
+    })).filter((entry) => entry.sections.length > 0);
+    const drawerOpenGroupKey =
+      activeSec && !WIKI_MENU_KEYS.has(activeSec.key) && !DRAWER_QUICK_KEY_SET.has(activeSec.key) ? activeSec.group : null;
+
     return (
       <div className="tools" ref={ref}>
         <div ref={panel} id="tools-menu" className="tools-panel" onKeyDown={move}>
-          {drawerGroups.map(({ group, sections }) => {
-            const subs = splitGroupSubgroups(group, sections);
-            return (
-              <details key={group.key} className="tools-group" open={group.key === groupKey}>
-                <summary className="tools-group-title" id={`tools-${group.key}`}>
-                  <span><span className="tools-group-name">{group.title}</span><span className="tools-group-count">（余 {sections.length} 项）</span></span>
-                  <Icon name="chevron-down" />
-                </summary>
-                <div className="tools-group-items drawer-details-body">
-                  {subs
-                    ? subs.map((sg) => (
-                        <Fragment key={sg.key}>
-                          <p className="drawer-sublabel">{sg.title}</p>
-                          {sg.sections.map((s) => (
-                            <NavItem key={s.key} s={s} path={path} />
-                          ))}
-                        </Fragment>
-                      ))
-                    : sections.map((s) => <NavItem key={s.key} s={s} path={path} />)}
-                </div>
-              </details>
-            );
-          })}
+          {drawerGroups.map(({ group, sections }) => (
+            <details key={group.key} className="tools-group" open={group.key === drawerOpenGroupKey}>
+              <summary className="tools-group-title" id={`tools-${group.key}`}>
+                <span>
+                  <span className="tools-group-name">{group.title}</span>
+                  <span className="tools-group-count">
+                    （余 <span className="num nw">{sections.length}</span> 项）
+                  </span>
+                </span>
+                <Icon name="chevron-down" />
+              </summary>
+              <div className="tools-group-items drawer-details-body">
+                {sections.map((s) => (
+                  <NavItem key={s.key} s={s} path={path} />
+                ))}
+              </div>
+            </details>
+          ))}
         </div>
       </div>
     );
   }
+
   const desktopGroups = TOOL_GROUPS.map((group) => ({
     group,
-    sections: group.sections.filter((s) => !PRIMARY_NAV_KEYS.has(s.key)),
+    sections: group.sections.filter((s) => !TOPBAR_TOOLS_EXCLUDED_KEYS.has(s.key)),
   })).filter((entry) => entry.sections.length > 0);
-  const renderDesktopGroup = (entry: (typeof desktopGroups)[number], extraClass = '') => {
-    const { group, sections } = entry;
-    const subs = splitGroupSubgroups(group, sections);
-    return (
-      <section
-        key={group.key}
-        className={`tools-group${subs ? ' tools-group--wide' : ''}${extraClass ? ` ${extraClass}` : ''}`}
-        aria-labelledby={`tools-${group.key}`}
-      >
-        <p className="tools-group-title" id={`tools-${group.key}`}>
-          <span className="tools-group-name">{group.title}</span>
-        </p>
-        <p>{group.desc}</p>
-        {subs ? (
-          <div className="tools-subgroups">
-            {subs.map((sg) => (
-              <div key={sg.key} className="tools-subgroup">
-                <p className="tools-sublabel">{sg.title}</p>
-                {sg.sections.map((s) => (
-                  <NavItem key={s.key} s={s} path={path} />
-                ))}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="tools-group-links">{sections.map((s) => <NavItem key={s.key} s={s} path={path} />)}</div>
-        )}
-      </section>
-    );
-  };
-  const leading = desktopGroups.slice(0, 2);
-  const stacked = desktopGroups.slice(2);
+  const on = Boolean(activeSec && !TOPBAR_TOOLS_EXCLUDED_KEYS.has(activeSec.key));
+
   return (
     <div
       className="tools"
@@ -159,10 +129,19 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
           }
         }}
       >
-        {leading.map((entry) => renderDesktopGroup(entry))}
-        {stacked.length > 0 && (
-          <div className="tools-col-stack">{stacked.map((entry) => renderDesktopGroup(entry))}</div>
-        )}
+        {desktopGroups.map(({ group, sections }) => (
+          <section key={group.key} className="tools-group" aria-labelledby={`tools-${group.key}`}>
+            <p className="tools-group-title" id={`tools-${group.key}`}>
+              <span className="tools-group-name">{group.title}</span>
+              <span className="tools-group-badge num nw">{sections.length}</span>
+            </p>
+            <div className="tools-group-links">
+              {sections.map((s) => (
+                <NavItem key={s.key} s={s} path={path} />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );

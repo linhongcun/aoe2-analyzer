@@ -1,191 +1,181 @@
-import { useState, type ImgHTMLAttributes, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { civs } from '../../../data';
-import { HOME_CORE_SECTIONS, HOME_GROUPS, splitGroupSubgroups, type Section, type SectionGroup } from '../../../shared/nav/sections';
-import { img } from '../../../shared/ui/art';
+import { searchShortcutLabel } from '../../../domain/platform';
+import { HOME_GROUPS, HOME_QUICK_SECTIONS } from '../../../shared/nav/sections';
+import { preloadGlobalSearch, requestGlobalSearch } from '../../../shared/search/globalSearch';
 import { Icon } from '../../../shared/ui/Icon';
-import { DATA_SOURCES, REPO, versionLabel } from '../../../shared/utils/dataInfo';
+import { DATA_SOURCES, REPO } from '../../../shared/utils/dataInfo';
 import { heroStats, type HeroCountInput } from '../heroStats';
 import '../home.css';
 
-// React 18.3.1 DOMProperty 尚未收录 fetchPriority，传小写属性兼顾类型严格、零开发态警告与原生高优先级抓取（升级 React 19 后可改回 fetchPriority="high"；issue 1314）。
-const HERO_ART_PRIORITY = { fetchpriority: 'high' } as unknown as ImgHTMLAttributes<HTMLImageElement>;
+const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
 
-function withNums(text: string): ReactNode[] {
-  return text.split(/(\d+(?:\.\d+)?)/g).map((part, index) =>
-    /^\d/.test(part) ? (
-      <span className="num nw" key={index}>
-        {part}
-      </span>
-    ) : (
-      part
-    ),
-  );
-}
-
-function ToolList({ sections, cols }: { sections: readonly Section[]; cols: '2' | '3' }) {
-  return (
-    <ul className="home-tool-list" data-cols={cols}>
-      {sections.map((section) => (
-        <li key={section.key}>
-          <Link className="home-card" to={section.path}>
-            <span className="home-tool-name">
-              <Icon name={section.icon} className="ic home-tool-icon" />
-              <span>{section.label}</span>
-            </span>
-            <span className="home-tool-about">{withNums(section.desc)}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const QUICK_CARD_COPY: Record<string, { title: string; desc: string }> = {
+  units: { title: '单位百科', desc: '查属性、克制和升级路线' },
+  compare: { title: '文明对比', desc: '对照文明差异、开局与陆海能力' },
+  production: { title: '生产与费用', desc: '算持续生产开销和训练总价' },
+};
 
 function HomeContent() {
-  const [tab, setTab] = useState<'all' | SectionGroup>('all');
-  const [heroArtFailed, setHeroArtFailed] = useState(false);
-  const heroArtSrc = img('atmosphere/home-hero.webp');
-  const counts: HeroCountInput = { civs: civs.length, units: __CATALOG_COUNTS__.units, techs: __CATALOG_COUNTS__.techs, buildings: __CATALOG_COUNTS__.buildings };
+  const counts: HeroCountInput = {
+    civs: civs.length,
+    units: __CATALOG_COUNTS__.units,
+    techs: __CATALOG_COUNTS__.techs,
+    buildings: __CATALOG_COUNTS__.buildings,
+  };
   const stats = heroStats(counts);
   const total = HOME_GROUPS.reduce((sum, group) => sum + group.sections.length, 0);
-  const groups = tab === 'all' ? HOME_GROUPS : HOME_GROUPS.filter((group) => group.key === tab);
-  const coreActions = ['浏览文明', '查阅单位', '开始核算', '开始对比'] as const;
 
   return (
     <section id="home" className="pane home-page">
-      <section className="home-mast" aria-labelledby="site-title">
-        <div className="home-mast-bg" aria-hidden="true">
-          {!heroArtFailed && (
-            <img className="home-mast-art" src={heroArtSrc} alt="" width={1376} height={768} decoding="async" onError={() => setHeroArtFailed(true)} {...HERO_ART_PRIORITY} />
-          )}
-          <div className="home-mast-scrim" />
+      <section className="home-hero" aria-labelledby="site-title">
+        <Link to="/about-data" className="home-ver-pill">
+          <span className="home-ver-dot" aria-hidden="true" />
+          <span>
+            <span className="num nw">DE {DATA_SOURCES.patch.build}</span>
+            {' · '}
+            <span className="num nw">{DATA_SOURCES.patch.date}</span>
+            {' · 免费开源 · 离线可用'}
+          </span>
+        </Link>
+        <h1 id="site-title">
+          帝国时代 II <span className="home-title-accent">分析器</span>
+        </h1>
+        <p className="home-lede">
+          <span className="num nw">1v1</span> 资料库与模拟推演台。查文明与兵种，自由推演开局与经济，做 <span className="num nw">2D</span> 战斗仿真与产能核算。
+        </p>
+        <button
+          type="button"
+          className="home-search-bar"
+          onClick={() => requestGlobalSearch()}
+          onPointerEnter={preloadGlobalSearch}
+          onFocus={preloadGlobalSearch}
+        >
+          <Icon name="search" className="ic home-search-ic" />
+          <span className="home-search-placeholder">搜索文明、单位、科技、建筑、文明加成…</span>
+          <kbd className="home-search-kbd">{searchShortcutLabel()}</kbd>
+        </button>
+        <div className="home-hot-row" aria-label="热门搜索词">
+          <span className="home-hot-label">热门：</span>
+          {HOT_TERMS.map((term) => (
+            <button
+              key={term}
+              type="button"
+              className="home-hot-chip"
+              onClick={() => requestGlobalSearch(term)}
+              onPointerEnter={preloadGlobalSearch}
+              onFocus={preloadGlobalSearch}
+            >
+              {term}
+            </button>
+          ))}
         </div>
-        <div className="home-mast-content">
-          <p className="home-kicker"><span className="ds-diamond" aria-hidden="true" />1V1 资料与计算 · AGE OF EMPIRES II: DE</p>
-          <h1 id="site-title">帝国时代 II <span className="home-title-accent">分析器</span></h1>
-          <p className="home-lede">基于决定版固定 .dat 数据的 1v1 资料库与模拟推演台。查文明与兵种，用沙盘自由推演开局与经济，做 2D 战斗仿真与产能核算。</p>
-          <div className="home-cta">
-            <Link to="/civs" className="btn btn-primary"><Icon name="shield" />探索文明百科<Icon name="arrow-right" /></Link>
-            <Link to="/sandbox" className="btn btn-secondary"><Icon name="compass" />进入沙盘推演<Icon name="arrow-right" /></Link>
-            <Link to="/duel" className="btn btn-secondary"><Icon name="swords" />单位 PK 模拟<Icon name="arrow-right" /></Link>
-          </div>
-          <p className="home-data-note"><Icon name="database" />当前数据版本：{versionLabel(DATA_SOURCES)} · 免费开源 · 静态数据离线可用</p>
-        </div>
-        <dl className="home-stats">
-          {stats.map((item) => (
-            <div key={item.key} className="home-stat">
-              <dt>{item.label}</dt>
-              <dd className="num nw">{item.value}</dd>
+      </section>
+
+      <section className="home-bento-wrap" aria-label="核心功能入口">
+        <div className="home-bento-grid">
+          <Link to="/civs" className="home-bento-card home-bento-dark" data-k="civs">
+            <span className="home-bento-top-ic" aria-hidden="true">
+              <Icon name="flag" />
+            </span>
+            <h2>探索文明百科</h2>
+            <p>
+              <span className="num nw">{counts.civs}</span> 个文明，按必备单位与科技筛选；雷达评估、独特单位、科技树与加成一应俱全。
+            </p>
+            <dl className="home-bento-stats">
+              {stats.map((item) => (
+                <div key={item.key} className="home-bento-stat">
+                  <dd className="num nw">{item.value}</dd>
+                  <dt>{item.label}</dt>
+                </div>
+              ))}
+            </dl>
+          </Link>
+
+          <Link to="/sandbox" className="home-bento-card home-bento-teal" data-k="sandbox">
+            <div className="home-bento-copy">
+              <h2>进入沙盘推演</h2>
+              <p>按文明、地图与目标自由推演开局流程、多维经济曲线与外部骚扰情景。</p>
             </div>
-          ))}
-        </dl>
-      </section>
+            <span className="home-bento-deco" aria-hidden="true">
+              <Icon name="compass" />
+            </span>
+          </Link>
 
-      <section className="home-core" aria-labelledby="home-core-title">
-        <div className="ds-section-head">
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />QUICK TOOLS & ENCYCLOPEDIA</p>
-          <h2 id="home-core-title">常用工具与百科</h2>
-          <p>1v1 常用入口：查文明与单位、算生产费用或对照文明。</p>
+          <Link to="/duel" className="home-bento-card home-bento-gold" data-k="duel">
+            <div className="home-bento-copy">
+              <h2>单位 PK 模拟</h2>
+              <p>
+                <span className="num nw">1v1</span> / N vs M / 混编 <span className="num nw">2D</span> 战场仿真、防御建筑驻军、伤害拆解与回放。
+              </p>
+            </div>
+            <span className="home-bento-deco" aria-hidden="true">
+              <Icon name="swords" />
+            </span>
+          </Link>
         </div>
-        <div className="home-core-grid">
-          {HOME_CORE_SECTIONS.map((section, index) => (
-            <Link className="home-core-card" data-k={section.key} to={section.path} key={section.key}>
-              <span className="home-core-icon"><Icon name={section.icon} /></span>
-              <span className="home-core-no">0{index + 1}</span>
-              <span className="home-core-en">{section.en}</span>
-              <span className="home-core-title">{section.label}</span>
-              {(section.key === 'civs' || section.key === 'units') && (
-                <span className="home-core-count num nw">{section.key === 'civs' ? `${counts.civs} 个文明` : `${counts.units} 个单位系列`}</span>
-              )}
-              <span className="home-core-desc">{section.homeCoreDesc ?? section.desc}</span>
-              <span className="home-core-action">{coreActions[index]}<Icon name="arrow-right" /></span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
-      <section className="home-catalog-wrap" aria-labelledby="home-catalog-title">
-        <div className="ds-section-head home-catalog-head">
-          <div>
-            <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />ALL TOOLS & ENCYCLOPEDIA</p>
-            <h2 id="home-catalog-title">全站工具与资料目录</h2>
-            <p>共 <span className="num nw">{total}</span> 项 1v1 在役入口，按战斗、经济与资料用途分区。</p>
-          </div>
-          <div className="home-tabs" role="tablist" aria-label="目录分组">
-            {(['all', ...HOME_GROUPS.map((group) => group.key)] as const).map((key, index) => {
-              const group = key === 'all' ? undefined : HOME_GROUPS.find((item) => item.key === key);
-              const label = key === 'all' ? '全部' : group!.title;
-              const count = key === 'all' ? total : group!.sections.length;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  id={`home-tab-${key}`}
-                  aria-selected={tab === key}
-                  aria-controls="home-catalog"
-                  tabIndex={tab === key ? 0 : -1}
-                  onClick={() => setTab(key)}
-                  onKeyDown={(event) => {
-                    const keys = ['all', ...HOME_GROUPS.map((item) => item.key)] as const;
-                    let next: number;
-                    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % keys.length;
-                    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index + keys.length - 1) % keys.length;
-                    else if (event.key === 'Home') next = 0;
-                    else if (event.key === 'End') next = keys.length - 1;
-                    else return;
-                    event.preventDefault();
-                    setTab(keys[next] ?? 'all');
-                    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-                  }}
-                >
-                  {label} <span className="num nw">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="home-catalog" data-testid="home-catalog" id="home-catalog" role="tabpanel" aria-labelledby={`home-tab-${tab}`}>
-          {HOME_GROUPS.map((group) => {
-            if (!groups.includes(group)) return null;
-            const subs = splitGroupSubgroups(group, group.sections);
+        <div className="home-quick-grid">
+          {HOME_QUICK_SECTIONS.map((section) => {
+            const copy = QUICK_CARD_COPY[section.key];
             return (
-              <section key={group.key} className="home-group" data-group={group.key} aria-labelledby={`home-${group.key}`}>
-                {tab === 'all' ? (
-                  <div className="home-group-head">
-                    <h3 className="home-group-title" id={`home-${group.key}`}>{group.title}</h3>
-                    <p className="home-group-count"><span className="num nw">{group.sections.length} 项</span></p>
-                  </div>
-                ) : (
-                  <h3 className="sr-only" id={`home-${group.key}`}>{group.title}</h3>
-                )}
-                {subs ? (
-                  <div className="home-subgroups">
-                    {subs.map((sg) => (
-                      <div key={sg.key} className="home-subgroup" data-count={sg.sections.length}>
-                        <h4 className="home-subgroup-title">{sg.title} · <span className="num nw">{sg.sections.length} 项</span></h4>
-                        <ToolList sections={sg.sections} cols={sg.sections.length === 3 ? '3' : '2'} />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <ToolList sections={group.sections} cols={group.sections.length === 4 ? '2' : '3'} />
-                )}
-              </section>
+              <Link key={section.key} to={section.path} className="home-quick-card" data-k={section.key}>
+                <span className="home-quick-ic" aria-hidden="true">
+                  <Icon name={section.icon} />
+                </span>
+                <span className="home-quick-title">{copy?.title ?? section.label}</span>
+                <span className="home-quick-desc">{copy?.desc ?? section.homeCoreDesc ?? section.desc}</span>
+              </Link>
             );
           })}
         </div>
       </section>
 
+      <section className="home-catalog-wrap" aria-labelledby="home-catalog-title">
+        <div className="home-catalog-head">
+          <h2 id="home-catalog-title">全部工具与资料</h2>
+          <span className="home-catalog-total num nw">{total} 项</span>
+        </div>
+        <div className="home-catalog" data-testid="home-catalog">
+          {HOME_GROUPS.map((group) => (
+            <section key={group.key} className="home-group" data-group={group.key} aria-labelledby={`home-${group.key}`}>
+              <div className="home-group-head">
+                <h3 className="home-group-title" id={`home-${group.key}`}>
+                  {group.title}
+                </h3>
+                <span className="home-group-dot" aria-hidden="true">
+                  ·
+                </span>
+                <span className="home-group-count num nw">{group.sections.length}</span>
+              </div>
+              <ul className="home-tool-list" data-cols={group.sections.length <= 4 ? '1' : '2'}>
+                {group.sections.map((section) => (
+                  <li key={section.key}>
+                    <Link className="home-card" to={section.path}>
+                      <Icon name={section.icon} className="ic home-tool-icon" />
+                      <span>{section.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
+
       <section className="home-community" aria-label="开源社区声明">
-        <span className="home-community-mark" aria-hidden="true" />
-        <div>
+        <div className="home-community-copy">
           <h2>开源共建，数值可追溯。</h2>
           <p>非官方玩家开源工具，全部核心属性与加成均派生自决定版固定 .dat 文件，无广告、免登录。</p>
         </div>
         <div className="home-community-actions">
-          <Link to="/about-data" className="btn btn-secondary">核对数据来源</Link>
-          <a href={REPO} className="btn btn-secondary" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+          <Link to="/about-data" className="home-community-btn home-community-sec">
+            核对数据来源
+          </Link>
+          <a href={REPO} className="home-community-btn home-community-pri" target="_blank" rel="noopener noreferrer">
+            <Icon name="github" />
+            <span>GitHub</span>
+          </a>
         </div>
       </section>
     </section>
@@ -199,8 +189,8 @@ export default function Home() {
     if (params.has('sgv') || params.has('sg')) {
       params.delete('sgv');
       params.delete('sg');
-      const nextSearch = params.toString();
-      return <Navigate to={nextSearch ? { pathname: '/', search: `?${nextSearch}` } : '/'} replace />;
+      const rest = params.toString();
+      return <Navigate to={rest ? `/?${rest}` : '/'} replace />;
     }
   }
   return <HomeContent />;

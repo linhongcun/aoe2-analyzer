@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { parseThemePreference, resolveTheme, THEME_STORAGE_KEY, type ThemePreference } from './theme';
+import { parseThemePreference, resolveTheme, THEME_STORAGE_KEY, type ResolvedTheme, type ThemePreference } from './theme';
 
 function storedPreference(): ThemePreference {
   try {
@@ -9,13 +9,21 @@ function storedPreference(): ThemePreference {
   }
 }
 
+function initialResolved(preference: ThemePreference): ResolvedTheme {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return resolveTheme(preference, false);
+  return resolveTheme(preference, window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+
 export function useTheme() {
   const [preference, setPreference] = useState<ThemePreference>(storedPreference);
+  const [resolved, setResolved] = useState<ResolvedTheme>(() => initialResolved(storedPreference()));
   useEffect(() => {
     const system = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
-      document.documentElement.dataset.theme = resolveTheme(preference, system.matches);
+      const next = resolveTheme(preference, system.matches);
+      document.documentElement.dataset.theme = next;
       document.documentElement.dataset.themePreference = preference;
+      setResolved(next);
     };
     const storage = (event: StorageEvent) => {
       if (event.key === THEME_STORAGE_KEY || event.key === null) setPreference(parseThemePreference(event.newValue));
@@ -37,5 +45,5 @@ export function useTheme() {
     }
     setPreference(next);
   };
-  return { preference, select };
+  return { preference, resolved, select };
 }

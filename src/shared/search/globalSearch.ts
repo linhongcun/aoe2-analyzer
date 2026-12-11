@@ -1,6 +1,6 @@
 /** 页头与顶栏共用 Layout 里的那一套全局搜索，避免各页再做一套结果。 */
 type GlobalSearchBinding = {
-  open: () => void;
+  open: (initialQuery?: string) => void;
   preload?: () => void;
 };
 
@@ -13,8 +13,8 @@ export function bindGlobalSearch(next: GlobalSearchBinding) {
   };
 }
 
-export function requestGlobalSearch() {
-  binding?.open();
+export function requestGlobalSearch(initialQuery?: string) {
+  binding?.open(initialQuery);
 }
 
 export function preloadGlobalSearch() {

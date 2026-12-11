@@ -1,59 +1,80 @@
-/* 设计令牌：暖羊皮纸 / 深墨绿双主题（issue 1776）
- * 旧令牌名全部保留，只是换了值，现有组件不用改就能用；新组件请用语义名 --color-* / --space-* 等。
- * 字体由 base.css 改为 font-family: var(--font-sans)。
+/* 设计令牌：UX Pilot Direction 2 暖灰白 / 深石板蓝双主题（issue 2084）
+ * 旧令牌名全部保留，仅升级语义值并扩展 Bento 令牌，现有组件无需改名即可继承；新组件统一消费 --color-* / --space-*。
  * 首次使用浅色；外观选择与系统主题由 app/theme 管理。
  */
 :root {
   color-scheme: light;
-  /* —— 语义色（新） —— */
-  --color-bg: #f7f7f2; /* 页面背景 */
-  --color-surface: #fcfcf8; /* 卡片 / 面板 */
-  --color-surface-2: #f1f2eb; /* 次级面板、关键数字块、表头 */
-  --color-control: #e9ebe2; /* 分段控件槽、输入框底 */
-  --color-tag: #eff1e8; /* 标签 / chip 底 */
-  --color-border: #d8ddd0; /* 1px 描边 */
-  --color-line: #e7eae0; /* 表格分隔线 */
-  --color-text: #242b23; /* 正文 16.8:1 */
-  --color-text-2: #424d40; /* 次级正文 */
-  --color-muted: #586355; /* 说明文字 5.99:1（#ececf0 上 5.08:1） */
-  --color-accent: #755a1f;
-  --color-accent-hover: #604918;
-  --color-accent-soft: #755a1f1a;
-  --color-on-accent: #fcfcf8; /* accent 底上的文字 5.13:1（#94） */
-  --color-accent-ring: #755a1f47;
-  --color-accent-border: #9d7f42;
-  --color-accent-graphic: #9d7f42;
-  --color-focus: #755a1f;
+  /* —— 基础表面与边框 —— */
+  --color-bg: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f4f8;
+  --color-control: #e9eef4;
+  --color-tag: #eef2f6;
+  --color-border: #dce3ec;
+  --color-line: #e8edf3;
+  --color-text: #0f172a;
+  --color-text-2: #334155;
+  --color-muted: #4b5a6e;
+  /* —— 品牌轨 A / 轨 B 与焦点 —— */
+  --color-accent: #0c6e67;
+  --color-accent-hover: #0b5e58;
+  --color-accent-soft: #0d94881a;
+  --color-on-accent: #ffffff;
+  --color-accent-ring: #0f766e3d;
+  --color-accent-border: #0d9488;
+  --color-accent-graphic: #0d9488;
+  --color-focus: #0f766e;
+  /* —— Bento 焦点卡令牌（issue 2084） —— */
+  --color-bento-dark: #0f172a;
+  --color-bento-dark-surface: #232f46;
+  --color-bento-dark-text: #ffffff;
+  --color-bento-dark-sub: #cbd5e1;
+  --color-bento-dark-muted: #94a3b8;
+  --color-bento-dark-accent: #5eead4;
+  --color-bento-dark-gold: #facc15;
+  --color-bento-teal: #0f766e;
+  --color-bento-teal-hover: #0d665f;
+  --color-bento-teal-text: #ffffff;
+  --color-bento-teal-sub: #e6fffb;
+  --color-bento-teal-icon: #5eead4;
+  --color-bento-gold: #fde68a;
+  --color-bento-gold-hover: #fcd34d;
+  --color-bento-gold-border: #f5d266;
+  --color-bento-gold-text: #0f172a;
+  --color-bento-gold-sub: #78350f;
+  --color-bento-gold-icon: #d99316;
+  /* —— 科技树与辅助 —— */
   --color-tree-unit-uq: #783268;
   --color-tree-unit-uq-bg: #f5ebf2;
   --color-tree-unit-uq-glow: #78326852;
   --color-tree-unit-rg: #35499e;
   --color-tree-unit-rg-bg: #eaedf8;
   --color-tree-tech-rg: #0b7285;
-  --color-grip: #b7beb0; /* 手机抽屉拖动条，装饰（#95） */
-  --color-link: #1b5d7a; /* 链接 5.57:1 */
-  --color-chevron: #828a7d; /* 行尾装饰箭头（不承载信息） */
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23586355' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --color-good: #25693a; /* 增益 +n 5.39:1 */
-  --color-bad: #b03025; /* 卡点 / 减益 5.73:1 */
-  --color-bad-soft: #f9e9e6; /* 卡点行底色 */
-  --color-warn: #8a5208; /* 5.19:1 */
-  --color-good-soft: #e6f1e8; /* 正面标签底 */
-  --color-warn-soft: #f8eedc; /* 提醒标签底 */
-  --color-link-soft: #e5eff3; /* 链接类标签底 */
-  --color-shadow: #242b231a; /* 图标、文字投影（原始透明黑） */
-  --color-scrim: #16201a73; /* 弹窗与菜单遮罩 */
-  /* 中性选中项使用独立前景，避免深色时反转成白底。路线当前项浅色用浅琥珀洗底（#601）。 */
-  --color-selected: #2b392d;
-  --color-on-selected: #fcfcf8;
-  --color-route-current: #efe8d5; /* 与 --color-timeline-band 同色 */
-  --color-on-route-current: #242b23; /* 对 #f4ebe3 约 14.3:1 */
-  --color-rating: #949c8e;
-  --color-decorative: #828a7d; /* 大号辅助数字在白色卡片上满足 3:1 */
+  --color-grip: #94a3b8;
+  --color-link: #0369a1;
+  --color-chevron: #64748b;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5a6e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  /* —— 语义状态 —— */
+  --color-good: #047857;
+  --color-bad: #be123c;
+  --color-bad-soft: #ffe4e6;
+  --color-warn: #92400e;
+  --color-good-soft: #dcfce7;
+  --color-warn-soft: #fef3c7;
+  --color-link-soft: #e0f2fe;
+  --color-shadow: #0f172a1a;
+  --color-scrim: #0f172a73;
+  /* —— 选中与路线 —— */
+  --color-selected: #0f172a;
+  --color-on-selected: #ffffff;
+  --color-route-current: #dff5f2;
+  --color-on-route-current: #0f172a;
+  --color-rating: #94a3b8;
+  --color-decorative: #7c8b9e;
   --color-route-selected: var(--color-route-current);
   --color-on-route-selected: var(--color-on-route-current);
-  --color-on-bad: #fcfcf8;
-  --color-on-warn: #fcfcf8;
+  --color-on-bad: #ffffff;
+  --color-on-warn: #ffffff;
   /* 资源色与其文字保持固定，不随主题反转。 */
   --res-food: #e08a4a;
   --res-wood: #7a5a30;
@@ -61,41 +82,42 @@
   --res-stone: #8e8e93;
   --color-on-resource-light: #000000;
   --color-on-resource-dark: #ffffff;
-  --color-timeline-villager: #3c483b;
-  --color-on-timeline-villager: #fcfcf8;
-  --color-timeline-ageup: #755a1f;
-  --color-on-timeline-ageup: #fcfcf8;
-  --color-timeline-band: #efe8d5;
-  --color-timeline-bad: #b03025;
-  --color-on-timeline-bad: #fcfcf8;
-  /* 首页 Hero 氛围横幅底面与渐变遮罩色阶（issue 1314） */
-  --color-hero-surface: #f7f7f2;
-  --color-hero-scrim-strong: #f7f7f2f5;
-  --color-hero-scrim-mid: #f7f7f2d6;
-  --color-hero-scrim-edge: #f7f7f229;
+  /* —— 时间轴 —— */
+  --color-timeline-villager: #334155;
+  --color-on-timeline-villager: #ffffff;
+  --color-timeline-ageup: #0c6e67;
+  --color-on-timeline-ageup: #ffffff;
+  --color-timeline-band: #e0f2ef;
+  --color-timeline-bad: #be123c;
+  --color-on-timeline-bad: #ffffff;
+  /* 详情与目录 Hero 氛围横幅底面与渐变遮罩色阶（issue 1314） */
+  --color-hero-surface: #f6f5f1;
+  --color-hero-scrim-strong: #f6f5f1f5;
+  --color-hero-scrim-mid: #f6f5f1d6;
+  --color-hero-scrim-edge: #f6f5f129;
 
-  /* 首页独立深幕语义令牌（issue 1790）；详情/目录 Hero 继续消费上方共享浅色表面。 */
-  --color-home-hero-surface: #0f1712;
-  --color-home-hero-scrim-strong: #0f1712f2;
-  --color-home-hero-scrim-mid: #0f1712d4;
-  --color-home-hero-scrim-edge: #0f171238;
-  --color-home-hero-stats-bg: #0f1712e6;
-  --color-home-hero-line: #334539;
-  --color-home-hero-text: #f1efe6;
-  --color-home-hero-text-2: #d4dad0;
-  --color-home-hero-muted: #b2bfb0;
-  --color-home-hero-accent: #e0c37f;
-  --color-home-hero-accent-hover: #ecd396;
-  --color-home-hero-on-accent: #121b15;
-  --color-home-hero-btn-bg: #17231ceb;
-  --color-home-hero-btn-bg-hover: #213228f5;
-  --color-home-hero-btn-border: #6a806f;
-  --color-home-hero-focus: #ecd396;
+  /* 兼容深幕语义令牌（issue 1790 / issue 2084）；深色主题沿用此组。 */
+  --color-home-hero-surface: #0f172a;
+  --color-home-hero-scrim-strong: #0f172af2;
+  --color-home-hero-scrim-mid: #0f172ad4;
+  --color-home-hero-scrim-edge: #0f172a38;
+  --color-home-hero-stats-bg: #0f172ae6;
+  --color-home-hero-line: #2c3d59;
+  --color-home-hero-text: #f8fafc;
+  --color-home-hero-text-2: #cbd5e1;
+  --color-home-hero-muted: #9eb0c7;
+  --color-home-hero-accent: #5eead4;
+  --color-home-hero-accent-hover: #99f6e4;
+  --color-home-hero-on-accent: #042f2e;
+  --color-home-hero-btn-bg: #162238eb;
+  --color-home-hero-btn-bg-hover: #1e2d48f5;
+  --color-home-hero-btn-border: #64748b;
+  --color-home-hero-focus: #5eead4;
 
-  /* —— 字体 —— */
-  --font-serif: 'Georgia', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif;
+  /* —— 字体（全站现代无衬线，保留 --font-serif 别名指向无衬线） —— */
   --font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
-  --font-num: 'Inter', 'SF Pro Text', system-ui, sans-serif; /* 配合 font-variant-numeric: tabular-nums */
+  --font-serif: var(--font-sans);
+  --font-num: 'Inter', 'SF Pro Text', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --fs-display: 48px;
   --fs-h1: 36px;
@@ -119,19 +141,20 @@
   --space-10: 40px;
   --space-16: 64px;
   --space-24: 96px;
-  /* —— 圆角 —— */
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-xl: 8px;
+  /* —— 现代 Bento 圆角阶梯 —— */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
   /* —— 阴影 —— */
-  --shadow-1: 0 1px 2px #242b230d, 0 4px 16px #242b230d; /* 卡片 */
-  --shadow-2: 0 2px 12px #242b2314, 0 0 0 1px var(--color-border); /* 搜索框、浮层 */
-  --shadow-3: 0 12px 40px var(--color-shadow); /* 命令面板、弹窗 */
-  --focus-ring: 0 0 0 3px #755a1f47;
-  --nav-h: 68px;
+  --shadow-1: 0 1px 2px #0f172a0a, 0 4px 16px #0f172a0a;
+  --shadow-2: 0 4px 18px #0f172a14, 0 0 0 1px var(--color-border);
+  --shadow-3: 0 16px 48px var(--color-shadow);
+  --focus-ring: 0 0 0 3px #0f766e3d;
+  --nav-h: 64px;
   --content-max: 1200px;
+  --home-max: 1104px;
 
   /* —— 旧令牌 → 新值（兼容层） —— */
   --c-bg-deep: var(--color-bg);
@@ -142,7 +165,7 @@
   --line: var(--color-line);
   --c-text: var(--color-text);
   --c-muted: var(--color-muted);
-  --c-gold-hi: var(--color-text); /* 旧“高亮金”多用于标题，改为正文黑；需要强调处改用 --color-accent */
+  --c-gold-hi: var(--color-text);
   --c-gold: var(--color-accent);
   --c-bronze: var(--color-accent);
   --c-blue: var(--color-link);
@@ -151,76 +174,87 @@
   --c-bad: var(--color-bad);
 }
 
-/* 深墨绿主题沿用同一语义层级，仅覆盖需要反转的令牌。 */
+/* 同源深石板蓝主题沿用同一语义层级，仅覆盖需要反转的令牌。 */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-bg: #101713;
-  --color-surface: #151e19;
-  --color-surface-2: #1c2721;
-  /* 控件上可能出现说明或链接文字，使用通过 AA 的次级面色。 */
-  --color-control: #212e27;
-  --color-tag: #212e27;
-  --color-border: #2e3e35;
-  --color-line: #233029;
-  --color-text: #edece2;
-  --color-text-2: #c7cec1;
-  --color-muted: #9da999;
-  --color-accent: #d7bc80;
-  --color-accent-hover: #e5cc94;
-  --color-on-accent: #16201a;
-  --color-accent-soft: #d7bc801f;
-  --color-accent-ring: #d7bc8066;
-  --color-accent-border: #a68d56;
-  --color-accent-graphic: #cbb175;
-  --color-focus: #e2c88c;
+  --color-bg: #0b1120;
+  --color-surface: #131c2e;
+  --color-surface-2: #1a263c;
+  --color-control: #21304a;
+  --color-tag: #1e2c44;
+  --color-border: #2c3d59;
+  --color-line: #1e2c44;
+  --color-text: #f1f5f9;
+  --color-text-2: #cbd5e1;
+  --color-muted: #9eb0c7;
+  --color-accent: #2dd4bf;
+  --color-accent-hover: #5eead4;
+  --color-on-accent: #042f2e;
+  --color-accent-soft: #2dd4bf1f;
+  --color-accent-ring: #5eead459;
+  --color-accent-border: #2dd4bf;
+  --color-accent-graphic: #2dd4bf;
+  --color-focus: #5eead4;
+  --color-bento-dark: #162238;
+  --color-bento-dark-surface: #0d1526;
+  --color-bento-dark-text: #f8fafc;
+  --color-bento-dark-sub: #cbd5e1;
+  --color-bento-dark-muted: #9eb0c7;
+  --color-bento-dark-accent: #5eead4;
+  --color-bento-dark-gold: #facc15;
+  --color-bento-teal: #0f766e;
+  --color-bento-teal-hover: #107c74;
+  --color-bento-teal-text: #ffffff;
+  --color-bento-teal-sub: #e6fffb;
+  --color-bento-teal-icon: #5eead4;
+  --color-bento-gold: #382a0e;
+  --color-bento-gold-hover: #473614;
+  --color-bento-gold-border: #78591c;
+  --color-bento-gold-text: #fef3c7;
+  --color-bento-gold-sub: #f6d584;
+  --color-bento-gold-icon: #f59e0b;
   --color-tree-unit-uq: #d88bc9;
   --color-tree-unit-uq-bg: #332032;
   --color-tree-unit-uq-glow: #d88bc966;
   --color-tree-unit-rg: #869cf0;
   --color-tree-unit-rg-bg: #1e2744;
   --color-tree-tech-rg: #4fc3d9;
-  --color-grip: #59665a;
-  --color-link: #6eb8db;
-  --color-chevron: #798578;
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239da999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --color-good: #6fd087;
-  --color-bad: #f07b6f;
-  --color-bad-soft: #3b211f;
-  --color-warn: #eab055;
-  --color-good-soft: #1a3223;
-  --color-warn-soft: #382c1a;
-  --color-link-soft: #182e39;
-  --color-shadow: #00000059;
-  --color-scrim: #080d0ab8;
-  --color-selected: #334639;
-  --color-on-selected: #edece2;
-  --color-route-current: #26352c;
-  --color-on-route-current: #edece2;
-  --color-rating: #697669;
-  --color-decorative: #798578;
-  --color-on-bad: #16201a;
-  --color-on-warn: #16201a;
-  --color-timeline-villager: #4a5c4f;
-  --color-on-timeline-villager: #edece2;
-  --color-timeline-ageup: #d7bc80;
-  --color-on-timeline-ageup: #16201a;
-  --color-timeline-band: #2e2a1e;
-  --color-timeline-bad: #b03025;
-  --color-on-timeline-bad: #fcfcf8;
-  --color-hero-surface: #101713;
-  --color-hero-scrim-strong: #101713f5;
-  --color-hero-scrim-mid: #101713d6;
-  --color-hero-scrim-edge: #1017134d;
+  --color-grip: #64748b;
+  --color-link: #7dd3fc;
+  --color-chevron: #7b8ea8;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239eb0c7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --color-good: #5eead4;
+  --color-bad: #fda4af;
+  --color-bad-soft: #3b1721;
+  --color-warn: #fbbf24;
+  --color-good-soft: #10332d;
+  --color-warn-soft: #36270e;
+  --color-link-soft: #102a43;
+  --color-shadow: #00000066;
+  --color-scrim: #040812bf;
+  --color-selected: #0f766e;
+  --color-on-selected: #ffffff;
+  --color-route-current: #15343b;
+  --color-on-route-current: #f1f5f9;
+  --color-rating: #64748b;
+  --color-decorative: #7c8ea6;
+  --color-on-bad: #2a0a12;
+  --color-on-warn: #231604;
+  --color-timeline-villager: #3b4f6b;
+  --color-on-timeline-villager: #f1f5f9;
+  --color-timeline-ageup: #2dd4bf;
+  --color-on-timeline-ageup: #042f2e;
+  --color-timeline-band: #1a2d3a;
+  --color-timeline-bad: #be123c;
+  --color-on-timeline-bad: #ffffff;
+  --color-hero-surface: #0b1120;
+  --color-hero-scrim-strong: #0b1120f5;
+  --color-hero-scrim-mid: #0b1120d6;
+  --color-hero-scrim-edge: #0b11204d;
   --shadow-1: 0 0 0 1px var(--color-border);
   --shadow-2: 0 0 0 1px var(--color-border);
-  --shadow-3: 0 12px 40px var(--color-shadow);
-  --focus-ring: 0 0 0 3px #e2c88c66;
-}
-
-@media (max-width: 1100px) and (min-width: 901px) {
-  :root {
-    --nav-h: 64px;
-  }
+  --shadow-3: 0 16px 48px var(--color-shadow);
+  --focus-ring: 0 0 0 3px #5eead459;
 }
 
 @media (max-width: 900px) {
