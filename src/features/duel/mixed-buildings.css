@@ -608,7 +608,14 @@
 }
 
 #duel .br-bldg-row.is-collapsed {
-  opacity: 0.72;
+  background: var(--color-surface-2);
+  border-style: dashed;
+}
+
+#duel .br-bldg-row.is-collapsed .uico,
+#duel .br-bldg-row.is-collapsed .uop-noico,
+#duel .br-bldg-row.is-collapsed .br-bar {
+  opacity: 0.65;
 }
 
 #duel .br-fallback-bldg-warn {

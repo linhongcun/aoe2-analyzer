@@ -152,11 +152,13 @@ test('场景 3：2D 射程圈开关 + 合并爆塔弹兵事件钮 + 单表三段
   await expect(page.locator('[data-t="replay-live-bldg-b"]')).toContainText('建筑');
   await expect(page.locator('[data-t="replay-live-gar-b"]')).toBeVisible();
 
-  // 合并后的爆塔弹兵跳转事件钮（点击跳至该帧并确认 B 建筑倒塌）
+  // 合并后的爆塔弹兵跳转事件钮（点击跳至该帧并确认 B 建筑倒塌且倒塌态无 Axe 对比度违规）
   const collapseMarker = page.locator('.br-markers button', { hasText: '爆塔弹兵（5人）' });
   await expect(collapseMarker).toHaveCount(1);
   await collapseMarker.click();
   await expect(page.locator('[data-t="replay-live-bldg-b"]')).toContainText('建筑 0/1');
+  await expect(page.locator('.br-bldg-row.is-collapsed')).toHaveCount(1);
+  await expectAxeClean(page, '#duel');
 
   // 全结果区严格合计 2 张 table（每方 1 张），B 方为三段零双算账本
   await expect(page.locator('[data-testid="mixed-result"]').getByRole('table')).toHaveCount(2);
