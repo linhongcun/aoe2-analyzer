@@ -111,6 +111,66 @@ class CatalogBuildTests(unittest.TestCase):
             self.assertIn(needle, r.stderr)
             self.assertIsNone(out)
 
+    def test_building_dat_fields_and_fail_closed(self):
+        import buildings_build
+
+        # 9 种陆战核心防御建筑在已提交 buildings.json 中的精确 .dat 契约断言（Issue 2073）
+        blds = {b['id']: b for b in json.loads((ROOT / 'data/game/buildings.json').read_text(encoding='utf-8'))}
+        self.assertEqual(len(blds), 38)
+        for bid, exp in {
+            79: (0.5, 0.75, 504, 7, 505, 7, [[16, 5], [3, 5], [13, 5], [30, 1]], 1, 3),
+            234: (0.5, 0.75, 504, 7, 505, 7, [[16, 5], [3, 5], [13, 5], [30, 1]], 1, 3),
+            235: (0.5, 0.75, 504, 7, 505, 7, [[16, 5], [3, 5], [13, 5], [30, 1]], 1, 0),
+            82: (2, 2, 746, 7, 746, 7, [[16, 11], [3, 11], [13, 11], [30, 1]], 1, 0),
+            109: (2, 2, None, None, 54, 8, [[11, 5], [16, 5], [3, 5], [30, 1]], 1, 0),
+            236: (0.5, 0.75, 506, 3, None, None, None, 0.25, 6),
+            1665: (1, 1, 504, 7, 505, 7, [[16, 5], [3, 5], [13, 5], [30, 1]], 1, 0),
+            1251: (1.5, 1.6, 786, 7, 786, 7, [[16, 10], [3, 10], [13, 10], [30, 1]], 1, 0),
+            1806: (1.5, 1.6, None, None, 1548, 8, [[11, 0], [16, 5], [3, 5], [30, 1]], 1, 0),
+        }.items():
+            b = blds[bid]
+            col, out_r, p0, p0s, p1, p1s, p1_atks, bd, bal = exp
+            self.assertEqual((b['collisionRadiusX'], b['collisionRadiusY']), (col, col), bid)
+            self.assertEqual((b['outlineRadiusX'], b['outlineRadiusY']), (out_r, out_r), bid)
+            self.assertEqual((b['acc'], b['accuracyDispersion'], b['attackDelaySeconds']), (100, 0, 0), bid)
+            self.assertEqual((b['blastDamage'], b['blastAttackLevel']), (bd, bal), bid)
+            if p0 is None:
+                self.assertNotIn('projectileId', b, bid)
+                self.assertNotIn('projectileSpeed', b, bid)
+            else:
+                self.assertEqual((b['projectileId'], b['projectileSpeed']), (p0, p0s), bid)
+            if p1 is None:
+                self.assertNotIn('secondaryProjectile', b, bid)
+            else:
+                sp = b['secondaryProjectile']
+                self.assertEqual((sp['id'], sp['speed']), (p1, p1s), bid)
+                self.assertEqual([[r['classId'], r['amount']] for r in sp['atks']], p1_atks, bid)
+        # 236 炮塔既有穿刺攻击保持不变，598 哨站空攻击副弹丸自然省略
+        self.assertEqual([[r['classId'], r['amount']] for r in blds[236]['atks']], [[16, 40], [3, 120], [30, 1]])
+        self.assertNotIn('secondaryProjectile', blds[598])
+
+        # derive_building_dat_fields fail-closed 单测
+        base_du = {
+            'CollisionSizeX': 1.0, 'CollisionSizeY': 1.0, 'OutlineSizeX': 1.0, 'OutlineSizeY': 1.0,
+            'Accuracy': 100, 'AccuracyDispersion': 0.0, 'FrameDelay': 0, 'AttackDelaySeconds': 0,
+            'Projectiles': [1, 2], 'BlastDamage': 1.0, 'BlastAttackLevel': 0,
+        }
+        projs = [None, {'Speed': 7.0, 'Attacks': []}, {'Speed': 8.0, 'Attacks': [[3, 5]]}]
+        self.assertEqual(buildings_build.derive_building_dat_fields(99, base_du, projs)['projectileId'], 1)
+        for bad_mut in (
+            lambda u, p: u.__setitem__('CollisionSizeY', 0.0),
+            lambda u, p: u.__setitem__('OutlineSizeX', 0.0),
+            lambda u, p: u.__setitem__('Projectiles', [99, -1]),
+            lambda u, p: u.__setitem__('Projectiles', [-1, 99]),
+            lambda u, p: p[2].__setitem__('Attacks', [[3, 5], [3, 7]]),
+            lambda u, p: (u.__setitem__('FrameDelay', 5), u.__setitem__('AttackDelaySeconds', None)),
+        ):
+            u_copy = dict(base_du)
+            p_copy = [None, dict(projs[1]), dict(projs[2])]
+            bad_mut(u_copy, p_copy)
+            with self.assertRaises(ValueError):
+                buildings_build.derive_building_dat_fields(99, u_copy, p_copy)
+
     def test_civ_text_corrections_and_fail_closed_guards(self):
         # 1) 全路径正例：tb/tbEn (Saracens)、bon (Chinese/Saxons)、nm(i) 三模式：
         #    corrected (Ethiopians ct / Georgians it / Wei it)、name_only (Jurchens ct)、name_string_id+help_string_id (Mapuche ct / Bohemians it)

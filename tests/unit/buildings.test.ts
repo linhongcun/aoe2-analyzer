@@ -51,6 +51,69 @@ describe('buildings data', () => {
       expect(validateDocument('data/game/buildings.json', [{ ...legacyBuilding, armours: [{ classId, amount: 0 }] }]).valid).toBe(false);
     expect(validateDocument('data/game/buildings.json', [{ ...legacyBuilding, armours: [{ classId: 3 }] }]).valid).toBe(false);
   });
+  it('exports 9 core land defense building .dat physics & projectile fields and validates schema dependentRequired', () => {
+    const byId = (id: number) => bs.find((b) => b.id === id)!;
+    const expected: Record<
+      number,
+      {
+        col: number;
+        out: number;
+        p0?: [number, number];
+        p1?: { id: number; speed: number; atks: [number, number][] };
+        blastDamage: number;
+        blastAttackLevel: number;
+      }
+    > = {
+      79: { col: 0.5, out: 0.75, p0: [504, 7], p1: { id: 505, speed: 7, atks: [[16, 5], [3, 5], [13, 5], [30, 1]] }, blastDamage: 1, blastAttackLevel: 3 },
+      234: { col: 0.5, out: 0.75, p0: [504, 7], p1: { id: 505, speed: 7, atks: [[16, 5], [3, 5], [13, 5], [30, 1]] }, blastDamage: 1, blastAttackLevel: 3 },
+      235: { col: 0.5, out: 0.75, p0: [504, 7], p1: { id: 505, speed: 7, atks: [[16, 5], [3, 5], [13, 5], [30, 1]] }, blastDamage: 1, blastAttackLevel: 0 },
+      82: { col: 2, out: 2, p0: [746, 7], p1: { id: 746, speed: 7, atks: [[16, 11], [3, 11], [13, 11], [30, 1]] }, blastDamage: 1, blastAttackLevel: 0 },
+      109: { col: 2, out: 2, p1: { id: 54, speed: 8, atks: [[11, 5], [16, 5], [3, 5], [30, 1]] }, blastDamage: 1, blastAttackLevel: 0 },
+      236: { col: 0.5, out: 0.75, p0: [506, 3], blastDamage: 0.25, blastAttackLevel: 6 },
+      1665: { col: 1, out: 1, p0: [504, 7], p1: { id: 505, speed: 7, atks: [[16, 5], [3, 5], [13, 5], [30, 1]] }, blastDamage: 1, blastAttackLevel: 0 },
+      1251: { col: 1.5, out: 1.6, p0: [786, 7], p1: { id: 786, speed: 7, atks: [[16, 10], [3, 10], [13, 10], [30, 1]] }, blastDamage: 1, blastAttackLevel: 0 },
+      1806: { col: 1.5, out: 1.6, p1: { id: 1548, speed: 8, atks: [[11, 0], [16, 5], [3, 5], [30, 1]] }, blastDamage: 1, blastAttackLevel: 0 },
+    };
+    for (const [idStr, exp] of Object.entries(expected)) {
+      const b = byId(Number(idStr));
+      expect([b.collisionRadiusX, b.collisionRadiusY, b.outlineRadiusX, b.outlineRadiusY], idStr).toEqual([exp.col, exp.col, exp.out, exp.out]);
+      expect([b.acc, b.accuracyDispersion, b.attackDelaySeconds, b.blastDamage, b.blastAttackLevel], idStr).toEqual([
+        100,
+        0,
+        0,
+        exp.blastDamage,
+        exp.blastAttackLevel,
+      ]);
+      if (exp.p0) {
+        expect([b.projectileId, b.projectileSpeed], idStr).toEqual(exp.p0);
+      } else {
+        expect(b.projectileId, idStr).toBeUndefined();
+        expect(b.projectileSpeed, idStr).toBeUndefined();
+      }
+      if (exp.p1) {
+        expect([b.secondaryProjectile?.id, b.secondaryProjectile?.speed], idStr).toEqual([exp.p1.id, exp.p1.speed]);
+        expect(b.secondaryProjectile?.atks.map((r) => [r.classId, r.amount]), idStr).toEqual(exp.p1.atks);
+      } else {
+        expect(b.secondaryProjectile, idStr).toBeUndefined();
+      }
+    }
+    expect(byId(236).atks?.map((r) => [r.classId, r.amount])).toEqual([
+      [16, 40],
+      [3, 120],
+      [30, 1],
+    ]);
+
+    // Schema dependentRequired & secondaryProjectile negative cases
+    const base = { ...raw.find((b) => b.id === 79)! } as Record<string, unknown>;
+    expect(validateDocument('data/game/buildings.json', [base]).valid).toBe(true);
+    for (const dropKey of ['collisionRadiusX', 'collisionRadiusY', 'outlineRadiusX', 'outlineRadiusY', 'projectileId', 'projectileSpeed']) {
+      const broken = { ...base };
+      delete broken[dropKey];
+      expect(validateDocument('data/game/buildings.json', [broken]).valid, dropKey).toBe(false);
+    }
+    expect(validateDocument('data/game/buildings.json', [{ ...base, secondaryProjectile: { id: 505, speed: 7, atks: [] } }]).valid).toBe(false);
+    expect(validateDocument('data/game/buildings.json', [{ ...base, secondaryProjectile: { id: 505, speed: 0, atks: [{ classId: 3, amount: 5 }] } }]).valid).toBe(false);
+  });
   it('includes civ-specific buildings', () => {
     for (const n of [
       'Krepost',

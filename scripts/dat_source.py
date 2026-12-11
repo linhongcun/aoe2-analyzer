@@ -88,6 +88,12 @@ def unit(u):
             'OutlineSizeX': u.outline_size_x, 'OutlineSizeY': u.outline_size_y,
             'Attacks': [[a.class_, a.amount] for a in t.attacks] if t else [], 'Armours': [[a.class_, a.amount] for a in t.armours] if t else [],
             'Range': t.max_range if t else 0, 'DisplayedRange': t.displayed_range if t else 0, 'ChargeType': u.creatable.charge_type if u.creatable else 0, 'MinRange': t.min_range if t else 0, 'Reload': t.reload_time if t else 0, 'Accuracy': t.accuracy_percent if t else 0,
+            'FrameDelay': t.frame_delay if t else 0,
+            'AttackDelaySeconds': (
+                round(t.frame_delay * d.graphics[t.attack_graphic].frame_duration, 6)
+                if (t and t.frame_delay > 0 and 0 <= t.attack_graphic < len(d.graphics) and d.graphics[t.attack_graphic] is not None)
+                else (0 if (t and t.frame_delay == 0) else None)
+            ),
             'Projectiles': [t.projectile_unit_id if t else -1, u.creatable.secondary_projectile_unit if u.creatable else -1],
             'ChargeProjectile': u.creatable.charge_projectile_unit if u.creatable else -1,
             'ChargeEvent': u.creatable.charge_event if u.creatable else 0,
@@ -339,7 +345,7 @@ def derive_train_count(source_unit, unit_id=None):
 
 def parse(p):
     """解析任意 .dat 文件为精简 JSON（按文件 sha256 缓存）。"""
-    j = CACHE / ('dat.v34.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
+    j = CACHE / ('dat.v35.%s.json' % hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12])
     if not j.exists():
         try:
             subprocess.check_call([str(_venv_python()), '-c', _DUMP, str(p), str(j)])

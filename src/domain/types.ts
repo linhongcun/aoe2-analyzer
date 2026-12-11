@@ -348,6 +348,12 @@ export interface BuildingArmourClass {
   label?: string;
 }
 
+export interface BuildingSecondaryProjectile {
+  readonly id: number;
+  readonly speed: number;
+  readonly atks: readonly BuildingAttackClass[];
+}
+
 export interface Building {
   /** issue 123 全拼 / 首字母，构建时生成 */
   py?: string;
@@ -385,6 +391,28 @@ export interface Building {
   /** 该建筑格子中出现过的单位/科技（所有文明并集） */
   units: number[];
   techs: number[];
+  /** 固定 DAT 的 X/Y 碰撞半径（格），成对出现。 */
+  readonly collisionRadiusX?: number;
+  readonly collisionRadiusY?: number;
+  /** 固定 DAT 的 X/Y 轮廓半径（格，OutlineSizeX/Y），成对出现，用于 2D 边到边射程与贴边围拆几何。 */
+  readonly outlineRadiusX?: number;
+  readonly outlineRadiusY?: number;
+  /** 固定 DAT 命中率（0–100）。 */
+  readonly acc?: number;
+  /** 固定 DAT 落点散布（格，0 为有效读数）。 */
+  readonly accuracyDispersion?: number;
+  /** 固定 DAT 出手前摇（秒，0 为有效读数）。 */
+  readonly attackDelaySeconds?: number;
+  /** 固定 DAT 主投射物单位 ID（仅 Projectiles[0] >= 0 时存在；109 城镇中心与 1806 强化教堂显式省略，不追溯 Transform）。 */
+  readonly projectileId?: number;
+  /** 固定 DAT 主投射物弹速（格/秒），与 projectileId 成对出现。 */
+  readonly projectileSpeed?: number;
+  /** 固定 DAT 独立副投射物（Projectiles[1] >= 0 且 Attacks 非空时存在；236 炮塔省略）。 */
+  readonly secondaryProjectile?: BuildingSecondaryProjectile;
+  /** 固定 DAT 溅射次要伤害系数（如 236 炮塔为 0.25，衔接拜占庭希腊之火）。 */
+  readonly blastDamage?: number;
+  /** 固定 DAT 溅射目标层级（如 236 炮塔为 6）。 */
+  readonly blastAttackLevel?: number;
   dlc: number | null;
   type: BuildingType;
 }

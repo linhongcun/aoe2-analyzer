@@ -185,6 +185,7 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
   it('locks tech pass-through (902/1379), reflection (1006), tech charge (884/909/1474) & armyCost quotes', () => {
     expect(Object.fromEntries(units.filter((u) => u.regenRate !== undefined).map((u) => [u.id, u.regenRate]))).toEqual({ 692: 40, 694: 40, 1966: 15 });
     expect(DAT.projectilePassThrough).toEqual({
+      'Svan Towers': { units: [], buildings: [79, 234, 235], ratio: 1 },
       Malon: { units: [6, 7, 185, 2569, 2571], buildings: [], ratio: 0.3 },
       Pirotechnia: { units: [5], buildings: [], ratio: 0.15 },
     });

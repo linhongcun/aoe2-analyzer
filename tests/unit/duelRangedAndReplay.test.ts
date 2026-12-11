@@ -88,6 +88,7 @@ describe('ballisticsScope (#1328), projectileGuidance (#1509) & tech targeting a
         tracking: true,
         speed: true,
         unitSpeedDeltas: { '5': 0.5, '36': 0.2, '420': 0.5, '691': 0.5, '1001': 0.5, '1003': 0.5 },
+        buildingSpeedDeltas: { '236': 0.2 },
       },
     });
     expect(classifyTechDataConsumption(techById[573]!, false, { unitById: byId, buildingById: CORE.buildingById })).toMatchObject({

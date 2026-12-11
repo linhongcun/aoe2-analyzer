@@ -383,7 +383,9 @@ class UnitDatPipelineTests(unittest.TestCase):
         fish = self.dat['Tasks']['13']
         self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
         self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
-        self.assertIn('dat.v34.%s.json', inspect.getsource(dat_source.parse))
+        self.assertIn('dat.v35.%s.json', inspect.getsource(dat_source.parse))
+        self.assertEqual((du[4]['FrameDelay'], du[4]['AttackDelaySeconds']), (15, 0.35))
+        self.assertEqual((du[79]['FrameDelay'], du[79]['AttackDelaySeconds']), (0, 0))
 
         # issue 2046：全目录 255 实体生物/机械攻城零差异、低血/阵亡/命中参数与 6 组陆战充能弹丸校验
         mech_by_dat = {x['id'] for x in all_entities if x['datClass'] in (13, 51, 54, 55)}

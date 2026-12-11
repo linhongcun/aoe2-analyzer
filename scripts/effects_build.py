@@ -821,6 +821,24 @@ def build_generic_entries(AT, AE, AC, ours, tech_by_id, adat, catalog_civ_ens, a
     return generic
 
 
+def _collect_entity_speed_deltas(entity_ids, forms_map, dat_units, pid_deltas, *, tech_id, tech_en, kind):
+    """Issue 2046 / Issue 2073：按实体形态闭包收集唯一弹速增量映射（同实体异增量或缺失 fail-closed）。"""
+    out = {}
+    for eid in entity_ids:
+        deltas = set()
+        for f in forms_map[eid]:
+            for p in dat_units[f]['Projectiles']:
+                if p >= 0 and p in pid_deltas:
+                    deltas.add(pid_deltas[p])
+            cp = dat_units[f]['ChargeProjectile']
+            if cp >= 0 and cp in pid_deltas:
+                deltas.add(pid_deltas[cp])
+        if len(deltas) != 1:
+            raise ValueError(f"Inconsistent or missing speed deltas for tech {tech_id} ({tech_en}) {kind} {eid}: {deltas!r}")
+        out[str(eid)] = next(iter(deltas))
+    return out
+
+
 def main():
     A = load_dat()
     pc = fetch(SRC_C); lhc_src = pc.read_text() if pc else ''
@@ -1196,13 +1214,13 @@ def main():
             projectile_poison[t['en']] = {'units': p_units, 'buildings': p_blds}
     out['projectilePoison'] = projectile_poison
 
-    # ---- #1446 / #1919 科技赋予投射物直线穿透（同弹丸 C=67=1、C=68&1、C=19&2 且 C=119>0，如烟火之术 902 / 突袭 1379，零硬编码 ID，按科技文明取交集） ----
+    # ---- Issue 1446 / Issue 1919 / Issue 2073 科技赋予投射物直线穿透（属性命令 C=67/68/19/119 或 Type=3 升级为穿透弹丸，零硬编码 ID，按科技文明取交集） ----
     projectile_pass_through = {}
     for t in techs:
         tid = t['id']
         eid = AT[tid]['EffectID'] if 0 <= tid < len(AT) else -1
         raw_cmds = AE[eid]['EffectCommands'] if 0 <= eid < len(AE) else []
-        pt_pids, pt_ratio = pass_through_projectile_scope(raw_cmds)
+        pt_pids, pt_ratio = pass_through_projectile_scope(raw_cmds, dat_units)
         if not pt_pids:
             continue
         if pt_ratio is None:
@@ -1216,7 +1234,7 @@ def main():
             projectile_pass_through[t['en']] = {'units': pt_units, 'buildings': pt_blds, 'ratio': pt_ratio}
     out['projectilePassThrough'] = projectile_pass_through
 
-    # ---- #1509 投射物追踪（C=19 bit 0）与弹速提升（Type==60 投射物 C=5 净正增量）科技范围（跳过 93 弹道学，其余零硬编码 ID） ----
+    # ---- Issue 1509 / Issue 2073 投射物追踪（C=19 bit 0）与弹速提升（Type==60 投射物 C=5 净正增量）科技范围（跳过 93 弹道学，其余零硬编码 ID） ----
     projectile_guidance = {}
     for t in techs:
         tid = t['id']
@@ -1243,22 +1261,16 @@ def main():
                 'tracking': bool(t_units or t_blds),
                 'speed': bool(s_units or s_blds),
             }
-            if s_units:
+            if s_units or s_blds:
                 pid_deltas = guidance_projectile_speed_deltas(raw_cmds, dat_units)
-                unit_speed_deltas = {}
-                for uid in s_units:
-                    deltas = set()
-                    for f in unit_forms[uid]:
-                        for p in dat_units[f]['Projectiles']:
-                            if p >= 0 and p in pid_deltas:
-                                deltas.add(pid_deltas[p])
-                        cp = dat_units[f]['ChargeProjectile']
-                        if cp >= 0 and cp in pid_deltas:
-                            deltas.add(pid_deltas[cp])
-                    if len(deltas) != 1:
-                        raise ValueError(f"Inconsistent or missing speed deltas for tech {tid} ({t['en']}) unit {uid}: {deltas!r}")
-                    unit_speed_deltas[str(uid)] = next(iter(deltas))
-                entry['unitSpeedDeltas'] = unit_speed_deltas
+                if s_units:
+                    entry['unitSpeedDeltas'] = _collect_entity_speed_deltas(
+                        s_units, unit_forms, dat_units, pid_deltas, tech_id=tid, tech_en=t['en'], kind='unit'
+                    )
+                if s_blds:
+                    entry['buildingSpeedDeltas'] = _collect_entity_speed_deltas(
+                        s_blds, bld_forms, dat_units, pid_deltas, tech_id=tid, tech_en=t['en'], kind='building'
+                    )
             projectile_guidance[t['en']] = entry
     out['projectileGuidance'] = projectile_guidance
 
