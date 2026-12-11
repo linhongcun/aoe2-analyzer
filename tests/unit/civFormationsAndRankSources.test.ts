@@ -1,6 +1,6 @@
 /**
  * Consolidated civ formations skeleton (56 civs / 126 routes), tower/donjon garrison & strategy sync
- * (issues 1758 / 1857 / 1858 / 1859 / 1860 / 1874 / 1931) and rank source counterfactuals + price stages (issue 1707).
+ * (issues 1758 / 1857 / 1858 / 1859 / 1860 / 1874 / 1931 / 2048 / 2070) and rank source counterfactuals + price stages (issue 1707).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -66,6 +66,13 @@ const formationWeaknessLock = {
   'koreans-war-wagon-halberdier': '战车依赖城堡且 1.00s 高前摇无法单独风筝长戟海，须靠前排护卫；长戟线缺鼓风炉',
   'hindustani-handcannon-hussar': '火枪与翼骑同耗食物受经济与金流制约；翼骑前排怕强步兵＋劲弩混编正面绞杀，火枪射速慢须防崩线',
   'bulgarians-krepost-konnik': '营垒前移受石料与空间限制，马镫与巨投仍赖城堡；虽凭下马可抗游侠与长戟，仍怕满配冠军剑士海且无手推炮',
+  'georgians-monaspa-field': '骑射缺扳指锁甲须靠阿兹瑙里满人口；莫纳斯帕成群（≥25）或抢高地可撼游侠，仍忌撞长戟海',
+  'wei-heavy-cavalry-heavy-scorpion': '双金与弩炮升级负担重，成型前怕拉扯与长戟；帝王混编配曹操光环减损显著，但严防曹操前排暴毙',
+  'wei-hussar-xianbei': '鲜卑充能多箭后期输出上限有限，帝王配曹操光环可大幅减损但严防暴毙，终局仍须转重骑与弩炮',
+  'wu-jian-heiguang-frontline': '重装黑光铠骑兵耗金且怕长戟阵；剑士低血变身扣远甲畏强弓齐射，仅作低成本过渡前排',
+  'jurchens-steppe-siege-field': '草原枪、铁浮屠、掷弹兵与火箭推车均耗金须控金流；铁浮屠近战盾对远程零格挡忌顶强弓齐射',
+  'mapuche-kona-bolas': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠掷石绳骑拉扯',
+  'mapuche-kona-slinger': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯',
 } as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
@@ -134,21 +141,20 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
       badCase((r) => { r.age = 1 as never; }),
     ]).toEqual([false, false, false, false, false, false, false]);
 
-    // Untouched 103 routes canonical hash
+    // Untouched 119 routes canonical hash (Issue 2070)
     const touchedIds = new Set([
-      'incas-halberdier-slinger-zero-gold', 'bengalis-light-cav-ratha', 'bengalis-elephant-elephant-archer',
-      'persians-castle-parthian-cav-archer', 'jurchens-castle-steppe-siege', 'berbers-hussar-genitour-zero-gold',
-      'georgians-monaspa-field', 'varangians-jarl-hussar-siege', 'sicilians-serjeant-light-cavalry',
-      'khmer-hussar-heavy-scorpion', 'portuguese-cavalier-gunpowder-bbc', 'danes-jomsviking-so-skirmisher',
-      'celts-halberdier-siege-deathball', 'ethiopians-siege-onager-skirmisher', 'slavs-druzhina-infantry-hussar-siege',
-      'china-chu-ko-nu', 'lithuanians-winged-hussar-handcannon', 'bulgarians-stirrups-cav-hca-siege',
-      'italians-genoese-hussar-bbc', 'italians-pirotechnia-hc-hussar-bbc', 'koreans-war-wagon-halberdier',
-      'hindustani-handcannon-hussar', 'bulgarians-krepost-konnik',
+      'georgians-monaspa-field',
+      'wei-heavy-cavalry-heavy-scorpion',
+      'wei-hussar-xianbei',
+      'wu-jian-heiguang-frontline',
+      'jurchens-steppe-siege-field',
+      'mapuche-kona-bolas',
+      'mapuche-kona-slinger',
     ]);
-    expect(touchedIds.size).toBe(23);
+    expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
-    expect(untouched.flatMap((e) => e.routes)).toHaveLength(103);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('f9c971c3c14e38b4b735f21f454968e9b07f254b7d4a30fcd9570beaa11d0a49');
+    expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('439c8fd57c789db64c6141fc93a5490b8474078b269e5b48c463db97f6bda0a8');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
