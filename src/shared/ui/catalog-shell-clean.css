@@ -1,0 +1,64 @@
+/* 百科目录通透页头（issue 2086 · Direction 2）：去氛围图横幅，标题直接落在画布上，右区为胶囊互链与规模胶囊。 */
+.catalog-shell--clean { margin-bottom: var(--space-5); }
+.catalog-shell--clean .cat-banner--clean {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.catalog-shell--clean .cat-banner--clean .cat-banner-content { padding: 0 0 var(--space-5); }
+.catalog-shell--clean .cat-banner--clean .cat-banner-main { align-items: flex-end; gap: var(--space-6); }
+.catalog-shell--clean .cat-banner--clean .lhead h1 {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.catalog-shell--clean .cat-banner--clean .cat-en {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.catalog-shell--clean .cat-banner--clean .lhead .note {
+  max-width: 64ch;
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+.catalog-shell--clean .cat-banner--clean .cat-banner-side { gap: var(--space-2); align-items: center; }
+.catalog-shell--clean .cat-banner--clean .cat-context-link,
+.catalog-shell--clean .cat-banner--clean .cat-banner-metric {
+  border-radius: var(--radius-pill);
+  box-shadow: none;
+}
+.catalog-shell--clean .cat-banner--clean .cat-context-link { padding: 0 var(--space-4); }
+.catalog-shell--clean .cat-banner--clean .cat-banner-metric {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  text-align: left;
+}
+.catalog-shell--clean .cat-banner--clean .cat-banner-metric strong { font-family: var(--font-sans); font-size: 18px; font-weight: 800; line-height: 1; }
+.catalog-shell--clean .cat-banner--clean .cat-banner-metric span { margin: 0; font-size: var(--fs-sm); }
+.catalog-shell--clean .cat-banner--clean .cat-banner-metric small { margin: 0 0 0 2px; white-space: nowrap; }
+.catalog-shell--clean .cat-toolbar-slot { margin-top: 0; }
+.catalog-shell--clean .cat-filter-card { padding: var(--space-5) var(--space-6); border-radius: var(--radius-xl); }
+@media (max-width: 900px) and (min-width: 721px) {
+  .catalog-shell--clean .cat-banner--clean .cat-banner-main { align-items: flex-start; }
+}
+@media (max-width: 720px) {
+  .catalog-shell--clean .cat-banner--clean .cat-banner-content { padding: 0 0 var(--space-4); }
+  .catalog-shell--clean .cat-banner--clean .cat-banner-main { gap: var(--space-3); }
+  .catalog-shell--clean .cat-banner--clean .lhead h1 { font-size: 30px; }
+  .catalog-shell--clean .cat-banner--clean .cat-banner-side { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+  .catalog-shell--clean .cat-banner--clean .cat-banner-metric { order: 1; width: auto; flex: 0 0 auto; }
+  .catalog-shell--clean .cat-banner--clean .cat-context-link { order: 2; width: auto; flex: 1 1 200px; }
+  .catalog-shell--clean .cat-filter-card { padding: var(--space-3); border-radius: var(--radius-lg); }
+}

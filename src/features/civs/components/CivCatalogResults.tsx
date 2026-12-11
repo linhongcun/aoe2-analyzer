@@ -83,7 +83,7 @@ export default function CivCatalogResults({
         const supplementalTypes = view === 'grid' ? supplementalCivTypes(civ) : [];
 
         return (
-          <article key={civ.en} className={cardClass} data-civ={civ.en}>
+          <article key={civ.en} className={cardClass} data-civ={civ.en} data-ty={civ.ty[0]}>
             {view === 'grid' ? (
               <>
                 <div className="civ-card-identity">
