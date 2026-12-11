@@ -132,9 +132,9 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 #list #grid > .card:hover {
-  border-color: var(--color-accent-border);
+  border-color: var(--color-border);
   background: var(--color-surface);
-  box-shadow: var(--shadow-1);
+  box-shadow: none;
   transform: none;
 }
 #list #grid .card .ico {
@@ -215,10 +215,43 @@
   border: 0;
   border-radius: 0;
 }
+#list #grid[data-view='compact'] > .card .civ-card-link::after { border-radius: 0; }
 #list #grid[data-view='compact'] > .card:not(.is-previewing):not(.is-return-target):hover {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  box-shadow: none;
+  transform: none;
+}
+/* issue 2052：紧凑视图仅响应主链接悬停与内收整卡聚焦环，隔离速览按钮并防容器裁切 */
+#list #grid[data-view='compact'] > .card:not(.is-previewing):not(.is-return-target):has(.civ-card-link:hover) {
   border-color: var(--color-line);
   background: var(--color-surface-2);
   box-shadow: none;
+  transform: none;
+}
+#list #grid[data-view='compact'] > .card:not(.is-previewing):has(.civ-card-link:hover) .civ-preview-btn {
+  background: var(--color-surface);
+}
+#list #grid[data-view='compact'] > .card.is-return-target:has(.civ-card-link:hover) {
+  box-shadow: inset 0 0 0 1px var(--color-link);
+}
+#list #grid[data-view='compact'] > .card.is-previewing:has(.civ-card-link:hover) {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+#list #grid[data-view='compact'] > .card:has(.civ-card-link:focus-visible) {
+  z-index: 2;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 4px var(--color-accent-ring);
+}
+#list #grid[data-view='compact'] > .card.is-return-target:has(.civ-card-link:focus-visible) {
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px var(--color-link), inset 0 0 0 5px var(--color-accent-ring);
+}
+#list #grid[data-view='compact'] > .card.is-previewing:has(.civ-card-link:focus-visible) {
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px var(--color-accent), inset 0 0 0 5px var(--color-accent-ring);
 }
 #list #grid[data-view='compact'] > .card:not(:last-child) { border-bottom: 1px solid var(--color-line); }
 #list #grid[data-view='compact'] .card .ico { width: 40px; height: 44px; }
@@ -412,7 +445,8 @@
   #list #grid .card .ico { width: 44px; height: 44px; }
   #list #grid .civ-zh { font-size: 18px; }
   #list #grid .civ-en { font-size: 13px; }
-  #list #grid[data-view='compact'] > .card { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+  #list #grid[data-view='compact'] > .card { gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+  #list #grid[data-view='compact'] > .card .civ-preview-btn::before { inset: -9px -13px -9px -7px; }
 }
 #list .civ-empty-reset {
   min-width: 44px;

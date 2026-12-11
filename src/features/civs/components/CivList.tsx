@@ -318,7 +318,7 @@ export default function CivList() {
               onReset={reset}
             />
           )}
-          <p className="civ-hint">点击文明名称直达完整资料，点击「速览」在当前页查看定位、独特单位与加成。</p>
+          <p className="civ-hint">点击文明卡片直达完整资料，点击「速览」在当前页查看定位、独特单位与加成。</p>
         </section>
         <aside id="filter-panel" className="civ-panel ds-panel" hidden={panel !== 'filter'} aria-label="筛选文明">
           <div className="civ-panel-head ds-row-between">
