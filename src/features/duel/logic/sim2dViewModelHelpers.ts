@@ -338,7 +338,7 @@ export function buildReplayMarkersAndBanners(params: {
   };
 
   for (const ev of events) pushEvent(ev);
-  for (const m of buildBuildingCollapseMarkers(events, times, summary, alignEventFrame, fmtMarkerSec)) {
+  for (const m of buildBuildingCollapseMarkers(replay, summary, alignEventFrame, fmtMarkerSec)) {
     markers.push(m);
   }
 

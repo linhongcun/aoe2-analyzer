@@ -94,9 +94,11 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                 )}
                 {(data.garrisonInitial ?? 0) > 0 && (
                   <dd className="br-live-sub num nw" data-t={`replay-live-gar-${key}`}>
-                    {(data.garrisonEjected ?? 0) > 0
-                      ? `弹出 ${data.garrisonEjectedAlive ?? 0}/${data.garrisonEjected}`
-                      : `塔内 ${data.garrisonSheltered ?? 0}/${data.garrisonInitial}`}
+                    {(data.garrisonSheltered ?? 0) > 0 && (data.garrisonEjected ?? 0) > 0
+                      ? `塔内 ${data.garrisonSheltered} · 弹出 ${data.garrisonEjectedAlive ?? 0}/${data.garrisonEjected}`
+                      : (data.garrisonEjected ?? 0) > 0
+                        ? `弹出 ${data.garrisonEjectedAlive ?? 0}/${data.garrisonEjected}`
+                        : `塔内 ${data.garrisonSheltered ?? 0}/${data.garrisonInitial}`}
                   </dd>
                 )}
                 {hasDis && (

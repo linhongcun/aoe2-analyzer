@@ -5,7 +5,15 @@ import { describe, expect, it } from 'vitest';
 import { parseImports, ROOT, sourceFiles } from '../../scripts/check-layers.mjs';
 import { CORE } from '../../src/data/core';
 import { RETREAT_CAP } from '../../src/domain/contactKite';
-import { runSim2d, SIM2D_DEFAULT_SEED, SIM2D_MAX_PER_SIDE } from '../../src/domain/sim2d/index';
+import {
+  runSim2d,
+  SIM2D_DEFAULT_SEED,
+  SIM2D_MAX_PER_SIDE,
+  SIM2D_UNIT_FRAME_STRIDE,
+  SIM2D_UNIT_STATE,
+  type Sim2dReplay,
+  type Sim2dSummary,
+} from '../../src/domain/sim2d/index';
 import { tradeLosses } from '../../src/domain/trade';
 import { unitTrainCount } from '../../src/domain/trainBatch';
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
@@ -372,10 +380,13 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     // No false first-kill at frame 1 (0.1s)
     const firstKill = vm.markers.find((m) => m.kind === 'first-kill');
     if (firstKill) expect(firstKill.frameIndex).toBeGreaterThan(1);
-    // Collapsed building + ejected garrison merged into single building-collapsed marker
+    // Collapsed building + ejected garrison merged into single building-collapsed marker & aligned to Dead frame
     const collapseMarkers = vm.markers.filter((m) => m.kind === 'building-collapsed');
     expect(collapseMarkers).toHaveLength(1);
     expect(collapseMarkers[0]!.label).toContain('爆塔弹兵（5人）');
+    const mCollapse = getSim2dFrameMetrics(vm, collapseMarkers[0]!.frameIndex);
+    expect(mCollapse.b.buildingsAlive).toBe(0);
+    expect(mCollapse.b.garrisonEjected).toBe(5);
 
     // Frame 0 & last frame parity + zero Side A pollution from Side B rowIndex === -1 entities
     const m0 = getSim2dFrameMetrics(vm, 0);
@@ -397,5 +408,84 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     const hookSrc = readFileSync(resolvePath(ROOT, 'src/features/duel/hooks/useSim2dEngine.ts'), 'utf8');
     expect(hookSrc).toContain('...(simInput.buildings ? { buildings: simInput.buildings } : {})');
     void trees;
+  });
+
+  it('issue 2075 R1 P1-1: advances building_destroyed marker and first-kill to first Dead frame (t+0.05s) when event aligns on alive snapshot', () => {
+    const pal = getRes(569, 'Franks', 'c');
+    const aRows = [buildSim2dRowInput(pal, 1)];
+    const zeroCost = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
+    const bldCost = { Food: 0, Wood: 50, Gold: 0, Stone: 125, total: 175 };
+    const unitCount = 4; // 0: A Paladin, 1: B Watch Tower, 2..3: B ejected garrison
+    const frameCount = 3;
+    const times = new Float64Array([10.0, 10.05, 12.0]);
+    const unitFrames = new Float32Array(frameCount * unitCount * SIM2D_UNIT_FRAME_STRIDE);
+    const setU = (f: number, u: number, hpRatio: number, state: number) => {
+      const off = (f * unitCount + u) * SIM2D_UNIT_FRAME_STRIDE;
+      unitFrames[off + 3] = hpRatio;
+      unitFrames[off + 4] = state;
+    };
+    // Frame 0 (t=10.0): Tower still alive, garrison Unborn; Frame 1 (t=10.05): Tower Dead, garrison ejected alive; Frame 2 (t=12.0): end
+    setU(0, 0, 1, SIM2D_UNIT_STATE.Attacking); setU(0, 1, 0.05, SIM2D_UNIT_STATE.Idle); setU(0, 2, 1, SIM2D_UNIT_STATE.Unborn); setU(0, 3, 1, SIM2D_UNIT_STATE.Unborn);
+    setU(1, 0, 1, SIM2D_UNIT_STATE.Idle); setU(1, 1, 0, SIM2D_UNIT_STATE.Dead); setU(1, 2, 1, SIM2D_UNIT_STATE.Idle); setU(1, 3, 1, SIM2D_UNIT_STATE.Idle);
+    setU(2, 0, 1, SIM2D_UNIT_STATE.Idle); setU(2, 1, 0, SIM2D_UNIT_STATE.Dead); setU(2, 2, 0, SIM2D_UNIT_STATE.Dead); setU(2, 3, 0, SIM2D_UNIT_STATE.Dead);
+
+    const replay: Sim2dReplay = {
+      bounds: { minX: -10, maxX: 10, minY: -5, maxY: 5 },
+      frameCount,
+      unitCount,
+      aRowCount: 1,
+      bRowCount: 0,
+      units: [
+        { id: 0, side: 'a', rowIndex: 0, uid: 569, name: '游侠', maxHp: 192, collisionRadius: 0.4, outlineRadius: 0.4, ranged: false, rng: 0, cost: { Food: 60, Gold: 75 }, costTotal: 135 },
+        { id: 1, side: 'b', rowIndex: -1, uid: 79, bid: 79, name: '瞭望箭塔', maxHp: 700, collisionRadius: 0.5, outlineRadius: 0.5, ranged: true, rng: 8, minRange: 1, cost: { Wood: 50, Stone: 125 }, costTotal: 175, entityKind: 'building', placement: 'front', initialGarrisonCount: 2, sourceBuildingIndex: 0 },
+        { id: 2, side: 'b', rowIndex: -1, uid: 24, name: '弩手', maxHp: 35, collisionRadius: 0.25, outlineRadius: 0.25, ranged: true, rng: 5, cost: { Wood: 25, Gold: 45 }, costTotal: 70, isDynamicSpawn: true, spawnKind: 'garrison', entityKind: 'garrison', sourceBuildingIndex: 0 },
+        { id: 3, side: 'b', rowIndex: -1, uid: 24, name: '弩手', maxHp: 35, collisionRadius: 0.25, outlineRadius: 0.25, ranged: true, rng: 5, cost: { Wood: 25, Gold: 45 }, costTotal: 70, isDynamicSpawn: true, spawnKind: 'garrison', entityKind: 'garrison', sourceBuildingIndex: 0 },
+      ],
+      times,
+      unitFrames,
+      rowAlive: new Uint16Array([1, 1, 1]),
+      rowHp: new Float64Array([192, 192, 192]),
+      projFrameOffsets: new Uint32Array(frameCount + 1),
+      projectiles: new Float32Array(0),
+      effectFrameOffsets: new Uint32Array(frameCount + 1),
+      effects: new Float32Array(0),
+      events: [
+        { kind: 'building_destroyed', t: 10.0, side: 'b', buildingIndex: 0, bid: 79 },
+        { kind: 'garrison_ejected', t: 10.0, side: 'b', buildingIndex: 0, bid: 79, ejectedCount: 2 },
+      ],
+    };
+    const summary: Sim2dSummary = {
+      engine: 'sim2d-v1',
+      seed: SIM2D_DEFAULT_SEED,
+      dt: 0.05,
+      ticks: 240,
+      status: 'win',
+      winner: 'a',
+      duration: 12.0,
+      keyTimes: { firstFireAt: 0, firstFireSide: 'b', meleeContactAt: 1, disengagedAt: null },
+      computeMs: 1,
+      a: {
+        rows: [{ uid: 569, name: '游侠', initial: 1, spawned: 0, lost: 0, alive: 1, hp: 192, maxHpTotal: 192, lostCost: zeroCost, damageDealt: 770, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 10, shotsHit: 10, strayHits: 0, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: zeroCost, aliveMaxHpTotal: 192 }],
+        total: { initial: 1, spawned: 0, lost: 0, alive: 1, hp: 192, maxHpTotal: 192, lostCost: zeroCost, damageDealt: 770, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: zeroCost, aliveMaxHpTotal: 192, friendlyFireDamage: 0, friendlyFireKills: 0 },
+        kite: { enabled: false, triggered: false, retreated: 0, capHit: false, capHitAt: null },
+      },
+      b: {
+        rows: [],
+        buildings: [{ buildingIndex: 0, bid: 79, name: '瞭望箭塔', placement: 'front', alive: false, hp: 0, maxHp: 700, cost: bldCost, lostCost: bldCost, damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 1, shotsHit: 0, strayHits: 0, garrisonInitial: 2, garrisonEjected: 2, relicCount: 0 }],
+        garrison: [{ buildingIndex: 0, bid: 79, uid: 24, name: '弩手', initial: 2, shelteredAlive: 0, ejected: 2, ejectedAlive: 0, lost: 2, alive: 0, hp: 0, maxHpTotal: 70, lostCost: { Food: 0, Wood: 50, Gold: 90, Stone: 0, total: 140 }, damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }],
+        total: { initial: 3, spawned: 0, lost: 3, alive: 0, hp: 0, maxHpTotal: 770, lostCost: { Food: 0, Wood: 100, Gold: 90, Stone: 125, total: 315 }, damageDealt: 0, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: { Food: 0, Wood: 100, Gold: 90, Stone: 125, total: 315 }, aliveMaxHpTotal: 0, friendlyFireDamage: 0, friendlyFireKills: 0 },
+        kite: { enabled: false, triggered: false, retreated: 0, capHit: false, capHitAt: null },
+      },
+    };
+
+    const vm = buildSim2dReplayViewModel({ kind: 'mixed', summary, replay, aRows, bRows: [], aCivZh: '法兰克', bCivZh: '不列颠' });
+    const collapse = vm.markers.find((m) => m.kind === 'building-collapsed');
+    const firstKill = vm.markers.find((m) => m.kind === 'first-kill');
+    expect(collapse).toMatchObject({ frameIndex: 1, t: 10.05, label: 'B 爆塔弹兵（2人） 10.05s' });
+    expect(firstKill).toMatchObject({ frameIndex: 1, t: 10.05 });
+    const m1 = getSim2dFrameMetrics(vm, 1);
+    expect(m1.b.buildingsAlive).toBe(0);
+    expect(m1.b.garrisonEjected).toBe(2);
+    expect(m1.b.garrisonEjectedAlive).toBe(2);
   });
 });

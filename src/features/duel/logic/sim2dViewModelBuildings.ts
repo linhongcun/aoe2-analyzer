@@ -191,19 +191,31 @@ export function extractBuildingFrameDeltas(
   return out;
 }
 
-/** 合并同刻同建筑的 building_destroyed + garrison_ejected 事件为单枚跳转节点，防止双按钮堆叠。 */
+function advanceToBuildingDeadFrame(replay: Sim2dReplay, ev: Sim2dEvent, startFrame: number): number {
+  const { units, unitCount, unitFrames, frameCount } = replay;
+  const bUnitIdx = units.findIndex(
+    (u) => u.entityKind === 'building' && u.side === ev.side && u.sourceBuildingIndex === ev.buildingIndex,
+  );
+  if (bUnitIdx < 0) return startFrame;
+  let f = startFrame;
+  while (f + 1 < frameCount && unitFrames[(f * unitCount + bUnitIdx) * SIM2D_UNIT_FRAME_STRIDE + 4] !== SIM2D_UNIT_STATE.Dead) {
+    f++;
+  }
+  return f;
+}
+
+/** 合并同刻同建筑的 building_destroyed + garrison_ejected 事件为单枚跳转节点，并推进至首个 Dead 帧。 */
 export function buildBuildingCollapseMarkers(
-  events: readonly Sim2dEvent[],
-  times: Float64Array,
+  replay: Sim2dReplay,
   summary: Sim2dSummary,
   alignFrame: (times: Float64Array, t: number) => number,
   fmtSec: (t: number) => string,
 ): Sim2dReplayMarker[] {
+  const { events, times } = replay;
   const ejectedByKey = new Map<string, number>();
   for (const ev of events) {
     if (ev.kind === 'garrison_ejected' && (ev.side === 'a' || ev.side === 'b') && ev.buildingIndex !== undefined) {
-      const f = alignFrame(times, ev.t);
-      const key = `${ev.side}:${ev.buildingIndex}:${f}`;
+      const key = `${ev.side}:${ev.buildingIndex}:${Math.round(ev.t * 1000)}`;
       ejectedByKey.set(key, (ejectedByKey.get(key) ?? 0) + (ev.ejectedCount ?? 0));
     }
   }
@@ -214,10 +226,10 @@ export function buildBuildingCollapseMarkers(
     const key = `${ev.side}:${ev.buildingIndex}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const f = alignFrame(times, ev.t);
+    const f = advanceToBuildingDeadFrame(replay, ev, alignFrame(times, ev.t));
     const t = times[f] ?? ev.t;
     const ts = fmtSec(t);
-    const ejected = ejectedByKey.get(`${key}:${f}`) ?? 0;
+    const ejected = ejectedByKey.get(`${key}:${Math.round(ev.t * 1000)}`) ?? 0;
     const bName = summary[ev.side].buildings?.[ev.buildingIndex]?.name ?? '防御建筑';
     const label = ejected > 0 ? `${ev.side.toUpperCase()} 爆塔弹兵（${ejected}人） ${ts}s` : `${ev.side.toUpperCase()} ${bName}倒塌 ${ts}s`;
     markers.push({
@@ -260,7 +272,7 @@ export function findFirstKillFrame(
 
   for (const ev of events) {
     if (ev.kind === 'building_destroyed') {
-      consider(alignFrame(times, ev.t));
+      consider(advanceToBuildingDeadFrame(replay, ev, alignFrame(times, ev.t)));
     }
   }
 

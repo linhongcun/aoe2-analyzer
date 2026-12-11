@@ -429,8 +429,8 @@ export function MixedBuildingSlotCard({
                       : rawGar.length >= MAX_GARRISON_ROWS_PER_BUILDING
                         ? '已达 4 组上限'
                         : isChurch
-                          ? '+ 添加驻军 / 圣物'
-                          : '+ 添加驻军单位'}
+                          ? '添加驻军 / 圣物'
+                          : '添加驻军单位'}
                   </span>
                 </button>
                 <p className="note mix-bldg-gar-note">
