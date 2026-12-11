@@ -12,6 +12,7 @@ import { resolveUnitOrFormFromMap } from '../../../domain/unitForm';
 import type { SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { CostView, TechLink } from '../../../shared/ui/art';
+import { Icon } from '../../../shared/ui/Icon';
 import { fmtSide, parseUpgradeSide } from '../../../domain/duelState';
 import './upgrade-comparison.css';
 
@@ -237,6 +238,7 @@ export function UpgradeComparison({
     <details className="upgrade-comparison posbox" data-t="upgrade-comparison" aria-label="升级前后对比" open={hasBase ? true : undefined}>
       <summary className="upgrade-summary">
         <h2 className="upgrade-title">升级前后对比</h2>
+        <Icon name="chevron-down" className="ic upgrade-chevron" />
       </summary>
       <p className="note">保存当前 A 为升级前，固定 B；在上方 A 的科技详情选择方案。同一单位形态、文明、时代、本方常驻团队加成与圣物数，仅比较 1v1。</p>
       <div className="upgrade-actions ds-wrap">

@@ -30,7 +30,7 @@
   margin: var(--space-2) 0;
 }
 #duel .duel-mech-notes > .note { margin: 0; }
-#duel .upgrade-title { margin: 1em 0; font-size: 1.17em; }
+#duel .upgrade-title { margin: 0; min-width: 0; font-size: 1.17em; }
 #duel .duel-timeline-title, #duel .duel-replay-title, #duel .pk-vg-title, #duel .upgrade-subtitle {
   margin: 0 0 var(--space-2);
   color: var(--color-text);
@@ -298,10 +298,26 @@
 #duel .duel-card-foot .duel-tech > summary {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   min-height: 44px;
   margin: 0;
+  border-radius: var(--radius-sm);
   font-size: var(--fs-sm);
+  list-style: none;
+  cursor: pointer;
 }
+#duel .duel-card-foot .duel-tech > summary::-webkit-details-marker { display: none; }
+#duel .duel-card-foot .duel-tech > summary::marker { content: ''; display: none; }
+#duel .duel-card-foot .duel-tech > summary:hover { color: var(--color-accent); }
+#duel .duel-card-foot .duel-tech .duel-tech-label { min-width: 0; }
+#duel .duel-card-foot .duel-tech .duel-tech-chevron {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--color-muted);
+}
+#duel .duel-card-foot .duel-tech > summary:hover .duel-tech-chevron { color: var(--color-accent); }
+#duel .duel-card-foot .duel-tech[open] > summary .duel-tech-chevron { transform: rotate(180deg); }
 #duel .duel-card-foot .duel-transfer-link {
   display: inline-flex;
   align-items: center;
@@ -425,10 +441,25 @@
 #duel .upgrade-summary {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   min-height: 44px;
+  border-radius: var(--radius-sm);
+  list-style: none;
   cursor: pointer;
 }
-#duel .upgrade-summary .upgrade-title { margin: 0; }
+#duel .upgrade-summary::-webkit-details-marker { display: none; }
+#duel .upgrade-summary::marker { content: ''; display: none; }
+#duel .upgrade-summary .upgrade-chevron {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--color-muted);
+}
+#duel .upgrade-comparison:not([open]):has(> .upgrade-summary:hover) { border-color: var(--color-accent-border); }
+#duel .upgrade-summary:hover .upgrade-title,
+#duel .upgrade-summary:hover .upgrade-chevron { color: var(--color-accent); }
+#duel .upgrade-comparison[open] > .upgrade-summary .upgrade-chevron { transform: rotate(180deg); }
 @media (min-width: 901px) {
   #duel .duel-pickers { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); align-items: start; }
   #duel #duel-b .cp-panel { left: auto; right: 0; }
@@ -736,4 +767,12 @@
 #duel .duel-autoswitch-close:hover {
   background: var(--color-surface);
   color: var(--color-text);
+}
+
+/* issue 2056：科技详情与升级前后对比展开箭头动效偏好 */
+@media (prefers-reduced-motion: no-preference) {
+  #duel .duel-card-foot .duel-tech .duel-tech-chevron,
+  #duel .upgrade-summary .upgrade-chevron {
+    transition: transform 150ms ease, color 150ms ease;
+  }
 }

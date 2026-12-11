@@ -306,7 +306,12 @@ export function Side({
       )}
       <div className="duel-card-foot">
         <details className="duel-tech">
-          <summary>科技详情（已选 <span className="num nw">{side.sel.size} 项</span>）</summary>
+          <summary>
+            <span className="duel-tech-label">
+              科技详情（已选 <span className="num nw">{side.sel.size} 项</span>）
+            </span>
+            <Icon name="chevron-down" className="ic duel-tech-chevron" />
+          </summary>
           {!side.training.costs.length && <p className="note">{EMPTY_TRAINING_TECH}</p>}
           <SimPanel
             hideAge
