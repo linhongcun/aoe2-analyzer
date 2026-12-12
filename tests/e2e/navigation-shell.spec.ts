@@ -297,8 +297,8 @@ test('详情氛围头图：三类页高度、移动左对齐、上下文与形�
       expect(crumbHit.hit, route).toBe(true);
     }
     const [unitCopyX, buildingCopyX, techCopyX] = copyXs;
-    expect(Math.abs(buildingCopyX! - techCopyX!)).toBeLessThanOrEqual(1);
-    expect(Math.abs(unitCopyX! - (buildingCopyX! + 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(unitCopyX! - buildingCopyX!)).toBeLessThanOrEqual(1);
+    expect(Math.abs(techCopyX! - (buildingCopyX! - 16))).toBeLessThanOrEqual(1);
   }
 
   await openHash('/tech/15?civ=Britons', { ready: '#tech h1', viewport: { width: 1280, height: 900 } });

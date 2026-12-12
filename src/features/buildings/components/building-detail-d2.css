@@ -1,0 +1,480 @@
+/* issue 2159：建筑详情 Direction 2。全部规则限定在 #building.bd；深色只落在身份卡，共享 Detail 组件与其他详情页零波及。 */
+
+/* —— 身份区：面包屑留在画布，氛围图与内容同收进深色圆角卡 —— */
+#building.bd .dh-hero-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 320px;
+  padding-bottom: var(--space-5);
+  border-bottom: 0;
+  background: var(--color-bg);
+}
+#building.bd .dh-hero-stage > .dh-hero-top {
+  grid-row: 1;
+  z-index: 2;
+  margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  padding: var(--space-3) 0 var(--space-2);
+}
+#building.bd .dh-hero-stage > .dh-hero-top .crumbs-row {
+  padding-bottom: 0;
+}
+#building.bd .dh-hero-stage > .dh-hero-top > .ctx-bar {
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-1) 0 0;
+}
+#building.bd .dh-hero-stage > .dh-hero-bg {
+  position: absolute;
+  grid-column: 1;
+  grid-row: 2 / 3;
+  top: 0;
+  right: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  bottom: 0;
+  left: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  z-index: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--color-bento-dark);
+  box-shadow: var(--shadow-2);
+}
+#building.bd .dh-hero-stage > .dh-hero-body {
+  grid-row: 2;
+  z-index: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  align-items: center;
+  min-height: 260px;
+  margin: 0 max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  padding: var(--space-8) var(--space-10);
+  color: var(--color-bento-dark-text);
+}
+#building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-pattern {
+  background:
+    radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--color-bento-dark-accent) 15%, transparent) 0%, transparent 42%),
+    linear-gradient(135deg, var(--color-bento-dark-surface) 0%, var(--color-bento-dark) 58%);
+}
+#building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+  width: min(60%, 720px);
+  height: 100%;
+  object-position: var(--dh-art-pos, 64% 24%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-bento-dark) 55%, transparent) 18%, var(--color-bento-dark) 36%);
+  mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-bento-dark) 55%, transparent) 18%, var(--color-bento-dark) 36%);
+}
+#building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    var(--color-bento-dark) 0%,
+    color-mix(in srgb, var(--color-bento-dark) 97%, transparent) 34%,
+    color-mix(in srgb, var(--color-bento-dark) 88%, transparent) 46%,
+    color-mix(in srgb, var(--color-bento-dark) 46%, transparent) 60%,
+    color-mix(in srgb, var(--color-bento-dark) 10%, transparent) 74%,
+    transparent 88%
+  );
+}
+
+/* —— 身份卡文字、标签、造价工期数据块与操作 —— */
+#building.bd .dh-hero .bd-icon {
+  width: 104px;
+  height: 104px;
+  border-color: color-mix(in srgb, var(--color-home-hero-btn-border) 58%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-bento-dark-surface);
+  box-shadow: none;
+}
+#building.bd .dh-hero h1 {
+  color: var(--color-bento-dark-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-display);
+  font-weight: 750;
+  letter-spacing: 0;
+  line-height: 1.12;
+}
+#building.bd .dh-hero .bd-en {
+  margin: 4px 0 0;
+  color: var(--color-bento-dark-sub);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+#building.bd .dh-hero .dh-main {
+  min-width: 0;
+}
+#building.bd .dh-hero .bd-tags {
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+#building.bd .dh-hero .bd-tags .bd-tag,
+#building.bd .dh-hero .bd-tags .dlcb.big {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-home-hero-btn-border) 54%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-bento-dark-surface) 84%, transparent);
+  color: var(--color-bento-dark-sub);
+  font-size: var(--fs-sm);
+  line-height: 1.25;
+}
+#building.bd .dh-hero .bd-tags .dlcb.big {
+  padding-left: 5px;
+}
+#building.bd .dh-hero .bd-hero-pills {
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin-top: var(--space-4);
+}
+#building.bd .dh-hero .bd-hero-pills .dh-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-home-hero-btn-border);
+  border-radius: var(--radius-md);
+  background: var(--color-home-hero-btn-bg);
+  color: var(--color-home-hero-text);
+  font-size: 15px;
+  line-height: 1.35;
+}
+#building.bd .dh-hero .bd-hero-pills .dh-pill-label {
+  color: var(--color-bento-dark-sub);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+#building.bd .dh-hero .bd-hero-pills .dh-pill-item {
+  gap: 2px;
+  color: var(--color-home-hero-text);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#building.bd .dh-hero .bd-hero-pills .dh-pill-item .si {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin-right: 2px;
+  vertical-align: middle;
+}
+#building.bd .dh-hero .bd-hero-pills .dh-pill-sep {
+  display: none;
+}
+#building.bd .dh-hero .dh-actions {
+  align-self: start;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+#building.bd .dh-hero .detail-copy-button,
+#building.bd .dh-hero .detail-copy-button:hover {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-home-hero-btn-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-home-hero-btn-bg);
+  color: var(--color-home-hero-text);
+  font-weight: 650;
+}
+#building.bd .dh-hero .detail-copy-button:hover {
+  background: var(--color-home-hero-btn-bg-hover);
+}
+#building.bd .dh-hero .detail-copy-button .ic {
+  color: var(--color-bento-dark-accent);
+}
+#building.bd .dh-hero :is(a, button, input):focus-visible {
+  outline: 2px solid var(--color-home-hero-focus);
+  outline-offset: 2px;
+}
+#building.bd .dh-hero .detail-copy-fallback {
+  border-color: var(--color-home-hero-btn-border);
+  box-shadow: var(--shadow-2);
+}
+
+/* —— 胶囊章节条 —— */
+#building.bd nav.bd-jump {
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding-block: 6px;
+  border-bottom-color: var(--color-line);
+  background: var(--color-bg);
+}
+#building.bd nav.bd-jump :is(a, button) {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+#building.bd nav.bd-jump :is(a, button):hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+#building.bd nav.bd-jump :is(a, button)[aria-current='location'],
+#building.bd nav.bd-jump :is(a, button)[aria-current='location']:hover {
+  border: 0;
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  font-weight: 750;
+}
+#building.bd nav.bd-jump :is(a, button):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-pill);
+}
+
+/* —— 选择文明白卡 —— */
+#building.bd .ds-shell > nav.detail-chapters + .ds-context-bar {
+  margin-block: var(--space-5);
+}
+#building.bd .ds-context-bar .bd-civ {
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 8px var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#building.bd .ds-context-bar .cp-trigger {
+  min-height: 44px;
+  padding: 3px 10px 3px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+#building.bd .ds-context-bar .bd-civ > .bd-kicker {
+  margin: 0;
+}
+
+/* —— 阅读区：正文、右栏与全宽区统一白卡节奏 —— */
+#building.bd .ds-main,
+#building.bd .ds-main-rest,
+#building.bd .ds-aside {
+  gap: var(--space-5);
+}
+#building.bd .ds-full {
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+#building.bd .ds-grid.has-aside {
+  row-gap: var(--space-5);
+}
+#building.bd #building-core,
+#building.bd .ds-main-rest > section,
+#building.bd .ds-full > section,
+#building.bd .ds-full > .bd-workspace,
+#building.bd .ds-aside .ds-card {
+  margin: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#building.bd .ds-main-rest > section > h2,
+#building.bd .ds-full > section > h2,
+#building.bd #building-core h2,
+#building.bd .ds-aside .ds-card-title,
+#building.bd .bd-history .et-title {
+  font-size: 20px;
+  line-height: 1.3;
+}
+#building.bd #building-workspace .bd-btn {
+  border-radius: var(--radius-pill);
+}
+
+/* —— 目录基础属性：分隔线表格改浅底 Bento 小格，顺序与副行不变 —— */
+#building.bd #building-core .bd-stat-grid {
+  gap: var(--space-3);
+  border-top: 0;
+  border-bottom: 0;
+}
+#building.bd #building-core .bd-stat-grid > .bd-stat {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+#building.bd #building-core .bd-stat-val {
+  font-family: var(--font-num), var(--font-sans);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+#building.bd #building-core .bd-stat-sub {
+  font-size: var(--fs-xs);
+}
+
+/* —— 平板横排卡：901–1100 保持右侧操作，721–900 操作移到第二行 —— */
+@media (max-width: 1100px) {
+  #building.bd .dh-hero-stage > .dh-hero-body {
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-8);
+  }
+  #building.bd .dh-hero .bd-icon {
+    width: 88px;
+    height: 88px;
+  }
+  #building.bd .dh-hero h1 {
+    font-size: 40px;
+  }
+  #building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    width: min(64%, 640px);
+  }
+}
+@media (max-width: 900px) {
+  #building.bd .dh-hero-stage {
+    min-height: 260px;
+    padding-bottom: var(--space-4);
+  }
+  #building.bd .dh-hero-stage > .dh-hero-bg {
+    border-radius: var(--radius-lg);
+  }
+  #building.bd .dh-hero-stage > .dh-hero-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-4) var(--space-5);
+    min-height: 0;
+    padding: var(--space-6);
+  }
+  #building.bd .dh-hero .bd-icon {
+    width: 80px;
+    height: 80px;
+  }
+  #building.bd .dh-hero h1 {
+    font-size: 36px;
+  }
+  #building.bd .dh-hero-stage > .dh-hero-body > .dh-actions {
+    grid-column: 1 / -1;
+    align-self: end;
+    justify-content: flex-start;
+  }
+  #building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    width: min(66%, 600px);
+  }
+  #building.bd .dh-hero-stage > .dh-hero-top > .crumbs-row > nav.crumbs {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #building.bd #building-core .bd-stat-grid {
+    gap: var(--space-2);
+  }
+  #building.bd #building-core .bd-stat-grid > .bd-stat {
+    padding: var(--space-3) var(--space-4);
+  }
+}
+
+/* —— 手机：氛围图变卡顶画窗，头像只占标题两行，标签、造价与操作整行排列 —— */
+@media (max-width: 720px) {
+  #building.bd .dh-hero-stage > .dh-hero-body {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    padding: clamp(100px, 30vw, 170px) var(--space-4) var(--space-4);
+  }
+  #building.bd .dh-hero .dh-main {
+    display: contents;
+  }
+  #building.bd .dh-hero .dh-media {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: start;
+  }
+  #building.bd .dh-hero .bd-icon {
+    width: 64px;
+    height: 64px;
+  }
+  #building.bd .dh-hero h1 {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 30px;
+    line-height: 1.15;
+  }
+  #building.bd .dh-hero .bd-en {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    font-size: 14px;
+  }
+  #building.bd .dh-hero .bd-tags {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    gap: 6px;
+    margin-top: var(--space-3);
+  }
+  #building.bd .dh-hero .bd-tags :is(.bd-tag, .dlcb.big) {
+    min-height: 30px;
+    padding-block: 3px;
+  }
+  #building.bd .dh-hero .bd-hero-pills {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin-top: var(--space-3);
+  }
+  #building.bd .dh-hero .bd-hero-pills .dh-pill-group {
+    padding: 4px 12px;
+  }
+  #building.bd .dh-hero .dh-actions {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    width: 100%;
+    margin-top: var(--space-3);
+    justify-content: flex-start;
+  }
+  #building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: clamp(150px, 44vw, 240px);
+    object-position: var(--dh-art-pos-mobile, var(--dh-art-pos, 64% 24%));
+    -webkit-mask-image: linear-gradient(180deg, var(--color-bento-dark) 0%, var(--color-bento-dark) 58%, transparent 100%);
+    mask-image: linear-gradient(180deg, var(--color-bento-dark) 0%, var(--color-bento-dark) 58%, transparent 100%);
+  }
+  #building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--color-bento-dark) 8%, transparent) 24%,
+      color-mix(in srgb, var(--color-bento-dark) 66%, transparent) 52%,
+      var(--color-bento-dark) 76%,
+      var(--color-bento-dark) 100%
+    );
+  }
+  #building.bd nav.bd-jump :is(a, button) {
+    padding: 0 14px;
+  }
+  #building.bd .ds-main,
+  #building.bd .ds-main-rest,
+  #building.bd .ds-aside,
+  #building.bd .ds-full {
+    gap: var(--space-4);
+  }
+  #building.bd .ds-full {
+    margin-top: var(--space-4);
+  }
+  #building.bd #building-core,
+  #building.bd .ds-main-rest > section,
+  #building.bd .ds-full > section,
+  #building.bd .ds-full > .bd-workspace,
+  #building.bd .ds-aside .ds-card {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  #building.bd .ds-main-rest > section > h2,
+  #building.bd .ds-full > section > h2,
+  #building.bd #building-core h2,
+  #building.bd .ds-aside .ds-card-title,
+  #building.bd .bd-history .et-title {
+    font-size: 18px;
+  }
+  #building.bd #building-core .bd-stat-grid > .bd-stat {
+    padding: var(--space-3);
+  }
+  #building.bd #building-core .bd-stat-val {
+    font-size: 24px;
+  }
+}
