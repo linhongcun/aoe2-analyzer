@@ -7,7 +7,7 @@ import { payoffEntryHref } from '../../../domain/ecoPayoff';
 import { buildTechCostChangeView, buildTechPopulationChangeView, classifyTechDataConsumption } from '../../../domain/techDetailCost';
 import { techEffectEntries, techTypeMark } from '../../../domain/techDetailView';
 import { TECH_AKA } from '../../../data/aliases';
-import { AgeImg, BuildingIcon, CivIcon, img, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
+import { AgeImg, BuildingIcon, CivIcon, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
 import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
@@ -15,7 +15,6 @@ import { DetailHero } from '../../../shared/ui/DetailHero';
 import { DetailShell } from '../../../shared/ui/DetailShell';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { Breadcrumbs } from '../../../shared/ui/layout';
-import { techAtmosphereArt } from '../../../shared/utils/atmosphereArt';
 import NotFound from '../../../shared/ui/NotFound';
 import { Join, Linked, Loading } from '../../../shared/ui/widgets';
 import { AgeBuildingRequirements } from './AgeBuildingRequirements';
@@ -85,22 +84,12 @@ export default function TechDetail() {
     ...(previous || next.length > 0 ? [{ kind: 'button' as const, id: 'tech-links', label: '目录关联', onClick: () => jump('tech-links') }] : []),
   ];
 
-  const atmosphere = techAtmosphereArt();
-
   return (
     <section id="tech" className="pane td">
       <DetailShell
         hero={
           <DetailHero
-            artMode="atmosphere"
-            atmosphereStage
-            atmosphereArt={{
-              src: img(`atmosphere/${atmosphere.file}`),
-              width: atmosphere.width,
-              height: atmosphere.height,
-              objectPosition: atmosphere.objectPosition,
-              mobileObjectPosition: atmosphere.mobileObjectPosition,
-            }}
+            artMode="content"
             topRow={
               <>
                 <Breadcrumbs current={tech.zh} />
@@ -121,6 +110,7 @@ export default function TechDetail() {
                 <TechIcon t={tech} big />
               </div>
             }
+            mediaKey={tech.id}
             eyebrow={<p className="dh-kicker">TECHNOLOGY PROFILE</p>}
             title={<h1>{tech.zh}</h1>}
             subtitle={<p className="td-en">{tech.en}</p>}

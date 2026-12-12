@@ -17,7 +17,7 @@ import { resolveUnitPeers } from '../../../domain/unitPeers';
 import { upgradeLine } from '../../../domain/units';
 import { trainingSites } from '../../../domain/unitTrainingSites';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
-import { AgeImg, DlcBadgeL, img, UnitIcon } from '../../../shared/ui/art';
+import { AgeImg, DlcBadgeL, UnitIcon } from '../../../shared/ui/art';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav } from '../../../shared/ui/DetailChapterNav';
@@ -29,7 +29,6 @@ import { Breadcrumbs } from '../../../shared/ui/layout';
 import NotFound from '../../../shared/ui/NotFound';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
-import { unitAtmosphereArt } from '../../../shared/utils/atmosphereArt';
 import { unitDisplayAge } from '../displayAge';
 import { readReverseCounterSession, reverseCounterSessionKey, sessionWarrantsDetailsOpen } from '../reverseCounterSession';
 import { unitSiegeHref } from '../siegeEntry';
@@ -179,24 +178,15 @@ export default function UnitDetail() {
     ? buildOpenSimPresetTarget(loc, u.id, coreState.preview.civ, coreState.preview.activeAge, coreState.preview.simTechIds) : null;
   const asideSimTabHref = unencodedPreset ? unencodedPreset.pathname + unencodedPreset.search + (loc.hash || '') : loc.pathname + withUnitTab(loc.search, 'sim') + (loc.hash || '');
   const openAsideSim = unencodedPreset && coreState.preview ? () => openSimWithPreset(coreState.preview!.civ, coreState.preview!.activeAge, coreState.preview!.simTechIds) : openSim;
-  const atmosphere = unitAtmosphereArt(u);
-
   return (
     <section id="unit" className="pane ud" data-view={workspace ? 'simulator' : 'overview'}>
       <DetailShell
         hero={
           <DetailHero
-            artMode="atmosphere"
-            atmosphereStage
-            atmosphereArt={{
-              src: img(`atmosphere/${atmosphere.file}`),
-              width: atmosphere.width,
-              height: atmosphere.height,
-              objectPosition: atmosphere.objectPosition,
-              mobileObjectPosition: atmosphere.mobileObjectPosition,
-            }}
+            artMode="content"
             topRow={<><Breadcrumbs current={u.zh} /><TreeSummaryReturn civ={context} kind="u" id={u.id} /></>}
             className="ud-id" dataT="unit-identity" media={<div className="ud-icon"><UnitIcon u={u} big /></div>}
+            mediaKey={u.id}
             title={<h1>{u.zh}{(relation || peers.length > 0 || Boolean(peerComparison?.confusableNotice)) && <span className="civnote">{civNote(u, cz)}</span>}</h1>}
             subtitle={<p className="ud-en">{u.en}</p>}
             tags={

@@ -2,7 +2,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import './detail-shell.css';
 
-export type DetailHeroArtMode = 'civ' | 'atmosphere' | 'token';
+export type DetailHeroArtMode = 'civ' | 'atmosphere' | 'token' | 'content';
 
 export interface DetailHeroAtmosphereArt {
   readonly src: string;
@@ -21,11 +21,12 @@ export interface DetailHeroProps {
   readonly testId?: string;
   readonly dataT?: string;
   readonly artMode: DetailHeroArtMode;
-  readonly atmosphereStage?: boolean;
   readonly atmosphereArt?: DetailHeroAtmosphereArt;
   readonly civArtLayer?: ReactNode;
   readonly topRow?: ReactNode;
   readonly media?: ReactNode;
+  /** 主头像等 media 失败时按稳定实体键回收整列；实体切换后自动恢复。 */
+  readonly mediaKey?: string | number;
   readonly eyebrow?: ReactNode;
   readonly title: ReactNode;
   readonly subtitle?: ReactNode;
@@ -43,11 +44,11 @@ export function DetailHero({
   testId,
   dataT,
   artMode,
-  atmosphereStage = false,
   atmosphereArt,
   civArtLayer,
   topRow,
   media,
+  mediaKey,
   eyebrow,
   title,
   subtitle,
@@ -59,9 +60,11 @@ export function DetailHero({
 }: DetailHeroProps) {
   const Tag = as;
   const [failedArt, setFailedArt] = useState<string | null>(null);
-  const modeClass = artMode === 'civ' ? 'dh-hero-civ' : artMode === 'atmosphere' ? 'dh-hero-atmosphere' : 'dh-hero-token';
-  const stageClass = artMode === 'atmosphere' && atmosphereStage ? 'dh-hero-stage' : '';
-  const heroClasses = ['dh-hero', modeClass, stageClass, media ? '' : 'no-media', actions ? '' : 'no-actions', className ?? ''].filter(Boolean).join(' ');
+  const [failedMediaKey, setFailedMediaKey] = useState<string | null>(null);
+  const mediaFailed = failedMediaKey !== null && failedMediaKey === String(mediaKey ?? 'default');
+  const showMedia = Boolean(media) && !mediaFailed;
+  const modeClass = artMode === 'civ' ? 'dh-hero-civ' : artMode === 'atmosphere' ? 'dh-hero-atmosphere' : artMode === 'content' ? 'dh-hero-content' : 'dh-hero-token';
+  const heroClasses = ['dh-hero', modeClass, showMedia ? '' : 'no-media', actions ? '' : 'no-actions', className ?? ''].filter(Boolean).join(' ');
   const actionsClasses = ['dh-actions', actionsClassName ?? ''].filter(Boolean).join(' ');
   const artStyle: DetailHeroArtStyle = {};
   if (atmosphereArt?.objectPosition) artStyle['--dh-art-pos'] = atmosphereArt.objectPosition;
@@ -70,26 +73,32 @@ export function DetailHero({
 
   return (
     <Tag id={id} className={heroClasses} data-testid={testId} data-t={dataT}>
-      <div className="dh-hero-bg" aria-hidden="true">
-        {artMode === 'civ' ? civArtLayer : <div className="dh-hero-pattern" />}
-        {artMode === 'atmosphere' && atmosphereArt && failedArt !== atmosphereArt.src ? (
-          <img
-            className="dh-hero-art"
-            src={atmosphereArt.src}
-            alt=""
-            aria-hidden="true"
-            width={atmosphereArt.width}
-            height={atmosphereArt.height}
-            decoding="async"
-            style={hasArtStyle ? artStyle : undefined}
-            onError={() => setFailedArt(atmosphereArt.src)}
-          />
-        ) : null}
-        <div className="dh-hero-scrim" />
-      </div>
+      {artMode !== 'content' && (
+        <div className="dh-hero-bg" aria-hidden="true">
+          {artMode === 'civ' ? civArtLayer : <div className="dh-hero-pattern" />}
+          {artMode === 'atmosphere' && atmosphereArt && failedArt !== atmosphereArt.src ? (
+            <img
+              className="dh-hero-art"
+              src={atmosphereArt.src}
+              alt=""
+              aria-hidden="true"
+              width={atmosphereArt.width}
+              height={atmosphereArt.height}
+              decoding="async"
+              style={hasArtStyle ? artStyle : undefined}
+              onError={() => setFailedArt(atmosphereArt.src)}
+            />
+          ) : null}
+          <div className="dh-hero-scrim" />
+        </div>
+      )}
       {topRow && <div className="dh-hero-top">{topRow}</div>}
       <div className="dh-hero-body">
-        {media && <div className="dh-media">{media}</div>}
+        {showMedia && (
+          <div className="dh-media" onErrorCapture={() => setFailedMediaKey(String(mediaKey ?? 'default'))}>
+            {media}
+          </div>
+        )}
         <div className="dh-main">
           {eyebrow}
           {title}

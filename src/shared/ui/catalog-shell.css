@@ -1,36 +1,19 @@
-/* 百科目录共享页壳（issue 1778）：只使用双主题语义令牌与本地氛围图。 */
+/* 百科目录共享页壳：只使用双主题语义令牌；页头不使用装饰氛围图。 */
 .catalog-shell { min-width: 0; margin-bottom: var(--space-4); }
 .cat-banner {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-hero-surface);
-  box-shadow: var(--shadow-1);
-}
-.cat-banner-art {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.cat-banner-art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.cat-banner-art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient( 90deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-strong) 48%, var(--color-hero-scrim-mid) 74%, var(--color-hero-scrim-edge) 100% );
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .cat-banner-content {
   position: relative;
   z-index: 1;
   min-width: 0;
-  padding: var(--space-3) var(--space-5) var(--space-5);
+  padding: 0 0 var(--space-5);
 }
 .cat-banner-top { min-width: 0; }
 main .cat-banner .crumbs-row > a.fbbtn[href] {
@@ -40,7 +23,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   background: var(--color-surface);
   color: var(--color-text-2);
 }
-.cat-banner-main { gap: var(--space-4); min-width: 0; }
+.cat-banner-main { align-items: flex-start; gap: var(--space-6); min-width: 0; }
 .cat-icon {
   flex: 0 0 auto;
   width: 50px;
@@ -59,7 +42,6 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   min-width: 0;
   margin: 0;
 }
-.cat-kicker { margin: 0 0 3px; }
 .cat-title-line {
   align-items: baseline;
   gap: 2px var(--space-3);
@@ -68,53 +50,55 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
 .cat-banner .lhead h1 {
   margin: 0;
   color: var(--color-text);
-  font-family: var(--font-serif);
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-family: var(--font-sans);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 .cat-en {
-  color: var(--color-accent);
-  font-size: 16px;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   line-height: 1.25;
   text-transform: uppercase;
 }
 .cat-banner .lhead .note {
-  max-width: 62ch;
+  max-width: 64ch;
   display: block;
-  margin: 4px 0 0;
-  color: var(--color-text-2);
-  font-size: 14px;
-  line-height: 1.45;
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-body);
+  line-height: 1.6;
 }
 .cat-banner-metric {
   display: flex;
   flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  min-width: 132px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
   margin-left: auto;
-  padding: var(--space-3) var(--space-4);
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-  text-align: right;
+  box-shadow: none;
+  text-align: left;
 }
 .cat-banner-metric strong {
   color: var(--color-accent);
-  font-family: var(--font-serif);
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.1;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1;
 }
 .cat-banner-metric span {
-  margin-top: 2px;
+  margin: 0;
   color: var(--color-text);
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -122,7 +106,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   white-space: nowrap;
 }
 .cat-banner-metric small {
-  margin-top: 2px;
+  margin: 0 0 0 2px;
   color: var(--color-muted);
   font-size: var(--fs-xs);
   line-height: 1.3;
@@ -130,7 +114,9 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
 
 /* 横幅右区：承载可选上下文互链与模块规模指标卡（issue 1809） */
 .cat-banner-side {
-  gap: var(--space-3);
+  gap: var(--space-2);
+  align-items: center;
+  align-self: center;
   flex: 0 0 auto;
   margin-left: auto;
 }
@@ -142,7 +128,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   min-height: 44px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--fs-sm);
@@ -150,7 +136,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
-  box-shadow: var(--shadow-1);
+  box-shadow: none;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 .cat-context-link:hover {
@@ -203,7 +189,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
 @media (prefers-reduced-motion: reduce) {
   .cat-context-link, .cat-context-count { transition: none; }
 }
-.cat-toolbar-slot { min-width: 0; margin-top: var(--space-3); }
+.cat-toolbar-slot { min-width: 0; margin-top: 0; }
 
 /* 四目录共享工具栏（issue 2053）：筛选卡、卡外结果栏、生效筛选条与折叠目录说明。 */
 .cat-toolbar { min-width: 0; }
@@ -492,10 +478,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
-  .cat-banner-content { padding: var(--space-2) var(--space-3) var(--space-4); }
-  .cat-banner-art::after {
-    background: linear-gradient( 180deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-strong) 58%, var(--color-hero-scrim-mid) 82%, var(--color-hero-scrim-edge) 100% );
-  }
+  .cat-banner-content { padding: 0 0 var(--space-4); }
   .cat-banner-main {
     flex-wrap: wrap;
     align-items: flex-start;
@@ -508,7 +491,7 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   }
   .cat-icon .ic { width: 20px; height: 20px; }
   .cat-banner .lhead.cat-title-copy { flex: 1 1 0%; }
-  .cat-banner .lhead h1 { font-size: 24px; }
+  .cat-banner .lhead h1 { font-size: 30px; }
   .cat-en { font-size: 14px; }
   .cat-banner-side {
     flex-direction: column;
@@ -552,7 +535,6 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
     box-shadow: none;
   }
   .catalog-shell--mobile-detail .cat-banner-content { padding: 0; }
-  .catalog-shell--mobile-detail .cat-banner-art,
   .catalog-shell--mobile-detail .cat-banner-main,
   .catalog-shell--mobile-detail .cat-banner-side,
   .catalog-shell--mobile-detail .cat-banner-metric,

@@ -23,7 +23,7 @@ import { formatHp } from '../../../domain/hpFormat';
 import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
 import type { Tech, Unit } from '../../../domain/types';
-import { AgeImg, BuildingIcon, DlcBadgeL, img, RK, StatIcon } from '../../../shared/ui/art';
+import { AgeImg, BuildingIcon, DlcBadgeL, RK, StatIcon } from '../../../shared/ui/art';
 import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
@@ -37,7 +37,6 @@ import { Breadcrumbs } from '../../../shared/ui/layout';
 import NotFound from '../../../shared/ui/NotFound';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { Linked, Loading } from '../../../shared/ui/widgets';
-import { buildingAtmosphereArt } from '../../../shared/utils/atmosphereArt';
 import { clearBuildingCivGuide, focusBuildingElementAfterRender, openBuildingCivFrom, settleBuildingCivGuide } from '../buildingCivGuide';
 import { BuildingArmourDetails } from './BuildingArmourDetails';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
@@ -200,7 +199,6 @@ export default function BuildingDetail() {
       },
     },
   ];
-  const atmosphere = buildingAtmosphereArt(b);
   const heroCostEntries = (['Food', 'Wood', 'Gold', 'Stone'] as const)
     .map((key) => [key, b.cost[key]] as const)
     .filter((entry): entry is readonly [(typeof entry)[0], number] => typeof entry[1] === 'number' && entry[1] > 0);
@@ -224,19 +222,12 @@ export default function BuildingDetail() {
       <DetailShell
         hero={
           <DetailHero
-            artMode="atmosphere"
-            atmosphereStage
-            atmosphereArt={{
-              src: img(`atmosphere/${atmosphere.file}`),
-              width: atmosphere.width,
-              height: atmosphere.height,
-              objectPosition: atmosphere.objectPosition,
-              mobileObjectPosition: atmosphere.mobileObjectPosition,
-            }}
+            artMode="content"
             topRow={<Breadcrumbs current={b.zh} />}
             className="bd-id"
             dataT="building-identity"
             media={<div className="bd-icon"><BuildingIcon b={b} big /></div>}
+            mediaKey={b.id}
             title={<h1>{b.zh}</h1>}
             subtitle={<p className="bd-en">{b.en}</p>}
             tags={

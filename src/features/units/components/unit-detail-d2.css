@@ -1,75 +1,48 @@
 /* issue 2156：单位详情 Direction 2。全部规则限定在 #unit.ud；深色只落在身份卡，共享 Detail 组件与其他详情页零波及。 */
 
-/* —— 身份区：面包屑留在画布，氛围图与内容同收进深色圆角卡 —— */
-#unit.ud .dh-hero-stage {
+/* —— 身份区：面包屑留在画布，单位内容收进深色圆角卡 —— */
+#unit.ud .dh-hero-content {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  min-height: 320px;
   padding-bottom: var(--space-5);
   border-bottom: 0;
   background: var(--color-bg);
 }
-#unit.ud .dh-hero-stage > .dh-hero-top {
+#unit.ud .dh-hero-content > .dh-hero-top {
   grid-row: 1;
   z-index: 2;
   margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
   padding: var(--space-3) 0 var(--space-2);
 }
-#unit.ud .dh-hero-stage > .dh-hero-top .crumbs-row {
+#unit.ud .dh-hero-content > .dh-hero-top .crumbs-row {
   padding-bottom: 0;
 }
-#unit.ud .dh-hero-stage > .dh-hero-top > .ctx-bar {
+#unit.ud .dh-hero-content > .dh-hero-top > .ctx-bar {
   width: fit-content;
   max-width: 100%;
   margin: var(--space-1) 0 0;
 }
-#unit.ud .dh-hero-stage > .dh-hero-bg {
-  position: absolute;
-  grid-column: 1;
-  grid-row: 2 / 3;
-  top: 0;
-  right: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
-  bottom: 0;
-  left: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
-  z-index: 0;
-  overflow: hidden;
-  border-radius: var(--radius-xl);
-  background: var(--color-bento-dark);
-  box-shadow: var(--shadow-2);
-}
-#unit.ud .dh-hero-stage > .dh-hero-body {
+#unit.ud .dh-hero-content > .dh-hero-body {
   grid-row: 2;
   z-index: 1;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-8);
   align-items: center;
-  min-height: 260px;
   margin: 0 max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
   padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-xl);
+  background: var(--color-bento-dark);
+  box-shadow: var(--shadow-2);
   color: var(--color-bento-dark-text);
 }
-#unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-pattern {
-  background:
-    radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--color-bento-dark-accent) 15%, transparent) 0%, transparent 42%),
-    linear-gradient(135deg, var(--color-bento-dark-surface) 0%, var(--color-bento-dark) 58%);
+
+#unit.ud .dh-hero.no-media > .dh-hero-body {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
-#unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
-  width: min(60%, 720px);
-  height: 100%;
-  object-position: var(--dh-art-pos, 64% 24%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-bento-dark) 55%, transparent) 18%, var(--color-bento-dark) 36%);
-  mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-bento-dark) 55%, transparent) 18%, var(--color-bento-dark) 36%);
-}
-#unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
-  background: linear-gradient(
-    90deg,
-    var(--color-bento-dark) 0%,
-    color-mix(in srgb, var(--color-bento-dark) 97%, transparent) 34%,
-    color-mix(in srgb, var(--color-bento-dark) 88%, transparent) 46%,
-    color-mix(in srgb, var(--color-bento-dark) 46%, transparent) 60%,
-    color-mix(in srgb, var(--color-bento-dark) 10%, transparent) 74%,
-    transparent 88%
-  );
+@media (max-width: 900px) {
+  #unit.ud .dh-hero.no-media > .dh-hero-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* —— 身份卡文字、标签与操作 —— */
@@ -138,7 +111,7 @@
   color: var(--color-bento-dark-text);
 }
 #unit.ud .dh-hero .dh-actions {
-  align-self: start;
+  align-self: center;
   gap: var(--space-2);
   justify-content: flex-end;
 }
@@ -362,7 +335,7 @@
 
 /* —— 平板横排卡：901–1100 保持右侧操作，721–900 操作移到第二行 —— */
 @media (max-width: 1100px) {
-  #unit.ud .dh-hero-stage > .dh-hero-body {
+  #unit.ud .dh-hero-content > .dh-hero-body {
     gap: var(--space-6);
     padding: var(--space-6) var(--space-8);
   }
@@ -373,22 +346,14 @@
   #unit.ud .dh-hero h1 {
     font-size: 40px;
   }
-  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
-    width: min(64%, 640px);
-  }
 }
 @media (max-width: 900px) {
-  #unit.ud .dh-hero-stage {
-    min-height: 260px;
-    padding-bottom: var(--space-4);
+  #unit.ud .dh-hero-content {
+    padding-bottom: var(--space-5);
   }
-  #unit.ud .dh-hero-stage > .dh-hero-bg {
-    border-radius: var(--radius-lg);
-  }
-  #unit.ud .dh-hero-stage > .dh-hero-body {
+  #unit.ud .dh-hero-content > .dh-hero-body {
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-4) var(--space-5);
-    min-height: 0;
     padding: var(--space-6);
   }
   #unit.ud .dh-hero .ud-icon {
@@ -398,17 +363,12 @@
   #unit.ud .dh-hero h1 {
     font-size: 36px;
   }
-  #unit.ud .dh-hero-stage > .dh-hero-body > .dh-actions {
+  #unit.ud .dh-hero-content > .dh-hero-body > .dh-actions {
     grid-column: 1 / -1;
     align-self: end;
     justify-content: flex-start;
   }
-  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
-    right: 0;
-    left: auto;
-    width: min(66%, 600px);
-  }
-  #unit.ud .dh-hero-stage > .dh-hero-top > .crumbs-row > nav.crumbs {
+  #unit.ud .dh-hero-content > .dh-hero-top > .crumbs-row > nav.crumbs {
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -427,11 +387,11 @@
   }
 }
 
-/* —— 手机：氛围图变卡顶画窗，头像与标题压住画窗下沿，操作整行在卡底 —— */
+/* —— 手机：头像与标题同排，操作整行在卡底 —— */
 @media (max-width: 720px) {
-  #unit.ud .dh-hero-stage > .dh-hero-body {
+  #unit.ud .dh-hero-content > .dh-hero-body {
     gap: var(--space-3) var(--space-3);
-    padding: clamp(100px, 30vw, 170px) var(--space-4) var(--space-4);
+    padding: var(--space-4);
   }
   #unit.ud .dh-hero .dh-media {
     align-self: start;
@@ -463,25 +423,6 @@
   #unit.ud .dh-hero .dh-actions {
     width: 100%;
     margin-top: var(--space-2);
-  }
-  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
-    left: 0;
-    right: 0;
-    width: 100%;
-    height: clamp(150px, 44vw, 240px);
-    object-position: var(--dh-art-pos-mobile, var(--dh-art-pos, 64% 24%));
-    -webkit-mask-image: linear-gradient(180deg, var(--color-bento-dark) 0%, var(--color-bento-dark) 58%, transparent 100%);
-    mask-image: linear-gradient(180deg, var(--color-bento-dark) 0%, var(--color-bento-dark) 58%, transparent 100%);
-  }
-  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
-    background: linear-gradient(
-      180deg,
-      transparent 0%,
-      color-mix(in srgb, var(--color-bento-dark) 8%, transparent) 24%,
-      color-mix(in srgb, var(--color-bento-dark) 66%, transparent) 52%,
-      var(--color-bento-dark) 76%,
-      var(--color-bento-dark) 100%
-    );
   }
   #unit.ud nav.ud-jump :is(a, button) {
     padding: 0 14px;
