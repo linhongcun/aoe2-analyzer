@@ -1,1 +1,0 @@
-{ "issue": 2145, "summary": "单位 PK 改用 Direction 2 页头模式切换、对战设置条、A/B 卡与深色结果总览，混编页同步统一（#2145）", "bump": "minor" }
