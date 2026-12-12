@@ -33,11 +33,11 @@ import { resolveUnitOrForm, resolveUnitOrFormFromMap } from '../../../domain/uni
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { Icon } from '../../../shared/ui/Icon';
-import { ListHead } from '../../../shared/ui/layout';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import '../duel-headings.css';
+import '../duel-d2.css';
 import { buildEnterMixedParams, formatBreakEvenSide, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
 import { canonicalizeDuelSide, isUnavail, resolve, type DuelAutoSwitchInfo, type DuelNoticeAction, type SideState } from '../logic/duelSide';
@@ -49,6 +49,7 @@ import { DamageBreakdown } from './DamageBreakdown';
 import { DuelLinkNotices } from './DuelContextBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelModelNote } from './DuelModelNote';
+import { DuelPageHead } from './DuelPageHead';
 import { DuelFieldErrors, DuelNumericField } from './DuelNumericFeedback';
 import { Side } from './DuelSelection';
 import { DuelStage } from './DuelStage';
@@ -221,12 +222,9 @@ function DuelCalculator({
   if (!core || !ctx || !A || !B) {
     return (
       <section id="duel" className="pane">
-        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="两个单位对战模拟" />
+        <DuelPageHead title="单位 PK" lead="选择双方单位、文明与科技，运行 2D 逐单位实战仿真并回放。" />
         {resources.core.error || resources.trees.error ? (
-          <p role="alert">
-            对局资料加载失败，已选文明保留。
-            <button type="button" style={{ minHeight: 44, minWidth: 44 }} onClick={resources.retry}>重试资料</button>
-          </p>
+          <p role="alert" className="duel-load-error"><span>对局资料加载失败，已选文明保留。</span><button type="button" onClick={resources.retry}>重试资料</button></p>
         ) : (
           <Loading />
         )}
@@ -324,85 +322,98 @@ function DuelCalculator({
   return (
     <>
       <section id="duel" className="pane">
-        <ListHead level={1} kicker="COMBAT DUEL" title="单位 PK" desc="选择双方单位、文明与科技，运行 2D 逐单位实战仿真与回放；支持高地坡度、散阵/窄口环境、群战、等资源/加权性价比与混编" />
+        <DuelPageHead
+          title="单位 PK"
+          lead="选择双方单位、文明与科技，运行 2D 逐单位实战仿真并回放。"
+          modeBar={
+            <DuelModeBar
+              active={eq ? 'r' : mode}
+              mixedDisabled={hasUnavail || hasNumericErrors}
+              mixedHint={resolveDuelMixedHint(hasUnavail, hasNumericErrors)}
+              onSelect={(nextMode, _trigger, viaKeyboard) => {
+                if (nextMode === 'mix') {
+                  if (hasUnavail || hasNumericErrors) {
+                    pendingModeFocusRef.current = null;
+                    return;
+                  }
+                  pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
+                  setSideNotices({});
+                  setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire, env));
+                  return;
+                }
+                set({ m: nextMode }, nextMode === '1' ? ['be', 'tf'] : ['be'], nextMode !== (eq ? 'r' : mode));
+              }}
+            />
+          }
+        />
         <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
-        <DuelModeBar
-          active={eq ? 'r' : mode}
-          mixedDisabled={hasUnavail || hasNumericErrors}
-          mixedHint={resolveDuelMixedHint(hasUnavail, hasNumericErrors)}
-          onSelect={(nextMode, _trigger, viaKeyboard) => {
-            if (nextMode === 'mix') {
-              if (hasUnavail || hasNumericErrors) {
-                pendingModeFocusRef.current = null;
-                return;
-              }
-              pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
-              setSideNotices({});
-              setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire, env));
-              return;
-            }
-            set({ m: nextMode }, nextMode === '1' ? ['be', 'tf'] : ['be'], nextMode !== (eq ? 'r' : mode));
-          }}
-        >
-          {mode === 'n' && (
-            <>
-              <div className="duel-mode-extra">
-                <DuelNumericField fieldKey="na" label="A 数量" value={fieldVal('na', na)} invalid={activeDrafts.na !== undefined} onChange={onNumericChange} />
-                <DuelNumericField fieldKey="nb" label="B 数量" value={fieldVal('nb', nb)} invalid={activeDrafts.nb !== undefined} onChange={onNumericChange} />
-              </div>
-              <DuelFieldErrors errors={numericErrors} />
-            </>
-          )}
-          {(mode === 'r' || mode === 'w') && (
-            <>
-              <div className="duel-mode-extra">
-                <DuelNumericField fieldKey="bud" label={mode === 'w' ? '加权预算' : '资源预算'} value={fieldVal('bud', bud)} invalid={activeDrafts.bud !== undefined} onChange={onNumericChange} />
-              </div>
-              <DuelFieldErrors errors={numericErrors} />
-            </>
-          )}
-        </DuelModeBar>
-        {mode === 'n' && <DuelNPairHints A={A} B={B} na={activeDrafts.na !== undefined ? null : na} nb={activeDrafts.nb !== undefined ? null : nb} />}
-        {eq && (
-          <div className="rc-seg">
-            <span className="seg" role="radiogroup" aria-label="比法" data-t="rc-toggle" onKeyDown={radioKeyboard}>
-              <button type="button" role="radio" aria-checked={mode === 'r'} tabIndex={mode === 'r' ? 0 : -1} className={mode === 'r' ? 'on' : undefined} onClick={() => set({ m: 'r' }, ['vil', 'min'], mode !== 'r')}>
-                纯总资源
-              </button>
-              <button type="button" role="radio" aria-checked={mode === 'w'} tabIndex={mode === 'w' ? 0 : -1} className={mode === 'w' ? 'on' : undefined} onClick={() => set({ m: 'w' }, ['vil', 'min'], mode !== 'w')}>
-                <Icon name="scale" className="ic" />加权性价比
-              </button>
-              <button type="button" role="radio" aria-checked={mode === 't'} tabIndex={mode === 't' ? 0 : -1} className={mode === 't' ? 'on' : undefined} onClick={() => set({ m: 't' }, [], mode !== 't')}>
-                <Icon name="clock" className="ic" />等采集时间
-              </button>
-            </span>
-          </div>
-        )}
-        {mode === 'w' && (
-          <WeightedBudgetBar
-            bud={bud}
-            A={A}
-            B={B}
-            cntA={sideCntA}
-            cntB={sideCntB}
-            hasInputErrors={hasNumericErrors}
-            onSelectBudget={(nextBud) => {
-              const nextSp = new URLSearchParams(sp);
-              nextSp.set('m', 'w');
-              nextSp.set('bud', String(nextBud));
-              applySearch(nextSp, {});
-            }}
-          />
-        )}
-        {mode === 't' && (
-          <div className="rc-budget" data-t="rc-budget">
-            <span className="rc-budget-summary">
-              村民时间{' '}
-              {hasNumericErrors ? <b data-t="rc-budget-text" className="rc-budget-invalid">待修正输入</b> : <b data-t="rc-budget-text">{`${vils} 个村民 × ${fmtClock(mins * 60)}`}</b>}
-            </span>
-            <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} onChange={onNumericChange} />
-            <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} onChange={onNumericChange} />
-            <DuelFieldErrors errors={numericErrors} />
+        {(mode === 'n' || eq) && (
+          <div className="duel-config" data-t="duel-config" role="group" aria-labelledby="duel-config-label">
+            <span id="duel-config-label" className="duel-config-label">{mode === 'n' ? '群战数量' : '等资源口径'}</span>
+            {mode === 'n' && (
+              <>
+                <div className="duel-config-row duel-config-counts">
+                  <div className="duel-mode-extra">
+                    <DuelNumericField fieldKey="na" label="A 数量" value={fieldVal('na', na)} invalid={activeDrafts.na !== undefined} onChange={onNumericChange} />
+                    <DuelNumericField fieldKey="nb" label="B 数量" value={fieldVal('nb', nb)} invalid={activeDrafts.nb !== undefined} onChange={onNumericChange} />
+                  </div>
+                  <DuelFieldErrors errors={numericErrors} />
+                </div>
+                <DuelNPairHints A={A} B={B} na={activeDrafts.na !== undefined ? null : na} nb={activeDrafts.nb !== undefined ? null : nb} />
+              </>
+            )}
+            {eq && (
+              <>
+                <div className="rc-seg">
+                  <span className="seg" role="radiogroup" aria-label="比法" data-t="rc-toggle" onKeyDown={radioKeyboard}>
+                    <button type="button" role="radio" aria-checked={mode === 'r'} tabIndex={mode === 'r' ? 0 : -1} className={mode === 'r' ? 'on' : undefined} onClick={() => set({ m: 'r' }, ['vil', 'min'], mode !== 'r')}>
+                      纯总资源
+                    </button>
+                    <button type="button" role="radio" aria-checked={mode === 'w'} tabIndex={mode === 'w' ? 0 : -1} className={mode === 'w' ? 'on' : undefined} onClick={() => set({ m: 'w' }, ['vil', 'min'], mode !== 'w')}>
+                      <Icon name="scale" className="ic" />加权性价比
+                    </button>
+                    <button type="button" role="radio" aria-checked={mode === 't'} tabIndex={mode === 't' ? 0 : -1} className={mode === 't' ? 'on' : undefined} onClick={() => set({ m: 't' }, [], mode !== 't')}>
+                      <Icon name="clock" className="ic" />等采集时间
+                    </button>
+                  </span>
+                </div>
+                {(mode === 'r' || mode === 'w') && (
+                  <div className="duel-config-row duel-config-budget">
+                    <div className="duel-mode-extra">
+                      <DuelNumericField fieldKey="bud" label={mode === 'w' ? '加权预算' : '资源预算'} value={fieldVal('bud', bud)} invalid={activeDrafts.bud !== undefined} onChange={onNumericChange} />
+                    </div>
+                    <DuelFieldErrors errors={numericErrors} />
+                  </div>
+                )}
+                {mode === 'w' && (
+                  <WeightedBudgetBar
+                    bud={bud}
+                    A={A}
+                    B={B}
+                    cntA={sideCntA}
+                    cntB={sideCntB}
+                    hasInputErrors={hasNumericErrors}
+                    onSelectBudget={(nextBud) => {
+                      const nextSp = new URLSearchParams(sp);
+                      nextSp.set('m', 'w');
+                      nextSp.set('bud', String(nextBud));
+                      applySearch(nextSp, {});
+                    }}
+                  />
+                )}
+                {mode === 't' && (
+                  <div className="rc-budget" data-t="rc-budget">
+                    <span className="rc-budget-summary">
+                      村民时间{' '}
+                      {hasNumericErrors ? <b data-t="rc-budget-text" className="rc-budget-invalid">待修正输入</b> : <b data-t="rc-budget-text">{`${vils} 个村民 × ${fmtClock(mins * 60)}`}</b>}
+                    </span>
+                    <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} onChange={onNumericChange} />
+                    <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} onChange={onNumericChange} />
+                    <DuelFieldErrors errors={numericErrors} />
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
         <DuelStage

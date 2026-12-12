@@ -190,25 +190,6 @@ export function Side({
           </span>
         }
       />
-      <div data-t={`pk-cost-${k}`}>
-        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} budgetMode={budgetMode} count={count} batches={batches} trainCount={tc} formOrigin={u.formOrigin} />
-        <CostDiscountBlock unit={owner.zh} civ={civZh} d={side.disc} />
-      </div>
-      {time && (
-        <RealCostBlock
-          headingLevel={3}
-          k={k}
-          civ={side.civ}
-          civZh={civZh}
-          age={side.age}
-          d={{ ...side.disc, cost: side.training.price.cost, exact: side.training.price.exact }}
-          vils={time[0]}
-          min={time[1]}
-          trainCount={tc}
-          hideCount={hideTimeCount}
-          originNote={u.formOrigin ? subformBudgetNote(u.formOrigin) : undefined}
-        />
-      )}
       <DuelSidePickers
         k={k}
         owner={owner}
@@ -289,6 +270,25 @@ export function Side({
       {canKite && onKiteChange && <RangedModeToggle side={k} active={kite} onChange={onKiteChange} />}
       {relicBonus && onRelicsChange && (
         <RelicCountSelector variant="duel" side={k} value={relics} maxRelics={relicBonus.maxRelics} perRelicAtk={relicBonus.perRelicAtk} maxAtk={relicBonus.maxAtk} ageLocked={side.age < relicBonus.minAge} onChange={onRelicsChange} />
+      )}
+      <div data-t={`pk-cost-${k}`}>
+        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} budgetMode={budgetMode} count={count} batches={batches} trainCount={tc} formOrigin={u.formOrigin} />
+        <CostDiscountBlock unit={owner.zh} civ={civZh} d={side.disc} />
+      </div>
+      {time && (
+        <RealCostBlock
+          headingLevel={3}
+          k={k}
+          civ={side.civ}
+          civZh={civZh}
+          age={side.age}
+          d={{ ...side.disc, cost: side.training.price.cost, exact: side.training.price.exact }}
+          vils={time[0]}
+          min={time[1]}
+          trainCount={tc}
+          hideCount={hideTimeCount}
+          originNote={u.formOrigin ? subformBudgetNote(u.formOrigin) : undefined}
+        />
       )}
       <dl className="duel-stats">
         {statCells.map(([ic, n, v]) => (

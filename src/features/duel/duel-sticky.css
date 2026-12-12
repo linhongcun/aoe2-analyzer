@@ -1,6 +1,6 @@
 /* issue 1279 / issue 1635：窄屏（<= 780px）1v1 与混编共用浮底结果摘要/重算条。
  * 所有选择器均严格限定在 #duel 下且不使用相邻组合符，以通过 duelCssOnly 范围校验。 */
-@media (max-width: 720px) {
+@media (max-width: 780px) {
   #duel .duel-sticky {
     position: fixed;
     left: var(--space-3);

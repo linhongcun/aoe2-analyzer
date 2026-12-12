@@ -258,7 +258,7 @@ function MixedResultContent({
             {status === 'win' && winnerTotal && winnerDis > 0 && (
               <small className="note">
                 {' '}
-                · 剩余{' '}
+                剩余{' '}
                 <span className="num nw">
                   {winnerTotal.alive} / {winnerTotal.initial}
                 </span>
@@ -268,7 +268,7 @@ function MixedResultContent({
             {showStopCounts && (
               <small className="note">
                 {' '}
-                · A 剩余{' '}
+                A 剩余{' '}
                 <span className="num nw">
                   {aArmyData.total.alive} / {aArmyData.total.initial}
                 </span>
