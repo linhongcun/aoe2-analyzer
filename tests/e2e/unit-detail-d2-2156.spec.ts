@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, test, type Page } from './fixtures';
+import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, test, type Page } from './fixtures';
 
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const matrixWidths = [360, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const;
@@ -104,8 +104,18 @@ test('D2-2 右上操作几何与普通精锐往返', async ({ page, openHash }) 
     expect(m.copyButton.height, `${label} 复制命中高`).toBeGreaterThanOrEqual(44);
     expect(m.actions.top, `${label} 操作在内容卡内`).toBeGreaterThanOrEqual(m.card.top - 0.5);
     expect(m.actions.bottom, `${label} 操作不越出内容卡`).toBeLessThanOrEqual(m.card.bottom + 0.5);
-    if (mobile) expect(m.actions.top, `${label} 操作在正文之后第二行`).toBeGreaterThan(m.main.bottom - 0.5);
-    else expect(Math.abs(m.card.right - m.actions.right - 40), `${label} 桌面操作右缘`).toBeLessThanOrEqual(1);
+    if (mobile) {
+      expect(m.eseg.top, `${label} 移动精锐切换在正文之后第二行`).toBeGreaterThan(m.main.bottom - 0.5);
+      expect(m.eseg.bottom, `${label} 移动精锐切换保留卡底内边距`).toBeLessThanOrEqual(m.card.bottom - 15);
+    } else {
+      expect(Math.abs(m.card.right - m.actions.right - 40), `${label} 桌面操作右缘`).toBeLessThanOrEqual(1);
+      expect(Math.abs(m.eseg.centerY - m.card.centerY), `${label} 桌面精锐切换在身份卡内垂直居中`).toBeLessThanOrEqual(1.5);
+      expect(m.eseg.top, `${label} 桌面精锐切换保留卡顶内边距`).toBeGreaterThanOrEqual(m.card.top + 31);
+      expect(m.eseg.bottom, `${label} 桌面精锐切换保留卡底内边距`).toBeLessThanOrEqual(m.card.bottom - 31);
+      expect(m.eseg.top, `${label} 桌面精锐切换不掉出正文行`).toBeLessThan(m.main.bottom);
+      expect(m.eseg.bottom, `${label} 桌面精锐切换与标题纵向交叠同排`).toBeGreaterThan(m.h1.top);
+    }
+    await expectUnobscured44Targets(page.locator('.dh-actions .eseg a, .dh-actions .detail-copy-button'), `${label} 操作区连续命中`);
   };
   await expectActionGeometry('1280px 普通档', false);
 

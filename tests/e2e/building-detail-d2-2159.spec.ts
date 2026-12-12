@@ -206,6 +206,7 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
       expect(m.h1FontSize, `${label} 标题字号`).toBeCloseTo(width > 1100 ? 48 : width > 900 ? 40 : 36, 1);
       await expect(page.locator('[data-t="hero-cost-pills"]')).toContainText('650');
       await expect(page.locator('[data-t="hero-cost-pills"]')).toContainText('200');
+      await expectUnobscured44Targets(page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible'), `${label} 面包屑与反馈连续命中`);
     }
   }
 
@@ -218,7 +219,10 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
       expect(m.card!.top - m.top!.bottom, `${label} 无旧画窗预留顶部空白`).toBeLessThanOrEqual(24);
       expect(m.actions!.top, `${label} 操作位于第二行`).toBeGreaterThanOrEqual(m.h1!.bottom - 0.5);
       expect(m.scrollDelta, label).toBeLessThanOrEqual(1);
-      await expectUnobscured44Targets(page.locator('.dh-actions .detail-copy-button'), `${label} 复制连续命中`);
+      await expectUnobscured44Targets(
+        page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible, .dh-actions .detail-copy-button'),
+        `${label} 页头控件连续命中`,
+      );
       await expectHeroContrast(label);
     }
   }
@@ -250,6 +254,69 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
   await page.unroute(`**${srcPath}`);
   await openHash('/building/109', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#building .dh-media img')).toBeVisible();
+
+  await page.evaluate(() => {
+    const orig = navigator.clipboard.writeText.bind(navigator.clipboard);
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: (text: string) =>
+        (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip
+          ? Promise.reject(new DOMException('denied', 'NotAllowedError'))
+          : orig(text),
+    });
+  });
+  for (const theme of ['light', 'dark'] as const) {
+    await openHash('/building/276', { ready: '#building h1', viewport: { width: 390, height: 844 }, theme, waitFonts: true });
+    await page.evaluate(() => {
+      (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip = true;
+    });
+    const beforeH = await page.locator('#building .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
+    const btn = page.locator('#building .dh-actions .detail-copy-button');
+    await btn.click();
+    const fallback = page.locator('#building .detail-copy-fallback');
+    await expect(fallback).toBeVisible();
+    await page.keyboard.press('Tab');
+    const fbInput = fallback.locator('input');
+    await expect(fbInput).toBeFocused();
+    const state = await page.evaluate(() => {
+      const card = document.querySelector('#building .dh-hero-body')!.getBoundingClientRect();
+      const nav = document.querySelector('#building nav.bd-jump')!.getBoundingClientRect();
+      const fb = document.querySelector('#building .detail-copy-fallback')!;
+      const fbRect = fb.getBoundingClientRect();
+      const input = fb.querySelector('input')!;
+      const overlap =
+        Math.max(0, Math.min(fbRect.right, nav.right) - Math.max(fbRect.left, nav.left)) *
+        Math.max(0, Math.min(fbRect.bottom, nav.bottom) - Math.max(fbRect.top, nav.top));
+      return {
+        position: getComputedStyle(fb).position,
+        cardH: card.height,
+        overlap,
+        color: getComputedStyle(fb).color,
+        outlineColor: getComputedStyle(input).outlineColor,
+        selStart: input.selectionStart,
+        selEnd: input.selectionEnd,
+        valLen: input.value.length,
+        url: input.value,
+      };
+    });
+    expect(state.position).toBe('static');
+    expect(state.cardH, `building/276 390px ${theme} 卡片随回退自然增高`).toBeGreaterThan(beforeH + 10);
+    expect(state.overlap, `building/276 390px ${theme} 回退不遮挡章节条`).toBe(0);
+    expect(state.color).toBe(await tokenColor(page, '--color-text', 'color'));
+    expect(state.outlineColor).toBe(await tokenColor(page, '--color-focus', 'color'));
+    expect(state.selStart).toBe(0);
+    expect(state.selEnd).toBe(state.valLen);
+    expect(new URL(state.url).pathname.endsWith('/building/276/')).toBe(true);
+    await expectHeroContrast(`building/276 390px ${theme} 复制回退`);
+
+    await page.evaluate(() => {
+      (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip = false;
+    });
+    await btn.click();
+    await expect(fallback).toHaveCount(0);
+    const afterH = await page.locator('#building .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
+    expect(Math.abs(afterH - beforeH), `building/276 390px ${theme} 恢复后回到初高`).toBeLessThanOrEqual(1.5);
+  }
 });
 
 test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ page, openHash }) => {

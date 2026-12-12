@@ -24,21 +24,65 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   color: var(--color-text-2);
 }
 
-/* Issue 2174：五个非文明目录页头补足面包屑与反馈连续命中；文明目录继续使用既有 clean 范式。 */
-.cat-banner:not(.cat-banner--clean) nav.crumbs a,
-.cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href] {
-  position: relative;
-  z-index: 1;
-  min-width: 44px;
-  min-height: 44px;
+/* Issue 2174：五个非文明目录页头补足面包屑与反馈连续命中（零负外距交叠）；文明目录继续使用既有 clean 范式。 */
+.cat-banner:not(.cat-banner--clean) .cat-banner-top {
+  margin-top: calc(-1 * var(--space-2));
+}
+.cat-banner:not(.cat-banner--clean) .crumbs-row {
+  align-items: center;
+  padding: 0 0 var(--space-1);
+}
+.cat-banner:not(.cat-banner--clean) nav.crumbs {
+  gap: 2px;
 }
 .cat-banner:not(.cat-banner--clean) nav.crumbs a {
+  position: relative;
+  z-index: 1;
+  min-width: 45px;
+  min-height: 45px;
+  margin: 0;
+  padding: 0 2px;
   justify-content: center;
-  margin-block: -11px;
-  margin-inline: -0.5px;
 }
-.cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href] { margin-block: -11px; }
+.cat-banner:not(.cat-banner--clean) nav.crumbs a:first-child {
+  justify-content: flex-start;
+  padding-left: 0;
+}
 .cat-banner:not(.cat-banner--clean) nav.crumbs > .ic { pointer-events: none; }
+main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href] {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  min-width: 45px;
+  min-height: 45px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-2);
+}
+main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]::before {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  z-index: -1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  pointer-events: none;
+}
+main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]:hover {
+  background: transparent;
+  color: var(--color-text);
+}
+main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]:hover::before {
+  background: var(--color-surface-2);
+}
+.cat-banner:not(.cat-banner--clean) .cat-banner-top :is(nav.crumbs a, a.fbbtn[href]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 0;
+}
 
 .cat-banner-main { align-items: flex-start; gap: var(--space-6); min-width: 0; }
 .cat-icon {

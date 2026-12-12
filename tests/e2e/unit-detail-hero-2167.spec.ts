@@ -216,10 +216,25 @@ test.describe('2174 剪贴板拒绝回退', () => {
           });
           const copy = page.locator('.dh-actions .detail-copy-button');
           const fallback = page.locator('.dh-hero .detail-copy-fallback');
+          const beforeCardH = await page.locator('#unit .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
           await copy.click();
           await expect(fallback).toBeVisible();
           await expect(copy.locator('[role="status"]')).toHaveText('复制链接');
           await expect(fallback).toContainText('请复制页面链接');
+          const layout = await page.evaluate(() => {
+            const card = document.querySelector('#unit .dh-hero-body')!.getBoundingClientRect();
+            const nav = document.querySelector('#unit nav.ud-jump')!.getBoundingClientRect();
+            const fb = document.querySelector('#unit .detail-copy-fallback')!;
+            const fbRect = fb.getBoundingClientRect();
+            const overlap =
+              Math.max(0, Math.min(fbRect.right, nav.right) - Math.max(fbRect.left, nav.left)) *
+              Math.max(0, Math.min(fbRect.bottom, nav.bottom) - Math.max(fbRect.top, nav.top));
+            return { position: getComputedStyle(fb).position, cardH: card.height, overlap, outsideBottom: fbRect.bottom - card.bottom };
+          });
+          expect(layout.position, `${sample.zh} ${width}px 回退参与自然排版`).toBe('static');
+          expect(layout.cardH, `${sample.zh} ${width}px 身份卡自然增高`).toBeGreaterThan(beforeCardH + 5);
+          expect(layout.overlap, `${sample.zh} ${width}px 不遮挡章节条`).toBe(0);
+          expect(layout.outsideBottom, `${sample.zh} ${width}px 保持在内容卡内`).toBeLessThanOrEqual(1);
           const input = fallback.locator('input');
           await expect(input).toHaveAttribute('readonly', '');
           await page.keyboard.press('Tab');
@@ -253,6 +268,8 @@ test.describe('2174 剪贴板拒绝回退', () => {
           await copy.click();
           await expect(fallback).toHaveCount(0);
           await expect(copy.locator('[role="status"]')).toHaveText('链接已复制');
+          const afterCardH = await page.locator('#unit .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
+          expect(Math.abs(afterCardH - beforeCardH), `${sample.zh} ${width}px 恢复后回到初始高度`).toBeLessThanOrEqual(1.5);
           const clip = await page.evaluate(() => navigator.clipboard.readText());
           expect(new URL(clip).pathname.endsWith(`/unit/${sample.id}/`)).toBe(true);
         }

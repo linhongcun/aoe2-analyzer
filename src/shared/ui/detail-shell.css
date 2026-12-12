@@ -202,7 +202,12 @@
   flex: 1 0 100%;
   width: auto;
   max-width: min(300px, 32vw);
+  color: var(--color-text);
   box-shadow: none;
+}
+.dh-hero-content .dh-actions .detail-copy-fallback input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 @media (max-width: 900px) {
   .dh-hero-content .dh-actions .detail-copy-fallback {
@@ -210,21 +215,62 @@
   }
 }
 
-/* Issue 2174：仅三类纯内容详情页头补足面包屑与反馈连续命中；文明/加成对照沿用各自既有实现。 */
-.dh-hero-content .dh-hero-top nav.crumbs a,
-.dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href] {
-  position: relative;
-  z-index: 1;
-  min-width: 44px;
-  min-height: 44px;
+/* Issue 2174：仅三类纯内容详情页头补足面包屑与反馈连续命中（零负外距交叠）；文明/加成对照沿用各自既有实现。 */
+.dh-hero-content .dh-hero-top .crumbs-row {
+  align-items: center;
+  padding-bottom: 0;
+}
+.dh-hero-content .dh-hero-top nav.crumbs {
+  gap: 2px;
 }
 .dh-hero-content .dh-hero-top nav.crumbs a {
+  position: relative;
+  z-index: 1;
+  min-width: 45px;
+  min-height: 45px;
+  margin: 0;
+  padding: 0 2px;
   justify-content: center;
-  margin-block: -11px;
-  margin-inline: -0.5px;
 }
-.dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href] { margin-block: -11px; }
+.dh-hero-content .dh-hero-top nav.crumbs a:first-child {
+  justify-content: flex-start;
+  padding-left: 0;
+}
 .dh-hero-content .dh-hero-top nav.crumbs > .ic { pointer-events: none; }
+main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href] {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  min-width: 45px;
+  min-height: 45px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-2);
+}
+main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]::before {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  z-index: -1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  pointer-events: none;
+}
+main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover {
+  background: transparent;
+  color: var(--color-text);
+}
+main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before {
+  background: var(--color-surface-2);
+}
+.dh-hero-content .dh-hero-top :is(nav.crumbs a, a.fbbtn[href]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 0;
+}
 
 
 /* Issue 2174：单位、建筑与科技详情使用纯内容卡；不渲染独立背景层。 */
