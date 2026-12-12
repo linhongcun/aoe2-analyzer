@@ -1,0 +1,211 @@
+import AxeBuilder from '@axe-core/playwright';
+import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, test, type Page } from './fixtures';
+
+const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const matrixWidths = [360, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const;
+const knownLabelContentNameMismatchNodes = 6;
+
+async function tokenColor(page: Page, token: string, property: 'color' | 'background-color'): Promise<string> {
+  return page.evaluate(
+    ([name, prop]) => {
+      const probe = document.createElement('div');
+      probe.style.setProperty(prop, `var(${name})`);
+      document.body.appendChild(probe);
+      const computed = getComputedStyle(probe);
+      const value = prop === 'color' ? computed.color : computed.backgroundColor;
+      probe.remove();
+      return value;
+    },
+    [token, property] as const,
+  );
+}
+
+async function expectUnitAxeNoNewViolations(page: Page, label: string): Promise<void> {
+  const result = await new AxeBuilder({ page }).include('#unit').withTags(axeTags).analyze();
+  const unexpected = result.violations
+    .filter((violation) => violation.id !== 'label-content-name-mismatch')
+    .map((violation) => ({ id: violation.id, impact: violation.impact, nodes: violation.nodes.map((node) => node.target.join(' ')).slice(0, 8) }));
+  expect(unexpected, `${label} 不应有新增 Axe 违规`).toEqual([]);
+  const mismatch = result.violations.find((violation) => violation.id === 'label-content-name-mismatch');
+  expect(mismatch?.nodes.length ?? 0, `${label} 既有 label-content-name-mismatch 节点数不得变化`).toBe(knownLabelContentNameMismatchNodes);
+}
+
+test('D2-1 身份卡深色圆角、无英文眉题且训练建筑链接保持触控高度', async ({ page, openHash }) => {
+  test.setTimeout(90_000);
+  for (const route of ['/unit/531', '/unit/77', '/unit/1759'] as const) {
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ] as const) {
+      await openHash(route, { ready: '#unit h1', viewport });
+      await expect(page.locator('#unit .dh-kicker')).toHaveCount(0);
+      const actual = await page.evaluate(() => {
+        const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+        const bg = document.querySelector('.dh-hero-bg');
+        const h1 = document.querySelector('#unit h1');
+        const tagLink = document.querySelector('.ud-tags > a.ud-tag');
+        if (!bg || !h1 || !tagLink) return null;
+        const bgStyle = getComputedStyle(bg);
+        return {
+          bgColor: bgStyle.backgroundColor,
+          bgRadius: Number.parseFloat(bgStyle.borderTopLeftRadius),
+          h1Color: getComputedStyle(h1).color,
+          topBottom: rect('.dh-hero-top')?.bottom ?? Number.POSITIVE_INFINITY,
+          bgTop: bg.getBoundingClientRect().top,
+          tagLinkHeight: tagLink.getBoundingClientRect().height,
+        };
+      });
+      expect(actual, `${route} ${viewport.width}px 身份卡节点必须齐全`).not.toBeNull();
+      expect(actual!.bgColor).toBe(await tokenColor(page, '--color-bento-dark', 'background-color'));
+      expect(actual!.h1Color).toBe(await tokenColor(page, '--color-bento-dark-text', 'color'));
+      expect(actual!.bgRadius).toBeCloseTo(viewport.width <= 900 ? 18 : 24, 1);
+      expect(actual!.topBottom).toBeLessThanOrEqual(actual!.bgTop + 0.5);
+      expect(actual!.tagLinkHeight).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
+test('D2-2 右上操作几何与普通精锐往返', async ({ page, openHash }) => {
+  await openHash('/unit/281', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.dh-actions .eseg[role="radiogroup"]')).toHaveAccessibleName('普通或精锐');
+  const desktop = await page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    return {
+      actionsRight: rect('.dh-actions').right,
+      bgRight: rect('.dh-hero-bg').right,
+      esegTop: rect('.dh-actions .eseg').top,
+      h1Top: rect('#unit h1').top,
+    };
+  });
+  expect(Math.abs(desktop.bgRight - desktop.actionsRight - 40)).toBeLessThanOrEqual(1);
+  expect(desktop.esegTop).toBeLessThan(desktop.h1Top);
+
+  await page.locator('.dh-actions .eseg').getByRole('radio', { name: '精锐', exact: true }).click();
+  await expect(page).toHaveURL(/#\/unit\/531$/);
+  await expect(page.locator('#unit h1')).toContainText('精锐掷斧兵');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(80);
+  const mobile = await page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    return { actionsTop: rect('.dh-actions').top, mainBottom: rect('.dh-main').bottom };
+  });
+  expect(mobile.actionsTop).toBeGreaterThan(mobile.mainBottom);
+
+  await page.locator('.dh-actions .eseg').getByRole('radio', { name: '普通', exact: true }).click();
+  await expect(page).toHaveURL(/#\/unit\/281$/);
+  await expect(page.locator('#unit h1')).toContainText('掷斧兵');
+});
+
+test('D2-3 胶囊章节选中与同章重定位间距', async ({ page, openHash }) => {
+  await openHash('/unit/531', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  const active = page.locator('nav.ud-jump [aria-current="location"]');
+  await expect(active).toHaveText('属性');
+  const activeStyle = await active.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { backgroundColor: style.backgroundColor, radius: Number.parseFloat(style.borderTopLeftRadius) };
+  });
+  expect(activeStyle.backgroundColor).toBe(await tokenColor(page, '--color-selected', 'background-color'));
+  expect(activeStyle.radius).toBeGreaterThanOrEqual(22);
+
+  const expectCardChapterGap = async (expected: number) => {
+    const navBox = await page.locator('nav.ud-jump').boundingBox();
+    const heroBgBox = await page.locator('.dh-hero-bg').boundingBox();
+    if (!navBox || !heroBgBox) throw new Error('missing chapter nav or identity card box');
+    expect(Math.abs(navBox.y - heroBgBox.y - heroBgBox.height - expected)).toBeLessThanOrEqual(0.75);
+  };
+  await expectCardChapterGap(20);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(80);
+  await expectCardChapterGap(16);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(80);
+
+  await page.locator('nav.ud-jump button', { hasText: '克制' }).click();
+  await expect(active).toHaveText('克制');
+  await page.waitForTimeout(120);
+  const diff = await page.evaluate(() => {
+    const nav = document.querySelector('nav.ud-jump')!.getBoundingClientRect();
+    const target = document.getElementById('unit-reverse-counters')!.getBoundingClientRect();
+    return target.top - nav.bottom;
+  });
+  expect(diff).toBeGreaterThanOrEqual(10);
+  expect(diff).toBeLessThanOrEqual(14);
+});
+
+test('D2-4 战车形态条与选择文明白卡对齐', async ({ page, openHash }) => {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ] as const) {
+    await openHash('/unit/1759', { ready: '#unit h1', viewport });
+    const actual = await page.evaluate(() => {
+      const form = document.querySelector('.ud-form-bar');
+      const context = document.querySelector('.ds-context-bar');
+      if (!form || !context) return null;
+      const formBox = form.getBoundingClientRect();
+      const contextBox = context.getBoundingClientRect();
+      return {
+        leftDelta: Math.abs(formBox.left - contextBox.left),
+        rightDelta: Math.abs(formBox.right - contextBox.right),
+        backgroundColor: getComputedStyle(form).backgroundColor,
+      };
+    });
+    expect(actual, `${viewport.width}px 战车必须有形态切换条与选择文明条`).not.toBeNull();
+    expect(actual!.leftDelta).toBeLessThanOrEqual(1);
+    expect(actual!.rightDelta).toBeLessThanOrEqual(1);
+    expect(actual!.backgroundColor).toBe(await tokenColor(page, '--color-surface', 'background-color'));
+  }
+});
+
+test.describe('D2-5 长剑士氛围图缺失', () => {
+  test.use({ allowConsoleErrors: true });
+
+  test('纹理兜底且卡高不变', async ({ page, openHash }) => {
+    await page.route('**/img/atmosphere/unit-77.webp', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' }));
+    await openHash('/unit/77', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('img.dh-hero-art')).toHaveCount(0);
+    await expect(page.locator('.dh-hero-pattern')).toBeVisible();
+    const heroHeight = await page.locator('.dh-hero').evaluate((el) => el.getBoundingClientRect().height);
+    expect(heroHeight).toBeGreaterThanOrEqual(320);
+  });
+});
+
+test('D2-6 十档宽度双主题零横溢、数字单行、触控目标与 Axe 无新增', async ({ page, openHash }) => {
+  test.setTimeout(240_000);
+  await openHash('/unit/1759', { ready: '#unit h1', viewport: { width: matrixWidths[0], height: 900 }, theme: 'light', waitFonts: true });
+  await expect(page.locator('#unit-core [data-stat]').first()).toBeVisible();
+  await expect(page.locator('#unit-peers')).toBeVisible();
+  await expect(page.locator('#unit-history')).toBeVisible();
+
+  for (const width of matrixWidths) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await page.waitForTimeout(80);
+      const label = `${width}px ${theme}`;
+      await expectNoHorizontalOverflow(page, `${label} 页面零横溢`);
+      await expectNoWrappedNums(page, '#unit', `${label} 数字与单位不折行`);
+      const tooSmall = await page.evaluate(() => {
+        const out: { scope: string; text: string; width: number; height: number }[] = [];
+        for (const scope of ['.dh-hero-body', 'nav.ud-jump', '.ds-context-bar', '.ud-form-bar']) {
+          const root = document.querySelector(scope);
+          if (!root) continue;
+          for (const el of root.querySelectorAll<HTMLElement>(
+            'a[href], button, input, select, textarea, summary, [role="button"], [role="radio"], [role="link"]',
+          )) {
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || rect.width === 0 || rect.height === 0) continue;
+            if (rect.width < 44 || rect.height < 44) {
+              out.push({ scope, text: (el.textContent ?? '').trim(), width: rect.width, height: rect.height });
+            }
+          }
+        }
+        return out;
+      });
+      expect(tooSmall, `${label} 改动区可点目标至少 44×44`).toEqual([]);
+      await expectUnitAxeNoNewViolations(page, `${label} #unit`);
+    }
+  }
+});
