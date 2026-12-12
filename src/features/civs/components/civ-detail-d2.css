@@ -542,9 +542,10 @@
   .civ-read .ds-shell { --ds-gutter: 20px; }
   .civ-read .civ-identity .dh-hero-top {
     align-items: flex-start;
-    gap: var(--space-1) var(--space-3);
-    padding-top: var(--space-2);
+    gap: var(--space-4) var(--space-3);
+    padding-top: var(--space-4);
   }
+  .civ-read .civ-identity .dh-hero-top nav.crumbs a:focus-visible { outline-offset: -2px; }
   .civ-read .civ-identity .dh-hero-top .crumbs-row { flex: 1 1 100%; min-width: 0; }
   .civ-read .civ-top-controls {
     flex: 1 1 100%;
@@ -578,6 +579,11 @@
     padding-inline: 12px;
   }
   .civ-read .civ-list-return-note { text-align: left; }
+  .civ-read .civ-top-actions :is(.detail-copy-tip, .detail-copy-toast) {
+    top: auto;
+    bottom: calc(100% + var(--space-2));
+    pointer-events: none;
+  }
 
   .civ-read .civ-identity .dh-hero-body {
     gap: var(--space-4) var(--space-3);

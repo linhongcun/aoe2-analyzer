@@ -340,7 +340,7 @@ test.describe('D2-4 复制回退与 core/tree 分层失败恢复（允许预期�
 
 test('D2-5 双主题边界宽度零横溢、数字不折行、目标热区与 Tab 焦点', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  const widths = [360, 390, 720, 721, 900, 901, 1100, 1101, 1440] as const;
+  const widths = [360, 390, 600, 601, 720, 721, 900, 901, 1100, 1101, 1440] as const;
   const targetSelector = [
     '.civ-top-actions a',
     '.civ-top-actions button',
