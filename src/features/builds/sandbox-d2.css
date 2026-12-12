@@ -1,0 +1,651 @@
+/* 沙盘 Direction 2 完成态视觉层（issue 2146）：全部选择器限定 #builds.pane，颜色只消费 tokens.css 已有令牌。 */
+
+/* —— 页头：与单位 PK 同款大标题，导语逐字不变 —— */
+#builds.pane .bo-catalog-head.sbx-hero {
+  margin: 0 0 var(--space-5);
+}
+#builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-display);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+#builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+
+/* —— 文明与地图环境条：白色大圆角卡、胶囊分段与单行文明选择器 —— */
+#builds.pane .sbx-env-bar {
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-color: var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#builds.pane .sbx-env-bar.is-modeled {
+  border-color: var(--color-border);
+}
+#builds.pane .sbx-env-row {
+  gap: var(--space-2) var(--space-4);
+}
+#builds.pane .sbx-env-label {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+#builds.pane .sbx-env-civ-picker {
+  flex: 0 1 320px;
+  width: 320px;
+  min-width: 230px;
+}
+#builds.pane .sbx-env-civ-picker .cp-trigger {
+  height: 44px;
+  min-height: 44px;
+  padding: 3px 12px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+#builds.pane .sbx-env-civ-picker .cp-trigger:hover,
+#builds.pane .sbx-env-civ-picker .cp-trigger[aria-expanded='true'] {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+}
+#builds.pane .sbx-env-civ-picker .cp-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#builds.pane .sbx-env-action {
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+#builds.pane .sbx-env-action:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+}
+#builds.pane .sbx-seg {
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+#builds.pane .sbx-seg button {
+  height: 44px;
+  min-height: 44px;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+}
+#builds.pane .sbx-seg button:hover {
+  background: var(--color-surface);
+}
+#builds.pane .sbx-seg button.is-on,
+#builds.pane .sbx-seg button[aria-checked='true'],
+#builds.pane .sbx-seg button[aria-pressed='true'] {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
+#builds.pane .bo-map-model-link,
+#builds.pane .bo-map-status-link {
+  border-radius: var(--radius-pill);
+}
+#builds.pane .bo-civ-summary {
+  padding: var(--space-2) var(--space-3);
+  border-color: var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-good-soft);
+  color: var(--color-text-2);
+}
+#builds.pane .bo-legacy-notice {
+  border-radius: var(--radius-lg);
+}
+
+/* —— 表单主区与三张分步配置卡 —— */
+#builds.pane .cbo-layout {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-5);
+}
+#builds.pane .cbo-form {
+  gap: var(--space-4);
+}
+#builds.pane .cbo-card {
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-color: var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#builds.pane .cbo-card-head {
+  gap: 10px;
+}
+#builds.pane .cbo-step-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1;
+}
+#builds.pane .cbo-card-head h3 {
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+#builds.pane .cbo-card-head .note {
+  color: var(--color-muted);
+}
+#builds.pane .cbo-age-seg {
+  gap: var(--space-2);
+}
+#builds.pane .cbo-age-seg .agep-radio {
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+#builds.pane .cbo-building-row,
+#builds.pane .cbo-prod-row {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+#builds.pane .cbo-stepper {
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+}
+#builds.pane .cbo-prod-picker .uop-trigger,
+#builds.pane .cbo-icon-btn,
+#builds.pane .cbo-fill button,
+#builds.pane .cbo-banner button {
+  border-radius: var(--radius-pill);
+}
+#builds.pane .cbo-add {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-style: dashed;
+  border-color: var(--color-accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+#builds.pane .cbo-add:hover:not(:disabled) {
+  border-style: solid;
+  background: var(--color-surface);
+}
+#builds.pane .cbo-more-buildings {
+  border-top-color: var(--color-line);
+}
+#builds.pane .cbo-more-buildings > summary {
+  border-radius: var(--radius-lg);
+}
+#builds.pane .cbo-adv-fold {
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-1);
+}
+#builds.pane .cbo-adv-fold .sbx-fold-btn {
+  min-height: 56px;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-xl);
+}
+#builds.pane .cbo-adv-body {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+/* —— 右侧深色落地分民参考 Bento 卡 —— */
+#builds.pane .cbo-steady {
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-color: var(--color-bento-dark);
+  border-radius: var(--radius-xl);
+  background: var(--color-bento-dark);
+  box-shadow: var(--shadow-2);
+  color: var(--color-bento-dark-text);
+}
+#builds.pane .cbo-steady h3 {
+  margin: 0;
+  color: var(--color-bento-dark-text);
+  font-size: var(--fs-h3);
+}
+#builds.pane .cbo-steady .sbx-pill {
+  border-color: var(--color-bento-dark-gold);
+  background: transparent;
+  color: var(--color-bento-dark-gold);
+  font-weight: 700;
+}
+#builds.pane .cbo-steady .cbo-res {
+  min-height: 84px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--color-home-hero-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bento-dark-surface);
+}
+#builds.pane .cbo-steady .cbo-res-name,
+#builds.pane .cbo-steady .ds-muted-xs,
+#builds.pane .cbo-steady .cbo-steady-bld {
+  color: var(--color-bento-dark-sub);
+}
+#builds.pane .cbo-steady .cbo-res strong {
+  color: var(--color-bento-dark-text);
+  font-size: var(--fs-num-xl);
+  line-height: 1.15;
+}
+#builds.pane .cbo-steady .cbo-res-rate {
+  color: var(--color-bento-dark-muted);
+}
+#builds.pane .cbo-steady .cbo-steady-bld {
+  margin: 0;
+  line-height: 1.5;
+}
+#builds.pane .cbo-steady .cbo-inline-error {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+  line-height: 1.45;
+}
+#builds.pane .cbo-steady .cbo-dirty {
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+}
+#builds.pane .cbo-steady .cbo-dirty .ic {
+  color: var(--color-warn);
+}
+#builds.pane .cbo-steady .cbo-generate {
+  height: 52px;
+  min-height: 52px;
+  border-color: var(--color-home-hero-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-home-hero-accent);
+  color: var(--color-home-hero-on-accent);
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+#builds.pane .cbo-steady .cbo-generate:hover:not(:disabled) {
+  border-color: var(--color-home-hero-accent-hover);
+  background: var(--color-home-hero-accent-hover);
+  color: var(--color-home-hero-on-accent);
+}
+#builds.pane .cbo-steady button:focus-visible {
+  outline-color: var(--color-home-hero-focus);
+}
+
+/* —— 结果卡与深色总览带 —— */
+#builds.pane .cbo-result {
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border-color: var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#builds.pane .cbo-result.is-stale {
+  border-color: var(--color-warn);
+}
+#builds.pane .cbo-result-head {
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin: calc(0px - var(--space-6)) calc(0px - var(--space-6)) 0;
+  padding: var(--space-6) 28px;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-bento-dark);
+  color: var(--color-bento-dark-text);
+}
+#builds.pane .cbo-result.is-stale .cbo-result-head {
+  border-bottom: 3px solid var(--color-warn);
+}
+#builds.pane .cbo-result-head > div:first-child {
+  flex: 1 1 330px;
+  min-width: min(100%, 260px);
+}
+#builds.pane .cbo-result-head h3 {
+  margin: 0;
+  color: var(--color-bento-dark-text);
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+#builds.pane .cbo-result-head .note {
+  margin: 6px 0 0;
+  color: var(--color-bento-dark-sub);
+  line-height: 1.5;
+}
+#builds.pane .cbo-result-head .cbo-basis-badge,
+#builds.pane .cbo-result-head .cbo-status {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  white-space: nowrap;
+}
+#builds.pane .cbo-result-head .cbo-basis-badge {
+  border-color: var(--color-home-hero-btn-border);
+  background: var(--color-home-hero-btn-bg);
+  color: var(--color-home-hero-text);
+}
+#builds.pane .cbo-result-head .cbo-actions {
+  margin-left: auto;
+}
+#builds.pane .cbo-result-head .cbo-actions button {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  white-space: nowrap;
+}
+#builds.pane .cbo-result-head .cbo-actions .cbo-copy {
+  border-color: var(--color-home-hero-btn-border);
+  background: var(--color-home-hero-btn-bg);
+  color: var(--color-home-hero-text);
+}
+#builds.pane .cbo-result-head .cbo-actions .cbo-copy:hover:not(:disabled) {
+  background: var(--color-home-hero-btn-bg-hover);
+}
+#builds.pane .cbo-result-head .cbo-actions .sde-launch-action {
+  border-color: var(--color-home-hero-accent);
+  background: var(--color-home-hero-accent);
+  color: var(--color-home-hero-on-accent);
+}
+#builds.pane .cbo-result-head .cbo-actions .sde-launch-action:hover:not(:disabled) {
+  border-color: var(--color-home-hero-accent-hover);
+  background: var(--color-home-hero-accent-hover);
+  color: var(--color-home-hero-on-accent);
+}
+#builds.pane .cbo-result-head button:focus-visible,
+#builds.pane .cbo-result-head #cbo-result-heading:focus-visible {
+  outline-color: var(--color-home-hero-focus);
+}
+#builds.pane .cbo-result .cbo-share-status,
+#builds.pane .cbo-result-body .note {
+  color: var(--color-muted);
+}
+#builds.pane .cbo-result .cbo-share-status {
+  margin: 0;
+  color: var(--color-good);
+}
+
+/* —— 关键数字卡：首格跟随目标时代并突出 —— */
+#builds.pane .cbo-summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+#builds.pane .cbo-summary-grid section {
+  min-height: 132px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+#builds.pane .cbo-summary-grid section:first-child {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+#builds.pane .cbo-summary-grid section:first-child strong {
+  color: var(--color-accent);
+  font-size: var(--fs-num-xl);
+  line-height: 1.15;
+}
+#builds.pane .cbo-summary-grid h4 {
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+
+/* —— 延展快照、市场与骚扰、地图策略等结果区卡片统一 18px 圆角 —— */
+#builds.pane .cbo-result .ds-card,
+#builds.pane .cbo-result .bo-mine-card,
+#builds.pane .cbo-result .cbo-horizon-snap,
+#builds.pane .cbo-result .sbx-ms-shell,
+#builds.pane .cbo-result .tl-card,
+#builds.pane .cbo-result .tl-steps {
+  border-radius: var(--radius-lg);
+}
+#builds.pane .cbo-result .tl-card,
+#builds.pane .cbo-result .tl-steps,
+#builds.pane .cbo-result .sbx-ms-shell {
+  margin: 0;
+}
+#builds.pane .cbo-result-body {
+  gap: var(--space-5);
+}
+#builds.pane .cbo-result-body.is-stale {
+  border-radius: var(--radius-lg);
+}
+#builds.pane .cbo-horizon-snap-item,
+#builds.pane .cbo-result .ds-subcard {
+  border-radius: var(--radius-md);
+}
+
+/* —— 曲线外层与逐步操作：卡壳、圆点序号、聚焦态 —— */
+#builds.pane .tl-extra-controls {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+#builds.pane .tl-extra-controls > summary {
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+}
+#builds.pane .tl-steps {
+  border: 1px solid var(--color-border);
+  box-shadow: none;
+}
+#builds.pane .tl-step {
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+}
+#builds.pane .tl-step .i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-control);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+#builds.pane .tl-step .t {
+  width: 64px;
+  flex: none;
+}
+#builds.pane .tl-steps li.is-bad .tl-step .i {
+  background: var(--color-bad);
+  color: var(--color-on-bad);
+}
+#builds.pane .tl-steps li.is-sel .tl-step .i {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+#builds.pane .tl-step:focus-visible {
+  outline: 2px solid var(--color-accent-border);
+  outline-offset: -2px;
+  background: var(--color-accent-soft);
+}
+
+/* —— 加载失败告警卡与 390 宽不重排的重试胶囊 —— */
+#builds.pane .cbo-load-error {
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  line-height: 1.5;
+}
+#builds.pane .cbo-load-error button {
+  flex: none;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+/* —— 平板与手机断点 —— */
+@media (max-width: 1100px) {
+  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading {
+    font-size: 40px;
+  }
+  #builds.pane .cbo-layout {
+    grid-template-columns: minmax(0, 1fr) 296px;
+    gap: var(--space-4);
+  }
+  #builds.pane .cbo-card {
+    padding: var(--space-5);
+  }
+  #builds.pane .cbo-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  #builds.pane .cbo-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #builds.pane .cbo-steady {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
+  #builds.pane .cbo-res-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading {
+    font-size: var(--fs-h1);
+  }
+  #builds.pane .cbo-result {
+    padding: var(--space-5);
+  }
+  #builds.pane .cbo-result-head {
+    margin: calc(0px - var(--space-5)) calc(0px - var(--space-5)) 0;
+    padding: var(--space-5);
+  }
+  #builds.pane .cbo-result-head h3 {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 720px) {
+  #builds.pane .bo-catalog-head.sbx-hero {
+    margin-bottom: var(--space-4);
+  }
+  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading {
+    font-size: 30px;
+  }
+  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede {
+    font-size: var(--fs-sm);
+  }
+  #builds.pane .sbx-env-bar {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  #builds.pane .sbx-env-civ-picker {
+    flex: 1 1 170px;
+    width: auto;
+    min-width: 140px;
+  }
+  #builds.pane .cbo-layout,
+  #builds.pane .cbo-form,
+  #builds.pane .cbo-result,
+  #builds.pane .cbo-result-body {
+    gap: var(--space-4);
+  }
+  #builds.pane .cbo-card,
+  #builds.pane .cbo-steady {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  #builds.pane .cbo-card-head h3 {
+    font-size: var(--fs-h3);
+  }
+  #builds.pane .cbo-step-no {
+    width: 24px;
+    height: 24px;
+    font-size: var(--fs-xs);
+  }
+  #builds.pane .cbo-adv-fold,
+  #builds.pane .cbo-adv-fold .sbx-fold-btn {
+    border-radius: var(--radius-lg);
+  }
+  #builds.pane .cbo-adv-fold .sbx-fold-btn {
+    padding: var(--space-2) var(--space-3);
+  }
+  #builds.pane .cbo-adv-body {
+    padding: var(--space-3);
+  }
+  #builds.pane .cbo-res-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #builds.pane .cbo-steady .cbo-res strong {
+    font-size: 22px;
+  }
+  #builds.pane .cbo-steady .cbo-generate {
+    height: 48px;
+    min-height: 48px;
+  }
+  #builds.pane .cbo-result {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  #builds.pane .cbo-result-head {
+    margin: calc(0px - var(--space-4)) calc(0px - var(--space-4)) 0;
+    padding: var(--space-4);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  #builds.pane .cbo-result-head h3 {
+    font-size: 22px;
+  }
+  #builds.pane .cbo-result-head .note {
+    font-size: var(--fs-xs);
+  }
+  #builds.pane .cbo-result-head .cbo-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  #builds.pane .cbo-result-head .cbo-actions button {
+    flex: 1 1 150px;
+  }
+  #builds.pane .cbo-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #builds.pane .tl-step {
+    padding: var(--space-2) var(--space-3);
+  }
+  #builds.pane .tl-detail {
+    padding-left: var(--space-4);
+  }
+}
+
+@media (max-width: 380px) {
+  #builds.pane .cbo-card,
+  #builds.pane .cbo-steady,
+  #builds.pane .cbo-result {
+    padding: var(--space-3);
+  }
+  #builds.pane .cbo-result-head {
+    margin: calc(0px - var(--space-3)) calc(0px - var(--space-3)) 0;
+    padding: var(--space-3);
+  }
+  #builds.pane .tl-step .i {
+    width: 24px;
+    height: 24px;
+  }
+}

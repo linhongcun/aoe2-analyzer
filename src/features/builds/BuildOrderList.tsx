@@ -18,6 +18,7 @@ import {
 } from './sandboxLegacyKeys';
 import { useBuildMapNotice } from './useBuildMapNotice';
 import './sandboxPrimitives.css';
+import './sandbox-d2.css';
 
 type SandboxLocationState = { readonly buildsInvalidMapNotice?: string; readonly sandboxLegacyNotice?: string } | null;
 
@@ -48,7 +49,7 @@ function buildCleanedSearchParams(
   return next;
 }
 
-/** #/sandbox：单一自由推演工作区与旧方案对比/经典开局链接优雅降级（issue 2012 / issue 2014）。 */
+/** #/sandbox：单一自由推演工作区与旧方案对比/经典开局链接优雅降级（issue 2012 / issue 2014 / issue 2146）。 */
 export default function BuildOrderList() {
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
@@ -132,11 +133,7 @@ export default function BuildOrderList() {
   return (
     <section className="pane" id="builds">
       <Breadcrumbs />
-      <header className="bo-catalog-head">
-        <p className="ds-kicker">
-          <span className="ds-diamond" aria-hidden="true" />
-          <span>SANDBOX · DE {__DATA_SOURCES__.patch.build}</span>
-        </p>
+      <header className="bo-catalog-head sbx-hero">
         <h1 className="page-heading bo-catalog-title">沙盘</h1>
         <p className="bo-catalog-lede">选好文明与地图，按目标自由推演开局流程与经济曲线。</p>
       </header>

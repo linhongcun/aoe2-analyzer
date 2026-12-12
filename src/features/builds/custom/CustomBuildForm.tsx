@@ -151,7 +151,7 @@ export function CustomBuildForm({
       {/* 核心 1：目标时代 */}
       <section className="cbo-card cbo-card-compact" aria-labelledby="cbo-age-title">
         <div className="cbo-card-head ds-row-wrap">
-          <Icon name="castle" />
+          <span className="cbo-step-no" aria-hidden="true">1</span>
           <h3 id="cbo-age-title" tabIndex={-1}>目标时代</h3>
         </div>
         <AgePicker
@@ -178,7 +178,7 @@ export function CustomBuildForm({
       {/* 核心 2：持续产兵 */}
       <section className="cbo-card cbo-card-compact" aria-labelledby="cbo-prod-title">
         <div className="cbo-card-head ds-row-wrap">
-          <Icon name="swords" />
+          <span className="cbo-step-no" aria-hidden="true">2</span>
           <h3 id="cbo-prod-title">持续产兵</h3>
           <span className="note">决定落地分民配比</span>
         </div>
@@ -265,7 +265,7 @@ export function CustomBuildForm({
       {/* 核心 3：关键落地建筑 */}
       <section className="cbo-card cbo-card-compact" aria-labelledby="cbo-buildings-title">
         <div className="cbo-card-head ds-row-wrap">
-          <Icon name="hammer" />
+          <span className="cbo-step-no" aria-hidden="true">3</span>
           <h3 id="cbo-buildings-title">关键落地建筑</h3>
           <span className="sbx-pill num nw">
             已选 {totalBuildings}/{CUSTOM_MILESTONE_LIMIT} 座
