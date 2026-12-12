@@ -1,0 +1,501 @@
+/* issue 2156：单位详情 Direction 2。全部规则限定在 #unit.ud；深色只落在身份卡，共享 Detail 组件与其他详情页零波及。 */
+
+/* —— 身份区：面包屑留在画布，氛围图与内容同收进深色圆角卡 —— */
+#unit.ud .dh-hero-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 320px;
+  padding-bottom: var(--space-5);
+  border-bottom: 0;
+  background: var(--color-bg);
+}
+#unit.ud .dh-hero-stage > .dh-hero-top {
+  grid-row: 1;
+  z-index: 2;
+  margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  padding: var(--space-3) 0 var(--space-2);
+}
+#unit.ud .dh-hero-stage > .dh-hero-top .crumbs-row {
+  padding-bottom: 0;
+}
+#unit.ud .dh-hero-stage > .dh-hero-top > .ctx-bar {
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-1) 0 0;
+}
+#unit.ud .dh-hero-stage > .dh-hero-bg {
+  position: absolute;
+  grid-column: 1;
+  grid-row: 2 / 3;
+  top: 0;
+  right: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  bottom: 0;
+  left: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  z-index: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--color-bento-dark);
+  box-shadow: var(--shadow-2);
+}
+#unit.ud .dh-hero-stage > .dh-hero-body {
+  grid-row: 2;
+  z-index: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  align-items: center;
+  min-height: 260px;
+  margin: 0 max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  padding: var(--space-8) var(--space-10);
+  color: var(--color-bento-dark-text);
+}
+#unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-pattern {
+  background:
+    radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--color-bento-dark-accent) 15%, transparent) 0%, transparent 42%),
+    linear-gradient(135deg, var(--color-bento-dark-surface) 0%, var(--color-bento-dark) 58%);
+}
+#unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+  width: min(60%, 720px);
+  height: 100%;
+  object-position: var(--dh-art-pos, 64% 24%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-bento-dark) 55%, transparent) 18%, var(--color-bento-dark) 36%);
+  mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-bento-dark) 55%, transparent) 18%, var(--color-bento-dark) 36%);
+}
+#unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    var(--color-bento-dark) 0%,
+    color-mix(in srgb, var(--color-bento-dark) 97%, transparent) 34%,
+    color-mix(in srgb, var(--color-bento-dark) 88%, transparent) 46%,
+    color-mix(in srgb, var(--color-bento-dark) 46%, transparent) 60%,
+    color-mix(in srgb, var(--color-bento-dark) 10%, transparent) 74%,
+    transparent 88%
+  );
+}
+
+/* —— 身份卡文字、标签与操作 —— */
+#unit.ud .dh-hero .ud-icon {
+  width: 104px;
+  height: 104px;
+  border-color: color-mix(in srgb, var(--color-home-hero-btn-border) 58%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-bento-dark-surface);
+  box-shadow: none;
+}
+#unit.ud .dh-hero h1 {
+  color: var(--color-bento-dark-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-display);
+  font-weight: 750;
+  letter-spacing: 0;
+  line-height: 1.12;
+}
+#unit.ud .dh-hero h1 .civnote {
+  color: var(--color-bento-dark-sub);
+  font-size: 20px;
+  font-weight: 500;
+}
+#unit.ud .dh-hero .ud-en {
+  margin: 4px 0 0;
+  color: var(--color-bento-dark-sub);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+#unit.ud .dh-hero .dh-main {
+  min-width: 0;
+}
+#unit.ud .dh-hero .dh-main > .ud-kicker {
+  max-width: 56rem;
+  color: var(--color-bento-dark-sub);
+}
+#unit.ud .dh-hero .ud-tags {
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+#unit.ud .dh-hero .ud-tags .ud-tag,
+#unit.ud .dh-hero .ud-tags .dlcb.big {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-home-hero-btn-border) 54%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-bento-dark-surface) 84%, transparent);
+  color: var(--color-bento-dark-sub);
+  font-size: var(--fs-sm);
+  line-height: 1.25;
+}
+#unit.ud .dh-hero .ud-tags .dlcb.big {
+  padding-left: 5px;
+}
+#unit.ud .dh-hero .ud-tags > a.ud-tag {
+  min-width: 44px;
+  min-height: 44px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+#unit.ud .dh-hero .ud-tags > a.ud-tag:hover {
+  border-color: var(--color-bento-dark-accent);
+  background: color-mix(in srgb, var(--color-bento-dark-surface) 94%, transparent);
+  color: var(--color-bento-dark-text);
+}
+#unit.ud .dh-hero .dh-actions {
+  align-self: start;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+#unit.ud .dh-hero .eseg {
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--color-home-hero-btn-border) 54%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-bento-dark-surface) 84%, transparent);
+  box-shadow: none;
+}
+#unit.ud .dh-hero .eseg a {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  color: var(--color-bento-dark-sub);
+  font-weight: 600;
+}
+#unit.ud .dh-hero .eseg a.on,
+#unit.ud .dh-hero .eseg a.on:hover {
+  background: var(--color-bento-dark-text);
+  color: var(--color-bento-dark);
+  box-shadow: none;
+  font-weight: 750;
+}
+#unit.ud .dh-hero .detail-copy-button,
+#unit.ud .dh-hero .detail-copy-button:hover {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-home-hero-btn-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-home-hero-btn-bg);
+  color: var(--color-home-hero-text);
+  font-weight: 650;
+}
+#unit.ud .dh-hero .detail-copy-button:hover {
+  background: var(--color-home-hero-btn-bg-hover);
+}
+#unit.ud .dh-hero .detail-copy-button .ic {
+  color: var(--color-bento-dark-accent);
+}
+#unit.ud .dh-hero :is(a, button, input):focus-visible {
+  outline: 2px solid var(--color-home-hero-focus);
+  outline-offset: 2px;
+}
+#unit.ud .dh-hero .detail-copy-fallback {
+  border-color: var(--color-home-hero-btn-border);
+  box-shadow: var(--shadow-2);
+}
+
+/* —— 胶囊章节条 —— */
+#unit.ud nav.ud-jump {
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding-block: 6px;
+  border-bottom-color: var(--color-line);
+  background: var(--color-bg);
+}
+#unit.ud nav.ud-jump :is(a, button) {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+#unit.ud nav.ud-jump :is(a, button):hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+#unit.ud nav.ud-jump :is(a, button)[aria-current='location'],
+#unit.ud nav.ud-jump :is(a, button)[aria-current='location']:hover {
+  border: 0;
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  font-weight: 750;
+}
+#unit.ud nav.ud-jump :is(a, button):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-pill);
+}
+
+/* —— 选择文明与形态切换白卡 —— */
+#unit.ud .ds-shell > nav.detail-chapters + .ds-context-bar {
+  margin-block: var(--space-5);
+}
+#unit.ud .ds-context-bar .ud-civ {
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 8px var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#unit.ud .ds-context-bar .ud-civ-pick {
+  gap: var(--space-2) var(--space-3);
+}
+#unit.ud .ds-context-bar .cp-trigger {
+  min-height: 44px;
+  padding: 3px 10px 3px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+#unit.ud .ds-context-bar .ud-civ > .ud-kicker {
+  margin: 0;
+}
+#unit.ud .ds-shell > .ud-form-bar {
+  margin: var(--space-3) max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2)) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#unit.ud .ds-shell > .ud-form-bar.ud-form-one-way {
+  box-shadow:
+    var(--shadow-1),
+    inset 4px 0 0 var(--color-accent);
+}
+#unit.ud .ud-form-bar p {
+  margin: var(--space-1) 0 0;
+}
+#unit.ud .ud-form-bar .eseg,
+#unit.ud .ud-form-bar .eseg a {
+  border-radius: var(--radius-pill);
+}
+
+/* —— 阅读区：正文、右栏与全宽区统一白卡节奏 —— */
+#unit.ud .ds-main,
+#unit.ud .ds-main-rest,
+#unit.ud .ds-aside {
+  gap: var(--space-5);
+}
+#unit.ud .ds-full {
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+#unit.ud .ds-grid.has-aside {
+  row-gap: var(--space-5);
+}
+#unit.ud .ud-core,
+#unit.ud .ds-main-rest > section:not(#unit-sim),
+#unit.ud .ds-full > section:not(#unit-sim),
+#unit.ud .ds-aside .ds-card {
+  margin: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#unit.ud .ds-main-rest > section,
+#unit.ud .ds-full > section {
+  margin: 0;
+}
+#unit.ud .ds-main-rest > section > h2,
+#unit.ud .ds-full > section > h2,
+#unit.ud .ud-core h2,
+#unit.ud .ds-aside .ds-card-title,
+#unit.ud .ud-history .et-title {
+  font-size: 20px;
+  line-height: 1.3;
+}
+#unit.ud #unit-sim {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+}
+#unit.ud .ud-sim-entry,
+#unit.ud .ud-workspace {
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#unit.ud .ud-sim-entry {
+  padding: var(--space-6);
+}
+#unit.ud .ud-workspace {
+  padding: var(--space-4);
+}
+#unit.ud .ud-sim-entry .ud-btn,
+#unit.ud .ud-aside-ctas .ds-cta-primary,
+#unit.ud .ud-aside-ctas .ds-cta-secondary {
+  border-radius: var(--radius-pill);
+}
+
+/* —— 实时战力画像：属性小块、进度槽与分段控件 —— */
+#unit.ud #unit-core .ud-core-modes {
+  border-radius: var(--radius-pill);
+}
+#unit.ud #unit-core .ud-core-modes button {
+  border-radius: var(--radius-pill);
+}
+#unit.ud #unit-core .ud-stat-bars.ud-stat-grid > .ud-bar-tile {
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#unit.ud #unit-core .ud-bar-tile .ud-stat-val {
+  font-size: 26px;
+}
+#unit.ud #unit-core .ud-bar-track {
+  background: var(--color-surface);
+}
+#unit.ud #unit-core .ud-core-open-sim,
+#unit.ud .ds-aside .ud-btn {
+  border-radius: var(--radius-pill);
+}
+
+/* —— 平板横排卡：901–1100 保持右侧操作，721–900 操作移到第二行 —— */
+@media (max-width: 1100px) {
+  #unit.ud .dh-hero-stage > .dh-hero-body {
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-8);
+  }
+  #unit.ud .dh-hero .ud-icon {
+    width: 88px;
+    height: 88px;
+  }
+  #unit.ud .dh-hero h1 {
+    font-size: 40px;
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    width: min(64%, 640px);
+  }
+}
+@media (max-width: 900px) {
+  #unit.ud .dh-hero-stage {
+    min-height: 260px;
+    padding-bottom: var(--space-4);
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-bg {
+    border-radius: var(--radius-lg);
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-4) var(--space-5);
+    min-height: 0;
+    padding: var(--space-6);
+  }
+  #unit.ud .dh-hero .ud-icon {
+    width: 80px;
+    height: 80px;
+  }
+  #unit.ud .dh-hero h1 {
+    font-size: 36px;
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-body > .dh-actions {
+    grid-column: 1 / -1;
+    align-self: end;
+    justify-content: flex-start;
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    width: min(66%, 600px);
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-top > .crumbs-row > nav.crumbs {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* —— 手机：氛围图变卡顶画窗，头像与标题压住画窗下沿，操作整行在卡底 —— */
+@media (max-width: 720px) {
+  #unit.ud .dh-hero-stage > .dh-hero-body {
+    gap: var(--space-3) var(--space-3);
+    padding: clamp(100px, 30vw, 170px) var(--space-4) var(--space-4);
+  }
+  #unit.ud .dh-hero .dh-media {
+    align-self: start;
+  }
+  #unit.ud .dh-hero .ud-icon {
+    width: 64px;
+    height: 64px;
+  }
+  #unit.ud .dh-hero h1 {
+    font-size: 30px;
+    line-height: 1.15;
+  }
+  #unit.ud .dh-hero h1 .civnote {
+    font-size: 14px;
+  }
+  #unit.ud .dh-hero .ud-en {
+    font-size: 14px;
+  }
+  #unit.ud .dh-hero .ud-tags {
+    gap: 6px;
+  }
+  #unit.ud .dh-hero .ud-tags :is(span.ud-tag, .dlcb.big) {
+    min-height: 30px;
+    padding-block: 3px;
+  }
+  #unit.ud .dh-hero .ud-tags > a.ud-tag {
+    min-height: 44px;
+  }
+  #unit.ud .dh-hero .dh-actions {
+    width: 100%;
+    margin-top: var(--space-2);
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: clamp(150px, 44vw, 240px);
+    object-position: var(--dh-art-pos-mobile, var(--dh-art-pos, 64% 24%));
+    -webkit-mask-image: linear-gradient(180deg, var(--color-bento-dark) 0%, var(--color-bento-dark) 58%, transparent 100%);
+    mask-image: linear-gradient(180deg, var(--color-bento-dark) 0%, var(--color-bento-dark) 58%, transparent 100%);
+  }
+  #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-scrim {
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--color-bento-dark) 8%, transparent) 24%,
+      color-mix(in srgb, var(--color-bento-dark) 66%, transparent) 52%,
+      var(--color-bento-dark) 76%,
+      var(--color-bento-dark) 100%
+    );
+  }
+  #unit.ud nav.ud-jump :is(a, button) {
+    padding: 0 14px;
+  }
+  #unit.ud .ds-main,
+  #unit.ud .ds-main-rest,
+  #unit.ud .ds-aside,
+  #unit.ud .ds-full,
+  #unit.ud #unit-sim {
+    gap: var(--space-4);
+  }
+  #unit.ud .ds-full {
+    margin-top: var(--space-4);
+  }
+  #unit.ud .ud-core,
+  #unit.ud .ds-main-rest > section:not(#unit-sim),
+  #unit.ud .ds-full > section:not(#unit-sim),
+  #unit.ud .ds-aside .ds-card,
+  #unit.ud .ud-sim-entry {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  #unit.ud .ud-workspace {
+    border-radius: var(--radius-lg);
+  }
+  #unit.ud .ds-main-rest > section > h2,
+  #unit.ud .ds-full > section > h2,
+  #unit.ud .ud-core h2,
+  #unit.ud .ds-aside .ds-card-title,
+  #unit.ud .ud-history .et-title {
+    font-size: 18px;
+  }
+}
