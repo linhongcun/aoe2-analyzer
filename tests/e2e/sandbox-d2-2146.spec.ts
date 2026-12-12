@@ -49,13 +49,15 @@ const KNOWN_LABEL_MISMATCH_TARGETS = new Set([
   '.tl-step[aria-label="20 约 10:26 达到点封人口后立即点击封建时代。"]',
   '.tl-step[aria-label="23 约 10:01 升封途中补建过渡农田衔接自然粮。"]',
   '.tl-step[aria-label="24 约 10:21 升封途中补建过渡农田衔接自然粮。"]',
-  'li[data-step="24"] > .tl-step',
   '.tl-step[aria-label="27 约 13:26 封建期按城堡配比补充村民。"]',
   '.tl-step[aria-label="28 约 13:51 封建期按城堡配比补充村民。"]',
   '.tl-step[aria-label="51 约 21:06 产地就绪后启动首轮稳态军事训练。"]',
 ]);
 
-function isKnownLabelMismatch(target: string): boolean {
+function isKnownLabelMismatch(target: string, html: string): boolean {
+  if (target === 'li[data-step="24"] > .tl-step') {
+    return html.includes('aria-label="25 约 12:36 到达封建时代，建造核心建筑并推进封建经济。"');
+  }
   return KNOWN_LABEL_MISMATCH_TARGETS.has(target);
 }
 
@@ -65,7 +67,7 @@ async function collectUnexpectedAxe(page: Page): Promise<{ id: string; target: s
   for (const violation of result.violations) {
     for (const node of violation.nodes) {
       const target = node.target.join(' ');
-      if (!(violation.id === 'label-content-name-mismatch' && isKnownLabelMismatch(target))) {
+      if (!(violation.id === 'label-content-name-mismatch' && isKnownLabelMismatch(target, node.html))) {
         unexpected.push({ id: violation.id, target });
       }
     }
