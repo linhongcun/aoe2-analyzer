@@ -1,0 +1,664 @@
+/* issue 2087：文明详情 Direction 2 完成态。全部规则限定在 .civ-read 内，深色只落身份卡主体，浮层祖先不裁切。 */
+.civ-read .civ-identity {
+  margin-bottom: 0;
+  background: transparent;
+}
+.civ-read .civ-identity .dh-hero-bg { display: none; }
+
+/* 面包屑、报错/反馈与页头控制条在身份卡外。 */
+.civ-read .civ-identity .dh-hero-top {
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0 var(--space-3);
+}
+.civ-read .civ-identity .dh-hero-top .crumbs-row {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  min-width: min(100%, 220px);
+  padding: 0;
+}
+.civ-read .civ-identity .dh-hero-top .crumbs-row > nav.crumbs { flex: 0 1 auto; }
+.civ-read .civ-identity .dh-hero-top .crumbs-row > nav.crumbs,
+.civ-read .civ-identity .dh-hero-top .crumbs-row a { font-size: var(--fs-xs); }
+.civ-read .civ-identity .dh-hero-top .crumbs-row > a.fbbtn { margin-left: var(--space-2); }
+.civ-read .civ-top-controls {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: end;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
+.civ-read .civ-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.civ-read .civ-top-actions .civpick { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.civ-read .civ-top-actions .cp-trigger,
+.civ-read .civ-top-actions .civ-list-link,
+.civ-read .civ-top-actions .detail-copy-button.is-icon-only {
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+.civ-read .civ-top-actions .cp-trigger {
+  max-width: 100%;
+  padding: 3px 10px 3px 14px;
+  border-color: var(--color-border);
+  font-size: var(--fs-sm);
+}
+.civ-read .civ-top-actions .cp-trigger .cp-lab { white-space: nowrap; }
+.civ-read .civ-top-actions .cp-trigger .cp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.civ-read .civ-top-actions .civ-list-link {
+  padding: 0 14px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.civ-read .civ-top-actions :is(.cp-trigger, .civ-list-link, .detail-copy-button.is-icon-only):hover {
+  border-color: var(--color-accent-graphic);
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+.civ-read .civ-top-actions :is(.cp-trigger, .civ-list-link, .detail-copy-button.is-icon-only):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (min-width: 901px) {
+  .civ-read .civ-top-actions .cp-panel { left: auto; right: 0; }
+}
+
+.civ-read .civ-list-return-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  text-align: right;
+}
+
+/* 复制失败回退占据控制条下一行，绝不压盖身份卡标题或操作。 */
+.civ-read .civ-top-actions:has(.detail-copy-fallback) {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  justify-content: end;
+  align-items: center;
+}
+.civ-read .civ-top-actions .detail-copy.is-icon-only:has(.detail-copy-fallback) { display: contents; }
+.civ-read .civ-top-actions .detail-copy-fallback {
+  position: static;
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: none;
+  box-shadow: none;
+}
+.civ-read .civ-top-actions .detail-copy-fallback input { position: static; }
+.civ-read .civ-top-actions .detail-copy-toast,
+.civ-read .civ-top-actions .detail-copy-tip { z-index: 20; }
+
+/* 深石板蓝身份卡只落 dh-hero-body；文明线稿在独立装饰层反相并左右淡出。 */
+.civ-read .civ-identity .dh-hero-body {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-xl);
+  background: var(--color-bento-dark);
+  box-shadow: var(--shadow-2);
+  color: var(--color-bento-dark-text);
+}
+.civ-read .civ-identity.no-actions .dh-hero-body { grid-template-columns: auto minmax(0, 1fr); }
+.civ-read .civ-identity .dh-hero-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background-image: var(--civ-art, none);
+  background-repeat: no-repeat;
+  background-position: 72% center;
+  background-size: cover;
+  opacity: 0.13;
+  filter: invert(1);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-bento-dark-text) 24%, var(--color-bento-dark-text) 72%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-bento-dark-text) 24%, var(--color-bento-dark-text) 72%, transparent 100%);
+}
+.civ-read .civ-identity .dh-media,
+.civ-read .civ-identity .dh-main,
+.civ-read .civ-identity .dh-actions {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.civ-read .civ-identity .civ-crest {
+  display: block;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+}
+.civ-read .civ-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.civ-read .civ-identity .civ-official,
+.civ-read .civ-identity .civ-dlc {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.civ-read .civ-identity .civ-official {
+  padding: 3px 10px;
+  background: var(--color-bento-dark-gold);
+  color: var(--color-bento-dark);
+}
+.civ-read .civ-identity .civ-dlc {
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--color-bento-dark-text) 18%, transparent);
+  background: color-mix(in srgb, var(--color-bento-dark-surface) 72%, transparent);
+  color: var(--color-bento-dark-sub);
+  font-weight: 600;
+}
+.civ-read .civ-identity .civ-dlc img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.civ-read .civ-identity h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  margin: 0;
+  color: var(--color-bento-dark-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-display);
+  font-weight: 750;
+  letter-spacing: 0;
+  line-height: 1.12;
+}
+.civ-read .civ-identity h1 span {
+  margin: 0;
+  color: var(--color-bento-dark-sub);
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+.civ-read .civ-primary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.civ-read .civ-identity .civ-techtree-cta,
+.civ-read .civ-identity .civ-compare-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.civ-read .civ-identity .civ-techtree-cta,
+.civ-read .civ-identity .civ-techtree-cta:hover {
+  border: 0;
+  background: var(--color-home-hero-accent);
+  color: var(--color-home-hero-on-accent);
+}
+.civ-read .civ-identity .civ-techtree-cta:hover { background: var(--color-home-hero-accent-hover); }
+.civ-read .civ-identity .civ-compare-cta,
+.civ-read .civ-identity .civ-compare-cta:hover {
+  border: 1px solid var(--color-home-hero-btn-border);
+  background: var(--color-home-hero-btn-bg);
+  color: var(--color-home-hero-text);
+}
+.civ-read .civ-identity .civ-compare-cta:hover { background: var(--color-home-hero-btn-bg-hover); }
+.civ-read .civ-identity .civ-primary-actions .ic {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.civ-read .civ-identity .civ-primary-actions :is(a, button):focus-visible,
+.civ-read .civ-identity .civ-unique-shortcuts :is(a, button):focus-visible {
+  outline: 2px solid var(--color-home-hero-focus);
+  outline-offset: 2px;
+}
+
+/* 真实独特单位 / 独特科技快捷入口：只导航，不复述正文。 */
+.civ-read .civ-identity .dh-actions.civ-identity-unique {
+  align-self: stretch;
+  justify-content: stretch;
+  width: 100%;
+}
+.civ-read .civ-unique-shortcuts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  min-height: 177px;
+  padding: 20px 22px;
+  border: 1px solid color-mix(in srgb, var(--color-bento-dark-text) 9%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-bento-dark-surface) 78%, transparent);
+}
+.civ-read .civ-quick-group {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.civ-read .civ-quick-group > p {
+  margin: 0;
+  color: var(--color-bento-dark-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.civ-read .civ-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.civ-read .civ-quick-link,
+.civ-read .civ-quick-link:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 13px 5px 6px;
+  border: 1px solid color-mix(in srgb, var(--color-bento-dark-text) 8%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bento-dark-text) 8%, transparent);
+  color: var(--color-bento-dark-text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.civ-read .civ-quick-link:hover {
+  border-color: var(--color-bento-dark-accent);
+  background: color-mix(in srgb, var(--color-bento-dark-text) 13%, transparent);
+}
+.civ-read .civ-quick-link .uico {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  object-fit: contain;
+}
+.civ-read .civ-quick-link > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.civ-read .civ-unique-shortcuts:is(.is-loading, .is-error) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.civ-read .civ-unique-shortcuts:is(.is-loading, .is-error) > p {
+  margin: 0;
+  color: var(--color-bento-dark-sub);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.civ-read .civ-quick-retry,
+.civ-read .civ-quick-retry:hover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  background: var(--color-home-hero-accent);
+  color: var(--color-home-hero-on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.civ-read .civ-quick-retry:hover { background: var(--color-home-hero-accent-hover); }
+.civ-read .civ-quick-retry .ic { width: 15px; height: 15px; }
+
+/* 章节条：实底胶囊当前项、横向滚动与独立焦点描边。 */
+.civ-read nav.civ-chapters {
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 45px;
+  border-bottom-color: var(--color-line);
+  background: var(--color-bg);
+}
+.civ-read nav.civ-chapters :is(a, button) {
+  min-height: 32px;
+  margin: 6px 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.civ-read nav.civ-chapters :is(a, button):hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.civ-read nav.civ-chapters :is(a, button)[aria-current='location'] {
+  border: 0;
+  background: var(--color-home-hero-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-home-hero-on-accent) 18%, transparent);
+  color: var(--color-home-hero-on-accent);
+  font-weight: 750;
+}
+.civ-read nav.civ-chapters :is(a, button):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}
+
+/* 正文阅读节奏：章节条后 20px、卡片间距 20px。 */
+.civ-read .ds-shell > nav.detail-chapters + .ds-grid { margin-top: var(--space-5); }
+.civ-read .ds-main,
+.civ-read .ds-full { gap: var(--space-5); }
+.civ-read .ds-full { margin-top: var(--space-5); }
+.civ-read .ds-main > section,
+.civ-read .civ-techtree,
+.civ-read .civ-more,
+.civ-read .civ-patches,
+.civ-read .civ-formations {
+  border-color: var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.civ-read .ds-main > section > h2,
+.civ-read .civ-more > h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.civ-read .ds-main > section > h2 .ic {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--color-accent);
+}
+.civ-read .brow-action {
+  border-radius: var(--radius-pill);
+}
+.civ-read .brow-action:hover,
+.civ-read .brow-action:active,
+.civ-read .brow-action:focus-visible {
+  background: var(--color-link-soft);
+}
+.civ-read .civ-team {
+  border: 0;
+  background: color-mix(in srgb, var(--color-bento-gold) 27%, var(--color-surface));
+}
+.civ-read .civ-core-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bento-gold) 27%, var(--color-surface));
+  color: var(--color-text);
+}
+.civ-read .civ-core-error p { margin: 0; font-weight: 600; }
+.civ-read .civ-core-error button {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.civ-read .civ-core-error button:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
+
+/* 页末工具与右栏保持同一顺序和目的地。 */
+.civ-read .civ-more-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.civ-read .civ-more-tool,
+.civ-read .civ-more-tool:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.civ-read .civ-more-tool:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+}
+.civ-read .civ-more-tool .ic {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--color-accent);
+}
+.civ-read .civ-more-notes {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.civ-read .civ-more-notes p { margin: 0; }
+
+@media (max-width: 1100px) {
+  .civ-read .civ-identity .dh-hero-body {
+    grid-template-columns: auto minmax(0, 1.05fr) minmax(280px, 0.95fr);
+    gap: var(--space-5);
+    padding: var(--space-6);
+  }
+  .civ-read .civ-identity .civ-crest { width: 72px; height: 72px; }
+  .civ-read .civ-identity h1 { font-size: 40px; }
+  .civ-read .civ-unique-shortcuts { min-height: 191px; }
+  .civ-read .civ-quick-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+@media (max-width: 900px) {
+  .civ-read .civ-identity .dh-hero-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-6);
+  }
+  .civ-read .civ-identity .dh-actions.civ-identity-unique { grid-column: 1 / -1; }
+  .civ-read .civ-identity .civ-crest { width: 60px; height: 60px; }
+  .civ-read .civ-identity h1 { font-size: 36px; }
+}
+
+@media (max-width: 720px) {
+  .civ-read .ds-shell { --ds-gutter: 20px; }
+  .civ-read .civ-identity .dh-hero-top {
+    align-items: flex-start;
+    gap: var(--space-1) var(--space-3);
+    padding-top: var(--space-2);
+  }
+  .civ-read .civ-identity .dh-hero-top .crumbs-row { flex: 1 1 100%; min-width: 0; }
+  .civ-read .civ-top-controls {
+    flex: 1 1 100%;
+    justify-items: stretch;
+    width: 100%;
+    margin-left: 0;
+  }
+  .civ-read .civ-top-actions {
+    flex-wrap: nowrap;
+    justify-content: stretch;
+    gap: 6px;
+    width: 100%;
+  }
+  .civ-read .civ-top-actions:has(.detail-copy-fallback) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    justify-content: stretch;
+  }
+  .civ-read .civ-top-actions .civpick {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .civ-read .civ-top-actions .cp-trigger {
+    justify-content: center;
+    width: 100%;
+    padding-inline: 10px;
+  }
+  .civ-read .civ-top-actions .cp-trigger .cp-name,
+  .civ-read .civ-top-actions .cp-trigger .ico { display: none; }
+  .civ-read .civ-top-actions .civ-list-link {
+    flex: 0 0 auto;
+    padding-inline: 12px;
+  }
+  .civ-read .civ-list-return-note { text-align: left; }
+
+  .civ-read .civ-identity .dh-hero-body {
+    gap: var(--space-4) var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  .civ-read .civ-identity .dh-hero-body::before { background-position: 78% center; }
+  .civ-read .civ-identity .dh-media { align-self: start; }
+  .civ-read .civ-identity .civ-crest {
+    width: 52px;
+    height: 56px;
+    margin-top: 1px;
+  }
+  .civ-read .civ-identity-meta {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .civ-read .civ-identity .civ-official,
+  .civ-read .civ-identity .civ-dlc {
+    min-height: 24px;
+    padding-block: 2px;
+    font-size: var(--fs-xs);
+  }
+  .civ-read .civ-identity h1 {
+    gap: 1px var(--space-2);
+    font-size: 30px;
+    line-height: 1.15;
+  }
+  .civ-read .civ-identity h1 span { font-size: 14px; }
+  .civ-read .civ-primary-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  .civ-read .civ-identity .civ-techtree-cta,
+  .civ-read .civ-identity .civ-compare-cta {
+    min-height: 48px;
+    padding-inline: 8px;
+    font-size: var(--fs-sm);
+  }
+
+  .civ-read .civ-unique-shortcuts {
+    gap: var(--space-3);
+    min-height: 109px;
+    padding: var(--space-4) 0 0;
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--color-bento-dark-text) 16%, transparent);
+    border-radius: 0;
+    background: transparent;
+  }
+  .civ-read .civ-quick-group {
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: center;
+  }
+  .civ-read .civ-quick-group > p { font-size: var(--fs-xs); }
+  .civ-read .civ-quick-links { gap: 6px; }
+  .civ-read .civ-quick-link,
+  .civ-read .civ-quick-link:hover {
+    flex: 0 1 calc(50% - 3px);
+    min-height: 44px;
+    padding: 4px 8px 4px 5px;
+    font-size: var(--fs-sm);
+  }
+  .civ-read .civ-quick-link .uico {
+    width: 24px;
+    height: 24px;
+  }
+  .civ-read .civ-unique-shortcuts:is(.is-loading, .is-error) {
+    align-items: center;
+    padding-top: var(--space-4);
+  }
+
+  .civ-read .ds-shell > nav.detail-chapters + .ds-grid { margin-top: var(--space-4); }
+  .civ-read .ds-main,
+  .civ-read .ds-full { gap: var(--space-4); }
+  .civ-read .ds-full { margin-top: var(--space-4); }
+  .civ-read .civ-more-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 374px) {
+  .civ-read .ds-shell { --ds-gutter: 16px; }
+  .civ-read .civ-identity .dh-hero-body { padding: var(--space-4); }
+  .civ-read .civ-top-actions .civ-list-link { padding-inline: 10px; }
+  .civ-read .civ-identity .civ-techtree-cta,
+  .civ-read .civ-identity .civ-compare-cta { font-size: var(--fs-xs); }
+  .civ-read .civ-more-tools { gap: var(--space-2); }
+  .civ-read .civ-more-tool,
+  .civ-read .civ-more-tool:hover { font-size: var(--fs-xs); white-space: normal; }
+}
