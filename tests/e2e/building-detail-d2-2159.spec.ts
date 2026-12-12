@@ -132,6 +132,58 @@ test('D2-1 深色身份卡、无英文眉题且与章节条保持断点间距', 
   }
 });
 
+test('D2-1R 横向卡氛围图右缘贴齐且小屏画窗不变', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  const artGeometry = async () =>
+    page.evaluate(() => {
+      const bgEl = document.querySelector('.dh-hero-bg');
+      const artEl = document.querySelector<HTMLImageElement>('.dh-hero-art');
+      if (!bgEl || !artEl) return null;
+      const bg = bgEl.getBoundingClientRect();
+      const art = artEl.getBoundingClientRect();
+      const style = getComputedStyle(artEl);
+      return {
+        bgX: bg.x,
+        bgRight: bg.right,
+        bgHeight: bg.height,
+        artX: art.x,
+        artRight: art.right,
+        artWidth: art.width,
+        artHeight: art.height,
+        rightGap: bg.right - art.right,
+        leftGap: art.x - bg.x,
+        cssRight: style.right,
+        horizontalMask: style.maskImage.includes('90deg'),
+        naturalWidth: artEl.naturalWidth,
+      };
+    });
+
+  for (const width of [721, 768, 900, 901, 1280] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openHash('/building/82', { ready: '#building h1', viewport: { width, height: 900 }, theme, waitFonts: true });
+      const art = await artGeometry();
+      expect(art, `${width}px ${theme} 氛围图节点必须存在`).not.toBeNull();
+      expect(art!.naturalWidth, `${width}px ${theme} 氛围图必须加载可见`).toBeGreaterThan(0);
+      expect(art!.artWidth).toBeGreaterThan(0);
+      expect(art!.artHeight).toBeGreaterThan(0);
+      expect(art!.cssRight, `${width}px ${theme} 氛围图保留原 right:0 锚点`).toBe('0px');
+      expect(art!.horizontalMask, `${width}px ${theme} 横向卡保留向左渐隐`).toBe(true);
+      expect(Math.abs(art!.rightGap), `${width}px ${theme} 氛围图右缘必须贴齐身份卡右缘`).toBeLessThanOrEqual(1);
+    }
+  }
+
+  for (const width of [390, 720] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openHash('/building/82', { ready: '#building h1', viewport: { width, height: width === 390 ? 844 : 900 }, theme, waitFonts: true });
+      const art = await artGeometry();
+      expect(art, `${width}px ${theme} 小屏氛围图节点必须存在`).not.toBeNull();
+      expect(Math.abs(art!.leftGap), `${width}px ${theme} 小屏画窗左缘不变`).toBeLessThanOrEqual(1);
+      expect(Math.abs(art!.rightGap), `${width}px ${theme} 小屏画窗右缘不变`).toBeLessThanOrEqual(1);
+      expect(art!.artHeight, `${width}px ${theme} 小屏仍是卡顶画窗而不是整卡背景`).toBeLessThan(art!.bgHeight);
+    }
+  }
+});
+
 test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   for (const width of [360, 390] as const) {

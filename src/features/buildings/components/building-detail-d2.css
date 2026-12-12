@@ -352,6 +352,7 @@
     justify-content: flex-start;
   }
   #building.bd .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    left: auto;
     width: min(66%, 600px);
   }
   #building.bd .dh-hero-stage > .dh-hero-top > .crumbs-row > nav.crumbs {
