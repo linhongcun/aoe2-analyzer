@@ -51,6 +51,7 @@ import { useBuildingHistoryScroll } from './useBuildingHistoryScroll';
 import { useBuildingRankStability } from './useBuildingRankStability';
 import { WallAgeChanges } from './WallAgeChanges';
 import './building-detail.css';
+import './building-detail-d2.css';
 
 const POP_ANCHOR = 'pop';
 const BuildingSimulator = lazy(() => import('./BuildingSimulator'));
@@ -236,7 +237,6 @@ export default function BuildingDetail() {
             className="bd-id"
             dataT="building-identity"
             media={<div className="bd-icon"><BuildingIcon b={b} big /></div>}
-            eyebrow={<p className="dh-kicker">BUILDING PROFILE</p>}
             title={<h1>{b.zh}</h1>}
             subtitle={<p className="bd-en">{b.en}</p>}
             tags={
