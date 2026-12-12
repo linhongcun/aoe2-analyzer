@@ -104,6 +104,116 @@ async function expectStepRowsKeepBaselineGeometry(page: Page, label: string): Pr
   expect(bad, `${label}：51 个步骤说明不得被序号/时间装饰挤到下一行`).toEqual([]);
 }
 
+const BASELINE_STEP_ICON_WIDTH = 20;
+const BASELINE_STEP_TIME_WIDTH = 56;
+
+function expectPxNear(actual: number, expected: number, message: string, tolerance = 0.8): void {
+  expect(Math.abs(actual - expected), `${message}：期望 ${expected}px，实测 ${actual}px`).toBeLessThanOrEqual(tolerance);
+}
+
+async function expectStepRowsBaselineBox(page: Page, width: number, label: string): Promise<void> {
+  const metrics = await page.locator('.tl-steps').evaluate((steps) => {
+    const round = (value: number) => Math.round(value * 100) / 100;
+    const unique = (values: number[]) => [...new Set(values.map(round))];
+    const result = steps.closest('.cbo-result');
+    const rows = [...steps.querySelectorAll('.tl-step')];
+    const first = rows[0];
+    if (!result || !first) return null;
+    const resultRect = result.getBoundingClientRect();
+    const resultStyle = getComputedStyle(result);
+    const rootStyle = getComputedStyle(document.documentElement);
+    const li = first.closest('li');
+    const numberAt = (value: string) => parseFloat(value) || 0;
+    return {
+      rowCount: rows.length,
+      rowWidths: unique(rows.map((row) => row.getBoundingClientRect().width)),
+      noteLefts: unique(rows.map((row) => row.querySelector('.n')?.getBoundingClientRect().left ?? Number.NaN)),
+      timeTextLefts: unique(
+        rows.map((row) => {
+          const time = row.querySelector('.t');
+          if (!time) return Number.NaN;
+          return time.getBoundingClientRect().left + numberAt(getComputedStyle(time).paddingLeft);
+        }),
+      ),
+      resultX: resultRect.x,
+      resultWidth: resultRect.width,
+      resultBorderLeft: numberAt(resultStyle.borderLeftWidth),
+      resultBorderRight: numberAt(resultStyle.borderRightWidth),
+      liBorderLeft: li ? numberAt(getComputedStyle(li).borderLeftWidth) : 0,
+      space2: numberAt(rootStyle.getPropertyValue('--space-2')),
+      space3: numberAt(rootStyle.getPropertyValue('--space-3')),
+      space4: numberAt(rootStyle.getPropertyValue('--space-4')),
+    };
+  });
+  expect(metrics, `${label}：结果步骤区必须存在`).not.toBeNull();
+  if (!metrics) return;
+  expect(metrics.rowCount, `${label}：固定样本必须有 51 个步骤`).toBe(51);
+  expect(metrics.rowWidths, `${label}：51 个步骤行宽必须一致`).toHaveLength(1);
+  expect(metrics.noteLefts, `${label}：51 个说明文字起点必须一致`).toHaveLength(1);
+  expect(metrics.timeTextLefts, `${label}：51 个时间文字起点必须一致`).toHaveLength(1);
+
+  const baselineResultPad = width <= 380 ? metrics.space2 : width <= 720 ? metrics.space3 : metrics.space4;
+  const baselineStepPad = width <= 720 ? metrics.space3 : metrics.space4;
+  const baselineGap = metrics.space3;
+  const expectedRowWidth = metrics.resultWidth - metrics.resultBorderLeft - metrics.resultBorderRight - baselineResultPad * 2 - metrics.liBorderLeft;
+  const expectedTimeTextLeft =
+    metrics.resultX + metrics.resultBorderLeft + baselineResultPad + metrics.liBorderLeft + baselineStepPad + BASELINE_STEP_ICON_WIDTH + baselineGap;
+  const expectedNoteLeft = expectedTimeTextLeft + BASELINE_STEP_TIME_WIDTH + baselineGap;
+
+  expectPxNear(metrics.rowWidths[0] ?? 0, expectedRowWidth, `${label}：步骤行可用宽度必须恢复主干预算`);
+  expectPxNear(metrics.timeTextLefts[0] ?? 0, expectedTimeTextLeft, `${label}：时间文字起点必须保持主干位置`);
+  expectPxNear(metrics.noteLefts[0] ?? 0, expectedNoteLeft, `${label}：说明文字起点必须保持主干位置`);
+}
+
+async function expectFixedSampleStepLineContract(page: Page, width: number, label: string): Promise<void> {
+  const rows = await page.locator('.tl-step').evaluateAll((els) =>
+    els.map((el) => {
+      const note = el.querySelector('.n');
+      return {
+        height: el.getBoundingClientRect().height,
+        noteHeight: note?.getBoundingClientRect().height ?? 0,
+      };
+    }),
+  );
+  expect(rows, `${label}：固定样本必须有 51 个步骤`).toHaveLength(51);
+  const total = rows.reduce((sum, row) => sum + row.height, 0);
+  const expectedTotals = new Map([
+    [360, 3264.39],
+    [375, 2956.89],
+    [379, 2956.89],
+    [380, 2956.89],
+    [381, 2956.89],
+    [389, 2956.89],
+    [390, 2956.89],
+    [720, 2467.64],
+    [721, 2508.09],
+    [900, 2508.09],
+    [901, 2508.09],
+    [1100, 2508.09],
+    [1101, 2508.09],
+    [1280, 2508.09],
+    [1440, 2508.09],
+  ]);
+  const expectedTotal = expectedTotals.get(width);
+  expect(expectedTotal, `${label}：该宽度必须有固定样本主干高度基线`).toBeDefined();
+  expectPxNear(total, expectedTotal ?? 0, `${label}：51 行累计高度必须保持主干结构`, 1);
+
+  const narrowWidths = [375, 379, 380, 381, 389, 390];
+  const sensitive = width === 360 ? [3, 50] : narrowWidths.includes(width) ? [26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] : [];
+  for (const index of sensitive) {
+    const row = rows[index - 1];
+    expectPxNear(row?.height ?? 0, 44, `${label}：第 ${index} 步不得因宽度缩减额外换行`, 0.35);
+    expectPxNear(row?.noteHeight ?? 0, 24.75, `${label}：第 ${index} 步说明必须保持一行`, 0.35);
+  }
+  if (narrowWidths.includes(width)) {
+    for (const index of [27, 28]) {
+      const row = rows[index - 1];
+      expectPxNear(row?.height ?? 0, 72.55, `${label}：第 ${index} 步卡点行不得额外换行`, 0.35);
+      expectPxNear(row?.noteHeight ?? 0, 24.75, `${label}：第 ${index} 步说明必须保持一行`, 0.35);
+    }
+  }
+}
+
 async function stepChromeMetrics(page: Page, index: number): Promise<{ height: number; paddingTop: number; prefixWidth: number; circleWidth: number; circleHeight: number }> {
   return page.locator(`[data-step="${index}"] .tl-step`).evaluate((el) => {
     const rect = el.getBoundingClientRect();
@@ -194,9 +304,11 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   const desktopBottleneckStep = await stepChromeMetrics(page, 24);
   expect(desktopBottleneckStep.height).toBeGreaterThan(desktopNormalStep.height);
 
-  for (const width of [720, 721] as const) {
+  for (const width of [360, 375, 379, 380, 381, 389, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const) {
     await page.setViewportSize({ width, height: width <= 720 ? 844 : 900 });
     await expectStepRowsKeepBaselineGeometry(page, `${width}px 边界结果`);
+    await expectFixedSampleStepLineContract(page, width, `${width}px 边界结果`);
+    await expectStepRowsBaselineBox(page, width, `${width}px 边界结果`);
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
