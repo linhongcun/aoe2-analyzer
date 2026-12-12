@@ -118,12 +118,12 @@ interface ReasonLineReference {
 async function measureReasonLineReference(page: Page): Promise<ReasonLineReference> {
   return page.evaluate(() => {
     const makeLine = (withIcon: boolean) => {
-      const row = document.createElement('span');
-      row.className = 'tl-step';
-      const reason = document.createElement('span');
-      reason.className = 'r';
-      const line = document.createElement('span');
-      line.className = 'rl';
+      const line = document.createElement('div');
+      line.style.display = 'flex';
+      line.style.alignItems = 'baseline';
+      line.style.gap = '2px';
+      line.style.fontSize = '12px';
+      line.style.lineHeight = 'inherit';
       if (withIcon) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('width', '14');
@@ -132,16 +132,13 @@ async function measureReasonLineReference(page: Page): Promise<ReasonLineReferen
         line.appendChild(svg);
       }
       const text = document.createElement('span');
-      text.className = 'rr';
       text.textContent = '独立参照 abc 123';
       line.appendChild(text);
-      reason.appendChild(line);
-      row.appendChild(reason);
-      return { row, line };
+      return { row: line, line };
     };
     const host = document.createElement('div');
     host.setAttribute('data-t', 'd2-reason-line-reference');
-    host.style.cssText = 'position:absolute;left:-10000px;top:0;width:600px;visibility:hidden;';
+    host.style.cssText = 'position:absolute;left:-10000px;top:0;width:800px;visibility:hidden;';
     const plain = makeLine(false);
     const icon = makeLine(true);
     host.append(plain.row, icon.row);
