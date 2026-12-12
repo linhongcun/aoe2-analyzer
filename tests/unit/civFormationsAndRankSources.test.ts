@@ -52,6 +52,7 @@ const building = (id: number) => CORE.buildingById[id]!;
 const byCiv = new Map(civFormationContent.map((entry) => [entry.civ, entry] as const));
 const allRoutes = civFormationContent.flatMap((entry) => entry.routes.map((route) => [entry.civ, route] as const));
 const formationWeaknessLock = {
+  'aztecs-garland-infantry': '两种搭档都耗金，也怕强弓拉扯。已升剑士线优先用冠军剑士，敌方步兵多且城堡能持续补兵时才考虑转精锐豹勇士。',
   'khmer-hussar-heavy-scorpion': '高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会',
   'portuguese-cavalier-gunpowder-bbc': '重装骑士与火枪双金耗金高且缺钻井采金法，1v1 拖长战线金矿枯竭后续航承压',
   'danes-jomsviking-so-skirmisher': '无劲弩、火枪、手推炮、重骑与游侠；重型投石车自动交战极易误伤前排约姆斯，须控火或拉距',
@@ -73,7 +74,9 @@ const formationWeaknessLock = {
   'jurchens-steppe-siege-field': '草原枪、铁浮屠、掷弹兵与火箭推车均耗金须控金流；铁浮屠近战盾对远程零格挡忌顶强弓齐射',
   'mapuche-kona-bolas': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠掷石绳骑拉扯',
   'mapuche-kona-slinger': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯',
+  'teutons-paladin-skirmisher': '游侠耗金，掷矛射程短，怕骑射拉扯。烈堤司无视护甲，可用长戟兵掩护已有火枪手集火。敌少且能安全操作时才考虑僧侣招降',
   'tatars-steppe-hca-zero-castle': '无城堡缺征招，PK 要取消丝护甲。攻城武器厂升重型冲车拆防，建城可造巨型投石机，丝护甲和帖木儿攻城术另研。',
+  'byzantines-cataphract': '城堡忙时，先靠兵营的折扣长戟和靶场的折扣精锐掷矛撑线。步兵持续压阵再补甲胄、酌研后勤学，长戟挡不住重骑再补重装骆驼',
 } as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
@@ -155,7 +158,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('cd68c802446ee4ea5e2db287e0f80651a598f97b30e236b39b654008c9528c66');
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('f0c7f92712e6f4ee16c611eb917a61f3c5a0a1b30f6260db966626dcb4e694ee');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
