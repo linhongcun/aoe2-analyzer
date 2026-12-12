@@ -77,6 +77,7 @@ const formationWeaknessLock = {
   'teutons-paladin-skirmisher': '游侠耗金，掷矛射程短，怕骑射拉扯。烈堤司无视护甲，可用长戟兵掩护已有火枪手集火。敌少且能安全操作时才考虑僧侣招降',
   'tatars-steppe-hca-zero-castle': '无城堡缺征招，PK 要取消丝护甲。攻城武器厂升重型冲车拆防，建城可造巨型投石机，丝护甲和帖木儿攻城术另研。',
   'byzantines-cataphract': '城堡忙时，先靠兵营的折扣长戟和靶场的折扣精锐掷矛撑线。步兵持续压阵再补甲胄、酌研后勤学，长戟挡不住重骑再补重装骆驼',
+  'mayans-arbalester-eagle-field': '双金吃紧遇群弓，靶场升精锐掷矛手后每名25食35木，无需城堡。多投一矛须在城堡研究胡尔切掷矛兵，一次花300食300金',
 } as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
@@ -158,7 +159,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('f0c7f92712e6f4ee16c611eb917a61f3c5a0a1b30f6260db966626dcb4e694ee');
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('fab46cc32d7502e82acd478af00b4a189363b0028a0a90c8f7519c81d3c82b81');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
