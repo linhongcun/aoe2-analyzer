@@ -65,6 +65,7 @@ import { VillagerGather } from './VillagerGather';
 import './unit-detail.css';
 import './unit-detail-1283.css';
 import '../../../shared/ui/detailHeaderChips.css';
+import './unit-detail-d2.css';
 
 export default function UnitDetail() {
   const loc = useLocation(), nav = useNavigate(), navigator = useContext(UNSAFE_NavigationContext).navigator;
@@ -196,7 +197,6 @@ export default function UnitDetail() {
             }}
             topRow={<><Breadcrumbs current={u.zh} /><TreeSummaryReturn civ={context} kind="u" id={u.id} /></>}
             className="ud-id" dataT="unit-identity" media={<div className="ud-icon"><UnitIcon u={u} big /></div>}
-            eyebrow={<p className="dh-kicker">UNIT PROFILE</p>}
             title={<h1>{u.zh}{(relation || peers.length > 0 || Boolean(peerComparison?.confusableNotice)) && <span className="civnote">{civNote(u, cz)}</span>}</h1>}
             subtitle={<p className="ud-en">{u.en}</p>}
             tags={
