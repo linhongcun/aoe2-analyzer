@@ -151,37 +151,105 @@ test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧�
       const decY = (rects.dec.top + rects.dec.bottom) / 2;
       const inputY = (rects.input.top + rects.input.bottom) / 2;
       const incY = (rects.inc.top + rects.inc.bottom) / 2;
-      const points = [
-        ...ABSOLUTE_POINTS[width].entries.map(([name, x]) => ({ name, x, y: ABSOLUTE_POINTS[width].y })),
-        { name: 'dec-center', x: (rects.dec.left + rects.dec.right) / 2, y: decY },
-        { name: 'dec-right-inner-equidistant', x: rects.dec.right - (width === 900 ? 0.5 : 0.75), y: decY },
-        { name: 'input-left-inner-0.125', x: rects.input.left + 0.125, y: inputY },
-        { name: 'input-right-inner-0.125', x: rects.input.right - 0.125, y: inputY },
-        { name: 'inc-left-inner-0.125', x: rects.inc.left + 0.125, y: incY },
-        { name: 'inc-center', x: (rects.inc.left + rects.inc.right) / 2, y: incY },
+      type ExpectedTarget = 'decrement' | 'input' | 'increment' | 'group';
+      type ClickPoint = { name: string; x: number; y: number; expect: ExpectedTarget; preset?: 'one' };
+      const controlPoint = (key: 'dec' | 'input' | 'inc', name: string, x: number, y: number, expect: ExpectedTarget, preset?: 'one'): ClickPoint => ({
+        name: `${key}-${name}`,
+        x,
+        y,
+        expect,
+        preset,
+      });
+      const points: ClickPoint[] = [
+        ...ABSOLUTE_POINTS[width].entries.map(([name, x]) => ({
+          name,
+          x,
+          y: ABSOLUTE_POINTS[width].y,
+          expect: name === 'abs-input-neighbor' ? ('input' as const) : ('decrement' as const),
+        })),
+        controlPoint('dec', 'center', (rects.dec.left + rects.dec.right) / 2, decY, 'decrement'),
+        controlPoint('dec', 'left-inner-0.125', rects.dec.left + 0.125, decY, 'decrement'),
+        controlPoint('dec', 'right-inner-0.125', rects.dec.right - 0.125, decY, 'decrement'),
+        controlPoint('dec', 'right-inner-0.5', rects.dec.right - 0.5, decY, 'decrement'),
+        controlPoint('dec', 'right-inner-0.75', rects.dec.right - 0.75, decY, 'decrement'),
+        controlPoint('dec', 'top-inner-0.0625', (rects.dec.left + rects.dec.right) / 2, rects.dec.top + 0.0625, 'decrement'),
+        controlPoint('dec', 'bottom-inner-0.0625', (rects.dec.left + rects.dec.right) / 2, rects.dec.bottom - 0.0625, 'decrement'),
+        controlPoint('input', 'center', (rects.input.left + rects.input.right) / 2, inputY, 'input'),
+        controlPoint('input', 'left-inner-0.125', rects.input.left + 0.125, inputY, 'input'),
+        controlPoint('input', 'right-inner-0.125', rects.input.right - 0.125, inputY, 'input'),
+        controlPoint('input', 'top-inner-0.0625', (rects.input.left + rects.input.right) / 2, rects.input.top + 0.0625, 'input'),
+        controlPoint('input', 'bottom-inner-0.0625', (rects.input.left + rects.input.right) / 2, rects.input.bottom - 0.0625, 'input'),
+        controlPoint('inc', 'center', (rects.inc.left + rects.inc.right) / 2, incY, 'increment'),
+        controlPoint('inc', 'left-inner-0.125-from-one', rects.inc.left + 0.125, incY, 'increment', 'one'),
+        controlPoint('inc', 'center-from-one', (rects.inc.left + rects.inc.right) / 2, incY, 'increment', 'one'),
+        controlPoint('inc', 'right-inner-0.125', rects.inc.right - 0.125, incY, 'increment'),
+        controlPoint('inc', 'top-inner-0.0625', (rects.inc.left + rects.inc.right) / 2, rects.inc.top + 0.0625, 'increment'),
+        controlPoint('inc', 'bottom-inner-0.0625', (rects.inc.left + rects.inc.right) / 2, rects.inc.bottom - 0.0625, 'increment'),
+        controlPoint('dec', 'right-boundary-minus-0.0625', rects.dec.right - 0.0625, decY, 'decrement'),
+        controlPoint('dec', 'right-boundary-exact', rects.dec.right, decY, 'group'),
+        controlPoint('dec', 'right-boundary-plus-0.0625', rects.dec.right + 0.0625, decY, 'input'),
+        controlPoint('input', 'right-boundary-minus-0.0625', rects.input.right - 0.0625, inputY, 'input'),
+        controlPoint('input', 'right-boundary-exact', rects.input.right, inputY, 'group'),
+        controlPoint('input', 'right-boundary-plus-0.0625', rects.input.right + 0.0625, inputY, 'increment'),
       ];
       for (const point of points) {
         await resetPointerScenario(page, openHash, width, theme);
+        if (point.preset === 'one') {
+          await page.getByRole('button', { name: '兵种 1 数量减 1', exact: true }).click();
+          await expect(page.locator('#train-total-qty-0')).toHaveValue('1');
+          await page.evaluate(() => {
+            (window as TapWindow).__trainTotal2172Events = [];
+          });
+        }
         await page.mouse.click(point.x, point.y);
-        const isInput = point.name.includes('input');
-        const isIncrement = point.name.startsWith('inc-');
-        const expectedQty = isInput ? '2' : isIncrement ? '3' : '1';
+        const expectedQty = point.expect === 'decrement' ? '1' : point.expect === 'increment' ? (point.preset === 'one' ? '2' : '3') : '2';
+        const expectedFood = expectedQty === '1' ? '50' : expectedQty === '2' ? '100' : '150';
         await expect(page.locator('#train-total-qty-0'), `${width} ${theme} ${point.name} 数量`).toHaveValue(expectedQty);
-        await expect(page.getByTestId('train-total-resource-Food')).toContainText(expectedQty === '1' ? '50' : expectedQty === '2' ? '100' : '150');
+        await expect(page.locator('.train-total-mini').first()).toContainText(new RegExp(`小计\\s*${expectedFood}`));
+        await expect(page.getByTestId('train-total-resource-Food')).toContainText(expectedFood);
+        if (point.expect === 'decrement') {
+          await expect
+            .poll(async () => page.evaluate(() => document.activeElement?.tagName), { message: `${width} ${theme} ${point.name} 禁用焦点退出` })
+            .toBe('BODY');
+        }
         const outcome = await page.evaluate(() => {
           const active = document.activeElement;
+          const mini = document.querySelector('.train-total-mini');
           return {
             events: (window as TapWindow).__trainTotal2172Events ?? [],
             active: active ? { tag: active.tagName, id: active.id, aria: active.getAttribute('aria-label') } : null,
+            mini: mini?.textContent ?? '',
           };
         });
         const down = outcome.events.find((event) => event.type === 'pointerdown');
         const click = outcome.events.find((event) => event.type === 'click');
-        const expectedControl = isInput ? '兵种 1 训练数量' : isIncrement ? '兵种 1 数量加 1' : '兵种 1 数量减 1';
-        expect(down?.target?.control?.aria, `${width} ${theme} ${point.name} pointerdown 目标`).toBe(expectedControl);
-        expect(click?.target?.control?.aria, `${width} ${theme} ${point.name} click 目标`).toBe(expectedControl);
-        if (isInput) expect(outcome.active?.id, `${width} ${theme} ${point.name} 输入框焦点`).toBe('train-total-qty-0');
-        if (isIncrement) expect(outcome.active?.aria, `${width} ${theme} ${point.name} 加号焦点`).toBe('兵种 1 数量加 1');
+        const expectedControl =
+          point.expect === 'input'
+            ? '兵种 1 训练数量'
+            : point.expect === 'increment'
+              ? '兵种 1 数量加 1'
+              : point.expect === 'decrement'
+                ? '兵种 1 数量减 1'
+                : null;
+        expect(down?.target?.control?.aria ?? null, `${width} ${theme} ${point.name} pointerdown 目标`).toBe(expectedControl);
+        expect(click?.target?.control?.aria ?? null, `${width} ${theme} ${point.name} click 目标`).toBe(expectedControl);
+        expect(
+          outcome.events.filter((event) => event.type === 'click'),
+          `${width} ${theme} ${point.name} 最多一次 click`,
+        ).toHaveLength(1);
+        if (point.expect === 'group') {
+          expect(down?.target?.control?.className, `${width} ${theme} ${point.name} 分隔归属`).toBe('qty-stepper');
+          expect(outcome.active?.tag, `${width} ${theme} ${point.name} 分隔不聚焦`).toBe('BODY');
+        }
+        if (point.expect === 'input') expect(outcome.active?.id, `${width} ${theme} ${point.name} 输入框焦点`).toBe('train-total-qty-0');
+        if (point.expect === 'increment') expect(outcome.active?.aria, `${width} ${theme} ${point.name} 加号焦点`).toBe('兵种 1 数量加 1');
+        if (point.expect === 'decrement') {
+          expect(outcome.active?.tag, `${width} ${theme} ${point.name} 禁用后失焦`).toBe('BODY');
+          expect(
+            outcome.events.some((event) => event.type === 'focusin' && event.target?.control?.aria === '兵种 1 数量减 1'),
+            `${width} ${theme} ${point.name} 减号先获焦`,
+          ).toBe(true);
+        }
         report.push({ width, theme, point, rects, outcome });
       }
     }
@@ -198,6 +266,12 @@ test('2172 键盘、禁用、占位与手填纠错保持原语义', async ({ pag
     const inc = page.getByRole('button', { name: '兵种 1 数量加 1', exact: true });
     const food = page.getByTestId('train-total-resource-Food');
     await expect(input).toHaveAttribute('placeholder', '1–1000');
+    const placeholderStyle = await input.evaluate((el) => {
+      const style = getComputedStyle(el, '::placeholder');
+      return { fontSize: style.fontSize, fontWeight: style.fontWeight, color: style.color };
+    });
+    expect(placeholderStyle.fontSize, `${theme} 占位字号`).toBe('13px');
+    expect(placeholderStyle.fontWeight, `${theme} 占位字重`).toBe('400');
     await expect(input).toHaveAttribute('inputmode', 'numeric');
     await expect(input).toHaveAttribute('aria-label', '兵种 1 训练数量');
 
@@ -235,6 +309,9 @@ test('2172 键盘、禁用、占位与手填纠错保持原语义', async ({ pag
       await expect(input, `${theme} ${JSON.stringify(raw)} 加号纠错`).toHaveValue('1');
       await expect(food).toContainText('50');
     }
+    await input.fill('1e2');
+    await inc.click();
+    await expect(input, `${theme} 科学计数法加号纠错`).toHaveValue('1');
     await input.fill('1.5');
     await inc.click();
     await expect(input).toHaveValue('2');
@@ -303,18 +380,23 @@ test('2172 成对计费、多行独立、复制重开、拒写回退与局部无
   await expect(page.getByTestId('train-total-row')).toHaveCount(2);
   await expect(page.getByTestId('train-total-resource-Food')).toContainText('250');
   await expect(page.locator('#train-total-qty-0')).toHaveAttribute('placeholder', '1–1000');
-  await page.getByRole('button', { name: '兵种 1 数量减 1', exact: true }).click();
-  await expect(page.locator('#train-total-qty-0')).toHaveValue('1');
-  await expect(page.locator('#train-total-qty-1')).toHaveValue('3');
+  await page.getByRole('button', { name: '兵种 2 数量减 1', exact: true }).click();
+  await expect(page.locator('#train-total-qty-0')).toHaveValue('2');
+  await expect(page.locator('#train-total-qty-1')).toHaveValue('2');
+  await expect(page.getByTestId('train-total-resource-Food')).toContainText('200');
+  await page.locator('#train-total-qty-1').fill('abc');
+  await expect(page.getByTestId('train-total-resource-Food')).toContainText('100');
+  await expect(page.getByTestId('train-total-result')).toContainText('已计入 1 / 2 行');
+  await page.locator('#train-total-qty-1').fill('2');
   await expect(page.getByTestId('train-total-resource-Food')).toContainText('200');
 
   const copy = page.getByRole('button', { name: '复制方案链接', exact: true });
   await copy.click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(decodeURIComponent(copied)).toContain('units=83:1,83:3');
+  expect(decodeURIComponent(copied)).toContain('units=83:2,83:2');
   await page.goto(copied);
-  await expect(page.locator('#train-total-qty-0')).toHaveValue('1');
-  await expect(page.locator('#train-total-qty-1')).toHaveValue('3');
+  await expect(page.locator('#train-total-qty-0')).toHaveValue('2');
+  await expect(page.locator('#train-total-qty-1')).toHaveValue('2');
   await expect(page.getByTestId('train-total-resource-Food')).toContainText('200');
 
   await page.evaluate(() => {
@@ -326,7 +408,7 @@ test('2172 成对计费、多行独立、复制重开、拒写回退与局部无
   await expect(manual).toBeVisible();
   await expect(manual).toBeFocused();
   const manualValue = await manual.inputValue();
-  expect(decodeURIComponent(manualValue)).toContain('units=83:1,83:3');
+  expect(decodeURIComponent(manualValue)).toContain('units=83:2,83:2');
   const selection = await manual.evaluate((el: HTMLInputElement) => ({ start: el.selectionStart, end: el.selectionEnd, length: el.value.length }));
   expect(selection.start).toBe(0);
   expect(selection.end).toBe(selection.length);
@@ -336,6 +418,25 @@ test('2172 成对计费、多行独立、复制重开、拒写回退与局部无
   await copy.click();
   await expect(manual).toHaveCount(0);
   await expect(page.locator('.calc-dock-note')).toContainText('链接已复制');
+
+  await openHash(ROUTE, { ready: '[data-testid="train-total-result"]' });
+  for (const qty of ['3', '2']) {
+    const singleInput = page.locator('#train-total-qty-0');
+    const expectedFood = qty === '3' ? '150' : '100';
+    await singleInput.fill(qty);
+    await expect(page.getByTestId('train-total-resource-Food')).toContainText(expectedFood);
+    await copy.click();
+    const copiedSingle = await page.evaluate(() => navigator.clipboard.readText());
+    expect(decodeURIComponent(copiedSingle)).toContain(`units=83:${qty}`);
+    const reopened = await context.newPage();
+    await reopened.goto(copiedSingle);
+    await expect(reopened.locator('#train-total-civ')).toHaveAttribute('data-value', 'Chinese');
+    await expect(reopened.locator('#train-total-age')).toHaveAttribute('data-value', '4');
+    await expect(reopened.locator('#train-total-qty-0')).toHaveValue(qty);
+    await expect(reopened.locator('.train-total-mini').first()).toContainText(new RegExp(`小计\\s*${expectedFood}`));
+    await expect(reopened.getByTestId('train-total-resource-Food')).toContainText(expectedFood);
+    await reopened.close();
+  }
 
   await expectAxeClean(page, { include: '.train-total-row .qty-stepper', label: '2172 数量步进器局部 Axe' });
   await expectUnobscured44Targets(page.locator('.train-total-row .qty-stepper > *'), '2172 步进器未遮挡连续热区');

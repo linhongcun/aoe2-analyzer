@@ -211,6 +211,11 @@
     -1px 0 0 var(--color-border),
     1px 0 0 var(--color-border);
 }
+.train-total-page .train-total-row .qty-stepper > input.qty-stepper-input::placeholder {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
 .train-total-page .train-total-row .qty-stepper > .qty-stepper-btn:focus-visible,
 .train-total-page .train-total-row .qty-stepper > input.qty-stepper-input:focus-visible {
   outline-offset: -3px;
