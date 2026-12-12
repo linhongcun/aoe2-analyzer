@@ -44,11 +44,22 @@ async function expectCommonTouchTargets(page: Page, label: string): Promise<void
   expect(bad, label).toEqual([]);
 }
 
+const KNOWN_LABEL_MISMATCH_TARGETS = new Set([
+  '#bociv',
+  '.tl-step[aria-label="20 约 10:26 达到点封人口后立即点击封建时代。"]',
+  '.tl-step[aria-label="23 约 10:01 升封途中补建过渡农田衔接自然粮。"]',
+  '.tl-step[aria-label="24 约 10:21 升封途中补建过渡农田衔接自然粮。"]',
+  'li[data-step="24"] > .tl-step',
+  '.tl-step[aria-label="27 约 13:26 封建期按城堡配比补充村民。"]',
+  '.tl-step[aria-label="28 约 13:51 封建期按城堡配比补充村民。"]',
+  '.tl-step[aria-label="51 约 21:06 产地就绪后启动首轮稳态军事训练。"]',
+]);
+
 function isKnownLabelMismatch(target: string): boolean {
-  return target === '#bociv' || target.includes('.tl-step');
+  return KNOWN_LABEL_MISMATCH_TARGETS.has(target);
 }
 
-async function expectSandboxAxeOnlyKnown(page: Page, label: string): Promise<void> {
+async function collectUnexpectedAxe(page: Page): Promise<{ id: string; target: string }[]> {
   const result = await new AxeBuilder({ page }).include('#builds').withTags(AXE_TAGS).analyze();
   const unexpected: { id: string; target: string }[] = [];
   for (const violation of result.violations) {
@@ -59,7 +70,53 @@ async function expectSandboxAxeOnlyKnown(page: Page, label: string): Promise<voi
       }
     }
   }
-  expect(unexpected, `${label}：除现网 CivPicker 与既有步骤行外不应新增 Axe 违规`).toEqual([]);
+  return unexpected;
+}
+
+async function expectSandboxAxeOnlyKnown(page: Page, label: string): Promise<void> {
+  const unexpected = await collectUnexpectedAxe(page);
+  expect(unexpected, `${label}：除现网 CivPicker 与既有带卡点原因步骤的精确节点外不应新增 Axe 违规`).toEqual([]);
+}
+
+async function expectStepRowsKeepBaselineGeometry(page: Page, label: string): Promise<void> {
+  const bad = await page.locator('.tl-step').evaluateAll((els) =>
+    els.flatMap((el, index) => {
+      const rect = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const time = el.querySelector('.t');
+      const note = el.querySelector('.n');
+      if (!time || !note) return [];
+      const timeRect = time.getBoundingClientRect();
+      const noteRect = note.getBoundingClientRect();
+      const gap = parseFloat(cs.gap);
+      const paddingY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const minHeight = parseFloat(cs.minHeight);
+      const naturalFloor = Math.max(minHeight, noteRect.height + paddingY);
+      const issues: string[] = [];
+      if (Math.abs(noteRect.left - timeRect.right - gap) > 1.5) issues.push('说明离开时间列首行');
+      if (noteRect.top > timeRect.top + 6) issues.push('说明落入下一 flex 行');
+      if (!el.querySelector('.r') && rect.height > naturalFloor + 1.5) issues.push('无卡点行高于自然行盒');
+      return issues.length ? [`${index + 1}:${issues.join('/')}`] : [];
+    }),
+  );
+  expect(bad, `${label}：51 个步骤说明不得被序号/时间装饰挤到下一行`).toEqual([]);
+}
+
+async function stepChromeMetrics(page: Page, index: number): Promise<{ height: number; paddingTop: number; prefixWidth: number; circleWidth: number; circleHeight: number }> {
+  return page.locator(`[data-step="${index}"] .tl-step`).evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    const num = el.querySelector('.i');
+    const time = el.querySelector('.t');
+    const before = num ? getComputedStyle(num, '::before') : null;
+    return {
+      height: rect.height,
+      paddingTop: parseFloat(cs.paddingTop),
+      prefixWidth: (num?.getBoundingClientRect().width ?? 0) + (time?.getBoundingClientRect().width ?? 0),
+      circleWidth: parseFloat(before?.width ?? '0'),
+      circleHeight: parseFloat(before?.height ?? '0'),
+    };
+  });
 }
 
 async function expectResponsivePass(page: Page, ready: string, label: string): Promise<void> {
@@ -125,16 +182,47 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await expectTokenColor(page, '.cbo-result-head', 'background-color', '--color-bento-dark', '成功态结果总览带为深色令牌底');
   await expectTokenColor(page, '#cbo-result-heading', 'color', '--color-bento-dark-text', '成功态结果标题为深色带白字');
 
+  await expectStepRowsKeepBaselineGeometry(page, '1280 桌面结果');
+  const desktopNormalStep = await stepChromeMetrics(page, 2);
+  expect(desktopNormalStep.height, '普通步骤行不能退化成 min-height 44px').toBeGreaterThan(44.5);
+  expect(desktopNormalStep.paddingTop).toBe(12);
+  expect(desktopNormalStep.prefixWidth, '序号布局盒加 64px 时间列不得挤占原说明宽度预算').toBeLessThanOrEqual(76);
+  expect(desktopNormalStep.circleWidth).toBe(28);
+  expect(desktopNormalStep.circleHeight).toBe(28);
+  const desktopBottleneckStep = await stepChromeMetrics(page, 24);
+  expect(desktopBottleneckStep.height).toBeGreaterThan(desktopNormalStep.height);
+
+  for (const width of [720, 721] as const) {
+    await page.setViewportSize({ width, height: width <= 720 ? 844 : 900 });
+    await expectStepRowsKeepBaselineGeometry(page, `${width}px 边界结果`);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectStepRowsKeepBaselineGeometry(page, '390 移动结果');
+  const mobileNormalStep = await stepChromeMetrics(page, 2);
+  expect(mobileNormalStep.paddingTop).toBe(8);
+  expect(mobileNormalStep.prefixWidth).toBeLessThanOrEqual(76);
+  expect(mobileNormalStep.circleWidth).toBe(28);
+  expect(mobileNormalStep.height, '390 普通短步骤不得高于桌面自然行高').toBeLessThanOrEqual(desktopNormalStep.height + 1);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
   const expectedShare = `${baseHref(page)}#/sandbox?${EXPECTED_SHARE_QUERY}`;
   await page.locator('.cbo-result-head .cbo-copy').click();
   await expect(page.locator('.cbo-share-status')).toHaveText('链接已复制');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()), '复制链接必须与现网 canonical URL 逐字一致').toBe(expectedShare);
 
   const badStep = page.locator('.tl-steps li.is-bad .tl-step').first();
+  const badIndex = Number(await badStep.evaluate((el) => el.closest('[data-step]')?.getAttribute('data-step')));
+  await badStep.click();
+  await expect(badStep).toHaveAttribute('aria-expanded', 'true');
+  await badStep.click();
+  await expect(badStep).toHaveAttribute('aria-expanded', 'false');
   await badStep.focus();
   await page.keyboard.press('Enter');
   await expect(badStep).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator(`[data-step="${badIndex + 1}"] .tl-step`)).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(badStep).toHaveAttribute('aria-expanded', 'false');
 
   await page.getByTestId('cbo-steady-duel-btn').click();
@@ -216,4 +304,14 @@ test('D2-5 十档断点浅深表单与结果：零横溢、数字单行、44px �
     await openHash(RESULT_HASH, { ready: '.cbo-result-head', viewport: { width: 360, height: 844 }, theme });
     await expectResponsivePass(page, '.cbo-result-head', `${theme} 结果`);
   }
+
+  const firstStep = page.locator('[data-step="0"] .tl-step');
+  const originalLabel = await firstStep.getAttribute('aria-label');
+  await firstStep.evaluate((el) => el.setAttribute('aria-label', '注入的不匹配名称'));
+  const injected = await collectUnexpectedAxe(page);
+  if (originalLabel !== null) await firstStep.evaluate((el, label) => el.setAttribute('aria-label', label), originalLabel);
+  expect(
+    injected.some((x) => x.id === 'label-content-name-mismatch' && (x.target.includes('data-step="0"') || x.target.includes('注入的不匹配名称'))),
+    '精确白名单必须能拦住新增步骤行 label-content-name-mismatch',
+  ).toBe(true);
 });

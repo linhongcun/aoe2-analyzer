@@ -449,35 +449,48 @@
   box-shadow: none;
 }
 #builds.pane .tl-step {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
 }
 #builds.pane .tl-step .i {
+  position: relative;
+  z-index: 0;
   display: inline-flex;
   align-items: center;
   align-self: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 12px;
+  height: 1em;
   flex: none;
-  border-radius: 50%;
-  background: var(--color-control);
   color: var(--color-text-2);
   font-size: var(--fs-xs);
   font-weight: 800;
   line-height: 1;
   text-align: center;
 }
+#builds.pane .tl-step .i::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--color-control);
+}
 #builds.pane .tl-step .t {
   width: 64px;
   flex: none;
+  padding-left: var(--space-2);
 }
 #builds.pane .tl-steps li.is-bad .tl-step .i {
-  background: var(--color-bad);
   color: var(--color-on-bad);
 }
+#builds.pane .tl-steps li.is-bad .tl-step .i::before {
+  background: var(--color-bad);
+}
 #builds.pane .tl-steps li.is-sel .tl-step .i {
-  background: var(--color-accent);
   color: var(--color-on-accent);
+}
+#builds.pane .tl-steps li.is-sel .tl-step .i::before {
+  background: var(--color-accent);
 }
 #builds.pane .tl-step:focus-visible {
   outline: 2px solid var(--color-accent-border);
@@ -643,8 +656,7 @@
     margin: calc(0px - var(--space-3)) calc(0px - var(--space-3)) 0;
     padding: var(--space-3);
   }
-  #builds.pane .tl-step .i {
-    width: 24px;
-    height: 24px;
+  #builds.pane .tl-step .i::before {
+    inset: -6px;
   }
 }
