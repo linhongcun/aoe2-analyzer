@@ -52,6 +52,7 @@ const building = (id: number) => CORE.buildingById[id]!;
 const byCiv = new Map(civFormationContent.map((entry) => [entry.civ, entry] as const));
 const allRoutes = civFormationContent.flatMap((entry) => entry.routes.map((route) => [entry.civ, route] as const));
 const formationWeaknessLock = {
+  'aztecs-garland-infantry': '两种搭档都耗金，也怕强弓拉扯。已升剑士线优先用冠军剑士，敌方步兵多且城堡能持续补兵时才考虑转精锐豹勇士。',
   'khmer-hussar-heavy-scorpion': '高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会',
   'portuguese-cavalier-gunpowder-bbc': '重装骑士与火枪双金耗金高且缺钻井采金法，1v1 拖长战线金矿枯竭后续航承压',
   'danes-jomsviking-so-skirmisher': '无劲弩、火枪、手推炮、重骑与游侠；重型投石车自动交战极易误伤前排约姆斯，须控火或拉距',
@@ -158,7 +159,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('2649a94972f53471dcead2c24150c08d4c0117a310b6009e96a436d4af6f0e60');
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('fab46cc32d7502e82acd478af00b4a189363b0028a0a90c8f7519c81d3c82b81');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
