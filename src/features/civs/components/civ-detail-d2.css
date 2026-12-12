@@ -73,6 +73,13 @@
   background: var(--color-surface);
   color: var(--color-accent);
 }
+.civ-read .civ-top-actions .detail-copy-button.is-icon-only.is-copied,
+.civ-read .civ-top-actions .detail-copy-button.is-icon-only.is-copied:hover {
+  border-color: var(--color-good);
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+.civ-read .civ-top-actions .cp-trigger[aria-expanded='true'] { border-color: var(--color-accent-graphic); }
 .civ-read .civ-top-actions :is(.cp-trigger, .civ-list-link, .detail-copy-button.is-icon-only):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
