@@ -79,7 +79,12 @@ export function DetailSource({ note = '基础数值，未含文明加成与科�
   );
 }
 
-export function CopyPageLink({ variant = 'default', label = '复制链接', className }: { variant?: 'default' | 'icon'; label?: string; className?: string } = {}) {
+export function CopyPageLink({
+  variant = 'default',
+  label = '复制链接',
+  className,
+  syncLabelWithVisibleText = false,
+}: { variant?: 'default' | 'icon'; label?: string; className?: string; syncLabelWithVisibleText?: boolean } = {}) {
   const loc = useLocation();
   const [state, setState] = useState<'idle' | 'copied' | 'fallback'>('idle');
   const [fallbackUrl, setFallbackUrl] = useState('');
@@ -105,7 +110,7 @@ export function CopyPageLink({ variant = 'default', label = '复制链接', clas
       <button
         type="button"
         className={isIcon ? (state === 'copied' ? 'detail-copy-button is-icon-only is-copied' : 'detail-copy-button is-icon-only') : 'detail-copy-button'}
-        aria-label={label}
+        aria-label={!isIcon && syncLabelWithVisibleText && state === 'copied' ? '链接已复制' : label}
         title={isIcon ? label : undefined}
         onClick={copy}
       >

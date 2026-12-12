@@ -269,7 +269,7 @@ export default function CivList() {
                   <kbd aria-hidden="true">/</kbd>
                 </div>
                 <div className="civ-toolbar-primary">
-                  <CopyPageLink label="复制筛选链接" className="civ-copy-filter" />
+                  <CopyPageLink label="复制筛选链接" className="civ-copy-filter" syncLabelWithVisibleText />
                   <CatalogFilterToggle
                     ref={toggleRef}
                     count={filterCount}
@@ -300,7 +300,7 @@ export default function CivList() {
                         const token = requirementToken(ref);
                         const on = selected.has(token);
                         return (
-                          <button key={token} type="button" className="civ-qchip is-req" aria-pressed={on} aria-label={`${on ? '移除' : '添加'}${requirementKindLabel(ref.kind)} ${entity.zh}`} onClick={() => toggleRequirement(ref)}>
+                          <button key={token} type="button" className="civ-qchip is-req" aria-pressed={on} onClick={() => toggleRequirement(ref)}>
                             {on && <Icon name="check" />}
                             <span>{entity.zh}</span>
                             <small>{requirementKindLabel(ref.kind)}</small>

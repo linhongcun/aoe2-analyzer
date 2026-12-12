@@ -55,9 +55,11 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
 
   // 复制筛选链接携带当前 ty；剪贴板拒绝时给出手动复制框。
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const copyButton = page.getByRole('button', { name: '复制筛选链接', exact: true });
+  const copyButton = page.locator('.civ-copy-filter .detail-copy-button');
+  await expect(copyButton).toHaveAccessibleName('复制筛选链接');
   await copyButton.click();
   await expect(page.locator('.civ-copy-filter [role="status"]')).toHaveText('链接已复制');
+  await expect(copyButton).toHaveAccessibleName('链接已复制');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('ty=cav');
   await page.evaluate(() => {
     Object.defineProperty(window.navigator, 'clipboard', {
