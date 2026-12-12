@@ -119,7 +119,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
   return (
     <section className="pane army-cost-page" data-testid="army-cost-page">
       <ToolPageHeader
-        kicker="PRODUCTION & COST" title={PRODUCTION_MODE_LABELS.army} description="从已完成科技出发，计算补齐阵容还要投入的训练费与研究费。"
+        className="prod-head" title={PRODUCTION_MODE_LABELS.army} description="从已完成科技出发，计算补齐阵容还要投入的训练费与研究费。"
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.army} legacyTarget={targets.legacy} />} subnav={<ProductionModeNav targets={targets} />}
         dock={<CalcDock actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: !config || decoded.dataChanged, onClick: copy }]} resultId={editing || !config ? undefined : 'army-result-title'} note={share.status} />}
       />

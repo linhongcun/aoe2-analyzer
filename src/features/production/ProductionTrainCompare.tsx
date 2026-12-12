@@ -130,7 +130,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
   return (
     <section className="pane train-compare-page" data-testid="train-compare-page">
       <ToolPageHeader
-        kicker="PRODUCTION & COST"
+        className="prod-head"
         title={PRODUCTION_MODE_LABELS.compare}
         description={
           <>

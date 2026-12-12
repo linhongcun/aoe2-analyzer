@@ -38,7 +38,7 @@ export default function ArmySupply({ context, loadingError }: { context: Product
   const returnTo = decoded.kind === 'valid' ? '/production?' + decoded.sourceQuery : decoded.returnTo;
   return (
     <section className="pane production-page" data-testid="army-supply-page">
-      <ToolPageHeader kicker="PRODUCTION & COST" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+      <ToolPageHeader className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
       {returnTo && <Link className="community-tool-entry" to={returnTo} state={{ fromArmySupply: true }}>返回原阵容账本</Link>}
       {decoded.kind === 'invalid' ? (
         <p role="alert">{decoded.reason}</p>
@@ -82,7 +82,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   return (
     <section className="pane production-page army-supply" data-testid="army-supply-page">
       <ToolPageHeader
-        kicker="PRODUCTION & COST"
+        className="prod-head"
         title={PRODUCTION_MODE_LABELS.legacy}
         top={<ProductionCrumbs />}
         subnav={<ProductionModeNav />}

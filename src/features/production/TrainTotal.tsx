@@ -30,7 +30,7 @@ export function TrainTotalLinkError({ errors }: { errors: string[] }) {
   return (
     <section className="pane train-total-page" data-testid="train-total-error">
       <ToolPageHeader
-        kicker="PRODUCTION & COST"
+        className="prod-head"
         title={TRAIN_TOTAL_TITLE}
         description={TRAIN_TOTAL_DESCRIPTION}
         top={<ProductionCrumbs crumb={TRAIN_TOTAL_TITLE} flat />}
@@ -127,7 +127,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
   return (
     <section className="pane train-total-page" data-testid="train-total-page">
       <ToolPageHeader
-        kicker="PRODUCTION & COST"
+        className="prod-head"
         title={TRAIN_TOTAL_TITLE}
         description={TRAIN_TOTAL_DESCRIPTION}
         top={<ProductionCrumbs crumb={TRAIN_TOTAL_TITLE} flat />}

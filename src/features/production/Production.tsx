@@ -44,6 +44,7 @@ import { useRelicIncomeData } from './useRelicIncomeData';
 import './production.css';
 import './productionSupply.css';
 import './trainCompare.css';
+import './production-d2.css';
 
 export { ProductionModeNav };
 const ArmyCost = lazy(() => import('./ArmyCost'));
@@ -64,7 +65,7 @@ export default function Production() {
   if (error || !context) {
     return (
       <section className="pane train-compare-page">
-        <ToolPageHeader kicker="PRODUCTION & COST" title={title} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+        <ToolPageHeader className="prod-head" title={title} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
         {error ? (
           <><p role="alert">生产资料加载失败，请刷新页面重试。</p><button className="btn" type="button" onClick={() => window.location.reload()}>刷新重试</button></>
         ) : (
@@ -201,7 +202,7 @@ function ProductionBody({
   return (
     <section className="pane production-page" data-testid="production-page">
       <ToolPageHeader
-        kicker="PRODUCTION & COST" title={PRODUCTION_MODE_LABELS.legacy} description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
+        className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
         top={<ProductionCrumbs />} subnav={<ProductionModeNav targets={productionTargets} />}
         dock={<CalcDock note={dockNote} resultId="production-summary-title" actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() }]} />}
       />
