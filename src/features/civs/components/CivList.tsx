@@ -269,7 +269,7 @@ export default function CivList() {
                   <kbd aria-hidden="true">/</kbd>
                 </div>
                 <div className="civ-toolbar-primary">
-                  <CopyPageLink label="复制筛选链接" className="civ-copy-filter" />
+                  <CopyPageLink label="复制筛选链接" className="civ-copy-filter" syncLabelWithVisibleText />
                   <CatalogFilterToggle
                     ref={toggleRef}
                     count={filterCount}
