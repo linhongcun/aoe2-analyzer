@@ -106,32 +106,51 @@ export async function expectNoWrappedNums(page: Page, scope = 'main', label?: st
   expect(await wrappedNums(page, scope), label).toEqual([]);
 }
 
-/** 断言独立链接/按钮边框盒达到 44×44，且中心与四边中点都未被其他控件抢占。 */
+/** 断言独立链接/按钮沿中心线的实际连续命中区域达到 44×44，且未被其他控件抢占。 */
 export async function expectUnobscured44Targets(targets: Locator, label = '独立控件命中区'): Promise<void> {
   const bad = await targets.evaluateAll((els) =>
     els.flatMap((el, index) => {
       el.scrollIntoView({ block: 'center', inline: 'center' });
       const rect = el.getBoundingClientRect();
-      const points = [
-        [rect.width / 2, rect.height / 2],
-        [1, rect.height / 2],
-        [rect.width - 1, rect.height / 2],
-        [rect.width / 2, 1],
-        [rect.width / 2, rect.height - 1],
-      ];
-      const misses = points.filter(([x, y]) => {
-        const hit = document.elementFromPoint(rect.left + x, rect.top + y);
-        return !(hit && (hit === el || el.contains(hit) || hit.closest('a,button') === el));
-      }).length;
-      return rect.width >= 44 && rect.height >= 44 && misses === 0
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const hitAt = (x: number, y: number) => {
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+        const hit = document.elementFromPoint(x, y);
+        return Boolean(hit && (hit === el || el.contains(hit) || hit.closest('a,button') === el));
+      };
+      const centerHit = hitAt(cx, cy);
+      const reach = (dx: -1 | 0 | 1, dy: -1 | 0 | 1) => {
+        if (!centerHit) return 0;
+        let steps = 0;
+        while (steps < 120 && hitAt(cx + dx * (steps + 1), cy + dy * (steps + 1))) steps++;
+        if (steps >= 120) return 120;
+        let low = steps,
+          high = steps + 1;
+        for (let i = 0; i < 8; i++) {
+          const mid = (low + high) / 2;
+          if (hitAt(cx + dx * mid, cy + dy * mid)) low = mid;
+          else high = mid;
+        }
+        return low;
+      };
+      const left = reach(-1, 0),
+        right = reach(1, 0),
+        top = reach(0, -1),
+        bottom = reach(0, 1);
+      const hitWidth = Math.round((left + right) * 100) / 100;
+      const hitHeight = Math.round((top + bottom) * 100) / 100;
+      return hitWidth >= 44 && hitHeight >= 44
         ? []
         : [
             {
               index,
               text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
-              width: Math.round(rect.width * 10) / 10,
-              height: Math.round(rect.height * 10) / 10,
-              misses,
+              hitWidth,
+              hitHeight,
+              centerHit,
+              boxWidth: Math.round(rect.width * 10) / 10,
+              boxHeight: Math.round(rect.height * 10) / 10,
             },
           ];
     }),

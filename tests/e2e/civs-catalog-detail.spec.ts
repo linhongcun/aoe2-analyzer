@@ -1,5 +1,8 @@
 import civs from '../../data/game/civs.json' with { type: 'json' };
+import techs from '../../data/game/techs.json' with { type: 'json' };
 import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectUnobscured44Targets, pickCiv, test, type Locator, type Page } from './fixtures';
+
+const shortestTech = techs.reduce((shortest, tech) => (tech.zh.length < shortest.zh.length ? tech : shortest), techs[0]!);
 
 test('文明目录筛选、必备条件、速览抽屉、紧凑视图与名称/拼音检索（#206/#857/#1828/#1685）', async ({ page, openHash }) => {
   await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
@@ -11,9 +14,7 @@ test('文明目录筛选、必备条件、速览抽屉、紧凑视图与名称/�
   await page.locator('#dlc').selectOption({ label: '西方霸主' });
   await page.locator('#option-search').fill('骑士');
   await page.getByRole('checkbox', { name: '添加单位 骑士', exact: true }).check();
-  await expect
-    .poll(() => page.locator('#grid .card').evaluateAll((els) => els.map((e) => e.getAttribute('data-civ')).sort()))
-    .toEqual(['Burgundians', 'Sicilians']);
+  await expect.poll(() => page.locator('#grid .card').evaluateAll((els) => els.map((e) => e.getAttribute('data-civ')).sort())).toEqual(['Burgundians', 'Sicilians']);
   await page.getByRole('button', { name: '移除 DLC 西方霸主', exact: true }).click();
   await expect(page.locator('#dlc')).toHaveValue('');
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
@@ -61,12 +62,7 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await expect(page.locator('.civ-copy-filter [role="status"]')).toHaveText('链接已复制');
   await expect(copyButton).toHaveAccessibleName('链接已复制');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('ty=cav');
-  await page.evaluate(() => {
-    Object.defineProperty(window.navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: () => Promise.reject(new Error('clipboard denied')) },
-    });
-  });
+  await page.evaluate(() => Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('clipboard denied')) } }));
   await copyButton.click();
   const copyFallback = page.locator('.civ-copy-filter .detail-copy-fallback');
   await expect(copyFallback).toBeVisible();
@@ -93,18 +89,21 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await page.locator('[data-testid="requirement-chip"] button').first().click();
   await expect(reqLinks).toHaveCount(quickReqs.length - 1);
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
-  // 4. 更多单位与科技打开既有侧栏并直接落焦候选搜索框。
+  // 4. 更多单位与科技打开既有侧栏并直接落焦候选搜索框；最短科技名验证热区不抢占移除按钮。
   await page.getByRole('button', { name: '更多单位与科技', exact: true }).click();
   await expect(page.locator('#filter-panel')).toBeVisible();
   await expect(page.locator('#option-search')).toBeFocused();
+  await page.locator('#option-search').fill(shortestTech.zh);
+  await page.getByRole('checkbox', { name: `添加科技 ${shortestTech.zh}`, exact: true }).check();
+  await expect(page.locator('[data-testid="requirement-chip"] > a')).toHaveText(shortestTech.zh);
+  await expectUnobscured44Targets(page.locator('#list [data-testid="requirement-chip"] > a, #list [data-testid="requirement-chip"] button'), '最短科技条件链接与移除按钮命中区');
+  await page.locator('[data-testid="requirement-chip"] button').click();
+  await expect(page.locator('[data-testid="requirement-chip"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#filter-panel')).toBeHidden();
 
   // 5. 侧栏关闭时宽屏 4 列、中宽 3 列、手机 1 列且隐藏快速筛选。
-  const firstRowCount = async () => page.locator('#grid > .card').evaluateAll((cards) => {
-    const firstTop = cards[0]?.getBoundingClientRect().top;
-    return firstTop === undefined ? 0 : cards.filter((card) => Math.abs(card.getBoundingClientRect().top - firstTop) < 2).length;
-  });
+  const firstRowCount = async () => page.locator('#grid > .card').evaluateAll((cards) => cards.filter((card) => Math.abs(card.getBoundingClientRect().top - (cards[0]?.getBoundingClientRect().top ?? -999)) < 2).length);
   for (const [width, columns] of [[1440, 4], [1100, 3], [768, 2], [390, 1]] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expect.poll(firstRowCount).toBe(columns);
