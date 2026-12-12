@@ -157,6 +157,20 @@ async function expectCrumbAndFeedbackHitArea(page: Page, width: number, label: s
   );
 }
 
+async function expectDemandStepperHitArea(page: Page, label: string): Promise<void> {
+  const scope = 'section.production-page[data-testid="production-page"] .production-row .qty-stepper';
+  await expectUnobscured44Targets(page.locator(`${scope} > .qty-stepper-btn:visible:not(:disabled)`), `${label} 生产需求步进按钮连续命中区`);
+  const blockedInputs = await page.locator(`${scope} > input.qty-stepper-input:visible`).evaluateAll((inputs) =>
+    inputs.flatMap((input, index) => {
+      input.scrollIntoView({ block: 'center', inline: 'center' });
+      const rect = input.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return rect.width >= 44 && hit === input ? [] : [{ index, aria: input.getAttribute('aria-label'), width: rect.width, centerHit: hit === input }];
+    }),
+  );
+  expect(blockedInputs, `${label} 生产需求步进输入保持可命中`).toEqual([]);
+}
+
 async function expectProductionAxe(page: Page, label: string, width: number, baselineNodes: readonly string[]): Promise<void> {
   const result = await new AxeBuilder({ page }).include('main .pane').withTags(AXE_TAGS).analyze();
   const mismatchNodes = result.violations
@@ -236,6 +250,7 @@ async function expectResponsiveState(page: Page, stateName: string, width: numbe
   await expectMinimumFontSizes(page, `${label} 字号不低于 12px`);
   await expectProductionTargetSizes(page, `${label} 44×44 实际热区`);
   await expectCrumbAndFeedbackHitArea(page, width, label);
+  await expectDemandStepperHitArea(page, label);
   await expectUnobscured44Targets(
     page.locator(
       'header.prod-head nav.team-sections .community-tool-entry:visible, header.prod-head .tool-head-actions .btn:visible, header.prod-head .tool-head-actions .calc-dock-jump:visible',

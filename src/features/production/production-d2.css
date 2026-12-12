@@ -136,6 +136,9 @@ section.production-page[data-testid='production-page'] .production-demands > .pr
 section.production-page[data-testid='production-page'] .production-row {
   margin-top: var(--space-4);
 }
+section.production-page[data-testid='production-page'] .production-row .qty-stepper > .qty-stepper-btn {
+  flex-basis: 45px;
+}
 section.production-page[data-testid='production-page'] .production-row .production-delete {
   border-color: var(--color-bad-soft);
   border-radius: var(--radius-pill);
