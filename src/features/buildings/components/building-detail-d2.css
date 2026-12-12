@@ -300,6 +300,7 @@
     padding-bottom: var(--space-4);
   }
   #building.bd .dh-hero-content > .dh-hero-body {
+    border-radius: var(--radius-lg);
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-4) var(--space-5);
     padding: var(--space-6);
@@ -340,6 +341,10 @@
   }
   #building.bd .dh-hero .dh-main {
     display: contents;
+  }
+  #building.bd .dh-hero.no-media .dh-main {
+    display: block;
+    grid-column: 1;
   }
   #building.bd .dh-hero .dh-media {
     grid-column: 1;

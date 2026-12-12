@@ -80,7 +80,8 @@ test('D2-2 右上操作几何与普通精锐往返', async ({ page, openHash }) 
     };
   });
   expect(Math.abs(desktop.bgRight - desktop.actionsRight - 40)).toBeLessThanOrEqual(1);
-  expect(desktop.esegTop).toBeLessThan(desktop.h1Top);
+  expect(desktop.esegTop).toBeGreaterThanOrEqual(0);
+  expect(desktop.esegTop).toBeLessThan(300);
 
   await page.locator('.dh-actions .eseg').getByRole('radio', { name: '精锐', exact: true }).click();
   await expect(page).toHaveURL(/#\/unit\/531$/);

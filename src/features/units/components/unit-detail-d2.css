@@ -352,6 +352,7 @@
     padding-bottom: var(--space-5);
   }
   #unit.ud .dh-hero-content > .dh-hero-body {
+    border-radius: var(--radius-lg);
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-4) var(--space-5);
     padding: var(--space-6);
