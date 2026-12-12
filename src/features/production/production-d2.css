@@ -166,6 +166,9 @@ section.production-page[data-testid='production-page'] .production-supply-panel 
 section.production-page[data-testid='production-page'] .production-supply-panel .supply-panel-body {
   padding: 0 var(--space-6) var(--space-5);
 }
+section.production-page[data-testid='production-page'] .production-supply-panel .supply-relic-status {
+  margin: 0 var(--space-6) var(--space-4);
+}
 section.production-page[data-testid='production-page'] .production-techs .production-actions .btn {
   border-radius: var(--radius-pill);
 }
@@ -211,7 +214,8 @@ section.production-page[data-testid='production-page'] .production-summary > .pr
   outline: 2px solid var(--color-home-hero-focus);
   outline-offset: 3px;
 }
-section.production-page[data-testid='production-page'] .production-summary > .production-section-title [data-testid='production-total'] {
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title [data-testid='production-total'],
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title [data-testid='production-pending-badge'] {
   padding: 5px var(--space-3);
   border: 1px solid var(--color-home-hero-btn-border);
   border-radius: var(--radius-pill);
@@ -348,6 +352,9 @@ section.production-page[data-testid='production-page'] > .tool-foot .tool-relate
   }
   section.production-page[data-testid='production-page'] .production-supply-panel .supply-panel-body {
     padding: 0 var(--space-4) var(--space-4);
+  }
+  section.production-page[data-testid='production-page'] .production-supply-panel .supply-relic-status {
+    margin: 0 var(--space-4) var(--space-3);
   }
   section.production-page[data-testid='production-page'] .production-tech-groups {
     grid-template-columns: minmax(0, 1fr);

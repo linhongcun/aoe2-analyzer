@@ -30,9 +30,75 @@ export const FISH_SOURCE_LABELS = {
   trap: '养鱼场（×1.45）',
   shore: '岸鱼（×1.0）',
 } as const;
+
+export type RelicSurfaceState = 'pending' | 'loading' | 'retrying' | 'error';
+export type RelicReadinessState = 'not-required' | 'ready' | RelicSurfaceState;
+
+export interface RelicDataPhase {
+  data: RelicIncomeData | null;
+  status: 'idle' | 'loading' | 'retrying' | 'ready' | 'error';
+  loading: boolean;
+  error: boolean;
+}
+
+export interface RelicReadiness {
+  count: number | null;
+  state: RelicReadinessState;
+}
+
+/** 只有启用且合法圣物数大于 0 时，净账才必须等待圣物固定数据；其他供给输入错误仍先走原校验。 */
+export function relicSupplyReadiness(supply: ProductionSupplyConfig | undefined, relic: RelicDataPhase, supplyInputValid: boolean): RelicReadiness {
+  if (!supply?.enabled || !supplyInputValid) return { count: null, state: 'not-required' };
+  const count = parseSupplyCount(supply.relics);
+  if (count === null || count <= 0) return { count: null, state: 'not-required' };
+  if (relic.data) return { count, state: 'ready' };
+  if (relic.error || relic.status === 'error') return { count, state: 'error' };
+  if (relic.status === 'retrying') return { count, state: 'retrying' };
+  if (relic.loading || relic.status === 'loading') return { count, state: 'loading' };
+  return { count, state: 'pending' };
+}
+
+export const SUPPLY_RELIC_STATE_COPY: Record<RelicSurfaceState, { title: string; strip: string; short: string; body: (count: number) => string }> = {
+  pending: {
+    title: '圣物数据待加载',
+    strip: '圣物数据待加载 · 暂不能分民',
+    short: '待加载',
+    body: (count) => `${count} 件圣物尚未计入。加载完成后会按最新设置自动计算。`,
+  },
+  loading: {
+    title: '正在加载圣物数据…',
+    strip: '正在加载圣物数据 · 暂不能分民',
+    short: '加载中',
+    body: (count) => `${count} 件圣物尚未计入。加载完成后会按最新设置自动计算。`,
+  },
+  retrying: {
+    title: '正在重新加载圣物数据…',
+    strip: '正在重新加载圣物数据 · 暂不能分民',
+    short: '重试中',
+    body: (count) => `${count} 件圣物尚未计入。加载完成后会按最新设置自动计算。`,
+  },
+  error: {
+    title: '圣物数据加载失败',
+    strip: '圣物数据加载失败 · 暂不能分民',
+    short: '加载失败',
+    body: (count) => `${count} 件圣物尚未计入。设置已保留。清零圣物数量可保留其他供给，关闭多元供给可恢复基础方案。`,
+  },
+};
+
+export const SUPPLY_RELIC_ZERO_ERROR_NOTE = '当前方案不使用圣物，计算不受影响。';
+export const SUPPLY_RELIC_RETRY_LABEL = '重新加载圣物数据';
+export const SUPPLY_RELIC_RETRYING_LABEL = '正在重新加载…';
+export const SUPPLY_PENDING_BADGE = '暂不能分民';
+
 export const ARMY_SUPPLY_TECH_NOTE = '军团模式供给科技（钓线、刺网、大干道、大乘佛教及文明专属供给科技）仅按显式勾选生效，不将文明可研自动当作已研。';
 
-export function supplyHeadBadge(config: ProductionConfig, supply: ProductionSupplyConfig, fieldErrors: SupplyFieldErrors, totalErrorCount: number): string {
+export function supplyHeadBadge(
+  config: ProductionConfig,
+  supply: ProductionSupplyConfig,
+  fieldErrors: SupplyFieldErrors,
+  totalErrorCount: number,
+  relicsCounted = false,
+): string {
   if (!supply.enabled) return '未启用 · 基础基线';
   const errCount = Object.keys(fieldErrors).length || totalErrorCount;
   if (errCount > 0) return `存在 ${errCount} 项输入错误`;
@@ -41,7 +107,7 @@ export function supplyHeadBadge(config: ProductionConfig, supply: ProductionSupp
   const ships = parseSupplyCount(supply.ships) ?? 0;
   const selected = new Set(config.techs);
   const cs = supply.civSpecific;
-  if (relics > 0) parts.push(`${relics} 圣物`);
+  if (relics > 0) parts.push(relicsCounted ? `${relics} 件圣物已计入` : `${relics} 件圣物`);
   if (ships > 0) parts.push(`${ships} 渔船`);
   if (supply.foodTask !== 'farm') parts.push(FOOD_TASK_LABELS[supply.foodTask]);
   if (supply.mahayana && config.civ === 'Bengalis' && config.age >= 4) parts.push('0.9 人口');
@@ -65,9 +131,15 @@ export function supplyHeadBadge(config: ProductionConfig, supply: ProductionSupp
   return `已启用 · ${parts.join(' · ')}`;
 }
 
-export function relicBadgeText(config: ProductionConfig, supply: ProductionSupplyConfig, data: RelicIncomeData | null, error: boolean): string {
+export function relicBadgeText(
+  config: ProductionConfig,
+  supply: ProductionSupplyConfig,
+  data: RelicIncomeData | null,
+  error: boolean,
+  state?: RelicSurfaceState,
+): string {
   if (error) return '加载失败';
-  if (!data) return '待加载';
+  if (!data) return (state && SUPPLY_RELIC_STATE_COPY[state].short) ?? '待加载';
   const gtr = config.civ === 'Hindustanis' && config.age >= 3 && (supply.grandTrunkRoad === true || config.techs.includes(506));
   const rates = productionRelicRates(config.civ, gtr, supply.atheism, data);
   const parts: string[] = [];

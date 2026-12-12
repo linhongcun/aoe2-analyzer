@@ -3,12 +3,17 @@ import { civs } from '../../data';
 import type { RelicIncomeData } from '../../domain/relicIncome';
 import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
 
+export type RelicIncomeStatus = 'idle' | 'loading' | 'retrying' | 'ready' | 'error';
+
 export interface RelicIncomeLoadState {
   data: RelicIncomeData | null;
+  status: RelicIncomeStatus;
   loading: boolean;
   error: boolean;
   retry: () => void;
 }
+
+type RelicState = { data: RelicIncomeData | null; status: RelicIncomeStatus };
 
 const RELIC_RESOURCES = ['Gold', 'Food', 'Wood', 'Stone'] as const;
 
@@ -35,38 +40,111 @@ function isValidRelicSnapshot(value: unknown): value is RelicIncomeData {
   );
 }
 
-/** 仅在面板展开或供给启用后动态加载圣物固定数据，保持冷载生产页零请求并保留唯一异步分包。 */
+/** 浏览器分包网络错误通常带有实际 URL；记住它可在首败后绕开失败模块缓存，确保用户重试发出真实请求。 */
+function relicModuleUrlFromError(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const match = message.match(/https?:\/\/\S+\/(?:assets\/relicIncome-[^/\s"'()]+\.js|src\/data\/relicIncome\.ts)(?:\?[^\s"'()]*)?/i);
+  if (!match) return null;
+  try {
+    return new URL(match[0]).href;
+  } catch {
+    return null;
+  }
+}
+
+/** 仅在面板展开或供给启用后动态加载圣物固定数据；收起不取消已发起请求，响应只按请求序号入账。 */
 export function useRelicIncomeData(active: boolean): RelicIncomeLoadState {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ data: RelicIncomeData | null; loading: boolean; error: boolean }>({ data: null, loading: false, error: false });
-  const loadedRef = useRef(false);
+  const [state, setState] = useState<RelicState>({ data: null, status: 'idle' });
+  const stateRef = useRef(state);
+  const mountedRef = useRef(true);
+  const requestRef = useRef(0);
+  const inflightAttemptRef = useRef<number | null>(null);
+  const moduleUrlRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!active || loadedRef.current) return;
-    let live = true;
-    queueMicrotask(() => {
-      if (live) setState((current) => ({ data: current.data, loading: true, error: false }));
-    });
-    import('../../data/relicIncome')
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const commit = useCallback((requestId: number, next: RelicState) => {
+    if (!mountedRef.current || requestRef.current !== requestId) return;
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    const current = stateRef.current;
+    if (current.status === 'ready' || current.status === 'error') return;
+    if (inflightAttemptRef.current === attempt) return;
+
+    const requestId = requestRef.current + 1;
+    requestRef.current = requestId;
+    inflightAttemptRef.current = attempt;
+    const manual = attempt > 0;
+    commit(requestId, { data: null, status: manual ? 'retrying' : 'loading' });
+
+    const loadModule = (): Promise<typeof import('../../data/relicIncome')> => {
+      const base = manual ? moduleUrlRef.current : null;
+      if (base) {
+        try {
+          const retryUrl = new URL(base, window.location.href);
+          const sameRelicAsset =
+            retryUrl.origin === window.location.origin && /\/(?:assets\/relicIncome-[^/]+\.js|src\/data\/relicIncome\.ts)$/.test(retryUrl.pathname);
+          if (sameRelicAsset) {
+            retryUrl.searchParams.set('relic-retry', `${attempt}-${requestId}`);
+            return import(/* @vite-ignore */ retryUrl.href) as Promise<typeof import('../../data/relicIncome')>;
+          }
+        } catch {
+          /* 回退普通分包重试。 */
+        }
+      }
+      return import('../../data/relicIncome');
+    };
+
+    loadModule()
       .then((module) => {
+        if (typeof module.RELIC_INCOME_MODULE_URL === 'string') moduleUrlRef.current = module.RELIC_INCOME_MODULE_URL;
         const data = module.RELIC_INCOME_RAW;
         if (!isValidRelicSnapshot(data)) throw new Error('Invalid relic income data');
-        loadedRef.current = true;
-        if (live) setState({ data, loading: false, error: false });
+        if (requestRef.current === requestId) inflightAttemptRef.current = null;
+        commit(requestId, { data, status: 'ready' });
       })
       .catch((error: unknown) => {
-        if (!live) return;
-        handleDynamicImportError(error, () => live && setState({ data: null, loading: false, error: true }), {
-          manual: attempt > 0,
-          shouldProceed: () => live,
-        });
+        const failedModuleUrl = relicModuleUrlFromError(error);
+        if (failedModuleUrl && !moduleUrlRef.current) moduleUrlRef.current = failedModuleUrl;
+        handleDynamicImportError(
+          error,
+          () => {
+            if (requestRef.current === requestId) inflightAttemptRef.current = null;
+            commit(requestId, { data: null, status: 'error' });
+          },
+          {
+            manual,
+            shouldProceed: () => mountedRef.current && requestRef.current === requestId,
+          },
+        );
       });
-    return () => {
-      live = false;
-    };
-  }, [active, attempt]);
+  }, [active, attempt, commit]);
+
   const retry = useCallback(() => {
-    loadedRef.current = false;
+    const current = stateRef.current;
+    if (current.status === 'ready' || current.status === 'loading' || current.status === 'retrying') return;
+    requestRef.current += 1;
+    inflightAttemptRef.current = null;
+    const next: RelicState = { data: null, status: 'retrying' };
+    stateRef.current = next;
+    setState(next);
     setAttempt((value) => value + 1);
   }, []);
-  return { ...state, retry };
+
+  return {
+    data: state.data,
+    status: state.status,
+    loading: state.status === 'loading' || state.status === 'retrying',
+    error: state.status === 'error',
+    retry,
+  };
 }

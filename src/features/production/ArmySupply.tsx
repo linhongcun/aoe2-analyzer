@@ -18,12 +18,15 @@ import { Loading } from '../../shared/ui/widgets';
 import { decodeArmyCost } from './armyCostCodec';
 import { decodeArmySupply, encodeArmySupply, SUPPLY_COUNT_INPUT_LIMIT, SUPPLY_FARM_DISTANCES, SUPPLY_WALK_DISTANCES } from './armySupplyCodec';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
+import { ProductionRelicPendingCard, RelicLiveAnnouncement, SUPPLY_PENDING_BADGE } from './ProductionRelicStatus';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
 import { ProductionSupplyLedger } from './ProductionSupplyLedger';
+import { relicSupplyReadiness } from './productionSupplyCopy';
 import { ProductionSupplyPanel, SupplyDistanceFields, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
 import { useArmySupplyCivSync } from './useArmySupplyCivSync';
 import { useRelicIncomeData } from './useRelicIncomeData';
+import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './armySupply.css';
 import './productionSupply.css';
 
@@ -39,16 +42,25 @@ export default function ArmySupply({ context, loadingError }: { context: Product
   return (
     <section className="pane production-page" data-testid="army-supply-page">
       <ToolPageHeader className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
-      {returnTo && <Link className="community-tool-entry" to={returnTo} state={{ fromArmySupply: true }}>返回原阵容账本</Link>}
+      {returnTo && (
+        <Link className="community-tool-entry" to={returnTo} state={{ fromArmySupply: true }}>
+          返回原阵容账本
+        </Link>
+      )}
       {decoded.kind === 'invalid' ? (
         <p role="alert">{decoded.reason}</p>
       ) : loadingError ? (
         <div role="alert">
           <p>生产资料加载失败。原账本和供给设置已保留。</p>
-          <button className="btn" type="button" onClick={() => window.location.reload()}>刷新重试</button>
+          <button className="btn" type="button" onClick={() => window.location.reload()}>
+            刷新重试
+          </button>
         </div>
       ) : (
-        <><Loading /><p role="status">正在加载持续生产资料。</p></>
+        <>
+          <Loading />
+          <p role="status">正在加载持续生产资料。</p>
+        </>
       )}
     </section>
   );
@@ -63,15 +75,31 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
   const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
   const update = (next: ArmySupplySettings) => navigate({ pathname: '/production', search: '?' + encodeArmySupply(source, next) }, { replace: true });
-  const { supplyContext, supplyNotices, normalizedSettings, syncedSet, updateSupply, editResearch } = useArmySupplyCivSync({ context, source, settings, research, onUpdate: update });
+  const { supplyContext, supplyNotices, normalizedSettings, syncedSet, updateSupply, editResearch } = useArmySupplyCivSync({
+    context,
+    source,
+    settings,
+    research,
+    onUpdate: update,
+  });
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(normalizedSettings.supply?.enabled === true, location.search, navigationType);
   const relic = useRelicIncomeData(supplyExpanded || normalizedSettings.supply?.enabled === true);
   const projected = projectArmySupply(context, source, normalizedSettings, research);
   const result = projected.config && calculateProduction(context, projected.config, { relicData: relic.data, relicLoadError: relic.error });
-  const supplyValidation = normalizedSettings.supply?.enabled ? validateProductionSupply(context, supplyContext, normalizedSettings.supply) : { errors: [], fieldErrors: {} };
+  const supplyValidation = normalizedSettings.supply?.enabled
+    ? validateProductionSupply(context, supplyContext, normalizedSettings.supply)
+    : { errors: [], fieldErrors: {} };
   const supplyErrors = result ? result.errors.filter((e) => supplyValidation.errors.includes(e)) : supplyValidation.errors;
   const nonSupplyErrors = result ? result.errors.filter((e) => !supplyErrors.includes(e)) : [];
   const complete = Boolean(result && !result.errors.length);
+  const relicReadiness = relicSupplyReadiness(normalizedSettings.supply, relic, supplyValidation.errors.length === 0);
+  const relicSurfaceState =
+    relicReadiness.state === 'pending' || relicReadiness.state === 'loading' || relicReadiness.state === 'retrying' || relicReadiness.state === 'error'
+      ? relicReadiness.state
+      : undefined;
+  const relicBlocksLedger = complete && relicSurfaceState !== undefined;
+  const ledgerVisible = complete && !relicSurfaceState ? result!.supply : undefined;
+  const relicRetryHandlers = useRelicRetryFocus({ relic, expanded: supplyExpanded, search: location.search, summaryTitleId: 'army-supply-result-title' });
   const share = useShareLink({ stateKey: location.search });
   const editRow = (index: number, patch: Partial<ArmySupplyRow>) =>
     update({ ...normalizedSettings, rows: normalizedSettings.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
@@ -91,13 +119,25 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           <CalcDock
             note={supplyErrors.length ? '请先修正多元供给设置中的错误，再复制方案。' : share.status}
             resultId="army-supply-result-title"
-            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: supplyErrors.length > 0, onClick: () => void share.copy(hashShareUrl('/production', encodeArmySupply(source, normalizedSettings))) }]}
+            actions={[
+              {
+                label: '复制方案链接',
+                icon: 'copy',
+                primary: true,
+                disabled: supplyErrors.length > 0,
+                onClick: () => void share.copy(hashShareUrl('/production', encodeArmySupply(source, normalizedSettings))),
+              },
+            ]}
           />
         }
       />
       <div className="supply-source">
-        <Link className="community-tool-entry" to={'/production?' + sourceQuery} state={{ fromArmySupply: true }}>返回原阵容账本</Link>
-        <span>{civ.zh} · {AGE_ZH[Number(source.age)]}</span>
+        <Link className="community-tool-entry" to={'/production?' + sourceQuery} state={{ fromArmySupply: true }}>
+          返回原阵容账本
+        </Link>
+        <span>
+          {civ.zh} · {AGE_ZH[Number(source.age)]}
+        </span>
       </div>
       <ManualShareLink label="方案链接" value={share.manualLink} className="production-manual" />
       {supplyNotices.length > 0 && !noticeCleared && (
@@ -114,10 +154,18 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
         <section className="production-demands" aria-labelledby="army-supply-rows-title">
           <h2 id="army-supply-rows-title">逐行设置生产建筑</h2>
           <p className="note">
-            来源数量供对照。建筑选项只列供给模型确认的地点。每行确认原形态和专用生产建筑，手动填写 <span className="num nw">0–{BUILDING_LIMIT} 座</span>，<span className="num nw">0 座</span>暂停本行。
+            来源数量供对照。建筑选项只列供给模型确认的地点。每行确认原形态和专用生产建筑，手动填写 <span className="num nw">0–{BUILDING_LIMIT} 座</span>，
+            <span className="num nw">0 座</span>暂停本行。
           </p>
           {projected.rows.map((row, index) => (
-            <SupplyRow key={index} context={context} row={row} index={index} update={(patch) => editRow(index, patch)} line={complete ? result!.lines[index] : undefined} />
+            <SupplyRow
+              key={index}
+              context={context}
+              row={row}
+              index={index}
+              update={(patch) => editRow(index, patch)}
+              line={complete ? result!.lines[index] : undefined}
+            />
           ))}
         </section>
         <div className="production-conditions">
@@ -125,22 +173,50 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           <ProductionSupplyPanel
             ctx={context}
             config={activeConfig}
-            ledger={complete ? result!.supply : undefined}
+            ledger={ledgerVisible}
             relic={relic}
             expanded={supplyExpanded}
             onExpandedChange={setSupplyExpanded}
             onSupply={updateSupply}
             mode="army"
             syncedTechs={syncedSet}
-            extraSection={<ProductionCivSupplySection ctx={context} config={activeConfig} selected={selectedTechs} ledger={complete ? result!.supply : undefined} onSupply={updateSupply} mode="army" syncedTechs={syncedSet} />}
+            relicRetryHandlers={relicRetryHandlers}
+            extraSection={
+              <ProductionCivSupplySection
+                ctx={context}
+                config={activeConfig}
+                selected={selectedTechs}
+                ledger={ledgerVisible}
+                netLedgerUnknown={relicBlocksLedger}
+                onSupply={updateSupply}
+                mode="army"
+                syncedTechs={syncedSet}
+              />
+            }
           />
           <section
             className={`production-summary${supplyErrors.length > 0 || nonSupplyErrors.length > 0 ? ' is-error' : complete && result!.warnings.length > 0 ? ' is-warn' : ''}`}
             aria-labelledby="army-supply-result-title"
           >
             <div className="production-section-title">
-              <h2 id="army-supply-result-title" className="calc-dock-target" tabIndex={-1}>持续供给估算</h2>
-              {complete && <strong className="production-number" data-testid="production-total">合计 {num(result!.total)} 人</strong>}
+              <h2 id="army-supply-result-title" className="calc-dock-target" tabIndex={-1}>
+                持续供给估算
+              </h2>
+              {complete &&
+                (relicBlocksLedger ? (
+                  <strong className="production-number production-pending-badge" data-testid="production-pending-badge">
+                    {SUPPLY_PENDING_BADGE}
+                  </strong>
+                ) : (
+                  <strong className="production-number" data-testid="production-total">
+                    合计 {num(result!.total)} 人
+                  </strong>
+                ))}
+              <RelicLiveAnnouncement
+                state={complete ? relicReadiness.state : 'not-required'}
+                count={relicReadiness.count}
+                total={complete ? result!.total : 0}
+              />
             </div>
             <SupplyDistanceFields
               className="production-settings supply-distances"
@@ -153,11 +229,29 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
             />
             {complete && result ? (
               <>
-                <p className="supply-result-scope">{normalizedSettings.stance === 'plan' ? '计划情景 · 按所选研究完成后估算' : '当前口径 · 按已确认研究与形态估算'}</p>
-                {result.supply && normalizedSettings.supply ? <ProductionSupplyLedger result={result.supply} supply={normalizedSettings.supply} /> : <ProductionResources resources={result.resources} />}
+                <p className="supply-result-scope">
+                  {normalizedSettings.stance === 'plan' ? '计划情景 · 按所选研究完成后估算' : '当前口径 · 按已确认研究与形态估算'}
+                </p>
+                {relicBlocksLedger && relicSurfaceState && relicReadiness.count !== null ? (
+                  <ProductionRelicPendingCard
+                    state={relicSurfaceState}
+                    count={relicReadiness.count}
+                    resources={result.resources}
+                    relic={relic}
+                    handlers={relicRetryHandlers}
+                  />
+                ) : result.supply && normalizedSettings.supply ? (
+                  <ProductionSupplyLedger result={result.supply} supply={normalizedSettings.supply} />
+                ) : (
+                  <ProductionResources resources={result.resources} />
+                )}
                 {result.warnings.length > 0 && (
                   <ul className="production-warnings">
-                    {result.warnings.map((w) => <li key={w}><ProductionWarningText text={w} /></li>)}
+                    {result.warnings.map((w) => (
+                      <li key={w}>
+                        <ProductionWarningText text={w} />
+                      </li>
+                    ))}
                   </ul>
                 )}
               </>
@@ -167,40 +261,89 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
                 {supplyErrors.length > 0 && (
                   <div className="production-errors" role="alert">
                     <p>当前方案无法计算，请先修正以下项目：</p>
-                    <ul>{supplyErrors.map((e) => <li key={e}>{e}</li>)}</ul>
+                    <ul>
+                      {supplyErrors.map((e) => (
+                        <li key={e}>{e}</li>
+                      ))}
+                    </ul>
                     <div className="production-actions">
-                      <button type="button" className="btn" onClick={() => updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}>恢复供给默认值</button>
+                      <button type="button" className="btn" onClick={() => updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}>
+                        恢复供给默认值
+                      </button>
                     </div>
                   </div>
                 )}
-                {nonSupplyErrors.length > 0 && <ul className="production-errors">{nonSupplyErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
+                {nonSupplyErrors.length > 0 && (
+                  <ul className="production-errors">
+                    {nonSupplyErrors.map((e) => (
+                      <li key={e}>{e}</li>
+                    ))}
+                  </ul>
+                )}
               </>
             )}
           </section>
         </div>
       </ToolGrid>
-      <ToolFooter><p>本页估算稳态每分钟开销与采集供给。每行建筑专用于该单位，按资源分别向上取整。</p></ToolFooter>
+      <ToolFooter>
+        <p>本页估算稳态每分钟开销与采集供给。每行建筑专用于该单位，按资源分别向上取整。</p>
+      </ToolFooter>
     </section>
   );
 }
 
-function ResearchScope({ projected, settings, editResearch }: { projected: SupplyProjection; settings: ArmySupplySettings; editResearch: (stance: ArmySupplySettings['stance'], planned?: number[]) => void }) {
+function ResearchScope({
+  projected,
+  settings,
+  editResearch,
+}: {
+  projected: SupplyProjection;
+  settings: ArmySupplySettings;
+  editResearch: (stance: ArmySupplySettings['stance'], planned?: number[]) => void;
+}) {
   const { completed, planned, automatic } = projected.research;
   return (
     <section className="production-summary" aria-labelledby="army-supply-research-title">
       <h2 id="army-supply-research-title">确认科技口径</h2>
       <fieldset className="production-tech-group">
         <legend>供给方案的研究状态</legend>
-        <label className="production-checkbox"><input type="radio" name="army-supply-stance" checked={settings.stance === 'current'} onChange={() => editResearch('current')} />仅按当前已完成研究</label>
-        <label className="production-checkbox"><input type="radio" name="army-supply-stance" checked={settings.stance === 'plan'} onChange={() => editResearch('plan')} />按所选计划研究完成后估算</label>
-        {projected.researchIssue && <p className="note" role="status">{projected.researchIssue}</p>}
+        <label className="production-checkbox">
+          <input type="radio" name="army-supply-stance" checked={settings.stance === 'current'} onChange={() => editResearch('current')} />
+          仅按当前已完成研究
+        </label>
+        <label className="production-checkbox">
+          <input type="radio" name="army-supply-stance" checked={settings.stance === 'plan'} onChange={() => editResearch('plan')} />
+          按所选计划研究完成后估算
+        </label>
+        {projected.researchIssue && (
+          <p className="note" role="status">
+            {projected.researchIssue}
+          </p>
+        )}
         {settings.stance === 'plan' && projected.invalidPlan && (
-          <button type="button" className="btn" onClick={() => editResearch('plan', settings.planned.filter((id) => projected.availablePlan.includes(id)))}>清除不可用计划研究</button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              editResearch(
+                'plan',
+                settings.planned.filter((id) => projected.availablePlan.includes(id)),
+              )
+            }
+          >
+            清除不可用计划研究
+          </button>
         )}
       </fieldset>
       <h3>账本 · 已完成</h3>
       {completed.length ? (
-        <ul>{completed.map(({ entry, supported }) => <li key={entry.key}>{entry.name} · {supported ? '可带入当前科技条件' : nonAppliedResearch(entry.status)}</li>)}</ul>
+        <ul>
+          {completed.map(({ entry, supported }) => (
+            <li key={entry.key}>
+              {entry.name} · {supported ? '可带入当前科技条件' : nonAppliedResearch(entry.status)}
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="note">原账本暂无已完成研究。</p>
       )}
@@ -215,12 +358,16 @@ function ResearchScope({ projected, settings, editResearch }: { projected: Suppl
                   type="checkbox"
                   disabled={settings.stance !== 'plan'}
                   checked={settings.stance === 'plan' && settings.planned.includes(entry.id)}
-                  onChange={(e) => editResearch('plan', e.target.checked ? [...settings.planned, entry.id!] : settings.planned.filter((item) => item !== entry.id))}
+                  onChange={(e) =>
+                    editResearch('plan', e.target.checked ? [...settings.planned, entry.id!] : settings.planned.filter((item) => item !== entry.id))
+                  }
                 />
                 纳入{entry.name}
               </label>
             ) : (
-              <p className="note" key={entry.key}>{entry.name} · {nonAppliedResearch(entry.status)}</p>
+              <p className="note" key={entry.key}>
+                {entry.name} · {nonAppliedResearch(entry.status)}
+              </p>
             ),
           )}
         </>
@@ -232,7 +379,19 @@ function ResearchScope({ projected, settings, editResearch }: { projected: Suppl
   );
 }
 
-function SupplyRow({ context, row, index, update, line }: { context: ProductionContext; row: SupplyProjection['rows'][number]; index: number; update: (patch: Partial<ArmySupplyRow>) => void; line?: ProductionLine }) {
+function SupplyRow({
+  context,
+  row,
+  index,
+  update,
+  line,
+}: {
+  context: ProductionContext;
+  row: SupplyProjection['rows'][number];
+  index: number;
+  update: (patch: Partial<ArmySupplyRow>) => void;
+  line?: ProductionLine;
+}) {
   const { original, setup, unit, buildings, issue, availableBuilding, validCount } = row;
   const label = `第 ${index + 1} 行`,
     id = `army-supply-row-${index}`;
@@ -242,20 +401,50 @@ function SupplyRow({ context, row, index, update, line }: { context: ProductionC
       <div className="supply-unit">
         {unit && <UnitIcon u={unit} />}
         <h3 id={id + '-title'}>
-          <span className="num nw">{label}</span> · {unit?.zh ?? (original.unit ? <>未知兵种形态 <span className="num nw">{original.unit}</span></> : '待选形态')}
+          <span className="num nw">{label}</span> ·{' '}
+          {unit?.zh ??
+            (original.unit ? (
+              <>
+                未知兵种形态 <span className="num nw">{original.unit}</span>
+              </>
+            ) : (
+              '待选形态'
+            ))}
         </h3>
-        {sourceCount === null ? <small className="note">来源数量待核对</small> : <small className="note">来源 <span className="num nw">{sourceCount} 名</span></small>}
+        {sourceCount === null ? (
+          <small className="note">来源数量待核对</small>
+        ) : (
+          <small className="note">
+            来源 <span className="num nw">{sourceCount} 名</span>
+          </small>
+        )}
       </div>
       <label className="production-checkbox">
-        <input type="checkbox" aria-label={label + ' 确认形态'} disabled={!buildings.length} checked={buildings.length > 0 && setup.confirmed} onChange={(e) => update({ confirmed: e.target.checked })} />
+        <input
+          type="checkbox"
+          aria-label={label + ' 确认形态'}
+          disabled={!buildings.length}
+          checked={buildings.length > 0 && setup.confirmed}
+          onChange={(e) => update({ confirmed: e.target.checked })}
+        />
         确认该具体形态可训练
       </label>
       <div className="production-row-controls ds-grid-2">
         <label>
           专用生产建筑
-          <select aria-label={label + ' 专用生产建筑'} aria-describedby={issue ? id + '-issue' : undefined} disabled={!buildings.length} value={availableBuilding ? setup.building : ''} onChange={(e) => update({ building: Number(e.target.value) })}>
+          <select
+            aria-label={label + ' 专用生产建筑'}
+            aria-describedby={issue ? id + '-issue' : undefined}
+            disabled={!buildings.length}
+            value={availableBuilding ? setup.building : ''}
+            onChange={(e) => update({ building: Number(e.target.value) })}
+          >
             <option value="">请选择建筑</option>
-            {buildings.map((building) => <option key={building} value={building}>{context.core.buildingById[building]?.zh}</option>)}
+            {buildings.map((building) => (
+              <option key={building} value={building}>
+                {context.core.buildingById[building]?.zh}
+              </option>
+            ))}
           </select>
         </label>
         <label>
@@ -273,10 +462,17 @@ function SupplyRow({ context, row, index, update, line }: { context: ProductionC
           />
         </label>
       </div>
-      <p className="note" id={issue ? id + '-issue' : undefined}>{issue ?? '本行生产条件已确认。'}</p>
+      <p className="note" id={issue ? id + '-issue' : undefined}>
+        {issue ?? '本行生产条件已确认。'}
+      </p>
       {line && (
         <>
-          <p>产量 <strong className="num nw" data-testid="army-supply-rate">{num(line.perMinute)} 名 / 分钟</strong></p>
+          <p>
+            产量{' '}
+            <strong className="num nw" data-testid="army-supply-rate">
+              {num(line.perMinute)} 名 / 分钟
+            </strong>
+          </p>
           {line.trainCount > 1 && (
             <PairHintLine dataT="army-supply-pair-hint">
               每次训练 <span className="num nw">{line.trainCount} 只</span>，合 <span className="num nw">{num(line.batchesPerMinute)} 对 / 分钟</span>。
