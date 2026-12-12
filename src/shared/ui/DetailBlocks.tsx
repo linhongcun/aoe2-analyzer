@@ -105,7 +105,7 @@ export function CopyPageLink({ variant = 'default', label = '复制链接', clas
       <button
         type="button"
         className={isIcon ? (state === 'copied' ? 'detail-copy-button is-icon-only is-copied' : 'detail-copy-button is-icon-only') : 'detail-copy-button'}
-        aria-label={label}
+        aria-label={!isIcon && state === 'copied' ? '链接已复制' : label}
         title={isIcon ? label : undefined}
         onClick={copy}
       >
