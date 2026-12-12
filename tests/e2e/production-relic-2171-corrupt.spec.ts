@@ -8,6 +8,8 @@ type RelicCorruption = 'invalid-missing-url' | 'syntax' | 'truncated';
 async function routeRelicCorruption(page: Page, corruption: RelicCorruption) {
   let index = 0;
   const urls: string[] = [];
+  let releaseSecond!: () => void;
+  const secondGate = new Promise<void>((resolve) => (releaseSecond = resolve));
   await page.route(relicChunk, async (route) => {
     index += 1;
     urls.push(route.request().url());
@@ -15,6 +17,7 @@ async function routeRelicCorruption(page: Page, corruption: RelicCorruption) {
       await route.continue();
       return;
     }
+    if (index === 2) await secondGate;
     const response = await route.fetch();
     const original = await response.text();
     const body =
@@ -25,7 +28,7 @@ async function routeRelicCorruption(page: Page, corruption: RelicCorruption) {
           : original.slice(0, Math.floor(original.length / 2));
     await route.fulfill({ response, status: 200, body, contentType: 'text/javascript' });
   });
-  return { count: () => urls.length, urls };
+  return { count: () => urls.length, urls, releaseSecond: () => releaseSecond() };
 }
 
 async function expectNoIncompleteLedger(page: Page) {
@@ -60,6 +63,9 @@ test('#2171 损坏分包不导出模块地址、语法错误或截半时，两�
 
       await page.locator('[data-relic-retry="panel"]').first().click();
       await expect.poll(() => routed.count(), { message: `${label} 面板重试必须发出第二次真实请求` }).toBe(2);
+      await expect(pending, `${label} 面板重试中`).toHaveAttribute('data-state', 'retrying');
+      routed.releaseSecond();
+      await expect(pending, `${label} 第二次仍损坏时必须真实再败`).toHaveAttribute('data-state', 'error', { timeout: 15_000 });
       await expect(page.getByTestId('production-total'), `${label} 第二次仍损坏时不得出账`).toHaveCount(0);
 
       await page.locator('[data-relic-retry="summary"]').first().click();
