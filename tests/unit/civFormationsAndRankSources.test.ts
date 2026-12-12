@@ -75,6 +75,7 @@ const formationWeaknessLock = {
   'mapuche-kona-slinger': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯',
   'teutons-paladin-skirmisher': '游侠耗金，掷矛射程短，怕骑射拉扯。烈堤司无视护甲，可用长戟兵掩护已有火枪手集火。敌少且能安全操作时才考虑僧侣招降',
   'tatars-steppe-hca-zero-castle': '无城堡缺征招，PK 要取消丝护甲。攻城武器厂升重型冲车拆防，建城可造巨型投石机，丝护甲和帖木儿攻城术另研。',
+  'byzantines-cataphract': '城堡忙时，先靠兵营的折扣长戟和靶场的折扣精锐掷矛撑线。步兵持续压阵再补甲胄、酌研后勤学，长戟挡不住重骑再补重装骆驼',
 } as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
@@ -156,7 +157,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('62d52cadb47a3eb10827ab16031f6e22024ce32970e19f9f4aec33ced4e5e8a0');
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('050877118cf6bcae86d0f29a4385fb6ef7f6f9289bdb3bdd86e65e73bb54eea2');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
