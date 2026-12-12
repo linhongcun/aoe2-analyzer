@@ -10,144 +10,98 @@ function walkAst(node: ts.Node, visit: (node: ts.Node) => void) {
   ts.forEachChild(node, (child) => walkAst(child, visit));
 }
 
-function isIdentifier(node: ts.Node | undefined, name: string) {
-  return Boolean(node && ts.isIdentifier(node) && node.text === name);
-}
+const isId = (node: ts.Node | undefined, name: string) => Boolean(node && ts.isIdentifier(node) && node.text === name);
+const isNull = (node: ts.Expression | undefined) => Boolean(node && node.kind === ts.SyntaxKind.NullKeyword);
+const isStr = (node: ts.Node | undefined, value: string) => Boolean(node && ts.isStringLiteral(node) && node.text === value);
+const isNum = (node: ts.Node | undefined, value: string) => Boolean(node && ts.isNumericLiteral(node) && node.text === value);
+const isProp = (node: ts.Node | undefined, obj: string, prop: string) =>
+  Boolean(node && ts.isPropertyAccessExpression(node) && node.name.text === prop && isId(node.expression, obj));
 
-function isPropertyAccess(node: ts.Node | undefined, objectName: string, propertyName: string) {
-  return Boolean(node && ts.isPropertyAccessExpression(node) && node.name.text === propertyName && isIdentifier(node.expression, objectName));
-}
-
-function isWindowLocationProperty(node: ts.Node | undefined, propertyName: string) {
+function isWinLoc(node: ts.Node | undefined, prop: string) {
   return Boolean(
     node &&
     ts.isPropertyAccessExpression(node) &&
-    node.name.text === propertyName &&
+    node.name.text === prop &&
     ts.isPropertyAccessExpression(node.expression) &&
     node.expression.name.text === 'location' &&
-    isIdentifier(node.expression.expression, 'window'),
+    isId(node.expression.expression, 'window'),
   );
 }
 
-function findVariableDeclarations(root: ts.Node, name: string) {
-  const declarations: ts.VariableDeclaration[] = [];
-  walkAst(root, (node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) declarations.push(node);
-  });
-  return declarations;
+function isOriginBin(node: ts.Node, obj: string, op: ts.SyntaxKind) {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== op) return false;
+  return (isProp(node.left, obj, 'origin') && isWinLoc(node.right, 'origin')) || (isWinLoc(node.left, 'origin') && isProp(node.right, obj, 'origin'));
 }
 
-function findFunctionDeclarations(source: ts.SourceFile, name: string) {
-  const declarations: ts.FunctionDeclaration[] = [];
-  walkAst(source, (node) => {
-    if (ts.isFunctionDeclaration(node) && node.name?.text === name) declarations.push(node);
-  });
-  return declarations;
+function isCall(node: ts.Node | undefined, name: string, argc: number): node is ts.CallExpression {
+  return Boolean(node && ts.isCallExpression(node) && isId(node.expression, name) && node.arguments.length === argc);
 }
 
-function isConstVariableDeclaration(declaration: ts.VariableDeclaration) {
-  return Boolean(ts.isVariableDeclarationList(declaration.parent) && (declaration.parent.flags & ts.NodeFlags.Const) !== 0);
-}
-
-function isNullExpression(node: ts.Expression | undefined) {
-  return Boolean(node && node.kind === ts.SyntaxKind.NullKeyword);
-}
-
-function isNamedCall(node: ts.Node | undefined, name: string, argumentCount: number): node is ts.CallExpression {
-  return Boolean(node && ts.isCallExpression(node) && isIdentifier(node.expression, name) && node.arguments.length === argumentCount);
+function isMethodCall(node: ts.Node | undefined, obj: string, prop: string, argc: number): node is ts.CallExpression {
+  return Boolean(node && ts.isCallExpression(node) && isProp(node.expression, obj, prop) && node.arguments.length === argc);
 }
 
 function isImportCall(node: ts.Node): node is ts.CallExpression {
   return ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
 }
 
-function collectImportCalls(source: ts.SourceFile) {
-  const calls: ts.CallExpression[] = [];
-  walkAst(source, (node) => {
-    if (isImportCall(node)) calls.push(node);
+function findVarDecls(root: ts.Node, name: string) {
+  const list: ts.VariableDeclaration[] = [];
+  walkAst(root, (n) => {
+    if (ts.isVariableDeclaration(n) && isId(n.name, name)) list.push(n);
   });
-  return calls;
+  return list;
 }
 
-function isRetryUrlConstruction(node: ts.Expression) {
-  return Boolean(
-    ts.isNewExpression(node) &&
-    isIdentifier(node.expression, 'URL') &&
-    node.arguments?.length === 2 &&
-    isIdentifier(node.arguments[0], 'base') &&
-    isWindowLocationProperty(node.arguments[1], 'href'),
-  );
+function findSingleConstInit(root: ts.Node, name: string) {
+  const list = findVarDecls(root, name);
+  const decl = list.length === 1 ? list[0]! : undefined;
+  if (!decl || !ts.isVariableDeclarationList(decl.parent) || (decl.parent.flags & ts.NodeFlags.Const) === 0 || !decl.initializer) return undefined;
+  return decl;
 }
 
-function isBaseInitializer(node: ts.Expression) {
-  return Boolean(
-    ts.isConditionalExpression(node) &&
-    isIdentifier(node.condition, 'manual') &&
-    isPropertyAccess(node.whenTrue, 'moduleUrlRef', 'current') &&
-    node.whenFalse.kind === ts.SyntaxKind.NullKeyword,
-  );
+function findSingleFn(source: ts.SourceFile, name: string) {
+  const list: ts.FunctionDeclaration[] = [];
+  walkAst(source, (n) => {
+    if (ts.isFunctionDeclaration(n) && n.name?.text === name) list.push(n);
+  });
+  return list.length === 1 ? list[0]! : undefined;
 }
 
-function isSameOriginCheck(node: ts.Node) {
-  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return false;
-  const forward = isPropertyAccess(node.left, 'retryUrl', 'origin') && isWindowLocationProperty(node.right, 'origin');
-  const reverse = isWindowLocationProperty(node.left, 'origin') && isPropertyAccess(node.right, 'retryUrl', 'origin');
-  return forward || reverse;
+function collectReturns(root: ts.Node) {
+  const list: ts.Expression[] = [];
+  walkAst(root, (n) => {
+    if (ts.isReturnStatement(n) && n.expression) list.push(n.expression);
+  });
+  return list;
 }
 
-function isStrictRelicPathCheck(node: ts.Node, source: ts.SourceFile) {
-  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return false;
-  const callee = node.expression;
-  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'test') return false;
-  const regex = callee.expression;
-  if (!ts.isRegularExpressionLiteral(regex) || regex.getText(source) !== RELIC_RETRY_PATH_REGEX) return false;
-  return isPropertyAccess(node.arguments[0], 'retryUrl', 'pathname');
-}
-
-function isRelicAssetGuard(node: ts.Expression, source: ts.SourceFile) {
-  return Boolean(
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
-    isSameOriginCheck(node.left) &&
-    isStrictRelicPathCheck(node.right, source),
-  );
-}
-
-function nearestAncestor(node: ts.Node, predicate: (node: ts.Node) => boolean) {
-  let current = node.parent;
-  while (current) {
-    if (predicate(current)) return current;
-    current = current.parent;
-  }
+function nearestAncestor<T extends ts.Node>(node: ts.Node, guard: (n: ts.Node) => n is T): T | undefined {
+  for (let cur = node.parent; cur; cur = cur.parent) if (guard(cur)) return cur;
   return undefined;
 }
 
-function isEmptyStringAssignment(statement: ts.Statement, propertyName: 'search' | 'hash') {
-  if (!ts.isExpressionStatement(statement) || !ts.isBinaryExpression(statement.expression)) return false;
-  const assignment = statement.expression;
+const isRetrySearchParams = (node: ts.Node) => Boolean(ts.isPropertyAccessExpression(node) && isProp(node.expression, 'retryUrl', 'searchParams'));
+
+function isEmptyRetryPropStmt(stmt: ts.Statement, prop: 'search' | 'hash') {
   return Boolean(
-    assignment.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-    isPropertyAccess(assignment.left, 'retryUrl', propertyName) &&
-    ts.isStringLiteral(assignment.right) &&
-    assignment.right.text === '',
+    ts.isExpressionStatement(stmt) &&
+    ts.isBinaryExpression(stmt.expression) &&
+    stmt.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    isProp(stmt.expression.left, 'retryUrl', prop) &&
+    isStr(stmt.expression.right, ''),
   );
 }
 
-function isRetryUrlSearchParamsAccess(node: ts.Node) {
-  return Boolean(ts.isPropertyAccessExpression(node) && isPropertyAccess(node.expression, 'retryUrl', 'searchParams'));
-}
-
-function isRelicRetryParamStatement(statement: ts.Statement, source: ts.SourceFile) {
-  if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) return false;
-  const call = statement.expression;
+function isRelicRetryParamStmt(stmt: ts.Statement, source: ts.SourceFile) {
+  if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) return false;
+  const call = stmt.expression;
   const callee = call.expression;
-  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'set' || !isRetryUrlSearchParamsAccess(callee)) return false;
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'set' || !isRetrySearchParams(callee)) return false;
   const [name, value] = call.arguments;
   return Boolean(
     call.arguments.length === 2 &&
-    name &&
-    ts.isStringLiteral(name) &&
-    name.text === 'relic-retry' &&
+    isStr(name, 'relic-retry') &&
     value &&
     ts.isTemplateExpression(value) &&
     value.getText(source) === '`${attempt}-${requestId}`',
@@ -155,216 +109,344 @@ function isRelicRetryParamStatement(statement: ts.Statement, source: ts.SourceFi
 }
 
 function hasExactRetryImportBlock(call: ts.CallExpression, source: ts.SourceFile) {
-  const returnStatement = nearestAncestor(call, ts.isReturnStatement);
+  const ret = nearestAncestor(call, ts.isReturnStatement);
   const block = nearestAncestor(call, ts.isBlock);
-  const ifStatement = nearestAncestor(call, ts.isIfStatement);
-  if (!returnStatement || !block || !ifStatement || !ts.isReturnStatement(returnStatement) || !ts.isBlock(block) || !ts.isIfStatement(ifStatement))
-    return false;
-  if (!isIdentifier(ifStatement.expression, 'sameRelicAsset') || ifStatement.thenStatement !== block) return false;
-  const statements = [...block.statements];
-  if (statements.length !== 4 || statements[3] !== returnStatement) return false;
-  const mutations = statements.slice(0, 3);
-  return Boolean(
-    mutations.some((statement) => isEmptyStringAssignment(statement, 'search')) &&
-    mutations.some((statement) => isEmptyStringAssignment(statement, 'hash')) &&
-    mutations.some((statement) => isRelicRetryParamStatement(statement, source)),
+  const ifStmt = nearestAncestor(call, ts.isIfStatement);
+  if (!ret || !block || !ifStmt || !isId(ifStmt.expression, 'sameRelicAsset') || ifStmt.thenStatement !== block) return false;
+  const stmts = [...block.statements];
+  return (
+    stmts.length === 4 &&
+    stmts[3] === ret &&
+    isEmptyRetryPropStmt(stmts[0]!, 'search') &&
+    isEmptyRetryPropStmt(stmts[1]!, 'hash') &&
+    isRelicRetryParamStmt(stmts[2]!, source)
   );
 }
 
-function hasSingleRetrySearchParamMutation(source: ts.SourceFile) {
-  const calls: ts.CallExpression[] = [];
+function hasExactRetryUrlMutations(source: ts.SourceFile) {
+  const paramCalls: ts.CallExpression[] = [];
+  const propWrites: ts.BinaryExpression[] = [];
+  let bufferMutated = false;
   walkAst(source, (node) => {
-    if (!ts.isCallExpression(node)) return;
-    const callee = node.expression;
-    if (ts.isPropertyAccessExpression(callee) && isRetryUrlSearchParamsAccess(callee)) calls.push(node);
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && isRetrySearchParams(node.expression)) paramCalls.push(node);
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(node.left) &&
+      isId(node.left.expression, 'retryUrl')
+    )
+      propWrites.push(node);
+    if (ts.isIdentifier(node) && (node.text === 'setResourceTimingBufferSize' || node.text === 'clearResourceTimings')) bufferMutated = true;
   });
-  const callee = calls[0]?.expression;
-  return calls.length === 1 && Boolean(callee && ts.isPropertyAccessExpression(callee) && callee.name.text === 'set');
-}
-
-function hasExactRetryUrlPropertyWrites(source: ts.SourceFile) {
-  const writes: ts.BinaryExpression[] = [];
-  walkAst(source, (node) => {
-    if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return;
-    if (ts.isPropertyAccessExpression(node.left) && isIdentifier(node.left.expression, 'retryUrl')) writes.push(node);
-  });
-  const properties = writes.map((write) => (ts.isPropertyAccessExpression(write.left) ? write.left.name.text : '')).sort();
-  return writes.length === 2 && properties.join(',') === 'hash,search' && writes.every((write) => ts.isStringLiteral(write.right) && write.right.text === '');
+  const paramOk = paramCalls.length === 1 && ts.isPropertyAccessExpression(paramCalls[0]!.expression) && paramCalls[0]!.expression.name.text === 'set';
+  const props = propWrites.map((w) => (ts.isPropertyAccessExpression(w.left) ? w.left.name.text : '')).sort();
+  const writesOk = propWrites.length === 2 && props.join(',') === 'hash,search' && propWrites.every((w) => isStr(w.right, ''));
+  return paramOk && writesOk && !bufferMutated;
 }
 
 function hasStaticRelicFallback(source: ts.SourceFile) {
-  const loadModule = findVariableDeclarations(source, 'loadModule');
-  const initializer = loadModule.length === 1 ? loadModule[0]!.initializer : undefined;
-  if (!initializer || !ts.isArrowFunction(initializer) || !ts.isBlock(initializer.body)) return false;
-  const statements = [...initializer.body.statements];
-  const fallback = statements[statements.length - 1];
-  if (!fallback || !ts.isReturnStatement(fallback) || !fallback.expression || !isImportCall(fallback.expression)) return false;
-  const [specifier] = fallback.expression.arguments;
-  return Boolean(specifier && ts.isStringLiteralLike(specifier) && specifier.text === RELIC_RETRY_LITERAL);
-}
-
-function isMessageMatchInitializer(node: ts.Expression, source: ts.SourceFile) {
-  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return false;
-  const callee = node.expression;
-  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'match' || !isIdentifier(callee.expression, 'message')) return false;
-  const [regex] = node.arguments;
-  return Boolean(regex && ts.isRegularExpressionLiteral(regex) && regex.getText(source) === RELIC_ERROR_URL_REGEX);
-}
-
-function isMatchZeroUrlReturn(node: ts.Expression) {
-  if (!ts.isPropertyAccessExpression(node) || node.name.text !== 'href' || !ts.isNewExpression(node.expression)) return false;
-  const construction = node.expression;
-  const [matched] = construction.arguments ?? [];
-  return Boolean(
-    isIdentifier(construction.expression, 'URL') &&
-    construction.arguments?.length === 1 &&
-    matched &&
-    ts.isElementAccessExpression(matched) &&
-    isIdentifier(matched.expression, 'match') &&
-    ts.isNumericLiteral(matched.argumentExpression) &&
-    matched.argumentExpression.text === '0',
-  );
-}
-
-function collectReturnExpressions(root: ts.Node) {
-  const expressions: ts.Expression[] = [];
-  walkAst(root, (node) => {
-    if (ts.isReturnStatement(node) && node.expression) expressions.push(node.expression);
-  });
-  return expressions;
+  const loadModule = findSingleConstInit(source, 'loadModule');
+  const init = loadModule?.initializer;
+  if (!init || !ts.isArrowFunction(init) || !ts.isBlock(init.body)) return false;
+  const last = init.body.statements[init.body.statements.length - 1];
+  if (!last || !ts.isReturnStatement(last) || !last.expression || !isImportCall(last.expression)) return false;
+  const [spec] = last.expression.arguments;
+  return Boolean(spec && ts.isStringLiteralLike(spec) && spec.text === RELIC_RETRY_LITERAL);
 }
 
 function hasExactErrorExtractor(source: ts.SourceFile) {
-  const declarations = findFunctionDeclarations(source, 'relicModuleUrlFromError');
-  const body = declarations.length === 1 ? declarations[0]!.body : undefined;
+  const body = findSingleFn(source, 'relicModuleUrlFromError')?.body;
   if (!body) return false;
-  const matchDeclarations = findVariableDeclarations(body, 'match');
-  const match = matchDeclarations.length === 1 ? matchDeclarations[0]! : undefined;
-  if (!match || !isConstVariableDeclaration(match) || !match.initializer || !isMessageMatchInitializer(match.initializer, source)) return false;
-  const returns = collectReturnExpressions(body);
+  const match = findSingleConstInit(body, 'match');
+  const parsed = findSingleConstInit(body, 'parsed');
+  if (!match || !parsed) return false;
+  const matchOk = Boolean(
+    isMethodCall(match.initializer, 'message', 'match', 1) &&
+    ts.isRegularExpressionLiteral(match.initializer.arguments[0]!) &&
+    match.initializer.arguments[0]!.getText(source) === RELIC_ERROR_URL_REGEX,
+  );
+  const parsedInit = parsed.initializer;
+  const parsedOk = Boolean(
+    parsedInit &&
+    ts.isNewExpression(parsedInit) &&
+    isId(parsedInit.expression, 'URL') &&
+    parsedInit.arguments?.length === 1 &&
+    ts.isElementAccessExpression(parsedInit.arguments[0]!) &&
+    isId(parsedInit.arguments[0]!.expression, 'match') &&
+    isNum(parsedInit.arguments[0]!.argumentExpression, '0'),
+  );
+  if (!matchOk || !parsedOk) return false;
+  const tries: ts.TryStatement[] = [];
+  walkAst(body, (n) => {
+    if (ts.isTryStatement(n)) tries.push(n);
+  });
+  if (tries.length !== 1) return false;
+  const stmts = [...tries[0]!.tryBlock.statements];
+  if (stmts.length !== 3) return false;
+  const guard = stmts[1]!;
+  const guardOk = Boolean(
+    ts.isIfStatement(guard) &&
+    ts.isReturnStatement(guard.thenStatement) &&
+    isNull(guard.thenStatement.expression) &&
+    ts.isBinaryExpression(guard.expression) &&
+    guard.expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+    isOriginBin(guard.expression.right, 'parsed', ts.SyntaxKind.ExclamationEqualsEqualsToken),
+  );
+  if (
+    !ts.isVariableStatement(stmts[0]!) ||
+    stmts[0]!.declarationList.declarations[0] !== parsed ||
+    !guardOk ||
+    !ts.isReturnStatement(stmts[2]!) ||
+    !isProp(stmts[2]!.expression, 'parsed', 'href')
+  )
+    return false;
+  const returns = collectReturns(body);
   return (
-    returns.length >= 2 &&
-    returns.some(isNullExpression) &&
-    returns.some(isMatchZeroUrlReturn) &&
-    returns.every((expression) => isNullExpression(expression) || isMatchZeroUrlReturn(expression))
+    returns.length >= 3 &&
+    returns.some(isNull) &&
+    returns.some((e) => isProp(e, 'parsed', 'href')) &&
+    returns.every((e) => isNull(e) || isProp(e, 'parsed', 'href'))
   );
 }
 
-function isEntriesInitializer(node: ts.Expression) {
-  return Boolean(
-    ts.isCallExpression(node) &&
-    isPropertyAccess(node.expression, 'performance', 'getEntriesByType') &&
-    node.arguments.length === 1 &&
-    ts.isStringLiteral(node.arguments[0]!) &&
-    node.arguments[0]!.text === 'resource',
+function hasExactEntriesExtractor(source: ts.SourceFile) {
+  const body = findSingleFn(source, 'relicModuleUrlFromEntries')?.body;
+  if (!body) return false;
+  const loops: ts.ForStatement[] = [];
+  walkAst(body, (n) => {
+    if (ts.isForStatement(n)) loops.push(n);
+  });
+  if (loops.length !== 1) return false;
+  const loop = loops[0]!;
+  const initDecl =
+    loop.initializer && ts.isVariableDeclarationList(loop.initializer) && loop.initializer.declarations.length === 1
+      ? loop.initializer.declarations[0]!
+      : undefined;
+  const reverseLoop = Boolean(
+    initDecl &&
+    isId(initDecl.name, 'index') &&
+    initDecl.initializer &&
+    ts.isBinaryExpression(initDecl.initializer) &&
+    initDecl.initializer.operatorToken.kind === ts.SyntaxKind.MinusToken &&
+    isProp(initDecl.initializer.left, 'entries', 'length') &&
+    isNum(initDecl.initializer.right, '1') &&
+    loop.condition &&
+    ts.isBinaryExpression(loop.condition) &&
+    loop.condition.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken &&
+    isId(loop.condition.left, 'index') &&
+    isNum(loop.condition.right, '0') &&
+    loop.incrementor &&
+    ts.isBinaryExpression(loop.incrementor) &&
+    loop.incrementor.operatorToken.kind === ts.SyntaxKind.MinusEqualsToken &&
+    isId(loop.incrementor.left, 'index') &&
+    isNum(loop.incrementor.right, '1'),
   );
-}
-
-function isPerformanceEntryNameArgument(node: ts.Expression) {
-  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken) return false;
-  const rightIsEmpty = ts.isStringLiteral(node.right) && node.right.text === '';
-  const left = node.left;
-  const leftIsEntryName = Boolean(
-    ts.isPropertyAccessExpression(left) &&
-    left.name.text === 'name' &&
-    ts.isElementAccessExpression(left.expression) &&
-    isIdentifier(left.expression.expression, 'entries') &&
-    isIdentifier(left.expression.argumentExpression, 'index'),
+  if (!reverseLoop) return false;
+  const url = findSingleConstInit(loop.statement, 'url');
+  const urlInit = url?.initializer;
+  const arg = isCall(urlInit, 'relicModuleUrlFromError', 1) ? urlInit.arguments[0]! : undefined;
+  const validArg = Boolean(
+    arg &&
+    ts.isBinaryExpression(arg) &&
+    arg.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+    isStr(arg.right, '') &&
+    ts.isPropertyAccessExpression(arg.left) &&
+    arg.left.name.text === 'name' &&
+    ts.isElementAccessExpression(arg.left.expression) &&
+    isId(arg.left.expression.expression, 'entries') &&
+    isId(arg.left.expression.argumentExpression, 'index'),
   );
-  return rightIsEmpty && leftIsEntryName;
-}
-
-function isPerformanceUrlInitializer(node: ts.Expression) {
-  return Boolean(isNamedCall(node, 'relicModuleUrlFromError', 1) && ts.isCallExpression(node) && isPerformanceEntryNameArgument(node.arguments[0]!));
+  if (!validArg) return false;
+  const returns = collectReturns(body);
+  return returns.length === 2 && returns.some(isNull) && returns.some((e) => isId(e, 'url')) && returns.every((e) => isNull(e) || isId(e, 'url'));
 }
 
 function hasExactPerformanceExtractor(source: ts.SourceFile) {
-  const declarations = findFunctionDeclarations(source, 'relicModuleUrlFromPerformance');
-  const body = declarations.length === 1 ? declarations[0]!.body : undefined;
+  const body = findSingleFn(source, 'relicModuleUrlFromPerformance')?.body;
   if (!body) return false;
-  const entries = findVariableDeclarations(body, 'entries');
-  const url = findVariableDeclarations(body, 'url');
-  if (entries.length !== 1 || url.length !== 1) return false;
-  if (!isConstVariableDeclaration(entries[0]!) || !isConstVariableDeclaration(url[0]!)) return false;
-  if (!entries[0]!.initializer || !isEntriesInitializer(entries[0]!.initializer)) return false;
-  if (!url[0]!.initializer || !isPerformanceUrlInitializer(url[0]!.initializer)) return false;
-  const returns = collectReturnExpressions(body);
-  return (
-    returns.length >= 2 &&
-    returns.some(isNullExpression) &&
-    returns.some((expression) => isIdentifier(expression, 'url')) &&
-    returns.every((expression) => isNullExpression(expression) || isIdentifier(expression, 'url'))
+  const isPerfReturn = (e: ts.Expression) =>
+    Boolean(
+      isCall(e, 'relicModuleUrlFromEntries', 1) &&
+      isMethodCall(e.arguments[0], 'performance', 'getEntriesByType', 1) &&
+      isStr(e.arguments[0]!.arguments[0], 'resource'),
+    );
+  const returns = collectReturns(body);
+  return returns.length === 2 && returns.some(isNull) && returns.some(isPerfReturn) && returns.every((e) => isNull(e) || isPerfReturn(e));
+}
+
+function hasExactObserverExtractor(source: ts.SourceFile) {
+  const fn = findSingleFn(source, 'observeRelicModuleUrl');
+  const body = fn?.body;
+  if (!fn || !body || fn.parameters.length !== 1 || !isId(fn.parameters[0]!.name, 'onUrl')) return false;
+  const observerInit = findSingleConstInit(body, 'observer')?.initializer;
+  if (!observerInit || !ts.isNewExpression(observerInit) || !isId(observerInit.expression, 'PerformanceObserver') || observerInit.arguments?.length !== 1)
+    return false;
+  const cb = observerInit.arguments[0]!;
+  if (!ts.isArrowFunction(cb) || cb.parameters.length !== 1 || !isId(cb.parameters[0]!.name, 'list') || !ts.isBlock(cb.body)) return false;
+  const urlInit = findSingleConstInit(cb.body, 'url')?.initializer;
+  if (!isCall(urlInit, 'relicModuleUrlFromEntries', 1) || !isMethodCall(urlInit.arguments[0], 'list', 'getEntries', 0)) return false;
+
+  const onUrlCalls: ts.CallExpression[] = [];
+  const observeCalls: ts.CallExpression[] = [];
+  const returnObjs: ts.ObjectLiteralExpression[] = [];
+  walkAst(body, (n) => {
+    if (ts.isCallExpression(n) && isId(n.expression, 'onUrl')) onUrlCalls.push(n);
+    if (isMethodCall(n, 'observer', 'observe', 1)) observeCalls.push(n);
+    if (ts.isReturnStatement(n) && n.expression && ts.isObjectLiteralExpression(n.expression)) returnObjs.push(n.expression);
+  });
+  if (onUrlCalls.length !== 1 || onUrlCalls[0]!.arguments.length !== 1 || !isId(onUrlCalls[0]!.arguments[0], 'url')) return false;
+  if (observeCalls.length !== 1) return false;
+  const opt = observeCalls[0]!.arguments[0]!;
+  const optOk = Boolean(
+    ts.isObjectLiteralExpression(opt) &&
+    opt.properties.length === 1 &&
+    ts.isPropertyAssignment(opt.properties[0]!) &&
+    isId(opt.properties[0]!.name, 'type') &&
+    isStr(opt.properties[0]!.initializer, 'resource'),
+  );
+  if (!optOk || returnObjs.length !== 1) return false;
+  const takeProp = returnObjs[0]!.properties.find((p) => ts.isPropertyAssignment(p) && isId(p.name, 'takeUrl'));
+  if (!takeProp || !ts.isPropertyAssignment(takeProp) || !ts.isArrowFunction(takeProp.initializer)) return false;
+  const takeBody = ts.isParenthesizedExpression(takeProp.initializer.body) ? takeProp.initializer.body.expression : takeProp.initializer.body;
+  return Boolean(
+    ts.isConditionalExpression(takeBody) &&
+    isCall(takeBody.whenTrue, 'relicModuleUrlFromEntries', 1) &&
+    isMethodCall(takeBody.whenTrue.arguments[0], 'observer', 'takeRecords', 0) &&
+    isNull(takeBody.whenFalse),
   );
 }
 
-function isFailedModuleUrlInitializer(node: ts.Expression) {
-  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken) return false;
-  const right = node.right;
+function isObserverTakeUrl(node: ts.Expression | undefined) {
   return Boolean(
-    isNamedCall(node.left, 'relicModuleUrlFromPerformance', 0) &&
-    isNamedCall(right, 'relicModuleUrlFromError', 1) &&
-    ts.isCallExpression(right) &&
-    isIdentifier(right.arguments[0], 'error'),
+    node &&
+    ts.isCallExpression(node) &&
+    node.arguments.length === 0 &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'takeUrl' &&
+    isProp(node.expression.expression, 'observerRef', 'current'),
   );
 }
 
 function hasExpectedModuleUrlSources(source: ts.SourceFile) {
-  const moduleUrlRef = findVariableDeclarations(source, 'moduleUrlRef');
-  const failedModuleUrl = findVariableDeclarations(source, 'failedModuleUrl');
-  if (moduleUrlRef.length !== 1 || failedModuleUrl.length !== 1) return false;
-  if (!isConstVariableDeclaration(moduleUrlRef[0]!) || !isConstVariableDeclaration(failedModuleUrl[0]!)) return false;
-  const moduleUrlInitializer = moduleUrlRef[0]!.initializer;
-  const failedInitializer = failedModuleUrl[0]!.initializer;
-  const validDeclarations = Boolean(
-    moduleUrlInitializer &&
-    ts.isCallExpression(moduleUrlInitializer) &&
-    isIdentifier(moduleUrlInitializer.expression, 'useRef') &&
-    moduleUrlInitializer.arguments.length === 1 &&
-    moduleUrlInitializer.arguments[0]!.kind === ts.SyntaxKind.NullKeyword &&
-    failedInitializer &&
-    isFailedModuleUrlInitializer(failedInitializer),
+  const session = findSingleConstInit(source, 'sessionRelicModuleUrl')?.initializer;
+  const moduleRef = findSingleConstInit(source, 'moduleUrlRef')?.initializer;
+  const observerRef = findSingleConstInit(source, 'observerRef')?.initializer;
+  const pending = findSingleConstInit(source, 'observedPendingUrl')?.initializer;
+  const loaded = findSingleConstInit(source, 'loadedModuleUrl')?.initializer;
+  const failed = findSingleConstInit(source, 'failedModuleUrl')?.initializer;
+  const sessionOk = Boolean(
+    session &&
+    ts.isObjectLiteralExpression(session) &&
+    session.properties.length === 1 &&
+    ts.isPropertyAssignment(session.properties[0]!) &&
+    isId(session.properties[0]!.name, 'current') &&
+    isNull(session.properties[0]!.initializer),
   );
-  if (!validDeclarations) return false;
-  const assignments: ts.BinaryExpression[] = [];
-  walkAst(source, (node) => {
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isPropertyAccess(node.left, 'moduleUrlRef', 'current'))
-      assignments.push(node);
+  const refsOk = Boolean(
+    isCall(moduleRef, 'useRef', 1) &&
+    isProp(moduleRef.arguments[0], 'sessionRelicModuleUrl', 'current') &&
+    isCall(observerRef, 'useRef', 1) &&
+    isNull(observerRef.arguments[0]),
+  );
+  const pendingOk = Boolean(
+    pending &&
+    ts.isBinaryExpression(pending) &&
+    pending.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+    isObserverTakeUrl(pending.left) &&
+    isProp(pending.right, 'sessionRelicModuleUrl', 'current'),
+  );
+  const loadedOk = Boolean(
+    loaded &&
+    ts.isConditionalExpression(loaded) &&
+    isCall(loaded.whenTrue, 'relicModuleUrlFromError', 1) &&
+    isProp(loaded.whenTrue.arguments[0], 'module', 'RELIC_INCOME_MODULE_URL') &&
+    isNull(loaded.whenFalse),
+  );
+  const failedOk = Boolean(
+    failed &&
+    ts.isBinaryExpression(failed) &&
+    failed.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+    ts.isBinaryExpression(failed.left) &&
+    failed.left.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+    isObserverTakeUrl(failed.left.left) &&
+    isCall(failed.left.right, 'relicModuleUrlFromPerformance', 0) &&
+    isCall(failed.right, 'relicModuleUrlFromError', 1) &&
+    isId(failed.right.arguments[0], 'error'),
+  );
+  if (!sessionOk || !refsOk || !pendingOk || !loadedOk || !failedOk) return false;
+
+  const moduleWrites: ts.BinaryExpression[] = [];
+  const sessionWrites: ts.BinaryExpression[] = [];
+  const observerWrites: ts.BinaryExpression[] = [];
+  walkAst(source, (n) => {
+    if (!ts.isBinaryExpression(n) || n.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return;
+    if (isProp(n.left, 'moduleUrlRef', 'current')) moduleWrites.push(n);
+    if (isProp(n.left, 'sessionRelicModuleUrl', 'current')) sessionWrites.push(n);
+    if (isProp(n.left, 'observerRef', 'current')) observerWrites.push(n);
   });
+  const rhsNames = ['observedUrl', 'observedPendingUrl', 'loadedModuleUrl', 'failedModuleUrl'] as const;
+  const exactWrites = (writes: ts.BinaryExpression[]) =>
+    writes.length === rhsNames.length && rhsNames.every((name) => writes.filter((w) => isId(w.right, name)).length === 1);
+  const isObserverStart = (e: ts.Expression) =>
+    Boolean(
+      isCall(e, 'observeRelicModuleUrl', 1) &&
+      ts.isArrowFunction(e.arguments[0]!) &&
+      e.arguments[0]!.parameters.length === 1 &&
+      isId(e.arguments[0]!.parameters[0]!.name, 'observedUrl'),
+    );
   return (
-    assignments.length === 2 &&
-    assignments.filter((assignment) => isPropertyAccess(assignment.right, 'module', 'RELIC_INCOME_MODULE_URL')).length === 1 &&
-    assignments.filter((assignment) => isIdentifier(assignment.right, 'failedModuleUrl')).length === 1
+    exactWrites(moduleWrites) &&
+    exactWrites(sessionWrites) &&
+    observerWrites.filter((w) => isObserverStart(w.right)).length === 1 &&
+    observerWrites.every((w) => isNull(w.right) || isObserverStart(w.right))
   );
 }
 
 export function isAuditedRelicRetryImport(text: string, path: string) {
   if (path !== RELIC_RETRY_CONSUMER) return false;
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const importCalls = collectImportCalls(source);
-  const nonliteral = importCalls.filter((call) => {
-    const [specifier] = call.arguments;
-    return specifier && !ts.isStringLiteralLike(specifier);
+  const nonliteral: ts.CallExpression[] = [];
+  walkAst(source, (n) => {
+    if (isImportCall(n) && n.arguments[0] && !ts.isStringLiteralLike(n.arguments[0])) nonliteral.push(n);
   });
-  if (nonliteral.length !== 1 || !hasStaticRelicFallback(source)) return false;
-  const [call] = nonliteral;
-  const [target] = call!.arguments;
-  if (!isPropertyAccess(target, 'retryUrl', 'href')) return false;
+  if (nonliteral.length !== 1 || !hasStaticRelicFallback(source) || !isProp(nonliteral[0]!.arguments[0], 'retryUrl', 'href')) return false;
 
-  const base = findVariableDeclarations(source, 'base');
-  const retryUrl = findVariableDeclarations(source, 'retryUrl');
-  const sameRelicAsset = findVariableDeclarations(source, 'sameRelicAsset');
-  if (base.length !== 1 || retryUrl.length !== 1 || sameRelicAsset.length !== 1) return false;
-  if (!isConstVariableDeclaration(base[0]!) || !isConstVariableDeclaration(retryUrl[0]!) || !isConstVariableDeclaration(sameRelicAsset[0]!)) return false;
-  if (!base[0]!.initializer || !isBaseInitializer(base[0]!.initializer)) return false;
-  if (!retryUrl[0]!.initializer || !isRetryUrlConstruction(retryUrl[0]!.initializer)) return false;
-  if (!sameRelicAsset[0]!.initializer || !isRelicAssetGuard(sameRelicAsset[0]!.initializer, source)) return false;
+  const base = findSingleConstInit(source, 'base')?.initializer;
+  const retryUrl = findSingleConstInit(source, 'retryUrl')?.initializer;
+  const sameRelicAsset = findSingleConstInit(source, 'sameRelicAsset')?.initializer;
+  const baseOk = Boolean(
+    base && ts.isConditionalExpression(base) && isId(base.condition, 'manual') && isProp(base.whenTrue, 'moduleUrlRef', 'current') && isNull(base.whenFalse),
+  );
+  const retryUrlOk = Boolean(
+    retryUrl &&
+    ts.isNewExpression(retryUrl) &&
+    isId(retryUrl.expression, 'URL') &&
+    retryUrl.arguments?.length === 2 &&
+    isId(retryUrl.arguments[0], 'base') &&
+    isWinLoc(retryUrl.arguments[1], 'href'),
+  );
+  const guardOk = Boolean(
+    sameRelicAsset &&
+    ts.isBinaryExpression(sameRelicAsset) &&
+    sameRelicAsset.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+    isOriginBin(sameRelicAsset.left, 'retryUrl', ts.SyntaxKind.EqualsEqualsEqualsToken) &&
+    ts.isCallExpression(sameRelicAsset.right) &&
+    sameRelicAsset.right.arguments.length === 1 &&
+    ts.isPropertyAccessExpression(sameRelicAsset.right.expression) &&
+    sameRelicAsset.right.expression.name.text === 'test' &&
+    ts.isRegularExpressionLiteral(sameRelicAsset.right.expression.expression) &&
+    sameRelicAsset.right.expression.expression.getText(source) === RELIC_RETRY_PATH_REGEX &&
+    isProp(sameRelicAsset.right.arguments[0], 'retryUrl', 'pathname'),
+  );
+  if (!baseOk || !retryUrlOk || !guardOk) return false;
 
   return (
-    hasExactRetryImportBlock(call!, source) &&
-    hasSingleRetrySearchParamMutation(source) &&
-    hasExactRetryUrlPropertyWrites(source) &&
+    hasExactRetryImportBlock(nonliteral[0]!, source) &&
+    hasExactRetryUrlMutations(source) &&
     hasExpectedModuleUrlSources(source) &&
     hasExactErrorExtractor(source) &&
-    hasExactPerformanceExtractor(source)
+    hasExactEntriesExtractor(source) &&
+    hasExactPerformanceExtractor(source) &&
+    hasExactObserverExtractor(source)
   );
 }

@@ -122,7 +122,7 @@ describe('#364 bounded Duel presentation plan', () => {
   it('the single relic cache-busting retry import is admitted only with its fixed source, guard and exact query contract', () => {
     const relicSource = readFileSync(RELIC_RETRY_CONSUMER, 'utf8');
     expect(moduleReferences(relicSource, RELIC_RETRY_CONSUMER)).toContain(RELIC_RETRY_LITERAL);
-    for (const consumer of ['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx'])
+    for (const consumer of ['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx', 'src/features/production/useOtherRelicConsumer.ts'])
       expect(() => moduleReferences(relicSource, consumer), consumer).toThrow(/consumer scope needs review/);
 
     const cases = [
@@ -142,7 +142,25 @@ describe('#364 bounded Duel presentation plan', () => {
           "            retryUrl.searchParams.set('audit-extra', '1');\n            retryUrl.searchParams.set('relic-retry'",
         ),
       ],
-      ['unknown module-url source', relicSource.replace('moduleUrlRef.current = failedModuleUrl', 'moduleUrlRef.current = errorUrl')],
+      [
+        'statement order variant: cache-buster erased by later search reset',
+        relicSource.replace(
+          "            retryUrl.search = '';\n            retryUrl.hash = '';\n            retryUrl.searchParams.set('relic-retry', `${attempt}-${requestId}`);",
+          "            retryUrl.searchParams.set('relic-retry', `${attempt}-${requestId}`);\n            retryUrl.search = '';\n            retryUrl.hash = '';",
+        ),
+      ],
+      [
+        'statement order variant: cache-buster set before hash reset',
+        relicSource.replace(
+          "            retryUrl.search = '';\n            retryUrl.hash = '';\n            retryUrl.searchParams.set('relic-retry', `${attempt}-${requestId}`);",
+          "            retryUrl.search = '';\n            retryUrl.searchParams.set('relic-retry', `${attempt}-${requestId}`);\n            retryUrl.hash = '';",
+        ),
+      ],
+      [
+        'statement order variant: entries scan direction changed to forward',
+        relicSource.replace('for (let index = entries.length - 1; index >= 0; index -= 1)', 'for (let index = 0; index < entries.length; index += 1)'),
+      ],
+      ['unknown module-url source', relicSource.replace('moduleUrlRef.current = failedModuleUrl;', 'moduleUrlRef.current = errorUrl;')],
       [
         'reassigned relic guard remains rejected',
         relicSource
@@ -154,8 +172,8 @@ describe('#364 bounded Duel presentation plan', () => {
         relicSource
           .replace('const failedModuleUrl =', 'let failedModuleUrl =')
           .replace(
-            '        if (failedModuleUrl && !moduleUrlRef.current)',
-            '        failedModuleUrl = `${window.location.origin}/assets/relicIncome-forged.js`;\n        if (failedModuleUrl && !moduleUrlRef.current)',
+            '        if (failedModuleUrl && !moduleUrlRef.current) {',
+            '        failedModuleUrl = `${window.location.origin}/assets/relicIncome-forged.js`;\n        if (failedModuleUrl && !moduleUrlRef.current) {',
           ),
       ],
       [
@@ -165,11 +183,15 @@ describe('#364 bounded Duel presentation plan', () => {
           .replace('          if (sameRelicAsset) {', '          sameRelicAsset = true;\n          if (sameRelicAsset) {')
           .replace('const failedModuleUrl =', 'let failedModuleUrl =')
           .replace(
-            '        if (failedModuleUrl && !moduleUrlRef.current)',
-            "        failedModuleUrl = 'https://attacker.invalid/pwn.js';\n        if (failedModuleUrl && !moduleUrlRef.current)",
+            '        if (failedModuleUrl && !moduleUrlRef.current) {',
+            "        failedModuleUrl = 'https://attacker.invalid/pwn.js';\n        if (failedModuleUrl && !moduleUrlRef.current) {",
           ),
       ],
       ['replaced error URL extractor remains rejected', relicSource.replace('const match = message.match(', 'const match = [message]; void ')],
+      [
+        'removed error URL same-origin guard remains rejected',
+        relicSource.replace("    if (typeof window !== 'undefined' && parsed.origin !== window.location.origin) return null;\n", ''),
+      ],
       [
         'bypassed performance extractor remains rejected',
         relicSource.replace("const url = relicModuleUrlFromError(entries[index]?.name ?? '');", 'const url = entries[index]?.name ?? null;'),
@@ -177,6 +199,43 @@ describe('#364 bounded Duel presentation plan', () => {
       [
         'replaced performance entry source remains rejected',
         relicSource.replace("performance.getEntriesByType('resource')", "['https://attacker.invalid/assets/relicIncome-forged.js']"),
+      ],
+      [
+        'global resource timing buffer resize remains rejected',
+        relicSource.replace(
+          "observer.observe({ type: 'resource' });",
+          "performance.setResourceTimingBufferSize(1000);\n    observer.observe({ type: 'resource' });",
+        ),
+      ],
+      [
+        'global resource timing buffer clear remains rejected',
+        relicSource.replace("observer.observe({ type: 'resource' });", "performance.clearResourceTimings();\n    observer.observe({ type: 'resource' });"),
+      ],
+      [
+        'observer buffered option or alternate entry type remains rejected',
+        relicSource.replace("observer.observe({ type: 'resource' });", "observer.observe({ type: 'resource', buffered: true });"),
+      ],
+      [
+        'observer callback extractor bypass remains rejected',
+        relicSource.replace('const url = relicModuleUrlFromEntries(list.getEntries());', 'const url = list.getEntries()[0]?.name ?? null;'),
+      ],
+      [
+        'observer takeRecords extractor bypass remains rejected',
+        relicSource.replace('relicModuleUrlFromEntries(observer.takeRecords())', 'observer.takeRecords()[0]?.name ?? null'),
+      ],
+      [
+        'forged observer object assignment remains rejected',
+        relicSource.replace(
+          'observerRef.current = observeRelicModuleUrl((observedUrl) => {',
+          "observerRef.current = { takeUrl: () => 'https://attacker.invalid/assets/relicIncome-forged.js', disconnect: () => {} }; void ((observedUrl: string) => {",
+        ),
+      ],
+      [
+        'forged session module URL write remains rejected',
+        relicSource.replace(
+          'sessionRelicModuleUrl.current = failedModuleUrl;',
+          "sessionRelicModuleUrl.current = 'https://attacker.invalid/assets/relicIncome-forged.js';",
+        ),
       ],
     ] as const;
     for (const [label, source] of cases) {
