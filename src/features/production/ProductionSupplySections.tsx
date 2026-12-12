@@ -78,7 +78,7 @@ export function ProductionSupplySections({
   const villagerUnit = ctx.core.unitById[83];
   const mahayanaTech = ctx.core.techById[834];
   const gtrTech = ctx.core.techById[506];
-  const relicHints = relic.data && !relic.error ? relicCivHints(config, supply, relic.data) : [];
+  const relicHints = relic.data && !relic.error && !relicInvalid ? relicCivHints(config, supply, relic.data) : [];
   const fishHints = fishingCivHints(config, shipRates.ratioGold);
   const vilNotes = villagerCivNotes(config, supply);
   const hasExtraFoodControl = (config.civ === 'Bengalis' && config.age >= 4) || (mode === 'army' && config.civ === 'Hindustanis' && config.age >= 3);
@@ -122,8 +122,8 @@ export function ProductionSupplySections({
             <Icon name="church" />
             圣物供给
           </h3>
-          <span className={`supply-badge num nw${supply.atheism || relic.error ? ' is-warn' : ''}`}>
-            {relicBadgeText(config, supply, relic.data, relic.error, relicSurfaceState)}
+          <span className={`supply-badge num nw${relicInvalid || supply.atheism || relic.error ? ' is-warn' : ''}`}>
+            {relicBadgeText(config, supply, relic.data, relic.error, relicSurfaceState, relicInvalid)}
           </span>
         </div>
         <div className="supply-grid-2 ds-grid-2">

@@ -67,18 +67,15 @@ export function ProductionRelicPanelStatus({
 }) {
   if (!isSurfaceState(state)) return null;
   const copy = SUPPLY_RELIC_STATE_COPY[state];
-  const failed = state === 'error' || state === 'retrying';
+  const failed = state === 'error';
+  const canRetry = failed || state === 'retrying';
   return (
-    <div
-      className={`supply-relic-status${state === 'error' || state === 'retrying' ? ' is-error' : ''}`}
-      id="production-supply-relic-status"
-      data-testid="supply-relic-status"
-    >
+    <div className={`supply-relic-status${failed ? ' is-error' : ''}`} id="production-supply-relic-status" data-testid="supply-relic-status">
       <span className="supply-relic-status-text">
         <Icon name={failed ? 'triangle-alert' : 'clock'} />
         <strong>{copy.strip}</strong>
       </span>
-      {failed && (
+      {canRetry && (
         <RelicRetryButton
           relic={relic}
           origin="panel"
@@ -105,7 +102,8 @@ export function ProductionRelicPendingCard({
   handlers: RelicRetryHandlers;
 }) {
   const copy = SUPPLY_RELIC_STATE_COPY[state];
-  const failed = state === 'error' || state === 'retrying';
+  const failed = state === 'error';
+  const canRetry = failed || state === 'retrying';
   const demand = resources.filter((resource) => resource.spend > 0);
   return (
     <>
@@ -124,7 +122,7 @@ export function ProductionRelicPendingCard({
             <p>{copy.body(count)}</p>
           </div>
         </div>
-        {failed && (
+        {canRetry && (
           <RelicRetryButton
             relic={relic}
             origin="summary"

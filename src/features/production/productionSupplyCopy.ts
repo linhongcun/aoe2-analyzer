@@ -137,7 +137,9 @@ export function relicBadgeText(
   data: RelicIncomeData | null,
   error: boolean,
   state?: RelicSurfaceState,
+  invalid = false,
 ): string {
+  if (invalid) return '待修正';
   if (error) return '加载失败';
   if (!data) return (state && SUPPLY_RELIC_STATE_COPY[state].short) ?? '待加载';
   const gtr = config.civ === 'Hindustanis' && config.age >= 3 && (supply.grandTrunkRoad === true || config.techs.includes(506));

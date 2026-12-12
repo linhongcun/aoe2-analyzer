@@ -470,9 +470,6 @@
   height: 17px;
   flex: 0 0 auto;
 }
-.supply-relic-retry[aria-disabled='true'] {
-  cursor: not-allowed;
-}
 .supply-relic-retry.is-panel {
   border-color: var(--color-accent-border);
   background: var(--color-surface);
@@ -491,6 +488,13 @@
   border-color: var(--color-accent-hover);
   background: var(--color-accent-hover);
   color: var(--color-on-accent);
+}
+.supply-relic-retry[aria-disabled='true'],
+.supply-relic-retry[aria-disabled='true']:hover {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  cursor: not-allowed;
 }
 .production-pending-badge {
   white-space: nowrap;
