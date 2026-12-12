@@ -7,6 +7,7 @@ import { DLCS } from '../../../domain/dlc';
 import { TYPE_ZH } from '../../../domain/ratings';
 import type { CivType } from '../../../domain/types';
 import { CivIcon } from '../../../shared/ui/art';
+import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
 import { scrollToCatalogToolbar } from '../../../shared/ui/CatalogMobileBar';
 import { CatalogFilterToggle, CatalogResultBar, CatalogShell, CatalogToolbar, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
 import { Icon } from '../../../shared/ui/Icon';
@@ -19,6 +20,7 @@ import CivCatalogResults from './CivCatalogResults';
 import { UniqueUnitText } from './uniqueUnitText';
 import './civ-browse.css';
 import './civ-list-links.css';
+import './civ-catalog-d2.css';
 
 const TYPE_OPTIONS = Object.keys(TYPE_ZH) as CivType[];
 
@@ -78,6 +80,8 @@ export default function CivList() {
   const optionTrim = optionQuery.trim();
   const optionMatches = context && optionTrim ? searchRequirements(context, optionTrim, 'all') : [];
   const options = !context ? [] : optionTrim ? optionMatches.slice(0, 14) : suggestedRequirements(context);
+  const quickRequirements = context ? suggestedRequirements(context) : [];
+  const focusOptionSearchRef = useRef(false);
 
   const commit = (nextFilters: BrowseFilters, nextConditions: RequirementCondition[]) => setParams(writeBrowseQuery(params, nextFilters, nextConditions), { replace: true });
   const changeFilters = (partial: Partial<BrowseFilters>) => commit({ ...filters, ...partial }, conditions);
@@ -167,7 +171,9 @@ export default function CivList() {
   }, [detailOpen, detailEn, panel, filterCondSig]);
 
   useEffect(() => {
-    const target = detailOpen ? detailCloseRef.current : panel === 'filter' ? filterCloseRef.current : null;
+    const wantSearch = panel === 'filter' && focusOptionSearchRef.current;
+    focusOptionSearchRef.current = false;
+    const target = detailOpen ? detailCloseRef.current : wantSearch ? document.querySelector<HTMLInputElement>('#option-search') : panel === 'filter' ? filterCloseRef.current : null;
     const container = target?.closest<HTMLElement>('.civ-panel');
     if (container) container.scrollTop = 0;
     target?.focus({ preventScroll: true });
@@ -247,12 +253,14 @@ export default function CivList() {
         en="Civilizations"
         metricUnit="个文明"
         metricNote="基于静态游戏数据"
-        description="直接查找，或按所需单位与科技缩小范围。"
+        description="查文明定位、加成、特色单位与科技，按所需单位与科技组合筛选。"
+        heroVariant="clean"
         contextLink={{ to: '/bonuses', icon: 'crown', label: '按文明加成反查', count: `${__CATALOG_COUNTS__.bonuses} 条` }}
         toolbar={
           <CatalogToolbar
             className="civ-toolbar"
             filterCard={
+              <>
               <div className="civ-toolbar-main ds-row">
                 <div className="civ-search">
                   <label className="civ-sr" htmlFor="q">搜索文明</label>
@@ -261,6 +269,7 @@ export default function CivList() {
                   <kbd aria-hidden="true">/</kbd>
                 </div>
                 <div className="civ-toolbar-primary">
+                  <CopyPageLink label="复制筛选链接" className="civ-copy-filter" />
                   <CatalogFilterToggle
                     ref={toggleRef}
                     count={filterCount}
@@ -271,6 +280,53 @@ export default function CivList() {
                   />
                 </div>
               </div>
+              <div className="civ-quick" data-testid="civ-quick-filters">
+                <div className="civ-quick-row" role="group" aria-labelledby="civ-quick-ty">
+                  <span className="civ-quick-label" id="civ-quick-ty">文明类型</span>
+                  <div className="civ-quick-chips">
+                    <button type="button" className="civ-qchip" aria-pressed={!filters.ty} onClick={() => changeFilters({ ty: '' })}>不限</button>
+                    {TYPE_OPTIONS.map((type) => (
+                      <button key={type} type="button" className="civ-qchip" data-ty={type} aria-pressed={filters.ty === type} onClick={() => changeFilters({ ty: filters.ty === type ? '' : type })}>
+                        {TYPE_ZH[type]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="civ-quick-row" role="group" aria-labelledby="civ-quick-req">
+                  <span className="civ-quick-label" id="civ-quick-req">必备单位与科技</span>
+                  <div className="civ-quick-chips">
+                    {context ? (
+                      quickRequirements.map(({ ref, entity }) => {
+                        const token = requirementToken(ref);
+                        const on = selected.has(token);
+                        return (
+                          <button key={token} type="button" className="civ-qchip is-req" aria-pressed={on} aria-label={`${on ? '移除' : '添加'}${requirementKindLabel(ref.kind)} ${entity.zh}`} onClick={() => toggleRequirement(ref)}>
+                            {on && <Icon name="check" />}
+                            <span>{entity.zh}</span>
+                            <small>{requirementKindLabel(ref.kind)}</small>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <span className="civ-quick-loading" role="status">正在加载单位与科技…</span>
+                    )}
+                    <button
+                      type="button"
+                      className="civ-qmore"
+                      aria-controls="filter-panel"
+                      onClick={() => {
+                        focusOptionSearchRef.current = true;
+                        if (panel === 'filter') document.querySelector<HTMLInputElement>('#option-search')?.focus();
+                        else openFilterPanel('toolbar');
+                      }}
+                    >
+                      <Icon name="search" />
+                      <span>更多单位与科技</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              </>
             }
             resultBar={<CatalogResultBar count={resultCountContent} actions={<CatalogViewToggle value={view} onChange={setView} />} activeBar={activeFilterBar} />}
           />

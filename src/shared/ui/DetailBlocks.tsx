@@ -79,7 +79,7 @@ export function DetailSource({ note = '基础数值，未含文明加成与科�
   );
 }
 
-export function CopyPageLink({ variant = 'default' }: { variant?: 'default' | 'icon' } = {}) {
+export function CopyPageLink({ variant = 'default', label = '复制链接', className }: { variant?: 'default' | 'icon'; label?: string; className?: string } = {}) {
   const loc = useLocation();
   const [state, setState] = useState<'idle' | 'copied' | 'fallback'>('idle');
   const [fallbackUrl, setFallbackUrl] = useState('');
@@ -101,12 +101,12 @@ export function CopyPageLink({ variant = 'default' }: { variant?: 'default' | 'i
     }
   };
   return (
-    <div className={isIcon ? 'detail-copy is-icon-only' : 'detail-copy'}>
+    <div className={`${isIcon ? 'detail-copy is-icon-only' : 'detail-copy'}${className ? ` ${className}` : ''}`}>
       <button
         type="button"
         className={isIcon ? (state === 'copied' ? 'detail-copy-button is-icon-only is-copied' : 'detail-copy-button is-icon-only') : 'detail-copy-button'}
-        aria-label="复制链接"
-        title={isIcon ? '复制链接' : undefined}
+        aria-label={label}
+        title={isIcon ? label : undefined}
         onClick={copy}
       >
         <Icon name={state === 'copied' ? 'check' : 'copy'} />
@@ -115,7 +115,7 @@ export function CopyPageLink({ variant = 'default' }: { variant?: 'default' | 'i
             {state === 'copied' ? '链接已复制' : ''}
           </span>
         ) : (
-          <span role="status">{state === 'copied' ? '链接已复制' : '复制链接'}</span>
+          <span role="status">{state === 'copied' ? '链接已复制' : label}</span>
         )}
       </button>
       {isIcon && state === 'idle' && (

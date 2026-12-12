@@ -39,6 +39,79 @@ test('文明目录筛选、必备条件、速览抽屉、紧凑视图与名称/�
   await expectNoHorizontalOverflow(page);
 });
 
+test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列数（issue 2086）', async ({ page, context, openHash }) => {
+  await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 900 } });
+
+  // 1. 文明目录启用 clean 页头；桌面显示 9 枚类型芯片 + 5 枚必备单位/科技芯片。
+  await expect(page.locator('.cat-banner-art')).toHaveCount(0);
+  await expect(page.locator('[data-testid="civ-quick-filters"] .civ-qchip')).toHaveCount(14);
+
+  // 2. 类型芯片单选写入 / 移除 ty，并与侧栏 select 同步。
+  const cavChip = page.locator('.civ-qchip[data-ty="cav"]');
+  await cavChip.click();
+  await expect(page).toHaveURL(/[?&]ty=cav/);
+  await expect(cavChip).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#ty')).toHaveValue('cav');
+
+  // 复制筛选链接携带当前 ty；剪贴板拒绝时给出手动复制框。
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copyButton = page.getByRole('button', { name: '复制筛选链接', exact: true });
+  await copyButton.click();
+  await expect(page.locator('.civ-copy-filter [role="status"]')).toHaveText('链接已复制');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('ty=cav');
+  await page.evaluate(() => {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error('clipboard denied')) },
+    });
+  });
+  await copyButton.click();
+  const copyFallback = page.locator('.civ-copy-filter .detail-copy-fallback');
+  await expect(copyFallback).toBeVisible();
+  await expect(copyFallback.locator('input')).toHaveValue(/ty=cav/);
+  await cavChip.click();
+  await expect(page).not.toHaveURL(/[?&]ty=/);
+  await expect(cavChip).toHaveAttribute('aria-pressed', 'false');
+
+  // 3. 必备芯片增删 req 条件，同步生效条件条与筛选计数。
+  const filterToggle = page.locator('#list .cat-filter-toggle');
+  const knightChip = page.locator('[data-testid="civ-quick-filters"] .civ-qchip.is-req').filter({ hasText: '骑士' });
+  await knightChip.click();
+  await expect(page.locator('[data-testid="requirement-chip"]')).toContainText('骑士');
+  await expect(filterToggle).toHaveText('筛选（1）');
+  await knightChip.click();
+  await expect(page.locator('[data-testid="requirement-chip"]')).toHaveCount(0);
+  await expect(filterToggle).toHaveText('筛选');
+
+  // 4. 更多单位与科技打开既有侧栏并直接落焦候选搜索框。
+  await page.getByRole('button', { name: '更多单位与科技', exact: true }).click();
+  await expect(page.locator('#filter-panel')).toBeVisible();
+  await expect(page.locator('#option-search')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#filter-panel')).toBeHidden();
+
+  // 5. 侧栏关闭时宽屏 4 列、中宽 3 列、手机 1 列且隐藏快速筛选。
+  const firstRowCount = async () =>
+    page.locator('#grid > .card').evaluateAll((cards) => {
+      const firstTop = cards[0]?.getBoundingClientRect().top;
+      if (firstTop === undefined) return 0;
+      return cards.filter((card) => Math.abs(card.getBoundingClientRect().top - firstTop) < 2).length;
+    });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(firstRowCount).toBe(4);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect.poll(firstRowCount).toBe(3);
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect.poll(firstRowCount).toBe(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(firstRowCount).toBe(1);
+  await expect(page.locator('.civ-quick')).toBeHidden();
+
+  // 6. 其他目录仍保留 banner 氛围图。
+  await openHash('/units', { ready: '#ugrid .unit-row', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.cat-banner-art')).toHaveCount(1);
+});
+
 test('文明详情页头切换、查看科技树主 CTA、大小写规范化、空态回退与情境工具入口（#77/#974/#477/#1829）', async ({ page, openHash }) => {
   await openHash('/civ/Franks', { ready: '#detail h1', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#detail h1')).toContainText('法兰克');

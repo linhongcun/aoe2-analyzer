@@ -5,6 +5,7 @@ import { CatalogMobileBar, type CatalogMobileBarConfig } from './CatalogMobileBa
 import { Icon, type IconName } from './Icon';
 import { Breadcrumbs } from './layout';
 import './catalog-shell.css';
+import './catalog-shell-clean.css';
 
 type CatalogKey = 'civs' | 'units' | 'buildings' | 'techs' | 'maps' | 'bonuses';
 
@@ -33,6 +34,8 @@ interface CatalogShellProps {
   mobileDetailCrumbs?: boolean;
   /** 窄屏（<=720px）目录工具栏离屏后的固定轻条配置（issue 2055）；未传则不启用。 */
   mobileQuickBar?: CatalogMobileBarConfig;
+  /** 页头形态：banner 为旧氛围图横幅；clean 为 Direction 2 通透页头（issue 2086，先由文明目录启用）。 */
+  heroVariant?: 'banner' | 'clean';
 }
 
 export function CatalogShell({
@@ -48,33 +51,41 @@ export function CatalogShell({
   toolbar,
   mobileDetailCrumbs = false,
   mobileQuickBar,
+  heroVariant = 'banner',
 }: CatalogShellProps) {
   const shellRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const currentSection = WIKI.find((section) => section.key === current);
   if (!currentSection) throw new Error(`未知百科目录：${current}`);
   const metricValue = __CATALOG_COUNTS__[current];
-  const shellClass = `catalog-shell${mobileDetailCrumbs ? ' catalog-shell--mobile-detail' : ''}`;
+  const clean = heroVariant === 'clean';
+  const shellClass = `catalog-shell${mobileDetailCrumbs ? ' catalog-shell--mobile-detail' : ''}${clean ? ' catalog-shell--clean' : ''}`;
 
   return (
     <div ref={shellRef} className={shellClass}>
-      <section className="cat-banner">
-        <div className="cat-banner-art" aria-hidden="true">
-          <img src={`${import.meta.env.BASE_URL}img/atmosphere/home-hero.webp`} alt="" />
-        </div>
+      <section className={clean ? 'cat-banner cat-banner--clean' : 'cat-banner'}>
+        {!clean && (
+          <div className="cat-banner-art" aria-hidden="true">
+            <img src={`${import.meta.env.BASE_URL}img/atmosphere/home-hero.webp`} alt="" />
+          </div>
+        )}
         <div className="cat-banner-content">
           <div className="cat-banner-top">
             <Breadcrumbs />
           </div>
           <div className="cat-banner-main ds-row">
-            <span className="cat-icon ds-center">
-              <Icon name={currentSection.icon} />
-            </span>
+            {!clean && (
+              <span className="cat-icon ds-center">
+                <Icon name={currentSection.icon} />
+              </span>
+            )}
             <div className="lhead cat-title-copy">
-              <p className="ds-section-head cat-kicker">
-                <span className="ds-diamond" aria-hidden="true" />
-                <span className="ds-kicker">{kicker ?? en.toUpperCase()}</span>
-              </p>
+              {!clean && (
+                <p className="ds-section-head cat-kicker">
+                  <span className="ds-diamond" aria-hidden="true" />
+                  <span className="ds-kicker">{kicker ?? en.toUpperCase()}</span>
+                </p>
+              )}
               <div className="cat-title-line ds-wrap">
                 <h1>{title}</h1>
                 <span className="cat-en" lang="en">
