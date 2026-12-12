@@ -52,6 +52,16 @@ function relicModuleUrlFromError(error: unknown): string | null {
   }
 }
 
+function relicModuleUrlFromPerformance(): string | null {
+  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return null;
+  const entries = performance.getEntriesByType('resource');
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const url = relicModuleUrlFromError(entries[index]?.name ?? '');
+    if (url) return url;
+  }
+  return null;
+}
+
 /** 仅在面板展开或供给启用后动态加载圣物固定数据；收起不取消已发起请求，响应只按请求序号入账。 */
 export function useRelicIncomeData(active: boolean): RelicIncomeLoadState {
   const [attempt, setAttempt] = useState(0);
@@ -115,7 +125,7 @@ export function useRelicIncomeData(active: boolean): RelicIncomeLoadState {
         commit(requestId, { data, status: 'ready' });
       })
       .catch((error: unknown) => {
-        const failedModuleUrl = relicModuleUrlFromError(error);
+        const failedModuleUrl = relicModuleUrlFromPerformance() ?? relicModuleUrlFromError(error);
         if (failedModuleUrl && !moduleUrlRef.current) moduleUrlRef.current = failedModuleUrl;
         handleDynamicImportError(
           error,
