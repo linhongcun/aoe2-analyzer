@@ -143,7 +143,7 @@ export function OneVOne({
           <EnginePill kind="sim2d" />
           {s.status === 'win' && (s.winner === 'a' || s.winner === 'b') ? (
             <small className="note">
-              {' '}· {hasOpening ? '含接近与先手用时' : '含接近用时'} <span className="num nw">{r1(s.duration)} 秒</span>
+              {' '}{hasOpening ? '含接近与先手用时' : '含接近用时'} <span className="num nw">{r1(s.duration)} 秒</span>
               {winnerDis && (
                 <>
                   {' '}· <span className="duel-dismount-badge" data-t="duel-dismount-badge">下马形态存活</span>
@@ -160,18 +160,18 @@ export function OneVOne({
             </small>
           ) : isDisengaged ? (
             <small className="note">
-              {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span> · A 剩余 <span className="num nw">{s.a.total.alive} / 1</span>
+              {' '}用时 <span className="num nw">{r1(s.duration)} 秒</span> · A 剩余 <span className="num nw">{s.a.total.alive} / 1</span>
               {s.a.total.dismountedAlive > 0 && '（下马）'} · B 剩余 <span className="num nw">{s.b.total.alive} / 1</span>
               {s.b.total.dismountedAlive > 0 && '（下马）'}
             </small>
           ) : s.status === 'timeout' ? (
             <small className="note">
-              {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span> · 剩余生命{' '}
+              {' '}用时 <span className="num nw">{r1(s.duration)} 秒</span> · 剩余生命{' '}
               <span className="num nw">A {formatHp(s.a.total.hp)}{s.a.total.dismountedAlive > 0 ? '（下马）' : ''}</span> /{' '}
               <span className="num nw">B {formatHp(s.b.total.hp)}{s.b.total.dismountedAlive > 0 ? '（下马）' : ''}</span>
             </small>
           ) : (
-            <small className="note"> · 用时 <span className="num nw">{r1(s.duration)} 秒</span></small>
+            <small className="note"> 用时 <span className="num nw">{r1(s.duration)} 秒</span></small>
           )}
         </h2>
         <DuelMechNotes a={A} b={B} />
@@ -229,7 +229,7 @@ export function OneVOne({
         <EnginePill kind={outcome.engineKind} />
         {r.mode === 'static-fallback' && r.outcome === 'win' && r.winner !== 'draw' && (
           <small className="note">
-            {' '}· 用时 <span className="num nw">{r1(r.duration)}s</span> · 剩余生命 <span className="num nw">{formatHp(r.remaining)} / {formatHp((r.winner === 'a' ? A : B).F.hp)}</span>
+            {' '}用时 <span className="num nw">{r1(r.duration)}s</span> · 剩余生命 <span className="num nw">{formatHp(r.remaining)} / {formatHp((r.winner === 'a' ? A : B).F.hp)}</span>
           </small>
         )}
       </h2>
@@ -316,7 +316,7 @@ export function Group({
           <Icon name={summary.icon} /> {wn}{' '}
           <EnginePill kind="sim2d" />
           <small className="note">
-            {' '}· 用时 <span className="num nw">{r1(s.duration)} 秒</span>
+            {' '}用时 <span className="num nw">{r1(s.duration)} 秒</span>
             {s.status === 'win' && (
               <>
                 {' '}· 剩余 <span className="num nw">{winnerTotals.alive} 个单位</span>
@@ -427,7 +427,7 @@ export function Group({
         <Icon name={summary.icon} /> {wn}{' '}
         <EnginePill kind={outcome.engineKind} />
         <small className="note">
-          {' '}· 用时 <span className="num nw">{r1(fbGroup.duration)} 秒</span>
+          {' '}用时 <span className="num nw">{r1(fbGroup.duration)} 秒</span>
           {fbGroup.status === 'win' && <> · 剩余 <span className="num nw">{fbGroup.winner === 'b' ? fbGroup.bAlive : fbGroup.aAlive} 个单位</span>、总生命 <span className="num nw">{formatHp(fbGroup.hpLeft)}</span></>}
           {isDisengaged && <> · A 剩余 <span className="num nw">{fbGroup.aAlive} / {na}</span> · B 剩余 <span className="num nw">{fbGroup.bAlive} / {nb}</span></>}
         </small>

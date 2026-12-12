@@ -20,7 +20,6 @@ import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { Icon } from '../../../shared/ui/Icon';
-import { ListHead } from '../../../shared/ui/layout';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
@@ -41,6 +40,7 @@ import { buildSim2dKiteSummary, MIXED_ENGINE_MODEL_LABEL, nextRandomSeed, type D
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleEnvBar } from './BattleEnvBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
+import { DuelPageHead } from './DuelPageHead';
 import { DuelStickyResult } from './DuelStickyResult';
 import { FriendlyFireToggle } from './FriendlyFireToggle';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
@@ -378,12 +378,15 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
 
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">
-      <ListHead level={1} kicker="COMBAT DUEL" title="混编对战" desc="按行序配置两支军队（每侧 0–3 行野战兵与 0–3 座防御建筑），运行 2D 逐单位战场仿真与战损回放；支持驻军齐射、爆塔弹兵及高地、散阵、窄口环境。" />
+      <DuelPageHead
+        title="混编对战"
+        lead="每侧按行配置 0–3 行野战兵与 0–3 座防御建筑，计算后回放 2D 战场与战损。"
+        modeBar={<DuelModeBar active="mix" onSelect={(nextMode, trigger, viaKeyboard) => { if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard); }} />}
+      />
       {replacedPositions.length > 0 && <p className="note" role="status" data-t="duel-unit-replaced">{formatMixedUnitReplacedNote(replacedPositions)}</p>}
       {showBuildingsCleanedBanner && (
         <p className="mix-info" role="status" data-t="duel-buildings-cleaned">链接中部分不适用于当前文明/时代、超容量或超限的防御建筑配置已自动清理。</p>
       )}
-      <DuelModeBar active="mix" onSelect={(nextMode, trigger, viaKeyboard) => { if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard); }} />
       <MixedRules />
       <MixedBanners
         legacy={legacy} dataMismatch={dataMismatch} dataVersion={DATA_VERSION} input={input} ready={ready} loadError={loadError} notice={notice}
