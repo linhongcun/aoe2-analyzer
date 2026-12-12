@@ -243,7 +243,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
                         inputLabel={`兵种 ${index + 1} 训练数量`}
                         decrementLabel={`兵种 ${index + 1} 数量减 ${tc}`}
                         incrementLabel={`兵种 ${index + 1} 数量加 ${tc}`}
-                        placeholder={isPair ? `填写 ${tc}–${TRAIN_TOTAL_QTY_MAX}` : '填写 1–1000'}
+                        placeholder={isPair ? `${tc}–${TRAIN_TOTAL_QTY_MAX}` : '1–1000'}
                         invalid={waiting ? undefined : line.status === 'badqty'}
                         describedBy={waiting || line.status === 'badqty' ? rowErrorId : undefined}
                         onChange={(qty) => editRow(index, { qty })}

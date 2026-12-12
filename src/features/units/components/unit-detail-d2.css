@@ -186,7 +186,11 @@
 }
 #unit.ud .dh-hero .detail-copy-fallback {
   border-color: var(--color-home-hero-btn-border);
+  color: var(--color-text);
   box-shadow: var(--shadow-2);
+}
+#unit.ud .dh-hero .detail-copy-fallback input:focus-visible {
+  outline-color: var(--color-focus);
 }
 
 /* —— 胶囊章节条 —— */
@@ -400,6 +404,8 @@
     justify-content: flex-start;
   }
   #unit.ud .dh-hero-stage > .dh-hero-bg > .dh-hero-art {
+    right: 0;
+    left: auto;
     width: min(66%, 600px);
   }
   #unit.ud .dh-hero-stage > .dh-hero-top > .crumbs-row > nav.crumbs {
@@ -408,6 +414,16 @@
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 900px) {
+  #unit.ud .dh-hero .dh-main > .ud-kicker {
+    width: fit-content;
+    max-width: 100%;
+    padding-inline-end: var(--space-2);
+    border-radius: var(--radius-sm);
+    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-bento-dark) 84%, transparent) 72%);
   }
 }
 
