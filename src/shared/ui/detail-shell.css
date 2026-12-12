@@ -195,6 +195,37 @@
   .dh-hero .dh-actions .detail-copy.is-icon-only { position: static; }
 }
 
+/* Issue 2174：纯内容卡内的复制失败回退参与自然排版；flex 换行使卡片随内容增高，绝不压盖章节条。 */
+.dh-hero-content .dh-actions .detail-copy:has(.detail-copy-fallback) { display: contents; }
+.dh-hero-content .dh-actions .detail-copy-fallback {
+  position: static;
+  flex: 1 0 100%;
+  width: auto;
+  max-width: min(300px, 32vw);
+  box-shadow: none;
+}
+@media (max-width: 900px) {
+  .dh-hero-content .dh-actions .detail-copy-fallback {
+    max-width: min(100%, 360px);
+  }
+}
+
+/* Issue 2174：仅三类纯内容详情页头补足面包屑与反馈连续命中；文明/加成对照沿用各自既有实现。 */
+.dh-hero-content .dh-hero-top nav.crumbs a,
+.dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href] {
+  position: relative;
+  z-index: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+.dh-hero-content .dh-hero-top nav.crumbs a {
+  justify-content: center;
+  margin-block: -11px;
+  margin-inline: -0.5px;
+}
+.dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href] { margin-block: -11px; }
+.dh-hero-content .dh-hero-top nav.crumbs > .ic { pointer-events: none; }
+
 
 /* Issue 2174：单位、建筑与科技详情使用纯内容卡；不渲染独立背景层。 */
 .dh-hero-content {

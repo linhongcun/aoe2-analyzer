@@ -23,6 +23,23 @@ main .cat-banner .crumbs-row > a.fbbtn[href] {
   background: var(--color-surface);
   color: var(--color-text-2);
 }
+
+/* Issue 2174：五个非文明目录页头补足面包屑与反馈连续命中；文明目录继续使用既有 clean 范式。 */
+.cat-banner:not(.cat-banner--clean) nav.crumbs a,
+.cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href] {
+  position: relative;
+  z-index: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+.cat-banner:not(.cat-banner--clean) nav.crumbs a {
+  justify-content: center;
+  margin-block: -11px;
+  margin-inline: -0.5px;
+}
+.cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href] { margin-block: -11px; }
+.cat-banner:not(.cat-banner--clean) nav.crumbs > .ic { pointer-events: none; }
+
 .cat-banner-main { align-items: flex-start; gap: var(--space-6); min-width: 0; }
 .cat-icon {
   flex: 0 0 auto;
