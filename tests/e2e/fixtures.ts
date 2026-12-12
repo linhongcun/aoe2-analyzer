@@ -106,6 +106,39 @@ export async function expectNoWrappedNums(page: Page, scope = 'main', label?: st
   expect(await wrappedNums(page, scope), label).toEqual([]);
 }
 
+/** 断言独立链接/按钮边框盒达到 44×44，且中心与四边中点都未被其他控件抢占。 */
+export async function expectUnobscured44Targets(targets: Locator, label = '独立控件命中区'): Promise<void> {
+  const bad = await targets.evaluateAll((els) =>
+    els.flatMap((el, index) => {
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      const rect = el.getBoundingClientRect();
+      const points = [
+        [rect.width / 2, rect.height / 2],
+        [1, rect.height / 2],
+        [rect.width - 1, rect.height / 2],
+        [rect.width / 2, 1],
+        [rect.width / 2, rect.height - 1],
+      ];
+      const misses = points.filter(([x, y]) => {
+        const hit = document.elementFromPoint(rect.left + x, rect.top + y);
+        return !(hit && (hit === el || el.contains(hit) || hit.closest('a,button') === el));
+      }).length;
+      return rect.width >= 44 && rect.height >= 44 && misses === 0
+        ? []
+        : [
+            {
+              index,
+              text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+              width: Math.round(rect.width * 10) / 10,
+              height: Math.round(rect.height * 10) / 10,
+              misses,
+            },
+          ];
+    }),
+  );
+  expect(bad, label).toEqual([]);
+}
+
 /** 「数字 + 单位」片段跨行检查（逐个匹配片段按文本节点建 Range）。 */
 export async function wrappedFragments(page: Page, scope: string, pattern: RegExp): Promise<string[]> {
   return page.locator(scope).evaluateAll(

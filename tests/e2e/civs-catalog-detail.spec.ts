@@ -1,5 +1,5 @@
 import civs from '../../data/game/civs.json' with { type: 'json' };
-import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, pickCiv, test, type Locator, type Page } from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectUnobscured44Targets, pickCiv, test, type Locator, type Page } from './fixtures';
 
 test('文明目录筛选、必备条件、速览抽屉、紧凑视图与名称/拼音检索（#206/#857/#1828/#1685）', async ({ page, openHash }) => {
   await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 800 } });
@@ -75,7 +75,7 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await expect(page).not.toHaveURL(/[?&]ty=/);
   await expect(cavChip).toHaveAttribute('aria-pressed', 'false');
 
-  // 3. 必备芯片增删 req 条件，同步生效条件条与筛选计数。
+  // 3. 必备芯片增删 req 条件、同步生效条件条与筛选计数，并核验 AC-6 链接热区。
   const filterToggle = page.locator('#list .cat-filter-toggle');
   const knightChip = page.locator('[data-testid="civ-quick-filters"] .civ-qchip.is-req').filter({ hasText: '骑士' });
   await knightChip.click();
@@ -85,6 +85,14 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await expect(page.locator('[data-testid="requirement-chip"]')).toHaveCount(0);
   await expect(filterToggle).toHaveText('筛选');
 
+  const quickReqs = await page.locator('[data-testid="civ-quick-filters"] .civ-qchip.is-req').all();
+  for (const chip of quickReqs) await chip.click();
+  const reqLinks = page.locator('[data-testid="requirement-chip"] > a');
+  await expect(reqLinks).toHaveCount(quickReqs.length);
+  await expectUnobscured44Targets(page.locator('#list .cat-banner--clean nav.crumbs a, #list .cat-banner--clean .crumbs-row > a.fbbtn, #list [data-testid="requirement-chip"] > a, #list [data-testid="requirement-chip"] button'));
+  await page.locator('[data-testid="requirement-chip"] button').first().click();
+  await expect(reqLinks).toHaveCount(quickReqs.length - 1);
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   // 4. 更多单位与科技打开既有侧栏并直接落焦候选搜索框。
   await page.getByRole('button', { name: '更多单位与科技', exact: true }).click();
   await expect(page.locator('#filter-panel')).toBeVisible();
@@ -93,20 +101,14 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await expect(page.locator('#filter-panel')).toBeHidden();
 
   // 5. 侧栏关闭时宽屏 4 列、中宽 3 列、手机 1 列且隐藏快速筛选。
-  const firstRowCount = async () =>
-    page.locator('#grid > .card').evaluateAll((cards) => {
-      const firstTop = cards[0]?.getBoundingClientRect().top;
-      if (firstTop === undefined) return 0;
-      return cards.filter((card) => Math.abs(card.getBoundingClientRect().top - firstTop) < 2).length;
-    });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(firstRowCount).toBe(4);
-  await page.setViewportSize({ width: 1100, height: 900 });
-  await expect.poll(firstRowCount).toBe(3);
-  await page.setViewportSize({ width: 768, height: 900 });
-  await expect.poll(firstRowCount).toBe(2);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(firstRowCount).toBe(1);
+  const firstRowCount = async () => page.locator('#grid > .card').evaluateAll((cards) => {
+    const firstTop = cards[0]?.getBoundingClientRect().top;
+    return firstTop === undefined ? 0 : cards.filter((card) => Math.abs(card.getBoundingClientRect().top - firstTop) < 2).length;
+  });
+  for (const [width, columns] of [[1440, 4], [1100, 3], [768, 2], [390, 1]] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await expect.poll(firstRowCount).toBe(columns);
+  }
   await expect(page.locator('.civ-quick')).toBeHidden();
 
   // 6. 其他目录仍保留 banner 氛围图。

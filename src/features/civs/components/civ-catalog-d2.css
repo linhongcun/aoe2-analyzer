@@ -82,6 +82,25 @@
 #list .civ-chip > span:not([data-testid]) { display: inline-flex; align-items: baseline; gap: 6px; }
 #list .civ-chip > span:first-child:not(:only-child) { color: var(--color-muted); font-size: var(--fs-xs); }
 
+/* —— AC-6 链接热区（issue 2086）：负外边距保持原行距，扩展后的边框盒压过非交互文本 —— */
+#list .cat-banner--clean nav.crumbs a,
+#list .cat-banner--clean .crumbs-row > a.fbbtn[href] {
+  position: relative;
+  z-index: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+#list .cat-banner--clean nav.crumbs a { justify-content: center; }
+#list .cat-banner--clean .crumbs-row > a.fbbtn[href] { margin-block: -11px; }
+@media (min-width: 721px) {
+  #list .cat-banner--clean nav.crumbs a { margin-block: -11px; margin-inline: -0.5px; }
+}
+#list .civ-chip[data-testid='requirement-chip'] > a {
+  min-width: 44px;
+  padding-inline: 13px 5px;
+  margin-inline: -13px -5px;
+}
+
 /* —— 结果卡片：纯白 Bento、徽章底座、类型色胶囊 —— */
 #list #grid[data-view='grid'] { gap: var(--space-4); }
 #list #grid[data-view='grid'] > .card {
