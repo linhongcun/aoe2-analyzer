@@ -419,6 +419,7 @@ test('#2171 读取失败保留输入与两条重试入口；失败再败不丢�
   expect(outcomes.urls[1], '首败后的重试必须绕开失败模块缓存并发出真实请求').toContain('relic-retry=');
   expect(outcomes.urls[2], '再次重试必须另行发出真实请求').toContain('relic-retry=');
   expect(outcomes.urls[2]).not.toBe(outcomes.urls[1]);
+  for (const url of outcomes.urls.slice(1)) expect([...new URL(url).searchParams.keys()], '重试 URL 只允许 relic-retry 查询参数').toEqual(['relic-retry']);
   expect(await relicFrameViolations(page), '失败/重试首帧不得绘制人数或净账').toEqual([]);
   await firstContext.close();
 

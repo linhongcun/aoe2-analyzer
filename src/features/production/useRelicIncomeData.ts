@@ -94,6 +94,8 @@ export function useRelicIncomeData(active: boolean): RelicIncomeLoadState {
           const sameRelicAsset =
             retryUrl.origin === window.location.origin && /\/(?:assets\/relicIncome-[^/]+\.js|src\/data\/relicIncome\.ts)$/.test(retryUrl.pathname);
           if (sameRelicAsset) {
+            retryUrl.search = '';
+            retryUrl.hash = '';
             retryUrl.searchParams.set('relic-retry', `${attempt}-${requestId}`);
             return import(/* @vite-ignore */ retryUrl.href) as Promise<typeof import('../../data/relicIncome')>;
           }

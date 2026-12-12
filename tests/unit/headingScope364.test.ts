@@ -11,12 +11,254 @@ const localCss = readFileSync(stylesheet, 'utf8');
 
 const DYNAMIC_IMPORT_RE = /\bimport(?:\s|\/\*[\s\S]*?\*\/)*\(/;
 
+const RELIC_RETRY_CONSUMER = 'src/features/production/useRelicIncomeData.ts';
+const RELIC_RETRY_LITERAL = '../../data/relicIncome';
+const RELIC_RETRY_PATH_REGEX = '/\\/(?:assets\\/relicIncome-[^/]+\\.js|src\\/data\\/relicIncome\\.ts)$/';
+
+function walkAst(node: ts.Node, visit: (node: ts.Node) => void) {
+  visit(node);
+  ts.forEachChild(node, (child) => walkAst(child, visit));
+}
+
+function isIdentifier(node: ts.Node | undefined, name: string) {
+  return Boolean(node && ts.isIdentifier(node) && node.text === name);
+}
+
+function isPropertyAccess(node: ts.Node | undefined, objectName: string, propertyName: string) {
+  return Boolean(node && ts.isPropertyAccessExpression(node) && node.name.text === propertyName && isIdentifier(node.expression, objectName));
+}
+
+function isWindowLocationProperty(node: ts.Node | undefined, propertyName: string) {
+  return Boolean(
+    node &&
+    ts.isPropertyAccessExpression(node) &&
+    node.name.text === propertyName &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'location' &&
+    isIdentifier(node.expression.expression, 'window'),
+  );
+}
+
+function findVariableDeclarations(source: ts.SourceFile, name: string) {
+  const declarations: ts.VariableDeclaration[] = [];
+  walkAst(source, (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) declarations.push(node);
+  });
+  return declarations;
+}
+
+function isImportCall(node: ts.Node): node is ts.CallExpression {
+  return ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+}
+
+function collectImportCalls(source: ts.SourceFile) {
+  const calls: ts.CallExpression[] = [];
+  walkAst(source, (node) => {
+    if (isImportCall(node)) calls.push(node);
+  });
+  return calls;
+}
+
+function isRetryUrlConstruction(node: ts.Expression) {
+  return Boolean(
+    ts.isNewExpression(node) &&
+    isIdentifier(node.expression, 'URL') &&
+    node.arguments?.length === 2 &&
+    isIdentifier(node.arguments[0], 'base') &&
+    isWindowLocationProperty(node.arguments[1], 'href'),
+  );
+}
+
+function isBaseInitializer(node: ts.Expression) {
+  return Boolean(
+    ts.isConditionalExpression(node) &&
+    isIdentifier(node.condition, 'manual') &&
+    isPropertyAccess(node.whenTrue, 'moduleUrlRef', 'current') &&
+    node.whenFalse.kind === ts.SyntaxKind.NullKeyword,
+  );
+}
+
+function isSameOriginCheck(node: ts.Node) {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return false;
+  const forward = isPropertyAccess(node.left, 'retryUrl', 'origin') && isWindowLocationProperty(node.right, 'origin');
+  const reverse = isWindowLocationProperty(node.left, 'origin') && isPropertyAccess(node.right, 'retryUrl', 'origin');
+  return forward || reverse;
+}
+
+function isStrictRelicPathCheck(node: ts.Node, source: ts.SourceFile) {
+  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return false;
+  const callee = node.expression;
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'test') return false;
+  const regex = callee.expression;
+  if (!ts.isRegularExpressionLiteral(regex) || regex.getText(source) !== RELIC_RETRY_PATH_REGEX) return false;
+  return isPropertyAccess(node.arguments[0], 'retryUrl', 'pathname');
+}
+
+function isRelicAssetGuard(node: ts.Expression, source: ts.SourceFile) {
+  return Boolean(
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+    isSameOriginCheck(node.left) &&
+    isStrictRelicPathCheck(node.right, source),
+  );
+}
+
+function nearestAncestor(node: ts.Node, predicate: (node: ts.Node) => boolean) {
+  let current = node.parent;
+  while (current) {
+    if (predicate(current)) return current;
+    current = current.parent;
+  }
+  return undefined;
+}
+
+function isEmptyStringAssignment(statement: ts.Statement, propertyName: 'search' | 'hash') {
+  if (!ts.isExpressionStatement(statement) || !ts.isBinaryExpression(statement.expression)) return false;
+  const assignment = statement.expression;
+  return Boolean(
+    assignment.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    isPropertyAccess(assignment.left, 'retryUrl', propertyName) &&
+    ts.isStringLiteral(assignment.right) &&
+    assignment.right.text === '',
+  );
+}
+
+function isRetryUrlSearchParamsAccess(node: ts.Node) {
+  return Boolean(ts.isPropertyAccessExpression(node) && isPropertyAccess(node.expression, 'retryUrl', 'searchParams'));
+}
+
+function isRelicRetryParamStatement(statement: ts.Statement, source: ts.SourceFile) {
+  if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) return false;
+  const call = statement.expression;
+  const callee = call.expression;
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'set' || !isRetryUrlSearchParamsAccess(callee)) return false;
+  const [name, value] = call.arguments;
+  return Boolean(
+    call.arguments.length === 2 &&
+    name &&
+    ts.isStringLiteral(name) &&
+    name.text === 'relic-retry' &&
+    value &&
+    ts.isTemplateExpression(value) &&
+    value.getText(source) === '`${attempt}-${requestId}`',
+  );
+}
+
+function hasExactRetryImportBlock(call: ts.CallExpression, source: ts.SourceFile) {
+  const returnStatement = nearestAncestor(call, ts.isReturnStatement);
+  const block = nearestAncestor(call, ts.isBlock);
+  const ifStatement = nearestAncestor(call, ts.isIfStatement);
+  if (!returnStatement || !block || !ifStatement || !ts.isReturnStatement(returnStatement) || !ts.isBlock(block) || !ts.isIfStatement(ifStatement))
+    return false;
+  if (!isIdentifier(ifStatement.expression, 'sameRelicAsset') || ifStatement.thenStatement !== block) return false;
+  const statements = [...block.statements];
+  if (statements.length !== 4 || statements[3] !== returnStatement) return false;
+  const mutations = statements.slice(0, 3);
+  return Boolean(
+    mutations.some((statement) => isEmptyStringAssignment(statement, 'search')) &&
+    mutations.some((statement) => isEmptyStringAssignment(statement, 'hash')) &&
+    mutations.some((statement) => isRelicRetryParamStatement(statement, source)),
+  );
+}
+
+function hasSingleRetrySearchParamMutation(source: ts.SourceFile) {
+  const calls: ts.CallExpression[] = [];
+  walkAst(source, (node) => {
+    if (!ts.isCallExpression(node)) return;
+    const callee = node.expression;
+    if (ts.isPropertyAccessExpression(callee) && isRetryUrlSearchParamsAccess(callee)) calls.push(node);
+  });
+  const callee = calls[0]?.expression;
+  return calls.length === 1 && Boolean(callee && ts.isPropertyAccessExpression(callee) && callee.name.text === 'set');
+}
+
+function hasExactRetryUrlPropertyWrites(source: ts.SourceFile) {
+  const writes: ts.BinaryExpression[] = [];
+  walkAst(source, (node) => {
+    if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return;
+    if (ts.isPropertyAccessExpression(node.left) && isIdentifier(node.left.expression, 'retryUrl')) writes.push(node);
+  });
+  const properties = writes.map((write) => (ts.isPropertyAccessExpression(write.left) ? write.left.name.text : '')).sort();
+  return writes.length === 2 && properties.join(',') === 'hash,search' && writes.every((write) => ts.isStringLiteral(write.right) && write.right.text === '');
+}
+
+function hasStaticRelicFallback(source: ts.SourceFile) {
+  const loadModule = findVariableDeclarations(source, 'loadModule');
+  const initializer = loadModule.length === 1 ? loadModule[0]!.initializer : undefined;
+  if (!initializer || !ts.isArrowFunction(initializer) || !ts.isBlock(initializer.body)) return false;
+  const statements = [...initializer.body.statements];
+  const fallback = statements[statements.length - 1];
+  if (!fallback || !ts.isReturnStatement(fallback) || !fallback.expression || !isImportCall(fallback.expression)) return false;
+  const [specifier] = fallback.expression.arguments;
+  return Boolean(specifier && ts.isStringLiteralLike(specifier) && specifier.text === RELIC_RETRY_LITERAL);
+}
+
+function hasExpectedModuleUrlSources(source: ts.SourceFile) {
+  const moduleUrlRef = findVariableDeclarations(source, 'moduleUrlRef');
+  const failedModuleUrl = findVariableDeclarations(source, 'failedModuleUrl');
+  if (moduleUrlRef.length !== 1 || failedModuleUrl.length !== 1) return false;
+  const moduleUrlInitializer = moduleUrlRef[0]!.initializer;
+  const failedInitializer = failedModuleUrl[0]!.initializer;
+  const validDeclarations = Boolean(
+    moduleUrlInitializer &&
+    ts.isCallExpression(moduleUrlInitializer) &&
+    isIdentifier(moduleUrlInitializer.expression, 'useRef') &&
+    moduleUrlInitializer.arguments.length === 1 &&
+    moduleUrlInitializer.arguments[0]!.kind === ts.SyntaxKind.NullKeyword &&
+    failedInitializer &&
+    ts.isCallExpression(failedInitializer) &&
+    isIdentifier(failedInitializer.expression, 'relicModuleUrlFromError') &&
+    failedInitializer.arguments.length === 1 &&
+    isIdentifier(failedInitializer.arguments[0], 'error'),
+  );
+  if (!validDeclarations) return false;
+  const assignments: ts.BinaryExpression[] = [];
+  walkAst(source, (node) => {
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isPropertyAccess(node.left, 'moduleUrlRef', 'current'))
+      assignments.push(node);
+  });
+  return (
+    assignments.length === 2 &&
+    assignments.filter((assignment) => isPropertyAccess(assignment.right, 'module', 'RELIC_INCOME_MODULE_URL')).length === 1 &&
+    assignments.filter((assignment) => isIdentifier(assignment.right, 'failedModuleUrl')).length === 1
+  );
+}
+
+function isAuditedRelicRetryImport(text: string, path: string) {
+  if (path !== RELIC_RETRY_CONSUMER) return false;
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const importCalls = collectImportCalls(source);
+  const nonliteral = importCalls.filter((call) => {
+    const [specifier] = call.arguments;
+    return specifier && !ts.isStringLiteralLike(specifier);
+  });
+  if (nonliteral.length !== 1 || !hasStaticRelicFallback(source)) return false;
+  const [call] = nonliteral;
+  const [target] = call!.arguments;
+  if (!isPropertyAccess(target, 'retryUrl', 'href')) return false;
+
+  const base = findVariableDeclarations(source, 'base');
+  const retryUrl = findVariableDeclarations(source, 'retryUrl');
+  const sameRelicAsset = findVariableDeclarations(source, 'sameRelicAsset');
+  if (base.length !== 1 || retryUrl.length !== 1 || sameRelicAsset.length !== 1) return false;
+  if (!base[0]!.initializer || !isBaseInitializer(base[0]!.initializer)) return false;
+  if (!retryUrl[0]!.initializer || !isRetryUrlConstruction(retryUrl[0]!.initializer)) return false;
+  if (!sameRelicAsset[0]!.initializer || !isRelicAssetGuard(sameRelicAsset[0]!.initializer, source)) return false;
+
+  return (
+    hasExactRetryImportBlock(call!, source) &&
+    hasSingleRetrySearchParamMutation(source) &&
+    hasExactRetryUrlPropertyWrites(source) &&
+    hasExpectedModuleUrlSources(source)
+  );
+}
+
 function moduleReferences(text: string, path: string) {
   if (!DYNAMIC_IMPORT_RE.test(text)) {
     const info = ts.preProcessFile(text, true, true);
     return [...new Set(info.importedFiles.map((f) => f.fileName))];
   }
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false);
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const references = new Set<string>();
   const visit = (node: ts.Node) => {
     const specifier =
@@ -28,8 +270,11 @@ function moduleReferences(text: string, path: string) {
             ? node.argument.literal
             : undefined;
     if (specifier) {
-      if (!ts.isStringLiteralLike(specifier)) throw new Error(`Nonliteral import in ${path}: consumer scope needs review`);
-      references.add(specifier.text);
+      if (!ts.isStringLiteralLike(specifier)) {
+        if (!isAuditedRelicRetryImport(text, path)) throw new Error(`Nonliteral import in ${path}: consumer scope needs review`);
+      } else {
+        references.add(specifier.text);
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -113,6 +358,37 @@ describe('#364 bounded Duel presentation plan', () => {
       ),
     ).toEqual(['./panel', './basis', './quoted', './template', './typed']);
     expect(() => moduleReferences('const panel = import(target);', 'fixture.tsx')).toThrow(/consumer scope needs review/);
+  });
+
+  it('the single relic cache-busting retry import is admitted only with its fixed source, guard and exact query contract', () => {
+    const relicSource = readFileSync(RELIC_RETRY_CONSUMER, 'utf8');
+    expect(moduleReferences(relicSource, RELIC_RETRY_CONSUMER)).toContain(RELIC_RETRY_LITERAL);
+    for (const consumer of ['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx'])
+      expect(() => moduleReferences(relicSource, consumer), consumer).toThrow(/consumer scope needs review/);
+
+    const cases = [
+      ['extra unknown nonliteral import', `${relicSource}\nconst auditExtraProbe = import(extraUrl);\n`],
+      ['arbitrary nonliteral URL target', relicSource.replace('retryUrl.href) as Promise', 'otherUrl.href) as Promise')],
+      ['missing fixed literal fallback', relicSource.replace("return import('../../data/relicIncome');", "return import('../../data/notRelicIncome');")],
+      [
+        'dead literal fallback does not count',
+        `${relicSource.replace("return import('../../data/relicIncome');", "return import('../../data/notRelicIncome');")}\nconst auditDeadFallback = () => import('../../data/relicIncome');\n`,
+      ],
+      ['weakened relic path guard', relicSource.replace('assets\\/relicIncome-[^/]+\\.js', 'assets\\/.+\\.js')],
+      ['missing query reset', relicSource.replace("            retryUrl.search = '';\n", '')],
+      [
+        'extra query parameter',
+        relicSource.replace(
+          "            retryUrl.searchParams.set('relic-retry'",
+          "            retryUrl.searchParams.set('audit-extra', '1');\n            retryUrl.searchParams.set('relic-retry'",
+        ),
+      ],
+      ['unknown module-url source', relicSource.replace('moduleUrlRef.current = failedModuleUrl', 'moduleUrlRef.current = errorUrl')],
+    ] as const;
+    for (const [label, source] of cases) {
+      expect(source, `${label} fixture must mutate the positive source`).not.toBe(relicSource);
+      expect(() => moduleReferences(source, RELIC_RETRY_CONSUMER), label).toThrow(/consumer scope needs review/);
+    }
   });
 
   it('local CSS requires actual range evidence and every selector stays below #duel', () => {

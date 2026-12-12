@@ -242,6 +242,8 @@ test('#2171 返工：两条重试入口在重试中呈中性禁用视觉，再�
       const retryKeys = outcomes.requests.slice(1).map((url) => new URL(url).searchParams.get('relic-retry'));
       expect(retryKeys.every(Boolean), '两次重试都应真实请求 cache-busted 同源分包').toBe(true);
       expect(new Set(retryKeys).size, '两次重试的 cache-buster 不得相同').toBe(2);
+      for (const url of outcomes.requests.slice(1))
+        expect([...new URL(url).searchParams.keys()], '重试 URL 只允许 relic-retry 查询参数').toEqual(['relic-retry']);
       expect(runtimeErrors, `${item.width}px ${item.theme} 不应出现页面运行时异常`).toEqual([]);
     } finally {
       await context.close();
