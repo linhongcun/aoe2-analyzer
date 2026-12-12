@@ -27,6 +27,7 @@ export function ProductionCivSupplySection({
   ledger,
   onSupply,
   onToggleCivTech,
+  netLedgerUnknown = false,
   mode,
   syncedTechs = new Set<number>(),
 }: {
@@ -36,6 +37,7 @@ export function ProductionCivSupplySection({
   ledger?: ProductionSupplyLedger;
   onSupply: (next: ProductionSupplyConfig) => void;
   onToggleCivTech?: (id: number, checked: boolean) => void;
+  netLedgerUnknown?: boolean;
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
 }) {
@@ -143,6 +145,8 @@ export function ProductionCivSupplySection({
           <span className={`supply-badge${activeByproduct ? ' is-active' : ' num nw'}`} data-testid="supply-civ-badge">
             {!checked ? (
               '未研究'
+            ) : netLedgerUnknown ? (
+              '贡献待计算'
             ) : activeByproduct ? (
               <>
                 已生效 · 食<Icon name="arrow-right" className="ic supply-inline-arrow" />金
@@ -168,7 +172,8 @@ export function ProductionCivSupplySection({
             {mode === 'army' && checked && syncedTechs.has(techId) && <em className="supply-synced">同步自原账本</em>}
           </span>
         </label>
-        {checked &&
+        {!netLedgerUnknown &&
+          checked &&
           (activeByproduct && edge && foodRow ? (
             <p className="supply-civ-banner is-good" data-testid="supply-vineyards-banner">
               当前有效耕作副产：每名农夫 <span className="num nw">+{num(edge.perWorkerPerMin ?? 0)} 金/分</span>（每 <span className="num nw">100</span>{' '}
@@ -236,7 +241,8 @@ export function ProductionCivSupplySection({
             </div>
           ))}
         </div>
-        {checked &&
+        {!netLedgerUnknown &&
+          checked &&
           (activeByproduct && edge && woodRow ? (
             <p className="supply-civ-banner is-good" data-testid="supply-papermoney-banner">
               当前有效伐木副产：每名伐木工 <span className="num nw">+{num(edge.perWorkerPerMin ?? 0)} 金/分</span>（每 <span className="num nw">100</span>{' '}

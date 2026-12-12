@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { Icon } from '../../shared/ui/Icon';
 import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { TechIcon, UnitIcon } from '../../shared/ui/art';
@@ -15,6 +14,7 @@ import {
   type ProductionSupplyConfig,
   type ProductionSupplyLedger,
 } from '../../domain/productionSupplyTypes';
+import { RelicRetryButton, type RelicRetryHandlers } from './ProductionRelicStatus';
 import { QtyStepper } from './QtyStepper';
 import type { RelicIncomeLoadState } from './useRelicIncomeData';
 import {
@@ -28,6 +28,8 @@ import {
   relicBadgeText,
   relicCivHints,
   villagerCivNotes,
+  SUPPLY_RELIC_ZERO_ERROR_NOTE,
+  type RelicReadiness,
 } from './productionSupplyCopy';
 
 function SupplyFieldError({ id, children }: { id: string; children: string }) {
@@ -48,6 +50,8 @@ export function ProductionSupplySections({
   relic,
   mode,
   syncedTechs = new Set<number>(),
+  readiness,
+  relicRetryHandlers,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -57,27 +61,17 @@ export function ProductionSupplySections({
   relic: RelicIncomeLoadState;
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
+  readiness: RelicReadiness;
+  relicRetryHandlers: RelicRetryHandlers;
 }) {
   const validation = validateProductionSupply(ctx, config, supply);
   const patch = (part: Partial<ProductionSupplyConfig>) => onSupply({ ...supply, ...part, enabled: true });
   const relicInvalid = Boolean(validation.fieldErrors.relics);
   const shipsInvalid = Boolean(validation.fieldErrors.ships);
-  const relicFailed = useRef(false);
-  const retryingRef = useRef(false);
-  const retryBtnRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (relic.error) {
-      relicFailed.current = true;
-      if (retryingRef.current) {
-        retryingRef.current = false;
-        retryBtnRef.current?.focus();
-      }
-    } else if (relicFailed.current && relic.data) {
-      relicFailed.current = false;
-      retryingRef.current = false;
-      document.getElementById('production-supply-relics')?.focus();
-    }
-  }, [relic.data, relic.error]);
+  const relicSurfaceState =
+    readiness.state === 'pending' || readiness.state === 'loading' || readiness.state === 'retrying' || readiness.state === 'error'
+      ? readiness.state
+      : undefined;
 
   const shipRates = fishingShipUnitRates(config.civ, config.age, supply);
   const fishShipUnit = ctx.core.unitById[13];
@@ -129,61 +123,40 @@ export function ProductionSupplySections({
             圣物供给
           </h3>
           <span className={`supply-badge num nw${supply.atheism || relic.error ? ' is-warn' : ''}`}>
-            {relicBadgeText(config, supply, relic.data, relic.error)}
+            {relicBadgeText(config, supply, relic.data, relic.error, relicSurfaceState)}
           </span>
         </div>
-        {relic.error ? (
-          <div className="supply-load-error ds-grid" data-testid="supply-relic-error">
-            <p>圣物收益数据加载失败，暂未计入圣物抵扣；其余渔船与村民采集计算不受影响。</p>
-            <button
-              ref={retryBtnRef}
-              type="button"
-              className="btn"
-              onClick={() => {
-                retryingRef.current = true;
-                relic.retry();
-              }}
-            >
-              <Icon name="refresh-cw" />
-              重新加载圣物数据
-            </button>
-          </div>
-        ) : (
-          <div className="supply-grid-2 ds-grid-2">
-            <div className="production-field">
-              <label htmlFor="production-supply-relics">
-                圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）
-              </label>
-              <QtyStepper
-                id="production-supply-relics"
-                value={supply.relics}
-                bounds={{ min: 0, max: SUPPLY_RELIC_MAX }}
-                inputLabel="圣物数量"
-                decrementLabel="圣物数量减 1"
-                incrementLabel="圣物数量加 1"
-                invalid={relicInvalid}
-                describedBy={relicInvalid ? 'production-supply-relics-error' : undefined}
-                onChange={(relics) => patch({ relics })}
-              />
-              {relicInvalid && <SupplyFieldError id="production-supply-relics-error">{SUPPLY_COUNT_ERRORS.relics}</SupplyFieldError>}
-            </div>
-            <label className="production-field">
-              敌方匈奴无神论
-              <select
-                aria-label="敌方匈奴无神论"
-                value={supply.atheism ? 'one' : 'none'}
-                onChange={(event) => patch({ atheism: event.target.value === 'one' })}
-              >
-                <option value="none">未生效（默认）</option>
-                <option value="one">敌方匈奴已研究（圣物产出 ×0.5）</option>
-              </select>
+        <div className="supply-grid-2 ds-grid-2">
+          <div className="production-field">
+            <label htmlFor="production-supply-relics">
+              圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）
             </label>
+            <QtyStepper
+              id="production-supply-relics"
+              value={supply.relics}
+              bounds={{ min: 0, max: SUPPLY_RELIC_MAX }}
+              inputLabel="圣物数量"
+              decrementLabel="圣物数量减 1"
+              incrementLabel="圣物数量加 1"
+              invalid={relicInvalid}
+              describedBy={relicInvalid ? 'production-supply-relics-error' : relicSurfaceState ? 'production-supply-relic-status' : undefined}
+              onChange={(relics) => patch({ relics })}
+            />
+            {relicInvalid && <SupplyFieldError id="production-supply-relics-error">{SUPPLY_COUNT_ERRORS.relics}</SupplyFieldError>}
           </div>
-        )}
-        {relic.loading && (
-          <p className="note" role="status" data-testid="supply-relic-loading">
-            正在加载圣物数据…
-          </p>
+          <label className="production-field">
+            敌方匈奴无神论
+            <select aria-label="敌方匈奴无神论" value={supply.atheism ? 'one' : 'none'} onChange={(event) => patch({ atheism: event.target.value === 'one' })}>
+              <option value="none">未生效（默认）</option>
+              <option value="one">敌方匈奴已研究（圣物产出 ×0.5）</option>
+            </select>
+          </label>
+        </div>
+        {relic.error && !relicInvalid && (parseSupplyCount(supply.relics) ?? 0) === 0 && (
+          <div className="supply-load-error ds-grid" data-testid="supply-relic-zero-error">
+            <p>{SUPPLY_RELIC_ZERO_ERROR_NOTE}</p>
+            <RelicRetryButton relic={relic} origin="panel" handlers={relicRetryHandlers} className="btn supply-relic-retry is-panel" />
+          </div>
         )}
         {relicHints.map((hint) => (
           <p className="note" key={hint}>
