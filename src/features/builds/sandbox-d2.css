@@ -284,6 +284,7 @@
 }
 #builds.pane .cbo-steady button:focus-visible {
   outline-color: var(--color-home-hero-focus);
+  box-shadow: none;
 }
 
 /* —— 结果卡与深色总览带 —— */
@@ -370,6 +371,7 @@
 #builds.pane .cbo-result-head button:focus-visible,
 #builds.pane .cbo-result-head #cbo-result-heading:focus-visible {
   outline-color: var(--color-home-hero-focus);
+  box-shadow: none;
 }
 #builds.pane .cbo-result .cbo-share-status,
 #builds.pane .cbo-result-body .note {
@@ -447,12 +449,12 @@
   box-shadow: none;
 }
 #builds.pane .tl-step {
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
 }
 #builds.pane .tl-step .i {
   display: inline-flex;
   align-items: center;
+  align-self: center;
   justify-content: center;
   width: 28px;
   height: 28px;
@@ -628,9 +630,6 @@
   }
   #builds.pane .tl-step {
     padding: var(--space-2) var(--space-3);
-  }
-  #builds.pane .tl-detail {
-    padding-left: var(--space-4);
   }
 }
 
