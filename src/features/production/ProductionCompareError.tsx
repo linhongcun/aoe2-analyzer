@@ -18,7 +18,7 @@ export function ProductionCompareError({ errors }: { errors: string[] }) {
   return (
     <section className="pane train-compare-page">
       <ToolPageHeader
-        kicker="PRODUCTION & COST"
+        className="prod-head"
         title={PRODUCTION_MODE_LABELS.compare}
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} legacyTarget={targets.legacy} />}
         subnav={<ProductionModeNav targets={targets} />}

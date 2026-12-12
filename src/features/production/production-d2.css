@@ -1,0 +1,381 @@
+/* issue 2158：持续生产 Direction 2 视觉层。页头与模式导航仅命中 prod-head；
+ * 持续生产正文仅命中 production-page，阵容补给 army-supply-page 不受正文规则影响；
+ * 不使用相邻或兄弟组合符，颜色只消费 tokens.css 既有令牌。 */
+
+/* —— 共用页头：大标题、说明与 44px 胶囊操作 —— */
+header.tool-head.prod-head {
+  margin-bottom: var(--space-6);
+}
+header.tool-head.prod-head .crumbs-row {
+  position: relative;
+  padding-bottom: var(--space-3);
+}
+header.tool-head.prod-head .tool-head-copy h1 {
+  font-size: var(--fs-display);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+header.tool-head.prod-head .tool-head-desc {
+  margin-top: var(--space-2);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+header.tool-head.prod-head .tool-head-actions .btn,
+header.tool-head.prod-head .tool-head-actions .calc-dock-jump,
+header.tool-head.prod-head .tool-head-actions .tool-more-trigger {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
+}
+header.tool-head.prod-head nav.crumbs a {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -9px;
+  padding: 10px 9px;
+  justify-content: center;
+}
+header.tool-head.prod-head .crumbs-row > a.fbbtn[href] {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px -8px;
+  padding: 12px 8px;
+  align-items: center;
+}
+header.tool-head.prod-head .tool-head-actions .btn:focus-visible,
+header.tool-head.prod-head .tool-head-actions .calc-dock-jump:focus-visible,
+header.tool-head.prod-head .tool-head-actions .tool-more-trigger:focus-visible,
+header.tool-head.prod-head nav.team-sections .community-tool-entry:focus-visible,
+header.tool-head.prod-head nav.crumbs a:focus-visible,
+header.tool-head.prod-head .crumbs-row > a.fbbtn[href]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* —— 共用模式导航：白底胶囊分段，选中实底 —— */
+header.tool-head.prod-head .tool-head-subnav {
+  margin-top: var(--space-5);
+  padding-top: 0;
+  border-top: 0;
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .community-tool-entry {
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 var(--space-5);
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections a.community-tool-entry[aria-current='page'],
+header.tool-head.prod-head .tool-head-subnav nav.team-sections a.community-tool-entry[aria-current='page']:hover {
+  border-color: var(--color-selected);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  font-weight: 800;
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .community-tool-entry[aria-disabled='true'],
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .community-tool-entry[aria-disabled='true']:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+/* —— 持续生产左栏：设置、需求、多元供给与科技卡 —— */
+section.production-page[data-testid='production-page'] .production-conditions {
+  gap: var(--space-5);
+}
+section.production-page[data-testid='production-page'] .production-settings,
+section.production-page[data-testid='production-page'] .production-row,
+section.production-page[data-testid='production-page'] .production-techs {
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-xl);
+}
+section.production-page[data-testid='production-page'] .production-demands {
+  min-width: 0;
+}
+section.production-page[data-testid='production-page'] .production-demands > .production-section-title {
+  align-items: center;
+}
+section.production-page[data-testid='production-page'] .production-demands > .production-section-title > h2,
+section.production-page[data-testid='production-page'] .production-techs > h2 {
+  font-size: 20px;
+}
+section.production-page[data-testid='production-page'] .production-demands > .production-section-title > .btn {
+  border: 1px dashed var(--color-accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+section.production-page[data-testid='production-page'] .production-demands > .production-section-title > .btn:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+section.production-page[data-testid='production-page'] .production-row {
+  margin-top: var(--space-4);
+}
+section.production-page[data-testid='production-page'] .production-row .production-delete {
+  border-color: var(--color-bad-soft);
+  border-radius: var(--radius-pill);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+section.production-page[data-testid='production-page'] .production-line-result {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+section.production-page[data-testid='production-page'] .production-supply-panel {
+  overflow: visible;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+section.production-page[data-testid='production-page'] .production-supply-panel .supply-accordion-head {
+  min-height: 64px;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-xl);
+}
+section.production-page[data-testid='production-page'] .production-supply-panel .supply-panel-body {
+  padding: 0 var(--space-6) var(--space-5);
+}
+section.production-page[data-testid='production-page'] .production-techs .production-actions .btn {
+  border-radius: var(--radius-pill);
+}
+section.production-page[data-testid='production-page'] .production-tech-group {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+}
+section.production-page[data-testid='production-page'] .production-tech-group .production-checkbox {
+  width: 100%;
+}
+
+/* —— 村民配置摘要：深色标题带、金色合计胶囊与四格资源 —— */
+section.production-page[data-testid='production-page'] .production-summary {
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+section.production-page[data-testid='production-page'] .production-summary.is-error {
+  border-color: var(--color-bad);
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title {
+  align-items: center;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-radius: 23px 23px 0 0;
+  background: var(--color-bento-dark);
+  color: var(--color-bento-dark-text);
+}
+section.production-page[data-testid='production-page'] .production-summary.is-warn > .production-section-title {
+  box-shadow: inset 0 -3px 0 var(--color-warn);
+}
+section.production-page[data-testid='production-page'] .production-summary.is-error > .production-section-title {
+  box-shadow: inset 0 -3px 0 var(--color-bad);
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title h2 {
+  color: var(--color-bento-dark-text);
+  font-size: 22px;
+  line-height: 1.2;
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title h2:focus {
+  outline: 2px solid var(--color-home-hero-focus);
+  outline-offset: 3px;
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title [data-testid='production-total'] {
+  padding: 5px var(--space-3);
+  border: 1px solid var(--color-home-hero-btn-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-bento-dark-gold);
+  font-size: 18px;
+  line-height: 1.25;
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-resources:not(.is-ledger) {
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-resources:not(.is-ledger) > .production-resource {
+  padding: var(--space-4) var(--space-5);
+  border-left-width: 4px;
+  border-radius: var(--radius-lg);
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-resources:not(.is-ledger) > .production-resource h3 {
+  font-size: var(--fs-body);
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-resources:not(.is-ledger) > .production-resource > strong {
+  color: var(--color-accent);
+  font-size: 32px;
+  line-height: 1.2;
+}
+section.production-page[data-testid='production-page'] .production-summary .production-errors[role='alert'] {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-bad);
+  border-radius: var(--radius-lg);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+section.production-page[data-testid='production-page'] .production-summary .production-errors[role='alert'] ul {
+  margin-top: var(--space-2);
+}
+section.production-page[data-testid='production-page'] .production-summary .production-errors[role='alert'] .btn {
+  border-radius: var(--radius-pill);
+}
+section.production-page[data-testid='production-page'] .production-summary > .note {
+  margin-bottom: 0;
+}
+
+/* —— 页底口径与相关工具 —— */
+section.production-page[data-testid='production-page'] > .tool-foot {
+  margin-top: var(--space-8);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+section.production-page[data-testid='production-page'] > .tool-foot .tool-related-link {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+section.production-page[data-testid='production-page'] > .tool-foot .tool-related-label {
+  align-self: center;
+}
+
+@media (max-width: 1100px) {
+  header.tool-head.prod-head .tool-head-copy h1 {
+    font-size: 40px;
+  }
+  section.production-page[data-testid='production-page'] .production-settings {
+    padding: var(--space-5);
+  }
+}
+
+@media (max-width: 900px) {
+  header.tool-head.prod-head .tool-head-copy h1 {
+    font-size: var(--fs-h1);
+  }
+  section.production-page[data-testid='production-page'] .production-summary {
+    padding: var(--space-5);
+  }
+  section.production-page[data-testid='production-page'] .production-summary > .production-section-title {
+    margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-4);
+    padding: var(--space-4) var(--space-5);
+  }
+}
+
+@media (max-width: 720px) {
+  header.tool-head.prod-head {
+    margin-bottom: var(--space-4);
+  }
+  header.tool-head.prod-head .tool-head-copy h1 {
+    font-size: 30px;
+    line-height: 1.15;
+  }
+  header.tool-head.prod-head .tool-head-desc {
+    font-size: var(--fs-sm);
+  }
+  header.tool-head.prod-head .tool-head-subnav {
+    margin-top: var(--space-4);
+    width: 100%;
+  }
+  header.tool-head.prod-head .tool-head-subnav nav.team-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    border-radius: var(--radius-lg);
+  }
+  header.tool-head.prod-head .tool-head-subnav nav.team-sections .community-tool-entry {
+    width: 100%;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+  }
+  header.tool-head.prod-head .tool-head-actions .btn,
+  header.tool-head.prod-head .tool-head-actions .calc-dock-jump,
+  header.tool-head.prod-head .tool-head-actions .tool-more-trigger {
+    padding: 0 var(--space-3);
+  }
+  section.production-page[data-testid='production-page'] .production-conditions {
+    gap: var(--space-4);
+  }
+  section.production-page[data-testid='production-page'] .production-settings,
+  section.production-page[data-testid='production-page'] .production-row,
+  section.production-page[data-testid='production-page'] .production-techs,
+  section.production-page[data-testid='production-page'] .production-summary {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  section.production-page[data-testid='production-page'] .production-supply-panel {
+    border-radius: var(--radius-lg);
+  }
+  section.production-page[data-testid='production-page'] .production-supply-panel .supply-accordion-head {
+    min-height: 56px;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  section.production-page[data-testid='production-page'] .production-supply-panel .supply-panel-body {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+  section.production-page[data-testid='production-page'] .production-tech-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  section.production-page[data-testid='production-page'] .production-demands > .production-section-title > h2,
+  section.production-page[data-testid='production-page'] .production-techs > h2 {
+    font-size: var(--fs-h3);
+  }
+  section.production-page[data-testid='production-page'] .production-summary > .production-section-title {
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-4);
+    padding: var(--space-4);
+    border-radius: 17px 17px 0 0;
+  }
+  section.production-page[data-testid='production-page'] .production-summary > .production-section-title h2 {
+    font-size: var(--fs-h3);
+  }
+  section.production-page[data-testid='production-page'] .production-summary > .production-resources:not(.is-ledger) > .production-resource > strong {
+    font-size: var(--fs-h2);
+  }
+  section.production-page[data-testid='production-page'] > .tool-foot {
+    margin-top: var(--space-6);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (max-width: 380px) {
+  header.tool-head.prod-head .tool-head-subnav nav.team-sections .community-tool-entry {
+    font-size: var(--fs-xs);
+  }
+  section.production-page[data-testid='production-page'] .production-summary > .production-resources:not(.is-ledger) > .production-resource {
+    padding: var(--space-3);
+  }
+}
