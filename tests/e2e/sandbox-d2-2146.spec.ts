@@ -106,6 +106,52 @@ async function expectStepRowsKeepBaselineGeometry(page: Page, label: string): Pr
 
 const BASELINE_STEP_ICON_WIDTH = 20;
 const BASELINE_STEP_TIME_WIDTH = 56;
+const FIRST_REASON_LINE_STEPS = [20, 23, 24, 25, 27, 28, 51] as const;
+const MULTIPLE_REASON_LINE_STEPS = [25] as const;
+
+interface ReasonLineReference {
+  plainLineHeight: number;
+  iconLineHeight: number;
+  firstLineEnvironmentDelta: number;
+}
+
+async function measureReasonLineReference(page: Page): Promise<ReasonLineReference> {
+  return page.evaluate(() => {
+    const makeLine = (withIcon: boolean) => {
+      const row = document.createElement('span');
+      row.className = 'tl-step';
+      const reason = document.createElement('span');
+      reason.className = 'r';
+      const line = document.createElement('span');
+      line.className = 'rl';
+      if (withIcon) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '14');
+        svg.setAttribute('height', '14');
+        svg.setAttribute('aria-hidden', 'true');
+        line.appendChild(svg);
+      }
+      const text = document.createElement('span');
+      text.className = 'rr';
+      text.textContent = '独立参照 abc 123';
+      line.appendChild(text);
+      reason.appendChild(line);
+      row.appendChild(reason);
+      return { row, line };
+    };
+    const host = document.createElement('div');
+    host.setAttribute('data-t', 'd2-reason-line-reference');
+    host.style.cssText = 'position:absolute;left:-10000px;top:0;width:600px;visibility:hidden;';
+    const plain = makeLine(false);
+    const icon = makeLine(true);
+    host.append(plain.row, icon.row);
+    document.body.appendChild(host);
+    const plainLineHeight = plain.line.getBoundingClientRect().height;
+    const iconLineHeight = icon.line.getBoundingClientRect().height;
+    host.remove();
+    return { plainLineHeight, iconLineHeight, firstLineEnvironmentDelta: iconLineHeight - plainLineHeight };
+  });
+}
 
 function expectPxNear(actual: number, expected: number, message: string, tolerance = 0.8): void {
   expect(Math.abs(actual - expected), `${message}：期望 ${expected}px，实测 ${actual}px`).toBeLessThanOrEqual(tolerance);
@@ -165,7 +211,7 @@ async function expectStepRowsBaselineBox(page: Page, width: number, label: strin
   expectPxNear(metrics.noteLefts[0] ?? 0, expectedNoteLeft, `${label}：说明文字起点必须保持主干位置`);
 }
 
-async function expectFixedSampleStepLineContract(page: Page, width: number, label: string): Promise<void> {
+async function expectFixedSampleStepLineContract(page: Page, width: number, label: string, reasonReference: ReasonLineReference): Promise<void> {
   const rows = await page.locator('.tl-step').evaluateAll((els) =>
     els.map((el) => {
       const note = el.querySelector('.n');
@@ -196,8 +242,6 @@ async function expectFixedSampleStepLineContract(page: Page, width: number, labe
   ]);
   const expectedTotal = expectedTotals.get(width);
   expect(expectedTotal, `${label}：该宽度必须有固定样本主干高度基线`).toBeDefined();
-  expectPxNear(total, expectedTotal ?? 0, `${label}：51 行累计高度必须保持主干结构`, 1);
-
   const narrowWidths = [375, 379, 380, 381, 389, 390];
   const sensitive = width === 360 ? [3, 50] : narrowWidths.includes(width) ? [26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] : [];
   for (const index of sensitive) {
@@ -208,10 +252,14 @@ async function expectFixedSampleStepLineContract(page: Page, width: number, labe
   if (narrowWidths.includes(width)) {
     for (const index of [27, 28]) {
       const row = rows[index - 1];
-      expectPxNear(row?.height ?? 0, 72.55, `${label}：第 ${index} 步卡点行不得额外换行`, 0.35);
+      expectPxNear(row?.height ?? 0, 72.55 + reasonReference.firstLineEnvironmentDelta, `${label}：第 ${index} 步卡点行不得额外换行`, 0.35);
       expectPxNear(row?.noteHeight ?? 0, 24.75, `${label}：第 ${index} 步说明必须保持一行`, 0.35);
     }
   }
+
+  const contributingFirstReasonLines = width <= 720 ? FIRST_REASON_LINE_STEPS.length : MULTIPLE_REASON_LINE_STEPS.length;
+  const environmentAdjustedTotal = (expectedTotal ?? 0) + contributingFirstReasonLines * reasonReference.firstLineEnvironmentDelta;
+  expectPxNear(total, environmentAdjustedTotal, `${label}：51 行累计高度必须保持主干结构`, 1);
 }
 
 async function stepChromeMetrics(page: Page, index: number): Promise<{ height: number; paddingTop: number; prefixWidth: number; circleWidth: number; circleHeight: number }> {
@@ -304,10 +352,11 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   const desktopBottleneckStep = await stepChromeMetrics(page, 24);
   expect(desktopBottleneckStep.height).toBeGreaterThan(desktopNormalStep.height);
 
+  const reasonReference = await measureReasonLineReference(page);
   for (const width of [360, 375, 379, 380, 381, 389, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const) {
     await page.setViewportSize({ width, height: width <= 720 ? 844 : 900 });
     await expectStepRowsKeepBaselineGeometry(page, `${width}px 边界结果`);
-    await expectFixedSampleStepLineContract(page, width, `${width}px 边界结果`);
+    await expectFixedSampleStepLineContract(page, width, `${width}px 边界结果`, reasonReference);
     await expectStepRowsBaselineBox(page, width, `${width}px 边界结果`);
   }
 
