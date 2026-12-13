@@ -51,6 +51,7 @@ const building = (id: number) => CORE.buildingById[id]!;
 const byCiv = new Map(civFormationContent.map((entry) => [entry.civ, entry] as const));
 const allRoutes = civFormationContent.flatMap((entry) => entry.routes.map((route) => [entry.civ, route] as const));
 const formationWeaknessLock = {
+  'armenians-composite-bowman-infantry': '复合弓射程仅7，怕强弓，难打高抗攻城器。金紧或抗重骑用长戟，金足可换冠军。城堡研究费雷特斯给冠军加血，长戟不受益',
   'aztecs-garland-infantry': '两种搭档都耗金，也怕强弓拉扯。已升剑士线优先用冠军剑士，敌方步兵多且城堡能持续补兵时才考虑转精锐豹勇士。',
   'khmer-hussar-heavy-scorpion': '高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会',
   'portuguese-cavalier-gunpowder-bbc': '耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪',
@@ -128,7 +129,7 @@ describe('Civ formations skeleton, schema, strategy sync & 127 runtime projectio
   it('enforces 56 civs / 127 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
     expect([civFormationContent.length, allRoutes.length]).toEqual([56, 127]);
     expect(allRoutes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
-    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(14);
+    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(15);
     expect(allRoutes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(22);
     expect(allRoutes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['poles-obuch-arbalest', 'aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
@@ -154,21 +155,15 @@ describe('Civ formations skeleton, schema, strategy sync & 127 runtime projectio
     ]).toEqual([false, false, false, false, false, false, false]);
 
     // Untouched 120 routes canonical hash (Issue 2070)
-    const touchedIds = new Set([
-      'georgians-monaspa-field',
-      'wei-heavy-cavalry-heavy-scorpion',
-      'wei-hussar-xianbei',
-      'wu-jian-heiguang-frontline',
-      'jurchens-steppe-siege-field',
-      'mapuche-kona-bolas',
-      'mapuche-kona-slinger',
-    ]);
+    const touchedIds = new Set(['georgians-monaspa-field', 'wei-heavy-cavalry-heavy-scorpion', 'wei-hussar-xianbei', 'wu-jian-heiguang-frontline', 'jurchens-steppe-siege-field', 'mapuche-kona-bolas', 'mapuche-kona-slinger']);
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(120);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('03247191c83aa4b7bd648a6c62d34ae32debc22b27e24b144ff5056f1ab01fac');
-    expect(Object.keys(formationWeaknessLock)).toHaveLength(36);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('f5f1f8cea0f9d0d7074eb30689bb83ca8f0bf2c706841e900d46066b05eb2046');
+    expect(Object.keys(formationWeaknessLock)).toHaveLength(37);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
+    const armeniansComposite = routeById.get('armenians-composite-bowman-infantry');
+    expect([armeniansComposite?.title, armeniansComposite?.units.core, armeniansComposite?.units.choices, armeniansComposite?.candidate]).toEqual(['精锐复合弓箭手＋长戟兵／费雷特斯冠军剑士', [1802], [[359], [567]], undefined]);
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
       expect(route, id).toBeDefined();
