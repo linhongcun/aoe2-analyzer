@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, openHash as openHashPage, test, type Page } from './fixtures';
+import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, openHash as openHashPage, test, type Page } from './fixtures';
 
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const matrixWidths = [360, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const;
@@ -100,7 +100,7 @@ async function heroCostGeometry(page: Page) {
   });
 }
 
-test('D2-1 深色身份卡、无英文眉题且与章节条保持断点间距', async ({ page, openHash }) => {
+test('D2-1 深色纯内容卡、无英文眉题且与章节条保持断点间距', async ({ page, openHash }) => {
   for (const route of ['/building/82', '/building/1665', '/building/12'] as const) {
     for (const viewport of [
       { width: 1280, height: 900 },
@@ -109,78 +109,213 @@ test('D2-1 深色身份卡、无英文眉题且与章节条保持断点间距', 
       await openHash(route, { ready: '#building h1', viewport });
       await expect(page.locator('#building .dh-kicker')).toHaveCount(0);
       const actual = await page.evaluate(() => {
-        const bg = document.querySelector('.dh-hero-bg');
+        const card = document.querySelector('.dh-hero-body');
         const nav = document.querySelector('nav.bd-jump');
         const h1 = document.querySelector('#building h1');
-        if (!bg || !nav || !h1) return null;
-        const bgRect = bg.getBoundingClientRect();
+        const en = document.querySelector('#building .bd-en');
+        if (!card || !nav || !h1 || !en) return null;
+        const cardRect = card.getBoundingClientRect();
         const navRect = nav.getBoundingClientRect();
-        const bgStyle = getComputedStyle(bg);
+        const cardStyle = getComputedStyle(card);
+        const h1Style = getComputedStyle(h1);
+        const enStyle = getComputedStyle(en);
+        const rgb = (value: string) => {
+          const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value);
+          return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [0, 0, 0];
+        };
+        const luminance = (value: string) => {
+          const [r, g, b] = rgb(value).map((channel) => {
+            const x = channel / 255;
+            return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (fg: string, bg: string) => {
+          const a = luminance(fg);
+          const b = luminance(bg);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        };
         return {
-          bgColor: bgStyle.backgroundColor,
-          bgRadius: Number.parseFloat(bgStyle.borderTopLeftRadius),
-          h1Color: getComputedStyle(h1).color,
-          gap: navRect.top - bgRect.bottom,
+          bgColor: cardStyle.backgroundColor,
+          bgRadius: Number.parseFloat(cardStyle.borderTopLeftRadius),
+          h1Color: h1Style.color,
+          h1FontSize: Number.parseFloat(h1Style.fontSize),
+          h1Contrast: ratio(h1Style.color, cardStyle.backgroundColor),
+          enContrast: ratio(enStyle.color, cardStyle.backgroundColor),
+          decorativeLayers: document.querySelectorAll('#building .dh-hero-stage, #building .dh-hero-bg, #building .dh-hero-pattern, #building .dh-hero-scrim, #building .dh-hero-art').length,
+          gap: navRect.top - cardRect.bottom,
         };
       });
-      expect(actual, `${route} ${viewport.width}px 身份卡节点必须齐全`).not.toBeNull();
+      expect(actual, `${route} ${viewport.width}px 内容卡节点必须齐全`).not.toBeNull();
       expect(actual!.bgColor).toBe(await tokenColor(page, '--color-bento-dark', 'background-color'));
       expect(actual!.h1Color).toBe(await tokenColor(page, '--color-bento-dark-text', 'color'));
+      expect(actual!.h1FontSize).toBeCloseTo(viewport.width <= 720 ? 30 : 48, 1);
+      expect(actual!.h1Contrast, `${route} ${viewport.width}px 标题对比度`).toBeGreaterThanOrEqual(4.5);
+      expect(actual!.enContrast, `${route} ${viewport.width}px 正文对比度`).toBeGreaterThanOrEqual(4.5);
       expect(actual!.bgRadius).toBeCloseTo(viewport.width <= 900 ? 18 : 24, 1);
-      expect(Math.abs(actual!.gap - (viewport.width <= 900 ? 16 : 20)), `${route} ${viewport.width}px 身份卡到章节条间距`).toBeLessThanOrEqual(1);
+      expect(actual!.decorativeLayers).toBe(0);
+      expect(Math.abs(actual!.gap - 16), `${route} ${viewport.width}px 内容卡到章节条间距`).toBeLessThanOrEqual(1);
     }
   }
 });
 
-test('D2-1R 横向卡氛围图右缘贴齐且小屏画窗不变', async ({ page, openHash }) => {
-  test.setTimeout(120_000);
-  const artGeometry = async () =>
+test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', async ({ page, context, openHash }) => {
+  test.setTimeout(180_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const retiredRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/img/atmosphere/')) retiredRequests.push(request.url());
+  });
+  const measureCard = async () =>
     page.evaluate(() => {
-      const bgEl = document.querySelector('.dh-hero-bg');
-      const artEl = document.querySelector<HTMLImageElement>('.dh-hero-art');
-      if (!bgEl || !artEl) return null;
-      const bg = bgEl.getBoundingClientRect();
-      const art = artEl.getBoundingClientRect();
-      const style = getComputedStyle(artEl);
+      const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+      const card = rect('.dh-hero-body');
+      const actions = rect('.dh-actions');
+      const copy = rect('.dh-actions .detail-copy-button');
+      const icon = rect('.dh-media');
+      const h1 = rect('#building h1');
+      const top = rect('.dh-hero-top');
+      const h1Style = getComputedStyle(document.querySelector('#building h1')!);
       return {
-        bgX: bg.x,
-        bgRight: bg.right,
-        bgHeight: bg.height,
-        artX: art.x,
-        artRight: art.right,
-        artWidth: art.width,
-        artHeight: art.height,
-        rightGap: bg.right - art.right,
-        leftGap: art.x - bg.x,
-        cssRight: style.right,
-        horizontalMask: style.maskImage.includes('90deg'),
-        naturalWidth: artEl.naturalWidth,
+        card: card?.toJSON(), actions: actions?.toJSON(), copy: copy?.toJSON(), icon: icon?.toJSON(), h1: h1?.toJSON(), top: top?.toJSON(),
+        decorativeLayers: document.querySelectorAll('#building .dh-hero-stage, #building .dh-hero-bg, #building .dh-hero-pattern, #building .dh-hero-scrim, #building .dh-hero-art').length,
+        contentHeroes: document.querySelectorAll('#building .dh-hero-content').length,
+        h1FontSize: Number.parseFloat(h1Style.fontSize),
+        scrollDelta: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
+  const expectHeroContrast = async (label: string) => {
+    const result = await new AxeBuilder({ page }).include('#building .dh-hero').withRules(['color-contrast']).analyze();
+    expect(result.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 5) })), `${label} 内容卡 Axe AA`).toEqual([]);
+  };
 
   for (const width of [721, 768, 900, 901, 1280] as const) {
     for (const theme of ['light', 'dark'] as const) {
       await openHash('/building/82', { ready: '#building h1', viewport: { width, height: 900 }, theme, waitFonts: true });
-      const art = await artGeometry();
-      expect(art, `${width}px ${theme} 氛围图节点必须存在`).not.toBeNull();
-      expect(art!.naturalWidth, `${width}px ${theme} 氛围图必须加载可见`).toBeGreaterThan(0);
-      expect(art!.artWidth).toBeGreaterThan(0);
-      expect(art!.artHeight).toBeGreaterThan(0);
-      expect(art!.cssRight, `${width}px ${theme} 氛围图保留原 right:0 锚点`).toBe('0px');
-      expect(art!.horizontalMask, `${width}px ${theme} 横向卡保留向左渐隐`).toBe(true);
-      expect(Math.abs(art!.rightGap), `${width}px ${theme} 氛围图右缘必须贴齐身份卡右缘`).toBeLessThanOrEqual(1);
+      const m = await measureCard();
+      const label = `${width}px ${theme}`;
+      expect(m.contentHeroes, label).toBe(1);
+      expect(m.decorativeLayers, label).toBe(0);
+      expect(m.scrollDelta, label).toBeLessThanOrEqual(1);
+      const expectedPad = width > 1100 ? 40 : width > 900 ? 32 : 24;
+      expect(Math.abs(m.card!.right - m.actions!.right - expectedPad), `${label} 操作右缘`).toBeLessThanOrEqual(1);
+      expect(m.actions!.top, `${label} 操作在卡内`).toBeGreaterThanOrEqual(m.card!.top - 0.5);
+      expect(m.actions!.bottom, `${label} 操作不越出卡底`).toBeLessThanOrEqual(m.card!.bottom + 0.5);
+      expect(m.copy!.width, `${label} 复制命中宽`).toBeGreaterThanOrEqual(44);
+      expect(m.copy!.height, `${label} 复制命中高`).toBeGreaterThanOrEqual(44);
+      expect(m.h1FontSize, `${label} 标题字号`).toBeCloseTo(width > 1100 ? 48 : width > 900 ? 40 : 36, 1);
+      await expect(page.locator('[data-t="hero-cost-pills"]')).toContainText('650');
+      await expect(page.locator('[data-t="hero-cost-pills"]')).toContainText('200');
+      await expectUnobscured44Targets(page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible'), `${label} 面包屑与反馈连续命中`);
     }
   }
 
   for (const width of [390, 720] as const) {
     for (const theme of ['light', 'dark'] as const) {
       await openHash('/building/82', { ready: '#building h1', viewport: { width, height: width === 390 ? 844 : 900 }, theme, waitFonts: true });
-      const art = await artGeometry();
-      expect(art, `${width}px ${theme} 小屏氛围图节点必须存在`).not.toBeNull();
-      expect(Math.abs(art!.leftGap), `${width}px ${theme} 小屏画窗左缘不变`).toBeLessThanOrEqual(1);
-      expect(Math.abs(art!.rightGap), `${width}px ${theme} 小屏画窗右缘不变`).toBeLessThanOrEqual(1);
-      expect(art!.artHeight, `${width}px ${theme} 小屏仍是卡顶画窗而不是整卡背景`).toBeLessThan(art!.bgHeight);
+      const m = await measureCard();
+      const label = `${width}px ${theme}`;
+      expect(m.decorativeLayers, label).toBe(0);
+      expect(m.card!.top - m.top!.bottom, `${label} 无旧画窗预留顶部空白`).toBeLessThanOrEqual(24);
+      expect(m.actions!.top, `${label} 操作位于第二行`).toBeGreaterThanOrEqual(m.h1!.bottom - 0.5);
+      expect(m.scrollDelta, label).toBeLessThanOrEqual(1);
+      await expectUnobscured44Targets(
+        page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible, .dh-actions .detail-copy-button'),
+        `${label} 页头控件连续命中`,
+      );
+      await expectHeroContrast(label);
     }
+  }
+  expect(retiredRequests).toEqual([]);
+
+  await openHash('/building/82', { ready: '#building h1', viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
+  const copy = page.locator('.dh-actions .detail-copy-button');
+  await page.locator('.dh-hero-top nav.crumbs a').first().focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
+  await expect(copy).toBeFocused();
+  const focus = await copy.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle, offset: Number.parseFloat(style.outlineOffset) };
+  });
+  expect(focus).toEqual({ width: 2, style: 'solid', offset: 2 });
+  await page.keyboard.press('Enter');
+  await expect(copy.locator('[role="status"]')).toHaveText('链接已复制');
+  const clip = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(clip).pathname.endsWith('/building/82/')).toBe(true);
+
+  const srcPath = await page.locator('#building .dh-media img').first().evaluate((img: HTMLImageElement) => new URL(img.currentSrc || img.src).pathname);
+  await page.route(`**${srcPath}`, (route) => route.fulfill({ status: 200, contentType: 'image/webp', body: '' }));
+  await page.reload();
+  await expect(page.locator('#building h1')).toContainText('城堡');
+  await expect(page.locator('#building .dh-media')).toHaveCount(0);
+  await expect(page.locator('#building .dh-hero')).toHaveClass(/\bno-media\b/);
+  await expect(page.locator('.dh-actions .detail-copy-button')).toBeVisible();
+  expect((await measureCard()).decorativeLayers).toBe(0);
+  await page.unroute(`**${srcPath}`);
+  await openHash('/building/109', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('#building .dh-media img')).toBeVisible();
+
+  await page.evaluate(() => {
+    const orig = navigator.clipboard.writeText.bind(navigator.clipboard);
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: (text: string) =>
+        (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip
+          ? Promise.reject(new DOMException('denied', 'NotAllowedError'))
+          : orig(text),
+    });
+  });
+  for (const theme of ['light', 'dark'] as const) {
+    await openHash('/building/276', { ready: '#building h1', viewport: { width: 390, height: 844 }, theme, waitFonts: true });
+    await page.evaluate(() => {
+      (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip = true;
+    });
+    const beforeH = await page.locator('#building .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
+    const btn = page.locator('#building .dh-actions .detail-copy-button');
+    await btn.click();
+    const fallback = page.locator('#building .detail-copy-fallback');
+    await expect(fallback).toBeVisible();
+    await page.keyboard.press('Tab');
+    const fbInput = fallback.locator('input');
+    await expect(fbInput).toBeFocused();
+    const state = await page.evaluate(() => {
+      const card = document.querySelector('#building .dh-hero-body')!.getBoundingClientRect();
+      const nav = document.querySelector('#building nav.bd-jump')!.getBoundingClientRect();
+      const fb = document.querySelector('#building .detail-copy-fallback')!;
+      const fbRect = fb.getBoundingClientRect();
+      const input = fb.querySelector('input')!;
+      const overlap =
+        Math.max(0, Math.min(fbRect.right, nav.right) - Math.max(fbRect.left, nav.left)) *
+        Math.max(0, Math.min(fbRect.bottom, nav.bottom) - Math.max(fbRect.top, nav.top));
+      return {
+        position: getComputedStyle(fb).position,
+        cardH: card.height,
+        overlap,
+        color: getComputedStyle(fb).color,
+        outlineColor: getComputedStyle(input).outlineColor,
+        selStart: input.selectionStart,
+        selEnd: input.selectionEnd,
+        valLen: input.value.length,
+        url: input.value,
+      };
+    });
+    expect(state.position).toBe('static');
+    expect(state.cardH, `building/276 390px ${theme} 卡片随回退自然增高`).toBeGreaterThan(beforeH + 10);
+    expect(state.overlap, `building/276 390px ${theme} 回退不遮挡章节条`).toBe(0);
+    expect(state.color).toBe(await tokenColor(page, '--color-text', 'color'));
+    expect(state.outlineColor).toBe(await tokenColor(page, '--color-focus', 'color'));
+    expect(state.selStart).toBe(0);
+    expect(state.selEnd).toBe(state.valLen);
+    expect(new URL(state.url).pathname.endsWith('/building/276/')).toBe(true);
+    await expectHeroContrast(`building/276 390px ${theme} 复制回退`);
+
+    await page.evaluate(() => {
+      (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip = false;
+    });
+    await btn.click();
+    await expect(fallback).toHaveCount(0);
+    const afterH = await page.locator('#building .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
+    expect(Math.abs(afterH - beforeH), `building/276 390px ${theme} 恢复后回到初高`).toBeLessThanOrEqual(1.5);
   }
 });
 

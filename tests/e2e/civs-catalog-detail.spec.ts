@@ -110,9 +110,10 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   }
   await expect(page.locator('.civ-quick')).toBeHidden();
 
-  // 6. 其他目录仍保留 banner 氛围图。
+  // 6. 其他目录同为无装饰图内容页头，且保留目录图标与规模统计。
   await openHash('/units', { ready: '#ugrid .unit-row', viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('.cat-banner-art')).toHaveCount(1);
+  await expect(page.locator('.cat-banner-art')).toHaveCount(0);
+  await expect(page.locator('.cat-icon')).toBeVisible(); await expect(page.locator('.cat-banner-metric')).toContainText('个单位系列');
 });
 
 test('文明详情页头切换、查看科技树主 CTA、大小写规范化、空态回退与情境工具入口（#77/#974/#477/#1829）', async ({ page, openHash }) => {

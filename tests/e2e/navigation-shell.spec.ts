@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, test, watchPageErrors } from './fixtures';
 
 const PINS = JSON.parse(
@@ -138,7 +138,7 @@ test('Skip Link、壳层反馈兄弟结构与页脚/抽屉数据版本可读性'
 test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 18 项免 Tab 全显目录', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('.home-mast-art')).toHaveCount(0);
-  expect(statSync('public/img/atmosphere/home-hero.webp').size).toBeLessThanOrEqual(150 * 1024);
+  expect(existsSync('public/img/atmosphere/home-hero.webp')).toBe(false);
   await expect(page.locator('#site-title')).toHaveText('帝国时代 II 分析器');
   await expect(page.locator('.home-ver-pill')).toContainText(`DE ${PINS.patch.build}`);
   await expect(page.locator('.home-search-bar')).toBeVisible();
@@ -239,38 +239,33 @@ test('四类详情页统一单行粘性章节栏与滚动不遮挡', async ({ pa
   }
 });
 
-test('详情氛围头图：长剑士专属底图、步兵回退与首屏露出', async ({ page, openHash }) => {
-  const assertAtmosphere = async (file: string, expectCore = false) => {
-    const art = page.locator('img.dh-hero-art').first();
-    await expect(art).toBeVisible();
-    expect(await art.getAttribute('src')).toMatch(new RegExp(`${file.replace(/\./g, '\\.')}$`));
-    await expect(art).toHaveJSProperty('naturalWidth', 1280);
-    await expect(art).toHaveJSProperty('naturalHeight', 720);
-    await expect(art).toHaveAttribute('alt', '');
-    await expect(art).toHaveAttribute('aria-hidden', 'true');
-    await expect(art).toHaveAttribute('decoding', 'async');
-    const heroHeight = await page.locator('.dh-hero').first().evaluate((el) => el.getBoundingClientRect().height);
-    expect(heroHeight).toBeGreaterThanOrEqual(320);
-    if (expectCore) {
-      const coreTop = await page.locator('#unit-core').evaluate((el) => el.getBoundingClientRect().top);
-      expect(coreTop).toBeLessThan(900);
-    }
-  };
+test('详情纯内容卡：零装饰图层、零旧图请求与首屏露出', async ({ page, openHash }) => {
+  const retiredRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/img/atmosphere/')) retiredRequests.push(request.url());
+  });
 
-  await openHash('/unit/77', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
-  await assertAtmosphere('unit-77.webp', true);
-  await openHash('/unit/77?tab=sim', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
-  await assertAtmosphere('unit-77.webp', true);
-  await openHash('/unit/74', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
-  await assertAtmosphere('unit-infantry.webp');
+  for (const route of ['/unit/77', '/unit/77?tab=sim', '/unit/74'] as const) {
+    await openHash(route, { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('#unit .dh-hero-content')).toBeVisible();
+    await expect(page.locator('#unit .dh-hero-bg')).toHaveCount(0);
+    await expect(page.locator('#unit .dh-hero-art, #unit .dh-hero-pattern, #unit .dh-hero-scrim')).toHaveCount(0);
+    const coreTop = await page.locator('#unit-core').evaluate((el) => el.getBoundingClientRect().top);
+    expect(coreTop, route).toBeLessThan(900);
+  }
+  expect(retiredRequests).toEqual([]);
 });
 
-test('详情氛围头图：三类页高度、移动左对齐、上下文与形态条', async ({ page, openHash }) => {
-  const desktopRoutes = [['/unit/77', '#unit h1'], ['/unit/8', '#unit h1'], ['/building/82', '#building h1'], ['/tech/15', '#tech h1']] as const;
-  for (const [route, ready] of desktopRoutes) {
+test('详情纯内容卡：三类页边界、移动操作、上下文与形态条', async ({ page, openHash }) => {
+  const desktopRoutes = [['/unit/77', '#unit h1', 'nav.ud-jump'], ['/unit/8', '#unit h1', 'nav.ud-jump'], ['/building/82', '#building h1', 'nav.bd-jump'], ['/tech/15', '#tech h1', 'nav.td-jump']] as const;
+  for (const [route, ready, navSel] of desktopRoutes) {
     await openHash(route, { ready, viewport: { width: 1280, height: 900 } });
-    const heroHeight = await page.locator('.dh-hero').first().evaluate((el) => el.getBoundingClientRect().height);
-    expect(heroHeight, route).toBeGreaterThanOrEqual(320);
+    const gap = await page.evaluate((nav) => {
+      const card = document.querySelector('.dh-hero-body')!.getBoundingClientRect();
+      const chapters = document.querySelector(nav)!.getBoundingClientRect();
+      return chapters.top - card.bottom;
+    }, navSel);
+    expect([16, 20], route).toContain(Math.round(gap));
   }
 
   const mobileRoutes = [
@@ -288,7 +283,7 @@ test('详情氛围头图：三类页高度、移动左对齐、上下文与形�
       const copyBox = await copy.boundingBox();
       expect(copyBox).not.toBeNull();
       copyXs.push(copyBox!.x);
-      const crumbHit = await page.locator('.dh-hero-stage nav.crumbs a').first().evaluate((link) => {
+      const crumbHit = await page.locator('.dh-hero-content nav.crumbs a').first().evaluate((link) => {
         const rect = link.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
         return { height: rect.height, hit: hit === link || link.contains(hit) };
@@ -298,7 +293,7 @@ test('详情氛围头图：三类页高度、移动左对齐、上下文与形�
     }
     const [unitCopyX, buildingCopyX, techCopyX] = copyXs;
     expect(Math.abs(unitCopyX! - buildingCopyX!)).toBeLessThanOrEqual(1);
-    expect(Math.abs(techCopyX! - (buildingCopyX! - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(techCopyX! - buildingCopyX!)).toBeLessThanOrEqual(1);
   }
 
   await openHash('/tech/15?civ=Britons', { ready: '#tech h1', viewport: { width: 1280, height: 900 } });
@@ -323,29 +318,31 @@ test('详情氛围头图：三类页高度、移动左对齐、上下文与形�
   await expectNoHorizontalOverflow(page);
 });
 
-test('详情氛围头图：文明加成页零波及隔离', async ({ page, openHash }) => {
+test('详情纯内容卡：文明加成原画零波及隔离', async ({ page, openHash }) => {
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }] as const) {
     await openHash('/civ/Britons/bonus/0', { ready: '#bonus h1', viewport });
     const hero = page.locator('.bon-hero').first();
     await expect(hero).toBeVisible();
-    expect(await hero.evaluate((el) => el.classList.contains('dh-hero-stage'))).toBe(false);
+    expect(await hero.evaluate((el) => el.classList.contains('dh-hero-content'))).toBe(false);
+    await expect(hero.locator('img.dh-hero-art')).toBeVisible();
     const height = await hero.evaluate((el) => el.getBoundingClientRect().height);
     if (viewport.width === 1280) expect(height).toBeLessThan(260);
   }
 });
 
-test.describe('详情氛围头图异常态', () => {
+test.describe('详情纯内容卡异常态', () => {
   test.use({ allowConsoleErrors: true });
 
-  test('缺图卸载后保留等高渐变回退且无页面运行时错误', async ({ page, openHash }) => {
+  test('旧装饰路径不存在且不作为运行时依赖请求', async ({ page, openHash }) => {
     const runtimeErrors: string[] = [];
+    const retiredRequests: string[] = [];
     page.on('pageerror', (error) => runtimeErrors.push(error.message));
-    await page.route('**/img/atmosphere/unit-77.webp', (route) => route.abort());
+    page.on('request', (request) => {
+      if (request.url().includes('/img/atmosphere/')) retiredRequests.push(request.url());
+    });
     await openHash('/unit/77', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('img.dh-hero-art')).toHaveCount(0);
-    await expect(page.locator('.dh-hero-pattern')).toBeVisible();
-    const heroHeight = await page.locator('.dh-hero').first().evaluate((el) => el.getBoundingClientRect().height);
-    expect(heroHeight).toBeGreaterThanOrEqual(320);
+    await expect(page.locator('#unit .dh-hero-bg')).toHaveCount(0);
+    expect(retiredRequests).toEqual([]);
     expect(runtimeErrors).toEqual([]);
   });
 });

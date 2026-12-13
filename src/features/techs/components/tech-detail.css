@@ -62,11 +62,177 @@
   font-size: 13px;
   text-decoration: none;
 }
+.td a.td-tag {
+  min-height: 44px;
+}
+
 .td-tag img, .td-tag .dlci, .td-tag .uico {
   width: 16px;
   height: 16px;
   margin: 0;
   border: 0;
+}
+
+
+/* Issue 2174：科技详情纯内容身份卡。面包屑留在画布，说明、标签与操作全部由内容撑开。 */
+.td .dh-hero-content {
+  display: grid;
+  grid-template-rows: auto auto;
+  padding-bottom: var(--space-4);
+  background: var(--color-bg);
+}
+.td .dh-hero-content > .dh-hero-top {
+  grid-row: 1;
+  z-index: 2;
+  margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  padding: var(--space-1) 0;
+}
+.td .dh-hero-content > .dh-hero-top .crumbs-row {
+  padding-bottom: 0;
+}
+.td .dh-hero-content > .dh-hero-body {
+  grid-row: 2;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  align-items: center;
+  margin: 0 max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+.td .dh-hero .dh-kicker {
+  color: var(--color-accent);
+}
+.td .dh-hero h1 {
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 40px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.td .dh-hero .td-en {
+  color: var(--color-text-2);
+  font-size: 15px;
+}
+.td .dh-hero .td-aka {
+  color: var(--color-muted);
+}
+.td .dh-hero .td-tags {
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.td .dh-hero .td-tag {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+}
+.td .dh-hero .dh-actions {
+  align-self: center;
+  justify-content: flex-end;
+}
+.td .dh-hero .detail-copy-button {
+  min-height: 44px;
+  border-color: var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.td .dh-hero .detail-copy-button .ic {
+  color: var(--color-accent);
+}
+.td .dh-hero-top :is(a, button):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 0;
+}
+.td .dh-hero-body :is(a, button, input):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.td .dh-hero .detail-copy-fallback input:focus-visible {
+  outline-color: var(--color-focus);
+}
+
+.td .dh-hero.no-media > .dh-hero-body {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (max-width: 900px) {
+  .td .dh-hero.no-media > .dh-hero-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .td .dh-hero.no-media .dh-main {
+    display: block;
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 900px) {
+  .td .dh-hero-content > .dh-hero-body {
+    border-radius: var(--radius-lg);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-4) var(--space-5);
+    padding: var(--space-6);
+  }
+  .td .dh-hero h1 {
+    font-size: 36px;
+  }
+  .td .dh-hero-content > .dh-hero-body > .dh-actions {
+    grid-column: 1 / -1;
+    align-self: end;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .td .dh-hero-content > .dh-hero-body {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+  .td .dh-hero .dh-main {
+    display: contents;
+  }
+  .td .dh-hero .dh-media {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: start;
+  }
+  .td .dh-hero .dh-kicker {
+    grid-column: 2;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+  .td .dh-hero h1 {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 30px;
+  }
+  .td .dh-hero .td-en {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: 14px;
+  }
+  .td .dh-hero .td-aka,
+  .td .dh-hero .td-tags {
+    grid-column: 1 / -1;
+  }
+  .td .dh-hero .td-aka {
+    grid-row: 4;
+    margin-top: var(--space-3);
+  }
+  .td .dh-hero .td-tags {
+    grid-row: 5;
+    gap: 6px;
+  }
+  .td .dh-hero .dh-actions {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    width: 100%;
+    margin-top: var(--space-3);
+  }
 }
 
 /* issue 1779：#tech-research 作为非 sticky 拉伸文档流外框，内部 .td-research-card 吸顶，避免劫持章节高亮。 */

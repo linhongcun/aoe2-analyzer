@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, test, type Page } from './fixtures';
+import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, test, type Page } from './fixtures';
 
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const matrixWidths = [360, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const;
@@ -41,17 +41,18 @@ test('D2-1 身份卡深色圆角、无英文眉题且训练建筑链接保持触
       await expect(page.locator('#unit .dh-kicker')).toHaveCount(0);
       const actual = await page.evaluate(() => {
         const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
-        const bg = document.querySelector('.dh-hero-bg');
+        const card = document.querySelector('.dh-hero-body');
         const h1 = document.querySelector('#unit h1');
         const tagLink = document.querySelector('.ud-tags > a.ud-tag');
-        if (!bg || !h1 || !tagLink) return null;
-        const bgStyle = getComputedStyle(bg);
+        if (!card || !h1 || !tagLink) return null;
+        const cardStyle = getComputedStyle(card);
         return {
-          bgColor: bgStyle.backgroundColor,
-          bgRadius: Number.parseFloat(bgStyle.borderTopLeftRadius),
+          bgColor: cardStyle.backgroundColor,
+          bgRadius: Number.parseFloat(cardStyle.borderTopLeftRadius),
           h1Color: getComputedStyle(h1).color,
           topBottom: rect('.dh-hero-top')?.bottom ?? Number.POSITIVE_INFINITY,
-          bgTop: bg.getBoundingClientRect().top,
+          bgTop: card.getBoundingClientRect().top,
+          decorativeLayers: document.querySelectorAll('#unit .dh-hero-bg, #unit .dh-hero-art, #unit .dh-hero-pattern, #unit .dh-hero-scrim').length,
           tagLinkHeight: tagLink.getBoundingClientRect().height,
         };
       });
@@ -60,6 +61,7 @@ test('D2-1 身份卡深色圆角、无英文眉题且训练建筑链接保持触
       expect(actual!.h1Color).toBe(await tokenColor(page, '--color-bento-dark-text', 'color'));
       expect(actual!.bgRadius).toBeCloseTo(viewport.width <= 900 ? 18 : 24, 1);
       expect(actual!.topBottom).toBeLessThanOrEqual(actual!.bgTop + 0.5);
+      expect(actual!.decorativeLayers).toBe(0);
       expect(actual!.tagLinkHeight).toBeGreaterThanOrEqual(44);
     }
   }
@@ -68,33 +70,76 @@ test('D2-1 身份卡深色圆角、无英文眉题且训练建筑链接保持触
 test('D2-2 右上操作几何与普通精锐往返', async ({ page, openHash }) => {
   await openHash('/unit/281', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('.dh-actions .eseg[role="radiogroup"]')).toHaveAccessibleName('普通或精锐');
-  const desktop = await page.evaluate(() => {
-    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    return {
-      actionsRight: rect('.dh-actions').right,
-      bgRight: rect('.dh-hero-bg').right,
-      esegTop: rect('.dh-actions .eseg').top,
-      h1Top: rect('#unit h1').top,
-    };
-  });
-  expect(Math.abs(desktop.bgRight - desktop.actionsRight - 40)).toBeLessThanOrEqual(1);
-  expect(desktop.esegTop).toBeLessThan(desktop.h1Top);
+  const measureActions = async () =>
+    page.evaluate(() => {
+      const rect = (selector: string) => {
+        const r = document.querySelector(selector)!.getBoundingClientRect();
+        return { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height, centerY: r.top + r.height / 2 };
+      };
+      const esegEl = document.querySelector('.dh-actions > .eseg')!;
+      const copyEl = document.querySelector('.dh-actions > .detail-copy')!;
+      const overlap = (a: ReturnType<typeof rect>, b: ReturnType<typeof rect>) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      return {
+        actions: rect('.dh-actions'),
+        card: rect('.dh-hero-body'),
+        main: rect('.dh-main'),
+        h1: rect('#unit h1'),
+        eseg: rect('.dh-actions > .eseg'),
+        copy: rect('.dh-actions > .detail-copy'),
+        copyButton: rect('.dh-actions .detail-copy-button'),
+        esegBeforeCopy: Boolean(esegEl.compareDocumentPosition(copyEl) & Node.DOCUMENT_POSITION_FOLLOWING),
+        esegCopyOverlap: overlap(rect('.dh-actions > .eseg'), rect('.dh-actions > .detail-copy')),
+        h1ActionsOverlap: overlap(rect('#unit h1'), rect('.dh-actions')),
+      };
+    });
+  const expectActionGeometry = async (label: string, mobile: boolean) => {
+    const m = await measureActions();
+    expect(m.esegBeforeCopy, `${label} 普通/精锐在复制前`).toBe(true);
+    expect(m.h1ActionsOverlap, `${label} 标题与操作零重叠`).toBe(0);
+    expect(m.esegCopyOverlap, `${label} 切换与复制零重叠`).toBe(0);
+    expect(Math.abs(m.eseg.centerY - m.copy.centerY), `${label} 切换与复制同排垂直居中`).toBeLessThanOrEqual(1);
+    expect(m.copy.left - m.eseg.right, `${label} 切换与复制保留 flex 间距`).toBeGreaterThanOrEqual(7.5);
+    expect(m.copyButton.width, `${label} 复制命中宽`).toBeGreaterThanOrEqual(44);
+    expect(m.copyButton.height, `${label} 复制命中高`).toBeGreaterThanOrEqual(44);
+    expect(m.actions.top, `${label} 操作在内容卡内`).toBeGreaterThanOrEqual(m.card.top - 0.5);
+    expect(m.actions.bottom, `${label} 操作不越出内容卡`).toBeLessThanOrEqual(m.card.bottom + 0.5);
+    if (mobile) {
+      expect(m.eseg.top, `${label} 移动精锐切换在正文之后第二行`).toBeGreaterThan(m.main.bottom - 0.5);
+      expect(m.eseg.bottom, `${label} 移动精锐切换保留卡底内边距`).toBeLessThanOrEqual(m.card.bottom - 15);
+    } else {
+      expect(Math.abs(m.card.right - m.actions.right - 40), `${label} 桌面操作右缘`).toBeLessThanOrEqual(1);
+      expect(Math.abs(m.eseg.centerY - m.card.centerY), `${label} 桌面精锐切换在身份卡内垂直居中`).toBeLessThanOrEqual(1.5);
+      expect(m.eseg.top, `${label} 桌面精锐切换保留卡顶内边距`).toBeGreaterThanOrEqual(m.card.top + 31);
+      expect(m.eseg.bottom, `${label} 桌面精锐切换保留卡底内边距`).toBeLessThanOrEqual(m.card.bottom - 31);
+      expect(m.eseg.top, `${label} 桌面精锐切换不掉出正文行`).toBeLessThan(m.main.bottom);
+      expect(m.eseg.bottom, `${label} 桌面精锐切换与标题纵向交叠同排`).toBeGreaterThan(m.h1.top);
+    }
+    await expectUnobscured44Targets(page.locator('.dh-actions .eseg a, .dh-actions .detail-copy-button'), `${label} 操作区连续命中`);
+  };
+  await expectActionGeometry('1280px 普通档', false);
 
   await page.locator('.dh-actions .eseg').getByRole('radio', { name: '精锐', exact: true }).click();
   await expect(page).toHaveURL(/#\/unit\/531$/);
   await expect(page.locator('#unit h1')).toContainText('精锐掷斧兵');
+  await expectActionGeometry('1280px 精锐档', false);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(80);
-  const mobile = await page.evaluate(() => {
-    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    return { actionsTop: rect('.dh-actions').top, mainBottom: rect('.dh-main').bottom };
-  });
-  expect(mobile.actionsTop).toBeGreaterThan(mobile.mainBottom);
+  await expectActionGeometry('390px 精锐档', true);
 
   await page.locator('.dh-actions .eseg').getByRole('radio', { name: '普通', exact: true }).click();
   await expect(page).toHaveURL(/#\/unit\/281$/);
   await expect(page.locator('#unit h1')).toContainText('掷斧兵');
+  await expectActionGeometry('390px 普通档', true);
+
+  await openHash('/unit/1759', { ready: '.ud-form-bar', viewport: { width: 1280, height: 900 } });
+  const formGeometry = await page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    return { heroBottom: rect('.dh-hero').bottom, formTop: rect('.ud-form-bar').top, formBottom: rect('.ud-form-bar').bottom, navTop: rect('nav.ud-jump').top };
+  });
+  expect(formGeometry.formTop, '1759 形态栏不压身份卡').toBeGreaterThanOrEqual(formGeometry.heroBottom);
+  expect(formGeometry.formBottom, '1759 形态栏不压章节条').toBeLessThanOrEqual(formGeometry.navTop);
 });
 
 test('D2-3 胶囊章节选中与同章重定位间距', async ({ page, openHash }) => {
@@ -110,14 +155,14 @@ test('D2-3 胶囊章节选中与同章重定位间距', async ({ page, openHash 
 
   const expectCardChapterGap = async (expected: number) => {
     const navBox = await page.locator('nav.ud-jump').boundingBox();
-    const heroBgBox = await page.locator('.dh-hero-bg').boundingBox();
+    const heroBgBox = await page.locator('.dh-hero-body').boundingBox();
     if (!navBox || !heroBgBox) throw new Error('missing chapter nav or identity card box');
     expect(Math.abs(navBox.y - heroBgBox.y - heroBgBox.height - expected)).toBeLessThanOrEqual(0.75);
   };
   await expectCardChapterGap(20);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(80);
-  await expectCardChapterGap(16);
+  await expectCardChapterGap(20);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.waitForTimeout(80);
 
@@ -158,16 +203,23 @@ test('D2-4 战车形态条与选择文明白卡对齐', async ({ page, openHash 
   }
 });
 
-test.describe('D2-5 长剑士氛围图缺失', () => {
+test.describe('D2-5 主头像失败', () => {
   test.use({ allowConsoleErrors: true });
 
-  test('纹理兜底且卡高不变', async ({ page, openHash }) => {
-    await page.route('**/img/atmosphere/unit-77.webp', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' }));
+  test('回收头像列且保留名称操作，切换实体后重新加载真实图标', async ({ page, openHash }) => {
     await openHash('/unit/77', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('img.dh-hero-art')).toHaveCount(0);
-    await expect(page.locator('.dh-hero-pattern')).toBeVisible();
-    const heroHeight = await page.locator('.dh-hero').evaluate((el) => el.getBoundingClientRect().height);
-    expect(heroHeight).toBeGreaterThanOrEqual(320);
+    const srcPath = await page.locator('#unit .dh-media img').first().evaluate((img: HTMLImageElement) => new URL(img.currentSrc || img.src).pathname);
+    await page.route(`**${srcPath}`, (route) => route.abort());
+    await page.reload();
+    await expect(page.locator('#unit h1')).toContainText('长剑士');
+    await expect(page.locator('#unit .dh-media')).toHaveCount(0);
+    await expect(page.locator('#unit .dh-hero')).toHaveClass(/\bno-media\b/);
+    await expect(page.locator('.dh-actions .detail-copy-button')).toBeVisible();
+    await expect(page.locator('#unit .dh-hero-bg')).toHaveCount(0);
+
+    await page.unroute(`**${srcPath}`);
+    await openHash('/unit/359', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('#unit .dh-media img')).toBeVisible();
   });
 });
 

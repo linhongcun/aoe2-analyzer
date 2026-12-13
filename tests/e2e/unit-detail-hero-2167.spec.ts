@@ -6,21 +6,15 @@ type Viewport = { width: number; height: number };
 type Rect = { top: number; right: number; bottom: number; left: number; width: number; height: number };
 type HeroMeasure = {
   card: Rect;
-  image: Rect;
   main: Rect;
   actions: Rect;
   copy: Rect;
-  currentSrc: string;
-  naturalWidth: number;
-  naturalHeight: number;
-  maskImage: string;
-  objectFit: string;
-  objectPosition: string;
+  decorativeLayers: number;
 };
 
 const samples = [
-  { id: 77, zh: '长剑士', route: '/unit/77', art: 'unit-77.webp' },
-  { id: 359, zh: '长戟兵', route: '/unit/359', art: 'unit-infantry.webp' },
+  { id: 77, zh: '长剑士', route: '/unit/77' },
+  { id: 359, zh: '长戟兵', route: '/unit/359' },
 ] as const;
 const matrix: readonly Viewport[] = [
   { width: 390, height: 844 },
@@ -36,35 +30,26 @@ const stateWidths = [390, 721, 900, 901, 1280] as const;
 
 async function measureHero(page: Page): Promise<HeroMeasure> {
   return page.evaluate(async () => {
-    const img = document.querySelector<HTMLImageElement>('#unit .dh-hero-bg img.dh-hero-art');
-    const cardEl = document.querySelector<HTMLElement>('#unit .dh-hero-bg');
-    if (!img || !cardEl) throw new Error('缺少单位身份卡或氛围图');
+    const cardEl = document.querySelector<HTMLElement>('#unit .dh-hero-body');
+    if (!cardEl) throw new Error('缺少单位身份内容卡');
     await document.fonts.ready;
-    await img.decode();
     const read = (): HeroMeasure => {
       const rect = (el: Element) => {
         const r = el.getBoundingClientRect();
         return { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
       };
-      const style = getComputedStyle(img);
       return {
         card: rect(cardEl),
-        image: rect(img),
         main: rect(document.querySelector('#unit .dh-main')!),
         actions: rect(document.querySelector('#unit .dh-actions')!),
         copy: rect(document.querySelector('#unit .detail-copy-button')!),
-        currentSrc: img.currentSrc,
-        naturalWidth: img.naturalWidth,
-        naturalHeight: img.naturalHeight,
-        maskImage: style.maskImage || style.webkitMaskImage,
-        objectFit: style.objectFit,
-        objectPosition: style.objectPosition,
+        decorativeLayers: document.querySelectorAll('#unit .dh-hero-bg, #unit .dh-hero-art, #unit .dh-hero-pattern, #unit .dh-hero-scrim').length,
       };
     };
     const same = (a: HeroMeasure, b: HeroMeasure) =>
-      (['card', 'image', 'main', 'actions', 'copy'] as const).every((key) =>
+      (['card', 'main', 'actions', 'copy'] as const).every((key) =>
         (['top', 'right', 'bottom', 'left', 'width', 'height'] as const).every((field) => a[key][field] === b[key][field]),
-      );
+      ) && a.decorativeLayers === b.decorativeLayers;
     let previous = read();
     for (let attempt = 0; attempt < 12; attempt += 1) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -76,30 +61,14 @@ async function measureHero(page: Page): Promise<HeroMeasure> {
   });
 }
 
-async function expectMeasuredArt(page: Page, sample: (typeof samples)[number], viewport: Viewport): Promise<HeroMeasure> {
+async function expectMeasuredContentCard(page: Page, sample: (typeof samples)[number], viewport: Viewport): Promise<HeroMeasure> {
   const measure = await measureHero(page);
   const label = `${sample.zh} ${viewport.width}px`;
-  expect(measure.currentSrc, `${label} currentSrc`).toContain(`/img/atmosphere/${sample.art}`);
-  expect(measure.naturalWidth, `${label} 原图宽`).toBe(1280);
-  expect(measure.naturalHeight, `${label} 原图高`).toBe(720);
-  expect(measure.objectFit, `${label} 裁切`).toBe('cover');
-  expect(measure.card.right - measure.image.right, `${label} 卡右缘减图右缘`).toBe(0);
-  if (viewport.width <= 720) {
-    expect(measure.image.left, `${label} 手机画窗左缘`).toBe(measure.card.left);
-    expect(measure.image.width, `${label} 手机画窗宽`).toBe(measure.card.width);
-    const expectedHeight = Math.min(Math.max(150, viewport.width * 0.44), 240);
-    expect(Math.abs(measure.image.height - expectedHeight), `${label} 手机画窗高`).toBeLessThanOrEqual(0.02);
-    expect(measure.maskImage, `${label} 手机向下渐隐`).not.toContain('90deg');
-    expect(measure.maskImage, `${label} 手机向下渐隐终点`).toContain('rgba(0, 0, 0, 0) 100%');
-  } else {
-    const ratio = viewport.width <= 900 ? 0.66 : viewport.width <= 1100 ? 0.64 : 0.6;
-    const cap = viewport.width <= 900 ? 600 : viewport.width <= 1100 ? 640 : 720;
-    expect(Math.abs(measure.image.width - Math.min(measure.card.width * ratio, cap)), `${label} 横向图宽`).toBeLessThanOrEqual(0.02);
-    expect(measure.image.height, `${label} 横向图高`).toBe(measure.card.height);
-    expect(measure.maskImage, `${label} 横向向左渐隐`).toContain('90deg');
-  }
+  expect(measure.decorativeLayers, `${label} 零装饰图层`).toBe(0);
+  expect(measure.card.width, `${label} 内容卡可见`).toBeGreaterThan(0);
+  expect(measure.card.height, `${label} 内容由卡片承载`).toBeGreaterThan(44);
   if (viewport.width <= 900) expect(measure.actions.top, `${label} 操作第二行`).toBeGreaterThanOrEqual(measure.main.bottom - 0.5);
-  else expect(measure.copy.top, `${label} 桌面操作右上`).toBeLessThan(measure.main.bottom);
+  else expect(measure.copy.top, `${label} 桌面操作在卡内`).toBeGreaterThanOrEqual(measure.card.top - 0.5);
   await expectNoHorizontalOverflow(page, `${label} 页面零横溢`);
   return measure;
 }
@@ -152,7 +121,7 @@ async function expectHeroAxe(page: Page, label: string): Promise<void> {
   ).toEqual([]);
 }
 
-test.describe('2167 两图七宽双主题贴右与复制', () => {
+test.describe('2174 两单位七宽双主题纯内容卡与复制', () => {
   for (const sample of samples) {
     for (const theme of themes) {
       test(`${sample.zh} ${theme} 28 组中的 7 宽`, async ({ page, context, openHash }) => {
@@ -161,7 +130,7 @@ test.describe('2167 两图七宽双主题贴右与复制', () => {
         await openHash(sample.route, { ready: '#unit h1', viewport: matrix[0], theme, waitFonts: true });
         for (const viewport of matrix) {
           await page.setViewportSize(viewport);
-          const measure = await expectMeasuredArt(page, sample, viewport);
+          const measure = await expectMeasuredContentCard(page, sample, viewport);
           expect(measure.card.width).toBeGreaterThan(0);
           await expectHeroAxe(page, `${sample.zh} ${viewport.width}px ${theme}`);
           await expectCopyJourney(page, sample, theme);
@@ -172,7 +141,7 @@ test.describe('2167 两图七宽双主题贴右与复制', () => {
         const sign = async (viewport: Viewport) => {
           await page.setViewportSize(viewport);
           const m = await measureHero(page);
-          return { card: m.card, image: m.image, actions: m.actions, maskImage: m.maskImage, objectPosition: m.objectPosition };
+          return { card: m.card, main: m.main, actions: m.actions };
         };
         signatures.set('720-a', await sign({ width: 720, height: 900 }));
         await sign({ width: 721, height: 900 });
@@ -188,36 +157,26 @@ test.describe('2167 两图七宽双主题贴右与复制', () => {
   }
 });
 
-test.describe('2167 缺图卸载与同态卡高', () => {
+test.describe('2174 撤图后卡高与请求', () => {
   test.use({ allowConsoleErrors: true });
 
   for (const sample of samples) {
     for (const theme of themes) {
-      test(`${sample.zh} ${theme} 缺图 390/721/900`, async ({ page, context, openHash }) => {
+      test(`${sample.zh} ${theme} 无旧图请求 390/721/900`, async ({ page, context, openHash }) => {
         test.setTimeout(180_000);
         await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-        let block = false;
-        await page.route(`**/img/atmosphere/${sample.art}`, (route) => {
-          if (block) return route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' });
-          return route.continue();
+        const retiredRequests: string[] = [];
+        page.on('request', (request) => {
+          if (request.url().includes('/img/atmosphere/')) retiredRequests.push(request.url());
         });
         const cdp = await context.newCDPSession(page);
         await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-        const normalHeights = new Map<number, number>();
         await openHash(sample.route, { ready: '#unit h1', viewport: { width: 390, height: 844 }, theme, waitFonts: true });
         for (const width of [390, 721, 900] as const) {
           await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-          normalHeights.set(width, (await measureHero(page)).card.height);
-        }
-        block = true;
-        await page.reload();
-        await expect(page.locator('#unit h1')).toBeVisible();
-        for (const width of [390, 721, 900] as const) {
-          await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-          await expect(page.locator('img.dh-hero-art')).toHaveCount(0);
-          await expect(page.locator('.dh-hero-pattern')).toBeVisible();
-          const cardHeight = await page.locator('#unit .dh-hero-bg').evaluate((el) => el.getBoundingClientRect().height);
-          expect(cardHeight, `${sample.zh} ${width}px 缺图同态卡高差`).toBe(normalHeights.get(width));
+          const measured = await measureHero(page);
+          expect(measured.decorativeLayers).toBe(0);
+          expect(measured.card.height).toBeGreaterThan(44);
           await expect(page.locator('#unit h1')).toContainText(sample.zh);
           const copy = page.locator('.dh-actions .detail-copy-button');
           await copy.click();
@@ -225,12 +184,13 @@ test.describe('2167 缺图卸载与同态卡高', () => {
           const clip = await page.evaluate(() => navigator.clipboard.readText());
           expect(new URL(clip).pathname.endsWith(`/unit/${sample.id}/`)).toBe(true);
         }
+        expect(retiredRequests).toEqual([]);
       });
     }
   }
 });
 
-test.describe('2167 剪贴板拒绝回退', () => {
+test.describe('2174 剪贴板拒绝回退', () => {
   for (const sample of samples) {
     for (const theme of themes) {
       test(`${sample.zh} ${theme} 拒绝写入与恢复`, async ({ page, context, openHash }) => {
@@ -256,10 +216,25 @@ test.describe('2167 剪贴板拒绝回退', () => {
           });
           const copy = page.locator('.dh-actions .detail-copy-button');
           const fallback = page.locator('.dh-hero .detail-copy-fallback');
+          const beforeCardH = await page.locator('#unit .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
           await copy.click();
           await expect(fallback).toBeVisible();
           await expect(copy.locator('[role="status"]')).toHaveText('复制链接');
           await expect(fallback).toContainText('请复制页面链接');
+          const layout = await page.evaluate(() => {
+            const card = document.querySelector('#unit .dh-hero-body')!.getBoundingClientRect();
+            const nav = document.querySelector('#unit nav.ud-jump')!.getBoundingClientRect();
+            const fb = document.querySelector('#unit .detail-copy-fallback')!;
+            const fbRect = fb.getBoundingClientRect();
+            const overlap =
+              Math.max(0, Math.min(fbRect.right, nav.right) - Math.max(fbRect.left, nav.left)) *
+              Math.max(0, Math.min(fbRect.bottom, nav.bottom) - Math.max(fbRect.top, nav.top));
+            return { position: getComputedStyle(fb).position, cardH: card.height, overlap, outsideBottom: fbRect.bottom - card.bottom };
+          });
+          expect(layout.position, `${sample.zh} ${width}px 回退参与自然排版`).toBe('static');
+          expect(layout.cardH, `${sample.zh} ${width}px 身份卡自然增高`).toBeGreaterThan(beforeCardH + 5);
+          expect(layout.overlap, `${sample.zh} ${width}px 不遮挡章节条`).toBe(0);
+          expect(layout.outsideBottom, `${sample.zh} ${width}px 保持在内容卡内`).toBeLessThanOrEqual(1);
           const input = fallback.locator('input');
           await expect(input).toHaveAttribute('readonly', '');
           await page.keyboard.press('Tab');
@@ -293,6 +268,8 @@ test.describe('2167 剪贴板拒绝回退', () => {
           await copy.click();
           await expect(fallback).toHaveCount(0);
           await expect(copy.locator('[role="status"]')).toHaveText('链接已复制');
+          const afterCardH = await page.locator('#unit .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
+          expect(Math.abs(afterCardH - beforeCardH), `${sample.zh} ${width}px 恢复后回到初始高度`).toBeLessThanOrEqual(1.5);
           const clip = await page.evaluate(() => navigator.clipboard.readText());
           expect(new URL(clip).pathname.endsWith(`/unit/${sample.id}/`)).toBe(true);
         }
@@ -301,7 +278,7 @@ test.describe('2167 剪贴板拒绝回退', () => {
   }
 });
 
-test('2167 长矛兵说明与长标题实际边界抽查', async ({ page, openHash }) => {
+test('2174 长矛兵说明与长标题实际边界抽查', async ({ page, openHash }) => {
   await openHash('/unit/93', { ready: '#unit h1', viewport: { width: 721, height: 900 }, theme: 'dark', waitFonts: true });
   const kicker = page.locator('#unit .dh-hero .dh-main > .ud-kicker');
   await expect(kicker).toContainText('通常在封建时代可用；亚美尼亚可在黑暗时代训练长矛兵。');
@@ -333,7 +310,7 @@ test('2167 长矛兵说明与长标题实际边界抽查', async ({ page, openHa
       scrollWidth: el.scrollWidth,
       clientWidth: el.clientWidth,
       bottom: r.bottom,
-      cardBottom: document.querySelector('.dh-hero-bg')!.getBoundingClientRect().bottom,
+      cardBottom: document.querySelector('.dh-hero-body')!.getBoundingClientRect().bottom,
     };
   });
   expect(title.fontSize).toBe(36);

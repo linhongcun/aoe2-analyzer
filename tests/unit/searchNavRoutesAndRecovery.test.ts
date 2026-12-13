@@ -1,9 +1,9 @@
 /**
  * Consolidated search, pinyin & build-order aliases, pageRegistry/route retirement & suggestions,
- * simRoute/sharePage URLs, cross-deploy chunk recovery, platform, qtyStepper, AgePicker & atmosphere art tests
- * (#36 / #162 / #286 / #287 / #290 / #291 / #549 / #601 / #891 / #1281 / #1753 / #1771 / #1772 / #1790 / #1942).
+ * simRoute/sharePage URLs, cross-deploy chunk recovery, platform, qtyStepper & AgePicker tests
+ * (#36 / #162 / #286 / #287 / #290 / #291 / #549 / #601 / #891 / #1281 / #1753 / #1771 / #1772 / #1942).
  */
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { civByEn, civs } from '../../src/data';
 import { TECH_AKA, UNIT_ALIASES } from '../../src/data/aliases';
@@ -45,7 +45,6 @@ import { decideSimCanonical, parseUnitPath, routeWithQueryCiv, unitHashLocation,
 import { hasEntryPlacement, LAZY_COMPONENTS, PAGES, SECTION_GROUPS } from '../../src/shared/nav/pageRegistry';
 import { ALL, HOME_GROUPS, navPlacement } from '../../src/shared/nav/sections';
 import { buildAgeOptions } from '../../src/shared/ui/AgePicker';
-import { buildingAtmosphereArt, techAtmosphereArt, unitAtmosphereArt } from '../../src/shared/utils/atmosphereArt';
 import {
   installPreloadErrorRecovery,
   isMarkedPreloadError,
@@ -395,12 +394,8 @@ describe('Cross-deploy chunk recovery & browser preload recovery', () => {
   });
 });
 
-describe('Platform, qtyStepper, AgePicker options & atmosphere art (#1281 / #1790 / #1942)', () => {
-  const expectArt = (actual: ReturnType<typeof unitAtmosphereArt>, file: string, objectPosition: string, mobileObjectPosition: string) => {
-    expect(actual).toEqual({ file, width: 1280, height: 720, objectPosition, mobileObjectPosition });
-  };
-
-  it('validates platform shortcut labels, strict decimal stepper, age options & atmosphere art priority', () => {
+describe('Platform, qtyStepper & AgePicker options (#1281 / #1942)', () => {
+  it('validates platform shortcut labels, strict decimal stepper, age options', () => {
     expect([
       isApplePlatform({ platform: 'MacIntel' }),
       isApplePlatform({ platform: 'Win32' }),
@@ -420,42 +415,10 @@ describe('Platform, qtyStepper, AgePicker options & atmosphere art (#1281 / #179
 
     const opts = buildAgeOptions([2, 3, 4]);
     expect(opts.map((o) => o.age)).toEqual([2, 3, 4]);
-    expect([
-      unitAtmosphereArt(CORE.unitById[569]!).file.length > 0,
-      buildingAtmosphereArt(CORE.buildingById[82]!).file.length > 0,
-      techAtmosphereArt().file.length > 0,
-    ]).toEqual([true, true, true]);
   });
 
-  it('uses the long swordsman exclusive atmosphere only for unit 77 and keeps the infantry line fallback', () => {
-    expectArt(unitAtmosphereArt(CORE.unitById[77]!), 'unit-77.webp', '56% 10%', '56% 12%');
-    for (const id of [74, 75, 473, 567, 359]) {
-      expectArt(unitAtmosphereArt(CORE.unitById[id]!), 'unit-infantry.webp', '66% 72%', '66% 78%');
-    }
-  });
-
-  it('keeps exact generic unit, building and technology atmosphere files with desktop and mobile focal points', () => {
-    for (const [id, file, objectPosition, mobileObjectPosition] of [
-      [38, 'unit-cavalry.webp', '74% 28%', '76% 24%'],
-      [8, 'unit-archer.webp', '68% 16%', '68% 18%'],
-      [280, 'unit-siege.webp', '70% 56%', '70% 52%'],
-      [442, 'unit-naval.webp', '74% 38%', '74% 36%'],
-      [125, 'tech-research.webp', '68% 72%', '68% 70%'],
-      [83, 'building-economy.webp', '66% 78%', '66% 80%'],
-    ] as const) {
-      expectArt(unitAtmosphereArt(CORE.unitById[id]!), file, objectPosition, mobileObjectPosition);
-    }
-    expectArt(buildingAtmosphereArt(CORE.buildingById[82]!), 'building-fortress.webp', '70% 10%', '68% 12%');
-    expectArt(buildingAtmosphereArt(CORE.buildingById[109]!), 'building-economy.webp', '66% 78%', '66% 80%');
-    expectArt(techAtmosphereArt(), 'tech-research.webp', '68% 72%', '68% 70%');
-  });
-
-  it('enforces local atmosphere image size budgets', () => {
-    expect(statSync('public/img/atmosphere/unit-77.webp').size).toBeLessThanOrEqual(100 * 1024);
-    const files = readdirSync('public/img/atmosphere').filter((file) => file.endsWith('.webp'));
-    expect(files.length).toBeGreaterThanOrEqual(10);
-    for (const file of files) {
-      expect(statSync(`public/img/atmosphere/${file}`).size, file).toBeLessThanOrEqual(150 * 1024);
-    }
+  it('keeps retired atmosphere art files and mapping module out of the source tree', () => {
+    expect(existsSync('public/img/atmosphere')).toBe(false);
+    expect(existsSync('src/shared/utils/atmosphereArt.ts')).toBe(false);
   });
 });

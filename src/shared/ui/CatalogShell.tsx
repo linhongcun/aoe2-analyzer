@@ -20,8 +20,6 @@ interface CatalogShellProps {
   current: CatalogKey;
   title: string;
   en: string;
-  /** 缺省为 en.toUpperCase()；只在特殊文案时才覆盖。 */
-  kicker?: string;
   description: ReactNode;
   descriptionClassName?: string;
   metricUnit: string;
@@ -34,7 +32,7 @@ interface CatalogShellProps {
   mobileDetailCrumbs?: boolean;
   /** 窄屏（<=720px）目录工具栏离屏后的固定轻条配置（issue 2055）；未传则不启用。 */
   mobileQuickBar?: CatalogMobileBarConfig;
-  /** 页头形态：banner 为旧氛围图横幅；clean 为 Direction 2 通透页头（issue 2086，先由文明目录启用）。 */
+  /** 页头形态：默认与文明目录 clean 均为无氛围图页头；clean 保留文明目录现有紧凑排版。 */
   heroVariant?: 'banner' | 'clean';
 }
 
@@ -42,7 +40,6 @@ export function CatalogShell({
   current,
   title,
   en,
-  kicker,
   description,
   descriptionClassName,
   metricUnit,
@@ -64,11 +61,6 @@ export function CatalogShell({
   return (
     <div ref={shellRef} className={shellClass}>
       <section className={clean ? 'cat-banner cat-banner--clean' : 'cat-banner'}>
-        {!clean && (
-          <div className="cat-banner-art" aria-hidden="true">
-            <img src={`${import.meta.env.BASE_URL}img/atmosphere/home-hero.webp`} alt="" />
-          </div>
-        )}
         <div className="cat-banner-content">
           <div className="cat-banner-top">
             <Breadcrumbs />
@@ -80,12 +72,6 @@ export function CatalogShell({
               </span>
             )}
             <div className="lhead cat-title-copy">
-              {!clean && (
-                <p className="ds-section-head cat-kicker">
-                  <span className="ds-diamond" aria-hidden="true" />
-                  <span className="ds-kicker">{kicker ?? en.toUpperCase()}</span>
-                </p>
-              )}
               <div className="cat-title-line ds-wrap">
                 <h1>{title}</h1>
                 <span className="cat-en" lang="en">
