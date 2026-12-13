@@ -48,4 +48,11 @@ export const formationWeaknessLock = {
   'vietnamese-halberdier-rattan': '骑兵封路时换长戟守线。藤弓等量时训练用金相同，仍需城堡和木金。长戟另需食木、兵营升级和人口。',
   'malay-elite-elephant-arbalester': '有弓群且金足再升精锐象兵和劲弩手。用劲弩清长戟，仍要防僧侣招降',
   'malay-two-handed-swordsman-sustain': '强征兵役要先花食金研究，之后双手剑士补兵免金，仍怕强弓和重骑。断金只能护住已有劲弩，新训仍耗金',
+  'persians-halberdier-crossbow-savar-hand-cannon': '长戟护弩费食木、占人口。研究波斯步弓手后弩手才免训练金，生产页须手动勾选。火枪需化学，替换弩手，不加炮',
+  'muisca-arbalester-temple-champi': '重骑压线优先用神庙护卫挡在劲弩前。蔷琵近远双高甲且省木低操作，遇弓炮轻骑混编可直接顶线，忌正撞重骑。劲弩缺锁甲',
+  'japanese-champion-arbalester': '城堡忙且剑士、步弓已有升级时再用。两线都耗金，从零转型代价高。已有武士继续用，重骑压线选长戟。',
+  'khmer-elephant-skirmisher': '精锐象兵怕成群长戟，需掷矛手支援。小股作战要防僧侣招降，狭窄地形难展开，别孤军深入',
+  'khmer-halberdier-heavy-scorpion': '有侧路用翼骑绕切，重骑能直冲弩炮时用长戟守线。长戟难挡远程攻城器',
+  'incas-halberdier-slinger-zero-gold': '投石手本就免金，安第斯弹弓加攻击、消除最小射程。长戟拦重骑，遇重投分散换位，有金且侧路通才考虑蔷琵。',
+  'gurjaras-camel-elephant-archer': '重骑反复穿线且黄金充足才换双金。刹帝利和边防部队须在城堡分别研究。续产另勾刹帝利，只减食不减金。',
 } as const;
