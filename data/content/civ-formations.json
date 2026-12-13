@@ -656,7 +656,7 @@
     "routes": [
       {
         "id": "vietnamese-light-cav-rattan",
-        "title": "机动主路 · 轻骑＋藤弓",
+        "title": "转场 · 轻骑＋精锐藤弓兵",
         "age": 4,
         "units": {
           "core": [
@@ -665,6 +665,19 @@
           ]
         },
         "weakness": "侧翼封死、退路可能被骑兵截断时，机动优势难发挥"
+      },
+      {
+        "id": "vietnamese-halberdier-rattan",
+        "title": "守线 · 长戟兵＋精锐藤弓兵",
+        "age": 4,
+        "candidate": true,
+        "units": {
+          "core": [
+            359,
+            1131
+          ]
+        },
+        "weakness": "骑兵封路时换长戟守线。藤弓等量时训练用金相同，仍需城堡和木金。长戟另需食木、兵营升级和人口。"
       },
       {
         "id": "vietnamese-elephant-skirmisher",
