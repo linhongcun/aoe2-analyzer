@@ -1,17 +1,20 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { expect, test, type Page } from '@playwright/test';
 import { guardPage, WIDTHS, wrappedNums } from './fixtures';
+import { prepareMapsStaticPage } from './mapsStaticSweep';
 import { openAllDetails } from './relicDetails412';
 import {
   assertCompleteRecord,
   coldStaticPage,
   createTableFixtureWriter,
   explicitTableKeyOwners,
+  hashesInText,
+  loadKnownSha256Set,
+  sampleStaticPage,
   staticPageFailures,
   staticSweepMode,
   staticSweepPlan,
-  tableStyles,
   type TableStyle,
 } from './staticSweep338';
 
@@ -29,18 +32,13 @@ type Pins = { sources: Record<string, { sha256?: string }> };
 const PINS = JSON.parse(readFileSync('data/sources/data_sources.json', 'utf8')) as Pins;
 const DAT_SOURCES = Object.entries(PINS.sources).filter(([, s]) => s.sha256) as [string, { sha256: string }][];
 /** 全部已知 sha256：固定版本文件 + 各数据文件里出现的任何 64 位十六进制值 */
-const KNOWN = new Set<string>(DAT_SOURCES.map(([, s]) => s.sha256.toLowerCase()));
-for (const dir of ['data/game', 'data/content'])
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')))
-    for (const m of readFileSync(`${dir}/${f}`, 'utf8').matchAll(/"\w*sha256\w*"\s*:\s*"([0-9a-fA-F]{64})"/gi)) KNOWN.add(m[1]!.toLowerCase());
+const KNOWN = loadKnownSha256Set();
 const MARKET = (JSON.parse(readFileSync('data/game/market.json', 'utf8')) as { meta: { datSha256: string } }).meta.datSha256;
 const RELIC = (JSON.parse(readFileSync('data/game/relic_income.json', 'utf8')) as { meta: { datSha256: string } }).meta.datSha256;
 
 /** 文字里的哈希：64 位十六进制，或与任一已知 sha256 开头 16 位相同的 16 位以上十六进制片段 */
 function hashesIn(text: string): string[] {
-  return [...text.matchAll(/[0-9a-f]{16,}/gi)]
-    .map((m) => m[0])
-    .filter((run) => run.length >= 64 || [...KNOWN].some((h) => h.startsWith(run.toLowerCase().slice(0, 16))));
+  return hashesInText(text, KNOWN);
 }
 test.describe('#338 「关于数据」页显示完整 sha256', () => {
   test('守卫：各数据文件记录的 sha256 都是固定版本文件里的 .dat 来源（市场、文物收入同一份）', () => {
@@ -290,7 +288,10 @@ if (RECORD_TABLES) assert.ok(!process.env.CI && !process.env.CI_BROWSER_MODE, 'G
 
 /** A heading shell is insufficient: capture real expanded citations on pages that still publish them. */
 async function openDetailsWithPlayerReadiness(page: Page, route: string) {
-  void route;
+  if (route === '/maps') {
+    await prepareMapsStaticPage(page);
+    return;
+  }
   await openAllDetails(page);
 }
 const SHARDS = 8;
@@ -383,7 +384,8 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
         seen: string[] = [];
       for (const route of mine) {
         await coldStaticPage(page, route, openDetailsWithPlayerReadiness);
-        const got = await tableStyles(page),
+        const sampled = await sampleStaticPage(page, { includeText: !RECORD_TABLES && families.includes('hash') }),
+          got = sampled.tables,
           key = `${width} ${route}`;
         visited.push(route);
         if (RECORD_TABLES) {
@@ -396,8 +398,11 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
               route,
               width,
               tables: got,
+              tableDetails: sampled.tableDetails,
+              mapId: sampled.mapId,
+              matchSize: sampled.matchSize,
               expected: tableGolden[key]!,
-              text: families.includes('hash') ? ((await page.locator('main').textContent()) ?? '') : '',
+              text: sampled.text,
             },
             hashesIn,
           );

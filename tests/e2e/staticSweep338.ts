@@ -1,9 +1,43 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import { validateMapsTables, type MapsTableDetail } from './mapsTableValidation';
 
 export type TableStyle = { cls: string; display: string; overflowX: string; tr: string | null; td: string | null };
+export interface StaticPageSample {
+  readonly tables: TableStyle[];
+  readonly tableDetails: MapsTableDetail[];
+  readonly text: string;
+  readonly mapId: string | null;
+  readonly matchSize: string | null;
+}
 type FixtureGroup = { file: string; keys: string[]; golden: Record<string, TableStyle[]> };
+
+export function loadKnownSha256Set(): Set<string> {
+  const pins = JSON.parse(readFileSync('data/sources/data_sources.json', 'utf8')) as {
+    sources: Record<string, { sha256?: string }>;
+  };
+  const known = new Set<string>(
+    Object.values(pins.sources)
+      .map((s) => s.sha256)
+      .filter((sha): sha is string => Boolean(sha))
+      .map((sha) => sha.toLowerCase()),
+  );
+  for (const dir of ['data/game', 'data/content']) {
+    for (const file of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+      for (const m of readFileSync(`${dir}/${file}`, 'utf8').matchAll(/"\w*sha256\w*"\s*:\s*"([0-9a-fA-F]{64})"/gi)) {
+        known.add(m[1]!.toLowerCase());
+      }
+    }
+  }
+  return known;
+}
+
+export function hashesInText(text: string, known: ReadonlySet<string>): string[] {
+  return [...text.matchAll(/[0-9a-f]{16,}/gi)]
+    .map((m) => m[0])
+    .filter((run) => run.length >= 64 || [...known].some((h) => h.startsWith(run.toLowerCase().slice(0, 16))));
+}
 
 export function explicitTableKeyOwners(groups: FixtureGroup[]) {
   const owners = new Map<string, string>();
@@ -59,32 +93,87 @@ export async function coldStaticPage(page: Page, route: string, ready: (page: Pa
   await ready(page, route);
 }
 
-export async function tableStyles(page: Page): Promise<TableStyle[]> {
-  return page.locator('main table').evaluateAll((tables) =>
-    tables.map((t) => {
-      const tr = t.querySelector('tbody tr') ?? t.querySelector('tr');
+export async function sampleStaticPage(page: Page, opts: { readonly includeText?: boolean } = {}): Promise<StaticPageSample> {
+  const includeText = Boolean(opts.includeText);
+  return page.locator('main').evaluate((main, wantText) => {
+    const isVis = (el: Element | null): boolean => {
+      if (!el) return false;
+      for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+        if (cur.hasAttribute('hidden')) return false;
+        const cs = getComputedStyle(cur);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.opacity === '0') return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && el.getClientRects().length > 0;
+    };
+    const details = [...main.querySelectorAll('table')].map((t) => {
+      const bodyRows = [...t.querySelectorAll('tbody tr')];
+      const bodyTr = bodyRows[0] ?? null;
+      const bodyTd = bodyTr?.querySelector('td, th') ?? null;
+      const tr = bodyTr ?? t.querySelector('tr');
       const td = tr?.querySelector('td, th') ?? null;
       const cs = getComputedStyle(t);
-      return {
+      const style = {
         cls: t.className,
         display: cs.display,
         overflowX: cs.overflowX,
         tr: tr ? getComputedStyle(tr).display : null,
         td: td ? getComputedStyle(td).display : null,
       };
-    }),
-  );
+      const visibleTbodyRowCount = bodyRows.filter((row) => isVis(row) && (row.textContent ?? '').trim().length > 0).length;
+      const firstHeader = (t.querySelector('thead th, tr th')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      return {
+        style,
+        testId: t.getAttribute('data-testid'),
+        firstHeader,
+        tbodyRowCount: bodyRows.length,
+        visibleTbodyRowCount,
+        bodyTrDisplay: bodyTr ? getComputedStyle(bodyTr).display : null,
+        bodyTdDisplay: bodyTd ? getComputedStyle(bodyTd).display : null,
+      };
+    });
+    const mapId = main.querySelector('#map-details')?.getAttribute('data-map-id') ?? null;
+    const sizeEl = main.querySelector('[data-testid="map-wb-controls"] [role="group"][aria-label="对局规模"] button[aria-pressed="true"] .map-wb-size-main');
+    const matchSize = sizeEl ? (sizeEl.textContent ?? '').trim() : null;
+    return {
+      tables: details.map((d) => d.style),
+      tableDetails: details,
+      text: wantText ? (main.textContent ?? '') : '',
+      mapId,
+      matchSize,
+    };
+  }, includeText);
+}
+
+export async function tableStyles(page: Page): Promise<TableStyle[]> {
+  return (await sampleStaticPage(page)).tables;
 }
 
 /** Collect both independent assertion families before either is reported. */
 export function staticPageFailures(
-  observation: { route: string; width: number; text: string; tables: TableStyle[]; expected: TableStyle[] },
+  observation: {
+    route: string;
+    width: number;
+    text: string;
+    tables: TableStyle[];
+    expected: TableStyle[];
+    tableDetails?: readonly MapsTableDetail[];
+    mapId?: string | null;
+    matchSize?: string | null;
+  },
   findHashes: (text: string) => string[],
 ) {
-  const { route, width, text, tables, expected } = observation;
+  const { route, width, text, tables, expected, tableDetails, mapId = null, matchSize = null } = observation;
   const hashes = width === 1280 ? findHashes(text) : [];
+  const badHashes = hashes.length ? [`#${route}：${hashes.map((h) => h.slice(0, 16) + '…').join('、')}`] : [];
+  if (route === '/maps' && tableDetails) {
+    return {
+      badHashes,
+      tableDiffs: validateMapsTables({ width, route, mapId, matchSize, expected, details: tableDetails }),
+    };
+  }
   return {
-    badHashes: hashes.length ? [`#${route}：${hashes.map((h) => h.slice(0, 16) + '…').join('、')}`] : [],
+    badHashes,
     tableDiffs: JSON.stringify(tables) === JSON.stringify(expected) ? [] : [`#${route}：main ${JSON.stringify(expected)} → 现在 ${JSON.stringify(tables)}`],
   };
 }
