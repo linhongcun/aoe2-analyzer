@@ -63,6 +63,15 @@ function canonical(v: unknown): unknown {
   }
   return v;
 }
+
+function expectNonWeaknessRoute(civ: string, index: number, order: string[], expected: Omit<CivFormationRoute, 'weakness'>) {
+  expect(byCiv.get(civ)?.routes.map((route) => route.id)).toEqual(order);
+  const route = byCiv.get(civ)?.routes[index];
+  expect(Object.keys(route ?? {}).sort()).toEqual([...Object.keys(expected), 'weakness'].sort());
+  expect(Object.keys(route?.units ?? {}).sort()).toEqual(Object.keys(expected.units).sort());
+  expect(route).toEqual({ ...expected, weakness: route?.weakness });
+}
+
 function trainingFixture(u: Unit, civ: string, age: number, ids: number[]) {
   const costs = applicableTrainingTechs(simCtx, u, civ, age);
   const avail = simTechs(simCtx, u, civ);
@@ -118,7 +127,31 @@ describe('Civ formations skeleton, schema, strategy sync & 136 runtime projectio
 
     // Untouched 129 routes canonical hash (Issue 2070)
     const touchedIds = new Set(['georgians-monaspa-field', 'wei-heavy-cavalry-heavy-scorpion', 'wei-hussar-xianbei', 'wu-jian-heiguang-frontline', 'jurchens-steppe-siege-field', 'mapuche-kona-bolas', 'mapuche-kona-slinger']);
-    expect(touchedIds.size).toBe(7);
+    expect([...touchedIds]).toEqual(['georgians-monaspa-field', 'wei-heavy-cavalry-heavy-scorpion', 'wei-hussar-xianbei', 'wu-jian-heiguang-frontline', 'jurchens-steppe-siege-field', 'mapuche-kona-bolas', 'mapuche-kona-slinger']);
+    const routeCivs = new Map(allRoutes.map(([civ, route]) => [route.id, civ] as const));
+    for (const [id, civ] of [['georgians-monaspa-field', 'Georgians'], ['wei-heavy-cavalry-heavy-scorpion', 'Wei'], ['wei-hussar-xianbei', 'Wei'], ['wu-jian-heiguang-frontline', 'Wu'], ['jurchens-steppe-siege-field', 'Jurchens'], ['mapuche-kona-bolas', 'Mapuche'], ['mapuche-kona-slinger', 'Mapuche']] as const) {
+      expect([routeCivs.get(id), allRoutes.filter(([, route]) => route.id === id).length], id).toEqual([civ, 1]);
+    }
+    expectNonWeaknessRoute('Georgians', 1, ['monaspa-towers', 'georgians-monaspa-field'], {
+      id: 'georgians-monaspa-field',
+      title: '野战莫纳斯帕／阿兹瑙里全骑乘骑射变体',
+      age: 4,
+      units: { core: [], choices: [[1805], [441, 474]] },
+      buildings: [1806],
+      techs: [924],
+    });
+    expectNonWeaknessRoute('Wei', 0, ['wei-heavy-cavalry-heavy-scorpion', 'wei-heavy-cavalry-elite-skirmisher', 'wei-hussar-elite-skirmisher', 'wei-hussar-xianbei'], {
+      id: 'wei-heavy-cavalry-heavy-scorpion',
+      title: '帝王正面输出',
+      age: 4,
+      units: { core: [1946, 542] },
+    });
+    expectNonWeaknessRoute('Wei', 3, ['wei-heavy-cavalry-heavy-scorpion', 'wei-heavy-cavalry-elite-skirmisher', 'wei-hussar-elite-skirmisher', 'wei-hussar-xianbei'], {
+      id: 'wei-hussar-xianbei',
+      title: '鲜卑过渡',
+      age: 3,
+      units: { core: [546, 1952] },
+    });
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(129);
     expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('80ca69b70a19ded931f1c93ae0bb30d59ccc96cc672e2e25d5f53e702e1f8fb8');
