@@ -1,5 +1,5 @@
 /**
- * Consolidated civ formations skeleton (56 civs / 132 routes), tower/donjon garrison & strategy sync
+ * Consolidated civ formations skeleton (56 civs / 133 routes), tower/donjon garrison & strategy sync
  * (issues 1758 / 1857 / 1858 / 1859 / 1860 / 1874 / 1931 / 2048 / 2070) and rank source counterfactuals + price stages (issue 1707).
  */
 import { createHash } from 'node:crypto';
@@ -94,6 +94,8 @@ const formationWeaknessLock = {
   'shu-crossbow-arbalester': '无步弓不强转。轻骑追击，警戒箭塔守点。缺铸铁、鼓风炉和血统。弩箭匣占城堡研究，不享弓科折扣，在此强化劲弩、不强化塔。',
   'shu-arbalester-anti-cavalry': '重骑压线，先用兵营长戟护弓。城堡有空且金够再换白毦。盘蛇阵须在城堡研究，长戟与白毦靠近同类或彼此才加生命。',
   'vietnamese-halberdier-rattan': '骑兵封路时换长戟守线。藤弓等量时训练用金相同，仍需城堡和木金。长戟另需食木、兵营升级和人口。',
+  'malay-elite-elephant-arbalester': '有弓群且金足再升精锐象兵和劲弩手。用劲弩清长戟，仍要防僧侣招降',
+  'malay-two-handed-swordsman-sustain': '强征兵役要先花食金研究，之后双手剑士补兵免金，仍怕强弓和重骑。断金只能护住已有劲弩，新训仍耗金',
 } as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
@@ -131,9 +133,9 @@ function trainingFixture(u: Unit, civ: string, age: number, ids: number[]) {
   return { quote, rankQuote, uniqueTechs, totalCost, gold, estimatedCost };
 }
 
-describe('Civ formations skeleton, schema, strategy sync & 132 runtime projections', () => {
-  it('enforces 56 civs / 132 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
-    expect([civFormationContent.length, allRoutes.length]).toEqual([56, 132]);
+describe('Civ formations skeleton, schema, strategy sync & 133 runtime projections', () => {
+  it('enforces 56 civs / 133 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
+    expect([civFormationContent.length, allRoutes.length]).toEqual([56, 133]);
     expect(allRoutes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
     expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(17);
     expect(allRoutes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(23);
@@ -160,13 +162,13 @@ describe('Civ formations skeleton, schema, strategy sync & 132 runtime projectio
       badCase((r) => { r.age = 1 as never; }),
     ]).toEqual([false, false, false, false, false, false, false]);
 
-    // Untouched 125 routes canonical hash (Issue 2070)
+    // Untouched 126 routes canonical hash (Issue 2070)
     const touchedIds = new Set(['georgians-monaspa-field', 'wei-heavy-cavalry-heavy-scorpion', 'wei-hussar-xianbei', 'wu-jian-heiguang-frontline', 'jurchens-steppe-siege-field', 'mapuche-kona-bolas', 'mapuche-kona-slinger']);
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
-    expect(untouched.flatMap((e) => e.routes)).toHaveLength(125);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('cad9875851e0dd54bed3ef8ed5a57f67b6857f69ccf1e35c14555d8602c3bb3b');
-    expect(Object.keys(formationWeaknessLock)).toHaveLength(43);
+    expect(untouched.flatMap((e) => e.routes)).toHaveLength(126);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('ba968c8e5dd775382c69a744ede363aa631ae6dcfba2b812a1e14b309ffd2775');
+    expect(Object.keys(formationWeaknessLock)).toHaveLength(45);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     const armeniansComposite = routeById.get('armenians-composite-bowman-infantry');
     expect([armeniansComposite?.title, armeniansComposite?.units.core, armeniansComposite?.units.choices, armeniansComposite?.candidate]).toEqual(['精锐复合弓箭手＋长戟兵／费雷特斯冠军剑士', [1802], [[359], [567]], undefined]);
@@ -183,7 +185,7 @@ describe('Civ formations skeleton, schema, strategy sync & 132 runtime projectio
     const serializedFormations = JSON.stringify(civFormationContent);
     expect(forbiddenTerms.filter((term) => serializedFormations.includes(term))).toEqual([]);
   });
-  it('projects all 132 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
+  it('projects all 133 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
     const forbiddenHrefs = ['#/construction', '#/team-plan', '#/matchup', '#/maps'];
     const def: SideSpec = { uid: 4, civ: 'Britons', age: 4, ageSet: true, techs: [] };
     let single = 0;
@@ -228,7 +230,7 @@ describe('Civ formations skeleton, schema, strategy sync & 132 runtime projectio
         for (const row of prod.config.rows) expect(productionBuildings(catalog, prod.config, unit(row.unit))).toContain(row.building);
       }
     }
-    expect({ single, mixed }).toEqual({ single: 19, mixed: 113 });
+    expect({ single, mixed }).toEqual({ single: 19, mixed: 114 });
     // Jurchens Castle Siege Engineers (377) on 1904 & 279 -> rng 8
     for (const uid of [1904, 279] as const) {
       const sel = presetUpTo(simTechs(simCtx, unit(uid), 'Jurchens'), 3, 'Jurchens');
