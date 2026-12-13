@@ -413,7 +413,7 @@ export function buildExitSingleDuelParams(
               id !== null &&
               Boolean(core.techById[id]) &&
               militaryTechAge(s.civ, id, core.techById[id]!.age) <= age &&
-              (!optById.has(id) || optById.get(id)!.rows.includes(0)),
+              optById.get(id)?.rows.includes(0) === true,
           ),
       ),
     ];

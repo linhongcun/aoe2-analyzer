@@ -86,12 +86,14 @@ export function MixedStaticBuildingFallback({
   const title = isUnreachable
     ? '当前阵地无法交火，未生成 2D 战果'
     : isWorkerError
-      ? '纯建筑守波 2D 推演暂未完成'
+      ? '守城推演未完成'
       : '当前建筑阵地暂不适用快速解析引擎';
 
   const detail = isUnreachable
     ? '双方均为静态防御建筑且无任何一方处于可开火射程内（例如空置城镇中心或空置强化教堂需驻入单位/圣物后方可开火），无法分出胜负。请为至少一方添加野战部队，或在建筑内配置可开火驻军/圣物。'
-    : '当前配置含纯建筑守波（0 行野战兵），无法使用仅支持野战部队的快速解析引擎；请重试 2D 推演或减少实体至 120 以内后再试。';
+    : isWorkerError
+      ? '本次 2D 推演未完成。纯建筑一方没有野战兵，不能快速解析。已保留双方配置，请重试。'
+      : '当前配置含纯建筑守波（0 行野战兵），无法使用仅支持野战部队的快速解析引擎；请重试 2D 推演或减少实体至 120 以内后再试。';
 
   return (
     <section className="mix-result mix-static-fallback" ref={resultElRef} data-testid="mixed-result" data-t="mix-static-building-fallback" aria-labelledby="mix-result-title">
@@ -127,7 +129,7 @@ export function MixedStaticBuildingFallback({
         </button>
         <button type="button" className={isWorkerError && onRetrySim2d ? undefined : 'pri'} onClick={onShare}>
           <Icon name="copy" />
-          复制混编链接
+          复制结果分享链接
         </button>
       </div>
     </section>

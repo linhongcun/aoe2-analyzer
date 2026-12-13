@@ -292,6 +292,7 @@ test('立陶宛首卡圣物 0、1、4、0 四态只影响烈堤司且次卡无�
 test('立陶宛首卡换长戟 8 项科技失效，两宽分别覆盖逐个移除与时代预设恢复', async ({ page, openHash }) => {
   test.setTimeout(300_000);
   for (const viewport of MATRIX) {
+    const calculateName = viewport.width === 1280 ? '计算混编结果' : '计算';
     await openHash(directRoute(LEITIS_ROUTE), { ready: `#formation-${LEITIS_ID}`, viewport, theme: 'light' });
     await page.locator('.formation-action-primary').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
@@ -304,7 +305,7 @@ test('立陶宛首卡换长戟 8 项科技失效，两宽分别覆盖逐个移�
     expect(decodeMixedDuel(hashParams(page)).input.a.techs).toEqual([...LEITIS_TECHS]);
     expect(decodeMixedDuel(hashParams(page)).input.a.relics).toBeUndefined();
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
     await expect(page.getByTestId('mixed-result')).toHaveCount(0);
     await openSideATechs(page);
     for (const id of INVALID_AFTER_HALBERDIER) {
@@ -316,7 +317,7 @@ test('立陶宛首卡换长戟 8 项科技失效，两宽分别覆盖逐个移�
       for (let removed = 0; removed < INVALID_AFTER_HALBERDIER.length; removed++) {
         await expect(removeButtons).toHaveCount(INVALID_AFTER_HALBERDIER.length - removed);
         await removeButtons.first().click();
-        if (removed < INVALID_AFTER_HALBERDIER.length - 1) await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeDisabled();
+        if (removed < INVALID_AFTER_HALBERDIER.length - 1) await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
       }
       await expect.poll(() => numericSorted(mixedATechs(page))).toEqual(numericSorted(HALBERDIER_REMAINING_TECHS));
       expect(mixedATechs(page)).toHaveLength(8);
@@ -333,7 +334,7 @@ test('立陶宛首卡换长戟 8 项科技失效，两宽分别覆盖逐个移�
     expect(decodeMixedDuel(hashParams(page)).input.a.relics).toBeUndefined();
     for (const id of INVALID_AFTER_HALBERDIER) expect(mixedATechs(page)).not.toContain(id);
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toHaveCount(0);
-    const calculate = page.getByRole('button', { name: '计算混编结果', exact: true });
+    const calculate = page.getByRole('button', { name: calculateName, exact: true });
     await expect(calculate).toBeEnabled();
     await calculate.click();
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });

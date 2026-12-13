@@ -8,35 +8,70 @@ import { Fragment } from 'react';
 import type { DuelNumericAdjustment, DuelNumericKey } from '../../../domain/duelParams';
 import { Icon } from '../../../shared/ui/Icon';
 import { DUEL_NUMERIC_META, type DuelNumericError } from '../logic/duelNumericDraft';
+import { DUEL_NUMERIC_BOUNDS } from '../../../domain/duelParams';
 
 export function DuelNumericField({
   fieldKey,
   label,
   value,
   invalid,
+  stepper = false,
   onChange,
 }: {
   fieldKey: DuelNumericKey;
   label: string;
   value: string;
   invalid: boolean;
+  stepper?: boolean;
   onChange: (key: DuelNumericKey, raw: string) => void;
 }) {
   const meta = DUEL_NUMERIC_META[fieldKey];
   return (
     <label>
       {label}{' '}
-      <input
-        id={meta.inputId}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        className={invalid ? 'num duel-num-input is-invalid' : 'num duel-num-input'}
-        value={value}
-        aria-invalid={invalid ? 'true' : undefined}
-        aria-describedby={invalid ? meta.errorId : undefined}
-        onChange={(e) => onChange(fieldKey, e.target.value)}
-      />
+      <span className={stepper ? 'duel-stepper' : undefined}>
+        {stepper && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="duel-step-btn"
+            aria-label={`减少${label}`}
+            onClick={() => {
+              const bounds = DUEL_NUMERIC_BOUNDS[fieldKey];
+              const current = /^-?\d+$/.test(value) ? Number(value) : bounds.min;
+              onChange(fieldKey, String(Math.max(bounds.min, current - 1)));
+            }}
+          >
+            −
+          </button>
+        )}
+        <input
+          id={meta.inputId}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          className={invalid ? 'num duel-num-input is-invalid' : 'num duel-num-input'}
+          value={value}
+          aria-invalid={invalid ? 'true' : undefined}
+          aria-describedby={invalid ? meta.errorId : undefined}
+          onChange={(e) => onChange(fieldKey, e.target.value)}
+        />
+        {stepper && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="duel-step-btn"
+            aria-label={`增加${label}`}
+            onClick={() => {
+              const bounds = DUEL_NUMERIC_BOUNDS[fieldKey];
+              const current = /^-?\d+$/.test(value) ? Number(value) : bounds.min;
+              onChange(fieldKey, String(Math.min(bounds.max, current + 1)));
+            }}
+          >
+            +
+          </button>
+        )}
+      </span>
     </label>
   );
 }

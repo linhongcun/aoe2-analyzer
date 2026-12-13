@@ -19,6 +19,7 @@ import {
   decodeDuelRelics,
   decodeDuelSeed,
   DUEL_DEFAULT_SEED,
+  parseDuelNumericInput,
   type DuelElevation,
   type DuelTerrainFormation,
 } from '../../../domain/duelParams';
@@ -26,7 +27,7 @@ import { fmtSide, parseSide, type SideSpec } from '../../../domain/duelState';
 import { unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
 import { isMixedDuelLink } from '../../../domain/mixedDuelParams';
-import { fmtClock, realCostOf } from '../../../domain/realCost';
+import { realCostOf } from '../../../domain/realCost';
 import { makeSimContext } from '../../../domain/simulator';
 import { unitTrainCount } from '../../../domain/trainBatch';
 import { resolveUnitOrForm, resolveUnitOrFormFromMap } from '../../../domain/unitForm';
@@ -39,26 +40,39 @@ import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/use
 import '../duel-headings.css';
 import '../duel-d2.css';
 import { buildEnterMixedParams, formatBreakEvenSide, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
+import { setDuelEqualModeMemory,
+  syncDuelModeMemoryValues,
+  createDuelModeMemory,
+  duelGroupSourceText,
+  markDuelInternalNavigation,
+  memoryDecodedDuelParams,
+  recordDuelNumericEdit,
+  reconcileDuelModeMemory,
+  seedDuelModeMemory,
+  setMixedEntryQuantities,
+  stripInactiveDuelNumericParams,
+  type DuelModeMemory,
+} from '../logic/duelModeMemory';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
+import { singleSideInvestment } from '../logic/duelInvestment';
 import { canonicalizeDuelSide, isUnavail, resolve, type DuelAutoSwitchInfo, type DuelNoticeAction, type SideState } from '../logic/duelSide';
 import { swapSingleDuelParams } from '../logic/duelSwap';
 import { singleDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { AgeComparison } from './AgeComparison';
 import { BreakEven } from './BreakEven';
 import { DamageBreakdown } from './DamageBreakdown';
+import { SingleDuelSummaryCard } from './DuelComparison';
 import { DuelLinkNotices } from './DuelContextBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelModelNote } from './DuelModelNote';
 import { DuelPageHead } from './DuelPageHead';
-import { DuelFieldErrors, DuelNumericField } from './DuelNumericFeedback';
+import { DuelModeParams } from './DuelModeParams';
 import { Side } from './DuelSelection';
 import { DuelStage } from './DuelStage';
-import { DuelNPairHints, pairBatchQtyPatch } from './DuelTradeAndBudget';
+import { pairBatchQtyPatch } from './DuelTradeAndBudget';
 import { MixedDuel } from './MixedDuel';
-import { radioKeyboard } from './radioKeyboard';
 import { UpgradeComparison } from './UpgradeComparison';
 import { useDuelNumericState } from './useDuelNumericState';
-import { WeightedBudgetBar } from './WeightedBudgetBar';
 
 const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f' };
 const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' };
@@ -75,6 +89,11 @@ export default function Duel() {
   const [params] = useSearchParams();
   const mixed = isMixedDuelLink(params);
   const pendingModeFocusRef = useRef<TopMode | null>(null);
+  const [modeMemory] = useState(() => {
+    const memory = createDuelModeMemory();
+    seedDuelModeMemory(memory, params);
+    return memory;
+  });
   useEffect(() => () => void (pendingModeFocusRef.current = null), []);
   const specA = parseSide(params.get('a'), DEF_A);
   const specB = parseSide(params.get('b'), DEF_B);
@@ -84,19 +103,21 @@ export default function Duel() {
       <ChampiReferences core={resources.core.data} trees={resources.trees.data} collapsible defaultOpen={champiRelevant} />
     ) : null;
   return mixed ? (
-    <MixedDuel resources={resources} pendingModeFocusRef={pendingModeFocusRef} />
+    <MixedDuel resources={resources} pendingModeFocusRef={pendingModeFocusRef} modeMemory={modeMemory} />
   ) : (
-    <DuelCalculator resources={resources} pendingModeFocusRef={pendingModeFocusRef} after={champi} />
+    <DuelCalculator resources={resources} pendingModeFocusRef={pendingModeFocusRef} modeMemory={modeMemory} after={champi} />
   );
 }
 
 function DuelCalculator({
   resources,
   pendingModeFocusRef,
+  modeMemory,
   after,
 }: {
   resources: CoreTreesResources;
   pendingModeFocusRef: MutableRefObject<TopMode | null>;
+  modeMemory: DuelModeMemory;
   after?: ReactNode;
 }) {
   const core = resources.core.data,
@@ -107,8 +128,9 @@ function DuelCalculator({
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const hasUpgrade = ['base', 'fixed', 'basev', 'baser', 'fixedr'].some((key) => sp.has(key));
-  const linkState = location.state as { duelLinkInvalid?: boolean; duelUnitReplaced?: boolean; duelParamsAdjusted?: unknown } | null;
+  const linkState = location.state as { duelLinkInvalid?: boolean; duelUnitReplaced?: boolean; duelParamsAdjusted?: unknown; duelMixedQtyNotice?: unknown } | null;
   const linkStateAdjusted = useMemo(() => readLinkAdjustedParams(linkState?.duelParamsAdjusted), [linkState?.duelParamsAdjusted]);
+  const mixedQtyNotice = typeof linkState?.duelMixedQtyNotice === 'string' ? linkState.duelMixedQtyNotice : '';
   const aParam = sp.get('a'),
     bParam = sp.get('b');
   const uidInvalid =
@@ -128,7 +150,8 @@ function DuelCalculator({
 
   const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   const productionContext = useMemo(() => (core && trees ? { core, trees } : null), [core, trees]);
-  const decodedParams = useMemo(() => decodeDuelParams(sp), [sp]);
+  reconcileDuelModeMemory(modeMemory, sp, navigationType, location.key);
+  const decodedParams = useMemo(() => memoryDecodedDuelParams(modeMemory, decodeDuelParams(sp), sp), [modeMemory, sp]);
   const { mode, na, nb, bud, vils, mins } = decodedParams;
   const kite = decodeDuelKite(sp);
   const relics = decodeDuelRelics(sp);
@@ -155,17 +178,20 @@ function DuelCalculator({
     canon.set('m', mode);
   }
   const incoming = sp.toString();
-  const canonStr = canonDuelEnv(
-    canonDuelFriendlyFire(
-      canonDuelSeed(
-        canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax),
-        seed,
+  const canonStr = stripInactiveDuelNumericParams(
+    canonDuelEnv(
+      canonDuelFriendlyFire(
+        canonDuelSeed(
+          canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax),
+          seed,
+        ),
+        friendlyFire,
+        canonFfEligible,
       ),
-      friendlyFire,
-      canonFfEligible,
+      env,
+      hasUpgrade ? true : mode !== '1',
     ),
-    env,
-    hasUpgrade ? true : mode !== '1',
+    mode,
   ).toString();
   const canonSearch = canonStr ? `?${canonStr}` : '';
   const { activeDrafts, numericErrors, hasNumericErrors, visibleParamsAdjusted, applySearch, set, onNumericChange, fieldVal } = useDuelNumericState({
@@ -179,14 +205,18 @@ function DuelCalculator({
   });
 
   useEffect(() => {
+    syncDuelModeMemoryValues(modeMemory, mode, { na, nb, bud, vils, mins }, activeDrafts);
+  }, [mode, na, nb, bud, vils, mins, activeDrafts, modeMemory]);
+
+  useEffect(() => {
     if (canonStr === incoming) return;
     const nextState =
-      invalidLink || unitReplaced || visibleParamsAdjusted.length > 0
-        ? { ...(invalidLink ? { duelLinkInvalid: true } : {}), ...(unitReplaced ? { duelUnitReplaced: true } : {}), ...(visibleParamsAdjusted.length > 0 ? { duelParamsAdjusted: visibleParamsAdjusted } : {}) }
+      invalidLink || unitReplaced || visibleParamsAdjusted.length > 0 || mixedQtyNotice
+        ? { ...(invalidLink ? { duelLinkInvalid: true } : {}), ...(unitReplaced ? { duelUnitReplaced: true } : {}), ...(visibleParamsAdjusted.length > 0 ? { duelParamsAdjusted: visibleParamsAdjusted } : {}), ...(mixedQtyNotice ? { duelMixedQtyNotice: mixedQtyNotice } : {}) }
         : undefined;
     if (location.hash === '#duel-model') navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: nextState });
     else setSp(new URLSearchParams(canonStr), { replace: true, state: nextState });
-  }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted]);
+  }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted, mixedQtyNotice]);
 
   useEffect(() => {
     if (location.hash === '#duel-model') document.getElementById('duel-model')?.scrollIntoView({ block: 'start' });
@@ -222,7 +252,7 @@ function DuelCalculator({
   if (!core || !ctx || !A || !B) {
     return (
       <section id="duel" className="pane">
-        <DuelPageHead title="单位 PK" lead="选择双方单位、文明与科技，运行 2D 逐单位实战仿真并回放。" />
+        <DuelPageHead title="单位 PK" lead="选择双方单位、文明与科技，比较投入与战果。" />
         {resources.core.error || resources.trees.error ? (
           <p role="alert" className="duel-load-error"><span>对局资料加载失败，已选文明保留。</span><button type="button" onClick={resources.retry}>重试资料</button></p>
         ) : (
@@ -307,6 +337,7 @@ function DuelCalculator({
         relics={!isUnavail(side) ? side.relics : 0}
         onRelicsChange={(n) => set(n > 0 ? { [relicKey]: String(n) } : {}, n > 0 ? [] : [relicKey])}
         autoSwitchNotice={activeAutoSwitch}
+        hideHead
         onDismissAutoSwitch={() =>
           setSideNotices((prev) => {
             if (!prev[k]) return prev;
@@ -324,10 +355,11 @@ function DuelCalculator({
       <section id="duel" className="pane">
         <DuelPageHead
           title="单位 PK"
-          lead="选择双方单位、文明与科技，运行 2D 逐单位实战仿真并回放。"
+          lead="选择双方单位、文明与科技，比较投入与战果。"
           modeBar={
             <DuelModeBar
               active={eq ? 'r' : mode}
+              tabTargetId={mode === 'n' ? 'duel-na' : eq ? `duel-eq-mode-${mode}` : 'duel-a-unit'}
               mixedDisabled={hasUnavail || hasNumericErrors}
               mixedHint={resolveDuelMixedHint(hasUnavail, hasNumericErrors)}
               onSelect={(nextMode, _trigger, viaKeyboard) => {
@@ -338,84 +370,72 @@ function DuelCalculator({
                   }
                   pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
                   setSideNotices({});
-                  setSp(buildEnterMixedParams(A, B, mode, { na, nb, cntA, cntB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire, env));
+                  const issueFor = (resolved: ReturnType<typeof sideBudget>, count: number | null) => {
+                    if (!eq) return null;
+                    if (resolved?.error === 'zero-cost' || count === null) return 'missing-price' as const;
+                    if (count === 0) return mode === 't' ? ('under-time' as const) : ('under-budget' as const);
+                    if (count !== null && count > 200) return 'over-200' as const;
+                    return null;
+                  };
+                  const enterA = eq ? cntA : mode === 'n' ? cntA : modeMemory.group.na;
+                  const enterB = eq ? cntB : mode === 'n' ? cntB : modeMemory.group.nb;
+                  setMixedEntryQuantities(modeMemory, mode, enterA, enterB, { a: issueFor(budgetA, cntA), b: issueFor(budgetB, cntB) });
+                  const nextParams = buildEnterMixedParams(
+                    A,
+                    B,
+                    mode,
+                    { na: modeMemory.group.na, nb: modeMemory.group.nb, cntA: enterA, cntB: enterB },
+                    { a: effKiteA, b: effKiteB },
+                    isCustomSeed ? seed : undefined,
+                    !friendlyFire,
+                    env,
+                  );
+                  markDuelInternalNavigation(modeMemory, nextParams);
+                  setSp(nextParams);
                   return;
                 }
-                set({ m: nextMode }, nextMode === '1' ? ['be', 'tf'] : ['be'], nextMode !== (eq ? 'r' : mode));
+                const targetMode = nextMode === 'r' ? modeMemory.equalMode : nextMode;
+                set({ m: targetMode }, targetMode === '1' ? ['be', 'tf'] : ['be'], targetMode !== mode);
               }}
             />
           }
         />
-        <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} adjusted={visibleParamsAdjusted} />
-        {(mode === 'n' || eq) && (
-          <div className="duel-config" data-t="duel-config" role="group" aria-labelledby="duel-config-label">
-            <span id="duel-config-label" className="duel-config-label">{mode === 'n' ? '群战数量' : '等资源口径'}</span>
-            {mode === 'n' && (
-              <>
-                <div className="duel-config-row duel-config-counts">
-                  <div className="duel-mode-extra">
-                    <DuelNumericField fieldKey="na" label="A 数量" value={fieldVal('na', na)} invalid={activeDrafts.na !== undefined} onChange={onNumericChange} />
-                    <DuelNumericField fieldKey="nb" label="B 数量" value={fieldVal('nb', nb)} invalid={activeDrafts.nb !== undefined} onChange={onNumericChange} />
-                  </div>
-                  <DuelFieldErrors errors={numericErrors} />
-                </div>
-                <DuelNPairHints A={A} B={B} na={activeDrafts.na !== undefined ? null : na} nb={activeDrafts.nb !== undefined ? null : nb} />
-              </>
-            )}
-            {eq && (
-              <>
-                <div className="rc-seg">
-                  <span className="seg" role="radiogroup" aria-label="比法" data-t="rc-toggle" onKeyDown={radioKeyboard}>
-                    <button type="button" role="radio" aria-checked={mode === 'r'} tabIndex={mode === 'r' ? 0 : -1} className={mode === 'r' ? 'on' : undefined} onClick={() => set({ m: 'r' }, ['vil', 'min'], mode !== 'r')}>
-                      纯总资源
-                    </button>
-                    <button type="button" role="radio" aria-checked={mode === 'w'} tabIndex={mode === 'w' ? 0 : -1} className={mode === 'w' ? 'on' : undefined} onClick={() => set({ m: 'w' }, ['vil', 'min'], mode !== 'w')}>
-                      <Icon name="scale" className="ic" />加权性价比
-                    </button>
-                    <button type="button" role="radio" aria-checked={mode === 't'} tabIndex={mode === 't' ? 0 : -1} className={mode === 't' ? 'on' : undefined} onClick={() => set({ m: 't' }, [], mode !== 't')}>
-                      <Icon name="clock" className="ic" />等采集时间
-                    </button>
-                  </span>
-                </div>
-                {(mode === 'r' || mode === 'w') && (
-                  <div className="duel-config-row duel-config-budget">
-                    <div className="duel-mode-extra">
-                      <DuelNumericField fieldKey="bud" label={mode === 'w' ? '加权预算' : '资源预算'} value={fieldVal('bud', bud)} invalid={activeDrafts.bud !== undefined} onChange={onNumericChange} />
-                    </div>
-                    <DuelFieldErrors errors={numericErrors} />
-                  </div>
-                )}
-                {mode === 'w' && (
-                  <WeightedBudgetBar
-                    bud={bud}
-                    A={A}
-                    B={B}
-                    cntA={sideCntA}
-                    cntB={sideCntB}
-                    hasInputErrors={hasNumericErrors}
-                    onSelectBudget={(nextBud) => {
-                      const nextSp = new URLSearchParams(sp);
-                      nextSp.set('m', 'w');
-                      nextSp.set('bud', String(nextBud));
-                      applySearch(nextSp, {});
-                    }}
-                  />
-                )}
-                {mode === 't' && (
-                  <div className="rc-budget" data-t="rc-budget">
-                    <span className="rc-budget-summary">
-                      村民时间{' '}
-                      {hasNumericErrors ? <b data-t="rc-budget-text" className="rc-budget-invalid">待修正输入</b> : <b data-t="rc-budget-text">{`${vils} 个村民 × ${fmtClock(mins * 60)}`}</b>}
-                    </span>
-                    <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} onChange={onNumericChange} />
-                    <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} onChange={onNumericChange} />
-                    <DuelFieldErrors errors={numericErrors} />
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
+        <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} mixedQtyNotice={mixedQtyNotice} adjusted={visibleParamsAdjusted} />
+        <DuelModeParams
+          mode={mode}
+          eq={eq}
+          na={na}
+          nb={nb}
+          bud={bud}
+          vils={vils}
+          mins={mins}
+          activeDrafts={activeDrafts}
+          numericErrors={numericErrors}
+          hasNumericErrors={hasNumericErrors}
+          groupSourceText={duelGroupSourceText(modeMemory.group.source)}
+          budgetSourceText={`${modeMemory.budget.source === 'manual' ? '手填预算' : modeMemory.budget.source === 'link' ? '链接预算' : '默认预算'} · ${bud}`}
+          timeSourceText={`${modeMemory.time.source === 'manual' ? '手填时间' : modeMemory.time.source === 'link' ? '链接时间' : '默认时间'} · ${vils} × ${mins} 分钟`}
+          onNumericChange={(key, raw) => {
+            recordDuelNumericEdit(modeMemory, key, parseDuelNumericInput(key, raw));
+            onNumericChange(key, raw);
+          }}
+          fieldVal={fieldVal}
+          onEqualMode={(next) => {
+            setDuelEqualModeMemory(modeMemory, next);
+            set({ m: next }, [], mode !== next);
+          }}
+          onSelectWeightedBudget={(nextBud) => {
+            recordDuelNumericEdit(modeMemory, 'bud', nextBud);
+            const nextSp = new URLSearchParams(sp);
+            nextSp.set('m', 'w');
+            nextSp.set('bud', String(nextBud));
+            applySearch(nextSp, {});
+          }}
+          A={A}
+          B={B}
+          cntA={sideCntA}
+          cntB={sideCntB}
+        />
         <DuelStage
           ctx={ctx}
           A={A}
@@ -424,6 +444,9 @@ function DuelCalculator({
           cntA={sideCntA}
           cntB={sideCntB}
           bud={sideBud}
+          vils={vils}
+          mins={mins}
+          economyKey={mode === 'r' || mode === 'w' ? `bud=${bud}` : mode === 't' ? `vil=${vils}|min=${mins}` : ''}
           kite={kiteOpt}
           seed={seed}
           isCustomSeed={isCustomSeed}
@@ -440,7 +463,7 @@ function DuelCalculator({
           inputErrors={numericErrors}
         >
           <div className="duel-sides">
-            {renderSide('a')}
+            <SingleDuelSummaryCard k="a" side={A} count={sideCntA} investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null} mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils} />
             <button
               type="button"
               className="duel-swap"
@@ -454,7 +477,9 @@ function DuelCalculator({
               <span className="duel-swap-short" aria-hidden="true">互换</span>
               <span className="duel-swap-long" aria-hidden="true">互换 A / B 双方</span>
             </button>
-            {renderSide('b')}
+            <SingleDuelSummaryCard k="b" side={B} count={sideCntB} investment={!isUnavail(B) ? singleSideInvestment(B, mode, sideCntB, budgetB?.batches ?? null) : null} mode={mode} unitSec={budgetB?.unitSec ?? 0} vils={vils} />
+            <div className="duel-form-slot duel-form-a">{renderSide('a')}</div>
+            <div className="duel-form-slot duel-form-b">{renderSide('b')}</div>
           </div>
         </DuelStage>
         <UpgradeComparison

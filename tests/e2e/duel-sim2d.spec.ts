@@ -221,32 +221,42 @@ test('issue 2044: 61–120 满编直入 2D、120v120 画布与 10 局进度取�
   const errPage = await context.newPage();
   await errPage.addInitScript(() => {
     const NativeWorker = window.Worker;
-    let count = 0;
     class FailFirstWorker extends EventTarget {
-      private native: Worker | null = null;
-      private failThis: boolean;
+      private native: Worker;
+      private pendingFailure: { mode: string; runId: number; timer: number } | null = null;
+      private static failedModes = new Set<string>();
       constructor(url: string | URL, opts?: WorkerOptions) {
         super();
-        count++;
-        this.failThis = count === 1 || count === 3;
-        if (!this.failThis) {
-          this.native = new NativeWorker(url, opts);
-          this.native.addEventListener('message', (e) => this.dispatchEvent(new MessageEvent('message', { data: e.data })));
-          this.native.addEventListener('error', (e) => this.dispatchEvent(new ErrorEvent('error', { message: e.message })));
-        }
+        this.native = new NativeWorker(url, opts);
+        this.native.addEventListener('message', (e) => this.dispatchEvent(new MessageEvent('message', { data: e.data })));
+        this.native.addEventListener('error', (e) => this.dispatchEvent(new ErrorEvent('error', { message: e.message })));
       }
       postMessage(msg: unknown, transfer?: Transferable[]) {
-        if (this.failThis) {
-          setTimeout(() => {
-            this.dispatchEvent(new ErrorEvent('error', { message: '2D 后台推演模拟异常' }));
-          }, 10);
-          return;
+        const req = msg as { type?: string; runId?: number } | null;
+        if (req?.type === 'cancel' && this.pendingFailure?.runId === req.runId) {
+          window.clearTimeout(this.pendingFailure.timer);
+          this.pendingFailure = null;
         }
-        if (transfer) this.native!.postMessage(msg, transfer);
-        else this.native!.postMessage(msg);
+        if ((req?.type === 'run' || req?.type === 'batch') && !this.pendingFailure) {
+          const mode = window.location.hash.includes('m=mix') ? 'mix' : 'single';
+          if (!FailFirstWorker.failedModes.has(mode)) {
+            const runId = req.runId ?? 0;
+            const timer = window.setTimeout(() => {
+              FailFirstWorker.failedModes.add(mode);
+              this.pendingFailure = null;
+              this.dispatchEvent(new ErrorEvent('error', { message: '2D 后台推演模拟异常' }));
+            }, 30);
+            this.pendingFailure = { mode, runId, timer };
+            return;
+          }
+        }
+        if (transfer) this.native.postMessage(msg, transfer);
+        else this.native.postMessage(msg);
       }
       terminate() {
-        this.native?.terminate();
+        if (this.pendingFailure) window.clearTimeout(this.pendingFailure.timer);
+        this.pendingFailure = null;
+        this.native.terminate();
       }
     }
     Object.defineProperty(window, 'Worker', { value: FailFirstWorker, configurable: true, writable: true });

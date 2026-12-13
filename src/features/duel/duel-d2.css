@@ -182,6 +182,9 @@
 }
 #duel.pane .duel-config .rc-seg {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
 }
 #duel.pane .duel-config .rc-seg .seg {
@@ -226,6 +229,16 @@
   height: 15px;
   flex: none;
 }
+#duel.pane .wbb-toggle {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+}
+#duel.pane .wbb-toggle[aria-expanded='true'] { border-color: var(--color-accent); }
 #duel.pane .duel-config .wbb {
   flex: 1 0 100%;
   gap: var(--space-2);
@@ -1173,6 +1186,10 @@
   }
   #duel.pane .duel-side :is(a, button, input, select, summary),
   #duel.pane .mix-side :is(a, button, input, select, summary),
+  #duel.pane .duel-config :is(a, button, input, select, summary),
+  #duel.pane .mix-calculate button,
+  #duel.pane .mix-result-actions button,
+  #duel.pane .mix-share-fallback textarea,
   #duel.pane .duel-swap,
   #duel.pane .mix-swap {
     scroll-margin-bottom: 88px;
@@ -1202,5 +1219,292 @@
   #duel.pane .duel-mode-group button {
     font-size: var(--fs-sm);
     letter-spacing: -0.02em;
+  }
+}
+
+/* issue 2229：四模式双方首屏对照卡头与编辑区分层。 */
+#duel.pane .duel-sides,
+#duel.pane .mix-sides {
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  grid-template-areas:
+    'sumA swap sumB'
+    'formA . formB';
+  column-gap: var(--space-4);
+}
+#duel.pane .duel-compare-a { grid-area: sumA; }
+#duel.pane .duel-compare-b { grid-area: sumB; }
+#duel.pane .duel-swap,
+#duel.pane .mix-swap { grid-area: swap; align-self: center; }
+#duel.pane .duel-form-a,
+#duel.pane .mix-form-a { grid-area: formA; min-width: 0; }
+#duel.pane .duel-form-b,
+#duel.pane .mix-form-b { grid-area: formB; min-width: 0; }
+#duel.pane .duel-compare-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 100%;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 2px solid var(--color-accent-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#duel.pane .duel-compare-b { border-color: var(--color-link); }
+#duel.pane .duel-compare-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+}
+#duel.pane .duel-compare-top .uico.big,
+#duel.pane .duel-compare-top .uop-av-md,
+#duel.pane .duel-compare-emptyicon {
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#duel.pane .duel-compare-emptyicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+}
+#duel.pane .duel-compare-identity { min-width: 0; }
+#duel.pane .duel-compare-identity h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--color-text);
+  font-size: 22px;
+  line-height: 1.2;
+}
+#duel.pane .duel-compare-identity p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+}
+#duel.pane .duel-compare-identity .ico {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+#duel.pane .duel-compare-price {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+#duel.pane .duel-compare-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#duel.pane .duel-compare-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+#duel.pane .duel-compare-metric {
+  min-width: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#duel.pane .duel-compare-metric dt {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+#duel.pane .duel-compare-metric dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+#duel.pane .duel-compare-value.is-invalid,
+#duel.pane .duel-compare-warning { color: var(--color-bad); }
+#duel.pane .duel-compare-warning,
+#duel.pane .duel-compare-breakdown {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+#duel.pane .duel-param-source {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+#duel.pane .mix-qty-source {
+  grid-column: 1 / -1;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 1100px) and (min-width: 901px) {
+  #duel.pane .duel-sides,
+  #duel.pane .mix-sides { column-gap: var(--space-3); }
+  #duel.pane .duel-compare-card { padding: var(--space-4); }
+}
+@media (max-width: 900px) {
+  #duel.pane .duel-sides,
+  #duel.pane .mix-sides {
+    grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
+    grid-template-areas:
+      'sumA swap sumB'
+      'formA formA formA'
+      'formB formB formB';
+    row-gap: var(--space-3);
+    column-gap: var(--space-2);
+  }
+  #duel.pane .duel-swap,
+  #duel.pane .mix-swap {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    justify-self: center;
+    align-self: center;
+  }
+  #duel.pane .duel-compare-card { padding: var(--space-3); border-radius: var(--radius-lg); }
+  #duel.pane .duel-compare-top {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  #duel.pane .duel-compare-edit { grid-column: 1 / -1; width: 100%; }
+  #duel.pane .duel-compare-metrics { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  #duel.pane .duel-sides,
+  #duel.pane .mix-sides {
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    column-gap: 5px;
+  }
+  #duel.pane .duel-compare-card { padding: var(--space-2); }
+  #duel.pane .duel-compare-top .uico.big,
+  #duel.pane .duel-compare-top .uop-av-md,
+  #duel.pane .duel-compare-emptyicon {
+    width: 34px;
+    height: 34px;
+  }
+  #duel.pane .duel-compare-identity h2 { font-size: var(--fs-body); }
+  #duel.pane .duel-compare-identity p,
+  #duel.pane .duel-compare-price { font-size: var(--fs-xs); }
+  #duel.pane .duel-compare-metrics { gap: var(--space-1); }
+  #duel.pane .duel-compare-metric { padding: var(--space-1); }
+  #duel.pane .duel-compare-breakdown { display: none; }
+}
+#duel.pane .duel-compare-card.is-mixed .duel-compare-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#duel.pane .duel-compare-card.is-mixed .metric-investment { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  #duel.pane .duel-compare-card.is-mixed .duel-compare-metrics { grid-template-columns: minmax(0, 1fr); }
+  #duel.pane .duel-compare-card.is-mixed .metric-investment { grid-column: auto; }
+}
+#duel.pane .duel-compare-card .metric-count { grid-column: 1; grid-row: 1; }
+#duel.pane .duel-compare-card .metric-techs { grid-column: 2 / -1; grid-row: 1; }
+#duel.pane .duel-compare-card .metric-investment { grid-column: 1 / -1; grid-row: 2; }
+@media (max-width: 900px) {
+  #duel.pane .duel-compare-card .metric-count,
+  #duel.pane .duel-compare-card .metric-techs,
+  #duel.pane .duel-compare-card .metric-investment { grid-column: auto; grid-row: auto; }
+}
+#duel.pane .duel-stepper,
+#duel.pane .mix-qty-stepper {
+  display: inline-grid;
+  grid-template-columns: 44px minmax(52px, 1fr) 44px;
+  align-items: stretch;
+  min-height: 44px;
+}
+#duel.pane .duel-step-btn,
+#duel.pane .mix-qty-stepper button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+#duel.pane .duel-step-btn:first-child,
+#duel.pane .mix-qty-stepper button:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+#duel.pane .duel-step-btn:last-child,
+#duel.pane .mix-qty-stepper button:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+#duel.pane .duel-stepper .duel-num-input,
+#duel.pane .mix-qty-stepper input {
+  width: 100%;
+  min-width: 0;
+  border-radius: 0;
+  text-align: center;
+}
+@media (max-width: 720px) {
+  #duel.pane .duel-config-counts .duel-mode-extra {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: var(--space-2);
+  }
+  #duel.pane .duel-config-counts .duel-mode-extra label {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: var(--fs-xs);
+  }
+  #duel.pane .duel-stepper {
+    display: grid;
+    grid-template-columns: 44px minmax(36px, 1fr) 44px;
+    width: 100%;
+  }
+  #duel.pane .duel-stepper .duel-num-input { width: 100%; min-width: 0; padding-inline: 2px; text-align: center; }
+  #duel.pane .duel-compare-card { gap: 6px; }
+  #duel.pane .duel-compare-metric { padding-block: 2px; }
+  #duel.pane .duel-compare-metric dd { margin-top: 0; }
+}
+@media (max-width: 900px) {
+  #duel.pane .duel-swap-short,
+  #duel.pane .duel-swap-long,
+  #duel.pane .mix-swap-short,
+  #duel.pane .mix-swap-long { display: none; }
+}
+#duel.pane .duel-compare-metric,
+#duel.pane .mix-qty,
+#duel.pane .mix-qty-stepper { overflow: hidden; }
+@media (max-width: 720px) {
+  #duel.pane .duel-swap,
+  #duel.pane .mix-swap {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 }
