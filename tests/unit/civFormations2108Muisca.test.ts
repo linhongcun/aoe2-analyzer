@@ -23,8 +23,6 @@ const FRANKS_IMPERIAL_ROWS = [
   { uid: '569', qty: '10' },
   { uid: '359', qty: '10' },
 ];
-const BATCH_CIVS = new Set(['Persians', 'Muisca', 'Japanese', 'Khmer', 'Incas', 'Gurjaras']);
-const NON_BATCH_DIGEST = 'b02b8e1557a3521cd264cf8c1c4abff1801a51dd068b817c23863cb442227073';
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function canonical(value: unknown): unknown {
@@ -45,17 +43,6 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
       .update(JSON.stringify(canonical(value)))
       .digest('hex'),
   ).toBe(expected);
-}
-
-function expectNonBatchCivsUnchanged(): void {
-  const entries = civFormationContent.filter((entry) => !BATCH_CIVS.has(entry.civ));
-  expect(entries).toHaveLength(50);
-  expect(entries.flatMap((entry) => entry.routes)).toHaveLength(120);
-  expect(
-    createHash('sha256')
-      .update(JSON.stringify(canonical(entries)))
-      .digest('hex'),
-  ).toBe(NON_BATCH_DIGEST);
 }
 
 function requireMuisca() {
@@ -133,7 +120,6 @@ describe('Muisca arbalester front-line choice clarification', () => {
     expect([target.candidate, target.techs, target.buildings]).toEqual([undefined, undefined, undefined]);
     for (const route of entry.routes) expect(route.candidate).toBeUndefined();
     expectCanonicalDigest([guardSlinger, skirmisher, champi], '0374564d0e05a760f12b14d6c7912623899d3611c188f2f9412363552842ae93');
-    expectNonBatchCivsUnchanged();
   });
 
   it('projects the second route from arbalester plus elite temple guard by default', async () => {

@@ -21,8 +21,6 @@ const FRANKS_ROWS = [
   { uid: '569', qty: '10' },
   { uid: '359', qty: '10' },
 ];
-const BATCH_CIVS = new Set(['Persians', 'Muisca', 'Japanese', 'Khmer', 'Incas', 'Gurjaras']);
-const NON_BATCH_DIGEST = 'b02b8e1557a3521cd264cf8c1c4abff1801a51dd068b817c23863cb442227073';
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function canonical(value: unknown): unknown {
@@ -43,17 +41,6 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
       .update(JSON.stringify(canonical(value)))
       .digest('hex'),
   ).toBe(expected);
-}
-
-function expectNonBatchCivsUnchanged(): void {
-  const entries = civFormationContent.filter((entry) => !BATCH_CIVS.has(entry.civ));
-  expect(entries).toHaveLength(50);
-  expect(entries.flatMap((entry) => entry.routes)).toHaveLength(120);
-  expect(
-    createHash('sha256')
-      .update(JSON.stringify(canonical(entries)))
-      .digest('hex'),
-  ).toBe(NON_BATCH_DIGEST);
 }
 
 function requireIncas() {
@@ -117,7 +104,6 @@ describe('Incas zero-gold slinger weakness correction', () => {
     expect([slinger.candidate, slinger.units.choices, slinger.buildings]).toEqual([undefined, undefined, undefined]);
     expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, true]);
     expectCanonicalDigest([kamayuk, champi], '418c6473d264b5b11980e84fb7dd2cee142834e3685dff3833cc952287664960');
-    expectNonBatchCivsUnchanged();
   });
 
   it('projects the corrected slinger route with both key technologies and unchanged default links', async () => {

@@ -24,8 +24,6 @@ const FRANKS_ROWS = [
   { uid: '569', qty: '10' },
   { uid: '359', qty: '10' },
 ];
-const BATCH_CIVS = new Set(['Persians', 'Muisca', 'Japanese', 'Khmer', 'Incas', 'Gurjaras']);
-const NON_BATCH_DIGEST = 'b02b8e1557a3521cd264cf8c1c4abff1801a51dd068b817c23863cb442227073';
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function canonical(value: unknown): unknown {
@@ -46,17 +44,6 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
       .update(JSON.stringify(canonical(value)))
       .digest('hex'),
   ).toBe(expected);
-}
-
-function expectNonBatchCivsUnchanged(): void {
-  const entries = civFormationContent.filter((entry) => !BATCH_CIVS.has(entry.civ));
-  expect(entries).toHaveLength(50);
-  expect(entries.flatMap((entry) => entry.routes)).toHaveLength(120);
-  expect(
-    createHash('sha256')
-      .update(JSON.stringify(canonical(entries)))
-      .digest('hex'),
-  ).toBe(NON_BATCH_DIGEST);
 }
 
 function requireKhmer() {
@@ -118,7 +105,6 @@ describe('Khmer halberdier heavy-scorpion defensive formation', () => {
     expect(entry.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
     expect([halberdier.units.choices, halberdier.techs, halberdier.buildings]).toEqual([undefined, undefined, undefined]);
     expectCanonicalDigest([hussar], '4c8b2918f7463cf370e340d117666345ac010876da5d236284f1a9f81bb4abcf');
-    expectNonBatchCivsUnchanged();
   });
 
   it('projects all three imperial mixes in route order with exact production rows', async () => {

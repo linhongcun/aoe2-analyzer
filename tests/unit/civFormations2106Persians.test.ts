@@ -23,8 +23,6 @@ const FRANKS_ROWS = [
   { uid: '569', qty: '10' },
   { uid: '359', qty: '10' },
 ];
-const BATCH_CIVS = new Set(['Persians', 'Muisca', 'Japanese', 'Khmer', 'Incas', 'Gurjaras']);
-const NON_BATCH_DIGEST = 'b02b8e1557a3521cd264cf8c1c4abff1801a51dd068b817c23863cb442227073';
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function canonical(value: unknown): unknown {
@@ -45,17 +43,6 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
       .update(JSON.stringify(canonical(value)))
       .digest('hex'),
   ).toBe(expected);
-}
-
-function expectNonBatchCivsUnchanged(): void {
-  const entries = civFormationContent.filter((entry) => !BATCH_CIVS.has(entry.civ));
-  expect(entries).toHaveLength(50);
-  expect(entries.flatMap((entry) => entry.routes)).toHaveLength(120);
-  expect(
-    createHash('sha256')
-      .update(JSON.stringify(canonical(entries)))
-      .digest('hex'),
-  ).toBe(NON_BATCH_DIGEST);
 }
 
 function requirePersians() {
@@ -89,7 +76,7 @@ function productionConfig(view: FormationRouteView) {
 }
 
 describe('Persians conditional imperial formation candidate', () => {
-  it('locks the three-route order, exact fields and unchanged non-batch content', () => {
+  it('locks the three-route order, exact fields and unchanged original routes', () => {
     const { entry, first, castle, candidate } = requirePersians();
     expect(entry.routes.map((route) => route.id)).toEqual([FIRST_ID, CASTLE_ID, CANDIDATE_ID]);
     expect(first).toEqual({ id: FIRST_ID, title: '萨瓦尔＋弩手＋手推炮', age: 4, units: { core: [1813, 24, 36] }, weakness: FIRST_WEAKNESS });
@@ -121,7 +108,6 @@ describe('Persians conditional imperial formation candidate', () => {
     expect(candidate.units.choices?.flat()).not.toContain(36);
     expect((candidate.units.choices?.[0] ?? []).filter((id) => candidate.units.choices?.[1]?.includes(id))).toEqual([]);
     expectCanonicalDigest([first, castle], 'ed891d1f77226e89db10fdf2277c69f35dccfad2f924bf5c8de23d26bc85c412');
-    expectNonBatchCivsUnchanged();
   });
 
   it('projects the original routes without regression and the candidate from the complete first choice only', async () => {

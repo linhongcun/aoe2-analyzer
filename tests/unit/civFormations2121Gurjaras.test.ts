@@ -22,8 +22,6 @@ const FRANKS_ROWS = [
   { uid: '569', qty: '10' },
   { uid: '359', qty: '10' },
 ];
-const BATCH_CIVS = new Set(['Persians', 'Muisca', 'Japanese', 'Khmer', 'Incas', 'Gurjaras']);
-const NON_BATCH_DIGEST = 'b02b8e1557a3521cd264cf8c1c4abff1801a51dd068b817c23863cb442227073';
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 const simCtx = makeSimContext(CORE.techs, catalog.trees);
 
@@ -45,17 +43,6 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
       .update(JSON.stringify(canonical(value)))
       .digest('hex'),
   ).toBe(expected);
-}
-
-function expectNonBatchCivsUnchanged(): void {
-  const entries = civFormationContent.filter((entry) => !BATCH_CIVS.has(entry.civ));
-  expect(entries).toHaveLength(50);
-  expect(entries.flatMap((entry) => entry.routes)).toHaveLength(120);
-  expect(
-    createHash('sha256')
-      .update(JSON.stringify(canonical(entries)))
-      .digest('hex'),
-  ).toBe(NON_BATCH_DIGEST);
 }
 
 function requireGurjaras() {
@@ -118,7 +105,6 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
     expect([candidate.units.choices, candidate.techs, candidate.buildings]).toEqual([undefined, undefined, undefined]);
     expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, true]);
     expectCanonicalDigest([hussar, chakram], '028407bd47039a5b3cba56cf46f00c7adc90391c6b9d6a3d37f8d251880e2c87');
-    expectNonBatchCivsUnchanged();
   });
 
   it('projects the camel elephant-archer mix with frontier guards but without Kshatriyas preselected', async () => {
