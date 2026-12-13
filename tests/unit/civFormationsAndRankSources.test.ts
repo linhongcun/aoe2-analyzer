@@ -58,6 +58,7 @@ const formationWeaknessLock = {
   'danes-jomsviking-so-skirmisher': '无劲弩、火枪、手推炮、重骑与游侠；重型投石车自动交战极易误伤前排约姆斯，须控火或拉距',
   'celts-halberdier-siege-deathball': '无手推炮且缺护腕、扳指，阵地怕敌炮点名；重投混近战极易误伤清光己方长戟前排，须手动控火',
   'ethiopians-siege-onager-skirmisher': '扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸',
+  'ethiopians-arbalester-halberdier-bbc': '仅长枪升级免费，长戟须付费升级，正面护弓炮。重骑常绕侧可从马厩补重装骆驼追防，城堡研究龙脉后才少受骑乘单位3点伤害',
   'slavs-druzhina-infantry-hussar-siege': '皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火',
   'china-chu-ko-nu': '诸葛弩与巨投争城堡产能与木金，无手推炮与攻城技师难远程清炮，轻骑前排忌硬撞长戟护卫强弓阵',
   'lithuanians-winged-hussar-handcannon': '翼骑不享圣物加攻且缺鼓风炉，正面硬撞长戟护卫强弓阵极易速崩，须绕侧或补掷矛、攻城器',
@@ -163,8 +164,8 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('a52ec28ee59c4e02c69f7cbbbd0c5511154f82f0e5afece079b5045c025b0905');
-    expect(Object.keys(formationWeaknessLock)).toHaveLength(30);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('6a7ad71bdd113ddad4c65664117f35ead84e3e72840b1619b3773f620589ab4e');
+    expect(Object.keys(formationWeaknessLock)).toHaveLength(31);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
