@@ -73,7 +73,7 @@ const formationWeaknessLock = {
   'wei-heavy-cavalry-heavy-scorpion': '双金与弩炮升级负担重，成型前怕拉扯与长戟；帝王混编配曹操光环减损显著，但严防曹操前排暴毙',
   'wei-hussar-xianbei': '鲜卑充能多箭后期输出上限有限，帝王配曹操光环可大幅减损但严防暴毙，终局仍须转重骑与弩炮',
   'wu-jian-heiguang-frontline': '重装黑光铠骑兵耗金且怕长戟阵；剑士低血变身扣远甲畏强弓齐射，仅作低成本过渡前排',
-  'jurchens-steppe-siege-field': '草原枪、铁浮屠、掷弹兵与火箭推车均耗金须控金流；铁浮屠近战盾对远程零格挡忌顶强弓齐射',
+  'jurchens-steppe-siege-field': '开阔地可单用草原枪。先保前排数量，阵地压制再补掷弹兵或重型火箭推车。四种兵都耗金，铁浮屠的近战盾不挡远程攻击。',
   'mapuche-kona-bolas': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠掷石绳骑拉扯',
   'mapuche-kona-slinger': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯',
   'mapuche-imperial-bolas-hold': '长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。',
@@ -170,6 +170,8 @@ describe('Civ formations skeleton, schema, strategy sync & 132 runtime projectio
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     const armeniansComposite = routeById.get('armenians-composite-bowman-infantry');
     expect([armeniansComposite?.title, armeniansComposite?.units.core, armeniansComposite?.units.choices, armeniansComposite?.candidate]).toEqual(['精锐复合弓箭手＋长戟兵／费雷特斯冠军剑士', [1802], [[359], [567]], undefined]);
+    const jurchensField = routeById.get('jurchens-steppe-siege-field');
+    expect([jurchensField?.title, jurchensField?.units.core, jurchensField?.units.choices, jurchensField?.candidate]).toEqual(['野战前排选草原枪或铁浮屠，火药按需补', [], [[1372], [1910]], undefined]);
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
       expect(route, id).toBeDefined();
