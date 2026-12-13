@@ -144,17 +144,20 @@ export default function BuildOrderList() {
             <span>{legacyNotice}</span>
           </p>
         )}
-        <SandboxEnvStep
-          activeCiv={activeCiv}
-          mapEnv={mapEnv}
-          activeHerd={activeHerd}
-          mapStatusNotice={mapStatusNotice}
-          onSelectCiv={selectCiv}
-          onSelectMap={selectMap}
-          onSelectTier={selectTier}
-        />
         <h2 className="sr-only">自由推演配置</h2>
-        <CustomBuildLoader />
+        <CustomBuildLoader
+          environment={
+            <SandboxEnvStep
+              activeCiv={activeCiv}
+              mapEnv={mapEnv}
+              activeHerd={activeHerd}
+              mapStatusNotice={mapStatusNotice}
+              onSelectCiv={selectCiv}
+              onSelectMap={selectMap}
+              onSelectTier={selectTier}
+            />
+          }
+        />
         <SandboxScienceFooter />
       </div>
       <p className="bo-feedback-empty">

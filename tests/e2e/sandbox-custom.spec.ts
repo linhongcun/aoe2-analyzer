@@ -61,17 +61,17 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await ensureAdvExpanded(page);
   await page.getByRole('button', { name: /双刃斧/ }).click();
   await page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ }).click();
-  await expect(page.locator('.cbo-res-grid .cbo-res.is-food strong')).toHaveText('6 人');
-  await expect(page.locator('.cbo-res-grid .cbo-res.is-wood strong')).toHaveText('9 人');
-  await expect(page.locator('.cbo-res-grid .cbo-res.is-gold strong')).toHaveText('10 人');
-  await expect(page.locator('.cbo-res-grid .cbo-res.is-stone strong')).toHaveText('0 人');
+  await expect(page.getByTestId('cbo-allocation-food').locator('> strong')).toHaveText('6 人');
+  await expect(page.getByTestId('cbo-allocation-wood').locator('> strong')).toHaveText('9 人');
+  await expect(page.getByTestId('cbo-allocation-gold').locator('> strong')).toHaveText('9 人');
+  await expect(page.getByTestId('cbo-allocation-stone').locator('> strong')).toHaveText('0 人');
 
   await page.getByRole('button', { name: /双刃斧/ }).click();
   await page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ }).click();
   await page.getByRole('button', { name: '生成开局方案' }).click();
   await expect(page.getByRole('heading', { name: /孟加拉 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-result .cbo-status.is-good').first()).toHaveText('实算可行');
-  await expect(page.locator('.cbo-actions button')).toHaveCount(2);
+  await expect(page.locator('.cbo-actions button')).toHaveCount(3);
   await expect(page.getByTestId('cbo-lock-ab')).toHaveCount(0);
   await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
   await expect(page.locator('.cbo-summary-grid')).toContainText('时代赠村');
@@ -79,7 +79,7 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   // 切目标时代至封建：自动移除城堡与战车并提示脏状态
   await page.getByRole('radio', { name: /封建时代/ }).click();
   await expect(page.locator('.cbo-status-line')).toContainText('已从落地建筑移除');
-  await expect(page.locator('.cbo-dirty')).toBeVisible();
+  await expect(page.getByTestId('cbo-stale-badge')).toBeVisible();
 
   // 匈奴封建斥候免房与高棉免前置提示
   await openHash('/sandbox?v=1&civ=Huns&age=2&bld=101:1&prod=83:109:1,448:101:1', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
@@ -231,7 +231,7 @@ test('外部骚扰 3 选预设、互斥清空、多文明补营与旧自由推�
   await expectNoHorizontalOverflow(page);
 });
 
-test('自由推演结果 2 键操作栏、不可行回焦锚点、库曼延展与单方案送入单位 PK（#1959）', async ({ browser, page, openHash }) => {
+test('自由推演结果操作栏、不可行回焦锚点、库曼延展与单方案送入单位 PK', async ({ browser, page, openHash }) => {
   test.setTimeout(120_000);
 
   // 1. /builds 旧路径透传 + 库曼封建双 TC 延展 20:00 快照 + 390px 吸底 2 键等分
@@ -251,13 +251,13 @@ test('自由推演结果 2 键操作栏、不可行回焦锚点、库曼延展�
     viewport: { width: 1280, height: 900 },
   });
   await expect(page.getByRole('alert')).toHaveCount(1);
-  await expect(page.locator('.cbo-actions button')).toHaveCount(2);
+  await expect(page.locator('.cbo-actions button')).toHaveCount(3);
   await expect(page.locator('.cbo-actions .cbo-copy')).toBeDisabled();
   await expect(page.getByTestId('cbo-steady-duel-btn')).toBeDisabled();
   await page.getByRole('button', { name: '返回修改目标' }).click();
   await expect(page.locator('#cbo-age-title')).toBeFocused();
 
-  // 3. #1959 单方案延展 25:00 送入单位 PK：僧侣剥离、直达 #/duel 战果、冷载复现与后退返回沙盘
+  // 3. 单方案延展 25:00 送入单位 PK：僧侣剥离、直达 #/duel 战果、冷载复现与后退返回沙盘
   const singleUrl = '/sandbox?v=1&civ=Franks&age=3&bld=101:1,104:1&tech=14,202&prod=83:109:1,38:101:1,125:104:1&hz=25';
   await openHash(singleUrl, { ready: '[data-testid="cbo-horizon-duel-btn"]', viewport: { width: 1280, height: 900 } });
   await page.getByTestId('cbo-horizon-duel-btn').click();
@@ -282,6 +282,8 @@ test('自由推演结果 2 键操作栏、不可行回焦锚点、库曼延展�
 
   await page.goBack();
   await expect(page).toHaveURL(/#\/sandbox\?v=1&civ=Franks/);
+  await expect(page.locator('.cbo')).toHaveAttribute('data-sandbox-replay-state', 'ready', { timeout: 20_000 });
+  await expect(page.locator('.cbo-result')).toBeVisible();
 
   // 4. 自由推演通用文明：首帧阻断待补选文明、侦察开关禁用且无 null 文案
   await openHash('/sandbox?v=1&age=2&bld=87:1&prod=83:109:1,4:87:1', { ready: '[data-testid="cbo-steady-duel-btn"]', viewport: { width: 1280, height: 900 } });

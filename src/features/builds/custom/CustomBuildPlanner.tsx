@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
@@ -6,22 +6,70 @@ import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapHasWater } from
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import { Icon } from '../../../shared/ui/Icon';
 import { toggleHarassmentPreset } from '../harassmentPresets';
-import { createCustomBuildCatalog } from './customBuildCatalog';
-import { CustomBuildForm } from './CustomBuildForm';
-import { CustomBuildResult } from './CustomBuildResult';
-import { SteadyStateCard } from './SteadyStateCard';
-import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 import '../sandboxPrimitives.css';
 import './customBuilds.css';
 import './customBuildsAdvanced.css';
 import './macroHorizon.css';
+import './sandboxConfigLayout.css';
+import './sandboxGoalSummary.css';
+import { createCustomBuildCatalog } from './customBuildCatalog';
+import { CustomBuildForm } from './CustomBuildForm';
+import { CustomBuildResult } from './CustomBuildResult';
+import { SandboxMobileSetupBar } from './SandboxMobileSetupBar';
+import { SandboxSummarySheet } from './SandboxSummarySheet';
+import { SteadyStateCard } from './SteadyStateCard';
+import { sandboxContextLabel } from './sandboxStartState';
+import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 
-/** 单一自由推演工作区（全页至多 1 个 role="alert"，issue 2004 / issue 2014）。 */
-export default function CustomBuildPlanner({ core, trees, datCivs }: { core: Core; trees: Trees; datCivs?: Readonly<Record<string, DatCivLike>> }) {
+/** 自由推演规划器编排：初始/目标配置、起点到目标摘要与结果恢复；全页至多 1 个 role=alert。 */
+export default function CustomBuildPlanner({
+  core,
+  trees,
+  datCivs,
+  environment,
+}: {
+  core: Core;
+  trees: Trees;
+  datCivs?: Readonly<Record<string, DatCivLike>>;
+  environment?: ReactNode;
+}) {
   const planner = useCustomBuildPlanner(core, trees);
   const { draft, bundle } = planner;
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
+
+  useEffect(() => {
+    const editable = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, select');
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select')) setInputFocused(true);
+    };
+    const onFocusOut = () => requestAnimationFrame(() => setInputFocused(editable()));
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!inputFocused || !window.visualViewport) return;
+    const keepFocusedControlVisible = () => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.scrollIntoView({ block: 'center' });
+    };
+    window.visualViewport.addEventListener('resize', keepFocusedControlVisible);
+    return () => {
+      window.visualViewport?.removeEventListener('resize', keepFocusedControlVisible);
+    };
+  }, [inputFocused]);
+
+  useEffect(() => {
+    if (!planner.solveError) return;
+    const frame = requestAnimationFrame(() => document.getElementById('cbo-solve-error-edit')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [planner.solveError]);
 
   const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
   const catalog = useMemo(
@@ -37,26 +85,41 @@ export default function CustomBuildPlanner({ core, trees, datCivs }: { core: Cor
     document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
     document.getElementById('cbo-age-title')?.focus({ preventScroll: true });
   };
-
+  const fixInvalid = () => {
+    if (hasInvalidHorizon) {
+      document.getElementById('cbo-horizon-input')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      document.getElementById('cbo-horizon-input')?.focus({ preventScroll: true });
+    } else edit();
+  };
   const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
   const handleAddGoldRelocate = () => {
     setHarassmentRevealSignal((v) => v + 1);
     if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate')) return;
-    planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
+    planner.updateDraft(
+      (d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }),
+      { autosolve: true },
+    );
   };
-
   const handleGenerate = () => {
-    if (!hasInvalidHorizon && planner.preview.ok) planner.generate();
+    if (hasInvalidHorizon || !planner.preview.ok) {
+      fixInvalid();
+      return;
+    }
+    planner.generate();
   };
+  const invalid = hasInvalidHorizon || !planner.preview.ok;
+  const totalVillagers = planner.preview.ok ? planner.preview.steady.requiredTotalVillagers : null;
+  const showSetupBar = !bundle;
+  const invalidText = hasInvalidHorizon ? '观察终点有误' : !planner.preview.ok ? '待修正' : null;
 
   return (
-    <div className="cbo" data-civ={draft.civ} data-sandbox-replay-state={planner.replayState}>
-      {hasInvalidHorizon && !planner.solveError && (
+    <div className={`cbo ds-grid${summaryOpen ? ' is-summary-open' : ''}${inputFocused ? ' is-input-focused' : ''}`} data-civ={draft.civ} data-sandbox-replay-state={planner.replayState}>
+      {hasInvalidHorizon && (
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-horizon-alert">
           <Icon name="circle-alert" />
           <div>
-            <strong>推演观察终点参数有误</strong>
-            <p>观察终点须在 12–30 分钟内（帝王目标可至 35 分钟），修正后可生成与复制分享链接。</p>
+            <strong>观察终点有误</strong>
+            <p>请填写 12–30 分钟，帝王时代可至 35 分钟。仅可分享与当前配置一致的可行方案。</p>
           </div>
         </div>
       )}
@@ -66,72 +129,116 @@ export default function CustomBuildPlanner({ core, trees, datCivs }: { core: Cor
           <span>分享链接已自动容错修正：{planner.notices.map((s) => s.replace(/[。；;]+$/u, '')).join('；')}。</span>
         </div>
       )}
+      {planner.solveError && (
+        <div className="cbo-banner is-alert ds-row" role={hasInvalidHorizon ? 'status' : 'alert'} data-testid="cbo-solve-error">
+          <Icon name="triangle-alert" />
+          <div>
+            <strong>方案生成失败</strong>
+            <p className="note">{planner.solveError}</p>
+            <div className="cbo-banner-actions ds-row-wrap">
+              <button type="button" id="cbo-solve-error-edit" onClick={edit}>返回修改</button>
+              <button type="button" onClick={handleGenerate} disabled={invalid || planner.isSolving}>重试生成</button>
+            </div>
+          </div>
+        </div>
+      )}
       {planner.statusMessage && (
         <p className="cbo-status-line ds-tone-link" role="status">
           {planner.statusMessage}
         </p>
       )}
-      {planner.solveError && (
-        <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-solve-error">
-          <Icon name="triangle-alert" />
-          <div>
-            <strong>推演求解失败</strong>
-            <p>这次配置未能完成计算。你可以重试，或调整参数后重新生成。</p>
-            <div className="cbo-banner-actions">
-              <button type="button" onClick={planner.retrySolve}>
-                重试
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       <div className="cbo-layout">
-        <CustomBuildForm
-          draft={draft}
-          catalog={catalog}
-          core={core}
-          siteDistances={siteDistances}
-          mapGoldDefaults={mapGoldDefaults}
-          harassmentRevealSignal={harassmentRevealSignal}
-          updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
-          setTimelineSetting={planner.setTimelineSetting}
-          onHorizonInvalidChange={setHasInvalidHorizon}
-        />
+        <div className="cbo-main ds-grid">
+          <CustomBuildForm
+            draft={draft}
+            catalog={catalog}
+            core={core}
+            trees={trees}
+            preview={planner.preview}
+            environment={environment}
+            onOpenSummary={() => setSummaryOpen(true)}
+            siteDistances={siteDistances}
+            mapGoldDefaults={mapGoldDefaults}
+            harassmentRevealSignal={harassmentRevealSignal}
+            updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
+            setTimelineSetting={planner.setTimelineSetting}
+            onHorizonInvalidChange={setHasInvalidHorizon}
+          />
+          {bundle && (
+            <CustomBuildResult
+              draft={bundle.draft}
+              result={bundle.result}
+              baseline={bundle.baseline}
+              recommendations={bundle.recommendations}
+              shareQuery={planner.shareQuery}
+              core={core}
+              ctx={ctx}
+              snapshotLookup={snapshotLookup}
+              hasInvalidHorizon={hasInvalidHorizon}
+              suppressAlert={hasInvalidHorizon}
+              isDirty={planner.isDirty}
+              isSolving={planner.isSolving}
+              solverError={Boolean(planner.solveError)}
+              previewOk={planner.preview.ok}
+              onGenerate={handleGenerate}
+              updateOverrides={planner.updateOverrides}
+              resetOverrides={planner.resetOverrides}
+              setStep={planner.setStep}
+              onEdit={edit}
+              summaryTotalVillagers={totalVillagers}
+              summaryTargetAge={draft.targetAge}
+              onOpenSummary={() => setSummaryOpen(true)}
+              onAddGoldRelocate={handleAddGoldRelocate}
+              onRevealHarassment={handleRevealHarassment}
+            />
+          )}
+        </div>
         <SteadyStateCard
           draft={draft}
           preview={planner.preview}
           core={core}
+          trees={trees}
           dirty={planner.isDirty}
           solving={planner.isSolving}
           hasInvalidHorizon={hasInvalidHorizon}
-          hasResult={!!bundle}
           onGenerate={handleGenerate}
+          hasResult={!!bundle}
+          result={bundle?.result ?? null}
+          solveFailed={Boolean(planner.solveError)}
         />
       </div>
-      {bundle && (
-        <CustomBuildResult
-          draft={bundle.draft}
-          result={bundle.result}
-          baseline={bundle.baseline}
-          recommendations={bundle.recommendations}
-          shareQuery={planner.shareQuery}
-          core={core}
-          ctx={ctx}
-          snapshotLookup={snapshotLookup}
-          hasInvalidHorizon={hasInvalidHorizon}
-          suppressAlert={hasInvalidHorizon}
-          isDirty={planner.isDirty}
-          isSolving={planner.isSolving}
-          previewOk={planner.preview.ok}
+      {showSetupBar && (
+        <SandboxMobileSetupBar
+          draft={draft}
+          totalVillagers={totalVillagers}
+          solving={planner.isSolving}
+          invalid={invalid}
+          invalidText={invalidText}
+          solveFailed={Boolean(planner.solveError)}
+          onOpenSummary={() => setSummaryOpen(true)}
           onGenerate={handleGenerate}
-          updateOverrides={planner.updateOverrides}
-          resetOverrides={planner.resetOverrides}
-          setStep={planner.setStep}
-          onEdit={edit}
-          onAddGoldRelocate={handleAddGoldRelocate}
-          onRevealHarassment={handleRevealHarassment}
+          onFix={fixInvalid}
         />
       )}
+      <SandboxSummarySheet open={summaryOpen} onClose={() => setSummaryOpen(false)} contextLabel={sandboxContextLabel(draft)}>
+        <SteadyStateCard
+          draft={draft}
+          preview={planner.preview}
+          core={core}
+          trees={trees}
+          dirty={planner.isDirty}
+          solving={planner.isSolving}
+          hasInvalidHorizon={hasInvalidHorizon}
+          onGenerate={() => {
+            setSummaryOpen(false);
+            handleGenerate();
+          }}
+          hasResult={!!bundle}
+          result={bundle?.result ?? null}
+          solveFailed={Boolean(planner.solveError)}
+          inSheet
+        />
+      </SandboxSummarySheet>
     </div>
   );
 }

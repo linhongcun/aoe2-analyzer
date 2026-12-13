@@ -1,6 +1,5 @@
 /** 沙盘顶部统一紧凑环境条（先文明、再地图、后条件档位，issue 2004 / issue 2012 / issue 2014）。 */
 import { Link } from 'react-router-dom';
-import { civs } from '../../data';
 import type { ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
 import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import type { Civ } from '../../domain/types';
@@ -27,8 +26,9 @@ export function SandboxEnvStep({
   onSelectTier: (tier: DistanceTier) => void;
 }) {
   return (
-    <section
+    <div
       className={`sbx-env-bar${mapEnv.kind === 'modeled' ? ' is-modeled' : ''}`}
+      role="group"
       aria-label="文明与地图环境"
       data-testid="build-map-env-bar"
     >
@@ -40,7 +40,6 @@ export function SandboxEnvStep({
               id="bociv"
               label="文明"
               none="通用文明"
-              emptyText={`搜索或选择文明（全部 ${civs.length} 个）`}
               value={activeCiv?.en ?? ''}
               onChange={onSelectCiv}
             />
@@ -95,6 +94,6 @@ export function SandboxEnvStep({
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

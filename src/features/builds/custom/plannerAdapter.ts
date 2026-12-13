@@ -52,14 +52,12 @@ function productionRowsFromDraft(draft: CustomBuildDraft): ProductionGoalRow[] {
   return [...(draft.tcVillagers > 0 ? [{ unitId: 83, buildingId: 109, count: draft.tcVillagers }] : []), ...draft.militaryProduction.map((x) => ({ ...x }))];
 }
 
-/** 表单草稿到领域目标；经济科技显式透传，停农纯军事时过滤 count 为 0 的 TC 行。 */
-export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
-  const production = productionRowsFromDraft(draft).filter((row) => row.count > 0);
-  const market = cloneMarketGoal(draft.market);
+/** 草稿对应的自然食物配置；供求解输入与初始情况只读摘要共用同一推导。 */
+export function naturalFoodConfigFromDraft(draft: CustomBuildDraft) {
   const model = getSandboxMapPhysicalModel(draft.mapId);
   const activeHerd: MapHerdPresetId = model && hasMapHerdChoice(model) && draft.herd === 'cow' ? 'cow' : 'sheep';
   const foodCfg = model ? projectMapToNaturalFoodConfig(model, { deerCount: draft.deer, herd: activeHerd }) : null;
-  const mapFood = foodCfg
+  return foodCfg
     ? {
         herd: activeHerd,
         sheep: foodCfg.sheep,
@@ -69,6 +67,15 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
         deerCount: draft.deer,
       }
     : { herd: 'sheep' as const, sheep: 8, boar: 2, berries: 6, deerCount: draft.deer };
+}
+
+/** 表单草稿到领域目标；经济科技显式透传，停农纯军事时过滤 count 为 0 的 TC 行。 */
+export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
+  const production = productionRowsFromDraft(draft).filter((row) => row.count > 0);
+  const market = cloneMarketGoal(draft.market);
+  const model = getSandboxMapPhysicalModel(draft.mapId);
+  const activeHerd: MapHerdPresetId = model && hasMapHerdChoice(model) && draft.herd === 'cow' ? 'cow' : 'sheep';
+  const mapFood = naturalFoodConfigFromDraft(draft);
   const siteDistances = model ? extractMapSiteDistances(model, draft.tier) : undefined;
   const harassmentMapGoldDefaults = extractMapGoldRelocateDefaults(model, draft.tier);
   const harassmentEvents = cloneHarassmentEvents(draft.harassmentEvents);
@@ -116,11 +123,14 @@ export function planDraft(ctx: PlannerContext, draft: CustomBuildDraft): CustomB
 }
 
 /** 表单右侧稳态实时预览；不复制稳态公式，直接消费领域同源实现。 */
-export function previewSteadyState(ctx: PlannerContext, draft: CustomBuildDraft): { ok: true; steady: SteadyStateSummary } | { ok: false; errors: string[] } {
+export function previewSteadyState(
+  ctx: PlannerContext,
+  draft: CustomBuildDraft,
+): { ok: true; steady: SteadyStateSummary; normalized: NormalizedCustomBuildGoal } | { ok: false; errors: string[] } {
   const validation = validateDraft(ctx, draft);
   if (!validation.ok) return { ok: false, errors: validation.errors.map((x) => x.messageZh) };
   const context = plannerCtx(ctx);
-  return { ok: true, steady: computeSteadyState(context, validation.normalized, context.eco ?? ECO) };
+  return { ok: true, steady: computeSteadyState(context, validation.normalized, context.eco ?? ECO), normalized: validation.normalized };
 }
 
 const splitOfStep = (result: CustomBuildPlanResult, phase: 'feudal-click' | 'castle-click' | 'imperial-click'): Record<Res, number> | null => {

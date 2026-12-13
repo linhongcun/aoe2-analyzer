@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
@@ -15,21 +15,21 @@ import {
 } from './customBuildCodec';
 import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
-import { planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
+import {
+  planDraft,
+  previewSteadyState,
+  recommendationsFromResult,
+  stripDraftOverrides,
+  type BaselineRecommendations,
+} from './plannerAdapter';
 
-interface PlannerResultBundle {
+export type SandboxReplayState = 'idle' | 'solving' | 'ready';
+
+export interface PlannerResultBundle {
   draft: CustomBuildDraft;
   result: CustomBuildPlanResult;
   baseline: CustomBuildPlanResult;
   recommendations: BaselineRecommendations;
-}
-
-type ExecuteSolveOptions = { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown };
-
-export function computeSandboxReplayState(state: { hasError: boolean; isSolving: boolean; pendingInitialReplay: boolean; hasBundle: boolean }): 'idle' | 'solving' | 'ready' | 'error' {
-  if (state.hasError) return 'error';
-  if (state.isSolving || state.pendingInitialReplay) return 'solving';
-  return state.hasBundle ? 'ready' : 'idle';
 }
 
 const copyDraft = (draft: CustomBuildDraft) => cloneCustomBuildDraft(draft);
@@ -67,7 +67,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [statusMessage, setStatusMessage] = useState('');
   const [isSolving, setIsSolving] = useState(false);
   const [solveError, setSolveError] = useState<string | null>(null);
-  const [initialReplayDone, setInitialReplayDone] = useState(false);
   const draftRef = useRef(draft);
   const unknownRef = useRef(unknown);
   const preservedFutureRef = useRef(preservedFuture);
@@ -76,10 +75,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const spRef = useRef(sp);
   const locationStateRef = useRef(location.state);
   const didInitialSolve = useRef(false);
+  const [initialSolveDone, setInitialSolveDone] = useState(false);
   const didCleanInitialHerd = useRef(false);
   const lastUrl = useRef(sp.toString());
   const solveToken = useRef(0);
-  const lastSolveRef = useRef<{ input: CustomBuildDraft; options: ExecuteSolveOptions } | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baselineCache = useRef(new Map<string, CustomBuildPlanResult>());
 
@@ -87,23 +86,36 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     setSpRef.current = setSp;
   }, [setSp]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     spRef.current = sp;
     locationStateRef.current = location.state;
   }, [sp, location.state]);
 
-  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
-    const query = encodeCustomBuildQuery(nextDraft, {
-      generated,
-      unknown: unknownRef.current,
-      preservedFutureParams: preservedFutureRef.current,
-    });
-    lastUrl.current = query;
-    const replace = options.replace ?? true;
-    const state = options.preserveLocationState;
-    if (replace && query === spRef.current.toString() && (state === undefined || Object.is(state, locationStateRef.current))) return;
-    setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
-  }, []);
+  const writeUrl = useCallback(
+    (nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
+      const query = encodeCustomBuildQuery(nextDraft, {
+        generated,
+        unknown: unknownRef.current,
+        preservedFutureParams: preservedFutureRef.current,
+      });
+      const replace = options.replace ?? true;
+      const currentQuery = spRef.current.toString();
+      const stateUnchanged = options.preserveLocationState === undefined || Object.is(options.preserveLocationState, locationStateRef.current);
+      if (replace && query === currentQuery && stateUnchanged) {
+        lastUrl.current = query;
+        return;
+      }
+      lastUrl.current = query;
+      const state = options.preserveLocationState;
+      setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
+    },
+    [],
+  );
+
+  const markInitialSolveDone = useCallback(() => {
+    didInitialSolve.current = true;
+    if (initial.hasPlanKeys) setInitialSolveDone(true);
+  }, [initial.hasPlanKeys]);
 
   const commitDraft = useCallback(
     (next: CustomBuildDraft, options: { generated?: boolean; replace?: boolean; sync?: boolean } = {}) => {
@@ -116,16 +128,16 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [writeUrl],
   );
 
-  const isCurrentDirty = useCallback(() => !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(draftRef.current), []);
+  const isCurrentDirty = useCallback(
+    () => !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(draftRef.current),
+    [],
+  );
 
   const executeSolve = useCallback(
-    (input: CustomBuildDraft, options: ExecuteSolveOptions = {}) => {
-      setIsSolving(true);
-      setSolveError(null);
+    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown } = {}) => {
+      const configChanged = !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(input);
+      const solveInput = configChanged ? { ...copyDraft(input), step: null } : input;
       try {
-        const configChanged = !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(input);
-        const solveInput = configChanged ? { ...copyDraft(input), step: null } : input;
-        lastSolveRef.current = { input: copyDraft(solveInput), options: { ...options } };
         const result = planDraft(ctx, solveInput);
         const baseDraft = stripDraftOverrides(solveInput);
         const baseKey = customBuildConfigKey(baseDraft);
@@ -148,21 +160,23 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
           draftRef.current = nextDraft;
           setDraft(nextDraft);
         }
+        setSolveError(null);
         setIsSolving(false);
         writeUrl(solveInput, true, { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
         if (options.message) setStatusMessage(options.message);
         if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
       } catch (error) {
+        console.error('自定义开局求解失败', error);
         setIsSolving(false);
-        setSolveError(error instanceof Error && error.message ? error.message : String(error));
-        if (options.focus !== false) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="cbo-solve-error"] button')?.focus());
+        setSolveError('方案生成失败。已保留配置，请重试或返回修改。');
+        if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-solve-error-edit')?.focus());
       }
     },
     [ctx, writeUrl],
   );
 
   const solve = useCallback(
-    (input: CustomBuildDraft, options: (ExecuteSolveOptions & { debounceMs?: number }) = {}) => {
+    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; debounceMs?: number } = {}) => {
       if (debounceTimer.current) {
         clearTimeout(debounceTimer.current);
         debounceTimer.current = null;
@@ -170,27 +184,25 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       const token = ++solveToken.current;
       const run = () => {
         if (token !== solveToken.current) return;
+        if (customBuildConfigKey(input) !== customBuildConfigKey(draftRef.current)) {
+          setIsSolving(false);
+          return;
+        }
         executeSolve(input, options);
       };
-      setIsSolving(true);
       setSolveError(null);
+      setIsSolving(true);
       if (options.debounceMs && options.debounceMs > 0) {
         debounceTimer.current = setTimeout(() => {
           debounceTimer.current = null;
           requestAnimationFrame(run);
         }, options.debounceMs);
       } else {
-        requestAnimationFrame(run);
+        requestAnimationFrame(() => requestAnimationFrame(run));
       }
     },
     [executeSolve],
   );
-
-  const retrySolve = useCallback(() => {
-    const last = lastSolveRef.current;
-    if (!last) return;
-    solve(copyDraft(last.input), { ...last.options, focus: true, debounceMs: 0 });
-  }, [solve]);
 
   useEffect(
     () => () => {
@@ -205,16 +217,21 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     const token = ++solveToken.current;
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current || didInitialSolve.current) return;
-      didInitialSolve.current = true;
-      setInitialReplayDone(true);
+      markInitialSolveDone();
       executeSolve(initial.draft, { focus: false, preserveLocationState: location.state });
     });
     return () => cancelAnimationFrame(frame);
-  }, [sp, initial, executeSolve, location.state]);
+  }, [sp, initial, executeSolve, location.state, markInitialSolveDone]);
 
   /** 未自动求解时一次性清理冷载的无效或孤立 herd 参数，保留 notices 且不与外层清洗竞态，亦不回删用户后续手选 herd=cow。 */
   useEffect(() => {
-    if (didCleanInitialHerd.current || hasPendingParentClean(sp) || !initial.shouldCleanHerd || initial.hasPlanKeys || sp.toString() !== lastUrl.current) {
+    if (
+      didCleanInitialHerd.current ||
+      hasPendingParentClean(sp) ||
+      !initial.shouldCleanHerd ||
+      initial.hasPlanKeys ||
+      sp.toString() !== lastUrl.current
+    ) {
       return;
     }
     didCleanInitialHerd.current = true;
@@ -275,14 +292,12 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         setDraft(reconciled.draft);
         if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
         if (bundleRef.current) {
-          didInitialSolve.current = true;
-          setInitialReplayDone(true);
+          markInitialSolveDone();
           executeSolve(reconciled.draft, { focus: false, replace: true, preserveLocationState: location.state });
         }
         return;
       }
-      didInitialSolve.current = true;
-      setInitialReplayDone(true);
+      markInitialSolveDone();
       const decoded = parse(current);
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
       unknownRef.current = decoded.unknown;
@@ -311,7 +326,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [sp, initial.hasPlanKeys, parse, ctx, executeSolve, location.state]);
+  }, [sp, initial.hasPlanKeys, parse, ctx, executeSolve, location.state, markInitialSolveDone]);
 
   const updateDraft = useCallback(
     (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number } = {}) => {
@@ -412,23 +427,18 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
 
   const preview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
+  const pendingInitialReplay = initial.hasPlanKeys && !initialSolveDone && !bundle && !hasPendingParentClean(sp);
+  const replayState: SandboxReplayState = isSolving || pendingInitialReplay ? 'solving' : bundle ? 'ready' : 'idle';
   const shareQuery = useMemo(
     () => encodeCustomBuildQuery(bundle ? bundle.draft : draft, { generated: true, unknown, preservedFutureParams: preservedFuture }),
     [bundle, draft, unknown, preservedFuture],
   );
-  const replayState = computeSandboxReplayState({
-    hasError: solveError !== null,
-    isSolving,
-    pendingInitialReplay: initial.hasPlanKeys && !initialReplayDone && !bundle && !hasPendingParentClean(sp),
-    hasBundle: bundle !== null,
-  });
   return {
     draft,
     notices,
     statusMessage,
     isSolving,
     solveError,
-    retrySolve,
     replayState,
     bundle,
     preview,
