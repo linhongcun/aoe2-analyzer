@@ -81,14 +81,14 @@ for (const width of WIDTHS)
 
 for (const width of [390, 1280])
   for (const theme of THEMES)
-    test(`#6 ${theme} @${width}：首页、单位、文明评分、列表和模拟器文字满足 AA`, async ({ page }) => {
+    test(`#6 ${theme} @${width}：首页、单位、阵容推荐、列表和模拟器文字满足 AA`, async ({ page }) => {
       test.setTimeout(60_000);
       await page.setViewportSize({ width, height: 900 });
       await chooseInitialTheme(page, theme);
       for (const [route, selector] of [
         ['', '#home [data-testid="home-catalog"]'],
         ['unit/531', '#unit h1'],
-        ['compare?a=Franks&b=Britons', '#ctab'],
+        ['formations', '[data-testid="formations-page"]'],
         ['units', '#ugrid .unit-row'],
         ['unit/569/Franks/4?tab=sim', '#sim .simtab'],
       ]) {

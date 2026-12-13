@@ -174,9 +174,10 @@ test('文明特色/区域单位与建筑、独特科技、背景艺术、推荐�
     if (en === 'Wei') await expect(page.locator('#formations')).toHaveCount(0);
   }
 
-  // 文明详情进入单边对比与持续生产预填当前文明
+  // 文明详情不再提供已下线对比入口，阵容推荐与持续生产预填当前文明
   await openHash('/civ/Franks', { ready: '#detail h1' });
-  await expect(page.locator('#detail a[href*="/compare?a=Franks"]').first()).toBeVisible();
+  await expect(page.locator('#detail a[href*="/compare"]')).toHaveCount(0);
+  await expect(page.locator('#detail a[href="#/formations?civ=Franks"]')).toBeVisible();
   await expect(page.locator('#detail a[href*="/production?civ=Franks"]').first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

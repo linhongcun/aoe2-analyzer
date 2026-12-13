@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { LandAxisKey, NavalAxisKey } from '../../../domain/civEvaluationTypes';
@@ -7,6 +7,7 @@ import { sliceTopWithTies, type RankedRow } from '../../../domain/dashboardRank'
 import { AgePicker, type AgePickerOption } from '../../../shared/ui/AgePicker';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { captureDashboardCivNavigation, useDashboardExpandFocus } from './useDashboardFocus';
 
 export function readDashboardFocusSection(state: unknown): string | null {
   if (!state || typeof state !== 'object') return null;
@@ -97,23 +98,20 @@ export function DashboardCivNames({ ens }: { ens: readonly string[] }) {
   );
 }
 
-export function DashboardCivLink({ en, icon = true }: { en: string; icon?: boolean }) {
+export function DashboardCivLink({ en, icon = true, boardId }: { en: string; icon?: boolean; boardId: string }) {
   const civ = civByEn(en);
   const zh = civ?.zh ?? en;
+  const key = `${boardId}:${en}`;
   return (
-    <Link className="dash-civ-link" to={`/civ/${en}`} aria-label={`${zh}，文明详情`}>
+    <Link
+      className="dash-civ-link"
+      to={`/civ/${en}`}
+      aria-label={`${zh}，文明详情`}
+      data-dash-civ-key={key}
+      onClick={(event) => captureDashboardCivNavigation(event, key, `/civ/${en}`)}
+    >
       {icon && civ && <CivIcon c={civ} alt="" />}
       <span>{zh}</span>
-    </Link>
-  );
-}
-
-export function DashboardRowCompare({ en, href, scopeLabel }: { en: string; href: string; scopeLabel: string }) {
-  const zh = civByEn(en)?.zh ?? en;
-  return (
-    <Link className="dash-row-compare" to={href} aria-label={`去对比：${zh}（${scopeLabel}）`}>
-      <Icon name="arrow-left-right" />
-      <span>去对比</span>
     </Link>
   );
 }
@@ -127,12 +125,12 @@ export function DashboardExpandButton({
 }: {
   expanded: boolean;
   total: number;
-  onToggle: () => void;
+  onToggle: (viaKeyboard: boolean) => void;
   collapseLabel?: ReactNode;
   expandLabel?: ReactNode;
 }) {
   return (
-    <button type="button" className="btn btn-secondary dash-expand-btn" aria-expanded={expanded} onClick={onToggle}>
+    <button type="button" className="btn btn-secondary dash-expand-btn" aria-expanded={expanded} onClick={(event) => onToggle(event.detail === 0)}>
       {expanded ? (
         <>
           {collapseLabel ?? (
@@ -215,18 +213,6 @@ export function DashboardAgeSegmented({
   );
 }
 
-export function DashboardRepresentativeLink({ href, a, b }: { href: string; a: string; b: string }) {
-  return (
-    <Link className="dash-rep-link" to={href}>
-      <span className="dash-rep-label">典型对比</span>
-      <span className="dash-rep-civs">
-        <DashboardCivName en={a} icon={false} /> × <DashboardCivName en={b} icon={false} />
-      </span>
-      <Icon name="arrow-right" />
-    </Link>
-  );
-}
-
 export function landAxisZh(key: LandAxisKey): string {
   return LAND_AXES.find((axis) => axis.key === key)?.zh ?? key;
 }
@@ -240,33 +226,60 @@ export function DashboardListNote({ children }: { children: ReactNode }) {
 }
 
 export function DashboardMiniRankingCard<T extends { en: string }>({
-  title, caption, ranked, expanded, onToggle, scopeLabel, compareHref, renderMetrics, renderExtraBadges, headerExtra, className = '',
+  title,
+  caption,
+  ranked,
+  expanded,
+  onToggle,
+  boardId,
+  renderMetrics,
+  renderExtraBadges,
+  headerExtra,
+  className = '',
 }: {
-  title: string; caption: ReactNode; ranked: readonly RankedRow<T>[]; expanded: boolean; onToggle: () => void;
-  scopeLabel: string; compareHref: (en: string) => string; renderMetrics: (row: T) => ReactNode;
-  renderExtraBadges?: (row: T) => ReactNode; headerExtra?: ReactNode; className?: string;
+  title: string;
+  caption: ReactNode;
+  ranked: readonly RankedRow<T>[];
+  expanded: boolean;
+  onToggle: () => void;
+  boardId: string;
+  renderMetrics: (row: T) => ReactNode;
+  renderExtraBadges?: (row: T) => ReactNode;
+  headerExtra?: ReactNode;
+  className?: string;
 }) {
   const shown = expanded ? ranked : sliceTopWithTies(ranked);
   const narrowCapCount = expanded ? shown.length : sliceTopWithTies(ranked, 5).length;
+  const listRef = useRef<HTMLOListElement>(null);
+  const expandFocus = useDashboardExpandFocus();
   return (
     <article className={`dash-subcard ${className ? `${className} ` : ''}ds-card`}>
-      <header className="dash-subcard-head ds-row-between"><h3>{title}</h3><span className="dash-count-pill num nw">{ranked.length} 国</span></header>
+      <header className="dash-subcard-head ds-row-between">
+        <h3>{title}</h3>
+        <span className="dash-count-pill num nw">{ranked.length} 国</span>
+      </header>
       {headerExtra}
       <p className="dash-subcard-caption ds-muted-xs">{caption}</p>
-      <ol className="dash-mini-ranking ds-grid-sm ds-list-reset">
+      <ol ref={listRef} className="dash-mini-ranking ds-grid-sm ds-list-reset">
         {shown.map(({ rank, tied, item: row }, index) => (
           <li key={row.en} className={!expanded && index >= narrowCapCount ? 'dash-row-wide-only' : undefined}>
             <div className="dash-mini-main ds-row-wrap">
               <DashboardRankBadge rank={rank} tied={tied} />
-              <DashboardCivLink en={row.en} />
+              <DashboardCivLink en={row.en} boardId={boardId} />
               {renderExtraBadges?.(row)}
-              <DashboardRowCompare en={row.en} href={compareHref(row.en)} scopeLabel={scopeLabel} />
               <div className="dash-mini-metrics ds-text2-xs">{renderMetrics(row)}</div>
             </div>
           </li>
         ))}
       </ol>
-      <DashboardExpandButton expanded={expanded} total={ranked.length} onToggle={onToggle} />
+      <DashboardExpandButton
+        expanded={expanded}
+        total={ranked.length}
+        onToggle={(viaKeyboard) => {
+          expandFocus({ resolveContainer: () => listRef.current, expanded, viaKeyboard });
+          onToggle();
+        }}
+      />
     </article>
   );
 }

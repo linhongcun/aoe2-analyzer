@@ -224,8 +224,7 @@
   gap: var(--space-2);
   margin-top: var(--space-5);
 }
-.civ-read .civ-identity .civ-techtree-cta,
-.civ-read .civ-identity .civ-compare-cta {
+.civ-read .civ-identity .civ-techtree-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -246,13 +245,6 @@
   color: var(--color-home-hero-on-accent);
 }
 .civ-read .civ-identity .civ-techtree-cta:hover { background: var(--color-home-hero-accent-hover); }
-.civ-read .civ-identity .civ-compare-cta,
-.civ-read .civ-identity .civ-compare-cta:hover {
-  border: 1px solid var(--color-home-hero-btn-border);
-  background: var(--color-home-hero-btn-bg);
-  color: var(--color-home-hero-text);
-}
-.civ-read .civ-identity .civ-compare-cta:hover { background: var(--color-home-hero-btn-bg-hover); }
 .civ-read .civ-identity .civ-primary-actions .ic {
   width: 17px;
   height: 17px;
@@ -466,10 +458,10 @@
 }
 .civ-read .civ-core-error button:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
 
-/* 页末工具：桌面五列，中窄屏两列且末项通栏居中。 */
+/* 页末工具：桌面四列，中窄屏两列。 */
 .civ-read .civ-more-tools {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
@@ -536,7 +528,6 @@
   .civ-read .civ-identity .civ-crest { width: 60px; height: 60px; }
   .civ-read .civ-identity h1 { font-size: 36px; }
   .civ-read .civ-more-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .civ-read .civ-more-tools > .civ-more-tool:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 @media (max-width: 720px) {
@@ -616,12 +607,11 @@
   .civ-read .civ-identity h1 span { font-size: 14px; }
   .civ-read .civ-primary-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     margin-top: var(--space-4);
   }
-  .civ-read .civ-identity .civ-techtree-cta,
-  .civ-read .civ-identity .civ-compare-cta {
+  .civ-read .civ-identity .civ-techtree-cta {
     min-height: 48px;
     padding-inline: 8px;
     font-size: var(--fs-sm);
@@ -669,8 +659,7 @@
   .civ-read .ds-shell { --ds-gutter: 16px; }
   .civ-read .civ-identity .dh-hero-body { padding: var(--space-4); }
   .civ-read .civ-top-actions .civ-list-link { padding-inline: 10px; }
-  .civ-read .civ-identity .civ-techtree-cta,
-  .civ-read .civ-identity .civ-compare-cta { font-size: var(--fs-xs); }
+  .civ-read .civ-identity .civ-techtree-cta { font-size: var(--fs-xs); }
   .civ-read .civ-more-tools { gap: var(--space-2); }
   .civ-read .civ-more-tool,
   .civ-read .civ-more-tool:hover { font-size: var(--fs-xs); white-space: normal; }

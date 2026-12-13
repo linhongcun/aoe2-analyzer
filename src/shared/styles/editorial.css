@@ -32,7 +32,7 @@ small { font-size: var(--fs-sm); }
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: var(--space-3);
 }
-.stat td:not(:first-child), .stat th:not(:first-child), .compare-score { text-align: right; font-family: var(--font-num); }
+.stat td:not(:first-child), .stat th:not(:first-child) { text-align: right; font-family: var(--font-num); }
 .stat td:first-child, .stat th:first-child { text-align: left; }
 .ulink { line-height: 1.7; }
 /* issue 2057：全局搜索头栏控件、三分组标题、加成 2 行收敛与专页跳转项 */

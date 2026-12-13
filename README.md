@@ -6,7 +6,7 @@
 
 ## 模块 / Modules
 
-全站共 18 项在役入口，按 [`src/shared/nav/pageRegistry.ts`](src/shared/nav/pageRegistry.ts) 分为「战斗模拟（4）」「经济与建造（6）」「资料与对比（8）」三大分区；目录条目总数以站点实际展示与 `data/sources/data_sources.json` 为准。
+全站共 18 项在役入口，按 [`src/shared/nav/pageRegistry.ts`](src/shared/nav/pageRegistry.ts) 分为「战斗模拟（5）」「经济与建造（6）」「资料与数据（7）」三大分区；目录条目总数以站点实际展示与 `data/sources/data_sources.json` 为准。
 
 ### 战斗模拟
 
@@ -14,6 +14,7 @@
 | ---------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 单位 PK    | `#/duel`             | 2D 逐单位实战仿真与 Canvas 回放，支持 `1v1` / `N vs M` / `等资源`（含加权性价比）/ `混编` 四模式；支持高地坡度、散阵/窄口战场环境、单侧最高 120 实体规模、特色战斗机制与状态特效、远程溅射与友军误伤；混编支持每侧最多 3 座陆战防御建筑槽（瞭望箭塔、警戒箭塔、大型箭塔、城堡、城镇中心、炮塔、城楼、营垒、强化教堂 9 种）、驻军配置、3 档摆位（阵前抗伤 / 居中护兵 / 阵后火力）及主副弹丸齐射、爆塔弹兵与 2D 战场渲染；保留升级前方案对照与分享 |
 | 科技模拟器 | `#/simulator`        | 选择文明、时代、科技与团队加成，查看单位与建筑满科属性、克制加成与累计研究费用                                                                                                                                                                      |
+| 阵容推荐   | `#/formations`       | 按文明查看配兵建议、核心短板和测算入口                                                                                                                                                                                |
 | 攻城拆建筑 | `#/siege`            | 按攻城单位、数量、文明与科技配置估算拆建筑理想齐射击数、游戏秒与 1.7× 现实秒                                                                                                                                                                        |
 | 驻军回血   | `#/garrison-healing` | 核对建筑驻留与治疗资格、草药效果及单位生命科技下的单目标理论恢复时间（旧地址 `#/garrison`、`#/garrison-general` 自动跳转）                                                                                                                          |
 
@@ -28,11 +29,10 @@
 | 圣物收益     | `#/relic-income` | 按 1v1 已生效圣物数量与时长，分开估算黄金与食物固定收入并标明本方加成来源                                                                                          |
 | 市场买卖     | `#/market`       | 按文明、库存、行情与交易顺序逐笔估算市场买卖报价、库存预算与两份方案收支（游戏内部小数余额可能造成累计差异）                                                       |
 
-### 资料与对比
+### 资料与数据
 
 | 模块         | 路由                                | 说明                                                                                                                                                   |
 | ------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 文明对比     | `#/compare`                         | 对照两个文明的资料差异、特色兵种与科技、参考开局及基于游戏数据派生的陆战 7 维与海战 6 维客观能力（各项指数仅作备战对照，不代表实战胜率或精确战力）     |
 | 1v1 数据看板 | `#/dashboard`                       | 按 6 个专题速查 1v1 备战数据：各时代强势、后期缺金榜、满科之最、提前解锁、经济与爆兵、实战冷知识（所有分值仅作备战对照，不代表实战胜率）               |
 | 文明         | `#/civs`、`#/civ/:en`               | 按必备单位与科技组合筛选、复制完整筛选链接；详情含定位、特色单位/科技、文明加成与**完整科技树（`#/civ/:en?tab=techtree`，旧地址 `#/tree/:civ` 自动跳转，`#/tree` 与 `#/list` 跳转至 `#/civs`）** |
 | 单位         | `#/units`、`#/unit/:id`             | 按作战单位家族计（精锐版并入对应单位），含属性、克制、升级路线、普通/精锐切换与交互式科技加成面板（内嵌科技模拟器）                                    |
@@ -116,7 +116,7 @@ GitHub Actions（`.github/workflows/ci.yml`）对每个 PR/push 运行 static、
 - 单位/科技数据与图标（`public/img/units/`、`public/img/techs/`）：高清版取自 [denniske/aoe2companion](https://github.com/denniske/aoe2companion) 的 256px DE 图标（缩放为 128px WebP，`scripts/icons_hires.py`），未覆盖的少数图标回退到 aoe2techtree 48px 原图（游戏图像 © Microsoft）
 - 属性/资源图标（`public/img/stats/`，40px WebP）：来自 [Age of Empires Fandom Wiki](https://ageofempires.fandom.com/)（如 Hpicon_aoe2de.png、Attack_cur.png、Armoricon_aoe2de.png、AoE2DE_icon_*.png、Aoe2de_food.png 等；Wiki 内容 CC BY-SA，游戏图像 © Microsoft）
 - 文明图标（`public/img/civs/`）：取自 [denniske/aoe2companion](https://github.com/denniske/aoe2companion)（`assets/civilizations/de/`），缩放为 96px WebP。原始素材 © Microsoft Corporation。
-- 文明背景插画（`src/shared/assets/civ-backgrounds/`，由文明详情、文明对比与单位 PK 共用）：按 [AoE2 Companion 固定提交 `d9e9ef6` 的文明映射](https://github.com/denniske/aoe2companion/blob/d9e9ef68c761b3bd5304f704629662d41bee2d96/src/helper/civs.ts) 选择 `assets/history/civs/` 与 `civs2/` 中的对应素材，覆盖当前 56 文明（54 份不同原图，沿用上游共图关系）。`data/reference/civs/backgrounds.source.json` 保留原图/输出指纹和尺寸；运行 `python3 scripts/import_backgrounds.py [--check]` 可导入或核验。使用 Pillow 12.3.0 / libwebp 1.6.0 无损转换 WebP，不缩放，保留透明度；原始游戏美术 © Microsoft，依 Microsoft Game Content Usage Rules 使用，不在本项目 MIT 许可范围。素材由 Vite 本地打包，每次只请求当前文明插画，无运行时 GitHub/CDN 依赖。
+- 文明背景插画（`src/shared/assets/civ-backgrounds/`，由文明详情与单位 PK 共用）：按 [AoE2 Companion 固定提交 `d9e9ef6` 的文明映射](https://github.com/denniske/aoe2companion/blob/d9e9ef68c761b3bd5304f704629662d41bee2d96/src/helper/civs.ts) 选择 `assets/history/civs/` 与 `civs2/` 中的对应素材，覆盖当前 56 文明（54 份不同原图，沿用上游共图关系）。`data/reference/civs/backgrounds.source.json` 保留原图/输出指纹和尺寸；运行 `python3 scripts/import_backgrounds.py [--check]` 可导入或核验。使用 Pillow 12.3.0 / libwebp 1.6.0 无损转换 WebP，不缩放，保留透明度；原始游戏美术 © Microsoft，依 Microsoft Game Content Usage Rules 使用，不在本项目 MIT 许可范围。素材由 Vite 本地打包，每次只请求当前文明插画，无运行时 GitHub/CDN 依赖。
 - 地图目录与预览（`data/game/mapCatalog.json`、`public/img/maps/`）：中英名称和地图说明来自 [AoE2 Companion 简中](https://data.aoe2companion.com/api/maps?language=zh-hans)及[英文接口](https://data.aoe2companion.com/api/maps?language=en)的 2026-10-25 归档快照（`data/sources/map_catalog_source/`，以解析后的 normalized JSON 保存并校验 SHA256）；图像取自 [denniske/aoe2companion 固定提交 `155d645`](https://github.com/denniske/aoe2companion/tree/155d64511a22570ff49b47edb73355464063e428/app/assets/maps)（2023-05-19）。`scripts/map_previews.py` 逐张校验原图 SHA256 和已核实尺寸，保持原比例生成本地 WebP；`scripts/map_catalog_build.py` 联合双语来源、预览清单和 `data/sources/map_catalog_meta.json` 的本站分类及提示生成目录。仅收录两种来源都可核实的 83 张具名标准随机地图，排除模式选项，不声称覆盖当前全部地图或实时天梯池；常见优先是编辑排序。大部分原图为 420×420，阿塔卡马为 423×420，不裁剪地形。原始游戏美术和游戏内地图说明 © Microsoft Corporation，依 Microsoft Game Content Usage Rules 使用，不属于本项目 MIT 许可。图片与目录随站点发布，无运行时 CDN/API 请求。
 - 本站不使用 AI 生成或重绘的配图。
 

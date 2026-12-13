@@ -40,6 +40,20 @@ describe('页面登记表 #283', () => {
     expect(LAZY_COMPONENTS).not.toContain('ContentGuide');
   });
 
+  it('退役的 /compare 是无元数据的声明式首页重定向', () => {
+    const compare = PAGES.find((page) => page.key === 'compare')!;
+    expect(compare).toMatchObject({ path: '/compare', kind: 'redirect', redirectTo: '/', entry: 'none' });
+    expect(compare.component).toBeUndefined();
+    expect(compare.lane).toBeUndefined();
+    expect(compare.metaTitle).toBeUndefined();
+    expect(compare.metaDescription).toBeUndefined();
+    expect(compare.redirectKeepSearch).toBeUndefined();
+    expect(compare.aliases).toBeUndefined();
+    expect(compare.searchAliases).toBeUndefined();
+    expect(LAZY_COMPONENTS).not.toContain('Compare');
+    expect(PAGE_META['/compare']).toBeUndefined();
+  });
+
   it('懒加载组件和登记表里的 component 一一对应', () => {
     const binding = readFileSync('src/app/pageRegistry.tsx', 'utf8');
     const used = new Set(PAGES.flatMap((page) => (page.component && page.component !== 'Home' ? [page.component] : [])));
@@ -101,7 +115,7 @@ describe('页面登记表 #283', () => {
     expect(home).toContain('HOME_GROUPS.map');
     expect(home).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
     expect(home).toContain('HOME_QUICK_SECTIONS.map');
-    expect(HOME_QUICK_SECTIONS.map((section) => section.key)).toEqual(['units', 'compare', 'production']);
+    expect(HOME_QUICK_SECTIONS.map((section) => section.key)).toEqual(['units', 'formations', 'production']);
     const economy = HOME_GROUPS.find((group) => group.key === 'economy')!;
     expect(economy.sections.map((section) => section.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
     expect(WIKI.filter((section) => !section.hideNav).map((section) => section.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);

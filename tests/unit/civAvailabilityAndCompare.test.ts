@@ -1,6 +1,6 @@
 /**
  * Consolidated civAvailability (485 entities + 5 subforms), civRoute casing, CivPicker enterTarget,
- * opening build selection, compare query/facts, and #42/#799 build-sim civ mechanisms (Huns, Spanish,
+ * opening build selection, and #42/#799 build-sim civ mechanisms (Huns, Spanish,
  * Goths, v0.6/v0.7 civ bonuses & Chinese/Khmer CivModel contract).
  */
 import { describe, expect, it } from 'vitest';
@@ -40,14 +40,11 @@ import {
 } from '../../src/domain/civAvailability';
 import { openingBuildIds } from '../../src/domain/civOpening';
 import { catalogCivByRouteEn, civEnCasePath } from '../../src/domain/civRoute';
-import { resolveCompareQuery, selectCompareCivilization, swapCompareCivilizations } from '../../src/domain/compare';
-import { parseCompareFact } from '../../src/domain/compareFactFormat';
 import { khmerModel } from '../../src/domain/khmerEconomy';
 import { simSupport as simSupportFn, simSupportReasons } from '../../src/domain/simSupport';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { noHouseCompareText, noteParts } from '../../src/features/builds/timelineModel';
 import { selectOpeningBuilds } from '../../src/domain/openingBuildChoices';
-import { COMPARE_LEDE } from '../../src/features/compare/components/Compare';
 import { civMatches, enterTarget } from '../../src/shared/ui/CivPicker';
 
 const E = ecoRaw as unknown as EcoData;
@@ -66,7 +63,7 @@ const noTree = (civ: string): EcoData => {
 };
 const reach = (id: string, civ: string, age: string, e: EcoData = E) => simulateBuild(bo(id), civ, e, ups).ageUps.find((a) => a.age === age)!.reachAt;
 
-describe('civAvailability, civRoute casing, CivPicker enterTarget, opening builds & compare codec (#73 / #480 / #521 / #941 / #974 / #1285 / #1822)', () => {
+describe('civAvailability, civRoute casing, CivPicker enterTarget, opening builds (#73 / #480 / #521 / #941 / #974 / #1285 / #1822)', () => {
   it('validates civAvailability 5 states, 12-item collapse, unknown fallback & all 485 real entities + 5 subforms', () => {
     expect([
       classifyCivAvailability(0, 0, 56, 56),
@@ -77,7 +74,10 @@ describe('civAvailability, civRoute casing, CivPicker enterTarget, opening build
       CIV_AVAILABILITY_COLLAPSE_LIMIT,
     ]).toEqual(['empty', 'all', 'unique', 'majority', 'minority', 12]);
 
-    const thirteen = resolveCivAvailability(civs.slice(0, 13).map((c) => c.en), civs).available;
+    const thirteen = resolveCivAvailability(
+      civs.slice(0, 13).map((c) => c.en),
+      civs,
+    ).available;
     expect(sliceCivAvailabilityList(thirteen, false)).toMatchObject({ hiddenCount: 1, collapsible: true });
     expect(sliceCivAvailabilityList(thirteen, true)).toMatchObject({ hiddenCount: 0, collapsible: true });
     const mixed = resolveCivAvailability([...civs.slice(0, 55).map((c) => c.en), 'UnknownCiv'], civs);
@@ -100,11 +100,13 @@ describe('civAvailability, civRoute casing, CivPicker enterTarget, opening build
     expect(states).toEqual({ empty: 0, all: 17, unique: 159, majority: 30, minority: 42 });
   });
 
-  it('enforces civRoute case normalization, CivPicker enterTarget, opening build selection & compare query/facts', () => {
+  it('enforces civRoute case normalization, CivPicker enterTarget, opening build selection', () => {
     expect(catalogCivByRouteEn(civs, 'franks')?.en).toBe('Franks');
     expect(catalogCivByRouteEn(civs, 'Tartars')).toBeUndefined();
     expect([civEnCasePath(civs, 'Franks'), civEnCasePath(civs, 'franks'), civEnCasePath(civs, 'FRANKS', '/bonus/team')]).toEqual([
-      undefined, '/civ/Franks', '/civ/Franks/bonus/team',
+      undefined,
+      '/civ/Franks',
+      '/civ/Franks/bonus/team',
     ]);
     expect(new Set(civs.map((c) => c.en.toLowerCase())).size).toBe(civs.length);
 
@@ -117,31 +119,36 @@ describe('civAvailability, civRoute casing, CivPicker enterTarget, opening build
     expect(enterTarget('', '', allOpts, 0, civs, true)).toBe('');
 
     // Opening build selection (#480)
-    expect(selectOpeningBuilds(civs.find((c) => c.en === 'Tatars')!, buildOrders)).toMatchObject({ kind: 'listed' });
-    expect(selectOpeningBuilds(civs.find((c) => c.en === 'Varangians')!, buildOrders)).toMatchObject({ kind: 'generic' });
+    expect(
+      selectOpeningBuilds(
+        civs.find((c) => c.en === 'Tatars')!,
+        buildOrders,
+      ),
+    ).toMatchObject({ kind: 'listed' });
+    expect(
+      selectOpeningBuilds(
+        civs.find((c) => c.en === 'Varangians')!,
+        buildOrders,
+      ),
+    ).toMatchObject({ kind: 'generic' });
     for (const c of civs) {
       const res = selectOpeningBuilds(c, buildOrders);
       const listed = buildOrders.filter((b) => b.civs.includes(c.en));
       expect(res.kind, c.en).toBe(listed.length ? 'listed' : 'generic');
       if (!listed.length) expect(res.builds.map((b) => b.id)).toEqual(openingBuildIds(c.op).filter((id) => buildOrders.some((b) => b.id === id)));
     }
-
-    // Compare query, swap & parseCompareFact (#521 / #941 / #1285)
-    expect(COMPARE_LEDE.length).toBeGreaterThan(0);
-    expect(resolveCompareQuery('?a=Jurchens')).toMatchObject({ a: 'Jurchens', b: 'Armenians', needsReplace: true, autoPicked: true });
-    expect(resolveCompareQuery('?b=Chinese')).toMatchObject({ a: 'Armenians', b: 'Chinese', needsReplace: true, autoPicked: true });
-    expect(resolveCompareQuery('?a=Unknown')).toMatchObject({ a: 'Franks', b: 'Britons' });
-    expect(selectCompareCivilization('?x=1&a=Jurchens', 'b', 'Chinese')).toBe('?x=1&a=Jurchens&b=Chinese');
-    expect(swapCompareCivilizations('?a=Franks&b=Britons&x=1')).toBe('?a=Britons&b=Franks&x=1');
-    expect(swapCompareCivilizations('?a=Franks&b=Franks')).toBeNull();
-    expect(parseCompareFact(civs.find((c) => c.en === 'Sicilians')!.ct)).toMatchObject({ main: '第一次十字军东征', en: 'First Crusade' });
-    expect(parseCompareFact('示例科技 (测试效果 -20%)|Sample Tech')).toEqual({ main: '示例科技', en: 'Sample Tech', desc: '测试效果 -20%' });
   });
 });
 
 describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 civs & CivModel contract', () => {
   it('models Huns no-house simulation, -100 start wood, horse irrelevant notes & houseText splicing', () => {
-    expect([civNoHouses(E, 'Huns'), civNoHouses(E, 'Generic'), simSupportFn('Huns'), simSupportReasons('Huns').length, SOURCE_PENDING_CIVS.Huns]).toEqual([true, false, true, 0, undefined]);
+    expect([civNoHouses(E, 'Huns'), civNoHouses(E, 'Generic'), simSupportFn('Huns'), simSupportReasons('Huns').length, SOURCE_PENDING_CIVS.Huns]).toEqual([
+      true,
+      false,
+      true,
+      0,
+      undefined,
+    ]);
     expect([unhandledEffects(E, 'Huns', buildOrders), unknownCivEffects(E, buildOrders)]).toEqual([[], []]);
     expect(runBuild('scouts-18', 'Huns', E, false).steps[0]!.stock.wood - runBuild('scouts-18', 'Generic', E, false).steps[0]!.stock.wood).toBe(-100);
 
@@ -160,17 +167,27 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     }
     const stripped = stripHouses(bo('scouts-18'));
     expect(stripped.steps[0]!.actions).toEqual([{ type: 'gather', task: 'sheep', count: 3 }]);
-    expect(noHouseCompareText({ earlierSec: 20.8, startWoodDelta: -100, woodNet: 0 }, '封建')).toBe('比通用：到达封建 早 0:20 · 木材按净值省 0（起始少 100 木）');
-    expect(noteParts(bo('scouts-18').steps[0]!.note!, bo('scouts-18').steps[0]!.houseText, true).filter((p) => !p.skip).map((p) => p.text).join('')).toBe('开局 3 个村民：去吃羊；城镇中心立即排村民。');
+    expect(noHouseCompareText({ earlierSec: 20.8, startWoodDelta: -100, woodNet: 0 }, '封建')).toBe(
+      '比通用：到达封建 早 0:20 · 木材按净值省 0（起始少 100 木）',
+    );
+    expect(
+      noteParts(bo('scouts-18').steps[0]!.note!, bo('scouts-18').steps[0]!.houseText, true)
+        .filter((p) => !p.skip)
+        .map((p) => p.text)
+        .join(''),
+    ).toBe('开局 3 个村民：去吃羊；城镇中心立即排村民。');
     expect(civSimNotes(E, 'Huns')).toContain('马的食物未计入');
     expect([reach('scouts-18', 'Huns', 'feudal'), reach('drush-fc', 'Huns', 'castle'), reach('fast-castle-boom', 'Huns', 'castle')]).toEqual([
-      expect.closeTo(556.2, 1), expect.closeTo(1055.0, 1), expect.closeTo(946.6, 1),
+      expect.closeTo(556.2, 1),
+      expect.closeTo(1055.0, 1),
+      expect.closeTo(946.6, 1),
     ]);
   });
 
   it('models Spanish +20g tech refund, Goths hunt/loom/militia discounts, v0.6 civ bonuses & 56-civ support', () => {
     const scope = simScope(E, buildOrders);
-    for (const r of E.civEco.Spanish!) for (const e of r.effects) expect(['handled', 'irrelevant']).toContain(classifyCivEffect(e, r as { source?: string; tech?: number }, scope).kind);
+    for (const r of E.civEco.Spanish!)
+      for (const e of r.effects) expect(['handled', 'irrelevant']).toContain(classifyCivEffect(e, r as { source?: string; tech?: number }, scope).kind);
     expect(runBuild('feudal-drush-18', 'Spanish').steps.at(-1)!.stock.gold - runBuild('feudal-drush-18', 'Generic').steps.at(-1)!.stock.gold).toBe(40);
     expect(runBuild('drush-fc', 'Spanish').ageUps[1]!.clickAt).toBeLessThan(runBuild('drush-fc', 'Generic').ageUps[1]!.clickAt);
     expect(runBuild('maa-archers-18', 'Spanish').steps[8]!.startAt - runBuild('maa-archers-18', 'Generic').steps[8]!.startAt).toBeCloseTo(-36.4, 0);
@@ -181,12 +198,31 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     expect(animalFood(E, 'Goths', 'boar')).toBeCloseTo(E.animals!.boar!.food * 1.23, 6);
     expect(simulateBuild(bo('drush-fc'), 'Goths', E, ups).steps.find((s) => s.entity?.id === '74')!.cost).toMatchObject({ food: 42.5, gold: 17 });
     expect(simulateBuild(bo('feudal-drush-18'), 'Goths', E, ups).steps.find((s) => s.entity?.id === '74')!.cost).toMatchObject({ food: 40, gold: 16 });
-    const loomProbe = { ...bo('scouts-18'), id: 'goths-loom', target: { age: 2 as const, vils: 3 }, steps: [{ vils: 3, actions: [{ type: 'gather' as const, task: 'sheep' as const, count: 3 }, { type: 'research' as const, tech: 22 }], note: 'loom' }] };
-    expect(simulateBuild(loomProbe, 'Goths', without('Goths', 343), ups, { walkTiles: 4 }).steps[0]!.doneAt! - simulateBuild(loomProbe, 'Goths', E, ups, { walkTiles: 4 }).steps[0]!.doneAt!).toBeCloseTo(24, 1);
+    const loomProbe = {
+      ...bo('scouts-18'),
+      id: 'goths-loom',
+      target: { age: 2 as const, vils: 3 },
+      steps: [
+        {
+          vils: 3,
+          actions: [
+            { type: 'gather' as const, task: 'sheep' as const, count: 3 },
+            { type: 'research' as const, tech: 22 },
+          ],
+          note: 'loom',
+        },
+      ],
+    };
+    expect(
+      simulateBuild(loomProbe, 'Goths', without('Goths', 343), ups, { walkTiles: 4 }).steps[0]!.doneAt! -
+        simulateBuild(loomProbe, 'Goths', E, ups, { walkTiles: 4 }).steps[0]!.doneAt!,
+    ).toBeCloseTo(24, 1);
 
     // Representative v0.6 civ bonuses (Persians, Aztecs, Malay, Italians, Muisca, Burgundians, Vietnamese, Cumans, Danes, Incas)
     const st = (c: string) => runBuild('drush-fc', c).steps[0]!.stock;
-    expect([st('Persians').food - st('Generic').food, st('Aztecs').gold - st('Generic').gold, st('Dravidians').wood - st('Generic').wood]).toEqual([50, 50, 200]);
+    expect([st('Persians').food - st('Generic').food, st('Aztecs').gold - st('Generic').gold, st('Dravidians').wood - st('Generic').wood]).toEqual([
+      50, 50, 200,
+    ]);
     expect(reach('feudal-drush-18', 'Malay', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Malay', 'feudal', without('Malay', 634)));
     expect(reach('feudal-drush-18', 'Italians', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Italians', 'feudal', noTree('Italians')));
     expect(reach('fast-castle-boom', 'Danes', 'feudal')).toBeLessThan(reach('fast-castle-boom', 'Danes', 'feudal', without('Danes', 1494)));
@@ -198,7 +234,14 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     expect(Object.keys(E.civEco)).toHaveLength(56);
     for (const c of Object.keys(E.civEco)) expect(simSupport(E, c, buildOrders), c).toEqual({ supported: true, reasons: [] });
     const badEco = structuredClone(E);
-    badEco.civEco.Danes!.push({ source: 'bonus', tech: -1, name: 'probe', age: 1, requires: [], effects: [{ kind: 'res', res: 9999, op: 'add', v: 1 }] } as never);
+    badEco.civEco.Danes!.push({
+      source: 'bonus',
+      tech: -1,
+      name: 'probe',
+      age: 1,
+      requires: [],
+      effects: [{ kind: 'res', res: 9999, op: 'add', v: 1 }],
+    } as never);
     expect(unhandledEffects(badEco, 'Danes').length).toBeGreaterThan(0);
 
     expect([chineseModel.civ, khmerModel.civ, Object.keys(whitelistV070).length, currentFinalCivs.datBuild]).toEqual(['Chinese', 'Khmer', 19, 188329]);
@@ -208,7 +251,13 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     for (const c of ['Poles', 'Romans']) {
       for (const id of ['archers-19', 'drush-fc', 'fast-castle-boom', 'feudal-drush-18', 'maa-archers-18', 'scouts-18']) {
         const tl = simulateBuild(bo(id), c, E, ups);
-        expect({ steps: tl.steps.map((s) => ({ doneAt: s.doneAt, stock: s.stock })), ageUps: tl.ageUps.map((a) => ({ age: a.age, clickAt: a.clickAt, reachAt: a.reachAt })) }, `${c}/${id}`).toEqual(exp70[`${c}/${id}`]);
+        expect(
+          {
+            steps: tl.steps.map((s) => ({ doneAt: s.doneAt, stock: s.stock })),
+            ageUps: tl.ageUps.map((a) => ({ age: a.age, clickAt: a.clickAt, reachAt: a.reachAt })),
+          },
+          `${c}/${id}`,
+        ).toEqual(exp70[`${c}/${id}`]);
       }
     }
   });

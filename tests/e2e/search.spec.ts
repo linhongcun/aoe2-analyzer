@@ -83,7 +83,7 @@ test('全局搜索空态 6 项高频直达、键盘导航与焦点归还、已�
   const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
   const options = dialog.getByRole('listbox', { name: '搜索结果', exact: true }).getByRole('option');
   await expect(options).toHaveCount(6);
-  await expect(dialog.locator('[role="option"] .cmdk-t b')).toHaveText(['沙盘', '单位 PK', '生产与费用', '科技模拟器', '文明对比', '文明']);
+  await expect(dialog.locator('[role="option"] .cmdk-t b')).toHaveText(['沙盘', '单位 PK', '生产与费用', '科技模拟器', '阵容推荐', '文明']);
 
   // 已退役入口零命中
   for (const retired of ['开一局', '手填复盘', '团战分工', '对局助手', '侦察辨析']) {
@@ -365,8 +365,14 @@ test('全局搜索加成截断跳转 #/bonuses?q=、主满 0/N 与纯拼音降�
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/#\/bonuses\?q=%E5%9F%8E%E5%A0%A1$/);
   await expect(page.locator('#bq')).toHaveValue('城堡');
-  await expect(page.getByRole('radiogroup', { name: '类别', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('radiogroup', { name: '计入', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radiogroup', { name: '类别', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(page.getByRole('radiogroup', { name: '计入', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await expect(page.locator('#blist li')).toHaveCount(castleBonusTotal);
 
   // 手动修改与清空 #bq 绝不被 URL 参数回写覆盖

@@ -35,7 +35,6 @@ import {
   type NavalEvalSliceKey,
   type NavalEvaluationData,
 } from '../../src/domain/civEvaluationTypes';
-import { resolveCompareQuery, selectCompareCivilization, selectCompareEvalSlice, swapCompareCivilizations } from '../../src/domain/compare';
 import { modeledFullProjectiles } from '../../src/domain/duelFighter';
 import { civStatus, makeSimContext } from '../../src/domain/simulator';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
@@ -50,7 +49,9 @@ const pinnedNaval = Object.fromEntries(
 
 const navalIdx = { galley: 0, fire: 1, hulk: 2, demo: 3, siege_ship: 4, water_eco: 5 } as const;
 function max2PtWindow(slice: NavalEvaluationData, axis: keyof typeof navalIdx): [number, number] {
-  const vals = Object.values(slice.civs).filter((e) => e.axes[axis].status === 'ok').map((e) => e.scores[navalIdx[axis]]!);
+  const vals = Object.values(slice.civs)
+    .filter((e) => e.axes[axis].status === 'ok')
+    .map((e) => e.scores[navalIdx[axis]]!);
   let max = 0;
   for (let lo = 0; lo <= 80; lo++) max = Math.max(max, vals.filter((v) => v >= lo / 10 - 1e-9 && v <= (lo + 20) / 10 + 1e-9).length);
   return [max, vals.length];
@@ -61,11 +62,24 @@ describe('Issue 1565: 28 船坞单位池审计、海战红线与 #1679 多弹丸
     const audit: NavalPoolAuditResult = auditNavalUnitPool(CORE);
     expect(audit).toEqual({ dockTotal: 28, combatAssignedCount: 25, ecoShipCount: 3, duplicates: [], unassigned: [], missingInCore: [], nonDockInPool: [] });
     expect([NAVAL_ECO_SHIP_IDS.size, NAVAL_UNIQUE_UNIT_IDS.size, NAVAL_REGIONAL_UNIT_IDS.size]).toEqual([3, 6, 5]);
-    expect([Object.keys(NAVAL_COMBAT_BRANCHES), Object.keys(NAVAL_AXIS_BONUS_RE)]).toEqual([['galley', 'fire', 'hulk', 'demo', 'siege_ship'], ['galley', 'fire', 'hulk', 'demo', 'siege_ship']]);
-    expect([navalUnitDisplayName({ id: 1948, zh: '楼船' }), navalUnitDisplayName({ id: 1750, zh: '楼船' })]).toEqual(['楼船（东亚攻城舰）', '楼船（达罗毗荼重型独特战船）']);
-    expect([DEFAULT_NAVAL_SLICE, NAVAL_SLICE_KEYS, navalSliceFilename(4), EVAL_THEATER_ZH.naval, EVAL_THEATER_SHORT_ZH.naval, DOCK_FORM_TARGET_BY_AGE]).toEqual([
-      { age: 4, goldState: 'full', theater: 'naval' }, ['naval_a4', 'naval_a3', 'naval_a2'], 'civ_evaluation_naval_a4.json', '海战能力', '海战', { 2: 'unit:133', 3: 'unit:47', 4: 'unit:51' },
+    expect([Object.keys(NAVAL_COMBAT_BRANCHES), Object.keys(NAVAL_AXIS_BONUS_RE)]).toEqual([
+      ['galley', 'fire', 'hulk', 'demo', 'siege_ship'],
+      ['galley', 'fire', 'hulk', 'demo', 'siege_ship'],
     ]);
+    expect([navalUnitDisplayName({ id: 1948, zh: '楼船' }), navalUnitDisplayName({ id: 1750, zh: '楼船' })]).toEqual([
+      '楼船（东亚攻城舰）',
+      '楼船（达罗毗荼重型独特战船）',
+    ]);
+    expect([DEFAULT_NAVAL_SLICE, NAVAL_SLICE_KEYS, navalSliceFilename(4), EVAL_THEATER_ZH.naval, EVAL_THEATER_SHORT_ZH.naval, DOCK_FORM_TARGET_BY_AGE]).toEqual(
+      [
+        { age: 4, goldState: 'full', theater: 'naval' },
+        ['naval_a4', 'naval_a3', 'naval_a2'],
+        'civ_evaluation_naval_a4.json',
+        '海战能力',
+        '海战',
+        { 2: 'unit:133', 3: 'unit:47', 4: 'unit:51' },
+      ],
+    );
     expect(NAVAL_ECO_TECH_IDS[4]).toContain(373);
     const waterEcoA2 = evaluateNavalWaterEcoAxis(ctx, simCtx, 2);
     expect(waterEcoA2.Vikings!.score).toBe(pinnedNaval.naval_a2.civs.Vikings!.axes.water_eco.score);
@@ -93,12 +107,24 @@ describe('Issue 1565: 28 船坞单位池审计、海战红线与 #1679 多弹丸
     const u1302 = CORE.unitById[1302]!;
     const r1302 = buildUnitCivRank(simCtx, u1302, 4);
     expect(computeNavalMissingTechs(ctx, simCtx, u1302, r1302.rows[0]!, 'Chinese', 4, civStatus(ctx.trees, 'Chinese')).map((t) => t.id)).toContain(907);
-    expect([techCostMultiplier(ctx.armyResearch, 'Turks', 376), techCostMultiplier(ctx.armyResearch, 'Italians', 376), techCostMultiplier(ctx.armyResearch, 'Franks', 376)]).toEqual([0.5, 0.75, 1]);
+    expect([
+      techCostMultiplier(ctx.armyResearch, 'Turks', 376),
+      techCostMultiplier(ctx.armyResearch, 'Italians', 376),
+      techCostMultiplier(ctx.armyResearch, 'Franks', 376),
+    ]).toEqual([0.5, 0.75, 1]);
     expect(computeNavalUnitPower('fire', u1302, r1302.rows[0]!, {})).toBeGreaterThan(0);
     expect(topNavalAxes(a4.civs.Byzantines!)[0]?.key).toBe('fire');
 
     // Malay Harbor 1189 vs Dock 45, Mayans pairing, Persians/Koreans/Italians & forbidden player chars
-    expect(a4.civs.Malay!.axes.water_eco.defenseCheck).toMatchObject({ buildingId: 1189, canShoot: true, atk: 8, antiShipBonus: 8, rng: 10, baseProj: 4, maxProj: 14 });
+    expect(a4.civs.Malay!.axes.water_eco.defenseCheck).toMatchObject({
+      buildingId: 1189,
+      canShoot: true,
+      atk: 8,
+      antiShipBonus: 8,
+      rng: 10,
+      baseProj: 4,
+      maxProj: 14,
+    });
     expect([a3.civs.Malay!.axes.water_eco.defenseCheck.canShoot, a2.civs.Malay!.axes.water_eco.defenseCheck.canShoot]).toEqual([true, false]);
     expect(garrisonArrowsFor(ctx, CORE.buildingById[1189]!, 4).Malay?.maxProjectiles).toBe(14);
     expect(a4.civs.Franks!.axes.water_eco.defenseCheck).toMatchObject({ buildingId: 45, canShoot: false });
@@ -113,26 +139,40 @@ describe('Issue 1565: 28 船坞单位池审计、海战红线与 #1679 多弹丸
   });
 
   it('#1679 精确 5 艘满额多弹丸战船、galley/hulk 乘数、三时代 176 命中证据与实时构建一致性', () => {
-    const expectedHits = new Map([[250, 4], [533, 4], [2626, 3], [2627, 3], [2628, 3]]);
+    const expectedHits = new Map([
+      [250, 4],
+      [533, 4],
+      [2626, 3],
+      [2627, 3],
+      [2628, 3],
+    ]);
     let combatCount = 0;
     for (const branches of Object.values(NAVAL_COMBAT_BRANCHES)) {
-      for (const b of branches) for (const uid of b.unitIds) {
-        combatCount++;
-        expect(modeledFullProjectiles(CORE.unitById[uid]!), String(uid)).toBe(expectedHits.get(uid) ?? 1);
-      }
+      for (const b of branches)
+        for (const uid of b.unitIds) {
+          combatCount++;
+          expect(modeledFullProjectiles(CORE.unitById[uid]!), String(uid)).toBe(expectedHits.get(uid) ?? 1);
+        }
     }
     expect(combatCount).toBe(25);
 
     const u533 = CORE.unitById[533]!;
     const lowRow = { ...buildUnitCivRank(simCtx, u533, 4).rows.find((r) => r.civ === 'Vikings')!, atk: 4, rof: 2, dps: 2 };
-    expect(computeNavalUnitPower('galley', u533, lowRow, {}) / computeNavalUnitPower('galley', { ...u533, totalProjectiles: 1 }, lowRow, {})).toBeCloseTo(Math.pow(4, 0.42), 10);
+    expect(computeNavalUnitPower('galley', u533, lowRow, {}) / computeNavalUnitPower('galley', { ...u533, totalProjectiles: 1 }, lowRow, {})).toBeCloseTo(
+      Math.pow(4, 0.42),
+      10,
+    );
     for (const axis of ['fire', 'demo', 'siege_ship'] as const) {
       expect(computeNavalUnitPower(axis, u533, lowRow, {})).toBe(computeNavalUnitPower(axis, { ...u533, totalProjectiles: 1 }, lowRow, {}));
     }
 
     const { naval_a4: a4, naval_a3: a3, naval_a2: a2 } = pinnedNaval;
     expect([a2.civs.Vikings!.scores[0], a3.civs.Vikings!.scores[0], a4.civs.Vikings!.scores[0], a4.civs.Portuguese!.scores[2]]).toEqual([6.9, 9.7, 9.8, 9.4]);
-    expect([max2PtWindow(a4, 'galley'), max2PtWindow(a4, 'hulk'), max2PtWindow(a4, 'demo')]).toEqual([[22, 56], [22, 56], [25, 50]]);
+    expect([max2PtWindow(a4, 'galley'), max2PtWindow(a4, 'hulk'), max2PtWindow(a4, 'demo')]).toEqual([
+      [22, 56],
+      [22, 56],
+      [25, 50],
+    ]);
     for (const ax of NAVAL_AXES) {
       const [c, n] = max2PtWindow(a4, ax.key);
       expect(c / n, ax.key).toBeLessThan(0.8);
@@ -145,7 +185,10 @@ describe('Issue 1565: 28 船坞单位池审计、海战红线与 #1679 多弹丸
           for (const line of e.axes[ax].lines) {
             const p = expectedHits.get(line.id);
             if (!p) expect(line.summary).not.toContain('每轮 ×');
-            else { expect(line.summary).toContain(`每轮 ×${p}`); totalHits++; }
+            else {
+              expect(line.summary).toContain(`每轮 ×${p}`);
+              totalHits++;
+            }
           }
         }
       }
@@ -172,15 +215,7 @@ describe('Issue 1565: ?theater=naval URL 编解码、useNavalEvaluation 并发�
     clearNavalEvaluationSlice('naval_a2');
   });
 
-  it('compare.ts ?theater=naval 编解码与 NumWrappedText 海战数字包裹正确', () => {
-    expect(resolveCompareQuery('?a=Vikings&b=Koreans&theater=land')).toMatchObject({ theater: 'land', search: '?a=Vikings&b=Koreans', needsReplace: true });
-    const naval = resolveCompareQuery('?a=Vikings&b=Koreans&theater=naval&age=3');
-    expect([swapCompareCivilizations(naval.search), selectCompareCivilization(naval.search, 'a', 'Malay'), selectCompareEvalSlice(naval.search, { theater: 'land' })]).toEqual([
-      '?a=Koreans&b=Vikings&theater=naval&age=3', '?a=Malay&b=Koreans&theater=naval&age=3', '?a=Vikings&b=Koreans&age=3',
-    ]);
-    expect(resolveCompareQuery('?a=Vikings&b=Koreans&theater=naval&gold=none')).toMatchObject({ theater: 'naval', gold: 'full', ignoredNavalGold: true, search: '?a=Vikings&b=Koreans&theater=naval' });
-    expect(resolveCompareQuery('?a=Vikings&b=Koreans&theater=air&age=3')).toMatchObject({ theater: 'land', invalidTheater: true, search: '?a=Vikings&b=Koreans&age=3' });
-
+  it('NumWrappedText 海战数字包裹正确', () => {
     for (const s of ['#1/20', '20.00 DPS', '15 HP/min', '×0.87', '127.5 木', '0.45 食物/秒', '2.5 格溅射', '14 箭', '2/9 甲']) {
       expect(renderToStaticMarkup(h(NumWrappedText, { text: `文本 ${s} 结束` })), s).toContain(`<span class="num nw">${s}</span>`);
     }
@@ -193,14 +228,18 @@ describe('Issue 1565: ?theater=naval URL 编解码、useNavalEvaluation 并发�
       return null;
     }
     const idleLoader = vi.fn<() => Promise<NavalLoaderMod>>();
-    await act(async () => { view = create(h(Harness, { age: 4, enabled: false, loader: idleLoader })); });
+    await act(async () => {
+      view = create(h(Harness, { age: 4, enabled: false, loader: idleLoader }));
+    });
     expect(idleLoader).not.toHaveBeenCalled();
 
     let attempts = 0;
     const cache = new Map<NavalEvalSliceKey, NavalEvaluationData>();
     const fakeMod: NavalLoaderMod = {
       peekNavalEvaluation: (k) => cache.get(k) ?? null,
-      clearNavalEvaluationSlice: (k) => { cache.delete(k); },
+      clearNavalEvaluationSlice: (k) => {
+        cache.delete(k);
+      },
       loadNavalEvaluation: vi.fn(async (age = 4) => {
         const d = pinnedNaval[navalSliceKey(age)];
         cache.set(navalSliceKey(age), d);
@@ -208,12 +247,19 @@ describe('Issue 1565: ?theater=naval URL 编解码、useNavalEvaluation 并发�
       }),
     };
     const flaky = vi.fn(async () => (++attempts === 1 ? Promise.reject(new Error('chunk fail')) : fakeMod));
-    await act(async () => { view!.update(h(Harness, { age: 4, enabled: true, loader: flaky })); });
+    await act(async () => {
+      view!.update(h(Harness, { age: 4, enabled: true, loader: flaky }));
+    });
     expect(snaps.at(-1)?.error).toBe(true);
-    await act(async () => { snaps.at(-1)!.retry(); });
+    await act(async () => {
+      snaps.at(-1)!.retry();
+    });
     expect([flaky.mock.calls.length, snaps.at(-1)?.data]).toEqual([2, pinnedNaval.naval_a4]);
 
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => pinnedNaval.naval_a2 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => pinnedNaval.naval_a2 })),
+    );
     clearNavalEvaluationSlice('naval_a2');
     expect(peekNavalEvaluation('naval_a2')).toBeNull();
     const loaded = await loadNavalEvaluation(2);

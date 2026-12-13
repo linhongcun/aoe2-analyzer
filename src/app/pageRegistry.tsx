@@ -11,7 +11,6 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   UnitDetail: lazy(() => import('../features/units/components/UnitDetail')),
   TechList: lazy(() => import('../features/techs/components/TechList')),
   TechDetail: lazy(() => import('../features/techs/components/TechDetail')),
-  Compare: lazy(() => import('../features/compare/components/Compare')),
   Dashboard: lazy(() => import('../features/dashboard/DashboardPage')),
   BuildingList: lazy(() => import('../features/buildings/components/BuildingList')),
   BuildingDetail: lazy(() => import('../features/buildings/components/BuildingDetail')),
