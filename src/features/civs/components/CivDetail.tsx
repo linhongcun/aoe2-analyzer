@@ -1,10 +1,10 @@
 import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType, type MouseEventHandler } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
-import { formationRoutesFor } from '../../../domain/civFormations';
 import { civUniqueTechs, civUniqueUnitItems, relatedRegionalUnitItems } from '../../../domain/civKit';
-import { civEnCasePath } from '../../../domain/civRoute';
+import { catalogCivByRouteEn, civEnCasePath } from '../../../domain/civRoute';
 import { DLCS } from '../../../domain/dlc';
+import { resolveLegacyCivFormationRedirect } from '../../../domain/formationRoute';
 import { civKitTechInsights } from '../../../domain/insights';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Civ } from '../../../domain/types';
@@ -27,22 +27,21 @@ import { readBrowseReturn } from '../logic/browse';
 import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin, updateStoredCivBrowseReturnSnapshotCiv } from '../logic/browseReturnSnapshot';
 import { BonusRows } from './BonusRows';
 import { CivBackground } from './CivBackground';
-import { CivFormations } from './CivFormations';
 import { CivInlineNotes } from './CivInlineNotes';
 import { EmNum, KitUnits } from './CivKitUnits';
 import { CivProfileCard } from './CivProfileCard';
 import { CivRegionalBuildings } from './CivRegionalBuildings';
 import { CivUniqueBuildings } from './CivUniqueBuildings';
 import { useCivBonusReturn } from './useCivBonusReturn';
-import { isFormationHash, readFormationReturn } from './useFormationNavigation';
+import { useCivToolReturn } from './useCivToolReturn';
 import './civ-techtree-section.css';
 import './civ-read.css';
 import './civ-detail-1285.css';
 import './civ-hierarchy.css';
 import './civ-detail-d2.css';
 
-const TAB_ANCHOR: Record<string, string> = { ov: 'identity', data: 'identity', tech: 'kit', formations: 'formations', techtree: 'techtree', history: 'patches' };
-const CHAPTERS = [['identity', '概览'], ['bonuses', '加成'], ['kit', '兵种与科技'], ['techtree', '科技树'], ['patches', '更新日志'], ['formations', '推荐阵容'], ['more', '工具']] as const;
+const TAB_ANCHOR: Record<string, string> = { ov: 'identity', data: 'identity', tech: 'kit', techtree: 'techtree', history: 'patches' };
+const CHAPTERS = [['identity', '概览'], ['bonuses', '加成'], ['kit', '兵种与科技'], ['techtree', '科技树'], ['patches', '更新日志'], ['more', '工具']] as const;
 type TechTreeComponent = ComponentType<{ civEn: string; resources: CoreTreesResources }>;
 
 const chapterFocusTarget = (id: string) => {
@@ -53,6 +52,19 @@ const TechTreePending = () => <div className="civ-tt-frame is-start is-end"><p c
 
 export default function CivDetail({ techTree }: { techTree: TechTreeComponent }) {
   const { en = '' } = useParams(), location = useLocation();
+  const matchedCiv = catalogCivByRouteEn(civs, en);
+  if (matchedCiv) {
+    const legacyFormation = resolveLegacyCivFormationRedirect(matchedCiv.en, location.search, location.hash);
+    if (legacyFormation) {
+      return (
+        <Navigate
+          to={legacyFormation.to}
+          state={legacyFormation.focusRouteId ? { focusFormationRoute: legacyFormation.focusRouteId } : undefined}
+          replace
+        />
+      );
+    }
+  }
   const canonicalPath = civEnCasePath(civs, en);
   if (canonicalPath) {
     const targetCiv = canonicalPath.slice('/civ/'.length);
@@ -67,8 +79,8 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const location = useLocation(), navigate = useNavigate(), navigationType = useNavigationType();
   const timeline = useEntityTimeline('civs', c.en);
   const resources = useCoreTrees(), core = resources.core.data;
-  const previous = usePreviousHistoryEntry(), bonusReturn = useCivBonusReturn(c.en);
-  const restoreOwner = useMemo(() => (bonusReturn.ownsRestore ? 'bonus' : readFormationReturn(c.en, previous) ? 'formation' : null), [bonusReturn.ownsRestore, c.en, previous]);
+  const previous = usePreviousHistoryEntry(), bonusReturn = useCivBonusReturn(c.en), toolReturn = useCivToolReturn(c.en);
+  const restoreOwner = bonusReturn.ownsRestore ? 'bonus' : toolReturn.ownsRestore ? 'tool' : null;
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
   const browseOrigin = readLiveCivBrowseOrigin(location.state, c.en);
@@ -84,11 +96,17 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     if (tab != null && tab !== 'history') {
       const next = new URLSearchParams(location.search);
       next.delete('tab');
-      const anchor = TAB_ANCHOR[tab] ?? '';
-      return navigate({ pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: anchor ? '#' + anchor : '' }, { replace: true, state: browseState });
+      const hasConcreteHash = Boolean(location.hash && location.hash !== '#');
+      const nextHash = hasConcreteHash
+        ? location.hash === '#history'
+          ? '#patches'
+          : location.hash
+        : TAB_ANCHOR[tab]
+          ? '#' + TAB_ANCHOR[tab]
+          : '';
+      return navigate({ pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: nextHash }, { replace: true, state: browseState });
     }
     if (location.hash === '#history') return navigate({ pathname: location.pathname, search: location.search, hash: '#patches' }, { replace: true, state: browseState });
-    if (isFormationHash(location.hash)) return;
     const id = location.hash.replace(/^#/, '') || (tab === 'history' ? 'patches' : '');
     if (!id) { if (navigationType !== 'POP') scrollTo(0, 0); return; }
     if (navigationType === 'POP' && previous) return;
@@ -132,18 +150,17 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];
   const regional = core ? relatedRegionalUnitItems(c, core.units, core.techs, core.fam) : [];
-  const formationRoutes = useMemo(() => formationRoutesFor(c.en) ?? [], [c.en]);
-  const formationAges = useMemo(() => [...new Set(formationRoutes.map((r) => r.age))].sort((a, b) => a - b), [formationRoutes]);
   const tools = [
     ['civ-tool-builds', `/sandbox?civ=${c.en}`, '沙盘推演', 'compass'],
     ['civ-tool-production', `/production?civ=${c.en}`, '持续生产', 'factory'],
     ['civ-tool-train-total', `/production?mode=train-total&civ=${c.en}`, '训练总价', 'calculator'],
     ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比', 'scale'],
+    ['civ-tool-formations', `/formations?civ=${c.en}`, '阵容推荐', 'users'],
   ] as const;
   const chapterState = (id: string) =>
-    id === 'formations' ? { ...browseState, focusFormation: true } : location.hash === '#' + id ? browseState : { ...browseState, civChapterFocus: id };
+    location.hash === '#' + id ? browseState : { ...browseState, civChapterFocus: id };
   const handleChapterClick = (id: string): MouseEventHandler<HTMLAnchorElement> => (e) => {
-    if (id === 'formations' || location.hash !== '#' + id || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (location.hash !== '#' + id || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     document.getElementById(id)?.scrollIntoView({ block: 'start' });
     chapterFocusTarget(id)?.focus({ preventScroll: true });
   };
@@ -294,7 +311,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             </section>
           </>
         }
-        aside={<CivProfileCard civ={c} formationCount={formationRoutes.length} formationAges={formationAges} formationsTo={{ pathname: location.pathname, search: location.search, hash: '#formations' }} formationsState={chapterState('formations')} />}
+        aside={<CivProfileCard civ={c} />}
         asideLabel="准备一局"
         fullWidth={
           <>
@@ -304,19 +321,24 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             </section>
             <DetailSource note="加成、单位与科技来自当前数据目录" />
             <EntityTimeline id="patches" testId="civ-patches" className="civ-patches" headingLevel={2} state={timeline} />
-            <CivFormations key={c.en} civ={c.en} resources={resources} suppressRestore={restoreOwner === 'bonus'} />
             <section className="civ-more" id="more" data-testid="civ-more">
               <h2 id="civ-more-title" tabIndex={-1}>工具</h2>
               <div className="civ-more-tools" data-testid="civ-related-tools">
                 {tools.map(([id, to, label, icon]) => (
-                  <Link key={id} className="civ-more-tool" data-testid={id} to={to}>
+                  <Link
+                    key={id}
+                    className="civ-more-tool"
+                    data-testid={id}
+                    to={to}
+                    onClick={id === 'civ-tool-formations' ? toolReturn.captureClick('civ-tool-formations', '/formations') : undefined}
+                  >
                     <Icon name={icon} />
                     <span>{label}</span>
                   </Link>
                 ))}
               </div>
               <div className="civ-more-notes">
-                <p>以上工具只带入{c.zh}文明，不带入阵容兵量、科技或成型总投入。</p>
+                <p>以上工具只带入{c.zh}文明。</p>
                 <p>查看陆战 <span className="num nw">7</span> 维能力与评估依据，请打开「文明对比」。</p>
               </div>
             </section>

@@ -92,7 +92,7 @@ const topLandStats = (en) => {
     .map(({ label, score }) => [label, `${score.toFixed(1)} / 10`]);
 };
 for (const c of read('civs')) {
-  add(`/civ/${c.en}`, c.zh, `${c.zh}（${c.en}）：文明加成、特色单位、科技与开局建议。`, {
+  add(`/civ/${c.en}`, c.zh, `${c.zh}（${c.en}）：文明加成、特色单位、科技与科技树。`, {
     kind: 'civ',
     icon: `img/civs/${c.en.toLowerCase()}.webp`,
     stats: topLandStats(c.en),

@@ -115,13 +115,13 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
     }
     expect(SECTION_GROUPS.map((g) => g.key)).toEqual(['combat', 'economy', 'reference']);
     expect(HOME_GROUPS.find((g) => g.key === 'reference')!.sections.map((s) => s.key)).toEqual(['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
-    expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 4, 24]);
+    expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 4, 25]);
     expect([buildsPath(''), buildsPath(' Mongols ')]).toEqual(['/sandbox', '/sandbox?civ=Mongols']);
     expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/unit/5/Hindustanis/4/211,212,219,507?tab=sim');
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');
     const pageMeta = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([847, 297]);
+    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([848, 298]);
     for (const p of retired) expect(pageMeta[p]).toBeUndefined();
   });
 });

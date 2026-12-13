@@ -2,7 +2,7 @@ import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums
 
 /**
  * 全站参数化健康巡检：
- * 覆盖 pageRegistry.ts 中全部 20 个活跃页面 + 5 类代表性详情路由的：
+ * 覆盖 pageRegistry.ts 中全部 21 个活跃页面 + 5 类代表性详情路由的：
  * 1. 无运行时/控制台错误加载与唯一可见 h1；
  * 2. 桌面（1280×900）与 360px 窄屏零横向溢出、`.num`/`.nw` 零折行；
  * 3. 代表性页面双主题 Axe WCAG 2.0 AA 无障碍扫描；
@@ -29,6 +29,7 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
   { path: '/dashboard', ready: '#dashboard', h1: /数据看板/ },
   { path: '/simulator', ready: '#simwork .simtab', h1: /科技模拟器/, axe: true },
   { path: '/duel', ready: '#duel-res .duel-win', h1: /单位 PK/, axe: true },
+  { path: '/formations', ready: '[data-testid="formations-page"]', h1: /阵容推荐/, axe: true },
   { path: '/siege', ready: '[data-testid="siege-page"]', h1: /攻城拆建筑/ },
   { path: '/production', ready: '[data-testid="production-page"]', h1: /持续生产/, axe: true },
   { path: '/relic-income', ready: '[data-testid="relic-income-page"]', h1: /圣物收益/ },
@@ -47,7 +48,7 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
 
 const AXE_ROUTES = ACTIVE_ROUTES.filter((r) => r.axe);
 
-test('全站 25 条活跃路由桌面端（1280×900）加载、唯一 h1、无溢出与数字不折行', async ({ page, openHash }) => {
+test('全站 26 条活跃路由桌面端（1280×900）加载、唯一 h1、无溢出与数字不折行', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const route of ACTIVE_ROUTES) {
@@ -60,7 +61,7 @@ test('全站 25 条活跃路由桌面端（1280×900）加载、唯一 h1、无�
   }
 });
 
-test('全站 25 条活跃路由窄屏（360×760）加载、无水平溢出与数字不折行', async ({ page, openHash }) => {
+test('全站 26 条活跃路由窄屏（360×760）加载、无水平溢出与数字不折行', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 360, height: 760 });
   for (const route of ACTIVE_ROUTES) {
@@ -118,6 +119,7 @@ test('全量历史下线与兼容重定向路由单次 replace 落地且不污�
     ['/garrison', '#/garrison-healing', '[data-testid="garrison-healing-page"]'],
     ['/garrison-general', '#/garrison-healing', '[data-testid="garrison-healing-page"]'],
     ['/builds?bo=scouts-18&civ=Franks', '#/sandbox?civ=Franks', '[data-testid="bo-legacy-notice"]'],
+    ['/civ/Armenians#formations', '#/formations?civ=Armenians', '[data-testid="formations-result"]'],
   ];
 
   for (const [oldPath, expectedHash, ready] of redirects) {

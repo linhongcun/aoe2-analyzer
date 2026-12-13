@@ -36,7 +36,7 @@
 .civ-read a { color: var(--color-link); }
 .civ-read .note, .civ-read .detail-copy-fallback { color: var(--civ-ink-3); font-size: 13px; }
 .civ-read nav.crumbs, .civ-read nav.crumbs a { color: var(--civ-ink-3); }
-.civ-identity, #bonuses, #kit, #techtree, #formations, #more, #patches {
+.civ-identity, #bonuses, #kit, #techtree, #more, #patches {
   scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 45px) + 12px);
 }
 .civ-read :where(h1, h2)[tabindex='-1']:focus:not(:focus-visible), .civ-techtree:focus:not(:focus-visible) { outline: none; }

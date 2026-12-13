@@ -1,0 +1,691 @@
+/* 独立工具「阵容推荐」（#/formations）：全部规则限定在 .formations-page 内，零硬编码色值。 */
+.formations-page {
+  max-width: var(--content-max);
+  margin-inline: auto;
+  display: grid;
+  gap: var(--space-5);
+  padding-bottom: var(--space-8);
+  font-size: var(--fs-body);
+}
+.formations-page :where(h2, h3, h4, p) { margin: 0; }
+.formations-page header.tool-head .tool-head-copy h1 {
+  font-size: var(--fs-display);
+  line-height: var(--lh-tight);
+  font-weight: 700;
+}
+.formations-page header.tool-head .crumbs-row :is(nav.crumbs a, a.fbbtn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* 顶部条件卡 */
+.formations-page .formations-condition-card {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+}
+.formations-page .formations-condition-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+.formations-page .formations-picker-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.formations-page .formations-field-label {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.formations-page .formations-picker-field .civpick {
+  flex: 0 1 300px;
+  min-width: 220px;
+  max-width: 100%;
+}
+.formations-page .formations-picker-field .cp-trigger {
+  min-height: 44px;
+  width: 100%;
+}
+.formations-page .formations-patch-meta {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+/* 结果主卡与头部 */
+.formations-page .formations-result-card,
+.formations-page .formation-state-card {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+}
+.formations-page .formations-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+.formations-page .formations-result-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.formations-page .formations-result-title-group h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.25;
+}
+.formations-page .formations-route-count {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+/* 复制路线链接 */
+.formations-page .formation-copy-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.formations-page .formation-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.formations-page .formation-copy-btn:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+}
+.formations-page .formation-copy-btn.is-copied {
+  border-color: var(--color-accent);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+.formations-page .formation-copy-btn .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.formations-page .formation-copy-fallback {
+  display: grid;
+  gap: var(--space-1);
+  width: min(100%, 380px);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.formations-page .formation-copy-fallback-label {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.formations-page .formation-copy-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+/* 路线切换标签 */
+.formations-page .formation-route-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+  margin-top: var(--space-4);
+}
+.formations-page .formation-route-tab {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px 14px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.formations-page .formation-route-tab:hover {
+  border-color: var(--color-accent-border);
+}
+.formations-page .formation-route-tab.is-active {
+  padding: 11px 13px;
+  border: 2px solid var(--color-accent);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+.formations-page .formation-tab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.formations-page .formation-tab-title {
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.formations-page .formation-tab-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-accent);
+}
+.formations-page .formation-tab-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+.formations-page .formation-route-tab.is-active .formation-tab-age {
+  color: var(--color-text-2);
+}
+.formations-page .formation-candidate-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 路线正文卡 */
+.formations-page .formation-card {
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.formations-page .formation-card.formation-warning {
+  background: var(--color-surface-2);
+}
+.formations-page .formation-card h3 {
+  font-size: 20px;
+  line-height: 1.3;
+}
+.formations-page .formation-card h3[tabindex='-1']:focus:not(:focus-visible) {
+  outline: none;
+}
+.formations-page .formation-card h4 {
+  font-size: var(--fs-body);
+  line-height: 1.35;
+}
+.formations-page .formation-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.formations-page .formation-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.formations-page .formation-age-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.formations-page .formation-age-badge img {
+  width: 15px;
+  height: 15px;
+}
+.formations-page .formation-card-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+.formations-page .formation-main-column,
+.formations-page .formation-side-column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.formations-page .formation-block {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.formations-page .formation-entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.formations-page .formation-entity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.formations-page .formation-entity:hover {
+  border-color: var(--color-accent);
+}
+.formations-page .formation-entity img {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.formations-page .formation-entity b {
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.formations-page .formation-entity small {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.formations-page .formation-choice-groups {
+  display: grid;
+  gap: 8px;
+}
+.formations-page .formation-choice-title {
+  margin-top: 4px;
+}
+.formations-page .formation-choice {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+.formations-page .formation-choice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.formations-page .formation-choice-head small {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+/* 短板与测算按钮 */
+.formations-page .formation-weakness {
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+.formations-page .formation-weakness h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-weight: 700;
+}
+.formations-page .formation-warning-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--color-warn);
+}
+.formations-page .formation-weakness p {
+  color: var(--color-text-2);
+  line-height: 1.55;
+}
+.formations-page .formation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.formations-page .formation-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.formations-page .formation-action svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.formations-page .formation-action-primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.formations-page .formation-action-primary:hover {
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+.formations-page .formation-action-secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.formations-page .formation-action-secondary:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.formations-page .formation-partial-notes {
+  margin: 0;
+  padding: 10px 12px 10px 26px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.formations-page .formation-action-hint {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+/* 各类非就绪状态卡 */
+.formations-page .formation-state-card {
+  display: grid;
+  gap: var(--space-4);
+}
+.formations-page .formation-alert-card {
+  border-inline-start: 4px solid var(--color-warn);
+}
+.formations-page .formation-state-copy {
+  display: grid;
+  gap: var(--space-2);
+}
+.formations-page .formation-state-copy h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.25;
+}
+.formations-page .formation-state-lead {
+  color: var(--color-text-2);
+  line-height: 1.6;
+}
+.formations-page .formation-guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.formations-page .formation-guide-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.formations-page .formation-guide-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+}
+.formations-page .formation-guide-icon .ic {
+  width: 18px;
+  height: 18px;
+}
+.formations-page .formation-guide-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.formations-page .formation-guide-body h3 {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+.formations-page .formation-guide-body p {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.formations-page .formation-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.formations-page .formation-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 88px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.formations-page .formation-retry:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+.formations-page .formation-retry:disabled {
+  cursor: wait;
+  opacity: 0.68;
+}
+.formations-page .formation-secondary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.formations-page .formation-secondary-link:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.formations-page .formation-secondary-link .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.formations-page .formation-unavailable-title {
+  margin-top: var(--space-3);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+.formations-page .formation-unavailable-body {
+  margin-top: var(--space-2);
+  color: var(--color-text-2);
+  line-height: 1.55;
+}
+.formations-page .formation-recovery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-3);
+}
+.formations-page .formation-recovery-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.formations-page .formation-recovery-btn:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+}
+.formations-page .formation-recovery-btn .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-chevron);
+}
+
+/* 2px 焦点环显式保障 */
+.formations-page :where(a, button, input, h3[tabindex='-1']):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .formations-page .formation-card-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-5);
+  }
+  .formations-page .formation-guide-list {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+}
+
+@media (max-width: 720px) {
+  .formations-page {
+    gap: 14px;
+  }
+  .formations-page header.tool-head .tool-head-copy h1 {
+    font-size: var(--fs-h1);
+  }
+  .formations-page .formations-condition-card,
+  .formations-page .formations-result-card,
+  .formations-page .formation-state-card {
+    padding: var(--space-4);
+  }
+  .formations-page .formations-picker-field {
+    flex-basis: 100%;
+  }
+  .formations-page .formations-picker-field .civpick {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .formations-page .formation-copy-wrap {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .formations-page .formation-copy-fallback {
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .formations-page .formation-card {
+    padding: var(--space-4);
+  }
+  .formations-page .formation-route-tabs {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .formations-page .formation-route-tab {
+    min-height: 44px;
+    padding: 7px 10px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .formations-page .formation-route-tab.is-active {
+    padding: 6px 9px;
+  }
+  .formations-page .formation-tab-head {
+    flex: 1 1 auto;
+  }
+  .formations-page .formation-tab-meta {
+    flex: none;
+  }
+  .formations-page .formation-actions.has-two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .formations-page .formation-action {
+    width: 100%;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+}

@@ -53,6 +53,7 @@ export const CORE_ISOLATED = Object.freeze([
   'src/domain/duelUnmodeledEco.ts',
   'src/domain/simulator.ts',
   'src/domain/buildingSim.ts',
+  'src/features/formations/FormationsPage.tsx',
 ]);
 export const CORE_JSON = ['civs', 'units', 'techs', 'buildings', 'trees', 'eco', 'effects'].map((n) => `data/game/${n}.json`);
 /**

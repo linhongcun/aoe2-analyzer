@@ -7,7 +7,7 @@ const PINS = JSON.parse(
 const DATA_VERSION = `DE ${PINS.patch.build}（${PINS.patch.date}）`;
 const CHUNK_RELOAD_KEY = 'aoe2-chunk-reload';
 
-test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 组 10 项去重、键盘导航与覆盖首页全量入口', async ({ page, openHash }) => {
+test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 组 11 项去重、键盘导航与覆盖首页全量入口', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 } });
   const home = page.locator('#home');
   await expect(home.locator('.home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
@@ -28,13 +28,13 @@ test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 �
   await expect(panel).toBeVisible();
   await expect(panel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
   await expect(panel.locator('details')).toHaveCount(0);
-  await expect(panel.getByRole('link')).toHaveCount(10);
+  await expect(panel.getByRole('link')).toHaveCount(11);
   await expect(panel.locator('a[href="#/civs"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/sandbox"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/duel"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(0);
 
-  // 顶栏（百科 6 + 直达 2 + 工具 10）并集完整覆盖首页所有 18 个活跃模块
+  // 顶栏（百科 6 + 直达 2 + 工具 11）并集完整覆盖首页所有 19 个活跃模块
   const homeHrefs = await home
     .locator('a[href^="#/"]')
     .evaluateAll((links) => [...new Set(links.map((l) => l.getAttribute('href')).filter((h) => h && h !== '#/about-data'))].sort());
@@ -98,6 +98,18 @@ test('移动抽屉（360px）：只展开当前组、两态外观切换、3×2 �
   await page.keyboard.press('Escape');
   await expect(nav).toBeHidden();
   await expect(menuBtn).toBeFocused();
+
+  // /formations 同样仅展开战斗模拟组（余 3 项）且唯一 aria-current 落在本项
+  await openHash('/formations', { ready: '[data-testid="formations-page"]', viewport: { width: 360, height: 900 } });
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
+  await expect(nav).toBeVisible();
+  await expect(groups.nth(0)).toHaveJSProperty('open', true);
+  await expect(groups.nth(1)).toHaveJSProperty('open', false);
+  await expect(groups.nth(0).getByRole('link')).toHaveCount(3);
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(groups.nth(0).locator('a[href="#/formations"]')).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  await expect(nav).toBeHidden();
 });
 
 test('Skip Link、壳层反馈兄弟结构与页脚/抽屉数据版本可读性', async ({ page, openHash }) => {
@@ -135,7 +147,7 @@ test('Skip Link、壳层反馈兄弟结构与页脚/抽屉数据版本可读性'
   await page.emulateMedia({ media: 'screen' });
 });
 
-test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 18 项免 Tab 全显目录', async ({ page, openHash }) => {
+test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 19 项免 Tab 全显目录', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('.home-mast-art')).toHaveCount(0);
   expect(existsSync('public/img/atmosphere/home-hero.webp')).toBe(false);
@@ -151,7 +163,7 @@ test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 18 项免 Tab
 
   const catalog = page.locator('[data-testid="home-catalog"]');
   await expect(catalog.locator('.home-group')).toHaveCount(3);
-  await expect(catalog.locator('.home-card')).toHaveCount(18);
+  await expect(catalog.locator('.home-card')).toHaveCount(19);
   await expect(page.locator('.home-tabs')).toHaveCount(0);
   for (const retired of ['/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review']) {
     await expect(catalog.locator(`a[href="${retired}"]`)).toHaveCount(0);

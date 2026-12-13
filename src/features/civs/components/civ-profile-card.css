@@ -1,65 +1,26 @@
-/* issue 1934：文明详情右栏「准备一局」卡片样式（全语义令牌，零硬编码色值）。 */
-.civ-profile-prep { display: block; }
-.civ-profile-section-title, .civ-profile-tools-title { margin: 0 0 var(--space-2); line-height: 1.4; }
-.civ-prep-link, .civ-read .civ-prep-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 60px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-.civ-prep-link:hover, .civ-read .civ-prep-link:hover {
-  border-color: var(--color-accent);
-  background: var(--color-control);
-  color: var(--color-text);
-}
-.civ-prep-empty {
-  margin: 0;
-  padding: 10px 12px;
-  line-height: 1.55;
-}
+/* 文明详情右栏「准备一局」卡片样式（全语义令牌，零硬编码色值）。 */
+.civ-profile-tools-title { margin: 0 0 var(--space-2); line-height: 1.4; }
 .civ-profile-icon {
   flex: 0 0 auto;
   width: 32px;
   height: 32px;
   color: var(--color-text-2);
 }
-.civ-prep-icon { border-color: var(--color-accent-border); color: var(--color-accent); }
 .civ-profile-icon .ic { width: 16px; height: 16px; }
-.civ-prep-body, .civ-tool-body {
+.civ-tool-body {
   display: flex;
   flex-direction: column;
   gap: 2px;
   flex: 1 1 0;
   min-width: 0;
 }
-.civ-prep-head { gap: 6px; min-width: 0; }
-.civ-prep-title, .civ-tool-name {
+.civ-tool-name {
   color: var(--color-text);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.35;
 }
-.civ-prep-count {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-accent);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.civ-prep-meta, .civ-tool-desc { line-height: 1.4; }
+.civ-tool-desc { line-height: 1.4; }
 .civ-tool-desc .num.nw { display: inline-block; }
 .civ-profile-chevron {
   width: 15px;
@@ -67,11 +28,7 @@
   flex: 0 0 auto;
   color: var(--color-chevron);
 }
-.civ-profile-tools-wrap {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-line);
-}
+.civ-profile-tools-wrap { margin-top: var(--space-3); }
 .civ-profile-tools { grid-template-columns: minmax(0, 1fr); }
 .civ-profile-tools a.civ-tool-link, .civ-read .civ-profile-tools a.civ-tool-link {
   display: flex;

@@ -155,7 +155,7 @@ export const TOPBAR_DIRECT_SECTIONS: readonly Section[] = TOPBAR_DIRECT_KEYS.map
   return found;
 });
 
-/** 桌面「工具 ▾」需剔除的 8 项键（6 项百科 + 2 项直达），剩余恰为 10 项去重工具。 */
+/** 桌面「工具 ▾」需剔除的 8 项键（6 项百科 + 2 项直达），剩余恰为 11 项去重工具。 */
 export const TOPBAR_TOOLS_EXCLUDED_KEYS: ReadonlySet<string> = new Set([
   ...WIKI_MENU_KEYS,
   ...TOPBAR_DIRECT_KEYS,
