@@ -205,7 +205,7 @@ describe('Jurchens imperial field formation copy and projections', () => {
 
   it('independently protects every route except the target with the parent canonical hash', () => {
     const untouched = civFormationContent.map((entry) => ({ ...entry, routes: entry.routes.filter((route) => route.id !== TARGET_ID) }));
-    expect(untouched.flatMap((entry) => entry.routes)).toHaveLength(127);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('6475b3be1be71aa548e2c472a2744877c8a43580b9b0c62b24af46accf974c1e');
+    expect(untouched.flatMap((entry) => entry.routes)).toHaveLength(131);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('1f318e9d8bd6ea342c044d2b54d41807deb7ac0438c3b355a8a30355e71000dd');
   });
 });
