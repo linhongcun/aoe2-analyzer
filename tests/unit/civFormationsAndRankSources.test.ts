@@ -80,6 +80,7 @@ const formationWeaknessLock = {
   'mayans-arbalester-eagle-field': '双金吃紧遇群弓，靶场升精锐掷矛手后每名25食35木，无需城堡。多投一矛须在城堡研究胡尔切掷矛兵，一次花300食300金',
   'huns-hussar-hca': '翼骑正面弱于重骑，骑射仍耗金。拆塔可选重型冲车或巨投。城堡可出答刺罕骑兵，研究掠夺者后马厩也能出，精锐另升',
   'bengalis-elephant-elephant-archer': '大乘仅让村民和僧侣少占10%人口，双象不减费。金紧遇枪兵，留前排象兵，靶场改出精锐掷矛手。补象仍耗食金',
+  'burmese-champion-skirmisher': '掷矛手缺两级射手护甲，怕强弓和骑射消耗。已有马厩和曼尼普尔马加成时可用翼骑绕侧，路封则借地形和前排掩护，别硬冲',
 } as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
@@ -161,8 +162,8 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('79ae05a0c4bceffe914c8a3b6c6907517ef49f62db478019b9fda83214f4a059');
-    expect(Object.keys(formationWeaknessLock)).toHaveLength(28);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('f90d33b7ba1f8c0e7f2307cbac04adea860a0e87fff3bd56e60b2ca489dc9b42');
+    expect(Object.keys(formationWeaknessLock)).toHaveLength(29);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
@@ -349,6 +350,38 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     });
     expect(decodedProd.config.techs.filter((id) => [833, 834].includes(id))).toEqual([]);
     expect(decodedProd.config.rows.map((row) => row.unit).filter((uid) => [6, 7].includes(uid))).toEqual([]);
+  });
+
+  it('locks Burmese champion-skirmisher defaults without hussar, stable, or Manipur Cavalry extras', async () => {
+    const burmese = byCiv.get('Burmese');
+    const [elephants, champions] = burmese?.routes ?? [];
+    if (!burmese || !elephants || !champions) throw new Error('missing Burmese formation routes');
+    expect(burmese.routes.map((route) => route.id)).toEqual(['burmese-elephant-skirmisher', 'burmese-champion-skirmisher']);
+    expect(elephants).toMatchObject({ id: 'burmese-elephant-skirmisher', title: '精锐象兵＋精锐掷矛手', age: 4, units: { core: [1134, 6] }, weakness: '掷矛手缺两级射手护甲，正面怕强弓；象兵又受长戟与僧侣制约' });
+    expect(champions).toMatchObject({ id: 'burmese-champion-skirmisher', title: '冠军剑士＋精锐掷矛手', age: 4, units: { core: [567, 6] }, weakness: formationWeaknessLock['burmese-champion-skirmisher'] });
+    expect([elephants.techs, elephants.buildings, elephants.candidate, champions.techs, champions.buildings, champions.candidate]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+
+    const [firstView, view] = await projectFormationRoutes('Burmese', burmese.routes, catalog);
+    if (!firstView || !view?.duelHref || !view.productionHref) throw new Error('missing Burmese formation projection links');
+    expect([firstView.unavailable, view.unavailable]).toEqual([false, false]);
+    expect(view.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
+      { id: 567, zh: '冠军剑士', href: '/unit/567?civ=Burmese' },
+      { id: 6, zh: '精锐掷矛手', href: '/unit/6?civ=Burmese' },
+    ]);
+    expect(view.supportEntities).toEqual([]);
+
+    const duelParams = new URL(`https://test.local${view.duelHref}`).searchParams;
+    const decodedDuel = decodeMixedDuel(duelParams);
+    expect([duelParams.get('m'), decodedDuel.errors]).toEqual(['mix', []]);
+    expect(decodedDuel.input.a).toMatchObject({ civ: 'Burmese', age: '4', techs: ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '215', '602', '875'], rows: [{ uid: '567', qty: '10' }, { uid: '6', qty: '10' }] });
+    expect([decodedDuel.input.a.techs.includes('627'), decodedDuel.input.a.rows.some((row) => row.uid === '441'), decodedDuel.input.a.buildings]).toEqual([false, false, undefined]);
+    expect(decodedDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'], rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }] });
+
+    expect(view.productionHref).toBe('/production?civ=Burmese&age=4&walk=3&farm=1&techs=&rows=567%3A12%3A1%2C6%3A87%3A1');
+    const decodedProd = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
+    expect(decodedProd.errors).toEqual([]);
+    expect(decodedProd.config).toMatchObject({ civ: 'Burmese', age: 4, walk: 3, farm: 1, techs: [], rows: [{ unit: 567, building: 12, count: '1' }, { unit: 6, building: 87, count: '1' }] });
+    expect([decodedProd.config.techs.includes(627), decodedProd.config.rows.some((row) => row.unit === 441 || row.building === 101)]).toEqual([false, false]);
   });
 });
 
