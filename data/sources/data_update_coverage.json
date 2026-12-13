@@ -231,9 +231,20 @@
     {
       "id": "aliases",
       "path": "src/data/aliases.ts",
-      "owner": "Reid 整理、Steve 审",
-      "ownerEvidence": "Reid 整理、Steve 审",
-      "touch": "搜索别名。新增走 issue，不在别的模块另加别名表。"
+      "evidenceFile": "docs/DATA-UPDATE.md",
+      "owner": "Reid 整理、Steve 审（既有分工登记，原指 #3 开局别名，不据此新指派人员或外推现表逐项审签；每批实际整理与审核以对应 Issue / PR 为准）",
+      "ownerEvidence": "Reid 整理、Steve 审（既有分工登记，原指 #3 开局别名，不据此新指派人员或外推现表逐项审签；每批实际整理与审核以对应 Issue / PR 为准）。批次索引：单位初始候选与核对 #44 / #67 / #58，后续补入 #468 / #485、#1055 / #1088；科技 1452 见 #18 / #36 / #172",
+      "sourceEvidence": [
+        {
+          "scope": "unit",
+          "snippet": "初始名单来自 Reid 在 #44 的最后一版别名表（issuecomment-6106741314，替代此前两版）"
+        },
+        {
+          "scope": "tech",
+          "snippet": "#18 / #36 已采用的科技别名"
+        }
+      ],
+      "touch": "搜索别名。新增走 issue，不在别的模块另加别名表。指南与清单的分工登记仅记录既有范围，不代表全表逐项审签；单位与科技收录分别以对应 Issue / PR 为准。"
     },
     {
       "id": "unit-peers-catalog",
