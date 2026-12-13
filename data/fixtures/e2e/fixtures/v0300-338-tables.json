@@ -6,22 +6,6 @@
  "360 /buildings": [],
  "360 /bonuses": [],
  "360 /sandbox": [],
- "360 /compare": [
-  {
-   "cls": "",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  },
-  {
-   "cls": "",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  }
- ],
  "360 /dashboard": [
   {
    "cls": "dash-table",
@@ -4829,22 +4813,6 @@
  "1280 /buildings": [],
  "1280 /bonuses": [],
  "1280 /sandbox": [],
- "1280 /compare": [
-  {
-   "cls": "",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  },
-  {
-   "cls": "",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  }
- ],
  "1280 /dashboard": [
   {
    "cls": "dash-table",

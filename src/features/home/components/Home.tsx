@@ -3,16 +3,16 @@ import { civs } from '../../../data';
 import { searchShortcutLabel } from '../../../domain/platform';
 import { HOME_GROUPS, HOME_QUICK_SECTIONS } from '../../../shared/nav/sections';
 import { preloadGlobalSearch, requestGlobalSearch } from '../../../shared/search/globalSearch';
-import { Icon } from '../../../shared/ui/Icon';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { DATA_SOURCES, REPO } from '../../../shared/utils/dataInfo';
 import { heroStats, type HeroCountInput } from '../heroStats';
 import '../home.css';
 
 const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
 
-const QUICK_CARD_COPY: Record<string, { title: string; desc: string }> = {
+const QUICK_CARD_COPY: Record<string, { title: string; desc: string; icon?: IconName }> = {
   units: { title: '单位百科', desc: '查属性、克制和升级路线' },
-  compare: { title: '文明对比', desc: '对照文明差异、开局与陆海能力' },
+  formations: { title: '阵容推荐', desc: '按文明查配兵建议和阵容短板', icon: 'layout-grid' },
   production: { title: '生产与费用', desc: '算持续生产开销和训练总价' },
 };
 
@@ -80,7 +80,7 @@ function HomeContent() {
             </span>
             <h2>探索文明百科</h2>
             <p>
-              <span className="num nw">{counts.civs}</span> 个文明，按必备单位与科技筛选；雷达评估、独特单位、科技树与加成一应俱全。
+              <span className="num nw">{counts.civs}</span> 个文明，按必备单位与科技筛选，查看独特单位、科技树和加成。
             </p>
             <dl className="home-bento-stats">
               {stats.map((item) => (
@@ -121,7 +121,7 @@ function HomeContent() {
             return (
               <Link key={section.key} to={section.path} className="home-quick-card" data-k={section.key}>
                 <span className="home-quick-ic" aria-hidden="true">
-                  <Icon name={section.icon} />
+                  <Icon name={copy?.icon ?? section.icon} />
                 </span>
                 <span className="home-quick-title">{copy?.title ?? section.label}</span>
                 <span className="home-quick-desc">{copy?.desc ?? section.homeCoreDesc ?? section.desc}</span>

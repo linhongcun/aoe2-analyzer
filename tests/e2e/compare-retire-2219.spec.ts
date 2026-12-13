@@ -1,0 +1,290 @@
+import civs from '../../data/game/civs.json' with { type: 'json' };
+import { expect, test, type Page } from './fixtures';
+
+const REDIRECT_HASHES = [
+  '#compare',
+  '#/compare',
+  '#/compare/',
+  '#/COMPARE',
+  '#/compare?a=Franks&b=Britons',
+  '#/compare?a=Franks&b=Britons&age=3',
+  '#/compare?a=Franks&b=Britons&age=4&gold=none',
+  '#/compare?a=Vikings&b=Koreans&theater=naval&age=3',
+  '#/compare?theater=naval&gold=none',
+  '#/compare?a=Franks',
+  '#/compare?a=Unknown&b=Bad&age=9&gold=xxx&theater=air&a=Franks',
+  '#/compare#compare-facts',
+  '#/compare#compare-eval',
+  '#/compare?a=Franks&b=Britons#compare-facts',
+  '#/compare?theater=naval#compare-eval',
+] as const;
+
+const NOT_FOUND_HASHES = ['#/compar', '#/compare/foo', '#/compare-extra', '#/compare-facts', '#compare-facts', '#/compare-eval', '#compare-eval'] as const;
+
+function normalizeRetiredHash(hash: string): string {
+  return hash.startsWith('#') ? `./${hash}` : `./#${hash}`;
+}
+
+async function expectHomeLanding(page: Page) {
+  await expect(page.locator('#home [data-testid="home-catalog"]')).toBeVisible();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/');
+}
+
+async function expectNoRetiredCompareLinks(page: Page, scope: string, label: string) {
+  const bad = await page.locator(`${scope} a[href]`).evaluateAll((links) =>
+    links
+      .map((link) => link.getAttribute('href') ?? '')
+      .filter((href) => {
+        const path = (href.startsWith('#') ? href.slice(1) : href).split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+        return path === '/compare';
+      }),
+  );
+  expect(bad, label).toEqual([]);
+}
+
+async function expectNoCompareSuggestions(page: Page) {
+  const hrefs = await page.locator('.not-found-suggestions a').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+  for (const href of hrefs) expect(href.split(/[?#]/)[0]).not.toBe('#/compare');
+}
+
+test('15 种旧对比地址在 1280 与 390 双宽均干净落地首页', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const width of [1280, 390] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const hash of REDIRECT_HASHES) {
+      await page.goto(normalizeRetiredHash(hash));
+      await expectHomeLanding(page);
+      await expect(page.locator('.not-found-page')).toHaveCount(0);
+    }
+  }
+});
+
+test('维护者原链单次 replace、恢复首页元数据、刷新与后退前进不回环', async ({ page, openHash }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openHash('/civ/Franks', { ready: '#detail h1' });
+  const beforeIdx = await page.evaluate(() => (typeof window.history.state?.idx === 'number' ? window.history.state.idx : null));
+  await page.evaluate(() => {
+    window.location.hash = '/compare?a=Franks&b=Britons';
+  });
+  await expectHomeLanding(page);
+  const afterIdx = await page.evaluate(() => (typeof window.history.state?.idx === 'number' ? window.history.state.idx : null));
+  if (beforeIdx !== null && afterIdx !== null) expect(afterIdx).toBe(beforeIdx + 1);
+
+  await expect(page).toHaveTitle('帝国时代 II 分析器');
+  const meta = await page.evaluate(() => ({
+    base: document.baseURI,
+    canonical: document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? '',
+    ogUrl: document.head.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content ?? '',
+    ogImage: document.head.querySelector<HTMLMetaElement>('meta[property="og:image"]')?.content ?? '',
+  }));
+  const homeRoot = new URL(meta.base);
+  homeRoot.hash = '';
+  homeRoot.search = '';
+  expect(meta.canonical).toBe(homeRoot.href);
+  expect(meta.ogUrl).toBe(homeRoot.href);
+  expect(meta.ogImage).toBe(new URL('og/default.png', homeRoot).href);
+
+  await page.reload();
+  await expectHomeLanding(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civ\/Franks$/);
+  await expect(page.locator('#detail h1')).toBeVisible();
+  await page.goForward();
+  await expectHomeLanding(page);
+});
+
+test('非精确旧路径走站内 404 且不推荐退役页，实体页请求级返回 HTTP 404', async ({ page, openHash }) => {
+  for (const hash of NOT_FOUND_HASHES) {
+    await openHash(hash, { ready: '.not-found-page', viewport: { width: 390, height: 844 } });
+    await expect(page.getByRole('heading', { level: 1, name: '找不到该页', exact: true })).toBeVisible();
+    await expectNoCompareSuggestions(page);
+  }
+
+  await openHash('/', { ready: '#home [data-testid="home-catalog"]' });
+  const base = await page.evaluate(() => document.baseURI);
+  for (const entityPath of ['compare', 'compare/']) {
+    const response = await page.context().request.get(new URL(entityPath, base).href);
+    expect(response.status(), entityPath).toBe(404);
+  }
+});
+
+test('全局搜索过滤退役目标并保留阵容、数据看板与跨文明训练对照命中', async ({ page, openHash }) => {
+  await openHash('/', { ready: '#home [data-testid="home-catalog"]' });
+  const openSearch = async () => {
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+
+  for (const query of ['文明对比', 'Compare', '海战评估', 'naval']) {
+    const dialog = await openSearch();
+    const input = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
+    await input.fill(query);
+    await page.waitForTimeout(100);
+    const titles = await dialog.locator('[role="option"] .cmdk-t b').allTextContents();
+    expect(
+      titles.map((title) => title.trim()),
+      query,
+    ).not.toContain('文明对比');
+    const body = await dialog.innerText();
+    expect(body, query).not.toContain('陆战、海战客观能力');
+    expect(body, query).not.toContain('对照文明差异');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+
+  for (const [query, hit, url] of [
+    ['配兵', '阵容推荐', /#\/formations/],
+    ['数据看板', '1v1 数据看板', /#\/dashboard/],
+    ['跨文明训练对照', '跨文明训练对照', /#\/production\?mode=train-compare/],
+  ] as const) {
+    const dialog = await openSearch();
+    await dialog.getByRole('combobox', { name: '全局搜索', exact: true }).fill(query);
+    const option = dialog.getByRole('option', { name: new RegExp(hit) }).first();
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect(page).toHaveURL(url);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('首页一步进阵容，法兰克与维京详情带参进阵容且后退恢复焦点', async ({ page, openHash }) => {
+  await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 } });
+  await page.locator('.home-quick-card[data-k="formations"]').click();
+  await expect(page).toHaveURL(/#\/formations$/);
+  await expect(page.locator('[data-testid="formations-page"]')).toBeVisible();
+
+  for (const en of ['Franks', 'Vikings'] as const) {
+    await openHash(`/civ/${en}`, { ready: '#detail h1', viewport: { width: 1280, height: 900 } });
+    const tool = page.getByTestId('civ-tool-formations');
+    await expect(tool).toHaveAttribute('href', `#/formations?civ=${en}`);
+    await tool.scrollIntoViewIfNeeded();
+    await tool.click();
+    await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${en}`));
+    await expect(page.locator('[data-testid="formations-result"]')).toBeVisible({ timeout: 20_000 });
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`#\\/civ\\/${en}$`));
+    await expect(page.getByTestId('civ-tool-formations')).toBeFocused({ timeout: 10_000 });
+  }
+});
+
+test('56 文明详情在双宽精确保留 8 个核心操作链接且零旧对比入口', async ({ page, openHash }) => {
+  test.setTimeout(300_000);
+  expect(civs).toHaveLength(56);
+  for (const width of [1280, 390] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const civ of civs) {
+      const en = civ.en;
+      await openHash(`/civ/${en}`, { ready: '#detail h1' });
+      await expect(page.locator('#detail h1')).toContainText(en);
+      await expectNoRetiredCompareLinks(page, '#detail', `${en} @${width}`);
+      for (const removed of ['civ-head-compare', 'civ-profile-tool-compare', 'civ-tool-compare']) {
+        await expect(page.getByTestId(removed), `${en} ${removed}`).toHaveCount(0);
+      }
+      const expected = [
+        ['civ-head-techtree', `#/civ/${en}#techtree`],
+        ['civ-profile-tool-builds', `#/sandbox?civ=${en}`],
+        ['civ-profile-tool-production', `#/production?civ=${en}`],
+        ['civ-profile-tool-train-total', `#/production?mode=train-total&civ=${en}`],
+        ['civ-tool-builds', `#/sandbox?civ=${en}`],
+        ['civ-tool-production', `#/production?civ=${en}`],
+        ['civ-tool-train-total', `#/production?mode=train-total&civ=${en}`],
+        ['civ-tool-formations', `#/formations?civ=${en}`],
+      ] as const;
+      for (const [testId, href] of expected) {
+        const link = page.getByTestId(testId);
+        await expect(link, `${en} ${testId}`).toHaveCount(1);
+        await expect(link, `${en} ${testId} href`).toHaveAttribute('href', href);
+      }
+    }
+  }
+});
+
+async function expectDashboardClean(page: Page, label: string) {
+  await expectNoRetiredCompareLinks(page, '#dashboard', label);
+  const text = await page.locator('#dashboard').innerText();
+  expect(text, label).not.toContain('去对比');
+  expect(text, label).not.toContain('双文明雷达');
+}
+
+test('1v1 数据看板 6 专题与海战/缺金 3 时代在双宽含隐藏 DOM 零旧对比链接', async ({ page, openHash }) => {
+  test.setTimeout(240_000);
+  for (const width of [1280, 390] as const) {
+    await page.setViewportSize({ width, height: 900 });
+
+    await openHash('/dashboard', { ready: '#dash-age-windows' });
+    await expect(page.locator('#dash-age-windows .dash-mini-ranking li').first()).toBeVisible();
+    await expectDashboardClean(page, `land windows ${width}`);
+
+    await openHash('/dashboard?theater=naval', { ready: '#dash-naval' });
+    for (const age of ['帝王', '城堡', '封建'] as const) {
+      await page.locator('.dash-age-control').getByRole('radio', { name: age, exact: true }).click();
+      await expect(page.locator(width <= 720 ? '#dash-naval .dash-mobile-list > li:visible' : '#dash-naval .dash-table tbody tr:visible').first()).toBeVisible({ timeout: 15_000 });
+      await expectDashboardClean(page, `naval ${age} ${width}`);
+    }
+
+    await openHash('/dashboard?tab=nogold', { ready: '#dash-scissors' });
+    for (const age of ['帝王', '城堡', '封建'] as const) {
+      await page.locator('#dash-scissors .dash-filter-row .agep-inline').getByRole('radio', { name: age, exact: true }).click();
+      await expect(page.locator(width <= 720 ? '#dash-scissors .dash-mobile-list > li:visible' : '#dash-scissors .dash-table tbody tr:visible').first()).toBeVisible({ timeout: 15_000 });
+      await expectDashboardClean(page, `nogold ${age} ${width}`);
+    }
+
+    for (const [route, ready] of [
+      ['/dashboard?tab=ceilings', '#thresholds-range'],
+      ['/dashboard?tab=early', '#thresholds-early'],
+      ['/dashboard?tab=economy', '#dash-econ-resources'],
+      ['/dashboard?tab=combat', '#dash-combat-breakpoints'],
+    ] as const) {
+      await openHash(route, { ready });
+      await expectDashboardClean(page, `${route} ${width}`);
+    }
+  }
+});
+
+test('看板键盘展开收起回焦、文明链接后退回焦与失败重试回标题焦点', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  await openHash('/dashboard', { ready: '#dash-age-windows', viewport: { width: 390, height: 844 } });
+  const feudal = page.locator('#dash-age-windows .dash-subcard').first();
+  const expand = feudal.locator('.dash-expand-btn');
+  await expand.focus();
+  await page.keyboard.press('Enter');
+  await expect(feudal.locator('.dash-mini-ranking > li').nth(5)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-dash-civ-key') ?? '')).toMatch(/^feudal:/);
+
+  await expand.focus();
+  await page.keyboard.press('Enter');
+  await expect(expand).toBeFocused();
+  expect(await feudal.locator('.dash-mini-ranking > li').evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().height > 0).length)).toBe(
+    5,
+  );
+
+  await openHash('/dashboard', { ready: '#dash-age-windows', viewport: { width: 1280, height: 900 } });
+  const cumans = page.locator('[data-dash-civ-key="feudal:Cumans"]').first();
+  await expect(cumans).toBeVisible();
+  await cumans.click();
+  await expect(page.locator('#detail h1')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#dash-age-windows')).toBeVisible();
+  await expect(page.locator('[data-dash-civ-key="feudal:Cumans"]').first()).toBeFocused({ timeout: 10_000 });
+});
+
+test.describe('看板失败恢复（允许预期资源 404）', () => {
+  test.use({ allowConsoleErrors: true });
+
+  test('看板陆战切片失败重试成功后焦点回到节标题', async ({ page }) => {
+    let fail = true;
+    await page.route(/civ_evaluation-[^/]*\.json(?:\?.*)?$/, async (route) => {
+      if (fail) await route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' });
+      else await route.continue();
+    });
+    await page.goto('./#/dashboard');
+    const retry = page.getByRole('button', { name: '重新加载', exact: true }).first();
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    fail = false;
+    await retry.click();
+    await expect(page.locator('#dash-age-windows .dash-mini-ranking li').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#dash-age-windows-title')).toBeFocused({ timeout: 10_000 });
+  });
+});

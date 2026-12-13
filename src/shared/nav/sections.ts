@@ -155,14 +155,14 @@ export const TOPBAR_DIRECT_SECTIONS: readonly Section[] = TOPBAR_DIRECT_KEYS.map
   return found;
 });
 
-/** 桌面「工具 ▾」需剔除的 8 项键（6 项百科 + 2 项直达），剩余恰为 11 项去重工具。 */
+/** 桌面「工具 ▾」需剔除的 8 项键（6 项百科 + 2 项直达），剩余恰为 10 项去重工具。 */
 export const TOPBAR_TOOLS_EXCLUDED_KEYS: ReadonlySet<string> = new Set([
   ...WIKI_MENU_KEYS,
   ...TOPBAR_DIRECT_KEYS,
 ]);
 
 /** 移动抽屉「02 常用工具」3×2 对称 6 项（issue 2084）。 */
-const DRAWER_QUICK_KEYS = ['duel', 'sandbox', 'production', 'simulator', 'compare', 'dashboard'] as const;
+const DRAWER_QUICK_KEYS = ['duel', 'sandbox', 'production', 'simulator', 'formations', 'dashboard'] as const;
 export const DRAWER_QUICK_SECTIONS: readonly Section[] = DRAWER_QUICK_KEYS.map((key) => {
   const found = ALL.find((s) => s.key === key && s.status !== 'planned');
   if (!found) throw new Error(`缺少抽屉常用工具 ${key}`);
@@ -170,8 +170,8 @@ export const DRAWER_QUICK_SECTIONS: readonly Section[] = DRAWER_QUICK_KEYS.map((
 });
 export const DRAWER_QUICK_KEY_SET: ReadonlySet<string> = new Set(DRAWER_QUICK_KEYS);
 
-/** 首页 3 列纯白快捷卡（单位百科、文明对比、生产与费用，issue 2084）。 */
-const HOME_QUICK_KEYS = ['units', 'compare', 'production'] as const;
+/** 首页 3 列纯白快捷卡（单位百科、阵容推荐、生产与费用，issue 2084）。 */
+const HOME_QUICK_KEYS = ['units', 'formations', 'production'] as const;
 export const HOME_QUICK_SECTIONS: readonly Section[] = HOME_QUICK_KEYS.map((key) => {
   const found = ALL.find((s) => s.key === key && s.status !== 'planned');
   if (!found) throw new Error(`缺少首页快捷入口 ${key}`);

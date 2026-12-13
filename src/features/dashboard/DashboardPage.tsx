@@ -9,18 +9,19 @@ import {
   type DashboardViewKey,
 } from '../../domain/dashboardUrl';
 import { sharePageUrl } from '../../domain/sharePage';
+import { SECTION_GROUPS } from '../../shared/nav/pageRegistry';
 import { ToolFooter } from '../../shared/ui/ToolShell';
 import { Icon } from '../../shared/ui/Icon';
 import { BreadcrumbsRow } from '../../shared/ui/layout';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { DashboardSliceSkeleton, readDashboardFocusSection } from './components/DashboardPrimitives';
+import { useDashboardCivReturn } from './components/useDashboardFocus';
 import { DASHBOARD_VIEWS, type DashboardViewDef } from './dashboardRegistry';
 import './dashboard-shell.css';
 
 const RELATED_LINKS = [
   { to: '/duel', label: '进一步验算具体兵种对拼：单位 PK' },
-  { to: '/compare', label: '双文明雷达与证据对照：文明对比' },
   { to: '/civs', label: '查阅全 56 国科技树与加成：文明百科' },
 ];
 
@@ -32,7 +33,7 @@ function DashboardBreadcrumbs() {
           <Icon name="home" /> 首页
         </Link>
         <Icon name="chevron-right" />
-        <span>资料与对比</span>
+        <span>{SECTION_GROUPS.find((group) => group.key === 'reference')?.title ?? '资料与数据'}</span>
         <Icon name="chevron-right" />
         <span>1v1 数据看板</span>
       </nav>
@@ -45,6 +46,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
   const navigate = useNavigate();
   const resolved = resolveDashboardQuery(location.search, views, location.hash);
   const activeView = views.find((view) => view.key === resolved.tab) ?? views[0]!;
+  useDashboardCivReturn(activeView.key);
   const [fallbackState, setFallbackState] = useState<{ value: string | null; dismissed: string | null }>({ value: null, dismissed: null });
   // Same-mount render adjustment keeps the notice after replace; refresh remounts and clears it.
   if (resolved.fallbackTab && fallbackState.value !== resolved.fallbackTab) {
@@ -155,7 +157,9 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
       {activeFallback && (
         <div className="dash-fallback-banner" role="status" aria-live="polite">
           <Icon name="info" />
-          <p>未找到「{activeFallback}」专题，已为你切回默认专题「{DASHBOARD_RESERVED_LABELS.windows}」。</p>
+          <p>
+            未找到「{activeFallback}」专题，已为你切回默认专题「{DASHBOARD_RESERVED_LABELS.windows}」。
+          </p>
           <button type="button" aria-label="关闭提示" onClick={closeFallbackNotice}>
             <Icon name="x" />
           </button>

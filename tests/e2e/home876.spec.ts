@@ -13,8 +13,8 @@ test('#876 首页保留全部在役入口、零退役入口且无横向溢出', 
   await expect(page.locator('#home .home-bento-card')).toHaveCount(3);
   await expect(page.locator('#home .home-quick-card')).toHaveCount(3);
   await expect(page.locator('#home .home-group')).toHaveCount(3);
-  await expect(page.locator('#home .home-card')).toHaveCount(19);
-  for (const retired of ['matchup', 'team-bonuses', 'trade-income', 'team-fit', 'team-plan', 'ladder', 'match-review', 'campaigns']) {
+  await expect(page.locator('#home .home-card')).toHaveCount(18);
+  for (const retired of ['compare', 'matchup', 'team-bonuses', 'trade-income', 'team-fit', 'team-plan', 'ladder', 'match-review', 'campaigns']) {
     await expect(page.locator(`#home a[href="#/${retired}"]`)).toHaveCount(0);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

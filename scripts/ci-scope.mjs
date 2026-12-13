@@ -265,7 +265,6 @@ export const PROFILES = {
   // #581：页内单位上下文跟攻城反馈走，后续攻城改动也要跑到 siege581。
   siege: profile(['siege308', 'trebuchet711'], ['siege308', 'siege533', 'siege554-555', 'siege581', 'trebuchet711']),
   maps: profile(['maps935', 'mapProvenance835'], ['maps34', 'mapPreviews', 'mapCatalog422', 'maps935']),
-  compare: profile(['compare403', 'compareLocation558'], ['compare403', 'compareNavigation558', 'civText402']),
   // Display-only helpers. Combat, eco and cost math stay on the full plan.
   clock: profile(
     ['formatTime', 'formatTime.consistency-1', 'formatTime.consistency-2', 'formatTime.consistency-3', 'formatTime.consistency-4'],

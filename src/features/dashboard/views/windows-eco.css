@@ -100,7 +100,6 @@
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
   background: var(--color-good);
 }
-.win-dual-actions { display: inline-flex; }
 .nogold-eco-grid { gap: var(--space-4); align-items: start; }
 .nogold-eco-col { min-width: 0; }
 .nogold-eco-col.gains { border-top: 2px solid var(--color-good); }
@@ -136,10 +135,4 @@
 @media (max-width: 720px) {
   .win-eco-cliff, .nogold-eco-col { padding: var(--space-3); }
   .nogold-eco-item-bottom { display: grid; gap: var(--space-2); }
-  .win-dual-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    width: 100%;
-  }
-  .win-dual-actions .dash-action { min-height: 44px; width: 100%; }
 }

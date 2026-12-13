@@ -39,7 +39,6 @@ import {
   type LandEvalSliceKey,
   type MilAxisKey,
 } from '../../src/domain/civEvaluationTypes';
-import { buildLandRadarModel, buildRadarSeriesGeometry, radarAxisAngle } from '../../src/domain/compareRadar';
 import { hasIgnoreArmor } from '../../src/domain/damageCore';
 import { computeDominance, computeRangeBreakers, getCeilingsPool, projectDominanceView } from '../../src/domain/dashboardCeilings';
 import { DAT } from '../../src/domain/datEffects';
@@ -57,7 +56,6 @@ const pinned = Object.fromEntries(
 const { a4_full: a4Full, a4_none: a4None, a3_full: a3Full, a3_none: a3None, a2_full: a2Full, a2_none: a2None } = pinned;
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
-const civ = (en: string) => civs.find((c) => c.en === en)!;
 const rankCache = new Map<string, ReturnType<typeof buildUnitCivRank>>();
 function rankFor(unitId: number, age: EvalAge) {
   const unit = CORE.unitById[unitId]!;
@@ -99,8 +97,17 @@ function max2PtDensity(values: readonly number[]): number {
 }
 
 const mkBranch = (branchId: string, unitId: number, branchScore: number): CivBranchEval => {
-  const def = Object.values(ALL_MIL_BRANCHES).flat().find((x) => x.id === branchId)!;
-  return { branchId, branchZh: def.zh, core: def.core, bestUnit: { unit: CORE.unitById[unitId]! } as CivBranchEval['bestUnit'], branchScore, upgradeCompleteness: 1 };
+  const def = Object.values(ALL_MIL_BRANCHES)
+    .flat()
+    .find((x) => x.id === branchId)!;
+  return {
+    branchId,
+    branchZh: def.zh,
+    core: def.core,
+    bestUnit: { unit: CORE.unitById[unitId]! } as CivBranchEval['bestUnit'],
+    branchScore,
+    upgradeCompleteness: 1,
+  };
 };
 
 describe('Land evaluation military math: ignore-armor, AoE/volleys, BDR, missing-tech & no-gold formulas', () => {
@@ -149,7 +156,9 @@ describe('Land evaluation military math: ignore-armor, AoE/volleys, BDR, missing
       }
     }
     expect(scanned).toBe(2342);
-    expect([...new Set(hits.map((h) => h.uid))].sort((a, b) => a - b)).toEqual([74, 75, 77, 93, 358, 359, 448, 473, 546, 567, 1132, 1234, 1236, 1735, 1737, 1800, 1802]);
+    expect([...new Set(hits.map((h) => h.uid))].sort((a, b) => a - b)).toEqual([
+      74, 75, 77, 93, 358, 359, 448, 473, 546, 567, 1132, 1234, 1236, 1735, 1737, 1800, 1802,
+    ]);
     expect([...new Set(hits.filter((h) => h.civ !== 'Dravidians').map((h) => h.uid))].sort((a, b) => a - b)).toEqual([1234, 1236, 1800, 1802]);
     expect(hits.every((h) => h.diff > 0 && (h.civ !== 'Dravidians' || h.age === 4))).toBe(true);
     expect(rankFor(567, 4).rank.rows.find((r) => r.civ === 'Dravidians')!.ignoreArmorTech).toBe('乌兹钢');
@@ -180,22 +189,35 @@ describe('Land evaluation military math: ignore-armor, AoE/volleys, BDR, missing
     for (const uid of [281, 531, 879, 881, 1013, 1015, 1741, 1743]) {
       expect(resolveUnitAoeProfile(CORE.unitById[uid]!, 'Slavs', 4, [druzhina]).effBlast).toBe(0);
     }
-    expect(computeUnitAoeMultipliers('cavalry', 10, 2, { effBlast: 0.5, blastDamage: 0, baseProj: 1, effProj: 1, hasSecondaryProjectile: false })).toEqual({ splashMult: 1, projMult: 1 });
+    expect(computeUnitAoeMultipliers('cavalry', 10, 2, { effBlast: 0.5, blastDamage: 0, baseProj: 1, effProj: 1, hasSecondaryProjectile: false })).toEqual({
+      splashMult: 1,
+      projMult: 1,
+    });
 
     // Wu Sitting Tiger 1942 (+9.83%) & Korean Rocket Cart 1907
     const wuOff = powerProbe('siege', 1942, 'Wu', 4, [1081]);
     const wuOn = powerProbe('siege', 1942, 'Wu', 4);
     expect([wuOn.aoe.effProj, (wuOn.full / wuOff.full - 1) * 100]).toEqual([3, expect.closeTo(9.83, 2)]);
     expect(powerProbe('siege', 1907, 'Koreans', 4).full).toBeGreaterThan(powerProbe('siege', 1907, 'Koreans', 4, [445]).full);
-    expect(detectUnitUnmodeled({ unit: CORE.unitById[1942]!, civ: 'Wu', age: 4, selectedTechs: wuOn.selTechs }).some((m) => m.pill.includes('卧虎'))).toBe(true);
-    expect(detectUnitUnmodeled({ unit: CORE.unitById[6]!, civ: 'Mayans', age: 4, selectedTechs: powerProbe('ranged', 6, 'Mayans', 4).selTechs }).map((x) => x.kind)).toContain('multi-projectile');
+    expect(detectUnitUnmodeled({ unit: CORE.unitById[1942]!, civ: 'Wu', age: 4, selectedTechs: wuOn.selTechs }).some((m) => m.pill.includes('卧虎'))).toBe(
+      true,
+    );
+    expect(
+      detectUnitUnmodeled({ unit: CORE.unitById[6]!, civ: 'Mayans', age: 4, selectedTechs: powerProbe('ranged', 6, 'Mayans', 4).selTechs }).map((x) => x.kind),
+    ).toContain('multi-projectile');
 
     // BDR exposure share & Feudal Sicilians ordering
     expect([
       bdrExposureShare('cavalry', 2, [['骑兵', 0]]),
       bdrExposureShare('cavalry', 3, [['骑兵', 0]]),
-      bdrExposureShare('cavalry', 4, [['战象', 0], ['骑兵', 0]]),
-      bdrExposureShare('ranged', 3, [['弓手', 0], ['骑射手', 0]]),
+      bdrExposureShare('cavalry', 4, [
+        ['战象', 0],
+        ['骑兵', 0],
+      ]),
+      bdrExposureShare('ranged', 3, [
+        ['弓手', 0],
+        ['骑射手', 0],
+      ]),
       bdrExposureShare('infantry', 2, [['步兵', 0]]),
       bdrExposureShare('siege', 4, [['攻城武器', 0]]),
     ]).toEqual([0.15, 0.35, 0.45, 0.25, 0.12, 0.35]);
@@ -206,40 +228,103 @@ describe('Land evaluation military math: ignore-armor, AoE/volleys, BDR, missing
 
     // Zero hardcoded civ/id guards in core military math
     for (const file of ['src/domain/civEvaluationMilitaryMath.ts', 'src/domain/civEvaluationMilitaryAoe.ts', 'src/domain/civEvaluationMilitary.ts']) {
-      expect(readFileSync(file, 'utf8'), file).not.toMatch(/\b(?:832|1234|1236|1800|1802)\b|Armenians|Lithuanians|Dravidians|Sicilians|Bengalis|Jurchens|\bWu\b|乌兹钢|#\d{3,4}\b/u);
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(
+        /\b(?:832|1234|1236|1800|1802)\b|Armenians|Lithuanians|Dravidians|Sicilians|Bengalis|Jurchens|\bWu\b|乌兹钢|#\d{3,4}\b/u,
+      );
     }
   });
 
   it('enforces tierFactor, Arson-only non-field exclusion, stat-modeled missing tech dedup & no-gold coverage/branch formula', () => {
-    expect([tierFactor('infantry', 4, { id: 546, age: 3 }, 'none'), tierFactor('infantry', 4, { id: 546, age: 3 }, 'full'), tierFactor('infantry', 4, { id: 358, age: 2 }, 'none'), tierFactor('siege', 4, { id: 6, age: 3 }, 'none')]).toEqual([1, 0.55, 0.25, 0.2]);
-    expect(Object.values(DAT.techs).filter((t) => isNonFieldCombatTech(t.id, 'infantry')).map((t) => t.id)).toEqual([602]);
+    expect([
+      tierFactor('infantry', 4, { id: 546, age: 3 }, 'none'),
+      tierFactor('infantry', 4, { id: 546, age: 3 }, 'full'),
+      tierFactor('infantry', 4, { id: 358, age: 2 }, 'none'),
+      tierFactor('siege', 4, { id: 6, age: 3 }, 'none'),
+    ]).toEqual([1, 0.55, 0.25, 0.2]);
+    expect(
+      Object.values(DAT.techs)
+        .filter((t) => isNonFieldCombatTech(t.id, 'infantry'))
+        .map((t) => t.id),
+    ).toEqual([602]);
     expect(isNonFieldCombatTech(602, 'siege')).toBe(false);
 
-    const modeled: [number, number][] = [[39, 1707], [68, 359], [75, 359], [76, 359], [77, 359], [80, 1707], [82, 1707], [201, 24], [212, 6], [215, 359], [219, 6], [377, 36], [435, 1707], [436, 39], [437, 6], [875, 473], [1452, 2700]];
+    const modeled: [number, number][] = [
+      [39, 1707],
+      [68, 359],
+      [75, 359],
+      [76, 359],
+      [77, 359],
+      [80, 1707],
+      [82, 1707],
+      [201, 24],
+      [212, 6],
+      [215, 359],
+      [219, 6],
+      [377, 36],
+      [435, 1707],
+      [436, 39],
+      [437, 6],
+      [875, 473],
+      [1452, 2700],
+    ];
     for (const [tid, uid] of modeled) expect(isStatModeledMissingTech(tid, CORE.unitById[uid]!, CORE.techById), String(tid)).toBe(true);
     expect(isStatModeledMissingTech(201, CORE.unitById[2705]!, CORE.techById)).toBe(false);
     expect(isStatModeledMissingTech(93, undefined, CORE.techById)).toBe(false);
 
     const persianXbow = rankFor(24, 4);
     const pRow = persianXbow.rank.rows.find((r) => r.civ === 'Persians')!;
-    expect(computeEffectiveMissing(persianXbow.rank, pRow, { axis: 'ranged', unit: persianXbow.unit, techById: CORE.techById })).toEqual({ count: 1, bloodlinesCompensated: false });
-    expect(computeEffectiveMissing(persianXbow.rank, pRow, { axis: 'ranged', unit: persianXbow.unit, techById: CORE.techById, goldState: 'none' })).toEqual({ count: 0, bloodlinesCompensated: false });
+    expect(computeEffectiveMissing(persianXbow.rank, pRow, { axis: 'ranged', unit: persianXbow.unit, techById: CORE.techById })).toEqual({
+      count: 1,
+      bloodlinesCompensated: false,
+    });
+    expect(computeEffectiveMissing(persianXbow.rank, pRow, { axis: 'ranged', unit: persianXbow.unit, techById: CORE.techById, goldState: 'none' })).toEqual({
+      count: 0,
+      bloodlinesCompensated: false,
+    });
     const khitanLancer = rankFor(1372, 4);
-    expect(computeEffectiveMissing(khitanLancer.rank, khitanLancer.rank.rows.find((r) => r.civ === 'Khitans')!)).toEqual({ count: 1, bloodlinesCompensated: false });
+    expect(
+      computeEffectiveMissing(
+        khitanLancer.rank,
+        khitanLancer.rank.rows.find((r) => r.civ === 'Khitans')!,
+      ),
+    ).toEqual({ count: 1, bloodlinesCompensated: false });
     const frankPaladin = rankFor(569, 4);
-    expect(computeEffectiveMissing(frankPaladin.rank, frankPaladin.rank.rows.find((r) => r.civ === 'Franks')!, { axis: 'cavalry', unit: frankPaladin.unit, techById: CORE.techById })).toEqual({ count: 0, bloodlinesCompensated: true });
+    expect(
+      computeEffectiveMissing(
+        frankPaladin.rank,
+        frankPaladin.rank.rows.find((r) => r.civ === 'Franks')!,
+        { axis: 'cavalry', unit: frankPaladin.unit, techById: CORE.techById },
+      ),
+    ).toEqual({ count: 0, bloodlinesCompensated: true });
 
     const dummyRow = { hp: 60, ma: 0, pa: 1, atk: 7, rof: 2, rng: 0, spd: 1, dps: 3.5, totalCost: 60 } as never;
     expect(computeNoneUnitPower('infantry', 10, dummyRow, { 步兵: 4, 建筑: 8 })).toBeGreaterThan(10);
     expect(computeNoneUnitPower('cavalry', 10, dummyRow, { 步兵: 4 })).toBe(10);
-    const bParams = { power: 10, origPower: 20, comp: 1, p95Full: 40, p05None: 2, p50None: 7, p95None: 15, noneTopPowers: [4, 7, 10, 15], fullTopPowers: [20, 40] };
+    const bParams = {
+      power: 10,
+      origPower: 20,
+      comp: 1,
+      p95Full: 40,
+      p05None: 2,
+      p50None: 7,
+      p95None: 15,
+      noneTopPowers: [4, 7, 10, 15],
+      fullTopPowers: [20, 40],
+    };
     const bScore = scoreMilitaryNoneBranch(bParams)!;
     expect(scoreMilitaryNoneBranch({ ...bParams, comp: 0.55 })!).toBeCloseTo((bScore * (0.62 + 0.38 * 0.55)) / (0.62 + 0.38), 6);
 
     const rngCore = ALL_MIL_BRANCHES.ranged.filter((x) => x.core);
     expect(computeNoneCoverage('ranged', 4, rngCore, [mkBranch('rng_foot', 24, 9.191), mkBranch('rng_skirm', 6, 2.639)])).toBeCloseTo(8.16, 3);
     expect(computeNoneCoverage('ranged', 4, rngCore, [mkBranch('rng_skirm', 7, 1.983)])).toBeCloseTo(1.033, 3);
-    expect(computeNoneCoverage('cavalry', 4, ALL_MIL_BRANCHES.cavalry.filter((x) => x.core), [mkBranch('cav_light', 448, 2.69)])).toBeCloseTo(1.401, 3);
+    expect(
+      computeNoneCoverage(
+        'cavalry',
+        4,
+        ALL_MIL_BRANCHES.cavalry.filter((x) => x.core),
+        [mkBranch('cav_light', 448, 2.69)],
+      ),
+    ).toBeCloseTo(1.401, 3);
   });
 });
 
@@ -251,7 +336,10 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
     const [beforeFull, beforeNone] = [evaluateEconomyAxis(ctx, 4, 'full'), evaluateEconomyAxis(ctx, 4, 'none')];
     const mut = structuredClone(ctx) as CivEvalContext;
     for (const id of MINING_GATHER_TECH_IDS) delete mut.core.techById[id];
-    const ecoMut = mut.eco as unknown as { civEcoTechs?: Record<string, { effects?: { target?: string }[] }>; civEco: Record<string, { effects: readonly { kind: string; res?: number | string }[] }[]> };
+    const ecoMut = mut.eco as unknown as {
+      civEcoTechs?: Record<string, { effects?: { target?: string }[] }>;
+      civEco: Record<string, { effects: readonly { kind: string; res?: number | string }[] }[]>;
+    };
     if (ecoMut.civEcoTechs?.['506']?.effects) ecoMut.civEcoTechs['506'].effects = ecoMut.civEcoTechs['506'].effects.filter((e) => e.target !== 'task:gold');
     ecoMut.civEco.Malians = (ecoMut.civEco.Malians ?? []).filter((r) => !r.effects.some((e) => e.kind === 'res' && e.res === 276));
     ecoMut.civEco.Spanish = (ecoMut.civEco.Spanish ?? []).filter((r) => !r.effects.some((e) => e.kind === 'res' && e.res === 269));
@@ -264,7 +352,12 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
     if (mutMah.core.techById[834]) mutMah.core.techById[834]!.age = 99;
     const mahEntry = mutMah.core.techs.find((t) => t.id === 834);
     if (mahEntry) mahEntry.age = 99;
-    expect([beforeFull.Bengalis!.score, beforeNone.Bengalis!.score, evaluateEconomyAxis(mutMah, 4, 'full').Bengalis!.score, evaluateEconomyAxis(mutMah, 4, 'none').Bengalis!.score]).toEqual([8.6, 9.1, 7.0, 6.7]);
+    expect([
+      beforeFull.Bengalis!.score,
+      beforeNone.Bengalis!.score,
+      evaluateEconomyAxis(mutMah, 4, 'full').Bengalis!.score,
+      evaluateEconomyAxis(mutMah, 4, 'none').Bengalis!.score,
+    ]).toEqual([8.6, 9.1, 7.0, 6.7]);
     expect(readFileSync('src/domain/civEvaluationEco.ts', 'utf8')).not.toContain("c.en === 'Bengalis'");
     expect(a4Full.civs.Georgians!.axes.economy.factors.join(' ')).not.toMatch(/阿兹瑙里|924/);
 
@@ -280,7 +373,17 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
   it('models buildingSim bdr/regenPerMin, effectiveDefenseHp, and excludes exact 5 non-attacking non-caster units from rng', () => {
     const bCastle = CORE.buildingById[82]!;
     const fullBld = (b: typeof bCastle, civEn: string, age: number) =>
-      simulateBuilding(simCtx, b, civEn, age, new Set(buildingSimTechs(simCtx, b, civEn).filter((x) => x.ef && x.t.age <= age).map((x) => x.t.id)));
+      simulateBuilding(
+        simCtx,
+        b,
+        civEn,
+        age,
+        new Set(
+          buildingSimTechs(simCtx, b, civEn)
+            .filter((x) => x.ef && x.t.age <= age)
+            .map((x) => x.t.id),
+        ),
+      );
     const persCastle = fullBld(bCastle, 'Persians', 4);
     expect([persCastle.hp, persCastle.atk, persCastle.rng, persCastle.bdr, persCastle.regenPerMin]).toEqual([expect.closeTo(7027.68, 2), 18, 10, 0.25, 0]);
     expect(fullBld(CORE.buildingById[1665]!, 'Sicilians', 4)).toMatchObject({ atk: 12, rng: 11, bdr: 0, regenPerMin: 0 });
@@ -289,7 +392,9 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
     }
     expect(simulateBuilding(simCtx, CORE.buildingById[12]!, 'Jurchens', 4, new Set([996])).regenPerMin).toBe(0);
     expect(baseStats(CORE.unitById[1132]!).regenPerMin).toBe(0);
-    expect(simulate(simCtx, CORE.unitById[1132]!, 'Dravidians', 4, allNumeric(simTechs(simCtx, CORE.unitById[1132]!, 'Dravidians')), new Set()).regenPerMin).toBe(0);
+    expect(
+      simulate(simCtx, CORE.unitById[1132]!, 'Dravidians', 4, allNumeric(simTechs(simCtx, CORE.unitById[1132]!, 'Dravidians')), new Set()).regenPerMin,
+    ).toBe(0);
     expect(effectParts([{ s: 'regenPerMin', op: 'add', v: 500 }])[0]!.text).toBe('生命回复 +500 HP/游戏分钟');
     for (const [techEn, rules] of Object.entries(BUILDING_EFFECTS)) {
       for (const [pred, fx] of rules) {
@@ -307,7 +412,10 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
     expect(topLandAxes(a4Full.civs.Turks!)[0]?.key).toBe('ranged');
 
     // Exact 5 excluded non-attacking non-caster units + dominance/rangeBreaker convergence
-    const excluded = CORE.units.filter((u) => !unitHasApplicableRange(u)).map((u) => u.id).sort((a, b) => a - b);
+    const excluded = CORE.units
+      .filter((u) => !unitHasApplicableRange(u))
+      .map((u) => u.id)
+      .sort((a, b) => a - b);
     expect(excluded).toEqual([13, 17, 128, 545, 1105]);
     expect([unitHasApplicableRange(CORE.unitById[125]!), unitHasApplicableRange(CORE.unitById[775]!)]).toEqual([true, true]);
     for (const u of CORE.units) {
@@ -327,22 +435,6 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
     expect(formatEvalDelta(-0.1)).toEqual({ kind: 'neg', text: '−0.1', ariaLabel: '较同年代黄金充足态变化 −0.1' });
     for (const v of [0, -0, -0.04, 0.04]) expect(formatEvalDelta(v).kind).toBe('zero');
 
-    const fwd = buildLandRadarModel({ a: civ('Bohemians'), b: civ('Spanish'), data: a4None });
-    const rev = buildLandRadarModel({ a: civ('Spanish'), b: civ('Bohemians'), data: a4None });
-    expect([fwd.axisCount, fwd.hiddenAxes.map((x) => x.zh), fwd.emptySideBadges[3]]).toEqual([6, ['攻城'], { side: 1, text: 'B 无免金' }]);
-    expect([rev.axes, rev.series[0].values, rev.series[1].values]).toEqual([fwd.axes, fwd.series[1].values, fwd.series[0].values]);
-    expect(buildLandRadarModel({ a: civ('Aztecs'), b: civ('Mayans'), data: a4None }).axisCount).toBe(4);
-    expect(buildLandRadarModel({ a: civ('Bohemians'), b: civ('Spanish'), data: a4Full })).toMatchObject({ isDynamic: false, axisCount: 7 });
-
-    expect(radarAxisAngle(0, 6)).toBeCloseTo(-Math.PI / 2);
-    const geom = buildRadarSeriesGeometry([1, null, 4, 5, null, 6], 6, 220, 220, 146);
-    expect(geom.dots.map((p) => p.axisIndex)).toEqual([0, 2, 3, 5]);
-    expect(geom.solidEdges.map(([a, b]) => [a.axisIndex, b.axisIndex])).toEqual([[2, 3], [5, 0]]);
-    expect(geom.dashedBridges.map(([a, b]) => [a.axisIndex, b.axisIndex])).toEqual([[0, 2], [3, 5]]);
-    const fallbackClone = structuredClone(a4None);
-    for (const en of ['Bohemians', 'Spanish']) for (const k of ['cavalry', 'ranged', 'infantry', 'siege', 'monk'] as const) fallbackClone.civs[en]!.axes[k].status = 'none';
-    expect(buildLandRadarModel({ a: civ('Bohemians'), b: civ('Spanish'), data: fallbackClone })).toMatchObject({ isFallback7: true, axisCount: 7 });
-
     expect(buildSliceSummary('188329', 4, 'none')).toContain('分值与变化反映无金生态下的相对强弱');
     const rubric = buildLandRubric('188329', '2026-10-28', { age: 4, goldState: 'none', theater: 'land' });
     expect(rubric.cards).toHaveLength(4);
@@ -354,18 +446,41 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
 describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 deltas & byte-stable boundaries', () => {
   it('locks headline no-gold & economy benchmarks, obsolete early-unlock filtering, 55/504 positive edges, 1176 deltas & hashes', () => {
     const milOracles: Record<string, [number, number, number]> = {
-      Magyars: [9.6, 4.6, 3.1], Poles: [9.1, 4.1, 3.2], Malay: [3.9, 4.6, 9.0], Persians: [6.6, 9.0, 2.5],
-      Bulgarians: [8.6, 4.2, 5.7], Incas: [0, 8.4, 7.6], Jurchens: [8.1, 4.4, 4.2], Berbers: [8.0, 6.8, 3.2],
-      Japanese: [3.7, 4.6, 8.0], Lithuanians: [7.9, 5.0, 5.6], Tupi: [0, 7.8, 4.1], Byzantines: [4.8, 5.7, 7.7],
-      Slavs: [6.6, 2.0, 7.6], Goths: [3.9, 4.4, 7.5], Muisca: [0, 7.2, 2.5], Vietnamese: [4.8, 6.5, 3.9],
-      Mayans: [0, 5.7, 5.7], Bohemians: [2.7, 3.2, 6.0], Armenians: [3.7, 3.9, 5.7], Bengalis: [5.9, 4.4, 4.2],
+      Magyars: [9.6, 4.6, 3.1],
+      Poles: [9.1, 4.1, 3.2],
+      Malay: [3.9, 4.6, 9.0],
+      Persians: [6.6, 9.0, 2.5],
+      Bulgarians: [8.6, 4.2, 5.7],
+      Incas: [0, 8.4, 7.6],
+      Jurchens: [8.1, 4.4, 4.2],
+      Berbers: [8.0, 6.8, 3.2],
+      Japanese: [3.7, 4.6, 8.0],
+      Lithuanians: [7.9, 5.0, 5.6],
+      Tupi: [0, 7.8, 4.1],
+      Byzantines: [4.8, 5.7, 7.7],
+      Slavs: [6.6, 2.0, 7.6],
+      Goths: [3.9, 4.4, 7.5],
+      Muisca: [0, 7.2, 2.5],
+      Vietnamese: [4.8, 6.5, 3.9],
+      Mayans: [0, 5.7, 5.7],
+      Bohemians: [2.7, 3.2, 6.0],
+      Armenians: [3.7, 3.9, 5.7],
+      Bengalis: [5.9, 4.4, 4.2],
     };
     for (const [en, scores] of Object.entries(milOracles)) expect(a4None.civs[en]!.scores.slice(0, 3), en).toEqual(scores);
 
     const ecoOracles: Record<string, [number, number]> = {
-      Armenians: [4.1, 1.5], Bengalis: [8.6, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6],
-      Hindustanis: [9.0, 7.1], Chinese: [9.5, 8.5], Bohemians: [9.1, 4.3], Poles: [6.2, 5.5],
-      Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.5, 3.1],
+      Armenians: [4.1, 1.5],
+      Bengalis: [8.6, 9.1],
+      Khmer: [7.2, 7.2],
+      Burgundians: [9.5, 9.6],
+      Hindustanis: [9.0, 7.1],
+      Chinese: [9.5, 8.5],
+      Bohemians: [9.1, 4.3],
+      Poles: [6.2, 5.5],
+      Vietnamese: [4.8, 7.5],
+      Portuguese: [7.5, 8.4],
+      Georgians: [3.5, 3.1],
     };
     for (const [en, [full, none]] of Object.entries(ecoOracles)) {
       expect([a4Full.civs[en]!.axes.economy.score, a4None.civs[en]!.axes.economy.score], en).toEqual([full, none]);
@@ -406,14 +521,25 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
       const sorted = [...ecoVals].sort((a, b) => b - a);
       expect(sorted[0]! - sorted[1]!, key).toBeLessThanOrEqual(0.8);
       expect(max2PtDensity(ecoVals), key).toBeLessThan(0.8);
-      for (const entry of Object.values(data.civs)) expect(entry.scores.every((v) => Number.isFinite(v) && v >= 0 && v <= 10), key).toBe(true);
+      for (const entry of Object.values(data.civs))
+        expect(
+          entry.scores.every((v) => Number.isFinite(v) && v >= 0 && v <= 10),
+          key,
+        ).toBe(true);
     }
     let deltaCells = 0;
-    for (const [full, none] of [[a4Full, a4None], [a3Full, a3None], [a2Full, a2None]] as const) {
+    for (const [full, none] of [
+      [a4Full, a4None],
+      [a3Full, a3None],
+      [a2Full, a2None],
+    ] as const) {
       for (const [en, entry] of Object.entries(none.civs)) {
         for (const [i, ax] of none.axes.entries()) {
           deltaCells++;
-          const expected = full.civs[en]!.axes[ax.key].status === 'ok' && entry.axes[ax.key].status === 'ok' ? Math.round((entry.axes[ax.key].score - full.civs[en]!.axes[ax.key].score) * 10) / 10 : null;
+          const expected =
+            full.civs[en]!.axes[ax.key].status === 'ok' && entry.axes[ax.key].status === 'ok'
+              ? Math.round((entry.axes[ax.key].score - full.civs[en]!.axes[ax.key].score) * 10) / 10
+              : null;
           expect(entry.deltas![i] ?? null).toBe(expected);
         }
       }
@@ -441,7 +567,16 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
     };
     for (const [key, hash] of Object.entries(monkEcoHashes) as [LandEvalSliceKey, string][]) {
       const proj = JSON.stringify(
-        Object.fromEntries(civs.map((c) => [c.en, { scores: [pinned[key].civs[c.en]!.scores[4], pinned[key].civs[c.en]!.scores[6]], deltas: [4, 6].map((i) => pinned[key].civs[c.en]!.deltas?.[i] ?? null), axes: { monk: pinned[key].civs[c.en]!.axes.monk, economy: pinned[key].civs[c.en]!.axes.economy } }])),
+        Object.fromEntries(
+          civs.map((c) => [
+            c.en,
+            {
+              scores: [pinned[key].civs[c.en]!.scores[4], pinned[key].civs[c.en]!.scores[6]],
+              deltas: [4, 6].map((i) => pinned[key].civs[c.en]!.deltas?.[i] ?? null),
+              axes: { monk: pinned[key].civs[c.en]!.axes.monk, economy: pinned[key].civs[c.en]!.axes.economy },
+            },
+          ]),
+        ),
       );
       expect(sha256(proj), key).toBe(hash);
     }

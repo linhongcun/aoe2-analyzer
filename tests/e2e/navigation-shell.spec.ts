@@ -7,10 +7,10 @@ const PINS = JSON.parse(
 const DATA_VERSION = `DE ${PINS.patch.build}（${PINS.patch.date}）`;
 const CHUNK_RELOAD_KEY = 'aoe2-chunk-reload';
 
-test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 组 11 项去重、键盘导航与覆盖首页全量入口', async ({ page, openHash }) => {
+test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 组 10 项去重、键盘导航与覆盖首页全量入口', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 } });
   const home = page.locator('#home');
-  await expect(home.locator('.home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
+  await expect(home.locator('.home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与数据']);
 
   const wikiTrigger = page.getByRole('button', { name: '百科', exact: true });
   const wikiPanel = page.locator('#wiki-menu');
@@ -26,15 +26,15 @@ test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 �
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();
-  await expect(panel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与对比']);
+  await expect(panel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与数据']);
   await expect(panel.locator('details')).toHaveCount(0);
-  await expect(panel.getByRole('link')).toHaveCount(11);
+  await expect(panel.getByRole('link')).toHaveCount(10);
   await expect(panel.locator('a[href="#/civs"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/sandbox"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/duel"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(0);
 
-  // 顶栏（百科 6 + 直达 2 + 工具 11）并集完整覆盖首页所有 19 个活跃模块
+  // 顶栏（百科 6 + 直达 2 + 工具 10）并集完整覆盖首页所有 18 个活跃模块
   const homeHrefs = await home
     .locator('a[href^="#/"]')
     .evaluateAll((links) => [...new Set(links.map((l) => l.getAttribute('href')).filter((h) => h && h !== '#/about-data'))].sort());
@@ -99,15 +99,25 @@ test('移动抽屉（360px）：只展开当前组、两态外观切换、3×2 �
   await expect(nav).toBeHidden();
   await expect(menuBtn).toBeFocused();
 
-  // /formations 同样仅展开战斗模拟组（余 3 项）且唯一 aria-current 落在本项
+  // /formations 已升格常用工具：唯一 aria-current 落在快捷区，更多工具战斗模拟余 2 项且不自动展开。
   await openHash('/formations', { ready: '[data-testid="formations-page"]', viewport: { width: 360, height: 900 } });
   await page.getByRole('button', { name: '菜单', exact: true }).click();
   await expect(nav).toBeVisible();
+  await expect(groups.nth(0)).toHaveJSProperty('open', false);
+  await expect(groups.nth(1)).toHaveJSProperty('open', false);
+  await expect(groups.nth(0).locator('summary')).toContainText('余 2 项');
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(nav.locator('.drawer-quick a[href="#/formations"]')).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  await expect(nav).toBeHidden();
+
+  // /garrison-healing 仍在更多工具内，战斗模拟组展开且恰为 2 项。
+  await openHash('/garrison-healing', { ready: 'main h1', viewport: { width: 360, height: 900 } });
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
   await expect(groups.nth(0)).toHaveJSProperty('open', true);
   await expect(groups.nth(1)).toHaveJSProperty('open', false);
-  await expect(groups.nth(0).getByRole('link')).toHaveCount(3);
-  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(groups.nth(0).locator('a[href="#/formations"]')).toHaveAttribute('aria-current', 'page');
+  await expect(groups.nth(0).getByRole('link')).toHaveCount(2);
+  await expect(groups.nth(0).locator('a[href="#/garrison-healing"]')).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
   await expect(nav).toBeHidden();
 });
@@ -147,7 +157,7 @@ test('Skip Link、壳层反馈兄弟结构与页脚/抽屉数据版本可读性'
   await page.emulateMedia({ media: 'screen' });
 });
 
-test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 19 项免 Tab 全显目录', async ({ page, openHash }) => {
+test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 18 项免 Tab 全显目录', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('.home-mast-art')).toHaveCount(0);
   expect(existsSync('public/img/atmosphere/home-hero.webp')).toBe(false);
@@ -163,9 +173,9 @@ test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 19 项免 Tab
 
   const catalog = page.locator('[data-testid="home-catalog"]');
   await expect(catalog.locator('.home-group')).toHaveCount(3);
-  await expect(catalog.locator('.home-card')).toHaveCount(19);
+  await expect(catalog.locator('.home-card')).toHaveCount(18);
   await expect(page.locator('.home-tabs')).toHaveCount(0);
-  for (const retired of ['/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review']) {
+  for (const retired of ['/compare', '/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review']) {
     await expect(catalog.locator(`a[href="${retired}"]`)).toHaveCount(0);
   }
   await expectNoWrappedNums(page, '#home');
@@ -269,7 +279,12 @@ test('详情纯内容卡：零装饰图层、零旧图请求与首屏露出', as
 });
 
 test('详情纯内容卡：三类页边界、移动操作、上下文与形态条', async ({ page, openHash }) => {
-  const desktopRoutes = [['/unit/77', '#unit h1', 'nav.ud-jump'], ['/unit/8', '#unit h1', 'nav.ud-jump'], ['/building/82', '#building h1', 'nav.bd-jump'], ['/tech/15', '#tech h1', 'nav.td-jump']] as const;
+  const desktopRoutes = [
+    ['/unit/77', '#unit h1', 'nav.ud-jump'],
+    ['/unit/8', '#unit h1', 'nav.ud-jump'],
+    ['/building/82', '#building h1', 'nav.bd-jump'],
+    ['/tech/15', '#tech h1', 'nav.td-jump'],
+  ] as const;
   for (const [route, ready, navSel] of desktopRoutes) {
     await openHash(route, { ready, viewport: { width: 1280, height: 900 } });
     const gap = await page.evaluate((nav) => {
@@ -295,11 +310,14 @@ test('详情纯内容卡：三类页边界、移动操作、上下文与形态�
       const copyBox = await copy.boundingBox();
       expect(copyBox).not.toBeNull();
       copyXs.push(copyBox!.x);
-      const crumbHit = await page.locator('.dh-hero-content nav.crumbs a').first().evaluate((link) => {
-        const rect = link.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return { height: rect.height, hit: hit === link || link.contains(hit) };
-      });
+      const crumbHit = await page
+        .locator('.dh-hero-content nav.crumbs a')
+        .first()
+        .evaluate((link) => {
+          const rect = link.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return { height: rect.height, hit: hit === link || link.contains(hit) };
+        });
       expect(crumbHit.height, route).toBeGreaterThanOrEqual(44);
       expect(crumbHit.hit, route).toBe(true);
     }
@@ -331,7 +349,10 @@ test('详情纯内容卡：三类页边界、移动操作、上下文与形态�
 });
 
 test('详情纯内容卡：文明加成原画零波及隔离', async ({ page, openHash }) => {
-  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }] as const) {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ] as const) {
     await openHash('/civ/Britons/bonus/0', { ready: '#bonus h1', viewport });
     const hero = page.locator('.bon-hero').first();
     await expect(hero).toBeVisible();
@@ -369,7 +390,10 @@ test('复制链接回退浮层保持视口内且不被吸顶栏遮挡', async ({
   const fallback = page.locator('.detail-copy-fallback').first();
   await expect(fallback).toBeVisible();
 
-  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }] as const) {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ] as const) {
     await page.setViewportSize(viewport);
     const probe = await fallback.evaluate((el) => {
       const rect = el.getBoundingClientRect();
@@ -467,14 +491,14 @@ test.describe('懒加载分包 404 自动恢复与顶层 ErrorBoundary（允许�
     expect(loadCount).toBe(2);
 
     // 渲染异常状态 B
-    await page.route(/\/assets\/Compare-[^/]+\.js$/, (route) =>
+    await page.route(/\/assets\/FormationsPage-[^/]+\.js$/, (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/javascript; charset=utf-8',
-        body: 'export default function BrokenCompare() { throw new TypeError("Simulated render crash"); }',
+        body: 'export default function BrokenFormations() { throw new TypeError("Simulated render crash"); }',
       }),
     );
-    await page.goto('./#/compare?a=Franks&b=Britons');
+    await page.goto('./#/formations');
     await expect(card).toHaveAttribute('data-error-kind', 'runtime', { timeout: 15_000 });
     const details = card.locator('details.er-details');
     await details.locator('summary').click();

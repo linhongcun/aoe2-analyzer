@@ -18,7 +18,6 @@ interface PrepToolItem {
 }
 
 export function CivProfileCard({ civ }: CivProfileCardProps) {
-  const isNaval = civ.ty.includes('naval');
   const tools: readonly PrepToolItem[] = [
     {
       testId: 'civ-profile-tool-builds',
@@ -40,21 +39,6 @@ export function CivProfileCard({ civ }: CivProfileCardProps) {
       icon: 'calculator',
       title: '训练总价',
       desc: '算指定兵量资源与训练耗时',
-    },
-    {
-      testId: 'civ-profile-tool-compare',
-      to: `/compare?a=${civ.en}`,
-      icon: 'scale',
-      title: '文明对比',
-      desc: isNaval ? (
-        <>
-          对照对手与陆战 <span className="num nw">7 维</span>、海战 <span className="num nw">6 维</span>
-        </>
-      ) : (
-        <>
-          对照对手与陆战 <span className="num nw">7 维</span>客观能力
-        </>
-      ),
     },
   ];
 

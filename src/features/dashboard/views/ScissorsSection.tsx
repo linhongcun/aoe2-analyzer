@@ -1,11 +1,10 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import type { CivEvaluationState } from '../../../data/civEvaluation';
 import { EVAL_AGE_SHORT_ZH } from '../../../domain/civEvaluationMeta';
 import type { EvalAge } from '../../../domain/civEvaluationTypes';
 import { formatAvgFromSum10, formatSignedAvgDelta, formatTenth, sliceTopWithTies } from '../../../domain/dashboardRank';
-import { buildCompareEvalHref } from '../../../domain/dashboardUrl';
 import {
   computeScissorsRanking,
   type ScissorsPeakLeader,
@@ -23,13 +22,12 @@ import {
   DashboardExpandButton,
   DashboardListNote,
   DashboardRankBadge,
-  DashboardRepresentativeLink,
-  DashboardRowCompare,
   DashboardSegmented,
   DashboardSliceError,
   DashboardSliceSkeleton,
   landAxisZh,
 } from '../components/DashboardPrimitives';
+import { useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
 
 const sliceLabel = (age: EvalAge) => `${EVAL_AGE_SHORT_ZH[age]}陆战缺金`;
 
@@ -108,6 +106,8 @@ export default function ScissorsSection({
   const navigate = useNavigate();
   const [sortKey, setSortKey] = useState<ScissorsSortKey>('drop');
   const [expanded, setExpanded] = useState(false);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const expandFocus = useDashboardExpandFocus();
   const computed = useMemo(() => {
     if (!full.data || !none.data) return { result: null as ScissorsResult | null, computeError: null as string | null };
     try {
@@ -117,6 +117,7 @@ export default function ScissorsSection({
     }
   }, [full.data, none.data]);
   const result = computed.result;
+  const markRetryFocus = useDashboardRetryFocus('dash-scissors-title', Boolean(!full.error && !none.error && !computed.computeError && result));
   const openGoldFreeTechs = () => navigate({ pathname: '/dashboard', search: '?tab=economy' }, { state: { focusSection: 'dash-econ-a2' } });
 
   let body;
@@ -124,7 +125,10 @@ export default function ScissorsSection({
     body = (
       <DashboardSliceError
         sliceLabel={sliceLabel(age)}
-        onRetry={(none.error ? none : full).retry}
+        onRetry={() => {
+          markRetryFocus();
+          (none.error ? none : full).retry();
+        }}
         secondaryAction={age !== 4 ? { label: '切回帝王时代', onClick: () => onAgeChange(4) } : undefined}
       />
     );
@@ -134,9 +138,9 @@ export default function ScissorsSection({
     const ranked = result.rankings[sortKey];
     const desktopShown = expanded ? ranked : sliceTopWithTies(ranked);
     const mobileShown = expanded ? ranked : sliceTopWithTies(ranked, 5);
-    const scopeLabel = `${EVAL_AGE_SHORT_ZH[age]}缺金`;
-    const widthFor = (row: ScissorsRow) => `${Math.max(4, Math.round((Math.abs(row.diffSum10) / Math.max(1, Math.abs(result.kpis.largestDrop.value10))) * 100))}%`;
-    const toRow = ({ rank, tied, item: row }: (typeof ranked)[number]) => ({ rank, tied, row, compareHref: buildCompareEvalHref({ a: row.en, age, gold: 'none' }) });
+    const widthFor = (row: ScissorsRow) =>
+      `${Math.max(4, Math.round((Math.abs(row.diffSum10) / Math.max(1, Math.abs(result.kpis.largestDrop.value10))) * 100))}%`;
+    const toRow = ({ rank, tied, item: row }: (typeof ranked)[number]) => ({ rank, tied, row });
     const desktopRows = desktopShown.map(toRow);
     const mobileRows = mobileShown.map(toRow);
     body = (
@@ -145,17 +149,23 @@ export default function ScissorsSection({
           <div className="dash-kpi ds-card">
             <span>断金后均分掉最多</span>
             <strong className="num nw">{formatSignedAvgDelta(result.kpis.largestDrop.value10, 7)}</strong>
-            <small><DashboardCivNames ens={result.kpis.largestDrop.ens} /></small>
+            <small>
+              <DashboardCivNames ens={result.kpis.largestDrop.ens} />
+            </small>
           </div>
           <div className="dash-kpi ds-card">
             <span>没金时 7 项均分最高</span>
             <strong className="num nw">{formatAvgFromSum10(result.kpis.bestNoneAvg.value10, 7)}</strong>
-            <small><DashboardCivNames ens={result.kpis.bestNoneAvg.ens} /></small>
+            <small>
+              <DashboardCivNames ens={result.kpis.bestNoneAvg.ens} />
+            </small>
           </div>
           <div className="dash-kpi ds-card">
             <span>没金时主力最高分</span>
             <strong className="num nw">{formatTenth(result.kpis.bestNoneMilPeak.value10)}</strong>
-            <small><ScissorsPeakLeaders leaders={result.kpis.bestNoneMilPeak.leaders} /></small>
+            <small>
+              <ScissorsPeakLeaders leaders={result.kpis.bestNoneMilPeak.leaders} />
+            </small>
           </div>
         </div>
         <div className="dash-cross-link ds-card ds-row-between">
@@ -164,44 +174,84 @@ export default function ScissorsSection({
             去「经济与爆兵」看 <span className="num nw">4 项</span>免金转化科技 <Icon name="arrow-right" />
           </button>
         </div>
-        <div className="dash-table-wrap ds-surface">
+        <div ref={tableRef} className="dash-table-wrap ds-surface">
           <table className="dash-table dash-scissors-table">
             <thead>
-              <tr><th>排名</th><th>文明</th><th>有金均分</th><th>缺金均分</th><th>缺金落差</th><th>无金最强主力</th><th className="actions">核对</th></tr>
+              <tr>
+                <th>排名</th>
+                <th>文明</th>
+                <th>有金均分</th>
+                <th>缺金均分</th>
+                <th>缺金落差</th>
+                <th>无金最强主力</th>
+              </tr>
             </thead>
             <tbody>
-              {desktopRows.map(({ rank, tied, row, compareHref }) => (
+              {desktopRows.map(({ rank, tied, row }) => (
                 <tr key={row.en}>
-                  <td><DashboardRankBadge rank={rank} tied={tied} /></td>
-                  <td><DashboardCivLink en={row.en} /></td>
-                  <td><span className="num nw">{formatAvgFromSum10(row.fullSum10, 7)}</span></td>
-                  <td><span className="num nw">{formatAvgFromSum10(row.noneSum10, 7)}</span></td>
-                  <td><span className="dash-delta-pill"><span className="num nw">{formatSignedAvgDelta(row.diffSum10, 7)}</span><span className="dash-bar-track"><span className="dash-bar-fill" style={{ width: widthFor(row) }} /></span></span></td>
-                  <td><ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} /></td>
-                  <td className="actions"><DashboardRowCompare en={row.en} href={compareHref} scopeLabel={scopeLabel} /></td>
+                  <td>
+                    <DashboardRankBadge rank={rank} tied={tied} />
+                  </td>
+                  <td>
+                    <DashboardCivLink en={row.en} boardId="scissors" />
+                  </td>
+                  <td>
+                    <span className="num nw">{formatAvgFromSum10(row.fullSum10, 7)}</span>
+                  </td>
+                  <td>
+                    <span className="num nw">{formatAvgFromSum10(row.noneSum10, 7)}</span>
+                  </td>
+                  <td>
+                    <span className="dash-delta-pill">
+                      <span className="num nw">{formatSignedAvgDelta(row.diffSum10, 7)}</span>
+                      <span className="dash-bar-track">
+                        <span className="dash-bar-fill" style={{ width: widthFor(row) }} />
+                      </span>
+                    </span>
+                  </td>
+                  <td>
+                    <ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <ol className="dash-mobile-list">
-            {mobileRows.map(({ rank, tied, row, compareHref }) => (
+            {mobileRows.map(({ rank, tied, row }) => (
               <li key={row.en}>
                 <div className="dash-mobile-head dash-row-head">
                   <DashboardRankBadge rank={rank} tied={tied} />
-                  <DashboardCivLink en={row.en} />
-                  <DashboardRowCompare en={row.en} href={compareHref} scopeLabel={scopeLabel} />
+                  <DashboardCivLink en={row.en} boardId="scissors" />
                 </div>
                 <dl>
-                  <div><dt>有金至缺金均分</dt><dd className="num nw">{formatAvgFromSum10(row.fullSum10, 7)} 至 {formatAvgFromSum10(row.noneSum10, 7)}（{formatSignedAvgDelta(row.diffSum10, 7)}）</dd></div>
-                  <div><dt>无金最强主力</dt><dd className="dash-peak-dd"><ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} /></dd></div>
+                  <div>
+                    <dt>有金至缺金均分</dt>
+                    <dd className="num nw">
+                      {formatAvgFromSum10(row.fullSum10, 7)} 至 {formatAvgFromSum10(row.noneSum10, 7)}（{formatSignedAvgDelta(row.diffSum10, 7)}）
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>无金最强主力</dt>
+                    <dd className="dash-peak-dd">
+                      <ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} />
+                    </dd>
+                  </div>
                 </dl>
               </li>
             ))}
           </ol>
         </div>
-        <div className="dash-table-footer"><DashboardExpandButton expanded={expanded} total={ranked.length} onToggle={() => setExpanded((value) => !value)} /></div>
-        <DashboardListNote>主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点文明名看文明详情；点行尾「去对比」会带入缺金状态，可在文明对比页看科技前提与逐轴相对有金的分差，对侧文明自动补齐。</DashboardListNote>
-        <div className="dash-mobile-rep"><DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, age, gold: 'none' })} a={result.representative.a} b={result.representative.b} /></div>
+        <div className="dash-table-footer">
+          <DashboardExpandButton
+            expanded={expanded}
+            total={ranked.length}
+            onToggle={(viaKeyboard) => {
+              expandFocus({ resolveContainer: () => tableRef.current, expanded, viaKeyboard });
+              setExpanded((value) => !value);
+            }}
+          />
+        </div>
+        <DashboardListNote>主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点击榜单中的文明链接查看详情。</DashboardListNote>
       </>
     );
   }
@@ -210,11 +260,14 @@ export default function ScissorsSection({
     <section id="dash-scissors" className="dash-topic" aria-labelledby="dash-scissors-title">
       <div className="dash-topic-head">
         <div>
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /> 01</p>
-          <h2 id="dash-scissors-title">没金时谁最能打（{EVAL_AGE_SHORT_ZH[age]}时代）</h2>
+          <p className="ds-kicker">
+            <span className="ds-diamond" aria-hidden="true" /> 01
+          </p>
+          <h2 id="dash-scissors-title" tabIndex={-1}>
+            没金时谁最能打（{EVAL_AGE_SHORT_ZH[age]}时代）
+          </h2>
           <p className="dash-scissors-desc">对比同一时代有金与缺金时的 7 项表现，定位断金掉分最狠的文明与后期垃圾兵强国。</p>
         </div>
-        {result && <DashboardRepresentativeLink href={buildCompareEvalHref({ a: result.representative.a, b: result.representative.b, age, gold: 'none' })} a={result.representative.a} b={result.representative.b} />}
       </div>
       <div className="dash-filter-row ds-wrap">
         <DashboardAgeSegmented
