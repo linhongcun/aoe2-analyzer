@@ -1,5 +1,5 @@
 /**
- * Consolidated civ formations skeleton (56 civs / 131 routes), tower/donjon garrison & strategy sync
+ * Consolidated civ formations skeleton (56 civs / 132 routes), tower/donjon garrison & strategy sync
  * (issues 1758 / 1857 / 1858 / 1859 / 1860 / 1874 / 1931 / 2048 / 2070) and rank source counterfactuals + price stages (issue 1707).
  */
 import { createHash } from 'node:crypto';
@@ -76,6 +76,7 @@ const formationWeaknessLock = {
   'jurchens-steppe-siege-field': '草原枪、铁浮屠、掷弹兵与火箭推车均耗金须控金流；铁浮屠近战盾对远程零格挡忌顶强弓齐射',
   'mapuche-kona-bolas': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠掷石绳骑拉扯',
   'mapuche-kona-slinger': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯',
+  'mapuche-imperial-bolas-hold': '长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。',
   'teutons-paladin-skirmisher': '游侠耗金，掷矛射程短，怕骑射拉扯。烈堤司无视护甲，可用长戟兵掩护已有火枪手集火。敌少且能安全操作时才考虑僧侣招降',
   'britons-castle-crossbow-pikeman': '骑兵能绕到弩手身边时再补长枪兵。城堡能持续出兵、战线固定且需要射程时再考虑长弓兵',
   'britons-imperial-arbalester-halberdier': '弓群有余、经济够再升劲弩手。骑兵压力大时升长戟兵，拆固定防御可留城堡出巨投',
@@ -130,11 +131,11 @@ function trainingFixture(u: Unit, civ: string, age: number, ids: number[]) {
   return { quote, rankQuote, uniqueTechs, totalCost, gold, estimatedCost };
 }
 
-describe('Civ formations skeleton, schema, strategy sync & 131 runtime projections', () => {
-  it('enforces 56 civs / 131 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
-    expect([civFormationContent.length, allRoutes.length]).toEqual([56, 131]);
+describe('Civ formations skeleton, schema, strategy sync & 132 runtime projections', () => {
+  it('enforces 56 civs / 132 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
+    expect([civFormationContent.length, allRoutes.length]).toEqual([56, 132]);
     expect(allRoutes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
-    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(16);
+    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(17);
     expect(allRoutes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(23);
     expect(allRoutes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['vietnamese-halberdier-rattan', 'poles-obuch-arbalest', 'aztecs-eagle-skirmisher', 'incas-champi-candidate', 'shu-arbalester-anti-cavalry']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
@@ -159,13 +160,13 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
       badCase((r) => { r.age = 1 as never; }),
     ]).toEqual([false, false, false, false, false, false, false]);
 
-    // Untouched 124 routes canonical hash (Issue 2070)
+    // Untouched 125 routes canonical hash (Issue 2070)
     const touchedIds = new Set(['georgians-monaspa-field', 'wei-heavy-cavalry-heavy-scorpion', 'wei-hussar-xianbei', 'wu-jian-heiguang-frontline', 'jurchens-steppe-siege-field', 'mapuche-kona-bolas', 'mapuche-kona-slinger']);
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
-    expect(untouched.flatMap((e) => e.routes)).toHaveLength(124);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('3c25bb7608700671962a5795681f56a5bd7263bccda485c1a8aea6de123bf412');
-    expect(Object.keys(formationWeaknessLock)).toHaveLength(42);
+    expect(untouched.flatMap((e) => e.routes)).toHaveLength(125);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('cad9875851e0dd54bed3ef8ed5a57f67b6857f69ccf1e35c14555d8602c3bb3b');
+    expect(Object.keys(formationWeaknessLock)).toHaveLength(43);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     const armeniansComposite = routeById.get('armenians-composite-bowman-infantry');
     expect([armeniansComposite?.title, armeniansComposite?.units.core, armeniansComposite?.units.choices, armeniansComposite?.candidate]).toEqual(['精锐复合弓箭手＋长戟兵／费雷特斯冠军剑士', [1802], [[359], [567]], undefined]);
@@ -180,7 +181,7 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
     const serializedFormations = JSON.stringify(civFormationContent);
     expect(forbiddenTerms.filter((term) => serializedFormations.includes(term))).toEqual([]);
   });
-  it('projects all 131 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
+  it('projects all 132 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
     const forbiddenHrefs = ['#/construction', '#/team-plan', '#/matchup', '#/maps'];
     const def: SideSpec = { uid: 4, civ: 'Britons', age: 4, ageSet: true, techs: [] };
     let single = 0;
@@ -225,7 +226,7 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
         for (const row of prod.config.rows) expect(productionBuildings(catalog, prod.config, unit(row.unit))).toContain(row.building);
       }
     }
-    expect({ single, mixed }).toEqual({ single: 19, mixed: 112 });
+    expect({ single, mixed }).toEqual({ single: 19, mixed: 113 });
     // Jurchens Castle Siege Engineers (377) on 1904 & 279 -> rng 8
     for (const uid of [1904, 279] as const) {
       const sel = presetUpTo(simTechs(simCtx, unit(uid), 'Jurchens'), 3, 'Jurchens');
@@ -242,12 +243,10 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
     expect(paladin).toMatchObject({ id: 'huns-paladin-hca', title: '游侠＋折价重装骑射手', age: 4, units: { core: [569, 474] }, weakness: '双金线路持续黄金消耗高且无草原枪兵' });
     expect(hussar).toMatchObject({ id: 'huns-hussar-hca', title: '翼骑兵＋折价重装骑射手', age: 4, units: { core: [441, 474] }, weakness: formationWeaknessLock['huns-hussar-hca'] });
     expect(hussar.candidate).toBeUndefined();
-
     const views = await projectFormationRoutes('Huns', huns.routes, catalog);
     const view = views[1];
     if (!view?.duelHref || !view.productionHref) throw new Error('missing Huns formation projection links');
     expect(view.unavailable).toBe(false);
-
     const duelParams = new URL(`https://test.local${view.duelHref}`).searchParams;
     expect(duelParams.get('m')).toBe('mix');
     const decodedDuel = decodeMixedDuel(duelParams);
@@ -258,7 +257,6 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
     expect(decodedDuel.input.a.techs).not.toContain('483');
     expect(decodedDuel.input.a.rows.map((row) => row.uid).filter((uid) => ['755', '757', '886', '887', '548', '331'].includes(uid))).toEqual([]);
     expect(decodedDuel.input.a.buildings).toBeUndefined();
-
     expect(view.productionHref).toBe('/production?civ=Huns&age=4&walk=3&farm=1&techs=&rows=441%3A101%3A1%2C474%3A87%3A1');
     const decodedProd = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
     expect(decodedProd.errors).toEqual([]);
@@ -290,13 +288,11 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
       weakness: formationWeaknessLock['bengalis-elephant-elephant-archer'],
     });
     expect([ratha.candidate, doubleElephants.candidate]).toEqual([undefined, undefined]);
-
     const [firstView, view] = await projectFormationRoutes('Bengalis', bengalis.routes, catalog);
     if (!firstView || !view?.duelHref || !view.productionHref) throw new Error('missing Bengalis formation projection links');
     expect([firstView.unavailable, view.unavailable]).toEqual([false, false]);
     expect(view.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([{ id: 1134, zh: '精锐象兵', href: '/unit/1134?civ=Bengalis' }, { id: 875, zh: '精锐骑象射手', href: '/unit/875?civ=Bengalis' }]);
     expect(view.supportEntities.map(({ id, kind, href }) => ({ id, kind, href }))).toEqual([{ id: 833, kind: 'tech', href: '/tech/833?civ=Bengalis' }, { id: 834, kind: 'tech', href: '/tech/834?civ=Bengalis' }]);
-
     const duelParams = new URL(`https://test.local${view.duelHref}`).searchParams;
     const decodedDuel = decodeMixedDuel(duelParams);
     expect([duelParams.get('m'), decodedDuel.errors]).toEqual(['mix', []]);
@@ -315,7 +311,6 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
       techs: ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'],
       rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }],
     });
-
     expect(view.productionHref).toBe('/production?civ=Bengalis&age=4&walk=3&farm=1&techs=&rows=1134%3A101%3A1%2C875%3A87%3A1');
     const decodedProd = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
     expect(decodedProd.errors).toEqual([]);
@@ -339,7 +334,6 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
     expect(elephants).toMatchObject({ id: 'burmese-elephant-skirmisher', title: '精锐象兵＋精锐掷矛手', age: 4, units: { core: [1134, 6] }, weakness: '掷矛手缺两级射手护甲，正面怕强弓；象兵又受长戟与僧侣制约' });
     expect(champions).toMatchObject({ id: 'burmese-champion-skirmisher', title: '冠军剑士＋精锐掷矛手', age: 4, units: { core: [567, 6] }, weakness: formationWeaknessLock['burmese-champion-skirmisher'] });
     expect([elephants.techs, elephants.buildings, elephants.candidate, champions.techs, champions.buildings, champions.candidate]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
-
     const [firstView, view] = await projectFormationRoutes('Burmese', burmese.routes, catalog);
     if (!firstView || !view?.duelHref || !view.productionHref) throw new Error('missing Burmese formation projection links');
     expect([firstView.unavailable, view.unavailable]).toEqual([false, false]);
@@ -348,14 +342,12 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
       { id: 6, zh: '精锐掷矛手', href: '/unit/6?civ=Burmese' },
     ]);
     expect(view.supportEntities).toEqual([]);
-
     const duelParams = new URL(`https://test.local${view.duelHref}`).searchParams;
     const decodedDuel = decodeMixedDuel(duelParams);
     expect([duelParams.get('m'), decodedDuel.errors]).toEqual(['mix', []]);
     expect(decodedDuel.input.a).toMatchObject({ civ: 'Burmese', age: '4', techs: ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '215', '602', '875'], rows: [{ uid: '567', qty: '10' }, { uid: '6', qty: '10' }] });
     expect([decodedDuel.input.a.techs.includes('627'), decodedDuel.input.a.rows.some((row) => row.uid === '441'), decodedDuel.input.a.buildings]).toEqual([false, false, undefined]);
     expect(decodedDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'], rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }] });
-
     expect(view.productionHref).toBe('/production?civ=Burmese&age=4&walk=3&farm=1&techs=&rows=567%3A12%3A1%2C6%3A87%3A1');
     const decodedProd = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
     expect(decodedProd.errors).toEqual([]);
@@ -371,13 +363,11 @@ describe('Civ formations skeleton, schema, strategy sync & 131 runtime projectio
     expect(champions).toMatchObject({ id: 'dravidians-champion-skirmisher', title: '冠军剑士＋精锐掷矛手', age: 4, units: { core: [567, 6] }, weakness: '无骑士系、翼骑、骆驼、精锐象兵与冲车系，缺血统、骑兵钢甲、帕提亚战术、攻城技师、轮作与钻井采金法' });
     expect(elephantArchers).toMatchObject({ id: 'dravidians-halberdier-elephant-archer', title: '长戟兵＋精锐骑象射手', age: 4, units: { core: [359, 875] }, weakness: formationWeaknessLock['dravidians-halberdier-elephant-archer'] });
     expect([champions.techs, champions.buildings, champions.candidate, elephantArchers.techs, elephantArchers.buildings, elephantArchers.candidate]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
-
     const [firstView, view] = await projectFormationRoutes('Dravidians', dravidians.routes, catalog);
     if (!firstView || !view?.duelHref || !view.productionHref) throw new Error('missing Dravidians formation projection links');
     expect([firstView.unavailable, view.unavailable]).toEqual([false, false]);
     expect(view.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([{ id: 359, zh: '长戟兵', href: '/unit/359?civ=Dravidians' }, { id: 875, zh: '精锐骑象射手', href: '/unit/875?civ=Dravidians' }]);
     expect(view.supportEntities).toEqual([]);
-
     const duelParams = new URL(`https://test.local${view.duelHref}`).searchParams;
     const decodedDuel = decodeMixedDuel(duelParams);
     expect([duelParams.get('m'), decodedDuel.errors]).toEqual(['mix', []]);
