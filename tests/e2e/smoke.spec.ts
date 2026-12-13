@@ -130,7 +130,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/production', '[data-testid="production-page"]'],
   ];
   await page.goto('./');
-  await page.getByRole('button', { name: '工具' }).click();
+  await page.getByRole('button', { name: '工具', exact: true }).click();
   // 工具菜单按分组收录全部已上线页面，与顶部快捷入口会有重复链接。
   const hrefs = [...new Set(await page.locator('nav.mainnav a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!)))];
   for (const [href] of PAGES) expect(hrefs).toContain(href);
@@ -172,7 +172,7 @@ test('old #/tree redirects to #/civs and #/tree/Franks opens the civ tech tree',
 
 test('nav: 工具 dropdown toggles on click, closes on outside click and Esc', async ({ page }) => {
   await page.goto('./');
-  const tools = page.getByRole('button', { name: '工具' });
+  const tools = page.getByRole('button', { name: '工具', exact: true });
   const panel = page.locator('#tools-menu');
   await expect(panel).toBeHidden();
   await tools.click();
