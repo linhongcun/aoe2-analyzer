@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import treesJson from '../../data/game/trees.json';
+import { civFormationContent } from '../../src/data/civFormations';
+import { CORE } from '../../src/data/core';
+import { projectFormationRoutes, type FormationRouteView } from '../../src/domain/civFormations';
+import { parseSide, type SideSpec } from '../../src/domain/duelState';
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { decodeProduction } from '../../src/domain/production';
+import type { Trees } from '../../src/domain/types';
+
+const TARGET_WEAKNESS = '奥布奇须接敌破甲，劲弩手要及时跟进。城堡排队、双金续兵压力大，需机动时选翼骑。';
+const TARGET_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '437', '602'];
+const ARBALEST_DUEL_TECHS = ['39', '47', '67', '68', '75', '81', '82', '199', '200', '201', '211', '212', '435', '437'];
+const FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
+const FRANKS_ROWS = [
+  { uid: '569', qty: '10' },
+  { uid: '359', qty: '10' },
+];
+const FORBIDDEN_TERMS = ['异教', '信念', '贸易', '商路', '队友', '团战', '同盟', '盟友', '团队', '2v2', '3v3', '4v4'];
+const catalog = { core: CORE, trees: treesJson as unknown as Trees };
+
+function requirePolesRoutes() {
+  const poles = civFormationContent.find((entry) => entry.civ === 'Poles');
+  const [obuchWinged, arbalestWinged, discountKnights, obuchArbalest] = poles?.routes ?? [];
+  if (!poles || !obuchWinged || !arbalestWinged || !discountKnights || !obuchArbalest) throw new Error('missing Poles formation routes');
+  return { poles, obuchWinged, arbalestWinged, discountKnights, obuchArbalest };
+}
+
+async function requirePolesViews() {
+  const { poles } = requirePolesRoutes();
+  const [obuchWinged, arbalestWinged, discountKnights, obuchArbalest] = await projectFormationRoutes('Poles', poles.routes, catalog);
+  if (!obuchWinged?.duelHref || !obuchWinged.productionHref || !arbalestWinged?.duelHref || !arbalestWinged.productionHref) {
+    throw new Error('missing formal Poles formation projection links');
+  }
+  if (!discountKnights?.duelHref || !discountKnights.productionHref || !obuchArbalest?.duelHref || !obuchArbalest.productionHref) {
+    throw new Error('missing Poles formation projection links');
+  }
+  return { obuchWinged, arbalestWinged, discountKnights, obuchArbalest };
+}
+
+function expectPolesMixedDuel(view: FormationRouteView, techs: string[], rows: { uid: string; qty: string }[]): void {
+  if (!view.duelHref) throw new Error(`missing duel href for ${view.route.id}`);
+  const params = new URL(`https://test.local${view.duelHref}`).searchParams;
+  const decoded = decodeMixedDuel(params);
+  expect([params.get('m'), decoded.errors]).toEqual(['mix', []]);
+  expect(decoded.input.a.civ).toBe('Poles');
+  expect(decoded.input.a.age).toBe('4');
+  expect(decoded.input.a.techs).toEqual(techs);
+  expect(decoded.input.a.rows).toEqual(rows);
+  expect(decoded.input.a.buildings).toBeUndefined();
+  expect(decoded.input.b.civ).toBe('Franks');
+  expect(decoded.input.b.age).toBe('4');
+  expect(decoded.input.b.techs).toEqual(FRANKS_DUEL_TECHS);
+  expect(decoded.input.b.rows).toEqual(FRANKS_ROWS);
+}
+
+function expectPolesProduction(view: FormationRouteView, href: string, age: number, rows: { unit: number; building: number; count: string }[]): void {
+  expect(view.productionHref).toBe(href);
+  const decoded = decodeProduction(new URL(`https://test.local${href}`).search);
+  expect(decoded.errors).toEqual([]);
+  expect(decoded.config.civ).toBe('Poles');
+  expect(decoded.config.age).toBe(age);
+  expect(decoded.config.walk).toBe(3);
+  expect(decoded.config.farm).toBe(1);
+  expect(decoded.config.techs).toEqual([]);
+  expect(decoded.config.rows).toEqual(rows);
+}
+
+describe('Poles obuch-arbalest candidate formation', () => {
+  it('locks four-route order and the original three formal routes field by field', () => {
+    const { poles, obuchWinged, arbalestWinged, discountKnights, obuchArbalest } = requirePolesRoutes();
+    expect(poles.routes.map((route) => route.id)).toEqual([
+      'poles-obuch-winged-hussar',
+      'poles-arbalest-winged-hussar',
+      'poles-discount-knights',
+      'poles-obuch-arbalest',
+    ]);
+    expect(obuchWinged).toEqual({
+      id: 'poles-obuch-winged-hussar',
+      title: '精锐奥布奇＋波兰翼骑',
+      age: 4,
+      units: { core: [1703, 1707] },
+      weakness: '战锤兵与翼骑兵同耗食物且护甲需分线升级，城堡产能不足时成型变慢',
+    });
+    expect(arbalestWinged).toEqual({
+      id: 'poles-arbalest-winged-hussar',
+      title: '劲弩手＋波兰翼骑',
+      age: 4,
+      units: { core: [492, 1707] },
+      weakness: '劲弩无波兰专属加成且缺射手锁甲，翼骑也缺骑兵钢甲，正面硬拼需谨慎',
+    });
+    expect(discountKnights).toEqual({
+      id: 'poles-discount-knights',
+      title: '贵族特权骑士/重装骑士海＋支援',
+      age: 3,
+      units: { core: [38] },
+      weakness: '折扣只省骑士黄金，波兰缺游侠长戟与骑兵钢甲，反骑与强弓仍会压制推进',
+    });
+    expect(obuchArbalest).toEqual({
+      id: 'poles-obuch-arbalest',
+      title: '精锐奥布奇战锤兵＋劲弩手',
+      age: 4,
+      candidate: true,
+      units: { core: [1703, 492] },
+      weakness: TARGET_WEAKNESS,
+    });
+  });
+
+  it('locks the 39-character candidate weakness and Poles entity links without support entities', async () => {
+    const { obuchArbalest } = await requirePolesViews();
+    expect(TARGET_WEAKNESS).toHaveLength(39);
+    expect([TARGET_WEAKNESS.includes('/'), TARGET_WEAKNESS.includes('+')]).toEqual([false, false]);
+    expect(FORBIDDEN_TERMS.filter((term) => TARGET_WEAKNESS.includes(term))).toEqual([]);
+    expect([obuchArbalest.unavailable, obuchArbalest.ageLabel, obuchArbalest.candidate]).toEqual([false, '帝王时代', true]);
+    expect(obuchArbalest.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
+      { id: 1703, zh: '精锐奥布奇战锤兵', href: '/unit/1703?civ=Poles' },
+      { id: 492, zh: '劲弩手', href: '/unit/492?civ=Poles' },
+    ]);
+    expect([obuchArbalest.choiceGroups, obuchArbalest.supportEntities]).toEqual([[], []]);
+    expect(obuchArbalest.actionHint).toBe('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  });
+
+  it('projects the candidate as an imperial mixed duel and empty-tech castle/archery production', async () => {
+    const { obuchArbalest } = await requirePolesViews();
+    expectPolesMixedDuel(obuchArbalest, TARGET_DUEL_TECHS, [
+      { uid: '1703', qty: '10' },
+      { uid: '492', qty: '10' },
+    ]);
+    expectPolesProduction(obuchArbalest, '/production?civ=Poles&age=4&walk=3&farm=1&techs=&rows=1703%3A82%3A1%2C492%3A87%3A1', 4, [
+      { unit: 1703, building: 82, count: '1' },
+      { unit: 492, building: 87, count: '1' },
+    ]);
+  });
+
+  it('keeps the original arbalest winged-hussar mixed duel and production unchanged', async () => {
+    const { arbalestWinged } = await requirePolesViews();
+    expect([arbalestWinged.unavailable, arbalestWinged.ageLabel, arbalestWinged.candidate]).toEqual([false, '帝王时代', false]);
+    expect(arbalestWinged.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
+      { id: 492, zh: '劲弩手', href: '/unit/492?civ=Poles' },
+      { id: 1707, zh: '波兰翼骑兵', href: '/unit/1707?civ=Poles' },
+    ]);
+    expectPolesMixedDuel(arbalestWinged, ARBALEST_DUEL_TECHS, [
+      { uid: '492', qty: '10' },
+      { uid: '1707', qty: '10' },
+    ]);
+    expectPolesProduction(arbalestWinged, '/production?civ=Poles&age=4&walk=3&farm=1&techs=&rows=492%3A87%3A1%2C1707%3A101%3A1', 4, [
+      { unit: 492, building: 87, count: '1' },
+      { unit: 1707, building: 101, count: '1' },
+    ]);
+  });
+
+  it('keeps the original discount-knights single duel and stable production unchanged', async () => {
+    const { discountKnights } = await requirePolesViews();
+    expect([discountKnights.unavailable, discountKnights.ageLabel, discountKnights.candidate]).toEqual([false, '城堡时代', false]);
+    expect(discountKnights.duelHref).toBe('/duel?a=38.Poles.3.c&b=38.Franks.3.c&m=r');
+    const params = new URL(`https://test.local${discountKnights.duelHref}`).searchParams;
+    const fallback: SideSpec = { uid: 4, civ: 'Britons', age: 4, ageSet: true, techs: [] };
+    expect(parseSide(params.get('a'), fallback)).toEqual({ uid: 38, civ: 'Poles', age: 3, ageSet: true, techs: 'c' });
+    expect(parseSide(params.get('b'), fallback)).toEqual({ uid: 38, civ: 'Franks', age: 3, ageSet: true, techs: 'c' });
+    expect(params.get('m')).toBe('r');
+    expectPolesProduction(discountKnights, '/production?civ=Poles&age=3&walk=3&farm=1&techs=&rows=38%3A101%3A1', 3, [{ unit: 38, building: 101, count: '1' }]);
+  });
+});
