@@ -1,11 +1,12 @@
 /**
- * Consolidated civ formations skeleton (56 civs / 133 routes), tower/donjon garrison & strategy sync
+ * Consolidated civ formations skeleton (56 civs / 136 routes), tower/donjon garrison & strategy sync
  * (issues 1758 / 1857 / 1858 / 1859 / 1860 / 1874 / 1931 / 2048 / 2070) and rank source counterfactuals + price stages (issue 1707).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import formations from '../../data/content/civ-formations.json';
+import { formationWeaknessLock } from './civFormationsWeaknessLocks';
 import treesJson from '../../data/game/trees.json';
 import { validateDocument } from '../../scripts/content-schema.mjs';
 import { civByEn } from '../../src/data';
@@ -50,53 +51,6 @@ const unit = (id: number) => CORE.unitById[id]!;
 const building = (id: number) => CORE.buildingById[id]!;
 const byCiv = new Map(civFormationContent.map((entry) => [entry.civ, entry] as const));
 const allRoutes = civFormationContent.flatMap((entry) => entry.routes.map((route) => [entry.civ, route] as const));
-const formationWeaknessLock = {
-  'armenians-composite-bowman-infantry': '复合弓射程仅7，怕强弓，难打高抗攻城器。金紧或抗重骑用长戟，金足可换冠军。城堡研究费雷特斯给冠军加血，长戟不受益',
-  'aztecs-garland-infantry': '两种搭档都耗金，也怕强弓拉扯。已升剑士线优先用冠军剑士，敌方步兵多且城堡能持续补兵时才考虑转精锐豹勇士。',
-  'khmer-hussar-heavy-scorpion': '高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会',
-  'portuguese-cavalier-gunpowder-bbc': '耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪',
-  'danes-jomsviking-so-skirmisher': '无劲弩、火枪、手推炮、重骑与游侠。重型投石车自动交战极易误伤前排约姆斯，须控火或拉距。重骑压线且城堡忙时兵营可暂补长戟',
-  'danes-hmc-jomsviking-ram': '重装骑马弩怕重骑、强弓和精锐掷矛，靠约姆斯护住前排。重骑压线且城堡忙时，可从兵营临时补长戟拦骑',
-  'celts-halberdier-siege-deathball': '无手推炮且缺护腕、扳指，阵地怕敌炮点名；重投混近战极易误伤清光己方长戟前排，须手动控火',
-  'ethiopians-siege-onager-skirmisher': '扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸',
-  'ethiopians-arbalester-halberdier-bbc': '仅长枪升级免费，长戟须付费升级，正面护弓炮。重骑常绕侧可从马厩补重装骆驼追防，城堡研究龙脉后才少受骑乘单位3点伤害',
-  'slavs-druzhina-infantry-hussar-siege': '皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火',
-  'china-chu-ko-nu': '遇长戟护弓，留轻骑侧袭，补长戟守线，金足可换冠军。野战精锐火矛兵争木金。巨投少量拆防，PK 不带，生产另占一座城堡。',
-  'lithuanians-winged-hussar-handcannon': '翼骑不享圣物加攻且缺鼓风炉，正面硬撞长戟护卫强弓阵极易速崩，须绕侧或补掷矛、攻城器',
-  'bulgarians-stirrups-cav-hca-siege': '重骑射缺射手锁甲怕掷矛与长弓，且翼骑前排忌正面硬撞长戟护卫强弓阵',
-  'italians-genoese-hussar-bbc': '无长戟、游侠、重投、重弩炮与骆驼；翼骑前排单薄，忌无微操正面硬接满配游侠＋劲弩双金',
-  'italians-pirotechnia-hc-hussar-bbc': '烟火之术与征招依赖城堡；翼骑前排单薄，忌无微操正面硬接满配游侠＋劲弩双金',
-  'koreans-war-wagon-halberdier': '战车依赖城堡且 1.00s 高前摇无法单独风筝长戟海，须靠前排护卫；长戟线缺鼓风炉',
-  'hindustani-handcannon-hussar': '火枪与翼骑同耗食物受经济与金流制约；翼骑前排怕强步兵＋劲弩混编正面绞杀，火枪射速慢须防崩线',
-  'bulgarians-krepost-konnik': '营垒前移受石料与空间限制，马镫与巨投仍赖城堡；虽凭下马可抗游侠与长戟，仍怕满配冠军剑士海且无手推炮',
-  'georgians-monaspa-field': '骑射缺扳指锁甲须靠阿兹瑙里满人口；莫纳斯帕成群（≥25）或抢高地可撼游侠，仍忌撞长戟海',
-  'wei-heavy-cavalry-heavy-scorpion': '双金与弩炮升级负担重，成型前怕拉扯与长戟；帝王混编配曹操光环减损显著，但严防曹操前排暴毙',
-  'wei-hussar-xianbei': '鲜卑充能多箭后期输出上限有限，帝王配曹操光环可大幅减损但严防暴毙，终局仍须转重骑与弩炮',
-  'wu-jian-heiguang-frontline': '重装黑光铠骑兵耗金且怕长戟阵；剑士低血变身扣远甲畏强弓齐射，仅作低成本过渡前排',
-  'jurchens-steppe-siege-field': '开阔地可单用草原枪。先保前排数量，阵地压制再补掷弹兵或重型火箭推车。四种兵都耗金，铁浮屠的近战盾不挡远程攻击。',
-  'mapuche-kona-bolas': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠掷石绳骑拉扯',
-  'mapuche-kona-slinger': '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯',
-  'mapuche-imperial-bolas-hold': '长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。',
-  'teutons-paladin-skirmisher': '游侠耗金，掷矛射程短，怕骑射拉扯。烈堤司无视护甲，可用长戟兵掩护已有火枪手集火。敌少且能安全操作时才考虑僧侣招降',
-  'britons-castle-crossbow-pikeman': '骑兵能绕到弩手身边时再补长枪兵。城堡能持续出兵、战线固定且需要射程时再考虑长弓兵',
-  'britons-imperial-arbalester-halberdier': '弓群有余、经济够再升劲弩手。骑兵压力大时升长戟兵，拆固定防御可留城堡出巨投',
-  'tatars-steppe-hca-zero-castle': '无城堡缺征招，PK 要取消丝护甲。攻城武器厂升重型冲车拆防，建城可造巨型投石机，丝护甲和帖木儿攻城术另研。',
-  'byzantines-cataphract': '城堡忙时，先靠兵营的折扣长戟和靶场的折扣精锐掷矛撑线。步兵持续压阵再补甲胄、酌研后勤学，长戟挡不住重骑再补重装骆驼',
-  'mayans-arbalester-eagle-field': '双金吃紧遇群弓，靶场升精锐掷矛手后每名25食35木，无需城堡。多投一矛须在城堡研究胡尔切掷矛兵，一次花300食300金',
-  'huns-hussar-hca': '翼骑正面弱于重骑，骑射仍耗金。拆塔可选重型冲车或巨投。城堡可出答刺罕骑兵，研究掠夺者后马厩也能出，精锐另升',
-  'bengalis-elephant-elephant-archer': '大乘仅让村民和僧侣少占10%人口，双象不减费。金紧遇枪兵，留前排象兵，靶场改出精锐掷矛手。补象仍耗食金',
-  'burmese-champion-skirmisher': '掷矛手缺两级射手护甲，怕强弓和骑射消耗。已有马厩和曼尼普尔马加成时可用翼骑绕侧，路封则借地形和前排掩护，别硬冲',
-  'dravidians-halberdier-elephant-archer': '怕精锐掷矛手成群。已升冠军剑士和乌兹钢、能贴近且有余金时，可用冠军换掉部分长戟兵，留些长戟反骑。',
-  'romans-halberdier-heavy-scorpion': '罗马无重投和手推炮，重弩怕敌重投与火炮。可转罗马军配百夫长。未建城堡时，已有骑士线且有余金可补重装骑士',
-  'romans-legionary-centurion-push': '近战怕枪弓拉扯与分割，百夫长少时难压制。城堡队列忙时先查野战军，未研究就不计训练提速和冲锋',
-  'malians-light-cavalry-gbeto': '轻骑怕长戟，适合侧袭。遇长戟护弓，步兵升级齐、有余金可换冠军守线，别追骑射。攻城器按需另补。',
-  'poles-obuch-arbalest': '奥布奇须接敌破甲，劲弩手要及时跟进。城堡排队、双金续兵压力大，需机动时选翼骑。',
-  'shu-crossbow-arbalester': '无步弓不强转。轻骑追击，警戒箭塔守点。缺铸铁、鼓风炉和血统。弩箭匣占城堡研究，不享弓科折扣，在此强化劲弩、不强化塔。',
-  'shu-arbalester-anti-cavalry': '重骑压线，先用兵营长戟护弓。城堡有空且金够再换白毦。盘蛇阵须在城堡研究，长戟与白毦靠近同类或彼此才加生命。',
-  'vietnamese-halberdier-rattan': '骑兵封路时换长戟守线。藤弓等量时训练用金相同，仍需城堡和木金。长戟另需食木、兵营升级和人口。',
-  'malay-elite-elephant-arbalester': '有弓群且金足再升精锐象兵和劲弩手。用劲弩清长戟，仍要防僧侣招降',
-  'malay-two-handed-swordsman-sustain': '强征兵役要先花食金研究，之后双手剑士补兵免金，仍怕强弓和重骑。断金只能护住已有劲弩，新训仍耗金',
-} as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
   quantizeRankMetric(col, before),
@@ -133,13 +87,13 @@ function trainingFixture(u: Unit, civ: string, age: number, ids: number[]) {
   return { quote, rankQuote, uniqueTechs, totalCost, gold, estimatedCost };
 }
 
-describe('Civ formations skeleton, schema, strategy sync & 133 runtime projections', () => {
-  it('enforces 56 civs / 133 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
-    expect([civFormationContent.length, allRoutes.length]).toEqual([56, 133]);
+describe('Civ formations skeleton, schema, strategy sync & 136 runtime projections', () => {
+  it('enforces 56 civs / 136 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
+    expect([civFormationContent.length, allRoutes.length]).toEqual([56, 136]);
     expect(allRoutes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
-    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(17);
-    expect(allRoutes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(23);
-    expect(allRoutes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['vietnamese-halberdier-rattan', 'poles-obuch-arbalest', 'aztecs-eagle-skirmisher', 'incas-champi-candidate', 'shu-arbalester-anti-cavalry']);
+    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(20);
+    expect(allRoutes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(25);
+    expect(allRoutes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['saxons-arbalester-guard', 'vietnamese-halberdier-rattan', 'poles-obuch-arbalest', 'aztecs-eagle-skirmisher', 'incas-champi-candidate', 'shu-arbalester-anti-cavalry']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
     for (const entry of civFormationContent) {
       expect(new Set(entry.routes.map((r) => r.id)).size).toBe(entry.routes.length);
@@ -162,18 +116,26 @@ describe('Civ formations skeleton, schema, strategy sync & 133 runtime projectio
       badCase((r) => { r.age = 1 as never; }),
     ]).toEqual([false, false, false, false, false, false, false]);
 
-    // Untouched 126 routes canonical hash (Issue 2070)
+    // Untouched 129 routes canonical hash (Issue 2070)
     const touchedIds = new Set(['georgians-monaspa-field', 'wei-heavy-cavalry-heavy-scorpion', 'wei-hussar-xianbei', 'wu-jian-heiguang-frontline', 'jurchens-steppe-siege-field', 'mapuche-kona-bolas', 'mapuche-kona-slinger']);
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
-    expect(untouched.flatMap((e) => e.routes)).toHaveLength(126);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('ba968c8e5dd775382c69a744ede363aa631ae6dcfba2b812a1e14b309ffd2775');
-    expect(Object.keys(formationWeaknessLock)).toHaveLength(45);
+    expect(untouched.flatMap((e) => e.routes)).toHaveLength(129);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('80ca69b70a19ded931f1c93ae0bb30d59ccc96cc672e2e25d5f53e702e1f8fb8');
+    expect(Object.keys(formationWeaknessLock)).toHaveLength(49);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     const armeniansComposite = routeById.get('armenians-composite-bowman-infantry');
     expect([armeniansComposite?.title, armeniansComposite?.units.core, armeniansComposite?.units.choices, armeniansComposite?.candidate]).toEqual(['精锐复合弓箭手＋长戟兵／费雷特斯冠军剑士', [1802], [[359], [567]], undefined]);
     const jurchensField = routeById.get('jurchens-steppe-siege-field');
     expect([jurchensField?.title, jurchensField?.units.core, jurchensField?.units.choices, jurchensField?.candidate]).toEqual(['野战前排选草原枪或铁浮屠，火药按需补', [], [[1372], [1910]], undefined]);
+    const wuHalberdierArbalester = routeById.get('wu-halberdier-arbalester');
+    expect([wuHalberdierArbalester?.title, wuHalberdierArbalester?.units.core, wuHalberdierArbalester?.units.choices, wuHalberdierArbalester?.candidate]).toEqual(['长戟兵护劲弩手抗纯骑', [359, 492], undefined, undefined]);
+    const bulgariansBagains = routeById.get('bulgarians-bagains-ths-siege');
+    expect([bulgariansBagains?.title, bulgariansBagains?.units.core, bulgariansBagains?.units.choices, bulgariansBagains?.techs, bulgariansBagains?.candidate]).toEqual(['协议双手剑＋攻城', [473], [[588], [548], [542]], [686], undefined]);
+    const hindustaniEscort = routeById.get('hindustani-ghulam-escort');
+    expect([hindustaniEscort?.title, hindustaniEscort?.units.core, hindustaniEscort?.units.choices, hindustaniEscort?.candidate]).toEqual(['精锐古拉姆配火枪手或帝王骆驼兵', [1749], [[5], [207]], undefined]);
+    const saxonsGuard = routeById.get('saxons-arbalester-guard');
+    expect([saxonsGuard?.title, saxonsGuard?.units.core, saxonsGuard?.units.choices, saxonsGuard?.techs, saxonsGuard?.candidate]).toEqual(['劲弩手配长戟兵挡重骑，遇长戟护弓且有金改配精锐瓦兰吉卫队', [492], [[359], [2704]], [1464], true]);
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
       expect(route, id).toBeDefined();
@@ -185,7 +147,7 @@ describe('Civ formations skeleton, schema, strategy sync & 133 runtime projectio
     const serializedFormations = JSON.stringify(civFormationContent);
     expect(forbiddenTerms.filter((term) => serializedFormations.includes(term))).toEqual([]);
   });
-  it('projects all 133 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
+  it('projects all 136 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
     const forbiddenHrefs = ['#/construction', '#/team-plan', '#/matchup', '#/maps'];
     const def: SideSpec = { uid: 4, civ: 'Britons', age: 4, ageSet: true, techs: [] };
     let single = 0;
@@ -230,7 +192,7 @@ describe('Civ formations skeleton, schema, strategy sync & 133 runtime projectio
         for (const row of prod.config.rows) expect(productionBuildings(catalog, prod.config, unit(row.unit))).toContain(row.building);
       }
     }
-    expect({ single, mixed }).toEqual({ single: 19, mixed: 114 });
+    expect({ single, mixed }).toEqual({ single: 18, mixed: 118 });
     // Jurchens Castle Siege Engineers (377) on 1904 & 279 -> rng 8
     for (const uid of [1904, 279] as const) {
       const sel = presetUpTo(simTechs(simCtx, unit(uid), 'Jurchens'), 3, 'Jurchens');
