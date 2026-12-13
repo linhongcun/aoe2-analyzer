@@ -66,21 +66,29 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await openHash('/civ/Britons#formation-%E0%A4%A', { ready: '[data-testid="formations-invalid-route"]' });
   await expect(page.getByTestId('formations-invalid-route')).toContainText('未找到这条路线');
 
-  // 单卡文明无 tablist，多卡文明键盘方向键切卡（replace，焦点留在 tab 上）
+  // 单卡文明无 tablist，多卡文明键盘方向键切卡（replace，焦点留在 tab 上）并核对核心短板文本
+  const britonsFirst = FORMATIONS.find((entry) => entry.civ === 'Britons')!.routes[0]!;
   await openHash('/civ/BRITONS#formations', { ready: '[data-testid="formations-result"]' });
   await expect(page).toHaveURL(/#\/formations\?civ=Britons$/);
   await expect(page.locator('[role="tab"]')).toHaveCount(0);
   await expect(page.locator('#formation-britons-archer-progression')).toBeVisible();
+  await expect(page.locator('.formation-weakness')).toContainText('核心短板');
+  await expect(page.locator('.formation-weakness')).toContainText(britonsFirst.weakness);
 
+  const armeniansRoutes = FORMATIONS.find((entry) => entry.civ === 'Armenians')!.routes;
   await openHash('/civ/Armenians?tab=formations', { ready: '[data-testid="formations-result"]' });
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians$/);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await expect(tabs).toHaveCount(2);
+  await expect(page.locator('.formation-weakness')).toContainText('核心短板');
+  await expect(page.locator('.formation-weakness')).toContainText(armeniansRoutes[0]!.weakness);
   await tabs.first().focus();
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(1)).toBeFocused();
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians&route=/);
+  await expect(page.locator('.formation-weakness')).toContainText('核心短板');
+  await expect(page.locator('.formation-weakness')).toContainText(armeniansRoutes[1]!.weakness);
 
   // 复制路线链接成功与权限拒绝手动复制回退
   const copyBtn = page.getByTestId('formation-copy-link');
@@ -257,6 +265,8 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
       if (routes.length > 1) {
         await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
       }
+      await expect(page.locator('.formation-weakness')).toContainText('核心短板');
+      await expect(page.locator('.formation-weakness')).toContainText(route.weakness);
       await expect(page.locator('.formation-action')).toHaveCount(2);
       checked++;
     }
