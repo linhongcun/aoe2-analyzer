@@ -27,6 +27,7 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   SimulatorWorkbench: lazy(() => import('../features/simulator/components/SimulatorWorkbench')),
   BuildOrderList: lazy(() => import('../features/builds/BuildOrderList')),
   Maps: lazy(() => import('../features/maps/Maps')),
+  Formations: lazy(() => import('../features/formations/FormationsPage')),
 };
 
 export interface RegisteredPage extends PageDef {

@@ -165,7 +165,6 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
     ['kit', '兵种与科技'],
     ['techtree', '科技树'],
     ['patches', '更新日志'],
-    ['formations', '推荐阵容'],
     ['more', '工具'],
   ] as const;
   for (const [id, label] of chapters) {
@@ -201,9 +200,10 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   await expect(patches.locator('.et-vdate').first()).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
   await expect(patches.locator('a.et-vtag.is-link').first()).toHaveAttribute('href', /^https:\/\/www\.ageofempires\.com\/news\//);
 
-  // 魏阵容路线切换与双实算入口。
-  await openHash('/civ/Wei#formations', { ready: '#formations .formation-action' });
-  const formations = page.locator('#formations');
+  // 魏旧阵容锚点单向迁至独立工具 #/formations，文明详情本身不再包含 #formations 章节。
+  await openHash('/civ/Wei#formations', { ready: '[data-testid="formations-result"] .formation-action' });
+  await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
+  const formations = page.getByTestId('formations-result');
   await expect(formations.getByRole('tab')).toHaveCount(4);
   await formations.getByRole('tab').nth(1).click();
   await expect(formations).toContainText(/主力兵种|必配主力/);
@@ -212,15 +212,19 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   expect(decodeURIComponent(actionHrefs[0]!)).toContain('"civ":"Wei"');
   expect(actionHrefs[1]).toContain('#/production?civ=Wei');
 
-  // 页末与右栏四项顺序和参数完全一致；训练总价保留 mode=train-total。
+  // 页末新增第 5 项「阵容推荐」中性入口，前 4 项与右栏顺序和参数完全一致，右栏不再包含阵容预热区。
   await openHash('/civ/Franks', { ready: '#detail h1' });
+  await expect(page.locator('#formations')).toHaveCount(0);
+  await expect(page.locator('[data-testid="civ-profile-prep"]')).toHaveCount(0);
   const expectedTools = [
     ['civ-tool-builds', '#/sandbox?civ=Franks'],
     ['civ-tool-production', '#/production?civ=Franks'],
     ['civ-tool-train-total', '#/production?mode=train-total&civ=Franks'],
     ['civ-tool-compare', '#/compare?a=Franks'],
+    ['civ-tool-formations', '#/formations?civ=Franks'],
   ] as const;
   for (const [testId, href] of expectedTools) await expect(page.getByTestId(testId)).toHaveAttribute('href', href);
+  await expect(page.locator('.civ-more-notes p').first()).toHaveText('以上工具只带入法兰克文明。');
   const expectedProfileTools = [
     ['civ-profile-tool-builds', '#/sandbox?civ=Franks'],
     ['civ-profile-tool-production', '#/production?civ=Franks'],
@@ -346,7 +350,6 @@ test('D2-5 双主题边界宽度零横溢、数字不折行、目标热区与 Ta
     '.civ-top-actions button',
     '.civ-primary-actions a',
     '.civ-quick-links a',
-    '.civ-profile-card .civ-prep-link',
     '.civ-profile-card .civ-tool-link',
     '.civ-more-tools a',
   ].join(',');

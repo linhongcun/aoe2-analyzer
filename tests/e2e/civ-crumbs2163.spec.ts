@@ -276,7 +276,7 @@ test('#2163 手机页头状态、复制提示、反馈、首屏与 Axe', async (
     return { bonusBottom: bonus.bottom, chapters: [...document.querySelectorAll('nav.civ-chapters a')].map((el) => el.textContent?.trim()) };
   });
   expect(firstScreen.bonusBottom).toBeLessThanOrEqual(800);
-  expect(firstScreen.chapters).toEqual(['概览', '加成', '兵种与科技', '科技树', '更新日志', '推荐阵容', '工具']);
+  expect(firstScreen.chapters).toEqual(['概览', '加成', '兵种与科技', '科技树', '更新日志', '工具']);
 
   const copy = page.getByRole('button', { name: '复制链接', exact: true });
   await copy.focus();

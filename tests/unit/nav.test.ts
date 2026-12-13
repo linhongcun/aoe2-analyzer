@@ -33,7 +33,7 @@ const visibleWiki = WIKI.filter((s) => !s.hideNav);
 const home = () => renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(Home)));
 
 describe('导航与首页入口 #272 / issue 2084', () => {
-  it('顶栏 5 位架构单源派生：百科 6 项 + 直达 2 项 + 工具 10 项 = 18/18 零重零漏', () => {
+  it('顶栏 5 位架构单源派生：百科 6 项 + 直达 2 项 + 工具 11 项 = 19/19 零重零漏', () => {
     expect(WIKI_MENU_SECTIONS.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
     expect(TOPBAR_DIRECT_SECTIONS.map((s) => s.key)).toEqual(['duel', 'sandbox']);
     expect(TOPBAR_TOOLS_EXCLUDED_KEYS.size).toBe(8);
@@ -47,9 +47,9 @@ describe('导航与首页入口 #272 / issue 2084', () => {
 
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
     const active = ALL.filter((s) => s.status !== 'planned');
-    expect(active).toHaveLength(18);
+    expect(active).toHaveLength(19);
     const desktopToolItems = active.filter((s) => !TOPBAR_TOOLS_EXCLUDED_KEYS.has(s.key));
-    expect(desktopToolItems).toHaveLength(10);
+    expect(desktopToolItems).toHaveLength(11);
     for (const s of active) {
       if (TOPBAR_TOOLS_EXCLUDED_KEYS.has(s.key)) {
         expect(menuHtml, `${s.key} 不应在桌面工具菜单重复`).not.toContain(`href="${s.path}"`);
@@ -77,7 +77,7 @@ describe('导航与首页入口 #272 / issue 2084', () => {
     for (const groups of [HOME_GROUPS, TOOL_GROUPS]) {
       expect(groups.map((group) => group.title)).toEqual(['战斗模拟', '经济与建造', '资料与对比']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
-        ['duel', 'simulator', 'siege', 'garrison-healing'],
+        ['duel', 'formations', 'simulator', 'siege', 'garrison-healing'],
         ['sandbox', 'production', 'eco-payoff', 'construction', 'relic-income', 'market'],
         ['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
       ]);
@@ -110,7 +110,7 @@ describe('导航与首页入口 #272 / issue 2084', () => {
     }
   });
 
-  it('移动抽屉 01 百科 6 项 + 02 常用工具 6 项 + 03 更多工具 2 组 6 项 = 18/18 零重零漏', () => {
+  it('移动抽屉 01 百科 6 项 + 02 常用工具 6 项 + 03 更多工具 2 组 7 项 = 19/19 零重零漏', () => {
     expect(DRAWER_QUICK_SECTIONS.map((s) => s.key)).toEqual(['duel', 'sandbox', 'production', 'simulator', 'compare', 'dashboard']);
     expect([...WIKI_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
     expect([...PRIMARY_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'sandbox']);
@@ -118,7 +118,15 @@ describe('导航与首页入口 #272 / issue 2084', () => {
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(QUICK_TOOL_KEYS);
 
     const remaining = ALL.filter((s) => s.status !== 'planned' && !WIKI_MENU_KEYS.has(s.key) && !DRAWER_QUICK_KEY_SET.has(s.key));
-    expect(remaining.map((s) => s.key).sort()).toEqual(['construction', 'eco-payoff', 'garrison-healing', 'market', 'relic-income', 'siege']);
+    expect(remaining.map((s) => s.key).sort()).toEqual([
+      'construction',
+      'eco-payoff',
+      'formations',
+      'garrison-healing',
+      'market',
+      'relic-income',
+      'siege',
+    ]);
 
     const renderDrawer = (path: string) =>
       renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));
@@ -134,6 +142,10 @@ describe('导航与首页入口 #272 / issue 2084', () => {
     const siegeHtml = renderDrawer('/siege');
     expect(openDetailsCount(siegeHtml)).toBe(1);
     expect(siegeHtml).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-combat"/);
+
+    const formationsHtml = renderDrawer('/formations');
+    expect(openDetailsCount(formationsHtml)).toBe(1);
+    expect(formationsHtml).toMatch(/<details\b[^>]*\bopen(?:=""|(?=\s|>))[^>]*><summary[^>]*id="tools-combat"/);
 
     const marketHtml = renderDrawer('/market');
     expect(openDetailsCount(marketHtml)).toBe(1);

@@ -414,8 +414,7 @@
 .civ-read .ds-main > section,
 .civ-read .civ-techtree,
 .civ-read .civ-more,
-.civ-read .civ-patches,
-.civ-read .civ-formations {
+.civ-read .civ-patches {
   border-color: var(--color-line);
   border-radius: var(--radius-lg);
 }
@@ -467,10 +466,10 @@
 }
 .civ-read .civ-core-error button:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
 
-/* 页末工具与右栏保持同一顺序和目的地。 */
+/* 页末工具：桌面五列，中窄屏两列且末项通栏居中。 */
 .civ-read .civ-more-tools {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
@@ -536,6 +535,8 @@
   .civ-read .civ-identity .dh-actions.civ-identity-unique { grid-column: 1 / -1; }
   .civ-read .civ-identity .civ-crest { width: 60px; height: 60px; }
   .civ-read .civ-identity h1 { font-size: 36px; }
+  .civ-read .civ-more-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .civ-read .civ-more-tools > .civ-more-tool:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 @media (max-width: 720px) {
@@ -662,7 +663,6 @@
   .civ-read .ds-main,
   .civ-read .ds-full { gap: var(--space-4); }
   .civ-read .ds-full { margin-top: var(--space-4); }
-  .civ-read .civ-more-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 374px) {

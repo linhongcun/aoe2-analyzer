@@ -1,17 +1,12 @@
-/* issue 1934：文明详情右栏吸顶「准备一局」卡片（本页推荐阵容直达与带文明实算工具，零 core.ts / RealCost / SimPanel 导入）。 */
+/* 文明详情右栏吸顶「准备一局」卡片（带文明实算工具，零 core.ts / RealCost / SimPanel 导入）。 */
 import type { ReactNode } from 'react';
-import { Link, type To } from 'react-router-dom';
-import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { Link } from 'react-router-dom';
 import type { Civ } from '../../../domain/types';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import './civ-profile-card.css';
 
 interface CivProfileCardProps {
   readonly civ: Civ;
-  readonly formationCount: number;
-  readonly formationAges: readonly (2 | 3 | 4)[];
-  readonly formationsTo?: To;
-  readonly formationsState?: unknown;
 }
 
 interface PrepToolItem {
@@ -22,15 +17,7 @@ interface PrepToolItem {
   readonly desc: ReactNode;
 }
 
-function formatFormationMeta(formationAges: readonly (2 | 3 | 4)[]): string {
-  const ages = [...new Set(formationAges)].sort((a, b) => a - b);
-  if (!ages.length) return '含主力配兵、短板与实算';
-  const range = ages.map((age) => AGE_SHORT_ZH[age]).join('、');
-  return `${range}时代 · 含短板与实算`;
-}
-
-export function CivProfileCard({ civ, formationCount, formationAges, formationsTo, formationsState }: CivProfileCardProps) {
-  const formationMeta = formatFormationMeta(formationAges);
+export function CivProfileCard({ civ }: CivProfileCardProps) {
   const isNaval = civ.ty.includes('naval');
   const tools: readonly PrepToolItem[] = [
     {
@@ -76,32 +63,6 @@ export function CivProfileCard({ civ, formationCount, formationAges, formationsT
       <h2 id="civ-profile-title" className="ds-card-title">
         准备一局
       </h2>
-      <div className="civ-profile-prep" data-testid="civ-profile-prep">
-        <p className="civ-profile-section-title ds-field-label">本页配兵参考</p>
-        {formationCount > 0 ? (
-          <Link className="civ-prep-link" data-testid="civ-profile-formations-jump" to={formationsTo ?? '#formations'} state={formationsState}>
-            <span className="civ-profile-icon civ-prep-icon ds-surface ds-center" aria-hidden="true">
-              <Icon name="compass" />
-            </span>
-            <span className="civ-prep-body">
-              <span className="civ-prep-head ds-row-wrap">
-                <span className="civ-prep-title">推荐阵容</span>{' '}
-                <span className="civ-prep-count num nw" data-testid="civ-profile-formations-count">
-                  {formationCount} 套
-                </span>
-              </span>{' '}
-              <span className="civ-prep-meta ds-muted-xs" data-testid="civ-profile-formations-meta">
-                {formationMeta}
-              </span>
-            </span>
-            <Icon name="chevron-right" className="ic civ-profile-chevron" />
-          </Link>
-        ) : (
-          <p className="civ-prep-empty ds-subcard ds-muted-xs" data-testid="civ-profile-formations-empty">
-            本页暂未整理参考阵容，可先查看下方科技树或使用工具实算。
-          </p>
-        )}
-      </div>
       <div className="civ-profile-tools-wrap">
         <p id="civ-profile-tools-title" className="civ-profile-tools-title ds-field-label">
           带入工具实算 · {civ.zh}

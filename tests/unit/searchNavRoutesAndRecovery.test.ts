@@ -96,7 +96,17 @@ describe('Search scoring, pinyin, aliases & route registry / retirement (#36 / #
       pageKey('/unit/569', '?civ=Franks'),
       canonicalMetaKey('/unit/:id', '/unit/569', ''),
       sharePageUrl('/unit/569', '?civ=Franks', 'https://example.test/aoe2/'),
-    ]).toEqual(['/unit/569', '/unit/569', 'https://example.test/aoe2/unit/569/?civ=Franks']);
+      pageKey('/formations', '?civ=Armenians'),
+      canonicalMetaKey('/formations', '/formations', '?civ=Armenians'),
+      sharePageUrl('/formations', '?civ=Armenians&route=armenians-composite-bowman-infantry', 'https://example.test/aoe2/'),
+    ]).toEqual([
+      '/unit/569',
+      '/unit/569',
+      'https://example.test/aoe2/unit/569/?civ=Franks',
+      '/formations',
+      '/formations',
+      'https://example.test/aoe2/formations/?civ=Armenians&route=armenians-composite-bowman-infantry',
+    ]);
     const r = parseUnitPath(unitPath(569, 'Franks', 4, [435]))!;
     expect(routeWithQueryCiv(r, 'Britons', ['Franks', 'Britons']).civ).toBe('Franks');
     expect(unitHashLocation('#/unit/569?civ=Franks')).toEqual({ pathname: '/unit/569', search: '?civ=Franks' });
@@ -222,6 +232,20 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
     const knightNames = knight.groups[0]!.items.map((x) => x.zh);
     expect(knightNames).toEqual(expect.arrayContaining(['骑士', '骑士精神', '条顿骑士', '重装骑士', '游侠']));
     expect(knight.bonusMore).toBeNull();
+
+    // Standalone formations tool exact unique hit for all three search terms
+    for (const q of ['推荐阵容', '阵容推荐', '配兵']) {
+      const hits = search(fullIndex, q);
+      expect(hits, q).toHaveLength(1);
+      expect(hits[0], q).toMatchObject({
+        kind: 'page',
+        id: 'formations',
+        zh: '阵容推荐',
+        href: '/formations',
+        sub: '按文明查看配兵建议、核心短板和测算入口',
+        badge: '工具',
+      });
+    }
   });
 
   it('prioritizes primary items up to limit, caps inline bonuses at BONUS_INLINE_LIMIT, handles 0/N overflow and pure-bonus queries', () => {

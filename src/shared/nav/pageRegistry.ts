@@ -8,7 +8,12 @@ export interface SectionSubgroupDef {
 }
 
 export const SECTION_GROUPS = [
-  { key: 'combat', title: '战斗模拟', desc: '单位对战、满科属性、拆建筑与驻军回血。', order: ['duel', 'simulator', 'siege', 'garrison-healing'] },
+  {
+    key: 'combat',
+    title: '战斗模拟',
+    desc: '单位对战、阵容推荐、满科属性、拆建筑与驻军回血。',
+    order: ['duel', 'formations', 'simulator', 'siege', 'garrison-healing'],
+  },
   {
     key: 'economy',
     title: '经济与建造',
@@ -38,7 +43,7 @@ export const HOME_CORE_KEYS = ['civs', 'units', 'production', 'compare'] as cons
 export const LAZY_COMPONENTS = [
   'CivList', 'CivDetail', 'BonusDetail', 'BonusList', 'UnitList', 'UnitDetail', 'TechList', 'TechDetail',
   'Compare', 'Dashboard', 'BuildingList', 'BuildingDetail', 'Duel', 'Siege', 'Production', 'EcoPayoff',
-  'Market', 'Construction', 'GarrisonHealing', 'RelicIncome', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps',
+  'Market', 'Construction', 'GarrisonHealing', 'RelicIncome', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps', 'Formations',
 ] as const;
 export type LazyComponentId = (typeof LAZY_COMPONENTS)[number];
 export type ComponentId = 'Home' | LazyComponentId;
@@ -109,7 +114,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     label: '文明', en: 'Civilizations', icon: 'shield',
     desc: `${__CATALOG_COUNTS__.civs} 个文明的定位、加成、特色单位与科技`,
     homeCoreDesc: '查文明加成、特色单位和科技', match: /^\/(civs|civ\/.*)$/, component: 'CivList',
-    metaTitle: '文明百科', metaDescription: '查看全部文明的加成、特色科技、单位与开局建议。',
+    metaTitle: '文明百科', metaDescription: '查看全部文明的定位、加成、特色单位、科技与科技树。',
   },
   {
     key: 'units', path: '/units', kind: 'page', lane: 'wiki', group: 'reference',
@@ -192,6 +197,17 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     desc: '两个单位（含科技与文明加成）对战：击杀次数、用时、群战与等资源',
     match: /^\/duel$/, component: 'Duel',
     metaTitle: '单位 PK', metaDescription: '设置单位、文明、科技和数量，比较击杀时间与模拟结果。',
+  },
+  {
+    key: 'formations', path: '/formations', kind: 'page', lane: 'tool', group: 'combat',
+    label: '阵容推荐', en: 'Formations', icon: 'users',
+    desc: '按文明查看配兵建议、核心短板和测算入口',
+    searchSub: '按文明查看配兵建议、核心短板和测算入口',
+    match: /^\/formations\/?$/,
+    aliases: ['civ-formations', 'formation', 'comp', 'comps'],
+    searchAliases: ['推荐阵容', '配兵', 'formations'],
+    component: 'Formations',
+    metaTitle: '阵容推荐', metaDescription: '按文明查看配兵建议、核心短板和测算入口。',
   },
   {
     key: 'siege', path: '/siege', kind: 'page', lane: 'tool', group: 'combat',

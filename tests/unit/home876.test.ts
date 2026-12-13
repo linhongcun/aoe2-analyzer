@@ -12,10 +12,10 @@ import { DATA_SOURCES } from '../../src/shared/utils/dataInfo';
 const home = (search = '') => renderToStaticMarkup(createElement(StaticRouter, { location: { pathname: '/', search } }, createElement(Home)));
 
 describe('首页门面 #876 / issue 2084', () => {
-  it('目录保留全部 18 个在役入口且零退役入口，免 Tab 全量展示 3 组', () => {
+  it('目录保留全部 19 个在役入口且零退役入口，免 Tab 全量展示 3 组', () => {
     const html = home();
     const pages = PAGES.filter((page) => page.kind === 'page' && page.lane && page.status !== 'planned' && !page.path.includes(':'));
-    expect(pages).toHaveLength(18);
+    expect(pages).toHaveLength(19);
     for (const page of pages) expect(html, page.path).toContain(`href="${page.path}"`);
     for (const retired of ['/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review', '/campaigns']) {
       expect(html).not.toContain(`href="${retired}"`);
@@ -23,7 +23,7 @@ describe('首页门面 #876 / issue 2084', () => {
     expect(html).toContain('data-testid="home-catalog"');
     expect(html).toContain('<h2 id="home-catalog-title">全部工具与资料</h2>');
     expect(html.match(/class="home-group"/g)).toHaveLength(3);
-    expect(html.match(/class="home-card"/g)).toHaveLength(18);
+    expect(html.match(/class="home-card"/g)).toHaveLength(19);
     expect(html).not.toContain('home-tabs');
     for (const group of HOME_GROUPS) {
       expect(html).toContain(`data-group="${group.key}"`);

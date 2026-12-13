@@ -65,9 +65,9 @@ export function useLazyResource<T>(cached: T | null, load: () => Promise<T>, ena
 }
 
 /** Three opted-in consumers preserve successful resources while retrying failures. */
-export function useCoreTrees() {
-  const core = useLazyResource(coreCache, loadCore);
-  const trees = useLazyResource(treesCache, loadTrees);
+export function useCoreTrees(enabled = true) {
+  const core = useLazyResource(coreCache, loadCore, enabled);
+  const trees = useLazyResource(treesCache, loadTrees, enabled);
   const retry = useCallback(() => {
     core.retry();
     trees.retry();

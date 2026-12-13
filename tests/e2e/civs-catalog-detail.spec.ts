@@ -153,27 +153,25 @@ test('文明详情页头切换、查看科技树主 CTA、大小写规范化、�
 test('文明特色/区域单位与建筑、独特科技、背景艺术、推荐阵容骨架与文本校准（#450/#456/#463/#1758/#1440）', async ({ page, openHash }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // 独特建筑（西西里城楼 / 保加利亚营垒）与区域单位（阿兹特克鹰勇士）保留详情文明上下文
+  // 独特建筑（西西里城楼）与区域单位（玛雅鹰斥候/鹰勇士）保留详情文明上下文
   await openHash('/civ/Sicilians', { ready: '#detail h1' });
   await expect(page.locator('#detail')).toContainText('城楼');
-  await openHash('/civ/Aztecs', { ready: '#detail h1' });
-  await expect(page.locator('#detail')).toContainText('鹰勇士');
+  await openHash('/civ/Mayans', { ready: '[data-testid="civ-regional-units"]' });
+  await expect(page.getByTestId('civ-regional-units')).toContainText('鹰斥候');
 
-  // 魏推荐阵容骨架（4 路线、核心短板与双实算入口 #1758）+ 蜀中文名称统一 + 女真强化堡垒 + 丝护甲校准
-  await openHash('/civ/Wei#formations', { ready: '#formations' });
-  const formations = page.locator('#formations');
-  await expect(formations.locator('h2')).toHaveText('推荐阵容');
+  // 魏旧阵容单向迁至 #/formations（4 路与双实算），文明详情无 #formations
+  await openHash('/civ/Wei#formations', { ready: '[data-testid="formations-result"] .formation-action' });
+  await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
+  const formations = page.getByTestId('formations-result');
   await expect(formations.getByRole('tab')).toHaveCount(4);
-  await expect(formations).toContainText('核心短板');
   await expect(formations.locator('.formation-action')).toHaveCount(2);
   await formations.getByRole('tab').nth(1).click();
   await expect(formations).toContainText(/主力兵种|必配主力/);
-  await openHash('/civ/Shu', { ready: '#detail h1' });
-  await expect(page.locator('#detail h1')).toContainText('蜀');
-  await openHash('/civ/Jurchens', { ready: '#detail h1' });
-  await expect(page.locator('#detail')).toContainText('强化堡垒');
-  await openHash('/civ/Tatars', { ready: '#detail h1' });
-  await expect(page.locator('#detail')).toContainText('丝护甲');
+  for (const [en, text] of [['Wei', '魏'], ['Shu', '蜀'], ['Jurchens', '强化堡垒'], ['Tatars', '丝护甲']] as const) {
+    await openHash(`/civ/${en}`, { ready: '#detail h1' });
+    await expect(page.locator('#detail')).toContainText(text);
+    if (en === 'Wei') await expect(page.locator('#formations')).toHaveCount(0);
+  }
 
   // 文明详情进入单边对比与持续生产预填当前文明
   await openHash('/civ/Franks', { ready: '#detail h1' });

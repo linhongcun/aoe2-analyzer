@@ -1067,6 +1067,10 @@
     "py": "fangyugongshijianzaosuduchengzhenzhongxinjianzaosudu",
     "pyi": "fygsjzsdczzxjzsd"
   },
+  "阵容推荐": {
+    "py": "zhenrongtuijian",
+    "pyi": "zrtj"
+  },
   "降低蝎式弩的最小射程": {
     "py": "jiangdixieshinudezuixiaoshecheng",
     "pyi": "jdxsndzxsc"
