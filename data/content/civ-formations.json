@@ -1310,6 +1310,30 @@
           ]
         },
         "weakness": "封建无射程优势，成群近战逼近时依赖阵地与拉扯操作"
+      },
+      {
+        "id": "britons-castle-crossbow-pikeman",
+        "title": "弩手＋长枪兵",
+        "age": 3,
+        "units": {
+          "core": [
+            24,
+            358
+          ]
+        },
+        "weakness": "骑兵能绕到弩手身边时再补长枪兵。城堡能持续出兵、战线固定且需要射程时再考虑长弓兵"
+      },
+      {
+        "id": "britons-imperial-arbalester-halberdier",
+        "title": "劲弩手＋长戟兵",
+        "age": 4,
+        "units": {
+          "core": [
+            492,
+            359
+          ]
+        },
+        "weakness": "弓群有余、经济够再升劲弩手。骑兵压力大时升长戟兵，拆固定防御可留城堡出巨投"
       }
     ]
   },
