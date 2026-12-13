@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, openHash as openHashPage, test, type Page } from './fixtures';
+import { createBuildingD22EvidenceCollector } from './helpers/buildingD22Evidence';
 
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const matrixWidths = [360, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const;
@@ -380,8 +381,9 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
   }
 });
 
-test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ page, openHash }) => {
+test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ page, openHash, browser }) => {
   test.setTimeout(120_000);
+  const evidence = createBuildingD22EvidenceCollector(browser);
   const expectedTexts: Record<number, string> = {
     82: '目录造价650石料面板工期200秒',
     1251: '目录造价350石料面板工期150秒',
@@ -389,43 +391,53 @@ test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ pag
     1665: '目录造价50木材175石料面板工期125秒',
     276: '目录造价1000木材1000黄金1000石料面板工期3500秒',
   };
-  for (const width of [360, 390] as const) {
-    for (const theme of ['light', 'dark'] as const) {
-      for (const id of [82, 1251, 12] as const) {
-        const label = `${width}px ${theme} /building/${id}`;
-        await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
-        expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[id]);
-        const groups = await expectPillBasics(page, label);
-        expect(Math.abs(groups[0]!.y - groups[1]!.y), `${label} 造价与工期同排`).toBeLessThanOrEqual(1);
-        expect(Math.abs(groups[1]!.x - groups[0]!.right - 8), `${label} 两组水平间距`).toBeLessThanOrEqual(1);
+  try {
+    for (const width of [360, 390] as const) {
+      for (const theme of ['light', 'dark'] as const) {
+        for (const id of [82, 1251, 12] as const) {
+          const label = `${width}px ${theme} /building/${id}`;
+          await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
+          expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[id]);
+          const groups = await expectPillBasics(page, label);
+          await evidence.record(page, { id, width, height: 844, requestedTheme: theme });
+          expect(Math.abs(groups[0]!.y - groups[1]!.y), `${label} 造价与工期同排`).toBeLessThanOrEqual(1);
+          expect(Math.abs(groups[1]!.x - groups[0]!.right - 8), `${label} 两组水平间距`).toBeLessThanOrEqual(1);
+        }
+
+        const towerLabel = `${width}px ${theme} /building/1665`;
+        await openHash('/building/1665', { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
+        expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[1665]);
+        let groups = await expectPillBasics(page, towerLabel);
+        await evidence.record(page, { id: 1665, width, height: 844, requestedTheme: theme });
+        expect(groups[0]!.items).toHaveLength(2);
+        expect(Math.abs(groups[0]!.items[0]!.y - groups[0]!.items[1]!.y), `${towerLabel} 两项资源同排`).toBeLessThanOrEqual(1);
+        expect(groups[1]!.y, `${towerLabel} 工期整组换行`).toBeGreaterThan(groups[0]!.y);
+        expect(Math.abs(groups[1]!.x - groups[0]!.x), `${towerLabel} 工期与造价左对齐`).toBeLessThanOrEqual(1);
+        expect(Math.abs(groups[1]!.y - groups[0]!.bottom - 8), `${towerLabel} 造价与工期垂直间距`).toBeLessThanOrEqual(1);
+
+        const wonderLabel = `${width}px ${theme} /building/276`;
+        await openHash('/building/276', { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
+        expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[276]);
+        groups = await expectPillBasics(page, wonderLabel);
+        await evidence.record(page, { id: 276, width, height: 844, requestedTheme: theme });
+        expect(groups[0]!.items.map((item) => item.text)).toEqual(['1000木材', '1000黄金', '1000石料']);
+        expect(groups[1]!.items.map((item) => item.text)).toEqual(['3500秒']);
       }
-
-      const towerLabel = `${width}px ${theme} /building/1665`;
-      await openHash('/building/1665', { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
-      expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[1665]);
-      let groups = await expectPillBasics(page, towerLabel);
-      expect(groups[0]!.items).toHaveLength(2);
-      expect(Math.abs(groups[0]!.items[0]!.y - groups[0]!.items[1]!.y), `${towerLabel} 两项资源同排`).toBeLessThanOrEqual(1);
-      expect(groups[1]!.y, `${towerLabel} 工期整组换行`).toBeGreaterThan(groups[0]!.y);
-      expect(Math.abs(groups[1]!.x - groups[0]!.x), `${towerLabel} 工期与造价左对齐`).toBeLessThanOrEqual(1);
-      expect(Math.abs(groups[1]!.y - groups[0]!.bottom - 8), `${towerLabel} 造价与工期垂直间距`).toBeLessThanOrEqual(1);
-
-      const wonderLabel = `${width}px ${theme} /building/276`;
-      await openHash('/building/276', { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
-      expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[276]);
-      groups = await expectPillBasics(page, wonderLabel);
-      expect(groups[0]!.items.map((item) => item.text)).toEqual(['1000木材', '1000黄金', '1000石料']);
-      expect(groups[1]!.items.map((item) => item.text)).toEqual(['3500秒']);
     }
-  }
 
-  for (const width of [720, 1280] as const) {
-    for (const id of [82, 1665, 276] as const) {
-      const label = `${width}px /building/${id}`;
-      await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width, height: 900 }, waitFonts: true });
-      const groups = await expectPillBasics(page, label);
-      expect(Math.abs(groups[0]!.y - groups[1]!.y), `${label} 造价与工期同排`).toBeLessThanOrEqual(1);
+    for (const width of [720, 1280] as const) {
+      for (const id of [82, 1665, 276] as const) {
+        const label = `${width}px /building/${id}`;
+        await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width, height: 900 }, waitFonts: true });
+        const groups = await expectPillBasics(page, label);
+        await evidence.record(page, { id, width, height: 900, requestedTheme: null });
+        expect(Math.abs(groups[0]!.y - groups[1]!.y), `${label} 造价与工期同排`).toBeLessThanOrEqual(1);
+      }
     }
+    await evidence.recordExtraWide(page, openHash);
+    evidence.markCompleted();
+  } finally {
+    evidence.flush();
   }
 });
 
