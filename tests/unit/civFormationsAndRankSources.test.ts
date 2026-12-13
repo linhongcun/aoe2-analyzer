@@ -16,7 +16,7 @@ import { litTreeIds } from '../../src/domain/availabilityAge';
 import { buildBuildingCivRank, buildBuildingCivRankBase, projectBuildingCivRank, quantizeBuildingRankMetric } from '../../src/domain/buildingCivRank';
 import { MANUAL_BUILDING_CIV_BONUSES } from '../../src/domain/buildingEffects.manual';
 import { simulateBuilding } from '../../src/domain/buildingSim';
-import { projectFormationRoutes, type CivFormationRoute } from '../../src/domain/civFormations';
+import { formationLineup, projectFormationRoutes, type CivFormationRoute } from '../../src/domain/civFormations';
 import type { VisibleDiscount } from '../../src/domain/costDiscount';
 import { damageBreakdown, damageSources } from '../../src/domain/damageBreakdown';
 import { DAT, toEffects } from '../../src/domain/datEffects';
@@ -121,7 +121,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
   it('enforces 56 civs / 126 routes schema, fail-closed mutations, byte budget & untouched canonical hash', () => {
     expect([civFormationContent.length, allRoutes.length]).toEqual([56, 126]);
     expect(allRoutes.filter(([, r]) => !r.units.core.length && r.units.choices?.length)).toHaveLength(8);
-    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(12);
+    expect(allRoutes.filter(([, r]) => r.units.core.length && r.units.choices?.length)).toHaveLength(13);
     expect(allRoutes.filter(([, r]) => r.buildings?.length || r.techs?.length)).toHaveLength(22);
     expect(allRoutes.filter(([, r]) => r.candidate === true).map(([, r]) => r.id)).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
     expect(readFileSync('data/content/civ-formations.json').byteLength).toBeLessThanOrEqual(451924);
@@ -146,7 +146,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
       badCase((r) => { r.age = 1 as never; }),
     ]).toEqual([false, false, false, false, false, false, false]);
 
-    // Untouched 119 routes canonical hash (Issue 2070)
+    // Untouched routes canonical hash (Issue 2070)
     const touchedIds = new Set([
       'georgians-monaspa-field',
       'wei-heavy-cavalry-heavy-scorpion',
@@ -155,11 +155,12 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
       'jurchens-steppe-siege-field',
       'mapuche-kona-bolas',
       'mapuche-kona-slinger',
+      'celts-halberdier-siege-deathball',
     ]);
-    expect(touchedIds.size).toBe(7);
+    expect(touchedIds.size).toBe(8);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
-    expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('fab46cc32d7502e82acd478af00b4a189363b0028a0a90c8f7519c81d3c82b81');
+    expect(untouched.flatMap((e) => e.routes)).toHaveLength(118);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('44128b040a6e4237bd1a35c8f563b943407bcd138f71c4a556eaae6fc73dc93c');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
@@ -171,6 +172,57 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     const forbiddenTerms = ['异教', '信念', '贸易', '商路', '队友', '团战', '同盟', '盟友', '团队', '2v2', '3v3', '4v4'];
     const serializedFormations = JSON.stringify(civFormationContent);
     expect(forbiddenTerms.filter((term) => serializedFormations.includes(term))).toEqual([]);
+  });
+
+  it('locks Celts route order, choice grouping, first-option projection & decoded default lineup', async () => {
+    const celts = byCiv.get('Celts');
+    expect(celts).toBeDefined();
+    if (!celts) throw new Error('missing Celts formations');
+    expect(celts.routes.map((route) => route.id)).toEqual(['celts-halberdier-siege-deathball', 'celts-woad-raider-skirmisher']);
+    expect(celts.routes.map((route) => [route.age, route.candidate === true])).toEqual([
+      [4, false],
+      [4, false],
+    ]);
+    const first = celts.routes[0]!;
+    const second = celts.routes[1]!;
+    expect(first.units).toEqual({ core: [359], choices: [[588], [542]] });
+    expect(formationLineup(first)).toEqual([359, 588]);
+    expect(formationLineup(first)).not.toContain(542);
+    expect(second.units).toEqual({ core: [534, 6] });
+    expect(first.weakness).toBe(formationWeaknessLock['celts-halberdier-siege-deathball']);
+
+    const [view] = await projectFormationRoutes('Celts', [first], catalog);
+    expect(view).toBeDefined();
+    if (!view) throw new Error('missing Celts projected formation');
+    expect(view.unavailable).toBe(false);
+    expect(view.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(view.coreUnits.map((item) => item.id)).toEqual([359]);
+    expect(view.choiceGroups.map((group) => group.map((item) => item.id))).toEqual([[588], [542]]);
+    expect(view.duelHref).toBeTruthy();
+    expect(view.productionHref).toBeTruthy();
+    if (!view.duelHref || !view.productionHref) throw new Error('missing Celts formation action href');
+
+    const duelParams = new URL(`https://test.local${view.duelHref}`).searchParams;
+    expect(duelParams.get('m')).toBe('mix');
+    const decodedDuel = decodeMixedDuel(duelParams);
+    expect(decodedDuel.errors).toEqual([]);
+    expect(decodedDuel.input.a).toMatchObject({ civ: 'Celts', age: '4' });
+    expect(decodedDuel.input.a.rows).toEqual([
+      { uid: '359', qty: '10' },
+      { uid: '588', qty: '10' },
+    ]);
+    expect(decodedDuel.input.a.rows.map((row) => row.uid)).not.toContain('542');
+
+    const productionSearch = new URL(`https://test.local${view.productionHref}`).search;
+    expect(decodeURIComponent(productionSearch)).toBe('?civ=Celts&age=4&walk=3&farm=1&techs=&rows=359:12:1,588:49:1');
+    const decodedProduction = decodeProduction(productionSearch);
+    expect(decodedProduction.errors).toEqual([]);
+    expect(decodedProduction.config).toMatchObject({ civ: 'Celts', age: 4, walk: 3, farm: 1, techs: [] });
+    expect(decodedProduction.config.rows).toEqual([
+      { unit: 359, building: 12, count: '1' },
+      { unit: 588, building: 49, count: '1' },
+    ]);
+    expect(decodedProduction.config.rows.map((row) => row.unit)).not.toContain(542);
   });
 
   it('projects all 126 formation routes into valid duel & production links and verifies early Castle unlocks', async () => {
