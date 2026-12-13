@@ -1,12 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
-import { formatMixedBallisticsScope } from '../../../domain/ballistics';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { civRelicBonus } from '../../../domain/effects';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { toggleTech } from '../../../domain/prereq';
-import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
 import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
@@ -33,6 +31,7 @@ import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView'
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedBuildingsSection } from './MixedBuildingsSection';
 import { MixedRowCard } from './MixedRowCard';
+import { MixedTechOptionContent, type MixedTechReceiptContext } from './MixedTechReceipt';
 import { MixedTrainingAction } from './MixedTrainingAction';
 import { computeMixedOwnTeam, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
 import { RangedModeToggle } from './RangedModeToggle';
@@ -93,6 +92,7 @@ export function MixedSideEditor({
   formatUnitLabel,
   transfer,
   focusField,
+  receiptCtx,
   onChange,
 }: {
   side: 'a' | 'b';
@@ -104,6 +104,7 @@ export function MixedSideEditor({
   formatUnitLabel?: (unit: Unit) => string;
   transfer: MixedTrainingTransfer;
   focusField: (id: string) => void;
+  receiptCtx?: MixedTechReceiptContext;
   onChange: (next: MixedSideInput, announcement?: string) => void;
 }) {
   const prefix = `mix-${side}`,
@@ -277,9 +278,12 @@ export function MixedSideEditor({
             rowCount={input.rows.length}
             row={row}
             state={view.rows[i]}
+            sideView={view}
             input={input}
             core={core}
+            ctx={ctx}
             age={age}
+            receiptCtx={receiptCtx}
             units={resolvedUnits}
             formatUnitLabel={resolvedFormatUnitLabel}
             percentage={percentage(row.qty)}
@@ -398,12 +402,7 @@ export function MixedSideEditor({
                 </p>
               ))}
             {view.techs.map((opt) => {
-              const { t, rows, chargeOnlyRows, buildingIndices, garrisonBuildingIndices } = opt;
-              const scope = rows.length ? formatMixedBallisticsScope(rows, chargeOnlyRows ?? []) : null;
-              const targetParts: string[] = [];
-              if (rows.length) targetParts.push(`第 ${rows.map((i) => i + 1).join('、')} 行`);
-              if (buildingIndices?.length) targetParts.push(`建筑 ${buildingIndices.map((i) => i + 1).join('、')}`);
-              if (garrisonBuildingIndices?.length) targetParts.push(`驻军（建筑 ${garrisonBuildingIndices.map((i) => i + 1).join('、')}）`);
+              const { t } = opt;
               return (
                 <label key={t.id} className="mix-check">
                   <input
@@ -425,23 +424,15 @@ export function MixedSideEditor({
                       })
                     }
                   />
-                  <span>
-                    {t.zh}
-                    <small>
-                      {AGE_ZH[t.age]} · 适用 <span className="num nw">{targetParts.join('、')}</span> · {formatMixedTechEffectText(opt)}
-                    </small>
-                    {scope && (
-                      <span className="mix-check-scope" data-t="mix-scope-note">
-                        {scope.kind === 'rows' ? (
-                          <>
-                            <span className="num nw">第 {scope.rowNumbers} 行</span>仅蓄力远程攻击适用。
-                          </>
-                        ) : (
-                          scope.text
-                        )}
-                      </span>
-                    )}
-                  </span>
+                  <MixedTechOptionContent
+                    ctx={ctx}
+                    side={side}
+                    opt={opt}
+                    input={input}
+                    sideView={view}
+                    receiptCtx={receiptCtx}
+                    formatLegacyEffect={formatMixedTechEffectText}
+                  />
                 </label>
               );
             })}

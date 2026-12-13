@@ -6,7 +6,7 @@ import { formatHp } from '../../../domain/hpFormat';
 import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
 import { isModeledPassThroughTech, isModeledRangedSplashTech } from '../../../domain/rangedAoe';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
-import { civBonusNotes } from '../../../domain/simulator';
+import { civBonusNotes, type SimContext } from '../../../domain/simulator';
 import { batchesForQty, unitTrainCount } from '../../../domain/trainBatch';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
@@ -15,8 +15,9 @@ import { UnitPicker } from '../../../shared/ui/UnitPicker';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { mixedRowCivElevationNotes } from '../logic/duelEnvView';
 import { selectedTechsOf } from '../logic/duelSide';
-import { formatMixedIdentitySubtitle, type MixedRowView } from '../logic/mixedDuel';
+import { formatMixedIdentitySubtitle, type MixedRowView, type MixedSideView } from '../logic/mixedDuel';
 import { DuelFormToggle } from './DuelFormToggle';
+import { MixedRowTechReceiptGroup, type MixedTechReceiptContext } from './MixedTechReceipt';
 import { formatMixedRowTeamEffects } from './MixedTeamSection';
 
 export function MixedRowCard({
@@ -25,9 +26,12 @@ export function MixedRowCard({
   rowCount,
   row,
   state,
+  sideView,
   input,
   core,
+  ctx,
   age,
+  receiptCtx,
   units,
   formatUnitLabel,
   percentage,
@@ -45,9 +49,12 @@ export function MixedRowCard({
   rowCount: number;
   row: MixedSideInput['rows'][number];
   state: MixedRowView | undefined;
+  sideView?: MixedSideView;
   input: MixedSideInput;
   core: Core;
+  ctx?: SimContext;
   age: number;
+  receiptCtx?: MixedTechReceiptContext;
   units: { u: Unit }[];
   formatUnitLabel: (unit: Unit) => string;
   percentage: string;
@@ -245,13 +252,9 @@ export function MixedRowCard({
                 .map((id) => core.techById[id]?.zh)
                 .join('、') || '无'}
             </p>
-            <p className="note">
-              本行文本 / 费用记录（不影响混编战果）：
-              {[...r.sel]
-                .filter((id) => !battleIds.has(id))
-                .map((id) => core.techById[id]?.zh)
-                .join('、') || '无'}
-            </p>
+            {ctx && sideView && (
+              <MixedRowTechReceiptGroup ctx={ctx} side={side} rowIndex={index} unit={r.u} input={input} sideView={sideView} receiptCtx={receiptCtx} />
+            )}
             <p className="note">
               本行团队数值效果：
               <NumWrappedText text={formatMixedRowTeamEffects(r.civ, r.u)} />

@@ -8,7 +8,7 @@ import { collectDuelUnmodeled, partitionDuelSpecialMechanisms, type DuelUnmodele
 import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { NumWrappedText } from '../../../shared/ui/widgets';
+import { NumWrappedText, SplitNumText } from '../../../shared/ui/widgets';
 import { buildModeledMechanismView, collectUniqueHeroLimitNotices, resolveRowSpecialTelemetry } from '../logic/duelModeledCopy';
 import type { DuelEngineKind, Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { prepareVgDisplay, VgNotes, type VgSide } from './VgNotes';
@@ -19,7 +19,19 @@ export type DuelUnmodeledNoteEntry = DuelUnmodeledInput & {
   assumeHit?: boolean;
 };
 
-function renderCoexistingMechanism(m: UnmodeledMechanism, key: string) {
+const MIXED_TECH_NUM_ATOM = String.raw`(?:[#+＋−-]\s*|×\s*)?\d+(?:\.\d+)?`;
+const MIXED_TECH_NUM_PART = String.raw`${MIXED_TECH_NUM_ATOM}(?:\s*\/\s*${MIXED_TECH_NUM_ATOM}|\s*[–—]\s*${MIXED_TECH_NUM_ATOM}|-(?=\d)${MIXED_TECH_NUM_ATOM})*`;
+const MIXED_TECH_UNIT_PART = String.raw`格\/秒|游戏秒|%|HP\/min\b|DPS\b|HP\/游戏分钟|HP\/游戏秒|HP\/分|HP\b|点生命|点伤害|点护甲|点|格内|格范围|格|名|次|发|层|秒|分钟|护甲|攻击|个|项|枚|箭|攻|甲|倍|档`;
+const MIXED_TECH_NUM_RE = new RegExp(
+  `(（${MIXED_TECH_NUM_PART}(?:\\s*(?:${MIXED_TECH_UNIT_PART}))?）|${MIXED_TECH_NUM_PART}(?:\\s*(?:${MIXED_TECH_UNIT_PART}))?)`,
+  'g',
+);
+
+function MechanismNoteText({ text, mixedTech }: { text: string; mixedTech: boolean }) {
+  return mixedTech ? <SplitNumText text={text} pattern={MIXED_TECH_NUM_RE} /> : <NumWrappedText text={text} />;
+}
+
+function renderCoexistingMechanism(m: UnmodeledMechanism, key: string, mixed: boolean) {
   if (m.kind === 'multi-projectile') {
     return (
       <p key={key} className="pk-unm-desc ds-text2-xs">
@@ -39,7 +51,7 @@ function renderCoexistingMechanism(m: UnmodeledMechanism, key: string) {
   return (
     <p key={key} className="pk-unm-desc ds-text2-xs">
       <strong>{m.pill}：</strong>
-      <NumWrappedText text={m.detail} />
+      <MechanismNoteText text={m.detail} mixedTech={mixed && m.techId !== undefined} />
     </p>
   );
 }
@@ -157,7 +169,7 @@ export function DuelUnmodeledNotes({
               {views.map((v, i) => (
                 <p key={`${v.mech.kind}-${v.mech.techId ?? 'base'}-${i}`} className="pk-unm-desc ds-text2-xs">
                   {views.length > 1 && <strong>{v.baseLabel}：</strong>}
-                  <NumWrappedText text={v.detail} />
+                  <MechanismNoteText text={v.detail} mixedTech={mixed && v.mech.techId !== undefined} />
                 </p>
               ))}
             </div>
@@ -270,17 +282,17 @@ export function DuelUnmodeledNotes({
                       <strong>主弹 · 按每击命中估算：</strong>
                       目录准确度 <span className="num nw">0%</span> 不表示打不中。本场把每次主弹都算作命中主目标，这是主弹对单个目标的输出上限。
                     </p>
-                    {item.mechanisms.map((m, i) => renderCoexistingMechanism(m, `${m.kind}-${m.techId ?? 'base'}-${i}`))}
+                    {item.mechanisms.map((m, i) => renderCoexistingMechanism(m, `${m.kind}-${m.techId ?? 'base'}-${i}`, mixed))}
                   </>
                 ) : item.mechanisms.length === 1 ? (
                   <p className="pk-unm-desc ds-text2-xs">
-                    <NumWrappedText text={item.mechanisms[0]!.detail} />
+                    <MechanismNoteText text={item.mechanisms[0]!.detail} mixedTech={mixed && item.mechanisms[0]!.techId !== undefined} />
                   </p>
                 ) : (
                   item.mechanisms.map((m, i) => (
                     <p key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-desc ds-text2-xs">
                       <strong>{m.pill}：</strong>
-                      <NumWrappedText text={m.detail} />
+                      <MechanismNoteText text={m.detail} mixedTech={mixed && m.techId !== undefined} />
                     </p>
                   ))
                 )}
