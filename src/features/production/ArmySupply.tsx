@@ -29,6 +29,7 @@ import { useRelicIncomeData } from './useRelicIncomeData';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './armySupply.css';
 import './productionSupply.css';
+import './productionQtyStepper.css';
 
 type SupplyProjection = ReturnType<typeof projectArmySupply>;
 const nonAppliedResearch = (status: 'done' | 'inferred-done' | 'free' | 'planned' | 'invalid') =>
