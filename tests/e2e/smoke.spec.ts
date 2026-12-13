@@ -131,7 +131,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
   ];
   await page.goto('./');
   await page.getByRole('button', { name: '工具' }).click();
-  // #272 起「工具」菜单按分组收录全部已上线页面，与顶部快捷入口会有重复链接。
+  // 工具菜单按分组收录全部已上线页面，与顶部快捷入口会有重复链接。
   const hrefs = [...new Set(await page.locator('nav.mainnav a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!)))];
   for (const [href] of PAGES) expect(hrefs).toContain(href);
   for (const [href, sel] of PAGES) {
@@ -141,7 +141,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
   }
   for (const href of hrefs.filter((h) => !PAGES.some(([p]) => p === h))) {
     await page.goto('./' + href);
-    await expect(page.locator('main :is(h1, h2)').first(), href).toBeVisible(); // 部分页面缺 h1 见 #296
+    await expect(page.locator('main :is(h1, h2)').first(), href).toBeVisible(); // 部分页面缺 h1
     await expect(page.locator('.planned-page'), href).toHaveCount(0);
   }
 });
@@ -177,7 +177,7 @@ test('nav: 工具 dropdown toggles on click, closes on outside click and Esc', a
   await expect(panel).toBeHidden();
   await tools.click();
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
-  await expect(panel.getByRole('link', { name: '阵容推荐' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: '科技模拟器' })).toBeVisible();
   // 分组面板较大，会盖住首页正文；点面板以外的页面空白处。
   await page.mouse.click(4, 890);
   await expect(panel).toBeHidden();
@@ -412,7 +412,7 @@ test('civ bonus rows open evidence dialog and link to bonus detail', async ({ pa
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.locator('.brow[data-bonus="1"] .brow-action').click();
-  // #358：法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。
+  // 法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('已计入');
   await expect(dialog.locator('[data-usage="sim"]')).toContainText('开局模拟');

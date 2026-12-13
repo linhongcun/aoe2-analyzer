@@ -232,74 +232,6 @@ nav.crumbs .ic { width: 13px; height: 13px; }
   width: min(340px, calc(100vw - 64px));
 }
 
-/* 命令面板 */
-.cmdk-mask {
-  position: fixed;
-  inset: 0;
-  background: var(--color-scrim);
-  z-index: 50;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 10vh;
-}
-.cmdk {
-  width: min(620px, calc(100% - 24px));
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3);
-  overflow: hidden;
-}
-.cmdk-in {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--c-border);
-}
-.cmdk-in input {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border: none;
-  background: transparent;
-  font-size: 16px;
-  outline: none;
-  padding: 6px;
-}
-.cmdk-list {
-  list-style: none;
-  margin: 0;
-  padding: 6px;
-  max-height: 60vh;
-  overflow: auto;
-}
-.cmdk-list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.cmdk-list li.on {
-  background: var(--color-route-current);
-  color: var(--color-on-route-current);
-  box-shadow: inset 3px 0 0 var(--color-accent);
-}
-.cmdk-list img, .cmdk-ph {
-  width: 32px;
-  height: 32px;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.cmdk-t { flex: 1; line-height: 1.25; }
-
 /* 详情模板 */
 .dhead {
   display: flex;
@@ -1247,7 +1179,7 @@ a.tbld:hover span { color: var(--c-gold-hi); text-decoration: underline; }
 .duel-chart + .tl-axis { margin-left: 0; }
 .duel-tl .tl-axis span, .duel-chart + .tl-axis span { position: static; transform: none; }
 
-/* 2. /about-data 来源表（issue 338）：不横向滚动；只有链接和 <code> 可断行，日期不断行；≤480px 每条来源逐行堆叠 */
+/* 2. /about-data 来源表（issue 338）：不横向滚动；只有链接和 <code> 可断行，日期不断行；≤960px 每条来源逐行堆叠 */
 #about-data table.src-table {
   display: block;
   max-width: 100%;
@@ -1259,10 +1191,10 @@ a.tbld:hover span { color: var(--c-gold-hi); text-decoration: underline; }
 #about-data .src-date { white-space: nowrap; }
 
 /* 宽屏：取消 base.css `.stat td:first-child{width:40%}` 对本表「来源」列的占宽，链接不从中间断开 */
-@media (min-width: 721px) {
+@media (min-width: 961px) {
   #about-data .src-table td:first-child { width: auto; }
 }
-@media (max-width: 720px) {
+@media (max-width: 960px) {
   #about-data .src-table thead {
     position: absolute;
     width: 1px;

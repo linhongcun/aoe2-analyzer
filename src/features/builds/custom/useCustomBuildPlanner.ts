@@ -15,13 +15,7 @@ import {
 } from './customBuildCodec';
 import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
-import {
-  planDraft,
-  previewSteadyState,
-  recommendationsFromResult,
-  stripDraftOverrides,
-  type BaselineRecommendations,
-} from './plannerAdapter';
+import { planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
 
 interface PlannerResultBundle {
   draft: CustomBuildDraft;
@@ -69,6 +63,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const preservedFutureRef = useRef(preservedFuture);
   const bundleRef = useRef(bundle);
   const setSpRef = useRef(setSp);
+  const spRef = useRef(sp);
+  const locationStateRef = useRef(location.state);
   const didInitialSolve = useRef(false);
   const didCleanInitialHerd = useRef(false);
   const lastUrl = useRef(sp.toString());
@@ -80,20 +76,23 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     setSpRef.current = setSp;
   }, [setSp]);
 
-  const writeUrl = useCallback(
-    (nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
-      const query = encodeCustomBuildQuery(nextDraft, {
-        generated,
-        unknown: unknownRef.current,
-        preservedFutureParams: preservedFutureRef.current,
-      });
-      lastUrl.current = query;
-      const replace = options.replace ?? true;
-      const state = options.preserveLocationState;
-      setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
-    },
-    [],
-  );
+  useEffect(() => {
+    spRef.current = sp;
+    locationStateRef.current = location.state;
+  }, [sp, location.state]);
+
+  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
+    const query = encodeCustomBuildQuery(nextDraft, {
+      generated,
+      unknown: unknownRef.current,
+      preservedFutureParams: preservedFutureRef.current,
+    });
+    lastUrl.current = query;
+    const replace = options.replace ?? true;
+    const state = options.preserveLocationState;
+    if (replace && query === spRef.current.toString() && (state === undefined || Object.is(state, locationStateRef.current))) return;
+    setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
+  }, []);
 
   const commitDraft = useCallback(
     (next: CustomBuildDraft, options: { generated?: boolean; replace?: boolean; sync?: boolean } = {}) => {
@@ -106,13 +105,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [writeUrl],
   );
 
-  const isCurrentDirty = useCallback(
-    () => !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(draftRef.current),
-    [],
-  );
+  const isCurrentDirty = useCallback(() => !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(draftRef.current), []);
 
   const executeSolve = useCallback(
     (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown } = {}) => {
+      setIsSolving(true);
       const configChanged = !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(input);
       const solveInput = configChanged ? { ...copyDraft(input), step: null } : input;
       const result = planDraft(ctx, solveInput);
@@ -190,13 +187,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
 
   /** 未自动求解时一次性清理冷载的无效或孤立 herd 参数，保留 notices 且不与外层清洗竞态，亦不回删用户后续手选 herd=cow。 */
   useEffect(() => {
-    if (
-      didCleanInitialHerd.current ||
-      hasPendingParentClean(sp) ||
-      !initial.shouldCleanHerd ||
-      initial.hasPlanKeys ||
-      sp.toString() !== lastUrl.current
-    ) {
+    if (didCleanInitialHerd.current || hasPendingParentClean(sp) || !initial.shouldCleanHerd || initial.hasPlanKeys || sp.toString() !== lastUrl.current) {
       return;
     }
     didCleanInitialHerd.current = true;
@@ -396,11 +387,14 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     () => encodeCustomBuildQuery(bundle ? bundle.draft : draft, { generated: true, unknown, preservedFutureParams: preservedFuture }),
     [bundle, draft, unknown, preservedFuture],
   );
+  const replayState: 'idle' | 'solving' | 'ready' =
+    isSolving || (initial.hasPlanKeys && !didInitialSolve.current && !bundle && !hasPendingParentClean(sp)) ? 'solving' : bundle ? 'ready' : 'idle';
   return {
     draft,
     notices,
     statusMessage,
     isSolving,
+    replayState,
     bundle,
     preview,
     isDirty,

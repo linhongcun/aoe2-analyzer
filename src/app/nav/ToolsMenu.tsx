@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import {
-  DRAWER_QUICK_KEY_SET,
-  TOOL_GROUPS,
-  TOPBAR_TOOLS_EXCLUDED_KEYS,
-  WIKI_MENU_KEYS,
-  sectionOf,
-} from '../../shared/nav/sections';
+import { getDesktopToolGroups, getDrawerMoreGroups } from '../../shared/nav/sections';
 import { moveRovingFocus } from '../../shared/ui/focusTrap';
 import { Icon } from '../../shared/ui/Icon';
 import { NavItem } from './NavItem';
 
-export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOpen?: boolean }) {
+export function ToolsMenu({
+  path,
+  drawerOpen = false,
+  onNavigateForward,
+}: {
+  path: string;
+  drawerOpen?: boolean;
+  onNavigateForward?: (targetPath: string) => void;
+}) {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = !drawerOpen && openAt === path;
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const activeSec = sectionOf(path);
 
   const visibleItems = () =>
     [...(panel.current?.querySelectorAll<HTMLElement>('a[href], summary') ?? [])].filter(
@@ -37,18 +38,13 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
   };
 
   if (drawerOpen) {
-    const drawerGroups = TOOL_GROUPS.map((group) => ({
-      group,
-      sections: group.sections.filter((s) => !WIKI_MENU_KEYS.has(s.key) && !DRAWER_QUICK_KEY_SET.has(s.key)),
-    })).filter((entry) => entry.sections.length > 0);
-    const drawerOpenGroupKey =
-      activeSec && !WIKI_MENU_KEYS.has(activeSec.key) && !DRAWER_QUICK_KEY_SET.has(activeSec.key) ? activeSec.group : null;
+    const drawerGroups = getDrawerMoreGroups(path);
 
     return (
       <div className="tools" ref={ref}>
         <div ref={panel} id="tools-menu" className="tools-panel" onKeyDown={move}>
-          {drawerGroups.map(({ group, sections }) => (
-            <details key={group.key} className="tools-group" open={group.key === drawerOpenGroupKey}>
+          {drawerGroups.map(({ group, sections, open: groupOpen }) => (
+            <details key={group.key} className="tools-group" open={groupOpen}>
               <summary className="tools-group-title" id={`tools-${group.key}`}>
                 <span>
                   <span className="tools-group-name">{group.title}</span>
@@ -70,11 +66,8 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
     );
   }
 
-  const desktopGroups = TOOL_GROUPS.map((group) => ({
-    group,
-    sections: group.sections.filter((s) => !TOPBAR_TOOLS_EXCLUDED_KEYS.has(s.key)),
-  })).filter((entry) => entry.sections.length > 0);
-  const on = Boolean(activeSec && !TOPBAR_TOOLS_EXCLUDED_KEYS.has(activeSec.key));
+  const desktopGroups = getDesktopToolGroups();
+  const on = desktopGroups.some(({ sections }) => sections.some((s) => s.match.test(path)));
 
   return (
     <div
@@ -122,11 +115,16 @@ export function ToolsMenu({ path, drawerOpen = false }: { path: string; drawerOp
         className="tools-panel"
         hidden={!open}
         onKeyDown={move}
-        onClick={(event) => {
-          if ((event.target as Element).closest('a[href]')) {
-            setOpenAt(null);
-            trigger.current?.focus();
-          }
+        onClickCapture={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+          if (!anchor) return;
+          event.preventDefault();
+          const rawHref = anchor.getAttribute('href') ?? '';
+          const targetPath = rawHref.startsWith('#/') ? rawHref.slice(1) : rawHref;
+          setOpenAt(null);
+          if (targetPath && targetPath !== path) onNavigateForward?.(targetPath);
+          else trigger.current?.focus();
         }}
       >
         {desktopGroups.map(({ group, sections }) => (

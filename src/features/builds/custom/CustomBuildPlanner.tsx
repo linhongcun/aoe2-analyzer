@@ -17,15 +17,7 @@ import './customBuildsAdvanced.css';
 import './macroHorizon.css';
 
 /** 单一自由推演工作区（全页至多 1 个 role="alert"，issue 2004 / issue 2014）。 */
-export default function CustomBuildPlanner({
-  core,
-  trees,
-  datCivs,
-}: {
-  core: Core;
-  trees: Trees;
-  datCivs?: Readonly<Record<string, DatCivLike>>;
-}) {
+export default function CustomBuildPlanner({ core, trees, datCivs }: { core: Core; trees: Trees; datCivs?: Readonly<Record<string, DatCivLike>> }) {
   const planner = useCustomBuildPlanner(core, trees);
   const { draft, bundle } = planner;
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
@@ -50,10 +42,7 @@ export default function CustomBuildPlanner({
   const handleAddGoldRelocate = () => {
     setHarassmentRevealSignal((v) => v + 1);
     if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate')) return;
-    planner.updateDraft(
-      (d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }),
-      { autosolve: true },
-    );
+    planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
   };
 
   const handleGenerate = () => {
@@ -61,7 +50,7 @@ export default function CustomBuildPlanner({
   };
 
   return (
-    <div className="cbo" data-civ={draft.civ}>
+    <div className="cbo" data-civ={draft.civ} data-sandbox-replay-state={planner.replayState}>
       {hasInvalidHorizon && (
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-horizon-alert">
           <Icon name="circle-alert" />
