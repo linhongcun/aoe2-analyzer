@@ -58,6 +58,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [isSolving, setIsSolving] = useState(false);
+  const [initialReplayDone, setInitialReplayDone] = useState(false);
   const draftRef = useRef(draft);
   const unknownRef = useRef(unknown);
   const preservedFutureRef = useRef(preservedFuture);
@@ -180,6 +181,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     const frame = requestAnimationFrame(() => {
       if (token !== solveToken.current || didInitialSolve.current) return;
       didInitialSolve.current = true;
+      setInitialReplayDone(true);
       executeSolve(initial.draft, { focus: false, preserveLocationState: location.state });
     });
     return () => cancelAnimationFrame(frame);
@@ -249,11 +251,13 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
         if (bundleRef.current) {
           didInitialSolve.current = true;
+          setInitialReplayDone(true);
           executeSolve(reconciled.draft, { focus: false, replace: true, preserveLocationState: location.state });
         }
         return;
       }
       didInitialSolve.current = true;
+      setInitialReplayDone(true);
       const decoded = parse(current);
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
       unknownRef.current = decoded.unknown;
@@ -388,7 +392,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [bundle, draft, unknown, preservedFuture],
   );
   const replayState: 'idle' | 'solving' | 'ready' =
-    isSolving || (initial.hasPlanKeys && !didInitialSolve.current && !bundle && !hasPendingParentClean(sp)) ? 'solving' : bundle ? 'ready' : 'idle';
+    isSolving || (initial.hasPlanKeys && !initialReplayDone && !bundle && !hasPendingParentClean(sp)) ? 'solving' : bundle ? 'ready' : 'idle';
   return {
     draft,
     notices,
