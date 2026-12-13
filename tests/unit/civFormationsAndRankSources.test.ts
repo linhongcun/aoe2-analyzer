@@ -78,6 +78,7 @@ const formationWeaknessLock = {
   'tatars-steppe-hca-zero-castle': '无城堡缺征招，PK 要取消丝护甲。攻城武器厂升重型冲车拆防，建城可造巨型投石机，丝护甲和帖木儿攻城术另研。',
   'byzantines-cataphract': '城堡忙时，先靠兵营的折扣长戟和靶场的折扣精锐掷矛撑线。步兵持续压阵再补甲胄、酌研后勤学，长戟挡不住重骑再补重装骆驼',
   'mayans-arbalester-eagle-field': '双金吃紧遇群弓，靶场升精锐掷矛手后每名25食35木，无需城堡。多投一矛须在城堡研究胡尔切掷矛兵，一次花300食300金',
+  'huns-hussar-hca': '翼骑正面弱于重骑，骑射仍耗金。拆塔可选重型冲车或巨投。城堡可出答刺罕骑兵，研究掠夺者后马厩也能出，精锐另升',
 } as const;
 const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before, after }: { col: C; before: number; after: number }) => [
   col,
@@ -159,7 +160,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('fab46cc32d7502e82acd478af00b4a189363b0028a0a90c8f7519c81d3c82b81');
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('c96f8677ffa61d77777db1edf0a16a9f3b0dcbe2c867878c62fb04859b790989');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
@@ -225,6 +226,59 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
       expect([sel.has(377), simulate(simCtx, unit(uid), 'Jurchens', 3, sel, new Set()).rng]).toEqual([true, 8]);
     }
   }, 30000);
+
+  it('locks Huns hussar heavy cavalry archer defaults without siege or Tarkan unlock extras', async () => {
+    const huns = byCiv.get('Huns');
+    if (!huns) throw new Error('missing Huns formation content');
+    const [paladin, hussar] = huns.routes;
+    if (!paladin || !hussar) throw new Error('missing Huns formation routes');
+    expect(huns.routes.map((route) => route.id)).toEqual(['huns-paladin-hca', 'huns-hussar-hca']);
+    expect(paladin).toMatchObject({
+      id: 'huns-paladin-hca',
+      title: '游侠＋折价重装骑射手',
+      age: 4,
+      units: { core: [569, 474] },
+      weakness: '双金线路持续黄金消耗高且无草原枪兵',
+    });
+    expect(hussar).toMatchObject({
+      id: 'huns-hussar-hca',
+      title: '翼骑兵＋折价重装骑射手',
+      age: 4,
+      units: { core: [441, 474] },
+      weakness: formationWeaknessLock['huns-hussar-hca'],
+    });
+    expect(hussar.candidate).toBeUndefined();
+
+    const views = await projectFormationRoutes('Huns', huns.routes, catalog);
+    const view = views[1];
+    if (!view?.duelHref || !view.productionHref) throw new Error('missing Huns formation projection links');
+    expect(view.unavailable).toBe(false);
+
+    const duelParams = new URL(`https://test.local${view.duelHref}`).searchParams;
+    expect(duelParams.get('m')).toBe('mix');
+    const decodedDuel = decodeMixedDuel(duelParams);
+    expect(decodedDuel.errors).toEqual([]);
+    expect(decodedDuel.input.a.civ).toBe('Huns');
+    expect(decodedDuel.input.a.age).toBe('4');
+    expect(decodedDuel.input.a.rows).toEqual([
+      { uid: '441', qty: '10' },
+      { uid: '474', qty: '10' },
+    ]);
+    expect(decodedDuel.input.a.techs).not.toContain('483');
+    expect(decodedDuel.input.a.rows.map((row) => row.uid).filter((uid) => ['755', '757', '886', '887', '548', '331'].includes(uid))).toEqual([]);
+    expect(decodedDuel.input.a.buildings).toBeUndefined();
+
+    expect(view.productionHref).toBe('/production?civ=Huns&age=4&walk=3&farm=1&techs=&rows=441%3A101%3A1%2C474%3A87%3A1');
+    const decodedProd = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
+    expect(decodedProd.errors).toEqual([]);
+    expect(decodedProd.config).toMatchObject({ civ: 'Huns', age: 4, walk: 3, farm: 1, techs: [] });
+    expect(decodedProd.config.rows).toEqual([
+      { unit: 441, building: 101, count: '1' },
+      { unit: 474, building: 87, count: '1' },
+    ]);
+    expect(decodedProd.config.techs).not.toContain(483);
+    expect(decodedProd.config.rows.map((row) => row.unit).filter((uid) => [755, 757, 886, 887, 548, 331].includes(uid))).toEqual([]);
+  });
 });
 
 describe('Tower garrison thresholds & Sicilians Donjon parity', () => {
