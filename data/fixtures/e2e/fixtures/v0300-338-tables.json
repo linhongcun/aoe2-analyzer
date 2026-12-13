@@ -4950,14 +4950,7 @@
  "1280 /eco-payoff": [],
  "1280 /maps": [
   {
-   "cls": "map-wb-prov-table map-open-sticky-table",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  },
-  {
-   "cls": "map-wb-prov-table map-open-sticky-table",
+   "cls": "map-wb-prov-table",
    "display": "table",
    "overflowX": "visible",
    "tr": "table-row",
@@ -4971,14 +4964,7 @@
    "td": "table-cell"
   },
   {
-   "cls": "map-wb-prov-table map-wb-dist-table",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  },
-  {
-   "cls": "map-wb-prov-table map-open-sticky-table",
+   "cls": "map-wb-prov-table map-manifest-table",
    "display": "table",
    "overflowX": "visible",
    "tr": "table-row",
