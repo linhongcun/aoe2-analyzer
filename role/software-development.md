@@ -8,7 +8,7 @@
 - **页面唯一登记表**：[pageRegistry.ts](../src/shared/nav/pageRegistry.ts) 的 `PAGES` 驱动路由、导航、首页分组与静态标题；新增页面同步在 [pageRegistry.tsx](../src/app/pageRegistry.tsx) 的 `LOADERS` 补懒加载，不手写平行路由名单。
 - **分层边界**（`npm run lint:layers -- --strict`，默认 CI `static` 强制执行）：`features/X` 不引用 `features/Y`；`shared/` 不引用 `features/` 与 `app/`；`domain/` 不引用 React、`features/`、`app/`、`shared/ui`。核心 JSON 仅由 `LOADERS` 登记的 7 个文件直引（`src/data/index.ts`、`src/data/raw/{civs,units,techs,buildings,eco}.ts`、`src/domain/datEffects.ts`）；`src/data/raw/*` 仅 `src/data/**` 可用（`raw-direct`，#1029）。
 - **数据读取入口**：同步读目录用 `src/data/core.ts` 的 `CORE`（主包模块改用 `loadCore()`/`useCore()` 防膨胀），文明用 `src/data` `civs`，经济用 `src/data/eco.ts`；专题数据走 `garrisonHosts.ts`、`mapCatalog.ts`、`relicIncome.ts`（`ui-data-json`，#1031 禁界面三层直引 `data/game/**/*.json`），原动态加载入口保持动态 `import()` 与失败重试。
-- **开发原则**：计算放 `src/domain/` 并配 `tests/unit/` 单测，状态尽量进 URL；按 [AGENTS「开发执行」](../AGENTS.md#dev-exec-2026-11-10) 不为已放弃旧行为加兼容层。进入 `阶段:软件开发` 即获既定范围内开发授权，TRD 撰写、模型分流、审图瘦身与交付收口按第 7 节（对齐 [CONTRIBUTING 2026-12-05 提速规范](../CONTRIBUTING.md#pipeline-speedup-2026-12-05)）执行。
+- **开发原则**：计算放 `src/domain/` 并配 `tests/unit/` 单测，状态尽量进 URL；按 [AGENTS「开发执行」](../AGENTS.md#dev-exec-2026-11-10) 不为已放弃旧行为加兼容层。进入 `阶段:软件开发` 即获既定范围内开发授权，按需 TRD、代理模型分工、审图瘦身与交付收口按第 7 节（对齐 [CONTRIBUTING 流水线提速规范](../CONTRIBUTING.md#pipeline-speedup-2026-12-05)）执行。
 
 ## 2. 游戏数据版本与生成命令
 
@@ -63,9 +63,9 @@ Playwright 未设 `BASE_URL` 时自起 `vite preview --port 4173` 读取 `dist/`
 
 ## 7. 从改动到上线
 
-1. **开分支、TRD 分级与契约冻结即并行**：基于最新 `origin/main` 建独立 worktree 分支；核对原 Issue 处于 `阶段:软件开发`、无重复 open PR 与硬阻塞。按 2026-12-05 规范：**仅核心领域算法、物理/数值仿真、Python `.dat` 管线与跨模块底座单**保留开实现 PR 前写完整 TRD 与独立只读 TRD 复核；低风险 UI/文案/样式精修单，或体验设计阶段已提供完整逐字文案、CSS 断点与 E2E 断言清单的轻量前端单（及 `bug`/`docs`/`chore`），跳过「写长 TRD → 独立 TRD R1/R2 复核」，直按 UX 规格编码并在 PR 描述写清改动清单与测试计划，由独立只读 PR 复核（`0 P0 / 0 P1`）兜底。领域/UI 分离的父子单在前置单 TypeScript 契约经 TRD 评审冻结后，下游 UI 单可立刻在独立只读 worktree 并行完成只读 TRD 编写与独立只读 TRD 评审（**前置单合入 `main` 前严禁改代码或开 PR**）。网站实现 PR 写 `release-notes/<issue>.json`（不再手改 `package.json`/`package-lock.json`/`CHANGELOG.md` 顶部）；纯文档、纯流程仓库单及无玩家可见变更的纯领域零 UI 底座单不提交片段。
-2. **编码模型分流、熔断与本地验证**：常规 UI 与中低复杂单优先使用免费 `SWE-2.1 Max`（Devin TUI 核实）；复杂算法/数值求解/物理仿真底座单可直接用强推理模型实现；任何由 Devin 实现的单，若首轮返工未过审或单轮超过 45 分钟未收敛，立即熔断切强推理模型接手（严守复核与实现隔离、全新会话、独立只读 `0 P0 / 0 P1` 准入、全仓同时在审 PR ≤ 4，不切付费模型绕限流）。改数据脚本后本地重生成并提交产物（默认 CI 不跑 `data` 阶段）；跑直接相关单测/E2E 与必要冒烟。
-3. **独立只读 PR 复核与审图瘦身**：由与实现者严格隔离的独立复核者在全新严格只读会话复核最终 HEAD（记 SHA、范围、结论与遗留；**0 P0 / 0 P1 即结论通过**，P2 仅作非阻断备注）；审图聚焦 diff 直接相关的核心态与关键边界（**4–6 张代表图**替代每单必审 15–19 张全矩阵图），保持真实验证标准不降；纯文档/纯样式不动逻辑测试可走 CI 绿轻量规则。
+1. **开分支、按需 TRD 与契约冻结即并行**：基于最新 `origin/main` 建独立 worktree 分支；核对原 Issue 处于 `阶段:软件开发`、无重复 open PR 与硬阻塞。普通需求不单独安排 TRD 独立复核；已有充分规格、可直接编码的轻量任务不强制新增 TRD；确需 TRD 时按代理分工由 Antigravity 完成方案后直接交 Devin CLI SWE-2.1 Max 实现与返工。仅高风险算法、仿真及跨模块架构保留开实现 PR 前的完整 TRD 与非作者独立只读评审，聚焦关键假设、边界条件和契约；是否高风险按实质风险判断，不因语言或路径自动纳入或排除。领域/UI 分离的父子单在前置单 TypeScript 契约经 TRD 评审冻结后，下游 UI 单可立刻在独立只读 worktree 并行按需编写 TRD，并完成高风险方案所需的非作者独立只读 TRD 评审（**前置单合入 `main` 前严禁改代码或开 PR**）。网站实现 PR 写 `release-notes/<issue>.json`（不再手改 `package.json`/`package-lock.json`/`CHANGELOG.md` 顶部）；纯文档、纯流程仓库单及无玩家可见变更的纯领域零 UI 底座单不提交片段。
+2. **实现返工分工与本地验证**：维护者调度代理时，Devin CLI SWE-2.1 Max 负责实现与返工，Antigravity 负责方案设计与独立评审；这是项目内部代理分工，不要求普通外部贡献者购买或使用特定服务。改数据脚本后本地重生成并提交产物（默认 CI 不跑 `data` 阶段）；跑直接相关单测/E2E 与必要冒烟。
+3. **独立只读 PR 复核与审图瘦身**：所有 PR（含纯文档、纯样式和轻量改动）均由与实现者严格隔离的独立复核者在全新严格只读会话按冻结 HEAD 复核（记 SHA、范围、结论与遗留；**0 P0 / 0 P1 即结论通过**，P2 仅作非阻断备注）；审图聚焦 diff 直接相关的核心态与关键边界（**4–6 张代表图**替代每单必审 15–19 张全矩阵图），保持真实验证标准不降；纯文档/纯样式只减少适用测试与 CI 范围，不免除复核。
 4. **PR 标题、关键词与合并**：PR 标题符合 [check-pr-title.mjs](../scripts/check-pr-title.mjs) Conventional Commits；默认 `squash` 合并（双提交策略 PR 中 Commit 2 钉 Commit 1 `DOC_SHA` 时必须常规 `merge` 保留祖先链，如 [#1369](https://github.com/linhongcun/aoe2-analyzer/issues/1369)/[#1398](https://github.com/linhongcun/aoe2-analyzer/issues/1398)）。带 UI 网站 PR 与纯领域零 UI 底座单写 `Relates #N`，合入即完成的纯文档/纯流程仓库单写 `Fixes #N`（经验回写 PR 只写 `Relates #N`）。
 5. **收口与关单（三类口径）**：
    - **纯领域零 UI 底座单**：合入 `main` 且远端 CI（静态检查、单测与构建）绿灯后即达交付标准，不再额外等待线上四宽双主题单 SPA 浏览器验收，直接回填原单、加 `已部署` + `阶段:已上线`、写复盘并 `COMPLETED` 关单以尽快放行下游单；

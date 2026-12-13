@@ -16,12 +16,178 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = 'data/sources/data_update_coverage.json'
 RUNNERS = {'node', 'npx', 'vite-node'}
+ALIASES_ID = 'aliases'
+ALIASES_PATH = 'src/data/aliases.ts'
+ALIASES_EVIDENCE_FILE = 'docs/DATA-UPDATE.md'
+ALIASES_GUIDE_SECTION = '## 人工可以改什么'
+ALIASES_GUIDE_TABLE_HEADER = ('项', '文件', '主人')
+ALIASES_GUIDE_LABEL = '搜索别名'
+ALIASES_OWNER_REQUIRED_MARKERS = ('Reid 整理、Steve 审', '#3', 'Issue / PR')
+ALIASES_REQUIRED_SOURCE_SCOPES: dict[str, tuple[str, ...]] = {
+    'unit': ('#44', 'issuecomment-6106741314'),
+    'tech': ('#18', '#36'),
+}
 
 
 def read_text(root: Path, rel: str, sources: dict[str, str] | None) -> str:
     if sources is not None and rel in sources:
         return sources[rel]
     return (root / rel).read_text(encoding='utf-8')
+
+
+def try_read_text(root: Path, rel: str, sources: dict[str, str] | None) -> tuple[str | None, str | None]:
+    if sources is not None and rel in sources:
+        return sources[rel], None
+    try:
+        return (root / rel).read_text(encoding='utf-8'), None
+    except (OSError, UnicodeError) as exc:
+        return None, str(exc)
+
+
+def _non_empty_str(value: object) -> str | None:
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _describe_invalid_str(value: object, *, missing: bool) -> str:
+    if missing:
+        return '缺键'
+    if value is None:
+        return '为 null'
+    if not isinstance(value, str):
+        return f'不是字符串（实际类型 {type(value).__name__}）'
+    if value == '':
+        return '为空串'
+    return '为纯空白'
+
+
+def _parse_md_table_row(line: str) -> tuple[str, str, str] | None:
+    if not (line.startswith('|') and line.endswith('|')):
+        return None
+    cells = [cell.strip() for cell in line[1:-1].split('|')]
+    if len(cells) != 3:
+        return None
+    return cells[0], cells[1], cells[2]
+
+
+def markdown_table_owner_cells(doc: str, section_heading: str, target_path: str) -> list[tuple[str, str]]:
+    """提取指定二级标题下真实 3 列分工表（表头「项 | 文件 | 主人」+ 分隔行后连续表体）中，文件列精确等于 target_path 的 (项, 主人) 列表。"""
+    in_section = False
+    fence_char: str | None = None
+    fence_len = 0
+    in_comment = False
+    table_state = 'none'
+    matches: list[tuple[str, str]] = []
+    target_cell = f'`{target_path}`'
+    for raw_line in doc.splitlines():
+        line = raw_line.strip()
+        if fence_char is not None:
+            if re.match(rf'^{re.escape(fence_char)}{{{fence_len},}}\s*$', line):
+                fence_char = None
+                fence_len = 0
+            table_state = 'none'
+            continue
+        if in_comment:
+            if '-->' in line:
+                in_comment = False
+            table_state = 'none'
+            continue
+        fence_match = re.match(r'^(`{3,}|~{3,})', line)
+        if fence_match:
+            fence_char = fence_match.group(1)[0]
+            fence_len = len(fence_match.group(1))
+            table_state = 'none'
+            continue
+        if '<!--' in line:
+            table_state = 'none'
+            if '-->' not in line.split('<!--', 1)[1]:
+                in_comment = True
+            continue
+        if re.match(r'^#{1,6}\s', line):
+            in_section = line == section_heading
+            table_state = 'none'
+            continue
+        if not in_section:
+            continue
+        cells = _parse_md_table_row(line)
+        if cells is None:
+            table_state = 'none'
+            continue
+        if table_state == 'none':
+            if cells == ALIASES_GUIDE_TABLE_HEADER:
+                table_state = 'expect_sep'
+            continue
+        if table_state == 'expect_sep':
+            if all(re.fullmatch(r':?-{2,}:?', cell) for cell in cells):
+                table_state = 'in_body'
+            else:
+                table_state = 'expect_sep' if cells == ALIASES_GUIDE_TABLE_HEADER else 'none'
+            continue
+        if all(re.fullmatch(r':?-{2,}:?', cell) for cell in cells):
+            table_state = 'none'
+            continue
+        if cells[1] == target_cell:
+            matches.append((cells[0], cells[2]))
+    return matches
+
+
+def _check_source_evidence(
+    item: dict,
+    item_id: str,
+    source_path: str,
+    source_text: str | None,
+    required_scopes: dict[str, tuple[str, ...]],
+    errors: list[str],
+) -> None:
+    if 'sourceEvidence' not in item:
+        if required_scopes:
+            errors.append(f'漏登记：{item_id}（{source_path}）缺少 sourceEvidence 源码来源证据')
+        return
+    raw_entries = item.get('sourceEvidence')
+    if not isinstance(raw_entries, list):
+        reason = '为 null' if raw_entries is None else f'不是数组（实际类型 {type(raw_entries).__name__}）'
+        errors.append(f'漏登记：{item_id}（{source_path}）的 sourceEvidence 无效（{reason}）')
+        return
+    if not raw_entries:
+        errors.append(f'漏登记：{item_id}（{source_path}）的 sourceEvidence 为空数组')
+        return
+    seen_scopes: set[str] = set()
+    for idx, entry in enumerate(raw_entries):
+        if not isinstance(entry, dict):
+            errors.append(
+                f'漏登记：{item_id}（{source_path}）的 sourceEvidence[{idx}] 必须是对象（实际类型 {type(entry).__name__}）'
+            )
+            continue
+        scope_missing = 'scope' not in entry
+        scope = _non_empty_str(entry.get('scope'))
+        if scope is None:
+            reason = _describe_invalid_str(entry.get('scope'), missing=scope_missing)
+            errors.append(f'漏登记：{item_id}（{source_path}）的 sourceEvidence[{idx}].scope 无效（{reason}）')
+        elif scope in seen_scopes:
+            errors.append(f'漏登记：{item_id}（{source_path}）的 sourceEvidence 重复登记 scope={scope}')
+        else:
+            seen_scopes.add(scope)
+
+        scope_label = scope or f'sourceEvidence[{idx}]'
+        snippet_missing = 'snippet' not in entry
+        snippet = _non_empty_str(entry.get('snippet'))
+        if snippet is None:
+            reason = _describe_invalid_str(entry.get('snippet'), missing=snippet_missing)
+            errors.append(
+                f'漏登记：{item_id}（{source_path}）的 sourceEvidence {scope_label} snippet 无效（{reason}）'
+            )
+            continue
+        if scope in required_scopes:
+            missing_markers = [marker for marker in required_scopes[scope] if marker not in snippet]
+            if missing_markers:
+                errors.append(
+                    f'漏登记：{item_id}（{source_path}）的 sourceEvidence {scope} 缺少必需来源标识（{" / ".join(missing_markers)}）'
+                )
+        if source_text is not None and snippet not in source_text:
+            errors.append(f'漏登记：{item_id} 的 {scope_label} 来源证据不在 {source_path}：{snippet}')
+
+    for req_scope in required_scopes:
+        if req_scope not in seen_scopes:
+            errors.append(f'漏登记：{item_id}（{source_path}）的 sourceEvidence 缺少必需的 {req_scope} 来源登记')
 
 
 def load_manifest(root: Path, manifest: dict | None, sources: dict[str, str] | None) -> dict:
@@ -362,42 +528,179 @@ def check(
         if message not in civs:
             errors.append(f'失败即停：civs_build.py 缺少校正失败即停的语句：{message}')
 
-    for item in data['humanItems']:
-        path = item['path']
-        evidence_rel = item.get('evidenceFile', path)
-        evidence = text(evidence_rel)
-        if item['ownerEvidence'] not in evidence:
-            errors.append(f'漏登记：{item["id"]} 的主人证据不在 {evidence_rel}')
-        if not str(item.get('owner', '')).strip():
-            errors.append(f'漏登记：{item["id"]} 没有主人')
-        if item['id'] == 'build-orders':
-            directory = root / path
-            files = sorted(directory.glob('*.json')) if directory.is_dir() else []
-            if not files:
-                errors.append(f'漏登记：{path} 没有开局 JSON')
-            for file in files:
-                try:
-                    row = json.loads(file.read_text(encoding='utf-8'))
-                except json.JSONDecodeError:
-                    errors.append(f'漏登记：{file.relative_to(root)} 不是 JSON')
-                    continue
-                authors = [source.get('author', '') for source in row.get('sources') or [] if isinstance(source, dict)]
-                reviewer = (row.get('review') or {}).get('by', '') if isinstance(row.get('review'), dict) else ''
-                if not any(isinstance(author, str) and author.strip() for author in authors) or not isinstance(reviewer, str) or not reviewer.strip():
-                    errors.append(f'漏登记：{file.relative_to(root)} 缺少 sources[].author 或 review.by')
-        elif item['id'] == 'stats-allowlist':
-            try:
-                parsed = json.loads(text(path))
-            except json.JSONDecodeError:
-                errors.append(f'漏登记：{path} 不是 JSON')
-                parsed = None
-            if not isinstance(parsed, list):
-                errors.append(f'漏登记：{path} 必须是数组')
-        elif item['id'] == 'map-editorial':
-            if '"source": "editorial"' not in text(path):
-                errors.append(f'漏登记：{path} 没有 editorial 编辑文案')
-        elif not (root / path).is_file() and not (sources and path in sources):
-            errors.append(f'漏登记：找不到人工项 {path}')
+    raw_human_items = data.get('humanItems')
+    if not isinstance(raw_human_items, list):
+        errors.append(f'漏登记：覆盖清单（{MANIFEST_PATH}）缺少有效的 humanItems 列表，未登记 {ALIASES_ID}')
+    else:
+        seen_ids: set[str] = set()
+        alias_count = 0
+        for idx, item in enumerate(raw_human_items):
+            if not isinstance(item, dict):
+                errors.append(
+                    f'漏登记：humanItems[{idx}]（{MANIFEST_PATH}）必须是对象（实际类型 {type(item).__name__}）'
+                )
+                continue
+            id_missing = 'id' not in item
+            item_id = _non_empty_str(item.get('id'))
+            label = item_id or f'humanItems[{idx}]'
+            if item_id is None:
+                reason = _describe_invalid_str(item.get('id'), missing=id_missing)
+                errors.append(f'漏登记：humanItems[{idx}]（{MANIFEST_PATH}）的 id 无效（{reason}）')
+            elif item_id in seen_ids:
+                errors.append(f'漏登记：humanItems（{MANIFEST_PATH}）重复登记 {item_id}')
+            else:
+                seen_ids.add(item_id)
+
+            is_aliases = item_id == ALIASES_ID
+
+            path_missing = 'path' not in item
+            path = _non_empty_str(item.get('path'))
+            if path is None:
+                reason = _describe_invalid_str(item.get('path'), missing=path_missing)
+                if is_aliases:
+                    errors.append(
+                        f'漏登记：{label}（{MANIFEST_PATH}，期望 {ALIASES_PATH}）的 path 无效（{reason}）'
+                    )
+                else:
+                    errors.append(f'漏登记：{label}（{MANIFEST_PATH}）的 path 无效（{reason}）')
+
+            has_evidence_file = 'evidenceFile' in item
+            if has_evidence_file:
+                evidence_rel = _non_empty_str(item.get('evidenceFile'))
+                if evidence_rel is None:
+                    reason = _describe_invalid_str(item.get('evidenceFile'), missing=False)
+                    if is_aliases:
+                        errors.append(
+                            f'漏登记：{label}（{MANIFEST_PATH}，期望 {ALIASES_EVIDENCE_FILE}）的 evidenceFile 无效（{reason}）'
+                        )
+                    else:
+                        errors.append(f'漏登记：{label}（{MANIFEST_PATH}）的 evidenceFile 无效（{reason}）')
+            else:
+                evidence_rel = None if is_aliases else path
+
+            owner_ctx = (evidence_rel or ALIASES_EVIDENCE_FILE) if is_aliases else (evidence_rel or path or MANIFEST_PATH)
+            owner_missing = 'owner' not in item
+            owner = _non_empty_str(item.get('owner'))
+            if owner is None:
+                reason = _describe_invalid_str(item.get('owner'), missing=owner_missing)
+                errors.append(f'漏登记：{label}（{owner_ctx}）的 owner 无效（{reason}）')
+
+            oe_missing = 'ownerEvidence' not in item
+            owner_evidence = _non_empty_str(item.get('ownerEvidence'))
+            if owner_evidence is None:
+                reason = _describe_invalid_str(item.get('ownerEvidence'), missing=oe_missing)
+                errors.append(f'漏登记：{label}（{owner_ctx}）的 ownerEvidence 无效（{reason}）')
+
+            evidence_text: str | None = None
+            if evidence_rel is not None:
+                evidence_text, ev_err = try_read_text(root, evidence_rel, sources)
+                if ev_err is not None:
+                    errors.append(f'漏登记：{label} 找不到证据文件 {evidence_rel}：{ev_err}')
+                elif not is_aliases and owner_evidence is not None and owner_evidence not in evidence_text:
+                    errors.append(f'漏登记：{label} 的主人证据不在 {evidence_rel}')
+
+            if is_aliases:
+                alias_count += 1
+                if path is not None and path != ALIASES_PATH:
+                    errors.append(f'漏登记：aliases 的 path 错配（期望 {ALIASES_PATH}，实际 {path}）')
+                if not has_evidence_file:
+                    errors.append(
+                        f'漏登记：aliases（{MANIFEST_PATH}）必须显式指定 evidenceFile 为 {ALIASES_EVIDENCE_FILE}'
+                    )
+                elif evidence_rel is not None and evidence_rel != ALIASES_EVIDENCE_FILE:
+                    errors.append(
+                        f'漏登记：aliases 的 evidenceFile 错配（期望 {ALIASES_EVIDENCE_FILE}，实际 {evidence_rel}）'
+                    )
+                if owner is not None:
+                    for marker in ALIASES_OWNER_REQUIRED_MARKERS:
+                        if marker not in owner:
+                            errors.append(
+                                f'漏登记：aliases（{owner_ctx}）的 owner 缺少既有分工范围声明（{marker}）'
+                            )
+                if owner_evidence is not None:
+                    for marker in ALIASES_OWNER_REQUIRED_MARKERS:
+                        if marker not in owner_evidence:
+                            errors.append(
+                                f'漏登记：aliases（{owner_ctx}）的 ownerEvidence 缺少既有分工范围声明（{marker}）'
+                            )
+                if evidence_text is not None and evidence_rel == ALIASES_EVIDENCE_FILE:
+                    bound_rows = markdown_table_owner_cells(evidence_text, ALIASES_GUIDE_SECTION, ALIASES_PATH)
+                    if not bound_rows:
+                        errors.append(
+                            f'漏登记：aliases 在 {evidence_rel} 的「{ALIASES_GUIDE_SECTION}」表格中找不到 {ALIASES_PATH} 对应分工行'
+                        )
+                    elif len(bound_rows) > 1:
+                        errors.append(
+                            f'漏登记：aliases 在 {evidence_rel} 的「{ALIASES_GUIDE_SECTION}」表格中重复登记了 {ALIASES_PATH} 分工行'
+                        )
+                    else:
+                        row_label, owner_cell = bound_rows[0]
+                        if row_label != ALIASES_GUIDE_LABEL:
+                            errors.append(
+                                f'漏登记：aliases 在 {evidence_rel} 中 {ALIASES_PATH} 对应分工行的项名应为「{ALIASES_GUIDE_LABEL}」，当前为「{row_label}」'
+                            )
+                        if owner is not None and owner not in owner_cell:
+                            errors.append(
+                                f'漏登记：aliases 的 owner 与 {evidence_rel} 中 {ALIASES_PATH} 对应分工行不匹配'
+                            )
+                        if owner_evidence is not None and owner_evidence not in owner_cell:
+                            errors.append(
+                                f'漏登记：aliases 的 ownerEvidence 与 {evidence_rel} 中 {ALIASES_PATH} 对应分工行不匹配'
+                            )
+
+                source_rel = path or ALIASES_PATH
+                source_text: str | None = None
+                if path is not None:
+                    source_text, src_err = try_read_text(root, path, sources)
+                    if src_err is not None:
+                        errors.append(f'漏登记：aliases 找不到别名源码文件 {path}：{src_err}')
+                _check_source_evidence(item, ALIASES_ID, source_rel, source_text, ALIASES_REQUIRED_SOURCE_SCOPES, errors)
+            elif path is not None:
+                if item_id == 'build-orders':
+                    directory = root / path
+                    files = sorted(directory.glob('*.json')) if directory.is_dir() else []
+                    if not files:
+                        errors.append(f'漏登记：{path} 没有开局 JSON')
+                    for file in files:
+                        try:
+                            row = json.loads(file.read_text(encoding='utf-8'))
+                        except json.JSONDecodeError:
+                            errors.append(f'漏登记：{file.relative_to(root)} 不是 JSON')
+                            continue
+                        authors = [source.get('author', '') for source in row.get('sources') or [] if isinstance(source, dict)]
+                        reviewer = (row.get('review') or {}).get('by', '') if isinstance(row.get('review'), dict) else ''
+                        if not any(isinstance(author, str) and author.strip() for author in authors) or not isinstance(reviewer, str) or not reviewer.strip():
+                            errors.append(f'漏登记：{file.relative_to(root)} 缺少 sources[].author 或 review.by')
+                elif item_id == 'stats-allowlist':
+                    allow_text, allow_err = try_read_text(root, path, sources)
+                    if allow_err is not None:
+                        errors.append(f'漏登记：找不到 {path}：{allow_err}')
+                    else:
+                        try:
+                            parsed = json.loads(allow_text)
+                        except json.JSONDecodeError:
+                            errors.append(f'漏登记：{path} 不是 JSON')
+                            parsed = None
+                        if not isinstance(parsed, list):
+                            errors.append(f'漏登记：{path} 必须是数组')
+                elif item_id == 'map-editorial':
+                    map_text, map_err = try_read_text(root, path, sources)
+                    if map_err is not None:
+                        errors.append(f'漏登记：找不到 {path}：{map_err}')
+                    elif '"source": "editorial"' not in map_text:
+                        errors.append(f'漏登记：{path} 没有 editorial 编辑文案')
+                elif not (root / path).is_file() and not (sources and path in sources):
+                    errors.append(f'漏登记：{label} 找不到人工项 {path}')
+                if 'sourceEvidence' in item:
+                    other_src_text, other_src_err = try_read_text(root, path, sources)
+                    if other_src_err is not None:
+                        errors.append(f'漏登记：{label} 找不到源码文件 {path}：{other_src_err}')
+                    _check_source_evidence(item, label, path, other_src_text, {}, errors)
+
+        if alias_count == 0:
+            errors.append(
+                f'漏登记：humanItems（{MANIFEST_PATH}）缺少 {ALIASES_ID}（{ALIASES_PATH} / {ALIASES_EVIDENCE_FILE}）登记'
+            )
 
     for item in data['prohibitedManualOverrides']:
         if item['ownerEvidence'] not in text(item['path']):
