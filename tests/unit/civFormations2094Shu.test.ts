@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import treesJson from '../../data/game/trees.json';
+import { civFormationContent } from '../../src/data/civFormations';
+import { CORE } from '../../src/data/core';
+import { projectFormationRoutes, type FormationRouteView } from '../../src/domain/civFormations';
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { decodeProduction } from '../../src/domain/production';
+import type { Trees } from '../../src/domain/types';
+import { formationEntityDomId } from '../../src/features/formations/logic/useFormationsReturn';
+
+const ROUTE_ID = 'shu-crossbow-arbalester';
+const CANDIDATE_ROUTE_ID = 'shu-arbalester-anti-cavalry';
+const TITLE = '已有步弓转劲弩（可配警戒箭塔＋轻型骑兵）';
+const CANDIDATE_TITLE = '已有步弓升劲弩，长戟兵或精锐白毦兵护弓';
+const WEAKNESS = '无步弓不强转。轻骑追击，警戒箭塔守点。缺铸铁、鼓风炉和血统。弩箭匣占城堡研究，不享弓科折扣，在此强化劲弩、不强化塔。';
+const CANDIDATE_WEAKNESS = '重骑压线，先用兵营长戟护弓。城堡有空且金够再换白毦。盘蛇阵须在城堡研究，长戟与白毦靠近同类或彼此才加生命。';
+const FIRST_DUEL_TECHS = ['39', '47', '67', '80', '81', '82', '199', '200', '201', '211', '212', '219', '437'];
+const CANDIDATE_DUEL_TECHS = ['47', '67', '74', '76', '77', '199', '200', '201', '211', '212', '215', '219', '437', '602'];
+const FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
+const FRANKS_ROWS = [
+  { uid: '569', qty: '10' },
+  { uid: '359', qty: '10' },
+];
+const catalog = { core: CORE, trees: treesJson as unknown as Trees };
+
+function requireShu() {
+  const shu = civFormationContent.find((entry) => entry.civ === 'Shu');
+  const [arbalester, antiCavalry] = shu?.routes ?? [];
+  if (!shu || !arbalester || !antiCavalry) throw new Error('missing Shu formation routes');
+  return { shu, arbalester, antiCavalry };
+}
+
+async function requireShuViews() {
+  const { shu } = requireShu();
+  const [arbalesterView, antiCavalryView] = await projectFormationRoutes('Shu', shu.routes, catalog);
+  if (!arbalesterView?.duelHref || !arbalesterView.productionHref || !antiCavalryView?.duelHref || !antiCavalryView.productionHref) {
+    throw new Error('missing Shu formation projection links');
+  }
+  return { arbalesterView, antiCavalryView };
+}
+
+function expectShuDuel(view: FormationRouteView, techs: string[], rows: { uid: string; qty: string }[]): void {
+  if (!view.duelHref) throw new Error(`missing duel href for ${view.route.id}`);
+  const params = new URL(`https://test.local${view.duelHref}`).searchParams;
+  expect(params.get('m')).toBe('mix');
+  const decoded = decodeMixedDuel(params);
+  expect(decoded.errors).toEqual([]);
+  expect(decoded.input.a.civ).toBe('Shu');
+  expect(decoded.input.a.age).toBe('4');
+  expect(decoded.input.a.techs).toEqual(techs);
+  expect(decoded.input.a.techs).not.toContain('1070');
+  expect(decoded.input.a.rows).toEqual(rows);
+  expect(decoded.input.a.buildings).toBeUndefined();
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_DUEL_TECHS, rows: FRANKS_ROWS });
+}
+
+function expectShuProduction(view: FormationRouteView, href: string, rows: { unit: number; building: number; count: string }[]): void {
+  expect(view.productionHref).toBe(href);
+  const decoded = decodeProduction(new URL(`https://test.local${href}`).search);
+  expect(decoded.errors).toEqual([]);
+  expect(decoded.config).toMatchObject({ civ: 'Shu', age: 4, walk: 3, farm: 1, techs: [], rows });
+}
+
+describe('Shu arbalester formation anti-cavalry candidate', () => {
+  it('locks route order, exact copy, candidate state, units, support entities and independent entity ids', async () => {
+    const { shu, arbalester, antiCavalry } = requireShu();
+    expect(shu.routes).toHaveLength(2);
+    expect(shu.routes.map((route) => route.id)).toEqual([ROUTE_ID, CANDIDATE_ROUTE_ID]);
+    expect(arbalester).toEqual({
+      id: ROUTE_ID,
+      title: TITLE,
+      age: 4,
+      units: { core: [492, 546] },
+      buildings: [234],
+      techs: [1069],
+      weakness: WEAKNESS,
+    });
+    expect(antiCavalry).toEqual({
+      id: CANDIDATE_ROUTE_ID,
+      title: CANDIDATE_TITLE,
+      age: 4,
+      candidate: true,
+      units: { core: [492], choices: [[359], [1961]] },
+      techs: [1070],
+      weakness: CANDIDATE_WEAKNESS,
+    });
+    expect([WEAKNESS, CANDIDATE_WEAKNESS].map((text) => text.length)).toEqual([58, 53]);
+
+    const { arbalesterView, antiCavalryView } = await requireShuViews();
+    expect([arbalesterView.unavailable, antiCavalryView.unavailable]).toEqual([false, false]);
+    expect([arbalesterView.ageLabel, antiCavalryView.ageLabel]).toEqual(['帝王时代', '帝王时代']);
+    expect([arbalesterView.candidate, antiCavalryView.candidate]).toEqual([false, true]);
+    expect(arbalesterView.actionHint).toBe('按本文明与当前时代带入主力混编 PK 与持续生产。');
+    expect(antiCavalryView.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(arbalesterView.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
+      { id: 492, zh: '劲弩手', href: '/unit/492?civ=Shu' },
+      { id: 546, zh: '轻型骑兵', href: '/unit/546?civ=Shu' },
+    ]);
+    expect(arbalesterView.choiceGroups).toEqual([]);
+    expect(arbalesterView.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 234, kind: 'building', zh: '警戒箭塔', href: '/building/234?civ=Shu' },
+      { id: 1069, kind: 'tech', zh: '弩箭匣', href: '/tech/1069?civ=Shu' },
+    ]);
+    expect(antiCavalryView.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([{ id: 492, zh: '劲弩手', href: '/unit/492?civ=Shu' }]);
+    expect(antiCavalryView.choiceGroups.map((group) => group.map(({ id, zh, href }) => ({ id, zh, href })))).toEqual([
+      [{ id: 359, zh: '长戟兵', href: '/unit/359?civ=Shu' }],
+      [{ id: 1961, zh: '精锐白毦兵', href: '/unit/1961?civ=Shu' }],
+    ]);
+    expect(antiCavalryView.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 1070, kind: 'tech', zh: '盘蛇阵', href: '/tech/1070?civ=Shu' },
+    ]);
+
+    const firstEntities = [...arbalesterView.coreUnits, ...arbalesterView.supportEntities];
+    const secondEntities = [...antiCavalryView.coreUnits, ...antiCavalryView.choiceGroups.flat(), ...antiCavalryView.supportEntities];
+    const firstIds = firstEntities.map((entity) => formationEntityDomId(ROUTE_ID, entity));
+    const secondIds = secondEntities.map((entity) => formationEntityDomId(CANDIDATE_ROUTE_ID, entity));
+    expect(firstIds).toEqual([
+      `formation-${ROUTE_ID}-unit-492`,
+      `formation-${ROUTE_ID}-unit-546`,
+      `formation-${ROUTE_ID}-building-234`,
+      `formation-${ROUTE_ID}-tech-1069`,
+    ]);
+    expect(secondIds).toEqual([
+      `formation-${CANDIDATE_ROUTE_ID}-unit-492`,
+      `formation-${CANDIDATE_ROUTE_ID}-unit-359`,
+      `formation-${CANDIDATE_ROUTE_ID}-unit-1961`,
+      `formation-${CANDIDATE_ROUTE_ID}-tech-1070`,
+    ]);
+    expect(new Set([...firstIds, ...secondIds]).size).toBe(firstIds.length + secondIds.length);
+    expect(`formation-${ROUTE_ID}-unit-492`).not.toBe(`formation-${CANDIDATE_ROUTE_ID}-unit-492`);
+  });
+
+  it('keeps the existing arbalester and light-cavalry projection identical to the established baseline', async () => {
+    const { arbalesterView } = await requireShuViews();
+    expectShuDuel(arbalesterView, FIRST_DUEL_TECHS, [
+      { uid: '492', qty: '10' },
+      { uid: '546', qty: '10' },
+    ]);
+    const params = new URL(`https://test.local${arbalesterView.duelHref!}`).searchParams;
+    const decoded = decodeMixedDuel(params);
+    expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('234');
+    expect(decoded.input.a.techs).not.toContain('1069');
+    expectShuProduction(arbalesterView, '/production?civ=Shu&age=4&walk=3&farm=1&techs=&rows=492%3A87%3A1%2C546%3A101%3A1', [
+      { unit: 492, building: 87, count: '1' },
+      { unit: 546, building: 101, count: '1' },
+    ]);
+  });
+
+  it('projects the candidate default as arbalester plus halberdier without white-feather or coiled-serpent extras', async () => {
+    const { antiCavalryView } = await requireShuViews();
+    expectShuDuel(antiCavalryView, CANDIDATE_DUEL_TECHS, [
+      { uid: '492', qty: '10' },
+      { uid: '359', qty: '10' },
+    ]);
+    const params = new URL(`https://test.local${antiCavalryView.duelHref!}`).searchParams;
+    const decoded = decodeMixedDuel(params);
+    expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('1961');
+    expect(decoded.input.a.techs).not.toContain('1070');
+    expectShuProduction(antiCavalryView, '/production?civ=Shu&age=4&walk=3&farm=1&techs=&rows=492%3A87%3A1%2C359%3A12%3A1', [
+      { unit: 492, building: 87, count: '1' },
+      { unit: 359, building: 12, count: '1' },
+    ]);
+    const production = decodeProduction(new URL(`https://test.local${antiCavalryView.productionHref!}`).search);
+    expect(production.config.rows.map((row) => row.unit)).not.toContain(1961);
+    expect(production.config.techs).not.toContain(1070);
+  });
+});
