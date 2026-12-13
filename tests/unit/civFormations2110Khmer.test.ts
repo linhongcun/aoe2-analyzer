@@ -1,0 +1,158 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import treesJson from '../../data/game/trees.json';
+import { civFormationContent } from '../../src/data/civFormations';
+import { CORE } from '../../src/data/core';
+import { projectFormationRoutes, type FormationRouteView } from '../../src/domain/civFormations';
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { decodeProduction } from '../../src/domain/production';
+import type { Trees } from '../../src/domain/types';
+import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+
+const HUSSAR_ID = 'khmer-hussar-heavy-scorpion';
+const ELEPHANT_ID = 'khmer-elephant-skirmisher';
+const HALBERDIER_ID = 'khmer-halberdier-heavy-scorpion';
+const HUSSAR_WEAKNESS = formationWeaknessLock[HUSSAR_ID];
+const ELEPHANT_WEAKNESS = formationWeaknessLock[ELEPHANT_ID];
+const HALBERDIER_TITLE = '守线 · 长戟兵＋重型弩炮';
+const HALBERDIER_WEAKNESS = formationWeaknessLock[HALBERDIER_ID];
+const HUSSAR_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '377', '435'];
+const ELEPHANT_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '622'];
+const HALBERDIER_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '377', '602'];
+const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
+const FRANKS_ROWS = [
+  { uid: '569', qty: '10' },
+  { uid: '359', qty: '10' },
+];
+const catalog = { core: CORE, trees: treesJson as unknown as Trees };
+
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, canonical(item)]),
+    );
+  }
+  return value;
+}
+
+function expectCanonicalDigest(value: unknown, expected: string): void {
+  expect(
+    createHash('sha256')
+      .update(JSON.stringify(canonical(value)))
+      .digest('hex'),
+  ).toBe(expected);
+}
+
+function requireKhmer() {
+  const entry = civFormationContent.find((item) => item.civ === 'Khmer');
+  const [hussar, elephant, halberdier] = entry?.routes ?? [];
+  if (!entry || !hussar || !elephant || !halberdier || entry.routes.length !== 3) throw new Error('missing Khmer formation routes');
+  return { entry, hussar, elephant, halberdier };
+}
+
+async function requireViews() {
+  const { entry } = requireKhmer();
+  const [hussar, elephant, halberdier] = await projectFormationRoutes('Khmer', entry.routes, catalog);
+  if (!hussar?.duelHref || !hussar.productionHref || !elephant?.duelHref || !elephant.productionHref || !halberdier?.duelHref || !halberdier.productionHref) {
+    throw new Error('missing Khmer formation projection links');
+  }
+  return { hussar, elephant, halberdier };
+}
+
+function mixedInput(view: FormationRouteView) {
+  if (!view.duelHref) throw new Error(`missing duel href for ${view.route.id}`);
+  const decoded = decodeMixedDuel(new URL(`https://test.local${view.duelHref}`).searchParams);
+  expect(decoded.errors).toEqual([]);
+  return decoded.input;
+}
+
+function productionConfig(view: FormationRouteView) {
+  if (!view.productionHref) throw new Error(`missing production href for ${view.route.id}`);
+  const decoded = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
+  expect(decoded.errors).toEqual([]);
+  return decoded.config;
+}
+
+describe('Khmer halberdier heavy-scorpion defensive formation', () => {
+  it('locks the three-route order, formal status and exact changed copy', () => {
+    const { entry, hussar, elephant, halberdier } = requireKhmer();
+    expect(entry.routes.map((route) => route.id)).toEqual([HUSSAR_ID, ELEPHANT_ID, HALBERDIER_ID]);
+    expect(hussar).toEqual({
+      id: HUSSAR_ID,
+      title: '翼骑兵＋重型弩炮',
+      age: 4,
+      units: { core: [441, 542] },
+      weakness: HUSSAR_WEAKNESS,
+    });
+    expect(elephant).toEqual({
+      id: ELEPHANT_ID,
+      title: '精锐象兵＋精锐掷矛手',
+      age: 4,
+      units: { core: [1134, 6] },
+      weakness: ELEPHANT_WEAKNESS,
+    });
+    expect(halberdier).toEqual({
+      id: HALBERDIER_ID,
+      title: HALBERDIER_TITLE,
+      age: 4,
+      units: { core: [359, 542] },
+      weakness: HALBERDIER_WEAKNESS,
+    });
+    expect([ELEPHANT_WEAKNESS, HALBERDIER_TITLE, HALBERDIER_WEAKNESS].map((text) => text.length)).toEqual([41, 13, 32]);
+    expect(entry.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect([halberdier.units.choices, halberdier.techs, halberdier.buildings]).toEqual([undefined, undefined, undefined]);
+    expectCanonicalDigest([hussar], '4c8b2918f7463cf370e340d117666345ac010876da5d236284f1a9f81bb4abcf');
+  });
+
+  it('projects all three imperial mixes in route order with exact production rows', async () => {
+    const { hussar, elephant, halberdier } = await requireViews();
+    expect([hussar.unavailable, elephant.unavailable, halberdier.unavailable]).toEqual([false, false, false]);
+    expect([hussar.candidate, elephant.candidate, halberdier.candidate]).toEqual([false, false, false]);
+    const inputs = [mixedInput(hussar), mixedInput(elephant), mixedInput(halberdier)];
+    expect(inputs.map((input) => input.a.rows)).toEqual([
+      [
+        { uid: '441', qty: '10' },
+        { uid: '542', qty: '10' },
+      ],
+      [
+        { uid: '1134', qty: '10' },
+        { uid: '6', qty: '10' },
+      ],
+      [
+        { uid: '359', qty: '10' },
+        { uid: '542', qty: '10' },
+      ],
+    ]);
+    expect(inputs.map((input) => input.a.techs)).toEqual([HUSSAR_DUEL_TECHS, ELEPHANT_DUEL_TECHS, HALBERDIER_DUEL_TECHS]);
+    for (const input of inputs) {
+      expect(input.a.civ).toBe('Khmer');
+      expect(input.a.age).toBe('4');
+      expect(input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS, rows: FRANKS_ROWS });
+    }
+    expect(halberdier.coreUnits.map((item) => [item.id, item.zh, item.href])).toEqual([
+      [359, '长戟兵', '/unit/359?civ=Khmer'],
+      [542, '重型弩炮', '/unit/542?civ=Khmer'],
+    ]);
+    expect([hussar.productionHref, elephant.productionHref, halberdier.productionHref]).toEqual([
+      '/production?civ=Khmer&age=4&walk=3&farm=1&techs=&rows=441%3A101%3A1%2C542%3A49%3A1',
+      '/production?civ=Khmer&age=4&walk=3&farm=1&techs=&rows=1134%3A101%3A1%2C6%3A87%3A1',
+      '/production?civ=Khmer&age=4&walk=3&farm=1&techs=&rows=359%3A12%3A1%2C542%3A49%3A1',
+    ]);
+    expect(productionConfig(hussar).rows).toEqual([
+      { unit: 441, building: 101, count: '1' },
+      { unit: 542, building: 49, count: '1' },
+    ]);
+    expect(productionConfig(elephant).rows).toEqual([
+      { unit: 1134, building: 101, count: '1' },
+      { unit: 6, building: 87, count: '1' },
+    ]);
+    expect(productionConfig(halberdier).rows).toEqual([
+      { unit: 359, building: 12, count: '1' },
+      { unit: 542, building: 49, count: '1' },
+    ]);
+    for (const view of [hussar, elephant, halberdier]) expect(productionConfig(view).techs).toEqual([]);
+  });
+});

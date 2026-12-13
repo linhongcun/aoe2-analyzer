@@ -1,0 +1,273 @@
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+
+const CASTLE_ID = 'muisca-temple-guard-slinger';
+const TARGET_ID = 'muisca-arbalester-temple-champi';
+const SKIRMISHER_ID = 'muisca-arbalester-skirmisher';
+const CHAMPI_ID = 'muisca-champi-barracks';
+const CASTLE_TITLE = '神庙护卫＋投石手';
+const TARGET_TITLE = '劲弩手配精锐神庙护卫或精锐蔷琵战士';
+const SKIRMISHER_TITLE = '劲弩手＋精锐掷矛手';
+const CHAMPI_TITLE = '精锐蔷琵战士';
+const TARGET_WEAKNESS = '重骑压线优先用神庙护卫挡在劲弩前。蔷琵近远双高甲且省木低操作，遇弓炮轻骑混编可直接顶线，忌正撞重骑。劲弩缺锁甲';
+const TARGET_DUEL_TECHS = ['47', '67', '68', '74', '76', '77', '199', '200', '201', '211', '212', '215', '437', '1365'];
+const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
+const FRANKS_ROWS = [
+  { uid: '569', qty: '10' },
+  { uid: '359', qty: '10' },
+];
+const ROUTE_IDS = [CASTLE_ID, TARGET_ID, SKIRMISHER_ID, CHAMPI_ID] as const;
+const TITLES = [CASTLE_TITLE, TARGET_TITLE, SKIRMISHER_TITLE, CHAMPI_TITLE] as const;
+const viewport = { width: 1280, height: 900 };
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+type DecodedProduction = {
+  config: {
+    civ: string;
+    age: number;
+    walk: number;
+    farm: number;
+    techs: number[];
+    rows: { unit: number; building: number; count: string }[];
+  };
+  errors: string[];
+};
+
+function decodeProduction(search: string): DecodedProduction {
+  const output = execFileSync(
+    process.execPath,
+    [join(REPO_ROOT, 'node_modules/vite-node/vite-node.mjs'), join(REPO_ROOT, 'tests/e2e/helpers/decodeProductionCli.ts'), search],
+    { cwd: REPO_ROOT, encoding: 'utf8' },
+  );
+  return JSON.parse(output) as DecodedProduction;
+}
+
+function directRoute(id: string): string {
+  return `/formations?civ=Muisca&route=${id}`;
+}
+
+function directUrl(id: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Muisca&route=${id}$`);
+}
+
+function queryFromHref(href: string): URLSearchParams {
+  const hashIndex = href.indexOf('#/');
+  const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
+  const queryIndex = route.indexOf('?');
+  return new URLSearchParams(queryIndex >= 0 ? route.slice(queryIndex + 1) : '');
+}
+
+function expectTargetDuelQuery(params: URLSearchParams): void {
+  expect(params.get('m')).toBe('mix');
+  const decoded = decodeMixedDuel(params);
+  expect(decoded.errors).toEqual([]);
+  expect(decoded.input.a).toMatchObject({
+    civ: 'Muisca',
+    age: '4',
+    techs: TARGET_DUEL_TECHS,
+    rows: [
+      { uid: '492', qty: '10' },
+      { uid: '2587', qty: '10' },
+    ],
+  });
+  expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('2554');
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS, rows: FRANKS_ROWS });
+}
+
+function expectTargetProductionQuery(params: URLSearchParams): void {
+  expect(params.get('civ')).toBe('Muisca');
+  expect(params.get('age')).toBe('4');
+  expect(params.get('techs')).toBe('');
+  expect(params.get('rows')).toBe('492:87:1,2587:12:1');
+  const decoded = decodeProduction(`?${params.toString()}`);
+  expect(decoded.errors).toEqual([]);
+  expect(decoded.config).toMatchObject({ civ: 'Muisca', age: 4, walk: 3, farm: 1, techs: [] });
+  expect(decoded.config.rows).toEqual([
+    { unit: 492, building: 87, count: '1' },
+    { unit: 2587, building: 12, count: '1' },
+  ]);
+}
+
+async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
+  const duel = await page.locator('.formation-action-primary').getAttribute('href');
+  const production = await page.locator('.formation-action-secondary').getAttribute('href');
+  if (!duel || !production) throw new Error('missing Muisca formation action href');
+  return { duel, production };
+}
+
+async function pickUnit(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
+  await page.locator(trigger).click();
+  const dialog = page.getByRole('dialog', { name: label, exact: true });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('.cp-q').fill(query);
+  await dialog.locator(`[role="option"][data-unit="${unitId}"]`).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test('穆伊斯卡四路线旧锚点单向落地、中性入口、四签键盘鼠标切换与第 2 路定稿文案', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  for (const id of ROUTE_IDS) {
+    await openHash('/about-data', { ready: 'main', viewport });
+    await page.goto(`./#/civ/Muisca#formation-${id}`);
+    await expect(page).toHaveURL(directUrl(id));
+    await expect(page.locator(`#formation-${id}`)).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/about-data$/, { timeout: 10_000 });
+  }
+
+  await openHash('/civ/Muisca#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
+  await page.getByTestId('civ-tool-formations').click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Muisca$/);
+  await expect(page.locator(`#formation-${CASTLE_ID}`)).toBeVisible();
+
+  await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport });
+  const result = page.getByTestId('formations-result');
+  const tabs = result.getByRole('tab');
+  await expect(tabs).toHaveCount(4);
+  for (const [index, title] of TITLES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
+  await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
+  await expect(page.locator('.formation-choice')).toHaveCount(2);
+  await expect(page.locator('.formation-choice-head small')).toHaveCount(1);
+  await expect(page.locator('.formation-choice').first().locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(result.getByRole('tab', { name: '精锐蔷琵战士 帝王时代', exact: true })).toHaveCount(1);
+  await expect(result.getByRole('tab', { name: '精锐蔷琵战士 帝王时代', exact: true })).toHaveAttribute('id', `formation-tab-${CHAMPI_ID}`);
+  await expect(page.locator(`#formation-${TARGET_ID}-unit-492`)).toHaveText('劲弩手');
+  await expect(page.locator(`#formation-${TARGET_ID}-unit-2587`)).toHaveText('精锐神庙护卫');
+  await expect(page.locator(`#formation-${TARGET_ID}-unit-2554`)).toHaveText('精锐蔷琵战士');
+  await expect(page.locator(`[id^="formation-${TARGET_ID}-tech-"]`)).toHaveCount(0);
+
+  await page.locator(`#formation-tab-${CHAMPI_ID}`).click();
+  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
+  await expect(page.locator(`#formation-tab-${CHAMPI_ID}`)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator(`#formation-${CHAMPI_ID}`)).toHaveText(CHAMPI_TITLE);
+  await page.locator(`#formation-tab-${CHAMPI_ID}`).focus();
+  await page.keyboard.press('Home');
+  await expect(tabs.nth(0)).toBeFocused();
+  await expect(page).toHaveURL(directUrl(CASTLE_ID));
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(directUrl(TARGET_ID));
+  await page.keyboard.press('End');
+  await expect(tabs.nth(3)).toBeFocused();
+  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(page).toHaveURL(directUrl(SKIRMISHER_ID));
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(3)).toBeFocused();
+  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(0)).toBeFocused();
+  await expect(page).toHaveURL(directUrl(CASTLE_ID));
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.nth(3)).toBeFocused();
+  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
+});
+
+test('穆伊斯卡共现劲弩手与精锐蔷琵战士跨卡独立回焦且恢复滚位', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  for (const [routeId, otherRouteId, unitId, zh] of [
+    [TARGET_ID, SKIRMISHER_ID, 492, '劲弩手'],
+    [SKIRMISHER_ID, TARGET_ID, 492, '劲弩手'],
+    [TARGET_ID, CHAMPI_ID, 2554, '精锐蔷琵战士'],
+    [CHAMPI_ID, TARGET_ID, 2554, '精锐蔷琵战士'],
+  ] as const) {
+    await openHash(directRoute(routeId), { ready: `#formation-${routeId}`, viewport });
+    const entity = page.locator(`#formation-${routeId}-unit-${unitId}`);
+    await expect(entity).toHaveCount(1);
+    await expect(entity).toHaveText(zh);
+    await entity.scrollIntoViewIfNeeded();
+    const scrollY = await page.evaluate(() => window.scrollY);
+    await entity.click();
+    await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
+    expect(new URL(page.url()).hash).toBe(`#/unit/${unitId}?civ=Muisca`);
+    await page.goBack();
+    await expect(page).toHaveURL(directUrl(routeId));
+    await expect(entity).toBeFocused({ timeout: 10_000 });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
+    await expect(page.locator(`#formation-${otherRouteId}-unit-${unitId}`)).toHaveCount(0);
+  }
+});
+
+test('穆伊斯卡第 2 路双工具默认神庙护卫、页内手换蔷琵且返回不污染默认链接', async ({ page, openHash }) => {
+  test.setTimeout(240_000);
+  await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport });
+  const initialActions = await readActionHrefs(page);
+  expectTargetDuelQuery(queryFromHref(initialActions.duel));
+  expectTargetProductionQuery(queryFromHref(initialActions.production));
+
+  await page.locator('.formation-action-primary').click();
+  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+  expectTargetDuelQuery(hashParams(page));
+  await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Muisca');
+  await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
+  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '492');
+  await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '2587');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await pickUnit(page, '#mix-a-unit-1', 'A 方第 2 行单位', '精锐蔷琵战士', '2554');
+  await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '2554');
+  expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
+    { uid: '492', qty: '10' },
+    { uid: '2554', qty: '10' },
+  ]);
+  await page.goBack();
+  await expect(page).toHaveURL(directUrl(TARGET_ID));
+  expect(await readActionHrefs(page)).toEqual(initialActions);
+  await page.locator('.formation-action-primary').click();
+  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+  expectTargetDuelQuery(hashParams(page));
+  await page.goBack();
+  await expect(page).toHaveURL(directUrl(TARGET_ID));
+
+  await page.locator('.formation-action-secondary').click();
+  await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
+  expectTargetProductionQuery(hashParams(page));
+  await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Muisca');
+  await expect(page.locator('#production-age')).toHaveAttribute('data-value', '4');
+  await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '492');
+  await expect(page.locator('#production-building-0')).toHaveValue('87');
+  await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '2587');
+  await expect(page.locator('#production-building-1')).toHaveValue('12');
+  await expect(page.locator('#production-count-0')).toHaveValue('1');
+  await expect(page.locator('#production-count-1')).toHaveValue('1');
+  await pickUnit(page, '#production-unit-1', '需求 2 单位', '精锐蔷琵战士', '2554');
+  await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '2554');
+  await expect(page.locator('#production-building-1')).toHaveValue('12');
+  await expect.poll(() => hashParams(page).get('rows')).toBe('492:87:1,2554:12:1');
+  expect(hashParams(page).get('techs')).toBe('');
+  await page.goBack();
+  await expect(page).toHaveURL(directUrl(TARGET_ID));
+  expect(await readActionHrefs(page)).toEqual(initialActions);
+  expectTargetProductionQuery(queryFromHref((await readActionHrefs(page)).production));
+
+  await openHash(directRoute(CHAMPI_ID), { ready: `#formation-${CHAMPI_ID}`, viewport });
+  const champiActions = await readActionHrefs(page);
+  const champiDuel = queryFromHref(champiActions.duel);
+  expect([champiDuel.get('a'), champiDuel.get('b'), champiDuel.get('m')]).toEqual(['2554.Muisca.4.f', '569.Franks.4.f', 'r']);
+  expect(queryFromHref(champiActions.production).get('rows')).toBe('2554:12:1');
+});
+
+test('穆伊斯卡第 2 路 55 字短板双宽双主题完整排版且无横向溢出', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  for (const [width, height] of [
+    [1280, 900],
+    [390, 844],
+  ] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport: { width, height }, theme, waitFonts: true });
+      await expect(page.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
+      await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
+      await expect(page.locator('.formation-choice')).toHaveCount(2);
+      await expectNoHorizontalOverflow(page, `${width}px ${theme} 穆伊斯卡阵容页无横向溢出`);
+    }
+  }
+});
