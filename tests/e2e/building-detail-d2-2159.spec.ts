@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, openHash as openHashPage, test, type Page } from './fixtures';
+import { createBuildingD22EvidenceCollector } from './helpers/buildingD22Evidence';
 
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const matrixWidths = [360, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const;
@@ -64,26 +65,53 @@ async function expectBuildingAxeNoNewViolations(page: Page, label: string, width
 }
 
 async function heroCostGeometry(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
+    await Promise.all(
+      [...document.querySelectorAll('[data-t="hero-cost-pills"] img')].map((img) =>
+        (img as HTMLImageElement).complete ? Promise.resolve() : (img as HTMLImageElement).decode().catch(() => undefined),
+      ),
+    );
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const box = (el: Element) => {
       const rect = el.getBoundingClientRect();
       return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
     };
-    const groups = [...document.querySelectorAll('[data-t="hero-cost-pills"] .dh-pill-group')].map((el) => {
+    const node = (el: Element) => ({
+      ...box(el),
+      text: (el.textContent ?? '').replace(/\s+/g, ''),
+      scrollWidth: (el as HTMLElement).scrollWidth,
+      clientWidth: (el as HTMLElement).clientWidth,
+      clippedX: (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 0.5,
+    });
+    const lineCount = (el: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines: { top: number; bottom: number }[] = [];
+      for (const r of [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0)) {
+        if (!lines.some((line) => r.top < line.bottom - 2 && r.bottom > line.top + 2)) lines.push({ top: r.top, bottom: r.bottom });
+      }
+      return lines.length;
+    };
+    const bar = document.querySelector('[data-t="hero-cost-pills"]');
+    if (!bar) throw new Error('hero-cost-pills missing');
+    const groups = [...bar.querySelectorAll('.dh-pill-group')].map((el) => {
       const rect = el.getBoundingClientRect();
       return {
-        ...box(el),
-        text: (el.textContent ?? '').replace(/\s+/g, ''),
+        ...node(el),
+        label: node(el.querySelector('.dh-pill-label') ?? el),
         items: [...el.querySelectorAll('.dh-pill-item')].map((item) => {
           const r = item.getBoundingClientRect();
           return {
-            x: r.x,
-            y: r.y,
-            right: r.right,
-            bottom: r.bottom,
-            width: r.width,
-            height: r.height,
-            text: (item.textContent ?? '').replace(/\s+/g, ''),
+            ...node(item),
+            lineCount: lineCount(item),
+            icons: [...item.querySelectorAll('img.si')].map((img) => {
+              const icon = (img as HTMLImageElement).getBoundingClientRect();
+              return {
+                complete: (img as HTMLImageElement).complete,
+                naturalWidth: (img as HTMLImageElement).naturalWidth,
+                visible: icon.left >= r.left - 0.5 && icon.right <= r.right + 0.5 && icon.top >= r.top - 0.5 && icon.bottom <= r.bottom + 0.5,
+              };
+            }),
             visible:
               r.width > 0 &&
               r.height > 0 &&
@@ -91,13 +119,47 @@ async function heroCostGeometry(page: Page) {
               r.right <= rect.right + 0.5 &&
               r.top >= rect.top - 0.5 &&
               r.bottom <= rect.bottom + 0.5,
-            clippedX: (item as HTMLElement).scrollWidth > (item as HTMLElement).clientWidth + 0.5,
           };
         }),
       };
     });
-    return groups;
+    const copy = document.querySelector('.dh-actions .detail-copy-button');
+    return {
+      page: { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth },
+      bar: node(bar),
+      copy: copy ? box(copy) : null,
+      groups,
+    };
   });
+}
+
+type RectLike = { x: number; y: number; right: number; bottom: number };
+const overlapArea = (a: RectLike, b: RectLike) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y));
+const centerDiff = (a: RectLike & { height: number }, b: RectLike & { height: number }) => Math.abs(a.y + a.height / 2 - (b.y + b.height / 2));
+
+async function expectPillBasics(page: Page, label: string) {
+  const geometry = await heroCostGeometry(page);
+  await expectNoHorizontalOverflow(page, `${label} 页面无横向滚动`);
+  await expectNoWrappedNums(page, '[data-t="hero-cost-pills"]', `${label} 数字与单位不拆行`);
+  expect(geometry.page.scrollWidth, `${label} 页面横向溢出`).toBeLessThanOrEqual(geometry.page.clientWidth);
+  expect(geometry.bar.scrollWidth, `${label} 胶囊条横向溢出`).toBeLessThanOrEqual(geometry.bar.clientWidth);
+  expect(geometry.groups, label).toHaveLength(2);
+  for (const [groupIndex, group] of geometry.groups.entries()) {
+    expect(group.height, `${label} ${group.text} 组高`).toBeGreaterThanOrEqual(44);
+    expect(group.scrollWidth, `${label} ${group.text} 组横向溢出`).toBeLessThanOrEqual(group.clientWidth);
+    expect(centerDiff(group.label, group.items[0]!), `${label} ${group.text} 标签与首项垂直中心`).toBeLessThanOrEqual(1);
+    for (const [index, item] of group.items.entries()) {
+      expect(item.visible, `${label} ${item.text} 完整可见`).toBe(true);
+      expect(item.clippedX, `${label} ${item.text} 无横向裁切`).toBe(false);
+      expect(item.lineCount, `${label} ${item.text} 单项单行`).toBe(1);
+      if (groupIndex === 0) expect(item.icons, `${label} ${item.text} 资源图标解码且在项内`).toEqual([{ complete: true, naturalWidth: 40, visible: true }]);
+      for (const other of group.items.slice(index + 1)) expect(overlapArea(item, other), `${label} 项间无交叠`).toBeLessThanOrEqual(0.5);
+    }
+  }
+  expect(overlapArea(geometry.groups[0]!, geometry.groups[1]!), `${label} 两组无交叠`).toBeLessThanOrEqual(0.5);
+  if (geometry.copy) for (const group of geometry.groups) expect(overlapArea(group, geometry.copy!), `${label} 复制按钮无交叠`).toBeLessThanOrEqual(0.5);
+  return geometry.groups;
 }
 
 test('D2-1 深色纯内容卡、无英文眉题且与章节条保持断点间距', async ({ page, openHash }) => {
@@ -319,46 +381,63 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
   }
 });
 
-test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ page, openHash }) => {
+test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ page, openHash, browser }) => {
   test.setTimeout(120_000);
-  for (const width of [360, 390] as const) {
-    await openHash('/building/82', { ready: '#building h1', viewport: { width, height: 844 }, waitFonts: true });
-    expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe('目录造价650石料面板工期200秒');
-    let groups = await heroCostGeometry(page);
-    expect(groups).toHaveLength(2);
-    expect(groups[0]!.height).toBeGreaterThanOrEqual(44);
-    expect(groups[1]!.height).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(groups[0]!.y - groups[1]!.y), `${width}px 城堡造价与工期同排`).toBeLessThanOrEqual(1);
+  const evidence = createBuildingD22EvidenceCollector(browser);
+  const expectedTexts: Record<number, string> = {
+    82: '目录造价650石料面板工期200秒',
+    1251: '目录造价350石料面板工期150秒',
+    12: '目录造价175木材面板工期50秒',
+    1665: '目录造价50木材175石料面板工期125秒',
+    276: '目录造价1000木材1000黄金1000石料面板工期3500秒',
+  };
+  try {
+    for (const width of [360, 390] as const) {
+      for (const theme of ['light', 'dark'] as const) {
+        for (const id of [82, 1251, 12] as const) {
+          const label = `${width}px ${theme} /building/${id}`;
+          await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
+          expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[id]);
+          const groups = await expectPillBasics(page, label);
+          await evidence.record(page, { id, width, height: 844, requestedTheme: theme });
+          expect(Math.abs(groups[0]!.y - groups[1]!.y), `${label} 造价与工期同排`).toBeLessThanOrEqual(1);
+          expect(Math.abs(groups[1]!.x - groups[0]!.right - 8), `${label} 两组水平间距`).toBeLessThanOrEqual(1);
+        }
 
-    await openHash('/building/1665', { ready: '#building h1', viewport: { width, height: 844 }, waitFonts: true });
-    expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe('目录造价50木材175石料面板工期125秒');
-    groups = await heroCostGeometry(page);
-    expect(groups).toHaveLength(2);
-    expect(groups[0]!.items).toHaveLength(2);
-    expect(Math.abs(groups[0]!.items[0]!.y - groups[0]!.items[1]!.y), `${width}px 城楼两项资源同排`).toBeLessThanOrEqual(1);
-    expect(groups[1]!.y).toBeGreaterThan(groups[0]!.y);
-    expect(Math.abs(groups[1]!.x - groups[0]!.x), `${width}px 城楼工期整块与造价左对齐`).toBeLessThanOrEqual(1);
-    expect(Math.abs(groups[1]!.y - groups[0]!.bottom - 8), `${width}px 城楼造价与工期垂直间距`).toBeLessThanOrEqual(1);
+        const towerLabel = `${width}px ${theme} /building/1665`;
+        await openHash('/building/1665', { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
+        expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[1665]);
+        let groups = await expectPillBasics(page, towerLabel);
+        await evidence.record(page, { id: 1665, width, height: 844, requestedTheme: theme });
+        expect(groups[0]!.items).toHaveLength(2);
+        expect(Math.abs(groups[0]!.items[0]!.y - groups[0]!.items[1]!.y), `${towerLabel} 两项资源同排`).toBeLessThanOrEqual(1);
+        expect(groups[1]!.y, `${towerLabel} 工期整组换行`).toBeGreaterThan(groups[0]!.y);
+        expect(Math.abs(groups[1]!.x - groups[0]!.x), `${towerLabel} 工期与造价左对齐`).toBeLessThanOrEqual(1);
+        expect(Math.abs(groups[1]!.y - groups[0]!.bottom - 8), `${towerLabel} 造价与工期垂直间距`).toBeLessThanOrEqual(1);
 
-    await openHash('/building/276', { ready: '#building h1', viewport: { width, height: 844 }, waitFonts: true });
-    groups = await heroCostGeometry(page);
-    expect(groups).toHaveLength(2);
-    expect(groups[0]!.height).toBeGreaterThanOrEqual(44);
-    expect(groups[0]!.items.map((item) => item.text)).toEqual(['1000木材', '1000黄金', '1000石料']);
-    for (const item of groups[0]!.items) {
-      expect(item.visible, `${width}px 世界奇观 ${item.text} 完整可见`).toBe(true);
-      expect(item.clippedX, `${width}px 世界奇观 ${item.text} 无横向裁切`).toBe(false);
+        const wonderLabel = `${width}px ${theme} /building/276`;
+        await openHash('/building/276', { ready: '#building h1', viewport: { width, height: 844 }, theme, waitFonts: true });
+        expect(compactWhitespace(await page.locator('[data-t="hero-cost-pills"]').innerText())).toBe(expectedTexts[276]);
+        groups = await expectPillBasics(page, wonderLabel);
+        await evidence.record(page, { id: 276, width, height: 844, requestedTheme: theme });
+        expect(groups[0]!.items.map((item) => item.text)).toEqual(['1000木材', '1000黄金', '1000石料']);
+        expect(groups[1]!.items.map((item) => item.text)).toEqual(['3500秒']);
+      }
     }
-    await expectNoWrappedNums(page, '[data-t="hero-cost-pills"]', `${width}px 世界奇观数字与单位不拆行`);
-  }
 
-  for (const width of [720, 1280] as const) {
-    for (const id of [82, 1665, 276] as const) {
-      await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width, height: 900 }, waitFonts: true });
-      const groups = await heroCostGeometry(page);
-      expect(groups).toHaveLength(2);
-      expect(Math.abs(groups[0]!.y - groups[1]!.y), `${width}px /building/${id} 造价与工期同排`).toBeLessThanOrEqual(1);
+    for (const width of [720, 1280] as const) {
+      for (const id of [82, 1665, 276] as const) {
+        const label = `${width}px /building/${id}`;
+        await openHash(`/building/${id}`, { ready: '#building h1', viewport: { width, height: 900 }, waitFonts: true });
+        const groups = await expectPillBasics(page, label);
+        await evidence.record(page, { id, width, height: 900, requestedTheme: null });
+        expect(Math.abs(groups[0]!.y - groups[1]!.y), `${label} 造价与工期同排`).toBeLessThanOrEqual(1);
+      }
     }
+    await evidence.recordExtraWide(page, openHash);
+    evidence.markCompleted();
+  } finally {
+    evidence.flush();
   }
 });
 
