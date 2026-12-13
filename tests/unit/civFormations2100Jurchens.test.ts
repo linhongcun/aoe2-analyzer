@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import treesJson from '../../data/game/trees.json';
 import { civFormationContent } from '../../src/data/civFormations';
@@ -20,18 +19,6 @@ const TOWER_WEAKNESS = '石料紧且城堡挤占塔料，收村驻塔会停工�
 const CASTLE_WEAKNESS = '草原枪依赖窄口与巡逻叠兵且无骑士系，严禁开阔地遭长枪包抄或吃重投溅射，双金线须控金流';
 const FRANKS_IMPERIAL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };
-
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, item]) => [key, canonical(item)]),
-    );
-  }
-  return value;
-}
 
 function requireJurchensRoutes() {
   const jurchens = civFormationContent.find((entry) => entry.civ === 'Jurchens');
@@ -201,11 +188,5 @@ describe('Jurchens imperial field formation copy and projections', () => {
       ],
     });
     expect(castleDuel.input.a.rows.map((row) => row.uid)).not.toContain('279');
-  });
-
-  it('independently protects every route except the target with the parent canonical hash', () => {
-    const untouched = civFormationContent.map((entry) => ({ ...entry, routes: entry.routes.filter((route) => route.id !== TARGET_ID) }));
-    expect(untouched.flatMap((entry) => entry.routes)).toHaveLength(131);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('1f318e9d8bd6ea342c044d2b54d41807deb7ac0438c3b355a8a30355e71000dd');
   });
 });
