@@ -1,9 +1,28 @@
-import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { validateMapsTables, type MapsTableDetail } from './mapsTableValidation';
+import type { MapsTableDetail } from './mapsTableValidation';
+import { openAllDetails } from './relicDetails412';
+import type { TableStyle } from './staticSweepValidation';
 
-export type TableStyle = { cls: string; display: string; overflowX: string; tr: string | null; td: string | null };
+export {
+  EXPECTED_STATIC_PAGE_COUNT,
+  REQUIRED_STATIC_ROUTES,
+  STATIC_TABLE_WIDTHS,
+  assertCompleteRecord,
+  assertStaticPageInventory,
+  assertTableGoldenCoverage,
+  createTableFixtureWriter,
+  explicitTableKeyOwners,
+  hashesInText,
+  inspectTableGoldenCoverage,
+  loadKnownSha256Set,
+  staticPageFailures,
+  staticSweepMode,
+  staticSweepPlan,
+  type FixtureGroup,
+  type TableGoldenCoverageReport,
+  type TableStyle,
+} from './staticSweepValidation';
+
 export interface StaticPageSample {
   readonly tables: TableStyle[];
   readonly tableDetails: MapsTableDetail[];
@@ -11,75 +30,83 @@ export interface StaticPageSample {
   readonly mapId: string | null;
   readonly matchSize: string | null;
 }
-type FixtureGroup = { file: string; keys: string[]; golden: Record<string, TableStyle[]> };
 
-export function loadKnownSha256Set(): Set<string> {
-  const pins = JSON.parse(readFileSync('data/sources/data_sources.json', 'utf8')) as {
-    sources: Record<string, { sha256?: string }>;
-  };
-  const known = new Set<string>(
-    Object.values(pins.sources)
-      .map((s) => s.sha256)
-      .filter((sha): sha is string => Boolean(sha))
-      .map((sha) => sha.toLowerCase()),
-  );
-  for (const dir of ['data/game', 'data/content']) {
-    for (const file of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-      for (const m of readFileSync(`${dir}/${file}`, 'utf8').matchAll(/"\w*sha256\w*"\s*:\s*"([0-9a-fA-F]{64})"/gi)) {
-        known.add(m[1]!.toLowerCase());
+interface FormationsReadySnapshot {
+  readonly pageVisible: boolean;
+  readonly h1Text: string;
+  readonly emptyVisible: boolean;
+  readonly emptyText: string;
+  readonly loadingCount: number;
+  readonly errorCount: number;
+}
+
+async function readFormationsReadySnapshot(page: Page): Promise<FormationsReadySnapshot> {
+  return page.evaluate(() => {
+    const isVis = (el: Element | null): boolean => {
+      if (!el) return false;
+      for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+        if (cur.hasAttribute('hidden')) return false;
+        const cs = getComputedStyle(cur);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.opacity === '0') return false;
       }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && el.getClientRects().length > 0;
+    };
+    const main = document.querySelector('main');
+    if (!main) {
+      return { pageVisible: false, h1Text: '', emptyVisible: false, emptyText: '', loadingCount: 0, errorCount: 0 };
     }
-  }
-  return known;
-}
-
-export function hashesInText(text: string, known: ReadonlySet<string>): string[] {
-  return [...text.matchAll(/[0-9a-f]{16,}/gi)]
-    .map((m) => m[0])
-    .filter((run) => run.length >= 64 || [...known].some((h) => h.startsWith(run.toLowerCase().slice(0, 16))));
-}
-
-export function explicitTableKeyOwners(groups: FixtureGroup[]) {
-  const owners = new Map<string, string>();
-  for (const group of groups) {
-    assert.deepEqual(Object.keys(group.golden).sort(), [...group.keys].sort(), `Table fixture keys must match explicit owners: ${group.file}`);
-    for (const key of group.keys) {
-      assert.ok(!owners.has(key), `Table fixture ownership overlaps: ${key}`);
-      assert.ok(Array.isArray(group.golden[key]), `Missing explicit table expectation: ${key}`);
-      owners.set(key, group.file);
-    }
-  }
-  return owners;
-}
-
-export function createTableFixtureWriter(groups: FixtureGroup[]) {
-  const owners = explicitTableKeyOwners(groups);
-  return (tables: Record<string, TableStyle[]>, write: (file: string, text: string) => void = writeFileSync) => {
-    assert.deepEqual(
-      Object.keys(tables).sort(),
-      [...owners.keys()].sort(),
-      'Recorded table keys must match explicit owners; missing or unassigned records are rejected',
+    const pageRoot = main.querySelector('[data-testid="formations-page"]');
+    const h1 = main.querySelector('h1');
+    const emptyCard = main.querySelector('[data-testid="formations-empty"]');
+    const loadingNodes = [...main.querySelectorAll('[data-testid="formations-loading"]')].filter((el) => isVis(el));
+    const errorNodes = [...main.querySelectorAll('[data-testid="formations-error"], [data-testid="formations-invalid-civ"], [role="alert"]')].filter((el) =>
+      isVis(el),
     );
-    for (const key of owners.keys()) assert.ok(Array.isArray(tables[key]), `Missing explicit recorded table value: ${key}`);
-    for (const group of groups) write(group.file, JSON.stringify(Object.fromEntries(group.keys.map((key) => [key, tables[key]])), null, 1) + '\n');
-  };
+    return {
+      pageVisible: isVis(pageRoot),
+      h1Text: isVis(h1) ? (h1?.textContent ?? '').replace(/\s+/g, ' ').trim() : '',
+      emptyVisible: isVis(emptyCard),
+      emptyText: isVis(emptyCard) ? (emptyCard?.textContent ?? '').replace(/\s+/g, ' ').trim() : '',
+      loadingCount: loadingNodes.length,
+      errorCount: errorNodes.length,
+    };
+  });
 }
 
-/** Both widths retain their own cold visits; only the 1280 hash read shares a visit. */
-export function staticSweepPlan(routes: string[], groups = 8, record = false) {
-  assert.ok(routes.length && new Set(routes).size === routes.length, 'Static route list must be nonempty and unique');
-  assert.ok(Number.isSafeInteger(groups) && groups > 0, 'Invalid static sweep grouping');
-  return [360, 1280].flatMap((width) =>
-    Array.from({ length: groups }, (_, group) => ({
-      width,
-      group,
-      routes: routes.filter((_, index) => index % groups === group),
-      families: width === 1280 && !record ? ['table', 'hash'] : ['table'],
-    })),
-  );
+/** 阵容推荐未选文明态就绪检查：加载中或报错态不得被当作零表，须实见「阵容推荐」与「先选一个文明」后再展开详情（issue 2194）。 */
+export async function prepareFormationsStaticPage(page: Page, opts: { readonly timeout?: number; readonly expandDetails?: boolean } = {}) {
+  const width = page.viewportSize()?.width ?? 0;
+  let last: FormationsReadySnapshot | null = null;
+  const pollOpts = opts.timeout !== undefined ? { timeout: opts.timeout } : undefined;
+  try {
+    await expect
+      .poll(async () => {
+        last = await readFormationsReadySnapshot(page);
+        if (last.loadingCount > 0) return 'loading';
+        if (last.errorCount > 0) return 'error';
+        if (last.pageVisible && last.h1Text.includes('阵容推荐') && last.emptyVisible && last.emptyText.includes('先选一个文明')) {
+          return 'ready';
+        }
+        return 'not-ready';
+      }, pollOpts)
+      .toBe('ready');
+  } catch {
+    const snap = last ?? (await readFormationsReadySnapshot(page));
+    if (snap.loadingCount > 0) {
+      throw new Error(`@${width} #/formations：页面仍处于加载状态（loading=${snap.loadingCount}），不得将加载中当作零表`);
+    }
+    if (snap.errorCount > 0) {
+      throw new Error(`@${width} #/formations：页面处于报错状态（error=${snap.errorCount}），不得将报错当作零表`);
+    }
+    throw new Error(
+      `@${width} #/formations：未就绪，缺少「阵容推荐」与「先选一个文明」空态（pageVisible=${snap.pageVisible}，h1=「${snap.h1Text}」，emptyVisible=${snap.emptyVisible}）`,
+    );
+  }
+  if (opts.expandDetails !== false) {
+    await openAllDetails(page);
+  }
 }
-
-export const staticSweepMode = (record: boolean) => (record ? ('default' as const) : ('parallel' as const));
 
 export async function coldStaticPage(page: Page, route: string, ready: (page: Page, route: string) => Promise<void>) {
   await page.goto('about:blank');
@@ -147,39 +174,4 @@ export async function sampleStaticPage(page: Page, opts: { readonly includeText?
 
 export async function tableStyles(page: Page): Promise<TableStyle[]> {
   return (await sampleStaticPage(page)).tables;
-}
-
-/** Collect both independent assertion families before either is reported. */
-export function staticPageFailures(
-  observation: {
-    route: string;
-    width: number;
-    text: string;
-    tables: TableStyle[];
-    expected: TableStyle[];
-    tableDetails?: readonly MapsTableDetail[];
-    mapId?: string | null;
-    matchSize?: string | null;
-  },
-  findHashes: (text: string) => string[],
-) {
-  const { route, width, text, tables, expected, tableDetails, mapId = null, matchSize = null } = observation;
-  const hashes = width === 1280 ? findHashes(text) : [];
-  const badHashes = hashes.length ? [`#${route}：${hashes.map((h) => h.slice(0, 16) + '…').join('、')}`] : [];
-  if (route === '/maps' && tableDetails) {
-    return {
-      badHashes,
-      tableDiffs: validateMapsTables({ width, route, mapId, matchSize, expected, details: tableDetails }),
-    };
-  }
-  return {
-    badHashes,
-    tableDiffs: JSON.stringify(tables) === JSON.stringify(expected) ? [] : [`#${route}：main ${JSON.stringify(expected)} → 现在 ${JSON.stringify(tables)}`],
-  };
-}
-
-export function assertCompleteRecord(tables: Record<string, TableStyle[]>, seen: Set<string>, expected: string[]) {
-  assert.deepEqual([...seen].sort(), [...expected].sort(), 'Recorded visits must cover every explicit table owner');
-  assert.deepEqual(Object.keys(tables).sort(), [...expected].sort(), 'Recorded table keys must match explicit owners');
-  for (const key of expected) assert.ok(Array.isArray(tables[key]), `Missing explicit recorded table value: ${key}`);
 }

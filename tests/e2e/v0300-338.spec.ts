@@ -5,12 +5,18 @@ import { guardPage, WIDTHS, wrappedNums } from './fixtures';
 import { prepareMapsStaticPage } from './mapsStaticSweep';
 import { openAllDetails } from './relicDetails412';
 import {
+  EXPECTED_STATIC_PAGE_COUNT,
+  REQUIRED_STATIC_ROUTES,
+  STATIC_TABLE_WIDTHS,
   assertCompleteRecord,
+  assertStaticPageInventory,
+  assertTableGoldenCoverage,
   coldStaticPage,
   createTableFixtureWriter,
   explicitTableKeyOwners,
   hashesInText,
   loadKnownSha256Set,
+  prepareFormationsStaticPage,
   sampleStaticPage,
   staticPageFailures,
   staticSweepMode,
@@ -292,14 +298,21 @@ async function openDetailsWithPlayerReadiness(page: Page, route: string) {
     await prepareMapsStaticPage(page);
     return;
   }
+  if (route === '/formations') {
+    await prepareFormationsStaticPage(page);
+    return;
+  }
   await openAllDetails(page);
 }
 const SHARDS = 8;
+// 后续增删或改名静态入口时，变更作者须在同一 PR 对账路由差异、精确总数、双宽实测与主基准登记，并由复核者核对（issue 2194）。
 test.describe('#338 除「关于数据」外全站不显示 sha256', () => {
   test.describe.configure({ mode: 'parallel' });
-  test('守卫：页面清单含市场与文物收入页，精确 846 页', () => {
-    expect(PAGES).toEqual(expect.arrayContaining(['/market', '/relic-income']));
-    expect(PAGES).toHaveLength(846);
+  test('守卫：页面清单含阵容推荐、市场与文物收入页，精确 847 页', () => {
+    assertStaticPageInventory(PAGES, {
+      expectedCount: EXPECTED_STATIC_PAGE_COUNT,
+      requiredRoutes: REQUIRED_STATIC_ROUTES,
+    });
   });
   // Manual recording keeps the original standalone hash selection; normal runs share the 1280 table visit.
   if (RECORD_TABLES)
@@ -324,7 +337,7 @@ test.describe('#338 除「关于数据」外全站不显示 sha256', () => {
 // 录制（在 main ead4c34 或同等表格样式的构建上，单 worker；fixture 于 5c9326f 录制，#339→ead4c34 未改表格 CSS）：
 //   V0300_RECORD=1 BASE_URL=… npx playwright test tests/e2e/v0300-338.spec.ts -g '其他页面表格' --workers=1
 const TABLES_FIXTURE = 'data/fixtures/e2e/fixtures/v0300-338-tables.json';
-const TABLE_WIDTHS = [360, 1280] as const;
+const TABLE_WIDTHS = STATIC_TABLE_WIDTHS;
 const recordedTables: Record<string, TableStyle[]> = {};
 const recordedVisits = new Set<string>();
 const historicalTableGolden: Record<string, TableStyle[]> = existsSync(TABLES_FIXTURE)
@@ -366,13 +379,8 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
   });
   test('守卫：基准已录制，覆盖全部非「关于数据」静态页、两个宽度，并且确实录到了表格', () => {
     test.skip(RECORD_TABLES);
-    for (const w of TABLE_WIDTHS)
-      expect(
-        PAGES.filter((r) => !(`${w} ${r}` in tableGolden)),
-        `@${w} 未录制的页面`,
-      ).toEqual([]);
-    const withTables = Object.values(tableGolden).filter((ts) => ts.length > 0).length;
-    expect(withTables, '防空转：录到表格的页面×宽度').toBeGreaterThan(20);
+    const report = assertTableGoldenCoverage(PAGES, TABLE_WIDTHS, tableGolden, { minWithTables: 20 });
+    expect(report.actualKeyCount).toBe(report.expectedKeyCount);
   });
   for (const { width, group: shard, routes: mine, families } of staticSweepPlan(PAGES, SHARDS, RECORD_TABLES))
     test(`@${width} 全部静态页（第 ${shard + 1}/${SHARDS} 组）：main 里每张表格的 display、overflow-x 及首行 tr / td 的 display 不变`, async ({ page }) => {
@@ -393,6 +401,7 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
           recordedTables[key] = got;
           recordedVisits.add(key);
         } else {
+          const expected = Object.prototype.hasOwnProperty.call(tableGolden, key) ? tableGolden[key] : undefined;
           const failures = staticPageFailures(
             {
               route,
@@ -401,7 +410,7 @@ test.describe('#338 守卫：其他页面表格的 display / overflow-x 与 main
               tableDetails: sampled.tableDetails,
               mapId: sampled.mapId,
               matchSize: sampled.matchSize,
-              expected: tableGolden[key]!,
+              expected,
               text: sampled.text,
             },
             hashesIn,

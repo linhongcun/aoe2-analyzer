@@ -4821,6 +4821,7 @@
    "td": "table-cell"
   }
  ],
+ "360 /formations": [],
  "1280 /": [],
  "1280 /civs": [],
  "1280 /units": [],
@@ -9671,5 +9672,6 @@
    "tr": "table-row",
    "td": "table-cell"
   }
- ]
+ ],
+ "1280 /formations": []
 }
