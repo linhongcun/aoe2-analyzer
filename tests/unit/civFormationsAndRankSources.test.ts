@@ -155,12 +155,11 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
       'jurchens-steppe-siege-field',
       'mapuche-kona-bolas',
       'mapuche-kona-slinger',
-      'celts-halberdier-siege-deathball',
     ]);
-    expect(touchedIds.size).toBe(8);
+    expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
-    expect(untouched.flatMap((e) => e.routes)).toHaveLength(118);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('44128b040a6e4237bd1a35c8f563b943407bcd138f71c4a556eaae6fc73dc93c');
+    expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('144ceb040944089e87a35463dfa8d74c6865ea5a56c7ec5a310c8d4c360821f7');
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
       const route = routeById.get(id);
