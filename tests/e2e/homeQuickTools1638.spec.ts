@@ -9,7 +9,7 @@ const BENTO = [
 
 const QUICK = [
   { key: 'units', title: '单位百科', href: '#/units', desc: '查属性、克制和升级路线' },
-  { key: 'compare', title: '文明对比', href: '#/compare', desc: '对照文明差异、开局与陆海能力' },
+  { key: 'formations', title: '阵容推荐', href: '#/formations', desc: '按文明查配兵建议和阵容短板' },
   { key: 'production', title: '生产与费用', href: '#/production', desc: '算持续生产开销和训练总价' },
 ] as const;
 
@@ -85,7 +85,10 @@ test('issue 2084 Bento 区域多宽双主题几何、热区与 WCAG AA', async (
       const label = `${theme} ${viewport.width}x${viewport.height}`;
       expect(report.noHorizontalOverflow, label).toBe(true);
       expect(report.cards, label).toHaveLength(6);
-      expect(report.cards.every((c) => c.width >= 44 && c.height >= 44 && !c.overflowX), label).toBe(true);
+      expect(
+        report.cards.every((c) => c.width >= 44 && c.height >= 44 && !c.overflowX),
+        label,
+      ).toBe(true);
 
       const axe = await new AxeBuilder({ page }).include('.home-bento-wrap').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
       expect(axe.violations, label).toEqual([]);
@@ -100,7 +103,7 @@ test('issue 2084 首页搜索条触发全局搜索空态 6 项直达零回归', 
   const input = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
   await expect(input).toBeVisible();
   const quickOptions = await readSearchOptions(dialog);
-  expect(quickOptions.map((item) => item.title)).toEqual(['沙盘', '单位 PK', '生产与费用', '科技模拟器', '文明对比', '文明']);
+  expect(quickOptions.map((item) => item.title)).toEqual(['沙盘', '单位 PK', '生产与费用', '科技模拟器', '阵容推荐', '文明']);
   expect(quickOptions.find((item) => item.title === '生产与费用')?.note).toBe('查看生产供给、训练费用和跨文明训练对照。');
-  expect(quickOptions.find((item) => item.title === '文明对比')?.note).toBe('对照文明差异、参考开局与陆海能力'.replace('陆海能力', '陆战、海战客观能力'));
+  expect(quickOptions.find((item) => item.title === '阵容推荐')?.note).toBe('按文明查看配兵建议、核心短板和测算入口');
 });

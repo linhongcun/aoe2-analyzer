@@ -1,6 +1,6 @@
 /** issue 1794: pure URL protocol for the extensible 1v1 dashboard shell. */
-import { asSearchParams, setIfNotDefault } from '../shared/utils/queryCodec';
-import type { EvalAge, EvalTheater, GoldState } from './civEvaluationTypes';
+import { asSearchParams } from '../shared/utils/queryCodec';
+import type { EvalTheater } from './civEvaluationTypes';
 
 export const DASHBOARD_VIEW_KEYS = ['windows', 'nogold', 'ceilings', 'early', 'economy', 'combat'] as const;
 export type DashboardViewKey = (typeof DASHBOARD_VIEW_KEYS)[number];
@@ -83,17 +83,6 @@ export function updateDashboardViewSearch(view: DashboardViewMeta, currentSearch
   }
   const serialized = params.toString();
   return serialized ? `?${serialized}` : '';
-}
-
-export function buildCompareEvalHref(opts: { a: string; b?: string; theater?: EvalTheater; age?: EvalAge; gold?: GoldState }): string {
-  const theater: EvalTheater = opts.theater ?? 'land', age: EvalAge = opts.age ?? 4;
-  const gold: GoldState = theater === 'naval' ? 'full' : (opts.gold ?? 'full');
-  const params = new URLSearchParams({ a: opts.a });
-  setIfNotDefault(params, 'b', opts.b);
-  setIfNotDefault(params, 'theater', theater, 'land');
-  setIfNotDefault(params, 'age', age, 4);
-  if (theater === 'land') setIfNotDefault(params, 'gold', gold, 'full');
-  return `/compare?${params.toString()}#compare-eval`;
 }
 
 function parseHashPath(browserHash: string): { pathname: string; search: string; hash: string } | null {

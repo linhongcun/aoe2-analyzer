@@ -2,7 +2,7 @@ import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums
 
 /**
  * 全站参数化健康巡检：
- * 覆盖 pageRegistry.ts 中全部 21 个活跃页面 + 5 类代表性详情路由的：
+ * 覆盖 pageRegistry.ts 中全部 20 个活跃页面 + 5 类代表性详情路由的：
  * 1. 无运行时/控制台错误加载与唯一可见 h1；
  * 2. 桌面（1280×900）与 360px 窄屏零横向溢出、`.num`/`.nw` 零折行；
  * 3. 代表性页面双主题 Axe WCAG 2.0 AA 无障碍扫描；
@@ -25,7 +25,6 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
   { path: '/maps', ready: '.map-guide', h1: /地图/ },
   { path: '/bonuses', ready: '#blist li', h1: /文明加成/ },
   { path: '/sandbox', ready: '#builds .cbo-layout', h1: /沙盘/, axe: true },
-  { path: '/compare', ready: '#ctab tr', h1: /文明对比/, axe: true },
   { path: '/dashboard', ready: '#dashboard', h1: /数据看板/ },
   { path: '/simulator', ready: '#simwork .simtab', h1: /科技模拟器/, axe: true },
   { path: '/duel', ready: '#duel-res .duel-win', h1: /单位 PK/, axe: true },
@@ -48,7 +47,7 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
 
 const AXE_ROUTES = ACTIVE_ROUTES.filter((r) => r.axe);
 
-test('全站 26 条活跃路由桌面端（1280×900）加载、唯一 h1、无溢出与数字不折行', async ({ page, openHash }) => {
+test('全站 25 条活跃路由桌面端（1280×900）加载、唯一 h1、无溢出与数字不折行', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const route of ACTIVE_ROUTES) {
@@ -61,7 +60,7 @@ test('全站 26 条活跃路由桌面端（1280×900）加载、唯一 h1、无�
   }
 });
 
-test('全站 26 条活跃路由窄屏（360×760）加载、无水平溢出与数字不折行', async ({ page, openHash }) => {
+test('全站 25 条活跃路由窄屏（360×760）加载、无水平溢出与数字不折行', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 360, height: 760 });
   for (const route of ACTIVE_ROUTES) {
@@ -118,6 +117,9 @@ test('全量历史下线与兼容重定向路由单次 replace 落地且不污�
     ['/tree/Britons', '#/civ/Britons#techtree', '#detail h1'],
     ['/garrison', '#/garrison-healing', '[data-testid="garrison-healing-page"]'],
     ['/garrison-general', '#/garrison-healing', '[data-testid="garrison-healing-page"]'],
+    ['/compare', '#/', '#home'],
+    ['/compare?a=Franks&b=Britons', '#/', '#home'],
+    ['/compare?theater=naval#compare-eval', '#/', '#home'],
     ['/builds?bo=scouts-18&civ=Franks', '#/sandbox?civ=Franks', '[data-testid="bo-legacy-notice"]'],
     ['/civ/Armenians#formations', '#/formations?civ=Armenians', '[data-testid="formations-result"]'],
   ];
@@ -149,17 +151,17 @@ test('404 未知路由、拼写建议、退役页零残留与恢复入口', asyn
   await expect(page.locator('#home')).toBeVisible();
 
   // 有效拼写建议跳转 + 退役路径不出现在建议中
-  await openHash('/compar', { ready: '.not-found-page' });
-  const compareSuggestion = page.locator('.not-found-suggestions a[href="#/compare"]');
-  await expect(compareSuggestion).toBeVisible();
-  await compareSuggestion.click();
-  await expect(page).toHaveURL(/#\/compare$/);
+  await openHash('/simulat', { ready: '.not-found-page' });
+  const simulatorSuggestion = page.locator('.not-found-suggestions a[href="#/simulator"]');
+  await expect(simulatorSuggestion).toBeVisible();
+  await simulatorSuggestion.click();
+  await expect(page).toHaveURL(/#\/simulator$/);
 
-  for (const retiredTypo of ['/team-bonuse', '/mathcup', '/trade-incom', '/match-revie']) {
+  for (const retiredTypo of ['/team-bonuse', '/mathcup', '/trade-incom', '/match-revie', '/compar']) {
     await openHash(retiredTypo, { ready: '.not-found-page' });
     const hrefs = await page.locator('.not-found-suggestions a').evaluateAll((els) => els.map((e) => e.getAttribute('href') ?? ''));
     for (const href of hrefs) {
-      expect(href).not.toMatch(/\/(matchup|team-bonuses|team-fit|trade-income|match-review|team-plan|start)(\/|$|\?)/);
+      expect(href).not.toMatch(/\/(compare|matchup|team-bonuses|team-fit|trade-income|match-review|team-plan|start)(\/|$|\?)/);
     }
   }
 

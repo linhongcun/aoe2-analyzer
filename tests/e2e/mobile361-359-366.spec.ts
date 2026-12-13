@@ -1,5 +1,4 @@
-// #361 面包屑热区、#359 科技链接虚线、#366 评分说明与「反馈给我们」不重叠。
-import AxeBuilder from '@axe-core/playwright';
+// #361 面包屑热区、#359 科技链接虚线。
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const NARROW = [360, 375, 390] as const;
@@ -120,47 +119,4 @@ test.describe('#359 科技链接虚线不再吃到时间轴留白', () => {
       expect(gap.covers).toBe(false);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     });
-});
-
-test.describe('#366 评估口径说明不被「数据来源与反馈」盖住', () => {
-  for (const theme of ['light', 'dark'] as const)
-    for (const w of NARROW)
-      test(`@${w} ${theme}：评估口径说明网格命中自己，「数据来源与反馈」仍 ≥44×44，axe target-size 0`, async ({ page }) => {
-        await go(page, '/compare?a=Franks&b=Britons', w, theme);
-        const btn = page.getByRole('button', { name: '评估口径说明' }).first();
-        await btn.click();
-        const pop = page.getByRole('dialog', { name: '客观评估口径说明' });
-        await expect(pop).toBeVisible();
-        const link = pop.getByRole('link', { name: /数据来源与反馈/ });
-        const grid = await btn.evaluate((button) => {
-          const r = button.getBoundingClientRect();
-          const misses: string[] = [];
-          for (const x of [0.1, 0.3, 0.5, 0.7, 0.9])
-            for (const y of [0.15, 0.5, 0.85]) {
-              const el = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
-              if (el?.closest('button') !== button) misses.push(`${x},${y}`);
-            }
-          const lr = document.querySelector('.rl-pop a')!.getBoundingClientRect();
-          const overlap = lr.left < r.right && lr.right > r.left && lr.top < r.bottom && lr.bottom > r.top;
-          return { misses, overlap };
-        });
-        expect(grid.misses).toEqual([]);
-        expect(grid.overlap).toBe(false);
-        const z = await hitSize(link);
-        expect(z.w).toBeGreaterThanOrEqual(44);
-        expect(z.h).toBeGreaterThanOrEqual(44);
-        const axe = await new AxeBuilder({ page }).include('.compare-eval-head').withRules(['target-size']).analyze();
-        expect(axe.violations).toEqual([]);
-      });
-
-  test('@1280：浮层不盖住评估口径说明', async ({ page }) => {
-    await go(page, '/compare?a=Franks&b=Britons', 1280, 'light', 900);
-    await page.getByRole('button', { name: '评估口径说明' }).first().click();
-    const overlap = await page.evaluate(() => {
-      const r = document.querySelector('button[aria-label="评估口径说明"]')!.getBoundingClientRect();
-      const lr = document.querySelector('.rl-pop a')!.getBoundingClientRect();
-      return lr.left < r.right && lr.right > r.left && lr.top < r.bottom && lr.bottom > r.top;
-    });
-    expect(overlap).toBe(false);
-  });
 });

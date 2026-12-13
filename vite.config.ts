@@ -62,7 +62,6 @@ export default defineConfig({
         manualChunks(id) {
           const norm = id.replace(/\\/g, '/');
           if (norm.endsWith('/src/domain/relicIncome.ts')) return 'relic-logic';
-          if (norm.endsWith('/src/features/compare/components/CompareBoardShared.tsx')) return 'compare-board-shared';
         },
       },
     },

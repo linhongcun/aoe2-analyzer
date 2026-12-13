@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const PINS = JSON.parse(
   readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
@@ -37,7 +37,7 @@ const ROUTES: [string, string][] = [
   ['#tree', '#grid .card'],
   ['#tree/Britons', '.tree .tcell'],
   ['#dlc', '#grid .card'],
-  ['#compare', '#ctab tr'],
+  ['#compare', '#home [data-testid="home-catalog"]'],
   ['#/duel', '#duel-res .duel-win'],
   ['#/bonuses', '#blist li'],
   ['#/civ/Franks/bonus/2', '#bonus h1'],
@@ -123,7 +123,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/units', '#ugrid .unit-row'],
     ['#/buildings', '#bgrid .card'],
     ['#/techs', '#tgrid .tech-row'],
-    ['#/compare', '#ctab tr'],
+    ['#/formations', '[data-testid="formations-page"]'],
     ['#/simulator', '#simwork .simtab'],
     ['#/duel', '#duel-res .duel-win'],
     ['#/sandbox', '#builds .cbo-layout'],
@@ -177,7 +177,7 @@ test('nav: 工具 dropdown toggles on click, closes on outside click and Esc', a
   await expect(panel).toBeHidden();
   await tools.click();
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
-  await expect(panel.getByRole('link', { name: '文明对比' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: '阵容推荐' })).toBeVisible();
   // 分组面板较大，会盖住首页正文；点面板以外的页面空白处。
   await page.mouse.click(4, 890);
   await expect(panel).toBeHidden();
@@ -316,18 +316,18 @@ test('tech affects groups upgrade lines into one chip', async ({ page }) => {
 });
 
 test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ page }) => {
-  await page.goto('./#/compare');
-  await page.locator('#ca').click();
+  await page.goto('./#/duel?a=4.Franks.4.f.');
+  await page.locator('#duel-a-civ').click();
   await expect(page.locator('.cp-panel [role="option"]')).toHaveCount(56);
   await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
-  await page.keyboard.type('法兰');
-  // 等列表过滤出 Franks 再选，避免 Enter 抢在过滤前选中第一项
-  const franks = page.locator('.cp-panel [data-civ="Franks"]');
-  await expect(franks).toBeVisible();
-  await franks.click();
-  await expect(page.locator('#ca')).toHaveAttribute('data-value', 'Franks');
-  await expect(page.locator('#ca')).toBeFocused();
-  await page.locator('#cb').click();
+  await page.keyboard.type('不列颠');
+  // 等列表过滤出 Britons 再选，避免 Enter 抢在过滤前选中第一项
+  const britons = page.locator('.cp-panel [data-civ="Britons"]');
+  await expect(britons).toBeVisible();
+  await britons.click();
+  await expect(page.locator('#duel-a-civ')).toHaveAttribute('data-value', 'Britons');
+  await expect(page.locator('#duel-a-civ')).toBeFocused();
+  await page.locator('#duel-b-civ').click();
   await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.cp-panel')).toHaveCount(0);
@@ -346,8 +346,8 @@ test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ 
 
 test('CivPicker opens as bottom sheet on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/compare');
-  await page.locator('#cb').click();
+  await page.goto('./#/duel');
+  await page.locator('#duel-b-civ').click();
   const box = await page.locator('.cp-panel').boundingBox();
   expect(box!.width).toBeGreaterThan(380);
   expect(Math.round(box!.y + box!.height)).toBeGreaterThanOrEqual(843);
@@ -501,104 +501,6 @@ test('sandbox defaults to free planner without preset catalog and degrades legac
   await page.goto('./#/builds?bo=scouts-18');
   await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线');
   await expect(page).toHaveURL(/#\/sandbox$/);
-});
-
-test('rating help: beside 能力评分, opens/closes by click, outside click and Esc, focus moves in and back', async ({ page }) => {
-  await page.goto('./#/compare');
-  const basis = page.getByTestId('compare-rating-basis');
-  await expect(basis).toContainText('DE 188329');
-  await expect(basis).toContainText('不是胜率或精确战力');
-  await expect(basis).not.toContainText('规则待核');
-  const head = page.locator('#compare .ratehead');
-  await expect(head).toContainText('客观能力评估（陆战 7 维）');
-  await expect(head).toContainText('DE 188329 数据派生');
-  const btn = head.getByRole('button', { name: '评估口径说明' });
-  const box = await btn.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  const pop = page.getByRole('dialog', { name: '客观评估口径说明' });
-  await expect(pop).toBeHidden();
-  await btn.click();
-  await expect(pop).toBeVisible();
-  await expect(pop).toBeFocused();
-  await expect(pop).toContainText('不是胜率或精确战力');
-  await expect(pop).toContainText('DE 188329');
-  await expect(pop).toContainText('陆战 7 维与海战 6 维');
-  await expect(pop.getByRole('link', { name: /数据来源与反馈/ })).toHaveAttribute('href', /issues\/new/);
-  await expect(btn).toHaveAttribute('aria-expanded', 'true');
-  await page.locator('#compare .lhead h1').click();
-  await expect(pop).toBeHidden();
-  await btn.click();
-  await expect(pop).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(pop).toBeHidden();
-  await expect(btn).toBeFocused();
-  await btn.click();
-  await btn.click();
-  await expect(pop).toBeHidden();
-});
-
-test('rating help on mobile: 44px target, popover spans the card width', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/compare');
-  const head = page.locator('#compare .ratehead');
-  const btn = head.getByRole('button', { name: '评估口径说明' });
-  const b = await btn.boundingBox();
-  expect(b!.width).toBeGreaterThanOrEqual(44);
-  expect(b!.height).toBeGreaterThanOrEqual(44);
-  await btn.click();
-  const pop = page.getByRole('dialog', { name: '客观评估口径说明' });
-  const h = await head.boundingBox();
-  const p = await pop.boundingBox();
-  expect(Math.abs(p!.x - h!.x)).toBeLessThan(1);
-  expect(Math.abs(p!.width - h!.width)).toBeLessThan(1);
-});
-
-test('rating label stays on compare', async ({ page }) => {
-  const pageErrors: string[] = [];
-  const failedRequests: { url: string; error: string }[] = [];
-  const recordError = (error: Error) => {
-    if (pageErrors.length < 20) pageErrors.push(error.message.slice(0, 500));
-  };
-  const recordRequest = (request: Request) => {
-    if (failedRequests.length < 20) failedRequests.push({ url: request.url().slice(0, 500), error: (request.failure()?.errorText ?? '').slice(0, 500) });
-  };
-  page.on('pageerror', recordError);
-  page.on('requestfailed', recordRequest);
-  try {
-    await page.goto('./#/compare');
-    await expect(page.locator('#compare .ratehead')).toContainText('DE 188329 数据派生');
-  } catch (error) {
-    // Keep the original failure; a stalled renderer must not prevent a bounded log snapshot.
-    try {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let state: unknown;
-      try {
-        state = await Promise.race([
-          page.evaluate(() => ({
-            url: location.href.slice(0, 500),
-            readyState: document.readyState,
-            compare: !!document.querySelector('#compare'),
-            mainText: (document.querySelector('main')?.innerText ?? '').slice(0, 1600),
-          })),
-          new Promise((resolve) => {
-            timer = setTimeout(() => resolve({ snapshot: 'unavailable after 500ms' }), 500);
-          }),
-        ]);
-      } catch (snapshotError) {
-        state = { snapshotError: snapshotError instanceof Error ? snapshotError.message.slice(0, 500) : 'snapshot rejected' };
-      } finally {
-        if (timer !== undefined) clearTimeout(timer);
-      }
-      console.info('rating-label-failure-diagnostic ' + JSON.stringify({ currentURL: page.url().slice(0, 500), state, pageErrors, failedRequests }));
-    } catch {
-      // Diagnostic errors must not replace the assertion or navigation error.
-    }
-    throw error;
-  } finally {
-    page.off('pageerror', recordError);
-    page.off('requestfailed', recordRequest);
-  }
 });
 
 test('#31 Ctrl+K 搜到开局流程与开局名', async ({ page }) => {

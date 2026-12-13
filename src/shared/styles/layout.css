@@ -142,15 +142,6 @@ nav.crumbs .ic { width: 13px; height: 13px; }
 /* 首页 */
 
 /* 能力评分标注：主观评分小字 + 问号按钮 + 说明浮层 */
-.ratehead {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-}
-.ratehead h4 { margin: 0; }
 .rl-wrap { position: relative; display: inline-flex; }
 .rl-btn {
   display: inline-flex;

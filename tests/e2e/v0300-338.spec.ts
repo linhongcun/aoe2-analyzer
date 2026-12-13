@@ -308,7 +308,7 @@ const SHARDS = 8;
 // 后续增删或改名静态入口时，变更作者须在同一 PR 对账路由差异、精确总数、双宽实测与主基准登记，并由复核者核对（issue 2194）。
 test.describe('#338 除「关于数据」外全站不显示 sha256', () => {
   test.describe.configure({ mode: 'parallel' });
-  test('守卫：页面清单含阵容推荐、市场与文物收入页，精确 847 页', () => {
+  test('守卫：页面清单含阵容推荐、市场与文物收入页，精确 846 页', () => {
     assertStaticPageInventory(PAGES, {
       expectedCount: EXPECTED_STATIC_PAGE_COUNT,
       requiredRoutes: REQUIRED_STATIC_ROUTES,

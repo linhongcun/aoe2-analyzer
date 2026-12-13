@@ -26,23 +26,23 @@ export const SECTION_GROUPS = [
   },
   {
     key: 'reference',
-    title: '资料与对比',
-    desc: '对照文明差异与能力评估，查文明、单位、建筑、科技、加成与地图。',
-    order: ['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
+    title: '资料与数据',
+    desc: '看 1v1 数据，查文明、单位、建筑、科技、地图与加成。',
+    order: ['dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
   },
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
 
 /** 全局搜索空态直达的高频页面（Issue 1282），名称与图标均从 PAGES 单源派生。 */
-export const SEARCH_QUICK_KEYS = ['sandbox', 'duel', 'production', 'simulator', 'compare', 'civs'] as const;
+export const SEARCH_QUICK_KEYS = ['sandbox', 'duel', 'production', 'simulator', 'formations', 'civs'] as const;
 
 /** 首页核心入口 01-04 的 UX 选择顺序；路径、名称、图标和说明仍全部由 PAGES 单源派生（issue 1777）。 */
-export const HOME_CORE_KEYS = ['civs', 'units', 'production', 'compare'] as const;
+export const HOME_CORE_KEYS = ['civs', 'units', 'production', 'formations'] as const;
 
 /** 懒加载页面组件 id。真正的 import() 在 src/app/pageRegistry.tsx（shared 不能引用 features）。 */
 export const LAZY_COMPONENTS = [
   'CivList', 'CivDetail', 'BonusDetail', 'BonusList', 'UnitList', 'UnitDetail', 'TechList', 'TechDetail',
-  'Compare', 'Dashboard', 'BuildingList', 'BuildingDetail', 'Duel', 'Siege', 'Production', 'EcoPayoff',
+  'Dashboard', 'BuildingList', 'BuildingDetail', 'Duel', 'Siege', 'Production', 'EcoPayoff',
   'Market', 'Construction', 'GarrisonHealing', 'RelicIncome', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps', 'Formations',
 ] as const;
 export type LazyComponentId = (typeof LAZY_COMPONENTS)[number];
@@ -164,14 +164,6 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     metaDescription: '基于 DE 188329 固定数据的 1v1 经济与开局沙盘：按文明、地图与目标自由推演开局流程与经济曲线。',
   },
   {
-    key: 'compare', path: '/compare', kind: 'page', lane: 'tool', group: 'reference',
-    label: '文明对比', en: 'Compare', icon: 'scale',
-    desc: '对照文明差异、参考开局与陆战、海战客观能力',
-    homeCoreDesc: '对照文明差异、开局与陆海能力', match: /^\/compare$/, component: 'Compare',
-    metaTitle: '文明对比',
-    metaDescription: '对照两个文明的资料差异、特色兵种、科技、团队加成、参考开局与基于游戏数据派生的陆战 7 维与海战 6 维客观能力及证据明细。各项指数不是胜率或精确战力。',
-  },
-  {
     key: 'dashboard', path: '/dashboard', kind: 'page', lane: 'tool', group: 'reference',
     label: '1v1 数据看板', en: '1v1 Dashboard', icon: 'chart-scatter',
     desc: '按 6 个常用专题速查 1v1 各时代强势、后期缺金、满科第一、提前解锁、经济爆兵与实战冷知识',
@@ -202,6 +194,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     key: 'formations', path: '/formations', kind: 'page', lane: 'tool', group: 'combat',
     label: '阵容推荐', en: 'Formations', icon: 'users',
     desc: '按文明查看配兵建议、核心短板和测算入口',
+    homeCoreDesc: '按文明查配兵建议和阵容短板',
     searchSub: '按文明查看配兵建议、核心短板和测算入口',
     match: /^\/formations\/?$/,
     aliases: ['civ-formations', 'formation', 'comp', 'comps'],
@@ -270,6 +263,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
 ];
 
 const REDIRECT_TUPLES: readonly RedirectTuple[] = [
+  ['compare', '/compare', '/', '文明对比已下线，旧书签回到首页'],
   ['events', '/events', '/', '赛事公告已移除，旧地址回到首页'],
   ['players', '/players', '/', '职业选手资料已移除，旧地址回到首页'],
   ['player-detail', '/players/:id', '/', '选手详情已移除，旧地址回到首页'],

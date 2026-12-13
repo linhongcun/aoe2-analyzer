@@ -62,18 +62,6 @@ const MODE_TASKS: SearchItem[] = [
   },
   {
     kind: 'page',
-    id: 'compare-naval-eval',
-    zh: '海战评估',
-    en: 'Naval Evaluation',
-    py: 'haizhanpinggu',
-    pyi: 'hzpg',
-    href: '/compare?theater=naval#compare-eval',
-    sub: '文明对比 · 定位两个文明的海战六维评估。',
-    aliases: ['海战能力', '对比海战', '海战对比', '海战 6 维', 'naval'],
-    badge: '子模式',
-  },
-  {
-    kind: 'page',
     id: 'duel-mixed',
     zh: '混编对战',
     en: 'Mixed Duel',

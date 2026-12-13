@@ -154,7 +154,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     ['civ-tool-builds', `/sandbox?civ=${c.en}`, '沙盘推演', 'compass'],
     ['civ-tool-production', `/production?civ=${c.en}`, '持续生产', 'factory'],
     ['civ-tool-train-total', `/production?mode=train-total&civ=${c.en}`, '训练总价', 'calculator'],
-    ['civ-tool-compare', `/compare?a=${c.en}`, '文明对比', 'scale'],
     ['civ-tool-formations', `/formations?civ=${c.en}`, '阵容推荐', 'users'],
   ] as const;
   const chapterState = (id: string) =>
@@ -255,9 +254,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                 <Link className="ds-cta-primary civ-techtree-cta" data-testid="civ-head-techtree" to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }} state={chapterState('techtree')} onClick={handleChapterClick('techtree')}>
                   <Icon name="git-branch" /><span>查看科技树</span>
                 </Link>
-                <Link className="civ-compare-cta" data-testid="civ-head-compare" to={`/compare?a=${c.en}`}>
-                  <Icon name="scale" /><span>文明对比</span>
-                </Link>
               </div>
             }
             actionsClassName="civ-identity-unique"
@@ -339,7 +335,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
               </div>
               <div className="civ-more-notes">
                 <p>以上工具只带入{c.zh}文明。</p>
-                <p>查看陆战 <span className="num nw">7</span> 维能力与评估依据，请打开「文明对比」。</p>
               </div>
             </section>
           </>
