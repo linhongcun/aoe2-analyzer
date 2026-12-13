@@ -278,15 +278,22 @@
     "routes": [
       {
         "id": "malians-light-cavalry-gbeto",
-        "title": "轻骑兵＋精锐飞刀女兵＋攻城器",
+        "title": "精锐飞刀女兵配轻型骑兵或冠军剑士",
         "age": 4,
         "units": {
           "core": [
-            546,
             1015
+          ],
+          "choices": [
+            [
+              546
+            ],
+            [
+              567
+            ]
           ]
         },
-        "weakness": "轻骑仍怕长戟，追击高射程弓手依赖侧袭与走位"
+        "weakness": "轻骑怕长戟，适合侧袭。遇长戟护弓，步兵升级齐、有余金可换冠军守线，别追骑射。攻城器按需另补。"
       },
       {
         "id": "malians-farimba-cav-champ-field",
