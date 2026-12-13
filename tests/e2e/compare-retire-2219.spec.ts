@@ -1,3 +1,8 @@
+import { cpSync, createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import { expect, test, type Locator, type Page } from './fixtures';
 
@@ -20,6 +25,93 @@ const REDIRECT_HASHES = [
 ] as const;
 
 const NOT_FOUND_HASHES = ['#/compar', '#/compare/foo', '#/compare-extra', '#/compare-facts', '#compare-facts', '#/compare-eval', '#compare-eval'] as const;
+
+const STATIC_TYPES: Record<string, string> = {
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.xml': 'application/xml; charset=utf-8',
+};
+
+function staticArtifactPath(root: string, requestUrl: string | undefined): string | null {
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(new URL(requestUrl ?? '/', 'http://static.invalid').pathname);
+  } catch {
+    return null;
+  }
+  const clean = normalize(pathname).replace(/^([/\\])+/, '');
+  const file = resolve(root, clean);
+  if (file !== root && !file.startsWith(root + sep)) return null;
+  let target = file;
+  if (existsSync(target) && statSync(target).isDirectory()) target = join(target, 'index.html');
+  return existsSync(target) && statSync(target).isFile() ? target : null;
+}
+
+async function startStaticArtifactServer(root: string): Promise<{ server: Server; url: string }> {
+  const server = createServer((req, res) => {
+    if (!['GET', 'HEAD'].includes(req.method ?? '')) {
+      res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('Method Not Allowed\n');
+      return;
+    }
+    const file = staticArtifactPath(root, req.url);
+    if (!file) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+      res.end('Not Found\n');
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': STATIC_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+      'content-length': statSync(file).size,
+      'cache-control': 'no-store',
+    });
+    if (req.method === 'HEAD') res.end();
+    else createReadStream(file).pipe(res);
+  });
+  await new Promise<void>((resolveListen, rejectListen) => {
+    server.once('error', rejectListen);
+    server.listen(0, '127.0.0.1', () => resolveListen());
+  });
+  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` };
+}
+
+async function closeStaticArtifactServer(server: Server): Promise<void> {
+  const closing = new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+  server.closeAllConnections();
+  await closing;
+}
+
+async function withStaticArtifactServer<T>(root: string, run: (baseUrl: string) => Promise<T>): Promise<T> {
+  const { server, url } = await startStaticArtifactServer(root);
+  try {
+    return await run(url);
+  } finally {
+    await closeStaticArtifactServer(server);
+  }
+}
+
+async function probeRetiredCompareEntity404(page: Page, baseUrl: string): Promise<void> {
+  const expectStatus = async (path: string, expected: number) => {
+    const response = await page.context().request.get(new URL(path, baseUrl).href);
+    const actual = response.status();
+    if (actual !== expected) throw new Error(`${path || '/'} expected HTTP ${expected}, actual ${actual}`);
+  };
+  await expectStatus('/', 200);
+  await expectStatus('compare', 404);
+  await expectStatus('compare/', 404);
+}
+
+async function expectRetiredCompareEntity404(page: Page, distRoot: string): Promise<void> {
+  await withStaticArtifactServer(distRoot, (baseUrl) => probeRetiredCompareEntity404(page, baseUrl));
+}
 
 function normalizeRetiredHash(hash: string): string {
   return hash.startsWith('#') ? `./${hash}` : `./#${hash}`;
@@ -100,11 +192,31 @@ test('非精确旧路径走站内 404 且不推荐退役页，实体页请求级
     await expectNoCompareSuggestions(page);
   }
 
-  await openHash('/', { ready: '#home [data-testid="home-catalog"]' });
-  const base = await page.evaluate(() => document.baseURI);
-  for (const entityPath of ['compare', 'compare/']) {
-    const response = await page.context().request.get(new URL(entityPath, base).href);
-    expect(response.status(), entityPath).toBe(404);
+  const distRoot = resolve('dist');
+  expect(existsSync(join(distRoot, 'compare')), 'dist/compare 目录必须不存在').toBe(false);
+  expect(existsSync(join(distRoot, 'compare', 'index.html')), 'dist/compare/index.html 必须不存在').toBe(false);
+  await expectRetiredCompareEntity404(page, distRoot);
+
+  const tempBase = mkdtempSync(join(tmpdir(), 'aoe2-compare-retire-'));
+  try {
+    const copyRoot = join(tempBase, 'root');
+    cpSync(distRoot, copyRoot, { recursive: true });
+    mkdirSync(join(copyRoot, 'compare'), { recursive: true });
+    writeFileSync(join(copyRoot, 'compare', 'index.html'), 'RETIRED_COMPARE_RESIDUAL\n');
+    await withStaticArtifactServer(copyRoot, async (baseUrl) => {
+      const marker = await page.context().request.get(new URL('compare/', baseUrl).href);
+      expect(marker.status(), '隔离副本中的占位实体页应先可检出').toBe(200);
+      expect(await marker.text()).toContain('RETIRED_COMPARE_RESIDUAL');
+      let detection = '';
+      try {
+        await probeRetiredCompareEntity404(page, baseUrl);
+      } catch (error) {
+        detection = error instanceof Error ? error.message : String(error);
+      }
+      expect(detection, '同一 404 检查必须在残留实体页返回 200 时失败').toContain('expected HTTP 404, actual 200');
+    });
+  } finally {
+    rmSync(tempBase, { recursive: true, force: true });
   }
 });
 
