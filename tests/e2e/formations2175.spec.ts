@@ -67,13 +67,16 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await expect(page.getByTestId('formations-invalid-route')).toContainText('未找到这条路线');
 
   // 单卡文明无 tablist，多卡文明键盘方向键切卡（replace，焦点留在 tab 上）并核对核心短板文本
-  const britonsFirst = FORMATIONS.find((entry) => entry.civ === 'Britons')!.routes[0]!;
-  await openHash('/civ/BRITONS#formations', { ready: '[data-testid="formations-result"]' });
-  await expect(page).toHaveURL(/#\/formations\?civ=Britons$/);
+  const singleRouteFormation = FORMATIONS.find((entry) => entry.routes.length === 1);
+  expect(singleRouteFormation).toBeTruthy();
+  const singleRouteCiv = singleRouteFormation!.civ;
+  const singleRoute = singleRouteFormation!.routes[0]!;
+  await openHash(`/civ/${singleRouteCiv.toUpperCase()}#formations`, { ready: '[data-testid="formations-result"]' });
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${singleRouteCiv}$`));
   await expect(page.locator('[role="tab"]')).toHaveCount(0);
-  await expect(page.locator('#formation-britons-archer-progression')).toBeVisible();
+  await expect(page.locator(`#formation-${singleRoute.id}`)).toBeVisible();
   await expect(page.locator('.formation-weakness')).toContainText('核心短板');
-  await expect(page.locator('.formation-weakness')).toContainText(britonsFirst.weakness);
+  await expect(page.locator('.formation-weakness')).toContainText(singleRoute.weakness);
 
   const armeniansRoutes = FORMATIONS.find((entry) => entry.civ === 'Armenians')!.routes;
   await openHash('/civ/Armenians?tab=formations', { ready: '[data-testid="formations-result"]' });
