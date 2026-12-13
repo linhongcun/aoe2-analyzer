@@ -54,7 +54,7 @@ const allRoutes = civFormationContent.flatMap((entry) => entry.routes.map((route
 const formationWeaknessLock = {
   'aztecs-garland-infantry': '两种搭档都耗金，也怕强弓拉扯。已升剑士线优先用冠军剑士，敌方步兵多且城堡能持续补兵时才考虑转精锐豹勇士。',
   'khmer-hussar-heavy-scorpion': '高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会',
-  'portuguese-cavalier-gunpowder-bbc': '重装骑士与火枪双金耗金高且缺钻井采金法，1v1 拖长战线金矿枯竭后续航承压',
+  'portuguese-cavalier-gunpowder-bbc': '耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪',
   'danes-jomsviking-so-skirmisher': '无劲弩、火枪、手推炮、重骑与游侠；重型投石车自动交战极易误伤前排约姆斯，须控火或拉距',
   'celts-halberdier-siege-deathball': '无手推炮且缺护腕、扳指，阵地怕敌炮点名；重投混近战极易误伤清光己方长戟前排，须手动控火',
   'ethiopians-siege-onager-skirmisher': '扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸',
@@ -165,7 +165,7 @@ describe('Civ formations skeleton, schema, strategy sync & 126 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(119);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('28e7822869378c2380556a0b792edc2aea783d2d2f016a5013348f277a62899b');
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('a4177172ef404adf067d5a7923c16b7e070fff45c7ba12b89d268b047d67a64f');
     expect(Object.keys(formationWeaknessLock)).toHaveLength(33);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     for (const [id, weakness] of Object.entries(formationWeaknessLock)) {
