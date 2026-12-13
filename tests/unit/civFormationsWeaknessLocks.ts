@@ -72,4 +72,13 @@ export const formationWeaknessLock = {
   'bohemians-halberdier-arbalester-artillery': '强弓压住火枪且已有弓线时再换劲弩。留出展开空间，少量配炮并控火。预填量不是配比，比较时核对炮种和行序',
   'mongols-mangudai-steppe-siege': '突骑耗金、占城堡队列，缺射手锁甲。能拉扯就保突骑，拆防再补重冲或重投。操练须在城堡研究，默认测算不带攻城器',
   'mongols-hca-zero-castle': '枪弓堵路难展开时，有重装骑射和余金可用草原枪护卫。没建城堡不能研究征招和操练，拆防可补移速较慢的普通重冲',
+  'saracens-hussar-mameluke': '有侧路用翼骑，长戟挡路可换掷矛压弓。无城堡难补马穆鲁克，遇重骑可另试重装骆驼配劲弩。',
+  'conquistador-hussar': '城堡能持续补兵、战场能拉扯时再延续征服者。翼骑也耗食物，食金或城堡产能吃紧时容易断兵。',
+  'paladin-skirmisher': '已有骑士线且敌弓多，可用游侠配掷矛。两线争食，游侠补员费金，别正面久战密集长戟或骆驼。',
+  'handcannon-halberdier': '遇纯重骑压线，升长戟护住火枪，火枪需先研化学。推进慢，提防弓手、骑射和范围攻城器。',
+  'spanish-hmc-hussar': '已有骑马弩研究再考虑延续，从零同时升两线花费高、成型慢。怕高远甲重骑贴身和骑射混编压制。',
+  'turks-hussar-handcannon': '游侠配掷矛，金足可换重装骆驼护火枪，每名多60金。纯重骑须重估前排数量。遇长戟护弓，有退路可用已有西帕希骑射',
+  'tupi-blackwood-halberdier': '黑檀木每批40木45金出2名占1人口。玩家曾用纯弓压制，能拉扯就留弓，敌骑贴身补长戟。攻城器暴露且侧路通再用蔷琵',
+  'cumans-hussar-kipchak': '开阔地用翼骑转场，退路受限可换长戟守点。钦察受城堡产量限制，缺城堡可用靶场重装骑射过渡，仍缺护腕',
+  'cumans-halberdier-kipchak': '重骑压线时长戟能就地拦截，但转场慢。钦察仍要城堡和木金，缺石墙和高级箭塔，别让后排失去退路',
 } as const;
