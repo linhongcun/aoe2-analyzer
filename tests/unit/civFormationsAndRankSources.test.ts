@@ -61,7 +61,7 @@ const formationWeaknessLock = {
   'ethiopians-siege-onager-skirmisher': '扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸',
   'ethiopians-arbalester-halberdier-bbc': '仅长枪升级免费，长戟须付费升级，正面护弓炮。重骑常绕侧可从马厩补重装骆驼追防，城堡研究龙脉后才少受骑乘单位3点伤害',
   'slavs-druzhina-infantry-hussar-siege': '皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火',
-  'china-chu-ko-nu': '诸葛弩与巨投争城堡产能与木金，无手推炮与攻城技师难远程清炮，轻骑前排忌硬撞长戟护卫强弓阵',
+  'china-chu-ko-nu': '遇长戟护弓，留轻骑侧袭，补长戟守线，金足可换冠军。野战精锐火矛兵争木金。巨投少量拆防，PK 不带，生产另占一座城堡。',
   'lithuanians-winged-hussar-handcannon': '翼骑不享圣物加攻且缺鼓风炉，正面硬撞长戟护卫强弓阵极易速崩，须绕侧或补掷矛、攻城器',
   'bulgarians-stirrups-cav-hca-siege': '重骑射缺射手锁甲怕掷矛与长弓，且翼骑前排忌正面硬撞长戟护卫强弓阵',
   'italians-genoese-hussar-bbc': '无长戟、游侠、重投、重弩炮与骆驼；翼骑前排单薄，忌无微操正面硬接满配游侠＋劲弩双金',
@@ -159,7 +159,7 @@ describe('Civ formations skeleton, schema, strategy sync & 127 runtime projectio
     expect(touchedIds.size).toBe(7);
     const untouched = civFormationContent.map((e) => ({ ...e, routes: e.routes.filter((r) => !touchedIds.has(r.id)) }));
     expect(untouched.flatMap((e) => e.routes)).toHaveLength(120);
-    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('f5f1f8cea0f9d0d7074eb30689bb83ca8f0bf2c706841e900d46066b05eb2046');
+    expect(createHash('sha256').update(JSON.stringify(canonical(untouched))).digest('hex')).toBe('5b34b29bef7743140924a9c4cf7aaec69886098d73bac95ffd524af9f6908755');
     expect(Object.keys(formationWeaknessLock)).toHaveLength(37);
     const routeById = new Map(allRoutes.map(([, route]) => [route.id, route] as const));
     const armeniansComposite = routeById.get('armenians-composite-bowman-infantry');
