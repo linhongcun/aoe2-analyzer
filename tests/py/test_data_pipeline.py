@@ -6,11 +6,13 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -37,6 +39,56 @@ HIST_PIN = {
     'path': 'dat/empires2_x2_p1.dat',
     'sha256': '4aa2f0a719e88e5f1502517eddb27c669aeb40c2fe9d8c4f3eec7751c01e7baa',
 }
+
+
+class _ReachedQuery(Exception):
+    """哨兵异常：用于截停已通过覆盖预检并抵达上游查询分支的更新入口。"""
+
+
+def _mirror_root(
+    tmp: Path,
+    *,
+    omit: tuple[str, ...] = (),
+    overrides: dict[str, str] | None = None,
+) -> Path:
+    """构造隔离只读符号链接镜像，普通拷贝 data_sources.json 并隔离 scripts/.cache。"""
+    overrides = dict(overrides or {})
+    omit_set = set(omit) | {'scripts/.cache'}
+    copy_files = {'data/sources/data_sources.json'} - omit_set - set(overrides)
+    expand_dirs: set[Path] = {Path('.')}
+    for rel in (*omit_set, *overrides.keys(), *copy_files):
+        parent = Path(rel).parent
+        while True:
+            expand_dirs.add(parent)
+            if parent == Path('.'):
+                break
+            parent = parent.parent
+
+    def populate(rel_dir: Path) -> None:
+        src_dir = ROOT if rel_dir == Path('.') else ROOT / rel_dir
+        dst_dir = tmp if rel_dir == Path('.') else tmp / rel_dir
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        for child in src_dir.iterdir():
+            if rel_dir == Path('.') and child.name in ('.git', 'node_modules', 'dist'):
+                continue
+            child_rel = Path(child.name) if rel_dir == Path('.') else rel_dir / child.name
+            child_posix = child_rel.as_posix()
+            if child_posix in omit_set or child_posix in overrides:
+                continue
+            if child_posix in copy_files:
+                (dst_dir / child.name).write_bytes(child.read_bytes())
+                continue
+            if child.is_dir() and child_rel in expand_dirs:
+                populate(child_rel)
+            else:
+                (dst_dir / child.name).symlink_to(child)
+
+    populate(Path('.'))
+    for rel, content in overrides.items():
+        target = tmp / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding='utf-8')
+    return tmp
 
 
 class DataPipelineTests(unittest.TestCase):
@@ -134,6 +186,473 @@ class DataPipelineTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as ctx:
                 data_update.main()
             self.assertIn('未运行生成器', str(ctx.exception))
+
+    def test_aliases_coverage_normal_path_and_four_entries(self):
+        self.assertEqual(coverage.check(ROOT), [])
+        orig_real_pins = (ROOT / 'data/sources/data_sources.json').read_bytes()
+        proc = subprocess.run(
+            [sys.executable, '-B', str(ROOT / 'scripts/data_update_coverage.py')],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn('数据更新覆盖清单：通过', proc.stdout)
+        self.assertIn('未运行生成器，未下载或更新 pin', proc.stdout)
+        self.assertEqual((ROOT / 'data/sources/data_sources.json').read_bytes(), orig_real_pins)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = _mirror_root(Path(tmp))
+            tmp_src = tmp_root / 'data/sources/data_sources.json'
+            tmp_cache = tmp_root / 'scripts/.cache'
+            self.assertTrue(tmp_src.is_file() and not tmp_src.is_symlink())
+            orig_pins = tmp_src.read_bytes()
+            sources_pin = json.loads(orig_pins.decode('utf-8'))['sources']
+            pin_by_repo = {row['repo']: row for row in sources_pin.values()}
+
+            def same_latest(repo, path):
+                row = pin_by_repo[repo]
+                return {'commit': row['commit'], 'date': row['date'], 'message': 'Update 188329'}
+
+            def changed_latest(repo, path):
+                row = pin_by_repo[repo]
+                commit = 'f' * 40 if repo == sources_pin['dat']['repo'] else row['commit']
+                return {'commit': commit, 'date': row['date'], 'message': 'Update 188329'}
+
+            def run_with_isolation(argv, *, latest_side_effect=None, frozen_side_effect=None):
+                m_latest = mock.MagicMock(side_effect=latest_side_effect)
+                m_frozen = mock.MagicMock(side_effect=frozen_side_effect)
+                with (
+                    mock.patch.object(coverage, 'ROOT', tmp_root),
+                    mock.patch.object(data_update, 'ROOT', tmp_root),
+                    mock.patch.object(data_update, 'SRC', tmp_src),
+                    mock.patch.object(data_update, 'CACHE', tmp_cache),
+                    mock.patch.object(sys, 'argv', ['data_update.py', *argv]),
+                    mock.patch.object(data_update, 'latest', m_latest),
+                    mock.patch.object(data_update, 'frozen', m_frozen),
+                    mock.patch.object(data_update, 'gh', side_effect=AssertionError('gh')),
+                    mock.patch.object(urllib.request, 'urlopen', side_effect=AssertionError('urlopen')),
+                    mock.patch.object(data_update, 'run', side_effect=AssertionError('run')),
+                    mock.patch.object(subprocess, 'run', side_effect=AssertionError('subprocess.run')),
+                    mock.patch.object(shutil, 'copy', side_effect=AssertionError('shutil.copy')),
+                    mock.patch.object(shutil, 'rmtree', side_effect=AssertionError('shutil.rmtree')),
+                    mock.patch.object(patch_notes, 'write', side_effect=AssertionError('patch_notes.write')),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    data_update.main()
+                return m_latest, m_frozen
+
+            # 1) data:status（--check）无变化退出 0
+            with self.assertRaises(SystemExit) as ctx_same:
+                m_latest = mock.MagicMock(side_effect=same_latest)
+                with (
+                    mock.patch.object(coverage, 'ROOT', tmp_root),
+                    mock.patch.object(data_update, 'ROOT', tmp_root),
+                    mock.patch.object(data_update, 'SRC', tmp_src),
+                    mock.patch.object(data_update, 'CACHE', tmp_cache),
+                    mock.patch.object(sys, 'argv', ['data_update.py', '--check']),
+                    mock.patch.object(data_update, 'latest', m_latest),
+                    mock.patch.object(data_update, 'frozen', side_effect=AssertionError('frozen')),
+                    mock.patch.object(data_update, 'gh', side_effect=AssertionError('gh')),
+                    mock.patch.object(urllib.request, 'urlopen', side_effect=AssertionError('urlopen')),
+                    mock.patch.object(data_update, 'run', side_effect=AssertionError('run')),
+                    mock.patch.object(subprocess, 'run', side_effect=AssertionError('subprocess.run')),
+                    mock.patch.object(shutil, 'copy', side_effect=AssertionError('shutil.copy')),
+                    mock.patch.object(patch_notes, 'write', side_effect=AssertionError('patch_notes.write')),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    data_update.main()
+            self.assertEqual(ctx_same.exception.code, 0)
+            self.assertEqual(m_latest.call_count, 3)
+            self.assertEqual(tmp_src.read_bytes(), orig_pins)
+            self.assertFalse((tmp_cache / 'prev-data').exists())
+
+            # 2) data:status（--check）有变化退出 10
+            with self.assertRaises(SystemExit) as ctx_diff:
+                m_latest = mock.MagicMock(side_effect=changed_latest)
+                with (
+                    mock.patch.object(coverage, 'ROOT', tmp_root),
+                    mock.patch.object(data_update, 'ROOT', tmp_root),
+                    mock.patch.object(data_update, 'SRC', tmp_src),
+                    mock.patch.object(data_update, 'CACHE', tmp_cache),
+                    mock.patch.object(sys, 'argv', ['data_update.py', '--check']),
+                    mock.patch.object(data_update, 'latest', m_latest),
+                    mock.patch.object(data_update, 'frozen', side_effect=AssertionError('frozen')),
+                    mock.patch.object(data_update, 'gh', side_effect=AssertionError('gh')),
+                    mock.patch.object(urllib.request, 'urlopen', side_effect=AssertionError('urlopen')),
+                    mock.patch.object(data_update, 'run', side_effect=AssertionError('run')),
+                    mock.patch.object(subprocess, 'run', side_effect=AssertionError('subprocess.run')),
+                    mock.patch.object(shutil, 'copy', side_effect=AssertionError('shutil.copy')),
+                    mock.patch.object(patch_notes, 'write', side_effect=AssertionError('patch_notes.write')),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    data_update.main()
+            self.assertEqual(ctx_diff.exception.code, 10)
+            self.assertEqual(m_latest.call_count, 3)
+            self.assertEqual(tmp_src.read_bytes(), orig_pins)
+            self.assertFalse((tmp_cache / 'prev-data').exists())
+
+            # 3) 普通更新与 --force：通过预检后抵达 latest() 分支即截停
+            for argv in ([], ['--force']):
+                with self.assertRaisesRegex(_ReachedQuery, 'latest'):
+                    run_with_isolation(
+                        argv,
+                        latest_side_effect=_ReachedQuery('latest'),
+                        frozen_side_effect=AssertionError('frozen'),
+                    )
+                self.assertEqual(tmp_src.read_bytes(), orig_pins)
+                self.assertFalse((tmp_cache / 'prev-data').exists())
+
+            # 4) 合法三源 --source-ref：通过预检后抵达 frozen() 分支即截停且不调 latest()
+            source_ref_argv = [
+                '--source-ref', 'dat=' + 'a' * 40,
+                '--source-ref', 'aoe2techtree=' + 'b' * 40,
+                '--source-ref', 'halfon=' + 'c' * 40,
+            ]
+            with self.assertRaisesRegex(_ReachedQuery, 'frozen'):
+                run_with_isolation(
+                    source_ref_argv,
+                    latest_side_effect=AssertionError('latest'),
+                    frozen_side_effect=_ReachedQuery('frozen'),
+                )
+            self.assertEqual(tmp_src.read_bytes(), orig_pins)
+            self.assertFalse((tmp_cache / 'prev-data').exists())
+
+    def test_aliases_coverage_evidence_anomalies_and_human_item_modes(self):
+        manifest = json.loads((ROOT / coverage.MANIFEST_PATH).read_text(encoding='utf-8'))
+        alias_idx, alias_item = next(
+            (idx, row) for idx, row in enumerate(manifest['humanItems']) if row['id'] == 'aliases'
+        )
+        self.assertEqual(alias_item['path'], 'src/data/aliases.ts')
+        self.assertEqual(alias_item['evidenceFile'], 'docs/DATA-UPDATE.md')
+        guide_rel = alias_item['evidenceFile']
+        guide_text = (ROOT / guide_rel).read_text(encoding='utf-8')
+        aliases_text = (ROOT / 'src/data/aliases.ts').read_text(encoding='utf-8')
+
+        def assert_err(errs, *needles, label=''):
+            self.assertTrue(errs, f'{label}: 预期报错但返回空列表')
+            self.assertTrue(
+                any(all(needle in err for needle in needles) for err in errs),
+                f'{label}: 缺少包含 {needles!r} 的错误，实际 {errs!r}',
+            )
+
+        # 1) humanItems 容器异常与 aliases 缺失 / 重复
+        for bad_container in (None, {}, 'invalid'):
+            m = copy.deepcopy(manifest)
+            m['humanItems'] = bad_container
+            assert_err(coverage.check(ROOT, manifest=m), 'aliases', coverage.MANIFEST_PATH, 'humanItems', label=f'humanItems={bad_container!r}')
+
+        m_nondict = copy.deepcopy(manifest)
+        m_nondict['humanItems'].append('not-a-dict')
+        assert_err(coverage.check(ROOT, manifest=m_nondict), 'humanItems[', coverage.MANIFEST_PATH, '对象', label='humanItems non-dict')
+
+        m_missing = copy.deepcopy(manifest)
+        m_missing['humanItems'] = [row for row in m_missing['humanItems'] if row['id'] != 'aliases']
+        assert_err(coverage.check(ROOT, manifest=m_missing), 'aliases', 'src/data/aliases.ts', 'docs/DATA-UPDATE.md', '缺少', label='aliases missing')
+
+        m_dup = copy.deepcopy(manifest)
+        m_dup['humanItems'].append(copy.deepcopy(alias_item))
+        assert_err(coverage.check(ROOT, manifest=m_dup), 'aliases', coverage.MANIFEST_PATH, '重复登记', label='aliases duplicate')
+
+        # 2) path 错配 / 缺键 / 无效值
+        m_bad_path = copy.deepcopy(manifest)
+        m_bad_path['humanItems'][alias_idx]['path'] = 'src/data/index.ts'
+        assert_err(coverage.check(ROOT, manifest=m_bad_path), 'aliases', 'src/data/aliases.ts', 'src/data/index.ts', '错配', label='path mismatch')
+
+        m_no_path = copy.deepcopy(manifest)
+        del m_no_path['humanItems'][alias_idx]['path']
+        assert_err(coverage.check(ROOT, manifest=m_no_path), 'aliases', 'src/data/aliases.ts', 'path', '缺键', label='path missing')
+
+        for bad_val, reason in (('', '为空串'), ('  \t\n', '为纯空白'), (None, '为 null'), (123, '不是字符串'), ([], '不是字符串'), (True, '不是字符串')):
+            m = copy.deepcopy(manifest)
+            m['humanItems'][alias_idx]['path'] = bad_val
+            assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'src/data/aliases.ts', 'path', reason, label=f'path={bad_val!r}')
+
+        # 3) evidenceFile 缺键（且不重复报回落错配） / 错配 / 无效值
+        m_no_ev = copy.deepcopy(manifest)
+        del m_no_ev['humanItems'][alias_idx]['evidenceFile']
+        errs_no_ev = coverage.check(ROOT, manifest=m_no_ev)
+        assert_err(errs_no_ev, 'aliases', 'docs/DATA-UPDATE.md', '显式指定', label='evidenceFile missing')
+        self.assertFalse(any('evidenceFile 错配' in e for e in errs_no_ev), errs_no_ev)
+
+        for bad_ev in ('README.md', 'src/data/aliases.ts'):
+            m = copy.deepcopy(manifest)
+            m['humanItems'][alias_idx]['evidenceFile'] = bad_ev
+            assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'docs/DATA-UPDATE.md', bad_ev, '错配', label=f'evidenceFile={bad_ev!r}')
+
+        for bad_val, reason in (('', '为空串'), ('  \t\n', '为纯空白'), (None, '为 null'), (123, '不是字符串'), (True, '不是字符串')):
+            m = copy.deepcopy(manifest)
+            m['humanItems'][alias_idx]['evidenceFile'] = bad_val
+            assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'docs/DATA-UPDATE.md', 'evidenceFile', reason, label=f'evidenceFile={bad_val!r}')
+
+        # 4) 维护指南表格行级绑定异常（删行 / 移到他节 / 子标题截断 / 正文段落 / 移到无关条目 / 重复行 / 改项名）
+        guide_lines = guide_text.splitlines()
+        alias_line = next(line for line in guide_lines if '`src/data/aliases.ts`' in line)
+
+        guide_deleted = '\n'.join(line for line in guide_lines if line != alias_line) + '\n'
+        assert_err(coverage.check(ROOT, sources={guide_rel: guide_deleted}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '找不到', label='guide row deleted')
+
+        guide_other_sec = guide_deleted.replace(
+            '## 故意不跑，以及主人\n',
+            f'## 故意不跑，以及主人\n\n| 项 | 文件 | 主人 |\n| --- | --- | --- |\n{alias_line}\n',
+            1,
+        )
+        assert_err(coverage.check(ROOT, sources={guide_rel: guide_other_sec}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '找不到', label='guide row moved section')
+
+        guide_subhead = guide_text.replace(alias_line, f'### 其他子节\n\n| 项 | 文件 | 主人 |\n| --- | --- | --- |\n{alias_line}', 1)
+        assert_err(coverage.check(ROOT, sources={guide_rel: guide_subhead}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '找不到', label='guide row under h3')
+
+        guide_para = guide_deleted + f'\n{alias_item["ownerEvidence"]}\n'
+        assert_err(coverage.check(ROOT, sources={guide_rel: guide_para}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '找不到', label='guide prose only')
+
+        guide_moved_row = guide_text.replace(
+            alias_line,
+            '| 搜索别名 | `src/data/aliases.ts` | 其他说明 |',
+            1,
+        ).replace(
+            '开局短句非空 |',
+            f'开局短句非空；{alias_item["ownerEvidence"]} |',
+            1,
+        )
+        assert_err(coverage.check(ROOT, sources={guide_rel: guide_moved_row}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '不匹配', label='guide prose moved to other row')
+
+        guide_dup_row = guide_text.replace(alias_line, f'{alias_line}\n{alias_line}', 1)
+        assert_err(coverage.check(ROOT, sources={guide_rel: guide_dup_row}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '重复登记', label='guide duplicate row')
+
+        guide_bad_label = guide_text.replace('| 搜索别名', '| 其他条目', 1)
+        assert_err(coverage.check(ROOT, sources={guide_rel: guide_bad_label}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '搜索别名', label='guide wrong label')
+
+        # 5) 隔离副本删除指南文件或删除别名源码文件
+        with tempfile.TemporaryDirectory() as tmp_g:
+            miss_guide_root = _mirror_root(Path(tmp_g), omit=(guide_rel,))
+            assert_err(coverage.check(miss_guide_root), 'aliases', 'docs/DATA-UPDATE.md', '找不到证据文件', label='guide file missing')
+        with tempfile.TemporaryDirectory() as tmp_a:
+            miss_alias_root = _mirror_root(Path(tmp_a), omit=('src/data/aliases.ts',))
+            assert_err(coverage.check(miss_alias_root), 'aliases', 'src/data/aliases.ts', '找不到别名源码文件', label='aliases file missing')
+
+        # 6) 单独移除单位或科技源码来源（另一处与指南完好，互不抵消）
+        unit_snippet = next(e['snippet'] for e in alias_item['sourceEvidence'] if e['scope'] == 'unit')
+        tech_snippet = next(e['snippet'] for e in alias_item['sourceEvidence'] if e['scope'] == 'tech')
+        assert_err(
+            coverage.check(ROOT, sources={'src/data/aliases.ts': aliases_text.replace(unit_snippet, '已移除单位来源说明')}),
+            'aliases', 'src/data/aliases.ts', 'unit', '#44', label='unit source removed',
+        )
+        assert_err(
+            coverage.check(ROOT, sources={'src/data/aliases.ts': aliases_text.replace(tech_snippet, '已移除科技来源说明')}),
+            'aliases', 'src/data/aliases.ts', 'tech', '#18 / #36', label='tech source removed',
+        )
+
+        # 7) owner 与 ownerEvidence 异常全矩阵
+        for field in ('owner', 'ownerEvidence'):
+            m_del = copy.deepcopy(manifest)
+            del m_del['humanItems'][alias_idx][field]
+            assert_err(coverage.check(ROOT, manifest=m_del), 'aliases', 'docs/DATA-UPDATE.md', field, '缺键', label=f'{field} missing')
+            for bad_val, reason in (
+                ('', '为空串'), ('   \t\n ', '为纯空白'), (None, '为 null'),
+                (0, '不是字符串'), (123, '不是字符串'), (False, '不是字符串'),
+                (True, '不是字符串'), ([], '不是字符串'), ({}, '不是字符串'),
+            ):
+                m = copy.deepcopy(manifest)
+                m['humanItems'][alias_idx][field] = bad_val
+                assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'docs/DATA-UPDATE.md', field, reason, label=f'{field}={bad_val!r}')
+            m_mismatch = copy.deepcopy(manifest)
+            m_mismatch['humanItems'][alias_idx][field] = '其他人整理'
+            assert_err(coverage.check(ROOT, manifest=m_mismatch), 'aliases', 'docs/DATA-UPDATE.md', field, '不匹配', label=f'{field} mismatch')
+            m_weak = copy.deepcopy(manifest)
+            m_weak['humanItems'][alias_idx][field] = 'Reid'
+            assert_err(coverage.check(ROOT, manifest=m_weak), 'aliases', 'docs/DATA-UPDATE.md', field, '缺少既有分工范围声明', label=f'{field} weakened')
+
+        # 8) sourceEvidence 异常全矩阵
+        m_no_se = copy.deepcopy(manifest)
+        del m_no_se['humanItems'][alias_idx]['sourceEvidence']
+        assert_err(coverage.check(ROOT, manifest=m_no_se), 'aliases', 'src/data/aliases.ts', 'sourceEvidence', '缺少', label='sourceEvidence missing')
+
+        for bad_se, reason in ((None, '为 null'), ({}, '不是数组'), (123, '不是数组'), ([], '空数组')):
+            m = copy.deepcopy(manifest)
+            m['humanItems'][alias_idx]['sourceEvidence'] = bad_se
+            assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'src/data/aliases.ts', 'sourceEvidence', reason, label=f'sourceEvidence={bad_se!r}')
+
+        for drop_scope in ('unit', 'tech'):
+            m = copy.deepcopy(manifest)
+            m['humanItems'][alias_idx]['sourceEvidence'] = [e for e in alias_item['sourceEvidence'] if e['scope'] != drop_scope]
+            assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'src/data/aliases.ts', 'sourceEvidence', drop_scope, '缺少必需', label=f'missing scope {drop_scope}')
+
+        m_dup_scope = copy.deepcopy(manifest)
+        m_dup_scope['humanItems'][alias_idx]['sourceEvidence'].append(copy.deepcopy(alias_item['sourceEvidence'][0]))
+        assert_err(coverage.check(ROOT, manifest=m_dup_scope), 'aliases', 'src/data/aliases.ts', 'sourceEvidence', '重复登记', label='dup scope')
+
+        m_bad_elem = copy.deepcopy(manifest)
+        m_bad_elem['humanItems'][alias_idx]['sourceEvidence'] = ['bad-entry']
+        assert_err(coverage.check(ROOT, manifest=m_bad_elem), 'aliases', 'src/data/aliases.ts', 'sourceEvidence[0]', '对象', label='non-dict sourceEvidence elem')
+
+        for subkey in ('scope', 'snippet'):
+            m_miss = copy.deepcopy(manifest)
+            del m_miss['humanItems'][alias_idx]['sourceEvidence'][0][subkey]
+            assert_err(coverage.check(ROOT, manifest=m_miss), 'aliases', 'src/data/aliases.ts', subkey, '缺键', label=f'se.{subkey} missing')
+            for bad_val, reason in (('', '为空串'), ('  ', '为纯空白'), (None, '为 null'), (123, '不是字符串')):
+                m = copy.deepcopy(manifest)
+                m['humanItems'][alias_idx]['sourceEvidence'][0][subkey] = bad_val
+                assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'src/data/aliases.ts', subkey, reason, label=f'se.{subkey}={bad_val!r}')
+
+        m_bad_snip = copy.deepcopy(manifest)
+        m_bad_snip['humanItems'][alias_idx]['sourceEvidence'][0]['snippet'] = '#44 issuecomment-6106741314 不存在的源码片段'
+        assert_err(coverage.check(ROOT, manifest=m_bad_snip), 'aliases', 'src/data/aliases.ts', 'unit', '不在', label='se snippet mismatch')
+
+        m_weak_unit = copy.deepcopy(manifest)
+        m_weak_unit['humanItems'][alias_idx]['sourceEvidence'][0]['snippet'] = '搜索别名'
+        assert_err(coverage.check(ROOT, manifest=m_weak_unit), 'aliases', 'src/data/aliases.ts', 'unit', '缺少必需来源标识', label='se unit weakened')
+
+        m_weak_tech = copy.deepcopy(manifest)
+        m_weak_tech['humanItems'][alias_idx]['sourceEvidence'][1]['snippet'] = '详情与全局搜索共用'
+        assert_err(coverage.check(ROOT, manifest=m_weak_tech), 'aliases', 'src/data/aliases.ts', 'tech', '缺少必需来源标识', label='se tech weakened')
+
+        # 9) 恢复校验：真实仓库未篡改，再次通过
+        self.assertEqual(coverage.check(ROOT), [])
+
+        # 10) 保留其他人工项的默认 path 与独立 evidenceFile 两种用法
+        pinyin_idx, pinyin_item = next(
+            (idx, row) for idx, row in enumerate(manifest['humanItems']) if row['id'] == 'pinyin-fix'
+        )
+        self.assertNotIn('evidenceFile', pinyin_item)
+        pinyin_src = (ROOT / pinyin_item['path']).read_text(encoding='utf-8').replace(pinyin_item['ownerEvidence'], 'removed')
+        assert_err(coverage.check(ROOT, sources={pinyin_item['path']: pinyin_src}), 'pinyin-fix', pinyin_item['path'], label='default path drift')
+        for field in ('owner', 'ownerEvidence'):
+            for bad_val in ('', None):
+                m = copy.deepcopy(manifest)
+                m['humanItems'][pinyin_idx][field] = bad_val
+                assert_err(coverage.check(ROOT, manifest=m), 'pinyin-fix', field, label=f'pinyin {field}={bad_val!r}')
+
+        civ_idx, civ_item = next(
+            (idx, row) for idx, row in enumerate(manifest['humanItems']) if row['id'] == 'civ-meta'
+        )
+        self.assertEqual(civ_item['evidenceFile'], 'scripts/civs_build.py')
+        civ_ev_src = (ROOT / civ_item['evidenceFile']).read_text(encoding='utf-8').replace(civ_item['ownerEvidence'], 'removed')
+        assert_err(coverage.check(ROOT, sources={civ_item['evidenceFile']: civ_ev_src}), 'civ-meta', civ_item['evidenceFile'], label='explicit evidenceFile drift')
+        for bad_val in (None, ''):
+            m = copy.deepcopy(manifest)
+            m['humanItems'][civ_idx]['evidenceFile'] = bad_val
+            assert_err(coverage.check(ROOT, manifest=m), 'civ-meta', 'evidenceFile', label=f'civ-meta evidenceFile={bad_val!r}')
+
+    def test_data_update_fail_closed_four_entries_with_real_bad_manifest(self):
+        manifest = json.loads((ROOT / coverage.MANIFEST_PATH).read_text(encoding='utf-8'))
+        alias_idx, alias_item = next(
+            (idx, row) for idx, row in enumerate(manifest['humanItems']) if row['id'] == 'aliases'
+        )
+        guide_rel = alias_item['evidenceFile']
+        guide_text = (ROOT / guide_rel).read_text(encoding='utf-8')
+        aliases_text = (ROOT / 'src/data/aliases.ts').read_text(encoding='utf-8')
+        unit_snippet = next(e['snippet'] for e in alias_item['sourceEvidence'] if e['scope'] == 'unit')
+        tech_snippet = next(e['snippet'] for e in alias_item['sourceEvidence'] if e['scope'] == 'tech')
+
+        guide_no_row = '\n'.join(line for line in guide_text.splitlines() if '`src/data/aliases.ts`' not in line) + '\n'
+        m_null_owner = copy.deepcopy(manifest)
+        m_null_owner['humanItems'][alias_idx]['owner'] = None
+
+        scenarios = (
+            ('guide-row-missing', {guide_rel: guide_no_row}, 'docs/DATA-UPDATE.md'),
+            ('unit-source-missing', {'src/data/aliases.ts': aliases_text.replace(unit_snippet, 'removed')}, 'unit'),
+            ('tech-source-missing', {'src/data/aliases.ts': aliases_text.replace(tech_snippet, 'removed')}, 'tech'),
+            ('owner-null', {coverage.MANIFEST_PATH: json.dumps(m_null_owner, ensure_ascii=False, indent=2) + '\n'}, '为 null'),
+        )
+        four_argvs = (
+            ['--check'],
+            [],
+            ['--force'],
+            [
+                '--source-ref', 'dat=' + 'a' * 40,
+                '--source-ref', 'aoe2techtree=' + 'b' * 40,
+                '--source-ref', 'halfon=' + 'c' * 40,
+            ],
+        )
+
+        for name, overrides, needle in scenarios:
+            with tempfile.TemporaryDirectory() as tmp:
+                bad_root = _mirror_root(Path(tmp), overrides=overrides)
+                bad_src = bad_root / 'data/sources/data_sources.json'
+                bad_cache = bad_root / 'scripts/.cache'
+                orig_pins = bad_src.read_bytes()
+
+                for argv in four_argvs:
+                    buf = io.StringIO()
+                    m_gh = mock.MagicMock(side_effect=AssertionError('gh'))
+                    m_latest = mock.MagicMock(side_effect=AssertionError('latest'))
+                    m_frozen = mock.MagicMock(side_effect=AssertionError('frozen'))
+                    m_urlopen = mock.MagicMock(side_effect=AssertionError('urlopen'))
+                    m_run = mock.MagicMock(side_effect=AssertionError('run'))
+                    m_subproc = mock.MagicMock(side_effect=AssertionError('subprocess.run'))
+                    m_copy = mock.MagicMock(side_effect=AssertionError('shutil.copy'))
+                    m_rmtree = mock.MagicMock(side_effect=AssertionError('shutil.rmtree'))
+                    m_pwrite = mock.MagicMock(side_effect=AssertionError('patch_notes.write'))
+                    with (
+                        mock.patch.object(coverage, 'ROOT', bad_root),
+                        mock.patch.object(data_update, 'ROOT', bad_root),
+                        mock.patch.object(data_update, 'SRC', bad_src),
+                        mock.patch.object(data_update, 'CACHE', bad_cache),
+                        mock.patch.object(sys, 'argv', ['data_update.py', *argv]),
+                        mock.patch.object(data_update, 'gh', m_gh),
+                        mock.patch.object(data_update, 'latest', m_latest),
+                        mock.patch.object(data_update, 'frozen', m_frozen),
+                        mock.patch.object(urllib.request, 'urlopen', m_urlopen),
+                        mock.patch.object(data_update, 'run', m_run),
+                        mock.patch.object(subprocess, 'run', m_subproc),
+                        mock.patch.object(shutil, 'copy', m_copy),
+                        mock.patch.object(shutil, 'rmtree', m_rmtree),
+                        mock.patch.object(patch_notes, 'write', m_pwrite),
+                        contextlib.redirect_stdout(buf),
+                    ):
+                        with self.assertRaises(SystemExit) as ctx:
+                            data_update.main()
+                    self.assertIn('数据更新覆盖清单未通过，已停止，未运行生成器', str(ctx.exception), (name, argv))
+                    out = buf.getvalue()
+                    self.assertIn('aliases', out, (name, argv, out))
+                    self.assertIn(needle, out, (name, argv, out))
+                    for spy in (m_gh, m_latest, m_frozen, m_urlopen, m_run, m_subproc, m_copy, m_rmtree, m_pwrite):
+                        self.assertEqual(spy.call_count, 0, (name, argv, spy))
+                    self.assertEqual(bad_src.read_bytes(), orig_pins)
+                    self.assertFalse((bad_cache / 'prev-data').exists())
+
+                if name == 'guide-row-missing':
+                    cov_sub = subprocess.run(
+                        [
+                            sys.executable, '-B', '-c',
+                            'import sys; from pathlib import Path; '
+                            f'sys.path.insert(0, {str(ROOT / "scripts")!r}); '
+                            'import data_update_coverage as c; '
+                            f'c.ROOT = Path({str(bad_root)!r}); '
+                            'c.main()',
+                        ],
+                        cwd=ROOT,
+                        text=True,
+                        capture_output=True,
+                        check=False,
+                    )
+                    self.assertEqual(cov_sub.returncode, 1, cov_sub.stdout + cov_sub.stderr)
+                    self.assertIn('aliases', cov_sub.stdout)
+
+                    for argv in four_argvs:
+                        du_sub = subprocess.run(
+                            [
+                                sys.executable, '-B', '-c',
+                                'import sys; from pathlib import Path; '
+                                f'sys.path.insert(0, {str(ROOT / "scripts")!r}); '
+                                'import data_update_coverage as c, data_update as u; '
+                                f'r = Path({str(bad_root)!r}); '
+                                'c.ROOT = r; u.ROOT = r; '
+                                'u.SRC = r / "data/sources/data_sources.json"; '
+                                'u.CACHE = r / "scripts/.cache"; '
+                                f'sys.argv = ["data_update.py", *{argv!r}]; '
+                                'u.main()',
+                            ],
+                            cwd=ROOT,
+                            text=True,
+                            capture_output=True,
+                            check=False,
+                        )
+                        self.assertEqual(du_sub.returncode, 1, (argv, du_sub.stdout, du_sub.stderr))
+                        self.assertNotEqual(du_sub.returncode, 10)
+                        self.assertIn('aliases', du_sub.stdout)
+                        self.assertIn('数据更新覆盖清单未通过，已停止，未运行生成器', du_sub.stderr)
 
     def test_data_alignment_links_identity_fx_poison_death_heal_and_train_time(self):
         fx = json.loads((ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
