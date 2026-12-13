@@ -119,9 +119,8 @@ export function useDashboardExpandFocus() {
     window.requestAnimationFrame(() => {
       if (!button?.isConnected) return;
       if (!expanding) {
-        const rect = button.getBoundingClientRect();
-        if (rect.bottom < topbarBottom() || rect.top > window.innerHeight) button.scrollIntoView({ block: 'nearest' });
         button.focus({ preventScroll: true });
+        ensureUnobscured(button);
         return;
       }
       const rect = button.getBoundingClientRect();

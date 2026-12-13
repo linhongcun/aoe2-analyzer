@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { buildFamilies, unitCount } from './src/domain/family';
 import type { Unit } from './src/domain/types';
@@ -40,32 +40,10 @@ const CATALOG_COUNTS = {
   bonuses: civRows.reduce((total, civ) => total + (civ.bon?.length ?? 0) + (civ.tb ? 1 : 0), 0),
 };
 
-function retiredComparePreview404(): Plugin {
-  return {
-    name: 'retired-compare-preview-404',
-    configurePreviewServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-        const pathname = new URL(req.url ?? '/', 'http://preview.invalid').pathname;
-        const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-        if (normalized === '/compare' || normalized === '/aoe2-analyzer/compare') {
-          res.statusCode = 404;
-          res.setHeader('content-type', 'text/plain; charset=utf-8');
-          res.end('Not Found\n');
-          return;
-        }
-        if (req.url === '/aoe2-analyzer') req.url = '/';
-        else if (req.url?.startsWith('/aoe2-analyzer/')) req.url = req.url.slice('/aoe2-analyzer'.length);
-        next();
-      });
-    },
-  };
-}
-
 // base './'：GitHub Pages 子路径 /aoe2-analyzer/ 与本地预览都可用（配合 HashRouter）
 export default defineConfig({
   base: './',
-  plugins: [react(), retiredComparePreview404()],
+  plugins: [react()],
   define: {
     __UNIT_COUNT__: JSON.stringify(UNIT_COUNT),
     __CATALOG_COUNTS__: JSON.stringify(CATALOG_COUNTS),

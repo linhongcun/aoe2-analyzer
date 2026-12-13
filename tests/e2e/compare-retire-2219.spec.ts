@@ -1,5 +1,5 @@
 import civs from '../../data/game/civs.json' with { type: 'json' };
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Locator, type Page } from './fixtures';
 
 const REDIRECT_HASHES = [
   '#compare',
@@ -201,6 +201,57 @@ test('56 文明详情在双宽精确保留 8 个核心操作链接且零旧对�
   }
 });
 
+async function tabToFeudalExpandButton(page: Page): Promise<number> {
+  for (let presses = 1; presses <= 170; presses++) {
+    await page.keyboard.press('Tab');
+    const reached = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement) || !el.classList.contains('dash-expand-btn')) return false;
+      return el.closest('#dash-age-windows .dash-subcard')?.querySelector('h3')?.textContent?.trim() === '封建早发力';
+    });
+    if (reached) return presses;
+  }
+  throw new Error('连续 Tab 未到达封建早发力展开按钮');
+}
+
+async function measureExpandButtonHitTarget(button: Locator) {
+  return button.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const headerBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const x = rect.left + rect.width / 2;
+    const hits = [rect.top + 2, rect.top + rect.height / 2, rect.bottom - 2].map((y) => {
+      const hit = document.elementFromPoint(x, y);
+      return {
+        x,
+        y,
+        tag: hit?.tagName ?? '',
+        inButton: Boolean(hit && (hit === el || el.contains(hit))),
+        inHeader: Boolean(hit?.closest('header.topbar')),
+      };
+    });
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      headerBottom,
+      innerHeight: window.innerHeight,
+      hits,
+      ok: rect.top >= headerBottom && rect.bottom <= window.innerHeight && hits.every((hit) => hit.inButton && !hit.inHeader),
+    };
+  });
+}
+
+async function expectExpandButtonVisibleHitTarget(button: Locator, label: string) {
+  const measure = () => measureExpandButtonHitTarget(button);
+  await expect.poll(async () => (await measure()).ok, `${label}：收起按钮须完整露出且上中下命中自身`).toBe(true);
+  const final = await measure();
+  expect(final.top, `${label} top 不得被吸顶顶栏覆盖`).toBeGreaterThanOrEqual(final.headerBottom);
+  expect(final.bottom, `${label} bottom 不得超出视口`).toBeLessThanOrEqual(final.innerHeight);
+  for (const hit of final.hits) {
+    expect(hit.inButton, `${label} y=${hit.y} 应命中按钮或其子元素，实际 ${hit.tag}`).toBe(true);
+    expect(hit.inHeader, `${label} y=${hit.y} 不得命中吸顶顶栏`).toBe(false);
+  }
+}
+
 async function expectDashboardClean(page: Page, label: string) {
   await expectNoRetiredCompareLinks(page, '#dashboard', label);
   const text = await page.locator('#dashboard').innerText();
@@ -220,14 +271,18 @@ test('1v1 数据看板 6 专题与海战/缺金 3 时代在双宽含隐藏 DOM �
     await openHash('/dashboard?theater=naval', { ready: '#dash-naval' });
     for (const age of ['帝王', '城堡', '封建'] as const) {
       await page.locator('.dash-age-control').getByRole('radio', { name: age, exact: true }).click();
-      await expect(page.locator(width <= 720 ? '#dash-naval .dash-mobile-list > li:visible' : '#dash-naval .dash-table tbody tr:visible').first()).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(width <= 720 ? '#dash-naval .dash-mobile-list > li:visible' : '#dash-naval .dash-table tbody tr:visible').first()).toBeVisible({
+        timeout: 15_000,
+      });
       await expectDashboardClean(page, `naval ${age} ${width}`);
     }
 
     await openHash('/dashboard?tab=nogold', { ready: '#dash-scissors' });
     for (const age of ['帝王', '城堡', '封建'] as const) {
       await page.locator('#dash-scissors .dash-filter-row .agep-inline').getByRole('radio', { name: age, exact: true }).click();
-      await expect(page.locator(width <= 720 ? '#dash-scissors .dash-mobile-list > li:visible' : '#dash-scissors .dash-table tbody tr:visible').first()).toBeVisible({ timeout: 15_000 });
+      await expect(
+        page.locator(width <= 720 ? '#dash-scissors .dash-mobile-list > li:visible' : '#dash-scissors .dash-table tbody tr:visible').first(),
+      ).toBeVisible({ timeout: 15_000 });
       await expectDashboardClean(page, `nogold ${age} ${width}`);
     }
 
@@ -244,21 +299,40 @@ test('1v1 数据看板 6 专题与海战/缺金 3 时代在双宽含隐藏 DOM �
 });
 
 test('看板键盘展开收起回焦、文明链接后退回焦与失败重试回标题焦点', async ({ page, openHash }) => {
-  test.setTimeout(120_000);
-  await openHash('/dashboard', { ready: '#dash-age-windows', viewport: { width: 390, height: 844 } });
-  const feudal = page.locator('#dash-age-windows .dash-subcard').first();
-  const expand = feudal.locator('.dash-expand-btn');
-  await expand.focus();
-  await page.keyboard.press('Enter');
-  await expect(feudal.locator('.dash-mini-ranking > li').nth(5)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-dash-civ-key') ?? '')).toMatch(/^feudal:/);
+  test.setTimeout(160_000);
+  for (const width of [1280, 390] as const) {
+    const height = width === 390 ? 844 : 900;
+    await openHash('/dashboard', { ready: '#dash-age-windows', viewport: { width, height } });
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      window.scrollTo(0, 0);
+    });
+    const feudal = page.locator('#dash-age-windows .dash-subcard').first();
+    const expand = feudal.locator('.dash-expand-btn');
+    const beforeCount = await feudal
+      .locator('.dash-mini-ranking > li')
+      .evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().height > 0).length);
 
-  await expand.focus();
-  await page.keyboard.press('Enter');
-  await expect(expand).toBeFocused();
-  expect(await feudal.locator('.dash-mini-ranking > li').evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().height > 0).length)).toBe(
-    5,
-  );
+    await tabToFeudalExpandButton(page);
+    await expect(expand).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(feudal.locator('.dash-mini-ranking > li').nth(beforeCount)).toBeVisible();
+    const expectedKey = await feudal.locator('.dash-mini-ranking > li').nth(beforeCount).locator('a.dash-civ-link').getAttribute('data-dash-civ-key');
+    expect(expectedKey).toMatch(/^feudal:/);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-dash-civ-key') ?? '')).toBe(expectedKey);
+
+    await tabToFeudalExpandButton(page);
+    await expect(expand).toBeFocused();
+    await expect(expand).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(expand).toBeFocused();
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await expectExpandButtonVisibleHitTarget(expand, `封建早发力收起 @${width}`);
+    expect(
+      await feudal.locator('.dash-mini-ranking > li').evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().height > 0).length),
+      `收起后可见行数 @${width}`,
+    ).toBe(beforeCount);
+  }
 
   await openHash('/dashboard', { ready: '#dash-age-windows', viewport: { width: 1280, height: 900 } });
   const cumans = page.locator('[data-dash-civ-key="feudal:Cumans"]').first();
