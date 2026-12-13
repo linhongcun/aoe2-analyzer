@@ -47,6 +47,7 @@ import { MixedBanners, type MixedNotice } from './MixedBanners';
 import { MixedExitConfirm } from './MixedExitConfirm';
 import { MixedResult, MixedRules } from './MixedResult';
 import { MixedSideEditor } from './MixedSideEditor';
+import type { MixedReceiptPhase } from './MixedTechReceipt';
 import '../mixed-duel.css';
 import '../mixed-buildings.css';
 
@@ -203,7 +204,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
   const runState = useSim2dRun<MixedSimMeta>({ enabled: Boolean(simSetup), configSig: raw, modeKey: 'mix', meta: simSetup?.meta ?? null, simInput: simSetup?.input ?? null });
 
   const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
-  const activeSnap = runState.fresh ?? runState.carryover;
+  const activeSnap = runState.fresh && runState.fresh.sig === raw ? runState.fresh : null;
 
   const sim2dBundle = useMemo<{ meta: MixedSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
     if (!shouldRun || !activeSnap || runState.eligibilityFallback || runState.workerError) return null;
@@ -237,9 +238,15 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     };
   }, [simSetup, runState.eligibilityFallback, runState.workerError, runState.workerErrorKind, raw]);
 
-  const resolvedBundle = shouldRun ? (fallbackBundle ?? sim2dBundle) : null;
-  const fallbackError = resolvedBundle?.outcome.mixedFallback?.status === 'error' ? resolvedBundle.outcome.mixedFallback : null;
-  const hasVisibleResult = Boolean(resolvedBundle && !fallbackError);
+  const rawResolvedBundle = shouldRun ? (fallbackBundle ?? sim2dBundle) : null;
+  const matchedBundle = canCompute && rawResolvedBundle && rawResolvedBundle.outcome.configSig === raw ? rawResolvedBundle : null;
+  const fallbackError = matchedBundle?.outcome.mixedFallback?.status === 'error' ? matchedBundle.outcome.mixedFallback : null;
+  const resolvedBundle = matchedBundle && !fallbackError ? matchedBundle : null;
+  const hasVisibleResult = Boolean(resolvedBundle);
+  const aEntityTotal = view?.a?.entityCounts?.entityTotal ?? view?.a?.total ?? 0;
+  const bEntityTotal = view?.b?.entityCounts?.entityTotal ?? view?.b?.total ?? 0;
+  const predictedOverCap = runState.eligibilityFallback?.reason === 'over-unit-cap' || aEntityTotal > SIM2D_MAX_PER_SIDE || bEntityTotal > SIM2D_MAX_PER_SIDE;
+  const receiptPhase: MixedReceiptPhase = legacy ? 'legacy' : !canCompute ? 'invalid' : fallbackError ? 'error' : resolvedBundle ? 'result' : shouldRun ? 'running' : stale ? 'stale' : 'idle';
 
   const update = (next: MixedDuelInput, opts?: { preserveSeed?: boolean }) => {
     setNotice(null);
@@ -372,6 +379,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
     <MixedSideEditor
       side={side} input={input[side]} view={view![side]!} core={core!} ctx={ctx!} units={unitEntries}
       formatUnitLabel={formatUnitLabel} transfer={training![side]} focusField={focusField}
+      receiptCtx={{ phase: receiptPhase, predictedOverCap, outcome: resolvedBundle?.outcome ?? null }}
       onChange={(value, message) => { update({ ...input, [side]: value }); if (message) requestAnimationFrame(() => setNotice({ kind: 'status', text: message })); }}
     />
   );
@@ -414,7 +422,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       {core && view?.a && view.b && !protocolErrors.length && !legacy && !dataMismatch && (
         <BattleEnvBar
           envView={envView}
-          fallbackKind={resolveMixedEnvFallbackKind(canCompute, runState.eligibilityFallback, runState.workerError, view.a.entityCounts?.entityTotal ?? view.a.total ?? 0, view.b.entityCounts?.entityTotal ?? view.b.total ?? 0)}
+          fallbackKind={resolveMixedEnvFallbackKind(canCompute, runState.eligibilityFallback, runState.workerError, aEntityTotal, bEntityTotal)}
           capLimit={runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE}
           onChangeElevation={(nextEl) => applyInstantToggle(patchMixedEnvInput(input, { elevation: nextEl }))}
           onChangeTerrainFormation={(nextTf) => applyInstantToggle(patchMixedEnvInput(input, { terrainFormation: nextTf }))}
@@ -425,7 +433,7 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
           enabled={effectiveFf}
           splashUnitNames={collectModeledSplashNames([...view.a.rows.map((r) => r.resolved), ...view.b.rows.map((r) => r.resolved)])}
           hasJurchenReduction={hasJurchenFriendlyFireReduction([...view.a.rows.map((r) => r.resolved), ...view.b.rows.map((r) => r.resolved)])}
-          isOverCap={runState.eligibilityFallback?.reason === 'over-unit-cap' || (view.a.entityCounts?.entityTotal ?? view.a.total ?? 0) > SIM2D_MAX_PER_SIDE || (view.b.entityCounts?.entityTotal ?? view.b.total ?? 0) > SIM2D_MAX_PER_SIDE}
+          isOverCap={predictedOverCap}
           capLimit={runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE}
           onChange={updateFriendlyFire}
         />
@@ -441,14 +449,14 @@ export function MixedDuel({ resources, pendingModeFocusRef }: { resources: CoreT
       )}
       <div className="mix-result-anchor" aria-live="polite" aria-atomic="true">
         {!shouldRun && <p className="mix-info" role="status">{legacy ? '按新规则计算后，结果会显示在这里。' : stale ? '配置已变化，请重新计算。' : '尚未计算；修改配置后旧结果立即失效，请重新计算。'}</p>}
-        {shouldRun && !resolvedBundle && (
+        {shouldRun && !matchedBundle && (
           <div className="posbox duel-sim2d-boot" data-t="duel-sim2d-boot" role="status">
             {runState.showPendingOverlay ? '正在后台推演 2D 战场…' : '正在准备 2D 战场…'}
           </div>
         )}
         {fallbackError && <div role="alert" className="mix-error"><h2 ref={resultHeading} tabIndex={-1}>结果未生成</h2><p>{fallbackError.reason}</p></div>}
       </div>
-      {resolvedBundle && !fallbackError && (
+      {resolvedBundle && (
         <MixedResult
           outcome={resolvedBundle.outcome}
           input={resolvedBundle.meta.input}
