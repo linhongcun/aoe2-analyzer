@@ -3,9 +3,10 @@ import { Icon } from '../../shared/ui/Icon';
 import type { ProductionConfig, ProductionContext } from '../../domain/production';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { DEFAULT_PRODUCTION_SUPPLY, type ProductionSupplyConfig, type ProductionSupplyLedger } from '../../domain/productionSupplyTypes';
+import { ProductionRelicPanelStatus, type RelicRetryHandlers } from './ProductionRelicStatus';
 import { ProductionSupplySections } from './ProductionSupplySections';
 import type { RelicIncomeLoadState } from './useRelicIncomeData';
-import { SUPPLY_ENABLE_HELP, SUPPLY_ENABLE_LABEL, SUPPLY_NOTICE, SUPPLY_PANEL_TITLE, supplyHeadBadge } from './productionSupplyCopy';
+import { SUPPLY_ENABLE_HELP, SUPPLY_ENABLE_LABEL, SUPPLY_NOTICE, SUPPLY_PANEL_TITLE, relicSupplyReadiness, supplyHeadBadge } from './productionSupplyCopy';
 
 /** 首次进入或经外部导航（非页内 replace 更新）切到另一链接时，同步展开态与当前链接的供给启用态。 */
 export function useAutoExpandSupply(enabled: boolean, search: string, navigationType: string): [boolean, (open: boolean) => void] {
@@ -30,6 +31,7 @@ export function ProductionSupplyPanel({
   mode,
   syncedTechs,
   extraSection,
+  relicRetryHandlers,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -41,12 +43,15 @@ export function ProductionSupplyPanel({
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
   extraSection?: ReactNode;
+  relicRetryHandlers: RelicRetryHandlers;
 }) {
   const supply = config.supply ?? { ...DEFAULT_PRODUCTION_SUPPLY };
   const enabled = supply.enabled === true;
   const validation = enabled ? validateProductionSupply(ctx, config, supply) : { errors: [], fieldErrors: {} };
   const hasErrors = validation.errors.length > 0;
-  const summary = supplyHeadBadge(config, supply, validation.fieldErrors, validation.errors.length);
+  const readiness = relicSupplyReadiness(config.supply, relic, validation.errors.length === 0);
+  const relicState = readiness.state;
+  const summary = supplyHeadBadge(config, supply, validation.fieldErrors, validation.errors.length, relicState === 'ready');
   return (
     <section className="production-supply-panel ds-surface" aria-labelledby="production-supply-title">
       <h2 id="production-supply-title" className="supply-accordion-heading">
@@ -55,7 +60,8 @@ export function ProductionSupplyPanel({
           id="production-supply-toggle"
           className="supply-accordion-head ds-grid-2"
           aria-expanded={expanded}
-          aria-controls="production-supply-body"
+          aria-controls={expanded ? 'production-supply-body' : undefined}
+          aria-describedby={relicState !== 'not-required' && relicState !== 'ready' ? 'production-supply-relic-status' : undefined}
           onClick={() => onExpandedChange(!expanded)}
         >
           <span className="supply-accordion-title ds-row">
@@ -68,6 +74,7 @@ export function ProductionSupplyPanel({
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} />
         </button>
       </h2>
+      <ProductionRelicPanelStatus state={relicState} relic={relic} handlers={relicRetryHandlers} />
       {expanded && (
         <div className="supply-panel-body" id="production-supply-body">
           <div className="supply-master-row ds-row-wrap-between">
@@ -99,6 +106,8 @@ export function ProductionSupplyPanel({
             relic={relic}
             mode={mode}
             syncedTechs={syncedTechs}
+            readiness={readiness}
+            relicRetryHandlers={relicRetryHandlers}
           />
           {extraSection ?? null}
         </div>
