@@ -386,12 +386,38 @@ class DataPipelineTests(unittest.TestCase):
             m['humanItems'][alias_idx]['evidenceFile'] = bad_val
             assert_err(coverage.check(ROOT, manifest=m), 'aliases', 'docs/DATA-UPDATE.md', 'evidenceFile', reason, label=f'evidenceFile={bad_val!r}')
 
-        # 4) 维护指南表格行级绑定异常（删行 / 移到他节 / 子标题截断 / 正文段落 / 移到无关条目 / 重复行 / 改项名）
+        # 4) 维护指南表格行级绑定正例与异常（合法调序 / 删行 / 移到他节 / 子标题截断 / 正文段落 / 无关三列表 / 围栏代码块 / HTML 注释 / 表下孤行 / 移到无关条目 / 重复行 / 改项名）
         guide_lines = guide_text.splitlines()
         alias_line = next(line for line in guide_lines if '`src/data/aliases.ts`' in line)
 
         guide_deleted = '\n'.join(line for line in guide_lines if line != alias_line) + '\n'
         assert_err(coverage.check(ROOT, sources={guide_rel: guide_deleted}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '找不到', label='guide row deleted')
+
+        guide_reordered = guide_deleted.replace('| 文明类型/参考开局', f'{alias_line}\n| 文明类型/参考开局', 1)
+        self.assertEqual(coverage.check(ROOT, sources={guide_rel: guide_reordered}), [])
+        self.assertEqual(len(coverage.markdown_table_owner_cells(guide_reordered, coverage.ALIASES_GUIDE_SECTION, 'src/data/aliases.ts')), 1)
+
+        sec_start = guide_deleted.index(coverage.ALIASES_GUIDE_SECTION)
+        sec_end = guide_deleted.index('\n## ', sec_start + 5)
+
+        def append_in_section(snippet: str) -> str:
+            return guide_deleted[:sec_end] + '\n\n' + snippet + '\n' + guide_deleted[sec_end:]
+
+        for case_name, snippet in (
+            ('unrelated_table', f'例外情况\n\n| 编辑记录 | 位置 | 原文 |\n| --- | --- | --- |\n{alias_line}'),
+            ('fenced_backticks', f'旧版示例\n\n```markdown\n{alias_line}\n```'),
+            ('fenced_tildes_with_header', f'旧版示例\n\n~~~markdown\n| 项 | 文件 | 主人 |\n| --- | --- | --- |\n{alias_line}\n~~~'),
+            ('html_comment_multiline', f'<!-- 原登记\n{alias_line}\n-->'),
+            ('html_comment_inline', f'<!-- {alias_line} -->'),
+            ('orphan_row_below_table', f'旧版登记示例\n\n{alias_line}'),
+        ):
+            mutated = append_in_section(snippet)
+            self.assertEqual(
+                coverage.markdown_table_owner_cells(mutated, coverage.ALIASES_GUIDE_SECTION, 'src/data/aliases.ts'),
+                [],
+                case_name,
+            )
+            assert_err(coverage.check(ROOT, sources={guide_rel: mutated}), 'aliases', 'docs/DATA-UPDATE.md', 'src/data/aliases.ts', '找不到', label=case_name)
 
         guide_other_sec = guide_deleted.replace(
             '## 故意不跑，以及主人\n',

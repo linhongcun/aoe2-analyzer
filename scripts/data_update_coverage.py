@@ -20,6 +20,7 @@ ALIASES_ID = 'aliases'
 ALIASES_PATH = 'src/data/aliases.ts'
 ALIASES_EVIDENCE_FILE = 'docs/DATA-UPDATE.md'
 ALIASES_GUIDE_SECTION = '## 人工可以改什么'
+ALIASES_GUIDE_TABLE_HEADER = ('项', '文件', '主人')
 ALIASES_GUIDE_LABEL = '搜索别名'
 ALIASES_OWNER_REQUIRED_MARKERS = ('Reid 整理、Steve 审', '#3', 'Issue / PR')
 ALIASES_REQUIRED_SOURCE_SCOPES: dict[str, tuple[str, ...]] = {
@@ -59,24 +60,70 @@ def _describe_invalid_str(value: object, *, missing: bool) -> str:
     return '为纯空白'
 
 
+def _parse_md_table_row(line: str) -> tuple[str, str, str] | None:
+    if not (line.startswith('|') and line.endswith('|')):
+        return None
+    cells = [cell.strip() for cell in line[1:-1].split('|')]
+    if len(cells) != 3:
+        return None
+    return cells[0], cells[1], cells[2]
+
+
 def markdown_table_owner_cells(doc: str, section_heading: str, target_path: str) -> list[tuple[str, str]]:
-    """提取指定二级标题下 3 列 Markdown 表格中，文件列精确等于 target_path 的 (项, 主人) 列表。"""
+    """提取指定二级标题下真实 3 列分工表（表头「项 | 文件 | 主人」+ 分隔行后连续表体）中，文件列精确等于 target_path 的 (项, 主人) 列表。"""
     in_section = False
+    fence_char: str | None = None
+    fence_len = 0
+    in_comment = False
+    table_state = 'none'
     matches: list[tuple[str, str]] = []
     target_cell = f'`{target_path}`'
     for raw_line in doc.splitlines():
         line = raw_line.strip()
+        if fence_char is not None:
+            if re.match(rf'^{re.escape(fence_char)}{{{fence_len},}}\s*$', line):
+                fence_char = None
+                fence_len = 0
+            table_state = 'none'
+            continue
+        if in_comment:
+            if '-->' in line:
+                in_comment = False
+            table_state = 'none'
+            continue
+        fence_match = re.match(r'^(`{3,}|~{3,})', line)
+        if fence_match:
+            fence_char = fence_match.group(1)[0]
+            fence_len = len(fence_match.group(1))
+            table_state = 'none'
+            continue
+        if '<!--' in line:
+            table_state = 'none'
+            if '-->' not in line.split('<!--', 1)[1]:
+                in_comment = True
+            continue
         if re.match(r'^#{1,6}\s', line):
             in_section = line == section_heading
+            table_state = 'none'
             continue
-        if not in_section or not (line.startswith('|') and line.endswith('|')):
+        if not in_section:
             continue
-        cells = [cell.strip() for cell in line[1:-1].split('|')]
-        if len(cells) != 3:
+        cells = _parse_md_table_row(line)
+        if cells is None:
+            table_state = 'none'
+            continue
+        if table_state == 'none':
+            if cells == ALIASES_GUIDE_TABLE_HEADER:
+                table_state = 'expect_sep'
+            continue
+        if table_state == 'expect_sep':
+            if all(re.fullmatch(r':?-{2,}:?', cell) for cell in cells):
+                table_state = 'in_body'
+            else:
+                table_state = 'expect_sep' if cells == ALIASES_GUIDE_TABLE_HEADER else 'none'
             continue
         if all(re.fullmatch(r':?-{2,}:?', cell) for cell in cells):
-            continue
-        if cells[0] == '项' and cells[1] == '文件':
+            table_state = 'none'
             continue
         if cells[1] == target_cell:
             matches.append((cells[0], cells[2]))
