@@ -1,4 +1,4 @@
-/** 同预算拆建筑横向对照的窄屏单列卡片视图（默认折叠前 5 项、榜外当前配置附显与无障碍增强）。 */
+/** 同预算换攻方的窄屏单列卡片视图（默认折叠前 5 项、榜外当前配置附显、相对用时差与无障碍增强）。 */
 import type { RefObject } from 'react';
 import { SIEGE_MAX_COUNT } from '../../domain/siege';
 import type { SiegeBudgetBreakableRow } from '../../domain/siegeBudgetCompare';
@@ -6,7 +6,7 @@ import type { Unit } from '../../domain/types';
 import { UnitIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { PrereqBlock } from './SiegeBudgetZones';
-import { formatBudgetNumber, formatSiegeRealSeconds, formatSiegeSeconds } from './siegeDisplay';
+import { formatBudgetNumber, formatSiegeRealSeconds, formatSiegeSeconds, siegeBarPercent, siegeTimeDelta } from './siegeDisplay';
 
 export const NARROW_PREVIEW_COUNT = 5;
 
@@ -14,11 +14,16 @@ interface SiegeBudgetCardProps {
   row: SiegeBudgetBreakableRow;
   active: boolean;
   unit: Unit | undefined;
+  mainGameSeconds: number | null;
+  maxSeconds: number;
   onApply: (row: SiegeBudgetBreakableRow) => void;
 }
 
-function SiegeBudgetCard({ row, active, unit, onApply }: SiegeBudgetCardProps) {
-  const buttonLabel = `${active ? '当前主面板配置' : '载入主面板'}：#${row.rank} ${row.unitZh}（${row.schemeLabel}，${row.count} ${row.counter}）`;
+function SiegeBudgetCard({ row, active, unit, mainGameSeconds, maxSeconds, onApply }: SiegeBudgetCardProps) {
+  const visibleLabel = active ? '当前配置' : '载入主面板';
+  const buttonLabel = `${visibleLabel}：#${row.rank} ${row.unitZh}（${row.schemeLabel}，${row.count} ${row.counter}）`;
+  const delta = !active ? siegeTimeDelta(row.gameSeconds, mainGameSeconds) : null;
+  const barWidth = siegeBarPercent(row.gameSeconds, maxSeconds);
 
   return (
     <article
@@ -49,16 +54,24 @@ function SiegeBudgetCard({ row, active, unit, onApply }: SiegeBudgetCardProps) {
               首轮击毁 · <span className="num nw">0 秒</span>
             </span>
           ) : (
-            <span className="sbg-time-main num nw">{`${formatSiegeSeconds(row.gameSeconds)} 秒`}</span>
+            <span className="sbg-time-main num nw">{`${formatSiegeSeconds(row.gameSeconds)} 游戏秒`}</span>
           )}
           <span className="sbg-sub nw">
             <span className="num nw">{`${row.hits} 轮`}</span> · 现实 <span className="num nw">{`${formatSiegeRealSeconds(row.realSeconds)} 秒`}</span>
           </span>
         </div>
       </div>
+
+      <div className="sbg-card-bar-row">
+        <span className="siege-bar-track" aria-hidden="true">
+          {barWidth > 0 && <span className={active ? 'siege-bar-fill is-current' : 'siege-bar-fill'} style={{ width: `${barWidth}%` }} />}
+        </span>
+        {delta && <span className={`siege-delta is-${delta.kind} num nw`}>{delta.text}</span>}
+      </div>
+
       <div className="sbg-card-mid ds-grid-2">
         <div>
-          <span className="sbg-card-label ds-muted-xs">训练预算</span>
+          <span className="sbg-card-label ds-muted-xs">单价 × 数量</span>
           <span className="sbg-main-val nw">
             <span className="num nw">{`${formatBudgetNumber(row.unitTotal)} 资`}</span> × <span className="num nw">{`${row.count} ${row.counter}`}</span>
           </span>
@@ -77,7 +90,7 @@ function SiegeBudgetCard({ row, active, unit, onApply }: SiegeBudgetCardProps) {
         </div>
       </div>
       <button type="button" className={active ? 'sbg-card-apply is-active' : 'sbg-card-apply'} aria-label={buttonLabel} onClick={() => onApply(row)}>
-        {active ? '当前主面板配置' : '载入主面板'}
+        {visibleLabel}
       </button>
     </article>
   );
@@ -88,12 +101,24 @@ interface SiegeBudgetNarrowCardsProps {
   expanded: boolean;
   isRowActive: (row: SiegeBudgetBreakableRow) => boolean;
   unitById: Record<number, Unit>;
+  mainGameSeconds: number | null;
+  maxSeconds: number;
   toggleBtnRef: RefObject<HTMLButtonElement>;
   onToggleFold: () => void;
   onApply: (row: SiegeBudgetBreakableRow) => void;
 }
 
-export function SiegeBudgetNarrowCards({ breakable, expanded, isRowActive, unitById, toggleBtnRef, onToggleFold, onApply }: SiegeBudgetNarrowCardsProps) {
+export function SiegeBudgetNarrowCards({
+  breakable,
+  expanded,
+  isRowActive,
+  unitById,
+  mainGameSeconds,
+  maxSeconds,
+  toggleBtnRef,
+  onToggleFold,
+  onApply,
+}: SiegeBudgetNarrowCardsProps) {
   const total = breakable.length;
   const canFold = total > NARROW_PREVIEW_COUNT;
   const isExpanded = canFold && expanded;
@@ -128,7 +153,15 @@ export function SiegeBudgetNarrowCards({ breakable, expanded, isRowActive, unitB
 
       <div id="sbg-card-list" className="sbg-cards ds-grid" data-testid="sbg-cards">
         {visibleRows.map((row) => (
-          <SiegeBudgetCard key={row.key} row={row} active={isRowActive(row)} unit={unitById[row.unitId]} onApply={onApply} />
+          <SiegeBudgetCard
+            key={row.key}
+            row={row}
+            active={isRowActive(row)}
+            unit={unitById[row.unitId]}
+            mainGameSeconds={mainGameSeconds}
+            maxSeconds={maxSeconds}
+            onApply={onApply}
+          />
         ))}
       </div>
 
@@ -140,7 +173,14 @@ export function SiegeBudgetNarrowCards({ breakable, expanded, isRowActive, unitB
               当前载入的方案 · 排在 <span className="num nw">{`#${pinnedRow.rank}`}</span>
             </span>
           </div>
-          <SiegeBudgetCard row={pinnedRow} active unit={unitById[pinnedRow.unitId]} onApply={onApply} />
+          <SiegeBudgetCard
+            row={pinnedRow}
+            active
+            unit={unitById[pinnedRow.unitId]}
+            mainGameSeconds={mainGameSeconds}
+            maxSeconds={maxSeconds}
+            onApply={onApply}
+          />
         </div>
       )}
 
