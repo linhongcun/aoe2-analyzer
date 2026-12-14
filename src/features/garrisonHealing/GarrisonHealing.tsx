@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { civByEn } from '../../data';
-import { useCore, useTrees } from '../../data/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { coreCache, loadCore, loadTrees, treesCache, type Core } from '../../data';
 import { unitTierOf } from '../../domain/family';
 import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../domain/gameIds';
-import { getGarrisonBuildingAge, type GarrisonCandidate, type GarrisonEntry } from '../../domain/garrisonGeneral';
+import { getGarrisonBuildingAge } from '../../domain/garrisonGeneral';
 import {
   DEFAULT_HEALING_CONFIG,
   availableHealingTechs,
@@ -14,86 +13,144 @@ import {
   getHealingCandidates,
   readHealingConfig,
   resolveBuildingHealingHandoff,
-  toggleHealingTech,
   writeHealingConfig,
   type HealingConfig,
   type HealingContext,
 } from '../../domain/garrisonHealing';
-import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
-import { CalcDock } from '../../shared/ui/CalcDock';
-import { CivPicker } from '../../shared/ui/CivPicker';
+import type { Trees } from '../../domain/types';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { hashShareUrl, ManualShareLink, renderNumText, ToolGrid } from '../../shared/ui/ToolShell';
-import { UnitOptionPicker, type UnitOptionFallback, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
+import { hashShareUrl, ManualShareLink, ToolFooter, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
+import type { UnitOptionFallback, UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { Loading } from '../../shared/ui/widgets';
+import { candidateEntries, ENTRY_LABEL, HealingConfigPanel } from './HealingConfigPanel';
+import { HealingHerbalCompare, HealingResultPanel } from './HealingResultPanel';
+import { describeHealingIncomingSource, healingSharePolicy } from './healingDisplay';
 import './garrisonHealing.css';
 
-const HEALING_PILL: Record<string, string> = {
-  valid: '静态驻军治疗 · 可计算',
-  complete: '已达目标 HP · 0 秒',
-  'zero-rate': '零速率暂停 · 不可用 0 秒表示',
-  ineligible: '无治疗资格 · 已暂停',
-  unverified: '机制待核实 · 已暂停',
-  invalid: '输入无效 · 已暂停',
-};
-const ENTRY_LABEL: Record<GarrisonEntry, string> = { enter: '从外部进入', created: '生产后留驻', deposit: '存放圣物' };
-const STATUS_LABEL = {
-  valid: '理论恢复时间',
-  complete: '已达到目标，无需恢复',
-  invalid: '当前配置无法计算',
-  ineligible: '不具备建筑治疗资格',
-  'zero-rate': '建筑治疗速率为零',
-  unverified: '治疗机制待核实',
-};
-const num = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
-const entries = (c: GarrisonCandidate | undefined): GarrisonEntry[] => [
-  ...(c?.canEnter ? ['enter' as const] : []),
-  ...(c?.canCreate ? ['created' as const] : []),
-  ...(c?.canDeposit ? ['deposit' as const] : []),
-];
-
 export default function GarrisonHealing() {
-  const core = useCore(),
-    trees = useTrees();
-  return core && trees ? <HealingBody ctx={{ core, trees }} /> : <section className="pane"><Loading /></section>;
+  const [data, setData] = useState<{ core: Core | null; trees: Trees | null; error: boolean }>(() => ({
+    core: coreCache,
+    trees: treesCache,
+    error: false,
+  }));
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (data.core && data.trees) return;
+    let alive = true;
+    Promise.all([loadCore(), loadTrees()])
+      .then(([core, trees]) => {
+        if (alive) setData({ core, trees, error: false });
+      })
+      .catch(() => {
+        if (alive) setData((prev) => ({ ...prev, error: true }));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [attempt, data.core, data.trees]);
+
+  if (!data.core || !data.trees) {
+    return (
+      <section className="pane healing-page" data-testid="garrison-healing-page">
+        <ToolPageHeader kicker="GARRISON HEALING" title="驻军回血" description="估算一个驻留对象的恢复时间，对照草药生效前后。" />
+        {data.error ? (
+          <section className="healing-card ds-panel healing-load-card" data-testid="healing-load-error" role="alert">
+            <h2>计算资料加载失败</h2>
+            <p className="healing-note">已保留当前条件。重新加载后再计算和分享。</p>
+            <button
+              type="button"
+              className="healing-action-btn"
+              onClick={() => {
+                setData({ core: coreCache, trees: treesCache, error: false });
+                setAttempt((n) => n + 1);
+              }}
+            >
+              <Icon name="refresh-cw" />
+              <span>重新加载</span>
+            </button>
+          </section>
+        ) : (
+          <section className="healing-card ds-panel healing-load-card" data-testid="healing-loading" aria-busy="true">
+            <p className="ds-row">
+              <Icon name="clock" />
+              <span>正在加载计算资料</span>
+            </p>
+          </section>
+        )}
+      </section>
+    );
+  }
+
+  return <HealingBody ctx={{ core: data.core, trees: data.trees }} />;
 }
 
 function HealingBody({ ctx }: { ctx: HealingContext }) {
   const [, setParams] = useSearchParams();
-  const source = useLocation().search;
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const source = location.search;
+  const isCompactLayout = useMediaQuery('(max-width: 1023px)');
+
   const handoff = useMemo(() => resolveBuildingHealingHandoff(source, { core: ctx.core, trees: ctx.trees }), [source, ctx.core, ctx.trees]);
   const decoded = useMemo(
-    () => (handoff.kind === 'resolved' ? { config: handoff.config, errors: [] as string[] } : readHealingConfig(new URLSearchParams(source), { core: ctx.core, trees: ctx.trees }, source)),
+    () =>
+      handoff.kind === 'resolved'
+        ? { config: handoff.config, errors: [] as string[] }
+        : readHealingConfig(new URLSearchParams(source), { core: ctx.core, trees: ctx.trees }, source),
     [handoff, source, ctx.core, ctx.trees],
   );
+
   useEffect(() => {
     if (handoff.kind === 'resolved') setParams(handoff.canonicalParams, { replace: true });
   }, [handoff, setParams]);
+
   const [draft, setDraft] = useState({ source, config: decoded.config });
+  const [observedKey, setObservedKey] = useState(location.key);
+  const [incomingRawSearch, setIncomingRawSearch] = useState<string | null>(source);
+  const [conditionsOpen, setConditionsOpen] = useState(false);
+  const [autoChangeNotice, setAutoChangeNotice] = useState('');
+
+  const lastEditedIdRef = useRef<string | null>(null);
+  const condToggleBtnRef = useRef<HTMLButtonElement>(null);
+
+  if (draft.source !== source || observedKey !== location.key) {
+    setDraft({ source, config: decoded.config });
+    setObservedKey(location.key);
+    if (navigationType !== 'REPLACE') {
+      setIncomingRawSearch(source);
+      setAutoChangeNotice('');
+    }
+  }
   const config = draft.source === source ? draft.config : decoded.config;
-  const { copy: copyLink, status: shareStatus, manualLink, reset: resetShare } = useShareLink({
+
+  const share = useShareLink({
     stateKey: JSON.stringify([source, config]),
-    successMessage: '链接已复制，包含当前全部设置。',
+    successMessage: '链接已复制。',
     failureMessage: '自动复制失败，请手动复制下方链接。',
   });
-  if (draft.source !== source) setDraft({ source, config: decoded.config });
 
   const result = calculateGarrisonHealing(ctx, config);
   const buildings = getHealingBuildings(ctx);
   const candidates = getHealingCandidates(ctx, config);
   const candidate = candidates.find((u) => u.id === config.unitId);
-  const options = entries(candidate);
-  const available = availableHealingTechs(ctx, config);
-  const free = new Set(freeHealingTechs(ctx, config));
-  const selected = new Set([...result.selected, ...free]);
+  const entryOptions = candidateEntries(candidate);
+  const availableTechs = availableHealingTechs(ctx, config);
+  const freeSet = new Set(freeHealingTechs(ctx, config));
+  const selectedSet = new Set([...result.selected, ...freeSet]);
   const locked = decoded.errors.length > 0;
   const errors = [...new Set([...decoded.errors, ...result.errors])];
   const currentHpError = !locked ? result.fieldErrors.currentHp : undefined;
   const targetHpError = !locked ? result.fieldErrors.targetHp : undefined;
 
   const lookupUnit = (id: number) => ctx.core.unitById[id] ?? (id === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined);
+  const currentBuilding = ctx.core.buildingById[config.buildingId];
+  const currentUnit = lookupUnit(config.unitId);
+  const unitName =
+    candidate?.zh ??
+    (config.unitId === FEMALE_VILLAGER_ID ? '女村民' : (currentUnit?.zh ?? ctx.core.buildingById[config.unitId]?.zh ?? `单位 ${config.unitId}`));
+
   const unitOptions: UnitOptionItem[] = candidates.map((unit) => {
     const catUnit = lookupUnit(unit.id);
     return {
@@ -112,250 +169,273 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
   });
   let unitFallback: UnitOptionFallback | undefined;
   if (!candidate) {
-    const unitRec = lookupUnit(config.unitId);
-    const knownZh = config.unitId === FEMALE_VILLAGER_ID ? '女村民' : (unitRec?.zh ?? ctx.core.buildingById[config.unitId]?.zh);
-    unitFallback = { zh: knownZh ?? `单位 ${config.unitId}`, pic: unitRec?.pic ?? null, tier: unitTierOf(config.unitId, ctx.core.fam), unknown: !knownZh };
+    const knownZh = config.unitId === FEMALE_VILLAGER_ID ? '女村民' : (currentUnit?.zh ?? ctx.core.buildingById[config.unitId]?.zh);
+    unitFallback = { zh: knownZh ?? `单位 ${config.unitId}`, pic: currentUnit?.pic ?? null, tier: unitTierOf(config.unitId, ctx.core.fam), unknown: !knownZh };
   }
-  const blocked = locked || result.status === 'invalid';
-  const unshareable = blocked || (result.status === 'ineligible' && config.entry !== 'deposit');
 
-  const update = (next: HealingConfig) => {
+  const sharePolicy = healingSharePolicy({ locked, result, config, hasCandidates: candidates.length > 0, ready: true });
+  const hasHerbalAvailable = availableTechs.some((t) => t.id === 441);
+  const isHerbalFree = freeSet.has(441);
+  const isHerbalActive = selectedSet.has(441);
+  const sourceNote = !locked && incomingRawSearch !== null ? describeHealingIncomingSource(incomingRawSearch) : null;
+
+  const update = (next: HealingConfig, notice = '') => {
     if (locked) return;
+    setIncomingRawSearch(null);
+    setAutoChangeNotice(notice);
     setDraft({ source, config: next });
-    resetShare();
-    const nextStatus = calculateGarrisonHealing(ctx, next).status;
-    if (nextStatus !== 'invalid' && !(nextStatus === 'ineligible' && next.entry !== 'deposit')) setParams(writeHealingConfig(next), { replace: true });
+    share.reset();
+    const nextResult = calculateGarrisonHealing(ctx, next);
+    const nextCandidates = getHealingCandidates(ctx, next);
+    if (nextCandidates.length > 0 && nextResult.status !== 'invalid' && !(nextResult.status === 'ineligible' && next.entry !== 'deposit')) {
+      setParams(writeHealingConfig(next), { replace: true });
+    }
   };
+
   const changeContext = (patch: Partial<HealingConfig>) => {
-    let next = { ...config, ...patch, techs: [] };
+    let next: HealingConfig = { ...config, ...patch, techs: [] };
+    const notes: string[] = [];
+    if (config.techs.length > 0) notes.push('已清空自选科技');
     const allowed = buildings.filter((b) => b.civs.includes(next.civ) && getGarrisonBuildingAge(b, next.civ, ctx.trees) <= next.age);
-    if (!allowed.some((b) => b.id === next.buildingId) && allowed[0]) next = { ...next, buildingId: allowed[0].id };
+    if (!allowed.some((b) => b.id === next.buildingId) && allowed[0]) {
+      next = { ...next, buildingId: allowed[0].id };
+      notes.push(`建筑已切换为${allowed[0].zh}`);
+    }
     const units = getHealingCandidates(ctx, next);
     const unit = units.find((item) => item.id === next.unitId) ?? units.find((item) => item.id === 83) ?? units[0];
-    const unitEntries = entries(unit);
-    if (unit) next = { ...next, unitId: unit.id, entry: unitEntries.includes(next.entry) ? next.entry : (unitEntries[0] ?? 'enter') };
-    update(next);
+    const unitEntries = candidateEntries(unit);
+    if (unit) {
+      const nextEntry = unitEntries.includes(next.entry) ? next.entry : (unitEntries[0] ?? 'enter');
+      if (unit.id !== next.unitId) notes.push(`对象已切换为${unit.zh}`);
+      if (nextEntry !== next.entry) notes.push(`方式已切换为${ENTRY_LABEL[nextEntry]}`);
+      next = { ...next, unitId: unit.id, entry: nextEntry };
+    }
+    update(next, notes.length ? `${notes.join('，')}。` : '');
   };
+
   const reset = () => {
     const next = { ...DEFAULT_HEALING_CONFIG, techs: [] };
     const params = writeHealingConfig(next);
+    setIncomingRawSearch('');
+    setAutoChangeNotice('');
     setDraft({ source: '?' + params.toString(), config: next });
     setParams(params, { replace: true });
-    resetShare();
+    share.reset();
   };
-  const copy = async () => {
-    if (!unshareable) await copyLink(() => hashShareUrl('/garrison-healing', writeHealingConfig(config).toString(), true));
+
+  const focusFieldById = useCallback((id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return false;
+    const focusable = el.matches('input, select, button, textarea, [tabindex]')
+      ? (el as HTMLElement)
+      : el.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled)');
+    const target = focusable ?? (el as HTMLElement);
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+    target.focus({ preventScroll: true });
+    return true;
+  }, []);
+
+  const focusConditionTarget = useCallback(() => {
+    if (currentHpError && focusFieldById('healing-current-hp')) return;
+    if (targetHpError && focusFieldById('healing-target-hp')) return;
+    if (candidates.length === 0 && focusFieldById('healing-building')) return;
+    if (!candidate && focusFieldById('healing-unit')) return;
+    if (result.status === 'ineligible' && config.entry !== 'deposit' && focusFieldById('healing-entry')) return;
+    if (lastEditedIdRef.current && focusFieldById(lastEditedIdRef.current)) return;
+    focusFieldById('healing-current-hp');
+  }, [candidate, candidates.length, config.entry, currentHpError, focusFieldById, result.status, targetHpError]);
+
+  const handleOpenOrReturnConditions = () => {
+    if (isCompactLayout && !conditionsOpen) {
+      setConditionsOpen(true);
+      requestAnimationFrame(() => focusConditionTarget());
+    } else {
+      focusConditionTarget();
+    }
   };
-  const comparison = [
-    { label: '未研究草药', value: result.beforeHerbal, testId: 'healing-before' },
-    { label: '草药生效后', value: result.afterHerbal, testId: 'healing-after' },
+
+  const handleCollapseConditions = () => {
+    setConditionsOpen(false);
+    requestAnimationFrame(() => {
+      condToggleBtnRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      condToggleBtnRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleJumpToResult = useCallback(() => {
+    const target = document.getElementById('healing-result-title');
+    if (!target) return;
+    target.scrollIntoView({ block: 'start', behavior: 'auto' });
+    target.focus({ preventScroll: true });
+  }, []);
+
+  const hasErrorState = Boolean(currentHpError || targetHpError || candidates.length === 0 || result.status === 'invalid' || (result.status === 'ineligible' && config.entry !== 'deposit'));
+  const condBtnLabel = conditionsOpen ? '回到条件' : hasErrorState ? '修正条件' : '调整条件';
+
+  const actionsSlot = (
+    <div className="healing-actions-wrap">
+      <div className="healing-actions ds-row-wrap">
+        {sharePolicy.mode !== 'locked' && (
+          <button
+            type="button"
+            className={sharePolicy.mode === 'disabled' ? 'healing-action-btn' : 'healing-action-btn is-primary'}
+            disabled={sharePolicy.mode === 'disabled'}
+            data-testid="healing-share-btn"
+            onClick={() => {
+              if (sharePolicy.mode !== 'disabled') {
+                void share.copy(() => hashShareUrl('/garrison-healing', writeHealingConfig(config).toString(), true));
+              }
+            }}
+          >
+            <Icon name={share.copied ? 'check' : 'copy'} />
+            <span>{share.copied ? '链接已复制' : sharePolicy.buttonLabel}</span>
+          </button>
+        )}
+        {isCompactLayout && !locked && (
+          <button
+            ref={condToggleBtnRef}
+            type="button"
+            className="healing-action-btn"
+            data-testid="healing-conditions-toggle"
+            aria-expanded={conditionsOpen}
+            aria-controls="healing-conditions-drawer"
+            onClick={handleOpenOrReturnConditions}
+          >
+            <Icon name="filter" />
+            <span>{condBtnLabel}</span>
+          </button>
+        )}
+        {!locked && (
+          <button type="button" className="healing-action-btn" onClick={reset}>
+            <Icon name="rotate-ccw" />
+            <span>重置回血方案</span>
+          </button>
+        )}
+      </div>
+      {sharePolicy.hint && (
+        <p className="healing-note healing-share-hint" data-testid="healing-share-hint">
+          {sharePolicy.hint}
+        </p>
+      )}
+      {share.status && (
+        <p className="healing-note healing-share-status" data-testid="healing-share-status" {...share.statusProps}>
+          {share.status}
+        </p>
+      )}
+      {share.manualLink && <ManualShareLink label={sharePolicy.manualLabel} value={share.manualLink} className="healing-manual" />}
+    </div>
+  );
+
+  const configPanel = (
+    <HealingConfigPanel
+      ctx={ctx}
+      config={config}
+      result={result}
+      buildings={buildings}
+      candidates={candidates}
+      candidate={candidate}
+      entryOptions={entryOptions}
+      availableTechs={availableTechs}
+      freeTechs={freeSet}
+      selectedTechs={selectedSet}
+      unitOptions={unitOptions}
+      unitFallback={unitFallback}
+      locked={locked}
+      currentHpError={currentHpError}
+      targetHpError={targetHpError}
+      autoChangeNotice={autoChangeNotice}
+      isCompactLayout={isCompactLayout}
+      onUpdate={(next) => update(next)}
+      onChangeContext={changeContext}
+      onFieldTouch={(id) => {
+        lastEditedIdRef.current = id;
+      }}
+      onJumpToResult={handleJumpToResult}
+      onCollapseConditions={handleCollapseConditions}
+    />
+  );
+
+  const resultPanel = (
+    <HealingResultPanel
+      config={config}
+      result={result}
+      building={currentBuilding}
+      unit={currentUnit}
+      unitName={unitName}
+      hasCandidates={candidates.length > 0}
+      locked={locked}
+      errors={errors}
+      hasHerbalAvailable={hasHerbalAvailable}
+      isHerbalFree={isHerbalFree}
+      isHerbalActive={isHerbalActive}
+      sourceNote={sourceNote}
+      actionsSlot={actionsSlot}
+    />
+  );
+
+  const comparePanel = (
+    <HealingHerbalCompare result={result} config={config} hasCandidates={candidates.length > 0} locked={locked} isHerbalActive={isHerbalActive} />
+  );
+
+  const relatedLinks = [
+    ...(currentBuilding ? [{ to: `/building/${currentBuilding.id}?tab=garrison`, label: '查看驻军预览' }] : []),
+    ...(currentBuilding ? [{ to: `/building/${currentBuilding.id}`, label: `查看${currentBuilding.zh}详情` }] : []),
+    ...(currentUnit ? [{ to: `/unit/${currentUnit.id}`, label: `查看${currentUnit.zh}详情` }] : []),
+    { to: '/siege', label: '攻城拆建筑（默认条件）' },
   ];
-  const { hpPerSecond: beforeRate } = result.beforeHerbal;
-  const { hpPerSecond: afterRate } = result.afterHerbal;
-  const multiplier = beforeRate !== null && beforeRate > 0 && afterRate !== null ? afterRate / beforeRate : null;
-  const displayStatus = locked ? 'invalid' : result.status;
 
   return (
     <section className="pane healing-page" data-testid="garrison-healing-page">
-      <ToolPageHeader
-        kicker="GARRISON HEALING"
-        title="驻军回血"
-        description="查看一个单位在建筑内的静态治疗速率，以及草药前后的理论恢复时间。时间均为游戏时间。"
-        dock={<CalcDock note={shareStatus} resultId="healing-result-title" actions={[{ label: '复制回血方案', icon: 'copy', disabled: unshareable, onClick: () => void copy() }]} />}
-      />
-      <ManualShareLink label="回血方案链接" value={manualLink} className="healing-manual" />
+      <ToolPageHeader kicker="GARRISON HEALING" title="驻军回血" description="估算一个驻留对象的恢复时间，对照草药生效前后。" />
+
       {locked && (
         <div role="alert" className="healing-error" data-testid="healing-link-error">
           <h2>链接无效，配置已锁定</h2>
           <p>请显式重置后重新配置。修改其他字段不会清除损坏链接。</p>
-          <ul>{decoded.errors.map((e) => <li key={e}>{e}</li>)}</ul>
-          <button type="button" className="btn" onClick={reset}>重置回血方案</button>
+          <ul>
+            {decoded.errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+          <button type="button" className="healing-action-btn is-primary" onClick={reset}>
+            <Icon name="rotate-ccw" />
+            <span>重置回血方案</span>
+          </button>
         </div>
       )}
 
       <ToolGrid className="healing-columns">
-        <section className="healing-card ds-panel" aria-labelledby="healing-config-title">
-          <h2 id="healing-config-title">恢复配置</h2>
-          <fieldset disabled={locked} className="healing-fields ds-grid-2" aria-label="回血配置">
-            <div className="healing-field">
-              <label htmlFor="healing-civ">文明</label>
-              <CivPicker
-                id="healing-civ"
-                label="回血文明"
-                value={config.civ}
-                disabled={locked}
-                emptyText={config.civ && !civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
-                invalid={Boolean(config.civ) && !civByEn(config.civ)}
-                onChange={(civ) => changeContext({ civ })}
-              />
+        {isCompactLayout ? (
+          <>
+            {resultPanel}
+            {conditionsOpen && !locked && configPanel}
+            {comparePanel}
+          </>
+        ) : (
+          <>
+            {configPanel}
+            <div className="healing-output">
+              {resultPanel}
+              {comparePanel}
             </div>
-            <div className="healing-field">
-              <label htmlFor="healing-age">时代</label>
-              <AgePicker
-                variant="popover"
-                id="healing-age"
-                label="回血时代"
-                value={String(config.age)}
-                options={buildAgeOptions()}
-                disabled={locked}
-                onChange={(v) => changeContext({ age: Number(v) })}
-              />
-            </div>
-            <label className="healing-span">
-              建筑
-              <select aria-label="回血建筑" value={config.buildingId} onChange={(e) => changeContext({ buildingId: Number(e.target.value) })}>
-                {!buildings.some((b) => b.id === config.buildingId) && <option value={config.buildingId}>不可用建筑</option>}
-                {buildings.map((b) => (
-                  <option value={b.id} key={b.id} disabled={!b.civs.includes(config.civ) || getGarrisonBuildingAge(b, config.civ, ctx.trees) > config.age}>{b.zh}</option>
-                ))}
-              </select>
-            </label>
-            <div className="healing-field healing-span">
-              <label htmlFor="healing-unit">单位</label>
-              <UnitOptionPicker
-                id="healing-unit"
-                label="回血单位"
-                value={String(config.unitId)}
-                options={unitOptions}
-                fallback={unitFallback}
-                invalid={!candidate}
-                disabled={locked}
-                searchable
-                searchPlaceholder="搜索回血单位（中文、英文或拼音）"
-                emptyText="当前组合没有可用驻留单位"
-                onChange={(nextVal) => {
-                  const unitId = Number(nextVal);
-                  const nextEntries = entries(candidates.find((unit) => unit.id === unitId));
-                  const next = { ...config, unitId, entry: nextEntries.includes(config.entry) ? config.entry : (nextEntries[0] ?? 'enter') };
-                  const related = new Set(availableHealingTechs(ctx, next).map((tech) => tech.id));
-                  update({ ...next, techs: config.techs.filter((id) => related.has(id)) });
-                }}
-              />
-            </div>
-            <label className="healing-span">
-              驻留方式
-              <select aria-label="回血驻留方式" value={config.entry} onChange={(e) => update({ ...config, entry: e.target.value as GarrisonEntry })}>
-                {!options.includes(config.entry) && <option value={config.entry}>{ENTRY_LABEL[config.entry]}（不适用）</option>}
-                {options.map((entry) => <option value={entry} key={entry}>{ENTRY_LABEL[entry]}</option>)}
-              </select>
-            </label>
-            {(
-              [
-                ['当前 HP', 'currentHp', currentHpError, 'healing-error-current-hp'],
-                ['目标 HP', 'targetHp', targetHpError, 'healing-error-target-hp'],
-              ] as const
-            ).map(([label, key, err, errId]) => (
-              <label key={key}>
-                {label}
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  aria-label={label}
-                  aria-invalid={err ? true : undefined}
-                  aria-describedby={err ? errId : undefined}
-                  value={config[key]}
-                  onChange={(e) => update({ ...config, [key]: e.target.value })}
-                />
-              </label>
-            ))}
-            {(currentHpError || targetHpError) && (
-              <div className="healing-span healing-field-errors ds-grid-sm">
-                {[
-                  [currentHpError, 'healing-error-current-hp'],
-                  [targetHpError, 'healing-error-target-hp'],
-                ].map(([err, id]) =>
-                  err ? (
-                    <p key={id} id={id} className="healing-field-error ds-row">
-                      <Icon name="triangle-alert" />
-                      <span>{renderNumText(err)}</span>
-                    </p>
-                  ) : null,
-                )}
-              </div>
-            )}
-          </fieldset>
-          <p className="note" data-testid="healing-max-hp">
-            所选单位最大 HP：{result.maxHp === null ? '待核实' : <strong className="healing-number">{num(result.maxHp)} HP</strong>}。
-            切换文明、时代或建筑会清空自选科技；切换单位仅保留相关科技。当前与目标 HP 均保留，超出新上限时请手动修正。
-          </p>
-          {candidates.length === 0 && <p className="healing-warning">当前组合没有可用驻留单位，请更换建筑、文明或时代。</p>}
-          {candidate?.reason && <p className="note">{candidate.reason}</p>}
-          {config.entry === 'created' && (
-            <p className="healing-warning" data-testid="healing-created-warning">
-              生产后留驻仅表示单位自产后留在建筑内，不表示受伤单位能从外部重新进入。此项不提供返场疗伤建议。
-            </p>
-          )}
-          {config.entry === 'deposit' && <p className="healing-warning">圣物存放与单位恢复不同，驻留合法不等于具备治疗资格。</p>}
-          <fieldset disabled={locked} className="healing-techs">
-            <legend>影响 HP 与治疗的已研究科技</legend>
-            <p className="note">前置联动；免费及自动科技各生效一次。不从弹丸科技列表推断治疗效果。</p>
-            <div className="healing-tech-grid ds-grid-sm">
-              {available.map((tech) => (
-                <label key={tech.id}>
-                  <input type="checkbox" checked={selected.has(tech.id)} disabled={free.has(tech.id)} onChange={() => update({ ...config, techs: toggleHealingTech(ctx, config, tech.id) })} />
-                  <span>{tech.zh}{free.has(tech.id) ? '（免费，自动生效）' : ''}</span>
-                </label>
-              ))}
-            </div>
-            {available.length === 0 && <p className="note">当前组合没有可选择的相关科技。</p>}
-            <button type="button" className="btn" onClick={() => update({ ...config, techs: [] })}>清空自选科技</button>
-          </fieldset>
-          <p><Link className="ulink" to={`/building/${config.buildingId}?tab=garrison`}>查看建筑驻军配置与弹丸预览</Link></p>
-        </section>
-
-        <section className="healing-card healing-result ds-panel" aria-labelledby="healing-result-title" data-testid="healing-result" data-status={displayStatus}>
-          <span className={`ds-pill healing-status-pill is-${displayStatus}`}>{HEALING_PILL[displayStatus]}</span>
-          <h2 id="healing-result-title" className="calc-dock-target" tabIndex={-1}>{locked ? '链接无效，暂停计算' : STATUS_LABEL[result.status]}</h2>
-          {blocked ? (
-            <div role={locked ? undefined : 'alert'} className="healing-error">
-              {!locked && <ul>{errors.map((e) => <li key={e}>{renderNumText(e)}</li>)}</ul>}
-              <p>修正当前配置后再查看恢复时间。HP 输入不会自动夹到最大值。</p>
-            </div>
-          ) : (
-            <>
-              <p>{result.reason}</p>
-              {(result.status === 'valid' || result.status === 'complete') && (
-                <dl className="healing-metrics ds-grid-2">
-                  <div><dt>达到目标</dt><dd className="healing-number" data-testid="healing-seconds">{result.seconds === null ? '待核实' : `${num(result.seconds)} 秒`}</dd></div>
-                  <div><dt>建筑治疗</dt><dd className="healing-number" data-testid="healing-rate">{result.hpPerMinute === null ? '待核实' : `${num(result.hpPerMinute)} HP / 分钟`}</dd></div>
-                  <div><dt>恢复区间</dt><dd className="healing-number">{config.currentHp} 至 {config.targetHp} HP</dd></div>
-                </dl>
-              )}
-              {!['valid', 'complete'].includes(result.status) && <p className="healing-warning" data-testid="healing-paused">已暂停恢复时间计算。该状态不能用零秒表示。</p>}
-              <h3>草药前后对照</h3>
-              <p className="note">使用相同的绝对当前 HP 与目标 HP。若某侧最大 HP 不足，该侧暂停比较，不改变目标。</p>
-              <div className="healing-comparison ds-grid-2">
-                {comparison.map(({ label, value, testId }) => (
-                  <section key={label} aria-label={label} data-testid={testId} data-status={value.status}>
-                    <h4>{label}</h4>
-                    <p>{value.reason}</p>
-                    {value.hpPerMinute !== null && <p className="healing-number">{num(value.hpPerMinute)} HP / 分钟</p>}
-                    {value.seconds !== null ? <strong className="healing-number">{num(value.seconds)} 秒</strong> : <strong>暂停比较</strong>}
-                  </section>
-                ))}
-              </div>
-              {multiplier !== null && (
-                <p className="healing-multiplier ds-text2-sm" data-testid="healing-multiplier">
-                  草药后速率为原来的 <strong className="healing-number">{num(multiplier)} 倍</strong>，即增加{' '}
-                  <strong className="healing-number">{num((multiplier - 1) * 100)}%</strong>。 百分比表示新增部分；免费草药不会再重复乘一次。
-                </p>
-              )}
-              {result.warnings.length > 0 && (
-                <ul className="healing-warning">{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-              )}
-            </>
-          )}
-          {!locked && <button type="button" className="btn" onClick={reset}>重置回血方案</button>}
-        </section>
+          </>
+        )}
       </ToolGrid>
 
-      <section className="healing-card healing-boundary ds-panel ds-text2-sm" aria-labelledby="healing-boundary-title">
-        <h2 id="healing-boundary-title">来源与计算范围</h2>
-        <p>固定数据：DE Update {__DATA_SOURCES__.patch.build}。建筑速率、相关科技与治疗资格由固定版 .dat 可复现导出，驻留权限复用驻军兼容性模型，最大 HP 使用单位科技模型。</p>
-        <p>假定一个目标已在建筑内、没有继续受伤，只计算建筑提供的静态治疗。机械等机制尚未核实的组合会暂停；未经过当前版本游戏客户端实测。</p>
-        <p>不计单位自身再生、僧侣主动治疗或范围治疗，不模拟往返、微操、战斗与批次调度，也不据此判断治疗是否回本。</p>
-        <p><Link className="ulink" to="/about-data">查看本站数据来源</Link></p>
-      </section>
+      <ToolFooter related={{ label: '相关入口', links: relatedLinks }}>
+        <details className="healing-model-details" data-testid="healing-model-details">
+          <summary>模型说明</summary>
+          <p>
+            固定数据版本：DE Update {__DATA_SOURCES__.patch.build}。建筑治疗速率、相关科技与治疗资格由固定 .dat 导出，驻留资格与驻军兼容性模型同源，最大 HP 与单位科技模型同源。
+          </p>
+          <p>仅估算 1 个已驻留、不再受伤的对象的建筑静态治疗；不计单位自身再生、僧侣主动治疗、范围治疗、往返行军与批次调度。尚未完成该版本客户端实测。</p>
+          <p>
+            <Link className="ulink" to="/about-data">
+              查看本站数据来源
+            </Link>
+          </p>
+        </details>
+      </ToolFooter>
     </section>
   );
 }

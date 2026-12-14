@@ -1,16 +1,23 @@
-/** issue 1469 / 1629 / 1873：攻城拆建筑页面的攻守口径说明、空态文案、前置链提示、跨时代成长说明与结果摘要纯函数。 */
+/** 攻城拆建筑页面的攻守口径说明、空态文案、前置链提示、跨时代成长说明、来源识别、分享策略与差值格式化纯函数。 */
 import { civByEn } from '../../data';
 import { buildingBase } from '../../domain/buildingSim';
 import { ageAutoGenericFx } from '../../domain/genericEffects';
 import { prereqChain } from '../../domain/prereq';
 import {
+  calculateSiege,
   defaultSiegeAttackerAge,
   defaultSiegeTargetAge,
   isSiegeCostOnlyTech,
+  parseSiegeBudgetInput,
   SIEGE_AGE_LABELS,
+  SIEGE_DEFAULT_BUILDING_ID,
   SIEGE_MANGONEL_IDS,
+  SIEGE_MAX_COUNT,
   SIEGE_TARGET_AGES,
+  type DecodedSiegeConfig,
+  type SiegeCatalog,
   type SiegeDefenderTech,
+  type SiegeResult,
   type SiegeTargetAge,
 } from '../../domain/siege';
 import { applyEffects } from '../../domain/simulator';
@@ -23,6 +30,7 @@ export const formatSiegeSeconds = (n: number) => String(Number(n.toFixed(2)));
 // 现实秒按稿保留 1 位小数（75 -> 44.1）。
 export const formatSiegeRealSeconds = (n: number) => n.toFixed(1);
 export const formatSiegeDamage = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1))));
+export const formatSiegeExact = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(3))));
 export const formatRegenAmount = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))));
 export const formatBudgetNumber = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1))));
 
@@ -40,6 +48,134 @@ export function costEntries(cost: Cost): { unit: string; value: number }[] {
     if (typeof v === 'number' && Number.isFinite(v) && v > 0) out.push({ unit, value: v });
   }
   return out;
+}
+
+export interface SiegeTimeDelta {
+  readonly kind: 'faster' | 'same' | 'slower';
+  readonly text: string;
+  readonly absDiff: number;
+}
+
+/** 使用原始未取整用时计算相对主结果的差值文案。 */
+export function siegeTimeDelta(rowSeconds: number, refSeconds: number | null): SiegeTimeDelta | null {
+  if (refSeconds === null || !Number.isFinite(rowSeconds) || !Number.isFinite(refSeconds)) return null;
+  const diff = rowSeconds - refSeconds;
+  if (Math.abs(diff) < 1e-9) return { kind: 'same', text: '用时相同', absDiff: 0 };
+  const absDiff = Math.abs(diff);
+  if (diff < 0) return { kind: 'faster', text: `快 ${formatSiegeSeconds(absDiff)} 秒`, absDiff };
+  return { kind: 'slower', text: `慢 ${formatSiegeSeconds(absDiff)} 秒`, absDiff };
+}
+
+/** 组内横向进度条占比（0 秒不显示色条）。 */
+export function siegeBarPercent(seconds: number, maxSeconds: number): number {
+  if (!Number.isFinite(seconds) || !Number.isFinite(maxSeconds) || seconds <= 0 || maxSeconds <= 0) return 0;
+  return Math.max(4, Math.min(100, (seconds / maxSeconds) * 100));
+}
+
+const SIEGE_PARAM_LABELS: readonly [string, string][] = [
+  ['unit', '攻城单位'],
+  ['n', '数量'],
+  ['bldg', '目标建筑'],
+  ['civ', '攻方文明'],
+  ['dciv', '守方文明'],
+  ['aage', '攻方时代'],
+  ['bage', '目标时代'],
+  ['techs', '攻方科技'],
+  ['armor', '防御科技'],
+  ['budget', '训练预算'],
+];
+
+export interface SiegeIncomingSource {
+  readonly text: string;
+  readonly adjusted: boolean;
+}
+
+/** 在规范化前按原始查询参数生成来源提示，不从最终链接反猜来源。 */
+export function describeSiegeIncomingSource(rawSearch: string, config: DecodedSiegeConfig, counter: '头' | '台'): SiegeIncomingSource {
+  const trimmed = rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch;
+  if (!trimmed) return { text: '默认条件 · 双方均未选科技', adjusted: false };
+  const params = new URLSearchParams(trimmed);
+  const adjustments: string[] = [];
+  if (params.has('n')) {
+    const nRaw = (params.get('n') ?? '').trim();
+    const nValid = /^\d+$/.test(nRaw) && Number(nRaw) >= 1 && Number(nRaw) <= SIEGE_MAX_COUNT;
+    if (!nValid) adjustments.push(`数量采用 ${config.n} ${counter}`);
+  }
+  if (params.has('budget')) {
+    const bRaw = params.get('budget') ?? '';
+    if (parseSiegeBudgetInput(bRaw) === null) adjustments.push(`预算采用 ${config.budget} 资`);
+  }
+  if (adjustments.length > 0) {
+    return { text: `旧链接已调整 · ${adjustments.join('，')}`, adjusted: true };
+  }
+  const keys = [...new Set([...params.keys()])];
+  if (keys.length === 1 && keys[0] === 'bldg') {
+    return { text: '只带入目标建筑，其余用默认值', adjusted: false };
+  }
+  if (keys.length === 1 && keys[0] === 'unit') {
+    return { text: '只带入攻城单位，其余用默认值', adjusted: false };
+  }
+  const labels = SIEGE_PARAM_LABELS.filter(([key]) => params.has(key) && (params.get(key) ?? '') !== '').map(([, label]) => label);
+  if (labels.length === 0) return { text: '默认条件 · 双方均未选科技', adjusted: false };
+  return { text: `链接带入${labels.join('、')}，其余按默认或推定值`, adjusted: false };
+}
+
+export interface SiegeSharePolicy {
+  readonly mode: 'disabled' | 'plan' | 'conditions';
+  readonly buttonLabel: string;
+  readonly manualLabel: string;
+  readonly hint: string | null;
+}
+
+/** 按当前校验与可复现状态分治分享按钮文案与可用性。 */
+export function siegeSharePolicy(input: {
+  isCountInvalid: boolean;
+  isBudgetInvalid: boolean;
+  result: SiegeResult | null;
+  ready: boolean;
+}): SiegeSharePolicy {
+  if (!input.ready) {
+    return { mode: 'disabled', buttonLabel: '复制分享链接', manualLabel: '分享链接', hint: '已保留当前条件。重新加载后再计算和分享。' };
+  }
+  if (input.isCountInvalid || input.isBudgetInvalid) {
+    return { mode: 'disabled', buttonLabel: '复制分享链接', manualLabel: '分享链接', hint: '地址仅保留上次有效值，修正后再分享。' };
+  }
+  if (!input.result) {
+    return { mode: 'disabled', buttonLabel: '复制分享链接', manualLabel: '分享链接', hint: '当前配置暂不可分享。' };
+  }
+  if (input.result.verified) {
+    return { mode: 'plan', buttonLabel: '复制分享链接', manualLabel: '分享链接', hint: null };
+  }
+  if (input.result.code === 'untrainable') {
+    return { mode: 'disabled', buttonLabel: '复制分享链接', manualLabel: '分享链接', hint: '该文明不可训练当前单位，请更换单位或攻方文明后再分享。' };
+  }
+  if (input.result.code === 'unbuildable') {
+    return { mode: 'disabled', buttonLabel: '复制分享链接', manualLabel: '分享链接', hint: '该文明不可建造当前建筑，请更换守方文明或目标建筑后再分享。' };
+  }
+  return { mode: 'conditions', buttonLabel: '复制条件', manualLabel: '条件链接', hint: '仅分享条件，重开后仍显示原因。' };
+}
+
+/** 读取本次攻城计算的原始射击间隔（不从显示秒数反推）。 */
+export function resolveSiegeInterval(
+  u: Unit,
+  b: Building,
+  config: DecodedSiegeConfig,
+  result: Extract<SiegeResult, { verified: true }>,
+  catalog: SiegeCatalog,
+): number {
+  if (result.regen?.interval !== undefined && Number.isFinite(result.regen.interval) && result.regen.interval > 0) {
+    return result.regen.interval;
+  }
+  if (result.hits > 1) {
+    return result.gameSeconds / (result.hits - 1);
+  }
+  const probeTarget = catalog.buildings.find((item) => item.id === SIEGE_DEFAULT_BUILDING_ID) ?? b;
+  const techCtx = catalog.techs ? { techs: catalog.techs, trees: catalog.trees } : undefined;
+  const probe = calculateSiege(u, probeTarget, 1, config.civ, [], config.techs, techCtx, config.bage, config.aage, '');
+  if (probe.verified && probe.hits > 1) {
+    return probe.gameSeconds / (probe.hits - 1);
+  }
+  return u.rof;
 }
 
 export interface SiegeConditionSummary {
@@ -225,7 +361,7 @@ export function siegeTechsHint(u: Unit, availableTechs: readonly Tech[], techByI
   return null;
 }
 
-/** 结果卡芯片与「同组合对照」表条件副标题摘要。 */
+/** 结果卡芯片与「同组合换建筑」条件副标题摘要。 */
 export function siegeConditionSummary(
   u: Unit,
   civ: string,

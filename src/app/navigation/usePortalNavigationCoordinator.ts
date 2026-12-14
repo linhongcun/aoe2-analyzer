@@ -15,13 +15,17 @@ import { registerInAppForwardNavigator, requestInAppLeave } from '../../shared/u
 import { lockBodyScroll } from '../../shared/utils/bodyScrollLock';
 import {
   addUserInterventionListeners,
+  describeFallbackSection,
   describeTriggerElement,
   findAnchorInMain,
   focusAsTarget,
+  focusRestoredReturnTarget,
   isVisible,
   pageReadyForRestore,
   resolveReturnFocusElement,
+  revealTerminalRestoreError,
   terminalRestoreErrorTarget,
+  type ReturnFocusFallback,
 } from './portalDom';
 
 const DOC_TOKEN = `portal-${Math.random().toString(36).slice(2)}-`;
@@ -42,6 +46,20 @@ interface OpenTriggerState {
 
 interface StoredSearchReturnRecord extends SearchReturnRecord {
   readonly directEl: HTMLElement | null;
+  readonly fallback?: ReturnFocusFallback;
+}
+
+function shouldTrackDetailToolLink(currentPath: string, rawHref: string): boolean {
+  const hashPart = rawHref.startsWith('#') ? rawHref.slice(1) : rawHref;
+  const normalized = normalizeFullRoute(hashPart);
+  const path = normalized.split(/[?#]/u)[0] ?? '';
+  if (path === '/siege' || path === '/garrison-healing') return true;
+  if (currentPath.startsWith('/unit/') && path.startsWith('/building/')) {
+    const q = normalized.indexOf('?');
+    const params = new URLSearchParams(q >= 0 ? normalized.slice(q + 1) : '');
+    return params.get('tab') === 'garrison';
+  }
+  return false;
 }
 
 interface ActiveRestoreSession {
@@ -115,14 +133,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       const main = mainRef.current;
       const terminalErrorTarget = terminalRestoreErrorTarget(record);
       if (terminalErrorTarget) {
-        const headerBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-        const rect = terminalErrorTarget.scrollEl.getBoundingClientRect();
-        if (rect.top < headerBottom + 8 || rect.bottom > window.innerHeight - 8) {
-          const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-          const targetY = Math.max(0, Math.min(maxScrollY, rect.top + window.scrollY - headerBottom - 12));
-          window.scrollTo(0, targetY);
-        }
-        focusAsTarget(terminalErrorTarget.focusEl, { preventScroll: true });
+        revealTerminalRestoreError(terminalErrorTarget);
         removeRecord(record.token);
         return;
       }
@@ -134,8 +145,8 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       const targetY = clampScrollTarget(record.scrollY, maxScrollY, record.anchorTopBefore, anchorTopNow);
       window.scrollTo(0, targetY);
-      const target = resolveReturnFocusElement(record.trigger, record.directEl, main, true);
-      if (target) focusAsTarget(target, { preventScroll: true });
+      const target = resolveReturnFocusElement(record.trigger, record.directEl, main, true, record.fallback);
+      focusRestoredReturnTarget(target, main);
       removeRecord(record.token);
     },
     [cleanupRestoreSession, mainRef, removeRecord],
@@ -425,6 +436,34 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
     pendingForwardRef.current = null;
     scheduleForwardFocus(pending.targetFullUrl);
   }, [location, scheduleForwardFocus]);
+
+  useEffect(() => {
+    const onDocumentClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const main = mainRef.current;
+      const target = event.target instanceof Element ? event.target : null;
+      const link = target?.closest<HTMLAnchorElement>('a[href]');
+      if (!main || !link || !main.contains(link)) return;
+      const href = link.getAttribute('href') ?? '';
+      if (!href.startsWith('#')) return;
+      if (!shouldTrackDetailToolLink(location.pathname, href)) return;
+      if (isSameFullRoute(location, href.slice(1))) return;
+      const record: StoredSearchReturnRecord = {
+        ...captureRecord({
+          trigger: {
+            kind: 'hotkey',
+            elementId: link.id || undefined,
+            descriptor: describeTriggerElement(link),
+          },
+          directEl: link,
+        }),
+        fallback: describeFallbackSection(link),
+      };
+      recordsRef.current = [record, ...recordsRef.current.filter((item) => item.sourceIdx !== record.sourceIdx)].slice(0, 12);
+    };
+    document.addEventListener('click', onDocumentClick, { capture: true });
+    return () => document.removeEventListener('click', onDocumentClick, { capture: true });
+  }, [captureRecord, location, mainRef]);
 
   useEffect(() => {
     const frame: PortalRouteFrame = {

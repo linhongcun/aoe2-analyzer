@@ -17,7 +17,10 @@ test('独立科技模拟器（#970/#1912）：单位/文明/时代切换、满�
   await expect(page.locator('#simwork .simtab tr', { hasText: '生命值' })).toContainText('120');
 
   // 1. 勾锻造（10 -> 11 攻）-> 复制分享链接 -> 独立页面 HTTP 200 完整复现
-  await page.locator('#simwork label.simt', { hasText: '锻造' }).locator('input[type="checkbox"]').check();
+  await page
+    .locator('#simwork .simt', { has: page.getByRole('link', { name: '锻造', exact: true }) })
+    .locator('input[type="checkbox"]')
+    .check();
   await expect(page.locator('#simwork .simtab tr', { hasText: '攻击力' })).toContainText('11');
   await expect(page.locator('#simwork .sim-summary')).toContainText('1 项');
   await expect(page.locator('#simwork .sim-summary')).toContainText('150');
@@ -40,7 +43,10 @@ test('独立科技模拟器（#970/#1912）：单位/文明/时代切换、满�
   await pickSimUnit(page, '步弓手', 4);
   await expect.poll(() => hashParams(page).get('u')).toBe('4');
   await expect(page.locator('[data-t="simw-notice"]')).toHaveText('已取消 1 项不适用的科技：锻造。');
-  await page.locator('#simwork label.simt', { hasText: '箭羽' }).locator('input[type="checkbox"]').check();
+  await page
+    .locator('#simwork .simt', { has: page.getByRole('link', { name: '箭羽', exact: true }) })
+    .locator('input[type="checkbox"]')
+    .check();
   await expect(page.locator('#simwork .simtab tr', { hasText: '攻击力' })).toContainText('5');
   await expect(page.locator('#simwork .simtab tr', { hasText: '射程' })).toContainText('5');
 
@@ -71,7 +77,10 @@ test('独立科技模拟器（#970/#1912）：单位/文明/时代切换、满�
   await expect(page.locator('[data-t="simw-notice"]')).toHaveText('已重置为默认示例：骑士 · 法兰克 · 帝王时代。');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#simwork label.simt', { hasText: '锻造' }).locator('input[type="checkbox"]').check();
+  await page
+    .locator('#simwork .simt', { has: page.getByRole('link', { name: '锻造', exact: true }) })
+    .locator('input[type="checkbox"]')
+    .check();
   const bar = page.locator('[data-t="simw-sticky-summary"]');
   await expect(bar).toBeVisible();
   await expect(bar.locator('[data-stat="atk"]')).toContainText('11');

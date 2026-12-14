@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
-import { useCore, useTrees } from '../../data/hooks';
+import { TOWN_CENTER_ID } from '../../domain/buildTimeFacts';
 import {
   calculateConstruction,
   constructionBuildings,
+  constructionShapeUnlockChain,
   constructionTechs,
   decodeConstruction,
   encodeConstruction,
@@ -12,73 +13,224 @@ import {
   CONSTRUCTION_TASKS,
   DEFAULT_CONSTRUCTION,
   type ConstructionConfig,
+  type ConstructionContext,
   type ConstructionTask,
 } from '../../domain/construction';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
+import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { hashShareUrl, makeFieldHint, ManualShareLink, renderNumText, ToolGrid } from '../../shared/ui/ToolShell';
+import { hashShareUrl, makeFieldHint, ManualShareLink, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { Loading } from '../../shared/ui/widgets';
+import { parseBuilderCount } from './constructionFormat';
+import { ConstructionResult } from './ConstructionResult';
+import { ConstructionStepper } from './ConstructionStepper';
+import { ConstructionTechsCard } from './ConstructionTechsCard';
+import { useConstructionContext } from './useConstructionContext';
 import './construction.css';
+import './construction-result.css';
 
-const num = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 const QUICK_BUILDERS = [1, 2, 4, 6, 8] as const;
+const TC_NOTE_BUILDINGS = new Set([TOWN_CENTER_ID, 82, 79, 234, 235, 236, 1665]);
+
+function focusElementById(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+  el.focus({ preventScroll: true });
+}
+
+function readScopeNotice(state: unknown) {
+  if (!state || typeof state !== 'object') return null;
+  const value = (state as { scopeNotice?: unknown }).scopeNotice;
+  return typeof value === 'string' && value ? value : null;
+}
 
 export default function Construction() {
-  const core = useCore(),
-    trees = useTrees(),
-    loc = useLocation(),
-    nav = useNavigate();
-  const decoded = useMemo(() => decodeConstruction(loc.search, core && trees ? { core, trees } : undefined), [loc.search, core, trees]);
-  const [draft, setDraft] = useState<{ search: string; config: ConstructionConfig } | null>(null);
-  const config = draft?.search === loc.search ? draft.config : decoded.config;
-  const { copy, status, manualLink: manual, reset: resetShare } = useShareLink({
-    stateKey: JSON.stringify([loc.search, config]),
-    successMessage: '链接已复制，包含当前全部设置。',
-    failureMessage: '自动复制失败，请手动复制下方链接。',
-  });
-  if (!core || !trees) return <section className="pane"><Loading /></section>;
+  const { context, error: loadError, retry } = useConstructionContext();
+  const loc = useLocation();
+  const nav = useNavigate();
+  const decoded = useMemo(() => decodeConstruction(loc.search, context ?? undefined), [loc.search, context]);
+  const [draft, setDraft] = useState<{ key: string; search: string; config: ConstructionConfig } | null>(null);
+  const activeDraft = draft && draft.key === loc.key && draft.search === loc.search ? draft.config : null;
+  const config = activeDraft ?? decoded.config;
 
-  const ctx = { core, trees };
+  const { copy, status, manualLink, reset: resetShare } = useShareLink({
+    stateKey: JSON.stringify([loc.key, loc.search, config]),
+    successMessage: '方案链接已复制。',
+    failureMessage: '自动复制失败，请手动复制完整链接。',
+  });
+
+  if (loadError || !context) {
+    return (
+      <section className="pane construction-page" data-testid="construction-loading">
+        <ToolPageHeader
+          flush
+          kicker="MULTI-BUILDER"
+          title="多人施工"
+          description="多派一名村民，能早多久完工？要多占多少工时？"
+        />
+        {loadError ? (
+          <section className="ds-panel construction-card construction-errors" role="alert">
+            <h2>数据加载失败</h2>
+            <p>已保留链接中的条件。请检查网络后重试。</p>
+            <button type="button" className="btn btn-primary" onClick={retry}>
+              <Icon name="refresh-cw" />
+              重试原方案
+            </button>
+          </section>
+        ) : (
+          <section className="ds-panel construction-card con-loading-card">
+            <p className="con-loading-text" role="status">
+              正在加载方案数据…
+            </p>
+            <div className="con-skeleton-grid" aria-hidden="true">
+              <div className="con-skeleton-bar" />
+              <div className="con-skeleton-bar is-short" />
+              <div className="con-skeleton-bar" />
+            </div>
+          </section>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <ConstructionBody
+      ctx={context}
+      scopeNotice={readScopeNotice(loc.state)}
+      config={config}
+      decodedErrors={decoded.errors}
+      shareStatus={status}
+      manualLink={manualLink}
+      onDraftChange={(next) => setDraft(next ? { key: loc.key, search: loc.search, config: next } : null)}
+      onNavigate={(search, noticeText) =>
+        nav({ pathname: '/construction', search }, { replace: true, state: noticeText ? { scopeNotice: noticeText } : null })
+      }
+      onResetShare={resetShare}
+      onCopy={() => copy(() => hashShareUrl('/construction', encodeConstruction(config)))}
+    />
+  );
+}
+
+function ConstructionBody({
+  ctx,
+  scopeNotice,
+  config,
+  decodedErrors,
+  shareStatus,
+  manualLink,
+  onDraftChange,
+  onNavigate,
+  onResetShare,
+  onCopy,
+}: {
+  ctx: ConstructionContext;
+  scopeNotice: string | null;
+  config: ConstructionConfig;
+  decodedErrors: string[];
+  shareStatus: string;
+  manualLink: string;
+  onDraftChange: (next: ConstructionConfig | null) => void;
+  onNavigate: (search: string, noticeText?: string) => void;
+  onResetShare: () => void;
+  onCopy: () => Promise<unknown>;
+}) {
+  const isNarrow = useMediaQuery('(max-width: 900px)');
+  const [techsOpenOverride, setTechsOpenOverride] = useState<boolean | null>(null);
+  const manualRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!manualLink) return;
+    const field = manualRef.current?.querySelector<HTMLTextAreaElement>('textarea');
+    if (field) {
+      field.focus();
+      field.select();
+    }
+  }, [manualLink]);
+
   const result = calculateConstruction(ctx, config);
-  const errors = [...decoded.errors, ...result.errors];
-  const locked = decoded.errors.length > 0;
+  const errors = [...decodedErrors, ...result.errors];
+  const locked = decodedErrors.length > 0;
+  const available = constructionTechs(ctx, config);
+  const buildings = constructionBuildings(ctx, config);
+  const currentBuilding = ctx.core.buildingById[config.buildingId];
+  const validBuilders = parseBuilderCount(config.builders);
+
+  const shapeChain = constructionShapeUnlockChain(ctx, config.buildingId);
+  const missingShapeTechIds = shapeChain.filter((id) => !result.selected.has(id));
+  const hasMissingShapeTech = !locked && missingShapeTechIds.length > 0;
+  const techsOpen = hasMissingShapeTech ? true : (techsOpenOverride ?? !isNarrow);
+
+  const isTcAgeConflict =
+    !locked &&
+    config.buildingId === TOWN_CENTER_ID &&
+    result.errors.some((e) => e.includes('城镇中心'));
+
   const fieldHint = (key: string, message: string | undefined) =>
-    makeFieldHint(`construction-error-${key}`, locked ? undefined : message, { className: 'construction-field-error ds-row', withIcon: true });
+    makeFieldHint(`construction-error-${key}`, locked ? undefined : message, {
+      className: 'construction-field-error ds-row-sm',
+      withIcon: true,
+    });
   const buildersError = fieldHint('builders', result.fieldErrors.builders);
   const baselineError = fieldHint('baseline', result.fieldErrors.baseline);
   const walkError = fieldHint('walk', result.fieldErrors.walk);
   const farmError = fieldHint('farm', result.fieldErrors.farm);
 
-  const update = (next: ConstructionConfig) => {
+  const firstFieldErrorId = result.fieldErrors.builders
+    ? 'construction-builders'
+    : result.fieldErrors.baseline
+      ? 'construction-baseline'
+      : result.fieldErrors.walk
+        ? 'construction-walk'
+        : result.fieldErrors.farm
+          ? 'construction-farm'
+          : null;
+
+  const update = (next: ConstructionConfig, noticeText?: string) => {
     if (locked) return;
     const search = '?' + encodeConstruction(next);
-    if (decodeConstruction(search, ctx).errors.length) setDraft({ search: loc.search, config: next });
-    else {
-      setDraft(null);
-      nav({ pathname: '/construction', search }, { replace: true });
+    if (decodeConstruction(search, ctx).errors.length) {
+      onDraftChange(next);
+    } else {
+      onDraftChange(null);
+      onNavigate(search, noticeText);
     }
-    resetShare();
+    onResetShare();
   };
-  const reset = () => {
-    setDraft(null);
-    nav({ pathname: '/construction', search: '?' + encodeConstruction({ ...DEFAULT_CONSTRUCTION, techs: [] }) }, { replace: true });
-    resetShare();
-  };
-  const share = () => copy(() => hashShareUrl('/construction', encodeConstruction(config)));
 
-  const available = constructionTechs(ctx, config);
-  const buildings = constructionBuildings(ctx, config);
-  const trimmedBuilders = config.builders.trim();
-  const parsedBuilders = /^\d+$/.test(trimmedBuilders) ? Number(trimmedBuilders) : null;
-  const validBuilders = parsedBuilders !== null && parsedBuilders >= 1 && parsedBuilders <= 200 ? parsedBuilders : null;
+  const reset = () => {
+    onDraftChange(null);
+    onNavigate('?' + encodeConstruction({ ...DEFAULT_CONSTRUCTION, techs: [] }));
+    onResetShare();
+    requestAnimationFrame(() => focusElementById('construction-builders'));
+  };
+
   const changeScope = (civ: string, age: number) => {
-    const next = { ...config, civ, age, techs: [] };
+    const next: ConstructionConfig = { ...config, civ, age, techs: [] };
     const list = constructionBuildings(ctx, next);
-    if (!list.some((b) => b.id === next.buildingId)) next.buildingId = list[0]?.id ?? 70;
-    update(next);
+    const messages: string[] = [];
+    if (config.techs.length > 0) messages.push('已重置手选科技。');
+    if (list.length > 0 && !list.some((b) => b.id === next.buildingId)) {
+      const fallback = list[0]!;
+      next.buildingId = fallback.id;
+      messages.push(`原建筑不可用，已改为${fallback.zh}。`);
+    }
+    update(next, messages.length > 0 ? messages.join('') : undefined);
+  };
+
+  const visibleScopeNotice = scopeNotice;
+  const showTcNote = config.civ === 'Sicilians' || TC_NOTE_BUILDINGS.has(config.buildingId);
+  const showDistanceFields = config.task !== '' || Boolean(result.fieldErrors.walk || result.fieldErrors.farm);
+
+  const handleFocusShapeTech = () => {
+    setTechsOpenOverride(true);
+    const firstMissing = missingShapeTechIds[0];
+    requestAnimationFrame(() =>
+      focusElementById(firstMissing !== undefined ? `construction-tech-${firstMissing}` : 'construction-techs-summary'),
+    );
   };
 
   return (
@@ -87,97 +239,199 @@ export default function Construction() {
         flush
         kicker="MULTI-BUILDER"
         title="多人施工"
-        description="比较提前完工的时间与村民工时。时间均为游戏时间。"
+        description="多派一名村民，能早多久完工？要多占多少工时？"
         dock={
           <CalcDock
-            note={status}
+            note={shareStatus}
             resultId="construction-result-title"
             actions={[
-              { label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() },
+              {
+                label: '复制方案链接',
+                icon: 'copy',
+                primary: true,
+                disabled: errors.length > 0,
+                onClick: () => void onCopy(),
+              },
               { label: '重置', icon: 'rotate-ccw', onClick: reset },
             ]}
           />
         }
       />
-      <ManualShareLink label="方案链接" value={manual} className="construction-manual" />
+      <div ref={manualRef}>
+        <ManualShareLink
+          label="方案链接"
+          value={manualLink}
+          className="construction-manual"
+          textarea
+          ariaLabel="方案链接"
+        />
+      </div>
       {locked && (
-        <div className="construction-errors" role="alert">
-          <p>方案链接损坏，已暂停计算与编辑。请显式重置。</p>
-          <ul>
-            {decoded.errors.map((e) => <li key={e}>{renderNumText(e)}</li>)}
-          </ul>
-        </div>
+        <p className="con-locked-banner" data-testid="construction-locked-banner">
+          <Icon name="triangle-alert" />
+          <span>链接有误，编辑和复制已锁定。请重置方案。</span>
+        </p>
       )}
+      {visibleScopeNotice && (
+        <p className="con-scope-notice" role="status" data-testid="construction-scope-notice">
+          {visibleScopeNotice}
+        </p>
+      )}
+
       <ToolGrid className="construction-grid">
-        <section className="construction-panel ds-panel" aria-labelledby="construction-config-title">
-          <h2 id="construction-config-title">施工配置</h2>
-          <fieldset disabled={locked}>
-            <div className="construction-settings ds-grid-2">
-              <div className="construction-field">
-                <label htmlFor="construction-civ">文明</label>
-                <CivPicker
-                  id="construction-civ"
-                  label="施工文明"
-                  value={config.civ}
-                  disabled={locked}
-                  emptyText={config.civ && !civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
-                  invalid={Boolean(config.civ) && !civByEn(config.civ)}
-                  onChange={(civ) => changeScope(civ, config.age)}
-                />
+        <div className="con-left-col">
+          <fieldset className="con-settings-stack" disabled={locked}>
+            <section className="ds-panel construction-card" aria-labelledby="construction-cond-title">
+              <div className="con-step-head">
+                <span className="con-step-num num" aria-hidden="true">
+                  1
+                </span>
+                <h2 id="construction-cond-title">施工条件</h2>
               </div>
-              <div className="construction-field">
-                <label htmlFor="construction-age">时代</label>
-                <AgePicker
-                  variant="popover"
-                  id="construction-age"
-                  label="施工时代"
-                  value={String(config.age)}
-                  options={buildAgeOptions()}
-                  disabled={locked}
-                  onChange={(v) => changeScope(config.civ, Number(v))}
-                />
+              <div className="construction-settings ds-grid-2">
+                <div className="construction-field">
+                  <label htmlFor="construction-civ">文明</label>
+                  <CivPicker
+                    id="construction-civ"
+                    label="施工文明"
+                    value={config.civ}
+                    disabled={locked}
+                    emptyText={config.civ && !civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
+                    invalid={!locked && Boolean(config.civ) && !civByEn(config.civ)}
+                    onChange={(civ) => changeScope(civ, config.age)}
+                  />
+                </div>
+                <div className="construction-field">
+                  <label htmlFor="construction-age">时代</label>
+                  <AgePicker
+                    variant="popover"
+                    id="construction-age"
+                    label="施工时代"
+                    value={String(config.age)}
+                    options={buildAgeOptions()}
+                    disabled={locked}
+                    onChange={(v) => changeScope(config.civ, Number(v))}
+                  />
+                </div>
+                <label className="construction-wide">
+                  建筑
+                  <select
+                    id="construction-building"
+                    aria-label="施工建筑"
+                    value={config.buildingId}
+                    disabled={locked || buildings.length === 0}
+                    onChange={(e) => update({ ...config, buildingId: Number(e.target.value) })}
+                  >
+                    {currentBuilding && !buildings.some((b) => b.id === currentBuilding.id) && (
+                      <option key={currentBuilding.id} value={String(currentBuilding.id)} disabled>
+                        {currentBuilding.zh}（当前不可用）
+                      </option>
+                    )}
+                    {buildings.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.zh}
+                        {b.id === 199 ? '（非村民施工）' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {buildings.length === 0 && (
+                    <span className="con-field-note">当前没有可选建筑，请改选文明或时代。</span>
+                  )}
+                </label>
               </div>
-              <label className="construction-wide">
-                建筑
-                <select aria-label="施工建筑" value={config.buildingId} onChange={(e) => update({ ...config, buildingId: Number(e.target.value) })}>
-                  {buildings.map((b) => (
-                    <option key={b.id} value={b.id}>{b.zh}{b.id === 199 ? '（非村民施工）' : ''}</option>
-                  ))}
-                </select>
+              <label className="construction-check con-tc-check ds-row">
+                <input
+                  id="construction-has-tc"
+                  type="checkbox"
+                  checked={config.hasTownCenter}
+                  onChange={(e) => update({ ...config, hasTownCenter: e.target.checked })}
+                />
+                <span>已完成过首座城镇中心</span>
               </label>
-              <label>
-                施工人数
-                <input {...buildersError.props} aria-label="施工人数" inputMode="numeric" value={config.builders} onChange={(e) => update({ ...config, builders: e.target.value })} />
-                {buildersError.hint}
-              </label>
-              <label>
-                基准人数
-                <input {...baselineError.props} aria-label="基准人数" inputMode="numeric" value={config.baseline} onChange={(e) => update({ ...config, baseline: e.target.value })} />
-                {baselineError.hint}
-              </label>
-              <div className="construction-quick-builders construction-wide ds-subcard ds-grid-sm">
+              {showTcNote && (
+                <p className="note con-tc-hint">
+                  取消勾选表示首座尚未建成。该条件也影响西西里城堡与防御工事的加成。
+                </p>
+              )}
+            </section>
+
+            <section className="ds-panel construction-card" aria-labelledby="construction-villagers-title">
+              <div className="con-step-head">
+                <span className="con-step-num num" aria-hidden="true">
+                  2
+                </span>
+                <h2 id="construction-villagers-title">分配村民</h2>
+              </div>
+              <div className="con-steppers-grid">
+                <div className="con-stepper-field">
+                  <label htmlFor="construction-builders">施工人数</label>
+                  <ConstructionStepper
+                    id="construction-builders"
+                    value={config.builders}
+                    inputLabel="施工人数"
+                    fieldLabel="施工人数"
+                    invalid={Boolean(buildersError.props['aria-invalid'])}
+                    describedBy={buildersError.props['aria-describedby']}
+                    disabled={locked}
+                    onChange={(nextVal) => update({ ...config, builders: nextVal })}
+                  />
+                  {buildersError.hint}
+                </div>
+                <div className="con-stepper-field">
+                  <label htmlFor="construction-baseline">基准人数</label>
+                  <ConstructionStepper
+                    id="construction-baseline"
+                    value={config.baseline}
+                    inputLabel="基准人数"
+                    fieldLabel="基准人数"
+                    invalid={Boolean(baselineError.props['aria-invalid'])}
+                    describedBy={baselineError.props['aria-describedby']}
+                    disabled={locked}
+                    onChange={(nextVal) => update({ ...config, baseline: nextVal })}
+                  />
+                  {baselineError.hint}
+                </div>
+              </div>
+
+              <div className="construction-quick-builders ds-subcard ds-grid-sm">
                 <div className="construction-quick-head ds-row-wrap-between ds-text2-sm">
-                  <span>快捷调配施工村民（同步上方输入）</span>
+                  <span>快捷调配 · 1–12 人</span>
                   <span className="construction-quick-value num nw" data-testid="construction-quick-value">
-                    {validBuilders !== null ? `${validBuilders} 名村民` : '待修正输入'}
+                    {validBuilders === null
+                      ? '待修正输入'
+                      : validBuilders <= 12
+                        ? `当前 ${validBuilders} 人`
+                        : `当前 ${validBuilders} 人，超出快捷范围`}
                   </span>
                 </div>
-                <input
-                  type="range"
-                  className="construction-quick-slider"
-                  min={1}
-                  max={12}
-                  step={1}
-                  value={validBuilders !== null ? Math.min(12, validBuilders) : 1}
-                  aria-label="快捷调配施工村民滑块"
-                  onChange={(e) => update({ ...config, builders: e.target.value })}
-                />
+                {validBuilders !== null && validBuilders <= 12 ? (
+                  <input
+                    type="range"
+                    className="construction-quick-slider"
+                    min={1}
+                    max={12}
+                    step={1}
+                    value={validBuilders}
+                    aria-label="快捷调配施工村民滑块"
+                    onChange={(e) => update({ ...config, builders: e.target.value })}
+                  />
+                ) : (
+                  <p className="con-quick-replaced" data-testid="construction-slider-replaced">
+                    {validBuilders === null
+                      ? '请先修正上方施工人数，或点击下方快捷人数。'
+                      : '已按上方精确人数计算；点击下方快捷人数可切回 1–12 人。'}
+                  </p>
+                )}
                 <div className="construction-quick-chips ds-wrap" role="group" aria-label="快捷施工人数">
                   {QUICK_BUILDERS.map((count) => (
                     <button
                       key={count}
                       type="button"
-                      className={validBuilders === count ? 'construction-chip is-active ds-surface ds-center' : 'construction-chip ds-surface ds-center'}
+                      className={
+                        validBuilders === count
+                          ? 'construction-chip is-active ds-surface ds-center'
+                          : 'construction-chip ds-surface ds-center'
+                      }
                       aria-pressed={validBuilders === count}
                       onClick={() => update({ ...config, builders: String(count) })}
                     >
@@ -186,160 +440,109 @@ export default function Construction() {
                   ))}
                 </div>
               </div>
-            </div>
-            <label className="construction-check ds-row">
-              <input type="checkbox" checked={config.hasTownCenter} onChange={(e) => update({ ...config, hasTownCenter: e.target.checked })} />
-              已完成过首座城镇中心
-            </label>
-            <p className="note">关闭表示尚未建成首座城镇中心。此条件也影响西西里的城堡与防御工事；起始城镇中心目前仅支持黑暗时代。</p>
-            <h3>已研究科技</h3>
-            <p className="note">默认未研究；免费与前置科技自动联动。切换文明或时代会重置所选科技。保留从建筑模拟器带入的合法科技，没有施工效果的项目不改变工期。</p>
-            <div className="construction-techs ds-grid-2">
-              {available.map((t) => (
-                <label className="construction-check ds-row" key={t.id}>
-                  <input
-                    type="checkbox"
-                    checked={result.selected.has(t.id)}
-                    disabled={result.free.has(t.id)}
-                    onChange={() => update({ ...config, techs: toggleConstructionTech(ctx, config, t.id) })}
-                  />
-                  {t.zh}{result.free.has(t.id) ? '（免费生效）' : ''}
-                </label>
-              ))}
-            </div>
-            {!available.length && <p className="note">当前条件没有可选择的施工科技。</p>}
-          </fieldset>
-        </section>
-        <section
-          className={`ds-panel construction-panel construction-summary${errors.length > 0 ? ' is-error' : config.buildingId === 199 ? ' is-warn' : ''}`}
-          aria-labelledby="construction-result-title"
-        >
-          <h2 id="construction-result-title" className="calc-dock-target" tabIndex={-1}>完工与工时</h2>
-          {errors.length > 0 ? (
-            <div className="construction-errors" role={locked ? undefined : 'alert'}>
-              <p>当前方案无法计算，请修正以下项目：</p>
-              <ul>
-                {[...new Set(errors)].map((e) => <li key={e}>{renderNumText(e)}</li>)}
-              </ul>
-              <button type="button" className="btn" onClick={reset}>重置为默认方案</button>
-            </div>
-          ) : (
-            result.target &&
-            result.baseline && (
-              <>
-                <dl className="construction-stats ds-grid-2">
-                  <div><dt>理论完工时间</dt><dd data-testid="construction-seconds">{num(result.target.seconds)} 秒</dd></div>
-                  <div><dt>{result.target.saved < 0 ? '较基准晚完工' : '较基准提前完工'}</dt><dd data-testid="construction-saved">{num(Math.abs(result.target.saved))} 秒</dd></div>
-                  <div><dt>总村民工时</dt><dd data-testid="construction-work">{num(result.target.villagerSeconds)} 村民秒</dd></div>
-                  <div><dt>基准完工时间</dt><dd>{num(result.baseline.seconds)} 秒</dd></div>
-                </dl>
-                <p>村民工时是全部施工者的占用时间之和；增加人数通常能提前完工，也会增加总工时。</p>
-                <p>
-                  再增加 <span className="construction-number">1 人</span>：
-                  {result.target.marginalSeconds === null ? '已达本工具人数上限。' : (
+
+              <div className="con-task-section">
+                <div className="construction-settings ds-grid-2">
+                  <label className="construction-wide">
+                    原采集任务
+                    <select
+                      id="construction-task"
+                      aria-label="原采集任务"
+                      value={config.task}
+                      onChange={(e) => update({ ...config, task: e.target.value as ConstructionTask })}
+                    >
+                      <option value="">不估算资源，只看村民工时</option>
+                      {Object.entries(CONSTRUCTION_TASKS).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {showDistanceFields && (
                     <>
-                      提前 <span className="construction-number">{num(result.target.marginalSeconds)} 秒</span>，增加{' '}
-                      <span className="construction-number">{num(result.target.marginalVillagerSeconds!)} 村民秒</span>。
+                      <label>
+                        木金石单程（格）
+                        <input
+                          id="construction-walk"
+                          {...walkError.props}
+                          aria-label="施工停采木金石单程距离"
+                          inputMode="decimal"
+                          value={config.walk}
+                          onChange={(e) => update({ ...config, walk: e.target.value })}
+                        />
+                        {walkError.hint}
+                      </label>
+                      <label>
+                        农田单程（格）
+                        <input
+                          id="construction-farm"
+                          {...farmError.props}
+                          aria-label="施工停采农田单程距离"
+                          inputMode="decimal"
+                          value={config.farm}
+                          onChange={(e) => update({ ...config, farm: e.target.value })}
+                        />
+                        {farmError.hint}
+                      </label>
                     </>
                   )}
-                </p>
-                {result.target.forgone !== null && (
-                  <div className="construction-loss">
-                    <h3>原任务停采估算</h3>
-                    <p>
-                      该方案总少采<span className="construction-number"> {num(result.target.forgone)} </span>
-                      {CONSTRUCTION_TASKS[config.task as Exclude<ConstructionTask, ''>]}。
-                    </p>
-                    <p>
-                      比基准{result.target.extraForgone! < 0 ? '少' : '多'}占用的采集量：
-                      <span className="construction-number">{num(Math.abs(result.target.extraForgone!))}</span>。这是工时差，不是提前完工收益。
-                    </p>
-                  </div>
-                )}
-              </>
-            )
-          )}
-          <p className="construction-limit">理论同时施工：所有普通村民已到场。不计步行、阻挡、分批到达、战斗或维修；没有在游戏里实测。</p>
-        </section>
+                </div>
+              </div>
+            </section>
+
+            <ConstructionTechsCard
+              available={available}
+              result={result}
+              open={techsOpen}
+              onToggleOpen={() => setTechsOpenOverride(!techsOpen)}
+              onToggleTech={(techId) => update({ ...config, techs: toggleConstructionTech(ctx, config, techId) })}
+            />
+          </fieldset>
+
+          <details className="con-method-details ds-panel" data-testid="construction-method-details">
+            <summary>
+              <span>计算方式</span>
+              <Icon name="chevron-down" />
+            </summary>
+            <div className="con-method-body">
+              <p>
+                实际单人工期 S = 修正后施工形态时间 ÷ 建造速率；多人工期 T(n) = 3S ÷ (n + 2)；总村民工时 W(n) = n × T(n)；停采量 = W(n) × 有效采集速率。
+              </p>
+              <p>
+                数据固定为 DE Update {__DATA_SOURCES__.patch.build}。当前目录{' '}
+                <span className="num nw">38 类</span>建筑中，<span className="num nw">37 类</span>
+                可由村民建造；养鱼场由渔船建造，无法计算村民工时。特殊建造者与盟友施工加成暂不计算。
+              </p>
+              {result.warnings.length > 0 && (
+                <ul className="construction-warnings">
+                  {result.warnings.map((w, i) => (
+                    <li key={`${w}-${i}`}>{w}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </details>
+        </div>
+
+        <ConstructionResult
+          config={config}
+          building={currentBuilding}
+          result={result}
+          locked={locked}
+          decodedErrors={decodedErrors}
+          errors={errors}
+          isTcAgeConflict={isTcAgeConflict}
+          hasMissingShapeTech={hasMissingShapeTech}
+          firstFieldErrorId={firstFieldErrorId}
+          onReset={reset}
+          onFocusBuilding={() => focusElementById('construction-building')}
+          onFocusAge={() => focusElementById('construction-age')}
+          onFocusShapeTech={handleFocusShapeTech}
+          onFocusField={(id) => focusElementById(id)}
+          onReturnToBuilders={() => focusElementById('construction-builders')}
+        />
       </ToolGrid>
-      <section className="construction-panel ds-panel" aria-labelledby="construction-gather-title">
-        <h2 id="construction-gather-title">可选：原采集任务</h2>
-        <p className="note">同一批村民原本执行相同任务。仅在显式选择后输出该资源的停采量；经济科技使用上方已研究状态。</p>
-        <fieldset disabled={locked}>
-          <div className="construction-settings ds-grid-2">
-            <label>
-              原任务
-              <select aria-label="原采集任务" value={config.task} onChange={(e) => update({ ...config, task: e.target.value as ConstructionTask })}>
-                <option value="">不估算资源，只看村民工时</option>
-                {Object.entries(CONSTRUCTION_TASKS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-            </label>
-            <label>
-              木金石单程距离
-              <input {...walkError.props} aria-label="施工停采木金石单程距离" inputMode="decimal" value={config.walk} onChange={(e) => update({ ...config, walk: e.target.value })} />
-              {walkError.hint}
-            </label>
-            <label>
-              农田单程距离
-              <input {...farmError.props} aria-label="施工停采农田单程距离" inputMode="decimal" value={config.farm} onChange={(e) => update({ ...config, farm: e.target.value })} />
-              {farmError.hint}
-            </label>
-          </div>
-        </fieldset>
-        {result.gather && (
-          <p className="note">
-            采用本站有效采集模型，距离单位为格；{result.gather.applied.length ? result.gather.applied.map((x) => x.label).join('；') : '未叠加已支持的文明采集加成'}。
-          </p>
-        )}
-      </section>
-      {!errors.length && (
-        <section className="construction-panel ds-panel" aria-labelledby="construction-table-title">
-          <h2 id="construction-table-title">人数对照</h2>
-          <div className="construction-comparison ds-grid-2">
-            {result.rows.map((row) => {
-              const efficiencyPct = result.single !== null && row.villagerSeconds > 0 ? Math.round(Math.min(1, Math.max(0, result.single / row.villagerSeconds)) * 100) : null;
-              return (
-                <article key={row.builders} className={row.builders === Number(config.builders) ? 'construction-current' : ''}>
-                  <h3>{row.builders} 人</h3>
-                  <dl>
-                    <div><dt>完工时间</dt><dd>{num(row.seconds)} 秒</dd></div>
-                    <div><dt>总村民工时</dt><dd>{num(row.villagerSeconds)} 村民秒</dd></div>
-                    <div><dt>较基准{row.saved < 0 ? '晚' : '早'}</dt><dd>{num(Math.abs(row.saved))} 秒</dd></div>
-                    {row.forgone !== null && <div><dt>总停采量</dt><dd>{num(row.forgone)}</dd></div>}
-                  </dl>
-                  {efficiencyPct !== null && (
-                    <div className="construction-eff-bar" aria-hidden="true">
-                      <span style={{ width: `${efficiencyPct}%` }} />
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
-      <section className="construction-panel ds-panel">
-        <h2>来源与支持范围</h2>
-        <p>
-          数据固定为 DE{__DATA_SOURCES__.patch.build}。当前目录 <span className="construction-number">38 类</span>建筑中，
-          <span className="construction-number">37 类</span>可由村民建造；渔栅由渔船建造，暂停计算。文明、时代、升级前置与特殊条件仍需逐项满足。特殊建造者与盟友施工加成暂不计算。
-        </p>
-        {result.applied.length > 0 && (
-          <>
-            <h3>当前生效来源</h3>
-            <ul>{result.applied.map((text, i) => <li key={i}>{text}</li>)}</ul>
-          </>
-        )}
-        {result.form !== null && (
-          <p className="note">计入科技与文明效果后，单个村民建造需 {num(result.baseTime!)} 秒，建造者工作速率 {num(result.builderRate!)}。</p>
-        )}
-        <ul className="construction-warnings ds-text2-sm">{result.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
-        <p className="note">理论多人工期 = 单人工期 × 3 ÷（人数 + 2）；总村民秒 = 人数 × 完工秒数；停采量 = 总村民秒 × 所选原任务的有效采集速率。</p>
-        <p>
-          <a href="https://github.com/SFTtech/openage/blob/master/doc/reverse_engineering/game_mechanics/build_speed.md" target="_blank" rel="noreferrer">公开多人施工规则</a>{' '}
-          · <Link to={`/building/${config.buildingId}`}>返回建筑详情</Link>
-        </p>
-      </section>
     </section>
   );
 }
