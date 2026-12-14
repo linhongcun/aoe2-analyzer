@@ -120,7 +120,7 @@ async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string 
 async function expectGothsPanel(page: Page): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);

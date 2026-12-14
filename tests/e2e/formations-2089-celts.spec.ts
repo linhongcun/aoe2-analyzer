@@ -62,7 +62,7 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(panel).toHaveAttribute('role', 'tabpanel');
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${ROUTE_ID}`);
   const firstBlock = panel.locator('.formation-block').first();
-  await expect(firstBlock.locator('> h4')).toHaveText('必配主力');
+  await expect(firstBlock.locator('> h4')).toHaveText('现在出什么 · 必配主力');
   const coreEntities = firstBlock.locator('> .formation-entity-grid .formation-entity');
   await expect(coreEntities).toHaveCount(1);
   await expect(page.locator(`#${entityDomId(359)}`)).toHaveAttribute('href', '#/unit/359?civ=Celts');
@@ -100,7 +100,7 @@ async function expectTabRoundTrip(page: Page) {
   await expect(page.locator(`#formation-tab-${SECOND_ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
   await expect(panel).toHaveAttribute('id', `formation-panel-${SECOND_ROUTE_ID}`);
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-entity')).toHaveCount(2);
   await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');

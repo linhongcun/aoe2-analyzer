@@ -168,7 +168,7 @@ async function expectFirstRouteCard(page: Page): Promise<void> {
   await expectCandidateBadgeState(page, false);
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
@@ -188,7 +188,7 @@ async function expectCandidateRouteCard(page: Page): Promise<void> {
   await expectCandidateBadgeState(page, true);
   await expect(panel.locator(`#formation-${CANDIDATE_ROUTE_ID}`)).toHaveText(CANDIDATE_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);

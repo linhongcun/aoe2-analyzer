@@ -146,11 +146,11 @@ async function expectRouteCard(page: Page, routeId: string): Promise<void> {
   await expect(panel.locator(`#formation-${routeId}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   if (routeId === FIRST_ID) {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种');
+    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
     await expect(panel.locator('.formation-choice')).toHaveCount(0);
     await expect(panel.locator('.formation-entity')).toHaveCount(3);
   } else {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
     await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
     const choices = panel.locator('.formation-choice');
     await expect(choices).toHaveCount(2);

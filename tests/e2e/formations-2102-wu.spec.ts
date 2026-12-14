@@ -189,7 +189,7 @@ async function expectRoutePanel(page: Page, route: WuRoute): Promise<void> {
   await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText(route.kind === 'single' ? '主力兵种（按局势择一，不同时必出）' : '主力兵种');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText(route.kind === 'single' ? '现在出什么 · 主力兵种（按局势择一，不同时必出）' : '现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(route.kind === 'single' ? 2 : 0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(route.kind === 'single' ? 1 : 0);
   if (route.kind === 'single') {

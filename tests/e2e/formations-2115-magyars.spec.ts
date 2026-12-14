@@ -107,7 +107,7 @@ async function expectMagyarsCard(page: Page): Promise<void> {
   await expect(panel).not.toHaveAttribute('role', 'tabpanel');
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').nth(0)).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block > h4').nth(0)).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-block > h4').nth(1)).toHaveText('关键支点');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));

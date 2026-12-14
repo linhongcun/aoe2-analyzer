@@ -73,7 +73,7 @@ async function expectFieldCard(page: Page): Promise<void> {
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator(`#formation-${FIELD_ID}`)).toHaveText(FIELD_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种（按局势择一，不同时必出）');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种（按局势择一，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toHaveText(/^方案 1$/);

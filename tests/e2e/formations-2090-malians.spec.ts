@@ -165,7 +165,7 @@ async function expectFirstCardStructure(page: Page): Promise<void> {
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
   const firstBlock = panel.locator('.formation-block').first();
-  await expect(firstBlock.locator('> h4')).toHaveText('必配主力');
+  await expect(firstBlock.locator('> h4')).toHaveText('现在出什么 · 必配主力');
   await expect(firstBlock.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = firstBlock.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
@@ -273,8 +273,8 @@ test('马里双路线键盘循环切换、次路线原组合与次路线冠军�
   await expect(panel.locator(`#formation-${SECOND_ROUTE_ID}`)).toHaveText(SECOND_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.getByRole('heading', { name: '主力兵种（按局势择一，不同时必出）', exact: true })).toBeVisible();
-  await expect(panel.getByRole('heading', { name: '必配主力', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('heading', { name: '现在出什么 · 主力兵种（按局势择一，不同时必出）', exact: true })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: '现在出什么 · 必配主力', exact: true })).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(SECOND_WEAKNESS);
   const secondEntityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(secondEntityIds).toEqual([`formation-${SECOND_ROUTE_ID}-unit-283`, `formation-${SECOND_ROUTE_ID}-unit-330`, `formation-${SECOND_ROUTE_ID}-unit-567`]);

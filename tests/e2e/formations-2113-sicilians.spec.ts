@@ -117,7 +117,7 @@ async function expectCavalierCard(page: Page): Promise<void> {
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator(`#formation-${CAVALIER_ID}`)).toHaveText(CAVALIER_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${CAVALIER_ID}-unit-283`, `formation-${CAVALIER_ID}-unit-492`, `formation-${CAVALIER_ID}-tech-757`]);

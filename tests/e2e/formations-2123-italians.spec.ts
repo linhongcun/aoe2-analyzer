@@ -163,7 +163,7 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
 async function expectRoutePanel(page: Page, route: RouteDef): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator('.formation-choice')).toHaveCount(0);

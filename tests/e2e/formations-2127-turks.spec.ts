@@ -162,7 +162,7 @@ async function expectRouteCard(page: Page, route: (typeof ROUTES)[number]): Prom
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
   if (route.id === EXISTING_ID) {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种（按局势择一，不同时必出）');
+    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种（按局势择一，不同时必出）');
     await expect(panel.locator('.formation-choice')).toHaveCount(2);
     await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(panel.locator('.formation-choice').nth(1).locator('.formation-choice-head small')).toHaveCount(0);

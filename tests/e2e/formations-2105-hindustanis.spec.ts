@@ -28,7 +28,7 @@ const ROUTES = [
     ],
     choiceCount: 0,
     defaultCount: 0,
-    mainHeading: '主力兵种',
+    mainHeading: '现在出什么 · 主力兵种',
   },
   {
     id: CAMEL_GHULAM_ID,
@@ -41,7 +41,7 @@ const ROUTES = [
     ],
     choiceCount: 2,
     defaultCount: 1,
-    mainHeading: '主力兵种（按局势择一，不同时必出）',
+    mainHeading: '现在出什么 · 主力兵种（按局势择一，不同时必出）',
   },
   {
     id: ESCORT_ID,
@@ -55,7 +55,7 @@ const ROUTES = [
     ],
     choiceCount: 2,
     defaultCount: 1,
-    mainHeading: '必配主力',
+    mainHeading: '现在出什么 · 必配主力',
   },
 ] as const;
 type HindustaniRoute = (typeof ROUTES)[number];

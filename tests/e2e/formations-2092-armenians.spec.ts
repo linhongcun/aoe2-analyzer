@@ -205,7 +205,7 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectTabPanelSameTitle(page, TARGET_TITLE);
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);

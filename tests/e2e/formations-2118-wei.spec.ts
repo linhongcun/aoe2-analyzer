@@ -225,7 +225,7 @@ async function expectRouteCard(page: Page, route: WeiRoute): Promise<void> {
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.units.map(({ id }) => `formation-${route.id}-unit-${id}`));
