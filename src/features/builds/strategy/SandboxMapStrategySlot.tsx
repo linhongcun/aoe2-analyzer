@@ -8,7 +8,7 @@ import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { loadTrees, treesCache, type Core } from '../../../data';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
-import { BUILD_MAP_TIER_LABELS, isSandboxSupportedMapModel } from '../../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
 import { calculateScoutWallReachTime, calculateTravelTime, createMapAnalysisContext } from '../../../domain/mapAnalysisTravel';
 import { resolveStartingScoutUnitId } from '../../../domain/mapModel';
 import type { DistanceTier, MapHerdPresetId, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -34,6 +34,7 @@ interface SandboxMapStrategySlotProps {
   readonly tier: DistanceTier;
   readonly herd?: MapHerdPresetId;
   readonly planTargetAge: 2 | 3 | 4;
+  readonly startingScoutCount?: number;
   readonly suppressAlert?: boolean;
   readonly hasInvalidHarassment?: boolean;
   readonly harassmentEvents?: readonly HarassmentEvent[];
@@ -49,6 +50,7 @@ export default function SandboxMapStrategySlot({
   tier,
   herd = 'sheep',
   planTargetAge,
+  startingScoutCount,
   suppressAlert = false,
   hasInvalidHarassment = false,
   harassmentEvents = [],
@@ -75,7 +77,7 @@ export default function SandboxMapStrategySlot({
   const treesRes = useLazyResource(treesCache, loadTrees, expanded && !trees);
   const resolvedTrees: Trees | null = trees ?? treesRes.data;
 
-  const isSupported = isSandboxSupportedMapModel(model);
+  const isSupported = isSandboxFullPlanMapModel(model);
   const summary = useMemo(() => {
     if (!isSupported) return null;
     const analysisCtx = createMapAnalysisContext(core, EMPTY_TREES);
@@ -175,6 +177,11 @@ export default function SandboxMapStrategySlot({
         </span>
       </button>
 
+      {startingScoutCount === 0 && (
+        <p className="sbx-ms-scout-caveat note" data-testid="sbx-ms-zero-scout-note">
+          侦察移速参照不代表本次开局实际持有该单位。
+        </p>
+      )}
       {expanded && (
         <div id={panelId} className="sbx-ms-body">
           {resolvedTrees === null && !treesRes.error && (

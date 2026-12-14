@@ -8,10 +8,16 @@ import {
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
 import { cloneHarassmentEvents, encodeHarassmentParam } from '../../../domain/buildHarassment';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
-import { FISHING_SHIP_UNIT_ID, getSandboxMapPhysicalModel, mapHasWater, resolveBuildMapEnv, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
+import { FISHING_SHIP_UNIT_ID, WATER_BUILDING_IDS } from '../../../domain/buildMapEnv';
+import {
+  isNomadTrialPublicEnabled,
+  shouldAutoStripWaterGoals,
+  type SandboxMapCapability,
+  type SandboxMapOrigin,
+} from '../../../domain/sandboxMapCapability';
 import { appendExtraParams, hashRouteUrl, parseIntInRange, partitionExtraParams, pushUnique, setIfNotDefault, splitCsvTokens } from '../../../shared/utils/queryCodec';
 import { decodePresetHarassmentParam } from '../harassmentPresets';
-import { decodeCustomBuildHerd, encodeCustomBuildHerd } from './customBuildHerdCodec';
+import { decodeCustomBuildHerd } from './customBuildHerdCodec';
 import {
   cloneFeudalTransition, cloneMarketGoal, decodeFeudalTransitionParam, decodeMarketParam, DEFAULT_CUSTOM_MARKET,
   encodeFeudalTransitionParam, encodeMarketParam,
@@ -25,6 +31,13 @@ import {
 } from '../sandboxLegacyKeys';
 import { decodeHorizonParam, encodeHorizonParam } from './sandboxHorizonCodec';
 import {
+  cloneSandboxMapOrigin,
+  encodeSandboxMapParams,
+  resolveSandboxMapRequest,
+  SANDBOX_MAP_QUERY_KEYS,
+  type SandboxMapRequestError,
+} from './sandboxMapCodec';
+import {
   decodeStartQueryGroup,
   encodeStartQueryGroup,
   isSandboxStartParamKey,
@@ -33,6 +46,7 @@ import {
 } from './sandboxStartCodec';
 
 export type { OpeningDecodeError } from './sandboxStartCodec';
+export type { SandboxMapRequestError } from './sandboxMapCodec';
 
 type LoomTiming = 'none' | 'dark' | 'feudal';
 export type CustomTargetAge = 2 | 3 | 4;
@@ -41,6 +55,7 @@ export interface ProductionGoalRow { unitId: number; buildingId: number; count: 
 export interface CustomBuildDraft {
   civ: string; mapId: string | null; tier: DistanceTier; herd: MapHerdPresetId; targetAge: CustomTargetAge;
   opening: InitialSetupConfig;
+  mapOrigin?: SandboxMapOrigin | null;
   buildings: MilestoneGoalRow[]; ecoTechs: number[]; loom: LoomTiming; tcVillagers: number;
   militaryProduction: ProductionGoalRow[]; maintenance: boolean; deer: 0 | 1 | 2 | 3; dist: number;
   house: boolean; step: number | null; overrides: CustomBuildOverrides; market: CustomMarketGoal;
@@ -63,11 +78,23 @@ interface CustomBuildDecodeResult {
   draft: CustomBuildDraft; notices: string[]; unknown: [string, string][]; preservedFutureParams: [string, string][];
   hasPlanKeys: boolean; versionFallback: boolean; shouldCleanHerd: boolean;
   openingDecodeError: OpeningDecodeError | null;
+  mapRequestError: SandboxMapRequestError | null;
+  mapCapability: SandboxMapCapability;
 }
 
 const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd', 'ev', 'hz'] as const;
 const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
-const RESERVED = new Set<string>(['mode', 'civ', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_START_KEYS, ...SANDBOX_LEGACY_AB_B_KEYS, ...SANDBOX_LEGACY_CLASSIC_KEYS]);
+const RESERVED = new Set<string>([
+  'mode',
+  'civ',
+  'map',
+  'tier',
+  ...CUSTOM_BUILD_KEYS,
+  ...SANDBOX_MAP_QUERY_KEYS,
+  ...SANDBOX_START_KEYS,
+  ...SANDBOX_LEGACY_AB_B_KEYS,
+  ...SANDBOX_LEGACY_CLASSIC_KEYS,
+]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
 const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const LEGACY_OV_KEYS = new Set(['hb', 'sp', 'ps']);
@@ -79,6 +106,7 @@ const OV_FIELDS: readonly [string, keyof CustomBuildOverrides, number, number][]
 
 export const DEFAULT_CUSTOM_BUILD_DRAFT: CustomBuildDraft = {
   civ: 'Generic', mapId: null, tier: 'typical', herd: 'sheep', targetAge: 3, opening: DEFAULT_INITIAL_SETUP_CONFIG,
+  mapOrigin: null,
   buildings: [], ecoTechs: [202], loom: 'dark',
   tcVillagers: 1, militaryProduction: [], maintenance: true, deer: 0, dist: 4, house: true, step: null,
   overrides: {}, market: DEFAULT_CUSTOM_MARKET, feudalTransition: null, harassmentEvents: [], horizonMin: null,
@@ -97,6 +125,7 @@ function cloneOverrides(ov: CustomBuildOverrides): CustomBuildOverrides {
 export const cloneCustomBuildDraft = (draft: CustomBuildDraft): CustomBuildDraft => ({
   ...draft,
   opening: cloneInitialSetupConfig(draft.opening),
+  mapOrigin: cloneSandboxMapOrigin(draft.mapOrigin),
   buildings: draft.buildings.map((x) => ({ ...x })),
   ecoTechs: [...draft.ecoTechs],
   militaryProduction: draft.militaryProduction.map((x) => ({ ...x })),
@@ -140,8 +169,8 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     ? SANDBOX_CUSTOM_TARGET_KEYS.some((k) => sp.has(k))
     : sp.has('v') || SANDBOX_CUSTOM_TARGET_KEYS.some((k) => sp.has(k));
 
-  const rawVersion = sp.get('v');
-  const versionFallback = rawVersion !== null && (!/^\d+$/.test(rawVersion) || Number(rawVersion) !== 1);
+  const mapReq = resolveSandboxMapRequest(sp);
+  const versionFallback = mapReq.versionFallback;
   if (versionFallback) pushUnique(notices, '分享链接版本高于或不同于当前支持的 v1，已按 v1 尽力解析。');
 
   let civ = sp.get('civ') || 'Generic';
@@ -153,25 +182,24 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     else notices.push('当前版本支持封建、城堡与帝王时代，链接中的目标时代已回落为城堡时代。');
   }
   const rules = rulesFor(civ, targetAge);
-  const rawMap = sp.get('map')?.trim() || null;
-  let mapId: string | null;
-  let tier: DistanceTier;
-  if (rawMap === 'nomad') {
-    mapId = 'nomad';
-    tier = 'typical';
-  } else {
-    const resolved = resolveBuildMapEnv(rawMap, sp.get('tier'));
-    mapId = resolved.mapId;
-    tier = resolved.tier;
-  }
-  const startDecoded = decodeStartQueryGroup(sp, mapId);
+  const mapId: string | null = mapReq.mapId;
+  const tier: DistanceTier = mapReq.tier;
+  const startDecoded = decodeStartQueryGroup(sp, mapReq.openingEffectiveMapId);
   const opening = startDecoded.opening;
-  const openingDecodeError = startDecoded.error;
+  const openingDecodeError = mapReq.error === null ? startDecoded.error : null;
+  const nomadBlockedByHold = (mapId === 'nomad' || opening.preset === 'nomad') && !isNomadTrialPublicEnabled();
   const hasPlanKeys =
-    openingDecodeError === null && mapId !== 'nomad' && opening.preset !== 'nomad' && rawHasPlanKeys;
-  const herdDecoded = decodeCustomBuildHerd(sp.get('herd'), mapId === 'nomad' ? null : mapId);
+    mapReq.error === null &&
+    openingDecodeError === null &&
+    !nomadBlockedByHold &&
+    mapReq.capability.canSolveDirectly &&
+    rawHasPlanKeys;
+  const herdDecoded =
+    mapReq.error === null && mapId !== 'nomad'
+      ? decodeCustomBuildHerd(sp.get('herd'), mapId)
+      : { herd: 'sheep' as const, notice: null, shouldCleanHerd: false };
   if (herdDecoded.notice) pushUnique(notices, herdDecoded.notice);
-  const hasWater = mapHasWater(mapId === 'nomad' ? null : mapId);
+  const stripWater = shouldAutoStripWaterGoals(mapReq.capability);
   let removedWaterGoals = false;
 
   const buildings = new Map<number, number>();
@@ -179,7 +207,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
     const m = /^(\d+):(\d+)$/.exec(token);
     if (!m) { pushUnique(notices, `落地建筑「${token}」格式无效，已移除。`); continue; }
     const rawId = Number(m[1]), count = Number(m[2]), id = rules.normalizeBuilding(civ, rawId);
-    if (!hasWater && WATER_BUILDING_IDS.has(id)) { removedWaterGoals = true; continue; }
+    if (stripWater && WATER_BUILDING_IDS.has(id)) { removedWaterGoals = true; continue; }
     if (!rules.isMilestoneAllowed(civ, targetAge, id)) { pushUnique(notices, `落地建筑 ${rawId} 在当前文明或目标时代不可用，已移除。`); continue; }
     if (count < 1) { pushUnique(notices, `落地建筑 ${rawId} 数量无效，已移除。`); continue; }
     const max = rules.milestoneMax(id, civ, targetAge), next = (buildings.get(id) ?? 0) + count;
@@ -230,7 +258,7 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
         tcVillagers = Math.max(0, Math.min(tcCap, count));
         continue;
       }
-      if (!hasWater && (WATER_BUILDING_IDS.has(buildingId) || unitId === FISHING_SHIP_UNIT_ID)) { removedWaterGoals = true; continue; }
+      if (stripWater && (WATER_BUILDING_IDS.has(buildingId) || unitId === FISHING_SHIP_UNIT_ID)) { removedWaterGoals = true; continue; }
       const key = `${unitId}@${buildingId}`;
       if (military.length >= 3 || seenProd.has(key) || !rules.isProductionAllowed(civ, targetAge, unitId, buildingId)) { removedProd += 1; continue; }
       const max = rules.productionMax(buildingId);
@@ -274,14 +302,15 @@ export function decodeCustomBuildQuery(sp: URLSearchParams, rulesFor: CustomBuil
 
   return {
     draft: {
-      civ, mapId, tier, herd: herdDecoded.herd, targetAge, opening, buildings: buildingRows, ecoTechs: ecoTechs ?? [202], loom,
+      civ, mapId, tier, herd: herdDecoded.herd, targetAge, opening, mapOrigin: mapReq.origin,
+      buildings: buildingRows, ecoTechs: ecoTechs ?? [202], loom,
       tcVillagers: finalTc === 0 && military.length === 0 ? 1 : finalTc, militaryProduction: military,
       maintenance: rawMaint !== '0', deer, dist, house: sp.get('house') !== '0',
       step: stepNum === null ? null : stepNum - 1, overrides: decodeOverrides(sp.get('ov'), notices),
       market, feudalTransition, harassmentEvents: evDecoded.events, horizonMin: hzDecoded.horizonMin,
     },
     notices, unknown, preservedFutureParams, hasPlanKeys, versionFallback, shouldCleanHerd: herdDecoded.shouldCleanHerd,
-    openingDecodeError,
+    openingDecodeError, mapRequestError: mapReq.error, mapCapability: mapReq.capability,
   };
 }
 
@@ -302,13 +331,13 @@ export function encodeCustomBuildQuery(
   if (options.includeMode === true) sp.set('mode', 'custom');
   if (options.generated) sp.set('v', '1');
   setIfNotDefault(sp, 'civ', draft.civ, 'Generic');
-  if (draft.mapId === 'nomad') {
-    sp.set('map', 'nomad');
-  } else if (draft.mapId !== null && getSandboxMapPhysicalModel(draft.mapId) !== null) {
-    sp.set('map', draft.mapId);
-    setIfNotDefault(sp, 'tier', draft.tier, 'typical');
-    setIfNotDefault(sp, 'herd', encodeCustomBuildHerd(draft));
-  }
+  encodeSandboxMapParams(sp, {
+    mapId: draft.mapId,
+    tier: draft.tier,
+    herd: draft.herd,
+    origin: draft.mapOrigin,
+    generated: options.generated,
+  });
   encodeStartQueryGroup(sp, draft.opening);
   setIfNotDefault(sp, 'age', draft.targetAge, 3);
   const blds = sortedBuildings(draft.buildings).filter((x) => x.count > 0);
@@ -338,6 +367,7 @@ export function customBuildConfigKey(draft: CustomBuildDraft): string {
   const clean = cloneCustomBuildDraft(draft);
   clean.step = null;
   clean.overrides = {};
+  clean.mapOrigin = null;
   return encodeCustomBuildQuery(clean, { generated: false, includeMode: false });
 }
 

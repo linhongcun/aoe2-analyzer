@@ -96,7 +96,7 @@ describe('sandboxStartConfig: 56 文明 × 5 预设与首城延迟全量核验',
           expect(st.scouts).toBe(0);
           expect(st.villagers).toBe(3);
           expect(st.nomadSupplyIncluded).toEqual({ food: 0, wood: 275, gold: 0, stone: 100 });
-          expect(st.playability.kind).toBe('restricted_nomad');
+          expect(st.playability).toEqual({ kind: 'playable', mode: 'nomad_first_vil_trial' });
         }
       }
       // 核对典型文明标准与中等资源无重复叠加（中国 -200F/-50W，波斯 +50F/+50W，马雅 -50F）
@@ -370,32 +370,45 @@ describe('sandboxStartConfig: 56 文明 × 5 预设与首城延迟全量核验',
     expect(cn.stock.wood).toBe(350);
     expect(cn.displayTitleZh).toBe('自定义开局 · 基于标准开局');
 
-    // NomadModelProvider 默认 null，注册后影响游牧可解性，最后清理还原
-    expect(getNomadModelProvider()).toBeNull();
-    const before = resolveOpeningState({
-      config: { version: 1, preset: 'nomad', overrides: {} },
-      civ: 'Franks',
-      effectiveMapId: 'nomad',
-      core,
-      eco: E,
-    });
-    expect(before.playability.kind).toBe('restricted_nomad');
-    registerNomadModelProvider({
-      version: 1,
-      resolveNomadTrial: () => ({ supported: true, walkToTcMaxTiles: 18, supplyVerified: true, supplyBasisZh: 'test', arrivalEvents: [] }),
-    });
+    // NomadModelProvider 默认已注册真实游牧 1v1 提供者；注销后退回受限，重新注册可定制，最后清理还原
+    const defaultProvider = getNomadModelProvider();
+    expect(defaultProvider).not.toBeNull();
     try {
-      const after = resolveOpeningState({
+      const opened = resolveOpeningState({
         config: { version: 1, preset: 'nomad', overrides: {} },
         civ: 'Franks',
         effectiveMapId: 'nomad',
         core,
         eco: E,
       });
-      expect(after.playability).toEqual({ kind: 'playable', mode: 'generic_zero_tc_full' });
-    } finally {
+      expect(opened.playability).toEqual({ kind: 'playable', mode: 'nomad_first_vil_trial' });
+
       registerNomadModelProvider(null);
+      expect(getNomadModelProvider()).toBeNull();
+      const disabled = resolveOpeningState({
+        config: { version: 1, preset: 'nomad', overrides: {} },
+        civ: 'Franks',
+        effectiveMapId: 'nomad',
+        core,
+        eco: E,
+      });
+      expect(disabled.playability.kind).toBe('restricted_nomad');
+
+      registerNomadModelProvider({
+        version: 1,
+        resolveNomadTrial: () => ({ supported: true, walkToTcMaxTiles: 18, supplyVerified: true, supplyBasisZh: 'test', arrivalEvents: [] }),
+      });
+      const custom = resolveOpeningState({
+        config: { version: 1, preset: 'nomad', overrides: {} },
+        civ: 'Franks',
+        effectiveMapId: 'nomad',
+        core,
+        eco: E,
+      });
+      expect(custom.playability).toEqual({ kind: 'playable', mode: 'nomad_first_vil_trial' });
+    } finally {
+      registerNomadModelProvider(defaultProvider);
     }
-    expect(getNomadModelProvider()).toBeNull();
+    expect(getNomadModelProvider()).toBe(defaultProvider);
   });
 });

@@ -43,7 +43,8 @@ test('标准随机地图目录：83 张地图、分级建模微标、双停靠�
   await expect(page.locator('#map-details')).toContainText('地形与侦察');
   await expect(page.locator('#map-details')).not.toContainText('开局参考');
   await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
-  await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
+  await expect(page.getByTestId('map-sandbox-link')).toContainText('改用 1v1 单局试算');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /#\/sandbox\?map=black-forest&size=1v1&src_map=black-forest&src_size=4v4/);
   await expect(page.locator('#map-details')).toContainText('Microsoft');
 
   await openHash('/maps?map=not-a-map&civ=Franks&age=3', { ready: '[role="alert"]' });
@@ -93,7 +94,7 @@ test('竞技场 1v1 纯物理工作台：满校准绿标、双口径空间面板
 
   const sandbox = page.getByTestId('map-sandbox-link');
   await expect(sandbox).toContainText('带入 1v1 开局方案');
-  await expect(sandbox).toHaveAttribute('href', '#/sandbox?map=arena&tier=max');
+  await expect(sandbox).toHaveAttribute('href', '#/sandbox?map=arena&tier=max&herd=cow');
 });
 
 test('竞技场 1v1–4v4 多规模工作台：4v4 双内家互援节点、URL 规范化与无逐槽表（#1952/Issue 1995）', async ({ page, openHash }) => {
@@ -129,7 +130,7 @@ test('竞技场 1v1–4v4 多规模工作台：4v4 双内家互援节点、URL �
 
   const sandbox = page.getByTestId('map-sandbox-link');
   await expect(sandbox).toContainText('改用 1v1 生成开局方案');
-  await expect(sandbox).toHaveAttribute('href', '#/sandbox?map=arena');
+  await expect(sandbox).toHaveAttribute('href', /^#\/sandbox\?map=arena&src_map=arena&src_size=4v4&src_role=pocket/);
 });
 
 test('阿拉伯半岛 1v1 开放图纯物理工作台：满校准绿标、双口径空间面板、开放地形板块、9 项基地距、零闭图文案与零 relicIncome 懒包（#1958/Issue 1995/Issue 1996）', async ({
@@ -445,7 +446,9 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
   // 1. 默认 1v1 干净 URL、页头隐藏沙盘按钮、零边/内家与零牲畜控件
   await openHash('/maps?map=nomad', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   expect(new URL(page.url()).hash).toBe('#/maps?map=nomad');
-  await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
+  await expect(page.locator('#map-details .map-tag-model')).toHaveText('有物理模型');
+  await expect(page.getByTestId('map-sandbox-link')).toContainText('算至首名新训村民');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=nomad&size=1v1');
   await expect(page.getByRole('group', { name: '己方站位' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: '起始牲畜' })).toHaveCount(0);
   await expect(page.getByTestId('map-topology-svg')).toHaveAttribute('data-topo-mode', 'nomad');
@@ -487,20 +490,20 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
   await expect.poll(() => new URL(page.url()).hash).toBe('#/maps?map=nomad');
   await expect(page.getByTestId('map-wb-status-notice')).toContainText('人数与当前地图或人数不符，已按有效条件显示。');
 
-  // 5. 跨页 #/sandbox 0-TC 隔离与游牧开局条件对照（列表 + 旧链降级 + islands 未建模对照）
+  // 5. 跨页 #/sandbox 游牧 1v1 首民试算入口与 islands 未建模反例对照
   await openHash('/sandbox?map=nomad', { ready: '[data-testid="build-map-env-bar"]', viewport: { width: 1280, height: 900 } });
-  await expect(page.getByRole('radiogroup', { name: '地图环境' })).not.toContainText('游牧');
-  await expect(page.getByRole('group', { name: '开局条件' }).getByRole('button', { name: /游牧开局/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('main')).toContainText('3 名散民，无斥候、无城');
+  await expect(page.getByTestId('build-map-env-bar')).toContainText('标准游牧');
+  await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('游牧开局');
+  await expect(page.getByTestId('cbo-generate')).toContainText('算至首名新训村民');
 
   await openHash('/sandbox?bo=fast-castle-boom&map=nomad', { ready: '[data-testid="bo-legacy-notice"]', viewport: { width: 1280, height: 900 } });
-  await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线，已为您进入自由推演。');
-  await expect(page.getByRole('group', { name: '开局条件' }).getByRole('button', { name: /游牧开局/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线');
+  await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('游牧开局');
 
   await openHash('/sandbox?map=islands', { ready: '[data-testid="build-map-env-status"]', viewport: { width: 1280, height: 900 } });
   const islStatus = page.getByTestId('build-map-env-status');
-  await expect(islStatus).toContainText('「岛屿」暂未建立 1v1 物理模型');
-  await expect(islStatus.getByRole('link', { name: /查看岛屿简介/ })).toBeVisible();
+  await expect(islStatus).toContainText('这张地图尚未建模');
+  await expect(islStatus.getByRole('link', { name: '查看原资料' })).toHaveAttribute('href', /#\/maps\?map=islands$/);
 });
 
 test('标准游牧五视口 × 双主题零溢出、3 列账本级联守卫、不折行、44px 热区与 Axe 零违规（Issue 1998）', async ({ page, openHash }) => {

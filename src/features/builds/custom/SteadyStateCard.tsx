@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { Core } from '../../../data';
 import type { Res } from '../../../domain/buildSim';
 import type { CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import { formatNomadClockSec, NOMAD_TIER_LABELS, type NomadFirstVillagerTrialResult } from '../../../domain/nomadTrial';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import type { Trees } from '../../../domain/types';
 import { cleanBuildingName } from '../../../domain/unitOrder';
@@ -9,7 +10,7 @@ import { StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { buildView, mmss, rangeText } from '../timelineModel';
 import type { CustomBuildDraft } from './customBuildCodec';
-import { targetAgeTiming, type previewSteadyState } from './plannerAdapter';
+import { targetAgeTiming, type PlannerPreview } from './plannerAdapter';
 import { buildSandboxGoalSummary, SUMMARY_RES, summaryUnitName, type SummaryProductionLine } from './sandboxSummaryModel';
 import { resolveSandboxStartState, sandboxContextLabel } from './sandboxStartState';
 
@@ -17,7 +18,7 @@ const RES_ZH: Record<Res, string> = { food: '食物', wood: '木材', gold: '黄
 const RES_SHORT: Record<Res, string> = { food: '食', wood: '木', gold: '金', stone: '石' };
 const RES_ICON: Record<Res, string> = { food: 'food', wood: 'wood', gold: 'gold', stone: 'stone' };
 const ARROW = String.fromCharCode(0x2192);
-type Preview = ReturnType<typeof previewSteadyState>;
+type Preview = PlannerPreview;
 
 const fmtDemand = (n: number) => {
   if (Math.abs(n) < 0.004) return '0';
@@ -59,11 +60,13 @@ export function SteadyStateCard({
   dirty,
   solving,
   hasInvalidHorizon = false,
+  hasMapRequestError = false,
   hasOpeningDraftErrors = false,
   hasOpeningDecodeError = false,
   onGenerate,
   hasResult,
   result = null,
+  nomadResult = null,
   solveFailed = false,
   inSheet = false,
 }: {
@@ -74,25 +77,31 @@ export function SteadyStateCard({
   dirty: boolean;
   solving: boolean;
   hasInvalidHorizon?: boolean;
+  hasMapRequestError?: boolean;
   hasOpeningDraftErrors?: boolean;
   hasOpeningDecodeError?: boolean;
   hasResult: boolean;
   result?: CustomBuildPlanResult | null;
+  nomadResult?: NomadFirstVillagerTrialResult | null;
   solveFailed?: boolean;
   inSheet?: boolean;
   onGenerate: () => void;
 }) {
-  const steady = preview.ok ? preview.steady : null;
+  const steady = preview.mode === 'plan' && preview.ok ? preview.steady : null;
+  const isNomadPreview = preview.mode === 'nomad_trial' && preview.ok;
+  const isBfTrial = !hasMapRequestError && draft.mapId === 'black-forest';
   const start = useMemo(
-    () => resolveSandboxStartState(draft.civ, draft.mapId, core, trees, draft.opening),
-    [draft.civ, draft.mapId, core, trees, draft.opening],
+    () => resolveSandboxStartState(draft.civ, hasMapRequestError ? null : draft.mapId, core, trees, draft.opening, draft.tier),
+    [draft.civ, draft.mapId, hasMapRequestError, core, trees, draft.opening, draft.tier],
   );
   const opening = start.resolved;
   const isNomadRestricted = opening.playability.kind === 'restricted_nomad';
+  const isMissingEvidence = opening.playability.kind === 'missing_evidence';
   const isMapConflict = opening.playability.kind === 'map_conflict';
-  const openingBlocked = hasOpeningDraftErrors || hasOpeningDecodeError || isNomadRestricted || isMapConflict;
+  const openingBlocked =
+    hasMapRequestError || hasOpeningDraftErrors || hasOpeningDecodeError || isNomadRestricted || isMissingEvidence || isMapConflict;
   const model = useMemo(
-    () => (preview.ok ? buildSandboxGoalSummary({ draft, normalized: preview.normalized, steady: preview.steady, start, core }) : null),
+    () => (preview.mode === 'plan' && preview.ok ? buildSandboxGoalSummary({ draft, normalized: preview.normalized, steady: preview.steady, start, core }) : null),
     [preview, draft, start, core],
   );
   const contextLabel = sandboxContextLabel(draft);
@@ -106,7 +115,7 @@ export function SteadyStateCard({
     allocationTitle: `${idPrefix}-allocation-title`,
   };
   const generateDescribedBy =
-    [!steady ? ids.previewErr : '', hasInvalidHorizon ? ids.horizonErr : '', dirty ? ids.dirtyNote : '']
+    [!preview.ok ? ids.previewErr : '', hasInvalidHorizon ? ids.horizonErr : '', dirty ? ids.dirtyNote : '']
       .filter(Boolean)
       .join(' ') || undefined;
   const rootRef = useRef<HTMLElement>(null);
@@ -175,23 +184,37 @@ export function SteadyStateCard({
     return age ? rangeText(age.reachAt, age.errSec) : null;
   }, [result, timing?.at, core.units, draft.targetAge]);
 
-  let timeLabel = '生成后查看';
+  let timeLabel = isNomadPreview ? '算至首民查看' : '生成后查看';
   let timeTone = 'idle';
   if (solving) {
     timeLabel = '正在实算…';
     timeTone = 'solving';
   } else if (solveFailed) {
-    timeLabel = '方案生成失败';
+    timeLabel = '试算失败';
+    timeTone = 'bad';
+  } else if (hasMapRequestError) {
+    timeLabel = '待处理地图条件';
     timeTone = 'bad';
   } else if (isNomadRestricted) {
     timeLabel = '游牧暂不可算';
     timeTone = 'bad';
-  } else if (!steady || hasInvalidHorizon || hasOpeningDraftErrors || hasOpeningDecodeError || isMapConflict) {
+  } else if (isMissingEvidence) {
+    timeLabel = '缺少试算依据';
+    timeTone = 'bad';
+  } else if (!preview.ok || hasInvalidHorizon || hasOpeningDraftErrors || hasOpeningDecodeError || isMapConflict) {
     timeLabel = '请先修正';
     timeTone = 'bad';
   } else if (dirty) {
     timeLabel = '等待重算';
     timeTone = 'stale';
+  } else if (nomadResult) {
+    if (nomadResult.status === 'completed' && nomadResult.firstVilCompleteAtSec !== null) {
+      timeLabel = formatNomadClockSec(nomadResult.firstVilCompleteAtSec);
+      timeTone = 'ready';
+    } else {
+      timeLabel = nomadResult.status === 'cannot_drop_tc' ? '无法落基' : '首民未入列';
+      timeTone = 'bad';
+    }
   } else if (result) {
     if (result.status === 'no_legal_action') {
       timeLabel = '没有可行的第一步';
@@ -227,11 +250,12 @@ export function SteadyStateCard({
       <div className={`cbo-time-card is-${timeTone}`} data-testid="cbo-time-card">
         <Icon name="flag" className="ic cbo-time-flag" />
         <div className="cbo-time-meta">
-          <span>预计到达{targetZh}时代</span>
+          <span>{isNomadPreview ? '首名新训村民完成' : isBfTrial ? `单局样本试算 · ${targetZh}时代` : `预计到达${targetZh}时代`}</span>
           <strong className="num nw">{timeLabel}</strong>
-          {timeTone === 'ready' && ageRange && <small className="num nw">误差带 {ageRange}</small>}
+          {timeTone === 'ready' && !isNomadPreview && ageRange && <small className="num nw">误差带 {ageRange}</small>}
+          {isBfTrial && <small>单局样本试算 · 1 局观测</small>}
         </div>
-        {headlineLine && (
+        {headlineLine && !isNomadPreview && (
           <span className="cbo-time-production nw">
             {cleanBuildingName(core.buildingById[headlineLine.buildingId]?.zh ?? `建筑 ${headlineLine.buildingId}`)} × {headlineLine.count}{' '}
             {summaryUnitName(core, headlineLine.unitId)}
@@ -239,10 +263,33 @@ export function SteadyStateCard({
         )}
       </div>
 
-      {!steady && (
+      {!preview.ok && (
         <p id={ids.previewErr} className="cbo-inline-error">
-          {(preview as { errors?: string[] }).errors?.[0] ?? '目标配置有冲突，请修改后再生成。'}
+          {preview.errors[0] ?? '目标配置有冲突，请修改后再生成。'}
         </p>
+      )}
+      {isNomadPreview && (
+        <div className="cbo-start-target" data-testid="cbo-nomad-summary-scope">
+          <div className="cbo-compare-row">
+            <span className="cbo-compare-label"><Icon name="map" /> 试算范围</span>
+            <span className="num nw cbo-compare-values">3 散民汇合 {ARROW} 落城 {ARROW} 首民完成</span>
+          </div>
+          <div className="cbo-compare-row">
+            <span className="cbo-compare-label"><Icon name="footprints" /> 汇合距离</span>
+            <span className="num nw cbo-compare-values">
+              {NOMAD_TIER_LABELS[draft.tier]} · {preview.resolution.walkToTcMaxTiles.toFixed(2)} 格
+            </span>
+          </div>
+          <div className="cbo-compare-row">
+            <span className="cbo-compare-label"><Icon name="package" /> 扣前库存</span>
+            <span className="num nw cbo-compare-values">
+              {SUMMARY_RES.map((r) => `${RES_SHORT[r]} ${fmtInt(start.stock[r])}`).join(' · ')}
+            </span>
+          </div>
+          <p className="ds-muted-xs" style={{ margin: 0 }}>
+            本次只算到首名新训村民。{targetZh}时代与持续生产目标保留在草稿中。
+          </p>
+        </div>
       )}
       {dirty && (
         <p className="cbo-summary-stale-note" id={ids.dirtyNote} role="status">
@@ -420,12 +467,24 @@ export function SteadyStateCard({
         type="button"
         className="cbo-generate"
         data-testid="cbo-generate"
-        disabled={solving || !steady || hasInvalidHorizon || openingBlocked}
+        disabled={solving || !preview.ok || hasInvalidHorizon || openingBlocked}
         aria-describedby={generateDescribedBy}
         onClick={onGenerate}
       >
         <Icon name={solving ? 'refresh-cw' : 'play'} />
-        {solving ? '正在实算…' : hasResult ? '重新生成方案' : '生成开局方案'}
+        {solving
+          ? '正在实算…'
+          : isNomadPreview
+            ? hasResult
+              ? '重新算至首民'
+              : '算至首名新训村民'
+            : isBfTrial
+              ? hasResult
+                ? '重新生成单局试算'
+                : '生成单局样本试算'
+              : hasResult
+                ? '重新生成方案'
+                : '生成开局方案'}
       </button>
       </div>
     </aside>

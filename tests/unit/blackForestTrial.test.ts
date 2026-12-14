@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import { CORE } from '../../src/data/core';
+import { ECO } from '../../src/data/eco';
+import { getMapPhysicalModel } from '../../src/data/mapModels';
+import { trees } from './helpers';
+import { evaluateBlackForestChoke, resolveDarkAgeVillagerSpeed, validateBlackForestTrialGoal } from '../../src/domain/blackForestTrial';
+import { extractMapGoldRelocateDefaults } from '../../src/domain/buildHarassment';
+import {
+  extractMapGoldRelocateDistances,
+  extractMapSiteDistances,
+  isSandboxEconomyMapModel,
+  isSandboxFullPlanMapModel,
+  resolveMapSiteDistancesWithBasis,
+} from '../../src/domain/buildMapEnv';
+import { validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
+import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
+import { supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
+
+const ctx = { core: CORE, trees, eco: ECO };
+const bf1v1 = getMapPhysicalModel('black-forest', '1v1')!;
+
+function makeBfGoal(overrides: Partial<CustomBuildGoal> = {}): CustomBuildGoal {
+  return {
+    schemaVersion: 1,
+    civ: 'Franks',
+    targetAge: 3,
+    milestoneBuildings: [],
+    steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+    techs: { loom: 'dark', ecoTechs: [202] },
+    mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 },
+    simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true },
+    overrides: {},
+    mapContext: { mapId: 'black-forest', tier: 'typical', hasWater: true },
+    ...overrides,
+  };
+}
+
+describe('黑森林 1v1 林道约束、可走站距与夹具注入反例（DE 188329）', () => {
+  it('模型谓词与牲畜开关隔离：黑森林属经济试算图而非完整策略图', () => {
+    expect(isSandboxFullPlanMapModel(bf1v1)).toBe(false);
+    expect(isSandboxEconomyMapModel(bf1v1)).toBe(true);
+    expect(supportsMapHerdChoice('black-forest')).toBe(true);
+    expect(supportsMapHerdChoice('nomad')).toBe(false);
+  });
+
+  it('DE 188329 solo_to_enemy_choke 正例：69.01 可走 / 63.79 直线 / 5 格单通道，法兰克 86.2625s 与柏柏尔 82.1548s', () => {
+    expect(resolveDarkAgeVillagerSpeed('Franks', ECO)).toBeCloseTo(0.8, 6);
+    expect(resolveDarkAgeVillagerSpeed('Berbers', ECO)).toBeCloseTo(0.84, 6);
+
+    const franksChoke = evaluateBlackForestChoke(bf1v1, 'Franks', ECO);
+    expect(franksChoke.kind).toBe('ok');
+    if (franksChoke.kind === 'ok') {
+      expect(franksChoke.walkableTiles).toBeCloseTo(69.01, 2);
+      expect(franksChoke.straightLowerBoundTiles).toBeCloseTo(63.79, 2);
+      expect(franksChoke.detourRatio).toBeCloseTo(69.01 / 63.79, 3);
+      expect(franksChoke.mainChokeWidthTiles).toBe(5);
+      expect(franksChoke.channelCount).toBe(1);
+      expect(franksChoke.villagerSpeedTilesPerSec).toBeCloseTo(0.8, 6);
+      expect(franksChoke.singleVillagerWalkSec).toBeCloseTo(86.2625, 4);
+      expect(franksChoke.assumptionZh).toContain('林道连通');
+    }
+
+    const berbersChoke = evaluateBlackForestChoke(bf1v1, 'Berbers', ECO);
+    expect(berbersChoke.kind).toBe('ok');
+    if (berbersChoke.kind === 'ok') {
+      expect(berbersChoke.villagerSpeedTilesPerSec).toBeCloseTo(0.84, 6);
+      expect(berbersChoke.singleVillagerWalkSec).toBeCloseTo(69.01 / 0.84, 4);
+      expect(berbersChoke.singleVillagerWalkSec).toBeCloseTo(82.1548, 3);
+    }
+  });
+
+  it('可走站距严格取 walkableCompanion 零二次绕行，转矿不误标石墙外且零 RMS 回落', () => {
+    const siteDistances = extractMapSiteDistances(bf1v1, 'typical');
+    expect(siteDistances).toEqual({
+      wood: 12.05,
+      berries: 8,
+      gold: 8.64,
+      stone: 11.1,
+      boar: 15.4,
+    });
+    const withBasis = resolveMapSiteDistancesWithBasis(bf1v1, 'typical');
+    expect(withBasis.basis).toBe('walkable_path_bfs');
+    expect(withBasis.distances).toEqual(siteDistances);
+
+    const goldReloc = extractMapGoldRelocateDistances(bf1v1, 'typical');
+    expect(goldReloc).not.toBeNull();
+    expect(goldReloc).toMatchObject({
+      secondarySourceBasis: 'walkable_path_bfs',
+      relocateSourceBasis: 'walkable_path_bfs',
+      secondaryGoldFromTcTiles: 12.52,
+      mainGoldToSecondaryGoldTiles: 21.78,
+      thirdGoldIsOutsideWall: false,
+    });
+
+    const defaults = extractMapGoldRelocateDefaults(bf1v1, 'typical');
+    expect(defaults).toBeDefined();
+    expect(defaults!.thirdGoldIsOutsideWall).toBe(false);
+  });
+
+  it('反例夹具 1：移除 walkableCompanion -> missing_corridor 停止报时且转矿默认不滑入 RMS 半径', () => {
+    const noWalk: MapPhysicalModel = structuredClone(bf1v1);
+    const route = noWalk.spatialRoutes?.find((r) => r.routeId === 'solo_to_enemy_choke');
+    expect(route).toBeDefined();
+    if (route && route.metric.status === 'known') {
+      delete route.metric.walkableCompanion;
+    }
+    if (noWalk.distances.secondaryGoldFromTcTiles?.status === 'known') {
+      delete noWalk.distances.secondaryGoldFromTcTiles.walkableCompanion;
+    }
+    if (noWalk.distances.mainGoldToSecondaryGoldTiles?.status === 'known') {
+      delete noWalk.distances.mainGoldToSecondaryGoldTiles.walkableCompanion;
+    }
+
+    const res = evaluateBlackForestChoke(noWalk, 'Franks', ECO);
+    expect(res.kind).toBe('missing_corridor');
+    if (res.kind !== 'ok') {
+      expect(res.singleVillagerWalkSec).toBeNull();
+      expect(res.straightLowerBoundTiles).toBeCloseTo(63.79, 2);
+      expect(res.headlineZh).toBe('缺少可走林道记录');
+      expect(res.badgeZh).toBe('暂不报时');
+      expect(res.detailZh).toContain('直线下界');
+      expect(res.detailZh).toContain('不能用来报时');
+    }
+
+    const reloc = extractMapGoldRelocateDistances(noWalk, 'typical');
+    expect(reloc?.secondaryGoldFromTcTiles).toBeNull();
+    expect(reloc?.secondarySourceBasis).toBeNull();
+    expect(reloc?.mainGoldToSecondaryGoldTiles).toBeNull();
+    expect(extractMapGoldRelocateDefaults(noWalk, 'typical')).toBeUndefined();
+  });
+
+  it('反例夹具 2：设 channelCount.p50 = 0 -> disconnected_choke 停止报时', () => {
+    const blocked: MapPhysicalModel = structuredClone(bf1v1);
+    if (blocked.chokepointProfile) {
+      blocked.chokepointProfile = {
+        ...blocked.chokepointProfile,
+        channelCount: { min: 0, p10: 0, p50: 0, p90: 0, max: 0 },
+      };
+    }
+
+    const res = evaluateBlackForestChoke(blocked, 'Franks', ECO);
+    expect(res.kind).toBe('disconnected_choke');
+    if (res.kind !== 'ok') {
+      expect(res.singleVillagerWalkSec).toBeNull();
+      expect(res.headlineZh).toBe('隘口未连通两端');
+      expect(res.badgeZh).toBe('暂不报时');
+    }
+  });
+
+  it('反例夹具 3：移除主金可走距 + 城堡/织布目标 -> 经 mapModelOverride 返回 black_forest_unreachable_resource 含 focusAnchor', () => {
+    const noGold: MapPhysicalModel = structuredClone(bf1v1);
+    if (noGold.distances.siteGoldFromTcTiles.status === 'known') {
+      delete noGold.distances.siteGoldFromTcTiles.walkableCompanion;
+    }
+
+    const checked = validateCustomBuildGoal({ ...ctx, mapModelOverride: noGold }, makeBfGoal({ targetAge: 3 }));
+    expect(checked.ok).toBe(false);
+    if (!checked.ok) {
+      const err = checked.errors.find((e) => e.code === 'black_forest_unreachable_resource');
+      expect(err).toBeDefined();
+      expect(err!.headlineZh).toBe('所需金矿不可达');
+      expect(err!.focusAnchor).toEqual({ section: 'targetAge' });
+    }
+
+    // 仅采石缺口（拍城堡但无可达石矿）
+    const noStone: MapPhysicalModel = structuredClone(bf1v1);
+    if (noStone.distances.siteStoneFromTcTiles.status === 'known') {
+      delete noStone.distances.siteStoneFromTcTiles.walkableCompanion;
+    }
+    const stoneErrs = validateBlackForestTrialGoal(
+      ctx,
+      makeBfGoal({ targetAge: 3, milestoneBuildings: [{ buildingId: 82, count: 1 }] }),
+      noStone,
+      ECO,
+    );
+    expect(stoneErrs.some((e) => e.code === 'black_forest_unreachable_resource' && e.headlineZh === '所需石矿不可达')).toBe(true);
+  });
+
+  it('反例夹具 4：船坞 45 / 渔船 13 目标在黑森林不静默删除，返回 black_forest_unverified_water 含 focusAnchor', () => {
+    const dockChecked = validateCustomBuildGoal(
+      ctx,
+      makeBfGoal({ targetAge: 2, milestoneBuildings: [{ buildingId: 45, count: 1 }] }),
+    );
+    expect(dockChecked.ok).toBe(false);
+    if (!dockChecked.ok) {
+      const err = dockChecked.errors.find((e) => e.code === 'black_forest_unverified_water');
+      expect(err).toBeDefined();
+      expect(err!.headlineZh).toBe('缺少可用水域依据');
+      expect(err!.messageZh).toContain('本局两家均未观察到家池');
+      expect(err!.focusAnchor).toEqual({ section: 'buildings', rowIndex: 0, entityId: 45 });
+    }
+
+    const fishChecked = validateCustomBuildGoal(
+      ctx,
+      makeBfGoal({
+        targetAge: 2,
+        steadyProduction: [
+          { unitId: 83, buildingId: 109, count: 1 },
+          { unitId: 13, buildingId: 45, count: 1 },
+        ],
+      }),
+    );
+    expect(fishChecked.ok).toBe(false);
+    if (!fishChecked.ok) {
+      const err = fishChecked.errors.find((e) => e.code === 'black_forest_unverified_water');
+      expect(err).toBeDefined();
+      expect(err!.focusAnchor).toEqual({ section: 'production', rowIndex: 1, entityId: 13 });
+    }
+  });
+});

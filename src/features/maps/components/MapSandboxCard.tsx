@@ -2,7 +2,7 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { MapCalibrationState } from '../../../domain/mapCalibrationSummary';
-import type { DistanceTier, MapHerdPresetId, MapMatchSize } from '../../../domain/mapModelTypes';
+import type { DistanceTier, MapHerdPresetId, MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
 import { resolveMapSandboxGuidance } from '../mapSandboxMeta';
 
@@ -10,6 +10,8 @@ export interface MapSandboxCardProps {
   readonly mapId: string;
   readonly mapName: string;
   readonly size: MapMatchSize;
+  readonly role?: MapPlayerRole;
+  readonly route?: MapSpatialRouteId | null;
   readonly seed?: DistanceTier;
   readonly herd?: MapHerdPresetId;
   readonly calibrationState: MapCalibrationState;
@@ -22,6 +24,8 @@ export function MapSandboxCard({
   mapId,
   mapName,
   size,
+  role,
+  route,
   seed,
   herd,
   calibrationState,
@@ -29,7 +33,7 @@ export function MapSandboxCard({
   onBeforeNavigate,
   testIdPrefix = 'map',
 }: MapSandboxCardProps) {
-  const guidance = resolveMapSandboxGuidance({ mapId, mapName, size, seed, herd, calibrationState });
+  const guidance = resolveMapSandboxGuidance({ mapId, mapName, size, role, route, seed, herd, calibrationState });
 
   return (
     <section className="map-sandbox-card" aria-label={title} data-testid={`${testIdPrefix}-sandbox-card`}>
@@ -46,6 +50,7 @@ export function MapSandboxCard({
           className={`map-sandbox-cta${guidance.isCrossSizeSwitch ? ' is-secondary' : ''}`}
           to={guidance.href}
           data-testid="map-sandbox-link"
+          data-sandbox-kind={guidance.capabilityKind}
           onClick={(event) => onBeforeNavigate?.(event, guidance.href!)}
         >
           <Icon name="compass" className="ic" />

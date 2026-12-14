@@ -81,7 +81,7 @@ test('双停靠卡键盘 Enter 到 Tab 直达查看详情、预览甲点乙名�
   await expect(page.getByTestId('map-quick-preview')).toHaveCount(0);
 
   // 五图核心带参复开与同图换人数
-  // 1. 阿拉伯 2v2 偏远 7 牛：93.4 格、5,600 金、12 格脚本最小距离、显式改用 1v1 与重选提示
+  // 1. 阿拉伯 2v2 偏远 7 牛：93.4 格、5,600 金、12 格脚本最小距离、显式改用 1v1 并保留原资料无损返回参数
   await openHash('/maps?map=arabia&size=2v2&seed=max&herd=cow', {
     ready: '[data-testid="map-physical-workbench"]',
     viewport: { width: 1280, height: 900 },
@@ -90,7 +90,11 @@ test('双停靠卡键盘 Enter 到 Tab 直达查看详情、预览甲点乙名�
   await expect(page.getByTestId('map-resource-core-summary')).toContainText('5,600 金');
   await expect(page.getByTestId('map-resource-core-summary')).toContainText('12 格');
   await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('改用 1v1 生成开局方案');
-  await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('请在沙盘重选偏远和 7 牛。');
+  await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('保留当前原资料条件便于返回');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute(
+    'href',
+    '#/sandbox?map=arabia&tier=max&herd=cow&src_map=arabia&src_size=2v2&src_seed=max&src_herd=cow',
+  );
 
   // 2. 竞技场 4v4 内家副路线规范化 -> 切 3v3 保留内家并提示路线变更 -> 切 2v2 改边家
   await openHash('/maps?map=arena&size=4v4&role=pocket&route=pocket_to_ally_pocket_gate', {
@@ -106,17 +110,18 @@ test('双停靠卡键盘 Enter 到 Tab 直达查看详情、预览甲点乙名�
   await expect.poll(() => hashParams(page).get('role')).toBeNull();
   await expect(page.getByTestId('map-wb-status-notice')).toContainText('2v2 每队都是边家，已改看边家路线。');
 
-  // 3. 黑森林默认 4v4 -> 1v1 单局实测
+  // 3. 黑森林默认 4v4 -> 1v1 单局实测，接入 #2234 单局试算入口
   await openHash('/maps?map=black-forest&size=1v1', {
     ready: '[data-testid="map-physical-workbench"]',
     viewport: { width: 1280, height: 900 },
   });
   await expect(page.getByTestId('map-distance-interval-bar')).toContainText('单局实测');
   await expect(page.getByTestId('map-interval-choke-width')).toContainText('5.0 格');
-  await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('暂不提供试算');
-  await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
+  await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('1v1 单局试算');
+  await expect(page.getByTestId('map-sandbox-link')).toContainText('带入 1v1 单局试算');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=black-forest&size=1v1');
 
-  // 4. 标准游牧 4v4
+  // 4. 标准游牧 4v4（显式改用 1v1 算至首民）与 1v1（直入首民试算）
   await openHash('/maps?map=nomad&size=4v4', {
     ready: '[data-testid="map-physical-workbench"]',
     viewport: { width: 1280, height: 900 },
@@ -124,7 +129,17 @@ test('双停靠卡键盘 Enter 到 Tab 直达查看详情、预览甲点乙名�
   await expect(page.locator('#map-details')).toContainText('名义边长 220 格，录像网格 231 格');
   await expect(page.getByTestId('map-opening-section')).toContainText('0 座');
   await expect(page.getByTestId('map-opening-section')).toContainText('3 名');
-  await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('暂不提供首民试算');
+  await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('本档仅查资料 · 可改用 1v1');
+  await expect(page.getByTestId('map-sandbox-link')).toContainText('改用 1v1 算至首民');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=nomad&size=1v1&src_map=nomad&src_size=4v4');
+
+  await openHash('/maps?map=nomad', {
+    ready: '[data-testid="map-physical-workbench"]',
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect(page.getByTestId('map-detail-sandbox-card')).toContainText('1v1 首民试算');
+  await expect(page.getByTestId('map-sandbox-link')).toContainText('算至首名新训村民');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=nomad&size=1v1');
 
   // 5. 四片湖泊 4v4 基础资料 + 主动点击跳转同档目录 + 冲突链接拦截
   await openHash('/maps?map=four-lakes&size=4v4', { ready: '[data-testid="map-basic-detail"]', viewport: { width: 1280, height: 900 } });

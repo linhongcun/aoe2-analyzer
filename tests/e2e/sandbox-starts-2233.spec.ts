@@ -133,14 +133,13 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await expect(page.getByTestId('cbo-start-map-conflict')).toHaveCount(0);
     await expect(page.getByTestId('cbo-start-input-wood')).toHaveValue('350');
 
-    // 4) 游牧受限态：#sandbox?map=nomad 进入受限禁算，不自动求解，无超人口补房误显，一键恢复通用标准
+    // 4) 标准游牧 1v1 试算：#sandbox?map=nomad 联动游牧开局、无超人口补房误显、冷开不自动求解，点击算至首民后出结果
     await openHash('/sandbox?map=nomad', { ready: SANDBOX_READY, viewport: { width: 1280, height: 900 } });
-    await expect(page.getByTestId('cbo-nomad-restricted')).toBeVisible();
+    await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('游牧开局');
     await expect(page.getByTestId('cbo-overpop-hint')).toHaveCount(0);
     await expect(page.locator('.cbo-result')).toHaveCount(0);
-    await page.getByTestId('cbo-nomad-recover-standard').click();
-    await expect(page.getByTestId('cbo-nomad-restricted')).toHaveCount(0);
-    await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('标准开局');
+    await page.getByTestId('cbo-generate').click();
+    await expect(page.getByTestId('nomad-trial-result')).toBeVisible({ timeout: 15_000 });
   });
 
   test('复制分享重开、刷新/坏链 fail-closed 与 0/2 斥候送入单位 PK', async ({ page, context, openHash }) => {

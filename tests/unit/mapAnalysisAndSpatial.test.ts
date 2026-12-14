@@ -294,7 +294,7 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       viewMode: 'nomad',
       isSupportedViewMode: true,
       isScatteredNomad: true,
-      supportsSandbox: false,
+      supportsSandbox: true,
       supportsRoleChoice: false,
       hasMultiSeedCalibration: false,
     });
@@ -311,7 +311,7 @@ describe('Multi-size spatial model, ring topology & cold-load dependency guard (
       viewMode: 'forest_choke',
       isForestChoke: true,
       isSupportedViewMode: true,
-      supportsSandbox: false,
+      supportsSandbox: true,
     });
     const arena4Pocket = structuredClone(arena4v4);
     arena4Pocket.spatialRoutes = [mkRoute('pocket_to_ally_pocket_gate', 'pocket', 'pocket', 'ally_adjacent', 'gate_only', 30)];
@@ -337,7 +337,7 @@ describe('Map workbench URL codecs, 2D topology layouts & pure physical contract
     expect(buildMapShareUrlFromSearch('https://x.test/#/maps', 'map=arena')).toContain('map=arena');
     expect(getProvenanceBadgeMeta('seed_measured').tone).toBe('good');
     expect(buildMapSandboxHref('arena', { size: '1v1', seed: 'max' })).toBe('/sandbox?map=arena&tier=max');
-    expect(buildMapSandboxHref('arena', { size: '4v4', seed: 'typical' })).toBe('/sandbox?map=arena');
+    expect(buildMapSandboxHref('arena', { size: '4v4', seed: 'typical' })).toBe('/sandbox?map=arena&src_map=arena&src_size=4v4');
 
     const legacy = canonicalizeMapSearchParams({
       params: new URLSearchParams('map=arena&size=3v3&role=pocket&seed=min&herd=cow&civ=Franks&goldpos=forward&unknown=1'),

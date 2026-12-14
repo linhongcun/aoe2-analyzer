@@ -36,29 +36,60 @@ export const BUILD_MAP_TIER_LABELS: Readonly<Record<DistanceTier, string>> = {
   max: '偏远',
 };
 
-/** 沙盘当前显式纳管的标准 TC 1v1 地图白名单（Issue 1994，隔离黑森林与 0-TC 游牧）。 */
-export const SANDBOX_SUPPORTED_MAP_IDS: ReadonlySet<string> = new Set(['arena', 'arabia']);
+/** 完整开局方案（含地图策略槽、隔墙/转矿策略与单位 PK）白名单：严格仅阿拉伯/竞技场 1v1。 */
+export const SANDBOX_FULL_PLAN_MAP_IDS: ReadonlySet<string> = new Set(['arena', 'arabia']);
 
-export function isSandboxSupportedMapModel(model: MapPhysicalModel | null | undefined): model is MapPhysicalModel {
+/** 保留向后兼容别名，等价 SANDBOX_FULL_PLAN_MAP_IDS。 */
+export const SANDBOX_SUPPORTED_MAP_IDS: ReadonlySet<string> = SANDBOX_FULL_PLAN_MAP_IDS;
+
+/** 经济规划引擎纳管白名单（有 TC 1v1：阿拉伯/竞技场完整方案 + 黑森林单局试算；严格排除 0-TC 游牧）。 */
+export const SANDBOX_ECONOMY_MAP_IDS: ReadonlySet<string> = new Set(['arena', 'arabia', 'black-forest']);
+
+export function isSandboxFullPlanMapModel(model: MapPhysicalModel | null | undefined): model is MapPhysicalModel {
   return (
     !!model &&
     model.matchSize === '1v1' &&
     model.startingAssets.townCenterCount > 0 &&
     (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') !== 'scattered_nomad' &&
-    SANDBOX_SUPPORTED_MAP_IDS.has(model.mapId)
+    SANDBOX_FULL_PLAN_MAP_IDS.has(model.mapId)
   );
 }
 
-export function isSandboxSupportedMapId(mapId: string | null | undefined): boolean {
-  return getSandboxMapPhysicalModel(mapId) !== null;
+export function isSandboxEconomyMapModel(model: MapPhysicalModel | null | undefined): model is MapPhysicalModel {
+  return (
+    !!model &&
+    model.matchSize === '1v1' &&
+    model.startingAssets.townCenterCount > 0 &&
+    (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') !== 'scattered_nomad' &&
+    SANDBOX_ECONOMY_MAP_IDS.has(model.mapId)
+  );
 }
 
-/** 沙盘消费层统一查询入口：仅返回标准 TC 1v1 沙盘显式纳管模型，隔离黑森林与 0-TC 游牧（Issue 1997 / Issue 1998）。 */
-export function getSandboxMapPhysicalModel(mapId: string | null | undefined): MapPhysicalModel | null {
+export function isSandboxSupportedMapModel(model: MapPhysicalModel | null | undefined): model is MapPhysicalModel {
+  return isSandboxFullPlanMapModel(model);
+}
+
+export function isSandboxSupportedMapId(mapId: string | null | undefined): boolean {
+  return getSandboxFullPlanMapModel(mapId) !== null;
+}
+
+export function getSandboxFullPlanMapModel(mapId: string | null | undefined): MapPhysicalModel | null {
   const trimmed = mapId?.trim() ?? '';
   if (!trimmed) return null;
   const model = getMapPhysicalModel(trimmed, '1v1');
-  return isSandboxSupportedMapModel(model) ? model : null;
+  return isSandboxFullPlanMapModel(model) ? model : null;
+}
+
+export function getSandboxEconomyMapModel(mapId: string | null | undefined): MapPhysicalModel | null {
+  const trimmed = mapId?.trim() ?? '';
+  if (!trimmed) return null;
+  const model = getMapPhysicalModel(trimmed, '1v1');
+  return isSandboxEconomyMapModel(model) ? model : null;
+}
+
+/** 沙盘消费层完整方案模型查询入口（仅返回阿拉伯/竞技场 1v1，隔离黑森林与 0-TC 游牧）。 */
+export function getSandboxMapPhysicalModel(mapId: string | null | undefined): MapPhysicalModel | null {
+  return getSandboxFullPlanMapModel(mapId);
 }
 
 export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS.filter(isSandboxSupportedMapModel));
@@ -131,9 +162,19 @@ export function resolveBuildMapEnv(rawMap: string | null | undefined, rawTier?: 
   };
 }
 
-/** 仅提取 status === 'known' 的分资源站距；通用或全 unknown 时返回 undefined。 */
-export function extractMapSiteDistances(model: MapPhysicalModel | null, tier: DistanceTier = 'typical'): Partial<SiteDistances> | undefined {
-  if (!model) return undefined;
+export interface ResolvedMapSiteDistances {
+  readonly distances: Partial<SiteDistances> | undefined;
+  readonly basis: 'straight_line_lower_bound' | 'walkable_path_bfs';
+  readonly missingWalkableKeys: readonly SiteDistanceKey[];
+}
+
+/** 解析分资源站距及口径：forest_choke 强制仅读 walkableCompanion.range.typical，绝不回退直线下界或二次乘绕行率。 */
+export function resolveMapSiteDistancesWithBasis(
+  model: MapPhysicalModel | null,
+  tier: DistanceTier = 'typical',
+): ResolvedMapSiteDistances {
+  if (!model) return { distances: undefined, basis: 'straight_line_lower_bound', missingWalkableKeys: [] };
+  const isForestChoke = model.topology.enclosedKind === 'forest_choke';
   const d = model.distances;
   const pairs: readonly (readonly [SiteDistanceKey, DistanceMetric])[] = [
     ['wood', d.siteWoodFromTcTiles],
@@ -143,14 +184,32 @@ export function extractMapSiteDistances(model: MapPhysicalModel | null, tier: Di
     ['boar', d.siteBoarFromTcTiles],
   ];
   const out: Partial<SiteDistances> = {};
+  const missingWalkableKeys: SiteDistanceKey[] = [];
   let hasAny = false;
   for (const [key, metric] of pairs) {
-    if (metric.status === 'known' && Number.isFinite(metric.range[tier])) {
+    if (isForestChoke) {
+      const walkable = metric.status === 'known' ? metric.walkableCompanion?.range.typical : undefined;
+      if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
+        out[key] = walkable;
+        hasAny = true;
+      } else {
+        missingWalkableKeys.push(key);
+      }
+    } else if (metric.status === 'known' && Number.isFinite(metric.range[tier])) {
       out[key] = metric.range[tier];
       hasAny = true;
     }
   }
-  return hasAny ? out : undefined;
+  return {
+    distances: hasAny ? out : undefined,
+    basis: isForestChoke ? 'walkable_path_bfs' : 'straight_line_lower_bound',
+    missingWalkableKeys,
+  };
+}
+
+/** 仅提取有效分资源站距；通用或全 unknown 时返回 undefined；黑森林强制读 walkableCompanion。 */
+export function extractMapSiteDistances(model: MapPhysicalModel | null, tier: DistanceTier = 'typical'): Partial<SiteDistances> | undefined {
+  return resolveMapSiteDistancesWithBasis(model, tier).distances;
 }
 
 function nominalMineralAmount(spec: MapZoneMineralSpec): number | null {
@@ -169,32 +228,32 @@ export function mapNominalMineCaps(model: MapPhysicalModel | null): { readonly g
   };
 }
 
-export type MapGoldRelocateSourceBasis = 'straight_line_lower_bound' | 'rms_script_radius';
+export type MapGoldRelocateSourceBasis = 'straight_line_lower_bound' | 'walkable_path_bfs' | 'rms_script_radius';
 
 export interface MapGoldRelocateDistances {
   readonly mapId: string;
   readonly mapName: string;
   readonly enclosedKind: EnclosedKind;
   readonly tier: DistanceTier;
-  /** TC 至较近副金（4 块）单程格数；优先读实测下界，其次回退脚本最小半径，均缺失时为 null */
+  /** TC 至较近副金（4 块）单程格数；forest_choke 仅读可走站距且缺失早返 null，其余优先实测下界再回退脚本半径 */
   readonly secondaryGoldFromTcTiles: number | null;
   readonly secondarySourceBasis: MapGoldRelocateSourceBasis | null;
   readonly secondarySourceLabelZh: string | null;
-  /** 主金至较近备用金实测直线转场格数；仅当模型显式提供 known 实测值（如阿拉伯 1v1）时非空，否则为 null 由调用方按几何公式兜底 */
+  /** 主金至较近备用金实测转场格数；forest_choke 仅读可走距离，阿拉伯读直线下界，其余 null */
   readonly mainGoldToSecondaryGoldTiles: number | null;
-  readonly relocateSourceBasis: 'straight_line_lower_bound' | null;
+  readonly relocateSourceBasis: 'straight_line_lower_bound' | 'walkable_path_bfs' | null;
   readonly relocateSourceLabelZh: string | null;
-  /** TC 至三金（4 块）单程格数（源自 zones.outsideNear.gold.clusters 中 id === 'third_gold'） */
+  /** TC 至三金（4 块）单程格数（兼容 third_gold 与 tertiary_gold） */
   readonly thirdGoldFromTcTiles: number | null;
   readonly thirdSourceBasis: 'rms_script_radius' | null;
-  /** 三金是否位于预置围墙外（竞技场 true；开放图阿拉伯 false） */
+  /** 三金是否位于预置围墙外（仅 initialPresetWall === true 且位于 outsideNear 时为 true） */
   readonly thirdGoldIsOutsideWall: boolean;
   readonly thirdSourceLabelZh: string | null;
 }
 
 function findGoldClusterRadius(
   model: MapPhysicalModel,
-  clusterId: string,
+  clusterIds: readonly string[],
   tier: DistanceTier,
 ): { readonly tiles: number; readonly zone: 'inside' | 'outsideNear' } | null {
   const candidates: readonly (readonly ['inside' | 'outsideNear', MapZoneMineralSpec])[] = [
@@ -202,7 +261,7 @@ function findGoldClusterRadius(
     ['outsideNear', model.zones.outsideNear.gold],
   ];
   for (const [zone, spec] of candidates) {
-    const cluster = spec.clusters.find((c) => c.id === clusterId);
+    const cluster = spec.clusters.find((c) => clusterIds.includes(c.id));
     const val = cluster?.requestedRadiusFromPlayer?.[tier];
     if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
       return { tiles: val, zone };
@@ -211,23 +270,32 @@ function findGoldClusterRadius(
   return null;
 }
 
-/** 提取主金被压转采副金/三金所需的地图几何距离与口径标签（CORE-free / ECO-free，供 Issue 1954 消费）。 */
+/** 提取主金被压转采副金/三金所需的地图几何距离与口径标签（CORE-free / ECO-free）。 */
 export function extractMapGoldRelocateDistances(model: MapPhysicalModel | null, tier: DistanceTier = 'typical'): MapGoldRelocateDistances | null {
   if (!model) return null;
-  const isOpen = model.topology.enclosedKind === 'open';
+  const isForestChoke = model.topology.enclosedKind === 'forest_choke';
+  const hasPresetWall = model.startingAssets?.initialPresetWall === true;
+  const effectiveTier: DistanceTier = isForestChoke ? 'typical' : tier;
   const scriptBase = model.rmsAnchor.scriptFile.split('/').pop() ?? model.rmsAnchor.scriptFile;
 
-  // 1. TC 至副金：优先实测直线下界，其次查找 inside -> outsideNear 的 secondary_gold 脚本请求半径
+  // 1. TC 至副金：forest_choke 仅读 walkableCompanion，缺失严格置 null 不滑入脚本半径
   let secondaryGoldFromTcTiles: number | null = null;
   let secondarySourceBasis: MapGoldRelocateSourceBasis | null = null;
   let secondarySourceLabelZh: string | null = null;
   const secMeasured = model.distances.secondaryGoldFromTcTiles;
-  if (secMeasured?.status === 'known' && Number.isFinite(secMeasured.range[tier])) {
-    secondaryGoldFromTcTiles = secMeasured.range[tier];
+  if (isForestChoke) {
+    const walkable = secMeasured?.status === 'known' ? secMeasured.walkableCompanion?.range.typical : undefined;
+    if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
+      secondaryGoldFromTcTiles = walkable;
+      secondarySourceBasis = 'walkable_path_bfs';
+      secondarySourceLabelZh = '黑森林 1v1 单局可走距离（walkableCompanion）';
+    }
+  } else if (secMeasured?.status === 'known' && Number.isFinite(secMeasured.range[effectiveTier])) {
+    secondaryGoldFromTcTiles = secMeasured.range[effectiveTier];
     secondarySourceBasis = 'straight_line_lower_bound';
     secondarySourceLabelZh = `${model.name} ${model.matchSize} 录像实测直线下界`;
   } else {
-    const secCluster = findGoldClusterRadius(model, 'secondary_gold', tier);
+    const secCluster = findGoldClusterRadius(model, ['secondary_gold'], effectiveTier);
     if (secCluster) {
       secondaryGoldFromTcTiles = secCluster.tiles;
       secondarySourceBasis = 'rms_script_radius';
@@ -235,29 +303,37 @@ export function extractMapGoldRelocateDistances(model: MapPhysicalModel | null, 
     }
   }
 
-  // 2. 主金至备用金实测转场下界（开放图阿拉伯直接提供；闭图竞技场返回 null 交 Issue 1954 正交公式兜底）
+  // 2. 主金至备用金实测转场距离
   let mainGoldToSecondaryGoldTiles: number | null = null;
-  let relocateSourceBasis: 'straight_line_lower_bound' | null = null;
+  let relocateSourceBasis: 'straight_line_lower_bound' | 'walkable_path_bfs' | null = null;
   let relocateSourceLabelZh: string | null = null;
   const relocMeasured = model.distances.mainGoldToSecondaryGoldTiles;
-  if (relocMeasured?.status === 'known' && Number.isFinite(relocMeasured.range[tier])) {
-    mainGoldToSecondaryGoldTiles = relocMeasured.range[tier];
+  if (isForestChoke) {
+    const walkable = relocMeasured?.status === 'known' ? relocMeasured.walkableCompanion?.range.typical : undefined;
+    if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
+      mainGoldToSecondaryGoldTiles = walkable;
+      relocateSourceBasis = 'walkable_path_bfs';
+      relocateSourceLabelZh = '黑森林 1v1 主金至副金可走距离（walkableCompanion）';
+    }
+  } else if (relocMeasured?.status === 'known' && Number.isFinite(relocMeasured.range[effectiveTier])) {
+    mainGoldToSecondaryGoldTiles = relocMeasured.range[effectiveTier];
     relocateSourceBasis = 'straight_line_lower_bound';
     relocateSourceLabelZh = `${model.name} ${model.matchSize} 主金至备用金实测下界`;
   }
 
-  // 3. TC 至三金（outsideNear third_gold）
-  const thirdCluster = findGoldClusterRadius(model, 'third_gold', tier);
+  // 3. TC 至三金（兼容 third_gold 与 tertiary_gold；仅预置石墙图才标「墙外三金」）
+  const thirdCluster = findGoldClusterRadius(model, ['third_gold', 'tertiary_gold'], effectiveTier);
   const thirdGoldFromTcTiles = thirdCluster ? thirdCluster.tiles : null;
   const thirdSourceBasis = thirdCluster ? ('rms_script_radius' as const) : null;
-  const thirdGoldIsOutsideWall = !isOpen && thirdCluster?.zone === 'outsideNear';
-  const thirdSourceLabelZh = thirdCluster ? `${scriptBase} ${thirdGoldIsOutsideWall ? '墙外三金' : '三金'}脚本最小半径` : null;
+  const thirdGoldIsOutsideWall = hasPresetWall && thirdCluster !== null && thirdCluster.zone === 'outsideNear';
+  const thirdGoldTitle = thirdGoldIsOutsideWall ? '墙外三金' : isForestChoke ? '外圈三金' : '三金';
+  const thirdSourceLabelZh = thirdCluster ? `${scriptBase} ${thirdGoldTitle}脚本最小半径` : null;
 
   return {
     mapId: model.mapId,
     mapName: model.name,
     enclosedKind: model.topology.enclosedKind,
-    tier,
+    tier: effectiveTier,
     secondaryGoldFromTcTiles,
     secondarySourceBasis,
     secondarySourceLabelZh,
@@ -342,7 +418,12 @@ export function isWaterDependentBuildOrder(order: Pick<BuildOrder, 'steps'>): bo
 
 export function formatMapEnvLabel(mapId: string | null, tier: DistanceTier = 'typical'): string {
   if (!mapId) return '通用标准陆图';
-  const model = getSandboxMapPhysicalModel(mapId);
+  if (mapId === 'black-forest') return '黑森林 1v1 · 单局样本';
+  if (mapId === 'nomad') {
+    const nomadTier = tier === 'min' ? '近档' : tier === 'max' ? '远档' : '中档';
+    return `标准游牧 1v1 · ${nomadTier}`;
+  }
+  const model = getSandboxFullPlanMapModel(mapId);
   if (!model) return '通用标准陆图';
   return `${model.name} 1v1 · ${BUILD_MAP_TIER_LABELS[tier]}`;
 }
