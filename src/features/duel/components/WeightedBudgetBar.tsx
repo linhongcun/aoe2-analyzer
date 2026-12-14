@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 /**
  * issue 2017：「等资源 → 加权性价比」辅助条：公式明示、1500/3000 快捷预算与一键适配 2D 精算上限。
  */
@@ -23,6 +24,17 @@ export function WeightedBudgetBar({
   hasInputErrors: boolean;
   onSelectBudget: (nextBud: number) => void;
 }) {
+  const readNarrow = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 720px)').matches;
+  const [narrow, setNarrow] = useState(readNarrow);
+  const [open, setOpen] = useState(() => !readNarrow());
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 720px)');
+    const sync = () => { setNarrow(mq.matches); setOpen(!mq.matches); };
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   const bothAvail = !isUnavail(A) && !isUnavail(B);
   const hasStone =
     bothAvail &&
@@ -43,6 +55,13 @@ export function WeightedBudgetBar({
 
   return (
     <div className="wbb" data-t="weighted-budget-bar">
+      {narrow && (
+        <button type="button" className="wbb-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          加权规则与快捷预算
+        </button>
+      )}
+      {(!narrow || open) && (
+        <>
       <div className="wbb-formula">
         <span className="wbb-formula-text">
           加权口径：食 <span className="num nw">×1.0</span> · 木 <span className="num nw">×0.9</span> · 金{' '}
@@ -103,6 +122,8 @@ export function WeightedBudgetBar({
           </span>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -74,6 +74,7 @@ export function Side({
   onRelicsChange,
   autoSwitchNotice = null,
   onDismissAutoSwitch,
+  hideHead = false,
 }: {
   k: 'a' | 'b';
   side: SideState;
@@ -95,6 +96,7 @@ export function Side({
   onRelicsChange?: (relics: number) => void;
   autoSwitchNotice?: DuelAutoSwitchInfo | null;
   onDismissAutoSwitch?: () => void;
+  hideHead?: boolean;
 }) {
   const core = useCore()!;
   const simCtx = useMemo(() => ctx ?? makeSimContext(context.core.techs, context.trees), [ctx, context.core.techs, context.trees]);
@@ -116,7 +118,7 @@ export function Side({
       <Icon name="arrow-right" />
     </Link>
   ) : null;
-  if (isUnavail(side)) return <UnavailSide k={k} side={side} ctx={simCtx} fams={fams} formatUnitLabel={formatUnitLabel} onChange={onChange} transferLink={transferLink} context={context} />;
+  if (isUnavail(side)) return <UnavailSide k={k} side={side} ctx={simCtx} fams={fams} formatUnitLabel={formatUnitLabel} onChange={onChange} transferLink={transferLink} context={context} hideHead={hideHead} />;
 
   const { u, owner, isSubform, spec } = side;
   const tc = unitTrainCount(owner);
@@ -177,19 +179,21 @@ export function Side({
 
   return (
     <div className={`duel-side side-${k} civ-art-host`} id={`duel-${k}`}>
-      <DuelSideHead
-        k={k}
-        u={u}
-        civ={side.civ}
-        age={side.age}
-        titleExtra={displayCount > 1 && <span className="tag duel-count-pill num nw">× {displayCount}</span>}
-        metaExtra={
-          <span className="duel-meta-price">
-            {isSubform && <span className="duel-cost-origin nw" data-t={`duel-cost-origin-${k}`}>原单位造价</span>}
-            <PkCost cost={side.training.price.cost} base={side.training.before} showPairTag={(bud > 0 || time !== null) && tc > 1} />
-          </span>
-        }
-      />
+      {!hideHead && (
+        <DuelSideHead
+          k={k}
+          u={u}
+          civ={side.civ}
+          age={side.age}
+          titleExtra={displayCount > 1 && <span className="tag duel-count-pill num nw">× {displayCount}</span>}
+          metaExtra={
+            <span className="duel-meta-price">
+              {isSubform && <span className="duel-cost-origin nw" data-t={`duel-cost-origin-${k}`}>原单位造价</span>}
+              <PkCost cost={side.training.price.cost} base={side.training.before} showPairTag={(bud > 0 || time !== null) && tc > 1} />
+            </span>
+          }
+        />
+      )}
       <DuelSidePickers
         k={k}
         owner={owner}

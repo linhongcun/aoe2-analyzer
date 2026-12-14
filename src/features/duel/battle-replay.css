@@ -764,3 +764,9 @@
     transition: none;
   }
 }
+@media (max-width: 720px) {
+  #duel .br-markers {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}

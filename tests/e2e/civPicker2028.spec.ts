@@ -48,7 +48,7 @@ test.describe('CivPicker 双模式与确定性自动换兵（issue 2028）', () 
     await expect(panel.locator('[role="option"][data-civ="Poles"]')).toBeVisible();
     await panel.locator('[role="option"][data-civ="Poles"]').click();
 
-    await expect(page.locator('#duel-a .duel-side-title')).toContainText('重装骑士');
+    await expect(page.locator('[data-t="duel-compare-a"]')).toContainText('重装骑士');
     await expect(page.locator('#duel-a-civ')).toHaveAttribute('data-value', 'Poles');
     await expect(page.locator('#duel-res')).toContainText('获胜');
     const notice = page.locator('[data-t="duel-autoswitch-a"]');
@@ -60,7 +60,7 @@ test.describe('CivPicker 双模式与确定性自动换兵（issue 2028）', () 
     const afterPolesUrl = page.url();
     expect(hashParams(afterPolesUrl).get('a')).toMatch(/^283\.Poles\./);
     await page.reload();
-    await expect(page.locator('#duel-a .duel-side-title')).toContainText('重装骑士');
+    await expect(page.locator('[data-t="duel-compare-a"]')).toContainText('重装骑士');
     await expect(page.locator('#duel-a-civ')).toHaveAttribute('data-value', 'Poles');
 
     // 3. 验证游侠 -> 波斯（萨瓦尔 1813）与 游侠 -> 阿兹特克（精锐豹勇士 726）
@@ -68,14 +68,14 @@ test.describe('CivPicker 双模式与确定性自动换兵（issue 2028）', () 
     await page.locator('#duel-a-civ').click();
     await page.locator('.cp-panel .cp-q').fill('波斯');
     await page.keyboard.press('Enter');
-    await expect(page.locator('#duel-a .duel-side-title')).toContainText('萨瓦尔');
+    await expect(page.locator('[data-t="duel-compare-a"]')).toContainText('萨瓦尔');
     expect(hashParams(page).get('a')).toMatch(/^1813\.Persians\./);
 
     await openHash('/duel', { ready: '#duel-res' });
     await page.locator('#duel-a-civ').click();
     await page.locator('.cp-panel .cp-q').fill('阿兹特克');
     await page.keyboard.press('Enter');
-    await expect(page.locator('#duel-a .duel-side-title')).toContainText('精锐豹勇士');
+    await expect(page.locator('[data-t="duel-compare-a"]')).toContainText('精锐豹勇士');
     expect(hashParams(page).get('a')).toMatch(/^726\.Aztecs\./);
 
     // 4. 切 56 国全可训单位（步弓手 4）：不显示多余筛选开关与不可训练分组
@@ -189,7 +189,7 @@ test.describe('CivPicker 双模式与确定性自动换兵（issue 2028）', () 
     await sheet.locator('.cp-q').fill('波兰');
     await sheet.locator('[role="option"][data-civ="Poles"]').click();
     await expect(page.locator('#duel-a')).not.toHaveAttribute('data-unavailable', 'true');
-    await expect(page.locator('#duel-a .duel-side-title')).toContainText('重装骑士');
+    await expect(page.locator('[data-t="duel-compare-a"]')).toContainText('重装骑士');
     await expect(page.locator('#duel-res')).toContainText('获胜');
     await expectNoHorizontalOverflow(page, 'duel-390-dark');
 

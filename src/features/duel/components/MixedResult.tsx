@@ -297,7 +297,7 @@ function MixedResultContent({
         <DisengagedNotice aName={aInfo.name} aRng={aInfo.rng} bName={bInfo.name} bRng={bInfo.rng} disengagedAt={disengagedAt} />
       ) : (
         <p role="status">
-          {status === 'timeout' || status === 'limit' ? '下方显示停止时的存活数量。' : status === 'draw' ? '本次交锋双方同时全灭。' : '结果对应本次配置。'}
+          {status === 'timeout' || status === 'limit' ? '下方显示停止时的存活数量。' : status === 'draw' ? '本次交锋双方同时全灭。' : '结果对应当前配置。'}
         </p>
       )}
 
@@ -411,7 +411,7 @@ function MixedResultContent({
         </button>
         <button type="button" className="pri" onClick={onShare}>
           <Icon name="copy" />
-          复制混编链接
+          复制结果分享链接
         </button>
       </div>
 

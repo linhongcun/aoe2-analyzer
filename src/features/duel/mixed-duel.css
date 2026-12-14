@@ -324,7 +324,7 @@
 }
 .mix-row-inputs {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 70px 76px;
+  grid-template-columns: minmax(0, 1fr) 142px 76px;
   align-items: end;
   gap: var(--space-2);
 }
@@ -506,7 +506,7 @@
   .mix-side { padding: var(--space-3); }
   .mix-result { padding: var(--space-4); }
   .mix-context { gap: var(--space-2); }
-  .mix-row-inputs { grid-template-columns: minmax(0, 1fr) 64px; }
+  .mix-row-inputs { grid-template-columns: minmax(0, 1fr) 142px; }
   .mix-ratio {
     grid-column: 1 / -1;
     display: flex;
@@ -551,3 +551,147 @@
   .mix-side.side-b .cp-panel { left: auto; right: 0; }
 }
 .mix-eyebrow.is-fallback { color: var(--color-link); }
+
+/* issue 2229：混编卡头并排列与编辑区跨满，覆盖旧版 900px 单列。 */
+@media (max-width: 900px) {
+  #duel .mix-sides {
+    grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
+    grid-template-areas:
+      'sumA swap sumB'
+      'formA formA formA'
+      'formB formB formB';
+  }
+  #duel .mix-swap {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    justify-self: center;
+  }
+}
+@media (max-width: 720px) {
+  #duel .mix-sides { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); }
+  #duel .mix-swap { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+}
+
+/* issue 2229：科技修正区与条件错误分组。 */
+#duel .mix-tech-correction {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+#duel .mix-tech-issue-group {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#duel .mix-tech-issue-group.is-invalid { border-color: var(--color-bad); }
+#duel .mix-tech-issue-group.is-conditional { border-color: var(--color-warn); }
+#duel .mix-tech-issue-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  list-style-position: inside;
+}
+#duel .mix-tech-issue-group > p,
+#duel .mix-tech-issue-list { padding-inline: var(--space-3); }
+#duel .mix-tech-issue-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-3);
+  list-style: none;
+}
+#duel .mix-tech-issue-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+#duel .mix-tech-issue-text { min-width: 180px; flex: 1 1 240px; }
+#duel .mix-tech-issue-text strong { margin-right: var(--space-2); }
+#duel .mix-tech-issue-text span { color: var(--color-muted); font-size: var(--fs-xs); }
+#duel .mix-tech-issue-text p {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+#duel .mix-tech-issue-list button,
+#duel .mix-tech-clear {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#duel .mix-tech-clear { margin: 0 var(--space-3) var(--space-3); }
+#duel .mix-tech-issue-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+@media (max-width: 720px) {
+  #duel .mix-tech-issue-list li { align-items: stretch; flex-direction: column; }
+  #duel .mix-tech-issue-text { min-width: 0; flex: 0 0 auto; }
+  #duel .mix-tech-issue-list button,
+  #duel .mix-tech-clear { width: 100%; }
+  #duel .mix-tech-clear { width: auto; }
+}
+#duel .mix-calc-short { display: none; }
+@media (max-width: 720px) {
+  #duel .mix-calc-long { display: none; }
+  #duel .mix-calc-short { display: inline; }
+}
+#duel .mix-exit-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+#duel .mix-exit-side {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#duel .mix-exit-side h3,
+#duel .mix-exit-side p { margin-top: 0; }
+#duel .mix-exit-side ul { margin-bottom: 0; padding-left: var(--space-5); }
+@media (max-width: 720px) {
+  #duel .mix-exit-lists { grid-template-columns: minmax(0, 1fr); }
+}
+#duel .mix-qty-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(36px, 1fr) 44px;
+  width: 132px;
+  max-width: 100%;
+}
+#duel .mix-qty-stepper input {
+  width: 100%;
+  min-width: 0;
+  border-inline-width: 0;
+  border-radius: 0;
+  text-align: center;
+}
+@media (max-width: 374px) {
+  #duel .mix-row-inputs { grid-template-columns: minmax(0, 1fr); }
+  #duel .mix-qty-stepper { width: 100%; }
+}

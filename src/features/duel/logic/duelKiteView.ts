@@ -28,9 +28,8 @@ export const rawUid = (raw: string | null) => {
   return Number.isSafeInteger(uid) && uid > 0 ? uid : null;
 };
 
-const clampMixedQty = (value: number) => String(Math.max(1, Math.min(200, Math.floor(value) || 10)));
-const budgetMixedQty = (value: number | null) =>
-  value !== null && Number.isFinite(value) && Math.floor(value) >= 1 ? String(Math.min(200, Math.floor(value))) : '';
+const clampMixedQty = (value: number) => String(Math.max(1, Math.floor(value) || 10));
+const budgetMixedQty = (value: number | null) => (value !== null && Number.isFinite(value) && Math.floor(value) >= 1 ? String(Math.floor(value)) : '');
 
 export function buildEnterMixedParams(
   a: Resolved,

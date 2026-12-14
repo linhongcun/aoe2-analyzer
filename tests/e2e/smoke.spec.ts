@@ -365,13 +365,13 @@ test('unit duel: default Paladin vs Halberdier, URL state, modes', async ({ page
   await page.locator('#duel-b-unit').click();
   await page.locator('.cp-panel .cp-q').fill('Champion');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#duel-b .duel-side-title')).toContainText('冠军剑士');
+  await expect(page.locator('[data-t="duel-compare-b"]')).toContainText('冠军剑士');
   await page.locator('#duel-b').getByRole('radio', { name: '无科技', exact: true }).click();
   await expect(page).toHaveURL(/b=\d+\.[A-Za-z]+\.\d\.(?:&|$)/);
   const url = page.url();
   await page.reload();
   expect(page.url()).toBe(url);
-  await expect(page.locator('#duel-b .duel-side-title')).toContainText('冠军剑士');
+  await expect(page.locator('[data-t="duel-compare-b"]')).toContainText('冠军剑士');
   // 等资源
   await page.getByRole('radio', { name: '等资源' }).click();
   await expect(page.locator('#duel-res')).toContainText('预算 3000');
