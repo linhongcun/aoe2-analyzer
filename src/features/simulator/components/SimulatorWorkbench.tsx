@@ -140,6 +140,12 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   const share = useShareLink({ stateKey: canonicalSearch ?? location.search });
 
   useEffect(() => {
+    const clearDiffOnHistoryPop = () => setDiffBinding(null);
+    window.addEventListener('popstate', clearDiffOnHistoryPop);
+    return () => window.removeEventListener('popstate', clearDiffOnHistoryPop);
+  }, []);
+
+  useEffect(() => {
     if (share.manualLink && manualLinkInputRef.current) {
       manualLinkInputRef.current.focus();
       manualLinkInputRef.current.select();
