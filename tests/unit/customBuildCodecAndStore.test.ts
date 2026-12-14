@@ -83,10 +83,16 @@ describe('自定义开局目录、适配器与石料轨', () => {
     expect(goalFromDraft({ ...bengalisDraft(), tcVillagers: 0 }).steadyProduction!.some((x) => x.unitId === 83)).toBe(false);
 
     const pOff = previewSteadyState(ctx, d0);
-    expect(pOff.ok && pOff.steady.requiredVillagersCeil).toEqual({ food: 6, wood: 9, gold: 10, stone: 0 });
+    expect(pOff.ok && pOff.mode === 'plan' && pOff.steady.requiredVillagersCeil).toEqual({ food: 6, wood: 9, gold: 10, stone: 0 });
 
     const pOn = previewSteadyState(ctx, { ...d0, maintenance: true });
-    expect(pOff.ok && pOn.ok && pOn.steady.requiredVillagersCeil.wood > pOff.steady.requiredVillagersCeil.wood).toBe(true);
+    expect(
+      pOff.ok &&
+        pOff.mode === 'plan' &&
+        pOn.ok &&
+        pOn.mode === 'plan' &&
+        pOn.steady.requiredVillagersCeil.wood > pOff.steady.requiredVillagersCeil.wood,
+    ).toBe(true);
 
     const plan = planDraft(ctx, bengalisDraft());
     expect([plan.status, plan.milestones?.steadyWindowVerified]).toEqual(['feasible', true]);
@@ -152,7 +158,15 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
     expect(customBuildConfigKey(viewOnly)).toBe(encodeWithoutViewKeys(viewOnly));
 
     const dirty = decode('mode=custom&v=99&civ=Bengalis&age=5&bld=82:3&tech=999,203&loom=bad&prod=38:101:2,1759:82:3,83:109:3&ov=fv:99,st:17');
-    expect([dirty.versionFallback, dirty.draft.targetAge, dirty.draft.buildings, dirty.draft.tcVillagers, dirty.draft.overrides]).toEqual([true, 3, [{ buildingId: 82, count: 2 }], 1, { stoneStartVil: 17 }]);
+    expect([dirty.versionFallback, dirty.hasPlanKeys, dirty.mapRequestError?.kind, dirty.draft.targetAge, dirty.draft.buildings, dirty.draft.tcVillagers, dirty.draft.overrides]).toEqual([
+      true,
+      false,
+      'unsupported_version',
+      3,
+      [{ buildingId: 82, count: 2 }],
+      1,
+      { stoneStartVil: 17 },
+    ]);
 
     const trunc = decode('mode=custom&v=1&civ=Generic&bld=12:2,49:2,82:2,109:2&prod=83:109:3');
     expect([trunc.draft.buildings.reduce((s, x) => s + x.count, 0), trunc.draft.tcVillagers]).toEqual([6, 1]);

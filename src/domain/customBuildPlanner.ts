@@ -28,6 +28,7 @@ export {
   type InitialSetupConfig,
   type NoLegalActionDiagnosis,
   type NomadModelProvider,
+  type NomadTrialFailureCodeKind,
   type NomadTrialResolution,
   type NomadTrialResult,
   type OpeningPlayability,

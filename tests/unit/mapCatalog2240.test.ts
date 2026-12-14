@@ -155,8 +155,8 @@ describe('地图详情靶向解析、非法物理值提示与同图换人数保�
   });
 });
 
-describe('16 档沙盘能力边界与同标签页回程快照（#2240）', () => {
-  it('12 个多人档不假装本档求解，阿拉伯/竞技场显式改用 1v1，黑森林与游牧全档无按钮', () => {
+describe('16 档沙盘能力边界与同标签页回程快照（#2240 × #2234 联调）', () => {
+  it('12 个多人档不假装本档求解，四图按纯领域能力矩阵输出 1v1 直入与多人显式改用 1v1（含游牧开关回退与 rms_only）', () => {
     const sizes: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
     for (const mapId of ['arabia', 'arena', 'black-forest', 'nomad'] as const) {
       const counts = getModeledSizeCounts(mapId);
@@ -175,20 +175,67 @@ describe('16 档沙盘能力边界与同标签页回程快照（#2240）', () =>
         if (mapId === 'arabia' || mapId === 'arena') {
           if (size === '1v1') {
             expect(guide.actionLabel).toBe('带入 1v1 开局方案');
-            expect(guide.href).toBe(`/sandbox?map=${mapId}&tier=max`);
-            expect(guide.description).toContain('请在沙盘重选 7 牛。');
+            expect(guide.href).toBe(`/sandbox?map=${mapId}&tier=max&herd=cow`);
+            expect(guide.isCrossSizeSwitch).toBe(false);
+            expect(guide.capabilityKind).toBe('full_plan');
           } else {
             expect(guide.actionLabel).toBe('改用 1v1 生成开局方案');
-            expect(guide.href).toBe(`/sandbox?map=${mapId}`);
-            expect(guide.description).toContain(`${size} 仅有物理资料。转入沙盘后按 1v1 生成开局方案。`);
-            expect(guide.description).toContain('请在沙盘重选偏远和 7 牛。');
+            expect(guide.href).toBe(`/sandbox?map=${mapId}&tier=max&herd=cow&src_map=${mapId}&src_size=${size}&src_seed=max&src_herd=cow`);
+            expect(guide.description).toContain(`${size} 仅有物理资料。转入沙盘后按 1v1 生成开局方案`);
+            expect(guide.isCrossSizeSwitch).toBe(true);
+            expect(guide.capabilityKind).toBe('reference_only');
+          }
+        } else if (mapId === 'black-forest') {
+          if (size === '1v1') {
+            expect(guide.actionLabel).toBe('带入 1v1 单局试算');
+            expect(guide.href).toBe('/sandbox?map=black-forest&size=1v1&herd=cow&src_map=black-forest&src_size=1v1&src_seed=max');
+            expect(guide.cardLabel).toBe('1v1 单局试算');
+            expect(guide.isCrossSizeSwitch).toBe(false);
+            expect(guide.capabilityKind).toBe('single_match_trial');
+          } else {
+            expect(guide.actionLabel).toBe('改用 1v1 单局试算');
+            expect(guide.href).toBe(`/sandbox?map=black-forest&size=1v1&herd=cow&src_map=black-forest&src_size=${size}&src_seed=max&src_herd=cow`);
+            expect(guide.cardLabel).toBe('本档仅查资料 · 可改用 1v1');
+            expect(guide.isCrossSizeSwitch).toBe(true);
+            expect(guide.capabilityKind).toBe('reference_only');
           }
         } else {
-          expect(guide.actionLabel, `${mapId}:${size}`).toBeNull();
-          expect(guide.href, `${mapId}:${size}`).toBeNull();
+          if (size === '1v1') {
+            expect(guide.actionLabel).toBe('算至首名新训村民');
+            expect(guide.href).toBe('/sandbox?map=nomad&size=1v1&tier=max');
+            expect(guide.cardLabel).toBe('1v1 首民试算');
+            expect(guide.isCrossSizeSwitch).toBe(false);
+            expect(guide.capabilityKind).toBe('nomad_first_vil_trial');
+          } else {
+            expect(guide.actionLabel).toBe('改用 1v1 算至首民');
+            expect(guide.href).toBe(`/sandbox?map=nomad&size=1v1&tier=max&src_map=nomad&src_size=${size}&src_seed=max`);
+            expect(guide.cardLabel).toBe('本档仅查资料 · 可改用 1v1');
+            expect(guide.isCrossSizeSwitch).toBe(true);
+            expect(guide.capabilityKind).toBe('reference_only');
+          }
+          const gated = resolveMapSandboxGuidance({
+            mapId: 'nomad',
+            mapName: model.name,
+            size,
+            seed: 'max',
+            calibrationState: cal.state,
+            nomadPublicEnabled: false,
+          });
+          expect(gated.actionLabel, `nomad:${size} gated`).toBeNull();
+          expect(gated.href, `nomad:${size} gated`).toBeNull();
         }
       }
     }
+
+    const rmsOnly = resolveMapSandboxGuidance({
+      mapId: 'black-forest',
+      mapName: '黑森林',
+      size: '1v1',
+      calibrationState: 'rms_only',
+    });
+    expect(rmsOnly.actionLabel).toBeNull();
+    expect(rmsOnly.href).toBeNull();
+    expect(rmsOnly.cardLabel).toBe('仅脚本资料');
   });
 
   it('回程快照支持站内返回（PUSH state）与浏览器后退（POP）匹配并在消费后失效', () => {

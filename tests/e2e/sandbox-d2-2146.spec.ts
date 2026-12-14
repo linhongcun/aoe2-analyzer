@@ -377,7 +377,7 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await page.setViewportSize({ width: 1280, height: 900 });
   const expectedShare = `${baseHref(page)}#/sandbox?${EXPECTED_SHARE_QUERY}`;
   await page.locator('.cbo-result-head .cbo-copy').click();
-  await expect(page.locator('.cbo-share-status')).toHaveText('链接已复制');
+  await expect(page.locator('.cbo-share-status')).toHaveText('已复制方案链接。');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()), '复制链接必须与现网 canonical URL 逐字一致').toBe(expectedShare);
 
   const badStep = page.locator('.tl-steps li.is-bad .tl-step').first();

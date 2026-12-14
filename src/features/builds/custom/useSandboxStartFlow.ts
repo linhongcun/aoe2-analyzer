@@ -77,10 +77,11 @@ export function useSandboxStartFlow(params: {
     opts?: { autosolve?: boolean; message?: string; debounceMs?: number },
   ) => void;
   readonly syncMapInUrl?: (mapId: string | null) => void;
+  readonly clearMapRequestError?: () => void;
   readonly clearOpeningDecodeError: () => void;
   readonly externalSyncSeq?: number;
 }) {
-  const { draft, opening, updateDraft, syncMapInUrl, clearOpeningDecodeError, externalSyncSeq } = params;
+  const { draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq } = params;
   const [rawDraft, setRawDraft] = useState<Partial<Record<NumericStartField, string>>>({});
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<NumericStartField, string>>>({});
   const [pendingSwitch, setPendingSwitch] = useState<PendingStartSwitch | null>(null);
@@ -111,10 +112,11 @@ export function useSandboxStartFlow(params: {
   const applyOpeningMutation = useCallback(
     (mutate: (prev: CustomBuildDraft) => CustomBuildDraft, message?: string, nextMapId?: string | null) => {
       clearOpeningDecodeError();
+      if (nextMapId !== undefined && clearMapRequestError) clearMapRequestError();
       updateDraft(mutate, { message });
       if (nextMapId !== undefined && syncMapInUrl) syncMapInUrl(nextMapId);
     },
-    [clearOpeningDecodeError, updateDraft, syncMapInUrl],
+    [clearOpeningDecodeError, clearMapRequestError, updateDraft, syncMapInUrl],
   );
 
   const commitFieldValue = useCallback(
@@ -400,6 +402,39 @@ export function useSandboxStartFlow(params: {
     });
   }, []);
 
+  const requestSwitchConfirm = useCallback((pending: PendingStartSwitch) => {
+    setPendingSwitch(pending);
+  }, []);
+
+  const handleViewFranksNomadExample = useCallback(
+    (triggerEl: HTMLElement | null = null) => {
+      setPendingSwitch({
+        titleZh: '查看法兰克游牧算例？',
+        targetLineZh: '文明改为法兰克，地图保持标准游牧 1v1，采用游牧开局中档。',
+        keepNoteZh: '确认后将替换当前文明与起始库存覆盖。',
+        replacedDetailsZh: ['文明：切换为法兰克', '起点：3 名散民、0 斥候、无城、200/475/100/300'],
+        confirmLabelZh: '查看法兰克算例',
+        triggerEl,
+        apply: () => {
+          clearLocalDrafts();
+          applyOpeningMutation(
+            (d) => ({
+              ...d,
+              civ: 'Franks',
+              mapId: 'nomad',
+              tier: 'typical',
+              herd: 'sheep',
+              opening: { version: START_CONFIG_SCHEMA_VERSION, preset: 'nomad', overrides: {} },
+            }),
+            '已切换至法兰克标准游牧 1v1 算例，请确认后生成。',
+            'nomad',
+          );
+        },
+      });
+    },
+    [clearLocalDrafts, applyOpeningMutation],
+  );
+
   return {
     rawDraft,
     fieldErrors,
@@ -407,6 +442,8 @@ export function useSandboxStartFlow(params: {
     hasDraftErrors,
     firstErrorField,
     pendingSwitch,
+    requestSwitchConfirm,
+    handleViewFranksNomadExample,
     handleSelectPreset,
     handleToggleTc,
     handleNumericChange,

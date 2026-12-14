@@ -98,18 +98,25 @@ describe('sandboxStartCodec: sv/sp/so_* URL 编解码、兼容、游牧联动与
     }
   });
 
-  it('map=nomad 自动联动游牧开局，冲突组合（map=nomad + sp=mid 或 so_tc=1）正常解码并交由 resolve 判 map_conflict', () => {
-    const onlyNomad = new URLSearchParams('v=1&civ=Franks&map=nomad');
+  it('冷开 map=nomad 自动联动游牧开局，旧版 v=1&map=nomad 阻断防预支，冲突组合交由 resolve 判 map_conflict', () => {
+    const onlyNomad = new URLSearchParams('civ=Franks&map=nomad');
     const dec = decodeCustomBuildQuery(onlyNomad, rules);
     expect(dec.openingDecodeError).toBeNull();
+    expect(dec.mapRequestError).toBeNull();
     expect(dec.draft.opening.preset).toBe('nomad');
     expect(dec.draft.opening.overrides).toEqual({});
 
-    const withMid = new URLSearchParams('v=1&civ=Franks&map=nomad&sv=1&sp=mid');
+    // 旧版 v=1&map=nomad 缺 trial=nomad_1v1：必须按 legacy_trial_link 阻断且不预支游牧补给
+    const legacyNomad = new URLSearchParams('v=1&civ=Franks&map=nomad');
+    const decLegacy = decodeCustomBuildQuery(legacyNomad, rules);
+    expect(decLegacy.mapRequestError?.kind).toBe('legacy_trial_link');
+    expect(decLegacy.draft.opening.preset).toBe('standard');
+
+    const withMid = new URLSearchParams('civ=Franks&map=nomad&sv=1&sp=mid');
     const decMid = decodeCustomBuildQuery(withMid, rules);
     expect(decMid.openingDecodeError?.code).toBe('map_conflict');
 
-    const withTc1 = new URLSearchParams('v=1&civ=Franks&map=nomad&sv=1&sp=nomad&so_tc=1');
+    const withTc1 = new URLSearchParams('civ=Franks&map=nomad&sv=1&sp=nomad&so_tc=1');
     const decTc1 = decodeCustomBuildQuery(withTc1, rules);
     expect(decTc1.openingDecodeError?.code).toBe('map_conflict');
   });

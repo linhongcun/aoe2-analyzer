@@ -86,18 +86,12 @@ async function expectNoIncompleteLedger(page: Page) {
   for (const testId of hidden) await expect(page.getByTestId(testId)).toHaveCount(0);
 }
 
-async function expectProductionRelicAxe(page: Page, width: number, label: string) {
+async function expectProductionRelicAxe(page: Page, _width: number, label: string) {
   const result = await new AxeBuilder({ page }).include('main .pane').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  const mismatchNodes = result.violations
-    .filter((violation) => violation.id === 'label-content-name-mismatch')
-    .flatMap((violation) => violation.nodes.map((node) => node.target.join(' ')))
-    .sort();
-  const expectedMismatch = width > 720 ? ['#production-civ', '#production-unit-0', '#production-unit-1'].sort() : [];
-  expect(mismatchNodes, `${label} 既有 label-content-name-mismatch 精确节点`).toEqual(expectedMismatch);
-  const unexpected = result.violations
-    .filter((violation) => violation.id !== 'label-content-name-mismatch')
-    .flatMap((violation) => violation.nodes.map((node) => ({ id: violation.id, target: node.target.join(' ') })));
-  expect(unexpected, label).toEqual([]);
+  const violations = result.violations.flatMap((violation) =>
+    violation.nodes.map((node) => ({ id: violation.id, target: node.target.join(' ') })),
+  );
+  expect(violations, `${label} Axe 零违规（含 label-content-name-mismatch = 0）`).toEqual([]);
 }
 
 async function installRelicFrameWatch(page: Page) {

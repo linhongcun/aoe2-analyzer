@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
-import type { Trees } from '../../../domain/types';
-import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { ECO } from '../../../data/eco';
+import { evaluateBlackForestChoke, type BlackForestChokeStatus } from '../../../domain/blackForestTrial';
+import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { resolveOpeningState, type CustomBuildOverrides, type CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import { runNomadFirstVillagerTrial, type NomadFirstVillagerTrialResult } from '../../../domain/nomadTrial';
+import { resolveSandboxMapCapability } from '../../../domain/sandboxMapCapability';
+import type { Trees } from '../../../domain/types';
 import { hasPendingSandboxLegacyClean } from '../sandboxLegacyKeys';
 import {
   cloneCustomBuildDraft,
@@ -13,8 +17,8 @@ import {
   hasCustomOverrides,
   type CustomBuildDraft,
   type OpeningDecodeError,
+  type SandboxMapRequestError,
 } from './customBuildCodec';
-import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
 import { planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
 
@@ -31,31 +35,39 @@ export function computeSandboxReplayState(state: {
   return state.hasBundle ? 'ready' : 'idle';
 }
 
-export interface PlannerResultBundle {
-  draft: CustomBuildDraft;
-  result: CustomBuildPlanResult;
-  baseline: CustomBuildPlanResult;
-  recommendations: BaselineRecommendations;
-}
+export type PlannerResultBundle =
+  | {
+      readonly kind: 'plan';
+      readonly trialKind: 'bf_1v1' | null;
+      readonly draft: CustomBuildDraft;
+      readonly result: CustomBuildPlanResult;
+      readonly baseline: CustomBuildPlanResult;
+      readonly recommendations: BaselineRecommendations;
+      readonly blackForestChoke: BlackForestChokeStatus | null;
+    }
+  | {
+      readonly kind: 'nomad_trial';
+      readonly trialKind: 'nomad_1v1';
+      readonly draft: CustomBuildDraft;
+      readonly nomadResult: NomadFirstVillagerTrialResult;
+    };
 
 type ExecuteSolveOptions = { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown };
 
 const copyDraft = (draft: CustomBuildDraft) => cloneCustomBuildDraft(draft);
 
-function onlyTopBarDiffers(a: string, b: string): boolean {
+function onlyCivDiffers(a: string, b: string): boolean {
   const pa = new URLSearchParams(a);
   const pb = new URLSearchParams(b);
-  for (const key of ['civ', 'map', 'tier', 'herd']) {
-    pa.delete(key);
-    pb.delete(key);
-  }
+  pa.delete('civ');
+  pb.delete('civ');
   return pa.toString() === pb.toString();
 }
 
-const hasPendingParentClean = (params: URLSearchParams): boolean =>
-  hasPendingSandboxLegacyClean(params) || (params.get('map')?.trim() !== 'nomad' && resolveBuildMapEnv(params.get('map'), params.get('tier')).shouldCleanUrl);
+/** 父壳仅负责清洗已退役模式/旧案例参数，绝不清洗地图或开局参数，避免非法地图链永久锁死在 solving。 */
+export const hasPendingParentClean = (params: URLSearchParams): boolean => hasPendingSandboxLegacyClean(params);
 
-/** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，防已退役参数清洗竞态（issue 2004 / issue 2014）。 */
+/** 自定义规划器状态机：URL 为分享真源，四图 16 档与两项试算同源调度，防迟到回调覆盖。 */
 export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
@@ -70,6 +82,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   });
   const [draft, setDraft] = useState(initial.draft);
   const [notices, setNotices] = useState(initial.notices);
+  const [mapRequestError, setMapRequestError] = useState<SandboxMapRequestError | null>(initial.mapRequestError);
   const [openingDecodeError, setOpeningDecodeError] = useState<OpeningDecodeError | null>(initial.openingDecodeError);
   const [unknown, setUnknown] = useState(initial.unknown);
   const [preservedFuture, setPreservedFuture] = useState(initial.preservedFutureParams);
@@ -79,6 +92,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [solveError, setSolveError] = useState<string | null>(null);
   const [externalSyncSeq, setExternalSyncSeq] = useState(0);
   const draftRef = useRef(draft);
+  const mapRequestErrorRef = useRef(mapRequestError);
   const openingDecodeErrorRef = useRef(openingDecodeError);
   const openingDraftErrorsRef = useRef(false);
   const unknownRef = useRef(unknown);
@@ -105,6 +119,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     locationStateRef.current = location.state;
   }, [sp, location.state]);
 
+  const clearMapRequestError = useCallback(() => {
+    mapRequestErrorRef.current = null;
+    setMapRequestError(null);
+  }, []);
+
   const clearOpeningDecodeError = useCallback(() => {
     openingDecodeErrorRef.current = null;
     setOpeningDecodeError(null);
@@ -114,45 +133,39 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     openingDraftErrorsRef.current = hasErrors;
   }, []);
 
-  const syncMapInUrl = useCallback((nextMapId: string | null) => {
-    setSpRef.current(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (nextMapId) {
-          next.set('map', nextMapId);
-          if (nextMapId === 'nomad') {
-            next.delete('tier');
-            next.delete('herd');
-          }
-        } else {
-          next.delete('map');
-          next.delete('tier');
-          next.delete('herd');
-        }
-        lastUrl.current = next.toString();
-        return next;
-      },
-      { replace: true },
-    );
-  }, []);
-
-  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
-    const query = encodeCustomBuildQuery(nextDraft, {
-      generated,
-      unknown: unknownRef.current,
-      preservedFutureParams: preservedFutureRef.current,
-    });
-    const replace = options.replace ?? true;
-    const currentQuery = spRef.current.toString();
-    const stateUnchanged = options.preserveLocationState === undefined || Object.is(options.preserveLocationState, locationStateRef.current);
-    if (replace && query === currentQuery && stateUnchanged) {
+  const writeUrl = useCallback(
+    (nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
+      const query = encodeCustomBuildQuery(nextDraft, {
+        generated,
+        unknown: unknownRef.current,
+        preservedFutureParams: preservedFutureRef.current,
+      });
+      const replace = options.replace ?? true;
+      const currentQuery = spRef.current.toString();
+      const stateUnchanged = options.preserveLocationState === undefined || Object.is(options.preserveLocationState, locationStateRef.current);
+      if (replace && query === currentQuery && stateUnchanged) {
+        lastUrl.current = query;
+        return;
+      }
       lastUrl.current = query;
-      return;
-    }
-    lastUrl.current = query;
-    const state = options.preserveLocationState;
-    setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
-  }, []);
+      const state = options.preserveLocationState;
+      setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
+    },
+    [],
+  );
+
+  const syncMapInUrl = useCallback(
+    (nextMapId: string | null) => {
+      const nextDraft: CustomBuildDraft = {
+        ...copyDraft(draftRef.current),
+        mapId: nextMapId,
+        tier: nextMapId === null || nextMapId === 'black-forest' ? 'typical' : draftRef.current.tier,
+        herd: nextMapId === null || nextMapId === 'nomad' ? 'sheep' : draftRef.current.herd,
+      };
+      writeUrl(nextDraft, false, { replace: true });
+    },
+    [writeUrl],
+  );
 
   const markInitialSolveDone = useCallback(() => {
     didInitialSolve.current = true;
@@ -180,6 +193,46 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         const configChanged = !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(input);
         const solveInput = configChanged ? { ...copyDraft(input), step: null } : input;
         lastSolveRef.current = { input: copyDraft(solveInput), options: { ...options } };
+        const cap = resolveSandboxMapCapability(solveInput.mapId, solveInput.mapId ? '1v1' : null);
+
+        if (cap.kind === 'nomad_first_vil_trial') {
+          const opening = resolveOpeningState({
+            config: solveInput.opening,
+            civ: solveInput.civ,
+            effectiveMapId: 'nomad',
+            core,
+            eco: ECO,
+            tier: solveInput.tier,
+          });
+          const nomadResult = runNomadFirstVillagerTrial({
+            civ: solveInput.civ,
+            opening,
+            tier: solveInput.tier,
+            loom: solveInput.loom,
+            targetAge: solveInput.targetAge,
+            eco: ECO,
+          });
+          const nextBundle: PlannerResultBundle = {
+            kind: 'nomad_trial',
+            trialKind: 'nomad_1v1',
+            draft: copyDraft(solveInput),
+            nomadResult,
+          };
+          bundleRef.current = nextBundle;
+          setBundle(nextBundle);
+          setSolveError(null);
+          setIsSolving(false);
+          if (nomadResult.status !== 'blocked') {
+            writeUrl(solveInput, nomadResult.status === 'completed', {
+              replace: options.replace ?? true,
+              preserveLocationState: options.preserveLocationState,
+            });
+          }
+          if (options.message) setStatusMessage(options.message);
+          if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
+          return;
+        }
+
         const result = planDraft(ctx, solveInput);
         const baseDraft = stripDraftOverrides(solveInput);
         const baseKey = customBuildConfigKey(baseDraft);
@@ -189,11 +242,17 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
           if (baselineCache.current.size >= 8) baselineCache.current.delete(baselineCache.current.keys().next().value!);
           baselineCache.current.set(baseKey, baseline);
         }
+        const isBfTrial = cap.kind === 'single_match_trial';
+        const bfModel = isBfTrial ? getSandboxEconomyMapModel('black-forest') : null;
+        const blackForestChoke = isBfTrial ? evaluateBlackForestChoke(bfModel, solveInput.civ, ECO) : null;
         const nextBundle: PlannerResultBundle = {
+          kind: 'plan',
+          trialKind: isBfTrial ? 'bf_1v1' : null,
           draft: copyDraft(solveInput),
           result,
           baseline,
           recommendations: recommendationsFromResult(baseline),
+          blackForestChoke,
         };
         bundleRef.current = nextBundle;
         setBundle(nextBundle);
@@ -213,7 +272,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         if (options.focus !== false) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="cbo-solve-error"] button')?.focus());
       }
     },
-    [ctx, writeUrl],
+    [ctx, core, writeUrl],
   );
 
   const solve = useCallback(
@@ -259,7 +318,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [],
   );
 
-  /** 首次打开带目标键的分享链接时异步自动重放；待父壳清洗已退役或非法地图参数时跳过以免竞态覆盖 location.state。 */
   useEffect(() => {
     if (hasPendingParentClean(sp) || !initial.hasPlanKeys || didInitialSolve.current || sp.toString() !== lastUrl.current) return;
     const token = ++solveToken.current;
@@ -271,7 +329,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     return () => cancelAnimationFrame(frame);
   }, [sp, initial, executeSolve, location.state, markInitialSolveDone]);
 
-  /** 未自动求解时一次性清理冷载的无效或孤立 herd 参数，保留 notices 且不与外层清洗竞态，亦不回删用户后续手选 herd=cow。 */
   useEffect(() => {
     if (didCleanInitialHerd.current || hasPendingParentClean(sp) || !initial.shouldCleanHerd || initial.hasPlanKeys || sp.toString() !== lastUrl.current) {
       return;
@@ -289,31 +346,16 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     );
   }, [sp, initial.shouldCleanHerd, initial.hasPlanKeys, location.state]);
 
-  /** 外部 URL 变更（父壳清洗、顶栏切换文明/地图/档位或浏览器前进/后退）异步同步。 */
   useEffect(() => {
     if (hasPendingParentClean(sp)) return;
     const current = sp.toString();
     if (current === lastUrl.current) return;
     const prev = lastUrl.current;
-    const rawHerd = sp.get('herd');
-    const rawMap = sp.get('map')?.trim() || null;
-    const isNomadUrl = rawMap === 'nomad';
-    const nextMapForCheck = isNomadUrl
-      ? { mapId: 'nomad' as string | null, tier: 'typical' as const }
-      : resolveBuildMapEnv(rawMap, sp.get('tier'));
-    const hasDirtyHerd = rawHerd !== null && (isNomadUrl || !supportsMapHerdChoice(nextMapForCheck.mapId) || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
     const pendingInitialSolve = initial.hasPlanKeys && !didInitialSolve.current;
-    const isTopBarReplace = navigationType === 'REPLACE' && !pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current);
-    if (isTopBarReplace) {
+    const isCivOnlyReplace = navigationType === 'REPLACE' && !pendingInitialSolve && onlyCivDiffers(prev, current);
+    if (isCivOnlyReplace) {
       const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
-      const nextMap = nextMapForCheck;
-      const nextHerd = isNomadUrl ? 'sheep' : resolveTopBarHerd(sp, nextMap.mapId);
-      if (
-        nextCiv === draftRef.current.civ &&
-        nextMap.mapId === draftRef.current.mapId &&
-        nextMap.tier === draftRef.current.tier &&
-        nextHerd === draftRef.current.herd
-      ) {
+      if (nextCiv === draftRef.current.civ) {
         lastUrl.current = current;
         didCleanInitialHerd.current = true;
         return;
@@ -324,26 +366,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       if (token !== solveToken.current) return;
       lastUrl.current = current;
       didCleanInitialHerd.current = true;
-      if (isTopBarReplace) {
+      if (isCivOnlyReplace) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
-        const nextMap = nextMapForCheck;
-        const nextHerd = isNomadUrl ? 'sheep' : resolveTopBarHerd(sp, nextMap.mapId);
-        const leavingNomad = !isNomadUrl && draftRef.current.mapId === 'nomad' && draftRef.current.opening.preset === 'nomad';
-        const nextOpening = leavingNomad
-          ? { version: 1 as const, preset: 'standard' as const, overrides: {} }
-          : draftRef.current.opening;
-        if (leavingNomad) {
-          openingDraftErrorsRef.current = false;
-          setExternalSyncSeq((v) => v + 1);
-        }
-        const reconciled = reconcileDraftForCivAge(ctx, {
-          ...copyDraft(draftRef.current),
-          civ: nextCiv,
-          mapId: nextMap.mapId,
-          tier: nextMap.tier,
-          herd: nextHerd,
-          opening: nextOpening,
-        });
+        const reconciled = reconcileDraftForCivAge(ctx, { ...copyDraft(draftRef.current), civ: nextCiv });
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
         if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
@@ -352,9 +377,12 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
           civ: reconciled.draft.civ,
           effectiveMapId: reconciled.draft.mapId,
           core,
+          tier: reconciled.draft.tier,
         });
         if (
-          bundleRef.current &&
+          bundleRef.current?.kind === 'plan' &&
+          bundleRef.current.trialKind === null &&
+          !mapRequestErrorRef.current &&
           !openingDraftErrorsRef.current &&
           !openingDecodeErrorRef.current &&
           resolvedNext.playability.kind === 'playable'
@@ -373,6 +401,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       setUnknown(decoded.unknown);
       preservedFutureRef.current = decoded.preservedFutureParams;
       setPreservedFuture(decoded.preservedFutureParams);
+      mapRequestErrorRef.current = decoded.mapRequestError;
+      setMapRequestError(decoded.mapRequestError);
       openingDecodeErrorRef.current = decoded.openingDecodeError;
       setOpeningDecodeError(decoded.openingDecodeError);
       setNotices([...decoded.notices, ...reconciled.notices]);
@@ -400,28 +430,16 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   }, [sp, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone]);
 
   const updateDraft = useCallback(
-    (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number } = {}) => {
+    (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean } = {}) => {
       const prevHerd = draftRef.current.herd;
       const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
       const herdChanged = reconciled.draft.herd !== prevHerd;
-      if (bundleRef.current === null && herdChanged) {
-        commitDraft(reconciled.draft, { sync: false });
-        setSpRef.current(
-          (prev) => {
-            const next = new URLSearchParams(prev);
-            if (reconciled.draft.mapId && reconciled.draft.herd === 'cow') next.set('herd', 'cow');
-            else next.delete('herd');
-            lastUrl.current = next.toString();
-            return next;
-          },
-          { replace: true },
-        );
-      } else {
-        commitDraft(reconciled.draft);
-      }
+      const shouldSyncConfigUrl = bundleRef.current === null && (Boolean(options.syncUrl) || herdChanged);
+      commitDraft(reconciled.draft, { sync: shouldSyncConfigUrl, generated: false, replace: true });
       const message = [...reconciled.notices, ...(options.message ? [options.message] : [])].join(' ');
       if (message) setStatusMessage(message);
-      if (bundleRef.current && (herdChanged || Boolean(options.autosolve))) {
+      const isFullPlanBundle = bundleRef.current?.kind === 'plan' && bundleRef.current.trialKind === null;
+      if (bundleRef.current && ((herdChanged && isFullPlanBundle) || Boolean(options.autosolve))) {
         solve(reconciled.draft, { focus: false, debounceMs: options.debounceMs });
       }
     },
@@ -437,14 +455,15 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [updateDraft, isCurrentDirty],
   );
   const resetOverrides = useCallback(() => {
-    if (isCurrentDirty()) return;
+    if (isCurrentDirty() || bundleRef.current?.kind !== 'plan') return;
     const next = stripDraftOverrides(copyDraft(draftRef.current));
     const baseKey = customBuildConfigKey(next);
     const cached = baselineCache.current.get(baseKey);
-    if (cached && bundleRef.current) {
+    if (cached && bundleRef.current.kind === 'plan') {
       draftRef.current = next;
       setDraft(next);
       const restored: PlannerResultBundle = {
+        ...bundleRef.current,
         draft: copyDraft(next),
         result: cached,
         baseline: cached,
@@ -463,9 +482,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const setStep = useCallback(
     (step: number | null) => {
       const currentBundle = bundleRef.current;
-      if (currentBundle) {
+      if (currentBundle?.kind === 'plan') {
         const nextSnap = { ...copyDraft(currentBundle.draft), step };
-        const nextBundle = { ...currentBundle, draft: nextSnap };
+        const nextBundle: PlannerResultBundle = { ...currentBundle, draft: nextSnap };
         bundleRef.current = nextBundle;
         setBundle(nextBundle);
         if (!isCurrentDirty()) {
@@ -490,13 +509,16 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
           dist: key === 'dist' && value !== null ? Math.max(1, Math.min(10, Number(value) || d.dist)) : d.dist,
           house: key === 'house' ? value !== '0' : d.house,
         }),
-        { autosolve: true, debounceMs: fromRange ? 120 : 0 },
+        { autosolve: bundleRef.current?.kind === 'plan', debounceMs: fromRange ? 120 : 0 },
       );
     },
     [updateDraft],
   );
 
-  const preview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
+  const preview = useMemo(
+    () => previewSteadyState(ctx, draft, { hasMapRequestError: mapRequestError !== null }),
+    [ctx, draft, mapRequestError],
+  );
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
   const pendingInitialReplay = initial.hasPlanKeys && !initialSolveDone && !bundle && !hasPendingParentClean(sp);
   const replayState: SandboxReplayState = computeSandboxReplayState({
@@ -512,6 +534,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   return {
     draft,
     notices,
+    mapRequestError,
+    clearMapRequestError,
     openingDecodeError,
     clearOpeningDecodeError,
     setOpeningDraftErrors,
