@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { loadCore, loadTrees, type Core } from '../../../data';
 import type { DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import type { Trees } from '../../../domain/types';
@@ -10,7 +10,7 @@ type PlannerModule = typeof import('./CustomBuildPlanner');
 type Loaded = { core: Core; trees: Trees; mod: PlannerModule; datCivs?: Readonly<Record<string, DatCivLike>> };
 
 /** 自由推演规划器冷载边界（延迟加载 CORE、trees、规划器与 datEffects，issue 2014）。 */
-export default function CustomBuildLoader() {
+export default function CustomBuildLoader({ environment }: { environment?: ReactNode }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -54,7 +54,7 @@ export default function CustomBuildLoader() {
   const Planner = loaded.mod.default;
   return (
     <LazyBoundary key={attempt} onError={() => setFailed(true)}>
-      <Planner core={loaded.core} trees={loaded.trees} datCivs={loaded.datCivs} />
+      <Planner core={loaded.core} trees={loaded.trees} datCivs={loaded.datCivs} environment={environment} />
     </LazyBoundary>
   );
 }

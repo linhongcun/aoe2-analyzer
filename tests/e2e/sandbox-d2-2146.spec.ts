@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, test, type Page } from './fixtures';
 
+const SUMMARY_ARROW = String.fromCharCode(0x2192);
+
 const RESULT_HASH = '/sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2';
 const EXPECTED_SHARE_QUERY = 'v=1&civ=Franks&bld=101%3A2&prod=83%3A109%3A1%2C38%3A101%3A2';
 const EXPECTED_DUEL_HASH = '#/duel?m=n&a=38.Franks.3.&b=38.Franks.3.39-67-68-81-82&na=6&nb=6';
@@ -287,45 +289,52 @@ async function expectResponsivePass(page: Page, ready: string, label: string): P
   }
 }
 
-test('D2-1 页头、环境条、三步配置卡与落地分民 Bento 卡完成态', async ({ page, openHash }) => {
-  await openHash('/sandbox', { ready: '[data-testid="cbo-adv-toggle"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
+test('D2-1 页头、两段配置、起点到目标摘要与双端生成入口完成态', async ({ page, openHash }) => {
+  await openHash('/sandbox', { ready: '[data-testid="cbo-goal-summary"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
 
   const h1 = page.locator('#builds h1');
   await expect(h1).toHaveText('沙盘');
   await expect(h1).toHaveCSS('font-size', '48px');
-  await expect(page.locator('#builds .ds-kicker')).toHaveCount(0);
   await expect(page.locator('#builds')).toContainText('选好文明与地图，按目标自由推演开局流程与经济曲线。');
-  await expect(page.locator('#builds')).not.toContainText('SANDBOX · DE');
 
   const stepNos = page.locator('.cbo-step-no');
-  await expect(stepNos).toHaveText(['1', '2', '3']);
+  await expect(stepNos).toHaveText(['1', '2']);
   await expect(stepNos.nth(0)).toHaveAttribute('aria-hidden', 'true');
-  await expect(stepNos.nth(0)).toHaveCSS('width', '28px');
-  await expect(stepNos.nth(0)).toHaveCSS('height', '28px');
+  await expect(stepNos.nth(0)).toHaveCSS('width', '36px');
+  await expect(stepNos.nth(0)).toHaveCSS('height', '36px');
+  await expect(page.locator('#cbo-initial-title')).toHaveText('初始情况');
+  await expect(page.locator('#cbo-goal-title')).toHaveText('目标情况');
   await expect(page.locator('#cbo-age-title')).toHaveText('目标时代');
-  await expect(page.locator('#cbo-prod-title')).toHaveText('持续产兵');
-  await expect(page.locator('#cbo-buildings-title')).toHaveText('关键落地建筑');
-  await expect(page.locator('.cbo-card-head .ic')).toHaveCount(0);
+  await expect(page.locator('#cbo-prod-title')).toHaveText('持续生产');
+  await expect(page.locator('#cbo-buildings-title')).toHaveText('其他目标建筑');
+  await expect(page.locator('.cbo-standard-pill')).toHaveText('标准开局');
+  await expect(page.locator('.cbo-initial-section')).toContainText('开局时已有的单位、建筑和库存');
+  await expect(page.locator('.cbo-goal-section')).toContainText('选择目标时代、持续生产的单位和需要的建筑');
 
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const civTrigger = page.locator('.sbx-env-civ-picker .cp-trigger');
-  const triggerBox = await civTrigger.boundingBox();
-  expect(triggerBox?.width).toBe(320);
-  expect(triggerBox?.height).toBe(44);
-  await expect(page.locator('.sbx-env-civ-picker .cp-name')).toHaveCSS('white-space', 'nowrap');
-
-  await expectTokenColor(page, '.cbo-steady', 'background-color', '--color-bento-dark', '落地分民参考卡使用深 Bento 令牌');
+  await expect(page.locator('[data-testid="cbo-goal-summary"] h3').first()).toHaveText(`起点 ${SUMMARY_ARROW} 目标`);
+  await expect(page.getByTestId('cbo-time-card')).toContainText('生成后查看');
+  await expect(page.getByTestId('cbo-start-target')).toContainText(`3 人 ${SUMMARY_ARROW} 9 人`);
+  await expect(page.getByTestId('cbo-start-target')).toContainText(`1 座 ${SUMMARY_ARROW} 1 座`);
+  await expect(page.getByTestId('cbo-steady-allocation')).toContainText('稳态分民');
+  await expect(page.getByTestId('cbo-steady-allocation')).toContainText('9 人');
+  await expect(page.locator('.cbo-manual-cost')).toContainText('未手选');
+  await expectTokenColor(page, '.cbo-time-card', 'background-color', '--color-bento-teal', '时间卡使用青色 Bento 令牌');
   await expect(page.locator('.cbo-steady')).toHaveCSS('position', 'sticky');
-  const generateBox = await page.locator('.cbo-generate').boundingBox();
+  const generateBox = await page.locator('.cbo-steady .cbo-generate').boundingBox();
   expect(generateBox?.height).toBe(52);
-  await expect(page.locator('.cbo-generate')).toBeEnabled();
+  await expect(page.locator('.cbo-steady .cbo-generate')).toBeEnabled();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(h1).toHaveCSS('font-size', '30px');
-  await expect(stepNos.nth(0)).toHaveCSS('width', '24px');
-  await expect(page.locator('.cbo-generate')).toHaveCSS('height', '48px');
-  await expect(page.locator('.sbx-env-civ-picker .cp-name')).toHaveCSS('white-space', 'nowrap');
-  await expectNoHorizontalOverflow(page, '390px 表单无横向溢出');
+  await expect(h1).toHaveCSS('font-size', '32px');
+  await expect(page.locator('.bo-catalog-lede')).toBeHidden();
+  await expect(stepNos.nth(0)).toHaveCSS('width', '28px');
+  await expect(page.locator('.cbo-inline-summary')).toBeVisible();
+  await expect(page.getByTestId('cbo-mobile-summary-open')).toBeVisible();
+  await expect(page.getByTestId('cbo-mobile-generate')).toBeVisible();
+  const mobileGenerateBox = await page.getByTestId('cbo-mobile-generate').boundingBox();
+  expect(mobileGenerateBox?.height).toBe(50);
+  expect(mobileGenerateBox!.y).toBeLessThanOrEqual(790);
+  await expectNoHorizontalOverflow(page, '390px 两段表单无横向溢出');
 });
 
 test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK URL', async ({ page, openHash }) => {
@@ -443,9 +452,10 @@ test.describe('D2-4 加载失败边界', () => {
   test.use({ allowConsoleErrors: true });
 
   test('逐字文案与 390px 不换行重试胶囊', async ({ page, openHash }) => {
-    await page.route(/CustomBuildPlanner-.*\.js/, (route) => route.abort());
+    await page.route(/CustomBuildPlanner(?:-.*\.js|\.tsx)/, (route) => route.abort());
     await openHash('/sandbox', { ready: '.cbo-load-error', viewport: { width: 390, height: 844 } });
     await expect(page.locator('.cbo-load-error span')).toHaveText('自定义开局规划器加载失败，请检查网络后重试。');
+    await expect(page.locator('.cbo-load-error')).toHaveAttribute('data-sandbox-replay-state', 'error');
     const retry = page.locator('.cbo-load-error button');
     await expect(retry).toHaveText('重试');
     await expect(retry).toHaveCSS('white-space', 'nowrap');

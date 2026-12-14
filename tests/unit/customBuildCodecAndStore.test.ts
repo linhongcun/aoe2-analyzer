@@ -156,6 +156,9 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
 
     const trunc = decode('mode=custom&v=1&civ=Generic&bld=12:2,49:2,82:2,109:2&prod=83:109:3');
     expect([trunc.draft.buildings.reduce((s, x) => s + x.count, 0), trunc.draft.tcVillagers]).toEqual([6, 1]);
+    const fourRows = decode('mode=custom&v=1&civ=Franks&age=3&prod=83:109:1,38:101:1,74:12:1,4:87:1,6:87:1');
+    expect(fourRows.draft.militaryProduction.map((x) => x.unitId)).toEqual([38, 74, 4]);
+    expect(fourRows.notices).toContain('分享链接中不可训练、产地错配或超出 3 条的产兵项已自动移除。');
     expect(decode('civ=Armenians&bld=104:1&prod=999999:82:1').draft).toMatchObject({ buildings: [{ buildingId: 1806, count: 1 }], tcVillagers: 1, militaryProduction: [] });
     expect([decode('prod=83:109:0').draft.tcVillagers, decode('mode=custom&civ=Bengalis').hasPlanKeys]).toEqual([1, false]);
 

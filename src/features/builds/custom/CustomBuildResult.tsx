@@ -4,10 +4,8 @@ import { BUILD_MAP_TIER_LABELS, clampStrategyAge, getSandboxMapPhysicalModel } f
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
-import {
-  extractSandboxSnapshotAt, netEcoSurplusOf, symmetricRound, total4Stock,
-  type SandboxSnapshotLookup, type SandboxTimeSnapshot,
-} from '../../../domain/sandboxSnapshot';
+import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
+import { extractSandboxSnapshotAt, netEcoSurplusOf, symmetricRound, total4Stock, type SandboxSnapshotLookup, type SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
 import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
@@ -17,7 +15,7 @@ import { TimelineChart } from '../TimelineChart';
 import { TimelineSteps } from '../TimelineSteps';
 import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineModel';
 import { countDraftOverrides, customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
-import { targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
+import { previewSteadyState, targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
 import { formatClockSec } from './sandboxHorizonCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
@@ -43,15 +41,16 @@ export function CustomBuildResult({
   snapshotLookup,
   hasInvalidHorizon = false,
   suppressAlert = false,
-  isDirty = false,
-  isSolving = false,
-  previewOk = true,
+  isDirty = false, isSolving = false, solverError = false, previewOk = true,
   onGenerate,
   renderSnapshotActions,
   updateOverrides,
   resetOverrides,
   setStep,
   onEdit,
+  summaryTotalVillagers = null,
+  summaryTargetAge,
+  onOpenSummary,
   onAddGoldRelocate,
   onRevealHarassment,
 }: {
@@ -63,17 +62,17 @@ export function CustomBuildResult({
   core: Core;
   ctx: PlannerContext;
   snapshotLookup?: SandboxSnapshotLookup;
-  hasInvalidHorizon?: boolean;
-  suppressAlert?: boolean;
-  isDirty?: boolean;
-  isSolving?: boolean;
-  previewOk?: boolean;
+  hasInvalidHorizon?: boolean; suppressAlert?: boolean;
+  isDirty?: boolean; isSolving?: boolean; solverError?: boolean; previewOk?: boolean;
   onGenerate?: () => void;
   renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
   updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
   resetOverrides: () => void;
   setStep: (step: number | null) => void;
   onEdit: () => void;
+  summaryTotalVillagers?: number | null;
+  summaryTargetAge?: 2 | 3 | 4;
+  onOpenSummary?: () => void;
   onAddGoldRelocate?: () => void;
   onRevealHarassment?: () => void;
 }) {
@@ -83,25 +82,32 @@ export function CustomBuildResult({
   const v = useMemo(() => (timeline ? buildView(timeline, (id) => unitNames[id] ?? id) : null), [timeline, unitNames]);
   const [showAssume, setShowAssume] = useState(false);
   const duel = useSandboxDuelModal();
-  const blocked = result.status !== 'feasible' || hasInvalidHorizon || isDirty;
-  const canRegenerate = !isSolving && previewOk && !hasInvalidHorizon && Boolean(onGenerate);
+  const previewInvalid = hasInvalidHorizon || !previewOk;
+  const blocked = result.status !== 'feasible' || previewInvalid || isDirty || isSolving || solverError;
+  const canRegenerate = !isSolving && !previewInvalid && Boolean(onGenerate);
   const wasInfeasible = result.status !== 'feasible';
-  const staleTitle = wasInfeasible ? '上方条件已变更，下方旧方案未通过可行性门槛' : '上方条件已变更，下方为旧方案结果';
+  const staleTitle = wasInfeasible ? '上方条件已变更，下方旧方案未通过可行性门槛' : '条件已变更，旧结果已过期。';
   const staleBody = hasInvalidHorizon
-    ? '推演观察终点参数有误，请先在高级设置中修正或收起高级设置后再重新生成；导出与微调已暂停。'
+    ? '观察终点有误。请修正分钟数后重新生成。导出与微调已暂停。'
     : !previewOk
       ? '当前上方配置存在冲突，请先修正目标配置后再重新生成；导出与微调已暂停。'
       : wasInfeasible
         ? '已暂停导出与结果内恢复操作，点击重新生成以验证修改后的条件是否可行。'
-        : '已暂停复制链接、送入单位 PK 与结果内微调，重新生成后恢复；浏览器地址栏仍保持旧方案链接。';
+        : '刷新会还原链接中的方案。';
   const mobileStaleMessage = hasInvalidHorizon
     ? '观察终点有误，修正后可重算'
     : !previewOk
       ? '上方配置有冲突，修正后可重算'
-      : wasInfeasible
-        ? '条件已变更，旧方案未通过门槛'
-        : '条件已变更，旧结果已过期';
+      : '旧结果已过期';
   const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
+  const shareReset = share.reset;
+  const duelOpen = duel.open;
+  const duelClose = duel.close;
+  useEffect(() => {
+    if (!blocked) return;
+    shareReset();
+    if (duelOpen) duelClose(false);
+  }, [blocked, shareReset, duelOpen, duelClose]);
   useEffect(() => {
     if (!share.copied) return;
     const timer = setTimeout(share.reset, 2000);
@@ -113,14 +119,33 @@ export function CustomBuildResult({
 
   const goal = result.goal as { targetAge: 2 | 3 | 4; civ: string };
   const targetZh = AGE_SHORT_ZH[goal.targetAge]!;
+  const summaryTargetZh = AGE_SHORT_ZH[summaryTargetAge ?? goal.targetAge]!;
   const timing = targetAgeTiming(result);
   const ageView = v?.ages.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : goal.targetAge === 3 ? 'castle' : 'imperial'));
   const milestone = result.milestones;
-  const heavy = (result.trace?.buildingEvents ?? []).find((x) => [82, 109, 1251].includes(x.building));
-  const builders = heavy?.builders ?? 0;
-  const buildSeconds = heavy ? Math.round(heavy.doneAt - heavy.startedAt) : 0;
-  const firstMilitary = draft.militaryProduction[0];
-  const firstUnitZh = firstMilitary ? (core.unitById[firstMilitary.unitId]?.zh ?? '兵种') : '兵种';
+  const normalizedGoal = 'requiredBuildings' in result.goal ? result.goal : null;
+  const requiredBuildingIds = new Set((normalizedGoal?.requiredBuildings ?? []).map((row) => row.buildingId));
+  const targetBuildingEvents = (result.trace?.buildingEvents ?? []).filter((event) => requiredBuildingIds.has(event.building));
+  const lastBuildingDoneAt = targetBuildingEvents.length ? Math.max(...targetBuildingEvents.map((event) => event.doneAt)) : null;
+  const completionEvents = lastBuildingDoneAt === null ? [] : targetBuildingEvents.filter((event) => Math.abs(event.doneAt - lastBuildingDoneAt) < 0.05);
+  const builders = completionEvents.reduce((sum, event) => sum + event.builders, 0);
+  const buildSeconds = completionEvents.length ? Math.round(Math.max(...completionEvents.map((event) => event.doneAt - event.startedAt))) : 0;
+  const targetProductionKeys = new Set((result.goal.steadyProduction ?? []).filter((line) => line.unitId !== 83).map((line) => `${line.unitId}@${line.buildingId}`));
+  const completedBatches = (timeline?.customTrace?.productionBatches ?? []).filter(
+    (batch) => batch.doneAt !== null && batch.unitId !== 83 && targetProductionKeys.has(`${batch.unitId}@${batch.buildingId}`),
+  );
+  const firstOutputAt = completedBatches.length ? Math.min(...completedBatches.map((batch) => batch.doneAt ?? Number.POSITIVE_INFINITY)) : null;
+  const firstOutputBatches = firstOutputAt === null ? [] : completedBatches.filter((batch) => Math.abs((batch.doneAt ?? 0) - firstOutputAt) < 0.05);
+  const firstOutputUnitZh = [...new Set(firstOutputBatches.map((batch) => core.unitById[batch.unitId]?.zh ?? '单位'))].join('、');
+  const hasNonVillagerProduction = Boolean(result.goal.steadyProduction?.some((line) => line.unitId !== 83));
+  const firstOutputText = firstOutputAt !== null
+    ? `首批${firstOutputUnitZh}`
+    : hasNonVillagerProduction
+      ? '首批尚未完成'
+      : '只产村民，无首兵';
+  const targetSample = timing.at !== null && timeline?.timelineSeries ? findTimelineSeriesSampleAt(timeline.timelineSeries.samples, timing.at) : null;
+  const targetPreview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
+  const targetSteady = targetPreview.ok ? targetPreview.steady : null;
   const sumT = v ? summaryText(v.top, targetZh) : { main: '没有卡点', sub: '' };
   const civ = civByEn(goal.civ);
   const bonusCount = timeline?.bonusVillagerEvents?.reduce((s, x) => s + x.count, 0) ?? 0;
@@ -192,7 +217,9 @@ export function CustomBuildResult({
           </p>
         </div>
         <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">{overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}</span>
-        {isDirty ? (
+        {solverError ? (
+          <span className="cbo-status is-bad">生成失败</span>
+        ) : isDirty ? (
           <>
             <span className="cbo-status is-stale" data-testid="cbo-stale-badge">
               <Icon name="clock" /> 方案已过期
@@ -207,6 +234,9 @@ export function CustomBuildResult({
           <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>{result.status === 'feasible' ? '实算可行' : '未通过可行性门槛'}</span>
         )}
         <div className="cbo-actions">
+          <button type="button" className="cbo-edit" onClick={onEdit}>
+            <Icon name="filter" /> 修改配置
+          </button>
           <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
             <Icon name="copy" /> 复制链接
           </button>
@@ -242,11 +272,17 @@ export function CustomBuildResult({
       )}
       {!isDirty && blocked && (
         <p id="cbo-share-disabled-note" className="note">
-          {hasInvalidHorizon ? '推演观察终点参数有误，修正后可复制分享链接。' : '当前方案阻断不可行，修正约束后可复制分享链接。'}
+          {isSolving
+            ? '正在按当前配置实算，完成前暂停复制链接与单位 PK。'
+            : solverError
+              ? '方案生成失败，重试成功前暂停复制链接与单位 PK。'
+              : hasInvalidHorizon
+                ? '推演观察终点参数有误，修正后可复制分享链接。'
+                : '当前方案阻断不可行，修正约束后可复制分享链接。'}
         </p>
       )}
-      {!isDirty && share.status && <p {...share.statusProps} className="cbo-share-status">{share.status}</p>}
-      {!isDirty && share.manualLink && <textarea aria-label="手动复制开局链接" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />}
+      {!isDirty && !blocked && share.status && <p {...share.statusProps} className="cbo-share-status">{share.status}</p>}
+      {!isDirty && !blocked && share.manualLink && <textarea aria-label="手动复制开局链接" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />}
 
       <div className={`cbo-result-body${isDirty ? ' is-stale' : ''}`} data-testid="cbo-result-body">
         {isDirty && <p className="cbo-stale-body-note">旧方案快照（仅供参考，仍可滚动查阅曲线与步骤）</p>}
@@ -285,17 +321,18 @@ export function CustomBuildResult({
               <h4>到达{targetZh}</h4>
               <strong className="num nw">{fmt(timing.at)}</strong>
               {ageView && rangeText(ageView.reachAt, ageView.errSec) && <span>误差带 <span className="num nw">{rangeText(ageView.reachAt, ageView.errSec)}</span></span>}
-              <span>点{targetZh} <span className="num nw">{timing.clickPop?.villagers ?? '?'} 村民</span></span>
+              <span>点击升级 <span className="num nw">{fmt(timing.click)}</span> · <span className="num nw">{timing.clickPop?.villagers ?? '?'} 村民</span></span>
               <span>
-                总人口 <span className="num nw">{timing.clickPop?.totalPop ?? '?'}</span>
+                点击时总人口 <span className="num nw">{timing.clickPop?.totalPop ?? '?'}</span>
                 {timing.clickPop && timing.clickPop.military > 1 ? <>（含 <span className="num nw">{timing.clickPop.military} 军事</span>，含 <span className="num nw">1 斥候</span>）</> : <>（含 <span className="num nw">1 斥候</span>）</>}
               </span>
             </section>
             <section>
-              <h4>落地里程碑</h4>
-              <span>备齐开工{buildingCostSummary ? `（${buildingCostSummary}）` : ''} <span className="num nw">{fmt(milestone?.milestonesStartedAt ?? null)}</span></span>
-              <span>{builders ? <><span className="num nw">{builders} 民</span>施工竣工（<span className="num nw">{buildSeconds} 秒</span>） <span className="num nw">{fmt(milestone?.milestonesCompletedAt ?? null)}</span></> : '施工竣工：不适用'}</span>
-              <span>{firstMilitary ? <>首{firstUnitZh}与<span className="num nw">连续 3 批</span> <span className="num nw">{fmt(milestone?.firstUnitDoneAt ?? null)}</span></> : '持续产兵：不适用'}</span>
+              <h4>建筑与生产</h4>
+              <span>最早开工{buildingCostSummary ? `（${buildingCostSummary}）` : ''} <span className="num nw">{fmt(milestone?.milestonesStartedAt ?? null)}</span></span>
+              <span>{builders ? <><span className="num nw">{builders} 民</span>施工，最后完工（<span className="num nw">{buildSeconds} 秒</span>） <span className="num nw">{fmt(milestone?.milestonesCompletedAt ?? lastBuildingDoneAt)}</span></> : '施工竣工：不适用'}</span>
+              <span>{firstOutputText}{firstOutputAt !== null && <> <span className="num nw">{fmt(firstOutputAt)}</span></>}</span>
+              <span>连续 3 批验证 <span className={`cbo-status ${milestone?.steadyWindowVerified ? 'is-good' : 'is-bad'}`}>{milestone?.steadyWindowVerified === undefined ? '未取得' : milestone.steadyWindowVerified ? '通过' : '未通过'}</span></span>
             </section>
             <section>
               <h4>主要卡点与闲置</h4>
@@ -304,9 +341,13 @@ export function CustomBuildResult({
               {bonusCount > 0 && <span>时代赠村 <span className="num nw">+{bonusCount} 村民</span></span>}
             </section>
             <section>
-              <h4>落地分民核对</h4>
-              <span>目标稳态 <span className="num nw">{RES4.map((r) => result.steadyState?.requiredVillagersCeil[r] ?? 0).join('/')}</span></span>
-              <span>末步实算 <span className="num nw">{RES4.map((r) => result.steadyState?.landingVillagers[r] ?? 0).join('/')}</span></span>
+              <h4>分民核对 · 食/木/金/石</h4>
+              <span>目标稳态 <span className="num nw">{targetSteady ? RES4.map((r) => targetSteady.landingVillagers[r]).join('/') : '不适用'}</span>{targetSteady && <> · 共 <span className="num nw">{targetSteady.requiredTotalVillagers} 人</span></>}</span>
+              <span>到达时 <span className="num nw">{targetSample ? RES4.map((r) => targetSample.villagers[r]).join('/') : '不适用'}</span>{targetSample && <> · 共 <span className="num nw">{targetSample.aliveVillagers} 人</span></>}</span>
+              <span>
+                建造 <span className="num nw">{targetSample?.villagers.build ?? '?'}</span> · 受扰 <span className="num nw">{targetSample?.villagers.harassed ?? '?'}</span> · 闲置 <span className="num nw">{targetSample?.villagers.idle ?? '?'}</span>
+              </span>
+              <span>末步采集 <span className="num nw">{RES4.map((r) => result.steadyState?.landingVillagers[r] ?? 0).join('/')}</span></span>
               <span className={`cbo-status ${result.steadyState?.coversSteadySpend ? 'is-good' : 'is-bad'}`}>{result.steadyState?.coversSteadySpend ? '已接轨' : '存在缺口'}</span>
             </section>
           </div>
@@ -387,12 +428,38 @@ export function CustomBuildResult({
         </>
       )}
       </div>
-      <div className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}`} data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}>
-        {isDirty ? (
+      <div className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}${previewInvalid ? ' is-invalid' : ''}${solverError ? ' is-error' : ''}${duel.open ? ' is-popup-open' : ''}`} data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}>
+        {previewInvalid ? (
+          <>
+            <button type="button" className="cbo-mobile-secondary" data-testid="cbo-mobile-fix" onClick={onEdit}>
+              {hasInvalidHorizon ? '观察终点有误' : '待修正'}<small>去修正</small>
+            </button>
+            <span id="cbo-mobile-stale-msg" className="sr-only">{hasInvalidHorizon ? '观察终点有误，修正后可重算' : '上方配置有冲突，修正后可重算'}</span>
+            <button type="button" className="cbo-mobile-primary" data-testid="cbo-mobile-regenerate" disabled aria-describedby="cbo-mobile-stale-msg" onClick={onGenerate}>
+              <Icon name="refresh-cw" /> 重新生成方案
+            </button>
+          </>
+        ) : solverError ? (
+          <>
+            <button type="button" className="cbo-mobile-secondary" onClick={onEdit}>
+              方案生成失败<small>返回修改</small>
+            </button>
+            <button type="button" className="cbo-mobile-primary" disabled={!canRegenerate} onClick={onGenerate}>
+              <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重试生成'}
+            </button>
+          </>
+        ) : isDirty ? (
           <>
             <span className="cbo-mobile-stale-copy">
               <Icon name="clock" />
-              <span id="cbo-mobile-stale-msg">{mobileStaleMessage}</span>
+              <span>
+                <span id="cbo-mobile-stale-msg">{mobileStaleMessage}</span>
+                {onOpenSummary && (
+                  <button type="button" className="cbo-mobile-summary-inline num nw" onClick={onOpenSummary}>
+                    {summaryTargetZh} · {summaryTotalVillagers ?? '—'} 人 · 摘要
+                  </button>
+                )}
+              </span>
             </span>
             <button
               type="button"
@@ -403,6 +470,15 @@ export function CustomBuildResult({
               onClick={onGenerate}
             >
               <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新生成方案'}
+            </button>
+          </>
+        ) : result.status !== 'feasible' ? (
+          <>
+            <button type="button" className="cbo-mobile-secondary" onClick={onEdit}>
+              未生成可行方案<small>返回修改</small>
+            </button>
+            <button type="button" className="cbo-mobile-primary" disabled={!canRegenerate} onClick={onGenerate}>
+              <Icon name="refresh-cw" /> 重新生成方案
             </button>
           </>
         ) : (

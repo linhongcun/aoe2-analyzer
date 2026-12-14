@@ -323,7 +323,9 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
       continue;
     }
     seen.add(key);
-    military.push({ ...row, buildingId, count: Math.min(row.count, productionBuildingMax(buildingId)) });
+    const count = Math.min(row.count, productionBuildingMax(buildingId));
+    if (count < row.count) mark(`已将${zhBuilding(ctx, buildingId)}生产数量调整为 ${count} 座。`);
+    military.push({ ...row, buildingId, count });
   }
   if (draft.militaryProduction.length > CUSTOM_EXTRA_PRODUCTION_LIMIT) mark('额外产兵目标最多 3 条，超出部分已移除。');
   draft.militaryProduction = military;
@@ -334,7 +336,7 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
   }
   if (draft.tcVillagers === 0 && draft.militaryProduction.length === 0) {
     draft.tcVillagers = 1;
-    mark('未添加额外产兵目标时至少保留 1 座城镇中心产民。');
+    mark('已恢复 1 座城镇中心产民，至少保留一条生产线。');
   }
   const hadLegacyOverrides =
     draft.overrides.heavyBuilders !== undefined ||

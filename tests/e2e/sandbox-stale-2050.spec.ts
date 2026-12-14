@@ -48,7 +48,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     // 2. 持续产兵
     await page.getByRole('button', { name: /添加产兵目标/ }).click();
     await expectStale(page);
-    await page.getByRole('button', { name: '移除产兵目标 1' }).click();
+    await page.getByRole('button', { name: '移除第 1 行船坞渔船生产目标' }).click();
     await expectFresh(page);
 
     // 3. 关键落地建筑
@@ -108,7 +108,8 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
       viewport: { width: 1280, height: 900 },
     });
     await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
-    await expect(page.locator('.cbo-summary-grid')).toContainText('持续产兵：不适用');
+    await expect(page.locator('.cbo-summary-grid')).toContainText('只产村民，无首兵');
+    await expect(page.locator('.cbo-summary-grid')).not.toContainText('只产村民，无首兵 不适用');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('650石');
 
     // 展开微调参数与竞技场策略，核对初始城堡快照
@@ -130,8 +131,8 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expectStale(page);
     await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
     await expect(page.locator('.cbo-result-head .note')).not.toContainText('3 鹿');
-    await expect(page.locator('.cbo-summary-grid')).toContainText('持续产兵：不适用');
-    await expect(page.locator('.cbo-summary-grid')).not.toContainText('首骑士');
+    await expect(page.locator('.cbo-summary-grid')).toContainText('只产村民，无首兵');
+    await expect(page.locator('.cbo-summary-grid')).not.toContainText('首批骑士');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('650石');
 
     // 微调参数不凭空出现帝王「城堡补民」，全部控件禁用并绑定说明
@@ -222,7 +223,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: '帝王时代' }).click();
     const staleBar = page.getByTestId('cbo-mobile-stale-bar');
     await expect(staleBar).toBeVisible();
-    await expect(staleBar).toContainText('条件已变更，旧结果已过期');
+    await expect(staleBar).toContainText('旧结果已过期');
     const mobileRegen = page.getByTestId('cbo-mobile-regenerate');
     await expect(mobileRegen).toBeVisible();
     const box = await mobileRegen.boundingBox();
@@ -253,12 +254,13 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expect(page.getByTestId('cbo-mobile-stale-bar')).toBeVisible();
     await expectNoHorizontalOverflow(page, '360 过期吸底条无横向溢出');
 
-    // 3. 平板 768×900 单栏断点：新鲜态隐藏底栏，过期态显现吸底重算条
+    // 3. 平板 768×900 单栏断点：新鲜态保留复制/PK 底栏，过期态替换为吸底重算条
     await page.setViewportSize({ width: 768, height: 900 });
     await expect(page.getByTestId('cbo-mobile-stale-bar')).toBeVisible();
     await page.getByTestId('cbo-mobile-regenerate').click();
     await expectFresh(page);
-    await expect(page.locator('.cbo-mobile-actions')).toBeHidden();
+    await expect(page.locator('.cbo-mobile-actions')).toBeVisible();
+    await expect(page.locator('.cbo-mobile-actions button')).toHaveCount(2);
 
     // 4. 竞技场移动端过期态打开 CivPicker 抽屉不被 filter 包含块裁切
     await openHash('/sandbox?v=1&map=arena&civ=Spanish&age=3&bld=101:2&prod=83:109:1,38:101:2', {
