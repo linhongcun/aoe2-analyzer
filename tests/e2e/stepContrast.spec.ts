@@ -43,6 +43,7 @@ for (const scheme of ['light', 'dark'] as const)
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('#/sandbox?v=1&civ=Britons&age=3&bld=87:2&prod=83:109:1,4:87:2');
     await page.evaluate((t) => (document.documentElement.dataset.theme = t), scheme);
+    await page.getByTestId('sbx-tab-steps').click();
     const row = page.locator('.tl-steps > li:has([data-t="row-seg"])').first();
     await expect(row).toBeVisible();
     const btn = row.locator('.tl-step');

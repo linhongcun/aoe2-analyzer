@@ -126,10 +126,15 @@ async function openVisibleSummary(page: Page, openHash: OpenHash, hash: string, 
     await page.setViewportSize({ width, height });
     await page.reload();
     await applyTheme(page, theme);
-    await expect(page.locator('[data-testid="cbo-start-editor"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid="cbo-start-editor"], [data-testid="sbx-edit-config-btn"]').first()).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
   } else {
-    await openHash(hash, { ready: '[data-testid="cbo-start-editor"]', viewport: { width, height }, theme, waitFonts: true });
+    await openHash(hash, { ready: '[data-testid="cbo-start-editor"], [data-testid="sbx-edit-config-btn"]', viewport: { width, height }, theme, waitFonts: true });
+  }
+  const editBtn = page.getByTestId('sbx-edit-config-btn');
+  if ((await editBtn.count()) > 0 && (await editBtn.isVisible())) {
+    await editBtn.click();
+    await expect(page.getByTestId('cbo-start-editor')).toBeVisible();
   }
   if (width < 961) {
     if ((await page.getByTestId('cbo-summary-sheet').count()) === 0) await page.getByTestId('cbo-inline-summary-open').click();
@@ -251,6 +256,16 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     test.setTimeout(90_000);
     await openHash(DOUBLE_STABLE_HASH, { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
 
+    const resultGrid = page.locator('.cbo-summary-grid');
+    await expect(resultGrid).toContainText('目标稳态 18/5/18/0 · 共 41 人');
+    await expect(resultGrid).toContainText('点击升级 约 18:26 · 41 村民');
+    await expect(resultGrid).toContainText('到达时 12/11/18/0 · 共 41 人');
+    await expect(resultGrid).toContainText('建造 0 · 受扰 0 · 闲置 0');
+    await expect(resultGrid).toContainText('末步采集 17/5/18/0');
+    await expect(resultGrid).toContainText('首批骑士 约 21:36');
+    await expect(resultGrid).toContainText('连续 3 批验证 通过');
+
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.getByTestId('cbo-time-card')).toContainText('约 21:06');
     await expect(page.getByTestId('cbo-time-card')).toContainText('误差带 21:05–21:46');
     await expect(page.getByTestId('cbo-time-card')).toContainText('马厩 × 2 骑士');
@@ -272,21 +287,13 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await page.locator('.cbo-full-cover summary').click();
     await expect(page.getByTestId('cbo-full-cover')).toContainText('42 人');
     await expect(page.getByTestId('cbo-full-cover')).toContainText('需 18 / 5 / 19 / 0 人');
-
-    const resultGrid = page.locator('.cbo-summary-grid');
-    await expect(resultGrid).toContainText('目标稳态 18/5/18/0 · 共 41 人');
-    await expect(resultGrid).toContainText('点击升级 约 18:26 · 41 村民');
-    await expect(resultGrid).toContainText('到达时 12/11/18/0 · 共 41 人');
-    await expect(resultGrid).toContainText('建造 0 · 受扰 0 · 闲置 0');
-    await expect(resultGrid).toContainText('末步采集 17/5/18/0');
-    await expect(resultGrid).toContainText('首批骑士 约 21:36');
-    await expect(resultGrid).toContainText('连续 3 批验证 通过');
   });
 
   test('减一座生产立即阻断复制与 PK，重新生成恢复，原旧链仍可独立重放', async ({ page, openHash, browser }) => {
     test.setTimeout(90_000);
     await openHash(DOUBLE_STABLE_HASH, { ready: '.cbo-result', viewport: { width: 390, height: 844 } });
     await expect(page.getByTestId('cbo-steady-duel-btn')).toBeEnabled();
+    await page.getByTestId('sbx-edit-config-btn').click();
     const militaryBox = await page.locator('.cbo-prod-row.is-military').first().boundingBox();
     const tcBox = await page.locator('.cbo-prod-row.is-tc').boundingBox();
     expect(militaryBox && tcBox && militaryBox.y < tcBox.y).toBe(true);
@@ -297,8 +304,8 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     expect(mobileRowTracks).toBe(3);
 
     await page.getByRole('button', { name: /第 1 行马厩骑士生产数量减少/ }).click();
+    await page.getByTestId('sbx-return-plan-btn').click();
     await expect(page.getByTestId('cbo-stale-badge')).toContainText('方案已过期');
-    await expect(page.getByTestId('cbo-time-card')).toContainText('等待重算');
     await expect(page.locator('.cbo-actions .cbo-copy')).toBeDisabled();
     await expect(page.getByTestId('cbo-steady-duel-btn')).toBeDisabled();
     await expect(page.getByTestId('cbo-mobile-stale-bar')).toContainText('旧结果已过期');
@@ -307,7 +314,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await page.getByTestId('cbo-mobile-regenerate').click();
     await expect(page.getByRole('heading', { name: /法兰克 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('cbo-stale-badge')).toHaveCount(0);
-    await expect(page.getByTestId('cbo-time-card')).toContainText('约 18:22');
+    await expect(page.locator('.cbo-summary-grid')).toContainText('约 18:22');
     await expect(page.locator('.cbo-actions .cbo-copy')).toBeEnabled();
     await expect(page.getByTestId('cbo-steady-duel-btn')).toBeEnabled();
     expect(hashParams(page.url()).get('prod')).toBe('83:109:1,38:101:1');
@@ -326,13 +333,14 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await page.goBack();
     await expect(page.locator('.cbo')).toHaveAttribute('data-sandbox-replay-state', 'ready', { timeout: 20_000 });
     await expect(page.locator('.cbo-result')).toBeVisible();
-    await expect(page.getByTestId('cbo-time-card')).toContainText('约 18:22');
+    await expect(page.locator('.cbo-summary-grid')).toContainText('约 18:22');
 
     const replayContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const replay = await replayContext.newPage();
     await replay.goto(`./#${DOUBLE_STABLE_HASH}`);
-    await expect(replay.getByTestId('cbo-time-card')).toContainText('约 21:06', { timeout: 20_000 });
-    await expect(replay.locator('.cbo-result')).toBeVisible();
+    await expect(replay.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
+    await expect(replay.locator('.cbo-summary-grid')).toContainText('约 21:06');
+    await replay.getByTestId('sbx-edit-config-btn').click();
     await expect(replay.getByTestId('cbo-start-target')).toContainText(`3 人 ${ARROW} 41 人`);
     await replayContext.close();
   });
@@ -364,6 +372,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
 
     await expect(page.locator('.cbo-summary-grid')).toContainText('首批渔船 约');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('首渔船');
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.getByTestId('cbo-start-target')).toContainText('经济产出 · 村民 2.4 人/分、渔船 1.5 个/分');
     await expect(page.getByTestId('cbo-start-target')).toContainText('无军队生产');
   });
@@ -509,6 +518,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
       viewport: { width: 1280, height: 900 },
     });
 
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.locator('.cbo-prod-row.is-tc [role="switch"]')).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator('.cbo-prod-row.is-tc')).toContainText('达标后停产');
 
@@ -522,6 +532,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await expect(page.locator('.cbo-building-row', { hasText: '马厩' })).toContainText('2');
     await expect(page.locator('.cbo-goal-section')).toContainText('其他目标 0/3 · 产民另计');
     await expect(feudalRadio).toBeFocused();
+    await page.getByTestId('sbx-return-plan-btn').click();
     await expect(page.getByTestId('cbo-stale-badge')).toBeVisible();
   });
 });

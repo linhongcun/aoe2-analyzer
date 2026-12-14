@@ -3,17 +3,20 @@
  */
 import { useCallback, useState } from 'react';
 
+export type SandboxDuelOpenSource = 'current' | 'endpoint';
+
 export interface SandboxDuelModalState {
   readonly open: boolean;
   readonly initialSec?: number;
+  readonly openSource: SandboxDuelOpenSource;
   readonly triggerEl: HTMLElement | null;
 }
 
 export function useSandboxDuelModal() {
-  const [state, setState] = useState<SandboxDuelModalState>({ open: false, initialSec: undefined, triggerEl: null });
+  const [state, setState] = useState<SandboxDuelModalState>({ open: false, initialSec: undefined, openSource: 'current', triggerEl: null });
 
-  const openAt = useCallback((el: HTMLElement | null, sec?: number) => {
-    setState({ open: true, initialSec: sec, triggerEl: el });
+  const openAt = useCallback((el: HTMLElement | null, sec?: number, openSource: SandboxDuelOpenSource = 'current') => {
+    setState({ open: true, initialSec: sec, openSource, triggerEl: el });
   }, []);
 
   const close = useCallback((restoreFocus: boolean) => {
@@ -22,7 +25,7 @@ export function useSandboxDuelModal() {
         const target = prev.triggerEl;
         requestAnimationFrame(() => target.focus({ preventScroll: true }));
       }
-      return { open: false, initialSec: undefined, triggerEl: null };
+      return { open: false, initialSec: undefined, openSource: 'current', triggerEl: null };
     });
   }, []);
 
@@ -33,6 +36,7 @@ export function useSandboxDuelModal() {
     modalProps: {
       open: state.open,
       initialSec: state.initialSec,
+      openSource: state.openSource,
       triggerEl: state.triggerEl,
       onClose: close,
     },

@@ -261,7 +261,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   finalCustom.recordCashflow = true;
   if (goal.mapContext?.mineCaps) {
     finalCustom.mineCaps = goal.mapContext.mineCaps;
-  } else if (bestTimeline?.timelineSeries && bestTimeline.openingLedger && !hasActiveHarassment && !hasHorizon) {
+  } else if (bestTimeline?.timelineSeries && bestTimeline.openingLedger && bestTimeline.observationTrace && !hasActiveHarassment && !hasHorizon) {
     finalCustom.reuseMainTimeline = bestTimeline;
   }
   if (hasHorizon) {

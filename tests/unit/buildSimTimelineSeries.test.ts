@@ -249,12 +249,12 @@ describe('buildSimTimelineSeries 领域轨迹与守恒（issue 1991）', () => {
       }
     }
 
-    // hz=16 短于孟加拉拍堡开局落地 -> 不截断且无误画分界线
+    // hz=16 短于孟加拉拍堡开局落地 -> 统一截断至观察终点 960s 且无误画分界线
     const res16 = planCustomBuild(plannerCtx, { ...goal25, horizonSec: 960 });
     const ts16 = res16.timeline!.timelineSeries!;
     assertSeriesInvariants(ts16, 'Bengalis/hz=16');
-    expect(ts16.endSec).toBeGreaterThan(960);
-    expect(ts16.landingEndSec).toBe(ts16.endSec);
+    expect(ts16.endSec).toBe(960);
+    expect(ts16.landingEndSec).toBe(960);
   });
 
   it('极端态：超时防压扁（不列颠 house=0）、瓦兰吉渔船兼产金与萨拉森市场交易不入毛采集', () => {

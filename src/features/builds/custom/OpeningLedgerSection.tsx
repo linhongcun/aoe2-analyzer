@@ -2,12 +2,14 @@
  * 步骤 0 展开区「开局收支」对账表 + 通用无城无合法动作缺口恢复卡。
  * 直接消费求解器同源 OpeningLedgerSummary 与 NoLegalActionDiagnosis，零二次计算。
  */
+import type { Core } from '../../../data';
 import type { Res, Stock } from '../../../domain/buildSim';
 import type { OpeningLedgerSummary, SimCashflowEvent } from '../../../domain/buildSimLedgerTypes';
 import type { NoLegalActionDiagnosis, StartOverrideField } from '../../../domain/sandboxStartConfig';
 import { StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { mmss } from '../timelineModel';
+import { formatCashflowLabel } from './sandboxCashflowLabel';
 
 const RES4: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const RES_ZH: Record<Res, string> = { food: '食物', wood: '木材', gold: '黄金', stone: '石料' };
@@ -46,13 +48,13 @@ function EventDeltaChips({ delta }: { readonly delta: Readonly<Stock> }) {
   );
 }
 
-function EventRows({ events }: { readonly events: readonly SimCashflowEvent[] }) {
+function EventRows({ events, core }: { readonly events: readonly SimCashflowEvent[]; readonly core?: Core }) {
   return (
     <ul className="cbo-ledger-events">
       {events.map((ev) => (
         <li key={ev.seq} className="cbo-ledger-event-row" data-cashflow-kind={ev.kind}>
           <span className="cbo-ledger-time num nw">{mmss(ev.atSec)}</span>
-          <span className="cbo-ledger-label">{ev.labelZh}</span>
+          <span className="cbo-ledger-label">{formatCashflowLabel(ev.labelZh, core)}</span>
           <EventDeltaChips delta={ev.delta} />
         </li>
       ))}
@@ -60,7 +62,7 @@ function EventRows({ events }: { readonly events: readonly SimCashflowEvent[] })
   );
 }
 
-export function OpeningLedgerSection({ ledger }: { readonly ledger: OpeningLedgerSummary }) {
+export function OpeningLedgerSection({ ledger, core }: { readonly ledger: OpeningLedgerSummary; readonly core?: Core }) {
   const hasZeroEvents = ledger.zeroSecEvents.length > 0;
   const deferred = ledger.firstDeferredPayment;
   const firstPaidClock =
@@ -85,7 +87,7 @@ export function OpeningLedgerSection({ ledger }: { readonly ledger: OpeningLedge
       </div>
 
       {hasZeroEvents ? (
-        <EventRows events={ledger.zeroSecEvents} />
+        <EventRows events={ledger.zeroSecEvents} core={core} />
       ) : (
         <p className="cbo-ledger-wait" data-testid="cbo-ledger-zero-wait">
           <Icon name="clock" /> 等待交存 · 尚未支付任何费用
@@ -106,7 +108,7 @@ export function OpeningLedgerSection({ ledger }: { readonly ledger: OpeningLedge
               .join(' · ') || '0'}
             ）
           </p>
-          <EventRows events={deferred.eventsAtPaymentSec} />
+          <EventRows events={deferred.eventsAtPaymentSec} core={core} />
           <div className="cbo-ledger-row is-after">
             <span className="cbo-ledger-key num nw">{mmss(deferred.atSec)} 批后可用</span>
             <StockStrip stock={deferred.afterStock} />

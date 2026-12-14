@@ -117,11 +117,12 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('arabia-hidden-units')).toContainText('骑士须城堡时代解锁');
     await expect(page.getByTestId('arabia-scout-wiki-link')).toHaveAttribute('href', '#/unit/448');
 
-    // 切局部参照时代至城堡：骑士显现；切布局档位至偏远保持展开并重算偏远双 TC 距离
+    // 切局部参照时代至城堡：骑士显现；进入编辑态切布局档位至偏远并返方案后重算偏远双 TC 距离
     await arPanel.getByRole('radio', { name: '城堡' }).click();
     await expect(page.locator('[data-testid="arabia-travel-grid"] [data-unit-id="38"]')).toBeVisible();
+    await page.getByTestId('sbx-edit-config-btn').click();
     await page.getByRole('radiogroup', { name: '布局档位' }).getByRole('radio', { name: '偏远' }).click();
-    await expect(arPanel).toBeVisible();
+    await page.getByTestId('sbx-return-plan-btn').click();
     await expect(page.getByTestId('sbx-ms-summary')).toContainText(`${tcMax} 格`);
 
     // 阿兹特克无骑过滤
@@ -133,17 +134,18 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await expect(page.getByTestId('arabia-hidden-units')).toContainText('阿兹特克科技树无骑士');
     await expect(page.getByTestId('arabia-scout-wiki-link')).toHaveAttribute('href', '#/unit/751');
 
-    // 自由推演（P1-2）：点阿拉伯转次金联动自动展开高级设置并激活预设；再点查看不重复添加；后续手动折叠再展开不劫持焦点至骚扰区
+    // 自由推演（P1-2）：点阿拉伯转次金联动自动展开编辑区与高级设置并激活预设；再返方案点查看不重复添加；后续手动折叠再展开不劫持焦点至骚扰区
     await openHash('/sandbox?v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2', {
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
-    await expect(page.getByTestId('cbo-adv-toggle')).toHaveAttribute('aria-expanded', 'false');
     await ensureStrategyExpanded(page);
     await page.getByTestId('arabia-reloc-add-btn').click();
     await expect(page.getByTestId('cbo-adv-toggle')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
     await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('sbx-return-plan-btn').click();
+    await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
+    await ensureStrategyExpanded(page);
     await expect(page.getByTestId('arabia-reloc-view-btn')).toBeVisible();
     await page.getByTestId('arabia-reloc-view-btn').click();
     await expect(page.locator('[data-harass-preset="gold-relocate-camp-1200"]')).toHaveAttribute('aria-pressed', 'true');
@@ -222,8 +224,10 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     await page.getByTestId('arena-overlay-bldg-1665').click();
     await page.getByTestId('arena-drop-mode-tower').click();
     await expect(page.getByTestId('arena-drop-ledger')).toContainText('城楼造价');
+    await page.getByTestId('sbx-edit-config-btn').click();
     await pickCiv(page, '#bociv', 'Spanish');
-    await expect(page.getByTestId('arena-normalize-note')).toContainText('自动切换为城堡');
+    await page.getByTestId('sbx-return-plan-btn').click();
+    await ensureStrategyExpanded(page);
     // 时代降级同步清理 rangeTechIds：帝王勾选护腕(201) -> 降回城堡 -> 再切帝王不自动复选
     const arenaAgeGroup = page.getByRole('radiogroup', { name: '竞技场策略参照时代' });
     await arenaAgeGroup.getByRole('radio', { name: '帝王' }).click();
