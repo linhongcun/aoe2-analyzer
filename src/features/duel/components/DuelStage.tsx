@@ -41,6 +41,8 @@ interface SingleSimMeta {
   readonly na: number;
   readonly nb: number;
   readonly bud: number;
+  readonly vils: number;
+  readonly mins: number;
   readonly kite?: KiteOptions;
   readonly seed: number;
   readonly isCustomSeed: boolean;
@@ -59,6 +61,9 @@ export function DuelStage({
   cntA,
   cntB,
   bud,
+  vils = 10,
+  mins = 10,
+  economyKey = '',
   kite,
   seed,
   isCustomSeed,
@@ -80,6 +85,9 @@ export function DuelStage({
   cntA: number | null;
   cntB: number | null;
   bud: number;
+  vils?: number;
+  mins?: number;
+  economyKey?: string;
   kite?: KiteOptions;
   seed: number;
   isCustomSeed: boolean;
@@ -119,7 +127,7 @@ export function DuelStage({
   );
 
   const batchBaseSig = bothAvail
-    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, kA, kB, A.relics, B.relics, Number(effectiveFf), envView.elevation, envView.effectiveTf].join('|')
+    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, economyKey, kA, kB, A.relics, B.relics, Number(effectiveFf), envView.elevation, envView.effectiveTf, seed].join('|')
     : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
@@ -134,6 +142,8 @@ export function DuelStage({
         na,
         nb,
         bud: mode === 'r' || mode === 'w' ? bud : 0,
+        vils: mode === 't' ? vils : 0,
+        mins: mode === 't' ? mins : 0,
         kite,
         seed,
         isCustomSeed,
@@ -156,7 +166,7 @@ export function DuelStage({
         },
       },
     };
-  }, [canSim, ctx, mode, A, B, na, nb, bud, kite, seed, isCustomSeed, effectiveFf, envView]);
+  }, [canSim, ctx, mode, A, B, na, nb, bud, vils, mins, kite, seed, isCustomSeed, effectiveFf, envView]);
 
   const runState = useSim2dRun<SingleSimMeta>({
     enabled: Boolean(simSetup),
@@ -168,7 +178,7 @@ export function DuelStage({
 
   const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
 
-  const activeSnap = runState.fresh ?? runState.carryover;
+  const activeSnap = runState.fresh;
 
   const sim2dBundle = useMemo<{ meta: SingleSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
     if (!activeSnap || runState.eligibilityFallback || runState.workerError) return null;
@@ -292,7 +302,7 @@ export function DuelStage({
         </div>
       ) : !resolvedBundle ? (
         <div className="posbox duel-sim2d-boot" data-t="duel-sim2d-boot" role="status">
-          {runState.showPendingOverlay ? '正在后台推演 2D 战场…' : '正在准备 2D 战场…'}
+          正在计算本次对局…
         </div>
       ) : resolvedBundle.meta.mode === '1' ? (
         <OneVOne

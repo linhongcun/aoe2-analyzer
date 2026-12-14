@@ -301,6 +301,7 @@ test('斯拉夫三卡双工具默认链接逐项解码并实点带入', async ({
 test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除与时代预设恢复', async ({ page, openHash }) => {
   test.setTimeout(300_000);
   for (const viewport of MATRIX) {
+    const calculateName = viewport.width === 1280 ? '计算混编结果' : '计算';
     await openHash(directRoute(FIRST_ROUTE), { ready: `#formation-${FIRST_ID}`, viewport, theme: 'light' });
     await page.locator('.formation-action-primary').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
@@ -317,7 +318,7 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
       { uid: '6', qty: '10' },
     ]);
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
     await expect(page.getByTestId('mixed-result')).toHaveCount(0);
 
     await openSideATechs(page);
@@ -338,7 +339,7 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
       { uid: '6', qty: '10' },
     ]);
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toHaveCount(0);
-    const calculate = page.getByRole('button', { name: '计算混编结果', exact: true });
+    const calculate = page.getByRole('button', { name: calculateName, exact: true });
     await expect(calculate).toBeEnabled();
     await calculate.click();
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });

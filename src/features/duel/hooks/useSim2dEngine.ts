@@ -158,7 +158,8 @@ export interface UseSim2dBatchController {
 
 type BatchRecord = { readonly sig: string; readonly state: Sim2dBatchState };
 
-/** 多局均值参照 Hook（独立 Worker 实例、按基础配置签名 batchBaseSig 自动收起与取消、绝不改 URL）。 */
+/** 多局均值参照 Hook（独立 Worker 实例、按基础配置签名 batchBaseSig 自动收起与取消、绝不改 URL）。
+ *  签名失活即销毁其记录：参数变更或取消后改回原参数，绝不复活旧「运行中」或旧统计；仅用户显式重跑可重新启用当前签名。 */
 export function useSim2dBatch(batchBaseSig: string, simInput: Sim2dInput | null, enabled: boolean): UseSim2dBatchController {
   const clientRef = useRef<Sim2dClient | null>(null);
   const handleRef = useRef<Sim2dClientHandle<Sim2dBatchOutcome> | null>(null);
@@ -174,13 +175,15 @@ export function useSim2dBatch(batchBaseSig: string, simInput: Sim2dInput | null,
     };
   }, []);
 
-  // 参数签名或可用性变化时自动取消在途批跑（零同步 setState，渲染期自动收敛为 idle）
+  // 参数签名或可用性变化时自动取消在途批跑并销毁该签名记录，改回原签名亦无记录可复活
   useEffect(() => {
     const seqRef = runSeqRef;
+    const sig = batchBaseSig;
     return () => {
       seqRef.current++;
       handleRef.current?.cancel();
       handleRef.current = null;
+      setRecord((prev) => (prev && prev.sig === sig ? null : prev));
     };
   }, [batchBaseSig, enabled]);
 

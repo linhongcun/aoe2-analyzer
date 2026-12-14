@@ -45,7 +45,7 @@ test('等资源与等采集时间：文明费用折扣、.5 半价、来源浮�
 
   // 高丽弩手 .5 折后价（12.5）与马扎尔来源浮层 Esc 关闭
   await openHash('/duel?m=r&bud=3000&a=24.Koreans.3.c.&b=569.Franks.4.f.', { ready: '[data-t="pk-cost-a"]' });
-  await expect(page.locator('#duel-a [data-t="pk-price"]')).toContainText('12.5');
+  await expect(page.locator('[data-t="duel-compare-a"] [data-t="pk-price"]')).toContainText('12.5');
   await openHash('/duel?m=r&bud=3000&a=441.Magyars.4.f.&b=359.Japanese.4.f.', { ready: '[data-t="pk-cost-a"]' });
   await costA.locator('[data-t="pk-src-btn"]').click();
   await expect(costA.locator('[data-t="pk-pop"]')).toBeVisible();

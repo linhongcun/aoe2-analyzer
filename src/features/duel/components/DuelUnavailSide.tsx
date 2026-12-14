@@ -108,6 +108,7 @@ export function UnavailSide({
   onChange,
   transferLink,
   context,
+  hideHead = false,
 }: {
   k: 'a' | 'b';
   side: Unavail;
@@ -117,12 +118,13 @@ export function UnavailSide({
   onChange: (s: SideSpec, noticeAction?: DuelNoticeAction) => void;
   transferLink: ReactNode;
   context: ProductionContext;
+  hideHead?: boolean;
 }) {
   const { u, owner, spec, sub } = side;
   const civZh = civByEn(side.civ)?.zh ?? side.civ;
   return (
     <div className={`duel-side side-${k} is-unavail civ-art-host`} id={`duel-${k}`} data-unavailable="true">
-      <DuelSideHead k={k} u={u} civ={side.civ} age={side.age} muted />
+      {!hideHead && <DuelSideHead k={k} u={u} civ={side.civ} age={side.age} muted />}
       <div className="pk-unavail" role="status">
         <p className="pk-unavail-t">
           <Icon name="info" className="ic" />

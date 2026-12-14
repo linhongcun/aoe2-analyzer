@@ -89,7 +89,7 @@ export function MixedBanners({
       {dataMismatch && !legacy && !protocolErrors.length && (
         <section className="mix-warning" role="alert">
           <h2>链接数据版本与当前站点不同</h2>
-          <p>不能回放旧数据战果。确认后保留输入，并使用当前固定数据重新校验和计算。</p>
+          <p>无法回放旧版本战果。确认后将保留输入，按当前数据重新校验。</p>
           <details>
             <summary>查看双方数据标识</summary>
             <p className="mix-pin">链接：{input.data}</p>

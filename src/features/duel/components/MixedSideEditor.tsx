@@ -11,7 +11,6 @@ import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
-import { CivIcon } from '../../../shared/ui/art';
 import { CivArtLayer } from '../../../shared/ui/CivArtLayer';
 import { Icon } from '../../../shared/ui/Icon';
 import { RelicCountSelector } from '../../../shared/ui/RelicCountSelector';
@@ -25,15 +24,18 @@ import {
   type MixedSideView,
   type MixedTechOption,
 } from '../logic/mixedDuel';
+import { duelMixedQtySourceText, mixedQtyIssueText, type DuelModeMemory } from '../logic/duelModeMemory';
 import { computeMixedSideEntityTotal } from '../logic/mixedBuildings';
 import { canonicalizeSideBuildingGarrisons } from '../logic/mixedBuildingsSanitize';
 import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView';
+import type { MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedBuildingsSection } from './MixedBuildingsSection';
 import { MixedRowCard } from './MixedRowCard';
 import { MixedTechOptionContent, type MixedTechReceiptContext } from './MixedTechReceipt';
 import { MixedTrainingAction } from './MixedTrainingAction';
 import { computeMixedOwnTeam, MixedOwnTeamSummary, MixedTeamChecklist } from './MixedTeamSection';
+import { MixedTechIssuePanel } from './MixedTechIssuePanel';
 import { RangedModeToggle } from './RangedModeToggle';
 import '../unmodeled-notes.css';
 
@@ -93,6 +95,9 @@ export function MixedSideEditor({
   transfer,
   focusField,
   receiptCtx,
+  techAnalysis,
+  techObjectHint,
+  modeMemory,
   onChange,
 }: {
   side: 'a' | 'b';
@@ -105,6 +110,9 @@ export function MixedSideEditor({
   transfer: MixedTrainingTransfer;
   focusField: (id: string) => void;
   receiptCtx?: MixedTechReceiptContext;
+  techAnalysis?: MixedTechIssueAnalysis;
+  techObjectHint?: string | null;
+  modeMemory?: DuelModeMemory;
   onChange: (next: MixedSideInput, announcement?: string) => void;
 }) {
   const prefix = `mix-${side}`,
@@ -172,7 +180,7 @@ export function MixedSideEditor({
           })();
     focusField(targetId);
   };
-  const known = new Set(view.techs.map((o) => String(o.t.id)));
+  const firstQtyMeta = modeMemory?.mixedQty?.[side] ?? null;
   const percentage = (qty: string) =>
     view.total !== null && view.total > 0 && input.rows.every((r) => /^[1-9]\d*$/.test(r.qty) && Number.isSafeInteger(+r.qty))
       ? `${((+qty / view.total) * 100).toFixed(1)}%`
@@ -195,29 +203,9 @@ export function MixedSideEditor({
         <div className="mix-side-head-main">
           <h2 id={`${prefix}-title`}>
             <span className={`ds-pill civ-side-badge is-${side}`}>{side.toUpperCase()} 方</span>
-            <span>军队</span>
+            <span>配置</span>
           </h2>
-          {civObj && (
-            <p className="mix-side-civ">
-              <CivIcon c={civObj} alt="" />
-              <span>{civObj.zh}</span>
-            </p>
-          )}
         </div>
-        <span className="mix-side-total">
-          {hasBuildings ? (
-            <>
-              <span className="num nw">{entityCounts.fieldTotal} 兵</span> + <span className="num nw">{entityCounts.buildingCount} 建筑</span>
-              {entityCounts.combatGarrisonCount > 0 && (
-                <>
-                  （<span className="num nw">{entityCounts.combatGarrisonCount} 驻军</span>）
-                </>
-              )}
-            </>
-          ) : (
-            <span className="num nw">{view.total === null ? '数量待修正' : `${view.total} 个单位`}</span>
-          )}
-        </span>
       </header>
       <div className="mix-context">
         <div>
@@ -287,6 +275,8 @@ export function MixedSideEditor({
             units={resolvedUnits}
             formatUnitLabel={resolvedFormatUnitLabel}
             percentage={percentage(row.qty)}
+            qtySourceText={i === 0 && firstQtyMeta ? duelMixedQtySourceText(firstQtyMeta.source) : undefined}
+            qtyIssueText={i === 0 && firstQtyMeta ? mixedQtyIssueText(side.toUpperCase() as 'A' | 'B', firstQtyMeta.issue ?? null, row.qty) : null}
             hasSideErrors={!!view.errors.length}
             hasUnitError={!!errors(`unit-${i}`).length}
             hasQtyError={!!errors(`qty-${i}`).length}
@@ -380,8 +370,9 @@ export function MixedSideEditor({
       )}
       <MixedOwnTeamSummary side={side} own={ownTeam} />
       <div className="mix-card-foot">
+        {techAnalysis && <MixedTechIssuePanel side={side} input={input} core={core} analysis={techAnalysis} objectHint={techObjectHint} onChange={onChange} />}
         <details className="mix-techs">
-          <summary>
+          <summary id={`${prefix}-tech-summary`} tabIndex={-1}>
             <span>自选科技</span>
             <span className="num nw">（数值科技 {numeric} 项）</span>
             <Icon name="chevron-down" className="ic mix-techs-chevron" />
@@ -391,16 +382,6 @@ export function MixedSideEditor({
             <h3>共用科技</h3>
             <p className="note">按本方各行适用科技取并集，效果只作用于匹配单位；选中自动补齐可选前置，取消级联移除后继。</p>
             {fieldErrors('techs')}
-            {input.techs
-              .filter((id) => !known.has(id))
-              .map((id, i) => (
-                <p className="mix-field-error" key={`${id}-${i}`}>
-                  无效或不再适用的科技：{id || '空值'}{' '}
-                  <button type="button" onClick={() => onChange({ ...input, techs: input.techs.filter((_, n) => n !== input.techs.indexOf(id)) })}>
-                    移除此科技
-                  </button>
-                </p>
-              ))}
             {view.techs.map((opt) => {
               const { t } = opt;
               return (

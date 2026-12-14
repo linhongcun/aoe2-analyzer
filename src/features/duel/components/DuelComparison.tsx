@@ -1,0 +1,156 @@
+/** 单位 PK 双方首屏对照卡头。表单只保留编辑控件，读数在此唯一展示。 */
+import type { ReactNode } from 'react';
+import { civByEn } from '../../../data';
+import type { MixedSideInput } from '../../../domain/mixedDuelParams';
+import { AGE_ZH } from '../../../domain/ratings';
+import { CivIcon, UnitIcon } from '../../../shared/ui/art';
+import { Icon } from '../../../shared/ui/Icon';
+import { isUnavail, type SideState } from '../logic/duelSide';
+import { formatHp } from '../../../domain/hpFormat';
+import { unitTrainCount } from '../../../domain/trainBatch';
+import { formatCostAcc, singleInvestmentDetailText, singleInvestmentPrimaryText, type MixedInvestment, type SingleInvestment } from '../logic/duelInvestment';
+import type { MixedSideView } from '../logic/mixedDuel';
+import { BuildingThumb } from './BuildingOptionPicker';
+import { PkCost } from './PkCost';
+
+const focusById = (id: string) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+  el.focus({ preventScroll: true });
+};
+
+function Metric({ label, value, invalid }: { label: string; value: ReactNode; invalid?: boolean }) {
+  return (
+    <div className={`duel-compare-metric metric-${label === '训练投入' || label === '加权投入' || label === '配置投入' ? 'investment' : label === '已选科技' ? 'techs' : 'count'}`}>
+      <dt>{label}</dt>
+      <dd className={invalid ? 'duel-compare-value num nw is-invalid' : 'duel-compare-value num nw'}>{value}</dd>
+    </div>
+  );
+}
+
+export function SingleDuelSummaryCard({
+  k,
+  side,
+  count,
+  investment,
+  mode,
+  unitSec = 0,
+  vils = 1,
+}: {
+  k: 'a' | 'b';
+  side: SideState;
+  count: number | null;
+  investment: SingleInvestment | null;
+  mode: '1' | 'n' | 'r' | 'w' | 't';
+  unitSec?: number;
+  vils?: number;
+}) {
+  const unavailable = isUnavail(side);
+  const civ = civByEn(side.civ);
+  const explicitTechs = Array.isArray(side.spec.techs) ? new Set(side.spec.techs).size : null;
+  const techCount = unavailable ? explicitTechs : side.sel.size;
+  return (
+    <article className={`duel-compare-card duel-compare-${k} side-${k}`} data-t={`duel-compare-${k}`}>
+      <div className="duel-compare-top">
+        <UnitIcon u={side.u} big />
+        <div className="duel-compare-identity">
+          <h2>
+            <span className={`ds-pill civ-side-badge is-${k}`}>{k.toUpperCase()} 方</span>
+            <span>{side.u.zh}</span>
+          </h2>
+          <p>
+            {civ && <CivIcon c={civ} alt="" />}
+            <span>{civ?.zh ?? side.civ} · {AGE_ZH[side.age]}</span>
+          </p>
+          {!unavailable && (
+            <small className="duel-compare-price">
+              单价 <PkCost cost={side.training.price.cost} base={side.training.before} /> <span className="num nw">{unitTrainCount(side.owner) > 1 ? `每批 ${unitTrainCount(side.owner)} 名` : '每名'}</span>
+            </small>
+          )}
+        </div>
+        <button type="button" id={`duel-compare-edit-${k}`} className="duel-compare-edit" onClick={() => focusById(`duel-${k}-unit`)}>
+          编辑
+          <Icon name="chevron-down" className="ic" />
+        </button>
+      </div>
+      <dl className="duel-compare-metrics">
+        <Metric label="派出" value={count === null ? '待修正' : `${count} 名`} invalid={count === null} />
+        <Metric label={mode === 'w' ? '加权投入' : '训练投入'} value={investment ? singleInvestmentPrimaryText(investment, mode) : count === null ? '待修正' : '暂无法核算'} invalid={!investment} />
+        <Metric label="已选科技" value={techCount === null ? '—' : `${techCount} 项`} invalid={unavailable} />
+      </dl>
+      {singleInvestmentDetailText(investment, mode, unitSec, vils) && (
+        <p className="duel-compare-breakdown">{singleInvestmentDetailText(investment, mode, unitSec, vils)}</p>
+      )}
+      {unavailable && <p className="duel-compare-warning">待修正：当前文明无法训练该单位</p>}
+    </article>
+  );
+}
+
+export function MixedDuelSummaryCard({
+  side,
+  input,
+  view,
+  investment,
+}: {
+  side: 'a' | 'b';
+  input: MixedSideInput;
+  view: MixedSideView;
+  investment: MixedInvestment;
+}) {
+  const civ = civByEn(input.civ);
+  const firstRow = view.rows[0];
+  const firstBuilding = view.buildings?.[0];
+  const pureBuilding = input.rows.length === 0 && Boolean(input.buildings?.length);
+  const title = firstRow?.unit?.zh ?? firstBuilding?.building?.zh ?? '待配置';
+  const extraRows = Math.max(0, input.rows.length - 1);
+  const techCount = new Set(input.techs.filter(Boolean)).size;
+  const invalid = !view.army;
+  const entityText = invalid ? '待修正' : `${view.entityCounts?.entityTotal ?? view.total ?? 0} 个`;
+  return (
+    <article className={`duel-compare-card duel-compare-${side} side-${side} is-mixed`} data-t={`mix-compare-${side}`}>
+      <div className="duel-compare-top">
+        {firstRow?.unit ? (
+          <UnitIcon u={firstRow.unit} big />
+        ) : firstBuilding ? (
+          <BuildingThumb pic={firstBuilding.building?.pic} size="md" />
+        ) : (
+          <span className="duel-compare-emptyicon" aria-hidden="true"><Icon name="castle" /></span>
+        )}
+        <div className="duel-compare-identity">
+          <h2>
+            <span className={`ds-pill civ-side-badge is-${side}`}>{side.toUpperCase()} 方</span>
+            <span>{title}</span>
+          </h2>
+          <p>
+            {civ && <CivIcon c={civ} alt="" />}
+            <span>{civ?.zh ?? input.civ} · {AGE_ZH[Number(input.age)] ?? '时代待修正'}</span>
+          </p>
+          <small className="duel-compare-price">
+            {pureBuilding ? '纯建筑' : extraRows ? <span className="num nw">另 {extraRows} 行</span> : '野战配置'} ·{' '}
+            <span className="num nw">{view.entityCounts?.fieldTotal ?? 0} 野战</span> ·{' '}
+            <span className="num nw">{view.entityCounts?.buildingCount ?? 0} 建筑</span> ·{' '}
+            <span className="num nw">{view.entityCounts?.combatGarrisonCount ?? 0} 驻军</span>
+          </small>
+        </div>
+        <button type="button" id={`mix-compare-edit-${side}`} className="duel-compare-edit" onClick={() => focusById(pureBuilding || !input.rows.length ? `mix-${side}-civ` : `mix-${side}-unit-0`)}>
+          编辑
+          <Icon name="chevron-down" className="ic" />
+        </button>
+      </div>
+      <dl className="duel-compare-metrics">
+        <Metric label="配置实体" value={entityText} invalid={invalid} />
+        <Metric label="配置投入" value={investment.complete ? formatHp(investment.total.total) : '暂无法核算'} invalid={!investment.complete} />
+        <Metric label="已选科技" value={`${techCount} 项`} invalid={invalid} />
+      </dl>
+      {investment.complete && (
+        <p className="duel-compare-breakdown">
+          野战 <span className="num nw">{formatCostAcc(investment.field)}</span> · 建筑 <span className="num nw">{formatCostAcc(investment.buildings)}</span> · 驻军{' '}
+          <span className="num nw">{formatCostAcc(investment.garrison)}</span>
+        </p>
+      )}
+      {invalid && <p className="duel-compare-warning">待修正：修正本方配置后可核对训练费用。</p>}
+    </article>
+  );
+}

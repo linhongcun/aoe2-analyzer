@@ -54,12 +54,12 @@ test('issue 2145 E2E-1：单兵与混编页头逐字文案、无眉题、四项�
     {
       route: '/duel',
       title: '单位 PK',
-      lead: '选择双方单位、文明与科技，运行 2D 逐单位实战仿真并回放。',
+      lead: '选择双方单位、文明与科技，比较投入与战果。',
     },
     {
       route: '/duel?m=mix',
       title: '混编对战',
-      lead: '每侧按行配置 0–3 行野战兵与 0–3 座防御建筑，计算后回放 2D 战场与战损。',
+      lead: '每方最多 3 行野战兵、3 座建筑。编辑后请重新计算。',
     },
   ]) {
     await openHash(item.route, { ready: '#duel .lhead h1', viewport: { width: 1280, height: 900 } });
@@ -124,6 +124,12 @@ test('issue 2145 E2E-2：对战设置条按模式出现、字段标签与 Tab / 
   await page.keyboard.press('Tab');
   await expect(page.locator('#duel-bud')).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.locator('#duel-compare-edit-a')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.duel-swap')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#duel-compare-edit-b')).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.locator('#duel-a-unit')).toBeFocused();
 
   await openHash('/duel', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
@@ -163,8 +169,8 @@ test('issue 2145 E2E-3：等资源先选择再派生结果、桌面圆形互换�
   const mobileBox = await swap.boundingBox();
   expect(mobileBox?.height).toBeGreaterThanOrEqual(43.9);
   expect(mobileBox?.height).toBeLessThanOrEqual(44.1);
-  await expect(page.locator('.duel-swap-long')).toBeVisible();
-  await expect(page.locator('.duel-swap-long')).toHaveText('互换 A / B 双方');
+  await expect(swap).toHaveAttribute('aria-label', '互换 A、B 双方');
+  await expect(page.locator('.duel-swap-long')).toBeHidden();
   await expect(page.locator('.duel-swap-short')).toBeHidden();
 
   const before = hashParams(page.url());
