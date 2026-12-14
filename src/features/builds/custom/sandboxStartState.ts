@@ -2,7 +2,8 @@
 import { ECO } from '../../../data/eco';
 import { civByEn, type Core } from '../../../data';
 import type { EcoData, Res, Stock } from '../../../domain/buildSim';
-import { BUILD_MAP_TIER_LABELS, getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
+import { NOMAD_TIER_LABELS } from '../../../domain/nomadTrialTypes';
 import {
   DEFAULT_INITIAL_SETUP_CONFIG,
   resolveOpeningState,
@@ -41,8 +42,9 @@ export const OVERRIDE_FIELD_LABEL_ZH: Readonly<Record<StartOverrideField, string
 
 export function sandboxContextLabel(draft: Pick<CustomBuildDraft, 'civ' | 'mapId' | 'tier'>): string {
   const civZh = civByEn(draft.civ)?.zh ?? '通用文明';
-  if (draft.mapId === 'nomad') return `${civZh} · 游牧 1v1`;
-  const mapModel = getSandboxMapPhysicalModel(draft.mapId);
+  if (draft.mapId === 'nomad') return `${civZh} · 标准游牧 1v1 · ${NOMAD_TIER_LABELS[draft.tier]}`;
+  if (draft.mapId === 'black-forest') return `${civZh} · 黑森林 1v1 · 单局中位`;
+  const mapModel = getSandboxEconomyMapModel(draft.mapId);
   const mapLabel = mapModel ? `${mapModel.name} · ${BUILD_MAP_TIER_LABELS[draft.tier]}` : '通用地图';
   return `${civZh} · ${mapLabel}`;
 }
@@ -54,6 +56,7 @@ export function resolveSandboxStartState(
   core: Pick<Core, 'unitById' | 'buildingById'>,
   _trees?: Trees,
   openingConfig: InitialSetupConfig = DEFAULT_INITIAL_SETUP_CONFIG,
+  tier: 'min' | 'typical' | 'max' = 'typical',
 ): SandboxStartState {
   const resolved = resolveOpeningState({
     config: openingConfig,
@@ -61,6 +64,7 @@ export function resolveSandboxStartState(
     effectiveMapId: mapId,
     core,
     eco: ECO as unknown as EcoData,
+    tier,
   });
   const extras = new Map<number, number>();
   for (const id of resolved.startingBuildings) extras.set(id, (extras.get(id) ?? 0) + 1);

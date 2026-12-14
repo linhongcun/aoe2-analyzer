@@ -82,19 +82,20 @@ test('旧经典与 mode=ab 链接优雅降级：清洗 URL、唯一提示条、�
     await expect(page.getByRole('alert')).toHaveCount(0);
   }
 
-  // 6. S8 回归：带非法 map 的有效自由推演分享链在缓存挂载下仍自动求解且保留地图回退提示
+  // 6. S8 回归：未知 map 严格 Fail-Closed 阻断不自动求解，点击「改用通用」可恢复且保留可辨条件
   await openHash('/sandbox?map=unknown&v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2', {
-    ready: '.cbo-result',
+    ready: '[data-testid="build-map-env-status"]',
     viewport: { width: 1280, height: 900 },
   });
-  await expect(page.getByTestId('build-map-env-status')).toBeVisible();
+  await expect(page.getByTestId('build-map-env-status')).toContainText('未找到这张地图');
+  await expect(page.locator('.cbo-result')).toHaveCount(0);
+  await page.getByTestId('build-map-env-status').getByRole('button', { name: '改用通用' }).click();
   await expect.poll(() => hashParams(page.url()).get('map')).toBeNull();
 
   // 7. S9 回归：空目标脏 herd 清洗后再手选 7 牛，合法 herd=cow 稳定保留不被回删
   await openHash('/sandbox?map=arena&herd=bad', { ready: '.cbo-layout', viewport: { width: 1280, height: 900 } });
   await expect.poll(() => hashParams(page.url()).get('herd')).toBeNull();
-  await page.getByTestId('cbo-adv-toggle').click();
-  await page.getByRole('radio', { name: '7 牛' }).click();
+  await page.getByTestId('sbx-map-herd-cow').click();
   await expect.poll(() => hashParams(page.url()).get('herd')).toBe('cow');
 });
 

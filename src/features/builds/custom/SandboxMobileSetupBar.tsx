@@ -9,6 +9,8 @@ export function SandboxMobileSetupBar({
   solving,
   invalid,
   invalidText,
+  ctaLabelZh = '生成开局方案',
+  summarySubTextZh,
   solveFailed,
   onOpenSummary,
   onGenerate,
@@ -19,6 +21,8 @@ export function SandboxMobileSetupBar({
   solving: boolean;
   invalid: boolean;
   invalidText: string | null;
+  ctaLabelZh?: string;
+  summarySubTextZh?: string;
   solveFailed: boolean;
   onOpenSummary: () => void;
   onGenerate: () => void;
@@ -47,6 +51,8 @@ export function SandboxMobileSetupBar({
         <button type="button" className="cbo-mobile-secondary" data-testid="cbo-mobile-summary-open" onClick={onOpenSummary}>
           {solving ? (
             <span className="cbo-mobile-secondary-main">正在实算…</span>
+          ) : summarySubTextZh ? (
+            <span className="num nw">{summarySubTextZh}</span>
           ) : (
             <span className="num nw">{target}时代 · {totalVillagers ?? '—'} 人</span>
           )}
@@ -54,7 +60,7 @@ export function SandboxMobileSetupBar({
         </button>
       )}
       <button type="button" className="cbo-mobile-primary" data-testid="cbo-mobile-generate" disabled={solving || invalid} onClick={onGenerate}>
-        <Icon name={solving ? 'refresh-cw' : 'play'} /> {solving ? '正在实算…' : '生成开局方案'}
+        <Icon name={solving ? 'refresh-cw' : 'play'} /> {solving ? '正在实算…' : ctaLabelZh}
       </button>
     </div>
   );

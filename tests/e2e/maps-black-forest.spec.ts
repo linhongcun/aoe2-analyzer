@@ -23,7 +23,8 @@ test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐�
   const wb = page.getByTestId('map-physical-workbench');
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
   await expect(page.locator('#map-details .map-tag-model')).toHaveText('1v1–4v4 物理模型');
-  await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
+  await expect(page.getByTestId('map-sandbox-link')).toContainText('改用 1v1 单局试算');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /#\/sandbox\?map=black-forest&size=1v1&src_map=black-forest&src_size=4v4/);
   await expect(wb.locator('a[href*="/sandbox"]')).toHaveCount(0);
 
   // 默认 4v4 边家满校准绿标 + 2D 树海拓扑 + 林道隘口卡 + 三分区账本
@@ -148,18 +149,19 @@ test.describe('黑森林清单异常恢复与 #/sandbox 零污染隔离（Issue 
     await page.getByTestId('map-manifest-retry').click();
     await expect(page.getByTestId('map-manifest-table')).toBeVisible();
 
-    // #/sandbox?map=black-forest 安全回退通用标准陆图，且选择器绝不含黑森林
+    // #/sandbox?map=black-forest 无规模默认按 4v4 仅查资料停住，明示改用 1v1 单局试算后可实算，原资料回程到 4v4
     await openHash('/sandbox?map=black-forest', { ready: '[data-testid="build-map-env-status"]', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);
     const bfSbStatus = page.getByTestId('build-map-env-status');
-    await expect(bfSbStatus).toContainText('「黑森林」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。');
-    await expect(bfSbStatus.getByRole('link', { name: /查看黑森林物理模型/ })).toHaveAttribute('href', /#\/maps\?map=black-forest$/);
-
-    await openHash('/sandbox?mode=custom&map=black-forest', { ready: 'main', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);
+    await expect(bfSbStatus).toContainText('本档仅查资料');
+    await expect(bfSbStatus).toContainText('原请求 · 黑森林（未写人数）');
+    await expect(bfSbStatus.getByRole('link', { name: '查看原资料' })).toHaveAttribute('href', /#\/maps\?map=black-forest$/);
+    await bfSbStatus.getByRole('button', { name: '改用 1v1 单局试算' }).click();
+    await expect(page.getByTestId('sbx-origin-banner')).toContainText('黑森林');
+    await page.getByTestId('cbo-generate').click();
+    await expect(page.getByTestId('bf-choke-card')).toBeVisible({ timeout: 20_000 });
 
     await openHash('/sandbox?ab=1&b_map=black-forest', { ready: 'main', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).hash).not.toContain('b_map=');
 
     expect(pageErrors.filter((e) => !e.includes('ERR_FAILED'))).toEqual([]);
   });

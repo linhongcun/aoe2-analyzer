@@ -20,13 +20,13 @@ import {
 } from './customBuildCatalog';
 import { CustomBuildAdvancedSection } from './CustomBuildAdvancedSection';
 import { SandboxStartEditor } from './SandboxStartEditor';
-import type { ResolvedOpeningState } from '../../../domain/sandboxStartConfig';
+import type { GoalValidationError, ResolvedOpeningState } from '../../../domain/customBuildPlanner';
 import type { OpeningDecodeError } from './customBuildCodec';
-import type { previewSteadyState } from './plannerAdapter';
+import type { PlannerPreview } from './plannerAdapter';
 import type { useSandboxStartFlow } from './useSandboxStartFlow';
 
 type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
-type Preview = ReturnType<typeof previewSteadyState>;
+type Preview = PlannerPreview;
 
 const SECONDARY_BUILDING_IDS = new Set([103, 84, 209]);
 const QUICK_PRODUCTION_SITES = [12, 87, 101, 82] as const;
@@ -69,7 +69,12 @@ export function CustomBuildForm({
   catalog,
   core,
   preview,
+  isNomadTrial = false,
+  bfValidationError = null,
+  onFocusGoalAnchor,
+  onAdoptNomadStart,
   environment,
+  mapSelector,
   onOpenSummary,
   siteDistances,
   mapGoldDefaults,
@@ -86,7 +91,12 @@ export function CustomBuildForm({
   catalog: CustomBuildCatalog;
   core: Core;
   preview: Preview;
+  isNomadTrial?: boolean;
+  bfValidationError?: GoalValidationError | null;
+  onFocusGoalAnchor?: (anchor: NonNullable<GoalValidationError['focusAnchor']>) => void;
+  onAdoptNomadStart?: () => void;
   environment?: ReactNode;
+  mapSelector?: ReactNode;
   onOpenSummary?: () => void;
   siteDistances?: Partial<SiteDistances>;
   mapGoldDefaults?: HarassmentMapGoldDefaults;
@@ -149,7 +159,9 @@ export function CustomBuildForm({
     }),
   );
   const lineFor = (unitId: number, buildingId: number) =>
-    preview.ok ? preview.steady.productionLines.find((line) => line.unitId === unitId && line.buildingId === buildingId) : undefined;
+    preview.mode === 'plan' && preview.ok
+      ? preview.steady.productionLines.find((line) => line.unitId === unitId && line.buildingId === buildingId)
+      : undefined;
   const villagerLine = lineFor(83, 109);
 
   const secondaryBuildings = draft.targetAge >= 3 ? catalog.buildings.filter((x) => SECONDARY_BUILDING_IDS.has(x.buildingId)) : [];
@@ -234,6 +246,7 @@ export function CustomBuildForm({
           <span className="cbo-standard-pill" data-testid="cbo-opening-title-pill">{opening.displayTitleZh}</span>
         </div>
         {environment}
+        {mapSelector}
         <SandboxStartEditor
           draft={draft}
           opening={opening}
@@ -241,6 +254,7 @@ export function CustomBuildForm({
           core={core}
           flow={startFlow}
           suppressAlert={suppressStartAlert}
+          onAdoptNomadStart={onAdoptNomadStart}
           onGoAutoHouses={() => {
             const adv = document.querySelector<HTMLDetailsElement>('.cbo-advanced');
             if (adv) adv.open = true;
@@ -259,9 +273,36 @@ export function CustomBuildForm({
             <h3 id="cbo-goal-title">目标情况</h3>
             <p>选择目标时代、持续生产的单位和需要的建筑</p>
           </div>
+          {isNomadTrial && (
+            <span className="cbo-goal-draft-pill nw" data-testid="cbo-goal-draft-only">
+              仅保留草稿
+            </span>
+          )}
         </div>
 
-        {onOpenSummary && preview.ok && (
+        {bfValidationError && (
+          <div className="cbo-start-notice is-bad" role="status" data-testid="bf-goal-validation-notice">
+            <Icon name="circle-alert" />
+            <div className="cbo-start-notice-body">
+              <strong>{bfValidationError.headlineZh ?? '目标与当前地图不符'}</strong>
+              <p>{bfValidationError.messageZh}</p>
+              {bfValidationError.focusAnchor && onFocusGoalAnchor && (
+                <div className="cbo-start-notice-actions">
+                  <button
+                    type="button"
+                    className="cbo-start-notice-btn is-primary nw"
+                    data-testid="bf-goal-focus-btn"
+                    onClick={() => onFocusGoalAnchor(bfValidationError.focusAnchor!)}
+                  >
+                    修改目标
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {onOpenSummary && preview.mode === 'plan' && preview.ok && (
           <button type="button" className="cbo-inline-summary" data-testid="cbo-inline-summary-open" onClick={onOpenSummary}>
             查看起点与目标 · <span className="num nw">{preview.steady.requiredTotalVillagers} 人</span>
           </button>

@@ -144,7 +144,9 @@ export function extractMapGoldRelocateDefaults(
   tier: DistanceTier = 'typical',
 ): HarassmentMapGoldDefaults | undefined {
   if (!model) return undefined;
-  const isOpen = model.topology?.enclosedKind === 'open';
+  const isForestChoke = model.topology?.enclosedKind === 'forest_choke';
+  const hasPresetWall = model.startingAssets?.initialPresetWall === true;
+  const effectiveTier: DistanceTier = isForestChoke ? 'typical' : tier;
   const rawScript = model.rmsAnchor?.scriptFile || `${model.name} RMS`;
   const scriptBase = rawScript.split('/').pop() ?? rawScript;
 
@@ -157,11 +159,16 @@ export function extractMapGoldRelocateDefaults(
   let secondaryGoldToTcTiles: number | null = null;
   let sourceLabelZh = `${scriptBase} 副金脚本最小半径（非实走距）`;
   const secMeasured = model.distances?.secondaryGoldFromTcTiles;
-  if (secMeasured?.status === 'known' && Number.isFinite(secMeasured.range[tier])) {
-    secondaryGoldToTcTiles = round2(secMeasured.range[tier]);
+  if (isForestChoke) {
+    const walkable = secMeasured?.status === 'known' ? secMeasured.walkableCompanion?.range.typical : undefined;
+    if (typeof walkable !== 'number' || !Number.isFinite(walkable) || walkable < 0) return undefined;
+    secondaryGoldToTcTiles = round2(walkable);
+    sourceLabelZh = '黑森林 1v1 单局可走距离（walkableCompanion）';
+  } else if (secMeasured?.status === 'known' && Number.isFinite(secMeasured.range[effectiveTier])) {
+    secondaryGoldToTcTiles = round2(secMeasured.range[effectiveTier]);
     sourceLabelZh = `${model.name} ${model.matchSize} 录像实测直线下界`;
   } else {
-    const secRadius = secCluster?.requestedRadiusFromPlayer?.[tier];
+    const secRadius = secCluster?.requestedRadiusFromPlayer?.[effectiveTier];
     if (typeof secRadius === 'number' && Number.isFinite(secRadius)) {
       secondaryGoldToTcTiles = round2(secRadius);
       sourceLabelZh = `${scriptBase} 副金脚本最小半径（非实走距）`;
@@ -170,19 +177,30 @@ export function extractMapGoldRelocateDefaults(
   if (secondaryGoldToTcTiles === null) return undefined;
 
   const relocMeasured = model.distances?.mainGoldToSecondaryGoldTiles;
-  const relocateWalkTiles = relocMeasured?.status === 'known' && Number.isFinite(relocMeasured.range[tier]) ? round2(relocMeasured.range[tier]) : null;
-  const relocateSourceLabelZh = relocateWalkTiles !== null ? `${model.name} ${model.matchSize} 主金至备用金实测下界` : null;
+  let relocateWalkTiles: number | null = null;
+  let relocateSourceLabelZh: string | null = null;
+  if (isForestChoke) {
+    const walkable = relocMeasured?.status === 'known' ? relocMeasured.walkableCompanion?.range.typical : undefined;
+    if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
+      relocateWalkTiles = round2(walkable);
+      relocateSourceLabelZh = '黑森林 1v1 主金至副金可走距离（walkableCompanion）';
+    }
+  } else if (relocMeasured?.status === 'known' && Number.isFinite(relocMeasured.range[effectiveTier])) {
+    relocateWalkTiles = round2(relocMeasured.range[effectiveTier]);
+    relocateSourceLabelZh = `${model.name} ${model.matchSize} 主金至备用金实测下界`;
+  }
 
-  const thirdCluster = outsideNearGoldClusters.find((c) => c.id === 'third_gold');
-  const thirdRaw = thirdCluster?.requestedRadiusFromPlayer?.[tier];
+  const thirdCluster = outsideNearGoldClusters.find((c) => c.id === 'third_gold' || c.id === 'tertiary_gold');
+  const thirdRaw = thirdCluster?.requestedRadiusFromPlayer?.[effectiveTier];
   const thirdRadius = typeof thirdRaw === 'number' && Number.isFinite(thirdRaw) ? round2(thirdRaw) : null;
-  const thirdGoldIsOutsideWall = !isOpen && thirdRadius !== null;
-  const thirdSourceLabelZh = thirdRadius !== null ? `${scriptBase} ${thirdGoldIsOutsideWall ? '墙外三金' : '三金'}脚本最小半径（非实走距）` : null;
+  const thirdGoldIsOutsideWall = hasPresetWall && thirdRadius !== null;
+  const thirdGoldTitle = thirdGoldIsOutsideWall ? '墙外三金' : isForestChoke ? '外圈三金' : '三金';
+  const thirdSourceLabelZh = thirdRadius !== null ? `${scriptBase} ${thirdGoldTitle}脚本最小半径（非实走距）` : null;
 
   return {
     mapId: model.mapId,
     mapName: model.name,
-    tier,
+    tier: effectiveTier,
     secondaryGoldToTcTiles,
     thirdGoldToTcTiles: thirdRadius,
     sourceLabelZh,

@@ -1,18 +1,17 @@
 /** Issue 1988 / Issue 1997 纯物理建模 6 键 Canonical URL 编解码、静默清洗与沙盘透传（CORE-free）。 */
 import { getMapPhysicalModel } from '../../data/mapModels';
-import { DEFAULT_MAP_HERD_PRESET_ID, hasMapHerdChoice, isMapHerdPresetId } from '../../domain/mapHerdPresets';
+import { buildDomainMapSandboxHref, serializeCanonicalMapDetailParams } from '../../domain/mapDetailHref';
+import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId } from '../../domain/mapHerdPresets';
 import type { DistanceTier, EnclosedKind, MapHerdPresetId, MapMatchSize } from '../../domain/mapModelTypes';
 import {
-  defaultRoleForMatchSize,
-  defaultRoleForModel,
   getDefaultMatchSizeForMap,
   isMapMatchSize,
   isMapPlayerRole,
   normalizeRoleForMatchSize,
   normalizeRoleForModel,
 } from '../../domain/mapSpatial';
-import { parseEnumParam, setIfNotDefault } from '../../shared/utils/queryCodec';
-import { defaultPrimaryRouteFor, normalizePrimaryRouteId, resolveRouteFamilyForModel } from './mapSpatialUi';
+import { parseEnumParam } from '../../shared/utils/queryCodec';
+import { normalizePrimaryRouteId, resolveRouteFamilyForModel } from './mapSpatialUi';
 import type { MapAnalysisState } from './mapWorkbenchContract';
 
 export const MAP_URL_CANONICAL_KEYS = ['map', 'size', 'role', 'route', 'seed', 'herd'] as const;
@@ -101,32 +100,24 @@ export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseM
   return { state: { size, role, route, seed, herd }, notices };
 }
 
-function hasHerdChoiceFor(mapId: string, defaultSize: MapMatchSize, explicit?: boolean): boolean {
-  if (explicit !== undefined) return explicit;
-  const model = getMapPhysicalModel(mapId, defaultSize) ?? getMapPhysicalModel(mapId);
-  return model ? hasMapHerdChoice(model) : false;
-}
-
 export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisState, options?: SerializeMapAnalysisOptions): URLSearchParams {
-  const defaultSize = options?.defaultSize ?? getDefaultMatchSizeForMap(mapId);
-  const sizeModel = getMapPhysicalModel(mapId, state.size);
-  const model = sizeModel ?? getMapPhysicalModel(mapId, defaultSize) ?? getMapPhysicalModel(mapId);
-  const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
-  const enclosedKind = options?.enclosedKind ?? model?.topology.enclosedKind;
-  const routeFamily = resolveRouteFamilyForModel(model, isOpenMap, enclosedKind);
-  const isNomadLayout = options?.isScatteredNomad ?? (model?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
-  const out = new URLSearchParams({ map: mapId });
-  setIfNotDefault(out, 'size', state.size, defaultSize);
-  if (!isNomadLayout) {
-    const defaultRole = sizeModel ? defaultRoleForModel(sizeModel) : defaultRoleForMatchSize(state.size);
-    setIfNotDefault(out, 'role', state.role, defaultRole);
-    const normRoute = normalizePrimaryRouteId(state.size, state.role, state.route, routeFamily, sizeModel);
-    const defRoute = defaultPrimaryRouteFor(state.size, state.role, routeFamily);
-    if (normRoute !== null && normRoute !== defRoute) out.set('route', normRoute);
-  }
-  setIfNotDefault(out, 'seed', state.seed, DEFAULT_MAP_ANALYSIS_SEED);
-  if (!isNomadLayout && hasHerdChoiceFor(mapId, defaultSize, options?.hasHerdChoice)) setIfNotDefault(out, 'herd', state.herd, DEFAULT_MAP_ANALYSIS_HERD);
-  return out;
+  const enclosedKind = options?.enclosedKind ?? (options?.isOpenMap ? 'open' : undefined);
+  return (
+    serializeCanonicalMapDetailParams({
+      mapId,
+      size: state.size,
+      role: state.role,
+      route: state.route,
+      seed: state.seed,
+      herd: state.herd,
+      options: {
+        defaultSize: options?.defaultSize,
+        enclosedKind,
+        isScatteredNomad: options?.isScatteredNomad,
+        hasHerdChoice: options?.hasHerdChoice,
+      },
+    }) ?? new URLSearchParams({ map: mapId })
+  );
 }
 
 export interface CanonicalizeMapSearchInput {
@@ -221,8 +212,10 @@ export function buildMapShareUrlFromSearch(baseHref: string, canonicalSearch: st
 export const buildMapAnalysisShareUrl = (baseHref: string, mapId: string, state: MapAnalysisState, options?: SerializeMapAnalysisOptions): string =>
   buildMapShareUrlFromSearch(baseHref, serializeMapAnalysisParams(mapId, state, options).toString());
 
-export function buildMapSandboxHref(mapId: string, state: Pick<MapAnalysisState, 'size' | 'seed'>): string {
-  const sp = new URLSearchParams({ map: mapId });
-  if (state.size === '1v1' && state.seed !== DEFAULT_MAP_ANALYSIS_SEED) sp.set('tier', state.seed);
-  return `/sandbox?${sp.toString()}`;
+export function buildMapSandboxHref(
+  mapId: string,
+  state: Pick<MapAnalysisState, 'size' | 'seed'> & Partial<Pick<MapAnalysisState, 'role' | 'route' | 'herd'>>,
+  mode?: 'same_size' | 'convert_to_1v1',
+): string {
+  return buildDomainMapSandboxHref(mapId, state, mode);
 }

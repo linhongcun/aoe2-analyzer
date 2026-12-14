@@ -3,6 +3,7 @@ import { StaticRouter } from 'react-router-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
+import { setNomadTrialPublicEnabledForTest } from '../../src/domain/sandboxMapCapability';
 import {
   DEFAULT_INITIAL_SETUP_CONFIG,
   resolveOpeningState,
@@ -186,12 +187,25 @@ describe('useSandboxStartFlow & SandboxStartEditor 交互与回归守卫', () =>
 
   it('无城镇中心（游牧或通用无城）时不显示超人口自动补房提醒，有城镇中心超人口时正常显示', () => {
     const nomadOpening: InitialSetupConfig = { version: 1, preset: 'nomad', overrides: {} };
-    const hNomad = renderHarness(makeDraft({ civ: 'Franks', mapId: 'nomad', opening: nomadOpening }));
+    const hNomadOpen = renderHarness(makeDraft({ civ: 'Franks', mapId: 'nomad', opening: nomadOpening }));
     try {
-      expect(hNomad.hasTestId('cbo-nomad-restricted')).toBe(true);
-      expect(hNomad.hasTestId('cbo-overpop-hint')).toBe(false);
+      expect(hNomadOpen.hasTestId('cbo-nomad-restricted')).toBe(false);
+      expect(hNomadOpen.hasTestId('cbo-overpop-hint')).toBe(false);
     } finally {
-      hNomad.unmount();
+      hNomadOpen.unmount();
+    }
+
+    setNomadTrialPublicEnabledForTest(false);
+    try {
+      const hNomadGated = renderHarness(makeDraft({ civ: 'Franks', mapId: 'nomad', opening: nomadOpening }));
+      try {
+        expect(hNomadGated.hasTestId('cbo-nomad-restricted')).toBe(true);
+        expect(hNomadGated.hasTestId('cbo-overpop-hint')).toBe(false);
+      } finally {
+        hNomadGated.unmount();
+      }
+    } finally {
+      setNomadTrialPublicEnabledForTest(null);
     }
 
     const zeroTcOpening: InitialSetupConfig = {

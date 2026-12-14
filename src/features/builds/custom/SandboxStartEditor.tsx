@@ -45,6 +45,7 @@ export function SandboxStartEditor({
   core,
   flow,
   suppressAlert = false,
+  onAdoptNomadStart,
   onGoAutoHouses,
 }: {
   readonly draft: CustomBuildDraft;
@@ -53,6 +54,7 @@ export function SandboxStartEditor({
   readonly core: Core;
   readonly flow: StartFlow;
   readonly suppressAlert?: boolean;
+  readonly onAdoptNomadStart?: () => void;
   readonly onGoAutoHouses?: () => void;
 }) {
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -446,6 +448,16 @@ export function SandboxStartEditor({
             <strong>开局条件与地图不符</strong>
             <p>{opening.playability.reasonZh}</p>
             <div className="cbo-start-notice-actions">
+              {opening.playability.conflictKind === 'nomad_requires_3v_0s_0tc' && onAdoptNomadStart && (
+                <button
+                  type="button"
+                  className="cbo-start-notice-btn is-primary nw"
+                  data-testid="cbo-conflict-adopt-nomad"
+                  onClick={onAdoptNomadStart}
+                >
+                  采用游牧起点
+                </button>
+              )}
               <button
                 type="button"
                 className="cbo-start-notice-btn nw"
@@ -467,8 +479,51 @@ export function SandboxStartEditor({
         </div>
       )}
 
+      {!flow.hasDraftErrors && !showDecodeBanner && opening.playability.kind === 'missing_evidence' && (
+        <div className="cbo-start-notice is-warn" role="status" data-testid="cbo-start-missing-evidence">
+          <Icon name="triangle-alert" />
+          <div className="cbo-start-notice-body">
+            <strong>{opening.playability.headlineZh ?? '缺少试算依据'}</strong>
+            <p>{opening.playability.missingItemsZh[0]}</p>
+            <div className="cbo-start-notice-actions">
+              {opening.playability.canManualStockFill && (
+                <button
+                  type="button"
+                  className="cbo-start-notice-btn is-primary nw"
+                  data-testid="cbo-missing-fill-stock"
+                  onClick={() => flow.focusField('food')}
+                >
+                  填写库存
+                </button>
+              )}
+              {opening.playability.canViewFranksExample && (
+                <button
+                  type="button"
+                  className="cbo-start-notice-btn is-primary nw"
+                  data-testid="cbo-missing-franks-example"
+                  onClick={(e) => flow.handleViewFranksNomadExample(e.currentTarget)}
+                >
+                  查看法兰克算例
+                </button>
+              )}
+              <Link className="cbo-start-notice-btn nw" to="/maps?map=nomad">
+                查看原资料
+              </Link>
+              <button
+                type="button"
+                className="cbo-start-notice-btn nw"
+                onClick={() => flow.handleRecoverGenericStandard(false)}
+              >
+                恢复通用标准
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {!flow.hasDraftErrors &&
         opening.playability.kind === 'playable' &&
+        opening.playability.mode === 'generic_zero_tc_full' &&
         opening.townCenterCount === 0 && (
           <div className="cbo-start-notice is-info" data-testid="cbo-zero-tc-hint">
             <Icon name="info" />

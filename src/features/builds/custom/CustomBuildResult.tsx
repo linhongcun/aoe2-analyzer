@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
-import { BUILD_MAP_TIER_LABELS, clampStrategyAge, getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
+import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
+import { BUILD_MAP_TIER_LABELS, clampStrategyAge, getSandboxEconomyMapModel, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
@@ -18,11 +20,13 @@ import { countDraftOverrides, customBuildShareUrl, hasCustomOverrides, type Cust
 import { previewSteadyState, targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
 import { formatClockSec } from './sandboxHorizonCodec';
 import { resolveSandboxStartState } from './sandboxStartState';
+import { BlackForestTrialPanel } from './BlackForestTrialPanel';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import { ZeroTcNoLegalActionCard } from './OpeningLedgerSection';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
 import { SandboxDuelExportModal } from './SandboxDuelExportModal';
 import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
+import { buildSandboxReturnMapHref, formatOriginBannerZh } from './sandboxMapCodec';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
 
 const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
@@ -38,6 +42,8 @@ export function CustomBuildResult({
   result,
   baseline,
   recommendations,
+  trialKind = null,
+  blackForestChoke = null,
   shareQuery,
   core,
   ctx,
@@ -64,6 +70,8 @@ export function CustomBuildResult({
   result: CustomBuildPlanResult;
   baseline: CustomBuildPlanResult;
   recommendations: BaselineRecommendations;
+  trialKind?: 'bf_1v1' | null;
+  blackForestChoke?: BlackForestChokeStatus | null;
   shareQuery: string;
   core: Core;
   ctx: PlannerContext;
@@ -113,7 +121,15 @@ export function CustomBuildResult({
     : !previewOk
       ? '上方配置有冲突，修正后可重算'
       : '旧结果已过期';
-  const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
+  const isBfTrial = trialKind === 'bf_1v1';
+  const share = useShareLink({
+    stateKey: shareQuery,
+    maxLength: 1000,
+    successMessage: isBfTrial ? '已复制黑森林 1v1 单局样本试算。' : '已复制方案链接。',
+    failureMessage: isBfTrial
+      ? '未能自动复制。黑森林 1v1 单局样本试算。已选中完整链接，请手动复制。'
+      : '未能自动复制。已选中完整链接，请手动复制。',
+  });
   const shareReset = share.reset;
   const duelOpen = duel.open;
   const duelClose = duel.close;
@@ -159,15 +175,18 @@ export function CustomBuildResult({
       : '只产村民，无首兵';
   const targetSample = timing.at !== null && timeline?.timelineSeries ? findTimelineSeriesSampleAt(timeline.timelineSeries.samples, timing.at) : null;
   const targetPreview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
-  const targetSteady = targetPreview.ok ? targetPreview.steady : null;
+  const targetSteady = targetPreview.mode === 'plan' && targetPreview.ok ? targetPreview.steady : null;
   const sumT = v ? summaryText(v.top, targetZh) : { main: '没有卡点', sub: '' };
   const civ = civByEn(goal.civ);
   const bonusCount = timeline?.bonusVillagerEvents?.reduce((s, x) => s + x.count, 0) ?? 0;
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
   const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴不需要' : draft.house ? '开' : '关';
   const overrideCount = countDraftOverrides(draft.overrides);
-  const mapModel = getSandboxMapPhysicalModel(draft.mapId);
+  const mapModel = getSandboxEconomyMapModel(draft.mapId);
+  const isFullPlanMap = isSandboxFullPlanMapModel(mapModel);
   const herdPreset = mapModel && hasMapHerdChoice(mapModel) ? resolveMapHerdPreset(mapModel, draft.herd) : null;
+  const originBanner = formatOriginBannerZh(draft.mapOrigin ?? null, draft.mapId);
+  const originHref = draft.mapOrigin ? buildSandboxReturnMapHref({ origin: draft.mapOrigin, mapId: draft.mapId }) : null;
 
   const mineReport = useMemo(() => {
     if (!mapModel || !timeline?.mineralExtraction) return null;
@@ -182,7 +201,9 @@ export function CustomBuildResult({
     if (!mineReport) return undefined;
     const goldStep = mineReport.gold.status === 'depleted' ? mineReport.gold.depletedStep : null;
     const stoneStep = mineReport.stone.status === 'depleted' ? mineReport.stone.depletedStep : null;
-    return goldStep !== null || stoneStep !== null ? { goldStep, stoneStep, isOpenMap: mapModel?.topology.enclosedKind === 'open' } : undefined;
+    return goldStep !== null || stoneStep !== null
+      ? { goldStep, stoneStep, isOpenMap: mapModel?.topology.enclosedKind === 'open', enclosedKind: mapModel?.topology.enclosedKind }
+      : undefined;
   }, [mineReport, mapModel]);
   const buildingCostSummary = useMemo(() => {
     const totals = { food: 0, wood: 0, gold: 0, stone: 0 };
@@ -226,11 +247,22 @@ export function CustomBuildResult({
         <div>
           <h3 id="cbo-result-heading" tabIndex={-1}>{resultHeadingText}</h3>
           <p className="note">
-            {mapModel && <>{mapModel.name} 1v1 · {BUILD_MAP_TIER_LABELS[draft.tier]} · {herdPreset && <><span className="num nw">{herdPreset.shortLabelZh}</span> · </>}</>}
+            {mapModel && (
+              <>
+                {mapModel.name} <span className="num nw">1v1</span> · {isBfTrial ? '单局中位 · 非排位 · 探索视野（对局 526233032）· 两个方向只算一局' : BUILD_MAP_TIER_LABELS[draft.tier]} ·{' '}
+                {herdPreset && (
+                  <>
+                    <span className="num nw">{herdPreset.shortLabelZh}</span> ·{' '}
+                  </>
+                )}
+              </>
+            )}
             目标 {targetZh}时代 · 数据 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 走距 <span className="num nw">{walkLabel}</span> · <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
           </p>
         </div>
-        <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">{overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}</span>
+        <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
+          {isBfTrial ? '黑森林 1v1 · 单局样本试算' : overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}
+        </span>
         {solverError ? (
           <span className="cbo-status is-bad">生成失败</span>
         ) : isDirty ? (
@@ -246,7 +278,13 @@ export function CustomBuildResult({
           </>
         ) : (
           <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>
-            {result.status === 'feasible' ? '实算可行' : result.status === 'no_legal_action' ? '没有可行的第一步' : '未通过可行性门槛'}
+            {result.status === 'feasible'
+              ? isBfTrial
+                ? '单局样本下的开局估算'
+                : '实算可行'
+              : result.status === 'no_legal_action'
+                ? '没有可行的第一步'
+                : '未通过可行性门槛'}
           </span>
         )}
         <div className="cbo-actions">
@@ -254,18 +292,32 @@ export function CustomBuildResult({
             <Icon name="filter" /> 修改配置
           </button>
           <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
-            <Icon name="copy" /> 复制链接
+            <Icon name={share.copied ? 'check' : 'copy'} /> {share.copied ? '已复制' : isBfTrial ? '复制试算链接' : '复制链接'}
           </button>
-          <SandboxDuelLaunchButton
-            testId="cbo-steady-duel-btn"
-            variant="action"
-            label="送入单位 PK"
-            disabled={blocked || !timeline}
-            ariaDescribedBy={shareDescribed}
-            onOpen={(el) => duel.openAt(el, horizonEndSnap?.atSec)}
-          />
+          {!isBfTrial && (
+            <SandboxDuelLaunchButton
+              testId="cbo-steady-duel-btn"
+              variant="action"
+              label="送入单位 PK"
+              disabled={blocked || !timeline}
+              ariaDescribedBy={shareDescribed}
+              onOpen={(el) => duel.openAt(el, horizonEndSnap?.atSec)}
+            />
+          )}
         </div>
       </header>
+      {originBanner && (
+        <div className="sbx-origin-bar" data-testid="cbo-result-origin-banner">
+          <Icon name="git-branch" />
+          <span>{originBanner}</span>
+          {originHref && (
+            <Link className="bo-map-model-link nw" to={originHref}>
+              返回原资料
+              <Icon name="arrow-right" />
+            </Link>
+          )}
+        </div>
+      )}
 
       {isDirty && (
         <div className="cbo-stale-banner" role="status" data-testid="cbo-stale-banner">
@@ -420,6 +472,9 @@ export function CustomBuildResult({
               </dl>
             </section>
           )}
+          {isBfTrial && mapModel && blackForestChoke && (
+            <BlackForestTrialPanel model={mapModel} choke={blackForestChoke} deerCount={draft.deer} civZh={civ?.zh ?? '通用文明'} />
+          )}
           {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
           <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
           {result.feasibilityNotes.length > 0 && <ol className="cbo-turning ds-grid-sm">{result.feasibilityNotes.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ol>}
@@ -432,7 +487,7 @@ export function CustomBuildResult({
             set={(key, value) => key === 'step' && setStep(value === null ? null : Number(value) - 1)} depletedSteps={depletedSteps}
             openingLedger={result.openingLedger ?? timeline.openingLedger ?? null}
           />
-          {mapModel && (
+          {isFullPlanMap && mapModel && (
             <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
               <LazySandboxMapStrategySlot
                 model={mapModel}
@@ -442,6 +497,7 @@ export function CustomBuildResult({
                 tier={draft.tier}
                 herd={draft.herd}
                 planTargetAge={clampStrategyAge(draft.targetAge)}
+                startingScoutCount={startScouts}
                 suppressAlert={suppressAlert || result.status !== 'feasible'}
                 hasInvalidHarassment={false}
                 harassmentEvents={draft.harassmentEvents}
@@ -509,6 +565,15 @@ export function CustomBuildResult({
               <Icon name="refresh-cw" /> 重新生成方案
             </button>
           </>
+        ) : isBfTrial ? (
+          <>
+            <button type="button" className="cbo-mobile-secondary" onClick={onEdit}>
+              修改配置<small>返回黑森林试算</small>
+            </button>
+            <button type="button" className="cbo-mobile-primary" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
+              <Icon name={share.copied ? 'check' : 'copy'} /> {share.copied ? '已复制' : '复制试算链接'}
+            </button>
+          </>
         ) : (
           <>
             <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}><Icon name="copy" /> 复制链接</button>
@@ -516,7 +581,7 @@ export function CustomBuildResult({
           </>
         )}
       </div>
-      {!isDirty && duel.open && timeline && (
+      {!isBfTrial && !isDirty && duel.open && timeline && (
         <SandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={resultHeadingText} />
       )}
     </section>

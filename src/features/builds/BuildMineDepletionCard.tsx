@@ -2,18 +2,20 @@
  * 墙内安全矿消耗与扩张拐点统一四态卡片（issue 1868）。
  * 兼容自定义开局规划（含 +60 分钟有界稳态外推）与经典时间线（无稳态外推）。
  */
-import { BUILD_MAP_TIER_LABELS, getSandboxMapPhysicalModel } from '../../domain/buildMapEnv';
+import { BUILD_MAP_TIER_LABELS, getSandboxEconomyMapModel } from '../../domain/buildMapEnv';
 import type { BuildMineDepletionReport, MineDepletionStatus, MineResourceEvaluation, NonMineMineralNotes } from '../../domain/buildMineDepletion';
 import type { DistanceTier } from '../../domain/mapModelTypes';
 import { Icon } from '../../shared/ui/Icon';
 import { mmss } from './timelineModel';
 import './buildMapEnv.css';
 
+type MineAreaMode = 'open' | 'walled' | 'forest_choke';
+
 const fmtInt = (val: number) => Math.round(val).toLocaleString('zh-CN');
 const fmtDec = (val: number, maxDecimals = 1) =>
   (Math.round(val * 10 ** maxDecimals) / 10 ** maxDecimals).toLocaleString('zh-CN', { maximumFractionDigits: maxDecimals });
 
-const STATUS_META: Readonly<Record<MineDepletionStatus, { readonly label: string; readonly cls: string }>> = {
+const WALLED_STATUS_META: Readonly<Record<MineDepletionStatus, { readonly label: string; readonly cls: string }>> = {
   safe: { label: '规划内未触顶', cls: 'is-good' },
   approaching: { label: '接近上限提醒', cls: 'is-warn' },
   depleted: { label: '已触顶 · 须控外矿', cls: 'is-bad' },
@@ -26,6 +28,19 @@ const OPEN_STATUS_META: Readonly<Record<MineDepletionStatus, { readonly label: s
   depleted: { label: '已超主矿 · 须转副/三矿', cls: 'is-bad' },
   insufficient_evidence: { label: '容量待核验', cls: 'is-neutral' },
 };
+
+const FOREST_CHOKE_STATUS_META: Readonly<Record<MineDepletionStatus, { readonly label: string; readonly cls: string }>> = {
+  safe: { label: '试算内未超主空地矿', cls: 'is-good' },
+  approaching: { label: '接近主空地矿上限', cls: 'is-warn' },
+  depleted: { label: '已超主空地矿 · 须控外圈矿', cls: 'is-bad' },
+  insufficient_evidence: { label: '容量待核验', cls: 'is-neutral' },
+};
+
+function statusMetaFor(mode: MineAreaMode): Readonly<Record<MineDepletionStatus, { readonly label: string; readonly cls: string }>> {
+  if (mode === 'open') return OPEN_STATUS_META;
+  if (mode === 'forest_choke') return FOREST_CHOKE_STATUS_META;
+  return WALLED_STATUS_META;
+}
 
 function buildExclusionNote(res: 'gold' | 'stone', evalItem: MineResourceEvaluation, notes: NonMineMineralNotes): string | null {
   const parts: string[] = [];
@@ -56,13 +71,13 @@ function MineResourceCard({
   item,
   notes,
   allowExtrapolation,
-  isOpen,
+  mineAreaMode,
   tileCount,
 }: {
   readonly item: MineResourceEvaluation;
   readonly notes: NonMineMineralNotes;
   readonly allowExtrapolation: boolean;
-  readonly isOpen: boolean;
+  readonly mineAreaMode: MineAreaMode;
   readonly tileCount: number | null;
 }) {
   const isGold = item.resource === 'gold';
@@ -70,20 +85,28 @@ function MineResourceCard({
   const unit = isGold ? '金' : '石';
   const minerLabel = isGold ? '采金民' : '采石民';
   const mainMineLabel = isGold ? '主金' : '主石';
-  const meta = (isOpen ? OPEN_STATUS_META : STATUS_META)[item.status];
+  const meta = statusMetaFor(mineAreaMode)[item.status];
   const note = buildExclusionNote(item.resource, item, notes);
 
   if (item.status === 'insufficient_evidence' || item.cap === null || item.ratio === null) {
     return (
       <div className="bo-mine-item is-insufficient" data-mine-resource={item.resource} data-mine-status="insufficient_evidence">
         <div className="bo-mine-item-head">
-          <h4>{isOpen ? `${mainMineLabel}（容量待核验）` : `墙内${resName}（容量待核验）`}</h4>
+          <h4>
+            {mineAreaMode === 'open'
+              ? `${mainMineLabel}（容量待核验）`
+              : mineAreaMode === 'forest_choke'
+                ? `主空地${resName}（容量待核验）`
+                : `墙内${resName}（容量待核验）`}
+          </h4>
           <span className={`bo-map-pill nw ${meta.cls}`}>{meta.label}</span>
         </div>
         <p className="bo-mine-body">
-          {isOpen
+          {mineAreaMode === 'open'
             ? '上游地图模型未提供可核验主矿容量上限，此处保持「证据不足」，不输出假占比或假耗尽时刻。'
-            : '上游地图模型未提供可核验墙内容量上限，此处保持「证据不足」，不输出假占比或假耗尽时刻。'}
+            : mineAreaMode === 'forest_choke'
+              ? '上游地图模型未提供可核验主空地矿容量上限，此处保持「证据不足」，不输出假占比或假耗尽时刻。'
+              : '上游地图模型未提供可核验墙内容量上限，此处保持「证据不足」，不输出假占比或假耗尽时刻。'}
         </p>
         {item.minedGross > 0 && (
           <p className="bo-mine-sub">
@@ -104,10 +127,15 @@ function MineResourceCard({
     <div className={`bo-mine-item is-${item.status}`} data-mine-resource={item.resource} data-mine-status={item.status}>
       <div className="bo-mine-item-head">
         <h4>
-          {isOpen ? (
+          {mineAreaMode === 'open' ? (
             <>
               {mainMineLabel}（{tileCount !== null ? <span className="num nw">{tileCount} 块</span> : null}
               {tileCount !== null ? ' · ' : ''}开放暴露）
+            </>
+          ) : mineAreaMode === 'forest_choke' ? (
+            <>
+              主空地{resName}（{tileCount !== null ? <span className="num nw">{tileCount} 块</span> : null}
+              {tileCount !== null ? ' · ' : ''}单局参照）
             </>
           ) : (
             `墙内${resName}`
@@ -164,14 +192,20 @@ function MineResourceCard({
 
       {item.status === 'approaching' && (
         <p className="bo-mine-hint is-warn">
-          {isOpen ? '已达到主矿 80% 预警线，开放图须提前侦察并保护本侧副/三金或副石转场点。' : '已达到 80% 预警线，再拍堡或补城镇中心前须先控墙外近矿。'}
+          {mineAreaMode === 'open'
+            ? '已达到主矿 80% 预警线，开放图须提前侦察并保护本侧副/三金或副石转场点。'
+            : mineAreaMode === 'forest_choke'
+              ? '已达到主空地 80% 预警线，推进或续产前须留意林道与外圈矿点控制。'
+              : '已达到 80% 预警线，再拍堡或补城镇中心前须先控墙外近矿。'}
         </p>
       )}
       {item.status === 'depleted' && (
         <p className="bo-mine-hint is-bad">
-          {isOpen
+          {mineAreaMode === 'open'
             ? '规划已超出主矿名义容量（持续记录缺口，不中断模拟），须转采本侧副/三金（4+4 块）或副石（4 块），或依托中场圣物/市场。'
-            : '规划已超出墙内名义容量（持续记录缺口，不中断模拟），须提前开门控墙外近矿或转中场圣物/市场。'}
+            : mineAreaMode === 'forest_choke'
+              ? '试算已超出主空地名义容量（持续记录缺口，不中断模拟），须依托林道与外圈矿点或市场补给。'
+              : '规划已超出墙内名义容量（持续记录缺口，不中断模拟），须提前开门控墙外近矿或转中场圣物/市场。'}
         </p>
       )}
 
@@ -196,16 +230,22 @@ function MineResourceCard({
                   {fmtDec(item.extrapolation.drainPerMin, 1)} {unit}/分
                 </span>
                 ），观察窗后可持续约 <span className="num nw">{fmtDec(item.extrapolation.sustainableMinutes, 1)} 分钟</span>，预计{' '}
-                <strong className="num nw">约 {mmss(item.extrapolation.estimatedDepletedAt)}</strong> 耗尽{isOpen ? mainMineLabel : `墙内${mainMineLabel}`}。
+                <strong className="num nw">约 {mmss(item.extrapolation.estimatedDepletedAt)}</strong> 耗尽
+                {mineAreaMode === 'open' ? mainMineLabel : mineAreaMode === 'forest_choke' ? `主空地${mainMineLabel}` : `墙内${mainMineLabel}`}。
               </p>
               <p className="bo-mine-extrap-action">
-                {isOpen ? '建议在此节点前准备转采本侧副/三金或副石，并做好开放地形防骚扰布防。' : '建议在此节点前开门控墙外近矿或争夺中场圣物。'}
+                {mineAreaMode === 'open'
+                  ? '建议在此节点前准备转采本侧副/三金或副石，并做好开放地形防骚扰布防。'
+                  : mineAreaMode === 'forest_choke'
+                    ? '建议在此节点前控制林道与外圈矿点或准备市场贸易。'
+                    : '建议在此节点前开门控墙外近矿或争夺中场圣物。'}
               </p>
             </>
           )}
           {item.extrapolation.kind === 'safe_beyond_60m' && (
             <p>
-              观察窗后 <span className="num nw">60 分钟</span>内预计不会耗尽（<span className="num nw">+60 分钟</span>时{isOpen ? '主矿' : '墙内'}仍余约{' '}
+              观察窗后 <span className="num nw">60 分钟</span>内预计不会耗尽（<span className="num nw">+60 分钟</span>时
+              {mineAreaMode === 'open' ? '主矿' : mineAreaMode === 'forest_choke' ? '主空地' : '墙内'}仍余约{' '}
               <span className="num nw">
                 {fmtInt(item.extrapolation.remainingAfter60m)} {unit}
               </span>
@@ -228,9 +268,11 @@ export function BuildMineDepletionCard({
   readonly tier: DistanceTier;
   readonly allowExtrapolation: boolean;
 }) {
-  const mapModel = getSandboxMapPhysicalModel(report.mapId);
-  const isOpen = mapModel?.topology.enclosedKind === 'open';
-  const scriptBase = mapModel?.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms';
+  const mapModel = getSandboxEconomyMapModel(report.mapId);
+  const enclosedKind = mapModel?.topology.enclosedKind;
+  const mineAreaMode: MineAreaMode =
+    enclosedKind === 'open' ? 'open' : enclosedKind === 'forest_choke' ? 'forest_choke' : 'walled';
+  const scriptBase = mapModel?.rmsAnchor.scriptFile.split('/').pop() ?? `${report.mapName} RMS`;
   const goldTiles = mapModel ? mapModel.zones.inside.gold.clusters.reduce((s, c) => s + c.tiles, 0) : null;
   const stoneTiles = mapModel ? mapModel.zones.inside.stone.clusters.reduce((s, c) => s + c.tiles, 0) : null;
 
@@ -239,18 +281,31 @@ export function BuildMineDepletionCard({
       <div className="bo-mine-head">
         <div className="bo-mine-title-row">
           <Icon name="database" />
-          <h3 id="bo-mine-card-title">{isOpen ? '主矿名义容量参照（开放图无围墙）' : '墙内安全矿消耗与扩张拐点'}</h3>
+          <h3 id="bo-mine-card-title">
+            {mineAreaMode === 'open'
+              ? '主矿名义容量参照（开放图无围墙）'
+              : mineAreaMode === 'forest_choke'
+                ? '主空地名义矿量参照（单局样本）'
+                : '墙内安全矿消耗与扩张拐点'}
+          </h3>
         </div>
         <div className="bo-mine-badges">
           <span className="bo-map-pill is-link nw">
-            {report.mapName} <span className="num nw">1v1</span> · {BUILD_MAP_TIER_LABELS[tier]}档位
+            {report.mapName} <span className="num nw">1v1</span> ·{' '}
+            {mineAreaMode === 'forest_choke' ? '单局中位' : `${BUILD_MAP_TIER_LABELS[tier]}档位`}
           </span>
-          <span className="bo-map-pill nw">{isOpen ? `按 ${scriptBase} 主矿毛量估算` : '按 RMS 名义毛量估算'}</span>
+          <span className="bo-map-pill nw">
+            {mineAreaMode === 'open'
+              ? `按 ${scriptBase} 主矿毛量估算`
+              : mineAreaMode === 'forest_choke'
+                ? `按 ${scriptBase} 主空地毛量估算`
+                : '按 RMS 名义毛量估算'}
+          </span>
         </div>
       </div>
 
       <p className="bo-mine-boundary">
-        {isOpen ? (
+        {mineAreaMode === 'open' ? (
           <>
             独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase} 主矿名义毛量估算（主金{' '}
             <span className="num nw">{goldTiles ?? 7} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 5600)} 金</span> / 主石{' '}
@@ -258,9 +313,16 @@ export function BuildMineDepletionCard({
             ），开放图资源暴露须主动防骚扰，超主矿后须转本侧副/三金或副石。
             {!allowExtrapolation ? '经典模板已按模拟时间线实采核算，无落地后稳态外推。' : ''}
           </>
+        ) : mineAreaMode === 'forest_choke' ? (
+          <>
+            独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase} 主空地名义毛量估算（主金+副金{' '}
+            <span className="num nw">{goldTiles ?? 11} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 8800)} 金</span> / 主石{' '}
+            <span className="num nw">{stoneTiles ?? 5} 块</span> <span className="num nw">{fmtInt(report.stone.cap ?? 1750)} 石</span>
+            ），单局样本不代表所有林道封闭或外圈刷矿变体。
+          </>
         ) : (
           <>
-            独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 Arena.rms
+            独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase}{' '}
             名义毛量估算，未计极端种子矿点刷到墙外或被树阻挡。
             {!allowExtrapolation ? '经典模板按已模拟时间线实采核算，无落地持续稳态外推。' : ''}
           </>
@@ -268,8 +330,8 @@ export function BuildMineDepletionCard({
       </p>
 
       <div className="bo-mine-grid">
-        <MineResourceCard item={report.gold} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} isOpen={isOpen} tileCount={goldTiles} />
-        <MineResourceCard item={report.stone} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} isOpen={isOpen} tileCount={stoneTiles} />
+        <MineResourceCard item={report.gold} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} mineAreaMode={mineAreaMode} tileCount={goldTiles} />
+        <MineResourceCard item={report.stone} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} mineAreaMode={mineAreaMode} tileCount={stoneTiles} />
       </div>
     </section>
   );

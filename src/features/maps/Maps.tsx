@@ -2,9 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../data/mapCatalog';
 import { getMapAvailableMatchSizes, getMapPhysicalModel, hasMultiSizeMapModels, MAP_MODELS_ALL } from '../../data/mapModels';
-import { isSandboxSupportedMapId } from '../../domain/buildMapEnv';
 import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
 import { getDefaultMatchSizeForMap, isMapMatchSize } from '../../domain/mapSpatial';
+import { mapDetailSandboxCtaLabelZh, resolveSandboxMapCapability } from '../../domain/sandboxMapCapability';
 import { CatalogShell } from '../../shared/ui/CatalogShell';
 import { Icon } from '../../shared/ui/Icon';
 import { useMediaQuery } from '../../shared/ui/ToolShell';
@@ -306,17 +306,24 @@ export default function Maps() {
                   </h3>
                   {physicalModel && (
                     <div className="map-detail-actions ds-row">
-                      {parsedMapParams && isSandboxSupportedMapId(selected.id) && (
-                        <Link
-                          className="map-sandbox-link ds-row-sm"
-                          data-testid="map-sandbox-link"
-                          to={buildMapSandboxHref(selected.id, parsedMapParams.state)}
-                        >
-                          <Icon name="compass" className="ic" />
-                          <span>{parsedMapParams.state.size === '1v1' ? '进入沙盘推演' : '进入沙盘推演（1v1 模型）'}</span>
-                          <Icon name="arrow-right" className="ic" />
-                        </Link>
-                      )}
+                      {(() => {
+                        if (!parsedMapParams) return null;
+                        const cap = resolveSandboxMapCapability(selected.id, parsedMapParams.state.size);
+                        const cta = mapDetailSandboxCtaLabelZh(cap);
+                        if (!cta) return null;
+                        return (
+                          <Link
+                            className="map-sandbox-link ds-row-sm"
+                            data-testid="map-sandbox-link"
+                            data-sandbox-kind={cap.kind}
+                            to={buildMapSandboxHref(selected.id, parsedMapParams.state)}
+                          >
+                            <Icon name="compass" className="ic" />
+                            <span>{cta}</span>
+                            <Icon name="arrow-right" className="ic" />
+                          </Link>
+                        );
+                      })()}
                       <button type="button" className="map-share-btn ds-subcard ds-row-sm" onClick={handleCopyAnalysisLink}>
                         <Icon name={share.copied ? 'check' : 'link'} className="ic" />
                         <span>{share.copied ? '已复制分析链接' : '复制分析链接'}</span>
