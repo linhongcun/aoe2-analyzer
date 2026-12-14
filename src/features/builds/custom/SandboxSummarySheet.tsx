@@ -19,7 +19,18 @@ export function SandboxSummarySheet({ open, onClose, contextLabel, children }: {
     return () => {
       cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
-      restoreRef.current?.focus?.({ preventScroll: true });
+      const restore = restoreRef.current;
+      requestAnimationFrame(() => {
+        if (!restore?.isConnected) return;
+        restore.focus({ preventScroll: true });
+        const bar = [...document.querySelectorAll<HTMLElement>('.cbo-mobile-actions')].find((el) => el.getClientRects().length > 0);
+        if (!bar || bar.contains(restore)) return;
+        const rect = restore.getBoundingClientRect();
+        const visibleBottom = bar.getBoundingClientRect().top - 10;
+        const visibleTop = (document.querySelector<HTMLElement>('.topbar')?.getBoundingClientRect().bottom ?? 0) + 10;
+        if (rect.bottom > visibleBottom) window.scrollBy({ top: rect.bottom - visibleBottom, left: 0, behavior: 'auto' });
+        else if (rect.top < visibleTop) window.scrollBy({ top: rect.top - visibleTop, left: 0, behavior: 'auto' });
+      });
     };
   }, [open]);
 

@@ -1,7 +1,166 @@
-import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import {
+  applyTheme,
+  expect,
+  expectNoHorizontalOverflow,
+  expectNoWrappedNums,
+  hashParams,
+  test,
+  type Locator,
+  type OpenHashOptions,
+  type Page,
+} from './fixtures';
 
 const ARROW = String.fromCharCode(0x2192);
 const DOUBLE_STABLE_HASH = '/sandbox?v=1&civ=Franks&bld=101:2,103:1&prod=83:109:1,38:101:2';
+
+async function expectStepperGeometry(row: Locator, label: string): Promise<void> {
+  const metrics = await row.locator('.cbo-stepper').evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return {
+      clientWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      scrollLeft: el.scrollLeft,
+      left: rect.left,
+      right: rect.right,
+      width: rect.width,
+      parts: [...el.children].map((part) => {
+        const r = part.getBoundingClientRect();
+        return { tag: part.tagName, text: (part.textContent ?? '').trim(), left: r.left, right: r.right, width: r.width, height: r.height };
+      }),
+    };
+  });
+  expect(metrics.width, `${label} 步进器外层宽度`).toBeGreaterThanOrEqual(118);
+  expect(metrics.scrollWidth, `${label} 步进器无内部横向裁切`).toBeLessThanOrEqual(metrics.clientWidth);
+  expect(metrics.scrollLeft, `${label} 步进器无内部横滚`).toBe(0);
+  for (const part of metrics.parts) {
+    expect(part.left, `${label} ${part.text || '按钮'} 左界`).toBeGreaterThanOrEqual(metrics.left - 0.5);
+    expect(part.right, `${label} ${part.text || '按钮'} 右界`).toBeLessThanOrEqual(metrics.right + 0.5);
+    if (part.tag === 'BUTTON') {
+      expect(part.width, `${label} 按钮宽`).toBeGreaterThanOrEqual(44);
+      expect(part.height, `${label} 按钮高`).toBeGreaterThanOrEqual(44);
+    }
+  }
+}
+
+async function clickStepperButton(button: Locator, label: string): Promise<void> {
+  await button.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
+  const hit = await button.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const hitEl = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return Boolean(hitEl && (hitEl === el || el.contains(hitEl)));
+  });
+  expect(hit, `${label} 中心真实命中自身`).toBe(true);
+  await button.click();
+}
+
+async function activeFocusHitInfo(page: Page) {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    const rect = el?.getBoundingClientRect();
+    const bar = [...document.querySelectorAll<HTMLElement>('.cbo-mobile-actions')].find((x) => x.getClientRects().length > 0)?.getBoundingClientRect();
+    const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+    return {
+      testid: el instanceof HTMLElement ? el.getAttribute('data-testid') : null,
+      text: el?.textContent?.trim().slice(0, 40) ?? '',
+      bottom: rect?.bottom ?? 0,
+      top: rect?.top ?? 0,
+      barTop: bar?.top ?? null,
+      hitInside: Boolean(el instanceof HTMLElement && hit && (hit === el || el.contains(hit))),
+      scrollY: window.scrollY,
+    };
+  });
+}
+
+function expectFocusClearOfBar(info: Awaited<ReturnType<typeof activeFocusHitInfo>>, label: string): void {
+  expect(info.hitInside, `${label} 焦点中心命中自身`).toBe(true);
+  expect(info.barTop, `${label} 固定底栏存在`).not.toBeNull();
+  expect(info.bottom, `${label} 焦点底边在固定底栏上方：${JSON.stringify(info)}`).toBeLessThan((info.barTop ?? 0) - 1);
+}
+
+async function waitForFocusClearOfBar(page: Page, label: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const info = await activeFocusHitInfo(page);
+        return info.hitInside && info.barTop !== null && info.bottom < info.barTop - 1;
+      },
+      { timeout: 1500, message: `${label} 焦点最终避让固定底栏` },
+    )
+    .toBe(true);
+  expectFocusClearOfBar(await activeFocusHitInfo(page), label);
+}
+
+function injectForcedPlannerError(source: string): { body: string; patched: boolean } {
+  const force = `if(new URLSearchParams(location.hash.split('?')[1]??'').has('forceSolveError'))throw new Error('Playwright forced planner failure');`;
+  const devNeedle = 'export function planDraft(ctx, draft) {';
+  if (source.includes(devNeedle)) return { body: source.replace(devNeedle, `${devNeedle}${force}`), patched: true };
+  let searchFrom = 0;
+  for (;;) {
+    const marker = source.indexOf('.messageZh', searchFrom);
+    if (marker < 0) break;
+    const windowStart = Math.max(0, marker - 1000);
+    const segment = source.slice(windowStart, marker);
+    const matches = [...segment.matchAll(/function\s+[A-Za-z_$][\w$]*\([^)]*\)\{return\s+[A-Za-z_$][\w$]*\([^}]*?\)\}/g)];
+    if (matches.length >= 2) {
+      const match = matches[matches.length - 1]!;
+      const bodyStart = windowStart + match.index! + match[0].indexOf('{') + 1;
+      return { body: `${source.slice(0, bodyStart)}${force}${source.slice(bodyStart)}`, patched: true };
+    }
+    searchFrom = marker + 1;
+  }
+  return { body: source, patched: false };
+}
+
+type OpenHash = (hash: string, opts?: OpenHashOptions) => Promise<void>;
+
+async function openVisibleSummary(page: Page, openHash: OpenHash, hash: string, width: number, height: number, theme: 'light' | 'dark'): Promise<Locator> {
+  const targetHash = `#${hash.startsWith('/') ? hash : `/${hash}`}`;
+  if (page.url().startsWith('http') && new URL(page.url()).hash === targetHash) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await applyTheme(page, theme);
+    await expect(page.locator('[data-testid="cbo-start-overview"]')).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+  } else {
+    await openHash(hash, { ready: '[data-testid="cbo-start-overview"]', viewport: { width, height }, theme, waitFonts: true });
+  }
+  if (width < 961) {
+    if ((await page.getByTestId('cbo-summary-sheet').count()) === 0) await page.getByTestId('cbo-inline-summary-open').click();
+    await expect(page.getByTestId('cbo-summary-sheet')).toBeVisible();
+  }
+  const scroll = page.locator('.cbo-steady-scroll:visible').first();
+  await expect(scroll).toBeVisible();
+  return scroll;
+}
+
+async function expectSteadyTextWithinScroll(scroll: Locator, label: string): Promise<void> {
+  const report = await scroll.evaluate((box) => {
+    const bounds = box.getBoundingClientRect();
+    const offenders: { text: string; left: number; right: number; parent: string }[] = [];
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || !(node.parentElement instanceof HTMLElement)) continue;
+      if (node.parentElement.closest('[aria-hidden="true"]')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (!rect.width || !rect.height) continue;
+        if (rect.left < bounds.left - 0.5 || rect.right > bounds.right + 0.5) {
+          offenders.push({
+            text: node.textContent.trim().slice(0, 80),
+            left: Math.round(rect.left * 10) / 10,
+            right: Math.round(rect.right * 10) / 10,
+            parent: node.parentElement.className,
+          });
+          break;
+        }
+      }
+    }
+    return { offenders, clientWidth: box.clientWidth, scrollWidth: box.scrollWidth, left: bounds.left, right: bounds.right };
+  });
+  expect(report.scrollWidth, `${label} 摘要容器无内部横向撑宽：${JSON.stringify(report)}`).toBeLessThanOrEqual(report.clientWidth);
+  expect(report.offenders, `${label} 摘要文本均在可见右界内`).toEqual([]);
+}
 
 test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效恢复', () => {
   test('冷开双端首屏、摘要抽屉焦点往返与未生成零时间', async ({ page, openHash }) => {
@@ -124,7 +283,10 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     const militaryBox = await page.locator('.cbo-prod-row.is-military').first().boundingBox();
     const tcBox = await page.locator('.cbo-prod-row.is-tc').boundingBox();
     expect(militaryBox && tcBox && militaryBox.y < tcBox.y).toBe(true);
-    const mobileRowTracks = await page.locator('.cbo-prod-row.is-military').first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    const mobileRowTracks = await page
+      .locator('.cbo-prod-row.is-military')
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
     expect(mobileRowTracks).toBe(3);
 
     await page.getByRole('button', { name: /第 1 行马厩骑士生产数量减少/ }).click();
@@ -197,6 +359,135 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('首渔船');
     await expect(page.getByTestId('cbo-start-target')).toContainText('经济产出 · 村民 2.4 人/分、渔船 1.5 个/分');
     await expect(page.getByTestId('cbo-start-target')).toContainText('无军队生产');
+  });
+
+  test('390 至 1280 各临界宽度产民与生产行步进器完整可见且真实加减', async ({ page, openHash }) => {
+    test.setTimeout(150_000);
+    for (const width of [390, 961, 1020, 1024, 1100, 1141, 1280]) {
+      const viewport = { width, height: width === 1280 ? 900 : width === 390 ? 844 : 880 };
+      if (width === 390) await openHash('/sandbox', { ready: '.cbo-form', viewport });
+      else {
+        await page.setViewportSize(viewport);
+        await page.reload();
+        await expect(page.locator('.cbo-form')).toBeVisible({ timeout: 15_000 });
+      }
+      await page.getByRole('button', { name: '额外城镇中心数量增加' }).click();
+      await page.getByTestId('cbo-quick-add-101').click();
+      await expect(page.locator('.cbo-prod-row.is-military')).toHaveCount(1);
+
+      for (const [name, row] of [
+        ['产民行', page.locator('.cbo-prod-row.is-tc')],
+        ['马厩生产行', page.locator('.cbo-prod-row.is-military')],
+      ] as const) {
+        await expectStepperGeometry(row, `${width}px ${name}`);
+        const stepper = row.locator('.cbo-stepper');
+        const minus = stepper.locator('button').first();
+        const plus = stepper.locator('button').last();
+        const value = stepper.locator('span').first();
+        await expect(value).toHaveText('1');
+        await clickStepperButton(plus, `${width}px ${name}加号`);
+        await expect(value).toHaveText('2');
+        await clickStepperButton(minus, `${width}px ${name}减号`);
+        await expect(value).toHaveText('1');
+      }
+      await expect(page.locator('.cbo-prod-row.is-tc [role="switch"]')).toHaveAttribute('aria-checked', 'true');
+    }
+  });
+
+  test('360x800 与 390x844 自然 Tab 及摘要 Esc 回焦均避让固定底栏', async ({ page, openHash }) => {
+    test.setTimeout(90_000);
+    for (const [width, height] of [
+      [360, 800],
+      [390, 844],
+    ] as const) {
+      if (width === 360) await openHash('/sandbox', { ready: '.cbo-form', viewport: { width, height } });
+      else {
+        await page.setViewportSize({ width, height });
+        await page.reload();
+        await expect(page.locator('.cbo-form')).toBeVisible({ timeout: 15_000 });
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const rows = [];
+      for (let i = 0; i < 12; i += 1) {
+        await page.keyboard.press('Tab');
+        rows.push(await activeFocusHitInfo(page));
+      }
+      expect(rows[7]?.testid).toBe('cbo-inline-summary-open');
+      rows.forEach((info, index) => expectFocusClearOfBar(info, `${width}x${height} 第 ${index + 1} 站`));
+
+      for (let i = 0; i < 4; i += 1) await page.keyboard.press('Shift+Tab');
+      await expect(page.getByTestId('cbo-inline-summary-open')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('cbo-summary-sheet')).toBeVisible();
+      await expect(page.locator('.cbo-sheet-close')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('cbo-summary-sheet')).toHaveCount(0);
+      await expect(page.getByTestId('cbo-inline-summary-open')).toBeFocused();
+      await waitForFocusClearOfBar(page, `${width}x${height} Esc 回焦`);
+    }
+  });
+
+  test('摘要三路军队与 360 极端收支按项换行且不越过容器可见右界', async ({ page, openHash }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = () => 1;
+      window.cancelAnimationFrame = () => undefined;
+    });
+    const triple = '/sandbox?v=1&civ=Franks&prod=83:109:1,74:12:1,38:101:1,4:87:1';
+    for (const [width, height, theme] of [
+      [360, 800, 'light'],
+      [390, 844, 'dark'],
+      [961, 880, 'light'],
+      [1280, 900, 'dark'],
+    ] as const) {
+      const scroll = await openVisibleSummary(page, openHash, triple, width, height, theme);
+      await expect(page.locator('[data-testid="cbo-start-target"]:visible').first()).toContainText('步弓手');
+      await expectSteadyTextWithinScroll(scroll, `${width}px 三路军队`);
+      await expectNoWrappedNums(page, '.cbo-steady-scroll:visible', `${width}px 三路军队数字单项不折行`);
+    }
+
+    for (const [hash, theme, label] of [
+      ['/sandbox?v=1&civ=Franks&age=2&prod=83:109:1,75:12:4,128:84:4,448:101:4', 'light', '142 人极端目标'],
+      ['/sandbox?v=1&civ=Ethiopians&age=4&prod=83:109:1,550:49:4,588:49:4,1018:82:2', 'dark', '347 人极端目标'],
+    ] as const) {
+      const scroll = await openVisibleSummary(page, openHash, hash, 360, 800, theme);
+      await expect(page.locator('[data-testid="cbo-steady-allocation"]:visible').first()).toContainText('木材');
+      await expectSteadyTextWithinScroll(scroll, `360px ${theme} ${label}`);
+      await expectNoWrappedNums(page, '.cbo-steady-scroll:visible', `360px ${theme} ${label}数字单项不折行`);
+    }
+  });
+
+  test.describe('求解异常与回放状态契约', () => {
+    test.use({ allowConsoleErrors: true });
+
+    test('cbo-solve-error 出现时 replay state 显式为 error 且正常重放恢复 ready', async ({ page, openHash }) => {
+      test.setTimeout(90_000);
+      let patched = false;
+      await page.route('**/*', async (route) => {
+        if (route.request().resourceType() !== 'script') {
+          await route.continue();
+          return;
+        }
+        const response = await route.fetch();
+        const injected = injectForcedPlannerError(await response.text());
+        patched ||= injected.patched;
+        await route.fulfill({ response, body: injected.body });
+      });
+
+      await openHash('/sandbox?v=1&civ=Franks&prod=83:109:1&forceSolveError=1', {
+        ready: '[data-testid="cbo-solve-error"]',
+        viewport: { width: 1280, height: 900 },
+      });
+      expect(patched, '测试应确实注入 planDraft 故障').toBe(true);
+      await expect(page.getByTestId('cbo-solve-error')).toContainText('方案生成失败');
+      await expect(page.locator('.cbo[data-sandbox-replay-state]')).toHaveAttribute('data-sandbox-replay-state', 'error');
+      await expect(page.getByTestId('cbo-solve-error').getByRole('button', { name: '重试', exact: true })).toBeVisible();
+      await expect(page.locator('#cbo-solve-error-edit')).toBeVisible();
+
+      await openHash('/sandbox?v=1&civ=Franks&prod=83:109:1', { ready: '.cbo-result' });
+      await expect(page.locator('.cbo[data-sandbox-replay-state]')).toHaveAttribute('data-sandbox-replay-state', 'ready');
+      await expect(page.getByTestId('cbo-solve-error')).toHaveCount(0);
+    });
   });
 
   test('唯一骑士目标降封建后移除并恢复产民，手选马厩保留且自动校正不抢焦点', async ({ page, openHash }) => {

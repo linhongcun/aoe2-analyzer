@@ -47,11 +47,9 @@ export default function CustomBuildLoader({ environment }: { environment?: React
     );
   if (!loaded)
     return (
-      <div data-sandbox-replay-state="loading">
-        <p className="note" role="status">
-          正在加载自由推演规划器…
-        </p>
-      </div>
+      <p className="note" role="status" data-sandbox-replay-state="loading">
+        正在加载自由推演规划器…
+      </p>
     );
   const Planner = loaded.mod.default;
   return (

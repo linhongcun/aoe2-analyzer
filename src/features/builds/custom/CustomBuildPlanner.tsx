@@ -65,12 +65,6 @@ export default function CustomBuildPlanner({
     };
   }, [inputFocused]);
 
-  useEffect(() => {
-    if (!planner.solveError) return;
-    const frame = requestAnimationFrame(() => document.getElementById('cbo-solve-error-edit')?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [planner.solveError]);
-
   const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
   const catalog = useMemo(
     () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: mapHasWater(draft.mapId) }),
@@ -95,10 +89,7 @@ export default function CustomBuildPlanner({
   const handleAddGoldRelocate = () => {
     setHarassmentRevealSignal((v) => v + 1);
     if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate')) return;
-    planner.updateDraft(
-      (d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }),
-      { autosolve: true },
-    );
+    planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
   };
   const handleGenerate = () => {
     if (hasInvalidHorizon || !planner.preview.ok) {
@@ -113,8 +104,12 @@ export default function CustomBuildPlanner({
   const invalidText = hasInvalidHorizon ? '观察终点有误' : !planner.preview.ok ? '待修正' : null;
 
   return (
-    <div className={`cbo ds-grid${summaryOpen ? ' is-summary-open' : ''}${inputFocused ? ' is-input-focused' : ''}`} data-civ={draft.civ} data-sandbox-replay-state={planner.replayState}>
-      {hasInvalidHorizon && (
+    <div
+      className={`cbo ds-grid${summaryOpen ? ' is-summary-open' : ''}${inputFocused ? ' is-input-focused' : ''}`}
+      data-civ={draft.civ}
+      data-sandbox-replay-state={planner.replayState}
+    >
+      {hasInvalidHorizon && !planner.solveError && (
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-horizon-alert">
           <Icon name="circle-alert" />
           <div>
@@ -130,14 +125,18 @@ export default function CustomBuildPlanner({
         </div>
       )}
       {planner.solveError && (
-        <div className="cbo-banner is-alert ds-row" role={hasInvalidHorizon ? 'status' : 'alert'} data-testid="cbo-solve-error">
+        <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-solve-error">
           <Icon name="triangle-alert" />
           <div>
             <strong>方案生成失败</strong>
             <p className="note">{planner.solveError}</p>
             <div className="cbo-banner-actions ds-row-wrap">
-              <button type="button" id="cbo-solve-error-edit" onClick={edit}>返回修改</button>
-              <button type="button" onClick={handleGenerate} disabled={invalid || planner.isSolving}>重试生成</button>
+              <button type="button" onClick={planner.retrySolve} disabled={planner.isSolving}>
+                重试
+              </button>
+              <button type="button" id="cbo-solve-error-edit" onClick={edit}>
+                返回修改
+              </button>
             </div>
           </div>
         </div>

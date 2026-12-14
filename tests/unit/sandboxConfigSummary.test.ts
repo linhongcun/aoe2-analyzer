@@ -231,6 +231,48 @@ describe('双厩骑士起点到目标摘要模型', () => {
   });
 
 
+  it('格鲁吉亚自带骡车在仅产民、双厩骑士铁匠铺与仅铁匠铺三档目标列全部对齐', () => {
+    const modelFor = (patch: Partial<typeof DEFAULT_CUSTOM_BUILD_DRAFT>) => {
+      const draft = draftWith({ civ: 'Georgians', targetAge: 3, ...patch });
+      const preview = previewSteadyState({ core, trees }, draft);
+      if (!preview.ok) throw new Error(preview.errors.join(';'));
+      return buildSandboxGoalSummary({
+        draft,
+        normalized: preview.normalized,
+        steady: preview.steady,
+        start: resolveSandboxStartState('Georgians', null, core, trees),
+        core,
+      });
+    };
+
+    expect(modelFor({}).targetBuildings).toEqual([
+      { buildingId: 109, count: 1 },
+      { buildingId: 1808, count: 1 },
+    ]);
+    expect(modelFor({}).targetBuildingCount).toBe(2);
+
+    const knight = modelFor({
+      buildings: [{ buildingId: 101, count: 2 }, { buildingId: 103, count: 1 }],
+      militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
+    });
+    expect(knight.targetBuildings).toEqual([
+      { buildingId: 109, count: 1 },
+      { buildingId: 1808, count: 1 },
+      { buildingId: 101, count: 2 },
+      { buildingId: 103, count: 1 },
+    ]);
+    expect(knight.targetBuildingCount).toBe(5);
+
+    const smith = modelFor({ buildings: [{ buildingId: 103, count: 1 }] });
+    expect(smith.targetBuildings).toEqual([
+      { buildingId: 109, count: 1 },
+      { buildingId: 1808, count: 1 },
+      { buildingId: 103, count: 1 },
+    ]);
+    expect(smith.targetBuildingCount).toBe(3);
+  });
+
+
   it('同产地多条生产合并缺额；超单类或总手选上限时只禁补足并说明', () => {
     const shared = draftWith({
       civ: 'Franks',

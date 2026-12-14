@@ -249,10 +249,10 @@
   background: var(--color-surface-2);
 }
 #builds.pane .cbo-prod-row.is-tc {
-  grid-template-columns: minmax(150px, 1.2fr) auto minmax(210px, auto) minmax(110px, .8fr);
+  grid-template-columns: minmax(150px, 1.2fr) minmax(118px, max-content) minmax(210px, auto) minmax(110px, .8fr);
 }
 #builds.pane .cbo-prod-row.is-military {
-  grid-template-columns: minmax(110px, .8fr) auto 20px minmax(180px, 1.2fr) minmax(112px, auto) 44px;
+  grid-template-columns: minmax(110px, .8fr) minmax(118px, max-content) 20px minmax(180px, 1.2fr) minmax(112px, auto) 44px;
 }
 #builds.pane .cbo-prod-site {
   flex-wrap: nowrap;
@@ -476,20 +476,7 @@
   color: var(--color-text);
 }
 
-@media (max-width: 600px) {
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading {
-    font-size: 32px;
-  }
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede {
-    display: none;
-  }
-  #builds.pane .cbo-step-no {
-    width: 28px;
-    height: 28px;
-  }
-  #builds.pane .cbo-config-section {
-    padding: 14px;
-  }
+@media (max-width: 1199px) {
   #builds.pane .cbo-prod-row.is-tc,
   #builds.pane .cbo-prod-row.is-military {
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -544,6 +531,27 @@
     justify-self: end;
     text-align: right;
   }
+}
+
+@media (max-width: 600px) {
+  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading {
+    font-size: 32px;
+  }
+  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede {
+    display: none;
+  }
+  #builds.pane .cbo-step-no {
+    width: 28px;
+    height: 28px;
+  }
+  #builds.pane .cbo-config-section {
+    padding: 14px;
+  }
+}
+
+#builds.pane .cbo-prod-row > .cbo-stepper {
+  width: max-content;
+  min-width: 118px;
 }
 
 #builds.pane .cbo-stepper button {

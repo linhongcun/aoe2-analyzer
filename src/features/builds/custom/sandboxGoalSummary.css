@@ -181,6 +181,33 @@
   color: var(--color-muted);
   font-weight: 500;
 }
+#builds.pane .cbo-compare-values.is-production {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  row-gap: 2px;
+}
+#builds.pane .cbo-production-target,
+#builds.pane .cbo-production-list,
+#builds.pane .cbo-production-entry,
+#builds.pane .cbo-economic-lines {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#builds.pane .cbo-production-target {
+  flex: 1 1 118px;
+  min-width: min(118px, 100%);
+  text-align: right;
+}
+#builds.pane .cbo-production-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 2px;
+}
+#builds.pane .cbo-production-entry {
+  flex: none;
+}
 #builds.pane .cbo-compare-row small {
   grid-column: 2;
   color: var(--color-muted);
@@ -194,15 +221,17 @@
 #builds.pane .cbo-resource-compare {
   grid-column: 2;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 4px var(--space-2);
   color: var(--color-text-2);
   font-size: var(--fs-xs);
 }
 #builds.pane .cbo-resource-cell {
-  display: grid;
-  grid-template-columns: auto auto auto;
+  display: flex;
+  flex-wrap: nowrap;
   align-items: baseline;
+  justify-content: space-between;
+  column-gap: 2px;
   padding: 3px 6px;
   border-radius: 7px;
   background: var(--color-control);
@@ -425,6 +454,10 @@
     justify-content: center;
     width: 100%;
   }
+  #builds.pane .cbo :is(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-top: calc(var(--nav-h) + 10px);
+    scroll-margin-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
   #builds.pane .cbo-mobile-actions {
     display: grid;
   }
@@ -472,23 +505,6 @@
   }
   #builds.pane .cbo-section-title h3 {
     font-size: 22px;
-  }
-  #builds.pane .cbo-prod-row.is-tc,
-  #builds.pane .cbo-prod-row.is-military {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  #builds.pane .cbo-prod-arrow {
-    display: none;
-  }
-  #builds.pane .cbo-prod-picker,
-  #builds.pane .cbo-prod-metrics,
-  #builds.pane .cbo-tc-switch {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-  #builds.pane .cbo-prod-metrics {
-    justify-items: start;
-    text-align: left;
   }
 }
 

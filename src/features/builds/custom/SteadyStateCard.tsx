@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { Core } from '../../../data';
 import type { Res } from '../../../domain/buildSim';
 import type { CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
@@ -10,7 +10,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { buildView, mmss, rangeText } from '../timelineModel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { targetAgeTiming, type previewSteadyState } from './plannerAdapter';
-import { buildSandboxGoalSummary, SUMMARY_RES, summaryUnitName } from './sandboxSummaryModel';
+import { buildSandboxGoalSummary, SUMMARY_RES, summaryUnitName, type SummaryProductionLine } from './sandboxSummaryModel';
 import { resolveSandboxStartState, sandboxContextLabel } from './sandboxStartState';
 
 const RES_ZH: Record<Res, string> = { food: '食物', wood: '木材', gold: '黄金', stone: '石料' };
@@ -31,6 +31,23 @@ function allocationDots(model: ReturnType<typeof buildSandboxGoalSummary>) {
   const out: Res[] = [];
   for (const res of SUMMARY_RES) for (let i = 0; i < model.landingVillagers[res]; i += 1) out.push(res);
   return out;
+}
+
+function ProductionLineList({ core, lines, emptyLabel }: { core: Pick<Core, 'unitById'>; lines: SummaryProductionLine[]; emptyLabel: string }) {
+  if (!lines.length) return <span>{emptyLabel}</span>;
+  return (
+    <span className="cbo-production-list">
+      {lines.map((line, index) => (
+        <span key={`${line.unitId}-${line.buildingId}`} className="cbo-production-entry num nw">
+          {index > 0 ? <span className="cbo-production-separator">、</span> : null}
+          <span>{summaryUnitName(core, line.unitId)}</span>{' '}
+          <span className="num nw">
+            {fmtDemand(line.perMinute)} {line.unitId === 83 ? '人' : '个'}/分
+          </span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 /** 起点到目标摘要卡：生成前只给同源稳态预览，生成后只显示与当前配置匹配的结果时间。 */
@@ -172,20 +189,10 @@ export function SteadyStateCard({
   }
 
   const headlineLine = steady?.productionLines.find((line) => line.unitId !== 83) ?? steady?.productionLines[0] ?? null;
-  const manualCostText = model
-    ? SUMMARY_RES.filter((res) => model.manualCost[res] > 0)
-        .map((res) => `${fmtInt(model.manualCost[res])} ${RES_SHORT[res]}`)
-        .join(' ')
-    : '';
+  const manualCostParts = model ? SUMMARY_RES.filter((res) => model.manualCost[res] > 0).map((res) => `${fmtInt(model.manualCost[res])} ${RES_SHORT[res]}`) : [];
   const dots = model && model.requiredTotalVillagers <= 72 ? allocationDots(model) : [];
   const startBuildingCount = start.townCenterCount + start.extraBuildings.reduce((sum, row) => sum + row.count, 0);
-  const militaryText = model?.militaryLines.length
-    ? model.militaryLines.map((line) => `${summaryUnitName(core, line.unitId)} ${fmtDemand(line.perMinute)} 个/分`).join('、')
-    : '无军队生产';
   const scoutText = start.scoutUnitId !== null ? summaryUnitName(core, start.scoutUnitId) : '侦察单位';
-  const economicText = model?.economicLines.length
-    ? model.economicLines.map((line) => `${summaryUnitName(core, line.unitId)} ${fmtDemand(line.perMinute)} ${line.unitId === 83 ? '人' : '个'}/分`).join('、')
-    : '';
 
   return (
     <aside
@@ -253,10 +260,27 @@ export function SteadyStateCard({
             </div>
             <div className="cbo-compare-row">
               <span className="cbo-compare-label"><Icon name="swords" /> 军队</span>
-              <span className="cbo-compare-values">
-                <span>{start.scoutCount > 0 ? `${scoutText} ${start.scoutCount} 个` : '无侦察'}</span><b> {ARROW} </b><span className="num nw">{militaryText}</span>
+              <span className="cbo-compare-values is-production">
+                <span>
+                  {start.scoutCount > 0 ? (
+                    <>
+                      {scoutText} <span className="num nw">{start.scoutCount} 个</span>
+                    </>
+                  ) : (
+                    '无侦察'
+                  )}
+                </span>
+                <b> {ARROW} </b>
+                <span className="cbo-production-target">
+                  <ProductionLineList core={core} lines={model.militaryLines} emptyLabel="无军队生产" />
+                </span>
               </span>
-              {economicText && <small>经济产出 · <span className="num nw">{economicText}</span></small>}
+              {model.economicLines.length > 0 && (
+                <small className="cbo-economic-lines">
+                  <span>经济产出 · </span>
+                  <ProductionLineList core={core} lines={model.economicLines} emptyLabel="" />
+                </small>
+              )}
             </div>
             <div className="cbo-compare-row is-resources">
               <span className="cbo-compare-label"><Icon name="package" /> 资源</span>
@@ -264,7 +288,7 @@ export function SteadyStateCard({
               <div className="cbo-resource-compare">
                 {SUMMARY_RES.map((res) => (
                   <span key={res} className="num nw cbo-resource-cell">
-                    <span>{RES_SHORT[res]} {fmtInt(start.stock[res])}</span><b> {ARROW} </b><span>{fmtDemand(model.resources[res].needPerMin)}</span>
+                    <span className="num nw">{RES_SHORT[res]} {fmtInt(start.stock[res])}</span><b> {ARROW} </b><span className="num nw">{fmtDemand(model.resources[res].needPerMin)}</span>
                   </span>
                 ))}
               </div>
@@ -273,7 +297,18 @@ export function SteadyStateCard({
 
           <div className="cbo-manual-cost ds-row-wrap-between">
             <span>手选建筑一次性目录价</span>
-            <strong className="num nw">{model.manualBuildingCount === 0 ? '未手选' : manualCostText || '0'}</strong>
+            <strong>
+              {model.manualBuildingCount === 0
+                ? '未手选'
+                : manualCostParts.length
+                  ? manualCostParts.map((part, index) => (
+                      <Fragment key={part}>
+                        {index > 0 ? ' ' : ''}
+                        <span className="num nw">{part}</span>
+                      </Fragment>
+                    ))
+                  : '0'}
+            </strong>
           </div>
 
           <section className="cbo-allocation" aria-labelledby={ids.allocationTitle} data-testid="cbo-steady-allocation">
@@ -303,12 +338,15 @@ export function SteadyStateCard({
                       <StatIcon k={RES_ICON[res]} t={RES_ZH[res]} />
                       <span>
                         <strong>{RES_ZH[res]}</strong> <small>{row.uses}</small>
-                        <span className="num nw cbo-allocation-rate">
-                          需 {fmtDemand(row.needPerMin)}/分 · 产 {fmtDemand(row.outputPerMin)}/分
+                        <span className="cbo-allocation-rate">
+                          <span className="num nw">需 {fmtDemand(row.needPerMin)}/分</span>{' · '}
+                          <span className="num nw">产 {fmtDemand(row.outputPerMin)}/分</span>
                         </span>
                         {row.needPerMin > 0 && row.shortagePerMin > 0.0001 && (
-                          <span className={`cbo-shortage num nw${row.below98 ? ' is-below' : ''}`}>
-                            缺 {fmtShortage(row.shortagePerMin)}/分 · 覆盖 {row.coveragePct?.toFixed(2)}%{row.below98 ? '，低于 98% 下限' : ''}
+                          <span className={`cbo-shortage${row.below98 ? ' is-below' : ''}`}>
+                            <span className="num nw">缺 {fmtShortage(row.shortagePerMin)}/分</span>{' · '}
+                            <span className="num nw">覆盖 {row.coveragePct?.toFixed(2)}%</span>
+                            {row.below98 ? '，低于 98% 下限' : ''}
                           </span>
                         )}
                       </span>
@@ -318,8 +356,10 @@ export function SteadyStateCard({
                 );
               })}
             </div>
-            <p className="cbo-wood-split ds-muted-xs num nw">
-              木材每分钟 · 训练 {fmtDemand(model.woodSplit.training)}、住房 {fmtDemand(model.woodSplit.houses)}、续田 {fmtDemand(model.woodSplit.farms)}
+            <p className="cbo-wood-split ds-muted-xs">
+              木材每分钟 · <span className="num nw">训练 {fmtDemand(model.woodSplit.training)}</span>、
+              <span className="num nw">住房 {fmtDemand(model.woodSplit.houses)}</span>、
+              <span className="num nw">续田 {fmtDemand(model.woodSplit.farms)}</span>
             </p>
             <details className="cbo-full-cover" data-testid="cbo-full-cover">
               <summary>
@@ -327,8 +367,14 @@ export function SteadyStateCard({
                 <strong className="num nw">{model.ceilTotalVillagers} 人</strong>
               </summary>
               <p>
-                食 / 木 / 金 / 石分别向上取整，需 <span className="num nw">{SUMMARY_RES.map((res) => model.ceilVillagers[res]).join(' / ')}</span> 人。稳态分民按每项需求至少覆盖
-                98% 估算，仍可能有小额缺口。
+                食 / 木 / 金 / 石分别向上取整，需{' '}
+                {SUMMARY_RES.map((res, index) => (
+                  <Fragment key={res}>
+                    {index > 0 ? ' / ' : ''}
+                    <span className="num nw">{model.ceilVillagers[res]}</span>
+                  </Fragment>
+                ))}{' '}
+                人。稳态分民按每项需求至少覆盖 98% 估算，仍可能有小额缺口。
               </p>
             </details>
             <details className="cbo-model-notes">

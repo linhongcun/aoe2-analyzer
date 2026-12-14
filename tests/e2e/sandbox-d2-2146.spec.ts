@@ -455,6 +455,7 @@ test.describe('D2-4 加载失败边界', () => {
     await page.route(/CustomBuildPlanner(?:-.*\.js|\.tsx)/, (route) => route.abort());
     await openHash('/sandbox', { ready: '.cbo-load-error', viewport: { width: 390, height: 844 } });
     await expect(page.locator('.cbo-load-error span')).toHaveText('自定义开局规划器加载失败，请检查网络后重试。');
+    await expect(page.locator('.cbo-load-error')).toHaveAttribute('data-sandbox-replay-state', 'error');
     const retry = page.locator('.cbo-load-error button');
     await expect(retry).toHaveText('重试');
     await expect(retry).toHaveCSS('white-space', 'nowrap');
