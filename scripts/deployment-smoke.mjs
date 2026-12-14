@@ -236,7 +236,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         const duelHeadings = async () => {
           const result = await new AxeBuilder({ page }).include('#duel').withRules(['heading-order']).analyze();
           assert.deepEqual(result.violations, [], 'Published Duel headings skip a level');
-          await check(page.locator('.duel-head').getByRole('heading', { level: 2 })).toHaveCount(2);
+          await check(page.locator('[data-t="duel-compare-a"], [data-t="duel-compare-b"]').getByRole('heading', { level: 2 })).toHaveCount(2);
         };
         const sides = 'a=569.Franks.4.f.&b=359.Japanese.4.f.';
         await goto(`/duel?${sides}&m=1&be=1`);
@@ -315,12 +315,12 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         try {
           await fresh.goto(copied.href);
           await check(fresh.locator('#duel-res')).toBeVisible();
-          await check(fresh.locator('#duel-a .duel-head')).toContainText('穆伊斯卡');
-          await check(fresh.locator('#duel-b .duel-head')).toContainText('法兰克');
+          await check(fresh.locator('[data-t="duel-compare-a"]')).toContainText('穆伊斯卡');
+          await check(fresh.locator('[data-t="duel-compare-b"]')).toContainText('法兰克');
           await fresh.reload();
           await check(fresh.locator('#duel-res')).toBeVisible();
-          await check(fresh.locator('#duel-a .duel-head')).toContainText('穆伊斯卡');
-          await check(fresh.locator('#duel-b .duel-head')).toContainText('法兰克');
+          await check(fresh.locator('[data-t="duel-compare-a"]')).toContainText('穆伊斯卡');
+          await check(fresh.locator('[data-t="duel-compare-b"]')).toContainText('法兰克');
         } finally {
           await fresh.close();
         }
