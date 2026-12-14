@@ -282,7 +282,11 @@
   background: var(--color-surface-2);
 }
 #building.bd #building-core .bd-peak-cell.is-na {
-  opacity: 0.78;
+  border-style: dashed;
+  background: var(--color-surface-2);
+}
+#building.bd #building-core .bd-peak-cell.is-na .bd-stat-val {
+  color: var(--color-text-2);
 }
 #building.bd .bd-peak-cell-head {
   display: flex;
