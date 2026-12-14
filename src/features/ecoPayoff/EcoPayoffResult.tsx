@@ -1,48 +1,246 @@
 import { Link } from 'react-router-dom';
-import type { EcoPayoffResult as EcoPayoffResultData } from '../../domain/ecoPayoff';
-import { RES_ZH } from '../../domain/ratings';
+import { civByEn } from '../../data';
+import type { EcoPayoffConfig, EcoPayoffResult as EcoPayoffResultData } from '../../domain/ecoPayoff';
+import { AGE_ZH, RES_ZH } from '../../domain/ratings';
 import { fmtClock } from '../../domain/realCost';
-import { Icon } from '../../shared/ui/Icon';
+import type { Tech } from '../../domain/types';
+import { AgeImg, CivIcon, RK, StatIcon, TechIcon } from '../../shared/ui/art';
+import { Icon, type IconName } from '../../shared/ui/Icon';
 import { renderNumText } from '../../shared/ui/ToolShell';
+import {
+  analyzePayoffWindow,
+  fmtCompact,
+  fmtExactSeconds,
+  fmtFixed2,
+  formatEcoParseError,
+} from './ecoPayoffFormat';
 
-const number = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 const PCT_RE = /([+\-\u2212]?\d+(?:\.\d+)?%)/g;
+const NUM_UNIT_RE = /([+\-\u2212]?\d+(?:\.\d+)?(?:\s*(?:秒|分钟|村民秒|格|人))?)/g;
 
-function payoffLead(result: EcoPayoffResultData) {
-  const name = result.target?.zh ?? '这项科技';
-  if (result.state === 'free') return `${name}：自动免费，已获得。`;
-  if (result.state === 'already') return `${name}：已研究，无新增投入。`;
-  if (!result.complete) return `${name}：机制未完整核实，下面只展示已支持部分。`;
-  if (result.balance === null) return `${name}：暂无有限的等采集平衡时间。`;
-  return name;
+const TONE_ICON: Record<'good' | 'warn' | 'bad' | 'neutral', IconName> = {
+  good: 'check',
+  warn: 'triangle-alert',
+  bad: 'circle-alert',
+  neutral: 'info',
+};
+
+export interface EcoPayoffResultProps {
+  config: EcoPayoffConfig;
+  result: EcoPayoffResultData;
+  parseErrors: string[];
+  errors: string[];
+  missingPrereqs: Tech[];
+  hasInvalidKnown: boolean;
+  hasNoTargets: boolean;
+  firstFieldErrorId: string | null;
+  returnLabel: string;
+  onReturnToInput: () => void;
+  onReset: () => void;
+  onFocusPrereq: (techId: number) => void;
+  onViewInvalidKnown: () => void;
+  onClearInvalidKnown: () => void;
+  onFocusAge: () => void;
+  onFocusField: (id: string) => void;
 }
 
-export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultData; errors: string[] }) {
+export function EcoPayoffResult({
+  config,
+  result,
+  parseErrors,
+  errors,
+  missingPrereqs,
+  hasInvalidKnown,
+  hasNoTargets,
+  firstFieldErrorId,
+  returnLabel,
+  onReturnToInput,
+  onReset,
+  onFocusPrereq,
+  onViewInvalidKnown,
+  onClearInvalidKnown,
+  onFocusAge,
+  onFocusField,
+}: EcoPayoffResultProps) {
+  const locked = parseErrors.length > 0;
+  const hasErrors = errors.length > 0;
+  const targetUnavailable = !locked && result.errors.some((e) => e.includes('当前文明或时代不可用') && !e.startsWith('已有科技'));
+  const analysis = analyzePayoffWindow(result, config.minutes);
+  const civ = civByEn(config.civ);
+  const activeResources = result.resources.filter((r) => r.workers > 0 || r.gainPerMinute > 0 || r.gain > 0);
+  const summaryResources = activeResources.length > 0 ? activeResources : result.resources;
+  const toneClass = analysis.tone === 'good' ? 'ds-tone-good' : analysis.tone === 'warn' ? 'ds-tone-warn' : analysis.tone === 'bad' ? 'ds-tone-bad' : 'ds-tone-muted';
+
   return (
-    <div className="eco-results calc-dock-target" id="eco-result" tabIndex={-1} aria-live="polite">
-      {errors.length ? (
+    <div
+      className={`eco-results calc-dock-target${hasErrors ? ' is-sticky-error' : ''}`}
+      id="eco-result"
+      tabIndex={-1}
+    >
+      {hasErrors ? (
         <section className="eco-card eco-errors ds-panel" role="alert">
-          <p className="eco-lead" data-testid="eco-lead">当前方案无法计算，请先修正或重置。</p>
-          <h2>当前方案无法计算</h2>
-          <ul>
-            {errors.map((e, i) => <li key={i}>{e}</li>)}
+          <div className="eco-error-head">
+            <Icon name="circle-alert" />
+            <div>
+              <h2 data-testid="eco-lead">{locked ? '方案链接有误' : '当前方案无法计算'}</h2>
+              {locked && <p className="eco-error-sub">已暂停编辑和复制。重置后可重新配置。</p>}
+            </div>
+          </div>
+          <ul className="eco-error-list">
+            {(locked ? parseErrors.map(formatEcoParseError) : errors).map((err, index) => (
+              <li key={`${err}-${index}`}>{renderNumText(err, NUM_UNIT_RE)}</li>
+            ))}
           </ul>
+          <div className="eco-error-actions ds-wrap">
+            {locked ? (
+              <button type="button" className="btn btn-primary" onClick={onReset}>
+                <Icon name="rotate-ccw" />
+                重置为默认方案
+              </button>
+            ) : (
+              <>
+                {targetUnavailable && !hasNoTargets && (
+                  <button type="button" className="btn" onClick={() => onFocusField('eco-target')}>
+                    改选科技
+                  </button>
+                )}
+                {missingPrereqs.map((tech) => (
+                  <button
+                    key={tech.id}
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => onFocusPrereq(tech.id)}
+                  >
+                    去勾选{tech.zh}
+                  </button>
+                ))}
+                {hasInvalidKnown && (
+                  <>
+                    <button type="button" className="btn" onClick={onViewInvalidKnown}>
+                      查看失效科技
+                    </button>
+                    <button type="button" className="btn" onClick={onClearInvalidKnown}>
+                      清除不可用的已有科技
+                    </button>
+                  </>
+                )}
+                {hasNoTargets && (
+                  <button type="button" className="btn" onClick={onFocusAge}>
+                    改选时代
+                  </button>
+                )}
+                {firstFieldErrorId && (
+                  <button type="button" className="btn" onClick={() => onFocusField(firstFieldErrorId)}>
+                    修正输入
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </section>
       ) : (
         <>
-          <section className={`ds-panel eco-card eco-result-card${result.state !== 'ready' ? ' is-good' : !result.complete ? ' is-warn' : ''}`}>
-            <p className="eco-lead" data-testid="eco-lead">
-              {result.balance !== null && result.state === 'ready' && result.complete ? (
-                <>
-                  {payoffLead(result)}：从现在起约 <span className="eco-number num nw">{fmtClock(result.balance)}</span>。
-                </>
-              ) : (
-                payoffLead(result)
-              )}
-            </p>
-            <h2>
-              {result.target?.zh}：{result.state === 'free' ? '自动免费，已获得' : result.state === 'already' ? '已研究，无新增投入' : '现在研究'}
-            </h2>
+          <section className={`ds-panel eco-card eco-result-card is-tone-${analysis.tone}`}>
+            <div className="eco-identity">
+              <div className="eco-identity-main">
+                {result.target && <TechIcon t={result.target} />}
+                {civ && <CivIcon c={civ} alt="" />}
+                <AgeImg age={config.age} className="eco-age-icon" />
+                <div className="eco-identity-text">
+                  <p className="eco-identity-meta">
+                    {civ?.zh ?? config.civ} · {AGE_ZH[config.age] ?? ''}
+                  </p>
+                  <h2 data-testid="eco-lead">{result.target?.zh ?? '经济科技'}</h2>
+                </div>
+              </div>
+              <span className={`ds-pill eco-status-pill ${toneClass}`} data-testid="eco-verdict">
+                <Icon name={TONE_ICON[analysis.tone]} />
+                <span>{analysis.statusLabel}</span>
+              </span>
+            </div>
+
+            {result.state === 'ready' && result.complete ? (
+              <div className="eco-kpi-group">
+                <div className="eco-kpi-hero">
+                  <div className="eco-kpi-primary">
+                    <span className="eco-kpi-label">
+                      <span className="num nw">{config.minutes.trim()} 分钟</span>内净折合
+                    </span>
+                    <strong className="eco-kpi-value" data-testid="eco-net">
+                      {renderNumText(analysis.netText, NUM_UNIT_RE)}
+                    </strong>
+                  </div>
+                  <div className="eco-kpi-clock" data-testid="eco-balance">
+                    <span className="eco-kpi-label">
+                      <Icon name="clock" />
+                      <span>长期平衡</span>
+                    </span>
+                    {result.balance !== null ? (
+                      <strong className="eco-clock-value">
+                        从现在起约 <span className="num nw">{fmtClock(result.balance)}</span> 平衡
+                      </strong>
+                    ) : (
+                      <strong className="eco-clock-value">无有限平衡时间</strong>
+                    )}
+                  </div>
+                </div>
+
+                <div className="eco-kpi-pair">
+                  <div className="eco-metric-tile ds-inset">
+                    <span>期内额外劳动量</span>
+                    <strong className="num nw" data-testid="eco-window-labour">
+                      {fmtFixed2(result.windowLabourGain)} 村民秒
+                    </strong>
+                  </div>
+                  <div className="eco-metric-tile ds-inset">
+                    <span>研究投入</span>
+                    <strong className="num nw" data-testid="eco-investment">
+                      {fmtFixed2(result.investment)} 村民秒
+                    </strong>
+                  </div>
+                </div>
+
+                {analysis.researchIncomplete && (
+                  <p className="eco-callout eco-callout-warn" data-testid="eco-window-short">
+                    观察期结束时仍在研究，累计增量为零。研究需要{' '}
+                    <span className="num nw">{fmtCompact(result.time)} 秒</span>，本次只观察{' '}
+                    <span className="num nw">{fmtExactSeconds(analysis.windowSeconds)} 秒</span>。
+                  </p>
+                )}
+                {analysis.sameClockNote && (
+                  <p className="eco-callout eco-callout-info" data-testid="eco-same-clock-note">
+                    {renderNumText(analysis.sameClockNote, NUM_UNIT_RE)}
+                  </p>
+                )}
+                {analysis.zeroWorkers && (
+                  <p className="eco-callout eco-callout-neutral">四项采集人数均为零。</p>
+                )}
+                {analysis.noExtraGain && (
+                  <p className="eco-callout eco-callout-neutral">当前分配下，研究后没有额外收入。</p>
+                )}
+              </div>
+            ) : result.state === 'already' || result.state === 'free' ? (
+              <div className="eco-kpi-group">
+                <p className="eco-state-headline" data-testid="eco-balance">
+                  基准已拥有，无新增费用和增益。
+                </p>
+                <p className="note" data-testid="eco-already">
+                  {result.state === 'free' ? '当前文明在对应时代自动免费获得该科技。' : '已在「已研究科技」中勾选该科技。'}
+                </p>
+              </div>
+            ) : (
+              <div className="eco-kpi-group">
+                <p className="eco-state-headline eco-incomplete" data-testid="eco-balance">
+                  仅展示已核实的分项，暂不计算净折合与平衡时间。
+                </p>
+                <p className="note" data-testid="eco-incomplete">
+                  下方「具体未计入项」列出了本方案未涵盖的机制。
+                </p>
+              </div>
+            )}
+
+            <p className="eco-disclaimer">只比较采集工时，平衡不代表资源已到账。</p>
+
             {result.state === 'ready' && result.extraNotes.length > 0 && (
               <aside className="eco-extra-note ds-alert" data-testid="eco-extra-note" role="note">
                 <Icon name="info" />
@@ -52,76 +250,140 @@ export function EcoPayoffResult({ result, errors }: { result: EcoPayoffResultDat
                 </p>
               </aside>
             )}
-            {result.state !== 'ready' && <p className="note" data-testid="eco-already">基准已经拥有这项科技，不重复收费或计算增益。</p>}
-            {!result.complete && <p className="eco-incomplete" data-testid="eco-incomplete">该文明存在未完整计入的机制，以下为已支持部分；停止等采集时间平衡结论。</p>}
-            <div className="eco-stat">
-              <span>研究用时</span>
-              <strong className="num nw" data-testid="eco-research-time">{number(result.time)} 秒</strong>
+
+            <div className="eco-gain-summary">
+              <div className="eco-section-bar">
+                <h3>完成后多采多少</h3>
+                <span className="eco-uncosted-tag">累计未扣研究费用</span>
+              </div>
+              <div className="eco-gain-rows">
+                {summaryResources.map((r) => (
+                  <div className="eco-gain-row ds-inset" key={r.key}>
+                    <div className="eco-gain-res">
+                      <StatIcon k={RK[r.key] ?? ''} t="" />
+                      <span>{RES_ZH[r.key]}</span>
+                      <span className="eco-gain-workers num nw">{r.workers} 人</span>
+                    </div>
+                    <div className="eco-gain-nums">
+                      <div>
+                        <span className="eco-gain-label">每分钟</span>
+                        <strong className="num nw">{fmtFixed2(r.gainPerMinute)}</strong>
+                      </div>
+                      <div>
+                        <span className="eco-gain-label">期内累计</span>
+                        <strong className="num nw">{fmtFixed2(r.gain)}</strong>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <h3>新增研究费用</h3>
-            <div className="eco-costs ds-grid-2">
+
+            <div className="eco-card-foot">
+              <button
+                type="button"
+                className="btn eco-return-btn"
+                data-testid="eco-return-btn"
+                onClick={onReturnToInput}
+              >
+                <Icon name="arrow-up" />
+                {returnLabel}
+              </button>
+            </div>
+          </section>
+
+          <section className="eco-card ds-panel">
+            <div className="eco-section-bar">
+              <h2>研究费用</h2>
+              <span className="eco-research-time">
+                研究用时{' '}
+                <strong className="num nw" data-testid="eco-research-time">
+                  {fmtCompact(result.time)} 秒
+                </strong>
+              </span>
+            </div>
+            <div className="eco-costs">
               {result.resources.map((r) => (
-                <span key={r.key}>
-                  {RES_ZH[r.key]} <b className="num nw" data-testid={'eco-cost-' + r.key}>{number(r.cost)}</b>
-                </span>
+                <div className="eco-cost-chip ds-inset" key={r.key}>
+                  <span className="eco-cost-name">
+                    <StatIcon k={RK[r.key] ?? ''} t="" />
+                    {RES_ZH[r.key]}
+                  </span>
+                  <strong className="num nw" data-testid={'eco-cost-' + r.key}>
+                    {fmtCompact(r.cost)}
+                  </strong>
+                </div>
               ))}
             </div>
-            {result.costNotes.length > 0 && <p className="note">科研修正：{result.costNotes.join('；')}</p>}
-            <p className="note">研究期间村民照常采集；完成后才开始累计额外收入。</p>
+            {result.costNotes.length > 0 && (
+              <p className="note eco-cost-notes">科研修正：{result.costNotes.join('；')}</p>
+            )}
+            <p className="note">研究期间村民照常采集，完成后开始累计额外收入。</p>
           </section>
+
           <section className="eco-card ds-panel">
-            <h2>逐资源收入与增量</h2>
-            <div className="eco-resource-grid ds-grid-2">
+            <div className="eco-section-bar">
+              <h2>逐资源收入与增量</h2>
+              <span className="eco-uncosted-tag">累计未扣研究费用</span>
+            </div>
+            <div className="eco-resource-grid">
               {result.resources.map((r) => (
                 <article className="eco-resource ds-inset" key={r.key} data-testid={'eco-resource-' + r.key}>
-                  <h3>{RES_ZH[r.key]} · <span className="eco-number num nw">{r.workers} 人</span></h3>
+                  <h3>
+                    <StatIcon k={RK[r.key] ?? ''} t="" />
+                    <span>{RES_ZH[r.key]}</span>
+                    <span className="eco-resource-workers num nw">{r.workers} 人</span>
+                  </h3>
                   <dl>
-                    <div><dt>基准收入</dt><dd className="num nw">{number(r.beforeIncome)} / 分钟</dd></div>
-                    <div><dt>完成后收入</dt><dd className="num nw">{number(r.afterIncome)} / 分钟</dd></div>
-                    <div><dt>每分钟增量</dt><dd className="num nw">{number(r.gainPerMinute)}</dd></div>
-                    <div><dt>观察期累计增量</dt><dd className="num nw" data-testid={'eco-gain-' + r.key}>{number(r.gain)}</dd></div>
+                    <div>
+                      <dt>单人研究前</dt>
+                      <dd className="num nw">{fmtFixed2(r.beforeRate * 60)} / 分钟</dd>
+                    </div>
+                    <div>
+                      <dt>单人完成后</dt>
+                      <dd className="num nw">{fmtFixed2(r.afterRate * 60)} / 分钟</dd>
+                    </div>
+                    <div>
+                      <dt>总收入 · 研究前</dt>
+                      <dd className="num nw">{fmtFixed2(r.beforeIncome)} / 分钟</dd>
+                    </div>
+                    <div>
+                      <dt>总收入 · 完成后</dt>
+                      <dd className="num nw">{fmtFixed2(r.afterIncome)} / 分钟</dd>
+                    </div>
+                    <div>
+                      <dt>每分钟增量</dt>
+                      <dd className="num nw">{fmtFixed2(r.gainPerMinute)}</dd>
+                    </div>
+                    <div className="is-emph">
+                      <dt>期内累计</dt>
+                      <dd className="num nw" data-testid={'eco-gain-' + r.key}>
+                        {fmtFixed2(r.gain)}
+                      </dd>
+                    </div>
                   </dl>
-                  <small>
-                    单村民：<span className="num nw">{number(r.beforeRate * 60)}</span> 至 <span className="num nw">{number(r.afterRate * 60)} / 分钟</span>
-                  </small>
                 </article>
               ))}
             </div>
-            <p className="note">累计增量是额外采集量，尚未扣除上方研究费用；各资源分别核对，不直接相加。</p>
+            <p className="note">各资源分别核对，不直接相加。</p>
           </section>
-          <section className="eco-card ds-panel">
-            <h2>等采集时间收支平衡</h2>
-            <p className="eco-balance" data-testid="eco-balance">
-              {!result.complete ? '机制未完整核实，暂不提供' : result.state !== 'ready' ? '基准已拥有，无需再次计算' : result.balance === null ? '零人数或无增益，无有限平衡时间' : (
-                <>从现在起约 <span className="num nw">{fmtClock(result.balance)}</span></>
-              )}
-            </p>
-            <p className="note">这是一种静态村民劳动量估算，不是现金流回本、市场换算或实战建议。</p>
-            {result.complete && (
-              <>
-                <div className="eco-stat"><span>投入折合劳动量</span><b className="eco-number num nw">{number(result.investment)} 村民秒</b></div>
-                <div className="eco-stat"><span>观察期额外劳动量</span><b className="eco-number num nw">{number(result.windowLabourGain)} 村民秒</b></div>
-              </>
-            )}
-            <details>
-              <summary>查看折算公式与限制</summary>
-              <p>投入劳动量 = 各资源研究费用分别除以该资源基准单村民每秒速率，再合计。每秒收益劳动量 = 各资源每秒增量分别除以其基准单村民每秒速率，再合计。</p>
-              <p>平衡时刻 = 研究用时 + 投入劳动量 ÷ 每秒收益劳动量。累计增量 = 完成后的每秒增量 × max(0，观察期秒数 − 研究用时)。</p>
-              <p>食物按农田基准，不计播种、农田容量和补种木材。资源点不耗尽，不计人口增长、研究奖励、TC 机会成本、军压或战斗损失；推车的实战价值不由本页评判。</p>
-            </details>
-          </section>
+
           {result.warnings.length > 0 && (
-            <section className="eco-card eco-warnings ds-panel">
+            <section className="eco-card eco-warnings ds-panel" data-testid="eco-warnings">
               <h2>具体未计入项</h2>
               <ul>
-                {result.warnings.map((w) => <li key={w}>{w}</li>)}
+                {result.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
               </ul>
             </section>
           )}
         </>
       )}
+
       <p className="note eco-source">
-        数据：DE Update {__DATA_SOURCES__.patch.build}，固定游戏 .dat 导出。<Link to="/about-data">查看数据来源</Link>
+        数据：DE Update {__DATA_SOURCES__.patch.build}，固定游戏 .dat 导出。
+        <Link to="/about-data">查看数据来源</Link>
       </p>
     </div>
   );
