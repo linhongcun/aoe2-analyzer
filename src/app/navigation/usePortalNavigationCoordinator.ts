@@ -11,6 +11,8 @@ import {
   type SearchTrigger,
 } from '../../domain/portalNavigation';
 import type { GlobalSearchOpenOptions } from '../../shared/search/globalSearch';
+import { registerInAppForwardNavigator, requestInAppLeave } from '../../shared/utils/inAppLeaveGuard';
+import { lockBodyScroll } from '../../shared/utils/bodyScrollLock';
 import {
   addUserInterventionListeners,
   describeTriggerElement,
@@ -373,14 +375,20 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
   );
 
   const navigateForward = useCallback(
-    (targetPath: string) => {
+    (targetPath: string, options?: { readonly skipLeaveGuard?: boolean }) => {
       if (isSameFullRoute(location, targetPath)) return;
-      const targetFullUrl = normalizeFullRoute(targetPath);
-      pendingForwardRef.current = { targetFullUrl };
-      navigate(targetPath);
+      const proceed = () => {
+        const targetFullUrl = normalizeFullRoute(targetPath);
+        pendingForwardRef.current = { targetFullUrl };
+        navigate(targetPath);
+      };
+      if (options?.skipLeaveGuard) proceed();
+      else requestInAppLeave(targetPath, proceed);
     },
     [location, navigate],
   );
+
+  useEffect(() => registerInAppForwardNavigator((targetPath) => navigateForward(targetPath, { skipLeaveGuard: true })), [navigateForward]);
 
   const selectSearchResult = useCallback(
     (href: string) => {
@@ -389,22 +397,24 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
         return;
       }
       const state = openTriggerRef.current;
-      const record = captureRecord(state);
-      recordsRef.current = [record, ...recordsRef.current].slice(0, 8);
-      pendingForwardRef.current = { targetFullUrl: normalizeFullRoute(href) };
-      closeSearch('navigate');
-      navigate(href);
+      const proceed = () => {
+        const record = captureRecord(state);
+        recordsRef.current = [record, ...recordsRef.current].slice(0, 8);
+        pendingForwardRef.current = { targetFullUrl: normalizeFullRoute(href) };
+        closeSearch('navigate');
+        navigate(href);
+      };
+      requestInAppLeave(href, proceed, {
+        triggerEl: state?.directEl ?? null,
+        onCancel: () => closeSearch('cancel'),
+      });
     },
     [captureRecord, closeSearch, location, navigate],
   );
 
   useEffect(() => {
     if (!cmdk) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
+    return lockBodyScroll();
   }, [cmdk]);
 
   useEffect(() => {

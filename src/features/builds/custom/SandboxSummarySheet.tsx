@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
+import { lockBodyScroll } from '../../../shared/utils/bodyScrollLock';
 
 const ARROW = String.fromCharCode(0x2192);
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
@@ -13,12 +14,11 @@ export function SandboxSummarySheet({ open, onClose, contextLabel, children }: {
   useEffect(() => {
     if (!open) return;
     restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseBodyScrollLock = lockBodyScroll();
     const frame = requestAnimationFrame(() => closeRef.current?.focus());
     return () => {
       cancelAnimationFrame(frame);
-      document.body.style.overflow = previousOverflow;
+      releaseBodyScrollLock();
       const restore = restoreRef.current;
       requestAnimationFrame(() => {
         if (!restore?.isConnected) return;

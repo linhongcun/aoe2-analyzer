@@ -383,7 +383,9 @@ export function useSandboxStartFlow(params: {
   const confirmSwitch = useCallback(() => {
     if (!pendingSwitch) return;
     const action = pendingSwitch.apply;
+    const triggerEl = pendingSwitch.triggerEl;
     setPendingSwitch(null);
+    if (triggerEl?.isConnected) triggerEl.focus({ preventScroll: true });
     action();
   }, [pendingSwitch]);
 

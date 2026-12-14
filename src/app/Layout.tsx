@@ -14,6 +14,8 @@ import { Icon } from '../shared/ui/Icon';
 import { Loading } from '../shared/ui/widgets';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
 import { resolveDesktopFocusSelector } from '../domain/portalNavigation';
+import { hasActiveInAppLeaveDialog, requestInAppLeave } from '../shared/utils/inAppLeaveGuard';
+import { lockBodyScroll } from '../shared/utils/bodyScrollLock';
 import { usePortalNavigationCoordinator } from './navigation/usePortalNavigationCoordinator';
 import { useCommandPaletteLoader } from './search/useCommandPaletteLoader';
 import { NavItem } from './nav/NavItem';
@@ -125,10 +127,10 @@ export function Layout({ children }: { children: ReactNode }) {
     const mobile = window.matchMedia('(max-width: 900px)');
     if (!mobile.matches) return;
     const menuTrigger = burger.current;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseBodyScrollLock = lockBodyScroll();
     const frame = requestAnimationFrame(() => nav.current?.querySelector<HTMLButtonElement>('.drawer-close')?.focus());
     const key = (event: KeyboardEvent) => {
+      if (hasActiveInAppLeaveDialog()) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeDrawer('cancel');
@@ -148,6 +150,7 @@ export function Layout({ children }: { children: ReactNode }) {
       }
     };
     const pointer = (event: PointerEvent) => {
+      if (hasActiveInAppLeaveDialog()) return;
       if (!nav.current?.contains(event.target as Node) && !burger.current?.contains(event.target as Node)) closeDrawer('cancel');
     };
     const resize = () => {
@@ -158,7 +161,7 @@ export function Layout({ children }: { children: ReactNode }) {
     mobile.addEventListener('change', resize);
     return () => {
       cancelAnimationFrame(frame);
-      document.body.style.overflow = previousOverflow;
+      releaseBodyScrollLock();
       document.removeEventListener('keydown', key);
       document.removeEventListener('pointerdown', pointer);
       mobile.removeEventListener('change', resize);
@@ -176,7 +179,7 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !hasActiveInAppLeaveDialog()) {
         e.preventDefault();
         if (cmdk) closeSearch('cancel');
         else {
@@ -195,8 +198,15 @@ export function Layout({ children }: { children: ReactNode }) {
     const href = anchor?.getAttribute('href');
     if (!menu || !href?.startsWith('#/')) return;
     event.preventDefault();
-    closeDrawer('navigate');
-    navigateForward(href.slice(1));
+    const targetPath = href.slice(1);
+    requestInAppLeave(
+      targetPath,
+      () => {
+        closeDrawer('navigate');
+        navigateForward(targetPath, { skipLeaveGuard: true });
+      },
+      { triggerEl: anchor },
+    );
   };
 
   const PaletteBody = palette.state.status === 'ready' ? palette.state.Component : null;
@@ -230,6 +240,7 @@ export function Layout({ children }: { children: ReactNode }) {
             aria-label="主导航"
             role={menu ? 'dialog' : undefined}
             aria-modal={menu || undefined}
+            data-inapp-leave-managed={menu ? 'true' : undefined}
             onClickCapture={handleNavClickCapture}
           >
             <div className="drawer-head">

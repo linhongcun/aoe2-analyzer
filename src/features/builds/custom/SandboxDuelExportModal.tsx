@@ -3,7 +3,6 @@
  * 桌面居中弹层 / 窄屏底部抽屉，z-index 50/51 严格低于 CivPicker & UnitOptionPicker（60/61），支持分层 Escape。
  */
 import { useEffect, useRef, type MouseEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { BuildTimeline } from '../../../domain/buildSim';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
@@ -11,6 +10,8 @@ import type { SandboxSnapshotLookup } from '../../../domain/sandboxSnapshot';
 import type { Trees } from '../../../domain/types';
 import { DEFAULT_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
 import { Icon } from '../../../shared/ui/Icon';
+import { performInAppForwardNavigate, requestInAppLeave } from '../../../shared/utils/inAppLeaveGuard';
+import { lockBodyScroll } from '../../../shared/utils/bodyScrollLock';
 import { SandboxDuelOmissionsCard } from './SandboxDuelOmissionsCard';
 import { SandboxDuelOpponentCard } from './SandboxDuelOpponentCard';
 import { SandboxDuelSideCard } from './SandboxDuelSideCard';
@@ -35,16 +36,14 @@ export interface SandboxDuelExportModalProps {
 
 function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'open'>) {
   const { core, trees, labelA, onClose } = props;
-  const navigate = useNavigate();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const st = useSandboxDuelExportState(props);
 
   useEffect(() => {
     closeBtnRef.current?.focus({ preventScroll: true });
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const hasNestedPicker = () => document.querySelectorAll('.cp-panel, .uop-panel').length > 0;
+    const releaseBodyScrollLock = lockBodyScroll();
+    const hasNestedPicker = () => document.querySelectorAll('.cp-panel, .uop-panel, [data-practice-clear-dialog]').length > 0;
     const escOwnedByPicker = new WeakSet<KeyboardEvent>();
     const onCaptureKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && hasNestedPicker()) escOwnedByPicker.add(e);
@@ -61,7 +60,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
     window.addEventListener('keydown', onCaptureKeyDown, true);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseBodyScrollLock();
       window.removeEventListener('keydown', onCaptureKeyDown, true);
       window.removeEventListener('keydown', onKeyDown);
     };
@@ -74,8 +73,15 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
     }
     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault();
-      onClose(false);
-      navigate(st.exportResult.routePath, { replace: false });
+      const targetPath = st.exportResult.routePath;
+      requestInAppLeave(
+        targetPath,
+        () => {
+          onClose(false);
+          performInAppForwardNavigate(targetPath);
+        },
+        { triggerEl: e.currentTarget },
+      );
     }
   };
 
@@ -98,7 +104,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
         className="sde-scrim"
         data-testid="sde-scrim"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget && document.querySelectorAll('.cp-panel, .uop-panel').length === 0) onClose(true);
+          if (e.target === e.currentTarget && document.querySelectorAll('.cp-panel, .uop-panel, [data-practice-clear-dialog]').length === 0) onClose(true);
         }}
       />
       <div className="sde-layer ds-center">
@@ -273,7 +279,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
             )}
             <div className="sde-foot-actions ds-row-wrap">
               {st.canExport && st.exportResult.routePath ? (
-                <a className="sde-cta is-ready" data-testid="sde-go-duel" href={`#${st.exportResult.routePath}`} onClick={handleGoDuel}>
+                <a className="sde-cta is-ready" data-testid="sde-go-duel" data-inapp-leave-managed="true" href={`#${st.exportResult.routePath}`} onClick={handleGoDuel}>
                   <Icon name="swords" />
                   <span>在单位 PK 中验算</span>
                 </a>
