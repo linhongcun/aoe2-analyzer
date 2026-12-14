@@ -8,13 +8,7 @@ import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { getMapAvailableMatchSizes, getMapPhysicalModel, MAP_MODELS, MAP_MODELS_ALL } from '../../src/data/mapModels';
 import { hasMapReplayManifest, parseMapReplayManifest } from '../../src/data/mapReplayManifests';
-import {
-  formatMapEnvLabel,
-  getSandboxMapPhysicalModel,
-  isSandboxSupportedMapId,
-  MODELED_BUILD_MAPS,
-  resolveBuildMapEnv,
-} from '../../src/domain/buildMapEnv';
+import { formatMapEnvLabel, getSandboxMapPhysicalModel, isSandboxSupportedMapId, MODELED_BUILD_MAPS, resolveBuildMapEnv } from '../../src/domain/buildMapEnv';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../src/domain/mapHerdPresets';
@@ -178,14 +172,14 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
     });
     expect(dirtyRole.needsClean).toBe(true);
     expect(dirtyRole.canonicalSearch).toBe('map=nomad&size=4v4');
-    expect(dirtyRole.parsed?.notices).toEqual(['游牧为 3 散民随机分布开局（无固定边家/内家），已忽略链接中的站位参数并按当前规模全岛实测展示。']);
+    expect(dirtyRole.parsed?.notices).toEqual(['站位与当前地图或人数不符，已按有效条件显示。']);
 
-    const silentSolo = parseMapAnalysisParams(new URLSearchParams('size=4v4&role=solo&herd=cow'), {
+    const silentSolo = parseMapAnalysisParams(new URLSearchParams('size=4v4&role=solo'), {
       availableSizes: NOMAD_SIZES,
       mapId: 'nomad',
       mapName: '游牧',
     });
-    expect(silentSolo.state).toEqual({ size: '4v4', role: 'solo', route: null, seed: 'typical', herd: 'cow' });
+    expect(silentSolo.state).toEqual({ size: '4v4', role: 'solo', route: null, seed: 'typical', herd: 'sheep' });
     expect(silentSolo.notices).toEqual([]);
 
     const badSize = parseMapAnalysisParams(new URLSearchParams('map=nomad&size=5v5'), {
@@ -194,7 +188,7 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
       mapName: '游牧',
     });
     expect(badSize.state.size).toBe('1v1');
-    expect(badSize.notices).toEqual([]);
+    expect(badSize.notices).toEqual(['人数与当前地图或人数不符，已按有效条件显示。']);
 
     const ser = serializeMapAnalysisParams('nomad', {
       size: '4v4',

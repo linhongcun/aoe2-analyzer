@@ -43,9 +43,9 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
   );
 
   return (
-    <section className="map-wb-section" aria-labelledby="map-nomad-zone-head" data-testid="map-nomad-zone-ledger">
+    <section id="sec-resources" className="map-wb-section map-wb-anchor-block" aria-labelledby="map-nomad-zone-head" data-testid="map-nomad-zone-ledger">
       <div className="map-wb-section-head ds-row-wrap-between">
-        <h4 id="map-nomad-zone-head" className="map-wb-section-title ds-row">
+        <h4 id="map-nomad-zone-head" className="map-wb-section-title ds-row" tabIndex={-1}>
           <span className="ds-diamond" aria-hidden="true" />
           全岛海陆离散资源账本与 0-TC 开局规则
         </h4>
@@ -142,9 +142,7 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
               <dt>海域占比 / 人均陆地</dt>
               <dd className="map-nomad-dd-pair">
                 <span className="num nw">{formatMapPercent(pickNomadQuantile(np.seaAreaRatio, seed))}</span>
-                <span className="map-nomad-total-sub num nw">
-                  人均 {formatMapInt(pickNomadQuantile(fp.usableLandTilesPerPlayer, seed))} 格
-                </span>
+                <span className="map-nomad-total-sub num nw">人均 {formatMapInt(pickNomadQuantile(fp.usableLandTilesPerPlayer, seed))} 格</span>
               </dd>
             </div>
           </dl>

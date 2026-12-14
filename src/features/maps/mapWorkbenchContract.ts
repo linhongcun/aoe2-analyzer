@@ -1,6 +1,7 @@
+import type { ReactNode, RefObject } from 'react';
 import type { DistanceTier, MapHerdPresetId, MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialRouteId } from '../../domain/mapModelTypes';
 
-/** Issue 1988 纯物理建模 6 键 canonical 共享状态（size / role / route / seed / herd，map 由页面层持有）。 */
+/** 纯物理建模 6 键 canonical 共享状态（size / role / route / seed / herd，map 由页面层持有）。 */
 export interface MapAnalysisState {
   readonly size: MapMatchSize;
   readonly role: MapPlayerRole;
@@ -22,6 +23,12 @@ export interface MapPhysicalWorkbenchProps {
   readonly availableSizes?: readonly MapMatchSize[];
   readonly params: URLSearchParams;
   readonly onUpdateParams: (next: URLSearchParams) => void;
-  /** Maps.tsx 在清洗旧链后保留的物理降级提示；缺省时回退当前地址解析提示。 */
+  /** 页面清洗旧链后保留的物理降级提示；缺省时回退当前地址解析提示。 */
   readonly statusNotice?: string;
+  /** 可选外部受控溯源展开态，供章节导航与辅栏入口同步控制。 */
+  readonly provenanceOpen?: boolean;
+  readonly onProvenanceOpenChange?: (open: boolean) => void;
+  readonly provenanceDetailsRef?: RefObject<HTMLDetailsElement>;
+  /** 窄屏在条件条下方直显的沙盘去向卡槽。 */
+  readonly mobileAfterControls?: ReactNode;
 }
