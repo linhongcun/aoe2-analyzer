@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { isAuditedRelicRetryImport, RELIC_RETRY_CONSUMER, RELIC_RETRY_LITERAL } from './headingScope364RelicAudit';
+import { isAuditedRelicRetryImport, RELIC_RETRY_CONSUMER, RELIC_RETRY_CONSUMERS, RELIC_RETRY_LITERAL } from './headingScope364RelicAudit';
 // @ts-expect-error CI policy is a native Node module without a declaration.
 import { duelCssOnly, planChanges } from '../../scripts/ci-scope.mjs';
 
@@ -121,7 +121,7 @@ describe('#364 bounded Duel presentation plan', () => {
 
   it('the single relic cache-busting retry import is admitted only with its fixed source, guard and exact query contract', () => {
     const relicSource = readFileSync(RELIC_RETRY_CONSUMER, 'utf8');
-    expect(moduleReferences(relicSource, RELIC_RETRY_CONSUMER)).toContain(RELIC_RETRY_LITERAL);
+    for (const consumer of RELIC_RETRY_CONSUMERS) expect(moduleReferences(readFileSync(consumer, 'utf8'), consumer)).toContain(RELIC_RETRY_LITERAL);
     for (const consumer of ['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx', 'src/features/production/useOtherRelicConsumer.ts'])
       expect(() => moduleReferences(relicSource, consumer), consumer).toThrow(/consumer scope needs review/);
 
