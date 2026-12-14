@@ -1,5 +1,5 @@
 /** issue 1795：区块三早一时代解锁清单（静态分包安全）。 */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { EarlyKind, EarlyUnlockItem } from '../../../domain/dashboardCeilings';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { Icon } from '../../../shared/ui/Icon';
@@ -35,7 +35,7 @@ function itemActions(item: EarlyUnlockItem): CeilingsAction[] {
 
 function EarlyCard({ item }: { item: EarlyUnlockItem }) {
   return (
-    <li className="ceil-early-card ds-grid">
+    <li className="ceil-early-card ds-grid" data-dash-return-scope={`early:${item.key}`}>
       <div className="ceil-early-head ds-row">
         <CeilingsEntityIcon kind={item.kind} pic={item.pic} zh={item.zh} />
         <div className="ceil-row-copy">
@@ -61,24 +61,40 @@ function EarlyCard({ item }: { item: EarlyUnlockItem }) {
           <dd className="num nw">{AGE_SHORT_ZH[item.modeAge as keyof typeof AGE_SHORT_ZH]}</dd>
         </div>
         <div>
-          <dt>常规文明占比</dt>
+          <dt>多数 / 可用文明</dt>
           <dd className="num nw">
             {item.modeCount} / {item.totalCivs}
           </dd>
         </div>
       </dl>
       <p className="ceil-early-note ds-muted-xs">
-        通用图鉴时代为{AGE_SHORT_ZH[item.catalogAge as keyof typeof AGE_SHORT_ZH] ?? item.catalogAge}；
-        {item.kind === 'tech' ? '点「看文明科技树」可核对提前解锁位置。' : '按全部可用文明中多数派的解锁时代判定。'}
+        通用词条显示常规时代，提前解锁请查文明科技树。
+        {item.kind !== 'tech' && !item.duelHref
+          ? '没有合适的单挑对照。'
+          : item.kind === 'tech'
+            ? '点「看文明科技树」可核对提前解锁位置。'
+            : '按全部可用文明中多数派的解锁时代判定。'}
       </p>
       <CeilingsActionBar actions={itemActions(item)} />
     </li>
   );
 }
 
-export default function CeilingsEarlySection({ items }: { items: readonly EarlyUnlockItem[] }) {
-  const [ageFilter, setAgeFilter] = useState<AgeFilter>('all');
-  const [kindFilter, setKindFilter] = useState<KindFilter>('all');
+export default function CeilingsEarlySection({
+  items,
+  ageFilter,
+  kindFilter,
+  onAgeFilterChange,
+  onKindFilterChange,
+  onResetFilters,
+}: {
+  items: readonly EarlyUnlockItem[];
+  ageFilter: AgeFilter;
+  kindFilter: KindFilter;
+  onAgeFilterChange: (age: AgeFilter) => void;
+  onKindFilterChange: (kind: KindFilter) => void;
+  onResetFilters: () => void;
+}) {
   const filtered = useMemo(
     () => items.filter((item) => (ageFilter === 'all' || item.earlyAge === ageFilter) && (kindFilter === 'all' || item.kind === kindFilter)),
     [items, ageFilter, kindFilter],
@@ -86,8 +102,12 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
   const ageCount = (age: AgeFilter) => (age === 'all' ? items.length : items.filter((item) => item.earlyAge === age).length);
   const kindCount = (kind: KindFilter) => (kind === 'all' ? items.length : items.filter((item) => item.kind === kind).length);
   const reset = () => {
-    setAgeFilter('all');
-    setKindFilter('all');
+    onResetFilters();
+    window.setTimeout(() => {
+      const target = document.querySelector<HTMLElement>('[role="radiogroup"][aria-label="解锁时代"] [data-value="all"]');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, 80);
   };
 
   return (
@@ -147,7 +167,7 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
               ariaLabel: `城堡 ${ageCount(3)}`,
             },
           ]}
-          onChange={(v) => setAgeFilter(v === 'all' ? 'all' : (Number(v) as 1 | 2 | 3))}
+          onChange={(v) => onAgeFilterChange(v === 'all' ? 'all' : (Number(v) as 1 | 2 | 3))}
         />
         <DashboardSegmented<KindFilter>
           label="类型"
@@ -186,12 +206,14 @@ export default function CeilingsEarlySection({ items }: { items: readonly EarlyU
               ),
             },
           ]}
-          onChange={setKindFilter}
+          onChange={onKindFilterChange}
         />
       </div>
-      <p className="ceil-list-note ds-muted-xs">
-        共 <span className="num nw">{items.length}</span> 项：<span className="num nw">{kindCount('building')}</span> 建筑 /{' '}
-        <span className="num nw">{kindCount('unit')}</span> 单位 / <span className="num nw">{kindCount('tech')}</span> 科技。点科技详情仅查看通用词条，具体提前时代以文明科技树为准。
+      <p className="ceil-list-note ds-muted-xs" role="status">
+        选项数字按全库计算。下方只列同时符合两个条件的条目。命中 <span className="num nw">{filtered.length}</span> /{' '}
+        <span className="num nw">{items.length}</span> 项；全库：
+        <span className="num nw">{kindCount('building')}</span> 建筑 / <span className="num nw">{kindCount('unit')}</span> 单位 /{' '}
+        <span className="num nw">{kindCount('tech')}</span> 科技。通用词条显示常规时代，提前解锁请查文明科技树。
       </p>
       {filtered.length > 0 ? (
         <ul className="ceil-early-grid">

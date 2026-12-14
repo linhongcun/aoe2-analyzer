@@ -20,20 +20,75 @@ function assertFiniteScores(scores: readonly number[], expected: number, en: str
   if (scores.length !== expected || scores.some((score) => !Number.isFinite(score))) throw new Error(`文明 ${en} 的评估分数不完整。`);
 }
 
+function assertExactCivSet(sliceCivs: object, civs: CivCatalog, label: string): void {
+  const keys = Object.keys(sliceCivs);
+  const expected = new Set(civs.map((civ) => civ.en));
+  const present = new Set(keys);
+  for (const civ of civs) if (!present.has(civ.en)) throw new Error(`${label}评估切片缺少文明 ${civ.en}。`);
+  if (keys.length !== expected.size || keys.some((key) => !expected.has(key))) throw new Error(`${label}评估切片文明集合不完整。`);
+}
+
+function assertAxesEvidence<K extends string, S extends string>(
+  entry: { readonly axes: unknown },
+  axes: readonly { key: K }[],
+  validStatuses: readonly S[],
+  en: string,
+  label: string,
+): void {
+  for (const axis of axes) {
+    const evidence = (entry.axes as unknown as Record<string, { status?: unknown; score?: unknown } | undefined>)[axis.key];
+    if (!evidence || typeof evidence !== 'object') throw new Error(`${label}评估切片文明 ${en} 缺少${axis.key}分项。`);
+    if (!validStatuses.includes(evidence.status as S)) throw new Error(`${label}评估切片文明 ${en} 的${axis.key}状态无效。`);
+    if (typeof evidence.score !== 'number' || !Number.isFinite(evidence.score)) throw new Error(`${label}评估切片文明 ${en} 的${axis.key}分值无效。`);
+  }
+}
+
+function assertValidEvalAge(age: number, label: string): void {
+  if (age !== 2 && age !== 3 && age !== 4) throw new Error(`${label}评估切片所属时代不完整。`);
+}
+
+function assertLandSliceMeta(slice: CivEvaluationData): void {
+  const meta = slice.meta?.slice;
+  if (!meta || meta.theater !== 'land' || (meta.goldState !== 'full' && meta.goldState !== 'none')) throw new Error('陆战评估切片元数据不完整。');
+  assertValidEvalAge(meta.age, '陆战');
+}
+
+function assertNavalSliceMeta(slice: NavalEvaluationData): void {
+  const meta = slice.meta?.slice;
+  if (!meta || meta.theater !== 'naval' || meta.goldState !== 'full') throw new Error('海战评估切片元数据不完整。');
+  assertValidEvalAge(meta.age, '海战');
+}
+
 export function assertCompleteLandSlice(slice: CivEvaluationData, civs: CivCatalog): void {
+  assertLandSliceMeta(slice);
+  if (slice.axes.length !== 7 || slice.axes.some((axis, index) => axis.key !== LAND_AXES[index]?.key)) throw new Error('陆战评估切片必需轴不完整。');
+  assertExactCivSet(slice.civs, civs, '陆战');
   for (const civ of civs) {
     const entry = slice.civs[civ.en];
     if (!entry) throw new Error(`陆战评估切片缺少文明 ${civ.en}。`);
     assertFiniteScores(entry.scores, 7, civ.en);
+    assertAxesEvidence(entry, LAND_AXES, ['ok', 'locked', 'no-free-unit', 'none'], civ.en, '陆战');
   }
 }
 
 export function assertCompleteNavalSlice(slice: NavalEvaluationData, civs: CivCatalog): void {
+  assertNavalSliceMeta(slice);
+  if (slice.axes.length !== 6 || slice.axes.some((axis, index) => axis.key !== NAVAL_AXES[index]?.key)) throw new Error('海战评估切片必需轴不完整。');
+  assertExactCivSet(slice.civs, civs, '海战');
   for (const civ of civs) {
     const entry = slice.civs[civ.en];
     if (!entry) throw new Error(`海战评估切片缺少文明 ${civ.en}。`);
     assertFiniteScores(entry.scores, 6, civ.en);
+    assertAxesEvidence(entry, NAVAL_AXES, ['ok', 'age-locked', 'missing-line'], civ.en, '海战');
   }
+}
+
+function assertLandSliceAge(slice: CivEvaluationData, expectedAge: EvalAge, label: string): void {
+  if (slice.meta.slice.age !== expectedAge) throw new Error(`${label}评估切片所属时代不完整。`);
+}
+
+function assertSameLandAge(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData): void {
+  if (fullSlice.meta.slice.age !== noneSlice.meta.slice.age) throw new Error('满金与缺金评估切片所属时代不一致。');
 }
 
 const enCompare = (a: string, b: string) => a.localeCompare(b, 'en');
@@ -139,7 +194,13 @@ function scissorsRows(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData
 function kpi(rows: readonly ScissorsRow[], value: (row: ScissorsRow) => number, pick: 'min' | 'max'): ScissorsKpi {
   const values = rows.map(value);
   const target = pick === 'min' ? Math.min(...values) : Math.max(...values);
-  return { value10: target, ens: rows.filter((row) => value(row) === target).map((row) => row.en).sort(enCompare) };
+  return {
+    value10: target,
+    ens: rows
+      .filter((row) => value(row) === target)
+      .map((row) => row.en)
+      .sort(enCompare),
+  };
 }
 
 function peakKpi(rows: readonly ScissorsRow[]): ScissorsPeakKpi {
@@ -155,6 +216,7 @@ function peakKpi(rows: readonly ScissorsRow[]): ScissorsPeakKpi {
 export function computeScissorsRanking(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData, civs: CivCatalog): ScissorsResult {
   assertCompleteLandSlice(fullSlice, civs);
   assertCompleteLandSlice(noneSlice, civs);
+  assertSameLandAge(fullSlice, noneSlice);
   const rows = scissorsRows(fullSlice, noneSlice, civs);
   const drop = rankCompetition(
     rows,
@@ -209,6 +271,9 @@ export interface AgeWindowsResult {
 
 export function computeAgeWindows(a2: CivEvaluationData, a3: CivEvaluationData, a4: CivEvaluationData, civs: CivCatalog): AgeWindowsResult {
   for (const slice of [a2, a3, a4]) assertCompleteLandSlice(slice, civs);
+  assertLandSliceAge(a2, 2, '封建陆战');
+  assertLandSliceAge(a3, 3, '城堡陆战');
+  assertLandSliceAge(a4, 4, '帝王陆战');
   const rows: AgeWindowRow[] = civs.map((civ) => {
     const e2 = a2.civs[civ.en]!;
     const e3 = a3.civs[civ.en]!;
@@ -291,12 +356,16 @@ export interface PolarizationResult {
 
 export function computePolarization(slice: CivEvaluationData, civs: CivCatalog): PolarizationResult {
   assertCompleteLandSlice(slice, civs);
+  assertLandSliceAge(slice, 4, '帝王陆战');
   const rows: PolarizationRow[] = civs.map((civ) => {
     const entry = slice.civs[civ.en]!;
     const scores10 = entry.scores.map(toTenth);
     const min10 = Math.min(...scores10);
     const max10 = Math.max(...scores10);
-    const missingAxes = LAND_AXES.filter((axis) => entry.axes[axis.key].status !== 'ok').map((axis) => ({ key: axis.key, status: entry.axes[axis.key].status }));
+    const missingAxes = LAND_AXES.filter((axis) => entry.axes[axis.key].status !== 'ok').map((axis) => ({
+      key: axis.key,
+      status: entry.axes[axis.key].status,
+    }));
     return {
       en: civ.en,
       scores10,
@@ -320,7 +389,8 @@ export function computePolarization(slice: CivEvaluationData, civs: CivCatalog):
     (row) => row.spread10,
     (a, b) => a.spread10 - b.spread10 || b.min10 - a.min10 || b.sum10 - a.sum10 || enCompare(a.en, b.en),
   );
-  const polarizedCompare = (a: PolarizationRow, b: PolarizationRow) => b.spread10 - a.spread10 || b.max10 - a.max10 || b.sum10 - a.sum10 || enCompare(a.en, b.en);
+  const polarizedCompare = (a: PolarizationRow, b: PolarizationRow) =>
+    b.spread10 - a.spread10 || b.max10 - a.max10 || b.sum10 - a.sum10 || enCompare(a.en, b.en);
   const polarizedAll = rankCompetition(rows, (row) => row.spread10, polarizedCompare);
   const polarizedAllOk = rankCompetition(
     rows.filter((row) => row.allAxesOk),
@@ -380,7 +450,15 @@ export function computeNavalWindow(slice: NavalEvaluationData, civs: CivCatalog)
       .filter((row): row is { en: string; score10: number } => row !== null);
     if (!okRows.length) return { axis: axis.key, unlocked: false, score10: 0, leaders: [] };
     const score10 = Math.max(...okRows.map((row) => row.score10));
-    return { axis: axis.key, unlocked: true, score10, leaders: okRows.filter((row) => row.score10 === score10).map((row) => row.en).sort(enCompare) };
+    return {
+      axis: axis.key,
+      unlocked: true,
+      score10,
+      leaders: okRows
+        .filter((row) => row.score10 === score10)
+        .map((row) => row.en)
+        .sort(enCompare),
+    };
   });
   const rows: NavalOverallRow[] = civs.map((civ) => {
     const entry = slice.civs[civ.en]!;
@@ -429,12 +507,18 @@ export function computeLandEcoCliff(fromSlice: CivEvaluationData, toSlice: CivEv
   assertCompleteLandSlice(fromSlice, civs);
   assertCompleteLandSlice(toSlice, civs);
   const fromAge: 2 | 3 = span === '24' ? 2 : 3;
+  assertLandSliceAge(fromSlice, fromAge, '经济分起点');
+  assertLandSliceAge(toSlice, 4, '帝王经济分');
   const rows: LandEcoCliffRow[] = civs.map((civ) => {
     const from10 = toTenth(fromSlice.civs[civ.en]!.scores[6] ?? 0);
     const to10 = toTenth(toSlice.civs[civ.en]!.scores[6] ?? 0);
     return { en: civ.en, from10, to10, delta10: to10 - from10 };
   });
-  const ranked = rankCompetition(rows, (row) => row.delta10, (a, b) => a.delta10 - b.delta10 || b.from10 - a.from10 || enCompare(a.en, b.en));
+  const ranked = rankCompetition(
+    rows,
+    (row) => row.delta10,
+    (a, b) => a.delta10 - b.delta10 || b.from10 - a.from10 || enCompare(a.en, b.en),
+  );
   const maxAbsDelta10 = Math.max(1, ...rows.map((row) => Math.abs(row.delta10)));
   return { span, fromAge, toAge: 4, ranked, topWithTies: sliceTopWithTies(ranked, 5), maxAbsDelta10 };
 }
@@ -459,14 +543,27 @@ export interface NoGoldEcoShiftResult {
 export function computeNoGoldEcoShift(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData, civs: CivCatalog): NoGoldEcoShiftResult {
   assertCompleteLandSlice(fullSlice, civs);
   assertCompleteLandSlice(noneSlice, civs);
+  assertSameLandAge(fullSlice, noneSlice);
   const rows: NoGoldEcoShiftRow[] = civs.map((civ) => {
     const full10 = toTenth(fullSlice.civs[civ.en]!.scores[6] ?? 0);
     const none10 = toTenth(noneSlice.civs[civ.en]!.scores[6] ?? 0);
     return { en: civ.en, full10, none10, delta10: none10 - full10 };
   });
-  const gains = rankCompetition(rows.filter((r) => r.delta10 > 0), (r) => r.delta10, (a, b) => b.delta10 - a.delta10 || b.none10 - a.none10 || enCompare(a.en, b.en));
-  const drops = rankCompetition(rows.filter((r) => r.delta10 < 0), (r) => r.delta10, (a, b) => a.delta10 - b.delta10 || b.full10 - a.full10 || enCompare(a.en, b.en));
-  const allRanked = rankCompetition(rows, (r) => r.delta10, (a, b) => b.delta10 - a.delta10 || b.none10 - a.none10 || enCompare(a.en, b.en));
+  const gains = rankCompetition(
+    rows.filter((r) => r.delta10 > 0),
+    (r) => r.delta10,
+    (a, b) => b.delta10 - a.delta10 || b.none10 - a.none10 || enCompare(a.en, b.en),
+  );
+  const drops = rankCompetition(
+    rows.filter((r) => r.delta10 < 0),
+    (r) => r.delta10,
+    (a, b) => a.delta10 - b.delta10 || b.full10 - a.full10 || enCompare(a.en, b.en),
+  );
+  const allRanked = rankCompetition(
+    rows,
+    (r) => r.delta10,
+    (a, b) => b.delta10 - a.delta10 || b.none10 - a.none10 || enCompare(a.en, b.en),
+  );
   const maxAbsDelta10 = Math.max(1, ...rows.map((row) => Math.abs(row.delta10)));
   return { age: fullSlice.meta.slice.age, gains, topGains: sliceTopWithTies(gains, 5), drops, topDrops: sliceTopWithTies(drops, 5), allRanked, maxAbsDelta10 };
 }

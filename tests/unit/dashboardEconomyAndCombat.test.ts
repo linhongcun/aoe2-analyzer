@@ -8,7 +8,14 @@ import { evaluateCombatSide, formatCombatNumber } from '../../src/domain/dashboa
 import { filterTeamBonusHighlights } from '../../src/domain/dashboardCombatTeamBonuses';
 import { buildBuildingSimHref, computeBuildingDurability, computeBuildingStoneDiscounts } from '../../src/domain/dashboardEconomyBuildings';
 import { computeConstructionBenchmark, computeSicilianDonjon } from '../../src/domain/dashboardEconomyConstruction';
-import { computeHybridMapFoodSummary, computeNonVillagerPopHighlights, computePassiveGoldRanking, computePopGatherEfficiency, computeSingleRelicBenchmark, computeThreeRelicProductionMap } from '../../src/domain/dashboardEconomyPassive';
+import {
+  computeHybridMapFoodSummary,
+  computeNonVillagerPopHighlights,
+  computePassiveGoldRanking,
+  computePopGatherEfficiency,
+  computeSingleRelicBenchmark,
+  computeThreeRelicProductionMap,
+} from '../../src/domain/dashboardEconomyPassive';
 import { computeEcoPayoffTarget, grandTrunkRoadHref } from '../../src/domain/dashboardEconomyPayoff';
 import { computeProductionBenchmark, computeRelicLeverage } from '../../src/domain/dashboardEconomyProduction';
 import { CONSTRUCTION_BENCHMARKS, PRODUCTION_BENCHMARKS, UNSUPPORTED_PAYOFF_TARGETS, collapseRankingForSummary } from '../../src/domain/dashboardEconomyTypes';
@@ -37,7 +44,11 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
   it('computes food-free lines (3), gold-free conversions (4), unit cost discounts & 7 eco payoff targets', () => {
     const ctx = { core, trees };
     const foodFree = computeFoodFreeUnits(ctx);
-    expect(foodFree.map((r) => [r.unit.id, r.elite?.id ?? null])).toEqual([[1759, 1761], [2705, 2706], [1901, 1903]]);
+    expect(foodFree.map((r) => [r.unit.id, r.elite?.id ?? null])).toEqual([
+      [1759, 1761],
+      [2705, 2706],
+      [1901, 1903],
+    ]);
     expect(foodFree[0]?.weaponFormIds).toEqual([1738, 1740]);
 
     const goldFree = computeGoldFreeConversions(ctx);
@@ -45,8 +56,15 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     expect(goldFree.find((r) => r.tech.id === 488)).toMatchObject({ afterCost: { Wood: 50, Gold: 0 } });
     for (const r of goldFree) expect(decodeProduction(r.productionHref.split('?')[1]!).errors).toEqual([]);
 
-    expect([computeUnitCostDiscounts(ctx, 2, 'total').totalGroups, computeUnitCostDiscounts(ctx, 3, 'total').totalGroups, computeUnitCostDiscounts(ctx, 4, 'total').totalGroups]).toEqual([11, 17, 19]);
-    expect(computeUnitCostDiscounts(ctx, 'all', 'total').rows.find((r) => r.civ === 'Koreans' && r.representativeUnit.id === 827)?.totalPct).toBeCloseTo(38.46, 1);
+    expect([
+      computeUnitCostDiscounts(ctx, 2, 'total').totalGroups,
+      computeUnitCostDiscounts(ctx, 3, 'total').totalGroups,
+      computeUnitCostDiscounts(ctx, 4, 'total').totalGroups,
+    ]).toEqual([11, 17, 19]);
+    expect(computeUnitCostDiscounts(ctx, 'all', 'total').rows.find((r) => r.civ === 'Koreans' && r.representativeUnit.id === 827)?.totalPct).toBeCloseTo(
+      38.46,
+      1,
+    );
 
     expect(PAYOFF_TARGETS).toEqual([202, 203, 221, 55, 182, 278, 279]);
     expect(UNSUPPORTED_PAYOFF_TARGETS.map((x) => x.id)).toEqual([14, 13, 213, 249]);
@@ -58,9 +76,19 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     });
     expect(computeEcoPayoffTarget(ctx, 55).slowestRanked[0]!.item).toMatchObject({ civ: 'Turks', clock: '7:20' });
     expect(computeEcoPayoffTarget(ctx, 202).fastestRanked[0]!.item).toMatchObject({ civ: 'Vietnamese', clock: '2:19' });
+    const doubleAxe = computeEcoPayoffTarget(ctx, 202);
+    expect([doubleAxe.freeRows.length, doubleAxe.finiteRows.length, doubleAxe.incompleteRows.length, doubleAxe.unavailableRows.length]).toEqual([1, 42, 13, 0]);
+    expect(doubleAxe.fastestRanked[0]!.item.balance).toBeCloseTo(139.95, 2);
+    expect(doubleAxe.slowestCollapsed.baselineGroup).toMatchObject({ count: 33 });
+    expect(doubleAxe.slowestCollapsed.baselineGroup?.representative.item.balance).toBeCloseTo(264.39, 2);
     const gtr = calculateEcoPayoff(ctx, decodeEcoPayoff(grandTrunkRoadHref(core.techById[506]!).split('?')[1]!).config);
     expect(gtr.state === 'ready' && fmtClock(gtr.balance!)).toBe('25:30');
-    expect(collapseRankingForSummary([1, 2, 2, 3, 3, 3, 3, 3, 3, 3].map((v, i) => ({ item: { v, i }, rank: v, tied: v >= 2 })), { limit: 6, maxInlineTie: 6 }).baselineGroup?.count).toBe(7);
+    expect(
+      collapseRankingForSummary(
+        [1, 2, 2, 3, 3, 3, 3, 3, 3, 3].map((v, i) => ({ item: { v, i }, rank: v, tied: v >= 2 })),
+        { limit: 6, maxInlineTie: 6 },
+      ).baselineGroup?.count,
+    ).toBe(7);
   }, 30000);
 
   it('computes production, construction, building durability/stone & relic leverage benchmarks', () => {
@@ -73,7 +101,20 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     expect([tower!.rows.length, tc!.rows.length]).toEqual([55, 56]);
     expect(castle!.rows.find((r) => r.civ === 'Sicilians')?.displaySeconds).toBeCloseTo(66.67, 2);
     expect(computeSicilianDonjon(ctx).row?.displaySeconds).toBeCloseTo(41.67, 2);
-    expect(calculateConstruction(ctx, { buildingId: 109, civ: 'Cumans', age: 3, techs: [], builders: '4', baseline: '1', hasTownCenter: true, task: 'wood', walk: '3', farm: '0' }).target?.seconds).toBeGreaterThan(75.0005);
+    expect(
+      calculateConstruction(ctx, {
+        buildingId: 109,
+        civ: 'Cumans',
+        age: 3,
+        techs: [],
+        builders: '4',
+        baseline: '1',
+        hasTownCenter: true,
+        task: 'wood',
+        walk: '3',
+        farm: '0',
+      }).target?.seconds,
+    ).toBeGreaterThan(75.0005);
     expect(decodeConstruction(tc!.rows[0]!.href.split('?')[1]!, ctx).errors).toEqual([]);
 
     const stone = computeBuildingStoneDiscounts(ctx);
@@ -116,7 +157,12 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     [...map.pureRelicItems, ...map.jointSupplyItems].forEach((i) => checkProdHref(i.href));
 
     const pop = computePopGatherEfficiency(ctx);
-    expect([pop.Wood.ranked[0]!.item.civ, pop.Gold.ranked[0]!.item.civ, pop.Food.ranked[0]!.item.civ, pop.Stone.ranked[0]!.item.civ]).toEqual(['Bengalis', 'Turks', 'Slavs', 'Koreans']);
+    expect([pop.Wood.ranked[0]!.item.civ, pop.Gold.ranked[0]!.item.civ, pop.Food.ranked[0]!.item.civ, pop.Stone.ranked[0]!.item.civ]).toEqual([
+      'Bengalis',
+      'Turks',
+      'Slavs',
+      'Koreans',
+    ]);
     const hl = computeNonVillagerPopHighlights(ctx);
     expect([hl.weiTuntian.foodPer100SoldiersPerMin, hl.bengalisShowcase.villagers]).toEqual([180, 83]);
     const hybrid = computeHybridMapFoodSummary(ctx);
@@ -128,10 +174,26 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
 describe('dashboard combat: 14 breakpoints, 25 high counters, mechanisms & 54 team bonuses (#1797)', () => {
   it('locks DE 188329 combat dashboard regression baselines & positive counter duel hrefs', () => {
     const simCtx = makeSimContext(core.techs, trees);
-    const data = computeDashboardCombatData({ ctx: simCtx, civs, units: core.units, unitById: core.unitById, techs: core.techs, trees, resolveBonusLevel: bonusLevel });
+    const data = computeDashboardCombatData({
+      ctx: simCtx,
+      civs,
+      units: core.units,
+      unitById: core.unitById,
+      techs: core.techs,
+      trees,
+      resolveBonusLevel: bonusLevel,
+    });
 
     expect(data.breakpoints).toHaveLength(14);
-    expect(data.breakpoints.map((c) => [c.id, c.before.hitThreshold, c.after.hitThreshold, Number(formatCombatNumber(c.before.damagePerHit)), Number(formatCombatNumber(c.after.damagePerHit))])).toEqual([
+    expect(
+      data.breakpoints.map((c) => [
+        c.id,
+        c.before.hitThreshold,
+        c.after.hitThreshold,
+        Number(formatCombatNumber(c.before.damagePerHit)),
+        Number(formatCombatNumber(c.after.damagePerHit)),
+      ]),
+    ).toEqual([
       ['knight-forge', 13, 12, 8, 9],
       ['knight-crossbow-no-cross', 4, 4, 10, 11],
       ['persian-team-knight-crossbow', 4, 3, 10, 12],
@@ -148,6 +210,7 @@ describe('dashboard combat: 14 breakpoints, 25 high counters, mechanisms & 54 te
       ['khitans-team-firelancer-hca', 4, 3, 25, 27],
     ]);
     expect(data.breakpoints.find((c) => c.id === 'lithuanians-relic-knight')?.duel1v1Href).toBe('/duel?a=38.Lithuanians.3.&b=38.Persians.3.&m=1&ra=2');
+    expect(data.breakpoints.find((c) => c.id === 'knight-forge')?.duelBefore1v1Href).toBe('/duel?a=38.Huns.3.&b=38.Persians.3.&m=1');
 
     expect([data.highCounters.entryCount, data.highCounters.groupCount]).toEqual([25, 14]);
     for (const g of data.highCounters.groups) {
@@ -159,10 +222,21 @@ describe('dashboard combat: 14 breakpoints, 25 high counters, mechanisms & 54 te
       }
     }
 
-    expect([data.negativeArmor.meleeCount, data.negativeArmor.allCount, data.specialMechanisms.resistIgnoreArmorCount, data.specialMechanisms.insightUniqueCount]).toEqual([6, 22, 53, 10]);
-    expect(data.specialMechanisms.bonusDamageReductions.map((x) => [x.civEn, x.reduction, x.targetCount])).toEqual([['Sicilians', 0.4, 197], ['Bengalis', 0.25, 10]]);
+    expect([
+      data.negativeArmor.meleeCount,
+      data.negativeArmor.allCount,
+      data.specialMechanisms.resistIgnoreArmorCount,
+      data.specialMechanisms.insightUniqueCount,
+    ]).toEqual([6, 22, 53, 10]);
+    expect(data.specialMechanisms.bonusDamageReductions.map((x) => [x.civEn, x.reduction, x.targetCount])).toEqual([
+      ['Sicilians', 0.4, 197],
+      ['Bengalis', 0.25, 10],
+    ]);
     expect([data.teamBonuses.totalKept, data.teamBonuses.excluded.map((r) => r.civEn).sort()]).toEqual([54, ['Bengalis', 'Spanish']]);
     expect(data.teamBonuses.countsByCategory).toEqual({ speed: 12, unlock: 3, combat: 12, eco: 16, vision: 11 });
-    expect([filterTeamBonusHighlights(data.teamBonuses.rows, { waterOnly: true }).length, filterTeamBonusHighlights(data.teamBonuses.rows, { ageOnly: true }).length]).toEqual([5, 3]);
+    expect([
+      filterTeamBonusHighlights(data.teamBonuses.rows, { waterOnly: true }).length,
+      filterTeamBonusHighlights(data.teamBonuses.rows, { ageOnly: true }).length,
+    ]).toEqual([5, 3]);
   });
 });

@@ -1,94 +1,159 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Fragment, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import type { CivEvaluationState } from '../../../data/civEvaluation';
 import { EVAL_AGE_SHORT_ZH } from '../../../domain/civEvaluationMeta';
-import type { EvalAge } from '../../../domain/civEvaluationTypes';
-import { formatAvgFromSum10, formatSignedAvgDelta, formatTenth, sliceTopWithTies } from '../../../domain/dashboardRank';
-import {
-  computeScissorsRanking,
-  type ScissorsPeakLeader,
-  type ScissorsPeakUnit,
-  type ScissorsResult,
-  type ScissorsRow,
-  type ScissorsSortKey,
-} from '../../../domain/dashboardWindows';
+import { LAND_AXES, type EvalAge } from '../../../domain/civEvaluationTypes';
+import { formatAvgFromSum10, formatSignedAvgDelta, formatTenth, sliceTopWithTies, toTenth } from '../../../domain/dashboardRank';
+import { assertCompleteLandSlice, computeScissorsRanking, type ScissorsResult, type ScissorsRow, type ScissorsSortKey } from '../../../domain/dashboardWindows';
 import { buildAgeOptions } from '../../../shared/ui/AgePicker';
+import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { Icon } from '../../../shared/ui/Icon';
 import {
-  DashboardAgeSegmented,
   DashboardCivLink,
+  DashboardCivName,
   DashboardCivNames,
   DashboardExpandButton,
-  DashboardListNote,
   DashboardRankBadge,
+  DashboardScoreVisual,
+  DashboardDeltaVisual,
+  DashboardAgeSegmented,
   DashboardSegmented,
   DashboardSliceError,
   DashboardSliceSkeleton,
   landAxisZh,
 } from '../components/DashboardPrimitives';
-import { useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
+import { useDashboardEntryState, useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
 
-const sliceLabel = (age: EvalAge) => `${EVAL_AGE_SHORT_ZH[age]}陆战缺金`;
+const SORTS: readonly { key: ScissorsSortKey; label: string; mobileLabel: string; direction: 'ascending' | 'descending' }[] = [
+  { key: 'drop', label: '落差', mobileLabel: '落差升序', direction: 'ascending' },
+  { key: 'noneAvg', label: '缺金均分', mobileLabel: '缺金均分降序', direction: 'descending' },
+  { key: 'noneMilPeak', label: '主力峰值', mobileLabel: '主力峰值降序', direction: 'descending' },
+];
 
-function peakUnitLabel(peak: ScissorsPeakUnit): string {
-  return peak.unitZh ?? landAxisZh(peak.axis);
+function landStatusText(status: string): string {
+  if (status === 'locked') return '本时代未解锁 · 0.0 分';
+  if (status === 'no-free-unit') return '无免金单位 · 0.0 分';
+  if (status === 'none') return '缺线 · 0.0 分';
+  return '';
 }
 
-function ScissorsPeakLeaders({ leaders }: { leaders: readonly ScissorsPeakLeader[] }) {
+function validationError(state: CivEvaluationState): string | null {
+  if (!state.data) return null;
+  try {
+    assertCompleteLandSlice(state.data, civs);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+function sliceFailures(full: CivEvaluationState, none: CivEvaluationState) {
+  const failures = [];
+  const fullInvalid = validationError(full);
+  if (full.error || fullInvalid) failures.push({ state: full, invalid: fullInvalid, label: '有金' });
+  const noneInvalid = validationError(none);
+  if (none.error || noneInvalid) failures.push({ state: none, invalid: noneInvalid, label: '缺金' });
+  return failures;
+}
+function firstSliceFailure(full: CivEvaluationState, none: CivEvaluationState) {
+  return sliceFailures(full, none)[0] ?? null;
+}
+
+function PeakText({ row }: { row: ScissorsRow }) {
+  if (!row.noneMilPeakAxes.length) return <span className="num nw">{formatTenth(row.noneMilPeak10)}</span>;
   return (
-    <span className="dash-civ-list">
-      {leaders.map((leader, index) => {
-        const civZh = civByEn(leader.en)?.zh ?? leader.en;
-        const unitText = leader.peaks.map(peakUnitLabel).join('、');
-        const hasNext = index < leaders.length - 1;
-        return (
-          <Fragment key={leader.en}>
-            <span className="dash-kpi-entry nw">
-              <span className="dash-civ-item">{civZh}</span>
-              {unitText ? <span className="dash-kpi-unit">（{unitText}）</span> : null}
-              {hasNext ? '、' : null}
-            </span>
-            {hasNext ? <wbr /> : null}
-          </Fragment>
+    <span className="dash-inline-values">
+      <strong className="num nw">{formatTenth(row.noneMilPeak10)}</strong>
+      {row.noneMilPeakAxes.map((peak) => {
+        const label = peak.unitZh ?? landAxisZh(peak.axis);
+        return peak.unitId !== null ? (
+          <Link key={`${peak.axis}-${peak.unitId}`} className="dash-unit-link" to={`/unit/${peak.unitId}`}>
+            {label}
+          </Link>
+        ) : (
+          <span key={peak.axis}>{label}</span>
         );
       })}
     </span>
   );
 }
 
-function ScissorsPeakCell({ score10, peaks }: { score10: number; peaks: readonly ScissorsPeakUnit[] }) {
+function EvidenceToggle({ row, age, open, controlId, onToggle }: { row: ScissorsRow; age: EvalAge; open: boolean; controlId: string; onToggle: () => void }) {
+  void age;
+  const zh = civByEn(row.en)?.zh ?? row.en;
   return (
-    <span className="dash-peak-cell ds-row">
-      <span className="dash-peak-score num nw">{formatTenth(score10)}</span>
-      <span className="dash-peak-units">
-        {peaks.length === 0 ? (
-          <span className="dash-peak-empty ds-muted-xs">暂无免金主力</span>
-        ) : (
-          peaks.map((peak, index) => {
-            const axisZh = landAxisZh(peak.axis);
-            const hasNext = index < peaks.length - 1;
-            const showAxis = peak.unitZh !== axisZh;
-            return (
-              <Fragment key={peak.axis}>
-                <span className="dash-peak-item nw">
-                  {peak.unitZh ? (
-                    <>
-                      <span className="dash-peak-unit">{peak.unitZh}</span>
-                      {showAxis ? <span className="dash-peak-axis ds-muted-xs">（{axisZh}）</span> : null}
-                    </>
-                  ) : (
-                    <span className="dash-peak-axis ds-muted-xs">{axisZh}</span>
-                  )}
-                  {hasNext ? '、' : null}
-                </span>
-                {hasNext ? <wbr /> : null}
-              </Fragment>
-            );
-          })
-        )}
-      </span>
-    </span>
+    <button
+      type="button"
+      className="dash-evidence-toggle"
+      aria-expanded={open}
+      aria-controls={controlId}
+      aria-label={`${zh}${open ? '收起依据' : '查看依据'}`}
+      onClick={onToggle}
+    >
+      {open ? '收起' : '依据'}
+      <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+    </button>
+  );
+}
+
+function NoGoldEvidence({
+  row,
+  full,
+  none,
+}: {
+  row: ScissorsRow;
+  full: NonNullable<CivEvaluationState['data']>;
+  none: NonNullable<CivEvaluationState['data']>;
+}) {
+  const zh = civByEn(row.en)?.zh ?? row.en;
+  const fullEntry = full.civs[row.en]!;
+  const noneEntry = none.civs[row.en]!;
+  return (
+    <div className="dash-evidence-panel">
+      <h4>{zh} · 有金 / 缺金分项</h4>
+      <div className="dash-evidence-scroll">
+        <table className="dash-evidence-table">
+          <thead>
+            <tr>
+              <th scope="col">分项</th>
+              <th scope="col">有金</th>
+              <th scope="col">缺金</th>
+            </tr>
+          </thead>
+          <tbody>
+            {LAND_AXES.map((axis, index) => {
+              const fullScore = toTenth(fullEntry.scores[index] ?? 0);
+              const noneScore = toTenth(noneEntry.scores[index] ?? 0);
+              const fullStatus = landStatusText(fullEntry.axes[axis.key].status);
+              const noneStatus = landStatusText(noneEntry.axes[axis.key].status);
+              return (
+                <tr key={axis.key}>
+                  <th scope="row">{axis.zh}</th>
+                  <td>{fullStatus ? <span className="dash-status-badge">{fullStatus}</span> : <span className="num nw">{formatTenth(fullScore)}</span>}</td>
+                  <td>{noneStatus ? <span className="dash-status-badge">{noneStatus}</span> : <span className="num nw">{formatTenth(noneScore)}</span>}</td>
+                </tr>
+              );
+            })}
+            <tr>
+              <th scope="row">合计均分</th>
+              <td>
+                <span className="num nw">{formatAvgFromSum10(row.fullSum10, 7)}</span>
+              </td>
+              <td>
+                <span className="num nw">{formatAvgFromSum10(row.noneSum10, 7)}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="ds-muted-xs">
+        有金合计 <span className="num nw">{(row.fullSum10 / 10).toFixed(1)} 分</span>，除以 <span className="num nw">7</span> 得{' '}
+        <span className="num nw">{formatAvgFromSum10(row.fullSum10, 7)} 分</span>；缺金合计 <span className="num nw">{(row.noneSum10 / 10).toFixed(1)} 分</span>
+        ，除以 <span className="num nw">7</span> 得 <span className="num nw">{formatAvgFromSum10(row.noneSum10, 7)} 分</span>。缺线、未解锁与无免金单位均计 0.0
+        分。
+      </p>
+    </div>
   );
 }
 
@@ -96,18 +161,24 @@ export default function ScissorsSection({
   full,
   none,
   age,
+  sort,
   onAgeChange,
+  onSortChange,
 }: {
   full: CivEvaluationState;
   none: CivEvaluationState;
   age: EvalAge;
+  sort: ScissorsSortKey;
   onAgeChange: (age: EvalAge) => void;
+  onSortChange: (sort: ScissorsSortKey) => void;
 }) {
-  const navigate = useNavigate();
-  const [sortKey, setSortKey] = useState<ScissorsSortKey>('drop');
-  const [expanded, setExpanded] = useState(false);
+  const [expandedAge, setExpandedAge] = useDashboardEntryState<EvalAge | null>('nogold.expandedAge', null);
+  const [evidenceOpen, setEvidenceOpen] = useDashboardEntryState<Record<string, boolean>>('nogold.evidence', {});
+  const [, setEcoExpandedAge] = useDashboardEntryState<EvalAge | null>('nogold.eco.expandedAge', null);
   const tableRef = useRef<HTMLDivElement>(null);
   const expandFocus = useDashboardExpandFocus();
+  const narrow = useMediaQuery('(max-width: 720px)');
+  const expanded = expandedAge === age;
   const computed = useMemo(() => {
     if (!full.data || !none.data) return { result: null as ScissorsResult | null, computeError: null as string | null };
     try {
@@ -117,181 +188,232 @@ export default function ScissorsSection({
     }
   }, [full.data, none.data]);
   const result = computed.result;
-  const markRetryFocus = useDashboardRetryFocus('dash-scissors-title', Boolean(!full.error && !none.error && !computed.computeError && result));
-  const openGoldFreeTechs = () => navigate({ pathname: '/dashboard', search: '?tab=economy' }, { state: { focusSection: 'dash-econ-a2' } });
+  const failure = firstSliceFailure(full, none);
+  const markRetryFocus = useDashboardRetryFocus('dash-scissors-title', Boolean(!failure && !computed.computeError && result));
+  const evidenceVisible = (row: ScissorsRow) => evidenceOpen[`${age}:${row.en}`] === true;
+  const toggleEvidence = (row: ScissorsRow) => {
+    const key = `${age}:${row.en}`;
+    setEvidenceOpen((current) => ({ ...current, [key]: !current[key] }));
+  };
+  const changeSort = (next: ScissorsSortKey) => {
+    if (next === sort) return;
+    setExpandedAge(null);
+    setEvidenceOpen({});
+    onSortChange(next);
+  };
 
   let body;
-  if (full.error || none.error || computed.computeError) {
+  if (failure || computed.computeError) {
     body = (
       <DashboardSliceError
-        sliceLabel={sliceLabel(age)}
+        sliceLabel={`${EVAL_AGE_SHORT_ZH[age]}陆战${failure?.label ?? '有金/缺金'}`}
+        incomplete={Boolean(failure?.invalid ?? computed.computeError)}
+        detail={failure?.invalid ?? computed.computeError}
         onRetry={() => {
           markRetryFocus();
-          (none.error ? none : full).retry();
+          for (const item of sliceFailures(full, none)) item.state.retry();
         }}
-        secondaryAction={age !== 4 ? { label: '切回帝王时代', onClick: () => onAgeChange(4) } : undefined}
       />
     );
   } else if (!result) {
-    body = <DashboardSliceSkeleton label={sliceLabel(age)} />;
+    body = <DashboardSliceSkeleton label={`${EVAL_AGE_SHORT_ZH[age]}缺金榜`} />;
   } else {
-    const ranked = result.rankings[sortKey];
-    const desktopShown = expanded ? ranked : sliceTopWithTies(ranked);
-    const mobileShown = expanded ? ranked : sliceTopWithTies(ranked, 5);
-    const widthFor = (row: ScissorsRow) =>
-      `${Math.max(4, Math.round((Math.abs(row.diffSum10) / Math.max(1, Math.abs(result.kpis.largestDrop.value10))) * 100))}%`;
-    const toRow = ({ rank, tied, item: row }: (typeof ranked)[number]) => ({ rank, tied, row });
-    const desktopRows = desktopShown.map(toRow);
-    const mobileRows = mobileShown.map(toRow);
+    const initialCount = sliceTopWithTies(result.rankings[sort], narrow ? 5 : 8).length;
+    const shown = expanded ? result.rankings[sort] : sliceTopWithTies(result.rankings[sort], narrow ? 5 : 8);
+    const sortMeta = SORTS.find((item) => item.key === sort)!;
     body = (
       <>
-        <div className="dash-kpi-grid ds-grid-2" aria-label="缺金对比摘要指标">
-          <div className="dash-kpi ds-card">
-            <span>断金后均分掉最多</span>
+        <div className="dash-kpi-grid ds-grid-3">
+          <article className="dash-kpi-card ds-subcard">
+            <h3>落差最大</h3>
             <strong className="num nw">{formatSignedAvgDelta(result.kpis.largestDrop.value10, 7)}</strong>
-            <small>
+            <p>
               <DashboardCivNames ens={result.kpis.largestDrop.ens} />
-            </small>
-          </div>
-          <div className="dash-kpi ds-card">
-            <span>没金时 7 项均分最高</span>
+            </p>
+          </article>
+          <article className="dash-kpi-card ds-subcard">
+            <h3>缺金均分最高</h3>
             <strong className="num nw">{formatAvgFromSum10(result.kpis.bestNoneAvg.value10, 7)}</strong>
-            <small>
+            <p>
               <DashboardCivNames ens={result.kpis.bestNoneAvg.ens} />
-            </small>
-          </div>
-          <div className="dash-kpi ds-card">
-            <span>没金时主力最高分</span>
+            </p>
+          </article>
+          <article className="dash-kpi-card ds-subcard">
+            <h3>无金主力最强</h3>
             <strong className="num nw">{formatTenth(result.kpis.bestNoneMilPeak.value10)}</strong>
-            <small>
-              <ScissorsPeakLeaders leaders={result.kpis.bestNoneMilPeak.leaders} />
-            </small>
-          </div>
+            <p>
+              {result.kpis.bestNoneMilPeak.leaders.map((leader, index) => (
+                <Fragment key={leader.en}>
+                  {index > 0 && '；'}
+                  <DashboardCivName en={leader.en} />
+                  {leader.peaks.length > 0 && `（${leader.peaks.map((peak) => peak.unitZh ?? landAxisZh(peak.axis)).join('、')}）`}
+                </Fragment>
+              ))}
+            </p>
+          </article>
         </div>
-        <div className="dash-cross-link ds-card ds-row-between">
-          <p>想看哪些科技能让金兵训练不再花金？</p>
-          <button type="button" className="dash-cross-link-btn ds-row-sm" onClick={openGoldFreeTechs}>
-            去「经济与爆兵」看 <span className="num nw">4 项</span>免金转化科技 <Icon name="arrow-right" />
-          </button>
+        <div className="dash-mobile-sort">
+          <DashboardSegmented<ScissorsSortKey>
+            label="排序"
+            value={sort}
+            options={SORTS.map((item) => ({ value: item.key, label: item.mobileLabel }))}
+            onChange={changeSort}
+          />
         </div>
+        <p className="dash-list-note ds-muted-xs">
+          落差按缺金减有金计算，先求差再取两位小数。主力只看可用的骑兵、远程、步兵、攻城和僧侣。当前按{sortMeta.mobileLabel}。已显示{' '}
+          <span className="num nw">
+            {shown.length} / {result.rows.length} 国
+          </span>
+          。
+        </p>
         <div ref={tableRef} className="dash-table-wrap ds-surface">
           <table className="dash-table dash-scissors-table">
             <thead>
               <tr>
-                <th>排名</th>
+                <th>名次</th>
                 <th>文明</th>
                 <th>有金均分</th>
-                <th>缺金均分</th>
-                <th>缺金落差</th>
-                <th>无金最强主力</th>
+                {[SORTS[1]!, SORTS[0]!, SORTS[2]!].map((item) => (
+                  <th key={item.key} aria-sort={sort === item.key ? item.direction : undefined}>
+                    <button type="button" className="dash-sort-btn" onClick={() => changeSort(item.key)} disabled={sort === item.key}>
+                      {item.label}
+                      {sort === item.key && <Icon name={item.direction === 'ascending' ? 'arrow-up' : 'arrow-down'} />}
+                    </button>
+                  </th>
+                ))}
+                <th>分项</th>
               </tr>
             </thead>
             <tbody>
-              {desktopRows.map(({ rank, tied, row }) => (
-                <tr key={row.en}>
-                  <td>
-                    <DashboardRankBadge rank={rank} tied={tied} />
-                  </td>
-                  <td>
-                    <DashboardCivLink en={row.en} boardId="scissors" />
-                  </td>
-                  <td>
-                    <span className="num nw">{formatAvgFromSum10(row.fullSum10, 7)}</span>
-                  </td>
-                  <td>
-                    <span className="num nw">{formatAvgFromSum10(row.noneSum10, 7)}</span>
-                  </td>
-                  <td>
-                    <span className="dash-delta-pill">
-                      <span className="num nw">{formatSignedAvgDelta(row.diffSum10, 7)}</span>
-                      <span className="dash-bar-track">
-                        <span className="dash-bar-fill" style={{ width: widthFor(row) }} />
-                      </span>
-                    </span>
-                  </td>
-                  <td>
-                    <ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} />
-                  </td>
-                </tr>
-              ))}
+              {shown.map(({ rank, tied, item: row }) => {
+                const open = evidenceVisible(row);
+                return (
+                  <Fragment key={row.en}>
+                    <tr data-en={row.en}>
+                      <td>
+                        <DashboardRankBadge rank={rank} tied={tied} />
+                      </td>
+                      <td>
+                        <DashboardCivLink en={row.en} boardId="nogold" />
+                      </td>
+                      <td>
+                        <DashboardScoreVisual value10={row.fullSum10 / 7}>{formatAvgFromSum10(row.fullSum10, 7)}</DashboardScoreVisual>
+                      </td>
+                      <td>
+                        <DashboardScoreVisual value10={row.noneSum10 / 7}>{formatAvgFromSum10(row.noneSum10, 7)}</DashboardScoreVisual>
+                      </td>
+                      <td>
+                        <DashboardDeltaVisual delta10={row.diffSum10 / 7}>{formatSignedAvgDelta(row.diffSum10, 7)}</DashboardDeltaVisual>
+                      </td>
+                      <td>
+                        <PeakText row={row} />
+                      </td>
+                      <td>
+                        <EvidenceToggle row={row} age={age} open={open} controlId={`nogold-${row.en}-evidence-desktop`} onToggle={() => toggleEvidence(row)} />
+                      </td>
+                    </tr>
+                    {open && full.data && none.data && (
+                      <tr className="dash-evidence-row" data-evidence-for={row.en}>
+                        <td colSpan={7} id={`nogold-${row.en}-evidence-desktop`}>
+                          <NoGoldEvidence row={row} full={full.data} none={none.data} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
           <ol className="dash-mobile-list">
-            {mobileRows.map(({ rank, tied, row }) => (
-              <li key={row.en}>
-                <div className="dash-mobile-head dash-row-head">
-                  <DashboardRankBadge rank={rank} tied={tied} />
-                  <DashboardCivLink en={row.en} boardId="scissors" />
-                </div>
-                <dl>
-                  <div>
-                    <dt>有金至缺金均分</dt>
-                    <dd className="num nw">
-                      {formatAvgFromSum10(row.fullSum10, 7)} 至 {formatAvgFromSum10(row.noneSum10, 7)}（{formatSignedAvgDelta(row.diffSum10, 7)}）
-                    </dd>
+            {shown.map(({ rank, tied, item: row }) => {
+              const open = evidenceVisible(row);
+              return (
+                <li key={row.en} data-en={row.en}>
+                  <div className="dash-mobile-head dash-row-head">
+                    <DashboardRankBadge rank={rank} tied={tied} />
+                    <DashboardCivLink en={row.en} boardId="nogold" />
+                    <EvidenceToggle row={row} age={age} open={open} controlId={`nogold-${row.en}-evidence-mobile`} onToggle={() => toggleEvidence(row)} />
                   </div>
-                  <div>
-                    <dt>无金最强主力</dt>
-                    <dd className="dash-peak-dd">
-                      <ScissorsPeakCell score10={row.noneMilPeak10} peaks={row.noneMilPeakAxes} />
-                    </dd>
-                  </div>
-                </dl>
-              </li>
-            ))}
+                  <dl>
+                    <div>
+                      <dt>有金均分</dt>
+                      <dd>
+                        <DashboardScoreVisual value10={row.fullSum10 / 7}>{formatAvgFromSum10(row.fullSum10, 7)}</DashboardScoreVisual>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>缺金均分</dt>
+                      <dd>
+                        <DashboardScoreVisual value10={row.noneSum10 / 7}>{formatAvgFromSum10(row.noneSum10, 7)}</DashboardScoreVisual>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>落差</dt>
+                      <dd>
+                        <DashboardDeltaVisual delta10={row.diffSum10 / 7}>{formatSignedAvgDelta(row.diffSum10, 7)}</DashboardDeltaVisual>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>主力峰值</dt>
+                      <dd>
+                        <PeakText row={row} />
+                      </dd>
+                    </div>
+                  </dl>
+                  {open && full.data && none.data && (
+                    <div id={`nogold-${row.en}-evidence-mobile`}>
+                      <NoGoldEvidence row={row} full={full.data} none={none.data} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </div>
         <div className="dash-table-footer">
           <DashboardExpandButton
             expanded={expanded}
-            total={ranked.length}
+            total={result.rows.length}
+            initialCount={initialCount}
             onToggle={(viaKeyboard) => {
               expandFocus({ resolveContainer: () => tableRef.current, expanded, viaKeyboard });
-              setExpanded((value) => !value);
+              setExpandedAge((current) => (current === age ? null : age));
             }}
           />
         </div>
-        <DashboardListNote>主力列兵种为该轴首推免金代表，分数反映整条轴无金表现；免金转化科技按已研究生效计。点击榜单中的文明链接查看详情。</DashboardListNote>
       </>
     );
   }
 
   return (
     <section id="dash-scissors" className="dash-topic" aria-labelledby="dash-scissors-title">
-      <div className="dash-topic-head">
+      <div className="dash-topic-head dash-filter-row ds-wrap">
         <div>
           <p className="ds-kicker">
             <span className="ds-diamond" aria-hidden="true" /> 01
           </p>
           <h2 id="dash-scissors-title" tabIndex={-1}>
-            没金时谁最能打（{EVAL_AGE_SHORT_ZH[age]}时代）
+            {EVAL_AGE_SHORT_ZH[age]}时代 · 陆战缺金
           </h2>
-          <p className="dash-scissors-desc">对比同一时代有金与缺金时的 7 项表现，定位断金掉分最狠的文明与后期垃圾兵强国。</p>
         </div>
-      </div>
-      <div className="dash-filter-row ds-wrap">
         <DashboardAgeSegmented
           label="时代"
           value={String(age)}
           options={buildAgeOptions([4, 3, 2], { short: true })}
-          onChange={(v) => {
-            setExpanded(false);
-            onAgeChange(Number(v) as EvalAge);
-          }}
-        />
-        <DashboardSegmented<ScissorsSortKey>
-          label="排序"
-          value={sortKey}
-          options={[
-            { value: 'drop', label: '最怕没金' },
-            { value: 'noneAvg', label: '无金均分最强' },
-            { value: 'noneMilPeak', label: '无金主力最强' },
-          ]}
           onChange={(next) => {
-            setExpanded(false);
-            setSortKey(next);
+            const parsed = Number(next) as EvalAge;
+            if (parsed !== age) {
+              setExpandedAge(null);
+              setEcoExpandedAge(null);
+              setEvidenceOpen({});
+              onAgeChange(parsed);
+            }
           }}
         />
+      </div>
+      <div className="dash-warning-strip">
+        <p>模型评分，不代表实战胜率。七项等权平均，缺线、未解锁或无免金单位均计零；落差 = 缺金均分 − 有金均分。</p>
       </div>
       {body}
     </section>
