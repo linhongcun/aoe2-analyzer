@@ -100,12 +100,13 @@ export function useFormationsEnemyControls({
 
   const handleRestoreOriginal = useCallback(() => {
     const validEnemyParams = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
+    pendingFocusRef.current = Object.keys(validEnemyParams).length ? 'advice' : 'enemy';
     setAdviceAnnouncement('已还原原组合');
     navigateRouteParams({
       ...currentBaseParams(),
       ...validEnemyParams,
     });
-  }, [currentBaseParams, displayedBundle, navigateRouteParams, setAdviceAnnouncement]);
+  }, [currentBaseParams, displayedBundle, navigateRouteParams, pendingFocusRef, setAdviceAnnouncement]);
 
   const handleAdoptProposal = useCallback(() => {
     const dir = displayedBundle?.directed;

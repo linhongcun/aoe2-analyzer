@@ -271,3 +271,105 @@ test('1280/390/360 双主题响应式、.num.nw 零折行、44×44 热区、分�
   await expect(page.getByTestId('fm-enemy-editor')).toHaveCount(0);
   await expect(page.getByTestId('fm-edit-enemy')).toBeFocused();
 });
+
+test('二跳 hold+采用+清空零误报、激活态悬停高对比、键盘焦点不落空、POP 自动收起编辑与 390px 双键纵排', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+
+  // 1. 二跳 hold + adopt + clear 不触发调整条件冲突
+  await openHash('/formations?civ=Britons&age=2', { ready: '#formation-britons-archer-progression', viewport: DESKTOP, theme: 'light' });
+  await page.getByTestId('fm-open-enemy-editor').click();
+  await page.getByTestId('fm-kind-rush').click();
+  await page.getByTestId('fm-adopt-proposal').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/act=4\.93/);
+  // 键盘采用后焦点留在 fm-adopt-proposal，不落空到 document.body
+  await expect(page.getByTestId('fm-adopt-proposal')).toBeFocused();
+  await expect(page.getByTestId('fm-adopt-proposal')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-adopt-proposal')).toContainText('已采用');
+
+  await page.getByTestId('fm-clear-enemy').click();
+  await expect(page).toHaveURL(/hold=4\.93$/);
+  await expect(page.getByTestId('fm-invalid-adjustment-banner')).toHaveCount(0);
+
+  await page.getByTestId('fm-open-enemy-editor').click();
+  await page.getByTestId('fm-kind-skirm').click();
+  await expect(page).toHaveURL(/kind=skirm.*hold=4\.93|hold=4\.93.*kind=skirm/);
+  await page.getByTestId('fm-adopt-proposal').click();
+  await expect(page).toHaveURL(/act=4\.93\.448/);
+  await page.getByTestId('fm-clear-enemy').click();
+  await expect(page).toHaveURL(/hold=4\.93\.448$/);
+  await expect(page.getByTestId('fm-invalid-adjustment-banner')).toHaveCount(0);
+  await expect(page.getByTestId('fm-hold-banner')).toBeVisible();
+  await expect(page.getByTestId('formation-copy-link')).toBeEnabled();
+  const prodHref = (await page.locator('#fm-production').getAttribute('href'))!;
+  expect(prodHref).toContain('448');
+
+  // 键盘点击「还原原组合」焦点落到敌情标题而非 document.body
+  await page.getByTestId('fm-restore-original').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).not.toHaveURL(/hold=/);
+  await expect(page.locator('#fm-enemy-heading')).toBeFocused();
+
+  // 2. 打开敌情编辑器后浏览器后退（POP）自动收起编辑器，不残留草稿
+  await page.goto('./#/formations?civ=Turks&age=4');
+  await expect(page.getByTestId('fm-open-enemy-editor')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('fm-open-enemy-editor').click();
+  await expect(page.getByTestId('fm-enemy-editor')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/civ=Britons/);
+  await expect(page.getByTestId('fm-enemy-editor')).toHaveCount(0);
+
+  // 3. 暖缓存下键盘切换「另行停补手推炮」绝不卸载面板或丢焦点至 document.body
+  const turksUrl = '/formations?civ=Turks&age=4&route=turks-hussar-handcannon&ec=Franks&ea=4&enemy=569.6&partner=known&act=330.5.36';
+  await openHash(turksUrl, { ready: '#fm-duel', viewport: DESKTOP, theme: 'light' });
+  await page.locator('#fm-duel').click();
+  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+  await page.goBack();
+  await expect(page.getByTestId('fm-toggle-field-drop')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('fm-toggle-field-drop').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/field=1/);
+  await expect(page.getByTestId('fm-toggle-field-drop')).toBeFocused();
+  await expect(page.getByTestId('fm-toggle-field-drop')).toContainText('恢复手推炮');
+  await page.keyboard.press('Enter');
+  await expect(page).not.toHaveURL(/field=1/);
+  await expect(page.getByTestId('fm-toggle-field-drop')).toBeFocused();
+
+  // 4. 激活态按钮悬停对比度检查（深/浅双主题 >= 7:1）
+  const armUrl = '/formations?civ=Armenians&age=4&route=armenians-composite-bowman-infantry&ec=Japanese&ea=4&enemy=567.492&partner=known&act=1802.567&tech=921';
+  for (const theme of ['light', 'dark'] as const) {
+    await openHash(armUrl, { ready: '[data-testid="fm-toggle-declared-tech"]', viewport: DESKTOP, theme });
+    const techBtn = page.getByTestId('fm-toggle-declared-tech');
+    await techBtn.hover();
+    const ratio = await techBtn.evaluate((el) => {
+      const parseRgb = (s: string) => {
+        const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+      };
+      const lum = ([r, g, b]: number[]) => {
+        const c = [r, g, b].map((v) => {
+          const n = v / 255;
+          return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+      };
+      const cs = getComputedStyle(el);
+      const l1 = lum(parseRgb(cs.backgroundColor));
+      const l2 = lum(parseRgb(cs.color));
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    });
+    expect(ratio, `${theme} 激活态悬停对比度`).toBeGreaterThanOrEqual(7);
+  }
+
+  // 5. 390px 移动端双实算按钮纵排全宽（非两列并排）
+  await openHash(turksUrl, { ready: '#fm-duel', viewport: MOBILE, theme: 'dark' });
+  const actionsBox = await page.locator('.formation-actions.has-two').boundingBox();
+  const duelBox = await page.locator('#fm-duel').boundingBox();
+  const prodBox = await page.locator('#fm-production').boundingBox();
+  expect(actionsBox).toBeTruthy();
+  expect(duelBox).toBeTruthy();
+  expect(prodBox).toBeTruthy();
+  expect(prodBox!.y).toBeGreaterThanOrEqual(duelBox!.y + duelBox!.height - 1);
+  expect(Math.abs(duelBox!.width - actionsBox!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(prodBox!.width - actionsBox!.width)).toBeLessThanOrEqual(2);
+});

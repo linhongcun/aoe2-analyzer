@@ -454,11 +454,8 @@ export function routeVerifiedCombinations(
 
   // 1. All route legal choice groups
   const groups = route.units.choices?.length ? route.units.choices : [[]];
-  const baseGroups: number[][] = [];
   for (const g of groups) {
-    const lineup = unique([...route.units.core, ...g]);
-    push(lineup);
-    baseGroups.push(lineup);
+    push(unique([...route.units.core, ...g]));
   }
 
   // 2. All specific matchup proposals for this route
@@ -472,29 +469,41 @@ export function routeVerifiedCombinations(
     }
     set.add(dropUid);
   };
+  const routeSpecificRules = data.specificMatchups.filter(
+    (rule) => rule.ourCiv === civ && rule.ourAge === age && !rule.excluded && (!rule.ourRouteIds || rule.ourRouteIds.includes(route.id)),
+  );
 
-  for (const rule of data.specificMatchups) {
-    if (rule.ourCiv !== civ || rule.ourAge !== age || rule.excluded) continue;
-    if (rule.ourRouteIds && !rule.ourRouteIds.includes(route.id)) continue;
+  for (const rule of routeSpecificRules) {
     if (rule.proposal?.proposedUnits.length) {
       push(rule.proposal.proposedUnits);
       if (rule.proposal.optionalFieldDrop) {
         recordDrop(rule.proposal.proposedUnits, rule.proposal.optionalFieldDrop.unitId);
-        for (const bg of baseGroups) {
-          if (!rule.proposal.optionalFieldDrop.requireAdopted) recordDrop(bg, rule.proposal.optionalFieldDrop.unitId);
-        }
       }
     }
   }
 
-  // 3. All single-threat proposals derived from each base group
-  for (const bg of baseGroups) {
+  // 3. Deterministic closure across single-threat derivations & optionalFieldDrop (covers multi-hop hold + adopt)
+  const MAX_VERIFIED_COMBOS = 128;
+  for (let idx = 0; idx < out.length && out.length < MAX_VERIFIED_COMBOS; idx += 1) {
+    const combo = out[idx]!;
+    const drops = dropCandidates.get(combo.join('.'));
+    if (drops) {
+      for (const dropUid of drops) {
+        if (combo.includes(dropUid) && combo.length > 1) push(combo.filter((id) => id !== dropUid));
+      }
+    }
+    for (const rule of routeSpecificRules) {
+      const drop = rule.proposal?.optionalFieldDrop;
+      if (!drop || drop.requireAdopted) continue;
+      if (rule.ourMustInclude && !rule.ourMustInclude.every((id) => combo.includes(id))) continue;
+      if (combo.includes(drop.unitId) && combo.length > 1) push(combo.filter((id) => id !== drop.unitId));
+    }
     for (const kind of ENEMY_THREAT_KINDS) {
       const res = deriveSingleThreatCounter({
         ourCiv: civ,
         ourAge: age,
         route,
-        baseUnits: bg,
+        baseUnits: combo,
         kind,
         enemy: { mode: 'kind', kind, exampleActive: kind === 'siege' && age === 2 },
         data,
@@ -502,21 +511,16 @@ export function routeVerifiedCombinations(
       });
       if (res.proposal?.proposedUnits.length) {
         push(res.proposal.proposedUnits);
-        if (res.proposal.optionalFieldDrop) {
-          recordDrop(res.proposal.proposedUnits, res.proposal.optionalFieldDrop.unitId);
-          recordDrop(bg, res.proposal.optionalFieldDrop.unitId);
+        const drop = res.proposal.optionalFieldDrop;
+        if (drop) {
+          recordDrop(res.proposal.proposedUnits, drop.unitId);
+          if (res.proposal.proposedUnits.includes(drop.unitId) && res.proposal.proposedUnits.length > 1) {
+            push(res.proposal.proposedUnits.filter((id) => id !== drop.unitId));
+          }
+          if (!drop.requireAdopted && combo.includes(drop.unitId) && combo.length > 1) {
+            push(combo.filter((id) => id !== drop.unitId));
+          }
         }
-      }
-    }
-  }
-
-  // 4. All order-preserving drops of optionalFieldDrop (36 / 331) from verified combinations
-  for (const combo of [...out]) {
-    const drops = dropCandidates.get(combo.join('.'));
-    if (!drops) continue;
-    for (const dropUid of drops) {
-      if (combo.includes(dropUid) && combo.length > 1) {
-        push(combo.filter((id) => id !== dropUid));
       }
     }
   }

@@ -529,7 +529,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.formations-page .fm-hero-btn:hover:not(:disabled) {
+.formations-page .fm-hero-btn:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--color-home-hero-btn-bg-hover);
   border-color: var(--color-home-hero-accent);
 }
@@ -543,8 +543,14 @@
   background: var(--color-home-hero-accent);
   color: var(--color-home-hero-on-accent);
 }
-.formations-page .fm-hero-btn-primary:hover:not(:disabled) {
+.formations-page .fm-hero-btn-primary:hover:not(:disabled):not([aria-disabled='true']),
+.formations-page .fm-hero-btn.is-active:hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: var(--color-home-hero-accent-hover);
   background: var(--color-home-hero-accent-hover);
+  color: var(--color-home-hero-on-accent);
+}
+.formations-page .fm-hero-btn[aria-disabled='true'] {
+  cursor: default;
 }
 .formations-page .fm-hero-btn .ic {
   width: 15px;
@@ -729,7 +735,8 @@
   .formations-page .fm-advice-diff {
     grid-template-columns: 1fr;
   }
-  .formations-page .formation-actions {
+  .formations-page .formation-actions,
+  .formations-page .formation-actions.has-two {
     grid-template-columns: 1fr;
   }
   .formations-page .formation-actions .formation-action {

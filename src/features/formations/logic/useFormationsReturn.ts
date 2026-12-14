@@ -36,6 +36,7 @@ const documentToken =
 let nextToken = 0;
 let arrivalOwner: { arrivalKey: string; token: string } | null = null;
 let hookMount = 0;
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 function splitRouteTarget(to: string): { pathname: string; hash: string } {
   const hashIndex = to.indexOf('#');
@@ -142,18 +143,21 @@ export function useFormationsReturn({
   }, [costNotesOpen]);
 
   const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
+  const matchedToken = matched?.token ?? null;
+  const matchedRouteId = matched?.routeId ?? null;
   const frozenOwner = arrivalOwner?.arrivalKey === arrivalKey ? arrivalOwner.token : null;
   const ownsRestore = Boolean(matched || frozenOwner);
+  const cancelPendingRestoreRef = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     currentArrivalKeyRef.current = arrivalKey;
     if (arrivalOwner && arrivalOwner.arrivalKey !== arrivalKey) {
       arrivalOwner = null;
     }
-    if (matched) {
-      arrivalOwner = { arrivalKey, token: matched.token };
+    if (matchedToken) {
+      arrivalOwner = { arrivalKey, token: matchedToken };
     }
-  }, [arrivalKey, matched]);
+  }, [arrivalKey, matchedToken]);
 
   useEffect(() => {
     const mount = ++hookMount;
@@ -168,61 +172,104 @@ export function useFormationsReturn({
   }, []);
 
   useEffect(() => {
-    if (!matched || blocked) return;
-    if (activeRouteId !== matched.routeId) return;
+    if (!matchedToken || blocked) return;
+    if (activeRouteId !== matchedRouteId) return;
 
     const findInRoot = (id: string) => {
       const node = document.getElementById(id);
       return rootRef.current?.contains(node) ? node : null;
     };
 
-    let scrollFrame = 0;
+    let focusFrame = 0;
     let refocusFrame = 0;
-    const focusFrame = requestAnimationFrame(() => {
+    let cancelled = false;
+
+    const consumeSnapshot = (token: string) => {
+      const current = window.history.state as HistoryEntry | null;
+      const currentSnapshot = readStoredSnapshot(current, civ, age, location.search, location.key, explicitRouteId);
+      if (currentSnapshot?.token !== token) return;
+      const usr = { ...current?.usr };
+      delete usr.formationsEntityReturn;
+      window.history.replaceState({ ...current, usr }, '');
+    };
+
+    const onUserInterrupt = () => cancelAll(true);
+    const onKeyInterrupt = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) cancelAll(true);
+    };
+
+    const removeListeners = () => {
+      window.removeEventListener('wheel', onUserInterrupt, { capture: true });
+      window.removeEventListener('touchmove', onUserInterrupt, { capture: true });
+      window.removeEventListener('pointerdown', onUserInterrupt, { capture: true });
+      window.removeEventListener('keydown', onKeyInterrupt, { capture: true });
+    };
+
+    const cancelAll = (consume = false) => {
+      if (cancelled) return;
+      cancelled = true;
+      if (focusFrame) cancelAnimationFrame(focusFrame);
+      if (refocusFrame) cancelAnimationFrame(refocusFrame);
+      removeListeners();
+      if (cancelPendingRestoreRef.current === cancelAndConsume) cancelPendingRestoreRef.current = null;
+      if (consume) consumeSnapshot(matchedToken);
+    };
+
+    const cancelAndConsume = () => cancelAll(true);
+    cancelPendingRestoreRef.current = cancelAndConsume;
+    window.addEventListener('wheel', onUserInterrupt, { capture: true, passive: true });
+    window.addEventListener('touchmove', onUserInterrupt, { capture: true, passive: true });
+    window.addEventListener('pointerdown', onUserInterrupt, { capture: true });
+    window.addEventListener('keydown', onKeyInterrupt, { capture: true });
+
+    focusFrame = requestAnimationFrame(() => {
+      focusFrame = 0;
+      if (cancelled) return;
       const latest = window.history.state as HistoryEntry | null;
       const latestSnapshot = readStoredSnapshot(latest, civ, age, location.search, location.key, explicitRouteId);
-      if (!latestSnapshot || latestSnapshot.token !== matched.token) return;
+      if (!latestSnapshot || latestSnapshot.token !== matchedToken) {
+        cancelAll(false);
+        return;
+      }
 
-      onRestoreCostNotes(latestSnapshot.costNotesOpen);
-      const resolveFocusEl = () => findInRoot(latestSnapshot.domId) ?? findInRoot(formationAnchor(latestSnapshot.routeId));
-      const initialFocusEl = resolveFocusEl();
-      const initialVisible = Boolean(initialFocusEl?.getClientRects().length);
-      const waitForVisibleTarget = latestSnapshot.costNotesOpen || !initialVisible;
-      initialFocusEl?.focus({ preventScroll: true });
+      const needsCostNotesToggle = latestSnapshot.costNotesOpen !== costNotesOpenRef.current;
+      if (needsCostNotesToggle) onRestoreCostNotes(latestSnapshot.costNotesOpen);
 
-      const consumeSnapshot = () => {
-        const current = window.history.state as HistoryEntry | null;
-        const currentSnapshot = readStoredSnapshot(current, civ, age, location.search, location.key, explicitRouteId);
-        if (currentSnapshot?.token !== latestSnapshot.token) return;
-        const usr = { ...current?.usr };
-        delete usr.formationsEntityReturn;
-        window.history.replaceState({ ...current, usr }, '');
+      const completeRestore = (target: HTMLElement | null) => {
+        window.scrollTo(0, latestSnapshot.scrollY);
+        target?.focus({ preventScroll: true });
+        if (target && target.getClientRects().length) nudgeIntoSafeViewport(target);
+        consumeSnapshot(latestSnapshot.token);
+        cancelAll(false);
       };
 
-      const refocusAfterCommit = (attempt: number) => {
-        const target = resolveFocusEl();
-        target?.focus({ preventScroll: true });
-        const visible = Boolean(target?.getClientRects().length);
-        if (target && visible) nudgeIntoSafeViewport(target);
-        if (waitForVisibleTarget && !visible && attempt < 8) {
-          refocusFrame = requestAnimationFrame(() => refocusAfterCommit(attempt + 1));
+      const exactTarget = findInRoot(latestSnapshot.domId);
+      if (!needsCostNotesToggle && exactTarget && exactTarget.getClientRects().length) {
+        completeRestore(exactTarget);
+        return;
+      }
+
+      const resolveWithFallback = () => findInRoot(latestSnapshot.domId) ?? findInRoot(formationAnchor(latestSnapshot.routeId));
+      const waitForTarget = (attempt: number) => {
+        refocusFrame = 0;
+        if (cancelled) return;
+        const exact = findInRoot(latestSnapshot.domId);
+        if (exact && exact.getClientRects().length) {
+          completeRestore(exact);
           return;
         }
-        consumeSnapshot();
+        if (attempt < 8) {
+          refocusFrame = requestAnimationFrame(() => waitForTarget(attempt + 1));
+          return;
+        }
+        completeRestore(resolveWithFallback());
       };
 
-      scrollFrame = requestAnimationFrame(() => {
-        window.scrollTo(0, latestSnapshot.scrollY);
-        refocusAfterCommit(0);
-      });
+      refocusFrame = requestAnimationFrame(() => waitForTarget(0));
     });
 
-    return () => {
-      cancelAnimationFrame(focusFrame);
-      if (scrollFrame) cancelAnimationFrame(scrollFrame);
-      if (refocusFrame) cancelAnimationFrame(refocusFrame);
-    };
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matched, onRestoreCostNotes, rootRef]);
+    return () => cancelAll(false);
+  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreCostNotes, rootRef]);
 
   const rememberTargetClick = useCallback(
     (
@@ -234,6 +281,7 @@ export function useFormationsReturn({
       domId = formationEntityDomId(routeId, entity),
     ) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      cancelPendingRestoreRef.current?.();
       const entry = window.history.state as HistoryEntry | null;
       const sourceIdx = typeof entry?.idx === 'number' ? entry.idx : null;
       event.preventDefault();

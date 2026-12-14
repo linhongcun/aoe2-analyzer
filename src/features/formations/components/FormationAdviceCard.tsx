@@ -134,8 +134,8 @@ export function FormationAdviceCard({
               className={`fm-hero-btn fm-hero-btn-primary${directed.adopted ? ' is-active' : ''}`}
               data-testid="fm-adopt-proposal"
               aria-pressed={directed.adopted}
+              aria-disabled={directed.adopted || undefined}
               onClick={directed.adopted ? undefined : onAdopt}
-              disabled={directed.adopted}
             >
               {directed.adopted ? (
                 <>

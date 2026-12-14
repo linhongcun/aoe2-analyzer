@@ -465,4 +465,55 @@ describe('11 revised Imperial overrides, Danes 4-row fail-closed & full 1,008-ce
       statSync('data/content/civ-formation-counters.json').size;
     expect(totalBytes).toBeLessThanOrEqual(451_924);
   });
+
+  it('supports multi-hop hold + adopt + clear closures without false conflict while still rejecting forged holds', async () => {
+    const britonsFeudal = findFormationRoute('Britons', 'britons-archer-progression')!;
+    const verified = routeVerifiedCombinations('Britons', 2, britonsFeudal, CIV_FORMATION_COUNTERS, catalog);
+    expect(verified).toContainEqual([4, 93]);
+    expect(verified).toContainEqual([4, 93, 448]);
+    expect(verified).toContainEqual([7, 93]);
+    expect(verified).not.toContainEqual([93, 4]);
+
+    // Step 1: hold [4, 93] + skirm -> adopt [4, 93, 448] -> clear enemy -> hold [4, 93, 448]
+    const step1 = (await projectFormationWithEnemy('Britons', britonsFeudal, catalog, {
+      enemy: { mode: 'kind', kind: 'skirm', exampleActive: false },
+      selection: { hold: [4, 93], act: [4, 93, 448] },
+    }))!;
+    expect(step1.directed.adjustmentError).toBeNull();
+    expect(step1.directed.effectiveOurUnits).toEqual([4, 93, 448]);
+
+    const cleared2Hop = (await projectFormationWithEnemy('Britons', britonsFeudal, catalog, {
+      enemy: { mode: 'none' },
+      selection: { hold: [4, 93, 448] },
+    }))!;
+    expect(cleared2Hop.directed.adjustmentError).toBeNull();
+    expect(cleared2Hop.directed.holdActive).toBe(true);
+    expect(cleared2Hop.directed.effectiveOurUnits).toEqual([4, 93, 448]);
+
+    // Step 2: from hold [4, 93, 448], switch to archer -> adopt [4, 93, 448, 7] -> clear -> still verified
+    const step2 = (await projectFormationWithEnemy('Britons', britonsFeudal, catalog, {
+      enemy: { mode: 'kind', kind: 'archer', exampleActive: false },
+      selection: { hold: [4, 93, 448] },
+    }))!;
+    const nextProposed = step2.directed.match?.proposal?.proposedUnits ?? [];
+    expect(nextProposed).toEqual([4, 93, 448, 7]);
+    const cleared3Hop = (await projectFormationWithEnemy('Britons', britonsFeudal, catalog, {
+      enemy: { mode: 'none' },
+      selection: { hold: nextProposed },
+    }))!;
+    expect(cleared3Hop.directed.adjustmentError).toBeNull();
+    expect(cleared3Hop.directed.effectiveOurUnits).toEqual([4, 93, 448, 7]);
+
+    // Forged order & illegal unit still rejected
+    const forgedOrder = (await projectFormationWithEnemy('Britons', britonsFeudal, catalog, {
+      enemy: { mode: 'none' },
+      selection: { hold: [93, 4] },
+    }))!;
+    expect(forgedOrder.directed.adjustmentError).toContain('所选调整与当前路线或敌情不符');
+    const forgedUnit = (await projectFormationWithEnemy('Britons', britonsFeudal, catalog, {
+      enemy: { mode: 'none' },
+      selection: { hold: [4, 569] },
+    }))!;
+    expect(forgedUnit.directed.adjustmentError).toContain('所选调整与当前路线或敌情不符');
+  });
 });

@@ -27,8 +27,10 @@ import {
   clearCachedProjectedRoutes,
   formationProjectionKey,
   getCachedProjectedBundle,
+  getLastCachedRouteBundle,
   loadCivFormations,
   projectFormationWithEnemyCached,
+  recordLastRouteBundle,
   type ProjectedFormationBundle,
 } from './logic/formationsLoader';
 import { useFormationsEnemyControls } from './logic/useFormationsEnemyControls';
@@ -156,7 +158,9 @@ export default function FormationsPage() {
   const [projection, setProjection] = useState<ProjectionState>(INITIAL_PROJECTION);
   const [projectionAttempt, setProjectionAttempt] = useState(0);
   const [retryingCiv, setRetryingCiv] = useState<string | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorState, setEditorState] = useState<{ search: string; open: boolean }>({ search: '', open: false });
+  const editorOpen = editorState.search === location.search && editorState.open;
+  const setEditorOpen = useCallback((open: boolean) => setEditorState({ search: location.search, open }), [location.search]);
   const [setupExpanded, setSetupExpanded] = useState(false);
   const [pickAnnouncement, setPickAnnouncement] = useState('');
   const [adviceAnnouncement, setAdviceAnnouncement] = useState('');
@@ -213,9 +217,20 @@ export default function FormationsPage() {
   ]);
 
   const activeBundle = cachedBundle ?? (projection.key === projectionKey ? projection.bundle : null);
+  useEffect(() => {
+    if (activeBundle && activeCivEn && activeRoute && catalog) {
+      recordLastRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, activeBundle, catalog);
+    }
+  }, [activeBundle, activeCivEn, activeRoute, catalog]);
   const previousPrefix = activeCivEn && activeRoute ? `${activeCivEn}|${activeRoute.age}|${activeRoute.id}|` : '';
   const pendingSameRouteBundle =
-    !activeBundle && projection.bundle && previousPrefix && projection.key.startsWith(previousPrefix) ? projection.bundle : null;
+    !activeBundle && previousPrefix
+      ? projection.bundle && projection.key.startsWith(previousPrefix)
+        ? projection.bundle
+        : catalog && activeRoute
+          ? (getLastCachedRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, catalog) ?? null)
+          : null
+      : null;
   const displayedBundle = activeBundle ?? pendingSameRouteBundle;
   const projectionPending = Boolean(!activeBundle && pendingSameRouteBundle);
   const projectionError = Boolean(projectionKey && projection.key === projectionKey && projection.error);
@@ -325,7 +340,7 @@ export default function FormationsPage() {
       setSetupExpanded(false);
       navigate(`/formations${buildFormationsSearch({ ...(activeCivEn ? { civ: activeCivEn } : {}), age: nextAge })}`, { replace, state: location.state });
     },
-    [activeCivEn, ageInvalid, effectiveAge, location.state, navigate, projectionError, routeInvalid],
+    [activeCivEn, ageInvalid, effectiveAge, location.state, navigate, projectionError, routeInvalid, setEditorOpen],
   );
 
   const handleAgePickerChange = useCallback(
@@ -350,7 +365,7 @@ export default function FormationsPage() {
       setSetupExpanded(false);
       navigate(`/formations${buildFormationsSearch({ civ: nextEn, age: effectiveAge })}`);
     },
-    [activeCivEn, anyResourceError, effectiveAge, handleRetry, navigate, projectionError],
+    [activeCivEn, anyResourceError, effectiveAge, handleRetry, navigate, projectionError, setEditorOpen],
   );
 
   const handleSelectTab = useCallback(
@@ -360,7 +375,7 @@ export default function FormationsPage() {
       const validEnemyParams = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
       navigateRouteParams({ civ: activeCivEn, route: nextId, age: effectiveAge, ...validEnemyParams }, true, { formationTabSwitch: true });
     },
-    [activeCivEn, displayedBundle, effectiveAge, navigateRouteParams],
+    [activeCivEn, displayedBundle, effectiveAge, navigateRouteParams, setEditorOpen],
   );
 
   const handleSelectRecoveryRoute = useCallback(
@@ -369,7 +384,7 @@ export default function FormationsPage() {
       setEditorOpen(false);
       navigateRouteParams({ civ: activeCivEn, route: chosenId }, true, { focusFormationRoute: chosenId });
     },
-    [activeCivEn, navigateRouteParams],
+    [activeCivEn, navigateRouteParams, setEditorOpen],
   );
 
   const handleSelectGroup = useCallback(

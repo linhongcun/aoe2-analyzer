@@ -226,7 +226,7 @@ export function FormationRoutePanel({
 
   if (unavailable) {
     return (
-      <article className="formation-card formation-warning" data-testid="formation-route-panel" {...panelProps}>
+      <div className="formation-card formation-warning" data-testid="formation-route-panel" {...panelProps}>
         <div className="formation-card-heading">
           <h3 id={anchor} tabIndex={-1}>
             {route.title}
@@ -247,7 +247,7 @@ export function FormationRoutePanel({
         <div className="formation-state-actions">
           <TechTreeLink civ={civ} routeId={route.id} onEntityClick={onEntityClick} />
         </div>
-      </article>
+      </div>
     );
   }
 
@@ -256,7 +256,7 @@ export function FormationRoutePanel({
   const hasActiveEnemy = directed.enemy.mode !== 'none' && !directed.enemyError;
 
   return (
-    <article className={`formation-card${hasActiveEnemy ? ' has-enemy-intel' : ''}`} data-testid="formation-route-panel" {...panelProps}>
+    <div className={`formation-card${hasActiveEnemy ? ' has-enemy-intel' : ''}`} data-testid="formation-route-panel" {...panelProps}>
       <header className="formation-route-head">
         <div className="formation-card-heading">
           <h3 id={anchor} tabIndex={-1}>
@@ -385,6 +385,6 @@ export function FormationRoutePanel({
           </section>
         </div>
       </div>
-    </article>
+    </div>
   );
 }
