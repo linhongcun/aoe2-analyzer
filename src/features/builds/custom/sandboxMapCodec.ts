@@ -19,6 +19,7 @@ import {
 
 export * from './sandboxMapOrigin';
 
+/** 地图与版本组 6 键重复检查；开局组 9 键（sv/sp/so_*）由 sandboxStartCodec.ts 独立校验并路由至 openingDecodeError。 */
 const DUPLICATE_CHECK_KEYS = Object.freeze([
   'v',
   'map',
@@ -97,7 +98,7 @@ export function resolveSandboxMapRequest(
     );
   }
 
-  // 2. duplicate_param（15 键全检）
+  // 2. duplicate_param（地图与版本组 6 键；开局组 9 键由 sandboxStartCodec 校验）
   for (const key of DUPLICATE_CHECK_KEYS) {
     if (sp.getAll(key).length > 1) {
       return fail(

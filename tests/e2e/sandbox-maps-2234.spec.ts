@@ -102,12 +102,25 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await expect(sites).toContainText('15.4');
 
     // 矿耗卡诚实标注单局样本与 Black_Forest.rms，无 Arena.rms/墙内/典型档位 串味；无单位 PK 入口
-    const mineCard = page.getByTestId('mine-depletion-card');
-    if (await mineCard.count()) {
-      await expect(mineCard).toContainText('主空地名义矿量参照（单局样本）');
-      await expect(mineCard).not.toContainText(/Arena\.rms|墙内/);
-    }
-    await expect(page.getByRole('button', { name: '送入单位 PK' })).toHaveCount(0);
+    const mineCard = page.getByTestId('build-mine-depletion-card');
+    await expect(mineCard).toBeVisible();
+    await expect(mineCard).toContainText('主空地名义矿量参照（单局样本）');
+    await expect(mineCard).toContainText('Black_Forest.rms');
+    await expect(mineCard).not.toContainText(/Arena\.rms|墙内|典型档位/);
+    await expect(page.getByRole('button', { name: /送入单位 PK/ })).toHaveCount(0);
+
+    // 1.5) 黑森林 1v1 开启观察终点 hz=20：延展终点卡严禁渲染死 PK 按钮，手机端底部操作栏保持可见
+    await openHash('/sandbox?v=1&civ=Franks&map=black-forest&size=1v1&trial=bf_1v1&hz=20', {
+      ready: '[data-testid="cbo-horizon-snap"]',
+      viewport: { width: 1280, height: 900 },
+    });
+    await expect(page.getByTestId('cbo-horizon-snap')).toBeVisible();
+    await expect(page.getByTestId('cbo-horizon-duel-btn')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /送入单位 PK/ })).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('cbo-horizon-duel-btn')).toHaveCount(0);
+    await expect(page.locator('.cbo-mobile-actions').first()).toBeVisible();
 
     // 2) 未证实水域（船坞战船 539:45:1）目标在黑森林不静默删除，给出「缺少可用水域依据」阻断说明
     await openHash('/sandbox?map=black-forest&size=1v1&trial=bf_1v1&civ=Franks&age=2&prod=83:109:1,539:45:1', {

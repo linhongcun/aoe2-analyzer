@@ -341,9 +341,13 @@ export function CustomBuildResult({
       {!isDirty && blocked && (
         <p id="cbo-share-disabled-note" className="note">
           {isSolving
-            ? '正在按当前配置实算，完成前暂停复制链接与单位 PK。'
+            ? isBfTrial
+              ? '正在按当前配置实算，完成前暂停复制链接。'
+              : '正在按当前配置实算，完成前暂停复制链接与单位 PK。'
             : solverError
-              ? '方案生成失败，重试成功前暂停复制链接与单位 PK。'
+              ? isBfTrial
+                ? '试算失败，重试成功前暂停复制链接。'
+                : '方案生成失败，重试成功前暂停复制链接与单位 PK。'
               : hasInvalidHorizon
                 ? '推演观察终点参数有误，修正后可复制分享链接。'
                 : '当前方案阻断不可行，修正约束后可复制分享链接。'}
@@ -438,11 +442,13 @@ export function CustomBuildResult({
                   <Icon name="trending-up" />
                   <span>延展终点状态（<span className="num nw">约 {formatClockSec(horizonEndSnap.atSec)}</span>）</span>
                 </h4>
-                <div className="sbx-slot-actions ds-row-wrap" data-slot="result-snapshot-actions">
-                  {renderSnapshotActions ? renderSnapshotActions({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap }) : (
-                    <SandboxDuelLaunchButton testId="cbo-horizon-duel-btn" sec={horizonEndSnap.atSec} labelPrefix="将" labelSuffix="部队送入单位 PK" disabled={blocked} ariaDescribedBy={shareDescribed} onOpen={(el) => duel.openAt(el, horizonEndSnap.atSec)} />
-                  )}
-                </div>
+                {(renderSnapshotActions || !isBfTrial) && (
+                  <div className="sbx-slot-actions ds-row-wrap" data-slot="result-snapshot-actions">
+                    {renderSnapshotActions ? renderSnapshotActions({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap }) : (
+                      <SandboxDuelLaunchButton testId="cbo-horizon-duel-btn" sec={horizonEndSnap.atSec} labelPrefix="将" labelSuffix="部队送入单位 PK" disabled={blocked} ariaDescribedBy={shareDescribed} onOpen={(el) => duel.openAt(el, horizonEndSnap.atSec)} />
+                    )}
+                  </div>
+                )}
               </div>
               <dl className="cbo-horizon-snap-grid ds-grid-2-sm">
                 <div className="cbo-horizon-snap-item ds-subcard">
@@ -512,7 +518,7 @@ export function CustomBuildResult({
         </>
       )}
       </div>
-      <div className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}${previewInvalid ? ' is-invalid' : ''}${solverError ? ' is-error' : ''}${duel.open ? ' is-popup-open' : ''}`} data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}>
+      <div className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}${previewInvalid ? ' is-invalid' : ''}${solverError ? ' is-error' : ''}${!isBfTrial && duel.open ? ' is-popup-open' : ''}`} data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}>
         {previewInvalid ? (
           <>
             <button type="button" className="cbo-mobile-secondary" data-testid="cbo-mobile-fix" onClick={onEdit}>
