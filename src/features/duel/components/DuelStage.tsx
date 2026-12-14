@@ -127,7 +127,7 @@ export function DuelStage({
   );
 
   const batchBaseSig = bothAvail
-    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, economyKey, kA, kB, A.relics, B.relics, Number(effectiveFf), envView.elevation, envView.effectiveTf].join('|')
+    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, economyKey, kA, kB, A.relics, B.relics, Number(effectiveFf), envView.elevation, envView.effectiveTf, seed].join('|')
     : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 

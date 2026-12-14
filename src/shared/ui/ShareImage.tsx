@@ -30,6 +30,7 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
   const [copied, setCopied] = useState('');
   const theme = useDocumentTheme();
   const reqIdRef = useRef(0);
+  const copyReqRef = useRef(0);
   const url = sharePageUrl(pathname, search, document.baseURI);
   const baseSignature = JSON.stringify([title, stats, note, url]);
   const signature = JSON.stringify([baseSignature, theme]);
@@ -117,14 +118,25 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
         <button
           type="button"
           onClick={() => {
+            const request = ++copyReqRef.current;
+            const current = () => copyReqRef.current === request;
             if (!navigator.clipboard) {
+              setCopied('');
               setError('浏览器无法自动复制，请使用下方链接');
               return;
             }
             void navigator.clipboard
               .writeText(url)
-              .then(() => setCopied(url))
-              .catch(() => setError('复制失败，请使用下方链接'));
+              .then(() => {
+                if (!current()) return;
+                setError((prev) => (prev.startsWith('复制失败') || prev.startsWith('浏览器无法自动复制') ? '' : prev));
+                setCopied(url);
+              })
+              .catch(() => {
+                if (!current()) return;
+                setCopied('');
+                setError('复制失败，请使用下方链接');
+              });
           }}
         >
           {copied === url ? '链接已复制' : '复制页面链接'}

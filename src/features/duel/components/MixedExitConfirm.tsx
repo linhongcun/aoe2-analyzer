@@ -1,21 +1,23 @@
 import { useEffect, useRef } from 'react';
 import type { Core } from '../../../data';
 import type { MixedDuelInput, MixedSideInput } from '../../../domain/mixedDuelParams';
+import { resolveExitDroppedTechs, type MixedSideView } from '../logic/mixedDuel';
 
 const qtyText = (qty: string) => (/^[1-9]\d*$/.test(qty) ? qty : '数量待修正');
 
-function SideLossList({ side, input, core }: { side: 'a' | 'b'; input: MixedSideInput; core: Core }) {
+function SideLossList({ side, input, view, core }: { side: 'a' | 'b'; input: MixedSideInput; view: MixedSideView | null | undefined; core: Core }) {
   const label = side.toUpperCase();
   const first = input.rows[0];
   const extraRows = input.rows.slice(1);
   const buildings = input.buildings ?? [];
+  const droppedTechs = resolveExitDroppedTechs(core, input, view);
   return (
     <section className="mix-exit-side" aria-label={`${label} 方保留与舍弃`}>
       <h3>{label} 方</h3>
       <p>
         保留　{first ? `${core.unitById[Number(first.uid)]?.zh ?? '待选择单位'} × ${qtyText(first.qty)}` : '缺少野战首行'}
       </p>
-      {extraRows.length || buildings.length ? (
+      {extraRows.length || buildings.length || droppedTechs.length ? (
         <div>
           <p>舍弃</p>
           <ul>
@@ -34,7 +36,11 @@ function SideLossList({ side, input, core }: { side: 'a' | 'b'; input: MixedSide
                 </li>
               );
             })}
-            {input.techs.length > 0 && <li>仅适用于被舍弃对象的专属科技</li>}
+            {droppedTechs.length > 0 && (
+              <li data-t={`mix-exit-${side}-dropped-techs`}>
+                不再适用于首行的科技：{droppedTechs.map((id) => core.techById[id]?.zh ?? `编号 ${id}`).join('、')}
+              </li>
+            )}
           </ul>
         </div>
       ) : (
@@ -46,12 +52,14 @@ function SideLossList({ side, input, core }: { side: 'a' | 'b'; input: MixedSide
 
 export function MixedExitConfirm({
   input,
+  view,
   core,
   invalidQtyText,
   onCancel,
   onConfirm,
 }: {
   input: MixedDuelInput;
+  view: { a: MixedSideView | null; b: MixedSideView | null } | null;
   core: Core;
   invalidQtyText?: string | null;
   onCancel: () => void;
@@ -75,8 +83,8 @@ export function MixedExitConfirm({
       <h2 id="mix-switch-title">切回单兵种？</h2>
       <p id="mix-switch-desc">{invalidQtyText ?? '群战记住双方当前首行人数。'}其余行、防御建筑、驻军及专属科技将舍弃，本次混编结果不保留。</p>
       <div className="mix-exit-lists">
-        <SideLossList side="a" input={input.a} core={core} />
-        <SideLossList side="b" input={input.b} core={core} />
+        <SideLossList side="a" input={input.a} view={view?.a} core={core} />
+        <SideLossList side="b" input={input.b} view={view?.b} core={core} />
       </div>
       <div className="bar">
         <button type="button" autoFocus onClick={onCancel}>

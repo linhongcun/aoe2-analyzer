@@ -31,6 +31,7 @@ import {
   reconcileDuelModeMemory,
   recordMixedFirstRowsAsGroup,
   setMixedRowQtySource,
+  swapDuelGroupMemory,
   swapMixedQtyMemory,
   type DuelModeMemory,
 } from '../logic/duelModeMemory';
@@ -79,7 +80,7 @@ export function MixedDuel({
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigationType = useNavigationType();
-  reconcileDuelModeMemory(modeMemory, params, navigationType, location.key);
+  reconcileDuelModeMemory(modeMemory, params, navigationType, location.key, typeof window !== 'undefined' ? (window.history.state as { idx?: number } | null)?.idx : null);
   const raw = params.toString();
   const pureEntry = isPureMixedDuelEntry(params);
   const decoded = useMemo(() => (pureEntry ? EMPTY_MIXED_DECODE : decodeMixedDuel(params)), [params, pureEntry]);
@@ -505,7 +506,7 @@ export function MixedDuel({
           <legend className="sr-only">双方混编配置</legend>
           <div className="mix-sides">
             {investments && <MixedDuelSummaryCard side="a" input={input.a} view={view.a!} investment={investments.a} />}
-            <button type="button" id="mix-swap" className="mix-swap" aria-label="互换 A、B 双方" onClick={() => { swapMixedQtyMemory(modeMemory); setTechObjectHints((current) => ({ a: current.b, b: current.a })); update(swapMixedDuelInput(input), { preserveSeed: true }); }}>
+            <button type="button" id="mix-swap" className="mix-swap" aria-label="互换 A、B 双方" onClick={() => { swapDuelGroupMemory(modeMemory); swapMixedQtyMemory(modeMemory); setTechObjectHints((current) => ({ a: current.b, b: current.a })); update(swapMixedDuelInput(input), { preserveSeed: true }); }}>
               <Icon name="arrow-left-right" />
               <span className="mix-swap-short" aria-hidden="true">互换</span>
               <span className="mix-swap-long" aria-hidden="true">互换 A / B 双方</span>
@@ -577,10 +578,11 @@ export function MixedDuel({
         · 拐点、盈亏平衡可在单兵种模式查看。
       </p>
       {core && view?.a && view.b && <CivArtCredit civs={[input.a.civ, input.b.civ]} />}
-      {exitMode && (
+      {exitMode && core && (
         <MixedExitConfirm
           input={input}
-          core={core!}
+          view={view}
+          core={core}
           invalidQtyText={
             (['a', 'b'] as const).some((side) => {
               const qty = input[side].rows[0]?.qty ?? '';

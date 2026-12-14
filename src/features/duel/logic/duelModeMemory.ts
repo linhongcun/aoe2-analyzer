@@ -21,8 +21,8 @@ export interface DuelModeMemory {
   } | null;
   /** 进入/退出混编的页内导航目标，用于区分外部 PUSH 与页内模式转换。 */
   internalTarget: string | null;
-  /** 已按当前 history entry 重建过，避免 StrictMode 双渲染把页内记忆二次重播。 */
-  reconciledKey: string | null;
+  /** 已按当前复合导航签名对账过，StrictMode 双渲染与同一次导航的重复渲染严格幂等。 */
+  reconciledSig: string | null;
   /** 上次路由原始查询；同一地址上的普通输入重渲染不得触发重建。 */
   lastRaw: string | null;
 }
@@ -48,7 +48,7 @@ export function createDuelModeMemory(): DuelModeMemory {
     time: { vils: DEFAULT_VILS, mins: DEFAULT_MIN, source: 'default' },
     mixedQty: null,
     internalTarget: null,
-    reconciledKey: null,
+    reconciledSig: null,
     lastRaw: null,
   };
 }
@@ -92,22 +92,26 @@ export function markDuelInternalNavigation(memory: DuelModeMemory, next: URLSear
   memory.internalTarget = next.toString();
 }
 
-/** 渲染期同步前进/后退或外部 PUSH；页内 REPLACE 与标记过的混编往返不重建。 */
-export function reconcileDuelModeMemory(memory: DuelModeMemory, sp: URLSearchParams, navigationType: string, locationKey?: string): void {
+/**
+ * 渲染期同步前进/后退或外部 PUSH；页内 REPLACE 与标记过的混编往返不重建。
+ * 严格幂等：按 location.key + history.state.idx + 目标地址 + navigationType 的复合签名去重，
+ * 同一签名重复渲染多少次结果完全一致；internalTarget 只在真实命中目标地址时消费，
+ * 导航尚未到达目标地址的中间渲染不会提前清空它。
+ */
+export function reconcileDuelModeMemory(memory: DuelModeMemory, sp: URLSearchParams, navigationType: string, locationKey?: string, historyIdx?: number | null): void {
   const raw = sp.toString();
-  if (memory.internalTarget !== null) {
-    if (memory.internalTarget === raw) {
-      memory.internalTarget = null;
-      memory.reconciledKey = locationKey ?? memory.reconciledKey;
-      memory.lastRaw = raw;
-      return;
-    }
+  const sig = `${locationKey ?? 'default'}|${historyIdx ?? 'none'}|${raw}|${navigationType}`;
+  if (memory.reconciledSig === sig) return;
+  if (memory.internalTarget !== null && memory.internalTarget === raw) {
     memory.internalTarget = null;
+    memory.reconciledSig = sig;
+    memory.lastRaw = raw;
+    return;
   }
-  if ((navigationType === 'POP' || navigationType === 'PUSH') && (memory.lastRaw !== raw || Boolean(locationKey && memory.reconciledKey !== locationKey))) {
+  if (navigationType === 'POP' || navigationType === 'PUSH') {
     seedDuelModeMemory(memory, sp);
-    memory.reconciledKey = locationKey ?? memory.reconciledKey;
   }
+  memory.reconciledSig = sig;
   memory.lastRaw = raw;
 }
 
@@ -173,6 +177,11 @@ export function setMixedEntryQuantities(
 export function swapMixedQtyMemory(memory: DuelModeMemory): void {
   if (!memory.mixedQty) return;
   memory.mixedQty = { a: memory.mixedQty.b, b: memory.mixedQty.a };
+}
+
+/** 四模式整方互换时同步翻转页内记忆中的群战人数（保留来源标识）。 */
+export function swapDuelGroupMemory(memory: DuelModeMemory): void {
+  memory.group = { ...memory.group, na: memory.group.nb, nb: memory.group.na };
 }
 
 export function setMixedRowQtySource(memory: DuelModeMemory, side: 'a' | 'b', qty: string): void {

@@ -13,10 +13,11 @@ import {
   seedDuelModeMemory,
   setMixedEntryQuantities,
   setMixedRowQtySource,
+  swapDuelGroupMemory,
 } from '../../src/features/duel/logic/duelModeMemory';
 import { mixedSideInvestment, singleInvestmentDetailText, singleSideInvestment } from '../../src/features/duel/logic/duelInvestment';
 import { analyzeMixedTechIssues, mixedObjectChangeHint, removeMixedInapplicableTechs } from '../../src/features/duel/logic/mixedInvalidTechs';
-import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { resolveExitDroppedTechs, resolveExitRetainedTechs, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { ctx } from './helpers';
 
@@ -239,5 +240,121 @@ describe('issue 2229 mixed invalid-tech correction', () => {
     const analysis = analyzeMixedTechIssues(CORE, input, resolveMixedSide(ctx, CORE, input, 'a'));
     expect(analysis.inapplicable.map((item) => item.id)).toEqual([67]);
     expect(removeMixedInapplicableTechs(input.techs, analysis.inapplicable)).toEqual(['322']);
+  });
+});
+
+describe('issue 2229 follow-up navigation and swap integrity', () => {
+  it('keeps reconcile strictly idempotent under StrictMode double renders with the same composite signature', () => {
+    const memory = createDuelModeMemory();
+    recordMixedFirstRowsAsGroup(memory, {
+      rule: 'frontline-v3',
+      data: 'test',
+      a: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '12' }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '25' }] },
+    });
+    recordDuelNumericEdit(memory, 'bud', 1500);
+    const target = new URLSearchParams('m=1&a=569.Franks.4.&b=569.Franks.4.');
+    markDuelInternalNavigation(memory, target);
+    for (let round = 0; round < 4; round += 1) reconcileDuelModeMemory(memory, target, 'PUSH', 'entry-1', 3);
+    expect(memory.group).toEqual({ na: 12, nb: 25, source: 'mixed' });
+    expect(memory.budget).toEqual({ value: 1500, source: 'manual' });
+  });
+
+  it('does not consume internalTarget on intermediate renders before the marked navigation arrives', () => {
+    const memory = createDuelModeMemory();
+    recordMixedFirstRowsAsGroup(memory, {
+      rule: 'frontline-v3',
+      data: 'test',
+      a: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '12' }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '25' }] },
+    });
+    const before = new URLSearchParams('m=mix&a=569.Franks.4.f&b=569.Franks.4.f');
+    reconcileDuelModeMemory(memory, before, 'PUSH', 'entry-0', 2);
+    recordMixedFirstRowsAsGroup(memory, {
+      rule: 'frontline-v3',
+      data: 'test',
+      a: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '12' }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '25' }] },
+    });
+    const target = new URLSearchParams('m=1&a=569.Franks.4.&b=569.Franks.4.');
+    markDuelInternalNavigation(memory, target);
+    // 导航尚未到达：同一地址同一签名的中间渲染重复多少次都不消费 internalTarget、不重建记忆
+    reconcileDuelModeMemory(memory, before, 'PUSH', 'entry-0', 2);
+    reconcileDuelModeMemory(memory, before, 'PUSH', 'entry-0', 2);
+    expect(memory.internalTarget).toBe(target.toString());
+    // 目标导航到达前的 REPLACE 地址规整同样不得消费 internalTarget
+    reconcileDuelModeMemory(memory, before, 'REPLACE', 'entry-0', 2);
+    expect(memory.internalTarget).toBe(target.toString());
+    // 目标导航到达：命中并保留页内记忆
+    reconcileDuelModeMemory(memory, target, 'PUSH', 'entry-1', 3);
+    expect(memory.group).toEqual({ na: 12, nb: 25, source: 'mixed' });
+  });
+
+  it('distinguishes keyless hash entries by composite signature so pop back rebuilds like cold open', () => {
+    const memory = createDuelModeMemory();
+    const franks = new URLSearchParams('m=1&a=569.Franks.4.f&b=359.Japanese.4.f');
+    const britons = new URLSearchParams('m=n&a=531.Britons.4.f&b=359.Japanese.4.f&na=7&nb=10');
+    // 初次进入法兰克 1v1（keyless default）
+    reconcileDuelModeMemory(memory, franks, 'POP', 'default', 0);
+    // 外部直跳不列颠 7 对 10 并留下页内手填痕迹
+    reconcileDuelModeMemory(memory, britons, 'PUSH', 'default', 1);
+    expect(memory.group).toEqual({ na: 7, nb: 10, source: 'link' });
+    recordDuelNumericEdit(memory, 'bud', 1500);
+    recordDuelNumericEdit(memory, 'vil', 9);
+    // 后退回法兰克 m=1：location.key 同为 default，但 idx/raw/type 复合签名不同，必须按目标地址重建
+    reconcileDuelModeMemory(memory, franks, 'POP', 'default', 0);
+    expect(memory.group).toEqual({ na: 10, nb: 10, source: 'default' });
+    expect(memory.budget).toEqual({ value: 3000, source: 'default' });
+    expect(memory.time).toEqual({ vils: 10, mins: 10, source: 'default' });
+  });
+
+  it('flips remembered group counts on swap while preserving the source label', () => {
+    const memory = createDuelModeMemory();
+    recordDuelNumericEdit(memory, 'na', 7);
+    recordDuelNumericEdit(memory, 'nb', 10);
+    swapDuelGroupMemory(memory);
+    expect(memory.group).toEqual({ na: 10, nb: 7, source: 'manual' });
+    swapDuelGroupMemory(memory);
+    expect(memory.group).toEqual({ na: 7, nb: 10, source: 'manual' });
+  });
+});
+
+describe('issue 2229 mixed exit dropped-tech precision', () => {
+  const frankRows = (first: string, second: string): MixedSideInput => ({
+    civ: 'Franks',
+    age: '4',
+    techs: ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'],
+    rows: [
+      { uid: first, qty: '12' },
+      { uid: second, qty: '8' },
+    ],
+  });
+
+  it('drops exactly the five inapplicable techs in original row order', () => {
+    const input = frankRows('569', '6');
+    const view = resolveMixedSide(ctx, CORE, input, 'a');
+    expect(resolveExitRetainedTechs(CORE, input, view)).toEqual([39, 67, 68, 75, 80, 81, 82]);
+    expect(resolveExitDroppedTechs(CORE, input, view)).toEqual([47, 199, 200, 211, 212]);
+  });
+
+  it('drops exactly the seven cavalry techs when the skirmisher row is moved first', () => {
+    const input = frankRows('6', '569');
+    const view = resolveMixedSide(ctx, CORE, input, 'a');
+    expect(resolveExitRetainedTechs(CORE, input, view)).toEqual([47, 199, 200, 211, 212]);
+    expect(resolveExitDroppedTechs(CORE, input, view)).toEqual([39, 67, 68, 75, 80, 81, 82]);
+  });
+
+  it('lists nothing when every selected tech survives on the first row', () => {
+    const input: MixedSideInput = {
+      civ: 'Franks',
+      age: '4',
+      techs: ['39', '67', '68', '75', '80', '81', '82'],
+      rows: [
+        { uid: '569', qty: '12' },
+        { uid: '531', qty: '8' },
+      ],
+    };
+    const view = resolveMixedSide(ctx, CORE, input, 'a');
+    expect(resolveExitDroppedTechs(CORE, input, view)).toEqual([]);
   });
 });

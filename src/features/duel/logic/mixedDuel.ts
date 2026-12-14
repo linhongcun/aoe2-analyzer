@@ -392,6 +392,38 @@ export function formatMixedIdentitySubtitle(unit: Unit | undefined, rawUid: stri
   return `${unit.en}${disambig} · ${ageLabel} · ${civLabel}`;
 }
 
+/** 退出混编时首行实际保留的科技（与确认转换同一判定）：去重、入库、时代适用且作用于首行。 */
+export function resolveExitRetainedTechs(core: Core, sideInput: MixedSideInput, sideView: MixedSideView | null | undefined): number[] {
+  const age = +sideInput.age;
+  const optById = new Map((sideView?.techs ?? []).map((o) => [o.t.id, o]));
+  return [
+    ...new Set(
+      sideInput.techs
+        .map(positiveId)
+        .filter(
+          (id): id is number =>
+            id !== null &&
+            Boolean(core.techById[id]) &&
+            militaryTechAge(sideInput.civ, id, core.techById[id]!.age) <= age &&
+            optById.get(id)?.rows.includes(0) === true,
+        ),
+    ),
+  ];
+}
+
+/** 退出混编时实际舍弃的科技（已选有效科技中未被首行保留的部分），用于有损退出确认清单。 */
+export function resolveExitDroppedTechs(core: Core, sideInput: MixedSideInput, sideView: MixedSideView | null | undefined): number[] {
+  const retained = new Set(resolveExitRetainedTechs(core, sideInput, sideView));
+  const validSelected = [
+    ...new Set(
+      sideInput.techs
+        .map(positiveId)
+        .filter((id): id is number => id !== null && Boolean(core.techById[id])),
+    ),
+  ];
+  return validSelected.filter((id) => !retained.has(id));
+}
+
 /** issue 1635：从混编模式切回单兵种模式时构造目标 URL 参数。 */
 export function buildExitSingleDuelParams(
   core: Core,
@@ -403,20 +435,7 @@ export function buildExitSingleDuelParams(
   const side = (key: 'a' | 'b') => {
     const s = input[key];
     const age = +s.age;
-    const optById = new Map((view?.[key]?.techs ?? []).map((o) => [o.t.id, o]));
-    const techs = [
-      ...new Set(
-        s.techs
-          .map(positiveId)
-          .filter(
-            (id): id is number =>
-              id !== null &&
-              Boolean(core.techById[id]) &&
-              militaryTechAge(s.civ, id, core.techById[id]!.age) <= age &&
-              optById.get(id)?.rows.includes(0) === true,
-          ),
-      ),
-    ];
+    const techs = resolveExitRetainedTechs(core, s, view?.[key]);
     return fmtSide({ uid: +s.rows[0]!.uid, civ: s.civ, age, ageSet: true, techs });
   };
   const next = new URLSearchParams({

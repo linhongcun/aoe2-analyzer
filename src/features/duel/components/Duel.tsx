@@ -51,6 +51,7 @@ import { setDuelEqualModeMemory,
   seedDuelModeMemory,
   setMixedEntryQuantities,
   stripInactiveDuelNumericParams,
+  swapDuelGroupMemory,
   type DuelModeMemory,
 } from '../logic/duelModeMemory';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
@@ -150,7 +151,7 @@ function DuelCalculator({
 
   const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   const productionContext = useMemo(() => (core && trees ? { core, trees } : null), [core, trees]);
-  reconcileDuelModeMemory(modeMemory, sp, navigationType, location.key);
+  reconcileDuelModeMemory(modeMemory, sp, navigationType, location.key, typeof window !== 'undefined' ? (window.history.state as { idx?: number } | null)?.idx : null);
   const decodedParams = useMemo(() => memoryDecodedDuelParams(modeMemory, decodeDuelParams(sp), sp), [modeMemory, sp]);
   const { mode, na, nb, bud, vils, mins } = decodedParams;
   const kite = decodeDuelKite(sp);
@@ -470,6 +471,7 @@ function DuelCalculator({
               aria-label="互换 A、B 双方"
               onClick={() => {
                 setSideNotices({});
+                swapDuelGroupMemory(modeMemory);
                 applySearch(swapSingleDuelParams(sp, A, B, decodedParams), swapDuelNumericDrafts(mode, activeDrafts));
               }}
             >

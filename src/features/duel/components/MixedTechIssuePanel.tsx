@@ -10,16 +10,32 @@ import {
   type MixedTechIssueAnalysis,
 } from '../logic/mixedInvalidTechs';
 
+/** 新内容挂载后稳定回焦：命中并成功聚焦即只执行一次；焦点离开触发控件落到其他控件（用户主动移焦）则绝不抢回；滚动即时定位，不使用平滑滚动。 */
 const focusStable = (id: string) => {
+  const origin = document.activeElement;
+  let settled = false;
+  let raf = 0;
+  const timers: number[] = [];
+  const cancelAll = () => {
+    settled = true;
+    if (raf) cancelAnimationFrame(raf);
+    timers.forEach((timer) => window.clearTimeout(timer));
+  };
   const run = () => {
+    if (settled) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement && active !== origin) {
+      cancelAll();
+      return;
+    }
     const el = document.getElementById(id);
     if (!el) return;
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.scrollIntoView({ block: 'center', behavior: 'auto' });
     el.focus({ preventScroll: true });
+    if (document.activeElement === el) cancelAll();
   };
-  requestAnimationFrame(run);
-  window.setTimeout(run, 0);
-  window.setTimeout(run, 40);
+  raf = requestAnimationFrame(run);
+  timers.push(window.setTimeout(run, 0), window.setTimeout(run, 40));
 };
 
 const keptTechCount = (techs: readonly string[]) => new Set(techs.filter(Boolean)).size;

@@ -26,6 +26,7 @@ function mixedLink(a: unknown, b: unknown): string {
 
 const simpleMixedA = { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] };
 const simpleMixedB = { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] };
+const FRANK12 = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'];
 
 async function expectMatrixClean(page: Page, label: string): Promise<void> {
   for (const theme of ['light', 'dark'] as const) {
@@ -195,15 +196,7 @@ test('成对训练投入、预算与采集时间读数、整方互换两次恢�
 });
 
 test('法兰克五项失效科技去重、逐项回焦、保留有效科技与另一方且清理后不代提交', async ({ page, openHash }) => {
-  const a = {
-    civ: 'Franks',
-    age: '4',
-    techs: ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'],
-    rows: [
-      { uid: '569', qty: '10' },
-      { uid: '531', qty: '10' },
-    ],
-  };
+  const a = { civ: 'Franks', age: '4', techs: FRANK12, rows: [{ uid: '569', qty: '10' }, { uid: '531', qty: '10' }] };
   const b = { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] };
   await openHash(mixedLink(a, b), { ready: '[data-t="mix-a-invalid-tech-group"]', viewport: { width: 1280, height: 900 } });
   const beforeMb = hashParams(page.url()).get('mb');
@@ -234,27 +227,65 @@ test('法兰克五项失效科技去重、逐项回焦、保留有效科技与�
   await expect(page.getByTestId('mixed-result')).toBeVisible();
 });
 
-test('有损退出按当前首行转换并舍弃不适用于首行的专属科技', async ({ page, openHash }) => {
+test('有损退出按当前首行转换并按实际差额列出舍弃科技中文名', async ({ page, openHash }) => {
   const a = {
     civ: 'Franks',
     age: '4',
-    techs: ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'],
-    rows: [
-      { uid: '569', qty: '12' },
-      { uid: '531', qty: '10' },
-    ],
+    techs: FRANK12,
+    rows: [{ uid: '569', qty: '12' }, { uid: '6', qty: '8' }],
   };
   await openHash(mixedLink(a, simpleMixedB), { ready: '[data-testid="mixed-duel"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   await modeButton(page, 'n').click();
   const dialog = page.getByRole('dialog', { name: '切回单兵种？' });
   await expect(dialog).toContainText('A 方保留　游侠 × 12');
-  await expect(dialog).toContainText('第 2 行 精锐掷斧兵 × 10');
-  await expect(dialog).toContainText('仅适用于被舍弃对象的专属科技');
+  await expect(dialog).toContainText('第 2 行 精锐掷矛手 × 8');
+  // 原序实际丢 5：必须逐项列出中文名，绝不出现泛称占位
+  await expect(dialog.locator('[data-t="mix-exit-a-dropped-techs"]')).toHaveText('不再适用于首行的科技：化学、箭羽、锥子箭、射手软甲、射手皮甲');
+  await expect(dialog).not.toContainText('仅适用于被舍弃对象的专属科技');
+  // B 方无科技无额外行：零差额省略，无任何舍弃清单
+  await expect(dialog.locator('[data-t="mix-exit-b-dropped-techs"]')).toHaveCount(0);
+  await expect(dialog.locator('.mix-exit-side').nth(1)).toContainText('无额外配置');
   await dialog.getByRole('button', { name: '确认，仅保留各第一行', exact: true }).click();
   await expect(page.locator('#duel-na')).toHaveValue('12');
   await expect(page.locator('#duel-nb')).toHaveValue('10');
   expect(hashParams(page.url()).get('a')).toBe('569.Franks.4.39-67-68-75-80-81-82');
   await expect(page.locator('[data-t="duel-na-source"]')).toContainText('混编首行');
+});
+
+test('退出确认换序丢 7 与全保留零差额省略舍弃科技清单', async ({ page, openHash }) => {
+  // 换序（精锐掷矛手在首行）实际丢 7：骑兵适用链整套舍弃、射手适用科技保留
+  const swapped = {
+    civ: 'Franks',
+    age: '4',
+    techs: FRANK12,
+    rows: [{ uid: '6', qty: '8' }, { uid: '569', qty: '12' }],
+  };
+  await openHash(mixedLink(swapped, simpleMixedB), { ready: '[data-testid="mixed-duel"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
+  await modeButton(page, 'n').click();
+  const dialog = page.getByRole('dialog', { name: '切回单兵种？' });
+  await expect(dialog.locator('[data-t="mix-exit-a-dropped-techs"]')).toHaveText('不再适用于首行的科技：畜牧、锻造、铸铁、鼓风炉、骑兵钢甲、骑兵鳞甲、骑兵锁甲');
+  await dialog.getByRole('button', { name: '取消，继续混编', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(hashParams(page.url()).get('m')).toBe('mix');
+
+  // 仅选游侠适用科技且游侠在首行：零差额省略舍弃科技行，其余行仍列舍弃
+  const keptOnly = {
+    civ: 'Franks',
+    age: '4',
+    techs: ['39', '67', '68', '75', '80', '81', '82'],
+    rows: [{ uid: '569', qty: '12' }, { uid: '6', qty: '8' }],
+  };
+  await openHash(mixedLink(keptOnly, simpleMixedB), { ready: '[data-testid="mixed-duel"]' });
+  await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
+  await modeButton(page, 'n').click();
+  const dialog2 = page.getByRole('dialog', { name: '切回单兵种？' });
+  await expect(dialog2.locator('[data-t="mix-exit-a-dropped-techs"]')).toHaveCount(0);
+  await expect(dialog2).not.toContainText('不再适用于首行的科技');
+  await expect(dialog2).toContainText('第 2 行 精锐掷矛手 × 8');
+  await dialog2.getByRole('button', { name: '确认，仅保留各第一行', exact: true }).click();
+  expect(hashParams(page.url()).get('a')).toBe('569.Franks.4.39-67-68-75-80-81-82');
 });
 
 test('科技条件分组补齐前置、调整时代入口、去重与未知项移除并按组回焦', async ({ page, openHash }) => {
@@ -407,11 +438,8 @@ test('360/390/720/780 真实 44×44 命中、混编修正控件与有损退出�
   const invalidA = {
     civ: 'Franks',
     age: '4',
-    techs: ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'],
-    rows: [
-      { uid: '569', qty: '10' },
-      { uid: '531', qty: '10' },
-    ],
+    techs: FRANK12,
+    rows: [{ uid: '569', qty: '10' }, { uid: '531', qty: '10' }],
   };
   await openHash(mixedLink(invalidA, simpleMixedB), { ready: '[data-t="mix-a-invalid-tech-group"]', viewport: { width: 390, height: 844 } });
   await expectUnobscured44Targets(
@@ -436,6 +464,108 @@ test('360/390/720/780 真实 44×44 命中、混编修正控件与有损退出�
   await expect(page.getByTestId('mixed-duel')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.mode)).toBe('n');
   expect(hashParams(page.url()).get('m')).toBe('n');
+});
+
+test('整方互换同步翻转页内群战记忆：中间模式互换后群战与混编首行跟随双方', async ({ page, openHash }) => {
+  await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=7&nb=10', { ready: '#duel-na', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('#duel-na')).toHaveValue('7');
+  await modeButton(page, '1').click();
+  await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
+  await modeButton(page, 'n').click();
+  await expect(page.locator('#duel-na')).toHaveValue('10');
+  await expect(page.locator('#duel-nb')).toHaveValue('7');
+  await modeButton(page, 'mix').click();
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
+  await expect(page.locator('#mix-b-qty-0')).toHaveValue('7');
+
+  await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=r&bud=1500', { ready: '#duel-bud' });
+  await modeButton(page, 'n').click();
+  await page.locator('#duel-na').fill('7');
+  await page.locator('#duel-nb').fill('10');
+  await modeButton(page, 'r').click();
+  await page.locator('#duel-eq-mode-t').click();
+  await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
+  await modeButton(page, 'n').click();
+  await expect(page.locator('#duel-na')).toHaveValue('10');
+  await expect(page.locator('#duel-nb')).toHaveValue('7');
+  // 连续两次互换恢复原始记忆方向
+  await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
+  await modeButton(page, '1').click();
+  await modeButton(page, 'n').click();
+  await expect(page.locator('#duel-na')).toHaveValue('7');
+  await expect(page.locator('#duel-nb')).toHaveValue('10');
+});
+
+test('后退前进跨局按目标地址重建：页内手填人数村民绝不串入上一局', async ({ page, openHash }) => {
+  await openHash('/duel?a=569.Franks.4.f&b=531.Britons.4.f&m=n', { ready: '#duel-na', viewport: { width: 1280, height: 900 } });
+  await page.locator('#duel-na').fill('7');
+  await page.locator('#duel-nb').fill('10');
+  await modeButton(page, 'r').click();
+  await page.locator('#duel-bud').fill('1500');
+  await page.locator('#duel-eq-mode-t').click();
+  await page.locator('#duel-vil').fill('9');
+  await modeButton(page, '1').click();
+  // 当前条目地址已规整为 1v1：人数、预算、村民仅存于页内记忆、不在任何地址中
+  expect(hashParams(page.url()).get('m')).toBe('1');
+  expect(hashParams(page.url()).get('na')).toBeNull();
+  expect(hashParams(page.url()).get('vil')).toBeNull();
+  expect(hashParams(page.url()).get('bud')).toBeNull();
+
+  // 外部带入新局（同文档 hash 导航产生独立历史条目）后后退：记忆必须按目标地址重建，绝不残留 7/10 与 9
+  await openHash('/duel?a=531.Britons.4.f&b=359.Japanese.4.f&m=n&na=18&nb=12', { ready: '#duel-na' });
+  await expect(page.locator('#duel-na')).toHaveValue('18');
+  await page.goBack();
+  await expect(page.locator('#duel-a-unit')).toBeVisible();
+  await modeButton(page, 'n').click();
+  await expect(page.locator('#duel-na')).toHaveValue('10');
+  await expect(page.locator('#duel-nb')).toHaveValue('10');
+  await expect(page.locator('[data-t="duel-na-source"]')).toContainText('默认人数');
+  await modeButton(page, 'r').click();
+  await expect(page.locator('#duel-bud')).toHaveValue('3000');
+  await page.locator('#duel-eq-mode-t').click();
+  await expect(page.locator('#duel-vil')).toHaveValue('10');
+
+  await page.goForward();
+  await expect(page.locator('#duel-na')).toHaveValue('18');
+  await expect(page.locator('#duel-nb')).toHaveValue('12');
+  await expect(page.locator('[data-t="duel-na-source"]')).toContainText('链接人数');
+});
+
+test('多局均值批次参数往返绝不复活旧运行旧统计且取消后立即可重跑出全新统计', async ({ page, openHash }) => {
+  await openHash('/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=60&nb=60', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="replay-multi-run"]')).toBeVisible();
+  await page.locator('[data-t="replay-multi-run"]').click();
+  await expect(page.locator('[data-t="replay-multi-running"]')).toBeVisible();
+
+  // 人数 60 -> 59 自动收起取消；59 -> 60 改回原参数绝不复活旧「运行中」
+  await page.locator('#duel-na').fill('59');
+  await expect(page.locator('[data-t="replay-multi-running"]')).toHaveCount(0);
+  await page.locator('#duel-na').fill('60');
+  await expect(page.locator('[data-t="replay-multi-running"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="replay-multi-panel"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="replay-multi-cancelled"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="replay-multi-run"]')).toBeEnabled();
+
+  // 重跑立即可用：再次启动出现全新运行态，用户取消后可再跑并出全新统计
+  await page.locator('[data-t="replay-multi-run"]').click();
+  await expect(page.locator('[data-t="replay-multi-running"]')).toBeVisible();
+  await page.locator('[data-t="replay-multi-cancel"]').click();
+  await expect(page.locator('[data-t="replay-multi-cancelled"]')).toBeVisible();
+  await page.locator('[data-t="replay-multi-run"]').click();
+  await expect(page.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-t="replay-multi-panel"]')).toContainText('10 局不同布阵种子');
+});
+
+test('失效科技逐项移除回焦绝不抢回用户主动移焦', async ({ page, openHash }) => {
+  const a = { civ: 'Franks', age: '4', techs: FRANK12, rows: [{ uid: '569', qty: '10' }, { uid: '531', qty: '10' }] };
+  await openHash(mixedLink(a, simpleMixedB), { ready: '[data-t="mix-a-invalid-tech-group"]', viewport: { width: 1280, height: 900 } });
+
+  // 删除首项后立即主动移焦到数量输入框：任何延迟回调都不得把焦点抢回
+  await page.locator('[data-t="mix-a-tech-remove-47"]').click();
+  await page.evaluate(() => (document.getElementById('mix-a-qty-0') as HTMLInputElement | null)?.focus());
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('mix-a-qty-0');
+  expect(JSON.parse(hashParams(page.url()).get('ma')!).techs).not.toContain('47');
 });
 
 test('单兵种等资源结果页十二档宽度双主题零溢出零数字折行且 Axe 零违规', async ({ page, openHash }) => {
