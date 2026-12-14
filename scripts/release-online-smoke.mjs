@@ -48,12 +48,12 @@ try {
   const fresh = await context.newPage();
   await fresh.goto(copied.href);
   await check(fresh.locator('#duel-res')).toBeVisible();
-  await check(fresh.locator('#duel-a .duel-head')).toContainText('穆伊斯卡');
-  await check(fresh.locator('#duel-b .duel-head')).toContainText('法兰克');
+  await check(fresh.locator('[data-t="duel-compare-a"]')).toContainText('穆伊斯卡');
+  await check(fresh.locator('[data-t="duel-compare-b"]')).toContainText('法兰克');
   await fresh.reload();
   await check(fresh.locator('#duel-res')).toBeVisible();
-  await check(fresh.locator('#duel-a .duel-head')).toContainText('穆伊斯卡');
-  await check(fresh.locator('#duel-b .duel-head')).toContainText('法兰克');
+  await check(fresh.locator('[data-t="duel-compare-a"]')).toContainText('穆伊斯卡');
+  await check(fresh.locator('[data-t="duel-compare-b"]')).toContainText('法兰克');
   await fresh.close();
 
   const retired = new URL(site);
