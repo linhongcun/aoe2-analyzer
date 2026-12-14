@@ -649,6 +649,7 @@
 }
 @media (max-width: 720px) {
   #duel .mix-tech-issue-list li { align-items: stretch; flex-direction: column; }
+  #duel .mix-tech-issue-text { min-width: 0; flex: 0 0 auto; }
   #duel .mix-tech-issue-list button,
   #duel .mix-tech-clear { width: 100%; }
   #duel .mix-tech-clear { width: auto; }

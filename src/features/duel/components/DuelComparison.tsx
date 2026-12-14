@@ -16,7 +16,8 @@ import { PkCost } from './PkCost';
 const focusById = (id: string) => {
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
   el.focus({ preventScroll: true });
 };
 

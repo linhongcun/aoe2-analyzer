@@ -204,6 +204,17 @@ test('法兰克五项失效科技去重、逐项回焦、保留有效科技与�
   await expect(group.locator('summary')).toContainText('A 方有 5 项科技不再适用');
   await expect(page.locator('[data-t="mix-a-tech-clear-invalid"]')).toContainText('仅移除本方失效项（5）');
   await expect(group).toContainText('移除后，锥子箭仍待修正。');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rows390 = await group.locator('.mix-tech-issue-list li').evaluateAll((items) =>
+    items.map((li) => ({ textH: li.querySelector('.mix-tech-issue-text')!.getBoundingClientRect().height, cardH: li.getBoundingClientRect().height, btnW: li.querySelector('button')!.getBoundingClientRect().width, btnH: li.querySelector('button')!.getBoundingClientRect().height })),
+  );
+  expect(rows390).toHaveLength(5);
+  for (const row of rows390) {
+    expect(row.textH).toBeLessThan(140); expect(row.cardH).toBeLessThan(200);
+    expect(row.btnW).toBeGreaterThanOrEqual(44); expect(row.btnH).toBeGreaterThanOrEqual(44);
+  }
+  await expectNoHorizontalOverflow(page, '法兰克 531 失效科技 390 零横向滚动');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.locator('[data-t="mix-a-tech-remove-47"]').click();
   for (const id of [199, 200, 211, 212] as const) {
