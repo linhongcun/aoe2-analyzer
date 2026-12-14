@@ -40,7 +40,7 @@ async function settleCopy(page: Page, index: number, outcome: 'success' | 'failu
 }
 
 test('同页连点乱序回调仅最近一次请求落定且成功失败绝不并存', async ({ page, openHash }) => {
-  await openHash('/unit/569', { ready: '.page-share', viewport: { width: 1280, height: 900 } });
+  await openHash('/civ/Franks', { ready: '.page-share', viewport: { width: 1280, height: 900 } });
   await expect(copyButton(page)).toBeVisible();
   await mockClipboard(page, 'deferred');
 
@@ -65,25 +65,25 @@ test('同页连点乱序回调仅最近一次请求落定且成功失败绝不�
 });
 
 test('PageMeta 切换对象与切回后旧失败回执与手动框绝不复活', async ({ page, openHash }) => {
-  await openHash('/unit/569', { ready: '.page-share', viewport: { width: 1280, height: 900 } });
+  await openHash('/civ/Franks', { ready: '.page-share', viewport: { width: 1280, height: 900 } });
   await mockClipboard(page, 'reject');
   await copyButton(page).click();
   await expect(failureAlert(page)).toBeVisible();
-  await expect(page.locator('.page-share a[href*="/unit/569"]')).toBeVisible();
+  await expect(page.locator('.page-share a[href*="/civ/Franks"]')).toBeVisible();
 
-  await page.evaluate(() => { window.location.hash = '#/unit/359'; });
-  await expect(page).toHaveURL(/#\/unit\/359/);
+  await page.evaluate(() => { window.location.hash = '#/civ/Britons'; });
+  await expect(page).toHaveURL(/#\/civ\/Britons/);
   await expect(failureAlert(page)).toHaveCount(0);
   await expect(copyButton(page)).toHaveText('复制页面链接');
 
-  await page.evaluate(() => { window.location.hash = '#/unit/569'; });
-  await expect(page).toHaveURL(/#\/unit\/569/);
+  await page.evaluate(() => { window.location.hash = '#/civ/Franks'; });
+  await expect(page).toHaveURL(/#\/civ\/Franks/);
   await expect(failureAlert(page)).toHaveCount(0);
   await expect(copyButton(page)).toHaveText('复制页面链接');
 });
 
 test('复制反馈绝不覆盖真实绘图错误且失败手动备用链接保留', async ({ page, openHash }) => {
-  await openHash('/unit/569', { ready: '.page-share', viewport: { width: 1280, height: 900 } });
+  await openHash('/tech/12', { ready: '.page-share', viewport: { width: 1280, height: 900 } });
   await page.evaluate(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     (window as unknown as { restoreGetContext: () => void }).restoreGetContext = () => {
@@ -103,7 +103,7 @@ test('复制反馈绝不覆盖真实绘图错误且失败手动备用链接保�
   await copyButton(page).click();
   await expect(failureAlert(page)).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: '浏览器不支持图片绘制' })).toBeVisible();
-  await expect(page.locator('.page-share a[href*="/unit/569"]')).toBeVisible();
+  await expect(page.locator('.page-share a[href*="/tech/12"]')).toBeVisible();
 });
 
 test('PK 换预算后旧复制成功回执绝不复活且再复制以新地址为准', async ({ page, context, openHash }) => {

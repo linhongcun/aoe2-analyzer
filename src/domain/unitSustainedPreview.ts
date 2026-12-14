@@ -16,6 +16,7 @@ import {
 import { AGE_ZH } from './ratings';
 import { RES_TASK, gatherModel, type GatherRes } from './realCost';
 import { unitTrainCount } from './trainBatch';
+import { encodeTrainTotal } from './trainTotal';
 import { requiredTrainingUnlockTech } from './trainingUnlocks';
 import type { Civ, Cost, Trees, Unit } from './types';
 import { trainingAtBuilding, trainingSites } from './unitTrainingSites';
@@ -73,6 +74,7 @@ export interface UnitSustainedPreviewReady {
   readonly hasEcoWarnings: boolean;
   readonly productionConfig: ProductionConfig | null;
   readonly productionHref: string;
+  readonly trainTotalHref: string;
 }
 
 export type UnitSustainedPreviewResult = UnitSustainedPreviewLoading | UnitSustainedPreviewReady;
@@ -222,6 +224,13 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
       hasEcoWarnings: result.warnings.length > 0,
       productionConfig: config,
       productionHref: `/production?${encodeProduction(config)}`,
+      trainTotalHref: `/production?${encodeTrainTotal({
+        civ: effectiveCiv,
+        age,
+        ageRaw: null,
+        techs: unlockTechId !== null ? [unlockTechId] : [],
+        rows: [{ unit: u.id, qty: '' }],
+      })}`,
     };
   }
 
@@ -271,6 +280,7 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
   const defaultCivMeta = defaultCivEn ? civByEn(defaultCivEn) : undefined;
   let productionConfig: ProductionConfig | null = null;
   let productionHref = '/production';
+  let trainTotalHref = '/production?mode=train-total';
   let defaultProductionCiv: Pick<Civ, 'en' | 'zh'> | null = null;
 
   if (defaultCivEn && defaultCivMeta) {
@@ -304,6 +314,13 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
         rows: [{ unit: u.id, building: linkBuildingId, count: DEFAULT_PRODUCTION_COUNT }],
       };
       productionHref = `/production?${encodeProduction(productionConfig)}`;
+      trainTotalHref = `/production?${encodeTrainTotal({
+        civ: defaultCivEn,
+        age: linkAge,
+        ageRaw: null,
+        techs: linkUnlockTech !== undefined ? [linkUnlockTech] : [],
+        rows: [{ unit: u.id, qty: '' }],
+      })}`;
       defaultProductionCiv = { en: defaultCivMeta.en, zh: defaultCivMeta.zh };
     }
   }
@@ -327,5 +344,6 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
     hasEcoWarnings: false,
     productionConfig,
     productionHref,
+    trainTotalHref,
   };
 }

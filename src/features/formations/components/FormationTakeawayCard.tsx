@@ -1,6 +1,7 @@
 import { Fragment, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
+import { DATA_PATCH } from '../../../data/sources';
 import type {
   DirectedFormationProjection,
   FormationCatalog,
@@ -186,7 +187,7 @@ export function FormationTakeawayCard({
           </p>
         </div>
 
-        {bSide && (
+        {bSide ? (
           <div className="fm-side-summary fm-side-enemy" data-testid="fm-takeaway-enemy">
             <div className="fm-side-label">
               {bSide.isExample ? '示例对手' : bSide.seenOnly ? '敌方（仅测所见）' : '敌方'} · {bCivZh} · {AGE_FULL[bSide.age]}
@@ -217,6 +218,17 @@ export function FormationTakeawayCard({
               {bSide.seenOnly ? ' · 未计未知搭档' : ''}
             </p>
           </div>
+        ) : (
+          <div className="fm-side-summary fm-side-unknown" data-testid="fm-takeaway-unknown-enemy">
+            <div className="fm-side-label">对手 · 未知</div>
+            <p className="fm-side-meta">
+              {directed.enemy.mode === 'none'
+                ? '尚未侦察。不会自动补入对手或满科技。'
+                : directed.enemy.mode === 'kind'
+                  ? '仅知大类，不自动代填具体对手。'
+                  : '搭档还不清楚，暂不自动生成对战。'}
+            </p>
+          </div>
         )}
 
         {exampleSpec && !editorOpen && (
@@ -243,6 +255,28 @@ export function FormationTakeawayCard({
               {exampleActive ? '移除示例' : '选用这个示例'}
             </button>
           </div>
+        )}
+
+        {!editorOpen && !projectionPending && actions.trebuchetNote && (
+          <p id="fm-trebuchet-note" className="fm-trebuchet-note" role="status" data-testid="fm-trebuchet-note">
+            {actions.trebuchetNote}
+          </p>
+        )}
+
+        {!editorOpen && !projectionPending && actions.partialNotes.length > 0 && (
+          <div role="status">
+            <ul className="formation-partial-notes" data-testid="fm-partial-notes">
+              {actions.partialNotes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {!editorOpen && !projectionPending && actions.emptyDuelHint && (
+          <p id="fm-empty-duel-hint" className="fm-empty-duel-hint" data-testid="fm-empty-duel-hint">
+            {actions.emptyDuelHint}
+          </p>
         )}
 
         {!editorOpen && !projectionPending && (
@@ -285,26 +319,11 @@ export function FormationTakeawayCard({
           </div>
         )}
 
-        {!editorOpen && !projectionPending && actions.emptyDuelHint && (
-          <p id="fm-empty-duel-hint" className="fm-empty-duel-hint" data-testid="fm-empty-duel-hint">
-            {actions.emptyDuelHint}
+        {!editorOpen && !projectionPending && (
+          <p className="fm-takeaway-foot">
+            持续生产只算我方，每行 <span className="num nw">1 座</span> · 游戏数据{' '}
+            <span className="num nw">DE {DATA_PATCH.build}</span> · 测算页改动不回写
           </p>
-        )}
-
-        {!editorOpen && !projectionPending && actions.trebuchetNote && (
-          <p id="fm-trebuchet-note" className="fm-trebuchet-note" role="status" data-testid="fm-trebuchet-note">
-            {actions.trebuchetNote}
-          </p>
-        )}
-
-        {!editorOpen && !projectionPending && actions.partialNotes.length > 0 && (
-          <div role="status">
-            <ul className="formation-partial-notes" data-testid="fm-partial-notes">
-              {actions.partialNotes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          </div>
         )}
       </section>
 

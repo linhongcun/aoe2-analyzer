@@ -7,7 +7,7 @@ import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/u
 export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>, scope = 'our') =>
   scope === 'our' ? `formation-${routeId}-${entity.kind}-${entity.id}` : `formation-${routeId}-${scope}-${entity.kind}-${entity.id}`;
 
-/** v3 实体/科技树/测算返回快照：绑定完整 13 键 search、费用展开态与目标焦点。 */
+/** v3 实体/科技树/测算返回快照：绑定完整 13 键 search、费用与预览展开态与目标焦点。 */
 export interface FormationsEntityReturnSnapshot {
   readonly version: 3;
   readonly token: string;
@@ -18,6 +18,7 @@ export interface FormationsEntityReturnSnapshot {
   readonly routeId: string;
   readonly search: string;
   readonly costNotesOpen: boolean;
+  readonly previewAges?: readonly (2 | 3 | 4)[];
   readonly domId: string;
   readonly scrollY: number;
   readonly expectedPathname: string;
@@ -55,7 +56,7 @@ function readStoredSnapshot(
   explicitRouteId?: string,
 ): FormationsEntityReturnSnapshot | undefined {
   const value = entry?.usr?.formationsEntityReturn as Partial<FormationsEntityReturnSnapshot> | undefined;
-  const entryIdx = typeof entry?.idx === 'number' ? entry.idx : null;
+  const entryIdx = typeof entry?.idx === 'number' && Number.isFinite(entry.idx) ? entry.idx : null;
   if (
     value?.version !== 3 ||
     value.civ !== civ ||
@@ -118,6 +119,8 @@ interface UseFormationsReturnOptions {
   blocked: boolean;
   costNotesOpen: boolean;
   onRestoreCostNotes: (open: boolean) => void;
+  previewAges?: readonly (2 | 3 | 4)[];
+  onRestorePreviewAges?: (ages: readonly (2 | 3 | 4)[]) => void;
 }
 
 export function useFormationsReturn({
@@ -129,6 +132,8 @@ export function useFormationsReturn({
   blocked,
   costNotesOpen,
   onRestoreCostNotes,
+  previewAges = [],
+  onRestorePreviewAges,
 }: UseFormationsReturnOptions) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -138,9 +143,11 @@ export function useFormationsReturn({
   const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${location.search}`;
   const currentArrivalKeyRef = useRef(arrivalKey);
   const costNotesOpenRef = useRef(costNotesOpen);
+  const previewAgesRef = useRef<readonly (2 | 3 | 4)[]>(previewAges);
   useLayoutEffect(() => {
     costNotesOpenRef.current = costNotesOpen;
-  }, [costNotesOpen]);
+    previewAgesRef.current = previewAges;
+  }, [costNotesOpen, previewAges]);
 
   const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
   const matchedToken = matched?.token ?? null;
@@ -234,17 +241,32 @@ export function useFormationsReturn({
 
       const needsCostNotesToggle = latestSnapshot.costNotesOpen !== costNotesOpenRef.current;
       if (needsCostNotesToggle) onRestoreCostNotes(latestSnapshot.costNotesOpen);
+      const savedPreview = latestSnapshot.previewAges ?? [];
+      const curPreview = previewAgesRef.current;
+      const needsPreviewRestore =
+        savedPreview.length !== curPreview.length || savedPreview.some((a, idx) => curPreview[idx] !== a);
+      if (needsPreviewRestore && onRestorePreviewAges) onRestorePreviewAges(savedPreview);
 
       const completeRestore = (target: HTMLElement | null) => {
         window.scrollTo(0, latestSnapshot.scrollY);
-        target?.focus({ preventScroll: true });
-        if (target && target.getClientRects().length) nudgeIntoSafeViewport(target);
+        if (target) {
+          target.setAttribute('data-return-focus', '1');
+          target.addEventListener(
+            'blur',
+            () => {
+              target.removeAttribute('data-return-focus');
+            },
+            { once: true },
+          );
+          target.focus({ preventScroll: true });
+          if (target.getClientRects().length) nudgeIntoSafeViewport(target);
+        }
         consumeSnapshot(latestSnapshot.token);
         cancelAll(false);
       };
 
       const exactTarget = findInRoot(latestSnapshot.domId);
-      if (!needsCostNotesToggle && exactTarget && exactTarget.getClientRects().length) {
+      if (!needsCostNotesToggle && !needsPreviewRestore && exactTarget && exactTarget.getClientRects().length) {
         completeRestore(exactTarget);
         return;
       }
@@ -269,7 +291,7 @@ export function useFormationsReturn({
     });
 
     return () => cancelAll(false);
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreCostNotes, rootRef]);
+  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreCostNotes, onRestorePreviewAges, rootRef]);
 
   const rememberTargetClick = useCallback(
     (
@@ -283,7 +305,7 @@ export function useFormationsReturn({
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       cancelPendingRestoreRef.current?.();
       const entry = window.history.state as HistoryEntry | null;
-      const sourceIdx = typeof entry?.idx === 'number' ? entry.idx : null;
+      const sourceIdx = typeof entry?.idx === 'number' && Number.isFinite(entry.idx) ? entry.idx : null;
       event.preventDefault();
       const token = `${documentToken}${location.key}:${++nextToken}`;
       const target = splitRouteTarget(to);
@@ -297,6 +319,7 @@ export function useFormationsReturn({
         routeId,
         search: location.search,
         costNotesOpen: costNotesOpenRef.current,
+        previewAges: [...previewAgesRef.current],
         domId,
         scrollY: window.scrollY,
         expectedPathname: target.pathname,
