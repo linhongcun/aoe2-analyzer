@@ -89,9 +89,6 @@ export function computeOriginChanges(
     if (curParts[2] !== initParts[2]) changes.push('续训');
     if (curParts[4] !== initParts[4]) changes.push('研究');
   }
-  if (!changes.length && current.currentSearch !== origin.initialSearch) {
-    changes.push('条件');
-  }
   return changes;
 }
 

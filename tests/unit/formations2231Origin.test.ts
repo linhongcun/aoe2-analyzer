@@ -35,6 +35,20 @@ describe('computeOriginChanges', () => {
     ).toEqual([]);
   });
 
+  it('returns empty changes when explicit default age/route matches implicit civ-only baseline', () => {
+    expect(
+      computeOriginChanges(baseOrigin, {
+        civEn: 'Franks',
+        age: 2,
+        routeId: 'franks-feudal-scouts',
+        pick: '',
+        enemyQuery: { kind: 'none' },
+        actionQuery: { kind: 'valid', values: { tight: false, field: false } },
+        currentSearch: '?civ=Franks&age=2&route=franks-feudal-scouts',
+      }),
+    ).toEqual([]);
+  });
+
   it('tracks civ, age, enemy, and action mutations accurately', () => {
     expect(
       computeOriginChanges(baseOrigin, {
