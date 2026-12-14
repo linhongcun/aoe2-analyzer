@@ -3,11 +3,16 @@ import { civs } from '../../data';
 import type { ToolRelatedLink } from '../../shared/ui/ToolPageHeader';
 import { DASHBOARD_RESERVED_LABELS, DASHBOARD_VIEW_PARAMS, type DashboardViewMeta } from '../../domain/dashboardUrl';
 
+export interface DashboardViewParamsOptions {
+  readonly replace?: boolean;
+  readonly resetEntryKeys?: readonly string[];
+}
+
 export interface DashboardViewProps {
   /** Canonical query string after shell normalization. */
   search: string;
   /** Push user-owned view params; replace is reserved for normalization. */
-  onViewParamsChange: (params: Record<string, string | undefined>, options?: { replace?: boolean }) => void;
+  onViewParamsChange: (params: Record<string, string | undefined>, options?: DashboardViewParamsOptions) => void;
 }
 
 export interface DashboardViewDef extends DashboardViewMeta {

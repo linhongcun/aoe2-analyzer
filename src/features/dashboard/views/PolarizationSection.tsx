@@ -102,6 +102,8 @@ export default function PolarizationSection({
       {state.error || computed.computeError ? (
         <DashboardSliceError
           sliceLabel="帝王陆战"
+          incomplete={Boolean(computed.computeError)}
+          detail={computed.computeError}
           onRetry={() => {
             markRetryFocus();
             state.retry();
@@ -156,10 +158,7 @@ export default function PolarizationSection({
                     ),
                   },
                 ]}
-                onChange={(next) => {
-                  setExpanded((c) => ({ ...c, polarized: false }));
-                  onSampleChange(next === 'all' ? 'all' : 'full');
-                }}
+                onChange={(next) => onSampleChange(next === 'all' ? 'all' : 'full')}
               />
             }
             caption={sample === 'allOk' ? '默认排除 5 个无骑兵的美洲文明，方便看传统偏科强国。' : '无骑兵文明会明确标出「无骑兵线 · 0.0 分」，不隐藏缺线事实。'}

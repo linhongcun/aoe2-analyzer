@@ -133,9 +133,31 @@ test('Issue 2250 键盘展开回焦、内部条件保留、新历史首组与断
   await page.locator('#dash-scissors tbody tr[data-en]').first().locator('a.dash-civ-link').focus();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#dash-scissors .dash-expand-btn')).toBeFocused({ timeout: 10_000 });
+  const geometry = await page.locator('#dash-scissors').evaluate((root) => {
+    const top = (selector: string) => root.querySelector(selector)?.getBoundingClientRect().top ?? 0;
+    return {
+      heading: top('#dash-scissors-title'),
+      warning: top('.dash-warning-strip'),
+      kpi: top('.dash-kpi-grid'),
+      sort: top('.dash-mobile-sort'),
+      note: top('.dash-list-note'),
+      list: top('.dash-mobile-list'),
+      kpiWidths: Array.from(root.querySelectorAll('.dash-kpi-card'), (node) => node.getBoundingClientRect().width),
+      iconWidth: root.querySelector('.dash-kpi-card .dash-civ-name .ico')?.getBoundingClientRect().width ?? 0,
+    };
+  });
+  expect(geometry.heading).toBeLessThan(geometry.warning);
+  expect(geometry.warning).toBeLessThan(geometry.kpi);
+  expect(geometry.kpi).toBeLessThan(geometry.sort);
+  expect(geometry.sort).toBeLessThan(geometry.note);
+  expect(geometry.note).toBeLessThan(geometry.list);
+  expect(geometry.kpiWidths.length).toBe(3);
+  expect(new Set(geometry.kpiWidths.map((width) => Math.round(width))).size, '390px 缺金 KPI 卡全宽单列').toBe(1);
+  expect(geometry.kpiWidths[0]).toBeGreaterThan(300);
+  expect(Math.round(geometry.iconWidth), 'KPI 文明徽记约束为 24px').toBe(24);
 });
 
-test('Issue 2250 城堡海战同分依据与手机维京 5 到 56 回程恢复', async ({ page, openHash }) => {
+test('Issue 2250 城堡海战同分依据、手机维京回程与历史条目隔离', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   await openHash('/dashboard?theater=naval&age=3', { ready: '#dash-naval tbody tr[data-en]', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#dash-naval tbody tr[data-en="Malay"]')).toContainText('5.60');
@@ -155,6 +177,8 @@ test('Issue 2250 城堡海战同分依据与手机维京 5 到 56 回程恢复',
   await page.locator('#dash-naval .dash-expand-btn').click();
   expect(await visibleCount(page, '#dash-naval .dash-mobile-list li[data-en]')).toBe(56);
   const vikingsCard = page.locator('#dash-naval .dash-mobile-list li[data-en="Vikings"]');
+  await expect(vikingsCard).toContainText('爆破船线 缺线 · 0.0 分');
+  await expect(vikingsCard).toContainText('攻城舰船线 本时代未解锁 · 0.0 分');
   await vikingsCard.getByRole('button', { name: '维京查看依据' }).click();
   await expect(vikingsCard).toContainText('爆破船');
   await expect(vikingsCard).toContainText('缺线 · 0.0 分');
@@ -169,10 +193,44 @@ test('Issue 2250 城堡海战同分依据与手机维京 5 到 56 回程恢复',
 
   await page.locator('.dash-age-control').getByRole('radio', { name: '帝王', exact: true }).click();
   await expect(page.locator('#dash-naval .dash-mobile-list li[data-en]').first()).toBeVisible({ timeout: 15_000 });
-  await page.locator('.dash-age-control').getByRole('radio', { name: '城堡', exact: true }).click();
+  expect(await visibleCount(page, '#dash-naval .dash-mobile-list li[data-en]'), '帝王新历史条目折回首组').toBe(5);
+  await page.goBack();
   await expect(page.locator('#dash-naval .dash-mobile-list li[data-en]').first()).toBeVisible({ timeout: 15_000 });
-  expect(await visibleCount(page, '#dash-naval .dash-mobile-list li[data-en]'), '海战切时代往返后仍折回首组').toBe(5);
+  expect(await visibleCount(page, '#dash-naval .dash-mobile-list li[data-en]'), '后退回城堡海战恢复 56 国').toBe(56);
+  await expect(page.locator('#dash-naval .dash-mobile-list li[data-en="Vikings"]')).toContainText('爆破船');
   await expectNoHorizontalOverflow(page);
+});
+
+test('Issue 2250 缺金排序与时代切换的新条目折叠且后退完整恢复', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  await openHash('/dashboard?tab=nogold&age=3&sort=noneAvg', {
+    ready: '#dash-scissors .dash-mobile-list li[data-en]',
+    viewport: { width: 390, height: 844 },
+  });
+  await page.locator('#dash-scissors .dash-expand-btn').click();
+  expect(await visibleCount(page, '#dash-scissors .dash-mobile-list li[data-en]')).toBe(56);
+  const persians = page.locator('#dash-scissors .dash-mobile-list li[data-en="Persians"]');
+  await persians.getByRole('button', { name: '波斯查看依据' }).click();
+  await expect(page.locator('#nogold-Persians-evidence-mobile')).toBeVisible();
+
+  await page.locator('.dash-mobile-sort').getByRole('button', { name: '落差升序', exact: true }).click();
+  await expect(page).toHaveURL(/#\/dashboard\?tab=nogold&age=3/);
+  await expect(page.locator('#dash-scissors .dash-mobile-list li[data-en]').first()).toBeVisible({ timeout: 15_000 });
+  expect(await visibleCount(page, '#dash-scissors .dash-mobile-list li[data-en]'), '切排序新条目折回首组').toBeLessThan(56);
+  await page.goBack();
+  await expect(page.locator('#dash-scissors .dash-mobile-list li[data-en]').first()).toBeVisible({ timeout: 15_000 });
+  expect(await visibleCount(page, '#dash-scissors .dash-mobile-list li[data-en]'), '后退恢复排序前 56 国').toBe(56);
+  await expect(page.locator('#nogold-Persians-evidence-mobile')).toBeVisible();
+
+  await page.locator('#dash-scissors').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page.locator('#dash-scissors .dash-mobile-list li[data-en]').first()).toBeVisible({ timeout: 15_000 });
+  expect(await visibleCount(page, '#dash-scissors .dash-mobile-list li[data-en]'), '切时代新条目折回首组').toBeLessThan(56);
+  await page.goBack();
+  await expect(page.locator('#dash-scissors .dash-mobile-list li[data-en]').first()).toBeVisible({ timeout: 15_000 });
+  expect(await visibleCount(page, '#dash-scissors .dash-mobile-list li[data-en]'), '后退恢复时代切换前 56 国').toBe(56);
+  await expect(page.locator('#nogold-Persians-evidence-mobile')).toBeVisible();
+  expect(hashParams(page).get('age')).toBe('3');
+  expect(hashParams(page).get('sort')).toBe('noneAvg');
 });
 
 test('Issue 2250 满科独立线并列、分批明细、鞑靼回程与提前解锁筛空重置', async ({ page, openHash }) => {
@@ -354,6 +412,27 @@ test('Issue 2250 900px 中宽表格读数置于条形上方且经济分全榜显
 
 test.describe('Issue 2250 构建态懒加载、数据完整性与迟到响应', () => {
   test.use({ allowConsoleErrors: true });
+
+  test('帝王陆战缺波斯记录时偏科分区同报数据不完整且重试恢复', async ({ page, openHash }) => {
+    test.setTimeout(120_000);
+    let corruptPersians = true;
+    await page.route(/civ_evaluation-[^/]*\.json(?:\?.*)?$/, async (route) => {
+      if (!corruptPersians) return route.continue();
+      const response = await route.fetch();
+      const json = await response.json();
+      delete json.civs.Persians;
+      return route.fulfill({ response, json });
+    });
+    await openHash('/dashboard', { ready: '#dash-age-windows [role="alert"]', viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('#dash-age-windows [role="alert"]').first()).toContainText('波斯的数据不完整');
+    await expect(page.locator('#dash-polarization [role="alert"]')).toContainText('波斯的数据不完整');
+    await expect(page.locator('#dash-polarization [role="alert"]')).not.toContainText('读取失败');
+    corruptPersians = false;
+    await page.locator('#dash-polarization').getByRole('button', { name: '重新加载' }).click();
+    await expect(page.locator('#dash-age-windows')).toContainText('已显示 8 / 56 国', { timeout: 15_000 });
+    await expect(page.locator('#dash-polarization')).toContainText('已显示 8 / 56 国', { timeout: 15_000 });
+    await page.unroute(/civ_evaluation-[^/]*\.json(?:\?.*)?$/);
+  });
 
   test('删维京记录与单侧 503 均阻断且不补零，原地重试恢复焦点', async ({ page, openHash }) => {
     test.setTimeout(140_000);

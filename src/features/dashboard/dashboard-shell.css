@@ -408,6 +408,11 @@
   min-width: 0;
   font-weight: 700;
 }
+.dash-civ-name .ico {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+}
 .dash-civ-link {
   display: inline-flex;
   align-items: center;
@@ -792,38 +797,6 @@
   }
   #dash-age-windows .win-eco-cliff {
     order: 4;
-  }
-  #dash-scissors {
-    display: flex;
-    flex-direction: column;
-  }
-  #dash-scissors .dash-topic-head {
-    order: 0;
-  }
-  #dash-scissors .dash-filter-row {
-    order: 1;
-  }
-  #dash-scissors .dash-kpi-grid {
-    order: 2;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #dash-scissors .dash-kpi-grid .dash-kpi:last-child {
-    grid-column: 1 / -1;
-  }
-  #dash-scissors .dash-table-wrap {
-    order: 3;
-  }
-  #dash-scissors .dash-table-footer {
-    order: 4;
-  }
-  #dash-scissors .dash-cross-link {
-    order: 5;
-  }
-  #dash-scissors .dash-list-note {
-    order: 7;
-  }
-  #dash-scissors .dash-scissors-desc {
-    display: none;
   }
 }
 

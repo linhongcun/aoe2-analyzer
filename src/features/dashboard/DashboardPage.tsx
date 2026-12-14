@@ -17,7 +17,7 @@ import { useShareLink } from '../../shared/ui/useShareLink';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { DashboardSliceSkeleton, readDashboardFocusSection } from './components/DashboardPrimitives';
 import { useDashboardReturnCapture, useDashboardReturnRestore } from './components/useDashboardFocus';
-import { DASHBOARD_VIEWS, type DashboardViewDef } from './dashboardRegistry';
+import { DASHBOARD_VIEWS, type DashboardViewDef, type DashboardViewParamsOptions } from './dashboardRegistry';
 import './dashboard-shell.css';
 
 const RELATED_LINKS = [
@@ -205,11 +205,13 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     event.preventDefault();
     focusAndActivate(next);
   };
-  const updateViewParams = (params: Record<string, string | undefined>, options?: { replace?: boolean }) => {
+  const updateViewParams = (params: Record<string, string | undefined>, options?: DashboardViewParamsOptions) => {
     clearInvalidNotice();
     const search = updateDashboardViewSearch(activeView, resolved.search, params);
     if (search === resolved.search) return;
-    navigate({ pathname: '/dashboard', search }, { replace: options?.replace === true, state: { dashboardStateMutation: true } });
+    const state: Record<string, unknown> = { dashboardStateMutation: true };
+    if (options?.resetEntryKeys?.length) state.dashboardResetEntryKeys = [...options.resetEntryKeys];
+    navigate({ pathname: '/dashboard', search }, { replace: options?.replace === true, state });
   };
   useEffect(() => {
     if (!share.manualLink) return;

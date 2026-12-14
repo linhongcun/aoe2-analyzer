@@ -243,7 +243,11 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
                     </div>
                     <div>
                       <dt>计零依据</dt>
-                      <dd>{row.missingAxes.length ? row.missingAxes.map((axis) => navalStatusText(axis.status)).join('；') : '六项均可用'}</dd>
+                      <dd>
+                        {row.missingAxes.length
+                          ? row.missingAxes.map((axis) => `${navalAxisZh(axis.key)} ${navalStatusText(axis.status)}`).join('；')
+                          : '六项均可用'}
+                      </dd>
                     </div>
                   </dl>
                   {open && (

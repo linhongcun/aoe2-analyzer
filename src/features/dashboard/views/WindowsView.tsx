@@ -4,7 +4,6 @@ import type { EcoCliffSpan } from '../../../domain/dashboardWindows';
 import type { DashboardViewProps } from '../dashboardRegistry';
 import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { DashboardAgeSegmented, DashboardSegmented, DashboardSliceSkeleton } from '../components/DashboardPrimitives';
-import { useDashboardEntryState } from '../components/useDashboardFocus';
 import LandWindowsContent from './LandWindowsContent';
 
 const LazyNavalWindowsSection = lazy(() => import('./NavalWindowsSection'));
@@ -16,6 +15,9 @@ function jumpTo(id: string) {
 const asNavalAge = (value: string | null): EvalAge => (value === '2' || value === '3' ? (Number(value) as EvalAge) : 4);
 const asEcoSpan = (value: string | null): EcoCliffSpan => (value === '24' ? '24' : '34');
 const asPolarScope = (value: string | null): 'full' | 'all' => (value === 'all' ? 'all' : 'full');
+const NAVAL_ENTRY_RESET_KEYS = ['windows.naval.expandedAge', 'windows.naval.evidence'] as const;
+const ECO_ENTRY_RESET_KEYS = ['windows.eco.expanded'] as const;
+const POLAR_ENTRY_RESET_KEYS = ['windows.polarization.expanded'] as const;
 
 export default function WindowsView({ search, onViewParamsChange }: DashboardViewProps) {
   const params = new URLSearchParams(search);
@@ -23,16 +25,9 @@ export default function WindowsView({ search, onViewParamsChange }: DashboardVie
   const navalAge = asNavalAge(params.get('age'));
   const ecoSpan = asEcoSpan(params.get('span'));
   const polarScope = asPolarScope(params.get('scope'));
-  const [, setNavalExpandedAge] = useDashboardEntryState<EvalAge | null>('windows.naval.expandedAge', null);
-  const [, setNavalEvidence] = useDashboardEntryState<Record<string, boolean>>('windows.naval.evidence', {});
-  const resetNavalTransient = () => {
-    setNavalExpandedAge(null);
-    setNavalEvidence({});
-  };
   const selectTheater = (next: EvalTheater) => {
     if (next === theater) return;
-    resetNavalTransient();
-    onViewParamsChange(next === 'naval' ? { theater: 'naval', age: '4' } : { theater: undefined, age: undefined });
+    onViewParamsChange(next === 'naval' ? { theater: 'naval', age: '4' } : { theater: undefined, age: undefined }, { resetEntryKeys: NAVAL_ENTRY_RESET_KEYS });
   };
 
   return (
@@ -61,10 +56,7 @@ export default function WindowsView({ search, onViewParamsChange }: DashboardVie
             label="海战时代"
             value={String(navalAge)}
             options={buildAgeOptions([4, 3, 2], { short: true })}
-            onChange={(value) => {
-              if (value !== String(navalAge)) resetNavalTransient();
-              onViewParamsChange({ age: value }, { replace: false });
-            }}
+            onChange={(value) => onViewParamsChange({ age: value }, { replace: false, resetEntryKeys: NAVAL_ENTRY_RESET_KEYS })}
             className="dash-age-control"
           />
         )}
@@ -72,9 +64,9 @@ export default function WindowsView({ search, onViewParamsChange }: DashboardVie
       {theater === 'land' ? (
         <LandWindowsContent
           ecoSpan={ecoSpan}
-          onEcoSpanChange={(span) => onViewParamsChange({ span: span === '34' ? undefined : span })}
+          onEcoSpanChange={(span) => onViewParamsChange({ span: span === '34' ? undefined : span }, { resetEntryKeys: ECO_ENTRY_RESET_KEYS })}
           polarScope={polarScope}
-          onPolarScopeChange={(scope) => onViewParamsChange({ scope: scope === 'full' ? undefined : scope })}
+          onPolarScopeChange={(scope) => onViewParamsChange({ scope: scope === 'full' ? undefined : scope }, { resetEntryKeys: POLAR_ENTRY_RESET_KEYS })}
         />
       ) : (
         <Suspense fallback={<DashboardSliceSkeleton label="海战" />}>

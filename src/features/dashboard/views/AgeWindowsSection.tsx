@@ -269,10 +269,7 @@ export default function AgeWindowsSection({
               { value: '34', label: '城堡至帝王' },
               { value: '24', label: '封建至帝王' },
             ]}
-            onChange={(next) => {
-              setEcoExpanded(false);
-              onEcoSpanChange(next);
-            }}
+            onChange={onEcoSpanChange}
           />
         </div>
         {ecoFailure || ecoComputed.computeError ? (

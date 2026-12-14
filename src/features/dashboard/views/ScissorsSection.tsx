@@ -174,7 +174,6 @@ export default function ScissorsSection({
 }) {
   const [expandedAge, setExpandedAge] = useDashboardEntryState<EvalAge | null>('nogold.expandedAge', null);
   const [evidenceOpen, setEvidenceOpen] = useDashboardEntryState<Record<string, boolean>>('nogold.evidence', {});
-  const [, setEcoExpandedAge] = useDashboardEntryState<EvalAge | null>('nogold.eco.expandedAge', null);
   const tableRef = useRef<HTMLDivElement>(null);
   const expandFocus = useDashboardExpandFocus();
   const narrow = useMediaQuery('(max-width: 720px)');
@@ -196,10 +195,7 @@ export default function ScissorsSection({
     setEvidenceOpen((current) => ({ ...current, [key]: !current[key] }));
   };
   const changeSort = (next: ScissorsSortKey) => {
-    if (next === sort) return;
-    setExpandedAge(null);
-    setEvidenceOpen({});
-    onSortChange(next);
+    if (next !== sort) onSortChange(next);
   };
 
   let body;
@@ -403,12 +399,7 @@ export default function ScissorsSection({
           options={buildAgeOptions([4, 3, 2], { short: true })}
           onChange={(next) => {
             const parsed = Number(next) as EvalAge;
-            if (parsed !== age) {
-              setExpandedAge(null);
-              setEcoExpandedAge(null);
-              setEvidenceOpen({});
-              onAgeChange(parsed);
-            }
+            if (parsed !== age) onAgeChange(parsed);
           }}
         />
       </div>

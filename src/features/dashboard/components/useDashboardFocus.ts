@@ -35,7 +35,7 @@ type DashboardEntryBucket = Map<string, unknown>;
 const dashboardEntryStates = new Map<string, DashboardEntryBucket>();
 let lastDashboardEntryKey: string | null = null;
 
-function entryBucket(locationKey: string, navigationType: string, inheritUiState: boolean): DashboardEntryBucket {
+function entryBucket(locationKey: string, navigationType: string, inheritUiState: boolean, resetEntryKeys: readonly string[]): DashboardEntryBucket {
   if (locationKey !== lastDashboardEntryKey) {
     const previousKey = lastDashboardEntryKey;
     if (
@@ -46,7 +46,10 @@ function entryBucket(locationKey: string, navigationType: string, inheritUiState
       !dashboardEntryStates.has(locationKey)
     ) {
       const inherited = new Map<string, unknown>();
-      for (const [key, value] of dashboardEntryStates.get(previousKey!)!) inherited.set(key, cloneEntryValue(value));
+      const skipped = new Set(resetEntryKeys);
+      for (const [key, value] of dashboardEntryStates.get(previousKey!)!) {
+        if (!skipped.has(key)) inherited.set(key, cloneEntryValue(value));
+      }
       dashboardEntryStates.set(locationKey, inherited);
     }
     lastDashboardEntryKey = locationKey;
@@ -71,9 +74,11 @@ function entryBucket(locationKey: string, navigationType: string, inheritUiState
 export function useDashboardEntryState<T>(key: string, initialValue: T): readonly [T, (next: T | ((current: T) => T)) => void, () => void] {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const inheritUiState =
-    typeof location.state === 'object' && location.state !== null && (location.state as { dashboardStateMutation?: unknown }).dashboardStateMutation === true;
-  const bucket = entryBucket(location.key, navigationType, inheritUiState);
+  const locationState = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : null;
+  const inheritUiState = locationState?.dashboardStateMutation === true;
+  const resetState = locationState?.dashboardResetEntryKeys;
+  const resetEntryKeys = Array.isArray(resetState) ? resetState.filter((key): key is string => typeof key === 'string') : [];
+  const bucket = entryBucket(location.key, navigationType, inheritUiState, resetEntryKeys);
   const [, forceRender] = useReducer((value: number) => value + 1, 0);
   const value = bucket.has(key) ? (bucket.get(key) as T) : initialValue;
   const setValue = (next: T | ((current: T) => T)) => {
