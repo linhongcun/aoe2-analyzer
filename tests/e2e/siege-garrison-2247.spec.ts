@@ -96,6 +96,7 @@ test.describe('攻城与驻军回血改版验收（#2247）', () => {
       expect((heroBox?.y ?? 0) + (heroBox?.height ?? 0)).toBeLessThan(844);
 
       await page.getByTestId('siege-conditions-toggle').click();
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       const stepper = page.getByTestId('siege-stepper');
       const minusBox = await stepper.locator('button').first().boundingBox();
       const inputBox = await stepper.locator('input').boundingBox();
