@@ -141,7 +141,7 @@ async function rowCost(page: Page, index: number): Promise<Record<string, string
 }
 
 async function rowSpendText(page: Page, index: number): Promise<string> {
-  return (await page.getByTestId('production-row').nth(index).locator('.production-line-result small').last().innerText()).replace(/\s+/g, ' ');
+  return (await page.getByTestId('production-row').nth(index).locator('.production-spend-list').innerText()).replace(/\s+/g, ' ');
 }
 
 async function mixedCombatSnapshot(page: Page): Promise<string[]> {
@@ -364,20 +364,20 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '24');
   await expect(page.locator('#production-building-1')).toHaveValue('87');
   expect(await rowCost(page, 1)).toEqual({ 黄金: '45', 木材: '25' });
-  expect(await rowSpendText(page, 1)).toContain('木材 55.56/分钟');
-  expect(await rowSpendText(page, 1)).toContain('黄金 100/分钟');
+  expect(await rowSpendText(page, 1)).toContain('55.56 木材');
+  expect(await rowSpendText(page, 1)).toContain('100 黄金');
 
   const productionKamandaran = page.locator('input[aria-label="波斯步弓手"]');
   await productionKamandaran.check();
   await expect.poll(() => hashParams(page).get('techs')).toBe('488');
   expect(await rowCost(page, 1)).toEqual({ 木材: '50' });
-  expect(await rowSpendText(page, 1)).toContain('木材 111.11/分钟');
+  expect(await rowSpendText(page, 1)).toContain('111.11 木材');
   expect(await rowSpendText(page, 1)).not.toContain('黄金');
   await productionKamandaran.uncheck();
   await expect.poll(() => hashParams(page).get('techs')).toBe('');
   expect(await rowCost(page, 1)).toEqual({ 黄金: '45', 木材: '25' });
-  expect(await rowSpendText(page, 1)).toContain('木材 55.56/分钟');
-  expect(await rowSpendText(page, 1)).toContain('黄金 100/分钟');
+  expect(await rowSpendText(page, 1)).toContain('55.56 木材');
+  expect(await rowSpendText(page, 1)).toContain('100 黄金');
   await expect(page.locator('#production-count-0')).toHaveValue('1');
   await expect(page.locator('#production-count-1')).toHaveValue('1');
 
