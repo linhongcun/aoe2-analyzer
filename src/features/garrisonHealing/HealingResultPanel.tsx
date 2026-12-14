@@ -87,7 +87,7 @@ export function HealingResultPanel({
     >
       <div className="healing-result-top">
         <div className="healing-identity">
-          {unit && <UnitIcon u={unit} />}
+          {hasCandidates && unit && <UnitIcon u={unit} />}
           <div className="healing-identity-copy">
             {sourceNote && (
               <p className="healing-source-note" data-testid="healing-source-note">
@@ -95,7 +95,7 @@ export function HealingResultPanel({
               </p>
             )}
             <h2 id="healing-result-title" className="calc-dock-target" tabIndex={-1}>
-              {buildingZh} · {unitName}
+              {buildingZh} · {hasCandidates ? unitName : '无可用驻留单位'}
             </h2>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageReadyForRestore, resolveReturnFocusElement, terminalRestoreErrorTarget } from '../../src/app/navigation/portalDom';
+import { focusRestoredReturnTarget, pageReadyForRestore, resolveReturnFocusElement, terminalRestoreErrorTarget } from '../../src/app/navigation/portalDom';
 import type { SearchReturnRecord } from '../../src/domain/portalNavigation';
 
 class FakeClassList {
@@ -31,6 +31,7 @@ class FakeHTMLElement {
   visible = true;
   id = '';
   isConnected = true;
+  scrollIntoViewCalls = 0;
   private readonly attrs = new Map<string, string>();
 
   constructor(tagName: string, attrs: Record<string, string> = {}, text = '') {
@@ -97,6 +98,10 @@ class FakeHTMLElement {
 
   focus() {}
 
+  scrollIntoView() {
+    this.scrollIntoViewCalls += 1;
+  }
+
   addEventListener() {}
 
   querySelector(selector: string) {
@@ -117,6 +122,8 @@ function splitSelectors(selector: string): string[] {
 }
 
 function matchesOne(el: FakeHTMLElement, selector: string): boolean {
+  const typeClass = selector.match(/^([a-zA-Z][a-zA-Z0-9]*)\.([a-zA-Z0-9_-]+)$/u);
+  if (typeClass) return el.tagName.toLowerCase() === typeClass[1] && el.classList.contains(typeClass[2] ?? '');
   const attrEquals = selector.match(/^\[([a-zA-Z0-9-]+)="([^"]*)"\]$/u);
   if (attrEquals) return el.getAttribute(attrEquals[1] ?? '') === attrEquals[2];
   const attrPresent = selector.match(/^\[([a-zA-Z0-9-]+)\]$/u);
@@ -236,5 +243,26 @@ describe('portalDom 恢复终态', () => {
       { sectionHeadingId: 'garrison-title' },
     );
     expect(target).toBe(heading);
+  });
+
+  it('后退恢复只对 main 内非顶栏目标做遮挡滚动补偿', () => {
+    vi.stubGlobal('window', { innerHeight: 500 });
+    const header = el(body, 'header', { class: 'topbar' });
+    const topbarButton = el(header, 'button', { class: 'searchbtn' }, '搜索');
+    const outside = el(body, 'button', {}, '外部');
+    const inside = el(main, 'button', {}, '内容');
+    const mainEl = main as unknown as HTMLElement;
+
+    focusRestoredReturnTarget(inside as unknown as HTMLElement, mainEl);
+    expect(inside.scrollIntoViewCalls).toBe(1);
+
+    focusRestoredReturnTarget(mainEl, mainEl);
+    expect(main.scrollIntoViewCalls).toBe(0);
+
+    focusRestoredReturnTarget(topbarButton as unknown as HTMLElement, mainEl);
+    expect(topbarButton.scrollIntoViewCalls).toBe(0);
+
+    focusRestoredReturnTarget(outside as unknown as HTMLElement, mainEl);
+    expect(outside.scrollIntoViewCalls).toBe(0);
   });
 });

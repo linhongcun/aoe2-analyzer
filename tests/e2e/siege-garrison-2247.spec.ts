@@ -171,6 +171,9 @@ test.describe('攻城与驻军回血改版验收（#2247）', () => {
     await openHash(healHash(), { ready: '[data-testid="healing-result"]' });
     await page.getByLabel('回血建筑').selectOption('70');
     await expect(page.getByTestId('healing-result')).toContainText('当前建筑没有可用驻留单位');
+    await expect(page.locator('#healing-result-title')).toHaveText('房屋 · 无可用驻留单位');
+    await expect(page.locator('#healing-result-title')).not.toContainText('村民');
+    await expect(page.getByTestId('healing-result').locator('.healing-identity img')).toHaveCount(0);
     await expect(page.getByTestId('healing-share-btn')).toBeDisabled();
 
     // 5. 坏链锁定必须显式重置

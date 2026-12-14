@@ -17,9 +17,11 @@ import {
   describeTriggerElement,
   findAnchorInMain,
   focusAsTarget,
+  focusRestoredReturnTarget,
   isVisible,
   pageReadyForRestore,
   resolveReturnFocusElement,
+  revealTerminalRestoreError,
   terminalRestoreErrorTarget,
   type ReturnFocusFallback,
 } from './portalDom';
@@ -129,14 +131,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       const main = mainRef.current;
       const terminalErrorTarget = terminalRestoreErrorTarget(record);
       if (terminalErrorTarget) {
-        const headerBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-        const rect = terminalErrorTarget.scrollEl.getBoundingClientRect();
-        if (rect.top < headerBottom + 8 || rect.bottom > window.innerHeight - 8) {
-          const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-          const targetY = Math.max(0, Math.min(maxScrollY, rect.top + window.scrollY - headerBottom - 12));
-          window.scrollTo(0, targetY);
-        }
-        focusAsTarget(terminalErrorTarget.focusEl, { preventScroll: true });
+        revealTerminalRestoreError(terminalErrorTarget);
         removeRecord(record.token);
         return;
       }
@@ -149,14 +144,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       const targetY = clampScrollTarget(record.scrollY, maxScrollY, record.anchorTopBefore, anchorTopNow);
       window.scrollTo(0, targetY);
       const target = resolveReturnFocusElement(record.trigger, record.directEl, main, true, record.fallback);
-      if (target) {
-        const rect = target.getBoundingClientRect();
-        const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-        if (rect.top < topbarBottom + 8 || rect.bottom > window.innerHeight - 8) {
-          target.scrollIntoView({ block: 'center', behavior: 'auto' });
-        }
-        focusAsTarget(target, { preventScroll: true });
-      }
+      focusRestoredReturnTarget(target, main);
       removeRecord(record.token);
     },
     [cleanupRestoreSession, mainRef, removeRecord],

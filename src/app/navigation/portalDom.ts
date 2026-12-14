@@ -243,6 +243,18 @@ export function resolveReturnFocusElement(
   return main;
 }
 
+export function focusRestoredReturnTarget(target: HTMLElement | null, main: HTMLElement | null) {
+  if (!target) return;
+  if (target !== main && Boolean(main?.contains(target)) && !target.closest('header.topbar')) {
+    const rect = target.getBoundingClientRect();
+    const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    if (rect.top < topbarBottom + 8 || rect.bottom > window.innerHeight - 8) {
+      target.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+  }
+  focusAsTarget(target, { preventScroll: true });
+}
+
 function parseRouteSearch(fullUrl: string): URLSearchParams {
   const noHash = fullUrl.split('#')[0] ?? fullUrl;
   const queryAt = noHash.indexOf('?');
@@ -306,6 +318,17 @@ export function terminalRestoreErrorTarget(record: SearchReturnRecord): Terminal
   const scrollEl = explicit ?? firstVisibleSelector('[data-sandbox-replay-state="error"]');
   if (!scrollEl) return null;
   return { scrollEl, focusEl: firstVisibleWithin(scrollEl, 'button, a[href]') ?? scrollEl };
+}
+
+export function revealTerminalRestoreError(target: TerminalRestoreErrorTarget) {
+  const headerBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const rect = target.scrollEl.getBoundingClientRect();
+  if (rect.top < headerBottom + 8 || rect.bottom > window.innerHeight - 8) {
+    const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const targetY = Math.max(0, Math.min(maxScrollY, rect.top + window.scrollY - headerBottom - 12));
+    window.scrollTo(0, targetY);
+  }
+  focusAsTarget(target.focusEl, { preventScroll: true });
 }
 
 export function pageReadyForRestore(record: SearchReturnRecord, main: HTMLElement | null): boolean {
