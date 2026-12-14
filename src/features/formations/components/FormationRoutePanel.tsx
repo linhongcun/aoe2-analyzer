@@ -280,6 +280,7 @@ export function FormationRoutePanel({
         headingRef={enemyHeadingRef}
         triggerRef={enemyTriggerRef}
         onOpenEditor={onOpenEnemyEditor}
+        onSubmitKind={onSubmitKind}
         onClearEnemy={onClearEnemy}
         onRestoreOriginal={onRestoreOriginal}
       />

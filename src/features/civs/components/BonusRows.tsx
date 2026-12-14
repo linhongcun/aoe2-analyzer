@@ -3,8 +3,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../../shared/ui/Icon';
-import { getSafeSessionStorage } from '../../../shared/utils/chunkRecoveryBrowser';
+import { getSafeSessionStorage, handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { clearBonusDialogRecoveryIntent, peekBonusDialogRecoveryIntent, type ReloadStorageLike } from '../../../domain/chunkRecovery';
+import type { BonusLevel } from '../../../domain/bonusUsage';
 import { civBonuses } from '../../../domain/civBonus';
 import { civBonusInsights } from '../../../domain/insights';
 import type { Civ } from '../../../domain/types';
@@ -12,6 +13,73 @@ import type { CivBonusEnt } from '../../../domain/civBonus';
 import { CivBonusText } from './civBonusText';
 import { CivInlineNotes } from './CivInlineNotes';
 import { BonusEvidenceDialog } from './BonusEvidenceDialog';
+
+type BonusUsageModule = typeof import('../../../domain/bonusUsage');
+let cachedBonusUsage: BonusUsageModule | null = null;
+let bonusUsagePromise: Promise<BonusUsageModule> | null = null;
+
+function loadBonusUsageModule(): Promise<BonusUsageModule> {
+  if (cachedBonusUsage) return Promise.resolve(cachedBonusUsage);
+  bonusUsagePromise ??= import('../../../domain/bonusUsage')
+    .then((mod) => {
+      cachedBonusUsage = mod;
+      return mod;
+    })
+    .catch((error: unknown) => {
+      bonusUsagePromise = null;
+      throw error;
+    });
+  return bonusUsagePromise;
+}
+
+const LEVEL_CLASS: Record<BonusLevel, string> = { all: 'ok', part: 'part', none: 'txt' };
+
+function useCivBonusLevels(civEn: string, list: readonly CivBonusEnt[]) {
+  const [state, setState] = useState<{ status: 'pending' | 'ready' | 'error'; mod: BonusUsageModule | null }>(() => ({
+    status: cachedBonusUsage ? 'ready' : 'pending',
+    mod: cachedBonusUsage,
+  }));
+  const [attempt, setAttempt] = useState(0);
+  const generation = useRef(0);
+
+  useEffect(() => {
+    if (cachedBonusUsage) return;
+    let active = true;
+    const ticket = ++generation.current;
+    void loadBonusUsageModule().then(
+      (mod) => {
+        if (active && generation.current === ticket) setState({ status: 'ready', mod });
+      },
+      (error: unknown) => {
+        handleDynamicImportError(
+          error,
+          () => {
+            if (active && generation.current === ticket) setState({ status: 'error', mod: null });
+          },
+          { manual: attempt > 0, shouldProceed: () => active && generation.current === ticket },
+        );
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt, civEn]);
+
+  const retry = useCallback(() => {
+    generation.current += 1;
+    setState({ status: 'pending', mod: null });
+    setAttempt((n) => n + 1);
+  }, []);
+
+  const effectiveMod = cachedBonusUsage ?? state.mod;
+  const effectiveStatus = effectiveMod ? 'ready' : state.status;
+  const levels =
+    effectiveStatus === 'ready' && effectiveMod
+      ? new Map(list.map((b) => [b.id, { level: effectiveMod.bonusLevel(b), label: effectiveMod.LEVEL_ZH[effectiveMod.bonusLevel(b)] }]))
+      : null;
+
+  return { status: effectiveStatus, levels, retry };
+}
 
 /**
  * 一次性读取并清理跨版重载前的弹窗恢复意图（Issue 1669）：
@@ -294,14 +362,39 @@ export function BonusRows({
   const [selected, setSelected] = useState<CivBonusEnt | null>(recovered.bonus);
   const [originScrollY, setOriginScrollY] = useState(recovered.scrollY);
   const dismiss = useCallback(() => setSelected(null), []);
+  const levelState = useCivBonusLevels(c.en, list);
+
   const row = (b: CivBonusEnt) => {
     const notes = !b.team && typeof b.idx === 'number' ? civBonusInsights(c.en, b.idx) : [];
+    const info = levelState.levels?.get(b.id);
     return (
-      <li key={b.id} className="brow" data-bonus={b.idx} data-bonus-id={b.id}>
+      <li key={b.id} className={b.team ? 'brow is-team' : 'brow'} data-bonus={b.idx} data-bonus-id={b.id}>
         <div className="brow-content">
-          <p className="brow-t">
-            <CivBonusText text={b.zh} />
-          </p>
+          <div className="brow-main">
+            <div className="brow-meta">
+              {info ? (
+                <span className={`tag brow-level ${LEVEL_CLASS[info.level]}`} data-bonus-level={info.level}>
+                  {info.label}
+                </span>
+              ) : levelState.status === 'error' ? (
+                <span className="tag brow-level txt" data-bonus-level="unavailable">
+                  计入状态暂不可用
+                </span>
+              ) : (
+                <span className="tag brow-level txt" data-bonus-level="pending">
+                  读取中…
+                </span>
+              )}
+              {b.cats.map((cat) => (
+                <span key={cat} className="tag brow-cat">
+                  {cat}
+                </span>
+              ))}
+            </div>
+            <p className="brow-t">
+              <CivBonusText text={b.zh} />
+            </p>
+          </div>
           <BonusAction
             b={b}
             dialogOpen={selected !== null}
@@ -320,11 +413,25 @@ export function BonusRows({
   const team = list.filter((b) => b.team);
   return (
     <>
+      {levelState.status === 'error' && (
+        <div className="civ-bonus-level-error" role="alert" data-testid="civ-bonus-level-error">
+          <p>暂时无法读取计入状态。</p>
+          <button
+            type="button"
+            onClick={() => {
+              document.getElementById('civ-bonus-title')?.focus({ preventScroll: true });
+              levelState.retry();
+            }}
+          >
+            重试读取
+          </button>
+        </div>
+      )}
       <ul className="blrows">{list.filter((b) => !b.team).map(row)}</ul>
       {team.length > 0 && (
         <div className="civ-team" data-testid="civ-team">
           <h3 className="civ-bonus-team">团队加成</h3>
-          <p className="civ-team-note">团队加成在 1v1 中对本文明常驻生效。</p>
+          <p className="civ-team-note">团队加成在 1v1 中对本文明常驻生效。工具是否计入请查看依据。</p>
           <ul className="blrows">{team.map(row)}</ul>
           {c.en === 'Georgians' && (
             <p className="community-tool-row ds-row-wrap">

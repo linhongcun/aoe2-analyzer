@@ -126,7 +126,9 @@
   .civ-techtree > .civ-tt-head { grid-column: 1; justify-content: flex-start; }
   .civ-tt-tools, .civ-tt-tools .cp-trigger { width: 100%; }
   .civ-tt-tools > * { flex: 1 1 calc(50% - 4px); min-width: 0; }
-  .civ-tt-tools .tjump-field { flex-basis: 100%; }
+  .civ-tt-tools .tjump-field { flex-basis: 100%; padding-bottom: 1.5em; }
+  .civ-tt-tools .tjump-status { top: auto; bottom: 0; }
+  .civ-tt-tools .tjump-list { top: calc(100% - 1.5em + 4px); }
   .civ-tt-hint { display: none; }
 }
 .civ-read .civ-techtree a.tbld { color: var(--color-text); text-decoration: none; }

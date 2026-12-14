@@ -12,7 +12,11 @@ export function measureStickyObstacleBottom(isDesktop: boolean): number {
     const stickyCard = document.querySelector<HTMLElement>('#list .cat-toolbar-slot.is-sticky-toolbar .cat-filter-card');
     if (stickyCard) {
       const rect = stickyCard.getBoundingClientRect();
-      if (rect.height > 0 && rect.bottom > headerH) return Math.ceil(rect.bottom);
+      if (rect.height > 0) {
+        const stuckBottom = headerH + 4 + rect.height;
+        const effectiveBottom = Math.min(rect.bottom, stuckBottom);
+        if (effectiveBottom > headerH) return Math.ceil(effectiveBottom);
+      }
     }
     return headerH;
   }
