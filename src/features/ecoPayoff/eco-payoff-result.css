@@ -450,6 +450,17 @@
 .eco-source {
   margin: 0;
   font-size: var(--fs-xs);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.eco-source a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
 }
 
 .eco-loading-card {

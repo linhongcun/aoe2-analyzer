@@ -64,6 +64,7 @@ export function EcoPayoffResult({
 }: EcoPayoffResultProps) {
   const locked = parseErrors.length > 0;
   const hasErrors = errors.length > 0;
+  const targetUnavailable = !locked && result.errors.some((e) => e.includes('当前文明或时代不可用') && !e.startsWith('已有科技'));
   const analysis = analyzePayoffWindow(result, config.minutes);
   const civ = civByEn(config.civ);
   const activeResources = result.resources.filter((r) => r.workers > 0 || r.gainPerMinute > 0 || r.gain > 0);
@@ -98,6 +99,11 @@ export function EcoPayoffResult({
               </button>
             ) : (
               <>
+                {targetUnavailable && !hasNoTargets && (
+                  <button type="button" className="btn" onClick={() => onFocusField('eco-target')}>
+                    改选科技
+                  </button>
+                )}
                 {missingPrereqs.map((tech) => (
                   <button
                     key={tech.id}

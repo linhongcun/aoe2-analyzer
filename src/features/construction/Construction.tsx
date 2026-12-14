@@ -42,6 +42,12 @@ function focusElementById(id: string) {
   el.focus({ preventScroll: true });
 }
 
+function readScopeNotice(state: unknown) {
+  if (!state || typeof state !== 'object') return null;
+  const value = (state as { scopeNotice?: unknown }).scopeNotice;
+  return typeof value === 'string' && value ? value : null;
+}
+
 export default function Construction() {
   const { context, error: loadError, retry } = useConstructionContext();
   const loc = useLocation();
@@ -94,14 +100,15 @@ export default function Construction() {
   return (
     <ConstructionBody
       ctx={context}
-      locKey={loc.key}
-      locSearch={loc.search}
+      scopeNotice={readScopeNotice(loc.state)}
       config={config}
       decodedErrors={decoded.errors}
       shareStatus={status}
       manualLink={manualLink}
       onDraftChange={(next) => setDraft(next ? { key: loc.key, search: loc.search, config: next } : null)}
-      onNavigate={(search) => nav({ pathname: '/construction', search }, { replace: true })}
+      onNavigate={(search, noticeText) =>
+        nav({ pathname: '/construction', search }, { replace: true, state: noticeText ? { scopeNotice: noticeText } : null })
+      }
       onResetShare={resetShare}
       onCopy={() => copy(() => hashShareUrl('/construction', encodeConstruction(config)))}
     />
@@ -110,8 +117,7 @@ export default function Construction() {
 
 function ConstructionBody({
   ctx,
-  locKey,
-  locSearch,
+  scopeNotice,
   config,
   decodedErrors,
   shareStatus,
@@ -122,20 +128,18 @@ function ConstructionBody({
   onCopy,
 }: {
   ctx: ConstructionContext;
-  locKey: string;
-  locSearch: string;
+  scopeNotice: string | null;
   config: ConstructionConfig;
   decodedErrors: string[];
   shareStatus: string;
   manualLink: string;
   onDraftChange: (next: ConstructionConfig | null) => void;
-  onNavigate: (search: string) => void;
+  onNavigate: (search: string, noticeText?: string) => void;
   onResetShare: () => void;
   onCopy: () => Promise<unknown>;
 }) {
   const isNarrow = useMediaQuery('(max-width: 900px)');
   const [techsOpenOverride, setTechsOpenOverride] = useState<boolean | null>(null);
-  const [scopeNotice, setScopeNotice] = useState<{ key: string; search: string; text: string } | null>(null);
   const manualRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -190,18 +194,15 @@ function ConstructionBody({
     const search = '?' + encodeConstruction(next);
     if (decodeConstruction(search, ctx).errors.length) {
       onDraftChange(next);
-      setScopeNotice(null);
     } else {
       onDraftChange(null);
-      setScopeNotice(noticeText ? { key: locKey, search, text: noticeText } : null);
-      onNavigate(search);
+      onNavigate(search, noticeText);
     }
     onResetShare();
   };
 
   const reset = () => {
     onDraftChange(null);
-    setScopeNotice(null);
     onNavigate('?' + encodeConstruction({ ...DEFAULT_CONSTRUCTION, techs: [] }));
     onResetShare();
     requestAnimationFrame(() => focusElementById('construction-builders'));
@@ -220,8 +221,7 @@ function ConstructionBody({
     update(next, messages.length > 0 ? messages.join('') : undefined);
   };
 
-  const visibleScopeNotice =
-    scopeNotice && scopeNotice.key === locKey && scopeNotice.search === locSearch ? scopeNotice.text : null;
+  const visibleScopeNotice = scopeNotice;
   const showTcNote = config.civ === 'Sicilians' || TC_NOTE_BUILDINGS.has(config.buildingId);
   const showDistanceFields = config.task !== '' || Boolean(result.fieldErrors.walk || result.fieldErrors.farm);
 
@@ -322,6 +322,11 @@ function ConstructionBody({
                     disabled={locked || buildings.length === 0}
                     onChange={(e) => update({ ...config, buildingId: Number(e.target.value) })}
                   >
+                    {currentBuilding && !buildings.some((b) => b.id === currentBuilding.id) && (
+                      <option key={currentBuilding.id} value={String(currentBuilding.id)} disabled>
+                        {currentBuilding.zh}（当前不可用）
+                      </option>
+                    )}
                     {buildings.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.zh}

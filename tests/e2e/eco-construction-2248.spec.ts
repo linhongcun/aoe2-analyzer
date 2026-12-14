@@ -21,6 +21,53 @@ async function assertStrictA11y(page: Page, label: string) {
   ).toEqual([]);
 }
 
+async function expectInteractiveTargetsAtLeast44(page: Page, scope: string, label: string) {
+  const undersized = await page.locator(scope).evaluate((root) => {
+    const bad: string[] = [];
+    const selector =
+      'button, a[href], input:not([type="checkbox"]), textarea, select, summary, label.eco-check, label.construction-check';
+    root.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      if (rect.width < 44 || rect.height < 44) {
+        const text = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        bad.push(`${el.tagName}:${text}(${rect.width.toFixed(2)}x${rect.height.toFixed(2)})`);
+      }
+    });
+    return bad;
+  });
+  expect(undersized, label).toEqual([]);
+}
+
+async function expectEcoSourceLinkSingleLine44(page: Page, label: string) {
+  const link = page.getByRole('link', { name: '查看数据来源', exact: true });
+  await expect(link).toBeVisible();
+  const metrics = await link.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    const lines: { top: number; bottom: number }[] = [];
+    for (const r of rects) {
+      if (!lines.some((line) => r.top < line.bottom - 2 && r.bottom > line.top + 2)) lines.push({ top: r.top, bottom: r.bottom });
+    }
+    return {
+      width: rect.width,
+      height: rect.height,
+      lineCount: lines.length,
+      whiteSpace: getComputedStyle(el).whiteSpace,
+      horizontalOverflow: el.scrollWidth - el.clientWidth,
+    };
+  });
+  expect(metrics.width, `${label} 查看数据来源宽度`).toBeGreaterThanOrEqual(44);
+  expect(metrics.height, `${label} 查看数据来源高度`).toBeGreaterThanOrEqual(44);
+  expect(metrics.lineCount, `${label} 查看数据来源单行`).toBe(1);
+  expect(metrics.whiteSpace, `${label} 查看数据来源 white-space`).toBe('nowrap');
+  expect(metrics.horizontalOverflow, `${label} 查看数据来源无内部横溢`).toBeLessThanOrEqual(1);
+}
+
 test('2248-1：经济科技收益单变量、同钟异值、双向极小差额、零采集、缺前置与三种特殊态', async ({ page, openHash }) => {
   await openHash('/eco-payoff', { ready: '[data-testid="eco-net"]', viewport: { width: 1280, height: 900 } });
   await expect(page.getByTestId('eco-net')).toHaveText('+496.84 村民秒');
@@ -414,5 +461,52 @@ test('2248-5：360px 步进器边缘不串框与 1280/390 双主题严格 Axe �
       await expectNoHorizontalOverflow(page, `${item.name} ${vp.width} dark`);
       await assertStrictA11y(page, `${item.name} ${vp.width} dark`);
     }
+  }
+});
+
+test('2248-6：范围切换播报、不可用纠错与 360/390 全交互热区回归', async ({ page, openHash }) => {
+  await openHash('/construction', { ready: '[data-testid="construction-seconds"]', viewport: { width: 1280, height: 900 } });
+  await page.getByLabel('脚踏起重机', { exact: true }).check();
+  await pickAge(page, '#construction-age', '2');
+  await expect(page.getByTestId('construction-scope-notice')).toHaveText('已重置手选科技。');
+  await page.locator('#construction-builders').fill('5');
+  await expect(page.getByTestId('construction-scope-notice')).toHaveCount(0);
+
+  await openHash('/construction?cv=1&building=82&civ=Franks&age=3&techs=&builders=4&baseline=1&tc=1&task=&walk=3&farm=0', {
+    ready: '[data-testid="construction-seconds"]',
+  });
+  await pickAge(page, '#construction-age', '2');
+  await expect(page.getByTestId('construction-scope-notice')).toHaveText('原建筑不可用，已改为兵营。');
+
+  await openHash('/eco-payoff?civ=Franks&age=2&target=203&known=&distance=3&minutes=10&food=0&wood=10&gold=0&stone=0', {
+    ready: '[role="alert"]',
+  });
+  const changeTarget = page.getByRole('button', { name: '改选科技', exact: true });
+  await expect(changeTarget).toBeVisible();
+  await changeTarget.click();
+  await expect(page.locator('#eco-target')).toBeFocused();
+
+  await openHash('/construction?cv=1&building=82&civ=Franks&age=1&techs=&builders=4&baseline=1&tc=1&task=&walk=3&farm=0', {
+    ready: '[role="alert"]',
+  });
+  await expect(page.locator('#construction-building')).toHaveValue('82');
+  const unavailableCastle = page.locator('#construction-building option[value="82"]');
+  await expect(unavailableCastle).toHaveText('城堡（当前不可用）');
+  await expect(unavailableCastle).toHaveAttribute('disabled', '');
+
+  for (const viewport of [
+    { width: 360, height: 844 },
+    { width: 390, height: 844 },
+  ]) {
+    await openHash('/eco-payoff', { ready: '[data-testid="eco-net"]', viewport, waitFonts: true });
+    await expectNoHorizontalOverflow(page, `eco-payoff ${viewport.width} source link`);
+    await expectNoWrappedNums(page, 'main', `eco-payoff ${viewport.width} source link`);
+    await expectInteractiveTargetsAtLeast44(page, 'main .pane', `eco-payoff ${viewport.width} 全交互控件 >= 44x44`);
+    await expectEcoSourceLinkSingleLine44(page, `eco-payoff ${viewport.width}`);
+
+    await openHash('/construction', { ready: '[data-testid="construction-seconds"]', viewport, waitFonts: true });
+    await expectNoHorizontalOverflow(page, `construction ${viewport.width} touch targets`);
+    await expectNoWrappedNums(page, 'main', `construction ${viewport.width} touch targets`);
+    await expectInteractiveTargetsAtLeast44(page, 'main .pane', `construction ${viewport.width} 全交互控件 >= 44x44`);
   }
 });
