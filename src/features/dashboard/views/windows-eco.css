@@ -28,7 +28,8 @@
   font-size: var(--fs-xs);
   line-height: 1.6;
 }
-.win-eco-cliff .dash-civ-name .ico, #dash-nogold-eco .dash-civ-name .ico {
+.win-eco-cliff .dash-civ-name .ico,
+#dash-nogold-eco .dash-civ-name .ico {
   width: 20px;
   height: 20px;
   flex: 0 0 auto;
@@ -44,10 +45,21 @@
   color: var(--color-muted);
   flex: 0 0 auto;
 }
-.win-delta-good { color: var(--color-good); font-weight: 700; }
-.win-delta-bad { color: var(--color-bad); font-weight: 700; }
-.win-delta-flat { color: var(--color-muted); font-weight: 700; }
-.win-eco-cliff th:nth-child(4) { text-align: center; }
+.win-delta-good {
+  color: var(--color-good);
+  font-weight: 700;
+}
+.win-delta-bad {
+  color: var(--color-bad);
+  font-weight: 700;
+}
+.win-delta-flat {
+  color: var(--color-muted);
+  font-weight: 700;
+}
+.win-eco-cliff th:nth-child(4) {
+  text-align: center;
+}
 .win-eco-delta {
   display: grid;
   min-width: 112px;
@@ -100,10 +112,19 @@
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
   background: var(--color-good);
 }
-.nogold-eco-grid { gap: var(--space-4); align-items: start; }
-.nogold-eco-col { min-width: 0; }
-.nogold-eco-col.gains { border-top: 2px solid var(--color-good); }
-.nogold-eco-col.drops { border-top: 2px solid var(--color-bad); }
+.nogold-eco-grid {
+  gap: var(--space-4);
+  align-items: start;
+}
+.nogold-eco-col {
+  min-width: 0;
+}
+.nogold-eco-col.gains {
+  border-top: 2px solid var(--color-good);
+}
+.nogold-eco-col.drops {
+  border-top: 2px solid var(--color-bad);
+}
 .nogold-eco-col-head h3 {
   margin: 0;
   font-size: var(--fs-body);
@@ -119,20 +140,70 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.nogold-eco-pill.gains { background: var(--color-good-soft); color: var(--color-good); }
-.nogold-eco-pill.drops { background: var(--color-bad-soft); color: var(--color-bad); }
-.nogold-eco-item { border: 1px solid var(--color-line); min-width: 0; }
-.nogold-eco-item-who { display: inline-flex; min-width: 0; }
+.nogold-eco-pill.gains {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+.nogold-eco-pill.drops {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+.nogold-eco-item {
+  border: 1px solid var(--color-line);
+  min-width: 0;
+}
+.nogold-eco-item-who {
+  display: inline-flex;
+  min-width: 0;
+}
 .nogold-eco-boundary {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   line-height: 1.55;
 }
-.nogold-eco-all-wrap { margin-top: var(--space-4); }
+.nogold-eco-all-wrap {
+  margin-top: var(--space-4);
+}
 @media (max-width: 900px) {
-  .nogold-eco-grid { grid-template-columns: 1fr; }
+  .nogold-eco-grid {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 720px) {
-  .win-eco-cliff, .nogold-eco-col { padding: var(--space-3); }
-  .nogold-eco-item-bottom { display: grid; gap: var(--space-2); }
+  .win-eco-cliff,
+  .nogold-eco-col {
+    padding: var(--space-3);
+  }
+  .nogold-eco-item-bottom {
+    display: grid;
+    gap: var(--space-2);
+  }
+}
+
+/* issue 2250: 721–900px 表格仍可见时，读数置于条形上方；经济分全榜改为显式四列。 */
+#dashboard .nogold-eco-pair {
+  display: none;
+}
+@media (min-width: 721px) and (max-width: 900px) {
+  #dashboard .dash-table .dash-score-visual,
+  #dashboard .dash-table .dash-delta-visual {
+    display: grid;
+    gap: 2px;
+    justify-items: start;
+  }
+  #dashboard .dash-table .dash-score-visual > .num,
+  #dashboard .dash-table .dash-delta-visual > .num {
+    order: -1;
+  }
+  #dashboard .dash-table .dash-score-track,
+  #dashboard .dash-table .dash-delta-track {
+    width: 48px;
+    min-width: 48px;
+  }
+  #dashboard .nogold-eco-split {
+    display: none;
+  }
+  #dashboard .nogold-eco-pair {
+    display: table-cell;
+  }
 }

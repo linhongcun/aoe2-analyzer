@@ -383,7 +383,9 @@ test('1v1 数据看板 6 专题与海战/缺金 3 时代在双宽含隐藏 DOM �
     await openHash('/dashboard?theater=naval', { ready: '#dash-naval' });
     for (const age of ['帝王', '城堡', '封建'] as const) {
       await page.locator('.dash-age-control').getByRole('radio', { name: age, exact: true }).click();
-      await expect(page.locator(width <= 720 ? '#dash-naval .dash-mobile-list > li:visible' : '#dash-naval .dash-table tbody tr:visible').first()).toBeVisible({
+      await expect(
+        page.locator(width <= 720 ? '#dash-naval .dash-mobile-list > li:visible' : '#dash-naval .dash-table tbody tr[data-en]:visible').first(),
+      ).toBeVisible({
         timeout: 15_000,
       });
       await expectDashboardClean(page, `naval ${age} ${width}`);
@@ -393,7 +395,7 @@ test('1v1 数据看板 6 专题与海战/缺金 3 时代在双宽含隐藏 DOM �
     for (const age of ['帝王', '城堡', '封建'] as const) {
       await page.locator('#dash-scissors .dash-filter-row .agep-inline').getByRole('radio', { name: age, exact: true }).click();
       await expect(
-        page.locator(width <= 720 ? '#dash-scissors .dash-mobile-list > li:visible' : '#dash-scissors .dash-table tbody tr:visible').first(),
+        page.locator(width <= 720 ? '#dash-scissors .dash-mobile-list > li:visible' : '#dash-scissors .dash-table tbody tr[data-en]:visible').first(),
       ).toBeVisible({ timeout: 15_000 });
       await expectDashboardClean(page, `nogold ${age} ${width}`);
     }

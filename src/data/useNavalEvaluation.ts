@@ -62,7 +62,7 @@ export function useNavalEvaluation(
     loaderPromise
       .then((mod) => {
         resolvedMods.set(loadModule, mod);
-        return mod.loadNavalEvaluation(age, false);
+        return mod.loadNavalEvaluation(age, sliceRetryCount > 0);
       })
       .then(
         (loaded) => {

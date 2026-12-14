@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
-import { Icon } from '../../../shared/ui/Icon';
-import type { EarlyUnlockItem } from '../../../domain/dashboardCeilings';
+import type { EarlyKind, EarlyUnlockItem } from '../../../domain/dashboardCeilings';
+import { DashboardSliceError } from '../components/DashboardPrimitives';
+import type { DashboardViewProps } from '../dashboardRegistry';
 import CeilingsEarlySection from './CeilingsEarlySection';
 import './ceilings.css';
 
@@ -16,28 +17,17 @@ function EarlyLoading() {
     <div className="dash-skeleton ceil-skeleton" role="status" aria-live="polite" aria-busy="true">
       <span className="dash-skeleton-bar" />
       <span className="dash-skeleton-bar short" />
-      <p>正在加载「提前解锁」数据…</p>
+      <p>正在读取提前解锁数据…</p>
     </div>
   );
 }
 
-function EarlyError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="dash-error ceil-error" role="alert">
-      <div className="dash-error-copy">
-        <h3><Icon name="triangle-alert" /> 数据加载失败</h3>
-        <p>「提前解锁」数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
-      </div>
-      <div className="dash-error-actions">
-        <button type="button" className="btn btn-primary" onClick={onRetry}>
-          <Icon name="rotate-ccw" /> 重新加载
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export default function EarlyView() {
+export default function EarlyView({ search, onViewParamsChange }: DashboardViewProps) {
+  const params = new URLSearchParams(search);
+  const ageParam = params.get('age');
+  const kindParam = params.get('kind');
+  const ageFilter = ageParam === '1' || ageParam === '2' || ageParam === '3' ? (Number(ageParam) as 1 | 2 | 3) : 'all';
+  const kindFilter: 'all' | EarlyKind = kindParam === 'building' || kindParam === 'unit' || kindParam === 'tech' ? kindParam : 'all';
   const coreTrees = useCoreTrees();
   const [modules, setModules] = useState<EarlyModules | null>(null);
   const [moduleError, setModuleError] = useState(false);
@@ -72,16 +62,37 @@ export default function EarlyView() {
     return modules.earlyModule.computeEarlyUnlocks(pool);
   }, [modules, core, trees]);
 
-  const retry = () => {
-    coreTrees.retry();
-    setModuleError(false);
-    setAttempt((value) => value + 1);
-  };
-  if (coreTrees.core.error || coreTrees.trees.error || moduleError) return <EarlyError onRetry={retry} />;
+  const failure = coreTrees.core.error
+    ? {
+        label: '核心目录',
+        retry: () => {
+          coreTrees.core.retry();
+          if (coreTrees.trees.error) coreTrees.trees.retry();
+        },
+      }
+    : coreTrees.trees.error
+      ? { label: '科技树', retry: coreTrees.trees.retry }
+      : moduleError
+        ? {
+            label: '提前解锁计算模块',
+            retry: () => {
+              setModuleError(false);
+              setAttempt((value) => value + 1);
+            },
+          }
+        : null;
+  if (failure) return <DashboardSliceError sliceLabel={failure.label} onRetry={failure.retry} />;
   if (coreTrees.core.pending || coreTrees.trees.pending || !earlyItems) return <EarlyLoading />;
   return (
     <div className="ceil-view">
-      <CeilingsEarlySection items={earlyItems} />
+      <CeilingsEarlySection
+        items={earlyItems}
+        ageFilter={ageFilter}
+        kindFilter={kindFilter}
+        onAgeFilterChange={(next) => onViewParamsChange({ age: next === 'all' ? undefined : String(next) })}
+        onKindFilterChange={(next) => onViewParamsChange({ kind: next === 'all' ? undefined : next })}
+        onResetFilters={() => onViewParamsChange({ age: undefined, kind: undefined })}
+      />
     </div>
   );
 }

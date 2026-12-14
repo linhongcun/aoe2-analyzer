@@ -1,26 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
-import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
-
-interface DashboardCivSnapshot {
-  readonly key: string;
-  readonly sourcePath: string;
-  readonly sourceSearch: string;
-  readonly sourceHash: string;
-  readonly sourceIdx: number | null;
-  readonly destinationPath: string;
-  readonly scrollY: number;
-}
-
-const civSnapshots: DashboardCivSnapshot[] = [];
-const consumedSnapshots = new WeakSet<DashboardCivSnapshot>();
 
 function visible(element: HTMLElement): boolean {
   return element.getClientRects().length > 0 && element.getBoundingClientRect().height > 0;
 }
 
 function visibleRows(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>('li, tbody tr')).filter(visible);
+  return Array.from(
+    container.querySelectorAll<HTMLElement>('li[data-en], tbody tr[data-en], [data-dash-row], li.ceil-dom-row, li.ceil-range-row, li.ceil-early-card'),
+  ).filter((row) => visible(row) && !row.classList.contains('dash-evidence-row') && !row.classList.contains('econ-baseline-row'));
 }
 
 function topbarBottom(): number {
@@ -34,77 +22,258 @@ function ensureUnobscured(element: HTMLElement): void {
   else if (rect.bottom > window.innerHeight - 12) window.scrollBy(0, rect.bottom - window.innerHeight + 12);
 }
 
-function parseCurrentHashRoute(): { pathname: string; search: string; hash: string } {
-  const rawHash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
-  const withSlash = rawHash.startsWith('/') ? rawHash : `/${rawHash}`;
-  const innerHashIndex = withSlash.indexOf('#');
-  const beforeInnerHash = innerHashIndex >= 0 ? withSlash.slice(0, innerHashIndex) : withSlash;
-  const queryIndex = beforeInnerHash.indexOf('?');
-  return {
-    pathname: beforeInnerHash.slice(0, queryIndex >= 0 ? queryIndex : beforeInnerHash.length) || '/',
-    search: queryIndex >= 0 ? beforeInnerHash.slice(queryIndex) : '',
-    hash: innerHashIndex >= 0 ? withSlash.slice(innerHashIndex) : '',
+function cloneEntryValue<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => cloneEntryValue(item)) as T;
+  if (value && typeof value === 'object') {
+    if (value instanceof Date || value instanceof RegExp) return value;
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, cloneEntryValue(item)])) as T;
+  }
+  return value;
+}
+
+type DashboardEntryBucket = Map<string, unknown>;
+const dashboardEntryStates = new Map<string, DashboardEntryBucket>();
+let lastDashboardEntryKey: string | null = null;
+
+function entryBucket(locationKey: string, navigationType: string, inheritUiState: boolean, resetEntryKeys: readonly string[]): DashboardEntryBucket {
+  if (locationKey !== lastDashboardEntryKey) {
+    const previousKey = lastDashboardEntryKey;
+    if (
+      (navigationType === 'PUSH' || navigationType === 'REPLACE') &&
+      inheritUiState &&
+      previousKey &&
+      dashboardEntryStates.has(previousKey) &&
+      !dashboardEntryStates.has(locationKey)
+    ) {
+      const inherited = new Map<string, unknown>();
+      const skipped = new Set(resetEntryKeys);
+      for (const [key, value] of dashboardEntryStates.get(previousKey!)!) {
+        if (!skipped.has(key)) inherited.set(key, cloneEntryValue(value));
+      }
+      dashboardEntryStates.set(locationKey, inherited);
+    }
+    lastDashboardEntryKey = locationKey;
+  }
+  let bucket = dashboardEntryStates.get(locationKey);
+  if (!bucket) {
+    bucket = new Map();
+    dashboardEntryStates.set(locationKey, bucket);
+  }
+  if (dashboardEntryStates.size > 80) {
+    const excess = dashboardEntryStates.size - 80;
+    for (const key of dashboardEntryStates.keys()) {
+      if (key === locationKey) continue;
+      dashboardEntryStates.delete(key);
+      if (dashboardEntryStates.size <= 80 || excess <= 0) break;
+    }
+  }
+  return bucket;
+}
+
+/** Stores transient dashboard UI state by the exact history entry key. */
+export function useDashboardEntryState<T>(key: string, initialValue: T): readonly [T, (next: T | ((current: T) => T)) => void, () => void] {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const locationState = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : null;
+  const inheritUiState = locationState?.dashboardStateMutation === true;
+  const resetState = locationState?.dashboardResetEntryKeys;
+  const resetEntryKeys = Array.isArray(resetState) ? resetState.filter((key): key is string => typeof key === 'string') : [];
+  const bucket = entryBucket(location.key, navigationType, inheritUiState, resetEntryKeys);
+  const [, forceRender] = useReducer((value: number) => value + 1, 0);
+  const value = bucket.has(key) ? (bucket.get(key) as T) : initialValue;
+  const setValue = (next: T | ((current: T) => T)) => {
+    const current = bucket.has(key) ? (bucket.get(key) as T) : initialValue;
+    const resolved = typeof next === 'function' ? (next as (current: T) => T)(current) : next;
+    bucket.set(key, resolved);
+    forceRender();
   };
+  const resetValue = () => {
+    bucket.delete(key);
+    forceRender();
+  };
+  return [value, setValue, resetValue] as const;
+}
+
+interface DashboardReturnSnapshot {
+  readonly key: string;
+  readonly sectionId: string;
+  readonly href: string;
+  readonly scrollY: number;
+}
+
+const returnSnapshots = new Map<string, DashboardReturnSnapshot>();
+
+function routeFromHref(rawHref: string): string | null {
+  const hashIndex = rawHref.indexOf('#');
+  if (hashIndex >= 0) {
+    const route = rawHref.slice(hashIndex + 1);
+    return route.startsWith('/') ? route : null;
+  }
+  return rawHref.startsWith('/') ? rawHref : null;
+}
+
+function dashboardSectionId(anchor: HTMLAnchorElement): string {
+  return (
+    anchor.closest<HTMLElement>('section[id]')?.id ??
+    anchor.closest<HTMLElement>('[data-dashboard-section]')?.getAttribute('data-dashboard-section') ??
+    'dashboard'
+  );
+}
+
+function normalizedText(element: HTMLElement): string {
+  return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+export function dashboardReturnKeyForAnchor(anchor: HTMLAnchorElement): string {
+  const explicit = anchor.getAttribute('data-dash-return-key') ?? anchor.getAttribute('data-dash-civ-key');
+  if (explicit) return explicit;
+  const scoped = anchor.closest<HTMLElement>('[data-dash-return-scope]')?.getAttribute('data-dash-return-scope');
+  const sectionId = dashboardSectionId(anchor);
+  const href = routeFromHref(anchor.getAttribute('href') ?? '') ?? '';
+  if (scoped) return `${sectionId}|${scoped}|${normalizedText(anchor)}|${href}`;
+  const context = anchor.closest<HTMLElement>('[data-en], [data-team-civ], [data-breakpoint-id], [data-mechanism-id], tr, li, article');
+  const contextKey = context ? normalizedText(context).slice(0, 240) : normalizedText(anchor);
+  return `${sectionId}|${contextKey}|${normalizedText(anchor)}|${href}`;
+}
+
+/** Captures the stable row/action identity before a same-tab navigation leaves the dashboard. */
+export function useDashboardReturnCapture() {
+  const location = useLocation();
+  return useCallback(
+    (event: MouseEvent<HTMLElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest<HTMLAnchorElement>('a[href]');
+      if (!anchor || anchor.target === '_blank') return;
+      const href = routeFromHref(anchor.getAttribute('href') ?? '');
+      if (!href || href === '/dashboard' || href.startsWith('/dashboard?')) return;
+      returnSnapshots.set(location.key, {
+        key: dashboardReturnKeyForAnchor(anchor),
+        sectionId: dashboardSectionId(anchor),
+        href,
+        scrollY: window.scrollY,
+      });
+      if (returnSnapshots.size > 60) {
+        const first = returnSnapshots.keys().next().value;
+        if (first) returnSnapshots.delete(first);
+      }
+    },
+    [location.key],
+  );
+}
+
+function findDashboardReturnTarget(snapshot: DashboardReturnSnapshot): HTMLElement | null {
+  const escaped = CSS.escape(snapshot.key);
+  const direct = Array.from(
+    document.querySelectorAll<HTMLElement>(`#dashboard [data-dash-return-key="${escaped}"], #dashboard [data-dash-civ-key="${escaped}"]`),
+  ).find(visible);
+  if (direct) return direct;
+  const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>('#dashboard a[href]'));
+  return anchors.find((anchor) => visible(anchor) && dashboardReturnKeyForAnchor(anchor) === snapshot.key) ?? null;
+}
+
+function sectionTitle(sectionId: string): HTMLElement | null {
+  const section = document.getElementById(sectionId);
+  return section?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? null;
+}
+
+/** Restores the captured source link after browser Back, without overriding a user who has already taken control. */
+export function useDashboardReturnRestore(activeViewKey: string): string | null {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const [noticeState, setNoticeState] = useState<{ key: string; message: string } | null>(null);
+
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP' || location.pathname !== '/dashboard') return;
+    const snapshot = returnSnapshots.get(location.key);
+    if (!snapshot) return;
+    let stopped = false;
+    let timer = 0;
+    let frame = 0;
+    const startedAt = Date.now();
+    const clearTimers = () => {
+      if (timer) window.clearTimeout(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+    const cleanup = () => {
+      clearTimers();
+      window.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('wheel', cancel, true);
+      window.removeEventListener('touchstart', cancel, true);
+      window.removeEventListener('pointerdown', cancel, true);
+    };
+    function cancel() {
+      if (stopped) return;
+      stopped = true;
+      cleanup();
+    }
+    const attempt = () => {
+      if (stopped) return;
+      const target = findDashboardReturnTarget(snapshot);
+      if (target) {
+        stopped = true;
+        cleanup();
+        window.scrollTo(0, snapshot.scrollY);
+        target.focus({ preventScroll: true });
+        ensureUnobscured(target);
+        return;
+      }
+      const stillLoading = Boolean(document.querySelector('#dashboard .dash-skeleton[aria-busy="true"], #dashboard .econ-loading[aria-busy="true"]'));
+      if ((!stillLoading && Date.now() - startedAt >= 500) || Date.now() - startedAt >= 6000) {
+        stopped = true;
+        cleanup();
+        const fallback = sectionTitle(snapshot.sectionId) ?? document.getElementById(`dash-tab-${activeViewKey}`);
+        if (fallback) {
+          if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1');
+          fallback.focus({ preventScroll: true });
+          ensureUnobscured(fallback);
+          setNoticeState({ key: location.key, message: '原条目已不在当前结果中，已回到本区标题。' });
+        }
+        return;
+      }
+      timer = window.setTimeout(attempt, 100);
+    };
+    window.addEventListener('keydown', cancel, true);
+    window.addEventListener('wheel', cancel, { capture: true, passive: true });
+    window.addEventListener('touchstart', cancel, { capture: true, passive: true });
+    window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
+    frame = window.requestAnimationFrame(attempt);
+    return () => {
+      stopped = true;
+      cleanup();
+    };
+  }, [activeViewKey, location.key, location.pathname, navigationType]);
+
+  return noticeState?.key === location.key ? noticeState.message : null;
 }
 
 function unmodifiedPrimaryClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
-/** Captures the dashboard row origin before opening a civilization detail link. */
-export function captureDashboardCivNavigation(event: MouseEvent<HTMLAnchorElement>, key: string, destinationPath: string): void {
+/** Kept for row-level civilization links; shell-level capture handles all other tool links. */
+export function captureDashboardCivNavigation(event: MouseEvent<HTMLAnchorElement>, _key: string, _destinationPath: string): void {
+  void _key;
+  void _destinationPath;
   if (!unmodifiedPrimaryClick(event)) return;
-  const route = parseCurrentHashRoute();
-  const nativeIdx = window.history.state && typeof window.history.state.idx === 'number' ? window.history.state.idx : null;
-  const snapshot: DashboardCivSnapshot = {
-    key,
-    sourcePath: route.pathname,
-    sourceSearch: route.search,
-    sourceHash: route.hash,
-    sourceIdx: nativeIdx,
-    destinationPath,
-    scrollY: window.scrollY,
-  };
-  const existing = civSnapshots.findIndex((item) => item.key === key && item.sourcePath === snapshot.sourcePath && item.sourceSearch === snapshot.sourceSearch);
-  if (existing >= 0) civSnapshots.splice(existing, 1);
-  civSnapshots.push(snapshot);
-  if (civSnapshots.length > 8) civSnapshots.shift();
-}
-
-/** Restores scroll and focus to the originating dashboard civilization link after browser Back. */
-export function useDashboardCivReturn(activeViewKey: string): void {
-  const location = useLocation();
-  const navigationType = useNavigationType();
-  const previous = usePreviousHistoryEntry();
-
-  useLayoutEffect(() => {
-    if (navigationType !== 'POP' || location.pathname !== '/dashboard' || !previous?.pathname?.startsWith('/civ/')) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    const nativeIdx = window.history.state && typeof window.history.state.idx === 'number' ? window.history.state.idx : null;
-    const snapshot = [...civSnapshots].reverse().find((item) => {
-      if (consumedSnapshots.has(item)) return false;
-      if (item.sourcePath !== location.pathname || item.sourceSearch !== location.search || item.sourceHash !== location.hash) return false;
-      if (item.sourceIdx !== null && nativeIdx !== null && item.sourceIdx !== nativeIdx) return false;
-      return item.destinationPath === previous.pathname;
-    });
-    if (!snapshot) return;
-    const frame = window.requestAnimationFrame(() => {
-      window.scrollTo(0, snapshot.scrollY);
-      const candidates = Array.from(document.querySelectorAll<HTMLElement>(`[data-dash-civ-key="${CSS.escape(snapshot.key)}"]`)).filter(visible);
-      const target = candidates[0] ?? document.getElementById(`dash-tab-${activeViewKey}`);
-      target?.focus({ preventScroll: true });
-      if (target) ensureUnobscured(target);
-      consumedSnapshots.add(snapshot);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeViewKey, location.hash, location.key, location.pathname, location.search, navigationType, previous]);
 }
 
 export interface DashboardExpandFocusArgs {
   readonly resolveContainer: () => HTMLElement | null;
   readonly expanded: boolean;
   readonly viaKeyboard: boolean;
+}
+
+function focusRow(row: HTMLElement): void {
+  const link = Array.from(row.querySelectorAll<HTMLElement>('a.dash-civ-link, a.econ-civ-chip, a.ceil-civ-detail')).find(visible);
+  const focusTarget = link ?? row;
+  if (!link) {
+    row.setAttribute('tabindex', '-1');
+    row.addEventListener('blur', () => row.removeAttribute('tabindex'), { once: true });
+  }
+  focusTarget.focus({ preventScroll: true });
+  ensureUnobscured(focusTarget);
 }
 
 /** Keeps keyboard users oriented when a long dashboard ranking expands or collapses. */
@@ -114,30 +283,47 @@ export function useDashboardExpandFocus() {
     const button = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     const beforeContainer = resolveContainer();
     const beforeCount = beforeContainer ? visibleRows(beforeContainer).length : 0;
-    const containerWasMissing = !beforeContainer;
     const expanding = !expanded;
-    window.requestAnimationFrame(() => {
-      if (!button?.isConnected) return;
-      if (!expanding) {
-        button.focus({ preventScroll: true });
-        ensureUnobscured(button);
-        return;
-      }
-      const rect = button.getBoundingClientRect();
-      const pushedOut = rect.bottom > window.innerHeight || rect.top < topbarBottom();
-      if (!pushedOut && !containerWasMissing) return;
-      const container = resolveContainer();
-      const rows = container ? visibleRows(container) : [];
-      if (!rows.length) return;
-      const row = rows[Math.min(beforeCount, rows.length - 1)]!;
-      const link = Array.from(row.querySelectorAll<HTMLElement>('a.dash-civ-link')).find(visible);
-      const focusTarget = link ?? row;
-      if (!link) {
-        row.setAttribute('tabindex', '-1');
-        row.addEventListener('blur', () => row.removeAttribute('tabindex'), { once: true });
-      }
-      focusTarget.focus({ preventScroll: true });
-      ensureUnobscured(focusTarget);
+    let stopped = false;
+    let timer = 0;
+    let frame = 0;
+    const cleanup = () => {
+      if (timer) window.clearTimeout(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('wheel', cancel, true);
+      window.removeEventListener('touchstart', cancel, true);
+      window.removeEventListener('pointerdown', cancel, true);
+    };
+    function cancel() {
+      stopped = true;
+      cleanup();
+    }
+    window.addEventListener('keydown', cancel, true);
+    window.addEventListener('wheel', cancel, { capture: true, passive: true });
+    window.addEventListener('touchstart', cancel, { capture: true, passive: true });
+    window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
+    frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        if (stopped || !button?.isConnected) {
+          cleanup();
+          return;
+        }
+        if (!expanding) {
+          button.focus({ preventScroll: true });
+          ensureUnobscured(button);
+        } else {
+          const container = resolveContainer();
+          const rows = container ? visibleRows(container) : [];
+          const row = rows[Math.min(beforeCount, rows.length - 1)];
+          if (row) focusRow(row);
+          else {
+            button.focus({ preventScroll: true });
+            ensureUnobscured(button);
+          }
+        }
+        cleanup();
+      }, 30);
     });
   }, []);
 }
@@ -151,7 +337,12 @@ export function useDashboardRetryFocus(targetId: string, ready: boolean) {
     const frame = window.requestAnimationFrame(() => {
       const active = document.activeElement;
       if (active && active !== document.body && active.isConnected) return;
-      document.getElementById(targetId)?.focus();
+      const target = document.getElementById(targetId);
+      if (target) {
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+        ensureUnobscured(target);
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [ready, targetId]);

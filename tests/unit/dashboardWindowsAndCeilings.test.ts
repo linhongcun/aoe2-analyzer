@@ -11,7 +11,15 @@ import {
   strictUniqueMode,
 } from '../../src/domain/dashboardCeilings';
 import { buildCeilingsDuelHref, computeModeMinTie, getCeilingsPool } from '../../src/domain/dashboardCeilingsPool';
-import { formatAvgFromSum10, formatSignedAvgDelta, formatSignedTenth, rankCompetition, sliceTopWithTies, toTenth } from '../../src/domain/dashboardRank';
+import {
+  formatAvgFromSum10,
+  formatSignedAvgDelta,
+  formatSignedTenth,
+  formatTenth,
+  rankCompetition,
+  sliceTopWithTies,
+  toTenth,
+} from '../../src/domain/dashboardRank';
 import {
   DASHBOARD_RESERVED_LABELS,
   dashboardLocationIsCurrent,
@@ -78,6 +86,19 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     });
     expect(imp.rows.filter((r) => r.noneMilPeakAxes.some((p) => p.axis === 'monk')).map((r) => r.en)).toEqual(['Bohemians']);
     expect(imp.representative).toEqual({ a: 'Hindustanis', b: 'Byzantines' });
+    expect(imp.kpis.largestDrop.ens).toEqual(['Hindustanis', 'Teutons']);
+    expect(sliceTopWithTies(imp.rankings.drop)).toHaveLength(9);
+    expect(sliceTopWithTies(computeScissorsRanking(a3Full, a3None, civs).rankings.drop, 5)).toHaveLength(6);
+    expect(sliceTopWithTies(computeScissorsRanking(a2Full, a2None, civs).rankings.noneMilPeak)).toHaveLength(10);
+    expect(sliceTopWithTies(computeScissorsRanking(a3Full, a3None, civs).rankings.noneMilPeak)).toHaveLength(9);
+    const castlePersians = computeScissorsRanking(a3Full, a3None, civs).rows.find((row) => row.en === 'Persians')!;
+    expect([
+      formatAvgFromSum10(castlePersians.fullSum10, 7),
+      formatAvgFromSum10(castlePersians.noneSum10, 7),
+      formatSignedAvgDelta(castlePersians.diffSum10, 7),
+      formatTenth(castlePersians.noneMilPeak10),
+      castlePersians.noneMilPeakAxes[0]?.unitZh,
+    ]).toEqual(['6.11', '4.89', '−1.23', '9.4', '弩手']);
 
     const cas = computeScissorsRanking(a3Full, a3None, civs);
     const feu = computeScissorsRanking(a2Full, a2None, civs);
@@ -108,6 +129,13 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
       ['Sicilians', 356],
       ['Portuguese', 343],
     ]);
+    expect(formatAvgFromSum10(aw.feudal[0]!.item.a2Sum10, 7)).toBe('5.60');
+    const naval3Result = computeNavalWindow(naval3, civs);
+    expect([naval3Result.overall[0]!.item.en, formatAvgFromSum10(naval3Result.overall[0]!.item.sum10, 6)]).toEqual(['Malay', '5.60']);
+    expect(naval3Result.overall.find((row) => row.item.en === 'Vikings')).toMatchObject({ rank: 3, tied: true });
+    expect(naval3Result.overall.find((row) => row.item.en === 'Italians')).toMatchObject({ rank: 3, tied: true });
+    expect(naval3Result.overall.find((row) => row.item.en === 'Berbers')?.rank).toBe(5);
+    expect(computePolarization(a4Full, civs).allOkCount).toBe(51);
     expect(computeNavalWindow(naval4, civs).overall).toHaveLength(56);
     expect(computeNavalWindow(naval3, civs).overall).toHaveLength(56);
     expect(computeNavalWindow(naval2, civs).overall).toHaveLength(56);
@@ -121,6 +149,7 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
       ['Romans', -13],
     ]);
     expect(computeLandEcoCliff(a2Full, a4Full, '24', civs).maxAbsDelta10).toBe(45);
+    expect(cliff34.topWithTies).toHaveLength(6);
 
     const shift4 = computeNoGoldEcoShift(a4Full, a4None, civs);
     expect([shift4.gains.length, shift4.topGains[0]!.item.en, shift4.topDrops[0]!.item.en, shift4.topDrops[0]!.item.delta10]).toEqual([
@@ -149,6 +178,63 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect([dashboardTabSearch('windows'), dashboardTabSearch('ceilings')]).toEqual(['', '?tab=ceilings']);
     expect(updateDashboardViewSearch(views[0]!, '', { theater: 'naval' })).toBe('?theater=naval');
     expect(dashboardLocationIsCurrent({ pathname: '/dashboard', search: '?tab=ceilings', hash: '' }, '#/dashboard?tab=ceilings')).toBe(true);
+    const allViews = (['windows', 'nogold', 'ceilings', 'early', 'economy', 'combat'] as const).map((key) => ({
+      key,
+      label: DASHBOARD_RESERVED_LABELS[key],
+      shortDesc: '',
+      ownedParams: [],
+    }));
+    expect(resolveDashboardQuery('?tab=nogold&age=3&sort=noneAvg', allViews)).toMatchObject({
+      tab: 'nogold',
+      search: '?tab=nogold&age=3&sort=noneAvg',
+      invalidNotice: false,
+    });
+    expect(resolveDashboardQuery('?tab=nogold&age=4&sort=drop', allViews)).toMatchObject({ search: '?tab=nogold', invalidNotice: false, needsReplace: true });
+    expect(resolveDashboardQuery('?tab=nogold&age=1&sort=bogus&extra=1', allViews)).toMatchObject({ search: '?tab=nogold', invalidNotice: true });
+    expect(resolveDashboardQuery('?tab=nogold&sort=drop&sort=noneAvg', allViews)).toMatchObject({ search: '?tab=nogold', invalidNotice: true });
+    expect(resolveDashboardQuery('?theater=naval&span=24&age=3', allViews)).toMatchObject({ search: '?theater=naval&age=3', invalidNotice: true });
+    expect(resolveDashboardQuery('?age=3', allViews)).toMatchObject({ search: '', invalidNotice: true });
+    expect(resolveDashboardQuery('?tab=ceilings&ra=3&rc=naval&rl=1&da=2&dc=building&metric=hp&civ=Vikings', allViews)).toMatchObject({
+      search: '?tab=ceilings&ra=3&rc=naval&rl=1&da=2&dc=building&metric=hp&civ=Vikings',
+      invalidNotice: false,
+    });
+    expect(resolveDashboardQuery('?tab=ceilings&dc=building&metric=spd&civ=NotACiv', allViews)).toMatchObject({
+      search: '?tab=ceilings&dc=building',
+      invalidNotice: true,
+    });
+    expect(resolveDashboardQuery('?tab=early&age=1&kind=building', allViews)).toMatchObject({ search: '?tab=early&age=1&kind=building', invalidNotice: false });
+    expect(
+      resolveDashboardQuery(
+        '?tab=economy&age=2&cost=single&tech=203&order=slow&knight=villagers&xbow=villagers&pike=villagers&scout=villagers&res=Gold',
+        allViews,
+      ),
+    ).toMatchObject({
+      search: '?tab=economy&age=2&cost=single&tech=203&order=slow&knight=villagers&xbow=villagers&pike=villagers&scout=villagers&res=Gold',
+      invalidNotice: false,
+    });
+    expect(resolveDashboardQuery('?tab=combat&age=3&effect=crossed&armor=all&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1', allViews)).toMatchObject({
+      search: '?tab=combat&age=3&effect=crossed&armor=all&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1',
+      invalidNotice: false,
+    });
+    expect(resolveDashboardQuery('?tab=combat&water=0&limited=0', allViews)).toMatchObject({ search: '?tab=combat', invalidNotice: true });
+  });
+  it('blocks incomplete evaluation records instead of backfilling zeros or shrinking the 56-civ board', () => {
+    const missingVikings = structuredClone(naval3);
+    delete missingVikings.civs.Vikings;
+    expect(() => computeNavalWindow(missingVikings, civs)).toThrow(/Vikings|不完整/);
+
+    const missingPersiansRanged = structuredClone(a3Full);
+    delete (missingPersiansRanged.civs.Persians!.axes as unknown as Record<string, unknown>).ranged;
+    expect(() => computeScissorsRanking(missingPersiansRanged, a3None, civs)).toThrow(/波斯|Persians|分项/);
+
+    const mismatchedAge = structuredClone(a3None);
+    mismatchedAge.meta.slice.age = 4;
+    expect(() => computeScissorsRanking(a3Full, mismatchedAge, civs)).toThrow(/时代/);
+    expect(() => computeNoGoldEcoShift(a3Full, mismatchedAge, civs)).toThrow(/时代/);
+    const wrongPolarizationAge = structuredClone(a4Full);
+    wrongPolarizationAge.meta.slice.age = 3;
+    expect(() => computePolarization(wrongPolarizationAge, civs)).toThrow(/时代/);
+    expect(civs).toHaveLength(56);
   });
 });
 
@@ -174,6 +260,21 @@ describe('dashboard ceilings: range breakers, dominance & early unlocks (#1795)'
         (c) => projectDominanceView(dom, { category: c, metricCol: 'all', selectedCiv: null, showLowerForms: false }).items.length,
       ),
     ).toEqual([253, 66, 110, 429]);
+    const navalView = projectDominanceView(dom, { category: 'naval', metricCol: 'all', selectedCiv: null, showLowerForms: false });
+    expect([navalView.totalCount, navalView.items.length, navalView.summaries.length]).toEqual([129, 66, 23]);
+    const navalSummaryRanked = rankCompetition(
+      navalView.summaries,
+      (summary) => summary.lines,
+      (a, b) => b.lines - a.lines || b.solo - a.solo || b.total - a.total || a.civ.localeCompare(b.civ),
+    );
+    expect(sliceTopWithTies(navalSummaryRanked, 8)).toHaveLength(13);
+    expect(
+      sliceTopWithTies(navalSummaryRanked, 8)
+        .slice(5)
+        .every((row) => row.item.lines === 2),
+    ).toBe(true);
+    const vikingsView = projectDominanceView(dom, { category: 'naval', metricCol: 'all', selectedCiv: 'Vikings', showLowerForms: false });
+    expect([vikingsView.matchedCount, vikingsView.items.length]).toEqual([17, 9]);
     const turkView = projectDominanceView(dom, { category: 'land', metricCol: 'all', selectedCiv: 'Turks', showLowerForms: false });
     expect([turkView.matchedCount, turkView.items.length]).toEqual([10, 7]);
 
