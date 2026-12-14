@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { civByEn, civs } from '../../data';
-import type { DirectedActionSelection } from '../../domain/civFormations';
 import type { EnemyIntel } from '../../domain/formationEnemyCatalog';
-import { buildFormationsSearch, formationAnchor, parseFormationsQuery, type FormationsSearchParams } from '../../domain/formationRoute';
+import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
+import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { useCoreTrees, useLazyResource } from '../../shared/utils/useCoreTrees';
 import { FormationCopyLink } from './components/FormationCopyLink';
-import { FormationsConditionBar } from './components/FormationsConditionBar';
+import { FormationOriginBar } from './components/FormationOriginBar';
 import { FormationRoutePanel } from './components/FormationRoutePanel';
 import { FormationRouteTabs } from './components/FormationRouteTabs';
+import { FormationsConditionBar } from './components/FormationsConditionBar';
 import {
   CandidateOnlyState,
   EmptyFormationState,
@@ -21,37 +20,19 @@ import {
   LoadingFormationState,
   NoRoutesState,
 } from './components/FormationStateCards';
-import { enemyToSearchParams, selectionToSearchParams, serializeActionKey, serializeEnemyKey } from './logic/formationQueryParams';
-import {
-  civFormationsCache,
-  clearCachedProjectedRoutes,
-  formationProjectionKey,
-  getCachedProjectedBundle,
-  getLastCachedRouteBundle,
-  loadCivFormations,
-  projectFormationWithEnemyCached,
-  recordLastRouteBundle,
-  type ProjectedFormationBundle,
-} from './logic/formationsLoader';
+import { FormationTriAgePath } from './components/FormationTriAgePath';
+import { enemyToSearchParams, selectionToSearchParams } from './logic/formationQueryParams';
 import { useFormationsEnemyControls } from './logic/useFormationsEnemyControls';
+import { useFormationsOrigin, type FormationAge } from './logic/useFormationsOrigin';
+import { useFormationsProjection } from './logic/useFormationsProjection';
 import { useFormationsReturn } from './logic/useFormationsReturn';
 import './formations.css';
 import './formations-enemy.css';
+import './formations-path.css';
 
-type FormationAge = 2 | 3 | 4;
 const AGE_SHORT = { 2: '封建', 3: '城堡', 4: '帝王' } as const;
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
 const NO_ENEMY: EnemyIntel = { mode: 'none' };
-
-interface ProjectionState {
-  readonly key: string;
-  readonly bundle: ProjectedFormationBundle | null;
-  readonly error: boolean;
-}
-
-const INITIAL_PROJECTION: ProjectionState = { key: '', bundle: null, error: false };
-const validQueryAge = (age: { kind: string; age?: number }): FormationAge | undefined =>
-  age.kind === 'explicit' && (age.age === 2 || age.age === 3 || age.age === 4) ? age.age : undefined;
 
 export default function FormationsPage() {
   const location = useLocation();
@@ -64,184 +45,77 @@ export default function FormationsPage() {
   const pendingFocusRef = useRef<'advice' | 'enemy' | 'trigger' | null>(null);
   const editorSavedScrollYRef = useRef<number | null>(null);
 
-  const queryState = useMemo(() => parseFormationsQuery(location.search, civs), [location.search]);
-  const ageInvalid = queryState.age.kind === 'invalid';
-  const queryAge = validQueryAge(queryState.age);
-  const activeCivEn = queryState.kind === 'civ' ? queryState.civ : '';
-  const activeCiv = activeCivEn ? civByEn(activeCivEn) : undefined;
-  const needsCanonicalize = queryState.kind === 'civ' && queryState.needsCanonicalize;
-  const shouldLoad = Boolean(activeCivEn && activeCiv && !needsCanonicalize && !ageInvalid);
+  const proj = useFormationsProjection(location.search);
+  const {
+    queryState,
+    ageInvalid,
+    queryAge,
+    activeCivEn,
+    activeCiv,
+    needsCanonicalize,
+    formationsData,
+    formationsPending,
+    formationsError,
+    catalog,
+    allRoutes,
+    explicitRouteId,
+    routeInvalid,
+    effectiveAge,
+    ageRoutes,
+    candidateRoutes,
+    activeRoute,
+    candidateOnly,
+    pickInvalid,
+    canonicalPick,
+    enemyQuery,
+    actionQuery,
+    actionSelection,
+    enemyKey,
+    activeBundle,
+    displayedBundle,
+    projectionPending,
+    projectionError,
+    anyResourcePending,
+    anyResourceError,
+    isRetrying,
+    handleRetry,
+    clearRetryingCiv,
+  } = proj;
 
   useEffect(() => {
     if (queryState.kind !== 'civ' || !queryState.needsCanonicalize) return;
     navigate({ pathname: '/formations', search: queryState.canonicalSearch }, { replace: true, state: location.state });
   }, [location.state, navigate, queryState]);
 
-  const { core: coreRes, trees: treesRes, retry: retryCoreTrees } = useCoreTrees(shouldLoad);
-  const {
-    data: formationsData,
-    pending: formationsPending,
-    error: formationsError,
-    retry: retryFormationsMod,
-  } = useLazyResource(civFormationsCache, loadCivFormations, shouldLoad);
-
-  const { error: coreError, pending: corePending, retry: retryCore } = coreRes;
-  const { error: treesError, pending: treesPending, retry: retryTrees } = treesRes;
-
-  const prevCivRef = useRef<string>('');
-  useEffect(() => {
-    if (!shouldLoad || !activeCivEn) {
-      prevCivRef.current = '';
-      return;
-    }
-    const changed = prevCivRef.current !== '' && prevCivRef.current !== activeCivEn;
-    prevCivRef.current = activeCivEn;
-    if (!changed) return;
-    if (coreError && !corePending) retryCore();
-    if (treesError && !treesPending) retryTrees();
-    if (formationsError && !formationsPending) retryFormationsMod();
-  }, [activeCivEn, shouldLoad, coreError, corePending, retryCore, treesError, treesPending, retryTrees, formationsError, formationsPending, retryFormationsMod]);
-
-  const catalog = useMemo(() => (coreRes.data && treesRes.data ? { core: coreRes.data, trees: treesRes.data } : null), [coreRes.data, treesRes.data]);
-  const allRoutes = useMemo(
-    () => (shouldLoad && formationsData ? formationsData.formationRoutesFor(activeCivEn) : null),
-    [activeCivEn, formationsData, shouldLoad],
-  );
-  const explicitRouteId = queryState.kind === 'civ' && queryState.route.kind === 'explicit' ? queryState.route.routeId : undefined;
-  const explicitRoute = explicitRouteId !== undefined ? (allRoutes?.find((route) => route.id === explicitRouteId) ?? null) : null;
-  const routeInvalid = Boolean(
-    formationsData && queryState.kind === 'civ' && (queryState.route.kind === 'invalid' || (explicitRouteId !== undefined && explicitRoute === null)),
-  );
-
-  const effectiveAge: FormationAge = explicitRoute?.age ?? queryAge ?? 2;
-  const ageRoutes = useMemo(() => (allRoutes ?? []).filter((route) => route.age === effectiveAge), [allRoutes, effectiveAge]);
-  const formalRoutes = useMemo(() => ageRoutes.filter((route) => route.candidate !== true), [ageRoutes]);
-  const candidateRoutes = useMemo(() => ageRoutes.filter((route) => route.candidate === true), [ageRoutes]);
-  const activeRoute = explicitRoute ?? formalRoutes[0] ?? null;
-  const candidateOnly = Boolean(!routeInvalid && activeRoute === null && !formalRoutes.length && candidateRoutes.length);
-
-  const pickQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.pick : { kind: 'default' as const }), [queryState]);
-  const pickResolution = useMemo(() => {
-    if (!formationsData || !activeRoute || routeInvalid) return null;
-    if (pickQuery.kind === 'invalid') return { ok: false as const };
-    return formationsData.resolveFormationPick(activeRoute, pickQuery.kind === 'explicit' ? pickQuery.raw : null);
-  }, [activeRoute, formationsData, pickQuery, routeInvalid]);
-  const pickInvalid = Boolean(activeRoute && pickQuery.kind === 'invalid') || Boolean(pickResolution && !pickResolution.ok);
-  const selectedGroupIndex = pickResolution?.ok ? pickResolution.groupIndex : 0;
-  const selectedGroupIds = activeRoute?.units.choices?.[selectedGroupIndex] ?? [];
-  const canonicalPick = selectedGroupIndex > 0 ? selectedGroupIds.join('.') : '';
-  const rawPickForProjection = pickQuery.kind === 'explicit' ? pickQuery.raw : null;
-
-  const enemyQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.enemy : { kind: 'none' as const }), [queryState]);
-  const actionQuery = useMemo(
-    () => (queryState.kind === 'civ' ? queryState.action : { kind: 'valid' as const, values: { tight: false, field: false } }),
-    [queryState],
-  );
-  const enemyIntel: EnemyIntel = useMemo(() => (enemyQuery.kind === 'valid' ? enemyQuery.intel : NO_ENEMY), [enemyQuery]);
-  const enemySyntaxError = enemyQuery.kind === 'invalid' ? enemyQuery.reason : null;
-  const actionSyntaxError = actionQuery.kind === 'invalid' ? actionQuery.reason : null;
-  const actionSelection: DirectedActionSelection = useMemo(() => (actionQuery.kind === 'valid' ? actionQuery.values : {}), [actionQuery]);
-
-  const enemyKey = serializeEnemyKey(enemyQuery);
-  const actionKey = serializeActionKey(actionQuery);
-  const projectionKey =
-    activeRoute && !pickInvalid ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, enemyKey, actionKey) : '';
-
-  const cachedBundle = useMemo(
-    () =>
-      projectionKey && catalog && activeRoute
-        ? (getCachedProjectedBundle(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, enemyKey, actionKey, catalog) ?? null)
-        : null,
-    [actionKey, activeCivEn, activeRoute, canonicalPick, catalog, enemyKey, projectionKey],
-  );
-
-  const [projection, setProjection] = useState<ProjectionState>(INITIAL_PROJECTION);
-  const [projectionAttempt, setProjectionAttempt] = useState(0);
-  const [retryingCiv, setRetryingCiv] = useState<string | null>(null);
   const [editorState, setEditorState] = useState<{ search: string; open: boolean }>({ search: '', open: false });
   const editorOpen = editorState.search === location.search && editorState.open;
   const setEditorOpen = useCallback((open: boolean) => setEditorState({ search: location.search, open }), [location.search]);
-  const [setupExpanded, setSetupExpanded] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [pickAnnouncement, setPickAnnouncement] = useState('');
   const [adviceAnnouncement, setAdviceAnnouncement] = useState('');
-  const projectionSeqRef = useRef(0);
-
-  useEffect(() => {
-    if (!shouldLoad || !activeCivEn || !formationsData || !catalog || !activeRoute || pickInvalid || !projectionKey) return;
-    if (cachedBundle) return;
-    let live = true;
-    const seq = ++projectionSeqRef.current;
-    projectFormationWithEnemyCached(
-      formationsData,
-      activeCivEn,
-      activeRoute,
-      canonicalPick,
-      rawPickForProjection,
-      enemyKey,
-      actionKey,
-      { enemy: enemyIntel, enemySyntaxError, actionSyntaxError, selection: actionSelection },
-      catalog,
-    ).then(
-      (bundle) => {
-        if (!live || projectionSeqRef.current !== seq) return;
-        setProjection({ key: projectionKey, bundle, error: false });
-        setRetryingCiv(null);
-      },
-      () => {
-        if (!live || projectionSeqRef.current !== seq) return;
-        setProjection({ key: projectionKey, bundle: null, error: true });
-        setRetryingCiv(null);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [
-    actionKey,
-    actionSelection,
-    actionSyntaxError,
-    activeCivEn,
-    activeRoute,
-    cachedBundle,
-    canonicalPick,
-    catalog,
-    enemyIntel,
-    enemyKey,
-    enemySyntaxError,
-    formationsData,
-    pickInvalid,
-    projectionAttempt,
-    projectionKey,
-    rawPickForProjection,
-    shouldLoad,
-  ]);
-
-  const activeBundle = cachedBundle ?? (projection.key === projectionKey ? projection.bundle : null);
-  useEffect(() => {
-    if (activeBundle && activeCivEn && activeRoute && catalog) {
-      recordLastRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, activeBundle, catalog);
-    }
-  }, [activeBundle, activeCivEn, activeRoute, catalog]);
-  const previousPrefix = activeCivEn && activeRoute ? `${activeCivEn}|${activeRoute.age}|${activeRoute.id}|` : '';
-  const pendingSameRouteBundle =
-    !activeBundle && previousPrefix
-      ? projection.bundle && projection.key.startsWith(previousPrefix)
-        ? projection.bundle
-        : catalog && activeRoute
-          ? (getLastCachedRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, catalog) ?? null)
-          : null
-      : null;
-  const displayedBundle = activeBundle ?? pendingSameRouteBundle;
-  const projectionPending = Boolean(!activeBundle && pendingSameRouteBundle);
-  const projectionError = Boolean(projectionKey && projection.key === projectionKey && projection.error);
-  const anyResourcePending = corePending || treesPending || formationsPending;
-  const anyResourceError = coreError || treesError || formationsError;
-  const isRetrying = Boolean(retryingCiv === activeCivEn && (anyResourcePending || (!anyResourceError && !projectionError && !activeBundle)));
+  const [originAnnouncement, setOriginAnnouncement] = useState('');
+  const [switchNotice, setSwitchNotice] = useState<{ search: string; text: string } | null>(null);
+  const visibleSwitchNotice = switchNotice && switchNotice.search === location.search ? switchNotice.text : null;
 
   const baseRouteKey = activeCivEn && activeRoute ? `${activeCivEn}|${activeRoute.age}|${activeRoute.id}|${canonicalPick}` : '';
   const [costNotesState, setCostNotesState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
   const costNotesOpen = costNotesState.key === baseRouteKey && baseRouteKey ? costNotesState.open : false;
   const setCostNotesOpen = useCallback((open: boolean) => setCostNotesState({ key: baseRouteKey, open }), [baseRouteKey]);
+
+  const civAgeKey = activeCivEn ? `${activeCivEn}|${effectiveAge}` : '';
+  const [previewAgesState, setPreviewAgesState] = useState<{ key: string; ages: readonly FormationAge[] }>({ key: '', ages: [] });
+  const previewAges = previewAgesState.key === civAgeKey && civAgeKey ? previewAgesState.ages : [];
+  const setPreviewAges = useCallback((ages: readonly FormationAge[]) => setPreviewAgesState({ key: civAgeKey, ages }), [civAgeKey]);
+  const togglePreviewAge = useCallback(
+    (age: FormationAge) => {
+      setPreviewAgesState((prev) => {
+        const list = prev.key === civAgeKey ? prev.ages : [];
+        const next = list.includes(age) ? list.filter((a) => a !== age) : [...list, age];
+        return { key: civAgeKey, ages: next };
+      });
+    },
+    [civAgeKey],
+  );
 
   const entityReturn = useFormationsReturn({
     rootRef,
@@ -252,7 +126,34 @@ export default function FormationsPage() {
     blocked: !displayedBundle,
     costNotesOpen,
     onRestoreCostNotes: setCostNotesOpen,
+    previewAges,
+    onRestorePreviewAges: setPreviewAges,
   });
+
+  const originState = useFormationsOrigin({
+    queryState,
+    activeCivEn,
+    effectiveAge,
+    activeRouteId: activeRoute?.id,
+    activeRouteTitle: activeRoute?.title,
+    canonicalPick,
+    enemyQuery,
+    actionQuery,
+    ready: Boolean(queryState.kind === 'empty' || (formationsData && !needsCanonicalize)),
+    onRestored: setOriginAnnouncement,
+  });
+
+  // Fresh PUSH entry / civ switch / real age switch starts at page top so selected civ & age stay visible
+  const stateFocusRouteId = (location.state as { focusFormationRoute?: unknown } | null)?.focusFormationRoute;
+  const lastScrollTopKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (navigationType !== 'PUSH') return;
+    if (entityReturn.ownsRestore) return;
+    if (typeof stateFocusRouteId === 'string' && stateFocusRouteId) return;
+    if (lastScrollTopKeyRef.current === location.key) return;
+    lastScrollTopKeyRef.current = location.key;
+    window.scrollTo(0, 0);
+  }, [entityReturn.ownsRestore, location.key, navigationType, stateFocusRouteId]);
 
   useEffect(() => {
     const targetKind = pendingFocusRef.current;
@@ -277,7 +178,6 @@ export default function FormationsPage() {
   }, [activeBundle, editorOpen, location.search]);
 
   const consumedFocusKeyRef = useRef<string | null>(null);
-  const stateFocusRouteId = (location.state as { focusFormationRoute?: unknown } | null)?.focusFormationRoute;
   useEffect(() => {
     if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId) return;
     if (!displayedBundle || displayedBundle.view.route.id !== stateFocusRouteId) return;
@@ -308,6 +208,7 @@ export default function FormationsPage() {
     return { civ: activeCivEn, age: activeRoute.age, route: activeRoute.id, ...(canonicalPick ? { pick: canonicalPick } : {}) };
   }, [activeCivEn, activeRoute, canonicalPick]);
 
+  const noopExpandSetup = useCallback(() => {}, []);
   const enemyControls = useFormationsEnemyControls({
     displayedBundle,
     actionSelection,
@@ -316,31 +217,22 @@ export default function FormationsPage() {
     pendingFocusRef,
     editorSavedScrollYRef,
     setEditorOpen,
-    setSetupExpanded,
+    setSetupExpanded: noopExpandSetup,
     setAdviceAnnouncement,
   });
-
-  const handleRetry = useCallback(() => {
-    if (!activeCivEn) return;
-    setRetryingCiv(activeCivEn);
-    setProjection(INITIAL_PROJECTION);
-    if (catalog) clearCachedProjectedRoutes(activeCivEn, catalog);
-    if (anyResourceError) {
-      retryCoreTrees();
-      retryFormationsMod();
-    } else {
-      setProjectionAttempt((count) => count + 1);
-    }
-  }, [activeCivEn, anyResourceError, catalog, retryCoreTrees, retryFormationsMod]);
 
   const selectAge = useCallback(
     (nextAge: FormationAge, replace = false) => {
       if (!replace && nextAge === effectiveAge && !ageInvalid && !routeInvalid && !projectionError) return;
       setEditorOpen(false);
-      setSetupExpanded(false);
-      navigate(`/formations${buildFormationsSearch({ ...(activeCivEn ? { civ: activeCivEn } : {}), age: nextAge })}`, { replace, state: location.state });
+      setPreviewAges([]);
+      const nextSearch = buildFormationsSearch({ ...(activeCivEn ? { civ: activeCivEn } : {}), age: nextAge });
+      if (activeCivEn && !replace) {
+        setSwitchNotice({ search: nextSearch, text: `已切换到${AGE_FULL[nextAge]}。请重新填写敌情，重新选择调整和研究。` });
+      }
+      navigate(`/formations${nextSearch}`, { replace, state: location.state });
     },
-    [activeCivEn, ageInvalid, effectiveAge, location.state, navigate, projectionError, routeInvalid, setEditorOpen],
+    [activeCivEn, ageInvalid, effectiveAge, location.state, navigate, projectionError, routeInvalid, setEditorOpen, setPreviewAges],
   );
 
   const handleAgePickerChange = useCallback(
@@ -360,12 +252,16 @@ export default function FormationsPage() {
         if (anyResourceError || projectionError) handleRetry();
         return;
       }
-      setRetryingCiv(null);
+      clearRetryingCiv();
       setEditorOpen(false);
-      setSetupExpanded(false);
-      navigate(`/formations${buildFormationsSearch({ civ: nextEn, age: effectiveAge })}`);
+      setPreviewAges([]);
+      const nextSearch = buildFormationsSearch({ civ: nextEn, age: effectiveAge });
+      if (activeCivEn) {
+        setSwitchNotice({ search: nextSearch, text: '已更换我方文明，请重新选择路线与敌情。' });
+      }
+      navigate(`/formations${nextSearch}`);
     },
-    [activeCivEn, anyResourceError, effectiveAge, handleRetry, navigate, projectionError, setEditorOpen],
+    [activeCivEn, anyResourceError, clearRetryingCiv, effectiveAge, handleRetry, navigate, projectionError, setEditorOpen, setPreviewAges],
   );
 
   const handleSelectTab = useCallback(
@@ -410,6 +306,18 @@ export default function FormationsPage() {
     if (!activeCivEn || !activeRoute) return;
     navigateRouteParams({ civ: activeCivEn, route: activeRoute.id, age: activeRoute.age }, true);
   }, [activeCivEn, activeRoute, navigateRouteParams]);
+
+  const handleReturnToCurrent = useCallback(() => {
+    if (!activeRoute) return;
+    const heading = document.getElementById(formationAnchor(activeRoute.id));
+    if (!heading) return;
+    heading.focus({ preventScroll: true });
+    const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const rect = heading.getBoundingClientRect();
+    if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
+      window.scrollBy(0, rect.top - (topbarBottom + 16));
+    }
+  }, [activeRoute]);
 
   const loadingRouteHint = useMemo(() => {
     if (explicitRouteId === undefined) return undefined;
@@ -502,84 +410,156 @@ export default function FormationsPage() {
 
     const ageMismatch = queryState.kind === 'civ' && queryState.age.kind === 'explicit' && queryState.age.age !== activeRoute.age;
     return (
-      <section className="formations-result-card ds-panel" data-testid="formations-result">
-        <div className="formations-result-head">
-          <div className="formations-result-title-group">
-            <h2>{activeCiv.zh}配兵建议</h2>
-            <span className="formations-route-count num nw">{ageRoutes.length} 条路线</span>
+      <>
+        <section className="formations-result-card ds-panel" data-testid="formations-result">
+          <div className="formations-result-head">
+            <div className="formations-result-title-group">
+              <h2>{activeCiv.zh}配兵建议</h2>
+              <span className="formations-route-count num nw">{ageRoutes.length} 条路线</span>
+            </div>
+            {!editorOpen && (
+              <FormationCopyLink
+                key={location.search}
+                shareParams={shareParams}
+                disabled={hasConflict}
+                disabledHint="当前存在冲突参数，请先更正后再复制链接"
+              />
+            )}
           </div>
-          {!editorOpen && (
-            <FormationCopyLink
-              key={location.search}
-              shareParams={shareParams}
-              disabled={hasConflict}
-              disabledHint="当前存在冲突参数，请先更正后再复制链接"
-            />
+          {ageMismatch && (
+            <p className="formation-age-restore-note" role="status" data-testid="formation-age-restore-note">
+              已按这条路线恢复到{AGE_SHORT[activeRoute.age]}时代。复制链接会保留这个时代。
+            </p>
           )}
-        </div>
-        {ageMismatch && (
-          <p className="formation-age-restore-note" role="status" data-testid="formation-age-restore-note">
-            已按这条路线恢复到{AGE_SHORT[activeRoute.age]}时代。复制链接会保留这个时代。
-          </p>
-        )}
-        <FormationRouteTabs
-          routes={ageRoutes.map((route) => ({
-            id: route.id,
-            title: route.title,
-            ageLabel: AGE_FULL[route.age],
-            candidate: route.candidate === true,
-          }))}
-          activeId={activeRoute.id}
-          onSelect={handleSelectTab}
-        />
-        {displayedBundle ? (
-          <FormationRoutePanel
-            key={`${activeCiv.en}:${activeRoute.id}`}
-            view={displayedBundle.view}
-            directed={displayedBundle.directed}
-            civ={activeCiv.en}
-            catalog={catalog}
-            multiRoute={ageRoutes.length > 1}
-            editorOpen={editorOpen}
-            projectionPending={projectionPending}
-            enemyHeadingRef={enemyHeadingRef}
-            enemyTriggerRef={enemyTriggerRef}
-            adviceHeadingRef={adviceHeadingRef}
-            pickAnnouncement={pickAnnouncement}
-            adviceAnnouncement={adviceAnnouncement}
-            costNotesOpen={costNotesOpen}
-            onCostNotesOpenChange={setCostNotesOpen}
-            onEntityClick={entityReturn.rememberEntityClick}
-            onSelectGroup={handleSelectGroup}
-            onOpenEnemyEditor={enemyControls.handleOpenEnemyEditor}
-            onCancelEnemyEditor={enemyControls.handleCancelEnemyEditor}
-            onSubmitKind={enemyControls.handleSubmitKind}
-            onSubmitSpecific={enemyControls.handleSubmitSpecific}
-            onClearEnemy={enemyControls.handleClearEnemy}
-            onClearInvalidEnemy={enemyControls.handleClearInvalidEnemy}
-            onRestoreOriginal={enemyControls.handleRestoreOriginal}
-            onAdoptProposal={enemyControls.handleAdoptProposal}
-            onUndoProposal={enemyControls.handleUndoProposal}
-            onToggleTight={enemyControls.handleToggleTight}
-            onToggleFieldDrop={enemyControls.handleToggleFieldDrop}
-            onToggleDeclaredTech={enemyControls.handleToggleDeclaredTech}
-            onToggleSeenOnly={enemyControls.handleToggleSeenOnly}
-            onToggleExample={enemyControls.handleToggleExample}
+          <FormationRouteTabs
+            routes={ageRoutes.map((route) => ({
+              id: route.id,
+              title: route.title,
+              ageLabel: AGE_FULL[route.age],
+              candidate: route.candidate === true,
+            }))}
+            activeId={activeRoute.id}
+            onSelect={handleSelectTab}
           />
-        ) : (
-          <div className="formation-card formation-panel-loading" role="status">
-            正在加载当前路线…
-          </div>
+          {displayedBundle ? (
+            <FormationRoutePanel
+              key={`${activeCiv.en}:${activeRoute.id}`}
+              view={displayedBundle.view}
+              directed={displayedBundle.directed}
+              civ={activeCiv.en}
+              catalog={catalog}
+              multiRoute={ageRoutes.length > 1}
+              editorOpen={editorOpen}
+              projectionPending={projectionPending}
+              enemyHeadingRef={enemyHeadingRef}
+              enemyTriggerRef={enemyTriggerRef}
+              adviceHeadingRef={adviceHeadingRef}
+              pickAnnouncement={pickAnnouncement}
+              adviceAnnouncement={adviceAnnouncement}
+              costNotesOpen={costNotesOpen}
+              onCostNotesOpenChange={setCostNotesOpen}
+              onEntityClick={entityReturn.rememberEntityClick}
+              onSelectGroup={handleSelectGroup}
+              onOpenEnemyEditor={enemyControls.handleOpenEnemyEditor}
+              onCancelEnemyEditor={enemyControls.handleCancelEnemyEditor}
+              onSubmitKind={enemyControls.handleSubmitKind}
+              onSubmitSpecific={enemyControls.handleSubmitSpecific}
+              onClearEnemy={enemyControls.handleClearEnemy}
+              onClearInvalidEnemy={enemyControls.handleClearInvalidEnemy}
+              onRestoreOriginal={enemyControls.handleRestoreOriginal}
+              onAdoptProposal={enemyControls.handleAdoptProposal}
+              onUndoProposal={enemyControls.handleUndoProposal}
+              onToggleTight={enemyControls.handleToggleTight}
+              onToggleFieldDrop={enemyControls.handleToggleFieldDrop}
+              onToggleDeclaredTech={enemyControls.handleToggleDeclaredTech}
+              onToggleSeenOnly={enemyControls.handleToggleSeenOnly}
+              onToggleExample={enemyControls.handleToggleExample}
+            />
+          ) : (
+            <div className="formation-card formation-panel-loading" role="status">
+              正在加载当前路线…
+            </div>
+          )}
+        </section>
+
+        {!editorOpen && displayedBundle && (
+          <FormationTriAgePath
+            civEn={activeCiv.en}
+            civZh={activeCiv.zh}
+            effectiveAge={effectiveAge}
+            allRoutes={allRoutes}
+            currentBundle={displayedBundle}
+            catalog={catalog}
+            formationsData={formationsData}
+            enemy={displayedBundle.directed.enemy}
+            enemyKey={enemyKey}
+            tightActive={displayedBundle.directed.tightActive}
+            expandedAges={previewAges}
+            onTogglePreviewAge={togglePreviewAge}
+            onReturnToCurrent={handleReturnToCurrent}
+            onSwitchAge={(nextAge) => selectAge(nextAge)}
+            onEntityClick={entityReturn.rememberEntityClick}
+          />
         )}
-      </section>
+      </>
     );
   };
 
   const agePickerValue = ageInvalid ? '' : String(effectiveAge);
+  const canEditEnemy = Boolean(activeCiv && displayedBundle && !routeInvalid && !pickInvalid);
 
   return (
     <section className="pane formations-page" data-testid="formations-page" ref={rootRef}>
-      <ToolPageHeader flush title="阵容推荐" description="按时代选兵，侦察后再调整。适用于一对一常规陆战。" />
+      <ToolPageHeader
+        flush
+        kicker="策略参考"
+        title="阵容推荐"
+        description="先看我方能出什么，再根据侦察决定是否换兵。"
+        dock={
+          <button
+            type="button"
+            className="fm-help-toggle"
+            data-testid="fm-help-toggle"
+            aria-expanded={helpOpen}
+            aria-controls="fm-help-panel"
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            <Icon name="circle-help" />
+            <span>怎么用</span>
+          </button>
+        }
+      />
+
+      {helpOpen && (
+        <section id="fm-help-panel" className="fm-help-panel ds-panel" data-testid="fm-help-panel" aria-label="使用说明">
+          <p>
+            适用于一对一常规陆战。先选择文明和时代，查看当前路线。只报看到的敌情，读完换兵条件再点「选用调整」。预览其他时代不会改动本次测算。
+          </p>
+          <button type="button" className="fm-btn fm-btn-sm" onClick={() => setHelpOpen(false)}>
+            收起说明
+          </button>
+        </section>
+      )}
+
+      <FormationOriginBar
+        origin={originState.origin}
+        activeCivEn={activeCivEn}
+        activeCivZh={activeCiv?.zh}
+        changedLabels={originState.changedLabels}
+        restoreAnnouncement={originAnnouncement}
+        onBackToCivDetail={originState.handleBackToCivDetail}
+        onRestoreOrigin={originState.handleRestoreOrigin}
+      />
+
+      {visibleSwitchNotice && (
+        <div className="fm-switch-notice" role="status" data-testid="fm-switch-notice">
+          <span>{visibleSwitchNotice}</span>
+          <button type="button" className="fm-btn fm-btn-sm" onClick={() => setSwitchNotice(null)}>
+            知道了
+          </button>
+        </div>
+      )}
+
       <FormationsConditionBar
         activeCivEn={activeCivEn}
         activeCivZh={activeCiv?.zh}
@@ -587,12 +567,15 @@ export default function FormationsPage() {
         agePickerValue={agePickerValue}
         civInvalid={queryState.kind === 'invalid-civ'}
         ageInvalid={ageInvalid}
+        enemy={displayedBundle?.directed.enemy ?? NO_ENEMY}
         hasValidEnemy={hasValidEnemy}
-        setupExpanded={setupExpanded}
-        onExpandSetup={setSetupExpanded}
+        canEditEnemy={canEditEnemy}
+        editorOpen={editorOpen}
         onPickCiv={handlePickCiv}
         onAgeChange={handleAgePickerChange}
+        onOpenEnemyEditor={enemyControls.handleOpenEnemyEditor}
       />
+
       {renderContent()}
     </section>
   );

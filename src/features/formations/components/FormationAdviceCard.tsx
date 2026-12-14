@@ -98,7 +98,7 @@ export function FormationAdviceCard({
             </div>
           </div>
           <div className="fm-diff-col">
-            <span className="fm-diff-label">调整后</span>
+            <span className="fm-diff-label">{directed.adopted ? '调整后 · 已选用' : '调整后 · 尚未选用'}</span>
             <div className="fm-diff-units">
               {proposal.proposedUnits.map((uid) => {
                 const u = catalog.core.unitById[uid];
