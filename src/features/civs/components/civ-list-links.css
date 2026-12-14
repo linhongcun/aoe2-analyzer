@@ -1,31 +1,29 @@
-/* issue 1828：文明目录双入口（直达链接 + 独立速览按钮）与五态视觉，仅消费语义令牌 */
-#list #grid > .card { color: inherit; text-decoration: none; }
+/* 文明目录每卡两站（名称直达链接 + 覆盖卡面速览按钮）与五态视觉，仅消费语义令牌 */
+#list #grid > .card {
+  color: inherit;
+  text-decoration: none;
+}
 #list #grid > .card .civ-card-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
+  padding-right: 76px;
   min-width: 0;
 }
 #list #grid > .card .civ-card-link {
-  display: flex;
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
   align-items: center;
-  flex: 1 1 auto;
-  gap: 14px;
-  min-width: 0;
+  flex: 0 1 auto;
+  min-width: 44px;
   min-height: 44px;
+  padding: 2px 4px;
+  margin: -2px -4px;
   border-radius: var(--radius-sm);
   color: inherit;
   text-decoration: none;
   cursor: pointer;
-}
-/* issue 2052：拉伸伪元素覆盖整卡热区，速览按钮以更高层叠独立隔离 */
-#list #grid > .card .civ-card-link::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: var(--radius-md);
 }
 #list #grid > .card .civ-card-link:hover .civ-zh {
   color: var(--color-accent);
@@ -33,62 +31,89 @@
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
 }
-#list #grid > .card .civ-preview-btn {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  gap: 5px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 11px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-#list #grid > .card .civ-preview-btn .ic {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 auto;
-  color: var(--color-muted);
-}
-#list #grid > .card .civ-preview-btn:hover {
-  border-color: var(--color-accent-border);
-  background: var(--color-surface);
-  color: var(--color-accent);
-}
-#list #grid > .card .civ-preview-btn:hover .ic { color: var(--color-accent); }
-#list #grid > .card .civ-preview-btn[aria-pressed='true'],
-#list #grid > .card .civ-preview-btn[aria-pressed='true']:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-#list #grid > .card .civ-preview-btn[aria-pressed='true'] .ic,
-#list #grid > .card .civ-preview-btn[aria-pressed='true']:hover .ic {
-  color: var(--color-on-accent);
-}
 #list #grid > .card .civ-card-link:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-#list #grid > .card .civ-preview-btn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   box-shadow: var(--focus-ring);
 }
 
-/* issue 1831：默认网格卡身份区与玩法区二段式编排、补充标签与桌面等高内聚 */
+/* 覆盖整卡的原生按钮：位于名称链接下层，点击非名称区域均只选中并速览当前文明 */
+#list #grid > .card .civ-preview-btn {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+#list #grid > .card .civ-preview-btn:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+#list #grid > .card .civ-preview-pill {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+#list #grid[data-view='compact'] > .card .civ-preview-pill {
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+}
+#list #grid > .card .civ-preview-pill .ic {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--color-muted);
+}
+
+/* 回程标记：在非展开态显示勾形与「刚查看」 */
+#list #grid > .card .civ-return-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--color-link);
+  border-radius: var(--radius-pill);
+  background: var(--color-link-soft);
+  color: var(--color-link);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+#list #grid > .card .civ-return-badge .ic {
+  width: 13px;
+  height: 13px;
+}
+
+/* 网格卡身份区与玩法区 */
 #list #grid > .card .civ-card-identity {
   display: flex;
   flex-direction: column;
@@ -99,16 +124,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-height: 22px;
-  gap: 6px var(--space-2);
+  min-height: 24px;
+  gap: 6px;
   min-width: 0;
-}
-#list #grid > .card .civ-identity-meta .civ-type {
-  margin: 0;
-  color: var(--color-accent);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.45;
 }
 #list #grid > .card .civ-identity-meta .civ-type-badges {
   display: inline-flex;
@@ -141,68 +159,107 @@
   border-top: 1px solid var(--color-line);
 }
 #list #grid > .card .civ-card-playstyle .civ-bonus-preview {
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 0;
-  color: var(--color-text);
+  color: var(--color-text-2);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+#list #grid[data-count='1'] > .card .civ-card-playstyle .civ-bonus-preview {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
 }
 #list #grid > .card .civ-card-playstyle .civ-unique {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
 }
-#list #grid > .card .civ-card-playstyle .civ-unique-label { border: 1px solid transparent; }
+#list #grid > .card .civ-card-playstyle .civ-unique-label {
+  border: 1px solid transparent;
+}
 
-/* 回程持久边线态先声明，速览激活态后声明：同卡预览时激活态优先，关闭后回显回程边线 */
+/* 五态层级：默认 -> 主按钮悬停 -> 回程 -> 选中收起 -> 选中展开 */
+#list #grid > .card:not(.is-selected):not(.is-return-target):has(.civ-preview-btn:hover) {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+  box-shadow: var(--shadow-1);
+}
+#list #grid[data-view='compact'] > .card:not(.is-selected):not(.is-return-target):has(.civ-preview-btn:hover) {
+  border-color: var(--color-line);
+  background: var(--color-surface-2);
+  box-shadow: none;
+}
+#list #grid > .card:has(.civ-preview-btn:hover) .civ-preview-pill {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+#list #grid > .card:has(.civ-preview-btn:hover) .civ-preview-pill .ic {
+  color: var(--color-accent);
+}
+
 #list #grid > .card.is-return-target {
   border-color: var(--color-link);
   background: var(--color-surface);
   box-shadow: inset 0 0 0 1px var(--color-link);
 }
+#list #grid > .card.is-selected {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-accent-border);
+}
+#list #grid > .card.is-selected .civ-preview-pill,
+#list #grid > .card.is-selected:has(.civ-preview-btn:hover) .civ-preview-pill {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+#list #grid > .card.is-selected .civ-preview-pill .ic,
+#list #grid > .card.is-selected:has(.civ-preview-btn:hover) .civ-preview-pill .ic {
+  color: var(--color-accent);
+}
+
 #list #grid > .card.is-previewing {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent-border);
+}
+#list #grid > .card.is-previewing .civ-preview-pill,
+#list #grid > .card.is-previewing:has(.civ-preview-btn:hover) .civ-preview-pill {
   border-color: var(--color-accent);
-  background: var(--color-surface-2);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+#list #grid > .card.is-previewing .civ-preview-pill .ic,
+#list #grid > .card.is-previewing:has(.civ-preview-btn:hover) .civ-preview-pill .ic {
+  color: var(--color-on-accent);
 }
 #list #grid > .card.is-previewing .civ-identity-meta .civ-type-badge,
-#list #grid > .card.is-previewing .civ-card-playstyle .civ-unique-label {
+#list #grid > .card.is-previewing .civ-card-playstyle .civ-unique-label,
+#list #grid > .card.is-previewing .civ-crest {
   border-color: var(--color-border);
   background: var(--color-surface);
 }
-/* issue 2052：网格整卡悬停与整卡聚焦环，仅联动主链接不响应速览按钮 */
-#list #grid > .card:not(.is-previewing):not(.is-return-target):has(.civ-card-link:hover) {
-  border-color: var(--color-accent-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-}
-#list #grid > .card.is-return-target:has(.civ-card-link:hover) {
-  box-shadow: inset 0 0 0 1px var(--color-link), var(--shadow-1);
-}
-#list #grid > .card.is-previewing:has(.civ-card-link:hover) {
-  box-shadow: inset 0 0 0 1px var(--color-accent), var(--shadow-1);
-}
-#list #grid > .card:has(.civ-card-link:focus-visible) {
+
+/* 键盘焦点环：名称单独成环，卡面主按钮环住整卡/整行（紧凑首末行内收 -4px 防裁切） */
+#list #grid[data-view='grid'] > .card:has(.civ-preview-btn:focus-visible) {
   z-index: 2;
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  box-shadow: var(--focus-ring);
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
 }
-#list #grid > .card.is-return-target:has(.civ-card-link:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--color-link), var(--focus-ring);
+#list #grid[data-view='compact'] > .card:has(.civ-preview-btn:focus-visible) {
+  z-index: 2;
+  outline: 3px solid var(--color-focus);
+  outline-offset: -4px;
+  border-radius: var(--radius-sm);
 }
-#list #grid > .card.is-previewing:has(.civ-card-link:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--color-accent), var(--focus-ring);
-}
-@media (max-width: 720px) {
-  #list #grid > .card .civ-card-link { gap: var(--space-3); }
-  #list #grid > .card .civ-preview-btn { padding: 0 10px; }
-  #list #grid > .card .civ-preview-btn::before {
-    content: '';
-    position: absolute;
-    inset: -13px -13px -5px -7px;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
-  #list #grid > .card .civ-preview-btn { transition: none; }
+  #list #grid > .card .civ-preview-pill {
+    transition: none;
+  }
 }

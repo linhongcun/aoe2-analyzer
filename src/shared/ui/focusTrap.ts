@@ -3,6 +3,9 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 export const DEFAULT_FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+export const DRAWER_FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
 export const PICKER_FOCUSABLE_SELECTOR = 'input:not([disabled]), button:not([disabled]), [role="listbox"][tabindex="0"]';
 
 export function visibleFocusables(container: HTMLElement | null, selector = DEFAULT_FOCUSABLE_SELECTOR): HTMLElement[] {

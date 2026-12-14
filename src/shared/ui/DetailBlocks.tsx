@@ -84,19 +84,51 @@ export function CopyPageLink({
   label = '复制链接',
   className,
   syncLabelWithVisibleText = false,
-}: { variant?: 'default' | 'icon'; label?: string; className?: string; syncLabelWithVisibleText?: boolean } = {}) {
+  searchOverride,
+  disabled = false,
+  resetKey,
+}: {
+  variant?: 'default' | 'icon';
+  label?: string;
+  className?: string;
+  syncLabelWithVisibleText?: boolean;
+  searchOverride?: string;
+  disabled?: boolean;
+  resetKey?: string;
+} = {}) {
   const loc = useLocation();
+  const effectiveSearch = searchOverride !== undefined ? searchOverride : loc.search;
+  const activeKey = resetKey ?? `${loc.pathname}|${effectiveSearch}`;
   const [state, setState] = useState<'idle' | 'copied' | 'fallback'>('idle');
   const [fallbackUrl, setFallbackUrl] = useState('');
+  const [observedKey, setObservedKey] = useState(activeKey);
   const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const fallbackInputRef = useRef<HTMLInputElement>(null);
+  if (observedKey !== activeKey) {
+    setObservedKey(activeKey);
+    if (state !== 'idle') setState('idle');
+    if (fallbackUrl !== '') setFallbackUrl('');
+  }
   const isIcon = variant === 'icon';
+  useEffect(() => {
+    clearTimeout(timer.current);
+  }, [activeKey]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (state !== 'fallback' || isIcon) return;
+    const input = fallbackInputRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }, [state, fallbackUrl, isIcon]);
   const copy = async () => {
+    if (disabled) return;
     clearTimeout(timer.current);
     let url = window.location.href;
     try {
       const { sharePageUrl } = await import('../../domain/sharePage');
-      url = sharePageUrl(loc.pathname, loc.search, document.baseURI);
+      const searchPart = effectiveSearch ? (effectiveSearch.startsWith('?') ? effectiveSearch : `?${effectiveSearch}`) : '';
+      url = sharePageUrl(loc.pathname, searchPart, document.baseURI);
       await navigator.clipboard.writeText(url);
       setState('copied');
       timer.current = setTimeout(() => setState('idle'), 2000);
@@ -112,6 +144,7 @@ export function CopyPageLink({
         className={isIcon ? (state === 'copied' ? 'detail-copy-button is-icon-only is-copied' : 'detail-copy-button is-icon-only') : 'detail-copy-button'}
         aria-label={!isIcon && syncLabelWithVisibleText && state === 'copied' ? '链接已复制' : label}
         title={isIcon ? label : undefined}
+        disabled={disabled}
         onClick={copy}
       >
         <Icon name={state === 'copied' ? 'check' : 'copy'} />
@@ -137,7 +170,7 @@ export function CopyPageLink({
       {state === 'fallback' && (
         <label className="detail-copy-fallback">
           请复制页面链接
-          <input readOnly value={fallbackUrl} onFocus={(e) => e.currentTarget.select()} />
+          <input ref={fallbackInputRef} readOnly value={fallbackUrl} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />
         </label>
       )}
     </div>
