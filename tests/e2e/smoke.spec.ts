@@ -69,11 +69,14 @@ test('Franks Paladin full tech = 192 HP', async ({ page }) => {
 
 test('civ card click opens detail, unique unit link opens unit page', async ({ page }) => {
   await page.goto('./#list');
-  const card = page.locator('#grid .card', { hasText: 'Armenians' });
-  await card.locator('.civ-preview-btn').click();
-  await expect(page.getByRole('complementary', { name: '文明速览' })).toBeVisible();
+  const franks = page.locator('#grid .card[data-civ="Franks"]');
+  await franks.locator('.civ-preview-btn').click();
+  const preview = page.getByRole('complementary', { name: '文明速览' });
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText('法兰克');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('complementary', { name: '文明速览' })).toBeHidden();
+  await expect(preview).toBeHidden();
+  const card = page.locator('#grid .card', { hasText: 'Armenians' });
   await card.locator('.civ-card-link').click();
   await expect(page.locator('#detail h1')).toContainText('Armenians');
   await page.locator('[data-testid="civ-unique-units"] a').first().click();
