@@ -12,9 +12,6 @@ const BERSERK_TITLE = '酋长精锐狂战士＋精锐掷矛手';
 const TARGET_TITLE = '博格斯维加尔劲弩手＋酋长护卫（长枪兵／冠军剑士）';
 const BERSERK_WEAKNESS = '维京无长戟兵、火枪手、手推炮、重型投石车、重装骑马弩、翼骑、游侠与骑射';
 const TARGET_WEAKNESS = '劲弩缺扳指，长枪不能升长戟。对纯重骑或缺金时用长枪。重骑混弓时，已研酋长且能供双金再考虑冠军。酋长也强化长枪';
-const BERSERK_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '463', '602'];
-const TARGET_TECHS = ['47', '49', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '463', '602'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
@@ -25,7 +22,6 @@ type RouteDef = {
   id: string;
   title: string;
   weakness: string;
-  techs: readonly string[];
   units: readonly { id: number; zh: string }[];
   rows: readonly { uid: string; qty: string }[];
   productionRows: readonly { unit: number; building: number; count: string }[];
@@ -36,7 +32,6 @@ const ROUTES: readonly RouteDef[] = [
     id: BERSERK_ID,
     title: BERSERK_TITLE,
     weakness: BERSERK_WEAKNESS,
-    techs: BERSERK_TECHS,
     units: [
       { id: 694, zh: '精锐狂战士' },
       { id: 6, zh: '精锐掷矛手' },
@@ -54,7 +49,6 @@ const ROUTES: readonly RouteDef[] = [
     id: TARGET_ID,
     title: TARGET_TITLE,
     weakness: TARGET_WEAKNESS,
-    techs: TARGET_TECHS,
     units: [
       { id: 492, zh: '劲弩手' },
       { id: 358, zh: '长枪兵' },
@@ -74,6 +68,10 @@ const [BERSERK_ROUTE, TARGET_ROUTE] = ROUTES;
 
 function directRoute(route: RouteDef): string {
   return `/formations?civ=${CIV}&route=${route.id}`;
+}
+
+function enemyRoute(route: RouteDef): string {
+  return `/formations?civ=${CIV}&route=${route.id}&kind=rush&eg=1`;
 }
 
 function directUrlPattern(route: RouteDef): RegExp {
@@ -97,17 +95,14 @@ function expectVikingsDuelQuery(params: URLSearchParams, route: RouteDef): void 
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(CIV);
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('567');
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -145,10 +140,11 @@ function expectVikingsProductionQuery(params: URLSearchParams, route: RouteDef):
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Vikings formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Vikings formation production href');
   return { duel, production };
 }
 
@@ -238,11 +234,16 @@ test('维京双工具默认解码、混编手换冠军重算与生产手换冠�
   test.setTimeout(300_000);
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    expect((await readActionHrefs(page)).duel).toBeNull();
+    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+
+    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
-    expectVikingsDuelQuery(queryFromHref(initialActions.duel), route);
+    expect(initialActions.duel).toBeTruthy();
+    expectVikingsDuelQuery(queryFromHref(initialActions.duel!), route);
     expectVikingsProductionQuery(queryFromHref(initialActions.production), route);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectVikingsDuelQuery(hashParams(page), route);
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', route.rows[0]!.uid);
@@ -263,17 +264,16 @@ test('维京双工具默认解码、混编手换冠军重算与生产手换冠�
         { uid: '492', qty: '10' },
         { uid: '567', qty: '10' },
       ]);
-      expect(edited.input.a.techs).toEqual([...TARGET_TECHS]);
-      expect(edited.input.a.techs).toEqual(expect.arrayContaining(['463', '49']));
+      expect(edited.input.a.techs).toEqual([]);
       await expect(page.locator('.mix-field-error')).toHaveCount(0);
       await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
       await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
     }
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
 
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectVikingsProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {
@@ -290,9 +290,9 @@ test('维京双工具默认解码、混编手换冠军重算与生产手换冠�
       expect(hashParams(page).get('techs')).toBe('');
     }
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
-    expectVikingsDuelQuery(queryFromHref(initialActions.duel), route);
+    expectVikingsDuelQuery(queryFromHref(initialActions.duel!), route);
     expectVikingsProductionQuery(queryFromHref(initialActions.production), route);
   }
 });

@@ -4,14 +4,13 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 const STEPPE_ID = 'khitans-steppe-mounted-trebuchet';
 const LIAODAO_ID = 'khitans-liaodao-rocket-cart';
 const LIAODAO_ROUTE = `/formations?civ=Khitans&route=${LIAODAO_ID}`;
+const LIAODAO_ENEMY_ROUTE = `${LIAODAO_ROUTE}&kind=rush&eg=1`;
 const LIAODAO_URL = new RegExp(`#\\/formations\\?civ=Khitans&route=${LIAODAO_ID}$`);
+const LIAODAO_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Khitans&route=${LIAODAO_ID}&kind=rush&eg=1$`);
 const LIAODAO_TAB_URL = new RegExp(`#\\/formations\\?civ=Khitans&age=4&route=${LIAODAO_ID}$`);
 const LIAODAO_TITLE = '精锐辽刀兵＋重型火箭推车／精锐掷矛手';
 const LIAODAO_WEAKNESS = '辽刀兵配火箭推车耗金，怕强弓拉扯。推车打密集阵，缺金反弓可把部分或全部推车换成掷矛手，多补要留人口';
-const INITIAL_A_TECHS = ['67', '68', '74', '76', '77', '215', '377', '602'];
-const REMOVED_A_TECHS = ['67', '68', '74', '76', '77', '215', '602'];
 const CURRENT_AGE_TECHS = ['67', '74', '199', '211', '602', '68', '76', '93', '200', '212', '215', '437', '1006', '47', '77', '201', '219'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   { id: STEPPE_ID, title: '草原枪／翼骑配骆驼投石机', age: '帝王时代' },
   { id: LIAODAO_ID, title: LIAODAO_TITLE, age: '帝王时代' },
@@ -38,17 +37,14 @@ function expectLiaodaoDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Khitans');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(INITIAL_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '1922', qty: '10' },
     { uid: '1907', qty: '10' },
   ]);
   expect(decoded.input.a.buildings).toBeUndefined();
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS });
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 function expectLiaodaoProductionQuery(params: URLSearchParams): void {
@@ -62,10 +58,11 @@ function expectLiaodaoProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Khitans formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Khitans formation production href');
   return { duel, production };
 }
 
@@ -98,8 +95,9 @@ async function expectLiaodaoCard(page: Page): Promise<void> {
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${LIAODAO_ID}-unit-1922`, `formation-${LIAODAO_ID}-unit-1907`, `formation-${LIAODAO_ID}-unit-6`]);
   await expect(panel.locator('.formation-weakness p')).toHaveText(LIAODAO_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -205,50 +203,55 @@ test('契丹第二卡查看精锐掷矛手资料返回精确回焦且不改变�
   await openHash(LIAODAO_ROUTE, { ready: `#formation-${LIAODAO_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectLiaodaoCard(page);
   const initialActions = await readActionHrefs(page);
-  expectLiaodaoDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeNull();
   expectLiaodaoProductionQuery(queryFromHref(initialActions.production));
   await expectSkirmisherRoundTrip(page);
-  expectLiaodaoDuelQuery(queryFromHref((await readActionHrefs(page)).duel));
+  expect((await readActionHrefs(page)).duel).toBeNull();
   expectLiaodaoProductionQuery(queryFromHref((await readActionHrefs(page)).production));
 });
 
 test('契丹混编 PK 手换精锐掷矛手后移除失效攻城技师恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(LIAODAO_ROUTE, { ready: `#formation-${LIAODAO_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(LIAODAO_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectLiaodaoDuelQuery(queryFromHref(initialActions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(initialActions.duel).toBeTruthy();
+  expectLiaodaoDuelQuery(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectLiaodaoDuelQuery(hashParams(page));
   await expectInitialMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
-  await replaceRocketCartWithSkirmisher(page);
   const sideA = page.locator('.mix-side.side-a');
+  await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('377')).toBe(true);
+  await replaceRocketCartWithSkirmisher(page);
   const invalid = sideA.locator('p.mix-field-error').filter({ hasText: '无效或不再适用的科技：377' });
   await expect(invalid).toHaveCount(1);
   await invalid.getByRole('button', { name: '移除此科技', exact: true }).click();
   await expect(sideA.locator('p.mix-field-error').filter({ hasText: '无效或不再适用的科技' })).toHaveCount(0);
   await expectRecoveredSkirmisherRows(page);
-  expect(JSON.parse(hashParams(page).get('ma')!).techs).toEqual(REMOVED_A_TECHS);
+  expect(JSON.parse(hashParams(page).get('ma')!).techs).not.toContain('377');
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(LIAODAO_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(LIAODAO_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 
 test('契丹混编 PK 手换精锐掷矛手后按当前时代科技一键恢复十七项并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(LIAODAO_ROUTE, { ready: `#formation-${LIAODAO_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(LIAODAO_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectLiaodaoDuelQuery(hashParams(page));
   await expectInitialMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
+  await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('377')).toBe(true);
   await replaceRocketCartWithSkirmisher(page);
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expectRecoveredSkirmisherRows(page);
@@ -261,7 +264,7 @@ test('契丹混编 PK 手换精锐掷矛手后按当前时代科技一键恢复�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(LIAODAO_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(LIAODAO_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 

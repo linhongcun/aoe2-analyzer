@@ -7,15 +7,13 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 const FIRST_ID = 'saracens-hussar-mameluke';
 const SECOND_ID = 'saracens-hussar-arbalester-zero-castle';
 const FIRST_ROUTE = `/formations?civ=Saracens&route=${FIRST_ID}`;
+const FIRST_ENEMY_ROUTE = `/formations?civ=Saracens&route=${FIRST_ID}&kind=rush&eg=1`;
 const FIRST_URL = new RegExp(`#\\/formations\\?civ=Saracens&route=${FIRST_ID}$`);
 const FIRST_TAB_URL = new RegExp(`#\\/formations\\?civ=Saracens&age=4&route=${FIRST_ID}$`);
 const FIRST_TITLE = '精锐马穆鲁克配翼骑兵或精锐掷矛手';
 const FIRST_WEAKNESS = '有侧路用翼骑，长戟挡路可换掷矛压弓。无城堡难补马穆鲁克，遇重骑可另试重装骆驼配劲弩。';
 const SECOND_TITLE = '零城堡满配翼骑兵＋劲弩手';
 const SECOND_WEAKNESS = '缺长戟和重型骑士使前排上限偏低，纯零城堡路线正面怕双金强阵';
-const FIRST_A_TECHS = ['39', '67', '68', '75', '80', '81', '82', '435'];
-const SECOND_A_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   {
@@ -26,7 +24,6 @@ const ROUTES = [
       { uid: '556', qty: '10' },
       { uid: '441', qty: '10' },
     ],
-    techs: FIRST_A_TECHS,
     productionRows: [
       { unit: 556, building: 82, count: '1' },
       { unit: 441, building: 101, count: '1' },
@@ -41,7 +38,6 @@ const ROUTES = [
       { uid: '441', qty: '10' },
       { uid: '492', qty: '10' },
     ],
-    techs: SECOND_A_TECHS,
     productionRows: [
       { unit: 441, building: 101, count: '1' },
       { unit: 492, building: 87, count: '1' },
@@ -73,16 +69,13 @@ function expectSaracensDuelQuery(params: URLSearchParams, route: SaracensRoute):
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Saracens');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -121,10 +114,11 @@ function expectSaracensProductionQuery(params: URLSearchParams, route: SaracensR
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Saracens formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Saracens formation production href');
   return { duel, production };
 }
 
@@ -140,17 +134,17 @@ async function expectRouteCard(page: Page, route: SaracensRoute): Promise<void> 
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
   if (route.id === FIRST_ID) {
     await expect(panel.locator('.formation-choice')).toHaveCount(2);
     await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(panel.locator('.formation-choice').nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-    await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力');
     const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
     expect(entityIds).toEqual([`formation-${FIRST_ID}-unit-556`, `formation-${FIRST_ID}-unit-441`, `formation-${FIRST_ID}-unit-6`]);
   } else {
     await expect(panel.locator('.formation-choice')).toHaveCount(0);
-    await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
     const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
     expect(entityIds).toEqual([`formation-${SECOND_ID}-unit-441`, `formation-${SECOND_ID}-unit-492`]);
   }
@@ -235,7 +229,7 @@ test('萨拉森共现翼骑兵双卡独立回焦且查看精锐掷矛手不改�
   await openHash(FIRST_ROUTE, { ready: `#formation-${FIRST_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectRouteCard(page, ROUTES[0]);
   const firstActions = await readActionHrefs(page);
-  expectSaracensDuelQuery(queryFromHref(firstActions.duel), ROUTES[0]);
+  expect(firstActions.duel).toBeNull();
   expectSaracensProductionQuery(queryFromHref(firstActions.production), ROUTES[0]);
   await expectEntityRoundTrip(page, ROUTES[0], { id: 441, zh: '翼骑兵' });
   expect(await readActionHrefs(page)).toEqual(firstActions);
@@ -254,21 +248,26 @@ test('萨拉森共现翼骑兵双卡独立回焦且查看精锐掷矛手不改�
 test('萨拉森双路线默认混编 PK 与持续生产实点带入精确', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const route of ROUTES) {
-    await openHash(`/formations?civ=Saracens&route=${route.id}`, { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openHash(`/formations?civ=Saracens&route=${route.id}&kind=rush&eg=1`, {
+      ready: '#fm-duel',
+      viewport: { width: 1280, height: 900 },
+      theme: 'light',
+    });
     const actions = await readActionHrefs(page);
-    expectSaracensDuelQuery(queryFromHref(actions.duel), route);
+    expect(actions.duel).toBeTruthy();
+    expectSaracensDuelQuery(queryFromHref(actions.duel!), route);
     expectSaracensProductionQuery(queryFromHref(actions.production), route);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-duel').click();
     await expect(page).toHaveURL(/#\/duel\?/);
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectSaracensDuelQuery(hashParams(page), route);
     await expectDefaultDuelControls(page, route);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+    await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
 
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectSaracensProductionQuery(hashParams(page), route);
@@ -277,11 +276,11 @@ test('萨拉森双路线默认混编 PK 与持续生产实点带入精确', asyn
   }
 });
 
-test('萨拉森首卡手换精锐掷矛手后原八项科技直接重算通过且返回不污染', async ({ page, openHash }) => {
+test('萨拉森首卡手换精锐掷矛手后空科技直接重算通过且返回不污染', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(FIRST_ROUTE, { ready: `#formation-${FIRST_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(FIRST_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectSaracensDuelQuery(hashParams(page), ROUTES[0]);
   await expectDefaultDuelControls(page, ROUTES[0]);
@@ -296,7 +295,7 @@ test('萨拉森首卡手换精锐掷矛手后原八项科技直接重算通过�
       { uid: '556', qty: '10' },
       { uid: '6', qty: '10' },
     ]);
-  await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).techs).toEqual(FIRST_A_TECHS);
+  await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).techs).toEqual([]);
   await expect(page.locator('p.mix-field-error')).toHaveCount(0);
   await expect(page.locator('.mix-calculate')).toContainText('双方配置已就绪');
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
@@ -304,9 +303,9 @@ test('萨拉森首卡手换精锐掷矛手后原八项科技直接重算通过�
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(FIRST_URL, { timeout: 10_000 });
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectSaracensDuelQuery(hashParams(page), ROUTES[0]);
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '441');
@@ -316,7 +315,7 @@ test('萨拉森首卡生产手换精锐掷矛手落靶场且返回不污染默�
   test.setTimeout(180_000);
   await openHash(FIRST_ROUTE, { ready: `#formation-${FIRST_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectSaracensProductionQuery(hashParams(page), ROUTES[0]);
   await expectDefaultProductionControls(page, ROUTES[0]);
@@ -333,7 +332,7 @@ test('萨拉森首卡生产手换精锐掷矛手落靶场且返回不污染默�
   await page.goBack();
   await expect(page).toHaveURL(FIRST_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectSaracensProductionQuery(hashParams(page), ROUTES[0]);
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '441');

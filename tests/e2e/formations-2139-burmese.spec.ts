@@ -7,6 +7,7 @@ import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures
 const ROUTE_ID = 'burmese-champion-skirmisher';
 const FIRST_ROUTE_ID = 'burmese-elephant-skirmisher';
 const DIRECT_ROUTE = `/formations?civ=Burmese&route=${ROUTE_ID}`;
+const ENEMY_ROUTE = `${DIRECT_ROUTE}&kind=rush&eg=1`;
 const WEAKNESS = '掷矛手缺两级射手护甲，怕强弓和骑射消耗。已有马厩和曼尼普尔马加成时可用翼骑绕侧，路封则借地形和前排掩护，别硬冲';
 const FIRST_WEAKNESS = '掷矛手缺两级射手护甲，正面怕强弓；象兵又受长戟与僧侣制约';
 const MATRIX = [
@@ -14,8 +15,6 @@ const MATRIX = [
   { width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const EXPECTED_BURMESE_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '215', '602', '875'];
-const EXPECTED_FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function queryFromHref(href: string): URLSearchParams {
@@ -32,7 +31,7 @@ function expectBurmeseDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a).toMatchObject({
     civ: 'Burmese',
     age: '4',
-    techs: EXPECTED_BURMESE_DUEL_TECHS,
+    techs: [],
     rows: [
       { uid: '567', qty: '10' },
       { uid: '6', qty: '10' },
@@ -44,11 +43,8 @@ function expectBurmeseDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.b).toMatchObject({
     civ: 'Franks',
     age: '4',
-    techs: EXPECTED_FRANKS_DUEL_TECHS,
-    rows: [
-      { uid: '569', qty: '10' },
-      { uid: '359', qty: '10' },
-    ],
+    techs: [],
+    rows: [{ uid: '569', qty: '10' }],
   });
 }
 
@@ -168,23 +164,21 @@ test('缅甸冠军掷矛单位资料回焦与双工具等价带入（双宽双�
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
-      const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-      const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-      expect(duelHref).toBeTruthy();
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      const productionHref = await page.locator('#fm-production').getAttribute('href');
       expect(productionHref).toBeTruthy();
-      expectBurmeseDuelQuery(queryFromHref(duelHref!));
       expectBurmeseProductionQuery(queryFromHref(productionHref!));
-
-      await page.locator('.formation-action-primary').click();
-      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
-      expectBurmeseDuelQuery(hashParams(page));
-
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Burmese&route=${ROUTE_ID}$`));
-      await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-      await page.locator('.formation-action-secondary').click();
+      await page.locator('#fm-production').click();
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectBurmeseProductionQuery(hashParams(page));
+
+      await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport, theme });
+      const duelHref = await page.locator('#fm-duel').getAttribute('href');
+      expect(duelHref).toBeTruthy();
+      expectBurmeseDuelQuery(queryFromHref(duelHref!));
+      await page.locator('#fm-duel').click();
+      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
+      expectBurmeseDuelQuery(hashParams(page));
     }
   }
 });

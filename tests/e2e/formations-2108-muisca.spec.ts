@@ -14,12 +14,7 @@ const TARGET_TITLE = '劲弩手配精锐神庙护卫或精锐蔷琵战士';
 const SKIRMISHER_TITLE = '劲弩手＋精锐掷矛手';
 const CHAMPI_TITLE = '精锐蔷琵战士';
 const TARGET_WEAKNESS = '重骑压线优先用神庙护卫挡在劲弩前。蔷琵近远双高甲且省木低操作，遇弓炮轻骑混编可直接顶线，忌正撞重骑。劲弩缺锁甲';
-const TARGET_DUEL_TECHS = ['47', '67', '68', '74', '76', '77', '199', '200', '201', '211', '212', '215', '437', '1365'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const FRANKS_ROWS = [
-  { uid: '569', qty: '10' },
-  { uid: '359', qty: '10' },
-];
+const FRANKS_ROWS = [{ uid: '569', qty: '10' }];
 const ROUTE_IDS = [CASTLE_ID, TARGET_ID, SKIRMISHER_ID, CHAMPI_ID] as const;
 const TITLES = [CASTLE_TITLE, TARGET_TITLE, SKIRMISHER_TITLE, CHAMPI_TITLE] as const;
 const IMPERIAL_ROUTE_IDS = [TARGET_ID, SKIRMISHER_ID, CHAMPI_ID] as const;
@@ -53,6 +48,10 @@ function directRoute(id: string): string {
   return `/formations?civ=Muisca&route=${id}`;
 }
 
+function enemyRoute(id: string): string {
+  return `/formations?civ=Muisca&route=${id}&kind=rush&eg=1`;
+}
+
 function directUrl(id: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Muisca&route=${id}$`);
 }
@@ -75,14 +74,14 @@ function expectTargetDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a).toMatchObject({
     civ: 'Muisca',
     age: '4',
-    techs: TARGET_DUEL_TECHS,
+    techs: [],
     rows: [
       { uid: '492', qty: '10' },
       { uid: '2587', qty: '10' },
     ],
   });
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('2554');
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS, rows: FRANKS_ROWS });
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: FRANKS_ROWS });
 }
 
 function expectTargetProductionQuery(params: URLSearchParams): void {
@@ -99,10 +98,11 @@ function expectTargetProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Muisca formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Muisca formation production href');
   return { duel, production };
 }
 
@@ -215,10 +215,17 @@ test('穆伊斯卡第 2 路双工具默认神庙护卫、页内手换蔷琵且�
   test.setTimeout(240_000);
   await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport });
   const initialActions = await readActionHrefs(page);
-  expectTargetDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeNull();
+  await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
   expectTargetProductionQuery(queryFromHref(initialActions.production));
 
-  await page.locator('.formation-action-primary').click();
+  await openHash(enemyRoute(TARGET_ID), { ready: '#fm-duel', viewport });
+  const enemyActions = await readActionHrefs(page);
+  expect(enemyActions.duel).toBeTruthy();
+  expectTargetDuelQuery(queryFromHref(enemyActions.duel!));
+  expectTargetProductionQuery(queryFromHref(enemyActions.production));
+
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectTargetDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Muisca');
@@ -234,15 +241,15 @@ test('穆伊斯卡第 2 路双工具默认神庙护卫、页内手换蔷琵且�
     { uid: '2554', qty: '10' },
   ]);
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(TARGET_ID));
-  expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-primary').click();
+  await expect(page.locator('#fm-duel')).toBeVisible();
+  expect(await readActionHrefs(page)).toEqual(enemyActions);
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectTargetDuelQuery(hashParams(page));
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(TARGET_ID));
+  await expect(page.locator('#fm-production')).toBeVisible();
 
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTargetProductionQuery(hashParams(page));
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Muisca');
@@ -259,14 +266,17 @@ test('穆伊斯卡第 2 路双工具默认神庙护卫、页内手换蔷琵且�
   await expect.poll(() => hashParams(page).get('rows')).toBe('492:87:1,2554:12:1');
   expect(hashParams(page).get('techs')).toBe('');
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(TARGET_ID));
-  expect(await readActionHrefs(page)).toEqual(initialActions);
+  await expect(page.locator('#fm-production')).toBeVisible();
+  expect(await readActionHrefs(page)).toEqual(enemyActions);
   expectTargetProductionQuery(queryFromHref((await readActionHrefs(page)).production));
 
-  await openHash(directRoute(CHAMPI_ID), { ready: `#formation-${CHAMPI_ID}`, viewport });
+  await openHash(enemyRoute(CHAMPI_ID), { ready: '#fm-duel', viewport });
   const champiActions = await readActionHrefs(page);
-  const champiDuel = queryFromHref(champiActions.duel);
-  expect([champiDuel.get('a'), champiDuel.get('b'), champiDuel.get('m')]).toEqual(['2554.Muisca.4.f', '569.Franks.4.f', 'r']);
+  expect(champiActions.duel).toBeTruthy();
+  const champiDuel = decodeMixedDuel(queryFromHref(champiActions.duel!));
+  expect(champiDuel.errors).toEqual([]);
+  expect(champiDuel.input.a).toMatchObject({ civ: 'Muisca', age: '4', techs: [], rows: [{ uid: '2554', qty: '10' }] });
+  expect(champiDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: FRANKS_ROWS });
   expect(queryFromHref(champiActions.production).get('rows')).toBe('2554:12:1');
 });
 

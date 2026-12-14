@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildFormationsShareUrl } from '../../../domain/formationRoute';
+import { buildFormationsShareUrl, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { Icon } from '../../../shared/ui/Icon';
 
 interface FormationCopyLinkProps {
-  readonly civ: string;
-  readonly routeId: string;
-  readonly age: 2 | 3 | 4;
-  readonly pick?: string;
+  readonly shareParams: FormationsSearchParams;
+  readonly disabled?: boolean;
+  readonly disabledHint?: string;
 }
 
 interface CopyState {
@@ -14,13 +13,13 @@ interface CopyState {
   readonly fallbackUrl: string;
 }
 
-export function FormationCopyLink({ civ, routeId, age, pick }: FormationCopyLinkProps) {
+export function FormationCopyLink({ shareParams, disabled = false, disabledHint }: FormationCopyLinkProps) {
   const [copyState, setCopyState] = useState<CopyState>({ mode: 'idle', fallbackUrl: '' });
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
   const copySeqRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const mode = copyState.mode;
+  const mode = disabled ? 'idle' : copyState.mode;
   const fallbackUrl = copyState.fallbackUrl;
 
   useEffect(() => {
@@ -37,10 +36,11 @@ export function FormationCopyLink({ civ, routeId, age, pick }: FormationCopyLink
   }, [mode, fallbackUrl]);
 
   const handleCopy = async () => {
+    if (disabled) return;
     clearTimeout(timerRef.current);
     const requestSeq = ++copySeqRef.current;
     setCopyState({ mode: 'idle', fallbackUrl: '' });
-    const url = buildFormationsShareUrl(document.baseURI, { civ, route: routeId, age, ...(pick ? { pick } : {}) });
+    const url = buildFormationsShareUrl(document.baseURI, shareParams);
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
         throw new Error('Clipboard API unavailable');
@@ -64,6 +64,8 @@ export function FormationCopyLink({ civ, routeId, age, pick }: FormationCopyLink
         type="button"
         className={`formation-copy-btn${mode === 'copied' ? ' is-copied' : ''}`}
         data-testid="formation-copy-link"
+        disabled={disabled}
+        title={disabled ? (disabledHint ?? '请先更正冲突参数后再复制链接') : undefined}
         onClick={() => void handleCopy()}
       >
         <Icon name={mode === 'copied' ? 'check' : 'copy'} />

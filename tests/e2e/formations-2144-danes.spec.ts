@@ -10,7 +10,6 @@ const MATRIX = [
   { width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   {
     id: 'danes-jomsviking-so-skirmisher',
@@ -21,7 +20,6 @@ const ROUTES = [
       { id: 588, zh: '重型投石车' },
       { id: 6, zh: '精锐掷矛手' },
     ],
-    duelTechs: ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '377', '437', '602', '1483'],
     productionRows: [
       { unit: 2712, building: 82, count: '1' },
       { unit: 588, building: 49, count: '1' },
@@ -36,7 +34,6 @@ const ROUTES = [
       { id: 2701, zh: '重装骑马弩兵' },
       { id: 2712, zh: '精锐约姆斯维京' },
     ],
-    duelTechs: ['39', '47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '435', '437', '602', '1452'],
     productionRows: [
       { unit: 2701, building: 87, count: '1' },
       { unit: 2712, building: 82, count: '1' },
@@ -50,6 +47,14 @@ type DanesRoute = (typeof ROUTES)[number];
 
 function directRoute(route: DanesRoute): string {
   return `/formations?civ=Danes&route=${route.id}`;
+}
+
+function enemyRoute(route: DanesRoute): string {
+  return `/formations?civ=Danes&route=${route.id}&kind=rush&eg=1`;
+}
+
+function enemyUrlPattern(route: DanesRoute): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Danes&route=${route.id}&kind=rush&eg=1$`);
 }
 
 function directUrlPattern(route: DanesRoute): RegExp {
@@ -73,17 +78,14 @@ function expectDanesDuelQuery(params: URLSearchParams, route: DanesRoute): void 
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Danes');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.duelTechs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.units.map(({ id }) => ({ uid: String(id), qty: '10' })));
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('359');
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_DUEL_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -226,25 +228,25 @@ test('丹麦双路线单位资料回焦与混编 PK / 持续生产实点解码�
           await expect(entity).toBeFocused({ timeout: 10_000 });
         }
 
-        const primary = page.locator('.formation-action-primary');
-        const secondary = page.locator('.formation-action-secondary');
-        const duelHref = await primary.getAttribute('href');
+        await expect(page.locator('#fm-duel')).toHaveCount(0);
+        const secondary = page.locator('#fm-production');
         const productionHref = await secondary.getAttribute('href');
-        expect(duelHref).toBeTruthy();
         expect(productionHref).toBeTruthy();
-        expectDanesDuelQuery(queryFromHref(duelHref!), route);
         expectDanesProductionQuery(queryFromHref(productionHref!), route);
-
-        await primary.click();
-        await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
-        expectDanesDuelQuery(hashParams(page), route);
-
-        await page.goBack();
-        await expect(page).toHaveURL(directUrlPattern(route));
-        await expect(secondary).toBeVisible({ timeout: 10_000 });
         await secondary.click();
         await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
         expectDanesProductionQuery(hashParams(page), route);
+
+        await openHash(enemyRoute(route), { ready: '#fm-duel', viewport, theme });
+        const primary = page.locator('#fm-duel');
+        const duelHref = await primary.getAttribute('href');
+        expect(duelHref).toBeTruthy();
+        expectDanesDuelQuery(queryFromHref(duelHref!), route);
+        await primary.click();
+        await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
+        expectDanesDuelQuery(hashParams(page), route);
+        await page.goBack();
+        await expect(page).toHaveURL(enemyUrlPattern(route));
       }
     }
   }

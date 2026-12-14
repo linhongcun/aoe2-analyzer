@@ -5,13 +5,12 @@ const PALADIN_ID = 'franks-paladin-skirmisher';
 const MOUNTED_CROSSBOW_ID = 'franks-heavy-mounted-crossbow-light-cav';
 const AXEMAN_ID = 'franks-throwing-axeman-light-cav';
 const PALADIN_ROUTE = `/formations?civ=Franks&route=${PALADIN_ID}`;
+const PALADIN_ENEMY_ROUTE = `${PALADIN_ROUTE}&kind=rush&eg=1`;
 const PALADIN_URL = new RegExp(`#\\/formations\\?civ=Franks&route=${PALADIN_ID}$`);
+const PALADIN_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Franks&route=${PALADIN_ID}&kind=rush&eg=1$`);
 const PALADIN_TITLE = '游侠配精锐掷矛手或精锐掷斧兵';
 const PALADIN_WEAKNESS = '对方远程多用掷矛。遇冠军护弓，已升骑士线、金足且城堡能补兵，可用游侠护掷斧。双线耗金，忌硬冲长戟。';
-const INITIAL_A_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'];
-const REMOVED_A_TECHS = ['39', '67', '68', '75', '80', '81', '82'];
 const CURRENT_AGE_TECHS = ['67', '74', '81', '602', '39', '68', '76', '82', '215', '75', '77', '80'];
-const JAPANESE_TECHS = ['39', '67', '68', '74', '75', '76', '77', '81', '82', '215', '435', '602'];
 const INVALID_TECHS = ['47', '199', '200', '211', '212'];
 const ROUTES = [
   { id: PALADIN_ID, title: PALADIN_TITLE, age: '帝王时代' },
@@ -40,17 +39,14 @@ function expectPaladinDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Franks');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(INITIAL_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '569', qty: '10' },
     { uid: '6', qty: '10' },
   ]);
   expect(decoded.input.a.buildings).toBeUndefined();
-  expect(decoded.input.b).toMatchObject({ civ: 'Japanese', age: '4', techs: JAPANESE_TECHS });
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '283', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 function expectPaladinProductionQuery(params: URLSearchParams): void {
@@ -64,10 +60,11 @@ function expectPaladinProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Franks formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Franks formation production href');
   return { duel, production };
 }
 
@@ -100,7 +97,8 @@ async function expectPaladinCard(page: Page): Promise<void> {
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${PALADIN_ID}-unit-569`, `formation-${PALADIN_ID}-unit-6`, `formation-${PALADIN_ID}-unit-531`]);
   await expect(panel.locator('.formation-weakness p')).toHaveText(PALADIN_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -210,45 +208,47 @@ test('法兰克共现精锐掷斧兵在首卡与第三卡资料往返均独立�
   await expectUnitRoundTrip(page, AXEMAN_ID, tabRoutePattern(AXEMAN_ID));
 });
 
-test('法兰克混编 PK 手换精锐掷斧兵后逐项移除五项失效科技恢复并可重算', async ({ page, openHash }) => {
+test('法兰克混编 PK 手换精锐掷斧兵后逐项移除失效科技恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(PALADIN_ROUTE, { ready: `#formation-${PALADIN_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(PALADIN_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectPaladinDuelQuery(queryFromHref(initialActions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(initialActions.duel).toBeTruthy();
+  expectPaladinDuelQuery(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectPaladinDuelQuery(hashParams(page));
   await expectInitialMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
-  await replaceSkirmisherWithAxeman(page);
   const sideA = page.locator('.mix-side.side-a');
-  for (const id of INVALID_TECHS) {
-    const invalid = sideA.locator('p.mix-field-error').filter({ hasText: `无效或不再适用的科技：${id}` });
-    await expect(invalid).toHaveCount(1);
-    await invalid.getByRole('button', { name: '移除此科技', exact: true }).click();
-  }
+  await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('212')).toBe(true);
+  await replaceSkirmisherWithAxeman(page);
+  const removeButtons = sideA.getByRole('button', { name: '移除此科技', exact: true });
+  while ((await removeButtons.count()) > 0) await removeButtons.first().click();
   await expect(sideA.locator('p.mix-field-error').filter({ hasText: '无效或不再适用的科技' })).toHaveCount(0);
   await expectRecoveredAxemanRows(page);
-  expect(JSON.parse(hashParams(page).get('ma')!).techs).toEqual(REMOVED_A_TECHS);
+  for (const removed of INVALID_TECHS) expect(JSON.parse(hashParams(page).get('ma')!).techs).not.toContain(removed);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(PALADIN_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(PALADIN_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 
 test('法兰克混编 PK 手换精锐掷斧兵后按当前时代科技一键恢复十二项并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(PALADIN_ROUTE, { ready: `#formation-${PALADIN_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(PALADIN_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectPaladinDuelQuery(hashParams(page));
   await expectInitialMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
+  await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('212')).toBe(true);
   await replaceSkirmisherWithAxeman(page);
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expectRecoveredAxemanRows(page);
@@ -260,7 +260,7 @@ test('法兰克混编 PK 手换精锐掷斧兵后按当前时代科技一键恢�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(PALADIN_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(PALADIN_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 

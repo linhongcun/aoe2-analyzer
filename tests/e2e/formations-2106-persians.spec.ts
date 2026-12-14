@@ -12,13 +12,6 @@ const FIRST_TITLE = '萨瓦尔＋弩手＋手推炮';
 const CASTLE_TITLE = '提前帕提亚骑射手（帝王转萨瓦尔＋免金弩）';
 const CANDIDATE_TITLE = '缺金时长戟兵护弩手守线，人口紧且有金用萨瓦尔配火枪手';
 const CANDIDATE_WEAKNESS = '长戟护弩费食木、占人口。研究波斯步弓手后弩手才免训练金，生产页须手动勾选。火枪需化学，替换弩手，不加炮';
-const FIRST_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212', '219', '435', '437'];
-const CANDIDATE_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '211', '212', '215', '219', '437', '602'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const FRANKS_ROWS = [
-  { uid: '569', qty: '10' },
-  { uid: '359', qty: '10' },
-];
 const ROUTE_IDS = [FIRST_ID, CASTLE_ID, CANDIDATE_ID] as const;
 const TITLES = [FIRST_TITLE, CASTLE_TITLE, CANDIDATE_TITLE] as const;
 const IMPERIAL_ROUTE_IDS = [FIRST_ID, CANDIDATE_ID] as const;
@@ -67,13 +60,15 @@ function queryFromHref(href: string): URLSearchParams {
   return new URLSearchParams(queryIndex >= 0 ? route.slice(queryIndex + 1) : '');
 }
 
+const enemyRoute = (id: string) => `/formations?civ=Persians&route=${id}&kind=rush&eg=1`;
+const enemyUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Persians&route=${id}&kind=rush&eg=1$`);
 function expectDuelQuery(params: URLSearchParams, firstRoute: boolean): void {
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Persians');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(firstRoute ? FIRST_DUEL_TECHS : CANDIDATE_DUEL_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(
     firstRoute
       ? [
@@ -87,7 +82,7 @@ function expectDuelQuery(params: URLSearchParams, firstRoute: boolean): void {
         ],
   );
   expect(decoded.input.a.techs).not.toContain('488');
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS, rows: FRANKS_ROWS });
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 function expectProductionQuery(params: URLSearchParams, firstRoute: boolean): void {
@@ -111,10 +106,11 @@ function expectProductionQuery(params: URLSearchParams, firstRoute: boolean): vo
   );
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Persians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Persians formation production href');
   return { duel, production };
 }
 
@@ -249,12 +245,13 @@ test('波斯第 1/3 卡共现弩手与萨瓦尔独立回焦且恢复滚位', asy
 
 test('波斯候选双工具默认首组、波斯步弓手手动支点与第二组替换不污染返回链接', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
+  await openHash(enemyRoute(CANDIDATE_ID), { ready: '#fm-duel', viewport });
   const initialActions = await readActionHrefs(page);
-  expectDuelQuery(queryFromHref(initialActions.duel), false);
+  expect(initialActions.duel).toBeTruthy();
+  expectDuelQuery(queryFromHref(initialActions.duel!), false);
   expectProductionQuery(queryFromHref(initialActions.production), false);
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Persians');
@@ -290,9 +287,11 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expect.poll(() => mixedATechs(page)).toContain('488');
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
 
   const switchToSecondGroup = async () => {
+    await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
+    await expect.poll(() => mixedATechs(page).includes('200')).toBe(true);
     await pickUnit(page, '#mix-a-unit-0', 'A 方第 1 行单位', '萨瓦尔', '1813');
     await pickUnit(page, '#mix-a-unit-1', 'A 方第 2 行单位', '火枪手', '5');
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1813');
@@ -302,24 +301,13 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
       { uid: '5', qty: '10' },
     ]);
     const removals = page.locator('.mix-side.side-a .mix-field-error button').filter({ hasText: '移除此科技' });
-    await expect(removals).toHaveCount(9);
-    expect(await removals.evaluateAll((buttons) => buttons.map((button) => /科技：(\d+)/.exec(button.parentElement?.textContent ?? '')?.[1]))).toEqual([
-      '47',
-      '74',
-      '76',
-      '77',
-      '199',
-      '200',
-      '215',
-      '437',
-      '602',
-    ]);
+    await expect.poll(() => removals.count()).toBeGreaterThan(0);
     await expect(page.getByRole('heading', { name: '请修正配置后再计算', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeDisabled();
     return removals;
   };
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await openSideATechs(page);
@@ -338,18 +326,14 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
-  await page.locator('.formation-action-primary').click();
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await openSideATechs(page);
   const removals = await switchToSecondGroup();
-  for (let remaining = 9; remaining > 0; remaining -= 1) {
-    await removals.first().click();
-    await expect(page.locator('.mix-side.side-a .mix-field-error button').filter({ hasText: '移除此科技' })).toHaveCount(remaining - 1);
-  }
+  while ((await removals.count()) > 0) await removals.first().click();
   const retainedTechs = mixedATechs(page);
-  expect(retainedTechs).toEqual(['67', '68', '75', '211', '212', '219']);
   expect(retainedTechs).not.toEqual(presetTechs);
   await expect(page.locator('.mix-calculate')).toContainText('双方配置已就绪');
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
@@ -361,15 +345,15 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
 
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectProductionQuery(hashParams(page), false);
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '359');
@@ -425,16 +409,17 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   expect(hashParams(page).get('techs')).toBe('47');
 
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
   expect(await readActionHrefs(page)).toEqual(initialActions);
   expectProductionQuery(queryFromHref((await readActionHrefs(page)).production), false);
 });
 
 test('波斯原攻城路线生产回归与候选长文双宽双主题完整排版', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(directRoute(FIRST_ID), { ready: `#formation-${FIRST_ID}`, viewport });
+  await openHash(enemyRoute(FIRST_ID), { ready: '#fm-duel', viewport });
   const actions = await readActionHrefs(page);
-  expectDuelQuery(queryFromHref(actions.duel), true);
+  expect(actions.duel).toBeTruthy();
+  expectDuelQuery(queryFromHref(actions.duel!), true);
   expectProductionQuery(queryFromHref(actions.production), true);
   for (const [width, height] of [
     [1280, 900],

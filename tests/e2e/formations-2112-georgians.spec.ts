@@ -1,13 +1,15 @@
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
 
 const TOWERS_ID = 'monaspa-towers';
 const FIELD_ID = 'georgians-monaspa-field';
 const FIELD_ROUTE = `/formations?civ=Georgians&route=${FIELD_ID}`;
+const FIELD_ENEMY_ROUTE = `${FIELD_ROUTE}&kind=rush&eg=1`;
 const FIELD_URL = new RegExp(`#\\/formations\\?civ=Georgians&route=${FIELD_ID}$`);
+const FIELD_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Georgians&route=${FIELD_ID}&kind=rush&eg=1$`);
 const FIELD_TAB_URL = new RegExp(`#\\/formations\\?civ=Georgians&age=4&route=${FIELD_ID}$`);
 const FIELD_TITLE = '野战莫纳斯帕／阿兹瑙里全骑乘骑射变体';
 const FIELD_WEAKNESS = '骑射缺扳指、锁甲。莫纳斯帕成群或占高地仍忌长戟。平地遇密集枪弓，能安全展开并控火防误伤才补重型投石车，否则转场';
-const FIELD_DUEL_QUERY = 'a=1805.Georgians.4.f&b=569.Franks.4.f&m=r';
 const FIELD_PRODUCTION_ROWS = '1805:82:1';
 const ROUTES = [
   { id: TOWERS_ID, title: '精锐莫纳斯帕＋箭塔', age: '帝王时代' },
@@ -30,9 +32,11 @@ function queryFromHref(href: string): URLSearchParams {
 }
 
 function expectFieldDuelHrefQuery(params: URLSearchParams): void {
-  expect(params.get('a')).toBe('1805.Georgians.4.f');
-  expect(params.get('b')).toBe('569.Franks.4.f');
-  expect(params.get('m')).toBe('r');
+  expect(params.get('m')).toBe('mix');
+  const decoded = decodeMixedDuel(params);
+  expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
+  expect(decoded.input.a).toMatchObject({ civ: 'Georgians', age: '4', techs: [], rows: [{ uid: '1805', qty: '10' }] });
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 function expectFieldProductionQuery(params: URLSearchParams): void {
@@ -47,10 +51,11 @@ function expectFieldProductionQuery(params: URLSearchParams): void {
   expect(params.get('techs')).not.toContain('588');
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Georgians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Georgians formation production href');
   return { duel, production };
 }
 
@@ -94,7 +99,8 @@ async function expectFieldCard(page: Page): Promise<void> {
   await expect(panel.locator(`#formation-${FIELD_ID}-building-1806`)).toContainText('强化教堂');
   await expect(panel.locator(`#formation-${FIELD_ID}-tech-924`)).toContainText('阿兹瑙里骑兵');
   await expect(panel.locator('.formation-weakness p')).toHaveText(FIELD_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
 }
 
 async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
@@ -154,31 +160,24 @@ test('格鲁吉亚第一卡与第二卡原建筑科技支点资料往返均精�
   await expectEntityRoundTrip(page, FIELD_ID, 'tech', '924', '阿兹瑙里骑兵', '#tech h1', true);
 });
 
-test('格鲁吉亚第二卡单兵实算实点为满科技等资源且预算 3000 对价 28 比 22', async ({ page, openHash }) => {
+test('格鲁吉亚第二卡定向混编 PK 实点为空科技且返回不污染链接', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(FIELD_ROUTE, { ready: `#formation-${FIELD_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(FIELD_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectFieldDuelHrefQuery(queryFromHref(initialActions.duel));
-  expect(initialActions.duel).toBe(`#/duel?${FIELD_DUEL_QUERY}`);
-  await page.locator('.formation-action-primary').click();
-  await expect(page.locator('#duel')).toBeVisible({ timeout: 15_000 });
+  expect(initialActions.duel).toBeTruthy();
+  expectFieldDuelHrefQuery(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
+  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectFieldDuelHrefQuery(hashParams(page));
-  await expect(page.locator('#duel-config-label')).toHaveText('等资源口径');
-  await expect(page.locator('#duel-bud')).toHaveValue('3000');
-  await expect(page.locator('#duel-a-unit')).toHaveAttribute('data-value', '1805');
-  await expect(page.locator('#duel-a-civ')).toHaveAttribute('data-value', 'Georgians');
-  await expect(page.locator('#duel-a-age')).toHaveAttribute('data-value', '4');
-  await expect(page.locator('#duel-b-unit')).toHaveAttribute('data-value', '569');
-  await expect(page.locator('#duel-b-civ')).toHaveAttribute('data-value', 'Franks');
-  await expect(page.locator('#duel-b-age')).toHaveAttribute('data-value', '4');
-  await expect(page.locator('[data-t="pk-cost-a"]')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-t="pk-cost-a"] [data-t="pk-count"] b')).toHaveText('28');
-  await expect(page.locator('[data-t="pk-cost-b"] [data-t="pk-count"] b')).toHaveText('22');
-  await expect(page.locator('[data-t="pk-cost-a"] [data-t="pk-budget"]')).toContainText('2940 / 3000');
-  await expect(page.locator('[data-t="pk-cost-b"] [data-t="pk-budget"]')).toContainText('2970 / 3000');
-  await expect(page.locator('[data-t="battle-replay"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1805');
+  await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Georgians');
+  await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
+  await expect(page.locator('#mix-b-unit-0')).toHaveAttribute('data-value', '569');
+  await expect(page.locator('#mix-b-civ')).toHaveAttribute('data-value', 'Franks');
+  await expect(page.locator('#mix-b-age')).toHaveAttribute('data-value', '4');
+  await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
   await page.goBack();
-  await expect(page).toHaveURL(FIELD_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(FIELD_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 

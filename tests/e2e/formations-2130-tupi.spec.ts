@@ -7,11 +7,9 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 const BLACKWOOD_ID = 'tupi-blackwood-halberdier';
 const CHAMPI_ID = 'tupi-champi-slinger';
 const BLACKWOOD_ROUTE = `/formations?civ=Tupi&route=${BLACKWOOD_ID}`;
+const BLACKWOOD_ENEMY_ROUTE = `/formations?civ=Tupi&route=${BLACKWOOD_ID}&kind=rush&eg=1`;
 const BLACKWOOD_WEAKNESS = '黑檀木每批40木45金出2名占1人口。玩家曾用纯弓压制，能拉扯就留弓，敌骑贴身补长戟。攻城器暴露且侧路通再用蔷琵';
 const CHAMPI_WEAKNESS = '蔷琵必须先安全接敌才能发挥对攻城器的作用';
-const BLACKWOOD_A_TECHS = ['47', '67', '68', '74', '76', '77', '199', '200', '201', '211', '212', '215', '219', '602'];
-const CHAMPI_A_TECHS = ['47', '67', '68', '74', '76', '77', '199', '200', '201', '211', '212', '215', '219', '602', '1392'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   {
@@ -22,7 +20,6 @@ const ROUTES = [
       { uid: '2581', qty: '10' },
       { uid: '359', qty: '10' },
     ],
-    techs: BLACKWOOD_A_TECHS,
     productionRows: [
       { unit: 2581, building: 82, count: '1' },
       { unit: 359, building: 12, count: '1' },
@@ -37,7 +34,6 @@ const ROUTES = [
       { uid: '2554', qty: '10' },
       { uid: '185', qty: '10' },
     ],
-    techs: CHAMPI_A_TECHS,
     productionRows: [
       { unit: 2554, building: 12, count: '1' },
       { unit: 185, building: 87, count: '1' },
@@ -69,16 +65,13 @@ function expectTupiDuelQuery(params: URLSearchParams, route: TupiRoute): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Tupi');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -117,10 +110,11 @@ function expectTupiProductionQuery(params: URLSearchParams, route: TupiRoute): v
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Tupi formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Tupi formation production href');
   return { duel, production };
 }
 
@@ -137,7 +131,9 @@ async function expectRouteCard(page: Page, route: TupiRoute): Promise<void> {
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
 }
@@ -198,12 +194,13 @@ test('图皮首卡单位详情往返精准回焦且动作链接不污染', async
 
 test('图皮首卡混编 PK 与成对生产实点带入精确且批次显示正常', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(BLACKWOOD_ROUTE, { ready: `#formation-${BLACKWOOD_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(BLACKWOOD_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const actions = await readActionHrefs(page);
-  expectTupiDuelQuery(queryFromHref(actions.duel), ROUTES[0]);
+  expect(actions.duel).toBeTruthy();
+  expectTupiDuelQuery(queryFromHref(actions.duel!), ROUTES[0]);
   expectTupiProductionQuery(queryFromHref(actions.production), ROUTES[0]);
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectTupiDuelQuery(hashParams(page), ROUTES[0]);
@@ -214,9 +211,9 @@ test('图皮首卡混编 PK 与成对生产实点带入精确且批次显示正�
   await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(BLACKWOOD_ID), { timeout: 10_000 });
+  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
 
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTupiProductionQuery(hashParams(page), ROUTES[0]);
@@ -234,18 +231,23 @@ test('图皮首卡混编 PK 与成对生产实点带入精确且批次显示正�
 
 test('图皮次卡蔷琵投石默认混编与生产行序回归', async ({ page, openHash }) => {
   test.setTimeout(150_000);
-  await openHash(`/formations?civ=Tupi&route=${CHAMPI_ID}`, { ready: `#formation-${CHAMPI_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(`/formations?civ=Tupi&route=${CHAMPI_ID}&kind=rush&eg=1`, {
+    ready: '#fm-duel',
+    viewport: { width: 1280, height: 900 },
+    theme: 'light',
+  });
   const actions = await readActionHrefs(page);
-  expectTupiDuelQuery(queryFromHref(actions.duel), ROUTES[1]);
+  expect(actions.duel).toBeTruthy();
+  expectTupiDuelQuery(queryFromHref(actions.duel!), ROUTES[1]);
   expectTupiProductionQuery(queryFromHref(actions.production), ROUTES[1]);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectTupiDuelQuery(hashParams(page), ROUTES[1]);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '2554');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '185');
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(CHAMPI_ID), { timeout: 10_000 });
-  await page.locator('.formation-action-secondary').click();
+  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTupiProductionQuery(hashParams(page), ROUTES[1]);
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '2554');

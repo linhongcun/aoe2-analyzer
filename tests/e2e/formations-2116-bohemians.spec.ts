@@ -8,16 +8,15 @@ const FIRST_ID = 'bohemians-handcannon-halberdier';
 const TARGET_ID = 'bohemians-halberdier-arbalester-artillery';
 const FIRST_ROUTE = `/formations?civ=Bohemians&route=${FIRST_ID}`;
 const TARGET_ROUTE = `/formations?civ=Bohemians&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const FIRST_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${FIRST_ID}$`);
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${TARGET_ID}$`);
+const TARGET_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${TARGET_ID}&kind=rush&eg=1$`);
 const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${TARGET_ID}$`);
 const FIRST_TITLE = '火枪手＋长戟兵＋手推炮';
 const TARGET_TITLE = '长戟兵＋劲弩手＋手推炮／榴弹炮';
 const FIRST_WEAKNESS = '火枪、长戟和密集阵地仍怕范围伤害，炮兵要主动处理共同威胁';
 const TARGET_WEAKNESS = '强弓压住火枪且已有弓线时再换劲弩。留出展开空间，少量配炮并控火。预填量不是配比，比较时核对炮种和行序';
-const FIRST_A_TECHS = ['67', '68', '74', '75', '76', '77', '211', '212', '215', '219', '377', '602', '784'];
-const TARGET_A_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '377', '602', '784'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   { id: FIRST_ID, title: FIRST_TITLE, weakness: FIRST_WEAKNESS },
@@ -26,6 +25,10 @@ const ROUTES = [
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Bohemians&route=${routeId}$`);
+}
+
+function enemyRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Bohemians&route=${routeId}&kind=rush&eg=1$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -55,15 +58,12 @@ function expectBohemiansDuelQuery(params: URLSearchParams, routeId: string): voi
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Bohemians');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(routeId === FIRST_ID ? FIRST_A_TECHS : TARGET_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(expectedRows(routeId));
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -117,10 +117,11 @@ function expectBohemiansProductionQuery(params: URLSearchParams, routeId: string
   expect(decoded.config.rows).toEqual(expectedProductionRows(routeId));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Bohemians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Bohemians formation production href');
   return { duel, production };
 }
 
@@ -159,7 +160,8 @@ async function expectRouteCard(page: Page, routeId: string): Promise<void> {
     await expect(panel.locator('.formation-entity')).toHaveCount(4);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -175,7 +177,7 @@ async function expectEntityRoundTrip(
   page: Page,
   routeId: string,
   unit: { id: number; zh: string },
-  initialActions: { duel: string; production: string },
+  initialActions: { duel: string | null; production: string },
 ): Promise<void> {
   const entity = page.locator(`#formation-${routeId}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
@@ -269,7 +271,7 @@ test('波希米亚共现单位双卡独立回焦且查看榴弹炮不改默认�
   }
   await expect(page.locator(`#formation-${TARGET_ID}-unit-1709`)).toBeFocused();
   expect(await readActionHrefs(page)).toEqual(targetActions);
-  expectBohemiansDuelQuery(queryFromHref(targetActions.duel), TARGET_ID);
+  expect(targetActions.duel).toBeNull();
   expectBohemiansProductionQuery(queryFromHref(targetActions.production), TARGET_ID);
 });
 
@@ -278,32 +280,37 @@ test('波希米亚新旧两卡双工具默认混编与生产行序精确带入',
   for (const routeId of [FIRST_ID, TARGET_ID] as const) {
     await openHash(`/formations?civ=Bohemians&route=${routeId}`, { ready: `#formation-${routeId}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     const actions = await readActionHrefs(page);
-    expectBohemiansDuelQuery(queryFromHref(actions.duel), routeId);
+    expect(actions.duel).toBeNull();
     expectBohemiansProductionQuery(queryFromHref(actions.production), routeId);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-production').click();
+    await expect(page).toHaveURL(/#\/production\?/);
+    await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
+    expectBohemiansProductionQuery(hashParams(page), routeId);
+    await expectDefaultProductionControls(page, routeId);
+    await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
+
+    await openHash(`/formations?civ=Bohemians&route=${routeId}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    const enemyActions = await readActionHrefs(page);
+    expect(enemyActions.duel).toBeTruthy();
+    expectBohemiansDuelQuery(queryFromHref(enemyActions.duel!), routeId);
+
+    await page.locator('#fm-duel').click();
     await expect(page).toHaveURL(/#\/duel\?/);
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectBohemiansDuelQuery(hashParams(page), routeId);
     await expectDefaultDuelControls(page, routeId);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(routePattern(routeId), { timeout: 10_000 });
-
-    await page.locator('.formation-action-secondary').click();
-    await expect(page).toHaveURL(/#\/production\?/);
-    await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
-    expectBohemiansProductionQuery(hashParams(page), routeId);
-    await expectDefaultProductionControls(page, routeId);
-    await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
+    await expect(page).toHaveURL(enemyRoutePattern(routeId), { timeout: 10_000 });
   }
 });
 
 test('波希米亚新卡末行手动换榴弹炮后 PK 重算通过且返回不污染默认链接', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   await expectDefaultDuelControls(page, TARGET_ID);
 
@@ -325,9 +332,9 @@ test('波希米亚新卡末行手动换榴弹炮后 PK 重算通过且返回不�
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(TARGET_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(TARGET_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectBohemiansDuelQuery(hashParams(page), TARGET_ID);
   await expect(page.locator('#mix-a-unit-2')).toHaveAttribute('data-value', '36');

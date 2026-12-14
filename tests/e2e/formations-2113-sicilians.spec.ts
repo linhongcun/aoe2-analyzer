@@ -5,14 +5,12 @@ const SERJEANT_ID = 'sicilians-serjeant-light-cavalry';
 const DONJON_ID = 'sicilians-donjon-arbalester-light-cavalry';
 const CAVALIER_ID = 'sicilians-cavalier-arbalester';
 const CAVALIER_ROUTE = `/formations?civ=Sicilians&route=${CAVALIER_ID}`;
-const CAVALIER_URL = new RegExp(`#\\/formations\\?civ=Sicilians&route=${CAVALIER_ID}$`);
+const CAVALIER_ENEMY_ROUTE = `${CAVALIER_ROUTE}&kind=rush&eg=1`;
+const CAVALIER_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Sicilians&route=${CAVALIER_ID}&kind=rush&eg=1$`);
 const CAVALIER_TAB_URL = new RegExp(`#\\/formations\\?civ=Sicilians&age=4&route=${CAVALIER_ID}$`);
 const CAVALIER_TITLE = '缺石野战 · 重装骑士＋劲弩手';
 const CAVALIER_WEAKNESS = '已有骑士线、劲弩和充足黄金，且已在城堡研究锁子甲时再考虑。两兵都耗金，仍怕强弓，野战不计城楼火力';
 const DONJON_WEAKNESS = '前推耗石，村民久驻误工。轻骑难切长戟护炮和墙后巨投，斥候线止于轻骑。默认野战不含城楼，缺石可看骑士线';
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const ARCHER_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '435'];
-const CAVALIER_TECHS = [...ARCHER_TECHS, '757'];
 const ROUTES = [
   {
     id: SERJEANT_ID,
@@ -21,7 +19,6 @@ const ROUTES = [
     units: ['1661', '546'],
     rows: '1661:1665:1,546:101:1,331:82:1',
     buildings: ['1665'],
-    techs: ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '435', '602'],
   },
   {
     id: DONJON_ID,
@@ -30,7 +27,6 @@ const ROUTES = [
     units: ['492', '546'],
     rows: '492:87:1,546:101:1',
     buildings: ['1665'],
-    techs: ARCHER_TECHS,
   },
   {
     id: CAVALIER_ID,
@@ -39,13 +35,20 @@ const ROUTES = [
     units: ['283', '492'],
     rows: '283:101:1,492:87:1',
     buildings: [] as string[],
-    techs: CAVALIER_TECHS,
   },
 ] as const;
 type SicilianRoute = (typeof ROUTES)[number];
 
 function routeUrl(routeId: string): string {
   return `/formations?civ=Sicilians&route=${routeId}`;
+}
+
+function enemyRouteUrl(routeId: string): string {
+  return `/formations?civ=Sicilians&route=${routeId}&kind=rush&eg=1`;
+}
+
+function enemyRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Sicilians&route=${routeId}&kind=rush&eg=1$`);
 }
 
 function routePattern(routeId: string): RegExp {
@@ -69,14 +72,11 @@ function expectDuelQuery(params: URLSearchParams, route: SicilianRoute): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Sicilians');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(route.techs);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.units.map((uid) => ({ uid, qty: '10' })));
   expect(decoded.input.a.buildings).toBeUndefined();
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS });
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
   expect(decoded.input.b.buildings).toBeUndefined();
 }
 
@@ -91,10 +91,11 @@ function expectProductionQuery(params: URLSearchParams, route: SicilianRoute): v
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Sicilians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Sicilians formation production href');
   return { duel, production };
 }
 
@@ -126,7 +127,8 @@ async function expectCavalierCard(page: Page): Promise<void> {
   await expect(panel.locator(`#formation-${CAVALIER_ID}-tech-757`)).toContainText('锁子甲');
   await expect(panel.locator(`#formation-${CAVALIER_ID}-building-1665`)).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(CAVALIER_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
 }
 
 async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
@@ -229,56 +231,56 @@ test('西西里共现劲弩手、城楼支点与锁子甲支点详情往返均�
 test('西西里三签混编实点带入 精确行、巨投不入野战且双方均无防御建筑配置', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const route of ROUTES) {
-    await openHash(routeUrl(route.id), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openHash(enemyRouteUrl(route.id), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
-    expectDuelQuery(queryFromHref(initialActions.duel), route);
-    await page.locator('.formation-action-primary').click();
+    expect(initialActions.duel).toBeTruthy();
+    expectDuelQuery(queryFromHref(initialActions.duel!), route);
+    await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectDuelQuery(hashParams(page), route);
     await expectMixedRows(page, route);
     const maRows = JSON.parse(hashParams(page).get('ma')!).rows.map((row: { uid: string }) => row.uid);
     expect(maRows).toEqual(route.units);
     if (route.id === SERJEANT_ID) expect(maRows).not.toContain('331');
-    if (route.id === CAVALIER_ID) expect(JSON.parse(hashParams(page).get('ma')!).techs).toContain('757');
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
     await page.goBack();
-    await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+    await expect(page).toHaveURL(enemyRoutePattern(route.id), { timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
   }
 });
 
-test('西西里第三签单变量取消并重勾锁子甲后重装骑士护甲在 6/8 与 5/6 间往返', async ({ page, openHash }) => {
+test('西西里第三签单变量勾选并取消锁子甲后重装骑士护甲在 2/2 与 3/4 间往返', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(CAVALIER_ROUTE, { ready: `#formation-${CAVALIER_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(CAVALIER_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), ROUTES[2]);
   await expectMixedRows(page, ROUTES[2]);
-  expect(JSON.parse(hashParams(page).get('ma')!).techs).toContain('757');
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
-  expect(await firstCavalierArmor(page)).toBe('6 / 8');
+  const baseArmor = await firstCavalierArmor(page);
+  expect(baseArmor).toBe('2 / 2');
 
   const techDetails = page.locator('.mix-side.side-a details.mix-techs');
   if (!(await techDetails.evaluate((el) => (el as HTMLDetailsElement).open))) await techDetails.locator('summary').click();
   const chainmail = page.locator('#mix-a-tech-757');
-  await expect(chainmail).toBeChecked();
-  await chainmail.click();
   await expect(chainmail).not.toBeChecked();
-  await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).techs.includes('757')).toBe(false);
-  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
-  await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
-  expect(await firstCavalierArmor(page)).toBe('5 / 6');
-
   await chainmail.click();
   await expect(chainmail).toBeChecked();
   await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).techs.includes('757')).toBe(true);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
-  expect(await firstCavalierArmor(page)).toBe('6 / 8');
+  expect(await firstCavalierArmor(page)).toBe('3 / 4');
+
+  await chainmail.click();
+  await expect(chainmail).not.toBeChecked();
+  await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).techs.includes('757')).toBe(false);
+  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
+  expect(await firstCavalierArmor(page)).toBe('2 / 2');
 
   await page.goBack();
-  await expect(page).toHaveURL(CAVALIER_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(CAVALIER_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 

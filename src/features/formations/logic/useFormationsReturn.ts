@@ -4,21 +4,20 @@ import type { FormationEntityLink } from '../../../domain/civFormations';
 import { formationAnchor } from '../../../domain/formationRoute';
 import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/utils/navigationEntry';
 
-export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>) => `formation-${routeId}-${entity.kind}-${entity.id}`;
+export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>, scope = 'our') =>
+  scope === 'our' ? `formation-${routeId}-${entity.kind}-${entity.id}` : `formation-${routeId}-${scope}-${entity.kind}-${entity.id}`;
 
-/** v2 实体/科技树返回快照：精确绑定文明、时代、路线、互斥组和费用展开态。 */
+/** v3 实体/科技树/测算返回快照：绑定完整 13 键 search、费用展开态与目标焦点。 */
 export interface FormationsEntityReturnSnapshot {
-  readonly version: 2;
+  readonly version: 3;
   readonly token: string;
   readonly sourceKey: string;
   readonly sourceIdx: number | null;
   readonly civ: string;
   readonly age: 2 | 3 | 4;
   readonly routeId: string;
-  readonly pick: string;
+  readonly search: string;
   readonly costNotesOpen: boolean;
-  readonly entityKind: 'unit' | 'building' | 'tech';
-  readonly entityId: number;
   readonly domId: string;
   readonly scrollY: number;
   readonly expectedPathname: string;
@@ -37,6 +36,7 @@ const documentToken =
 let nextToken = 0;
 let arrivalOwner: { arrivalKey: string; token: string } | null = null;
 let hookMount = 0;
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 function splitRouteTarget(to: string): { pathname: string; hash: string } {
   const hashIndex = to.indexOf('#');
@@ -50,17 +50,17 @@ function readStoredSnapshot(
   entry: HistoryEntry | null,
   civ: string,
   age: 2 | 3 | 4,
-  pick: string,
+  search: string,
   locationKey: string,
   explicitRouteId?: string,
 ): FormationsEntityReturnSnapshot | undefined {
   const value = entry?.usr?.formationsEntityReturn as Partial<FormationsEntityReturnSnapshot> | undefined;
   const entryIdx = typeof entry?.idx === 'number' ? entry.idx : null;
   if (
-    value?.version !== 2 ||
+    value?.version !== 3 ||
     value.civ !== civ ||
     value.age !== age ||
-    value.pick !== pick ||
+    value.search !== search ||
     typeof value.token !== 'string' ||
     !value.token.startsWith(documentToken) ||
     value.sourceKey !== locationKey ||
@@ -68,8 +68,6 @@ function readStoredSnapshot(
     value.sourceIdx !== entryIdx ||
     typeof value.routeId !== 'string' ||
     typeof value.costNotesOpen !== 'boolean' ||
-    (value.entityKind !== 'unit' && value.entityKind !== 'building' && value.entityKind !== 'tech') ||
-    typeof value.entityId !== 'number' ||
     typeof value.domId !== 'string' ||
     typeof value.scrollY !== 'number' ||
     typeof value.expectedPathname !== 'string' ||
@@ -84,14 +82,14 @@ function readStoredSnapshot(
 function matchReturnSnapshot(
   civ: string,
   age: 2 | 3 | 4,
-  pick: string,
+  search: string,
   locationKey: string,
   explicitRouteId: string | undefined,
   previous: NavigationEntry | undefined,
 ): FormationsEntityReturnSnapshot | undefined {
   if (typeof window === 'undefined' || !civ) return undefined;
   const entry = window.history.state as HistoryEntry | null;
-  const snapshot = readStoredSnapshot(entry, civ, age, pick, locationKey, explicitRouteId);
+  const snapshot = readStoredSnapshot(entry, civ, age, search, locationKey, explicitRouteId);
   if (!snapshot) return undefined;
   const idxMatches = snapshot.sourceIdx === null ? true : previous?.idx === snapshot.sourceIdx + 1;
   if (previous?.formationReturn === snapshot.token && idxMatches && previous.pathname === snapshot.expectedPathname) {
@@ -115,7 +113,6 @@ interface UseFormationsReturnOptions {
   rootRef: RefObject<HTMLElement>;
   civ: string;
   age: 2 | 3 | 4;
-  pick: string;
   explicitRouteId?: string;
   activeRouteId: string | null;
   blocked: boolean;
@@ -127,7 +124,6 @@ export function useFormationsReturn({
   rootRef,
   civ,
   age,
-  pick,
   explicitRouteId,
   activeRouteId,
   blocked,
@@ -139,26 +135,29 @@ export function useFormationsReturn({
   const navigationType = useNavigationType();
   const previous = usePreviousHistoryEntry();
 
-  const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${pick}`;
+  const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${location.search}`;
   const currentArrivalKeyRef = useRef(arrivalKey);
   const costNotesOpenRef = useRef(costNotesOpen);
   useLayoutEffect(() => {
     costNotesOpenRef.current = costNotesOpen;
   }, [costNotesOpen]);
 
-  const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, pick, location.key, explicitRouteId, previous) : undefined;
+  const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
+  const matchedToken = matched?.token ?? null;
+  const matchedRouteId = matched?.routeId ?? null;
   const frozenOwner = arrivalOwner?.arrivalKey === arrivalKey ? arrivalOwner.token : null;
   const ownsRestore = Boolean(matched || frozenOwner);
+  const cancelPendingRestoreRef = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     currentArrivalKeyRef.current = arrivalKey;
     if (arrivalOwner && arrivalOwner.arrivalKey !== arrivalKey) {
       arrivalOwner = null;
     }
-    if (matched) {
-      arrivalOwner = { arrivalKey, token: matched.token };
+    if (matchedToken) {
+      arrivalOwner = { arrivalKey, token: matchedToken };
     }
-  }, [arrivalKey, matched]);
+  }, [arrivalKey, matchedToken]);
 
   useEffect(() => {
     const mount = ++hookMount;
@@ -173,61 +172,104 @@ export function useFormationsReturn({
   }, []);
 
   useEffect(() => {
-    if (!matched || blocked) return;
-    if (activeRouteId !== matched.routeId) return;
+    if (!matchedToken || blocked) return;
+    if (activeRouteId !== matchedRouteId) return;
 
     const findInRoot = (id: string) => {
       const node = document.getElementById(id);
       return rootRef.current?.contains(node) ? node : null;
     };
 
-    let scrollFrame = 0;
+    let focusFrame = 0;
     let refocusFrame = 0;
-    const focusFrame = requestAnimationFrame(() => {
+    let cancelled = false;
+
+    const consumeSnapshot = (token: string) => {
+      const current = window.history.state as HistoryEntry | null;
+      const currentSnapshot = readStoredSnapshot(current, civ, age, location.search, location.key, explicitRouteId);
+      if (currentSnapshot?.token !== token) return;
+      const usr = { ...current?.usr };
+      delete usr.formationsEntityReturn;
+      window.history.replaceState({ ...current, usr }, '');
+    };
+
+    const onUserInterrupt = () => cancelAll(true);
+    const onKeyInterrupt = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) cancelAll(true);
+    };
+
+    const removeListeners = () => {
+      window.removeEventListener('wheel', onUserInterrupt, { capture: true });
+      window.removeEventListener('touchmove', onUserInterrupt, { capture: true });
+      window.removeEventListener('pointerdown', onUserInterrupt, { capture: true });
+      window.removeEventListener('keydown', onKeyInterrupt, { capture: true });
+    };
+
+    const cancelAll = (consume = false) => {
+      if (cancelled) return;
+      cancelled = true;
+      if (focusFrame) cancelAnimationFrame(focusFrame);
+      if (refocusFrame) cancelAnimationFrame(refocusFrame);
+      removeListeners();
+      if (cancelPendingRestoreRef.current === cancelAndConsume) cancelPendingRestoreRef.current = null;
+      if (consume) consumeSnapshot(matchedToken);
+    };
+
+    const cancelAndConsume = () => cancelAll(true);
+    cancelPendingRestoreRef.current = cancelAndConsume;
+    window.addEventListener('wheel', onUserInterrupt, { capture: true, passive: true });
+    window.addEventListener('touchmove', onUserInterrupt, { capture: true, passive: true });
+    window.addEventListener('pointerdown', onUserInterrupt, { capture: true });
+    window.addEventListener('keydown', onKeyInterrupt, { capture: true });
+
+    focusFrame = requestAnimationFrame(() => {
+      focusFrame = 0;
+      if (cancelled) return;
       const latest = window.history.state as HistoryEntry | null;
-      const latestSnapshot = readStoredSnapshot(latest, civ, age, pick, location.key, explicitRouteId);
-      if (!latestSnapshot || latestSnapshot.token !== matched.token) return;
+      const latestSnapshot = readStoredSnapshot(latest, civ, age, location.search, location.key, explicitRouteId);
+      if (!latestSnapshot || latestSnapshot.token !== matchedToken) {
+        cancelAll(false);
+        return;
+      }
 
-      onRestoreCostNotes(latestSnapshot.costNotesOpen);
-      const resolveFocusEl = () => findInRoot(latestSnapshot.domId) ?? findInRoot(formationAnchor(latestSnapshot.routeId));
-      const initialFocusEl = resolveFocusEl();
-      const initialVisible = Boolean(initialFocusEl?.getClientRects().length);
-      const waitForVisibleTarget = latestSnapshot.costNotesOpen || !initialVisible;
-      initialFocusEl?.focus({ preventScroll: true });
+      const needsCostNotesToggle = latestSnapshot.costNotesOpen !== costNotesOpenRef.current;
+      if (needsCostNotesToggle) onRestoreCostNotes(latestSnapshot.costNotesOpen);
 
-      const consumeSnapshot = () => {
-        const current = window.history.state as HistoryEntry | null;
-        const currentSnapshot = readStoredSnapshot(current, civ, age, pick, location.key, explicitRouteId);
-        if (currentSnapshot?.token !== latestSnapshot.token) return;
-        const usr = { ...current?.usr };
-        delete usr.formationsEntityReturn;
-        window.history.replaceState({ ...current, usr }, '');
+      const completeRestore = (target: HTMLElement | null) => {
+        window.scrollTo(0, latestSnapshot.scrollY);
+        target?.focus({ preventScroll: true });
+        if (target && target.getClientRects().length) nudgeIntoSafeViewport(target);
+        consumeSnapshot(latestSnapshot.token);
+        cancelAll(false);
       };
 
-      const refocusAfterCommit = (attempt: number) => {
-        const target = resolveFocusEl();
-        target?.focus({ preventScroll: true });
-        const visible = Boolean(target?.getClientRects().length);
-        if (target && visible) nudgeIntoSafeViewport(target);
-        if (waitForVisibleTarget && !visible && attempt < 8) {
-          refocusFrame = requestAnimationFrame(() => refocusAfterCommit(attempt + 1));
+      const exactTarget = findInRoot(latestSnapshot.domId);
+      if (!needsCostNotesToggle && exactTarget && exactTarget.getClientRects().length) {
+        completeRestore(exactTarget);
+        return;
+      }
+
+      const resolveWithFallback = () => findInRoot(latestSnapshot.domId) ?? findInRoot(formationAnchor(latestSnapshot.routeId));
+      const waitForTarget = (attempt: number) => {
+        refocusFrame = 0;
+        if (cancelled) return;
+        const exact = findInRoot(latestSnapshot.domId);
+        if (exact && exact.getClientRects().length) {
+          completeRestore(exact);
           return;
         }
-        consumeSnapshot();
+        if (attempt < 8) {
+          refocusFrame = requestAnimationFrame(() => waitForTarget(attempt + 1));
+          return;
+        }
+        completeRestore(resolveWithFallback());
       };
 
-      scrollFrame = requestAnimationFrame(() => {
-        window.scrollTo(0, latestSnapshot.scrollY);
-        refocusAfterCommit(0);
-      });
+      refocusFrame = requestAnimationFrame(() => waitForTarget(0));
     });
 
-    return () => {
-      cancelAnimationFrame(focusFrame);
-      if (scrollFrame) cancelAnimationFrame(scrollFrame);
-      if (refocusFrame) cancelAnimationFrame(refocusFrame);
-    };
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, matched, onRestoreCostNotes, pick, rootRef]);
+    return () => cancelAll(false);
+  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreCostNotes, rootRef]);
 
   const rememberTargetClick = useCallback(
     (
@@ -239,23 +281,22 @@ export function useFormationsReturn({
       domId = formationEntityDomId(routeId, entity),
     ) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      cancelPendingRestoreRef.current?.();
       const entry = window.history.state as HistoryEntry | null;
       const sourceIdx = typeof entry?.idx === 'number' ? entry.idx : null;
       event.preventDefault();
       const token = `${documentToken}${location.key}:${++nextToken}`;
       const target = splitRouteTarget(to);
       const snapshot: FormationsEntityReturnSnapshot = {
-        version: 2,
+        version: 3,
         token,
         sourceKey: location.key,
         sourceIdx,
         civ: targetCiv,
         age,
         routeId,
-        pick,
+        search: location.search,
         costNotesOpen: costNotesOpenRef.current,
-        entityKind: entity.kind,
-        entityId: entity.id,
         domId,
         scrollY: window.scrollY,
         expectedPathname: target.pathname,
@@ -264,7 +305,7 @@ export function useFormationsReturn({
       window.history.replaceState({ ...entry, usr: { ...entry?.usr, formationsEntityReturn: snapshot } }, '');
       navigate(to, { state: { formationReturn: token } });
     },
-    [age, location.key, navigate, pick],
+    [age, location.key, location.search, navigate],
   );
 
   return { ownsRestore, rememberEntityClick: rememberTargetClick };

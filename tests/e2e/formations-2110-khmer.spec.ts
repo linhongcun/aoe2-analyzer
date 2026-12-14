@@ -13,20 +13,12 @@ const ELEPHANT_TITLE = '精锐象兵＋精锐掷矛手';
 const HALBERDIER_TITLE = '守线 · 长戟兵＋重型弩炮';
 const ELEPHANT_WEAKNESS = '精锐象兵怕成群长戟，需掷矛手支援。小股作战要防僧侣招降，狭窄地形难展开，别孤军深入';
 const HALBERDIER_WEAKNESS = '有侧路用翼骑绕切，重骑能直冲弩炮时用长戟守线。长戟难挡远程攻城器';
-const HUSSAR_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '377', '435'];
-const ELEPHANT_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '622'];
-const HALBERDIER_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '377', '602'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const FRANKS_ROWS = [
-  { uid: '569', qty: '10' },
-  { uid: '359', qty: '10' },
-];
+const FRANKS_ROWS = [{ uid: '569', qty: '10' }];
 const ROUTE_IDS = [HUSSAR_ID, ELEPHANT_ID, HALBERDIER_ID] as const;
 const TITLES = [HUSSAR_TITLE, ELEPHANT_TITLE, HALBERDIER_TITLE] as const;
 const EXPECTED = [
   {
     id: HUSSAR_ID,
-    techs: HUSSAR_DUEL_TECHS,
     duelRows: [
       { uid: '441', qty: '10' },
       { uid: '542', qty: '10' },
@@ -38,7 +30,6 @@ const EXPECTED = [
   },
   {
     id: ELEPHANT_ID,
-    techs: ELEPHANT_DUEL_TECHS,
     duelRows: [
       { uid: '1134', qty: '10' },
       { uid: '6', qty: '10' },
@@ -50,7 +41,6 @@ const EXPECTED = [
   },
   {
     id: HALBERDIER_ID,
-    techs: HALBERDIER_DUEL_TECHS,
     duelRows: [
       { uid: '359', qty: '10' },
       { uid: '542', qty: '10' },
@@ -90,6 +80,10 @@ function directRoute(id: string): string {
   return `/formations?civ=Khmer&route=${id}`;
 }
 
+function enemyRoute(id: string): string {
+  return `/formations?civ=Khmer&route=${id}&kind=rush&eg=1`;
+}
+
 function directUrl(id: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Khmer&route=${id}$`);
 }
@@ -105,18 +99,20 @@ function queryFromHref(href: string): URLSearchParams {
   return new URLSearchParams(queryIndex >= 0 ? route.slice(queryIndex + 1) : '');
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Khmer formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Khmer formation production href');
   return { duel, production };
 }
 
-function expectKhmerQueries(actions: { duel: string; production: string }, expected: (typeof EXPECTED)[number]): void {
-  const duel = decodeMixedDuel(queryFromHref(actions.duel));
+function expectKhmerQueries(actions: { duel: string | null; production: string }, expected: (typeof EXPECTED)[number]): void {
+  expect(actions.duel).toBeTruthy();
+  const duel = decodeMixedDuel(queryFromHref(actions.duel!));
   expect(duel.errors).toEqual([]);
-  expect(duel.input.a).toMatchObject({ civ: 'Khmer', age: '4', techs: [...expected.techs], rows: [...expected.duelRows] });
-  expect(duel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS, rows: FRANKS_ROWS });
+  expect(duel.input.a).toMatchObject({ civ: 'Khmer', age: '4', techs: [], rows: [...expected.duelRows] });
+  expect(duel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: FRANKS_ROWS });
   const productionParams = queryFromHref(actions.production);
   expect(productionParams.get('civ')).toBe('Khmer');
   expect(productionParams.get('age')).toBe('4');
@@ -206,12 +202,15 @@ test('高棉三卡双工具帝王混编顺序与持续生产建筑行精确回�
   test.setTimeout(240_000);
   for (const expected of EXPECTED) {
     await openHash(directRoute(expected.id), { ready: `#formation-${expected.id}`, viewport });
+    expect((await readActionHrefs(page)).duel).toBeNull();
+    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+    await openHash(enemyRoute(expected.id), { ready: '#fm-duel', viewport });
     expectKhmerQueries(await readActionHrefs(page), expected);
   }
 
-  await openHash(directRoute(HALBERDIER_ID), { ready: `#formation-${HALBERDIER_ID}`, viewport });
+  await openHash(enemyRoute(HALBERDIER_ID), { ready: '#fm-duel', viewport });
   const actions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectKhmerQueries({ duel: `#/duel?${hashParams(page).toString()}`, production: actions.production }, EXPECTED[2]);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
@@ -219,9 +218,9 @@ test('高棉三卡双工具帝王混编顺序与持续生产建筑行精确回�
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
   await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(HALBERDIER_ID));
+  await expect(page.locator('#fm-production')).toBeVisible();
 
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectKhmerQueries({ duel: actions.duel, production: `#/production?${hashParams(page).toString()}` }, EXPECTED[2]);
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '359');
@@ -229,7 +228,7 @@ test('高棉三卡双工具帝王混编顺序与持续生产建筑行精确回�
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '542');
   await expect(page.locator('#production-building-1')).toHaveValue('49');
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(HALBERDIER_ID));
+  await expect(page.locator('#fm-duel')).toBeVisible();
   expect(await readActionHrefs(page)).toEqual(actions);
 });
 

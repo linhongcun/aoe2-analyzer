@@ -13,8 +13,6 @@ const MANGUDAI_TITLE = '精锐蒙古突骑＋翼骑兵／精锐草原枪兵＋�
 const ZERO_CASTLE_TITLE = '重装骑射手＋精锐草原枪兵／翼骑兵';
 const MANGUDAI_WEAKNESS = '突骑耗金、占城堡队列，缺射手锁甲。能拉扯就保突骑，拆防再补重冲或重投。操练须在城堡研究，默认测算不带攻城器';
 const ZERO_CASTLE_WEAKNESS = '枪弓堵路难展开时，有重装骑射和余金可用草原枪护卫。没建城堡不能研究征招和操练，拆防可补移速较慢的普通重冲';
-const MONGOLS_A_TECHS = ['39', '47', '67', '68', '75', '81', '82', '199', '200', '201', '211', '212', '435', '436', '437'];
-const FRANKS_IMPERIAL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const SIEGE_UNIT_IDS = ['35', '36', '279', '542', '548', '588', '331', '1709'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
@@ -77,16 +75,13 @@ function expectMongolsDuelQuery(params: URLSearchParams, route: MongolsRoute): v
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Mongols');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(MONGOLS_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([...route.duelRows]);
   expect(decoded.input.a.rows.map((row) => row.uid).filter((id) => SIEGE_UNIT_IDS.includes(id))).toEqual([]);
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_IMPERIAL_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -126,10 +121,11 @@ function expectMongolsProductionQuery(params: URLSearchParams, route: MongolsRou
   expect(decoded.config.rows.map((row) => String(row.unit)).filter((id) => SIEGE_UNIT_IDS.includes(id))).toEqual([]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Mongols formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Mongols formation production href');
   return { duel, production };
 }
 
@@ -159,15 +155,16 @@ async function expectRouteCard(page: Page, route: MongolsRoute): Promise<void> {
     await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
 }
 
 async function expectEntityRoundTrip(
   page: Page,
   route: MongolsRoute,
   unit: { id: number; zh: string },
-  initialActions: { duel: string; production: string },
+  initialActions: { duel: string | null; production: string },
 ): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
@@ -255,22 +252,27 @@ test('蒙古共现翼骑兵与草原枪兵在双卡分别往返独立精确回�
 test('蒙古两卡双工具默认带入方案一且均不预装攻城器', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const route of ROUTES) {
-    await openHash(`/formations?civ=Mongols&route=${route.id}`, { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openHash(`/formations?civ=Mongols&route=${route.id}&kind=rush&eg=1`, {
+      ready: '#fm-duel',
+      viewport: { width: 1280, height: 900 },
+      theme: 'light',
+    });
     const actions = await readActionHrefs(page);
-    expectMongolsDuelQuery(queryFromHref(actions.duel), route);
+    expect(actions.duel).toBeTruthy();
+    expectMongolsDuelQuery(queryFromHref(actions.duel!), route);
     expectMongolsProductionQuery(queryFromHref(actions.production), route);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-duel').click();
     await expect(page).toHaveURL(/#\/duel\?/);
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectMongolsDuelQuery(hashParams(page), route);
     await expectDefaultDuelControls(page, route);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(actions);
 
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectMongolsProductionQuery(hashParams(page), route);

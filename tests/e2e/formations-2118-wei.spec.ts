@@ -9,13 +9,9 @@ const SECOND_ID = 'wei-heavy-cavalry-elite-skirmisher';
 const THIRD_ID = 'wei-hussar-elite-skirmisher';
 const FOURTH_ID = 'wei-hussar-xianbei';
 const FIRST_ROUTE = `/formations?civ=Wei&route=${FIRST_ID}`;
+const FIRST_ENEMY_ROUTE = `/formations?civ=Wei&route=${FIRST_ID}&kind=rush&eg=1`;
 const FIRST_URL = new RegExp(`#\\/formations\\?civ=Wei&route=${FIRST_ID}$`);
 const FIRST_WEAKNESS = '双金升级贵，配曹操须护住他保光环。重骑压线且金紧，可让长戟接替整排骑兵。弩炮仍耗金，更费木和人口，部分换防待验';
-const HEAVY_SCORPION_A_TECHS = ['39', '47', '67', '68', '75', '81', '82', '435', '1062'];
-const SKIRMISH_A_TECHS = ['39', '47', '67', '68', '75', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437', '1062'];
-const XIANBEI_A_TECHS = ['39', '67', '68', '81', '82', '199', '200', '211', '212', '435', '437'];
-const FRANKS_IMPERIAL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const FRANKS_CASTLE_TECHS = ['39', '67', '68', '81', '82', '199', '200', '211', '212'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   {
@@ -37,12 +33,7 @@ const ROUTES = [
     ],
     productionRowsRaw: '1946:101:1,542:49:1',
     age: '4',
-    aTechs: HEAVY_SCORPION_A_TECHS,
-    bTechs: FRANKS_IMPERIAL_TECHS,
-    bRows: [
-      { uid: '569', qty: '10' },
-      { uid: '359', qty: '10' },
-    ],
+    bRows: [{ uid: '569', qty: '10' }],
   },
   {
     id: SECOND_ID,
@@ -63,12 +54,7 @@ const ROUTES = [
     ],
     productionRowsRaw: '1946:101:1,6:87:1',
     age: '4',
-    aTechs: SKIRMISH_A_TECHS,
-    bTechs: FRANKS_IMPERIAL_TECHS,
-    bRows: [
-      { uid: '569', qty: '10' },
-      { uid: '359', qty: '10' },
-    ],
+    bRows: [{ uid: '569', qty: '10' }],
   },
   {
     id: THIRD_ID,
@@ -89,12 +75,7 @@ const ROUTES = [
     ],
     productionRowsRaw: '441:101:1,6:87:1',
     age: '4',
-    aTechs: SKIRMISH_A_TECHS,
-    bTechs: FRANKS_IMPERIAL_TECHS,
-    bRows: [
-      { uid: '569', qty: '10' },
-      { uid: '359', qty: '10' },
-    ],
+    bRows: [{ uid: '569', qty: '10' }],
   },
   {
     id: FOURTH_ID,
@@ -115,12 +96,7 @@ const ROUTES = [
     ],
     productionRowsRaw: '546:101:1,1952:87:1',
     age: '3',
-    aTechs: XIANBEI_A_TECHS,
-    bTechs: FRANKS_CASTLE_TECHS,
-    bRows: [
-      { uid: '38', qty: '10' },
-      { uid: '24', qty: '10' },
-    ],
+    bRows: [{ uid: '38', qty: '10' }],
   },
 ] as const;
 
@@ -148,11 +124,11 @@ function expectWeiDuelQuery(params: URLSearchParams, route: WeiRoute): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Wei');
   expect(decoded.input.a.age).toBe(route.age);
-  expect(decoded.input.a.techs).toEqual([...route.aTechs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([...route.duelRows]);
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe(route.age);
-  expect(decoded.input.b.techs).toEqual([...route.bTechs]);
+  expect(decoded.input.b.techs).toEqual([]);
   expect(decoded.input.b.rows).toEqual([...route.bRows]);
 }
 
@@ -192,10 +168,11 @@ function expectWeiProductionQuery(params: URLSearchParams, route: WeiRoute): voi
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Wei formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Wei formation production href');
   return { duel, production };
 }
 
@@ -234,15 +211,16 @@ async function expectRouteCard(page: Page, route: WeiRoute): Promise<void> {
     await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
 }
 
 async function expectEntityRoundTrip(
   page: Page,
   route: WeiRoute,
   unit: { id: number; zh: string },
-  initialActions: { duel: string; production: string },
+  initialActions: { duel: string | null; production: string },
 ): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
@@ -290,7 +268,7 @@ test('魏首卡单位详情往返精准回焦且动作链接不变', async ({ pa
   await openHash(FIRST_ROUTE, { ready: `#formation-${FIRST_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectRouteCard(page, ROUTES[0]);
   const initialActions = await readActionHrefs(page);
-  expectWeiDuelQuery(queryFromHref(initialActions.duel), ROUTES[0]);
+  expect(initialActions.duel).toBeNull();
   expectWeiProductionQuery(queryFromHref(initialActions.production), ROUTES[0]);
   for (const unit of ROUTES[0].units) await expectEntityRoundTrip(page, ROUTES[0], unit, initialActions);
   expect(await readActionHrefs(page)).toEqual(initialActions);
@@ -298,12 +276,13 @@ test('魏首卡单位详情往返精准回焦且动作链接不变', async ({ pa
 
 test('魏首卡双工具默认带入重装黑光铠骑兵与重型弩炮', async ({ page, openHash }) => {
   test.setTimeout(150_000);
-  await openHash(FIRST_ROUTE, { ready: `#formation-${FIRST_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(FIRST_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectWeiDuelQuery(queryFromHref(initialActions.duel), ROUTES[0]);
+  expect(initialActions.duel).toBeTruthy();
+  expectWeiDuelQuery(queryFromHref(initialActions.duel!), ROUTES[0]);
   expectWeiProductionQuery(queryFromHref(initialActions.production), ROUTES[0]);
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectWeiDuelQuery(hashParams(page), ROUTES[0]);
@@ -315,9 +294,9 @@ test('魏首卡双工具默认带入重装黑光铠骑兵与重型弩炮', async
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(FIRST_URL, { timeout: 10_000 });
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectWeiProductionQuery(hashParams(page), ROUTES[0]);
@@ -334,8 +313,14 @@ test('魏其他三路卡片结构、短板与双工具投影回归', async ({ pa
   for (const route of [ROUTES[1], ROUTES[2], ROUTES[3]]) {
     await openHash(`/formations?civ=Wei&route=${route.id}`, { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     await expectRouteCard(page, route);
+    await openHash(`/formations?civ=Wei&route=${route.id}&kind=rush&eg=1`, {
+      ready: '#fm-duel',
+      viewport: { width: 1280, height: 900 },
+      theme: 'light',
+    });
     const actions = await readActionHrefs(page);
-    expectWeiDuelQuery(queryFromHref(actions.duel), route);
+    expect(actions.duel).toBeTruthy();
+    expectWeiDuelQuery(queryFromHref(actions.duel!), route);
     expectWeiProductionQuery(queryFromHref(actions.production), route);
   }
 });
