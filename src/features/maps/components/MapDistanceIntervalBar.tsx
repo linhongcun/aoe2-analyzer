@@ -80,7 +80,7 @@ export function MapDistanceIntervalBar({
       <div className="map-interval-head">
         <div className="map-interval-titles">
           <span className="map-interval-eyebrow">{isSingleMatch ? '单局实测' : '当前路线实测距离'}</span>
-          <h4>{endpointText}</h4>
+          <h4 tabIndex={-1}>{endpointText}</h4>
         </div>
         {typeof chokeWidthTiles === 'number' && Number.isFinite(chokeWidthTiles) && (
           <span className="map-interval-choke" data-testid="map-interval-choke-width">

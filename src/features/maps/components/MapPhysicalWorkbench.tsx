@@ -358,7 +358,7 @@ export default function MapPhysicalWorkbench({
         </div>
       </div>
 
-      <div id="sec-resources" className="map-wb-anchor-block">
+      <div className="map-wb-body-flow">
         {capabilities.viewMode === 'nomad' ? (
           <MapNomadWorkbenchBody model={model} seed={activeState.seed} calibration={calibration} onJumpToProvenance={handleJumpToProvenance} />
         ) : capabilities.viewMode === 'open_1v1' || capabilities.viewMode === 'open_team' ? (

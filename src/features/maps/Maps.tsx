@@ -16,6 +16,10 @@ export default function Maps() {
   const [params] = useSearchParams();
   const target = useMemo(() => resolveMapDetailTarget(params, KNOWN_IDS), [params]);
 
+  if (typeof window !== 'undefined') {
+    cleanOuterStaticSearchForMaps();
+  }
+
   useEffect(() => {
     cleanOuterStaticSearchForMaps();
   }, [params]);

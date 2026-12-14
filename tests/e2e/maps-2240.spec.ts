@@ -199,3 +199,78 @@ test('390 宽移动端沿海中段回程卡位无偏移、抽屉互斥、剪贴�
     }
   }
 });
+
+test('章节吸顶导航资源分布与空间距离精准落位并接焦、开放图底部文案同步（#2240）', async ({ page, openHash }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openHash('/maps?map=arabia&size=2v2', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+
+  const chapterNav = page.getByRole('navigation', { name: '地图详情章节' });
+
+  // 1. 点击「资源分布」：真实资源账本落入视口顶部附近（绝不停在 2D 拓扑图）且焦点移入对应标题
+  await chapterNav.getByRole('button', { name: '资源分布' }).click();
+  await expect(page.locator('#sec-resources')).toHaveAttribute('data-testid', 'map-zone-ledger');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.getElementById('sec-resources');
+        return el ? Math.round(el.getBoundingClientRect().top) : -9999;
+      }),
+    )
+    .toBeGreaterThanOrEqual(80);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.getElementById('sec-resources');
+        return el ? Math.round(el.getBoundingClientRect().top) : 9999;
+      }),
+    )
+    .toBeLessThanOrEqual(240);
+  await expect(page.locator('#map-wb-zones-head')).toBeFocused();
+
+  // 2. 点击「空间距离」：双距区间条落入视口顶部附近且焦点移入对应标题
+  await chapterNav.getByRole('button', { name: '空间距离' }).click();
+  await expect(page.locator('#sec-distance h4')).toBeFocused();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.getElementById('sec-distance');
+        return el ? Math.round(el.getBoundingClientRect().top) : -9999;
+      }),
+    )
+    .toBeGreaterThanOrEqual(80);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.getElementById('sec-distance');
+        return el ? Math.round(el.getBoundingClientRect().top) : 9999;
+      }),
+    )
+    .toBeLessThanOrEqual(240);
+
+  // 3. 开放图底部说明已同步指向「用沙盘继续研究」卡片
+  await expect(page.getByTestId('map-wb-team-scope-note')).toContainText('用沙盘继续研究');
+  await expect(page.getByTestId('map-wb-team-scope-note')).toContainText('改用 1v1 生成开局方案');
+  await expect(page.getByTestId('map-wb-team-scope-note')).not.toContainText('进入沙盘推演');
+
+  // 4. 游牧详情的「资源分布」同样直达游牧资源账本并接焦
+  await openHash('/maps?map=nomad&size=1v1', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+  await chapterNav.getByRole('button', { name: '资源分布' }).click();
+  await expect(page.locator('#sec-resources')).toHaveAttribute('data-testid', 'map-nomad-zone-ledger');
+  await expect(page.locator('#map-nomad-zone-head')).toBeFocused();
+});
+
+test('静态入口 /maps/?q=forest&forSize=1v1&sort=name 首屏即清洗外层查询串，Link href 零残留（#2240）', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./maps/?q=forest&forSize=1v1&sort=name');
+  const bfLink = page.locator('[data-map-link="black-forest"]');
+  await expect(bfLink).toBeVisible({ timeout: 15_000 });
+
+  expect(await page.evaluate(() => window.location.search)).toBe('');
+  const bfHref = await bfLink.getAttribute('href');
+  expect(bfHref ?? '').not.toContain('?q=forest');
+  expect(bfHref ?? '').toContain('#/maps?map=black-forest&size=1v1');
+
+  const previewHref = await page.getByTestId('map-preview-detail-link').getAttribute('href');
+  expect(previewHref ?? '').not.toContain('?q=forest');
+  expect(previewHref ?? '').toContain('#/maps?map=black-forest&size=1v1');
+});
