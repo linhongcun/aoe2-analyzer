@@ -2,6 +2,7 @@
  * 「沙盘动画」页签左栏下部：四项实时库存卡与近 1 分钟 (t-60, t] / [0, t] 滚动收支原位核账。
  */
 import { useState } from 'react';
+import type { Core } from '../../../data';
 import type { Res } from '../../../domain/buildSim';
 import type { SimCashflowEvent } from '../../../domain/buildSimLedgerTypes';
 import type { BuildSimObservationTrace } from '../../../domain/buildSimObservationTypes';
@@ -25,10 +26,22 @@ const fmtSignedInt = (n: number) => {
   return r > 0 ? `+${r.toLocaleString('en-US')}` : r.toLocaleString('en-US');
 };
 
+const formatCashflowLabel = (labelZh: string, core?: Core): string => {
+  if (!core) return labelZh;
+  const bMatch = /^建筑\s+(\d+)$/.exec(labelZh);
+  if (bMatch) return core.buildingById[Number(bMatch[1])]?.zh ?? labelZh;
+  const uMatch = /^单位\s+(\d+)$/.exec(labelZh);
+  if (uMatch) return core.unitById[Number(uMatch[1])]?.zh ?? labelZh;
+  const tMatch = /^科技\s+(\d+)$/.exec(labelZh);
+  if (tMatch) return core.techById[Number(tMatch[1])]?.zh ?? labelZh;
+  return labelZh;
+};
+
 export interface SandboxResourceLedgerProps {
   readonly obs: BuildSimObservationTrace | null | undefined;
   readonly series: TimelineSeriesTrace | null | undefined;
   readonly currentSec: number;
+  readonly core?: Core;
   readonly onSeekSec: (sec: number, opts?: { readonly announce?: string }) => void;
 }
 
@@ -36,26 +49,29 @@ function EventJumpRow({
   tag,
   ev,
   res,
+  core,
   onSeekSec,
 }: {
   readonly tag: string;
   readonly ev: SimCashflowEvent;
   readonly res: Res;
+  readonly core?: Core;
   readonly onSeekSec: (sec: number, opts?: { readonly announce?: string }) => void;
 }) {
   const clock = formatSandboxClock(ev.atSec);
   const delta = ev.delta[res];
+  const label = formatCashflowLabel(ev.labelZh, core);
   return (
     <div className="sbx-ev-jump-row">
       <span className="sbx-ev-tag">{tag}</span>
       <button
         type="button"
         className="sbx-ev-time-btn num nw"
-        onClick={() => onSeekSec(ev.atSec, { announce: `已定位至 ${clock} ${ev.labelZh}` })}
+        onClick={() => onSeekSec(ev.atSec, { announce: `已定位至 ${clock} ${label}` })}
       >
         {clock}
       </button>
-      <span className="sbx-ev-lbl">{ev.labelZh}</span>
+      <span className="sbx-ev-lbl">{label}</span>
       <span className={`sbx-ev-delta num nw${delta < 0 ? ' is-spend' : ' is-gain'}`}>
         {fmtSignedInt(delta)}
       </span>
@@ -63,7 +79,7 @@ function EventJumpRow({
   );
 }
 
-export function SandboxResourceLedger({ obs, series, currentSec, onSeekSec }: SandboxResourceLedgerProps) {
+export function SandboxResourceLedger({ obs, series, currentSec, core, onSeekSec }: SandboxResourceLedgerProps) {
   const [expandedRes, setExpandedRes] = useState<Res | null>(null);
   const [showAllEvents, setShowAllEvents] = useState(false);
 
@@ -209,7 +225,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, onSeekSec }: Sa
                   <div className="sbx-chip-list">
                     {activeLedger.spendByPurpose.map((p) => (
                       <span key={p.labelZh} className="sbx-chip">
-                        <span>{p.labelZh}</span>
+                        <span>{formatCashflowLabel(p.labelZh, core)}</span>
                         {p.count > 1 && <span className="num nw">×{p.count}</span>}
                         <span className="num nw is-spend">-{fmtInt(p.amount)}</span>
                       </span>
@@ -224,10 +240,10 @@ export function SandboxResourceLedger({ obs, series, currentSec, onSeekSec }: Sa
 
               <div className="sbx-last-events">
                 {activeLedger.prevEvent && (
-                  <EventJumpRow tag="上一笔" ev={activeLedger.prevEvent} res={activeMeta.key} onSeekSec={onSeekSec} />
+                  <EventJumpRow tag="上一笔" ev={activeLedger.prevEvent} res={activeMeta.key} core={core} onSeekSec={onSeekSec} />
                 )}
                 {activeLedger.latestEvent ? (
-                  <EventJumpRow tag="本笔" ev={activeLedger.latestEvent} res={activeMeta.key} onSeekSec={onSeekSec} />
+                  <EventJumpRow tag="本笔" ev={activeLedger.latestEvent} res={activeMeta.key} core={core} onSeekSec={onSeekSec} />
                 ) : (
                   <p className="sbx-muted-empty">尚无收支记录</p>
                 )}
@@ -251,16 +267,17 @@ export function SandboxResourceLedger({ obs, series, currentSec, onSeekSec }: Sa
                       {activeLedger.windowEvents.map((ev) => {
                         const d = ev.delta[activeMeta.key];
                         const clock = formatSandboxClock(ev.atSec);
+                        const label = formatCashflowLabel(ev.labelZh, core);
                         return (
                           <li key={ev.seq}>
                             <button
                               type="button"
                               className="sbx-ev-time-btn num nw"
-                              onClick={() => onSeekSec(ev.atSec, { announce: `已定位至 ${clock} ${ev.labelZh}` })}
+                              onClick={() => onSeekSec(ev.atSec, { announce: `已定位至 ${clock} ${label}` })}
                             >
                               {clock}
                             </button>
-                            <span className="sbx-ev-lbl">{ev.labelZh}</span>
+                            <span className="sbx-ev-lbl">{label}</span>
                             <span className={`num nw${d < 0 ? ' is-spend' : ' is-gain'}`}>{fmtSignedInt(d)}</span>
                             <span className="sbx-ev-after num nw">
                               {fmtInt(ev.before[activeMeta.key])} 至 {fmtInt(ev.after[activeMeta.key])}

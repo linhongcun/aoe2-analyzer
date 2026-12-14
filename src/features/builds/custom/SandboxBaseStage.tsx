@@ -229,9 +229,17 @@ export function SandboxBaseStage({ base, activeStep, core, onInspectStep }: Sand
                   const vInt = Math.round(ev.delta[r]);
                   return `${zh} ${vInt > 0 ? `+${vInt}` : vInt}`;
                 });
+              const labelZh =
+                ev.entityKind === 'building' && ev.entityId !== undefined
+                  ? core.buildingById[ev.entityId]?.zh ?? ev.labelZh
+                  : ev.entityKind === 'unit' && ev.entityId !== undefined
+                    ? core.unitById[ev.entityId]?.zh ?? ev.labelZh
+                    : ev.entityKind === 'tech' && ev.entityId !== undefined
+                      ? core.techById[ev.entityId]?.zh ?? ev.labelZh
+                      : ev.labelZh;
               return (
                 <li key={ev.seq}>
-                  <span>{ev.labelZh}</span>
+                  <span>{labelZh}</span>
                   {parts.length > 0 && (
                     <span className="num nw">（{parts.join(' · ')}）</span>
                   )}

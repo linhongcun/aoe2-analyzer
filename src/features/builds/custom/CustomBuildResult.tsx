@@ -435,6 +435,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                       obs={timeline.observationTrace}
                       series={series}
                       currentSec={reading.displaySec}
+                      core={core}
                       onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
                     />
                   </div>

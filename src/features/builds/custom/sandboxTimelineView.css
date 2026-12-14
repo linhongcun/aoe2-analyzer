@@ -311,7 +311,7 @@
   min-width: 0;
 }
 #builds.pane .sbx-clock-input {
-  width: 6.2ch;
+  width: 8.2ch;
   min-height: 44px;
   padding: 2px 6px;
   border: 1px solid var(--color-border);

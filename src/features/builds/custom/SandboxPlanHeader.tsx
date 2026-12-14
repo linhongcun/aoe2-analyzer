@@ -233,7 +233,13 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                 <Icon name="triangle-alert" />
                 <span>
                   主卡点 · <span className="num nw">第 {v.top.step + 1} 步</span>{' '}
-                  <span className="num nw">{formatSandboxClock(timeline.steps[v.top.step]?.startAt ?? v.top.from)}</span> · {v.top.label}
+                  <span className="num nw">{formatSandboxClock(timeline.steps[v.top.step]?.startAt ?? v.top.from)}</span>
+                  {v.top.label.split(' · ').map((seg, idx) => (
+                    <span key={idx}>
+                      {' '}
+                      · <span className="num nw">{seg}</span>
+                    </span>
+                  ))}
                 </span>
                 <Icon name="arrow-right" />
               </button>
