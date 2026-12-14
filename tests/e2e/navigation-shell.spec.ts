@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, test, watchPageErrors } from './fixtures';
+import { ALL, HOME_QUICK_SECTIONS } from '../../src/shared/nav/sections';
 
 const PINS = JSON.parse(
   readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
@@ -7,7 +8,7 @@ const PINS = JSON.parse(
 const DATA_VERSION = `DE ${PINS.patch.build}（${PINS.patch.date}）`;
 const CHUNK_RELOAD_KEY = 'aoe2-chunk-reload';
 
-test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 组 10 项去重、键盘导航与覆盖首页全量入口', async ({ page, openHash }) => {
+test('桌面导航与双下拉菜单：百科 6 项 + 直达 3 项 + 工具 3 组 9 项去重、键盘导航与覆盖首页全量入口', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 } });
   const home = page.locator('#home');
   await expect(home.locator('.home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与数据']);
@@ -17,6 +18,20 @@ test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 �
   await wikiTrigger.click();
   await expect(wikiPanel).toBeVisible();
   await expect(wikiPanel.getByRole('link')).toHaveCount(6);
+  const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const clickWithNewTabModifier = async (locator: ReturnType<typeof page.locator>) => {
+    const popupPromise = page
+      .context()
+      .waitForEvent('page', { timeout: 800 })
+      .catch(() => null);
+    const before = page.url();
+    await locator.click({ modifiers: [modifier] });
+    const popup = await popupPromise;
+    if (popup) await popup.close();
+    expect(page.url()).toBe(before);
+  };
+  await clickWithNewTabModifier(wikiPanel.locator('a[href="#/civs"]'));
+  await expect(wikiPanel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(wikiPanel).toBeHidden();
   await expect(wikiTrigger).toBeFocused();
@@ -28,13 +43,19 @@ test('桌面导航与双下拉菜单：百科 6 项 + 直达 2 项 + 工具 3 �
   await expect(panel).toBeVisible();
   await expect(panel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与数据']);
   await expect(panel.locator('details')).toHaveCount(0);
-  await expect(panel.getByRole('link')).toHaveCount(10);
+  await expect(panel.getByRole('link')).toHaveCount(9);
   await expect(panel.locator('a[href="#/civs"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/sandbox"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/duel"]')).toHaveCount(0);
   await expect(panel.locator('a[href="#/bonuses"]')).toHaveCount(0);
+  await expect(panel.locator('a[href="#/formations"]')).toHaveCount(0);
 
-  // 顶栏（百科 6 + 直达 2 + 工具 10）并集完整覆盖首页所有 18 个活跃模块
+  // Ctrl/⌘ 点击保留浏览器新标签默认行为，导航拦截只接管普通主键点击
+  await clickWithNewTabModifier(panel.locator('a[href="#/production"]'));
+  await expect(panel).toBeVisible();
+  await trigger.focus();
+
+  // 顶栏（百科 6 + 直达 3 + 工具 9）并集完整覆盖首页全部活跃模块
   const homeHrefs = await home
     .locator('a[href^="#/"]')
     .evaluateAll((links) => [...new Set(links.map((l) => l.getAttribute('href')).filter((h) => h && h !== '#/about-data'))].sort());
@@ -108,6 +129,14 @@ test('移动抽屉（360px）：只展开当前组、两态外观切换、3×2 �
   await expect(groups.nth(0).locator('summary')).toContainText('余 2 项');
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
   await expect(nav.locator('.drawer-quick a[href="#/formations"]')).toHaveAttribute('aria-current', 'page');
+  const drawerPopupPromise = page
+    .context()
+    .waitForEvent('page', { timeout: 800 })
+    .catch(() => null);
+  await nav.locator('.drawer-quick a[href="#/formations"]').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+  const drawerPopup = await drawerPopupPromise;
+  if (drawerPopup) await drawerPopup.close();
+  await expect(nav).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(nav).toBeHidden();
 
@@ -157,7 +186,7 @@ test('Skip Link、壳层反馈兄弟结构与页脚/抽屉数据版本可读性'
   await page.emulateMedia({ media: 'screen' });
 });
 
-test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 18 项免 Tab 全显目录', async ({ page, openHash }) => {
+test('首页居中 Hero、搜索条、热门词、百科六格与免 Tab 全显目录', async ({ page, openHash }) => {
   await openHash('/', { ready: '#home [data-testid="home-catalog"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('.home-mast-art')).toHaveCount(0);
   expect(existsSync('public/img/atmosphere/home-hero.webp')).toBe(false);
@@ -165,15 +194,16 @@ test('首页居中 Hero、搜索条、热门词、3+3 Bento 阵与 18 项免 Tab
   await expect(page.locator('.home-ver-pill')).toContainText(`DE ${PINS.patch.build}`);
   await expect(page.locator('.home-search-bar')).toBeVisible();
   await expect(page.locator('.home-hot-chip')).toHaveText(['蒙古', '游侠', '双刃斧', '箭塔']);
-  await expect(page.getByRole('link', { name: /探索文明百科/ })).toHaveAttribute('href', '#/civs');
-  await expect(page.getByRole('link', { name: /进入沙盘推演/ })).toHaveAttribute('href', '#/sandbox');
-  await expect(page.getByRole('link', { name: /单位 PK 模拟/ })).toHaveAttribute('href', '#/duel');
-  await expect(page.locator('.home-bento-stat dt')).toHaveText(['文明', '单位', '科技', '建筑']);
-  await expect(page.locator('.home-quick-card')).toHaveCount(3);
+  await expect(page.locator('.home-wiki-card h2')).toHaveText('探索百科');
+  await expect(page.locator('.home-wiki-tile')).toHaveCount(6);
+  await expect(page.locator('.home-bento-card[data-k="sandbox"]')).toHaveAttribute('href', '#/sandbox');
+  await expect(page.locator('.home-bento-card[data-k="duel"]')).toHaveAttribute('href', '#/duel');
+  await expect(page.locator('.home-wiki-tile .home-wiki-name')).toHaveText(['文明', '单位', '建筑', '科技', '地图', '文明加成']);
+  await expect(page.locator('.home-quick-card')).toHaveCount(HOME_QUICK_SECTIONS.length);
 
   const catalog = page.locator('[data-testid="home-catalog"]');
   await expect(catalog.locator('.home-group')).toHaveCount(3);
-  await expect(catalog.locator('.home-card')).toHaveCount(18);
+  await expect(catalog.locator('.home-card')).toHaveCount(ALL.filter((section) => section.status !== 'planned').length);
   await expect(page.locator('.home-tabs')).toHaveCount(0);
   for (const retired of ['/compare', '/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review']) {
     await expect(catalog.locator(`a[href="${retired}"]`)).toHaveCount(0);

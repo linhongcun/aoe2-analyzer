@@ -121,6 +121,8 @@
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --fs-display: 48px;
   --fs-h1: 36px;
+  --fs-page-h1: 40px;
+  --fs-page-h1-sm: 30px;
   --fs-h2: 26px;
   --fs-h3: 18px;
   --fs-body: 15px;
@@ -145,6 +147,7 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
+  --radius-card: 20px;
   --radius-xl: 24px;
   --radius-pill: 999px;
   /* —— 阴影 —— */
@@ -154,7 +157,8 @@
   --focus-ring: 0 0 0 3px #0f766e3d;
   --nav-h: 64px;
   --content-max: 1200px;
-  --home-max: 1104px;
+  --sidebar-w: 320px;
+  --home-max: var(--content-max);
 
   /* —— 旧令牌 → 新值（兼容层） —— */
   --c-bg-deep: var(--color-bg);
