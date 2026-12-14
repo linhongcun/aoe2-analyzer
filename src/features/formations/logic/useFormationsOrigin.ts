@@ -2,9 +2,21 @@ import { useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { catalogCivByRouteEn } from '../../../domain/civRoute';
-import type { FormationActionQuery, FormationEnemyQuery, FormationsQueryState } from '../../../domain/formationRoute';
+import type {
+  FormationActionQuery,
+  FormationBatchQuery,
+  FormationEnemyQuery,
+  FormationQueueQuery,
+  FormationsQueryState,
+} from '../../../domain/formationRoute';
 import { useLastRouteTransition } from '../../../shared/utils/navigationEntry';
-import { serializeActionKey, serializeEnemyKey } from './formationQueryParams';
+import {
+  DEFAULT_BATCH_SERIALIZED_KEY,
+  serializeActionKey,
+  serializeBatchKey,
+  serializeEnemyKey,
+  serializeQueueKey,
+} from './formationQueryParams';
 
 export type FormationAge = 2 | 3 | 4;
 
@@ -19,6 +31,8 @@ export interface FormationOriginBaseline {
   readonly initialPick: string;
   readonly initialEnemyKey: string;
   readonly initialActionKey: string;
+  readonly initialBatchKey?: string;
+  readonly initialQueueKey?: string;
   readonly initialSearch: string;
   readonly onlyCiv: boolean;
   readonly hasEnemyOrAction: boolean;
@@ -36,6 +50,8 @@ interface UseFormationsOriginOptions {
   readonly canonicalPick: string;
   readonly enemyQuery: FormationEnemyQuery;
   readonly actionQuery: FormationActionQuery;
+  readonly batchQuery?: FormationBatchQuery;
+  readonly queueQuery?: FormationQueueQuery;
   readonly ready: boolean;
   readonly onRestored: (message: string) => void;
 }
@@ -62,6 +78,8 @@ export function computeOriginChanges(
     readonly pick: string;
     readonly enemyQuery: FormationEnemyQuery;
     readonly actionQuery: FormationActionQuery;
+    readonly batchQuery?: FormationBatchQuery;
+    readonly queueQuery?: FormationQueueQuery;
     readonly currentSearch: string;
   },
 ): readonly string[] {
@@ -89,6 +107,25 @@ export function computeOriginChanges(
     if (curParts[2] !== initParts[2]) changes.push('续训');
     if (curParts[4] !== initParts[4]) changes.push('研究');
   }
+  if (current.batchQuery) {
+    const initBatchKey = origin.initialBatchKey ?? DEFAULT_BATCH_SERIALIZED_KEY;
+    const curBatchKey = serializeBatchKey(current.batchQuery);
+    if (curBatchKey !== initBatchKey) {
+      const initParts = initBatchKey.replace(/^v:/, '').split('|');
+      const curParts = curBatchKey.replace(/^v:/, '').split('|');
+      if (curParts[0] !== initParts[0] || curParts[1] !== initParts[1]) changes.push('人数');
+      if (curParts[2] !== initParts[2]) changes.push('用金档');
+      if (curParts[4] !== initParts[4]) changes.push('小队锁定');
+      if ((curParts[5] !== initParts[5] || curParts[6] !== initParts[6]) && !changes.includes('研究')) {
+        changes.push('研究');
+      }
+    }
+  }
+  if (current.queueQuery) {
+    const initQueueKey = origin.initialQueueKey ?? 'default';
+    const curQueueKey = serializeQueueKey(current.queueQuery);
+    if (curQueueKey !== initQueueKey) changes.push('生产建筑');
+  }
   return changes;
 }
 
@@ -101,6 +138,8 @@ export function useFormationsOrigin({
   canonicalPick,
   enemyQuery,
   actionQuery,
+  batchQuery,
+  queueQuery,
   ready,
   onRestored,
 }: UseFormationsOriginOptions) {
@@ -146,8 +185,11 @@ export function useFormationsOrigin({
       const explicitAge = queryState.age.kind === 'explicit';
       const enemyKey = serializeEnemyKey(enemyQuery);
       const actionKey = serializeActionKey(actionQuery);
+      const batchKey = batchQuery ? serializeBatchKey(batchQuery) : DEFAULT_BATCH_SERIALIZED_KEY;
+      const queueKey = queueQuery ? serializeQueueKey(queueQuery) : 'default';
       const hasEnemyOrAction = enemyKey !== 'none' || actionKey !== '0||0||';
-      const onlyCiv = !explicitRoute && !explicitAge && !canonicalPick && !hasEnemyOrAction;
+      const hasBatchOrQueue = batchKey !== DEFAULT_BATCH_SERIALIZED_KEY || queueKey !== 'default';
+      const onlyCiv = !explicitRoute && !explicitAge && !canonicalPick && !hasEnemyOrAction && !hasBatchOrQueue;
       setCaptureState({
         captured: true,
         origin: {
@@ -161,9 +203,11 @@ export function useFormationsOrigin({
           initialPick: canonicalPick,
           initialEnemyKey: enemyKey,
           initialActionKey: actionKey,
+          initialBatchKey: batchKey,
+          initialQueueKey: queueKey,
           initialSearch: location.search,
           onlyCiv,
-          hasEnemyOrAction,
+          hasEnemyOrAction: hasEnemyOrAction || hasBatchOrQueue,
           ...(fromDetail
             ? {
                 civDetailPath: entryCivDetail.path,
@@ -187,9 +231,11 @@ export function useFormationsOrigin({
       pick: canonicalPick,
       enemyQuery,
       actionQuery,
+      batchQuery,
+      queueQuery,
       currentSearch: location.search,
     });
-  }, [actionQuery, activeCivEn, activeRouteId, canonicalPick, effectiveAge, enemyQuery, location.search, origin]);
+  }, [actionQuery, activeCivEn, activeRouteId, batchQuery, canonicalPick, effectiveAge, enemyQuery, location.search, origin, queueQuery]);
 
   const canGoBackToCivDetail = (() => {
     if (!origin || origin.sourceKind !== 'civ-detail') return false;

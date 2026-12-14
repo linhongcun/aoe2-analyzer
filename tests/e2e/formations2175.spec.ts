@@ -8,6 +8,7 @@ import {
   pickCiv,
   test,
 } from './fixtures';
+import { openProductionViaConfirm } from './helpers/formationActions';
 
 const CIVS = JSON.parse(readFileSync(new URL('../../data/game/civs.json', import.meta.url), 'utf8')) as { en: string; zh: string }[];
 const FORMATIONS = JSON.parse(readFileSync(new URL('../../data/content/civ-formations.json', import.meta.url), 'utf8')) as {
@@ -97,7 +98,7 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await expect(page.locator('.formation-weakness')).toContainText('核心短板');
   await expect(page.locator('.formation-weakness')).toContainText(armeniansRoutes[1]!.weakness);
 
-  // 复制路线链接成功与权限拒绝手动复制回退
+  // 复制方案链接成功与权限拒绝手动复制回退
   const copyBtn = page.getByTestId('formation-copy-link');
   await copyBtn.click();
   await expect(copyBtn).toContainText('已复制');
@@ -113,7 +114,7 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await copyBtn.click();
   const fallback = page.getByTestId('formation-copy-fallback');
   await expect(fallback).toBeVisible();
-  await expect(fallback).toContainText('自动复制失败，请手动复制');
+  await expect(fallback).toContainText('请手动复制');
   const input = fallback.locator('input');
   await expect(input).toBeFocused();
   const sel = await input.evaluate((el) => ({ s: (el as HTMLInputElement).selectionStart, e: (el as HTMLInputElement).selectionEnd, n: (el as HTMLInputElement).value.length }));
@@ -278,7 +279,12 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
       await expect(page.locator('.formation-weakness')).toContainText('核心短板');
       await expect(page.locator('.formation-weakness')).toContainText(route.weakness);
       await expect(page.locator('#fm-duel')).toHaveCount(0);
-      await expect(page.locator('#fm-production')).toHaveCount(1);
+      const unlockGateCount = await page.getByTestId('fm-unlock-gate-card').count();
+      if (unlockGateCount > 0) {
+        await expect(page.locator('#fm-production-confirm')).toHaveCount(0);
+      } else {
+        await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
+      }
       checked++;
     }
   }
@@ -286,7 +292,7 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
 
   // 代表路线显式选用示例后实点进入单位 PK 与持续生产（含巨投 331 仅测野战提示）
   await openHash('/formations?civ=Saxons&route=saxons-retainer-tower&kind=rush&eg=1', { ready: '#formation-saxons-retainer-tower' });
-  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机只进生产。');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 15 名不支持 PK');
   await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.locator('#duel')).toBeVisible();
@@ -294,7 +300,5 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
   await openHash('/formations?civ=Armenians&route=armenians-composite-bowman-infantry', {
     ready: '#formation-armenians-composite-bowman-infantry',
   });
-  await page.locator('#fm-production').click();
-  await expect(page).toHaveURL(/#\/production\?/);
-  await expect(page.getByTestId('production-page')).toBeVisible();
+  await openProductionViaConfirm(page);
 });

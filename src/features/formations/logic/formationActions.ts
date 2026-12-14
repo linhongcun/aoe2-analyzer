@@ -1,4 +1,9 @@
-import type { DirectedFormationProjection, FormationCatalog, FormationRouteView } from '../../../domain/civFormations';
+import type {
+  DirectedFormationProjection,
+  FormationBatchProjection,
+  FormationCatalog,
+  FormationRouteView,
+} from '../../../domain/civFormations';
 import { unitAvailable } from '../../../domain/unitAvailability';
 
 export type DuelActionMode = 'mix' | 'single';
@@ -176,6 +181,58 @@ export function describeFormationActions(civ: string, view: FormationRouteView, 
     productionHref: production.valid ? view.productionHref : undefined,
     productionUnitIds: production.unitIds,
     trebuchetNote,
+    partialNotes,
+  };
+}
+
+export interface BatchFormationActionsDescription {
+  readonly trainTotalHref?: string;
+  readonly trainTotalBlockedReason: string | null;
+  readonly duelHref?: string;
+  readonly duelLabel: string;
+  readonly duelBlockedReason: string | null;
+  readonly enemyGateHint: string | null;
+  readonly trebuchetNote: string | null;
+  readonly fastFallbackNotice: string | null;
+  readonly productionHref?: string;
+  readonly canOpenProductionModal: boolean;
+  readonly productionBlockedReason: string | null;
+  readonly queueError: string | null;
+  readonly partialNotes: readonly string[];
+}
+
+/** 零静态重依赖解析三工具实算描述（含训练总价、单位 PK 实选人数与持续生产弹层资格）。 */
+export function describeBatchFormationActions(batch: FormationBatchProjection): BatchFormationActionsDescription {
+  const { duel, trainTotal, production } = batch;
+  const duelParsed = parseDuelAction(duel.href);
+  const prodParsed = parseProductionAction(production.href);
+  const partialNotes: string[] = [];
+
+  if (duel.ourTooManyRows) partialNotes.push('野战单位超过 3 行，请先调整组合。');
+  if (duel.ourUnsupportedUnits.length > 0 && !duel.ourTooManyRows) {
+    partialNotes.push(
+      duel.aFieldRows.length === 0
+        ? duel.ourUnsupportedUnits[0]!
+        : `单位 PK 暂不可测算：${duel.ourUnsupportedUnits.join('、')}。`,
+    );
+  }
+  if (duel.enemyUnsupportedUnits.length > 0) {
+    partialNotes.push(duel.enemyUnsupportedUnits.join(' '));
+  }
+
+  return {
+    trainTotalHref: trainTotal.href,
+    trainTotalBlockedReason: trainTotal.blockedReason,
+    duelHref: duelParsed.valid ? duel.href : undefined,
+    duelLabel: duel.label,
+    duelBlockedReason: duel.blockedReason,
+    enemyGateHint: duel.enemyGateHint,
+    trebuchetNote: duel.trebuchetNote,
+    fastFallbackNotice: duel.fastFallbackNotice,
+    productionHref: prodParsed.valid ? production.href : undefined,
+    canOpenProductionModal: production.canOpenModal,
+    productionBlockedReason: production.blockedReason,
+    queueError: production.queueError,
     partialNotes,
   };
 }

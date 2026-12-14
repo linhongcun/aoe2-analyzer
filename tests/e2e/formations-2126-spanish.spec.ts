@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +16,8 @@ const ROUTES = [
     title: '精锐西班牙征服者＋翼骑兵',
     weakness: '城堡能持续补兵、战场能拉扯时再延续征服者。翼骑也耗食物，食金或城堡产能吃紧时容易断兵。',
     rows: [
-      { uid: '773', qty: '10' },
-      { uid: '441', qty: '10' },
+      { uid: '773', qty: '15' },
+      { uid: '441', qty: '15' },
     ],
     productionRows: [
       { unit: 773, building: 82, count: '1' },
@@ -31,8 +32,8 @@ const ROUTES = [
     title: '游侠＋精锐掷矛手',
     weakness: '已有骑士线且敌弓多，可用游侠配掷矛。两线争食，游侠补员费金，别正面久战密集长戟或骆驼。',
     rows: [
-      { uid: '569', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '569', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionRows: [
       { unit: 569, building: 101, count: '1' },
@@ -47,8 +48,8 @@ const ROUTES = [
     title: '火枪手＋长戟兵',
     weakness: '遇纯重骑压线，升长戟护住火枪，火枪需先研化学。推进慢，提防弓手、骑射和范围攻城器。',
     rows: [
-      { uid: '5', qty: '10' },
-      { uid: '359', qty: '10' },
+      { uid: '5', qty: '15' },
+      { uid: '359', qty: '15' },
     ],
     productionRows: [
       { unit: 5, building: 87, count: '1' },
@@ -63,8 +64,8 @@ const ROUTES = [
     title: '重装骑马弩兵＋翼骑兵',
     weakness: '已有骑马弩研究再考虑延续，从零同时升两线花费高、成型慢。怕高远甲重骑贴身和骑射混编压制。',
     rows: [
-      { uid: '2701', qty: '10' },
-      { uid: '441', qty: '10' },
+      { uid: '2701', qty: '15' },
+      { uid: '441', qty: '15' },
     ],
     productionRows: [
       { unit: 2701, building: 87, count: '1' },
@@ -79,11 +80,11 @@ const ROUTES = [
 type SpanishRoute = (typeof ROUTES)[number];
 
 function routePattern(routeId: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Spanish&route=${routeId}$`);
+  return new RegExp(`#\\/formations\\?civ=Spanish&route=${routeId}(?:&unlock=\\d+)?$`);
 }
 
 function tabRoutePattern(routeId: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Spanish&age=4&route=${routeId}$`);
+  return new RegExp(`#\\/formations\\?civ=Spanish&age=4&route=${routeId}(?:&unlock=\\d+)?$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -147,7 +148,7 @@ function expectSpanishProductionQuery(params: URLSearchParams, route: SpanishRou
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Spanish formation production href');
   return { duel, production };
 }
@@ -165,8 +166,10 @@ async function expectRouteCard(page: Page, route: SpanishRoute): Promise<void> {
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText(
+    route.productionTechIds.length > 0 ? '需要先确认训练解锁条件（化学）后再带入单位 PK。' : '尚未确认对手主力',
+  );
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
 }
@@ -223,7 +226,7 @@ test('西班牙四锚点单向落地、中性入口与四签切换', async ({ pa
   await expect(page).toHaveURL(/#\/formations\?civ=Spanish$/);
   await expect(page.locator('#formation-spanish-feudal-scouts')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
-  await expect(page).toHaveURL(/#\/formations\?civ=Spanish&age=4$/);
+  await expect(page).toHaveURL(/#\/formations\?civ=Spanish&age=4(?:&unlock=\d+)?$/);
   await expect(page.locator(`#formation-${CONQUISTADOR_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
 
@@ -260,13 +263,15 @@ test('西班牙四卡双工具默认带入逐项精确且仅火枪卡生产带�
   for (const route of ROUTES) {
     await openHash(`/formations?civ=Spanish&route=${route.id}`, { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     expect((await readActionHrefs(page)).duel).toBeNull();
-    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+    await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
     await openHash(`/formations?civ=Spanish&route=${route.id}&kind=rush&eg=1`, {
-      ready: '#fm-duel',
+      ready: '[data-testid="fm-batch-cost-card"]',
       viewport: { width: 1280, height: 900 },
       theme: 'light',
     });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     const actions = await readActionHrefs(page);
     expect(actions.duel).toBeTruthy();
     expectSpanishDuelQuery(queryFromHref(actions.duel!), route);
@@ -279,9 +284,9 @@ test('西班牙四卡双工具默认带入逐项精确且仅火枪卡生产带�
     await expectDefaultDuelControls(page, route);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toBeVisible({ timeout: 10_000 });
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectSpanishProductionQuery(hashParams(page), route);

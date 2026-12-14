@@ -1,5 +1,27 @@
 import { catalogCivByRouteEn } from './civRoute';
+import {
+  appendBatchSearchParams,
+  BATCH_QUERY_KEYS,
+  parseBatchParams,
+  parseQueueParam,
+  type FormationBatchQuery,
+  type FormationBatchSearchParams,
+  type FormationQueueQuery,
+} from './formationBatchRoute';
 import type { EnemyIntel, EnemyPartnerMode, EnemyThreatKind } from './formationEnemyCatalog';
+
+export {
+  BATCH_QUERY_KEYS,
+  buildProductionTargetHref,
+  formatQueueParam,
+  formatRosterParam,
+  type FormationBatchQuery,
+  type FormationBatchQueryValues,
+  type FormationBatchSearchParams,
+  type FormationQueueQuery,
+  type FormationQueueRowSpec,
+  type FormationRosterPair,
+} from './formationBatchRoute';
 
 const THREAT_KINDS = new Set<string>(['rush', 'archer', 'skirm', 'spear', 'infantry', 'siege']);
 const PARTNER_MODES = new Set<string>(['unknown', 'none', 'known']);
@@ -48,7 +70,14 @@ export type FormationsQueryState =
   | { readonly kind: 'empty'; readonly age: FormationAgeQuery }
   | {
       readonly kind: 'invalid-civ';
-      readonly reason: 'blank' | 'unknown' | 'missing-with-route' | 'missing-with-pick' | 'missing-with-enemy' | 'duplicate';
+      readonly reason:
+        | 'blank'
+        | 'unknown'
+        | 'missing-with-route'
+        | 'missing-with-pick'
+        | 'missing-with-enemy'
+        | 'missing-with-batch'
+        | 'duplicate';
       readonly rawCiv?: string;
       readonly age: FormationAgeQuery;
     }
@@ -63,9 +92,11 @@ export type FormationsQueryState =
       readonly pick: FormationPickQuery;
       readonly enemy: FormationEnemyQuery;
       readonly action: FormationActionQuery;
+      readonly batch: FormationBatchQuery;
+      readonly queue: FormationQueueQuery;
     };
 
-export interface FormationsSearchParams {
+export interface FormationsSearchParams extends FormationBatchSearchParams {
   readonly civ?: string;
   readonly route?: string;
   readonly age?: number | string;
@@ -129,6 +160,7 @@ export function buildFormationsSearch(params: FormationsSearchParams): string {
   if (params.field === '1' || params.field === true) query.set('field', '1');
   if (params.hold !== undefined) query.set('hold', params.hold);
   if (params.tech !== undefined) query.set('tech', params.tech);
+  appendBatchSearchParams(query, params);
   const encoded = query.toString();
   return encoded ? `?${encoded}` : '';
 }
@@ -336,10 +368,12 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
   }
 
   const hasEnemyOrAction = [...ENEMY_KEYS, ...ACTION_KEYS].some((key) => params.has(key));
+  const hasBatchOrQueue = BATCH_QUERY_KEYS.some((key) => params.has(key));
   if (rawCivs.length === 0) {
     if (rawRoutes.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-route', age };
     if (rawPicks.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-pick', age };
     if (hasEnemyOrAction) return { kind: 'invalid-civ', reason: 'missing-with-enemy', age };
+    if (hasBatchOrQueue) return { kind: 'invalid-civ', reason: 'missing-with-batch', age };
     if (age.kind === 'invalid') return { kind: 'invalid-age', age };
     return { kind: 'empty', age };
   }
@@ -377,6 +411,8 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
 
   const { query: enemy, canonicalEc } = parseEnemyParams(params, civCatalog);
   const action = parseActionParams(params, enemy);
+  const batch = parseBatchParams(params);
+  const queue = parseQueueParam(params);
 
   const needsCanonicalize = rawCiv !== matched.en || canonicalEc !== undefined;
   const canonical = new URLSearchParams();
@@ -397,5 +433,7 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
     pick,
     enemy,
     action,
+    batch,
+    queue,
   };
 }

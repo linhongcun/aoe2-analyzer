@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Locator, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'malians-light-cavalry-gbeto';
 const SECOND_ROUTE_ID = 'malians-farimba-cav-champ-field';
@@ -44,8 +45,8 @@ function expectMaliansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '1015', qty: '10' },
-    { uid: '546', qty: '10' },
+    { uid: '1015', qty: '15' },
+    { uid: '546', qty: '15' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('567');
   expect(decoded.input.a.rows.map((row) => row.uid).filter((uid) => SIEGE_UNIT_IDS.includes(uid))).toEqual([]);
@@ -99,7 +100,7 @@ function expectMaliansProductionQuery(params: URLSearchParams): void {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Malians formation production href');
   return { duel, production };
 }
@@ -173,8 +174,8 @@ async function expectFirstCardStructure(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   await expect(panel.locator('.formation-entity')).toHaveCount(3);
 }
 
@@ -311,12 +312,12 @@ test('马里飞刀阵容混编 PK 与持续生产行序反转、实控件值和�
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1015');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '546');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 
   await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
-  await page.locator('#fm-production').click();
+  await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectMaliansProductionQuery(hashParams(page));

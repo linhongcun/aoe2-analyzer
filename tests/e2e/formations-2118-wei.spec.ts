@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const FIRST_ID = 'wei-heavy-cavalry-heavy-scorpion';
 const SECOND_ID = 'wei-heavy-cavalry-elite-skirmisher';
@@ -24,8 +25,8 @@ const ROUTES = [
       { id: 542, zh: '重型弩炮' },
     ],
     duelRows: [
-      { uid: '1946', qty: '10' },
-      { uid: '542', qty: '10' },
+      { uid: '1946', qty: '15' },
+      { uid: '542', qty: '15' },
     ],
     productionRows: [
       { unit: 1946, building: 101, count: '1' },
@@ -45,8 +46,8 @@ const ROUTES = [
       { id: 6, zh: '精锐掷矛手' },
     ],
     duelRows: [
-      { uid: '1946', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '1946', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionRows: [
       { unit: 1946, building: 101, count: '1' },
@@ -66,8 +67,8 @@ const ROUTES = [
       { id: 6, zh: '精锐掷矛手' },
     ],
     duelRows: [
-      { uid: '441', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '441', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionRows: [
       { unit: 441, building: 101, count: '1' },
@@ -87,8 +88,8 @@ const ROUTES = [
       { id: 1952, zh: '鲜卑掠骑兵' },
     ],
     duelRows: [
-      { uid: '546', qty: '10' },
-      { uid: '1952', qty: '10' },
+      { uid: '546', qty: '15' },
+      { uid: '1952', qty: '15' },
     ],
     productionRows: [
       { unit: 546, building: 101, count: '1' },
@@ -171,7 +172,7 @@ function expectWeiProductionQuery(params: URLSearchParams, route: WeiRoute): voi
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Wei formation production href');
   return { duel, production };
 }
@@ -212,8 +213,8 @@ async function expectRouteCard(page: Page, route: WeiRoute): Promise<void> {
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectEntityRoundTrip(
@@ -288,15 +289,15 @@ test('魏首卡双工具默认带入重装黑光铠骑兵与重型弩炮', async
   expectWeiDuelQuery(hashParams(page), ROUTES[0]);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1946');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '542');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
   await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectWeiProductionQuery(hashParams(page), ROUTES[0]);

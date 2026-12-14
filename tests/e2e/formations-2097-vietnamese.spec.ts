@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const LIGHT_CAV_ID = 'vietnamese-light-cav-rattan';
 const HALBERDIER_ID = 'vietnamese-halberdier-rattan';
@@ -90,7 +91,7 @@ function expectVietnameseDuelQuery(params: URLSearchParams, route: VietnameseRou
   expect(decoded.input.a.civ).toBe('Vietnamese');
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
-  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }) => ({ uid: String(id), qty: '10' })));
+  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
@@ -207,7 +208,7 @@ async function expectEntityReturn(page: Page, route: VietnameseRoute, unit: { id
 
 async function expectMixedOutput(page: Page, route: VietnameseRoute): Promise<void> {
   await expect(page.locator('[data-testid="mixed-result"]')).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator('#mix-result-title')).toContainText(/方在此规则下获胜|双方同刻全部阵亡/);
+  await expect(page.locator('#mix-result-title')).toContainText(/获胜|双方同刻全部阵亡/);
   const armies = page.locator('.mix-army-result');
   await expect(armies).toHaveCount(2);
   await expect(armies.nth(0)).toContainText('A 方 · 越南');
@@ -218,7 +219,7 @@ async function expectMixedOutput(page: Page, route: VietnameseRoute): Promise<vo
   await expect(rowsB).toHaveCount(1);
   for (const [index, unit] of route.units.entries()) {
     await expect(rowsA.nth(index)).toContainText(unit.zh);
-    await expect(rowsA.nth(index).locator('td').first()).toHaveText('10');
+    await expect(rowsA.nth(index).locator('td').first()).toHaveText('15');
   }
   await expect(rowsB.nth(0)).toContainText('游侠');
   await expect(rowsB.nth(0).locator('td').first()).toHaveText('10');
@@ -298,7 +299,7 @@ test('越南新旧锚点单向 replace、页末入口回焦、四签键盘循环
   await expect(page.locator(`#formation-${HALBERDIER_ID}`)).toHaveText(ROUTE_TITLES[1]);
   await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
   await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.locator('#fm-production')).toHaveCount(1);
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
   await expectRouteState(page, 1);
 
   await tabs.nth(0).click();
@@ -336,11 +337,10 @@ test('越南两条藤弓路线单位资料独立回焦、混编 PK 与持续生�
         for (const unit of route.units) await expectEntityReturn(page, route, unit);
 
         await expect(page.locator('#fm-duel')).toHaveCount(0);
-        const secondary = page.locator('#fm-production');
-        const productionHref = await secondary.getAttribute('href');
+        const productionHref = await readConfirmedProductionHref(page);
         expect(productionHref).toBeTruthy();
         expectVietnameseProductionQuery(queryFromHref(productionHref!), route);
-        await secondary.click();
+        await openProductionViaConfirm(page);
         await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
         expectVietnameseProductionQuery(hashParams(page), route);
         await expectProductionOutput(page, route);
@@ -378,7 +378,7 @@ test('越南四路在 7 个宽度双主题完整换行、无横滚无截断且�
       await expect(page.locator(`#formation-tab-${HALBERDIER_ID} .formation-candidate-badge`)).toHaveText('候选路线');
       await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
       await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.locator('#fm-production')).toHaveCount(1);
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
       expect(await visibleTextProblems(page), `${label} 文本完整无裁切`).toEqual([]);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);

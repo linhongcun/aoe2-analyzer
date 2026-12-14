@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const TARGET_ID = 'bulgarians-bagains-ths-siege';
 const KREPOST_ID = 'bulgarians-krepost-konnik';
@@ -45,8 +46,8 @@ function expectBulgariansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '473', qty: '10' },
-    { uid: '588', qty: '10' },
+    { uid: '473', qty: '15' },
+    { uid: '588', qty: '15' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('548');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('542');
@@ -98,7 +99,7 @@ function expectBulgariansProductionQuery(params: URLSearchParams): void {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Bulgarians formation production href');
   return { duel, production };
 }
@@ -148,8 +149,8 @@ async function expectTargetCard(page: Page): Promise<void> {
   ]);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectTextReadable(page: Page, label: string): Promise<void> {
@@ -270,8 +271,8 @@ test('保加利亚混编 PK 实点带入、默认空科技与协议勾选、手�
   expectBulgariansDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '473');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '588');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('#mix-a-tech-686')).not.toBeChecked();
 
   for (const replacement of [
@@ -281,13 +282,13 @@ test('保加利亚混编 PK 实点带入、默认空科技与协议勾选、手�
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', replacement.zh, replacement.id);
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '473');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', replacement.id);
-    await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-    await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+    await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+    await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
     await expect
       .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
       .toEqual([
-        { uid: '473', qty: '10' },
-        { uid: replacement.id, qty: '10' },
+        { uid: '473', qty: '15' },
+        { uid: replacement.id, qty: '15' },
       ]);
   }
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
@@ -308,7 +309,7 @@ test('保加利亚持续生产实点带入、手动替换两组攻城器且回�
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
   expectBulgariansProductionQuery(queryFromHref(initialActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectBulgariansProductionQuery(hashParams(page));
@@ -338,7 +339,7 @@ test('保加利亚持续生产实点带入、手动替换两组攻城器且回�
   await page.goBack();
   await expect(page).toHaveURL(TARGET_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectBulgariansProductionQuery(hashParams(page));
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '588');

@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,11 +47,11 @@ function directRoute(id: string): string {
 }
 
 function directUrl(id: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Persians&route=${id}$`);
+  return new RegExp(`#\\/formations\\?civ=Persians&route=${id}(?:&unlock=\\d+)?$`);
 }
 
 function tabUrl(id: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Persians&age=4&route=${id}$`);
+  return new RegExp(`#\\/formations\\?civ=Persians&age=4&route=${id}(?:&unlock=\\d+)?$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -77,8 +78,8 @@ function expectDuelQuery(params: URLSearchParams, firstRoute: boolean): void {
           { uid: '36', qty: '10' },
         ]
       : [
-          { uid: '359', qty: '10' },
-          { uid: '24', qty: '10' },
+          { uid: '359', qty: '15' },
+          { uid: '24', qty: '15' },
         ],
   );
   expect(decoded.input.a.techs).not.toContain('488');
@@ -109,7 +110,7 @@ function expectProductionQuery(params: URLSearchParams, firstRoute: boolean): vo
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Persians formation production href');
   return { duel, production };
 }
@@ -140,7 +141,7 @@ async function rowCost(page: Page, index: number): Promise<Record<string, string
 }
 
 async function rowSpendText(page: Page, index: number): Promise<string> {
-  return (await page.getByTestId('production-row').nth(index).locator('.production-line-result small').last().innerText()).replace(/\s+/g, ' ');
+  return (await page.getByTestId('production-row').nth(index).locator('.production-spend-list').innerText()).replace(/\s+/g, ' ');
 }
 
 async function mixedCombatSnapshot(page: Page): Promise<string[]> {
@@ -245,7 +246,9 @@ test('波斯第 1/3 卡共现弩手与萨瓦尔独立回焦且恢复滚位', asy
 
 test('波斯候选双工具默认首组、波斯步弓手手动支点与第二组替换不污染返回链接', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(enemyRoute(CANDIDATE_ID), { ready: '#fm-duel', viewport });
+  await openHash(enemyRoute(CANDIDATE_ID), { ready: '[data-testid="fm-batch-cost-card"]', viewport });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);
   expect(initialActions.duel).toBeTruthy();
   expectDuelQuery(queryFromHref(initialActions.duel!), false);
@@ -258,8 +261,8 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '24');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await openSideATechs(page);
   const kamandaran = page.locator('#mix-a-tech-488');
   await expect(kamandaran).toBeVisible();
@@ -281,7 +284,7 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
   expect(await readCombatResult()).toEqual(outcomeBefore);
-  await expect(page.locator('[data-t="duel-final-lost-a"]')).toContainText('1100（350 食 · 750 木）');
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toContainText('300（175 食 · 125 木）');
   await kamandaran.uncheck();
   await expect.poll(() => mixedATechs(page)).not.toContain('488');
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
@@ -297,8 +300,8 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1813');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '5');
     expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
-      { uid: '1813', qty: '10' },
-      { uid: '5', qty: '10' },
+      { uid: '1813', qty: '15' },
+      { uid: '5', qty: '15' },
     ]);
     const removals = page.locator('.mix-side.side-a .mix-field-error button').filter({ hasText: '移除此科技' });
     await expect.poll(() => removals.count()).toBeGreaterThan(0);
@@ -318,8 +321,8 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.locator('.mix-calculate')).toContainText('双方配置已就绪');
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
-    { uid: '1813', qty: '10' },
-    { uid: '5', qty: '10' },
+    { uid: '1813', qty: '15' },
+    { uid: '5', qty: '15' },
   ]);
   const presetTechs = mixedATechs(page);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
@@ -338,8 +341,8 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.locator('.mix-calculate')).toContainText('双方配置已就绪');
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
-    { uid: '1813', qty: '10' },
-    { uid: '5', qty: '10' },
+    { uid: '1813', qty: '15' },
+    { uid: '5', qty: '15' },
   ]);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
@@ -353,7 +356,7 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await page.goBack();
   await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
 
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectProductionQuery(hashParams(page), false);
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '359');
@@ -361,20 +364,20 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '24');
   await expect(page.locator('#production-building-1')).toHaveValue('87');
   expect(await rowCost(page, 1)).toEqual({ 黄金: '45', 木材: '25' });
-  expect(await rowSpendText(page, 1)).toContain('木材 55.56/分钟');
-  expect(await rowSpendText(page, 1)).toContain('黄金 100/分钟');
+  expect(await rowSpendText(page, 1)).toContain('55.56 木材');
+  expect(await rowSpendText(page, 1)).toContain('100 黄金');
 
   const productionKamandaran = page.locator('input[aria-label="波斯步弓手"]');
   await productionKamandaran.check();
   await expect.poll(() => hashParams(page).get('techs')).toBe('488');
   expect(await rowCost(page, 1)).toEqual({ 木材: '50' });
-  expect(await rowSpendText(page, 1)).toContain('木材 111.11/分钟');
+  expect(await rowSpendText(page, 1)).toContain('111.11 木材');
   expect(await rowSpendText(page, 1)).not.toContain('黄金');
   await productionKamandaran.uncheck();
   await expect.poll(() => hashParams(page).get('techs')).toBe('');
   expect(await rowCost(page, 1)).toEqual({ 黄金: '45', 木材: '25' });
-  expect(await rowSpendText(page, 1)).toContain('木材 55.56/分钟');
-  expect(await rowSpendText(page, 1)).toContain('黄金 100/分钟');
+  expect(await rowSpendText(page, 1)).toContain('55.56 木材');
+  expect(await rowSpendText(page, 1)).toContain('100 黄金');
   await expect(page.locator('#production-count-0')).toHaveValue('1');
   await expect(page.locator('#production-count-1')).toHaveValue('1');
 
@@ -416,7 +419,9 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
 
 test('波斯原攻城路线生产回归与候选长文双宽双主题完整排版', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(enemyRoute(FIRST_ID), { ready: '#fm-duel', viewport });
+  await openHash(enemyRoute(FIRST_ID), { ready: '[data-testid="fm-batch-cost-card"]', viewport });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const actions = await readActionHrefs(page);
   expect(actions.duel).toBeTruthy();
   expectDuelQuery(queryFromHref(actions.duel!), true);

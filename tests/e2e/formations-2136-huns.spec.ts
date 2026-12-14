@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'huns-hussar-hca';
 const FIRST_ROUTE_ID = 'huns-paladin-hca';
@@ -33,8 +34,8 @@ function expectHunsDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '441', qty: '10' },
-    { uid: '474', qty: '10' },
+    { uid: '441', qty: '15' },
+    { uid: '474', qty: '15' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid).filter((uid) => FORBIDDEN_DUEL_UNITS.includes(uid))).toEqual([]);
   expect(decoded.input.a.buildings).toBeUndefined();
@@ -156,11 +157,11 @@ test('匈奴翼骑线单位资料回焦与双工具等价带入（双宽双主�
       }
 
       await expect(page.locator('#fm-duel')).toHaveCount(0);
-      const productionHref = await page.locator('#fm-production').getAttribute('href');
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
       expectHunsProductionQuery(queryFromHref(productionHref!));
 
-      await page.locator('#fm-production').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectHunsProductionQuery(hashParams(page));
 

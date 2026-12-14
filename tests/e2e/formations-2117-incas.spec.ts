@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const KAMAYUK_ID = 'incas-kamayuk-skirmisher';
 const SLINGER_ID = 'incas-halberdier-slinger-zero-gold';
@@ -74,8 +75,8 @@ function expectSlingerDuelQuery(params: URLSearchParams): void {
     age: '4',
     techs: [],
     rows: [
-      { uid: '359', qty: '10' },
-      { uid: '185', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '185', qty: '15' },
     ],
   });
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: FRANKS_ROWS });
@@ -98,7 +99,7 @@ function expectSlingerProductionQuery(params: URLSearchParams): void {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Incas formation production href');
   return { duel, production };
 }
@@ -178,7 +179,7 @@ test('印加第 2 路双工具默认带入且持续生产投石手本就零金',
   test.setTimeout(180_000);
   await openHash(directRoute(SLINGER_ID), { ready: `#formation-${SLINGER_ID}`, viewport });
   expect((await readActionHrefs(page)).duel).toBeNull();
-  await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+  await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
   await openHash(enemyRoute(SLINGER_ID), { ready: '#fm-duel', viewport });
   const initialActions = await readActionHrefs(page);
@@ -193,12 +194,12 @@ test('印加第 2 路双工具默认带入且持续生产投石手本就零金',
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '185');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await page.goBack();
-  await expect(page.locator('#fm-production')).toBeVisible();
+  await expect(page.locator('#fm-production-confirm')).toBeVisible();
 
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectSlingerProductionQuery(hashParams(page));
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Incas');
