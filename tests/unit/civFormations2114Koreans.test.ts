@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const WAR_WAGON_ID = 'koreans-war-wagon-halberdier';
 const FIRE_LANCER_ID = 'koreans-fire-lancer-garrison';
@@ -20,14 +21,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireKoreans() {
   const koreans = civFormationContent.find((entry) => entry.civ === 'Koreans');
-  const [warWagon, fireLancer] = koreans?.routes ?? [];
+  const [warWagon, fireLancer] = legacyFormationRoutes(koreans?.routes ?? []);
   if (!koreans || !warWagon || !fireLancer) throw new Error('missing Koreans formation routes');
   return { koreans, warWagon, fireLancer };
 }
 
 async function requireViews() {
   const { koreans } = requireKoreans();
-  const [warWagon, fireLancer] = await projectFormationRoutes('Koreans', koreans.routes, catalog);
+  const [warWagon, fireLancer] = await projectFormationRoutes('Koreans', legacyFormationRoutes(koreans.routes), catalog);
   if (!warWagon?.duelHref || !warWagon.productionHref || !fireLancer?.duelHref || !fireLancer.productionHref) {
     throw new Error('missing Koreans formation projection links');
   }
@@ -51,8 +52,13 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Koreans war wagon formation weakness update', () => {
   it('locks two-route order, exact first-route copy, unchanged second route bytes and zero structural drift', () => {
     const { koreans, warWagon, fireLancer } = requireKoreans();
-    expect(koreans.routes.map((route) => route.id)).toEqual([WAR_WAGON_ID, FIRE_LANCER_ID]);
-    expect(koreans.routes.map((route) => route.candidate)).toEqual([undefined, undefined]);
+    expect(koreans.routes.map((route) => route.id)).toEqual([
+      'koreans-war-wagon-halberdier',
+      'koreans-fire-lancer-garrison',
+      'koreans-feudal-archers',
+      'koreans-castle-crossbowmen',
+    ]);
+    expect(koreans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(warWagon.id).toBe(WAR_WAGON_ID);
     expect(warWagon.title).toBe(WAR_WAGON_TITLE);
     expect(warWagon.age).toBe(4);
@@ -70,6 +76,9 @@ describe('Koreans war wagon formation weakness update', () => {
         units: { core: [1903] },
         buildings: [235],
         weakness: FIRE_LANCER_WEAKNESS,
+
+        playbook: 'imperial-main-force',
+        reviewIssue: 2114,
       }),
     );
   });
@@ -83,7 +92,7 @@ describe('Koreans war wagon formation weakness update', () => {
       [{ id: 492, zh: '劲弩手', href: '/unit/492?civ=Koreans' }],
     ]);
     expect(warWagon.supportEntities).toEqual([]);
-    expect(warWagon.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(warWagon.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes the first card as ten halberdiers plus ten elite war wagons with empty-tech production', async () => {
@@ -98,7 +107,15 @@ describe('Koreans war wagon formation weakness update', () => {
       { uid: '829', qty: '10' },
     ]);
     expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('492');
-    expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_IMPERIAL_TECHS, rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }] });
+    expect(decoded.input.b).toMatchObject({
+      civ: 'Franks',
+      age: '4',
+      techs: FRANKS_IMPERIAL_TECHS,
+      rows: [
+        { uid: '569', qty: '10' },
+        { uid: '359', qty: '10' },
+      ],
+    });
     expectProduction(warWagon, '/production?civ=Koreans&age=4&walk=3&farm=1&techs=&rows=359%3A12%3A1%2C829%3A82%3A1', [
       { unit: 359, building: 12, count: '1' },
       { unit: 829, building: 82, count: '1' },

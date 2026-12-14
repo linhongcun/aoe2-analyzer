@@ -5,8 +5,9 @@ import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums
 const ROUTE_ID = 'celts-halberdier-siege-deathball';
 const SECOND_ROUTE_ID = 'celts-woad-raider-skirmisher';
 const WEAKNESS = '无手推炮且缺护腕、扳指，阵地怕敌炮点名；重投混近战极易误伤清光己方长戟前排，须手动控火';
-const ACTION_HINT = '默认带入「方案 1」主力，进页后可自由换兵与调量。';
+const ACTION_HINT = '当前带入「方案 1」主力，进页后可自由换兵与调量。';
 const EXPLICIT_FORMATIONS_RE = new RegExp(`#\\/formations\\?civ=Celts&route=${ROUTE_ID}$`);
+const TAB_FORMATIONS_RE = new RegExp(`#\\/formations\\?civ=Celts&age=4&route=${ROUTE_ID}$`);
 const UNIT_ROWS = [
   [359, '长戟兵'],
   [588, '重型投石车'],
@@ -61,7 +62,7 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(panel).toHaveAttribute('role', 'tabpanel');
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${ROUTE_ID}`);
   const firstBlock = panel.locator('.formation-block').first();
-  await expect(firstBlock.locator('> h4')).toHaveText('必配主力');
+  await expect(firstBlock.locator('> h4')).toHaveText('现在出什么 · 必配主力');
   const coreEntities = firstBlock.locator('> .formation-entity-grid .formation-entity');
   await expect(coreEntities).toHaveCount(1);
   await expect(page.locator(`#${entityDomId(359)}`)).toHaveAttribute('href', '#/unit/359?civ=Celts');
@@ -72,7 +73,7 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
   await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   for (const [index, unitId, zh] of [
@@ -88,24 +89,24 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
   await expect(panel.locator('.formation-action-hint')).toContainText(ACTION_HINT);
-  await expect(panel.locator('.formation-action-hint')).toContainText('混编每种默认 10 名。对手仅作示例。生产按各行建筑数估算，兵数不代表推荐配比。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('混编按每种十名试算，数量可调整。对手仅作示例。进入工具后，请核对研究条件。');
 }
 
 async function expectTabRoundTrip(page: Page) {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   await page.locator(`#formation-tab-${SECOND_ROUTE_ID}`).click();
-  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Celts&route=${SECOND_ROUTE_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Celts&age=4&route=${SECOND_ROUTE_ID}$`));
   await expect(page.locator(`#formation-tab-${SECOND_ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
   await expect(panel).toHaveAttribute('id', `formation-panel-${SECOND_ROUTE_ID}`);
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-entity')).toHaveCount(2);
   await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
 
   await page.locator(`#formation-tab-${ROUTE_ID}`).click();
-  await expect(page).toHaveURL(EXPLICIT_FORMATIONS_RE);
+  await expect(page).toHaveURL(TAB_FORMATIONS_RE);
   await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${ROUTE_ID}`);
   await expect(panel.locator('.formation-choice')).toHaveCount(2);
@@ -274,8 +275,8 @@ test('凯尔特首条阵容双宽双主题入口、结构、资料回焦与默�
   ]) {
     for (const theme of ['light', 'dark'] as const) {
       const label = `${viewport.width}px ${theme}`;
-      await openHash('/formations?civ=Celts', { ready: `#formation-${ROUTE_ID}`, viewport, theme, waitFonts: true });
-      await expect(page).toHaveURL(/#\/formations\?civ=Celts$/);
+      await openHash('/formations?civ=Celts&age=4', { ready: `#formation-${ROUTE_ID}`, viewport, theme, waitFonts: true });
+      await expect(page).toHaveURL(/#\/formations\?civ=Celts&age=4$/);
       await expectCeltsFirstCard(page);
       await expectTabRoundTrip(page);
       await expectDecodedActions(page);
@@ -296,8 +297,8 @@ test('凯尔特首条阵容双宽双主题入口、结构、资料回焦与默�
 
       await page.goto('./#/civ/Celts#formations');
       await expect(page).toHaveURL(/#\/formations\?civ=Celts$/);
-      await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible();
-      await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#formation-celts-feudal-men-at-arms')).toBeVisible();
+      await expect(page.locator('[role="tab"]')).toHaveCount(0);
       await page.goBack();
       await expect(page).toHaveURL(/#\/civs$/);
       await expect(page.locator('#grid .card').first()).toBeVisible();

@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const BLACKWOOD_ID = 'tupi-blackwood-halberdier';
 const CHAMPI_ID = 'tupi-champi-slinger';
@@ -19,14 +20,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireTupi() {
   const tupi = civFormationContent.find((entry) => entry.civ === 'Tupi');
-  const [blackwood, champi] = tupi?.routes ?? [];
+  const [blackwood, champi] = legacyFormationRoutes(tupi?.routes ?? []);
   if (!tupi || !blackwood || !champi) throw new Error('missing Tupi formation routes');
   return { tupi, blackwood, champi };
 }
 
 async function requireViews() {
   const { tupi } = requireTupi();
-  const [blackwood, champi] = await projectFormationRoutes('Tupi', tupi.routes, catalog);
+  const [blackwood, champi] = await projectFormationRoutes('Tupi', legacyFormationRoutes(tupi.routes), catalog);
   if (!blackwood?.duelHref || !blackwood.productionHref || !champi?.duelHref || !champi.productionHref) {
     throw new Error('missing Tupi formation projection links');
   }
@@ -69,14 +70,22 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Tupi blackwood halberdier weakness update', () => {
   it('locks two-route order and every route field by field', () => {
     const { tupi, blackwood, champi } = requireTupi();
-    expect(tupi.routes.map((route) => route.id)).toEqual([BLACKWOOD_ID, CHAMPI_ID]);
-    expect(tupi.routes.map((route) => route.candidate)).toEqual([undefined, undefined]);
+    expect(tupi.routes.map((route) => route.id)).toEqual([
+      'tupi-blackwood-halberdier',
+      'tupi-champi-slinger',
+      'tupi-feudal-archers',
+      'tupi-castle-crossbowmen',
+    ]);
+    expect(tupi.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(blackwood).toEqual({
       id: BLACKWOOD_ID,
       title: '精锐黑檀木步弓手＋长戟兵',
       age: 4,
       units: { core: [2581, 359] },
       weakness: BLACKWOOD_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '城堡可续才升黑檀木，按批训练，重骑贴近补长戟。箭毒非训练门槛，敌攻城器露侧可走蔷琵，别用弓群贴投石车。',
     });
     expect(champi).toEqual({
       id: CHAMPI_ID,
@@ -84,6 +93,9 @@ describe('Tupi blackwood halberdier weakness update', () => {
       age: 4,
       units: { core: [2554, 185] },
       weakness: CHAMPI_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2130,
     });
     expect(BLACKWOOD_WEAKNESS).toHaveLength(56);
     expect(formationWeaknessLock[BLACKWOOD_ID]).toBe(BLACKWOOD_WEAKNESS);

@@ -8,8 +8,8 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscur
 const ELEPHANT_ID = 'malay-battle-elephant-progression';
 const MIXED_ID = 'malay-elite-elephant-arbalester';
 const SWORDSMAN_ID = 'malay-two-handed-swordsman-sustain';
-const SINGLE_HINT = '按本文明与当前时代带入主力单兵等资源 PK 与持续生产。单兵按等资源测算。对手仅作示例。生产按各行建筑数估算，兵数不代表推荐配比。';
-const MIXED_HINT = '按本文明与当前时代带入主力混编 PK 与持续生产。混编每种默认 10 名。对手仅作示例。生产按各行建筑数估算，兵数不代表推荐配比。';
+const SINGLE_HINT = '按本文明与当前时代带入主力单兵等资源 PK 与持续生产。单兵按等资源试算。对手仅作示例。进入工具后，请核对研究条件。';
+const MIXED_HINT = '按本文明与当前时代带入主力混编 PK 与持续生产。混编按每种十名试算，数量可调整。对手仅作示例。进入工具后，请核对研究条件。';
 const MALAY_MIXED_TECHS = ['39', '47', '67', '68', '75', '81', '199', '200', '201', '211', '212', '219', '437'];
 const FRANKS_MIXED_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const RESPONSIVE_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
@@ -85,6 +85,7 @@ const ROUTES: readonly RouteDef[] = [
   },
 ];
 const [ELEPHANT_ROUTE, MIXED_ROUTE, SWORDSMAN_ROUTE] = ROUTES;
+const IMPERIAL_ROUTES = ROUTES.filter((route) => route.age === 4);
 
 function directRoute(routeId: string): string {
   return `/formations?civ=Malay&route=${routeId}`;
@@ -92,6 +93,10 @@ function directRoute(routeId: string): string {
 
 function directUrlPattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Malay&route=${routeId}$`);
+}
+
+function tabUrlPattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Malay&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -176,26 +181,33 @@ async function readActionHrefs(page: Page): Promise<{ duel: string; production: 
   return { duel, production };
 }
 
-async function expectRouteState(page: Page, index: number, focused = false, expectUrl = true): Promise<void> {
+async function expectRouteState(page: Page, index: number, focused = false, expectUrl = true, tabbed = false): Promise<void> {
   const route = ROUTES[index]!;
   const result = page.getByTestId('formations-result');
+  const panel = page.getByTestId('formation-route-panel');
+  if (expectUrl) await expect(page).toHaveURL(tabbed && route.age === 4 ? tabUrlPattern(route.id) : directUrlPattern(route.id));
+  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  if (route.age === 3) {
+    await expect(result.getByRole('tab')).toHaveCount(0);
+    expect(await panel.getAttribute('id')).toBeNull();
+    expect(await panel.getAttribute('aria-labelledby')).toBeNull();
+    return;
+  }
+  const visibleIndex = IMPERIAL_ROUTES.findIndex((item) => item.id === route.id);
   const tabs = result.getByRole('tab');
-  if (expectUrl) await expect(page).toHaveURL(directUrlPattern(route.id));
-  await expect(tabs).toHaveCount(3);
-  for (const [tabIndex, item] of ROUTES.entries()) {
+  await expect(tabs).toHaveCount(2);
+  for (const [tabIndex, item] of IMPERIAL_ROUTES.entries()) {
     await expect(tabs.nth(tabIndex).locator('.formation-tab-title')).toHaveText(item.title);
     await expect(tabs.nth(tabIndex)).toHaveAttribute('aria-controls', `formation-panel-${item.id}`);
-    await expect(tabs.nth(tabIndex)).toHaveAttribute('tabindex', tabIndex === index ? '0' : '-1');
+    await expect(tabs.nth(tabIndex)).toHaveAttribute('tabindex', tabIndex === visibleIndex ? '0' : '-1');
   }
   const selected = result.locator('[role="tab"][aria-selected="true"][tabindex="0"]');
   await expect(selected).toHaveCount(1);
   await expect(selected).toHaveAttribute('id', `formation-tab-${route.id}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
-  const panel = page.getByTestId('formation-route-panel');
   await expect(panel).toHaveCount(1);
   await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${route.id}`);
-  if (focused) await expect(tabs.nth(index)).toBeFocused();
+  if (focused) await expect(tabs.nth(visibleIndex)).toBeFocused();
 }
 
 async function expectRoutePanel(page: Page, route: RouteDef): Promise<void> {
@@ -293,7 +305,7 @@ async function expectProductionLanding(page: Page, route: RouteDef): Promise<voi
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 }
 
-test('马来三条正式路线旧锚点单向落地、中性入口默认首卡、逐字面板的键盘循环', async ({ page, openHash }) => {
+test('马来三条正式路线旧锚点单向落地、封建默认入口、帝王双签面板的键盘循环', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash('/about-data', { ready: '#about-data', viewport: { width: 1280, height: 900 }, theme: 'light' });
   for (const route of ROUTES) {
@@ -308,34 +320,40 @@ test('马来三条正式路线旧锚点单向落地、中性入口默认首卡�
   await openHash('/civ/Malay#more', { ready: '[data-testid="civ-tool-formations"]' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Malay$/);
-  await expect(page.locator(`#formation-${ELEPHANT_ID}`)).toBeVisible();
-  await expectRouteState(page, 0, false, false);
+  await expect(page.locator('#formation-malay-feudal-archers')).toBeVisible();
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Malay&age=4$/);
+  await expect(page.locator(`#formation-${MIXED_ID}`)).toBeVisible();
+  await expectRouteState(page, 1, false, false);
 
   await openHash(directRoute(ELEPHANT_ID), { ready: `#formation-${ELEPHANT_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expectRouteState(page, 0);
+  await expectRoutePanel(page, ELEPHANT_ROUTE!);
+
+  await openHash(directRoute(MIXED_ID), { ready: `#formation-${MIXED_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  for (const [index, route] of ROUTES.entries()) {
-    await tabs.nth(index).click();
-    await expectRouteState(page, index);
+  for (const [visibleIndex, route] of IMPERIAL_ROUTES.entries()) {
+    await tabs.nth(visibleIndex).click();
+    const index = ROUTES.findIndex((item) => item.id === route.id);
+    await expectRouteState(page, index, false, true, true);
     await expectRoutePanel(page, route);
   }
 
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 1, true);
+  await expectRouteState(page, 2, true, true, true);
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 2, true);
-  await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 0, true);
+  await expectRouteState(page, 1, true, true, true);
   await page.keyboard.press('ArrowLeft');
-  await expectRouteState(page, 2, true);
+  await expectRouteState(page, 2, true, true, true);
   await page.keyboard.press('Home');
-  await expectRouteState(page, 0, true);
+  await expectRouteState(page, 1, true, true, true);
   await page.keyboard.press('End');
-  await expectRouteState(page, 2, true);
+  await expectRouteState(page, 2, true, true, true);
   await page.keyboard.press('ArrowUp');
-  await expectRouteState(page, 1, true);
+  await expectRouteState(page, 1, true, true, true);
   await page.keyboard.press('ArrowDown');
-  await expectRouteState(page, 2, true);
+  await expectRouteState(page, 2, true, true, true);
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 });
 
@@ -438,21 +456,21 @@ test('马来三路线在 7 个宽度双主题完整换行、无横溢无截断�
   for (const width of RESPONSIVE_WIDTHS) {
     for (const theme of THEMES) {
       const label = `${width}px ${theme}`;
-      await openHash(directRoute(ELEPHANT_ID), {
-        ready: `#formation-${ELEPHANT_ID}`,
-        viewport: { width, height: width <= 720 ? 844 : 900 },
-        theme,
-        waitFonts: true,
-      });
-      const tabs = page.getByTestId('formations-result').getByRole('tab');
       for (const [index, route] of ROUTES.entries()) {
-        if (index > 0) await tabs.nth(index).click();
+        await openHash(directRoute(route.id), {
+          ready: `#formation-${route.id}`,
+          viewport: { width, height: width <= 720 ? 844 : 900 },
+          theme,
+          waitFonts: true,
+        });
         await expectRouteState(page, index);
         await expectRoutePanel(page, route);
         expect(await visibleTextProblems(page), `${label} ${route.id} 文本完整无裁切`).toEqual([]);
         await expectNoHorizontalOverflow(page, `${label} ${route.id} 无横向溢出`);
         await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} ${route.id} 数字不折行`);
-        for (const item of ROUTES) await expect(page.locator(`#formation-tab-${item.id} .formation-tab-title`)).not.toHaveCSS('white-space', 'nowrap');
+        for (const item of IMPERIAL_ROUTES) {
+          if (route.age === 4) await expect(page.locator(`#formation-tab-${item.id} .formation-tab-title`)).not.toHaveCSS('white-space', 'nowrap');
+        }
         const controls = page.locator(
           '[data-testid="formations-result"] :is(button.formation-route-tab, a.formation-entity, a.formation-action, button.formation-copy-btn)',
         );

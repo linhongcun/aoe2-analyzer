@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const KREPOST_ID = 'bulgarians-krepost-konnik';
 const STIRRUPS_ID = 'bulgarians-stirrups-cav-hca-siege';
@@ -24,6 +25,9 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     units: { core: [1254] },
     buildings: [1251],
     weakness: '营垒前移受石料与空间限制，马镫与巨投仍赖城堡；虽凭下马可抗游侠与长戟，仍怕满配冠军剑士海且无手推炮',
+
+    playbook: 'castle-main-force',
+    when: '石、前线空间和营垒齐备才续营垒版骑兵。缺石留免费升阶长剑，枪阵密且有木金再补弩炮。营垒不能代研马镫。',
   },
   {
     id: STIRRUPS_ID,
@@ -31,19 +35,22 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [474], choices: [[441], [283]] },
     weakness: '重骑射缺射手锁甲怕掷矛与长弓，且翼骑前排忌正面硬撞长戟护卫强弓阵',
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2104,
   },
 ];
 
 function requireBulgarians() {
   const bulgarians = civFormationContent.find((entry) => entry.civ === 'Bulgarians');
-  const [krepost, stirrups, bagains] = bulgarians?.routes ?? [];
+  const [krepost, stirrups, bagains] = legacyFormationRoutes(bulgarians?.routes ?? []);
   if (!bulgarians || !krepost || !stirrups || !bagains) throw new Error('missing Bulgarians formation routes');
   return { bulgarians, krepost, stirrups, bagains };
 }
 
 async function requireViews() {
   const { bulgarians } = requireBulgarians();
-  const [krepost, stirrups, bagains] = await projectFormationRoutes('Bulgarians', bulgarians.routes, catalog);
+  const [krepost, stirrups, bagains] = await projectFormationRoutes('Bulgarians', legacyFormationRoutes(bulgarians.routes), catalog);
   if (!krepost?.duelHref || !krepost.productionHref || !stirrups?.duelHref || !stirrups.productionHref || !bagains?.duelHref || !bagains.productionHref) {
     throw new Error('missing Bulgarians formation projection links');
   }
@@ -61,8 +68,13 @@ function entityFacts(view: FormationRouteView) {
 describe('Bulgarians bagains two-handed swordsman siege formation', () => {
   it('locks exact three-route order, zero candidates, unchanged first two routes and the third route field by field', () => {
     const { bulgarians, krepost, stirrups, bagains } = requireBulgarians();
-    expect(bulgarians.routes.map((route) => route.id)).toEqual([KREPOST_ID, STIRRUPS_ID, BAGAINS_ID]);
-    expect(bulgarians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(bulgarians.routes.map((route) => route.id)).toEqual([
+      'bulgarians-krepost-konnik',
+      'bulgarians-stirrups-cav-hca-siege',
+      'bulgarians-bagains-ths-siege',
+      'bulgarians-feudal-men-at-arms',
+    ]);
+    expect(bulgarians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(krepost).toEqual(BASELINE_ROUTES[0]);
     expect(stirrups).toEqual(BASELINE_ROUTES[1]);
     expect(bagains).toEqual({
@@ -72,6 +84,9 @@ describe('Bulgarians bagains two-handed swordsman siege formation', () => {
       units: { core: [473], choices: [[588], [548], [542]] },
       techs: [686],
       weakness: BAGAINS_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '已有剑士和城堡才把协议加进双手剑。敌军密集且能控火选重投，拆防才用重冲，难控火换重弩炮。无城堡先保免费剑士升级。',
     });
     expect([BAGAINS_TITLE.length, BAGAINS_WEAKNESS.length]).toEqual([8, 57]);
     expect('buildings' in bagains).toBe(false);
@@ -92,7 +107,7 @@ describe('Bulgarians bagains two-handed swordsman siege formation', () => {
     });
     const allHrefs = [...bagains.coreUnits, ...bagains.choiceGroups.flat(), ...bagains.supportEntities].map((entity) => entity.href);
     expect(allHrefs.every((href) => href.includes('?civ=Bulgarians'))).toBe(true);
-    expect(bagains.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(bagains.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes mixed duel as ten two-handed swordsmen plus ten heavy onagers without the alternative siege units', async () => {

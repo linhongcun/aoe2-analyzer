@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/content-civ-formation-playbooks.json",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "$ref": "#/$defs/playbook"
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "positiveInt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "nonEmptyIdList": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/positiveInt"
+      },
+      "uniqueItems": true
+    },
+    "playbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "age",
+        "label",
+        "when",
+        "keepOrStop",
+        "next"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/slug"
+        },
+        "age": {
+          "enum": [
+            2,
+            3,
+            4
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "keepOrStop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "next": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "priorTechs": {
+          "$ref": "#/$defs/nonEmptyIdList"
+        },
+        "reviewIssue": {
+          "$ref": "#/$defs/positiveInt"
+        }
+      }
+    }
+  }
+}

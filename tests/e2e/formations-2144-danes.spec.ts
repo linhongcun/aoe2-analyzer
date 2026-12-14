@@ -56,6 +56,10 @@ function directUrlPattern(route: DanesRoute): RegExp {
   return new RegExp(`#\\/formations\\?civ=Danes&route=${route.id}$`);
 }
 
+function tabUrlPattern(route: DanesRoute): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Danes&age=4&route=${route.id}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -179,13 +183,13 @@ test('丹麦双路线新旧入口单向落地、切换与 59/47 字短板双宽�
       await expectWeaknessComplete(page, FIRST_ROUTE.weakness, `${label} 守点卡`);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(directUrlPattern(SECOND_ROUTE));
+      await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${SECOND_ROUTE.id}`)).toHaveText(SECOND_ROUTE.title);
       await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_ROUTE.weakness);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(directUrlPattern(FIRST_ROUTE));
+      await expect(page).toHaveURL(tabUrlPattern(FIRST_ROUTE));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE.id}`)).toHaveText(FIRST_ROUTE.title);
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_ROUTE.weakness);

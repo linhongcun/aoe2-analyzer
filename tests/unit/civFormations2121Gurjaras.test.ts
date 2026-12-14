@@ -9,6 +9,7 @@ import { calculateProduction, decodeProduction, DEFAULT_PRODUCTION } from '../..
 import { makeSimContext, simulate } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HUSSAR_ID = 'gurjaras-hussar-elephant-archer';
 const CHAKRAM_ID = 'gurjaras-camel-chakram';
@@ -31,6 +32,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -47,14 +49,14 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
 
 function requireGurjaras() {
   const entry = civFormationContent.find((item) => item.civ === 'Gurjaras');
-  const [hussar, chakram, candidate] = entry?.routes ?? [];
-  if (!entry || !hussar || !chakram || !candidate || entry.routes.length !== 3) throw new Error('missing Gurjaras formation routes');
+  const [hussar, chakram, candidate] = legacyFormationRoutes(entry?.routes ?? []);
+  if (!entry || !hussar || !chakram || !candidate || entry.routes.length !== 5) throw new Error('missing Gurjaras formation routes');
   return { entry, hussar, chakram, candidate };
 }
 
 async function requireViews() {
   const { entry } = requireGurjaras();
-  const [hussar, chakram, candidate] = await projectFormationRoutes('Gurjaras', entry.routes, catalog);
+  const [hussar, chakram, candidate] = await projectFormationRoutes('Gurjaras', legacyFormationRoutes(entry.routes), catalog);
   if (!hussar?.duelHref || !hussar.productionHref || !chakram?.duelHref || !chakram.productionHref || !candidate?.duelHref || !candidate.productionHref) {
     throw new Error('missing Gurjaras formation projection links');
   }
@@ -78,13 +80,22 @@ function productionConfig(view: FormationRouteView) {
 describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
   it('locks the three-route order, exact fields and candidate-only third route', () => {
     const { entry, hussar, chakram, candidate } = requireGurjaras();
-    expect(entry.routes.map((route) => route.id)).toEqual([HUSSAR_ID, CHAKRAM_ID, CANDIDATE_ID]);
+    expect(entry.routes.map((route) => route.id)).toEqual([
+      'gurjaras-hussar-elephant-archer',
+      'gurjaras-camel-chakram',
+      'gurjaras-camel-elephant-archer',
+      'gurjaras-feudal-camel-scout',
+      'gurjaras-castle-camels',
+    ]);
     expect(hussar).toEqual({
       id: HUSSAR_ID,
       title: '刹帝利折价翼骑兵＋边防部队精锐骑象射手',
       age: 4,
       units: { core: [441, 875] },
       weakness: '无长枪兵与长戟兵，无骑士、冠军、劲弩、象兵、重投与冲车系，缺鼓风炉、射手锁甲、帕提亚、护卫、软甲、攻城技师、双人锯与行会',
+
+      playbook: 'imperial-main-force',
+      when: '敌步兵为主、有食金可用骑象射手，翼骑负责机动。骆驼存量可留守，重骑穿线才考虑候选替换。刹帝利减食、边防加近甲，分开算。',
     });
     expect(chakram).toEqual({
       id: CHAKRAM_ID,
@@ -92,6 +103,9 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
       age: 4,
       units: { core: [330, 1743] },
       weakness: '飞轮刃射程和射手护甲有限，遇到满配强弓阵需要前排掩护与接近角度',
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2121,
     });
     expect(candidate).toEqual({
       id: CANDIDATE_ID,
@@ -100,10 +114,13 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
       units: { core: [330, 875] },
       weakness: CANDIDATE_WEAKNESS,
       candidate: true,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2121,
     });
     expect([CANDIDATE_TITLE, CANDIDATE_WEAKNESS].map((text) => text.length)).toEqual([16, 48]);
     expect([candidate.units.choices, candidate.techs, candidate.buildings]).toEqual([undefined, undefined, undefined]);
-    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, true]);
+    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, true, false, false]);
     expectCanonicalDigest([hussar, chakram], '028407bd47039a5b3cba56cf46f00c7adc90391c6b9d6a3d37f8d251880e2c87');
   });
 

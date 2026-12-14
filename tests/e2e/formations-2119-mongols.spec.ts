@@ -7,8 +7,8 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 const MANGUDAI_ID = 'mongols-mangudai-steppe-siege';
 const ZERO_CASTLE_ID = 'mongols-hca-zero-castle';
 const MANGUDAI_ROUTE = `/formations?civ=Mongols&route=${MANGUDAI_ID}`;
-const MANGUDAI_URL = new RegExp(`#\\/formations\\?civ=Mongols&route=${MANGUDAI_ID}$`);
-const ZERO_CASTLE_URL = new RegExp(`#\\/formations\\?civ=Mongols&route=${ZERO_CASTLE_ID}$`);
+const MANGUDAI_TAB_URL = new RegExp(`#\\/formations\\?civ=Mongols&age=4&route=${MANGUDAI_ID}$`);
+const ZERO_CASTLE_TAB_URL = new RegExp(`#\\/formations\\?civ=Mongols&age=4&route=${ZERO_CASTLE_ID}$`);
 const MANGUDAI_TITLE = '精锐蒙古突骑＋翼骑兵／精锐草原枪兵＋操练攻城器';
 const ZERO_CASTLE_TITLE = '重装骑射手＋精锐草原枪兵／翼骑兵';
 const MANGUDAI_WEAKNESS = '突骑耗金、占城堡队列，缺射手锁甲。能拉扯就保突骑，拆防再补重冲或重投。操练须在城堡研究，默认测算不带攻城器';
@@ -146,11 +146,11 @@ async function expectRouteCard(page: Page, route: MongolsRoute): Promise<void> {
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.units.map(({ id }) => `formation-${route.id}-unit-${id}`));
@@ -160,7 +160,7 @@ async function expectRouteCard(page: Page, route: MongolsRoute): Promise<void> {
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
 }
 
 async function expectEntityRoundTrip(
@@ -219,16 +219,19 @@ test('蒙古两条旧锚点单向 replace、中性入口、两签切换与逐字
   await openHash('/civ/Mongols#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Mongols$/);
+  await expect(page.locator('#formation-mongols-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Mongols&age=4$/);
   await expect(page.locator(`#formation-${MANGUDAI_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
   expect([MANGUDAI_WEAKNESS, ZERO_CASTLE_WEAKNESS].map((text) => text.length)).toEqual([53, 52]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(ZERO_CASTLE_URL);
+  await expect(page).toHaveURL(ZERO_CASTLE_TAB_URL);
   await expectRouteCard(page, ROUTES[1]);
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(MANGUDAI_URL);
+  await expect(page).toHaveURL(MANGUDAI_TAB_URL);
   await expectRouteCard(page, ROUTES[0]);
 });
 

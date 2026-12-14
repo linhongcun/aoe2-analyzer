@@ -6,6 +6,7 @@ import { formationLineup, projectFormationRoutes, type FormationRouteView } from
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CIV = 'Slavs';
 const FIRST_ID = 'slavs-boyar-heavy-scorpion';
@@ -29,14 +30,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireSlavsRoutes() {
   const slavs = civFormationContent.find((entry) => entry.civ === CIV);
-  const [first, second, third] = slavs?.routes ?? [];
+  const [first, second, third] = legacyFormationRoutes(slavs?.routes ?? []);
   if (!slavs || !first || !second || !third) throw new Error('missing Slavs formation routes');
   return { slavs, first, second, third };
 }
 
 async function requireSlavsViews() {
   const { slavs } = requireSlavsRoutes();
-  const views = await projectFormationRoutes(CIV, slavs.routes, catalog);
+  const views = await projectFormationRoutes(CIV, legacyFormationRoutes(slavs.routes), catalog);
   if (views.length !== 3) throw new Error('missing Slavs formation projections');
   return views as [FormationRouteView, FormationRouteView, FormationRouteView];
 }
@@ -78,17 +79,59 @@ function expectProduction(view: FormationRouteView, rows: { unit: number; buildi
 describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
   it('locks the three-route order, exact formal fields and default lineups', () => {
     const { slavs, first, second, third } = requireSlavsRoutes();
-    expect(slavs.routes.map((route) => route.id)).toEqual([FIRST_ID, SECOND_ID, THIRD_ID]);
-    expect(first).toEqual({ id: FIRST_ID, title: FIRST_TITLE, age: 4, units: { core: [878], choices: [[542], [6]] }, weakness: FIRST_WEAKNESS });
-    expect(second).toEqual({ id: SECOND_ID, title: SECOND_TITLE, age: 4, units: { core: [567, 441, 588] }, weakness: SECOND_WEAKNESS });
-    expect(third).toEqual({ id: THIRD_ID, title: THIRD_TITLE, age: 4, units: { core: [359, 542] }, weakness: THIRD_WEAKNESS });
-    expect([FIRST_TITLE, FIRST_WEAKNESS, THIRD_TITLE, THIRD_WEAKNESS].map((text) => text.length)).toEqual([17, 43, 10, 33]);
-    expect(slavs.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual(Array(9).fill(undefined));
-    expect(slavs.routes.map(formationLineup)).toEqual([
-      [878, 542],
-      [567, 441, 588],
-      [359, 542],
+    expect(slavs.routes.map((route) => route.id)).toEqual([
+      'slavs-boyar-heavy-scorpion',
+      'slavs-druzhina-infantry-hussar-siege',
+      'slavs-halberdier-heavy-scorpion',
+      'slavs-feudal-scouts',
+      'slavs-castle-knight-scorpions',
     ]);
+    expect(first).toEqual({
+      id: FIRST_ID,
+      title: FIRST_TITLE,
+      age: 4,
+      units: { core: [878], choices: [[542], [6]] },
+      weakness: FIRST_WEAKNESS,
+      playbook: 'imperial-main-force',
+      reviewIssue: 2122,
+    });
+    expect(second).toEqual({
+      id: SECOND_ID,
+      title: SECOND_TITLE,
+      age: 4,
+      units: { core: [567, 441, 588] },
+      weakness: SECOND_WEAKNESS,
+      playbook: 'imperial-main-force',
+      reviewIssue: 2122,
+    });
+    expect(third).toEqual({
+      id: THIRD_ID,
+      title: THIRD_TITLE,
+      age: 4,
+      units: { core: [359, 542] },
+      weakness: THIRD_WEAKNESS,
+      playbook: 'imperial-main-force',
+      when: '已有弩炮先升重弩，骑能直冲改长戟守线。需要机动且城堡可续才换贵族铁骑。弩炮有折扣仍耗木金，怕远程压阵。',
+    });
+    expect([FIRST_TITLE, FIRST_WEAKNESS, THIRD_TITLE, THIRD_WEAKNESS].map((text) => text.length)).toEqual([17, 43, 10, 33]);
+    expect(slavs.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(slavs.routes.map(formationLineup)).toEqual([[878, 542], [567, 441, 588], [359, 542], [448], [38, 279]]);
   });
 
   it('projects first-card core and two choice groups with only choice one as default', async () => {
@@ -99,7 +142,7 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       [{ id: 542, zh: '重型弩炮', href: '/unit/542?civ=Slavs' }],
       [{ id: 6, zh: '精锐掷矛手', href: '/unit/6?civ=Slavs' }],
     ]);
-    expect(first.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(first.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(third.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
       { id: 359, zh: '长戟兵', href: '/unit/359?civ=Slavs' },
       { id: 542, zh: '重型弩炮', href: '/unit/542?civ=Slavs' },

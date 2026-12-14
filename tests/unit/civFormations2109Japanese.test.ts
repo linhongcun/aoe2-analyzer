@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const SAMURAI_ID = 'japanese-samurai-light-cavalry';
 const HCA_ID = 'japanese-halberdier-hca-trebuchet';
@@ -32,6 +33,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -48,14 +50,14 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
 
 function requireJapanese() {
   const entry = civFormationContent.find((item) => item.civ === 'Japanese');
-  const [samurai, hca, tower, candidate] = entry?.routes ?? [];
-  if (!entry || !samurai || !hca || !tower || !candidate || entry.routes.length !== 4) throw new Error('missing Japanese formation routes');
+  const [samurai, hca, tower, candidate] = legacyFormationRoutes(entry?.routes ?? []);
+  if (!entry || !samurai || !hca || !tower || !candidate || entry.routes.length !== 6) throw new Error('missing Japanese formation routes');
   return { entry, samurai, hca, tower, candidate };
 }
 
 async function requireViews() {
   const { entry } = requireJapanese();
-  const [samurai, hca, tower, candidate] = await projectFormationRoutes('Japanese', entry.routes, catalog);
+  const [samurai, hca, tower, candidate] = await projectFormationRoutes('Japanese', legacyFormationRoutes(entry.routes), catalog);
   if (
     !samurai?.duelHref ||
     !samurai.productionHref ||
@@ -88,13 +90,23 @@ function productionConfig(view: FormationRouteView) {
 describe('Japanese champion-arbalester imperial formation candidate', () => {
   it('locks the four-route order, exact fields and candidate-only fourth route', () => {
     const { entry, samurai, hca, tower, candidate } = requireJapanese();
-    expect(entry.routes.map((route) => route.id)).toEqual([SAMURAI_ID, HCA_ID, TOWER_ID, CANDIDATE_ID]);
+    expect(entry.routes.map((route) => route.id)).toEqual([
+      'japanese-samurai-light-cavalry',
+      'japanese-halberdier-hca-trebuchet',
+      'japanese-arbalester-tower',
+      'japanese-champion-arbalester',
+      'japanese-feudal-men-at-arms',
+      'japanese-castle-long-swordsmen',
+    ]);
     expect(samurai).toEqual({
       id: SAMURAI_ID,
       title: '精锐日本武士＋轻型骑兵＋巨投',
       age: 4,
       units: { core: [560, 546, 331] },
       weakness: '缺轮作使后期食物线偏弱，轻骑封顶且精锐武士与巨投争城堡队列',
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2109,
     });
     expect(hca).toEqual({
       id: HCA_ID,
@@ -102,6 +114,9 @@ describe('Japanese champion-arbalester imperial formation candidate', () => {
       age: 4,
       units: { core: [359, 474, 331] },
       weakness: '纯野战研究费高达8815，成型速度明显慢于武士＋轻骑',
+
+      playbook: 'imperial-main-force',
+      when: '有枪线、已养骑射且有空间才升长戟配重骑射。巨投拆防另占城堡，不挤占日本武士。城堡忙时冠军配劲弩仍是候选。',
     });
     expect(tower).toEqual({
       id: TOWER_ID,
@@ -111,6 +126,9 @@ describe('Japanese champion-arbalester imperial formation candidate', () => {
       buildings: [235],
       techs: [484],
       weakness: '缺建筑学、加热射击与轮作；轻骑封顶，重骑射不可驻塔，枪兵封侧路时难清攻城器，拆防须另配巨投',
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2109,
     });
     expect(candidate).toEqual({
       id: CANDIDATE_ID,
@@ -119,10 +137,13 @@ describe('Japanese champion-arbalester imperial formation candidate', () => {
       units: { core: [567, 492] },
       weakness: CANDIDATE_WEAKNESS,
       candidate: true,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2109,
     });
     expect([CANDIDATE_TITLE, CANDIDATE_WEAKNESS].map((text) => text.length)).toEqual([12, 47]);
     expect([candidate.units.choices, candidate.techs, candidate.buildings]).toEqual([undefined, undefined, undefined]);
-    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, false, true]);
+    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, false, true, false, false]);
     expectCanonicalDigest([samurai, hca, tower], 'c60638b21cce2c26bafe227a7a57639cbb94ad68a972f34747c748b21b211c07');
   });
 

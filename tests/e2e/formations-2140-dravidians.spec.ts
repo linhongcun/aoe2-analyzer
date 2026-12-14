@@ -110,13 +110,13 @@ test('达罗毗荼长戟骑象新旧入口单向落地、双路线切换与 48 �
       await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&route=${FIRST_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('冠军剑士＋精锐掷矛手');
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('长戟兵＋精锐骑象射手');
       const weakness = page.locator('.formation-weakness p');

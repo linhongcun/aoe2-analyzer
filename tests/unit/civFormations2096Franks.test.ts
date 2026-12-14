@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const PALADIN_ID = 'franks-paladin-skirmisher';
 const MOUNTED_CROSSBOW_ID = 'franks-heavy-mounted-crossbow-light-cav';
@@ -25,6 +26,9 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [2701, 546] },
     weakness: MOUNTED_CROSSBOW_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2096,
   },
   {
     id: AXEMAN_ID,
@@ -32,20 +36,30 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [531, 546] },
     weakness: AXEMAN_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2096,
   },
 ];
 
 function requireFranks() {
   const franks = civFormationContent.find((entry) => entry.civ === 'Franks');
-  const [paladin, mountedCrossbow, axeman] = franks?.routes ?? [];
+  const [paladin, mountedCrossbow, axeman] = legacyFormationRoutes(franks?.routes ?? []);
   if (!franks || !paladin || !mountedCrossbow || !axeman) throw new Error('missing Franks formation routes');
   return { franks, paladin, mountedCrossbow, axeman };
 }
 
 async function requireViews() {
   const { franks } = requireFranks();
-  const [paladin, mountedCrossbow, axeman] = await projectFormationRoutes('Franks', franks.routes, catalog);
-  if (!paladin?.duelHref || !paladin.productionHref || !mountedCrossbow?.duelHref || !mountedCrossbow.productionHref || !axeman?.duelHref || !axeman.productionHref) {
+  const [paladin, mountedCrossbow, axeman] = await projectFormationRoutes('Franks', legacyFormationRoutes(franks.routes), catalog);
+  if (
+    !paladin?.duelHref ||
+    !paladin.productionHref ||
+    !mountedCrossbow?.duelHref ||
+    !mountedCrossbow.productionHref ||
+    !axeman?.duelHref ||
+    !axeman.productionHref
+  ) {
     throw new Error('missing Franks formation projection links');
   }
   return { paladin, mountedCrossbow, axeman };
@@ -70,14 +84,23 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Franks paladin skirmisher or throwing axeman formation', () => {
   it('locks exact three-route order, zero candidates, unchanged latter routes and the first route field by field', () => {
     const { franks, paladin, mountedCrossbow, axeman } = requireFranks();
-    expect(franks.routes.map((route) => route.id)).toEqual([PALADIN_ID, MOUNTED_CROSSBOW_ID, AXEMAN_ID]);
-    expect(franks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(franks.routes.map((route) => route.id)).toEqual([
+      'franks-paladin-skirmisher',
+      'franks-heavy-mounted-crossbow-light-cav',
+      'franks-throwing-axeman-light-cav',
+      'franks-feudal-scouts',
+      'franks-castle-knights',
+    ]);
+    expect(franks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(paladin).toEqual({
       id: PALADIN_ID,
       title: PALADIN_TITLE,
       age: 4,
       units: { core: [569], choices: [[6], [531]] },
       weakness: PALADIN_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '有足够骑士与储金才点游侠，精矛压敌弓。枪阵厚且能承受双金和城堡队列再用掷斧替精矛，别两组叠加。',
     });
     expect(mountedCrossbow).toEqual(BASELINE_ROUTES[0]);
     expect(axeman).toEqual(BASELINE_ROUTES[1]);
@@ -96,7 +119,7 @@ describe('Franks paladin skirmisher or throwing axeman formation', () => {
       [{ id: 531, zh: '精锐掷斧兵', href: '/unit/531?civ=Franks' }],
     ]);
     expect(paladin.supportEntities).toEqual([]);
-    expect(paladin.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(paladin.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes the first-card default mixed duel as ten paladins plus ten elite skirmishers against Japanese cavalry and halberdiers', async () => {

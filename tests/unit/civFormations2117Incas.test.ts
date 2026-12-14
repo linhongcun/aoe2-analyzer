@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { calculateProduction, decodeProduction, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const KAMAYUK_ID = 'incas-kamayuk-skirmisher';
 const SLINGER_ID = 'incas-halberdier-slinger-zero-gold';
@@ -29,6 +30,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -45,14 +47,14 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
 
 function requireIncas() {
   const entry = civFormationContent.find((item) => item.civ === 'Incas');
-  const [kamayuk, slinger, champi] = entry?.routes ?? [];
-  if (!entry || !kamayuk || !slinger || !champi || entry.routes.length !== 3) throw new Error('missing Incas formation routes');
+  const [kamayuk, slinger, champi] = legacyFormationRoutes(entry?.routes ?? []);
+  if (!entry || !kamayuk || !slinger || !champi || entry.routes.length !== 4) throw new Error('missing Incas formation routes');
   return { entry, kamayuk, slinger, champi };
 }
 
 async function requireViews() {
   const { entry } = requireIncas();
-  const [kamayuk, slinger, champi] = await projectFormationRoutes('Incas', entry.routes, catalog);
+  const [kamayuk, slinger, champi] = await projectFormationRoutes('Incas', legacyFormationRoutes(entry.routes), catalog);
   if (!kamayuk?.duelHref || !kamayuk.productionHref || !slinger?.duelHref || !slinger.productionHref || !champi?.duelHref || !champi.productionHref) {
     throw new Error('missing Incas formation projection links');
   }
@@ -76,13 +78,21 @@ function productionConfig(view: FormationRouteView) {
 describe('Incas zero-gold slinger weakness correction', () => {
   it('locks the three-route order, unchanged structure and exact 50-character final copy', () => {
     const { entry, kamayuk, slinger, champi } = requireIncas();
-    expect(entry.routes.map((route) => route.id)).toEqual([KAMAYUK_ID, SLINGER_ID, CHAMPI_ID]);
+    expect(entry.routes.map((route) => route.id)).toEqual([
+      'incas-kamayuk-skirmisher',
+      'incas-halberdier-slinger-zero-gold',
+      'incas-champi-candidate',
+      'incas-feudal-archers',
+    ]);
     expect(kamayuk).toEqual({
       id: KAMAYUK_ID,
       title: '印加枪兵长＋按弓兵压力加入精锐掷矛手',
       age: 3,
       units: { core: [879, 6] },
       weakness: '枪兵长必须穿过护卫完成接敌，阵型被弓手或枪炮手拉开时输出大减',
+
+      playbook: 'castle-main-force',
+      when: '城堡持续出枪兵长，弓多才加精矛。未有城堡时留弩配长枪守线。若对手放风筝，停追收阵。',
     });
     expect(slinger).toEqual({
       id: SLINGER_ID,
@@ -91,6 +101,9 @@ describe('Incas zero-gold slinger weakness correction', () => {
       units: { core: [359, 185] },
       techs: [516, 517],
       weakness: SLINGER_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '城堡产能吃紧转长戟护投石手打骑步。训练本来就免金，安第斯弹弓只另补攻击与近射。重投来先分开，有侧路与金才补蔷琵。',
     });
     expect(champi).toEqual({
       id: CHAMPI_ID,
@@ -99,10 +112,13 @@ describe('Incas zero-gold slinger weakness correction', () => {
       units: { core: [2554] },
       weakness: '织物盾仍不能保证安全接近，蔷琵怕强弓风筝与重骑拦截',
       candidate: true,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2117,
     });
     expect(SLINGER_WEAKNESS).toHaveLength(50);
     expect([slinger.candidate, slinger.units.choices, slinger.buildings]).toEqual([undefined, undefined, undefined]);
-    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, true]);
+    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, true, false]);
     expectCanonicalDigest([kamayuk, champi], '418c6473d264b5b11980e84fb7dd2cee142834e3685dff3833cc952287664960');
   });
 

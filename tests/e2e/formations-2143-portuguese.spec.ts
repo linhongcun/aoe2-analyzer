@@ -116,13 +116,13 @@ test('葡萄牙重骑火枪手推炮新旧入口单向落地、双路线切换�
       await expect(page.locator(`[id^="formation-${ROUTE_ID}-building-"]`)).toHaveCount(0);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${FIRST_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('折价劲弩手＋长戟兵＋火绳枪手推炮');
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('折价重装骑士＋火绳枪火枪手＋火绳枪手推炮');
       const weakness = page.locator('.formation-weakness p');

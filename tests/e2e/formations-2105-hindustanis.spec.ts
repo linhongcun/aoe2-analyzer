@@ -9,6 +9,7 @@ const CAMEL_GHULAM_ID = 'hindustani-camel-ghulam-field';
 const ESCORT_ID = 'hindustani-ghulam-escort';
 const ESCORT_ROUTE = `/formations?civ=Hindustanis&route=${ESCORT_ID}`;
 const ESCORT_URL = new RegExp(`#\\/formations\\?civ=Hindustanis&route=${ESCORT_ID}$`);
+const ESCORT_TAB_URL = new RegExp(`#\\/formations\\?civ=Hindustanis&age=4&route=${ESCORT_ID}$`);
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -27,7 +28,7 @@ const ROUTES = [
     ],
     choiceCount: 0,
     defaultCount: 0,
-    mainHeading: '主力兵种',
+    mainHeading: '现在出什么 · 主力兵种',
   },
   {
     id: CAMEL_GHULAM_ID,
@@ -40,7 +41,7 @@ const ROUTES = [
     ],
     choiceCount: 2,
     defaultCount: 1,
-    mainHeading: '主力兵种（按局势择一，不同时必出）',
+    mainHeading: '现在出什么 · 主力兵种（按局势择一，不同时必出）',
   },
   {
     id: ESCORT_ID,
@@ -54,7 +55,7 @@ const ROUTES = [
     ],
     choiceCount: 2,
     defaultCount: 1,
-    mainHeading: '必配主力',
+    mainHeading: '现在出什么 · 必配主力',
   },
 ] as const;
 type HindustaniRoute = (typeof ROUTES)[number];
@@ -66,6 +67,10 @@ function routeUrl(routeId: string): string {
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Hindustanis&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Hindustanis&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -168,7 +173,7 @@ async function expectRouteCard(page: Page, route: HindustaniRoute): Promise<void
   await expect(choices).toHaveCount(route.choiceCount);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(route.defaultCount);
   if (route.id === CAMEL_GHULAM_ID || route.id === ESCORT_ID) {
-    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   }
   if (route.id === ESCORT_ID) await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
@@ -211,7 +216,7 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: { id: number; zh: string }): Promise<void> {
+async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: { id: number; zh: string }, useTabUrl = false): Promise<void> {
   const initialActions = await readActionHrefs(page);
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
@@ -222,7 +227,7 @@ async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: {
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Hindustanis`);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -285,15 +290,18 @@ test('印度斯坦三锚点单向落地、中性入口、三签顺序与三张�
   await openHash('/civ/Hindustanis#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Hindustanis$/);
+  await expect(page.locator('#formation-hindustanis-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Hindustanis&age=4$/);
   await expect(page.locator(`#formation-${HANDCANNON_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(routePattern(CAMEL_GHULAM_ID));
+  await expect(page).toHaveURL(tabRoutePattern(CAMEL_GHULAM_ID));
   await expectRouteCard(page, ROUTES[1]);
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(ESCORT_URL);
+  await expect(page).toHaveURL(ESCORT_TAB_URL);
   await expectRouteCard(page, ESCORT);
   await expect(ESCORT.weakness).toHaveLength(43);
 });
@@ -308,10 +316,10 @@ test('印度斯坦跨卡同名单位资料后退均精准回焦本卡实体且�
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
   await expectRouteCard(page, ROUTES[1]);
-  await expectEntityRoundTrip(page, ROUTES[1], { id: 207, zh: '帝王骆驼兵' });
+  await expectEntityRoundTrip(page, ROUTES[1], { id: 207, zh: '帝王骆驼兵' }, true);
   await tabs.nth(1).click();
   await expectRouteCard(page, ROUTES[1]);
-  await expectEntityRoundTrip(page, ROUTES[1], { id: 1749, zh: '精锐古拉姆' });
+  await expectEntityRoundTrip(page, ROUTES[1], { id: 1749, zh: '精锐古拉姆' }, true);
 
   await tabs.nth(2).click();
   await expectRouteCard(page, ESCORT);
@@ -320,7 +328,7 @@ test('印度斯坦跨卡同名单位资料后退均精准回焦本卡实体且�
     { id: 5, zh: '火枪手' },
     { id: 207, zh: '帝王骆驼兵' },
   ] as const) {
-    await expectEntityRoundTrip(page, ESCORT, unit);
+    await expectEntityRoundTrip(page, ESCORT, unit, true);
     if (unit.id !== 207) {
       await tabs.nth(2).click();
       await expectRouteCard(page, ESCORT);
@@ -442,7 +450,7 @@ test.describe('印度斯坦阵容读取失败恢复', () => {
     await openHash(ESCORT_ROUTE, { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留印度斯坦和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留印度斯坦、封建时代和所选路线。');
     failModule = false;
     await page.getByRole('button', { name: '重试', exact: true }).click();
     await expect(page.locator(`#formation-${ESCORT_ID}`)).toBeVisible({ timeout: 15_000 });

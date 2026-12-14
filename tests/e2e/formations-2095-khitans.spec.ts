@@ -5,6 +5,7 @@ const STEPPE_ID = 'khitans-steppe-mounted-trebuchet';
 const LIAODAO_ID = 'khitans-liaodao-rocket-cart';
 const LIAODAO_ROUTE = `/formations?civ=Khitans&route=${LIAODAO_ID}`;
 const LIAODAO_URL = new RegExp(`#\\/formations\\?civ=Khitans&route=${LIAODAO_ID}$`);
+const LIAODAO_TAB_URL = new RegExp(`#\\/formations\\?civ=Khitans&age=4&route=${LIAODAO_ID}$`);
 const LIAODAO_TITLE = '精锐辽刀兵＋重型火箭推车／精锐掷矛手';
 const LIAODAO_WEAKNESS = '辽刀兵配火箭推车耗金，怕强弓拉扯。推车打密集阵，缺金反弓可把部分或全部推车换成掷矛手，多补要留人口';
 const INITIAL_A_TECHS = ['67', '68', '74', '76', '77', '215', '377', '602'];
@@ -18,6 +19,10 @@ const ROUTES = [
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Khitans&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Khitans&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -83,18 +88,18 @@ async function expectLiaodaoCard(page: Page): Promise<void> {
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator(`#formation-${LIAODAO_ID}`)).toHaveText(LIAODAO_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${LIAODAO_ID}-unit-1922`, `formation-${LIAODAO_ID}-unit-1907`, `formation-${LIAODAO_ID}-unit-6`]);
   await expect(panel.locator('.formation-weakness p')).toHaveText(LIAODAO_WEAKNESS);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -122,7 +127,7 @@ async function expectSkirmisherRoundTrip(page: Page): Promise<void> {
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
   const choices = page.getByTestId('formation-route-panel').locator('.formation-choice');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
 }
 
@@ -179,16 +184,19 @@ test('契丹两锚点单向落地、中性入口、双签顺序与第二卡精�
   await openHash('/civ/Khitans#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Khitans$/);
+  await expect(page.locator('#formation-khitans-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Khitans&age=4$/);
   await expect(page.locator(`#formation-${STEPPE_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(LIAODAO_URL);
+  await expect(page).toHaveURL(LIAODAO_TAB_URL);
   await expectLiaodaoCard(page);
   await expect(LIAODAO_WEAKNESS).toHaveLength(49);
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(routePattern(STEPPE_ID));
+  await expect(page).toHaveURL(tabRoutePattern(STEPPE_ID));
   await expect(page.locator(`#formation-${STEPPE_ID}`)).toHaveText(ROUTES[0].title);
 });
 

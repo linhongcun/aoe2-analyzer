@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationEntityDomId } from '../../src/features/formations/logic/useFormationsReturn';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const ROUTE_ID = 'shu-crossbow-arbalester';
 const CANDIDATE_ROUTE_ID = 'shu-arbalester-anti-cavalry';
@@ -25,14 +26,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireShu() {
   const shu = civFormationContent.find((entry) => entry.civ === 'Shu');
-  const [arbalester, antiCavalry] = shu?.routes ?? [];
+  const [arbalester, antiCavalry] = legacyFormationRoutes(shu?.routes ?? []);
   if (!shu || !arbalester || !antiCavalry) throw new Error('missing Shu formation routes');
   return { shu, arbalester, antiCavalry };
 }
 
 async function requireShuViews() {
   const { shu } = requireShu();
-  const [arbalesterView, antiCavalryView] = await projectFormationRoutes('Shu', shu.routes, catalog);
+  const [arbalesterView, antiCavalryView] = await projectFormationRoutes('Shu', legacyFormationRoutes(shu.routes), catalog);
   if (!arbalesterView?.duelHref || !arbalesterView.productionHref || !antiCavalryView?.duelHref || !antiCavalryView.productionHref) {
     throw new Error('missing Shu formation projection links');
   }
@@ -64,8 +65,13 @@ function expectShuProduction(view: FormationRouteView, href: string, rows: { uni
 describe('Shu arbalester formation anti-cavalry candidate', () => {
   it('locks route order, exact copy, candidate state, units, support entities and independent entity ids', async () => {
     const { shu, arbalester, antiCavalry } = requireShu();
-    expect(shu.routes).toHaveLength(2);
-    expect(shu.routes.map((route) => route.id)).toEqual([ROUTE_ID, CANDIDATE_ROUTE_ID]);
+    expect(shu.routes).toHaveLength(4);
+    expect(shu.routes.map((route) => route.id)).toEqual([
+      'shu-crossbow-arbalester',
+      'shu-arbalester-anti-cavalry',
+      'shu-feudal-archers',
+      'shu-castle-crossbowmen',
+    ]);
     expect(arbalester).toEqual({
       id: ROUTE_ID,
       title: TITLE,
@@ -74,6 +80,10 @@ describe('Shu arbalester formation anti-cavalry candidate', () => {
       buildings: [234],
       techs: [1069],
       weakness: WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '有弓量才续劲弩，轻骑侧切。重骑直冲时可参考长戟或白毦候选。弩箭匣强化弓线，盘蛇阵要符合编队条件，塔不算默认火力。',
+      priorTechs: [100],
     });
     expect(antiCavalry).toEqual({
       id: CANDIDATE_ROUTE_ID,
@@ -83,6 +93,9 @@ describe('Shu arbalester formation anti-cavalry candidate', () => {
       units: { core: [492], choices: [[359], [1961]] },
       techs: [1070],
       weakness: CANDIDATE_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2094,
     });
     expect([WEAKNESS, CANDIDATE_WEAKNESS].map((text) => text.length)).toEqual([58, 53]);
 
@@ -91,7 +104,7 @@ describe('Shu arbalester formation anti-cavalry candidate', () => {
     expect([arbalesterView.ageLabel, antiCavalryView.ageLabel]).toEqual(['帝王时代', '帝王时代']);
     expect([arbalesterView.candidate, antiCavalryView.candidate]).toEqual([false, true]);
     expect(arbalesterView.actionHint).toBe('按本文明与当前时代带入主力混编 PK 与持续生产。');
-    expect(antiCavalryView.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(antiCavalryView.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(arbalesterView.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
       { id: 492, zh: '劲弩手', href: '/unit/492?civ=Shu' },
       { id: 546, zh: '轻型骑兵', href: '/unit/546?civ=Shu' },

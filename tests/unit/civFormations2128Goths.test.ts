@@ -6,6 +6,7 @@ import { formationLineup, projectFormationRoutes, type FormationRouteView } from
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CIV = 'Goths';
 const ROUTE_ID = 'goths-huskarl-halberdier';
@@ -18,13 +19,13 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 function requireGothsRoute() {
   const goths = civFormationContent.find((entry) => entry.civ === CIV);
   const route = goths?.routes[0];
-  if (!goths || !route || goths.routes.length !== 1) throw new Error('missing Goths formation route');
+  if (!goths || !route || goths.routes.length !== 3) throw new Error('missing Goths formation route');
   return { goths, route };
 }
 
 async function requireGothsView() {
   const { goths } = requireGothsRoute();
-  const views = await projectFormationRoutes(CIV, goths.routes, catalog);
+  const views = await projectFormationRoutes(CIV, legacyFormationRoutes(goths.routes), catalog);
   const view = views[0];
   if (!view) throw new Error('missing Goths formation projection');
   return view;
@@ -58,8 +59,16 @@ function expectMixed(view: FormationRouteView) {
 describe('Goths huskarl escort formation', () => {
   it('locks the single formal route, exact copy, choices and default lineup', () => {
     const { goths, route } = requireGothsRoute();
-    expect(goths.routes.map((item) => item.id)).toEqual([ROUTE_ID]);
-    expect(route).toEqual({ id: ROUTE_ID, title: TITLE, age: 4, units: { core: [761], choices: [[359], [567]] }, weakness: WEAKNESS });
+    expect(goths.routes.map((item) => item.id)).toEqual(['goths-huskarl-halberdier', 'goths-feudal-men-at-arms', 'goths-castle-long-swordsmen']);
+    expect(route).toEqual({
+      id: ROUTE_ID,
+      title: TITLE,
+      age: 4,
+      units: { core: [761], choices: [[359], [567]] },
+      weakness: WEAKNESS,
+      playbook: 'imperial-main-force',
+      when: '从城堡版转兵营版先研无政府，精锐另升。长戟挡骑，敌剑士多、金够才换冠军。两兵若同营会排队，炮不在默认组。',
+    });
     expect([TITLE, WEAKNESS].map((text) => text.length)).toEqual([14, 58]);
     expect([route.candidate, route.techs, route.buildings]).toEqual([undefined, undefined, undefined]);
     expect(formationLineup(route)).toEqual([761, 359]);
@@ -74,7 +83,7 @@ describe('Goths huskarl escort formation', () => {
       [{ id: 567, zh: '冠军剑士', href: '/unit/567?civ=Goths' }],
     ]);
     expect(view.supportEntities).toEqual([]);
-    expect(view.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(view.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes mixed PK without anarchy and production with barracks huskarls gated by anarchy', async () => {

@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationEntityDomId } from '../../src/features/formations/logic/useFormationsReturn';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const FIELD_ID = 'saxons-mounted-crossbow-field';
 const GUARD_ID = 'saxons-arbalester-guard';
@@ -41,14 +42,14 @@ const V02110_PROJECTIONS = {
 
 function requireSaxonsRoutes() {
   const saxons = civFormationContent.find((entry) => entry.civ === 'Saxons');
-  const [field, guard, retainer, tower] = saxons?.routes ?? [];
+  const [field, guard, retainer, tower] = legacyFormationRoutes(saxons?.routes ?? []);
   if (!saxons || !field || !guard || !retainer || !tower) throw new Error('missing Saxons formation routes');
   return { saxons, field, guard, retainer, tower };
 }
 
 async function requireSaxonsViews() {
   const { saxons } = requireSaxonsRoutes();
-  const [field, guard, retainer, tower] = await projectFormationRoutes('Saxons', saxons.routes, catalog);
+  const [field, guard, retainer, tower] = await projectFormationRoutes('Saxons', legacyFormationRoutes(saxons.routes), catalog);
   if (
     !field?.duelHref ||
     !field.productionHref ||
@@ -102,16 +103,26 @@ function expectProduction(view: FormationRouteView, href: string, rowsText: stri
 describe('Saxons arbalester guard formation candidate', () => {
   it('locks exact four-route order, Imperial ages, candidate isolation, and the three pre-existing route records', () => {
     const { saxons, guard } = requireSaxonsRoutes();
-    expect(saxons.routes.map((route) => route.id)).toEqual([FIELD_ID, GUARD_ID, RETAINER_ID, TOWER_ID]);
-    expect(saxons.routes.map((route) => route.age)).toEqual([4, 4, 4, 4]);
-    expect(saxons.routes.map((route) => route.candidate)).toEqual([undefined, true, undefined, undefined]);
-    expect(saxons.routes.filter((route) => route.id !== GUARD_ID)).toEqual([
+    expect(saxons.routes.map((route) => route.id)).toEqual([
+      'saxons-mounted-crossbow-field',
+      'saxons-arbalester-guard',
+      'saxons-retainer-tower',
+      'saxons-arbalester-tower',
+      'saxons-feudal-archers',
+      'saxons-castle-crossbowmen',
+    ]);
+    expect(saxons.routes.map((route) => route.age)).toEqual([4, 4, 4, 4, 2, 3]);
+    expect(saxons.routes.map((route) => route.candidate)).toEqual([undefined, true, undefined, undefined, undefined, undefined]);
+    expect(legacyFormationRoutes(saxons.routes).filter((route) => route.id !== GUARD_ID)).toEqual([
       {
         id: FIELD_ID,
         title: '满配重装骑马弩兵／精锐瓦兰吉卫队或劲弩手',
         age: 4,
         units: { core: [], choices: [[2701], [2704], [492]] },
         weakness: '撒克逊无手推炮，缺鼓风炉与骑兵钢甲',
+
+        playbook: 'imperial-main-force',
+        when: '沿存弓升劲弩。重装骑马弩、精锐瓦兰吉卫队和劲弩三选一。需护弓可查原单候选，不预支盾墙或满额实控建筑折扣。',
       },
       {
         id: RETAINER_ID,
@@ -120,6 +131,9 @@ describe('Saxons arbalester guard formation candidate', () => {
         units: { core: [2706, 331] },
         buildings: [235],
         weakness: '前线箭塔投入受石料、安全施工窗口和城堡产能限制',
+
+        playbook: 'imperial-main-force',
+        reviewIssue: 2103,
       },
       {
         id: TOWER_ID,
@@ -128,6 +142,9 @@ describe('Saxons arbalester guard formation candidate', () => {
         units: { core: [492, 441] },
         buildings: [235],
         weakness: '无手推炮，缺鼓风炉与骑兵钢甲；枪兵封侧路时翼骑难切入，拆防仍须预留城堡队列出巨投',
+
+        playbook: 'imperial-main-force',
+        reviewIssue: 2103,
       },
     ]);
     expect(guard).toEqual({
@@ -138,6 +155,9 @@ describe('Saxons arbalester guard formation candidate', () => {
       units: { core: [492], choices: [[359], [2704]] },
       techs: [1464],
       weakness: GUARD_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2103,
     });
     expect([GUARD_TITLE.length, GUARD_WEAKNESS.length]).toEqual([28, 45]);
   });
@@ -157,7 +177,7 @@ describe('Saxons arbalester guard formation candidate', () => {
     ]);
     expect(guard.supportEntities[0] && `#${guard.supportEntities[0].href}`).toBe('#/tech/1464?civ=Saxons');
     for (const entity of [...guard.coreUnits, ...guard.choiceGroups.flat(), ...guard.supportEntities]) expect(entity.href.endsWith('?civ=Saxons')).toBe(true);
-    expect(guard.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(guard.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(formationEntityDomId(FIELD_ID, { kind: 'unit', id: 492 })).toBe(`formation-${FIELD_ID}-unit-492`);
     expect(formationEntityDomId(GUARD_ID, { kind: 'unit', id: 492 })).toBe(`formation-${GUARD_ID}-unit-492`);
     expect(formationEntityDomId(GUARD_ID, { kind: 'unit', id: 2704 })).toBe(`formation-${GUARD_ID}-unit-2704`);

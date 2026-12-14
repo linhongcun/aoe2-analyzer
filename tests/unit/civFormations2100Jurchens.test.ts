@@ -7,6 +7,7 @@ import { parseSide, type SideSpec } from '../../src/domain/duelState';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const TARGET_ID = 'jurchens-steppe-siege-field';
 const TOWER_ID = 'jurchens-fire-lancer-tower';
@@ -22,7 +23,7 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireJurchensRoutes() {
   const jurchens = civFormationContent.find((entry) => entry.civ === 'Jurchens');
-  const [field, tower, castle] = jurchens?.routes ?? [];
+  const [field, tower, castle] = legacyFormationRoutes(jurchens?.routes ?? []);
   if (!jurchens || !field || !tower || !castle) throw new Error('missing Jurchens formation routes');
   return { jurchens, field, tower, castle };
 }
@@ -30,7 +31,14 @@ function requireJurchensRoutes() {
 async function requireJurchensViews(routes?: CivFormationRoute[]) {
   const source = routes ?? requireJurchensRoutes().jurchens.routes;
   const [fieldView, towerView, castleView] = await projectFormationRoutes('Jurchens', source, catalog);
-  if (!fieldView?.duelHref || !fieldView.productionHref || !towerView?.duelHref || !towerView.productionHref || !castleView?.duelHref || !castleView.productionHref) {
+  if (
+    !fieldView?.duelHref ||
+    !fieldView.productionHref ||
+    !towerView?.duelHref ||
+    !towerView.productionHref ||
+    !castleView?.duelHref ||
+    !castleView.productionHref
+  ) {
     throw new Error('missing Jurchens formation projection links');
   }
   return { fieldView, towerView, castleView };
@@ -68,14 +76,22 @@ function decodedMixed(view: FormationRouteView) {
 describe('Jurchens imperial field formation copy and projections', () => {
   it('locks three-route order, exact target copy, pure choice structure and unchanged neighboring structures', () => {
     const { jurchens, field, tower, castle } = requireJurchensRoutes();
-    expect(jurchens.routes.map((route) => route.id)).toEqual([TARGET_ID, TOWER_ID, CASTLE_ID]);
-    expect(jurchens.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(jurchens.routes.map((route) => route.id)).toEqual([
+      'jurchens-steppe-siege-field',
+      'jurchens-fire-lancer-tower',
+      'jurchens-castle-steppe-siege',
+      'jurchens-feudal-scouts',
+    ]);
+    expect(jurchens.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(field).toEqual({
       id: TARGET_ID,
       title: TITLE,
       age: 4,
       units: { core: [], choices: [[1372], [1910]] },
       weakness: WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '草原枪先升精锐；已有城堡可换铁浮屠，近战盾不挡箭。要压密集阵地才把掷弹兵或重推车接回来，默认两组均不带火药。',
     });
     expect([TITLE, WEAKNESS].map((text) => text.length)).toEqual([18, 55]);
     expect(tower).toEqual({
@@ -85,6 +101,9 @@ describe('Jurchens imperial field formation copy and projections', () => {
       units: { core: [1903, 441] },
       buildings: [235],
       weakness: TOWER_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2100,
     });
     expect(castle).toEqual({
       id: CASTLE_ID,
@@ -93,6 +112,9 @@ describe('Jurchens imperial field formation copy and projections', () => {
       units: { core: [1370], choices: [[1904], [279]] },
       techs: [377],
       weakness: CASTLE_WEAKNESS,
+
+      playbook: 'castle-siege-support',
+      when: '收窄接敌面再让草原枪护火箭推车，双金不足缩攻城。弩炮是互斥后排，攻城技师可提前研。步兵多另看掷弹兵，不预设无友伤。',
     });
   });
 
@@ -107,7 +129,7 @@ describe('Jurchens imperial field formation copy and projections', () => {
     ]);
     expect(fieldView.supportEntities).toEqual([]);
     expect(formationLineup(field)).toEqual([1372]);
-    expect(fieldView.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(fieldView.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes the default single-resource duel as elite steppe lancer against Frankish paladin', async () => {
@@ -136,8 +158,25 @@ describe('Jurchens imperial field formation copy and projections', () => {
   it('keeps all three default tool projections equivalent to the prior baseline and neighboring links intact', async () => {
     const { jurchens } = requireJurchensRoutes();
     const baselineRoutes: CivFormationRoute[] = [
-      { id: TARGET_ID, title: BASELINE_TITLE, age: 4, units: { core: [], choices: [[1372], [1910]] }, weakness: BASELINE_WEAKNESS },
-      { id: TOWER_ID, title: '前线大型箭塔＋精锐火矛兵＋翼骑＋攻城器', age: 4, units: { core: [1903, 441] }, buildings: [235], weakness: TOWER_WEAKNESS },
+      {
+        id: TARGET_ID,
+        title: BASELINE_TITLE,
+        age: 4,
+        units: { core: [], choices: [[1372], [1910]] },
+        weakness: BASELINE_WEAKNESS,
+        playbook: 'imperial-main-force',
+        when: '草原枪先升精锐；已有城堡可换铁浮屠，近战盾不挡箭。要压密集阵地才把掷弹兵或重推车接回来，默认两组均不带火药。',
+      },
+      {
+        id: TOWER_ID,
+        title: '前线大型箭塔＋精锐火矛兵＋翼骑＋攻城器',
+        age: 4,
+        units: { core: [1903, 441] },
+        buildings: [235],
+        weakness: TOWER_WEAKNESS,
+        playbook: 'imperial-main-force',
+        reviewIssue: 2100,
+      },
       {
         id: CASTLE_ID,
         title: '城堡草原枪兵＋提前攻城技师火箭推车／弩炮',
@@ -145,9 +184,12 @@ describe('Jurchens imperial field formation copy and projections', () => {
         units: { core: [1370], choices: [[1904], [279]] },
         techs: [377],
         weakness: CASTLE_WEAKNESS,
+
+        playbook: 'castle-siege-support',
+        when: '收窄接敌面再让草原枪护火箭推车，双金不足缩攻城。弩炮是互斥后排，攻城技师可提前研。步兵多另看掷弹兵，不预设无友伤。',
       },
     ];
-    const [current, baseline] = await Promise.all([requireJurchensViews(jurchens.routes), requireJurchensViews(baselineRoutes)]);
+    const [current, baseline] = await Promise.all([requireJurchensViews(legacyFormationRoutes(jurchens.routes)), requireJurchensViews(baselineRoutes)]);
     const currentViews = [current.fieldView, current.towerView, current.castleView];
     const baselineViews = [baseline.fieldView, baseline.towerView, baseline.castleView];
     expect(currentViews.map(projectionSnapshot)).toEqual(baselineViews.map(projectionSnapshot));
@@ -156,7 +198,9 @@ describe('Jurchens imperial field formation copy and projections', () => {
       { id: 1903, kind: 'unit', zh: '精锐火矛兵', href: '/unit/1903?civ=Jurchens', unavailable: false },
       { id: 441, kind: 'unit', zh: '翼骑兵', href: '/unit/441?civ=Jurchens', unavailable: false },
     ]);
-    expect(current.towerView.supportEntities.map(entitySnapshot)).toEqual([{ id: 235, kind: 'building', zh: '大型箭塔', href: '/building/235?civ=Jurchens', unavailable: false }]);
+    expect(current.towerView.supportEntities.map(entitySnapshot)).toEqual([
+      { id: 235, kind: 'building', zh: '大型箭塔', href: '/building/235?civ=Jurchens', unavailable: false },
+    ]);
     expect(current.towerView.productionHref).toBe('/production?civ=Jurchens&age=4&walk=3&farm=1&techs=&rows=1903%3A12%3A1%2C441%3A101%3A1');
     const towerDuel = decodedMixed(current.towerView);
     expect(towerDuel.input.a).toMatchObject({
@@ -168,14 +212,26 @@ describe('Jurchens imperial field formation copy and projections', () => {
         { uid: '441', qty: '10' },
       ],
     });
-    expect(towerDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_IMPERIAL_TECHS, rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }] });
+    expect(towerDuel.input.b).toMatchObject({
+      civ: 'Franks',
+      age: '4',
+      techs: FRANKS_IMPERIAL_TECHS,
+      rows: [
+        { uid: '569', qty: '10' },
+        { uid: '359', qty: '10' },
+      ],
+    });
 
-    expect(current.castleView.coreUnits.map(entitySnapshot)).toEqual([{ id: 1370, kind: 'unit', zh: '草原枪兵', href: '/unit/1370?civ=Jurchens', unavailable: false }]);
+    expect(current.castleView.coreUnits.map(entitySnapshot)).toEqual([
+      { id: 1370, kind: 'unit', zh: '草原枪兵', href: '/unit/1370?civ=Jurchens', unavailable: false },
+    ]);
     expect(current.castleView.choiceGroups.map((group) => group.map(entitySnapshot))).toEqual([
       [{ id: 1904, kind: 'unit', zh: '火箭推车', href: '/unit/1904?civ=Jurchens', unavailable: false }],
       [{ id: 279, kind: 'unit', zh: '弩炮', href: '/unit/279?civ=Jurchens', unavailable: false }],
     ]);
-    expect(current.castleView.supportEntities.map(entitySnapshot)).toEqual([{ id: 377, kind: 'tech', zh: '攻城技师', href: '/tech/377?civ=Jurchens', unavailable: false }]);
+    expect(current.castleView.supportEntities.map(entitySnapshot)).toEqual([
+      { id: 377, kind: 'tech', zh: '攻城技师', href: '/tech/377?civ=Jurchens', unavailable: false },
+    ]);
     expect(current.castleView.productionHref).toBe('/production?civ=Jurchens&age=3&walk=3&farm=1&techs=&rows=1370%3A101%3A1%2C1904%3A49%3A1');
     const castleDuel = decodedMixed(current.castleView);
     expect(castleDuel.input.a).toMatchObject({

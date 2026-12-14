@@ -46,6 +46,7 @@ export function validateDocument(file, data) {
 
 
 const FORMATIONS_FILE = 'data/content/civ-formations.json';
+const FORMATION_PLAYBOOKS_FILE = 'data/content/civ-formation-playbooks.json';
 
 function treeHasLitNode(blocks, kind, id) {
   return (blocks ?? []).some((block) => (block[3] ?? []).some((cell) => cell[2] === kind && cell[3] === id && cell[4] === 1));
@@ -55,10 +56,11 @@ function formationUnitIds(route) {
   return [...route.units.core, ...(route.units.choices ?? []).flat()];
 }
 
-/** Lightweight cross-file checks for the minimal formation skeleton. */
-export function formationSkeletonProblems({ formations, civs, units, buildings, techs, trees }) {
+/** Lightweight cross-file checks for formation routes and their shared playbook references. */
+export function formationSkeletonProblems({ formations, civs, units, buildings, techs, trees, playbooks = null, armyResearch = null }) {
   const problems = [];
   const add = (code, message, path = '') => problems.push(problem(FORMATIONS_FILE, 'formation', `${code}: ${message}`, path));
+  const addPlaybook = (code, message, path = '') => problems.push(problem(FORMATION_PLAYBOOKS_FILE, 'formation', `${code}: ${message}`, path));
   const expected = new Set(civs.map((civ) => civ.en));
   const actual = formations.map((entry) => entry.civ);
   if (actual.length !== expected.size || new Set(actual).size !== expected.size || actual.some((civ) => !expected.has(civ)))
@@ -66,8 +68,16 @@ export function formationSkeletonProblems({ formations, civs, units, buildings, 
   const unitsById = new Map(units.map((unit) => [unit.id, unit]));
   const buildingsById = new Map(buildings.map((building) => [building.id, building]));
   const techsById = new Map(techs.map((tech) => [tech.id, tech]));
+  const playbookById = new Map();
+  for (const [playbookIndex, playbook] of (playbooks ?? []).entries()) {
+    const basePath = `/playbooks/${playbook.id}`;
+    if (playbookById.has(playbook.id)) addPlaybook('duplicate-playbook', `打法模板 id 重复：${playbook.id}`, basePath);
+    playbookById.set(playbook.id, playbook);
+    if (armyResearch) for (const tid of playbook.priorTechs ?? []) if (!armyResearch.nodes?.[tid]) addPlaybook('unknown-prior-tech', `打法模板转兵抵扣引用未知研究 ${tid}：${playbook.id}`, basePath);
+  }
   for (const entry of formations) {
     const routeIds = new Set();
+    const ageGuidance = [];
     for (const route of entry.routes) {
       const basePath = `/${entry.civ}/routes/${route.id}`;
       if (routeIds.has(route.id)) add('duplicate-route', `同文明路线 id 重复：${route.id}`, basePath);
@@ -91,6 +101,22 @@ export function formationSkeletonProblems({ formations, civs, units, buildings, 
         else if (!tech.civs.includes(entry.civ)) add('wrong-civ-tech', `科技 ${tid} 不属于 ${entry.civ}：${route.id}`, basePath);
         else if (!treeHasLitNode(trees?.t?.[entry.civ], 't', tid)) add('unlit-tech', `科技 ${tid} 未在 ${entry.civ} 科技树点亮：${route.id}`, basePath);
       }
+      if (armyResearch) for (const tid of route.priorTechs ?? []) {
+        if (!armyResearch.nodes?.[tid]) add('unknown-prior-tech', `转兵抵扣引用未知研究 ${tid}：${route.id}`, basePath);
+      }
+      const playbook = route.playbook === undefined ? undefined : playbookById.get(route.playbook);
+      if (route.playbook !== undefined && playbooks !== null && !playbook) add('unknown-playbook', `未知打法模板 ${route.playbook}：${route.id}`, basePath);
+      if (playbook && playbook.age !== route.age) add('playbook-age', `打法模板 ${route.playbook} 时代 ${playbook.age} 与路线时代 ${route.age} 不一致：${route.id}`, basePath);
+      if (playbooks !== null) {
+        const guidance = [route.when ?? playbook?.when, route.keepOrStop ?? playbook?.keepOrStop, route.next ?? playbook?.next];
+        if (guidance.some((text) => !text)) add('missing-guidance', `阵容缺少可解析的三段引导：${route.id}`, basePath);
+        else {
+          const key = guidance.join('\u0001');
+          for (const [otherAge, otherKey, otherId] of ageGuidance)
+            if (otherAge !== route.age && otherKey === key) add('duplicate-age-guidance', `跨时代阵容引导完全相同：${otherId} / ${route.id}`, basePath);
+          ageGuidance.push([route.age, key, route.id]);
+        }
+      }
     }
   }
   return problems;
@@ -106,6 +132,8 @@ export function checkDirectory(root = process.cwd()) {
   let buildings;
   let techs;
   let trees;
+  let formationPlaybooks;
+  let armyResearch;
   const visit = (path, file, symbolicLink = false) => {
     files.push(file);
     if (symbolicLink) {
@@ -128,6 +156,8 @@ export function checkDirectory(root = process.cwd()) {
     if (file === 'data/game/buildings.json') buildings = data;
     if (file === 'data/game/techs.json') techs = data;
     if (file === 'data/game/trees.json') trees = data;
+    if (file === FORMATION_PLAYBOOKS_FILE) formationPlaybooks = data;
+    if (file === 'data/game/army_research.json') armyResearch = data;
   };
   const walk = (directory) => {
     if (!existsSync(directory)) return;
@@ -140,7 +170,7 @@ export function checkDirectory(root = process.cwd()) {
   };
   for (const directory of ['data/content', 'data/game']) walk(join(root, directory));
   if (formationContent && civs && units && buildings && techs && trees)
-    problems.push(...formationSkeletonProblems({ formations: formationContent, civs, units, buildings, techs, trees }));
+    problems.push(...formationSkeletonProblems({ formations: formationContent, civs, units, buildings, techs, trees, playbooks: formationPlaybooks, armyResearch }));
   if (!files.includes(FORMATIONS_FILE)) problems.push(problem(FORMATIONS_FILE, 'coverage', '缺少首批阵容发布文件'));
   if (!files.length) problems.push(problem('data/content + data/game', 'coverage', '未发现任何 JSON 输入'));
   return { files: files.sort(), problems };

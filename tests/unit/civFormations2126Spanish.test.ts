@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CONQUISTADOR_ID = 'conquistador-hussar';
 const PALADIN_ID = 'paladin-skirmisher';
@@ -24,14 +25,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireSpanish() {
   const spanish = civFormationContent.find((entry) => entry.civ === 'Spanish');
-  const [conquistador, paladin, handcannon, hmc] = spanish?.routes ?? [];
+  const [conquistador, paladin, handcannon, hmc] = legacyFormationRoutes(spanish?.routes ?? []);
   if (!spanish || !conquistador || !paladin || !handcannon || !hmc) throw new Error('missing Spanish formation routes');
   return { spanish, conquistador, paladin, handcannon, hmc };
 }
 
 async function requireViews() {
   const { spanish } = requireSpanish();
-  const [conquistador, paladin, handcannon, hmc] = await projectFormationRoutes('Spanish', spanish.routes, catalog);
+  const [conquistador, paladin, handcannon, hmc] = await projectFormationRoutes('Spanish', legacyFormationRoutes(spanish.routes), catalog);
   if (
     !conquistador?.duelHref ||
     !conquistador.productionHref ||
@@ -81,14 +82,24 @@ function expectProduction(view: FormationRouteView, href: string, techs: number[
 describe('Spanish four-route weakness copy update', () => {
   it('locks four-route order and every route field by field with only weakness copy changed', () => {
     const { spanish, conquistador, paladin, handcannon, hmc } = requireSpanish();
-    expect(spanish.routes.map((route) => route.id)).toEqual([CONQUISTADOR_ID, PALADIN_ID, HANDCANNON_ID, HMC_ID]);
-    expect(spanish.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(spanish.routes.map((route) => route.id)).toEqual([
+      'conquistador-hussar',
+      'paladin-skirmisher',
+      'handcannon-halberdier',
+      'spanish-hmc-hussar',
+      'spanish-feudal-scouts',
+      'spanish-castle-knights',
+    ]);
+    expect(spanish.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(conquistador).toEqual({
       id: CONQUISTADOR_ID,
       title: '精锐西班牙征服者＋翼骑兵',
       age: 4,
       units: { core: [773, 441] },
       weakness: CONQUISTADOR_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2126,
     });
     expect(paladin).toEqual({
       id: PALADIN_ID,
@@ -96,6 +107,9 @@ describe('Spanish four-route weakness copy update', () => {
       age: 4,
       units: { core: [569, 6] },
       weakness: PALADIN_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '骑士量够才点游侠，精矛防弓。若已有征服者、能拉扯就优先留原队，改用翼骑。敌枪阵密且有化学时另走火枪长戟。',
     });
     expect(handcannon).toEqual({
       id: HANDCANNON_ID,
@@ -103,6 +117,9 @@ describe('Spanish four-route weakness copy update', () => {
       age: 4,
       units: { core: [5, 359] },
       weakness: HANDCANNON_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2126,
     });
     expect(hmc).toEqual({
       id: HMC_ID,
@@ -110,6 +127,9 @@ describe('Spanish four-route weakness copy update', () => {
       age: 4,
       units: { core: [2701, 441] },
       weakness: HMC_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2126,
     });
     expect([CONQUISTADOR_WEAKNESS, PALADIN_WEAKNESS, HANDCANNON_WEAKNESS, HMC_WEAKNESS].map((text) => text.length)).toEqual([43, 43, 41, 44]);
     expect(formationWeaknessLock[CONQUISTADOR_ID]).toBe(CONQUISTADOR_WEAKNESS);

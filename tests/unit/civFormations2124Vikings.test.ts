@@ -6,6 +6,7 @@ import { formationLineup, projectFormationRoutes, type FormationRouteView } from
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CIV = 'Vikings';
 const BERSERK_ID = 'vikings-berserk-skirmisher-siege';
@@ -25,14 +26,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireVikingsRoutes() {
   const vikings = civFormationContent.find((entry) => entry.civ === CIV);
-  const [berserk, target] = vikings?.routes ?? [];
+  const [berserk, target] = legacyFormationRoutes(vikings?.routes ?? []);
   if (!vikings || !berserk || !target) throw new Error('missing Vikings formation routes');
   return { vikings, berserk, target };
 }
 
 async function requireVikingsViews() {
   const { vikings } = requireVikingsRoutes();
-  const views = await projectFormationRoutes(CIV, vikings.routes, catalog);
+  const views = await projectFormationRoutes(CIV, legacyFormationRoutes(vikings.routes), catalog);
   if (views.length !== 2) throw new Error('missing Vikings formation projections');
   return views as [FormationRouteView, FormationRouteView];
 }
@@ -69,15 +70,46 @@ function expectProduction(view: FormationRouteView, rows: { unit: number; buildi
 describe('Vikings bogsveigar arbalest escort formation', () => {
   it('locks the two formal routes, unchanged berserk card and exact target fields', () => {
     const { vikings, berserk, target } = requireVikingsRoutes();
-    expect(vikings.routes.map((route) => route.id)).toEqual([BERSERK_ID, TARGET_ID]);
-    expect(berserk).toEqual({ id: BERSERK_ID, title: BERSERK_TITLE, age: 4, units: { core: [694, 6] }, weakness: BERSERK_WEAKNESS });
-    expect(target).toEqual({ id: TARGET_ID, title: TARGET_TITLE, age: 4, units: { core: [492], choices: [[358], [567]] }, weakness: TARGET_WEAKNESS });
-    expect([TARGET_TITLE, TARGET_WEAKNESS].map((text) => text.length)).toEqual([24, 54]);
-    expect(vikings.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual(Array(6).fill(undefined));
-    expect(vikings.routes.map(formationLineup)).toEqual([
-      [694, 6],
-      [492, 358],
+    expect(vikings.routes.map((route) => route.id)).toEqual([
+      'vikings-berserk-skirmisher-siege',
+      'vikings-bogsveigar-arbalest-pikeman',
+      'vikings-feudal-men-at-arms',
+      'vikings-castle-crossbow-pikemen',
     ]);
+    expect(berserk).toEqual({
+      id: BERSERK_ID,
+      title: BERSERK_TITLE,
+      age: 4,
+      units: { core: [694, 6] },
+      weakness: BERSERK_WEAKNESS,
+      playbook: 'imperial-main-force',
+      reviewIssue: 2124,
+    });
+    expect(target).toEqual({
+      id: TARGET_ID,
+      title: TARGET_TITLE,
+      age: 4,
+      units: { core: [492], choices: [[358], [567]] },
+      weakness: TARGET_WEAKNESS,
+      playbook: 'imperial-main-force',
+      when: '有弩群先升劲弩，现成长枪防骑。敌步兵压线且有剑士积累和双金才换冠军，博格斯维加尔与酋长在城堡分开研。',
+    });
+    expect([TARGET_TITLE, TARGET_WEAKNESS].map((text) => text.length)).toEqual([24, 54]);
+    expect(vikings.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(vikings.routes.map(formationLineup)).toEqual([[694, 6], [492, 358], [75], [24, 358]]);
   });
 
   it('projects target core and two escort choices with only pikeman as the default', async () => {
@@ -89,7 +121,7 @@ describe('Vikings bogsveigar arbalest escort formation', () => {
       [{ id: 567, zh: '冠军剑士', href: '/unit/567?civ=Vikings' }],
     ]);
     expect(target.supportEntities).toEqual([]);
-    expect(target.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(target.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes both imperial mixed duels and empty-tech production links', async () => {

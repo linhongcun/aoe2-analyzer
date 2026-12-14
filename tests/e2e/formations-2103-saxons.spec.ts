@@ -17,6 +17,7 @@ const GUARD_ROUTE = `/formations?civ=Saxons&route=${GUARD_ID}`;
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 
 const routeUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Saxons&route=${id}$`);
+const tabRouteUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Saxons&age=4&route=${id}$`);
 
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
@@ -68,12 +69,12 @@ async function expectGuardPanel(page: Page): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${GUARD_ID}`)).toHaveText(GUARD_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
@@ -84,7 +85,7 @@ async function expectGuardPanel(page: Page): Promise<void> {
   await expect(panel.locator('.formation-action')).toHaveCount(2);
   await expect(panel.locator('.formation-action-primary')).toContainText('单位 PK 实算');
   await expect(panel.locator('.formation-action-secondary')).toContainText('持续生产测算');
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([
     `formation-${GUARD_ID}-unit-492`,
@@ -202,6 +203,9 @@ test('撒克逊四条锚点单向落地、中性入口默认首路与四签键�
   await openHash('/civ/Saxons#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Saxons$/);
+  await expect(page.locator('#formation-saxons-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Saxons&age=4$/);
   await expect(page.locator(`#formation-${FIELD_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectSelectedTabState(page, FIELD_ID);
   await expectCandidateBadgeState(page, false);
@@ -210,33 +214,33 @@ test('撒克逊四条锚点单向落地、中性入口默认首路与四签键�
   await expect(tabs.locator('.formation-tab-title')).toHaveText([...TITLES]);
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(GUARD_ID));
+  await expect(page).toHaveURL(tabRouteUrl(GUARD_ID));
   await expect(tabs.nth(1)).toBeFocused();
   await expectCandidateBadgeState(page, true);
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(RETAINER_ID));
+  await expect(page).toHaveURL(tabRouteUrl(RETAINER_ID));
   await expect(tabs.nth(2)).toBeFocused();
   await expectCandidateBadgeState(page, false);
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(TOWER_ID));
+  await expect(page).toHaveURL(tabRouteUrl(TOWER_ID));
   await expect(tabs.nth(3)).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(FIELD_ID));
+  await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page).toHaveURL(routeUrl(GUARD_ID));
+  await expect(page).toHaveURL(tabRouteUrl(GUARD_ID));
   await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(page).toHaveURL(routeUrl(FIELD_ID));
+  await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(routeUrl(TOWER_ID));
+  await expect(page).toHaveURL(tabRouteUrl(TOWER_ID));
   await expect(tabs.nth(3)).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page).toHaveURL(routeUrl(FIELD_ID));
+  await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(routeUrl(TOWER_ID));
+  await expect(page).toHaveURL(tabRouteUrl(TOWER_ID));
   await expect(tabs.nth(3)).toBeFocused();
   await expectSelectedTabState(page, TOWER_ID);
   await expectCandidateBadgeState(page, false);

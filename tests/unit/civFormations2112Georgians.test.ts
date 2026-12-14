@@ -7,6 +7,7 @@ import { countForBudget } from '../../src/domain/duel';
 import { parseSide, type SideSpec } from '../../src/domain/duelState';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const TOWERS_ID = 'monaspa-towers';
 const FIELD_ID = 'georgians-monaspa-field';
@@ -23,18 +24,21 @@ const BASELINE_TOWERS: CivFormationRoute = {
   buildings: [235],
   techs: [923],
   weakness: TOWERS_WEAKNESS,
+
+  playbook: 'imperial-main-force',
+  reviewIssue: 2112,
 };
 
 function requireGeorgians() {
   const georgians = civFormationContent.find((entry) => entry.civ === 'Georgians');
-  const [towers, field] = georgians?.routes ?? [];
+  const [towers, field] = legacyFormationRoutes(georgians?.routes ?? []);
   if (!georgians || !towers || !field) throw new Error('missing Georgians formation routes');
   return { georgians, towers, field };
 }
 
 async function requireViews() {
   const { georgians } = requireGeorgians();
-  const [towers, field] = await projectFormationRoutes('Georgians', georgians.routes, catalog);
+  const [towers, field] = await projectFormationRoutes('Georgians', legacyFormationRoutes(georgians.routes), catalog);
   if (!towers?.duelHref || !towers.productionHref || !field?.duelHref || !field.productionHref) throw new Error('missing Georgians formation projection links');
   return { towers, field };
 }
@@ -59,8 +63,13 @@ function expectProduction(view: FormationRouteView, href: string) {
 describe('Georgians monaspa field formation weakness', () => {
   it('locks exact two-route order, unchanged tower route and the field route with only its weakness rewritten', () => {
     const { georgians, towers, field } = requireGeorgians();
-    expect(georgians.routes.map((route) => route.id)).toEqual([TOWERS_ID, FIELD_ID]);
-    expect(georgians.routes.map((route) => route.candidate)).toEqual([undefined, undefined]);
+    expect(georgians.routes.map((route) => route.id)).toEqual([
+      'monaspa-towers',
+      'georgians-monaspa-field',
+      'georgians-feudal-scouts',
+      'georgians-castle-knights',
+    ]);
+    expect(georgians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(towers).toEqual(BASELINE_TOWERS);
     expect(field).toEqual({
       id: FIELD_ID,
@@ -70,6 +79,9 @@ describe('Georgians monaspa field formation weakness', () => {
       buildings: [1806],
       techs: [924],
       weakness: FIELD_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '保住已有骑士，城堡能连续出兵、能集结时改莫纳斯帕。缺城堡别预支人口减免，翼骑配重骑射是另一整组，怕枪阵分割。',
     });
     expect(FIELD_WEAKNESS).toHaveLength(55);
     expect(formationLineup(field)).toEqual([1805]);
@@ -100,7 +112,7 @@ describe('Georgians monaspa field formation weakness', () => {
       ],
     });
     expect([towers.unavailable, field.unavailable, towers.candidate, field.candidate]).toEqual([false, false, false, false]);
-    expect(field.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(field.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes the field default as an equal-resources monaspa duel with 28 monaspa against 22 paladins at budget 3000', async () => {

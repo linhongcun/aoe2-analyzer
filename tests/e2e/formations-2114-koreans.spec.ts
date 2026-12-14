@@ -8,6 +8,7 @@ const TARGET_ID = 'koreans-war-wagon-halberdier';
 const SECOND_ID = 'koreans-fire-lancer-garrison';
 const TARGET_ROUTE = `/formations?civ=Koreans&route=${TARGET_ID}`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Koreans&route=${TARGET_ID}$`);
+const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Koreans&age=4&route=${TARGET_ID}$`);
 const TARGET_TITLE = '精锐高丽战车／折扣劲弩手＋长戟兵';
 const SECOND_TITLE = '前线箭塔＋驻扎精锐火矛兵＋攻城器';
 const TARGET_WEAKNESS = '战车出手慢，须靠长戟掩护。遇步兵护弓且城堡忙，靶场可补劲弩，省木但成群更费金。推进按需另补攻城器。';
@@ -108,11 +109,11 @@ async function expectTargetCard(page: Page): Promise<void> {
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(UNITS.map(({ id }) => `formation-${TARGET_ID}-unit-${id}`));
@@ -122,7 +123,7 @@ async function expectTargetCard(page: Page): Promise<void> {
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
 }
 
 async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string }, initialActions: { duel: string; production: string }): Promise<void> {
@@ -152,19 +153,22 @@ test('高丽战车旧锚点单向落地、中性入口、两签切换与 49 字�
   await openHash('/civ/Koreans#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Koreans$/);
+  await expect(page.locator('#formation-koreans-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Koreans&age=4$/);
   await expect(page.locator(`#formation-${TARGET_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTargetCard(page);
   expect(TARGET_WEAKNESS).toHaveLength(49);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Koreans&route=${SECOND_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Koreans&age=4&route=${SECOND_ID}$`));
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-${SECOND_ID}`)).toHaveText(SECOND_TITLE);
   await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_WEAKNESS);
   await expect(page.locator(`#formation-${SECOND_ID}-building-235`)).toHaveAttribute('href', '#/building/235?civ=Koreans');
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectTargetCard(page);
 });
 

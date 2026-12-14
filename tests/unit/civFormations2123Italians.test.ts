@@ -6,6 +6,7 @@ import { formationLineup, projectFormationRoutes, type FormationRouteView } from
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CIV = 'Italians';
 const GENOESE_ID = 'italians-genoese-hussar-bbc';
@@ -25,14 +26,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireItaliansRoutes() {
   const italians = civFormationContent.find((entry) => entry.civ === CIV);
-  const [genoese, handCannon] = italians?.routes ?? [];
+  const [genoese, handCannon] = legacyFormationRoutes(italians?.routes ?? []);
   if (!italians || !genoese || !handCannon) throw new Error('missing Italians formation routes');
   return { italians, genoese, handCannon };
 }
 
 async function requireItaliansViews() {
   const { italians } = requireItaliansRoutes();
-  const views = await projectFormationRoutes(CIV, italians.routes, catalog);
+  const views = await projectFormationRoutes(CIV, legacyFormationRoutes(italians.routes), catalog);
   if (views.length !== 2) throw new Error('missing Italians formation projections');
   return views as [FormationRouteView, FormationRouteView];
 }
@@ -70,15 +71,50 @@ function expectProduction(view: FormationRouteView, rows: { unit: number; buildi
 describe('Italians genoese and pirotechnia formation weakness updates', () => {
   it('locks the two-route order and every unchanged title, unit and formal field', () => {
     const { italians, genoese, handCannon } = requireItaliansRoutes();
-    expect(italians.routes.map((route) => route.id)).toEqual([GENOESE_ID, HC_ID]);
-    expect(genoese).toEqual({ id: GENOESE_ID, title: GENOESE_TITLE, age: 4, units: { core: [868, 441, 36] }, weakness: GENOESE_WEAKNESS });
-    expect(handCannon).toEqual({ id: HC_ID, title: HC_TITLE, age: 4, units: { core: [5, 441, 36] }, weakness: HC_WEAKNESS });
-    expect([GENOESE_WEAKNESS, HC_WEAKNESS].map((text) => text.length)).toEqual([51, 48]);
-    expect(italians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings, route.units.choices])).toEqual(Array(8).fill(undefined));
-    expect(italians.routes.map(formationLineup)).toEqual([
-      [868, 441, 36],
-      [5, 441, 36],
+    expect(italians.routes.map((route) => route.id)).toEqual([
+      'italians-genoese-hussar-bbc',
+      'italians-pirotechnia-hc-hussar-bbc',
+      'italians-feudal-archers',
+      'italians-castle-crossbowmen',
     ]);
+    expect(genoese).toEqual({
+      id: GENOESE_ID,
+      title: GENOESE_TITLE,
+      age: 4,
+      units: { core: [868, 441, 36] },
+      weakness: GENOESE_WEAKNESS,
+      playbook: 'imperial-main-force',
+      when: '重骑持续压且有城堡，才让热那亚弩手接手反骑。翼骑绕后，有固定目标再配炮。步兵占主导才换火枪，纯弓不跟着硬换。',
+    });
+    expect(handCannon).toEqual({
+      id: HC_ID,
+      title: HC_TITLE,
+      age: 4,
+      units: { core: [5, 441, 36] },
+      weakness: HC_WEAKNESS,
+      playbook: 'imperial-main-force',
+      reviewIssue: 2123,
+    });
+    expect([GENOESE_WEAKNESS, HC_WEAKNESS].map((text) => text.length)).toEqual([51, 48]);
+    expect(italians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings, route.units.choices])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(italians.routes.map(formationLineup)).toEqual([[868, 441, 36], [5, 441, 36], [4], [24]]);
   });
 
   it('projects the unchanged unit entities in order with no support entities', async () => {

@@ -8,6 +8,7 @@ import { decodeProduction } from '../../src/domain/production';
 import { makeSimContext } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const SERJEANT_ID = 'sicilians-serjeant-light-cavalry';
 const DONJON_ID = 'sicilians-donjon-arbalester-light-cavalry';
@@ -31,18 +32,21 @@ const BASELINE_SERJEANT: CivFormationRoute = {
   units: { core: [1661, 546, 331] },
   buildings: [1665],
   weakness: SERJEANT_WEAKNESS,
+
+  playbook: 'imperial-main-force',
+  when: '有前线石料才升卫兵、沿城楼续兵。轻骑找侧路，巨投另占城堡。缺石已有骑士与弩且锁子甲就绪，可转原单重装骑士加劲弩，别假设有翼骑。',
 };
 
 function requireSicilians() {
   const sicilians = civFormationContent.find((entry) => entry.civ === 'Sicilians');
-  const [serjeant, donjon, cavalier] = sicilians?.routes ?? [];
+  const [serjeant, donjon, cavalier] = legacyFormationRoutes(sicilians?.routes ?? []);
   if (!sicilians || !serjeant || !donjon || !cavalier) throw new Error('missing Sicilians formation routes');
   return { sicilians, serjeant, donjon, cavalier };
 }
 
 async function requireViews() {
   const { sicilians } = requireSicilians();
-  const [serjeant, donjon, cavalier] = await projectFormationRoutes('Sicilians', sicilians.routes, catalog);
+  const [serjeant, donjon, cavalier] = await projectFormationRoutes('Sicilians', legacyFormationRoutes(sicilians.routes), catalog);
   if (!serjeant?.duelHref || !serjeant.productionHref || !donjon?.duelHref || !donjon.productionHref || !cavalier?.duelHref || !cavalier.productionHref) {
     throw new Error('missing Sicilians formation projection links');
   }
@@ -68,8 +72,14 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Sicilians donjon and cavalier-arbalester formations', () => {
   it('locks exact three-route order, zero candidates, unchanged serjeant route, rewritten donjon weakness and appended cavalier route field by field', () => {
     const { sicilians, serjeant, donjon, cavalier } = requireSicilians();
-    expect(sicilians.routes.map((route) => route.id)).toEqual([SERJEANT_ID, DONJON_ID, CAVALIER_ID]);
-    expect(sicilians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(sicilians.routes.map((route) => route.id)).toEqual([
+      'sicilians-serjeant-light-cavalry',
+      'sicilians-donjon-arbalester-light-cavalry',
+      'sicilians-cavalier-arbalester',
+      'sicilians-feudal-serjeant-push',
+      'sicilians-castle-knights',
+    ]);
+    expect(sicilians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(serjeant).toEqual(BASELINE_SERJEANT);
     expect(donjon).toEqual({
       id: DONJON_ID,
@@ -78,6 +88,9 @@ describe('Sicilians donjon and cavalier-arbalester formations', () => {
       units: { core: [492, 546] },
       buildings: [1665],
       weakness: DONJON_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2113,
     });
     expect(cavalier).toEqual({
       id: CAVALIER_ID,
@@ -86,6 +99,9 @@ describe('Sicilians donjon and cavalier-arbalester formations', () => {
       units: { core: [283, 492] },
       techs: [757],
       weakness: CAVALIER_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2113,
     });
     expect([DONJON_WEAKNESS.length, CAVALIER_TITLE.length, CAVALIER_WEAKNESS.length]).toEqual([50, 15, 48]);
     expect('buildings' in cavalier).toBe(false);

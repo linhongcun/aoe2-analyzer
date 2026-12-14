@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationEntityDomId } from '../../src/features/formations/logic/useFormationsReturn';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const ROUTE_ID = 'malians-light-cavalry-gbeto';
 const SECOND_ROUTE_ID = 'malians-farimba-cav-champ-field';
@@ -26,14 +27,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireMaliansRoutes() {
   const malians = civFormationContent.find((entry) => entry.civ === 'Malians');
-  const [gbeto, farimba] = malians?.routes ?? [];
+  const [gbeto, farimba] = legacyFormationRoutes(malians?.routes ?? []);
   if (!malians || !gbeto || !farimba) throw new Error('missing Malians formation routes');
   return { malians, gbeto, farimba };
 }
 
 async function requireMaliansViews() {
   const { malians } = requireMaliansRoutes();
-  const [gbetoView, farimbaView] = await projectFormationRoutes('Malians', malians.routes, catalog);
+  const [gbetoView, farimbaView] = await projectFormationRoutes('Malians', legacyFormationRoutes(malians.routes), catalog);
   if (!gbetoView?.duelHref || !gbetoView.productionHref || !farimbaView?.duelHref || !farimbaView.productionHref) {
     throw new Error('missing Malians formation projection links');
   }
@@ -76,13 +77,21 @@ function expectMaliansProduction(view: FormationRouteView, href: string, rows: {
 describe('Malians gbeto formation partner choices', () => {
   it('locks route order, exact copy, choice structure, entity links and unique entity ids', async () => {
     const { malians, gbeto, farimba } = requireMaliansRoutes();
-    expect(malians.routes.map((route) => route.id)).toEqual([ROUTE_ID, SECOND_ROUTE_ID]);
+    expect(malians.routes.map((route) => route.id)).toEqual([
+      'malians-light-cavalry-gbeto',
+      'malians-farimba-cav-champ-field',
+      'malians-feudal-men-at-arms',
+      'malians-castle-long-swordsmen',
+    ]);
     expect(gbeto).toEqual({
       id: ROUTE_ID,
       title: TITLE,
       age: 4,
       units: { core: [1015], choices: [[546], [567]] },
       weakness: WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '城堡能续才用飞刀女兵。能绕后选轻骑，已有剑士、正面需挡步兵才换冠军。死士强化骑兵，未研不算，双金吃紧停新线。',
     });
     expect(WEAKNESS).toHaveLength(46);
     expect(farimba).toEqual({
@@ -91,14 +100,17 @@ describe('Malians gbeto formation partner choices', () => {
       age: 4,
       units: { core: [], choices: [[283, 330], [567]] },
       weakness: SECOND_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2090,
     });
 
     const { gbetoView, farimbaView } = await requireMaliansViews();
     expect([gbetoView.unavailable, farimbaView.unavailable]).toEqual([false, false]);
     expect([gbetoView.ageLabel, farimbaView.ageLabel]).toEqual(['帝王时代', '帝王时代']);
     expect([gbetoView.candidate, farimbaView.candidate]).toEqual([false, false]);
-    expect(gbetoView.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
-    expect(farimbaView.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(gbetoView.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(farimbaView.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(gbetoView.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([{ id: 1015, zh: '精锐飞刀女兵', href: '/unit/1015?civ=Malians' }]);
     expect(gbetoView.choiceGroups.map((group) => group.map(({ id, zh, href }) => ({ id, zh, href })))).toEqual([
       [{ id: 546, zh: '轻型骑兵', href: '/unit/546?civ=Malians' }],

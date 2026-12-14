@@ -8,6 +8,7 @@ const FIRST_ID = 'saracens-hussar-mameluke';
 const SECOND_ID = 'saracens-hussar-arbalester-zero-castle';
 const FIRST_ROUTE = `/formations?civ=Saracens&route=${FIRST_ID}`;
 const FIRST_URL = new RegExp(`#\\/formations\\?civ=Saracens&route=${FIRST_ID}$`);
+const FIRST_TAB_URL = new RegExp(`#\\/formations\\?civ=Saracens&age=4&route=${FIRST_ID}$`);
 const FIRST_TITLE = '精锐马穆鲁克配翼骑兵或精锐掷矛手';
 const FIRST_WEAKNESS = '有侧路用翼骑，长戟挡路可换掷矛压弓。无城堡难补马穆鲁克，遇重骑可另试重装骆驼配劲弩。';
 const SECOND_TITLE = '零城堡满配翼骑兵＋劲弩手';
@@ -53,6 +54,10 @@ type SaracensRoute = (typeof ROUTES)[number];
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Saracens&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Saracens&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -138,9 +143,9 @@ async function expectRouteCard(page: Page, route: SaracensRoute): Promise<void> 
   await expect(panel.locator('.formation-action')).toHaveCount(2);
   if (route.id === FIRST_ID) {
     await expect(panel.locator('.formation-choice')).toHaveCount(2);
-    await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(panel.locator('.formation-choice').nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-    await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力');
+    await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力');
     const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
     expect(entityIds).toEqual([`formation-${FIRST_ID}-unit-556`, `formation-${FIRST_ID}-unit-441`, `formation-${FIRST_ID}-unit-6`]);
   } else {
@@ -182,7 +187,7 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(page: Page, route: SaracensRoute, unit: { id: number; zh: string }): Promise<void> {
+async function expectEntityRoundTrip(page: Page, route: SaracensRoute, unit: { id: number; zh: string }, useTabUrl = false): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Saracens`);
@@ -191,7 +196,7 @@ async function expectEntityRoundTrip(page: Page, route: SaracensRoute, unit: { i
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Saracens`);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
@@ -210,15 +215,18 @@ test('萨拉森旧锚点单向落地、中性入口与双签切换', async ({ pa
   await openHash('/civ/Saracens#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Saracens$/);
+  await expect(page.locator('#formation-saracens-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Saracens&age=4$/);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(routePattern(SECOND_ID));
+  await expect(page).toHaveURL(tabRoutePattern(SECOND_ID));
   await expectRouteCard(page, ROUTES[1]);
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(FIRST_URL);
+  await expect(page).toHaveURL(FIRST_TAB_URL);
   await expectRouteCard(page, ROUTES[0]);
 });
 
@@ -236,10 +244,10 @@ test('萨拉森共现翼骑兵双卡独立回焦且查看精锐掷矛手不改�
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(routePattern(SECOND_ID));
+  await expect(page).toHaveURL(tabRoutePattern(SECOND_ID));
   await expectRouteCard(page, ROUTES[1]);
   const secondActions = await readActionHrefs(page);
-  await expectEntityRoundTrip(page, ROUTES[1], { id: 441, zh: '翼骑兵' });
+  await expectEntityRoundTrip(page, ROUTES[1], { id: 441, zh: '翼骑兵' }, true);
   expect(await readActionHrefs(page)).toEqual(secondActions);
 });
 

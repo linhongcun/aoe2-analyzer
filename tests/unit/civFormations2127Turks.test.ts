@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HANDCANNON_ID = 'turks-hussar-handcannon';
 const SIPAHI_ID = 'turks-sipahi-cav-archer-field';
@@ -23,14 +24,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireTurks() {
   const turks = civFormationContent.find((entry) => entry.civ === 'Turks');
-  const [handcannon, sipahi, existing] = turks?.routes ?? [];
+  const [handcannon, sipahi, existing] = legacyFormationRoutes(turks?.routes ?? []);
   if (!turks || !handcannon || !sipahi || !existing) throw new Error('missing Turks formation routes');
   return { turks, handcannon, sipahi, existing };
 }
 
 async function requireViews() {
   const { turks } = requireTurks();
-  const [handcannon, sipahi, existing] = await projectFormationRoutes('Turks', turks.routes, catalog);
+  const [handcannon, sipahi, existing] = await projectFormationRoutes('Turks', legacyFormationRoutes(turks.routes), catalog);
   if (!handcannon?.duelHref || !handcannon.productionHref || !sipahi?.duelHref || !sipahi.productionHref || !existing?.duelHref || !existing.productionHref) {
     throw new Error('missing Turks formation projection links');
   }
@@ -71,14 +72,23 @@ function expectProduction(view: FormationRouteView, href: string, techs: number[
 describe('Turks hussar handcannon weakness update', () => {
   it('locks three-route order and every route field by field', () => {
     const { turks, handcannon, sipahi, existing } = requireTurks();
-    expect(turks.routes.map((route) => route.id)).toEqual([HANDCANNON_ID, SIPAHI_ID, EXISTING_ID]);
-    expect(turks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(turks.routes.map((route) => route.id)).toEqual([
+      'turks-hussar-handcannon',
+      'turks-sipahi-cav-archer-field',
+      'turks-existing-line-choice',
+      'turks-feudal-scouts',
+      'turks-castle-lightcav-cavalry-archers',
+    ]);
+    expect(turks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(handcannon).toEqual({
       id: HANDCANNON_ID,
       title: '翼骑兵＋火枪手＋手推炮',
       age: 4,
       units: { core: [441, 5, 36] },
       weakness: HANDCANNON_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '已有火枪留住，翼骑挡侧，手推炮按推进开。游侠配掷矛且金够才换重装骆驼；长戟护弓时有退路才用已有西帕希骑射。',
     });
     expect(sipahi).toEqual({
       id: SIPAHI_ID,
@@ -86,6 +96,9 @@ describe('Turks hussar handcannon weakness update', () => {
       age: 4,
       units: { core: [474, 441] },
       weakness: SIPAHI_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2127,
     });
     expect(existing).toEqual({
       id: EXISTING_ID,
@@ -93,6 +106,9 @@ describe('Turks hussar handcannon weakness update', () => {
       age: 4,
       units: { core: [], choices: [[474], [557]] },
       weakness: EXISTING_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2127,
     });
     expect(HANDCANNON_WEAKNESS).toHaveLength(54);
     expect(formationWeaknessLock[HANDCANNON_ID]).toBe(HANDCANNON_WEAKNESS);
@@ -116,7 +132,7 @@ describe('Turks hussar handcannon weakness update', () => {
       [{ id: 557, zh: '精锐苏丹亲兵', href: '/unit/557?civ=Turks' }],
     ]);
     expect([handcannon.supportEntities, sipahi.supportEntities, existing.supportEntities]).toEqual([[], [], []]);
-    expect(existing.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(existing.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes the first card mixed duel and chemistry production exactly', async () => {

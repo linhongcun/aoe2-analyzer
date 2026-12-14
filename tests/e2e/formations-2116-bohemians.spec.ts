@@ -8,8 +8,9 @@ const FIRST_ID = 'bohemians-handcannon-halberdier';
 const TARGET_ID = 'bohemians-halberdier-arbalester-artillery';
 const FIRST_ROUTE = `/formations?civ=Bohemians&route=${FIRST_ID}`;
 const TARGET_ROUTE = `/formations?civ=Bohemians&route=${TARGET_ID}`;
-const FIRST_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${FIRST_ID}$`);
+const FIRST_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${FIRST_ID}$`);
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${TARGET_ID}$`);
+const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${TARGET_ID}$`);
 const FIRST_TITLE = '火枪手＋长戟兵＋手推炮';
 const TARGET_TITLE = '长戟兵＋劲弩手＋手推炮／榴弹炮';
 const FIRST_WEAKNESS = '火枪、长戟和密集阵地仍怕范围伤害，炮兵要主动处理共同威胁';
@@ -145,15 +146,15 @@ async function expectRouteCard(page: Page, routeId: string): Promise<void> {
   await expect(panel.locator(`#formation-${routeId}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   if (routeId === FIRST_ID) {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种');
+    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
     await expect(panel.locator('.formation-choice')).toHaveCount(0);
     await expect(panel.locator('.formation-entity')).toHaveCount(3);
   } else {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
     await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
     const choices = panel.locator('.formation-choice');
     await expect(choices).toHaveCount(2);
-    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
     await expect(panel.locator('.formation-entity')).toHaveCount(4);
   }
@@ -226,16 +227,19 @@ test('波希米亚两条旧锚点单向落地、中性入口、两签切换与�
   await openHash('/civ/Bohemians#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Bohemians$/);
+  await expect(page.locator('#formation-bohemians-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Bohemians&age=4$/);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, FIRST_ID);
   expect([TARGET_TITLE, TARGET_WEAKNESS].map((text) => text.length)).toEqual([15, 50]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectRouteCard(page, TARGET_ID);
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(FIRST_URL);
+  await expect(page).toHaveURL(FIRST_TAB_URL);
   await expectRouteCard(page, FIRST_ID);
 });
 

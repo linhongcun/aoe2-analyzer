@@ -15,8 +15,9 @@ const SECOND_WEAKNESS = '中国没有手推炮和攻城技师，反制敌方火�
 const THIRD_WEAKNESS = '劲弩手单轮对高远甲重骑输出弱于精锐诸葛弩，且缺少手推炮与攻城技师';
 const TARGET_ROUTE = `/formations?civ=Chinese&route=${TARGET_ID}`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Chinese&route=${TARGET_ID}$`);
-const SECOND_URL = new RegExp(`#\\/formations\\?civ=Chinese&route=${SECOND_ID}$`);
-const THIRD_URL = new RegExp(`#\\/formations\\?civ=Chinese&route=${THIRD_ID}$`);
+const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${TARGET_ID}$`);
+const SECOND_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${SECOND_ID}$`);
+const THIRD_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${THIRD_ID}$`);
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const CHINESE_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'];
@@ -29,7 +30,7 @@ const ROUTE_PANELS = [
     id: TARGET_ID,
     title: TARGET_TITLE,
     weakness: WEAKNESS,
-    blockTitle: '主力兵种',
+    blockTitle: '现在出什么 · 主力兵种',
     choices: 0,
     entityIds: [`formation-${TARGET_ID}-unit-559`, `formation-${TARGET_ID}-unit-546`, `formation-${TARGET_ID}-unit-331`, `formation-${TARGET_ID}-building-235`],
   },
@@ -37,7 +38,7 @@ const ROUTE_PANELS = [
     id: SECOND_ID,
     title: SECOND_TITLE,
     weakness: SECOND_WEAKNESS,
-    blockTitle: '主力兵种',
+    blockTitle: '现在出什么 · 主力兵种',
     choices: 0,
     entityIds: [
       `formation-${SECOND_ID}-unit-1903`,
@@ -50,7 +51,7 @@ const ROUTE_PANELS = [
     id: THIRD_ID,
     title: THIRD_TITLE,
     weakness: THIRD_WEAKNESS,
-    blockTitle: '必配主力',
+    blockTitle: '现在出什么 · 必配主力',
     choices: 2,
     entityIds: [`formation-${THIRD_ID}-unit-492`, `formation-${THIRD_ID}-unit-546`, `formation-${THIRD_ID}-unit-359`],
   },
@@ -202,7 +203,7 @@ async function expectRoutePanel(page: Page, route: RoutePanel): Promise<void> {
   if (route.choices) {
     await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
     await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-    await expect(panel.locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(panel.locator('.formation-choice-head small')).toHaveText('默认');
   }
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([...route.entityIds]);
@@ -217,7 +218,7 @@ async function expectRoutePanel(page: Page, route: RoutePanel): Promise<void> {
 async function expectFirstCardStructure(page: Page): Promise<void> {
   await expectRoutePanel(page, TARGET_PANEL);
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产，不参与本次 PK。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产。');
   await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
   await expect(panel.locator(`#formation-${TARGET_ID}-building-235`)).toHaveAttribute('href', '#/building/235?civ=Chinese');
 }
@@ -233,7 +234,7 @@ async function expectEntityRoundTrip(page: Page, uid: number, zh: string, initia
   await expect(page.locator('#unit h1')).toContainText(zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${uid}?civ=Chinese`);
   await page.goBack();
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -251,6 +252,9 @@ test('中国诸葛弩旧锚点与中性入口落地、三路线独立结构与�
   await openHash('/civ/Chinese#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Chinese$/);
+  await expect(page.locator('#formation-chinese-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Chinese&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
   await expect(page.locator(`#formation-${TARGET_ID}`)).toBeVisible();
 
@@ -260,15 +264,15 @@ test('中国诸葛弩旧锚点与中性入口落地、三路线独立结构与�
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(SECOND_URL);
+  await expect(page).toHaveURL(SECOND_TAB_URL);
   await expectRoutePanel(page, ROUTE_PANELS[1]);
 
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(THIRD_URL);
+  await expect(page).toHaveURL(THIRD_TAB_URL);
   await expectRoutePanel(page, ROUTE_PANELS[2]);
 
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectFirstCardStructure(page);
 
   const initialActions = await readActionHrefs(page);
