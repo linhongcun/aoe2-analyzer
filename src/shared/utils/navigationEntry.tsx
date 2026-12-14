@@ -6,6 +6,7 @@ export interface NavigationEntry {
   idx: number;
   formationReturn?: string;
   pathname?: string;
+  hash?: string;
   nativeIdx?: number | null;
 }
 
@@ -22,6 +23,7 @@ export function NavigationEntryProvider({ children }: { children: ReactNode }) {
       idx: window.history.state?.idx,
       formationReturn: location.state?.formationReturn,
       pathname: location.pathname,
+      hash: location.hash,
       nativeIdx: window.history.state?.idx ?? null,
     };
     setEntries({ current, previous: type === 'POP' ? entries.current : undefined });

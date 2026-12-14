@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { Civ } from '../../../domain/types';
 import { consumeTreeSummaryHistory, treeSummaryDetail, treeSummaryMemory } from '../../../domain/treeSummaryNavigation';
 import {
@@ -65,6 +65,7 @@ export function UnavailableSummary({
   onCollapse: () => void;
   restoreFocus?: string;
 }) {
+  const location = useLocation();
   const { core, trees, retry } = resources;
   const summary = useMemo(() => (core.data && trees.data ? unavailableSummary(trees.data, core.data, civ.en) : null), [core.data, trees.data, civ.en]);
   const failed = core.error || trees.error;
@@ -73,6 +74,8 @@ export function UnavailableSummary({
   const version = DATA_SOURCES.patch ? `DE Update ${DATA_SOURCES.patch.build}` : '数据版本未核实';
   const treeUrl = new URL(window.location.href);
   treeUrl.hash = `/civ/${civ.en}#techtree`;
+  const returnTreeUrl = new URL(window.location.href);
+  returnTreeUrl.hash = `/civ/${civ.en}${location.search}#techtree`;
   const text = summary ? unavailableText(summary, civ.zh, version, treeUrl.href) : '';
   const [copy, setCopy] = useState<'idle' | 'pending' | 'success' | 'failed'>('idle');
   const [selected, setSelected] = useState(false);
@@ -145,7 +148,7 @@ export function UnavailableSummary({
         usr: { ...previous?.usr, treeSummary: treeSummaryMemory(civ.en, key) },
       },
       '',
-      treeUrl.href,
+      returnTreeUrl.href,
     );
   };
   const renderItem = (item: UnavailableItem, building: number) => {
