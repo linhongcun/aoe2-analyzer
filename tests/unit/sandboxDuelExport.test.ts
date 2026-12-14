@@ -267,9 +267,9 @@ describe('sandboxDuelExport: boundaries, 56 civs starting scout, cap scaling, cl
     expect(merged.sideA.startingScout.mergedIntoExisting).toBe(true);
     expect(merged.sideA.rows).toEqual([expect.objectContaining({ unitId: 448, qty: 2 })]);
 
-    const okScout: StartingScoutStatus = { unitId: 448, unitZh: '斥候骑兵', available: true, included: false, mergedIntoExisting: false };
-    const darkEagle: StartingScoutStatus = { unitId: 751, unitZh: '鹰斥候', available: false, included: false, mergedIntoExisting: false, unavailableKind: 'dark_age_locked', disabledReasonZh: 'lock' };
-    const gen: StartingScoutStatus = { unitId: null, unitZh: null, available: false, included: false, mergedIntoExisting: false, unavailableKind: 'generic_civ', disabledReasonZh: 'gen' };
+    const okScout: StartingScoutStatus = { unitId: 448, unitZh: '斥候骑兵', count: 1, available: true, included: false, mergedIntoExisting: false };
+    const darkEagle: StartingScoutStatus = { unitId: 751, unitZh: '鹰斥候', count: 1, available: false, included: false, mergedIntoExisting: false, unavailableKind: 'dark_age_locked', disabledReasonZh: 'lock' };
+    const gen: StartingScoutStatus = { unitId: null, unitZh: null, count: 1, available: false, included: false, mergedIntoExisting: false, unavailableKind: 'generic_civ', disabledReasonZh: 'gen' };
     expect(describeStartingScoutControl('single', gen)).toMatchObject({ disabled: true, tone: 'disabled' });
     expect(describeStartingScoutControl('ab', okScout, darkEagle)).toMatchObject({ disabled: false, tone: 'partial' });
     expect(describeStartingScoutControl('ab', darkEagle, darkEagle)).toMatchObject({ disabled: true, noteZh: 'lock' });

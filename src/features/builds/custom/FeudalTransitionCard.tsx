@@ -67,7 +67,7 @@ export function FeudalTransitionCard({
         <span className="tl-knob" aria-hidden /> 先出封建兵压制，再转城堡
       </button>
       <p className="note">
-        开局自带 <span className="num nw">1 斥候</span>单列计入总人口，不冲抵新训数量；默认末兵入队即点城（队列重叠）。
+        新训数量不含初始侦察单位（开局侦察单列计入总人口）；默认末兵入队即点城（队列重叠）。
       </p>
       {enabled && value && activeOption && (
         <div className="cbo-ft-grid ds-grid-2">

@@ -48,7 +48,8 @@ export function createWorkerPool(
   const carryCap = new Float64Array(WORKER_TASK_COUNT);
   const dropSec = new Float64Array(WORKER_TASK_COUNT);
   const directDep = new Uint8Array(WORKER_TASK_COUNT);
-  const sched = createWorkerEventScheduler(workers, fillRate, carryCap, dropSec, directDep);
+  const canDep = new Uint8Array(WORKER_TASK_COUNT).fill(1);
+  const sched = createWorkerEventScheduler(workers, fillRate, carryCap, dropSec, directDep, canDep);
 
   const setSecondaryGoldDistance = (tiles: number | null) => {
     secondaryGoldTiles = tiles;
@@ -71,8 +72,8 @@ export function createWorkerPool(
   const ensureCache = (compute: (task: Task) => TaskPhysicsEntry) => {
     if (!cacheDirty) return;
     for (let ti = 0; ti < WORKER_TASK_COUNT; ti++) {
-      const e = ti === BUILD_IDX ? { fillRate: 0, carryCap: 0, dropSec: 0, directDeposit: false } : compute(WORKER_TASKS[ti]!);
-      fillRate[ti] = e.fillRate; carryCap[ti] = e.carryCap; dropSec[ti] = e.dropSec; directDep[ti] = e.directDeposit ? 1 : 0;
+      const e = ti === BUILD_IDX ? { fillRate: 0, carryCap: 0, dropSec: 0, directDeposit: false, canDeposit: true } : compute(WORKER_TASKS[ti]!);
+      fillRate[ti] = e.fillRate; carryCap[ti] = e.carryCap; dropSec[ti] = e.dropSec; directDep[ti] = e.directDeposit ? 1 : 0; canDep[ti] = e.canDeposit === false ? 0 : 1;
     }
     cacheDirty = false;
     sched.syncCapCache();
@@ -250,7 +251,7 @@ export function createWorkerPool(
   };
 
   const isForceDroppable = (w: ScheduledWorker, targetIdx?: number) =>
-    !w.borrowed && w.carried > EPS && w.carryTaskIdx === w.taskIdx &&
+    !w.borrowed && w.carried > EPS && w.carryTaskIdx === w.taskIdx && canDep[w.taskIdx] === 1 &&
     (targetIdx !== undefined ? w.taskIdx === targetIdx : FORCE_DROP_SET.has(w.taskIdx)) &&
     (w.phase === WorkerPhase.Gathering || w.phase === WorkerPhase.WalkToDrop);
 
@@ -297,7 +298,13 @@ export function createWorkerPool(
       if (!res) continue;
       if (w.phase === WorkerPhase.Gathering) {
         const task = WORKER_TASKS[ti]!, want = fillRate[ti]! * tick;
-        if (directDep[ti] === 1) {
+        const cap = carryCap[ti]!, dSec = dropSec[ti]!;
+        if (canDep[ti] === 0 && cap > EPS && w.carried >= cap - EPS) {
+          w.carried = cap;
+          if (ti === GOLD_IDX) w.insideGoldCarried = Math.min(w.insideGoldCarried, cap);
+          continue;
+        }
+        if (directDep[ti] === 1 && canDep[ti] === 1) {
           const gained = foodDraw && ti === FARM_IDX ? foodDraw.drawFarm(w.id, want).gained : want;
           if (gained > EPS) onDeposit(task, res, gained);
           continue;
@@ -306,17 +313,17 @@ export function createWorkerPool(
         const actual = drawn ? drawn.gained : want;
         w.carried += actual;
         if (ti === GOLD_IDX && !outsideThirdGoldActive) w.insideGoldCarried += actual;
-        const cap = carryCap[ti]!, dSec = dropSec[ti]!;
         if (w.carried >= cap - EPS && cap > EPS) {
           const overflow = Math.max(0, w.carried - cap);
           w.carried = cap;
           if (ti === GOLD_IDX) w.insideGoldCarried = Math.min(w.insideGoldCarried, cap);
+          if (canDep[ti] === 0) continue;
           if (dSec <= EPS) {
             depositWorkerBag(w, cap, onDeposit, outsideThirdGoldActive);
             w.carried = overflow;
             if (ti === GOLD_IDX && !outsideThirdGoldActive) w.insideGoldCarried = overflow;
           } else { w.phase = WorkerPhase.WalkToDrop; w.walkLeft = dSec; }
-        } else if (drawn?.depleted && w.carried > EPS) {
+        } else if (drawn?.depleted && w.carried > EPS && canDep[ti] === 1) {
           if (dSec <= EPS) { const amt = w.carried; w.carried = 0; depositWorkerBag(w, amt, onDeposit, outsideThirdGoldActive); }
           else { w.phase = WorkerPhase.WalkToDrop; w.walkLeft = dSec; }
         }

@@ -335,6 +335,13 @@
   gap: var(--space-2);
   line-height: 1.45;
 }
+#builds.pane .cbo-fill > span {
+  min-width: 0;
+}
+#builds.pane .cbo-fill button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 
 /* 移动端摘要抽屉与单栏底栏。 */
 #builds.pane .cbo-summary-sheet-root {

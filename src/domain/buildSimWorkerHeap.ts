@@ -34,6 +34,7 @@ export function createWorkerEventScheduler(
   carryCap: Float64Array,
   dropSec: Float64Array,
   directDep: Uint8Array,
+  canDep: Uint8Array,
 ) {
   const fillStep = new Float64Array(WORKER_TASK_COUNT);
   const capMinusEps = new Float64Array(WORKER_TASK_COUNT);
@@ -158,6 +159,7 @@ export function createWorkerEventScheduler(
       } else {
         w.carried += want;
       }
+      if (canDep[ti] === 0 && carryCap[ti]! > EPS && w.carried > carryCap[ti]!) w.carried = carryCap[ti]!;
     } else {
       w.walkLeft -= elapsed * baseTick;
     }
@@ -182,7 +184,13 @@ export function createWorkerEventScheduler(
     if (w.borrowed || w.taskIdx === BUILD_IDX || w.phase >= WorkerPhase.RetreatToTc || baseTick <= 0) return;
     const ti = w.taskIdx;
     if (w.phase === WorkerPhase.Gathering) {
-      if (directDep[ti] === 1) {
+      if (canDep[ti] === 0 && w.carried >= capMinusEps[ti]! && carryCap[ti]! > EPS) {
+        w.carried = carryCap[ti]!;
+        w.nextTick = 1e9;
+        heapPush(w);
+        return;
+      }
+      if (directDep[ti] === 1 && canDep[ti] === 1) {
         insertEagerOrdered(w);
         return;
       }
@@ -255,6 +263,10 @@ export function createWorkerEventScheduler(
     const cap = carryCap[ti]!;
     const dSec = dropSec[ti]!;
     if (c >= capMinusEps[ti]! && cap > EPS) {
+      if (canDep[ti] === 0) {
+        w.carried = cap;
+        return true;
+      }
       const overflow = c > cap ? c - cap : 0;
       if (dSec <= EPS) {
         onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, cap);
@@ -267,6 +279,7 @@ export function createWorkerEventScheduler(
       return true;
     }
     if (depleted && c > EPS) {
+      if (canDep[ti] === 0) return true;
       if (dSec <= EPS) {
         w.carried = 0;
         onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, c);
@@ -306,6 +319,7 @@ export function createWorkerEventScheduler(
         const w = workers[i]!;
         if (w.borrowed) continue;
         const ti = w.taskIdx;
+        if (canDep[ti] === 0) continue;
         if (w.carryTaskIdx === ti && (ti <= 3 || ti === FARM_IDX)) {
           if (w.phase === WorkerPhase.WalkToDrop) {
             if (w.carried > EPS) upper += w.carried;

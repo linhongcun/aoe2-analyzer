@@ -272,36 +272,45 @@ export function parseSandboxTimeInput(raw: string, maxSec: number): { readonly o
   return { ok: true, sec: Math.min(rounded, maxSec) };
 }
 
-/** 顶栏单一 C2 初始侦察单位复选框视图派生（覆盖 Generic、黑暗时代锁、A/B 异文明与单侧跳过全部 8 组合）。 */
+/** 顶栏单一 C2 初始侦察单位复选框视图派生（覆盖 0 侦察、Generic、黑暗时代锁、异文明与单侧跳过）。 */
 export function describeStartingScoutControl(mode: 'ab' | 'single', scoutA: StartingScoutStatus, scoutB?: StartingScoutStatus): StartingScoutControlView {
   if (mode === 'single') {
+    const count = Math.max(0, scoutA.count);
     return {
       disabled: !scoutA.available,
-      detailZh: scoutA.unitZh,
+      count,
+      countLabelZh: count > 0 ? `+${count}` : null,
+      detailZh: count > 0 ? scoutA.unitZh : null,
       noteZh: scoutA.available ? null : (scoutA.disabledReasonZh ?? null),
       tone: scoutA.available ? 'ready' : 'disabled',
     };
   }
-  const zhA = scoutA.unitZh;
-  const zhB = scoutB?.unitZh ?? null;
+  const cA = Math.max(0, scoutA.count);
+  const cB = Math.max(0, scoutB?.count ?? 0);
+  const count = Math.max(cA, cB);
+  const countLabelZh = cA > 0 && cB > 0 ? (cA === cB ? `+${cA}` : `A +${cA} / B +${cB}`) : cA > 0 ? `+${cA}` : cB > 0 ? `+${cB}` : null;
+  const zhA = cA > 0 ? scoutA.unitZh : null;
+  const zhB = cB > 0 ? (scoutB?.unitZh ?? null) : null;
   const detailZh = zhA && zhB ? (zhA === zhB ? zhA : `A ${zhA} / B ${zhB}`) : zhA ? `A ${zhA}` : zhB ? `B ${zhB}` : null;
 
   const availA = scoutA.available;
   const availB = Boolean(scoutB?.available);
   if (availA && availB) {
-    return { disabled: false, detailZh, noteZh: null, tone: 'ready' };
+    return { disabled: false, count, countLabelZh, detailZh, noteZh: null, tone: 'ready' };
   }
   if (!availA && !availB) {
     const rA = scoutA.disabledReasonZh ?? '';
     const rB = scoutB?.disabledReasonZh ?? '';
     const noteZh = rA && rB ? (rA === rB ? rA : `A 方：${rA} B 方：${rB}`) : rA || rB || null;
-    return { disabled: true, detailZh, noteZh, tone: 'disabled' };
+    return { disabled: true, count, countLabelZh, detailZh, noteZh, tone: 'disabled' };
   }
   const okSide = availA ? 'A' : 'B';
   const skipSide = availA ? 'B' : 'A';
   const skipReason = (availA ? scoutB?.disabledReasonZh : scoutA.disabledReasonZh) ?? '';
   return {
     disabled: false,
+    count,
+    countLabelZh,
     detailZh,
     noteZh: `当前仅对 ${okSide} 方生效（${skipSide} 方跳过：${skipReason}）`,
     tone: 'partial',

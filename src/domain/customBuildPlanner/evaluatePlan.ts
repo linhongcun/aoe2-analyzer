@@ -47,9 +47,13 @@ export function initialParams(
 ): { params: PlanParams; conflict: PlanBlocker | null } {
   const ov = goal.overrides;
   const heavyBuilders = ov.heavyBuilders ?? 4;
-  const startVils = startVillagersFor(goal.civ);
+  const startVils = startVillagersFor(goal.civ, goal.opening);
   const postVils = postTargetBuildVils(goal, heavyBuilders, eco);
   const totalSteady = Math.max(1, steady.requiredTotalVillagers);
+  const openingStone =
+    goal.opening.townCenterCount === 0
+      ? Math.max(0, goal.opening.stock.stone - goal.opening.firstTcEffectiveCost.stone)
+      : goal.opening.stock.stone;
 
   let click: number;
   let added: number;
@@ -62,7 +66,7 @@ export function initialParams(
     added = ov.feudalAddedVils ?? 0;
   } else {
     const needCastleClick = Math.max(23, totalSteady - postVils);
-    const netStoneSeed = Math.max(0, totalBuildingStoneNeed(goal, eco) - 200);
+    const netStoneSeed = Math.max(0, totalBuildingStoneNeed(goal, eco) - openingStone);
     if (goal.civ === 'Bengalis') {
       click = Math.max(24, Math.min(25, needCastleClick - 4));
       added = Math.max(netStoneSeed >= 450 ? 7 : 4, needCastleClick - click);
@@ -72,10 +76,20 @@ export function initialParams(
       added = Math.max(2, needCastleClick - click);
     }
   }
-  const netStoneBase = Math.max(0, totalBuildingStoneNeed(goal, eco) - 200);
+  const netStoneBase = Math.max(0, totalBuildingStoneNeed(goal, eco) - openingStone);
   let defaultStoneStart = netStoneBase > 0 ? Math.max(14, Math.min(click - 2, netStoneBase >= 600 ? 15 : 19)) : 60;
   let defaultGoldStart = goal.targetAge >= 3 ? Math.max(15, Math.min(click - 1, 20)) : steady.landingVillagers.gold > 0 ? click + 1 : 60;
   let extraPreFood = 0;
+  const isNonStandardSeed = goal.opening.config.preset !== 'standard' || goal.opening.isCustomized;
+  if (isNonStandardSeed) {
+    const foodDeficit = Math.max(0, 200 - goal.opening.stock.food);
+    const goldDeficit = Math.max(0, 100 - goal.opening.stock.gold);
+    if (foodDeficit > 0) extraPreFood += foodDeficit;
+    if (goldDeficit > 0) {
+      if (goal.targetAge >= 3) defaultGoldStart = Math.max(12, Math.min(click - 3, defaultGoldStart - Math.ceil(goldDeficit / 35)));
+      else if (goal.techs.loom === 'dark' && goal.opening.stock.gold < 50) defaultGoldStart = Math.min(defaultGoldStart, Math.max(12, click - 6));
+    }
+  }
   if (goal.targetAge === 4 || goal.feudalTransition || goal.market.strategy !== 'none') {
     const adv = computeAdvancedSeeds({ goal, eco, startVils, totalSteady, postVils, defaultClick: click, defaultAdded: added, defaultGoldStart, defaultStoneStart });
     ({ click, added, castleAdded, goldStart: defaultGoldStart, stoneStart: defaultStoneStart, extraPreFood } = adv);
@@ -133,7 +147,8 @@ function popAt(timeline: BuildTimeline, at: number, startVils: number): PopSnaps
   const villagers = startVils + paidVils + bonusVils;
   const milTrained = (timeline.customTrace?.productionBatches ?? []).filter((b) => b.unitId !== 83 && b.startedAt <= at + 1e-9).length;
   const transitionMil = (timeline.customTrace?.transitionBatches ?? []).filter((b) => b.queuedAt <= at + 1e-9).length;
-  const military = 1 + milTrained + transitionMil;
+  const startScouts = timeline.combatTrace?.startScouts ?? 1;
+  const military = startScouts + milTrained + transitionMil;
   return { villagers, military, totalPop: villagers + military };
 }
 
@@ -143,7 +158,7 @@ export function milestonePop(timeline: BuildTimeline, age: TargetAgeKey, kind: '
   if (kind === 'clickAt' && row.clickVils !== undefined && row.clickPop !== undefined) {
     return {
       at: row.clickAt,
-      pop: { villagers: row.clickVils, military: Math.max(1, row.clickPop - row.clickVils), totalPop: row.clickPop },
+      pop: { villagers: row.clickVils, military: Math.max(0, row.clickPop - row.clickVils), totalPop: row.clickPop },
     };
   }
   return { at: row[kind], pop: popAt(timeline, row[kind], startVils) };
@@ -160,15 +175,19 @@ export function evaluatePlan(
   const actualLanding = trace?.landingVillagers ?? { food: 0, wood: 0, gold: 0, stone: 0 };
   const actualSteady = withActualLanding(steady, actualLanding);
 
-  // C1-C4: 严格零绕过
+  // C1-C4: 严格零绕过（仅非标准开局消费扣除开场物理必然等待窗口后的有效指标，守住标准开局含中国基线）
+  const isNonStandardOpening = goal.opening.config.preset !== 'standard' || goal.opening.isCustomized;
+  const tcIdleCheck = isNonStandardOpening ? (trace?.effectiveTcIdleTotal ?? timeline.tcIdleTotal) : timeline.tcIdleTotal;
+  const darkMaxIdleCheck = isNonStandardOpening ? (trace?.effectiveDarkMaxSingleTcIdleSec ?? trace?.darkMaxSingleTcIdleSec ?? 0) : (trace?.darkMaxSingleTcIdleSec ?? 0);
+  const popBlockCheck = isNonStandardOpening ? (trace?.effectivePreTargetAgePopBlockSec ?? trace?.preTargetAgePopBlockSec ?? 0) : (trace?.preTargetAgePopBlockSec ?? 0);
   if (orderErrors.length) out.push(makeBlocker('shape_invalid', `生成方案未通过语义校验：${orderErrors[0]}`, '调整生成顺序或初始分配。'));
   if (timeline.anomalies.some((x) => x.type === 'timeout')) out.push(makeBlocker('timeout', '模拟在时限内未完成。', '调整人口或资源配比。'));
-  if (timeline.tcIdleTotal > 15 + 1e-9)
-    out.push(makeBlocker('tc_idle', `城镇中心累计闲置 ${timeline.tcIdleTotal.toFixed(1)} 秒。`, '增加前期食物或调整点击人口。', 'food'));
-  if ((trace?.darkMaxSingleTcIdleSec ?? 0) > 5 + 1e-9)
-    out.push(makeBlocker('tc_idle', `黑暗时代单次城镇中心闲置 ${trace!.darkMaxSingleTcIdleSec.toFixed(1)} 秒。`, '前置更多食物村民。', 'food'));
-  if ((trace?.preTargetAgePopBlockSec ?? 0) > 2 + 1e-9)
-    out.push(makeBlocker('pop_block', `目标时代前卡房 ${trace!.preTargetAgePopBlockSec.toFixed(1)} 秒。`, '提前房屋建造并留足木材。', 'wood'));
+  if (tcIdleCheck > 15 + 1e-9)
+    out.push(makeBlocker('tc_idle', `城镇中心累计闲置 ${tcIdleCheck.toFixed(1)} 秒。`, '增加前期食物或调整点击人口。', 'food'));
+  if (darkMaxIdleCheck > 5 + 1e-9)
+    out.push(makeBlocker('tc_idle', `黑暗时代单次城镇中心闲置 ${darkMaxIdleCheck.toFixed(1)} 秒。`, '前置更多食物村民。', 'food'));
+  if (popBlockCheck > 2 + 1e-9)
+    out.push(makeBlocker('pop_block', `目标时代前卡房 ${popBlockCheck.toFixed(1)} 秒。`, '提前房屋建造并留足木材。', 'wood'));
 
   // C5: 到达目标时代 + 目标建筑完工座数 >= count + 重型开工延迟 <= 2s
   const targetAgeRow = timeline.ageUps.find((x) => x.age === targetAgeKey(goal.targetAge));
@@ -181,12 +200,15 @@ export function evaluatePlan(
       out.push(makeBlocker('steady_gap', `封建过渡兵仅完成 ${doneFt}/${goal.feudalTransition.count} 个。`, '增加封建补民或对应资源采集。', 'food'));
   }
 
+  const isZeroTcStart = goal.opening.townCenterCount === 0;
   for (const need of goal.requiredBuildings) {
-    const doneCount = timeline.buildingsDone.filter((x) => x.building === need.buildingId).length;
+    const rawDoneCount = timeline.buildingsDone.filter((x) => x.building === need.buildingId).length;
+    const doneCount = isZeroTcStart && need.buildingId === 109 ? Math.max(0, rawDoneCount - 1) : rawDoneCount;
     if (doneCount < need.count)
       out.push(makeBlocker('missing_building', `建筑 ${need.buildingId} 实际完工 ${doneCount}/${need.count} 座。`, '提前准备建筑成本并保留施工村民。'));
     if (HEAVY_IDS.has(need.buildingId) && targetAt !== undefined) {
-      const events = (trace?.buildingEvents ?? []).filter((x) => x.building === need.buildingId);
+      const rawEvents = (trace?.buildingEvents ?? []).filter((x) => x.building === need.buildingId);
+      const events = isZeroTcStart && need.buildingId === 109 ? rawEvents.slice(1) : rawEvents;
       const worstDelay = events.slice(0, need.count).reduce((mx, ev) => Math.max(mx, ev.startedAt - targetAt), 0);
       if (events.length < need.count || worstDelay > 2 + 1e-9) {
         const resHint: Res = need.buildingId === 82 || need.buildingId === 1251 ? 'stone' : 'wood';
@@ -251,8 +273,11 @@ export function evaluatePlan(
 
   const hasCoreFailure = out.length > 0;
   const heavyEntityIds = new Set(['82', '109', '1251']);
+  let skippedZeroTcFirstTc = false;
   for (const st of timeline.steps) {
-    const isHeavy = st.action === 'build' && st.entity?.id !== undefined && heavyEntityIds.has(st.entity.id);
+    const isZeroTcFirstTcStep = isZeroTcStart && !skippedZeroTcFirstTc && st.action === 'build' && st.entity?.id === '109';
+    if (isZeroTcFirstTcStep) skippedZeroTcFirstTc = true;
+    const isHeavy = !isZeroTcFirstTcStep && st.action === 'build' && st.entity?.id !== undefined && heavyEntityIds.has(st.entity.id);
     for (const a of st.anomalies) {
       if (a.type !== 'resource_short' || !a.resource) continue;
       const wait = a.waitSec ?? 0;

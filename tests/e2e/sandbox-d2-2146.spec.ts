@@ -342,7 +342,7 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await openHash(RESULT_HASH, { ready: '.cbo-result-head', viewport: { width: 1280, height: 900 }, waitFonts: true });
 
-  await expect(page.locator('.cbo-result-head h3')).toHaveText('法兰克 · 城堡自定义开局');
+  await expect(page.locator('.cbo-result-head h3')).toHaveText('法兰克 · 城堡 · 标准开局');
   await expect(page.locator('.cbo-result-head .cbo-status')).toHaveText('实算可行');
   await expect(page.locator('.cbo-summary-grid section').nth(0).locator('h4')).toHaveText('到达城堡');
   await expectTokenColor(page, '.cbo-result-head', 'background-color', '--color-bento-dark', '成功态结果总览带为深色令牌底');
@@ -402,8 +402,8 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await expect(page).toHaveURL(`${baseHref(page)}${EXPECTED_DUEL_HASH}`);
 
   const ages = [
-    { hash: '/sandbox?v=1&civ=Franks&age=2&bld=101:2&prod=83:109:1,38:101:2', title: '法兰克 · 封建自定义开局', first: '到达封建' },
-    { hash: '/sandbox?v=1&civ=Franks&age=4&bld=101:2&prod=83:109:1,38:101:2', title: '法兰克 · 帝王自定义开局', first: '到达帝王' },
+    { hash: '/sandbox?v=1&civ=Franks&age=2&bld=101:2&prod=83:109:1,38:101:2', title: '法兰克 · 封建 · 标准开局', first: '到达封建' },
+    { hash: '/sandbox?v=1&civ=Franks&age=4&bld=101:2&prod=83:109:1,38:101:2', title: '法兰克 · 帝王 · 标准开局', first: '到达帝王' },
   ] as const;
   for (const item of ages) {
     await openHash(item.hash, { ready: '.cbo-result-head', viewport: { width: 1280, height: 900 } });

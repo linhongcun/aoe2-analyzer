@@ -7,6 +7,7 @@ import { hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import type { MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
 import {
+  cloneInitialSetupConfig,
   computeSteadyState,
   CUSTOM_BUILD_SCHEMA_VERSION,
   planCustomBuild,
@@ -83,6 +84,7 @@ export function goalFromDraft(draft: CustomBuildDraft): CustomBuildGoal {
     schemaVersion: CUSTOM_BUILD_SCHEMA_VERSION,
     civ: draft.civ,
     targetAge: draft.targetAge,
+    opening: cloneInitialSetupConfig(draft.opening),
     milestoneBuildings: draft.buildings.map((x) => ({ ...x })),
     steadyProduction: production.length ? production : [{ unitId: 83, buildingId: 109, count: 1 }],
     maintenance: { includeHouses: draft.maintenance, includeFarmReseed: draft.maintenance },
@@ -179,6 +181,7 @@ export function recommendationsFromResult(result: CustomBuildPlanResult): Baseli
 export function stripDraftOverrides(draft: CustomBuildDraft): CustomBuildDraft {
   return {
     ...draft,
+    opening: cloneInitialSetupConfig(draft.opening),
     overrides: {},
     militaryProduction: draft.militaryProduction.map((x) => ({ ...x })),
     buildings: draft.buildings.map((x) => ({ ...x })),

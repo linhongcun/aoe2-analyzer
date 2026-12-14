@@ -59,9 +59,12 @@ async function activeFocusHitInfo(page: Page) {
     const rect = el?.getBoundingClientRect();
     const bar = [...document.querySelectorAll<HTMLElement>('.cbo-mobile-actions')].find((x) => x.getClientRects().length > 0)?.getBoundingClientRect();
     const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+    const isTextInput =
+      el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
     return {
       testid: el instanceof HTMLElement ? el.getAttribute('data-testid') : null,
       text: el?.textContent?.trim().slice(0, 40) ?? '',
+      isTextInput,
       bottom: rect?.bottom ?? 0,
       top: rect?.top ?? 0,
       barTop: bar?.top ?? null,
@@ -73,6 +76,10 @@ async function activeFocusHitInfo(page: Page) {
 
 function expectFocusClearOfBar(info: Awaited<ReturnType<typeof activeFocusHitInfo>>, label: string): void {
   expect(info.hitInside, `${label} 焦点中心命中自身`).toBe(true);
+  if (info.isTextInput) {
+    expect(info.barTop, `${label} 输入框聚焦时收起固定底栏`).toBeNull();
+    return;
+  }
   expect(info.barTop, `${label} 固定底栏存在`).not.toBeNull();
   expect(info.bottom, `${label} 焦点底边在固定底栏上方：${JSON.stringify(info)}`).toBeLessThan((info.barTop ?? 0) - 1);
 }
@@ -119,10 +126,10 @@ async function openVisibleSummary(page: Page, openHash: OpenHash, hash: string, 
     await page.setViewportSize({ width, height });
     await page.reload();
     await applyTheme(page, theme);
-    await expect(page.locator('[data-testid="cbo-start-overview"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid="cbo-start-editor"]')).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
   } else {
-    await openHash(hash, { ready: '[data-testid="cbo-start-overview"]', viewport: { width, height }, theme, waitFonts: true });
+    await openHash(hash, { ready: '[data-testid="cbo-start-editor"]', viewport: { width, height }, theme, waitFonts: true });
   }
   if (width < 961) {
     if ((await page.getByTestId('cbo-summary-sheet').count()) === 0) await page.getByTestId('cbo-inline-summary-open').click();
@@ -171,7 +178,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await expect(page.getByTestId('cbo-time-card')).not.toContainText('18:30');
     await expect(page.getByTestId('cbo-start-target')).toContainText(`3 人 ${ARROW} 9 人`);
     await expect(page.getByTestId('cbo-start-target')).toContainText(`食 200 ${ARROW} 120`);
-    await expect(page.getByTestId('cbo-start-overview')).toContainText('地图食源：8 羊 · 2 野猪 · 6 浆果丛');
+    await expect(page.getByTestId('cbo-start-editor')).toContainText('地图食源：8 羊 · 2 野猪 · 6 浆果丛');
     await expect(page.locator('.cbo-manual-cost')).toContainText('未手选');
     await expect(page.locator('.cbo-result')).toHaveCount(0);
 
@@ -298,7 +305,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     expect(hashParams(page.url()).get('prod')).toBe('83:109:1,38:101:2');
 
     await page.getByTestId('cbo-mobile-regenerate').click();
-    await expect(page.getByRole('heading', { name: /法兰克 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /法兰克 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('cbo-stale-badge')).toHaveCount(0);
     await expect(page.getByTestId('cbo-time-card')).toContainText('约 18:22');
     await expect(page.locator('.cbo-actions .cbo-copy')).toBeEnabled();
@@ -408,14 +415,20 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
       }
       await page.evaluate(() => window.scrollTo(0, 0));
       const rows = [];
-      for (let i = 0; i < 12; i += 1) {
+      let summaryIndex = -1;
+      for (let i = 0; i < 60; i += 1) {
         await page.keyboard.press('Tab');
-        rows.push(await activeFocusHitInfo(page));
+        await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+        const info = await activeFocusHitInfo(page);
+        rows.push(info);
+        if (info.testid === 'cbo-inline-summary-open') {
+          summaryIndex = i;
+          break;
+        }
       }
-      expect(rows[7]?.testid).toBe('cbo-inline-summary-open');
+      expect(summaryIndex, `${width}x${height} 自然 Tab 应到达内联摘要触发钮`).toBeGreaterThanOrEqual(0);
       rows.forEach((info, index) => expectFocusClearOfBar(info, `${width}x${height} 第 ${index + 1} 站`));
 
-      for (let i = 0; i < 4; i += 1) await page.keyboard.press('Shift+Tab');
       await expect(page.getByTestId('cbo-inline-summary-open')).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('cbo-summary-sheet')).toBeVisible();

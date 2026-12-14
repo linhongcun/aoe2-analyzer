@@ -19,9 +19,11 @@ import {
   type CustomBuildCatalog,
 } from './customBuildCatalog';
 import { CustomBuildAdvancedSection } from './CustomBuildAdvancedSection';
-import { SandboxStartOverview } from './SandboxStartOverview';
+import { SandboxStartEditor } from './SandboxStartEditor';
+import type { ResolvedOpeningState } from '../../../domain/sandboxStartConfig';
+import type { OpeningDecodeError } from './customBuildCodec';
 import type { previewSteadyState } from './plannerAdapter';
-import type { Trees } from '../../../domain/types';
+import type { useSandboxStartFlow } from './useSandboxStartFlow';
 
 type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
 type Preview = ReturnType<typeof previewSteadyState>;
@@ -60,9 +62,12 @@ const SpendParts = ({ spend }: { spend: { food: number; wood: number; gold: numb
 /** 初始情况与目标情况两段配置；求解输入协议不变，展示与纠错在表单层收敛。 */
 export function CustomBuildForm({
   draft,
+  opening,
+  openingDecodeError,
+  startFlow,
+  suppressStartAlert = false,
   catalog,
   core,
-  trees,
   preview,
   environment,
   onOpenSummary,
@@ -74,9 +79,12 @@ export function CustomBuildForm({
   onHorizonInvalidChange,
 }: {
   draft: CustomBuildDraft;
+  opening: ResolvedOpeningState;
+  openingDecodeError: OpeningDecodeError | null;
+  startFlow: ReturnType<typeof useSandboxStartFlow>;
+  suppressStartAlert?: boolean;
   catalog: CustomBuildCatalog;
   core: Core;
-  trees: Trees;
   preview: Preview;
   environment?: ReactNode;
   onOpenSummary?: () => void;
@@ -223,10 +231,26 @@ export function CustomBuildForm({
             <h3 id="cbo-initial-title">初始情况</h3>
             <p>开局时已有的单位、建筑和库存</p>
           </div>
-          <span className="cbo-standard-pill">标准开局</span>
+          <span className="cbo-standard-pill" data-testid="cbo-opening-title-pill">{opening.displayTitleZh}</span>
         </div>
         {environment}
-        <SandboxStartOverview draft={draft} core={core} trees={trees} />
+        <SandboxStartEditor
+          draft={draft}
+          opening={opening}
+          openingDecodeError={openingDecodeError}
+          core={core}
+          flow={startFlow}
+          suppressAlert={suppressStartAlert}
+          onGoAutoHouses={() => {
+            const adv = document.querySelector<HTMLDetailsElement>('.cbo-advanced');
+            if (adv) adv.open = true;
+            requestAnimationFrame(() => {
+              const sw = document.querySelector<HTMLElement>('.cbo-advanced [role="switch"]');
+              sw?.scrollIntoView({ block: 'center' });
+              sw?.focus({ preventScroll: true });
+            });
+          }}
+        />
       </section>
       <section className="cbo-card cbo-config-section cbo-goal-section" aria-labelledby="cbo-goal-title">
         <div className="cbo-card-head ds-row-wrap">
