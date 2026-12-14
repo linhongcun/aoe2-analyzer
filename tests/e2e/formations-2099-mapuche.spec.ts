@@ -14,10 +14,9 @@ const BOLAS_WEAKNESS = '科那缺血统与全部骑甲，开伤员增伤仍忌�
 const SLINGER_WEAKNESS = '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯';
 const TARGET_WEAKNESS = '长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。';
 const TARGET_ROUTE = `/formations?civ=Mapuche&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
-const IMPERIAL_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '211', '212', '219', '602'];
-const CASTLE_DUEL_TECHS = ['67', '68', '199', '200', '211', '212'];
 const FULL_PRESET_EXTRA = ['93', '1379', '1380'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -37,8 +36,7 @@ function expectImperialDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Mapuche');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(IMPERIAL_DUEL_TECHS);
-  expect(decoded.input.a.techs).toHaveLength(13);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.techs).not.toContain('1379');
   expect(decoded.input.a.techs).not.toContain('1380');
   expect(decoded.input.a.rows).toEqual([
@@ -47,6 +45,7 @@ function expectImperialDuelQuery(params: URLSearchParams): void {
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('2568');
   expect(decoded.input.a.buildings).toBeUndefined();
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 function expectCastleDuelQuery(params: URLSearchParams, secondUid: string): void {
@@ -55,11 +54,12 @@ function expectCastleDuelQuery(params: URLSearchParams, secondUid: string): void
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Mapuche');
   expect(decoded.input.a.age).toBe('3');
-  expect(decoded.input.a.techs).toEqual(CASTLE_DUEL_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '2566', qty: '10' },
     { uid: secondUid, qty: '10' },
   ]);
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '3', techs: [], rows: [{ uid: '38', qty: '10' }] });
 }
 
 type DecodedProduction = {
@@ -107,10 +107,11 @@ function expectCastleProductionQuery(params: URLSearchParams, secondUid: number)
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Mapuche formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Mapuche formation production href');
   return { duel, production };
 }
 
@@ -192,10 +193,9 @@ async function expectImperialPanel(page: Page): Promise<void> {
   expect(entityIds).toEqual([`formation-${TARGET_ID}-unit-2571`, `formation-${TARGET_ID}-unit-359`, `formation-${TARGET_ID}-unit-2568`]);
   expect(new Set(entityIds).size).toBe(entityIds.length);
   await expect(panel.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-primary')).toContainText('单位 PK 实算');
-  await expect(panel.locator('.formation-action-secondary')).toContainText('持续生产测算');
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toContainText('持续生产测算');
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
 }
 
 async function expectEntityRoundTrip(page: Page, entity: Locator, uid: number, zh: string, routePattern: RegExp): Promise<void> {
@@ -319,7 +319,7 @@ test('马普切两条旧城堡线双宽冷开、等价带入与单位往返独�
       const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
       expect(entityIds).toEqual([`formation-${route.id}-unit-2566`, `formation-${route.id}-unit-${route.second}`]);
       const actions = await readActionHrefs(page);
-      expectCastleDuelQuery(queryFromHref(actions.duel), String(route.second));
+      expect(actions.duel).toBeNull();
       expectCastleProductionQuery(queryFromHref(actions.production), route.second);
       if (width === 1280) {
         for (const [uid, zh] of [
@@ -329,6 +329,10 @@ test('马普切两条旧城堡线双宽冷开、等价带入与单位往返独�
           await expectEntityRoundTrip(page, page.locator(`#formation-${route.id}-unit-${uid}`), uid, zh, routeUrl(route.id));
           await expect(page.locator(`#formation-${route.other}-unit-${uid}`)).toHaveCount(0);
         }
+        await openHash(`/formations?civ=Mapuche&route=${route.id}&kind=rush&eg=1`, { ready: '#fm-duel', viewport });
+        const enemyActions = await readActionHrefs(page);
+        expect(enemyActions.duel).toBeTruthy();
+        expectCastleDuelQuery(queryFromHref(enemyActions.duel!), String(route.second));
       }
     }
   }
@@ -336,10 +340,11 @@ test('马普切两条旧城堡线双宽冷开、等价带入与单位往返独�
 
 test('马普切帝王路线单位 PK 实点带入、布图马普独立勾选与三档科技预设', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const actions = await readActionHrefs(page);
-  expectImperialDuelQuery(queryFromHref(actions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(actions.duel).toBeTruthy();
+  expectImperialDuelQuery(queryFromHref(actions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectImperialDuelQuery(hashParams(page));
@@ -364,13 +369,10 @@ test('马普切帝王路线单位 PK 实点带入、布图马普独立勾选与�
   await expect(ballistics).not.toBeChecked();
 
   await butalmapu.check();
-  await expect.poll(() => mixedATechs(page)).toHaveLength(14);
-  expect(mixedATechs(page)).toContain('1380');
-  expect(mixedATechs(page)).not.toContain('1379');
-  expect(mixedATechs(page)).not.toContain('93');
+  await expect.poll(() => mixedATechs(page)).toEqual(['1380']);
   expect(await mixedCombatSnapshot(page)).toEqual(beforeCostOnly);
   await butalmapu.uncheck();
-  await expect.poll(() => mixedATechs(page)).toHaveLength(13);
+  await expect.poll(() => mixedATechs(page)).toEqual([]);
 
   await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expect.poll(() => mixedATechs(page)).toHaveLength(16);

@@ -9,15 +9,15 @@ const CIV = 'Goths';
 const ROUTE_ID = 'goths-huskarl-halberdier';
 const TITLE = '精锐近卫军＋长戟兵／冠军剑士';
 const WEAKNESS = '缺步兵钢甲。城堡可出近卫军，改从兵营出须先在城堡研究无政府。重骑多配长戟，遇强步兵护弓可多花金换冠军。拆防另加手推炮';
-const DUEL_TECHS = ['67', '68', '74', '75', '76', '215'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
 ] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DIRECT_ROUTE = `/formations?civ=${CIV}&route=${ROUTE_ID}`;
+const ENEMY_ROUTE = `${DIRECT_ROUTE}&kind=rush&eg=1`;
 const DIRECT_PATTERN = new RegExp(`#\\/formations\\?civ=${CIV}(?:&route=${ROUTE_ID})?$`);
+const ENEMY_PATTERN = new RegExp(`#\\/formations\\?civ=${CIV}&route=${ROUTE_ID}&kind=rush&eg=1$`);
 
 type DecodedProduction = {
   config: {
@@ -59,7 +59,7 @@ function expectGothsDuelQuery(
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(CIV);
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(DUEL_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.techs).not.toContain('16');
   expect(decoded.input.a.techs).not.toContain('47');
   expect(decoded.input.a.rows).toEqual(rows);
@@ -67,11 +67,8 @@ function expectGothsDuelQuery(
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 function expectGothsProductionQuery(params: URLSearchParams, techs: number[], rows: { unit: number; building: number; count: string }[]): void {
@@ -87,10 +84,11 @@ function expectGothsProductionQuery(params: URLSearchParams, techs: number[], ro
   expect(decoded.config.rows.map((row) => row.unit)).not.toContain(36);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Goths formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Goths formation production href');
   return { duel, production };
 }
 
@@ -129,7 +127,9 @@ async function expectGothsPanel(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
 }
 
 async function openGothsProduction(
@@ -190,10 +190,11 @@ test('哥特原锚点直达单卡、无路线签 tabpanel 与三单位精确回�
 
 test('哥特混编默认不带无政府，换冠军保留近卫军并重算，且无炮无化学', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectGothsDuelQuery(queryFromHref(initialActions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(initialActions.duel).toBeTruthy();
+  expectGothsDuelQuery(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectGothsDuelQuery(hashParams(page));
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
@@ -204,7 +205,7 @@ test('哥特混编默认不带无政府，换冠军保留近卫军并重算，�
   await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
   const edited = decodeMixedDuel(hashParams(page));
   expect(edited.errors).toEqual([]);
-  expect(edited.input.a.techs).toEqual(DUEL_TECHS);
+  expect(edited.input.a.techs).toEqual([]);
   expect(edited.input.a.techs).not.toContain('16');
   expect(edited.input.a.rows).toEqual([
     { uid: '761', qty: '10' },
@@ -214,9 +215,9 @@ test('哥特混编默认不带无政府，换冠军保留近卫军并重算，�
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
   await page.goBack();
-  await expect(page).toHaveURL(DIRECT_PATTERN, { timeout: 10_000 });
+  await expect(page).toHaveURL(ENEMY_PATTERN, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  expectGothsDuelQuery(queryFromHref(initialActions.duel));
+  expectGothsDuelQuery(queryFromHref(initialActions.duel!));
 });
 
 test('哥特生产默认无政府双兵营、取消重勾与冠军路径城堡 555 恢复', async ({ page, openHash }) => {

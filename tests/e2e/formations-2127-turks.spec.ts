@@ -12,9 +12,6 @@ const EXISTING_ROUTE = `/formations?civ=Turks&route=${EXISTING_ID}`;
 const HANDCANNON_WEAKNESS = '游侠配掷矛，金足可换重装骆驼护火枪，每名多60金。纯重骑须重估前排数量。遇长戟护弓，有退路可用已有西帕希骑射';
 const SIPAHI_WEAKNESS = '骑射成型依赖前期靶场、马厩科技与城堡研究西帕希骑兵';
 const EXISTING_WEAKNESS = '只适合延续已有火枪或骑射残编，从零双铺会因科技和黄金投入过高而拖延';
-const HANDCANNON_A_TECHS = ['10', '39', '67', '68', '75', '80', '81', '82', '211', '212', '219', '435'];
-const SIPAHI_A_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '436', '437', '491'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   { id: HANDCANNON_ID, title: '翼骑兵＋火枪手＋手推炮', weakness: HANDCANNON_WEAKNESS },
@@ -37,13 +34,13 @@ function queryFromHref(href: string): URLSearchParams {
   return new URLSearchParams(queryIndex >= 0 ? route.slice(queryIndex + 1) : '');
 }
 
-function expectTurksMixedDuelQuery(params: URLSearchParams, routeId: typeof HANDCANNON_ID | typeof SIPAHI_ID): void {
+function expectTurksMixedDuelQuery(params: URLSearchParams, routeId: typeof HANDCANNON_ID | typeof SIPAHI_ID | typeof EXISTING_ID): void {
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Turks');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(routeId === HANDCANNON_ID ? HANDCANNON_A_TECHS : SIPAHI_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(
     routeId === HANDCANNON_ID
       ? [
@@ -51,26 +48,18 @@ function expectTurksMixedDuelQuery(params: URLSearchParams, routeId: typeof HAND
           { uid: '5', qty: '10' },
           { uid: '36', qty: '10' },
         ]
-      : [
-          { uid: '474', qty: '10' },
-          { uid: '441', qty: '10' },
-        ],
+      : routeId === SIPAHI_ID
+        ? [
+            { uid: '474', qty: '10' },
+            { uid: '441', qty: '10' },
+          ]
+        : [{ uid: '474', qty: '10' }],
   );
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
-}
-
-function expectExistingSingleDuelQuery(params: URLSearchParams): void {
-  expect(params.get('m')).toBe('r');
-  expect(params.get('a')).toBe('474.Turks.4.f');
-  expect(params.get('b')).toBe('569.Franks.4.f');
-  expect(params.toString()).not.toContain('557');
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -142,11 +131,16 @@ function expectTurksProductionQuery(params: URLSearchParams, routeId: string): v
   expect(decoded.config.rows).toEqual(expected.rows);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Turks formation action href');
-  return { duel, production };
+async function readProductionHref(page: Page): Promise<string> {
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Turks formation production href');
+  return production;
+}
+
+async function readDuelHref(page: Page): Promise<string> {
+  const duel = await page.locator('#fm-duel').getAttribute('href');
+  if (!duel) throw new Error('missing Turks formation duel href');
+  return duel;
 }
 
 async function expectRouteCard(page: Page, route: (typeof ROUTES)[number]): Promise<void> {
@@ -160,16 +154,15 @@ async function expectRouteCard(page: Page, route: (typeof ROUTES)[number]): Prom
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
   if (route.id === EXISTING_ID) {
     await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种（按局势择一，不同时必出）');
     await expect(panel.locator('.formation-choice')).toHaveCount(2);
     await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(panel.locator('.formation-choice').nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-    await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力');
   } else {
     await expect(panel.locator('.formation-choice')).toHaveCount(0);
-    await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
   }
 }
 
@@ -218,44 +211,30 @@ test('土耳其三锚点单向落地、中性入口与三签切换', async ({ pa
 test('土耳其代表单位详情往返精准回焦且动作链接不污染', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   await openHash(HANDCANNON_ROUTE, { ready: `#formation-${HANDCANNON_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  const firstActions = await readActionHrefs(page);
+  const firstProd = await readProductionHref(page);
   await expectEntityRoundTrip(page, HANDCANNON_ID, { id: 441, zh: '翼骑兵' });
-  expect(await readActionHrefs(page)).toEqual(firstActions);
+  expect(await readProductionHref(page)).toEqual(firstProd);
   await expectEntityRoundTrip(page, HANDCANNON_ID, { id: 36, zh: '手推炮' });
-  expect(await readActionHrefs(page)).toEqual(firstActions);
+  expect(await readProductionHref(page)).toEqual(firstProd);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(2).click();
   await expect(page).toHaveURL(tabRoutePattern(EXISTING_ID));
   await expectRouteCard(page, ROUTES[2]);
-  const thirdActions = await readActionHrefs(page);
+  const thirdProd = await readProductionHref(page);
   await expectEntityRoundTrip(page, EXISTING_ID, { id: 474, zh: '重装骑射手' }, true);
-  expect(await readActionHrefs(page)).toEqual(thirdActions);
+  expect(await readProductionHref(page)).toEqual(thirdProd);
   await expectEntityRoundTrip(page, EXISTING_ID, { id: 557, zh: '精锐苏丹亲兵' }, true);
-  expect(await readActionHrefs(page)).toEqual(thirdActions);
+  expect(await readProductionHref(page)).toEqual(thirdProd);
 });
 
 test('土耳其首卡混编 PK 三行与化学生产实点带入精确', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(HANDCANNON_ROUTE, { ready: `#formation-${HANDCANNON_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  const actions = await readActionHrefs(page);
-  expectTurksMixedDuelQuery(queryFromHref(actions.duel), HANDCANNON_ID);
-  expectTurksProductionQuery(queryFromHref(actions.production), HANDCANNON_ID);
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  expectTurksProductionQuery(queryFromHref(await readProductionHref(page)), HANDCANNON_ID);
 
-  await page.locator('.formation-action-primary').click();
-  await expect(page).toHaveURL(/#\/duel\?/);
-  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
-  expectTurksMixedDuelQuery(hashParams(page), HANDCANNON_ID);
-  await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(3);
-  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '441');
-  await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '5');
-  await expect(page.locator('#mix-a-unit-2')).toHaveAttribute('data-value', '36');
-  for (const index of [0, 1, 2]) await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue('10');
-  await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
-  await page.goBack();
-  await expect(page).toHaveURL(routePattern(HANDCANNON_ID), { timeout: 10_000 });
-
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTurksProductionQuery(hashParams(page), HANDCANNON_ID);
@@ -268,33 +247,43 @@ test('土耳其首卡混编 PK 三行与化学生产实点带入精确', async (
   await expect(page.locator('#production-building-2')).toHaveValue('49');
   expect(hashParams(page).get('techs')).toBe('47');
   await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
+
+  await openHash(`${HANDCANNON_ROUTE}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  expectTurksMixedDuelQuery(queryFromHref(await readDuelHref(page)), HANDCANNON_ID);
+  await page.locator('#fm-duel').click();
+  await expect(page).toHaveURL(/#\/duel\?/);
+  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+  expectTurksMixedDuelQuery(hashParams(page), HANDCANNON_ID);
+  await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(3);
+  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '441');
+  await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '5');
+  await expect(page.locator('#mix-a-unit-2')).toHaveAttribute('data-value', '36');
+  for (const index of [0, 1, 2]) await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue('10');
+  await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 });
 
-test('土耳其次卡混编与第三卡单兵默认均不含苏丹亲兵替代', async ({ page, openHash }) => {
+test('土耳其次卡混编与第三卡均不含苏丹亲兵替代（显式示例空科技PK）', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(`/formations?civ=Turks&route=${SIPAHI_ID}`, { ready: `#formation-${SIPAHI_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  const sipahiActions = await readActionHrefs(page);
-  expectTurksMixedDuelQuery(queryFromHref(sipahiActions.duel), SIPAHI_ID);
-  expectTurksProductionQuery(queryFromHref(sipahiActions.production), SIPAHI_ID);
+  await openHash(`/formations?civ=Turks&route=${SIPAHI_ID}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  expectTurksMixedDuelQuery(queryFromHref(await readDuelHref(page)), SIPAHI_ID);
+  expectTurksProductionQuery(queryFromHref(await readProductionHref(page)), SIPAHI_ID);
 
-  await openHash(EXISTING_ROUTE, { ready: `#formation-${EXISTING_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  const existingActions = await readActionHrefs(page);
-  expectExistingSingleDuelQuery(queryFromHref(existingActions.duel));
-  expectTurksProductionQuery(queryFromHref(existingActions.production), EXISTING_ID);
-  expect(existingActions.production).not.toContain('557');
+  await openHash(`${EXISTING_ROUTE}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const existingDuel = await readDuelHref(page);
+  const existingProd = await readProductionHref(page);
+  expectTurksMixedDuelQuery(queryFromHref(existingDuel), EXISTING_ID);
+  expectTurksProductionQuery(queryFromHref(existingProd), EXISTING_ID);
+  expect(existingProd).not.toContain('557');
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
-  await expect(page.locator('#duel')).toBeVisible({ timeout: 15_000 });
-  expectExistingSingleDuelQuery(hashParams(page));
-  await expect(page.locator('#duel-a-unit')).toHaveAttribute('data-value', '474');
-  await expect(page.locator('#duel-a-civ')).toHaveAttribute('data-value', 'Turks');
-  await expect(page.locator('#duel-a-age')).toHaveAttribute('data-value', '4');
+  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+  expectTurksMixedDuelQuery(hashParams(page), EXISTING_ID);
   expect(page.url()).not.toContain('557');
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(EXISTING_ID), { timeout: 10_000 });
+  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
 
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTurksProductionQuery(hashParams(page), EXISTING_ID);
   await expect(page.getByTestId('production-row')).toHaveCount(1);

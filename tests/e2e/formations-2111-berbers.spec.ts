@@ -5,14 +5,13 @@ const CAMEL_ARCHER_ID = 'berbers-hussar-camel-archer';
 const ZERO_CASTLE_ID = 'berbers-camel-genitour-zero-castle';
 const ZERO_GOLD_ID = 'berbers-hussar-genitour-zero-gold';
 const ZERO_CASTLE_ROUTE = `/formations?civ=Berbers&route=${ZERO_CASTLE_ID}`;
+const ZERO_CASTLE_ENEMY_ROUTE = `${ZERO_CASTLE_ROUTE}&kind=rush&eg=1`;
 const ZERO_CASTLE_URL = new RegExp(`#\\/formations\\?civ=Berbers&route=${ZERO_CASTLE_ID}$`);
+const ZERO_CASTLE_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Berbers&route=${ZERO_CASTLE_ID}&kind=rush&eg=1$`);
 const ZERO_CASTLE_TAB_URL = new RegExp(`#\\/formations\\?civ=Berbers&age=4&route=${ZERO_CASTLE_ID}$`);
 const ZERO_CASTLE_TITLE = '无城堡时，精锐标枪骑兵配重装骆驼兵或冠军剑士';
 const ZERO_CASTLE_WEAKNESS = '敌骑多用折价骆驼。长戟护弓时可换冠军，仍耗金。断金补翼骑，遇强步兵群可补火枪。无城堡不计骆驼回血和征招。';
-const INITIAL_A_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'];
-const REMOVED_A_TECHS = ['39', '47', '67', '68', '75', '199', '200', '201', '211', '212', '219', '435', '437'];
 const CURRENT_AGE_TECHS = ['67', '74', '199', '211', '435', '602', '39', '68', '76', '93', '200', '212', '215', '437', '47', '75', '77', '201', '219'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const INVALID_TECHS = ['80', '81', '82'];
 const ROUTES = [
   { id: CAMEL_ARCHER_ID, title: '折价翼骑兵＋精锐骆驼射手', age: '帝王时代' },
@@ -41,18 +40,15 @@ function expectZeroCastleDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Berbers');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(INITIAL_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.techs).not.toContain('579');
   expect(decoded.input.a.rows).toEqual([
     { uid: '1012', qty: '10' },
     { uid: '330', qty: '10' },
   ]);
   expect(decoded.input.a.buildings).toBeUndefined();
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS });
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 function expectZeroCastleProductionQuery(params: URLSearchParams): void {
@@ -66,10 +62,11 @@ function expectZeroCastleProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Berbers formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Berbers formation production href');
   return { duel, production };
 }
 
@@ -101,7 +98,8 @@ async function expectZeroCastleCard(page: Page): Promise<void> {
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${ZERO_CASTLE_ID}-unit-1012`, `formation-${ZERO_CASTLE_ID}-unit-330`, `formation-${ZERO_CASTLE_ID}-unit-567`]);
   await expect(panel.locator('.formation-weakness p')).toHaveText(ZERO_CASTLE_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -210,17 +208,20 @@ test('柏柏尔共现精锐标枪骑兵在第二三卡资料往返均独立精�
 
 test('柏柏尔混编 PK 手换冠军剑士后逐项移除骑兵护甲恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(ZERO_CASTLE_ROUTE, { ready: `#formation-${ZERO_CASTLE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ZERO_CASTLE_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectZeroCastleDuelQuery(queryFromHref(initialActions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(initialActions.duel).toBeTruthy();
+  expectZeroCastleDuelQuery(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectZeroCastleDuelQuery(hashParams(page));
   await expectInitialMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
-  await replaceCamelWithChampion(page);
   const sideA = page.locator('.mix-side.side-a');
+  await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('82')).toBe(true);
+  await replaceCamelWithChampion(page);
   for (const id of INVALID_TECHS) {
     const invalid = sideA.locator('p.mix-field-error').filter({ hasText: `无效或不再适用的科技：${id}` });
     await expect(invalid).toHaveCount(1);
@@ -229,38 +230,39 @@ test('柏柏尔混编 PK 手换冠军剑士后逐项移除骑兵护甲恢复并�
   await expect(sideA.locator('p.mix-field-error').filter({ hasText: '无效或不再适用的科技' })).toHaveCount(0);
   await expectRecoveredChampionRows(page);
   const techs = JSON.parse(hashParams(page).get('ma')!).techs as string[];
-  expect(techs).toEqual(REMOVED_A_TECHS);
-  for (const removed of [...INVALID_TECHS, '579']) expect(techs).not.toContain(removed);
+  for (const removed of INVALID_TECHS) expect(techs).not.toContain(removed);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(ZERO_CASTLE_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(ZERO_CASTLE_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 
 test('柏柏尔混编 PK 手换冠军剑士后按当前时代科技重选整组恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(ZERO_CASTLE_ROUTE, { ready: `#formation-${ZERO_CASTLE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ZERO_CASTLE_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectZeroCastleDuelQuery(hashParams(page));
   await expectInitialMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
+  await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('82')).toBe(true);
   await replaceCamelWithChampion(page);
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expectRecoveredChampionRows(page);
   const techs = JSON.parse(hashParams(page).get('ma')!).techs as string[];
   expect(techs).toEqual(CURRENT_AGE_TECHS);
   expect(techs).toHaveLength(19);
-  for (const removed of [...INVALID_TECHS, '579']) expect(techs).not.toContain(removed);
+  for (const removed of INVALID_TECHS) expect(techs).not.toContain(removed);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(ZERO_CASTLE_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(ZERO_CASTLE_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 

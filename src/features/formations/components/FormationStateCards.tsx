@@ -258,3 +258,59 @@ export function InvalidPickState({
     </section>
   );
 }
+
+export function InvalidEnemyBanner({
+  reason,
+  onClear,
+  onEdit,
+}: {
+  readonly reason: string;
+  readonly onClear: () => void;
+  readonly onEdit: () => void;
+}) {
+  return (
+    <section className="fm-conflict-banner" role="alert" data-testid="fm-invalid-enemy-banner">
+      <div className="fm-conflict-copy">
+        <h4>
+          <Icon name="triangle-alert" />
+          <span>敌情参数无效</span>
+        </h4>
+        <p>{reason}已保留当前我方路线与持续生产测算，未生成定向 PK。</p>
+      </div>
+      <div className="fm-conflict-actions">
+        <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-clear-invalid-enemy" onClick={onClear}>
+          清空无效敌情
+        </button>
+        <button type="button" className="fm-btn" data-testid="fm-reedit-enemy" onClick={onEdit}>
+          重新填写敌情
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function InvalidAdjustmentBanner({
+  reason,
+  onRestore,
+}: {
+  readonly reason: string;
+  readonly onRestore: () => void;
+}) {
+  return (
+    <section className="fm-conflict-banner" role="alert" data-testid="fm-invalid-adjustment-banner">
+      <div className="fm-conflict-copy">
+        <h4>
+          <Icon name="triangle-alert" />
+          <span>调整条件冲突</span>
+        </h4>
+        <p>{reason}</p>
+      </div>
+      <div className="fm-conflict-actions">
+        <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-restore-conflict" onClick={onRestore}>
+          <Icon name="rotate-ccw" />
+          <span>还原原组合</span>
+        </button>
+      </div>
+    </section>
+  );
+}

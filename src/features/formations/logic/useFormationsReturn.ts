@@ -4,21 +4,20 @@ import type { FormationEntityLink } from '../../../domain/civFormations';
 import { formationAnchor } from '../../../domain/formationRoute';
 import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/utils/navigationEntry';
 
-export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>) => `formation-${routeId}-${entity.kind}-${entity.id}`;
+export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>, scope = 'our') =>
+  scope === 'our' ? `formation-${routeId}-${entity.kind}-${entity.id}` : `formation-${routeId}-${scope}-${entity.kind}-${entity.id}`;
 
-/** v2 实体/科技树返回快照：精确绑定文明、时代、路线、互斥组和费用展开态。 */
+/** v3 实体/科技树/测算返回快照：绑定完整 13 键 search、费用展开态与目标焦点。 */
 export interface FormationsEntityReturnSnapshot {
-  readonly version: 2;
+  readonly version: 3;
   readonly token: string;
   readonly sourceKey: string;
   readonly sourceIdx: number | null;
   readonly civ: string;
   readonly age: 2 | 3 | 4;
   readonly routeId: string;
-  readonly pick: string;
+  readonly search: string;
   readonly costNotesOpen: boolean;
-  readonly entityKind: 'unit' | 'building' | 'tech';
-  readonly entityId: number;
   readonly domId: string;
   readonly scrollY: number;
   readonly expectedPathname: string;
@@ -50,17 +49,17 @@ function readStoredSnapshot(
   entry: HistoryEntry | null,
   civ: string,
   age: 2 | 3 | 4,
-  pick: string,
+  search: string,
   locationKey: string,
   explicitRouteId?: string,
 ): FormationsEntityReturnSnapshot | undefined {
   const value = entry?.usr?.formationsEntityReturn as Partial<FormationsEntityReturnSnapshot> | undefined;
   const entryIdx = typeof entry?.idx === 'number' ? entry.idx : null;
   if (
-    value?.version !== 2 ||
+    value?.version !== 3 ||
     value.civ !== civ ||
     value.age !== age ||
-    value.pick !== pick ||
+    value.search !== search ||
     typeof value.token !== 'string' ||
     !value.token.startsWith(documentToken) ||
     value.sourceKey !== locationKey ||
@@ -68,8 +67,6 @@ function readStoredSnapshot(
     value.sourceIdx !== entryIdx ||
     typeof value.routeId !== 'string' ||
     typeof value.costNotesOpen !== 'boolean' ||
-    (value.entityKind !== 'unit' && value.entityKind !== 'building' && value.entityKind !== 'tech') ||
-    typeof value.entityId !== 'number' ||
     typeof value.domId !== 'string' ||
     typeof value.scrollY !== 'number' ||
     typeof value.expectedPathname !== 'string' ||
@@ -84,14 +81,14 @@ function readStoredSnapshot(
 function matchReturnSnapshot(
   civ: string,
   age: 2 | 3 | 4,
-  pick: string,
+  search: string,
   locationKey: string,
   explicitRouteId: string | undefined,
   previous: NavigationEntry | undefined,
 ): FormationsEntityReturnSnapshot | undefined {
   if (typeof window === 'undefined' || !civ) return undefined;
   const entry = window.history.state as HistoryEntry | null;
-  const snapshot = readStoredSnapshot(entry, civ, age, pick, locationKey, explicitRouteId);
+  const snapshot = readStoredSnapshot(entry, civ, age, search, locationKey, explicitRouteId);
   if (!snapshot) return undefined;
   const idxMatches = snapshot.sourceIdx === null ? true : previous?.idx === snapshot.sourceIdx + 1;
   if (previous?.formationReturn === snapshot.token && idxMatches && previous.pathname === snapshot.expectedPathname) {
@@ -115,7 +112,6 @@ interface UseFormationsReturnOptions {
   rootRef: RefObject<HTMLElement>;
   civ: string;
   age: 2 | 3 | 4;
-  pick: string;
   explicitRouteId?: string;
   activeRouteId: string | null;
   blocked: boolean;
@@ -127,7 +123,6 @@ export function useFormationsReturn({
   rootRef,
   civ,
   age,
-  pick,
   explicitRouteId,
   activeRouteId,
   blocked,
@@ -139,14 +134,14 @@ export function useFormationsReturn({
   const navigationType = useNavigationType();
   const previous = usePreviousHistoryEntry();
 
-  const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${pick}`;
+  const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${location.search}`;
   const currentArrivalKeyRef = useRef(arrivalKey);
   const costNotesOpenRef = useRef(costNotesOpen);
   useLayoutEffect(() => {
     costNotesOpenRef.current = costNotesOpen;
   }, [costNotesOpen]);
 
-  const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, pick, location.key, explicitRouteId, previous) : undefined;
+  const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
   const frozenOwner = arrivalOwner?.arrivalKey === arrivalKey ? arrivalOwner.token : null;
   const ownsRestore = Boolean(matched || frozenOwner);
 
@@ -185,7 +180,7 @@ export function useFormationsReturn({
     let refocusFrame = 0;
     const focusFrame = requestAnimationFrame(() => {
       const latest = window.history.state as HistoryEntry | null;
-      const latestSnapshot = readStoredSnapshot(latest, civ, age, pick, location.key, explicitRouteId);
+      const latestSnapshot = readStoredSnapshot(latest, civ, age, location.search, location.key, explicitRouteId);
       if (!latestSnapshot || latestSnapshot.token !== matched.token) return;
 
       onRestoreCostNotes(latestSnapshot.costNotesOpen);
@@ -197,7 +192,7 @@ export function useFormationsReturn({
 
       const consumeSnapshot = () => {
         const current = window.history.state as HistoryEntry | null;
-        const currentSnapshot = readStoredSnapshot(current, civ, age, pick, location.key, explicitRouteId);
+        const currentSnapshot = readStoredSnapshot(current, civ, age, location.search, location.key, explicitRouteId);
         if (currentSnapshot?.token !== latestSnapshot.token) return;
         const usr = { ...current?.usr };
         delete usr.formationsEntityReturn;
@@ -227,7 +222,7 @@ export function useFormationsReturn({
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
       if (refocusFrame) cancelAnimationFrame(refocusFrame);
     };
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, matched, onRestoreCostNotes, pick, rootRef]);
+  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matched, onRestoreCostNotes, rootRef]);
 
   const rememberTargetClick = useCallback(
     (
@@ -245,17 +240,15 @@ export function useFormationsReturn({
       const token = `${documentToken}${location.key}:${++nextToken}`;
       const target = splitRouteTarget(to);
       const snapshot: FormationsEntityReturnSnapshot = {
-        version: 2,
+        version: 3,
         token,
         sourceKey: location.key,
         sourceIdx,
         civ: targetCiv,
         age,
         routeId,
-        pick,
+        search: location.search,
         costNotesOpen: costNotesOpenRef.current,
-        entityKind: entity.kind,
-        entityId: entity.id,
         domId,
         scrollY: window.scrollY,
         expectedPathname: target.pathname,
@@ -264,7 +257,7 @@ export function useFormationsReturn({
       window.history.replaceState({ ...entry, usr: { ...entry?.usr, formationsEntityReturn: snapshot } }, '');
       navigate(to, { state: { formationReturn: token } });
     },
-    [age, location.key, navigate, pick],
+    [age, location.key, location.search, navigate],
   );
 
   return { ownsRestore, rememberEntityClick: rememberTargetClick };

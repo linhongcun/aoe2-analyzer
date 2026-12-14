@@ -6,11 +6,10 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 
 const ROUTE_ID = 'magyars-huszar-hca';
 const DIRECT_ROUTE = `/formations?civ=Magyars&route=${ROUTE_ID}`;
+const ENEMY_ROUTE = `/formations?civ=Magyars&route=${ROUTE_ID}&kind=rush&eg=1`;
 const DIRECT_URL = new RegExp(`#\\/formations\\?civ=Magyars&route=${ROUTE_ID}$`);
 const TITLE = '城堡＋精锐马扎尔骠骑＋重装骑射手＋巨投';
 const WEAKNESS = '有退路用骠骑，研究科维尼安军队后才从35食45金改为80食。重骑压线补兵营长戟，巨投占城堡又要机动可先用马厩翼骑';
-const MAGYARS_A_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '436', '437', '515'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ENTITIES = [
   { kind: 'unit', id: 871, zh: '精锐马扎尔骠骑' },
@@ -36,7 +35,7 @@ function expectMagyarsDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Magyars');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(MAGYARS_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '871', qty: '10' },
     { uid: '474', qty: '10' },
@@ -45,11 +44,8 @@ function expectMagyarsDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -92,10 +88,11 @@ function expectMagyarsProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Magyars formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Magyars formation production href');
   return { duel, production };
 }
 
@@ -118,15 +115,15 @@ async function expectMagyarsCard(page: Page): Promise<void> {
     await expect(link).toContainText(entity.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产。');
-  await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
 }
 
 async function expectEntityRoundTrip(
   page: Page,
   entity: { kind: EntityKind; id: number; zh: string },
-  initialActions: { duel: string; production: string },
+  initialActions: { duel: string | null; production: string },
 ): Promise<void> {
   const domId = `formation-${ROUTE_ID}-${entity.kind}-${entity.id}`;
   const link = page.locator(`#${domId}`);
@@ -169,7 +166,7 @@ test('马扎尔三单位与城堡双独特科技详情往返均精准回焦且�
   await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectMagyarsCard(page);
   const initialActions = await readActionHrefs(page);
-  expectMagyarsDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeNull();
   expectMagyarsProductionQuery(queryFromHref(initialActions.production));
   for (const entity of ENTITIES) await expectEntityRoundTrip(page, entity, initialActions);
   expect(await readActionHrefs(page)).toEqual(initialActions);
@@ -177,12 +174,14 @@ test('马扎尔三单位与城堡双独特科技详情往返均精准回焦且�
 
 test('马扎尔双工具默认带入：PK 排除巨投、生产三行且 techs 为空', async ({ page, openHash }) => {
   test.setTimeout(150_000);
-  await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.locator('#fm-trebuchet-note')).toContainText('巨型投石机');
   const initialActions = await readActionHrefs(page);
-  expectMagyarsDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeTruthy();
+  expectMagyarsDuelQuery(queryFromHref(initialActions.duel!));
   expectMagyarsProductionQuery(queryFromHref(initialActions.production));
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectMagyarsDuelQuery(hashParams(page));
@@ -195,9 +194,9 @@ test('马扎尔双工具默认带入：PK 排除巨投、生产三行且 techs �
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(DIRECT_URL, { timeout: 10_000 });
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectMagyarsProductionQuery(hashParams(page));

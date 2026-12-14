@@ -7,7 +7,6 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 const HUSSAR_ID = 'cumans-hussar-kipchak';
 const PALADIN_ID = 'cumans-paladin-skirmisher';
 const HALBERDIER_ID = 'cumans-halberdier-kipchak';
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   {
@@ -18,7 +17,6 @@ const ROUTES = [
       { uid: '441', qty: '10' },
       { uid: '1233', qty: '10' },
     ],
-    techs: ['47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212', '219', '435', '436', '437', '689'],
     productionRows: [
       { unit: 441, building: 101, count: '1' },
       { unit: 1233, building: 82, count: '1' },
@@ -33,7 +31,6 @@ const ROUTES = [
       { uid: '569', qty: '10' },
       { uid: '6', qty: '10' },
     ],
-    techs: ['47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212', '219', '435', '437'],
     productionRows: [
       { unit: 569, building: 101, count: '1' },
       { unit: 6, building: 87, count: '1' },
@@ -48,7 +45,6 @@ const ROUTES = [
       { uid: '359', qty: '10' },
       { uid: '1233', qty: '10' },
     ],
-    techs: ['47', '67', '68', '74', '75', '76', '77', '199', '200', '211', '212', '215', '219', '435', '436', '437', '602'],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
       { unit: 1233, building: 82, count: '1' },
@@ -80,16 +76,13 @@ function expectCumansDuelQuery(params: URLSearchParams, route: CumansRoute): voi
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Cumans');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -128,10 +121,11 @@ function expectCumansProductionQuery(params: URLSearchParams, route: CumansRoute
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Cumans formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Cumans formation production href');
   return { duel, production };
 }
 
@@ -150,16 +144,14 @@ async function expectRouteCard(page: Page, route: CumansRoute): Promise<void> {
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
-  for (const href of [
-    await panel.locator('.formation-action-primary').getAttribute('href'),
-    await panel.locator('.formation-action-secondary').getAttribute('href'),
-  ]) {
-    expect(href).toBeTruthy();
-    expect(href).not.toContain('1260');
-  }
+  const prodHref = await panel.locator('#fm-production').getAttribute('href');
+  expect(prodHref).toBeTruthy();
+  expect(prodHref).not.toContain('1260');
 }
 
 async function expectDefaultDuelControls(page: Page, route: CumansRoute): Promise<void> {
@@ -245,21 +237,28 @@ test('库曼共现精锐钦察在第 1/3 卡独立回焦且动作链接不变', 
 test('库曼三卡双工具默认带入逐项精确且生产科技均为空', async ({ page, openHash }) => {
   test.setTimeout(360_000);
   for (const route of ROUTES) {
-    await openHash(`/formations?civ=Cumans&route=${route.id}`, { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openHash(`/formations?civ=Cumans&route=${route.id}&kind=rush&eg=1`, {
+      ready: '#fm-duel',
+      viewport: { width: 1280, height: 900 },
+      theme: 'light',
+    });
     const actions = await readActionHrefs(page);
-    expectCumansDuelQuery(queryFromHref(actions.duel), route);
+    expect(actions.duel).toBeTruthy();
+    expect(actions.duel).not.toContain('1260');
+    expect(actions.production).not.toContain('1260');
+    expectCumansDuelQuery(queryFromHref(actions.duel!), route);
     expectCumansProductionQuery(queryFromHref(actions.production), route);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-duel').click();
     await expect(page).toHaveURL(/#\/duel\?/);
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectCumansDuelQuery(hashParams(page), route);
     await expectDefaultDuelControls(page, route);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+    await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
 
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectCumansProductionQuery(hashParams(page), route);

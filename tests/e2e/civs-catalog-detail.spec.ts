@@ -159,14 +159,14 @@ test('文明特色/区域单位与建筑、独特科技、背景艺术、推荐�
   await openHash('/civ/Mayans', { ready: '[data-testid="civ-regional-units"]' });
   await expect(page.getByTestId('civ-regional-units')).toContainText('鹰斥候');
 
-  // 魏旧阵容单向迁至 #/formations（封建默认、帝王三路、核心短板与双实算），文明详情无 #formations
+  // 魏旧阵容单向迁至 #/formations（封建默认、帝王三路、核心短板与无敌情仅持续生产），文明详情无 #formations
   await openHash('/civ/Wei#formations', { ready: '[data-testid="formations-result"] .formation-action' });
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
   await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible();
   await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/); const formations = page.getByTestId('formations-result');
   await expect(formations.getByRole('tab')).toHaveCount(3); await expect(formations.locator('.formation-weakness')).toContainText('核心短板');
-  await expect(formations.locator('.formation-action')).toHaveCount(2); await formations.getByRole('tab').nth(1).click();
+  await expect(formations.locator('#fm-duel')).toHaveCount(0); await expect(formations.locator('#fm-production')).toHaveAttribute('href', /#\/production\?civ=Wei/); await formations.getByRole('tab').nth(1).click();
   await expect(formations).toContainText(/主力兵种|必配主力/);
   for (const [en, sel, text] of [['Wei', '#detail h1', '魏'], ['Shu', '#detail h1', '蜀'], ['Jurchens', '#detail', '强化堡垒'], ['Tatars', '#detail', '丝护甲']] as const) {
     await openHash(`/civ/${en}`, { ready: '#detail h1' });

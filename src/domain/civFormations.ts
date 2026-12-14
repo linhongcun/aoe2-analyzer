@@ -17,6 +17,21 @@ export type {
   FormationReadinessQueue,
   FormationReadinessView,
 } from './formationEconomics';
+export type {
+  CivFormationCountersData,
+  CounterMatchInput,
+  CounterMatchResult,
+  CounterProposalSpec,
+  DeclaredTechExceptionSpec,
+  DirectedActionSelection,
+  DirectedDuelResult,
+  DirectedFormationProjection,
+  EffectiveEnemySide,
+  OptionalFieldDropSpec,
+  ResolvedCounterProposal,
+  SingleThreatOverride,
+  SpecificMatchupRule,
+} from './formationCounters';
 
 export interface CivFormationRoute {
   id: string;
@@ -332,6 +347,7 @@ export async function projectFormationReadiness(
   catalog: FormationCatalog,
   options: {
     priorTechs?: readonly number[];
+    completedTechIds?: readonly number[];
     includePresetUniqueProbe?: boolean;
     priorTechIds?: readonly number[];
     presetUniqueTechIds?: readonly number[];
@@ -356,8 +372,38 @@ export async function projectFormationReadiness(
     unitIds: units,
     ctx: catalog,
     priorTechIds: options.priorTechIds ?? options.priorTechs,
+    completedTechIds: options.completedTechIds,
     presetUniqueTechIds,
   });
+}
+
+/** 统一异步投影入口：将对敌匹配与双工具定向实算保持在 civFormations 唯一动态分包子树内。 */
+export async function projectFormationWithEnemy(
+  civ: string,
+  route: CivFormationRoute,
+  catalog: FormationCatalog,
+  options: {
+    pick?: string | readonly number[] | null;
+    groupIndex?: number;
+    enemy?: import('./formationEnemyCatalog').EnemyIntel;
+    enemySyntaxError?: string | null;
+    actionSyntaxError?: string | null;
+    selection?: import('./formationCounters').DirectedActionSelection;
+  } = {},
+): Promise<{ readonly view: FormationRouteView; readonly directed: import('./formationCounters').DirectedFormationProjection } | null> {
+  const view = await projectFormationRoute(civ, route, catalog, { pick: options.pick, groupIndex: options.groupIndex });
+  if (!view) return null;
+  const { projectDirectedFormationActions } = await import('./formationCounters');
+  const directed = projectDirectedFormationActions({
+    view,
+    ourCiv: civ,
+    enemy: options.enemy ?? { mode: 'none' },
+    enemySyntaxError: options.enemySyntaxError ?? null,
+    actionSyntaxError: options.actionSyntaxError ?? null,
+    selection: options.selection ?? {},
+    catalog,
+  });
+  return { view, directed };
 }
 
 /** Project default first-group routes. Heavy calculators stay behind dynamic imports. */

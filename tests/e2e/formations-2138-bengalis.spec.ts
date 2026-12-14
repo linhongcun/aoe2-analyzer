@@ -14,8 +14,6 @@ const MATRIX = [
   { width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const EXPECTED_BENGALIS_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '833'];
-const EXPECTED_FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const FORBIDDEN_DUEL_UNITS = ['6', '7'];
 const FORBIDDEN_PRODUCTION_UNITS = [6, 7];
 const FORBIDDEN_PRODUCTION_TECHS = [833, 834];
@@ -35,23 +33,19 @@ function expectBengalisDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a).toMatchObject({
     civ: 'Bengalis',
     age: '4',
-    techs: EXPECTED_BENGALIS_DUEL_TECHS,
+    techs: [],
     rows: [
       { uid: '1134', qty: '10' },
       { uid: '875', qty: '10' },
     ],
   });
-  expect(decoded.input.a.techs).not.toContain('834');
   expect(decoded.input.a.rows.map((row) => row.uid).filter((uid) => FORBIDDEN_DUEL_UNITS.includes(uid))).toEqual([]);
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({
     civ: 'Franks',
     age: '4',
-    techs: EXPECTED_FRANKS_DUEL_TECHS,
-    rows: [
-      { uid: '569', qty: '10' },
-      { uid: '359', qty: '10' },
-    ],
+    techs: [],
+    rows: [{ uid: '569', qty: '10' }],
   });
 }
 
@@ -172,23 +166,22 @@ test('孟加拉双象单位资料回焦与双工具等价带入（双宽双主�
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
-      const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-      const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-      expect(duelHref).toBeTruthy();
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      const productionHref = await page.locator('#fm-production').getAttribute('href');
       expect(productionHref).toBeTruthy();
-      expectBengalisDuelQuery(queryFromHref(duelHref!));
       expectBengalisProductionQuery(queryFromHref(productionHref!));
 
-      await page.locator('.formation-action-primary').click();
-      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
-      expectBengalisDuelQuery(hashParams(page));
-
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bengalis&route=${ROUTE_ID}$`));
-      await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-      await page.locator('.formation-action-secondary').click();
+      await page.locator('#fm-production').click();
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectBengalisProductionQuery(hashParams(page));
+
+      await openHash(`${DIRECT_ROUTE}&kind=rush&eg=1`, { ready: '#fm-duel', viewport, theme });
+      const duelHref = await page.locator('#fm-duel').getAttribute('href');
+      expect(duelHref).toBeTruthy();
+      expectBengalisDuelQuery(queryFromHref(duelHref!));
+      await page.locator('#fm-duel').click();
+      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
+      expectBengalisDuelQuery(hashParams(page));
     }
   }
 });

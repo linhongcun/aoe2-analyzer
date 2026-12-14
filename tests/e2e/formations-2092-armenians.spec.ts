@@ -10,6 +10,7 @@ const TARGET_TITLE = '精锐复合弓箭手＋长戟兵／费雷特斯冠军剑�
 const SECOND_TITLE = '费雷特斯冠军剑士＋精锐掷矛手';
 const WEAKNESS = '复合弓射程仅7，怕强弓，难打高抗攻城器。金紧或抗重骑用长戟，金足可换冠军。城堡研究费雷特斯给冠军加血，长戟不受益';
 const TARGET_ROUTE = `/formations?civ=Armenians&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Armenians&route=${TARGET_ID}$`);
 const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${TARGET_ID}$`);
 const SECOND_TAB_URL = new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${SECOND_ID}$`);
@@ -30,12 +31,14 @@ function expectArmeniansDuelQuery(params: URLSearchParams): void {
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Armenians');
   expect(decoded.input.a.age).toBe('4');
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '1802', qty: '10' },
     { uid: '359', qty: '10' },
   ]);
   expect(decoded.input.a.techs).not.toContain('921');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('567');
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 type DecodedProduction = {
@@ -214,7 +217,9 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
   await expectWeaknessComplete(page, '1280 首条结构');
 
   for (const [uid, zh, method] of [
@@ -244,14 +249,17 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
 test('亚美尼亚默认双工具带入与手动换冠军、费雷特斯作用对象核验', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 } });
-  const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-  const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-  expect(duelHref).toBeTruthy();
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  const productionHref = await page.locator('#fm-production').getAttribute('href');
   expect(productionHref).toBeTruthy();
-  expectArmeniansDuelQuery(queryFromHref(duelHref!));
   expectArmeniansProductionQuery(queryFromHref(productionHref!));
 
-  await page.locator('.formation-action-primary').click();
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 } });
+  const duelHref = await page.locator('#fm-duel').getAttribute('href');
+  expect(duelHref).toBeTruthy();
+  expectArmeniansDuelQuery(queryFromHref(duelHref!));
+
+  await page.locator('#fm-duel').click();
   await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
   expectArmeniansDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1802');

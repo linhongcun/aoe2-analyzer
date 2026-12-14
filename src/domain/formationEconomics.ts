@@ -243,6 +243,7 @@ export function evaluateFormationReadiness({
   unitIds,
   ctx,
   priorTechIds,
+  completedTechIds,
   presetUniqueTechIds = [],
 }: {
   civ: string;
@@ -250,6 +251,7 @@ export function evaluateFormationReadiness({
   unitIds: readonly number[];
   ctx: ProductionContext;
   priorTechIds?: readonly number[];
+  completedTechIds?: readonly number[];
   presetUniqueTechIds?: readonly number[];
 }): FormationReadiness {
   const rows = unique(unitIds).map((unit) => ({ unit, qty: '1' }));
@@ -260,16 +262,19 @@ export function evaluateFormationReadiness({
       .filter((entry) => entry.id !== null && entry.status === 'planned' && entry.cost && Object.values(entry.cost).some((value) => (value ?? 0) > 0))
       .map((entry) => entry.id!),
   );
+  const explicitCompleted = completedTechIds?.filter((id) => payablePlanned.has(id));
   const explicitPriorTechIds = priorTechIds?.filter((id) => payablePlanned.has(id));
-  const effectivePriorTechIds = explicitPriorTechIds?.length
-    ? explicitPriorTechIds
-    : inferFormationPriorTechIds(
-        civ,
-        age,
-        rows.map((row) => row.unit),
-        zero.ledger,
-        ctx,
-      );
+  const effectivePriorTechIds = explicitCompleted?.length
+    ? explicitCompleted
+    : explicitPriorTechIds?.length
+      ? explicitPriorTechIds
+      : inferFormationPriorTechIds(
+          civ,
+          age,
+          rows.map((row) => row.unit),
+          zero.ledger,
+          ctx,
+        );
   const continued = effectivePriorTechIds.length ? evaluateArmyCost(ctx, { ...baseConfig, done: effectivePriorTechIds.map((id) => researchKey(id)) }) : zero;
   const fromZero = zero;
   const productionConfig = buildFormationProductionConfig(

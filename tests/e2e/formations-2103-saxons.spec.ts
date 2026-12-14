@@ -14,6 +14,8 @@ const TITLES = [
 const GUARD_TITLE = TITLES[1];
 const GUARD_WEAKNESS = '卫队耗金。研究盾墙后步兵成群才加甲。步兵按实控城镇中心和城堡总数每座减 5%，上限 20%';
 const GUARD_ROUTE = `/formations?civ=Saxons&route=${GUARD_ID}`;
+const GUARD_ENEMY_ROUTE = `${GUARD_ROUTE}&kind=rush&eg=1`;
+const enemyRouteUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Saxons&route=${id}&kind=rush&eg=1$`);
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 
 const routeUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Saxons&route=${id}$`);
@@ -32,10 +34,11 @@ function mixedSide(params: URLSearchParams): { civ: string; age: string; techs: 
   return JSON.parse(raw) as { civ: string; age: string; techs: string[]; rows: { uid: string; qty: string }[]; buildings?: unknown };
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Saxons formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Saxons formation production href');
   return { duel, production };
 }
 
@@ -82,10 +85,9 @@ async function expectGuardPanel(page: Page): Promise<void> {
   await expect(panel.locator(`#formation-${GUARD_ID}-tech-1464`)).toContainText('盾墙');
   await expect(panel.locator(`#formation-${GUARD_ID}-tech-1464`)).toContainText('科技');
   await expect(panel.locator('.formation-weakness p')).toHaveText(GUARD_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-primary')).toContainText('单位 PK 实算');
-  await expect(panel.locator('.formation-action-secondary')).toContainText('持续生产测算');
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toContainText('持续生产测算');
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([
     `formation-${GUARD_ID}-unit-492`,
@@ -332,33 +334,8 @@ test('撒克逊四路线双工具实点带入、首卡预算数量与守塔巨�
   ] as const) {
     await openHash(`/formations?civ=Saxons&route=${route.id}`, { ready: `#formation-${route.id}`, viewport, theme: 'light' });
     const initialActions = await readActionHrefs(page);
-    await page.locator('.formation-action-primary').click();
-    if (route.mixed) {
-      await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
-      const side = mixedSide(hashParams(page));
-      const second = route.id === GUARD_ID ? '359' : '441';
-      expect(side.rows).toEqual([
-        { uid: '492', qty: '10' },
-        { uid: second, qty: '10' },
-      ]);
-      expect(side.techs).not.toContain('1464');
-    } else {
-      await expect(page.locator('#duel-res')).toBeVisible({ timeout: 30_000 });
-      await expect.poll(() => hashParams(page).get('bud')).toBe('3000');
-      expect(hashParams(page).get('a')).toBe(`${route.uid}.Saxons.4.f`);
-      expect(hashParams(page).get('b')).toBe('569.Franks.4.f');
-      expect(hashParams(page).get('m')).toBe('r');
-      if (route.id === FIELD_ID) {
-        await expect(page.locator('[data-t="pk-budget-summary"]')).toContainText('A 重装骑马弩兵 × 28');
-        await expect(page.locator('[data-t="pk-budget-summary"]')).toContainText('B 游侠 × 22');
-      } else {
-        expect(hashParams(page).get('a')).not.toContain('331');
-      }
-    }
-    await page.goBack();
-    await expect(page).toHaveURL(routeUrl(route.id), { timeout: 10_000 });
-
-    await page.locator('.formation-action-secondary').click();
+    expect(initialActions.duel).toBeNull();
+    await page.locator('#fm-production').click();
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectProductionParams(hashParams(page), route.rows);
     await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Saxons');
@@ -372,15 +349,34 @@ test('撒克逊四路线双工具实点带入、首卡预算数量与守塔巨�
     await page.goBack();
     await expect(page).toHaveURL(routeUrl(route.id), { timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
+
+    await openHash(`/formations?civ=Saxons&route=${route.id}&kind=rush&eg=1`, { ready: '#fm-duel', viewport, theme: 'light' });
+    await page.locator('#fm-duel').click();
+    await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
+    const side = mixedSide(hashParams(page));
+    if (route.mixed) {
+      const second = route.id === GUARD_ID ? '359' : '441';
+      expect(side.rows).toEqual([
+        { uid: '492', qty: '10' },
+        { uid: second, qty: '10' },
+      ]);
+      expect(side.techs).not.toContain('1464');
+    } else {
+      expect(side.rows).toEqual([{ uid: route.uid, qty: '10' }]);
+      expect(side.rows.map((r) => r.uid)).not.toContain('331');
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(enemyRouteUrl(route.id), { timeout: 10_000 });
   }
 });
 
 test('撒克逊候选混编盾墙初入、手勾、当前时代科技与瓦兰吉手动换兵三态', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(GUARD_ROUTE, { ready: `#formation-${GUARD_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(GUARD_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectGuardDuelParams(queryFromHref(initialActions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(initialActions.duel).toBeTruthy();
+  expectGuardDuelParams(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
   expectGuardDuelParams(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '492');
@@ -416,8 +412,8 @@ test('撒克逊候选混编盾墙初入、手勾、当前时代科技与瓦兰�
   await expect(page.getByTestId('mixed-result').locator('[data-t="pk-modeled-card"]')).toContainText('成群额外护甲 · 盾墙 · 未触发');
 
   await page.goBack();
-  await expect(page).toHaveURL(routeUrl(GUARD_ID), { timeout: 10_000 });
-  await page.locator('.formation-action-primary').click();
+  await expect(page).toHaveURL(enemyRouteUrl(GUARD_ID), { timeout: 10_000 });
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
   expectGuardDuelParams(hashParams(page));
   await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '精锐瓦兰吉卫队', '2704');
@@ -436,10 +432,11 @@ test('撒克逊候选混编盾墙初入、手勾、当前时代科技与瓦兰�
   await expect(page.getByTestId('mixed-result').locator('[data-t="pk-modeled-card"]')).toContainText('成群额外护甲 · 盾墙 · 未触发');
 
   await page.goBack();
-  await expect(page).toHaveURL(routeUrl(GUARD_ID), { timeout: 10_000 });
+  await expect(page).toHaveURL(enemyRouteUrl(GUARD_ID), { timeout: 10_000 });
   const restored = await readActionHrefs(page);
   expect(restored).toEqual(initialActions);
-  expectGuardDuelParams(queryFromHref(restored.duel));
+  expect(restored.duel).toBeTruthy();
+  expectGuardDuelParams(queryFromHref(restored.duel!));
 });
 
 test('撒克逊候选持续生产手动换精锐瓦兰吉卫队且后退不污染默认链接', async ({ page, openHash }) => {
