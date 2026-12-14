@@ -1,5 +1,6 @@
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, pickCiv, test, type Page } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 390, height: 844 };
@@ -16,9 +17,7 @@ function queryFromHref(href: string): URLSearchParams {
 }
 
 async function productionHref(page: Page): Promise<string> {
-  const production = await page.locator('#fm-production').getAttribute('href');
-  if (!production) throw new Error('missing formation production href');
-  return production;
+  return readConfirmedProductionHref(page);
 }
 
 async function duelHref(page: Page): Promise<string> {
@@ -32,7 +31,8 @@ function expectMixedAction(href: string, civ: string, age: number, units: readon
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(civ);
   expect(decoded.input.a.age).toBe(String(age));
-  expect(decoded.input.a.rows).toEqual(units.map((uid) => ({ uid: String(uid), qty: '10' })));
+  const expectedQtys = expectedBaselineQtys(units.length);
+  expect(decoded.input.a.rows).toEqual(units.map((uid, idx) => ({ uid: String(uid), qty: expectedQtys[idx]! })));
   for (const id of requiredTechs) expect(decoded.input.a.techs).toContain(String(id));
   return decoded;
 }
@@ -219,12 +219,11 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   expectMixedAction(`#/duel?${hashParams(page).toString()}`, 'Armenians', 4, [1802, 567], [921]);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1802');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '567');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
   await page.goBack();
-  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
 
-  await page.locator('#fm-production').click();
-  await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
+  await openProductionViaConfirm(page);
   expectProductionAction(`#/production?${hashParams(page).toString()}`, 'Armenians', 4, [
     [1802, 82],
     [567, 12],
@@ -320,7 +319,7 @@ test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训�
   await expect(page.locator('#formation-aztecs-eagle-skirmisher')).toBeVisible();
   await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveText('候选路线');
   await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.locator('#fm-production')).toHaveCount(1);
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
 
   await openHash('/formations?civ=Turks&route=turks-hussar-handcannon', { ready: '#formation-turks-hussar-handcannon' });
   const entityIds = await page
@@ -338,7 +337,7 @@ test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训�
     [5, 87],
     [36, 49],
   ]);
-  expect(queryFromHref(turksProd).get('techs')).toBe('47');
+  expect(queryFromHref(turksProd).get('techs')).toBe('');
 
   await openHash('/formations?civ=Mapuche&route=mapuche-imperial-bolas-hold&kind=rush&eg=1', { ready: '#formation-mapuche-imperial-bolas-hold' });
   let mapucheDuel = expectMixedAction(await duelHref(page), 'Mapuche', 4, [2571, 359]);
@@ -420,7 +419,7 @@ test('复制反馈绑定最新请求，切组清空失败框且乱序回执不�
   await page.getByRole('button', { name: /选用搭档方案 2：冠军剑士/ }).click();
   await expect(page).toHaveURL(/pick=567$/);
   await expect(fallback).toHaveCount(0);
-  await expect(copyButton).toContainText('复制路线链接');
+  await expect(copyButton).toContainText('复制方案链接');
 
   await copyButton.click();
   await expect.poll(deferredCount).toBe(2);
@@ -444,7 +443,7 @@ test('复制反馈绑定最新请求，切组清空失败框且乱序回执不�
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}$`));
   await expect(page.getByRole('button', { name: /已选搭档方案 1：长戟兵/ })).toBeFocused();
   await expect(fallback).toHaveCount(0);
-  await expect(copyButton).toContainText('复制路线链接');
+  await expect(copyButton).toContainText('复制方案链接');
   await expect(copyButton).not.toContainText('已复制');
 
   await copyButton.click();

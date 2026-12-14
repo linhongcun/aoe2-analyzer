@@ -314,3 +314,29 @@ export function InvalidAdjustmentBanner({
     </section>
   );
 }
+
+export function InvalidBatchLinkBanner({
+  reason,
+  onReset,
+}: {
+  readonly reason: string;
+  readonly onReset: () => void;
+}) {
+  return (
+    <section className="fm-conflict-banner" role="alert" data-testid="fm-invalid-batch-banner">
+      <div className="fm-conflict-copy">
+        <h4>
+          <Icon name="triangle-alert" />
+          <span>链接参数不符</span>
+        </h4>
+        <p>链接里的兵种、人数或档位与当前组合不符。请重设后再测算。（{reason}）</p>
+      </div>
+      <div className="fm-conflict-actions">
+        <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-reset-batch-link" onClick={onReset}>
+          <Icon name="rotate-ccw" />
+          <span>重设为 30 名均衡档</span>
+        </button>
+      </div>
+    </section>
+  );
+}

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'dravidians-halberdier-elephant-archer';
 const FIRST_ROUTE_ID = 'dravidians-champion-skirmisher';
@@ -33,8 +34,8 @@ function expectDravidiansDuelQuery(params: URLSearchParams): void {
     age: '4',
     techs: [],
     rows: [
-      { uid: '359', qty: '10' },
-      { uid: '875', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '875', qty: '15' },
     ],
   });
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('567');
@@ -162,10 +163,10 @@ test('达罗毗荼长戟骑象单位资料回焦与双工具等价带入（双�
       }
 
       await expect(page.locator('#fm-duel')).toHaveCount(0);
-      const productionHref = await page.locator('#fm-production').getAttribute('href');
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
       expectDravidiansProductionQuery(queryFromHref(productionHref!));
-      await page.locator('#fm-production').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectDravidiansProductionQuery(hashParams(page));
 

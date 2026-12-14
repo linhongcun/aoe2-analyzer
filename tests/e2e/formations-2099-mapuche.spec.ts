@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Locator, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const BOLAS_ID = 'mapuche-kona-bolas';
 const SLINGER_ID = 'mapuche-kona-slinger';
@@ -40,8 +41,8 @@ function expectImperialDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.techs).not.toContain('1379');
   expect(decoded.input.a.techs).not.toContain('1380');
   expect(decoded.input.a.rows).toEqual([
-    { uid: '2571', qty: '10' },
-    { uid: '359', qty: '10' },
+    { uid: '2571', qty: '15' },
+    { uid: '359', qty: '15' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('2568');
   expect(decoded.input.a.buildings).toBeUndefined();
@@ -56,8 +57,8 @@ function expectCastleDuelQuery(params: URLSearchParams, secondUid: string): void
   expect(decoded.input.a.age).toBe('3');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '2566', qty: '10' },
-    { uid: secondUid, qty: '10' },
+    { uid: '2566', qty: '15' },
+    { uid: secondUid, qty: '15' },
   ]);
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '3', techs: [], rows: [{ uid: '38', qty: '10' }] });
 }
@@ -110,7 +111,7 @@ function expectCastleProductionQuery(params: URLSearchParams, secondUid: number)
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Mapuche formation production href');
   return { duel, production };
 }
@@ -194,8 +195,8 @@ async function expectImperialPanel(page: Page): Promise<void> {
   expect(new Set(entityIds).size).toBe(entityIds.length);
   await expect(panel.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toContainText('持续生产测算');
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toContainText('确认生产建筑');
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectEntityRoundTrip(page: Page, entity: Locator, uid: number, zh: string, routePattern: RegExp): Promise<void> {
@@ -353,8 +354,8 @@ test('马普切帝王路线单位 PK 实点带入、布图马普独立勾选与�
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '2571');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   const beforeCostOnly = await mixedCombatSnapshot(page);
@@ -397,7 +398,7 @@ test('马普切帝王路线持续生产实点带入、布图马普价格边界�
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
   expectImperialProductionQuery(queryFromHref(initialActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectImperialProductionQuery(hashParams(page));
@@ -440,7 +441,7 @@ test('马普切帝王路线持续生产实点带入、布图马普价格边界�
   const restoredActions = await readActionHrefs(page);
   expect(restoredActions).toEqual(initialActions);
   expectImperialProductionQuery(queryFromHref(restoredActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectImperialProductionQuery(hashParams(page));
 });

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const BLACKWOOD_ID = 'tupi-blackwood-halberdier';
 const CHAMPI_ID = 'tupi-champi-slinger';
@@ -17,8 +18,8 @@ const ROUTES = [
     title: '精锐黑檀木步弓手＋长戟兵',
     weakness: BLACKWOOD_WEAKNESS,
     rows: [
-      { uid: '2581', qty: '10' },
-      { uid: '359', qty: '10' },
+      { uid: '2581', qty: '15' },
+      { uid: '359', qty: '15' },
     ],
     productionRows: [
       { unit: 2581, building: 82, count: '1' },
@@ -31,8 +32,8 @@ const ROUTES = [
     title: '精锐蔷琵战士＋投石手',
     weakness: CHAMPI_WEAKNESS,
     rows: [
-      { uid: '2554', qty: '10' },
-      { uid: '185', qty: '10' },
+      { uid: '2554', qty: '15' },
+      { uid: '185', qty: '15' },
     ],
     productionRows: [
       { unit: 2554, building: 12, count: '1' },
@@ -113,7 +114,7 @@ function expectTupiProductionQuery(params: URLSearchParams, route: TupiRoute): v
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Tupi formation production href');
   return { duel, production };
 }
@@ -132,8 +133,8 @@ async function expectRouteCard(page: Page, route: TupiRoute): Promise<void> {
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
 }
@@ -207,13 +208,13 @@ test('图皮首卡混编 PK 与成对生产实点带入精确且批次显示正�
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '2581');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
   await page.goBack();
-  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
 
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTupiProductionQuery(hashParams(page), ROUTES[0]);
@@ -246,8 +247,8 @@ test('图皮次卡蔷琵投石默认混编与生产行序回归', async ({ page,
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '2554');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '185');
   await page.goBack();
-  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
-  await page.locator('#fm-production').click();
+  await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTupiProductionQuery(hashParams(page), ROUTES[1]);
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '2554');

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const SAMURAI_ID = 'japanese-samurai-light-cavalry';
 const HCA_ID = 'japanese-halberdier-hca-trebuchet';
@@ -37,8 +38,8 @@ const REGRESSIONS = [
   {
     id: TOWER_ID,
     duelRows: [
-      { uid: '492', qty: '10' },
-      { uid: '546', qty: '10' },
+      { uid: '492', qty: '15' },
+      { uid: '546', qty: '15' },
     ],
     productionRows: '492:87:1,546:101:1',
   },
@@ -100,8 +101,8 @@ function expectCandidateDuelQuery(params: URLSearchParams): void {
     age: '4',
     techs: [],
     rows: [
-      { uid: '567', qty: '10' },
-      { uid: '492', qty: '10' },
+      { uid: '567', qty: '15' },
+      { uid: '492', qty: '15' },
     ],
   });
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('331');
@@ -127,7 +128,7 @@ function expectCandidateProductionQuery(params: URLSearchParams): void {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Japanese formation production href');
   return { duel, production };
 }
@@ -218,7 +219,7 @@ test('日本第 4 路双工具冠军劲弩默认带入且前 3 路投影回归�
   await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
   const initialActions = await readActionHrefs(page);
   expect(initialActions.duel).toBeNull();
-  await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+  await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   expectCandidateProductionQuery(queryFromHref(initialActions.production));
 
   await openHash(enemyRoute(CANDIDATE_ID), { ready: '#fm-duel', viewport });
@@ -234,13 +235,13 @@ test('日本第 4 路双工具冠军劲弩默认带入且前 3 路投影回归�
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '567');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '492');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
   await page.goBack();
-  await expect(page.locator('#fm-production')).toBeVisible();
+  await expect(page.locator('#fm-production-confirm')).toBeVisible();
 
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectCandidateProductionQuery(hashParams(page));
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Japanese');

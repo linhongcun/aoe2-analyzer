@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const HUSSAR_ID = 'cumans-hussar-kipchak';
 const PALADIN_ID = 'cumans-paladin-skirmisher';
@@ -14,8 +15,8 @@ const ROUTES = [
     title: '高速翼骑兵＋精锐钦察',
     weakness: '开阔地用翼骑转场，退路受限可换长戟守点。钦察受城堡产量限制，缺城堡可用靶场重装骑射过渡，仍缺护腕',
     rows: [
-      { uid: '441', qty: '10' },
-      { uid: '1233', qty: '10' },
+      { uid: '441', qty: '15' },
+      { uid: '1233', qty: '15' },
     ],
     productionRows: [
       { unit: 441, building: 101, count: '1' },
@@ -28,8 +29,8 @@ const ROUTES = [
     title: '高速游侠＋精锐掷矛手',
     weakness: '库曼缺护腕且无全部石墙、城门与高级箭塔',
     rows: [
-      { uid: '569', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '569', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionRows: [
       { unit: 569, building: 101, count: '1' },
@@ -42,8 +43,8 @@ const ROUTES = [
     title: '守点 · 长戟兵＋精锐钦察',
     weakness: '重骑压线时长戟能就地拦截，但转场慢。钦察仍要城堡和木金，缺石墙和高级箭塔，别让后排失去退路',
     rows: [
-      { uid: '359', qty: '10' },
-      { uid: '1233', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '1233', qty: '15' },
     ],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
@@ -124,7 +125,7 @@ function expectCumansProductionQuery(params: URLSearchParams, route: CumansRoute
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Cumans formation production href');
   return { duel, production };
 }
@@ -145,11 +146,11 @@ async function expectRouteCard(page: Page, route: CumansRoute): Promise<void> {
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
-  const prodHref = await panel.locator('#fm-production').getAttribute('href');
+  const prodHref = await readConfirmedProductionHref(page);
   expect(prodHref).toBeTruthy();
   expect(prodHref).not.toContain('1260');
 }
@@ -256,9 +257,9 @@ test('库曼三卡双工具默认带入逐项精确且生产科技均为空', as
     await expectDefaultDuelControls(page, route);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectCumansProductionQuery(hashParams(page), route);

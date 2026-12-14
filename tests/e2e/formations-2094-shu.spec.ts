@@ -1,3 +1,4 @@
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -51,7 +52,7 @@ function mixedSide(params: URLSearchParams, key: 'ma' | 'mb'): MixedSideSnapshot
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Shu formation production href');
   return { duel, production };
 }
@@ -62,8 +63,8 @@ function expectFirstDuelParams(params: URLSearchParams): void {
   expect(side.civ).toBe('Shu');
   expect(side.age).toBe('4');
   expect(side.rows).toEqual([
-    { uid: '492', qty: '10' },
-    { uid: '546', qty: '10' },
+    { uid: '492', qty: '15' },
+    { uid: '546', qty: '15' },
   ]);
   expect(side.rows.map((row) => row.uid)).not.toContain('234');
   expect(side.techs).not.toContain('1069');
@@ -77,8 +78,8 @@ function expectCandidateDuelParams(params: URLSearchParams): void {
   expect(side.civ).toBe('Shu');
   expect(side.age).toBe('4');
   expect(side.rows).toEqual([
-    { uid: '492', qty: '10' },
-    { uid: '359', qty: '10' },
+    { uid: '492', qty: '15' },
+    { uid: '359', qty: '15' },
   ]);
   expect(side.rows.map((row) => row.uid)).not.toContain('1961');
   expect(side.techs).not.toContain('1070');
@@ -173,8 +174,8 @@ async function expectFirstRouteCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([
     `formation-${ROUTE_ID}-unit-492`,
@@ -199,8 +200,8 @@ async function expectCandidateRouteCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(CANDIDATE_WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([
     `formation-${CANDIDATE_ROUTE_ID}-unit-492`,
@@ -300,11 +301,11 @@ test('蜀既有劲弩轻骑路线内容、四项资料回焦与默认双工具�
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '492');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '546');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 
   await openHash(`/formations?civ=Shu&route=${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectFirstProductionParams(hashParams(page));
@@ -371,12 +372,12 @@ test('蜀反骑候选路线资料独立回焦、混编手动盘蛇阵与生产�
   await expect(mixedPicker).toHaveCount(0);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '492');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '1961');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   const whiteFeatherSide = mixedSide(hashParams(page), 'ma');
   expect(whiteFeatherSide.rows).toEqual([
-    { uid: '492', qty: '10' },
-    { uid: '1961', qty: '10' },
+    { uid: '492', qty: '15' },
+    { uid: '1961', qty: '15' },
   ]);
   expect(whiteFeatherSide.techs).not.toContain('1070');
   await expect(coiledSerpent).not.toBeChecked();
@@ -387,14 +388,14 @@ test('蜀反骑候选路线资料独立回焦、混编手动盘蛇阵与生产�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('mixed-result').locator('[data-t="pk-modeled-card"]')).toContainText('相邻额外生命 · 盘蛇阵');
   expect(mixedSide(hashParams(page), 'ma').rows).toEqual([
-    { uid: '492', qty: '10' },
-    { uid: '1961', qty: '10' },
+    { uid: '492', qty: '15' },
+    { uid: '1961', qty: '15' },
   ]);
   expect(mixedSide(hashParams(page), 'ma').techs).toContain('1070');
 
   await openHash(CANDIDATE_ROUTE_URL, { ready: `#formation-${CANDIDATE_ROUTE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
-  await page.locator('#fm-production').click();
+  await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectCandidateProductionParams(hashParams(page));

@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,14 +93,14 @@ test('葡萄牙重骑火枪手推炮新旧入口单向落地、双路线切换�
       const label = `${viewport.width}px ${theme}`;
       await openHash('/civs', { ready: '#grid .card', viewport, theme });
       await openHash(`/civ/Portuguese#formation-${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}`, viewport, theme });
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeFocused();
 
       await page.goBack();
       await expect(page).toHaveURL(/#\/civs$/, { timeout: 10_000 });
 
       await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport, theme });
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
       await expect(tabs).toHaveCount(2);
@@ -112,13 +113,13 @@ test('葡萄牙重骑火枪手推炮新旧入口单向落地、双路线切换�
       await expect(page.locator(`[id^="formation-${ROUTE_ID}-building-"]`)).toHaveCount(0);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${FIRST_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${FIRST_ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('折价劲弩手＋长戟兵＋火绳枪手推炮');
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('折价重装骑士＋火绳枪火枪手＋火绳枪手推炮');
       const weakness = page.locator('.formation-weakness p');
@@ -164,19 +165,21 @@ test('葡萄牙重骑火枪手推炮单位资料回焦与双工具等价带入�
         await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
         expect(new URL(page.url()).hash).toBe(`#/unit/${uid}?civ=Portuguese`);
         await page.goBack();
-        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}$`));
+        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
       await expect(page.locator('#fm-duel')).toHaveCount(0);
-      const productionHref = await page.locator('#fm-production').getAttribute('href');
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
       expectPortugueseProductionQuery(queryFromHref(productionHref!));
-      await page.locator('#fm-production').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectPortugueseProductionQuery(hashParams(page));
 
-      await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport, theme });
+      await openHash(ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport, theme });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
       const duelHref = await page.locator('#fm-duel').getAttribute('href');
       expect(duelHref).toBeTruthy();
       expectPortugueseDuelQuery(queryFromHref(duelHref!));
