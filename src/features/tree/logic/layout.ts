@@ -38,10 +38,23 @@ export interface TreeLayout {
   lines: LLine[];
 }
 
-/** 跳到建筑：目标列靠近左侧，并为 sticky 时代标签留出约 56px。右侧滚不动时停在最大 scrollLeft。 */
-export function jumpScrollLeft(columnX: number, maxScroll: number): number {
+/** 跳到建筑：目标列靠近左侧并为 sticky 时代标签留出约 56px；若整列放得下但右缘被裁，再右移最小量使整列完整可见。 */
+export function jumpScrollLeft(columnX: number, maxScroll: number, columnWidth?: number, clientWidth?: number): number {
   const max = Math.max(0, maxScroll);
-  return Math.min(max, Math.max(0, columnX - 56));
+  let left = Math.min(max, Math.max(0, columnX - 56));
+  if (typeof columnWidth === 'number' && typeof clientWidth === 'number' && columnWidth > 0 && clientWidth > 0) {
+    const stickyLeft = 50;
+    const margin = 2;
+    const visibleWidth = clientWidth - stickyLeft - margin * 2;
+    if (columnWidth <= visibleWidth) {
+      const minLeftForRightEdge = columnX + columnWidth - (clientWidth - margin);
+      if (minLeftForRightEdge > left) {
+        const maxLeftForLeftEdge = Math.max(0, columnX - (stickyLeft + margin));
+        left = Math.min(max, Math.min(minLeftForRightEdge, maxLeftForLeftEdge));
+      }
+    }
+  }
+  return Math.max(0, Math.min(max, left));
 }
 
 export function layoutTree(trees: Trees, civ: string, cmpCiv: string | null, exists: (k: 'u' | 't' | 'b', id: number) => boolean): TreeLayout {

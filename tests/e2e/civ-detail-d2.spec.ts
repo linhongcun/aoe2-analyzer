@@ -167,7 +167,7 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
     ['kit', '兵种与科技'],
     ['techtree', '科技树'],
     ['patches', '更新日志'],
-    ['more', '工具'],
+    ['more', '工具 · 阵容推荐'],
   ] as const;
   for (const [id, label] of chapters) {
     await page.locator('nav.civ-chapters a', { hasText: label }).click();
@@ -183,8 +183,8 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   await openHash('/civ/Franks', { ready: '#detail h1', viewport: { width: 390, height: 760 } });
   const navMetrics = await page.locator('nav.civ-chapters').evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
   expect(navMetrics.scroll).toBeGreaterThan(navMetrics.client);
-  await page.locator('nav.civ-chapters a', { hasText: '工具' }).click();
-  await expect(page.locator('nav.civ-chapters [aria-current="location"]')).toHaveText('工具');
+  await page.locator('nav.civ-chapters a', { hasText: '工具 · 阵容推荐' }).click();
+  await expect(page.locator('nav.civ-chapters [aria-current="location"]')).toHaveText('工具 · 阵容推荐');
   await expectNoHorizontalOverflow(page);
 
   // 加成依据弹窗 Esc 回焦。
@@ -229,8 +229,9 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   ] as const;
   expect(expectedTools).toHaveLength(4);
   for (const [testId, href] of expectedTools) await expect(page.getByTestId(testId)).toHaveAttribute('href', href);
+  await expect(page.locator('.civ-more-lead')).toHaveText('只带入法兰克，不预设地图、时代、资源、科技、兵量或敌情。');
   await expect(page.locator('.civ-more-notes p')).toHaveCount(1);
-  await expect(page.locator('.civ-more-notes p').first()).toHaveText('以上工具只带入法兰克文明。');
+  await expect(page.locator('.civ-more-notes p').first()).toHaveText('阵容推荐提供配兵建议，默认时代和路线由工具确定。');
   const expectedProfileTools = [
     ['civ-profile-tool-builds', '#/sandbox?civ=Franks'],
     ['civ-profile-tool-production', '#/production?civ=Franks'],

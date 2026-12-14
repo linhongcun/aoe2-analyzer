@@ -168,7 +168,17 @@ function TechExampleNote({ ex, civZh }: { ex: Example; civZh: string }) {
 }
 
 /** 详情页与文明页弹层共用的数值示例完整区块（兼容常规、圣物条件与科技触发三种形态）。 */
-export function BonusExampleSection({ b, ex, variant }: { b: CivBonusEnt; ex: Example; variant: 'default' | 'evidence' }) {
+export function BonusExampleSection({
+  b,
+  ex,
+  variant,
+  entityAge,
+}: {
+  b: CivBonusEnt;
+  ex: Example;
+  variant: 'default' | 'evidence';
+  entityAge?: number;
+}) {
   const civZh = civByEn(b.civ)?.zh ?? b.civ;
   const wrapEvidence = (body: JSX.Element) =>
     variant === 'evidence' ? <section className="bonus-evidence-section"><h4>数值示例</h4>{body}</section> : body;
@@ -199,6 +209,11 @@ export function BonusExampleSection({ b, ex, variant }: { b: CivBonusEnt; ex: Ex
     <div className="bex">
       {variant === 'evidence' ? <h5>{link}<small className="note">{subtitle}</small></h5> : <h4>数值示例：{link}<small className="note">{subtitle}</small></h4>}
       <BonusExampleTable b={b} ex={ex} />
+      {!b.team && !ex.relicRows?.length && ex.rows.length > 0 && entityAge != null && AGE_ZH[entityAge] && (
+        <p className="note bex-age-note">
+          表中时代指加成生效时间。{ex.name}属于{AGE_ZH[entityAge]}。
+        </p>
+      )}
     </div>,
   );
 }

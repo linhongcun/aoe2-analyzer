@@ -102,6 +102,7 @@ export function useTreeNodePreview({ contextKey }: { contextKey: string }) {
   const [coarseDefault, setCoarseDefault] = useState(coarsePointerDefault);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const cardSize = useRef(ESTIMATED_CARD_SIZE);
+  const suppressedFocus = useRef<{ key: string; until: number } | null>(null);
   const [layout, setLayout] = useState<TreePreviewLayout | null>(null);
   const applyEventRef = useRef<((event: TreePreviewMachineEvent) => void) | null>(null);
   const [activeRuntime, setActiveRuntime] = useState<Omit<RuntimeTrigger, 'anchor'> | null>(null);
@@ -253,11 +254,15 @@ export function useTreeNodePreview({ contextKey }: { contextKey: string }) {
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const pointerDown = (event: PointerEvent) => {
+      suppressedFocus.current = null;
       const input = pointerInput(event.pointerType);
       lastPhysicalInput.current = { input, time: event.timeStamp };
       setLastPointerInput((current) => (current === input ? current : input));
     };
     const pointerMove = (event: PointerEvent) => {
+      if (suppressedFocus.current && pointerInput(event.pointerType) === 'mouse') {
+        suppressedFocus.current = null;
+      }
       const current = gesture.current;
       if (!current || current.pointerId !== event.pointerId) return;
       if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) > TOUCH_DRAG_CANCEL_PX) current.moved = true;
@@ -267,6 +272,7 @@ export function useTreeNodePreview({ contextKey }: { contextKey: string }) {
       if (current && current.pointerId === event.pointerId) current.cancelled = true;
     };
     const keyDown = (event: KeyboardEvent) => {
+      suppressedFocus.current = null;
       lastPhysicalInput.current = { input: 'keyboard', time: event.timeStamp };
       if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (machineRef.current.name === 'closed') return;
@@ -319,6 +325,8 @@ export function useTreeNodePreview({ contextKey }: { contextKey: string }) {
         'aria-describedby': visible?.key === meta.key ? TREE_PREVIEW_CARD_ID : undefined,
         onPointerEnter: (event: ReactPointerEvent<HTMLAnchorElement>) => {
           if (pointerInput(event.pointerType) !== 'mouse') return;
+          const suppressed = suppressedFocus.current;
+          if (suppressed && suppressed.key === meta.key && performance.now() <= suppressed.until) return;
           rememberRuntime(meta, event.currentTarget);
           applyEvent({ type: 'hover-enter', key: meta.key, triggerKind: meta.triggerKind });
         },
@@ -350,6 +358,11 @@ export function useTreeNodePreview({ contextKey }: { contextKey: string }) {
         },
         onFocus: (event: ReactFocusEvent<HTMLAnchorElement>) => {
           rememberRuntime(meta, event.currentTarget);
+          const suppressed = suppressedFocus.current;
+          if (suppressed && suppressed.key === meta.key && performance.now() <= suppressed.until) {
+            suppressedFocus.current = null;
+            return;
+          }
           const physical = lastPhysicalInput.current;
           if (
             physical &&
@@ -420,11 +433,20 @@ export function useTreeNodePreview({ contextKey }: { contextKey: string }) {
         }
       : null;
 
+  const suppressNextFocus = useCallback(
+    (key: string) => {
+      suppressedFocus.current = { key, until: (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 2500 };
+      applyEvent({ type: 'close', reason: 'reset' });
+    },
+    [applyEvent],
+  );
+
   return {
     active,
     bindTrigger,
     consumeClick,
     close,
+    suppressNextFocus,
     cardRef,
     onMeasure,
     onCardPointerEnter: () => applyEvent({ type: 'card-enter' }),
