@@ -49,8 +49,11 @@ test.describe('Issue #2235 · 沙盘方案同刻对齐阅读视图、滚动账�
 
     await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
-    // 本单严禁渲染任何计时跟练控件
-    await expect(page.getByRole('button', { name: /计时跟练|开始跟练|我已完成/ })).toHaveCount(0);
+    // 跟练未自愿开启前必须保持零状态：只有轻量入口，无面板、行记录或确认控件
+    await expect(page.getByRole('button', { name: '开始跟练' })).toHaveCount(1);
+    await expect(page.getByTestId('sbx-practice-panel')).toHaveCount(0);
+    await expect(page.getByTestId('sbx-practice-confirm')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="sbx-practice-row-record-"]')).toHaveCount(0);
 
     // 先锁定 19:37，再点主卡点一键切至第 23 步（index 22）起点 10:01.3
     await seekClock(page, '19:37');

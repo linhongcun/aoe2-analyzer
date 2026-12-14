@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { getDesktopToolGroups, getDrawerMoreGroups } from '../../shared/nav/sections';
 import { moveRovingFocus } from '../../shared/ui/focusTrap';
+import { requestInAppLeave } from '../../shared/utils/inAppLeaveGuard';
 import { Icon } from '../../shared/ui/Icon';
 import { NavItem } from './NavItem';
 
@@ -11,7 +12,7 @@ export function ToolsMenu({
 }: {
   path: string;
   drawerOpen?: boolean;
-  onNavigateForward?: (targetPath: string) => void;
+  onNavigateForward?: (targetPath: string, options?: { readonly skipLeaveGuard?: boolean }) => void;
 }) {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = !drawerOpen && openAt === path;
@@ -114,6 +115,7 @@ export function ToolsMenu({
         id="tools-menu"
         className="tools-panel"
         hidden={!open}
+        data-inapp-leave-managed="true"
         onKeyDown={move}
         onClickCapture={(event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -122,9 +124,19 @@ export function ToolsMenu({
           event.preventDefault();
           const rawHref = anchor.getAttribute('href') ?? '';
           const targetPath = rawHref.startsWith('#/') ? rawHref.slice(1) : rawHref;
-          setOpenAt(null);
-          if (targetPath && targetPath !== path) onNavigateForward?.(targetPath);
-          else trigger.current?.focus();
+          if (targetPath && targetPath !== path) {
+            requestInAppLeave(
+              targetPath,
+              () => {
+                setOpenAt(null);
+                onNavigateForward?.(targetPath, { skipLeaveGuard: true });
+              },
+              { triggerEl: trigger.current },
+            );
+          } else {
+            setOpenAt(null);
+            trigger.current?.focus();
+          }
         }}
       >
         {desktopGroups.map(({ group, sections }) => (

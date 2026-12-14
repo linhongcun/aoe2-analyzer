@@ -3,12 +3,10 @@
  * 串联五定位结果头、双页签（沙盘动画 / 步骤清单）、右栏共用计划时间播放器、受控四维曲线、
  * 延展终点快照与同刻单位 PK 导出，并预留可选 practiceSlot 与只读桥接出口。
  */
-import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { civByEn, type Core } from '../../../data';
-import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { civByEn } from '../../../data';
 import { clampStrategyAge, getSandboxEconomyMapModel, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
 import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
-import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult, StartOverrideField } from '../../../domain/customBuildPlanner';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import {
@@ -22,21 +20,17 @@ import { resolveBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import {
   effectiveTimelineEndSec,
   extractSandboxSnapshotAt,
-  type SandboxSnapshotLookup,
-  type SandboxTimeSnapshot,
 } from '../../../domain/sandboxSnapshot';
-import type { SandboxReadingBridge, SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
-import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { BuildMineDepletionCard } from '../BuildMineDepletionCard';
 import { HarassmentReceiptStrip } from '../HarassmentReceiptStrip';
-import { TimelineChart, type TimelineChartPrefs } from '../TimelineChart';
+import { TimelineChart } from '../TimelineChart';
 import { fallbackTimelineSeriesFromSteps, resolveDefaultCursor } from '../timelineChartModel';
 import { buildView } from '../timelineModel';
 import { BlackForestTrialPanel } from './BlackForestTrialPanel';
-import { countDraftOverrides, customBuildConfigKey, customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
+import { countDraftOverrides, customBuildConfigKey, customBuildShareUrl, hasCustomOverrides } from './customBuildCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
-import { previewSteadyState, targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
+import { previewSteadyState, targetAgeTiming } from './plannerAdapter';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
 import { SandboxBaseStage } from './SandboxBaseStage';
 import { SandboxDuelExportModal } from './SandboxDuelExportModal';
@@ -51,54 +45,16 @@ import {
   summarizeDraftBuildingCost,
 } from './SandboxResultFooter';
 import { resolveSandboxStartState } from './sandboxStartState';
+import { SandboxPracticePreviewBar } from './SandboxPracticePreviewBar';
+import { SandboxResultTimePlayer } from './SandboxResultTimePlayer';
+import { SandboxReadingTabs } from './SandboxReadingTabs';
 import { SandboxStepList } from './SandboxStepList';
-import { SandboxTimePlayer } from './SandboxTimePlayer';
+import type { CustomBuildResultProps } from './customBuildResultTypes';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
 import { useSandboxReadingState } from './useSandboxReadingState';
 
 const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
 const AGE_SHORT: Record<2 | 3 | 4, string> = { 2: '封建', 3: '城堡', 4: '帝王' };
-
-export interface CustomBuildResultProps {
-  readonly draft: CustomBuildDraft;
-  readonly resultGeneration: number;
-  readonly result: CustomBuildPlanResult;
-  readonly baseline: CustomBuildPlanResult;
-  readonly recommendations: BaselineRecommendations;
-  readonly trialKind?: 'bf_1v1' | null;
-  readonly blackForestChoke?: BlackForestChokeStatus | null;
-  readonly shareQuery: string;
-  readonly core: Core;
-  readonly ctx: PlannerContext;
-  readonly snapshotLookup?: SandboxSnapshotLookup;
-  readonly hasInvalidHorizon?: boolean;
-  readonly hasOpeningBlocked?: boolean;
-  readonly suppressAlert?: boolean;
-  readonly isDirty?: boolean;
-  readonly isSolving?: boolean;
-  readonly solverError?: boolean;
-  readonly previewOk?: boolean;
-  readonly onGenerate?: () => void;
-  readonly onAdjustStartField?: (field: StartOverrideField) => void;
-  readonly onRecoverStandard?: (triggerEl: HTMLElement | null) => void;
-  readonly renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
-  readonly updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
-  readonly resetOverrides: () => void;
-  readonly setStep: (step: number | null) => void;
-  readonly onEdit: () => void;
-  readonly summaryTotalVillagers?: number | null;
-  readonly summaryTargetAge?: 2 | 3 | 4;
-  readonly onOpenSummary?: () => void;
-  readonly onAddGoldRelocate?: () => void;
-  readonly onRevealHarassment?: () => void;
-  readonly restoredReading?: SandboxReadingSnapshot | null;
-  readonly onSaveReading?: (snap: SandboxReadingSnapshot) => void;
-  readonly onBridgeReady?: (bridge: SandboxReadingBridge) => void;
-  readonly chartPrefs?: TimelineChartPrefs;
-  readonly onChartPrefsChange?: (prefs: TimelineChartPrefs) => void;
-  /** 供下游计时跟练挂载的可选轻量插槽（本视图不渲染任何跟练控件或练习状态） */
-  readonly practiceSlot?: ReactNode;
-}
 
 export function CustomBuildResult(props: CustomBuildResultProps) {
   const {
@@ -108,7 +64,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     onGenerate, onAdjustStartField, onRecoverStandard, renderSnapshotActions, updateOverrides,
     resetOverrides, setStep, onEdit, summaryTotalVillagers = null, summaryTargetAge, onOpenSummary,
     onAddGoldRelocate, onRevealHarassment, restoredReading, onSaveReading, onBridgeReady,
-    chartPrefs, onChartPrefsChange, practiceSlot,
+    chartPrefs, onChartPrefsChange, practiceSlot, practicePanel, practiceMobileBar, practiceDecoration, onDuelOpenChange,
   } = props;
 
   const timeline = result.timeline ?? null;
@@ -184,6 +140,10 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   useEffect(() => {
     onBridgeReady?.(reading.bridge);
   }, [onBridgeReady, reading.bridge]);
+
+  useEffect(() => {
+    onDuelOpenChange?.(duel.open);
+  }, [duel.open, onDuelOpenChange]);
 
   const firstCombatUnitAt = useMemo(
     () =>
@@ -307,19 +267,15 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
       el?.focus({ preventScroll: true });
     });
   };
-  const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
-      e.preventDefault();
-      const next = e.key === 'Home' ? 'animation' : e.key === 'End' ? 'steps' : reading.activeTab === 'animation' ? 'steps' : 'animation';
-      reading.setActiveTab(next);
-      document.getElementById(`sbx-tab-${next}`)?.focus();
-    }
-  };
-
-  const firstStep = reading.orderedSteps[0];
-  const lastStep = reading.orderedSteps[reading.orderedSteps.length - 1];
-  const canStepPrev = Boolean(firstStep && (reading.currentTenth > firstStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== firstStep.stepIndex)));
-  const canStepNext = Boolean(lastStep && (reading.currentTenth < lastStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== lastStep.stepIndex)));
+  const practiceOpen = Boolean(practicePanel);
+  const timePlayer = (
+    <SandboxResultTimePlayer
+      reading={reading}
+      canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
+      sameTickSiblings={sameTickSiblings}
+      narrative={narrative}
+    />
+  );
 
   return (
     <section className={`cbo-result sbx-reading-shell${isDirty ? ' is-stale' : ''}`} aria-labelledby="cbo-result-heading">
@@ -390,39 +346,23 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
           <>
             {practiceSlot}
 
-            <div className="sbx-view-tabs" role="tablist" aria-label="方案阅读视图" onKeyDown={handleTabKeyDown}>
-              <button
-                id="sbx-tab-animation"
-                type="button"
-                role="tab"
-                className={`sbx-tab-btn${reading.activeTab === 'animation' ? ' is-on' : ''}`}
-                aria-selected={reading.activeTab === 'animation'}
-                aria-controls="sbx-panel-animation"
-                tabIndex={reading.activeTab === 'animation' ? 0 : -1}
-                data-testid="sbx-tab-animation"
-                onClick={() => reading.setActiveTab('animation')}
-              >
-                <Icon name="eye" />
-                <span>沙盘动画</span>
-              </button>
-              <button
-                id="sbx-tab-steps"
-                type="button"
-                role="tab"
-                className={`sbx-tab-btn${reading.activeTab === 'steps' ? ' is-on' : ''}`}
-                aria-selected={reading.activeTab === 'steps'}
-                aria-controls="sbx-panel-steps"
-                tabIndex={reading.activeTab === 'steps' ? 0 : -1}
-                data-testid="sbx-tab-steps"
-                onClick={() => reading.setActiveTab('steps')}
-              >
-                <Icon name="list" />
-                <span>步骤清单</span>
-              </button>
-            </div>
+            <SandboxReadingTabs
+              activeTab={reading.activeTab}
+              onSwitch={(next) => {
+                if (practiceDecoration) reading.setAutoFollow(false);
+                reading.setActiveTab(next);
+              }}
+            />
 
-            <div className="sbx-read-grid">
+            <div className={`sbx-read-grid${practiceOpen ? ' is-practice-open' : ''}`}>
               <div className="sbx-read-main">
+                {practiceOpen ? (
+                  <SandboxPracticePreviewBar
+                    currentSec={reading.displaySec}
+                    activeStepLabel={reading.focusedStep ? `（第 ${reading.focusedStep.displayStepNo} 步）` : null}
+                    player={timePlayer}
+                  />
+                ) : null}
                 {reading.activeTab === 'animation' ? (
                   <div id="sbx-panel-animation" role="tabpanel" aria-labelledby="sbx-tab-animation" className="ds-grid">
                     <SandboxBaseStage
@@ -460,33 +400,13 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                       onAutoFollowChange={reading.setAutoFollow}
                       onSelectStep={(idx) => reading.selectStep(idx, { seekToStart: true })}
                       onSeekKeepStep={(sec, announce) => reading.seekSec(sec, { keepSelectedStep: true, announce })}
+                      practiceDecoration={practiceDecoration}
                     />
                   </div>
                 )}
               </div>
 
-              <SandboxTimePlayer
-                currentTenth={reading.currentTenth}
-                displayTenth={reading.displayTenth}
-                effectiveEndTenth={reading.plan.effectiveEndTenth}
-                isHoverPreview={reading.hoverTenth !== null && reading.playback !== 'playing' && !reading.isCursorLocked}
-                playback={reading.playback}
-                rate={reading.rate}
-                canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
-                canStepPrev={canStepPrev}
-                canStepNext={canStepNext}
-                activeStep={reading.focusedStep}
-                sameTickSiblings={sameTickSiblings}
-                narrative={narrative}
-                onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
-                onPause={() => reading.pause(`已暂停在 ${formatSandboxClock(reading.currentSec)}`)}
-                onTogglePlay={reading.togglePlay}
-                onResetToStart={reading.resetToStart}
-                onStepPrev={() => reading.stepBy('prev')}
-                onStepNext={() => reading.stepBy('next')}
-                onRateChange={reading.setRate}
-                onSelectStep={(idx) => reading.selectStep(idx, { seekToStart: true })}
-              />
+              {practiceOpen && practicePanel ? practicePanel : timePlayer}
             </div>
 
             <TimelineChart
@@ -559,7 +479,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         {reading.liveAnnouncement}
       </div>
 
-      <SandboxMobileResultBar
+      {practiceMobileBar ?? (
+        <SandboxMobileResultBar
         isDirty={isDirty}
         previewInvalid={previewInvalid}
         hasInvalidHorizon={hasInvalidHorizon}
@@ -581,7 +502,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         onOpenSummary={onOpenSummary}
         onCopy={copy}
         onOpenDuelCurrent={openDuelCurrent}
-      />
+        />
+      )}
 
       {!isBfTrial && !isDirty && duel.open && timeline && (
         <SandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={resultHeadingText} />

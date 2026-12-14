@@ -1,7 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
-import type { Core } from '../../../data';
-import type { HarassmentMapGoldDefaults } from '../../../domain/buildHarassmentTypes';
-import type { SiteDistances } from '../../../domain/buildSimPhysics';
+import { useState } from 'react';
 import { unitTierOf } from '../../../domain/family';
 import { AGE_SHORT_ZH, AGE_ZH } from '../../../domain/ratings';
 import { cleanBuildingName } from '../../../domain/unitOrder';
@@ -9,6 +6,7 @@ import { BuildingIcon, CostView } from '../../../shared/ui/art';
 import { AgePicker } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitOptionPicker, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
+import { hasActiveInAppLeaveDialog } from '../../../shared/utils/inAppLeaveGuard';
 import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
 import {
   buildingShortfalls,
@@ -18,46 +16,13 @@ import {
   productionBuildingMax,
   type CustomBuildCatalog,
 } from './customBuildCatalog';
+import { fmtRate, PRODUCTION_ROWS_FULL_REASON, QUICK_PRODUCTION_SITES, SpendParts, Stepper, type CustomBuildFormProps } from './customBuildFormControls';
 import { CustomBuildAdvancedSection } from './CustomBuildAdvancedSection';
 import { SandboxStartEditor } from './SandboxStartEditor';
-import type { GoalValidationError, ResolvedOpeningState } from '../../../domain/customBuildPlanner';
-import type { OpeningDecodeError } from './customBuildCodec';
-import type { PlannerPreview } from './plannerAdapter';
-import type { useSandboxStartFlow } from './useSandboxStartFlow';
-
-type Update = (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
-type Preview = PlannerPreview;
 
 const SECONDARY_BUILDING_IDS = new Set([103, 84, 209]);
-const QUICK_PRODUCTION_SITES = [12, 87, 101, 82] as const;
-const PRODUCTION_ROWS_FULL_REASON = '已达 3 条，移除一条后可再添加。停产村民不增加名额。';
-const RES_SHORT = { food: '食', wood: '木', gold: '金', stone: '石' } as const;
-
-const Stepper = ({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) => (
-  <span className="cbo-stepper ds-surface" data-label={label}>
-    <button type="button" aria-label={`${label}减少`} disabled={value <= min} onClick={() => onChange(value - 1)}>
-      <Icon name="minus" />
-    </button>
-    <span className="num nw">{value}</span>
-    <button type="button" aria-label={`${label}增加`} disabled={value >= max} onClick={() => onChange(value + 1)}>
-      <Icon name="plus" />
-    </button>
-  </span>
-);
 const buildingCount = (draft: CustomBuildDraft, id: number) => draft.buildings.find((x) => x.buildingId === id)?.count ?? 0;
-const fmtRate = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/u, '').replace(/\.$/u, ''));
-const spendParts = (spend: { food: number; wood: number; gold: number; stone: number }) =>
-  (Object.entries(RES_SHORT) as [keyof typeof RES_SHORT, string][]).filter(([res]) => spend[res] > 0.004).map(([res, zh]) => `${fmtRate(spend[res])} ${zh}/分`);
-const SpendParts = ({ spend }: { spend: { food: number; wood: number; gold: number; stone: number } }) => (
-  <>
-    {spendParts(spend).map((part, index) => (
-      <Fragment key={part}>
-        {index > 0 ? ' ' : ''}
-        <span className="num nw">{part}</span>
-      </Fragment>
-    ))}
-  </>
-);
+
 
 /** 初始情况与目标情况两段配置；求解输入协议不变，展示与纠错在表单层收敛。 */
 export function CustomBuildForm({
@@ -82,35 +47,14 @@ export function CustomBuildForm({
   updateDraft,
   setTimelineSetting,
   onHorizonInvalidChange,
-}: {
-  draft: CustomBuildDraft;
-  opening: ResolvedOpeningState;
-  openingDecodeError: OpeningDecodeError | null;
-  startFlow: ReturnType<typeof useSandboxStartFlow>;
-  suppressStartAlert?: boolean;
-  catalog: CustomBuildCatalog;
-  core: Core;
-  preview: Preview;
-  isNomadTrial?: boolean;
-  bfValidationError?: GoalValidationError | null;
-  onFocusGoalAnchor?: (anchor: NonNullable<GoalValidationError['focusAnchor']>) => void;
-  onAdoptNomadStart?: () => void;
-  environment?: ReactNode;
-  mapSelector?: ReactNode;
-  onOpenSummary?: () => void;
-  siteDistances?: Partial<SiteDistances>;
-  mapGoldDefaults?: HarassmentMapGoldDefaults;
-  harassmentRevealSignal: number;
-  updateDraft: Update;
-  setTimelineSetting: (key: string, value: string | null) => void;
-  onHorizonInvalidChange: (invalid: boolean) => void;
-}) {
+  guardHorizonIntent,
+}: CustomBuildFormProps) {
   const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
   const focusRow = (index: number) => {
-    requestAnimationFrame(() => document.getElementById(`cbo-prod-unit-${index}`)?.focus());
+    requestAnimationFrame(() => { if (!hasActiveInAppLeaveDialog()) document.getElementById(`cbo-prod-unit-${index}`)?.focus(); });
   };
   const focusAdd = () => {
-    requestAnimationFrame(() => document.getElementById('cbo-add-production')?.focus());
+    requestAnimationFrame(() => { if (!hasActiveInAppLeaveDialog()) document.getElementById('cbo-add-production')?.focus(); });
   };
   const setRow = (index: number, patch: Partial<ProductionGoalRow>, message?: string) =>
     updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.map((x, i) => (i === index ? { ...x, ...patch } : x)) }), { message });
@@ -559,6 +503,7 @@ export function CustomBuildForm({
         updateDraft={updateDraft}
         setTimelineSetting={setTimelineSetting}
         onHorizonInvalidChange={onHorizonInvalidChange}
+        guardHorizonIntent={guardHorizonIntent}
       />
     </div>
   );
