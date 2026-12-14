@@ -10,6 +10,7 @@ import {
   buildSandboxDuelExport,
   defaultOpponentForAge,
   describeStartingScoutControl,
+  effectiveTimelineEndSec,
   extractTimelineKeyNodes,
   findDefaultSnapshotSec,
   findFirstCombatUnitTime,
@@ -17,7 +18,6 @@ import {
   listOpponentCombatUnits,
   parseSandboxTimeInput,
   reconcileSandboxDuelOverrides,
-  timelineEndSec,
   type BenchmarkOpponentPreset,
 } from '../../../domain/sandboxDuelExport';
 import { extractSandboxSnapshotAt, type SandboxSnapshotLookup } from '../../../domain/sandboxSnapshot';
@@ -56,7 +56,7 @@ function resolveModalInitialSec(params: SandboxDuelExportStateInput & { readonly
 export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
   const { core, trees, lookup, timelineA, civA, initialSec } = input;
   const simCtx = useMemo(() => makeSimContext(core.techs, trees), [core.techs, trees]);
-  const maxSec = useMemo(() => timelineEndSec(timelineA), [timelineA]);
+  const maxSec = useMemo(() => effectiveTimelineEndSec(timelineA), [timelineA]);
   const dataVersion = useMemo(() => mixedDataVersion(DATA_SOURCES), []);
 
   const [initSec] = useState<number>(() => resolveModalInitialSec({ initialSec, maxSec, core, trees, lookup, timelineA, civA }));
@@ -67,17 +67,17 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
   const [ovA, setOvA] = useState<SideOverrideState>(EMPTY_OVERRIDE);
   const [opponentCustomized, setOpponentCustomized] = useState(false);
   const [opponent, setOpponent] = useState<OpponentDraftState>(() => {
-    const initSnapA = extractSandboxSnapshotAt(timelineA, initSec, { lookup, civ: civA });
+    const initSnapA = extractSandboxSnapshotAt(timelineA, initSec, { lookup, civ: civA, maxSec });
     const def = defaultOpponentForAge(initSnapA.reachedAge, { core, trees, simCtx });
     return { presetId: def.presetId, civ: def.civ, age: def.age, unitId: def.unitId, qtyDraft: String(def.qty), withStandardTechs: def.withStandardTechs };
   });
 
   const effectiveCivA = ovA.civOverride || civA;
 
-  const snapA = useMemo(() => extractSandboxSnapshotAt(timelineA, activeSec, { lookup, civ: effectiveCivA }), [timelineA, activeSec, lookup, effectiveCivA]);
+  const snapA = useMemo(() => extractSandboxSnapshotAt(timelineA, activeSec, { lookup, civ: effectiveCivA, maxSec }), [timelineA, activeSec, lookup, effectiveCivA, maxSec]);
   const firstCombatA = useMemo(
-    () => findFirstCombatUnitTime(timelineA, { core, trees, civ: effectiveCivA, lookup }),
-    [timelineA, core, trees, effectiveCivA, lookup],
+    () => findFirstCombatUnitTime(timelineA, { core, trees, civ: effectiveCivA, lookup, maxSec }),
+    [timelineA, core, trees, effectiveCivA, lookup, maxSec],
   );
   const keyNodes = useMemo(
     () =>
@@ -128,13 +128,17 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
   });
 
   useEffect(() => {
+    if (timeError) share.reset();
+  }, [timeError, share]);
+
+  useEffect(() => {
     if (!share.copied) return;
     const timer = setTimeout(share.reset, 2200);
     return () => clearTimeout(timer);
   }, [share.copied, share.reset]);
 
   const computeEligibleIds = (atSec: number, effCiv: string, scoutFlag = includeScout) => {
-    const nextSnap = extractSandboxSnapshotAt(timelineA, atSec, { lookup, civ: effCiv });
+    const nextSnap = extractSandboxSnapshotAt(timelineA, atSec, { lookup, civ: effCiv, maxSec });
     const probe = buildSandboxDuelExport({
       mode: 'single',
       core,
@@ -262,8 +266,12 @@ export function useSandboxDuelExportState(input: SandboxDuelExportStateInput) {
     void share.copy(() => new URL(`#${route}`, window.location.href.split('#')[0] || document.baseURI).href);
   };
 
+  const timeEdited = Boolean(timeError) || Math.abs(activeSec - initSec) > 0.05;
+
   return {
     simCtx,
+    initSec,
+    timeEdited,
     maxSec,
     activeSec,
     timeDraft,

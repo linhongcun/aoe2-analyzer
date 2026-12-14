@@ -266,6 +266,11 @@ export function finalizeTimelineSeries(opts: {
     landingEndSec = r1(Math.min(endSec, landingCapturedAt));
   }
 
+  if (horizonSec !== undefined && Number.isFinite(horizonSec) && horizonSec >= 0) {
+    endSec = r1(Math.min(endSec, horizonSec));
+    landingEndSec = r1(Math.min(landingEndSec, endSec));
+  }
+
   const trimmed: TimelineSeriesSample[] = [];
   for (let i = 0; i < rawSamples.length; i++) {
     const s = rawSamples[i]!;

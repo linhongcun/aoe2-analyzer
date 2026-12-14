@@ -173,6 +173,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       return out;
     },
     isLockedConstruction: (construction: object) => locked.has(construction),
+    lockedBuilderCountOf: (construction: object): number => locked.get(construction)?.total ?? 0,
     lockedOriginsOf: (construction: object): Partial<Record<Task, number>> | undefined => locked.get(construction)?.origins,
     progressLocked(construction: object, tick: number, builderMultiplier: number) {
       const meta = locked.get(construction);

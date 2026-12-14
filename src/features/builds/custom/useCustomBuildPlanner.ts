@@ -39,6 +39,7 @@ export type PlannerResultBundle =
   | {
       readonly kind: 'plan';
       readonly trialKind: 'bf_1v1' | null;
+      readonly resultGeneration: number;
       readonly draft: CustomBuildDraft;
       readonly result: CustomBuildPlanResult;
       readonly baseline: CustomBuildPlanResult;
@@ -106,6 +107,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const didCleanInitialHerd = useRef(false);
   const lastUrl = useRef(sp.toString());
   const solveToken = useRef(0);
+  const resultGenRef = useRef(0);
   const lastSolveRef = useRef<{ input: CustomBuildDraft; options: ExecuteSolveOptions } | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baselineCache = useRef(new Map<string, CustomBuildPlanResult>());
@@ -248,6 +250,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         const nextBundle: PlannerResultBundle = {
           kind: 'plan',
           trialKind: isBfTrial ? 'bf_1v1' : null,
+          resultGeneration: ++resultGenRef.current,
           draft: copyDraft(solveInput),
           result,
           baseline,
@@ -464,6 +467,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       setDraft(next);
       const restored: PlannerResultBundle = {
         ...bundleRef.current,
+        resultGeneration: ++resultGenRef.current,
         draft: copyDraft(next),
         result: cached,
         baseline: cached,

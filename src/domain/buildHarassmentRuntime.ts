@@ -51,7 +51,7 @@ export interface HarassmentRuntimeEnv {
   readonly getBuilderMultiplier: () => number;
   readonly getSettlementPopBonus: () => number;
   readonly afford: (cost: Stock) => boolean;
-  readonly pay: (cost: Stock) => void;
+  readonly pay: (cost: Stock, buildingId?: number, builderCount?: number) => void;
   readonly onCampBuildingBuilt: (buildingId: number, popAdded: number) => void;
   readonly onDeposit: DepositCallback;
   readonly lockedOriginCount?: (task: Task) => number;
@@ -104,11 +104,11 @@ export function createHarassmentRuntime(env: HarassmentRuntimeEnv) {
 
   const startBuildingWithWorkers = (gs: MutableGoldState, candidates: readonly WorkerAgent[], atSec: number) => {
     const cost = env.getCampCost(gs.campBuildingId);
-    env.pay(cost);
-    env.multiTcHooks?.onSecondaryCampSpend?.(cloneStock(cost), gs.campBuildingId, atSec);
-    Object.assign(gs, { campCost: cloneStock(cost), campBuildTime: env.getCampBuildTime(gs.campBuildingId), campPaid: true, campPaidAt: atSec, internalStatus: 'building' });
     const sortedCands = [...candidates].sort((a, b) => a.id - b.id);
     const builderCount = (gs.campBuildersCount = Math.min(sortedCands.length, 4));
+    env.pay(cost, gs.campBuildingId, builderCount);
+    env.multiTcHooks?.onSecondaryCampSpend?.(cloneStock(cost), gs.campBuildingId, atSec);
+    Object.assign(gs, { campCost: cloneStock(cost), campBuildTime: env.getCampBuildTime(gs.campBuildingId), campPaid: true, campPaidAt: atSec, internalStatus: 'building' });
     const goldCap = env.getGoldCarryCap(), speed = env.getVillagerSpeed();
     const secDropSec = speed > EPS ? gs.distances.secondaryGoldToTcTiles / speed : 0;
     for (let i = 0; i < sortedCands.length; i++) {

@@ -76,9 +76,11 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
   await expect(page.locator('.cbo-summary-grid')).toContainText('时代赠村');
 
-  // 切目标时代至封建：自动移除城堡与战车并提示脏状态
+  // 切目标时代至封建：先进入编辑态，自动移除城堡与战车并提示脏状态
+  await page.getByTestId('sbx-edit-config-btn').click();
   await page.getByRole('radio', { name: /封建时代/ }).click();
   await expect(page.locator('.cbo-status-line')).toContainText('已从落地建筑移除');
+  await page.getByTestId('sbx-return-plan-btn').click();
   await expect(page.getByTestId('cbo-stale-badge')).toBeVisible();
 
   // 匈奴封建斥候免房与高棉免前置提示
@@ -87,6 +89,7 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await expect(page.locator('.cbo-result-head')).toContainText('匈奴不需要');
   await expect(page.locator('[data-series="stone"]')).toHaveCount(0);
 
+  await page.getByTestId('sbx-edit-config-btn').click();
   await pickCiv(page, '#bociv', 'Khmer');
   await expect(page.locator('.cbo-form')).toContainText('高棉升时代免前置建筑');
 });
@@ -96,13 +99,15 @@ test('自由推演推鹿摘要胶囊、默认折叠标量微调（无四维分�
     ready: '.cbo-result',
     viewport: { width: 1280, height: 900 },
   });
+  await page.getByTestId('sbx-edit-config-btn').click();
   await ensureAdvExpanded(page);
   await page.getByRole('radio', { name: '3 鹿' }).click();
+  await page.getByTestId('sbx-return-plan-btn').click();
   await expect(page.getByTestId('cbo-stale-badge')).toBeVisible();
   await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
-  await page.locator('.cbo-steady .cbo-generate').click();
+  await page.getByTestId('cbo-stale-regenerate').click();
   await expect.poll(() => hashParams(page.url()).get('deer')).toBe('3');
-  await expect(page.getByTestId('cbo-adv-toggle')).toContainText('推 3 鹿');
+  await expect(page.locator('.cbo-result-head .note')).toContainText('3 鹿');
 
   const ovToggle = page.getByTestId('cbo-overrides-toggle');
   await expect(ovToggle).toHaveAttribute('aria-expanded', 'false');
@@ -141,16 +146,18 @@ test('市场 3 选预设、观察终点折叠清零、封建过渡与波希米�
   });
   await expect(page.locator('.cbo-mkt-ledger')).toContainText('市场交易：买入');
 
+  await page.getByTestId('sbx-edit-config-btn').click();
   await ensureAdvExpanded(page);
   await page.locator('[data-horizon-opt="custom"]').click();
   await page.locator('#cbo-horizon-input').fill('99');
   await expect(page.getByTestId('cbo-horizon-alert')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(1);
-  // 收起高级设置立即清零并解锁 2 键操作栏与主按钮
+  // 收起高级设置立即清零并解锁主按钮与返回结果后的复制链接
   await page.getByTestId('cbo-adv-toggle').click();
   await expect(page.getByTestId('cbo-horizon-alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /重新生成方案|生成开局方案/ }).first()).toBeEnabled();
+  await page.getByTestId('sbx-return-plan-btn').click();
   await expect(page.getByRole('button', { name: '复制链接' }).first()).toBeEnabled();
-  await expect(page.getByRole('button', { name: /重新生成方案|生成开局方案/ })).toBeEnabled();
 
   // 法兰克 4 斥候转城、阿兹特克无斥候与波希米亚城堡火枪手
   await openHash('/sandbox?v=1&civ=Franks&bld=101:2&tech=14,202&prod=83:109:1,38:101:2&ft=448:101:1:4', {
@@ -160,6 +167,7 @@ test('市场 3 选预设、观察终点折叠清零、封建过渡与波希米�
   await expect(page.getByRole('heading', { name: '封建军事过渡四节点' })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-adv-nodes')).toContainText('4 新 + 1 开局侦察');
 
+  await page.getByTestId('sbx-edit-config-btn').click();
   await pickCiv(page, '#bociv', 'Aztecs');
   await ensureAdvExpanded(page);
   await page.getByRole('switch', { name: /先出封建兵压制，再转城堡/ }).click();
@@ -180,6 +188,7 @@ test('外部骚扰 3 选预设、互斥清空、多文明补营与旧自由推�
     ready: '.cbo-result',
     viewport: { width: 1280, height: 900 },
   });
+  await page.getByTestId('sbx-edit-config-btn').click();
   await ensureAdvExpanded(page);
 
   const raidBtn = page.locator('[data-harass-preset="scout-wood-1030"]');
@@ -195,8 +204,11 @@ test('外部骚扰 3 选预设、互斥清空、多文明补营与旧自由推�
   await expect(tcBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(campBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(raidBtn).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('sbx-return-plan-btn').click();
   await expect(page.getByTestId('harass-receipt-strip')).toBeVisible();
   await expect(page.getByTestId('harass-compare-baseline')).toHaveCount(0);
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await ensureAdvExpanded(page);
   await page.getByTestId('harass-clear-all').click();
   await expect(raidBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(tcBtn).toHaveAttribute('aria-pressed', 'false');
@@ -207,6 +219,7 @@ test('外部骚扰 3 选预设、互斥清空、多文明补营与旧自由推�
   await expect(page.getByTestId('harass-total-vil-sec')).toContainText('230.4 村民秒');
 
   await openHash('/sandbox?v=1&civ=Japanese&map=arena&bld=101:2&prod=83:109:1&ev=gr:720:c', { ready: '.cbo-result' });
+  await page.getByTestId('sbx-edit-config-btn').click();
   await ensureAdvExpanded(page);
   await expect(page.getByTestId('harass-camp-hint')).toContainText('50 木');
   await pickCiv(page, '#bociv', 'Armenians');

@@ -5,6 +5,7 @@
 export {
   NON_COMBAT_ECO_UNIT_IDS,
   VILLAGER_FORM_UNIT_IDS,
+  effectiveTimelineEndSec,
   extractSandboxSnapshotAt,
   netEcoSurplusOf,
   symmetricRound,
