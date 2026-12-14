@@ -201,12 +201,16 @@ test('亚美尼亚1802/359/567/921分两步、勃艮第/印度斯坦、跨代、
   expect(crossDuel.input.a.age).toBe('3');
   expect(crossDuel.input.b.age).toBe('4');
 
-  // 3. 丹麦 4 行 2712+588+6+546：生产完整保留 4 行，PK fail-closed 阻断并明示 3 行上限
+  // 3. 丹麦 4 行 2712+588+6+546：生产完整保留 4 行，PK fail-closed 阻断并明示 3 行上限，且 partial-notes 语义无障碍零违规
   await openHash('/formations?civ=Danes&age=4&route=danes-jomsviking-so-skirmisher&kind=siege&eg=1&act=2712.588.6.546', {
     ready: '#fm-production',
   });
   await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.getByTestId('fm-partial-notes')).toContainText('3 行上限');
+  const partialNotes = page.locator('[role="status"] > ul.formation-partial-notes[data-testid="fm-partial-notes"]');
+  await expect(partialNotes).toHaveCount(1);
+  await expect(partialNotes).toContainText('3 行上限');
+  expect(await partialNotes.getAttribute('role')).toBeNull();
+  await expectAxeClean(page, { include: '[data-testid="formations-page"]', label: '丹麦 4 行部分支持态 Axe' });
   expect(await page.locator('#fm-production').getAttribute('href')).toContain('546%3A101%3A1');
 
   // 4. 西西里无 act 独立 field=1 停 331，及敌方 Franks 569+331 显式阻断 PK 不测成纯 569
