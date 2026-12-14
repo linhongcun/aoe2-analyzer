@@ -118,6 +118,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(page.getByRole('tablist', { name: '方案阅读视图' })).toBeVisible();
       await check(page.locator('[data-testid="cbo-lock-ab"]')).toHaveCount(0);
       await check(page.locator('.cbo-actions button')).toHaveCount(3);
+      await page.locator('[data-testid="sbx-ms-last_unit"]').click();
       await page.locator('[data-testid="cbo-steady-duel-btn"]').click();
       await check(page.locator('[data-testid="sde-modal"]')).toBeVisible();
       const goDuel = page.locator('[data-testid="sde-go-duel"]');
