@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'burmese-champion-skirmisher';
 const FIRST_ROUTE_ID = 'burmese-elephant-skirmisher';
@@ -33,8 +34,8 @@ function expectBurmeseDuelQuery(params: URLSearchParams): void {
     age: '4',
     techs: [],
     rows: [
-      { uid: '567', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '567', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
   });
   expect(decoded.input.a.techs).not.toContain('627');
@@ -165,10 +166,10 @@ test('缅甸冠军掷矛单位资料回焦与双工具等价带入（双宽双�
       }
 
       await expect(page.locator('#fm-duel')).toHaveCount(0);
-      const productionHref = await page.locator('#fm-production').getAttribute('href');
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
       expectBurmeseProductionQuery(queryFromHref(productionHref!));
-      await page.locator('#fm-production').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectBurmeseProductionQuery(hashParams(page));
 

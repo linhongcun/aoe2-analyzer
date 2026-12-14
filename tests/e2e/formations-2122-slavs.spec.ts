@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const CIV = 'Slavs';
 const FIRST_ID = 'slavs-boyar-heavy-scorpion';
@@ -36,8 +37,8 @@ const ROUTES: readonly RouteDef[] = [
     title: FIRST_TITLE,
     weakness: FIRST_WEAKNESS,
     rows: [
-      { uid: '878', qty: '10' },
-      { uid: '542', qty: '10' },
+      { uid: '878', qty: '15' },
+      { uid: '542', qty: '15' },
     ],
     productionRows: [
       { unit: 878, building: 82, count: '1' },
@@ -64,8 +65,8 @@ const ROUTES: readonly RouteDef[] = [
     title: THIRD_TITLE,
     weakness: THIRD_WEAKNESS,
     rows: [
-      { uid: '359', qty: '10' },
-      { uid: '542', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '542', qty: '15' },
     ],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
@@ -155,7 +156,7 @@ function expectSlavsProductionQuery(params: URLSearchParams, route: RouteDef): v
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Slavs formation production href');
   return { duel, production };
 }
@@ -213,8 +214,8 @@ async function expectFirstChoicePanel(page: Page): Promise<void> {
   await expect(panel.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 test('斯拉夫原锚点单向 replace、中性入口、三签切换与共现弩炮双卡独立回焦', async ({ page, openHash }) => {
@@ -271,7 +272,7 @@ test('斯拉夫三卡双工具默认链接逐项解码并实点带入', async ({
     const initialActions = await readActionHrefs(page);
     expect(initialActions.duel).toBeNull();
     expectSlavsProductionQuery(queryFromHref(initialActions.production), route);
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectSlavsProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {
@@ -310,12 +311,12 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '精锐掷矛手', '6');
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '878');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '6');
-    await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-    await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+    await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+    await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
     let edited = decodeMixedDuel(hashParams(page));
     expect(edited.input.a.rows).toEqual([
-      { uid: '878', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '878', qty: '15' },
+      { uid: '6', qty: '15' },
     ]);
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toBeVisible();
     await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
@@ -334,8 +335,8 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
     edited = decodeMixedDuel(hashParams(page));
     expect(edited.input.a.techs).not.toContain('377');
     expect(edited.input.a.rows).toEqual([
-      { uid: '878', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '878', qty: '15' },
+      { uid: '6', qty: '15' },
     ]);
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toHaveCount(0);
     const calculate = page.getByRole('button', { name: calculateName, exact: true });
@@ -357,7 +358,7 @@ test('斯拉夫首卡生产手换掷矛保留城堡、改用靶场且返回不�
   test.setTimeout(120_000);
   await openHash(directRoute(FIRST_ROUTE), { ready: `#formation-${FIRST_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectSlavsProductionQuery(hashParams(page), FIRST_ROUTE);
   await pickUnitInDialog(page, '#production-unit-1', '需求 2 单位', '精锐掷矛手', '6');

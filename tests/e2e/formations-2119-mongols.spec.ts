@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const MANGUDAI_ID = 'mongols-mangudai-steppe-siege';
 const ZERO_CASTLE_ID = 'mongols-hca-zero-castle';
@@ -26,8 +27,8 @@ const ROUTES = [
       { id: 1372, zh: '精锐草原枪兵' },
     ],
     duelRows: [
-      { uid: '561', qty: '10' },
-      { uid: '441', qty: '10' },
+      { uid: '561', qty: '15' },
+      { uid: '441', qty: '15' },
     ],
     productionRows: [
       { unit: 561, building: 82, count: '1' },
@@ -45,8 +46,8 @@ const ROUTES = [
       { id: 441, zh: '翼骑兵' },
     ],
     duelRows: [
-      { uid: '474', qty: '10' },
-      { uid: '1372', qty: '10' },
+      { uid: '474', qty: '15' },
+      { uid: '1372', qty: '15' },
     ],
     productionRows: [
       { unit: 474, building: 87, count: '1' },
@@ -124,7 +125,7 @@ function expectMongolsProductionQuery(params: URLSearchParams, route: MongolsRou
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Mongols formation production href');
   return { duel, production };
 }
@@ -156,8 +157,8 @@ async function expectRouteCard(page: Page, route: MongolsRoute): Promise<void> {
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectEntityRoundTrip(
@@ -272,7 +273,7 @@ test('蒙古两卡双工具默认带入方案一且均不预装攻城器', async
     await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(actions);
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectMongolsProductionQuery(hashParams(page), route);

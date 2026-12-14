@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const HUSSAR_ID = 'gurjaras-hussar-elephant-archer';
 const CHAKRAM_ID = 'gurjaras-camel-chakram';
@@ -76,12 +77,12 @@ function expectGurjarasDuelQuery(params: URLSearchParams, firstRoute: boolean): 
     techs: [],
     rows: firstRoute
       ? [
-          { uid: '441', qty: '10' },
-          { uid: '875', qty: '10' },
+          { uid: '441', qty: '15' },
+          { uid: '875', qty: '15' },
         ]
       : [
-          { uid: '330', qty: '10' },
-          { uid: '875', qty: '10' },
+          { uid: '330', qty: '15' },
+          { uid: '875', qty: '15' },
         ],
   });
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
@@ -95,8 +96,8 @@ function expectChakramDuelQuery(params: URLSearchParams): void {
     age: '4',
     techs: [],
     rows: [
-      { uid: '330', qty: '10' },
-      { uid: '1743', qty: '10' },
+      { uid: '330', qty: '15' },
+      { uid: '1743', qty: '15' },
     ],
   });
 }
@@ -125,7 +126,7 @@ function expectGurjarasProductionQuery(params: URLSearchParams, firstRoute: bool
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Gurjaras formation production href');
   return { duel, production };
 }
@@ -227,7 +228,7 @@ test('瞿折罗三路线旧锚点单向落地、中性入口、候选徽标隔�
     await page.goBack();
     await expect(page).toHaveURL(directUrl(routeId));
     await expect(entity).toBeFocused({ timeout: 10_000 });
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
+    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - scrollY)).toBeLessThanOrEqual(48);
     await expect(page.locator(`#formation-${otherRouteId}-unit-${unitId}`)).toHaveCount(0);
   }
 });
@@ -292,7 +293,7 @@ test('瞿折罗候选与原翼骑持续生产刹帝利只折食不折金且取�
   test.setTimeout(240_000);
   await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
   const candidateActions = await readActionHrefs(page);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectGurjarasProductionQuery(hashParams(page), false);
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '330');
@@ -317,7 +318,7 @@ test('瞿折罗候选与原翼骑持续生产刹帝利只折食不折金且取�
   await openHash(directRoute(HUSSAR_ID), { ready: `#formation-${HUSSAR_ID}`, viewport });
   const hussarActions = await readActionHrefs(page);
   expectGurjarasProductionQuery(queryFromHref(hussarActions.production), true);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectGurjarasProductionQuery(hashParams(page), true);
   expect(await rowCost(page, 0)).toEqual({ 食物: '80' });

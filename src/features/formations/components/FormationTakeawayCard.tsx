@@ -4,6 +4,7 @@ import { civByEn } from '../../../data';
 import { DATA_PATCH } from '../../../data/sources';
 import type {
   DirectedFormationProjection,
+  FormationBatchProjection,
   FormationCatalog,
   FormationEntityLink,
   FormationReadinessContinuation,
@@ -13,7 +14,7 @@ import { entityCivLink } from '../../../domain/civRoute';
 import type { Cost } from '../../../domain/types';
 import { BuildingIcon, RK, StatIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import type { FormationActionsDescription } from '../logic/formationActions';
+import { describeBatchFormationActions } from '../logic/formationActions';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 
 export type RememberEntityFn = (
@@ -85,32 +86,40 @@ function entityFromHref(href: string, zh: string): FormationEntityLink {
 interface FormationTakeawayCardProps {
   readonly view: FormationRouteView;
   readonly directed: DirectedFormationProjection;
-  readonly actions: FormationActionsDescription;
+  readonly batch: FormationBatchProjection;
   readonly civ: string;
   readonly catalog: FormationCatalog;
   readonly editorOpen: boolean;
   readonly projectionPending?: boolean;
+  readonly hasLocalDraftError?: boolean;
   readonly costNotesOpen: boolean;
   readonly onCostNotesOpenChange: (open: boolean) => void;
   readonly onToggleExample: () => void;
+  readonly onOpenProductionModal: () => void;
+  readonly onToggleUnlockTech: (techId: number, zh: string) => void;
   readonly onEntityClick: RememberEntityFn;
 }
 
 export function FormationTakeawayCard({
   view,
   directed,
-  actions,
+  batch,
   civ,
   catalog,
   editorOpen,
   projectionPending = false,
+  hasLocalDraftError = false,
   costNotesOpen,
   onCostNotesOpenChange,
   onToggleExample,
+  onOpenProductionModal,
+  onToggleUnlockTech,
   onEntityClick,
 }: FormationTakeawayCardProps) {
   const { route } = view;
-  const { readiness, duel, exampleSpec } = directed;
+  const { readiness, exampleSpec } = directed;
+  const { evaluation, duel, production } = batch;
+  const actions = describeBatchFormationActions(batch);
   const ourCivZh = civByEn(civ)?.zh ?? civ;
   const notesId = `formation-${route.id}-cost-notes`;
   const notesButtonId = `formation-${route.id}-cost-notes-button`;
@@ -122,13 +131,27 @@ export function FormationTakeawayCard({
     ? duel.trebuchetExcluded
       ? '仅测野战单位 · 生产完整'
       : 'PK 与生产均可带入'
-    : actions.productionHref
+    : actions.canOpenProductionModal
       ? '仅持续生产'
       : '暂不可测算';
 
   const bSide = duel.bSide;
   const bCivZh = bSide ? (civByEn(bSide.civ)?.zh ?? bSide.civ) : '';
   const exampleActive = directed.enemy.mode === 'kind' && directed.enemy.exampleActive;
+  const activeTier = evaluation.activeTier;
+  const qtyByUnit = new Map(activeTier?.rows.map((r) => [r.unitId, r.qty]) ?? []);
+  const missingUnlockByUnit = new Map<number, string>();
+  if (evaluation.pricingStatus === 'unlock-required') {
+    for (const unlock of evaluation.missingUnlocks) {
+      for (const uid of unlock.affectedUnitIds) missingUnlockByUnit.set(uid, unlock.zh);
+    }
+  }
+
+  const ourTechText = duel.aTechIds.length
+    ? `我方已研${duel.aTechIds.map((tid) => catalog.core.techById[tid]?.zh ?? tid).join('、')}，对手未选战斗科技。`
+    : '双方均未选战斗科技。';
+  const canLaunchDuel = Boolean(actions.duelHref && !hasLocalDraftError && !projectionPending);
+  const canLaunchProd = Boolean(actions.canOpenProductionModal && !hasLocalDraftError && !projectionPending);
 
   return (
     <div className="fm-takeaway-wrap" data-testid="fm-takeaway-card">
@@ -153,11 +176,20 @@ export function FormationTakeawayCard({
         <div className="fm-side-summary">
           <div className="fm-side-label">
             我方 · {ourCivZh} · {AGE_FULL[directed.ourAge]}
+            {activeTier && (
+              <>
+                {' · '}
+                <span className="num nw">
+                  {activeTier.shortLabel}档 {evaluation.total} 名
+                </span>
+              </>
+            )}
           </div>
           <div className="fm-side-units">
             {directed.effectiveOurEntities.map((entity) => {
               const unit = catalog.core.unitById[entity.id];
               const domId = formationEntityDomId(route.id, entity, 'takeaway-our');
+              const qty = qtyByUnit.get(entity.id);
               return (
                 <Link
                   key={entity.id}
@@ -168,161 +200,230 @@ export function FormationTakeawayCard({
                 >
                   {unit && <UnitIcon u={unit} />}
                   <span>{entity.zh}</span>
+                  {qty !== undefined && <b className="num nw">{qty} 名</b>}
                 </Link>
               );
             })}
           </div>
-          <p className="fm-side-meta">
-            <span>
-              战斗科技：
-              {directed.activeTechIds.length
-                ? directed.activeTechIds.map((tid) => catalog.core.techById[tid]?.zh ?? tid).join('、')
-                : '默认不另选'}
-            </span>
-            {actions.duelHref && (
-              <span>
-                {' · '}每行 <span className="num nw">10 名</span>（仅供试算）
-              </span>
-            )}
-          </p>
+          {activeTier && activeTier.totalSurplusQty > 0 && !projectionPending && (
+            <p className="fm-side-meta" data-testid="fm-takeaway-surplus-note">
+              目标 <span className="num nw">{evaluation.total} 名</span>，实际训练{' '}
+              <span className="num nw">{activeTier.totalDeliveredQty} 名</span>。多出的{' '}
+              <span className="num nw">{activeTier.totalSurplusQty} 名</span>留队，不进 PK。
+            </p>
+          )}
         </div>
 
-        {bSide ? (
-          <div className="fm-side-summary fm-side-enemy" data-testid="fm-takeaway-enemy">
-            <div className="fm-side-label">
-              {bSide.isExample ? '示例对手' : bSide.seenOnly ? '敌方（仅测所见）' : '敌方'} · {bCivZh} · {AGE_FULL[bSide.age]}
-            </div>
-            <div className="fm-side-units">
-              {bSide.unitIds.map((uid) => {
-                const unit = catalog.core.unitById[uid];
-                const href = entityCivLink('unit', uid, bSide.civ);
-                const entity: FormationEntityLink = { id: uid, kind: 'unit', zh: unit?.zh ?? String(uid), href };
-                const domId = formationEntityDomId(route.id, entity, 'takeaway-enemy');
-                return (
-                  <Link
-                    key={uid}
-                    id={domId}
-                    className="fm-unit-link"
-                    to={href}
-                    onClick={(event) => onEntityClick(event, civ, route.id, entity, href, domId)}
+        {projectionPending ? (
+          <div className="fm-batch-pending" role="status" data-testid="fm-takeaway-pending">
+            <p>正在核对兵种和训练费…</p>
+            <p className="fm-batch-pending-sub">已保留你的选择，核对完成后再测算。</p>
+          </div>
+        ) : !editorOpen ? (
+          <div className="fm-destinations-grid">
+            <div className="fm-dest-card" data-testid="fm-dest-duel">
+              <h5>单位 PK</h5>
+              {bSide ? (
+                <div className="fm-side-summary fm-side-enemy" data-testid="fm-takeaway-enemy">
+                  <div className="fm-side-label">
+                    {bSide.isExample ? '示例对手' : bSide.seenOnly ? '敌方（仅测所见）' : '敌方'} · {bCivZh} · {AGE_FULL[bSide.age]}
+                  </div>
+                  <div className="fm-side-units">
+                    {bSide.unitIds.map((uid) => {
+                      const unit = catalog.core.unitById[uid];
+                      const href = entityCivLink('unit', uid, bSide.civ);
+                      const entity: FormationEntityLink = { id: uid, kind: 'unit', zh: unit?.zh ?? String(uid), href };
+                      const domId = formationEntityDomId(route.id, entity, 'takeaway-enemy');
+                      return (
+                        <Link
+                          key={uid}
+                          id={domId}
+                          className="fm-unit-link"
+                          to={href}
+                          onClick={(event) => onEntityClick(event, civ, route.id, entity, href, domId)}
+                        >
+                          {unit && <UnitIcon u={unit} />}
+                          <span>{entity.zh}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                  <p className="fm-side-meta">
+                    按每行 <span className="num nw">10 名</span>试算
+                    {bSide.isExample ? ' · 侦察信息未知' : ''}
+                    {bSide.seenOnly ? ' · 只测所见主力，未计未知搭档。' : ''}
+                  </p>
+                </div>
+              ) : (
+                <div className="fm-side-summary fm-side-unknown" data-testid="fm-takeaway-unknown-enemy">
+                  <div className="fm-side-label">对手 · 未知</div>
+                  <p className="fm-side-meta">
+                    {actions.enemyGateHint ?? '尚未确认对手主力，暂不能定向 PK。'}
+                  </p>
+                </div>
+              )}
+
+              <p className="fm-side-meta">{ourTechText}</p>
+
+              {exampleSpec && (
+                <div className="fm-example-box" data-testid="fm-example-box">
+                  <div className="fm-example-copy">
+                    <b>
+                      示例 · {civByEn(exampleSpec.civ)?.zh ?? exampleSpec.civ} · {AGE_FULL[exampleSpec.age]} · {exampleSpec.unitZh}
+                    </b>
+                    <span>
+                      {exampleSpec.limited
+                        ? '封建攻城仅限库曼攻城锤，不能外推到其他文明。'
+                        : exampleActive
+                          ? '已启用示例对手，仍标记侦察信息未知。'
+                          : '只知道对手类型。选用具名示例后才能试算。'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`fm-btn fm-btn-sm${exampleActive ? ' is-selected' : ''}`}
+                    data-testid={exampleActive ? 'fm-remove-example' : 'fm-use-example'}
+                    aria-pressed={exampleActive}
+                    onClick={onToggleExample}
                   >
-                    {unit && <UnitIcon u={unit} />}
-                    <span>{entity.zh}</span>
-                  </Link>
-                );
-              })}
+                    {exampleActive ? '移除示例' : '选用这个示例'}
+                  </button>
+                </div>
+              )}
+
+              {actions.trebuchetNote && (
+                <div className="fm-trebuchet-box" data-testid="fm-trebuchet-note">
+                  <p className="fm-trebuchet-field-list">
+                    上场：
+                    {duel.aFieldRows.map((r) => `${r.unitZh} ${r.qty} 名`).join('、')}
+                  </p>
+                  <p id="fm-trebuchet-note" className="fm-trebuchet-note" role="status">
+                    {actions.trebuchetNote}
+                  </p>
+                </div>
+              )}
+
+              {actions.fastFallbackNotice && (
+                <p className="fm-fast-fallback-note" role="status" data-testid="fm-fast-fallback-note">
+                  {actions.fastFallbackNotice}
+                </p>
+              )}
+
+              {actions.partialNotes.length > 0 && (
+                <div role="status">
+                  <ul className="formation-partial-notes" data-testid="fm-partial-notes">
+                    {actions.partialNotes.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {!canLaunchDuel && actions.duelBlockedReason && !actions.partialNotes.length && (
+                <p id="fm-empty-duel-hint" className="fm-empty-duel-hint" data-testid="fm-empty-duel-hint">
+                  {actions.duelBlockedReason}
+                </p>
+              )}
+              {!canLaunchDuel && !actions.duelBlockedReason && actions.enemyGateHint && !actions.partialNotes.length && (
+                <p id="fm-empty-duel-hint" className="fm-empty-duel-hint" data-testid="fm-empty-duel-hint">
+                  {actions.enemyGateHint}
+                </p>
+              )}
+
+              {duel.needsUnlock && evaluation.missingUnlocks.length > 0 && (
+                <div className="fm-dest-fix-row">
+                  {evaluation.missingUnlocks
+                    .filter((u) => u.selectable)
+                    .map((u) => (
+                      <button
+                        key={u.techId}
+                        type="button"
+                        className="fm-btn fm-btn-sm"
+                        onClick={() => onToggleUnlockTech(u.techId, u.zh)}
+                      >
+                        假设已研究{u.zh}
+                      </button>
+                    ))}
+                </div>
+              )}
+
+              {canLaunchDuel && actions.duelHref && (
+                <Link
+                  id="fm-duel"
+                  className="formation-action formation-action-primary"
+                  data-testid="fm-duel-link"
+                  to={actions.duelHref}
+                  onClick={(event) =>
+                    onEntityClick(
+                      event,
+                      civ,
+                      route.id,
+                      { id: 0, kind: 'unit', zh: actions.duelLabel, href: actions.duelHref! },
+                      actions.duelHref,
+                      'fm-duel',
+                    )
+                  }
+                >
+                  <Icon name="swords" />
+                  <span>{actions.duelLabel}</span>
+                </Link>
+              )}
             </div>
-            <p className="fm-side-meta">
-              战斗科技：默认不另选 · 每行 <span className="num nw">10 名</span>
-              {bSide.isExample ? ' · 侦察信息未知' : ''}
-              {bSide.seenOnly ? ' · 未计未知搭档' : ''}
-            </p>
-          </div>
-        ) : (
-          <div className="fm-side-summary fm-side-unknown" data-testid="fm-takeaway-unknown-enemy">
-            <div className="fm-side-label">对手 · 未知</div>
-            <p className="fm-side-meta">
-              {directed.enemy.mode === 'none'
-                ? '尚未侦察。不会自动补入对手或满科技。'
-                : directed.enemy.mode === 'kind'
-                  ? '仅知大类，不自动代填具体对手。'
-                  : '搭档还不清楚，暂不自动生成对战。'}
-            </p>
-          </div>
-        )}
 
-        {exampleSpec && !editorOpen && (
-          <div className="fm-example-box" data-testid="fm-example-box">
-            <div className="fm-example-copy">
-              <b>
-                示例 · {civByEn(exampleSpec.civ)?.zh ?? exampleSpec.civ} · {AGE_FULL[exampleSpec.age]} · {exampleSpec.unitZh}
-              </b>
-              <span>
-                {exampleSpec.limited
-                  ? '封建攻城仅限库曼攻城锤，不能外推到其他文明。'
-                  : exampleActive
-                    ? '已启用示例对手，仍标记侦察信息未知。'
-                    : '仅知大类时不会默认带入对手，需手动选用此示例。'}
-              </span>
+            <div className="fm-dest-card" data-testid="fm-dest-production">
+              <h5>持续生产</h5>
+              <p className="fm-dest-copy">按我方专用建筑测算。只带兵种、训练点、座数和适用科技。</p>
+              <p className="fm-side-meta">默认每行 1 座，可调整或暂停。满产比例可能与本批不同。</p>
+
+              {production.queueError && (
+                <p className="fm-inline-error-text" role="alert" data-testid="fm-queue-error">
+                  {production.queueError}
+                </p>
+              )}
+
+              {!production.queueError && production.blockedReason && (
+                <p className="fm-empty-duel-hint" data-testid="fm-prod-blocked-hint">
+                  {production.blockedReason}
+                </p>
+              )}
+
+              {production.needsUnlock && evaluation.missingUnlocks.length > 0 && (
+                <div className="fm-dest-fix-row">
+                  {evaluation.missingUnlocks
+                    .filter((u) => u.selectable)
+                    .map((u) => (
+                      <button
+                        key={u.techId}
+                        type="button"
+                        className="fm-btn fm-btn-sm"
+                        onClick={() => onToggleUnlockTech(u.techId, u.zh)}
+                      >
+                        假设已研究{u.zh}
+                      </button>
+                    ))}
+                </div>
+              )}
+
+              {canLaunchProd && (
+                <button
+                  type="button"
+                  id="fm-production-confirm"
+                  className="formation-action formation-action-secondary"
+                  data-testid="fm-production-confirm"
+                  data-production-href={actions.productionHref ? `#${actions.productionHref}` : undefined}
+                  onClick={onOpenProductionModal}
+                >
+                  <Icon name="factory" />
+                  <span>{production.queueError ? '重新确认生产建筑' : '确认生产建筑'}</span>
+                </button>
+              )}
             </div>
-            <button
-              type="button"
-              className={`fm-btn fm-btn-sm${exampleActive ? ' is-selected' : ''}`}
-              data-testid={exampleActive ? 'fm-remove-example' : 'fm-use-example'}
-              aria-pressed={exampleActive}
-              onClick={onToggleExample}
-            >
-              {exampleActive ? '移除示例' : '选用这个示例'}
-            </button>
           </div>
-        )}
-
-        {!editorOpen && !projectionPending && actions.trebuchetNote && (
-          <p id="fm-trebuchet-note" className="fm-trebuchet-note" role="status" data-testid="fm-trebuchet-note">
-            {actions.trebuchetNote}
-          </p>
-        )}
-
-        {!editorOpen && !projectionPending && actions.partialNotes.length > 0 && (
-          <div role="status">
-            <ul className="formation-partial-notes" data-testid="fm-partial-notes">
-              {actions.partialNotes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {!editorOpen && !projectionPending && actions.emptyDuelHint && (
-          <p id="fm-empty-duel-hint" className="fm-empty-duel-hint" data-testid="fm-empty-duel-hint">
-            {actions.emptyDuelHint}
-          </p>
-        )}
-
-        {!editorOpen && !projectionPending && (
-          <div className={`formation-actions${actions.duelHref && actions.productionHref ? ' has-two' : ''}`}>
-            {actions.duelHref && (
-              <Link
-                id="fm-duel"
-                className="formation-action formation-action-primary"
-                data-testid="fm-duel-link"
-                to={actions.duelHref}
-                onClick={(event) =>
-                  onEntityClick(event, civ, route.id, { id: 0, kind: 'unit', zh: actions.duelLabel, href: actions.duelHref! }, actions.duelHref, 'fm-duel')
-                }
-              >
-                <Icon name="swords" />
-                <span>{actions.duelLabel}</span>
-              </Link>
-            )}
-            {actions.productionHref && (
-              <Link
-                id="fm-production"
-                className="formation-action formation-action-secondary"
-                data-testid="fm-production-link"
-                to={actions.productionHref}
-                onClick={(event) =>
-                  onEntityClick(
-                    event,
-                    civ,
-                    route.id,
-                    { id: 0, kind: 'building', zh: '持续生产测算', href: actions.productionHref! },
-                    actions.productionHref,
-                    'fm-production',
-                  )
-                }
-              >
-                <Icon name="factory" />
-                <span>持续生产测算</span>
-              </Link>
-            )}
-          </div>
-        )}
+        ) : null}
 
         {!editorOpen && !projectionPending && (
           <p className="fm-takeaway-foot">
-            持续生产只算我方，每行 <span className="num nw">1 座</span> · 游戏数据{' '}
-            <span className="num nw">DE {DATA_PATCH.build}</span> · 测算页改动不回写
+            持续生产按专用建筑测算 · 游戏数据 <span className="num nw">DE {DATA_PATCH.build}</span> · 测算页改动不回写
           </p>
         )}
       </section>
@@ -334,6 +435,7 @@ export function FormationTakeawayCard({
             const building = catalog.core.buildingById[queue.buildingId];
             const entity: FormationEntityLink = { id: queue.buildingId, kind: 'building', zh: queue.buildingZh, href: queue.href };
             const domId = `formation-${route.id}-queue-${queue.unitId}-building-${queue.buildingId}`;
+            const needUnlockZh = missingUnlockByUnit.get(queue.unitId);
             return (
               <Link
                 key={`${queue.unitId}-${queue.buildingId}-${index}`}
@@ -346,6 +448,11 @@ export function FormationTakeawayCard({
                 <span>
                   {queue.unitZh} · {queue.buildingZh} <span className="num nw">1 座</span>
                 </span>
+                {needUnlockZh && (
+                  <small className="fm-queue-unlock-tag" data-testid={`fm-queue-unlock-${queue.unitId}`}>
+                    需先研究{needUnlockZh}
+                  </small>
+                )}
                 {queue.trainCount > 1 && <small className="num nw">每批 {queue.trainCount} 名</small>}
               </Link>
             );
@@ -421,7 +528,9 @@ export function FormationTakeawayCard({
                 id={techTreeDomId}
                 className="formation-secondary-link"
                 to={techTreeHref}
-                onClick={(event) => onEntityClick(event, civ, route.id, { id: 0, kind: 'tech', zh: '科技树', href: techTreeHref }, techTreeHref, techTreeDomId)}
+                onClick={(event) =>
+                  onEntityClick(event, civ, route.id, { id: 0, kind: 'tech', zh: '科技树', href: techTreeHref }, techTreeHref, techTreeDomId)
+                }
               >
                 <Icon name="git-branch" />
                 <span>查看科技树</span>

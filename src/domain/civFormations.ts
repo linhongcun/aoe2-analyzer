@@ -9,6 +9,25 @@ import type { Trees } from './types';
 import { unitAvailable } from './unitAvailability';
 
 export type {
+  BatchCostTechOption,
+  BatchFreeUnlockInfo,
+  BatchUnlockOption,
+  BilledBatchRow,
+  FormationBatchEvaluation,
+  FormationBatchInPlaceError,
+  FormationBatchPricingStatus,
+  FormationCostTotals,
+  FormationGoldTierOption,
+  QuotedBatchUnitLine,
+} from './formationBatch';
+export type {
+  BatchDuelAction,
+  BatchProductionAction,
+  BatchTrainTotalAction,
+  FormationBatchProjection,
+  ProductionRowSiteInfo,
+} from './formationBatchActions';
+export type {
   FormationGuidance,
   FormationGuidanceView,
   FormationReadiness,
@@ -377,7 +396,7 @@ export async function projectFormationReadiness(
   });
 }
 
-/** 统一异步投影入口：将对敌匹配与双工具定向实算保持在 civFormations 唯一动态分包子树内。 */
+/** 统一异步投影入口：将对敌匹配、同兵量比价与三工具定向实算保持在 civFormations 唯一动态分包子树内。 */
 export async function projectFormationWithEnemy(
   civ: string,
   route: CivFormationRoute,
@@ -389,8 +408,15 @@ export async function projectFormationWithEnemy(
     enemySyntaxError?: string | null;
     actionSyntaxError?: string | null;
     selection?: import('./formationCounters').DirectedActionSelection;
+    batchQuery?: import('./formationBatchRoute').FormationBatchQuery;
+    queueQuery?: import('./formationBatchRoute').FormationQueueQuery;
+    includeBatch?: boolean;
   } = {},
-): Promise<{ readonly view: FormationRouteView; readonly directed: import('./formationCounters').DirectedFormationProjection } | null> {
+): Promise<{
+  readonly view: FormationRouteView;
+  readonly directed: import('./formationCounters').DirectedFormationProjection;
+  readonly batch?: import('./formationBatchActions').FormationBatchProjection;
+} | null> {
   const view = await projectFormationRoute(civ, route, catalog, { pick: options.pick, groupIndex: options.groupIndex });
   if (!view) return null;
   const { projectDirectedFormationActions } = await import('./formationCounters');
@@ -403,6 +429,16 @@ export async function projectFormationWithEnemy(
     selection: options.selection ?? {},
     catalog,
   });
+  if (options.includeBatch || options.batchQuery !== undefined || options.queueQuery !== undefined) {
+    const { projectFormationBatch } = await import('./formationBatchActions');
+    const batch = projectFormationBatch({
+      directed,
+      catalog,
+      batchQuery: options.batchQuery,
+      queueQuery: options.queueQuery,
+    });
+    return { view, directed, batch };
+  }
   return { view, directed };
 }
 

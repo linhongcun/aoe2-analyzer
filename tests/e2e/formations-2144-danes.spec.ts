@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const MATRIX = [
   { width: 1280, height: 900 },
@@ -79,7 +80,7 @@ function expectDanesDuelQuery(params: URLSearchParams, route: DanesRoute): void 
   expect(decoded.input.a.civ).toBe('Danes');
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
-  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }) => ({ uid: String(id), qty: '10' })));
+  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })));
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('359');
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
@@ -229,11 +230,10 @@ test('丹麦双路线单位资料回焦与混编 PK / 持续生产实点解码�
         }
 
         await expect(page.locator('#fm-duel')).toHaveCount(0);
-        const secondary = page.locator('#fm-production');
-        const productionHref = await secondary.getAttribute('href');
+        const productionHref = await readConfirmedProductionHref(page);
         expect(productionHref).toBeTruthy();
         expectDanesProductionQuery(queryFromHref(productionHref!), route);
-        await secondary.click();
+        await openProductionViaConfirm(page);
         await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
         expectDanesProductionQuery(hashParams(page), route);
 

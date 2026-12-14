@@ -1,5 +1,6 @@
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const TOWERS_ID = 'monaspa-towers';
 const FIELD_ID = 'georgians-monaspa-field';
@@ -35,7 +36,7 @@ function expectFieldDuelHrefQuery(params: URLSearchParams): void {
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
-  expect(decoded.input.a).toMatchObject({ civ: 'Georgians', age: '4', techs: [], rows: [{ uid: '1805', qty: '10' }] });
+  expect(decoded.input.a).toMatchObject({ civ: 'Georgians', age: '4', techs: [], rows: [{ uid: '1805', qty: '30' }] });
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
@@ -54,7 +55,7 @@ function expectFieldProductionQuery(params: URLSearchParams): void {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Georgians formation production href');
   return { duel, production };
 }
@@ -100,7 +101,7 @@ async function expectFieldCard(page: Page): Promise<void> {
   await expect(panel.locator(`#formation-${FIELD_ID}-tech-924`)).toContainText('阿兹瑙里骑兵');
   await expect(panel.locator('.formation-weakness p')).toHaveText(FIELD_WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 }
 
 async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
@@ -186,7 +187,7 @@ test('格鲁吉亚第二卡持续生产为单一城堡莫纳斯帕行、科技�
   await openHash(FIELD_ROUTE, { ready: `#formation-${FIELD_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
   expectFieldProductionQuery(queryFromHref(initialActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectFieldProductionQuery(hashParams(page));
@@ -200,7 +201,7 @@ test('格鲁吉亚第二卡持续生产为单一城堡莫纳斯帕行、科技�
   await page.goBack();
   await expect(page).toHaveURL(FIELD_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectFieldProductionQuery(hashParams(page));
 });

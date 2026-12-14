@@ -69,20 +69,20 @@ export function FormationCopyLink({ shareParams, disabled = false, disabledHint 
         onClick={() => void handleCopy()}
       >
         <Icon name={mode === 'copied' ? 'check' : 'copy'} />
-        <span>{mode === 'copied' ? '已复制' : '复制路线链接'}</span>
+        <span>{mode === 'copied' ? '已复制方案链接。' : '复制方案链接'}</span>
       </button>
       <span className="sr-only" role="status" aria-live="polite">
-        {mode === 'copied' ? '路线链接已复制' : ''}
+        {mode === 'copied' ? '已复制方案链接。' : ''}
       </span>
       {mode === 'fallback' && (
         <div className="formation-copy-fallback" data-testid="formation-copy-fallback">
-          <p className="formation-copy-fallback-label">自动复制失败，请手动复制</p>
+          <p className="formation-copy-fallback-label">请手动复制</p>
           <input
             ref={inputRef}
             type="text"
             readOnly
             className="formation-copy-input"
-            aria-label="路线链接"
+            aria-label="方案链接"
             value={fallbackUrl}
             onFocus={(event) => event.currentTarget.select()}
             onClick={(event) => event.currentTarget.select()}

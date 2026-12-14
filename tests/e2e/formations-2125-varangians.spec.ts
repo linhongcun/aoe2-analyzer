@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const CIV = 'Varangians';
 const JARL_ID = 'varangians-jarl-hussar-siege';
@@ -32,8 +33,8 @@ const ROUTES: readonly RouteDef[] = [
     title: JARL_TITLE,
     weakness: JARL_WEAKNESS,
     rows: [
-      { uid: '2709', qty: '10' },
-      { uid: '441', qty: '10' },
+      { uid: '2709', qty: '15' },
+      { uid: '441', qty: '15' },
     ],
     productionRows: [
       { unit: 2709, building: 82, count: '1' },
@@ -45,8 +46,8 @@ const ROUTES: readonly RouteDef[] = [
     title: VG_TITLE,
     weakness: VG_WEAKNESS,
     rows: [
-      { uid: '2704', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '2704', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionRows: [
       { unit: 2704, building: 12, count: '1' },
@@ -134,7 +135,7 @@ function expectVarangiansProductionQuery(params: URLSearchParams, route: RouteDe
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Varangians formation production href');
   return { duel, production };
 }
@@ -208,7 +209,7 @@ test('瓦兰吉双工具默认解码且哥瑟砍手动勾选、取消与重算�
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     expect((await readActionHrefs(page)).duel).toBeNull();
-    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+    await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
     await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
@@ -243,7 +244,7 @@ test('瓦兰吉双工具默认解码且哥瑟砍手动勾选、取消与重算�
     await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectVarangiansProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Locator, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const TARGET_ID = 'armenians-composite-bowman-infantry';
 const SECOND_ID = 'armenians-fereters-champion-skirmisher';
@@ -33,8 +34,8 @@ function expectArmeniansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '1802', qty: '10' },
-    { uid: '359', qty: '10' },
+    { uid: '1802', qty: '15' },
+    { uid: '359', qty: '15' },
   ]);
   expect(decoded.input.a.techs).not.toContain('921');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('567');
@@ -218,8 +219,8 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   await expectWeaknessComplete(page, '1280 首条结构');
 
   for (const [uid, zh, method] of [
@@ -250,7 +251,7 @@ test('亚美尼亚默认双工具带入与手动换冠军、费雷特斯作用�
   test.setTimeout(180_000);
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#fm-duel')).toHaveCount(0);
-  const productionHref = await page.locator('#fm-production').getAttribute('href');
+  const productionHref = await readConfirmedProductionHref(page);
   expect(productionHref).toBeTruthy();
   expectArmeniansProductionQuery(queryFromHref(productionHref!));
 
@@ -264,8 +265,8 @@ test('亚美尼亚默认双工具带入与手动换冠军、费雷特斯作用�
   expectArmeniansDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1802');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 
   await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '冠军剑士', '567');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1802');
@@ -291,7 +292,7 @@ test('亚美尼亚默认双工具带入与手动换冠军、费雷特斯作用�
   await expect(mixedRowHp(page, 0)).toHaveText('50');
 
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 } });
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectArmeniansProductionQuery(hashParams(page));
   for (const [index, unit, building] of [

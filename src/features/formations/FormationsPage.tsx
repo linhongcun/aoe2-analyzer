@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../domain/formationBatchAlloc';
 import type { EnemyIntel } from '../../domain/formationEnemyCatalog';
 import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
 import { Icon } from '../../shared/ui/Icon';
@@ -21,7 +22,8 @@ import {
   NoRoutesState,
 } from './components/FormationStateCards';
 import { FormationTriAgePath } from './components/FormationTriAgePath';
-import { enemyToSearchParams, selectionToSearchParams } from './logic/formationQueryParams';
+import { buildFormationShareParams, enemyToSearchParams } from './logic/formationQueryParams';
+import { useFormationsBatchControls } from './logic/useFormationsBatchControls';
 import { useFormationsEnemyControls } from './logic/useFormationsEnemyControls';
 import { useFormationsOrigin, type FormationAge } from './logic/useFormationsOrigin';
 import { useFormationsProjection } from './logic/useFormationsProjection';
@@ -29,6 +31,7 @@ import { useFormationsReturn } from './logic/useFormationsReturn';
 import './formations.css';
 import './formations-enemy.css';
 import './formations-path.css';
+import './formations-batch.css';
 
 const AGE_SHORT = { 2: '封建', 3: '城堡', 4: '帝王' } as const;
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
@@ -47,39 +50,13 @@ export default function FormationsPage() {
 
   const proj = useFormationsProjection(location.search);
   const {
-    queryState,
-    ageInvalid,
-    queryAge,
-    activeCivEn,
-    activeCiv,
-    needsCanonicalize,
-    formationsData,
-    formationsPending,
-    formationsError,
-    catalog,
-    allRoutes,
-    explicitRouteId,
-    routeInvalid,
-    effectiveAge,
-    ageRoutes,
-    candidateRoutes,
-    activeRoute,
-    candidateOnly,
-    pickInvalid,
-    canonicalPick,
-    enemyQuery,
-    actionQuery,
-    actionSelection,
-    enemyKey,
-    activeBundle,
-    displayedBundle,
-    projectionPending,
-    projectionError,
-    anyResourcePending,
-    anyResourceError,
-    isRetrying,
-    handleRetry,
-    clearRetryingCiv,
+    queryState, ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize,
+    formationsData, formationsPending, formationsError, catalog, allRoutes,
+    explicitRouteId, routeInvalid, effectiveAge, ageRoutes, candidateRoutes,
+    activeRoute, candidateOnly, pickInvalid, canonicalPick, enemyQuery, actionQuery,
+    actionSelection, batchQuery, queueQuery, enemyKey, activeBundle, displayedBundle,
+    projectionPending, projectionError, anyResourcePending, anyResourceError,
+    isRetrying, handleRetry, clearRetryingCiv,
   } = proj;
 
   useEffect(() => {
@@ -102,6 +79,10 @@ export default function FormationsPage() {
   const costNotesOpen = costNotesState.key === baseRouteKey && baseRouteKey ? costNotesState.open : false;
   const setCostNotesOpen = useCallback((open: boolean) => setCostNotesState({ key: baseRouteKey, open }), [baseRouteKey]);
 
+  const [batchCostState, setBatchCostState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
+  const batchCostOpen = batchCostState.key === baseRouteKey && baseRouteKey ? batchCostState.open : false;
+  const setBatchCostOpen = useCallback((open: boolean) => setBatchCostState({ key: baseRouteKey, open }), [baseRouteKey]);
+
   const civAgeKey = activeCivEn ? `${activeCivEn}|${effectiveAge}` : '';
   const [previewAgesState, setPreviewAgesState] = useState<{ key: string; ages: readonly FormationAge[] }>({ key: '', ages: [] });
   const previewAges = previewAgesState.key === civAgeKey && civAgeKey ? previewAgesState.ages : [];
@@ -110,8 +91,7 @@ export default function FormationsPage() {
     (age: FormationAge) => {
       setPreviewAgesState((prev) => {
         const list = prev.key === civAgeKey ? prev.ages : [];
-        const next = list.includes(age) ? list.filter((a) => a !== age) : [...list, age];
-        return { key: civAgeKey, ages: next };
+        return { key: civAgeKey, ages: list.includes(age) ? list.filter((a) => a !== age) : [...list, age] };
       });
     },
     [civAgeKey],
@@ -126,6 +106,8 @@ export default function FormationsPage() {
     blocked: !displayedBundle,
     costNotesOpen,
     onRestoreCostNotes: setCostNotesOpen,
+    batchCostOpen,
+    onRestoreBatchCost: setBatchCostOpen,
     previewAges,
     onRestorePreviewAges: setPreviewAges,
   });
@@ -139,17 +121,16 @@ export default function FormationsPage() {
     canonicalPick,
     enemyQuery,
     actionQuery,
+    batchQuery,
+    queueQuery,
     ready: Boolean(queryState.kind === 'empty' || (formationsData && !needsCanonicalize)),
     onRestored: setOriginAnnouncement,
   });
 
-  // Fresh PUSH entry / civ switch / real age switch starts at page top so selected civ & age stay visible
   const stateFocusRouteId = (location.state as { focusFormationRoute?: unknown } | null)?.focusFormationRoute;
   const lastScrollTopKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (navigationType !== 'PUSH') return;
-    if (entityReturn.ownsRestore) return;
-    if (typeof stateFocusRouteId === 'string' && stateFocusRouteId) return;
+    if (navigationType !== 'PUSH' || entityReturn.ownsRestore || (typeof stateFocusRouteId === 'string' && stateFocusRouteId)) return;
     if (lastScrollTopKeyRef.current === location.key) return;
     lastScrollTopKeyRef.current = location.key;
     window.scrollTo(0, 0);
@@ -179,8 +160,7 @@ export default function FormationsPage() {
 
   const consumedFocusKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId) return;
-    if (!displayedBundle || displayedBundle.view.route.id !== stateFocusRouteId) return;
+    if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId || !displayedBundle || displayedBundle.view.route.id !== stateFocusRouteId) return;
     if (navigationType === 'POP' || entityReturn.ownsRestore || consumedFocusKeyRef.current === location.key) return;
     const frame = requestAnimationFrame(() => {
       consumedFocusKeyRef.current = location.key;
@@ -208,10 +188,23 @@ export default function FormationsPage() {
     return { civ: activeCivEn, age: activeRoute.age, route: activeRoute.id, ...(canonicalPick ? { pick: canonicalPick } : {}) };
   }, [activeCivEn, activeRoute, canonicalPick]);
 
+  const batchControls = useFormationsBatchControls({
+    search: location.search,
+    baseRouteKey,
+    displayedBundle,
+    currentBaseParams,
+    navigateRouteParams,
+    navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
+  });
+  const { clearPreAdoptSnapshot } = batchControls;
+
+  const scopeKey = `${baseRouteKey}|${actionSelection.hold?.join('.') ?? ''}`;
   const noopExpandSetup = useCallback(() => {}, []);
   const enemyControls = useFormationsEnemyControls({
     displayedBundle,
     actionSelection,
+    preAdoptSnapshotRef: batchControls.preAdoptSnapshotRef,
+    scopeKey,
     currentBaseParams,
     navigateRouteParams,
     pendingFocusRef,
@@ -221,18 +214,24 @@ export default function FormationsPage() {
     setAdviceAnnouncement,
   });
 
+  const keptTotalParam = useCallback((): Partial<FormationsSearchParams> => {
+    const ev = displayedBundle?.batch?.evaluation;
+    return !ev || ev.linkError || ev.total === FORMATION_BATCH_DEFAULT_TOTAL ? {} : { n: ev.total };
+  }, [displayedBundle]);
+
   const selectAge = useCallback(
     (nextAge: FormationAge, replace = false) => {
       if (!replace && nextAge === effectiveAge && !ageInvalid && !routeInvalid && !projectionError) return;
+      clearPreAdoptSnapshot();
       setEditorOpen(false);
       setPreviewAges([]);
       const nextSearch = buildFormationsSearch({ ...(activeCivEn ? { civ: activeCivEn } : {}), age: nextAge });
       if (activeCivEn && !replace) {
-        setSwitchNotice({ search: nextSearch, text: `已切换到${AGE_FULL[nextAge]}。请重新填写敌情，重新选择调整和研究。` });
+        setSwitchNotice({ search: nextSearch, text: `已切换到${AGE_FULL[nextAge]}。切换后将重置路线、对手、调整、研究、人数和生产建筑。` });
       }
       navigate(`/formations${nextSearch}`, { replace, state: location.state });
     },
-    [activeCivEn, ageInvalid, effectiveAge, location.state, navigate, projectionError, routeInvalid, setEditorOpen, setPreviewAges],
+    [activeCivEn, ageInvalid, clearPreAdoptSnapshot, effectiveAge, location.state, navigate, projectionError, routeInvalid, setEditorOpen, setPreviewAges],
   );
 
   const handleAgePickerChange = useCallback(
@@ -252,54 +251,52 @@ export default function FormationsPage() {
         if (anyResourceError || projectionError) handleRetry();
         return;
       }
+      clearPreAdoptSnapshot();
       clearRetryingCiv();
       setEditorOpen(false);
       setPreviewAges([]);
       const nextSearch = buildFormationsSearch({ civ: nextEn, age: effectiveAge });
       if (activeCivEn) {
-        setSwitchNotice({ search: nextSearch, text: '已更换我方文明，请重新选择路线与敌情。' });
+        setSwitchNotice({ search: nextSearch, text: '已更换我方文明。切换后将重置路线、对手、调整、研究、人数和生产建筑。' });
       }
       navigate(`/formations${nextSearch}`);
     },
-    [activeCivEn, anyResourceError, clearRetryingCiv, effectiveAge, handleRetry, navigate, projectionError, setEditorOpen, setPreviewAges],
+    [activeCivEn, anyResourceError, clearPreAdoptSnapshot, clearRetryingCiv, effectiveAge, handleRetry, navigate, projectionError, setEditorOpen, setPreviewAges],
   );
 
   const handleSelectTab = useCallback(
     (nextId: string) => {
       if (!activeCivEn) return;
+      clearPreAdoptSnapshot();
       setEditorOpen(false);
-      const validEnemyParams = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
-      navigateRouteParams({ civ: activeCivEn, route: nextId, age: effectiveAge, ...validEnemyParams }, true, { formationTabSwitch: true });
+      const validEnemy = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
+      navigateRouteParams({ civ: activeCivEn, route: nextId, age: effectiveAge, ...validEnemy, ...keptTotalParam() }, true, { formationTabSwitch: true });
     },
-    [activeCivEn, displayedBundle, effectiveAge, navigateRouteParams, setEditorOpen],
+    [activeCivEn, clearPreAdoptSnapshot, displayedBundle, effectiveAge, keptTotalParam, navigateRouteParams, setEditorOpen],
   );
 
   const handleSelectRecoveryRoute = useCallback(
     (chosenId: string) => {
       if (!activeCivEn) return;
+      clearPreAdoptSnapshot();
       setEditorOpen(false);
       navigateRouteParams({ civ: activeCivEn, route: chosenId }, true, { focusFormationRoute: chosenId });
     },
-    [activeCivEn, navigateRouteParams, setEditorOpen],
+    [activeCivEn, clearPreAdoptSnapshot, navigateRouteParams, setEditorOpen],
   );
 
   const handleSelectGroup = useCallback(
     (groupIndex: number, unitIds: readonly number[], unitNames: string) => {
       if (!activeCivEn || !activeRoute) return;
+      clearPreAdoptSnapshot();
       setPickAnnouncement(`已切换为方案 ${groupIndex + 1}：${unitNames}`);
-      const validEnemyParams = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
+      const validEnemy = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
       navigateRouteParams(
-        {
-          civ: activeCivEn,
-          route: activeRoute.id,
-          age: activeRoute.age,
-          ...(groupIndex > 0 ? { pick: unitIds.join('.') } : {}),
-          ...validEnemyParams,
-        },
+        { civ: activeCivEn, route: activeRoute.id, age: activeRoute.age, ...(groupIndex > 0 ? { pick: unitIds.join('.') } : {}), ...validEnemy, ...keptTotalParam() },
         true,
       );
     },
-    [activeCivEn, activeRoute, displayedBundle, navigateRouteParams],
+    [activeCivEn, activeRoute, clearPreAdoptSnapshot, displayedBundle, keptTotalParam, navigateRouteParams],
   );
 
   const handleResetPick = useCallback(() => {
@@ -314,42 +311,53 @@ export default function FormationsPage() {
     heading.focus({ preventScroll: true });
     const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
     const rect = heading.getBoundingClientRect();
-    if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
-      window.scrollBy(0, rect.top - (topbarBottom + 16));
-    }
+    if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) window.scrollBy(0, rect.top - (topbarBottom + 16));
   }, [activeRoute]);
 
-  const loadingRouteHint = useMemo(() => {
-    if (explicitRouteId === undefined) return undefined;
-    return allRoutes?.find((route) => route.id === explicitRouteId)?.title ?? explicitRouteId;
-  }, [explicitRouteId, allRoutes]);
-
+  const loadingRouteHint = useMemo(
+    () => (explicitRouteId === undefined ? undefined : (allRoutes?.find((r) => r.id === explicitRouteId)?.title ?? explicitRouteId)),
+    [explicitRouteId, allRoutes],
+  );
   const invalidPickGroupNames = useMemo(
     () => (activeRoute?.units.choices ?? []).map((group) => group.map((id) => catalog?.core.unitById[id]?.zh ?? `单位 ${id}`).join('＋')),
     [activeRoute, catalog],
   );
 
   const hasValidEnemy = Boolean(displayedBundle && displayedBundle.directed.enemy.mode !== 'none' && !displayedBundle.directed.enemyError);
-  const hasConflict = Boolean(displayedBundle && (displayedBundle.directed.enemyError || displayedBundle.directed.adjustmentError));
+  const batchEval = displayedBundle?.batch?.evaluation;
+  const batchProd = displayedBundle?.batch?.production;
+  const hasConflict = Boolean(
+    displayedBundle &&
+      (displayedBundle.directed.enemyError || displayedBundle.directed.adjustmentError || batchEval?.linkError || batchEval?.inPlaceError || batchProd?.queueError),
+  );
 
   const shareParams: FormationsSearchParams = useMemo(() => {
     if (!activeCiv || !activeRoute || !displayedBundle) return {};
     const dir = displayedBundle.directed;
-    return {
-      civ: activeCiv.en,
+    return buildFormationShareParams({
+      civEn: activeCiv.en,
       age: activeRoute.age,
-      route: activeRoute.id,
-      ...(canonicalPick ? { pick: canonicalPick } : {}),
-      ...enemyToSearchParams(dir.enemy),
-      ...selectionToSearchParams({
+      routeId: activeRoute.id,
+      canonicalPick,
+      enemy: dir.enemy,
+      selection: {
         tight: dir.tightActive,
         act: dir.adopted ? dir.match?.proposal?.proposedUnits : undefined,
         field: dir.fieldDropActive,
         hold: dir.holdActive ? actionSelection.hold : undefined,
         tech: dir.activeTechIds.length ? dir.activeTechIds : undefined,
-      }),
-    };
+      },
+      evaluation: displayedBundle.batch?.evaluation,
+      activeQueue: displayedBundle.batch?.production.isCustomQueue ? displayedBundle.batch.production.activeQueue : undefined,
+      defaultQueue: displayedBundle.batch?.production.defaultQueue,
+      queueInvalid: Boolean(displayedBundle.batch?.production.queueError),
+    });
   }, [actionSelection.hold, activeCiv, activeRoute, canonicalPick, displayedBundle]);
+
+  const mergedBatchControls = useMemo(
+    () => ({ ...batchControls, batchCostOpen, setBatchCostOpen }),
+    [batchControls, batchCostOpen, setBatchCostOpen],
+  );
 
   const renderContent = () => {
     if (queryState.kind === 'empty') return <EmptyFormationState age={queryAge ?? 2} />;
@@ -368,25 +376,11 @@ export default function FormationsPage() {
     if (!formationsData) {
       return <LoadingFormationState civZh={activeCiv.zh} ageLabel={AGE_FULL[effectiveAge]} routeHint={loadingRouteHint} retrying={isRetrying} />;
     }
-    if (!allRoutes?.length) {
-      return <NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={handleInvalidAgeRecovery} />;
-    }
-    if (routeInvalid) {
-      return <InvalidRouteState civZh={activeCiv.zh} routes={allRoutes} onSelectRoute={handleSelectRecoveryRoute} onSelectAge={handleInvalidAgeRecovery} />;
-    }
-    if (!ageRoutes.length) {
-      return <NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={handleInvalidAgeRecovery} />;
-    }
+    if (!allRoutes?.length) return <NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={handleInvalidAgeRecovery} />;
+    if (routeInvalid) return <InvalidRouteState civZh={activeCiv.zh} routes={allRoutes} onSelectRoute={handleSelectRecoveryRoute} onSelectAge={handleInvalidAgeRecovery} />;
+    if (!ageRoutes.length) return <NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={handleInvalidAgeRecovery} />;
     if (candidateOnly) {
-      return (
-        <CandidateOnlyState
-          civZh={activeCiv.zh}
-          age={effectiveAge}
-          candidates={candidateRoutes}
-          onSelectRoute={handleSelectRecoveryRoute}
-          onSelectAge={handleInvalidAgeRecovery}
-        />
-      );
+      return <CandidateOnlyState civZh={activeCiv.zh} age={effectiveAge} candidates={candidateRoutes} onSelectRoute={handleSelectRecoveryRoute} onSelectAge={handleInvalidAgeRecovery} />;
     }
     if (activeRoute && pickInvalid) {
       return (
@@ -421,8 +415,8 @@ export default function FormationsPage() {
               <FormationCopyLink
                 key={location.search}
                 shareParams={shareParams}
-                disabled={hasConflict}
-                disabledHint="当前存在冲突参数，请先更正后再复制链接"
+                disabled={hasConflict || batchControls.hasLocalDraftError || projectionPending}
+                disabledHint={projectionPending ? '正在核对兵种和训练费，完成后再复制链接' : '当前存在冲突或越界参数，请先更正后再复制链接'}
               />
             )}
           </div>
@@ -432,12 +426,7 @@ export default function FormationsPage() {
             </p>
           )}
           <FormationRouteTabs
-            routes={ageRoutes.map((route) => ({
-              id: route.id,
-              title: route.title,
-              ageLabel: AGE_FULL[route.age],
-              candidate: route.candidate === true,
-            }))}
+            routes={ageRoutes.map((route) => ({ id: route.id, title: route.title, ageLabel: AGE_FULL[route.age], candidate: route.candidate === true }))}
             activeId={activeRoute.id}
             onSelect={handleSelectTab}
           />
@@ -446,6 +435,7 @@ export default function FormationsPage() {
               key={`${activeCiv.en}:${activeRoute.id}`}
               view={displayedBundle.view}
               directed={displayedBundle.directed}
+              batch={displayedBundle.batch}
               civ={activeCiv.en}
               catalog={catalog}
               multiRoute={ageRoutes.length > 1}
@@ -460,20 +450,8 @@ export default function FormationsPage() {
               onCostNotesOpenChange={setCostNotesOpen}
               onEntityClick={entityReturn.rememberEntityClick}
               onSelectGroup={handleSelectGroup}
-              onOpenEnemyEditor={enemyControls.handleOpenEnemyEditor}
-              onCancelEnemyEditor={enemyControls.handleCancelEnemyEditor}
-              onSubmitKind={enemyControls.handleSubmitKind}
-              onSubmitSpecific={enemyControls.handleSubmitSpecific}
-              onClearEnemy={enemyControls.handleClearEnemy}
-              onClearInvalidEnemy={enemyControls.handleClearInvalidEnemy}
-              onRestoreOriginal={enemyControls.handleRestoreOriginal}
-              onAdoptProposal={enemyControls.handleAdoptProposal}
-              onUndoProposal={enemyControls.handleUndoProposal}
-              onToggleTight={enemyControls.handleToggleTight}
-              onToggleFieldDrop={enemyControls.handleToggleFieldDrop}
-              onToggleDeclaredTech={enemyControls.handleToggleDeclaredTech}
-              onToggleSeenOnly={enemyControls.handleToggleSeenOnly}
-              onToggleExample={enemyControls.handleToggleExample}
+              enemyControls={enemyControls}
+              batchControls={mergedBatchControls}
             />
           ) : (
             <div className="formation-card formation-panel-loading" role="status">
@@ -532,9 +510,7 @@ export default function FormationsPage() {
 
       {helpOpen && (
         <section id="fm-help-panel" className="fm-help-panel ds-panel" data-testid="fm-help-panel" aria-label="使用说明">
-          <p>
-            适用于一对一常规陆战。先选择文明和时代，查看当前路线。只报看到的敌情，读完换兵条件再点「选用调整」。预览其他时代不会改动本次测算。
-          </p>
+          <p>适用于一对一常规陆战。先选择文明和时代，查看当前路线。只报看到的敌情，读完换兵条件再点「选用调整」。预览其他时代不会改动本次测算。</p>
           <button type="button" className="fm-btn fm-btn-sm" onClick={() => setHelpOpen(false)}>
             收起说明
           </button>

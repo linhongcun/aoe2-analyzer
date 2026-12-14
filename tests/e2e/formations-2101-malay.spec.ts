@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ELEPHANT_ID = 'malay-battle-elephant-progression';
 const MIXED_ID = 'malay-elite-elephant-arbalester';
@@ -106,7 +107,7 @@ function expectMalayDuelQuery(params: URLSearchParams, route: RouteDef): void {
     civ: 'Malay',
     age: String(route.age),
     techs: [],
-    rows: route.units.map(({ id }) => ({ uid: String(id), qty: '10' })),
+    rows: route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })),
   });
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({
@@ -155,7 +156,7 @@ function expectMalayProductionQuery(params: URLSearchParams, route: RouteDef): v
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Malay formation production href');
   return { duel, production };
 }
@@ -200,8 +201,8 @@ async function expectRoutePanel(page: Page, route: RouteDef): Promise<void> {
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toContainText('持续生产测算');
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toContainText('确认生产建筑');
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   await expect(panel.locator('.formation-partial-notes')).toHaveCount(0);
 }
 
@@ -254,8 +255,8 @@ async function expectMixedControls(page: Page): Promise<void> {
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1134');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '492');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 }
 
 async function visibleTextProblems(page: Page): Promise<unknown[]> {
@@ -358,7 +359,7 @@ test('马来三路线单位 PK 与持续生产实点落地，强征兵役手勾�
     expect(initialActions.duel).toBeNull();
     expectMalayProductionQuery(queryFromHref(initialActions.production), route);
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expectProductionLanding(page, route);
     if (route.id === SWORDSMAN_ID) {
       const levy = page.getByRole('checkbox', { name: '强征兵役', exact: true });
@@ -391,7 +392,7 @@ test('马来三路线单位 PK 与持续生产实点落地，强征兵役手勾�
   const mixedActions = await readActionHrefs(page);
   expect(mixedActions.duel).toBeNull();
   expectMalayProductionQuery(queryFromHref(mixedActions.production), MIXED_ROUTE!);
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expectProductionLanding(page, MIXED_ROUTE!);
   await expectRowCost(page, 0, { 食物: '65', 黄金: '45.5' });
   await expectRowCost(page, 1, { 木材: '25', 黄金: '45' });

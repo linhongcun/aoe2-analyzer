@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,8 +36,8 @@ const ROUTES: readonly RouteDef[] = [
     title: LEITIS_TITLE,
     weakness: LEITIS_WEAKNESS,
     rows: [
-      { uid: '1236', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '1236', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionTechs: [],
     productionRows: [
@@ -49,8 +50,8 @@ const ROUTES: readonly RouteDef[] = [
     title: HC_TITLE,
     weakness: HC_WEAKNESS,
     rows: [
-      { uid: '1707', qty: '10' },
-      { uid: '5', qty: '10' },
+      { uid: '1707', qty: '15' },
+      { uid: '5', qty: '15' },
     ],
     productionTechs: [47],
     productionRows: [
@@ -70,11 +71,11 @@ function enemyRoute(route: RouteDef): string {
 }
 
 function directUrlPattern(route: RouteDef): RegExp {
-  return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}$`);
+  return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}(?:&unlock=\\d+)?$`);
 }
 
 function tabUrlPattern(route: RouteDef): RegExp {
-  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}$`);
+  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}(?:&unlock=\\d+)?$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -145,7 +146,7 @@ function mixedATechs(page: Page): string[] {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Lithuanians formation production href');
   return { duel, production };
 }
@@ -224,7 +225,7 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
     await expect(page.locator('#formation-lithuanians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
-    await expect(page).toHaveURL(/#\/formations\?civ=Lithuanians&age=4$/);
+    await expect(page).toHaveURL(/#\/formations\?civ=Lithuanians&age=4(?:&unlock=\d+)?$/);
     await expectLeitisChoicePanel(page);
     const tabs = page.getByTestId('formations-result').getByRole('tab');
     await expect(tabs).toHaveCount(2);
@@ -254,7 +255,9 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
 
 test('立陶宛首卡圣物 0、1、4、0 四态只影响烈堤司且次卡无圣物选择器', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(enemyRoute(LEITIS_ROUTE), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(enemyRoute(LEITIS_ROUTE), { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectLithuaniansDuelQuery(hashParams(page), LEITIS_ROUTE);
@@ -284,7 +287,9 @@ test('立陶宛首卡圣物 0、1、4、0 四态只影响烈堤司且次卡无�
   expect(await normalizedRowText(page, 0)).toContain('攻击力16（近战）');
   expect(await normalizedRowText(page, 1)).toBe(initialSecond);
 
-  await openHash(enemyRoute(HC_ROUTE), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(enemyRoute(HC_ROUTE), { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectLithuaniansDuelQuery(hashParams(page), HC_ROUTE);
@@ -295,7 +300,9 @@ test('立陶宛首卡换长戟失效科技逐个移除与时代预设恢复', as
   test.setTimeout(300_000);
   for (const viewport of MATRIX) {
     const calculateName = viewport.width === 1280 ? '计算混编结果' : '计算';
-    await openHash(enemyRoute(LEITIS_ROUTE), { ready: '#fm-duel', viewport, theme: 'light' });
+    await openHash(enemyRoute(LEITIS_ROUTE), { ready: '[data-testid="fm-batch-cost-card"]', viewport, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
@@ -304,8 +311,8 @@ test('立陶宛首卡换长戟失效科技逐个移除与时代预设恢复', as
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '长戟兵', '359');
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1236');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
-    await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-    await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+    await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+    await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
     expect(decodeMixedDuel(hashParams(page)).input.a.relics).toBeUndefined();
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toBeVisible();
     await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
@@ -325,8 +332,8 @@ test('立陶宛首卡换长戟失效科技逐个移除与时代预设恢复', as
       expect(numericSorted(mixedATechs(page))).toEqual(expect.arrayContaining(['74', '76', '215', '602']));
     }
     expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
-      { uid: '1236', qty: '10' },
-      { uid: '359', qty: '10' },
+      { uid: '1236', qty: '15' },
+      { uid: '359', qty: '15' },
     ]);
     expect(decodeMixedDuel(hashParams(page)).input.a.relics).toBeUndefined();
     for (const id of INVALID_AFTER_HALBERDIER) expect(mixedATechs(page)).not.toContain(id);
@@ -344,7 +351,7 @@ test('立陶宛双卡生产默认、首卡手换长戟空科技与次卡化学�
   await openHash(directRoute(LEITIS_ROUTE), { ready: `#formation-${LEITIS_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const firstActions = await readActionHrefs(page);
   expectLithuaniansProductionQuery(queryFromHref(firstActions.production), LEITIS_ROUTE);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectLithuaniansProductionQuery(hashParams(page), LEITIS_ROUTE);
   await pickUnitInDialog(page, '#production-unit-1', '需求 2 单位', '长戟兵', '359');
@@ -362,7 +369,7 @@ test('立陶宛双卡生产默认、首卡手换长戟空科技与次卡化学�
   await openHash(directRoute(HC_ROUTE), { ready: `#formation-${HC_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const secondActions = await readActionHrefs(page);
   expectLithuaniansProductionQuery(queryFromHref(secondActions.production), HC_ROUTE);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectLithuaniansProductionQuery(hashParams(page), HC_ROUTE);
   expect(await rowCost(page, 1)).toEqual({ 食物: '45', 黄金: '50' });
