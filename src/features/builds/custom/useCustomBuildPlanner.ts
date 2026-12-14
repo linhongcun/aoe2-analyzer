@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
@@ -61,6 +61,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const parse = useCallback((text: string) => decodeCustomBuildQuery(new URLSearchParams(text), rulesFor), [rulesFor]);
   const [initial] = useState(() => {
     const decoded = parse(sp.toString());
@@ -76,6 +77,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [statusMessage, setStatusMessage] = useState('');
   const [isSolving, setIsSolving] = useState(false);
   const [solveError, setSolveError] = useState<string | null>(null);
+  const [externalSyncSeq, setExternalSyncSeq] = useState(0);
   const draftRef = useRef(draft);
   const openingDecodeErrorRef = useRef(openingDecodeError);
   const openingDraftErrorsRef = useRef(false);
@@ -301,7 +303,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       : resolveBuildMapEnv(rawMap, sp.get('tier'));
     const hasDirtyHerd = rawHerd !== null && (isNomadUrl || !supportsMapHerdChoice(nextMapForCheck.mapId) || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
     const pendingInitialSolve = initial.hasPlanKeys && !didInitialSolve.current;
-    if (!pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
+    const isTopBarReplace = navigationType === 'REPLACE' && !pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current);
+    if (isTopBarReplace) {
       const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
       const nextMap = nextMapForCheck;
       const nextHerd = isNomadUrl ? 'sheep' : resolveTopBarHerd(sp, nextMap.mapId);
@@ -321,14 +324,18 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       if (token !== solveToken.current) return;
       lastUrl.current = current;
       didCleanInitialHerd.current = true;
-      if (!pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
+      if (isTopBarReplace) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
         const nextMap = nextMapForCheck;
         const nextHerd = isNomadUrl ? 'sheep' : resolveTopBarHerd(sp, nextMap.mapId);
-        const nextOpening =
-          !isNomadUrl && draftRef.current.mapId === 'nomad' && draftRef.current.opening.preset === 'nomad'
-            ? { version: 1 as const, preset: 'standard' as const, overrides: {} }
-            : draftRef.current.opening;
+        const leavingNomad = !isNomadUrl && draftRef.current.mapId === 'nomad' && draftRef.current.opening.preset === 'nomad';
+        const nextOpening = leavingNomad
+          ? { version: 1 as const, preset: 'standard' as const, overrides: {} }
+          : draftRef.current.opening;
+        if (leavingNomad) {
+          openingDraftErrorsRef.current = false;
+          setExternalSyncSeq((v) => v + 1);
+        }
         const reconciled = reconcileDraftForCivAge(ctx, {
           ...copyDraft(draftRef.current),
           civ: nextCiv,
@@ -358,6 +365,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         return;
       }
       markInitialSolveDone();
+      openingDraftErrorsRef.current = false;
+      setExternalSyncSeq((v) => v + 1);
       const decoded = parse(current);
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
       unknownRef.current = decoded.unknown;
@@ -388,7 +397,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [sp, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone]);
+  }, [sp, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone]);
 
   const updateDraft = useCallback(
     (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number } = {}) => {
@@ -506,6 +515,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     openingDecodeError,
     clearOpeningDecodeError,
     setOpeningDraftErrors,
+    externalSyncSeq,
     syncMapInUrl,
     statusMessage,
     isSolving,

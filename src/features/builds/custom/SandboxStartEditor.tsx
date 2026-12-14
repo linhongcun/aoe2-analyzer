@@ -494,7 +494,7 @@ export function SandboxStartEditor({
           </div>
         )}
 
-      {!flow.hasDraftErrors && opening.overPop && (
+      {!flow.hasDraftErrors && opening.townCenterCount > 0 && opening.overPop && (
         <div className="cbo-start-notice is-warn" data-testid="cbo-overpop-hint">
           <Icon name="triangle-alert" />
           <div className="cbo-start-notice-body">

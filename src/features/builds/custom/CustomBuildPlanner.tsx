@@ -79,6 +79,7 @@ export default function CustomBuildPlanner({
     updateDraft: planner.updateDraft,
     syncMapInUrl: planner.syncMapInUrl,
     clearOpeningDecodeError: planner.clearOpeningDecodeError,
+    externalSyncSeq: planner.externalSyncSeq,
   });
   useEffect(() => {
     planner.setOpeningDraftErrors(startFlow.hasDraftErrors);

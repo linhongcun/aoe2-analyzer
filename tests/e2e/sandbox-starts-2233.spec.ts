@@ -1,4 +1,4 @@
-import { expect, pickCiv, test } from './fixtures';
+import { expect, hashParams, pickCiv, test } from './fixtures';
 
 const SANDBOX_READY = '[data-testid="cbo-start-editor"]';
 
@@ -102,6 +102,7 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await page.getByTestId('cbo-preset-zero').click();
     await page.getByTestId('cbo-start-tc-0').click();
     await expect(page.getByTestId('cbo-zero-tc-hint')).toBeVisible();
+    await expect(page.getByTestId('cbo-overpop-hint')).toHaveCount(0);
     await page.getByTestId('cbo-generate').click();
     await expect(page.getByTestId('cbo-no-legal-action')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('cbo-nla-adjust-wood')).toBeVisible();
@@ -132,9 +133,10 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await expect(page.getByTestId('cbo-start-map-conflict')).toHaveCount(0);
     await expect(page.getByTestId('cbo-start-input-wood')).toHaveValue('350');
 
-    // 4) 游牧受限态：#sandbox?map=nomad 进入受限禁算，不自动求解，一键恢复通用标准
+    // 4) 游牧受限态：#sandbox?map=nomad 进入受限禁算，不自动求解，无超人口补房误显，一键恢复通用标准
     await openHash('/sandbox?map=nomad', { ready: SANDBOX_READY, viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('cbo-nomad-restricted')).toBeVisible();
+    await expect(page.getByTestId('cbo-overpop-hint')).toHaveCount(0);
     await expect(page.locator('.cbo-result')).toHaveCount(0);
     await page.getByTestId('cbo-nomad-recover-standard').click();
     await expect(page.getByTestId('cbo-nomad-restricted')).toHaveCount(0);
@@ -184,6 +186,69 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await expect(page.getByTestId('sde-modal')).toBeVisible();
     await expect(page.getByTestId('sde-scout-note')).toContainText('本次开局没有初始侦察单位');
     await page.getByTestId('sde-cancel').click();
+  });
+
+  test('回归：键入回基线后切文明同步新基线、浏览器后退前进同步输入框并清理非法草稿', async ({ page, openHash }) => {
+    // 场景 A：修改食物与村民后再手动键入回到法兰克基线，随后切换文明至中国/玛雅/格鲁吉亚
+    await openHash('/sandbox?civ=Franks', { ready: SANDBOX_READY, viewport: { width: 1280, height: 900 } });
+    const foodInput = page.getByTestId('cbo-start-input-food');
+    const vilInput = page.getByTestId('cbo-start-input-villagers');
+    await foodInput.fill('300');
+    await expect(page.getByTestId('cbo-start-field-food')).toHaveAttribute('data-overridden', 'true');
+    await foodInput.fill('200');
+    await expect(page.getByTestId('cbo-start-field-food')).toHaveAttribute('data-overridden', 'false');
+
+    await vilInput.fill('5');
+    await expect(page.getByTestId('cbo-start-field-villagers')).toHaveAttribute('data-overridden', 'true');
+    await vilInput.fill('3');
+    await expect(page.getByTestId('cbo-start-field-villagers')).toHaveAttribute('data-overridden', 'false');
+    await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('标准开局');
+
+    await pickCiv(page, '#bociv', 'Chinese');
+    await expect(foodInput).toHaveValue('0');
+    await expect(vilInput).toHaveValue('6');
+    await pickCiv(page, '#bociv', 'Mayans');
+    await expect(foodInput).toHaveValue('150');
+    await expect(vilInput).toHaveValue('4');
+    await pickCiv(page, '#bociv', 'Georgians');
+    await expect(foodInput).toHaveValue('200');
+    await expect(vilInput).toHaveValue('3');
+
+    // 场景 B：修改开局值及非法草稿后点击浏览器 Back / Forward，输入框与 URL/求解状态 100% 同步
+    await openHash('/sandbox?v=1&civ=Franks&age=2', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
+    const woodInput = page.getByTestId('cbo-start-input-wood');
+    await expect(woodInput).toHaveValue('200');
+
+    await openHash('/sandbox?v=1&civ=Franks&age=2&sv=1&sp=mid', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
+    await expect(woodInput).toHaveValue('500');
+    await woodInput.fill('275');
+    await expect(woodInput).toHaveValue('275');
+
+    await page.goBack();
+    await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('标准开局');
+    expect(hashParams(page).get('sp')).toBeNull();
+    await expect(woodInput).toHaveValue('200');
+    await expect(page.getByTestId('cbo-start-field-wood')).toHaveAttribute('data-overridden', 'false');
+
+    await page.goForward();
+    await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('中等资源');
+    expect(hashParams(page).get('sp')).toBe('mid');
+    await expect(woodInput).toHaveValue('500');
+    await expect(page.getByTestId('cbo-start-field-wood')).toHaveAttribute('data-overridden', 'false');
+
+    // 存在非法草稿与报错时后退，报错与草稿一并清除且不锁死新页生成
+    await woodInput.fill('9999');
+    await expect(page.getByTestId('cbo-start-err-wood')).toBeVisible();
+    await expect(page.getByTestId('cbo-start-validation-alert')).toBeVisible();
+    await expect(page.getByTestId('cbo-generate')).toBeDisabled();
+
+    await page.goBack();
+    await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('标准开局');
+    expect(hashParams(page).get('sp')).toBeNull();
+    await expect(page.getByTestId('cbo-start-err-wood')).toHaveCount(0);
+    await expect(page.getByTestId('cbo-start-validation-alert')).toHaveCount(0);
+    await expect(woodInput).toHaveValue('200');
+    await expect(page.getByTestId('cbo-generate')).toBeEnabled();
   });
 
   test('961px .cbo-fill 按钮单行不折行与 390/1280 浅深双主题零横溢/触控热区', async ({ page, openHash }) => {

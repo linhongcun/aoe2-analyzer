@@ -1,7 +1,7 @@
 /**
  * 沙盘开局条件交互状态流：草稿字符串、IME 组字保护、严格校验、切档/游牧确认弹窗与恢复入口。
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn } from '../../../data';
 import {
   DEFAULT_INITIAL_SETUP_CONFIG,
@@ -78,8 +78,9 @@ export function useSandboxStartFlow(params: {
   ) => void;
   readonly syncMapInUrl?: (mapId: string | null) => void;
   readonly clearOpeningDecodeError: () => void;
+  readonly externalSyncSeq?: number;
 }) {
-  const { draft, opening, updateDraft, syncMapInUrl, clearOpeningDecodeError } = params;
+  const { draft, opening, updateDraft, syncMapInUrl, clearOpeningDecodeError, externalSyncSeq } = params;
   const [rawDraft, setRawDraft] = useState<Partial<Record<NumericStartField, string>>>({});
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<NumericStartField, string>>>({});
   const [pendingSwitch, setPendingSwitch] = useState<PendingStartSwitch | null>(null);
@@ -95,8 +96,17 @@ export function useSandboxStartFlow(params: {
   const clearLocalDrafts = useCallback(() => {
     setRawDraft({});
     setFieldErrors({});
+    setPendingSwitch(null);
     composingRef.current = {};
   }, []);
+
+  const lastExternalSyncSeq = useRef(externalSyncSeq ?? 0);
+  useEffect(() => {
+    const nextSeq = externalSyncSeq ?? 0;
+    if (nextSeq === lastExternalSyncSeq.current) return;
+    lastExternalSyncSeq.current = nextSeq;
+    clearLocalDrafts();
+  }, [externalSyncSeq, clearLocalDrafts]);
 
   const applyOpeningMutation = useCallback(
     (mutate: (prev: CustomBuildDraft) => CustomBuildDraft, message?: string, nextMapId?: string | null) => {
@@ -139,13 +149,22 @@ export function useSandboxStartFlow(params: {
 
   const handleNumericChange = useCallback(
     (field: NumericStartField, raw: string) => {
-      setRawDraft((prev) => ({ ...prev, [field]: raw }));
-      if (composingRef.current[field]) return;
+      if (composingRef.current[field]) {
+        setRawDraft((prev) => ({ ...prev, [field]: raw }));
+        return;
+      }
       const checked = validateNumericRaw(field, raw);
       if (!checked.ok) {
+        setRawDraft((prev) => ({ ...prev, [field]: raw }));
         setFieldErrors((prev) => ({ ...prev, [field]: checked.error }));
         return;
       }
+      setRawDraft((prev) => {
+        if (prev[field] === undefined) return prev;
+        const copy = { ...prev };
+        delete copy[field];
+        return copy;
+      });
       setFieldErrors((prev) => {
         if (!prev[field]) return prev;
         const copy = { ...prev };
