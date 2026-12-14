@@ -66,14 +66,15 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
         : { ...decoded.config, rows: decoded.config.rows.map((r, i) => (Object.hasOwn(activeDrafts, i) ? { ...r, qty: activeDrafts[i]! } : r)) },
     [decoded.config, activeDrafts],
   );
+  const result = useMemo(() => evaluateTrainTotal(context, config), [context, config]);
+  const hasInvalidDraftRow = result.lines.some((line, index) => line.status === 'unavail' || (line.status === 'badqty' && Boolean(config.rows[index]?.qty)));
   useEffect(() => {
-    if (!decoded.warnings.length) saveTrainTotalDraft(config);
-  }, [config, decoded.warnings.length]);
+    if (!decoded.warnings.length && !result.blocked.length && !hasInvalidDraftRow) saveTrainTotalDraft(config);
+  }, [config, decoded.warnings.length, result.blocked.length, hasInvalidDraftRow]);
   const targets = useMemo(
     () => buildProductionTargets({ ctx: context, current: 'total', search: location.search, trainTotalConfig: config, drafts: { ...readProductionDrafts(), lastContextChange: migration } }),
     [context, config, location.search, migration],
   );
-  const result = useMemo(() => evaluateTrainTotal(context, config), [context, config]);
   const summary = trainTotalSummary({ blocked: result.blocked.length > 0, rowCount: result.lines.length, validCount: result.validCount, incomplete: result.incomplete });
   const share = useShareLink({
     stateKey: JSON.stringify([location.search, activeDrafts]),

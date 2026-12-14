@@ -1,0 +1,813 @@
+/* 持续生产与费用联动工作区样式层：在 production-d2.css 后加载，纯消费 tokens.css 令牌。 */
+
+/* —— 共用页头与模式胶囊：桌面 40px 标题、56px 双行模式胶囊、收起态隐藏选择器英文副名 —— */
+header.tool-head.prod-head {
+  margin-bottom: var(--space-4);
+}
+header.tool-head.prod-head .crumbs-row {
+  padding-bottom: var(--space-2);
+}
+header.tool-head.prod-head .tool-head-copy h1 {
+  font-size: var(--fs-page-h1);
+  line-height: 1.08;
+}
+header.tool-head.prod-head .tool-head-subnav {
+  margin-top: var(--space-3);
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections {
+  display: flex;
+  flex-wrap: nowrap;
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item {
+  position: relative;
+  display: grid;
+  grid-template-rows: 30px minmax(26px, auto);
+  min-width: 144px;
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item.is-current {
+  background: var(--color-selected);
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item > .community-tool-entry {
+  grid-area: 1 / 1 / 3 / 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 144px;
+  min-height: 56px;
+  padding: 9px var(--space-4) 26px;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item > .community-tool-entry:hover:not([aria-current='page']):not([aria-disabled='true']) {
+  background: var(--color-surface-2);
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-sub {
+  grid-area: 2 / 1 / 3 / 2;
+  align-self: end;
+  justify-self: center;
+  max-width: 100%;
+  padding: 2px var(--space-2) 7px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+  z-index: 1;
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item.is-current > .prod-mode-sub {
+  color: var(--color-on-selected);
+}
+header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item.is-disabled > .prod-mode-sub {
+  color: var(--color-muted);
+}
+
+/* 收起选择器仅展示完整中文名，避免中英混显导致无障碍名称不一致；展开列表仍保留英文、产地、时代。 */
+.production-page .cp-trigger small,
+.train-total-page .cp-trigger small,
+.army-cost-page .cp-trigger small,
+.train-compare-page .cp-trigger small {
+  display: none;
+}
+
+/* —— 顶部条件卡 —— */
+section.production-page[data-testid='production-page'] .production-settings {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+}
+.production-context-notice,
+.production-tech-notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+}
+
+/* —— 双栏工作区 —— */
+section.production-page[data-testid='production-page'] .production-workspace-grid {
+  gap: var(--space-5);
+}
+@media (min-width: 1101px) {
+  section.production-page[data-testid='production-page'] .production-workspace-grid {
+    grid-template-columns: minmax(0, 1fr) min(440px, 41%);
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  section.production-page[data-testid='production-page'] .production-workspace-grid {
+    grid-template-columns: minmax(0, 1fr) min(388px, 42%);
+    gap: var(--space-4);
+  }
+}
+@media (min-width: 901px) {
+  section.production-page[data-testid='production-page'] > .production-workspace-grid > .production-summary.is-sticky {
+    position: sticky;
+    top: calc(var(--nav-h) + 12px);
+    align-self: start;
+    max-height: calc(100vh - var(--nav-h) - 28px);
+    max-height: calc(100dvh - var(--nav-h) - 28px);
+    overflow-y: auto;
+  }
+  .army-supply > .tool-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+    gap: var(--space-5);
+  }
+}
+
+/* —— 需求列表与单行卡片 —— */
+section.production-page[data-testid='production-page'] .production-conditions {
+  gap: var(--space-4);
+}
+section.production-page[data-testid='production-page'] .production-demands > .production-section-title > h2 {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.production-demands-count {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+section.production-page[data-testid='production-page'] .production-demands > .note {
+  margin: var(--space-2) 0 0;
+}
+.production-demands-empty {
+  margin-top: var(--space-3);
+  padding: var(--space-5);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  text-align: center;
+}
+.production-demands-empty strong {
+  display: block;
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+.production-demands-empty .note {
+  margin: var(--space-1) 0 0;
+}
+
+section.production-page[data-testid='production-page'] .production-row {
+  margin-top: var(--space-3);
+  padding: 18px 22px 20px;
+  border-radius: var(--radius-card);
+  gap: var(--space-3);
+}
+section.production-page[data-testid='production-page'] .production-row.is-paused {
+  border-style: dashed;
+}
+section.production-page[data-testid='production-page'] .production-row.is-invalid {
+  border-color: var(--color-bad);
+}
+.production-row-head {
+  align-items: center;
+}
+.production-row-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.production-row-unit-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--color-text);
+}
+.production-row-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.production-row-badge.is-paused {
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+}
+.production-row-badge.is-error {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+.production-row-badge .ic {
+  width: 14px;
+  height: 14px;
+}
+.production-row-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 164px;
+  gap: var(--space-3);
+  align-items: start;
+}
+.production-row-hint {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+/* —— 行内四格指标 —— */
+section.production-page[data-testid='production-page'] .production-line-result {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+section.production-page[data-testid='production-page'] .production-line-result > .production-line-metrics,
+.army-supply .production-line-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-content: stretch;
+  gap: var(--space-2);
+}
+.production-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.production-metric-cell.is-output {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+.production-metric-cell.is-spend {
+  border-color: var(--color-border);
+  background: var(--color-bad-soft);
+}
+.production-metric-label {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.3;
+}
+.production-metric-val {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.35;
+}
+.production-metric-cell.is-output .production-metric-val {
+  color: var(--color-accent);
+}
+.production-metric-cell.is-spend .production-metric-val {
+  color: var(--color-bad);
+}
+.production-spend-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-2);
+}
+.production-spend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.production-spend-item .si,
+.production-metric-val .si {
+  width: 16px;
+  height: 16px;
+}
+.production-line-notes {
+  display: grid;
+  gap: 4px;
+  padding-top: 2px;
+}
+.production-line-notes small {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.45;
+}
+.production-line-notes small.production-line-warn {
+  color: var(--color-warn);
+  align-items: flex-start;
+}
+.production-line-notes small.production-line-warn .ic {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* —— 右栏摘要：同底大数字、分配条与资源明细 —— */
+section.production-page[data-testid='production-page'] .production-summary {
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  border-color: var(--color-border);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+section.production-page[data-testid='production-page'] .production-summary.is-error {
+  border-color: var(--color-bad);
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title {
+  margin: 0 0 var(--space-3);
+  padding: 0 0 var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: none;
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title h2 {
+  color: var(--color-text);
+  font-size: 20px;
+  line-height: 1.25;
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title h2:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.production-summary-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.production-summary-context {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.production-summary-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.production-summary-return {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.production-summary-return.is-fix {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+section.production-page[data-testid='production-page'] .production-summary > .production-section-title [data-testid='production-pending-badge'] {
+  padding: 4px var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-pill);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+}
+
+.production-hero {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.production-hero-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+section.production-page[data-testid='production-page'] .production-summary [data-testid='production-total'] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+.production-hero-theory {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.production-hero-rows {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+.production-supply-delta-banner {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+/* —— 分配比例条 —— */
+.production-dist {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.production-dist-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--color-surface-2);
+  gap: 2px;
+}
+.production-dist-seg {
+  min-width: 6px;
+}
+.production-dist-seg.res-food,
+.production-res-dot.res-food {
+  background: var(--res-food);
+}
+.production-dist-seg.res-wood,
+.production-res-dot.res-wood {
+  background: var(--res-wood);
+}
+.production-dist-seg.res-gold,
+.production-res-dot.res-gold {
+  background: var(--res-gold);
+}
+.production-dist-seg.res-stone,
+.production-res-dot.res-stone {
+  background: var(--res-stone);
+}
+.production-dist-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+.production-dist-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.production-res-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* —— 上一步变动差额与撤销卡 —— */
+.production-inline-arrow {
+  width: 13px;
+  height: 13px;
+  display: inline-block;
+  vertical-align: -2px;
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.production-step-diff {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+.production-step-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.production-step-diff-head h3 {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--fs-sm);
+  font-weight: 750;
+}
+.production-undo-btn {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-color: var(--color-accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.production-undo-btn:hover {
+  background: var(--color-control);
+}
+.production-step-diff-meta {
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  color: var(--color-text);
+}
+.production-step-diff-line {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.production-step-diff-k {
+  color: var(--color-text-2);
+  font-weight: 650;
+  min-width: 56px;
+}
+.production-step-diff-v {
+  font-weight: 600;
+}
+.production-step-diff-table {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--fs-xs);
+}
+.production-step-diff-row {
+  display: grid;
+  grid-template-columns: minmax(48px, 0.7fr) minmax(0, 1.3fr) minmax(0, 1.1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+}
+.production-step-diff-row.is-head {
+  color: var(--color-muted);
+  font-weight: 650;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--color-line);
+}
+.production-step-diff-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
+  color: var(--color-text);
+}
+.production-step-diff-cell {
+  color: var(--color-text);
+}
+.production-step-diff-cell.is-up .production-step-delta {
+  color: var(--color-bad);
+  font-weight: 700;
+}
+.production-step-diff-cell.is-down .production-step-delta {
+  color: var(--color-good);
+  font-weight: 700;
+}
+.production-step-diff-net {
+  margin-top: 2px;
+  padding-left: 13px;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+.production-step-diff-foot {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+
+/* —— 四格资源明细 —— */
+section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) {
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) > .production-resource {
+  padding: var(--space-3);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  gap: 6px;
+}
+.production-resource-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.production-resource-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+}
+.production-resource-head .si {
+  width: 16px;
+  height: 16px;
+}
+section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) > .production-resource .production-resource-head > strong {
+  color: var(--color-accent);
+  font-size: 21px;
+  line-height: 1.2;
+}
+.production-resource.is-zero .production-resource-head > strong {
+  color: var(--color-muted);
+}
+.production-resource-meta {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+
+/* —— 错误定位与科技无效项 —— */
+.production-errors-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+}
+.production-errors-heading .ic {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.production-error-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.production-error-jump {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-color: var(--color-bad);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-bad);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.production-tech-invalid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-bad);
+  border-radius: var(--radius-md);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+  font-size: var(--fs-sm);
+}
+
+/* —— 供给明细折叠与口径说明折叠 —— */
+.supply-ledger-details {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-2);
+}
+.supply-ledger-details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.supply-ledger-details > .supply-kpi-strip {
+  margin-top: var(--space-2);
+}
+.production-methodology > summary {
+  font-weight: 700;
+  color: var(--color-text);
+}
+.production-methodology-body {
+  padding-top: var(--space-2);
+}
+.production-empty-box strong {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+.production-summary-foot-note {
+  margin: var(--space-3) 0 0;
+}
+
+/* —— 阵容补给微调 —— */
+.army-supply .supply-source-note {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+.army-supply .supply-line-metrics {
+  margin-top: var(--space-2);
+}
+
+/* —— 响应式断点 —— */
+@media (max-width: 1100px) and (min-width: 901px) {
+  section.production-page[data-testid='production-page'] .production-row,
+  section.production-page[data-testid='production-page'] .production-summary {
+    padding: var(--space-4);
+  }
+  section.production-page[data-testid='production-page'] .production-line-result > .production-line-metrics,
+  .army-supply .production-line-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  header.tool-head.prod-head .tool-head-copy h1 {
+    font-size: var(--fs-page-h1);
+  }
+  section.production-page[data-testid='production-page'] .production-summary {
+    padding: var(--space-4);
+  }
+}
+
+@media (max-width: 720px) {
+  header.tool-head.prod-head .tool-head-copy h1 {
+    font-size: var(--fs-page-h1-sm);
+    line-height: 1.15;
+  }
+  header.tool-head.prod-head .tool-head-subnav nav.team-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    border-radius: var(--radius-lg);
+  }
+  header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item {
+    min-width: 0;
+    grid-template-rows: 28px minmax(24px, auto);
+  }
+  header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item > .community-tool-entry {
+    min-width: 0;
+    min-height: 52px;
+    padding: 8px var(--space-2) 24px;
+    border-radius: var(--radius-md);
+  }
+  header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-sub {
+    padding: 0 var(--space-1) 6px;
+  }
+  section.production-page[data-testid='production-page'] .production-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px;
+    border-radius: var(--radius-lg);
+  }
+  section.production-page[data-testid='production-page'] .production-row,
+  section.production-page[data-testid='production-page'] .production-summary,
+  section.production-page[data-testid='production-page'] .production-techs {
+    padding: 14px;
+    border-radius: var(--radius-lg);
+  }
+  .production-row-primary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  section.production-page[data-testid='production-page'] .production-line-result > .production-line-metrics,
+  .army-supply .production-line-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .production-summary-return {
+    display: none;
+  }
+  section.production-page[data-testid='production-page'] .production-summary [data-testid='production-total'] {
+    font-size: 38px;
+  }
+  section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) > .production-resource .production-resource-head > strong {
+    font-size: 18px;
+  }
+  .production-step-diff-row {
+    grid-template-columns: minmax(42px, auto) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 380px) {
+  .production-line-metrics {
+    gap: 6px;
+  }
+  .production-metric-cell {
+    padding: var(--space-2);
+  }
+}
