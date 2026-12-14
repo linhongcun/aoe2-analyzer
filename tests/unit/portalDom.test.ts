@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageReadyForRestore, terminalRestoreErrorTarget } from '../../src/app/navigation/portalDom';
+import { pageReadyForRestore, resolveReturnFocusElement, terminalRestoreErrorTarget } from '../../src/app/navigation/portalDom';
 import type { SearchReturnRecord } from '../../src/domain/portalNavigation';
 
 class FakeClassList {
@@ -220,5 +220,21 @@ describe('portalDom 恢复终态', () => {
     expect(pageReadyForRestore(recordFor('/sandbox?v=1', true), main as unknown as HTMLElement)).toBe(false);
     el(root, 'div', { class: 'cbo-result' });
     expect(pageReadyForRestore(recordFor('/sandbox?v=1', true), main as unknown as HTMLElement)).toBe(true);
+  });
+
+  it('建筑驻军预览页需等待 garrison-preview 就绪，且入口消失时回焦所属区标题', () => {
+    expect(pageReadyForRestore(recordFor('/building/82?tab=garrison&civ=Britons'), main as unknown as HTMLElement)).toBe(false);
+    const section = el(main, 'section', { 'data-testid': 'garrison-preview', 'aria-labelledby': 'garrison-title' });
+    const heading = el(section, 'h2', { id: 'garrison-title' }, '驻军配置与弹丸预览');
+    expect(pageReadyForRestore(recordFor('/building/82?tab=garrison&civ=Britons'), main as unknown as HTMLElement)).toBe(true);
+
+    const target = resolveReturnFocusElement(
+      { kind: 'hotkey', descriptor: { testId: 'missing-entry', role: 'link', name: '不存在' } },
+      null,
+      main as unknown as HTMLElement,
+      false,
+      { sectionHeadingId: 'garrison-title' },
+    );
+    expect(target).toBe(heading);
   });
 });

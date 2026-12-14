@@ -192,11 +192,31 @@ function resolveDescriptor(descriptor: SearchTriggerDescriptor): HTMLElement | n
   return null;
 }
 
+export interface ReturnFocusFallback {
+  readonly sectionHeadingId?: string;
+  readonly sectionId?: string;
+}
+
+export function describeFallbackSection(el: HTMLElement): ReturnFocusFallback {
+  const section = el.closest<HTMLElement>('section, aside, article, [role="region"]');
+  if (section) {
+    const labelledBy = section.getAttribute('aria-labelledby')?.trim();
+    const firstLabelId = labelledBy ? labelledBy.split(/\s+/u)[0] : undefined;
+    const heading = section.querySelector<HTMLElement>('h2[id], h3[id], h1[id]');
+    const sectionHeadingId = firstLabelId || heading?.id || undefined;
+    const sectionId = section.id || el.closest<HTMLElement>('[id]')?.id || undefined;
+    return { sectionHeadingId, sectionId };
+  }
+  const nearest = el.closest<HTMLElement>('[id]');
+  return nearest?.id ? { sectionId: nearest.id } : {};
+}
+
 export function resolveReturnFocusElement(
   trigger: SearchTrigger,
   directEl: HTMLElement | null,
   main: HTMLElement | null,
   allowDirect: boolean,
+  fallback?: ReturnFocusFallback,
 ): HTMLElement | null {
   if (allowDirect && directEl?.isConnected && isVisible(directEl) && isUsable(directEl) && isFocusableControl(directEl)) return directEl;
   let semantic: HTMLElement | null = null;
@@ -207,6 +227,17 @@ export function resolveReturnFocusElement(
   else if (trigger.kind === 'hotkey' && trigger.elementId) semantic = resolveById(trigger.elementId);
   if (!semantic && trigger.descriptor) semantic = resolveDescriptor(trigger.descriptor);
   if (semantic && isVisible(semantic) && isUsable(semantic)) return semantic;
+  if (fallback?.sectionHeadingId) {
+    const heading = document.getElementById(fallback.sectionHeadingId);
+    if (isVisible(heading)) return heading;
+  }
+  if (fallback?.sectionId) {
+    const section = document.getElementById(fallback.sectionId);
+    if (isVisible(section)) {
+      const heading = firstVisibleWithin(section, 'h2, h3, h1');
+      return heading ?? section;
+    }
+  }
   const topbar = firstVisibleSelector('header.topbar .searchbtn');
   if (topbar) return topbar;
   return main;
@@ -284,6 +315,22 @@ export function pageReadyForRestore(record: SearchReturnRecord, main: HTMLElemen
   if (path === '/formations') return formationsPageReady(record.sourceFullUrl);
   if (path === '/duel')
     return Boolean(isVisible(document.querySelector('#duel-res')) || isVisible(document.querySelector('.duel-sides')) || visibleByTestId('error-recovery'));
+  if (path.startsWith('/building/')) {
+    const params = parseRouteSearch(record.sourceFullUrl);
+    if (params.get('tab') === 'garrison') return Boolean(visibleByTestId('garrison-preview'));
+    if (record.trigger.descriptor?.testId === 'building-healing-entry') {
+      return Boolean(
+        visibleByTestId('building-healing-entry') ||
+          visibleByTestId('building-healing-guide') ||
+          isVisible(document.querySelector('[data-t="healing-error"]')) ||
+          isVisible(document.querySelector('[data-t="healing-no-target"]')),
+      );
+    }
+    return Boolean(isVisible(document.querySelector('#building h1')));
+  }
+  if (path.startsWith('/unit/')) {
+    return Boolean(isVisible(document.querySelector('#unit h1')));
+  }
   if (!main) return false;
   return Boolean(
     [...main.children].some((child) => {
