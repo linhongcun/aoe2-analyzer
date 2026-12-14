@@ -81,6 +81,10 @@ function directUrl(id: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Japanese&route=${id}$`);
 }
 
+function tabUrl(id: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Japanese&age=4&route=${id}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -142,6 +146,9 @@ test('日本四路线旧锚点单向落地、中性入口、候选徽标仅第 4
   await openHash('/civ/Japanese#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Japanese$/);
+  await expect(page.locator('#formation-japanese-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Japanese&age=4$/);
   await expect(page.locator(`#formation-${SAMURAI_ID}`)).toBeVisible();
 
   await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
@@ -160,25 +167,25 @@ test('日本四路线旧锚点单向落地、中性入口、候选徽标仅第 4
   await expect(page.locator(`#formation-${CANDIDATE_ID}-unit-492`)).toBeVisible();
 
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(directUrl(SAMURAI_ID));
+  await expect(page).toHaveURL(tabUrl(SAMURAI_ID));
   await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
   await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveCount(0);
   await tabs.nth(0).focus();
   await page.keyboard.press('End');
   await expect(tabs.nth(3)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
   await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(TOWER_ID));
+  await expect(page).toHaveURL(tabUrl(TOWER_ID));
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(SAMURAI_ID));
+  await expect(page).toHaveURL(tabUrl(SAMURAI_ID));
   await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(3)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(SAMURAI_ID));
+  await expect(page).toHaveURL(tabUrl(SAMURAI_ID));
 });
 
 test('日本第 3/4 卡共现劲弩手唯一锚点独立回焦且恢复滚位', async ({ page, openHash }) => {

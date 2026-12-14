@@ -22,6 +22,7 @@ const FULL_PRESET_EXTRA = ['93', '1379', '1380'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const routeUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Mapuche&route=${id}$`);
+const tabUrl = (id: string, age: 3 | 4) => new RegExp(`#\\/formations\\?civ=Mapuche&age=${age}&route=${id}$`);
 
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
@@ -162,19 +163,14 @@ async function expectNoClippedKeyText(page: Page, label: string): Promise<void> 
 
 async function expectImperialPanel(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
-  const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(BOLAS_TITLE);
-  await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SLINGER_TITLE);
-  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(TARGET_TITLE);
-  await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
+  await expect(result.getByRole('tab')).toHaveCount(0);
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
 
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel).toHaveAttribute('id', `formation-panel-${TARGET_ID}`);
-  await expect(panel).toHaveAttribute('role', 'tabpanel');
-  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${TARGET_ID}`);
-  await expect(page.locator('[role="tabpanel"]')).toHaveCount(1);
+  expect(await panel.getAttribute('id')).toBeNull();
+  expect(await panel.getAttribute('role')).toBeNull();
+  expect(await panel.getAttribute('aria-labelledby')).toBeNull();
+  await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
   await expect(panel.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
@@ -184,7 +180,7 @@ async function expectImperialPanel(page: Page): Promise<void> {
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
   await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
@@ -199,7 +195,7 @@ async function expectImperialPanel(page: Page): Promise<void> {
   await expect(panel.locator('.formation-action')).toHaveCount(2);
   await expect(panel.locator('.formation-action-primary')).toContainText('单位 PK 实算');
   await expect(panel.locator('.formation-action-secondary')).toContainText('持续生产测算');
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
 }
 
 async function expectEntityRoundTrip(page: Page, entity: Locator, uid: number, zh: string, routePattern: RegExp): Promise<void> {
@@ -249,7 +245,7 @@ async function mixedCombatSnapshot(page: Page): Promise<string[]> {
 
 const mixedATechs = (page: Page) => decodeMixedDuel(hashParams(page)).input.a.techs;
 
-test('马普切三条旧锚点单向落地、中性入口、三路线键盘循环与帝王卡结构回焦', async ({ page, openHash }) => {
+test('马普切三条旧锚点单向落地、封建默认入口、城堡双签键盘循环与帝王单卡回焦', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   const viewport = { width: 1280, height: 900 };
   for (const id of [TARGET_ID, BOLAS_ID, SLINGER_ID]) {
@@ -265,36 +261,35 @@ test('马普切三条旧锚点单向落地、中性入口、三路线键盘循�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Mapuche$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
-  await expect(page.locator(`#formation-${BOLAS_ID}`)).toBeVisible();
+  await expect(page.locator('#formation-mapuche-feudal-archers')).toBeVisible();
 
-  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport });
-  await expectImperialPanel(page);
+  await openHash(`/formations?civ=Mapuche&route=${BOLAS_ID}`, { ready: `#formation-${BOLAS_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(BOLAS_TITLE);
+  await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SLINGER_TITLE);
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(SLINGER_ID));
+  await expect(page).toHaveURL(tabUrl(SLINGER_ID, 3));
   await expect(tabs.nth(1)).toBeFocused();
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(TARGET_ID));
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(BOLAS_ID));
+  await expect(page).toHaveURL(tabUrl(BOLAS_ID, 3));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(routeUrl(TARGET_ID));
-  await expect(tabs.nth(2)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(SLINGER_ID, 3));
+  await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page).toHaveURL(routeUrl(BOLAS_ID));
+  await expect(page).toHaveURL(tabUrl(BOLAS_ID, 3));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(routeUrl(TARGET_ID));
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-  await expectImperialPanel(page);
+  await expect(page).toHaveURL(tabUrl(SLINGER_ID, 3));
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
 
+  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport });
+  await expectImperialPanel(page);
   const initialActions = await readActionHrefs(page);
   for (const [uid, zh] of [
     [2571, '精锐掷石绳骑兵'],
@@ -480,7 +475,7 @@ test.describe('马普切阵容分包失败与重试恢复', () => {
     await openHash(TARGET_ROUTE, { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留马普切和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留马普切、封建时代和所选路线。');
     await expect(page.getByRole('button', { name: '重试', exact: true })).toBeEnabled();
     failMod = false;
     await page.getByRole('button', { name: '重试', exact: true }).click();

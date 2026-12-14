@@ -76,7 +76,7 @@ function parseProductionAction(href: string | undefined): { valid: boolean; unit
  * 对 civFormations.ts 仅做 import type，守住单动态分包不变量。
  */
 export function describeFormationActions(civ: string, view: FormationRouteView, catalog: FormationCatalog): FormationActionsDescription {
-  const defaultUnits = [...new Set([...view.route.units.core, ...(view.route.units.choices?.[0] ?? [])])];
+  const defaultUnits = [...new Set(view.activeUnits.map((unit) => unit.id))];
   const duel = parseDuelAction(view.duelHref);
   const production = parseProductionAction(view.productionHref);
   const nameOf = (id: number) => catalog.core.unitById[id]?.zh ?? String(id);

@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HUSSAR_ID = 'cumans-hussar-kipchak';
 const PALADIN_ID = 'cumans-paladin-skirmisher';
@@ -23,14 +24,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireCumans() {
   const cumans = civFormationContent.find((entry) => entry.civ === 'Cumans');
-  const [hussar, paladin, halberdier] = cumans?.routes ?? [];
+  const [hussar, paladin, halberdier] = legacyFormationRoutes(cumans?.routes ?? []);
   if (!cumans || !hussar || !paladin || !halberdier) throw new Error('missing Cumans formation routes');
   return { cumans, hussar, paladin, halberdier };
 }
 
 async function requireViews() {
   const { cumans } = requireCumans();
-  const [hussar, paladin, halberdier] = await projectFormationRoutes('Cumans', cumans.routes, catalog);
+  const [hussar, paladin, halberdier] = await projectFormationRoutes('Cumans', legacyFormationRoutes(cumans.routes), catalog);
   if (!hussar?.duelHref || !hussar.productionHref || !paladin?.duelHref || !paladin.productionHref || !halberdier?.duelHref || !halberdier.productionHref) {
     throw new Error('missing Cumans formation projection links');
   }
@@ -73,14 +74,23 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Cumans kipchak formation update and hold-point addition', () => {
   it('locks three-route order and every route field by field', () => {
     const { cumans, hussar, paladin, halberdier } = requireCumans();
-    expect(cumans.routes.map((route) => route.id)).toEqual([HUSSAR_ID, PALADIN_ID, HALBERDIER_ID]);
-    expect(cumans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(cumans.routes.map((route) => route.id)).toEqual([
+      'cumans-hussar-kipchak',
+      'cumans-paladin-skirmisher',
+      'cumans-halberdier-kipchak',
+      'cumans-feudal-scouts',
+      'cumans-castle-knights',
+    ]);
+    expect(cumans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(hussar).toEqual({
       id: HUSSAR_ID,
       title: '高速翼骑兵＋精锐钦察',
       age: 4,
       units: { core: [441, 1233] },
       weakness: HUSSAR_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '城堡和退路俱有才用钦察接替原后排，翼骑转场。重骑封退路改长戟，缺城堡先沿靶场骑射，别按满护腕算射程。',
     });
     expect(paladin).toEqual({
       id: PALADIN_ID,
@@ -88,6 +98,9 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
       age: 4,
       units: { core: [569, 6] },
       weakness: PALADIN_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2131,
     });
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,
@@ -95,6 +108,9 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
       age: 4,
       units: { core: [359, 1233] },
       weakness: HALBERDIER_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2131,
     });
     expect([HUSSAR_WEAKNESS, HALBERDIER_TITLE, HALBERDIER_WEAKNESS].map((text) => text.length)).toEqual([48, 13, 45]);
     expect(formationWeaknessLock[HUSSAR_ID]).toBe(HUSSAR_WEAKNESS);

@@ -11,7 +11,7 @@ const TITLE = '精锐飞刀女兵配轻型骑兵或冠军剑士';
 const SECOND_TITLE = '死士骑兵／冠军剑士';
 const WEAKNESS = '轻骑怕长戟，适合侧袭。遇长戟护弓，步兵升级齐、有余金可换冠军守线，别追骑射。攻城器按需另补。';
 const SECOND_WEAKNESS = '死士马厩线需城堡研究且持续耗金，冠军线腿慢怕机动拉扯';
-const ACTION_HINT = '默认带入「方案 1」主力，进页后可自由换兵与调量。';
+const ACTION_HINT = '当前带入「方案 1」主力，进页后可自由换兵与调量。';
 const MATRIX = [
   { width: 360, height: 740 },
   { width: 390, height: 844 },
@@ -25,6 +25,10 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function directUrlPattern(routeId = ROUTE_ID): RegExp {
   return new RegExp(`#\\/formations\\?civ=Malians&route=${routeId}$`);
+}
+
+function tabUrlPattern(routeId = ROUTE_ID): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Malians&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -167,7 +171,7 @@ async function expectFirstCardStructure(page: Page): Promise<void> {
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
   await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
@@ -242,25 +246,25 @@ test('马里双路线键盘循环切换、次路线原组合与次路线冠军�
   await tabs.nth(0).focus();
 
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(directUrlPattern(SECOND_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE_ID));
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.nth(1)).toBeFocused();
 
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(directUrlPattern());
+  await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.nth(0)).toBeFocused();
 
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(directUrlPattern(SECOND_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE_ID));
   await expect(tabs.nth(1)).toBeFocused();
 
   await page.keyboard.press('Home');
-  await expect(page).toHaveURL(directUrlPattern());
+  await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();
 
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(directUrlPattern(SECOND_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE_ID));
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.nth(1)).toBeFocused();
 
@@ -285,7 +289,7 @@ test('马里双路线键盘循环切换、次路线原组合与次路线冠军�
   await expect(page).toHaveURL(/#\/unit\/567\?civ=Malians$/);
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(SECOND_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE_ID));
   await expect(champion).toBeFocused({ timeout: 10_000 });
 });
 
@@ -359,7 +363,7 @@ test.describe('马里飞刀阵容加载失败与重试恢复', () => {
     await openHash(DIRECT_ROUTE, { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留马里和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留马里、封建时代和所选路线。');
     await expect(page.locator('.formation-action')).toHaveCount(0);
     await expect(page.getByRole('link', { name: '查看科技树', exact: true })).toHaveAttribute('href', '#/civ/Malians#techtree');
 

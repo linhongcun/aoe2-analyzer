@@ -119,7 +119,7 @@ async function expectMagyarsCard(page: Page): Promise<void> {
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产，不参与本次 PK。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产。');
   await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
 }
 
@@ -157,6 +157,9 @@ test('马扎尔旧锚点直达单卡标题、无签结构、中性入口与 56 �
   await openHash('/civ/Magyars#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Magyars$/);
+  await expect(page.locator('#formation-magyars-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Magyars&age=4$/);
   await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectMagyarsCard(page);
 });

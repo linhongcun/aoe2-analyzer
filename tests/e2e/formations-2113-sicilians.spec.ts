@@ -6,6 +6,7 @@ const DONJON_ID = 'sicilians-donjon-arbalester-light-cavalry';
 const CAVALIER_ID = 'sicilians-cavalier-arbalester';
 const CAVALIER_ROUTE = `/formations?civ=Sicilians&route=${CAVALIER_ID}`;
 const CAVALIER_URL = new RegExp(`#\\/formations\\?civ=Sicilians&route=${CAVALIER_ID}$`);
+const CAVALIER_TAB_URL = new RegExp(`#\\/formations\\?civ=Sicilians&age=4&route=${CAVALIER_ID}$`);
 const CAVALIER_TITLE = '缺石野战 · 重装骑士＋劲弩手';
 const CAVALIER_WEAKNESS = '已有骑士线、劲弩和充足黄金，且已在城堡研究锁子甲时再考虑。两兵都耗金，仍怕强弓，野战不计城楼火力';
 const DONJON_WEAKNESS = '前推耗石，村民久驻误工。轻骑难切长戟护炮和墙后巨投，斥候线止于轻骑。默认野战不含城楼，缺石可看骑士线';
@@ -49,6 +50,10 @@ function routeUrl(routeId: string): string {
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Sicilians&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Sicilians&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -124,7 +129,7 @@ async function expectCavalierCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-action')).toHaveCount(2);
 }
 
-async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string): Promise<void> {
+async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
   const initialActions = await readActionHrefs(page);
   const entity = page.locator(`#formation-${routeId}-${kind}-${id}`);
   await expect(entity).toHaveCount(1);
@@ -136,7 +141,7 @@ async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' |
   await expect(page.locator(pageSelector)).toContainText(text);
   expect(new URL(page.url()).hash).toBe(`#/${kind}/${id}?civ=Sicilians`);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(routeId), { timeout: 10_000 });
+  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(routeId) : routePattern(routeId), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -193,11 +198,14 @@ test('西西里三锚点单向落地、中性入口、三签顺序与第三卡�
   await openHash('/civ/Sicilians#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Sicilians$/);
+  await expect(page.locator('#formation-sicilians-feudal-serjeant-push')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Sicilians&age=4$/);
   await expect(page.locator(`#formation-${SERJEANT_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(CAVALIER_URL);
+  await expect(page).toHaveURL(CAVALIER_TAB_URL);
   await expectCavalierCard(page);
   expect([DONJON_WEAKNESS, CAVALIER_TITLE, CAVALIER_WEAKNESS].map((text) => text.length)).toEqual([50, 15, 48]);
 });
@@ -208,14 +216,14 @@ test('西西里共现劲弩手、城楼支点与锁子甲支点详情往返均�
   await expectEntityRoundTrip(page, SERJEANT_ID, 'building', '1665', '城楼', '#building h1');
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(routePattern(DONJON_ID));
-  await expectEntityRoundTrip(page, DONJON_ID, 'building', '1665', '城楼', '#building h1');
-  await expectEntityRoundTrip(page, DONJON_ID, 'unit', '492', '劲弩手', '#unit h1');
+  await expect(page).toHaveURL(tabRoutePattern(DONJON_ID));
+  await expectEntityRoundTrip(page, DONJON_ID, 'building', '1665', '城楼', '#building h1', true);
+  await expectEntityRoundTrip(page, DONJON_ID, 'unit', '492', '劲弩手', '#unit h1', true);
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(CAVALIER_URL);
+  await expect(page).toHaveURL(CAVALIER_TAB_URL);
   await expectCavalierCard(page);
-  await expectEntityRoundTrip(page, CAVALIER_ID, 'unit', '492', '劲弩手', '#unit h1');
-  await expectEntityRoundTrip(page, CAVALIER_ID, 'tech', '757', '锁子甲', '#tech h1');
+  await expectEntityRoundTrip(page, CAVALIER_ID, 'unit', '492', '劲弩手', '#unit h1', true);
+  await expectEntityRoundTrip(page, CAVALIER_ID, 'tech', '757', '锁子甲', '#tech h1', true);
 });
 
 test('西西里三签混编实点带入 精确行、巨投不入野战且双方均无防御建筑配置', async ({ page, openHash }) => {

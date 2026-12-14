@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const ROUTE_ID = 'magyars-huszar-hca';
 const TITLE = '城堡＋精锐马扎尔骠骑＋重装骑射手＋巨投';
@@ -17,14 +18,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireMagyars() {
   const magyars = civFormationContent.find((entry) => entry.civ === 'Magyars');
-  const [route] = magyars?.routes ?? [];
+  const [route] = legacyFormationRoutes(magyars?.routes ?? []);
   if (!magyars || !route) throw new Error('missing Magyars formation route');
   return { magyars, route };
 }
 
 async function requireView(): Promise<FormationRouteView> {
   const { magyars } = requireMagyars();
-  const [view] = await projectFormationRoutes('Magyars', magyars.routes, catalog);
+  const [view] = await projectFormationRoutes('Magyars', legacyFormationRoutes(magyars.routes), catalog);
   if (!view?.duelHref || !view.productionHref) throw new Error('missing Magyars formation projection links');
   return view;
 }
@@ -36,7 +37,7 @@ function paramsOf(href: string): URLSearchParams {
 describe('Magyars huszar heavy-cavalry-archer formation weakness update', () => {
   it('locks the single formal card field by field with only the weakness changed', () => {
     const { magyars, route } = requireMagyars();
-    expect(magyars.routes).toHaveLength(1);
+    expect(magyars.routes).toHaveLength(3);
     expect(route).toEqual({
       id: ROUTE_ID,
       title: TITLE,
@@ -45,6 +46,9 @@ describe('Magyars huszar heavy-cavalry-archer formation weakness update', () => 
       buildings: [82],
       techs: [514, 515],
       weakness: WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '重骑射保量，有退路让骠骑绕后，重骑贴身改长戟。科维尼安未研仍耗金，反曲弓另研。巨投占城堡时可用马厩翼骑。',
     });
     expect(WEAKNESS).toHaveLength(56);
     expect(formationWeaknessLock[ROUTE_ID]).toBe(WEAKNESS);
@@ -83,7 +87,15 @@ describe('Magyars huszar heavy-cavalry-archer formation weakness update', () => 
     ]);
     expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('331');
     expect(decoded.input.a.buildings).toBeUndefined();
-    expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_IMPERIAL_TECHS, rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }] });
+    expect(decoded.input.b).toMatchObject({
+      civ: 'Franks',
+      age: '4',
+      techs: FRANKS_IMPERIAL_TECHS,
+      rows: [
+        { uid: '569', qty: '10' },
+        { uid: '359', qty: '10' },
+      ],
+    });
 
     expect(view.productionHref).toBe('/production?civ=Magyars&age=4&walk=3&farm=1&techs=&rows=871%3A82%3A1%2C474%3A87%3A1%2C331%3A82%3A1');
     const params = paramsOf(view.productionHref!);

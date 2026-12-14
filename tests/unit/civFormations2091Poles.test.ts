@@ -7,6 +7,7 @@ import { parseSide, type SideSpec } from '../../src/domain/duelState';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const TARGET_WEAKNESS = '奥布奇须接敌破甲，劲弩手要及时跟进。城堡排队、双金续兵压力大，需机动时选翼骑。';
 const TARGET_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '437', '602'];
@@ -21,14 +22,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requirePolesRoutes() {
   const poles = civFormationContent.find((entry) => entry.civ === 'Poles');
-  const [obuchWinged, arbalestWinged, discountKnights, obuchArbalest] = poles?.routes ?? [];
+  const [obuchWinged, arbalestWinged, discountKnights, obuchArbalest] = legacyFormationRoutes(poles?.routes ?? []);
   if (!poles || !obuchWinged || !arbalestWinged || !discountKnights || !obuchArbalest) throw new Error('missing Poles formation routes');
   return { poles, obuchWinged, arbalestWinged, discountKnights, obuchArbalest };
 }
 
 async function requirePolesViews() {
   const { poles } = requirePolesRoutes();
-  const [obuchWinged, arbalestWinged, discountKnights, obuchArbalest] = await projectFormationRoutes('Poles', poles.routes, catalog);
+  const [obuchWinged, arbalestWinged, discountKnights, obuchArbalest] = await projectFormationRoutes('Poles', legacyFormationRoutes(poles.routes), catalog);
   if (!obuchWinged?.duelHref || !obuchWinged.productionHref || !arbalestWinged?.duelHref || !arbalestWinged.productionHref) {
     throw new Error('missing formal Poles formation projection links');
   }
@@ -74,6 +75,7 @@ describe('Poles obuch-arbalest candidate formation', () => {
       'poles-arbalest-winged-hussar',
       'poles-discount-knights',
       'poles-obuch-arbalest',
+      'poles-feudal-scouts',
     ]);
     expect(obuchWinged).toEqual({
       id: 'poles-obuch-winged-hussar',
@@ -81,6 +83,9 @@ describe('Poles obuch-arbalest candidate formation', () => {
       age: 4,
       units: { core: [1703, 1707] },
       weakness: '战锤兵与翼骑兵同耗食物且护甲需分线升级，城堡产能不足时成型变慢',
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2091,
     });
     expect(arbalestWinged).toEqual({
       id: 'poles-arbalest-winged-hussar',
@@ -88,6 +93,9 @@ describe('Poles obuch-arbalest candidate formation', () => {
       age: 4,
       units: { core: [492, 1707] },
       weakness: '劲弩无波兰专属加成且缺射手锁甲，翼骑也缺骑兵钢甲，正面硬拼需谨慎',
+
+      playbook: 'imperial-main-force',
+      when: '保已有弩群、需机动时转翼骑配劲弩。贵族特权不折翼骑；列克提克遗产另研。没弓基础先沿用骑士，别套游侠或长戟。',
     });
     expect(discountKnights).toEqual({
       id: 'poles-discount-knights',
@@ -95,6 +103,10 @@ describe('Poles obuch-arbalest candidate formation', () => {
       age: 3,
       units: { core: [38] },
       weakness: '折扣只省骑士黄金，波兰缺游侠长戟与骑兵钢甲，反骑与强弓仍会压制推进',
+
+      playbook: 'castle-knights',
+      when: '同厩改骑士，枪多留弓升弩，防骑补长枪。城堡贵族特权未研按原金价，不能以采石伴金担保不断兵。',
+      next: '到帝王时代后，骑士线有规模且经济允许再考虑重装骑士，否则转低成本前排护后排。',
     });
     expect(obuchArbalest).toEqual({
       id: 'poles-obuch-arbalest',
@@ -103,6 +115,9 @@ describe('Poles obuch-arbalest candidate formation', () => {
       candidate: true,
       units: { core: [1703, 492] },
       weakness: TARGET_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2091,
     });
   });
 

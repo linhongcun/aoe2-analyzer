@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const TARGET_ID = 'china-chu-ko-nu';
 const SECOND_ID = 'china-fire-lancer-tower';
@@ -25,14 +26,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireChineseRoutes() {
   const chinese = civFormationContent.find((entry) => entry.civ === 'Chinese');
-  const [chuKoNu, fireLancer, arbalest] = chinese?.routes ?? [];
+  const [chuKoNu, fireLancer, arbalest] = legacyFormationRoutes(chinese?.routes ?? []);
   if (!chinese || !chuKoNu || !fireLancer || !arbalest) throw new Error('missing Chinese formation routes');
   return { chinese, chuKoNu, fireLancer, arbalest };
 }
 
 async function requireChuKoNuView() {
   const { chinese } = requireChineseRoutes();
-  const [view] = await projectFormationRoutes('Chinese', chinese.routes, catalog);
+  const [view] = await projectFormationRoutes('Chinese', legacyFormationRoutes(chinese.routes), catalog);
   if (!view?.duelHref || !view.productionHref) throw new Error('missing Chinese Chu Ko Nu projection links');
   return view;
 }
@@ -89,7 +90,13 @@ function expectTargetProduction(view: FormationRouteView): void {
 describe('Chinese Chu Ko Nu formation frontline guidance', () => {
   it('locks three-route order, exact 58-character copy, target structure, and independent neighboring routes', () => {
     const { chinese, chuKoNu, fireLancer, arbalest } = requireChineseRoutes();
-    expect(chinese.routes.map((route) => route.id)).toEqual([TARGET_ID, SECOND_ID, THIRD_ID]);
+    expect(chinese.routes.map((route) => route.id)).toEqual([
+      'china-chu-ko-nu',
+      'china-fire-lancer-tower',
+      'china-arbalest-zero-castle',
+      'chinese-feudal-archers',
+      'chinese-castle-crossbowmen',
+    ]);
     expect(chuKoNu).toEqual({
       id: TARGET_ID,
       title: TARGET_TITLE,
@@ -97,6 +104,9 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       units: { core: [559, 546, 331] },
       buildings: [235],
       weakness: TARGET_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2093,
     });
     expect(TARGET_WEAKNESS).toHaveLength(58);
     expect(chuKoNu.candidate).toBeUndefined();
@@ -107,6 +117,9 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       units: { core: [1903, 546, 331] },
       buildings: [235],
       weakness: SECOND_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2093,
     });
     expect(arbalest).toEqual({
       id: THIRD_ID,
@@ -114,6 +127,9 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       age: 4,
       units: { core: [492], choices: [[546], [359]] },
       weakness: THIRD_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '保留靶场弩群，重骑能直冲选长戟，开阔需要追击才换轻骑。城堡供给足再转诸葛弩，不能把火箭术当诸葛弩增益。',
     });
   });
 

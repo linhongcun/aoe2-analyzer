@@ -94,6 +94,10 @@ function directUrl(id: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Khmer&route=${id}$`);
 }
 
+function tabUrl(id: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Khmer&age=4&route=${id}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -137,6 +141,9 @@ test('高棉三路线旧锚点单向落地、中性入口、三签切换且全�
   await openHash('/civ/Khmer#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Khmer$/);
+  await expect(page.locator('#formation-khmer-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Khmer&age=4$/);
   await expect(page.locator(`#formation-${HUSSAR_ID}`)).toBeVisible();
 
   await openHash(directRoute(HALBERDIER_ID), { ready: `#formation-${HALBERDIER_ID}`, viewport });
@@ -152,21 +159,21 @@ test('高棉三路线旧锚点单向落地、中性入口、三签切换且全�
   await expect(page.locator(`#formation-${HALBERDIER_ID}-unit-542`)).toHaveText('重型弩炮');
 
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(directUrl(ELEPHANT_ID));
+  await expect(page).toHaveURL(tabUrl(ELEPHANT_ID));
   await expect(page.locator('.formation-weakness p')).toHaveText(ELEPHANT_WEAKNESS);
   await tabs.nth(1).focus();
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(HUSSAR_ID));
+  await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await page.keyboard.press('End');
   await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(HALBERDIER_ID));
+  await expect(page).toHaveURL(tabUrl(HALBERDIER_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(HUSSAR_ID));
+  await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(HALBERDIER_ID));
+  await expect(page).toHaveURL(tabUrl(HALBERDIER_ID));
 });
 
 test('高棉第 1/3 卡共现重型弩炮独立回焦且互不抢焦', async ({ page, openHash }) => {

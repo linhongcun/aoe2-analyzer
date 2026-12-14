@@ -70,6 +70,10 @@ function directUrlPattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Vietnamese&route=${routeId}$`);
 }
 
+function tabUrlPattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Vietnamese&age=4&route=${routeId}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -170,8 +174,8 @@ async function expectCandidateBadgeState(page: Page, selectedIndex: number): Pro
   }
 }
 
-async function expectRouteState(page: Page, index: number, focused = false): Promise<void> {
-  await expect(page).toHaveURL(directUrlPattern(ROUTE_IDS[index]));
+async function expectRouteState(page: Page, index: number, focused = false, useTabUrl = false): Promise<void> {
+  await expect(page).toHaveURL(useTabUrl ? tabUrlPattern(ROUTE_IDS[index]) : directUrlPattern(ROUTE_IDS[index]));
   await expectSelectedTab(page, index);
   await expectCandidateBadgeState(page, index);
   if (focused) await expect(page.getByTestId('formations-result').getByRole('tab').nth(index)).toBeFocused();
@@ -278,9 +282,14 @@ test('越南新旧锚点单向 replace、页末入口回焦、四签键盘循环
   const neutralEntry = page.getByTestId('civ-tool-formations');
   await neutralEntry.click();
   await expect(page).toHaveURL(/#\/formations\?civ=Vietnamese$/);
+  await expect(page.locator('#formation-vietnamese-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Vietnamese&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
   await page.getByTestId('formations-result').getByRole('tab').nth(1).click();
-  await expect(page).toHaveURL(directUrlPattern(HALBERDIER_ID));
+  await expect(page).toHaveURL(tabUrlPattern(HALBERDIER_ID));
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/formations\?civ=Vietnamese$/, { timeout: 10_000 });
   await page.goBack();
   await expect(page).toHaveURL(/#\/civ\/Vietnamese#more$/);
   await expect(neutralEntry).toBeFocused();
@@ -296,27 +305,27 @@ test('越南新旧锚点单向 replace、页末入口回焦、四签键盘循环
   await expectRouteState(page, 1);
 
   await tabs.nth(0).click();
-  await expectRouteState(page, 0);
+  await expectRouteState(page, 0, false, true);
 
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 1, true);
+  await expectRouteState(page, 1, true, true);
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 2, true);
+  await expectRouteState(page, 2, true, true);
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 0, true);
+  await expectRouteState(page, 0, true, true);
   await page.keyboard.press('ArrowLeft');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await page.keyboard.press('Home');
-  await expectRouteState(page, 0, true);
+  await expectRouteState(page, 0, true, true);
   await page.keyboard.press('End');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await page.keyboard.press('ArrowUp');
-  await expectRouteState(page, 2, true);
+  await expectRouteState(page, 2, true, true);
   await page.keyboard.press('ArrowDown');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 });
 

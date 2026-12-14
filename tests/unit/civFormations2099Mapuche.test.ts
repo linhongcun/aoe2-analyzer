@@ -6,6 +6,7 @@ import { projectFormationRoutes, type FormationRouteView } from '../../src/domai
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const BOLAS_ID = 'mapuche-kona-bolas';
 const SLINGER_ID = 'mapuche-kona-slinger';
@@ -20,14 +21,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireMapucheRoutes() {
   const mapuche = civFormationContent.find((entry) => entry.civ === 'Mapuche');
-  const [konaBolas, konaSlinger, imperial] = mapuche?.routes ?? [];
+  const [konaBolas, konaSlinger, imperial] = legacyFormationRoutes(mapuche?.routes ?? []);
   if (!mapuche || !konaBolas || !konaSlinger || !imperial) throw new Error('missing Mapuche formation routes');
   return { mapuche, konaBolas, konaSlinger, imperial };
 }
 
 async function requireMapucheViews() {
   const { mapuche } = requireMapucheRoutes();
-  const [konaBolas, konaSlinger, imperial] = await projectFormationRoutes('Mapuche', mapuche.routes, catalog);
+  const [konaBolas, konaSlinger, imperial] = await projectFormationRoutes('Mapuche', legacyFormationRoutes(mapuche.routes), catalog);
   if (
     !konaBolas?.duelHref ||
     !konaBolas.productionHref ||
@@ -66,10 +67,16 @@ function expectProduction(view: FormationRouteView, href: string, rowsText: stri
 describe('Mapuche imperial Bolas Rider hold formation', () => {
   it('locks exact three-route order, unchanged Castle routes, imperial choice structure, and 48-character weakness', () => {
     const { mapuche, konaBolas, konaSlinger, imperial } = requireMapucheRoutes();
-    expect(mapuche.routes.map((route) => route.id)).toEqual([BOLAS_ID, SLINGER_ID, IMPERIAL_ID]);
-    expect(mapuche.routes.map((route) => route.age)).toEqual([3, 3, 4]);
-    expect(mapuche.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(mapuche.routes.map((route) => route.id)).toEqual([
+      'mapuche-kona-bolas',
+      'mapuche-kona-slinger',
+      'mapuche-imperial-bolas-hold',
+      'mapuche-feudal-archers',
+    ]);
+    expect(mapuche.routes.map((route) => route.age)).toEqual([3, 3, 4, 2]);
+    expect(mapuche.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(mapuche.routes.map((route) => [route.buildings, route.techs])).toEqual([
+      [undefined, undefined],
       [undefined, undefined],
       [undefined, undefined],
       [undefined, undefined],
@@ -80,6 +87,9 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
       age: 3,
       units: { core: [2566, 2569] },
       weakness: '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠掷石绳骑拉扯',
+
+      playbook: 'castle-main-force',
+      when: '城堡能续、两路金够再出科那配掷石绳。缺城堡先保弩，步兵压线可让靶场改投石手。缺骑甲，别以科那硬顶枪。',
     });
     expect(konaSlinger).toEqual({
       id: SLINGER_ID,
@@ -87,6 +97,9 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
       age: 3,
       units: { core: [2566, 185] },
       weakness: '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯',
+
+      playbook: 'castle-main-force',
+      reviewIssue: 2099,
     });
     expect(imperial).toEqual({
       id: IMPERIAL_ID,
@@ -94,6 +107,9 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
       age: 4,
       units: { core: [2571], choices: [[359], [2568]] },
       weakness: IMPERIAL_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '升精锐掷石绳，守点选长戟，保机动且城堡有空再换精锐科那。布图马普占城堡队列，不折长戟，缺骑甲别正撞枪。',
     });
     expect(IMPERIAL_WEAKNESS).toHaveLength(48);
   });
@@ -107,7 +123,7 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
       [{ id: 2568, zh: '精锐科那', href: '/unit/2568?civ=Mapuche' }],
     ]);
     expect(imperial.supportEntities).toEqual([]);
-    expect(imperial.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(imperial.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes imperial mixed duel with default Halberdier only and without Malon or Butalmapu', async () => {

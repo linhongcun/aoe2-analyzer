@@ -6,6 +6,7 @@ import { projectFormationRoutes } from '../../src/domain/civFormations';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const FIRST_WEAKNESS = '葡萄牙无翼骑兵、游侠、重装骑马弩、重冲、重投、重弩炮、重骑射与骆驼系';
 const TARGET_WEAKNESS = '耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪';
@@ -16,14 +17,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requirePortugueseRoutes() {
   const portuguese = civFormationContent.find((entry) => entry.civ === 'Portuguese');
-  const [arbalest, cavalier] = portuguese?.routes ?? [];
+  const [arbalest, cavalier] = legacyFormationRoutes(portuguese?.routes ?? []);
   if (!portuguese || !arbalest || !cavalier) throw new Error('missing Portuguese formation routes');
   return { portuguese, arbalest, cavalier };
 }
 
 async function requireCavalierView() {
   const { portuguese } = requirePortugueseRoutes();
-  const [, view] = await projectFormationRoutes('Portuguese', portuguese.routes, catalog);
+  const [, view] = await projectFormationRoutes('Portuguese', legacyFormationRoutes(portuguese.routes), catalog);
   if (!view?.duelHref || !view.productionHref) throw new Error('missing Portuguese cavalier formation projection links');
   return view;
 }
@@ -31,13 +32,21 @@ async function requireCavalierView() {
 describe('Portuguese cavalier gunpowder bombard cannon formation', () => {
   it('locks route order and the unchanged arbalest route structure', () => {
     const { portuguese, arbalest, cavalier } = requirePortugueseRoutes();
-    expect(portuguese.routes.map((route) => route.id)).toEqual(['portuguese-arbalest-halberdier-bbc', 'portuguese-cavalier-gunpowder-bbc']);
+    expect(portuguese.routes.map((route) => route.id)).toEqual([
+      'portuguese-arbalest-halberdier-bbc',
+      'portuguese-cavalier-gunpowder-bbc',
+      'portuguese-feudal-archers',
+      'portuguese-castle-crossbowmen',
+    ]);
     expect(arbalest).toEqual({
       id: 'portuguese-arbalest-halberdier-bbc',
       title: '折价劲弩手＋长戟兵＋火绳枪手推炮',
       age: 4,
       units: { core: [492, 359, 36] },
       weakness: FIRST_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '有弩群先升劲弩，长戟护住后排，拆阵加炮。另一路已有重骑火枪，窄口密弓且有城堡余量可用精锐风琴炮替火枪，保留手推炮。',
     });
     expect(cavalier.id).toBe('portuguese-cavalier-gunpowder-bbc');
     expect(cavalier.title).toBe('折价重装骑士＋火绳枪火枪手＋火绳枪手推炮');

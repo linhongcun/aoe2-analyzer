@@ -88,6 +88,10 @@ function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Spanish&route=${routeId}$`);
 }
 
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Spanish&age=4&route=${routeId}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -196,7 +200,7 @@ async function expectDefaultProductionControls(page: Page, route: SpanishRoute):
   }
 }
 
-async function expectHussarRoundTrip(page: Page, route: SpanishRoute): Promise<void> {
+async function expectHussarRoundTrip(page: Page, route: SpanishRoute, useTabUrl = false): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-441`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', '#/unit/441?civ=Spanish');
@@ -205,7 +209,7 @@ async function expectHussarRoundTrip(page: Page, route: SpanishRoute): Promise<v
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe('#/unit/441?civ=Spanish');
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
@@ -224,13 +228,16 @@ test('西班牙四锚点单向落地、中性入口与四签切换', async ({ pa
   await openHash('/civ/Spanish#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Spanish$/);
+  await expect(page.locator('#formation-spanish-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Spanish&age=4$/);
   await expect(page.locator(`#formation-${CONQUISTADOR_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   for (const index of [1, 2, 3, 0]) {
     await tabs.nth(index).click();
-    await expect(page).toHaveURL(routePattern(ROUTES[index]!.id));
+    await expect(page).toHaveURL(tabRoutePattern(ROUTES[index]!.id));
     await expectRouteCard(page, ROUTES[index]!);
   }
 });
@@ -248,10 +255,10 @@ test('西班牙共现翼骑兵在征服者卡与骑马弩卡独立回焦且动�
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(3).click();
-  await expect(page).toHaveURL(routePattern(HMC_ID));
+  await expect(page).toHaveURL(tabRoutePattern(HMC_ID));
   await expectRouteCard(page, ROUTES[3]);
   const hmcActions = await readActionHrefs(page);
-  await expectHussarRoundTrip(page, ROUTES[3]);
+  await expectHussarRoundTrip(page, ROUTES[3], true);
   expect(await readActionHrefs(page)).toEqual(hmcActions);
 });
 

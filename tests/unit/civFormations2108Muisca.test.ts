@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const GUARD_SLINGER_ID = 'muisca-temple-guard-slinger';
 const TARGET_ID = 'muisca-arbalester-temple-champi';
@@ -31,6 +32,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -47,14 +49,14 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
 
 function requireMuisca() {
   const entry = civFormationContent.find((item) => item.civ === 'Muisca');
-  const [guardSlinger, target, skirmisher, champi] = entry?.routes ?? [];
-  if (!entry || !guardSlinger || !target || !skirmisher || !champi || entry.routes.length !== 4) throw new Error('missing Muisca formation routes');
+  const [guardSlinger, target, skirmisher, champi] = legacyFormationRoutes(entry?.routes ?? []);
+  if (!entry || !guardSlinger || !target || !skirmisher || !champi || entry.routes.length !== 5) throw new Error('missing Muisca formation routes');
   return { entry, guardSlinger, target, skirmisher, champi };
 }
 
 async function requireViews() {
   const { entry } = requireMuisca();
-  const [guardSlinger, target, skirmisher, champi] = await projectFormationRoutes('Muisca', entry.routes, catalog);
+  const [guardSlinger, target, skirmisher, champi] = await projectFormationRoutes('Muisca', legacyFormationRoutes(entry.routes), catalog);
   if (
     !guardSlinger?.duelHref ||
     !guardSlinger.productionHref ||
@@ -87,13 +89,22 @@ function productionRows(view: FormationRouteView) {
 describe('Muisca arbalester front-line choice clarification', () => {
   it('locks the four-route order, exact fields and unchanged routes', () => {
     const { entry, guardSlinger, target, skirmisher, champi } = requireMuisca();
-    expect(entry.routes.map((route) => route.id)).toEqual([GUARD_SLINGER_ID, TARGET_ID, SKIRMISHER_ID, CHAMPI_ID]);
+    expect(entry.routes.map((route) => route.id)).toEqual([
+      'muisca-temple-guard-slinger',
+      'muisca-arbalester-temple-champi',
+      'muisca-arbalester-skirmisher',
+      'muisca-champi-barracks',
+      'muisca-feudal-champi-infantry',
+    ]);
     expect(guardSlinger).toEqual({
       id: GUARD_SLINGER_ID,
       title: '神庙护卫＋投石手',
       age: 3,
       units: { core: [2586, 185] },
       weakness: '两种单位共用食物，数量成型前怕高攻步兵与机动骑兵切割',
+
+      playbook: 'castle-main-force',
+      when: '神庙护卫挡骑，投石手打步兵。两线抢食时减后排。可沿用已有蔷琵升战士绕弓，已积弓则续弩，别同时铺开。',
     });
     expect(target).toEqual({
       id: TARGET_ID,
@@ -101,6 +112,9 @@ describe('Muisca arbalester front-line choice clarification', () => {
       age: 4,
       units: { core: [492], choices: [[2587], [2554]] },
       weakness: TARGET_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '有弓才接劲弩，敌重骑护弓让神庙护卫在前。能绕弓炮时才用蔷琵替护卫，敌重骑封侧就收回。别按满远防算劲弩。',
     });
     expect(skirmisher).toEqual({
       id: SKIRMISHER_ID,
@@ -108,6 +122,9 @@ describe('Muisca arbalester front-line choice clarification', () => {
       age: 4,
       units: { core: [492, 6] },
       weakness: '缺射手锁甲且射程上限不足，零城堡靶场线正面怕枪弓与重骑',
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2108,
     });
     expect(champi).toEqual({
       id: CHAMPI_ID,
@@ -115,6 +132,9 @@ describe('Muisca arbalester front-line choice clarification', () => {
       age: 4,
       units: { core: [2554] },
       weakness: '纯蔷琵怕重骑、冠军海、火枪与重装骑射，遇硬前排须及时换路',
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2108,
     });
     expect([TARGET_TITLE, TARGET_WEAKNESS].map((text) => text.length)).toEqual([17, 55]);
     expect([target.candidate, target.techs, target.buildings]).toEqual([undefined, undefined, undefined]);
@@ -125,7 +145,7 @@ describe('Muisca arbalester front-line choice clarification', () => {
   it('projects the second route from arbalester plus elite temple guard by default', async () => {
     const { target } = await requireViews();
     expect(target.unavailable).toBe(false);
-    expect(target.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(target.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(target.coreUnits.map((item) => [item.id, item.zh, item.href])).toEqual([[492, '劲弩手', '/unit/492?civ=Muisca']]);
     expect(target.choiceGroups.map((group) => group.map((item) => [item.id, item.zh, item.href]))).toEqual([
       [[2587, '精锐神庙护卫', '/unit/2587?civ=Muisca']],

@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const LIGHT_CAV_ID = 'vietnamese-light-cav-rattan';
 const HALBERDIER_ID = 'vietnamese-halberdier-rattan';
@@ -31,6 +32,9 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [546, 1131] },
     weakness: '侧翼封死、退路可能被骑兵截断时，机动优势难发挥',
+
+    playbook: 'imperial-main-force',
+    when: '已有藤弓和城堡先升精锐，用轻骑转场。重骑封路才按候选换枪守，城堡断产就沿原弩线。免费征招不免单位开支。',
   },
   {
     id: ELEPHANT_ID,
@@ -38,6 +42,9 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [1132, 1155] },
     weakness: '象兵怕成群长戟与僧侣牵制，通道狭窄或支援不足时推进容易停滞',
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2097,
   },
   {
     id: DEFENSIVE_ID,
@@ -46,20 +53,23 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     units: { core: [1903, 546] },
     buildings: [235],
     weakness: '缺建筑学与鼓风炉，塔外近战和清炮能力弱，火矛驻塔只适合守点',
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2097,
   },
 ];
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireVietnameseRoutes() {
   const vietnamese = civFormationContent.find((entry) => entry.civ === 'Vietnamese');
-  const [lightCav, halberdier, elephant, defensive] = vietnamese?.routes ?? [];
+  const [lightCav, halberdier, elephant, defensive] = legacyFormationRoutes(vietnamese?.routes ?? []);
   if (!vietnamese || !lightCav || !halberdier || !elephant || !defensive) throw new Error('missing Vietnamese formation routes');
   return { vietnamese, lightCav, halberdier, elephant, defensive };
 }
 
 async function requireVietnameseViews() {
   const { vietnamese } = requireVietnameseRoutes();
-  const [lightCav, halberdier, elephant, defensive] = await projectFormationRoutes('Vietnamese', vietnamese.routes, catalog);
+  const [lightCav, halberdier, elephant, defensive] = await projectFormationRoutes('Vietnamese', legacyFormationRoutes(vietnamese.routes), catalog);
   if (!lightCav?.duelHref || !lightCav.productionHref || !halberdier?.duelHref || !halberdier.productionHref) {
     throw new Error('missing Vietnamese rattan formation projection links');
   }
@@ -106,7 +116,14 @@ function expectVietnameseProduction(view: FormationRouteView, href: string, rows
 describe('Vietnamese halberdier-rattan candidate formation', () => {
   it('locks the four-route order and every route field by field', () => {
     const { vietnamese, lightCav, halberdier, elephant, defensive } = requireVietnameseRoutes();
-    expect(vietnamese.routes.map((route) => route.id)).toEqual([LIGHT_CAV_ID, HALBERDIER_ID, ELEPHANT_ID, DEFENSIVE_ID]);
+    expect(vietnamese.routes.map((route) => route.id)).toEqual([
+      'vietnamese-light-cav-rattan',
+      'vietnamese-halberdier-rattan',
+      'vietnamese-elephant-skirmisher',
+      'vietnamese-defensive-tower',
+      'vietnamese-feudal-archers',
+      'vietnamese-castle-crossbowmen',
+    ]);
     expect(lightCav).toEqual({ ...BASELINE_ROUTES[0]!, title: LIGHT_CAV_TITLE });
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,
@@ -115,11 +132,14 @@ describe('Vietnamese halberdier-rattan candidate formation', () => {
       candidate: true,
       units: { core: [359, 1131] },
       weakness: HALBERDIER_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2097,
     });
     expect(elephant).toEqual(BASELINE_ROUTES[1]!);
     expect(defensive).toEqual(BASELINE_ROUTES[2]!);
-    expect(vietnamese.routes.map((route) => route.age)).toEqual([4, 4, 4, 4]);
-    expect(vietnamese.routes.map((route) => route.candidate === true)).toEqual([false, true, false, false]);
+    expect(vietnamese.routes.map((route) => route.age)).toEqual([4, 4, 4, 4, 2, 3]);
+    expect(vietnamese.routes.map((route) => route.candidate === true)).toEqual([false, true, false, false, false, false]);
     expect(HALBERDIER_WEAKNESS).toHaveLength(46);
     expect([HALBERDIER_WEAKNESS.includes('/'), HALBERDIER_WEAKNESS.includes('+')]).toEqual([false, false]);
   });

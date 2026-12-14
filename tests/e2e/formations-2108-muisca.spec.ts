@@ -22,6 +22,8 @@ const FRANKS_ROWS = [
 ];
 const ROUTE_IDS = [CASTLE_ID, TARGET_ID, SKIRMISHER_ID, CHAMPI_ID] as const;
 const TITLES = [CASTLE_TITLE, TARGET_TITLE, SKIRMISHER_TITLE, CHAMPI_TITLE] as const;
+const IMPERIAL_ROUTE_IDS = [TARGET_ID, SKIRMISHER_ID, CHAMPI_ID] as const;
+const IMPERIAL_TITLES = [TITLES[1], TITLES[2], TITLES[3]] as const;
 const viewport = { width: 1280, height: 900 };
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -53,6 +55,10 @@ function directRoute(id: string): string {
 
 function directUrl(id: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Muisca&route=${id}$`);
+}
+
+function tabUrl(id: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Muisca&age=4&route=${id}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -109,7 +115,7 @@ async function pickUnit(page: Page, trigger: string, label: string, query: strin
   await expect(dialog).toHaveCount(0);
 }
 
-test('穆伊斯卡四路线旧锚点单向落地、中性入口、四签键盘鼠标切换与第 2 路定稿文案', async ({ page, openHash }) => {
+test('穆伊斯卡四路线旧锚点单向落地、封建默认入口、帝王三签键盘鼠标切换与目标路定稿文案', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const id of ROUTE_IDS) {
     await openHash('/about-data', { ready: 'main', viewport });
@@ -123,20 +129,23 @@ test('穆伊斯卡四路线旧锚点单向落地、中性入口、四签键盘�
   await openHash('/civ/Muisca#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Muisca$/);
-  await expect(page.locator(`#formation-${CASTLE_ID}`)).toBeVisible();
+  await expect(page.locator('#formation-muisca-feudal-champi-infantry')).toBeVisible();
 
   await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(4);
-  for (const [index, title] of TITLES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+  await expect(tabs).toHaveCount(3);
+  for (const [index, title] of IMPERIAL_TITLES.entries()) {
+    await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+    await expect(tabs.nth(index)).toHaveAttribute('aria-controls', `formation-panel-${IMPERIAL_ROUTE_IDS[index]}`);
+  }
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
   await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
   await expect(page.locator('.formation-choice')).toHaveCount(2);
   await expect(page.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(page.locator('.formation-choice').first().locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(page.locator('.formation-choice').first().locator('.formation-choice-head small')).toHaveText('默认');
   await expect(result.getByRole('tab', { name: '精锐蔷琵战士 帝王时代', exact: true })).toHaveCount(1);
   await expect(result.getByRole('tab', { name: '精锐蔷琵战士 帝王时代', exact: true })).toHaveAttribute('id', `formation-tab-${CHAMPI_ID}`);
   await expect(page.locator(`#formation-${TARGET_ID}-unit-492`)).toHaveText('劲弩手');
@@ -145,31 +154,36 @@ test('穆伊斯卡四路线旧锚点单向落地、中性入口、四签键盘�
   await expect(page.locator(`[id^="formation-${TARGET_ID}-tech-"]`)).toHaveCount(0);
 
   await page.locator(`#formation-tab-${CHAMPI_ID}`).click();
-  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
+  await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
   await expect(page.locator(`#formation-tab-${CHAMPI_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-${CHAMPI_ID}`)).toHaveText(CHAMPI_TITLE);
   await page.locator(`#formation-tab-${CHAMPI_ID}`).focus();
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CASTLE_ID));
+  await expect(page).toHaveURL(tabUrl(TARGET_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(1)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(TARGET_ID));
+  await expect(page).toHaveURL(tabUrl(SKIRMISHER_ID));
   await page.keyboard.press('End');
-  await expect(tabs.nth(3)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
-  await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(SKIRMISHER_ID));
+  await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(SKIRMISHER_ID));
   await page.keyboard.press('ArrowRight');
-  await expect(tabs.nth(3)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CASTLE_ID));
+  await expect(page).toHaveURL(tabUrl(TARGET_ID));
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(3)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CHAMPI_ID));
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
+
+  await openHash(directRoute(CASTLE_ID), { ready: `#formation-${CASTLE_ID}`, viewport });
+  await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
+  await expect(page.locator(`#formation-${CASTLE_ID}`)).toHaveText(CASTLE_TITLE);
+  await expect(page.locator('.formation-age-badge')).toContainText('城堡时代');
 });
 
 test('穆伊斯卡共现劲弩手与精锐蔷琵战士跨卡独立回焦且恢复滚位', async ({ page, openHash }) => {

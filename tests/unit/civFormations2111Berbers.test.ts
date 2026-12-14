@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CAMEL_ARCHER_ID = 'berbers-hussar-camel-archer';
 const ZERO_CASTLE_ID = 'berbers-camel-genitour-zero-castle';
@@ -25,6 +26,9 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [441, 1009] },
     weakness: CAMEL_ARCHER_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2111,
   },
   {
     id: ZERO_GOLD_ID,
@@ -32,20 +36,30 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [441, 1012] },
     weakness: ZERO_GOLD_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2111,
   },
 ];
 
 function requireBerbers() {
   const berbers = civFormationContent.find((entry) => entry.civ === 'Berbers');
-  const [camelArcher, zeroCastle, zeroGold] = berbers?.routes ?? [];
+  const [camelArcher, zeroCastle, zeroGold] = legacyFormationRoutes(berbers?.routes ?? []);
   if (!berbers || !camelArcher || !zeroCastle || !zeroGold) throw new Error('missing Berbers formation routes');
   return { berbers, camelArcher, zeroCastle, zeroGold };
 }
 
 async function requireViews() {
   const { berbers } = requireBerbers();
-  const [camelArcher, zeroCastle, zeroGold] = await projectFormationRoutes('Berbers', berbers.routes, catalog);
-  if (!camelArcher?.duelHref || !camelArcher.productionHref || !zeroCastle?.duelHref || !zeroCastle.productionHref || !zeroGold?.duelHref || !zeroGold.productionHref) {
+  const [camelArcher, zeroCastle, zeroGold] = await projectFormationRoutes('Berbers', legacyFormationRoutes(berbers.routes), catalog);
+  if (
+    !camelArcher?.duelHref ||
+    !camelArcher.productionHref ||
+    !zeroCastle?.duelHref ||
+    !zeroCastle.productionHref ||
+    !zeroGold?.duelHref ||
+    !zeroGold.productionHref
+  ) {
     throw new Error('missing Berbers formation projection links');
   }
   return { camelArcher, zeroCastle, zeroGold };
@@ -70,8 +84,14 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Berbers zero-castle genitour camel or champion formation', () => {
   it('locks exact three-route order, zero candidates, unchanged outer routes and the zero-castle route field by field', () => {
     const { berbers, camelArcher, zeroCastle, zeroGold } = requireBerbers();
-    expect(berbers.routes.map((route) => route.id)).toEqual([CAMEL_ARCHER_ID, ZERO_CASTLE_ID, ZERO_GOLD_ID]);
-    expect(berbers.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(berbers.routes.map((route) => route.id)).toEqual([
+      'berbers-hussar-camel-archer',
+      'berbers-camel-genitour-zero-castle',
+      'berbers-hussar-genitour-zero-gold',
+      'berbers-feudal-scouts',
+      'berbers-castle-knights',
+    ]);
+    expect(berbers.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(camelArcher).toEqual(BASELINE_ROUTES[0]);
     expect(zeroGold).toEqual(BASELINE_ROUTES[1]);
     expect(zeroCastle).toEqual({
@@ -80,6 +100,9 @@ describe('Berbers zero-castle genitour camel or champion formation', () => {
       age: 4,
       units: { core: [1012], choices: [[330], [567]] },
       weakness: ZERO_CASTLE_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '无城堡可沿既有马厩换重装骆驼护标枪骑兵。步兵多且已有剑士才把骆驼换冠军。金断时止补金兵，翼骑另走原第三路。',
     });
     expect([ZERO_CASTLE_TITLE.length, ZERO_CASTLE_WEAKNESS.length]).toEqual([22, 52]);
     expect('buildings' in zeroCastle).toBe(false);
@@ -96,7 +119,7 @@ describe('Berbers zero-castle genitour camel or champion formation', () => {
       [{ id: 567, zh: '冠军剑士', href: '/unit/567?civ=Berbers' }],
     ]);
     expect(zeroCastle.supportEntities).toEqual([]);
-    expect(zeroCastle.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(zeroCastle.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes the zero-castle default mixed duel as ten genitours plus ten heavy camels without castle recovery or conscription', async () => {

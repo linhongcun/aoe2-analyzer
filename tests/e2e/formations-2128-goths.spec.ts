@@ -112,7 +112,7 @@ async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string 
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(DIRECT_PATTERN, { timeout: 10_000 });
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
 }
@@ -124,12 +124,12 @@ async function expectGothsPanel(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
 }
 
 async function openGothsProduction(
@@ -165,6 +165,9 @@ test('哥特原锚点直达单卡、无路线签 tabpanel 与三单位精确回�
     await openHash(`/civ/${CIV}#more`, { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
+    await expect(page.locator('#formation-goths-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`));
     await expectGothsPanel(page);
     await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
     await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);

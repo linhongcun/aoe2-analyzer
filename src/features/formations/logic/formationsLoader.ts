@@ -25,40 +25,49 @@ export function loadCivFormations(): Promise<CivFormationsModule> {
   return civFormationsPromise;
 }
 
-const projectionCache = new WeakMap<Core, WeakMap<Trees, Map<string, FormationRouteView[]>>>();
+const projectionCache = new WeakMap<Core, WeakMap<Trees, Map<string, FormationRouteView>>>();
 
-function civCacheFor(catalog: FormationCatalog): Map<string, FormationRouteView[]> {
+function civCacheFor(catalog: FormationCatalog): Map<string, FormationRouteView> {
   let byTrees = projectionCache.get(catalog.core);
   if (!byTrees) {
-    byTrees = new WeakMap<Trees, Map<string, FormationRouteView[]>>();
+    byTrees = new WeakMap<Trees, Map<string, FormationRouteView>>();
     projectionCache.set(catalog.core, byTrees);
   }
-  let byCiv = byTrees.get(catalog.trees);
-  if (!byCiv) {
-    byCiv = new Map<string, FormationRouteView[]>();
-    byTrees.set(catalog.trees, byCiv);
+  let byKey = byTrees.get(catalog.trees);
+  if (!byKey) {
+    byKey = new Map<string, FormationRouteView>();
+    byTrees.set(catalog.trees, byKey);
   }
-  return byCiv;
+  return byKey;
 }
 
-export function getCachedProjectedRoutes(civ: string, catalog: FormationCatalog): FormationRouteView[] | undefined {
-  return civCacheFor(catalog).get(civ);
+export function formationProjectionKey(civ: string, age: number, routeId: string, pickKey: string): string {
+  return `${civ}|${age}|${routeId}|${pickKey}`;
+}
+
+export function getCachedProjectedRoute(civ: string, age: number, routeId: string, pickKey: string, catalog: FormationCatalog): FormationRouteView | undefined {
+  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey));
 }
 
 export function clearCachedProjectedRoutes(civ: string, catalog: FormationCatalog): void {
-  civCacheFor(catalog).delete(civ);
+  const cache = civCacheFor(catalog);
+  for (const key of [...cache.keys()]) if (key.startsWith(`${civ}|`)) cache.delete(key);
 }
 
-export async function projectFormationRoutesCached(
+export async function projectFormationRouteCached(
   mod: CivFormationsModule,
   civ: string,
-  routes: readonly CivFormationRoute[],
+  route: CivFormationRoute,
+  pickKey: string,
+  rawPick: string | null,
   catalog: FormationCatalog,
-): Promise<FormationRouteView[]> {
+): Promise<FormationRouteView> {
   const cache = civCacheFor(catalog);
-  const cached = cache.get(civ);
+  const key = formationProjectionKey(civ, route.age, route.id, pickKey);
+  const cached = cache.get(key);
   if (cached) return cached;
-  const views = await mod.projectFormationRoutes(civ, routes, catalog);
-  cache.set(civ, views);
-  return views;
+  const view = await mod.projectFormationRoute(civ, route, catalog, { pick: rawPick });
+  if (!view) throw new Error('formation pick rejected');
+  cache.set(key, view);
+  return view;
 }

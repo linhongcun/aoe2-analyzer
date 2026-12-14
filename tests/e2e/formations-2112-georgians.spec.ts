@@ -4,6 +4,7 @@ const TOWERS_ID = 'monaspa-towers';
 const FIELD_ID = 'georgians-monaspa-field';
 const FIELD_ROUTE = `/formations?civ=Georgians&route=${FIELD_ID}`;
 const FIELD_URL = new RegExp(`#\\/formations\\?civ=Georgians&route=${FIELD_ID}$`);
+const FIELD_TAB_URL = new RegExp(`#\\/formations\\?civ=Georgians&age=4&route=${FIELD_ID}$`);
 const FIELD_TITLE = '野战莫纳斯帕／阿兹瑙里全骑乘骑射变体';
 const FIELD_WEAKNESS = '骑射缺扳指、锁甲。莫纳斯帕成群或占高地仍忌长戟。平地遇密集枪弓，能安全展开并控火防误伤才补重型投石车，否则转场';
 const FIELD_DUEL_QUERY = 'a=1805.Georgians.4.f&b=569.Franks.4.f&m=r';
@@ -15,6 +16,10 @@ const ROUTES = [
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Georgians&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Georgians&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -73,7 +78,7 @@ async function expectFieldCard(page: Page): Promise<void> {
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toHaveText(/^方案 1$/);
   await expect(choices.nth(1).locator('.formation-choice-head b')).toHaveText(/^方案 2$/);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([
@@ -92,7 +97,7 @@ async function expectFieldCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-action')).toHaveCount(2);
 }
 
-async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string): Promise<void> {
+async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
   const initialActions = await readActionHrefs(page);
   const entity = page.locator(`#formation-${routeId}-${kind}-${id}`);
   await expect(entity).toHaveCount(1);
@@ -104,7 +109,7 @@ async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' |
   await expect(page.locator(pageSelector)).toContainText(text);
   expect(new URL(page.url()).hash).toBe(`#/${kind}/${id}?civ=Georgians`);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(routeId), { timeout: 10_000 });
+  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(routeId) : routePattern(routeId), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -124,11 +129,14 @@ test('格鲁吉亚双锚点单向落地、中性入口、双签顺序与第二�
   await openHash('/civ/Georgians#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Georgians$/);
+  await expect(page.locator('#formation-georgians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Georgians&age=4$/);
   await expect(page.locator(`#formation-${TOWERS_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(FIELD_URL);
+  await expect(page).toHaveURL(FIELD_TAB_URL);
   await expectFieldCard(page);
   expect(FIELD_WEAKNESS).toHaveLength(55);
 });
@@ -140,10 +148,10 @@ test('格鲁吉亚第一卡与第二卡原建筑科技支点资料往返均精�
   await expectEntityRoundTrip(page, TOWERS_ID, 'tech', '923', '斯万箭塔', '#tech h1');
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(FIELD_URL);
+  await expect(page).toHaveURL(FIELD_TAB_URL);
   await expectFieldCard(page);
-  await expectEntityRoundTrip(page, FIELD_ID, 'building', '1806', '强化教堂', '#building h1');
-  await expectEntityRoundTrip(page, FIELD_ID, 'tech', '924', '阿兹瑙里骑兵', '#tech h1');
+  await expectEntityRoundTrip(page, FIELD_ID, 'building', '1806', '强化教堂', '#building h1', true);
+  await expectEntityRoundTrip(page, FIELD_ID, 'tech', '924', '阿兹瑙里骑兵', '#tech h1', true);
 });
 
 test('格鲁吉亚第二卡单兵实算实点为满科技等资源且预算 3000 对价 28 比 22', async ({ page, openHash }) => {

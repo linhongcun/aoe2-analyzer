@@ -6,6 +6,7 @@ import { formationLineup, projectFormationRoutes, type FormationRouteView } from
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CIV = 'Lithuanians';
 const LEITIS_ID = 'lithuanians-leitis-skirmisher';
@@ -25,14 +26,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireLithuaniansRoutes() {
   const lithuanians = civFormationContent.find((entry) => entry.civ === CIV);
-  const [leitis, handCannon] = lithuanians?.routes ?? [];
+  const [leitis, handCannon] = legacyFormationRoutes(lithuanians?.routes ?? []);
   if (!lithuanians || !leitis || !handCannon) throw new Error('missing Lithuanians formation routes');
   return { lithuanians, leitis, handCannon };
 }
 
 async function requireLithuaniansViews() {
   const { lithuanians } = requireLithuaniansRoutes();
-  const views = await projectFormationRoutes(CIV, lithuanians.routes, catalog);
+  const views = await projectFormationRoutes(CIV, legacyFormationRoutes(lithuanians.routes), catalog);
   if (views.length !== 2) throw new Error('missing Lithuanians formation projections');
   return views as [FormationRouteView, FormationRouteView];
 }
@@ -71,15 +72,46 @@ function expectProduction(view: FormationRouteView, techs: number[], rows: { uni
 describe('Lithuanians leitis escort and winged hussar hand-cannon formations', () => {
   it('locks the two formal routes, exact copy, choices and default lineups', () => {
     const { lithuanians, leitis, handCannon } = requireLithuaniansRoutes();
-    expect(lithuanians.routes.map((route) => route.id)).toEqual([LEITIS_ID, HC_ID]);
-    expect(leitis).toEqual({ id: LEITIS_ID, title: LEITIS_TITLE, age: 4, units: { core: [1236], choices: [[6], [359]] }, weakness: LEITIS_WEAKNESS });
-    expect(handCannon).toEqual({ id: HC_ID, title: HC_TITLE, age: 4, units: { core: [1707, 5] }, weakness: HC_WEAKNESS });
-    expect([LEITIS_TITLE, LEITIS_WEAKNESS, HC_WEAKNESS].map((text) => text.length)).toEqual([15, 53, 55]);
-    expect(lithuanians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual(Array(6).fill(undefined));
-    expect(lithuanians.routes.map(formationLineup)).toEqual([
-      [1236, 6],
-      [1707, 5],
+    expect(lithuanians.routes.map((route) => route.id)).toEqual([
+      'lithuanians-leitis-skirmisher',
+      'lithuanians-winged-hussar-handcannon',
+      'lithuanians-feudal-scouts',
+      'lithuanians-castle-knights',
     ]);
+    expect(leitis).toEqual({
+      id: LEITIS_ID,
+      title: LEITIS_TITLE,
+      age: 4,
+      units: { core: [1236], choices: [[6], [359]] },
+      weakness: LEITIS_WEAKNESS,
+      playbook: 'imperial-main-force',
+      when: '有城堡且敌高甲再让烈堤司替骑士。弓多用精矛，重骑能贴换长戟。按实驻圣物计攻击，不预设满加成。',
+    });
+    expect(handCannon).toEqual({
+      id: HC_ID,
+      title: HC_TITLE,
+      age: 4,
+      units: { core: [1707, 5] },
+      weakness: HC_WEAKNESS,
+      playbook: 'imperial-main-force',
+      reviewIssue: 2129,
+    });
+    expect([LEITIS_TITLE, LEITIS_WEAKNESS, HC_WEAKNESS].map((text) => text.length)).toEqual([15, 53, 55]);
+    expect(lithuanians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(lithuanians.routes.map(formationLineup)).toEqual([[1236, 6], [1707, 5], [448], [38]]);
   });
 
   it('projects leitis core and two escort choices with only skirmisher as default', async () => {
@@ -95,7 +127,7 @@ describe('Lithuanians leitis escort and winged hussar hand-cannon formations', (
       { id: 5, zh: '火枪手', href: '/unit/5?civ=Lithuanians' },
     ]);
     expect([leitis.supportEntities, handCannon.supportEntities]).toEqual([[], []]);
-    expect(leitis.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(leitis.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(handCannon.actionHint).toBe('按本文明与当前时代带入主力混编 PK 与持续生产。');
   });
 

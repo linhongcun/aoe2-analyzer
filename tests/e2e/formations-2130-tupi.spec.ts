@@ -52,6 +52,10 @@ function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Tupi&route=${routeId}$`);
 }
 
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Tupi&age=4&route=${routeId}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -166,15 +170,18 @@ test('图皮双锚点单向落地、中性入口与双签切换', async ({ page,
   await openHash('/civ/Tupi#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Tupi$/);
+  await expect(page.locator('#formation-tupi-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Tupi&age=4$/);
   await expect(page.locator(`#formation-${BLACKWOOD_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(routePattern(CHAMPI_ID));
+  await expect(page).toHaveURL(tabRoutePattern(CHAMPI_ID));
   await expectRouteCard(page, ROUTES[1]);
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(routePattern(BLACKWOOD_ID));
+  await expect(page).toHaveURL(tabRoutePattern(BLACKWOOD_ID));
   await expectRouteCard(page, ROUTES[0]);
 });
 

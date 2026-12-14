@@ -12,8 +12,11 @@ import {
 const CIVS = JSON.parse(readFileSync(new URL('../../data/game/civs.json', import.meta.url), 'utf8')) as { en: string; zh: string }[];
 const FORMATIONS = JSON.parse(readFileSync(new URL('../../data/content/civ-formations.json', import.meta.url), 'utf8')) as {
   civ: string;
-  routes: { id: string; title: string; candidate?: true; units: { core: number[]; choices?: number[][] }; weakness: string }[];
+  routes: { id: string; title: string; age: 2 | 3 | 4; candidate?: true; units: { core: number[]; choices?: number[][] }; weakness: string }[];
 }[];
+
+const routesForAge = (entry: (typeof FORMATIONS)[number], age: 2 | 3 | 4) => entry.routes.filter((route) => route.age === age);
+const formalRoutesForAge = (entry: (typeof FORMATIONS)[number], age: 2 | 3 | 4) => routesForAge(entry, age).filter((route) => route.candidate !== true);
 
 test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体锚点与复制链接回退', async ({ page, openHash }) => {
   test.setTimeout(90_000);
@@ -67,10 +70,10 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await expect(page.getByTestId('formations-invalid-route')).toContainText('未找到这条路线');
 
   // 单卡文明无 tablist，多卡文明键盘方向键切卡（replace，焦点留在 tab 上）并核对核心短板文本
-  const singleRouteFormation = FORMATIONS.find((entry) => entry.routes.length === 1);
+  const singleRouteFormation = FORMATIONS.find((entry) => formalRoutesForAge(entry, 2).length === 1);
   expect(singleRouteFormation).toBeTruthy();
   const singleRouteCiv = singleRouteFormation!.civ;
-  const singleRoute = singleRouteFormation!.routes[0]!;
+  const singleRoute = formalRoutesForAge(singleRouteFormation!, 2)[0]!;
   await openHash(`/civ/${singleRouteCiv.toUpperCase()}#formations`, { ready: '[data-testid="formations-result"]' });
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${singleRouteCiv}$`));
   await expect(page.locator('[role="tab"]')).toHaveCount(0);
@@ -78,9 +81,10 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await expect(page.locator('.formation-weakness')).toContainText('核心短板');
   await expect(page.locator('.formation-weakness')).toContainText(singleRoute.weakness);
 
-  const armeniansRoutes = FORMATIONS.find((entry) => entry.civ === 'Armenians')!.routes;
-  await openHash('/civ/Armenians?tab=formations', { ready: '[data-testid="formations-result"]' });
-  await expect(page).toHaveURL(/#\/formations\?civ=Armenians$/);
+  const armeniansEntry = FORMATIONS.find((entry) => entry.civ === 'Armenians')!;
+  const armeniansRoutes = formalRoutesForAge(armeniansEntry, 4);
+  await openHash('/formations?civ=Armenians&age=4', { ready: '[data-testid="formations-result"]' });
+  await expect(page).toHaveURL(/#\/formations\?civ=Armenians&age=4$/);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await expect(tabs).toHaveCount(2);
   await expect(page.locator('.formation-weakness')).toContainText('核心短板');
@@ -89,7 +93,7 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(1)).toBeFocused();
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/#\/formations\?civ=Armenians&route=/);
+  await expect(page).toHaveURL(/#\/formations\?civ=Armenians&age=4&route=/);
   await expect(page.locator('.formation-weakness')).toContainText('核心短板');
   await expect(page.locator('.formation-weakness')).toContainText(armeniansRoutes[1]!.weakness);
 
@@ -98,7 +102,7 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await copyBtn.click();
   await expect(copyBtn).toContainText('已复制');
   const copied = await page.evaluate(() => (window as unknown as { __copiedFormations: string[] }).__copiedFormations);
-  expect(copied[0]).toContain('#/formations?civ=Armenians&route=');
+  expect(copied[0]).toContain('#/formations?civ=Armenians&age=4&route=');
 
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, 'writeText', {
@@ -155,13 +159,12 @@ test('冷开文明页零阵容分包请求；旧链直达后实体回焦不被�
   await page.goBack();
   await expect(page).toHaveURL(/#\/civs$/);
 
-  // 文明页末中性入口 -> /formations 内 replace 切卡 -> POP 返回精准回焦 civ-tool-formations
+  // 文明页末中性入口 -> POP 返回精准回焦 civ-tool-formations（replace 切卡契约由三时代套件覆盖）
   await openHash('/civ/Armenians#more', { ready: '[data-testid="civ-tool-formations"]' });
   const neutralEntry = page.getByTestId('civ-tool-formations');
   await neutralEntry.click();
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
-  await page.getByTestId('formations-result').getByRole('tab').nth(1).click();
   await page.goBack();
   await expect(page).toHaveURL(/#\/civ\/Armenians#more$/);
   await expect(page.getByTestId('civ-tool-formations')).toBeFocused();
@@ -182,7 +185,7 @@ test.describe('失败重试、单源失败换国自动重拉（P1-4）与异步�
       viewport: { width: 1280, height: 900 },
     });
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留亚美尼亚和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留亚美尼亚、封建时代和所选路线。');
     await expect(page.locator('.formation-action')).toHaveCount(0);
 
     failMod = false;
@@ -200,7 +203,7 @@ test.describe('失败重试、单源失败换国自动重拉（P1-4）与异步�
     await openHash('/formations?civ=Franks', { ready: '[data-testid="formations-error"]' });
     failCore = false;
     await pickCiv(page, '#formations-civ-picker', 'Britons');
-    await expect(page).toHaveURL(/#\/formations\?civ=Britons$/);
+    await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=2$/);
     await expect(page.locator('#formation-britons-archer-progression')).toBeVisible({ timeout: 15_000 });
   });
 });
@@ -218,7 +221,7 @@ test('维京末卡到瓦兰吉人双宽连续切换稳定性、双主题 Axe 与
     });
     for (let round = 0; round < 6; round++) {
       await page.goto('./#/civ/Varangians#formations');
-      await expect(page.locator('#formation-varangians-jarl-hussar-siege')).toBeVisible({ timeout: 4_000 });
+      await expect(page.locator('#formation-varangians-feudal-scouts')).toBeVisible({ timeout: 4_000 });
       await expect(page.locator('#formation-vikings-bogsveigar-arbalest-pikeman')).toHaveCount(0);
       await page.goto('./#/civ/Vikings#formation-vikings-bogsveigar-arbalest-pikeman');
       await expect(page.locator('#formation-vikings-bogsveigar-arbalest-pikeman')).toBeVisible({ timeout: 4_000 });
@@ -255,9 +258,10 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
     for (const legacy of [`./#/civ/${civ.en}#formations`, `./#/civ/${civ.en}?tab=formations`]) {
       await page.goto(legacy);
       await expect.poll(() => new URL(page.url()).hash).toBe(`#/formations?civ=${civ.en}`);
-      if (routes.length > 0) {
-        await expect(page.locator(`#formation-${routes[0]!.id}`)).toBeVisible({ timeout: 4_000 });
-        await expect(page.locator('[role="tab"]')).toHaveCount(routes.length === 1 ? 0 : routes.length);
+      const defaultRoutes = routes.filter((route) => route.age === 2 && route.candidate !== true);
+      if (defaultRoutes.length > 0) {
+        await expect(page.locator(`#formation-${defaultRoutes[0]!.id}`)).toBeVisible({ timeout: 4_000 });
+        await expect(page.locator('[role="tab"]')).toHaveCount(defaultRoutes.length === 1 ? 0 : defaultRoutes.length);
       }
       checked++;
     }
@@ -265,8 +269,11 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
       await page.goto(`./#/civ/${civ.en}#formation-${route.id}`);
       await expect.poll(() => new URL(page.url()).hash).toBe(`#/formations?civ=${civ.en}&route=${route.id}`);
       await expect(page.locator(`#formation-${route.id}`)).toBeVisible({ timeout: 4_000 });
-      if (routes.length > 1) {
+      const sameAgeRoutes = routes.filter((item) => item.age === route.age);
+      if (sameAgeRoutes.length > 1) {
         await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
+      } else {
+        await expect(page.locator('[role="tab"]')).toHaveCount(0);
       }
       await expect(page.locator('.formation-weakness')).toContainText('核心短板');
       await expect(page.locator('.formation-weakness')).toContainText(route.weakness);
@@ -278,7 +285,7 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
 
   // 代表路线实点进入单位 PK 与持续生产（含巨投 331 例外提示）
   await openHash('/formations?civ=Saxons&route=saxons-retainer-tower', { ready: '#formation-saxons-retainer-tower' });
-  await expect(page.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产，不参与本次 PK。');
+  await expect(page.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产。');
   await page.locator('.formation-action-primary').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.locator('#duel')).toBeVisible();

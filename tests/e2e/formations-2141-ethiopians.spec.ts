@@ -115,13 +115,13 @@ test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线�
       await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${SECOND_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${SECOND_ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${SECOND_ROUTE_ID}`)).toHaveText('窄口与反高远甲切大溅射重投，按需极速弯刀反制敌炮');
       await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_WEAKNESS);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('高射速劲弩手＋长戟兵＋扭绞机手推炮');
       const weakness = page.locator('.formation-weakness p');

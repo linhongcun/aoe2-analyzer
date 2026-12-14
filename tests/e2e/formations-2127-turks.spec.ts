@@ -26,6 +26,10 @@ function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Turks&route=${routeId}$`);
 }
 
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Turks&age=4&route=${routeId}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -160,16 +164,16 @@ async function expectRouteCard(page: Page, route: (typeof ROUTES)[number]): Prom
   if (route.id === EXISTING_ID) {
     await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种（按局势择一，不同时必出）');
     await expect(panel.locator('.formation-choice')).toHaveCount(2);
-    await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(panel.locator('.formation-choice').nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-    await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力');
+    await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力');
   } else {
     await expect(panel.locator('.formation-choice')).toHaveCount(0);
     await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
   }
 }
 
-async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: number; zh: string }): Promise<void> {
+async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: number; zh: string }, useTabUrl = false): Promise<void> {
   const entity = page.locator(`#formation-${routeId}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Turks`);
@@ -178,7 +182,7 @@ async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Turks`);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(routeId), { timeout: 10_000 });
+  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(routeId) : routePattern(routeId), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
@@ -197,13 +201,16 @@ test('土耳其三锚点单向落地、中性入口与三签切换', async ({ pa
   await openHash('/civ/Turks#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Turks$/);
+  await expect(page.locator('#formation-turks-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Turks&age=4$/);
   await expect(page.locator(`#formation-${HANDCANNON_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   for (const index of [1, 2, 0]) {
     await tabs.nth(index).click();
-    await expect(page).toHaveURL(routePattern(ROUTES[index]!.id));
+    await expect(page).toHaveURL(tabRoutePattern(ROUTES[index]!.id));
     await expectRouteCard(page, ROUTES[index]!);
   }
 });
@@ -219,12 +226,12 @@ test('土耳其代表单位详情往返精准回焦且动作链接不污染', as
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(routePattern(EXISTING_ID));
+  await expect(page).toHaveURL(tabRoutePattern(EXISTING_ID));
   await expectRouteCard(page, ROUTES[2]);
   const thirdActions = await readActionHrefs(page);
-  await expectEntityRoundTrip(page, EXISTING_ID, { id: 474, zh: '重装骑射手' });
+  await expectEntityRoundTrip(page, EXISTING_ID, { id: 474, zh: '重装骑射手' }, true);
   expect(await readActionHrefs(page)).toEqual(thirdActions);
-  await expectEntityRoundTrip(page, EXISTING_ID, { id: 557, zh: '精锐苏丹亲兵' });
+  await expectEntityRoundTrip(page, EXISTING_ID, { id: 557, zh: '精锐苏丹亲兵' }, true);
   expect(await readActionHrefs(page)).toEqual(thirdActions);
 });
 

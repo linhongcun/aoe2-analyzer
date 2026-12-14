@@ -70,6 +70,10 @@ function directUrlPattern(route: RouteDef): RegExp {
   return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}$`);
 }
 
+function tabUrlPattern(route: RouteDef): RegExp {
+  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -148,7 +152,7 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+  await expect(page).toHaveURL(tabUrlPattern(route), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
 }
@@ -175,6 +179,9 @@ test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场
     await openHash(`/civ/${CIV}#more`, { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
+    await expect(page.locator('#formation-varangians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await expect(page).toHaveURL(/#\/formations\?civ=Varangians&age=4$/);
     await expectRoutePanel(page, JARL_ROUTE);
     await expect(page.getByTestId('formation-route-panel').locator('.formation-block h4').nth(1)).toHaveText('关键支点');
     await expect(page.locator(`#formation-${JARL_ID}-building-199`)).toHaveAttribute('href', '#/building/199?civ=Varangians');
@@ -184,12 +191,12 @@ test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场
     await expect(tabs.nth(0)).toContainText(JARL_TITLE);
     await expect(tabs.nth(1)).toContainText(VG_TITLE);
     await tabs.nth(1).click();
-    await expect(page).toHaveURL(directUrlPattern(VG_ROUTE));
+    await expect(page).toHaveURL(tabUrlPattern(VG_ROUTE));
     await expectRoutePanel(page, VG_ROUTE);
     await expect(page.locator('.formation-weakness p')).not.toContainText('1473');
     await expect(page.locator('.formation-weakness p')).not.toContainText('文德尔传承');
     await tabs.nth(0).click();
-    await expect(page).toHaveURL(directUrlPattern(JARL_ROUTE));
+    await expect(page).toHaveURL(tabUrlPattern(JARL_ROUTE));
 
     if (viewport.width === 1280) {
       await expectEntityRoundTrip(page, JARL_ROUTE, { id: 2709, zh: '精锐首领' });

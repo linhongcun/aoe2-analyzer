@@ -80,6 +80,10 @@ function directUrlPattern(route: RouteDef): RegExp {
   return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}$`);
 }
 
+function tabUrlPattern(route: RouteDef): RegExp {
+  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -166,7 +170,7 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+  await expect(page).toHaveURL(tabUrlPattern(route), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
 }
@@ -179,7 +183,7 @@ async function expectTargetChoicePanel(page: Page): Promise<void> {
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
@@ -202,6 +206,9 @@ test('维京原锚点单向 replace、中性入口、双签切换与第二卡三
     await openHash(`/civ/${CIV}#more`, { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
+    await expect(page.locator('#formation-vikings-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await expect(page).toHaveURL(/#\/formations\?civ=Vikings&age=4$/);
     await expect(page.locator(`#formation-${BERSERK_ID}`)).toBeVisible();
     const tabs = page.getByTestId('formations-result').getByRole('tab');
     await expect(tabs).toHaveCount(2);
@@ -209,14 +216,14 @@ test('维京原锚点单向 replace、中性入口、双签切换与第二卡三
     await expect(tabs.nth(1)).toContainText(TARGET_TITLE);
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
     await tabs.nth(1).click();
-    await expect(page).toHaveURL(directUrlPattern(TARGET_ROUTE));
+    await expect(page).toHaveURL(tabUrlPattern(TARGET_ROUTE));
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
     await expectTargetChoicePanel(page);
     await tabs.nth(0).click();
-    await expect(page).toHaveURL(directUrlPattern(BERSERK_ROUTE));
+    await expect(page).toHaveURL(tabUrlPattern(BERSERK_ROUTE));
     await expect(page.locator('.formation-weakness p')).toHaveText(BERSERK_WEAKNESS);
     await tabs.nth(1).click();
-    await expect(page).toHaveURL(directUrlPattern(TARGET_ROUTE));
+    await expect(page).toHaveURL(tabUrlPattern(TARGET_ROUTE));
 
     if (viewport.width === 1280) {
       const initialActions = await readActionHrefs(page);

@@ -129,40 +129,28 @@ async function readActionHrefs(page: Page): Promise<{ duel: string; production: 
   return { duel, production };
 }
 
-async function expectTabOrder(page: Page): Promise<void> {
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(FEUDAL_ROUTE.title);
-  await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(CASTLE_ROUTE.title);
-  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(IMPERIAL_ROUTE.title);
-  await expect(tabs.nth(0).locator('.formation-tab-age')).toHaveText(FEUDAL_ROUTE.ageLabel);
-  await expect(tabs.nth(1).locator('.formation-tab-age')).toHaveText(CASTLE_ROUTE.ageLabel);
-  await expect(tabs.nth(2).locator('.formation-tab-age')).toHaveText(IMPERIAL_ROUTE.ageLabel);
+async function expectNoRouteTabs(page: Page): Promise<void> {
+  await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
+  await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
 }
 
-async function expectSelectedTab(page: Page, route: BritonsRoute): Promise<void> {
-  const result = page.getByTestId('formations-result');
-  const tab = page.locator(`#formation-tab-${route.id}`);
-  await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
-  await expect(tab).toHaveAttribute('tabindex', '0');
-  await expect(tab).toHaveAttribute('aria-controls', `formation-panel-${route.id}`);
-  for (const other of ROUTES) {
-    if (other.id !== route.id) {
-      await expect(page.locator(`#formation-tab-${other.id}`)).toHaveAttribute('aria-selected', 'false');
-      await expect(page.locator(`#formation-tab-${other.id}`)).toHaveAttribute('tabindex', '-1');
-    }
-  }
+function ageRadio(page: Page, age: 2 | 3 | 4) {
+  return page.getByTestId('formations-age-picker').getByRole('radio', { name: { 2: '封建', 3: '城堡', 4: '帝王' }[age], exact: true });
+}
+
+async function expectSelectedAge(page: Page, route: BritonsRoute): Promise<void> {
+  await expectNoRouteTabs(page);
+  await expect(ageRadio(page, route.age)).toHaveAttribute('aria-checked', 'true');
+  for (const other of ROUTES) if (other.age !== route.age) await expect(ageRadio(page, other.age)).toHaveAttribute('aria-checked', 'false');
 }
 
 async function expectRoutePanel(page: Page, route: BritonsRoute): Promise<void> {
-  await expectTabOrder(page);
-  await expectSelectedTab(page, route);
+  await expectSelectedAge(page, route);
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
-  await expect(panel).toHaveAttribute('role', 'tabpanel');
-  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${route.id}`);
+  expect(await panel.getAttribute('id')).toBeNull();
+  expect(await panel.getAttribute('role')).toBeNull();
+  expect(await panel.getAttribute('aria-labelledby')).toBeNull();
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
@@ -238,32 +226,31 @@ async function expectResponsiveFormation(page: Page, route: BritonsRoute, label:
   );
 }
 
-async function expectFocusedSelectedTab(page: Page, route: BritonsRoute): Promise<void> {
-  await expect(page).toHaveURL(directUrlPattern(route));
-  await expect(page.locator(`#formation-tab-${route.id}`)).toBeFocused();
-  await expectSelectedTab(page, route);
+async function expectFocusedAge(page: Page, route: BritonsRoute): Promise<void> {
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Britons&age=${route.age}$`));
+  await expect(ageRadio(page, route.age)).toBeFocused();
+  await expectSelectedAge(page, route);
   await expect(page.getByTestId('formation-route-panel').locator(`#formation-${route.id}`)).toHaveText(route.title);
 }
 
-async function exerciseKeyboardTabs(page: Page): Promise<void> {
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await tabs.nth(0).focus();
+async function exerciseKeyboardAges(page: Page): Promise<void> {
+  await ageRadio(page, 2).focus();
   await page.keyboard.press('ArrowRight');
-  await expectFocusedSelectedTab(page, CASTLE_ROUTE);
+  await expectFocusedAge(page, CASTLE_ROUTE);
   await page.keyboard.press('ArrowRight');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
   await page.keyboard.press('ArrowRight');
-  await expectFocusedSelectedTab(page, FEUDAL_ROUTE);
+  await expectFocusedAge(page, FEUDAL_ROUTE);
   await page.keyboard.press('ArrowLeft');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
   await page.keyboard.press('Home');
-  await expectFocusedSelectedTab(page, FEUDAL_ROUTE);
+  await expectFocusedAge(page, FEUDAL_ROUTE);
   await page.keyboard.press('End');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
   await page.keyboard.press('ArrowUp');
-  await expectFocusedSelectedTab(page, CASTLE_ROUTE);
+  await expectFocusedAge(page, CASTLE_ROUTE);
   await page.keyboard.press('ArrowDown');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
 }
 
 async function expectEntityRoundTrip(page: Page, route: BritonsRoute, unit: { id: number; zh: string }, initialActions: { duel: string; production: string }): Promise<void> {
@@ -292,7 +279,7 @@ async function expectEntityRoundTrip(page: Page, route: BritonsRoute, unit: { id
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
 
-test('不列颠三路线旧锚点单向落地、中性入口、标签键盘循环与单位资料精准回焦', async ({ page, openHash }) => {
+test('不列颠三时代旧锚点单向落地、中性入口、时代键盘循环与单位资料精准回焦', async ({ page, openHash }) => {
   test.setTimeout(360_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: 'main', viewport });
@@ -312,14 +299,13 @@ test('不列颠三路线旧锚点单向落地、中性入口、标签键盘循�
 
   await openHash(directRoute(FEUDAL_ROUTE), { ready: `#formation-${FEUDAL_ROUTE.id}`, viewport });
   await expectRoutePanel(page, FEUDAL_ROUTE);
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await tabs.nth(1).click();
+  await ageRadio(page, 3).click();
   await expectRoutePanel(page, CASTLE_ROUTE);
-  await tabs.nth(2).click();
+  await ageRadio(page, 4).click();
   await expectRoutePanel(page, IMPERIAL_ROUTE);
-  await tabs.nth(0).click();
+  await ageRadio(page, 2).click();
   await expectRoutePanel(page, FEUDAL_ROUTE);
-  await exerciseKeyboardTabs(page);
+  await exerciseKeyboardAges(page);
 
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport });

@@ -116,13 +116,13 @@ test('孟加拉双象新旧入口单向落地、双路线切换与 51 字短板�
       await expect(page.locator(`#formation-${ROUTE_ID}-tech-834`)).toHaveAttribute('href', '#/tech/834?civ=Bengalis');
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bengalis&route=${FIRST_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bengalis&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('零粮精锐战车（近远双态）＋轻型骑兵');
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bengalis&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bengalis&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('大乘双象：精锐象兵＋精锐骑象射手');
       const weakness = page.locator('.formation-weakness p');

@@ -689,3 +689,283 @@
     font-size: 14px;
   }
 }
+
+/* 三时代条件、恢复提示与成型条件 */
+.formations-page .formations-age-field {
+  flex: 0 1 auto;
+}
+.formations-page .formations-age-field .agep-inline {
+  max-width: 100%;
+}
+.formations-page .formation-age-restore-note {
+  margin-top: var(--space-3);
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  line-height: 1.5;
+}
+.formations-page .formation-age-recovery {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 互斥组选择 */
+.formations-page .formation-choice.is-selected {
+  border-style: solid;
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+}
+.formations-page .formation-choice-head {
+  align-items: center;
+  justify-content: flex-start;
+}
+.formations-page .formation-choice-head b {
+  font-size: var(--fs-sm);
+}
+.formations-page .formation-choice-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.formations-page .formation-choice-select:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+}
+.formations-page .formation-choice-select[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+.formations-page .formation-choice-select .ic {
+  width: 15px;
+  height: 15px;
+}
+
+/* 成型条件、队列与三行费用 */
+.formations-page .formation-readiness {
+  display: grid;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.formations-page .formation-readiness-queues {
+  display: grid;
+  gap: 7px;
+}
+.formations-page .formation-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.formations-page .formation-queue-item:hover {
+  border-color: var(--color-accent-border);
+}
+.formations-page .formation-queue-item img {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.formations-page .formation-queue-item span {
+  min-width: 0;
+  line-height: 1.35;
+}
+.formations-page .formation-queue-item small {
+  margin-left: auto;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.formations-page .formation-cost-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.formations-page .formation-cost-rows > div {
+  display: grid;
+  grid-template-columns: minmax(76px, auto) 1fr;
+  gap: 4px 10px;
+  align-items: start;
+}
+.formations-page .formation-cost-rows dt {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.formations-page .formation-cost-rows dd {
+  min-width: 0;
+  margin: 0;
+}
+.formations-page .formation-cost-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.formations-page .formation-cost-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.formations-page .formation-cost-item img,
+.formations-page .formation-cost-item .si {
+  width: 18px;
+  height: 18px;
+}
+.formations-page .formation-cost-zero {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.formations-page .formation-cost-missing {
+  color: var(--color-warn);
+  font-weight: 700;
+}
+.formations-page .formation-continuation-note {
+  margin-top: 4px;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.formations-page .formation-prereq-line {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+.formations-page .formation-prereq-line a {
+  color: var(--color-link);
+  font-weight: 600;
+}
+
+/* 转兵、升级与停补指导 */
+.formations-page .formation-guidance {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.formations-page .formation-guidance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.formations-page .formation-guidance-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.formations-page .formation-guidance-grid b {
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+}
+.formations-page .formation-guidance-grid p,
+.formations-page .formation-civ-note {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.58;
+}
+.formations-page .formation-civ-note {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* 费用口径展开区 */
+.formations-page .formation-cost-notes-wrap {
+  display: grid;
+  gap: 0;
+}
+.formations-page .formation-cost-notes-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.formations-page .formation-cost-notes-toggle:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+}
+.formations-page .formation-cost-notes-toggle .ic {
+  width: 15px;
+  height: 15px;
+  transition: transform 140ms ease;
+}
+.formations-page .formation-cost-notes-toggle[aria-expanded='true'] .ic {
+  transform: rotate(180deg);
+}
+.formations-page .formation-cost-notes {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.formations-page .formation-cost-notes[hidden] {
+  display: none;
+}
+.formations-page .formation-cost-notes a {
+  color: var(--color-link);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .formations-page .formation-guidance-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .formations-page .formations-condition-row {
+    align-items: stretch;
+  }
+  .formations-page .formations-age-field {
+    flex-basis: 100%;
+  }
+  .formations-page .formations-age-field .agep-inline {
+    width: 100%;
+  }
+  .formations-page .formation-cost-rows > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}

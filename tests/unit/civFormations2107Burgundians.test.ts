@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const PALADIN_ID = 'burgundians-paladin-handcannon-bbc';
 const HALBERDIER_ID = 'burgundians-halberdier-handcannon-bbc';
@@ -25,18 +26,21 @@ const BASELINE_PALADIN: CivFormationRoute = {
   age: 4,
   units: { core: [569, 5, 36] },
   weakness: PALADIN_WEAKNESS,
+
+  playbook: 'imperial-main-force',
+  reviewIssue: 2107,
 };
 
 function requireBurgundians() {
   const burgundians = civFormationContent.find((entry) => entry.civ === 'Burgundians');
-  const [paladin, halberdier, flemish] = burgundians?.routes ?? [];
+  const [paladin, halberdier, flemish] = legacyFormationRoutes(burgundians?.routes ?? []);
   if (!burgundians || !paladin || !halberdier || !flemish) throw new Error('missing Burgundians formation routes');
   return { burgundians, paladin, halberdier, flemish };
 }
 
 async function requireViews() {
   const { burgundians } = requireBurgundians();
-  const [paladin, halberdier, flemish] = await projectFormationRoutes('Burgundians', burgundians.routes, catalog);
+  const [paladin, halberdier, flemish] = await projectFormationRoutes('Burgundians', legacyFormationRoutes(burgundians.routes), catalog);
   if (!paladin?.duelHref || !paladin.productionHref || !halberdier?.duelHref || !halberdier.productionHref || !flemish?.duelHref || !flemish.productionHref) {
     throw new Error('missing Burgundians formation projection links');
   }
@@ -62,8 +66,14 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Burgundians flemish militia handcannon formation', () => {
   it('locks exact three-route order, zero candidates, unchanged first route, rewritten second weakness and appended third route field by field', () => {
     const { burgundians, paladin, halberdier, flemish } = requireBurgundians();
-    expect(burgundians.routes.map((route) => route.id)).toEqual([PALADIN_ID, HALBERDIER_ID, FLEMISH_ID]);
-    expect(burgundians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(burgundians.routes.map((route) => route.id)).toEqual([
+      'burgundians-paladin-handcannon-bbc',
+      'burgundians-halberdier-handcannon-bbc',
+      'burgundians-flemish-militia-handcannon',
+      'burgundians-feudal-scouts',
+      'burgundians-castle-knights',
+    ]);
+    expect(burgundians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(paladin).toEqual(BASELINE_PALADIN);
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,
@@ -71,6 +81,9 @@ describe('Burgundians flemish militia handcannon formation', () => {
       age: 4,
       units: { core: [359, 5, 36] },
       weakness: HALBERDIER_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '骑士尚少、敌骑能贴时先让兵营出长戟。火枪清枪，炮只按推进补。长戟护弓可试弗拉芒民兵替长戟，纯弓不照搬，毋须革命。',
     });
     expect(flemish).toEqual({
       id: FLEMISH_ID,
@@ -78,6 +91,9 @@ describe('Burgundians flemish militia handcannon formation', () => {
       age: 4,
       units: { core: [1699, 5] },
       weakness: FLEMISH_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2107,
     });
     expect([HALBERDIER_WEAKNESS.length, FLEMISH_TITLE.length, FLEMISH_WEAKNESS.length]).toEqual([52, 22, 48]);
     expect('choices' in flemish.units).toBe(false);

@@ -6,6 +6,7 @@ import { projectFormationRoutes, type FormationRouteView } from '../../src/domai
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HOLD_WEAKNESS = '无劲弩、火枪、手推炮、重骑与游侠。重型投石车自动交战极易误伤前排约姆斯，须控火或拉距。重骑压线且城堡忙时兵营可暂补长戟';
 const MOBILE_WEAKNESS = '重装骑马弩怕重骑、强弓和精锐掷矛，靠约姆斯护住前排。重骑压线且城堡忙时，可从兵营临时补长戟拦骑';
@@ -21,14 +22,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireDanesRoutes() {
   const danes = civFormationContent.find((entry) => entry.civ === 'Danes');
-  const [hold, mobile] = danes?.routes ?? [];
+  const [hold, mobile] = legacyFormationRoutes(danes?.routes ?? []);
   if (!danes || !hold || !mobile) throw new Error('missing Danes formation routes');
   return { danes, hold, mobile };
 }
 
 async function requireDanesViews() {
   const { danes } = requireDanesRoutes();
-  const [holdView, mobileView] = await projectFormationRoutes('Danes', danes.routes, catalog);
+  const [holdView, mobileView] = await projectFormationRoutes('Danes', legacyFormationRoutes(danes.routes), catalog);
   if (!holdView?.duelHref || !holdView.productionHref || !mobileView?.duelHref || !mobileView.productionHref) {
     throw new Error('missing Danes formation projection links');
   }
@@ -70,17 +71,28 @@ function expectDanesProduction(view: FormationRouteView, href: string, rows: { u
 describe('Danes formation castle-pressure guidance', () => {
   it('locks route order and unchanged formation structure', () => {
     const { danes, hold, mobile } = requireDanesRoutes();
-    expect(danes.routes.map((route) => route.id)).toEqual(['danes-jomsviking-so-skirmisher', 'danes-hmc-jomsviking-ram']);
+    expect(danes.routes.map((route) => route.id)).toEqual([
+      'danes-jomsviking-so-skirmisher',
+      'danes-hmc-jomsviking-ram',
+      'danes-feudal-men-at-arms',
+      'danes-castle-long-swordsmen',
+    ]);
     expect(hold).toMatchObject({
       id: 'danes-jomsviking-so-skirmisher',
       title: '精锐约姆斯维京＋北方人之怒重型投石车＋精锐掷矛手',
       age: 4,
+
+      playbook: 'imperial-main-force',
+      when: '保留前期轻投，逐级升重投，约姆斯维京要城堡能续，精矛防弓。北方人之怒另研，近战贴住先停火，城堡忙可补长戟。',
     });
     expect(hold.units).toEqual({ core: [2712, 588, 6] });
     expect(mobile).toMatchObject({
       id: 'danes-hmc-jomsviking-ram',
       title: '全科满配重装骑马弩兵＋精锐约姆斯维京',
       age: 4,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2144,
     });
     expect(mobile.units).toEqual({ core: [2701, 2712] });
     expect([hold.techs, hold.buildings, hold.candidate, mobile.techs, mobile.buildings, mobile.candidate]).toEqual([

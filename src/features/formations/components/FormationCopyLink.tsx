@@ -5,27 +5,30 @@ import { Icon } from '../../../shared/ui/Icon';
 interface FormationCopyLinkProps {
   readonly civ: string;
   readonly routeId: string;
+  readonly age: 2 | 3 | 4;
+  readonly pick?: string;
 }
 
 interface CopyState {
-  readonly targetKey: string;
   readonly mode: 'idle' | 'copied' | 'fallback';
   readonly fallbackUrl: string;
 }
 
-export function FormationCopyLink({ civ, routeId }: FormationCopyLinkProps) {
-  const targetKey = `${civ}:${routeId}`;
-  const [copyState, setCopyState] = useState<CopyState>({ targetKey, mode: 'idle', fallbackUrl: '' });
+export function FormationCopyLink({ civ, routeId, age, pick }: FormationCopyLinkProps) {
+  const [copyState, setCopyState] = useState<CopyState>({ mode: 'idle', fallbackUrl: '' });
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const copySeqRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const mode = copyState.targetKey === targetKey ? copyState.mode : 'idle';
-  const fallbackUrl = copyState.targetKey === targetKey ? copyState.fallbackUrl : '';
+  const mode = copyState.mode;
+  const fallbackUrl = copyState.fallbackUrl;
 
   useEffect(() => {
-    clearTimeout(timerRef.current);
-    return () => clearTimeout(timerRef.current);
-  }, [targetKey]);
+    return () => {
+      copySeqRef.current += 1;
+      clearTimeout(timerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (mode !== 'fallback') return;
@@ -35,18 +38,23 @@ export function FormationCopyLink({ civ, routeId }: FormationCopyLinkProps) {
 
   const handleCopy = async () => {
     clearTimeout(timerRef.current);
-    const url = buildFormationsShareUrl(document.baseURI, { civ, route: routeId });
+    const requestSeq = ++copySeqRef.current;
+    setCopyState({ mode: 'idle', fallbackUrl: '' });
+    const url = buildFormationsShareUrl(document.baseURI, { civ, route: routeId, age, ...(pick ? { pick } : {}) });
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
         throw new Error('Clipboard API unavailable');
       }
       await navigator.clipboard.writeText(url);
-      setCopyState({ targetKey, mode: 'copied', fallbackUrl: '' });
+      if (copySeqRef.current !== requestSeq) return;
+      setCopyState({ mode: 'copied', fallbackUrl: '' });
       timerRef.current = setTimeout(() => {
-        setCopyState((prev) => (prev.targetKey === targetKey ? { targetKey, mode: 'idle', fallbackUrl: '' } : prev));
+        if (copySeqRef.current !== requestSeq) return;
+        setCopyState({ mode: 'idle', fallbackUrl: '' });
       }, 2000);
     } catch {
-      setCopyState({ targetKey, mode: 'fallback', fallbackUrl: url });
+      if (copySeqRef.current !== requestSeq) return;
+      setCopyState({ mode: 'fallback', fallbackUrl: url });
     }
   };
 

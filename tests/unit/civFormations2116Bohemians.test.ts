@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HANDCANNON_ID = 'bohemians-handcannon-halberdier';
 const ARTILLERY_ID = 'bohemians-halberdier-arbalester-artillery';
@@ -21,14 +22,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireBohemians() {
   const bohemians = civFormationContent.find((entry) => entry.civ === 'Bohemians');
-  const [handcannon, artillery] = bohemians?.routes ?? [];
+  const [handcannon, artillery] = legacyFormationRoutes(bohemians?.routes ?? []);
   if (!bohemians || !handcannon || !artillery) throw new Error('missing Bohemians formation routes');
   return { bohemians, handcannon, artillery };
 }
 
 async function requireViews() {
   const { bohemians } = requireBohemians();
-  const [handcannon, artillery] = await projectFormationRoutes('Bohemians', bohemians.routes, catalog);
+  const [handcannon, artillery] = await projectFormationRoutes('Bohemians', legacyFormationRoutes(bohemians.routes), catalog);
   if (!handcannon?.duelHref || !handcannon.productionHref || !artillery?.duelHref || !artillery.productionHref) {
     throw new Error('missing Bohemians formation projection links');
   }
@@ -56,14 +57,27 @@ function expectMixedDuel(view: FormationRouteView, techs: string[], rows: { uid:
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual(techs);
   expect(decoded.input.a.rows).toEqual(rows);
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_IMPERIAL_TECHS, rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }] });
+  expect(decoded.input.b).toMatchObject({
+    civ: 'Franks',
+    age: '4',
+    techs: FRANKS_IMPERIAL_TECHS,
+    rows: [
+      { uid: '569', qty: '10' },
+      { uid: '359', qty: '10' },
+    ],
+  });
 }
 
 describe('Bohemians halberdier arbalester artillery formation addition', () => {
   it('locks two-route order, unchanged first route bytes and the appended formal route field by field', () => {
     const { bohemians, handcannon, artillery } = requireBohemians();
-    expect(bohemians.routes.map((route) => route.id)).toEqual([HANDCANNON_ID, ARTILLERY_ID]);
-    expect(bohemians.routes.map((route) => route.candidate)).toEqual([undefined, undefined]);
+    expect(bohemians.routes.map((route) => route.id)).toEqual([
+      'bohemians-handcannon-halberdier',
+      'bohemians-halberdier-arbalester-artillery',
+      'bohemians-feudal-archers',
+      'bohemians-castle-crossbowmen',
+    ]);
+    expect(bohemians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(JSON.stringify(handcannon)).toBe(
       JSON.stringify({
         id: HANDCANNON_ID,
@@ -71,6 +85,9 @@ describe('Bohemians halberdier arbalester artillery formation addition', () => {
         age: 4,
         units: { core: [5, 359, 36] },
         weakness: HANDCANNON_WEAKNESS,
+
+        playbook: 'imperial-main-force',
+        when: '敌步兵多先化学接火枪，长戟保护，固定阵地再加炮。强弓能压火枪且存弓多时走原单弓炮组。炮种按实际升级，不重复计化学。',
       }),
     );
     expect(HANDCANNON_WEAKNESS).toHaveLength(28);
@@ -80,6 +97,9 @@ describe('Bohemians halberdier arbalester artillery formation addition', () => {
       age: 4,
       units: { core: [359, 492], choices: [[36], [1709]] },
       weakness: ARTILLERY_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2116,
     });
     expect([ARTILLERY_TITLE, ARTILLERY_WEAKNESS].map((text) => text.length)).toEqual([15, 50]);
     expect(formationWeaknessLock[ARTILLERY_ID]).toBe(ARTILLERY_WEAKNESS);
@@ -101,7 +121,7 @@ describe('Bohemians halberdier arbalester artillery formation addition', () => {
       [{ id: 1709, zh: '榴弹炮', href: '/unit/1709?civ=Bohemians' }],
     ]);
     expect(artillery.supportEntities).toEqual([]);
-    expect(artillery.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(artillery.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(handcannon.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
       { id: 5, zh: '火枪手', href: '/unit/5?civ=Bohemians' },
       { id: 359, zh: '长戟兵', href: '/unit/359?civ=Bohemians' },

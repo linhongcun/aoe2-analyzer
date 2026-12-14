@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute } from '../../src/domain
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const TARGET_ID = 'armenians-composite-bowman-infantry';
 const SECOND_ID = 'armenians-fereters-champion-skirmisher';
@@ -17,14 +18,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireArmeniansRoutes() {
   const armenians = civFormationContent.find((entry) => entry.civ === 'Armenians');
-  const [composite, championSkirmisher] = armenians?.routes ?? [];
+  const [composite, championSkirmisher] = legacyFormationRoutes(armenians?.routes ?? []);
   if (!armenians || !composite || !championSkirmisher) throw new Error('missing Armenians formation routes');
   return { armenians, composite, championSkirmisher };
 }
 
 async function requireCompositeView() {
   const { armenians } = requireArmeniansRoutes();
-  const [view] = await projectFormationRoutes('Armenians', armenians.routes, catalog);
+  const [view] = await projectFormationRoutes('Armenians', legacyFormationRoutes(armenians.routes), catalog);
   if (!view?.duelHref || !view.productionHref) throw new Error('missing Armenians composite bowman projection links');
   return view;
 }
@@ -32,8 +33,19 @@ async function requireCompositeView() {
 describe('Armenians composite bowman formation choice structure', () => {
   it('locks route order, exact copy, choice structure, and the independent champion-skirmisher route', () => {
     const { armenians, composite, championSkirmisher } = requireArmeniansRoutes();
-    expect(armenians.routes.map((route) => route.id)).toEqual([TARGET_ID, SECOND_ID]);
-    expect(composite).toMatchObject({ id: TARGET_ID, title: TARGET_TITLE, age: 4 });
+    expect(armenians.routes.map((route) => route.id)).toEqual([
+      'armenians-composite-bowman-infantry',
+      'armenians-fereters-champion-skirmisher',
+      'armenians-feudal-men-at-arms',
+      'armenians-castle-long-swordsmen',
+    ]);
+    expect(composite).toMatchObject({
+      id: TARGET_ID,
+      title: TARGET_TITLE,
+      age: 4,
+      playbook: 'imperial-main-force',
+      when: '先保普通复合弓，城堡腾队列升精锐。骑压或已升枪选长戟，接步兵且冠军链已成再换冠军，费雷特斯只加后者。怕强弓和攻城器。',
+    });
     expect(composite.units).toEqual({ core: [1802], choices: [[359], [567]] });
     expect(composite.weakness).toBe(TARGET_WEAKNESS);
     expect(TARGET_WEAKNESS).toHaveLength(56);
@@ -44,6 +56,9 @@ describe('Armenians composite bowman formation choice structure', () => {
       age: 4,
       units: { core: [567, 6] },
       weakness: SECOND_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2092,
     });
   });
 
@@ -57,7 +72,7 @@ describe('Armenians composite bowman formation choice structure', () => {
     ]);
     expect([...view.coreUnits, ...view.choiceGroups.flat()].map((entity) => entity.id)).toEqual([1802, 359, 567]);
     expect(view.supportEntities).toEqual([]);
-    expect(view.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(view.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes default mixed duel and production links with choice 1 only, excluding champion and Fereters', async () => {

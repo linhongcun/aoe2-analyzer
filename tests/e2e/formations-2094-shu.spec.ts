@@ -31,6 +31,10 @@ function directUrlPattern(routeId = ROUTE_ID): RegExp {
   return new RegExp(`#\\/formations\\?civ=Shu&route=${routeId}$`);
 }
 
+function tabUrlPattern(routeId = ROUTE_ID): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Shu&age=4&route=${routeId}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -188,12 +192,12 @@ async function expectCandidateRouteCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(CANDIDATE_WEAKNESS);
   await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([
     `formation-${CANDIDATE_ROUTE_ID}-unit-492`,
@@ -220,41 +224,46 @@ test('蜀阵容旧锚点单向落地、页末入口回返与双签键盘循环�
   const entry = page.getByTestId('civ-tool-formations');
   await entry.click();
   await expect(page).toHaveURL(/#\/formations\?civ=Shu$/);
+  await expect(page.locator('#formation-shu-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Shu&age=4$/);
   await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('formations-result').getByRole('tab').nth(1).click();
-  await expect(page).toHaveURL(directUrlPattern(CANDIDATE_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/formations\?civ=Shu$/, { timeout: 10_000 });
   await page.goBack();
   await expect(page).toHaveURL(/#\/civ\/Shu#more$/, { timeout: 10_000 });
   await expect(entry).toBeFocused({ timeout: 10_000 });
 
-  await openHash('/formations?civ=Shu', { ready: `#formation-${ROUTE_ID}`, viewport: { width: 390, height: 844 }, theme: 'dark' });
+  await openHash('/formations?civ=Shu&age=4', { ready: `#formation-${ROUTE_ID}`, viewport: { width: 390, height: 844 }, theme: 'dark' });
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await expect(tabs).toHaveCount(2);
   await expectSelectedTabState(page, ROUTE_ID);
   await expectCandidateBadgeState(page, false);
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(directUrlPattern(CANDIDATE_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
   await expect(tabs.nth(1)).toBeFocused();
   await expectSelectedTabState(page, CANDIDATE_ROUTE_ID);
   await expectCandidateBadgeState(page, true);
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(directUrlPattern());
+  await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(directUrlPattern(CANDIDATE_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
   await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(page).toHaveURL(directUrlPattern());
+  await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page).toHaveURL(directUrlPattern(CANDIDATE_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
   await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page).toHaveURL(directUrlPattern());
+  await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(directUrlPattern(CANDIDATE_ROUTE_ID));
+  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
   await expect(tabs.nth(1)).toBeFocused();
   await expectSelectedTabState(page, CANDIDATE_ROUTE_ID);
   await expectCandidateBadgeState(page, true);

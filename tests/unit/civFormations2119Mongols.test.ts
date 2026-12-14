@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const MANGUDAI_ID = 'mongols-mangudai-steppe-siege';
 const ZERO_CASTLE_ID = 'mongols-hca-zero-castle';
@@ -21,14 +22,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireMongols() {
   const mongols = civFormationContent.find((entry) => entry.civ === 'Mongols');
-  const [mangudai, zeroCastle] = mongols?.routes ?? [];
+  const [mangudai, zeroCastle] = legacyFormationRoutes(mongols?.routes ?? []);
   if (!mongols || !mangudai || !zeroCastle) throw new Error('missing Mongols formation routes');
   return { mongols, mangudai, zeroCastle };
 }
 
 async function requireViews() {
   const { mongols } = requireMongols();
-  const [mangudai, zeroCastle] = await projectFormationRoutes('Mongols', mongols.routes, catalog);
+  const [mangudai, zeroCastle] = await projectFormationRoutes('Mongols', legacyFormationRoutes(mongols.routes), catalog);
   if (!mangudai?.duelHref || !mangudai.productionHref || !zeroCastle?.duelHref || !zeroCastle.productionHref) {
     throw new Error('missing Mongols formation projection links');
   }
@@ -58,20 +59,36 @@ function expectMixedDuel(view: FormationRouteView, rows: { uid: string; qty: str
   expect(decoded.input.a.techs).toEqual(MONGOLS_A_TECHS);
   expect(decoded.input.a.rows).toEqual(rows);
   expect(decoded.input.a.rows.map((row) => row.uid).filter((id) => SIEGE_UNIT_IDS.includes(id))).toEqual([]);
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_IMPERIAL_TECHS, rows: [{ uid: '569', qty: '10' }, { uid: '359', qty: '10' }] });
+  expect(decoded.input.b).toMatchObject({
+    civ: 'Franks',
+    age: '4',
+    techs: FRANKS_IMPERIAL_TECHS,
+    rows: [
+      { uid: '569', qty: '10' },
+      { uid: '359', qty: '10' },
+    ],
+  });
 }
 
 describe('Mongols formation weakness updates', () => {
   it('locks two-route order and exact current fields while preserving titles, ages, unit groups and formal status', () => {
     const { mongols, mangudai, zeroCastle } = requireMongols();
-    expect(mongols.routes.map((route) => route.id)).toEqual([MANGUDAI_ID, ZERO_CASTLE_ID]);
-    expect(mongols.routes.map((route) => route.candidate)).toEqual([undefined, undefined]);
+    expect(mongols.routes.map((route) => route.id)).toEqual([
+      'mongols-mangudai-steppe-siege',
+      'mongols-hca-zero-castle',
+      'mongols-feudal-scouts',
+      'mongols-castle-cavalry-archers',
+    ]);
+    expect(mongols.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(mangudai).toEqual({
       id: MANGUDAI_ID,
       title: MANGUDAI_TITLE,
       age: 4,
       units: { core: [561], choices: [[441], [1372]] },
       weakness: MANGUDAI_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '已有突骑和退路就留，翼骑掩护，能续双金才换精锐草原枪。缺城堡可沿用重骑射。重冲或重投按需，操练另研。',
     });
     expect(zeroCastle).toEqual({
       id: ZERO_CASTLE_ID,
@@ -79,6 +96,9 @@ describe('Mongols formation weakness updates', () => {
       age: 4,
       units: { core: [474], choices: [[1372], [441]] },
       weakness: ZERO_CASTLE_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2119,
     });
     expect([MANGUDAI_WEAKNESS, ZERO_CASTLE_WEAKNESS].map((text) => text.length)).toEqual([53, 52]);
     expect(formationWeaknessLock[MANGUDAI_ID]).toBe(MANGUDAI_WEAKNESS);
@@ -94,7 +114,7 @@ describe('Mongols formation weakness updates', () => {
     for (const view of [mangudai, zeroCastle]) {
       expect([view.unavailable, view.ageLabel, view.candidate]).toEqual([false, '帝王时代', false]);
       expect(view.supportEntities).toEqual([]);
-      expect(view.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+      expect(view.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     }
     expect(mangudai.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([{ id: 561, zh: '精锐蒙古突骑', href: '/unit/561?civ=Mongols' }]);
     expect(mangudai.choiceGroups.map((group) => group.map(({ id, zh, href }) => ({ id, zh, href })))).toEqual([

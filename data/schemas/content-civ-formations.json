@@ -120,6 +120,35 @@
         },
         "candidate": {
           "const": true
+        },
+        "playbook": {
+          "$ref": "#/$defs/slug"
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "keepOrStop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "next": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "civNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "priorTechs": {
+          "$ref": "#/$defs/nonEmptyIdList"
+        },
+        "reviewIssue": {
+          "$ref": "#/$defs/positiveInt"
         }
       }
     },

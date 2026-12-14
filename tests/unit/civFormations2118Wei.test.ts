@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HEAVY_SCORPION_ID = 'wei-heavy-cavalry-heavy-scorpion';
 const LIMITED_GOLD_ID = 'wei-heavy-cavalry-elite-skirmisher';
@@ -25,14 +26,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireWei() {
   const wei = civFormationContent.find((entry) => entry.civ === 'Wei');
-  const [heavyScorpion, limitedGold, zeroGold, xianbei] = wei?.routes ?? [];
+  const [heavyScorpion, limitedGold, zeroGold, xianbei] = legacyFormationRoutes(wei?.routes ?? []);
   if (!wei || !heavyScorpion || !limitedGold || !zeroGold || !xianbei) throw new Error('missing Wei formation routes');
   return { wei, heavyScorpion, limitedGold, zeroGold, xianbei };
 }
 
 async function requireViews() {
   const { wei } = requireWei();
-  const [heavyScorpion, limitedGold, zeroGold, xianbei] = await projectFormationRoutes('Wei', wei.routes, catalog);
+  const [heavyScorpion, limitedGold, zeroGold, xianbei] = await projectFormationRoutes('Wei', legacyFormationRoutes(wei.routes), catalog);
   if (
     !heavyScorpion?.duelHref ||
     !heavyScorpion.productionHref ||
@@ -62,7 +63,13 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
   expect(decoded.config.rows).toEqual(rows);
 }
 
-function expectMixedDuel(view: FormationRouteView, techs: string[], rows: { uid: string; qty: string }[], opponentTechs: string[], opponentRows: { uid: string; qty: string }[]): void {
+function expectMixedDuel(
+  view: FormationRouteView,
+  techs: string[],
+  rows: { uid: string; qty: string }[],
+  opponentTechs: string[],
+  opponentRows: { uid: string; qty: string }[],
+): void {
   const decoded = decodeMixedDuel(paramsOf(view.duelHref!));
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Wei');
@@ -75,9 +82,15 @@ function expectMixedDuel(view: FormationRouteView, techs: string[], rows: { uid:
 describe('Wei heavy cavalry heavy scorpion weakness update', () => {
   it('locks four-route order, exact first-route copy and byte-identical unchanged second through fourth routes', () => {
     const { wei, heavyScorpion, limitedGold, zeroGold, xianbei } = requireWei();
-    expect(wei.routes.map((route) => route.id)).toEqual([HEAVY_SCORPION_ID, LIMITED_GOLD_ID, ZERO_GOLD_ID, XIANBEI_ID]);
-    expect(wei.routes.map((route) => route.age)).toEqual([4, 4, 4, 3]);
-    expect(wei.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(wei.routes.map((route) => route.id)).toEqual([
+      'wei-heavy-cavalry-heavy-scorpion',
+      'wei-heavy-cavalry-elite-skirmisher',
+      'wei-hussar-elite-skirmisher',
+      'wei-hussar-xianbei',
+      'wei-feudal-scouts',
+    ]);
+    expect(wei.routes.map((route) => route.age)).toEqual([4, 4, 4, 3, 2]);
+    expect(wei.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(heavyScorpion.id).toBe(HEAVY_SCORPION_ID);
     expect(heavyScorpion.title).toBe('帝王正面输出');
     expect(heavyScorpion.age).toBe(4);
@@ -88,13 +101,38 @@ describe('Wei heavy cavalry heavy scorpion weakness update', () => {
     expect(formationWeaknessLock[XIANBEI_ID]).toBe(XIANBEI_WEAKNESS);
     expect('choices' in heavyScorpion.units).toBe(false);
     expect(JSON.stringify(limitedGold)).toBe(
-      JSON.stringify({ id: LIMITED_GOLD_ID, title: '帝王有限金拉锯', age: 4, units: { core: [1946, 6] }, weakness: LIMITED_GOLD_WEAKNESS }),
+      JSON.stringify({
+        id: LIMITED_GOLD_ID,
+        title: '帝王有限金拉锯',
+        age: 4,
+        units: { core: [1946, 6] },
+        weakness: LIMITED_GOLD_WEAKNESS,
+        playbook: 'imperial-main-force',
+        reviewIssue: 2118,
+      }),
     );
     expect(JSON.stringify(zeroGold)).toBe(
-      JSON.stringify({ id: ZERO_GOLD_ID, title: '帝王断金残局', age: 4, units: { core: [441, 6] }, weakness: ZERO_GOLD_WEAKNESS }),
+      JSON.stringify({
+        id: ZERO_GOLD_ID,
+        title: '帝王断金残局',
+        age: 4,
+        units: { core: [441, 6] },
+        weakness: ZERO_GOLD_WEAKNESS,
+        playbook: 'imperial-main-force',
+        reviewIssue: 2118,
+      }),
     );
     expect(JSON.stringify(xianbei)).toBe(
-      JSON.stringify({ id: XIANBEI_ID, title: '鲜卑过渡', age: 3, units: { core: [546, 1952] }, weakness: XIANBEI_WEAKNESS }),
+      JSON.stringify({
+        id: XIANBEI_ID,
+        title: '鲜卑过渡',
+        age: 3,
+        units: { core: [546, 1952] },
+        weakness: XIANBEI_WEAKNESS,
+        playbook: 'castle-ca',
+        when: '轻骑掩护鲜卑，先给蓄力留空间。敌方不让拉扯就减鲜卑转黑光铠骑兵，预留弩炮木金，别把一次爆发算成长时输出。',
+        next: '到帝王时代后，轻型骑兵可续升翼骑兵，鲜卑掠骑兵按战局减补；空间不足时改走更稳定的正面组合。',
+      }),
     );
   });
 
@@ -121,10 +159,15 @@ describe('Wei heavy cavalry heavy scorpion weakness update', () => {
         { uid: '359', qty: '10' },
       ],
     );
-    expectProduction(heavyScorpion, '/production?civ=Wei&age=4&walk=3&farm=1&techs=&rows=1946%3A101%3A1%2C542%3A49%3A1', [
-      { unit: 1946, building: 101, count: '1' },
-      { unit: 542, building: 49, count: '1' },
-    ], 4);
+    expectProduction(
+      heavyScorpion,
+      '/production?civ=Wei&age=4&walk=3&farm=1&techs=&rows=1946%3A101%3A1%2C542%3A49%3A1',
+      [
+        { unit: 1946, building: 101, count: '1' },
+        { unit: 542, building: 49, count: '1' },
+      ],
+      4,
+    );
   });
 
   it('keeps the second, third and castle-age fourth route projections byte-identical to their established defaults', async () => {
@@ -142,10 +185,15 @@ describe('Wei heavy cavalry heavy scorpion weakness update', () => {
         { uid: '359', qty: '10' },
       ],
     );
-    expectProduction(limitedGold, '/production?civ=Wei&age=4&walk=3&farm=1&techs=&rows=1946%3A101%3A1%2C6%3A87%3A1', [
-      { unit: 1946, building: 101, count: '1' },
-      { unit: 6, building: 87, count: '1' },
-    ], 4);
+    expectProduction(
+      limitedGold,
+      '/production?civ=Wei&age=4&walk=3&farm=1&techs=&rows=1946%3A101%3A1%2C6%3A87%3A1',
+      [
+        { unit: 1946, building: 101, count: '1' },
+        { unit: 6, building: 87, count: '1' },
+      ],
+      4,
+    );
     expectMixedDuel(
       zeroGold,
       SKIRMISH_A_TECHS,
@@ -159,10 +207,15 @@ describe('Wei heavy cavalry heavy scorpion weakness update', () => {
         { uid: '359', qty: '10' },
       ],
     );
-    expectProduction(zeroGold, '/production?civ=Wei&age=4&walk=3&farm=1&techs=&rows=441%3A101%3A1%2C6%3A87%3A1', [
-      { unit: 441, building: 101, count: '1' },
-      { unit: 6, building: 87, count: '1' },
-    ], 4);
+    expectProduction(
+      zeroGold,
+      '/production?civ=Wei&age=4&walk=3&farm=1&techs=&rows=441%3A101%3A1%2C6%3A87%3A1',
+      [
+        { unit: 441, building: 101, count: '1' },
+        { unit: 6, building: 87, count: '1' },
+      ],
+      4,
+    );
     expectMixedDuel(
       xianbei,
       XIANBEI_A_TECHS,
@@ -176,9 +229,14 @@ describe('Wei heavy cavalry heavy scorpion weakness update', () => {
         { uid: '24', qty: '10' },
       ],
     );
-    expectProduction(xianbei, '/production?civ=Wei&age=3&walk=3&farm=1&techs=&rows=546%3A101%3A1%2C1952%3A87%3A1', [
-      { unit: 546, building: 101, count: '1' },
-      { unit: 1952, building: 87, count: '1' },
-    ], 3);
+    expectProduction(
+      xianbei,
+      '/production?civ=Wei&age=3&walk=3&farm=1&techs=&rows=546%3A101%3A1%2C1952%3A87%3A1',
+      [
+        { unit: 546, building: 101, count: '1' },
+        { unit: 1952, building: 87, count: '1' },
+      ],
+      3,
+    );
   });
 });

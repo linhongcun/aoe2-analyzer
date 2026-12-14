@@ -205,8 +205,11 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   // 魏旧阵容锚点单向迁至独立工具 #/formations，文明详情本身不再包含 #formations 章节。
   await openHash('/civ/Wei#formations', { ready: '[data-testid="formations-result"] .formation-action' });
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
+  await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible();
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/);
   const formations = page.getByTestId('formations-result');
-  await expect(formations.getByRole('tab')).toHaveCount(4);
+  await expect(formations.getByRole('tab')).toHaveCount(3);
   await formations.getByRole('tab').nth(1).click();
   await expect(formations).toContainText(/主力兵种|必配主力/);
   const actionHrefs = await formations.locator('.formation-action').evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));

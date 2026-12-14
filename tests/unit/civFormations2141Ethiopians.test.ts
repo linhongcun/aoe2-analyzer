@@ -6,6 +6,7 @@ import { projectFormationRoutes } from '../../src/domain/civFormations';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const WEAKNESS = '仅长枪升级免费，长戟须付费升级，正面护弓炮。重骑常绕侧可从马厩补重装骆驼追防，城堡研究龙脉后才少受骑乘单位3点伤害';
 const SIEGE_WEAKNESS = '扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸';
@@ -16,15 +17,23 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 describe('Ethiopians arbalester-halberdier-bbc formation', () => {
   it('locks route order, exact weakness, entity links and unchanged default tool projections', async () => {
     const ethiopians = civFormationContent.find((entry) => entry.civ === 'Ethiopians');
-    const [arbalester, siege] = ethiopians?.routes ?? [];
+    const [arbalester, siege] = legacyFormationRoutes(ethiopians?.routes ?? []);
     if (!ethiopians || !arbalester || !siege) throw new Error('missing Ethiopians formation routes');
-    expect(ethiopians.routes.map((route) => route.id)).toEqual(['ethiopians-arbalester-halberdier-bbc', 'ethiopians-siege-onager-skirmisher']);
+    expect(ethiopians.routes.map((route) => route.id)).toEqual([
+      'ethiopians-arbalester-halberdier-bbc',
+      'ethiopians-siege-onager-skirmisher',
+      'ethiopians-feudal-archers',
+      'ethiopians-castle-crossbow-pikemen',
+    ]);
     expect(arbalester).toMatchObject({
       id: 'ethiopians-arbalester-halberdier-bbc',
       title: '高射速劲弩手＋长戟兵＋扭绞机手推炮',
       age: 4,
       units: { core: [492, 359, 36] },
       weakness: WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '弩群有量先升劲弩，长枪升长戟须付费，化学后按需配炮。骑常绕后再用重装骆驼，龙脉未研不计减伤。',
     });
     expect(WEAKNESS).toHaveLength(57);
     expect(siege).toMatchObject({
@@ -33,6 +42,9 @@ describe('Ethiopians arbalester-halberdier-bbc formation', () => {
       age: 4,
       units: { core: [359, 588, 6] },
       weakness: SIEGE_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2141,
     });
     expect([arbalester.techs, arbalester.buildings, arbalester.candidate, siege.techs, siege.buildings, siege.candidate]).toEqual([
       undefined,
@@ -43,7 +55,7 @@ describe('Ethiopians arbalester-halberdier-bbc formation', () => {
       undefined,
     ]);
 
-    const [view, siegeView] = await projectFormationRoutes('Ethiopians', ethiopians.routes, catalog);
+    const [view, siegeView] = await projectFormationRoutes('Ethiopians', legacyFormationRoutes(ethiopians.routes), catalog);
     if (!view?.duelHref || !view.productionHref || !siegeView) throw new Error('missing Ethiopians formation projection links');
     expect([view.unavailable, siegeView.unavailable]).toEqual([false, false]);
     expect(view.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([

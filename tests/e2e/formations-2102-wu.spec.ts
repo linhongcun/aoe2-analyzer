@@ -7,7 +7,7 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscur
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const CHOICE_ACTION_HINT = '默认带入「方案 1」主力，进页后可自由换兵与调量。';
+const CHOICE_ACTION_HINT = '当前带入「方案 1」主力，进页后可自由换兵与调量。';
 const MIXED_ACTION_HINT = '按本文明与当前时代带入主力混编 PK 与持续生产。';
 const FRANKS_MIXED_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const WU_MIXED_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '602'];
@@ -70,6 +70,10 @@ function directRoute(route: WuRoute): string {
 
 function directUrlPattern(route: WuRoute): RegExp {
   return new RegExp(`#\\/formations\\?civ=Wu&route=${route.id}$`);
+}
+
+function tabUrlPattern(route: WuRoute): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Wu&age=4&route=${route.id}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -192,7 +196,7 @@ async function expectRoutePanel(page: Page, route: WuRoute): Promise<void> {
     const choices = panel.locator('.formation-choice');
     await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
     await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
     await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   }
@@ -264,7 +268,7 @@ async function expectResponsiveFormation(page: Page, route: WuRoute, label: stri
 }
 
 async function expectFocusedSelectedTab(page: Page, route: WuRoute): Promise<void> {
-  await expect(page).toHaveURL(directUrlPattern(route));
+  await expect(page).toHaveURL(tabUrlPattern(route));
   await expect(page.locator(`#formation-tab-${route.id}`)).toBeFocused();
   await expectSelectedTab(page, route);
   await expect(page.getByTestId('formation-route-panel').locator(`#formation-${route.id}`)).toHaveText(route.title);
@@ -296,6 +300,7 @@ async function expectEntityRoundTrip(
   route: WuRoute,
   unit: { id: number; zh: string },
   initialActions: { duel: string; production: string },
+  useTabUrl = false,
 ): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
@@ -307,7 +312,7 @@ async function expectEntityRoundTrip(
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Wu`);
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(route));
+  await expect(page).toHaveURL(useTabUrl ? tabUrlPattern(route) : directUrlPattern(route));
   await expect(entity).toBeFocused({ timeout: 10_000 });
   const centerHit = await entity.evaluate((el) => {
     const rect = el.getBoundingClientRect();
@@ -337,6 +342,9 @@ test('吴三路线旧锚点单向落地、中性入口、标签键盘循环与�
   await openHash('/civ/Wu#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wu$/);
+  await expect(page.locator('#formation-wu-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Wu&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
   await expect(page.locator(`#formation-${RANGED_ROUTE.id}`)).toBeVisible();
 
@@ -361,8 +369,8 @@ test('吴三路线旧锚点单向落地、中性入口、标签键盘循环与�
   await expectRoutePanel(page, HALB_ARB_ROUTE);
   await expect(page.locator(`#formation-${RANGED_ROUTE.id}-unit-492`)).toHaveCount(0);
   const halbArbActions = await readActionHrefs(page);
-  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 359, zh: '长戟兵' }, halbArbActions);
-  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 492, zh: '劲弩手' }, halbArbActions);
+  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 359, zh: '长戟兵' }, halbArbActions, true);
+  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 492, zh: '劲弩手' }, halbArbActions, true);
 });
 
 test('吴三路线单位 PK 与持续生产实点带入、参数解码和正常产出', async ({ page, openHash }) => {
@@ -444,7 +452,7 @@ test.describe('吴阵容读取失败与重试恢复', () => {
     await openHash(directRoute(HALB_ARB_ROUTE), { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留吴和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留吴、封建时代和所选路线。');
     await expect(page.locator('.formation-action')).toHaveCount(0);
     await expect(page.getByRole('link', { name: '查看科技树', exact: true })).toHaveAttribute('href', '#/civ/Wu#techtree');
 

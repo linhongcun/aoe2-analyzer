@@ -54,6 +54,10 @@ function directUrl(id: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Gurjaras&route=${id}$`);
 }
 
+function tabUrl(id: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Gurjaras&age=4&route=${id}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -165,6 +169,9 @@ test('瞿折罗三路线旧锚点单向落地、中性入口、候选徽标隔�
   await openHash('/civ/Gurjaras#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras$/);
+  await expect(page.locator('#formation-gurjaras-feudal-camel-scout')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras&age=4$/);
   await expect(page.locator(`#formation-${HUSSAR_ID}`)).toBeVisible();
   await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
 
@@ -182,24 +189,24 @@ test('瞿折罗三路线旧锚点单向落地、中性入口、候选徽标隔�
   await expect(page.locator(`[id^="formation-${CANDIDATE_ID}-tech-"]`)).toHaveCount(0);
 
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(directUrl(HUSSAR_ID));
+  await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
   await tabs.nth(0).focus();
   await page.keyboard.press('End');
   await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
   await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(1)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CHAKRAM_ID));
+  await expect(page).toHaveURL(tabUrl(CHAKRAM_ID));
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(HUSSAR_ID));
+  await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(HUSSAR_ID));
+  await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
 
   for (const [routeId, otherRouteId, unitId, zh] of [
     [HUSSAR_ID, CANDIDATE_ID, 875, '精锐骑象射手'],

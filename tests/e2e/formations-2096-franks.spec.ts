@@ -23,6 +23,10 @@ function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Franks&route=${routeId}$`);
 }
 
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Franks&age=4&route=${routeId}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -90,7 +94,7 @@ async function expectPaladinCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
@@ -178,15 +182,18 @@ test('法兰克三锚点单向落地、中性入口、三签顺序与首卡精�
   await openHash('/civ/Franks#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks$/);
+  await expect(page.locator('#formation-franks-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4$/);
   await expect(page.locator(`#formation-${PALADIN_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectPaladinCard(page);
   await expect(PALADIN_WEAKNESS).toHaveLength(49);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(routePattern(MOUNTED_CROSSBOW_ID));
+  await expect(page).toHaveURL(tabRoutePattern(MOUNTED_CROSSBOW_ID));
   await expect(page.locator(`#formation-${MOUNTED_CROSSBOW_ID}`)).toHaveText(ROUTES[1].title);
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(routePattern(AXEMAN_ID));
+  await expect(page).toHaveURL(tabRoutePattern(AXEMAN_ID));
   await expect(page.locator(`#formation-${AXEMAN_ID}`)).toHaveText(ROUTES[2].title);
 });
 
@@ -197,10 +204,10 @@ test('法兰克共现精锐掷斧兵在首卡与第三卡资料往返均独立�
   await expectUnitRoundTrip(page, PALADIN_ID, PALADIN_URL);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(routePattern(AXEMAN_ID));
+  await expect(page).toHaveURL(tabRoutePattern(AXEMAN_ID));
   await expect(page.locator(`#formation-${AXEMAN_ID}`)).toHaveText(ROUTES[2].title);
   await expect(page.locator(`#formation-${AXEMAN_ID}-unit-531`)).toContainText('精锐掷斧兵');
-  await expectUnitRoundTrip(page, AXEMAN_ID, routePattern(AXEMAN_ID));
+  await expectUnitRoundTrip(page, AXEMAN_ID, tabRoutePattern(AXEMAN_ID));
 });
 
 test('法兰克混编 PK 手换精锐掷斧兵后逐项移除五项失效科技恢复并可重算', async ({ page, openHash }) => {

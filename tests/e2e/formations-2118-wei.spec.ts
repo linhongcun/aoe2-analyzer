@@ -125,9 +125,14 @@ const ROUTES = [
 ] as const;
 
 type WeiRoute = (typeof ROUTES)[number];
+const IMPERIAL_ROUTES = ROUTES.filter((route) => route.age === '4');
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Wei&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Wei&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -196,22 +201,28 @@ async function readActionHrefs(page: Page): Promise<{ duel: string; production: 
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(4);
-  for (const [index, route] of ROUTES.entries()) {
+  await expect(tabs).toHaveCount(3);
+  for (const [index, route] of IMPERIAL_ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
     await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.ageLabel);
   }
 }
 
 async function expectRouteCard(page: Page, route: WeiRoute): Promise<void> {
-  await expectTabOrder(page);
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
-  await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
+  if (route.age === '4') {
+    await expectTabOrder(page);
+    await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
+    await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
+    await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
+    await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${route.id}`);
+  } else {
+    await expect(result.getByRole('tab')).toHaveCount(0);
+    expect(await panel.getAttribute('id')).toBeNull();
+    expect(await panel.getAttribute('aria-labelledby')).toBeNull();
+  }
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
-  await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
-  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${route.id}`);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
   await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种');
@@ -246,7 +257,7 @@ async function expectEntityRoundTrip(
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
 
-test('魏首卡旧锚点单向落地、中性入口、四签顺序与零候选徽标', async ({ page, openHash }) => {
+test('魏首卡旧锚点单向落地、中性入口转帝王、三签顺序与零候选徽标', async ({ page, openHash }) => {
   test.setTimeout(150_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: '#about-data .src-table', viewport, theme: 'light' });
@@ -259,14 +270,17 @@ test('魏首卡旧锚点单向落地、中性入口、四签顺序与零候选�
   await openHash('/civ/Wei#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
+  await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
   expect(FIRST_WEAKNESS).toHaveLength(55);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  for (const [index, route] of ROUTES.entries()) {
+  for (const [index, route] of IMPERIAL_ROUTES.entries()) {
     await tabs.nth(index).click();
-    await expect(page).toHaveURL(routePattern(route.id));
+    await expect(page).toHaveURL(tabRoutePattern(route.id));
     await expectRouteCard(page, route);
   }
 });

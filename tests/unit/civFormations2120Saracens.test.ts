@@ -7,6 +7,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const MAMELUKE_ID = 'saracens-hussar-mameluke';
 const ZERO_CASTLE_ID = 'saracens-hussar-arbalester-zero-castle';
@@ -21,14 +22,14 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 
 function requireSaracens() {
   const saracens = civFormationContent.find((entry) => entry.civ === 'Saracens');
-  const [mameluke, zeroCastle] = saracens?.routes ?? [];
+  const [mameluke, zeroCastle] = legacyFormationRoutes(saracens?.routes ?? []);
   if (!saracens || !mameluke || !zeroCastle) throw new Error('missing Saracens formation routes');
   return { saracens, mameluke, zeroCastle };
 }
 
 async function requireViews() {
   const { saracens } = requireSaracens();
-  const [mameluke, zeroCastle] = await projectFormationRoutes('Saracens', saracens.routes, catalog);
+  const [mameluke, zeroCastle] = await projectFormationRoutes('Saracens', legacyFormationRoutes(saracens.routes), catalog);
   if (!mameluke?.duelHref || !mameluke.productionHref || !zeroCastle?.duelHref || !zeroCastle.productionHref) {
     throw new Error('missing Saracens formation projection links');
   }
@@ -71,14 +72,22 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Saracens mameluke choice formation update', () => {
   it('locks two-route order and every route field by field', () => {
     const { saracens, mameluke, zeroCastle } = requireSaracens();
-    expect(saracens.routes.map((route) => route.id)).toEqual([MAMELUKE_ID, ZERO_CASTLE_ID]);
-    expect(saracens.routes.map((route) => route.candidate)).toEqual([undefined, undefined]);
+    expect(saracens.routes.map((route) => route.id)).toEqual([
+      'saracens-hussar-mameluke',
+      'saracens-hussar-arbalester-zero-castle',
+      'saracens-feudal-archers',
+      'saracens-castle-crossbowmen',
+    ]);
+    expect(saracens.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(mameluke).toEqual({
       id: MAMELUKE_ID,
       title: MAMELUKE_TITLE,
       age: 4,
       units: { core: [556], choices: [[441], [6]] },
       weakness: MAMELUKE_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2120,
     });
     expect(zeroCastle).toEqual({
       id: ZERO_CASTLE_ID,
@@ -86,6 +95,9 @@ describe('Saracens mameluke choice formation update', () => {
       age: 4,
       units: { core: [441, 492] },
       weakness: ZERO_CASTLE_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '保留弩群升劲弩，翼骑走侧面，长戟挡路别硬切。既有马穆鲁克可用精矛替翼骑压弓，无城堡且骑多先留骆驼。',
     });
     expect([MAMELUKE_TITLE, MAMELUKE_WEAKNESS].map((text) => text.length)).toEqual([16, 42]);
     expect(formationWeaknessLock[MAMELUKE_ID]).toBe(MAMELUKE_WEAKNESS);
@@ -106,7 +118,7 @@ describe('Saracens mameluke choice formation update', () => {
       [{ id: 6, zh: '精锐掷矛手', href: '/unit/6?civ=Saracens' }],
     ]);
     expect(mameluke.supportEntities).toEqual([]);
-    expect(mameluke.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(mameluke.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(zeroCastle.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
       { id: 441, zh: '翼骑兵', href: '/unit/441?civ=Saracens' },
       { id: 492, zh: '劲弩手', href: '/unit/492?civ=Saracens' },

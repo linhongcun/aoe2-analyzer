@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const STEPPE_ID = 'khitans-steppe-mounted-trebuchet';
 const LIAODAO_ID = 'khitans-liaodao-rocket-cart';
@@ -22,19 +23,23 @@ const BASELINE_STEPPE: CivFormationRoute = {
   age: 4,
   units: { core: [1923], choices: [[1372], [441]] },
   weakness: STEPPE_WEAKNESS,
+
+  playbook: 'imperial-main-force',
+  reviewIssue: 2095,
 };
 
 function requireKhitans() {
   const khitans = civFormationContent.find((entry) => entry.civ === 'Khitans');
-  const [steppe, liaodao] = khitans?.routes ?? [];
+  const [steppe, liaodao] = legacyFormationRoutes(khitans?.routes ?? []);
   if (!khitans || !steppe || !liaodao) throw new Error('missing Khitans formation routes');
   return { khitans, steppe, liaodao };
 }
 
 async function requireViews() {
   const { khitans } = requireKhitans();
-  const [steppe, liaodao] = await projectFormationRoutes('Khitans', khitans.routes, catalog);
-  if (!steppe?.duelHref || !steppe.productionHref || !liaodao?.duelHref || !liaodao.productionHref) throw new Error('missing Khitans formation projection links');
+  const [steppe, liaodao] = await projectFormationRoutes('Khitans', legacyFormationRoutes(khitans.routes), catalog);
+  if (!steppe?.duelHref || !steppe.productionHref || !liaodao?.duelHref || !liaodao.productionHref)
+    throw new Error('missing Khitans formation projection links');
   return { steppe, liaodao };
 }
 
@@ -57,8 +62,13 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Khitans liaodao rocket-cart or skirmisher formation', () => {
   it('locks exact two-route order, unchanged steppe route and the rewritten liaodao route field by field', () => {
     const { khitans, steppe, liaodao } = requireKhitans();
-    expect(khitans.routes.map((route) => route.id)).toEqual([STEPPE_ID, LIAODAO_ID]);
-    expect(khitans.routes.map((route) => route.candidate)).toEqual([undefined, undefined]);
+    expect(khitans.routes.map((route) => route.id)).toEqual([
+      'khitans-steppe-mounted-trebuchet',
+      'khitans-liaodao-rocket-cart',
+      'khitans-feudal-scouts',
+      'khitans-castle-cavalry-archers',
+    ]);
+    expect(khitans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
     expect(steppe).toEqual(BASELINE_STEPPE);
     expect(liaodao).toEqual({
       id: LIAODAO_ID,
@@ -66,6 +76,9 @@ describe('Khitans liaodao rocket-cart or skirmisher formation', () => {
       age: 4,
       units: { core: [1922], choices: [[1907], [6]] },
       weakness: LIAODAO_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '已升重装骑射且能拉扯就保留。敌阵地紧密、城堡能续才转辽刀兵护重推车，敌弓多且金紧换精矛，札甲另研。',
     });
     expect([LIAODAO_TITLE.length, LIAODAO_WEAKNESS.length]).toEqual([18, 49]);
     expect('buildings' in liaodao).toBe(false);
@@ -82,7 +95,7 @@ describe('Khitans liaodao rocket-cart or skirmisher formation', () => {
       [{ id: 6, zh: '精锐掷矛手', href: '/unit/6?civ=Khitans' }],
     ]);
     expect(liaodao.supportEntities).toEqual([]);
-    expect(liaodao.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(liaodao.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes the default mixed duel as ten liaodao plus ten heavy rocket carts with siege engineers', async () => {

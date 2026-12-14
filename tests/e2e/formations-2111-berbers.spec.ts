@@ -6,6 +6,7 @@ const ZERO_CASTLE_ID = 'berbers-camel-genitour-zero-castle';
 const ZERO_GOLD_ID = 'berbers-hussar-genitour-zero-gold';
 const ZERO_CASTLE_ROUTE = `/formations?civ=Berbers&route=${ZERO_CASTLE_ID}`;
 const ZERO_CASTLE_URL = new RegExp(`#\\/formations\\?civ=Berbers&route=${ZERO_CASTLE_ID}$`);
+const ZERO_CASTLE_TAB_URL = new RegExp(`#\\/formations\\?civ=Berbers&age=4&route=${ZERO_CASTLE_ID}$`);
 const ZERO_CASTLE_TITLE = '无城堡时，精锐标枪骑兵配重装骆驼兵或冠军剑士';
 const ZERO_CASTLE_WEAKNESS = '敌骑多用折价骆驼。长戟护弓时可换冠军，仍耗金。断金补翼骑，遇强步兵群可补火枪。无城堡不计骆驼回血和征招。';
 const INITIAL_A_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'];
@@ -21,6 +22,10 @@ const ROUTES = [
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Berbers&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Berbers&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -91,7 +96,7 @@ async function expectZeroCastleCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${ZERO_CASTLE_ID}-unit-1012`, `formation-${ZERO_CASTLE_ID}-unit-330`, `formation-${ZERO_CASTLE_ID}-unit-567`]);
@@ -178,11 +183,14 @@ test('柏柏尔三锚点单向落地、中性入口、三签顺序与第二卡�
   await openHash('/civ/Berbers#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Berbers$/);
+  await expect(page.locator('#formation-berbers-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Berbers&age=4$/);
   await expect(page.locator(`#formation-${CAMEL_ARCHER_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(ZERO_CASTLE_URL);
+  await expect(page).toHaveURL(ZERO_CASTLE_TAB_URL);
   await expectZeroCastleCard(page);
   expect([ZERO_CASTLE_TITLE, ZERO_CASTLE_WEAKNESS].map((text) => text.length)).toEqual([22, 52]);
 });
@@ -194,10 +202,10 @@ test('柏柏尔共现精锐标枪骑兵在第二三卡资料往返均独立精�
   await expectGenitourRoundTrip(page, ZERO_CASTLE_ID, ZERO_CASTLE_URL);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(routePattern(ZERO_GOLD_ID));
+  await expect(page).toHaveURL(tabRoutePattern(ZERO_GOLD_ID));
   await expect(page.locator(`#formation-${ZERO_GOLD_ID}`)).toHaveText(ROUTES[2].title);
   await expect(page.locator(`#formation-${ZERO_GOLD_ID}-unit-1012`)).toContainText('精锐标枪骑兵');
-  await expectGenitourRoundTrip(page, ZERO_GOLD_ID, routePattern(ZERO_GOLD_ID));
+  await expectGenitourRoundTrip(page, ZERO_GOLD_ID, tabRoutePattern(ZERO_GOLD_ID));
 });
 
 test('柏柏尔混编 PK 手换冠军剑士后逐项移除骑兵护甲恢复并可重算', async ({ page, openHash }) => {

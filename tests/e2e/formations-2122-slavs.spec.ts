@@ -92,6 +92,10 @@ function directUrlPattern(route: RouteDef): RegExp {
   return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}$`);
 }
 
+function tabUrlPattern(route: RouteDef): RegExp {
+  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}$`);
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -194,7 +198,7 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+  await expect(page).toHaveURL(tabUrlPattern(route), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
 }
@@ -206,12 +210,12 @@ async function expectFirstChoicePanel(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
 }
 
 test('斯拉夫原锚点单向 replace、中性入口、三签切换与共现弩炮双卡独立回焦', async ({ page, openHash }) => {
@@ -229,6 +233,9 @@ test('斯拉夫原锚点单向 replace、中性入口、三签切换与共现弩
     await openHash(`/civ/${CIV}#more`, { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
+    await expect(page.locator('#formation-slavs-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`));
     await expectFirstChoicePanel(page);
     const tabs = page.getByTestId('formations-result').getByRole('tab');
     await expect(tabs).toHaveCount(3);
@@ -237,7 +244,7 @@ test('斯拉夫原锚点单向 replace、中性入口、三签切换与共现弩
     await expect(tabs.nth(2)).toContainText(THIRD_TITLE);
     for (const [index, route] of ROUTES.entries()) {
       await tabs.nth(index).click();
-      await expect(page).toHaveURL(directUrlPattern(route));
+      await expect(page).toHaveURL(tabUrlPattern(route));
       await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('.formation-weakness p')).toHaveText(route.weakness);
       await expect(page.locator('.formation-candidate-badge')).toHaveCount(0);

@@ -5,7 +5,7 @@ const PALADIN_ID = 'burgundians-paladin-handcannon-bbc';
 const HALBERDIER_ID = 'burgundians-halberdier-handcannon-bbc';
 const FLEMISH_ID = 'burgundians-flemish-militia-handcannon';
 const FLEMISH_ROUTE = `/formations?civ=Burgundians&route=${FLEMISH_ID}`;
-const FLEMISH_URL = new RegExp(`#\\/formations\\?civ=Burgundians&route=${FLEMISH_ID}$`);
+const FLEMISH_TAB_URL = new RegExp(`#\\/formations\\?civ=Burgundians&age=4&route=${FLEMISH_ID}$`);
 const FLEMISH_TITLE = '对步骑混编或长戟护弓 · 弗拉芒民兵＋火枪手';
 const FLEMISH_WEAKNESS = '遇斥候步兵混编或长戟护弓且金足时用民兵护火枪，每名35食25金兵营直训无需革命。别靠民兵硬接纯弓';
 const HALBERDIER_WEAKNESS = '长戟怕远射，金紧或抗重骑仍可留。遇斥候步兵混编或长戟护弓且金足可试弗拉芒民兵。火枪手推炮耗金，炮量按需调';
@@ -47,6 +47,10 @@ function routeUrl(routeId: string): string {
 
 function routePattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Burgundians&route=${routeId}$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Burgundians&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -133,7 +137,7 @@ async function expectHandcannonRoundTrip(page: Page, route: BurgundianRoute): Pr
   await expect(page.locator('#unit h1')).toContainText('火枪手');
   expect(new URL(page.url()).hash).toBe('#/unit/5?civ=Burgundians');
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+  await expect(page).toHaveURL(tabRoutePattern(route.id), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -175,11 +179,14 @@ test('勃艮第三锚点单向落地、中性入口、三签顺序与第三卡�
   await openHash('/civ/Burgundians#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Burgundians$/);
+  await expect(page.locator('#formation-burgundians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Burgundians&age=4$/);
   await expect(page.locator(`#formation-${PALADIN_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(FLEMISH_URL);
+  await expect(page).toHaveURL(FLEMISH_TAB_URL);
   await expectRouteCard(page, ROUTES[2]);
   expect([HALBERDIER_WEAKNESS, FLEMISH_TITLE, FLEMISH_WEAKNESS].map((text) => text.length)).toEqual([52, 22, 48]);
 });
@@ -190,7 +197,7 @@ test('勃艮第共现火枪手在三张卡资料往返均独立精准回焦且�
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   for (const [index, route] of ROUTES.entries()) {
     await tabs.nth(index).click();
-    await expect(page).toHaveURL(routePattern(route.id));
+    await expect(page).toHaveURL(tabRoutePattern(route.id));
     await expectRouteCard(page, route);
     await expectHandcannonRoundTrip(page, route);
   }
