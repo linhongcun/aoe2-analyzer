@@ -211,7 +211,7 @@ test('#6 手机点击导航遮罩关闭抽屉并恢复菜单按钮焦点', async
   await trigger.click();
   const drawer = page.getByRole('dialog', { name: '主导航', exact: true });
   await expect(drawer).toBeVisible();
-  await page.locator('.nav-backdrop').click({ position: { x: 20, y: 200 } });
+  await page.locator('.nav-backdrop').click({ position: { x: 10, y: 200 } });
   await expect(drawer).toBeHidden();
   await expect(trigger).toBeFocused();
 });

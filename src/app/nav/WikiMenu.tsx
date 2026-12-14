@@ -4,7 +4,7 @@ import { WIKI_MENU_KEYS, WIKI_MENU_SECTIONS, sectionOf } from '../../shared/nav/
 import { moveRovingFocus } from '../../shared/ui/focusTrap';
 import { Icon } from '../../shared/ui/Icon';
 
-export function WikiMenu({ path }: { path: string }) {
+export function WikiMenu({ path, onNavigateForward }: { path: string; onNavigateForward?: (targetPath: string) => void }) {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
   const ref = useRef<HTMLDivElement>(null);
@@ -13,8 +13,7 @@ export function WikiMenu({ path }: { path: string }) {
   const activeSec = sectionOf(path);
   const on = Boolean(activeSec && WIKI_MENU_KEYS.has(activeSec.key));
 
-  const visibleItems = () =>
-    [...(panel.current?.querySelectorAll<HTMLElement>('a[href]') ?? [])].filter((item) => item.getClientRects().length > 0);
+  const visibleItems = () => [...(panel.current?.querySelectorAll<HTMLElement>('a[href]') ?? [])].filter((item) => item.getClientRects().length > 0);
 
   useEffect(() => {
     if (!open) return;
@@ -75,11 +74,16 @@ export function WikiMenu({ path }: { path: string }) {
         className="wiki-panel"
         hidden={!open}
         onKeyDown={move}
-        onClick={(event) => {
-          if ((event.target as Element).closest('a[href]')) {
-            setOpenAt(null);
-            trigger.current?.focus();
-          }
+        onClickCapture={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+          if (!anchor) return;
+          event.preventDefault();
+          const rawHref = anchor.getAttribute('href') ?? '';
+          const targetPath = rawHref.startsWith('#/') ? rawHref.slice(1) : rawHref;
+          setOpenAt(null);
+          if (targetPath && targetPath !== path) onNavigateForward?.(targetPath);
+          else trigger.current?.focus();
         }}
       >
         <p className="wiki-panel-head">

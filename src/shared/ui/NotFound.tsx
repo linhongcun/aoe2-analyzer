@@ -2,11 +2,13 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ALL, sectionOf } from '../nav/sections';
 import { suggestRoutes } from '../../domain/routeSuggestions';
+import { requestGlobalSearch } from '../search/globalSearch';
+import { safeDisplayPathname } from '../utils/safePath';
 import { Icon } from './Icon';
 import { Breadcrumbs } from './layout';
 import './notFound.css';
 
-const destinations = [...ALL, { path: '/about-data', label: '关于数据' }];
+const destinations = [...ALL.filter((section) => section.status !== 'planned'), { path: '/about-data', label: '关于数据' }];
 
 export default function NotFound() {
   const { pathname } = useLocation();
@@ -34,17 +36,22 @@ export default function NotFound() {
     <section className="pane not-found-page">
       <Breadcrumbs current="找不到该页" />
       <div className="not-found-card ds-surface">
-        <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />PAGE NOT FOUND · 404</p>
+        <p className="not-found-code">404</p>
         <h1>找不到该页</h1>
         <p className="note">这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。</p>
         <p className="not-found-path">
-          当前路径：<code>{pathname}</code>
+          当前路径：<code>{safeDisplayPathname(pathname)}</code>
         </p>
         <div className="not-found-actions">
           <Link to="/" className="btn btn-primary">
             <Icon name="home" /> 回首页
           </Link>
-          <button type="button" className="btn btn-secondary" onClick={() => dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            data-search-trigger="not-found-search"
+            onClick={(event) => requestGlobalSearch(undefined, { kind: 'not-found-search', triggerEl: event.currentTarget })}
+          >
             <Icon name="search" /> 打开全局搜索
           </button>
         </div>

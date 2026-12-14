@@ -236,7 +236,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await nav.getByRole('radio', { name: '浅色', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await page.locator('.nav-backdrop').click({ position: { x: 20, y: 200 } });
+    await page.locator('.nav-backdrop').click({ position: { x: 10, y: 200 } });
     await expect(nav).toBeHidden();
 
     // 点击底栏一键重算并恢复 2 键底栏
