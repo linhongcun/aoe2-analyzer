@@ -15,11 +15,30 @@ import {
 } from '../../../domain/civRequirements';
 import { filterCivs, type CivFilter } from './filter';
 
-/** 列表只保留名称、类型、首发版本。位置评分不参与。 */
+export type BrowseSort = 'az' | 'type' | 'dlc';
+
+export interface BrowseSortOption {
+  readonly value: BrowseSort;
+  readonly label: string;
+  readonly title: string;
+  readonly banner: string;
+}
+
+export const BROWSE_SORT_OPTIONS: readonly BrowseSortOption[] = [
+  { value: 'az', label: 'A–Z', title: '按英文名排序', banner: '' },
+  { value: 'type', label: '按定位', title: '按首个类型排序', banner: '按首个类型排序' },
+  { value: 'dlc', label: '按资料片', title: '按首发顺序，从早到晚', banner: '按首发资料片从早到晚' },
+];
+
+const TYPE_SORT_ORDER: readonly CivType[] = ['cav', 'arch', 'inf', 'naval', 'monk', 'siege', 'def', 'eco'];
+const TYPE_SORT_RANK = new Map<string, number>(TYPE_SORT_ORDER.map((ty, index) => [ty, index]));
+
+/** 列表只保留名称、类型、首发版本与排序。位置评分不参与。 */
 export interface BrowseFilters {
   q: string;
   ty: string;
   dlc: string;
+  sort?: BrowseSort;
 }
 
 export interface BrowseResult {
@@ -30,17 +49,53 @@ export interface BrowseResult {
 
 const SUGGESTED_ZH = ['骑士', '弩手', '长戟兵', '血统', '扳指'] as const;
 
+export function normalizeBrowseSort(sort: string | undefined): BrowseSort {
+  return sort === 'type' || sort === 'dlc' ? sort : 'az';
+}
+
+export function readBrowseSort(params: URLSearchParams): BrowseSort {
+  const values = params.getAll('sort');
+  if (values.length !== 1) return 'az';
+  return normalizeBrowseSort(values[0]);
+}
+
+export function hasNonCanonicalSortParam(params: URLSearchParams): boolean {
+  if (!params.has('sort')) return false;
+  const values = params.getAll('sort');
+  return values.length !== 1 || (values[0] !== 'type' && values[0] !== 'dlc');
+}
+
+export function sortCivs(list: readonly Civ[], sort: BrowseSort): Civ[] {
+  const items = [...list];
+  if (sort === 'type') {
+    return items.sort((a, b) => {
+      const rankA = TYPE_SORT_RANK.get(a.ty[0] ?? '') ?? TYPE_SORT_ORDER.length;
+      const rankB = TYPE_SORT_RANK.get(b.ty[0] ?? '') ?? TYPE_SORT_ORDER.length;
+      return rankA - rankB || a.en.localeCompare(b.en, 'en');
+    });
+  }
+  if (sort === 'dlc') {
+    return items.sort((a, b) => {
+      const dlcA = a.dlc === null ? Number.MAX_SAFE_INTEGER : a.dlc;
+      const dlcB = b.dlc === null ? Number.MAX_SAFE_INTEGER : b.dlc;
+      return dlcA - dlcB || a.en.localeCompare(b.en, 'en');
+    });
+  }
+  return items.sort((a, b) => a.en.localeCompare(b.en, 'en'));
+}
+
 export function activeDlc(dlc: string): string {
   if (dlc === '') return '';
   const index = Number(dlc);
   return Number.isInteger(index) && DLCS[index] ? String(index) : '';
 }
 
-export function normalizeBrowseFilters(filters: BrowseFilters): BrowseFilters {
+export function normalizeBrowseFilters(filters: BrowseFilters): BrowseFilters & { sort: BrowseSort } {
   return {
     q: filters.q,
     ty: filters.ty in TYPE_ZH ? filters.ty : '',
     dlc: activeDlc(filters.dlc),
+    sort: normalizeBrowseSort(filters.sort),
   };
 }
 
@@ -90,12 +145,12 @@ export function browseCivs(
   ctx: RequirementContext | null,
 ): BrowseResult {
   const normalized = normalizeBrowseFilters(filters);
-  const legacy: CivFilter = { ...normalized };
+  const legacy: CivFilter = { q: normalized.q, ty: normalized.ty, dlc: normalized.dlc };
   const base = filterCivs([...list], legacy);
-  if (!conditions.length) return { civs: base, blocked: false, loading: false };
+  if (!conditions.length) return { civs: sortCivs(base, normalized.sort), blocked: false, loading: false };
   if (!ctx) return { civs: [], blocked: false, loading: true };
   if (resolveRequirements(conditions, ctx).some((item) => item.error)) return { civs: [], blocked: true, loading: false };
-  return { civs: filterCivsByRequirements(base, conditions, ctx), blocked: false, loading: false };
+  return { civs: sortCivs(filterCivsByRequirements(base, conditions, ctx), normalized.sort), blocked: false, loading: false };
 }
 
 function preferredExact(zh: string, entities: readonly (Unit | Tech)[], kind: RequirementRef['kind']): RequirementOption | null {
@@ -116,7 +171,7 @@ export function suggestedRequirements(ctx: Pick<RequirementContext, 'units' | 't
   });
 }
 
-/** 地址栏只保留生效条件。pos 从列表链接删除；空项删除；无关参数保留。 */
+/** 地址栏只保留生效条件与非默认排序。pos/view 从列表链接删除；空项删除；无关参数保留。 */
 export function writeBrowseQuery(current: URLSearchParams, filters: BrowseFilters, conditions: readonly RequirementCondition[]): URLSearchParams {
   const next = new URLSearchParams(current);
   const normalized = normalizeBrowseFilters(filters);
@@ -130,12 +185,14 @@ export function writeBrowseQuery(current: URLSearchParams, filters: BrowseFilter
   else next.delete('dlc');
   if (conditions.length) next.set('req', conditions.map((item) => item.token).join(',') || ',');
   else next.delete('req');
+  if (normalized.sort !== 'az') next.set('sort', normalized.sort);
+  else next.delete('sort');
   return next;
 }
 
 const LIST_ORIGIN_PARAM = 'civList';
 const LIST_ORIGIN_MAX_LENGTH = 4096;
-const LIST_FILTER_KEYS = new Set(['q', 'ty', 'dlc', 'req', 'view']);
+const LIST_FILTER_KEYS = new Set(['q', 'ty', 'dlc', 'req', 'view', 'sort']);
 
 export function browseDetailPath(en: string, filters: BrowseFilters, conditions: readonly RequirementCondition[]): string {
   const path = `/civ/${en}`;
@@ -146,7 +203,7 @@ export function browseDetailPath(en: string, filters: BrowseFilters, conditions:
 
 export type BrowseReturn = { kind: 'absent' | 'invalid' } | { kind: 'pending'; listQuery: string } | { kind: 'filtered'; to: string; listQuery: string };
 
-/** 只接收文明列表的筛选字段与历史精确视图标记，回程路径始终由应用生成。 */
+/** 只接收文明列表的筛选字段、合法排序与历史精确视图标记，回程路径始终由应用生成。 */
 export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<RequirementContext, 'units' | 'techs'> | null, pending: boolean): BrowseReturn {
   const values = detailParams.getAll(LIST_ORIGIN_PARAM);
   if (!values.length) return { kind: 'absent' };
@@ -166,6 +223,9 @@ export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<Re
   if (viewValues.length > 1 || (viewValues.length === 1 && viewValues[0] !== 'globe')) return { kind: 'invalid' };
   const legacyGlobe = viewValues.length === 1;
   if (legacyGlobe) params.delete('view');
+  const sortValues = params.getAll('sort');
+  if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== 'type' && sortValues[0] !== 'dlc')) return { kind: 'invalid' };
+  const sort: BrowseSort = sortValues[0] === 'type' || sortValues[0] === 'dlc' ? sortValues[0] : 'az';
   const { filters, conditions } = readCivRequirements(params, EMPTY_CIV_FILTERS);
   if (
     (params.has('q') && !filters.q.trim()) ||
@@ -175,7 +235,7 @@ export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<Re
   ) {
     return { kind: 'invalid' };
   }
-  const filterCanonical = writeBrowseQuery(new URLSearchParams(), filters, conditions).toString();
+  const filterCanonical = writeBrowseQuery(new URLSearchParams(), { ...filters, sort }, conditions).toString();
   if (!filterCanonical && !legacyGlobe) return { kind: 'invalid' };
   if (conditions.length) {
     if (!context) return pending ? { kind: 'pending', listQuery: filterCanonical } : { kind: 'invalid' };
@@ -183,6 +243,11 @@ export function readBrowseReturn(detailParams: URLSearchParams, context: Pick<Re
   }
   if (!filterCanonical) return { kind: 'absent' };
   return { kind: 'filtered', to: `/civs?${filterCanonical}`, listQuery: filterCanonical };
+}
+
+export function formatRequirementError(condition: RequirementCondition): string {
+  if (!condition.ref) return '条件格式无效，请移除后重新添加。';
+  return condition.ref.kind === 'unit' ? '找不到该单位，请重新选择。' : '找不到该科技，请重新选择。';
 }
 
 export const typeLabel = (ty: string) => (ty in TYPE_ZH ? TYPE_ZH[ty as CivType] : ty);
