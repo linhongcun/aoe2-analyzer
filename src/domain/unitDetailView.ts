@@ -51,6 +51,7 @@ export function stripUnitRouteToBase(
   if (!route) return { pathname, search };
   const params = paramsOf(search);
   params.delete('relics');
+  params.delete('preset');
   if (isSingleCiv || !civ) params.delete('civ');
   else params.set('civ', civ);
   const q = params.toString();
@@ -60,6 +61,7 @@ export function stripUnitRouteToBase(
 export function withUnitTab(search: string, tab: string): string {
   const params = paramsOf(search);
   params.set('tab', tab);
+  if (tab === 'sim') params.delete('preset');
   const q = params.toString();
   return q ? `?${q}` : '';
 }
@@ -75,6 +77,7 @@ export function replaceUnitCiv(pathname: string, search: string, civ: string): {
   if (!route) return { pathname, search };
   const params = paramsOf(search);
   const prevCiv = route.civ || params.get('civ') || '';
+  params.delete('preset');
   if (!civ) {
     params.delete('civ');
     params.delete('relics');

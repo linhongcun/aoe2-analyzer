@@ -213,7 +213,7 @@ export function deltaOf(
   format: DeltaNumberFormat = 'trim2',
 ): UnitCoreStatDelta | null {
   if (Math.abs(after - before) <= EPSILON) return null;
-  const delta = round2(round2(after) - round2(before));
+  const delta = round2(after - before);
   if (delta === 0) return null;
   const positiveGood = !inverse;
   const baseStr = format === 'hp' ? formatHp(round2(before)) : format === 'fixed2' ? fmtFixed2(before) : fmtTrim2(before);

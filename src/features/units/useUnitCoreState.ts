@@ -1,11 +1,9 @@
-/** 单位详情页「实时战力画像」与右栏「交互配置」共享的纯状态控制器（issue 1941 / issue 1956）。 */
-import { useMemo, useState } from 'react';
+/** 单位详情页「实时战力画像」、同类雷达参照与右栏「交互配置」共享的状态控制器。 */
+import { useEffect, useMemo, useState } from 'react';
 import { civByEn } from '../../data';
-import { militaryTechAge } from '../../domain/availabilityAge';
 import { applicableSimCostTechs, mergeSimCostTechs } from '../../domain/simEffectiveCost';
-import { baseStats, makeSimContext, simTechs, type SimRoute } from '../../domain/simulator';
+import { baseStats, makeSimContext, simTechs, unitHashLocation } from '../../domain/simulator';
 import type { Civ, StatSet, Tech, Trees, Unit, UnitForm } from '../../domain/types';
-import { AGE_SHORT_ZH } from '../../domain/ratings';
 import {
   buildUnitCorePreview,
   resolveUnitCoreFullTechIds,
@@ -14,39 +12,49 @@ import {
   type UnitCoreMode,
   type UnitCorePreviewResult,
 } from '../../domain/unitCorePreview';
+import { resolveUnitCoreRouteState, type ResolvedUnitCoreRoute } from '../../domain/unitCoreTransition';
+import type { PeerComparisonResult } from '../../domain/unitPeers';
+import { buildPeerRadarReference, type PeerRadarReferenceModel } from '../../domain/unitPeerRadar';
+import { buildPeerPortraitViewModel, type PeerPortraitViewModel } from '../../domain/unitPeerRadarView';
 import { buildSelectableTechGroups, buildUnitPortraitDps, type UnitCoreSelectableGroup, type UnitPortraitDpsView } from '../../domain/unitPortrait';
 import { computeTechToggleOutcome, splitTechsForTargetAge, type CivSwitchNotice } from './unitCoreRoute';
 
 const EMPTY_TECHS: Tech[] = [];
 const EMPTY_TECH_MAP: Record<number, Tech> = {};
 const EMPTY_IDS: readonly number[] = [];
-const ageShort = (age: number): string => AGE_SHORT_ZH[age as keyof typeof AGE_SHORT_ZH] ?? String(age);
 
 export interface UseUnitCoreStateInput {
+  readonly pathname: string;
+  readonly search: string;
+  readonly workspace: boolean;
   readonly u: Unit | undefined;
   readonly owner: Unit | undefined;
-  readonly base: Unit | undefined;
   readonly alternate: UnitForm | null;
-  readonly context: Civ | undefined;
-  readonly canTrain: boolean;
   readonly invalidCombatProjection: boolean;
-  readonly route: SimRoute | null;
+  readonly peerComparison: PeerComparisonResult | null;
   readonly techs: Tech[] | undefined;
   readonly techById: Record<number, Tech> | undefined;
   readonly resources: { trees: Trees | null; treesPending: boolean; treesError: boolean };
   readonly civSwitchNotice: CivSwitchNotice | null;
   readonly onClearCivSwitchNotice: () => void;
-  readonly syncCoreRoute: (civ: string, age: number, techIds: readonly number[]) => void;
+  readonly syncCoreRoute: (civ: string, age: number, techIds: readonly number[], preset?: 'full') => void;
   readonly resetCoreToBase: (civ: string | null, isSingleCiv: boolean) => void;
+  readonly replaceCanonicalRoute: (
+    target: { readonly pathname: string; readonly search: string },
+    removedNotice: CivSwitchNotice | null,
+  ) => void;
+  readonly onNeedPickCiv?: () => void;
 }
 
 export interface UnitCoreStateResult {
   readonly isSingleCiv: boolean;
   readonly cannotTrain: boolean;
+  readonly invalidCiv: Civ | null;
   readonly effectiveCiv: string | null;
   readonly lockedCiv: Civ | null;
   readonly treesReady: boolean;
   readonly hasEncodedRoute: boolean;
+  readonly waitingTrees: boolean;
   readonly natAge: number;
   readonly fullTechIds: readonly number[];
   readonly effectiveMode: UnitCoreMode;
@@ -55,6 +63,8 @@ export interface UnitCoreStateResult {
   readonly preview: UnitCorePreviewResult | null;
   readonly baseStatSet: StatSet | null;
   readonly summaryDps: UnitPortraitDpsView | null;
+  readonly peerReference: PeerRadarReferenceModel | null;
+  readonly portraitView: PeerPortraitViewModel | null;
   readonly configGroups: readonly UnitCoreSelectableGroup[];
   readonly configAvailableAges: readonly number[];
   readonly totalSelectable: number;
@@ -71,15 +81,30 @@ export interface UnitCoreStateResult {
   readonly clearLocalStatus: () => void;
 }
 
+const FALLBACK_ROUTE: ResolvedUnitCoreRoute = {
+  effectiveCiv: null,
+  cannotTrain: false,
+  invalidCivEn: null,
+  hasUnknownCivInput: false,
+  mode: 'base',
+  activeAge: 1,
+  activeSelIds: [],
+  hasEncodedRoute: false,
+  needsCanonicalReplace: false,
+  canonicalTarget: null,
+  removedTechNames: [],
+  waitingTrees: false,
+};
+
 export function useUnitCoreState({
+  pathname,
+  search,
+  workspace,
   u,
   owner,
-  base,
   alternate,
-  context,
-  canTrain,
   invalidCombatProjection,
-  route,
+  peerComparison,
   techs,
   techById,
   resources,
@@ -87,37 +112,47 @@ export function useUnitCoreState({
   onClearCivSwitchNotice,
   syncCoreRoute,
   resetCoreToBase,
+  replaceCanonicalRoute,
+  onNeedPickCiv,
 }: UseUnitCoreStateInput): UnitCoreStateResult {
-  const [modeState, setModeState] = useState<{ familyId: number; mode: Exclude<UnitCoreMode, 'custom'> }>({
-    familyId: base?.id ?? -1,
-    mode: 'base',
-  });
-  const [ageState, setAgeState] = useState<{ unitId: number; civ: string; age: number } | null>(null);
-  const [zeroTechFullTieBreak, setZeroTechFullTieBreak] = useState<{ unitId: number; civ: string } | null>(null);
+  const [guidedUnitId, setGuidedUnitId] = useState<number | null>(null);
   const [localStatus, setLocalStatus] = useState<{ unitId: number; civ: string; text: string } | null>(null);
 
   const unitId = u?.id ?? -1;
-  const baseId = base?.id ?? -1;
   const safeTechs = techs ?? EMPTY_TECHS;
   const safeTechById = techById ?? EMPTY_TECH_MAP;
-  const routeIds = route?.ids ?? EMPTY_IDS;
-  const routeAge = route?.age;
-
-  const isSingleCiv = Boolean(alternate) || (u?.civs.length ?? 0) === 1;
-  const cannotTrain = Boolean(u) && !alternate && Boolean(context) && !canTrain;
-  const effectiveCiv = !u || cannotTrain ? null : isSingleCiv ? (u.civs[0] ?? null) : context && canTrain ? context.en : null;
-  const lockedCiv = civByEn(isSingleCiv ? (u?.civs[0] ?? '') : (effectiveCiv ?? '')) ?? null;
   const { trees, treesPending, treesError } = resources;
   const simCtx = useMemo(() => (trees ? makeSimContext(safeTechs, trees) : null), [safeTechs, trees]);
   const treesReady = Boolean(trees) && !treesPending && !treesError;
-  const hasEncodedRoute = routeAge !== undefined || routeIds.length > 0;
-  const routeReady = hasEncodedRoute && Boolean(effectiveCiv) && !cannotTrain && treesReady && !invalidCombatProjection;
+  const isSingleCiv = Boolean(alternate) || (owner?.civs.length ?? 0) === 1;
+
+  const routeState = useMemo<ResolvedUnitCoreRoute>(() => {
+    if (!u || !owner) return FALLBACK_ROUTE;
+    return resolveUnitCoreRouteState({
+      pathname,
+      search,
+      unit: u,
+      owner,
+      isSubform: Boolean(alternate),
+      simCtx,
+      treesReady,
+      techById: safeTechById,
+    });
+  }, [pathname, search, u, owner, alternate, simCtx, treesReady, safeTechById]);
+
+  const cannotTrain = routeState.cannotTrain;
+  const invalidCiv = routeState.invalidCivEn ? (civByEn(routeState.invalidCivEn) ?? null) : null;
+  const effectiveCiv = invalidCombatProjection ? null : routeState.effectiveCiv;
+  const lockedCiv = civByEn(effectiveCiv ?? (isSingleCiv && !cannotTrain ? (owner?.civs[0] ?? '') : '')) ?? null;
+  const hasEncodedRoute = routeState.hasEncodedRoute;
+  const waitingTrees = routeState.waitingTrees;
   const natAge = owner ? (effectiveCiv ? unitCoreNaturalAge(effectiveCiv, owner) : Math.max(1, Math.min(4, owner.age))) : 1;
 
   const fullTechIds = useMemo(
     () => (simCtx && u && owner && effectiveCiv ? resolveUnitCoreFullTechIds(simCtx, u, owner, effectiveCiv) : []),
     [simCtx, u, owner, effectiveCiv],
   );
+
   const pool = useMemo(() => {
     if (!simCtx || !u || !effectiveCiv) return null;
     const avail = simTechs(simCtx, u, effectiveCiv);
@@ -128,56 +163,39 @@ export function useUnitCoreState({
     return { avail, costTechs, selectableTechs, selectableIdSet: new Set(selectableTechs.map((t) => t.id)) };
   }, [simCtx, u, effectiveCiv]);
 
-  const sameFamily = Boolean(base) && modeState.familyId === baseId;
-  const tieBreakFull = Boolean(zeroTechFullTieBreak && effectiveCiv && zeroTechFullTieBreak.unitId === unitId && zeroTechFullTieBreak.civ === effectiveCiv);
-
-  const routeIdsKey = routeIds.join(',');
-  const resolved = useMemo(() => {
-    if (!u || invalidCombatProjection) {
-      return { effectiveMode: 'base' as UnitCoreMode, activeAge: natAge, activeSelIds: [] as number[] };
+  // 单写互斥守卫与实时哈希一致守卫：?tab=sim 展开时由 useSimState 独占规范化，且不覆写已切走的路由
+  const removedNamesKey = routeState.removedTechNames.join('、');
+  const canonicalPath = routeState.canonicalTarget?.pathname ?? '';
+  const canonicalSearch = routeState.canonicalTarget?.search ?? '';
+  useEffect(() => {
+    if (workspace) return;
+    if (!routeState.needsCanonicalReplace || !canonicalPath) return;
+    if (typeof window !== 'undefined') {
+      const live = unitHashLocation(window.location.hash);
+      if (live.pathname !== pathname || live.search !== search) return;
     }
-    if (routeReady && effectiveCiv && pool) {
-      const nextAge = Math.max(natAge, Math.min(4, Math.floor(routeAge ?? natAge)));
-      const ids = [...new Set(routeIds)]
-        .filter((id) => {
-          const tech = safeTechById[id];
-          return Boolean(tech && pool.selectableIdSet.has(id) && militaryTechAge(effectiveCiv, id, tech.age) <= nextAge);
-        })
-        .sort((a, b) => a - b);
-      let mode: UnitCoreMode;
-      if (ids.length === 0) {
-        mode = fullTechIds.length === 0 && nextAge === 4 && tieBreakFull ? 'full-tech' : 'civ-bonus';
-      } else if (nextAge === 4 && fullTechIds.length > 0 && ids.length === fullTechIds.length && ids.every((id, i) => id === fullTechIds[i])) {
-        mode = 'full-tech';
-      } else {
-        mode = 'custom';
-      }
-      return { effectiveMode: mode, activeAge: nextAge, activeSelIds: ids };
-    }
-    const mode: UnitCoreMode = sameFamily ? modeState.mode : 'base';
-    const localAge = ageState && effectiveCiv && ageState.unitId === unitId && ageState.civ === effectiveCiv ? ageState.age : natAge;
-    const nextAge = mode === 'full-tech' ? 4 : mode === 'base' ? natAge : Math.max(natAge, Math.min(4, Math.floor(localAge)));
-    return { effectiveMode: mode, activeAge: nextAge, activeSelIds: mode === 'full-tech' ? fullTechIds : ([] as number[]) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const removedNotice =
+      removedNamesKey && u && routeState.effectiveCiv
+        ? { unitId: u.id, civ: routeState.effectiveCiv, text: `已移除不适用的科技：${removedNamesKey}。` }
+        : null;
+    replaceCanonicalRoute({ pathname: canonicalPath, search: canonicalSearch }, removedNotice);
   }, [
+    workspace,
+    routeState.needsCanonicalReplace,
+    routeState.effectiveCiv,
+    canonicalPath,
+    canonicalSearch,
+    pathname,
+    search,
+    removedNamesKey,
     u,
-    invalidCombatProjection,
-    natAge,
-    routeReady,
-    effectiveCiv,
-    pool,
-    routeAge,
-    routeIdsKey,
-    safeTechById,
-    fullTechIds,
-    tieBreakFull,
-    sameFamily,
-    modeState.mode,
-    ageState,
-    unitId,
+    replaceCanonicalRoute,
   ]);
 
-  const { effectiveMode, activeAge, activeSelIds } = resolved;
+  const effectiveMode: UnitCoreMode = invalidCombatProjection ? 'base' : routeState.mode;
+  const activeAge = invalidCombatProjection ? natAge : routeState.activeAge;
+  const activeSelIds = invalidCombatProjection ? EMPTY_IDS : routeState.activeSelIds;
+
   const previewReady = Boolean(u && owner && effectiveCiv && simCtx) && treesReady && !cannotTrain && !invalidCombatProjection;
   const preview = useMemo<UnitCorePreviewResult | null>(() => {
     if (!previewReady || !u || !owner || !effectiveCiv || !simCtx || effectiveMode === 'base') return null;
@@ -197,6 +215,37 @@ export function useUnitCoreState({
     () => (u && baseStatSet ? (preview ? preview.dps : buildUnitPortraitDps(u, baseStatSet, baseStatSet, undefined, false)) : null),
     [preview, u, baseStatSet],
   );
+
+  // 同类参照严格隔离：仅依赖同类表与科技树，切文明、时代、科技或 PK 对手零重算
+  const peerReference = useMemo<PeerRadarReferenceModel | null>(
+    () => (peerComparison && simCtx && treesReady ? buildPeerRadarReference(peerComparison, simCtx) : null),
+    [peerComparison, simCtx, treesReady],
+  );
+
+  const selectedCount = preview ? preview.selectedTechIds.length : activeSelIds.length;
+  const referenceState: 'ready' | 'loading' | 'error' | 'no-table' = !peerComparison
+    ? 'no-table'
+    : treesError
+      ? 'error'
+      : !treesReady
+        ? 'loading'
+        : 'ready';
+
+  const portraitView = useMemo<PeerPortraitViewModel | null>(() => {
+    if (!u || !baseStatSet) return null;
+    return buildPeerPortraitViewModel({
+      unit: u,
+      baseStats: baseStatSet,
+      preview,
+      mode: effectiveMode,
+      civZh: lockedCiv?.zh ?? null,
+      activeAge,
+      selectedTechCount: selectedCount,
+      reference: peerReference,
+      referenceState,
+    });
+  }, [u, baseStatSet, preview, effectiveMode, lockedCiv?.zh, activeAge, selectedCount, peerReference, referenceState]);
+
   const configGroups = useMemo(() => {
     if (preview) return preview.selectableGroups;
     if (!pool || !effectiveCiv || !treesReady || cannotTrain || invalidCombatProjection) return [];
@@ -204,7 +253,6 @@ export function useUnitCoreState({
   }, [preview, pool, effectiveCiv, treesReady, cannotTrain, invalidCombatProjection, activeAge]);
   const configAvailableAges = effectiveCiv ? unitCoreAvailableAges(natAge) : [];
   const totalSelectable = pool?.selectableTechs.length ?? 0;
-  const selectedCount = preview ? preview.selectedTechIds.length : 0;
 
   const activeCivNotice =
     !cannotTrain && effectiveCiv && civSwitchNotice && civSwitchNotice.unitId === unitId && civSwitchNotice.civ === effectiveCiv ? civSwitchNotice.text : null;
@@ -227,56 +275,40 @@ export function useUnitCoreState({
   };
 
   const selectMode = (target: Exclude<UnitCoreMode, 'custom'>) => {
-    if (!u || !base) return;
+    if (!u || !owner) return;
     if (invalidCombatProjection && target !== 'base') return;
     clearNotices();
     if (target === 'base') {
-      setZeroTechFullTieBreak(null);
-      setModeState({ familyId: base.id, mode: 'base' });
-      if (hasEncodedRoute) resetCoreToBase(effectiveCiv, isSingleCiv);
+      setGuidedUnitId(null);
+      resetCoreToBase(effectiveCiv, isSingleCiv);
       return;
     }
+    if (cannotTrain) return;
+    const anchorCiv = effectiveCiv ?? (isSingleCiv ? (owner.civs[0] ?? null) : null);
+    if (!anchorCiv) {
+      setGuidedUnitId(u.id);
+      onNeedPickCiv?.();
+      return;
+    }
+    setGuidedUnitId(null);
     if (target === 'civ-bonus') {
-      setZeroTechFullTieBreak(null);
-      if (hasEncodedRoute && effectiveCiv && !cannotTrain) syncCoreRoute(effectiveCiv, activeAge, []);
-      else setModeState({ familyId: base.id, mode: 'civ-bonus' });
+      syncCoreRoute(anchorCiv, hasEncodedRoute ? activeAge : natAge, []);
       return;
     }
-    setZeroTechFullTieBreak(fullTechIds.length === 0 && effectiveCiv ? { unitId: u.id, civ: effectiveCiv } : null);
-    if (hasEncodedRoute && effectiveCiv && !cannotTrain && treesReady) syncCoreRoute(effectiveCiv, 4, fullTechIds);
-    else setModeState({ familyId: base.id, mode: 'full-tech' });
+    if (!treesReady) {
+      syncCoreRoute(anchorCiv, 4, []);
+      return;
+    }
+    syncCoreRoute(anchorCiv, 4, fullTechIds, fullTechIds.length === 0 ? 'full' : undefined);
   };
 
   const handleAgeChange = (targetAge: number) => {
-    if (!u || !base || !effectiveCiv || cannotTrain || invalidCombatProjection || !treesReady) return;
+    if (!u || !owner || !effectiveCiv || cannotTrain || invalidCombatProjection || !treesReady) return;
     const clamped = Math.max(natAge, Math.min(4, Math.floor(targetAge)));
-    if (hasEncodedRoute) {
-      const { kept, message } = splitTechsForTargetAge(effectiveCiv, activeSelIds, clamped, safeTechById);
-      setZeroTechFullTieBreak(null);
-      syncCoreRoute(effectiveCiv, clamped, kept);
-      announce(message);
-      return;
-    }
-    if (effectiveMode === 'full-tech') {
-      if (clamped === 4) {
-        onClearCivSwitchNotice();
-        return;
-      }
-      const { kept, message } = splitTechsForTargetAge(effectiveCiv, fullTechIds, clamped, safeTechById);
-      setZeroTechFullTieBreak(null);
-      syncCoreRoute(effectiveCiv, clamped, kept);
-      announce(message);
-      return;
-    }
-    if (effectiveMode === 'base') {
-      setZeroTechFullTieBreak(null);
-      setModeState({ familyId: base.id, mode: 'civ-bonus' });
-      setAgeState({ unitId: u.id, civ: effectiveCiv, age: clamped });
-      announce(`已切至${ageShort(clamped)}时代（文明加成 · 0 项手选科技）`);
-      return;
-    }
-    setAgeState({ unitId: u.id, civ: effectiveCiv, age: clamped });
-    clearNotices();
+    const sourceIds = effectiveMode === 'base' ? [] : activeSelIds;
+    const { kept, message } = splitTechsForTargetAge(effectiveCiv, sourceIds, clamped, safeTechById);
+    syncCoreRoute(effectiveCiv, clamped, kept);
+    announce(message);
   };
 
   const handleToggleTech = (techId: number) => {
@@ -284,24 +316,18 @@ export function useUnitCoreState({
     const currentSel = new Set<number>(effectiveMode === 'base' ? [] : activeSelIds);
     const outcome = computeTechToggleOutcome(effectiveCiv, techId, currentSel, activeAge, pool.selectableTechs, safeTechById);
     if (!outcome) return;
-    setZeroTechFullTieBreak(null);
     syncCoreRoute(effectiveCiv, outcome.nextAge, outcome.sortedNext);
     announce(outcome.message);
   };
 
   const handleReset = () => {
-    if (!u || !base || !effectiveCiv || cannotTrain || invalidCombatProjection || !treesReady) return;
-    setZeroTechFullTieBreak(null);
-    if (hasEncodedRoute) syncCoreRoute(effectiveCiv, natAge, []);
-    else {
-      setModeState({ familyId: base.id, mode: 'civ-bonus' });
-      setAgeState({ unitId: u.id, civ: effectiveCiv, age: natAge });
-    }
-    announce(`已重置为${civByEn(effectiveCiv)?.zh ?? effectiveCiv}${ageShort(natAge)}时代（0 项手选科技）`);
+    if (!u || !owner || !effectiveCiv || cannotTrain || invalidCombatProjection || !treesReady) return;
+    syncCoreRoute(effectiveCiv, natAge, []);
+    announce('已重置到最早可用时代，未选科技。');
   };
 
-  const guided = effectiveMode !== 'base' && !effectiveCiv && !cannotTrain && !invalidCombatProjection;
-  const needTrees = (effectiveMode !== 'base' || hasEncodedRoute) && Boolean(effectiveCiv) && !cannotTrain && !invalidCombatProjection;
+  const guided = guidedUnitId === unitId && !effectiveCiv && !cannotTrain && !invalidCombatProjection;
+  const needTrees = (effectiveMode !== 'base' || hasEncodedRoute || Boolean(peerComparison)) && !cannotTrain && !invalidCombatProjection;
   const canReset = Boolean(
     effectiveCiv &&
     !cannotTrain &&
@@ -314,10 +340,12 @@ export function useUnitCoreState({
   return {
     isSingleCiv,
     cannotTrain,
+    invalidCiv,
     effectiveCiv,
     lockedCiv,
     treesReady,
     hasEncodedRoute,
+    waitingTrees,
     natAge,
     fullTechIds,
     effectiveMode,
@@ -326,6 +354,8 @@ export function useUnitCoreState({
     preview,
     baseStatSet,
     summaryDps,
+    peerReference,
+    portraitView,
     configGroups,
     configAvailableAges,
     totalSelectable,

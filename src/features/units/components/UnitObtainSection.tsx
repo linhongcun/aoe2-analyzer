@@ -1,14 +1,14 @@
-/** 单位详情「如何获得与升级」及驻军区块（Issue 1456 从 UnitDetail 抽离，控制文件规模 <= 500 行）。 */
+/** 单位详情「如何获得与升级」及驻军区块（升级路线节点继承合法文明与配置意图）。 */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
-import { entityCivLink } from '../../../domain/civRoute';
 import type { Civ, Trees, Unit } from '../../../domain/types';
 import type { UpgradeNote } from '../../../domain/unitDetailView';
 import { uniqueCivs } from '../../../domain/units';
 import type { trainingSites } from '../../../domain/unitTrainingSites';
 import { CostView, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import type { TargetLinkSpec } from './UnitFormArchetypeSwitch';
 import UnitGarrison from './UnitGarrison';
 import { UnitTrainingConditions } from './UnitTrainingConditions';
 import { UpgradeLine } from './UpgradeLine';
@@ -25,12 +25,13 @@ export function UnitObtainSection({
   elite,
   line,
   notes,
-  siteCiv,
   treeWaiting,
   workspace,
   treesError,
   treesPending,
   retryTrees,
+  targetLinkFor,
+  onTransitionNotice,
 }: {
   u: Unit;
   core: Core;
@@ -43,12 +44,13 @@ export function UnitObtainSection({
   elite: Unit | undefined;
   line: Unit[];
   notes: UpgradeNote[];
-  siteCiv: string | undefined;
   treeWaiting: ReactNode;
   workspace: boolean;
   treesError: boolean;
   treesPending: boolean;
   retryTrees: () => void;
+  targetLinkFor: (targetId: number) => TargetLinkSpec;
+  onTransitionNotice?: (targetId: number, notice: string | null) => void;
 }) {
   const forkCivs = (id: number) => {
     if (!trees) return '';
@@ -97,28 +99,36 @@ export function UnitObtainSection({
         )}
         {trees ? (
           <UpgradeLine>
-            {line.map((x, index) => (
-              <span key={x.id} className="ud-line-step">
-                {index > 0 && <Icon name="chevron-right" className="ic ud-line-connector" />}
-                {x.id === u.id ? (
-                  <span className="ud-node is-current" aria-current="true">
-                    <UnitIcon u={x} />
-                    <span>
-                      <span className="ud-node-name">{x.zh}</span>
-                      {nodeCiv(x, trees)}
+            {line.map((x, index) => {
+              const link = x.id === u.id ? null : targetLinkFor(x.id);
+              return (
+                <span key={x.id} className="ud-line-step">
+                  {index > 0 && <Icon name="chevron-right" className="ic ud-line-connector" />}
+                  {x.id === u.id || !link ? (
+                    <span className="ud-node is-current" aria-current="true">
+                      <UnitIcon u={x} />
+                      <span>
+                        <span className="ud-node-name">{x.zh}</span>
+                        {nodeCiv(x, trees)}
+                      </span>
                     </span>
-                  </span>
-                ) : (
-                  <Link className="ud-node" to={entityCivLink('unit', x.id, siteCiv)}>
-                    <UnitIcon u={x} />
-                    <span>
-                      <span className="ud-node-name">{x.zh}</span>
-                      {nodeCiv(x, trees)}
-                    </span>
-                  </Link>
-                )}
-              </span>
-            ))}
+                  ) : (
+                    <Link
+                      className="ud-node"
+                      to={link.to}
+                      state={link.state}
+                      onClick={() => onTransitionNotice?.(x.id, link.notice)}
+                    >
+                      <UnitIcon u={x} />
+                      <span>
+                        <span className="ud-node-name">{x.zh}</span>
+                        {nodeCiv(x, trees)}
+                      </span>
+                    </Link>
+                  )}
+                </span>
+              );
+            })}
           </UpgradeLine>
         ) : (
           treeWaiting
