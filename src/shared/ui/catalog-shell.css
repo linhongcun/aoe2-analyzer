@@ -751,11 +751,40 @@ main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]:hover::befo
     font-weight: 700;
   }
   .cat-mobile-filter.is-on .ic { color: var(--color-accent); }
+  .cat-mobile-view {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text-2);
+    cursor: pointer;
+  }
+  .cat-mobile-view .ic {
+    width: 17px;
+    height: 17px;
+  }
+  .cat-mobile-view:hover {
+    border-color: var(--color-accent-border);
+    color: var(--color-text);
+  }
+  .cat-mobile-view:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+  }
 }
 
 @media (max-width: 375px) {
-  .cat-mobile-bar { padding: 6px 12px; }
-  .cat-mobile-filter { gap: 5px; padding: 0 10px; }
+  .cat-mobile-bar { gap: 6px; padding: 6px 10px; }
+  .cat-mobile-filter { gap: 4px; padding: 0 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

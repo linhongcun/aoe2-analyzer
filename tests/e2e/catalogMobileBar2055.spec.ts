@@ -319,16 +319,18 @@ test.describe('issue 2055 资料目录手机端离屏快捷搜索与筛选轻条
   });
 
   test('AC4: 单位与文明中段进详情后浏览器返回，首帧立显轻条且文明保留卡片回焦', async ({ page }) => {
-    // 单位目录中段进详情返回
+    // 单位目录中段经名称链接进详情返回（保留卡面回焦与轻条显现）
     await openHash(page, '/units', { viewport: { width: 390, height: 844 }, ready: '#ugrid .unit-row' });
     const unitTarget = page.locator('#ugrid [data-unit-id="1699"]');
-    await unitTarget.scrollIntoViewIfNeeded();
+    const unitLink = unitTarget.locator('.unit-name-link');
+    await unitLink.scrollIntoViewIfNeeded();
     await expect(page.locator('[data-cat-mobile-bar="true"]')).toHaveCount(1);
-    await unitTarget.click();
+    await unitLink.click();
     await expect(page).toHaveURL(/#\/unit\/1699/);
     await page.goBack();
     await expect(page.locator('#ugrid')).toBeVisible();
     await expect(page.locator('[data-cat-mobile-bar="true"]')).toHaveCount(1);
+    await expect(unitLink).toBeFocused();
 
     // 文明目录中段（契丹 Khitans）进详情返回，保留回焦且首帧立显轻条
     await openHash(page, '/civs', { viewport: { width: 390, height: 844 }, ready: '#grid .card' });
