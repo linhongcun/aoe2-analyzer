@@ -8,7 +8,8 @@ export function formatHealingNumber(value: number, maxFractionDigits = 2): strin
 
 export function formatHealingExact(value: number): string {
   if (Number.isInteger(value)) return String(value);
-  return String(Number(value.toFixed(6)));
+  const digits = Math.abs(value) < 0.1 ? 6 : 4;
+  return String(Number(value.toFixed(digits)));
 }
 
 /** 仅合法已达目标输出 0 游戏秒；正时长舍入为零时输出「不足 0.01 游戏秒」。 */

@@ -670,6 +670,9 @@
   .healing-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .healing-metrics > div:first-child {
+    grid-column: 1 / -1;
+  }
 }
 @media (max-width: 1023px) {
   .healing-hero-num {
