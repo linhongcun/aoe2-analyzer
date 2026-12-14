@@ -298,11 +298,13 @@ export function FormationTakeawayCard({
         )}
 
         {!editorOpen && !projectionPending && actions.partialNotes.length > 0 && (
-          <ul className="formation-partial-notes" role="status" data-testid="fm-partial-notes">
-            {actions.partialNotes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
+          <div role="status">
+            <ul className="formation-partial-notes" data-testid="fm-partial-notes">
+              {actions.partialNotes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
 
