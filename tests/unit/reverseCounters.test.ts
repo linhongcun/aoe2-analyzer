@@ -155,7 +155,7 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
       selectPkSummaryMode(true, 'partial', true, false),
     ]).toEqual(['retained', 'filtered', 'retained', null]);
 
-    // Retired matchup paths (#1754) & derived metadata invariants
+    // Retired matchup paths and derived metadata invariants
     const retired = ['/matchup', '/matchup/scouting', '/matchup/mixed-army', '/matchup/castle-defense', '/scouting', '/mixed-army', '/castle-defense'] as const;
     for (const p of retired) {
       expect(PAGES.find((x) => x.path === p)).toMatchObject({ kind: 'redirect', redirectTo: '/', entry: 'none' });
@@ -171,7 +171,7 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
       'maps',
       'bonuses',
     ]);
-    expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 4, 24]);
+    expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 3, 24]);
     expect([buildsPath(''), buildsPath(' Mongols ')]).toEqual(['/sandbox', '/sandbox?civ=Mongols']);
     expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/unit/5/Hindustanis/4/211,212,219,507?tab=sim');
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');

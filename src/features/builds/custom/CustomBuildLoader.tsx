@@ -37,7 +37,7 @@ export default function CustomBuildLoader() {
 
   if (failed)
     return (
-      <div className="cbo-load-error ds-inset ds-row ds-tone-bad" role="alert">
+      <div className="cbo-load-error ds-inset ds-row ds-tone-bad" role="alert" data-sandbox-replay-state="error">
         <Icon name="triangle-alert" />
         <span>自定义开局规划器加载失败，请检查网络后重试。</span>
         <button type="button" onClick={retry}>
@@ -47,7 +47,7 @@ export default function CustomBuildLoader() {
     );
   if (!loaded)
     return (
-      <p className="note" role="status">
+      <p className="note" role="status" data-sandbox-replay-state="loading">
         正在加载自由推演规划器…
       </p>
     );

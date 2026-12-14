@@ -1,8 +1,18 @@
-import { Fragment, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { searchGrouped, type SearchGroupKey, type SearchItem } from '../../../domain/search';
 import { SEARCH_QUICK_SECTIONS, sectionOf } from '../../../shared/nav/sections';
-import { CommandPaletteShell } from '../../../shared/search/CommandPaletteShell';
+import { usePaletteShell } from '../../../shared/search/CommandPaletteShell';
 import { img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { useScrollActiveOption } from '../../../shared/ui/PickerShell';
@@ -15,44 +25,102 @@ const GROUP_LABEL: Record<SearchGroupKey, string> = {
   bonuses: '文明与团队加成',
 };
 
-/** Ctrl/Cmd+K 全局命令面板 */
-export default function CommandPalette({ open, onClose, initialQuery }: { open: boolean; onClose: () => void; initialQuery?: string }) {
-  const idx = useSearchIndex();
-  const [q, setQ] = useState(initialQuery ?? '');
-  const [sel, setSel] = useState(0);
+export interface CommandPaletteBodyProps {
+  readonly query: string;
+  readonly onQueryChange: (value: string) => void;
+  readonly onNavigateSelect: (href: string) => void;
+  readonly onCancelClose?: () => void;
+}
+
+const isComposing = (event: KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
+
+/** Ctrl/Cmd+K 全局命令面板子体；外壳与输入框由 Layout 唯一常驻持有。 */
+export default function CommandPalette({ query, onNavigateSelect }: CommandPaletteBodyProps) {
+  const shell = usePaletteShell();
+  const trimmed = query.trim();
+  const isEmptyQuery = !trimmed;
+  const idx = useSearchIndex(trimmed.length > 0);
+  const [selection, setSelection] = useState(() => ({ query, index: 0 }));
   const listRef = useRef<HTMLUListElement>(null);
   const pointerRef = useRef({ x: -1, y: -1, locked: false });
   const listId = useId();
-  const nav = useNavigate();
 
-  const trimmed = q.trim();
-  const isEmptyQuery = !trimmed;
-  const grouped = open && !isEmptyQuery ? searchGrouped(idx, q) : { groups: [], bonusMore: null };
-  const flatItems: SearchItem[] = grouped.groups.flatMap((g) => g.items);
-  const navTargets: string[] = isEmptyQuery
-    ? SEARCH_QUICK_SECTIONS.map((s) => s.path)
-    : [...flatItems.map((r) => r.href), ...(grouped.bonusMore ? [grouped.bonusMore.href] : [])];
+  const entitiesReady = isEmptyQuery || idx.ready;
+  const sel = selection.query === query ? selection.index : 0;
+  const grouped = useMemo(
+    () => (!isEmptyQuery && idx.ready ? searchGrouped([...idx.items], query) : { groups: [], bonusMore: null }),
+    [isEmptyQuery, idx.items, idx.ready, query],
+  );
+  const flatItems: SearchItem[] = useMemo(() => grouped.groups.flatMap((g) => g.items), [grouped.groups]);
+  const navTargets: string[] = useMemo(
+    () =>
+      isEmptyQuery
+        ? SEARCH_QUICK_SECTIONS.map((s) => s.path)
+        : entitiesReady
+          ? [...flatItems.map((r) => r.href), ...(grouped.bonusMore ? [grouped.bonusMore.href] : [])]
+          : [],
+    [entitiesReady, flatItems, grouped.bonusMore, isEmptyQuery],
+  );
   const hasResults = grouped.groups.length > 0;
   const optionCount = navTargets.length;
   const safeSel = optionCount > 0 ? Math.min(sel, optionCount - 1) : -1;
+  const showList = (isEmptyQuery || hasResults) && entitiesReady && !idx.error;
+  const activeOptionId = showList && safeSel >= 0 && safeSel < optionCount ? `${listId}-option-${safeSel}` : undefined;
 
-  useScrollActiveOption(open, listRef, safeSel, optionCount);
+  useScrollActiveOption(true, listRef, safeSel, optionCount);
   useEffect(() => {
-    if (open && safeSel === 0 && listRef.current && listRef.current.scrollTop > 0) {
-      listRef.current.scrollTop = 0;
-    }
-  }, [open, safeSel, trimmed]);
+    if (safeSel === 0 && listRef.current && listRef.current.scrollTop > 0) listRef.current.scrollTop = 0;
+  }, [safeSel, trimmed]);
 
-  if (!open) return null;
+  const go = useCallback(
+    (i: number) => {
+      const href = navTargets[i];
+      if (href) onNavigateSelect(href);
+    },
+    [navTargets, onNavigateSelect],
+  );
 
-  const activeOptionId = safeSel >= 0 && safeSel < optionCount ? `${listId}-option-${safeSel}` : undefined;
-  const go = (i: number) => {
-    const href = navTargets[i];
-    if (href) {
-      nav(href);
-      onClose();
-    }
-  };
+  const handleBodyKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      if (isComposing(event)) return;
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        pointerRef.current.locked = true;
+        if (optionCount > 0)
+          setSelection((current) => {
+            const base = current.query === query ? current.index : 0;
+            return { query, index: Math.max(0, Math.min(optionCount - 1, base + 1)) };
+          });
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        pointerRef.current.locked = true;
+        if (optionCount > 0)
+          setSelection((current) => {
+            const base = current.query === query ? current.index : 0;
+            return { query, index: Math.max(0, base - 1) };
+          });
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (safeSel >= 0) go(safeSel);
+      }
+    },
+    [go, optionCount, safeSel, query],
+  );
+
+  const comboboxAria = useMemo(
+    () => ({
+      listId: showList ? listId : undefined,
+      expanded: showList && optionCount > 0,
+      activeOptionId,
+    }),
+    [activeOptionId, listId, optionCount, showList],
+  );
+
+  useLayoutEffect(() => {
+    shell.registerBody({ comboboxAria, onKeyDown: handleBodyKeyDown });
+    return () => shell.registerBody(null);
+  }, [comboboxAria, handleBodyKeyDown, shell]);
+
   const handleOptionHover = (optionIdx: number, e: ReactMouseEvent<HTMLLIElement>) => {
     const p = pointerRef.current;
     if (p.locked) {
@@ -66,7 +134,7 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
     }
     p.x = e.clientX;
     p.y = e.clientY;
-    setSel(optionIdx);
+    setSelection({ query, index: optionIdx });
   };
   const groupStarts: number[] = [];
   let offset = 0;
@@ -77,40 +145,29 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
   const bonusMoreIdx = offset;
 
   return (
-    <CommandPaletteShell
-      onClose={onClose}
-      onClear={() => {
-        setQ('');
-        setSel(0);
-      }}
-      inputProps={{
-        role: 'combobox',
-        'aria-autocomplete': 'list',
-        'aria-controls': isEmptyQuery || hasResults ? listId : undefined,
-        'aria-expanded': optionCount > 0,
-        'aria-activedescendant': activeOptionId,
-        value: q,
-        onChange: (e) => {
-          setQ(e.target.value);
-          setSel(0);
-        },
-        onKeyDown: (e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            pointerRef.current.locked = true;
-            if (optionCount > 0) setSel((s) => Math.max(0, Math.min(optionCount - 1, s + 1)));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            pointerRef.current.locked = true;
-            if (optionCount > 0) setSel((s) => Math.max(0, s - 1));
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            if (safeSel >= 0) go(safeSel);
-          }
-        },
-      }}
-    >
-      {(isEmptyQuery || hasResults) && (
+    <>
+      {!isEmptyQuery && idx.loading && (
+        <p className="cmdk-status" role="status">
+          正在加载百科资料…
+        </p>
+      )}
+      {!isEmptyQuery && idx.error && (
+        <div className="cmdk-error" role="alert">
+          <Icon name="triangle-alert" className="cmdk-error-ic" />
+          <p>搜索资料加载失败。请检查网络后重试。</p>
+          <button
+            type="button"
+            className="cmdk-retry"
+            onClick={() => {
+              idx.retry();
+              shell.focusInput();
+            }}
+          >
+            <Icon name="refresh-cw" /> 重试加载
+          </button>
+        </div>
+      )}
+      {showList && (
         <ul ref={listRef} id={listId} className="cmdk-list" role="listbox" aria-label="搜索结果">
           {isEmptyQuery ? (
             <>
@@ -128,7 +185,9 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
                   onMouseMove={(e) => handleOptionHover(i, e)}
                   onClick={() => go(i)}
                 >
-                  <span className="cmdk-ph"><Icon name={s.icon} /></span>
+                  <span className="cmdk-ph">
+                    <Icon name={s.icon} />
+                  </span>
                   <span className="cmdk-t">
                     <b>{s.label}</b> <small>{s.en}</small>
                     <br />
@@ -144,9 +203,7 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
               <Fragment key={group.key}>
                 <li className="cmdk-sec" role="presentation" data-group={group.key}>
                   <span>{GROUP_LABEL[group.key]}</span>
-                  <span className="num nw">
-                    {group.shown < group.total ? `已显示 ${group.shown} / ${group.total} 条` : `${group.total} 条`}
-                  </span>
+                  <span className="num nw">{group.shown < group.total ? `已显示 ${group.shown} / ${group.total} 条` : `${group.total} 条`}</span>
                 </li>
                 {group.items.map((r, ii) => {
                   const optionIdx = groupStarts[gi]! + ii;
@@ -163,16 +220,26 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
                       onMouseMove={(e) => handleOptionHover(optionIdx, e)}
                       onClick={() => go(optionIdx)}
                     >
-                      {r.img ? <img src={img(r.img)} alt="" /> : <span className="cmdk-ph"><Icon name={pageIcon ?? 'arrow-right'} /></span>}
+                      {r.img ? (
+                        <img src={img(r.img)} alt="" />
+                      ) : (
+                        <span className="cmdk-ph">
+                          <Icon name={pageIcon ?? 'arrow-right'} />
+                        </span>
+                      )}
                       {isBonus ? (
                         <span className="cmdk-t cmdk-t-bonus">
-                          <b className="cmdk-bonus-zh" title={r.zh}>{r.zh}</b>
+                          <b className="cmdk-bonus-zh" title={r.zh}>
+                            {r.zh}
+                          </b>
                           <small className="note cmdk-bonus-sub">{r.sub}</small>
                         </span>
                       ) : (
                         <span className="cmdk-t">
                           <b>{r.zh}</b>
-                          {r.civNote && flatItems.some((o) => o !== r && o.kind === 'unit' && o.zh === r.zh) && <span className="civnote">{r.civNote}</span>}{' '}
+                          {r.civNote && flatItems.some((o) => o !== r && o.kind === 'unit' && o.zh === r.zh) && (
+                            <span className="civnote">{r.civNote}</span>
+                          )}{' '}
                           <small>{r.en}</small>
                           <br />
                           <small className="note">{r.sub}</small>
@@ -195,7 +262,9 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
                     onMouseMove={(e) => handleOptionHover(bonusMoreIdx, e)}
                     onClick={() => go(bonusMoreIdx)}
                   >
-                    <span className="cmdk-ph cmdk-more-ic"><Icon name="arrow-right" /></span>
+                    <span className="cmdk-ph cmdk-more-ic">
+                      <Icon name="arrow-right" />
+                    </span>
                     <span className="cmdk-t cmdk-t-bonus">
                       <b className="cmdk-more-title">
                         {grouped.bonusMore.queryFiltered ? (
@@ -231,11 +300,18 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
           )}
         </ul>
       )}
-      {trimmed && !hasResults && <p className="cmdk-empty" role="status">无匹配结果</p>}
+      {trimmed && entitiesReady && !hasResults && !idx.error && (
+        <p className="cmdk-empty" role="status">
+          无匹配结果
+        </p>
+      )}
       <div className="cmdk-foot">
         <span>输入中文、英文或拼音实时搜索全站</span>
-        <span className="cmdk-foot-keys"><Icon name="arrow-up-down" />选择 · <kbd>Enter</kbd> 打开 · <kbd>Esc</kbd> 关闭</span>
+        <span className="cmdk-foot-keys">
+          <Icon name="arrow-up-down" />
+          选择 · <kbd>Enter</kbd> 打开 · <kbd>Esc</kbd> 关闭
+        </span>
       </div>
-    </CommandPaletteShell>
+    </>
   );
 }

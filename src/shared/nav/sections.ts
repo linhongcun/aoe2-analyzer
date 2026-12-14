@@ -1,5 +1,5 @@
 import type { IconName } from '../ui/Icon';
-import { HOME_CORE_KEYS, PAGES, SEARCH_QUICK_KEYS, SECTION_GROUPS, type PageDef, type PageLane, type SectionGroup } from './pageRegistry';
+import { PAGES, SEARCH_QUICK_KEYS, SECTION_GROUPS, type PageDef, type PageLane, type SectionGroup } from './pageRegistry';
 
 export { SECTION_GROUPS };
 export type { SectionGroup };
@@ -112,87 +112,89 @@ export function splitGroupSubgroups(group: Pick<NavGroup, 'subgroups'>, visible:
   return buckets.length > 0 ? buckets : null;
 }
 
-/** 顶栏与抽屉「百科」一级入口键集合（未隐藏的 wiki 项）。 */
-export const WIKI_NAV_KEYS: ReadonlySet<string> = new Set(WIKI.filter((s) => !s.hideNav).map((s) => s.key));
+function resolveSections(keys: readonly string[], owner: string): readonly Section[] {
+  return keys.map((key) => {
+    const found = ALL.find((section) => section.key === key && section.status !== 'planned');
+    if (!found) throw new Error(`缺少${owner} ${key}`);
+    return found;
+  });
+}
 
-/** 顶栏与抽屉首区一级入口（可见百科 + primaryNav 升格项，issue 1953）。 */
-export const PRIMARY_NAV_SECTIONS: readonly Section[] = [
-  ...WIKI.filter((s) => !s.hideNav),
-  ...TOOLS.filter((s) => s.primaryNav && !s.hideNav),
-  ...SECONDARY_TOOLS.filter((s) => s.primaryNav && !s.hideNav),
-];
-export const PRIMARY_NAV_KEYS: ReadonlySet<string> = new Set(PRIMARY_NAV_SECTIONS.map((s) => s.key));
-
-/** 全局搜索空态直达的高频工具列表，与页面登记表同源。 */
-export const SEARCH_QUICK_SECTIONS: readonly Section[] = SEARCH_QUICK_KEYS.map((key) => {
-  const found = ALL.find((section) => section.key === key && section.status !== 'planned');
-  if (!found) throw new Error(`缺少全局搜索快捷入口 ${key}`);
-  return found;
-});
-
-/** 常用工具直达列表：从 SEARCH_QUICK_SECTIONS 剔除已在一级导航展示的项，供移动抽屉与首页快捷入口共用。 */
-export const QUICK_TOOL_SECTIONS: readonly Section[] = SEARCH_QUICK_SECTIONS.filter((section) => !PRIMARY_NAV_KEYS.has(section.key));
-
-/** 常用工具键列表（从 QUICK_TOOL_SECTIONS 派生，保持与 SEARCH_QUICK_KEYS 同源单序）。 */
-export const QUICK_TOOL_KEYS: readonly string[] = QUICK_TOOL_SECTIONS.map((section) => section.key);
-
-/** 首页核心 01-04 卡：只在这里固定 UX 选择顺序，入口元数据全部由 PAGES 单源派生（issue 1777）。 */
-export const HOME_CORE_SECTIONS: readonly Section[] = HOME_CORE_KEYS.map((key) => {
-  const found = ALL.find((section) => section.key === key && section.status !== 'planned');
-  if (!found) throw new Error(`缺少首页核心入口 ${key}`);
-  return found;
-});
-
-/** 桌面「百科 ▾」与移动抽屉「01 百科目录」全部 6 项百科（含 bonuses，issue 2084）。 */
-export const WIKI_MENU_SECTIONS: readonly Section[] = WIKI;
+/** 全部有效百科（含文明加成），桌面百科菜单与移动抽屉共用同一真源。 */
+export const WIKI_MENU_SECTIONS: readonly Section[] = WIKI.filter((s) => s.status !== 'planned');
 export const WIKI_MENU_KEYS: ReadonlySet<string> = new Set(WIKI_MENU_SECTIONS.map((s) => s.key));
 
-/** 桌面顶栏直达工具 2 项：单位 PK、沙盘（顺序固定，issue 2084）。 */
-const TOPBAR_DIRECT_KEYS = ['duel', 'sandbox'] as const;
-export const TOPBAR_DIRECT_SECTIONS: readonly Section[] = TOPBAR_DIRECT_KEYS.map((key) => {
-  const found = ALL.find((s) => s.key === key && s.status !== 'planned');
-  if (!found) throw new Error(`缺少顶栏直达入口 ${key}`);
-  return found;
-});
+/** 导航百科一级集合与百科菜单统一真源。 */
+export const WIKI_NAV_KEYS: ReadonlySet<string> = WIKI_MENU_KEYS;
 
-/** 桌面「工具 ▾」需剔除的 8 项键（6 项百科 + 2 项直达），剩余恰为 10 项去重工具。 */
-export const TOPBAR_TOOLS_EXCLUDED_KEYS: ReadonlySet<string> = new Set([
-  ...WIKI_MENU_KEYS,
-  ...TOPBAR_DIRECT_KEYS,
-]);
+/** 三大核心推演主入口：桌面顶栏一级直达、手机抽屉首行、首页核心任务共用顺序。 */
+export const TOPBAR_DIRECT_KEYS = ['sandbox', 'duel', 'formations'] as const;
+export const TOPBAR_DIRECT_SECTIONS: readonly Section[] = resolveSections(TOPBAR_DIRECT_KEYS, '顶栏直达入口');
+export const TOPBAR_DIRECT_KEY_SET: ReadonlySet<string> = new Set(TOPBAR_DIRECT_KEYS);
 
-/** 移动抽屉「02 常用工具」3×2 对称 6 项（issue 2084）。 */
-const DRAWER_QUICK_KEYS = ['duel', 'sandbox', 'production', 'simulator', 'formations', 'dashboard'] as const;
-export const DRAWER_QUICK_SECTIONS: readonly Section[] = DRAWER_QUICK_KEYS.map((key) => {
-  const found = ALL.find((s) => s.key === key && s.status !== 'planned');
-  if (!found) throw new Error(`缺少抽屉常用工具 ${key}`);
-  return found;
-});
+/** 顶栏与抽屉一级直达总集：全部百科加三项核心推演主入口。 */
+export const PRIMARY_NAV_SECTIONS: readonly Section[] = [...WIKI_MENU_SECTIONS, ...TOPBAR_DIRECT_SECTIONS];
+export const PRIMARY_NAV_KEYS: ReadonlySet<string> = new Set(PRIMARY_NAV_SECTIONS.map((s) => s.key));
+
+/** 桌面工具菜单剔除集合，剩余项自动按用途分组。 */
+export const TOPBAR_TOOLS_EXCLUDED_KEYS: ReadonlySet<string> = PRIMARY_NAV_KEYS;
+
+/** 全局搜索空态直达的高频工具列表，与页面登记表同源。 */
+export const SEARCH_QUICK_SECTIONS: readonly Section[] = resolveSections(SEARCH_QUICK_KEYS, '全局搜索快捷入口');
+
+/** 移动抽屉常用工具首区，首行三项核心推演主入口。 */
+export const DRAWER_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production', 'simulator', 'dashboard'] as const;
+export const DRAWER_QUICK_SECTIONS: readonly Section[] = resolveSections(DRAWER_QUICK_KEYS, '抽屉常用工具');
 export const DRAWER_QUICK_KEY_SET: ReadonlySet<string> = new Set(DRAWER_QUICK_KEYS);
 
-/** 首页 3 列纯白快捷卡（单位百科、阵容推荐、生产与费用，issue 2084）。 */
-const HOME_QUICK_KEYS = ['units', 'formations', 'production'] as const;
-export const HOME_QUICK_SECTIONS: readonly Section[] = HOME_QUICK_KEYS.map((key) => {
-  const found = ALL.find((s) => s.key === key && s.status !== 'planned');
-  if (!found) throw new Error(`缺少首页快捷入口 ${key}`);
-  return found;
-});
+/** 次行高频常用工具，严格从抽屉常用区剔除三主项。 */
+export const QUICK_TOOL_SECTIONS: readonly Section[] = DRAWER_QUICK_SECTIONS.filter((s) => !TOPBAR_DIRECT_KEY_SET.has(s.key));
+export const QUICK_TOOL_KEYS: readonly string[] = QUICK_TOOL_SECTIONS.map((section) => section.key);
+
+/** 首页快捷行；手机端过滤已置顶三主项，避免重复焦点副本。 */
+export const HOME_QUICK_KEYS = ['formations', 'production'] as const;
+export const HOME_QUICK_SECTIONS: readonly Section[] = resolveSections(HOME_QUICK_KEYS, '首页快捷入口');
+
+export interface FilteredNavGroup {
+  readonly group: NavGroup;
+  readonly sections: readonly Section[];
+}
+
+/** 桌面工具分组差集，空组自动隐藏。 */
+export function getDesktopToolGroups(groups: readonly NavGroup[] = TOOL_GROUPS): readonly FilteredNavGroup[] {
+  return groups
+    .map((group) => ({ group, sections: group.sections.filter((s) => !TOPBAR_TOOLS_EXCLUDED_KEYS.has(s.key)) }))
+    .filter((entry) => entry.sections.length > 0);
+}
+
+export interface DrawerMoreNavGroup extends FilteredNavGroup {
+  readonly open: boolean;
+}
+
+/** 移动抽屉更多工具分组差集，剔除百科与常用工具后自动隐藏空组，并展开当前组。 */
+export function getDrawerMoreGroups(currentPath = '', groups: readonly NavGroup[] = TOOL_GROUPS): readonly DrawerMoreNavGroup[] {
+  const active = ALL.find((section) => section.match.test(currentPath));
+  return groups
+    .map((group) => ({
+      group,
+      sections: group.sections.filter((s) => !WIKI_MENU_KEYS.has(s.key) && !DRAWER_QUICK_KEY_SET.has(s.key)),
+      open: Boolean(active && active.group === group.key && !WIKI_MENU_KEYS.has(active.key) && !DRAWER_QUICK_KEY_SET.has(active.key)),
+    }))
+    .filter((entry) => entry.sections.length > 0);
+}
 
 export const sectionOf = (path: string) => ALL.find((s) => s.match.test(path));
 
 export type NavPlacement =
-  | { type: 'home' }
-  | { type: 'none' }
-  | { type: 'wiki' | 'primary' | 'quick'; section: Section }
-  | { type: 'detail'; section: Section; group: SectionGroup };
+  { type: 'home' } | { type: 'none' } | { type: 'wiki' | 'primary' | 'quick'; section: Section } | { type: 'detail'; section: Section; group: SectionGroup };
 
-/** 导航归属唯一状态机：先求 section，再按一级百科 / 一级升格 / 常用工具 / 折叠组分类。查询串由 Router pathname 天然排除。 */
+/** 导航归属唯一状态机：先求 section，再按一级百科、一级直达、高频工具、折叠组分类。 */
 export function navPlacement(pathname: string): NavPlacement {
   if (pathname === '/') return { type: 'home' };
   const section = sectionOf(pathname);
   if (!section) return { type: 'none' };
-  if (WIKI_NAV_KEYS.has(section.key)) return { type: 'wiki', section };
-  if (PRIMARY_NAV_KEYS.has(section.key)) return { type: 'primary', section };
+  if (WIKI_MENU_KEYS.has(section.key)) return { type: 'wiki', section };
+  if (TOPBAR_DIRECT_KEY_SET.has(section.key)) return { type: 'primary', section };
   if (QUICK_TOOL_KEYS.includes(section.key)) return { type: 'quick', section };
   return { type: 'detail', section, group: section.group };
 }

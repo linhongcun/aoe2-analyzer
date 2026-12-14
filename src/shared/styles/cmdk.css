@@ -1,0 +1,382 @@
+/* 全局搜索命令面板：唯一常驻壳层、两层懒加载状态与短视口适配。 */
+.cmdk-mask {
+  position: fixed;
+  inset: 0;
+  top: var(--cmdk-vv-top, 0px);
+  bottom: auto;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  height: var(--cmdk-vv-h, 100dvh);
+  padding-top: min(10vh, 84px);
+  background: var(--color-scrim);
+}
+.cmdk {
+  display: flex;
+  flex-direction: column;
+  width: min(660px, calc(100% - 24px));
+  max-height: calc(var(--cmdk-vv-h, 100dvh) - 32px);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-3);
+}
+.cmdk-in {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 6px 6px 6px 14px;
+  border-bottom: 2px solid var(--color-accent);
+}
+.cmdk-in > .ic {
+  flex: none;
+  color: var(--color-muted);
+}
+.cmdk-in input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.cmdk-clear,
+.cmdk-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+.cmdk-clear:focus-visible,
+.cmdk-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.cmdk-clear-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+  color: var(--color-text-2);
+}
+.cmdk-clear-dot .ic {
+  width: 14px;
+  height: 14px;
+}
+.cmdk-clear:hover .cmdk-clear-dot,
+.cmdk-clear:focus-visible .cmdk-clear-dot {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+.cmdk-close {
+  padding: 0 8px;
+}
+.cmdk-close-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+}
+.cmdk-close:hover .cmdk-close-kbd,
+.cmdk-close:focus-visible .cmdk-close-kbd {
+  border-color: var(--color-accent-border);
+  background: var(--color-control);
+  color: var(--color-text);
+}
+.cmdk-close-label {
+  position: relative;
+  display: none;
+  align-items: center;
+  padding-left: 10px;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cmdk-close-label::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 1px;
+  height: 18px;
+  background: var(--color-border);
+  content: '';
+  transform: translateY(-50%);
+}
+.cmdk-close:hover .cmdk-close-label,
+.cmdk-close:focus-visible .cmdk-close-label {
+  color: var(--color-text);
+}
+.cmdk-status,
+.cmdk-empty {
+  margin: 0;
+  padding: 28px 14px;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.cmdk-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px;
+  color: var(--color-text);
+  text-align: center;
+}
+.cmdk-error p {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.cmdk-error-ic {
+  width: 20px;
+  height: 20px;
+  color: var(--color-warn);
+}
+.cmdk-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 104px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.cmdk-retry .ic {
+  width: 16px;
+  height: 16px;
+}
+.cmdk-retry:hover {
+  background: var(--color-accent-hover, var(--color-accent));
+  color: var(--color-on-accent);
+}
+.cmdk-list {
+  flex: 1 1 auto;
+  max-height: min(60vh, calc(var(--cmdk-vv-h, 100dvh) - 180px));
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.cmdk-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.cmdk-list li.on {
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+.cmdk-list img,
+.cmdk-ph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 4px;
+}
+.cmdk-ph {
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.cmdk-t {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.cmdk-list li.cmdk-sec {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: auto;
+  padding: 6px 10px 4px;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: default;
+}
+.cmdk-list li.cmdk-sec:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+}
+.cmdk-t-bonus {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cmdk-bonus-zh {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.cmdk-list li.on .cmdk-bonus-zh {
+  color: var(--color-on-route-current);
+}
+.cmdk-bonus-sub {
+  line-height: 1.35;
+}
+.cmdk-list li.cmdk-more {
+  margin-top: 4px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.cmdk-list li.cmdk-more .cmdk-more-ic {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.cmdk-list li.cmdk-more .cmdk-more-title {
+  color: var(--color-link);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.cmdk-list li.cmdk-more .cmdk-more-sub {
+  color: var(--color-muted);
+  line-height: 1.35;
+}
+.cmdk-list li.cmdk-more.on {
+  border-color: var(--color-accent-border);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+.cmdk-list li.cmdk-more.on .cmdk-more-title {
+  color: var(--color-on-route-current);
+}
+.cmdk-list li.cmdk-more.on .cmdk-more-sub,
+.cmdk-list li.on .note,
+.cmdk-list li.on small,
+.cmdk-list li.on .civnote {
+  color: var(--color-text-2);
+}
+.cmdk-list .tag {
+  flex: none;
+}
+.cmdk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 6px 12px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+.cmdk-foot-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cmdk-foot-keys .ic {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+@media (max-width: 720px), (max-height: 520px) {
+  .cmdk-mask {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .cmdk {
+    width: min(660px, calc(100% - 16px));
+    max-height: calc(var(--cmdk-vv-h, 100dvh) - 16px);
+  }
+  .cmdk-in {
+    gap: 4px;
+    padding: 4px 4px 4px 12px;
+  }
+  .cmdk-in input {
+    padding: 6px 2px;
+  }
+  .cmdk-list {
+    max-height: none;
+  }
+  .cmdk-list li {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .cmdk-t > small:first-of-type:not(.note) {
+    display: none;
+  }
+  .cmdk-foot-keys {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .cmdk-close-kbd {
+    display: none;
+  }
+  .cmdk-close {
+    padding: 0 10px 0 6px;
+  }
+  .cmdk-close-label {
+    display: inline-flex;
+  }
+}
+@media (max-height: 520px) {
+  .cmdk-foot-keys {
+    display: none;
+  }
+}
+@media (max-height: 380px) {
+  .cmdk-foot {
+    display: none;
+  }
+  .cmdk-list {
+    max-height: none;
+  }
+}

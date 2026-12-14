@@ -1,29 +1,37 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { civs } from '../../../data';
 import { searchShortcutLabel } from '../../../domain/platform';
-import { HOME_GROUPS, HOME_QUICK_SECTIONS } from '../../../shared/nav/sections';
+import { HOME_GROUPS, HOME_QUICK_SECTIONS, TOPBAR_DIRECT_KEY_SET, TOPBAR_DIRECT_SECTIONS, WIKI_MENU_SECTIONS } from '../../../shared/nav/sections';
 import { preloadGlobalSearch, requestGlobalSearch } from '../../../shared/search/globalSearch';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { DATA_SOURCES, REPO } from '../../../shared/utils/dataInfo';
-import { heroStats, type HeroCountInput } from '../heroStats';
+import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
+import { homeWikiStats } from '../heroStats';
 import '../home.css';
 
 const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
 
-const QUICK_CARD_COPY: Record<string, { title: string; desc: string; icon?: IconName }> = {
-  units: { title: '单位百科', desc: '查属性、克制和升级路线' },
-  formations: { title: '阵容推荐', desc: '按文明查配兵建议和阵容短板', icon: 'layout-grid' },
-  production: { title: '生产与费用', desc: '算持续生产开销和训练总价' },
+type TaskCardCopy = { desc: string; mobileDesc?: string; gold?: boolean; icon?: IconName };
+
+const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
+  sandbox: { desc: '选择文明和地图，推演开局步骤与经济曲线。', mobileDesc: '按文明和地图推演开局' },
+  duel: { desc: '配置对战双方，比较伤害并查看战斗回放。', mobileDesc: '配置双方，查看战斗回放', gold: true },
+  formations: { desc: '选择我方文明，查看配兵建议。', mobileDesc: '按我方文明查看配兵建议', gold: true },
+  production: { desc: '估算持续生产开销和训练总价。' },
 };
 
+function taskCopy(key: string): TaskCardCopy {
+  return TASK_CARD_COPY[key] ?? { desc: '' };
+}
+
+function wikiSection(key: string) {
+  return WIKI_MENU_SECTIONS.find((section) => section.key === key);
+}
+
 function HomeContent() {
-  const counts: HeroCountInput = {
-    civs: civs.length,
-    units: __CATALOG_COUNTS__.units,
-    techs: __CATALOG_COUNTS__.techs,
-    buildings: __CATALOG_COUNTS__.buildings,
-  };
-  const stats = heroStats(counts);
+  const isCompact = useMediaQuery('(max-width: 900px)', false);
+  const stats = homeWikiStats(__CATALOG_COUNTS__);
+  const quickSections = isCompact ? HOME_QUICK_SECTIONS.filter((section) => !TOPBAR_DIRECT_KEY_SET.has(section.key)) : HOME_QUICK_SECTIONS;
+  const desktopTaskSections = TOPBAR_DIRECT_SECTIONS.filter((section) => !HOME_QUICK_SECTIONS.some((quick) => quick.key === section.key));
   const total = HOME_GROUPS.reduce((sum, group) => sum + group.sections.length, 0);
 
   return (
@@ -35,34 +43,35 @@ function HomeContent() {
             <span className="num nw">DE {DATA_SOURCES.patch.build}</span>
             {' · '}
             <span className="num nw">{DATA_SOURCES.patch.date}</span>
-            {' · 免费开源 · 离线可用'}
+            {' · 数据来源'}
           </span>
+          <Icon name="chevron-right" className="home-ver-chevron" />
         </Link>
         <h1 id="site-title">
           帝国时代 II <span className="home-title-accent">分析器</span>
         </h1>
-        <p className="home-lede">
-          <span className="num nw">1v1</span> 资料库与模拟推演台。查文明与兵种，自由推演开局与经济，做 <span className="num nw">2D</span> 战斗仿真与产能核算。
-        </p>
+        <p className="home-lede">查文明与兵种，推演开局、对战与配兵。</p>
         <button
           type="button"
           className="home-search-bar"
-          onClick={() => requestGlobalSearch()}
+          data-search-trigger="home-search"
+          onClick={(event) => requestGlobalSearch(undefined, { kind: 'home-search', triggerEl: event.currentTarget })}
           onPointerEnter={preloadGlobalSearch}
           onFocus={preloadGlobalSearch}
         >
           <Icon name="search" className="ic home-search-ic" />
-          <span className="home-search-placeholder">搜索文明、单位、科技、建筑、文明加成…</span>
+          <span className="home-search-placeholder">搜索文明、单位、科技、建筑、加成或工具</span>
           <kbd className="home-search-kbd">{searchShortcutLabel()}</kbd>
         </button>
         <div className="home-hot-row" aria-label="热门搜索词">
-          <span className="home-hot-label">热门：</span>
+          <span className="home-hot-label">热门</span>
           {HOT_TERMS.map((term) => (
             <button
               key={term}
               type="button"
               className="home-hot-chip"
-              onClick={() => requestGlobalSearch(term)}
+              data-search-hot={term}
+              onClick={(event) => requestGlobalSearch(term, { kind: 'home-hot', term, triggerEl: event.currentTarget })}
               onPointerEnter={preloadGlobalSearch}
               onFocus={preloadGlobalSearch}
             >
@@ -72,59 +81,91 @@ function HomeContent() {
         </div>
       </section>
 
+      {isCompact && (
+        <div className="home-mobile-tasks" aria-label="核心工具入口">
+          {TOPBAR_DIRECT_SECTIONS.map((section) => {
+            const copy = taskCopy(section.key);
+            return (
+              <Link key={section.key} to={section.path} className="home-mobile-task" data-k={section.key}>
+                <span className={`home-task-ic${copy.gold ? ' is-gold' : ''}`} aria-hidden="true">
+                  <Icon name={copy.icon ?? section.icon} />
+                </span>
+                <span className="home-task-copy">
+                  <span className="home-task-title">{section.label}</span>
+                  <span className="home-task-desc">{copy.mobileDesc ?? copy.desc}</span>
+                </span>
+                <Icon name="arrow-right" className="home-task-arrow" />
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
       <section className="home-bento-wrap" aria-label="核心功能入口">
         <div className="home-bento-grid">
-          <Link to="/civs" className="home-bento-card home-bento-dark" data-k="civs">
-            <span className="home-bento-top-ic" aria-hidden="true">
-              <Icon name="flag" />
-            </span>
-            <h2>探索文明百科</h2>
-            <p>
-              <span className="num nw">{counts.civs}</span> 个文明，按必备单位与科技筛选，查看独特单位、科技树和加成。
-            </p>
-            <dl className="home-bento-stats">
-              {stats.map((item) => (
-                <div key={item.key} className="home-bento-stat">
-                  <dd className="num nw">{item.value}</dd>
-                  <dt>{item.label}</dt>
-                </div>
-              ))}
-            </dl>
-          </Link>
-
-          <Link to="/sandbox" className="home-bento-card home-bento-teal" data-k="sandbox">
-            <div className="home-bento-copy">
-              <h2>进入沙盘推演</h2>
-              <p>按文明、地图与目标自由推演开局流程、多维经济曲线与外部骚扰情景。</p>
+          <div className="home-bento-card home-wiki-card" aria-labelledby="home-wiki-title">
+            <div className="home-wiki-head">
+              <span className="home-bento-top-ic" aria-hidden="true">
+                <Icon name="flag" />
+              </span>
+              <div>
+                <h2 id="home-wiki-title">探索百科</h2>
+                <p>按类别查资料，也可直接搜索名称。</p>
+              </div>
             </div>
-            <span className="home-bento-deco" aria-hidden="true">
-              <Icon name="compass" />
-            </span>
-          </Link>
-
-          <Link to="/duel" className="home-bento-card home-bento-gold" data-k="duel">
-            <div className="home-bento-copy">
-              <h2>单位 PK 模拟</h2>
-              <p>
-                <span className="num nw">1v1</span> / N vs M / 混编 <span className="num nw">2D</span> 战场仿真、防御建筑驻军、伤害拆解与回放。
-              </p>
+            <div className="home-wiki-tiles">
+              {stats.map((item) => {
+                const section = wikiSection(item.key);
+                if (!section) return null;
+                return (
+                  <Link key={item.key} to={section.path} className="home-wiki-tile" data-k={item.key}>
+                    <span className="home-wiki-tile-head">
+                      <span className="home-wiki-tile-ic" aria-hidden="true">
+                        <Icon name={section.icon} />
+                      </span>
+                      <span className="home-wiki-name">{section.label}</span>
+                    </span>
+                    <span className="home-wiki-meta">
+                      <span className="num nw">{item.value}</span>
+                      <span className="home-wiki-unit">{item.unit}</span>
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
-            <span className="home-bento-deco" aria-hidden="true">
-              <Icon name="swords" />
-            </span>
-          </Link>
+          </div>
+
+          {!isCompact &&
+            desktopTaskSections.map((section) => {
+              const copy = taskCopy(section.key);
+              return (
+                <Link key={section.key} to={section.path} className="home-bento-card home-task-card" data-k={section.key}>
+                  <span className={`home-task-ic${copy.gold ? ' is-gold' : ''}`} aria-hidden="true">
+                    <Icon name={copy.icon ?? section.icon} />
+                  </span>
+                  <div className="home-task-copy">
+                    <h2>{section.label}</h2>
+                    <p>{copy.desc}</p>
+                  </div>
+                  <Icon name="arrow-right" className="home-task-arrow" />
+                </Link>
+              );
+            })}
         </div>
 
         <div className="home-quick-grid">
-          {HOME_QUICK_SECTIONS.map((section) => {
-            const copy = QUICK_CARD_COPY[section.key];
+          {quickSections.map((section) => {
+            const copy = taskCopy(section.key);
             return (
               <Link key={section.key} to={section.path} className="home-quick-card" data-k={section.key}>
-                <span className="home-quick-ic" aria-hidden="true">
-                  <Icon name={copy?.icon ?? section.icon} />
+                <span className={`home-task-ic${copy.gold ? ' is-gold' : ''}`} aria-hidden="true">
+                  <Icon name={copy.icon ?? section.icon} />
                 </span>
-                <span className="home-quick-title">{copy?.title ?? section.label}</span>
-                <span className="home-quick-desc">{copy?.desc ?? section.homeCoreDesc ?? section.desc}</span>
+                <span className="home-task-copy">
+                  <span className="home-task-title">{section.label}</span>
+                  <span className="home-task-desc">{copy.desc}</span>
+                </span>
+                <Icon name="arrow-right" className="home-task-arrow" />
               </Link>
             );
           })}
@@ -143,9 +184,6 @@ function HomeContent() {
                 <h3 className="home-group-title" id={`home-${group.key}`}>
                   {group.title}
                 </h3>
-                <span className="home-group-dot" aria-hidden="true">
-                  ·
-                </span>
                 <span className="home-group-count num nw">{group.sections.length}</span>
               </div>
               <ul className="home-tool-list" data-cols={group.sections.length <= 4 ? '1' : '2'}>
@@ -166,7 +204,7 @@ function HomeContent() {
       <section className="home-community" aria-label="开源社区声明">
         <div className="home-community-copy">
           <h2>开源共建，数值可追溯。</h2>
-          <p>非官方玩家开源工具，全部核心属性与加成均派生自决定版固定 .dat 文件，无广告、免登录。</p>
+          <p>这是非官方玩家工具。你可以核对游戏数据版本、来源与补丁变化。</p>
         </div>
         <div className="home-community-actions">
           <Link to="/about-data" className="home-community-btn home-community-sec">
