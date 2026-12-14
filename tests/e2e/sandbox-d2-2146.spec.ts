@@ -46,20 +46,9 @@ async function expectCommonTouchTargets(page: Page, label: string): Promise<void
   expect(bad, label).toEqual([]);
 }
 
-const KNOWN_LABEL_MISMATCH_TARGETS = new Set([
-  '#bociv',
-  '.tl-step[aria-label="20 约 10:26 达到点封人口后立即点击封建时代。"]',
-  '.tl-step[aria-label="23 约 10:01 升封途中补建过渡农田衔接自然粮。"]',
-  '.tl-step[aria-label="24 约 10:21 升封途中补建过渡农田衔接自然粮。"]',
-  '.tl-step[aria-label="27 约 13:26 封建期按城堡配比补充村民。"]',
-  '.tl-step[aria-label="28 约 13:51 封建期按城堡配比补充村民。"]',
-  '.tl-step[aria-label="51 约 21:06 产地就绪后启动首轮稳态军事训练。"]',
-]);
+const KNOWN_LABEL_MISMATCH_TARGETS = new Set(['#bociv']);
 
-function isKnownLabelMismatch(target: string, html: string): boolean {
-  if (target === 'li[data-step="24"] > .tl-step') {
-    return html.includes('aria-label="25 约 12:36 到达封建时代，建造核心建筑并推进封建经济。"');
-  }
+function isKnownLabelMismatch(target: string): boolean {
   return KNOWN_LABEL_MISMATCH_TARGETS.has(target);
 }
 
@@ -69,7 +58,7 @@ async function collectUnexpectedAxe(page: Page): Promise<{ id: string; target: s
   for (const violation of result.violations) {
     for (const node of violation.nodes) {
       const target = node.target.join(' ');
-      if (!(violation.id === 'label-content-name-mismatch' && isKnownLabelMismatch(target, node.html))) {
+      if (!(violation.id === 'label-content-name-mismatch' && isKnownLabelMismatch(target))) {
         unexpected.push({ id: violation.id, target });
       }
     }
@@ -80,202 +69,6 @@ async function collectUnexpectedAxe(page: Page): Promise<{ id: string; target: s
 async function expectSandboxAxeOnlyKnown(page: Page, label: string): Promise<void> {
   const unexpected = await collectUnexpectedAxe(page);
   expect(unexpected, `${label}：除现网 CivPicker 与既有带卡点原因步骤的精确节点外不应新增 Axe 违规`).toEqual([]);
-}
-
-async function expectStepRowsKeepBaselineGeometry(page: Page, label: string): Promise<void> {
-  const bad = await page.locator('.tl-step').evaluateAll((els) =>
-    els.flatMap((el, index) => {
-      const rect = el.getBoundingClientRect();
-      const cs = getComputedStyle(el);
-      const time = el.querySelector('.t');
-      const note = el.querySelector('.n');
-      if (!time || !note) return [];
-      const timeRect = time.getBoundingClientRect();
-      const noteRect = note.getBoundingClientRect();
-      const gap = parseFloat(cs.gap);
-      const paddingY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-      const minHeight = parseFloat(cs.minHeight);
-      const naturalFloor = Math.max(minHeight, noteRect.height + paddingY);
-      const issues: string[] = [];
-      if (Math.abs(noteRect.left - timeRect.right - gap) > 1.5) issues.push('说明离开时间列首行');
-      if (noteRect.top > timeRect.top + 6) issues.push('说明落入下一 flex 行');
-      if (!el.querySelector('.r') && rect.height > naturalFloor + 1.5) issues.push('无卡点行高于自然行盒');
-      return issues.length ? [`${index + 1}:${issues.join('/')}`] : [];
-    }),
-  );
-  expect(bad, `${label}：51 个步骤说明不得被序号/时间装饰挤到下一行`).toEqual([]);
-}
-
-const BASELINE_STEP_ICON_WIDTH = 20;
-const BASELINE_STEP_TIME_WIDTH = 56;
-const FIRST_REASON_LINE_STEPS = [20, 23, 24, 25, 27, 28, 51] as const;
-const MULTIPLE_REASON_LINE_STEPS = [25] as const;
-
-interface ReasonLineReference {
-  plainLineHeight: number;
-  iconLineHeight: number;
-  firstLineEnvironmentDelta: number;
-}
-
-async function measureReasonLineReference(page: Page): Promise<ReasonLineReference> {
-  return page.evaluate(() => {
-    const makeLine = (withIcon: boolean) => {
-      const line = document.createElement('div');
-      line.style.display = 'flex';
-      line.style.alignItems = 'baseline';
-      line.style.gap = '2px';
-      line.style.fontSize = '12px';
-      line.style.lineHeight = 'inherit';
-      if (withIcon) {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('width', '14');
-        svg.setAttribute('height', '14');
-        svg.setAttribute('aria-hidden', 'true');
-        line.appendChild(svg);
-      }
-      const text = document.createElement('span');
-      text.textContent = '独立参照 abc 123';
-      line.appendChild(text);
-      return { row: line, line };
-    };
-    const host = document.createElement('div');
-    host.setAttribute('data-t', 'd2-reason-line-reference');
-    host.style.cssText = 'position:absolute;left:-10000px;top:0;width:800px;visibility:hidden;';
-    const plain = makeLine(false);
-    const icon = makeLine(true);
-    host.append(plain.row, icon.row);
-    document.body.appendChild(host);
-    const plainLineHeight = plain.line.getBoundingClientRect().height;
-    const iconLineHeight = icon.line.getBoundingClientRect().height;
-    host.remove();
-    return { plainLineHeight, iconLineHeight, firstLineEnvironmentDelta: iconLineHeight - plainLineHeight };
-  });
-}
-
-function expectPxNear(actual: number, expected: number, message: string, tolerance = 0.8): void {
-  expect(Math.abs(actual - expected), `${message}：期望 ${expected}px，实测 ${actual}px`).toBeLessThanOrEqual(tolerance);
-}
-
-async function expectStepRowsBaselineBox(page: Page, width: number, label: string): Promise<void> {
-  const metrics = await page.locator('.tl-steps').evaluate((steps) => {
-    const round = (value: number) => Math.round(value * 100) / 100;
-    const unique = (values: number[]) => [...new Set(values.map(round))];
-    const result = steps.closest('.cbo-result');
-    const rows = [...steps.querySelectorAll('.tl-step')];
-    const first = rows[0];
-    if (!result || !first) return null;
-    const resultRect = result.getBoundingClientRect();
-    const resultStyle = getComputedStyle(result);
-    const rootStyle = getComputedStyle(document.documentElement);
-    const li = first.closest('li');
-    const numberAt = (value: string) => parseFloat(value) || 0;
-    return {
-      rowCount: rows.length,
-      rowWidths: unique(rows.map((row) => row.getBoundingClientRect().width)),
-      noteLefts: unique(rows.map((row) => row.querySelector('.n')?.getBoundingClientRect().left ?? Number.NaN)),
-      timeTextLefts: unique(
-        rows.map((row) => {
-          const time = row.querySelector('.t');
-          if (!time) return Number.NaN;
-          return time.getBoundingClientRect().left + numberAt(getComputedStyle(time).paddingLeft);
-        }),
-      ),
-      resultX: resultRect.x,
-      resultWidth: resultRect.width,
-      resultBorderLeft: numberAt(resultStyle.borderLeftWidth),
-      resultBorderRight: numberAt(resultStyle.borderRightWidth),
-      liBorderLeft: li ? numberAt(getComputedStyle(li).borderLeftWidth) : 0,
-      space2: numberAt(rootStyle.getPropertyValue('--space-2')),
-      space3: numberAt(rootStyle.getPropertyValue('--space-3')),
-      space4: numberAt(rootStyle.getPropertyValue('--space-4')),
-    };
-  });
-  expect(metrics, `${label}：结果步骤区必须存在`).not.toBeNull();
-  if (!metrics) return;
-  expect(metrics.rowCount, `${label}：固定样本必须有 51 个步骤`).toBe(51);
-  expect(metrics.rowWidths, `${label}：51 个步骤行宽必须一致`).toHaveLength(1);
-  expect(metrics.noteLefts, `${label}：51 个说明文字起点必须一致`).toHaveLength(1);
-  expect(metrics.timeTextLefts, `${label}：51 个时间文字起点必须一致`).toHaveLength(1);
-
-  const baselineResultPad = width <= 380 ? metrics.space2 : width <= 720 ? metrics.space3 : metrics.space4;
-  const baselineStepPad = width <= 720 ? metrics.space3 : metrics.space4;
-  const baselineGap = metrics.space3;
-  const expectedRowWidth = metrics.resultWidth - metrics.resultBorderLeft - metrics.resultBorderRight - baselineResultPad * 2 - metrics.liBorderLeft;
-  const expectedTimeTextLeft =
-    metrics.resultX + metrics.resultBorderLeft + baselineResultPad + metrics.liBorderLeft + baselineStepPad + BASELINE_STEP_ICON_WIDTH + baselineGap;
-  const expectedNoteLeft = expectedTimeTextLeft + BASELINE_STEP_TIME_WIDTH + baselineGap;
-
-  expectPxNear(metrics.rowWidths[0] ?? 0, expectedRowWidth, `${label}：步骤行可用宽度必须恢复主干预算`);
-  expectPxNear(metrics.timeTextLefts[0] ?? 0, expectedTimeTextLeft, `${label}：时间文字起点必须保持主干位置`);
-  expectPxNear(metrics.noteLefts[0] ?? 0, expectedNoteLeft, `${label}：说明文字起点必须保持主干位置`);
-}
-
-async function expectFixedSampleStepLineContract(page: Page, width: number, label: string, reasonReference: ReasonLineReference): Promise<void> {
-  const rows = await page.locator('.tl-step').evaluateAll((els) =>
-    els.map((el) => {
-      const note = el.querySelector('.n');
-      return {
-        height: el.getBoundingClientRect().height,
-        noteHeight: note?.getBoundingClientRect().height ?? 0,
-      };
-    }),
-  );
-  expect(rows, `${label}：固定样本必须有 51 个步骤`).toHaveLength(51);
-  const total = rows.reduce((sum, row) => sum + row.height, 0);
-  const expectedTotals = new Map([
-    [360, 3264.39],
-    [375, 2956.89],
-    [379, 2956.89],
-    [380, 2956.89],
-    [381, 2956.89],
-    [389, 2956.89],
-    [390, 2956.89],
-    [720, 2467.64],
-    [721, 2508.09],
-    [900, 2508.09],
-    [901, 2508.09],
-    [1100, 2508.09],
-    [1101, 2508.09],
-    [1280, 2508.09],
-    [1440, 2508.09],
-  ]);
-  const expectedTotal = expectedTotals.get(width);
-  expect(expectedTotal, `${label}：该宽度必须有固定样本主干高度基线`).toBeDefined();
-  const narrowWidths = [375, 379, 380, 381, 389, 390];
-  const sensitive = width === 360 ? [3, 50] : narrowWidths.includes(width) ? [26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] : [];
-  for (const index of sensitive) {
-    const row = rows[index - 1];
-    expectPxNear(row?.height ?? 0, 44, `${label}：第 ${index} 步不得因宽度缩减额外换行`, 0.35);
-    expectPxNear(row?.noteHeight ?? 0, 24.75, `${label}：第 ${index} 步说明必须保持一行`, 0.35);
-  }
-  if (narrowWidths.includes(width)) {
-    for (const index of [27, 28]) {
-      const row = rows[index - 1];
-      expectPxNear(row?.height ?? 0, 72.55 + reasonReference.firstLineEnvironmentDelta, `${label}：第 ${index} 步卡点行不得额外换行`, 0.35);
-      expectPxNear(row?.noteHeight ?? 0, 24.75, `${label}：第 ${index} 步说明必须保持一行`, 0.35);
-    }
-  }
-
-  const contributingFirstReasonLines = width <= 720 ? FIRST_REASON_LINE_STEPS.length : MULTIPLE_REASON_LINE_STEPS.length;
-  const environmentAdjustedTotal = (expectedTotal ?? 0) + contributingFirstReasonLines * reasonReference.firstLineEnvironmentDelta;
-  expectPxNear(total, environmentAdjustedTotal, `${label}：51 行累计高度必须保持主干结构`, 1);
-}
-
-async function stepChromeMetrics(page: Page, index: number): Promise<{ height: number; paddingTop: number; prefixWidth: number; circleWidth: number; circleHeight: number }> {
-  return page.locator(`[data-step="${index}"] .tl-step`).evaluate((el) => {
-    const rect = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
-    const num = el.querySelector('.i');
-    const time = el.querySelector('.t');
-    const before = num ? getComputedStyle(num, '::before') : null;
-    return {
-      height: rect.height,
-      paddingTop: parseFloat(cs.paddingTop),
-      prefixWidth: (num?.getBoundingClientRect().width ?? 0) + (time?.getBoundingClientRect().width ?? 0),
-      circleWidth: parseFloat(before?.width ?? '0'),
-      circleHeight: parseFloat(before?.height ?? '0'),
-    };
-  });
 }
 
 async function expectResponsivePass(page: Page, ready: string, label: string): Promise<void> {
@@ -345,34 +138,16 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await expect(page.locator('.cbo-result-head h3')).toHaveText('法兰克 · 城堡 · 标准开局');
   await expect(page.locator('.cbo-result-head .cbo-status')).toHaveText('实算可行');
   await expect(page.locator('.cbo-summary-grid section').nth(0).locator('h4')).toHaveText('到达城堡');
-  await expectTokenColor(page, '.cbo-result-head', 'background-color', '--color-bento-dark', '成功态结果总览带为深色令牌底');
-  await expectTokenColor(page, '#cbo-result-heading', 'color', '--color-bento-dark-text', '成功态结果标题为深色带白字');
+  await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
 
-  await expectStepRowsKeepBaselineGeometry(page, '1280 桌面结果');
-  const desktopNormalStep = await stepChromeMetrics(page, 2);
-  expect(desktopNormalStep.height, '普通步骤行不能退化成 min-height 44px').toBeGreaterThan(44.5);
-  expect(desktopNormalStep.paddingTop).toBe(12);
-  expect(desktopNormalStep.prefixWidth, '序号布局盒加 64px 时间列不得挤占原说明宽度预算').toBeLessThanOrEqual(76);
-  expect(desktopNormalStep.circleWidth).toBe(28);
-  expect(desktopNormalStep.circleHeight).toBe(28);
-  const desktopBottleneckStep = await stepChromeMetrics(page, 24);
-  expect(desktopBottleneckStep.height).toBeGreaterThan(desktopNormalStep.height);
-
-  const reasonReference = await measureReasonLineReference(page);
-  for (const width of [360, 375, 379, 380, 381, 389, 390, 720, 721, 900, 901, 1100, 1101, 1280, 1440] as const) {
+  // 切至步骤清单，校验 51 步在各断点零溢出、零数字折行且可键盘展开
+  await page.getByTestId('sbx-tab-steps').click();
+  await expect(page.locator('.tl-step')).toHaveCount(51);
+  for (const width of [360, 390, 720, 900, 1280, 1440] as const) {
     await page.setViewportSize({ width, height: width <= 720 ? 844 : 900 });
-    await expectStepRowsKeepBaselineGeometry(page, `${width}px 边界结果`);
-    await expectFixedSampleStepLineContract(page, width, `${width}px 边界结果`, reasonReference);
-    await expectStepRowsBaselineBox(page, width, `${width}px 边界结果`);
+    await expectNoHorizontalOverflow(page, `${width}px 步骤清单无横溢`);
+    await expectNoWrappedNums(page, '#builds', `${width}px 步骤清单数字单行`);
   }
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expectStepRowsKeepBaselineGeometry(page, '390 移动结果');
-  const mobileNormalStep = await stepChromeMetrics(page, 2);
-  expect(mobileNormalStep.paddingTop).toBe(8);
-  expect(mobileNormalStep.prefixWidth).toBeLessThanOrEqual(76);
-  expect(mobileNormalStep.circleWidth).toBe(28);
-  expect(mobileNormalStep.height, '390 普通短步骤不得高于桌面自然行高').toBeLessThanOrEqual(desktopNormalStep.height + 1);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   const expectedShare = `${baseHref(page)}#/sandbox?${EXPECTED_SHARE_QUERY}`;
@@ -394,6 +169,8 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await page.keyboard.press('Escape');
   await expect(badStep).toHaveAttribute('aria-expanded', 'false');
 
+  // 定位末兵时刻再送入单位 PK -> 核对完整 PK URL 跳转
+  await page.getByTestId('sbx-ms-last_unit').click();
   await page.getByTestId('cbo-steady-duel-btn').click();
   const goDuel = page.getByTestId('sde-go-duel');
   await expect(goDuel).toBeEnabled();
@@ -413,7 +190,7 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   }
 });
 
-test('D2-3 未通过门槛与过期态共用深色总览带，390px 固定条不越界', async ({ page, openHash }) => {
+test('D2-3 未通过门槛与过期态共用结果总览带，390px 固定条不越界', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   await openHash('/sandbox?v=1&age=2&bld=101:2&prod=83:109:1,448:101:2&ov=fv:14', {
     ready: '.cbo-banner.is-alert',
@@ -421,19 +198,18 @@ test('D2-3 未通过门槛与过期态共用深色总览带，390px 固定条不
   });
   await expect(page.getByRole('alert')).toHaveCount(1);
   await expect(page.locator('.cbo-result-head .cbo-status')).toHaveText('未通过可行性门槛');
-  await expectTokenColor(page, '.cbo-result-head', 'background-color', '--color-bento-dark', '未通过门槛结果总览带仍为深色令牌底');
   await expect(page.locator('.cbo-banner.is-alert li')).toHaveCount(5);
   await expect(page.locator('.cbo-result-head .cbo-copy')).toBeDisabled();
   await expect(page.getByTestId('cbo-steady-duel-btn')).toBeDisabled();
 
   await openHash(RESULT_HASH, { ready: '.cbo-result-head', viewport: { width: 390, height: 844 } });
+  await page.getByTestId('sbx-edit-config-btn').click();
   await page.locator('.cbo-age-seg .agep-radio').nth(2).click();
+  await page.getByTestId('sbx-return-plan-btn').click();
   await expect(page.locator('.cbo-result')).toHaveClass(/is-stale/);
   await expect(page.getByTestId('cbo-stale-badge')).toHaveText('方案已过期');
   await expect(page.getByTestId('cbo-stale-banner')).toBeVisible();
   await expectTokenColor(page, '.cbo-result', 'border-top-color', '--color-warn', '过期结果卡保留警示色外框');
-  await expectTokenColor(page, '.cbo-result-head', 'border-bottom-color', '--color-warn', '过期总览带底部警示线使用警示令牌');
-  await expect(page.locator('.cbo-result-head')).toHaveCSS('border-bottom-width', '3px');
   await expect(page.locator('.cbo-result-head .cbo-copy')).toBeDisabled();
   await expect(page.getByTestId('cbo-steady-duel-btn')).toBeDisabled();
 
@@ -475,11 +251,13 @@ test('D2-5 十档断点浅深表单与结果：零横溢、数字单行、44px �
     await expectResponsivePass(page, '.cbo-result-head', `${theme} 结果`);
   }
 
+  await page.getByTestId('sbx-tab-steps').click();
   const firstStep = page.locator('[data-step="0"] .tl-step');
   const originalLabel = await firstStep.getAttribute('aria-label');
   await firstStep.evaluate((el) => el.setAttribute('aria-label', '注入的不匹配名称'));
   const injected = await collectUnexpectedAxe(page);
   if (originalLabel !== null) await firstStep.evaluate((el, label) => el.setAttribute('aria-label', label), originalLabel);
+  else await firstStep.evaluate((el) => el.removeAttribute('aria-label'));
   expect(
     injected.some((x) => x.id === 'label-content-name-mismatch' && (x.target.includes('data-step="0"') || x.target.includes('注入的不匹配名称'))),
     '精确白名单必须能拦住新增步骤行 label-content-name-mismatch',

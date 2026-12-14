@@ -115,16 +115,16 @@ test('AC-3 & AC-4 跨维读数条、锁定与键盘步进播报、骚扰落点�
   await expect(page.getByTestId('tlc-unlock')).toBeVisible();
   expect(hashParams(page.url()).get('step')).toBeNull();
 
-  // 键盘操控画布 + sr-only 实时播报
+  // 键盘操控画布 + sr-only 实时播报（精确 0.1s 时钟）
   const wrap = page.locator('.tlc-svg-wrap');
   await wrap.focus();
   await page.keyboard.press('Home');
-  await expect(readout).toContainText('约 0:00');
-  await expect(page.getByTestId('tlc-sr-live')).toContainText('约 0:00');
+  await expect(readout).toContainText('0:00');
+  await expect(page.getByTestId('tlc-sr-live')).toContainText('0:00');
   await page.keyboard.press('ArrowRight');
-  await expect(readout).toContainText('约 0:10');
+  await expect(readout).toContainText('0:10');
   await page.keyboard.press('Shift+ArrowRight');
-  await expect(readout).toContainText('约 0:40');
+  await expect(readout).toContainText('0:40');
   await page.keyboard.press('Escape');
   await expect(readout).toContainText('默认 · 到达城堡');
   await expect(page.getByTestId('tlc-unlock')).toHaveCount(0);
@@ -152,6 +152,7 @@ test('AC-5 自由推演 hz=25 纵深延展分界线与 cbo-horizon-snap 数值�
   await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
   await expect(page.locator('[data-bonus-marker]').first()).toBeAttached();
 
+  await page.getByTestId('sbx-horizon-snap-toggle').click();
   const snapText = await page.getByTestId('cbo-horizon-snap').innerText();
   const vilsMatch = /(\d+)\s*民/.exec(snapText);
   const gatheredMatch = /累计总采集\s*([0-9,]+)/.exec(snapText);
@@ -163,7 +164,7 @@ test('AC-5 自由推演 hz=25 纵深延展分界线与 cbo-horizon-snap 数值�
   await page.locator('.tlc-svg-wrap').focus();
   await page.keyboard.press('End');
   const readout = page.getByTestId('tl-readout');
-  await expect(readout).toContainText('约 25:00');
+  await expect(readout).toContainText('25:00');
   await expect(readout).toContainText('纵深延展段（动态配工）');
   await expect(readout).toContainText(`总 ${vilsMatch![1]} 民`);
   await expect(readout).toContainText(gatheredMatch![1]!);
@@ -185,13 +186,17 @@ test('AC-6 同页调参保留已选维度且 URL 零侵入', async ({ page, open
   await dimGroup.getByRole('radio', { name: '实时库存' }).click();
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
+  await page.getByTestId('sbx-edit-config-btn').click();
   await page.getByTestId('cbo-adv-toggle').click();
   await page.getByRole('radio', { name: '远', exact: true }).click();
   await expect.poll(() => hashParams(page.url()).get('dist')).toBe('7');
+  await page.getByTestId('sbx-return-plan-btn').click();
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
+  await page.getByTestId('sbx-edit-config-btn').click();
   await pickCiv(page, '#bociv', 'Bengalis');
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Bengalis');
+  await page.getByTestId('sbx-return-plan-btn').click();
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
   const params = hashParams(page.url());

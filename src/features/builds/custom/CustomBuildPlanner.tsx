@@ -6,8 +6,10 @@ import { extractMapSiteDistances, getSandboxEconomyMapModel } from '../../../dom
 import type { GoalValidationError } from '../../../domain/customBuildPlanner';
 import { resolveSandboxMapCapability, shouldAutoStripWaterGoals } from '../../../domain/sandboxMapCapability';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
+import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
 import { Icon } from '../../../shared/ui/Icon';
 import { toggleHarassmentPreset } from '../harassmentPresets';
+import type { TimelineChartPrefs } from '../TimelineChart';
 import '../sandboxPrimitives.css';
 import './customBuilds.css';
 import './customBuildsAdvanced.css';
@@ -16,6 +18,7 @@ import './sandboxConfigLayout.css';
 import './sandboxGoalSummary.css';
 import './sandboxMaps.css';
 import './sandboxStartEditor.css';
+import './sandboxTimelineView.css';
 import { createCustomBuildCatalog } from './customBuildCatalog';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildResult } from './CustomBuildResult';
@@ -65,6 +68,19 @@ export default function CustomBuildPlanner({
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [inputFocused, setInputFocused] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [savedReading, setSavedReading] = useState<SandboxReadingSnapshot | null>(null);
+  const [prevSyncSeq, setPrevSyncSeq] = useState(planner.externalSyncSeq);
+  if (prevSyncSeq !== planner.externalSyncSeq) {
+    setPrevSyncSeq(planner.externalSyncSeq);
+    setEditingPlan(false);
+  }
+  const [chartPrefs, setChartPrefs] = useState<TimelineChartPrefs>({
+    dim: 'villagers',
+    shape: 'step',
+    showTotalVils: true,
+    hiddenByDim: { villagers: [], stock: [], pop: [], gathered: [] },
+  });
 
   useEffect(() => {
     const editable = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, select');
@@ -146,40 +162,60 @@ export default function CustomBuildPlanner({
       : null;
 
   const editStart = () => {
-    if (startFlow.firstErrorField) {
-      startFlow.focusField(startFlow.firstErrorField);
-      return;
-    }
-    document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
-    document.getElementById('cbo-initial-title')?.focus({ preventScroll: true });
+    setEditingPlan(true);
+    requestAnimationFrame(() => {
+      if (startFlow.firstErrorField) {
+        startFlow.focusField(startFlow.firstErrorField);
+        return;
+      }
+      document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
+      document.getElementById('cbo-initial-title')?.focus({ preventScroll: true });
+    });
   };
   const editGoal = () => {
-    if (startFlow.firstErrorField) {
-      startFlow.focusField(startFlow.firstErrorField);
-      return;
-    }
-    if (bfValidationError?.focusAnchor && focusGoalAnchor(bfValidationError.focusAnchor)) return;
-    document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
-    document.getElementById('cbo-age-title')?.focus({ preventScroll: true });
+    setEditingPlan(true);
+    requestAnimationFrame(() => {
+      if (startFlow.firstErrorField) {
+        startFlow.focusField(startFlow.firstErrorField);
+        return;
+      }
+      if (bfValidationError?.focusAnchor && focusGoalAnchor(bfValidationError.focusAnchor)) return;
+      document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
+      document.getElementById('cbo-age-title')?.focus({ preventScroll: true });
+    });
+  };
+  const returnToPlan = () => {
+    setEditingPlan(false);
+    setHarassmentRevealSignal(0);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-testid="sbx-edit-config-btn"]')?.focus({ preventScroll: true });
+    });
   };
   const fixInvalid = () => {
-    if (planner.mapRequestError) {
-      document.querySelector<HTMLElement>('[data-testid="build-map-env-status"] button')?.focus();
-      document.querySelector<HTMLElement>('[data-testid="build-map-env-bar"]')?.scrollIntoView({ block: 'start' });
-      return;
-    }
-    if (startFlow.firstErrorField) {
-      startFlow.focusField(startFlow.firstErrorField);
-    } else if (bfValidationError?.focusAnchor && focusGoalAnchor(bfValidationError.focusAnchor)) {
-      return;
-    } else if (effectiveInvalidHorizon) {
-      document.getElementById('cbo-horizon-input')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      document.getElementById('cbo-horizon-input')?.focus({ preventScroll: true });
-    } else editGoal();
+    setEditingPlan(true);
+    requestAnimationFrame(() => {
+      if (planner.mapRequestError) {
+        document.querySelector<HTMLElement>('[data-testid="build-map-env-status"] button')?.focus();
+        document.querySelector<HTMLElement>('[data-testid="build-map-env-bar"]')?.scrollIntoView({ block: 'start' });
+        return;
+      }
+      if (startFlow.firstErrorField) {
+        startFlow.focusField(startFlow.firstErrorField);
+      } else if (bfValidationError?.focusAnchor && focusGoalAnchor(bfValidationError.focusAnchor)) {
+        return;
+      } else if (effectiveInvalidHorizon) {
+        document.getElementById('cbo-horizon-input')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        document.getElementById('cbo-horizon-input')?.focus({ preventScroll: true });
+      } else editGoal();
+    });
   };
 
-  const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
+  const handleRevealHarassment = () => {
+    setEditingPlan(true);
+    setHarassmentRevealSignal((v) => v + 1);
+  };
   const handleAddGoldRelocate = () => {
+    setEditingPlan(true);
     setHarassmentRevealSignal((v) => v + 1);
     if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate')) return;
     planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
@@ -194,11 +230,18 @@ export default function CustomBuildPlanner({
       fixInvalid();
       return;
     }
+    setEditingPlan(false);
+    setHarassmentRevealSignal(0);
     planner.generate();
+    requestAnimationFrame(() => {
+      document.getElementById('cbo-result-heading')?.focus({ preventScroll: true });
+    });
   };
   const invalid = openingBlocked || effectiveInvalidHorizon || !planner.preview.ok;
   const totalVillagers = planner.preview.mode === 'plan' && planner.preview.ok ? planner.preview.steady.requiredTotalVillagers : null;
-  const showSetupBar = !bundle;
+  const isReadingPlan =
+    bundle?.kind === 'plan' && !editingPlan && !hasMapRequestError && !hasOpeningDecodeError && !bfValidationError;
+  const showSetupBar = !bundle || editingPlan;
   const invalidText = hasMapRequestError
     ? '待处理'
     : opening.playability.kind === 'restricted_nomad'
@@ -267,112 +310,148 @@ export default function CustomBuildPlanner({
           {planner.statusMessage}
         </p>
       )}
-      <div className="cbo-layout">
-        <div className="cbo-main ds-grid">
-          <CustomBuildForm
-            draft={draft}
-            opening={opening}
-            openingDecodeError={planner.openingDecodeError}
-            startFlow={startFlow}
-            suppressStartAlert={hasHigherAlert || hasMapAlert}
-            catalog={catalog}
-            core={core}
-            preview={planner.preview}
-            isNomadTrial={isNomadTrial}
-            bfValidationError={bfValidationError}
-            onFocusGoalAnchor={(anchor) => focusGoalAnchor(anchor)}
-            onAdoptNomadStart={mapFlow.handleAdoptNomadStart}
-            environment={environment}
-            mapSelector={
-              <SandboxMapSelector
-                draft={draft}
-                capability={capability}
-                mapRequestError={planner.mapRequestError}
-                suppressAlert={hasHigherAlert}
-                onSelectMap={mapFlow.handleSelectMap}
-                onSelectTier={mapFlow.handleSelectTier}
-                onSelectHerd={mapFlow.handleSelectHerd}
-                onConvertErrorTo1v1={mapFlow.handleConvertErrorTo1v1}
-                onConvertErrorToGeneric={mapFlow.handleConvertErrorToGeneric}
-              />
-            }
-            onOpenSummary={() => setSummaryOpen(true)}
-            siteDistances={siteDistances}
-            mapGoldDefaults={mapGoldDefaults}
-            harassmentRevealSignal={harassmentRevealSignal}
-            updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
-            setTimelineSetting={planner.setTimelineSetting}
-            onHorizonInvalidChange={setHasInvalidHorizon}
-          />
-          {bundle?.kind === 'nomad_trial' && (
-            <NomadTrialResultCard
-              draft={bundle.draft}
-              result={bundle.nomadResult}
-              shareQuery={planner.shareQuery}
-              isDirty={planner.isDirty}
-              isSolving={planner.isSolving}
-              solverError={Boolean(planner.solveError)}
-              previewOk={planner.preview.ok && !openingBlocked}
-              suppressAlert={hasHigherAlert || hasStartAlert}
-              onGenerate={handleGenerate}
-              onEditStart={editStart}
-              onAdjustStartField={startFlow.focusField}
-              onResetPreset={() => startFlow.handleResetPreset()}
-              onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
-            />
-          )}
-          {bundle?.kind === 'plan' && (
-            <CustomBuildResult
-              draft={bundle.draft}
-              result={bundle.result}
-              baseline={bundle.baseline}
-              recommendations={bundle.recommendations}
-              trialKind={bundle.trialKind}
-              blackForestChoke={bundle.blackForestChoke}
-              shareQuery={planner.shareQuery}
-              core={core}
-              ctx={ctx}
-              snapshotLookup={snapshotLookup}
-              hasInvalidHorizon={effectiveInvalidHorizon}
-              hasOpeningBlocked={openingBlocked}
-              suppressAlert={hasHigherAlert || hasStartAlert}
-              isDirty={planner.isDirty}
-              isSolving={planner.isSolving}
-              solverError={Boolean(planner.solveError)}
-              previewOk={planner.preview.ok}
-              onGenerate={handleGenerate}
-              onAdjustStartField={startFlow.focusField}
-              onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
-              updateOverrides={planner.updateOverrides}
-              resetOverrides={planner.resetOverrides}
-              setStep={planner.setStep}
-              onEdit={editGoal}
-              summaryTotalVillagers={totalVillagers}
-              summaryTargetAge={draft.targetAge}
-              onOpenSummary={() => setSummaryOpen(true)}
-              onAddGoldRelocate={handleAddGoldRelocate}
-              onRevealHarassment={handleRevealHarassment}
-            />
-          )}
-        </div>
-        <SteadyStateCard
-          draft={draft}
-          preview={planner.preview}
+      {isReadingPlan && bundle?.kind === 'plan' ? (
+        <CustomBuildResult
+          draft={bundle.draft}
+          resultGeneration={bundle.resultGeneration}
+          result={bundle.result}
+          baseline={bundle.baseline}
+          recommendations={bundle.recommendations}
+          trialKind={bundle.trialKind}
+          blackForestChoke={bundle.blackForestChoke}
+          shareQuery={planner.shareQuery}
           core={core}
-          trees={trees}
-          dirty={planner.isDirty}
-          solving={planner.isSolving}
+          ctx={ctx}
+          snapshotLookup={snapshotLookup}
           hasInvalidHorizon={effectiveInvalidHorizon}
-          hasMapRequestError={hasMapRequestError}
-          hasOpeningDraftErrors={startFlow.hasDraftErrors}
-          hasOpeningDecodeError={hasOpeningDecodeError}
+          hasOpeningBlocked={openingBlocked}
+          suppressAlert={hasHigherAlert || hasStartAlert}
+          isDirty={planner.isDirty}
+          isSolving={planner.isSolving}
+          solverError={Boolean(planner.solveError)}
+          previewOk={planner.preview.ok}
           onGenerate={handleGenerate}
-          hasResult={!!bundle}
-          result={bundle?.kind === 'plan' ? bundle.result : null}
-          nomadResult={bundle?.kind === 'nomad_trial' ? bundle.nomadResult : null}
-          solveFailed={Boolean(planner.solveError)}
+          onAdjustStartField={startFlow.focusField}
+          onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
+          updateOverrides={planner.updateOverrides}
+          resetOverrides={planner.resetOverrides}
+          setStep={planner.setStep}
+          onEdit={editGoal}
+          summaryTotalVillagers={totalVillagers}
+          summaryTargetAge={draft.targetAge}
+          onOpenSummary={() => setSummaryOpen(true)}
+          onAddGoldRelocate={handleAddGoldRelocate}
+          onRevealHarassment={handleRevealHarassment}
+          restoredReading={savedReading}
+          onSaveReading={setSavedReading}
+          chartPrefs={chartPrefs}
+          onChartPrefsChange={setChartPrefs}
         />
-      </div>
+      ) : (
+        <>
+          {bundle?.kind === 'plan' && editingPlan && (
+            <div className={`sbx-edit-return-bar${planner.isDirty ? ' is-stale' : ''}`} data-testid="sbx-edit-return-bar">
+              <div className="sbx-edit-return-copy">
+                <Icon name={planner.isDirty ? 'clock' : 'check'} />
+                <span>
+                  {planner.isDirty
+                    ? '条件已变更，旧结果已过期。刷新会还原链接中的方案。'
+                    : '配置已保留，未改动可直接返回原方案阅读位置。'}
+                </span>
+              </div>
+              <div className="sbx-edit-return-actions">
+                <button type="button" data-testid="sbx-return-plan-btn" onClick={returnToPlan}>
+                  {planner.isDirty ? '查看旧方案' : '返回方案'}
+                </button>
+                {planner.isDirty && (
+                  <button
+                    type="button"
+                    className="is-primary"
+                    data-testid="sbx-edit-regenerate-btn"
+                    disabled={invalid || planner.isSolving}
+                    onClick={handleGenerate}
+                  >
+                    <Icon name="refresh-cw" /> {planner.isSolving ? '正在实算…' : '重新生成方案'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          <div className="cbo-layout">
+            <div className="cbo-main ds-grid">
+              <CustomBuildForm
+                draft={draft}
+                opening={opening}
+                openingDecodeError={planner.openingDecodeError}
+                startFlow={startFlow}
+                suppressStartAlert={hasHigherAlert || hasMapAlert}
+                catalog={catalog}
+                core={core}
+                preview={planner.preview}
+                isNomadTrial={isNomadTrial}
+                bfValidationError={bfValidationError}
+                onFocusGoalAnchor={(anchor) => focusGoalAnchor(anchor)}
+                onAdoptNomadStart={mapFlow.handleAdoptNomadStart}
+                environment={environment}
+                mapSelector={
+                  <SandboxMapSelector
+                    draft={draft}
+                    capability={capability}
+                    mapRequestError={planner.mapRequestError}
+                    suppressAlert={hasHigherAlert}
+                    onSelectMap={mapFlow.handleSelectMap}
+                    onSelectTier={mapFlow.handleSelectTier}
+                    onSelectHerd={mapFlow.handleSelectHerd}
+                    onConvertErrorTo1v1={mapFlow.handleConvertErrorTo1v1}
+                    onConvertErrorToGeneric={mapFlow.handleConvertErrorToGeneric}
+                  />
+                }
+                onOpenSummary={() => setSummaryOpen(true)}
+                siteDistances={siteDistances}
+                mapGoldDefaults={mapGoldDefaults}
+                harassmentRevealSignal={harassmentRevealSignal}
+                updateDraft={(fn, opts) => planner.updateDraft(fn, opts)}
+                setTimelineSetting={planner.setTimelineSetting}
+                onHorizonInvalidChange={setHasInvalidHorizon}
+              />
+              {bundle?.kind === 'nomad_trial' && (
+                <NomadTrialResultCard
+                  draft={bundle.draft}
+                  result={bundle.nomadResult}
+                  shareQuery={planner.shareQuery}
+                  isDirty={planner.isDirty}
+                  isSolving={planner.isSolving}
+                  solverError={Boolean(planner.solveError)}
+                  previewOk={planner.preview.ok && !openingBlocked}
+                  suppressAlert={hasHigherAlert || hasStartAlert}
+                  onGenerate={handleGenerate}
+                  onEditStart={editStart}
+                  onAdjustStartField={startFlow.focusField}
+                  onResetPreset={() => startFlow.handleResetPreset()}
+                  onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
+                />
+              )}
+            </div>
+            <SteadyStateCard
+              draft={draft}
+              preview={planner.preview}
+              core={core}
+              trees={trees}
+              dirty={planner.isDirty}
+              solving={planner.isSolving}
+              hasInvalidHorizon={effectiveInvalidHorizon}
+              hasMapRequestError={hasMapRequestError}
+              hasOpeningDraftErrors={startFlow.hasDraftErrors}
+              hasOpeningDecodeError={hasOpeningDecodeError}
+              onGenerate={handleGenerate}
+              hasResult={!!bundle}
+              result={bundle?.kind === 'plan' ? bundle.result : null}
+              nomadResult={bundle?.kind === 'nomad_trial' ? bundle.nomadResult : null}
+              solveFailed={Boolean(planner.solveError)}
+            />
+          </div>
+        </>
+      )}
       {showSetupBar && (
         <SandboxMobileSetupBar
           draft={draft}

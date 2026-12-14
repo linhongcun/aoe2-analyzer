@@ -15,6 +15,7 @@ import { SandboxDuelOmissionsCard } from './SandboxDuelOmissionsCard';
 import { SandboxDuelOpponentCard } from './SandboxDuelOpponentCard';
 import { SandboxDuelSideCard } from './SandboxDuelSideCard';
 import { useSandboxDuelExportState } from './useSandboxDuelExportState';
+import type { SandboxDuelOpenSource } from './useSandboxDuelModal';
 import './sandboxDuelExport.css';
 import './sandboxDuelCards.css';
 
@@ -26,8 +27,8 @@ export interface SandboxDuelExportModalProps {
   readonly timelineA: BuildTimeline;
   readonly civA: string;
   readonly labelA: string;
-  /** 可选：纵深入口显式传 atSec；非纵深入口省略，挂载时实时推导。 */
   readonly initialSec?: number;
+  readonly openSource?: SandboxDuelOpenSource;
   readonly triggerEl?: HTMLElement | null;
   readonly onClose: (restoreFocus: boolean) => void;
 }
@@ -84,7 +85,12 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
       ? { text: '混编实战（m=mix）', cls: 'is-mix' }
       : { text: '单兵 N vs M（m=n）', cls: 'is-n' };
 
-  const blockSummary = st.timeError ?? st.exportResult.blockers.map((b) => b.messageZh).join('；');
+  const blockSummary = st.timeError ? '请修正取值时刻。' : st.exportResult.blockers.map((b) => b.messageZh).join('；');
+  const sourceBaseLabel =
+    props.openSource === 'endpoint'
+      ? `方案终点 · ${formatSandboxClock(st.initSec)}`
+      : `当前时刻 · ${formatSandboxClock(st.initSec)}`;
+  const sourceBadgeText = st.timeEdited ? `${sourceBaseLabel} · 已改时` : sourceBaseLabel;
 
   return (
     <>
@@ -109,6 +115,9 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
               </h2>
             </div>
             <div className="sde-head-right ds-row">
+              <span className="sde-source-pill nw" data-testid="sde-source-pill">
+                {sourceBadgeText}
+              </span>
               <span className={`sde-proto-pill nw ${protocolBadge.cls}`} data-testid="sde-proto-pill">
                 {protocolBadge.text}
               </span>
@@ -198,47 +207,56 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
               </div>
             </div>
 
-            <div className="sde-sides-grid ds-grid-2">
-              <SandboxDuelSideCard
-                side="a"
-                headingTag="我方方案"
-                label={labelA}
-                plan={st.exportResult.sideA}
-                core={core}
-                trees={trees}
-                civOverride={st.ovA.civOverride}
-                includeScoutRequested={st.includeScout}
-                manualQtyDrafts={st.ovA.manualQtyByUnitId}
-                onCivOverrideChange={st.handleCivOverrideChange}
-                onJumpFirstUnit={(sec) => st.commitSec(sec, true)}
-                onToggleCandidate={st.handleToggleCandidate}
-                onMoveRow={st.handleMoveRow}
-                onCapModeChange={st.handleCapModeChange}
-                onManualQtyChange={st.handleManualQtyChange}
-              />
+            {st.timeError ? (
+              <div className="sde-invalid-placeholder" data-testid="sde-invalid-placeholder">
+                <Icon name="circle-alert" />
+                <span>请修正取值时刻。非法时刻已撤下旧部队预览与导出链接。</span>
+              </div>
+            ) : (
+              <>
+                <div className="sde-sides-grid ds-grid-2">
+                  <SandboxDuelSideCard
+                    side="a"
+                    headingTag="我方方案"
+                    label={labelA}
+                    plan={st.exportResult.sideA}
+                    core={core}
+                    trees={trees}
+                    civOverride={st.ovA.civOverride}
+                    includeScoutRequested={st.includeScout}
+                    manualQtyDrafts={st.ovA.manualQtyByUnitId}
+                    onCivOverrideChange={st.handleCivOverrideChange}
+                    onJumpFirstUnit={(sec) => st.commitSec(sec, true)}
+                    onToggleCandidate={st.handleToggleCandidate}
+                    onMoveRow={st.handleMoveRow}
+                    onCapModeChange={st.handleCapModeChange}
+                    onManualQtyChange={st.handleManualQtyChange}
+                  />
 
-              <SandboxDuelOpponentCard
-                core={core}
-                trees={trees}
-                simCtx={st.simCtx}
-                opponent={st.opponent}
-                plan={st.exportResult.sideB}
-                onSelectPreset={st.handleSelectOpponentPreset}
-                onCivChange={st.handleOpponentCivChange}
-                onUnitChange={st.handleOpponentUnitChange}
-                onQtyChange={st.handleOpponentQtyChange}
-                onToggleTechs={st.handleOpponentTechToggle}
-              />
-            </div>
+                  <SandboxDuelOpponentCard
+                    core={core}
+                    trees={trees}
+                    simCtx={st.simCtx}
+                    opponent={st.opponent}
+                    plan={st.exportResult.sideB}
+                    onSelectPreset={st.handleSelectOpponentPreset}
+                    onCivChange={st.handleOpponentCivChange}
+                    onUnitChange={st.handleOpponentUnitChange}
+                    onQtyChange={st.handleOpponentQtyChange}
+                    onToggleTechs={st.handleOpponentTechToggle}
+                  />
+                </div>
 
-            <SandboxDuelOmissionsCard result={st.exportResult} />
+                <SandboxDuelOmissionsCard result={st.exportResult} />
+              </>
+            )}
 
-            {st.share.status && (
+            {st.canExport && st.share.status && (
               <p {...st.share.statusProps} className="sde-share-status ds-title-sm" data-testid="sde-share-status">
                 {st.share.status}
               </p>
             )}
-            {st.share.manualLink && (
+            {st.canExport && st.share.manualLink && (
               <label className="sde-manual-copy ds-text2-xs">
                 <span>手动复制单位 PK 验算链接</span>
                 <textarea aria-label="手动复制单位 PK 验算链接" readOnly value={st.share.manualLink} rows={2} onFocus={(e) => e.currentTarget.select()} />

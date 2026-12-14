@@ -170,10 +170,10 @@ const SPEND_KINDS = new Set<SimCashflowEventKind>([
 ]);
 
 export interface SimCashflowRecorder {
-  recordSpend(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, cost: Readonly<Stock>, meta: CashflowEventMeta): void;
-  recordGain(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, gain: Readonly<Stock>, meta: CashflowEventMeta): void;
-  recordSignedDelta(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, delta: Readonly<Stock>, meta: CashflowEventMeta): void;
-  recordMarker(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, stock: Readonly<Stock>, meta: CashflowEventMeta): void;
+  recordSpend(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, cost: Readonly<Stock>, meta: CashflowEventMeta): number | null;
+  recordGain(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, gain: Readonly<Stock>, meta: CashflowEventMeta): number | null;
+  recordSignedDelta(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, delta: Readonly<Stock>, meta: CashflowEventMeta): number | null;
+  recordMarker(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, stock: Readonly<Stock>, meta: CashflowEventMeta): number;
   captureZeroSecEnd(stock: Readonly<Stock>, villagers: OpeningLedgerSummary['zeroSecVillagers']): void;
   noteFirstPaidVillagerQueued(atSec: number): void;
   events(): readonly SimCashflowEvent[];
@@ -192,7 +192,7 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
   let zeroSecVillagers: OpeningLedgerSummary['zeroSecVillagers'] = { food: 0, wood: 0, gold: 0, stone: 0, build: 0, idle: 0 };
   let firstPaidVillagerQueuedAt: number | null = null;
 
-  const pushEvent = (atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, delta: Readonly<Stock>, meta: CashflowEventMeta) => {
+  const pushEvent = (atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, delta: Readonly<Stock>, meta: CashflowEventMeta): number => {
     seq += 1;
     const after: Stock = {
       food: before.food + delta.food,
@@ -213,12 +213,13 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
       after,
       labelZh: meta.labelZh,
     });
+    return seq;
   };
 
   return {
     recordSpend(atSec, stepIndex, kind, before, cost, meta) {
-      if (isZeroStock(cost)) return;
-      pushEvent(
+      if (isZeroStock(cost)) return null;
+      return pushEvent(
         atSec,
         stepIndex,
         kind,
@@ -233,15 +234,15 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
       );
     },
     recordGain(atSec, stepIndex, kind, before, gain, meta) {
-      if (isZeroStock(gain)) return;
-      pushEvent(atSec, stepIndex, kind, before, gain, meta);
+      if (isZeroStock(gain)) return null;
+      return pushEvent(atSec, stepIndex, kind, before, gain, meta);
     },
     recordSignedDelta(atSec, stepIndex, kind, before, delta, meta) {
-      if (isZeroStock(delta)) return;
-      pushEvent(atSec, stepIndex, kind, before, delta, meta);
+      if (isZeroStock(delta)) return null;
+      return pushEvent(atSec, stepIndex, kind, before, delta, meta);
     },
     recordMarker(atSec, stepIndex, kind, stock, meta) {
-      pushEvent(atSec, stepIndex, kind, stock, zeroStock(), meta);
+      return pushEvent(atSec, stepIndex, kind, stock, zeroStock(), meta);
     },
     captureZeroSecEnd(stock, villagers) {
       if (zeroSecCaptured) return;
