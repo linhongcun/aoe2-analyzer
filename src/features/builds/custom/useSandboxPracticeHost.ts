@@ -242,13 +242,23 @@ export function useSandboxPracticeHost(input: UseSandboxPracticeHostInput) {
     }
   }, [dispatchSimple]);
 
-  const finishExitRound = useCallback(() => {
-    const result = dispatchSimple({ type: 'EXIT' });
-    if (result.ok) {
-      setAnnouncement('已退出跟练，记录已清空。');
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="sbx-practice-start"]')?.focus({ preventScroll: true }));
-    }
-  }, [dispatchSimple]);
+  const finishExitRound = useCallback(
+    (preferredFocusEl?: HTMLElement | null) => {
+      const result = dispatchSimple({ type: 'EXIT' });
+      if (result.ok) {
+        setAnnouncement('已退出跟练，记录已清空。');
+        requestAnimationFrame(() => {
+          const target = preferredFocusEl?.isConnected
+            ? preferredFocusEl
+            : (document.querySelector<HTMLElement>('[data-testid="sbx-return-plan-btn"]') ??
+              document.querySelector<HTMLElement>('[data-testid="sbx-edit-regenerate-btn"]') ??
+              document.querySelector<HTMLElement>('[data-testid="sbx-practice-start"]'));
+          target?.focus({ preventScroll: true });
+        });
+      }
+    },
+    [dispatchSimple],
+  );
 
   const requestReset = useCallback(
     (triggerEl: HTMLElement | null) => {
@@ -286,7 +296,7 @@ export function useSandboxPracticeHost(input: UseSandboxPracticeHostInput) {
     setClearRequest(null);
     store.setOperationLock('none');
     if (request.kind === 'reset') finishResetRound();
-    else finishExitRound();
+    else finishExitRound(request.kind === 'edit_param' || request.kind === 'recompute' ? request.triggerEl : null);
     request.apply();
   }, [finishExitRound, finishResetRound, setClearRequest, store]);
 

@@ -127,17 +127,19 @@ function CurrentTask({
         </div>
       ) : null}
       <p className="sbx-practice-next">
-        <span>接下来</span>{' '}
+        <span className="sbx-practice-next-label">接下来</span>
         {next ? (
           <>
-            第 <span className="num nw">{next.displayStepNo}</span> 步 · <PracticeNumericText text={next.noteZh} />
-            <span className="num nw">
+            <span className="sbx-practice-next-body">
+              第 <span className="num nw">{next.displayStepNo}</span> 步 · <PracticeNumericText text={next.noteZh} />
+            </span>
+            <span className="sbx-practice-next-time num nw">
               {next.startAtTenth === step.startAtTenth ? '同刻 ' : ''}
               {formatPracticeClockTenth(next.startAtTenth)}
             </span>
           </>
         ) : (
-          '没有下一步'
+          <span className="sbx-practice-next-body">没有下一步</span>
         )}
       </p>
     </section>
@@ -168,7 +170,7 @@ function ConfirmStepButton({
 }) {
   const step = state.derived.currentStep;
   const confirmIntentRef = useRef<SandboxPracticeCommandContext | null>(null);
-  if (!step || state.status === 'completed') return null;
+  if (!step || state.status === 'completed' || state.status === 'idle') return null;
   return (
     <button
       type="button"

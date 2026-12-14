@@ -103,10 +103,16 @@ export function createSandboxPracticeStore(options: SandboxPracticeStoreOptions 
     observedElapsedMs = value;
   }
 
+  function hasClockRollback(nowMs: number, rawElapsedMs: number): boolean {
+    if (core.status !== 'running') return false;
+    if (rawElapsedMs + 1e-6 < observedElapsedMs) return true;
+    return core.segmentStartedAtMs !== null && nowMs < core.segmentStartedAtMs;
+  }
+
   function enforceClockContinuity(nowMs: number): void {
     if (core.status !== 'running') return;
     const raw = computeLiveElapsedMs(core, nowMs);
-    if (raw + 1e-6 >= observedElapsedMs) {
+    if (!hasClockRollback(nowMs, raw)) {
       if (raw > observedElapsedMs) observedElapsedMs = raw;
       return;
     }
@@ -210,7 +216,7 @@ export function createSandboxPracticeStore(options: SandboxPracticeStoreOptions 
     dispatch: (cmd, nowMs) => {
       const now = nowMs ?? clock.now();
       const rawNow = computeLiveElapsedMs(core, now);
-      const rollback = core.status === 'running' && rawNow + 1e-6 < observedElapsedMs;
+      const rollback = hasClockRollback(now, rawNow);
       let commandCore = core;
       let commandNow = now;
       let commandToApply = cmd;

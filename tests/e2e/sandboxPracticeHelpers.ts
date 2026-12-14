@@ -80,6 +80,84 @@ export async function setSimulatedVisibility(page: Page, hidden: boolean): Promi
   }, hidden);
 }
 
+
+export async function expectPracticeNextLineHealthy(page: Page, label: string): Promise<void> {
+  const metrics = await page.locator('.sbx-practice-next').evaluate((el) => {
+    const labelEl = el.querySelector('.sbx-practice-next-label');
+    const bodyEl = el.querySelector('.sbx-practice-next-body');
+    const timeEl = el.querySelector('.sbx-practice-next-time');
+    const lr = labelEl?.getBoundingClientRect();
+    const br = bodyEl?.getBoundingClientRect();
+    const tr = timeEl?.getBoundingClientRect();
+    return {
+      bodyCount: el.querySelectorAll('.sbx-practice-next-body').length,
+      labelWhiteSpace: labelEl ? getComputedStyle(labelEl).whiteSpace : '',
+      labelWidth: lr?.width ?? 0,
+      labelHeight: lr?.height ?? 999,
+      bodyWidth: br?.width ?? 0,
+      timeWidth: tr?.width ?? 0,
+    };
+  });
+  expect(metrics, `${label} 接下来行必须保持单一正文 flex 项`).toMatchObject({ bodyCount: 1, labelWhiteSpace: 'nowrap' });
+  expect(metrics.labelWidth, `${label} 接下来标签不得竖排成单字列`).toBeGreaterThan(30);
+  expect(metrics.labelHeight, `${label} 接下来标签必须为单行`).toBeLessThan(30);
+  expect(metrics.bodyWidth, `${label} 接下来正文必须参与横向布局`).toBeGreaterThan(20);
+  expect(metrics.timeWidth, `${label} 接下来时刻必须保留`).toBeGreaterThan(20);
+}
+
+export async function expectPracticeTextParts(
+  page: Page,
+  selector: string,
+  expected: readonly (readonly [string, string])[],
+  label: string,
+): Promise<void> {
+  const parts = await page.locator(selector).first().evaluate((el) =>
+    Array.from(el.children).map((child) => [child.textContent ?? '', child.getAttribute('class') ?? ''] as const),
+  );
+  expect(parts, `${label} 数字必须准确归属 .num.nw，中文不得误标`).toEqual(expected);
+}
+
+export async function expectCurrentPracticeRowHighlight(page: Page, label: string): Promise<void> {
+  const style = await page.locator('li.is-practice-current > .tl-step').first().evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { backgroundColor: cs.backgroundColor, borderColor: cs.borderColor, boxShadow: cs.boxShadow };
+  });
+  expect(style.backgroundColor, `${label} 当前行必须有高亮底色`).not.toBe('rgba(0, 0, 0, 0)');
+  expect(style.boxShadow, `${label} 当前行必须有左侧高亮指示条`).not.toBe('none');
+}
+
+
+export async function expectPracticeStep20NumericParts(page: Page): Promise<void> {
+  await expectPracticeTextParts(
+    page,
+    '.sbx-practice-eventline',
+    [
+      ['2 项', 'num nw'],
+      ['扣费 ', ''],
+      ['10:01.1', 'num nw'],
+      [' · 点封建 ', ''],
+      ['10:26.1', 'num nw'],
+      [' · 到达 ', ''],
+      ['12:36.1', 'num nw'],
+    ],
+    '第 20 步扣费与时刻',
+  );
+}
+
+export async function expectPracticeStep42GuidanceParts(page: Page): Promise<void> {
+  await expectPracticeTextParts(
+    page,
+    '.sbx-practice-guidance p',
+    [
+      ['1 人', 'num nw'],
+      ['从伐木转去种田。每块用木材 ', ''],
+      ['60', 'num nw'],
+      ['。', ''],
+    ],
+    '第 42 步操作提示',
+  );
+}
+
 export async function expectResultAxeZero(page: Page, label: string): Promise<void> {
   const axe = await new AxeBuilder({ page }).include('.cbo-result').withTags(AXE_TAGS).analyze();
   expect(axe.violations, `${label} .cbo-result Axe WCAG 2A/2AA/2.1A/2.1AA 必须 0 违规`).toEqual([]);

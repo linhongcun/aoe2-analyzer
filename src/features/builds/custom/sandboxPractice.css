@@ -391,14 +391,23 @@
 }
 #builds.pane .sbx-practice-next {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
   color: var(--color-muted);
   font-size: var(--fs-sm);
   font-weight: 700;
 }
-#builds.pane .sbx-practice-next > .num {
-  margin-left: auto;
+#builds.pane .sbx-practice-next-label,
+#builds.pane .sbx-practice-next-time {
+  flex: none;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-next-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#builds.pane .sbx-practice-next-time {
   color: var(--color-text-2);
 }
 #builds.pane .sbx-practice-confirm-note,

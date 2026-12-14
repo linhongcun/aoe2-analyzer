@@ -42,6 +42,31 @@ describe('sandbox practice store clock and session machine', () => {
     }
   });
 
+  it('detects underlying clock rollback before the first forward read after START, RESUME, and CONFIRM_STEP', () => {
+    const h = setup(2);
+    expect(send(h.store, { type: 'START' }).ok).toBe(true);
+    h.setNow(900);
+    h.store.reportClientVisibility('main', 0, true, 900);
+    expect(h.store.getState().pauseReason).toBe('continuity_lost');
+    expect(h.store.getState().accumulatedMs).toBe(0);
+
+    h.setNow(2000);
+    expect(send(h.store, { type: 'RESUME' }).ok).toBe(true);
+    h.setNow(1900);
+    h.store.reportClientVisibility('main', 0, true, 1900);
+    expect(h.store.getState().pauseReason).toBe('continuity_lost');
+    expect(h.store.getState().accumulatedMs).toBe(0);
+
+    h.setNow(2000);
+    expect(send(h.store, { type: 'RESUME' }).ok).toBe(true);
+    h.setNow(2100);
+    expect(send(h.store, { type: 'CONFIRM_STEP', targetStepIndex: 0 }).ok).toBe(true);
+    h.setNow(2050);
+    h.store.reportClientVisibility('main', 0, true, 2050);
+    expect(h.store.getState().pauseReason).toBe('continuity_lost');
+    expect(h.store.getState().accumulatedMs).toBeCloseTo(100, 6);
+  });
+
   it('keeps a pre-watchdog rendered forward jump from contaminating the trusted continuity freeze or the next resume', () => {
     const h = setup(1);
     send(h.store, { type: 'START' });

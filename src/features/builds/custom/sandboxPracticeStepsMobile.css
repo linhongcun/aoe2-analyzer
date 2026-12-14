@@ -1,15 +1,15 @@
-#builds.pane .sbx-step-list li.is-practice-current > .tl-step {
+#builds.pane .sbx-steps-wrap li.is-practice-current > .tl-step {
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
-#builds.pane .sbx-step-list li.is-practice-recorded > .tl-step {
+#builds.pane .sbx-steps-wrap li.is-practice-recorded > .tl-step {
   border-color: var(--color-good);
 }
-#builds.pane .sbx-step-list li.is-practice-future > .tl-step {
-  opacity: 0.92;
+#builds.pane .sbx-steps-wrap li.is-practice-future > .tl-step {
+  opacity: 0.95;
 }
-#builds.pane .sbx-step-list li.is-practice-time-approx > .tl-step .sbx-step-time {
+#builds.pane .sbx-steps-wrap li.is-practice-time-approx > .tl-step .tl-num.t {
   color: var(--color-muted);
 }
 #builds.pane .sbx-practice-row-info {

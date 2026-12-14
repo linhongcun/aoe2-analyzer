@@ -16,7 +16,7 @@ import {
   type StartConditionPresetId,
   type StartOverrideField,
 } from '../../../domain/sandboxStartConfig';
-import type { CustomBuildDraft } from './customBuildCodec';
+import { customBuildConfigKey, type CustomBuildDraft } from './customBuildCodec';
 import { OVERRIDE_FIELD_LABEL_ZH } from './sandboxStartState';
 
 export type NumericStartField = Exclude<StartOverrideField, 'townCenterCount'>;
@@ -80,8 +80,9 @@ export function useSandboxStartFlow(params: {
   readonly clearMapRequestError?: () => void;
   readonly clearOpeningDecodeError: () => void;
   readonly externalSyncSeq?: number;
+  readonly guardIntent?: (apply: () => void) => void;
 }) {
-  const { draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq } = params;
+  const { draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq, guardIntent } = params;
   const [rawDraft, setRawDraft] = useState<Partial<Record<NumericStartField, string>>>({});
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<NumericStartField, string>>>({});
   const [pendingSwitch, setPendingSwitch] = useState<PendingStartSwitch | null>(null);
@@ -101,6 +102,21 @@ export function useSandboxStartFlow(params: {
     composingRef.current = {};
   }, []);
 
+  const clearNumericFieldDraft = useCallback((field: NumericStartField) => {
+    setRawDraft((prev) => {
+      if (prev[field] === undefined) return prev;
+      const copy = { ...prev };
+      delete copy[field];
+      return copy;
+    });
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const copy = { ...prev };
+      delete copy[field];
+      return copy;
+    });
+  }, []);
+
   const lastExternalSyncSeq = useRef(externalSyncSeq ?? 0);
   useEffect(() => {
     const nextSeq = externalSyncSeq ?? 0;
@@ -110,17 +126,23 @@ export function useSandboxStartFlow(params: {
   }, [externalSyncSeq, clearLocalDrafts]);
 
   const applyOpeningMutation = useCallback(
-    (mutate: (prev: CustomBuildDraft) => CustomBuildDraft, message?: string, nextMapId?: string | null) => {
-      clearOpeningDecodeError();
-      if (nextMapId !== undefined && clearMapRequestError) clearMapRequestError();
-      updateDraft(mutate, { message });
-      if (nextMapId !== undefined && syncMapInUrl) syncMapInUrl(nextMapId);
+    (mutate: (prev: CustomBuildDraft) => CustomBuildDraft, message?: string, nextMapId?: string | null, localApply?: () => void) => {
+      const apply = () => {
+        localApply?.();
+        clearOpeningDecodeError();
+        if (nextMapId !== undefined && clearMapRequestError) clearMapRequestError();
+        updateDraft(mutate, { message });
+        if (nextMapId !== undefined && syncMapInUrl) syncMapInUrl(nextMapId);
+      };
+      const changesConfig = customBuildConfigKey(mutate(draft)) !== customBuildConfigKey(draft);
+      if (changesConfig && guardIntent) guardIntent(apply);
+      else apply();
     },
-    [clearOpeningDecodeError, clearMapRequestError, updateDraft, syncMapInUrl],
+    [draft, guardIntent, clearOpeningDecodeError, clearMapRequestError, updateDraft, syncMapInUrl],
   );
 
   const commitFieldValue = useCallback(
-    (field: StartOverrideField, value: number) => {
+    (field: StartOverrideField, value: number, localApply?: () => void) => {
       const baseVal =
         field === 'townCenterCount'
           ? opening.civBaseline.townCenterCount
@@ -137,7 +159,7 @@ export function useSandboxStartFlow(params: {
             overrides: nextOv as CustomStartOverrides,
           },
         };
-      });
+      }, undefined, undefined, localApply);
     },
     [opening, applyOpeningMutation],
   );
@@ -157,25 +179,17 @@ export function useSandboxStartFlow(params: {
       }
       const checked = validateNumericRaw(field, raw);
       if (!checked.ok) {
-        setRawDraft((prev) => ({ ...prev, [field]: raw }));
-        setFieldErrors((prev) => ({ ...prev, [field]: checked.error }));
+        const applyInvalidDraft = () => {
+          setRawDraft((prev) => ({ ...prev, [field]: raw }));
+          setFieldErrors((prev) => ({ ...prev, [field]: checked.error }));
+        };
+        if (guardIntent) guardIntent(applyInvalidDraft);
+        else applyInvalidDraft();
         return;
       }
-      setRawDraft((prev) => {
-        if (prev[field] === undefined) return prev;
-        const copy = { ...prev };
-        delete copy[field];
-        return copy;
-      });
-      setFieldErrors((prev) => {
-        if (!prev[field]) return prev;
-        const copy = { ...prev };
-        delete copy[field];
-        return copy;
-      });
-      commitFieldValue(field, checked.value);
+      commitFieldValue(field, checked.value, () => clearNumericFieldDraft(field));
     },
-    [commitFieldValue],
+    [commitFieldValue, clearNumericFieldDraft, guardIntent],
   );
 
   const handleCompositionStart = useCallback((field: NumericStartField) => {
@@ -196,31 +210,17 @@ export function useSandboxStartFlow(params: {
       const b = START_FIELD_BOUNDS[field];
       const cur = effectiveNumericValueOf(opening, field);
       const next = Math.max(b.min, Math.min(b.max, cur + delta));
-      setRawDraft((prev) => {
-        if (prev[field] === undefined) return prev;
-        const copy = { ...prev };
-        delete copy[field];
-        return copy;
-      });
-      commitFieldValue(field, next);
+      commitFieldValue(field, next, () => clearNumericFieldDraft(field));
     },
-    [fieldErrors, opening, commitFieldValue],
+    [fieldErrors, opening, commitFieldValue, clearNumericFieldDraft],
   );
 
   const handleResetField = useCallback(
     (field: StartOverrideField, focusBack?: () => void) => {
-      if (field !== 'townCenterCount') {
-        setRawDraft((prev) => {
-          const copy = { ...prev };
-          delete copy[field];
-          return copy;
-        });
-        setFieldErrors((prev) => {
-          const copy = { ...prev };
-          delete copy[field];
-          return copy;
-        });
-      }
+      const localApply = () => {
+        if (field !== 'townCenterCount') clearNumericFieldDraft(field);
+        if (focusBack) requestAnimationFrame(focusBack);
+      };
       applyOpeningMutation((d) => {
         const nextOv: Record<string, number | undefined> = { ...d.opening.overrides };
         delete nextOv[field];
@@ -232,25 +232,28 @@ export function useSandboxStartFlow(params: {
             overrides: nextOv as CustomStartOverrides,
           },
         };
-      }, `已还原${OVERRIDE_FIELD_LABEL_ZH[field]}，目标未变。`);
-      if (focusBack) requestAnimationFrame(focusBack);
+      }, `已还原${OVERRIDE_FIELD_LABEL_ZH[field]}，目标未变。`, undefined, localApply);
     },
-    [applyOpeningMutation],
+    [applyOpeningMutation, clearNumericFieldDraft],
   );
 
   const handleResetPreset = useCallback(
     (focusBack?: () => void) => {
       const civZh = civByEn(draft.civ)?.zh ?? '通用文明';
       const label = START_PRESET_META_BY_ID[draft.opening.preset].labelZh;
-      clearLocalDrafts();
+      const localApply = () => {
+        clearLocalDrafts();
+        if (focusBack) requestAnimationFrame(focusBack);
+      };
       applyOpeningMutation(
         (d) => ({
           ...d,
           opening: { version: START_CONFIG_SCHEMA_VERSION, preset: d.opening.preset, overrides: {} },
         }),
         `已恢复${civZh}的${label}，目标未变。`,
+        undefined,
+        localApply,
       );
-      if (focusBack) requestAnimationFrame(focusBack);
     },
     [draft.civ, draft.opening.preset, clearLocalDrafts, applyOpeningMutation],
   );
@@ -260,7 +263,6 @@ export function useSandboxStartFlow(params: {
       const prevCount = listOverriddenFields(draft.opening.overrides).length;
       const meta = START_PRESET_META_BY_ID[preset];
       const nextMapId = preset === 'nomad' ? 'nomad' : draft.mapId === 'nomad' ? null : draft.mapId;
-      clearLocalDrafts();
       const nextOpening: InitialSetupConfig = { version: START_CONFIG_SCHEMA_VERSION, preset, overrides: {} };
       const msg =
         prevCount > 0 ? `已清除 ${prevCount} 项手改值，目标未变。` : `已切换至${meta.labelZh}，目标未变。`;
@@ -274,6 +276,7 @@ export function useSandboxStartFlow(params: {
         }),
         msg,
         nextMapId,
+        clearLocalDrafts,
       );
     },
     [draft.opening.overrides, draft.mapId, clearLocalDrafts, applyOpeningMutation],
@@ -316,7 +319,6 @@ export function useSandboxStartFlow(params: {
   const handleRecoverGenericStandard = useCallback(
     (confirmFirst = false, triggerEl: HTMLElement | null = null) => {
       const run = () => {
-        clearLocalDrafts();
         const civZh = civByEn(draft.civ)?.zh ?? '通用文明';
         applyOpeningMutation(
           (d) => ({
@@ -328,6 +330,7 @@ export function useSandboxStartFlow(params: {
           }),
           `已恢复${civZh}的标准开局，目标未变。`,
           null,
+          clearLocalDrafts,
         );
       };
       if (confirmFirst) {
@@ -418,7 +421,6 @@ export function useSandboxStartFlow(params: {
         confirmLabelZh: '查看法兰克算例',
         triggerEl,
         apply: () => {
-          clearLocalDrafts();
           applyOpeningMutation(
             (d) => ({
               ...d,
@@ -430,6 +432,7 @@ export function useSandboxStartFlow(params: {
             }),
             '已切换至法兰克标准游牧 1v1 算例，请确认后生成。',
             'nomad',
+            clearLocalDrafts,
           );
         },
       });

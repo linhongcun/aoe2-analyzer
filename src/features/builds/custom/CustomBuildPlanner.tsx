@@ -126,11 +126,12 @@ export default function CustomBuildPlanner({
   const startFlow = useSandboxStartFlow({
     draft,
     opening,
-    updateDraft: guardedUpdateDraft,
+    updateDraft: planner.updateDraft,
     syncMapInUrl: planner.syncMapInUrl,
     clearMapRequestError: planner.clearMapRequestError,
     clearOpeningDecodeError: planner.clearOpeningDecodeError,
     externalSyncSeq: planner.externalSyncSeq,
+    guardIntent: (apply) => guardPracticeAction('edit_param', apply),
   });
   const mapFlow = useSandboxMapFlow({
     draft,

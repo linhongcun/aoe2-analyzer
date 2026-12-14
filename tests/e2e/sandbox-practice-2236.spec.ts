@@ -5,6 +5,10 @@ import {
   confirmCurrentStep,
   confirmThrough,
   expectClearDialogAxeZero,
+  expectCurrentPracticeRowHighlight,
+  expectPracticeNextLineHealthy,
+  expectPracticeStep20NumericParts,
+  expectPracticeStep42GuidanceParts,
   expectResultAxeZero,
   installFrozenPracticeClock,
   jumpPracticeMsWithoutWatchdogReset,
@@ -108,6 +112,8 @@ test.describe('Issue #2236 · 沙盘当前方案可选计时跟练', () => {
     await expect(page.locator('.sbx-practice-current')).toContainText('2 项扣费 10:01.1');
     await expect(page.locator('.sbx-practice-current')).toContainText('点封建');
     await expect(page.locator('.sbx-practice-current')).toContainText('10:26.1');
+    await expectPracticeNextLineHealthy(page, '桌面第 20 步');
+    await expectPracticeStep20NumericParts(page);
     await setPracticeTenth(page, 6261, 12);
     await confirmCurrentStep(page, 20);
     await expect(page.getByTestId('sbx-practice-latest-record')).toContainText('第 20 步 · 已记 10:26.1');
@@ -195,6 +201,7 @@ test.describe('Issue #2236 · 沙盘当前方案可选计时跟练', () => {
     await expect(page.getByTestId('sbx-practice-clock')).toHaveText('0:00');
     await expect(page.locator('.sbx-practice-progress')).toContainText('已确认 0 / 46 步');
     await expect(page.getByTestId('sbx-practice-rate-1')).toBeDisabled();
+    await expect(page.getByTestId('sbx-practice-confirm')).toHaveCount(0);
     await expect(page.getByTestId('sbx-practice-rate-1')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.sbx-practice-pause-note')).toContainText('已重置。开始后从 0:00、1× 重新计时。');
 
@@ -226,6 +233,9 @@ test.describe('Issue #2236 · 沙盘当前方案可选计时跟练', () => {
     await expect(page.locator('.sbx-practice-current')).toContainText('金 15');
     await expect(page.locator('.sbx-practice-current')).toContainText('起始木材 285');
     await expect(page.locator('.sbx-practice-current')).toContainText('扣费后 225');
+    await expectPracticeNextLineHealthy(page, '桌面第 42 步');
+    await expectPracticeStep42GuidanceParts(page);
+    await expectCurrentPracticeRowHighlight(page, '桌面第 42 步');
     await setPracticeTenth(page, 11_485, 12);
     await confirmCurrentStep(page, 42);
     await expect(page.locator('[data-testid="sbx-practice-row-record-41"]')).toBeVisible();
@@ -327,6 +337,7 @@ test.describe('Issue #2236 · 沙盘当前方案可选计时跟练', () => {
 
     await page.getByRole('radio', { name: '封建时代' }).click();
     await page.getByTestId('sbx-practice-clear-confirm').click();
+    await expect(page.getByRole('radio', { name: '封建时代' })).toBeFocused();
     await expect(page.getByTestId('sbx-edit-return-bar')).toContainText('条件已变更');
     await page.getByTestId('sbx-edit-regenerate-btn').click();
     await expect(page.getByTestId('sbx-practice-start')).toBeVisible({ timeout: 30_000 });
@@ -366,6 +377,43 @@ test.describe('Issue #2236 · 沙盘当前方案可选计时跟练', () => {
     await page.getByTestId('sbx-practice-clear-confirm').click();
     await expect(page.getByTestId('sbx-edit-return-bar')).toContainText('条件已变更');
     await expect(page.locator('[data-horizon-opt="20"]')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('游牧切换与非法初始数值先经清空守卫，取消保态且确认归焦', async ({ page, openHash }) => {
+    test.setTimeout(150_000);
+    await openHash(FRANKS_25, { ready: '[data-testid="sbx-practice-start"]', viewport: { width: 1280, height: 900 } });
+    await startPractice(page, 1);
+    await confirmCurrentStep(page, 1);
+    await page.getByTestId('sbx-edit-config-btn').click();
+
+    const villagers = page.getByTestId('cbo-start-input-villagers');
+    await villagers.fill('999');
+    await expect(page.locator('#sbx-practice-clear-title')).toHaveText('修改配置并结束跟练？');
+    await expect(villagers).toHaveValue('3');
+    await page.getByTestId('sbx-practice-clear-cancel').click();
+    await expect(villagers).toHaveValue('3');
+    await expect(page.getByTestId('sbx-edit-return-bar')).toContainText('未改动');
+    expect(hashParams(page).get('map')).toBeNull();
+    await expect(page.locator('.sbx-practice-progress')).toHaveCount(0);
+
+    await page.getByTestId('cbo-preset-nomad').click();
+    await expect(page.getByTestId('cbo-start-switch-modal')).toBeVisible();
+    await page.getByTestId('cbo-start-switch-confirm').click();
+    await expect(page.locator('#sbx-practice-clear-title')).toHaveText('修改配置并结束跟练？');
+    expect(hashParams(page).get('map')).toBeNull();
+    await page.getByTestId('sbx-practice-clear-cancel').click();
+    expect(hashParams(page).get('map')).toBeNull();
+    await expect(page.getByTestId('sbx-edit-return-bar')).toContainText('未改动');
+
+    await page.getByTestId('sbx-return-plan-btn').click();
+    await expect(page.locator('.sbx-practice-progress')).toContainText('已确认 1 / 46 步');
+    await expect(page.locator('.sbx-practice-status')).toContainText('已暂停');
+    await page.getByTestId('sbx-edit-config-btn').click();
+    await page.getByTestId('cbo-preset-nomad').click();
+    await page.getByTestId('cbo-start-switch-confirm').click();
+    await page.getByTestId('sbx-practice-clear-confirm').click();
+    expect(hashParams(page).get('map')).toBe('nomad');
+    await expect(page.getByTestId('cbo-preset-nomad')).toBeFocused();
   });
 
   test('工具/百科菜单、全局搜索与 PK 弹层离开守卫分层协作，Escape 只关闭最上层清空框', async ({ page, openHash }) => {
