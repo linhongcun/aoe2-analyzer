@@ -4,11 +4,13 @@ import { sharePageUrl, SITE_NAME } from '../../domain/sharePage';
 import { Icon } from './Icon';
 import '../styles/share.css';
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 function useDocumentTheme() {
   const read = () => (typeof document === 'undefined' ? 'light' : document.documentElement.dataset.theme || 'light');
   const [theme, setTheme] = useState(read);
   useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
     const observer = new MutationObserver(() => setTheme(read()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();
@@ -40,7 +42,7 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
   // 复制回执严格绑定当前目标：对象切换产生新 history key、同条目改参改变 url，二者任一不符即绝不展示；目标一旦离开即在 layout 阶段永久作废，切回绝不复活；复制反馈与绘图错误完全分离。
   const activeCopyReceipt = copyReceipt && copyReceipt.url === url && copyReceipt.key === locationKey ? copyReceipt : null;
   const copyTargetRef = useRef(url);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (copyTargetRef.current === url) return;
     copyTargetRef.current = url;
     copyReqRef.current++;
@@ -49,7 +51,7 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
   const baseSignature = JSON.stringify([title, stats, icon ?? '', note, footerNote ?? '', url]);
   const signature = JSON.stringify([baseSignature, theme]);
   const baseSigRef = useRef(baseSignature);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (baseSigRef.current === baseSignature) return;
     baseSigRef.current = baseSignature;
     reqIdRef.current++;

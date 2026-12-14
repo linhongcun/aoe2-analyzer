@@ -1,5 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
-import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, openHash as openHashPage, test, type Page } from './fixtures';
+import {
+  applyTheme,
+  expect,
+  expectNoHorizontalOverflow,
+  expectNoWrappedNums,
+  expectUnobscured44Targets,
+  hashParams,
+  openHash as openHashPage,
+  test,
+  type Page,
+} from './fixtures';
 import { createBuildingD22EvidenceCollector } from './helpers/buildingD22Evidence';
 
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -22,32 +32,15 @@ async function tokenColor(page: Page, token: string, property: 'color' | 'backgr
 }
 
 const expectedLabelTargets = [
-  '.bd-armour-details > summary',
   '.et-entry.ds-wrap[data-impact="rework"]:nth-child(1) > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
   '.et-entry.ds-wrap[data-impact="nerf"] > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
   '.is-latest > .et-entries > .et-entry.ds-wrap[data-impact="buff"] > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
   '.et-entry.ds-wrap[data-impact="buff"]:nth-child(1) > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
   '.et-entry.ds-wrap[data-impact="buff"]:nth-child(2) > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
 ];
-const expectedSkeletonCivs = [
-  'Byzantines',
-  'Franks',
-  'Britons',
-  'Burgundians',
-  'Georgians',
-  'Gurjaras',
-  'Italians',
-  'Jurchens',
-  'Khmer',
-  'Lithuanians',
-  'Malians',
-  'Mapuche',
-];
-const expectedSkeletonTargets = expectedSkeletonCivs.flatMap((civ) =>
-  [9, 10].map((cell) => `tr[data-civ="${civ}"] > .ucr-num-cell:nth-child(${cell}) > .bcr-skel[aria-label="加载中"]`),
-);
+const expectedSkeletonTargets: string[] = [];
 
-async function expectBuildingAxeNoNewViolations(page: Page, label: string, width: number): Promise<void> {
+async function expectBuildingAxeNoNewViolations(page: Page, label: string): Promise<void> {
   const result = await new AxeBuilder({ page }).include('#building').withTags(axeTags).analyze();
   const unexpected = result.violations
     .filter((violation) => violation.id !== 'label-content-name-mismatch' && violation.id !== 'aria-prohibited-attr')
@@ -60,8 +53,7 @@ async function expectBuildingAxeNoNewViolations(page: Page, label: string, width
   );
 
   const prohibited = result.violations.find((violation) => violation.id === 'aria-prohibited-attr');
-  const expectedProhibited = width <= 720 ? [] : expectedSkeletonTargets;
-  expect(prohibited?.nodes.map((node) => node.target.join(' ')) ?? [], `${label} 既有 aria-prohibited-attr 节点必须逐点一致`).toEqual(expectedProhibited);
+  expect(prohibited?.nodes.map((node) => node.target.join(' ')) ?? [], `${label} aria-prohibited-attr 必须归零`).toEqual(expectedSkeletonTargets);
 }
 
 async function heroCostGeometry(page: Page) {
@@ -162,7 +154,7 @@ async function expectPillBasics(page: Page, label: string) {
   return geometry.groups;
 }
 
-test('D2-1 深色纯内容卡、无英文眉题且与章节条保持断点间距', async ({ page, openHash }) => {
+test('D2-1 浅色纯内容卡、4 格直达计数且与章节条保持断点间距', async ({ page, openHash }) => {
   for (const route of ['/building/82', '/building/1665', '/building/12'] as const) {
     for (const viewport of [
       { width: 1280, height: 900 },
@@ -170,6 +162,7 @@ test('D2-1 深色纯内容卡、无英文眉题且与章节条保持断点间距
     ] as const) {
       await openHash(route, { ready: '#building h1', viewport });
       await expect(page.locator('#building .dh-kicker')).toHaveCount(0);
+      await expect(page.locator('#building .bd-hero-stats button')).toHaveCount(4);
       const actual = await page.evaluate(() => {
         const card = document.querySelector('.dh-hero-body');
         const nav = document.querySelector('nav.bd-jump');
@@ -204,14 +197,16 @@ test('D2-1 深色纯内容卡、无英文眉题且与章节条保持断点间距
           h1FontSize: Number.parseFloat(h1Style.fontSize),
           h1Contrast: ratio(h1Style.color, cardStyle.backgroundColor),
           enContrast: ratio(enStyle.color, cardStyle.backgroundColor),
-          decorativeLayers: document.querySelectorAll('#building .dh-hero-stage, #building .dh-hero-bg, #building .dh-hero-pattern, #building .dh-hero-scrim, #building .dh-hero-art').length,
+          decorativeLayers: document.querySelectorAll(
+            '#building .dh-hero-stage, #building .dh-hero-bg, #building .dh-hero-pattern, #building .dh-hero-scrim, #building .dh-hero-art',
+          ).length,
           gap: navRect.top - cardRect.bottom,
         };
       });
       expect(actual, `${route} ${viewport.width}px 内容卡节点必须齐全`).not.toBeNull();
-      expect(actual!.bgColor).toBe(await tokenColor(page, '--color-bento-dark', 'background-color'));
-      expect(actual!.h1Color).toBe(await tokenColor(page, '--color-bento-dark-text', 'color'));
-      expect(actual!.h1FontSize).toBeCloseTo(viewport.width <= 720 ? 30 : 48, 1);
+      expect(actual!.bgColor).toBe(await tokenColor(page, '--color-surface', 'background-color'));
+      expect(actual!.h1Color).toBe(await tokenColor(page, '--color-text', 'color'));
+      expect(actual!.h1FontSize).toBeCloseTo(viewport.width <= 720 ? 29 : 40, 1);
       expect(actual!.h1Contrast, `${route} ${viewport.width}px 标题对比度`).toBeGreaterThanOrEqual(4.5);
       expect(actual!.enContrast, `${route} ${viewport.width}px 正文对比度`).toBeGreaterThanOrEqual(4.5);
       expect(actual!.bgRadius).toBeCloseTo(viewport.width <= 900 ? 18 : 24, 1);
@@ -221,7 +216,7 @@ test('D2-1 深色纯内容卡、无英文眉题且与章节条保持断点间距
   }
 });
 
-test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', async ({ page, context, openHash }) => {
+test('D2-1R 纯内容卡零旧图请求、图标异常恢复与侧栏分享回退', async ({ page, context, openHash }) => {
   test.setTimeout(180_000);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const retiredRequests: string[] = [];
@@ -233,14 +228,21 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
       const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
       const card = rect('.dh-hero-body');
       const actions = rect('.dh-actions');
-      const copy = rect('.dh-actions .detail-copy-button');
+      const statBtns = [...document.querySelectorAll('#building .bd-hero-stats button')].map((el) => el.getBoundingClientRect().toJSON());
       const icon = rect('.dh-media');
       const h1 = rect('#building h1');
       const top = rect('.dh-hero-top');
       const h1Style = getComputedStyle(document.querySelector('#building h1')!);
       return {
-        card: card?.toJSON(), actions: actions?.toJSON(), copy: copy?.toJSON(), icon: icon?.toJSON(), h1: h1?.toJSON(), top: top?.toJSON(),
-        decorativeLayers: document.querySelectorAll('#building .dh-hero-stage, #building .dh-hero-bg, #building .dh-hero-pattern, #building .dh-hero-scrim, #building .dh-hero-art').length,
+        card: card?.toJSON(),
+        actions: actions?.toJSON(),
+        statBtns,
+        icon: icon?.toJSON(),
+        h1: h1?.toJSON(),
+        top: top?.toJSON(),
+        decorativeLayers: document.querySelectorAll(
+          '#building .dh-hero-stage, #building .dh-hero-bg, #building .dh-hero-pattern, #building .dh-hero-scrim, #building .dh-hero-art',
+        ).length,
         contentHeroes: document.querySelectorAll('#building .dh-hero-content').length,
         h1FontSize: Number.parseFloat(h1Style.fontSize),
         scrollDelta: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -248,7 +250,10 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
     });
   const expectHeroContrast = async (label: string) => {
     const result = await new AxeBuilder({ page }).include('#building .dh-hero').withRules(['color-contrast']).analyze();
-    expect(result.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 5) })), `${label} 内容卡 Axe AA`).toEqual([]);
+    expect(
+      result.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 5) })),
+      `${label} 内容卡 Axe AA`,
+    ).toEqual([]);
   };
 
   for (const width of [721, 768, 900, 901, 1280] as const) {
@@ -259,16 +264,19 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
       expect(m.contentHeroes, label).toBe(1);
       expect(m.decorativeLayers, label).toBe(0);
       expect(m.scrollDelta, label).toBeLessThanOrEqual(1);
-      const expectedPad = width > 1100 ? 40 : width > 900 ? 32 : 24;
-      expect(Math.abs(m.card!.right - m.actions!.right - expectedPad), `${label} 操作右缘`).toBeLessThanOrEqual(1);
-      expect(m.actions!.top, `${label} 操作在卡内`).toBeGreaterThanOrEqual(m.card!.top - 0.5);
-      expect(m.actions!.bottom, `${label} 操作不越出卡底`).toBeLessThanOrEqual(m.card!.bottom + 0.5);
-      expect(m.copy!.width, `${label} 复制命中宽`).toBeGreaterThanOrEqual(44);
-      expect(m.copy!.height, `${label} 复制命中高`).toBeGreaterThanOrEqual(44);
-      expect(m.h1FontSize, `${label} 标题字号`).toBeCloseTo(width > 1100 ? 48 : width > 900 ? 40 : 36, 1);
+      expect(m.actions!.top, `${label} 计数区在卡内`).toBeGreaterThanOrEqual(m.card!.top - 0.5);
+      expect(m.actions!.bottom, `${label} 计数区不越出卡底`).toBeLessThanOrEqual(m.card!.bottom + 0.5);
+      expect(m.statBtns, `${label} 4 格计数按钮`).toHaveLength(4);
+      for (const b of m.statBtns) {
+        expect(b.width, `${label} 计数按钮宽`).toBeGreaterThanOrEqual(44);
+        expect(b.height, `${label} 计数按钮高`).toBeGreaterThanOrEqual(44);
+      }
       await expect(page.locator('[data-t="hero-cost-pills"]')).toContainText('650');
       await expect(page.locator('[data-t="hero-cost-pills"]')).toContainText('200');
-      await expectUnobscured44Targets(page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible'), `${label} 面包屑与反馈连续命中`);
+      await expectUnobscured44Targets(
+        page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible'),
+        `${label} 面包屑与反馈连续命中`,
+      );
     }
   }
 
@@ -279,10 +287,10 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
       const label = `${width}px ${theme}`;
       expect(m.decorativeLayers, label).toBe(0);
       expect(m.card!.top - m.top!.bottom, `${label} 无旧画窗预留顶部空白`).toBeLessThanOrEqual(24);
-      expect(m.actions!.top, `${label} 操作位于第二行`).toBeGreaterThanOrEqual(m.h1!.bottom - 0.5);
+      expect(m.actions!.top, `${label} 计数位于下方行`).toBeGreaterThanOrEqual(m.h1!.bottom - 0.5);
       expect(m.scrollDelta, label).toBeLessThanOrEqual(1);
       await expectUnobscured44Targets(
-        page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible, .dh-actions .detail-copy-button'),
+        page.locator('.dh-hero-top nav.crumbs a:visible, .dh-hero-top .crumbs-row > a.fbbtn[href]:visible, #building .bd-hero-stats button'),
         `${label} 页头控件连续命中`,
       );
       await expectHeroContrast(label);
@@ -290,41 +298,37 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
   }
   expect(retiredRequests).toEqual([]);
 
+  // 侧栏 ShareImage 复制链接校验
   await openHash('/building/82', { ready: '#building h1', viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
-  const copy = page.locator('.dh-actions .detail-copy-button');
-  await page.locator('.dh-hero-top nav.crumbs a').first().focus();
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
-  await expect(copy).toBeFocused();
-  const focus = await copy.evaluate((el) => {
-    const style = getComputedStyle(el);
-    return { width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle, offset: Number.parseFloat(style.outlineOffset) };
-  });
-  expect(focus).toEqual({ width: 2, style: 'solid', offset: 2 });
-  await page.keyboard.press('Enter');
-  await expect(copy.locator('[role="status"]')).toHaveText('链接已复制');
+  const shareCopyBtn = page.locator('#building .bd-share-card section.share-image').getByRole('button', { name: '复制页面链接' });
+  await shareCopyBtn.click();
+  await expect(page.locator('#building .bd-share-card section.share-image').getByRole('button', { name: '链接已复制' })).toBeVisible();
   const clip = await page.evaluate(() => navigator.clipboard.readText());
   expect(new URL(clip).pathname.endsWith('/building/82/')).toBe(true);
 
-  const srcPath = await page.locator('#building .dh-media img').first().evaluate((img: HTMLImageElement) => new URL(img.currentSrc || img.src).pathname);
+  // 头像加载失败回收 .no-media 并可恢复
+  const srcPath = await page
+    .locator('#building .dh-media img')
+    .first()
+    .evaluate((img: HTMLImageElement) => new URL(img.currentSrc || img.src).pathname);
   await page.route(`**${srcPath}`, (route) => route.fulfill({ status: 200, contentType: 'image/webp', body: '' }));
   await page.reload();
   await expect(page.locator('#building h1')).toContainText('城堡');
   await expect(page.locator('#building .dh-media')).toHaveCount(0);
   await expect(page.locator('#building .dh-hero')).toHaveClass(/\bno-media\b/);
-  await expect(page.locator('.dh-actions .detail-copy-button')).toBeVisible();
+  await expect(page.locator('#building .bd-hero-stats button')).toHaveCount(4);
   expect((await measureCard()).decorativeLayers).toBe(0);
   await page.unroute(`**${srcPath}`);
   await openHash('/building/109', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#building .dh-media img')).toBeVisible();
 
+  // building/276 390px 双主题剪贴板拒权手动回退与恢复（迁至侧栏 BuildingDetailShareCard）
   await page.evaluate(() => {
     const orig = navigator.clipboard.writeText.bind(navigator.clipboard);
     Object.defineProperty(navigator.clipboard, 'writeText', {
       configurable: true,
       value: (text: string) =>
-        (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip
-          ? Promise.reject(new DOMException('denied', 'NotAllowedError'))
-          : orig(text),
+        (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip ? Promise.reject(new DOMException('denied', 'NotAllowedError')) : orig(text),
     });
   });
   for (const theme of ['light', 'dark'] as const) {
@@ -332,52 +336,20 @@ test('D2-1R 纯内容卡零旧图请求、图标异常恢复与操作可用', as
     await page.evaluate(() => {
       (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip = true;
     });
-    const beforeH = await page.locator('#building .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
-    const btn = page.locator('#building .dh-actions .detail-copy-button');
+    const shareCard = page.locator('#building .bd-share-card section.share-image');
+    const btn = shareCard.getByRole('button', { name: /复制页面链接|链接已复制/ });
+    await btn.scrollIntoViewIfNeeded();
     await btn.click();
-    const fallback = page.locator('#building .detail-copy-fallback');
-    await expect(fallback).toBeVisible();
-    await page.keyboard.press('Tab');
-    const fbInput = fallback.locator('input');
-    await expect(fbInput).toBeFocused();
-    const state = await page.evaluate(() => {
-      const card = document.querySelector('#building .dh-hero-body')!.getBoundingClientRect();
-      const nav = document.querySelector('#building nav.bd-jump')!.getBoundingClientRect();
-      const fb = document.querySelector('#building .detail-copy-fallback')!;
-      const fbRect = fb.getBoundingClientRect();
-      const input = fb.querySelector('input')!;
-      const overlap =
-        Math.max(0, Math.min(fbRect.right, nav.right) - Math.max(fbRect.left, nav.left)) *
-        Math.max(0, Math.min(fbRect.bottom, nav.bottom) - Math.max(fbRect.top, nav.top));
-      return {
-        position: getComputedStyle(fb).position,
-        cardH: card.height,
-        overlap,
-        color: getComputedStyle(fb).color,
-        outlineColor: getComputedStyle(input).outlineColor,
-        selStart: input.selectionStart,
-        selEnd: input.selectionEnd,
-        valLen: input.value.length,
-        url: input.value,
-      };
-    });
-    expect(state.position).toBe('static');
-    expect(state.cardH, `building/276 390px ${theme} 卡片随回退自然增高`).toBeGreaterThan(beforeH + 10);
-    expect(state.overlap, `building/276 390px ${theme} 回退不遮挡章节条`).toBe(0);
-    expect(state.color).toBe(await tokenColor(page, '--color-text', 'color'));
-    expect(state.outlineColor).toBe(await tokenColor(page, '--color-focus', 'color'));
-    expect(state.selStart).toBe(0);
-    expect(state.selEnd).toBe(state.valLen);
-    expect(new URL(state.url).pathname.endsWith('/building/276/')).toBe(true);
-    await expectHeroContrast(`building/276 390px ${theme} 复制回退`);
+    await expect(shareCard.locator('[data-t="share-copy-failure"]')).toBeVisible();
+    await expect(shareCard.locator('a[href*="/building/276"]')).toBeVisible();
+    await expectNoHorizontalOverflow(page, `building/276 390px ${theme} 复制回退`);
 
     await page.evaluate(() => {
       (window as unknown as { __denyBuildingClip?: boolean }).__denyBuildingClip = false;
     });
     await btn.click();
-    await expect(fallback).toHaveCount(0);
-    const afterH = await page.locator('#building .dh-hero-body').evaluate((el) => el.getBoundingClientRect().height);
-    expect(Math.abs(afterH - beforeH), `building/276 390px ${theme} 恢复后回到初高`).toBeLessThanOrEqual(1.5);
+    await expect(shareCard.locator('[data-t="share-copy-failure"]')).toHaveCount(0);
+    await expect(shareCard.getByRole('button', { name: '链接已复制' })).toBeVisible();
   }
 });
 
@@ -441,31 +413,29 @@ test('D2-2 造价工期逐字保留并按可用宽度整块换行', async ({ pag
   }
 });
 
-test('D2-3 目录基础属性 Bento 小格保序、令牌底色与数字单行', async ({ page, openHash }) => {
+test('D2-3 七轴属性画像保序、另列读数、令牌底色与数字单行', async ({ page, openHash }) => {
   await openHash('/building/82', { ready: '#building-core .bd-stat-grid [data-stat]', viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#building-core .bd-stat-grid [data-stat]')).toHaveText(
-    ['生命4800', '近战护甲8', '穿刺护甲11', '视野11', '驻扎20', '人口20', '射程8最小射程 1', '攻击间隔2秒'],
-    { normalizeInnerText: true },
-  );
   const order = await page.locator('#building-core .bd-stat-grid [data-stat]').evaluateAll((els) => els.map((el) => el.getAttribute('data-stat')));
-  expect(order).toEqual(['hp', 'ma', 'pa', 'los', 'gar', 'pop', 'rng', 'rof']);
+  expect(order).toEqual(['hp', 'ma', 'pa', 'atk', 'rng', 'gar', 'los']);
+  const values = await page.locator('#building-core .bd-stat-grid [data-t="stat-value"]').allInnerTexts();
+  expect(values.map((v) => v.trim())).toEqual(['4800', '8', '11', '11', '8', '20', '11']);
+  const extraOrder = await page
+    .locator('#building-core [data-t="building-extra-stats"] [data-stat]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-stat')));
+  expect(extraOrder).toEqual(['pop', 'rof', 'minr']);
   const actual = await page.evaluate(() => {
-    const stats = [...document.querySelectorAll('#building-core .bd-stat-grid > .bd-stat')];
-    const first = stats[0]?.getBoundingClientRect();
-    const fourth = stats[3]?.getBoundingClientRect();
-    const sample = stats[0];
-    if (!first || !fourth || !sample) return null;
+    const sample = document.querySelector('#building-core .bd-stat-grid > .bd-stat');
+    if (!sample) return null;
     const style = getComputedStyle(sample);
-    return { firstTop: first.top, fourthTop: fourth.top, backgroundColor: style.backgroundColor, radius: Number.parseFloat(style.borderTopLeftRadius) };
+    return { backgroundColor: style.backgroundColor, radius: Number.parseFloat(style.borderTopLeftRadius) };
   });
   expect(actual).not.toBeNull();
   expect(actual!.backgroundColor).toBe(await tokenColor(page, '--color-surface-2', 'background-color'));
-  expect(actual!.radius).toBeCloseTo(18, 1);
-  expect(Math.abs(actual!.firstTop - actual!.fourthTop)).toBeLessThanOrEqual(1);
-  await expectNoWrappedNums(page, '#building-core', '目录基础属性数字不折行');
+  expect(actual!.radius).toBeCloseTo(12, 1);
+  await expectNoWrappedNums(page, '#building-core', '七轴属性画像数字不折行');
 });
 
-test('D2-4 #2058 三工具引导、唯一文明播报与 trees 冷载次数', async ({ page, openHash, browser }) => {
+test('D2-4 三工具引导、唯一文明播报与冷载分包隔离', async ({ page, openHash, browser }) => {
   test.setTimeout(120_000);
   await openHash('/building/82', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
   await page.locator('.bd-btn-guide').first().click();
@@ -492,20 +462,27 @@ test('D2-4 #2058 三工具引导、唯一文明播报与 trees 冷载次数', as
   expect(hashParams(page).get('civ')).toBe('Sicilians');
   await expect(page.locator('.bd-cost-col [role="status"]')).toHaveText('已选定西西里，点「比较多人施工」进入。');
 
-  const countTreeRequests = async (id: number) => {
+  const countColdRequests = async (id: number) => {
     const context = await browser.newContext({ baseURL: process.env.BASE_URL ?? 'http://localhost:4173/' });
     const coldPage = await context.newPage();
-    const requests: string[] = [];
+    const treeReqs: string[] = [];
+    const garrisonReqs: string[] = [];
     coldPage.on('request', (request) => {
-      if (/\/(?:assets\/)?trees(?:-[^/]+)?\.(?:json|js)(?:\?.*)?$/.test(request.url())) requests.push(request.url());
+      const url = request.url();
+      if (/\/(?:assets\/)?trees(?:-[^/]+)?\.(?:json|js)(?:\?.*)?$/.test(url)) treeReqs.push(url);
+      if (/\/garrison(?:General|Healing)-|garrison_general/i.test(url)) garrisonReqs.push(url);
     });
     await openHashPage(coldPage, `/building/${id}`, { ready: '#building h1', viewport: { width: 1280, height: 900 } });
     await coldPage.waitForLoadState('networkidle');
     await context.close();
-    return requests;
+    return { treeReqs, garrisonReqs };
   };
-  expect(await countTreeRequests(1665), '城楼冷载不请求 trees').toEqual([]);
-  expect(await countTreeRequests(82), '城堡冷载仅各文明满科技对照请求 trees 一次').toHaveLength(1);
+  const cold1665 = await countColdRequests(1665);
+  expect(cold1665.treeReqs, '城楼冷载不请求 trees').toEqual([]);
+  expect(cold1665.garrisonReqs, '城楼冷载不请求 garrisonGeneral/garrisonHealing').toEqual([]);
+  const cold82 = await countColdRequests(82);
+  expect(cold82.treeReqs, '城堡冷载仅请求 trees 一次').toHaveLength(1);
+  expect(cold82.garrisonReqs, '城堡未选文明冷载不请求 garrisonGeneral/garrisonHealing').toEqual([]);
 });
 
 test('D2-5 正文相邻白卡间距按断点收敛', async ({ page, openHash }) => {
@@ -541,7 +518,7 @@ test('D2-6 十档宽度双主题零横溢、数字单行、触控目标与 Axe �
       await expectNoWrappedNums(page, '#building', `${label} 数字与单位不折行`);
       const tooSmall = await page.evaluate(() => {
         const out: { scope: string; text: string; width: number; height: number }[] = [];
-        for (const scope of ['.dh-hero-body', 'nav.bd-jump', '.ds-context-bar', '.bd-cost-col']) {
+        for (const scope of ['.dh-hero-body', 'nav.bd-jump', '.bd-cost-col', '.bd-share-card']) {
           const root = document.querySelector(scope);
           if (!root) continue;
           for (const el of root.querySelectorAll<HTMLElement>(
@@ -556,7 +533,7 @@ test('D2-6 十档宽度双主题零横溢、数字单行、触控目标与 Axe �
         return out;
       });
       expect(tooSmall, `${label} 改动区可点目标至少 44×44`).toEqual([]);
-      await expectBuildingAxeNoNewViolations(page, `${label} #building`, width);
+      await expectBuildingAxeNoNewViolations(page, `${label} #building`);
     }
   }
 });

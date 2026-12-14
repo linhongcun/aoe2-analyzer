@@ -1,0 +1,746 @@
+/* 建筑详情七轴属性画像、峰值雷达、并列名单弹窗、造价侧栏、生产研究双子区与修复卡样式。严格限定 #building.bd。 */
+
+#building.bd #building-core {
+  container-type: inline-size;
+}
+#building.bd .bd-portrait-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+#building.bd .bd-portrait-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+#building.bd .bd-portrait-title-row h2 {
+  margin: 0;
+}
+#building.bd .bd-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+#building.bd .bd-help-btn:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+#building.bd .bd-portrait-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+#building.bd .bd-profile-seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  gap: 2px;
+}
+#building.bd .bd-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#building.bd .bd-seg-btn[aria-checked='true'] {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
+#building.bd .bd-help-popover {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+#building.bd .bd-help-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+#building.bd .bd-help-popover p {
+  margin: 0;
+}
+#building.bd .bd-scope-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+#building.bd .bd-scope-text {
+  margin: 0;
+  color: var(--color-text-2);
+}
+#building.bd .bd-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#building.bd .bd-base-check {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+}
+#building.bd .bd-base-check p {
+  margin: 0;
+}
+#building.bd .bd-inline-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+}
+#building.bd .bd-inline-notice.is-warn {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+#building.bd .bd-removed-techs {
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--fs-sm);
+}
+#building.bd .bd-removed-techs summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+#building.bd .bd-removed-techs ul {
+  margin: var(--space-2) 0 0;
+  padding-left: 18px;
+}
+
+/* —— 七轴画像主区：>746px 左图右数、<=746px 图上数下、<=510px 两列视野通栏 —— */
+#building.bd .bd-portrait-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  align-items: start;
+}
+#building.bd .bd-portrait-body.has-radar {
+  grid-template-columns: minmax(240px, 270px) minmax(0, 1fr);
+}
+#building.bd .bd-radar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+#building.bd .bd-radar-svg {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  overflow: visible;
+}
+#building.bd .bd-radar-grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+#building.bd .bd-radar-ref {
+  stroke: var(--color-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+#building.bd .bd-radar-spoke {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+#building.bd .bd-radar-fill {
+  fill: var(--color-accent-soft);
+}
+#building.bd .bd-radar-line {
+  stroke: var(--color-accent-graphic);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#building.bd .bd-radar-dot {
+  fill: var(--color-accent-graphic);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+#building.bd .bd-radar-label {
+  fill: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+#building.bd .bd-radar-label.is-gap {
+  fill: var(--color-muted);
+}
+#building.bd .bd-radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+#building.bd .bd-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#building.bd .bd-legend-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+}
+#building.bd .bd-legend-swatch.is-current {
+  border-top: 2.5px solid var(--color-accent-graphic);
+}
+#building.bd .bd-legend-swatch.is-ref {
+  border-top: 2px dashed var(--color-muted);
+}
+#building.bd .bd-radar-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  text-align: center;
+}
+#building.bd .bd-verify-peak-btn {
+  width: 100%;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-pill);
+}
+
+/* —— 七轴数值格 —— */
+#building.bd #building-core .bd-stat-grid.bd-peak-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: 0;
+  border: 0;
+}
+#building.bd #building-core .bd-peak-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#building.bd #building-core .bd-peak-cell.is-na {
+  opacity: 0.78;
+}
+#building.bd .bd-peak-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+#building.bd .bd-peak-cov {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+#building.bd .bd-peak-val-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+}
+#building.bd #building-core .bd-peak-cell .bd-stat-val {
+  margin: 0;
+  font-family: var(--font-num), var(--font-sans);
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+#building.bd .bd-peak-delta {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+#building.bd .bd-peak-delta.is-changed {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+#building.bd .bd-peak-bar {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+  overflow: hidden;
+}
+#building.bd .bd-peak-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-graphic);
+}
+#building.bd .bd-peak-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+#building.bd .bd-peak-trigger:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+}
+#building.bd .bd-peak-meta,
+#building.bd .bd-peak-sub {
+  margin: auto 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+@container (max-width: 746px) {
+  #building.bd .bd-portrait-body.has-radar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #building.bd #building-core .bd-stat-grid.bd-peak-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 510px) {
+  #building.bd #building-core .bd-stat-grid.bd-peak-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  #building.bd #building-core .bd-stat-grid.bd-peak-grid > .bd-peak-cell[data-stat='los'] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* —— 独立另列读数（人口 / 攻击间隔 / 最小射程） —— */
+#building.bd .bd-extra-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+#building.bd .bd-extra-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#building.bd .bd-extra-val {
+  color: var(--color-text);
+  font-family: var(--font-num), var(--font-sans);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* —— 侧栏造价与施工、工具区与分享卡 —— */
+#building.bd .bd-cost-base-box {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#building.bd .bd-cost-base-title {
+  margin: 0;
+  font-weight: 700;
+}
+#building.bd .bd-effective-card {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#building.bd .bd-effective-card.is-changed {
+  border-left: 4px solid var(--color-accent-graphic);
+}
+#building.bd .bd-effective-head {
+  margin-bottom: var(--space-2);
+}
+#building.bd .bd-cost-total {
+  margin: 6px 0 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+#building.bd .bd-cost-deltas {
+  margin-top: 6px;
+}
+#building.bd .bd-cost-source {
+  margin: 6px 0 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+#building.bd .bd-cost-estimated {
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--color-warn);
+}
+#building.bd .bd-research-cost {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+#building.bd .bd-research-title {
+  margin: 0 0 4px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+#building.bd .bd-research-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#building.bd .bd-construction-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#building.bd .bd-construction-metrics > div {
+  min-width: 0;
+}
+#building.bd .bd-construction-metrics dt {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+#building.bd .bd-construction-metrics dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+#building.bd .bd-tools-heading {
+  margin: var(--space-4) 0 var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  font-size: 15px;
+}
+#building.bd .bd-tools-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+#building.bd .bd-tool-full {
+  width: 100%;
+  justify-content: center;
+}
+#building.bd .bd-tool-sim-unselected {
+  margin-top: var(--space-2);
+}
+#building.bd .bd-share-card .share-image {
+  margin-top: var(--space-3);
+}
+
+/* —— 生产与研究双子区 —— */
+#building.bd .bd-catalog-scope-note {
+  margin: 0 0 var(--space-3);
+}
+#building.bd .bd-catalog-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+#building.bd .bd-catalog-pair > .bd-section {
+  margin: 0;
+  padding: var(--space-4);
+  box-shadow: none;
+  background: var(--color-surface-2);
+}
+
+/* —— 修复卡 —— */
+#building.bd .bd-repair-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0 0 var(--space-2);
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+#building.bd .bd-repair-civ-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-muted);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--fs-sm);
+}
+#building.bd .bd-repair-civ-banner.is-own {
+  border-left-color: var(--color-accent-graphic);
+  background: color-mix(in srgb, var(--color-accent-soft) 72%, var(--color-surface));
+}
+#building.bd .bd-repair-source-details {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+#building.bd .bd-repair-source-details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+/* —— 对照表核对横幅与视野/造价明细 —— */
+#building.bd .bd-verify-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+#building.bd .bd-verify-banner h3 {
+  margin: 0;
+  font-size: 15px;
+}
+#building.bd .bd-inspect-btn {
+  min-height: 32px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+#building.bd .bd-inspect-btn.is-open {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+#building.bd .bd-rank-inspect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--fs-sm);
+}
+#building.bd tr.is-verify-hit > td {
+  background: color-mix(in srgb, var(--color-accent-soft) 55%, var(--color-surface));
+}
+
+/* —— 形态解锁面板 —— */
+#building.bd .bd-unlock-panel {
+  margin: var(--space-3) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#building.bd .bd-unlock-panel h3 {
+  margin: 0 0 var(--space-2);
+}
+#building.bd .bd-unlock-list {
+  margin: var(--space-2) 0 var(--space-3);
+  padding-left: 18px;
+}
+
+/* —— 峰值并列名单原生模态对话框 —— */
+#building.bd .bd-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--color-scrim);
+}
+#building.bd .bd-modal-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: 85dvh;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+#building.bd .bd-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+#building.bd .bd-modal-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+#building.bd .bd-modal-sub {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+#building.bd .bd-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+}
+#building.bd .bd-modal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+#building.bd .bd-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#building.bd .bd-modal-row.is-current {
+  border-color: var(--color-accent-border);
+  background: color-mix(in srgb, var(--color-accent-soft) 65%, var(--color-surface));
+}
+#building.bd .bd-modal-civ {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+#building.bd .bd-modal-civ-name {
+  font-weight: 600;
+}
+#building.bd .bd-modal-civ-val {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+}
+#building.bd .bd-modal-current-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+#building.bd .bd-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+/* —— 焦点轮廓与减少动态 —— */
+#building.bd :is(button, a, input, select, summary):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  #building.bd .bd-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  #building.bd .bd-modal-panel {
+    width: 100%;
+    max-height: 82dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
