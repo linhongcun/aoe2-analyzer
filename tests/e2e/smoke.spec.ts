@@ -315,7 +315,8 @@ test('elite toggle preserves simulator state', async ({ page }) => {
 test('tech affects groups upgrade lines into one chip', async ({ page }) => {
   await page.goto('./#/tech/435');
   const expandAll = page.locator('#affects .td-expand-all-btn');
-  if (await expandAll.isVisible()) await expandAll.click();
+  await expect(expandAll).toBeVisible();
+  await expandAll.click();
   const knightRow = page.locator('#affects [data-row-key*=":u:38-283"]');
   await expect(knightRow).toHaveCount(1);
   await expect(knightRow.locator('.lchip .td-tier-toggle')).toContainText(/另\d+档/);
