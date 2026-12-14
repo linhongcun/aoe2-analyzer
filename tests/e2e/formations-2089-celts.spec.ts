@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'celts-halberdier-siege-deathball';
 const SECOND_ROUTE_ID = 'celts-woad-raider-skirmisher';
@@ -20,7 +21,7 @@ const entityDomId = (unitId: number) => `formation-${ROUTE_ID}-unit-${unitId}`;
 async function readActionHrefs(page: Page) {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Celt formation production href');
   return { duel, production };
 }
@@ -97,8 +98,8 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(panel.locator('.formation-entity')).toHaveCount(3);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectTabRoundTrip(page: Page) {
@@ -113,7 +114,7 @@ async function expectTabRoundTrip(page: Page) {
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-entity')).toHaveCount(2);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 
   await page.locator(`#formation-tab-${ROUTE_ID}`).click();
   await expect(page).toHaveURL(TAB_FORMATIONS_RE);
@@ -135,8 +136,8 @@ async function expectDecodedActions(page: Page, expectDuel = false) {
     expect(decodedDuel.errors).toEqual([]);
     expect(decodedDuel.input.a).toMatchObject({ civ: 'Celts', age: '4', techs: [] });
     expect(decodedDuel.input.a.rows).toEqual([
-      { uid: '359', qty: '10' },
-      { uid: '588', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '588', qty: '15' },
     ]);
     expect(decodedDuel.input.a.rows.map((row) => row.uid)).not.toContain('542');
     expect(decodedDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
@@ -195,8 +196,8 @@ async function exerciseMixedDuelTool(
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '588');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 
   await page.locator('#mix-a-unit-1').click();
   const picker = page.getByRole('dialog', { name: 'A 方第 2 行单位', exact: true });
@@ -205,16 +206,16 @@ async function exerciseMixedDuelTool(
   await expect(picker).toHaveCount(0);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '542');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect
     .poll(() => {
       const raw = hashParams(page).get('ma');
       return raw ? (JSON.parse(raw) as { rows?: unknown }).rows : null;
     })
     .toEqual([
-      { uid: '359', qty: '10' },
-      { uid: '542', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '542', qty: '15' },
     ]);
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
   await page.getByRole('button', { name: viewport.width >= 721 ? '计算混编结果' : '计算', exact: true }).click();
@@ -227,7 +228,7 @@ async function exerciseProductionTool(
   viewport: { width: number; height: number },
 ) {
   await openHash(`/formations?civ=Celts&route=${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}`, viewport });
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible();
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '359');

@@ -1,168 +1,404 @@
-import { civs, civByEn } from '../../../data';
-import { useTrees } from '../../../data/hooks';
-import { civStatus } from '../../../domain/civStatus';
-import { ARMC_CLASS_NOTE } from '../../../domain/affects';
-import {
-  applyTechCivFilter,
-  browseAffected,
-  effectClause,
-  effectSummary,
-  listedGroupCount,
-  thumbRingSourceSentence,
-  type TechEffectEntry,
-} from '../../../domain/techDetailView';
-import type { Families } from '../../../domain/family';
-import type { Tech, Unit } from '../../../domain/types';
-import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
-import { useSticky } from '../../../shared/utils/sticky';
-import { BuildingLink } from '../../../shared/ui/art';
-import { CivPicker } from '../../../shared/ui/CivPicker';
+import { useId, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { civByEn, type Core } from '../../../data';
+import type { TechEffectEntry } from '../../../domain/techDetailView';
+import type { Tech, Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
-import { LineChip } from '../../../shared/ui/LineChip';
-import { Loading, NumWrappedText } from '../../../shared/ui/widgets';
-import { techEffectText } from '../techEffectText';
-import { ThumbRingEffectText } from './ThumbRingEffectText';
+import { TECH_GROUP_TO_ZH, type TechGroupSlug, type TechTargetRef } from '../logic/techDetailQuery';
+import { buildAffectedList, resolveSelectedAffectedRowKey, type AffectedRowItem } from '../logic/techDetailSummary';
+import type { TechInlineSimResult } from '../logic/techInlineSimEngine';
+import type { TechQualificationResult } from '../logic/techResearchEngine';
+import { TechAffectsRow } from './TechAffectsRow';
 
-function techZh(techs: readonly Tech[], en: string) {
-  return techs.find((item) => item.en === en)?.zh ?? en;
+const FOLD_THRESHOLD = 18;
+const FOLD_VISIBLE = 8;
+
+export interface TechAffectsProps {
+  readonly tech: Tech;
+  readonly core: Core;
+  readonly entries: readonly TechEffectEntry[];
+  readonly selectedCiv: string;
+  readonly qualification: TechQualificationResult | null;
+  readonly hasConditionError: boolean;
+  readonly trees: Trees | null;
+  readonly treesPending: boolean;
+  readonly treesError: boolean;
+  readonly researchPending: boolean;
+  readonly researchError: boolean;
+  readonly group: TechGroupSlug | null;
+  readonly query: string;
+  readonly selectedTarget: TechTargetRef | null;
+  readonly activeRuleId: string | null;
+  readonly simPending: boolean;
+  readonly simError: boolean;
+  readonly simResult: TechInlineSimResult | null;
+  readonly excludedNotice: string;
+  readonly forceExpandedAll: boolean;
+  readonly forceExpandedLineKey: string | null;
+  readonly onGroupChange: (group: TechGroupSlug | null) => void;
+  readonly onQuerySubmit: (q: string) => void;
+  readonly onClearFilters: () => void;
+  readonly onSelectTarget: (targetToken: string | null, ruleId?: string | null) => void;
+  readonly onClearCiv: () => void;
+  readonly onJumpConditions: () => void;
+  readonly onOpenCivPicker: () => void;
+  readonly onSwitchAge: (age: number) => void;
+  readonly onRetrySim: () => void;
+  readonly onCaptureLeave: (opts: {
+    rowKey: string;
+    triggerSelector: string;
+    expandedAll: boolean;
+    expandedLineKey?: string;
+    event: MouseEvent<HTMLAnchorElement>;
+  }) => void;
 }
 
-function sourceRuleText(clause: string, rofVs: readonly number[] | undefined): string {
-  if (!rofVs?.length) return `${clause}。这一范围没有攻击间隔系数。来源字段 s:acc。`;
-  return `${clause}。原始系数 ${rofVs.map((value) => `v:${value}`).join('，')}。`;
-}
-
-function SummaryText({ text, techId }: { text: string; techId: number }) {
-  if (techId === 437) return <ThumbRingEffectText text={text} />;
-  return <NumWrappedText text={text} />;
-}
-
-function RuleList({ entry, units, unitById, fam }: { entry: TechEffectEntry; units: Unit[]; unitById: Record<number, Unit>; fam: Families }) {
-  const view = browseAffected(entry.units, entry.buildings, units, unitById, fam);
-  if (!view.groups.length && !view.buildings.length) return null;
-  return (
-    <div data-t="affect-rule" data-kind={entry.kind} data-rule={entry.id}>
-      {view.groups.map((group) => (
-        <div className="td-browse" key={group.name}>
-          <h3 data-t="browse-group">{group.name}</h3>
-          <div className="td-objects ds-row-wrap" data-t="affect-objects">
-            {group.lines.map((line) => (
-              <LineChip key={line.members.map((member) => member.u.id).join('-')} g={line} />
-            ))}
-          </div>
-        </div>
-      ))}
-      {view.buildings.length > 0 && (
-        <div className="td-browse">
-          <h3 data-t="browse-group">建筑</h3>
-          <div className="td-objects ds-row-wrap" data-t="affect-objects">
-            {view.buildings.map((building) => (
-              <BuildingLink key={building.id} b={building} />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** 作用对象：摘要、独立筛选和完整名单在同一块。筛选不写进地址。 */
-export default function TechAffects({
+export function TechAffects({
   tech,
+  core,
   entries,
-  units,
-  unitById,
-  fam,
-  techs,
-}: {
-  tech: Tech;
-  entries: TechEffectEntry[];
-  units: Unit[];
-  unitById: Record<number, Unit>;
-  fam: Families;
-  techs: Tech[];
-}) {
-  const trees = useTrees();
-  const [selected, setSelected] = useSticky('affects.civ', '');
-  const status = selected && trees ? civStatus(trees, selected) : null;
-  const filter = applyTechCivFilter(
-    selected,
-    tech.civs,
-    civs.map((civ) => civ.en),
-    entries,
-    selected ? status : null,
+  selectedCiv,
+  qualification,
+  hasConditionError,
+  treesPending,
+  treesError,
+  researchPending,
+  researchError,
+  group,
+  query,
+  selectedTarget,
+  activeRuleId,
+  simPending,
+  simError,
+  simResult,
+  excludedNotice,
+  forceExpandedAll,
+  forceExpandedLineKey,
+  onGroupChange,
+  onQuerySubmit,
+  onClearFilters,
+  onSelectTarget,
+  onClearCiv,
+  onJumpConditions,
+  onOpenCivPicker,
+  onSwitchAge,
+  onRetrySim,
+  onCaptureLeave,
+}: TechAffectsProps) {
+  const searchInputId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const composingRef = useRef(false);
+  const [draft, setDraft] = useState(query);
+  const [observedQuery, setObservedQuery] = useState(query);
+  if (observedQuery !== query) {
+    setObservedQuery(query);
+    setDraft(query);
+  }
+
+  const [expandedAllState, setExpandedAllState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
+  const listScopeKey = `${tech.id}:${selectedCiv}:${group ?? ''}:${query}`;
+  const expandedAll = forceExpandedAll || (expandedAllState.key === listScopeKey && expandedAllState.open);
+
+  const [expandedLines, setExpandedLines] = useState<ReadonlySet<string>>(() => new Set());
+  const isLineExpanded = (rowKey: string) => expandedLines.has(rowKey) || rowKey === forceExpandedLineKey;
+
+  const civZh = selectedCiv ? (civByEn(selectedCiv)?.zh ?? selectedCiv) : null;
+
+  const built = useMemo(
+    () =>
+      buildAffectedList({
+        tech,
+        entries,
+        units: core.units,
+        unitById: core.unitById,
+        fam: core.fam,
+        techs: core.techs,
+        group,
+        query,
+        selectedTarget,
+      }),
+    [tech, entries, core.units, core.unitById, core.fam, core.techs, group, query, selectedTarget],
   );
-  const shown = filter.kind === 'all' || filter.kind === 'narrowed' ? filter.entries : [];
-  const count = listedGroupCount(shown, units, unitById, fam);
-  const waiting = !!selected && !trees && civByEn(selected) !== undefined && tech.civs.includes(selected);
+
+  const selectedRowKey = useMemo(() => resolveSelectedAffectedRowKey(built.rows, selectedTarget, activeRuleId), [built.rows, selectedTarget, activeRuleId]);
+
+  const selectedTargetRowIndex = useMemo(() => {
+    if (!selectedRowKey) return -1;
+    return built.rows.findIndex((row) => row.rowKey === selectedRowKey);
+  }, [built.rows, selectedRowKey]);
+
+  const shouldFold = !expandedAll && built.rows.length > FOLD_THRESHOLD && selectedTargetRowIndex < FOLD_VISIBLE;
+  const visibleRows = useMemo(() => (shouldFold ? built.rows.slice(0, FOLD_VISIBLE) : built.rows), [built.rows, shouldFold]);
+
+  const groupedVisible = useMemo(() => {
+    const out: { ruleId: string; ruleKind: 'base' | 'combo'; rows: AffectedRowItem[] }[] = [];
+    for (const row of visibleRows) {
+      const prev = out[out.length - 1];
+      if (prev && prev.ruleId === row.ruleId) {
+        prev.rows.push(row);
+      } else {
+        out.push({ ruleId: row.ruleId, ruleKind: row.ruleKind, rows: [row] });
+      }
+    }
+    return out;
+  }, [visibleRows]);
+
+  const handleSearchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (composingRef.current) return;
+    onQuerySubmit(draft.trim());
+  };
+
+  const handleClearSearch = () => {
+    setDraft('');
+    onQuerySubmit('');
+    window.requestAnimationFrame(() => searchInputRef.current?.focus());
+  };
+
+  const toggleLine = (rowKey: string) => {
+    setExpandedLines((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) next.delete(rowKey);
+      else next.add(rowKey);
+      return next;
+    });
+  };
+
+  if (hasConditionError) {
+    return (
+      <section id="affects" className="td-section ds-panel" aria-label="作用对象">
+        <div className="td-section-head">
+          <h2 tabIndex={-1}>作用对象</h2>
+        </div>
+        <div className="td-state-box ds-subcard" data-t="affects-blocked">
+          <p>请先修正链接中的研究条件。</p>
+          <button type="button" className="ds-cta-secondary" onClick={onJumpConditions}>
+            查看研究条件
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (selectedCiv && (treesPending || researchPending)) {
+    return (
+      <section id="affects" className="td-section ds-panel" aria-label="作用对象">
+        <div className="td-section-head">
+          <h2 tabIndex={-1}>作用对象</h2>
+        </div>
+        <p className="td-kicker" role="status" data-t="affects-loading">
+          正在核对当前文明的名单…
+        </p>
+      </section>
+    );
+  }
+
+  if (selectedCiv && (treesError || researchError)) {
+    return (
+      <section id="affects" className="td-section ds-panel" aria-label="作用对象">
+        <div className="td-section-head">
+          <h2 tabIndex={-1}>作用对象</h2>
+        </div>
+        <div className="td-state-box ds-subcard" data-t="affects-error" role="alert">
+          <p>无法读取当前文明的名单。</p>
+          <button type="button" className="ds-cta-secondary" onClick={onJumpConditions}>
+            查看研究条件
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (selectedCiv && qualification?.status === 'conflict') {
+    return (
+      <section id="affects" className="td-section ds-panel" aria-label="作用对象">
+        <div className="td-section-head">
+          <h2 tabIndex={-1}>作用对象</h2>
+        </div>
+        <div className="td-state-box ds-subcard" data-t="affects-conflict">
+          <p>研究资格待核，暂不列出该文明的名单。</p>
+          <button type="button" className="ds-cta-secondary" onClick={onJumpConditions}>
+            查看研究条件
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (selectedCiv && qualification?.status === 'unavailable') {
+    return (
+      <section id="affects" className="td-section ds-panel" aria-label="作用对象">
+        <div className="td-section-head">
+          <h2 tabIndex={-1}>作用对象</h2>
+        </div>
+        <div className="td-state-box ds-subcard" data-t="affects-unavailable">
+          <p>{`${civZh}无法研究${tech.zh}。`}</p>
+          <button type="button" className="ds-cta-secondary" onClick={onJumpConditions}>
+            查看研究条件
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (selectedCiv && qualification?.status === 'available' && built.totalScopeGroups === 0) {
+    return (
+      <section id="affects" className="td-section ds-panel" aria-label="作用对象">
+        <div className="td-section-head">
+          <h2 tabIndex={-1}>作用对象</h2>
+        </div>
+        <div className="td-state-box ds-subcard" data-t="affects-empty-civ">
+          <p className="td-state-title">当前文明没有受益对象</p>
+          <p className="td-kicker">可以研究这项科技，但没有名单中的对象。</p>
+          <button type="button" className="ds-cta-secondary" onClick={onClearCiv}>
+            清除文明
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section id="affects" className="td-section ds-panel" aria-label="作用对象">
-      <h2>作用对象</h2>
-      {entries.map((entry) => {
-        const body = effectClause(entry.parts, (text) => techEffectText(tech.id, text));
-        const summary = tech.id === 437 ? body : effectSummary(entry.parts, (text) => techEffectText(tech.id, text));
-        const selfOnlyCombo = entry.kind === 'combo' && entry.req.length > 0 && entry.req.every((en) => en === tech.en);
-        const text = entry.kind === 'combo' && !selfOnlyCombo ? `需要${entry.req.map((en) => techZh(techs, en)).join('、')}：${summary}` : summary;
-        return (
-          <p className="td-summary" data-t="effect-summary" data-kind={entry.kind} data-rule={entry.id} data-req={entry.req.join('|')} key={entry.id}>
-            <SummaryText text={text} techId={tech.id} />
-          </p>
-        );
-      })}
-      {tech.id === 437 && (
-        <>
-          <p className="td-kicker">每条对应下面各自的名单。</p>
-          <details className="td-source" data-t="effect-source">
-            <summary>
-              <Icon name="chevron-right" />
-              原始系数与来源
-            </summary>
-            <p className="td-kicker">上面每条各有自己的作用范围。倍率只是近似，原始系数不同就不合并。</p>
-            <ul>
-              {entries.map((entry) => {
-                const clause = effectClause(entry.parts, (text) => techEffectText(tech.id, text));
-                return (
-                  <li data-t="effect-source-rule" data-rule={entry.id} key={entry.id}>
-                    <ThumbRingEffectText text={sourceRuleText(clause, entry.rofVs)} />
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="td-kicker">
-              <ThumbRingEffectText text={thumbRingSourceSentence(DATA_SOURCES.patch?.build ?? '待确认')} />
-            </p>
-          </details>
-        </>
-      )}
-      {tech.id === 574 && (
-        <p className="note" data-t="royal-heirs-armc">
-          <NumWrappedText text={ARMC_CLASS_NOTE} />
+      <div className="td-section-head">
+        <h2 tabIndex={-1}>作用对象</h2>
+        <span className="td-kicker">跨时代名单，按规则分组</span>
+      </div>
+
+      {excludedNotice && (
+        <p className="td-notice-banner" role="status" data-t="target-excluded-notice">
+          <Icon name="info" />
+          <span>{excludedNotice}</span>
         </p>
       )}
-      <div className="td-filter">
-        <CivPicker id="affciv" label="按文明筛选" value={selected} onChange={setSelected} none="全部名单" />
-        {waiting && <Loading />}
-        {filter.kind === 'all' ? (
-          <p className="td-kicker" data-t="filter-quiet">
-            未筛选文明。当前完整名单 <span className="num">{count}</span> 组。
-          </p>
-        ) : (
-          <p className="td-status" data-t="filter-status" data-state={filter.kind}>
-            {filter.kind === 'unknown' && '没有这份文明资料。名单保持为空，不会退回全部。'}
-            {filter.kind === 'unavailable' && '该文明无法研究这项科技。已保留选择，名单不退回全部。'}
-            {filter.kind === 'empty' && '该文明可以研究这项科技，但当前名单里没有其拥有的作用对象。'}
-            {filter.kind === 'pending' && '正在读取该文明的科技树。'}
-            {filter.kind === 'narrowed' && (
-              <>
-                只显示该文明拥有的对象。研究费用和时间不变。当前 <span className="num">{count}</span> 组。
-              </>
-            )}
-          </p>
+
+      <div className="td-aff-controls">
+        <form className="td-aff-search" role="search" aria-label="筛选作用对象" onSubmit={handleSearchSubmit}>
+          <label className="sr-only" htmlFor={searchInputId}>
+            搜索对象中英文名
+          </label>
+          <input
+            ref={searchInputRef}
+            id={searchInputId}
+            type="search"
+            className="td-aff-search-input"
+            value={draft}
+            placeholder="搜索对象中英文名"
+            onChange={(e) => setDraft(e.target.value)}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+            }}
+          />
+          {draft && (
+            <button type="button" className="td-aff-clear-input" aria-label="清空对象搜索词" onClick={handleClearSearch}>
+              <Icon name="x" />
+            </button>
+          )}
+          <button type="submit" className="td-aff-submit" aria-label="搜索对象">
+            <Icon name="search" />
+          </button>
+        </form>
+
+        {built.availableGroups.length > 1 && (
+          <div className="td-aff-groups ds-wrap" role="group" aria-label="按对象类别筛选">
+            <button type="button" className={`td-chip-btn${group === null ? ' is-on' : ''}`} aria-pressed={group === null} onClick={() => onGroupChange(null)}>
+              全部
+            </button>
+            {built.availableGroups.map((slug) => (
+              <button
+                key={slug}
+                type="button"
+                className={`td-chip-btn${group === slug ? ' is-on' : ''}`}
+                aria-pressed={group === slug}
+                data-group={slug}
+                onClick={() => onGroupChange(group === slug ? null : slug)}
+              >
+                {TECH_GROUP_TO_ZH[slug]}
+              </button>
+            ))}
+          </div>
         )}
       </div>
-      {shown.map((entry) => (
-        <RuleList key={entry.id} entry={entry} units={units} unitById={unitById} fam={fam} />
-      ))}
+
+      <div className="td-aff-meta" data-t="affects-count" role="status">
+        <span>{civZh ?? '全部文明'}</span>
+        <span> · </span>
+        <span>
+          {'命中 '}
+          <span className="num nw">{`${built.rows.length} / ${built.totalScopeGroups} 组`}</span>
+        </span>
+        {query && (
+          <span className="td-aff-active-q" data-t="active-object-query">
+            {`关键词：${query}`}
+          </span>
+        )}
+      </div>
+
+      {built.rows.length === 0 ? (
+        <div className="td-state-box ds-subcard" data-t="affects-filter-empty">
+          <p className="td-state-title">没有符合筛选条件的对象</p>
+          <p className="td-kicker">可更换关键词或类别，文明和时代将保留。</p>
+          <button
+            type="button"
+            className="ds-cta-secondary"
+            onClick={() => {
+              onClearFilters();
+              window.requestAnimationFrame(() => searchInputRef.current?.focus());
+            }}
+          >
+            清空对象筛选
+          </button>
+        </div>
+      ) : (
+        <div className="td-aff-list-wrap">
+          <div className="td-aff-col-head" aria-hidden="true">
+            <span>对象与档位</span>
+            <span>类别</span>
+            <span>效果</span>
+            <span>前后值</span>
+          </div>
+
+          {groupedVisible.map((ruleGroup) => (
+            <div className="td-aff-rule-group" key={ruleGroup.ruleId} data-t="affect-rule" data-kind={ruleGroup.ruleKind} data-rule={ruleGroup.ruleId}>
+              {ruleGroup.rows.map((row) => (
+                <TechAffectsRow
+                  key={row.rowKey}
+                  tech={tech}
+                  row={row}
+                  selectedCiv={selectedCiv}
+                  selectedTarget={selectedTarget}
+                  isSelected={row.rowKey === selectedRowKey}
+                  tiersOpen={isLineExpanded(row.rowKey)}
+                  expandedAll={expandedAll}
+                  simPending={simPending}
+                  simError={simError}
+                  simResult={simResult}
+                  onToggleLine={toggleLine}
+                  onSelectTarget={onSelectTarget}
+                  onOpenCivPicker={onOpenCivPicker}
+                  onSwitchAge={onSwitchAge}
+                  onRetrySim={onRetrySim}
+                  onCaptureLeave={onCaptureLeave}
+                />
+              ))}
+            </div>
+          ))}
+
+          {shouldFold && (
+            <div className="td-fold-foot" data-t="affects-fold-foot">
+              <span className="td-kicker">
+                {'已列 '}
+                <span className="num nw">{`${visibleRows.length}／共 ${built.rows.length} 组`}</span>
+              </span>
+              <button type="button" className="ds-cta-secondary td-expand-all-btn" onClick={() => setExpandedAllState({ key: listScopeKey, open: true })}>
+                展开全部
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

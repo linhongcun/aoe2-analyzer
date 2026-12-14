@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const CIV = 'Vikings';
 const BERSERK_ID = 'vikings-berserk-skirmisher-siege';
@@ -37,8 +38,8 @@ const ROUTES: readonly RouteDef[] = [
       { id: 6, zh: '精锐掷矛手' },
     ],
     rows: [
-      { uid: '694', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '694', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionRows: [
       { unit: 694, building: 82, count: '1' },
@@ -55,8 +56,8 @@ const ROUTES: readonly RouteDef[] = [
       { id: 567, zh: '冠军剑士' },
     ],
     rows: [
-      { uid: '492', qty: '10' },
-      { uid: '358', qty: '10' },
+      { uid: '492', qty: '15' },
+      { uid: '358', qty: '15' },
     ],
     productionRows: [
       { unit: 492, building: 87, count: '1' },
@@ -143,7 +144,7 @@ function expectVikingsProductionQuery(params: URLSearchParams, route: RouteDef):
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Vikings formation production href');
   return { duel, production };
 }
@@ -235,7 +236,7 @@ test('维京双工具默认解码、混编手换冠军重算与生产手换冠�
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     expect((await readActionHrefs(page)).duel).toBeNull();
-    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+    await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
     await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
@@ -248,21 +249,21 @@ test('维京双工具默认解码、混编手换冠军重算与生产手换冠�
     expectVikingsDuelQuery(hashParams(page), route);
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', route.rows[0]!.uid);
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', route.rows[1]!.uid);
-    await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-    await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+    await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+    await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 
     if (route.id === TARGET_ID) {
       await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
       await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '冠军剑士', '567');
       await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '492');
       await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '567');
-      await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-      await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+      await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+      await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
       const edited = decodeMixedDuel(hashParams(page));
       expect(edited.errors).toEqual([]);
       expect(edited.input.a.rows).toEqual([
-        { uid: '492', qty: '10' },
-        { uid: '567', qty: '10' },
+        { uid: '492', qty: '15' },
+        { uid: '567', qty: '15' },
       ]);
       expect(edited.input.a.techs).toEqual([]);
       await expect(page.locator('.mix-field-error')).toHaveCount(0);
@@ -273,7 +274,7 @@ test('维京双工具默认解码、混编手换冠军重算与生产手换冠�
     await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectVikingsProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {

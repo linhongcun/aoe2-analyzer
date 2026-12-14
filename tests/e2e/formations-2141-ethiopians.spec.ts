@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,14 +94,14 @@ test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线�
       const label = `${viewport.width}px ${theme}`;
       await openHash('/civs', { ready: '#grid .card', viewport, theme });
       await openHash(`/civ/Ethiopians#formation-${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}`, viewport, theme });
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeFocused();
 
       await page.goBack();
       await expect(page).toHaveURL(/#\/civs$/, { timeout: 10_000 });
 
       await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport, theme });
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
       await expect(tabs).toHaveCount(2);
@@ -111,13 +112,13 @@ test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线�
       await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${SECOND_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${SECOND_ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${SECOND_ROUTE_ID}`)).toHaveText('窄口与反高远甲切大溅射重投，按需极速弯刀反制敌炮');
       await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_WEAKNESS);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('高射速劲弩手＋长戟兵＋扭绞机手推炮');
       const weakness = page.locator('.formation-weakness p');
@@ -163,19 +164,21 @@ test('埃塞俄比亚劲弩长戟手推炮单位资料回焦与双工具等价�
         await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
         expect(new URL(page.url()).hash).toBe(`#/unit/${uid}?civ=Ethiopians`);
         await page.goBack();
-        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
       await expect(page.locator('#fm-duel')).toHaveCount(0);
-      const productionHref = await page.locator('#fm-production').getAttribute('href');
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
       expectEthiopiansProductionQuery(queryFromHref(productionHref!));
-      await page.locator('#fm-production').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectEthiopiansProductionQuery(hashParams(page));
 
-      await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport, theme });
+      await openHash(ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport, theme });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
       const duelHref = await page.locator('#fm-duel').getAttribute('href');
       expect(duelHref).toBeTruthy();
       expectEthiopiansDuelQuery(queryFromHref(duelHref!));

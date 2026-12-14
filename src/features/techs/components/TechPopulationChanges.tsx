@@ -71,7 +71,7 @@ function PopulationRuleCard({
         </span>
         <div className="td-cost-pair ds-row-sm">
           <span className="td-cost-amount num nw">1 人口</span>
-          <span className="td-cost-arrow" aria-label="改为">
+          <span className="td-cost-arrow" role="img" aria-label="改为">
             <Icon name="arrow-right" />
           </span>
           <span className="td-cost-amount is-after num nw">{group.popText}</span>

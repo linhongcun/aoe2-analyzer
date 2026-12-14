@@ -1,5 +1,6 @@
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const SERJEANT_ID = 'sicilians-serjeant-light-cavalry';
 const DONJON_ID = 'sicilians-donjon-arbalester-light-cavalry';
@@ -73,7 +74,8 @@ function expectDuelQuery(params: URLSearchParams, route: SicilianRoute): void {
   expect(decoded.input.a.civ).toBe('Sicilians');
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
-  expect(decoded.input.a.rows).toEqual(route.units.map((uid) => ({ uid, qty: '10' })));
+  const expectedQty = route.id === SERJEANT_ID ? '10' : '15';
+  expect(decoded.input.a.rows).toEqual(route.units.map((uid) => ({ uid, qty: expectedQty })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
   expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
@@ -94,7 +96,7 @@ function expectProductionQuery(params: URLSearchParams, route: SicilianRoute): v
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Sicilians formation production href');
   return { duel, production };
 }
@@ -128,7 +130,7 @@ async function expectCavalierCard(page: Page): Promise<void> {
   await expect(panel.locator(`#formation-${CAVALIER_ID}-building-1665`)).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(CAVALIER_WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 }
 
 async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
@@ -152,9 +154,10 @@ async function expectMixedRows(page: Page, route: SicilianRoute): Promise<void> 
   await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Sicilians');
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.units.length);
+  const expectedQty = route.id === SERJEANT_ID ? '10' : '15';
   for (const [index, uid] of route.units.entries()) {
     await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', uid);
-    await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue('10');
+    await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expectedQty);
   }
   await expect(page.locator('#mix-a-bldg-add')).toContainText('+ 防御建筑（0/3）');
   await expect(page.locator('#mix-b-bldg-add')).toContainText('+ 防御建筑（0/3）');
@@ -290,7 +293,7 @@ test('西西里三签持续生产均空科技、首签巨投保留且返回不�
     await openHash(routeUrl(route.id), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
     expectProductionQuery(queryFromHref(initialActions.production), route);
-    await page.locator('.formation-action-secondary').click();
+    await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectProductionQuery(hashParams(page), route);

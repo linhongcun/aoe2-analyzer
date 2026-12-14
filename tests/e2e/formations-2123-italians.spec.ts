@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,11 +70,11 @@ function enemyRoute(route: RouteDef): string {
 }
 
 function directUrlPattern(route: RouteDef): RegExp {
-  return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}$`);
+  return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}(?:&unlock=\\d+)?$`);
 }
 
 function tabUrlPattern(route: RouteDef): RegExp {
-  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}$`);
+  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}(?:&unlock=\\d+)?$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -137,7 +138,7 @@ function expectItaliansProductionQuery(params: URLSearchParams, route: RouteDef)
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Italians formation production href');
   return { duel, production };
 }
@@ -218,9 +219,11 @@ test('意大利双工具默认解码、空战斗科技与生产只带化学', as
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     expect((await readActionHrefs(page)).duel).toBeNull();
-    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+    await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
-    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openHash(enemyRoute(route), { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     const initialActions = await readActionHrefs(page);
     expect(initialActions.duel).toBeTruthy();
     expectItaliansDuelQuery(queryFromHref(initialActions.duel!), route);
@@ -237,7 +240,7 @@ test('意大利双工具默认解码、空战斗科技与生产只带化学', as
     await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectItaliansProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {

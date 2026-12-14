@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const HANDCANNON_ID = 'turks-hussar-handcannon';
 const SIPAHI_ID = 'turks-sipahi-cav-archer-field';
@@ -50,10 +51,10 @@ function expectTurksMixedDuelQuery(params: URLSearchParams, routeId: typeof HAND
         ]
       : routeId === SIPAHI_ID
         ? [
-            { uid: '474', qty: '10' },
-            { uid: '441', qty: '10' },
+            { uid: '474', qty: '15' },
+            { uid: '441', qty: '15' },
           ]
-        : [{ uid: '474', qty: '10' }],
+        : [{ uid: '474', qty: '30' }],
   );
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
@@ -91,8 +92,8 @@ function productionExpectation(routeId: string): {
 } {
   if (routeId === HANDCANNON_ID) {
     return {
-      techs: '47',
-      techIds: [47],
+      techs: '',
+      techIds: [],
       rowsText: '441:101:1,5:87:1,36:49:1',
       rows: [
         { unit: 441, building: 101, count: '1' },
@@ -132,7 +133,7 @@ function expectTurksProductionQuery(params: URLSearchParams, routeId: string): v
 }
 
 async function readProductionHref(page: Page): Promise<string> {
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Turks formation production href');
   return production;
 }
@@ -155,7 +156,7 @@ async function expectRouteCard(page: Page, route: (typeof ROUTES)[number]): Prom
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   if (route.id === EXISTING_ID) {
     await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种（按局势择一，不同时必出）');
     await expect(panel.locator('.formation-choice')).toHaveCount(2);
@@ -234,7 +235,7 @@ test('土耳其首卡混编 PK 三行与化学生产实点带入精确', async (
   await expect(page.locator('#fm-duel')).toHaveCount(0);
   expectTurksProductionQuery(queryFromHref(await readProductionHref(page)), HANDCANNON_ID);
 
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTurksProductionQuery(hashParams(page), HANDCANNON_ID);
@@ -245,7 +246,7 @@ test('土耳其首卡混编 PK 三行与化学生产实点带入精确', async (
   await expect(page.locator('#production-building-1')).toHaveValue('87');
   await expect(page.locator('#production-unit-2')).toHaveAttribute('data-value', '36');
   await expect(page.locator('#production-building-2')).toHaveValue('49');
-  expect(hashParams(page).get('techs')).toBe('47');
+  expect(hashParams(page).get('techs')).toBe('');
   await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
 
   await openHash(`${HANDCANNON_ROUTE}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
@@ -281,9 +282,9 @@ test('土耳其次卡混编与第三卡均不含苏丹亲兵替代（显式示�
   expectTurksMixedDuelQuery(hashParams(page), EXISTING_ID);
   expect(page.url()).not.toContain('557');
   await page.goBack();
-  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
 
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTurksProductionQuery(hashParams(page), EXISTING_ID);
   await expect(page.getByTestId('production-row')).toHaveCount(1);

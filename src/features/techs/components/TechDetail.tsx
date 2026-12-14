@@ -1,214 +1,340 @@
-import { useEffect } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { civByEn } from '../../../data';
-import { useCore, useTrees } from '../../../data/hooks';
-import { AGE_ZH } from '../../../domain/ratings';
-import { payoffEntryHref } from '../../../domain/ecoPayoff';
-import { buildTechCostChangeView, buildTechPopulationChangeView, classifyTechDataConsumption } from '../../../domain/techDetailCost';
-import { techEffectEntries, techTypeMark } from '../../../domain/techDetailView';
+import { useRef } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { civByEn, civs } from '../../../data';
 import { TECH_AKA } from '../../../data/aliases';
-import { AgeImg, BuildingIcon, CivIcon, TechIcon, TechLink, TechReleaseBadge } from '../../../shared/ui/art';
+import { classifyTechDataConsumption } from '../../../domain/techDetailCost';
+import { techTypeMark } from '../../../domain/techDetailView';
+import { TechReleaseBadge } from '../../../shared/ui/art';
 import { CivAvailability } from '../../../shared/ui/CivAvailability';
-import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
+import { DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
-import { DetailHero } from '../../../shared/ui/DetailHero';
 import { DetailShell } from '../../../shared/ui/DetailShell';
-import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
-import { Breadcrumbs } from '../../../shared/ui/layout';
-import NotFound from '../../../shared/ui/NotFound';
-import { Join, Linked, Loading } from '../../../shared/ui/widgets';
+import { Icon } from '../../../shared/ui/Icon';
+import { Linked, Loading } from '../../../shared/ui/widgets';
+import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
+import { extractOriginTreeCiv } from '../logic/techDetailQuery';
+import { uniqueValidCivs } from '../logic/techDetailSummary';
 import { AgeBuildingRequirements } from './AgeBuildingRequirements';
 import { BallisticsBoundaryNote } from './BallisticsBoundaryNote';
 import ChargeAttack710 from './ChargeAttack710';
 import { ConversionTechLink } from './ConversionTechLink';
 import { MarketFeeTechLinks } from './MarketFeeTechLinks';
-import TechAffects from './TechAffects';
+import { TechAffects } from './TechAffects';
 import { TechCostChanges } from './TechCostChanges';
+import { TechDetailShareCard } from './TechDetailShareCard';
+import { TechEffectsSection } from './TechEffectsSection';
+import { TechHeroCard } from './TechHeroCard';
 import { TechPopulationChanges } from './TechPopulationChanges';
+import { TechRelationsSection } from './TechRelationsSection';
 import { TechResearchSidebarCard } from './TechResearchSidebarCard';
-import '../../../shared/ui/contextLinks.css';
-import './tech-detail.css';
+import { useTechDetailController } from './useTechDetailController';
 import '../../../shared/ui/detailHeaderChips.css';
+import './tech-detail.css';
 
 export default function TechDetail() {
   const { id = '' } = useParams();
-  const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  const tab = params.get('tab');
-  const contextCiv = civByEn(params.get('civ') ?? '');
-  const core = useCore();
-  const trees = useTrees();
-  const tech = core?.techById[+id];
+  const errorListRef = useRef<HTMLDivElement>(null);
+  const ctrl = useTechDetailController(id);
 
-  useEffect(() => {
-    if (!tech) return;
-    const target = tab === 'affects' ? 'affects' : tab === 'civs' ? 'tech-civs' : null;
-    if (!target) {
-      window.scrollTo(0, 0);
-      return;
-    }
-    document.getElementById(target)?.scrollIntoView({ block: 'start' });
-  }, [tech, tab]);
-
-  if (!core)
+  if (ctrl.coreRes.pending && !ctrl.core) {
     return (
-      <section className="pane">
-        <Loading />
+      <section id="tech" className="pane td">
+        <div className="td-full-state ds-panel" role="status">
+          <Loading />
+          <p>正在读取科技资料…</p>
+        </div>
       </section>
     );
-  if (!tech) return <NotFound />;
+  }
+
+  if (ctrl.coreRes.error && !ctrl.core) {
+    return (
+      <section id="tech" className="pane td">
+        <div className="td-full-state ds-panel" role="alert">
+          <h1>科技资料加载失败</h1>
+          <button type="button" className="ds-cta-primary" onClick={ctrl.coreRes.retry}>
+            重试
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const { core, tech } = ctrl;
+  if (!core || !tech) {
+    return (
+      <section id="tech" className="pane td">
+        <div className="td-full-state ds-panel" data-t="tech-not-found">
+          <h1>未找到这项科技</h1>
+          <p className="td-kicker">这个编号在当前资料库中不存在，请返回科技目录查找。</p>
+          <Link className="ds-cta-primary" to="/techs">
+            返回科技目录
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
   const mark = techTypeMark(tech.type);
   const civsTitle = mark.kind === 'unique' ? '所属文明' : '可研究文明';
   const building = core.buildingById[tech.b];
-  const ageName = AGE_ZH[tech.age] ?? String(tech.age);
-  const aliases = TECH_AKA[tech.id]?.filter((name) => name.toLowerCase() !== tech.en.toLowerCase() && name !== tech.zh);
-  const entries = techEffectEntries(tech, core.units, core.buildings);
-  const costChanges = buildTechCostChangeView(tech, entries.length > 0, core, trees);
-  const popChanges = buildTechPopulationChangeView(tech, entries.length > 0, core, trees);
-  const consumption = classifyTechDataConsumption(tech, entries.length > 0, { unitById: core.unitById, buildingById: core.buildingById });
-  const previous = tech.pre != null ? core.techById[tech.pre] : undefined;
-  const next = core.techs.filter((item) => item.pre === tech.id);
-  const affectsParams = new URLSearchParams(params);
-  affectsParams.set('tab', 'affects');
-  const ageTech = tech.id === 101 || tech.id === 102 || tech.id === 103 ? tech.id : null;
-  const payoffHref = payoffEntryHref(tech);
-  const jump = (target: string) => document.getElementById(target)?.scrollIntoView({ block: 'start' });
+  const validCivs = uniqueValidCivs(tech.civs);
+  const aliases = TECH_AKA[tech.id]?.filter((name) => name.toLowerCase() !== tech.en.toLowerCase() && name !== tech.zh) ?? [];
+  const consumption = classifyTechDataConsumption(tech, ctrl.rawEntries.length > 0, {
+    unitById: core.unitById,
+    buildingById: core.buildingById,
+  });
+  const originTreeCivEn = extractOriginTreeCiv(ctrl.location.state);
+  const originTreeCiv = originTreeCivEn ? civByEn(originTreeCivEn) : undefined;
+
   const chapterItems: DetailChapterItem[] = [
-    { kind: 'button', id: 'tech-research', label: '研究', onClick: () => jump('tech-research') },
-    ...(costChanges ? [{ kind: 'button' as const, id: 'tech-cost-changes', label: '费用变化', onClick: () => jump('tech-cost-changes') }] : []),
-    ...(popChanges ? [{ kind: 'button' as const, id: 'tech-population-changes', label: '人口空间变化', onClick: () => jump('tech-population-changes') }] : []),
-    ...(entries.length > 0 ? [{ kind: 'button' as const, id: 'affects', label: '作用对象', onClick: () => jump('affects') }] : []),
-    ...(tech.desc.trim() ? [{ kind: 'button' as const, id: 'tech-notes', label: '说明', onClick: () => jump('tech-notes') }] : []),
-    { kind: 'button', id: 'tech-civs', label: '文明', onClick: () => jump('tech-civs') },
-    ...(previous || next.length > 0 ? [{ kind: 'button' as const, id: 'tech-links', label: '目录关联', onClick: () => jump('tech-links') }] : []),
+    { kind: 'button', id: 'tech-research', label: '效果', onClick: () => ctrl.jumpToChapter('research') },
+    ...(ctrl.costChanges ? [{ kind: 'button' as const, id: 'tech-cost-changes', label: '费用变化', onClick: () => ctrl.jumpToChapter('cost') }] : []),
+    ...(ctrl.popChanges
+      ? [{ kind: 'button' as const, id: 'tech-population-changes', label: '人口空间', onClick: () => ctrl.jumpToChapter('population') }]
+      : []),
+    ...(ctrl.rawEntries.length > 0 ? [{ kind: 'button' as const, id: 'affects', label: '作用对象', onClick: () => ctrl.jumpToChapter('affects') }] : []),
+    ...(ctrl.hasNotes ? [{ kind: 'button' as const, id: 'tech-notes', label: '说明', onClick: () => ctrl.jumpToChapter('notes') }] : []),
+    { kind: 'button', id: 'tech-links', label: '研究关系', onClick: () => ctrl.jumpToChapter('links') },
+    { kind: 'button', id: 'tech-civs', label: '文明', onClick: () => ctrl.jumpToChapter('civs') },
+    { kind: 'button', id: 'tech-history', label: '更新资料', onClick: () => ctrl.jumpToChapter('history') },
   ];
+
+  const conflictCivObjs = ctrl.conflictCivs.map((en) => civByEn(en)).filter((c): c is NonNullable<typeof c> => Boolean(c));
 
   return (
     <section id="tech" className="pane td">
       <DetailShell
         hero={
-          <DetailHero
-            artMode="content"
-            topRow={
-              <>
-                <Breadcrumbs current={tech.zh} />
-                <TreeSummaryReturn civ={contextCiv} kind="t" id={tech.id} />
-                {contextCiv && (
-                  <nav className="ctx-bar ds-surface ds-row-wrap" aria-label="文明相关入口">
-                    <Link className="ctx-civ-link ulink" to={`/civ/${contextCiv.en}`}>
-                      <CivIcon c={contextCiv} /> {contextCiv.zh}
-                    </Link>
-                  </nav>
-                )}
-              </>
-            }
-            className="td-id"
-            dataT="tech-identity"
-            media={
-              <div className="td-icon">
-                <TechIcon t={tech} big />
-              </div>
-            }
-            mediaKey={tech.id}
-            eyebrow={<p className="dh-kicker">TECHNOLOGY PROFILE</p>}
-            title={<h1>{tech.zh}</h1>}
-            subtitle={<p className="td-en">{tech.en}</p>}
-            summary={aliases?.length ? <p className="td-aka">又名：{aliases.join('、')}</p> : undefined}
-            tags={
-              <div className="td-tags">
-                <span className="td-tag" data-t="catalog-type" data-kind={mark.kind}>
-                  {mark.label}
-                </span>
-                {building ? (
-                  <Link className="td-tag" to={`/building/${building.id}`}>
-                    <BuildingIcon b={building} />
-                    {building.zh}
-                  </Link>
-                ) : (
-                  <span className="td-tag">{tech.bz}</span>
-                )}
-                <span className="td-tag" data-t="catalog-age">
-                  <AgeImg age={tech.age} />
-                  {ageName}
-                </span>
-                <span data-t="tech-release">
-                  <TechReleaseBadge t={tech} large />
-                </span>
-              </div>
-            }
-            actions={<CopyPageLink />}
+          <TechHeroCard
+            tech={tech}
+            building={building}
+            aliases={aliases}
+            entries={ctrl.rawEntries}
+            validCivCount={validCivs.length}
+            totalCivCount={civs.length}
+            originTreeCiv={originTreeCiv}
+            selectedCiv={ctrl.selectedCiv}
+            cleanShareSearch={ctrl.cleanShareSearch}
+            hasQueryError={ctrl.parsed.hasAnyError}
           />
         }
         chapterNav={<DetailChapterNav items={chapterItems} className="td-jump" routeKey={String(tech.id)} />}
+        contextBar={
+          ctrl.parsed.errors.length > 0 ? (
+            <div ref={errorListRef} className="td-query-errors ds-panel" role="alert" data-t="tech-query-errors">
+              <div className="td-query-errors-head">
+                <Icon name="triangle-alert" />
+                <strong>链接中的条件有误</strong>
+              </div>
+              <ul className="td-query-error-list">
+                {ctrl.parsed.errors.map((err, idx) => (
+                  <li key={err.id} className="td-query-error-item">
+                    <span>{err.display}</span>
+                    <button
+                      type="button"
+                      className="td-err-remove-btn"
+                      data-t="remove-param-btn"
+                      onClick={() => ctrl.handleRemoveErrorParam(err.key, idx, errorListRef.current)}
+                    >
+                      {err.removeLabel}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : undefined
+        }
         mobileOrder="aside-first"
         asideStickyMode="self"
-        aside={<TechResearchSidebarCard tech={tech} building={building} payoffHref={payoffHref} />}
-        asideLabel="科技研究档案"
+        aside={
+          <TechResearchSidebarCard
+            tech={tech}
+            core={core}
+            building={building}
+            trees={ctrl.trees}
+            treesPending={ctrl.treesRes.pending && !ctrl.trees}
+            treesError={ctrl.treesRes.error && !ctrl.trees}
+            researchPending={ctrl.researchRes.pending && !ctrl.researchMod}
+            researchError={ctrl.researchRes.error && !ctrl.researchMod}
+            selectedCiv={ctrl.selectedCiv}
+            selectedAge={ctrl.selectedAge}
+            hasConditionError={ctrl.parsed.hasConditionError}
+            qualification={ctrl.qualification}
+            priceSchedule={ctrl.priceSchedule}
+            hasEntries={ctrl.rawEntries.length > 0}
+            hasSelectedTarget={Boolean(ctrl.selectedTarget)}
+            onCivChange={ctrl.handleCivChange}
+            onAgeChange={ctrl.handleAgeChange}
+            onRetryResearch={ctrl.handleRetryResearch}
+            onToolCta={ctrl.handleToolCta}
+          />
+        }
+        asideLabel="研究条件"
         main={
           <>
-            {costChanges && (
-              <TechCostChanges key={tech.id} view={costChanges} unitById={core.unitById} buildingById={core.buildingById} techById={core.techById} />
+            <TechEffectsSection
+              tech={tech}
+              entries={ctrl.rawEntries}
+              units={core.units}
+              unitById={core.unitById}
+              fam={core.fam}
+              techs={core.techs}
+              allGroupCount={ctrl.allGroupCount}
+              scopeGroupCount={ctrl.scopeGroupCount}
+              civZh={ctrl.selectedCiv ? (civByEn(ctrl.selectedCiv)?.zh ?? ctrl.selectedCiv) : null}
+              hasPartialPreview={Boolean(ctrl.costChanges || ctrl.popChanges)}
+              hasNotes={ctrl.hasNotes}
+              onJumpNotes={() => ctrl.jumpToChapter('notes')}
+            />
+
+            {ctrl.costChanges && (
+              <TechCostChanges key={tech.id} view={ctrl.costChanges} unitById={core.unitById} buildingById={core.buildingById} techById={core.techById} />
             )}
-            {popChanges && <TechPopulationChanges key={tech.id} view={popChanges} unitById={core.unitById} buildingById={core.buildingById} />}
-            {entries.length > 0 && <TechAffects tech={tech} entries={entries} units={core.units} unitById={core.unitById} fam={core.fam} techs={core.techs} />}
-            {tech.desc.trim() && (
+
+            {ctrl.popChanges && <TechPopulationChanges key={tech.id} view={ctrl.popChanges} unitById={core.unitById} buildingById={core.buildingById} />}
+
+            {ctrl.rawEntries.length > 0 && (
+              <TechAffects
+                tech={tech}
+                core={core}
+                entries={ctrl.selectedCiv ? ctrl.civFilteredEntries : ctrl.rawEntries}
+                selectedCiv={ctrl.selectedCiv}
+                qualification={ctrl.qualification}
+                hasConditionError={ctrl.parsed.hasConditionError}
+                trees={ctrl.trees}
+                treesPending={ctrl.treesRes.pending && !ctrl.trees}
+                treesError={ctrl.treesRes.error && !ctrl.trees}
+                researchPending={ctrl.researchRes.pending && !ctrl.researchMod}
+                researchError={ctrl.researchRes.error && !ctrl.researchMod}
+                group={ctrl.parsed.group}
+                query={ctrl.parsed.q}
+                selectedTarget={ctrl.selectedTarget}
+                activeRuleId={ctrl.activeRuleId}
+                simPending={ctrl.shouldLoadSim && ctrl.simRes.pending && !ctrl.simMod}
+                simError={ctrl.shouldLoadSim && ctrl.simRes.error && !ctrl.simMod}
+                simResult={ctrl.simResult}
+                excludedNotice={ctrl.excludedNotice}
+                forceExpandedAll={ctrl.returnExpandState.key === ctrl.location.key && ctrl.returnExpandState.all}
+                forceExpandedLineKey={ctrl.returnExpandState.key === ctrl.location.key ? ctrl.returnExpandState.lineKey : null}
+                onGroupChange={ctrl.handleGroupChange}
+                onQuerySubmit={ctrl.handleQuerySubmit}
+                onClearFilters={ctrl.handleClearFilters}
+                onSelectTarget={ctrl.handleSelectTarget}
+                onClearCiv={() => ctrl.handleCivChange('')}
+                onJumpConditions={() => ctrl.scrollToElement('tech-conditions', '#affciv')}
+                onOpenCivPicker={() => {
+                  const el = document.getElementById('affciv');
+                  el?.scrollIntoView({ block: 'center' });
+                  el?.focus({ preventScroll: true });
+                  el?.click();
+                }}
+                onSwitchAge={ctrl.handleAgeChange}
+                onRetrySim={ctrl.simRes.retry}
+                onCaptureLeave={ctrl.handleCaptureLeave}
+              />
+            )}
+
+            {ctrl.hasNotes && (
               <section className="td-section ds-panel" id="tech-notes" aria-label={tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}>
-                <h2>{tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}</h2>
-                <p className="desc">
-                  <Linked text={tech.desc} nl />
-                </p>
-                <p className="td-kicker">{tech.descEn.replace(/\n/g, ' ')}</p>
+                <h2 tabIndex={-1}>{tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}</h2>
+                {tech.desc.trim() && (
+                  <>
+                    <p className="desc">
+                      <Linked text={tech.desc} nl />
+                    </p>
+                    <p className="td-kicker" lang="en">
+                      {tech.descEn.replace(/\n/g, ' ')}
+                    </p>
+                  </>
+                )}
                 {tech.id === 437 && (
                   <p className="note">
                     上方百分比为游戏内近似说明；请按具体规则的精确间隔系数阅读。
-                    <Link className="community-tool-entry" to={`/tech/${tech.id}?${affectsParams.toString()}`}>
+                    <Link className="community-tool-entry" to={`/tech/${tech.id}${ctrl.affectsHref}`}>
                       查看精确间隔与DE来源
                     </Link>
                   </p>
                 )}
                 {(tech.id === 45 || tech.id === 46) && <ConversionTechLink />}
                 <MarketFeeTechLinks techId={tech.id} />
+                {tech.id === 93 && <BallisticsBoundaryNote techs={core.techs} />}
+                {ctrl.ageTech !== null && <AgeBuildingRequirements techId={ctrl.ageTech} buildings={core.buildings} />}
+                {tech.id === 884 && <ChargeAttack710 />}
               </section>
             )}
-            {tech.id === 93 && <BallisticsBoundaryNote techs={core.techs} />}
-            {ageTech !== null && <AgeBuildingRequirements techId={ageTech} buildings={core.buildings} />}
-            {tech.id === 884 && <ChargeAttack710 />}
+
+            <TechRelationsSection
+              tech={tech}
+              selectedCiv={ctrl.selectedCiv}
+              selectedAge={ctrl.selectedAge}
+              relations={ctrl.relations}
+              pending={ctrl.researchRes.pending && !ctrl.researchMod}
+              error={ctrl.researchRes.error && !ctrl.researchMod}
+              onRetry={ctrl.handleRetryResearch}
+            />
+
             <section className="td-section ds-panel" id="tech-civs" aria-label={civsTitle}>
               <CivAvailability
                 entityKey={`tech-${tech.id}`}
                 entityKind="tech"
                 title={civsTitle}
                 headingLevel={2}
-                civs={tech.civs}
-                contextCiv={contextCiv?.en}
+                civs={validCivs}
+                contextCiv={ctrl.selectedCiv || undefined}
               />
+              {conflictCivObjs.length > 0 && (
+                <div className="td-civ-conflicts ds-subcard" data-t="civ-conflicts">
+                  <p className="td-kicker">
+                    <Icon name="triangle-alert" />
+                    <span>
+                      {'目录包含 '}
+                      <span className="num nw">{`${conflictCivObjs.length} 个`}</span>
+                      {`资格待核的文明：${conflictCivObjs.map((c) => c.zh).join('、')}。`}
+                    </span>
+                  </p>
+                  <div className="td-conflict-chips ds-wrap">
+                    {conflictCivObjs.map((c) => (
+                      <Link key={c.en} className="td-conflict-chip" to={`/civ/${c.en}`}>
+                        <span>{c.zh}</span>
+                        <span className="td-badge is-warn">待核</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
-            {(previous || next.length > 0) && (
-              <section className="td-section td-links ds-panel" id="tech-links" aria-label="目录关联">
-                <h2>目录关联</h2>
-                <p className="td-kicker">目录里记下的前后项。</p>
-                {previous && (
-                  <p>
-                    前一项 <TechLink t={previous} />
-                  </p>
-                )}
-                {next.length > 0 && (
-                  <p>
-                    后一项{' '}
-                    <Join
-                      sep=" "
-                      items={next.map((item) => (
-                        <TechLink key={item.id} t={item} />
-                      ))}
-                    />
-                  </p>
-                )}
-              </section>
-            )}
+
+            <section className="td-section ds-panel" id="tech-history" aria-label="更新资料" data-t="tech-history">
+              <div className="td-section-head">
+                <h2 tabIndex={-1}>更新资料</h2>
+                <TechReleaseBadge t={tech} large />
+              </div>
+              <p className="td-kicker">暂未收录该科技的改动记录</p>
+              <p className="td-kicker td-history-meta">
+                <span className="num nw">{`数据版本 DE ${DATA_SOURCES.patch?.build ?? ''}`}</span>
+                <span> · </span>
+                <Link className="ulink" to="/about-data">
+                  数据说明
+                </Link>
+              </p>
+            </section>
           </>
         }
-        footer={<DetailSource note={consumption.sourceNote} />}
+        footer={
+          <>
+            <TechDetailShareCard
+              tech={tech}
+              entries={ctrl.rawEntries}
+              validCivCount={validCivs.length}
+              totalCivCount={civs.length}
+              hasQueryError={ctrl.parsed.hasAnyError}
+              cleanShareSearch={ctrl.cleanShareSearch}
+              simResult={ctrl.simResult}
+            />
+            <DetailSource note={consumption.sourceNote} />
+          </>
+        }
       />
     </section>
   );

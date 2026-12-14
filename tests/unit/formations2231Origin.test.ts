@@ -86,4 +86,32 @@ describe('computeOriginChanges', () => {
       }),
     ).toEqual(['组合', '调整']);
   });
+
+  it('tracks batch total/tier/lock/unlock and production queue mutations accurately', () => {
+    expect(
+      computeOriginChanges(baseOrigin, {
+        civEn: 'Franks',
+        age: 2,
+        routeId: 'franks-feudal-scouts',
+        pick: '',
+        enemyQuery: { kind: 'none' },
+        actionQuery: { kind: 'valid', values: { tight: false, field: false } },
+        batchQuery: {
+          kind: 'valid',
+          values: {
+            total: 40,
+            shift: 5,
+            tier: 'low',
+            locks: [{ uid: 36, qty: 9 }],
+            unlockTechIds: [47],
+            hasExplicitTotal: true,
+            hasExplicitShift: true,
+            hasExplicitTier: true,
+          },
+        },
+        queueQuery: { kind: 'explicit', rows: [{ unit: 531, building: 82, count: 2 }] },
+        currentSearch: '?civ=Franks&n=40&k=5&tier=low&lock=36:9&unlock=47&queue=531:82:2',
+      }),
+    ).toEqual(['人数', '用金档', '小队锁定', '研究', '生产建筑']);
+  });
 });

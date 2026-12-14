@@ -10,6 +10,7 @@ import {
   test,
   type Page,
 } from './fixtures';
+import { readConfirmedProductionHref } from './helpers/formationActions';
 
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 390, height: 844 };
@@ -36,8 +37,8 @@ test('未知敌情无静默PK、单项大类与独立示例开关、双类禁示
   test.setTimeout(120_000);
   await openHash('/formations?civ=Britons&age=2', { ready: '#formation-britons-archer-progression', viewport: DESKTOP, theme: 'light' });
   await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.locator('#fm-production')).toHaveCount(1);
-  await expect(page.getByTestId('fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(page.getByTestId('fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
   // 打开编辑器 -> 聚焦「对面主要出什么」 -> 单击「骑兵突进」
   await page.getByTestId('fm-open-enemy-editor').click();
@@ -55,7 +56,7 @@ test('未知敌情无静默PK、单项大类与独立示例开关、双类禁示
   await expect(page.locator('#fm-duel')).toContainText('用示例试算 PK');
   const exDuel = decodeMixedDuel(queryFromHref((await page.locator('#fm-duel').getAttribute('href'))!));
   expect(exDuel.errors).toEqual([]);
-  expect(exDuel.input.a).toMatchObject({ civ: 'Britons', age: '2', techs: [], rows: [{ uid: '4', qty: '10' }] });
+  expect(exDuel.input.a).toMatchObject({ civ: 'Britons', age: '2', techs: [], rows: [{ uid: '4', qty: '30' }] });
   expect(exDuel.input.b).toMatchObject({ civ: 'Franks', age: '2', techs: [], rows: [{ uid: '448', qty: '10' }] });
 
   // 选用我方补兵 4+93 后移除示例，不再有定向 PK
@@ -187,7 +188,7 @@ test('亚美尼亚1802/359/567/921分两步、勃艮第/印度斯坦、跨代、
   const with921 = decodeMixedDuel(queryFromHref((await page.locator('#fm-duel').getAttribute('href'))!));
   expect(with921.input.a.techs).toEqual(['921']);
   expect(with921.input.b.techs).toEqual([]);
-  const armProdHref = (await page.locator('#fm-production').getAttribute('href'))!;
+  const armProdHref = await readConfirmedProductionHref(page);
   expect(armProdHref).toContain('rows=1802%3A82%3A1%2C567%3A12%3A1');
   expect(armProdHref).not.toContain('921');
 
@@ -203,38 +204,39 @@ test('亚美尼亚1802/359/567/921分两步、勃艮第/印度斯坦、跨代、
 
   // 3. 丹麦 4 行 2712+588+6+546：生产完整保留 4 行，PK fail-closed 阻断并明示 3 行上限，且 partial-notes 语义无障碍零违规
   await openHash('/formations?civ=Danes&age=4&route=danes-jomsviking-so-skirmisher&kind=siege&eg=1&act=2712.588.6.546', {
-    ready: '#fm-production',
+    ready: '#fm-production-confirm',
   });
   await expect(page.locator('#fm-duel')).toHaveCount(0);
   const partialNotes = page.locator('[role="status"] > ul.formation-partial-notes[data-testid="fm-partial-notes"]');
   await expect(partialNotes).toHaveCount(1);
-  await expect(partialNotes).toContainText('3 行上限');
+  await expect(partialNotes).toContainText('超过 3 行');
   expect(await partialNotes.getAttribute('role')).toBeNull();
   await expectAxeClean(page, { include: '[data-testid="formations-page"]', label: '丹麦 4 行部分支持态 Axe' });
-  expect(await page.locator('#fm-production').getAttribute('href')).toContain('546%3A101%3A1');
+  expect(await readConfirmedProductionHref(page)).toContain('546%3A101%3A1');
 
   // 4. 西西里无 act 独立 field=1 停 331，及敌方 Franks 569+331 显式阻断 PK 不测成纯 569
   await openHash('/formations?civ=Sicilians&age=4&route=sicilians-serjeant-light-cavalry&kind=skirm&eg=1', { ready: '#fm-duel' });
   await expect(page.locator('#fm-duel')).toContainText('仅测野战单位');
-  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机只进生产。');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 10 名不支持 PK');
   await page.getByTestId('fm-toggle-field-drop').click();
   await expect(page).toHaveURL(/field=1/);
-  expect(await page.locator('#fm-production').getAttribute('href')).not.toContain('331');
+  expect(await readConfirmedProductionHref(page)).not.toContain('331');
 
-  await openHash('/formations?civ=Turks&age=4&ec=Franks&ea=4&enemy=569.331&partner=known', { ready: '#fm-production' });
+  await openHash('/formations?civ=Turks&age=4&ec=Franks&ea=4&enemy=569.331&partner=known', { ready: '#fm-production-confirm' });
   await expect(page.locator('#fm-duel')).toHaveCount(0);
   await expect(page.getByTestId('fm-partial-notes')).toContainText('巨型投石机');
 
-  // 5. 坏参数恢复：禁用复制坏地址，保留我方生产，点「还原原组合」恢复
+  // 5. 坏参数恢复：禁用复制坏地址，点「还原原组合」恢复生产与测算
   await openHash('/formations?civ=Armenians&age=4&route=armenians-composite-bowman-infantry&ec=Japanese&ea=4&enemy=567.492&partner=known&tech=921', {
     ready: '[data-testid="fm-invalid-adjustment-banner"]',
   });
   await expect(page.getByTestId('fm-invalid-adjustment-banner')).toContainText('所选调整与当前路线或敌情不符。请还原组合后重新选用。');
   await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
   await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.locator('#fm-production')).toHaveCount(1);
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(0);
   await page.getByTestId('fm-restore-conflict').click();
   await expect(page.getByTestId('fm-invalid-adjustment-banner')).toHaveCount(0);
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
 });
 
 test('1280/390/360 双主题响应式、.num.nw 零折行、44×44 热区、分层 Esc 与 Axe 0 违规', async ({ page, openHash }) => {
@@ -305,7 +307,7 @@ test('二跳 hold+采用+清空零误报、激活态悬停高对比、键盘焦�
   await expect(page.getByTestId('fm-invalid-adjustment-banner')).toHaveCount(0);
   await expect(page.getByTestId('fm-hold-banner')).toBeVisible();
   await expect(page.getByTestId('formation-copy-link')).toBeEnabled();
-  const prodHref = (await page.locator('#fm-production').getAttribute('href'))!;
+  const prodHref = await readConfirmedProductionHref(page);
   expect(prodHref).toContain('448');
 
   // 键盘点击「还原原组合」焦点落到敌情标题而非 document.body
@@ -365,15 +367,11 @@ test('二跳 hold+采用+清空零误报、激活态悬停高对比、键盘焦�
     expect(ratio, `${theme} 激活态悬停对比度`).toBeGreaterThanOrEqual(7);
   }
 
-  // 5. 390px 移动端双实算按钮纵排全宽（非两列并排）
+  // 5. 390px 移动端双去向卡片纵排
   await openHash(turksUrl, { ready: '#fm-duel', viewport: MOBILE, theme: 'dark' });
-  const actionsBox = await page.locator('.formation-actions.has-two').boundingBox();
   const duelBox = await page.locator('#fm-duel').boundingBox();
-  const prodBox = await page.locator('#fm-production').boundingBox();
-  expect(actionsBox).toBeTruthy();
+  const prodBox = await page.locator('#fm-production-confirm').boundingBox();
   expect(duelBox).toBeTruthy();
   expect(prodBox).toBeTruthy();
   expect(prodBox!.y).toBeGreaterThanOrEqual(duelBox!.y + duelBox!.height - 1);
-  expect(Math.abs(duelBox!.width - actionsBox!.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(prodBox!.width - actionsBox!.width)).toBeLessThanOrEqual(2);
 });
