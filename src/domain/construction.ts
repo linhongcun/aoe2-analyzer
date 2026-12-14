@@ -133,6 +133,20 @@ function shapeTechsWithPrereqs(ctx: ConstructionContext, buildingId: number): Se
   for (const id of shapeTechs(buildingId)) add(id);
   return ids;
 }
+/** Returns ordered prerequisite-first shape unlock chain for a building (empty if none required). */
+export function constructionShapeUnlockChain(ctx: Pick<ConstructionContext, 'core'>, buildingId: number): number[] {
+  const ordered: number[] = [];
+  const seen = new Set<number>();
+  const visit = (id: number) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const pre = ctx.core.techById[id]?.pre;
+    if (pre) visit(pre);
+    ordered.push(id);
+  };
+  for (const id of shapeTechs(buildingId)) visit(id);
+  return ordered;
+}
 function intrinsicConstructionTechIds(ctx: ConstructionContext, config: Pick<ConstructionConfig, 'buildingId' | 'task'>): Set<number> {
   const allowed = shapeTechsWithPrereqs(ctx, config.buildingId);
   allowed.add(54);
@@ -156,12 +170,7 @@ function freeConstructionTechsWithLegal(ctx: ConstructionContext, config: Constr
 export function freeConstructionTechs(ctx: ConstructionContext, config: ConstructionConfig) {
   return freeConstructionTechsWithLegal(ctx, config, legalTechsEntry(ctx, config).ids);
 }
-function effectiveConstructionTechsWithLegal(
-  ctx: ConstructionContext,
-  config: ConstructionConfig,
-  available: ReadonlySet<number>,
-  free: ReadonlySet<number>,
-) {
+function effectiveConstructionTechsWithLegal(ctx: ConstructionContext, config: ConstructionConfig, available: ReadonlySet<number>, free: ReadonlySet<number>) {
   const selected = new Set([...config.techs, ...free].filter((id) => available.has(id)));
   const add = (id: number) => {
     const pre = ctx.core.techById[id]?.pre;
@@ -186,7 +195,14 @@ export function toggleConstructionTech(ctx: ConstructionContext, config: Constru
     free,
     removeMissing: 'any',
   });
-  return [...effectiveConstructionTechsWithLegal(ctx, { ...config, techs: [...next] }, available, freeConstructionTechsWithLegal(ctx, { ...config, techs: [...next] }, available))];
+  return [
+    ...effectiveConstructionTechsWithLegal(
+      ctx,
+      { ...config, techs: [...next] },
+      available,
+      freeConstructionTechsWithLegal(ctx, { ...config, techs: [...next] }, available),
+    ),
+  ];
 }
 /** Published ideal simultaneous-arrival rule; not an engine or pathfinding simulation. */
 export function idealConstructionSeconds(single: number, builders: number) {
@@ -447,8 +463,16 @@ function uniqueStrings(values: string[]) {
   return [...new Set(values)];
 }
 /** Stable shared-entry helper: preserves legal simulator selections and fills the complete v1 URL. */
-export function constructionLink(ctx: ConstructionContext, input: { buildingId: number; civ: string; age: number; techs?: Iterable<number> }) {
-  const config = { ...DEFAULT_CONSTRUCTION, ...input, techs: [...(input.techs ?? [])] };
+export function constructionLink(
+  ctx: ConstructionContext,
+  input: { buildingId: number; civ: string; age: number; techs?: Iterable<number>; hasTownCenter?: boolean },
+) {
+  const config = {
+    ...DEFAULT_CONSTRUCTION,
+    ...input,
+    ...(input.hasTownCenter !== undefined ? { hasTownCenter: input.hasTownCenter } : {}),
+    techs: [...(input.techs ?? [])],
+  };
   const legal = legalTechsEntry(ctx, config).ids;
   config.techs = config.techs.filter((id) => legal.has(id));
   return '/construction?' + encodeConstruction(config);

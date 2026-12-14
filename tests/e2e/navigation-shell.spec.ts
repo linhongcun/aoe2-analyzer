@@ -325,24 +325,30 @@ test('详情纯内容卡：三类页边界、移动操作、上下文与形态�
     expect([16, 20], route).toContain(Math.round(gap));
   }
 
-  const mobileCopyRoutes = [
-    ['/building/82', '#building h1'],
-    ['/tech/15', '#tech h1'],
-  ] as const;
+  const mobileCopyRoutes = [['/tech/15', '#tech h1']] as const;
   for (const width of [390, 360] as const) {
-    await openHash('/unit/77', { ready: '#unit h1', viewport: { width, height: 844 } });
-    await expectNoHorizontalOverflow(page);
-    await expect(page.locator('#unit .ud-hero-stats')).toBeVisible();
-    const unitCrumbHit = await page
-      .locator('.dh-hero-content nav.crumbs a')
-      .first()
-      .evaluate((link) => {
-        const rect = link.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return { height: rect.height, hit: hit === link || link.contains(hit) };
-      });
-    expect(unitCrumbHit.height, '/unit/77').toBeGreaterThanOrEqual(44);
-    expect(unitCrumbHit.hit, '/unit/77').toBe(true);
+    for (const [route, ready, statSel] of [
+      ['/unit/77', '#unit h1', '#unit .ud-hero-stats'],
+      ['/building/82', '#building h1', '#building .bd-hero-stats'],
+    ] as const) {
+      await openHash(route, { ready, viewport: { width, height: 844 } });
+      await expectNoHorizontalOverflow(page);
+      await expect(page.locator(statSel)).toBeVisible();
+      if (route === '/building/82') {
+        await expect(page.locator('#building .bd-hero-stats button')).toHaveCount(4);
+        await expect(page.locator('#building .dh-actions .detail-copy-button')).toHaveCount(0);
+      }
+      const crumbHit = await page
+        .locator('.dh-hero-content nav.crumbs a')
+        .first()
+        .evaluate((link) => {
+          const rect = link.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return { height: rect.height, hit: hit === link || link.contains(hit) };
+        });
+      expect(crumbHit.height, route).toBeGreaterThanOrEqual(44);
+      expect(crumbHit.hit, route).toBe(true);
+    }
 
     const copyXs: number[] = [];
     for (const [route, ready] of mobileCopyRoutes) {
@@ -364,8 +370,9 @@ test('详情纯内容卡：三类页边界、移动操作、上下文与形态�
       expect(crumbHit.height, route).toBeGreaterThanOrEqual(44);
       expect(crumbHit.hit, route).toBe(true);
     }
-    const [buildingCopyX, techCopyX] = copyXs;
-    expect(Math.abs(techCopyX! - buildingCopyX!)).toBeLessThanOrEqual(1);
+    if (copyXs.length >= 2) {
+      expect(Math.abs(copyXs[1]! - copyXs[0]!)).toBeLessThanOrEqual(1);
+    }
   }
 
   await openHash('/tech/15?civ=Britons', { ready: '#tech h1', viewport: { width: 1280, height: 900 } });
@@ -421,7 +428,7 @@ test('复制链接回退浮层保持视口内且不被吸顶栏遮挡', async ({
     const denied = { writeText: () => Promise.reject(new Error('clipboard denied')) };
     Object.defineProperty(window.navigator, 'clipboard', { configurable: true, get: () => denied });
   });
-  await openHash('/building/82', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
+  await openHash('/tech/15', { ready: '#tech h1', viewport: { width: 1280, height: 900 } });
   await page.locator('.dh-actions .detail-copy-button').first().click();
   const fallback = page.locator('.detail-copy-fallback').first();
   await expect(fallback).toBeVisible();
@@ -532,10 +539,7 @@ test.describe('懒加载分包 404 自动恢复与顶层 ErrorBoundary（允许�
       const raw = await response.text();
       const nsMatch = /Object\.defineProperty\(\{__proto__:null,default:(\w+)\}/.exec(raw);
       const body = nsMatch
-        ? raw.replace(
-            nsMatch[0],
-            'Object.defineProperty({__proto__:null,default:function BrokenFormations(){throw new TypeError("Simulated render crash");}}',
-          )
+        ? raw.replace(nsMatch[0], 'Object.defineProperty({__proto__:null,default:function BrokenFormations(){throw new TypeError("Simulated render crash");}}')
         : 'export default function BrokenFormations() { throw new TypeError("Simulated render crash"); }';
       await route.fulfill({
         status: 200,

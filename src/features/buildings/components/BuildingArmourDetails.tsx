@@ -17,7 +17,7 @@ export function BuildingArmourDetails({
 
   return (
     <details key={buildingId} className="bd-armour-details" open={open} onToggle={(event) => onOpenChange(event.currentTarget.open)}>
-      <summary aria-label="基础护甲类别">
+      <summary>
         <span>基础护甲类别</span>
         <span className="bd-armour-action" aria-hidden="true">
           <span className="bd-armour-action-expand">展开</span>
