@@ -15,6 +15,8 @@ import {
   buildTechEffectHighlights,
   buildTechHeroHighlight,
   buildWheelbarrowCarryNote,
+  resolveSelectedAffectedRowKey,
+  resolveTargetEntry,
   techAgeTagLabel,
   uniqueValidCivs,
 } from '../../src/features/techs/logic/techDetailSummary';
@@ -383,5 +385,72 @@ describe('科技详情 #2244 纯领域与数据核验', () => {
     expect(filtered.totalScopeGroups).toBe(3);
     expect(filtered.rows.length).toBe(0);
     expect(filtered.availableGroups).toContain('archer');
+  });
+
+  it('跨规则同目标唯一命中（608/199/624）与多加成行键唯一（463 酋长）', () => {
+    const civList = civs.map((c) => c.en);
+    const listRows = (techId: number, civEn: string, target: { kind: 'u' | 'b'; id: number; raw: string }) => {
+      const tech = CORE.techById[techId]!;
+      const entries = applyTechCivFilter(civEn, tech.civs, civList, techEffectEntries(tech, CORE.units, CORE.buildings), civStatus(trees, civEn)).entries;
+      const rows = buildAffectedList({
+        tech,
+        entries,
+        units: CORE.units,
+        unitById: CORE.unitById,
+        fam: CORE.fam,
+        techs: CORE.techs,
+        group: null,
+        query: '',
+        selectedTarget: target,
+      }).rows;
+      return { tech, entries, rows };
+    };
+
+    // 608 射箭槽 · 不列颠瞭望箭塔 b79：多条规则含 b79，按 activeRuleId 仅选 1 行
+    const arrow = listRows(608, 'Britons', { kind: 'b', id: 79, raw: 'b79' });
+    const b79Rows = arrow.rows.filter((r) => r.targetIds.includes('b79'));
+    expect(b79Rows.length).toBeGreaterThan(1);
+    expect(resolveSelectedAffectedRowKey(arrow.rows, { kind: 'b', id: 79, raw: 'b79' }, null)).toBe(b79Rows[0]!.rowKey);
+    expect(resolveSelectedAffectedRowKey(arrow.rows, { kind: 'b', id: 79, raw: 'b79' }, b79Rows[1]!.ruleId)).toBe(b79Rows[1]!.rowKey);
+
+    // 199 箭羽 · 马来船坞 b45：默认取首条基础规则（ready），显式选组合规则 combo-23 时返回 combo-only
+    const fletch = listRows(199, 'Malay', { kind: 'b', id: 45, raw: 'b45' });
+    const baseEntry = resolveTargetEntry(fletch.entries, { kind: 'b', id: 45, raw: 'b45' }, null)!;
+    const comboEntry = resolveTargetEntry(fletch.entries, { kind: 'b', id: 45, raw: 'b45' }, 'combo-23')!;
+    expect(baseEntry.kind).toBe('base');
+    expect(comboEntry.kind).toBe('combo');
+    const simOpts = { tech: fletch.tech, targetKind: 'b' as const, targetId: 45, civEn: 'Malay', selectedAge: 4, techEarliestAge: 2, core: CORE, trees };
+    expect(evaluateTechInlineSim({ ...simOpts, entry: baseEntry }).kind).toBe('ready');
+    const comboSim = evaluateTechInlineSim({ ...simOpts, entry: comboEntry });
+    expect(comboSim.kind).toBe('combo-only');
+    if (comboSim.kind === 'combo-only') expect(comboSim.message).toContain('海上霸主');
+
+    // 624 海上霸主 · 马来船坞 b45：多条组合规则仅唯一选中 1 行
+    const thal = listRows(624, 'Malay', { kind: 'b', id: 45, raw: 'b45' });
+    const b45ThalRows = thal.rows.filter((r) => r.targetIds.includes('b45'));
+    expect(b45ThalRows.length).toBeGreaterThan(1);
+    expect(resolveSelectedAffectedRowKey(thal.rows, { kind: 'b', id: 45, raw: 'b45' }, b45ThalRows[1]!.ruleId)).toBe(b45ThalRows[1]!.rowKey);
+
+    // 463 酋长 · 维京狂战士 u692：多条 bonus 行的 key 全部唯一且使用 bonus: 前缀
+    const chieftains = CORE.techById[463]!;
+    const chiefEntry = techEffectEntries(chieftains, CORE.units, CORE.buildings).find((e) => e.units.some((u) => u.id === 692))!;
+    const chiefSim = evaluateTechInlineSim({
+      tech: chieftains,
+      entry: chiefEntry,
+      targetKind: 'u',
+      targetId: 692,
+      civEn: 'Vikings',
+      selectedAge: 3,
+      techEarliestAge: 3,
+      core: CORE,
+      trees,
+    });
+    expect(chiefSim.kind).toBe('ready');
+    if (chiefSim.kind === 'ready') {
+      const keys = chiefSim.rows.map((r) => r.key);
+      expect(keys.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(keys.every((k) => k.startsWith('bonus:'))).toBe(true);
+    }
   });
 });

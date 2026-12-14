@@ -14,13 +14,14 @@ export interface TechAffectsRowProps {
   readonly row: AffectedRowItem;
   readonly selectedCiv: string;
   readonly selectedTarget: TechTargetRef | null;
+  readonly isSelected: boolean;
   readonly tiersOpen: boolean;
   readonly expandedAll: boolean;
   readonly simPending: boolean;
   readonly simError: boolean;
   readonly simResult: TechInlineSimResult | null;
   readonly onToggleLine: (rowKey: string) => void;
-  readonly onSelectTarget: (targetToken: string | null) => void;
+  readonly onSelectTarget: (targetToken: string | null, ruleId?: string | null) => void;
   readonly onOpenCivPicker: () => void;
   readonly onSwitchAge: (age: number) => void;
   readonly onRetrySim: () => void;
@@ -38,6 +39,7 @@ export function TechAffectsRow({
   row,
   selectedCiv,
   selectedTarget,
+  isSelected,
   tiersOpen,
   expandedAll,
   simPending,
@@ -50,7 +52,7 @@ export function TechAffectsRow({
   onRetrySim,
   onCaptureLeave,
 }: TechAffectsRowProps) {
-  const isRowSelected = selectedTarget !== null && row.targetIds.includes(selectedTarget.raw);
+  const isRowSelected = isSelected && selectedTarget !== null;
   const extraTiersCount = row.tiers && row.tiers.length > 1 ? row.tiers.length - 1 : 0;
   const primaryToken = row.kind === 'building' ? `b${row.building!.id}` : `u${row.primaryUnit!.id}`;
   const activeSimToken = isRowSelected ? selectedTarget!.raw : primaryToken;
@@ -128,7 +130,7 @@ export function TechAffectsRow({
               className="td-sim-btn is-active"
               aria-expanded={true}
               aria-label={`收起 ${activeSimName} 试算`}
-              onClick={() => onSelectTarget(null)}
+              onClick={() => onSelectTarget(null, null)}
             >
               收起
             </button>
@@ -140,7 +142,7 @@ export function TechAffectsRow({
               aria-label={`试算 ${activeSimName}`}
               data-t="row-sim-btn"
               data-target={primaryToken}
-              onClick={() => onSelectTarget(primaryToken)}
+              onClick={() => onSelectTarget(primaryToken, row.ruleId)}
             >
               试算
             </button>
@@ -152,7 +154,7 @@ export function TechAffectsRow({
         <div className="td-tiers-drawer" id={tiersRegionId} data-t="tiers-drawer">
           {row.tiers!.map((tier) => {
             const token = `u${tier.unit.id}`;
-            const tierSelected = selectedTarget?.raw === token;
+            const tierSelected = isRowSelected && selectedTarget?.raw === token;
             const tierHref =
               selectedCiv && tier.unit.civs.includes(selectedCiv) ? `/unit/${tier.unit.id}?civ=${encodeURIComponent(selectedCiv)}` : `/unit/${tier.unit.id}`;
             return (
@@ -180,7 +182,7 @@ export function TechAffectsRow({
                   type="button"
                   className={`td-sim-btn td-tier-sim-btn${tierSelected ? ' is-active' : ''}`}
                   aria-label={tierSelected ? `收起 ${tier.unit.zh} 试算` : `试算 ${tier.unit.zh}`}
-                  onClick={() => onSelectTarget(tierSelected ? null : token)}
+                  onClick={() => onSelectTarget(tierSelected ? null : token, tierSelected ? null : row.ruleId)}
                 >
                   {tierSelected ? '收起' : '试算'}
                 </button>
@@ -200,7 +202,7 @@ export function TechAffectsRow({
           onRetry={onRetrySim}
           onOpenCivPicker={onOpenCivPicker}
           onSwitchAge={onSwitchAge}
-          onClose={() => onSelectTarget(null)}
+          onClose={() => onSelectTarget(null, null)}
           onLeaveWithAnchor={(triggerSelector, e) =>
             onCaptureLeave({
               rowKey: row.rowKey,

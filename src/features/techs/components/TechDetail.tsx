@@ -210,6 +210,7 @@ export default function TechDetail() {
                 group={ctrl.parsed.group}
                 query={ctrl.parsed.q}
                 selectedTarget={ctrl.selectedTarget}
+                activeRuleId={ctrl.activeRuleId}
                 simPending={ctrl.shouldLoadSim && ctrl.simRes.pending && !ctrl.simMod}
                 simError={ctrl.shouldLoadSim && ctrl.simRes.error && !ctrl.simMod}
                 simResult={ctrl.simResult}
@@ -328,6 +329,7 @@ export default function TechDetail() {
               validCivCount={validCivs.length}
               totalCivCount={civs.length}
               hasQueryError={ctrl.parsed.hasAnyError}
+              cleanShareSearch={ctrl.cleanShareSearch}
               simResult={ctrl.simResult}
             />
             <DetailSource note={consumption.sourceNote} />

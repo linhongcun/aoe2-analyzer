@@ -4,7 +4,7 @@ import type { TechEffectEntry } from '../../../domain/techDetailView';
 import type { Tech, Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { TECH_GROUP_TO_ZH, type TechGroupSlug, type TechTargetRef } from '../logic/techDetailQuery';
-import { buildAffectedList, type AffectedRowItem } from '../logic/techDetailSummary';
+import { buildAffectedList, resolveSelectedAffectedRowKey, type AffectedRowItem } from '../logic/techDetailSummary';
 import type { TechInlineSimResult } from '../logic/techInlineSimEngine';
 import type { TechQualificationResult } from '../logic/techResearchEngine';
 import { TechAffectsRow } from './TechAffectsRow';
@@ -27,6 +27,7 @@ export interface TechAffectsProps {
   readonly group: TechGroupSlug | null;
   readonly query: string;
   readonly selectedTarget: TechTargetRef | null;
+  readonly activeRuleId: string | null;
   readonly simPending: boolean;
   readonly simError: boolean;
   readonly simResult: TechInlineSimResult | null;
@@ -36,7 +37,7 @@ export interface TechAffectsProps {
   readonly onGroupChange: (group: TechGroupSlug | null) => void;
   readonly onQuerySubmit: (q: string) => void;
   readonly onClearFilters: () => void;
-  readonly onSelectTarget: (targetToken: string | null) => void;
+  readonly onSelectTarget: (targetToken: string | null, ruleId?: string | null) => void;
   readonly onClearCiv: () => void;
   readonly onJumpConditions: () => void;
   readonly onOpenCivPicker: () => void;
@@ -65,6 +66,7 @@ export function TechAffects({
   group,
   query,
   selectedTarget,
+  activeRuleId,
   simPending,
   simError,
   simResult,
@@ -117,10 +119,12 @@ export function TechAffects({
     [tech, entries, core.units, core.unitById, core.fam, core.techs, group, query, selectedTarget],
   );
 
+  const selectedRowKey = useMemo(() => resolveSelectedAffectedRowKey(built.rows, selectedTarget, activeRuleId), [built.rows, selectedTarget, activeRuleId]);
+
   const selectedTargetRowIndex = useMemo(() => {
-    if (!selectedTarget) return -1;
-    return built.rows.findIndex((row) => row.targetIds.includes(selectedTarget.raw));
-  }, [built.rows, selectedTarget]);
+    if (!selectedRowKey) return -1;
+    return built.rows.findIndex((row) => row.rowKey === selectedRowKey);
+  }, [built.rows, selectedRowKey]);
 
   const shouldFold = !expandedAll && built.rows.length > FOLD_THRESHOLD && selectedTargetRowIndex < FOLD_VISIBLE;
   const visibleRows = useMemo(() => (shouldFold ? built.rows.slice(0, FOLD_VISIBLE) : built.rows), [built.rows, shouldFold]);
@@ -365,6 +369,7 @@ export function TechAffects({
                   row={row}
                   selectedCiv={selectedCiv}
                   selectedTarget={selectedTarget}
+                  isSelected={row.rowKey === selectedRowKey}
                   tiersOpen={isLineExpanded(row.rowKey)}
                   expandedAll={expandedAll}
                   simPending={simPending}

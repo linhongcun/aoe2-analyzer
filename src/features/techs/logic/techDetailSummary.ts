@@ -287,3 +287,33 @@ export function buildAffectedList(input: {
     availableGroups,
   };
 }
+
+/** 从跨规则池中唯一匹配目标所在规则：优先命中用户点击的 activeRuleId，找不到再回退首个含该目标的规则。 */
+export function resolveTargetEntry(
+  pool: readonly TechEffectEntry[],
+  selectedTarget: TechTargetRef | null,
+  activeRuleId: string | null,
+): TechEffectEntry | null {
+  if (!selectedTarget) return null;
+  const matchesTarget = (entry: TechEffectEntry) =>
+    selectedTarget.kind === 'u' ? entry.units.some((u) => u.id === selectedTarget.id) : entry.buildings.some((b) => b.id === selectedTarget.id);
+  if (activeRuleId) {
+    const exact = pool.find((entry) => entry.id === activeRuleId && matchesTarget(entry));
+    if (exact) return exact;
+  }
+  return pool.find(matchesTarget) ?? null;
+}
+
+/** 唯一选中单行 rowKey：跨规则含同一目标时，优先命中 activeRuleId，否则仅落于首个匹配行。 */
+export function resolveSelectedAffectedRowKey(
+  rows: readonly AffectedRowItem[],
+  selectedTarget: TechTargetRef | null,
+  activeRuleId: string | null,
+): string | null {
+  if (!selectedTarget) return null;
+  if (activeRuleId) {
+    const exact = rows.find((row) => row.ruleId === activeRuleId && row.targetIds.includes(selectedTarget.raw));
+    if (exact) return exact.rowKey;
+  }
+  return rows.find((row) => row.targetIds.includes(selectedTarget.raw))?.rowKey ?? null;
+}

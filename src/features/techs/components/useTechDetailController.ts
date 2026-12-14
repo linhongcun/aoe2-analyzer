@@ -18,6 +18,7 @@ import {
   type TechQueryPatch,
   type TechTabSlug,
 } from '../logic/techDetailQuery';
+import { resolveTargetEntry } from '../logic/techDetailSummary';
 
 type ResearchEngineMod = typeof import('../logic/techResearchEngine');
 type InlineSimEngineMod = typeof import('../logic/techInlineSimEngine');
@@ -131,15 +132,16 @@ export function useTechDetailController(idParam: string) {
     [core, selectedCiv, qualification?.status, civFilteredEntries],
   );
 
+  const [activeRuleState, setActiveRuleState] = useState<{ techId: number | null; target: string; ruleId: string } | null>(null);
+  const activeRuleId =
+    tech && selectedTarget && activeRuleState && activeRuleState.techId === tech.id && activeRuleState.target === selectedTarget.raw
+      ? activeRuleState.ruleId
+      : null;
+
   const matchedTargetEntry = useMemo(() => {
-    if (!selectedTarget) return null;
     const pool = selectedCiv ? civFilteredEntries : rawEntries;
-    return (
-      pool.find((entry) =>
-        selectedTarget.kind === 'u' ? entry.units.some((u) => u.id === selectedTarget.id) : entry.buildings.some((b) => b.id === selectedTarget.id),
-      ) ?? null
-    );
-  }, [selectedTarget, selectedCiv, civFilteredEntries, rawEntries]);
+    return resolveTargetEntry(pool, selectedTarget, activeRuleId);
+  }, [selectedTarget, selectedCiv, civFilteredEntries, rawEntries, activeRuleId]);
 
   const simResult = useMemo(() => {
     if (!tech || !core || !selectedTarget || !matchedTargetEntry) return null;
@@ -224,11 +226,16 @@ export function useTechDetailController(idParam: string) {
   const handleQuerySubmit = useCallback((nextQ: string) => patchQuery({ q: nextQ || null }), [patchQuery]);
   const handleClearFilters = useCallback(() => patchQuery({ q: null, group: null }), [patchQuery]);
   const handleSelectTarget = useCallback(
-    (token: string | null) => {
+    (token: string | null, ruleId?: string | null) => {
       setExcludedNotice('');
+      if (token && ruleId && tech) {
+        setActiveRuleState({ techId: tech.id, target: token, ruleId });
+      } else {
+        setActiveRuleState(null);
+      }
       patchQuery({ target: token });
     },
-    [patchQuery, setExcludedNotice],
+    [patchQuery, setExcludedNotice, tech],
   );
 
   const handleRemoveErrorParam = useCallback(
@@ -391,6 +398,7 @@ export function useTechDetailController(idParam: string) {
     selectedCiv,
     selectedAge,
     selectedTarget,
+    activeRuleId,
     qualification,
     conflictCivs,
     relations,

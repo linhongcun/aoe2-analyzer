@@ -134,6 +134,29 @@ test('独轮推车骡车边界、救赎纯说明态、铸铁前置、瞭望箭�
   // 钓线 906 与箭羽目录关联非前置说明
   await openHash('/tech/906', { ready: '[data-t="catalog-pre-not-req"]', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="catalog-pre-not-req"]')).toContainText('箭羽是目录前一项，研究钓线不要求先研究箭羽');
+
+  // 跨规则同目标严格仅展开 1 个行内试算面板：射箭槽 608 / 箭羽 199 组合行 / 海上霸主 624
+  await openHash('/tech/608?civ=Britons&age=4&target=b79', { ready: '[data-t="inline-sim-panel"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toHaveCount(1);
+  await expect(page.locator('#affects .td-aff-row-block.is-selected')).toHaveCount(1);
+
+  await openHash('/tech/199?civ=Malay&age=4', { ready: '#affects [data-row-key="combo-23:b:45"]', viewport: { width: 1280, height: 900 } });
+  await page.locator('#affects [data-row-key="combo-23:b:45"] [data-t="row-sim-btn"]').click();
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toHaveCount(1);
+  await expect(page.locator('#affects .td-aff-row-block.is-selected')).toHaveCount(1);
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toHaveAttribute('data-state', 'combo-only');
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toContainText('海上霸主');
+
+  await openHash('/tech/624?civ=Malay&age=4&target=b45', { ready: '[data-t="inline-sim-panel"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toHaveCount(1);
+  await expect(page.locator('#affects .td-aff-row-block.is-selected')).toHaveCount(1);
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toHaveAttribute('data-state', 'combo-only');
+
+  // 酋长 463 多加成行：data-stat 键全部唯一
+  await openHash('/tech/463?civ=Vikings&age=3&target=u692', { ready: '[data-t="inline-sim-panel"]', viewport: { width: 1280, height: 900 } });
+  const statKeys = await page.locator('[data-t="inline-sim-row"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-stat')));
+  expect(statKeys.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(statKeys).size).toBe(statKeys.length);
 });
 
 test('URL 错误恢复、ShareImage 切对象清空（22 -> 435）与科技树来源 390 返回保真', async ({ page, openHash }) => {
@@ -141,6 +164,26 @@ test('URL 错误恢复、ShareImage 切对象清空（22 -> 435）与科技树�
     ready: '[data-t="tech-query-errors"]',
     viewport: { width: 1280, height: 900 },
   });
+  // 非法参数态下页头 CopyPageLink 与页尾 ShareImage 均复制相同洁净静态链接
+  await page.evaluate(() => {
+    const copied: string[] = [];
+    (window as unknown as { __copiedLinks: string[] }).__copiedLinks = copied;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          copied.push(text);
+        },
+      },
+    });
+  });
+  await page.locator('.dh-actions .detail-copy-button').click();
+  await page.locator('.page-share').getByRole('button', { name: '复制页面链接', exact: true }).click();
+  const copiedLinks = await page.evaluate(() => (window as unknown as { __copiedLinks: string[] }).__copiedLinks);
+  expect(copiedLinks).toHaveLength(2);
+  expect(copiedLinks[0]).toBe(copiedLinks[1]);
+  expect(copiedLinks[0]).toMatch(/\/tech\/435\/\?civ=Mongols$/);
+
   const errBox = page.locator('[data-t="tech-query-errors"]');
   await expect(errBox).toContainText('时代重复 · 3、4');
   await expect(errBox).toContainText('对象无效 · u99999');
@@ -160,21 +203,17 @@ test('URL 错误恢复、ShareImage 切对象清空（22 -> 435）与科技树�
   await expect(page.locator('#tech h1')).toContainText('血统');
   await expect(page.locator('.share-preview img')).toHaveCount(0);
 
-  // 390 手机从法兰克科技树进入血统并切中国：返回法兰克科技树仍保真
+  // 390 手机从法兰克科技树不可用项汇总进入血统并切中国：返回法兰克科技树仍保真
   await openHash('/civ/Franks#techtree', { ready: '.tree .tcell', viewport: { width: 390, height: 844 } });
-  const node = page.locator('.tree .tcell[data-id="435"], .tree button[data-id="435"]').first();
-  if (await node.count()) {
-    await node.click();
-    const detailLink = page.locator('a[href*="/tech/435"]').first();
-    if (await detailLink.isVisible()) {
-      await detailLink.click();
-      await expect(page.locator('#tech h1')).toContainText('血统');
-      await pickCiv(page, '#affciv', 'Chinese');
-      await expect(page.locator('.tree-summary-return')).toContainText('返回法兰克科技树');
-      await page.locator('.tree-summary-return').click();
-      await expect(page).toHaveURL(/#\/civ\/Franks#techtree/);
-    }
-  }
+  await page.getByRole('button', { name: '不可用项汇总', exact: true }).click();
+  const bloodlinesLink = page.locator('.tsum-item[href*="/tech/435"]').first();
+  await expect(bloodlinesLink).toBeVisible();
+  await bloodlinesLink.click();
+  await expect(page.locator('#tech h1')).toContainText('血统');
+  await pickCiv(page, '#affciv', 'Chinese');
+  await expect(page.locator('.tree-summary-return')).toContainText('返回法兰克科技树');
+  await page.locator('.tree-summary-return').click();
+  await expect(page).toHaveURL(/#\/civ\/Franks#techtree/);
 });
 
 test('双宽双主题无障碍门禁：Axe WCAG 2A/2AA/2.1A/2.1AA 0 违规、ul/ol[role="status"]=0 与 390 零溢出零拆行', async ({ page, openHash }) => {

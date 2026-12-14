@@ -14,6 +14,7 @@ export interface TechDetailShareCardProps {
   readonly validCivCount: number;
   readonly totalCivCount: number;
   readonly hasQueryError: boolean;
+  readonly cleanShareSearch: string;
   readonly simResult: TechInlineSimResult | null;
 }
 
@@ -26,7 +27,7 @@ function compactCost(cost: Cost): string {
   return parts.length ? parts.join(' ') : '0 资源';
 }
 
-export function TechDetailShareCard({ tech, entries, validCivCount, totalCivCount, hasQueryError, simResult }: TechDetailShareCardProps) {
+export function TechDetailShareCard({ tech, entries, validCivCount, totalCivCount, hasQueryError, cleanShareSearch, simResult }: TechDetailShareCardProps) {
   const icon = `img/techs/${tech.pic}.webp`;
   const patch = DATA_SOURCES.patch?.build ?? '';
 
@@ -50,7 +51,7 @@ export function TechDetailShareCard({ tech, entries, validCivCount, totalCivCoun
 
     return (
       <div className="page-share td-share-wrap" data-t="tech-share-card" data-share-mode="sim">
-        <ShareImage title={title} stats={stats} icon={icon} note={note} footerNote={footerNote} copyLabel="复制页面链接" />
+        <ShareImage title={title} stats={stats} icon={icon} note={note} footerNote={footerNote} copyLabel="复制页面链接" searchOverride={cleanShareSearch} />
       </div>
     );
   }
@@ -68,7 +69,7 @@ export function TechDetailShareCard({ tech, entries, validCivCount, totalCivCoun
 
   return (
     <div className="page-share td-share-wrap" data-t="tech-share-card" data-share-mode="catalog">
-      <ShareImage title={title} stats={stats} icon={icon} note={note} footerNote={footerNote} copyLabel="复制页面链接" />
+      <ShareImage title={title} stats={stats} icon={icon} note={note} footerNote={footerNote} copyLabel="复制页面链接" searchOverride={cleanShareSearch} />
     </div>
   );
 }

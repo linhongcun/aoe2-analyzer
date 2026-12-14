@@ -118,14 +118,14 @@ function fmtPct(before: number, diff: number): string | null {
   return `${sign}${Number.isInteger(abs) ? String(abs) : abs.toFixed(1)}%`;
 }
 
-function buildScalarDiffRow(statKey: string, before: number, after: number, labelOverride?: string): SimStatDiffRow {
+function buildScalarDiffRow(statKey: string, before: number, after: number, labelOverride?: string, keyOverride?: string): SimStatDiffRow {
   const meta = STAT_META[statKey] ?? { label: statKey, unit: '', digits: 2 };
   const diff = after - before;
   const changed = Math.abs(diff) > 1e-9;
   const scaledBefore = statKey === 'bdr' ? before * 100 : before;
   const scaledDiff = statKey === 'bdr' ? diff * 100 : diff;
   return {
-    key: statKey,
+    key: keyOverride ?? statKey,
     label: labelOverride ?? meta.label,
     beforeText: `${fmtNum(before, statKey)}${meta.unit}`,
     afterText: `${fmtNum(after, statKey)}${meta.unit}`,
@@ -157,7 +157,7 @@ function collectStatRows(
       }
       const bVal = before.bonus[fx.vs] ?? 0;
       const aVal = after.bonus[fx.vs] ?? 0;
-      rows.push(buildScalarDiffRow('atk', bVal, aVal, `对${fx.vs}加成`));
+      rows.push(buildScalarDiffRow('atk', bVal, aVal, `对${fx.vs}加成`, k));
       continue;
     }
     if (fx.s === 'armc') {
@@ -170,7 +170,7 @@ function collectStatRows(
       }
       const bVal = before.armc[fx.vs] ?? 0;
       const aVal = after.armc[fx.vs] ?? 0;
-      rows.push(buildScalarDiffRow('ma', bVal, aVal, `护甲「${fx.vs}」`));
+      rows.push(buildScalarDiffRow('ma', bVal, aVal, `护甲「${fx.vs}」`, k));
       continue;
     }
     if (fx.s === 'ca') {
@@ -320,7 +320,7 @@ export function evaluateTechInlineSim(input: {
         const bv = bCost.cost[r] ?? 0;
         const av = aCost.cost[r] ?? 0;
         if (bv !== av) {
-          rows.push(buildScalarDiffRow('hp', bv, av, `${RES_ZH[r]}费用`));
+          rows.push(buildScalarDiffRow('hp', bv, av, `${RES_ZH[r]}费用`, `cost:${r}`));
         }
       }
     }
@@ -439,7 +439,7 @@ export function evaluateTechInlineSim(input: {
       const bv = bCost.cost[r] ?? 0;
       const av = aCost.cost[r] ?? 0;
       if (bv !== av) {
-        rows.push(buildScalarDiffRow('hp', bv, av, `${RES_ZH[r]}造价`));
+        rows.push(buildScalarDiffRow('hp', bv, av, `${RES_ZH[r]}造价`, `cost:${r}`));
       }
     }
   }
