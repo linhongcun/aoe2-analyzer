@@ -1440,6 +1440,10 @@
   align-items: stretch;
   min-height: 44px;
 }
+/* issue 2229 评审7：步进三件套分段间隔，消除触摸边缘在紧贴边界的模糊吸附误改 */
+#duel.pane .duel-stepper { column-gap: var(--space-2); }
+/* 混编数量步进器整宽填充数量列：行内 shrink-to-fit 会把三件套压进比轨道最小的 140px 更窄的盒子造成加号右裁切 */
+#duel.pane .mix-qty-stepper { width: 100%; }
 #duel.pane .duel-step-btn,
 #duel.pane .mix-qty-stepper button {
   display: inline-flex;
@@ -1454,17 +1458,16 @@
   font-size: var(--fs-body);
   font-weight: 800;
 }
-#duel.pane .duel-step-btn:first-child,
+#duel.pane .duel-step-btn { border-radius: var(--radius-md); }
 #duel.pane .mix-qty-stepper button:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
-#duel.pane .duel-step-btn:last-child,
 #duel.pane .mix-qty-stepper button:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 #duel.pane .duel-stepper .duel-num-input,
 #duel.pane .mix-qty-stepper input {
   width: 100%;
   min-width: 0;
-  border-radius: 0;
   text-align: center;
 }
+#duel.pane .mix-qty-stepper input { border-radius: 0; }
 @media (max-width: 720px) {
   #duel.pane .duel-config-counts .duel-mode-extra {
     display: grid;

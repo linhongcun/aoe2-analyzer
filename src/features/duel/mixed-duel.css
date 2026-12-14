@@ -324,7 +324,7 @@
 }
 .mix-row-inputs {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px 76px;
+  grid-template-columns: minmax(0, 1fr) 142px 76px;
   align-items: end;
   gap: var(--space-2);
 }
@@ -506,7 +506,7 @@
   .mix-side { padding: var(--space-3); }
   .mix-result { padding: var(--space-4); }
   .mix-context { gap: var(--space-2); }
-  .mix-row-inputs { grid-template-columns: minmax(0, 1fr) 132px; }
+  .mix-row-inputs { grid-template-columns: minmax(0, 1fr) 142px; }
   .mix-ratio {
     grid-column: 1 / -1;
     display: flex;

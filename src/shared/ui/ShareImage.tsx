@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { sharePageUrl, SITE_NAME } from '../../domain/sharePage';
 import { Icon } from './Icon';
@@ -23,15 +23,24 @@ export interface ShareImageProps {
 }
 /** 与页面使用相同的文字/计算结果；只绘图，不重新推导战斗结论。 */
 export default function ShareImage({ title, stats, icon, note }: ShareImageProps) {
-  const { pathname, search } = useLocation();
+  const { pathname, search, key: locationKey } = useLocation();
   const [generated, setGenerated] = useState<{ signature: string; baseSignature: string; data: string }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState('');
+  const [copyReceipt, setCopyReceipt] = useState<{ seq: number; kind: 'success' | 'failure' | 'unavailable'; url: string; key: string } | null>(null);
   const theme = useDocumentTheme();
   const reqIdRef = useRef(0);
   const copyReqRef = useRef(0);
   const url = sharePageUrl(pathname, search, document.baseURI);
+  // 复制回执严格绑定当前目标：对象切换产生新 history key、同条目改参改变 url，二者任一不符即绝不展示；目标一旦离开即在 layout 阶段永久作废，切回绝不复活；复制反馈与绘图错误完全分离。
+  const activeCopyReceipt = copyReceipt && copyReceipt.url === url && copyReceipt.key === locationKey ? copyReceipt : null;
+  const copyTargetRef = useRef(url);
+  useLayoutEffect(() => {
+    if (copyTargetRef.current === url) return;
+    copyTargetRef.current = url;
+    copyReqRef.current++;
+    setCopyReceipt(null);
+  }, [url]);
   const baseSignature = JSON.stringify([title, stats, note, url]);
   const signature = JSON.stringify([baseSignature, theme]);
   const preview = generated?.signature === signature ? generated.data : undefined;
@@ -121,28 +130,30 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
             const request = ++copyReqRef.current;
             const current = () => copyReqRef.current === request;
             if (!navigator.clipboard) {
-              setCopied('');
-              setError('浏览器无法自动复制，请使用下方链接');
+              setCopyReceipt({ seq: request, kind: 'unavailable', url, key: locationKey });
               return;
             }
             void navigator.clipboard
               .writeText(url)
               .then(() => {
                 if (!current()) return;
-                setError((prev) => (prev.startsWith('复制失败') || prev.startsWith('浏览器无法自动复制') ? '' : prev));
-                setCopied(url);
+                setCopyReceipt({ seq: request, kind: 'success', url, key: locationKey });
               })
               .catch(() => {
                 if (!current()) return;
-                setCopied('');
-                setError('复制失败，请使用下方链接');
+                setCopyReceipt({ seq: request, kind: 'failure', url, key: locationKey });
               });
           }}
         >
-          {copied === url ? '链接已复制' : '复制页面链接'}
+          {activeCopyReceipt?.kind === 'success' ? '链接已复制' : '复制页面链接'}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
+      {(activeCopyReceipt?.kind === 'failure' || activeCopyReceipt?.kind === 'unavailable') && (
+        <p role="alert" data-t="share-copy-failure">
+          {activeCopyReceipt.kind === 'unavailable' ? '浏览器无法自动复制，请使用下方链接' : '复制失败，请使用下方链接'}
+        </p>
+      )}
       {preview && (
         <div className="share-preview">
           <img src={preview} width="1200" height="630" alt={`${title}分享图`} />
@@ -155,7 +166,7 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
           </p>
         </div>
       )}
-      {error && <a href={url}>{url}</a>}
+      {(error || (activeCopyReceipt && activeCopyReceipt.kind !== 'success')) && <a href={url}>{url}</a>}
     </section>
   );
 }
