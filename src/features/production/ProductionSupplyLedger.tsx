@@ -101,7 +101,9 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
 
   return (
     <div className="supply-ledger" data-testid="production-supply-ledger">
-      <div className="supply-kpi-strip ds-grid-2" data-testid="supply-kpi-strip">
+      <details className="supply-ledger-details" open>
+        <summary>供给明细与人口</summary>
+        <div className="supply-kpi-strip ds-grid-2" data-testid="supply-kpi-strip">
         <section data-testid="supply-entities">
           <span>实体构成</span>
           <strong className="supply-entity-line">
@@ -166,6 +168,7 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
           </small>
         </section>
       </div>
+      </details>
       <div className="production-resources is-ledger">
         {result.resources.map((resource) => {
           const external = result.externalItems.filter((item) => item.resource === resource.key && item.amount > 0);

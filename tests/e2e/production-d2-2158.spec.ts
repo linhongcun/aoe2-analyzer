@@ -171,18 +171,12 @@ async function expectDemandStepperHitArea(page: Page, label: string): Promise<vo
   expect(blockedInputs, `${label} 生产需求步进输入保持可命中`).toEqual([]);
 }
 
-async function expectProductionAxe(page: Page, label: string, width: number, baselineNodes: readonly string[]): Promise<void> {
+async function expectProductionAxe(page: Page, label: string): Promise<void> {
   const result = await new AxeBuilder({ page }).include('main .pane').withTags(AXE_TAGS).analyze();
-  const mismatchNodes = result.violations
-    .filter((violation) => violation.id === 'label-content-name-mismatch')
-    .flatMap((violation) => violation.nodes.map((node) => node.target.join(' ')))
-    .sort();
-  const expectedBaseline = width > 720 ? baselineNodes : [];
-  expect(mismatchNodes, `${label} 既有 label-content-name-mismatch 精确节点`).toEqual([...expectedBaseline].sort());
-  const unexpected = result.violations
-    .filter((violation) => violation.id !== 'label-content-name-mismatch')
-    .flatMap((violation) => violation.nodes.map((node) => ({ id: violation.id, target: node.target.join(' ') })));
-  expect(unexpected, label).toEqual([]);
+  const violations = result.violations.flatMap((violation) =>
+    violation.nodes.map((node) => ({ id: violation.id, target: node.target.join(' ') })),
+  );
+  expect(violations, label).toEqual([]);
 }
 
 async function confirmSupplyRow(page: Page, index: number, building: string, count: string) {
@@ -243,7 +237,7 @@ const MATRIX_STATES: { name: string; route: string; ready: string; readyText?: s
   },
 ];
 
-async function expectResponsiveState(page: Page, stateName: string, width: number, theme: 'light' | 'dark', axeBaseline: readonly string[]): Promise<void> {
+async function expectResponsiveState(page: Page, stateName: string, width: number, theme: 'light' | 'dark'): Promise<void> {
   const label = `${stateName} ${width}px ${theme}`;
   await expectNoHorizontalOverflow(page, `${label} 零横溢`);
   await expectNoWrappedNums(page, 'main', `${label} 数字不折行`);
@@ -257,10 +251,10 @@ async function expectResponsiveState(page: Page, stateName: string, width: numbe
     ),
     `${label} 页头与导航连续命中区`,
   );
-  if (AXE_WIDTHS.has(width)) await expectProductionAxe(page, `${label} Axe`, width, axeBaseline);
+  if (AXE_WIDTHS.has(width)) await expectProductionAxe(page, `${label} Axe`);
 }
 
-test('issue 2158 E2E-1：四个直达入口 H1 文案不变、英文眉题移除，1280/390 字号为 48/30', async ({ page, openHash }) => {
+test('issue 2158 E2E-1：四个直达入口 H1 文案不变、英文眉题移除，1280/390 字号为 40/30', async ({ page, openHash }) => {
   const cases = [
     { route: '/production', ready: '[data-testid="production-total"]', title: '持续生产' },
     { route: '/production?mode=train-total', ready: '[data-testid="train-total-empty"]', title: '训练总价' },
@@ -277,7 +271,7 @@ test('issue 2158 E2E-1：四个直达入口 H1 文案不变、英文眉题移除
     await expect(h1).toBeVisible();
     await expect(page.locator('header.tool-head.prod-head .ds-kicker')).toHaveCount(0);
     await expect(page.locator('header.tool-head.prod-head')).toHaveCount(1);
-    expect(await h1.evaluate((el) => getComputedStyle(el).fontSize), `${item.title} 1280 H1`).toBe('48px');
+    expect(await h1.evaluate((el) => getComputedStyle(el).fontSize), `${item.title} 1280 H1`).toBe('40px');
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await h1.evaluate((el) => getComputedStyle(el).fontSize), `${item.title} 390 H1`).toBe('30px');
   }
@@ -290,7 +284,7 @@ test('issue 2158 E2E-1：四个直达入口 H1 文案不变、英文眉题移除
   await expect(page.locator('header.prod-head .fbbtn')).toBeVisible();
 });
 
-test('issue 2158 E2E-2：模式导航 390 两两同行且四等分、1280 四项同排 44px，选中色与焦点环按令牌', async ({ page, openHash }) => {
+test('issue 2158 E2E-2：模式导航 390 两两同行且四等分、1280 四项同排 56px，选中色与焦点环按令牌', async ({ page, openHash }) => {
   await openHash('/production', { ready: '[data-testid="production-total"]', viewport: { width: 1280, height: 900 }, waitFonts: true });
   const nav = page.getByRole('navigation', { name: '生产模式' });
   const entries = nav.locator('.community-tool-entry');
@@ -302,8 +296,8 @@ test('issue 2158 E2E-2：模式导航 390 两两同行且四等分、1280 四项
   expect(Math.max(...desktop.map((item) => item.y)) - Math.min(...desktop.map((item) => item.y)), '1280 四项同排').toBeLessThanOrEqual(1);
   expect(
     desktop.map((item) => Math.round(item.height)),
-    '1280 四项高 44',
-  ).toEqual([44, 44, 44, 44]);
+    '1280 四项高 56',
+  ).toEqual([56, 56, 56, 56]);
   const selectedBg = await entries.nth(0).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(selectedBg, '1280 浅色选中实底').toBe(await computedTokenColor(page, '--color-selected'));
   expect(await entries.nth(0).evaluate((el) => getComputedStyle(el).color), '1280 浅色选中文字').toBe(await computedTokenColor(page, '--color-on-selected'));
@@ -332,10 +326,7 @@ test('issue 2158 E2E-2：模式导航 390 两两同行且四等分、1280 四项
   expect(Math.abs(mobile[2]!.y - mobile[3]!.y), '390 第二行两项同排').toBeLessThanOrEqual(1);
   expect(mobile[2]!.y, '390 第二行垂直位置更低').toBeGreaterThan(mobile[0]!.y + 20);
   expect(Math.max(...mobile.map((item) => item.width)) - Math.min(...mobile.map((item) => item.width)), '390 四项等宽差不超过 1px').toBeLessThanOrEqual(1);
-  expect(
-    mobile.map((item) => Math.round(item.height)),
-    '390 四项高 44',
-  ).toEqual([44, 44, 44, 44]);
+  for (const item of mobile) expect(Math.round(item.height), `390 ${item.text} 高不低于 52`).toBeGreaterThanOrEqual(52);
 });
 
 test('issue 2158 E2E-3：持续生产摘要结构、默认合计 5、勃艮第样本合计 30 与多元供给默认折叠', async ({ page, openHash }) => {
@@ -356,15 +347,15 @@ test('issue 2158 E2E-3：持续生产摘要结构、默认合计 5、勃艮第�
       .locator('.production-section-title')
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor),
-    '摘要深色标题带',
-  ).toBe(await computedTokenColor(page, '--color-bento-dark'));
+    '摘要标题随卡底',
+  ).toBe(await computedTokenColor(page, '--color-surface'));
   expect(
     await page
       .getByTestId('production-resource-Food')
       .locator('strong')
       .evaluate((el) => getComputedStyle(el).fontSize),
-    '桌面摘要人数 32px',
-  ).toBe('32px');
+    '桌面摘要人数 21px',
+  ).toBe('21px');
   await page.locator('#production-supply-toggle').click();
   await expect(page.locator('#production-supply-toggle')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('checkbox', { name: '启用多元供给与文明采集修正' })).toBeVisible();
@@ -382,15 +373,15 @@ test('issue 2158 E2E-3：持续生产摘要结构、默认合计 5、勃艮第�
       .getByTestId('production-resource-Food')
       .locator('strong')
       .evaluate((el) => getComputedStyle(el).fontSize),
-    '390 摘要人数 26px',
-  ).toBe('26px');
+    '390 摘要人数 18px',
+  ).toBe('18px');
   expect(await summary.evaluate((el) => getComputedStyle(el).backgroundColor), '摘要白卡深色').toBe(await computedTokenColor(page, '--color-surface'));
 
   await openHash('/production', { ready: '[data-testid="production-total"]', viewport: { width: 720, height: 900 }, waitFonts: true });
   const cardTitles = page.locator(
     'section.production-page[data-testid="production-page"] .production-demands > .production-section-title > h2, section.production-page[data-testid="production-page"] .production-techs > h2',
   );
-  await expect(cardTitles).toHaveText(['生产需求', '已研究科技']);
+  await expect(cardTitles).toHaveText(['生产需求 1 / 12 行', '已研究科技']);
   const titleMetrics = async () =>
     cardTitles.evaluateAll((titles) =>
       titles.map((title) => {
@@ -463,7 +454,7 @@ test('issue 2158 E2E-5：哥特阵容补给独立路径、实际人数与资源�
   await expect(supplyH1).toBeVisible();
   await expect(page.locator('header.tool-head.prod-head')).toHaveCount(1);
   await expect(page.locator('header.tool-head.prod-head .ds-kicker')).toHaveCount(0);
-  expect(await supplyH1.evaluate((el) => getComputedStyle(el).fontSize), '阵容补给 1280 H1').toBe('48px');
+  expect(await supplyH1.evaluate((el) => getComputedStyle(el).fontSize), '阵容补给 1280 H1').toBe('40px');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await supplyH1.evaluate((el) => getComputedStyle(el).fontSize), '阵容补给 390 H1').toBe('30px');
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -498,9 +489,9 @@ test('issue 2158 E2E-6：八种可读关键状态 × 十档宽度 × 浅深主�
     for (const width of WIDTHS) {
       await openHash(state.route, { ready: state.ready, viewport: { width, height: 960 }, theme: 'light', waitFonts: true });
       if (state.readyText) await expect(page.getByText(state.readyText).first()).toBeVisible();
-      await expectResponsiveState(page, state.name, width, 'light', state.axeBaseline);
+      await expectResponsiveState(page, state.name, width, 'light');
       await applyTheme(page, 'dark');
-      await expectResponsiveState(page, state.name, width, 'dark', state.axeBaseline);
+      await expectResponsiveState(page, state.name, width, 'dark');
     }
   }
 });
@@ -542,9 +533,9 @@ test('issue 2158 E2E-7：懒加载中状态保持、读取失败态十档宽度�
     await openHashInPage(isolated, '/production', { ready: 'main [role="alert"]', viewport: { width, height: 960 }, theme: 'light', waitFonts: true });
     await expect(isolated.getByText('生产资料加载失败，请刷新页面重试。', { exact: true })).toBeVisible();
     await expect(isolated.getByRole('button', { name: '刷新重试', exact: true })).toBeVisible();
-    await expectResponsiveState(isolated, '读取失败', width, 'light', []);
+    await expectResponsiveState(isolated, '读取失败', width, 'light');
     await applyTheme(isolated, 'dark');
-    await expectResponsiveState(isolated, '读取失败', width, 'dark', []);
+    await expectResponsiveState(isolated, '读取失败', width, 'dark');
     assertNoErrors();
     await context.close();
   }

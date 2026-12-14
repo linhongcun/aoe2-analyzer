@@ -1,28 +1,29 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { armySupplyResearch, projectArmySupply, type ArmySupplyRow, type ArmySupplySettings } from '../../domain/armySupply';
-import { BUILDING_LIMIT, calculateProduction, type ProductionContext, type ProductionLine } from '../../domain/production';
+import { BUILDING_LIMIT, calculateProduction, type ProductionContext } from '../../domain/production';
 import { PRODUCTION_MODE_LABELS } from '../../domain/productionMode';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
 import { AGE_ZH } from '../../domain/ratings';
-import { UnitIcon } from '../../shared/ui/art';
 import { CalcDock } from '../../shared/ui/CalcDock';
-import { PairHintLine } from '../../shared/ui/PairTrainingHint';
 import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, ManualShareLink, ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { Loading } from '../../shared/ui/widgets';
 import { decodeArmyCost } from './armyCostCodec';
-import { decodeArmySupply, encodeArmySupply, SUPPLY_COUNT_INPUT_LIMIT, SUPPLY_FARM_DISTANCES, SUPPLY_WALK_DISTANCES } from './armySupplyCodec';
+import { decodeArmySupply, encodeArmySupply, SUPPLY_FARM_DISTANCES, SUPPLY_WALK_DISTANCES } from './armySupplyCodec';
+import { ResearchScope, SupplyRow, type SupplyProjection } from './ArmySupplySections';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
+import { ProductionCrumbs, ProductionModeNav, resolveArmySupplyReturnTarget } from './ProductionModeNav';
 import { ProductionRelicPendingCard, RelicLiveAnnouncement, SUPPLY_PENDING_BADGE } from './ProductionRelicStatus';
-import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
-import { ProductionSupplyLedger } from './ProductionSupplyLedger';
+import { cloneProductionConfig, computeProductionStepDiff, type ProductionStepRecord } from './productionStepDiff';
+import { ProductionStepDiffCard } from './ProductionStepDiffCard';
 import { relicSupplyReadiness } from './productionSupplyCopy';
+import { ProductionSupplyLedger } from './ProductionSupplyLedger';
 import { ProductionSupplyPanel, SupplyDistanceFields, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
 import { useArmySupplyCivSync } from './useArmySupplyCivSync';
 import { useRelicIncomeData } from './useRelicIncomeData';
@@ -30,20 +31,38 @@ import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './armySupply.css';
 import './productionSupply.css';
 
-type SupplyProjection = ReturnType<typeof projectArmySupply>;
-const nonAppliedResearch = (status: 'done' | 'inferred-done' | 'free' | 'planned' | 'invalid') =>
-  status === 'invalid' ? '账本研究待核对，供给不计入' : '供给模型无可直接带入的设置';
+interface SupplyPendingEdit {
+  rowIndex: number;
+  prevSearch: string;
+  prevSettings: ArmySupplySettings;
+  prevConfig: NonNullable<SupplyProjection['config']>;
+  prevCount: string;
+}
+
+interface SupplyStepUndoState {
+  record: ProductionStepRecord;
+  prevSettings: ArmySupplySettings;
+}
+
+function cloneSupplySettings(s: ArmySupplySettings): ArmySupplySettings {
+  return {
+    ...s,
+    planned: [...s.planned],
+    rows: s.rows.map((r) => ({ ...r })),
+    ...(s.supply ? { supply: { ...s.supply, fishTechs: [...s.supply.fishTechs] } } : {}),
+  };
+}
 
 export default function ArmySupply({ context, loadingError }: { context: ProductionContext | null; loadingError: boolean }) {
   const { search } = useLocation();
   const decoded = useMemo(() => decodeArmySupply(search), [search]);
   if (decoded.kind === 'valid' && context) return <SupplyPlanner context={context} sourceQuery={decoded.sourceQuery} settings={decoded.settings} />;
-  const returnTo = decoded.kind === 'valid' ? '/production?' + decoded.sourceQuery : decoded.returnTo;
+  const returnTarget = resolveArmySupplyReturnTarget(search);
   return (
     <section className="pane production-page" data-testid="army-supply-page">
       <ToolPageHeader className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
-      {returnTo && (
-        <Link className="community-tool-entry" to={returnTo} state={{ fromArmySupply: true }}>
+      {returnTarget.hasVerifiedSource && (
+        <Link className="community-tool-entry" to={returnTarget.to} state={returnTarget.state}>
           返回原阵容账本
         </Link>
       )}
@@ -74,13 +93,48 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   const research = useMemo(() => armySupplyResearch(context, source), [context, source]);
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
   const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
-  const update = (next: ArmySupplySettings) => navigate({ pathname: '/production', search: '?' + encodeArmySupply(source, next) }, { replace: true });
+
+  const controlledSearchRef = useRef<string | null>(null);
+  const prevNavRef = useRef({ key: location.key, search: location.search });
+  const pendingEditRef = useRef<SupplyPendingEdit | null>(null);
+  const [isTypingCount, setIsTypingCount] = useState(false);
+  const [stepUndo, setStepUndo] = useState<SupplyStepUndoState | null>(null);
+  const [stepAnnouncement, setStepAnnouncement] = useState('');
+
+  useEffect(() => {
+    if (prevNavRef.current.key === location.key && prevNavRef.current.search === location.search) return;
+    prevNavRef.current = { key: location.key, search: location.search };
+    const isControlled = navigationType === 'REPLACE' && controlledSearchRef.current === location.search;
+    controlledSearchRef.current = null;
+    if (!isControlled) {
+      pendingEditRef.current = null;
+      setIsTypingCount(false);
+      setStepUndo(null);
+    }
+  }, [location.key, location.search, navigationType]);
+
+  const clearStepState = useCallback(() => {
+    pendingEditRef.current = null;
+    setIsTypingCount(false);
+    setStepUndo(null);
+  }, []);
+
+  const navigateSupply = useCallback(
+    (next: ArmySupplySettings, keepStep = false, explicitSearch?: string) => {
+      const nextSearch = explicitSearch ?? '?' + encodeArmySupply(source, next);
+      if (keepStep) controlledSearchRef.current = nextSearch;
+      else clearStepState();
+      navigate({ pathname: '/production', search: nextSearch }, { replace: true });
+    },
+    [clearStepState, navigate, source],
+  );
+
   const { supplyContext, supplyNotices, normalizedSettings, syncedSet, updateSupply, editResearch } = useArmySupplyCivSync({
     context,
     source,
     settings,
     research,
-    onUpdate: update,
+    onUpdate: (next) => navigateSupply(next, false),
   });
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(normalizedSettings.supply?.enabled === true, location.search, navigationType);
   const relic = useRelicIncomeData(supplyExpanded || normalizedSettings.supply?.enabled === true);
@@ -101,11 +155,102 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   const ledgerVisible = complete && !relicSurfaceState ? result!.supply : undefined;
   const relicRetryHandlers = useRelicRetryFocus({ relic, expanded: supplyExpanded, search: location.search, summaryTitleId: 'army-supply-result-title' });
   const share = useShareLink({ stateKey: location.search });
-  const editRow = (index: number, patch: Partial<ArmySupplyRow>) =>
-    update({ ...normalizedSettings, rows: normalizedSettings.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
+
+  const latestRef = useRef({
+    settings: normalizedSettings,
+    projected,
+    complete,
+    search: location.search,
+    relicData: relic.data,
+    relicBlocksLedger,
+  });
+  useEffect(() => {
+    latestRef.current = {
+      settings: normalizedSettings,
+      projected,
+      complete,
+      search: location.search,
+      relicData: relic.data,
+      relicBlocksLedger,
+    };
+  });
+
+  const editRow = (index: number, patch: Partial<ArmySupplyRow>) => {
+    const nextSettings: ArmySupplySettings = {
+      ...normalizedSettings,
+      rows: normalizedSettings.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    };
+    const isCountOnly = Object.keys(patch).length === 1 && Object.hasOwn(patch, 'count');
+    if (isCountOnly) {
+      if (!pendingEditRef.current || pendingEditRef.current.rowIndex !== index) {
+        if (complete && projected.config && !relicBlocksLedger) {
+          pendingEditRef.current = {
+            rowIndex: index,
+            prevSearch: location.search,
+            prevSettings: cloneSupplySettings(normalizedSettings),
+            prevConfig: cloneProductionConfig(projected.config),
+            prevCount: normalizedSettings.rows[index]?.count ?? '',
+          };
+        } else {
+          pendingEditRef.current = null;
+        }
+      }
+      setIsTypingCount(true);
+      navigateSupply(nextSettings, true);
+      return;
+    }
+    navigateSupply(nextSettings, false);
+  };
+
+  const commitRowCount = (index: number) => {
+    setIsTypingCount(false);
+    const pending = pendingEditRef.current;
+    if (!pending || pending.rowIndex !== index) return;
+    pendingEditRef.current = null;
+    const latest = latestRef.current;
+    const afterCount = latest.settings.rows[index]?.count ?? '';
+    if (afterCount === pending.prevCount) return;
+    if (!latest.complete || !latest.projected.config || latest.relicBlocksLedger) {
+      setStepUndo(null);
+      return;
+    }
+    const record: ProductionStepRecord = {
+      kind: 'count',
+      rowIndex: index,
+      rowKey: null,
+      prevSearch: pending.prevSearch,
+      prevConfig: pending.prevConfig,
+      prevRowKeys: [],
+      afterSearch: latest.search,
+      afterConfig: cloneProductionConfig(latest.projected.config),
+      focusAfterUndo: { rowKey: null, rowIndex: index, control: 'count-input' },
+      labelPrefix: '第',
+    };
+    setStepUndo({ record, prevSettings: pending.prevSettings });
+    const diff = computeProductionStepDiff(context, record, latest.projected.config, latest.relicData, latest.relicBlocksLedger);
+    if (diff) setStepAnnouncement(diff.announcement);
+  };
+
+  const stepDiff =
+    !isTypingCount && stepUndo && complete && projected.config && !relicBlocksLedger
+      ? computeProductionStepDiff(context, stepUndo.record, projected.config, relic.data, relicBlocksLedger)
+      : null;
+
+  const handleUndoStep = () => {
+    if (!stepUndo) return;
+    const { record, prevSettings } = stepUndo;
+    pendingEditRef.current = null;
+    setIsTypingCount(false);
+    setStepUndo(null);
+    setStepAnnouncement('已撤销上一步。');
+    navigateSupply(prevSettings, true, record.prevSearch);
+    requestAnimationFrame(() => document.getElementById(`army-supply-count-${record.rowIndex}`)?.focus());
+  };
+
   const civ = civByEn(source.civ)!;
   const activeConfig = projected.config ?? supplyContext;
   const selectedTechs = new Set(activeConfig.techs);
+  const returnTarget = resolveArmySupplyReturnTarget(location.search);
 
   return (
     <section className="pane production-page army-supply" data-testid="army-supply-page">
@@ -132,12 +277,13 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
         }
       />
       <div className="supply-source">
-        <Link className="community-tool-entry" to={'/production?' + sourceQuery} state={{ fromArmySupply: true }}>
+        <Link className="community-tool-entry" to={returnTarget.to} state={returnTarget.state}>
           返回原阵容账本
         </Link>
         <span>
-          {civ.zh} · {AGE_ZH[Number(source.age)]}
+          {civ.zh} · {AGE_ZH[Number(source.age)]} · 阵容补给
         </span>
+        <span className="supply-source-note">来源人数仅供对照，修改不会写回原账。</span>
       </div>
       <ManualShareLink label="方案链接" value={share.manualLink} className="production-manual" />
       {supplyNotices.length > 0 && !noticeCleared && (
@@ -145,7 +291,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           notices={supplyNotices}
           onClear={() => {
             setNoticeClear({ search: location.search, cleared: true });
-            update(normalizedSettings);
+            navigateSupply(normalizedSettings, false);
             requestAnimationFrame(() => document.getElementById('production-supply-toggle')?.focus());
           }}
         />
@@ -164,6 +310,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
               row={row}
               index={index}
               update={(patch) => editRow(index, patch)}
+              onCommitCount={() => commitRowCount(index)}
               line={complete ? result!.lines[index] : undefined}
             />
           ))}
@@ -217,6 +364,9 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
                 count={relicReadiness.count}
                 total={complete ? result!.total : 0}
               />
+              <div className="sr-only" aria-live="polite" aria-atomic="true">
+                {complete && !relicBlocksLedger ? stepAnnouncement : ''}
+              </div>
             </div>
             <SupplyDistanceFields
               className="production-settings supply-distances"
@@ -224,14 +374,15 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
               farm={normalizedSettings.farm}
               walkOptions={SUPPLY_WALK_DISTANCES}
               farmOptions={SUPPLY_FARM_DISTANCES}
-              onWalk={(walk) => update({ ...normalizedSettings, walk })}
-              onFarm={(farm) => update({ ...normalizedSettings, farm })}
+              onWalk={(walk) => navigateSupply({ ...normalizedSettings, walk }, false)}
+              onFarm={(farm) => navigateSupply({ ...normalizedSettings, farm }, false)}
             />
             {complete && result ? (
               <>
                 <p className="supply-result-scope">
                   {normalizedSettings.stance === 'plan' ? '计划情景 · 按所选研究完成后估算' : '当前口径 · 按已确认研究与形态估算'}
                 </p>
+                {stepDiff && <ProductionStepDiffCard diff={stepDiff} onUndo={handleUndoStep} />}
                 {relicBlocksLedger && relicSurfaceState && relicReadiness.count !== null ? (
                   <ProductionRelicPendingCard
                     state={relicSurfaceState}
@@ -289,197 +440,5 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
         <p>本页估算稳态每分钟开销与采集供给。每行建筑专用于该单位，按资源分别向上取整。</p>
       </ToolFooter>
     </section>
-  );
-}
-
-function ResearchScope({
-  projected,
-  settings,
-  editResearch,
-}: {
-  projected: SupplyProjection;
-  settings: ArmySupplySettings;
-  editResearch: (stance: ArmySupplySettings['stance'], planned?: number[]) => void;
-}) {
-  const { completed, planned, automatic } = projected.research;
-  return (
-    <section className="production-summary" aria-labelledby="army-supply-research-title">
-      <h2 id="army-supply-research-title">确认科技口径</h2>
-      <fieldset className="production-tech-group">
-        <legend>供给方案的研究状态</legend>
-        <label className="production-checkbox">
-          <input type="radio" name="army-supply-stance" checked={settings.stance === 'current'} onChange={() => editResearch('current')} />
-          仅按当前已完成研究
-        </label>
-        <label className="production-checkbox">
-          <input type="radio" name="army-supply-stance" checked={settings.stance === 'plan'} onChange={() => editResearch('plan')} />
-          按所选计划研究完成后估算
-        </label>
-        {projected.researchIssue && (
-          <p className="note" role="status">
-            {projected.researchIssue}
-          </p>
-        )}
-        {settings.stance === 'plan' && projected.invalidPlan && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              editResearch(
-                'plan',
-                settings.planned.filter((id) => projected.availablePlan.includes(id)),
-              )
-            }
-          >
-            清除不可用计划研究
-          </button>
-        )}
-      </fieldset>
-      <h3>账本 · 已完成</h3>
-      {completed.length ? (
-        <ul>
-          {completed.map(({ entry, supported }) => (
-            <li key={entry.key}>
-              {entry.name} · {supported ? '可带入当前科技条件' : nonAppliedResearch(entry.status)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="note">原账本暂无已完成研究。</p>
-      )}
-      <h3>账本 · 计划研究</h3>
-      {planned.length ? (
-        <>
-          <p className="note">计划项仅在选定未来口径并勾选后参与估算。形态升级由逐行确认。</p>
-          {planned.map(({ entry, supported }) =>
-            supported && entry.id !== null ? (
-              <label key={entry.key} className="production-checkbox">
-                <input
-                  type="checkbox"
-                  disabled={settings.stance !== 'plan'}
-                  checked={settings.stance === 'plan' && settings.planned.includes(entry.id)}
-                  onChange={(e) =>
-                    editResearch('plan', e.target.checked ? [...settings.planned, entry.id!] : settings.planned.filter((item) => item !== entry.id))
-                  }
-                />
-                纳入{entry.name}
-              </label>
-            ) : (
-              <p className="note" key={entry.key}>
-                {entry.name} · {nonAppliedResearch(entry.status)}
-              </p>
-            ),
-          )}
-        </>
-      ) : (
-        <p className="note">原账本暂无计划研究。</p>
-      )}
-      {automatic.length > 0 && <p className="note">原账本自动项：{automatic.map((e) => e.name).join('、')}。供给按现有模型判定自动效果。</p>}
-    </section>
-  );
-}
-
-function SupplyRow({
-  context,
-  row,
-  index,
-  update,
-  line,
-}: {
-  context: ProductionContext;
-  row: SupplyProjection['rows'][number];
-  index: number;
-  update: (patch: Partial<ArmySupplyRow>) => void;
-  line?: ProductionLine;
-}) {
-  const { original, setup, unit, buildings, issue, availableBuilding, validCount } = row;
-  const label = `第 ${index + 1} 行`,
-    id = `army-supply-row-${index}`;
-  const sourceCount = /^\d+$/.test(original.qty) && Number(original.qty) >= 1 && Number(original.qty) <= 1000 ? Number(original.qty) : null;
-  return (
-    <article className="production-row supply-row" aria-labelledby={id + '-title'} data-testid="army-supply-row">
-      <div className="supply-unit">
-        {unit && <UnitIcon u={unit} />}
-        <h3 id={id + '-title'}>
-          <span className="num nw">{label}</span> ·{' '}
-          {unit?.zh ??
-            (original.unit ? (
-              <>
-                未知兵种形态 <span className="num nw">{original.unit}</span>
-              </>
-            ) : (
-              '待选形态'
-            ))}
-        </h3>
-        {sourceCount === null ? (
-          <small className="note">来源数量待核对</small>
-        ) : (
-          <small className="note">
-            来源 <span className="num nw">{sourceCount} 名</span>
-          </small>
-        )}
-      </div>
-      <label className="production-checkbox">
-        <input
-          type="checkbox"
-          aria-label={label + ' 确认形态'}
-          disabled={!buildings.length}
-          checked={buildings.length > 0 && setup.confirmed}
-          onChange={(e) => update({ confirmed: e.target.checked })}
-        />
-        确认该具体形态可训练
-      </label>
-      <div className="production-row-controls ds-grid-2">
-        <label>
-          专用生产建筑
-          <select
-            aria-label={label + ' 专用生产建筑'}
-            aria-describedby={issue ? id + '-issue' : undefined}
-            disabled={!buildings.length}
-            value={availableBuilding ? setup.building : ''}
-            onChange={(e) => update({ building: Number(e.target.value) })}
-          >
-            <option value="">请选择建筑</option>
-            {buildings.map((building) => (
-              <option key={building} value={building}>
-                {context.core.buildingById[building]?.zh}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          建筑座数
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={SUPPLY_COUNT_INPUT_LIMIT}
-            aria-label={label + ' 建筑座数'}
-            aria-describedby={issue ? id + '-issue' : undefined}
-            aria-invalid={!!setup.count && !validCount}
-            disabled={!buildings.length}
-            value={setup.count}
-            onChange={(e) => update({ count: e.target.value })}
-          />
-        </label>
-      </div>
-      <p className="note" id={issue ? id + '-issue' : undefined}>
-        {issue ?? '本行生产条件已确认。'}
-      </p>
-      {line && (
-        <>
-          <p>
-            产量{' '}
-            <strong className="num nw" data-testid="army-supply-rate">
-              {num(line.perMinute)} 名 / 分钟
-            </strong>
-          </p>
-          {line.trainCount > 1 && (
-            <PairHintLine dataT="army-supply-pair-hint">
-              每次训练 <span className="num nw">{line.trainCount} 只</span>，合 <span className="num nw">{num(line.batchesPerMinute)} 对 / 分钟</span>。
-            </PairHintLine>
-          )}
-        </>
-      )}
-    </article>
   );
 }
