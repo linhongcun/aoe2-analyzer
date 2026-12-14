@@ -25,9 +25,11 @@ export interface ShareImageProps {
   note: string;
   footerNote?: string;
   copyLabel?: string;
+  /** 可选查询串覆写（例如详情页遇到非法 URL 参数时传入已清洗的静态查询串），未传时维持当前路由 search。 */
+  searchOverride?: string;
 }
 /** 与页面使用相同的文字/计算结果；只绘图，不重新推导战斗结论。 */
-export default function ShareImage({ title, stats, icon, note, footerNote, copyLabel = '复制页面链接' }: ShareImageProps) {
+export default function ShareImage({ title, stats, icon, note, footerNote, copyLabel = '复制页面链接', searchOverride }: ShareImageProps) {
   const { pathname, search, key: locationKey } = useLocation();
   const [generated, setGenerated] = useState<{ signature: string; baseSignature: string; data: string }>();
   const [error, setError] = useState('');
@@ -37,7 +39,8 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
   const reqIdRef = useRef(0);
   const copyReqRef = useRef(0);
   const baseUri = typeof document === 'undefined' ? 'https://example.invalid/' : document.baseURI;
-  const url = sharePageUrl(pathname, search, baseUri);
+  const effectiveSearch = searchOverride !== undefined ? searchOverride : search;
+  const url = sharePageUrl(pathname, effectiveSearch, baseUri);
   const resolvedFooter = footerNote ?? `数据版本 DE ${__DATA_SOURCES__.patch.build} · 模拟结果仅作参考`;
   // 复制回执严格绑定当前目标：对象切换产生新 history key、同条目改参改变 url，二者任一不符即绝不展示；目标一旦离开即在 layout 阶段永久作废，切回绝不复活；复制反馈与绘图错误完全分离。
   const activeCopyReceipt = copyReceipt && copyReceipt.url === url && copyReceipt.key === locationKey ? copyReceipt : null;
