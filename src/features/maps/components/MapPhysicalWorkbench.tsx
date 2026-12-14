@@ -1,22 +1,22 @@
-/** 多规模纯物理地图建模工作台总控容器（Issue 1988 / Issue 1995，按需懒加载，零 CORE / trees / relicIncome）。 */
+/** 多规模纯物理地图建模工作台总控容器（按需懒加载，零 CORE / trees / relicIncome）。 */
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../../data/mapModels';
+import { getMapAvailableMatchSizes } from '../../../data/mapModels';
 import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import { summarizeZoneResources } from '../../../domain/mapModel';
-import type { MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../../domain/mapModelTypes';
-import {
-  defaultRoleForMatchSize,
-  defaultRoleForModel,
-  getAvailableRolesForModel,
-  getDefaultMatchSizeForMap,
-  MAP_RANKED_SIZE_SPECS,
-} from '../../../domain/mapSpatial';
+import type { DistanceMetric, MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../../domain/mapModelTypes';
+import { getAvailableRolesForModel, getDefaultMatchSizeForMap, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
 import { Icon } from '../../../shared/ui/Icon';
-import { parseMapAnalysisParams, serializeMapAnalysisParams } from '../mapAnalysisParams';
+import { computeSwitchSizeTransition, parseMapAnalysisParams, serializeMapAnalysisParams } from '../mapAnalysisParams';
 import { computeMultiTopologyLayout } from '../mapMultiTopologyLayout';
 import { computeOpenTeamTopologyLayout } from '../mapOpenTeamTopologyLayout';
-import { buildSpatialRouteCards, defaultPrimaryRouteFor, normalizePrimaryRouteId, resolveRouteFamilyForModel } from '../mapSpatialUi';
+import {
+  buildForestChokeRouteCards,
+  buildSpatialRouteCards,
+  defaultPrimaryRouteFor,
+  normalizePrimaryRouteId,
+  resolveRouteFamilyForModel,
+} from '../mapSpatialUi';
 import { computeTopologyLayout } from '../mapTopologyLayout';
 import { resolveMapWorkbenchCapabilities } from '../mapWorkbenchCapabilities';
 import type { MapAnalysisState, MapPhysicalWorkbenchProps, MapWorkbenchActions } from '../mapWorkbenchContract';
@@ -25,6 +25,8 @@ import { MapArena1v1SpatialPanel } from './MapArena1v1SpatialPanel';
 import { MapArenaPhysicalSlot } from './MapArenaPhysicalSlot';
 import { MapBaseStatsSection, type MapSpecificPhysicalSlotProps } from './MapBaseStatsSection';
 import { MapCalibrationBadge } from './MapCalibrationBadge';
+import { MapBaseOpeningGrid, MapResourceCoreSummary } from './MapDetailSummaryCards';
+import { MapDistanceIntervalBar } from './MapDistanceIntervalBar';
 import { MapForestChokeWorkbenchBody } from './MapForestChokeWorkbenchBody';
 import { MapMultiTopologySvg } from './MapMultiTopologySvg';
 import { MapNomadWorkbenchBody } from './MapNomadWorkbenchBody';
@@ -45,21 +47,44 @@ import './map-workbench-nomad.css';
 
 const renderArenaSpecificSlot = (props: MapSpecificPhysicalSlotProps) => <MapArenaPhysicalSlot {...props} />;
 
-export default function MapPhysicalWorkbench({ mapId, model, availableSizes, params, onUpdateParams, statusNotice }: MapPhysicalWorkbenchProps) {
+export default function MapPhysicalWorkbench({
+  mapId,
+  model,
+  availableSizes,
+  params,
+  onUpdateParams,
+  statusNotice,
+  provenanceOpen: controlledProvOpen,
+  onProvenanceOpenChange,
+  provenanceDetailsRef: externalProvRef,
+  mobileAfterControls,
+}: MapPhysicalWorkbenchProps) {
   const effectiveAvailableSizes = useMemo(() => availableSizes ?? getMapAvailableMatchSizes(mapId), [availableSizes, mapId]);
   const capabilities = useMemo(() => resolveMapWorkbenchCapabilities(model, effectiveAvailableSizes), [model, effectiveAvailableSizes]);
   const calibration = useMemo(() => resolveMapCalibrationSummary(model), [model]);
 
   const provenanceScopeKey = `${mapId}:${model.matchSize}`;
-  const [provenanceState, setProvenanceState] = useState<{ readonly scopeKey: string; readonly open: boolean }>({
+  const [internalProvState, setInternalProvState] = useState<{ readonly scopeKey: string; readonly open: boolean }>({
     scopeKey: provenanceScopeKey,
     open: false,
   });
-  const provenanceOpen = provenanceState.scopeKey === provenanceScopeKey ? provenanceState.open : false;
-  const provenanceDetailsRef = useRef<HTMLDetailsElement>(null);
+  const [switchNoticeState, setSwitchNoticeState] = useState<{ readonly scopeKey: string; readonly text: string } | null>(null);
+  const internalProvRef = useRef<HTMLDetailsElement>(null);
+  const provenanceDetailsRef = externalProvRef ?? internalProvRef;
+
+  const provenanceOpen =
+    controlledProvOpen !== undefined ? controlledProvOpen : internalProvState.scopeKey === provenanceScopeKey ? internalProvState.open : false;
+
+  const setProvOpen = useCallback(
+    (nextOpen: boolean) => {
+      if (onProvenanceOpenChange) onProvenanceOpenChange(nextOpen);
+      else setInternalProvState({ scopeKey: provenanceScopeKey, open: nextOpen });
+    },
+    [onProvenanceOpenChange, provenanceScopeKey],
+  );
 
   const handleJumpToProvenance = useCallback(() => {
-    setProvenanceState({ scopeKey: provenanceScopeKey, open: true });
+    setProvOpen(true);
     if (typeof window === 'undefined') return;
     window.requestAnimationFrame(() => {
       const el = provenanceDetailsRef.current;
@@ -69,10 +94,12 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
       const summary = el.querySelector<HTMLElement>('summary');
       summary?.focus({ preventScroll: true });
     });
-  }, [provenanceScopeKey]);
+  }, [setProvOpen, provenanceDetailsRef]);
 
   const defaultSize = useMemo(() => getDefaultMatchSizeForMap(mapId, effectiveAvailableSizes), [mapId, effectiveAvailableSizes]);
   const enclosedKind = model.topology.enclosedKind;
+  const herdPresets = useMemo(() => getMapHerdPresets(model), [model]);
+  const showHerdChoice = useMemo(() => hasMapHerdChoice(model), [model]);
 
   const parsed = useMemo(
     () =>
@@ -84,61 +111,88 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         mapName: model.name,
         isOpenMap: capabilities.isOpenMap,
         isScatteredNomad: capabilities.isScatteredNomad,
+        hasHerdChoice: showHerdChoice,
       }),
-    [params, effectiveAvailableSizes, defaultSize, enclosedKind, mapId, model.name, capabilities.isOpenMap, capabilities.isScatteredNomad],
+    [params, effectiveAvailableSizes, defaultSize, enclosedKind, mapId, model.name, capabilities.isOpenMap, capabilities.isScatteredNomad, showHerdChoice],
   );
   const activeState = parsed.state;
   const zoneSummary = useMemo(() => summarizeZoneResources(model, { herd: activeState.herd }), [model, activeState.herd]);
 
-  const commitPatch = useCallback(
-    (patch: Partial<MapAnalysisState>) => {
-      const candidate: MapAnalysisState = { ...activeState, ...patch };
+  const commitState = useCallback(
+    (candidate: MapAnalysisState, nextNotice = '') => {
+      const nextScopeKey = `${mapId}:${candidate.size}`;
+      setSwitchNoticeState(nextNotice ? { scopeKey: nextScopeKey, text: nextNotice } : null);
       const nextParams = serializeMapAnalysisParams(mapId, candidate, {
         defaultSize,
         enclosedKind,
         isOpenMap: capabilities.isOpenMap,
         isScatteredNomad: capabilities.isScatteredNomad,
+        hasHerdChoice: showHerdChoice,
       });
       onUpdateParams(nextParams);
     },
-    [activeState, capabilities.isOpenMap, capabilities.isScatteredNomad, defaultSize, enclosedKind, mapId, onUpdateParams],
+    [capabilities.isOpenMap, capabilities.isScatteredNomad, defaultSize, enclosedKind, mapId, onUpdateParams, showHerdChoice],
+  );
+
+  const commitPatch = useCallback(
+    (patch: Partial<MapAnalysisState>) => {
+      commitState({ ...activeState, ...patch }, '');
+    },
+    [activeState, commitState],
   );
 
   const routeFamily = useMemo(() => resolveRouteFamilyForModel(model, capabilities.isOpenMap), [model, capabilities.isOpenMap]);
 
   const switchSize = useCallback(
     (nextSize: MapMatchSize) => {
-      if (nextSize === activeState.size || !effectiveAvailableSizes.includes(nextSize)) return;
-      const nextModel = getMapPhysicalModel(mapId, nextSize);
-      const nextRole = nextModel ? defaultRoleForModel(nextModel) : defaultRoleForMatchSize(nextSize);
-      const nextFamily = resolveRouteFamilyForModel(nextModel ?? model, capabilities.isOpenMap);
-      commitPatch({ size: nextSize, role: nextRole, route: defaultPrimaryRouteFor(nextSize, nextRole, nextFamily) });
+      if (!effectiveAvailableSizes.includes(nextSize)) return;
+      if (nextSize === activeState.size) {
+        setSwitchNoticeState(null);
+        return;
+      }
+      const transition = computeSwitchSizeTransition({
+        mapId,
+        current: activeState,
+        nextSize,
+        isOpenMap: capabilities.isOpenMap,
+        isScatteredNomad: capabilities.isScatteredNomad,
+      });
+      commitState(transition.nextState, transition.notice);
     },
-    [activeState.size, effectiveAvailableSizes, mapId, model, capabilities.isOpenMap, commitPatch],
+    [activeState, effectiveAvailableSizes, mapId, capabilities.isOpenMap, capabilities.isScatteredNomad, commitState],
   );
+
   const switchRole = useCallback(
     (nextRole: MapPlayerRole) => {
-      if (nextRole === activeState.role || !getAvailableRolesForModel(model).includes(nextRole)) return;
-      commitPatch({ role: nextRole, route: defaultPrimaryRouteFor(activeState.size, nextRole, routeFamily) });
+      if (!getAvailableRolesForModel(model).includes(nextRole)) return;
+      if (nextRole === activeState.role) {
+        setSwitchNoticeState(null);
+        return;
+      }
+      commitState({ ...activeState, role: nextRole, route: defaultPrimaryRouteFor(activeState.size, nextRole, routeFamily) }, '');
     },
-    [activeState.size, activeState.role, model, routeFamily, commitPatch],
+    [activeState, model, routeFamily, commitState],
   );
+
   const selectRoute = useCallback(
     (routeId: MapSpatialRouteId) => {
       if (defaultPrimaryRouteFor(activeState.size, activeState.role, routeFamily) === null) return;
       const canonicalId = normalizePrimaryRouteId(activeState.size, activeState.role, routeId, routeFamily, model);
-      if (!canonicalId || canonicalId === activeState.route) return;
-      commitPatch({ route: canonicalId });
+      if (!canonicalId) return;
+      if (canonicalId === activeState.route) {
+        setSwitchNoticeState(null);
+        return;
+      }
+      commitState({ ...activeState, route: canonicalId }, '');
     },
-    [activeState.size, activeState.role, activeState.route, routeFamily, model, commitPatch],
+    [activeState, routeFamily, model, commitState],
   );
+
   const actions = useMemo<MapWorkbenchActions>(
     () => ({ patchState: commitPatch, switchSize, switchRole, selectRoute }),
     [commitPatch, switchSize, switchRole, selectRoute],
   );
 
-  const herdPresets = useMemo(() => getMapHerdPresets(model), [model]);
-  const showHerdChoice = useMemo(() => hasMapHerdChoice(model), [model]);
   const topoLayout = useMemo(
     () => (capabilities.viewMode === 'closed_1v1' ? computeTopologyLayout({ model, seed: activeState.seed }) : null),
     [capabilities.viewMode, model, activeState.seed],
@@ -151,6 +205,14 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     () => spatialCards.find((c) => c.primaryRouteId === activeState.route) ?? spatialCards[0] ?? null,
     [spatialCards, activeState.route],
   );
+  const forestCards = useMemo(
+    () => (capabilities.viewMode === 'forest_choke' && calibration.state !== 'rms_only' ? buildForestChokeRouteCards(model, activeState.role) : []),
+    [capabilities.viewMode, calibration.state, model, activeState.role],
+  );
+  const activeForestCard = useMemo(
+    () => forestCards.find((c) => c.primaryRouteId === activeState.route) ?? forestCards[0] ?? null,
+    [forestCards, activeState.route],
+  );
   const multiTopoLayout = useMemo(() => {
     if (capabilities.viewMode !== 'closed_team') return null;
     const routeId = activeState.route ?? defaultPrimaryRouteFor(model.matchSize, activeState.role, 'closed_wall');
@@ -162,7 +224,9 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
     return routeId ? computeOpenTeamTopologyLayout({ model, role: activeState.role, activeRouteId: routeId, seed: activeState.seed }) : null;
   }, [capabilities.viewMode, model, activeState.role, activeState.route, activeState.seed]);
 
-  const liveNotice = statusNotice || parsed.notices.join('；');
+  const activeSwitchNotice = switchNoticeState?.scopeKey === provenanceScopeKey ? switchNoticeState.text : '';
+  const liveNotice = activeSwitchNotice || statusNotice || parsed.notices.join('；');
+
   const headerCopy = useMemo(
     () =>
       buildWorkbenchHeaderCopy(model, {
@@ -181,14 +245,58 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
   const datBadge = getProvenanceBadgeMeta('dat_fixed');
   const rmsBadge = getProvenanceBadgeMeta('rms_script_bound');
 
+  // 提炼当前激活主路用于顶部双口径区间条
+  let featuredRouteTitle = '';
+  let featuredMetric: DistanceMetric | undefined;
+  let featuredFromZh: string | undefined;
+  let featuredToZh: string | undefined;
+  let featuredChokeWidth: number | null = null;
+
+  if (calibration.state !== 'rms_only') {
+    if (capabilities.viewMode === 'closed_1v1') {
+      featuredMetric = model.distances.ownGateToEnemyGateTiles;
+      featuredRouteTitle = '己方城门至敌方最近石墙或城门';
+      featuredFromZh = featuredMetric.status === 'known' ? featuredMetric.fromZh : '己方城门';
+      featuredToZh = featuredMetric.status === 'known' ? featuredMetric.toZh : '敌方最近石墙或城门';
+    } else if (capabilities.viewMode === 'open_1v1') {
+      featuredMetric = model.distances.ownTcToEnemyTcTiles;
+      featuredRouteTitle = '己方城镇中心至敌方城镇中心';
+      featuredFromZh = featuredMetric?.status === 'known' ? featuredMetric.fromZh : '己方城镇中心边缘';
+      featuredToZh = featuredMetric?.status === 'known' ? featuredMetric.toZh : '敌方城镇中心边缘';
+    } else if (capabilities.viewMode === 'closed_team' || capabilities.viewMode === 'open_team') {
+      if (activeSpatialCard) {
+        featuredMetric = activeSpatialCard.primaryRoute.metric;
+        featuredRouteTitle = activeSpatialCard.primaryRoute.labelZh;
+        featuredFromZh = featuredMetric.status === 'known' ? featuredMetric.fromZh : undefined;
+        featuredToZh = featuredMetric.status === 'known' ? featuredMetric.toZh : undefined;
+      }
+    } else if (capabilities.viewMode === 'forest_choke') {
+      if (activeForestCard) {
+        featuredMetric = activeForestCard.primaryRoute.metric;
+        featuredRouteTitle = activeForestCard.primaryRoute.labelZh;
+        featuredFromZh = featuredMetric.status === 'known' ? featuredMetric.fromZh : undefined;
+        featuredToZh = featuredMetric.status === 'known' ? featuredMetric.toZh : undefined;
+        if (activeForestCard.isDirectFrontChoke && model.chokepointProfile) {
+          featuredChokeWidth = model.chokepointProfile.mainChokeWidthTiles.p50;
+        }
+      }
+    } else if (capabilities.viewMode === 'nomad') {
+      const enemyRoute = model.spatialRoutes?.find((r) => r.routeId === 'solo_to_nearest_enemy_tc_drop');
+      featuredMetric = enemyRoute?.metric;
+      featuredRouteTitle = '落城后己方城镇中心至最近敌方城镇中心';
+      featuredFromZh = featuredMetric?.status === 'known' ? featuredMetric.fromZh : '己方落城城镇中心边缘';
+      featuredToZh = featuredMetric?.status === 'known' ? featuredMetric.toZh : '最近敌方城镇中心边缘';
+    }
+  }
+
   return (
     <section className="map-wb" aria-labelledby="map-wb-title" data-testid="map-physical-workbench">
       <header className="map-wb-header ds-stack-md">
         <div className="map-wb-title-row ds-row-wrap-between">
-          <h4 id="map-wb-title" className="map-wb-title ds-row">
+          <h2 id="map-wb-title" className="map-wb-title ds-row">
             <span className="ds-diamond" aria-hidden="true" />
             {headerCopy.title}
-          </h4>
+          </h2>
           <span className="map-wb-pill map-wb-pill-neutral nw">
             <span className="num nw">
               {model.topology.widthTiles} × {model.topology.heightTiles} 格
@@ -224,105 +332,129 @@ export default function MapPhysicalWorkbench({ mapId, model, availableSizes, par
         liveNotice={liveNotice}
       />
 
-      {capabilities.viewMode === 'nomad' ? (
-        <MapNomadWorkbenchBody model={model} seed={activeState.seed} calibration={calibration} onJumpToProvenance={handleJumpToProvenance} />
-      ) : capabilities.viewMode === 'open_1v1' || capabilities.viewMode === 'open_team' ? (
-        <MapOpenWorkbenchBody
-          model={model}
-          state={activeState}
-          zoneSummary={zoneSummary}
-          calibration={calibration}
-          spatialCards={spatialCards}
-          activeSpatialCard={activeSpatialCard}
-          openTeamLayout={openTeamLayout}
-          onSelectRoute={actions.selectRoute}
-          onJumpToProvenance={handleJumpToProvenance}
-        />
-      ) : capabilities.viewMode === 'forest_choke' ? (
-        <MapForestChokeWorkbenchBody
-          model={model}
-          state={activeState}
-          actions={actions}
-          calibration={calibration}
-          zoneSummary={zoneSummary}
-          onJumpToProvenance={handleJumpToProvenance}
-        />
-      ) : capabilities.viewMode === 'closed_team' && multiTopoLayout ? (
-        <>
-          <div className="map-wb-spatial-grid">
-            <MapMultiTopologySvg
-              model={model}
-              role={activeState.role}
-              seed={activeState.seed}
-              calibration={calibration}
-              layout={multiTopoLayout}
-              activeCard={activeSpatialCard}
-              onSelectRoute={actions.selectRoute}
-            />
-            <MapSpatialRoutesPanel
-              model={model}
-              role={activeState.role}
-              seed={activeState.seed}
-              calibration={calibration}
-              cards={spatialCards}
-              activeRouteId={activeState.route}
-              onSelectRoute={actions.selectRoute}
-              onJumpToProvenance={handleJumpToProvenance}
-            />
-          </div>
-          <MapBaseStatsSection
-            model={model}
-            role={activeState.role}
-            seed={activeState.seed}
-            calibration={calibration}
-            renderSpecificSlot={renderArenaSpecificSlot}
-          />
-          <MapZoneLedger model={model} zoneSummary={zoneSummary} />
-          <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-team-scope-note">
-            <Icon name="info" className="ic map-wb-inline-ic" />
-            <span>
-              2v2–4v4 模式专注地图物理尺度、多人数拓扑、纯格数空间距离与资源分布检视；需结合文明、开局流程或兵种攻防做策略推演，请通过页头「进入沙盘推演（1v1
-              模型）」前往沙盘（沙盘当前基于 1v1 模型）。
-            </span>
-          </div>
-        </>
-      ) : topoLayout ? (
-        <>
-          <div className="map-wb-spatial-grid">
-            <MapTopologySvg
-              model={model}
-              layout={topoLayout}
-              seed={activeState.seed}
-              seedLabel={formatSeedLabel(activeState.seed)}
-              calibration={calibration}
-            />
-            <MapArena1v1SpatialPanel
-              model={model}
-              seed={activeState.seed}
-              calibration={calibration}
-              onJumpToProvenance={handleJumpToProvenance}
-            />
-          </div>
-          <MapBaseStatsSection
-            model={model}
-            role={activeState.role}
-            seed={activeState.seed}
-            calibration={calibration}
-            renderSpecificSlot={renderArenaSpecificSlot}
-          />
-          <MapZoneLedger model={model} zoneSummary={zoneSummary} />
-        </>
-      ) : null}
+      {mobileAfterControls && <div className="map-wb-mobile-after-controls">{mobileAfterControls}</div>}
 
-      <MapProvenanceDetails
-        id="map-wb-provenance-details"
-        detailsRef={provenanceDetailsRef}
-        model={model}
-        role={activeState.role}
-        calibration={calibration}
-        open={provenanceOpen}
-        onToggle={(e) => setProvenanceState({ scopeKey: provenanceScopeKey, open: e.currentTarget.open })}
-      />
+      <div id="sec-topology" className="map-wb-anchor-block">
+        <div className="map-wb-anchor-head">
+          <h3 className="map-wb-chapter-heading" tabIndex={-1}>
+            地形示意与空间距离
+          </h3>
+          <span className="note">按模型绘制，位置仅作示意。距离请看实测读数。</span>
+        </div>
+
+        <div id="sec-distance" className="map-wb-anchor-sub">
+          {featuredMetric && (
+            <MapDistanceIntervalBar
+              routeTitle={featuredRouteTitle}
+              fromZh={featuredFromZh}
+              toZh={featuredToZh}
+              metric={featuredMetric}
+              seed={activeState.seed}
+              calibrationState={calibration.state}
+              sampleMatchCount={calibration.sampleMatchCount}
+              chokeWidthTiles={featuredChokeWidth}
+            />
+          )}
+        </div>
+      </div>
+
+      <div id="sec-resources" className="map-wb-anchor-block">
+        {capabilities.viewMode === 'nomad' ? (
+          <MapNomadWorkbenchBody model={model} seed={activeState.seed} calibration={calibration} onJumpToProvenance={handleJumpToProvenance} />
+        ) : capabilities.viewMode === 'open_1v1' || capabilities.viewMode === 'open_team' ? (
+          <>
+            <MapOpenWorkbenchBody
+              model={model}
+              state={activeState}
+              zoneSummary={zoneSummary}
+              calibration={calibration}
+              spatialCards={spatialCards}
+              activeSpatialCard={activeSpatialCard}
+              openTeamLayout={openTeamLayout}
+              onSelectRoute={actions.selectRoute}
+              onJumpToProvenance={handleJumpToProvenance}
+            />
+          </>
+        ) : capabilities.viewMode === 'forest_choke' ? (
+          <MapForestChokeWorkbenchBody
+            model={model}
+            state={activeState}
+            actions={actions}
+            calibration={calibration}
+            zoneSummary={zoneSummary}
+            onJumpToProvenance={handleJumpToProvenance}
+          />
+        ) : capabilities.viewMode === 'closed_team' && multiTopoLayout ? (
+          <>
+            <div className="map-wb-spatial-grid">
+              <MapMultiTopologySvg
+                model={model}
+                role={activeState.role}
+                seed={activeState.seed}
+                calibration={calibration}
+                layout={multiTopoLayout}
+                activeCard={activeSpatialCard}
+                onSelectRoute={actions.selectRoute}
+              />
+              <MapSpatialRoutesPanel
+                model={model}
+                role={activeState.role}
+                seed={activeState.seed}
+                calibration={calibration}
+                cards={spatialCards}
+                activeRouteId={activeState.route}
+                onSelectRoute={actions.selectRoute}
+                onJumpToProvenance={handleJumpToProvenance}
+              />
+            </div>
+            <MapBaseStatsSection
+              model={model}
+              role={activeState.role}
+              seed={activeState.seed}
+              calibration={calibration}
+              renderSpecificSlot={renderArenaSpecificSlot}
+            />
+            <MapZoneLedger model={model} zoneSummary={zoneSummary} />
+          </>
+        ) : topoLayout ? (
+          <>
+            <div className="map-wb-spatial-grid">
+              <MapTopologySvg
+                model={model}
+                layout={topoLayout}
+                seed={activeState.seed}
+                seedLabel={formatSeedLabel(activeState.seed)}
+                calibration={calibration}
+              />
+              <MapArena1v1SpatialPanel model={model} seed={activeState.seed} calibration={calibration} onJumpToProvenance={handleJumpToProvenance} />
+            </div>
+            <MapBaseStatsSection
+              model={model}
+              role={activeState.role}
+              seed={activeState.seed}
+              calibration={calibration}
+              renderSpecificSlot={renderArenaSpecificSlot}
+            />
+            <MapZoneLedger model={model} zoneSummary={zoneSummary} />
+          </>
+        ) : null}
+
+        <MapResourceCoreSummary model={model} zoneSummary={zoneSummary} />
+      </div>
+
+      <MapBaseOpeningGrid model={model} />
+
+      <div id="sec-provenance" className="map-wb-anchor-block">
+        <MapProvenanceDetails
+          id="map-wb-provenance-details"
+          detailsRef={provenanceDetailsRef}
+          model={model}
+          role={activeState.role}
+          calibration={calibration}
+          open={provenanceOpen}
+          onToggle={(e) => setProvOpen(e.currentTarget.open)}
+        />
+      </div>
     </section>
   );
 }

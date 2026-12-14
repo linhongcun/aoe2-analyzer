@@ -1,13 +1,4 @@
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  hashParams,
-  test,
-  THEMES,
-} from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, THEMES } from './fixtures';
 
 test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐藏沙盘按钮、四档与边内家切换、零石墙文案与零 relicIncome 懒包（Issue 1997）', async ({
   page,
@@ -22,7 +13,7 @@ test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐�
   await openHash('/maps?map=black-forest', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   const wb = page.getByTestId('map-physical-workbench');
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await expect(page.locator('#map-details .map-tag-model')).toHaveText('1v1–4v4 物理模型');
+  await expect(page.locator('#map-details .map-tag-model')).toHaveText('有物理模型');
   await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
   await expect(wb.locator('a[href*="/sandbox"]')).toHaveCount(0);
 
@@ -78,7 +69,7 @@ test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐�
     await expect(wb.locator('[data-topo-slot]')).toHaveCount(2);
     if (state1v1 === 'small_sample') {
       await expect(wb.getByTestId('map-bf-1v1-small-sample-notice')).toBeVisible();
-      await expect(wb.getByRole('group', { name: /小样本实测档位/ })).toBeVisible();
+      await expect(wb.getByRole('group', { name: '样本值' })).toBeVisible();
     }
     await wb.locator('[data-spatial-route="solo_to_relic_nearest"]').click();
     await expect.poll(() => hashParams(page).get('route')).toBe('solo_to_relic_nearest');
@@ -165,10 +156,7 @@ test.describe('黑森林清单异常恢复与 #/sandbox 零污染隔离（Issue 
   });
 });
 
-test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不折行、44px 触控、移动返回目录与 Axe WCAG AA 零违规（Issue 1997）', async ({
-  page,
-  openHash,
-}) => {
+test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不折行、44px 触控、移动返回目录与 Axe WCAG AA 零违规（Issue 1997）', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   const viewports = [
     { width: 360, height: 800 },
@@ -179,7 +167,10 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
   ] as const;
 
   const colCount = async (sel: string): Promise<number> =>
-    page.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
 
   await openHash('/maps?map=black-forest&role=pocket', {
     ready: '[data-testid="map-physical-workbench"]',
@@ -212,18 +203,15 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
         expect(await colCount('.map-wb-spatial-grid'), `1280 spatial-grid ${theme}`).toBe(2);
         expect(await colCount('.map-wb-param-grid'), `1280 param-grid ${theme}`).toBe(2);
         expect(await colCount('.map-zone-grid'), `1280 zone-grid ${theme}`).toBe(3);
-        const noteFullSpan = await page.locator('.map-wb-param-grid').evaluate((grid) => {
-          const note = grid.querySelector<HTMLElement>('.map-wb-param-note');
-          if (!note) return true;
-          return note.getBoundingClientRect().width >= grid.getBoundingClientRect().width * 0.85;
-        });
-        expect(noteFullSpan, `1280 param-note spans 2 cols ${theme}`).toBe(true);
       }
       if (vp.width === 901) {
         expect(await colCount('.map-wb-size-row.has-role-choice'), `901 size-row ${theme}`).toBe(1);
         expect(await colCount('.map-wb-param-grid'), `901 param-grid ${theme}`).toBe(1);
         expect(await colCount('.map-wb-spatial-grid'), `901 spatial-grid ${theme}`).toBe(1);
-        const topoPos = await page.locator('.map-topo-card').first().evaluate((el) => getComputedStyle(el).position);
+        const topoPos = await page
+          .locator('.map-topo-card')
+          .first()
+          .evaluate((el) => getComputedStyle(el).position);
         expect(topoPos, `901 topo-card non-sticky ${theme}`).not.toBe('sticky');
       }
       if (vp.width <= 720) {
@@ -250,9 +238,9 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
     await expectAxeClean(page, { include: '[data-testid="map-physical-workbench"]', label: `axe bf 4v4 ${theme}` });
   }
 
-  // 390px 移动目录先行与返回目录按钮
+  // 390px 移动目录先行与名称链接直达详情、返回目录按钮
   await openHash('/maps', { ready: '#map-list', viewport: { width: 390, height: 844 } });
-  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
+  await page.locator('[data-map-link="black-forest"]').click();
   await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
   const backBtn = page.getByRole('button', { name: /返回目录/ });
   await expect(backBtn).toBeVisible();

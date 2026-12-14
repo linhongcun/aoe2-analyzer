@@ -60,11 +60,22 @@ function makeBf1v1Fixture(mode: 'stateA' | 'stateB' | 'stateC'): MapPhysicalMode
     delete base.goldPositionSamples;
     const unk = makeUnkDist('0 局实测静态占位');
     base.distances = {
-      mainGoldToWallTiles: unk, mainStoneToWallTiles: unk, tcToFrontWallTiles: unk, tcToOwnGateTiles: unk,
-      ownGateToEnemyGateTiles: unk, ownGateToEnemyGateOnlyTiles: unk, ownTcToEnemyWallTiles: unk,
-      forwardWorkshopToEnemyWallTiles: unk, ownGateToRelicNearestTiles: unk, ownGateToRelicMedianTiles: unk,
-      ownGateToRelicFarthestTiles: unk, siteGoldFromTcTiles: unk, siteStoneFromTcTiles: unk,
-      siteWoodFromTcTiles: unk, siteBerriesFromTcTiles: unk, siteBoarFromTcTiles: unk,
+      mainGoldToWallTiles: unk,
+      mainStoneToWallTiles: unk,
+      tcToFrontWallTiles: unk,
+      tcToOwnGateTiles: unk,
+      ownGateToEnemyGateTiles: unk,
+      ownGateToEnemyGateOnlyTiles: unk,
+      ownTcToEnemyWallTiles: unk,
+      forwardWorkshopToEnemyWallTiles: unk,
+      ownGateToRelicNearestTiles: unk,
+      ownGateToRelicMedianTiles: unk,
+      ownGateToRelicFarthestTiles: unk,
+      siteGoldFromTcTiles: unk,
+      siteStoneFromTcTiles: unk,
+      siteWoodFromTcTiles: unk,
+      siteBerriesFromTcTiles: unk,
+      siteBoarFromTcTiles: unk,
     };
     return base;
   }
@@ -76,7 +87,14 @@ function makeBf1v1Fixture(mode: 'stateA' | 'stateB' | 'stateC'): MapPhysicalMode
   const reveal = isCal ? { normalMatchCount: 10, exploredMatchCount: 22 } : { normalMatchCount: 5, exploredMatchCount: 9 };
   const prov = (unit: string) =>
     isCal
-      ? { kind: 'seed_measured' as const, version: 'DE Update 188329', sourceRef: `DE 188329 bf 1v1 N=${n}`, unit, conditions: '1v1 校准夹具', summary: '1v1 校准夹具。' }
+      ? {
+          kind: 'seed_measured' as const,
+          version: 'DE Update 188329',
+          sourceRef: `DE 188329 bf 1v1 N=${n}`,
+          unit,
+          conditions: '1v1 校准夹具',
+          summary: '1v1 校准夹具。',
+        }
       : {
           kind: 'modeled_estimate' as const,
           version: 'DE Update 188329',
@@ -123,17 +141,34 @@ function makeBf1v1Fixture(mode: 'stateA' | 'stateB' | 'stateC'): MapPhysicalMode
 
   base.spatialRoutes = [
     {
-      routeId: 'solo_to_enemy_choke', fromRole: 'solo', toRole: 'solo', relationKind: 'direct_enemy', endpointKind: 'choke_corridor',
+      routeId: 'solo_to_enemy_choke',
+      fromRole: 'solo',
+      toRole: 'solo',
+      relationKind: 'direct_enemy',
+      endpointKind: 'choke_corridor',
       labelZh: '单人位至敌方城镇中心（林道隘口）',
-      metric: mkMetric({ min: 52, p10: 58, p50: 66, p90: 74, max: 82 }, { min: 58, p10: 65, p50: 76, p90: 88, max: 98 }, '己方城镇中心边缘', '敌方城镇中心边缘'),
+      metric: mkMetric(
+        { min: 52, p10: 58, p50: 66, p90: 74, max: 82 },
+        { min: 58, p10: 65, p50: 76, p90: 88, max: 98 },
+        '己方城镇中心边缘',
+        '敌方城镇中心边缘',
+      ),
     },
     {
-      routeId: 'solo_to_relic_nearest', fromRole: 'solo', toRole: 'relic', relationKind: 'relic', endpointKind: 'relic',
+      routeId: 'solo_to_relic_nearest',
+      fromRole: 'solo',
+      toRole: 'relic',
+      relationKind: 'relic',
+      endpointKind: 'relic',
       labelZh: '单人位至最近圣物',
       metric: mkMetric({ min: 18, p10: 21, p50: 26, p90: 31, max: 35 }, { min: 19, p10: 22, p50: 28, p90: 34, max: 39 }, '己方城镇中心边缘', '最近圣物'),
     },
     {
-      routeId: 'solo_to_relic_farthest', fromRole: 'solo', toRole: 'relic', relationKind: 'relic', endpointKind: 'relic',
+      routeId: 'solo_to_relic_farthest',
+      fromRole: 'solo',
+      toRole: 'relic',
+      relationKind: 'relic',
+      endpointKind: 'relic',
       labelZh: '单人位至最远圣物',
       metric: mkMetric({ min: 60, p10: 68, p50: 78, p90: 88, max: 96 }, { min: 66, p10: 76, p50: 90, p90: 104, max: 118 }, '己方城镇中心边缘', '最远圣物'),
     },
@@ -141,31 +176,53 @@ function makeBf1v1Fixture(mode: 'stateA' | 'stateB' | 'stateC'): MapPhysicalMode
   base.distances.siteGoldFromTcTiles = mkMetric(
     { min: 6, p10: 7, p50: 8, p90: 9, max: 11 },
     { min: 6.2, p10: 7.2, p50: 8.3, p90: 9.4, max: 11.5 },
-    '己方城镇中心边缘', '主金矿簇边缘',
+    '己方城镇中心边缘',
+    '主金矿簇边缘',
   );
   const { allyFlankPocketConnectedRatio: _dropConn, ...cpBase } = structuredClone(bf4.chokepointProfile!);
   void _dropConn;
-  base.chokepointProfile = { ...cpBase, sampleMatchCount: n, observedCount: n, isMultiSeedCalibrated: isCal, revealMapBreakdown: reveal, provenance: prov('tiles') };
+  base.chokepointProfile = {
+    ...cpBase,
+    sampleMatchCount: n,
+    observedCount: n,
+    isMultiSeedCalibrated: isCal,
+    revealMapBreakdown: reveal,
+    provenance: prov('tiles'),
+  };
 
   const { roleBreakdown: _dropGeRole, ...geBase } = structuredClone(bf4.goldExposureStats!);
   void _dropGeRole;
   const sideCnt = Math.floor(n / 2);
   base.goldExposureStats = {
     ...geBase,
-    sampleMatchCount: n, observedCount: obs, totalSpawns: obs, forwardCount: n, backCount: n, forwardRatio: 0.5,
+    sampleMatchCount: n,
+    observedCount: obs,
+    totalSpawns: obs,
+    forwardCount: n,
+    backCount: n,
+    forwardRatio: 0.5,
     sectorCounts: { forward: n, side: sideCnt, back: n - sideCnt },
     sectorRatios: { forward: Number((n / obs).toFixed(3)), side: Number((sideCnt / obs).toFixed(3)), back: Number(((n - sideCnt) / obs).toFixed(3)) },
-    isMultiSeedCalibrated: isCal, provenance: prov('ratio'),
+    isMultiSeedCalibrated: isCal,
+    provenance: prov('ratio'),
   };
 
   const { roleBreakdown: _dropElRole, ...elBase } = structuredClone(bf4.elevationProfile!);
   void _dropElRole;
   base.elevationProfile = {
     ...elBase,
-    sampleMatchCount: n, observedCount: obs, isMultiSeedCalibrated: isCal, provenance: prov('tiles'),
+    sampleMatchCount: n,
+    observedCount: obs,
+    isMultiSeedCalibrated: isCal,
+    provenance: prov('tiles'),
     mainGoldElevationContrast: {
-      higherCount: 2, flatCount: obs - 4, lowerCount: 2, totalSpawns: obs,
-      higherRatio: Number((2 / obs).toFixed(3)), flatRatio: Number(((obs - 4) / obs).toFixed(3)), lowerRatio: Number((2 / obs).toFixed(3)),
+      higherCount: 2,
+      flatCount: obs - 4,
+      lowerCount: 2,
+      totalSpawns: obs,
+      higherRatio: Number((2 / obs).toFixed(3)),
+      flatRatio: Number(((obs - 4) / obs).toFixed(3)),
+      lowerRatio: Number((2 / obs).toFixed(3)),
     },
   };
   return base;
@@ -186,11 +243,19 @@ describe('Issue 1997：黑森林 1v1–4v4 实测数据、按图清单与 assert
     for (const size of BF_SIZES) {
       const m = getMapPhysicalModel('black-forest', size)!;
       expect([m.topology.enclosedKind, m.topology.wallThicknessTiles, m.topology.hasWater], size).toEqual(['forest_choke', 0, true]);
-      expect([m.startingAssets.initialPresetWall, m.startingAssets.initialPresetGate, m.zones.center.relicCount], size).toEqual([false, false, m.playerCount * 2]);
+      expect([m.startingAssets.initialPresetWall, m.startingAssets.initialPresetGate, m.zones.center.relicCount], size).toEqual([
+        false,
+        false,
+        m.playerCount * 2,
+      ]);
       const slice = manifest.sizes[size]!;
       expect(slice.entries, size).toHaveLength(slice.sampleMatchCount);
       const cal = resolveMapCalibrationSummary(m);
-      expect([cal.sampleMatchCount, cal.isMultiSeedCalibrated, cal.scriptFile], size).toEqual([slice.sampleMatchCount, slice.isMultiSeedCalibrated, 'Black_Forest.rms']);
+      expect([cal.sampleMatchCount, cal.isMultiSeedCalibrated, cal.scriptFile], size).toEqual([
+        slice.sampleMatchCount,
+        slice.isMultiSeedCalibrated,
+        'Black_Forest.rms',
+      ]);
     }
 
     for (const size of BF_TEAM_SIZES) {
@@ -208,12 +273,26 @@ describe('Issue 1997：黑森林 1v1–4v4 实测数据、按图清单与 assert
 
   it('assertGoldPositionSamples 放行 forest_choke 零墙厚，同时对竞技场零墙厚保持 fail-closed 拒收', () => {
     const mkWalllessGold = () => ({
-      status: 'unknown' as const, unit: 'tiles' as const, wallThicknessTiles: 0 as const, version: 'DE Update 188329', matchIds: ['526296704'],
-      sampleMatchCount: 1, isMultiSeedCalibrated: false, reason: '夹具', axisNoteZh: '夹具主轴',
-      samples: [{
-        matchId: '526296704', slot: 'P1', role: 'flank' as const, referenceOpponentSlot: 'P2', centroid: { x: 40, y: 40 }, axialProjectionTiles: 4.5,
-        classification: 'forward' as const,
-      }],
+      status: 'unknown' as const,
+      unit: 'tiles' as const,
+      wallThicknessTiles: 0 as const,
+      version: 'DE Update 188329',
+      matchIds: ['526296704'],
+      sampleMatchCount: 1,
+      isMultiSeedCalibrated: false,
+      reason: '夹具',
+      axisNoteZh: '夹具主轴',
+      samples: [
+        {
+          matchId: '526296704',
+          slot: 'P1',
+          role: 'flank' as const,
+          referenceOpponentSlot: 'P2',
+          centroid: { x: 40, y: 40 },
+          axialProjectionTiles: 4.5,
+          classification: 'forward' as const,
+        },
+      ],
       provenance: { kind: 'unknown' as const, version: 'DE Update 188329', sourceRef: 'fixture', unit: 'tiles', conditions: '夹具', summary: '夹具' },
     });
 
@@ -249,21 +328,33 @@ describe('Issue 1997：defaultSize=4v4 URL 规范化、1v1 三段诚实态与非
     expect([cDef.parsed!.state.size, cDef.parsed!.state.role, cDef.canonicalSearch]).toEqual(['4v4', 'flank', 'map=black-forest']);
 
     const c1v1 = canonicalizeMapSearchParams({ ...baseInput, params: new URLSearchParams('map=black-forest&size=1v1&route=solo_to_relic_farthest') });
-    expect([c1v1.parsed!.state.size, c1v1.parsed!.state.route, c1v1.canonicalSearch]).toEqual(['1v1', 'solo_to_relic_nearest', 'map=black-forest&size=1v1&route=solo_to_relic_nearest']);
-    expect([normalizePrimaryRouteId('1v1', 'solo', 'solo_to_relic_farthest', 'forest_choke'), allowedPrimaryRoutesFor('1v1', 'solo', 'mixed_wall_forest')]).toEqual(['solo_to_relic_nearest', []]);
+    expect([c1v1.parsed!.state.size, c1v1.parsed!.state.route, c1v1.canonicalSearch]).toEqual([
+      '1v1',
+      'solo_to_relic_nearest',
+      'map=black-forest&size=1v1&route=solo_to_relic_nearest',
+    ]);
+    expect([
+      normalizePrimaryRouteId('1v1', 'solo', 'solo_to_relic_farthest', 'forest_choke'),
+      allowedPrimaryRoutesFor('1v1', 'solo', 'mixed_wall_forest'),
+    ]).toEqual(['solo_to_relic_nearest', []]);
 
     const ser = serializeMapAnalysisParams('black-forest', c1v1.parsed!.state, { defaultSize: '4v4', enclosedKind: 'forest_choke', hasHerdChoice: true });
-    expect(parseMapAnalysisParams(ser, { availableSizes: bfAvail, defaultSize: '4v4', enclosedKind: 'forest_choke', hasHerdChoice: true }).state).toEqual(c1v1.parsed!.state);
+    expect(parseMapAnalysisParams(ser, { availableSizes: bfAvail, defaultSize: '4v4', enclosedKind: 'forest_choke', hasHerdChoice: true }).state).toEqual(
+      c1v1.parsed!.state,
+    );
 
     const c2v2 = canonicalizeMapSearchParams({ ...baseInput, params: new URLSearchParams('map=black-forest&size=2v2&role=pocket') });
     expect(c2v2.parsed!.state.role).toBe('flank');
-    expect(c2v2.parsed!.notices.join(' ')).toContain('边家');
+    expect(c2v2.parsed!.notices.join(' ')).toContain('站位与当前地图或人数不符');
   });
 
   it('离线夹具完整覆盖 1v1 态 A / 态 B / 态 C，且 resolveQuantileBand 与非石墙溯源行零回归', () => {
     const [mA, mB, mC] = (['stateA', 'stateB', 'stateC'] as const).map(makeBf1v1Fixture) as [MapPhysicalModel, MapPhysicalModel, MapPhysicalModel];
     for (const fx of [mA, mB, mC]) {
-      const doc = { meta: structuredClone(MAP_MODELS_DATA.meta), maps: [...structuredClone(MAP_MODELS_DATA.maps.filter((x) => !(x.mapId === 'black-forest' && x.matchSize === '1v1'))), fx] };
+      const doc = {
+        meta: structuredClone(MAP_MODELS_DATA.meta),
+        maps: [...structuredClone(MAP_MODELS_DATA.maps.filter((x) => !(x.mapId === 'black-forest' && x.matchSize === '1v1'))), fx],
+      };
       expect(() => parseMapModelsData(doc)).not.toThrow();
     }
 
@@ -279,16 +370,27 @@ describe('Issue 1997：defaultSize=4v4 URL 规范化、1v1 三段诚实态与非
     expect(resolveQuantileBand(qSample, 'min', 'small_sample')).toEqual({ value: 0, lo: 0, hi: 4 });
     expect(resolveQuantileBand(qSample, 'max', 'small_sample')).toEqual({ value: 4, lo: 0, hi: 4 });
     expect(getQuantileTierLabels('small_sample').spanPrefix).toBe('最小–最大');
-    expect(buildProvenanceSummaryCards(mB, calB).map((c) => `${c.atoms.join(' ')} ${c.note}`).join(' ')).toContain('常规 5');
+    expect(
+      buildProvenanceSummaryCards(mB, calB)
+        .map((c) => `${c.atoms.join(' ')} ${c.note}`)
+        .join(' '),
+    ).toContain('常规 5');
 
     const bf4 = getMapPhysicalModel('black-forest', '4v4')!;
-    for (const [fx, cal] of [[mA, calA], [mB, calB], [mC, calC], [bf4, resolveMapCalibrationSummary(bf4)]] as const) {
+    for (const [fx, cal] of [
+      [mA, calA],
+      [mB, calB],
+      [mC, calC],
+      [bf4, resolveMapCalibrationSummary(bf4)],
+    ] as const) {
       const rows = buildProvenanceBasisRows(fx, fx.teamLayout.defaultRole, cal);
       expect(rows.length).toBeGreaterThanOrEqual(cal.state === 'rms_only' ? 2 : 6);
       expect(rows.map((r) => `${r.label}:${r.basis}:${r.note}`).join('\n')).not.toMatch(/预置石墙|己方城门|隔墙净距/);
     }
     const arena4 = getMapPhysicalModel('arena', '4v4')!;
-    expect(buildProvenanceBasisRows(arena4, 'flank', resolveMapCalibrationSummary(arena4)).some((r) => r.label.includes('城门') || r.label.includes('石墙'))).toBe(true);
+    expect(
+      buildProvenanceBasisRows(arena4, 'flank', resolveMapCalibrationSummary(arena4)).some((r) => r.label.includes('城门') || r.label.includes('石墙')),
+    ).toBe(true);
   });
 });
 
@@ -301,7 +403,12 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
       '4v4': getMapPhysicalModel('black-forest', '4v4')!,
     };
     const roleCombos: readonly [MapMatchSize, MapPlayerRole][] = [
-      ['1v1', 'solo'], ['2v2', 'flank'], ['3v3', 'flank'], ['3v3', 'pocket'], ['4v4', 'flank'], ['4v4', 'pocket'],
+      ['1v1', 'solo'],
+      ['2v2', 'flank'],
+      ['3v3', 'flank'],
+      ['3v3', 'pocket'],
+      ['4v4', 'flank'],
+      ['4v4', 'pocket'],
     ];
 
     let totalCards = 0;
@@ -314,7 +421,9 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
         for (const seed of TIERS) {
           const layout = computeForestChokeTopologyLayout({ model: m, role, activeRouteId: card.primaryRouteId, seed, calibrationState: cal.state });
           expect(detectLabelOverlaps(layout.labelBoxes), `${size}:${role}:${card.primaryRouteId}:${seed}`).toEqual([]);
-          expect(layout.slots.every((s) => Number.isFinite(s.tc.x) && s.tc.x >= 0 && s.tc.x <= 420 && Number.isFinite(s.tc.y) && s.tc.y >= 0 && s.tc.y <= 420)).toBe(true);
+          expect(
+            layout.slots.every((s) => Number.isFinite(s.tc.x) && s.tc.x >= 0 && s.tc.x <= 420 && Number.isFinite(s.tc.y) && s.tc.y >= 0 && s.tc.y <= 420),
+          ).toBe(true);
           if (size === '1v1') {
             expect([layout.slots[0]!.roleChar, layout.slots[1]!.roleChar]).toEqual(['我', '敌']);
             expect(layout.slots[0]!.tc.x).toBeCloseTo(65.6, 1);
@@ -329,9 +438,13 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
 
   it('#/sandbox 全链路对 black-forest 严格隔离（URL/自由推演/旧 mode=ab 降级/目标校验）', () => {
     expect(MODELED_BUILD_MAPS.map((m) => m.mapId)).toEqual(['arena', 'arabia']);
-    expect([isSandboxSupportedMapId('black-forest'), getSandboxMapPhysicalModel('black-forest'), formatMapEnvLabel('black-forest'), mapHasWater('black-forest'), supportsMapHerdChoice('black-forest')]).toEqual([
-      false, null, '通用标准陆图', true, false,
-    ]);
+    expect([
+      isSandboxSupportedMapId('black-forest'),
+      getSandboxMapPhysicalModel('black-forest'),
+      formatMapEnvLabel('black-forest'),
+      mapHasWater('black-forest'),
+      supportsMapHerdChoice('black-forest'),
+    ]).toEqual([false, null, '通用标准陆图', true, false]);
     expect(resolveBuildMapEnv('black-forest', 'max')).toMatchObject({
       kind: 'unmodeled_known',
       mapId: null,
@@ -339,7 +452,9 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
       notice: '「黑森林」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。',
     });
     expect(resolveMapWorkbenchCapabilities(getMapPhysicalModel('black-forest', '4v4')!, BF_SIZES)).toMatchObject({
-      viewMode: 'forest_choke', isForestChoke: true, supportsSandbox: false,
+      viewMode: 'forest_choke',
+      isForestChoke: true,
+      supportsSandbox: false,
     });
 
     expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).draft.mapId).toBeNull();
@@ -348,9 +463,15 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     expect(decLegacyAb.unknown.some(([k]) => k === 'b_map' || k === 'b_tier')).toBe(false);
 
     const badGoal: CustomBuildGoal = {
-      schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
-      techs: { loom: 'none', ecoTechs: [] }, mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 },
-      simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true }, overrides: {},
+      schemaVersion: 1,
+      civ: 'Generic',
+      targetAge: 2,
+      milestoneBuildings: [],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+      techs: { loom: 'none', ecoTechs: [] },
+      mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 },
+      simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true },
+      overrides: {},
       mapContext: { mapId: 'black-forest', tier: 'typical', hasWater: true },
     };
     const valRes = validateCustomBuildGoal(ctx, badGoal);

@@ -7,7 +7,7 @@ const WIKI_TILES = [
   { key: 'units', h1: '单位' },
   { key: 'buildings', h1: '建筑' },
   { key: 'techs', h1: '科技' },
-  { key: 'maps', h1: '标准随机地图' },
+  { key: 'maps', h1: '地图' },
   { key: 'bonuses', h1: '文明加成' },
 ] as const;
 
@@ -432,7 +432,10 @@ test('沙盘求解抛错后退立即早停、不恢复旧滚位且错误重试�
     });
     expect(visible.y, String(viewport.width)).not.toBe(oldY);
     const scrollToCalls = await page.evaluate(() => (window as unknown as { scrollToCalls: number[][] }).scrollToCalls);
-    expect(scrollToCalls.some((args) => Math.round(args[1] ?? Number.NaN) === Math.round(oldY)), String(viewport.width)).toBe(false);
+    expect(
+      scrollToCalls.some((args) => Math.round(args[1] ?? Number.NaN) === Math.round(oldY)),
+      String(viewport.width),
+    ).toBe(false);
     expect(visible.cardTop, String(viewport.width)).toBeGreaterThanOrEqual(0);
     expect(visible.cardBottom, String(viewport.width)).toBeLessThanOrEqual(visible.height);
     expect(visible.buttonTop, String(viewport.width)).toBeGreaterThanOrEqual(0);
