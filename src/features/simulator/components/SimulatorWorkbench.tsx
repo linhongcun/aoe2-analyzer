@@ -1,6 +1,5 @@
-/** 独立科技模拟器工作台（#/simulator，打开即可算，Issue 1912）。 */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { parsePath, useLocation, useNavigate } from 'react-router-dom';
+import { parsePath, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Core } from '../../../data';
 import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
@@ -27,18 +26,42 @@ import {
   type StorageLike,
 } from '../../../domain/simWorkbench';
 import type { Trees } from '../../../domain/types';
+import { buildUnitPortraitDps } from '../../../domain/unitPortrait';
 import { CalcDock } from '../../../shared/ui/CalcDock';
 import { Icon } from '../../../shared/ui/Icon';
 import { ToolPageHeader } from '../../../shared/ui/ToolPageHeader';
 import { useShareLink } from '../../../shared/ui/useShareLink';
-import { Loading } from '../../../shared/ui/widgets';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { SimConfigCard } from './SimConfigCard';
+import { SimLiveCard } from './SimLiveCard';
 import { SimLiveSummaryBar } from './SimLiveSummaryBar';
 import { SimResultColumn } from './SimResultColumn';
 import { SimTechColumn } from './SimTechColumn';
 import { SimUncalculableCard } from './SimUncalculableCard';
+import { buildSimStepDiff, type SimComparableSnapshot, type SimStepAction } from './simWorkbenchDiff';
+import { buildSelectedTechReceipt, buildSimTechGroups } from './simWorkbenchTechView';
+import { buildSimulatorDuelHref, explainUrlAdjustments, formatActiveTransitionNotice } from './simWorkbenchUrlAudit';
+import { useSimReturnFocus } from './useSimReturnFocus';
 import './simWorkbench.css';
+import './simWorkbenchTech.css';
+import './simWorkbenchLive.css';
+import './simWorkbenchResults.css';
+
+interface NoticeBinding {
+  search: string;
+  text: string;
+}
+
+interface DiffBinding {
+  targetSearch: string;
+  locationKey: string;
+  civ: string;
+  unitId: number;
+  action: SimStepAction;
+  prevSnapshot: SimComparableSnapshot;
+}
+
+const pendingUrlNotices = new Map<string, string>();
 
 function safeLocalStorage(): StorageLike | null {
   try {
@@ -48,17 +71,26 @@ function safeLocalStorage(): StorageLike | null {
   }
 }
 
+function SimHeaderDescription() {
+  return (
+    <>
+      <span className="simw-head-icon" aria-hidden="true">
+        <Icon name="flask-conical" />
+      </span>
+      <span>勾选科技，立即查看属性变化与研究费用。</span>
+    </>
+  );
+}
+
 export default function SimulatorWorkbench() {
   const { core, trees, retry } = useCoreTrees();
-  if (core.data && trees.data) {
-    return <SimulatorWorkbenchReady core={core.data} trees={trees.data} />;
-  }
+  if (core.data && trees.data) return <SimulatorWorkbenchReady core={core.data} trees={trees.data} />;
   const hasError = core.error || trees.error;
   return (
     <section id="simwork" className="pane" data-testid="simulator-workbench">
-      <ToolPageHeader kicker="TECH SIMULATOR" title="科技模拟器" description="勾选科技，马上看属性变化和研究费用。" />
+      <ToolPageHeader className="simw-head" title="科技模拟器" description={<SimHeaderDescription />} />
       {hasError ? (
-        <section className="simw-error-card is-bad ds-stack-md" role="alert">
+        <section className="simw-error-card is-bad ds-stack-md" role="alert" data-t="simw-load-error">
           <h2>资料加载失败</h2>
           <p>单位或科技树资料暂时无法载入，请重试。</p>
           <div className="simw-error-actions ds-row-wrap">
@@ -68,23 +100,28 @@ export default function SimulatorWorkbench() {
           </div>
         </section>
       ) : (
-        <Loading />
+        <div className="simw-loading-card ds-panel" role="status" aria-live="polite" data-t="simw-loading">
+          正在加载单位和科技树…
+        </div>
       )}
     </section>
   );
 }
 
-interface NoticeBinding {
-  search: string;
-  text: string;
-}
-
 function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
+  const manualLinkInputRef = useRef<HTMLInputElement>(null);
+
   const [memoryRev, setMemoryRev] = useState(0);
   const [noticeState, setNoticeState] = useState<NoticeBinding | null>(null);
+  const [, setPendingRev] = useState(0);
+  const [diffBinding, setDiffBinding] = useState<DiffBinding | null>(null);
+
+  const { highlightTargetId, setHighlightTargetId, recordInteracted, handleJumpResult, handleJumpTarget, handleReturnToSelection, handleBeforeDetailLink } =
+    useSimReturnFocus({ locationKey: location.key, navigationType, resultHeadingRef });
 
   const ctx = useMemo(() => makeSimContext(core.techs, trees), [core.techs, trees]);
   const catalog = useMemo<SimCatalogInput>(
@@ -99,25 +136,92 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   }, [memoryRev]);
 
   const state = useMemo(() => resolveSimWorkbenchState(location.search, memory, catalog, ctx), [location.search, memory, catalog, ctx]);
-
   const canonicalSearch = state.mode === 'ready' ? encodeReadyStateQuery(state) : null;
-  const shareStateKey = canonicalSearch ?? location.search;
-  const share = useShareLink({ stateKey: shareStateKey });
+  const share = useShareLink({ stateKey: canonicalSearch ?? location.search });
+
+  useEffect(() => {
+    const clearDiffOnHistoryPop = () => setDiffBinding(null);
+    window.addEventListener('popstate', clearDiffOnHistoryPop);
+    return () => window.removeEventListener('popstate', clearDiffOnHistoryPop);
+  }, []);
+
+  useEffect(() => {
+    if (share.manualLink && manualLinkInputRef.current) {
+      manualLinkInputRef.current.focus();
+      manualLinkInputRef.current.select();
+    }
+  }, [share.manualLink]);
 
   useEffect(() => {
     if (state.mode !== 'ready' || !state.explicitUrl || !canonicalSearch || canonicalSearch === location.search) return;
     const rawHash = window.location.hash;
     const parsed = parsePath(rawHash.startsWith('#') ? rawHash.slice(1) : rawHash);
     const livePath = parsed.pathname ? (parsed.pathname.startsWith('/') ? parsed.pathname : `/${parsed.pathname}`) : '';
-    const liveSearch = parsed.search ?? '';
-    if (livePath !== '/simulator' || liveSearch !== location.search) return;
+    if (livePath !== '/simulator' || (parsed.search ?? '') !== location.search) return;
+
+    const urlNotice = explainUrlAdjustments(location.search, state, catalog);
+    if (urlNotice) pendingUrlNotices.set(canonicalSearch, urlNotice);
     navigate({ pathname: '/simulator', search: canonicalSearch }, { replace: true });
-  }, [state.mode, state.explicitUrl, canonicalSearch, location.search, navigate]);
+  }, [state, catalog, canonicalSearch, location.search, navigate]);
 
-  const visibleNotice = noticeState && noticeState.search === location.search ? noticeState.text : null;
+  const pendingUrlNotice = pendingUrlNotices.get(location.search) ?? null;
+  const visibleNotice = (noticeState && noticeState.search === location.search ? noticeState.text : null) ?? pendingUrlNotice;
 
-  const commitReady = (next: SimReadyState, options: { persistMemory?: boolean; noticeMode: 'keep' | 'replace'; nextNotice?: string | null }) => {
+  const readyView = useMemo(() => {
+    if (state.mode !== 'ready') return null;
+    const unit = state.resolved.unit;
+    const base = baseStats(unit);
+    const cur = simulate(ctx, unit, state.civ, state.age, state.sel, new Set(), undefined, state.relics);
+    const dps = buildUnitPortraitDps(unit, base, cur, undefined, false);
+    const cmpStats = state.cmp ? simulate(ctx, unit, state.cmp, 4, allNumeric(simTechs(ctx, unit, state.cmp)), new Set()) : null;
+    const cmpDps = cmpStats ? buildUnitPortraitDps(unit, base, cmpStats, undefined, false) : null;
+    const cmpRelic = state.cmp && state.cmp !== state.civ ? unitRelicBonus(state.cmp, unit) : null;
+    const effectiveCost = unit.formOrigin ? undefined : buildSimEffectiveCost(unit, 'unit', state.civ, state.age, state.sel, state.costTechs, cur.bt);
+    const researchSummary = summarizeSimResearch(state.avail, state.sel, state.civ, state.age);
+    const civNotes = civBonusNotes(unit, state.civ);
+    const teamBonuses = TEAM_BONUSES.map(([civ, label, fn]) => ({ civ, label, ok: fn(unit) }));
+    const groupsModel = buildSimTechGroups(state, catalog, ctx);
+    const selectedReceipt = buildSelectedTechReceipt(state);
+    const duelExport = buildSimulatorDuelHref(state, ctx);
+    const snapshot: SimComparableSnapshot = { unit, civ: state.civ, age: state.age, sel: state.sel, base, cur, dps, effectiveCost, researchSummary };
+    return {
+      base,
+      cur,
+      dps,
+      cmpStats,
+      cmpDps,
+      cmpRelic,
+      effectiveCost,
+      researchSummary,
+      civNotes,
+      teamBonuses,
+      groupsModel,
+      selectedReceipt,
+      duelExport,
+      snapshot,
+    };
+  }, [state, catalog, ctx]);
+
+  const stepDiff = useMemo(() => {
+    if (!diffBinding || state.mode !== 'ready' || !readyView) return null;
+    if (navigationType === 'POP' && diffBinding.locationKey !== location.key) return null;
+    if (diffBinding.targetSearch !== location.search) return null;
+    if (diffBinding.civ !== state.civ || diffBinding.unitId !== state.resolved.unit.id) return null;
+    return buildSimStepDiff(diffBinding.prevSnapshot, readyView.snapshot, diffBinding.action, core.techById);
+  }, [navigationType, location.key, diffBinding, state, readyView, location.search, core.techById]);
+
+  const commitReady = (
+    next: SimReadyState,
+    options: {
+      persistMemory?: boolean;
+      noticeMode: 'keep' | 'replace';
+      nextNotice?: string | null;
+      comparable?: { action: SimStepAction; prevSnapshot: SimComparableSnapshot } | null;
+    },
+  ) => {
     const nextSearch = encodeReadyStateQuery(next);
+    pendingUrlNotices.delete(location.search);
+    pendingUrlNotices.delete(nextSearch);
     if (options.persistMemory) {
       writeLastSimMemory(safeLocalStorage(), next.resolved.unit.id, next.civ);
       setMemoryRev((n) => n + 1);
@@ -127,6 +231,19 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     } else {
       setNoticeState((cur) => (cur && cur.search === location.search ? { search: nextSearch, text: cur.text } : null));
     }
+    setHighlightTargetId(null);
+    setDiffBinding(
+      options.comparable
+        ? {
+            targetSearch: nextSearch,
+            locationKey: location.key,
+            civ: next.civ,
+            unitId: next.resolved.unit.id,
+            action: options.comparable.action,
+            prevSnapshot: options.comparable.prevSnapshot,
+          }
+        : null,
+    );
     if (nextSearch !== location.search) {
       navigate({ pathname: '/simulator', search: nextSearch }, { replace: true });
     }
@@ -136,11 +253,16 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     const res = transitionToUnit(state, unitId, catalog, ctx);
     if (!res) return;
     if (res.next.mode === 'ready') {
-      commitReady(res.next, { persistMemory: true, noticeMode: 'replace', nextNotice: res.notice });
+      commitReady(res.next, {
+        persistMemory: true,
+        noticeMode: 'replace',
+        nextNotice: formatActiveTransitionNotice(state, res, core.techById),
+        comparable: null,
+      });
     } else {
-      const nextSearch = `?u=${res.next.resolved.unit.id}`;
+      setDiffBinding(null);
       setNoticeState(null);
-      navigate({ pathname: '/simulator', search: nextSearch }, { replace: true });
+      navigate({ pathname: '/simulator', search: `?u=${res.next.resolved.unit.id}` }, { replace: true });
     }
   };
 
@@ -160,7 +282,12 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     if (state.mode !== 'ready' && state.mode !== 'untrainable') return;
     const res = transitionToCiv(state, nextCiv, catalog, ctx);
     if (res && res.next.mode === 'ready') {
-      commitReady(res.next, { persistMemory: true, noticeMode: 'replace', nextNotice: res.notice });
+      commitReady(res.next, {
+        persistMemory: true,
+        noticeMode: 'replace',
+        nextNotice: formatActiveTransitionNotice(state, res, core.techById),
+        comparable: null,
+      });
     }
   };
 
@@ -168,76 +295,92 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     if (state.mode !== 'ready') return;
     const res = transitionToAge(state, nextAge, catalog, ctx);
     if (res.next.mode === 'ready') {
-      commitReady(res.next, { noticeMode: 'replace', nextNotice: res.notice });
+      commitReady(res.next, { noticeMode: 'replace', nextNotice: formatActiveTransitionNotice(state, res, core.techById), comparable: null });
     }
   };
 
-  const handleToggleTech = (techId: number) => {
-    if (state.mode !== 'ready') return;
-    commitReady(toggleWorkbenchTech(state, techId, catalog, ctx), { noticeMode: 'keep' });
+  const handleToggleTech = (techId: number, triggerEl?: HTMLElement | null) => {
+    if (state.mode !== 'ready' || !readyView) return;
+    recordInteracted(triggerEl);
+    commitReady(toggleWorkbenchTech(state, techId, catalog, ctx), {
+      noticeMode: 'keep',
+      comparable: { action: { kind: 'toggle', techId }, prevSnapshot: readyView.snapshot },
+    });
   };
 
-  const handleApplyPreset = (scope: 'all' | 'clear' | number) => {
-    if (state.mode !== 'ready') return;
-    commitReady(applyWorkbenchPreset(state, scope, catalog, ctx), { noticeMode: 'keep' });
+  const handleApplyPreset = (scope: 'all' | 'clear' | number, triggerEl?: HTMLElement | null) => {
+    if (state.mode !== 'ready' || !readyView) return;
+    recordInteracted(triggerEl);
+    commitReady(applyWorkbenchPreset(state, scope, catalog, ctx), {
+      noticeMode: 'keep',
+      comparable: { action: { kind: 'preset', scope }, prevSnapshot: readyView.snapshot },
+    });
   };
 
   const handleSelectCmp = (nextCmp: string) => {
     if (state.mode !== 'ready') return;
     const safeCmp = nextCmp && state.resolved.owner.civs.includes(nextCmp) && nextCmp !== state.civ ? nextCmp : '';
-    commitReady({ ...state, cmp: safeCmp, explicitUrl: true }, { noticeMode: 'keep' });
+    commitReady({ ...state, cmp: safeCmp, explicitUrl: true }, { noticeMode: 'keep', comparable: null });
   };
 
   const handleChangeRelics = (relics: number) => {
     if (state.mode !== 'ready' || !state.relicBonus) return;
     const clamped = Math.max(0, Math.min(state.relicBonus.maxRelics, Math.floor(relics)));
-    commitReady({ ...state, relics: clamped, explicitUrl: true }, { noticeMode: 'keep' });
+    commitReady({ ...state, relics: clamped, explicitUrl: true }, { noticeMode: 'keep', comparable: null });
   };
 
-  const handleReset = () => {
+  const resetToDefault = (withNotice: boolean) => {
     clearLastSimMemory(safeLocalStorage());
+    pendingUrlNotices.clear();
     setMemoryRev((n) => n + 1);
     share.reset();
-    setNoticeState({ search: '', text: SIM_RESET_NOTICE });
+    setDiffBinding(null);
+    setHighlightTargetId(null);
+    setNoticeState(withNotice ? { search: '', text: SIM_RESET_NOTICE } : null);
     if (location.search !== '') navigate({ pathname: '/simulator', search: '' }, { replace: true });
   };
 
-  const handleRestoreDefault = () => {
-    clearLastSimMemory(safeLocalStorage());
-    setMemoryRev((n) => n + 1);
-    share.reset();
-    setNoticeState(null);
-    if (location.search !== '') navigate({ pathname: '/simulator', search: '' }, { replace: true });
-  };
+  const configCard = (
+    <SimConfigCard
+      state={state}
+      unitList={unitList}
+      fam={core.fam}
+      onSelectUnit={handleSelectUnit}
+      onSwitchTier={handleSwitchTier}
+      onSwitchForm={handleSwitchForm}
+      onSelectCiv={handleSelectCiv}
+      onSelectAge={handleSelectAge}
+      onApplyPreset={handleApplyPreset}
+      onSelectCmp={handleSelectCmp}
+      onBeforeDetailLink={handleBeforeDetailLink}
+    />
+  );
 
-  const handleJumpResult = () => {
-    const heading = resultHeadingRef.current;
-    if (!heading) return;
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    heading.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-    heading.focus({ preventScroll: true });
-  };
-
-  const readyView = useMemo(() => {
-    if (state.mode !== 'ready') return null;
-    const unit = state.resolved.unit;
-    const base = baseStats(unit);
-    const cur = simulate(ctx, unit, state.civ, state.age, state.sel, new Set(), undefined, state.relics);
-    const cmpStats = state.cmp ? simulate(ctx, unit, state.cmp, 4, allNumeric(simTechs(ctx, unit, state.cmp)), new Set()) : null;
-    const cmpRelic = state.cmp && state.cmp !== state.civ ? unitRelicBonus(state.cmp, unit) : null;
-    const effectiveCost = unit.formOrigin ? undefined : buildSimEffectiveCost(unit, 'unit', state.civ, state.age, state.sel, state.costTechs, cur.bt);
-    const researchSummary = summarizeSimResearch(state.avail, state.sel, state.civ, state.age);
-    const civNotes = civBonusNotes(unit, state.civ);
-    const teamBonuses = TEAM_BONUSES.map(([civ, label, fn]) => ({ civ, label, ok: fn(unit) }));
-    return { base, cur, cmpStats, cmpRelic, effectiveCost, researchSummary, civNotes, teamBonuses };
-  }, [state, ctx]);
+  const noticeBanner = visibleNotice ? (
+    <div className="simw-notice ds-alert" role="status" aria-live="polite" aria-atomic="true" data-t="simw-notice">
+      <Icon name="info" className="ic simw-notice-ic" />
+      <span className="simw-notice-text">{visibleNotice}</span>
+      <button
+        type="button"
+        className="simw-notice-close ds-center"
+        aria-label="关闭提示"
+        onClick={() => {
+          pendingUrlNotices.delete(location.search);
+          setNoticeState(null);
+          setPendingRev((n) => n + 1);
+        }}
+      >
+        <Icon name="x" />
+      </button>
+    </div>
+  ) : null;
 
   return (
     <section id="simwork" className="pane" data-testid="simulator-workbench">
       <ToolPageHeader
-        kicker="TECH SIMULATOR"
+        className="simw-head"
         title="科技模拟器"
-        description="勾选科技，马上看属性变化和研究费用。"
+        description={<SimHeaderDescription />}
         dock={
           <CalcDock
             note={share.status}
@@ -245,17 +388,14 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
               {
                 label: share.copied ? '已复制' : '复制链接',
                 icon: 'copy',
+                primary: true,
                 disabled: state.mode !== 'ready',
                 onClick: () => {
                   if (state.mode !== 'ready' || !canonicalSearch) return;
                   void share.copy(() => sharePageUrl('/simulator', canonicalSearch, document.baseURI));
                 },
               },
-              {
-                label: '重置',
-                icon: 'rotate-ccw',
-                onClick: handleReset,
-              },
+              { label: '重置', icon: 'rotate-ccw', onClick: () => resetToDefault(true) },
             ]}
           />
         }
@@ -264,67 +404,88 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
       {share.manualLink && (
         <div className="share-link-manual simw-manual-share" data-t="simw-manual-share">
           <label htmlFor="simw-manual-link">手动复制链接</label>
-          <input id="simw-manual-link" type="text" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />
+          <input ref={manualLinkInputRef} id="simw-manual-link" type="text" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
 
-      <SimConfigCard
-        state={state}
-        unitList={unitList}
-        fam={core.fam}
-        onSelectUnit={handleSelectUnit}
-        onSwitchTier={handleSwitchTier}
-        onSwitchForm={handleSwitchForm}
-        onSelectCiv={handleSelectCiv}
-        onSelectAge={handleSelectAge}
-        onApplyPreset={handleApplyPreset}
-        onSelectCmp={handleSelectCmp}
-      />
-
-      {visibleNotice && (
-        <div className="simw-notice ds-alert" role="status" aria-live="polite" aria-atomic="true" data-t="simw-notice">
-          <Icon name="info" className="ic simw-notice-ic" />
-          <span className="simw-notice-text">{visibleNotice}</span>
-          <button type="button" className="simw-notice-close ds-center" aria-label="关闭提示" onClick={() => setNoticeState(null)}>
-            <Icon name="x" />
-          </button>
-        </div>
-      )}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-t="simw-diff-status">
+        {stepDiff?.announceText ?? ''}
+      </div>
 
       {state.mode === 'ready' && readyView ? (
-        <div className="simw-body">
-          <SimTechColumn
-            state={state}
-            teamBonuses={readyView.teamBonuses}
-            onToggleTech={handleToggleTech}
-            onChangeRelics={handleChangeRelics}
-            summaryBar={
-              <SimLiveSummaryBar
-                unit={state.resolved.unit}
-                civ={state.civ}
-                base={readyView.base}
-                cur={readyView.cur}
-                selectedCount={state.sel.size}
-                summary={readyView.researchSummary}
-                onJumpResult={handleJumpResult}
+        <>
+          <div className="simw-body">
+            <div className="simw-left">
+              {configCard}
+              {noticeBanner}
+              <SimTechColumn
+                state={state}
+                groupsModel={readyView.groupsModel}
+                teamBonuses={readyView.teamBonuses}
+                onToggleTech={handleToggleTech}
+                onChangeRelics={handleChangeRelics}
+                onBeforeDetailLink={handleBeforeDetailLink}
+                summaryBar={
+                  <SimLiveSummaryBar
+                    unit={state.resolved.unit}
+                    civ={state.civ}
+                    age={state.age}
+                    base={readyView.base}
+                    cur={readyView.cur}
+                    selectedCount={state.sel.size}
+                    summary={readyView.researchSummary}
+                    stepDiff={stepDiff}
+                    onJumpResult={handleJumpResult}
+                    onJumpTarget={handleJumpTarget}
+                  />
+                }
               />
-            }
-          />
+            </div>
+
+            <SimLiveCard
+              unit={state.resolved.unit}
+              civ={state.civ}
+              age={state.age}
+              base={readyView.base}
+              cur={readyView.cur}
+              dps={readyView.dps}
+              selectedCount={state.sel.size}
+              summary={readyView.researchSummary}
+              effectiveCost={readyView.effectiveCost}
+              stepDiff={stepDiff}
+              onJumpResult={handleJumpResult}
+              onJumpTarget={handleJumpTarget}
+            />
+          </div>
+
           <SimResultColumn
             state={state}
             base={readyView.base}
             cur={readyView.cur}
+            dps={readyView.dps}
             cmpStats={readyView.cmpStats}
+            cmpDps={readyView.cmpDps}
             cmpRelic={readyView.cmpRelic}
             effectiveCost={readyView.effectiveCost}
             researchSummary={readyView.researchSummary}
+            selectedReceipt={readyView.selectedReceipt}
             civNotes={readyView.civNotes}
             teamBonuses={readyView.teamBonuses}
+            stepDiff={stepDiff}
+            duelExport={readyView.duelExport}
+            highlightTargetId={highlightTargetId}
             resultHeadingRef={resultHeadingRef}
+            onJumpTarget={handleJumpTarget}
+            onReturnToSelection={handleReturnToSelection}
+            onBeforeDetailLink={handleBeforeDetailLink}
           />
-        </div>
+        </>
       ) : state.mode !== 'ready' ? (
-        <SimUncalculableCard state={state} onSwitchSuggestedCiv={handleSelectCiv} onRestoreDefault={handleRestoreDefault} />
+        <>
+          {configCard}
+          {noticeBanner}
+          <SimUncalculableCard state={state} onSwitchSuggestedCiv={handleSelectCiv} onRestoreDefault={() => resetToDefault(false)} />
+        </>
       ) : null}
     </section>
   );
