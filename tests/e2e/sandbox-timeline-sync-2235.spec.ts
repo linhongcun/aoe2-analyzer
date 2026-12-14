@@ -191,7 +191,7 @@ test.describe('Issue #2235 · 沙盘方案同刻对齐阅读视图、滚动账�
     for (const clock of ['12:31.2', '12:31.3', '13:31.2']) {
       await seekClock(page, clock);
       await expect(page.getByTestId('sbx-res-incomplete'), `@${clock} 绝不误报缺记录`).toHaveCount(0);
-      if (clock === '12:31.2') {
+      if (clock === '12:31.3') {
         const instant = page.getByTestId('sbx-base-instant-events');
         await expect(instant).toBeVisible();
         await expect(instant).toContainText('次金采矿营地');
