@@ -1,0 +1,464 @@
+/* Standalone tech simulator full result section, comparison table, receipt, methodology, and related tools styles scoped under #simwork. */
+#simwork .simw-full-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  min-width: 0;
+  max-width: 100%;
+}
+#simwork .simw-result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+#simwork .simw-result-heading {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 1.25;
+  scroll-margin-top: calc(var(--nav-h) + 16px);
+}
+#simwork .simw-result-heading:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+#simwork .simw-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#simwork .simw-back-btn:hover {
+  border-color: var(--color-accent);
+}
+
+#simwork .simw-result-top,
+#simwork .simw-section-card {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--simw-card-pad);
+  border-radius: var(--simw-card-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+#simwork .simw-result-mobile-hero {
+  display: none;
+}
+#simwork .simw-result-who {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+#simwork .simw-card-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.3;
+}
+#simwork .simw-card-sub {
+  margin: -8px 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+#simwork .simw-result-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+}
+#simwork .simw-result-diff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+}
+#simwork .simw-diff-age-inline {
+  color: var(--color-warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+#simwork .simw-result-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#simwork .simw-diff-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+#simwork .simw-diff-item.is-primary {
+  font-weight: 700;
+}
+#simwork .simw-diff-item:hover {
+  border-color: var(--color-accent-border);
+}
+#simwork .simw-diff-unchanged-line {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+#simwork .simw-result-diff-cost,
+#simwork .simw-result-diff-techs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+#simwork .simw-result-diff-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+#simwork .simw-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+}
+#simwork .simw-table-scroll:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+#simwork .simtab {
+  width: 100%;
+  border-collapse: collapse;
+}
+#simwork .simtab th,
+#simwork .simtab td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+#simwork .simtab th {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+#simwork .simtab td {
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+#simwork .simtab td.simw-flat {
+  color: var(--color-muted);
+}
+#simwork .simtab tr.simw-dps-row td {
+  border-top: 1px solid var(--color-border);
+  font-weight: 600;
+}
+#simwork .simtab tr.is-flash-target,
+#simwork .is-flash-target {
+  background: var(--color-route-current);
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+#simwork .simtab tr[tabindex='-1']:focus,
+#simwork #sim-effective-cost:focus,
+#simwork #sim-bonus-section:focus,
+#simwork #sim-armor-section:focus,
+#simwork #sim-research-bill:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+#simwork .simw-effective-wrap {
+  scroll-margin-top: calc(var(--nav-h) + 72px);
+}
+#simwork .simw-included-notes {
+  gap: var(--space-1);
+  margin: 0;
+}
+#simwork .simw-included-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+#simwork .simw-included-ic {
+  color: var(--color-good);
+  margin-top: 3px;
+  flex: none;
+}
+
+#simwork .simw-receipt-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#simwork .simw-receipt-head .simw-card-sub {
+  margin: 0;
+}
+#simwork .simw-receipt-empty {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+}
+#simwork .simw-receipt-list {
+  display: flex;
+  flex-direction: column;
+}
+#simwork .simw-receipt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: 10px 0;
+  border-top: 1px solid var(--color-line);
+}
+#simwork .simw-receipt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+#simwork .simw-receipt-link:hover {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+#simwork .simw-receipt-link .tico {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+#simwork .simw-receipt-vals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  font-size: var(--fs-sm);
+}
+#simwork .simw-receipt-free {
+  color: var(--color-good);
+  font-weight: 700;
+}
+#simwork .simw-receipt-unverified {
+  color: var(--color-warn);
+  font-weight: 700;
+}
+#simwork .simw-receipt-base {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+#simwork .simw-receipt-rt {
+  color: var(--color-text-2);
+  min-width: 44px;
+  text-align: right;
+}
+
+#simwork .simw-combat-block {
+  min-width: 0;
+  max-width: 100%;
+  scroll-margin-top: calc(var(--nav-h) + 72px);
+}
+#simwork .sim-bonus-title,
+#simwork .sim-armor-title {
+  margin: 0 0 4px;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+#simwork .simw-method-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+#simwork .simw-method-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+#simwork .simw-method-item {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+}
+#simwork .simw-method-item h4 {
+  margin: 0 0 4px;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#simwork .simw-method-item p {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+#simwork .simw-approx-note {
+  margin: 0;
+}
+
+#simwork .simw-related-limit {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+}
+#simwork .simw-related-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+#simwork .simw-related-primary,
+#simwork .simw-related-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+#simwork .simw-related-primary {
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  color: var(--color-on-accent);
+}
+#simwork .simw-related-primary:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+#simwork .simw-related-pill {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+#simwork .simw-related-pill:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-link);
+}
+#simwork .simw-related-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+#simwork .simw-group-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+#simwork .simw-group-nav-label {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+#simwork .simw-group-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#simwork .simw-group-nav-link,
+#simwork .simw-group-nav-current {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+#simwork .simw-group-nav-link {
+  color: var(--color-text-2);
+  background: var(--color-surface-2);
+  border: 1px solid transparent;
+}
+#simwork .simw-group-nav-link:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-link);
+}
+#simwork .simw-group-nav-current {
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+  border: 1px solid var(--color-accent-border);
+}
+
+@media (max-width: 900px) {
+  #simwork .simw-result-mobile-hero {
+    display: block;
+  }
+  #simwork .simw-result-bar {
+    position: sticky;
+    top: var(--nav-h);
+    z-index: 4;
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-1);
+  }
+  #simwork .simw-result-heading {
+    font-size: var(--fs-h3);
+    scroll-margin-top: calc(var(--nav-h) + 64px);
+  }
+}
+
+@media (max-width: 600px) {
+  #simwork .simw-method-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #simwork .simtab th {
+    white-space: normal;
+  }
+}
