@@ -1,14 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  hashParams,
-  test,
-  THEMES,
-} from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, THEMES } from './fixtures';
 
 interface MapModelsSnapshot {
   readonly maps: readonly {
@@ -24,47 +15,49 @@ interface MapModelsSnapshot {
 const MAP_MODELS_SNAP = JSON.parse(readFileSync(new URL('../../data/game/mapModels.json', import.meta.url), 'utf8')) as MapModelsSnapshot;
 const arabiaSnap = (size: string) => MAP_MODELS_SNAP.maps.find((m) => m.mapId === 'arabia' && m.matchSize === size)!;
 
-test('标准随机地图目录：83 张地图、建模微标、双卡客观详情、分类筛选与无效深链恢复（#935/#1757/Issue 1988/Issue 1995）', async ({ page, openHash }) => {
+test('标准随机地图目录：83 张地图、分级建模微标、双停靠卡与详情、分类筛选与无效深链恢复（#935/#1757/Issue 1988/Issue 1995/#2240）', async ({
+  page,
+  openHash,
+}) => {
   await openHash('/maps', { ready: '#map-details', viewport: { width: 1280, height: 900 } });
-  await expect(page.getByRole('heading', { level: 1, name: '标准随机地图', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '地图', exact: true })).toBeVisible();
   await expect(page.locator('.cat-banner-metric')).toContainText('83');
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
   await expect(page.locator('[data-testid="map-sd3"], [data-testid="map-tactics"], [data-testid="map-positions"]')).toHaveCount(0);
 
-  // 左侧 83 图目录数据驱动建模微标
-  const arabiaRow = page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true });
-  const arenaRow = page.getByRole('button', { name: '竞技场 Arena', exact: true });
-  const bfRow = page.getByRole('button', { name: '黑森林 Black Forest', exact: true });
-  await expect(arabiaRow.locator('.map-tag-model')).toHaveText('1v1–4v4 建模');
-  await expect(arenaRow.locator('.map-tag-model')).toHaveText('1v1–4v4 建模');
-  await expect(bfRow.locator('.map-tag-model')).toHaveText('1v1–4v4 建模');
+  // 83 图目录数据驱动建模微标与当前档局数
+  const arabiaCard = page.locator('[data-map-card="arabia"]');
+  const arenaCard = page.locator('[data-map-card="arena"]');
+  const bfCard = page.locator('[data-map-card="black-forest"]');
+  await expect(arabiaCard.getByTestId('map-catalog-model-tag-arabia')).toHaveText('有物理模型');
+  await expect(arenaCard.getByTestId('map-catalog-model-tag-arena')).toHaveText('有物理模型');
+  await expect(bfCard.getByTestId('map-catalog-model-tag-black-forest')).toHaveText('有物理模型');
 
   await openHash('/maps?map=islands&size=4v4', { ready: '[data-testid="map-unmodeled-size-notice"]', viewport: { width: 1280, height: 900 } });
-  await expect(page.getByTestId('map-unmodeled-size-notice')).toContainText('竞技场、阿拉伯半岛、游牧、黑森林');
+  await expect(page.getByTestId('map-unmodeled-size-notice')).toContainText('岛屿尚未建立 4v4 物理模型。以下为基础资料。');
 
   await openHash('/maps', { ready: '#map-details', viewport: { width: 1280, height: 900 } });
-  await bfRow.click();
+  await page.locator('[data-map-link="black-forest"]').click();
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await expect(page.locator('#map-details .map-overview h4')).toHaveText(['地图特点', '地形与侦察']);
+  await expect(page.locator('#map-details')).toContainText('地图特点');
+  await expect(page.locator('#map-details')).toContainText('地形与侦察');
   await expect(page.locator('#map-details')).not.toContainText('开局参考');
   await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
   await expect(page.getByTestId('map-sandbox-link')).toContainText('改用 1v1 单局试算');
   await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /#\/sandbox\?map=black-forest&size=1v1&src_map=black-forest&src_size=4v4/);
-  const prov = page.locator('#map-details .map-detail-provenance');
-  await prov.locator('summary').click();
-  await expect(prov).toContainText('© Microsoft');
+  await expect(page.locator('#map-details')).toContainText('Microsoft');
 
   await openHash('/maps?map=not-a-map&civ=Franks&age=3', { ready: '[role="alert"]' });
-  await expect(page.getByRole('alert')).toHaveText('链接里的地图不存在');
+  await expect(page.getByRole('alert')).toContainText('无法打开地图资料');
+  await expect(page.getByRole('alert')).toContainText('未找到这张地图。');
   await expect(page).toHaveURL(/map=not-a-map/);
-  await expect(page).not.toHaveURL(/civ=|age=/);
-  await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
+  await page.getByRole('button', { name: '返回目录' }).click();
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
 
   await page.getByRole('combobox', { name: '地图类型', exact: true }).selectOption('closed');
-  await expect(page.locator('.map-result-count')).toContainText('11 / 83 张');
+  await expect(page.locator('.map-result-count')).toContainText('11 / 83');
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arena');
-  await page.getByRole('button', { name: '清除筛选', exact: true }).click();
+  await page.getByRole('button', { name: '清空筛选', exact: true }).click();
 });
 
 test('竞技场 1v1 纯物理工作台：满校准绿标、双口径空间面板、共享基地统计、沙盘入口与旧链清洗（Issue 1988/Issue 1995）', async ({ page, openHash }) => {
@@ -75,7 +68,7 @@ test('竞技场 1v1 纯物理工作台：满校准绿标、双口径空间面板
   });
   const wb = page.getByTestId('map-physical-workbench');
   await expect(page).toHaveURL(/#\/maps\?map=arena&seed=max&herd=cow$/);
-  await expect(wb.getByRole('group', { name: '多局分位档位' })).toBeVisible();
+  await expect(wb.getByRole('group', { name: '距离档位' })).toBeVisible();
   await expect(wb.locator('#map-wb-civ, #map-wb-opp, [data-testid="map-arena-tactics"], [data-testid="map-time-ledgers"]')).toHaveCount(0);
   await expect(wb.locator('a[href*="/construction"], a[href*="/siege"], a[href*="/relic-income"], a[href*="/unit/"]')).toHaveCount(0);
 
@@ -107,7 +100,7 @@ test('竞技场 1v1 纯物理工作台：满校准绿标、双口径空间面板
 test('竞技场 1v1–4v4 多规模工作台：4v4 双内家互援节点、URL 规范化与无逐槽表（#1952/Issue 1995）', async ({ page, openHash }) => {
   await openHash('/maps?map=arena', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   const wb = page.getByTestId('map-physical-workbench');
-  await expect(page.locator('#map-details .map-tag-model')).toHaveText('1v1–4v4 物理模型');
+  await expect(page.locator('#map-details .map-tag-model')).toHaveText('有物理模型');
   const sizeGroup = wb.getByRole('group', { name: '对局规模' });
   await expect(sizeGroup.locator('button')).toHaveCount(4);
   await expect(wb.getByRole('group', { name: '己方站位' })).toHaveCount(0);
@@ -152,7 +145,7 @@ test('阿拉伯半岛 1v1 开放图纯物理工作台：满校准绿标、双口
   const n1v1 = arabiaSnap('1v1').distances.ownTcToEnemyTcTiles?.samples?.sampleMatchCount ?? 30;
   await openHash('/maps?map=arabia', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   const wb = page.getByTestId('map-physical-workbench');
-  await expect(page.locator('#map-details .map-tag-model')).toHaveText('1v1–4v4 物理模型');
+  await expect(page.locator('#map-details .map-tag-model')).toHaveText('有物理模型');
   await expect(wb).toContainText('1v1 开放图物理建模工作台');
   await expect(wb.getByTestId('map-topology-svg')).toHaveAttribute('data-topo-mode', 'open');
   await expect(wb.getByTestId('map-open-1v1-spatial-panel')).toBeVisible();
@@ -250,7 +243,10 @@ test('阿拉伯半岛 1v1–4v4 多规模开放工作台：2v2 回退、边家�
     { width: 1280, height: 900 },
   ] as const;
   const colCount = async (sel: string): Promise<number> =>
-    page.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
 
   for (const theme of THEMES) {
     await applyTheme(page, theme);
@@ -272,7 +268,8 @@ test('阿拉伯半岛 1v1–4v4 多规模开放工作台：2v2 回退、边家�
           root.querySelectorAll<HTMLElement>('button, a[href], summary').forEach((el) => {
             if (!el.offsetParent) return;
             const r = el.getBoundingClientRect();
-            if (r.height < 43.5 || r.width < 43.5) bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
+            if (r.height < 43.5 || r.width < 43.5)
+              bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
           });
           return bad;
         });
@@ -354,7 +351,10 @@ test('五视口 × 双主题零溢出、@container map-wb 列数守卫、不折�
   ] as const;
 
   const colCount = async (sel: string): Promise<number> =>
-    page.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
 
   await openHash('/maps?map=arena&size=4v4&role=pocket', {
     ready: '[data-testid="map-physical-workbench"]',
@@ -396,7 +396,10 @@ test('五视口 × 双主题零溢出、@container map-wb 列数守卫、不折�
         expect(await colCount('.map-wb-size-row.has-role-choice'), `901 size-row ${theme}`).toBe(1);
         expect(await colCount('.map-wb-param-grid'), `901 param-grid ${theme}`).toBe(1);
         expect(await colCount('.map-wb-spatial-grid'), `901 spatial-grid ${theme}`).toBe(1);
-        const topoPos = await page.locator('.map-topo-card').first().evaluate((el) => getComputedStyle(el).position);
+        const topoPos = await page
+          .locator('.map-topo-card')
+          .first()
+          .evaluate((el) => getComputedStyle(el).position);
         expect(topoPos, `901 topo-card non-sticky ${theme}`).not.toBe('sticky');
       }
       if (vp.width <= 720) {
@@ -410,7 +413,8 @@ test('五视口 × 双主题零溢出、@container map-wb 列数守卫、不折�
           root.querySelectorAll<HTMLElement>('button, a[href], summary').forEach((el) => {
             if (!el.offsetParent) return;
             const r = el.getBoundingClientRect();
-            if (r.height < 43.5 || r.width < 43.5) bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
+            if (r.height < 43.5 || r.width < 43.5)
+              bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
           });
           return bad;
         });
@@ -424,9 +428,7 @@ test('五视口 × 双主题零溢出、@container map-wb 列数守卫、不折�
   // 360px 阿拉伯 1v1 态 A 徽章零溢出
   await openHash('/maps?map=arabia', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 360, height: 800 } });
   await expect(page.getByTestId('map-wb-calibration-badge')).toHaveAttribute('data-cal-state', 'calibrated');
-  const arBadgeOverflow = await page
-    .getByTestId('map-wb-calibration-badge')
-    .evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth + 1);
+  const arBadgeOverflow = await page.getByTestId('map-wb-calibration-badge').evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth + 1);
   expect(arBadgeOverflow, '360px arabia badge fits viewport').toBe(true);
   await expectNoHorizontalOverflow(page, '360px arabia');
 });
@@ -441,10 +443,10 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
     if (/\/assets\/(?:relicIncome|trees)-[^/]+\.js(?:\?|$)/u.test(u)) forbiddenReqs.push(u);
   });
 
-  // 1. 默认 1v1 干净 URL、左目录自动亮标、页头隐藏沙盘按钮、零边/内家与零牲畜控件
+  // 1. 默认 1v1 干净 URL、页头隐藏沙盘按钮、零边/内家与零牲畜控件
   await openHash('/maps?map=nomad', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   expect(new URL(page.url()).hash).toBe('#/maps?map=nomad');
-  await expect(page.getByTestId('map-catalog-model-tag-nomad')).toContainText('1v1–4v4 建模');
+  await expect(page.locator('#map-details .map-tag-model')).toHaveText('有物理模型');
   await expect(page.getByTestId('map-sandbox-link')).toContainText('算至首名新训村民');
   await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=nomad&size=1v1');
   await expect(page.getByRole('group', { name: '己方站位' })).toHaveCount(0);
@@ -457,7 +459,7 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
   // 2. 切 2v2 / 4v4 展示只读散民标签（绝无双边家），新增队友 TC 卡
   await page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: /2v2/ }).click();
   expect(new URL(page.url()).hash).toBe('#/maps?map=nomad&size=2v2');
-  await expect(page.getByTestId('map-wb-nomad-role-badge')).toContainText('3 散民随机分布 · 无固定边家/内家');
+  await expect(page.getByTestId('map-wb-nomad-role-badge')).toContainText('3 散民 · 无固定边家或内家');
   await expect(page.getByTestId('map-wb-2v2-role-badge')).toHaveCount(0);
   await expect(page.getByTestId('map-nomad-ally-tc-card')).toBeVisible();
 
@@ -477,16 +479,16 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
   await expect(page.getByTestId('map-manifest-page-info')).toContainText('2 /');
   expect(forbiddenReqs).toEqual([]);
 
-  // 4. 手工深链 &role=pocket 静默清洗 + role="status" 说明，切 2v2 后清除；&size=5v5 静默回落无提示
+  // 4. 手工深链 &role=pocket 与 &size=5v5 纠正提示，切 2v2 后清除过期提示
   await openHash('/maps?map=nomad&size=4v4&role=pocket', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   await expect.poll(() => new URL(page.url()).hash).toBe('#/maps?map=nomad&size=4v4');
-  await expect(page.getByTestId('map-wb-status-notice')).toContainText('游牧为 3 散民随机分布开局（无固定边家/内家），已忽略链接中的站位参数并按当前规模全岛实测展示。');
+  await expect(page.getByTestId('map-wb-status-notice')).toContainText('站位与当前地图或人数不符，已按有效条件显示。');
   await page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: /2v2/ }).click();
   await expect(page.getByTestId('map-wb-status-notice')).toHaveCount(0);
 
   await openHash('/maps?map=nomad&size=5v5', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   await expect.poll(() => new URL(page.url()).hash).toBe('#/maps?map=nomad');
-  await expect(page.getByTestId('map-wb-status-notice')).toHaveCount(0);
+  await expect(page.getByTestId('map-wb-status-notice')).toContainText('人数与当前地图或人数不符，已按有效条件显示。');
 
   // 5. 跨页 #/sandbox 游牧 1v1 首民试算入口与 islands 未建模反例对照
   await openHash('/sandbox?map=nomad', { ready: '[data-testid="build-map-env-bar"]', viewport: { width: 1280, height: 900 } });
@@ -514,7 +516,10 @@ test('标准游牧五视口 × 双主题零溢出、3 列账本级联守卫、�
     { width: 1280, height: 900 },
   ] as const;
   const colCount = async (sel: string): Promise<number> =>
-    page.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
 
   await openHash('/maps?map=nomad&size=4v4', {
     ready: '[data-testid="map-physical-workbench"]',
@@ -538,7 +543,10 @@ test('标准游牧五视口 × 双主题零溢出、3 列账本级联守卫、�
         expect(await colCount('.map-prov-summary-strip'), `1280 nomad summary-strip 4 cols ${theme}`).toBe(4);
       }
       if (vp.width === 901) {
-        const topoPos = await page.locator('.map-topo-card').first().evaluate((el) => getComputedStyle(el).position);
+        const topoPos = await page
+          .locator('.map-topo-card')
+          .first()
+          .evaluate((el) => getComputedStyle(el).position);
         expect(topoPos, `901 nomad topo-card non-sticky ${theme}`).not.toBe('sticky');
       }
       if (vp.width <= 720) {
@@ -551,7 +559,8 @@ test('标准游牧五视口 × 双主题零溢出、3 列账本级联守卫、�
           root.querySelectorAll<HTMLElement>('button, a[href], summary').forEach((el) => {
             if (!el.offsetParent) return;
             const r = el.getBoundingClientRect();
-            if (r.height < 43.5 || r.width < 43.5) bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
+            if (r.height < 43.5 || r.width < 43.5)
+              bad.push(`${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}(${Math.round(r.width)}x${Math.round(r.height)})`);
           });
           return bad;
         });

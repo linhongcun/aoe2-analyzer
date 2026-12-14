@@ -64,9 +64,9 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
   const totalBerryBushes = model.playerCount * berriesPerPlayer;
 
   return (
-    <section className="map-wb-section" aria-labelledby="map-wb-zones-head" data-testid="map-zone-ledger">
+    <section id="sec-resources" className="map-wb-section map-wb-anchor-block" aria-labelledby="map-wb-zones-head" data-testid="map-zone-ledger">
       <div className="map-wb-section-head ds-row-wrap-between">
-        <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row">
+        <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row" tabIndex={-1}>
           <span className="ds-diamond" aria-hidden="true" />
           {isOpen ? '三分区开放资源账本与开局规则' : isForestChoke ? '黑森林三分区资源账本与开局规则' : '三分区资源账本与开局规则'}
         </h4>
@@ -155,9 +155,8 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
                 <dt>鹿群 vs 不可推野鸡（实测互斥分流）</dt>
                 <dd className="map-zone-dl-note">
                   Arabia.rms 生态分支：鹿群（近群 <span className="num nw">20–28</span> / 远群 <span className="num nw">36–40 格</span>，各{' '}
-                  <span className="num nw">2–4 只</span>）与不可推野鸡（近群 <span className="num nw">18</span> / 远群{' '}
-                  <span className="num nw">36–40 格</span>，各 <span className="num nw">6–8 只</span>）脚本按 <span className="num nw">50%</span>{' '}
-                  互斥，不会同时作为默认保底存量。
+                  <span className="num nw">2–4 只</span>）与不可推野鸡（近群 <span className="num nw">18</span> / 远群 <span className="num nw">36–40 格</span>
+                  ，各 <span className="num nw">6–8 只</span>）脚本按 <span className="num nw">50%</span> 互斥，不会同时作为默认保底存量。
                   {huntSplit && (
                     <>
                       {' '}
@@ -223,12 +222,8 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
 
         <div className="map-wb-card map-zone-card ds-card ds-stack-md">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">
-              {isOpen ? '次级与外围矿区' : isForestChoke ? '林间通道与外围资源' : '墙外近点矿区'}
-            </h5>
-            <span className="map-wb-pill map-wb-pill-link nw">
-              {isOpen ? '副金与外围矿簇' : isForestChoke ? '多猪 · 狼群 · 外围矿' : '墙外近点矿区'}
-            </span>
+            <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{isOpen ? '次级与外围矿区' : isForestChoke ? '林间通道与外围资源' : '墙外近点矿区'}</h5>
+            <span className="map-wb-pill map-wb-pill-link nw">{isOpen ? '副金与外围矿簇' : isForestChoke ? '多猪 · 狼群 · 外围矿' : '墙外近点矿区'}</span>
           </div>
           <dl className="map-zone-dl ds-stack-md">
             <div>

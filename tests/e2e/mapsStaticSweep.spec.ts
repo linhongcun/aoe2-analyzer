@@ -71,13 +71,17 @@ test.describe('地图页静态表格检查：360 目录与 1280 异步清单就�
       /@360 #\/maps.*\[阶段:mobile-catalog-ready\].*搜索地图=false.*选择地图=false/,
     );
 
-    // 详情意外可见
+    // 详情意外可见（移动端不挂载隐藏详情节点，显式注入一块可见的意外详情验证检查仍能精准拦截）
     await page.goto('about:blank');
     await page.goto('./#/maps', { waitUntil: 'networkidle' });
     await verifyMapsMobileCatalogReady(page, { expandDetails: false });
     await page.evaluate(() => {
-      const pane = document.querySelector<HTMLElement>('main .map-detail-pane');
-      if (pane) pane.style.display = 'block';
+      const main = document.querySelector('main');
+      const unexpected = document.createElement('article');
+      unexpected.id = 'map-details';
+      unexpected.className = 'map-detail-pane';
+      unexpected.textContent = '意外可见的地图详情';
+      main?.appendChild(unexpected);
     });
     await expect(verifyMapsMobileCatalogReady(page, { timeout: 600, expandDetails: false })).rejects.toThrow(
       /@360 #\/maps.*\[阶段:mobile-detail-hidden-check\].*详情可见=true/,
