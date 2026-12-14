@@ -15,6 +15,7 @@ import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
+import { ENEMY_THREAT_META } from './FormationEnemyBar';
 
 const AGE_OPTIONS = buildAgeOptions([2, 3, 4], { short: true });
 const PARTNER_OPTIONS: ReadonlyArray<{ readonly value: EnemyPartnerMode; readonly label: string }> = [
@@ -126,8 +127,8 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
   const handleEditorKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape') return;
     if (event.defaultPrevented) return;
-    // Layered Esc: if an inner picker dialog (.cp-panel) is open, let the inner picker handle Esc first
-    if (document.querySelector('.cp-panel')) return;
+    // Layered Esc: if an inner picker dialog (.cp-panel / .up-panel) is open, let the inner picker handle Esc first
+    if (document.querySelector('.cp-panel, .up-panel')) return;
     event.preventDefault();
     onCancel();
   };
@@ -152,6 +153,7 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
         <div className="fm-kind-grid" role="group" aria-label="敌方主要压力大类">
           {ENEMY_THREAT_KINDS.map((kind) => {
             const active = initialKind === kind;
+            const meta = ENEMY_THREAT_META[kind];
             return (
               <button
                 key={kind}
@@ -161,7 +163,8 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
                 aria-pressed={active}
                 onClick={() => onSubmitKind(kind)}
               >
-                {ENEMY_THREAT_LABELS[kind]}
+                <Icon name={meta.icon} />
+                <span>{ENEMY_THREAT_LABELS[kind]}</span>
               </button>
             );
           })}
@@ -313,9 +316,13 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
         </div>
 
         <div className="fm-editor-foot">
-          {validationHint && (
+          {validationHint ? (
             <p className="fm-editor-hint" role="status" data-testid="fm-editor-hint">
               {validationHint}
+            </p>
+          ) : (
+            <p className="fm-editor-ready-hint" data-testid="fm-editor-ready-hint">
+              只提交你确认过的兵种。
             </p>
           )}
           <div className="fm-editor-foot-actions">
