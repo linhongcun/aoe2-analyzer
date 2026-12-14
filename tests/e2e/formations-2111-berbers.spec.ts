@@ -1,5 +1,6 @@
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const CAMEL_ARCHER_ID = 'berbers-hussar-camel-archer';
 const ZERO_CASTLE_ID = 'berbers-camel-genitour-zero-castle';
@@ -43,8 +44,8 @@ function expectZeroCastleDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.techs).not.toContain('579');
   expect(decoded.input.a.rows).toEqual([
-    { uid: '1012', qty: '10' },
-    { uid: '330', qty: '10' },
+    { uid: '1012', qty: '15' },
+    { uid: '330', qty: '15' },
   ]);
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
@@ -65,7 +66,7 @@ function expectZeroCastleProductionQuery(params: URLSearchParams): void {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Berbers formation production href');
   return { duel, production };
 }
@@ -99,7 +100,7 @@ async function expectZeroCastleCard(page: Page): Promise<void> {
   expect(entityIds).toEqual([`formation-${ZERO_CASTLE_ID}-unit-1012`, `formation-${ZERO_CASTLE_ID}-unit-330`, `formation-${ZERO_CASTLE_ID}-unit-567`]);
   await expect(panel.locator('.formation-weakness p')).toHaveText(ZERO_CASTLE_WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -134,19 +135,19 @@ async function expectInitialMixedRows(page: Page): Promise<void> {
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1012');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '330');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 }
 
 async function replaceCamelWithChampion(page: Page): Promise<void> {
   await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '冠军剑士', '567');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1012');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '567');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).rows).toEqual([
-    { uid: '1012', qty: '10' },
-    { uid: '567', qty: '10' },
+    { uid: '1012', qty: '15' },
+    { uid: '567', qty: '15' },
   ]);
   const sideA = page.locator('.mix-side.side-a');
   const techDetails = sideA.locator('details.mix-techs');
@@ -161,8 +162,8 @@ async function expectRecoveredChampionRows(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1012');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '567');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 }
 
@@ -271,7 +272,7 @@ test('柏柏尔持续生产默认双行、手换冠军剑士落兵营且返回�
   await openHash(ZERO_CASTLE_ROUTE, { ready: `#formation-${ZERO_CASTLE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
   expectZeroCastleProductionQuery(queryFromHref(initialActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectZeroCastleProductionQuery(hashParams(page));
@@ -293,7 +294,7 @@ test('柏柏尔持续生产默认双行、手换冠军剑士落兵营且返回�
   await page.goBack();
   await expect(page).toHaveURL(ZERO_CASTLE_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectZeroCastleProductionQuery(hashParams(page));
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '330');

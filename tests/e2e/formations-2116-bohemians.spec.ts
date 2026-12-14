@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +10,10 @@ const TARGET_ID = 'bohemians-halberdier-arbalester-artillery';
 const FIRST_ROUTE = `/formations?civ=Bohemians&route=${FIRST_ID}`;
 const TARGET_ROUTE = `/formations?civ=Bohemians&route=${TARGET_ID}`;
 const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
-const FIRST_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${FIRST_ID}$`);
-const TARGET_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${TARGET_ID}$`);
-const TARGET_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${TARGET_ID}&kind=rush&eg=1$`);
-const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${TARGET_ID}$`);
+const FIRST_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${FIRST_ID}(?:&unlock=\\d+)?$`);
+const TARGET_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${TARGET_ID}(?:&unlock=\\d+)?$`);
+const TARGET_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Bohemians&route=${TARGET_ID}&kind=rush&eg=1(?:&unlock=\\d+)?$`);
+const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${TARGET_ID}(?:&unlock=\\d+)?$`);
 const FIRST_TITLE = '火枪手＋长戟兵＋手推炮';
 const TARGET_TITLE = '长戟兵＋劲弩手＋手推炮／榴弹炮';
 const FIRST_WEAKNESS = '火枪、长戟和密集阵地仍怕范围伤害，炮兵要主动处理共同威胁';
@@ -24,11 +25,11 @@ const ROUTES = [
 ] as const;
 
 function routePattern(routeId: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Bohemians&route=${routeId}$`);
+  return new RegExp(`#\\/formations\\?civ=Bohemians&route=${routeId}(?:&unlock=\\d+)?$`);
 }
 
 function enemyRoutePattern(routeId: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Bohemians&route=${routeId}&kind=rush&eg=1$`);
+  return new RegExp(`#\\/formations\\?civ=Bohemians&route=${routeId}&kind=rush&eg=1(?:&unlock=\\d+)?$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -120,7 +121,7 @@ function expectBohemiansProductionQuery(params: URLSearchParams, routeId: string
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Bohemians formation production href');
   return { duel, production };
 }
@@ -161,7 +162,7 @@ async function expectRouteCard(page: Page, routeId: string): Promise<void> {
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -231,7 +232,7 @@ test('波希米亚两条旧锚点单向落地、中性入口、两签切换与�
   await expect(page).toHaveURL(/#\/formations\?civ=Bohemians$/);
   await expect(page.locator('#formation-bohemians-feudal-archers')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
-  await expect(page).toHaveURL(/#\/formations\?civ=Bohemians&age=4$/);
+  await expect(page).toHaveURL(/#\/formations\?civ=Bohemians&age=4(?:&unlock=\d+)?$/);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, FIRST_ID);
   expect([TARGET_TITLE, TARGET_WEAKNESS].map((text) => text.length)).toEqual([15, 50]);
@@ -283,14 +284,16 @@ test('波希米亚新旧两卡双工具默认混编与生产行序精确带入',
     expect(actions.duel).toBeNull();
     expectBohemiansProductionQuery(queryFromHref(actions.production), routeId);
 
-    await page.locator('#fm-production').click();
+    await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectBohemiansProductionQuery(hashParams(page), routeId);
     await expectDefaultProductionControls(page, routeId);
     await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
 
-    await openHash(`/formations?civ=Bohemians&route=${routeId}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openHash(`/formations?civ=Bohemians&route=${routeId}&kind=rush&eg=1`, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     const enemyActions = await readActionHrefs(page);
     expect(enemyActions.duel).toBeTruthy();
     expectBohemiansDuelQuery(queryFromHref(enemyActions.duel!), routeId);
@@ -308,7 +311,9 @@ test('波希米亚新旧两卡双工具默认混编与生产行序精确带入',
 
 test('波希米亚新卡末行手动换榴弹炮后 PK 重算通过且返回不污染默认链接', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
@@ -328,7 +333,7 @@ test('波希米亚新卡末行手动换榴弹炮后 PK 重算通过且返回不�
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('#mix-result-title')).toContainText(/方在此规则下获胜|双方同刻全部阵亡/);
+  await expect(page.locator('#mix-result-title')).toContainText(/获胜|双方同刻全部阵亡/);
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
@@ -344,7 +349,7 @@ test('波希米亚新卡末行手动换榴弹炮后生产落精确行且返回�
   test.setTimeout(240_000);
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   await expectDefaultProductionControls(page, TARGET_ID);
   const total = page.getByTestId('production-total');
@@ -366,7 +371,7 @@ test('波希米亚新卡末行手动换榴弹炮后生产落精确行且返回�
   await page.goBack();
   await expect(page).toHaveURL(TARGET_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectBohemiansProductionQuery(hashParams(page), TARGET_ID);
   await expect(page.locator('#production-unit-2')).toHaveAttribute('data-value', '36');

@@ -7,9 +7,9 @@ import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/u
 export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>, scope = 'our') =>
   scope === 'our' ? `formation-${routeId}-${entity.kind}-${entity.id}` : `formation-${routeId}-${scope}-${entity.kind}-${entity.id}`;
 
-/** v3 实体/科技树/测算返回快照：绑定完整 13 键 search、费用与预览展开态与目标焦点。 */
+/** v4 实体/科技树/测算返回快照：绑定完整 25 键 search、核费抽屉、费用依据与预览展开态与目标焦点。 */
 export interface FormationsEntityReturnSnapshot {
-  readonly version: 3;
+  readonly version: 4;
   readonly token: string;
   readonly sourceKey: string;
   readonly sourceIdx: number | null;
@@ -18,11 +18,19 @@ export interface FormationsEntityReturnSnapshot {
   readonly routeId: string;
   readonly search: string;
   readonly costNotesOpen: boolean;
+  readonly batchCostOpen: boolean;
   readonly previewAges?: readonly (2 | 3 | 4)[];
   readonly domId: string;
   readonly scrollY: number;
   readonly expectedPathname: string;
   readonly expectedHash: string;
+}
+
+export interface NavigateReturnOptions {
+  readonly civ: string;
+  readonly routeId: string;
+  readonly domId: string;
+  readonly replaceSearch?: string;
 }
 
 interface HistoryEntry {
@@ -47,6 +55,11 @@ function splitRouteTarget(to: string): { pathname: string; hash: string } {
   return { pathname: queryIndex >= 0 ? beforeHash.slice(0, queryIndex) : beforeHash, hash };
 }
 
+function normalizeSearchParam(raw: string): string {
+  if (!raw || raw.startsWith('?')) return raw;
+  return `?${raw}`;
+}
+
 function readStoredSnapshot(
   entry: HistoryEntry | null,
   civ: string,
@@ -58,7 +71,7 @@ function readStoredSnapshot(
   const value = entry?.usr?.formationsEntityReturn as Partial<FormationsEntityReturnSnapshot> | undefined;
   const entryIdx = typeof entry?.idx === 'number' && Number.isFinite(entry.idx) ? entry.idx : null;
   if (
-    value?.version !== 3 ||
+    value?.version !== 4 ||
     value.civ !== civ ||
     value.age !== age ||
     value.search !== search ||
@@ -69,6 +82,7 @@ function readStoredSnapshot(
     value.sourceIdx !== entryIdx ||
     typeof value.routeId !== 'string' ||
     typeof value.costNotesOpen !== 'boolean' ||
+    typeof value.batchCostOpen !== 'boolean' ||
     typeof value.domId !== 'string' ||
     typeof value.scrollY !== 'number' ||
     typeof value.expectedPathname !== 'string' ||
@@ -119,6 +133,8 @@ interface UseFormationsReturnOptions {
   blocked: boolean;
   costNotesOpen: boolean;
   onRestoreCostNotes: (open: boolean) => void;
+  batchCostOpen?: boolean;
+  onRestoreBatchCost?: (open: boolean) => void;
   previewAges?: readonly (2 | 3 | 4)[];
   onRestorePreviewAges?: (ages: readonly (2 | 3 | 4)[]) => void;
 }
@@ -132,6 +148,8 @@ export function useFormationsReturn({
   blocked,
   costNotesOpen,
   onRestoreCostNotes,
+  batchCostOpen = false,
+  onRestoreBatchCost,
   previewAges = [],
   onRestorePreviewAges,
 }: UseFormationsReturnOptions) {
@@ -143,11 +161,13 @@ export function useFormationsReturn({
   const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${location.search}`;
   const currentArrivalKeyRef = useRef(arrivalKey);
   const costNotesOpenRef = useRef(costNotesOpen);
+  const batchCostOpenRef = useRef(batchCostOpen);
   const previewAgesRef = useRef<readonly (2 | 3 | 4)[]>(previewAges);
   useLayoutEffect(() => {
     costNotesOpenRef.current = costNotesOpen;
+    batchCostOpenRef.current = batchCostOpen;
     previewAgesRef.current = previewAges;
-  }, [costNotesOpen, previewAges]);
+  }, [batchCostOpen, costNotesOpen, previewAges]);
 
   const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
   const matchedToken = matched?.token ?? null;
@@ -241,6 +261,8 @@ export function useFormationsReturn({
 
       const needsCostNotesToggle = latestSnapshot.costNotesOpen !== costNotesOpenRef.current;
       if (needsCostNotesToggle) onRestoreCostNotes(latestSnapshot.costNotesOpen);
+      const needsBatchCostToggle = latestSnapshot.batchCostOpen !== batchCostOpenRef.current;
+      if (needsBatchCostToggle && onRestoreBatchCost) onRestoreBatchCost(latestSnapshot.batchCostOpen);
       const savedPreview = latestSnapshot.previewAges ?? [];
       const curPreview = previewAgesRef.current;
       const needsPreviewRestore =
@@ -266,7 +288,7 @@ export function useFormationsReturn({
       };
 
       const exactTarget = findInRoot(latestSnapshot.domId);
-      if (!needsCostNotesToggle && !needsPreviewRestore && exactTarget && exactTarget.getClientRects().length) {
+      if (!needsCostNotesToggle && !needsBatchCostToggle && !needsPreviewRestore && exactTarget && exactTarget.getClientRects().length) {
         completeRestore(exactTarget);
         return;
       }
@@ -291,7 +313,43 @@ export function useFormationsReturn({
     });
 
     return () => cancelAll(false);
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreCostNotes, onRestorePreviewAges, rootRef]);
+  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreBatchCost, onRestoreCostNotes, onRestorePreviewAges, rootRef]);
+
+  const navigateWithReturnSnapshot = useCallback(
+    (to: string, opts: NavigateReturnOptions) => {
+      cancelPendingRestoreRef.current?.();
+      const normalizedReplaceSearch = opts.replaceSearch !== undefined ? normalizeSearchParam(opts.replaceSearch) : undefined;
+      if (normalizedReplaceSearch !== undefined && normalizedReplaceSearch !== location.search) {
+        navigate({ pathname: '/formations', search: normalizedReplaceSearch }, { replace: true, state: location.state });
+      }
+      const entry = window.history.state as HistoryEntry | null;
+      const sourceKey = typeof entry?.key === 'string' ? entry.key : location.key;
+      const sourceIdx = typeof entry?.idx === 'number' && Number.isFinite(entry.idx) ? entry.idx : null;
+      const search = normalizedReplaceSearch ?? location.search;
+      const token = `${documentToken}${sourceKey}:${++nextToken}`;
+      const target = splitRouteTarget(to);
+      const snapshot: FormationsEntityReturnSnapshot = {
+        version: 4,
+        token,
+        sourceKey,
+        sourceIdx,
+        civ: opts.civ,
+        age,
+        routeId: opts.routeId,
+        search,
+        costNotesOpen: costNotesOpenRef.current,
+        batchCostOpen: batchCostOpenRef.current,
+        previewAges: [...previewAgesRef.current],
+        domId: opts.domId,
+        scrollY: window.scrollY,
+        expectedPathname: target.pathname,
+        expectedHash: target.hash,
+      };
+      window.history.replaceState({ ...entry, usr: { ...entry?.usr, formationsEntityReturn: snapshot } }, '');
+      navigate(to, { state: { formationReturn: token } });
+    },
+    [age, location.key, location.search, location.state, navigate],
+  );
 
   const rememberTargetClick = useCallback(
     (
@@ -303,33 +361,11 @@ export function useFormationsReturn({
       domId = formationEntityDomId(routeId, entity),
     ) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      cancelPendingRestoreRef.current?.();
-      const entry = window.history.state as HistoryEntry | null;
-      const sourceIdx = typeof entry?.idx === 'number' && Number.isFinite(entry.idx) ? entry.idx : null;
       event.preventDefault();
-      const token = `${documentToken}${location.key}:${++nextToken}`;
-      const target = splitRouteTarget(to);
-      const snapshot: FormationsEntityReturnSnapshot = {
-        version: 3,
-        token,
-        sourceKey: location.key,
-        sourceIdx,
-        civ: targetCiv,
-        age,
-        routeId,
-        search: location.search,
-        costNotesOpen: costNotesOpenRef.current,
-        previewAges: [...previewAgesRef.current],
-        domId,
-        scrollY: window.scrollY,
-        expectedPathname: target.pathname,
-        expectedHash: target.hash,
-      };
-      window.history.replaceState({ ...entry, usr: { ...entry?.usr, formationsEntityReturn: snapshot } }, '');
-      navigate(to, { state: { formationReturn: token } });
+      navigateWithReturnSnapshot(to, { civ: targetCiv, routeId, domId });
     },
-    [age, location.key, location.search, navigate],
+    [navigateWithReturnSnapshot],
   );
 
-  return { ownsRestore, rememberEntityClick: rememberTargetClick };
+  return { ownsRestore, rememberEntityClick: rememberTargetClick, navigateWithReturnSnapshot };
 }

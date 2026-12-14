@@ -1,3 +1,4 @@
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import {
   expect,
@@ -47,7 +48,7 @@ function queryFromHref(href: string): URLSearchParams {
 async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
   const duelEl = page.locator('#fm-duel');
   const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
-  const production = await page.locator('#fm-production').getAttribute('href');
+  const production = await readConfirmedProductionHref(page);
   if (!production) throw new Error('missing Jurchens formation production href');
   return { duel, production };
 }
@@ -56,7 +57,7 @@ function expectTargetDuelParams(params: URLSearchParams): void {
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
-  expect(decoded.input.a).toMatchObject({ civ: 'Jurchens', age: '4', techs: [], rows: [{ uid: '1372', qty: '10' }] });
+  expect(decoded.input.a).toMatchObject({ civ: 'Jurchens', age: '4', techs: [], rows: [{ uid: '1372', qty: '30' }] });
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
@@ -123,8 +124,8 @@ async function expectTargetRouteCard(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
   await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production')).toHaveCount(1);
-  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${TARGET_ID}-unit-1372`, `formation-${TARGET_ID}-unit-1910`]);
 }
@@ -249,7 +250,7 @@ test('女真单位 PK 混编定向与持续生产实点落页初值精确且无�
   const initialActions = await readActionHrefs(page);
   expect(initialActions.duel).toBeNull();
   expectTargetProductionParams(queryFromHref(initialActions.production));
-  await page.locator('#fm-production').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTargetProductionParams(hashParams(page));

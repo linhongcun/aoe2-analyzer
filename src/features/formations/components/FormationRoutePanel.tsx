@@ -1,18 +1,29 @@
-import { useMemo, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data/core';
-import type { DirectedFormationProjection, FormationCatalog, FormationEntityLink, FormationRouteView } from '../../../domain/civFormations';
-import type { EnemyIntel, EnemyThreatKind } from '../../../domain/formationEnemyCatalog';
+import type {
+  DirectedFormationProjection,
+  FormationBatchProjection,
+  FormationCatalog,
+  FormationEntityLink,
+  FormationRouteView,
+} from '../../../domain/civFormations';
 import { formationAnchor } from '../../../domain/formationRoute';
 import { AgeImg, BuildingIcon, TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { describeDirectedFormationActions } from '../logic/formationActions';
+import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
+import type { useFormationsEnemyControls } from '../logic/useFormationsEnemyControls';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 import { FormationAdviceCard } from './FormationAdviceCard';
+import { FormationBatchCostCard } from './FormationBatchCostCard';
 import { FormationEnemyBar } from './FormationEnemyBar';
 import { FormationEnemyEditor } from './FormationEnemyEditor';
+import { FormationGoldTiersPanel } from './FormationGoldTiersPanel';
+import { FormationProductionModal } from './FormationProductionModal';
+import { FormationRosterCard } from './FormationRosterCard';
 import { formationPanelId, formationTabId } from './FormationRouteTabs';
-import { InvalidAdjustmentBanner, InvalidEnemyBanner } from './FormationStateCards';
+import { FormationSquadLockPanel } from './FormationSquadLockPanel';
+import { InvalidAdjustmentBanner, InvalidBatchLinkBanner, InvalidEnemyBanner } from './FormationStateCards';
 import { FormationTakeawayCard, type RememberEntityFn } from './FormationTakeawayCard';
 
 function EntityCard({
@@ -153,9 +164,13 @@ function ChoiceGroups({
   );
 }
 
+type EnemyControls = ReturnType<typeof useFormationsEnemyControls>;
+type BatchControls = ReturnType<typeof useFormationsBatchControls>;
+
 interface FormationRoutePanelProps {
   readonly view: FormationRouteView;
   readonly directed: DirectedFormationProjection;
+  readonly batch?: FormationBatchProjection;
   readonly civ: string;
   readonly catalog: FormationCatalog;
   readonly multiRoute: boolean;
@@ -170,25 +185,14 @@ interface FormationRoutePanelProps {
   readonly onCostNotesOpenChange: (open: boolean) => void;
   readonly onEntityClick: RememberEntityFn;
   readonly onSelectGroup: (groupIndex: number, unitIds: readonly number[], unitNames: string) => void;
-  readonly onOpenEnemyEditor: () => void;
-  readonly onCancelEnemyEditor: () => void;
-  readonly onSubmitKind: (kind: EnemyThreatKind, wing?: EnemyThreatKind) => void;
-  readonly onSubmitSpecific: (enemy: Extract<EnemyIntel, { readonly mode: 'specific' }>) => void;
-  readonly onClearEnemy: () => void;
-  readonly onClearInvalidEnemy: () => void;
-  readonly onRestoreOriginal: () => void;
-  readonly onAdoptProposal: () => void;
-  readonly onUndoProposal: () => void;
-  readonly onToggleTight: () => void;
-  readonly onToggleFieldDrop: () => void;
-  readonly onToggleDeclaredTech: () => void;
-  readonly onToggleSeenOnly: () => void;
-  readonly onToggleExample: () => void;
+  readonly enemyControls: EnemyControls;
+  readonly batchControls: BatchControls;
 }
 
 export function FormationRoutePanel({
   view,
   directed,
+  batch,
   civ,
   catalog,
   multiRoute,
@@ -203,25 +207,12 @@ export function FormationRoutePanel({
   onCostNotesOpenChange,
   onEntityClick,
   onSelectGroup,
-  onOpenEnemyEditor,
-  onCancelEnemyEditor,
-  onSubmitKind,
-  onSubmitSpecific,
-  onClearEnemy,
-  onClearInvalidEnemy,
-  onRestoreOriginal,
-  onAdoptProposal,
-  onUndoProposal,
-  onToggleTight,
-  onToggleFieldDrop,
-  onToggleDeclaredTech,
-  onToggleSeenOnly,
-  onToggleExample,
+  enemyControls,
+  batchControls,
 }: FormationRoutePanelProps) {
   const { route } = view;
   const anchor = formationAnchor(route.id);
   const panelProps = multiRoute ? { id: formationPanelId(route.id), role: 'tabpanel' as const, 'aria-labelledby': formationTabId(route.id) } : {};
-  const actions = useMemo(() => describeDirectedFormationActions(directed), [directed]);
   const unavailable = view.unavailable || directed.readiness.status === 'unavailable';
 
   if (unavailable) {
@@ -254,6 +245,12 @@ export function FormationRoutePanel({
   const pureChoice = !route.units.core.length && Boolean(route.units.choices?.length);
   const mixedChoice = Boolean(route.units.core.length && route.units.choices?.length);
   const hasActiveEnemy = directed.enemy.mode !== 'none' && !directed.enemyError;
+  const evaluation = batch?.evaluation;
+
+  const handleCloseProductionModal = () => {
+    batchControls.setProductionModalOpen(false);
+    requestAnimationFrame(() => document.getElementById('fm-production-confirm')?.focus());
+  };
 
   return (
     <div className={`formation-card${hasActiveEnemy ? ' has-enemy-intel' : ''}`} data-testid="formation-route-panel" {...panelProps}>
@@ -279,44 +276,75 @@ export function FormationRoutePanel({
         editorOpen={editorOpen}
         headingRef={enemyHeadingRef}
         triggerRef={enemyTriggerRef}
-        onOpenEditor={onOpenEnemyEditor}
-        onSubmitKind={onSubmitKind}
-        onClearEnemy={onClearEnemy}
-        onRestoreOriginal={onRestoreOriginal}
+        onOpenEditor={enemyControls.handleOpenEnemyEditor}
+        onSubmitKind={enemyControls.handleSubmitKind}
+        onClearEnemy={enemyControls.handleClearEnemy}
+        onRestoreOriginal={enemyControls.handleRestoreOriginal}
       />
 
       {directed.enemyError && !editorOpen && (
-        <InvalidEnemyBanner reason={directed.enemyError} onClear={onClearInvalidEnemy} onEdit={onOpenEnemyEditor} />
+        <InvalidEnemyBanner reason={directed.enemyError} onClear={enemyControls.handleClearInvalidEnemy} onEdit={enemyControls.handleOpenEnemyEditor} />
       )}
 
       {directed.adjustmentError && !editorOpen && (
-        <InvalidAdjustmentBanner reason={directed.adjustmentError} onRestore={onRestoreOriginal} />
+        <InvalidAdjustmentBanner reason={directed.adjustmentError} onRestore={enemyControls.handleRestoreOriginal} />
+      )}
+
+      {evaluation?.linkError && !editorOpen && (
+        <InvalidBatchLinkBanner reason={evaluation.linkError} onReset={batchControls.handleResetBadBatchLink} />
       )}
 
       {editorOpen && (
         <FormationEnemyEditor
           initialEnemy={directed.enemy}
           catalog={catalog}
-          onSubmitKind={onSubmitKind}
-          onSubmitSpecific={onSubmitSpecific}
-          onCancel={onCancelEnemyEditor}
+          onSubmitKind={enemyControls.handleSubmitKind}
+          onSubmitSpecific={enemyControls.handleSubmitSpecific}
+          onCancel={enemyControls.handleCancelEnemyEditor}
         />
       )}
 
-      <div className="formation-card-grid">
-        <div className="formation-main-column">
+      <div className="fm-batch-grid">
+        <div className="fm-grid-roster">
           {!editorOpen && directed.match && (
             <FormationAdviceCard
               directed={directed}
               catalog={catalog}
               headingRef={adviceHeadingRef}
               announcement={adviceAnnouncement}
-              onAdopt={onAdoptProposal}
-              onUndo={onUndoProposal}
-              onToggleTight={onToggleTight}
-              onToggleFieldDrop={onToggleFieldDrop}
-              onToggleDeclaredTech={onToggleDeclaredTech}
-              onToggleSeenOnly={onToggleSeenOnly}
+              onAdopt={enemyControls.handleAdoptProposal}
+              onUndo={enemyControls.handleUndoProposal}
+              onToggleTight={enemyControls.handleToggleTight}
+              onToggleFieldDrop={enemyControls.handleToggleFieldDrop}
+              onToggleDeclaredTech={enemyControls.handleToggleDeclaredTech}
+              onToggleSeenOnly={enemyControls.handleToggleSeenOnly}
+            />
+          )}
+
+          {evaluation && (
+            <FormationRosterCard
+              view={view}
+              directed={directed}
+              evaluation={evaluation}
+              civ={civ}
+              catalog={catalog}
+              projectionPending={projectionPending}
+              totalDraft={batchControls.totalDraft}
+              totalDraftError={batchControls.totalDraftError}
+              onTotalInputChange={batchControls.handleTotalInputChange}
+              onStepTotal={batchControls.handleStepTotal}
+              onResetTotalTo={batchControls.handleResetTotalTo}
+              onUnlockSquad={batchControls.handleUnlockSquad}
+              onEntityClick={onEntityClick}
+            />
+          )}
+
+          {evaluation && !editorOpen && (
+            <FormationSquadLockPanel
+              directed={directed}
+              evaluation={evaluation}
+              catalog={catalog}
+              onApplySquadLock={batchControls.handleApplySquadLock}
             />
           )}
 
@@ -335,14 +363,79 @@ export function FormationRoutePanel({
               />
             )}
           </section>
+        </div>
 
+        <div className="fm-grid-tiers">
+          {evaluation && (
+            <FormationGoldTiersPanel
+              evaluation={evaluation}
+              projectionPending={projectionPending}
+              shiftDraft={batchControls.shiftDraft}
+              shiftDraftError={batchControls.shiftDraftError}
+              hasTotalError={Boolean(batchControls.totalDraftError || evaluation.inPlaceError?.kind === 'total-out-of-range')}
+              announcement={batchControls.batchAnnouncement}
+              onShiftInputChange={batchControls.handleShiftInputChange}
+              onStepShift={batchControls.handleStepShift}
+              onResetShiftToOne={batchControls.handleResetShiftToOne}
+              onSelectTier={batchControls.handleSelectTier}
+            />
+          )}
+        </div>
+
+        <div className="fm-grid-cost">
+          {batch && evaluation && (
+            <FormationBatchCostCard
+              routeId={route.id}
+              civ={civ}
+              catalog={catalog}
+              evaluation={evaluation}
+              trainTotal={batch.trainTotal}
+              projectionPending={projectionPending}
+              hasLocalDraftError={batchControls.hasLocalDraftError}
+              batchCostOpen={batchControls.batchCostOpen}
+              onBatchCostOpenChange={batchControls.setBatchCostOpen}
+              onToggleUnlockTech={batchControls.handleToggleUnlockTech}
+              onToggleCostTech={batchControls.handleToggleCostTech}
+              onEntityClick={onEntityClick}
+            />
+          )}
+        </div>
+
+        <div className="fm-grid-takeaway">
+          {batch && (
+            <FormationTakeawayCard
+              view={view}
+              directed={directed}
+              batch={batch}
+              civ={civ}
+              catalog={catalog}
+              editorOpen={editorOpen}
+              projectionPending={projectionPending}
+              hasLocalDraftError={batchControls.hasLocalDraftError}
+              costNotesOpen={costNotesOpen}
+              onCostNotesOpenChange={onCostNotesOpenChange}
+              onToggleExample={enemyControls.handleToggleExample}
+              onOpenProductionModal={() => batchControls.setProductionModalOpen(true)}
+              onToggleUnlockTech={batchControls.handleToggleUnlockTech}
+              onEntityClick={onEntityClick}
+            />
+          )}
+          <section className="formation-weakness">
+            <h4>
+              <Icon name="triangle-alert" className="formation-warning-icon" />
+              最怕什么 · 核心短板
+            </h4>
+            <p>{route.weakness}</p>
+          </section>
+        </div>
+
+        <div className="fm-grid-extra">
           {!!view.supportEntities.length && (
             <section className="formation-block">
               <h4>关键支点</h4>
               <EntityGrid entities={view.supportEntities} civ={civ} routeId={route.id} core={catalog.core} onEntityClick={onEntityClick} />
             </section>
           )}
-
           <section className="formation-guidance" data-testid="formation-guidance">
             <h4>升级、保留与换兵</h4>
             <div className="formation-guidance-grid">
@@ -362,30 +455,18 @@ export function FormationRoutePanel({
             {view.guidance.civNote && <p className="formation-civ-note">{view.guidance.civNote}</p>}
           </section>
         </div>
-
-        <div className="formation-side-column">
-          <FormationTakeawayCard
-            view={view}
-            directed={directed}
-            actions={actions}
-            civ={civ}
-            catalog={catalog}
-            editorOpen={editorOpen}
-            projectionPending={projectionPending}
-            costNotesOpen={costNotesOpen}
-            onCostNotesOpenChange={onCostNotesOpenChange}
-            onToggleExample={onToggleExample}
-            onEntityClick={onEntityClick}
-          />
-          <section className="formation-weakness">
-            <h4>
-              <Icon name="triangle-alert" className="formation-warning-icon" />
-              最怕什么 · 核心短板
-            </h4>
-            <p>{route.weakness}</p>
-          </section>
-        </div>
       </div>
+
+      {batch && evaluation && (
+        <FormationProductionModal
+          open={batchControls.productionModalOpen}
+          evaluation={evaluation}
+          production={batch.production}
+          catalog={catalog}
+          onClose={handleCloseProductionModal}
+          onConfirm={batchControls.handleConfirmProduction}
+        />
+      )}
     </div>
   );
 }

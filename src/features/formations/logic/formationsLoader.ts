@@ -3,9 +3,11 @@ import type {
   CivFormationRoute,
   DirectedActionSelection,
   DirectedFormationProjection,
+  FormationBatchProjection,
   FormationCatalog,
   FormationRouteView,
 } from '../../../domain/civFormations';
+import type { FormationBatchQuery, FormationQueueQuery } from '../../../domain/formationRoute';
 import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
 import type { Trees } from '../../../domain/types';
 
@@ -14,6 +16,7 @@ export type CivFormationsModule = typeof import('../../../domain/civFormations')
 export interface ProjectedFormationBundle {
   readonly view: FormationRouteView;
   readonly directed: DirectedFormationProjection;
+  readonly batch?: FormationBatchProjection;
 }
 
 export let civFormationsCache: CivFormationsModule | null = null;
@@ -75,8 +78,10 @@ export function formationProjectionKey(
   pickKey: string,
   enemyKey = '',
   actionKey = '',
+  batchKey = '',
+  queueKey = '',
 ): string {
-  return `${civ}|${age}|${routeId}|${pickKey}|${enemyKey}|${actionKey}`;
+  return `${civ}|${age}|${routeId}|${pickKey}|${enemyKey}|${actionKey}|${batchKey}|${queueKey}`;
 }
 
 export function getCachedProjectedBundle(
@@ -87,8 +92,10 @@ export function getCachedProjectedBundle(
   enemyKey: string,
   actionKey: string,
   catalog: FormationCatalog,
+  batchKey = '',
+  queueKey = '',
 ): ProjectedFormationBundle | undefined {
-  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, enemyKey, actionKey));
+  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, enemyKey, actionKey, batchKey, queueKey));
 }
 
 export function recordLastRouteBundle(
@@ -137,11 +144,25 @@ export async function projectFormationWithEnemyCached(
     enemySyntaxError?: string | null;
     actionSyntaxError?: string | null;
     selection?: DirectedActionSelection;
+    batchKey?: string;
+    queueKey?: string;
+    batchQuery?: FormationBatchQuery;
+    queueQuery?: FormationQueueQuery;
+    includeBatch?: boolean;
   },
   catalog: FormationCatalog,
 ): Promise<ProjectedFormationBundle> {
   const cache = civCacheFor(catalog);
-  const key = formationProjectionKey(civ, route.age, route.id, pickKey, enemyKey, actionKey);
+  const key = formationProjectionKey(
+    civ,
+    route.age,
+    route.id,
+    pickKey,
+    enemyKey,
+    actionKey,
+    options.batchKey ?? '',
+    options.queueKey ?? '',
+  );
   const cached = cache.get(key);
   if (cached) return cached;
   const bundle = await mod.projectFormationWithEnemy(civ, route, catalog, {
@@ -150,6 +171,9 @@ export async function projectFormationWithEnemyCached(
     enemySyntaxError: options.enemySyntaxError,
     actionSyntaxError: options.actionSyntaxError,
     selection: options.selection,
+    batchQuery: options.batchQuery,
+    queueQuery: options.queueQuery,
+    includeBatch: options.includeBatch,
   });
   if (!bundle) throw new Error('formation pick rejected');
   cache.set(key, bundle);
