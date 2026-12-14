@@ -257,7 +257,7 @@ export function FormationTriAgePath({
                       data-testid={`fm-tri-preview-toggle-${stage.age}`}
                       aria-expanded={isOpen}
                       aria-controls={previewId}
-                      aria-label={`${isOpen ? '收起' : '查看条件'} · ${AGE_FULL[stage.age]}预览，不计入本次测算`}
+                      aria-label={`${isOpen ? '收起预览' : '查看条件'} · ${AGE_FULL[stage.age]}，不计入本次测算`}
                       onClick={() => onTogglePreviewAge(stage.age)}
                     >
                       <span>{isOpen ? '收起预览' : '查看条件'}</span>

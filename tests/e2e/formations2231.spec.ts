@@ -135,11 +135,27 @@ test('三时代预览绝不改地址或测算，真正切代显式告知重置�
   await expect(page.getByTestId('fm-tri-preview-badge-2')).toHaveText('预览 · 不计入本次测算');
   await expect(page.getByTestId('fm-tri-preview-badge-4')).toHaveText('预览 · 不计入本次测算');
 
-  // 同时展开封建与帝王预览，核对 URL / 历史 / 复制链接 / 双测算链接全不变
-  await page.getByTestId('fm-tri-preview-toggle-2').click();
+  // 同时展开封建与帝王预览，核对 URL / 历史 / 复制链接 / 双测算链接全不变，并校验按钮可访问名称与 WCAG 2.1 A/AA 零违规
+  const toggle2 = page.getByTestId('fm-tri-preview-toggle-2');
+  const toggle4 = page.getByTestId('fm-tri-preview-toggle-4');
+  await expect(toggle2).toHaveText('查看条件');
+  await expect(toggle2).toHaveAttribute('aria-label', /查看条件/);
+  await toggle2.click();
   await expect(page.getByTestId('fm-tri-preview-body-2')).toBeVisible();
-  await page.getByTestId('fm-tri-preview-toggle-4').click();
+  await toggle4.click();
   await expect(page.getByTestId('fm-tri-preview-body-4')).toBeVisible();
+  for (const toggle of [toggle2, toggle4]) {
+    const visibleText = (await toggle.innerText()).trim();
+    const ariaLabel = (await toggle.getAttribute('aria-label')) ?? '';
+    expect(visibleText).toBe('收起预览');
+    expect(ariaLabel).toContain(visibleText);
+  }
+  await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
+  await expectAxeClean(page, {
+    include: '[data-testid="formations-page"]',
+    tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    label: '三时代双预览展开态 Axe WCAG 2A/2AA/2.1A/2.1AA',
+  });
   expect(new URL(page.url()).hash).toBe(initialHash);
   expect(await page.evaluate(() => window.history.length)).toBe(initialHistoryLen);
   expect(await page.locator('#fm-duel').getAttribute('href')).toBe(initialDuelHref);
@@ -257,7 +273,7 @@ test('PK 与生产原位改数后返回，恢复展开态、滚动位置与可�
   }
 });
 
-test('360 / 390 / 1280 浅深双主题 Axe WCAG 2A/2AA 0 违规、零横溢、数字不折行与 44×44 热区', async ({ page, openHash }) => {
+test('360 / 390 / 1280 浅深双主题 Axe WCAG 2A/2AA/2.1A/2.1AA 0 违规、零横溢、数字不折行与 44×44 热区', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   const url = '/formations?civ=Turks&age=4&route=turks-hussar-handcannon&ec=Franks&ea=4&enemy=569.6&partner=known&act=330.5.36';
   for (const viewport of [DESKTOP, MOBILE, { width: 360, height: 800 }]) {
@@ -268,11 +284,20 @@ test('360 / 390 / 1280 浅深双主题 Axe WCAG 2A/2AA 0 违规、零横溢、�
       const previewToggle = page.getByTestId('fm-tri-preview-toggle-3');
       if ((await previewToggle.getAttribute('aria-expanded')) !== 'true') await previewToggle.click();
       await expect(page.getByTestId('fm-tri-preview-body-3')).toBeVisible();
+      const visibleText = (await previewToggle.innerText()).trim();
+      const ariaLabel = (await previewToggle.getAttribute('aria-label')) ?? '';
+      expect(visibleText).toBe('收起预览');
+      expect(ariaLabel).toContain(visibleText);
       await applyTheme(page, theme);
       const label = `${viewport.width}px ${theme}`;
       await expectNoHorizontalOverflow(page, `${label} 无横溢`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} .num.nw 零折行`);
-      await expectAxeClean(page, { include: '[data-testid="formations-page"]', label: `${label} Axe` });
+      await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
+      await expectAxeClean(page, {
+        include: '[data-testid="formations-page"]',
+        tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+        label: `${label} Axe`,
+      });
       const tooSmall = await page
         .locator('[data-testid="formations-page"] :is(button, a.formation-action, a.fm-unit-link, a.fm-origin-link)')
         .evaluateAll((els) =>
