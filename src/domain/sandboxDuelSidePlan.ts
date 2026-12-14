@@ -61,10 +61,24 @@ function resolveStartingScout(params: {
   readonly trees: SandboxDuelExportInput['trees'];
 }): StartingScoutStatus {
   const { isGeneric, effectiveCiv, age, includeStartingScout, snapshot, core, trees } = params;
+  const count = Math.max(0, Math.floor(snapshot.startingScoutCount));
+  if (count <= 0) {
+    return {
+      unitId: null,
+      unitZh: null,
+      count: 0,
+      available: false,
+      included: false,
+      mergedIntoExisting: false,
+      unavailableKind: 'zero_starting_scout',
+      disabledReasonZh: '本次开局没有初始侦察单位。',
+    };
+  }
   if (isGeneric) {
     return {
       unitId: null,
       unitZh: null,
+      count,
       available: false,
       included: false,
       mergedIntoExisting: false,
@@ -75,12 +89,21 @@ function resolveStartingScout(params: {
   const scoutId = resolveStartingScoutUnitId(effectiveCiv, core);
   const scoutUnit = scoutId !== null ? core.unitById[scoutId] : undefined;
   if (!scoutUnit) {
-    return { unitId: null, unitZh: null, available: false, included: false, mergedIntoExisting: false };
+    return {
+      unitId: null,
+      unitZh: null,
+      count,
+      available: false,
+      included: false,
+      mergedIntoExisting: false,
+      disabledReasonZh: '当前文明的侦察单位尚未确认，暂不计入。',
+    };
   }
   if (!unitAvailable({ core, trees }, effectiveCiv, scoutUnit.id, age)) {
     return {
       unitId: scoutUnit.id,
       unitZh: scoutUnit.zh,
+      count,
       available: false,
       included: false,
       mergedIntoExisting: false,
@@ -92,6 +115,7 @@ function resolveStartingScout(params: {
   return {
     unitId: scoutUnit.id,
     unitZh: scoutUnit.zh,
+    count,
     available: true,
     included: includeStartingScout,
     mergedIntoExisting: includeStartingScout && hadExisting,
@@ -128,8 +152,8 @@ export function planSnapshotSide(params: {
 
   const workingArmy: { unitId: number; count: number }[] = snapshot.army.filter((r) => r.count > 0).map((r) => ({ unitId: r.unitId, count: r.count }));
   const appendedScoutUnitId = startingScout.included && !startingScout.mergedIntoExisting && startingScout.unitId !== null ? startingScout.unitId : null;
-  if (startingScout.included && startingScout.unitId !== null) {
-    const scoutQty = Math.max(1, snapshot.startingScoutCount || 1);
+  if (startingScout.included && startingScout.unitId !== null && startingScout.count > 0) {
+    const scoutQty = startingScout.count;
     const existing = workingArmy.find((r) => r.unitId === startingScout.unitId);
     if (existing) existing.count += scoutQty;
     else workingArmy.push({ unitId: startingScout.unitId, count: scoutQty });
@@ -381,7 +405,7 @@ export function planOpponentSide(params: {
     omittedUnits: [],
     omittedTechs: [],
     inTraining: [],
-    startingScout: { unitId: null, unitZh: null, available: false, included: false, mergedIntoExisting: false },
+    startingScout: { unitId: null, unitZh: null, count: 0, available: false, included: false, mergedIntoExisting: false },
     firstCombatUnitAt: null,
     requiredUnitIdsForCivCheck: [],
     blockers,

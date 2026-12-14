@@ -325,14 +325,27 @@ test('详情纯内容卡：三类页边界、移动操作、上下文与形态�
     expect([16, 20], route).toContain(Math.round(gap));
   }
 
-  const mobileRoutes = [
-    ['/unit/77', '#unit h1'],
+  const mobileCopyRoutes = [
     ['/building/82', '#building h1'],
     ['/tech/15', '#tech h1'],
   ] as const;
   for (const width of [390, 360] as const) {
+    await openHash('/unit/77', { ready: '#unit h1', viewport: { width, height: 844 } });
+    await expectNoHorizontalOverflow(page);
+    await expect(page.locator('#unit .ud-hero-stats')).toBeVisible();
+    const unitCrumbHit = await page
+      .locator('.dh-hero-content nav.crumbs a')
+      .first()
+      .evaluate((link) => {
+        const rect = link.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return { height: rect.height, hit: hit === link || link.contains(hit) };
+      });
+    expect(unitCrumbHit.height, '/unit/77').toBeGreaterThanOrEqual(44);
+    expect(unitCrumbHit.hit, '/unit/77').toBe(true);
+
     const copyXs: number[] = [];
-    for (const [route, ready] of mobileRoutes) {
+    for (const [route, ready] of mobileCopyRoutes) {
       await openHash(route, { ready, viewport: { width, height: 844 } });
       await expectNoHorizontalOverflow(page);
       const copy = page.locator('.dh-actions .detail-copy-button').first();
@@ -351,8 +364,7 @@ test('详情纯内容卡：三类页边界、移动操作、上下文与形态�
       expect(crumbHit.height, route).toBeGreaterThanOrEqual(44);
       expect(crumbHit.hit, route).toBe(true);
     }
-    const [unitCopyX, buildingCopyX, techCopyX] = copyXs;
-    expect(Math.abs(unitCopyX! - buildingCopyX!)).toBeLessThanOrEqual(1);
+    const [buildingCopyX, techCopyX] = copyXs;
     expect(Math.abs(techCopyX! - buildingCopyX!)).toBeLessThanOrEqual(1);
   }
 
@@ -364,15 +376,9 @@ test('详情纯内容卡：三类页边界、移动操作、上下文与形态�
   });
   expect(topBody.topBottom).toBeLessThanOrEqual(topBody.bodyTop);
 
-  await openHash('/unit/1759', { ready: '.ud-form-bar', viewport: { width: 1280, height: 900 } });
-  const formPosition = await page.evaluate(() => {
-    const hero = document.querySelector('.dh-hero')!.getBoundingClientRect();
-    const form = document.querySelector('.ud-form-bar')!.getBoundingClientRect();
-    const nav = document.querySelector('nav.ud-jump')!.getBoundingClientRect();
-    return { heroBottom: hero.bottom, formTop: form.top, formBottom: form.bottom, navTop: nav.top };
-  });
-  expect(formPosition.formTop).toBeGreaterThanOrEqual(formPosition.heroBottom);
-  expect(formPosition.formBottom).toBeLessThanOrEqual(formPosition.navTop);
+  await openHash('/unit/1759', { ready: '#unit-core [data-t="unit-form-archetype-switch"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.ud-form-bar')).toHaveCount(0);
+  await expect(page.locator('#unit-core [data-t="unit-form-archetype-switch"]')).toBeVisible();
   await openHash('/unit/1699', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#unit h1')).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -415,7 +421,7 @@ test('复制链接回退浮层保持视口内且不被吸顶栏遮挡', async ({
     const denied = { writeText: () => Promise.reject(new Error('clipboard denied')) };
     Object.defineProperty(window.navigator, 'clipboard', { configurable: true, get: () => denied });
   });
-  await openHash('/unit/8', { ready: '#unit h1', viewport: { width: 1280, height: 900 } });
+  await openHash('/building/82', { ready: '#building h1', viewport: { width: 1280, height: 900 } });
   await page.locator('.dh-actions .detail-copy-button').first().click();
   const fallback = page.locator('.detail-copy-fallback').first();
   await expect(fallback).toBeVisible();
@@ -520,14 +526,23 @@ test.describe('懒加载分包 404 自动恢复与顶层 ErrorBoundary（允许�
     await expect(page.locator('#home')).toBeVisible();
     expect(loadCount).toBe(2);
 
-    // 渲染异常状态 B
-    await page.route(/\/assets\/FormationsPage-[^/]+\.js$/, (route) =>
-      route.fulfill({
+    // 渲染异常状态 B（兼容 Rollup 直接 default 导出或与共享模块合并后的命名空间导出）
+    await page.route(/\/assets\/FormationsPage-[^/]+\.js$/, async (route) => {
+      const response = await route.fetch();
+      const raw = await response.text();
+      const nsMatch = /Object\.defineProperty\(\{__proto__:null,default:(\w+)\}/.exec(raw);
+      const body = nsMatch
+        ? raw.replace(
+            nsMatch[0],
+            'Object.defineProperty({__proto__:null,default:function BrokenFormations(){throw new TypeError("Simulated render crash");}}',
+          )
+        : 'export default function BrokenFormations() { throw new TypeError("Simulated render crash"); }';
+      await route.fulfill({
         status: 200,
         contentType: 'application/javascript; charset=utf-8',
-        body: 'export default function BrokenFormations() { throw new TypeError("Simulated render crash"); }',
-      }),
-    );
+        body,
+      });
+    });
     await page.goto('./#/formations');
     await expect(card).toHaveAttribute('data-error-kind', 'runtime', { timeout: 15_000 });
     const details = card.locator('details.er-details');

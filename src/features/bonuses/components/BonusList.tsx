@@ -1,5 +1,5 @@
 /** 文明加成：按文明分组，搜索、类别和计入档筛选，窄屏只吸顶搜索行。 */
-import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { allCivBonuses, BONUS_CATS, type CivBonusEnt } from '../../../domain/civBonus';
@@ -11,10 +11,17 @@ import { Icon } from '../../../shared/ui/Icon';
 import { CatalogShell } from '../../../shared/ui/CatalogShell';
 import { SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
+import {
+  currentBonusHistoryEntryKey,
+  hasAppliedBonusIncomingKey,
+  markAppliedBonusIncomingKey,
+  useBonusListReturn,
+} from './useBonusListReturn';
 import './bonusList.css';
 
 const ALL = allCivBonuses(civs);
 const LEVEL = new Map(ALL.map((b) => [b.id, bonusLevel(b)]));
+const LEVEL_CLASS: Record<BonusLevel, string> = { all: 'ok', part: 'part', none: 'txt' };
 const TOTAL = new Map<string, number>();
 for (const b of ALL) TOTAL.set(b.civ, (TOTAL.get(b.civ) ?? 0) + 1);
 const levelOf = (b: CivBonusEnt): BonusLevel => LEVEL.get(b.id) ?? bonusLevel(b);
@@ -63,11 +70,15 @@ function Segment({
   label,
   value,
   options,
+  className,
+  note,
   onChange,
 }: {
   label: string;
   value: string;
   options: { value: string; label: ReactNode }[];
+  className?: string;
+  note?: string;
   onChange: (value: string) => void;
 }) {
   const onKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -87,7 +98,7 @@ function Segment({
     buttons[next]?.focus();
   };
   return (
-    <div className="bon-line ds-row">
+    <div className={className ? `bon-line ds-row ${className}` : 'bon-line ds-row'}>
       <span className="bon-k ds-muted-sm" aria-hidden="true">
         {label}
       </span>
@@ -109,31 +120,48 @@ function Segment({
           );
         })}
       </div>
+      {note && <span className="bon-lv-note">{note}</span>}
     </div>
   );
 }
 
-export default function BonusList() {
+export default function BonusList({ invalidNotice }: { invalidNotice?: string } = {}) {
   const location = useLocation();
   const [q, setQ] = useSticky('bon.q', ''),
     [cat, setCat] = useSticky('bon.cat', ''),
     [lv, setLv] = useSticky('bon.lv', '');
-  const urlQuery = new URLSearchParams(location.search).get('q');
-  const incomingKey = urlQuery !== null ? `${location.key}:${urlQuery}` : null;
-  const [appliedIncomingKey, setAppliedIncomingKey] = useState<string | null>(null);
-  if (incomingKey !== null && appliedIncomingKey !== incomingKey) {
-    setAppliedIncomingKey(incomingKey);
-    setQ(urlQuery!);
-    setCat('');
-    setLv('');
-  }
   const rootRef = useRef<HTMLElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  const [dismissedInvalidKey, setDismissedInvalidKey] = useState<string | null>(null);
+  const applyFilters = useCallback(
+    (next: { q: string; cat: string; lv: string }) => {
+      setQ(next.q);
+      setCat(next.cat);
+      setLv(next.lv);
+    },
+    [setCat, setLv, setQ],
+  );
+  const bonusReturn = useBonusListReturn({ q, cat, lv, applyFilters, rootRef });
+  const urlQuery = new URLSearchParams(location.search).get('q');
+  const historyEntryKey = currentBonusHistoryEntryKey(location.key);
+  const incomingToken = urlQuery !== null ? `${location.key}:${historyEntryKey ?? 'fresh'}:${urlQuery}` : null;
+  const [appliedIncomingToken, setAppliedIncomingToken] = useState<string | null>(null);
+  if (incomingToken !== null && appliedIncomingToken !== incomingToken) {
+    setAppliedIncomingToken(incomingToken);
+    const persistedKey = historyEntryKey ? `${historyEntryKey}:${urlQuery}` : null;
+    const alreadyApplied = persistedKey !== null && hasAppliedBonusIncomingKey(persistedKey);
+    if (persistedKey) markAppliedBonusIncomingKey(persistedKey);
+    if (!alreadyApplied && !bonusReturn.ownsRestore) {
+      setQ(urlQuery!);
+      setCat('');
+      setLv('');
+    }
+  }
   const [narrow, setNarrow] = useState(false);
   useBonusStick(rootRef, filterRef, searchRef);
   useLayoutEffect(() => {
-    const query = window.matchMedia('(max-width: 700px)');
+    const query = window.matchMedia('(max-width: 720px)');
     const apply = () => setNarrow(query.matches);
     apply();
     query.addEventListener('change', apply);
@@ -151,10 +179,29 @@ export default function BonusList() {
     if (last && last.en === b.civ) last.rows.push(b);
     else groups.push({ en: b.civ, zh: civByEn(b.civ)!.zh, rows: [b] });
   }
+  const showInvalidNotice = Boolean(invalidNotice && dismissedInvalidKey !== location.key);
+  const updateQ = (next: string) => {
+    setDismissedInvalidKey(location.key);
+    bonusReturn.clearReturnNotice();
+    setQ(next);
+  };
+  const updateCat = (next: string) => {
+    setDismissedInvalidKey(location.key);
+    bonusReturn.clearReturnNotice();
+    setCat(next);
+  };
+  const updateLv = (next: string) => {
+    setDismissedInvalidKey(location.key);
+    bonusReturn.clearReturnNotice();
+    setLv(next);
+  };
   const clear = () => {
+    setDismissedInvalidKey(location.key);
+    bonusReturn.clearReturnNotice();
     setQ('');
     setCat('');
     setLv('');
+    document.getElementById('bq')?.focus();
   };
   const jumpTo = (en: string) => {
     if (!en) return;
@@ -163,6 +210,7 @@ export default function BonusList() {
     card?.scrollIntoView({ block: 'start' });
     link?.focus({ preventScroll: true });
   };
+  const noticeText = showInvalidNotice ? invalidNotice : bonusReturn.returnNotice;
   return (
     <section id="bonuses" className="pane" ref={rootRef}>
       <CatalogShell
@@ -175,7 +223,7 @@ export default function BonusList() {
             <span className="num nw">{civs.length}</span> 个文明 · 1v1 口径
           </>
         }
-        description="按文明分组浏览全部文明与团队加成；1v1 下团队加成对本方常驻生效。"
+        description="查游戏原文、作用对象和工具计入范围。"
         contextLink={{
           to: '/civs',
           icon: 'shield',
@@ -183,9 +231,15 @@ export default function BonusList() {
           count: `${__CATALOG_COUNTS__.civs} 个`,
         }}
       />
+      {noticeText && (
+        <p className="bon-notice" role="status" aria-live="polite" data-testid="bon-notice">
+          <Icon name="info" className="ic" />
+          <span>{noticeText}</span>
+        </p>
+      )}
       <div className="bon-filter" ref={filterRef} {...(narrow ? {} : { role: 'search' as const, 'aria-label': '筛选文明加成' })}>
         <div className="bon-filter-main ds-row" ref={searchRef} {...(narrow ? { role: 'search' as const, 'aria-label': '筛选文明加成' } : {})}>
-          <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索加成或文明（中/英）" />
+          <SearchInput id="bq" value={q} onChange={updateQ} placeholder="搜文明或加成（中英）" />
           <div className="bon-jump-wrap">
             <CivPicker
               id="bon-jump"
@@ -204,11 +258,19 @@ export default function BonusList() {
         </div>
         <div className="bon-filter-segs ds-row">
           <div className="bon-seg-scroll ds-row">
-            <Segment label="类别" value={cat} onChange={setCat} options={['', ...BONUS_CATS, '团队'].map((value) => ({ value, label: value || '全部' }))} />
+            <Segment
+              label="类别"
+              className="bon-line-cat"
+              value={cat}
+              onChange={updateCat}
+              options={['', ...BONUS_CATS, '团队'].map((value) => ({ value, label: value || '全部' }))}
+            />
             <Segment
               label="计入"
+              className="bon-line-lv"
               value={lv}
-              onChange={setLv}
+              onChange={updateLv}
+              note="「有计入」包括已计入和部分计入。"
               options={[
                 { value: '', label: '全部' },
                 {
@@ -230,7 +292,7 @@ export default function BonusList() {
               ]}
             />
           </div>
-          <span id="bcnt" className="note" aria-live="polite">
+          <span id="bcnt" className="note" tabIndex={-1} aria-live="polite">
             {filtering ? (
               <>
                 <span className="num nw">
@@ -258,14 +320,18 @@ export default function BonusList() {
           </button>
         </div>
       ) : (
-        <div className="bg-grid" id="blist">
+        <div className={groups.length === 1 ? 'bg-grid is-single' : 'bg-grid'} id="blist">
           {groups.map((group) => {
             const total = TOTAL.get(group.en) ?? group.rows.length;
             const nameId = `bg-name-${group.en}`;
             return (
               <section key={group.en} className="bg-card" id={`bg-${group.en}`} aria-labelledby={nameId}>
                 <header className="bg-head">
-                  <Link to={`/civ/${group.en}`}>
+                  <Link
+                    to={`/civ/${group.en}`}
+                    data-civ-head={group.en}
+                    onClick={bonusReturn.captureRowClick({ kind: 'civ', civ: group.en, idx: 'head', destinationPath: `/civ/${group.en}` })}
+                  >
                     <CivIcon c={{ en: group.en }} alt="" />
                     <h2 id={nameId}>{group.zh}</h2>
                     <span className="bg-en">{group.en}</span>
@@ -275,14 +341,20 @@ export default function BonusList() {
                 <ul className="bg-rows">
                   {group.rows.map((b) => {
                     const level = levelOf(b);
+                    const bonusKey = `${b.civ}:${b.idx}`;
+                    const dest = `/civ/${b.civ}/bonus/${b.idx}`;
                     return (
                       <li key={b.id} className={b.team ? 'bg-row is-team' : 'bg-row'}>
-                        <Link to={`/civ/${b.civ}/bonus/${b.idx}`}>
+                        <Link
+                          to={dest}
+                          data-bonus-key={bonusKey}
+                          onClick={bonusReturn.captureRowClick({ kind: 'bonus', civ: b.civ, idx: String(b.idx), destinationPath: dest })}
+                        >
                           {b.team ? (
                             <>
                               <span className="bg-team-top">
                                 <span className="tag team">团队加成 · 1v1 本方常驻</span>
-                                <span className={'tag bg-lv ' + (level === 'none' ? 'txt' : 'ok')}>{LEVEL_ZH[level]}</span>
+                                <span className={`tag bg-lv ${LEVEL_CLASS[level]}`}>{LEVEL_ZH[level]}</span>
                               </span>
                               <span className="bg-zh">
                                 <BonusText b={b} linked={false} />
@@ -290,10 +362,21 @@ export default function BonusList() {
                             </>
                           ) : (
                             <>
-                              <span className="bg-zh">
-                                <BonusText b={b} linked={false} />
+                              <span className="bg-row-main">
+                                {b.cats.length > 0 && (
+                                  <span className="bg-cats">
+                                    {b.cats.map((c) => (
+                                      <span key={c} className="tag bg-cat">
+                                        {c}
+                                      </span>
+                                    ))}
+                                  </span>
+                                )}
+                                <span className="bg-zh">
+                                  <BonusText b={b} linked={false} />
+                                </span>
                               </span>
-                              <span className={'tag bg-lv ' + (level === 'none' ? 'txt' : 'ok')}>{LEVEL_ZH[level]}</span>
+                              <span className={`tag bg-lv ${LEVEL_CLASS[level]}`}>{LEVEL_ZH[level]}</span>
                             </>
                           )}
                           <Icon name="chevron-right" />

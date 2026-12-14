@@ -61,7 +61,7 @@ export function techMatches(t: Tech, filters: TechListFilters): boolean {
     techQueryMatches(t, filters.query) &&
     (!filters.type || t.type === filters.type) &&
     (!filters.age || t.age === +filters.age) &&
-    (!filters.building || t.bz === filters.building) &&
+    (!filters.building || String(t.b) === filters.building) &&
     techReleaseMatches(t, filters.release)
   );
 }
@@ -75,8 +75,9 @@ export function filterTechList(list: readonly Tech[], filters: TechListFilters):
     .map(({ tech }) => tech);
 }
 
-export function techBuildingOptions(list: readonly Pick<Tech, 'bz'>[]): string[] {
-  return [...new Set(list.map((t) => t.bz))];
+/** 主研究建筑 ID 列表，按首次出现顺序去重。 */
+export function techBuildingOptions(list: readonly Pick<Tech, 'b'>[]): number[] {
+  return [...new Set(list.map((t) => t.b))];
 }
 
 /** 与 techReleaseMatches(..., 'none') 同一条：dlc 为 null 且没有免费更新号。 */

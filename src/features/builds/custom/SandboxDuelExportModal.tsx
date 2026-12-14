@@ -181,8 +181,13 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
                     onChange={(e) => st.handleIncludeScoutChange(e.currentTarget.checked)}
                   />
                   <span>
-                    计入初始侦察单位（<span className="num nw">+1</span>
-                    {st.scoutCtrl.detailZh ? ` · ${st.scoutCtrl.detailZh}` : ''}）
+                    计入初始侦察单位
+                    {st.scoutCtrl.countLabelZh ? (
+                      <>
+                        （<span className="num nw">{st.scoutCtrl.countLabelZh}</span>
+                        {st.scoutCtrl.detailZh ? ` · ${st.scoutCtrl.detailZh}` : ''}）
+                      </>
+                    ) : null}
                   </span>
                 </label>
                 {st.scoutCtrl.noteZh && (

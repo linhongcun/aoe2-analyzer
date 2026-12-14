@@ -42,6 +42,9 @@ export interface CatalogMobileBarConfig {
   primaryFilterRef?: { readonly current: HTMLButtonElement | null };
   /** 暴露轻条筛选按钮节点回调，供文明页关闭未改条件的抽屉后回焦。 */
   onStickyFilterBtnNode?: (node: HTMLButtonElement | null) => void;
+  /** 可选视图切换：窄屏中段直接切换网格/紧凑并以首项续读。 */
+  view?: 'grid' | 'compact';
+  onToggleView?: () => void;
 }
 
 interface CatalogMobileBarProps {
@@ -395,6 +398,18 @@ export function CatalogMobileBar({ config, shellRef, slotRef }: CatalogMobileBar
         <Icon name="filter" />
         <span>{filterLabel}</span>
       </button>
+      {config.view && config.onToggleView && (
+        <button
+          type="button"
+          className="cat-mobile-view"
+          data-cat-mobile-view="true"
+          aria-label={config.view === 'grid' ? '切换到紧凑' : '切换到网格'}
+          title={config.view === 'grid' ? '切换到紧凑' : '切换到网格'}
+          onClick={config.onToggleView}
+        >
+          <Icon name={config.view === 'grid' ? 'list' : 'layout-grid'} />
+        </button>
+      )}
     </div>
   );
 }

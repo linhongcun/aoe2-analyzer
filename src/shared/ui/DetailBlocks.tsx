@@ -82,6 +82,9 @@ export function DetailSource({ note = '基础数值，未含文明加成与科�
 export function CopyPageLink({
   variant = 'default',
   label = '复制链接',
+  copiedLabel = '链接已复制',
+  fallbackMessage,
+  fallbackInputLabel = '请复制页面链接',
   className,
   syncLabelWithVisibleText = false,
   searchOverride,
@@ -90,6 +93,9 @@ export function CopyPageLink({
 }: {
   variant?: 'default' | 'icon';
   label?: string;
+  copiedLabel?: string;
+  fallbackMessage?: string;
+  fallbackInputLabel?: string;
   className?: string;
   syncLabelWithVisibleText?: boolean;
   searchOverride?: string;
@@ -142,7 +148,7 @@ export function CopyPageLink({
       <button
         type="button"
         className={isIcon ? (state === 'copied' ? 'detail-copy-button is-icon-only is-copied' : 'detail-copy-button is-icon-only') : 'detail-copy-button'}
-        aria-label={!isIcon && syncLabelWithVisibleText && state === 'copied' ? '链接已复制' : label}
+        aria-label={!isIcon && syncLabelWithVisibleText && state === 'copied' ? copiedLabel : label}
         title={isIcon ? label : undefined}
         disabled={disabled}
         onClick={copy}
@@ -150,10 +156,10 @@ export function CopyPageLink({
         <Icon name={state === 'copied' ? 'check' : 'copy'} />
         {isIcon ? (
           <span className="detail-copy-sr" role="status">
-            {state === 'copied' ? '链接已复制' : ''}
+            {state === 'copied' ? copiedLabel : ''}
           </span>
         ) : (
-          <span role="status">{state === 'copied' ? '链接已复制' : label}</span>
+          <span role="status">{state === 'copied' ? copiedLabel : label}</span>
         )}
       </button>
       {isIcon && state === 'idle' && (
@@ -164,14 +170,17 @@ export function CopyPageLink({
       {isIcon && state === 'copied' && (
         <span className="detail-copy-toast" aria-hidden="true">
           <Icon name="check" />
-          <span>链接已复制</span>
+          <span>{copiedLabel}</span>
         </span>
       )}
       {state === 'fallback' && (
-        <label className="detail-copy-fallback">
-          请复制页面链接
-          <input ref={fallbackInputRef} readOnly value={fallbackUrl} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />
-        </label>
+        <div className="detail-copy-fallback" role="status">
+          {fallbackMessage && <p className="detail-copy-fallback-note">{fallbackMessage}</p>}
+          <label>
+            {fallbackInputLabel}
+            <input ref={fallbackInputRef} readOnly value={fallbackUrl} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} />
+          </label>
+        </div>
       )}
     </div>
   );

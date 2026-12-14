@@ -35,7 +35,7 @@ test('单位核心属性三态与实时战力画像（#1850/#1941）：长弓兵
   await expect(page).toHaveURL(/#\/unit\/77\/Japanese\/4\/67,68,75$/);
   await pickCiv(page, '#unitciv', 'Byzantines');
   await expect(page).toHaveURL(/#\/unit\/77\/Byzantines\/4\/67,68$/);
-  await expect(page.locator('[data-t="unit-core-status"]')).toContainText('移出不适用科技：鼓风炉');
+  await expect(page.locator('[data-t="unit-core-status"]')).toContainText(/已移除不适用的科技：鼓风炉/);
 
   await page.locator('[data-t="unit-core-reset"]').click();
   await expect(page).toHaveURL(/#\/unit\/77\/Byzantines\/3\/$/);
@@ -55,7 +55,7 @@ test('多形态子形态解锁模拟器（#1221/#1456）与升级路线（#10/#1
   await expect(page.locator('#sim .simtab')).toContainText('135');
   await expect(page.locator('#sim .simtab')).toContainText('16');
   await page.getByRole('radio', { name: '普通', exact: true }).click();
-  await expect(page).toHaveURL(/#\/unit\/1738\?(?:.*&)?tab=sim/);
+  await expect(page).toHaveURL(/#\/unit\/1738(?:\/Bengalis\/4\/[^?]*)?\?(?:.*&)?tab=sim/);
   await page.locator('[data-t="sim-form-back"]').click();
   await expect(page).toHaveURL(/#\/unit\/1759\?tab=sim/);
 

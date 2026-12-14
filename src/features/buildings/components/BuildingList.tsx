@@ -1,283 +1,461 @@
-import { Fragment, useCallback, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useCore } from '../../../data/hooks';
-import { BUILDING_TYPE_ZH, isUniqueBuilding } from '../../../domain/buildings';
-import { DLCS } from '../../../domain/dlc';
-import { AGE_ZH } from '../../../domain/ratings';
-import type { Building, BuildingType } from '../../../domain/types';
-import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
-import { BuildingIcon, CostView } from '../../../shared/ui/art';
-import { Icon } from '../../../shared/ui/Icon';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { CatalogShell, useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
+import { EntityStateBox } from '../../../shared/ui/EntityCatalogParts';
 import {
-  CatalogFilterToggle,
-  CatalogHelp,
-  CatalogResultBar,
-  CatalogShell,
-  CatalogToolbar,
-  CatalogViewToggle,
-  useCatalogFilterFold,
-  type CatalogHelpItem,
-} from '../../../shared/ui/CatalogShell';
-import { Loading, SearchInput } from '../../../shared/ui/widgets';
+  getEntityDesktopSnapshot,
+  useEntityCatalogHotkeys,
+  useEntityCatalogReturnRestore,
+  useEntityDesktopSideBySide,
+  useEntityDrawerLock,
+  useEntityPanelFocus,
+  useEntityStickyLayout,
+} from '../../../shared/hooks/useEntityCatalog';
+import { resolveCatalogSelection, transitionCatalogViewport } from '../../../shared/utils/catalogSelection';
+import { findFirstVisibleEntityId, focusCatalogFallback, measureCatalogStickyBottom } from '../../../shared/utils/entityCatalogDom';
+import {
+  captureEntityReturnSnapshot,
+  makeEntityReturnState,
+  readEntityReturnSnapshots,
+  resolveEntityReturnRequest,
+} from '../../../shared/utils/entityCatalogReturn';
+import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
 import { useSticky } from '../../../shared/utils/sticky';
-import { filterBuildings } from '../logic/filter';
+import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
+import {
+  buildBuildingCatalog,
+  readBuildingCatalogQuery,
+  writeBuildingCatalogQuery,
+  type BuildingCatalogQuery,
+} from '../logic/buildingCatalog';
+import BuildingCatalogResults from './BuildingCatalogResults';
+import BuildingCatalogToolbar from './BuildingCatalogToolbar';
+import BuildingPreviewPanel from './BuildingPreviewPanel';
 import './building-list.css';
 
-const AGE_GUIDES = [
-  [101, '封建时代说明'],
-  [102, '城堡时代说明'],
-  [103, '帝王时代说明'],
-] as const;
-
-const BUILDING_HELP_ITEMS: readonly CatalogHelpItem[] = [
-  { title: '造价口径', body: '造价为目录基础值，未计入文明折扣或科技改价。' },
-  { title: '时代口径', body: '时代按目录时代精确匹配，默认按目录数据顺序展示。' },
-  {
-    title: '升时代门槛',
-    body: (
-      <>
-        查看升时代所需建筑：{' '}
-        <nav className="b-age-guides" aria-label="时代升级说明">
-          {AGE_GUIDES.map(([id, label], index) => (
-            <Fragment key={id}>
-              {index > 0 ? ' ' : null}
-              <Link to={`/tech/${id}`}>
-                {label}
-              </Link>
-            </Fragment>
-          ))}
-        </nav>
-      </>
-    ),
-  },
-];
-
-function cardFlags(b: Pick<Building, 'civs' | 'dlc'>): string {
-  const bits: string[] = [];
-  if (isUniqueBuilding(b)) bits.push('独特');
-  if (b.dlc != null && b.dlc !== 0) {
-    const name = DLCS[b.dlc]?.zh;
-    if (name && name !== '国王时代') bits.push(name);
-  }
-  return bits.join(' · ');
-}
-
-function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: string }) {
-  return (
-    <button type="button" className="b-chip ds-surface ds-center" aria-pressed={pressed} onClick={onClick}>
-      {children}
-    </button>
-  );
-}
-
 export default function BuildingList() {
-  const core = useCore();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const navigate = useNavigate();
+  const resources = useCoreTrees();
+  const core = resources.core.data;
+  const trees = resources.trees.data;
+  const isDesktop = useEntityDesktopSideBySide();
+
+  const parsed = useMemo(() => readBuildingCatalogQuery(params), [params]);
+  const { query, invalidParams, sortInvalid, hasInvalidFilters } = parsed;
+  const [view, setView] = useSticky<'grid' | 'compact'>('b.view', 'grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const panelId = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [q, setQ] = useSticky('b.q', ''),
-    [age, setAge] = useSticky('b.a', ''),
-    [type, setType] = useSticky('b.t', ''),
-    [dlc, setDlc] = useSticky('b.dlc', ''),
-    [view, setView] = useSticky<'grid' | 'compact'>('b.view', 'grid');
-  const all = core?.buildings ?? [];
-  const r = filterBuildings(all, { q, age, type, dlc });
-  const unlabeled = all.filter((b) => b.dlc == null).length;
-  const dirty = Boolean(q || type || age || dlc);
-  const summary = [
-    q && `搜索「${q}」`,
-    type && type in BUILDING_TYPE_ZH ? BUILDING_TYPE_ZH[type as BuildingType] : '',
-    age && AGE_ZH[+age],
-    dlc === 'none' ? '未标注资料片' : dlc ? DLCS[+dlc]?.zh : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const reset = () => {
-    setQ('');
-    setType('');
-    setAge('');
-    setDlc('');
-    document.getElementById('bq')?.focus();
-  };
-  const closeFilters = useCallback(() => setFiltersOpen(false), []);
-  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef: toggle, panelRef: panel });
-  const secondaryCount = [age, dlc].filter(Boolean).length;
-  const activeFilterCount = [type, age, dlc].filter(Boolean).length;
-  const toolbar = (
-    <CatalogToolbar
-      className="b-filters"
-      onKeyDown={onToolbarKeyDown}
-      filterCard={
-        <>
-          <div className="b-filters-primary">
-            <div className="b-search">
-              <SearchInput id="bq" value={q} onChange={setQ} placeholder="搜索中文、英文或拼音" label="搜索建筑，可搜中文、英文或拼音" />
-            </div>
-            <div className="b-type ds-row">
-              <p className="b-label ds-field-label" id="b-type-label">
-                类型
-              </p>
-              <div className="b-chips ds-wrap" role="group" aria-labelledby="b-type-label">
-                <Chip pressed={type === ''} onClick={() => setType('')}>
-                  全部
-                </Chip>
-                {(Object.keys(BUILDING_TYPE_ZH) as BuildingType[]).map((key) => (
-                  <Chip key={key} pressed={type === key} onClick={() => setType(key)}>
-                    {BUILDING_TYPE_ZH[key]}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-            <CatalogFilterToggle ref={toggle} count={secondaryCount} open={filtersOpen} controls={panelId} onClick={() => setFiltersOpen((value) => !value)} />
-          </div>
-          <div ref={panel} id={panelId} className="cat-filter-panel b-secondary" data-open={filtersOpen ? 'true' : 'false'}>
-            <div className="b-age-filter">
-              <p className="b-label ds-field-label" id="b-age-label">
-                时代
-              </p>
-              <AgePicker
-                variant="inline"
-                inlineStyle="chips"
-                labelledBy="b-age-label"
-                label="时代"
-                value={age}
-                options={[{ value: '', label: '全部' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })]}
-                onChange={setAge}
-              />
-            </div>
-            <div className="b-dlc">
-              <label className="b-label ds-field-label" htmlFor="bdlc">
-                资料片
-              </label>
-              <select id="bdlc" className={dlc ? 'is-on' : undefined} value={dlc} onChange={(event) => setDlc(event.target.value)}>
-                <option value="">全部</option>
-                {DLCS.map((item, index) => (
-                  <option key={item.en} value={String(index)}>
-                    {item.zh}
-                  </option>
-                ))}
-                <option value="none">未标注（{unlabeled}）</option>
-              </select>
-            </div>
-          </div>
-        </>
-      }
-      resultBar={
-        <CatalogResultBar
-          count={
-            <span id="bcnt" className="cat-result-cnt" role="status" aria-live="polite">
-              <span className="num nw">{`${r.length} / ${all.length}`}</span>{' '}
-              <span className="cat-result-unit nw">座建筑</span>
-            </span>
-          }
-          help={<CatalogHelp items={BUILDING_HELP_ITEMS} />}
-          actions={<CatalogViewToggle value={view} onChange={setView} />}
-          activeBar={
-            dirty ? (
-              <div className="cat-active-bar b-active-bar" data-cat-toolbar="active-bar">
-                {summary && <p className="cat-active-summary b-summary">已选：{summary}</p>}
-                <button type="button" className="cat-reset-btn" onClick={reset}>
-                  清空筛选
-                </button>
-              </div>
-            ) : undefined
-          }
-        />
-      }
-    />
+  const [sortNotice, setSortNotice] = useState(false);
+  const [liveNotice, setLiveNotice] = useState('');
+
+  if (sortInvalid && !hasInvalidFilters && !sortNotice) {
+    setSortNotice(true);
+  }
+
+  const { key: sourceKey, idx: sourceIdx } = readReturnHistoryEntry();
+  const restoreRequest = useMemo(
+    () =>
+      resolveEntityReturnRequest({
+        catalog: 'buildings',
+        state: location.state,
+        navigationType,
+        locationKey: location.key,
+        locationSearch: location.search,
+        sourceKey,
+        sourceIdx,
+        snapshots: readEntityReturnSnapshots(),
+      }),
+    [location.key, location.search, location.state, navigationType, sourceKey, sourceIdx],
   );
 
+  const [selectedId, setSelectedId] = useState<string | null>(() => restoreRequest?.entityId ?? null);
+  const [previewIntentOpen, setPreviewIntentOpen] = useState<boolean>(() => (restoreRequest ? false : getEntityDesktopSnapshot()));
+  const [userClosed, setUserClosed] = useState<boolean>(() => Boolean(restoreRequest));
+  const [returnTargetId, setReturnTargetId] = useState<string | null>(null);
+  const [observedDesktop, setObservedDesktop] = useState(isDesktop);
+  const [lastKnownSelectedId, setLastKnownSelectedId] = useState<string | null>(null);
+
+  if (observedDesktop !== isDesktop) {
+    setObservedDesktop(isDesktop);
+    const next = transitionCatalogViewport(observedDesktop, isDesktop, {
+      selectedId,
+      previewOpen: previewIntentOpen,
+      userClosed,
+    });
+    setSelectedId(next.selectedId);
+    setPreviewIntentOpen(next.previewOpen);
+    setUserClosed(next.userClosed);
+  }
+
+  useEffect(() => {
+    const hasViewParam = params.has('view');
+    if (!hasViewParam && !(sortInvalid && !hasInvalidFilters)) return;
+    const next = new URLSearchParams(params);
+    if (hasViewParam) next.delete('view');
+    if (sortInvalid && !hasInvalidFilters) next.delete('sort');
+    setParams(next, { replace: true, state: location.state });
+  }, [params, sortInvalid, hasInvalidFilters, setParams, location.state]);
+
+  const corePending = resources.core.pending && !core;
+  const coreError = resources.core.error && !core;
+  const blockedOrLoading = corePending || coreError || hasInvalidFilters;
+
+  const catalog = useMemo(
+    () => (core && !hasInvalidFilters ? buildBuildingCatalog(core, query) : { total: __CATALOG_COUNTS__.buildings, items: [] }),
+    [core, hasInvalidFilters, query],
+  );
+
+  const selection = resolveCatalogSelection(catalog.items, (item) => item.id, {
+    selectedId,
+    previewOpen: previewIntentOpen,
+    userClosed,
+    isDesktop,
+    blockedOrLoading,
+  });
+
+  if (blockedOrLoading || catalog.items.length === 0) {
+    if (selectedId !== null) setSelectedId(null);
+    if (lastKnownSelectedId !== null) setLastKnownSelectedId(null);
+    if (returnTargetId !== null) setReturnTargetId(null);
+    if (!isDesktop && previewIntentOpen) setPreviewIntentOpen(false);
+  } else {
+    if (selection.selectedId !== selectedId) {
+      const wasTracked = selectedId !== null && selectedId === lastKnownSelectedId;
+      const stillExists = selectedId !== null && catalog.items.some((item) => item.id === selectedId);
+      if (wasTracked && !stillExists) {
+        const nextEntry = catalog.items.find((item) => item.id === selection.selectedId);
+        setLiveNotice(nextEntry ? `原选项已不在结果中，已选中${nextEntry.b.zh}。` : '原选项已不在结果中。');
+      }
+      setSelectedId(selection.selectedId);
+    }
+    if (selection.selectedId !== lastKnownSelectedId) setLastKnownSelectedId(selection.selectedId);
+    if (returnTargetId && !catalog.items.some((item) => item.id === returnTargetId)) setReturnTargetId(null);
+    if (!isDesktop && previewIntentOpen && !selection.selectedId) setPreviewIntentOpen(false);
+  }
+
+  const activeEntry = selection.selectedId
+    ? (catalog.items.find((item) => item.id === selection.selectedId) ?? null)
+    : null;
+  const previewOpen = selection.previewOpen && activeEntry !== null;
+  const narrowModalOpen = !isDesktop && previewOpen;
+
+  const rootRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previewPanelRef = useRef<HTMLElement>(null);
+  const previewCloseRef = useRef<HTMLButtonElement>(null);
+  const focusPreviewCloseRef = useRef(false);
+  const panelId = useId();
+
+  useEntityDrawerLock(narrowModalOpen);
+  useEntityStickyLayout(
+    rootRef,
+    isDesktop,
+    `${filtersOpen}|${previewOpen}|${query.type}|${query.age}|${query.produces}|${query.dlc}|${invalidParams.length}`,
+  );
+
+  const commitQuery = useCallback(
+    (patch: Partial<BuildingCatalogQuery>) => {
+      setSortNotice(false);
+      setParams(writeBuildingCatalogQuery({ ...query, ...patch }, hasInvalidFilters ? params : undefined), { replace: true });
+    },
+    [query, hasInvalidFilters, params, setParams],
+  );
+
+  const scheduleFocusGuard = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const cur = document.activeElement;
+      if (!cur || cur === document.body || cur === document.documentElement) {
+        focusCatalogFallback(rootRef.current, searchRef.current, resultsHeadingRef.current);
+      }
+    });
+  }, []);
+
+  const removeFilter = useCallback(
+    (patch: Partial<BuildingCatalogQuery>) => {
+      commitQuery(patch);
+      scheduleFocusGuard();
+    },
+    [commitQuery, scheduleFocusGuard],
+  );
+
+  const removeInvalidKey = useCallback(
+    (key: string) => {
+      const next = new URLSearchParams(params);
+      next.delete(key);
+      setParams(next, { replace: true });
+      scheduleFocusGuard();
+    },
+    [params, setParams, scheduleFocusGuard],
+  );
+
+  const reset = useCallback(() => {
+    setSortNotice(false);
+    setFiltersOpen(false);
+    setParams(writeBuildingCatalogQuery({ q: '', type: '', age: '', produces: '', dlc: '', sort: query.sort }), { replace: true });
+    window.requestAnimationFrame(() => searchRef.current?.focus());
+  }, [query.sort, setParams]);
+
+  const canonicalShareSearch = useMemo(() => writeBuildingCatalogQuery(query).toString(), [query]);
+
+  const captureReturn = useCallback(
+    (id: string): string => {
+      const entry = markReturnHistoryEntry();
+      const card = rootRef.current?.querySelector<HTMLElement>(`#bgrid [data-building-id="${CSS.escape(id)}"]`);
+      const cardTop = card ? card.getBoundingClientRect().top : undefined;
+      captureEntityReturnSnapshot({
+        id: entry.key,
+        sourceKey: entry.key,
+        sourceIdx: entry.idx,
+        catalog: 'buildings',
+        search: canonicalShareSearch,
+        entityId: id,
+        listView: view,
+        scrollY: window.scrollY,
+        cardTop,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      });
+      return entry.key;
+    },
+    [canonicalShareSearch, view],
+  );
+
+  const handleOpenDetail = useCallback(
+    (id: string, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const originId = captureReturn(id);
+      navigate(to, { state: makeEntityReturnState({ originId, catalog: 'buildings', entityId: id }) });
+    },
+    [captureReturn, navigate],
+  );
+
+  const handleOpenTool = useCallback(
+    (id: string, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      captureReturn(id);
+      navigate(to);
+    },
+    [captureReturn, navigate],
+  );
+
+  const closePreview = useCallback(() => {
+    const restoreId = selection.selectedId;
+    setUserClosed(true);
+    setPreviewIntentOpen(false);
+    window.requestAnimationFrame(() => {
+      const btn = restoreId
+        ? rootRef.current?.querySelector<HTMLButtonElement>(`#bgrid [data-building-id="${CSS.escape(restoreId)}"] .b-preview-btn`)
+        : null;
+      if (btn && btn.isConnected && btn.getClientRects().length > 0) btn.focus({ preventScroll: true });
+      else focusCatalogFallback(rootRef.current, searchRef.current, resultsHeadingRef.current);
+    });
+  }, [selection.selectedId]);
+
+  const handlePreview = useCallback(
+    (id: string, fromKeyboard: boolean) => {
+      focusPreviewCloseRef.current = fromKeyboard || !isDesktop;
+      setSelectedId(id);
+      setReturnTargetId(null);
+      setUserClosed(false);
+      setPreviewIntentOpen(true);
+    },
+    [isDesktop],
+  );
+
+  const hasEntity = useCallback((id: string) => catalog.items.some((item) => item.id === id), [catalog.items]);
+  const onRestoreMissing = useCallback(() => {
+    setReturnTargetId(null);
+    if (!isDesktop) {
+      setSelectedId(null);
+      setPreviewIntentOpen(false);
+    }
+  }, [isDesktop]);
+  const onRestoreTarget = useCallback((id: string) => {
+    setPreviewIntentOpen(false);
+    setUserClosed(true);
+    setSelectedId(id);
+    setReturnTargetId(id);
+  }, []);
+
+  useEntityCatalogReturnRestore({
+    restoreRequest,
+    blockedOrLoading,
+    hasEntity,
+    cardSelector: (id) => `#bgrid [data-building-id="${CSS.escape(id)}"]`,
+    linkSelector: '.b-name-link',
+    view,
+    setView,
+    isDesktop,
+    rootRef,
+    searchRef,
+    resultsHeadingRef,
+    onRestoreMissing,
+    onRestoreTarget,
+  });
+
+  useEntityPanelFocus({
+    rootRef,
+    previewOpen,
+    selectedId: selection.selectedId,
+    isDesktop,
+    focusPreviewCloseRef,
+    previewPanelRef,
+    closeBtnRef: previewCloseRef,
+  });
+
+  useEntityCatalogHotkeys({ previewOpen, narrowModalOpen, searchRef, closePreview });
+
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef, panelRef });
+
+  const toggleMobileView = useCallback(() => {
+    const anchorId = findFirstVisibleEntityId(rootRef.current, '#bgrid [data-building-id]', 'data-building-id');
+    const nextView = view === 'grid' ? 'compact' : 'grid';
+    setView(nextView);
+    if (!anchorId) return;
+    window.requestAnimationFrame(() => {
+      const card = rootRef.current?.querySelector<HTMLElement>(`#bgrid [data-building-id="${CSS.escape(anchorId)}"]`);
+      if (!card) return;
+      const topSafe = measureCatalogStickyBottom(rootRef.current, false) + 8;
+      window.scrollTo({ top: Math.max(0, window.scrollY + card.getBoundingClientRect().top - topSafe), behavior: 'auto' });
+    });
+  }, [view, setView]);
+
+  const unlabeledCount = (core?.buildings ?? []).filter((b) => b.dlc == null).length;
+  const activeFilterCount = [query.type, query.age, query.produces, query.dlc].filter(Boolean).length;
+  const countText = corePending ? '读取中' : coreError ? '加载失败' : hasInvalidFilters ? '条件有误' : `${catalog.items.length} / ${catalog.total}`;
+  const hasSidePanel = isDesktop && previewOpen;
+
   return (
-    <section id="buildings" className="pane">
+    <section ref={rootRef} id="buildings" className="pane ec-catalog-pane">
       <CatalogShell
         current="buildings"
         title="建筑"
         en="Buildings"
         metricUnit="座建筑"
         metricNote="基于静态游戏数据"
-        description="查找建筑并打开详情。"
-        toolbar={toolbar}
+        description="查建造成本、工期和可生产、研究的项目。"
+        toolbar={
+          <BuildingCatalogToolbar
+            query={query}
+            invalidParams={invalidParams}
+            unlabeledCount={unlabeledCount}
+            view={view}
+            filtersOpen={filtersOpen}
+            panelId={panelId}
+            countText={countText}
+            blockedOrLoading={blockedOrLoading}
+            shareSearch={canonicalShareSearch}
+            searchRef={searchRef}
+            toggleRef={toggleRef}
+            panelRef={panelRef}
+            onKeyDown={onToolbarKeyDown}
+            onToggleFilters={() => setFiltersOpen((v) => !v)}
+            onChangeQuery={commitQuery}
+            onRemoveFilter={removeFilter}
+            onRemoveInvalid={removeInvalidKey}
+            onReset={reset}
+            onChangeView={setView}
+          />
+        }
         mobileQuickBar={{
           current: 'buildings',
           regionLabel: '快捷搜索与筛选建筑',
           searchLabel: '快速搜索建筑',
           searchPlaceholder: '搜索建筑、英文或拼音',
           primaryInputId: 'bq',
-          query: q,
-          onQueryChange: setQ,
+          query: query.q,
+          onQueryChange: (val) => commitQuery({ q: val }),
           activeFilterCount,
           filterMode: 'scroll-to-panel',
           onFilterTrigger: () => setFiltersOpen(true),
-          primaryFilterRef: toggle,
+          primaryFilterRef: toggleRef,
+          view,
+          onToggleView: toggleMobileView,
         }}
       />
-      {!core ? (
-        <Loading />
-      ) : !r.length ? (
-        <div className="b-empty ds-card" role="status">
-          <p>没有符合条件的建筑。</p>
-          <button type="button" className="b-clear" onClick={reset}>
-            清空筛选
-          </button>
-        </div>
-      ) : (
-        <div id="bgrid" data-view={view}>
-          {view === 'compact' && (
-            <div className="b-head" aria-hidden="true">
-              <span>建筑</span>
-              <span>类型</span>
-              <span>时代</span>
-              <span>基础造价</span>
-              <span>标记</span>
-              <span />
-            </div>
+      <span className="ec-sr" role="status" aria-live="polite" aria-atomic="true">
+        {liveNotice}
+      </span>
+      <div className={`ec-layout${hasSidePanel ? ' has-side-panel' : ''}`}>
+        <section className="ec-results-col" aria-labelledby="building-results-heading">
+          <h2 ref={resultsHeadingRef} id="building-results-heading" className="ec-sr" tabIndex={-1}>
+            {blockedOrLoading ? '筛选结果' : '建筑结果'}
+          </h2>
+          {sortNotice && (
+            <p className="ec-sort-notice" role="status">
+              排序方式无效，已恢复默认顺序。
+            </p>
           )}
-          {r.map((b) => {
-            const flags = cardFlags(b);
-            if (view === 'compact') {
-              return (
-                <Link key={b.id} className="b-row" to={`/building/${b.id}`} data-building-id={b.id}>
-                  <span className="b-row-id ds-row">
-                    <BuildingIcon b={b} />
-                    <span className="b-id">
-                      <span className="b-zh">{b.zh}</span>
-                      <span className="b-en ds-muted-sm">{b.en}</span>
-                    </span>
-                  </span>
-                  <span className="b-row-type">{BUILDING_TYPE_ZH[b.type]}</span>
-                  <span className="b-row-age">{AGE_ZH[b.age] ?? ''}</span>
-                  <span className="b-row-cost ds-wrap">
-                    <CostView c={b.cost} />
-                  </span>
-                  <span className="b-row-flags ds-muted-sm">{flags}</span>
-                  <Icon name="chevron-right" className="b-go" />
-                </Link>
-              );
-            }
-            return (
-              <Link key={b.id} className="card b-card" to={`/building/${b.id}`} data-building-id={b.id}>
-                <BuildingIcon b={b} />
-                <div className="b-id">
-                  <h2 className="b-zh">{b.zh}</h2>
-                  <p className="b-en ds-muted-sm">{b.en}</p>
-                </div>
-                <p className="b-meta ds-row-wrap ds-text2-sm">
-                  <span className="b-type-tag">{BUILDING_TYPE_ZH[b.type]}</span>
-                  <span>{AGE_ZH[b.age] ?? ''}</span>
-                </p>
-                <div className="b-foot ds-wrap">
-                  <p className="b-cost ds-wrap">
-                    <span className="b-cost-label">造价</span>
-                    <CostView c={b.cost} />
-                  </p>
-                  {flags && <p className="b-flags ds-muted-sm">{flags}</p>}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+          {!blockedOrLoading && catalog.items.length > 0 && (
+            <p className="ec-results-hint">
+              <span>点卡面看速览，点名称进详情</span>
+            </p>
+          )}
+          {corePending ? (
+            <EntityStateBox kind="loading" title="正在读取建筑资料…" testId="buildings-loading" />
+          ) : coreError ? (
+            <EntityStateBox
+              kind="error"
+              title="建筑资料加载失败"
+              body="已保留筛选条件，请检查网络后重试。"
+              actionLabel="重试"
+              onAction={resources.core.retry}
+              testId="buildings-error"
+            />
+          ) : hasInvalidFilters ? (
+            <EntityStateBox
+              kind="invalid"
+              title="链接中的筛选条件有误"
+              body="请移除上方无效条件，或清空筛选后再试。"
+              actionLabel="清空筛选"
+              onAction={reset}
+              testId="buildings-invalid"
+            />
+          ) : catalog.items.length === 0 ? (
+            <EntityStateBox
+              kind="empty"
+              title="没有符合条件的建筑"
+              body="移除一项条件，或清空筛选后再试。"
+              actionLabel="清空筛选"
+              onAction={reset}
+              className="b-empty"
+              testId="buildings-empty"
+            />
+          ) : (
+            <BuildingCatalogResults
+              items={catalog.items}
+              view={view}
+              selectedId={selection.selectedId}
+              previewOpen={previewOpen}
+              returnTargetId={returnTargetId}
+              onOpenDetail={handleOpenDetail}
+              onPreview={handlePreview}
+            />
+          )}
+        </section>
+        <BuildingPreviewPanel
+          entry={activeEntry}
+          open={previewOpen}
+          isDesktop={isDesktop}
+          core={core}
+          trees={trees}
+          treesError={resources.trees.error}
+          panelRef={previewPanelRef}
+          closeRef={previewCloseRef}
+          onClose={closePreview}
+          onOpenDetail={handleOpenDetail}
+          onOpenTool={handleOpenTool}
+          onRetryTrees={resources.trees.retry}
+        />
+      </div>
     </section>
   );
 }

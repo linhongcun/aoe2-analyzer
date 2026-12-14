@@ -177,6 +177,6 @@ export function validateFeudalTransition(
     errors.push(err('invalid_feudal_transition', 'feudalTransition.unitId', `${civ} 在封建时代不能于该建筑训练 ${unit.zh}。`));
     return null;
   }
-  notes.push('封建过渡新训数量不含开局自带 1 斥候（开局斥候单列计入总人口），默认末兵入队即点城堡（队列重叠）。');
+  notes.push('新训数量不含初始侦察单位（开局侦察单列计入总人口），默认末兵入队即点城堡（队列重叠）。');
   return { unitId: raw.unitId, buildingId: raw.buildingId, buildingCount: raw.buildingCount, count: raw.count };
 }

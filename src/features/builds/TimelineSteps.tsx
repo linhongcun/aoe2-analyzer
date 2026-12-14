@@ -2,7 +2,8 @@ import type { KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCore } from '../../data/hooks';
 import type { BuildOrder } from '../../domain/buildOrder';
-import type { BuildTimeline } from '../../domain/buildSim';
+import type { BuildTimeline, OpeningLedgerSummary } from '../../domain/buildSim';
+import { OpeningLedgerSection } from './custom/OpeningLedgerSection';
 import { RowSegs } from './RowSegs';
 import { TimelineSegmentList } from './TimelineChart';
 import { NumUnitText } from './NumUnitText';
@@ -25,6 +26,7 @@ export function TimelineSteps({
   jump,
   set,
   depletedSteps,
+  openingLedger,
 }: {
   bo: BuildOrder;
   tl: BuildTimeline;
@@ -39,6 +41,7 @@ export function TimelineSteps({
   jump: (index: number) => void;
   set: (key: string, value: string | null) => void;
   depletedSteps?: { readonly goldStep: number | null; readonly stoneStep: number | null; readonly isOpenMap?: boolean };
+  openingLedger?: OpeningLedgerSummary | null;
 }) {
   const core = useCore();
   const bad = new Set(tl.steps.filter((s) => s.anomalies.length).map((s) => s.index));
@@ -156,6 +159,7 @@ export function TimelineSteps({
               </button>
               {open && sel && (
                 <div role="region" aria-label="步骤详情" className="tl-detail">
+                  {i === 0 && openingLedger && <OpeningLedgerSection ledger={openingLedger} />}
                   {hint && (
                     <div className="tl-followup" role="status">
                       <span>{hint}</span>

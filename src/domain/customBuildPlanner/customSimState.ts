@@ -1,12 +1,12 @@
 // buildSim 自定义模式运行时；游戏数值全部由 CustomSimOptions 传入。
 import type { Task } from '../buildOrder';
-import type { Res, Stock } from '../buildSim';
+import type { Res, Stock, VillagerEvent } from '../buildSim';
 import { requiredTrainingUnlockTech } from '../trainingUnlocks';
 import { createNaturalFoodRuntime, type BuiltMap } from './naturalFoodRuntime';
 import type { BuildingWorkEvent, CustomSimOptions, CustomTimelineTrace, ProductionBatch, SlotVerification, TransitionBatch } from './types';
 
 type Alloc = Record<Task, number>;
-type LockedMeta = { total: number; origins: Partial<Record<Task, number>>; startedAt: number; villagerSeconds: number; building: number };
+type LockedMeta = { total: number; origins: Partial<Record<Task, number>>; startedAt: number; villagerSeconds: number; building: number; wasFirstTc: boolean };
 interface DesiredSlot { unitId: number; buildingId: number; slot: number; trainSeconds: number; batches: ProductionBatch[]; readyDoneCount: number }
 type PaidBuild = { building: number; at: number };
 interface IdleMetric { from: number; to: number; cause: 'pop' | 'food' | 'other' }
@@ -34,7 +34,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
   const paidBuilds = new WeakMap<object, PaidBuild>();
   const buildingEvents: BuildingWorkEvent[] = [];
   const tcResearchIntervals: { from: number; to: number }[] = [];
-  const completionTimes = new Map<number, number[]>([[109, [0]]]);
+  const startTcCount = custom.opening?.townCenterCount ?? 1;
+  const completionTimes = new Map<number, number[]>(startTcCount > 0 ? [[109, [0]]] : []);
   const nextSlotByBuilding = new Map<number, number>();
   const desired: DesiredSlot[] = custom.steadyProduction.flatMap((line) => {
     const startSlot = nextSlotByBuilding.get(line.buildingId) ?? 0;
@@ -48,9 +49,20 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
   const maxCycleSec = desired.reduce((mx, s) => Math.max(mx, s.trainSeconds), 1);
   const steadyPopPerMin = custom.steadyProduction.reduce((s, line) => s + line.popPerMinute, 0);
   let steadyStartAt: number | null = null, preTargetAgePopBlockSec = 0, darkMaxSingleTcIdleSec = 0;
+  let effectiveTcIdleTotal: number | undefined, effectiveDarkMaxSingleTcIdleSec: number | undefined, effectivePreTargetAgePopBlockSec: number | undefined;
   let feudalReachAt: number | null = null, targetAgeReachedAt: number | null = null;
 
-  const builderPlanFor = (building: number) => custom.builderPlans.find((x) => x.buildingId === building);
+  const hasBuiltFirstTc = () => (completionTimes.get(109)?.length ?? 0) > 0;
+  const builderPlanFor = (building: number, forFirstTc?: boolean) => {
+    if (building === 109) {
+      const wantFirstTc = forFirstTc !== undefined ? forFirstTc : !hasBuiltFirstTc();
+      if (wantFirstTc) {
+        return custom.builderPlans.find((x) => x.buildingId === 109 && Boolean(x.onlyBeforeFirstTc)) ?? custom.builderPlans.find((x) => x.buildingId === 109 && !x.onlyBeforeFirstTc);
+      }
+      return custom.builderPlans.find((x) => x.buildingId === 109 && !x.onlyBeforeFirstTc);
+    }
+    return custom.builderPlans.find((x) => x.buildingId === building);
+  };
   const slotUnlockTech = (slot: DesiredSlot) => requiredTrainingUnlockTech(slot.unitId, slot.buildingId);
   const slotUnlocked = (slot: DesiredSlot) => { const u = slotUnlockTech(slot); return u === undefined || techDoneAt.has(u); };
   const baseSlotReadyAt = (slot: DesiredSlot) => Math.max(steadyStartAt ?? 0, completionTimes.get(slot.buildingId)?.[slot.slot] ?? steadyStartAt ?? 0);
@@ -111,7 +123,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
         left -= n;
       }
     };
-    drain(builderPlanFor(meta.building)?.returnPlan, true);
+    drain(builderPlanFor(meta.building, meta.wasFirstTc)?.returnPlan, true);
     drain(meta.origins, false);
     return out;
   }
@@ -132,7 +144,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     lockedOriginCount: (task: Task) => { let n = 0; for (const item of lockedList) n += locked.get(item)?.origins[task] ?? 0; return n; },
     noteBuildPaid(building: number, at: number, pending?: object) { if (pending) paidBuilds.set(pending, { building, at }); if (building === 50) food.noteFarmPaid(at); },
     startBuild(input: { pending: object; building: number; count: number; bt: number; alloc: Alloc; at: number; availableForLock?: (task: Task) => number }): Record<string, unknown>[] | null {
-      const plan = builderPlanFor(input.building);
+      const wasFirstTc = input.building === 109 && !hasBuiltFirstTc();
+      const plan = builderPlanFor(input.building, wasFirstTc);
       if (!plan) return null;
       const out: Record<string, unknown>[] = [], taken: [Task, number][] = [], takenByTask: Partial<Record<Task, number>> = {};
       const taskOrder = [...plan.fromPriority, ...FALLBACK_TASKS.filter((t) => !plan.fromPriority.includes(t))];
@@ -153,7 +166,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
           return null;
         }
         const construction = { building: input.building, progress: 0, bt: input.bt, step: (input.pending as { step?: number }).step ?? 0, p: input.pending };
-        locked.set(construction, { total, origins, startedAt: input.at, villagerSeconds: 0, building: input.building });
+        locked.set(construction, { total, origins, startedAt: input.at, villagerSeconds: 0, building: input.building, wasFirstTc: wasFirstTc && i === 0 });
         lockedList.add(construction);
         out.push(construction);
       }
@@ -259,19 +272,53 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
       const res = scanSteadyWindow()!;
       return res.allDone || at >= res.winEnd;
     },
-    noteMetrics(idle: IdleMetric[], anomalies: AnomalyMetric[]) {
+    noteMetrics(idle: IdleMetric[], anomalies: AnomalyMetric[], villagerEvents?: readonly VillagerEvent[], firstPopReadyAt?: number | null) {
       const targetAt = targetAgeReachedAt ?? Number.POSITIVE_INFINITY;
       preTargetAgePopBlockSec = anomalies.filter((a) => a.type === 'pop_block' && a.from < targetAt).reduce((s, a) => s + Math.max(0, a.waitSec ?? a.to - a.from), 0);
       const darkEnd = feudalReachAt ?? targetAt;
       darkMaxSingleTcIdleSec = idle.filter((x) => x.from < darkEnd).reduce((s, x) => Math.max(s, x.to - x.from), 0);
+      const op = custom.opening;
+      if (op && (op.config.preset !== 'standard' || op.isCustomized)) {
+        const foodRampIdx =
+          op.stock.food < 50 ? Math.max(0, 8 - op.villagers) : op.villagers < 3 ? Math.max(0, 7 - op.villagers) : -1;
+        const foodExemptUntil =
+          foodRampIdx >= 0 && villagerEvents && villagerEvents.length > 0
+            ? villagerEvents[Math.min(villagerEvents.length - 1, foodRampIdx)]!.from
+            : null;
+        const postTcWood =
+          op.townCenterCount === 0 ? Math.max(0, op.stock.wood - op.firstTcEffectiveCost.wood) : op.stock.wood;
+        const popExemptUntil =
+          (op.popUsed >= op.popCap || postTcWood < 25) && !op.noHouses && firstPopReadyAt !== null && firstPopReadyAt !== undefined
+            ? firstPopReadyAt
+            : null;
+        const residualIdle = (seg: IdleMetric): number => {
+          let lo = seg.from;
+          if (seg.cause === 'food' && foodExemptUntil !== null && lo < foodExemptUntil) lo = Math.min(seg.to, foodExemptUntil);
+          if (seg.cause === 'pop' && popExemptUntil !== null && lo < popExemptUntil) lo = Math.min(seg.to, popExemptUntil);
+          return Math.max(0, seg.to - lo);
+        };
+        effectiveTcIdleTotal = idle.reduce((s, x) => s + residualIdle(x), 0);
+        effectiveDarkMaxSingleTcIdleSec = idle.filter((x) => x.from < darkEnd).reduce((s, x) => Math.max(s, residualIdle(x)), 0);
+        effectivePreTargetAgePopBlockSec = anomalies
+          .filter((a) => a.type === 'pop_block' && a.from < targetAt)
+          .reduce((s, a) => {
+            if (popExemptUntil !== null && a.from < popExemptUntil) {
+              return s + Math.max(0, a.to - Math.min(a.to, popExemptUntil));
+            }
+            return s + Math.max(0, a.waitSec ?? a.to - a.from);
+          }, 0);
+      }
     },
     naturalFoodState: food.naturalFoodState,
     farmState: food.farmState,
     finish(at: number, steadyObserverVils: number, landingVillagers: Record<Res, number>): CustomTimelineTrace {
       return {
         buildingEvents, productionBatches: desired.flatMap((s) => s.batches), slotVerifications: desired.map(verification),
-        farms: food.farmTrace(), naturalFood: food.naturalFoodTrace(), activeTcCount: Math.max(1, completionTimes.get(109)?.length ?? 1),
+        farms: food.farmTrace(), naturalFood: food.naturalFoodTrace(), activeTcCount: completionTimes.get(109)?.length ?? 0,
         preTargetAgePopBlockSec: r1(preTargetAgePopBlockSec), darkMaxSingleTcIdleSec: r1(darkMaxSingleTcIdleSec),
+        ...(effectiveTcIdleTotal !== undefined ? { effectiveTcIdleTotal: r1(effectiveTcIdleTotal) } : {}),
+        ...(effectiveDarkMaxSingleTcIdleSec !== undefined ? { effectiveDarkMaxSingleTcIdleSec: r1(effectiveDarkMaxSingleTcIdleSec) } : {}),
+        ...(effectivePreTargetAgePopBlockSec !== undefined ? { effectivePreTargetAgePopBlockSec: r1(effectivePreTargetAgePopBlockSec) } : {}),
         steadyObserverVils, observationEndAt: r1(at), landingVillagers,
         ...(ftConfig || transitionBatches.length ? { transitionBatches } : {}),
         ...(techDoneAt.size ? { techDoneAt: Object.fromEntries(techDoneAt) } : {}),

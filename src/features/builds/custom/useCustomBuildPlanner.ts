@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { resolveBuildMapEnv } from '../../../domain/buildMapEnv';
-import type { CustomBuildOverrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import { resolveOpeningState, type CustomBuildOverrides, type CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { hasPendingSandboxLegacyClean } from '../sandboxLegacyKeys';
 import {
   cloneCustomBuildDraft,
@@ -12,6 +12,7 @@ import {
   encodeCustomBuildQuery,
   hasCustomOverrides,
   type CustomBuildDraft,
+  type OpeningDecodeError,
 } from './customBuildCodec';
 import { resolveTopBarHerd, supportsMapHerdChoice } from './customBuildHerdCodec';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
@@ -52,7 +53,7 @@ function onlyTopBarDiffers(a: string, b: string): boolean {
 }
 
 const hasPendingParentClean = (params: URLSearchParams): boolean =>
-  hasPendingSandboxLegacyClean(params) || resolveBuildMapEnv(params.get('map'), params.get('tier')).shouldCleanUrl;
+  hasPendingSandboxLegacyClean(params) || (params.get('map')?.trim() !== 'nomad' && resolveBuildMapEnv(params.get('map'), params.get('tier')).shouldCleanUrl);
 
 /** 自定义规划器状态机：URL 为分享真源，表单与结果分离，微调即时重算，防已退役参数清洗竞态（issue 2004 / issue 2014）。 */
 export function useCustomBuildPlanner(core: Core, trees: Trees) {
@@ -60,6 +61,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const parse = useCallback((text: string) => decodeCustomBuildQuery(new URLSearchParams(text), rulesFor), [rulesFor]);
   const [initial] = useState(() => {
     const decoded = parse(sp.toString());
@@ -68,13 +70,17 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   });
   const [draft, setDraft] = useState(initial.draft);
   const [notices, setNotices] = useState(initial.notices);
+  const [openingDecodeError, setOpeningDecodeError] = useState<OpeningDecodeError | null>(initial.openingDecodeError);
   const [unknown, setUnknown] = useState(initial.unknown);
   const [preservedFuture, setPreservedFuture] = useState(initial.preservedFutureParams);
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [isSolving, setIsSolving] = useState(false);
   const [solveError, setSolveError] = useState<string | null>(null);
+  const [externalSyncSeq, setExternalSyncSeq] = useState(0);
   const draftRef = useRef(draft);
+  const openingDecodeErrorRef = useRef(openingDecodeError);
+  const openingDraftErrorsRef = useRef(false);
   const unknownRef = useRef(unknown);
   const preservedFutureRef = useRef(preservedFuture);
   const bundleRef = useRef(bundle);
@@ -98,6 +104,37 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     spRef.current = sp;
     locationStateRef.current = location.state;
   }, [sp, location.state]);
+
+  const clearOpeningDecodeError = useCallback(() => {
+    openingDecodeErrorRef.current = null;
+    setOpeningDecodeError(null);
+  }, []);
+
+  const setOpeningDraftErrors = useCallback((hasErrors: boolean) => {
+    openingDraftErrorsRef.current = hasErrors;
+  }, []);
+
+  const syncMapInUrl = useCallback((nextMapId: string | null) => {
+    setSpRef.current(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextMapId) {
+          next.set('map', nextMapId);
+          if (nextMapId === 'nomad') {
+            next.delete('tier');
+            next.delete('herd');
+          }
+        } else {
+          next.delete('map');
+          next.delete('tier');
+          next.delete('herd');
+        }
+        lastUrl.current = next.toString();
+        return next;
+      },
+      { replace: true },
+    );
+  }, []);
 
   const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
     const query = encodeCustomBuildQuery(nextDraft, {
@@ -259,13 +296,18 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     if (current === lastUrl.current) return;
     const prev = lastUrl.current;
     const rawHerd = sp.get('herd');
-    const nextMapForCheck = resolveBuildMapEnv(sp.get('map'), sp.get('tier'));
-    const hasDirtyHerd = rawHerd !== null && (!supportsMapHerdChoice(nextMapForCheck.mapId) || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
+    const rawMap = sp.get('map')?.trim() || null;
+    const isNomadUrl = rawMap === 'nomad';
+    const nextMapForCheck = isNomadUrl
+      ? { mapId: 'nomad' as string | null, tier: 'typical' as const }
+      : resolveBuildMapEnv(rawMap, sp.get('tier'));
+    const hasDirtyHerd = rawHerd !== null && (isNomadUrl || !supportsMapHerdChoice(nextMapForCheck.mapId) || (rawHerd !== 'sheep' && rawHerd !== 'cow'));
     const pendingInitialSolve = initial.hasPlanKeys && !didInitialSolve.current;
-    if (!pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
+    const isTopBarReplace = navigationType === 'REPLACE' && !pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current);
+    if (isTopBarReplace) {
       const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
       const nextMap = nextMapForCheck;
-      const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
+      const nextHerd = isNomadUrl ? 'sheep' : resolveTopBarHerd(sp, nextMap.mapId);
       if (
         nextCiv === draftRef.current.civ &&
         nextMap.mapId === draftRef.current.mapId &&
@@ -282,33 +324,57 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       if (token !== solveToken.current) return;
       lastUrl.current = current;
       didCleanInitialHerd.current = true;
-      if (!pendingInitialSolve && !hasDirtyHerd && onlyTopBarDiffers(prev, current)) {
+      if (isTopBarReplace) {
         const nextCiv = civByEn(sp.get('civ') ?? '')?.en ?? 'Generic';
         const nextMap = nextMapForCheck;
-        const nextHerd = resolveTopBarHerd(sp, nextMap.mapId);
+        const nextHerd = isNomadUrl ? 'sheep' : resolveTopBarHerd(sp, nextMap.mapId);
+        const leavingNomad = !isNomadUrl && draftRef.current.mapId === 'nomad' && draftRef.current.opening.preset === 'nomad';
+        const nextOpening = leavingNomad
+          ? { version: 1 as const, preset: 'standard' as const, overrides: {} }
+          : draftRef.current.opening;
+        if (leavingNomad) {
+          openingDraftErrorsRef.current = false;
+          setExternalSyncSeq((v) => v + 1);
+        }
         const reconciled = reconcileDraftForCivAge(ctx, {
           ...copyDraft(draftRef.current),
           civ: nextCiv,
           mapId: nextMap.mapId,
           tier: nextMap.tier,
           herd: nextHerd,
+          opening: nextOpening,
         });
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
         if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
-        if (bundleRef.current) {
+        const resolvedNext = resolveOpeningState({
+          config: reconciled.draft.opening,
+          civ: reconciled.draft.civ,
+          effectiveMapId: reconciled.draft.mapId,
+          core,
+        });
+        if (
+          bundleRef.current &&
+          !openingDraftErrorsRef.current &&
+          !openingDecodeErrorRef.current &&
+          resolvedNext.playability.kind === 'playable'
+        ) {
           markInitialSolveDone();
           executeSolve(reconciled.draft, { focus: false, replace: true, preserveLocationState: location.state });
         }
         return;
       }
       markInitialSolveDone();
+      openingDraftErrorsRef.current = false;
+      setExternalSyncSeq((v) => v + 1);
       const decoded = parse(current);
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
       unknownRef.current = decoded.unknown;
       setUnknown(decoded.unknown);
       preservedFutureRef.current = decoded.preservedFutureParams;
       setPreservedFuture(decoded.preservedFutureParams);
+      openingDecodeErrorRef.current = decoded.openingDecodeError;
+      setOpeningDecodeError(decoded.openingDecodeError);
       setNotices([...decoded.notices, ...reconciled.notices]);
       draftRef.current = reconciled.draft;
       setDraft(reconciled.draft);
@@ -331,7 +397,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [sp, initial.hasPlanKeys, parse, ctx, executeSolve, location.state, markInitialSolveDone]);
+  }, [sp, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone]);
 
   const updateDraft = useCallback(
     (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number } = {}) => {
@@ -446,6 +512,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   return {
     draft,
     notices,
+    openingDecodeError,
+    clearOpeningDecodeError,
+    setOpeningDraftErrors,
+    externalSyncSeq,
+    syncMapInUrl,
     statusMessage,
     isSolving,
     solveError,

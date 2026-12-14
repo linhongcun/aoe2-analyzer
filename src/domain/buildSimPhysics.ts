@@ -177,12 +177,29 @@ export const DROP_OFF_MINE = [584, 585, 586, 587, 1808, 2556, 2558, 2560] as con
 /** 固定 DE 188329 .dat 浆果可投放建筑：磨坊 68(及升级形态)、波兰大庄园 1734(含 1711/1720)、聚落 2556；严禁包含 1808 骡车。 */
 export const DROP_OFF_BERRIES = [68, 129, 130, 131, 1734, 1711, 1720, 2556, 2558, 2560] as const;
 
-export const ALL_DROP_OFF_BUILDING_IDS: ReadonlySet<number> = new Set<number>([...DROP_OFF_WOOD, ...DROP_OFF_MINE, ...DROP_OFF_BERRIES]);
+/** 无城镇中心时狩猎/牧羊可用交存建筑（含磨坊、大庄园、聚落与骡车 1808）。 */
+export const DROP_OFF_FOOD_NO_TC = [...DROP_OFF_BERRIES, 1808] as const;
+
+const DROP_OFF_FISH_NO_TC = [45, 1189, ...DROP_OFF_BERRIES] as const;
+
+export const ALL_DROP_OFF_BUILDING_IDS: ReadonlySet<number> = new Set<number>([...DROP_OFF_WOOD, ...DROP_OFF_MINE, ...DROP_OFF_BERRIES, 109]);
 
 const hasAnyBuilt = (built: ReadonlyMap<number, number>, ids: readonly number[]): boolean => {
   for (let i = 0; i < ids.length; i++) if ((built.get(ids[i]!) ?? 0) > 0) return true;
   return false;
 };
+
+/** 判定某工种在当前已完工建筑集合中是否拥有任意合法交存点（含 TC 存在快速路径与 0-TC 严格校验）。 */
+export function hasAnyDropOffForTask(built: ReadonlyMap<number, number>, task: Task, farmNoWalk = false): boolean {
+  if ((built.get(109) ?? 0) > 0) return true;
+  if (task === 'wood') return hasAnyBuilt(built, DROP_OFF_WOOD);
+  if (task === 'gold' || task === 'stone') return hasAnyBuilt(built, DROP_OFF_MINE);
+  if (task === 'berries') return hasAnyBuilt(built, DROP_OFF_BERRIES);
+  if (task === 'farm') return farmNoWalk || hasAnyBuilt(built, DROP_OFF_BERRIES);
+  if (task === 'fish') return hasAnyBuilt(built, DROP_OFF_FISH_NO_TC);
+  if (task === 'build') return true;
+  return hasAnyBuilt(built, DROP_OFF_FOOD_NO_TC);
+}
 
 /** 判定某工种在当前已完工建筑集合中是否拥有有效就近投放建筑。 */
 export function hasCompletedDropOff(built: ReadonlyMap<number, number>, task: Task): boolean {

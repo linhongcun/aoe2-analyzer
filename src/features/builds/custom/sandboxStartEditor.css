@@ -1,0 +1,694 @@
+/* 沙盘「1 初始情况」五档开局编辑、来源展开、44x44 步进数字框、确认弹窗与首步收支对账样式 */
+#builds.pane .cbo-initial-section {
+  container-type: inline-size;
+  container-name: cbo-start;
+}
+
+#builds.pane .cbo-start-editor {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+#builds.pane .cbo-start-block {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+#builds.pane .cbo-start-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+#builds.pane .cbo-start-subhead h4 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* 五档开局条件：默认 5 列；容器 <= 516px 时按前三后二六等分换行 */
+#builds.pane .cbo-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+#builds.pane .cbo-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+#builds.pane .cbo-preset-btn:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+
+#builds.pane .cbo-preset-btn.is-on {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+#builds.pane .cbo-preset-btn:focus-visible,
+#builds.pane .cbo-source-toggle:focus-visible,
+#builds.pane .cbo-start-restore-preset:focus-visible,
+#builds.pane .cbo-tc-radio:focus-visible,
+#builds.pane .cbo-start-step-btn:focus-visible,
+#builds.pane .cbo-start-num-input:focus-visible,
+#builds.pane .cbo-start-reset-one:focus-visible,
+#builds.pane .cbo-start-notice-btn:focus-visible,
+#builds.pane .cbo-switch-btn:focus-visible,
+#builds.pane .cbo-switch-modal-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+#builds.pane .cbo-preset-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.25;
+}
+
+#builds.pane .cbo-preset-top strong {
+  color: inherit;
+  font-weight: 700;
+}
+
+#builds.pane .cbo-preset-badge {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--color-muted);
+}
+
+#builds.pane .cbo-preset-btn.is-on .cbo-preset-badge {
+  color: var(--color-accent);
+}
+
+#builds.pane .cbo-source-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+#builds.pane .cbo-source-summary {
+  margin: 0;
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--color-text-2);
+}
+
+#builds.pane .cbo-source-toggle,
+#builds.pane .cbo-start-restore-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#builds.pane .cbo-source-chev {
+  transition: transform 0.16s ease;
+}
+
+#builds.pane .cbo-source-chev.is-open {
+  transform: rotate(180deg);
+}
+
+#builds.pane .cbo-source-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+
+#builds.pane .cbo-source-panel ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  line-height: 1.45;
+}
+
+#builds.pane .cbo-pop-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+#builds.pane .cbo-pop-pill.is-warn {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+#builds.pane .cbo-pop-pill.is-err {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+/* 起始单位与建筑：>=540px 三项同排；否则城镇中心独占首行 */
+#builds.pane .cbo-start-entities-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* 起始库存：>=691px 四列；否则 2x2 */
+#builds.pane .cbo-start-stock-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+#builds.pane .cbo-start-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+
+#builds.pane .cbo-start-field.is-overridden {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+}
+
+#builds.pane .cbo-start-field.is-invalid {
+  border-color: var(--color-bad);
+  background: var(--color-surface);
+}
+
+#builds.pane .cbo-start-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+#builds.pane .cbo-start-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+#builds.pane .cbo-start-field-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+#builds.pane .cbo-start-tag {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#builds.pane .cbo-start-tag.is-custom {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+#builds.pane .cbo-start-tag.is-err {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+#builds.pane .cbo-start-reset-one {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#builds.pane .cbo-start-reset-one:hover {
+  background: var(--color-accent-soft);
+}
+
+/* 步进数字框：外高 46px，减/加各 >=44x44，圆角绘在内层无裁角，输入字号 16px */
+#builds.pane .cbo-start-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(46px, 1fr) 44px;
+  align-items: stretch;
+  min-height: 46px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+#builds.pane .cbo-start-field.is-invalid .cbo-start-stepper {
+  border-color: var(--color-bad);
+}
+
+#builds.pane .cbo-start-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+#builds.pane .cbo-start-step-btn:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  color: var(--color-accent);
+}
+
+#builds.pane .cbo-start-step-btn:disabled {
+  color: var(--color-muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#builds.pane .cbo-start-num-input {
+  width: 100%;
+  min-width: 46px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-inline: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+#builds.pane .cbo-start-field-err {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-bad);
+  font-weight: 600;
+}
+
+#builds.pane .cbo-tc-radio-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#builds.pane .cbo-tc-radio {
+  min-height: 46px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#builds.pane .cbo-tc-radio.is-on {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* 提示与恢复条 */
+#builds.pane .cbo-start-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+#builds.pane .cbo-start-notice.is-bad {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-text);
+}
+
+#builds.pane .cbo-start-notice.is-warn {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+}
+
+#builds.pane .cbo-start-notice.is-info {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+#builds.pane .cbo-start-notice-body {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+#builds.pane .cbo-start-notice-body p {
+  margin: 0;
+}
+
+#builds.pane .cbo-start-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 4px;
+}
+
+#builds.pane .cbo-start-notice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#builds.pane .cbo-start-notice-btn.is-primary {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* 确认弹窗 */
+#builds.pane .cbo-switch-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+#builds.pane .cbo-switch-modal-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+}
+
+#builds.pane .cbo-switch-modal {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 460px);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+#builds.pane .cbo-switch-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+#builds.pane .cbo-switch-modal-head h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+#builds.pane .cbo-switch-modal-close {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+#builds.pane .cbo-switch-modal-body {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+#builds.pane .cbo-switch-modal-body p {
+  margin: 0;
+}
+
+#builds.pane .cbo-switch-modal-keep {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+
+#builds.pane .cbo-switch-modal-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  display: grid;
+  gap: 4px;
+}
+
+#builds.pane .cbo-switch-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+#builds.pane .cbo-switch-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#builds.pane .cbo-switch-btn.is-confirm {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* 步骤 0 开局收支对账块 */
+#builds.pane .cbo-opening-ledger {
+  grid-column: 1 / -1;
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--fs-xs);
+}
+
+#builds.pane .cbo-ledger-head,
+#builds.pane .cbo-ledger-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#builds.pane .cbo-ledger-row.is-after {
+  padding-top: 6px;
+  border-top: 1px dashed var(--color-line);
+  font-weight: 700;
+}
+
+#builds.pane .cbo-ledger-stock,
+#builds.pane .cbo-ledger-deltas {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#builds.pane .cbo-ledger-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#builds.pane .cbo-ledger-events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+#builds.pane .cbo-ledger-event-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+
+#builds.pane .cbo-ledger-delta.is-spend {
+  color: var(--color-bad);
+  font-weight: 700;
+}
+
+#builds.pane .cbo-ledger-delta.is-gain {
+  color: var(--color-good);
+  font-weight: 700;
+}
+
+#builds.pane .cbo-ledger-wait {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-warn);
+  font-weight: 600;
+}
+
+#builds.pane .cbo-ledger-foot {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* 容器宽度自适应（不依赖全局视口宽度） */
+@container cbo-start (max-width: 715px) and (min-width: 691px) {
+  #builds.pane .cbo-start-stock-grid .cbo-start-field {
+    padding-inline: 9px;
+  }
+}
+
+@container cbo-start (max-width: 690px) {
+  #builds.pane .cbo-start-stock-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container cbo-start (max-width: 539px) {
+  #builds.pane .cbo-start-entities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #builds.pane .cbo-start-tc-field {
+    grid-column: 1 / -1;
+  }
+}
+
+@container cbo-start (max-width: 516px) {
+  #builds.pane .cbo-preset-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  #builds.pane .cbo-preset-btn:nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+  #builds.pane .cbo-preset-btn:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 720px) {
+  #builds.pane .cbo-source-summary,
+  #builds.pane .cbo-start-notice-body {
+    flex-basis: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  #builds.pane .cbo-preset-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  #builds.pane .cbo-preset-btn:nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+  #builds.pane .cbo-preset-btn:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #builds.pane .cbo-source-chev {
+    transition: none;
+  }
+}

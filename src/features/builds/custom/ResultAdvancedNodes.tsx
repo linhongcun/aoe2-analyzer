@@ -74,6 +74,7 @@ export function ResultAdvancedNodes({
 }) {
   const goal = result.goal as NormalizedCustomBuildGoal;
   const ft = result.milestones?.feudalTransition ?? null;
+  const startScouts = result.milestones?.startingMilitary ?? timeline.combatTrace?.startScouts ?? 1;
   const fi = result.milestones?.fastImperial ?? null;
   const mktSummary = result.milestones?.marketSummary ?? null;
   const trades = timeline.marketTrades ?? [];
@@ -169,7 +170,8 @@ export function ResultAdvancedNodes({
             <Icon name="swords" />
             <h4 id="cbo-ft-res-title">封建军事过渡四节点</h4>
             <span className="cbo-pill num nw">
-              {core.unitById[ft.unitId]?.zh ?? `单位 ${ft.unitId}`} {ft.completedCount}/{ft.plannedCount} 新 + 1 开局斥候
+              {core.unitById[ft.unitId]?.zh ?? `单位 ${ft.unitId}`} {ft.completedCount}/{ft.plannedCount} 新
+              {startScouts > 0 ? ` + ${startScouts} 开局侦察` : ''}
             </span>
           </div>
           <ol className="cbo-ladder ds-grid-2-sm ds-list-reset">
@@ -191,7 +193,9 @@ export function ResultAdvancedNodes({
             <li>
               <span className="cbo-ladder-k ds-field-label">节点 3 · 末兵出营</span>
               <strong className="num nw">{fmt(ft.lastUnitDoneAt)}</strong>
-              <span className="note num nw">{ft.completedCount} 新 + 1 开局斥候</span>
+              <span className="note num nw">
+                {ft.completedCount} 新{startScouts > 0 ? ` + ${startScouts} 开局侦察` : ''}
+              </span>
             </li>
             <li>
               <span className="cbo-ladder-k ds-field-label">节点 4 · 到达城堡</span>

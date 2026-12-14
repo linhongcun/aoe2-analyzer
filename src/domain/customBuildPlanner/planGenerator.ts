@@ -1,8 +1,10 @@
 /** Step B：由求解参数生成仅在自然操作节点调整分配的标准 BuildOrder。 */
 import type { Action, BuildOrder, Task } from '../buildOrder';
 import { civNoHouses, type EcoData } from '../buildSim';
+import type { Trees } from '../types';
 import type { BuilderPlan, NormalizedCustomBuildGoal, PlanParams, SteadyStateSummary } from './types';
 import { freeEcoTechIds } from './steadyState';
+import { emitOpeningSteps } from './planOpening';
 import {
   appendCastleLanding,
   appendFeudalLanding,
@@ -28,7 +30,6 @@ import {
   RES4,
   resOf,
   splitOfAlloc,
-  startVillagersFor,
 } from './planHelpers';
 
 interface GeneratedPlan {
@@ -39,13 +40,13 @@ interface GeneratedPlan {
 
 export function generateCandidatePlan(
   goal: NormalizedCustomBuildGoal,
-  _steady: SteadyStateSummary,
+  steady: SteadyStateSummary,
   params: PlanParams,
   eco: EcoData,
   buildingAge?: Record<number, number>,
+  trees?: Trees,
 ): GeneratedPlan {
   const noHouses = civNoHouses(eco, goal.civ);
-  const startVils = startVillagersFor(goal.civ);
   const click = params.feudalClickVils;
   const castleClick = goal.targetAge >= 3 ? click + params.feudalAddedVils : click;
   const freeAtCastle = goal.targetAge >= 3 && goal.civ === 'Bengalis' ? 2 : 0;
@@ -54,8 +55,9 @@ export function generateCandidatePlan(
   const freeAtImperial = goal.targetAge === 4 && goal.civ === 'Bengalis' ? 2 : 0;
   const landingTotal = RES4.reduce((s, r) => s + params.landing[r], 0);
   const finalVils = goal.targetAge === 4 ? Math.max(imperialClick + freeAtImperial, landingTotal) : Math.max(castleClick + freeAtCastle, landingTotal);
-  const writer = createPlanWriter(goal.civ);
+  const writer = createPlanWriter(goal.civ, goal.opening.townCenterCount);
   const { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce } = writer;
+  const builderPlans: BuilderPlan[] = [];
   const autoFreeTechs = new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
   const explicitTechSet = new Set(goal.techs.ecoTechs);
   const needResearchTech = (id: number) => !autoFreeTechs.has(id) || explicitTechSet.has(id);
@@ -63,38 +65,73 @@ export function generateCandidatePlan(
   const mktDelta = marketPreTargetDelta(goal);
   const extraMktGoldVils = mktDelta.extraGoldNeeded > 0 ? Math.min(4, Math.ceil(mktDelta.extraGoldNeeded / 140)) : 0;
 
-  // --- 1) 黑暗开局 ---
-  const loomAtOpening = !noHouses && (goal.civ === 'Chinese' || goal.civ === 'Mayans') && goal.techs.loom === 'dark';
+  // --- 1) 黑暗开局（标准快路径保持零退化，非标准开局委托 planOpening） ---
   const isChinese = goal.civ === 'Chinese';
-  const openingBuilders = noHouses || isChinese ? 0 : 1;
-  const openingHouses = noHouses ? 0 : isChinese ? 1 : 2;
-  const openingActs: Action[] = [];
-  if (isChinese) {
-    openingActs.push({ type: 'gather', task: 'hunt', count: startVils }, { type: 'build', building: 70, count: 1 });
-  } else {
-    if (openingBuilders > 0) openingActs.push({ type: 'gather', task: 'build', count: openingBuilders }, { type: 'build', building: 70, count: openingHouses });
-    if (startVils > openingBuilders) openingActs.push({ type: 'gather', task: 'hunt', count: startVils - openingBuilders });
-  }
-  if (loomAtOpening) openingActs.push({ type: 'research', tech: 22 });
   const herdWord = goal.mapFood.herd === 'cow' ? '牛' : '羊';
-  const openingNote = noHouses
-    ? '匈奴开局零造房，全部村民立即吃肉。'
-    : isChinese
-      ? `中国开局全员吃${herdWord}并立即织布，盖 1 座房子。`
-      : `开局 ${openingBuilders} 人盖 ${openingHouses} 座房子，其余村民立即吃肉。`;
-  emit(startVils, openingActs, openingNote, undefined, openingHouses ? { houseText: [`盖 ${openingHouses} 座房子`] } : {});
+  const { openingBuilders, loomAtOpening, extraWaitForTc } = emitOpeningSteps({
+    goal,
+    eco,
+    trees,
+    writer,
+    noHouses,
+    builderPlans,
+  });
 
+  const isNonStandardOpening = goal.opening.config.preset !== 'standard' || goal.opening.isCustomized;
+  const postTcOpeningWood =
+    goal.opening.townCenterCount === 0
+      ? Math.max(0, goal.opening.stock.wood - goal.opening.firstTcEffectiveCost.wood)
+      : goal.opening.stock.wood;
+  const lowPostTcWood = isNonStandardOpening && postTcOpeningWood < 100;
   const room = () => Math.max(0, click - state.assigned);
-  const firstMeatAdd = isChinese ? 2 : goal.civ === 'Mayans' ? 2 : 3;
-  addQueue(
-    Math.min(firstMeatAdd, room()),
-    'hunt',
-    openingBuilders ? `盖房村民归队吃肉，新村民继续吃${herdWord}。` : `新村民继续吃${herdWord}。`,
-    openingBuilders ? safeMove('build', 'hunt', openingBuilders) : [],
-  );
+  const baseFirstMeatAdd = isChinese ? 2 : goal.civ === 'Mayans' ? 2 : 3;
+  const firstMeatAdd =
+    isNonStandardOpening && (goal.opening.villagers < 3 || goal.opening.stock.food < 50)
+      ? Math.max(baseFirstMeatAdd, Math.max(0, 7 - (alloc.hunt + alloc.sheep)))
+      : baseFirstMeatAdd;
+  const firstMeatCount = Math.min(firstMeatAdd, room());
+  if (lowPostTcWood && goal.opening.stock.food >= 50 && firstMeatCount > 2) {
+    emit(
+      state.assigned + 2,
+      [{ type: 'gather', task: 'hunt', count: 2 }, ...(openingBuilders ? safeMove('build', 'hunt', openingBuilders) : [])],
+      `新村民继续吃${herdWord}。`,
+      undefined,
+      extraWaitForTc ? { waitForBuilt: [109] } : {},
+    );
+    const earlyWoodBoost = Math.min(2, room());
+    if (earlyWoodBoost > 0) addQueue(earlyWoodBoost, 'wood', '先补充伐木村民积攒木材。');
+    const remMeat = Math.min(firstMeatCount - 2, room());
+    if (remMeat > 0) addQueue(remMeat, 'hunt', `继续补充吃${herdWord}村民。`);
+  } else if (firstMeatCount > 0) {
+    emit(
+      state.assigned + firstMeatCount,
+      [{ type: 'gather', task: 'hunt', count: firstMeatCount }, ...(openingBuilders ? safeMove('build', 'hunt', openingBuilders) : [])],
+      openingBuilders ? `盖房村民归队吃肉，新村民继续吃${herdWord}。` : `新村民继续吃${herdWord}。`,
+      undefined,
+      extraWaitForTc ? { waitForBuilt: [109] } : {},
+    );
+  }
+  const lureActsForDark = () => {
+    const lureActs: Action[] = [];
+    if (goal.mapFood.boar > 1) lureActs.push({ type: 'lure', target: 'boar' });
+    if (goal.mapFood.deerCount > 0) lureActs.push({ type: 'lure', target: 'deer', count: goal.mapFood.deerCount });
+    return lureActs;
+  };
   const earlyWood = noHouses && goal.targetAge === 2 ? 2 : isChinese ? 3 : 4;
-  addQueue(Math.min(earlyWood, room()), 'wood', '新村民去伐木并建伐木场。', campOnce('lumber'));
-  if (goal.mapFood.boar > 0) addQueue(Math.min(1, room()), 'boar', '一名村民引第一头野猪。', [{ type: 'lure', target: 'boar' }]);
+  if (lowPostTcWood) {
+    const hasWoodCamp = (builtCounts.get(562) ?? 0) > 0 || (builtCounts.get(1808) ?? 0) > 0 || (builtCounts.get(2556) ?? 0) > 0;
+    if (goal.mapFood.boar > 0) addQueue(Math.min(1, room()), 'boar', '一名村民引第一头野猪。', [{ type: 'lure', target: 'boar' }]);
+    const wantPreWood = Math.max(3, 5 - alloc.wood);
+    const preWood = Math.min(wantPreWood, room());
+    if (preWood > 0) addQueue(preWood, 'wood', hasWoodCamp ? '补充伐木村民备料。' : '先补充伐木村民积攒首座伐木场木材。');
+    if (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0) {
+      addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '补充吃肉村民并引第二头野猪。', lureActsForDark());
+    }
+    if (!hasWoodCamp && room() > 0) addQueue(1, 'wood', '木材就绪后建伐木场并继续伐木。', campOnce('lumber'));
+  } else {
+    addQueue(Math.min(earlyWood, room()), 'wood', '新村民去伐木并建伐木场。', campOnce('lumber'));
+    if (goal.mapFood.boar > 0) addQueue(Math.min(1, room()), 'boar', '一名村民引第一头野猪。', [{ type: 'lure', target: 'boar' }]);
+  }
   const berryTask: Task = goal.mapFood.berries > 0 ? 'berries' : 'hunt';
   const needBarracks =
     goal.requiredBuildings.some((x) => x.buildingId === 12) ||
@@ -102,7 +139,9 @@ export function generateCandidatePlan(
     !!ftBudget?.needsBarracks;
   const { netStoneNeed } = marketStonePlan(goal, eco);
   const wantStonePre = netStoneNeed > 0 || params.landing.stone > 0;
-  const wantGoldPre = goal.targetAge >= 3 || params.landing.gold > 0 || mktDelta.extraGoldNeeded > 0 || (ftBudget?.gold ?? 0) > 0;
+  const needLoomGold = isNonStandardOpening && goal.techs.loom === 'dark' && goal.opening.stock.gold < 50;
+  const onlyLoomGold = needLoomGold && goal.targetAge === 2 && steady.landingVillagers.gold === 0 && (ftBudget?.gold ?? 0) === 0 && mktDelta.extraGoldNeeded === 0;
+  const wantGoldPre = goal.targetAge >= 3 || params.landing.gold > 0 || mktDelta.extraGoldNeeded > 0 || (ftBudget?.gold ?? 0) > 0 || needLoomGold;
   const availStoneSec =
     params.stoneStartVil <= castleClick
       ? Math.max(
@@ -123,18 +162,20 @@ export function generateCandidatePlan(
     wantGoldPre && params.goldStartVil <= click
       ? goal.targetAge >= 3
         ? Math.min(4, 2 + (mktDelta.extraGoldNeeded >= 250 ? 1 : 0))
-        : Math.min(3, Math.max(1, params.landing.gold))
+        : onlyLoomGold
+          ? 1
+          : Math.min(3, Math.max(1, params.landing.gold))
       : 0;
-  const darkWoodTarget = goal.targetAge >= 3 ? Math.min(7, Math.max(5, click - 15)) : 4;
+  const baseDarkWood = goal.targetAge >= 3 ? Math.min(7, Math.max(5, click - 15)) : 4;
+  const darkWoodTarget = lowPostTcWood ? Math.max(5, baseDarkWood) : baseDarkWood;
   const darkSplit = fitSplit(click, { wood: darkWoodTarget, gold: darkGoldTarget, stone: darkStoneTarget }, params.phaseSplits.dark ?? {});
 
-  const lureActsForDark = () => {
-    const lureActs: Action[] = [];
-    if (goal.mapFood.boar > 1) lureActs.push({ type: 'lure', target: 'boar' });
-    if (goal.mapFood.deerCount > 0) lureActs.push({ type: 'lure', target: 'deer', count: goal.mapFood.deerCount });
-    return lureActs;
-  };
-  if (goal.targetAge >= 3) {
+  if (lowPostTcWood) {
+    if (onlyLoomGold && room() > 0) addQueue(1, 'gold', '提前派 1 名村民采金备足织布机黄金。');
+    if (goal.mapFood.berries > 0 && room() > 0) addQueue(Math.min(2, room()), 'berries', '先派村民采浆果等待磨坊木材。');
+    if (room() > 0) addQueue(Math.min(1, room()), berryTask, '木材就绪后建磨坊并继续采浆果。', campOnce('mill'));
+    if (goal.mapFood.berries > 0 && room() > 0) addQueue(Math.min(2, room()), 'berries', '补充浆果采集村民。');
+  } else if (goal.targetAge >= 3) {
     if (isChinese && (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0))
       addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '中国低起始木先补吃肉村民再建磨坊。', lureActsForDark());
     addQueue(Math.min(1, room()), berryTask, '建磨坊并开始采浆果。', campOnce('mill'));
@@ -150,7 +191,7 @@ export function generateCandidatePlan(
   }
 
   let darkFarmsBuilt = 0;
-  const maxDarkFarms =
+  const baseMaxDarkFarms =
     goal.targetAge >= 3
       ? wantStonePre && click <= 23
         ? 1
@@ -158,12 +199,23 @@ export function generateCandidatePlan(
       : click >= 23 && params.transitionFarms >= 3
         ? 1
         : 0;
-  const firstDarkFarmVil = isChinese ? 23 : 21;
-  const secondDarkFarmVil = isChinese ? 25 : 23;
+  const maxDarkFarms =
+    lowPostTcWood && goal.opening.stock.food < 50 && goal.targetAge === 2
+      ? Math.max(baseMaxDarkFarms, click >= 21 ? 4 : click >= 19 ? 3 : 2)
+      : baseMaxDarkFarms;
+  const firstDarkFarmVil = isChinese ? 23 : lowPostTcWood && goal.opening.stock.food < 50 ? 19 : 21;
+  const secondDarkFarmVil = isChinese ? 25 : lowPostTcWood && goal.opening.stock.food < 50 ? 20 : 23;
+  const thirdDarkFarmVil = 21;
+  const fourthDarkFarmVil = 22;
   while (state.assigned < click) {
     const nextVil = state.assigned + 1;
     if (darkFarmsBuilt < maxDarkFarms && alloc.wood >= (isChinese ? 5 : 4)) {
-      if ((darkFarmsBuilt === 0 && state.assigned >= firstDarkFarmVil) || (darkFarmsBuilt === 1 && state.assigned >= secondDarkFarmVil)) {
+      if (
+        (darkFarmsBuilt === 0 && state.assigned >= firstDarkFarmVil) ||
+        (darkFarmsBuilt === 1 && state.assigned >= secondDarkFarmVil) ||
+        (darkFarmsBuilt === 2 && state.assigned >= thirdDarkFarmVil) ||
+        (darkFarmsBuilt === 3 && state.assigned >= fourthDarkFarmVil)
+      ) {
         addGradualFarms(1, 1, '自然食物消耗过半后间隔铺设 1 块过渡农田。', 4, undefined, true);
         darkFarmsBuilt += 1;
       }
@@ -181,7 +233,7 @@ export function generateCandidatePlan(
       extra = campOnce('mining');
     } else if (wantGoldPre && nextVil >= params.goldStartVil && now.gold < darkSplit.gold) {
       task = 'gold';
-      extra = campOnce('mining');
+      extra = onlyLoomGold ? [] : campOnce('mining');
     } else if (now.wood < darkSplit.wood && state.assigned >= woodFillVil) task = 'wood';
     addQueue(
       1,
@@ -297,7 +349,6 @@ export function generateCandidatePlan(
   addSame('到达封建时代，建造核心建筑并推进封建经济。', feudalStepActs.length ? feudalStepActs : [{ type: 'lure', target: 'deer' }], 'feudal');
 
   // --- 5) 目标封建 vs 目标城堡/帝王收尾 ---
-  const builderPlans: BuilderPlan[] = [];
   if (goal.targetAge === 2) {
     appendFeudalLanding({ goal, params, writer, feudalHeavy, deferredFeudalBuilds, feudalResearchWood, finalVils, builderPlans });
   } else {
@@ -484,6 +535,7 @@ export function generateCandidateOrder(
   params: PlanParams,
   eco: EcoData,
   buildingAge?: Record<number, number>,
+  trees?: Trees,
 ): BuildOrder {
-  return generateCandidatePlan(goal, steady, params, eco, buildingAge).order;
+  return generateCandidatePlan(goal, steady, params, eco, buildingAge, trees).order;
 }

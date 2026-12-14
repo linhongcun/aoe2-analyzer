@@ -1,4 +1,5 @@
-/* issue 1881：单位详情右栏吸顶权威造价、单建筑持续出兵所需村民与持续生产直达卡片（零导入 RealCost / SimPanel，守住 headingScope364）。 */
+/** 单位详情右栏造价、单建筑持续出兵与跨工具入口卡片（科技模拟器、持续生产、训练总价、驻军与拆建筑）。 */
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Civ, Trees, Unit, UnitForm } from '../../../domain/types';
@@ -6,6 +7,7 @@ import type { discountView } from '../../../domain/unitDetailView';
 import { computeUnitSustainedPreview } from '../../../domain/unitSustainedPreview';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { unitGarrisonSummary } from '../garrisonSummary';
 import { focusUnitElementAfterRender, openUnitCivFrom } from '../unitCivGuide';
 import { CatalogCostColumn } from './unitDetailParts';
 import { FormAccess } from './UnitForms';
@@ -66,11 +68,19 @@ export function UnitCostSidebarCard({
     routeAge,
   });
 
+  const garrisonCiv = !alternate && context && canTrain ? context.en : '';
+  const garrisonSummary = useMemo(
+    () => (trees && garrisonCiv ? unitGarrisonSummary({ core, trees }, u.id, garrisonCiv) : null),
+    [core, trees, u.id, garrisonCiv],
+  );
+  const firstGarrisonHost = garrisonSummary?.kind === 'hosts' ? garrisonSummary.rows.find((row) => Boolean(row.href)) : undefined;
+
   const productionHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.productionHref : '/production';
+  const trainTotalHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.trainTotalHref : '/production?mode=train-total';
   const defaultProductionCiv = sustainedPreview?.kind === 'ready' && sustainedPreview.mode === 'generic' ? sustainedPreview.defaultProductionCiv : null;
   const blocked = Boolean(context && !canTrain);
-  const isSingleCiv = u.civs.length === 1;
-  const ownerCiv = isSingleCiv ? u.civs[0] : undefined;
+  const isSingleCiv = owner.civs.length === 1;
+  const ownerCiv = isSingleCiv ? owner.civs[0] : undefined;
   const ownerCivZh = ownerCiv ? (civByEn(ownerCiv)?.zh ?? '归属文明') : '归属文明';
 
   const simCta = (
@@ -93,7 +103,13 @@ export function UnitCostSidebarCard({
     return (
       <div className="ds-card" data-t="unit-aside">
         <FormAccess href={formHref} owner={owner} form={alternate} elite={isE} />
-        <div className="ud-aside-ctas ds-stack-md">{simCta}</div>
+        <p className="ud-kicker">此形态不可直接训练，费用和工期取原单位。</p>
+        <div className="ud-aside-ctas ds-stack-md">
+          {simCta}
+          <Link className="ds-cta-secondary" to={formHref(owner.id)} data-t="unit-aside-origin">
+            回原单位查看训练工具 · {owner.zh}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -144,6 +160,9 @@ export function UnitCostSidebarCard({
             >
               持续生产计算
             </Link>
+            <Link className="ds-cta-secondary" data-t="unit-aside-train-total" to={trainTotalHref}>
+              训练总价（数量待填）
+            </Link>
             {defaultProductionCiv && (
               <p id="unit-aside-production-default" className="ud-prod-default ds-text2-xs" data-t="unit-aside-production-default">
                 未选文明，
@@ -158,6 +177,16 @@ export function UnitCostSidebarCard({
                 <span className="nw">进入后可改选。</span>
               </p>
             )}
+            {firstGarrisonHost?.href ? (
+              <Link className="ds-cta-secondary" data-t="unit-aside-garrison" to={firstGarrisonHost.href}>
+                <Icon name="castle" />
+                驻军与火力 · {firstGarrisonHost.building.zh}
+              </Link>
+            ) : garrisonSummary?.kind === 'hosts' ? (
+              <p className="ud-kicker" data-t="unit-aside-garrison-empty">
+                当前文明没有适用建筑
+              </p>
+            ) : null}
           </>
         )}
         {u.id !== 1942 && Boolean(siegeHref) && (

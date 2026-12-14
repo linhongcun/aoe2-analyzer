@@ -7,6 +7,38 @@ export { makeCustomSimOptions } from './customBuildPlanner/planHelpers';
 export { CUSTOM_BUILD_SCHEMA_VERSION } from './customBuildPlanner/types';
 export { hasFreeChemistry, hasFreeGuilds, imperialPrereqIds } from './customBuildPlanner/planImperial';
 export { marketStonePlan } from './customBuildPlanner/planAdvanced';
+export {
+  DEFAULT_INITIAL_SETUP_CONFIG,
+  START_CONFIG_SCHEMA_VERSION,
+  START_FIELD_BOUNDS,
+  START_OVERRIDE_FIELDS,
+  START_PRESET_META_BY_ID,
+  START_PRESET_METAS,
+  STRICT_NON_NEG_INT_RE,
+  cloneInitialSetupConfig,
+  evaluateZeroTcOpening,
+  getNomadModelProvider,
+  isDefaultStandardOpening,
+  isInitialSetupCustomized,
+  listOverriddenFields,
+  registerNomadModelProvider,
+  resolveOpeningState,
+  type CustomStartOverrides,
+  type DeferredFirstTcEffects,
+  type InitialSetupConfig,
+  type NoLegalActionDiagnosis,
+  type NomadModelProvider,
+  type NomadTrialResolution,
+  type NomadTrialResult,
+  type OpeningPlayability,
+  type ResolvedOpeningState,
+  type StartConditionPresetId,
+  type StartOverrideField,
+  type StartPresetMeta,
+  type ZeroTcCampStep,
+  type ZeroTcFeasibilityCheck,
+} from './sandboxStartConfig';
+export type { OpeningLedgerSummary, SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
 export type {
   BuilderPlan,
   CustomBuildGoal,
