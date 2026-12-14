@@ -139,7 +139,14 @@ export function MixedStaticBuildingFallback({
 
       <div className="mix-warning mix-static-fallback-card" role="status">
         <p>{detail}</p>
-        {fb?.detailText && !isUnreachable && <p className="note">引擎说明：{fb.detailText}</p>}
+        {isOverCap && overSide && fb && (
+          <p className="note">
+            请将 {overSide.toUpperCase()} 方实体总数调至 <span className="num nw">{fb.limit}</span> 以内后重新计算。
+          </p>
+        )}
+        {isWorkerError && (
+          <p className="note">{isTimeout ? '后台 2D 推演超过保护时限，本次未生成可用结果。' : '后台 2D 推演异常中断，本次未生成可用结果。'}</p>
+        )}
       </div>
 
       <MixedInputSnapshot
@@ -260,11 +267,13 @@ export function MixedInputSnapshot({
       <p data-t="mix-snapshot-env">战场环境：{envView?.snapshotLine ?? '平地 · 标准开阔（默认）'}。</p>
       {hasModeledSplash && (
         <p data-t="mix-snapshot-ff">
-          {outcome.engineKind !== 'sim2d'
-            ? '远程溅射友军误伤：当前已回落快速解析引擎，本场未计入友军误伤。'
-            : friendlyFireOnAllies
-              ? '远程溅射友军误伤：开启（默认真实物理）。'
-              : '远程溅射友军误伤：已关闭（假设避开友军）。'}
+          {outcome.engineKind === 'static-fallback'
+            ? '远程溅射友军误伤：本局未生成可用战斗结果。'
+            : outcome.engineKind !== 'sim2d'
+              ? '远程溅射友军误伤：当前已回落快速解析引擎，本场未计入友军误伤。'
+              : friendlyFireOnAllies
+                ? '远程溅射友军误伤：开启（默认真实物理）。'
+                : '远程溅射友军误伤：已关闭（假设避开友军）。'}
         </p>
       )}
       <p data-t="mix-snapshot-rule">

@@ -1,11 +1,28 @@
+import { createElement, createRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
+import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { runSim2d, SIM2D_DEFAULT_SEED, SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE } from '../../src/domain/sim2d';
+import { DuelConfigShare } from '../../src/features/duel/components/DuelConfigShare';
+import { Group } from '../../src/features/duel/components/DuelResults';
+import { OneTimeline } from '../../src/features/duel/components/DuelTimeline';
+import { MixedStaticBuildingFallback } from '../../src/features/duel/components/MixedStaticBuildingFallback';
 import { duelOutcomeTitle } from '../../src/features/duel/logic/duelOutcomeCopy';
 import { shareDurationLabel } from '../../src/features/duel/logic/duelResultHelpers';
+import { summarizeSim2dGroup } from '../../src/features/duel/logic/duelSummary';
 import { formatGameSeconds } from '../../src/features/duel/logic/duelTime';
 import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
-import { buildSim2dRowInput, sampleSim2dOneHitTimes } from '../../src/features/duel/logic/sim2dAdapter';
+import {
+  buildSim2dKiteSummary,
+  buildSim2dRowInput,
+  deriveSim2dOpeningSummary,
+  formatSim2dFallback,
+  formatSim2dWorkerErrorFallback,
+  sampleSim2dOneHitTimes,
+  type DuelResolvedOutcome,
+} from '../../src/features/duel/logic/sim2dAdapter';
 import { costBreakdownParts, formatCostBreakdown, getSim2dFrameLossBreakdown } from '../../src/features/duel/logic/sim2dFrameCost';
 import { buildSim2dReplayViewModel } from '../../src/features/duel/logic/sim2dViewModel';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
@@ -115,5 +132,167 @@ describe('issue 2230 castle collapse and garrison loss accounting', () => {
     expect(res.summary.b.total.lostCost).toMatchObject({ Wood: 125, Gold: 225, Stone: 650, total: 1000 });
     expect(costBreakdownParts(res.summary.b.total.lostCost)).toEqual(['125 木', '225 金', '650 石']);
     expect(formatCostBreakdown(res.summary.b.total.lostCost)).toBe('1000（125 木 · 225 金 · 650 石）');
+  });
+});
+
+describe('issue 2230 review regressions (P1-3, P1-4, P1-5, P2-1)', () => {
+  it('P1-3: pure-building overcap static fallback never prints contradictory analytic-fallback copy', () => {
+    const input = {
+      rule: MIXED_RULE,
+      data: '188329',
+      a: { civ: 'Japanese', age: '4', techs: ['602', '215', '67', '74', '68', '76', '75', '77'], rows: [{ uid: '359', qty: '121' }] },
+      b: {
+        civ: 'Aztecs',
+        age: '4',
+        techs: [],
+        rows: [],
+        buildings: [{ bid: '82', pos: 'rear' as const, garrison: [{ uid: '4', qty: '5', entry: 'enter' as const }] }],
+      },
+    };
+    const vA = resolveMixedSide(ctx, CORE, input.a, 'a');
+    const vB = resolveMixedSide(ctx, CORE, input.b, 'b');
+    const overCapOutcome: DuelResolvedOutcome = {
+      engineKind: 'static-fallback',
+      configSig: 'overcap-castle-121',
+      seed: SIM2D_DEFAULT_SEED,
+      isCustomSeed: false,
+      stickySummary: null,
+      fallbackNotice: formatSim2dFallback(
+        { status: 'fallback', reason: 'over-unit-cap', side: 'a', limit: 120, message: 'A 方总数超过 2D 逐单位仿真单侧上限（120 个），已回落快速解析引擎' },
+        121,
+        6,
+      ),
+    };
+    const html = renderToStaticMarkup(
+      createElement(
+        StaticRouter,
+        { location: '/duel' },
+        createElement(MixedStaticBuildingFallback, {
+          outcome: overCapOutcome,
+          input,
+          a: vA,
+          b: vB,
+          hasModeledSplash: true,
+          friendlyFireOnAllies: true,
+          formatUnitLabel: (u) => u.zh,
+          headingRef: createRef<HTMLHeadingElement>(),
+          onEdit: () => {},
+          onShare: () => {},
+        }),
+      ),
+    );
+    expect(html).toContain('本局未生成结果');
+    expect(html).toContain('A 方有 121 个实体，超过每侧 120 个的上限');
+    expect(html).toContain('B 方只有建筑和驻军，无法使用野战快速解析');
+    expect(html).toContain('请将 A 方实体总数调至');
+    expect(html).not.toContain('已回落快速解析引擎');
+    expect(html).not.toContain('已回落');
+
+    const workerErrorOutcome: DuelResolvedOutcome = {
+      engineKind: 'static-fallback',
+      configSig: 'worker-err-castle',
+      seed: SIM2D_DEFAULT_SEED,
+      isCustomSeed: false,
+      stickySummary: null,
+      fallbackNotice: formatSim2dWorkerErrorFallback('2D 后台推演异常，已自动回落快速解析引擎。', 25, 6, false),
+    };
+    const errHtml = renderToStaticMarkup(
+      createElement(
+        StaticRouter,
+        { location: '/duel' },
+        createElement(MixedStaticBuildingFallback, {
+          outcome: workerErrorOutcome,
+          input,
+          a: vA,
+          b: vB,
+          hasModeledSplash: false,
+          friendlyFireOnAllies: true,
+          formatUnitLabel: (u) => u.zh,
+          headingRef: createRef<HTMLHeadingElement>(),
+          onRetrySim2d: () => {},
+          onEdit: () => {},
+          onShare: () => {},
+        }),
+      ),
+    );
+    expect(errHtml).toContain('重新尝试 2D 推演');
+    expect(errHtml).not.toContain('已回落快速解析引擎');
+    expect(errHtml).not.toContain('已回落');
+  });
+
+  it('P1-4: DuelConfigShare disables button and shows invalid-config hint when disabled', () => {
+    const disabledHtml = renderToStaticMarkup(createElement(DuelConfigShare, { disabled: true }));
+    expect(disabledHtml).toContain('disabled=""');
+    expect(disabledHtml).toContain('当前配置无效或预算不足');
+    const enabledHtml = renderToStaticMarkup(createElement(DuelConfigShare, { disabled: false }));
+    expect(enabledHtml).not.toContain('disabled=""');
+    expect(enabledHtml).toContain('链接只带配置，打开后重新计算');
+  });
+
+  it('P1-5: Group renders DuelReplayMissing without crashing when sim2d replay/viewModel is absent', () => {
+    const pal = mustResolve(569, 'Franks');
+    const halb = mustResolve(359, 'Japanese');
+    const aRows = [buildSim2dRowInput(pal, 10)];
+    const bRows = [buildSim2dRowInput(halb, 10)];
+    const res = runSim2d({ a: aRows, b: bRows, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false } });
+    expect(res.status).toBe('ok');
+    if (res.status !== 'ok') return;
+
+    const outcome: DuelResolvedOutcome = {
+      engineKind: 'sim2d',
+      configSig: 'group-missing-replay',
+      seed: SIM2D_DEFAULT_SEED,
+      isCustomSeed: false,
+      sim2d: {
+        summary: res.summary,
+        replay: undefined,
+        viewModel: undefined,
+        kiteSummary: buildSim2dKiteSummary(res.summary, aRows, bRows, undefined),
+        opening: deriveSim2dOpeningSummary(res.summary, aRows, bRows),
+        replayUnavailable: true,
+      },
+      stickySummary: summarizeSim2dGroup(pal, halb, res.summary),
+    };
+    const render = () =>
+      renderToStaticMarkup(
+        createElement(
+          StaticRouter,
+          { location: '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10' },
+          createElement(Group, { ctx, A: pal, B: halb, na: 10, nb: 10, bud: 0, outcome }),
+        ),
+      );
+    expect(render).not.toThrow();
+    const html = render();
+    expect(html).toContain('data-t="replay-missing-track"');
+    expect(html).toContain('本局回放不可用');
+  });
+
+  it('P2-1: OneTimeline keeps one interactive button per side hit and renders opposite-side dots as non-interactive spans', () => {
+    const pal = mustResolve(569, 'Franks');
+    const halb = mustResolve(359, 'Japanese');
+    const html = renderToStaticMarkup(
+      createElement(OneTimeline, {
+        A: pal,
+        B: halb,
+        sim2d: {
+          duration: 6.2,
+          status: 'win',
+          winner: 'a',
+          hitsA: [0.5, 2.4, 4.3, 6.2],
+          hitsB: [0.5, 2.75, 5.0],
+          aDamagePerHit: 15,
+          bDamagePerHit: 37,
+          winnerHp: 81,
+          loserMaxHp: 60,
+        },
+        onSeekTime: () => {},
+      }),
+    );
+    const buttons = html.match(/<button\b/g) ?? [];
+    expect(buttons).toHaveLength(7);
+    expect(html).toContain('data-t="duel-hit-point-ab-a-0"');
+    expect(html).toContain('data-t="duel-hit-point-ba-b-0"');
+    expect(html).not.toContain('data-t="duel-hit-point-ab-b-0"');
+    expect(html).toContain('<span class="duel-hit-point is-incoming" aria-hidden="true"');
   });
 });

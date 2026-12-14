@@ -54,20 +54,29 @@ export function OneTimeline({
     const rawB = sim2d.hitDropsB ?? sim2d.hitsB.length;
     const shownCount = sim2d.hitsA.length + sim2d.hitsB.length;
     const truncated = rawA + rawB > shownCount;
-    const hitButton = (directionKey: 'ab' | 'ba', side: 'a' | 'b', t: number, index: number, solid: boolean) => {
+    const hitButton = (directionKey: 'ab' | 'ba', side: 'a' | 'b', t: number, index: number, oppositeHits: readonly number[]) => {
       const target = side === 'a' ? 'B' : 'A';
+      const sameTimeOther = oppositeHits.some((ot) => Math.abs(ot - t) < 0.001);
       return (
         <button
           key={`${directionKey}-${side}-${index}`}
           type="button"
-          className={`duel-hit-point${solid ? '' : ' is-incoming'}`}
+          className="duel-hit-point"
           data-t={`duel-hit-point-${directionKey}-${side}-${index}`}
           style={{ left: `${4 + (t / T) * 92}%` }}
-          aria-label={`跳到 ${formatGameSeconds(t)} 秒，${side.toUpperCase()} 打 ${target} 第 ${index + 1} 次命中`}
+          aria-label={`跳到 ${formatGameSeconds(t)} 秒，${side.toUpperCase()} 打 ${target} 第 ${index + 1} 次命中${sameTimeOther ? `（同刻 ${target} 也命中）` : ''}`}
           onClick={() => onSeekTime?.(t)}
         />
       );
     };
+    const hollowMarker = (directionKey: 'ab' | 'ba', side: 'a' | 'b', t: number, index: number) => (
+      <span
+        key={`${directionKey}-${side}-${index}`}
+        className="duel-hit-point is-incoming"
+        aria-hidden="true"
+        style={{ left: `${4 + (t / T) * 92}%` }}
+      />
+    );
     const rows = [
       { key: 'ab' as const, label: 'A 打 B', solidSide: 'a' as const, solidHits: sim2d.hitsA, hollowSide: 'b' as const, hollowHits: sim2d.hitsB },
       { key: 'ba' as const, label: 'B 打 A', solidSide: 'b' as const, solidHits: sim2d.hitsB, hollowSide: 'a' as const, hollowHits: sim2d.hitsA },
@@ -98,8 +107,8 @@ export function OneTimeline({
             <div key={row.key} className="duel-hit-row">
               <span className="duel-hit-label">{row.label}</span>
               <div className="duel-hit-track">
-                {row.solidHits.map((t, index) => hitButton(row.key, row.solidSide, t, index, true))}
-                {row.hollowHits.map((t, index) => hitButton(row.key, row.hollowSide, t, index, false))}
+                {row.hollowHits.map((t, index) => hollowMarker(row.key, row.hollowSide, t, index))}
+                {row.solidHits.map((t, index) => hitButton(row.key, row.solidSide, t, index, row.hollowHits))}
               </div>
             </div>
           ))}

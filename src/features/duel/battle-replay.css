@@ -759,58 +759,23 @@
 .br-fallback-actions { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 @media (max-width: 900px) {
-  .br-multi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .br-multi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .battle-replay {
-    padding: var(--space-3);
-  }
-  .br-sides,
-  .br-sides.ds-grid-2 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .br-controls {
-    align-items: stretch;
-  }
-  .br-speed {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .br-speed button {
-    flex: 1 1 0;
-  }
-  .br-retry-actions {
-    width: 100%;
-  }
-  .br-retry-actions .br-sub-btn {
-    flex: 1 1 auto;
-  }
+  .battle-replay { padding: var(--space-3); }
+  .br-sides, .br-sides.ds-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .br-controls { align-items: stretch; }
+  .br-speed { width: 100%; justify-content: space-between; }
+  .br-speed button { flex: 1 1 0; }
+  .br-retry-actions { width: 100%; }
+  .br-retry-actions .br-sub-btn { flex: 1 1 auto; }
 }
 @media (max-width: 420px) {
-  .br-live-grid {
-    grid-template-columns: minmax(0, 0.93fr) minmax(0, 0.95fr) minmax(0, 1.12fr);
-    gap: 4px;
-  }
-  .br-live-cell {
-    padding: 5px 4px;
-  }
-  .br-live-val {
-    font-size: 13px;
-  }
-  .br-multi-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .br-live-grid { grid-template-columns: minmax(0, 0.93fr) minmax(0, 0.95fr) minmax(0, 1.12fr); gap: 4px; }
+  .br-live-cell { padding: 5px 4px; }
+  .br-live-val { font-size: 13px; }
+  .br-multi-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .br-bar-fill {
-    transition: none;
-  }
-}
-@media (max-width: 720px) {
-  #duel .br-markers {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
+  .br-bar-fill { transition: none; }
 }

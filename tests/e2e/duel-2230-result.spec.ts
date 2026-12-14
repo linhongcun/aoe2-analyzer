@@ -78,6 +78,7 @@ test('单局结果头、首帧/终局读数、伤害原因展开与命中点键�
   await expect(damage).toContainText('11.3');
   await expect(damage).toContainText('游侠第 4 击打完对方 60 生命');
   await expect(damage).toContainText('游侠还剩 81 生命');
+  await expect(page.locator('[data-t="duel-hit-timeline"] button')).toHaveCount(7);
 
   const firstHit = page.locator('[data-t="duel-hit-point-ab-a-0"]');
   await firstHit.focus();
@@ -99,6 +100,18 @@ test('守城倒塌事件、首个可见帧、分项战损与驻军阵亡逐帧�
   await expect(result.locator('[data-t="duel-outcome-head"]')).toContainText('终局存活 23 / 25');
   await expect(result.locator('[data-t="duel-collapse-notes"]')).toContainText('倒塌事件 100.8 秒');
   await expect(result.locator('[data-t="duel-collapse-notes"]')).toContainText('首个可见帧 100.85 秒');
+
+  const desktopBtnMetrics = await page.evaluate(() => {
+    const more = document.querySelector('[data-t="replay-marker-more"]')?.getBoundingClientRect();
+    const medal = document.querySelector('.duel-outcome-medal')?.getBoundingClientRect();
+    return {
+      moreHeight: more?.height ?? 0,
+      medalDiff: medal ? Math.abs(medal.width - medal.height) : 99,
+    };
+  });
+  expect(desktopBtnMetrics.moreHeight).toBeGreaterThanOrEqual(44);
+  expect(desktopBtnMetrics.moreHeight).toBeLessThanOrEqual(56);
+  expect(desktopBtnMetrics.medalDiff).toBeLessThanOrEqual(1);
 
   await page.locator('[data-t="replay-marker-more"]').click();
   await expect(page.getByRole('dialog', { name: '关键节点' })).toBeVisible();
@@ -185,6 +198,37 @@ test('快速解析、静态对照与同人数预算失效恢复严格分态', as
   await expect(page.locator('[data-t="replay-multi-run"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '生成对照图', exact: true })).toBeVisible();
   await expect(page.locator('.share-image-note')).toHaveText('图片只记录静态对照。');
+
+  await openHash(mixedCastleLink('121'), {
+    ready: '[data-t="mix-static-building-fallback"]',
+    viewport: { width: 1280, height: 900 },
+  });
+  const staticFallback = page.locator('[data-t="mix-static-building-fallback"]');
+  await expect(staticFallback).toContainText('本局未生成结果');
+  await expect(staticFallback).toContainText('A 方有 121 个实体，超过每侧 120 个的上限');
+  await expect(staticFallback).toContainText('B 方只有建筑和驻军，无法使用野战快速解析');
+  await expect(staticFallback).toContainText('请将 A 方实体总数调至 120 以内后重新计算');
+  await expect(staticFallback).not.toContainText('已回落快速解析引擎');
+  await expect(staticFallback).not.toContainText('已回落');
+
+  await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10', {
+    ready: '[data-t="battle-replay"]',
+    viewport: { width: 1280, height: 900 },
+  });
+  const configShareBtn = page.locator('[data-t="duel-copy-config"]');
+  await expect(configShareBtn).toBeEnabled();
+  await page.locator('#duel-na').fill('0');
+  await expect(configShareBtn).toBeDisabled();
+  await expect(page.locator('[data-t="duel-copy-config-success"]')).toHaveCount(0);
+  await page.locator('#duel-na').fill('10');
+  await expect(configShareBtn).toBeEnabled();
+
+  await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=r&bud=100', {
+    ready: '#duel-res',
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect(page.locator('#duel-res')).toContainText('群战结果未生成');
+  await expect(page.locator('[data-t="duel-copy-config"]')).toBeDisabled();
 });
 
 test('多局样本按实际返回分母展示，1500 改 1501 同人数也立即撤下旧结果与旧统计', async ({ page, openHash }) => {
@@ -215,40 +259,57 @@ test('多局样本按实际返回分母展示，1500 改 1501 同人数也立即
   await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('终局存活');
 });
 
-test('390×844 双主题同屏战场、双方读数、进度和播放控件；明细按钮键盘展开且无横向溢出', async ({ page, openHash }) => {
+test('390×844 双主题点看结果同屏完整可读、无右偏空洞且节点零重叠', async ({ page, openHash }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const collectJumpGeometry = async () =>
+    page.evaluate(() => {
+      const pick = (selector: string) => {
+        const el = document.querySelector(selector);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+      };
+      return {
+        head: pick('[data-t="duel-outcome-head"]'),
+        res: pick('#duel-res, [data-testid="mixed-result"]'),
+        replay: pick('[data-t="battle-replay"]'),
+        backBtn: pick('[data-t="duel-back-config"]'),
+        canvas: pick('[data-t="replay-stage-canvas"]'),
+        a: pick('[data-t="replay-live-hp-a"]'),
+        b: pick('[data-t="replay-live-hp-b"]'),
+        lostA: pick('[data-t="replay-live-lost-a"]'),
+        lostB: pick('[data-t="replay-live-lost-b"]'),
+        range: pick('.br-range'),
+        play: pick('.br-btn-pri'),
+        speed: pick('.br-speed'),
+        viewport: innerHeight,
+      };
+    });
+
   for (const theme of ['light', 'dark'] as const) {
     await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', {
       ready: '[data-t="battle-replay"]',
       viewport: { width: 390, height: 844 },
       theme,
     });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const jumpBtn = page.locator('[data-testid="duel-sticky-result"] .duel-sticky-jump');
+    await expect(jumpBtn).toBeVisible();
+    await jumpBtn.click();
+
+    const boxes = await collectJumpGeometry();
+    for (const key of ['head', 'canvas', 'a', 'b', 'lostA', 'lostB', 'range', 'play', 'speed'] as const) {
+      expect(boxes[key], `${theme} ${key} exists`).not.toBeNull();
+      expect(boxes[key]!.bottom, `${theme} ${key} bottom <= 844`).toBeLessThanOrEqual(boxes.viewport + 0.5);
+      expect(boxes[key]!.top, `${theme} ${key} top >= 0`).toBeGreaterThanOrEqual(-0.5);
+    }
+    expect(Math.abs(boxes.res!.right - boxes.replay!.right), `${theme} 390 replay right flush`).toBeLessThanOrEqual(4);
+    expect(Math.abs(boxes.res!.left - boxes.replay!.left), `${theme} 390 replay left flush`).toBeLessThanOrEqual(4);
+    expect(Math.abs(boxes.backBtn!.width - boxes.backBtn!.height), `${theme} 390 circular back btn`).toBeLessThanOrEqual(1);
+
     const range = page.getByRole('slider', { name: '回放时间进度' });
     await range.focus();
     await range.press('End');
-    await scrollReplayToTop(page);
-
-    const boxes = await page.evaluate(() => {
-      const pick = (selector: string) => {
-        const el = document.querySelector(selector);
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { top: r.top, bottom: r.bottom, height: r.height };
-      };
-      return {
-        canvas: pick('[data-t="replay-stage-canvas"]'),
-        a: pick('[data-t="replay-live-hp-a"]'),
-        b: pick('[data-t="replay-live-hp-b"]'),
-        range: pick('.br-range'),
-        play: pick('.br-btn-pri'),
-        viewport: innerHeight,
-      };
-    });
-    for (const [key, box] of Object.entries(boxes)) {
-      if (key === 'viewport') continue;
-      expect(box, `${theme} ${key} exists`).not.toBeNull();
-      expect(box!.bottom, `${theme} ${key} bottom in viewport`).toBeLessThanOrEqual(boxes.viewport + 1);
-      expect(box!.top, `${theme} ${key} top in viewport`).toBeGreaterThanOrEqual(-1);
-    }
     await expect(page.locator('[data-t="replay-live-hp-a"]')).toHaveText('81');
     await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('0');
 
@@ -274,31 +335,39 @@ test('390×844 双主题同屏战场、双方读数、进度和播放控件；�
         viewport: { width: 390, height: 844 },
         theme,
       });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const castleJump = page.locator('[data-testid="duel-sticky-result"] .duel-sticky-jump');
+      await expect(castleJump).toBeVisible();
+      await castleJump.click();
+
+      const castleBoxes = await collectJumpGeometry();
+      for (const key of ['head', 'canvas', 'a', 'b', 'lostA', 'lostB', 'range', 'play', 'speed'] as const) {
+        expect(castleBoxes[key], `castle ${key} exists`).not.toBeNull();
+        expect(castleBoxes[key]!.bottom, `castle ${key} bottom <= 844`).toBeLessThanOrEqual(castleBoxes.viewport + 0.5);
+        expect(castleBoxes[key]!.top, `castle ${key} top >= 0`).toBeGreaterThanOrEqual(-0.5);
+      }
+      expect(Math.abs(castleBoxes.res!.right - castleBoxes.replay!.right), 'castle 390 replay right flush').toBeLessThanOrEqual(4);
+
+      const markerOverlaps = await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll<HTMLButtonElement>('.br-markers button'));
+        const rects = btns.map((b) => ({ t: b.dataset.t ?? b.textContent?.trim() ?? '', r: b.getBoundingClientRect() }));
+        const pairs: string[] = [];
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i]!.r;
+            const b = rects[j]!.r;
+            const sep = a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+            if (!sep) pairs.push(`${rects[i]!.t} <-> ${rects[j]!.t}`);
+          }
+        }
+        return { count: btns.length, pairs };
+      });
+      expect(markerOverlaps.count).toBeGreaterThanOrEqual(4);
+      expect(markerOverlaps.pairs).toEqual([]);
+
       const castleRange = page.getByRole('slider', { name: '回放时间进度' });
       await castleRange.focus();
       await castleRange.press('End');
-      await scrollReplayToTop(page);
-      const castleBoxes = await page.evaluate(() => {
-        const pick = (selector: string) => {
-          const el = document.querySelector(selector);
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return { top: r.top, bottom: r.bottom };
-        };
-        return {
-          canvas: pick('[data-t="replay-stage-canvas"]'),
-          a: pick('[data-t="replay-live-hp-a"]'),
-          b: pick('[data-t="replay-live-hp-b"]'),
-          range: pick('.br-range'),
-          play: pick('.br-btn-pri'),
-          viewport: innerHeight,
-        };
-      });
-      for (const key of ['canvas', 'a', 'b', 'range', 'play'] as const) {
-        expect(castleBoxes[key], `castle ${key} exists`).not.toBeNull();
-        expect(castleBoxes[key]!.bottom, `castle ${key} bottom in viewport`).toBeLessThanOrEqual(castleBoxes.viewport + 1);
-        expect(castleBoxes[key]!.top, `castle ${key} top in viewport`).toBeGreaterThanOrEqual(-1);
-      }
       await expect(page.locator('[data-t="replay-live-alive-a"]')).toHaveText('23');
       await expect(page.locator('[data-t="replay-live-alive-b"]')).toHaveText('0');
       await expectNoHorizontalOverflow(page, 'castle 390 横向溢出');

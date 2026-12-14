@@ -534,7 +534,7 @@ function DuelCalculator({
             <div className="duel-form-slot duel-form-a">{renderSide('a')}</div>
             <div className="duel-form-slot duel-form-b">{renderSide('b')}</div>
           </div>
-          <DuelConfigShare />
+          <DuelConfigShare disabled={hasNumericErrors || hasUnavail || Boolean(budgetErrorParts)} />
         </DuelStage>
         <UpgradeComparison
           ctx={ctx}

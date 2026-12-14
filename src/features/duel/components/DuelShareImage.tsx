@@ -21,7 +21,7 @@ const SHARE_IMAGE_MODE_COPY = {
 } as const;
 
 function useDocumentTheme() {
-  const read = () => document.documentElement.dataset.theme || 'light';
+  const read = () => (typeof document === 'undefined' ? 'light' : document.documentElement.dataset.theme || 'light');
   const [theme, setTheme] = useState(read);
   useEffect(() => {
     const observer = new MutationObserver(() => setTheme(read()));
@@ -63,13 +63,13 @@ export default function DuelShareImage({ title, stats, icon, note, mode = 'sim2d
   const modeCopy = SHARE_IMAGE_MODE_COPY[mode];
   const { pathname, search, key: locationKey } = useLocation();
   const [generated, setGenerated] = useState<{ signature: string; baseSignature: string; data: string }>();
-  const [error, setError] = useState('');
+  const [errorState, setErrorState] = useState<{ signature: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [copyReceipt, setCopyReceipt] = useState<{ seq: number; kind: 'success' | 'failure' | 'unavailable'; url: string; key: string } | null>(null);
   const theme = useDocumentTheme();
   const reqIdRef = useRef(0);
   const copyReqRef = useRef(0);
-  const url = sharePageUrl(pathname, search, document.baseURI);
+  const url = sharePageUrl(pathname, search, typeof document === 'undefined' ? 'https://example.invalid/' : document.baseURI);
   const activeCopyReceipt = copyReceipt && copyReceipt.url === url && copyReceipt.key === locationKey ? copyReceipt : null;
   const copyTargetRef = useRef(url);
   useLayoutEffect(() => {
@@ -81,10 +81,11 @@ export default function DuelShareImage({ title, stats, icon, note, mode = 'sim2d
   const baseSignature = JSON.stringify([title, stats, note, mode, url]);
   const signature = JSON.stringify([baseSignature, theme]);
   const preview = generated?.signature === signature ? generated.data : undefined;
+  const error = errorState?.signature === signature ? errorState.message : '';
   const make = async () => {
     const req = ++reqIdRef.current;
     setBusy(true);
-    setError('');
+    setErrorState(null);
     try {
       await document.fonts.ready;
       const canvas = document.createElement('canvas');
@@ -136,7 +137,7 @@ export default function DuelShareImage({ title, stats, icon, note, mode = 'sim2d
       text(`数据版本 DE ${__DATA_SOURCES__.patch.build} · 模拟结果仅作参考 · 完整配置链接可在结果页复制，打开后按配置重新计算`, 60, 572, 20);
       if (req === reqIdRef.current) setGenerated({ signature, baseSignature, data: canvas.toDataURL('image/png') });
     } catch (e) {
-      if (req === reqIdRef.current) setError(e instanceof Error ? e.message : '图片生成失败，请重试');
+      if (req === reqIdRef.current) setErrorState({ signature, message: e instanceof Error ? e.message : '图片生成失败，请重试' });
     } finally {
       if (req === reqIdRef.current) setBusy(false);
     }

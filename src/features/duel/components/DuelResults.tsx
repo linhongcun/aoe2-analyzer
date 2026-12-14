@@ -198,7 +198,7 @@ export function Group({
         <DuelUnmodeledNotes
           group
           entries={unmodeledEntries(A, B, na, nb)}
-          vgSides={vgSidesOf(A, B, simVgSec![0], simVgSec![1])}
+          vgSides={vgSidesOf(A, B, simVgSec?.[0] ?? 0, simVgSec?.[1] ?? 0)}
           engineKind="sim2d"
           activeSim2dMechs={sim.activeSim2dMechs}
           specialTelemetry={s.specialTelemetry}
