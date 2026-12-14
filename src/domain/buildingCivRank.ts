@@ -2,17 +2,33 @@
 import { civByEn, type Core } from '../data';
 import { buildingAge, militaryTechAge } from './availabilityAge';
 import {
-  BUILDING_RANK_COL_META_BY_KEY, BUILDING_RANK_METRIC_COLS, buildingRankAgeBounds, buildingRankCategory,
-  buildingRankVisibleCols, buildBuildingRankConstructionHref, buildBuildingRankGarrisonHref, buildBuildingRankSimHref,
-  filterBuildingCivRankRows, formatBuildingRankMetric, GARRISON_HOST_SET, isBuildingRankBestCell,
-  quantizeBuildingRankMetric, sortBuildingCivRankRows, supportsBuildingCivRank,
-  type BuildingOpenSlot, type BuildingRankCategory, type BuildingRankColMeta, type BuildingRankMetricCol,
-  type BuildingRankSortCol, type SortDir,
+  BUILDING_RANK_COL_META_BY_KEY,
+  BUILDING_RANK_METRIC_COLS,
+  buildingRankAgeBounds,
+  buildingRankCategory,
+  buildingRankVisibleCols,
+  buildBuildingRankConstructionHref,
+  buildBuildingRankGarrisonHref,
+  buildBuildingRankSimHref,
+  filterBuildingCivRankRows,
+  formatBuildingRankMetric,
+  GARRISON_HOST_SET,
+  isBuildingRankBestCell,
+  quantizeBuildingRankMetric,
+  sortBuildingCivRankRows,
+  supportsBuildingCivRank,
+  type BuildingOpenSlot,
+  type BuildingRankCategory,
+  type BuildingRankColMeta,
+  type BuildingRankMetricCol,
+  type BuildingRankSortCol,
+  type SortDir,
 } from './buildingCivRankMeta';
 import { buildingSimTechs, simulateBuilding } from './buildingSim';
 import { computeCivRankSummary, extractCommonRankTags, finiteOr, fmtTrim, RANK_EPS, type CivRankChampionItem } from './civRankShared';
 import { civStatus } from './civStatus';
 import { evaluateFarmFood, type FarmFoodEvaluation, type FarmFoodStatus } from './foodAmountFacts';
+import { TOWN_CENTER_ID } from './buildTimeFacts';
 import { calculateConstruction, constructionTechs, DEFAULT_CONSTRUCTION } from './construction';
 import { clampBonusDamageResistance } from './damageCore';
 import { DAT } from './datEffects';
@@ -22,41 +38,121 @@ import { BUILDING_EFFECTS, GENERIC_FX, genericBuildingTriggerReqs } from './effe
 import { collectRankSources, rankSourceTitle, type AutoGroup, type RankExplanation } from './rankSource';
 import { applicableSimCostTechs, buildSimEffectiveCost, presetCostTechIds } from './simEffectiveCost';
 import { makeSimContext, type SimContext } from './simulator';
-import type { Building, StatSet, Tech, Trees } from './types';
+import type { Building, Cost, StatSet, Tech, Trees } from './types';
 
 export {
-  BUILDING_RANK_COL_META_BY_KEY, BUILDING_RANK_METRIC_COLS, buildingRankAgeBounds, buildingRankCategory,
-  buildingRankVisibleCols, buildBuildingRankConstructionHref, buildBuildingRankGarrisonHref, buildBuildingRankSimHref,
-  filterBuildingCivRankRows, formatBuildingRankMetric, isBuildingRankBestCell, quantizeBuildingRankMetric,
-  sortBuildingCivRankRows, supportsBuildingCivRank,
-  type BuildingOpenSlot, type BuildingRankCategory, type BuildingRankColMeta, type BuildingRankMetricCol,
-  type BuildingRankSortCol, type SortDir,
+  BUILDING_RANK_COL_META_BY_KEY,
+  BUILDING_RANK_METRIC_COLS,
+  buildingRankAgeBounds,
+  buildingRankCategory,
+  buildingRankVisibleCols,
+  buildBuildingRankConstructionHref,
+  buildBuildingRankGarrisonHref,
+  buildBuildingRankSimHref,
+  filterBuildingCivRankRows,
+  formatBuildingRankMetric,
+  isBuildingRankBestCell,
+  quantizeBuildingRankMetric,
+  sortBuildingCivRankRows,
+  supportsBuildingCivRank,
+  type BuildingOpenSlot,
+  type BuildingRankCategory,
+  type BuildingRankColMeta,
+  type BuildingRankMetricCol,
+  type BuildingRankSortCol,
+  type SortDir,
 };
 
-export interface BuildingGarrisonArrowEntry { baseProjectiles: number; maxProjectiles: number; garrisonTechIds: number[]; }
-export interface BuildingGarrisonArrowsState { status: 'idle' | 'loading' | 'ready' | 'error'; byCiv?: Readonly<Record<string, BuildingGarrisonArrowEntry>>; }
-export interface BuildingCivRankMissingTech { id: number; zh: string; age: number; }
+export interface BuildingGarrisonArrowEntry {
+  baseProjectiles: number;
+  maxProjectiles: number;
+  garrisonTechIds: number[];
+}
+export interface BuildingGarrisonArrowsState {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  byCiv?: Readonly<Record<string, BuildingGarrisonArrowEntry>>;
+}
+export interface BuildingCivRankMissingTech {
+  id: number;
+  zh: string;
+  age: number;
+}
 export type BuildingCivRankChampion = CivRankChampionItem<BuildingRankMetricCol>;
-export interface BuildingCivRankContext { core: Core; trees: Trees; }
+export interface BuildingCivRankContext {
+  core: Core;
+  trees: Trees;
+}
+
+export interface BuildingCivRankRawMetrics {
+  readonly hp: number | null;
+  readonly ma: number | null;
+  readonly pa: number | null;
+  readonly atk: number | null;
+  readonly rng: number | null;
+  readonly gar: number | null;
+  readonly los: number | null;
+}
 
 export interface BuildingCivRankRow {
-  civ: string; civZh: string; earlyUnlock: boolean; food: number | null; foodStatus: FarmFoodStatus | null;
-  foodReason: string | null; foodFact: FarmFoodEvaluation | null; hp: number; autoSources?: AutoGroup<'hp'>[];
-  atk: number | null; rof: number | null; rng: number | null; ma: number; pa: number; barm: number;
-  gar: number | null; baseProj: number | null; maxProj: number | null; totalCost: number;
-  stone: number | null; gold: number | null; bt: number | null; btReason: string | null; estimatedCost: boolean;
-  readonly bdr: number; readonly regenPerMin: number; missingTechs: BuildingCivRankMissingTech[]; tags: string[];
-  simTechIds: number[]; garrisonTechIds: number[]; constructionTechIds: number[];
+  civ: string;
+  civZh: string;
+  earlyUnlock: boolean;
+  food: number | null;
+  foodStatus: FarmFoodStatus | null;
+  foodReason: string | null;
+  foodFact: FarmFoodEvaluation | null;
+  hp: number;
+  autoSources?: AutoGroup<'hp'>[];
+  atk: number | null;
+  rof: number | null;
+  rng: number | null;
+  ma: number;
+  pa: number;
+  barm: number;
+  gar: number | null;
+  los: number | null;
+  baseProj: number | null;
+  maxProj: number | null;
+  totalCost: number;
+  costBreakdown: Cost;
+  rawMetrics: BuildingCivRankRawMetrics;
+  stone: number | null;
+  gold: number | null;
+  bt: number | null;
+  btReason: string | null;
+  estimatedCost: boolean;
+  readonly bdr: number;
+  readonly regenPerMin: number;
+  missingTechs: BuildingCivRankMissingTech[];
+  tags: string[];
+  simTechIds: number[];
+  garrisonTechIds: number[];
+  constructionTechIds: number[];
 }
 
 export interface BuildingCivRankResult {
-  buildingId: number; buildingZh: string; category: BuildingRankCategory; isGarrisonHost: boolean; age: number;
-  minAge: number; standardAge: number; availableAges: number[]; totalCivCount: number;
-  defaultSortCol: BuildingRankMetricCol; visibleCols: readonly BuildingRankMetricCol[];
-  sortableCols: readonly BuildingRankMetricCol[]; openSlots: readonly BuildingOpenSlot[]; desktopMinWidthPx: number;
-  garrisonStatus: BuildingGarrisonArrowsState['status']; rows: BuildingCivRankRow[];
-  bestValues: Partial<Record<BuildingRankMetricCol, number>>; champions: BuildingCivRankChampion[];
-  commonTags: string[]; hasEstimatedCost: boolean; hasValidConstruction: boolean; moveSpeedTechNames: string[];
+  buildingId: number;
+  buildingZh: string;
+  category: BuildingRankCategory;
+  isGarrisonHost: boolean;
+  age: number;
+  minAge: number;
+  standardAge: number;
+  availableAges: number[];
+  totalCivCount: number;
+  defaultSortCol: BuildingRankMetricCol;
+  visibleCols: readonly BuildingRankMetricCol[];
+  sortableCols: readonly BuildingRankMetricCol[];
+  openSlots: readonly BuildingOpenSlot[];
+  desktopMinWidthPx: number;
+  garrisonStatus: BuildingGarrisonArrowsState['status'];
+  rows: BuildingCivRankRow[];
+  bestValues: Partial<Record<BuildingRankMetricCol, number>>;
+  champions: BuildingCivRankChampion[];
+  commonTags: string[];
+  hasEstimatedCost: boolean;
+  hasValidConstruction: boolean;
+  moveSpeedTechNames: string[];
 }
 
 const MIN_CIV_COL_PX = 200;
@@ -82,8 +178,14 @@ function findGenericBuildingCandidates(simCtx: SimContext, b: Building): Tech[] 
     const cached = byBuilding.get(b);
     if (cached) return cached;
   }
-  const out: Tech[] = [], seen = new Set<number>();
-  const add = (t: Tech | undefined) => { if (t && t.type !== 'UniqueTech' && !seen.has(t.id)) { seen.add(t.id); out.push(t); } };
+  const out: Tech[] = [],
+    seen = new Set<number>();
+  const add = (t: Tech | undefined) => {
+    if (t && t.type !== 'UniqueTech' && !seen.has(t.id)) {
+      seen.add(t.id);
+      out.push(t);
+    }
+  };
   for (const [en, rules] of Object.entries(BUILDING_EFFECTS)) if (rules.some(([pred]) => pred(b))) add(simCtx.techByEn[en]);
   for (const g of GENERIC_FX) {
     if (!g.b || !g.pred(b)) continue;
@@ -110,7 +212,11 @@ function uniqueTechsForCiv(techs: readonly Tech[], civ: string): readonly Tech[]
     byCiv = new Map();
     for (const t of techs) {
       if (t.type !== 'UniqueTech') continue;
-      for (const c of t.civs) { const list = byCiv.get(c) ?? []; list.push(t); byCiv.set(c, list); }
+      for (const c of t.civs) {
+        const list = byCiv.get(c) ?? [];
+        list.push(t);
+        byCiv.set(c, list);
+      }
     }
     uniqueTechsByCivCache.set(techs, byCiv);
   }
@@ -118,8 +224,17 @@ function uniqueTechsForCiv(techs: readonly Tech[], civ: string): readonly Tech[]
 }
 
 function deriveUniqueTechTags(
-  ctx: BuildingCivRankContext, simCtx: SimContext, b: Building, civ: string, age: number, category: BuildingRankCategory,
-  hasValidConstruction: boolean, st: Record<string, number>, sel: ReadonlySet<number>, costPresetIds: ReadonlySet<number>, fullStats: StatSet,
+  ctx: BuildingCivRankContext,
+  simCtx: SimContext,
+  b: Building,
+  civ: string,
+  age: number,
+  category: BuildingRankCategory,
+  hasValidConstruction: boolean,
+  st: Record<string, number>,
+  sel: ReadonlySet<number>,
+  costPresetIds: ReadonlySet<number>,
+  fullStats: StatSet,
 ): BuildingTechTag[] {
   const tags: BuildingTechTag[] = [];
   const add = (text: string) => tags.push({ text });
@@ -127,7 +242,9 @@ function deriveUniqueTechTags(
     if (!st['t' + t.id] || militaryTechAge(civ, t.id, t.age) > age) continue;
     const dt = DAT.techs[t.en];
     const matchingRules = (dt?.rules ?? []).filter((r) => r.b && r.t.includes(b.id));
-    const genericRules = GENERIC_FX.filter((g) => g.b && g.age <= age && (!g.civs || g.civs.includes(civ)) && g.pred(b) && genericBuildingTriggerReqs(g, b).join(',') === t.en);
+    const genericRules = GENERIC_FX.filter(
+      (g) => g.b && g.age <= age && (!g.civs || g.civs.includes(civ)) && g.pred(b) && genericBuildingTriggerReqs(g, b).join(',') === t.en,
+    );
     const ecoHits = (dt?.eco ?? []).filter((e) => e.t?.includes(b.id));
     const hasPoison = DAT.projectilePoison?.[t.en]?.buildings.includes(b.id) ?? false;
     const guidanceScope = getProjectileGuidanceScope(t.en);
@@ -138,11 +255,13 @@ function deriveUniqueTechTags(
       const without = new Set(sel);
       without.delete(t.id);
       if (displayedStatsDiffer(fullStats, simulateBuilding(simCtx, b, civ, age, without), category, hasValidConstruction)) add(`${t.zh}（已计入）`);
-      else if (matchingRules.some((r) => r.fx.some((f) => f.s === 'rof')) || genericRules.some((g) => g.fx.some((f) => f.s === 'rof'))) add(`未计入：攻速加快 · ${t.zh}`);
+      else if (matchingRules.some((r) => r.fx.some((f) => f.s === 'rof')) || genericRules.some((g) => g.fx.some((f) => f.s === 'rof')))
+        add(`未计入：攻速加快 · ${t.zh}`);
     }
     const extraProj = ecoHits.find((e) => e.a === 102 && e.op === 'add' && e.v > 0);
     if (extraProj) tags.push({ text: `额外箭矢 +${fmtTrim(extraProj.v, 2)} · ${t.zh}`, arrow: true });
-    if (ecoHits.some((e) => e.a === 104 && e.v > 0) && ecoHits.some((e) => e.a === 106 && e.v < 0) && costPresetIds.has(t.id)) add(`${t.zh} · 石料改木材（已计入造价）`);
+    if (ecoHits.some((e) => e.a === 104 && e.v > 0) && ecoHits.some((e) => e.a === 106 && e.v < 0) && costPresetIds.has(t.id))
+      add(`${t.zh} · 石料改木材（已计入造价）`);
     const regen = ecoHits.find((e) => e.a === 109 && e.v > 0);
     if (regen) add(`未计入：每分钟回复 ${fmtTrim(regen.v, 2)} 生命 · ${t.zh}`);
     const blast = ecoHits.find((e) => e.a === 22 && e.v > 0);
@@ -156,21 +275,31 @@ function deriveUniqueTechTags(
   return tags;
 }
 
-type BuildingRankBase = Omit<BuildingCivRankResult, 'rows' | 'garrisonStatus' | 'sortableCols' | 'commonTags' | 'bestValues' | 'champions'> & {
+export type BuildingRankBase = Omit<BuildingCivRankResult, 'rows' | 'garrisonStatus' | 'sortableCols' | 'commonTags' | 'bestValues' | 'champions'> & {
   entries: { row: BuildingCivRankRow; rawTags: BuildingTechTag[] }[];
 };
 
 export const buildBuildingCivRank = (
-  ctx: BuildingCivRankContext, b: Building, requestedAge = 4, garrisonArrows: BuildingGarrisonArrowsState = { status: 'idle' }, explain?: RankExplanation,
+  ctx: BuildingCivRankContext,
+  b: Building,
+  requestedAge = 4,
+  garrisonArrows: BuildingGarrisonArrowsState = { status: 'idle' },
+  explain?: RankExplanation,
 ): BuildingCivRankResult => projectBuildingCivRank(buildBuildingCivRankBase(ctx, b, requestedAge, explain), garrisonArrows);
 
 const simContextCache = new WeakMap<readonly Tech[], WeakMap<BuildingCivRankContext['trees'], SimContext>>();
 function cachedSimContext(ctx: BuildingCivRankContext): SimContext {
   if (!Object.isFrozen(ctx.core.techs)) return makeSimContext(ctx.core.techs, ctx.trees);
   let byTrees = simContextCache.get(ctx.core.techs);
-  if (!byTrees) { byTrees = new WeakMap(); simContextCache.set(ctx.core.techs, byTrees); }
+  if (!byTrees) {
+    byTrees = new WeakMap();
+    simContextCache.set(ctx.core.techs, byTrees);
+  }
   let simCtx = byTrees.get(ctx.trees);
-  if (!simCtx) { simCtx = makeSimContext(ctx.core.techs, ctx.trees); byTrees.set(ctx.trees, simCtx); }
+  if (!simCtx) {
+    simCtx = makeSimContext(ctx.core.techs, ctx.trees);
+    byTrees.set(ctx.trees, simCtx);
+  }
   return simCtx;
 }
 
@@ -179,53 +308,137 @@ export function buildBuildingCivRankBase(ctx: BuildingCivRankContext, b: Buildin
   const simCtx = cachedSimContext(ctx);
   const { minAge, standardAge, availableAges } = buildingRankAgeBounds(b, ctx.trees);
   const age = Math.max(minAge, Math.min(4, Math.floor(Number.isFinite(requestedAge) ? requestedAge : 4)));
-  const category = buildingRankCategory(b), isGarrisonHost = GARRISON_HOST_SET.has(b.id), visibleCols = buildingRankVisibleCols(b);
-  const genericCandidates = findGenericBuildingCandidates(simCtx, b), unionGenericTechs = new Map<number, Tech>();
+  const category = buildingRankCategory(b),
+    isGarrisonHost = GARRISON_HOST_SET.has(b.id),
+    visibleCols = buildingRankVisibleCols(b);
+  const genericCandidates = findGenericBuildingCandidates(simCtx, b),
+    unionGenericTechs = new Map<number, Tech>();
 
-  const pending: { civ: string; civZh: string; st: Record<string, number>; sel: Set<number>; costPresetIds: Set<number>; fullStats: StatSet; row: BuildingCivRankRow; rawTags: BuildingTechTag[] }[] = [];
+  const uniqueCivs = [...new Set(b.civs)];
+  const finiteOrNull = (value: number): number | null => (Number.isFinite(value) ? value : null);
+  const pending: {
+    civ: string;
+    civZh: string;
+    st: Record<string, number>;
+    sel: Set<number>;
+    costPresetIds: Set<number>;
+    fullStats: StatSet;
+    row: BuildingCivRankRow;
+    rawTags: BuildingTechTag[];
+  }[] = [];
   let hasValidConstruction = false;
 
-  for (const civ of b.civs.filter((c) => buildingAge(b, c, ctx.trees) <= age)) {
-    const info = civByEn(civ), civZh = info?.zh ?? civ, st = civStatus(ctx.trees, civ);
-    const avail = buildingSimTechs(simCtx, b, civ), costTechs = applicableSimCostTechs(simCtx, b, civ), costPresetIds = presetCostTechIds(costTechs, age);
+  for (const civ of uniqueCivs.filter((c) => buildingAge(b, c, ctx.trees) <= age)) {
+    const info = civByEn(civ),
+      civZh = info?.zh ?? civ,
+      st = civStatus(ctx.trees, civ);
+    const avail = buildingSimTechs(simCtx, b, civ),
+      costTechs = applicableSimCostTechs(simCtx, b, civ),
+      costPresetIds = presetCostTechIds(costTechs, age);
     const sel = new Set<number>([...avail.filter((x) => x.ef && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id), ...costPresetIds]);
-    const sources = explain && collectRankSources((f) => f.s === 'hp'), team = new Set<number>();
+    const sources = explain && collectRankSources((f) => f.s === 'hp'),
+      team = new Set<number>();
     explain?.onEvent?.('full', civ);
     const S = simulateBuilding(simCtx, b, civ, age, sel, team, sources && { onApplied: sources.onApplied });
     const autoSources = sources?.candidates().flatMap(({ origin, fx }): AutoGroup<'hp'>[] => {
       explain?.onEvent?.('omit', civ, origin.key);
       const { hp: before } = simulateBuilding(simCtx, b, civ, age, sel, team, { omit: origin.key });
       if (!Number.isFinite(before) || !Number.isFinite(S.hp) || quantizeBuildingRankMetric('hp', before) === quantizeBuildingRankMetric('hp', S.hp)) return [];
-      return [{ key: origin.key, kind: origin.kind, age, title: rankSourceTitle(origin.kind === 'own-team' && info?.tb ? info.tb : origin.note, age, fx), diffs: [{ col: 'hp', before, after: S.hp }], notes: [] }];
+      return [
+        {
+          key: origin.key,
+          kind: origin.kind,
+          age,
+          title: rankSourceTitle(origin.kind === 'own-team' && info?.tb ? info.tb : origin.note, age, fx),
+          diffs: [{ col: 'hp', before, after: S.hp }],
+          notes: [],
+        },
+      ];
     });
     const eff = buildSimEffectiveCost(b, 'building', civ, age, sel, costTechs);
     const estimatedCost = costTechs.some((c) => c.partial || !c.supported) || eff.undecodedTechNames.length > 0 || eff.unsupportedDiscountLabels.length > 0;
 
-    const baseCfg = { ...DEFAULT_CONSTRUCTION, buildingId: b.id, civ, age, builders: '1', techs: [] as number[] };
-    const constructionTechIds = constructionTechs(ctx, baseCfg).map((t) => t.id).sort((a, c) => a - c);
+    const baseCfg = {
+      ...DEFAULT_CONSTRUCTION,
+      buildingId: b.id,
+      civ,
+      age,
+      hasTownCenter: !(b.id === TOWN_CENTER_ID && age === 1),
+      builders: '1',
+      techs: [] as number[],
+    };
+    const constructionTechIds = constructionTechs(ctx, baseCfg)
+      .map((t) => t.id)
+      .sort((a, c) => a - c);
     const constructionRes = calculateConstruction(ctx, { ...baseCfg, techs: constructionTechIds });
     const bt = constructionRes.single !== null && Number.isFinite(constructionRes.single) ? constructionRes.single : null;
     if (bt !== null) hasValidConstruction = true;
     const foodFact = b.id === 50 ? evaluateFarmFood(ctx, civ, age) : null;
+    const los = finiteOrNull(S.los);
+    const rawMetrics: BuildingCivRankRawMetrics = {
+      hp: finiteOrNull(S.hp),
+      ma: finiteOrNull(S.ma),
+      pa: finiteOrNull(S.pa),
+      atk: finiteOrNull(S.atk),
+      rng: finiteOrNull(S.rng),
+      gar: finiteOrNull(S.gar),
+      los,
+    };
 
     for (const item of costTechs) {
-      if (item.tech.type !== 'UniqueTech' && item.supported && !item.partial && st['t' + item.tech.id] && militaryTechAge(civ, item.tech.id, item.tech.age) <= age) {
+      if (
+        item.tech.type !== 'UniqueTech' &&
+        item.supported &&
+        !item.partial &&
+        st['t' + item.tech.id] &&
+        militaryTechAge(civ, item.tech.id, item.tech.age) <= age
+      ) {
         unionGenericTechs.set(item.tech.id, item.tech);
       }
     }
     pending.push({
-      civ, civZh, st, sel, costPresetIds, fullStats: S, rawTags: [],
+      civ,
+      civZh,
+      st,
+      sel,
+      costPresetIds,
+      fullStats: S,
+      rawTags: [],
       row: {
-        civ, civZh, earlyUnlock: buildingAge(b, civ, ctx.trees) < standardAge,
-        food: foodFact?.value ?? null, foodStatus: foodFact?.status ?? null, foodReason: foodFact?.pendingReason ?? null, foodFact,
-        hp: finiteOr(S.hp), ...(autoSources?.length ? { autoSources } : {}),
-        atk: category === 'A' || category === 'B' ? finiteOr(S.atk) : null, rof: category === 'B' && Number.isFinite(S.rof) && S.rof > 0 ? S.rof : null,
-        rng: category === 'A' || category === 'B' ? finiteOr(S.rng) : null, ma: finiteOr(S.ma), pa: finiteOr(S.pa), barm: finiteOr(S.barm),
-        gar: category !== 'D' ? finiteOr(S.gar) : null, baseProj: null, maxProj: null, totalCost: finiteOr(costSum(eff.cost)),
-        stone: (b.cost.Stone ?? 0) > 0 ? finiteOr(eff.cost.Stone ?? 0) : null, gold: (b.cost.Gold ?? 0) > 0 ? finiteOr(eff.cost.Gold ?? 0) : null,
-        bt, btReason: bt === null ? (constructionRes.errors[0] ?? '当前条件暂不支持施工计算。') : null, estimatedCost,
-        bdr: clampBonusDamageResistance(S.bdr), regenPerMin: Number.isFinite(S.regenPerMin) && S.regenPerMin > 0 ? S.regenPerMin : 0,
-        missingTechs: [], tags: [], simTechIds: [...sel].sort((a, c) => a - c), garrisonTechIds: [], constructionTechIds,
+        civ,
+        civZh,
+        earlyUnlock: buildingAge(b, civ, ctx.trees) < standardAge,
+        food: foodFact?.value ?? null,
+        foodStatus: foodFact?.status ?? null,
+        foodReason: foodFact?.pendingReason ?? null,
+        foodFact,
+        hp: finiteOr(S.hp),
+        ...(autoSources?.length ? { autoSources } : {}),
+        atk: category === 'A' || category === 'B' ? finiteOr(S.atk) : null,
+        rof: category === 'B' && Number.isFinite(S.rof) && S.rof > 0 ? S.rof : null,
+        rng: category === 'A' || category === 'B' ? finiteOr(S.rng) : null,
+        ma: finiteOr(S.ma),
+        pa: finiteOr(S.pa),
+        barm: finiteOr(S.barm),
+        gar: category !== 'D' ? finiteOr(S.gar) : null,
+        los,
+        baseProj: null,
+        maxProj: null,
+        totalCost: finiteOr(costSum(eff.cost)),
+        costBreakdown: { ...eff.cost },
+        rawMetrics,
+        stone: (b.cost.Stone ?? 0) > 0 ? finiteOr(eff.cost.Stone ?? 0) : null,
+        gold: (b.cost.Gold ?? 0) > 0 ? finiteOr(eff.cost.Gold ?? 0) : null,
+        bt,
+        btReason: bt === null ? (constructionRes.errors[0] ?? '当前条件暂不支持施工计算。') : null,
+        estimatedCost,
+        bdr: clampBonusDamageResistance(S.bdr),
+        regenPerMin: Number.isFinite(S.regenPerMin) && S.regenPerMin > 0 ? S.regenPerMin : 0,
+        missingTechs: [],
+        tags: [],
+        simTechIds: [...sel].sort((a, c) => a - c),
+        garrisonTechIds: [],
+        constructionTechIds,
       },
     });
   }
@@ -245,17 +458,44 @@ export function buildBuildingCivRankBase(ctx: BuildingCivRankContext, b: Buildin
   const unionList = [...unionGenericTechs.values()].sort((a, c) => a.age - c.age || a.id - c.id);
 
   for (const entry of pending) {
-    entry.row.missingTechs = unionList.filter((t) => !(entry.st['t' + t.id] && militaryTechAge(entry.civ, t.id, t.age) <= age)).map((t) => ({ id: t.id, zh: t.zh, age: t.age }));
-    entry.rawTags = deriveUniqueTechTags(ctx, simCtx, b, entry.civ, age, category, hasValidConstruction, entry.st, entry.sel, entry.costPresetIds, entry.fullStats);
+    entry.row.missingTechs = unionList
+      .filter((t) => !(entry.st['t' + t.id] && militaryTechAge(entry.civ, t.id, t.age) <= age))
+      .map((t) => ({ id: t.id, zh: t.zh, age: t.age }));
+    entry.rawTags = deriveUniqueTechTags(
+      ctx,
+      simCtx,
+      b,
+      entry.civ,
+      age,
+      category,
+      hasValidConstruction,
+      entry.st,
+      entry.sel,
+      entry.costPresetIds,
+      entry.fullStats,
+    );
   }
 
   const openSlots: BuildingOpenSlot[] = ['sim', ...(isGarrisonHost ? ['garrison' as const] : []), ...(hasValidConstruction ? ['construction' as const] : [])];
   const fixedColsWidth = visibleCols.reduce((sum, col) => sum + BUILDING_RANK_COL_META_BY_KEY[col].widthPx, 0) + openSlots.length * OPEN_SLOT_PX;
   return {
-    buildingId: b.id, buildingZh: b.zh, category, isGarrisonHost, age, minAge, standardAge, availableAges,
-    totalCivCount: b.civs.length, defaultSortCol: 'hp', visibleCols, openSlots, desktopMinWidthPx: fixedColsWidth + MIN_CIV_COL_PX,
-    entries: pending.map(({ row, rawTags }) => ({ row, rawTags })), hasEstimatedCost: pending.some(({ row }) => row.estimatedCost),
-    hasValidConstruction, moveSpeedTechNames: findMoveSpeedTechNames(simCtx, b),
+    buildingId: b.id,
+    buildingZh: b.zh,
+    category,
+    isGarrisonHost,
+    age,
+    minAge,
+    standardAge,
+    availableAges,
+    totalCivCount: uniqueCivs.length,
+    defaultSortCol: 'hp',
+    visibleCols,
+    openSlots,
+    desktopMinWidthPx: fixedColsWidth + MIN_CIV_COL_PX,
+    entries: pending.map(({ row, rawTags }) => ({ row, rawTags })),
+    hasEstimatedCost: pending.some(({ row }) => row.estimatedCost),
+    hasValidConstruction,
+    moveSpeedTechNames: findMoveSpeedTechNames(simCtx, b),
   };
 }
 
@@ -271,9 +511,21 @@ export function projectBuildingCivRank(base: BuildingRankBase, arrows: BuildingG
       ...(arrow ? { baseProj: arrow.baseProjectiles, maxProj: arrow.maxProjectiles, garrisonTechIds: [...arrow.garrisonTechIds] } : {}),
     };
   });
-  const commonTags = extractCommonRankTags(projected, (r) => r.tags, (r, next) => { r.tags = next; });
+  const commonTags = extractCommonRankTags(
+    projected,
+    (r) => r.tags,
+    (r, next) => {
+      r.tags = next;
+    },
+  );
   const rows = sortBuildingCivRankRows(projected, meta.defaultSortCol, BUILDING_RANK_COL_META_BY_KEY[meta.defaultSortCol].bestDir);
   const sortableCols = meta.visibleCols.filter((col) => ((col !== 'baseProj' && col !== 'maxProj') || garrisonReady) && rows.some((r) => r[col] !== null));
-  const { bestValues, champions } = computeCivRankSummary(rows, sortableCols, BUILDING_RANK_COL_META_BY_KEY, quantizeBuildingRankMetric, formatBuildingRankMetric);
+  const { bestValues, champions } = computeCivRankSummary(
+    rows,
+    sortableCols,
+    BUILDING_RANK_COL_META_BY_KEY,
+    quantizeBuildingRankMetric,
+    formatBuildingRankMetric,
+  );
   return { ...meta, sortableCols, garrisonStatus, rows, bestValues, champions, commonTags };
 }

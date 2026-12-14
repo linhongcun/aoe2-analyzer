@@ -24,5 +24,6 @@ export {
   getFreeGarrisonTechs,
   partitionGarrisonTechs,
   readGeneralGarrison,
+  retainLegalGarrisonConfig,
   toggleGeneralGarrisonTech,
 } from './garrison/calculate';
