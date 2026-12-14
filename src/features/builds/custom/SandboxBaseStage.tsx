@@ -8,6 +8,7 @@ import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import type { SandboxBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
 import { Icon } from '../../../shared/ui/Icon';
+import { formatCashflowLabel } from './sandboxCashflowLabel';
 import { AGE_FULL_ZH } from '../timelineChartModel';
 
 const VIL_BUCKETS = [
@@ -229,14 +230,7 @@ export function SandboxBaseStage({ base, activeStep, core, onInspectStep }: Sand
                   const vInt = Math.round(ev.delta[r]);
                   return `${zh} ${vInt > 0 ? `+${vInt}` : vInt}`;
                 });
-              const labelZh =
-                ev.entityKind === 'building' && ev.entityId !== undefined
-                  ? core.buildingById[ev.entityId]?.zh ?? ev.labelZh
-                  : ev.entityKind === 'unit' && ev.entityId !== undefined
-                    ? core.unitById[ev.entityId]?.zh ?? ev.labelZh
-                    : ev.entityKind === 'tech' && ev.entityId !== undefined
-                      ? core.techById[ev.entityId]?.zh ?? ev.labelZh
-                      : ev.labelZh;
+              const labelZh = formatCashflowLabel(ev.labelZh, core);
               return (
                 <li key={ev.seq}>
                   <span>{labelZh}</span>

@@ -29,6 +29,7 @@ import {
   type TimelineView,
 } from '../timelineModel';
 import { OpeningLedgerSection } from './OpeningLedgerSection';
+import { formatCashflowLabel } from './sandboxCashflowLabel';
 
 const RES4: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const EPS = 1e-6;
@@ -316,7 +317,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
 
                   {isSelected && (
                     <div role="region" aria-label={`第 ${item.displayStepNo} 步详情`} className="tl-detail sbx-step-detail">
-                      {i === 0 && openingLedger && <OpeningLedgerSection ledger={openingLedger} />}
+                      {i === 0 && openingLedger && <OpeningLedgerSection ledger={openingLedger} core={core} />}
 
                       {siblings.length > 1 && (
                         <div className="sbx-detail-sametick" data-testid="sbx-detail-sametick">
@@ -445,7 +446,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
                                 {evs.map((ev) => (
                                   <div key={ev.seq} className="sbx-paid-ev">
                                     <span className="num nw">{formatSandboxClock(ev.atSec)}</span>
-                                    <span>{ev.labelZh}</span>
+                                    <span>{formatCashflowLabel(ev.labelZh, core)}</span>
                                     {RES4.filter((r) => Math.abs(ev.delta[r]) > 1e-6).map((r) => (
                                       <span key={r} className="num nw">
                                         {RES_ZH[r]} {fmtStockInt(ev.before[r])} 至 {fmtStockInt(ev.after[r])}（

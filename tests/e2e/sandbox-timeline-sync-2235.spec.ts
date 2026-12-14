@@ -62,10 +62,15 @@ test.describe('Issue #2235 · 沙盘方案同刻对齐阅读视图、滚动账�
     await expect(step23.getByTestId('sbx-fin-start')).toContainText('木材 25');
     await expect(step23.getByTestId('sbx-fin-pending')).toContainText('木材 35（不足）');
 
-    // 点击「待付 · 定位实付」直达 10:20.9（入库 +10、农田实付 -60、余 5 木）
+    // 点击「待付 · 定位实付」直达 10:20.9（入库 +10、农田实付 -60、余 5 木），严禁泄露原始实体 ID
     await step23.getByTestId('sbx-jump-paid-btn').first().click();
     await expect(page.getByTestId('sbx-clock-input')).toHaveValue('10:20.9');
-    await expect(step23.getByTestId('sbx-fin-paid')).toBeVisible();
+    const step23Paid = step23.getByTestId('sbx-fin-paid');
+    await expect(step23Paid).toBeVisible();
+    await expect(step23Paid).toContainText('农田');
+    const step23PaidText = (await step23Paid.textContent()) ?? '';
+    expect(step23PaidText).not.toContain('建筑 50');
+    expect(step23PaidText).not.toMatch(/(?:建筑|单位|科技|升级)\s+\d+/);
     await expect(step23.getByTestId('sbx-fin-current')).toContainText('木材 5');
 
     // 切回沙盘动画，核验 10:20.9 近 1 分钟木材滚动账本严格闭合无缺记录
@@ -121,6 +126,31 @@ test.describe('Issue #2235 · 沙盘方案同刻对齐阅读视图、滚动账�
     await seekClock(page, '24:38.4');
     await expect(page.getByTestId('sbx-base-army')).toContainText('已成军 11');
 
+    // 25:00 展开黄金与食物近 1 分钟滚动核账：严格显示中文兵种且无裸 ID、无 ×1 ×2 / ×1 ×3 重复乘数
+    await seekClock(page, '25:00');
+    await page.getByTestId('sbx-res-tile-gold').click();
+    const goldDetail = page.getByTestId('sbx-res-detail-gold');
+    await expect(goldDetail).toBeVisible();
+    const goldText = (await goldDetail.textContent()) ?? '';
+    expect(goldText).toContain('僧侣');
+    expect(goldText).toContain('骑士');
+    expect(goldText).not.toContain('单位 125');
+    expect(goldText).not.toContain('单位 38');
+    expect(goldText).not.toContain('×1 ×2');
+    expect(goldText).not.toContain('×1 ×3');
+    expect(goldText).not.toMatch(/(?:建筑|单位|科技|升级)\s+\d+/);
+
+    await page.getByTestId('sbx-res-tile-food').click();
+    const foodDetail = page.getByTestId('sbx-res-detail-food');
+    await expect(foodDetail).toBeVisible();
+    const foodText = (await foodDetail.textContent()) ?? '';
+    expect(foodText).toContain('村民');
+    expect(foodText).toContain('骑士');
+    expect(foodText).not.toContain('单位 38');
+    expect(foodText).not.toContain('×1 ×2');
+    expect(foodText).not.toContain('×1 ×3');
+    expect(foodText).not.toMatch(/(?:建筑|单位|科技|升级)\s+\d+/);
+
     // 25:00 显式终点送入 PK：A 方 11 骑士、排除 6 僧侣
     await page.getByTestId('cbo-horizon-duel-btn').click();
     const modal = page.getByTestId('sde-modal');
@@ -152,7 +182,7 @@ test.describe('Issue #2235 · 沙盘方案同刻对齐阅读视图、滚动账�
     await page.getByTestId('sbx-res-tile-wood').click();
     await expect(page.getByTestId('sbx-res-incomplete')).toHaveCount(0);
 
-    // 3. 骚扰次金补营 751.2 (12:31.2) / 751.3 (12:31.3) / 811.2 (13:31.2) 木账无缺记录
+    // 3. 骚扰次金补营 751.2 (12:31.2) / 751.3 (12:31.3) / 811.2 (13:31.2) 木账无缺记录，且基地此刻结算保留细分语义
     await openHash('/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30', {
       ready: '[data-testid="sbx-resource-ledger"]',
       viewport: { width: 1280, height: 900 },
@@ -161,6 +191,11 @@ test.describe('Issue #2235 · 沙盘方案同刻对齐阅读视图、滚动账�
     for (const clock of ['12:31.2', '12:31.3', '13:31.2']) {
       await seekClock(page, clock);
       await expect(page.getByTestId('sbx-res-incomplete'), `@${clock} 绝不误报缺记录`).toHaveCount(0);
+      if (clock === '12:31.2') {
+        const instant = page.getByTestId('sbx-base-instant-events');
+        await expect(instant).toBeVisible();
+        await expect(instant).toContainText('次金采矿营地');
+      }
     }
 
     // 4. 仅僧侣方案送入 PK 禁用出发按钮

@@ -11,6 +11,7 @@ import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import { computeRollingResourceLedger, type RollingResourceLedger } from '../../../domain/sandboxRollingLedger';
 import { StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { formatCashflowLabel } from './sandboxCashflowLabel';
 
 const RES_META: readonly { readonly key: Res; readonly zh: string; readonly short: string }[] = [
   { key: 'food', zh: '食物', short: '食' },
@@ -24,17 +25,6 @@ const fmtSignedInt = (n: number) => {
   if (!Number.isFinite(n)) return '—';
   const r = Math.round(n);
   return r > 0 ? `+${r.toLocaleString('en-US')}` : r.toLocaleString('en-US');
-};
-
-const formatCashflowLabel = (labelZh: string, core?: Core): string => {
-  if (!core) return labelZh;
-  const bMatch = /^建筑\s+(\d+)$/.exec(labelZh);
-  if (bMatch) return core.buildingById[Number(bMatch[1])]?.zh ?? labelZh;
-  const uMatch = /^单位\s+(\d+)$/.exec(labelZh);
-  if (uMatch) return core.unitById[Number(uMatch[1])]?.zh ?? labelZh;
-  const tMatch = /^科技\s+(\d+)$/.exec(labelZh);
-  if (tMatch) return core.techById[Number(tMatch[1])]?.zh ?? labelZh;
-  return labelZh;
 };
 
 export interface SandboxResourceLedgerProps {
@@ -225,7 +215,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, onSeekSec
                   <div className="sbx-chip-list">
                     {activeLedger.spendByPurpose.map((p) => (
                       <span key={p.labelZh} className="sbx-chip">
-                        <span>{formatCashflowLabel(p.labelZh, core)}</span>
+                        <span>{formatCashflowLabel(p.labelZh, core, { stripSingleCount: true })}</span>
                         {p.count > 1 && <span className="num nw">×{p.count}</span>}
                         <span className="num nw is-spend">-{fmtInt(p.amount)}</span>
                       </span>
