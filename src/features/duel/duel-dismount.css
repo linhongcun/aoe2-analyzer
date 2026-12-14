@@ -38,7 +38,9 @@
 #duel .duel-chart-leg-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #duel .duel-chart-swatch { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--color-text); }
 #duel .duel-chart-swatch.is-dashed { border-top-style: dashed; }
+#duel .duel-chart-swatch.is-dotted { border-top-style: dotted; }
 #duel .duel-chart-swatch.is-a { border-top-color: var(--color-accent-graphic); }
 #duel .duel-chart-swatch.is-b { border-top-color: var(--color-link); }
 #duel .duel-chart path.ln-a-mounted { stroke: var(--color-accent-graphic); stroke-width: 2.2; stroke-dasharray: 6 4; }
-#duel .duel-chart path.ln-b-mounted { stroke: var(--color-link); stroke-width: 2.2; stroke-dasharray: 6 4; }
+#duel .duel-chart path.ln-b { stroke-dasharray: 6 4; }
+#duel .duel-chart path.ln-b-mounted { stroke: var(--color-link); stroke-width: 2.2; stroke-dasharray: 2 3; }

@@ -185,7 +185,7 @@ test('issue 2145 E2E-3：等资源先选择再派生结果、桌面圆形互换�
     .toBe(`${beforeB}|${beforeA}`);
 });
 
-test('issue 2145 E2E-4：单兵各结果形态与混编结果头深色总览带、说明行首去点、窄屏看结果聚焦', async ({ page, openHash }) => {
+test('issue 2145 E2E-4：单兵各结果形态与混编结果头主题自适应卡头、说明行首去点、窄屏看结果聚焦', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   const cases = [
     { route: '/duel', engine: '2D 逐单位仿真' },
@@ -196,39 +196,43 @@ test('issue 2145 E2E-4：单兵各结果形态与混编结果头深色总览带�
     },
     {
       route: '/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=150&nb=150',
-      engine: '快速解析引擎',
+      engine: '快速解析',
     },
   ];
   for (const item of cases) {
-    await openHash(item.route, { ready: '#duel-res > h2.duel-win', viewport: { width: 1280, height: 900 } });
-    const head = page.locator('#duel-res > h2.duel-win');
+    await openHash(item.route, { ready: '[data-t="duel-outcome-head"]', viewport: { width: 1280, height: 900 } });
+    const head = page.locator('[data-t="duel-outcome-head"]').first();
     await expect(head.locator('[data-t="duel-engine-pill"]')).toHaveText(item.engine);
-    const [actualBg, expectedBg, noteText] = await page.evaluate(() => {
-      const h2 = document.querySelector('#duel-res > h2.duel-win')!;
+    const [actualBg, darkBg, durationText] = await page.evaluate(() => {
+      const header = document.querySelector('[data-t="duel-outcome-head"]')!;
       const probe = document.createElement('div');
       probe.style.backgroundColor = 'var(--color-bento-dark)';
       probe.style.display = 'none';
       document.body.append(probe);
-      const expected = getComputedStyle(probe).backgroundColor;
+      const dark = getComputedStyle(probe).backgroundColor;
       probe.remove();
-      return [getComputedStyle(h2).backgroundColor, expected, h2.querySelector('small.note')?.textContent?.replace(/\s+/g, '') ?? ''];
+      return [
+        getComputedStyle(header).backgroundColor,
+        dark,
+        header.querySelector('.duel-outcome-duration')?.textContent?.replace(/\s+/g, '') ?? '',
+      ];
     });
-    expect(actualBg, `${item.route} 结果标题背景`).toBe(expectedBg);
-    expect(noteText.startsWith('·'), `${item.route} 结果说明行首不应为 ·`).toBe(false);
+    expect(actualBg, `${item.route} 结果卡头不应沿用固定深色总览带`).not.toBe(darkBg);
+    expect(durationText.startsWith('·'), `${item.route} 结果说明行首不应为 ·`).toBe(false);
   }
 
   await openHash('/duel?m=mix', { ready: '[data-testid="mixed-result"]', viewport: { width: 1280, height: 900 } });
-  const mixBg = await page.evaluate(() => getComputedStyle(document.querySelector('.mix-result-head')!).backgroundColor);
-  expect(mixBg).toBe(await computedBentoDark(page));
+  const mixBg = await page.evaluate(() => getComputedStyle(document.querySelector('[data-t="duel-outcome-head"]')!).backgroundColor);
+  expect(mixBg).not.toBe(await computedBentoDark(page));
 
   await openHash('/duel', { ready: '#duel-res', viewport: { width: 390, height: 844 } });
   await page.locator('.duel-sticky-jump').click();
   await page.waitForFunction(
     () => {
-      const h2 = document.querySelector('#duel-res > h2.duel-win');
+      const h2 = document.querySelector('#duel-res h2.duel-win');
       if (!h2) return false;
       const top = h2.getBoundingClientRect().top;
-      return document.activeElement === h2 && top >= 60 && top < 120;
+      return document.activeElement === h2 && top >= 60 && top < 140;
     },
     undefined,
     { timeout: 5_000 },

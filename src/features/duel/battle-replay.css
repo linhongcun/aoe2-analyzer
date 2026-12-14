@@ -673,6 +673,50 @@
   border-color: var(--color-good);
   background: var(--color-good-soft);
 }
+
+.br-multi-dist {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 10px;
+}
+.br-multi-dist-row {
+  display: grid;
+  grid-template-columns: 52px minmax(80px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+}
+.br-multi-dist-label {
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+.br-multi-dist-bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+.br-multi-dist-bar i {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--color-muted);
+}
+.br-multi-dist-bar i.is-a {
+  background: var(--color-link);
+}
+.br-multi-dist-bar i.is-b {
+  background: var(--color-warn);
+}
+.br-multi-dist-bar i.is-draw {
+  background: var(--color-good);
+}
+.br-multi-dist-value {
+  color: var(--color-text-2);
+}
+
 .br-multi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

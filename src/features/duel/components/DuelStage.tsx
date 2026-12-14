@@ -21,6 +21,7 @@ import { summarizeGroup, summarizeOneVOne, summarizeSim2dGroup, summarizeSim2dOn
 import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, singleDuelHasModeledSplash } from '../logic/friendlyFireView';
 import {
   buildSim2dKiteSummary,
+  deriveSim2dOpeningSummary,
   formatSim2dFallback,
   formatSim2dWorkerErrorFallback,
   nextRandomSeed,
@@ -127,7 +128,22 @@ export function DuelStage({
   );
 
   const batchBaseSig = bothAvail
-    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, economyKey, kA, kB, A.relics, B.relics, Number(effectiveFf), envView.elevation, envView.effectiveTf, seed].join('|')
+    ? [
+        mode,
+        fmtSide(A.spec),
+        fmtSide(B.spec),
+        na,
+        nb,
+        economyKey,
+        kA,
+        kB,
+        A.relics,
+        B.relics,
+        Number(effectiveFf),
+        envView.elevation,
+        envView.effectiveTf,
+        seed,
+      ].join('|')
     : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
@@ -184,20 +200,20 @@ export function DuelStage({
     if (!activeSnap || runState.eligibilityFallback || runState.workerError) return null;
     const { meta, outcome: raw } = activeSnap;
     const replay = raw.replay;
-    if (!replay) return null;
-    const vm = buildSim2dReplayViewModel({
-      kind: meta.mode === '1' ? 'one' : 'group',
-      summary: raw.summary,
-      replay,
-      aRows: meta.aRows,
-      bRows: meta.bRows,
-      aCivZh: civByEn(meta.A.civ)?.zh ?? meta.A.civ,
-      bCivZh: civByEn(meta.B.civ)?.zh ?? meta.B.civ,
-      envView: meta.envView,
-    });
+    const vm = replay
+      ? buildSim2dReplayViewModel({
+          kind: meta.mode === '1' ? 'one' : 'group',
+          summary: raw.summary,
+          replay,
+          aRows: meta.aRows,
+          bRows: meta.bRows,
+          aCivZh: civByEn(meta.A.civ)?.zh ?? meta.A.civ,
+          bCivZh: civByEn(meta.B.civ)?.zh ?? meta.B.civ,
+          envView: meta.envView,
+        })
+      : undefined;
     const kiteSummary = buildSim2dKiteSummary(raw.summary, meta.aRows, meta.bRows, replay);
-    const stickySummary =
-      meta.mode === '1' ? summarizeSim2dOneVOne(meta.A, meta.B, raw.summary) : summarizeSim2dGroup(meta.A, meta.B, raw.summary);
+    const stickySummary = meta.mode === '1' ? summarizeSim2dOneVOne(meta.A, meta.B, raw.summary) : summarizeSim2dGroup(meta.A, meta.B, raw.summary);
     return {
       meta,
       outcome: {
@@ -205,7 +221,15 @@ export function DuelStage({
         configSig: activeSnap.sig,
         seed: meta.seed,
         isCustomSeed: meta.isCustomSeed,
-        sim2d: { summary: raw.summary, replay, viewModel: vm, kiteSummary, opening: vm.opening, activeSim2dMechs: meta.activeMechs },
+        sim2d: {
+          summary: raw.summary,
+          replay,
+          viewModel: vm,
+          kiteSummary,
+          opening: vm?.opening ?? deriveSim2dOpeningSummary(raw.summary, meta.aRows, meta.bRows),
+          replayUnavailable: !replay,
+          activeSim2dMechs: meta.activeMechs,
+        },
         stickySummary,
       },
     };
@@ -254,6 +278,16 @@ export function DuelStage({
   const resolvedBundle = fallbackBundle ?? sim2dBundle;
   const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
   const handleRetrySeed = () => onChangeSeed(nextRandomSeed(seed));
+  const focusConfigControls = () => {
+    const targetId = mode === 'n' ? 'duel-na' : mode === 'r' || mode === 'w' ? 'duel-bud' : mode === 't' ? 'duel-vil' : 'duel-a-unit';
+    const el = document.getElementById(targetId) ?? document.getElementById('duel-a-unit');
+    if (!el) return;
+    el.scrollIntoView({
+      block: 'center',
+      behavior: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+  };
   const envFallbackKind =
     runState.eligibilityFallback?.reason === 'over-unit-cap'
       ? 'over-unit-cap'
@@ -296,8 +330,20 @@ export function DuelStage({
         </div>
       ) : budgetErrorParts ? (
         <div id="duel-res" className="posbox" role="alert" ref={setResEl}>
-          <h2 ref={resHeadingRef} tabIndex={-1}>群战结果未生成</h2>
-          <p>{budgetErrorParts.map((p, i) => (p.num ? <span key={i} className="num nw">{p.text}</span> : p.text))}</p>
+          <h2 ref={resHeadingRef} tabIndex={-1}>
+            群战结果未生成
+          </h2>
+          <p>
+            {budgetErrorParts.map((p, i) =>
+              p.num ? (
+                <span key={i} className="num nw">
+                  {p.text}
+                </span>
+              ) : (
+                p.text
+              ),
+            )}
+          </p>
           <span className="sr-only">{formatDuelBudgetErrorText(budgetErrorParts)}</span>
         </div>
       ) : !resolvedBundle ? (
@@ -306,6 +352,7 @@ export function DuelStage({
         </div>
       ) : resolvedBundle.meta.mode === '1' ? (
         <OneVOne
+          ctx={ctx}
           A={resolvedBundle.meta.A}
           B={resolvedBundle.meta.B}
           outcome={resolvedBundle.outcome}
@@ -317,15 +364,19 @@ export function DuelStage({
           batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}
+          onBackToConfig={focusConfigControls}
         />
       ) : (
         <Group
+          ctx={ctx}
           A={resolvedBundle.meta.A}
           B={resolvedBundle.meta.B}
           na={resolvedBundle.meta.na}
           nb={resolvedBundle.meta.nb}
           bud={resolvedBundle.meta.bud}
-          budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : 'r'}
+          budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : resolvedBundle.meta.mode === 't' ? 't' : 'r'}
+          vils={resolvedBundle.meta.vils}
+          mins={resolvedBundle.meta.mins}
           outcome={resolvedBundle.outcome}
           envView={resolvedBundle.meta.envView}
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
@@ -337,6 +388,7 @@ export function DuelStage({
           batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}
+          onBackToConfig={focusConfigControls}
         />
       )}
     </>

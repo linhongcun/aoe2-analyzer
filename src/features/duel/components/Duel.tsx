@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useNavigationType, useSearchParams } from 're
 import { isChampiUnit } from '../../../domain/champiCounters';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { damageByClass } from '../../../domain/duel';
-import { buildDuelBudgetErrorParts, isDuelExcludedUnit, replaceDuelUnitId, resolveSideBudgetCount } from '../../../domain/duelBudget';
+import { buildDuelBudgetErrorParts, isDuelExcludedUnit, resolveSideBudgetCount } from '../../../domain/duelBudget';
 import {
   canonDuelEnv,
   canonDuelFriendlyFire,
@@ -40,7 +40,8 @@ import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/use
 import '../duel-headings.css';
 import '../duel-d2.css';
 import { buildEnterMixedParams, formatBreakEvenSide, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
-import { setDuelEqualModeMemory,
+import {
+  setDuelEqualModeMemory,
   syncDuelModeMemoryValues,
   createDuelModeMemory,
   duelGroupSourceText,
@@ -59,10 +60,11 @@ import { singleSideInvestment } from '../logic/duelInvestment';
 import { canonicalizeDuelSide, isUnavail, resolve, type DuelAutoSwitchInfo, type DuelNoticeAction, type SideState } from '../logic/duelSide';
 import { swapSingleDuelParams } from '../logic/duelSwap';
 import { singleDuelHasModeledSplash } from '../logic/friendlyFireView';
+import { DEF_A, DEF_B, FULL_DAMAGE, parseDuelSpec, SIMPLE_DAMAGE } from '../logic/duelPageDefaults';
 import { AgeComparison } from './AgeComparison';
 import { BreakEven } from './BreakEven';
-import { DamageBreakdown } from './DamageBreakdown';
 import { SingleDuelSummaryCard } from './DuelComparison';
+import { DuelConfigShare } from './DuelConfigShare';
 import { DuelLinkNotices } from './DuelContextBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelModelNote } from './DuelModelNote';
@@ -74,16 +76,6 @@ import { pairBatchQtyPatch } from './DuelTradeAndBudget';
 import { MixedDuel } from './MixedDuel';
 import { UpgradeComparison } from './UpgradeComparison';
 import { useDuelNumericState } from './useDuelNumericState';
-
-const DEF_A: SideSpec = { uid: 569, civ: 'Franks', age: 4, techs: 'f' };
-const DEF_B: SideSpec = { uid: 359, civ: 'Japanese', age: 4, techs: 'f' };
-const SIMPLE_DAMAGE = '伤害 = max(1, Σ max(0, 攻击类别 − 对应护甲类别))';
-const FULL_DAMAGE = '伤害 = max(1, Σ max(min(0, 攻击类别), 攻击类别 − 对应护甲类别))';
-
-const parseDuelSpec = (raw: string | null, fallback: SideSpec, preserveExcluded: boolean): SideSpec => {
-  const spec = parseSide(raw, fallback);
-  return preserveExcluded ? spec : { ...spec, uid: replaceDuelUnitId(spec.uid) };
-};
 
 export default function Duel() {
   const resources = useCoreTrees();
@@ -129,7 +121,12 @@ function DuelCalculator({
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const hasUpgrade = ['base', 'fixed', 'basev', 'baser', 'fixedr'].some((key) => sp.has(key));
-  const linkState = location.state as { duelLinkInvalid?: boolean; duelUnitReplaced?: boolean; duelParamsAdjusted?: unknown; duelMixedQtyNotice?: unknown } | null;
+  const linkState = location.state as {
+    duelLinkInvalid?: boolean;
+    duelUnitReplaced?: boolean;
+    duelParamsAdjusted?: unknown;
+    duelMixedQtyNotice?: unknown;
+  } | null;
   const linkStateAdjusted = useMemo(() => readLinkAdjustedParams(linkState?.duelParamsAdjusted), [linkState?.duelParamsAdjusted]);
   const mixedQtyNotice = typeof linkState?.duelMixedQtyNotice === 'string' ? linkState.duelMixedQtyNotice : '';
   const aParam = sp.get('a'),
@@ -144,14 +141,21 @@ function DuelCalculator({
   const invalidLink = (linkState?.duelLinkInvalid ?? false) || techFieldInvalid(aParam) || techFieldInvalid(bParam) || uidInvalid;
   const unitReplaced =
     (linkState?.duelUnitReplaced ?? false) ||
-    (!hasUpgrade && [aParam, bParam].some((raw) => {
-      const uid = rawUid(raw);
-      return uid !== null && isDuelExcludedUnit(uid);
-    }));
+    (!hasUpgrade &&
+      [aParam, bParam].some((raw) => {
+        const uid = rawUid(raw);
+        return uid !== null && isDuelExcludedUnit(uid);
+      }));
 
   const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   const productionContext = useMemo(() => (core && trees ? { core, trees } : null), [core, trees]);
-  reconcileDuelModeMemory(modeMemory, sp, navigationType, location.key, typeof window !== 'undefined' ? (window.history.state as { idx?: number } | null)?.idx : null);
+  reconcileDuelModeMemory(
+    modeMemory,
+    sp,
+    navigationType,
+    location.key,
+    typeof window !== 'undefined' ? (window.history.state as { idx?: number } | null)?.idx : null,
+  );
   const decodedParams = useMemo(() => memoryDecodedDuelParams(modeMemory, decodeDuelParams(sp), sp), [modeMemory, sp]);
   const { mode, na, nb, bud, vils, mins } = decodedParams;
   const kite = decodeDuelKite(sp);
@@ -161,8 +165,14 @@ function DuelCalculator({
   const env = useMemo(() => decodeDuelEnv(sp), [sp]);
   const isCustomSeed = seed !== DUEL_DEFAULT_SEED;
   const eq = mode === 'r' || mode === 'w' || mode === 't';
-  const A = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null), [core, ctx, aParam, hasUpgrade, relics.a]);
-  const B = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(bParam, DEF_B, hasUpgrade), DEF_B.uid, relics.b) : null), [core, ctx, bParam, hasUpgrade, relics.b]);
+  const A = useMemo<SideState | null>(
+    () => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null),
+    [core, ctx, aParam, hasUpgrade, relics.a],
+  );
+  const B = useMemo<SideState | null>(
+    () => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(bParam, DEF_B, hasUpgrade), DEF_B.uid, relics.b) : null),
+    [core, ctx, bParam, hasUpgrade, relics.b],
+  );
 
   const canon = new URLSearchParams(sp);
   canon.delete('me');
@@ -213,9 +223,15 @@ function DuelCalculator({
     if (canonStr === incoming) return;
     const nextState =
       invalidLink || unitReplaced || visibleParamsAdjusted.length > 0 || mixedQtyNotice
-        ? { ...(invalidLink ? { duelLinkInvalid: true } : {}), ...(unitReplaced ? { duelUnitReplaced: true } : {}), ...(visibleParamsAdjusted.length > 0 ? { duelParamsAdjusted: visibleParamsAdjusted } : {}), ...(mixedQtyNotice ? { duelMixedQtyNotice: mixedQtyNotice } : {}) }
+        ? {
+            ...(invalidLink ? { duelLinkInvalid: true } : {}),
+            ...(unitReplaced ? { duelUnitReplaced: true } : {}),
+            ...(visibleParamsAdjusted.length > 0 ? { duelParamsAdjusted: visibleParamsAdjusted } : {}),
+            ...(mixedQtyNotice ? { duelMixedQtyNotice: mixedQtyNotice } : {}),
+          }
         : undefined;
-    if (location.hash === '#duel-model') navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: nextState });
+    if (location.hash === '#duel-model')
+      navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: nextState });
     else setSp(new URLSearchParams(canonStr), { replace: true, state: nextState });
   }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted, mixedQtyNotice]);
 
@@ -230,7 +246,16 @@ function DuelCalculator({
     document.querySelector<HTMLButtonElement>(`#duel [role="radiogroup"][aria-label="模式"] button[data-mode="${target}"]`)?.focus();
   }, [pendingModeFocusRef, core, ctx]);
 
-  const fams = useMemo(() => (core ? collapse(core.units.filter((u) => u.civs.length && !isDuelExcludedUnit(u.id)), core.fam) : []), [core]);
+  const fams = useMemo(
+    () =>
+      core
+        ? collapse(
+            core.units.filter((u) => u.civs.length && !isDuelExcludedUnit(u.id)),
+            core.fam,
+          )
+        : [],
+    [core],
+  );
   const effKiteA = Boolean(kite.a && uiKiteEligible?.a);
   const effKiteB = Boolean(kite.b && uiKiteEligible?.b);
   const kiteOpt = useMemo<KiteOptions | undefined>(() => (effKiteA || effKiteB ? { a: effKiteA, b: effKiteB } : undefined), [effKiteA, effKiteB]);
@@ -242,7 +267,8 @@ function DuelCalculator({
   };
   const budgetA = sideBudget(A),
     budgetB = sideBudget(B);
-  const cnt = (s: SideState | null, b: ReturnType<typeof sideBudget>, n: number): number | null => (!s || isUnavail(s) ? 1 : b ? b.count : mode === 'n' ? Math.floor(n) : 1);
+  const cnt = (s: SideState | null, b: ReturnType<typeof sideBudget>, n: number): number | null =>
+    !s || isUnavail(s) ? 1 : b ? b.count : mode === 'n' ? Math.floor(n) : 1;
   const cntA = cnt(A, budgetA, na),
     cntB = cnt(B, budgetB, nb);
   const budgetErrorParts =
@@ -255,7 +281,12 @@ function DuelCalculator({
       <section id="duel" className="pane">
         <DuelPageHead title="单位 PK" lead="选择双方单位、文明与科技，比较投入与战果。" />
         {resources.core.error || resources.trees.error ? (
-          <p role="alert" className="duel-load-error"><span>对局资料加载失败，已选文明保留。</span><button type="button" onClick={resources.retry}>重试资料</button></p>
+          <p role="alert" className="duel-load-error">
+            <span>对局资料加载失败，已选文明保留。</span>
+            <button type="button" onClick={resources.retry}>
+              重试资料
+            </button>
+          </p>
         ) : (
           <Loading />
         )}
@@ -464,7 +495,15 @@ function DuelCalculator({
           inputErrors={numericErrors}
         >
           <div className="duel-sides">
-            <SingleDuelSummaryCard k="a" side={A} count={sideCntA} investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null} mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils} />
+            <SingleDuelSummaryCard
+              k="a"
+              side={A}
+              count={sideCntA}
+              investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null}
+              mode={mode}
+              unitSec={budgetA?.unitSec ?? 0}
+              vils={vils}
+            />
             <button
               type="button"
               className="duel-swap"
@@ -476,13 +515,26 @@ function DuelCalculator({
               }}
             >
               <Icon name="arrow-left-right" />
-              <span className="duel-swap-short" aria-hidden="true">互换</span>
-              <span className="duel-swap-long" aria-hidden="true">互换 A / B 双方</span>
+              <span className="duel-swap-short" aria-hidden="true">
+                互换
+              </span>
+              <span className="duel-swap-long" aria-hidden="true">
+                互换 A / B 双方
+              </span>
             </button>
-            <SingleDuelSummaryCard k="b" side={B} count={sideCntB} investment={!isUnavail(B) ? singleSideInvestment(B, mode, sideCntB, budgetB?.batches ?? null) : null} mode={mode} unitSec={budgetB?.unitSec ?? 0} vils={vils} />
+            <SingleDuelSummaryCard
+              k="b"
+              side={B}
+              count={sideCntB}
+              investment={!isUnavail(B) ? singleSideInvestment(B, mode, sideCntB, budgetB?.batches ?? null) : null}
+              mode={mode}
+              unitSec={budgetB?.unitSec ?? 0}
+              vils={vils}
+            />
             <div className="duel-form-slot duel-form-a">{renderSide('a')}</div>
             <div className="duel-form-slot duel-form-b">{renderSide('b')}</div>
           </div>
+          <DuelConfigShare />
         </DuelStage>
         <UpgradeComparison
           ctx={ctx}
@@ -490,7 +542,14 @@ function DuelCalculator({
           params={sp}
           available={!hasUnavail}
           onSave={(a, b) => {
-            const next: Record<string, string> = { a: fmtSide(a), b: fmtSide(b), m: '1', base: fmtSide(a), fixed: fmtSide(b), basev: String(DATA_SOURCES?.patch?.build ?? '') };
+            const next: Record<string, string> = {
+              a: fmtSide(a),
+              b: fmtSide(b),
+              m: '1',
+              base: fmtSide(a),
+              fixed: fmtSide(b),
+              basev: String(DATA_SOURCES?.patch?.build ?? ''),
+            };
             const drop: string[] = [];
             if (a.relics && a.relics > 0) next.baser = String(a.relics);
             else drop.push('baser');
@@ -501,8 +560,9 @@ function DuelCalculator({
           onClear={() => set({}, ['base', 'fixed', 'basev', 'baser', 'fixedr'])}
           onNormalize={(values) => set(values)}
         />
-        {!hasUnavail && <DamageBreakdown ctx={ctx} a={A} b={B} />}
-        {!hasUnavail && <AgeComparison ctx={ctx} byId={core.unitById} a={{ ...A.spec, civ: A.civ, relics: A.relics }} b={{ ...B.spec, civ: B.civ, relics: B.relics }} />}
+        {!hasUnavail && (
+          <AgeComparison ctx={ctx} byId={core.unitById} a={{ ...A.spec, civ: A.civ, relics: A.relics }} b={{ ...B.spec, civ: B.civ, relics: B.relics }} />
+        )}
         {!eq && !hasNumericErrors && !hasUnavail && (
           <BreakEven
             key={mode}
@@ -517,7 +577,14 @@ function DuelCalculator({
             onOpen={(n, m) => set({ m: 'n', na: String(n), nb: String(m) }, mode === 'n' ? [] : ['be'], true)}
           />
         )}
-        <DuelModelNote formulaTitle={formulaTitle} damageFormula={hasNegative ? FULL_DAMAGE : SIMPLE_DAMAGE} kiteOpt={kiteOpt} mode={mode} unitIdA={A.u.id} unitIdB={B.u.id} />
+        <DuelModelNote
+          formulaTitle={formulaTitle}
+          damageFormula={hasNegative ? FULL_DAMAGE : SIMPLE_DAMAGE}
+          kiteOpt={kiteOpt}
+          mode={mode}
+          unitIdA={A.u.id}
+          unitIdB={B.u.id}
+        />
       </section>
       {after}
       <CivArtCredit civs={[A.civ, B.civ]} />

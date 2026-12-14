@@ -49,7 +49,8 @@ test('AC-2 & AC-3: 莫纳斯帕翻盘/1v1 未触发、铁浮屠破盾节点、�
   await expect(greenIp).toContainText('累计格挡');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(page.locator('[data-t="replay-legend-melee-shield"]')).toBeVisible();
-  const breakMarker = page.locator('.br-marker', { hasText: 'A 首次近战格挡' }).first();
+  await page.locator('[data-t="replay-marker-more"]').click();
+  const breakMarker = page.getByRole('dialog', { name: '关键节点' }).locator('button', { hasText: 'A 首次近战格挡' }).first();
   await expect(breakMarker).toBeVisible();
   await breakMarker.click();
   await expect(page.locator('[data-t="replay-special-pill-a-melee-shield"]')).toContainText('近战格挡');
@@ -139,7 +140,8 @@ test('AC-3 & AC-4: 混编按行分计、罗马光环源阵亡落帧、唯一英�
   await openHash(romanUrl, { ready: '[data-testid="mixed-duel"]' });
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(mixRes).toBeVisible();
-  const lostMarker = mixRes.locator('.br-marker', { hasText: 'A 光环源阵亡' }).first();
+  await mixRes.locator('[data-t="replay-marker-more"]').click();
+  const lostMarker = page.getByRole('dialog', { name: '关键节点' }).locator('button', { hasText: 'A 光环源阵亡' }).first();
   await expect(lostMarker).toBeVisible();
   await lostMarker.click();
   await expect(mixRes.locator('[data-t="replay-special-pill-a-unit-aura"]')).toContainText('百夫长光环已失效');

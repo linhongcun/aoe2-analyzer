@@ -564,7 +564,7 @@ test('多局均值批次参数往返绝不复活旧运行旧统计且取消后�
   await expect(page.locator('[data-t="replay-multi-cancelled"]')).toBeVisible();
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(page.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-t="replay-multi-panel"]')).toContainText('10 局不同布阵种子');
+  await expect(page.locator('[data-t="replay-multi-panel"]')).toContainText('有效返回 10 / 10 局');
 });
 
 test('失效科技逐项移除回焦绝不抢回用户主动移焦', async ({ page, openHash }) => {

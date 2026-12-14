@@ -26,7 +26,8 @@ test('AC-1 & AC-4: 默认平地零冗余说明、1v1 隐藏阵型地形与静态
   await expect(page.locator('[data-t="duel-env-tf-group"]')).toHaveCount(0);
   await expect(page.locator('[data-t="duel-env-status"]')).toHaveCount(0);
   await expect(page.locator('[data-t="duel-env-summary"]')).toHaveCount(0);
-  await expect(page.locator('[data-t="duel-env-result-banner"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-env-result-banner"]')).toContainText('当前为平地 · 标准开阔（默认）');
+  await expect(page.locator('[data-t="duel-env-edit"]')).toBeVisible();
 
   // 1v1 切 A 占高地 -> 写入 el=a、显示结果环境提示卡、静态表出现平地基线标注
   await page.locator('[data-t="duel-env-el-a"]').click();
@@ -34,7 +35,7 @@ test('AC-1 & AC-4: 默认平地零冗余说明、1v1 隐藏阵型地形与静态
   expect(hashParams(page).has('tf')).toBe(false);
   await expect(page.locator('[data-t="duel-env-status"]')).toHaveText('已生效 · 链接保留');
   await expect(page.locator('[data-t="duel-env-result-banner"]')).toContainText('本场战场环境：A 占高地');
-  await expect(page.locator('[data-t="duel-tab-note"]')).toContainText('不含高地坡度倍率');
+  await expect(page.locator('[data-t="duel-tab-note"]')).toContainText('仍为平地基线');
 
   // 1v1 URL 带入 tf=c 与脏参 -> 静默剥离 tf，零 role="alert"
   await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1&el=a&tf=c', { ready: '#duel-res' });
@@ -159,7 +160,7 @@ test('AC-4: 超 SIM2D_MAX_PER_SIDE 解析回落与 1v1 静态回落诚实披露�
   expect(hashParams(page).get('tf')).toBe('c');
   await expect(page.locator('[data-t="duel-env-status"]')).toHaveText('超 2D 上限 · 解析暂不计');
   await expect(page.locator('[data-t="duel-env-summary"]')).toContainText(`降至 ${SIM2D_MAX_PER_SIDE} 以内`);
-  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('不含远程溅射友军误伤');
+  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('不计高地、阵型地形、友伤与 2D 专属机制');
   await expect(page.locator('[data-t="replay-fallback-env"]')).toContainText('A 占高地 · 窄口隘口');
 
   // 1v1 爆破兵（440）静态回落诚实披露
