@@ -54,7 +54,24 @@ export default function BuildOrderList() {
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
 
-  const mapEnv = useMemo(() => resolveBuildMapEnv(sp.get('map'), sp.get('tier')), [sp]);
+  const rawMapParam = sp.get('map')?.trim() ?? '';
+  const isNomadMap = rawMapParam === 'nomad';
+  const mapEnv = useMemo<ResolvedBuildMapEnv>(
+    () =>
+      isNomadMap
+        ? {
+            kind: 'generic',
+            mapId: null,
+            tier: 'typical',
+            model: null,
+            rawMapParam: 'nomad',
+            unmodeledCatalogMap: null,
+            notice: null,
+            shouldCleanUrl: false,
+          }
+        : resolveBuildMapEnv(sp.get('map'), sp.get('tier')),
+    [sp, isNomadMap],
+  );
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const locState = location.state as SandboxLocationState;
   const { mapStatusNotice, clearUnmodeledNotice, clearAllMapNotices } = useBuildMapNotice(mapEnv, locState?.buildsInvalidMapNotice ?? null);
@@ -150,6 +167,7 @@ export default function BuildOrderList() {
             <SandboxEnvStep
               activeCiv={activeCiv}
               mapEnv={mapEnv}
+              nomadActive={isNomadMap}
               activeHerd={activeHerd}
               mapStatusNotice={mapStatusNotice}
               onSelectCiv={selectCiv}

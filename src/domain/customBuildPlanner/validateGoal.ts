@@ -11,6 +11,7 @@ import { trainingAtBuilding } from '../unitTrainingSites';
 import type { EcoData, SimParams } from '../buildSim';
 import { validateSiteDistances } from '../buildSimPhysics';
 import { extractMapGoldRelocateDefaults, validateHarassmentEvents } from '../buildHarassment';
+import { resolveOpeningState } from '../sandboxStartConfig';
 import type {
   CustomBuildMapContext,
   CustomBuildPlannerContext,
@@ -352,6 +353,13 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const market = validateMarketGoal(goal.market, targetAge, milestones, requiredList, eco, goal.civ, errors, notes);
   const feudalTransition = validateFeudalTransition(ctx, eco, goal.civ, targetAge, goal.feudalTransition, errors, notes);
   if (errors.length) return { ok: false, errors };
+  const opening = resolveOpeningState({
+    config: goal.opening,
+    civ: goal.civ,
+    effectiveMapId: mapContext?.mapId ?? null,
+    core: ctx.core,
+    eco,
+  });
   if (goal.civ === 'Khitans') notes.push('契丹使用牧场而非普通农田，当前规划器按通用农田近似处理。');
   if (goal.civ === 'Cumans' && targetAge === 2 && (required.get(109) ?? 0) > 0) notes.push('库曼封建额外城镇中心按 270 秒基础工期施工。');
 
@@ -375,6 +383,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       requiredBuildings: requiredList,
       notes: [...new Set(notes)],
       ...(horizonSec !== undefined ? { horizonSec } : {}),
+      opening,
     },
   };
 }

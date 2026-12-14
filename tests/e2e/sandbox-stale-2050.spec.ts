@@ -149,7 +149,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     // 点击横幅重算后全部同步更新为帝王 + 3 鹿
     await page.getByTestId('cbo-stale-regenerate').click();
     await expectFresh(page);
-    await expect(page.getByRole('heading', { name: /法兰克 · 帝王自定义开局/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /法兰克 · 帝王 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.cbo-result-head .note')).toContainText('3 鹿');
     await expect(page.getByRole('button', { name: '城堡补民增加' })).toBeVisible();
     await expect(page.getByRole('button', { name: '城堡补民增加' })).toBeEnabled();
@@ -185,7 +185,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
 
     // 刷新页面重现旧城堡方案而非帝王
     await page.reload();
-    await expect(page.getByRole('heading', { name: /法兰克 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /法兰克 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expectFresh(page);
 
     // 切回常规稳态后改帝王并重算 -> 清 step、写 age=4、PK 抽屉与直链同步帝王方案（含实兵成军）
@@ -196,7 +196,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expectStale(page);
     await page.getByTestId('cbo-stale-regenerate').click();
     await expectFresh(page);
-    await expect(page.getByRole('heading', { name: /法兰克 · 帝王自定义开局/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /法兰克 · 帝王 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => hashParams(page.url()).get('age')).toBe('4');
     await expect.poll(() => hashParams(page.url()).get('step')).toBeNull();
     await expect(copyBtn).toBeEnabled();
@@ -205,7 +205,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await steadyDuelBtn.click();
     const modal = page.getByTestId('sde-modal');
     await expect(modal).toBeVisible();
-    await expect(modal).toContainText('帝王自定义开局');
+    await expect(modal).toContainText('帝王 · 标准开局');
     await expect(modal.getByTestId('sde-go-duel')).toHaveAttribute('href', /^#\/duel\?.*a=[^&]*\.Franks\.4\./);
   });
 
@@ -243,7 +243,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     // 点击底栏一键重算并恢复 2 键底栏
     await mobileRegen.click();
     await expectFresh(page);
-    await expect(page.getByRole('heading', { name: /法兰克 · 帝王自定义开局/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /法兰克 · 帝王 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('cbo-mobile-stale-bar')).toHaveCount(0);
     await expect(page.locator('.cbo-mobile-actions button')).toHaveCount(2);
 
@@ -297,7 +297,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expectStale(page);
     await pickCiv(page, '#bociv', 'Britons');
     await expectFresh(page);
-    await expect(page.getByRole('heading', { name: /不列颠 · 帝王自定义开局/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /不列颠 · 帝王 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Britons');
     await expect.poll(() => hashParams(page.url()).get('age')).toBe('4');
 
@@ -307,7 +307,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await ensureAdvExpanded(page);
     await page.getByRole('radiogroup', { name: '走路距离预设' }).getByRole('radio', { name: '近' }).click();
     await expectFresh(page);
-    await expect(page.getByRole('heading', { name: /不列颠 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /不列颠 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.cbo-result-head .note')).toContainText('近 2 格');
     await expect.poll(() => hashParams(page.url()).get('dist')).toBe('2');
     await expect.poll(() => hashParams(page.url()).get('age')).toBeNull();

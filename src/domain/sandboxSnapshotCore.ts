@@ -234,7 +234,7 @@ export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number,
     }
   }
 
-  let activeTcCount = 1;
+  let activeTcCount = timeline.combatTrace?.startTcCount ?? 1;
   for (const bd of timeline.buildingsDone) {
     if (bd.building === 109 && bd.at <= t + EPS) activeTcCount++;
   }
@@ -377,7 +377,7 @@ export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number,
     villagers,
     activeTcCount,
     startingScoutIncluded: false,
-    startingScoutCount: 1,
+    startingScoutCount: timeline.combatTrace?.startScouts ?? 1,
     army,
     inTrainingArmy,
     completedTechIds,

@@ -59,6 +59,8 @@ export function SteadyStateCard({
   dirty,
   solving,
   hasInvalidHorizon = false,
+  hasOpeningDraftErrors = false,
+  hasOpeningDecodeError = false,
   onGenerate,
   hasResult,
   result = null,
@@ -72,6 +74,8 @@ export function SteadyStateCard({
   dirty: boolean;
   solving: boolean;
   hasInvalidHorizon?: boolean;
+  hasOpeningDraftErrors?: boolean;
+  hasOpeningDecodeError?: boolean;
   hasResult: boolean;
   result?: CustomBuildPlanResult | null;
   solveFailed?: boolean;
@@ -79,7 +83,14 @@ export function SteadyStateCard({
   onGenerate: () => void;
 }) {
   const steady = preview.ok ? preview.steady : null;
-  const start = useMemo(() => resolveSandboxStartState(draft.civ, draft.mapId, core, trees), [draft.civ, draft.mapId, core, trees]);
+  const start = useMemo(
+    () => resolveSandboxStartState(draft.civ, draft.mapId, core, trees, draft.opening),
+    [draft.civ, draft.mapId, core, trees, draft.opening],
+  );
+  const opening = start.resolved;
+  const isNomadRestricted = opening.playability.kind === 'restricted_nomad';
+  const isMapConflict = opening.playability.kind === 'map_conflict';
+  const openingBlocked = hasOpeningDraftErrors || hasOpeningDecodeError || isNomadRestricted || isMapConflict;
   const model = useMemo(
     () => (preview.ok ? buildSandboxGoalSummary({ draft, normalized: preview.normalized, steady: preview.steady, start, core }) : null),
     [preview, draft, start, core],
@@ -172,14 +183,20 @@ export function SteadyStateCard({
   } else if (solveFailed) {
     timeLabel = '方案生成失败';
     timeTone = 'bad';
-  } else if (!steady || hasInvalidHorizon) {
+  } else if (isNomadRestricted) {
+    timeLabel = '游牧暂不可算';
+    timeTone = 'bad';
+  } else if (!steady || hasInvalidHorizon || hasOpeningDraftErrors || hasOpeningDecodeError || isMapConflict) {
     timeLabel = '请先修正';
     timeTone = 'bad';
   } else if (dirty) {
     timeLabel = '等待重算';
     timeTone = 'stale';
   } else if (result) {
-    if (result.status !== 'feasible') {
+    if (result.status === 'no_legal_action') {
+      timeLabel = '没有可行的第一步';
+      timeTone = 'bad';
+    } else if (result.status !== 'feasible') {
       timeLabel = '无可行方案';
       timeTone = 'bad';
     } else {
@@ -192,7 +209,7 @@ export function SteadyStateCard({
   const manualCostParts = model ? SUMMARY_RES.filter((res) => model.manualCost[res] > 0).map((res) => `${fmtInt(model.manualCost[res])} ${RES_SHORT[res]}`) : [];
   const dots = model && model.requiredTotalVillagers <= 72 ? allocationDots(model) : [];
   const startBuildingCount = start.townCenterCount + start.extraBuildings.reduce((sum, row) => sum + row.count, 0);
-  const scoutText = start.scoutUnitId !== null ? summaryUnitName(core, start.scoutUnitId) : '侦察单位';
+  const scoutText = start.scoutUnitId !== null ? summaryUnitName(core, start.scoutUnitId) : '初始侦察单位';
 
   return (
     <aside
@@ -204,7 +221,7 @@ export function SteadyStateCard({
     >
       <div className="cbo-steady-head ds-row-wrap-between">
         <h3 id={ids.title}>起点 {ARROW} 目标</h3>
-        <span className="cbo-summary-map nw">{contextLabel}</span>
+        <span className="cbo-summary-map nw">{contextLabel} · {opening.displayTitleZh}</span>
       </div>
 
       <div className={`cbo-time-card is-${timeTone}`} data-testid="cbo-time-card">
@@ -253,7 +270,9 @@ export function SteadyStateCard({
                 {model.targetBuildings.map((row, index) => (
                   <span key={row.buildingId}>
                     {index > 0 ? '、' : ''}
-                    {cleanBuildingName(core.buildingById[row.buildingId]?.zh ?? `建筑 ${row.buildingId}`)} <span className="num nw">×{row.count}</span>
+                    {cleanBuildingName(core.buildingById[row.buildingId]?.zh ?? `建筑 ${row.buildingId}`)}{' '}
+                    <span className="num nw">×{row.count}</span>
+                    {row.buildingId === 109 && model.firstTcRequired ? '（含所需首城）' : ''}
                   </span>
                 ))}
               </small>
@@ -401,7 +420,7 @@ export function SteadyStateCard({
         type="button"
         className="cbo-generate"
         data-testid="cbo-generate"
-        disabled={solving || !steady || hasInvalidHorizon}
+        disabled={solving || !steady || hasInvalidHorizon || openingBlocked}
         aria-describedby={generateDescribedBy}
         onClick={onGenerate}
       >

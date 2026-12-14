@@ -11,6 +11,7 @@ import { customCivSummary } from './custom/customCivSummary';
 export function SandboxEnvStep({
   activeCiv,
   mapEnv,
+  nomadActive = false,
   activeHerd,
   mapStatusNotice,
   onSelectCiv,
@@ -19,6 +20,7 @@ export function SandboxEnvStep({
 }: {
   activeCiv: Civ | undefined;
   mapEnv: ResolvedBuildMapEnv;
+  nomadActive?: boolean;
   activeHerd: MapHerdPresetId;
   mapStatusNotice: BuildMapNotice | null;
   onSelectCiv: (en: string) => void;
@@ -67,6 +69,7 @@ export function SandboxEnvStep({
         <BuildMapEnvBar
           inline
           env={mapEnv}
+          nomadActive={nomadActive}
           activeHerd={activeHerd}
           statusNotice={null}
           onSelectMap={onSelectMap}

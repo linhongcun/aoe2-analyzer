@@ -1,6 +1,7 @@
 /** 候选开局生成器的辅助纯函数：资源分配、步骤写入器、重型建筑返工计划与仿真选项构建。 */
 import type { Action, Step, Task } from '../buildOrder';
 import type { EcoData, Res } from '../buildSim';
+import type { ResolvedOpeningState } from '../sandboxStartConfig';
 import type { BuilderPlan, CustomSimOptions, NormalizedCustomBuildGoal, PlanParams, SteadyStateSummary } from './types';
 import { FORAGE_BUSH_FOOD } from './steadyState';
 import { normalizeCivBuilding } from './validateGoal';
@@ -16,7 +17,8 @@ const foodSum = (a: Alloc) => FOOD_TASKS.reduce((s, t) => s + a[t], 0);
 export const meatSum = (a: Alloc) => MEAT_TASKS.reduce((s, t) => s + a[t], 0);
 export const resOf = (a: Alloc): Record<Res, number> => ({ food: foodSum(a), wood: a.wood, gold: a.gold, stone: a.stone });
 export const splitOfAlloc = (a: Alloc) => ({ food: foodSum(a), wood: a.wood, gold: a.gold, stone: a.stone, ...(a.build ? { build: a.build } : {}) });
-export const startVillagersFor = (civ: string) => (civ === 'Chinese' ? 6 : civ === 'Mayans' ? 4 : 3);
+export const startVillagersFor = (civ: string, opening?: ResolvedOpeningState) =>
+  opening ? opening.villagers : civ === 'Chinese' ? 6 : civ === 'Mayans' ? 4 : 3;
 
 function applyGather(alloc: Alloc, a: Action) {
   if (a.type !== 'gather') return;
@@ -152,10 +154,10 @@ export function castleResearchSplit(
   return { wood, split: fitSplit(castleClick, { food: minFood, wood, gold, stone }) };
 }
 
-export function createPlanWriter(civ: string) {
+export function createPlanWriter(civ: string, startTcCount = 1) {
   const steps: Step[] = [];
   const alloc = emptyAlloc();
-  const builtCounts = new Map<number, number>([[109, 1]]);
+  const builtCounts = new Map<number, number>(startTcCount > 0 ? [[109, startTcCount]] : []);
   const state = { assigned: 0, farmsPlanned: 0, transitionFarmsPlanned: 0 };
   const addBuilt = (id: number, count = 1) => builtCounts.set(id, (builtCounts.get(id) ?? 0) + count);
   const emit = (vils: number, actions: Action[], note: string, phase?: Step['phase'], extra: Partial<Step> = {}) => {
@@ -384,10 +386,18 @@ export function makeCustomSimOptions(
     const prev = trainingSites[goal.feudalTransition.unitId] ?? [];
     if (!prev.includes(goal.feudalTransition.buildingId)) trainingSites[goal.feudalTransition.unitId] = [...prev, goal.feudalTransition.buildingId];
   }
+  const baseMaxTimeSec = goal.targetAge === 2 ? 1200 : goal.targetAge === 3 ? 1800 : 2700;
+  const extraOpeningTimeSec =
+    goal.opening.townCenterCount === 0
+      ? 720
+      : goal.opening.stock.food < 50 && goal.opening.stock.wood < 50 && (goal.opening.config.preset !== 'standard' || goal.opening.isCustomized)
+        ? 240
+        : 0;
   return {
     targetAge: goal.targetAge,
     skipErrorBand: true,
-    maxTimeSec: goal.targetAge === 2 ? 1200 : goal.targetAge === 3 ? 1800 : 2700,
+    opening: goal.opening,
+    maxTimeSec: baseMaxTimeSec + extraOpeningTimeSec,
     useConstructionTcTime: true,
     constructionTcBuildTime: constructionTcTime,
     buildingPop,

@@ -39,6 +39,8 @@ export interface SandboxGoalSummaryModel {
   ceilTotalVillagers: number;
   targetBuildingCount: number;
   targetBuildings: { buildingId: number; count: number }[];
+  /** true 表示无城开局，目标建筑清单中的城镇中心包含所需首城 */
+  firstTcRequired: boolean;
   manualBuildingCount: number;
   manualCost: Stock;
   militaryLines: SummaryProductionLine[];
@@ -83,7 +85,8 @@ export function buildSandboxGoalSummary(input: {
     if (!target.has(buildingId)) targetOrder.push(buildingId);
     target.set(buildingId, (target.get(buildingId) ?? 0) + count);
   };
-  addTarget(start.townCenterBuildingId, start.townCenterCount);
+  const firstTcRequired = start.townCenterCount === 0;
+  addTarget(start.townCenterBuildingId, 1);
   for (const row of start.extraBuildings) addTarget(row.buildingId, row.count);
   for (const row of [...normalized.requiredBuildings].sort((a, b) => a.buildingId - b.buildingId)) addTarget(row.buildingId, row.count);
   const targetBuildings = targetOrder.map((buildingId) => ({ buildingId, count: target.get(buildingId) ?? 0 }));
@@ -138,6 +141,7 @@ export function buildSandboxGoalSummary(input: {
     ceilTotalVillagers: SUMMARY_RES.reduce((sum, res) => sum + steady.requiredVillagersCeil[res], 0),
     targetBuildingCount: targetBuildings.reduce((sum, row) => sum + row.count, 0),
     targetBuildings,
+    firstTcRequired,
     manualBuildingCount,
     manualCost,
     militaryLines,

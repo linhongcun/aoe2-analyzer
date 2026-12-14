@@ -69,7 +69,7 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await page.getByRole('button', { name: /双刃斧/ }).click();
   await page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ }).click();
   await page.getByRole('button', { name: '生成开局方案' }).click();
-  await expect(page.getByRole('heading', { name: /孟加拉 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: /孟加拉 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-result .cbo-status.is-good').first()).toHaveText('实算可行');
   await expect(page.locator('.cbo-actions button')).toHaveCount(3);
   await expect(page.getByTestId('cbo-lock-ab')).toHaveCount(0);
@@ -83,7 +83,7 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
 
   // 匈奴封建斥候免房与高棉免前置提示
   await openHash('/sandbox?v=1&civ=Huns&age=2&bld=101:1&prod=83:109:1,448:101:1', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
-  await expect(page.getByRole('heading', { name: /匈奴 · 封建自定义开局/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: /匈奴 · 封建 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-result-head')).toContainText('匈奴不需要');
   await expect(page.locator('[data-series="stone"]')).toHaveCount(0);
 
@@ -130,7 +130,7 @@ test('市场 3 选预设、观察终点折叠清零、封建过渡与波希米�
   await page.getByRole('button', { name: '补买食物手数增加' }).click();
   await expect(page.getByRole('button', { name: '补买食物手数增加' })).toBeDisabled();
   await page.getByRole('button', { name: '生成开局方案' }).click();
-  await expect(page.getByRole('heading', { name: /萨拉森 · 城堡自定义开局/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: /萨拉森 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.cbo-mkt-ledger')).toContainText('费率 5%');
   await expect.poll(() => hashParams(page.url()).get('mkt')).toBe('sell-stone:2:1');
 
@@ -158,7 +158,7 @@ test('市场 3 选预设、观察终点折叠清零、封建过渡与波希米�
     viewport: { width: 1280, height: 900 },
   });
   await expect(page.getByRole('heading', { name: '封建军事过渡四节点' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.cbo-adv-nodes')).toContainText('4 新 + 1 开局斥候');
+  await expect(page.locator('.cbo-adv-nodes')).toContainText('4 新 + 1 开局侦察');
 
   await pickCiv(page, '#bociv', 'Aztecs');
   await ensureAdvExpanded(page);

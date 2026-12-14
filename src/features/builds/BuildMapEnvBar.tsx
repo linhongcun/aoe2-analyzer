@@ -18,6 +18,7 @@ export interface BuildMapNotice {
 
 export interface BuildMapEnvBarProps {
   readonly env: ResolvedBuildMapEnv;
+  readonly nomadActive?: boolean;
   readonly activeHerd?: MapHerdPresetId;
   readonly statusNotice?: BuildMapNotice | null;
   /** true 时以轻量横向行内条嵌入顶部环境条或 issue 2005 对称方案卡（不渲染外层卡片框与重复 testid）。默认 false。 */
@@ -38,6 +39,7 @@ export interface BuildMapEnvBarProps {
 
 export function BuildMapEnvBar({
   env,
+  nomadActive = false,
   activeHerd = 'sheep',
   statusNotice,
   inline = false,
@@ -59,10 +61,10 @@ export function BuildMapEnvBar({
         <button
           type="button"
           role="radio"
-          aria-checked={!isModeled}
+          aria-checked={!isModeled && !nomadActive}
           aria-label="通用标准陆图"
-          tabIndex={!isModeled ? 0 : -1}
-          className={!isModeled ? 'is-on' : undefined}
+          tabIndex={!isModeled && !nomadActive ? 0 : -1}
+          className={!isModeled && !nomadActive ? 'is-on' : undefined}
           onClick={() => onSelectMap(null)}
         >
           通用

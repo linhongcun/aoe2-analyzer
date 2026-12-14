@@ -69,6 +69,8 @@ export interface TaskPhysicsEntry {
   carryCap: number;
   dropSec: number;
   directDeposit: boolean;
+  /** 是否有任意合法交存点（缺省 true；0-TC 无营地时为 false，满包原地挂起不入账） */
+  canDeposit?: boolean;
 }
 
 export interface WorkerFoodDraw {

@@ -107,6 +107,8 @@ export interface ExportEligibleCandidate {
 export interface StartingScoutStatus {
   readonly unitId: number | null;
   readonly unitZh: string | null;
+  /** 开局实际初始侦察数量（0..3；对手侧为 0） */
+  readonly count: number;
   /** true 表示该侧在当前文明与快照时代下可合法纳入初始侦察单位 */
   readonly available: boolean;
   /** true 表示已开启且成功并入该侧部队 */
@@ -114,16 +116,20 @@ export interface StartingScoutStatus {
   /** true 表示与既有同 ID 行合并数量（如 scouts-18 既有 448×1 合并为 448×2） */
   readonly mergedIntoExisting: boolean;
   /** 不可用原因分类；available === true 或对手侧（source === 'opponent'）为 undefined */
-  readonly unavailableKind?: 'generic_civ' | 'dark_age_locked';
+  readonly unavailableKind?: 'zero_starting_scout' | 'generic_civ' | 'dark_age_locked';
   /** 面向用户的完整中文说明；available === true 或对手侧为 undefined */
   readonly disabledReasonZh?: string;
 }
 
 export interface StartingScoutControlView {
   readonly disabled: boolean;
-  /** 括号内「+1」之后的侦察单位名称说明；为 null 时仅渲染「计入初始侦察单位（+1）」 */
+  /** 当前展示的初始侦察数（0 表示无侦察） */
+  readonly count: number;
+  /** 数量前缀标签（如「+1」「+2」）；为 0 时为 null 并隐去括号 */
+  readonly countLabelZh: string | null;
+  /** 括号内数量之后的侦察单位名称说明 */
   readonly detailZh: string | null;
-  /** 顶栏下方提示文案（全禁用说明或 A/B 单侧跳过披露）；均可用时为 null */
+  /** 顶栏下方提示文案（全禁用说明或单侧跳过披露）；均可用时为 null */
   readonly noteZh: string | null;
   readonly tone: 'ready' | 'partial' | 'disabled';
 }

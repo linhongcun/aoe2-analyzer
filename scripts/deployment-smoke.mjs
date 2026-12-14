@@ -112,10 +112,10 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await solveFreeBuild('v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2');
       await check(page.locator('[data-testid="sandbox-map-strategy"]')).toBeVisible();
 
-      // B. 自由推演 2 键操作栏与单方案一键送入 #/duel
+      // B. 自由推演 3 键操作栏与单方案一键送入 #/duel
       await check(page.locator('[role="tablist"]')).toHaveCount(0);
       await check(page.locator('[data-testid="cbo-lock-ab"]')).toHaveCount(0);
-      await check(page.locator('.cbo-actions button')).toHaveCount(2);
+      await check(page.locator('.cbo-actions button')).toHaveCount(3);
       await page.locator('[data-testid="cbo-steady-duel-btn"]').click();
       await check(page.locator('[data-testid="sde-modal"]')).toBeVisible();
       const goDuel = page.locator('[data-testid="sde-go-duel"]');
