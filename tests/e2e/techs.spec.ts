@@ -16,11 +16,14 @@ test('科技目录：总数、类别/时代/首发筛选、拼音与同名消歧
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#tcnt')).toHaveText(`${total} / ${total} 项科技`);
 
-  // 拼音检索 -> 进详情 -> 返回保留筛选
+  // 拼音检索 -> 卡面速览不导航、名称进详情 -> 返回保留筛选
   await page.locator('#tq').fill('yhsw');
   await expect(page.locator('#tgrid .tech-row')).toHaveCount(1);
   await expect(page.locator('#tgrid .tech-row')).toHaveAttribute('data-tech-id', '3');
-  await page.locator('#tgrid .tech-row').click();
+  await page.locator('#tgrid .tech-row .tech-preview-btn').click();
+  await expect(page).toHaveURL(/#\/techs/);
+  await expect(page.locator('#tech-preview')).toBeVisible();
+  await page.locator('#tgrid .tech-row .tech-name-link').click();
   await expect(page).toHaveURL(/#\/tech\/3$/);
   await page.locator('nav.crumbs a', { hasText: '科技' }).click();
   await expect(page.locator('#tq')).toHaveValue('yhsw');

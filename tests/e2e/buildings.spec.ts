@@ -13,19 +13,22 @@ test('建筑目录：38 座卡片、类型/时代/首发筛选、拼音检索与
   );
   await expect(page.locator('#bgrid .b-card[data-building-id="12"] .b-cost')).toContainText('175');
 
-  // 类型筛选与清空
-  await page.getByRole('group', { name: '类型' }).getByRole('button', { name: '军事', exact: true }).click();
+  // 类别筛选与清空
+  await page.getByRole('group', { name: '类别' }).getByRole('button', { name: '军事', exact: true }).click();
   await expect(page.locator('#bcnt')).toHaveText('9 / 38 座建筑');
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#bcnt')).toHaveText('38 / 38 座建筑');
 
-  // 拼音检索 -> 进详情 -> 返回保留搜索词
+  // 拼音检索 -> 卡面速览不导航、名称进详情 -> 返回保留搜索词
   for (const query of ['兵营', 'bingying', 'by']) {
     await page.locator('#bq').fill(query);
     await expect(page.locator('#bgrid .b-card')).toHaveCount(1);
     await expect(page.locator('#bgrid .b-card')).toHaveAttribute('data-building-id', '12');
   }
-  await page.locator('#bgrid .b-card').click();
+  await page.locator('#bgrid .b-card .b-preview-btn').click();
+  await expect(page).toHaveURL(/#\/buildings/);
+  await expect(page.locator('#building-preview')).toBeVisible();
+  await page.locator('#bgrid .b-card .b-name-link').click();
   await expect(page).toHaveURL(/#\/building\/12$/);
   await page.locator('nav.crumbs a', { hasText: '建筑' }).click();
   await expect(page.locator('#bq')).toHaveValue('by');

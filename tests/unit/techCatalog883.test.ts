@@ -77,19 +77,21 @@ describe('#883 科技目录搜索与筛选', () => {
 
   it('类别、时代、建筑、首发在同一条记录上 AND', () => {
     const yeomen = techById[3]!;
-    const matched = filterTechList(techs, filters({ type: 'UniqueTech', age: String(yeomen.age), building: yeomen.bz, release: String(yeomen.dlc) }));
-    expect(matched.every((t) => t.type === 'UniqueTech' && t.age === yeomen.age && t.bz === yeomen.bz && t.dlc === yeomen.dlc)).toBe(true);
+    const matched = filterTechList(techs, filters({ type: 'UniqueTech', age: String(yeomen.age), building: String(yeomen.b), release: String(yeomen.dlc) }));
+    expect(matched.every((t) => t.type === 'UniqueTech' && t.age === yeomen.age && t.b === yeomen.b && t.dlc === yeomen.dlc)).toBe(true);
     expect(matched.map((t) => t.id)).toContain(3);
     expect(matched.map((t) => t.id)).toEqual(
       expectedDefaultIds.filter((id) => {
         const t = techById[id]!;
-        return t.type === 'UniqueTech' && t.age === yeomen.age && t.bz === yeomen.bz && t.dlc === yeomen.dlc;
+        return t.type === 'UniqueTech' && t.age === yeomen.age && t.b === yeomen.b && t.dlc === yeomen.dlc;
       }),
     );
   });
 
-  it('研究建筑选项按首次出现，不按字母序重排', () => {
-    expect(techBuildingOptions(techs)).toEqual([...new Set(techs.map((t) => t.bz))]);
+  it('主研究建筑 ID 选项按首次出现顺序，不按字母序重排且不含农田 50', () => {
+    expect(techBuildingOptions(techs)).toEqual([82, 12, 45, 68, 84, 87, 101, 103, 104, 109, 209, 562, 584]);
+    expect(ids({ building: '68' })).toEqual(expect.arrayContaining([14, 13, 12, 1014, 1013, 1012]));
+    expect(ids({ building: '68' })).toHaveLength(6);
   });
 
   it('未标注计数与 none 筛选一致，免费更新走 introducedUpdate', () => {

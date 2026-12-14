@@ -42,14 +42,18 @@ test('单位目录总数、帮助口径折叠、兵种/文明/拼音筛选、精
   await page.locator('.unit-filter-empty button').click();
   await expect(page.locator('#ucnt')).toHaveText('163 / 163');
 
-  // 选文明 Mongols -> 详情链接携带 ?civ=Mongols -> 返回目录保留筛选状态
+  // 选文明 Mongols -> 卡面速览不导航、名称链携带 ?civ=Mongols -> 返回目录保留筛选状态
   await pickCiv(page, '#uciv', 'Mongols');
   await expect(page.locator('#units .unit-civ-note')).toBeVisible();
   await page.locator('#uq').fill('蒙古突骑');
   const row = page.locator('#ugrid .unit-row');
-  await expect(row).toHaveAttribute('href', '#/unit/11?civ=Mongols');
+  const nameLink = row.locator('.unit-name-link');
+  await expect(nameLink).toHaveAttribute('href', '#/unit/11?civ=Mongols');
   await expect(row.locator('[data-stat="hp"] dd')).toHaveText(String(mangudai.hp));
-  await row.click();
+  await row.locator('.unit-preview-btn').click();
+  await expect(page).toHaveURL(/#\/units/);
+  await expect(page.locator('#unit-preview')).toBeVisible();
+  await nameLink.click();
   await expect(page).toHaveURL(/#\/unit\/11\?civ=Mongols$/);
   await expect(page.locator('#unit h1')).toContainText(mangudai.zh);
   await page.getByRole('link', { name: '单位', exact: true }).first().click();
