@@ -291,4 +291,65 @@ test.describe('独立科技模拟器并排工作台（#2246）', () => {
     await expect(page.locator('#simw-manual-link')).toHaveCount(0);
     await expect(page.locator('.calc-dock-note')).toHaveCount(0);
   });
+
+  test('R1 回归：手机回到选择零遮挡、冷开不改 URL 预设差额与全科技/清单链接 44px 触控热区', async ({ page, openHash }) => {
+    // 1. P1-1：390×844 法兰克城堡预设 -> 撤掉铸铁 -> 查看变动项 -> 回到选择，#sim-tech-68 获焦且位于吸顶摘要下方、底栏上方
+    await openHash('/simulator?u=38&civ=Franks&age=3&techs=', { ready: '#simwork .simtab', viewport: { width: 390, height: 844 } });
+    await page.locator('#simwork .simw-presets').getByRole('button', { name: '城堡预设', exact: true }).click();
+    await page.locator('#sim-tech-68').uncheck();
+    await expect(page.locator('[data-t="simw-sticky-diff"]')).toContainText('撤掉铸铁');
+    await page.locator('[data-t="simw-sticky-summary"]').getByRole('button', { name: '查看变动项' }).click();
+    await expect(page.locator('#sim-row-atk')).toBeFocused();
+    await page.locator('[data-t="simw-back-to-select"]').click();
+    await expect(page.locator('#sim-tech-68')).toBeFocused();
+
+    const tech68Box = await page.locator('#sim-tech-68').boundingBox();
+    const stickyBox = await page.locator('[data-t="simw-sticky-summary"]').boundingBox();
+    const dockBox = await page.locator('#simwork header.tool-head .tool-head-actions').boundingBox();
+    expect(tech68Box).not.toBeNull();
+    expect(stickyBox).not.toBeNull();
+    expect(dockBox).not.toBeNull();
+    expect(tech68Box!.y).toBeGreaterThanOrEqual(stickyBox!.y + stickyBox!.height);
+    expect(tech68Box!.y + tech68Box!.height).toBeLessThanOrEqual(dockBox!.y);
+
+    // 2. P1-3：390×844 全部 .simw-tech-link 与 .simw-receipt-link 触控高度 >= 44px，且首次首屏锻造仍在底栏之上
+    const linkSizes = await page.locator('#simwork .simw-tech-link, #simwork .simw-receipt-link').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { text: (el.textContent ?? '').trim(), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 };
+      }),
+    );
+    expect(linkSizes.length).toBeGreaterThan(0);
+    for (const item of linkSizes) {
+      expect(item.width, `${item.text} width`).toBeGreaterThanOrEqual(44);
+      expect(item.height, `${item.text} height`).toBeGreaterThanOrEqual(44);
+    }
+
+    await openHash('/simulator', { ready: '#simwork .simtab', viewport: { width: 390, height: 844 } });
+    const firstForging = await page.locator('#sim-tech-67').boundingBox();
+    const firstDock = await page.locator('#simwork header.tool-head .tool-head-actions').boundingBox();
+    expect(firstForging!.y + firstForging!.height).toBeLessThanOrEqual(firstDock!.y);
+
+    // 3. P1-2：冷开不改 URL 的预设（「清空」与同档「城堡预设」）正常呈现本次差额，真正浏览器后退时清除
+    await openHash('/simulator?u=38&civ=Franks&age=3&techs=', { ready: '#simwork .simtab', viewport: { width: 1280, height: 900 } });
+    await page.locator('#simwork .simw-presets').getByRole('button', { name: '清空', exact: true }).click();
+    const liveDiff = page.locator('[data-t="simw-live-diff"]');
+    await expect(liveDiff).toBeVisible();
+    await expect(liveDiff).toContainText('清空');
+    await expect(liveDiff).toContainText('已模拟属性与训练价未变');
+    await expect(liveDiff).toContainText('实付不变');
+    await expect(liveDiff).toContainText('目录时长不变');
+
+    await openHash('/simulator?u=38&civ=Franks&age=3&techs=39,67,68,81,82', { ready: '#simwork .simtab', viewport: { width: 1280, height: 900 } });
+    await page.locator('#simwork .simw-presets').getByRole('button', { name: '城堡预设', exact: true }).click();
+    await expect(liveDiff).toBeVisible();
+    await expect(liveDiff).toContainText('城堡预设');
+    await expect(liveDiff).toContainText('已模拟属性与训练价未变');
+
+    await page.locator('#simwork .simt[data-tech-id="67"] a.simw-tech-link').click();
+    await expect(page).toHaveURL(/#\/tech\/67$/);
+    await page.goBack();
+    await expect(page.locator('#simwork .simtab')).toBeVisible();
+    await expect(page.locator('[data-t="simw-live-diff"]')).toHaveCount(0);
+  });
 });

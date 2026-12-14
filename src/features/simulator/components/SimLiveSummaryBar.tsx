@@ -69,6 +69,15 @@ export function SimLiveSummaryBar({ unit, civ, age, base, cur, selectedCount, su
             <span className="num nw">—</span>
           ) : summary.state === 'unverified-only' ? (
             <span className="simw-bill-unverified nw">费用未核实</span>
+          ) : summary.state === 'partial' ? (
+            <span className="simw-bill-partial">
+              <span className="simw-bill-partial-tag nw">已核小计</span>
+              {summary.allVerifiedFree ? (
+                <span className="simw-bill-zero num nw">0 资源</span>
+              ) : (
+                <SimResourceList cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} compact />
+              )}
+            </span>
           ) : summary.state === 'free' || summary.allVerifiedFree ? (
             <span className="simw-bill-zero num nw">0 资源</span>
           ) : (

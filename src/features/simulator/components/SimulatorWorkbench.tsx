@@ -54,6 +54,7 @@ interface NoticeBinding {
 
 interface DiffBinding {
   targetSearch: string;
+  locationKey: string;
   civ: string;
   unitId: number;
   action: SimStepAction;
@@ -196,11 +197,12 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   }, [state, catalog, ctx]);
 
   const stepDiff = useMemo(() => {
-    if (navigationType === 'POP' || !diffBinding || state.mode !== 'ready' || !readyView) return null;
+    if (!diffBinding || state.mode !== 'ready' || !readyView) return null;
+    if (navigationType === 'POP' && diffBinding.locationKey !== location.key) return null;
     if (diffBinding.targetSearch !== location.search) return null;
     if (diffBinding.civ !== state.civ || diffBinding.unitId !== state.resolved.unit.id) return null;
     return buildSimStepDiff(diffBinding.prevSnapshot, readyView.snapshot, diffBinding.action, core.techById);
-  }, [navigationType, diffBinding, state, readyView, location.search, core.techById]);
+  }, [navigationType, location.key, diffBinding, state, readyView, location.search, core.techById]);
 
   const commitReady = (
     next: SimReadyState,
@@ -228,6 +230,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
       options.comparable
         ? {
             targetSearch: nextSearch,
+            locationKey: location.key,
             civ: next.civ,
             unitId: next.resolved.unit.id,
             action: options.comparable.action,

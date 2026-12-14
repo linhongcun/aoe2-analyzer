@@ -144,7 +144,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--color-text);
   font-size: var(--fs-body);
   font-weight: 600;
@@ -286,4 +287,3 @@
   color: var(--color-text-2);
   font-size: var(--fs-sm);
 }
-

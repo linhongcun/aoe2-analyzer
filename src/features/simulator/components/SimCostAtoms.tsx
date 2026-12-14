@@ -94,18 +94,24 @@ export function SimResearchBlock({
         </span>
       );
     }
-    if (summary.state === 'free' || summary.allVerifiedFree) {
-      return (
-        <span className="simw-bill-zero num nw" data-t={asLedger ? 'sim-summary-free' : undefined}>
-          0 资源
-        </span>
-      );
-    }
     if (summary.state === 'partial') {
       return (
         <span className="simw-bill-partial">
           <span className="simw-bill-partial-tag nw">已核小计</span>
-          <SimResourceList cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} />
+          {summary.allVerifiedFree ? (
+            <span className="simw-bill-zero num nw" data-t={asLedger ? 'sim-summary-free' : undefined}>
+              0 资源
+            </span>
+          ) : (
+            <SimResourceList cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} />
+          )}
+        </span>
+      );
+    }
+    if (summary.state === 'free' || summary.allVerifiedFree) {
+      return (
+        <span className="simw-bill-zero num nw" data-t={asLedger ? 'sim-summary-free' : undefined}>
+          0 资源
         </span>
       );
     }

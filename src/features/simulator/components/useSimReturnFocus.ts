@@ -39,6 +39,28 @@ function readDetailReturnAnchor(locationKey: string): ReturnAnchorRecord | null 
   }
 }
 
+function measureViewportSafeBounds(): { topSafe: number; bottomSafe: number } {
+  let topSafe = 0;
+  const topbar = document.querySelector<HTMLElement>('header.topbar');
+  if (topbar) {
+    const r = topbar.getBoundingClientRect();
+    if (r.height > 0 && r.bottom > 0) topSafe = Math.max(topSafe, r.bottom);
+  }
+  const stickySummary = document.querySelector<HTMLElement>('#simwork [data-t="simw-sticky-summary"]');
+  if (stickySummary && getComputedStyle(stickySummary).display !== 'none') {
+    const r = stickySummary.getBoundingClientRect();
+    if (r.height > 0 && r.bottom > 0) topSafe = Math.max(topSafe, r.bottom);
+  }
+
+  let bottomSafe = window.innerHeight;
+  const dockActions = document.querySelector<HTMLElement>('#simwork header.tool-head .tool-head-actions');
+  if (dockActions && getComputedStyle(dockActions).position === 'fixed') {
+    const r = dockActions.getBoundingClientRect();
+    if (r.height > 0 && r.top > 0) bottomSafe = Math.min(bottomSafe, r.top);
+  }
+  return { topSafe: topSafe + 8, bottomSafe: bottomSafe - 8 };
+}
+
 /** Manages jump-to-result, jump-to-changed-target, return-to-selection, and cross-page detail anchor restoration. */
 export function useSimReturnFocus({
   locationKey,
@@ -136,23 +158,25 @@ export function useSimReturnFocus({
   const handleReturnToSelection = useCallback(() => {
     setHighlightTargetId(null);
     const saved = returnPointRef.current;
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fallbackEl = document.getElementById('simunit');
     const targetEl = saved?.el && saved.el.isConnected ? saved.el : fallbackEl;
 
     if (saved) {
-      window.scrollTo({ top: saved.scrollY, behavior: reduced ? 'auto' : 'smooth' });
+      window.scrollTo({ top: saved.scrollY, behavior: 'auto' });
     }
     if (targetEl) {
-      targetEl.focus({ preventScroll: true });
-      const rect = targetEl.getBoundingClientRect();
-      const topSafe = 120;
-      const bottomSafe = window.innerHeight - 96;
-      if (rect.top < topSafe) {
-        window.scrollBy({ top: rect.top - topSafe - 8, behavior: 'auto' });
-      } else if (rect.bottom > bottomSafe) {
-        window.scrollBy({ top: rect.bottom - bottomSafe + 8, behavior: 'auto' });
+      for (let pass = 0; pass < 2; pass++) {
+        const { topSafe, bottomSafe } = measureViewportSafeBounds();
+        const rect = targetEl.getBoundingClientRect();
+        if (rect.top < topSafe) {
+          window.scrollBy({ top: rect.top - topSafe, behavior: 'auto' });
+        } else if (rect.bottom > bottomSafe && bottomSafe > topSafe) {
+          window.scrollBy({ top: rect.bottom - bottomSafe, behavior: 'auto' });
+        } else {
+          break;
+        }
       }
+      targetEl.focus({ preventScroll: true });
     }
   }, []);
 

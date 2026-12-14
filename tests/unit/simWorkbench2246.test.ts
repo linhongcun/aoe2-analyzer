@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { buildSimEffectiveCost } from '../../src/domain/simEffectiveCost';
@@ -12,6 +14,8 @@ import {
   type SimReadyState,
 } from '../../src/domain/simWorkbench';
 import { buildUnitPortraitDps } from '../../src/domain/unitPortrait';
+import { SimResearchBlock } from '../../src/features/simulator/components/SimCostAtoms';
+import { SimLiveSummaryBar } from '../../src/features/simulator/components/SimLiveSummaryBar';
 import { buildSimStepDiff, type SimComparableSnapshot } from '../../src/features/simulator/components/simWorkbenchDiff';
 import { buildSelectedTechReceipt, buildSimTechGroups } from '../../src/features/simulator/components/simWorkbenchTechView';
 import { buildSimulatorDuelHref, explainUrlAdjustments, formatActiveTransitionNotice } from '../../src/features/simulator/components/simWorkbenchUrlAudit';
@@ -207,5 +211,80 @@ describe('Issue 2246 科技模拟器并排工作台视图与差额模型', () =>
 
     const cumanMerc = mustReady('?u=1260&civ=Cumans&age=4&techs=');
     expect(buildSimulatorDuelHref(cumanMerc, ctx)).toEqual({ supported: false });
+  });
+
+  it('P2-1：partial + allVerifiedFree 与 partial + 常规已核费用均保留「已核小计」标识', () => {
+    const unit = CORE.unitById[38]!;
+    const base = baseStats(unit);
+    const partialFreeSummary: SimResearchSummary = {
+      state: 'partial',
+      cost: {},
+      baseCost: { Food: 150 },
+      time: 125,
+      selectedCount: 2,
+      verifiedCount: 1,
+      unverifiedCount: 1,
+      discountedCount: 1,
+      freeCount: 1,
+      decimalCount: 0,
+      discounted: true,
+      allFree: false,
+      allVerifiedFree: true,
+      costDiffersFromBase: true,
+      orderConflict: null,
+    };
+    const partialPaidSummary: SimResearchSummary = {
+      ...partialFreeSummary,
+      cost: { Food: 220, Gold: 120 },
+      baseCost: { Food: 220, Gold: 120 },
+      discountedCount: 0,
+      freeCount: 0,
+      discounted: false,
+      allVerifiedFree: false,
+      costDiffersFromBase: false,
+    };
+
+    const blockFreeHtml = renderToStaticMarkup(createElement(SimResearchBlock, { selectedCount: 2, summary: partialFreeSummary, asLedger: true }));
+    expect(blockFreeHtml).toContain('已核小计');
+    expect(blockFreeHtml).toContain('0 资源');
+    expect(blockFreeHtml).toContain('费用未核实，未计入金额');
+
+    const blockPaidHtml = renderToStaticMarkup(createElement(SimResearchBlock, { selectedCount: 2, summary: partialPaidSummary }));
+    expect(blockPaidHtml).toContain('已核小计');
+    expect(blockPaidHtml).toContain('220 食');
+
+    const barFreeHtml = renderToStaticMarkup(
+      createElement(SimLiveSummaryBar, {
+        unit,
+        civ: 'Magyars',
+        age: 3,
+        base,
+        cur: base,
+        selectedCount: 2,
+        summary: partialFreeSummary,
+        stepDiff: null,
+        onJumpResult: () => {},
+        onJumpTarget: () => {},
+      }),
+    );
+    expect(barFreeHtml).toContain('已核小计');
+    expect(barFreeHtml).toContain('0 资源');
+
+    const barPaidHtml = renderToStaticMarkup(
+      createElement(SimLiveSummaryBar, {
+        unit,
+        civ: 'Franks',
+        age: 3,
+        base,
+        cur: base,
+        selectedCount: 2,
+        summary: partialPaidSummary,
+        stepDiff: null,
+        onJumpResult: () => {},
+        onJumpTarget: () => {},
+      }),
+    );
+    expect(barPaidHtml).toContain('已核小计');
+    expect(barPaidHtml).toContain('220 食');
   });
 });
