@@ -1,4 +1,4 @@
-/** Issue 1811 单位详情「同类实战对照」区块外壳。 */
+/** 单位详情「同类实战对照」区块外壳，明确基础表与雷达样本隔离口径。 */
 import { Link } from 'react-router-dom';
 import type { PeerComparisonResult } from '../../../domain/unitPeers';
 import type { Unit } from '../../../domain/types';
@@ -28,9 +28,9 @@ export function UnitPeersSection({
             PEER COMPARISON
           </p>
           <h2 id="unit-peers-heading">同类实战对照</h2>
-          <p className="upeers-subtitle ds-muted-sm">{data.archetypeZh} · 目录基础值并排比较</p>
+          <p className="upeers-subtitle ds-muted-sm">{data.archetypeZh} · 基础属性 · 未计文明和科技</p>
         </div>
-        <span className="upeers-scope-pill ds-field-label">未计文明被动与科技</span>
+        <span className="upeers-scope-pill ds-field-label">选择 PK 对手不改变雷达样本</span>
       </div>
       {notice && (
         <div className="upeers-confusable ds-row" data-t="peers-confusable">
@@ -48,7 +48,7 @@ export function UnitPeersSection({
       {data.isMultiform && (
         <p className="upeers-form-note">
           <Icon name="move-horizontal" />
-          含「变化」微标的格表示另一形态与原单位目录值不同；造价始终归属原单位。
+          另一形态保留在表中，雷达只计当前形态。含「变化」微标的格表示另一形态与原单位目录值不同；造价始终归属原单位。
         </p>
       )}
       {data.isDismountSubform && (
@@ -66,7 +66,7 @@ export function UnitPeersSection({
       <div className="upeers-footnotes ds-stack-md ds-muted-xs">
         <p>
           <Icon name="info" />
-          目录基础值未计文明被动与科技，不代表等资源实战结果。
+          选择 PK 对手不改变雷达样本。目录基础值未计文明被动与科技，不代表等资源实战结果。
         </p>
         {data.trebuchetFootnote && <p>巨型投石机目录护甲与移速为打包态记录，攻击与射程为展开态记录。</p>}
       </div>

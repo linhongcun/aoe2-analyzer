@@ -98,12 +98,12 @@ test('单位详情页头、首发版本筛选、民兵文案层级与窄屏零�
   expect(await page.locator('#ugrid .unit-row').count()).toBeGreaterThan(20);
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
 
-  // 民兵（74）基础生命 40、未计文明加成仅一处、折扣说明完整
+  // 民兵（74）基础生命 40、基础档说明与折扣说明完整
   await openHash('/unit/74', { ready: '#unit h1' });
   await expect(page.locator('#unit h1')).toContainText('民兵');
-  await expect(page.locator('[data-stat="hp"] .num')).toHaveText('40');
+  await expect(page.locator('#unit-core [data-stat="hp"] .ud-stat-val .num')).toHaveText('40');
   const body = await page.locator('#unit').innerText();
-  expect(body.match(/未计文明加成/g)).toEqual(['未计文明加成']);
+  expect(body).toContain('基础属性 · 未计文明加成');
   expect(body).toContain('目录造价，未计文明折扣，不含交互配置与模拟器科技改价。');
 
   // 390px 窄屏单位详情零溢出

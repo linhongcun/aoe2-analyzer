@@ -5,9 +5,10 @@ import { Icon } from './Icon';
 import '../styles/share.css';
 
 function useDocumentTheme() {
-  const read = () => document.documentElement.dataset.theme || 'light';
+  const read = () => (typeof document === 'undefined' ? 'light' : document.documentElement.dataset.theme || 'light');
   const [theme, setTheme] = useState(read);
   useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
     const observer = new MutationObserver(() => setTheme(read()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();
@@ -20,9 +21,11 @@ export interface ShareImageProps {
   stats: [string, string | number][];
   icon?: string;
   note: string;
+  footerNote?: string;
+  copyLabel?: string;
 }
 /** 与页面使用相同的文字/计算结果；只绘图，不重新推导战斗结论。 */
-export default function ShareImage({ title, stats, icon, note }: ShareImageProps) {
+export default function ShareImage({ title, stats, icon, note, footerNote, copyLabel = '复制页面链接' }: ShareImageProps) {
   const { pathname, search, key: locationKey } = useLocation();
   const [generated, setGenerated] = useState<{ signature: string; baseSignature: string; data: string }>();
   const [error, setError] = useState('');
@@ -31,7 +34,9 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
   const theme = useDocumentTheme();
   const reqIdRef = useRef(0);
   const copyReqRef = useRef(0);
-  const url = sharePageUrl(pathname, search, document.baseURI);
+  const baseUri = typeof document === 'undefined' ? 'https://example.invalid/' : document.baseURI;
+  const url = sharePageUrl(pathname, search, baseUri);
+  const resolvedFooter = footerNote ?? `数据版本 DE ${__DATA_SOURCES__.patch.build} · 模拟结果仅作参考`;
   // 复制回执严格绑定当前目标：对象切换产生新 history key、同条目改参改变 url，二者任一不符即绝不展示；目标一旦离开即在 layout 阶段永久作废，切回绝不复活；复制反馈与绘图错误完全分离。
   const activeCopyReceipt = copyReceipt && copyReceipt.url === url && copyReceipt.key === locationKey ? copyReceipt : null;
   const copyTargetRef = useRef(url);
@@ -41,8 +46,24 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
     copyReqRef.current++;
     setCopyReceipt(null);
   }, [url]);
-  const baseSignature = JSON.stringify([title, stats, note, url]);
+  const baseSignature = JSON.stringify([title, stats, icon ?? '', note, footerNote ?? '', url]);
   const signature = JSON.stringify([baseSignature, theme]);
+  const baseSigRef = useRef(baseSignature);
+  useLayoutEffect(() => {
+    if (baseSigRef.current === baseSignature) return;
+    baseSigRef.current = baseSignature;
+    reqIdRef.current++;
+    setBusy(false);
+    setError('');
+    setGenerated(undefined);
+  }, [baseSignature]);
+  useEffect(
+    () => () => {
+      reqIdRef.current++;
+      copyReqRef.current++;
+    },
+    [],
+  );
   const preview = generated?.signature === signature ? generated.data : undefined;
   const make = async () => {
     const req = ++reqIdRef.current;
@@ -94,7 +115,7 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
       });
       g.fillStyle = color('--color-muted');
       text(note, 60, 465, 22);
-      text(`数据版本 DE ${__DATA_SOURCES__.patch.build} · 模拟结果仅作参考`, 60, 515, 22);
+      text(resolvedFooter, 60, 515, 22);
       text(url, 60, 578, 20);
       if (req === reqIdRef.current) setGenerated({ signature, baseSignature, data: canvas.toDataURL('image/png') });
     } catch (e) {
@@ -145,7 +166,7 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
               });
           }}
         >
-          {activeCopyReceipt?.kind === 'success' ? '链接已复制' : '复制页面链接'}
+          {activeCopyReceipt?.kind === 'success' ? '链接已复制' : copyLabel}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}

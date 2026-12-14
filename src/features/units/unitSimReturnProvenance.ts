@@ -19,6 +19,30 @@ interface UnitSimReturnProvenance {
 
 const stateKey = 'unitSimReturnProvenance';
 
+function plainRecord(state: unknown): Record<string, unknown> | null {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+  return state as Record<string, unknown>;
+}
+
+/** 剥离模拟器回程 provenance 键，保留其余路由状态（如目录回程与科技树返回）。 */
+export function omitSimReturnProvenance(state: unknown): unknown {
+  const rec = plainRecord(state);
+  if (!rec) return state === undefined || state === null ? undefined : state;
+  const rest: Record<string, unknown> = {};
+  let hasKeys = false;
+  for (const [k, v] of Object.entries(rec)) {
+    if (k === stateKey) continue;
+    rest[k] = v;
+    hasKeys = true;
+  }
+  return hasKeys ? rest : undefined;
+}
+
+function withPreservedState(baseState: unknown, provenance: UnitSimReturnProvenance): Record<string, unknown> {
+  const cleaned = plainRecord(omitSimReturnProvenance(baseState));
+  return cleaned ? { ...cleaned, [stateKey]: provenance } : { [stateKey]: provenance };
+}
+
 function strictUnitRoute(pathname: string): SimRoute | null {
   const match = /^\/unit\/(\d+)(?:\/([^/?#]*))?(?:\/(\d))?(?:\/([\d,]*))?(?:\/([\d,]*))?\/?$/.exec(pathname);
   if (!match) return null;
@@ -118,12 +142,14 @@ export function createUnitSimReturnState(
   targetId: number,
   availableCivs: readonly string[],
   sourceCiv?: string,
+  baseState?: unknown,
 ): unknown {
+  const fallback = omitSimReturnProvenance(baseState);
   const resolvedCiv = overviewCiv(source, targetId, availableCivs, sourceCiv);
-  if (resolvedCiv === false || !isLocation(expected)) return undefined;
-  if (!sameUnitSimLocation(expected, { pathname: source.pathname, search: withUnitTab(source.search, 'sim'), hash: source.hash })) return undefined;
+  if (resolvedCiv === false || !isLocation(expected)) return fallback;
+  if (!sameUnitSimLocation(expected, { pathname: source.pathname, search: withUnitTab(source.search, 'sim'), hash: source.hash })) return fallback;
   const expectedRoute = strictUnitRoute(expected.pathname);
-  if (!expectedRoute || expectedRoute.id !== targetId) return undefined;
+  if (!expectedRoute || expectedRoute.id !== targetId) return fallback;
   const expectedUrlCiv = explicitCiv(expectedRoute, expected.search);
   if (
     expectedUrlCiv === false ||
@@ -131,7 +157,7 @@ export function createUnitSimReturnState(
     (resolvedCiv && expectedUrlCiv && resolvedCiv !== expectedUrlCiv) ||
     !isSimulatorLocation(expected, targetId, availableCivs, resolvedCiv ?? undefined, false)
   )
-    return undefined;
+    return fallback;
   const expectedCiv = resolvedCiv ?? expectedUrlCiv;
   const provenance: UnitSimReturnProvenance = {
     version: 1,
@@ -141,7 +167,7 @@ export function createUnitSimReturnState(
     sourceCiv: resolvedCiv,
     expectedCiv: expectedCiv || null,
   };
-  return { [stateKey]: provenance };
+  return withPreservedState(baseState, provenance);
 }
 
 export function advanceUnitSimReturnState(
@@ -153,8 +179,9 @@ export function advanceUnitSimReturnState(
   currentCiv: string,
   maxRelics = 0,
 ): unknown {
+  const fallback = omitSimReturnProvenance(state);
   const provenance = readProvenance(state);
-  if (!provenance || provenance.targetId !== targetId || !sameUnitSimLocation(provenance.expected, current)) return undefined;
+  if (!provenance || provenance.targetId !== targetId || !sameUnitSimLocation(provenance.expected, current)) return fallback;
   const sourceCiv = overviewCiv(provenance.source, targetId, availableCivs, provenance.sourceCiv ?? undefined);
   const samePath = next.pathname === current.pathname;
   const searchAllowed =
@@ -169,14 +196,12 @@ export function advanceUnitSimReturnState(
     (provenance.sourceCiv !== null && provenance.sourceCiv !== currentCiv) ||
     !isSimulatorLocation(next, targetId, availableCivs, currentCiv, !samePath)
   )
-    return undefined;
-  return {
-    [stateKey]: {
-      ...provenance,
-      expected: { ...next },
-      expectedCiv: samePath ? provenance.expectedCiv : (provenance.expectedCiv ?? currentCiv),
-    },
-  };
+    return fallback;
+  return withPreservedState(state, {
+    ...provenance,
+    expected: { ...next },
+    expectedCiv: samePath ? provenance.expectedCiv : (provenance.expectedCiv ?? currentCiv),
+  });
 }
 
 export function readUnitSimReturnSource(
