@@ -11,7 +11,16 @@ import {
   type SearchTrigger,
 } from '../../domain/portalNavigation';
 import type { GlobalSearchOpenOptions } from '../../shared/search/globalSearch';
-import { addUserInterventionListeners, findAnchorInMain, focusAsTarget, isVisible, pageReadyForRestore, resolveReturnFocusElement } from './portalDom';
+import {
+  addUserInterventionListeners,
+  describeTriggerElement,
+  findAnchorInMain,
+  focusAsTarget,
+  isVisible,
+  pageReadyForRestore,
+  resolveReturnFocusElement,
+  terminalRestoreErrorTarget,
+} from './portalDom';
 
 const DOC_TOKEN = `portal-${Math.random().toString(36).slice(2)}-`;
 const RESTORE_TIMEOUT_MS = 3500;
@@ -29,9 +38,13 @@ interface OpenTriggerState {
   readonly directEl: HTMLElement | null;
 }
 
+interface StoredSearchReturnRecord extends SearchReturnRecord {
+  readonly directEl: HTMLElement | null;
+}
+
 interface ActiveRestoreSession {
   active: boolean;
-  readonly record: SearchReturnRecord;
+  readonly record: StoredSearchReturnRecord;
   currentKey: string | null;
   readonly sourceIdx: number | null;
   readonly sourceFullUrl: string;
@@ -51,7 +64,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
   const [cmdkSeq, setCmdkSeq] = useState(0);
   const [pendingQuery, setPendingQuery] = useState('');
   const openTriggerRef = useRef<OpenTriggerState | null>(null);
-  const recordsRef = useRef<SearchReturnRecord[]>([]);
+  const recordsRef = useRef<StoredSearchReturnRecord[]>([]);
   const recordSeqRef = useRef(0);
   const previousFrameRef = useRef<PortalRouteFrame | null>(null);
   const activeRestoreRef = useRef<ActiveRestoreSession | null>(null);
@@ -98,6 +111,19 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       cleanupRestoreSession(session);
       const { record } = session;
       const main = mainRef.current;
+      const terminalErrorTarget = terminalRestoreErrorTarget(record);
+      if (terminalErrorTarget) {
+        const headerBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+        const rect = terminalErrorTarget.scrollEl.getBoundingClientRect();
+        if (rect.top < headerBottom + 8 || rect.bottom > window.innerHeight - 8) {
+          const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          const targetY = Math.max(0, Math.min(maxScrollY, rect.top + window.scrollY - headerBottom - 12));
+          window.scrollTo(0, targetY);
+        }
+        focusAsTarget(terminalErrorTarget.focusEl, { preventScroll: true });
+        removeRecord(record.token);
+        return;
+      }
       let anchorTopNow: number | undefined;
       if (record.anchorId && main) {
         const anchor = document.getElementById(record.anchorId);
@@ -106,8 +132,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       const targetY = clampScrollTarget(record.scrollY, maxScrollY, record.anchorTopBefore, anchorTopNow);
       window.scrollTo(0, targetY);
-      const triggerState = openTriggerRef.current;
-      const target = resolveReturnFocusElement(record.trigger, triggerState?.directEl ?? null, main, false);
+      const target = resolveReturnFocusElement(record.trigger, record.directEl, main, true);
       if (target) focusAsTarget(target, { preventScroll: true });
       removeRecord(record.token);
     },
@@ -115,7 +140,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
   );
 
   const startRestore = useCallback(
-    (record: SearchReturnRecord) => {
+    (record: StoredSearchReturnRecord) => {
       abortRestore(false);
       const session: ActiveRestoreSession = {
         active: true,
@@ -170,7 +195,8 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       const pollReady = () => {
         if (!session.active) return;
         if (pageReadyForRestore(record, mainRef.current)) {
-          beginStableMeasurement();
+          if (terminalRestoreErrorTarget(record)) finishRestore(session);
+          else beginStableMeasurement();
           return;
         }
         session.rafId = requestAnimationFrame(pollReady);
@@ -214,7 +240,12 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
     const directEl = options && 'triggerEl' in options ? (options.triggerEl ?? null) : active;
     const kind = options?.kind ?? 'hotkey';
     openTriggerRef.current = {
-      trigger: { kind, term: options?.term ?? initialQuery, elementId: directEl?.id || undefined },
+      trigger: {
+        kind,
+        term: options?.term ?? initialQuery,
+        elementId: directEl?.id || undefined,
+        descriptor: directEl ? describeTriggerElement(directEl) : undefined,
+      },
       directEl,
     };
     setPendingQuery(initialQuery ?? '');
@@ -223,7 +254,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
   }, []);
 
   const captureRecord = useCallback(
-    (trigger: SearchTrigger): SearchReturnRecord => {
+    (triggerState: OpenTriggerState | null): StoredSearchReturnRecord => {
       const fullUrl = normalizeFullRoute(location);
       const anchor = findAnchorInMain(mainRef.current);
       return {
@@ -235,7 +266,8 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
         anchorId: anchor?.id,
         anchorTopBefore: anchor?.top,
         hadSandboxResult: location.pathname === '/sandbox' && isVisible(document.querySelector('.cbo-result')),
-        trigger,
+        trigger: triggerState?.trigger ?? { kind: 'hotkey' },
+        directEl: triggerState?.directEl ?? null,
       };
     },
     [location, mainRef],
@@ -357,8 +389,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
         return;
       }
       const state = openTriggerRef.current;
-      const trigger = state?.trigger ?? { kind: 'hotkey' as const };
-      const record = captureRecord(trigger);
+      const record = captureRecord(state);
       recordsRef.current = [record, ...recordsRef.current].slice(0, 8);
       pendingForwardRef.current = { targetFullUrl: normalizeFullRoute(href) };
       closeSearch('navigate');

@@ -24,6 +24,14 @@ interface PlannerResultBundle {
   recommendations: BaselineRecommendations;
 }
 
+type ExecuteSolveOptions = { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown };
+
+export function computeSandboxReplayState(state: { hasError: boolean; isSolving: boolean; pendingInitialReplay: boolean; hasBundle: boolean }): 'idle' | 'solving' | 'ready' | 'error' {
+  if (state.hasError) return 'error';
+  if (state.isSolving || state.pendingInitialReplay) return 'solving';
+  return state.hasBundle ? 'ready' : 'idle';
+}
+
 const copyDraft = (draft: CustomBuildDraft) => cloneCustomBuildDraft(draft);
 
 function onlyTopBarDiffers(a: string, b: string): boolean {
@@ -58,6 +66,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [isSolving, setIsSolving] = useState(false);
+  const [solveError, setSolveError] = useState<string | null>(null);
   const [initialReplayDone, setInitialReplayDone] = useState(false);
   const draftRef = useRef(draft);
   const unknownRef = useRef(unknown);
@@ -70,6 +79,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const didCleanInitialHerd = useRef(false);
   const lastUrl = useRef(sp.toString());
   const solveToken = useRef(0);
+  const lastSolveRef = useRef<{ input: CustomBuildDraft; options: ExecuteSolveOptions } | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baselineCache = useRef(new Map<string, CustomBuildPlanResult>());
 
@@ -109,42 +119,50 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const isCurrentDirty = useCallback(() => !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(draftRef.current), []);
 
   const executeSolve = useCallback(
-    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown } = {}) => {
+    (input: CustomBuildDraft, options: ExecuteSolveOptions = {}) => {
       setIsSolving(true);
-      const configChanged = !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(input);
-      const solveInput = configChanged ? { ...copyDraft(input), step: null } : input;
-      const result = planDraft(ctx, solveInput);
-      const baseDraft = stripDraftOverrides(solveInput);
-      const baseKey = customBuildConfigKey(baseDraft);
-      let baseline = baselineCache.current.get(baseKey);
-      if (!baseline) {
-        baseline = hasCustomOverrides(solveInput.overrides) ? planDraft(ctx, baseDraft) : result;
-        if (baselineCache.current.size >= 8) baselineCache.current.delete(baselineCache.current.keys().next().value!);
-        baselineCache.current.set(baseKey, baseline);
+      setSolveError(null);
+      try {
+        const configChanged = !!bundleRef.current && customBuildConfigKey(bundleRef.current.draft) !== customBuildConfigKey(input);
+        const solveInput = configChanged ? { ...copyDraft(input), step: null } : input;
+        lastSolveRef.current = { input: copyDraft(solveInput), options: { ...options } };
+        const result = planDraft(ctx, solveInput);
+        const baseDraft = stripDraftOverrides(solveInput);
+        const baseKey = customBuildConfigKey(baseDraft);
+        let baseline = baselineCache.current.get(baseKey);
+        if (!baseline) {
+          baseline = hasCustomOverrides(solveInput.overrides) ? planDraft(ctx, baseDraft) : result;
+          if (baselineCache.current.size >= 8) baselineCache.current.delete(baselineCache.current.keys().next().value!);
+          baselineCache.current.set(baseKey, baseline);
+        }
+        const nextBundle: PlannerResultBundle = {
+          draft: copyDraft(solveInput),
+          result,
+          baseline,
+          recommendations: recommendationsFromResult(baseline),
+        };
+        bundleRef.current = nextBundle;
+        setBundle(nextBundle);
+        if (draftRef.current.step !== solveInput.step) {
+          const nextDraft = { ...copyDraft(draftRef.current), step: solveInput.step };
+          draftRef.current = nextDraft;
+          setDraft(nextDraft);
+        }
+        setIsSolving(false);
+        writeUrl(solveInput, true, { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
+        if (options.message) setStatusMessage(options.message);
+        if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
+      } catch (error) {
+        setIsSolving(false);
+        setSolveError(error instanceof Error && error.message ? error.message : String(error));
+        if (options.focus !== false) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="cbo-solve-error"] button')?.focus());
       }
-      const nextBundle: PlannerResultBundle = {
-        draft: copyDraft(solveInput),
-        result,
-        baseline,
-        recommendations: recommendationsFromResult(baseline),
-      };
-      bundleRef.current = nextBundle;
-      setBundle(nextBundle);
-      if (draftRef.current.step !== solveInput.step) {
-        const nextDraft = { ...copyDraft(draftRef.current), step: solveInput.step };
-        draftRef.current = nextDraft;
-        setDraft(nextDraft);
-      }
-      setIsSolving(false);
-      writeUrl(solveInput, true, { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
-      if (options.message) setStatusMessage(options.message);
-      if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
     },
     [ctx, writeUrl],
   );
 
   const solve = useCallback(
-    (input: CustomBuildDraft, options: { focus?: boolean; message?: string; replace?: boolean; debounceMs?: number } = {}) => {
+    (input: CustomBuildDraft, options: (ExecuteSolveOptions & { debounceMs?: number }) = {}) => {
       if (debounceTimer.current) {
         clearTimeout(debounceTimer.current);
         debounceTimer.current = null;
@@ -155,6 +173,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         executeSolve(input, options);
       };
       setIsSolving(true);
+      setSolveError(null);
       if (options.debounceMs && options.debounceMs > 0) {
         debounceTimer.current = setTimeout(() => {
           debounceTimer.current = null;
@@ -166,6 +185,12 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     },
     [executeSolve],
   );
+
+  const retrySolve = useCallback(() => {
+    const last = lastSolveRef.current;
+    if (!last) return;
+    solve(copyDraft(last.input), { ...last.options, focus: true, debounceMs: 0 });
+  }, [solve]);
 
   useEffect(
     () => () => {
@@ -391,13 +416,19 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     () => encodeCustomBuildQuery(bundle ? bundle.draft : draft, { generated: true, unknown, preservedFutureParams: preservedFuture }),
     [bundle, draft, unknown, preservedFuture],
   );
-  const replayState: 'idle' | 'solving' | 'ready' =
-    isSolving || (initial.hasPlanKeys && !initialReplayDone && !bundle && !hasPendingParentClean(sp)) ? 'solving' : bundle ? 'ready' : 'idle';
+  const replayState = computeSandboxReplayState({
+    hasError: solveError !== null,
+    isSolving,
+    pendingInitialReplay: initial.hasPlanKeys && !initialReplayDone && !bundle && !hasPendingParentClean(sp),
+    hasBundle: bundle !== null,
+  });
   return {
     draft,
     notices,
     statusMessage,
     isSolving,
+    solveError,
+    retrySolve,
     replayState,
     bundle,
     preview,

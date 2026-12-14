@@ -51,7 +51,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs }: { core: Cor
 
   return (
     <div className="cbo" data-civ={draft.civ} data-sandbox-replay-state={planner.replayState}>
-      {hasInvalidHorizon && (
+      {hasInvalidHorizon && !planner.solveError && (
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-horizon-alert">
           <Icon name="circle-alert" />
           <div>
@@ -70,6 +70,20 @@ export default function CustomBuildPlanner({ core, trees, datCivs }: { core: Cor
         <p className="cbo-status-line ds-tone-link" role="status">
           {planner.statusMessage}
         </p>
+      )}
+      {planner.solveError && (
+        <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-solve-error">
+          <Icon name="triangle-alert" />
+          <div>
+            <strong>推演求解失败</strong>
+            <p>这次配置未能完成计算。你可以重试，或调整参数后重新生成。</p>
+            <div className="cbo-banner-actions">
+              <button type="button" onClick={planner.retrySolve}>
+                重试
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       <div className="cbo-layout">
         <CustomBuildForm

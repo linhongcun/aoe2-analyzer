@@ -14,10 +14,27 @@ export interface PortalRouteFrame {
   readonly docToken?: string;
 }
 
+export interface SearchTriggerDescriptor {
+  readonly elementId?: string;
+  readonly testId?: string;
+  readonly dataT?: string;
+  readonly searchTrigger?: string;
+  readonly searchHot?: string;
+  readonly dataK?: string;
+  readonly dataMode?: string;
+  readonly href?: string;
+  readonly role?: string;
+  readonly tag?: string;
+  readonly name?: string;
+  readonly groupLabel?: string;
+  readonly landmark?: 'header' | 'main' | 'nav' | 'footer';
+}
+
 export interface SearchTrigger {
   readonly kind: SearchTriggerKind;
   readonly term?: string;
   readonly elementId?: string;
+  readonly descriptor?: SearchTriggerDescriptor;
 }
 
 export interface SearchReturnRecord {
@@ -106,11 +123,11 @@ export function isSameFullRoute(current: string | RouteParts, targetHref: string
 }
 
 /** 搜索返回记录四重绑定校验；previous 缺失时只校验来源帧本身。 */
-export function matchSearchReturnRecord(
-  records: readonly SearchReturnRecord[],
+export function matchSearchReturnRecord<T extends SearchReturnRecord>(
+  records: readonly T[],
   current: PortalRouteFrame,
   previous?: Pick<PortalRouteFrame, 'idx'> | null,
-): SearchReturnRecord | null {
+): T | null {
   for (const record of records) {
     if (!current.docToken || !record.token.startsWith(current.docToken)) continue;
     if (record.sourceKey !== current.key) continue;
