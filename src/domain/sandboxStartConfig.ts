@@ -18,11 +18,13 @@ import { TC_BY_AGE } from './gameIds';
 import { resolveStartingScoutUnitId } from './mapModel';
 import type { Trees } from './types';
 import { applyAggregatedResource } from './unitCost';
+import { NOMAD_1V1_MODEL_PROVIDER } from './nomadTrial';
 import {
   cloneInitialSetupConfig,
   DEFAULT_INITIAL_SETUP_CONFIG,
   getNomadModelProvider,
   listOverriddenFields,
+  registerNomadModelProvider,
   STANDARD_BASE_STOCK,
   START_PRESET_META_BY_ID,
   type DeferredFirstTcEffects,
@@ -33,6 +35,8 @@ import {
   type ZeroTcCampStep,
   type ZeroTcFeasibilityCheck,
 } from './sandboxStartTypes';
+
+registerNomadModelProvider(NOMAD_1V1_MODEL_PROVIDER);
 
 export * from './sandboxStartTypes';
 
@@ -225,8 +229,10 @@ export function resolveOpeningState(input: {
   readonly effectiveMapId: string | null;
   readonly core?: Pick<Core, 'unitById'>;
   readonly eco?: EcoData;
+  readonly tier?: 'min' | 'typical' | 'max';
 }): ResolvedOpeningState {
   const eco = input.eco ?? (ECO as unknown as EcoData);
+  const tier = input.tier ?? 'typical';
   const config = input.config ? cloneInitialSetupConfig(input.config) : DEFAULT_INITIAL_SETUP_CONFIG;
   const meta = START_PRESET_META_BY_ID[config.preset];
   const civ = input.civ === 'Generic' || civByEn(input.civ) ? input.civ : 'Generic';
@@ -274,53 +280,7 @@ export function resolveOpeningState(input: {
         }
       : zeroStock();
 
-  let playability: OpeningPlayability;
-  if (effectiveMapId === 'nomad') {
-    const violatesNomad = config.preset !== 'nomad' || townCenterCount !== 0 || villagers !== 3 || scouts !== 0;
-    if (violatesNomad) {
-      playability = {
-        kind: 'map_conflict',
-        conflictKind: 'nomad_requires_3v_0s_0tc',
-        mapId: 'nomad',
-        mapNameZh: mapNameFor('nomad'),
-        reasonZh: '标准游牧需要 3 名散民、0 斥候、无城镇中心。',
-        canConvertToGenericKeepingOverrides: true,
-      };
-    } else if (getNomadModelProvider()) {
-      playability = { kind: 'playable', mode: 'generic_zero_tc_full' };
-    } else {
-      playability = {
-        kind: 'restricted_nomad',
-        reasonZh: '已保留标准游牧 1v1 和起始库存。散民汇合与首城建造尚未开放。',
-        canViewMap: true,
-        canRecoverGenericStandard: true,
-      };
-    }
-  } else if (effectiveMapId !== null && (config.preset === 'nomad' || townCenterCount === 0)) {
-    playability = {
-      kind: 'map_conflict',
-      conflictKind: 'map_requires_tc',
-      mapId: effectiveMapId,
-      mapNameZh: mapNameFor(effectiveMapId),
-      reasonZh: '这张地图需要 1 座城镇中心。可换通用地图继续用无城起点。',
-      canConvertToGenericKeepingOverrides: true,
-    };
-  } else if (config.preset === 'nomad') {
-    if (getNomadModelProvider()) {
-      playability = { kind: 'playable', mode: 'generic_zero_tc_full' };
-    } else {
-      playability = {
-        kind: 'restricted_nomad',
-        reasonZh: '已保留标准游牧 1v1 和起始库存。散民汇合与首城建造尚未开放。',
-        canViewMap: true,
-        canRecoverGenericStandard: true,
-      };
-    }
-  } else {
-    playability = { kind: 'playable', mode: townCenterCount === 0 ? 'generic_zero_tc_full' : 'standard_full' };
-  }
-
-  return {
+  const baseResolved: Omit<ResolvedOpeningState, 'playability'> = {
     config,
     civ,
     effectiveMapId,
@@ -348,6 +308,76 @@ export function resolveOpeningState(input: {
       gold: stock.gold - STANDARD_BASE_STOCK.gold,
       stone: stock.stone - STANDARD_BASE_STOCK.stone,
     },
+  };
+
+  const evaluateNomadPlayability = (): OpeningPlayability => {
+    const provider = getNomadModelProvider();
+    if (!provider) {
+      return {
+        kind: 'restricted_nomad',
+        reasonZh: '已保留标准游牧 1v1 和起始库存。散民汇合与首城建造尚未开放。',
+        canViewMap: true,
+        canRecoverGenericStandard: true,
+      };
+    }
+    const probeOpening: ResolvedOpeningState = {
+      ...baseResolved,
+      playability: { kind: 'playable', mode: 'nomad_first_vil_trial' },
+    };
+    const trialRes = provider.resolveNomadTrial({ civ, opening: probeOpening, tier, eco });
+    if (trialRes.supported) {
+      return { kind: 'playable', mode: 'nomad_first_vil_trial' };
+    }
+    if (trialRes.failureCode === 'release_gated') {
+      return {
+        kind: 'restricted_nomad',
+        reasonZh: trialRes.reasonZh,
+        canViewMap: true,
+        canRecoverGenericStandard: true,
+      };
+    }
+    return {
+      kind: 'missing_evidence',
+      missingItemsZh: [trialRes.reasonZh],
+      canManualStockFill: trialRes.canManualStockFill,
+      ...(trialRes.failureCode ? { failureCode: trialRes.failureCode } : {}),
+      ...(trialRes.headlineZh ? { headlineZh: trialRes.headlineZh } : {}),
+      canViewFranksExample: trialRes.failureCode === 'unverified_civ_rule',
+    };
+  };
+
+  let playability: OpeningPlayability;
+  if (effectiveMapId === 'nomad') {
+    const violatesNomad = config.preset !== 'nomad' || townCenterCount !== 0 || villagers !== 3 || scouts !== 0;
+    if (violatesNomad) {
+      playability = {
+        kind: 'map_conflict',
+        conflictKind: 'nomad_requires_3v_0s_0tc',
+        mapId: 'nomad',
+        mapNameZh: mapNameFor('nomad'),
+        reasonZh: `标准游牧需要 3 名散民、0 斥候、无城镇中心。当前有 ${villagers} 名村民、${scouts} 名斥候和 ${townCenterCount} 座城镇中心。`,
+        canConvertToGenericKeepingOverrides: true,
+      };
+    } else {
+      playability = evaluateNomadPlayability();
+    }
+  } else if (effectiveMapId !== null && (config.preset === 'nomad' || townCenterCount === 0)) {
+    playability = {
+      kind: 'map_conflict',
+      conflictKind: 'map_requires_tc',
+      mapId: effectiveMapId,
+      mapNameZh: mapNameFor(effectiveMapId),
+      reasonZh: '这张图需要已有城镇中心。可换通用地图继续用无城起点。',
+      canConvertToGenericKeepingOverrides: true,
+    };
+  } else if (config.preset === 'nomad') {
+    playability = evaluateNomadPlayability();
+  } else {
+    playability = { kind: 'playable', mode: townCenterCount === 0 ? 'generic_zero_tc_full' : 'standard_full' };
+  }
+
+  return {
+    ...baseResolved,
     playability,
   };
 }

@@ -8,7 +8,14 @@ import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { getMapAvailableMatchSizes, getMapPhysicalModel, MAP_MODELS, MAP_MODELS_ALL } from '../../src/data/mapModels';
 import { hasMapReplayManifest, parseMapReplayManifest } from '../../src/data/mapReplayManifests';
-import { formatMapEnvLabel, getSandboxMapPhysicalModel, isSandboxSupportedMapId, MODELED_BUILD_MAPS, resolveBuildMapEnv } from '../../src/domain/buildMapEnv';
+import {
+  formatMapEnvLabel,
+  getSandboxMapPhysicalModel,
+  isSandboxSupportedMapId,
+  MODELED_BUILD_MAPS,
+  resolveBuildMapEnv,
+} from '../../src/domain/buildMapEnv';
+import { resolveSandboxMapCapability } from '../../src/domain/sandboxMapCapability';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../src/domain/mapHerdPresets';
@@ -104,7 +111,7 @@ describe('Issue 1998：标准游牧 1v1-4v4 物理模型与按图懒加载溯源
         viewMode: 'nomad',
         isSupportedViewMode: true,
         isScatteredNomad: true,
-        supportsSandbox: false,
+        supportsSandbox: true,
         supportsRoleChoice: false,
         hasMultiSeedCalibration: true,
       });
@@ -239,7 +246,22 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
     expect(MODELED_BUILD_MAPS.some((m) => m.mapId === 'nomad')).toBe(false);
     expect(isSandboxSupportedMapId('nomad')).toBe(false);
     expect(getSandboxMapPhysicalModel('nomad')).toBeNull();
-    expect(formatMapEnvLabel('nomad')).toBe('通用标准陆图');
+    expect(formatMapEnvLabel('nomad')).toBe('标准游牧 1v1 · 中档');
+    expect(resolveSandboxMapCapability('nomad', '1v1', { nomadPublicEnabled: true })).toMatchObject({
+      kind: 'nomad_first_vil_trial',
+      trialKind: 'nomad_1v1',
+      canSolveDirectly: true,
+      gatedByReleaseHold: false,
+    });
+    expect(resolveSandboxMapCapability('nomad', '1v1', { nomadPublicEnabled: false })).toMatchObject({
+      kind: 'nomad_first_vil_trial',
+      trialKind: 'nomad_1v1',
+      canSolveDirectly: false,
+      gatedByReleaseHold: true,
+    });
+    for (const sz of ['2v2', '3v3', '4v4'] as const) {
+      expect(resolveSandboxMapCapability('nomad', sz).kind).toBe('reference_only');
+    }
     expect(resolveBuildMapEnv('nomad').unmodeledCatalogMap?.hasPhysicalModel).toBe(true);
     const goalCheck = validateCustomBuildGoal(
       { core: CORE, trees, eco: ECO },

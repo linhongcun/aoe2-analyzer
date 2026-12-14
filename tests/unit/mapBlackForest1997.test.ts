@@ -11,12 +11,16 @@ import { getMapAvailableMatchSizes, getMapPhysicalModel, MAP_MODELS_DATA, parseM
 import { parseMapReplayManifest } from '../../src/data/mapReplayManifests';
 import {
   formatMapEnvLabel,
+  getSandboxEconomyMapModel,
   getSandboxMapPhysicalModel,
+  isSandboxEconomyMapModel,
+  isSandboxFullPlanMapModel,
   isSandboxSupportedMapId,
   mapHasWater,
   MODELED_BUILD_MAPS,
   resolveBuildMapEnv,
 } from '../../src/domain/buildMapEnv';
+import { resolveSandboxMapCapability } from '../../src/domain/sandboxMapCapability';
 import { validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { getDefaultMatchSizeForMap } from '../../src/domain/mapMatchSizeSpecs';
@@ -436,33 +440,49 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
     expect(totalCards).toBe(25);
   });
 
-  it('#/sandbox 全链路对 black-forest 严格隔离（URL/自由推演/旧 mode=ab 降级/目标校验）', () => {
+  it('#/sandbox 对 black-forest 按分档能力矩阵开放 1v1 单局试算、2v2-4v4 仅资料，且保留 b_map 退役隔离', () => {
+    const bf1v1 = getMapPhysicalModel('black-forest', '1v1')!;
     expect(MODELED_BUILD_MAPS.map((m) => m.mapId)).toEqual(['arena', 'arabia']);
     expect([
       isSandboxSupportedMapId('black-forest'),
       getSandboxMapPhysicalModel('black-forest'),
+      isSandboxFullPlanMapModel(bf1v1),
+      isSandboxEconomyMapModel(bf1v1),
+      getSandboxEconomyMapModel('black-forest')?.mapId ?? null,
       formatMapEnvLabel('black-forest'),
       mapHasWater('black-forest'),
       supportsMapHerdChoice('black-forest'),
-    ]).toEqual([false, null, '通用标准陆图', true, false]);
+    ]).toEqual([false, null, false, true, 'black-forest', '黑森林 1v1 · 单局样本', true, true]);
+    expect(resolveSandboxMapCapability('black-forest', '1v1')).toMatchObject({
+      kind: 'single_match_trial',
+      trialKind: 'bf_1v1',
+      canSolveDirectly: true,
+      supportsTierChoice: false,
+      supportsHerdChoice: true,
+      supportsFullStrategy: false,
+      supportsUnitDuelPk: false,
+    });
+    for (const sz of ['2v2', '3v3', '4v4'] as const) {
+      expect(resolveSandboxMapCapability('black-forest', sz).kind).toBe('reference_only');
+    }
     expect(resolveBuildMapEnv('black-forest', 'max')).toMatchObject({
       kind: 'unmodeled_known',
       mapId: null,
-      unmodeledCatalogMap: { id: 'black-forest', name: '黑森林', hasPhysicalModel: true },
-      notice: '「黑森林」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。',
     });
     expect(resolveMapWorkbenchCapabilities(getMapPhysicalModel('black-forest', '4v4')!, BF_SIZES)).toMatchObject({
       viewMode: 'forest_choke',
       isForestChoke: true,
-      supportsSandbox: false,
+      supportsSandbox: true,
     });
 
-    expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).draft.mapId).toBeNull();
+    const decNoSize = decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor);
+    expect(decNoSize.draft.mapId).toBeNull();
+    expect(decNoSize.mapRequestError?.kind).toBe('team_size_reference_only');
     const decLegacyAb = decodeCustomBuildQuery(new URLSearchParams('mode=ab&map=black-forest&b_map=black-forest&b_tier=max'), rulesFor);
     expect(decLegacyAb.draft.mapId).toBeNull();
     expect(decLegacyAb.unknown.some(([k]) => k === 'b_map' || k === 'b_tier')).toBe(false);
 
-    const badGoal: CustomBuildGoal = {
+    const bfGoal: CustomBuildGoal = {
       schemaVersion: 1,
       civ: 'Generic',
       targetAge: 2,
@@ -474,7 +494,7 @@ describe('Issue 1997：黑森林全路段 2D 树海拓扑 0 叠字与全链路�
       overrides: {},
       mapContext: { mapId: 'black-forest', tier: 'typical', hasWater: true },
     };
-    const valRes = validateCustomBuildGoal(ctx, badGoal);
-    expect(valRes.ok).toBe(false);
+    const valRes = validateCustomBuildGoal(ctx, bfGoal);
+    expect(valRes.ok).toBe(true);
   });
 });

@@ -38,13 +38,14 @@
   font-weight: 800;
 }
 #builds.pane .cbo-section-title {
-  flex: 1 1 0;
+  flex: 1 1 160px;
   min-width: 0;
 }
 #builds.pane .cbo-section-title h3 {
   margin: 0;
   font-size: var(--fs-h2);
   line-height: 1.25;
+  white-space: nowrap;
 }
 #builds.pane .cbo-section-title p {
   margin: 2px 0 0;
@@ -53,7 +54,8 @@
   line-height: 1.45;
 }
 #builds.pane .cbo-standard-pill {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 100%;
   padding: 5px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
@@ -61,6 +63,7 @@
   color: var(--color-text-2);
   font-size: var(--fs-xs);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 /* 初始情况：环境条收纳进卡片，不复制 civ/map 状态。 */

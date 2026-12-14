@@ -5,7 +5,8 @@ import { buildingAge, litTreeIds, militaryTechAge } from '../../../domain/availa
 import { freeProductionTechs, productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
 import { requiredTrainingUnlockTech } from '../../../domain/trainingUnlocks';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
-import { FISHING_SHIP_UNIT_ID, isWaterBuilding, isWaterDependentProduction, mapHasWater } from '../../../domain/buildMapEnv';
+import { FISHING_SHIP_UNIT_ID, isWaterBuilding, isWaterDependentProduction } from '../../../domain/buildMapEnv';
+import { resolveSandboxMapCapability, shouldAutoStripWaterGoals } from '../../../domain/sandboxMapCapability';
 import type { Building, Tech, Trees, Unit } from '../../../domain/types';
 import {
   cloneCustomBuildDraft,
@@ -271,11 +272,11 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
     if (!notices.includes(text)) notices.push(text);
   };
 
-  const hasWater = mapHasWater(draft.mapId);
+  const stripWater = shouldAutoStripWaterGoals(resolveSandboxMapCapability(draft.mapId, draft.mapId ? '1v1' : null));
   const merged = new Map<number, number>();
   for (const row of draft.buildings) {
     const id = normalizeCatalogBuilding(draft.civ, row.buildingId);
-    if (!hasWater && isWaterBuilding(id)) {
+    if (stripWater && isWaterBuilding(id)) {
       mark('当前地图不含可建船坞水体，已自动移除船坞/海军产兵目标。');
       continue;
     }
@@ -313,7 +314,7 @@ export function reconcileDraftForCivAge(ctx: CustomPlannerDataContext, input: Cu
   const seen = new Set<string>();
   for (const row of draft.militaryProduction.slice(0, CUSTOM_EXTRA_PRODUCTION_LIMIT)) {
     const buildingId = normalizeCatalogBuilding(draft.civ, row.buildingId);
-    if (!hasWater && isWaterDependentProduction(row.unitId, buildingId)) {
+    if (stripWater && isWaterDependentProduction(row.unitId, buildingId)) {
       mark('当前地图不含可建船坞水体，已自动移除船坞/海军产兵目标。');
       continue;
     }

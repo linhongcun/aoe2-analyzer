@@ -7,9 +7,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Core } from '../../../data';
 import type { HarassmentMapGoldDefaults } from '../../../domain/buildHarassmentTypes';
-import { getSandboxMapPhysicalModel, resolveBuildMapEnv } from '../../../domain/buildMapEnv';
+import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import type { SiteDistances } from '../../../domain/buildSimPhysics';
 import { getMapHerdPresets, hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
+import { resolveSandboxMapCapability } from '../../../domain/sandboxMapCapability';
 import { TechIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
@@ -148,8 +149,8 @@ export function CustomBuildAdvancedSection({
   const hasCastleGoal =
     draft.buildings.some((x) => x.buildingId === 82 || x.buildingId === 1251) ||
     draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
-  const mapModel = getSandboxMapPhysicalModel(draft.mapId);
-  const mapEnvResolved = resolveBuildMapEnv(draft.mapId, draft.tier);
+  const mapModel = getSandboxEconomyMapModel(draft.mapId);
+  const mapCapability = resolveSandboxMapCapability(draft.mapId, draft.mapId ? '1v1' : null);
   const herdPresets = getMapHerdPresets(mapModel);
   const showHerdChoice = hasMapHerdChoice(mapModel);
   const activeHerdPreset = resolveMapHerdPreset(mapModel, draft.herd);
@@ -308,7 +309,7 @@ export function CustomBuildAdvancedSection({
               noHouses={noHouses}
               noNeedZh="匈奴不需要"
               set={setTimelineSetting}
-              mapEnv={mapEnvResolved}
+              mapCapability={mapCapability}
             />
             <button
               type="button"

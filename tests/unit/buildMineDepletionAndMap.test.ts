@@ -79,7 +79,8 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
       notice: '「岛屿」暂未建立 1v1 物理模型，已安全回退为「通用标准陆图」为您模拟。',
     });
     expect(getSandboxMapPhysicalModel('nomad')).toBeNull();
-    expect(formatMapEnvLabel('nomad', 'min')).toBe('通用标准陆图');
+    expect(formatMapEnvLabel('nomad', 'min')).toBe('标准游牧 1v1 · 近档');
+    expect(formatMapEnvLabel('black-forest', 'max')).toBe('黑森林 1v1 · 单局样本');
     const nomadGoalCheck = validateCustomBuildGoal(ctx, makeGoal({ mapContext: { mapId: 'nomad', tier: 'typical' } }));
     expect(nomadGoalCheck.ok).toBe(false);
     if (!nomadGoalCheck.ok) {
@@ -338,7 +339,7 @@ describe('矿源毛实采追踪、四态阈值与 +60m 稳态外推', () => {
         civ: 'Generic',
         milestoneBuildings: [],
         steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
-        mapContext: { mapId: 'black-forest' },
+        mapContext: { mapId: 'islands' },
       }),
     ])
       expect(validateCustomBuildGoal(ctx, bad).ok).toBe(false);

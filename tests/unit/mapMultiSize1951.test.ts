@@ -12,7 +12,8 @@ import {
   MAP_MODELS_DATA,
   parseMapModelsData,
 } from '../../src/data/mapModels';
-import { MODELED_BUILD_MAPS } from '../../src/domain/buildMapEnv';
+import { MODELED_BUILD_MAPS, SANDBOX_FULL_PLAN_MAP_IDS } from '../../src/domain/buildMapEnv';
+import { resolveSandboxMapCapability } from '../../src/domain/sandboxMapCapability';
 import { summarizeZoneResources } from '../../src/domain/mapModel';
 import type { MapMatchSize, MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import { computeReplayMetricRange, generateRingTopologySlots, getSpatialRoute, getSpatialRoutes } from '../../src/domain/mapSpatial';
@@ -362,8 +363,15 @@ describe('Issue 1951 AC2：复合键查表语义与 1v1 全链路绝对隔离', 
     expect(MAP_MODELS[0]!.matchSize).toBe('1v1');
     expect(MODELED_BUILD_MAPS).toHaveLength(2);
     expect(MODELED_BUILD_MAPS.map((m) => m.mapId)).toEqual(['arena', 'arabia']);
+    expect([...SANDBOX_FULL_PLAN_MAP_IDS]).toEqual(['arena', 'arabia']);
     expect(MODELED_BUILD_MAPS[0]!.matchSize).toBe('1v1');
     expect(MAP_MODEL_BY_ID['arena']!.matchSize).toBe('1v1');
+    expect([
+      resolveSandboxMapCapability('arena', '1v1').kind,
+      resolveSandboxMapCapability('arabia', '1v1').kind,
+      resolveSandboxMapCapability('black-forest', '1v1').kind,
+      resolveSandboxMapCapability('nomad', '1v1').kind,
+    ]).toEqual(['full_plan', 'full_plan', 'single_match_trial', 'nomad_first_vil_trial']);
 
     // 1v1 升级为 ≥30 局官方排位实测分位 + 可通行伴随，旧单局字段清空
     const g2w = arena1v1!.distances.ownGateToEnemyGateTiles;

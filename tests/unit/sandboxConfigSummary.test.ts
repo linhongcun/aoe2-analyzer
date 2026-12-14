@@ -52,7 +52,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
       militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
     });
     const preview = previewSteadyState({ core, trees }, draft);
-    if (!preview.ok) throw new Error(preview.errors.join(';'));
+    if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
     return { draft, preview };
   };
 
@@ -102,7 +102,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
       militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
     });
     const preview = previewSteadyState({ core, trees }, draft);
-    if (!preview.ok) throw new Error(preview.errors.join(';'));
+    if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
     const model = buildSandboxGoalSummary({
       draft,
       normalized: preview.normalized,
@@ -139,7 +139,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
       militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
     });
     const preview = previewSteadyState({ core, trees }, draft);
-    if (!preview.ok) throw new Error(preview.errors.join(';'));
+    if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
     const model = buildSandboxGoalSummary({
       draft,
       normalized: preview.normalized,
@@ -160,7 +160,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
       militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
     });
     const preview = previewSteadyState({ core, trees }, draft);
-    if (!preview.ok) throw new Error(preview.errors.join(';'));
+    if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
     expect(preview.steady.totalSpendPerMin.wood).toBeCloseTo(0, 8);
   });
 
@@ -187,7 +187,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
     ] as const) {
       const draft = draftWith({ civ: 'Franks', targetAge: 3, militaryProduction: [{ unitId: 38, buildingId: 101, count: row.count }] });
       const preview = previewSteadyState({ core, trees }, draft);
-      if (!preview.ok) throw new Error(preview.errors.join(';'));
+      if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
       const model = buildSandboxGoalSummary({
         draft,
         normalized: preview.normalized,
@@ -211,7 +211,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
   it('成对训练按批计费、按只展示产出', () => {
     const draft = draftWith({ civ: 'Tupi', targetAge: 4, militaryProduction: [{ unitId: 2581, buildingId: 82, count: 1 }] });
     const preview = previewSteadyState({ core, trees }, draft);
-    if (!preview.ok) throw new Error(preview.errors.join(';'));
+    if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
     const line = preview.steady.productionLines.find((x) => x.unitId === 2581);
     expect(line?.batchesPerMinute).toBeCloseTo(4.2857, 3);
     expect(line?.perMinute).toBeCloseTo(8.5714, 3);
@@ -222,7 +222,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
   it('格鲁吉亚额外起始建筑同范围计入目标建筑基线', () => {
     const draft = draftWith({ civ: 'Georgians', targetAge: 3 });
     const preview = previewSteadyState({ core, trees }, draft);
-    if (!preview.ok) throw new Error(preview.errors.join(';'));
+    if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
     const start = resolveSandboxStartState('Georgians', null, core, trees);
     const model = buildSandboxGoalSummary({ draft, normalized: preview.normalized, steady: preview.steady, start, core });
     expect(start.townCenterCount + start.extraBuildings.reduce((sum, row) => sum + row.count, 0)).toBeGreaterThan(1);
@@ -235,7 +235,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
     const modelFor = (patch: Partial<typeof DEFAULT_CUSTOM_BUILD_DRAFT>) => {
       const draft = draftWith({ civ: 'Georgians', targetAge: 3, ...patch });
       const preview = previewSteadyState({ core, trees }, draft);
-      if (!preview.ok) throw new Error(preview.errors.join(';'));
+      if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
       return buildSandboxGoalSummary({
         draft,
         normalized: preview.normalized,
@@ -320,7 +320,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
       militaryProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
     });
     const preview = previewSteadyState({ core, trees }, draft);
-    if (!preview.ok) throw new Error(preview.errors.join(';'));
+    if (!preview.ok || preview.mode !== 'plan') throw new Error(preview.ok ? 'unexpected mode' : preview.errors.join(';'));
     const model = buildSandboxGoalSummary({
       draft,
       normalized: preview.normalized,

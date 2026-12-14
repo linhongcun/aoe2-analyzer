@@ -201,6 +201,8 @@ export function MapDetailView({ target }: MapDetailViewProps) {
         mapId={selected.id}
         mapName={selected.name}
         size={parsedMapParams.state.size}
+        role={parsedMapParams.state.role}
+        route={parsedMapParams.state.route}
         seed={parsedMapParams.state.seed}
         herd={parsedMapParams.state.herd}
         calibrationState={calibration.state}

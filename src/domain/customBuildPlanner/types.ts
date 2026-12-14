@@ -8,7 +8,7 @@ import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from 
 import type { OpeningLedgerSummary, SimCashflowEvent } from '../buildSimLedgerTypes';
 import type { BuildSimLedgerOptions } from '../buildHarassmentTypes';
 import type { MineCapsInput } from '../buildMineDepletion';
-import type { DistanceTier, MapHerdPresetId } from '../mapModelTypes';
+import type { DistanceTier, MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
 import type { InitialSetupConfig, NoLegalActionDiagnosis, ResolvedOpeningState } from '../sandboxStartConfig';
 import type { Trees } from '../types';
 import type {
@@ -43,6 +43,8 @@ export interface CustomBuildPlannerContext {
   eco?: EcoData;
   /** 可选，缺省由 core.units 的 up 字段派生 */
   upgrades?: UpgradeData;
+  /** 可选测试注入钩子：覆盖按 mapId 查询的物理模型，零篡改全局单例 */
+  readonly mapModelOverride?: MapPhysicalModel;
 }
 
 export interface MilestoneBuildingGoal {
@@ -145,9 +147,17 @@ export interface GoalValidationError {
     | 'override_conflict'
     | 'invalid_market'
     | 'invalid_feudal_transition'
-    | 'invalid_horizon';
+    | 'invalid_horizon'
+    | 'black_forest_unverified_water'
+    | 'black_forest_unreachable_resource';
   field: string;
   messageZh: string;
+  readonly headlineZh?: string;
+  readonly focusAnchor?: {
+    readonly section: 'buildings' | 'production' | 'techs' | 'targetAge' | 'market';
+    readonly rowIndex?: number;
+    readonly entityId?: number;
+  };
 }
 
 export type ValidationResult = { ok: true; normalized: NormalizedCustomBuildGoal } | { ok: false; errors: GoalValidationError[] };

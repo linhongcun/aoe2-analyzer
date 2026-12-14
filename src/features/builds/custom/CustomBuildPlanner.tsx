@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
-import { extractMapSiteDistances, getSandboxMapPhysicalModel, mapHasWater } from '../../../domain/buildMapEnv';
+import { extractMapSiteDistances, getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
+import type { GoalValidationError } from '../../../domain/customBuildPlanner';
+import { resolveSandboxMapCapability, shouldAutoStripWaterGoals } from '../../../domain/sandboxMapCapability';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import { Icon } from '../../../shared/ui/Icon';
 import { toggleHarassmentPreset } from '../harassmentPresets';
@@ -12,19 +14,40 @@ import './customBuildsAdvanced.css';
 import './macroHorizon.css';
 import './sandboxConfigLayout.css';
 import './sandboxGoalSummary.css';
+import './sandboxMaps.css';
 import './sandboxStartEditor.css';
 import { createCustomBuildCatalog } from './customBuildCatalog';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildResult } from './CustomBuildResult';
+import { NomadTrialResultCard } from './NomadTrialResultCard';
+import { SandboxMapSelector } from './SandboxMapSelector';
 import { SandboxMobileSetupBar } from './SandboxMobileSetupBar';
 import { SandboxStartSwitchModal } from './SandboxStartSwitchModal';
 import { SandboxSummarySheet } from './SandboxSummarySheet';
 import { SteadyStateCard } from './SteadyStateCard';
 import { resolveSandboxStartState, sandboxContextLabel } from './sandboxStartState';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
+import { useSandboxMapFlow } from './useSandboxMapFlow';
 import { useSandboxStartFlow } from './useSandboxStartFlow';
 
-/** 自由推演规划器编排：初始/目标配置、起点到目标摘要与结果恢复；全页至多 1 个 role=alert。 */
+function focusGoalAnchor(anchor: NonNullable<GoalValidationError['focusAnchor']>): boolean {
+  let target: HTMLElement | null = null;
+  if (anchor.section === 'production' && anchor.rowIndex !== undefined) {
+    target = document.getElementById(`cbo-prod-unit-${anchor.rowIndex}`) ?? document.getElementById('cbo-prod-title');
+  } else if (anchor.section === 'buildings') {
+    target = document.getElementById('cbo-buildings-title');
+  } else if (anchor.section === 'targetAge') {
+    target = document.getElementById('cbo-age-title');
+  } else if (anchor.section === 'techs' || anchor.section === 'market') {
+    target = document.querySelector<HTMLElement>('[data-testid="cbo-adv-toggle"]');
+  }
+  if (!target) return false;
+  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  target.focus({ preventScroll: true });
+  return true;
+}
+
+/** 自由推演规划器编排：文明/四图/五档开局、起点到目标摘要与完整方案/黑森林单局/游牧首民三路结果分发。 */
 export default function CustomBuildPlanner({
   core,
   trees,
@@ -68,9 +91,13 @@ export default function CustomBuildPlanner({
     };
   }, [inputFocused]);
 
+  const capability = useMemo(
+    () => resolveSandboxMapCapability(draft.mapId, draft.mapId ? '1v1' : null),
+    [draft.mapId],
+  );
   const startState = useMemo(
-    () => resolveSandboxStartState(draft.civ, draft.mapId, core, trees, draft.opening),
-    [draft.civ, draft.mapId, core, trees, draft.opening],
+    () => resolveSandboxStartState(draft.civ, planner.mapRequestError ? null : draft.mapId, core, trees, draft.opening, draft.tier),
+    [draft.civ, draft.mapId, planner.mapRequestError, core, trees, draft.opening, draft.tier],
   );
   const opening = startState.resolved;
   const startFlow = useSandboxStartFlow({
@@ -78,70 +105,121 @@ export default function CustomBuildPlanner({
     opening,
     updateDraft: planner.updateDraft,
     syncMapInUrl: planner.syncMapInUrl,
+    clearMapRequestError: planner.clearMapRequestError,
     clearOpeningDecodeError: planner.clearOpeningDecodeError,
     externalSyncSeq: planner.externalSyncSeq,
   });
+  const mapFlow = useSandboxMapFlow({
+    draft,
+    opening,
+    mapRequestError: planner.mapRequestError,
+    hasCompatibleFullPlanBundle: bundle?.kind === 'plan' && bundle.trialKind === null,
+    updateDraft: planner.updateDraft,
+    clearMapRequestError: planner.clearMapRequestError,
+    clearOpeningDecodeError: planner.clearOpeningDecodeError,
+    requestSwitchConfirm: startFlow.requestSwitchConfirm,
+  });
+
   useEffect(() => {
     planner.setOpeningDraftErrors(startFlow.hasDraftErrors);
   }, [planner, startFlow.hasDraftErrors]);
 
   const snapshotLookup = useMemo(() => buildSnapshotDataLookup(core, datCivs), [core, datCivs]);
   const catalog = useMemo(
-    () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: mapHasWater(draft.mapId === 'nomad' ? null : draft.mapId) }),
-    [core, trees, draft.civ, draft.targetAge, draft.mapId],
+    () => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: !shouldAutoStripWaterGoals(capability) }),
+    [core, trees, draft.civ, draft.targetAge, capability],
   );
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
-  const mapModel = useMemo(() => getSandboxMapPhysicalModel(draft.mapId), [draft.mapId]);
-  const siteDistances = useMemo(() => extractMapSiteDistances(mapModel, draft.tier), [mapModel, draft.tier]);
-  const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(mapModel, draft.tier), [mapModel, draft.tier]);
+  const ecoMapModel = useMemo(() => getSandboxEconomyMapModel(draft.mapId), [draft.mapId]);
+  const effectiveTier = ecoMapModel?.topology.enclosedKind === 'forest_choke' ? 'typical' : draft.tier;
+  const siteDistances = useMemo(() => extractMapSiteDistances(ecoMapModel, effectiveTier), [ecoMapModel, effectiveTier]);
+  const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(ecoMapModel, effectiveTier), [ecoMapModel, effectiveTier]);
 
-  const edit = () => {
+  const isNomadTrial = planner.mapRequestError === null && capability.kind === 'nomad_first_vil_trial';
+  const isBfTrial = planner.mapRequestError === null && capability.kind === 'single_match_trial';
+  const effectiveInvalidHorizon = isNomadTrial ? false : hasInvalidHorizon;
+  const bfValidationError =
+    planner.preview.mode === 'plan' && !planner.preview.ok
+      ? (planner.preview.structuredErrors.find(
+          (e) => e.code === 'black_forest_unverified_water' || e.code === 'black_forest_unreachable_resource',
+        ) ?? null)
+      : null;
+
+  const editStart = () => {
     if (startFlow.firstErrorField) {
       startFlow.focusField(startFlow.firstErrorField);
       return;
     }
     document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
+    document.getElementById('cbo-initial-title')?.focus({ preventScroll: true });
+  };
+  const editGoal = () => {
+    if (startFlow.firstErrorField) {
+      startFlow.focusField(startFlow.firstErrorField);
+      return;
+    }
+    if (bfValidationError?.focusAnchor && focusGoalAnchor(bfValidationError.focusAnchor)) return;
+    document.getElementById('cbo-form-top')?.scrollIntoView({ block: 'start' });
     document.getElementById('cbo-age-title')?.focus({ preventScroll: true });
   };
   const fixInvalid = () => {
+    if (planner.mapRequestError) {
+      document.querySelector<HTMLElement>('[data-testid="build-map-env-status"] button')?.focus();
+      document.querySelector<HTMLElement>('[data-testid="build-map-env-bar"]')?.scrollIntoView({ block: 'start' });
+      return;
+    }
     if (startFlow.firstErrorField) {
       startFlow.focusField(startFlow.firstErrorField);
-    } else if (hasInvalidHorizon) {
+    } else if (bfValidationError?.focusAnchor && focusGoalAnchor(bfValidationError.focusAnchor)) {
+      return;
+    } else if (effectiveInvalidHorizon) {
       document.getElementById('cbo-horizon-input')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       document.getElementById('cbo-horizon-input')?.focus({ preventScroll: true });
-    } else edit();
+    } else editGoal();
   };
+
   const handleRevealHarassment = () => setHarassmentRevealSignal((v) => v + 1);
   const handleAddGoldRelocate = () => {
     setHarassmentRevealSignal((v) => v + 1);
     if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate')) return;
     planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
   };
+
+  const hasMapRequestError = planner.mapRequestError !== null;
   const hasOpeningDecodeError = planner.openingDecodeError !== null;
   const openingBlocked =
-    startFlow.hasDraftErrors || hasOpeningDecodeError || opening.playability.kind !== 'playable';
+    hasMapRequestError || startFlow.hasDraftErrors || hasOpeningDecodeError || opening.playability.kind !== 'playable';
   const handleGenerate = () => {
-    if (openingBlocked || hasInvalidHorizon || !planner.preview.ok) {
+    if (openingBlocked || effectiveInvalidHorizon || !planner.preview.ok) {
       fixInvalid();
       return;
     }
     planner.generate();
   };
-  const invalid = openingBlocked || hasInvalidHorizon || !planner.preview.ok;
-  const totalVillagers = planner.preview.ok ? planner.preview.steady.requiredTotalVillagers : null;
+  const invalid = openingBlocked || effectiveInvalidHorizon || !planner.preview.ok;
+  const totalVillagers = planner.preview.mode === 'plan' && planner.preview.ok ? planner.preview.steady.requiredTotalVillagers : null;
   const showSetupBar = !bundle;
-  const invalidText =
-    opening.playability.kind === 'restricted_nomad'
+  const invalidText = hasMapRequestError
+    ? '待处理'
+    : opening.playability.kind === 'restricted_nomad'
       ? '游牧暂不可算'
-      : startFlow.hasDraftErrors || hasOpeningDecodeError || opening.playability.kind === 'map_conflict'
-        ? '开局待修正'
-        : hasInvalidHorizon
-          ? '观察终点有误'
-          : !planner.preview.ok
-            ? '待修正'
-            : null;
-  const hasHigherAlert = Boolean(planner.solveError) || hasInvalidHorizon;
+      : opening.playability.kind === 'missing_evidence'
+        ? '缺少试算依据'
+        : startFlow.hasDraftErrors || hasOpeningDecodeError || opening.playability.kind === 'map_conflict'
+          ? '开局待修正'
+          : effectiveInvalidHorizon
+            ? '观察终点有误'
+            : !planner.preview.ok
+              ? '待修正'
+              : null;
+  const ctaLabelZh = isNomadTrial ? '算至首名新训村民' : isBfTrial ? '生成单局样本试算' : '生成开局方案';
+  const hasHigherAlert = Boolean(planner.solveError) || effectiveInvalidHorizon;
+  const hasMapAlert =
+    planner.mapRequestError !== null &&
+    planner.mapRequestError.kind !== 'team_size_reference_only' &&
+    planner.mapRequestError.kind !== 'unmodeled_catalog';
   const hasStartAlert =
+    hasMapAlert ||
     startFlow.hasDraftErrors ||
     (planner.openingDecodeError !== null && planner.openingDecodeError.code !== 'map_conflict') ||
     opening.playability.kind === 'map_conflict';
@@ -152,7 +230,7 @@ export default function CustomBuildPlanner({
       data-civ={draft.civ}
       data-sandbox-replay-state={planner.replayState}
     >
-      {hasInvalidHorizon && !planner.solveError && (
+      {effectiveInvalidHorizon && !planner.solveError && (
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-horizon-alert">
           <Icon name="circle-alert" />
           <div>
@@ -171,13 +249,13 @@ export default function CustomBuildPlanner({
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-solve-error">
           <Icon name="triangle-alert" />
           <div>
-            <strong>方案生成失败</strong>
+            <strong>{capability.kind === 'single_match_trial' || capability.kind === 'nomad_first_vil_trial' ? '试算失败' : '方案生成失败'}</strong>
             <p className="note">{planner.solveError}</p>
             <div className="cbo-banner-actions ds-row-wrap">
               <button type="button" onClick={planner.retrySolve} disabled={planner.isSolving}>
                 重试
               </button>
-              <button type="button" id="cbo-solve-error-edit" onClick={edit}>
+              <button type="button" id="cbo-solve-error-edit" onClick={editGoal}>
                 返回修改
               </button>
             </div>
@@ -196,11 +274,28 @@ export default function CustomBuildPlanner({
             opening={opening}
             openingDecodeError={planner.openingDecodeError}
             startFlow={startFlow}
-            suppressStartAlert={hasHigherAlert}
+            suppressStartAlert={hasHigherAlert || hasMapAlert}
             catalog={catalog}
             core={core}
             preview={planner.preview}
+            isNomadTrial={isNomadTrial}
+            bfValidationError={bfValidationError}
+            onFocusGoalAnchor={(anchor) => focusGoalAnchor(anchor)}
+            onAdoptNomadStart={mapFlow.handleAdoptNomadStart}
             environment={environment}
+            mapSelector={
+              <SandboxMapSelector
+                draft={draft}
+                capability={capability}
+                mapRequestError={planner.mapRequestError}
+                suppressAlert={hasHigherAlert}
+                onSelectMap={mapFlow.handleSelectMap}
+                onSelectTier={mapFlow.handleSelectTier}
+                onSelectHerd={mapFlow.handleSelectHerd}
+                onConvertErrorTo1v1={mapFlow.handleConvertErrorTo1v1}
+                onConvertErrorToGeneric={mapFlow.handleConvertErrorToGeneric}
+              />
+            }
             onOpenSummary={() => setSummaryOpen(true)}
             siteDistances={siteDistances}
             mapGoldDefaults={mapGoldDefaults}
@@ -209,17 +304,36 @@ export default function CustomBuildPlanner({
             setTimelineSetting={planner.setTimelineSetting}
             onHorizonInvalidChange={setHasInvalidHorizon}
           />
-          {bundle && (
+          {bundle?.kind === 'nomad_trial' && (
+            <NomadTrialResultCard
+              draft={bundle.draft}
+              result={bundle.nomadResult}
+              shareQuery={planner.shareQuery}
+              isDirty={planner.isDirty}
+              isSolving={planner.isSolving}
+              solverError={Boolean(planner.solveError)}
+              previewOk={planner.preview.ok && !openingBlocked}
+              suppressAlert={hasHigherAlert || hasStartAlert}
+              onGenerate={handleGenerate}
+              onEditStart={editStart}
+              onAdjustStartField={startFlow.focusField}
+              onResetPreset={() => startFlow.handleResetPreset()}
+              onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
+            />
+          )}
+          {bundle?.kind === 'plan' && (
             <CustomBuildResult
               draft={bundle.draft}
               result={bundle.result}
               baseline={bundle.baseline}
               recommendations={bundle.recommendations}
+              trialKind={bundle.trialKind}
+              blackForestChoke={bundle.blackForestChoke}
               shareQuery={planner.shareQuery}
               core={core}
               ctx={ctx}
               snapshotLookup={snapshotLookup}
-              hasInvalidHorizon={hasInvalidHorizon}
+              hasInvalidHorizon={effectiveInvalidHorizon}
               hasOpeningBlocked={openingBlocked}
               suppressAlert={hasHigherAlert || hasStartAlert}
               isDirty={planner.isDirty}
@@ -232,7 +346,7 @@ export default function CustomBuildPlanner({
               updateOverrides={planner.updateOverrides}
               resetOverrides={planner.resetOverrides}
               setStep={planner.setStep}
-              onEdit={edit}
+              onEdit={editGoal}
               summaryTotalVillagers={totalVillagers}
               summaryTargetAge={draft.targetAge}
               onOpenSummary={() => setSummaryOpen(true)}
@@ -248,12 +362,14 @@ export default function CustomBuildPlanner({
           trees={trees}
           dirty={planner.isDirty}
           solving={planner.isSolving}
-          hasInvalidHorizon={hasInvalidHorizon}
+          hasInvalidHorizon={effectiveInvalidHorizon}
+          hasMapRequestError={hasMapRequestError}
           hasOpeningDraftErrors={startFlow.hasDraftErrors}
           hasOpeningDecodeError={hasOpeningDecodeError}
           onGenerate={handleGenerate}
           hasResult={!!bundle}
-          result={bundle?.result ?? null}
+          result={bundle?.kind === 'plan' ? bundle.result : null}
+          nomadResult={bundle?.kind === 'nomad_trial' ? bundle.nomadResult : null}
           solveFailed={Boolean(planner.solveError)}
         />
       </div>
@@ -264,6 +380,8 @@ export default function CustomBuildPlanner({
           solving={planner.isSolving}
           invalid={invalid}
           invalidText={invalidText}
+          ctaLabelZh={ctaLabelZh}
+          summarySubTextZh={isNomadTrial ? '标准游牧 1v1 · 算至首民' : undefined}
           solveFailed={Boolean(planner.solveError)}
           onOpenSummary={() => setSummaryOpen(true)}
           onGenerate={handleGenerate}
@@ -278,7 +396,8 @@ export default function CustomBuildPlanner({
           trees={trees}
           dirty={planner.isDirty}
           solving={planner.isSolving}
-          hasInvalidHorizon={hasInvalidHorizon}
+          hasInvalidHorizon={effectiveInvalidHorizon}
+          hasMapRequestError={hasMapRequestError}
           hasOpeningDraftErrors={startFlow.hasDraftErrors}
           hasOpeningDecodeError={hasOpeningDecodeError}
           onGenerate={() => {
@@ -286,16 +405,13 @@ export default function CustomBuildPlanner({
             handleGenerate();
           }}
           hasResult={!!bundle}
-          result={bundle?.result ?? null}
+          result={bundle?.kind === 'plan' ? bundle.result : null}
+          nomadResult={bundle?.kind === 'nomad_trial' ? bundle.nomadResult : null}
           solveFailed={Boolean(planner.solveError)}
           inSheet
         />
       </SandboxSummarySheet>
-      <SandboxStartSwitchModal
-        pending={startFlow.pendingSwitch}
-        onConfirm={startFlow.confirmSwitch}
-        onCancel={startFlow.cancelSwitch}
-      />
+      <SandboxStartSwitchModal pending={startFlow.pendingSwitch} onConfirm={startFlow.confirmSwitch} onCancel={startFlow.cancelSwitch} />
     </div>
   );
 }

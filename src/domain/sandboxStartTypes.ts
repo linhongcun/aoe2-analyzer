@@ -144,8 +144,14 @@ export interface DeferredFirstTcEffects {
   readonly deferredTechIds: readonly number[];
 }
 
+export type NomadTrialFailureCodeKind =
+  | 'release_gated'
+  | 'missing_walk_path'
+  | 'unverified_supply'
+  | 'unverified_civ_rule';
+
 export type OpeningPlayability =
-  | { readonly kind: 'playable'; readonly mode: 'standard_full' | 'generic_zero_tc_full' }
+  | { readonly kind: 'playable'; readonly mode: 'standard_full' | 'generic_zero_tc_full' | 'nomad_first_vil_trial' }
   | {
       readonly kind: 'restricted_nomad';
       readonly reasonZh: string;
@@ -164,6 +170,9 @@ export type OpeningPlayability =
       readonly kind: 'missing_evidence';
       readonly missingItemsZh: readonly string[];
       readonly canManualStockFill: boolean;
+      readonly failureCode?: Exclude<NomadTrialFailureCodeKind, 'release_gated'>;
+      readonly headlineZh?: string;
+      readonly canViewFranksExample?: boolean;
     };
 
 export interface ResolvedOpeningState {
@@ -254,6 +263,9 @@ export type NomadTrialResult =
       readonly supported: false;
       readonly reasonZh: string;
       readonly canManualStockFill: boolean;
+      readonly failureCode?: NomadTrialFailureCodeKind;
+      readonly headlineZh?: string;
+      readonly missingRuleZh?: string;
     };
 
 export interface NomadModelProvider {
