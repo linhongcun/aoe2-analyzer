@@ -37,6 +37,7 @@ export interface BattleStageCanvasProps {
 }
 
 function stageHeightForWidth(width: number, largeScale: boolean): number {
+  if (width <= 480) return largeScale ? 200 : 180;
   if (width <= 720) return largeScale ? 284 : 252;
   if (largeScale) return Math.max(340, Math.min(390, Math.round(width * 0.38)));
   return Math.max(300, Math.min(340, Math.round(width * 0.34)));

@@ -265,7 +265,14 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(kamandaran).toBeVisible();
   await expect(kamandaran).not.toBeChecked();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
-  const outcomeBefore = (await page.getByTestId('mixed-result').innerText()).replace(/\s+/g, ' ').trim();
+  const readCombatResult = async () => {
+    const head = (await page.locator('[data-testid="mixed-result"] [data-t="duel-outcome-head"]').innerText()).replace(/\s+/g, ' ').trim();
+    const armies = await page
+      .locator('[data-testid="mixed-result"] .mix-army-result')
+      .evaluateAll((els) => els.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    return { head, armies };
+  };
+  const outcomeBefore = await readCombatResult();
   const before = await mixedCombatSnapshot(page);
   await kamandaran.check();
   await expect.poll(() => mixedATechs(page)).toContain('488');
@@ -273,7 +280,8 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
-  expect((await page.getByTestId('mixed-result').innerText()).replace(/\s+/g, ' ').trim()).toBe(outcomeBefore);
+  expect(await readCombatResult()).toEqual(outcomeBefore);
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toContainText('1100（350 食 · 750 木）');
   await kamandaran.uncheck();
   await expect.poll(() => mixedATechs(page)).not.toContain('488');
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();

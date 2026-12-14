@@ -221,7 +221,7 @@ test('AC2: 120-121-120 超限切换与 Worker 异常/超时回落原地重试', 
     // Compute at 121 -> analytic fallback
     await page.getByRole('button', { name: calculateName(width), exact: true }).click();
     await expect(page.getByTestId('mixed-result')).toBeVisible();
-    await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
+    await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
     await expect(label579.locator('[data-t="mix-tech-pill"]')).toHaveText('超限，快速解析未计入');
     await expect(page.locator('[data-t="pk-modeled-card"]')).toHaveCount(0);
     const row0 = page.getByTestId('mix-a-row-0').locator('details.mix-row-stats');

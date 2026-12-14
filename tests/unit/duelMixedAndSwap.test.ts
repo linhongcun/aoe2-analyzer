@@ -130,7 +130,7 @@ describe('mixedDuel adapter, strict URL codec & UI summaries (#1054 / #1635 / #1
     const [vA, vB] = [resolveMixedSide(ctx, CORE, decDef.input.a, 'a'), resolveMixedSide(ctx, CORE, decDef.input.b, 'b')];
     const winRes = mixedFight(vA.army!, vB.army!);
     expect(summarizeMixed(winRes, decDef.input)?.headline).toContain('获胜');
-    expect(summarizeMixed(mixedFight(vA.army!, vA.army!), { ...decDef.input, b: decDef.input.a })).toMatchObject({ winner: 'draw', headline: '双方同刻全灭' });
+    expect(summarizeMixed(mixedFight(vA.army!, vA.army!), { ...decDef.input, b: decDef.input.a })).toMatchObject({ winner: 'draw', headline: '平局 · 同时全灭' });
     expect(summarizeMixed({ status: 'error', reason: 'x' }, decDef.input)).toBeNull();
     expect([MIXED_STALE_SUMMARY.winner, MIXED_READY_SUMMARY.winner]).toEqual(['warn', 'draw']);
 
@@ -201,7 +201,7 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
     expect(fmtSide({ ...parseSide('329.Berbers..f.', DEF_A), age: 3, ageSet: true, techs: 'c' })).toBe('329.Berbers.3.c');
 
     const [a, b] = [resolve(ctx, CORE.unitById, DEF_A, DEF_A.uid) as Resolved, resolve(ctx, CORE.unitById, DEF_B, DEF_B.uid) as Resolved];
-    expect(summarizeOneVOne(a, a, duel(a.F, a.F))).toMatchObject({ winner: 'draw', headline: '平局（同时击杀）' });
+    expect(summarizeOneVOne(a, a, duel(a.F, a.F))).toMatchObject({ winner: 'draw', headline: '平局 · 同时全灭' });
     const g = groupFight(a.F, 10, b.F, 10);
     expect(summarizeGroup(a, b, g)?.headline).toContain('获胜');
     expect(summarizeGroup(a, b, { status: 'error', reason: 'x', winner: null })).toBeNull();

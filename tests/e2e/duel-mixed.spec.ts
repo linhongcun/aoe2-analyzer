@@ -22,7 +22,7 @@ test('混编对战核心流（#1054 / #1279）：增删改行、重排、计算�
 
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible();
-  await expect(page.getByTestId('mixed-result').getByRole('table')).toHaveCount(2);
+  await expect(page.locator('[data-testid="mixed-result"] .mix-army-result').getByRole('table')).toHaveCount(2);
 
   // 改数量后结果失效，分享链接在独立标签页可完整还原并计算
   await page.locator('#mix-a-qty-1').fill('14');
@@ -131,7 +131,8 @@ test('混编进阶机制集成：无视护甲部分抵抗、前排清空换行�
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   const replay = page.getByTestId('mixed-result').locator('[data-t="battle-replay"]');
   await expect(replay).toBeVisible();
-  await replay.locator('[data-t="replay-marker-row-cleared"]').first().click();
+  await replay.locator('[data-t="replay-marker-more"]').click();
+  await replay.locator('[data-t="replay-marker-dialog-row-cleared"]').first().click();
   await expect(replay.locator('[data-t="replay-row-cleared"]').first()).toContainText('A1 前排清空');
 
   // 3. 混编带入生产与费用（计算 A 方训练费用）
@@ -172,7 +173,8 @@ test('开阔平地共享接触面与侧翼展开（#2008）：双代旧链温和
     return data.some((v, i) => i % 4 === 3 && v > 0);
   });
   expect(hasPixels).toBe(true);
-  await replay.locator('[data-t="replay-marker-row-cleared"]').first().click();
+  await replay.locator('[data-t="replay-marker-more"]').click();
+  await replay.locator('[data-t="replay-marker-dialog-row-cleared"]').first().click();
   await expect(replay.locator('[data-t="replay-row-cleared"]').first()).toContainText('前排清空');
   await page.setViewportSize({ width: 390, height: 900 });
   await expectNoHorizontalOverflow(page);
@@ -222,11 +224,11 @@ test('issue 2044: 混编超 120 人回落全链口径自洽（眉标/徽标/规�
   });
   await openHash(`/duel?${qOver}`, { ready: '[data-testid="mixed-result"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
 
-  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
-  await expect(page.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 开阔平地快速解析模型');
-  await expect(page.locator('[data-t="mix-footer"]')).toContainText('开阔平地快速解析模型');
+  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
+  await expect(page.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 快速解析');
+  await expect(page.locator('[data-t="mix-footer"]')).toContainText('快速解析');
   await expect(page.locator('[data-t="replay-fallback"]')).toHaveAttribute('data-fallback-kind', 'over-unit-cap');
-  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('每侧最多 120 人');
+  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('超过每侧 120 个实体的上限');
 
   // 展开规则与本次输入快照，核实无 60 残留且规则快照诚实标明超 120 回落
   await page.locator('.mix-rules > details > summary').click();

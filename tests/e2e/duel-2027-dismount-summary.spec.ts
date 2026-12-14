@@ -28,7 +28,7 @@ test('AC-1 & AC-4: 17v41 失马零彻底阵亡——全 9 处同源拆解、双�
   });
 
   // ① 主横幅
-  const headline = page.locator('#duel-res .duel-win');
+  const headline = page.locator('[data-t="duel-outcome-head"]');
   await expect(headline).toContainText('1 骑乘 + 16 下马');
 
   // ③ 2D 回放终局帧：纯数字节点保护 + 0 彻底阵亡 + 失马提醒
@@ -103,15 +103,15 @@ test('AC-1 补充分支：23v50（有死全失马）、23v35（部分失马零�
 
   // 百科直达 23v22
   await openHash('/duel?a=1225.Bulgarians.3.c&b=38.Bulgarians.3.c&m=r&bud=3000', { ready: '[data-t="pk-trade-ref"]' });
-  await expect(page.locator('#duel-res .duel-win')).toContainText('骑乘 + ');
+  await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('骑乘 + ');
   await expect(page.locator('[data-t="pk-trade-ref-value"]')).toHaveText(/^1 : \d+\.\d{2}$/);
 });
 
 test('AC-2: 1v1 下马反杀（1227 vs 330）初帧 140/140 -> 终局 46/50 切换与 390px 定位条', async ({ page, openHash }) => {
   await openHash('/duel?a=1227.Bulgarians.4.f&b=330.Byzantines.4.f&m=1', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="duel-dismount-badge"]')).toHaveText('下马形态存活');
-  await expect(page.locator('#duel-res .duel-win')).toContainText('46 / 50');
-  await expect(page.locator('#duel-res .duel-win')).not.toContainText('46 / 140');
+  await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('46 / 50');
+  await expect(page.locator('[data-t="duel-outcome-head"]')).not.toContainText('46 / 140');
 
   const replay = page.locator('[data-t="battle-replay"]');
   await expect(replay.locator('[data-t="replay-A"]')).toContainText('140 / 140 生命');
@@ -137,9 +137,9 @@ test('AC-3: 混编分层拆解与「含 Y 下马」防误标（骑兵行拆解�
   const url = `/duel?m=mix&rule=${MIXED_RULE}&data=${encodeURIComponent(CURRENT_DATA)}&ma=${ma}&mb=${mb}`;
   await openHash(url, { ready: '[data-testid="mixed-result"]', viewport: { width: 1280, height: 900 } });
 
-  const h2 = page.locator('#mix-result-title');
-  await expect(h2).toContainText(/含 \d+ 下马/);
-  await expect(h2).not.toContainText('骑乘');
+  const head = page.locator('[data-t="duel-outcome-head"]');
+  await expect(head).toContainText(/含 \d+ 下马/);
+  await expect(head).not.toContainText('骑乘');
 
   // 逐兵种表：第 1 行骑兵有拆解，第 2 行掷矛手零下马标注，合计行仅写「含 N 下马」
   const armyA = page.locator('.mix-army-result').first();
@@ -180,12 +180,14 @@ test('AC-5: 镜像双虚线、非下马/单形态 1252/71v23 恢复 2D 下马绿
   // 非下马对照 17v27 零噪音
   await openHash('/duel?a=569.Franks.4.c&b=359.Bulgarians.4.c&m=n&na=17&nb=27', { ready: '[data-t="pk-trade"]' });
   await expect(page.locator('[data-t="pk-trade-ref"]')).toHaveCount(0);
-  await expect(page.locator('[data-t="duel-chart-legend"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-chart-mounted-a"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-chart-legend"]')).not.toContainText('下马');
 
   // 单形态 1252 零噪音
   await openHash('/duel?a=1252.Bulgarians.3.f&b=358.Franks.3.f&m=n&na=10&nb=10', { ready: '[data-t="pk-trade"]' });
   await expect(page.locator('[data-t="pk-trade-ref"]')).toHaveCount(0);
-  await expect(page.locator('[data-t="duel-chart-legend"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-chart-mounted-a"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-chart-legend"]')).not.toContainText('下马');
 
   // 71v23 哥特长戟 vs 保加利亚精锐骑兵（issue 2044：不再因 A 超 60 连带抹除 B 下马二阶段）
   await openHash('/duel?a=359.Goths.4.f&b=1227.Bulgarians.4.f&m=n&na=71&nb=23', { ready: '[data-t="pk-modeled-card"]' });

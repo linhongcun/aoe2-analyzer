@@ -2,14 +2,14 @@
  * issue 2016：混编对战结果区。
  * 消费配套快照 DuelResolvedOutcome；移除外层 replayKey（P1-1）；2D 回放上提至摘要之前；接入同源 ShareImage 并保留 mix-share。
  */
-import { useMemo, type Ref, type RefObject } from 'react';
+import { useCallback, useMemo, useRef, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
 import { fighterUsesAssumeHit } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
-import ShareImage from '../../../shared/ui/ShareImage';
+import ShareImage from './DuelShareImage';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { formatMixedDismountTag, formatShareMixedAlive } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
@@ -25,10 +25,17 @@ import {
   type DuelEngineKind,
   type DuelResolvedOutcome,
 } from '../logic/sim2dAdapter';
+import { duelOutcomeTitle } from '../logic/duelOutcomeCopy';
+import { formatComputeMs, formatGameSeconds } from '../logic/duelTime';
+import { getSim2dFrameMetrics } from '../logic/sim2dViewModel';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { BattleReplay } from './BattleReplay';
-import { MixedContact, Sim2dMixedSummary, STOP_LABELS } from './ContactSummary';
-import { buildShareNote } from './DuelResults';
+import { MixedContact, Sim2dMixedSummary } from './ContactSummary';
+import { buildShareNote, shareDurationLabel } from '../logic/duelResultHelpers';
+import { DuelFinalLosses } from './DuelFinalLosses';
+import { DuelOutcomeHeader } from './DuelOutcomeHeader';
+import { DuelReplayMissing } from './DuelReplayMissing';
+import { GroupTimeline } from './DuelTimeline';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
 import { FriendlyFireResultBox } from './FriendlyFireResultBox';
 import { MixedMechNotes } from './IgnoreArmorNotes';
@@ -41,8 +48,8 @@ export { MixedRules };
 
 const ENGINE_PILL_LABEL: Record<DuelEngineKind, string> = {
   sim2d: '2D 逐单位仿真',
-  'analytic-fallback': '快速解析引擎',
-  'static-fallback': '静态对照回落',
+  'analytic-fallback': '快速解析',
+  'static-fallback': '静态对照',
 };
 
 export interface MixedResultProps {
@@ -71,6 +78,13 @@ export function MixedResult(props: MixedResultProps) {
     return (
       <MixedStaticBuildingFallback
         outcome={outcome}
+        input={props.input}
+        a={props.a}
+        b={props.b}
+        envView={props.envView}
+        hasModeledSplash={mixedDuelHasModeledSplash(props.a, props.b)}
+        friendlyFireOnAllies={props.friendlyFireOnAllies ?? true}
+        formatUnitLabel={props.formatUnitLabel}
         resultElRef={resultElRef}
         headingRef={headingRef}
         onRetrySim2d={onRetrySim2d}
@@ -108,13 +122,45 @@ function MixedResultContent({
   const duration = sim ? sim.summary.duration : fb!.duration;
   const aArmyData: ArmyTableData = sim ? sim.summary.a : fb!.a;
   const bArmyData: ArmyTableData = sim ? sim.summary.b : fb!.b;
+  const replaySeekRef = useRef<((t: number) => void) | undefined>(undefined);
+  const handleReplaySeekReady = useCallback((seek: ((t: number) => void) | undefined) => {
+    replaySeekRef.current = seek;
+  }, []);
+  const seekReplayTime = useCallback((t: number) => replaySeekRef.current?.(t), []);
+  const sim2dTimeline = useMemo(() => {
+    const vm = sim?.viewModel;
+    if (!vm) return undefined;
+    const points: [number, number, number, number, number][] = [];
+    let prevA = -1,
+      prevB = -1,
+      prevAM = -1,
+      prevBM = -1;
+    for (let frame = 0; frame < vm.replay.frameCount; frame++) {
+      const metrics = getSim2dFrameMetrics(vm, frame);
+      const aAlive = metrics.a.alive,
+        bAlive = metrics.b.alive,
+        aMounted = metrics.a.mountedAlive,
+        bMounted = metrics.b.mountedAlive;
+      if (frame === 0 || frame === vm.replay.frameCount - 1 || aAlive !== prevA || bAlive !== prevB || aMounted !== prevAM || bMounted !== prevBM) {
+        points.push([metrics.t, aAlive, bAlive, aMounted, bMounted]);
+        prevA = aAlive;
+        prevB = bAlive;
+        prevAM = aMounted;
+        prevBM = bMounted;
+      }
+    }
+    return {
+      duration: sim.summary.duration,
+      series: {
+        points,
+        aHasDismount: (sim.summary.a.total.dismountedAlive ?? 0) > 0,
+        bHasDismount: (sim.summary.b.total.dismountedAlive ?? 0) > 0,
+      },
+    };
+  }, [sim]);
 
-  const title =
-    status === 'win' && (winner === 'a' || winner === 'b')
-      ? `${winner.toUpperCase()} 方在此规则下获胜`
-      : status === 'draw'
-        ? '双方同刻全部阵亡'
-        : STOP_LABELS[status as keyof typeof STOP_LABELS];
+  const winnerCivZh = winner === 'a' || winner === 'b' ? (civByEn(input[winner].civ)?.zh ?? input[winner].civ) : '';
+  const title = duelOutcomeTitle(status, winner, winnerCivZh, true);
 
   const unmodeledEntries = useMemo(
     () =>
@@ -164,7 +210,7 @@ function MixedResultContent({
                   civ: row.resolved.civ,
                   age: row.resolved.age,
                   rof: row.resolved.S.rof,
-                  seconds: sim ? computeSim2dEngagedSeconds(sim.replay, side, i) : (fb?.contact[side][i]?.meleeUnitSeconds ?? 0),
+                  seconds: sim?.replay ? computeSim2dEngagedSeconds(sim.replay, side, i) : (fb?.contact[side][i]?.meleeUnitSeconds ?? 0),
                 },
               ]
             : [],
@@ -241,57 +287,70 @@ function MixedResultContent({
   const bDisTotal = bArmyData.total.dismountedAlive ?? 0;
   const winnerTotal = winner === 'a' ? aArmyData.total : winner === 'b' ? bArmyData.total : null;
   const winnerDis = winnerTotal?.dismountedAlive ?? 0;
-  const showStopCounts = isDisengaged || (status === 'timeout' && (aDisTotal > 0 || bDisTotal > 0));
 
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
-      <div className="mix-result-head">
-        <div>
-          <p className={`mix-eyebrow${outcome.engineKind !== 'sim2d' ? ' is-fallback' : ''}`} data-t="mix-result-eyebrow">
+      <DuelOutcomeHeader
+        title={title}
+        model={ENGINE_PILL_LABEL[outcome.engineKind]}
+        tone={status === 'win' && (winner === 'a' || winner === 'b') ? winner : 'draw'}
+        neutral={status !== 'win'}
+        eyebrow={
+          <span className="mix-eyebrow" data-t="mix-result-eyebrow">
             {eyebrowText}
-          </p>
-          <h2 id="mix-result-title" ref={headingRef} tabIndex={-1}>
-            {isDisengaged && <Icon name="info" />} {title}{' '}
-            <span className={`duel-engine-pill ${outcome.engineKind === 'sim2d' ? 'is-sim2d' : 'is-fallback'}`} data-t="duel-engine-pill">
-              {ENGINE_PILL_LABEL[outcome.engineKind]}
-            </span>
-            {status === 'win' && winnerTotal && winnerDis > 0 && (
-              <small className="note">
-                {' '}
-                剩余{' '}
-                <span className="num nw">
-                  {winnerTotal.alive} / {winnerTotal.initial}
-                </span>
-                （<span className="num nw">{formatMixedDismountTag(winnerDis)}</span>）
+          </span>
+        }
+        headingRef={headingRef}
+        headingId="mix-result-title"
+        onBackToConfig={onEdit}
+        durationText={
+          <>
+            {sim ? '含接近' : outcome.engineKind === 'analytic-fallback' ? '估算' : '静态对照'}{' '}
+            <span className="num nw">{formatGameSeconds(duration)}</span> 游戏秒
+          </>
+        }
+        primaryMetric={
+          status === 'win' && winnerTotal ? (
+            <>
+              <strong className="num nw">
+                终局存活 {winnerTotal.alive} / {winnerTotal.initial}
+              </strong>
+              <small>
+                终局生命 <span className="num nw">{formatHp(winnerTotal.hp)}</span>
+                {winnerDis > 0 ? ` · ${formatMixedDismountTag(winnerDis)}` : ''}
               </small>
-            )}
-            {showStopCounts && (
-              <small className="note">
-                {' '}
-                A 剩余{' '}
-                <span className="num nw">
-                  {aArmyData.total.alive} / {aArmyData.total.initial}
+            </>
+          ) : (
+            <>
+              <strong className="num nw">
+                A 余 {aArmyData.total.alive} · B 余 {bArmyData.total.alive}
+              </strong>
+              <small>{status === 'draw' ? '双方均无存活' : '停止时存活读数'}</small>
+            </>
+          )
+        }
+        secondaryMetrics={
+          sim ? (
+            <>
+              {sim.summary.keyTimes.firstFireAt !== null && (
+                <span>
+                  首次开火 <span className="num nw">{formatGameSeconds(sim.summary.keyTimes.firstFireAt)}</span> 秒
                 </span>
-                {aDisTotal > 0 && (
-                  <>
-                    （<span className="num nw">{formatMixedDismountTag(aDisTotal)}</span>）
-                  </>
-                )}{' '}
-                · B 剩余{' '}
-                <span className="num nw">
-                  {bArmyData.total.alive} / {bArmyData.total.initial}
+              )}
+              {sim.summary.keyTimes.meleeContactAt !== null && (
+                <span>
+                  近战接敌 <span className="num nw">{formatGameSeconds(sim.summary.keyTimes.meleeContactAt)}</span> 秒
                 </span>
-                {bDisTotal > 0 && (
-                  <>
-                    （<span className="num nw">{formatMixedDismountTag(bDisTotal)}</span>）
-                  </>
-                )}
-              </small>
-            )}
-          </h2>
-        </div>
-        <span className="tag num nw">用时 {formatHp(duration)} 游戏秒</span>
-      </div>
+              )}
+              {(aDisTotal > 0 || bDisTotal > 0) && (
+                <span>
+                  A {formatMixedDismountTag(aDisTotal)} · B {formatMixedDismountTag(bDisTotal)}
+                </span>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
       {isDisengaged ? (
         <DisengagedNotice aName={aInfo.name} aRng={aInfo.rng} bName={bInfo.name} bRng={bInfo.rng} disengagedAt={disengagedAt} />
@@ -331,20 +390,24 @@ function MixedResultContent({
 
       {sim ? (
         <>
-          <BattleEnvResultBanner envView={envView} />
-          <BattleReplay
-            vm={sim.viewModel}
-            activeSig={outcome.configSig}
-            unitById={unitById}
-            seed={outcome.seed}
-            isCustomSeed={outcome.isCustomSeed}
-            friendlyFireOnAllies={friendlyFireOnAllies}
-            hasModeledSplash={hasModeledSplash}
-            showPendingOverlay={showPendingOverlay}
-            onRetrySeed={onRetrySeed}
-            onResetSeed={onResetSeed}
-            batch={batch}
-          />
+          {sim.viewModel ? (
+            <BattleReplay
+              vm={sim.viewModel}
+              activeSig={outcome.configSig}
+              unitById={unitById}
+              seed={outcome.seed}
+              isCustomSeed={outcome.isCustomSeed}
+              friendlyFireOnAllies={friendlyFireOnAllies}
+              hasModeledSplash={hasModeledSplash}
+              showPendingOverlay={showPendingOverlay}
+              onRetrySeed={onRetrySeed}
+              onResetSeed={onResetSeed}
+              batch={batch}
+              onSeekReady={handleReplaySeekReady}
+            />
+          ) : (
+            <DuelReplayMissing onRetry={onRetrySim2d} />
+          )}
           <Sim2dMixedSummary
             summary={sim.summary}
             kiteSummary={sim.kiteSummary}
@@ -359,72 +422,98 @@ function MixedResultContent({
       ) : (
         <>
           {outcome.fallbackNotice && (
-            <BattleReplay fallback={outcome.fallbackNotice} envView={envView} hasConfiguredBuildings={hasConfiguredBuildings} onRetry={onRetrySim2d} />
+            <BattleReplay
+              fallback={outcome.fallbackNotice}
+              envView={envView}
+              hasConfiguredBuildings={hasConfiguredBuildings}
+              onRetry={onRetrySim2d}
+              onEditConfig={onEdit}
+              editLabel={hasConfiguredBuildings ? '修改建筑与驻军' : undefined}
+            />
           )}
           {fb && <MixedContact value={fb.contact} status={fb.status} a={fbLines(a, 'a')} b={fbLines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />}
         </>
       )}
 
-      <ArmyResult
-        side="a"
-        value={aArmyData}
-        view={a}
-        input={input}
-        replay={sim?.replay}
-        buildingsExcludedByFallback={outcome.engineKind !== 'sim2d' && hasConfiguredBuildings}
-        formatUnitLabel={formatUnitLabel}
-      />
-      <ArmyResult
-        side="b"
-        value={bArmyData}
-        view={b}
-        input={input}
-        replay={sim?.replay}
-        buildingsExcludedByFallback={outcome.engineKind !== 'sim2d' && hasConfiguredBuildings}
-        formatUnitLabel={formatUnitLabel}
-      />
+      <div className="duel-result-lower">
+        <div className="duel-result-analysis">
+          <ArmyResult
+            side="a"
+            value={aArmyData}
+            view={a}
+            input={input}
+            replay={sim?.replay}
+            buildingsExcludedByFallback={outcome.engineKind !== 'sim2d' && hasConfiguredBuildings}
+            formatUnitLabel={formatUnitLabel}
+          />
+          <ArmyResult
+            side="b"
+            value={bArmyData}
+            view={b}
+            input={input}
+            replay={sim?.replay}
+            buildingsExcludedByFallback={outcome.engineKind !== 'sim2d' && hasConfiguredBuildings}
+            formatUnitLabel={formatUnitLabel}
+          />
+          {sim && sim2dTimeline && (
+            <section className="duel-result-card" data-t="mixed-survival-chart" aria-label="存活变化">
+              <GroupTimeline sim2d={sim2dTimeline} na={aArmyData.total.initial} nb={bArmyData.total.initial} />
+            </section>
+          )}
+          {sim && <DuelFinalLosses summary={sim.summary} vm={sim.viewModel} onSeekTime={seekReplayTime} />}
+        </div>
 
-      <ShareImage
-        title={shareTitle}
-        stats={[
-          ['模拟用时', `${formatHp(duration)} 游戏秒`],
-          [
-            'A 存活',
-            sim?.summary.a.buildings?.length
-              ? formatShareSideWithBuildings(sim.summary.a)
-              : formatShareMixedAlive(aArmyData.total.alive, aArmyData.total.initial, aDisTotal),
-          ],
-          [
-            'B 存活',
-            sim?.summary.b.buildings?.length
-              ? formatShareSideWithBuildings(sim.summary.b)
-              : formatShareMixedAlive(bArmyData.total.alive, bArmyData.total.initial, bDisTotal),
-          ],
-        ]}
-        note={shareNote}
-      />
+        <div className="duel-result-context">
+          <BattleEnvResultBanner envView={envView} />
+          <ShareImage
+            title={shareTitle}
+            mode={outcome.engineKind}
+            stats={[
+              [shareDurationLabel(status, outcome.engineKind), `${formatGameSeconds(duration)} 游戏秒`],
+              [
+                'A 存活',
+                sim?.summary.a.buildings?.length
+                  ? formatShareSideWithBuildings(sim.summary.a)
+                  : formatShareMixedAlive(aArmyData.total.alive, aArmyData.total.initial, aDisTotal),
+              ],
+              [
+                'B 存活',
+                sim?.summary.b.buildings?.length
+                  ? formatShareSideWithBuildings(sim.summary.b)
+                  : formatShareMixedAlive(bArmyData.total.alive, bArmyData.total.initial, bDisTotal),
+              ],
+            ]}
+            note={shareNote}
+          />
+          {sim && Number.isFinite(sim.summary.computeMs) && (
+            <p className="duel-compute-ms" data-t="duel-compute-ms">
+              本机计算耗时（毫秒） <span className="num nw">{formatComputeMs(sim.summary.computeMs)}</span>；此项只用于诊断，不属于对局战报。
+            </p>
+          )}
 
-      <div className="bar mix-result-actions">
-        <button type="button" onClick={onEdit}>
-          <Icon name="arrow-left" />
-          修改配置
-        </button>
-        <button type="button" className="pri" onClick={onShare}>
-          <Icon name="copy" />
-          复制结果分享链接
-        </button>
+          <div className="bar mix-result-actions">
+            <button type="button" onClick={onEdit}>
+              <Icon name="arrow-left" />
+              修改配置
+            </button>
+            <button type="button" className="pri" onClick={onShare}>
+              <Icon name="copy" />
+              复制结果分享链接
+            </button>
+          </div>
+
+          <MixedInputSnapshot
+            outcome={outcome}
+            input={input}
+            a={a}
+            b={b}
+            envView={envView}
+            hasModeledSplash={hasModeledSplash}
+            friendlyFireOnAllies={friendlyFireOnAllies}
+            formatUnitLabel={formatUnitLabel}
+          />
+        </div>
       </div>
-
-      <MixedInputSnapshot
-        outcome={outcome}
-        input={input}
-        a={a}
-        b={b}
-        envView={envView}
-        hasModeledSplash={hasModeledSplash}
-        friendlyFireOnAllies={friendlyFireOnAllies}
-        formatUnitLabel={formatUnitLabel}
-      />
     </section>
   );
 }

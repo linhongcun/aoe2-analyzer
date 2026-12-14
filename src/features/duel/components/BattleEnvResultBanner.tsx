@@ -1,5 +1,5 @@
 /**
- * issue 2047：结果区非默认 2D 战场环境与高地文明被动提示卡（仅在 2D 仿真生效且非默认态渲染，严禁挂 role="alert"）。
+ * issue 2047 / 2230：结果区战场环境复述、被动提示与回到唯一环境编辑处（严禁挂 role="alert"）。
  */
 import { Icon } from '../../../shared/ui/Icon';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
@@ -8,12 +8,19 @@ const fmtMult = (m: number) => `×${m.toFixed(2)}`;
 const fmtPct = (delta: number) => `${delta >= 0 ? '+' : ''}${Math.round(delta * 100)}%`;
 
 export function BattleEnvResultBanner({ envView }: { readonly envView?: DuelBattleEnvView | null }) {
-  if (!envView || envView.isDefault) return null;
-
+  if (!envView) return null;
   const { highSide, lowSide, highCivZh, highMult, lowMult, highAtkBonus, lowDefMod, hasHighAtkPassive, hasHighDefPassive, effectiveTf } = envView;
   const H = highSide ? highSide.toUpperCase() : '';
   const L = lowSide ? lowSide.toUpperCase() : '';
-
+  const focusEnvEditor = () => {
+    const selected = document.querySelector<HTMLElement>('[data-t="duel-env-el-group"] [aria-checked="true"]') ?? document.querySelector<HTMLElement>('[data-t="duel-env-bar"]');
+    if (!selected) return;
+    selected.scrollIntoView({
+      block: 'center',
+      behavior: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    selected.focus({ preventScroll: true });
+  };
   const passiveLead = hasHighAtkPassive
     ? `已按固定数据自动叠加${highCivZh}高地额外 ${fmtPct(highAtkBonus)} 伤害（与常规 +25% 加算合计 ${fmtPct(highMult - 1)}）；`
     : hasHighDefPassive
@@ -32,6 +39,9 @@ export function BattleEnvResultBanner({ envView }: { readonly envView?: DuelBatt
           <Icon name={highSide ? 'trending-up' : 'map'} className="ic" />
           <span>本场战场环境：{envView.shortLabel}</span>
         </strong>
+        <button type="button" className="br-link-btn env-res-edit" data-t="duel-env-edit" onClick={focusEnvEditor}>
+          调整战场环境
+        </button>
         <div className="env-res-pills">
           {highSide && lowSide && (
             <>
@@ -71,6 +81,7 @@ export function BattleEnvResultBanner({ envView }: { readonly envView?: DuelBatt
       </div>
 
       <div className="env-res-body">
+        {envView.isDefault && <p>当前为平地 · 标准开阔（默认），已按本局实际模型计入；无高地、阵型或窄口修正。</p>}
         {highSide && (
           <p>
             {passiveLead}全程按固定阵营高程差结算高地倍率（独立副弹丸与固定真伤践踏免高地，最外层保底 <span className="num nw">1 点</span>伤害；不模拟战中上下坡移位）。

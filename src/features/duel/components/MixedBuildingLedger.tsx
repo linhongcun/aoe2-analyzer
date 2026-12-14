@@ -4,6 +4,7 @@
  */
 import { civByEn } from '../../../data';
 import { formatHp } from '../../../domain/hpFormat';
+import { formatGameSeconds } from '../logic/duelTime';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { Sim2dCostBreakdown, Sim2dReplay } from '../../../domain/sim2d/types';
 import type { Cost, Unit } from '../../../domain/types';
@@ -39,11 +40,12 @@ function addCost(acc: CostAcc, cost: Cost | Sim2dCostBreakdown | undefined, mult
 function fmtCostCompact(c: Pick<CostAcc, 'Food' | 'Wood' | 'Gold' | 'Stone' | 'total'> | undefined): string {
   if (!c || c.total <= 0) return '0';
   const parts: string[] = [];
-  if (c.Food > 0) parts.push(`${formatHp(c.Food)}食`);
-  if (c.Wood > 0) parts.push(`${formatHp(c.Wood)}木`);
-  if (c.Gold > 0) parts.push(`${formatHp(c.Gold)}金`);
-  if (c.Stone > 0) parts.push(`${formatHp(c.Stone)}石`);
-  return parts.length <= 1 ? `${formatHp(c.total)}${parts[0] ? parts[0].replace(/^[\d.]+/, '') : ''}` : `${formatHp(c.total)}（${parts.join('/')}）`;
+  if (c.Food > 0) parts.push(`${formatHp(c.Food)} 食`);
+  if (c.Wood > 0) parts.push(`${formatHp(c.Wood)} 木`);
+  if (c.Gold > 0) parts.push(`${formatHp(c.Gold)} 金`);
+  if (c.Stone > 0) parts.push(`${formatHp(c.Stone)} 石`);
+  if (parts.length <= 1) return parts[0] ?? formatHp(c.total);
+  return `${formatHp(c.total)}（${parts.join(' · ')}）`;
 }
 
 function collapseTimeMap(replay: Sim2dReplay | undefined, side: 'a' | 'b'): Map<number, number> {
@@ -134,8 +136,7 @@ export function MixedBuildingLedger({
 
       <div className="mix-ledger-bar" data-t={`mix-ledger-bar-${side}`}>
         <span>
-          总投入 <strong className="num nw">{fmtCostCompact(budgetAcc)}</strong> · 已损资源{' '}
-          <strong className="num nw">{fmtCostCompact(lostAcc)}</strong>
+          总投入 <strong className="num nw">{fmtCostCompact(budgetAcc)}</strong> · 已损资源 <strong className="num nw">{fmtCostCompact(lostAcc)}</strong>
         </span>
         {buildingsExcludedByFallback ? (
           <span className="mix-ledger-badge is-warn" data-t={`mix-ledger-excluded-${side}`}>
@@ -178,11 +179,21 @@ export function MixedBuildingLedger({
                       </span>
                     </span>
                   </th>
-                  <td data-label="初始" className="num nw">—</td>
-                  <td data-label="损毁 / 阵亡" className="num nw">—</td>
-                  <td data-label="剩余" className="num nw">—</td>
-                  <td data-label="剩余总生命" className="num nw">—</td>
-                  <td data-label="战损资源" className="num nw">—</td>
+                  <td data-label="初始" className="num nw">
+                    —
+                  </td>
+                  <td data-label="损毁 / 阵亡" className="num nw">
+                    —
+                  </td>
+                  <td data-label="剩余" className="num nw">
+                    —
+                  </td>
+                  <td data-label="剩余总生命" className="num nw">
+                    —
+                  </td>
+                  <td data-label="战损资源" className="num nw">
+                    —
+                  </td>
                 </tr>
               ))
             : sideBuildings.map((b) => {
@@ -202,19 +213,27 @@ export function MixedBuildingLedger({
                         </span>
                       </span>
                     </th>
-                    <td data-label="初始" className="num nw">1 座</td>
+                    <td data-label="初始" className="num nw">
+                      1 座
+                    </td>
                     <td data-label="损毁 / 阵亡">
                       <span className="num nw">{b.alive ? '0 座' : '1 座'}</span>
                       {!b.alive && colSec !== undefined && (
                         <>
                           {' '}
-                          <span className="mix-cell-sub is-warn num nw">@{colSec.toFixed(2)}s 倒塌</span>
+                          <span className="mix-cell-sub is-warn num nw">@{formatGameSeconds(colSec)} 秒倒塌</span>
                         </>
                       )}
                     </td>
-                    <td data-label="剩余" className="num nw">{b.alive ? '1 座' : '0 座'}</td>
-                    <td data-label="剩余总生命" className="num nw">{formatHp(b.hp)}</td>
-                    <td data-label="战损资源" className="num nw">{fmtCostCompact(b.lostCost)}</td>
+                    <td data-label="剩余" className="num nw">
+                      {b.alive ? '1 座' : '0 座'}
+                    </td>
+                    <td data-label="剩余总生命" className="num nw">
+                      {formatHp(b.hp)}
+                    </td>
+                    <td data-label="战损资源" className="num nw">
+                      {fmtCostCompact(b.lostCost)}
+                    </td>
                   </tr>
                 );
               })}
@@ -249,7 +268,9 @@ export function MixedBuildingLedger({
                       </span>
                     </span>
                   </th>
-                  <td data-label="初始" className="num nw">{r.initial}</td>
+                  <td data-label="初始" className="num nw">
+                    {r.initial}
+                  </td>
                   <td data-label="损毁 / 阵亡">
                     <span className="num nw">{r.lost}</span>
                     {rDis > 0 && (
@@ -268,8 +289,12 @@ export function MixedBuildingLedger({
                       </>
                     )}
                   </td>
-                  <td data-label="剩余总生命" className="num nw">{formatHp(r.hp)}</td>
-                  <td data-label="战损资源" className="num nw">{fmtCostCompact(rowLostCost)}</td>
+                  <td data-label="剩余总生命" className="num nw">
+                    {formatHp(r.hp)}
+                  </td>
+                  <td data-label="战损资源" className="num nw">
+                    {fmtCostCompact(rowLostCost)}
+                  </td>
                 </tr>
               );
             })}
@@ -295,11 +320,21 @@ export function MixedBuildingLedger({
                       </span>
                     </span>
                   </th>
-                  <td data-label="初始" className="num nw">—</td>
-                  <td data-label="损毁 / 阵亡" className="num nw">—</td>
-                  <td data-label="剩余" className="num nw">—</td>
-                  <td data-label="剩余总生命" className="num nw">—</td>
-                  <td data-label="战损资源" className="num nw">—</td>
+                  <td data-label="初始" className="num nw">
+                    —
+                  </td>
+                  <td data-label="损毁 / 阵亡" className="num nw">
+                    —
+                  </td>
+                  <td data-label="剩余" className="num nw">
+                    —
+                  </td>
+                  <td data-label="剩余总生命" className="num nw">
+                    —
+                  </td>
+                  <td data-label="战损资源" className="num nw">
+                    —
+                  </td>
                 </tr>
               ))
             ) : (
@@ -310,9 +345,7 @@ export function MixedBuildingLedger({
                       <span className="mix-result-unit">
                         <span>
                           {g.name}
-                          <span className={`mix-ledger-tag nw${g.ejected > 0 ? ' is-warn' : ' is-good'}`}>
-                            {g.ejected > 0 ? '爆塔弹出接战' : '塔内完好'}
-                          </span>
+                          <span className={`mix-ledger-tag nw${g.ejected > 0 ? ' is-warn' : ' is-good'}`}>{g.ejected > 0 ? '爆塔弹出接战' : '塔内完好'}</span>
                           {g.ejected > 0 && (
                             <span className="mix-ledger-sub">
                               弹出后输出 <span className="num nw">{formatHp(g.damageDealt)}</span>
@@ -321,8 +354,12 @@ export function MixedBuildingLedger({
                         </span>
                       </span>
                     </th>
-                    <td data-label="初始" className="num nw">{g.initial}</td>
-                    <td data-label="损毁 / 阵亡" className="num nw">{g.lost}</td>
+                    <td data-label="初始" className="num nw">
+                      {g.initial}
+                    </td>
+                    <td data-label="损毁 / 阵亡" className="num nw">
+                      {g.lost}
+                    </td>
                     <td data-label="剩余">
                       <span className="num nw">{g.alive}</span>
                       {g.shelteredAlive > 0 && (
@@ -332,8 +369,12 @@ export function MixedBuildingLedger({
                         </>
                       )}
                     </td>
-                    <td data-label="剩余总生命" className="num nw">{formatHp(g.hp)}</td>
-                    <td data-label="战损资源" className="num nw">{fmtCostCompact(g.lostCost)}</td>
+                    <td data-label="剩余总生命" className="num nw">
+                      {formatHp(g.hp)}
+                    </td>
+                    <td data-label="战损资源" className="num nw">
+                      {fmtCostCompact(g.lostCost)}
+                    </td>
                   </tr>
                 ))}
                 {relicTotal > 0 && (
@@ -347,11 +388,21 @@ export function MixedBuildingLedger({
                         </span>
                       </span>
                     </th>
-                    <td data-label="初始" className="num nw">{relicTotal} 件</td>
-                    <td data-label="损毁 / 阵亡" className="num nw">0</td>
-                    <td data-label="剩余" className="num nw">—</td>
-                    <td data-label="剩余总生命" className="num nw">—</td>
-                    <td data-label="战损资源" className="num nw">不计费</td>
+                    <td data-label="初始" className="num nw">
+                      {relicTotal} 件
+                    </td>
+                    <td data-label="损毁 / 阵亡" className="num nw">
+                      0
+                    </td>
+                    <td data-label="剩余" className="num nw">
+                      —
+                    </td>
+                    <td data-label="剩余总生命" className="num nw">
+                      —
+                    </td>
+                    <td data-label="战损资源" className="num nw">
+                      不计费
+                    </td>
                   </tr>
                 )}
               </>
@@ -362,7 +413,9 @@ export function MixedBuildingLedger({
         <tfoot>
           <tr>
             <th scope="row">本方总计</th>
-            <td data-label="初始" className="num nw">{value.total.initial}</td>
+            <td data-label="初始" className="num nw">
+              {value.total.initial}
+            </td>
             <td data-label="损毁 / 阵亡">
               <span className="num nw">{value.total.lost}</span>
               {totalDis > 0 && (
@@ -381,8 +434,12 @@ export function MixedBuildingLedger({
                 </>
               )}
             </td>
-            <td data-label="剩余总生命" className="num nw">{formatHp(value.total.hp)}</td>
-            <td data-label="战损资源" className="num nw">{fmtCostCompact(lostAcc)}</td>
+            <td data-label="剩余总生命" className="num nw">
+              {formatHp(value.total.hp)}
+            </td>
+            <td data-label="战损资源" className="num nw">
+              {fmtCostCompact(lostAcc)}
+            </td>
           </tr>
         </tfoot>
       </table>

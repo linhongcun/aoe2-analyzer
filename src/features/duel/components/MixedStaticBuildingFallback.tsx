@@ -49,8 +49,10 @@ export function MixedRules() {
             <li>
               沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D
               仿真支持高地坡度（含鞑靼、格鲁吉亚被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>
-              通道，默认开启标准远程溅射友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超{' '}
-              <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>回落解析不计友伤、防御建筑与驻军、高地、散阵、窄口与上述特色机制）。
+              通道，默认开启标准远程溅射友军误伤（含女真军事单位 <span className="num nw">
+                -50%
+              </span> 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>
+              回落解析不计友伤、防御建筑与驻军、高地、散阵、窄口与上述特色机制）。
             </li>
             <li>
               仍不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣招降与治疗及微操躲箭；达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>
@@ -66,6 +68,13 @@ export function MixedRules() {
 
 export function MixedStaticBuildingFallback({
   outcome,
+  input,
+  a,
+  b,
+  envView,
+  hasModeledSplash,
+  friendlyFireOnAllies,
+  formatUnitLabel,
   resultElRef,
   headingRef,
   onRetrySim2d,
@@ -73,6 +82,13 @@ export function MixedStaticBuildingFallback({
   onShare,
 }: {
   readonly outcome: DuelResolvedOutcome;
+  readonly input: MixedDuelInput;
+  readonly a: MixedSideView;
+  readonly b: MixedSideView;
+  readonly envView?: DuelBattleEnvView;
+  readonly hasModeledSplash: boolean;
+  readonly friendlyFireOnAllies: boolean;
+  readonly formatUnitLabel: (unit: Unit) => string;
   readonly resultElRef?: Ref<HTMLElement>;
   readonly headingRef: RefObject<HTMLHeadingElement>;
   readonly onRetrySim2d?: () => void;
@@ -83,29 +99,39 @@ export function MixedStaticBuildingFallback({
   const isUnreachable = fb?.reason === 'zero-speed-unreachable';
   const isWorkerError = fb?.kind === 'worker-error';
 
-  const title = isUnreachable
-    ? '当前阵地无法交火，未生成 2D 战果'
-    : isWorkerError
-      ? '守城推演未完成'
-      : '当前建筑阵地暂不适用快速解析引擎';
+  const overSide = fb?.side ?? (fb && fb.na > fb.limit ? 'a' : fb && fb.nb > fb.limit ? 'b' : undefined);
+  const overCount = overSide === 'a' ? fb?.na : fb?.nb;
+  const pureSide = a.rows.length === 0 ? 'A' : b.rows.length === 0 ? 'B' : '';
+  const isOverCap = fb?.reason === 'over-unit-cap';
+  const isTimeout = Boolean(fb?.isTimeout);
+
+  const title = isUnreachable ? '当前阵地无法交火' : isWorkerError && isTimeout ? '后台计算超时' : '本局未生成结果';
 
   const detail = isUnreachable
-    ? '双方均为静态防御建筑且无任何一方处于可开火射程内（例如空置城镇中心或空置强化教堂需驻入单位/圣物后方可开火），无法分出胜负。请为至少一方添加野战部队，或在建筑内配置可开火驻军/圣物。'
+    ? '双方都没有可用的进攻手段。请调整建筑或部队。'
     : isWorkerError
-      ? '本次 2D 推演未完成。纯建筑一方没有野战兵，不能快速解析。已保留双方配置，请重试。'
-      : '当前配置含纯建筑守波（0 行野战兵），无法使用仅支持野战部队的快速解析引擎；请重试 2D 推演或减少实体至 120 以内后再试。';
+      ? '未取得可用结果。可以按原配置重试，或减少参战数量。'
+      : isOverCap && overSide && overCount !== undefined
+        ? `${overSide.toUpperCase()} 方有 ${overCount} 个实体，超过每侧 ${fb.limit} 个的上限。${pureSide ? `${pureSide} 方只有建筑和驻军，无法使用野战快速解析。` : '无法使用野战快速解析。'}`
+        : '未取得可用结果。请调整建筑、驻军或野战部队后重新计算。';
 
   return (
-    <section className="mix-result mix-static-fallback" ref={resultElRef} data-testid="mixed-result" data-t="mix-static-building-fallback" aria-labelledby="mix-result-title">
+    <section
+      className="mix-result mix-static-fallback"
+      ref={resultElRef}
+      data-testid="mixed-result"
+      data-t="mix-static-building-fallback"
+      aria-labelledby="mix-result-title"
+    >
       <div className="mix-result-head">
         <div>
           <p className="mix-eyebrow is-fallback" data-t="mix-result-eyebrow">
-            混编结果 · 静态对照回落
+            混编结果 · 无可用结果
           </p>
           <h2 id="mix-result-title" ref={headingRef} tabIndex={-1}>
             <Icon name="info" /> {title}{' '}
             <span className="duel-engine-pill is-fallback" data-t="duel-engine-pill">
-              静态对照回落
+              无可用结果
             </span>
           </h2>
         </div>
@@ -113,8 +139,26 @@ export function MixedStaticBuildingFallback({
 
       <div className="mix-warning mix-static-fallback-card" role="status">
         <p>{detail}</p>
-        {fb?.detailText && !isUnreachable && <p className="note">引擎说明：{fb.detailText}</p>}
+        {isOverCap && overSide && fb && (
+          <p className="note">
+            请将 {overSide.toUpperCase()} 方实体总数调至 <span className="num nw">{fb.limit}</span> 以内后重新计算。
+          </p>
+        )}
+        {isWorkerError && (
+          <p className="note">{isTimeout ? '后台 2D 推演超过保护时限，本次未生成可用结果。' : '后台 2D 推演异常中断，本次未生成可用结果。'}</p>
+        )}
       </div>
+
+      <MixedInputSnapshot
+        outcome={outcome}
+        input={input}
+        a={a}
+        b={b}
+        envView={envView}
+        hasModeledSplash={hasModeledSplash}
+        friendlyFireOnAllies={friendlyFireOnAllies}
+        formatUnitLabel={formatUnitLabel}
+      />
 
       <div className="bar mix-result-actions">
         {isWorkerError && onRetrySim2d && (
@@ -129,7 +173,7 @@ export function MixedStaticBuildingFallback({
         </button>
         <button type="button" className={isWorkerError && onRetrySim2d ? undefined : 'pri'} onClick={onShare}>
           <Icon name="copy" />
-          复制结果分享链接
+          复制当前配置链接
         </button>
       </div>
     </section>
@@ -223,11 +267,13 @@ export function MixedInputSnapshot({
       <p data-t="mix-snapshot-env">战场环境：{envView?.snapshotLine ?? '平地 · 标准开阔（默认）'}。</p>
       {hasModeledSplash && (
         <p data-t="mix-snapshot-ff">
-          {outcome.engineKind !== 'sim2d'
-            ? '远程溅射友军误伤：当前已回落快速解析引擎，本场未计入友军误伤。'
-            : friendlyFireOnAllies
-              ? '远程溅射友军误伤：开启（默认真实物理）。'
-              : '远程溅射友军误伤：已关闭（假设避开友军）。'}
+          {outcome.engineKind === 'static-fallback'
+            ? '远程溅射友军误伤：本局未生成可用战斗结果。'
+            : outcome.engineKind !== 'sim2d'
+              ? '远程溅射友军误伤：当前已回落快速解析引擎，本场未计入友军误伤。'
+              : friendlyFireOnAllies
+                ? '远程溅射友军误伤：开启（默认真实物理）。'
+                : '远程溅射友军误伤：已关闭（假设避开友军）。'}
         </p>
       )}
       <p data-t="mix-snapshot-rule">

@@ -193,9 +193,7 @@ export function extractBuildingFrameDeltas(
 
 function advanceToBuildingDeadFrame(replay: Sim2dReplay, ev: Sim2dEvent, startFrame: number): number {
   const { units, unitCount, unitFrames, frameCount } = replay;
-  const bUnitIdx = units.findIndex(
-    (u) => u.entityKind === 'building' && u.side === ev.side && u.sourceBuildingIndex === ev.buildingIndex,
-  );
+  const bUnitIdx = units.findIndex((u) => u.entityKind === 'building' && u.side === ev.side && u.sourceBuildingIndex === ev.buildingIndex);
   if (bUnitIdx < 0) return startFrame;
   let f = startFrame;
   while (f + 1 < frameCount && unitFrames[(f * unitCount + bUnitIdx) * SIM2D_UNIT_FRAME_STRIDE + 4] !== SIM2D_UNIT_STATE.Dead) {
@@ -231,12 +229,13 @@ export function buildBuildingCollapseMarkers(
     const ts = fmtSec(t);
     const ejected = ejectedByKey.get(`${key}:${Math.round(ev.t * 1000)}`) ?? 0;
     const bName = summary[ev.side].buildings?.[ev.buildingIndex]?.name ?? '防御建筑';
-    const label = ejected > 0 ? `${ev.side.toUpperCase()} 爆塔弹兵（${ejected}人） ${ts}s` : `${ev.side.toUpperCase()} ${bName}倒塌 ${ts}s`;
+    const label = ejected > 0 ? `${ev.side.toUpperCase()} ${bName}倒塌 · 驻军弹出（${ejected} 人） ${ts}s` : `${ev.side.toUpperCase()} ${bName}倒塌 ${ts}s`;
     markers.push({
       id: `bldg-collapse-${ev.side}-${ev.buildingIndex}`,
       kind: 'building-collapsed',
       frameIndex: f,
       t,
+      eventT: ev.t,
       label,
       side: ev.side,
     });
@@ -245,11 +244,7 @@ export function buildBuildingCollapseMarkers(
 }
 
 /** 三源求首杀帧：野战行减员 vs 首个建筑倒塌 vs 首个弹出驻军阵亡，杜绝第 1 帧（0.1s）误报。 */
-export function findFirstKillFrame(
-  replay: Sim2dReplay,
-  fieldInitialTotal: number,
-  alignFrame: (times: Float64Array, t: number) => number,
-): number | null {
+export function findFirstKillFrame(replay: Sim2dReplay, fieldInitialTotal: number, alignFrame: (times: Float64Array, t: number) => number): number | null {
   const { frameCount, times, rowAlive, aRowCount, bRowCount, events, units, unitCount, unitFrames } = replay;
   const lastFrame = Math.max(0, frameCount - 1);
   const totalRows = aRowCount + bRowCount;

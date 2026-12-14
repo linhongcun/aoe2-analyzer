@@ -48,14 +48,33 @@ export function BudgetSummary({
   nb,
   bud,
   budgetMode = 'r',
+  vils = 0,
+  mins = 0,
 }: {
   A: Resolved;
   B: Resolved;
   na: number;
   nb: number;
   bud: number;
-  budgetMode?: 'r' | 'w';
+  budgetMode?: 'r' | 'w' | 't';
+  vils?: number;
+  mins?: number;
 }) {
+  if (budgetMode === 't') {
+    return (
+      <div className="pk-budget-summary is-time" data-t="pk-budget-summary">
+        <p className="note">
+          <strong>
+            <span className="num nw">{vils} 名村民</span> × <span className="num nw">{mins} 分钟</span>
+          </strong>
+        </p>
+        <p className="note">等采集时间决定实派数量。损失仍按原资源计算。</p>
+        <p className="note">
+          A {A.u.zh} <span className="num nw">× {na}</span> · B {B.u.zh} <span className="num nw">× {nb}</span>
+        </p>
+      </div>
+    );
+  }
   if (bud <= 0) return null;
   if (budgetMode === 'w') {
     return (
@@ -92,7 +111,7 @@ export function BudgetSummary({
   }
   return (
     <p className="note" data-t="pk-budget-summary">
-      预算 <span className="num nw">{bud}</span>：
+      总资源预算 <span className="num nw">{bud}</span>：
       {(
         [
           ['A', A, na],
@@ -147,7 +166,7 @@ function TradeDismountRefCard({
   dismount,
 }: {
   t: Trade;
-  budgetMode: 'r' | 'w';
+  budgetMode: 'r' | 'w' | 't';
   dismount: TradeDismountInfo;
 }) {
   const isWeighted = budgetMode === 'w';
@@ -250,7 +269,7 @@ export function TradeRow({
   nb: number;
   aAlive: number;
   bAlive: number;
-  budgetMode?: 'r' | 'w';
+  budgetMode?: 'r' | 'w' | 't';
   dismount?: TradeDismountInfo;
 }) {
   const t = tradeLosses({
@@ -270,7 +289,7 @@ export function TradeRow({
 
   const renderMainZeroLabel = () => {
     if (!t.a.total && !t.b.total) {
-      if (!hasDismountRef) return f.value;
+      if (!hasDismountRef) return '双方均无资源损失';
       return (
         <>
           双方无彻底阵亡（A{' '}
@@ -279,6 +298,8 @@ export function TradeRow({
         </>
       );
     }
+    if (!t.a.total && aDis === 0) return 'A 未损失资源';
+    if (!t.b.total && bDis === 0) return 'B 未损失资源';
     if (!t.a.total && aDis > 0) {
       return (
         <>
@@ -305,7 +326,7 @@ export function TradeRow({
     return (
       <div className="pk-trade is-weighted" data-t="pk-trade">
         <p className="pk-trade-main">
-          加权交换比（A : B）{' '}
+          加权交换比（A 对 B）{' '}
           <b className={useWrapMain ? 'pk-trade-value is-wrap' : 'pk-trade-value num nw'} data-t="pk-trade-value">
             {bothLost ? `1 : ${wRatioStr}` : renderMainZeroLabel()}
           </b>
@@ -357,7 +378,7 @@ export function TradeRow({
   return (
     <div className="pk-trade" data-t="pk-trade">
       <p className="pk-trade-main">
-        {f.label}{' '}
+        {f.label.replace('A : B', 'A 对 B')}{' '}
         <b className={useWrapMain ? 'pk-trade-value is-wrap' : 'pk-trade-value'} data-t="pk-trade-value">
           {t.ratio !== null ? f.value : renderMainZeroLabel()}
         </b>
