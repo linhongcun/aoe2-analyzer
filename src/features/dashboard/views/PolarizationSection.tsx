@@ -69,11 +69,9 @@ export default function PolarizationSection({
   onSampleChange: (sample: UrlSample) => void;
 }) {
   const sample: Sample = urlSample === 'all' ? 'all' : 'allOk';
-  const [expanded, setExpanded] = useDashboardEntryState<Record<PolarKind, boolean>>('windows.polarization.expanded', {
-    noShortage: false,
-    balanced: false,
-    polarized: false,
-  });
+  const [noShortageExpanded, setNoShortageExpanded] = useDashboardEntryState('windows.polarization.expanded.noShortage', false);
+  const [balancedExpanded, setBalancedExpanded] = useDashboardEntryState('windows.polarization.expanded.balanced', false);
+  const [polarizedExpanded, setPolarizedExpanded] = useDashboardEntryState('windows.polarization.expanded.polarized', false);
   const computed = useMemo(() => {
     if (!state.data) return { result: null as PolarizationResult | null, computeError: null as string | null };
     try {
@@ -84,7 +82,6 @@ export default function PolarizationSection({
   }, [state.data]);
   const { result } = computed;
   const markRetryFocus = useDashboardRetryFocus('dash-polarization-title', Boolean(!state.error && !computed.computeError && result));
-  const toggle = (kind: PolarKind) => setExpanded((current) => ({ ...current, [kind]: !current[kind] }));
 
   return (
     <section id="dash-polarization" className="dash-topic" aria-labelledby="dash-polarization-title">
@@ -117,8 +114,8 @@ export default function PolarizationSection({
             title="最没短板（最弱项最高）"
             caption="最弱的一项依然拿高分，最难被针对；不代表综合均分第一。"
             ranked={result.noShortage}
-            expanded={expanded.noShortage}
-            onToggle={() => toggle('noShortage')}
+            expanded={noShortageExpanded}
+            onToggle={() => setNoShortageExpanded((current) => !current)}
             boardId="polar-no-shortage"
             renderExtraBadges={renderMissingBadges}
             renderMetrics={(r) => metricText('noShortage', r)}
@@ -127,8 +124,8 @@ export default function PolarizationSection({
             title="最均衡（各项最接近）"
             caption="同列展示 7 项均分。七项接近也可能整体偏低。"
             ranked={result.balanced}
-            expanded={expanded.balanced}
-            onToggle={() => toggle('balanced')}
+            expanded={balancedExpanded}
+            onToggle={() => setBalancedExpanded((current) => !current)}
             boardId="polar-balanced"
             renderExtraBadges={renderMissingBadges}
             renderMetrics={(r) => metricText('balanced', r)}
@@ -163,8 +160,8 @@ export default function PolarizationSection({
             }
             caption={sample === 'allOk' ? '默认排除 5 个无骑兵的美洲文明，方便看传统偏科强国。' : '无骑兵文明会明确标出「无骑兵线 · 0.0 分」，不隐藏缺线事实。'}
             ranked={sample === 'allOk' ? result.polarizedAllOk : result.polarizedAll}
-            expanded={expanded.polarized}
-            onToggle={() => toggle('polarized')}
+            expanded={polarizedExpanded}
+            onToggle={() => setPolarizedExpanded((current) => !current)}
             boardId="polar-polarized"
             renderExtraBadges={renderMissingBadges}
             renderMetrics={(r) => metricText('polarized', r)}

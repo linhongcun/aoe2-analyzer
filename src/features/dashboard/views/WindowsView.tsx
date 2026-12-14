@@ -17,7 +17,7 @@ const asEcoSpan = (value: string | null): EcoCliffSpan => (value === '24' ? '24'
 const asPolarScope = (value: string | null): 'full' | 'all' => (value === 'all' ? 'all' : 'full');
 const NAVAL_ENTRY_RESET_KEYS = ['windows.naval.expandedAge', 'windows.naval.evidence'] as const;
 const ECO_ENTRY_RESET_KEYS = ['windows.eco.expanded'] as const;
-const POLAR_ENTRY_RESET_KEYS = ['windows.polarization.expanded'] as const;
+const POLAR_ENTRY_RESET_KEYS = ['windows.polarization.expanded.polarized'] as const;
 
 export default function WindowsView({ search, onViewParamsChange }: DashboardViewProps) {
   const params = new URLSearchParams(search);
