@@ -98,6 +98,7 @@ describe('Saracens mameluke choice formation update', () => {
 
       playbook: 'imperial-main-force',
       when: '保留弩群升劲弩，翼骑走侧面，长戟挡路别硬切。既有马穆鲁克可用精矛替翼骑压弓，无城堡且骑多先留骆驼。',
+      priorTechs: [100],
     });
     expect([MAMELUKE_TITLE, MAMELUKE_WEAKNESS].map((text) => text.length)).toEqual([16, 42]);
     expect(formationWeaknessLock[MAMELUKE_ID]).toBe(MAMELUKE_WEAKNESS);

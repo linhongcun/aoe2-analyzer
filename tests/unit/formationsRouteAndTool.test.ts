@@ -557,10 +557,16 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
     expect(decodedProd.config.rows.map((r) => r.unit)).not.toContain(567);
   });
 
-  it('derives continuation ledgers from terminal prerequisites without route-level deduction overrides', async () => {
+  it('derives automatic continuation ledgers and preserves validated explicit assumptions', async () => {
     const catalog = { core: CORE, trees };
     const annotated = civFormationContent.flatMap((entry) => entry.routes).filter((route) => Object.hasOwn(route, 'priorTechs'));
-    expect(annotated).toEqual([]);
+    expect(annotated).toHaveLength(17);
+
+    const chinaRoute = findFormationRoute('Chinese', 'china-arbalest-zero-castle')!;
+    expect((await projectFormationRoute('Chinese', chinaRoute, catalog, { pick: '359' }))?.readiness.continuation).toEqual({
+      priorLabels: ['弩手'],
+      remainingCost: { Food: 773.5, Gold: 884 },
+    });
 
     const vikingsRoute = findFormationRoute('Vikings', 'vikings-bogsveigar-arbalest-pikeman')!;
     const vikings = await projectFormationRoute('Vikings', vikingsRoute, catalog);

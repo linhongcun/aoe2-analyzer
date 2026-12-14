@@ -47,6 +47,7 @@ describe('Portuguese cavalier gunpowder bombard cannon formation', () => {
 
       playbook: 'imperial-main-force',
       when: '有弩群先升劲弩，长戟护住后排，拆阵加炮。另一路已有重骑火枪，窄口密弓且有城堡余量可用精锐风琴炮替火枪，保留手推炮。',
+      priorTechs: [100],
     });
     expect(cavalier.id).toBe('portuguese-cavalier-gunpowder-bbc');
     expect(cavalier.title).toBe('折价重装骑士＋火绳枪火枪手＋火绳枪手推炮');

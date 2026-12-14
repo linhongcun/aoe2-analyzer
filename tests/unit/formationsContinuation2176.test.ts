@@ -18,6 +18,26 @@ const unique = (ids: readonly number[]) => [...new Set(ids)];
 const nonZeroCost = (cost: Cost | null | undefined): Cost => Object.fromEntries(Object.entries(cost ?? {}).filter(([, value]) => (value ?? 0) > 0)) as Cost;
 const sameCost = (actual: Cost | null | undefined, expected: Cost | null | undefined) => expect(nonZeroCost(actual)).toEqual(nonZeroCost(expected));
 
+const EXPLICIT_FORMATION_PRIOR_TECHS: Record<string, readonly number[]> = {
+  'Chinese/china-arbalest-zero-castle': [100],
+  'Byzantines/byzantines-cataphract': [197, 98],
+  'Malians/malians-castle-long-swordsmen': [222],
+  'Goths/goths-castle-long-swordsmen': [222],
+  'Mayans/mayans-arbalester-eagle-field': [100],
+  'Japanese/japanese-castle-long-swordsmen': [222],
+  'Shu/shu-crossbow-arbalester': [100],
+  'Britons/britons-imperial-arbalester-halberdier': [100, 197],
+  'Saracens/saracens-hussar-arbalester-zero-castle': [100],
+  'Burmese/burmese-champion-skirmisher': [222, 207],
+  'Burmese/burmese-castle-long-swordsmen': [222],
+  'Armenians/armenians-castle-long-swordsmen': [222],
+  'Celts/celts-halberdier-siege-deathball': [197],
+  'Ethiopians/ethiopians-arbalester-halberdier-bbc': [100],
+  'Romans/romans-castle-swordsman-scorpions': [222],
+  'Portuguese/portuguese-arbalest-halberdier-bbc': [100],
+  'Danes/danes-castle-long-swordsmen': [222],
+};
+
 function hiddenNode(id: number): boolean {
   const node = ARMY_RESEARCH.nodes[id];
   return Boolean(node && (node.name === null || (node.location <= 0 && node.time === 0 && node.cost.length === 0)));
@@ -115,11 +135,17 @@ function zeroConfig(civ: string, age: number, units: readonly number[]) {
 }
 
 describe('续升付费账本全量守门', () => {
-  it('全部 286 组只从终端链前置推导，免费项与终端自身零抵扣，从零总账不缩水', () => {
+  it('全部 286 组逐组校验自动推导，合法明示条件逐组在付费账内', () => {
+    const annotated = civFormationContent.flatMap((entry) =>
+      entry.routes.filter((route) => route.priorTechs !== undefined).map((route) => [`${entry.civ}/${route.id}`, route.priorTechs!] as const),
+    );
+    expect(Object.fromEntries(annotated)).toEqual(EXPLICIT_FORMATION_PRIOR_TECHS);
+    expect(civFormationPlaybooks.filter((playbook) => playbook.priorTechs !== undefined)).toEqual([]);
+
     let groupCount = 0;
     for (const entry of civFormationContent) {
       for (const route of entry.routes) {
-        expect(route.priorTechs, `${route.id} 不得携带路线级抵扣覆盖`).toBeUndefined();
+        const explicit = route.priorTechs ?? playbookFor(route)?.priorTechs;
         const groups = route.units.choices ?? [[]];
         for (const group of groups) {
           groupCount += 1;
@@ -138,14 +164,28 @@ describe('续升付费账本全量守门', () => {
             inferred.filter((id) => !reference.payable.has(id)),
             `${label} 免费或账外项不得抵扣`,
           ).toEqual([]);
+          if (explicit) {
+            expect(explicit.length, `${label} 明示续升条件不得为空数组`).toBeGreaterThan(0);
+            expect(new Set(explicit).size, `${label} 明示续升条件不得重复`).toBe(explicit.length);
+            expect(
+              explicit.filter((id) => !reference.payable.has(id)),
+              `${label} 明示续升条件必须属于本组付费账本`,
+            ).toEqual([]);
+            for (const id of explicit) {
+              if (reference.terminals.has(id)) {
+                expect(researchAge(entry.civ, id, units), `${label} 终端明示仅允许更早时代已成型线`).toBeLessThan(route.age);
+              }
+            }
+          }
 
-          const readiness = evaluateFormationReadiness({ civ: entry.civ, age: route.age, unitIds: units, ctx: catalog });
+          const effectivePriorIds = explicit ?? reference.expected;
+          const readiness = evaluateFormationReadiness({ civ: entry.civ, age: route.age, unitIds: units, ctx: catalog, priorTechIds: explicit });
           sameCost(readiness.upgradeFromZeroCost, zero.researchTotal);
-          if (!reference.expected.length) {
+          if (!effectivePriorIds.length) {
             expect(readiness.continuation, `${label} 无前置时不得出现续升行`).toBeNull();
             continue;
           }
-          const continued = evaluateArmyCost(catalog, { ...config, done: reference.expected.map((id) => researchKey(id)) });
+          const continued = evaluateArmyCost(catalog, { ...config, done: effectivePriorIds.map((id) => researchKey(id)) });
           expect(readiness.continuation, `${label} 有条件续升行`).toBeTruthy();
           sameCost(readiness.continuation?.remainingCost, continued.researchTotal);
         }
@@ -153,6 +193,43 @@ describe('续升付费账本全量守门', () => {
     }
     expect(groupCount).toBe(286);
   }, 90000);
+
+  it('合法明示条件保留差异口径，跨组账外明示不回归', () => {
+    const route = (civ: string, id: string) => {
+      const found = civFormationContent.find((entry) => entry.civ === civ)?.routes.find((item) => item.id === id);
+      expect(found, `${civ}/${id}`).toBeTruthy();
+      return found!;
+    };
+    for (const [civ, id] of [
+      ['Vikings', 'vikings-bogsveigar-arbalest-pikeman'],
+      ['Saxons', 'saxons-mounted-crossbow-field'],
+      ['Wu', 'wu-ranged-by-opponent'],
+    ] as const) {
+      expect(route(civ, id).priorTechs, `${civ}/${id} 非法跨组账外明示不得回归`).toBeUndefined();
+    }
+
+    const cases = [
+      { civ: 'Byzantines', id: 'byzantines-cataphract', units: [553, 359, 6], labels: ['长枪兵', '精锐掷矛手'], cost: { Food: 1500, Gold: 1400 } },
+      { civ: 'Chinese', id: 'china-arbalest-zero-castle', units: [492, 359], labels: ['弩手'], cost: { Food: 773.5, Gold: 884 } },
+      { civ: 'Mayans', id: 'mayans-arbalester-eagle-field', units: [492, 752], labels: ['弩手'], cost: { Food: 1450, Gold: 1050 } },
+      { civ: 'Saracens', id: 'saracens-hussar-arbalester-zero-castle', units: [441, 492], labels: ['弩手'], cost: { Food: 1100, Gold: 1000 } },
+      { civ: 'Burmese', id: 'burmese-champion-skirmisher', units: [567, 6], labels: ['武士', '长剑士'], cost: { Food: 850, Wood: 230, Gold: 580 } },
+      { civ: 'Celts', id: 'celts-halberdier-siege-deathball', units: [359, 588], labels: ['长枪兵'], cost: { Food: 2550, Gold: 2100 } },
+      { civ: 'Portuguese', id: 'portuguese-arbalest-halberdier-bbc', units: [492, 359, 36], labels: ['弩手'], cost: { Food: 1210, Gold: 1240 } },
+    ] as const;
+    for (const item of cases) {
+      const itemRoute = route(item.civ, item.id);
+      const readiness = evaluateFormationReadiness({
+        civ: item.civ,
+        age: itemRoute.age,
+        unitIds: item.units,
+        ctx: catalog,
+        priorTechIds: itemRoute.priorTechs,
+      });
+      expect(readiness.continuation?.priorLabels, `${item.civ}/${item.id} 明示续升名称`).toEqual([...item.labels]);
+      sameCost(readiness.continuation?.remainingCost, item.cost);
+    }
+  });
 
   it('代表账本精确锁定同代直达、隐藏前置、免费排除与终端自抵反例', () => {
     const cases = [

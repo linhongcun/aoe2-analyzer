@@ -248,6 +248,13 @@ describe('三时代阵容全量合法性与双向链接', () => {
           const view = await projection(entry.civ, route, pick);
           expect(view.unavailable, route.id).toBe(false);
           expect(view.readiness.status, route.id).toBe('ready');
+          if (route.priorTechs?.length) {
+            const closure = new Set(view.readiness.prerequisites.filter((prereq) => !prereq.free).map((prereq) => prereq.id));
+            expect(
+              route.priorTechs.every((id) => closure.has(id)),
+              `${route.id} priorTechs 位于当前合法组的付费闭包`,
+            ).toBe(true);
+          }
           expect(view.readiness.trainBatchCost, route.id).not.toBeNull();
           expect(view.readiness.upgradeFromZeroCost, route.id).not.toBeNull();
           expect(

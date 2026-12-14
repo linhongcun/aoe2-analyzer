@@ -130,6 +130,7 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
 
       playbook: 'imperial-main-force',
       when: '保留靶场弩群，重骑能直冲选长戟，开阔需要追击才换轻骑。城堡供给足再转诸葛弩，不能把火箭术当诸葛弩增益。',
+      priorTechs: [100],
     });
   });
 
