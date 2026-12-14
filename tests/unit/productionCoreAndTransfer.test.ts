@@ -295,13 +295,16 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
       cmpTargets('?mode=train-compare&v=1&unit=4&age=2&n=20', null),
     ]) {
       expect([t.legacy, t.total, t.army]).toEqual([
-        { to: '/production', state: null },
-        { to: '/production?mode=train-total', state: null },
-        { to: '/production?mode=army-cost', state: null },
+        { to: '/production', state: null, subtitle: '默认生产' },
+        { to: '/production?mode=train-total', state: null, subtitle: '新开空表' },
+        { to: '/production?mode=army-cost', state: null, subtitle: '新开空账' },
       ]);
     }
     const freshTotalErr = buildProductionTargets({ ctx: null, current: 'total', search: '?mode=train-total&mode=train-total&age=3', drafts: readProductionDrafts() });
-    expect([freshTotalErr.legacy, freshTotalErr.army]).toEqual([{ to: '/production', state: null }, { to: '/production?mode=army-cost', state: null }]);
+    expect([freshTotalErr.legacy, freshTotalErr.army]).toEqual([
+      { to: '/production', state: null, subtitle: '默认生产' },
+      { to: '/production?mode=army-cost', state: null, subtitle: '新开空账' },
+    ]);
 
     // 2. Production full fields (walk, farm, techs, paused 0 row, 0-row empty table, supply) & recent pointer / resets
     const britProd = plan({
@@ -321,22 +324,30 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
     // Explicit reset, manual return to default, and direct default URL all clear lastProductionKey without resurrecting Britons:2
     saveProductionDraft(britProd);
     resetProductionDraft(britProd);
-    expect([readProductionDrafts().lastProductionKey, cmpTargets().legacy]).toEqual([undefined, { to: '/production', state: null }]);
+    expect([readProductionDrafts().lastProductionKey, cmpTargets().legacy]).toEqual([undefined, { to: '/production', state: null, subtitle: '默认生产' }]);
 
     saveProductionDraft(britProd);
     saveProductionDraft({ ...DEFAULT_PRODUCTION, walk: 5 });
     markLegacyProductionEdit('?' + encodeProduction(DEFAULT_PRODUCTION), { ...DEFAULT_PRODUCTION, walk: 5 }, DEFAULT_PRODUCTION);
-    expect([readProductionDrafts().lastProductionKey, readProductionDrafts().production['Franks:3'], cmpTargets().legacy]).toEqual([undefined, undefined, { to: '/production', state: null }]);
+    expect([readProductionDrafts().lastProductionKey, readProductionDrafts().production['Franks:3'], cmpTargets().legacy]).toEqual([
+      undefined,
+      undefined,
+      { to: '/production', state: null, subtitle: '默认生产' },
+    ]);
 
     saveProductionDraft(britProd);
     saveProductionDraft(DEFAULT_PRODUCTION);
-    expect([readProductionDrafts().lastProductionKey, !!readProductionDrafts().production['Britons:2'], cmpTargets().legacy]).toEqual([undefined, true, { to: '/production', state: null }]);
+    expect([readProductionDrafts().lastProductionKey, !!readProductionDrafts().production['Britons:2'], cmpTargets().legacy]).toEqual([
+      undefined,
+      true,
+      { to: '/production', state: null, subtitle: '默认生产' },
+    ]);
 
     // 3. TrainTotal: non-empty rows, 0-row non-default context, #1637 delete-to-empty never resurrects, default clears, invalid ignored
     expect(isDefaultTrainTotal(emptyTrainTotal())).toBe(true);
     const britTotal = { ...emptyTrainTotal('Britons', 2), rows: [{ unit: 4, qty: '15' }] };
     saveTrainTotalDraft(britTotal);
-    expect(cmpTargets().total).toEqual({ to: '/production?' + encodeTrainTotal(britTotal), state: null });
+    expect(cmpTargets().total).toEqual({ to: '/production?' + encodeTrainTotal(britTotal), state: null, subtitle: '恢复训练' });
 
     const britTotalEmpty = emptyTrainTotal('Britons', 2);
     saveTrainTotalDraft(britTotalEmpty);
@@ -348,10 +359,10 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
 
     const civDetailTotal = emptyTrainTotal('Britons', 4);
     saveTrainTotalDraft(civDetailTotal);
-    expect(cmpTargets().total).toEqual({ to: '/production?' + encodeTrainTotal(civDetailTotal), state: null });
+    expect(cmpTargets().total).toEqual({ to: '/production?' + encodeTrainTotal(civDetailTotal), state: null, subtitle: '恢复训练' });
 
     saveTrainTotalDraft(emptyTrainTotal());
-    expect([readProductionDrafts().lastTrainTotal, cmpTargets().total]).toEqual([undefined, { to: '/production?mode=train-total', state: null }]);
+    expect([readProductionDrafts().lastTrainTotal, cmpTargets().total]).toEqual([undefined, { to: '/production?mode=train-total', state: null, subtitle: '新开空表' }]);
 
     saveTrainTotalDraft(britTotal);
     saveTrainTotalDraft({ ...emptyTrainTotal('Unknown', 4), rows: [{ unit: 4, qty: '5' }] });
@@ -362,15 +373,15 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
     expect(isDefaultArmyCost(emptyArmyCost())).toBe(true);
     saveArmyCostDraft(decodeArmyCost('?mode=army-cost&civ=Britons&age=2'));
     expect([readProductionDrafts().armyCost, readProductionDrafts().armyContext?.civ, readProductionDrafts().armyContext?.age]).toEqual([undefined, 'Britons', '2']);
-    expect(cmpTargets().army).toEqual({ to: '/production?mode=army-cost&civ=Britons&age=2', state: null });
-    expect(cmpTargets('?mode=unknown&age=3', null).army).toEqual({ to: '/production?mode=army-cost&civ=Britons&age=2', state: null });
+    expect(cmpTargets().army).toEqual({ to: '/production?mode=army-cost&civ=Britons&age=2', state: null, subtitle: '同文明时代新账' });
+    expect(cmpTargets('?mode=unknown&age=3', null).army).toEqual({ to: '/production?mode=army-cost&civ=Britons&age=2', state: null, subtitle: '同文明时代新账' });
 
     const hunsProd = plan({ civ: 'Huns', age: 3, rows: [{ unit: 38, building: 101, count: '2' }] });
     expect(buildProductionTargets({ ctx, current: 'legacy', search: '?' + encodeProduction(hunsProd), productionConfig: hunsProd, drafts: readProductionDrafts() }).army)
-      .toEqual({ to: '/production?mode=army-cost&civ=Huns&age=3', state: null });
+      .toEqual({ to: '/production?mode=army-cost&civ=Huns&age=3', state: null, subtitle: '同文明时代新账' });
 
     saveArmyCostDraft(decodeArmyCost('?mode=army-cost'));
-    expect([readProductionDrafts().armyContext, cmpTargets().army]).toEqual([undefined, { to: '/production?mode=army-cost', state: null }]);
+    expect([readProductionDrafts().armyContext, cmpTargets().army]).toEqual([undefined, { to: '/production?mode=army-cost', state: null, subtitle: '新开空账' }]);
 
     const filledArmy = { ...emptyArmyCost('Britons', '2'), rows: [{ unit: 4, qty: '10' }] };
     saveArmyCostDraft(decodeArmyCost('?' + encodeArmyCost(filledArmy)));
