@@ -4,13 +4,13 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   {
     id: 'romans-halberdier-heavy-scorpion',
@@ -20,7 +20,6 @@ const ROUTES = [
       { id: 359, zh: '长戟兵' },
       { id: 542, zh: '重型弩炮' },
     ],
-    duelTechs: ['47', '67', '68', '74', '75', '76', '215', '377', '883'],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
       { unit: 542, building: 49, count: '1' },
@@ -34,7 +33,6 @@ const ROUTES = [
       { id: 1793, zh: '罗马军' },
       { id: 1792, zh: '精锐百夫长' },
     ],
-    duelTechs: ['39', '67', '68', '74', '75', '76', '80', '81', '82', '215', '435', '884'],
     productionRows: [
       { unit: 1793, building: 12, count: '1' },
       { unit: 1792, building: 82, count: '1' },
@@ -50,8 +48,16 @@ function directRoute(route: RomansRoute): string {
   return `/formations?civ=Romans&route=${route.id}`;
 }
 
+function enemyRoute(route: RomansRoute): string {
+  return `/formations?civ=Romans&route=${route.id}&kind=rush&eg=1`;
+}
+
 function directUrlPattern(route: RomansRoute): RegExp {
   return new RegExp(`#\\/formations\\?civ=Romans&route=${route.id}$`);
+}
+
+function tabUrlPattern(route: RomansRoute): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Romans&age=4&route=${route.id}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -67,17 +73,14 @@ function expectRomansDuelQuery(params: URLSearchParams, route: RomansRoute): voi
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Romans');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.duelTechs]);
-  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }) => ({ uid: String(id), qty: '10' })));
+  expect(decoded.input.a.techs).toEqual([]);
+  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })));
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('283');
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_DUEL_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -175,13 +178,13 @@ test('罗马双路线新旧入口单向落地、切换与 51/45 字短板双宽�
       await expectWeaknessComplete(page, FIRST_ROUTE.weakness, `${label} 首卡`);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(directUrlPattern(SECOND_ROUTE));
+      await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${SECOND_ROUTE.id}`)).toHaveText(SECOND_ROUTE.title);
       await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_ROUTE.weakness);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(directUrlPattern(FIRST_ROUTE));
+      await expect(page).toHaveURL(tabUrlPattern(FIRST_ROUTE));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE.id}`)).toHaveText(FIRST_ROUTE.title);
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_ROUTE.weakness);
@@ -216,25 +219,22 @@ test('罗马双路线单位资料回焦与混编 PK / 持续生产实点解码�
           await expect(entity).toBeFocused({ timeout: 10_000 });
         }
 
-        const primary = page.locator('.formation-action-primary');
-        const secondary = page.locator('.formation-action-secondary');
-        const duelHref = await primary.getAttribute('href');
-        const productionHref = await secondary.getAttribute('href');
-        expect(duelHref).toBeTruthy();
+        await expect(page.locator('#fm-duel')).toHaveCount(0);
+        const productionHref = await readConfirmedProductionHref(page);
         expect(productionHref).toBeTruthy();
-        expectRomansDuelQuery(queryFromHref(duelHref!), route);
         expectRomansProductionQuery(queryFromHref(productionHref!), route);
+        await openProductionViaConfirm(page);
+        await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
+        expectRomansProductionQuery(hashParams(page), route);
 
+        await openHash(enemyRoute(route), { ready: '#fm-duel', viewport, theme });
+        const primary = page.locator('#fm-duel');
+        const duelHref = await primary.getAttribute('href');
+        expect(duelHref).toBeTruthy();
+        expectRomansDuelQuery(queryFromHref(duelHref!), route);
         await primary.click();
         await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
         expectRomansDuelQuery(hashParams(page), route);
-
-        await page.goBack();
-        await expect(page).toHaveURL(directUrlPattern(route));
-        await expect(secondary).toBeVisible({ timeout: 10_000 });
-        await secondary.click();
-        await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
-        expectRomansProductionQuery(hashParams(page), route);
       }
     }
   }

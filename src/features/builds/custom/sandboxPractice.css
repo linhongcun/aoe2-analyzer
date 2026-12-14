@@ -1,0 +1,510 @@
+#builds.pane .sbx-practice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+#builds.pane .sbx-practice-entry > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-muted);
+}
+#builds.pane .sbx-practice-entry > div > .ic {
+  flex: none;
+}
+#builds.pane .sbx-practice-entry p {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+}
+#builds.pane .sbx-practice-entry button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-entry.is-blocked button {
+  border-color: var(--color-border);
+  background: var(--color-control);
+  color: var(--color-text);
+}
+#builds.pane .sbx-practice-entry button:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+#builds.pane .sbx-practice-entry.is-blocked button:hover {
+  background: var(--color-surface-2);
+  border-color: var(--color-accent-border);
+}
+
+#builds.pane .sbx-read-grid.is-practice-open {
+  grid-template-columns: minmax(0, 1fr) 402px;
+  gap: 20px;
+}
+@media (max-width: 1140px) and (min-width: 961px) {
+  #builds.pane .sbx-read-grid.is-practice-open {
+    grid-template-columns: minmax(0, 1fr) 354px;
+    gap: 14px;
+  }
+}
+
+@media (min-width: 961px) and (min-height: 831px) {
+  #builds.pane .sbx-read-grid.is-practice-open .sbx-steps-wrap {
+    max-height: calc(100dvh + 300px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: var(--space-1);
+  }
+}
+@media (max-width: 960px) {
+  #builds.pane .sbx-read-grid.is-practice-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+#builds.pane .sbx-practice-panel {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+@media (min-width: 961px) and (min-height: 831px) {
+  #builds.pane .sbx-practice-panel {
+    position: sticky;
+    top: 78px;
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+#builds.pane .sbx-practice-head,
+#builds.pane .sbx-practice-title-row,
+#builds.pane .sbx-practice-top-actions,
+#builds.pane .sbx-practice-metrics,
+#builds.pane .sbx-practice-current-head,
+#builds.pane .sbx-practice-plan-row,
+#builds.pane .sbx-practice-rate-row,
+#builds.pane .sbx-practice-latest-row {
+  display: flex;
+  align-items: center;
+}
+#builds.pane .sbx-practice-head,
+#builds.pane .sbx-practice-metrics,
+#builds.pane .sbx-practice-plan-row,
+#builds.pane .sbx-practice-rate-row,
+#builds.pane .sbx-practice-latest-row {
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+#builds.pane .sbx-practice-title-row {
+  gap: var(--space-2);
+  min-width: 0;
+}
+#builds.pane .sbx-practice-head h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+#builds.pane .sbx-practice-head h2:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+#builds.pane .sbx-practice-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-status.is-running,
+#builds.pane .sbx-practice-status.is-completed {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+#builds.pane .sbx-practice-status.is-paused,
+#builds.pane .sbx-practice-status.is-idle {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+#builds.pane .sbx-practice-top-actions {
+  flex: none;
+  gap: 2px;
+}
+#builds.pane .sbx-practice-top-actions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+#builds.pane .sbx-practice-top-actions button:hover:not(:disabled) {
+  background: var(--color-control);
+  color: var(--color-text);
+}
+#builds.pane .sbx-practice-clock-wrap,
+#builds.pane .sbx-practice-confirmed {
+  display: grid;
+  gap: 2px;
+}
+#builds.pane .sbx-practice-confirmed {
+  justify-items: end;
+}
+#builds.pane .sbx-practice-metric-label {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-clock {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+#builds.pane .sbx-practice-confirmed strong {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  line-height: 1.2;
+}
+#builds.pane .sbx-practice-confirmed small {
+  color: var(--color-muted);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-progress {
+  display: block;
+  margin-top: -8px;
+}
+#builds.pane .sbx-practice-progress-track {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+}
+#builds.pane .sbx-practice-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: width 160ms ease-out;
+}
+#builds.pane .sbx-practice-rate-row > span {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-rate-row > div {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+}
+#builds.pane .sbx-practice-rate-row button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-2);
+  font-weight: 800;
+}
+#builds.pane .sbx-practice-rate-row button.is-on {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-1);
+}
+#builds.pane .sbx-practice-pause-note,
+#builds.pane .sbx-practice-approx-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-md);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-current {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 16px;
+  background: var(--color-accent-soft);
+}
+#builds.pane .sbx-practice-current.is-complete {
+  justify-items: center;
+  padding-block: 24px;
+  border-color: var(--color-good);
+  text-align: center;
+}
+#builds.pane .sbx-practice-complete-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+  color: var(--color-accent);
+}
+#builds.pane .sbx-practice-current.is-complete strong {
+  color: var(--color-text);
+  font-size: var(--fs-h3);
+}
+#builds.pane .sbx-practice-current-head {
+  gap: var(--space-2);
+  min-width: 0;
+}
+#builds.pane .sbx-practice-now-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-current-badge,
+#builds.pane .sbx-practice-current-row-badge {
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+#builds.pane .sbx-practice-current-row-badge {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+#builds.pane .sbx-practice-find-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -8px -8px auto;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-accent);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-current h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 22px;
+  line-height: 1.25;
+}
+#builds.pane .sbx-practice-plan-row {
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-distance {
+  color: var(--color-accent);
+  font-weight: 800;
+}
+#builds.pane .sbx-practice-guidance {
+  display: grid;
+  gap: 2px;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+#builds.pane .sbx-practice-subevents {
+  display: grid;
+  gap: 2px;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+#builds.pane .sbx-practice-costline,
+#builds.pane .sbx-practice-eventline,
+#builds.pane .sbx-practice-guidance p,
+#builds.pane .sbx-practice-current p {
+  margin: 0;
+}
+#builds.pane .sbx-practice-villagers {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+#builds.pane .sbx-practice-villagers > span {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-villagers > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+#builds.pane .sbx-practice-next {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-next-label,
+#builds.pane .sbx-practice-next-time {
+  flex: none;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-next-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#builds.pane .sbx-practice-next-time {
+  color: var(--color-text-2);
+}
+#builds.pane .sbx-practice-confirm-note,
+#builds.pane .sbx-practice-compare-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+}
+#builds.pane .sbx-practice-controls {
+  display: grid;
+  grid-template-columns: minmax(92px, auto) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+#builds.pane .sbx-practice-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  color: var(--color-text);
+  font-weight: 800;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-controls button:only-child,
+#builds.pane .sbx-practice-controls button.is-primary {
+  grid-column: 1 / -1;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+#builds.pane .sbx-practice-controls .sbx-practice-confirm {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--fs-body);
+}
+#builds.pane .sbx-practice-controls .sbx-practice-confirm:disabled {
+  border-style: dashed;
+  background: var(--color-control);
+  color: var(--color-muted);
+}
+#builds.pane .sbx-practice-latest-row {
+  align-items: flex-start;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+#builds.pane .sbx-practice-latest {
+  min-width: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+#builds.pane .sbx-practice-latest p {
+  margin: 0;
+}
+#builds.pane .sbx-practice-latest.is-early {
+  color: var(--color-link);
+}
+#builds.pane .sbx-practice-latest.is-late {
+  color: var(--color-warn);
+}
+#builds.pane .sbx-practice-latest.is-on_time {
+  color: var(--color-good);
+}
+#builds.pane .sbx-practice-latest-row > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+#builds.pane .sbx-practice-latest-row > button:disabled {
+  border-style: dashed;
+  color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #builds.pane .sbx-practice-panel *,
+  #builds.pane .sbx-practice-entry *,
+  #builds.pane .sbx-practice-mobile-bar * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

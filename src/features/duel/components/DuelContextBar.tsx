@@ -6,10 +6,12 @@ import { DuelParamAdjustedNotice } from './DuelNumericFeedback';
 export function DuelLinkNotices({
   invalidLink,
   unitReplaced,
+  mixedQtyNotice = '',
   adjusted,
 }: {
   invalidLink: boolean;
   unitReplaced: boolean;
+  mixedQtyNotice?: string;
   adjusted: readonly DuelNumericAdjustment[];
 }) {
   return (
@@ -22,6 +24,11 @@ export function DuelLinkNotices({
       {unitReplaced && (
         <p className="note" role="status" data-t="duel-unit-replaced">
           {DUEL_UNIT_REPLACED_NOTE}
+        </p>
+      )}
+      {mixedQtyNotice && (
+        <p className="note" role="status" data-t="duel-mixed-qty-notice">
+          {mixedQtyNotice}
         </p>
       )}
       <DuelParamAdjustedNotice items={adjusted} />

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const TARGET_ID = 'china-chu-ko-nu';
 const SECOND_ID = 'china-fire-lancer-tower';
@@ -14,13 +15,13 @@ const WEAKNESS = '遇长戟护弓，留轻骑侧袭，补长戟守线，金足�
 const SECOND_WEAKNESS = '中国没有手推炮和攻城技师，反制敌方火炮需要轻骑接近，受护卫与接敌条件限制';
 const THIRD_WEAKNESS = '劲弩手单轮对高远甲重骑输出弱于精锐诸葛弩，且缺少手推炮与攻城技师';
 const TARGET_ROUTE = `/formations?civ=Chinese&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Chinese&route=${TARGET_ID}$`);
-const SECOND_URL = new RegExp(`#\\/formations\\?civ=Chinese&route=${SECOND_ID}$`);
-const THIRD_URL = new RegExp(`#\\/formations\\?civ=Chinese&route=${THIRD_ID}$`);
+const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${TARGET_ID}$`);
+const SECOND_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${SECOND_ID}$`);
+const THIRD_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${THIRD_ID}$`);
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
-const CHINESE_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'];
-const FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const INFANTRY_IDS = ['359', '567', '1903'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -29,7 +30,7 @@ const ROUTE_PANELS = [
     id: TARGET_ID,
     title: TARGET_TITLE,
     weakness: WEAKNESS,
-    blockTitle: '主力兵种',
+    blockTitle: '现在出什么 · 主力兵种',
     choices: 0,
     entityIds: [`formation-${TARGET_ID}-unit-559`, `formation-${TARGET_ID}-unit-546`, `formation-${TARGET_ID}-unit-331`, `formation-${TARGET_ID}-building-235`],
   },
@@ -37,7 +38,7 @@ const ROUTE_PANELS = [
     id: SECOND_ID,
     title: SECOND_TITLE,
     weakness: SECOND_WEAKNESS,
-    blockTitle: '主力兵种',
+    blockTitle: '现在出什么 · 主力兵种',
     choices: 0,
     entityIds: [
       `formation-${SECOND_ID}-unit-1903`,
@@ -50,7 +51,7 @@ const ROUTE_PANELS = [
     id: THIRD_ID,
     title: THIRD_TITLE,
     weakness: THIRD_WEAKNESS,
-    blockTitle: '必配主力',
+    blockTitle: '现在出什么 · 必配主力',
     choices: 2,
     entityIds: [`formation-${THIRD_ID}-unit-492`, `formation-${THIRD_ID}-unit-546`, `formation-${THIRD_ID}-unit-359`],
   },
@@ -71,7 +72,7 @@ function expectChineseDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Chinese');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(CHINESE_DUEL_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '559', qty: '10' },
     { uid: '546', qty: '10' },
@@ -82,11 +83,8 @@ function expectChineseDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_DUEL_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -124,10 +122,11 @@ function expectChineseProductionQuery(params: URLSearchParams): void {
   for (const id of INFANTRY_IDS) expect(rowUnits).not.toContain(id);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Chinese formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Chinese formation production href');
   return { duel, production };
 }
 
@@ -202,13 +201,14 @@ async function expectRoutePanel(page: Page, route: RoutePanel): Promise<void> {
   if (route.choices) {
     await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
     await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-    await expect(panel.locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(panel.locator('.formation-choice-head small')).toHaveText('默认');
   }
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([...route.entityIds]);
   expect(new Set(entityIds).size).toBe(entityIds.length);
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   if (route.id !== TARGET_ID) {
     for (const id of TARGET_PANEL.entityIds) await expect(page.locator(`#${id}`)).toHaveCount(0);
   }
@@ -217,12 +217,11 @@ async function expectRoutePanel(page: Page, route: RoutePanel): Promise<void> {
 async function expectFirstCardStructure(page: Page): Promise<void> {
   await expectRoutePanel(page, TARGET_PANEL);
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产，不参与本次 PK。');
-  await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   await expect(panel.locator(`#formation-${TARGET_ID}-building-235`)).toHaveAttribute('href', '#/building/235?civ=Chinese');
 }
 
-async function expectEntityRoundTrip(page: Page, uid: number, zh: string, initialActions: { duel: string; production: string }): Promise<void> {
+async function expectEntityRoundTrip(page: Page, uid: number, zh: string, initialActions: { duel: string | null; production: string }): Promise<void> {
   const entity = page.locator(`#formation-${TARGET_ID}-unit-${uid}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${uid}?civ=Chinese`);
@@ -233,7 +232,7 @@ async function expectEntityRoundTrip(page: Page, uid: number, zh: string, initia
   await expect(page.locator('#unit h1')).toContainText(zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${uid}?civ=Chinese`);
   await page.goBack();
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -251,6 +250,9 @@ test('中国诸葛弩旧锚点与中性入口落地、三路线独立结构与�
   await openHash('/civ/Chinese#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Chinese$/);
+  await expect(page.locator('#formation-chinese-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Chinese&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
   await expect(page.locator(`#formation-${TARGET_ID}`)).toBeVisible();
 
@@ -260,15 +262,15 @@ test('中国诸葛弩旧锚点与中性入口落地、三路线独立结构与�
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(SECOND_URL);
+  await expect(page).toHaveURL(SECOND_TAB_URL);
   await expectRoutePanel(page, ROUTE_PANELS[1]);
 
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(THIRD_URL);
+  await expect(page).toHaveURL(THIRD_TAB_URL);
   await expectRoutePanel(page, ROUTE_PANELS[2]);
 
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectFirstCardStructure(page);
 
   const initialActions = await readActionHrefs(page);
@@ -285,10 +287,21 @@ test('中国诸葛弩混编 PK 与持续生产实点带入、行配置和正常�
   test.setTimeout(180_000);
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const actions = await readActionHrefs(page);
-  expectChineseDuelQuery(queryFromHref(actions.duel));
+  expect(actions.duel).toBeNull();
   expectChineseProductionQuery(queryFromHref(actions.production));
 
-  await page.locator('.formation-action-primary').click();
+  await openProductionViaConfirm(page);
+  await expect(page).toHaveURL(/#\/production\?/);
+  await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
+  expectChineseProductionQuery(hashParams(page));
+
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const enemyActions = await readActionHrefs(page);
+  expect(enemyActions.duel).toBeTruthy();
+  expectChineseDuelQuery(queryFromHref(enemyActions.duel!));
+  await expect(page.locator('#fm-trebuchet-note')).toContainText('巨型投石机');
+
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectChineseDuelQuery(hashParams(page));
@@ -303,10 +316,9 @@ test('中国诸葛弩混编 PK 与持续生产实点带入、行配置和正常�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
-  await page.goBack();
-  await expect(page).toHaveURL(TARGET_URL);
-  await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-  await page.locator('.formation-action-secondary').click();
+  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectChineseProductionQuery(hashParams(page));

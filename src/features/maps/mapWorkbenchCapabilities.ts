@@ -2,9 +2,9 @@
  * 地图物理工作台视图模式与能力声明（Issue 1988 / Issue 1994）。
  * 零 React / 零 CORE / 零 ECO，由 MapPhysicalModel 与可用规模列表确定性派生。
  */
-import { isSandboxSupportedMapId } from '../../domain/buildMapEnv';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import { hasRoleChoiceForModel } from '../../domain/mapSpatial';
+import { resolveSandboxMapCapability, type SandboxMapCapability } from '../../domain/sandboxMapCapability';
 
 export type MapWorkbenchViewMode = 'closed_1v1' | 'closed_team' | 'open_1v1' | 'open_team' | 'forest_choke' | 'nomad' | 'unsupported';
 
@@ -16,6 +16,7 @@ export interface MapWorkbenchCapabilities {
   readonly isScatteredNomad: boolean;
   readonly isSupportedViewMode: boolean;
   readonly supportsSandbox: boolean;
+  readonly sandboxCapability: SandboxMapCapability;
   readonly hasMultiSeedCalibration: boolean;
   readonly availableSizes: readonly MapMatchSize[];
   readonly supportsMultiSize: boolean;
@@ -57,6 +58,9 @@ export function resolveMapWorkbenchCapabilities(model: MapPhysicalModel, availab
     else if (isClosedWall) viewMode = isTeamSize ? 'closed_team' : 'closed_1v1';
   }
 
+  const sandboxCapability = resolveSandboxMapCapability(model.mapId, model.matchSize);
+  const supportsSandbox = sandboxCapability.canSolveDirectly || sandboxCapability.convertibleTo1v1 !== null;
+
   return {
     viewMode,
     isOpenMap,
@@ -64,7 +68,8 @@ export function resolveMapWorkbenchCapabilities(model: MapPhysicalModel, availab
     isTeamSize,
     isScatteredNomad,
     isSupportedViewMode: viewMode !== 'unsupported',
-    supportsSandbox: isSandboxSupportedMapId(model.mapId),
+    supportsSandbox,
+    sandboxCapability,
     hasMultiSeedCalibration: detectMultiSeedCalibration(model),
     availableSizes,
     supportsMultiSize: availableSizes.length > 1,

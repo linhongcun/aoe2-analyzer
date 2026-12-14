@@ -29,9 +29,9 @@ export const DUEL_SIM2D_BATCH_RUNS = Math.min(10, SIM2D_MAX_BATCH_RUNS);
 export type DuelEngineKind = 'sim2d' | 'analytic-fallback' | 'static-fallback';
 
 export const MIXED_ENGINE_MODEL_LABEL: Readonly<Record<DuelEngineKind, string>> = {
-  sim2d: '开阔平地 2D 逐单位仿真',
-  'analytic-fallback': '开阔平地快速解析模型',
-  'static-fallback': '静态对照回落',
+  sim2d: '2D 逐单位仿真',
+  'analytic-fallback': '快速解析',
+  'static-fallback': '静态对照',
 };
 
 export interface Sim2dOpeningSummary {
@@ -47,6 +47,7 @@ export interface Sim2dFallbackNotice {
   readonly limit: number;
   readonly na: number;
   readonly nb: number;
+  readonly side?: 'a' | 'b';
   readonly detailText: string;
 }
 
@@ -57,10 +58,11 @@ export interface DuelResolvedOutcome {
   readonly isCustomSeed: boolean;
   readonly sim2d?: {
     readonly summary: Sim2dSummary;
-    readonly replay: Sim2dReplay;
-    readonly viewModel: Sim2dReplayViewModel;
+    readonly replay?: Sim2dReplay;
+    readonly viewModel?: Sim2dReplayViewModel;
     readonly kiteSummary: KiteSummary;
     readonly opening: Sim2dOpeningSummary | null;
+    readonly replayUnavailable?: boolean;
     readonly activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>;
   };
   readonly fallbackNotice?: Sim2dFallbackNotice;
@@ -223,6 +225,7 @@ export function formatSim2dFallback(fb: Sim2dFallback, na: number, nb: number): 
       limit: fb.limit ?? SIM2D_MAX_PER_SIDE,
       na,
       nb,
+      ...(fb.side ? { side: fb.side } : {}),
       detailText: fb.message,
     };
   }
@@ -232,16 +235,12 @@ export function formatSim2dFallback(fb: Sim2dFallback, na: number, nb: number): 
     limit: SIM2D_MAX_PER_SIDE,
     na,
     nb,
+    ...(fb.side ? { side: fb.side } : {}),
     detailText: fb.message,
   };
 }
 
-export function formatSim2dWorkerErrorFallback(
-  message: string,
-  na: number,
-  nb: number,
-  isTimeout?: boolean,
-): Sim2dFallbackNotice {
+export function formatSim2dWorkerErrorFallback(message: string, na: number, nb: number, isTimeout?: boolean): Sim2dFallbackNotice {
   const detailText = message || '2D 后台推演异常，已自动回落快速解析引擎。';
   return {
     kind: 'worker-error',
@@ -334,7 +333,7 @@ export function buildSim2dGroupTimelineMounted(replay: Sim2dReplay): Sim2dGroupT
 }
 
 /** 从 2D 1v1 帧缓冲按对手血量阶降抽取攻击命中时刻点（最多 maxHits 个）。 */
-export function sampleSim2dOneHitTimes(replay: Sim2dReplay, attackerSide: Sim2dSide, maxHits = 60): number[] {
+function sim2dOneHitDropTimes(replay: Sim2dReplay, attackerSide: Sim2dSide): number[] {
   const defenderIdx = replay.units.findIndex((u) => u.side !== attackerSide);
   if (defenderIdx < 0 || replay.frameCount <= 1) return [];
   const { frameCount, unitCount, times, unitFrames } = replay;
@@ -342,11 +341,18 @@ export function sampleSim2dOneHitTimes(replay: Sim2dReplay, attackerSide: Sim2dS
   let prevHpRatio = unitFrames[defenderIdx * SIM2D_UNIT_FRAME_STRIDE + 3] ?? 1;
   for (let f = 1; f < frameCount; f++) {
     const hpRatio = unitFrames[(f * unitCount + defenderIdx) * SIM2D_UNIT_FRAME_STRIDE + 3] ?? 0;
-    if (hpRatio < prevHpRatio - EPS) {
-      raw.push(times[f] ?? 0);
-    }
+    if (hpRatio < prevHpRatio - EPS) raw.push(times[f] ?? 0);
     prevHpRatio = hpRatio;
   }
+  return raw;
+}
+
+export function countSim2dOneHitDrops(replay: Sim2dReplay, attackerSide: Sim2dSide): number {
+  return sim2dOneHitDropTimes(replay, attackerSide).length;
+}
+
+export function sampleSim2dOneHitTimes(replay: Sim2dReplay, attackerSide: Sim2dSide, maxHits = 60): number[] {
+  const raw = sim2dOneHitDropTimes(replay, attackerSide);
   if (raw.length <= maxHits) return raw;
   const out: number[] = [];
   for (let i = 0; i < maxHits; i++) {

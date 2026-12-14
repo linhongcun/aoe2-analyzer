@@ -1,12 +1,15 @@
-import { createServer } from 'vite';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'celts-halberdier-siege-deathball';
 const SECOND_ROUTE_ID = 'celts-woad-raider-skirmisher';
 const WEAKNESS = '无手推炮且缺护腕、扳指，阵地怕敌炮点名；重投混近战极易误伤清光己方长戟前排，须手动控火';
-const ACTION_HINT = '默认带入「方案 1」主力，进页后可自由换兵与调量。';
 const EXPLICIT_FORMATIONS_RE = new RegExp(`#\\/formations\\?civ=Celts&route=${ROUTE_ID}$`);
+const TAB_FORMATIONS_RE = new RegExp(`#\\/formations\\?civ=Celts&age=4&route=${ROUTE_ID}$`);
 const UNIT_ROWS = [
   [359, '长戟兵'],
   [588, '重型投石车'],
@@ -16,9 +19,10 @@ const UNIT_ROWS = [
 const entityDomId = (unitId: number) => `formation-${ROUTE_ID}-unit-${unitId}`;
 
 async function readActionHrefs(page: Page) {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Celt formation action href');
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Celt formation production href');
   return { duel, production };
 }
 
@@ -28,20 +32,27 @@ function actionUrl(href: string): URL {
   return new URL(`https://test.local${path}`);
 }
 
-type DecodeProduction = typeof import('../../src/domain/production').decodeProduction;
-let decodeProductionPromise: Promise<DecodeProduction> | null = null;
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-function loadDecodeProduction(): Promise<DecodeProduction> {
-  decodeProductionPromise ??= (async () => {
-    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
-    try {
-      const mod = (await server.ssrLoadModule('/src/domain/production.ts')) as typeof import('../../src/domain/production');
-      return mod.decodeProduction;
-    } finally {
-      await server.close();
-    }
-  })();
-  return decodeProductionPromise;
+type DecodedProduction = {
+  config: {
+    civ: string;
+    age: number;
+    walk: number;
+    farm: number;
+    techs: number[];
+    rows: { unit: number; building: number; count: string }[];
+  };
+  errors: string[];
+};
+
+function decodeProductionWithDomain(search: string): DecodedProduction {
+  const output = execFileSync(
+    process.execPath,
+    [join(REPO_ROOT, 'node_modules/vite-node/vite-node.mjs'), join(REPO_ROOT, 'tests/e2e/helpers/decodeProductionCli.ts'), search],
+    { cwd: REPO_ROOT, encoding: 'utf8' },
+  );
+  return JSON.parse(output) as DecodedProduction;
 }
 
 async function expectCeltsFirstCard(page: Page) {
@@ -61,7 +72,7 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(panel).toHaveAttribute('role', 'tabpanel');
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${ROUTE_ID}`);
   const firstBlock = panel.locator('.formation-block').first();
-  await expect(firstBlock.locator('> h4')).toHaveText('必配主力');
+  await expect(firstBlock.locator('> h4')).toHaveText('现在出什么 · 必配主力');
   const coreEntities = firstBlock.locator('> .formation-entity-grid .formation-entity');
   await expect(coreEntities).toHaveCount(1);
   await expect(page.locator(`#${entityDomId(359)}`)).toHaveAttribute('href', '#/unit/359?civ=Celts');
@@ -72,7 +83,7 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
   await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   for (const [index, unitId, zh] of [
@@ -86,26 +97,27 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-entity')).toHaveCount(3);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText(ACTION_HINT);
-  await expect(panel.locator('.formation-action-hint')).toContainText('混编每种默认 10 名。对手仅作示例。生产按各行建筑数估算，兵数不代表推荐配比。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectTabRoundTrip(page: Page) {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   await page.locator(`#formation-tab-${SECOND_ROUTE_ID}`).click();
-  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Celts&route=${SECOND_ROUTE_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Celts&age=4&route=${SECOND_ROUTE_ID}$`));
   await expect(page.locator(`#formation-tab-${SECOND_ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
   await expect(panel).toHaveAttribute('id', `formation-panel-${SECOND_ROUTE_ID}`);
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-entity')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 
   await page.locator(`#formation-tab-${ROUTE_ID}`).click();
-  await expect(page).toHaveURL(EXPLICIT_FORMATIONS_RE);
+  await expect(page).toHaveURL(TAB_FORMATIONS_RE);
   await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${ROUTE_ID}`);
   await expect(panel.locator('.formation-choice')).toHaveCount(2);
@@ -113,25 +125,30 @@ async function expectTabRoundTrip(page: Page) {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
 }
 
-async function expectDecodedActions(page: Page) {
+async function expectDecodedActions(page: Page, expectDuel = false) {
   const { duel, production } = await readActionHrefs(page);
-  const duelUrl = actionUrl(duel);
-  expect(duelUrl.pathname).toBe('/duel');
-  expect(duelUrl.searchParams.get('m')).toBe('mix');
-  const decodedDuel = decodeMixedDuel(duelUrl.searchParams);
-  expect(decodedDuel.errors).toEqual([]);
-  expect(decodedDuel.input.a).toMatchObject({ civ: 'Celts', age: '4' });
-  expect(decodedDuel.input.a.rows).toEqual([
-    { uid: '359', qty: '10' },
-    { uid: '588', qty: '10' },
-  ]);
-  expect(decodedDuel.input.a.rows.map((row) => row.uid)).not.toContain('542');
+  if (expectDuel) {
+    expect(duel).toBeTruthy();
+    const duelUrl = actionUrl(duel!);
+    expect(duelUrl.pathname).toBe('/duel');
+    expect(duelUrl.searchParams.get('m')).toBe('mix');
+    const decodedDuel = decodeMixedDuel(duelUrl.searchParams);
+    expect(decodedDuel.errors).toEqual([]);
+    expect(decodedDuel.input.a).toMatchObject({ civ: 'Celts', age: '4', techs: [] });
+    expect(decodedDuel.input.a.rows).toEqual([
+      { uid: '359', qty: '15' },
+      { uid: '588', qty: '15' },
+    ]);
+    expect(decodedDuel.input.a.rows.map((row) => row.uid)).not.toContain('542');
+    expect(decodedDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
+  } else {
+    expect(duel).toBeNull();
+  }
 
   const productionUrl = actionUrl(production);
   expect(productionUrl.pathname).toBe('/production');
   expect(decodeURIComponent(productionUrl.search)).toBe('?civ=Celts&age=4&walk=3&farm=1&techs=&rows=359:12:1,588:49:1');
-  const decodeProduction = await loadDecodeProduction();
-  const decodedProduction = decodeProduction(productionUrl.search);
+  const decodedProduction = decodeProductionWithDomain(productionUrl.search);
   expect(decodedProduction.errors).toEqual([]);
   expect(decodedProduction.config).toMatchObject({ civ: 'Celts', age: 4, walk: 3, farm: 1, techs: [] });
   expect(decodedProduction.config.rows).toEqual([
@@ -167,14 +184,20 @@ async function expectUnitRoundTrips(page: Page) {
   }
 }
 
-async function exerciseMixedDuelTool(page: Page) {
-  await page.locator('.formation-action-primary').click();
+async function exerciseMixedDuelTool(
+  page: Page,
+  openHash: (hash: string, opts?: { ready?: string; viewport?: { width: number; height: number } }) => Promise<void>,
+  viewport: { width: number; height: number },
+) {
+  await openHash(`/formations?civ=Celts&route=${ROUTE_ID}&kind=rush&eg=1`, { ready: '#fm-duel', viewport });
+  await expectDecodedActions(page, true);
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '588');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 
   await page.locator('#mix-a-unit-1').click();
   const picker = page.getByRole('dialog', { name: 'A 方第 2 行单位', exact: true });
@@ -183,19 +206,19 @@ async function exerciseMixedDuelTool(page: Page) {
   await expect(picker).toHaveCount(0);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '542');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect
     .poll(() => {
       const raw = hashParams(page).get('ma');
       return raw ? (JSON.parse(raw) as { rows?: unknown }).rows : null;
     })
     .toEqual([
-      { uid: '359', qty: '10' },
-      { uid: '542', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '542', qty: '15' },
     ]);
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
-  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  await page.getByRole('button', { name: viewport.width >= 721 ? '计算混编结果' : '计算', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 }
 
@@ -205,7 +228,7 @@ async function exerciseProductionTool(
   viewport: { width: number; height: number },
 ) {
   await openHash(`/formations?civ=Celts&route=${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}`, viewport });
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible();
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '359');
@@ -274,8 +297,8 @@ test('凯尔特首条阵容双宽双主题入口、结构、资料回焦与默�
   ]) {
     for (const theme of ['light', 'dark'] as const) {
       const label = `${viewport.width}px ${theme}`;
-      await openHash('/formations?civ=Celts', { ready: `#formation-${ROUTE_ID}`, viewport, theme, waitFonts: true });
-      await expect(page).toHaveURL(/#\/formations\?civ=Celts$/);
+      await openHash('/formations?civ=Celts&age=4', { ready: `#formation-${ROUTE_ID}`, viewport, theme, waitFonts: true });
+      await expect(page).toHaveURL(/#\/formations\?civ=Celts&age=4$/);
       await expectCeltsFirstCard(page);
       await expectTabRoundTrip(page);
       await expectDecodedActions(page);
@@ -296,8 +319,8 @@ test('凯尔特首条阵容双宽双主题入口、结构、资料回焦与默�
 
       await page.goto('./#/civ/Celts#formations');
       await expect(page).toHaveURL(/#\/formations\?civ=Celts$/);
-      await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible();
-      await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#formation-celts-feudal-men-at-arms')).toBeVisible();
+      await expect(page.locator('[role="tab"]')).toHaveCount(0);
       await page.goBack();
       await expect(page).toHaveURL(/#\/civs$/);
       await expect(page.locator('#grid .card').first()).toBeVisible();
@@ -305,7 +328,7 @@ test('凯尔特首条阵容双宽双主题入口、结构、资料回焦与默�
       await openHash(`/formations?civ=Celts&route=${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}` });
       await expectCeltsFirstCard(page);
       await expectUnitRoundTrips(page);
-      await exerciseMixedDuelTool(page);
+      await exerciseMixedDuelTool(page, openHash, viewport);
       await exerciseProductionTool(page, openHash, viewport);
     }
   }

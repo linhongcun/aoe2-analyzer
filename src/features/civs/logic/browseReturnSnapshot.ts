@@ -17,6 +17,12 @@ export interface CivBrowseReturnSnapshot {
   civ: string;
   createdAt: number;
   consumed?: boolean;
+  listView?: 'grid' | 'compact';
+  scrollY?: number;
+  cardTop?: number;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  civChanged?: boolean;
 }
 
 export interface CivBrowseRestoreState {
@@ -55,6 +61,12 @@ export function validateCivBrowseReturnSnapshot(raw: unknown): CivBrowseReturnSn
     !finiteNumber(item.createdAt)
   )
     return null;
+  const listView = item.listView === 'grid' || item.listView === 'compact' ? item.listView : undefined;
+  const scrollY = finiteNumber(item.scrollY) ? item.scrollY : undefined;
+  const cardTop = finiteNumber(item.cardTop) ? item.cardTop : undefined;
+  const viewportWidth = finiteNumber(item.viewportWidth) ? item.viewportWidth : undefined;
+  const viewportHeight = finiteNumber(item.viewportHeight) ? item.viewportHeight : undefined;
+  const civChanged = item.civChanged === true ? true : undefined;
   return {
     version: 1,
     id: item.id,
@@ -65,6 +77,12 @@ export function validateCivBrowseReturnSnapshot(raw: unknown): CivBrowseReturnSn
     civ: item.civ,
     createdAt: item.createdAt,
     ...(item.consumed === true ? { consumed: true } : {}),
+    ...(listView ? { listView } : {}),
+    ...(scrollY !== undefined ? { scrollY } : {}),
+    ...(cardTop !== undefined ? { cardTop } : {}),
+    ...(viewportWidth !== undefined ? { viewportWidth } : {}),
+    ...(viewportHeight !== undefined ? { viewportHeight } : {}),
+    ...(civChanged ? { civChanged: true } : {}),
   };
 }
 
@@ -194,6 +212,12 @@ export function captureCivBrowseReturnSnapshot(input: Omit<CivBrowseReturnSnapsh
     search: input.search,
     civ: input.civ,
     createdAt: input.createdAt ?? Date.now(),
+    ...(input.listView ? { listView: input.listView } : {}),
+    ...(finiteNumber(input.scrollY) ? { scrollY: input.scrollY } : {}),
+    ...(finiteNumber(input.cardTop) ? { cardTop: input.cardTop } : {}),
+    ...(finiteNumber(input.viewportWidth) ? { viewportWidth: input.viewportWidth } : {}),
+    ...(finiteNumber(input.viewportHeight) ? { viewportHeight: input.viewportHeight } : {}),
+    ...(input.civChanged ? { civChanged: true } : {}),
   };
   writeCivBrowseReturnSnapshots(upsertCivBrowseReturnSnapshot(readCivBrowseReturnSnapshots(), snapshot));
   return snapshot;
@@ -205,7 +229,7 @@ export function consumeStoredCivBrowseReturnSnapshot(id: string): void {
 
 export function updateStoredCivBrowseReturnSnapshotCiv(id: string, civ: string): void {
   writeCivBrowseReturnSnapshots(
-    readCivBrowseReturnSnapshots().map((item) => (item.id === id && !item.consumed && item.civ !== civ ? { ...item, civ } : item)),
+    readCivBrowseReturnSnapshots().map((item) => (item.id === id && !item.consumed && item.civ !== civ ? { ...item, civ, civChanged: true } : item)),
   );
 }
 

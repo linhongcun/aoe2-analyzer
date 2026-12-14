@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardRankBadge } from '../../components/DashboardPrimitives';
 import type { CollapsedRanking } from '../../../../domain/dashboardEconomyTypes';
 import type { RankedRow } from '../../../../domain/dashboardRank';
+import { useDashboardExpandFocus } from '../../components/useDashboardFocus';
 import { RES_ZH } from '../../../../domain/ratings';
-
 
 /** 合并多条告警说明：前句已带句末标点时直接拼接，否则以分号连接，杜绝反向连续标点。 */
 export function joinWarnings(warnings: readonly string[]): string {
@@ -60,7 +60,10 @@ export function EconomySection({ id, kicker, title, desc, children }: { id: stri
   return (
     <section id={id} className="econ-section" aria-labelledby={`${id}-title`}>
       <header className="econ-section-head">
-        <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />{kicker}</p>
+        <p className="ds-kicker">
+          <span className="ds-diamond" aria-hidden="true" />
+          {kicker}
+        </p>
         <h2 id={`${id}-title`}>{title}</h2>
         <p>{desc}</p>
       </header>
@@ -100,7 +103,9 @@ export function CostParts({ cost, strike = false, zeroKeys = [] }: { cost: Reado
     <span className="econ-cost">
       {entries.map((key) => (
         <span key={key} className={`econ-res-item${strike ? ' strike' : ''}`}>
-          <Num>{cost[key]} {RES_ZH[key] ?? key}</Num>
+          <Num>
+            {cost[key]} {RES_ZH[key] ?? key}
+          </Num>
         </span>
       ))}
     </span>
@@ -124,31 +129,52 @@ export function EconomyRankingList<T>({
   empty?: ReactNode;
   totalUnitLabel?: string;
 }) {
+  const listRef = useRef<HTMLOListElement>(null);
+  const expandFocus = useDashboardExpandFocus();
   if (!ranked.length) return <p className="econ-empty ds-text2-sm">{empty ?? '当前口径没有可排序的文明。'}</p>;
   const rows = expanded ? ranked : collapsed.rows;
   return (
     <div className="econ-ranking">
-      <ol className="econ-ranking-list ds-list-reset">
+      <ol ref={listRef} className="econ-ranking-list ds-list-reset">
         {rows.map((row, index) => (
-          <li key={`${row.rank}-${index}`} className="econ-rank-row ds-surface">
+          <li key={`${row.rank}-${index}`} className="econ-rank-row ds-surface" data-dash-row>
             <DashboardRankBadge rank={row.rank} tied={row.tied} />
             <div className="econ-rank-main">{renderRow(row)}</div>
           </li>
         ))}
         {!expanded && collapsed.baselineGroup && (
-          <li className="econ-rank-row econ-baseline-row ds-surface">
+          <li className="econ-rank-row econ-baseline-row ds-surface" data-dash-row>
             <DashboardRankBadge rank={collapsed.baselineGroup.rank} tied />
             <div className="econ-rank-main">
-              <span className="econ-baseline-count ds-text2-xs"><Num>{collapsed.baselineGroup.count} 文明</Num> 并列常规基线</span>
+              <span className="econ-baseline-count ds-text2-xs">
+                <Num>{collapsed.baselineGroup.count} 文明</Num> 并列常规基线
+              </span>
               {renderRow(collapsed.baselineGroup.representative)}
             </div>
           </li>
         )}
       </ol>
       {ranked.length > rows.length || collapsed.baselineGroup ? (
-        <button type="button" className="btn btn-secondary econ-expand" aria-expanded={expanded} onClick={onToggle}>
+        <button
+          type="button"
+          className="btn btn-secondary econ-expand"
+          aria-expanded={expanded}
+          onClick={(event) => {
+            expandFocus({ resolveContainer: () => listRef.current, expanded, viaKeyboard: event.detail === 0 });
+            onToggle();
+          }}
+        >
           <span className="econ-btn-label">
-            {expanded ? '收起并列组' : <>展开全部 <Num>{ranked.length} {totalUnitLabel}</Num></>}
+            {expanded ? (
+              '收起并列组'
+            ) : (
+              <>
+                展开全部{' '}
+                <Num>
+                  {ranked.length} {totalUnitLabel}
+                </Num>
+              </>
+            )}
           </span>
         </button>
       ) : null}
@@ -157,5 +183,9 @@ export function EconomyRankingList<T>({
 }
 
 export function CivChipLink({ en, zh }: { en: string; zh: string }) {
-  return <Link className="econ-civ-chip" to={`/civ/${en}`}>{zh}</Link>;
+  return (
+    <Link className="econ-civ-chip" to={`/civ/${en}`}>
+      {zh}
+    </Link>
+  );
 }

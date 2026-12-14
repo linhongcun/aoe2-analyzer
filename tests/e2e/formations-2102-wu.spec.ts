@@ -3,14 +3,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Page } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const CHOICE_ACTION_HINT = '默认带入「方案 1」主力，进页后可自由换兵与调量。';
-const MIXED_ACTION_HINT = '按本文明与当前时代带入主力混编 PK 与持续生产。';
-const FRANKS_MIXED_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const WU_MIXED_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '602'];
 const ROUTES = [
   {
     id: 'wu-ranged-by-opponent',
@@ -22,9 +19,7 @@ const ROUTES = [
       { id: 6, zh: '精锐掷矛手' },
     ],
     kind: 'single',
-    singleA: '492.Wu.4.f',
-    expectedCountA: '42',
-    expectedCountB: '22',
+    duelUids: ['492'],
     productionRows: [{ unit: 492, building: 87, count: '1' }],
   },
   {
@@ -37,9 +32,7 @@ const ROUTES = [
       { id: 1946, zh: '重装黑光铠骑兵' },
     ],
     kind: 'single',
-    singleA: '1974.Wu.4.f',
-    expectedCountA: '31',
-    expectedCountB: '22',
+    duelUids: ['1974'],
     productionRows: [{ unit: 1974, building: 12, count: '1' }],
   },
   {
@@ -52,9 +45,7 @@ const ROUTES = [
       { id: 492, zh: '劲弩手' },
     ],
     kind: 'mixed',
-    singleA: null,
-    expectedCountA: null,
-    expectedCountB: null,
+    duelUids: ['359', '492'],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
       { unit: 492, building: 87, count: '1' },
@@ -68,8 +59,16 @@ function directRoute(route: WuRoute): string {
   return `/formations?civ=Wu&route=${route.id}`;
 }
 
+function enemyRoute(route: WuRoute): string {
+  return `/formations?civ=Wu&route=${route.id}&kind=rush&eg=1`;
+}
+
 function directUrlPattern(route: WuRoute): RegExp {
   return new RegExp(`#\\/formations\\?civ=Wu&route=${route.id}$`);
+}
+
+function tabUrlPattern(route: WuRoute): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Wu&age=4&route=${route.id}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -80,34 +79,19 @@ function queryFromHref(href: string): URLSearchParams {
 }
 
 function expectWuDuelQuery(params: URLSearchParams, route: WuRoute): void {
-  if (route.kind === 'single') {
-    expect(params.get('m')).toBe('r');
-    expect(params.get('a')).toBe(route.singleA);
-    expect(params.get('b')).toBe('569.Franks.4.f');
-    expect(params.get('bud')).toBeNull();
-    return;
-  }
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Wu');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(WU_MIXED_TECHS);
-  expect(decoded.input.a.rows).toEqual([
-    { uid: '359', qty: '10' },
-    { uid: '492', qty: '10' },
-  ]);
+  expect(decoded.input.a.techs).toEqual([]);
+  const qtys = expectedBaselineQtys(route.duelUids.length);
+  expect(decoded.input.a.rows).toEqual(route.duelUids.map((uid, idx) => ({ uid, qty: qtys[idx]! })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_MIXED_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
-  const rows = [...decoded.input.a.rows, ...decoded.input.b.rows];
-  expect(rows.map((row) => row.qty)).toEqual(['10', '10', '10', '10']);
-  expect(rows.filter((row) => ['33', '28', '29'].includes(row.qty) || ['33', '28', '29'].includes(row.uid))).toEqual([]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -139,10 +123,11 @@ function expectWuProductionQuery(params: URLSearchParams, route: WuRoute): void 
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Wu formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Wu formation production href');
   return { duel, production };
 }
 
@@ -185,14 +170,14 @@ async function expectRoutePanel(page: Page, route: WuRoute): Promise<void> {
   await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText(route.kind === 'single' ? '主力兵种（按局势择一，不同时必出）' : '主力兵种');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText(route.kind === 'single' ? '现在出什么 · 主力兵种（按局势择一，不同时必出）' : '现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(route.kind === 'single' ? 2 : 0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(route.kind === 'single' ? 1 : 0);
   if (route.kind === 'single') {
     const choices = panel.locator('.formation-choice');
     await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
     await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
     await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   }
@@ -204,8 +189,9 @@ async function expectRoutePanel(page: Page, route: WuRoute): Promise<void> {
     await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText(route.kind === 'single' ? CHOICE_ACTION_HINT : MIXED_ACTION_HINT);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectWeaknessComplete(page: Page, route: WuRoute, label: string): Promise<void> {
@@ -264,7 +250,7 @@ async function expectResponsiveFormation(page: Page, route: WuRoute, label: stri
 }
 
 async function expectFocusedSelectedTab(page: Page, route: WuRoute): Promise<void> {
-  await expect(page).toHaveURL(directUrlPattern(route));
+  await expect(page).toHaveURL(tabUrlPattern(route));
   await expect(page.locator(`#formation-tab-${route.id}`)).toBeFocused();
   await expectSelectedTab(page, route);
   await expect(page.getByTestId('formation-route-panel').locator(`#formation-${route.id}`)).toHaveText(route.title);
@@ -295,7 +281,8 @@ async function expectEntityRoundTrip(
   page: Page,
   route: WuRoute,
   unit: { id: number; zh: string },
-  initialActions: { duel: string; production: string },
+  initialActions: { duel: string | null; production: string },
+  useTabUrl = false,
 ): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
@@ -307,7 +294,7 @@ async function expectEntityRoundTrip(
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Wu`);
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(route));
+  await expect(page).toHaveURL(useTabUrl ? tabUrlPattern(route) : directUrlPattern(route));
   await expect(entity).toBeFocused({ timeout: 10_000 });
   const centerHit = await entity.evaluate((el) => {
     const rect = el.getBoundingClientRect();
@@ -337,6 +324,9 @@ test('吴三路线旧锚点单向落地、中性入口、标签键盘循环与�
   await openHash('/civ/Wu#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wu$/);
+  await expect(page.locator('#formation-wu-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Wu&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
   await expect(page.locator(`#formation-${RANGED_ROUTE.id}`)).toBeVisible();
 
@@ -361,8 +351,8 @@ test('吴三路线旧锚点单向落地、中性入口、标签键盘循环与�
   await expectRoutePanel(page, HALB_ARB_ROUTE);
   await expect(page.locator(`#formation-${RANGED_ROUTE.id}-unit-492`)).toHaveCount(0);
   const halbArbActions = await readActionHrefs(page);
-  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 359, zh: '长戟兵' }, halbArbActions);
-  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 492, zh: '劲弩手' }, halbArbActions);
+  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 359, zh: '长戟兵' }, halbArbActions, true);
+  await expectEntityRoundTrip(page, HALB_ARB_ROUTE, { id: 492, zh: '劲弩手' }, halbArbActions, true);
 });
 
 test('吴三路线单位 PK 与持续生产实点带入、参数解码和正常产出', async ({ page, openHash }) => {
@@ -370,49 +360,10 @@ test('吴三路线单位 PK 与持续生产实点带入、参数解码和正常�
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     const actions = await readActionHrefs(page);
-    expectWuDuelQuery(queryFromHref(actions.duel), route);
+    expect(actions.duel).toBeNull();
     expectWuProductionQuery(queryFromHref(actions.production), route);
 
-    await page.locator('.formation-action-primary').click();
-    await expect(page).toHaveURL(/#\/duel\?/);
-    if (route.kind === 'single') {
-      await expect.poll(() => hashParams(page).get('bud'), { timeout: 15_000 }).toBe('3000');
-      await expect(page.locator('#duel-bud')).toHaveValue('3000');
-      expect(hashParams(page).get('a')).toBe(route.singleA);
-      expect(hashParams(page).get('b')).toBe('569.Franks.4.f');
-      expect(hashParams(page).get('m')).toBe('r');
-      const costA = page.locator('[data-t="pk-cost-a"]');
-      const costB = page.locator('[data-t="pk-cost-b"]');
-      await expect(costA).toBeVisible({ timeout: 15_000 });
-      await expect(costA.locator('[data-t="pk-count"] b')).toHaveText(route.expectedCountA!);
-      await expect(costB.locator('[data-t="pk-count"] b')).toHaveText(route.expectedCountB!);
-    } else {
-      await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
-      expectWuDuelQuery(hashParams(page), route);
-      await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Wu');
-      await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
-      await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
-      await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
-      await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '492');
-      await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-      await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
-      await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
-      await expect(page.locator('#mix-b-civ')).toHaveAttribute('data-value', 'Franks');
-      await expect(page.locator('#mix-b-age')).toHaveAttribute('data-value', '4');
-      await expect(page.locator('[data-testid^="mix-b-row-"]')).toHaveCount(2);
-      await expect(page.locator('#mix-b-unit-0')).toHaveAttribute('data-value', '569');
-      await expect(page.locator('#mix-b-unit-1')).toHaveAttribute('data-value', '359');
-      await expect(page.locator('#mix-b-qty-0')).toHaveValue('10');
-      await expect(page.locator('#mix-b-qty-1')).toHaveValue('10');
-      await expect(page.locator('#mix-b-unit-2')).toHaveCount(0);
-      await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
-    }
-    await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
-
-    await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route));
-    await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-    await page.locator('.formation-action-secondary').click();
+    await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectWuProductionQuery(hashParams(page), route);
@@ -424,10 +375,28 @@ test('吴三路线单位 PK 与持续生产实点带入、参数解码和正常�
       await expect(page.locator(`#production-building-${index}`)).toHaveValue(String(row.building));
       await expect(page.locator(`#production-count-${index}`)).toHaveValue('1');
     }
-    await expect(page.locator('.production-line-result')).toHaveCount(route.productionRows.length);
-    await expect(page.getByTestId('production-total')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('production-total')).toContainText('合计');
-    await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
+
+    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    const enemyActions = await readActionHrefs(page);
+    expect(enemyActions.duel).toBeTruthy();
+    expectWuDuelQuery(queryFromHref(enemyActions.duel!), route);
+    await page.locator('#fm-duel').click();
+    await expect(page).toHaveURL(/#\/duel\?/);
+    await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+    expectWuDuelQuery(hashParams(page), route);
+    await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Wu');
+    await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
+    await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.duelUids.length);
+    const expectedQtys = expectedBaselineQtys(route.duelUids.length);
+    for (const [index, uid] of route.duelUids.entries()) {
+      await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', uid);
+      await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expectedQtys[index]!);
+    }
+    await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
+    await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openProductionViaConfirm(page);
+    await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   }
 });
 
@@ -444,7 +413,7 @@ test.describe('吴阵容读取失败与重试恢复', () => {
     await openHash(directRoute(HALB_ARB_ROUTE), { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留吴和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留吴、封建时代和所选路线。');
     await expect(page.locator('.formation-action')).toHaveCount(0);
     await expect(page.getByRole('link', { name: '查看科技树', exact: true })).toHaveAttribute('href', '#/civ/Wu#techtree');
 

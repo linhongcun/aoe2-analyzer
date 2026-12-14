@@ -96,6 +96,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       for (const civ of ['Portuguese', 'Shu', 'Malians']) {
         await solveFreeBuild(`v=1&civ=${civ}&age=2&bld=101:1&prod=83:109:1,448:101:1`);
       }
+      await page.locator('[data-testid="sbx-edit-config-btn"]').click();
       await page.locator('#bociv').click();
       const picker = page.getByRole('dialog', { name: '文明', exact: true });
       for (const civ of ['Portuguese', 'Shu', 'Malians', 'Chinese', 'Wei', 'Bengalis', 'Poles', 'Romans']) {
@@ -112,10 +113,12 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await solveFreeBuild('v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2');
       await check(page.locator('[data-testid="sandbox-map-strategy"]')).toBeVisible();
 
-      // B. 自由推演 2 键操作栏与单方案一键送入 #/duel
-      await check(page.locator('[role="tablist"]')).toHaveCount(0);
+      // B. 自由推演 3 键操作栏与单方案一键送入 #/duel（无旧模式切换 tablist，保留方案阅读双页签）
+      await check(page.getByRole('tablist', { name: '沙盘推演模式' })).toHaveCount(0);
+      await check(page.getByRole('tablist', { name: '方案阅读视图' })).toBeVisible();
       await check(page.locator('[data-testid="cbo-lock-ab"]')).toHaveCount(0);
-      await check(page.locator('.cbo-actions button')).toHaveCount(2);
+      await check(page.locator('.cbo-actions button')).toHaveCount(3);
+      await page.locator('[data-testid="sbx-ms-last_unit"]').click();
       await page.locator('[data-testid="cbo-steady-duel-btn"]').click();
       await check(page.locator('[data-testid="sde-modal"]')).toBeVisible();
       const goDuel = page.locator('[data-testid="sde-go-duel"]');
@@ -236,7 +239,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         const duelHeadings = async () => {
           const result = await new AxeBuilder({ page }).include('#duel').withRules(['heading-order']).analyze();
           assert.deepEqual(result.violations, [], 'Published Duel headings skip a level');
-          await check(page.locator('.duel-head').getByRole('heading', { level: 2 })).toHaveCount(2);
+          await check(page.locator('[data-t="duel-compare-a"], [data-t="duel-compare-b"]').getByRole('heading', { level: 2 })).toHaveCount(2);
         };
         const sides = 'a=569.Franks.4.f.&b=359.Japanese.4.f.';
         await goto(`/duel?${sides}&m=1&be=1`);
@@ -255,14 +258,17 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         await expand();
         await duelHeadings();
         const panelTitle = '科技模拟器 选择文明与科技，查看属性变化与累计研究费用';
-        for (const [route, children] of [
+        const unitPanelTitle = '文明与科技';
+        for (const [route, title, children] of [
           [
             '/unit/38/Franks/4/?tab=sim',
-            ['马厩', '铁匠铺', '城堡（独特科技）', '城堡', '团队加成（开关）', '累计研究费用（0 项）', '克制加成 / Bonus damage', '护甲类别（防御）'],
+            unitPanelTitle,
+            ['马厩', '铁匠铺', '城堡（独特科技）', '城堡', '本方常驻团队加成', '累计研究费用（0 项）', '克制加成 / Bonus damage', '护甲类别（防御）'],
           ],
           [
             '/building/82?tab=sim&civ=Britons&age=4',
-            ['城堡', '铁匠铺', '城镇中心', '大学', '城堡（独特科技）', '团队加成（开关）', '累计研究费用（0 项）', '克制加成 / Bonus damage'],
+            panelTitle,
+            ['城堡', '铁匠铺', '城镇中心', '大学', '城堡（独特科技）', '累计研究费用（0 项）', '克制加成 / Bonus damage'],
           ],
         ]) {
           await goto(route);
@@ -272,7 +278,7 @@ export async function checkSite({ site, version, commit, features = [], diagnost
             await panel
               .getByRole('heading')
               .evaluateAll((headings) => headings.map((heading) => ({ tag: heading.tagName, text: heading.textContent.replace(/\s+/g, ' ').trim() }))),
-            [{ tag: 'H3', text: panelTitle }, ...children.map((text) => ({ tag: 'H4', text }))],
+            [{ tag: 'H3', text: title }, ...children.map((text) => ({ tag: 'H4', text }))],
             'Published shared simulator default headings changed',
           );
           const result = await new AxeBuilder({ page }).include('main').withRules(['heading-order']).analyze();
@@ -293,6 +299,35 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         await page.locator('[data-t="rc-basis-btn"]').first().click();
         await check(page.locator('[data-t="rc-pop"]').getByRole('heading', { level: 4, name: '采集时间怎么算', exact: true })).toBeVisible();
         console.log('Verified Duel heading-order: default, expanded, time popup, unavailable; Unit/Building default headings and Unit Basis retained');
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: root.origin });
+        await goto('/duel');
+        await check(page.locator('[data-testid="champi-presets"]')).toBeVisible();
+        await page.locator('[data-testid="champi-presets"] summary.duel-champi-summary').click();
+        const feudalCard = page.locator('[data-champi-preset="feudal"]');
+        await feudalCard.getByRole('button', { name: /复制链接/ }).click();
+        await check(feudalCard.getByRole('status')).toHaveText('参考对照链接已复制。');
+        const copied = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+        assert.equal(copied.origin, root.origin);
+        assert.equal(copied.pathname, new URL('duel/', root).pathname);
+        assert.equal(copied.hash, '');
+        assert.deepEqual([...copied.searchParams.keys()], ['a', 'b', 'm']);
+        assert.equal(copied.searchParams.get('a'), '2588.Muisca.2.c');
+        assert.equal(copied.searchParams.get('b'), '4.Franks.2.c');
+        assert.equal(copied.searchParams.get('m'), '1');
+        const fresh = await page.context().newPage();
+        try {
+          await fresh.goto(copied.href);
+          await check(fresh.locator('#duel-res')).toBeVisible();
+          await check(fresh.locator('[data-t="duel-compare-a"]')).toContainText('穆伊斯卡');
+          await check(fresh.locator('[data-t="duel-compare-b"]')).toContainText('法兰克');
+          await fresh.reload();
+          await check(fresh.locator('#duel-res')).toBeVisible();
+          await check(fresh.locator('[data-t="duel-compare-a"]')).toContainText('穆伊斯卡');
+          await check(fresh.locator('[data-t="duel-compare-b"]')).toContainText('法兰克');
+        } finally {
+          await fresh.close();
+        }
+        console.log('Verified Duel Champi reference static share: real clipboard, direct entity page and refresh');
         await goto('/duel?a=569.Franks.4.f.0-1&b=359.Japanese.4.f.2&m=t&vil=19&min=13&bud=8800&be=1');
         const presets = page.getByRole('region', { name: '波希米亚预置对战', exact: true });
         await check(presets).toHaveCount(0);
@@ -301,29 +336,12 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         await goto('/unit/38/Franks/4/?tab=sim');
         await check(page.locator('#simciv')).toHaveAttribute('data-value', 'Franks');
       } else if (feature === 'compare') {
-        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: root.origin });
-        await goto('/compare?a=Mapuche&b=Muisca');
-        await check(page.locator('#ca')).toHaveAttribute('data-value', 'Mapuche');
-        await page.locator('#ca').click();
-        await page.getByRole('dialog', { name: '文明 A', exact: true }).locator('[role="option"][data-civ="Franks"]').click();
-        await page.getByRole('button', { name: '复制链接', exact: true }).click();
-        await check(page.locator('#compare .detail-copy [role="status"]')).toHaveText('链接已复制');
-        const copied = new URL(await page.evaluate(() => navigator.clipboard.readText()));
-        assert.equal(copied.origin, root.origin);
-        assert.equal(copied.pathname, new URL('compare/', root).pathname);
-        assert.equal(copied.hash, '');
-        assert.equal(copied.searchParams.get('a'), 'Franks');
-        assert.equal(copied.searchParams.get('b'), 'Muisca');
-        const fresh = await page.context().newPage();
-        try {
-          await fresh.goto(copied.href);
-          await check(fresh.locator('#ca')).toHaveAttribute('data-value', 'Franks');
-          await check(fresh.locator('#cb')).toHaveAttribute('data-value', 'Muisca');
-          await fresh.reload();
-          await check(fresh.locator('#ca')).toHaveAttribute('data-value', 'Franks');
-          await check(fresh.locator('#cb')).toHaveAttribute('data-value', 'Muisca');
-        } finally {
-          await fresh.close();
+        await goto('/compare?a=Franks&b=Britons');
+        await check(page.locator('#home')).toBeVisible();
+        assert.equal(new URL(page.url()).hash, '#/', 'retired compare hash must replace to the clean home hash');
+        for (const entityPath of ['compare', 'compare/']) {
+          const response = await page.context().request.get(new URL(entityPath, root).href);
+          assert.equal(response.status(), 404, `retired static entity page ${entityPath} must return HTTP 404`);
         }
       } else {
         const route = '/' + feature.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());

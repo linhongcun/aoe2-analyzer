@@ -97,6 +97,13 @@ function LegendSwatch({ spec }: { spec: ChartSeriesSpec }) {
   );
 }
 
+export interface TimelineChartPrefs {
+  readonly dim: ChartDim;
+  readonly shape: VillagerShape;
+  readonly showTotalVils: boolean;
+  readonly hiddenByDim: Record<ChartDim, readonly string[]>;
+}
+
 export function TimelineChart({
   v,
   selectedStep,
@@ -105,6 +112,15 @@ export function TimelineChart({
   setShowAssume,
   chartMode = 'legacy',
   onSelectStep,
+  controlledSec,
+  controlledHoverSec,
+  isControlledLocked,
+  onSeekSec,
+  onHoverChange,
+  onUnlockCursor,
+  onAnnounce,
+  prefs,
+  onPrefsChange,
 }: {
   v: TimelineView;
   selectedStep: number | null;
@@ -113,24 +129,50 @@ export function TimelineChart({
   setShowAssume: (value: boolean | ((old: boolean) => boolean)) => void;
   chartMode?: 'legacy' | 'custom';
   onSelectStep?: (step: number) => void;
+  controlledSec?: number;
+  controlledHoverSec?: number | null;
+  isControlledLocked?: boolean;
+  onSeekSec?: (sec: number) => void;
+  onHoverChange?: (sec: number | null) => void;
+  onUnlockCursor?: () => void;
+  onAnnounce?: (text: string) => void;
+  prefs?: TimelineChartPrefs;
+  onPrefsChange?: (next: TimelineChartPrefs) => void;
 }) {
   const scopeKey = chartMode === 'custom' ? 'custom' : tl.buildId;
   const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
-  const [dim, setDim] = useState<ChartDim>('villagers');
-  const [shape, setShape] = useState<VillagerShape>('step');
-  const [showTotalVils, setShowTotalVils] = useState(true);
-  const [hiddenByDim, setHiddenByDim] = useState<Record<ChartDim, readonly string[]>>(EMPTY_HIDDEN);
+  const [localDim, setLocalDim] = useState<ChartDim>('villagers');
+  const [localShape, setLocalShape] = useState<VillagerShape>('step');
+  const [localShowTotalVils, setLocalShowTotalVils] = useState(true);
+  const [localHiddenByDim, setLocalHiddenByDim] = useState<Record<ChartDim, readonly string[]>>(EMPTY_HIDDEN);
   const [hoverSec, setHoverSec] = useState<number | null>(null);
   const [lockedSec, setLockedSec] = useState<number | null>(null);
   const [whiteboardHint, setWhiteboardHint] = useState(false);
   const [srLive, setSrLive] = useState('');
 
+  const dim = prefs?.dim ?? localDim;
+  const shape = prefs?.shape ?? localShape;
+  const showTotalVils = prefs?.showTotalVils ?? localShowTotalVils;
+  const hiddenByDim = prefs?.hiddenByDim ?? localHiddenByDim;
+  const updatePrefs = (patch: Partial<TimelineChartPrefs>) => {
+    const next: TimelineChartPrefs = { dim, shape, showTotalVils, hiddenByDim, ...patch };
+    if (onPrefsChange) onPrefsChange(next);
+    else {
+      if (patch.dim !== undefined) setLocalDim(patch.dim);
+      if (patch.shape !== undefined) setLocalShape(patch.shape);
+      if (patch.showTotalVils !== undefined) setLocalShowTotalVils(patch.showTotalVils);
+      if (patch.hiddenByDim !== undefined) setLocalHiddenByDim(patch.hiddenByDim);
+    }
+  };
+
   if (prevScopeKey !== scopeKey) {
     setPrevScopeKey(scopeKey);
-    setDim('villagers');
-    setShape('step');
-    setShowTotalVils(true);
-    setHiddenByDim(EMPTY_HIDDEN);
+    if (!prefs) {
+      setLocalDim('villagers');
+      setLocalShape('step');
+      setLocalShowTotalVils(true);
+      setLocalHiddenByDim(EMPTY_HIDDEN);
+    }
     setHoverSec(null);
     setLockedSec(null);
     setWhiteboardHint(false);
@@ -147,10 +189,19 @@ export function TimelineChart({
   }, [availableSeries, hiddenByDim, dim]);
   const effectiveVisibleIds = useMemo(() => new Set(effectiveVisible.map((s) => s.id)), [effectiveVisible]);
 
-  const effectiveLockedSec = lockedSec !== null && lockedSec <= series.endSec + 1e-6 ? lockedSec : null;
-  const effectiveHoverSec = hoverSec !== null && hoverSec <= series.endSec + 1e-6 ? hoverSec : null;
+  const isControlled = controlledSec !== undefined && Boolean(onSeekSec);
+  const effectiveLockedSec = isControlled
+    ? (isControlledLocked ? controlledSec : null)
+    : lockedSec !== null && lockedSec <= series.endSec + 1e-6
+      ? lockedSec
+      : null;
+  const effectiveHoverSec = isControlled
+    ? (controlledHoverSec ?? null)
+    : hoverSec !== null && hoverSec <= series.endSec + 1e-6
+      ? hoverSec
+      : null;
   const defaultCursor = useMemo(() => resolveDefaultCursor(v, series), [v, series]);
-  const activeSec = effectiveLockedSec ?? effectiveHoverSec ?? defaultCursor.sec;
+  const activeSec = isControlled ? (effectiveHoverSec !== null && !isControlledLocked ? effectiveHoverSec : controlledSec!) : (effectiveLockedSec ?? effectiveHoverSec ?? defaultCursor.sec);
   const cursorMode: 'default' | 'hover' | 'locked' =
     effectiveLockedSec !== null ? 'locked' : effectiveHoverSec !== null ? 'hover' : 'default';
 
@@ -170,16 +221,15 @@ export function TimelineChart({
     bengali ? `到达${({ 101: '封建', 102: '城堡', 103: '帝王' } as Record<number, string>)[trigger]}时代` : '经济研究完成';
 
   const selectDim = (next: ChartDim) => {
-    setDim(next);
+    updatePrefs({ dim: next });
     setWhiteboardHint(false);
   };
 
   const selectShape = (next: VillagerShape) => {
-    setShape(next);
+    updatePrefs({ shape: next });
     setWhiteboardHint(false);
   };
 
-  // P2-3：基于防白板自动回显后的 effectiveVisible 推导有效隐藏集再切换
   const toggleSeries = (id: string) => {
     const isCurrentlyVisible = effectiveVisibleIds.has(id);
     if (isCurrentlyVisible && effectiveVisible.length <= 1) {
@@ -190,14 +240,33 @@ export function TimelineChart({
     const nextHidden = availableSeries
       .filter((s) => (s.id === id ? isCurrentlyVisible : !effectiveVisibleIds.has(s.id)))
       .map((s) => s.id);
-    setHiddenByDim((prev) => ({ ...prev, [dim]: nextHidden }));
+    updatePrefs({ hiddenByDim: { ...hiddenByDim, [dim]: nextHidden } });
+  };
+
+  const commitLock = (sec: number) => {
+    if (isControlled) onSeekSec!(sec);
+    else setLockedSec(sec);
+  };
+  const commitHover = (sec: number | null) => {
+    if (isControlled) onHoverChange?.(sec);
+    else setHoverSec(sec);
+  };
+  const commitUnlock = () => {
+    if (isControlled) onUnlockCursor?.();
+    else {
+      setLockedSec(null);
+      setHoverSec(null);
+    }
+  };
+  const announceLive = (msg: string) => {
+    setSrLive(msg);
+    onAnnounce?.(msg);
   };
 
   const handleKeyStep = (action: ChartKeyAction) => {
     if (action === 'escape') {
-      setLockedSec(null);
-      setHoverSec(null);
-      setSrLive('已解除时刻锁定，恢复默认里程碑读数');
+      commitUnlock();
+      announceLive('已解除时刻锁定，恢复默认里程碑读数');
       return;
     }
     const base = effectiveLockedSec ?? activeSec;
@@ -214,11 +283,11 @@ export function TimelineChart({
                 ? Math.max(0, base - 10)
                 : Math.min(series.endSec, base + 10);
     const rounded = Math.round(next * 10) / 10;
-    setLockedSec(rounded);
+    commitLock(rounded);
     const nextSample = findTimelineSeriesSampleAt(series.samples, rounded) ?? activeSample;
     const nextBn = findContextBottleneck(v, rounded);
     const nextHarass = findContextHarassWindows(harassWindows, rounded);
-    setSrLive(formatSrLiveAnnouncement(nextSample, nextBn, nextHarass));
+    announceLive(formatSrLiveAnnouncement(nextSample, nextBn, nextHarass, rounded));
   };
 
   return (
@@ -272,7 +341,7 @@ export function TimelineChart({
                 className={`tlc-total-switch${showTotalVils ? ' is-on' : ''}`}
                 aria-checked={showTotalVils}
                 data-total-vils-switch=""
-                onClick={() => setShowTotalVils((x) => !x)}
+                onClick={() => updatePrefs({ showTotalVils: !showTotalVils })}
               >
                 <span className="tlc-switch-line" aria-hidden="true" />
                 <span>总村民线</span>
@@ -293,10 +362,7 @@ export function TimelineChart({
           isTimeout={v.timeout || Number.isFinite(v.tOut)}
           contextBn={contextBn}
           contextHarass={contextHarass}
-          onUnlock={() => {
-            setLockedSec(null);
-            setHoverSec(null);
-          }}
+          onUnlock={commitUnlock}
           onSelectStep={onSelectStep}
         />
 
@@ -337,8 +403,8 @@ export function TimelineChart({
           activeSec={activeSec}
           activeSample={activeSample}
           cursorMode={cursorMode}
-          onHoverSec={setHoverSec}
-          onLockSec={setLockedSec}
+          onHoverSec={commitHover}
+          onLockSec={commitLock}
           onKeyStep={handleKeyStep}
         />
 

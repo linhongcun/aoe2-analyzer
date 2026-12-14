@@ -7,6 +7,7 @@ import { parseSide } from '../../src/domain/duelState';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const ELEPHANT_ID = 'malay-battle-elephant-progression';
 const MIXED_ID = 'malay-elite-elephant-arbalester';
@@ -30,6 +31,9 @@ const BASELINE_FIRST: CivFormationRoute = {
   age: 3,
   units: { core: [1132] },
   weakness: ELEPHANT_WEAKNESS,
+
+  playbook: 'castle-main-force',
+  when: '食金可续才开折价象，保留已有弓升弩清枪。遇僧侣和枪墙停补象，重骑来用长枪护弓。',
 };
 const BASELINE_LAST: CivFormationRoute = {
   id: SWORDSMAN_ID,
@@ -37,18 +41,21 @@ const BASELINE_LAST: CivFormationRoute = {
   age: 4,
   units: { core: [473] },
   weakness: '强征兵役需额外食金，双手剑士又怕强弓风筝与重骑冲击',
+
+  playbook: 'imperial-main-force',
+  reviewIssue: 2101,
 };
 
 function requireMalayRoutes() {
   const malay = civFormationContent.find((entry) => entry.civ === 'Malay');
-  const [elephant, mixed, swordsman] = malay?.routes ?? [];
+  const [elephant, mixed, swordsman] = legacyFormationRoutes(malay?.routes ?? []);
   if (!malay || !elephant || !mixed || !swordsman) throw new Error('missing Malay formation routes');
   return { malay, elephant, mixed, swordsman };
 }
 
 async function requireMalayViews() {
   const { malay } = requireMalayRoutes();
-  const [elephant, mixed, swordsman] = await projectFormationRoutes('Malay', malay.routes, catalog);
+  const [elephant, mixed, swordsman] = await projectFormationRoutes('Malay', legacyFormationRoutes(malay.routes), catalog);
   if (!elephant?.duelHref || !elephant.productionHref || !mixed?.duelHref || !mixed.productionHref || !swordsman?.duelHref || !swordsman.productionHref) {
     throw new Error('missing Malay formation projection links');
   }
@@ -90,19 +97,37 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Malay elephant-to-arbalester formation transition', () => {
   it('locks the three-route order, exact fields and unchanged baseline route structure', () => {
     const { malay, elephant, mixed, swordsman } = requireMalayRoutes();
-    expect(malay.routes).toHaveLength(3);
-    expect(malay.routes.map((route) => route.id)).toEqual([ELEPHANT_ID, MIXED_ID, SWORDSMAN_ID]);
-    expect(malay.routes.map((route) => route.title)).toEqual([ELEPHANT_TITLE, MIXED_TITLE, SWORDSMAN_TITLE]);
-    expect(malay.routes.map((route) => route.age)).toEqual([3, 4, 4]);
-    expect(malay.routes.map((route) => route.candidate === true)).toEqual([false, false, false]);
-    expect(malay.routes.map((route) => route.units)).toEqual([{ core: [1132] }, { core: [1134, 492] }, { core: [473] }]);
-    expect(malay.routes.map((route) => route.weakness)).toEqual([ELEPHANT_WEAKNESS, MIXED_WEAKNESS, SWORDSMAN_WEAKNESS]);
+    expect(malay.routes).toHaveLength(4);
+    expect(malay.routes.map((route) => route.id)).toEqual([
+      'malay-battle-elephant-progression',
+      'malay-elite-elephant-arbalester',
+      'malay-two-handed-swordsman-sustain',
+      'malay-feudal-archers',
+    ]);
+    expect(malay.routes.map((route) => route.title)).toEqual([ELEPHANT_TITLE, MIXED_TITLE, SWORDSMAN_TITLE, '封建步弓压制']);
+    expect(malay.routes.map((route) => route.age)).toEqual([3, 4, 4, 2]);
+    expect(malay.routes.map((route) => route.candidate === true)).toEqual([false, false, false, false]);
+    expect(malay.routes.map((route) => route.units)).toEqual([{ core: [1132] }, { core: [1134, 492] }, { core: [473] }, { core: [4] }]);
+    expect(malay.routes.map((route) => route.weakness)).toEqual([
+      ELEPHANT_WEAKNESS,
+      MIXED_WEAKNESS,
+      SWORDSMAN_WEAKNESS,
+      '怕斥候近身与掷矛手反制，木金断供时难以维持弓群',
+    ]);
     expect([MIXED_TITLE, MIXED_WEAKNESS, SWORDSMAN_WEAKNESS].map((text) => text.length)).toEqual([8, 31, 47]);
     for (const route of malay.routes)
       expect([route.units.choices, route.buildings, route.techs, route.candidate]).toEqual([undefined, undefined, undefined, undefined]);
 
     expect(elephant).toEqual(BASELINE_FIRST);
-    expect(mixed).toEqual({ id: MIXED_ID, title: MIXED_TITLE, age: 4, units: { core: [1134, 492] }, weakness: MIXED_WEAKNESS });
+    expect(mixed).toEqual({
+      id: MIXED_ID,
+      title: MIXED_TITLE,
+      age: 4,
+      units: { core: [1134, 492] },
+      weakness: MIXED_WEAKNESS,
+      playbook: 'imperial-main-force',
+      when: '有存弓、折价象和金流才双升，劲弩先清枪，僧侣出现收象。缺金转双手剑前先研强征兵役，未研仍耗金，新训弓始终用金。',
+    });
     const { weakness: currentWeakness, ...currentRest } = swordsman;
     const { weakness: baselineWeakness, ...baselineRest } = BASELINE_LAST;
     expect(currentWeakness).not.toBe(baselineWeakness);

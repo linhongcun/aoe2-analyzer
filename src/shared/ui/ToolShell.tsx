@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { ToolRelated, type ToolRelatedLink } from './ToolPageHeader';
 import './toolShell.css';
@@ -19,11 +19,7 @@ export function renderNumText(text: string, re: RegExp = DEFAULT_NUM_UNIT_RE) {
 }
 
 /** 构造字段校验 aria 属性与内联错误提示节点。 */
-export function makeFieldHint(
-  id: string,
-  message: string | undefined,
-  opts?: { className?: string; withIcon?: boolean; re?: RegExp },
-) {
+export function makeFieldHint(id: string, message: string | undefined, opts?: { className?: string; withIcon?: boolean; re?: RegExp }) {
   if (!message) return { props: {} as { 'aria-invalid'?: true; 'aria-describedby'?: string }, hint: null as ReactNode };
   const content = renderNumText(message, opts?.re);
   return {
@@ -78,21 +74,7 @@ export function ManualShareLink({
   );
 }
 
-/** 响应式媒体查询订阅钩子。 */
-export function useMediaQuery(query: string, defaultValue = false): boolean {
-  const [matches, setMatches] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : defaultValue,
-  );
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia(query);
-    const onChange = () => setMatches(mq.matches);
-    onChange();
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, [query]);
-  return matches;
-}
+export { useMediaQuery } from '../utils/useMediaQuery';
 
 /** 首屏双栏：左条件、右结果。≤1023px 改为单栏，条件在前。 */
 export function ToolGrid({ children, className }: { children: ReactNode; className?: string }) {

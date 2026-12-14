@@ -13,19 +13,22 @@ test('建筑目录：38 座卡片、类型/时代/首发筛选、拼音检索与
   );
   await expect(page.locator('#bgrid .b-card[data-building-id="12"] .b-cost')).toContainText('175');
 
-  // 类型筛选与清空
-  await page.getByRole('group', { name: '类型' }).getByRole('button', { name: '军事', exact: true }).click();
+  // 类别筛选与清空
+  await page.getByRole('group', { name: '类别' }).getByRole('button', { name: '军事', exact: true }).click();
   await expect(page.locator('#bcnt')).toHaveText('9 / 38 座建筑');
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#bcnt')).toHaveText('38 / 38 座建筑');
 
-  // 拼音检索 -> 进详情 -> 返回保留搜索词
+  // 拼音检索 -> 卡面速览不导航、名称进详情 -> 返回保留搜索词
   for (const query of ['兵营', 'bingying', 'by']) {
     await page.locator('#bq').fill(query);
     await expect(page.locator('#bgrid .b-card')).toHaveCount(1);
     await expect(page.locator('#bgrid .b-card')).toHaveAttribute('data-building-id', '12');
   }
-  await page.locator('#bgrid .b-card').click();
+  await page.locator('#bgrid .b-card .b-preview-btn').click();
+  await expect(page).toHaveURL(/#\/buildings/);
+  await expect(page.locator('#building-preview')).toBeVisible();
+  await page.locator('#bgrid .b-card .b-name-link').click();
   await expect(page).toHaveURL(/#\/building\/12$/);
   await page.locator('nav.crumbs a', { hasText: '建筑' }).click();
   await expect(page.locator('#bq')).toHaveValue('by');
@@ -63,7 +66,7 @@ test('建筑详情、文明目录筛选、骡车文案与施工/回血入口（#
   await pickCiv(page, '#building-civ', 'Britons');
   await expect(prod).toHaveAttribute('data-scope', 'civ');
   await expect(prod).toContainText('长弓兵');
-  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', '#/garrison-healing?from=building&b=82&civ=Britons');
+  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', /^#\/garrison-healing\?hv=1&b=82&civ=Britons&age=3/);
 
   // 无效文明保留原 URL 且提示无此建筑
   await openHash('/building/1251?civ=Franks', { ready: '#building h1' });
@@ -78,7 +81,7 @@ test('建筑详情、文明目录筛选、骡车文案与施工/回血入口（#
   await pickCiv(page, '#building-civ', 'Armenians');
   await expect(page.locator('#building')).toHaveAttribute('data-view', 'overview');
   await expect(page.locator('#building-sim')).toHaveCount(0);
-  await expect(page.locator('[data-t="construction-entry-block"] [data-t="construction-note"]')).toHaveText('施工预填目录时代，非解锁条件。');
+  await expect(page.locator('[data-t="construction-entry-block"] [data-t="construction-note"]')).toHaveText('4 人对 1 人 · 未选科技');
 });
 
 test('各文明建筑排行（#1393）：大型箭塔长城生命、城堡斯拉夫石料、TC 工期与搜索', async ({ page, openHash }) => {
@@ -249,7 +252,7 @@ test('建筑详情未选文明工具分组、就地选文明回焦与唯一文�
   await page.locator('.cp-panel [role="option"][data-civ="Britons"]').click();
   await expect(page.locator('#building')).toHaveAttribute('data-view', 'overview');
   await expect(page.getByTestId('building-healing-entry')).toBeFocused();
-  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', '#/garrison-healing?from=building&b=82&civ=Britons');
+  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', /^#\/garrison-healing\?hv=1&b=82&civ=Britons&age=3/);
   await expect(page.getByTestId('building-construction-entry')).toHaveAttribute('href', /#\/construction\?.*building=82.*civ=Britons/);
   await expect(page.getByTestId('building-siege-entry')).toHaveAttribute('href', '#/siege?bldg=82');
   await expect(page.locator('[data-t="civ-unlock-status"]')).toHaveCount(0);

@@ -3,24 +3,27 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const TARGET_ID = 'bulgarians-bagains-ths-siege';
 const KREPOST_ID = 'bulgarians-krepost-konnik';
 const STIRRUPS_ID = 'bulgarians-stirrups-cav-hca-siege';
 const TARGET_ROUTE = `/formations?civ=Bulgarians&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Bulgarians&route=${TARGET_ID}$`);
+const TARGET_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Bulgarians&route=${TARGET_ID}&kind=rush&eg=1$`);
+const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Bulgarians&age=4&route=${TARGET_ID}$`);
 const TITLE = '协议双手剑＋攻城';
 const WEAKNESS = '步兵腿短、远甲低，怕强弓。重投清密集兵要控火防误伤，难控可换重弩炮。拆防选重冲。协议须在城堡研究，营垒也不能出巨投';
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const BAGAINS_A_TECHS = ['47', '67', '68', '74', '75', '76', '77', '215', '377', '602', '686', '875'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   { id: KREPOST_ID, title: '前线营垒＋保加利亚骑兵＋攻城器', age: '城堡时代' },
   { id: STIRRUPS_ID, title: '马镫骑兵＋重骑射', age: '帝王时代' },
   { id: TARGET_ID, title: TITLE, age: '帝王时代' },
 ] as const;
+const IMPERIAL_ROUTES = ROUTES.filter((route) => route.age === '帝王时代');
 const UNITS = [
   { id: 473, zh: '双手剑士' },
   { id: 588, zh: '重型投石车' },
@@ -41,21 +44,17 @@ function expectBulgariansDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Bulgarians');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(BAGAINS_A_TECHS);
-  expect(decoded.input.a.techs).toContain('686');
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '473', qty: '10' },
-    { uid: '588', qty: '10' },
+    { uid: '473', qty: '15' },
+    { uid: '588', qty: '15' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('548');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('542');
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -97,17 +96,18 @@ function expectBulgariansProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Bulgarians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Bulgarians formation production href');
   return { duel, production };
 }
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  for (const [index, route] of ROUTES.entries()) {
+  await expect(tabs).toHaveCount(2);
+  for (const [index, route] of IMPERIAL_ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
     await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.age);
   }
@@ -130,12 +130,12 @@ async function expectTargetCard(page: Page): Promise<void> {
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator(`#formation-${TARGET_ID}`)).toHaveText(TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').nth(0)).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').nth(0)).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   await expect(panel.locator('.formation-block > h4').nth(1)).toHaveText('关键支点');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(3);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(choices.nth(2).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
@@ -148,8 +148,9 @@ async function expectTargetCard(page: Page): Promise<void> {
     `formation-${TARGET_ID}-tech-686`,
   ]);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectTextReadable(page: Page, label: string): Promise<void> {
@@ -185,7 +186,7 @@ async function expectEntityRoundTrip(
   entityId: string,
   href: string,
   ready: 'unit' | 'tech',
-  initialActions: { duel: string; production: string },
+  initialActions: { duel: string | null; production: string },
 ): Promise<void> {
   const entity = page.locator(`#${entityId}`);
   await expect(entity).toHaveCount(1);
@@ -209,7 +210,7 @@ async function expectEntityRoundTrip(
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
 
-test('保加利亚旧锚点单向落地、中性入口、三签顺序与第三卡精确结构', async ({ page, openHash }) => {
+test('保加利亚旧锚点单向落地、封建默认入口、帝王双签顺序与目标卡精确结构', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: '#about-data .src-table', viewport, theme: 'light' });
@@ -222,17 +223,21 @@ test('保加利亚旧锚点单向落地、中性入口、三签顺序与第三�
   await openHash('/civ/Bulgarians#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Bulgarians$/);
-  await expect(page.locator(`#formation-${KREPOST_ID}`)).toBeVisible({ timeout: 15_000 });
-  await expectTabOrder(page);
+  await expect(page.locator('#formation-bulgarians-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
+
+  await openHash(`/formations?civ=Bulgarians&route=${KREPOST_ID}`, { ready: `#formation-${KREPOST_ID}`, viewport, theme: 'light' });
+  await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
+  await expect(page.locator(`#formation-${KREPOST_ID}`)).toHaveText(ROUTES[0]!.title);
+  await expect(page.locator('.formation-age-badge')).toContainText('城堡时代');
 
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport, theme: 'light' });
   await expectTargetCard(page);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await tabs.nth(2).focus();
+  await tabs.nth(1).focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bulgarians&route=${STIRRUPS_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bulgarians&age=4&route=${STIRRUPS_ID}$`));
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectTargetCard(page);
 });
 
@@ -241,7 +246,7 @@ test('保加利亚第三卡单位与协议资料逐个实点后退精准回焦�
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectTargetCard(page);
   const initialActions = await readActionHrefs(page);
-  expectBulgariansDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeNull();
   expectBulgariansProductionQuery(queryFromHref(initialActions.production));
   for (const unit of UNITS) {
     const entity = page.locator(`#formation-${TARGET_ID}-unit-${unit.id}`);
@@ -251,24 +256,24 @@ test('保加利亚第三卡单位与协议资料逐个实点后退精准回焦�
   const tech = page.locator(`#formation-${TARGET_ID}-tech-686`);
   await expect(tech).toContainText('协议');
   await expectEntityRoundTrip(page, `formation-${TARGET_ID}-tech-686`, '#/tech/686?civ=Bulgarians', 'tech', initialActions);
-  expectBulgariansDuelQuery(queryFromHref(initialActions.duel));
   expectBulgariansProductionQuery(queryFromHref(initialActions.production));
 });
 
-test('保加利亚混编 PK 实点带入、协议预选、手动替换两组攻城器且回退不污染', async ({ page, openHash }) => {
+test('保加利亚混编 PK 实点带入、默认空科技与协议勾选、手动替换两组攻城器且回退不污染', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectBulgariansDuelQuery(queryFromHref(initialActions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(initialActions.duel).toBeTruthy();
+  expectBulgariansDuelQuery(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectBulgariansDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '473');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '588');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
-  await expect(page.locator('#mix-a-tech-686')).toBeChecked();
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-tech-686')).not.toBeChecked();
 
   for (const replacement of [
     { id: '548', zh: '重型冲车' },
@@ -277,25 +282,25 @@ test('保加利亚混编 PK 实点带入、协议预选、手动替换两组攻�
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', replacement.zh, replacement.id);
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '473');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', replacement.id);
-    await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-    await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+    await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+    await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
     await expect
       .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
       .toEqual([
-        { uid: '473', qty: '10' },
-        { uid: replacement.id, qty: '10' },
+        { uid: '473', qty: '15' },
+        { uid: replacement.id, qty: '15' },
       ]);
   }
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(TARGET_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(TARGET_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectBulgariansDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '588');
-  await expect(page.locator('#mix-a-tech-686')).toBeChecked();
+  await expect(page.locator('#mix-a-tech-686')).not.toBeChecked();
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 });
 
@@ -304,7 +309,7 @@ test('保加利亚持续生产实点带入、手动替换两组攻城器且回�
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
   expectBulgariansProductionQuery(queryFromHref(initialActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectBulgariansProductionQuery(hashParams(page));
@@ -334,7 +339,7 @@ test('保加利亚持续生产实点带入、手动替换两组攻城器且回�
   await page.goBack();
   await expect(page).toHaveURL(TARGET_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectBulgariansProductionQuery(hashParams(page));
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '588');
@@ -354,7 +359,7 @@ test.describe('保加利亚阵容读取失败恢复', () => {
     await openHash(TARGET_ROUTE, { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留保加利亚和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留保加利亚、封建时代和所选路线。');
     await expect(page.locator('.formation-action')).toHaveCount(0);
     failModule = false;
     await page.getByRole('button', { name: '重试', exact: true }).click();

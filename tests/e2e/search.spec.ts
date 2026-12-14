@@ -43,17 +43,21 @@ test('全局搜索懒加载：分包未到时占位非 option、提前输入不�
     await page.keyboard.press('Control+k');
     await paletteGate.wait();
     const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
-    const list = dialog.getByRole('listbox', { name: '搜索结果', exact: true });
-    const loading = list.locator('li').filter({ hasText: /^加载中$/ });
-    await expect(loading).toBeVisible();
-    await expect(loading).toHaveAttribute('role', 'presentation');
-    await expect(list.getByRole('option')).toHaveCount(0);
-    await dialog.getByLabel('全局搜索', { exact: true }).fill('沙盘');
+    const inputBefore = dialog.getByLabel('全局搜索', { exact: true });
+    await expect(dialog.getByRole('status')).toHaveText('正在加载搜索面板…');
+    await expect(dialog.getByRole('listbox')).toHaveCount(0);
+    await expect(dialog.getByRole('option')).toHaveCount(0);
+    await expect(inputBefore).not.toHaveAttribute('role', 'combobox');
+    await inputBefore.evaluate((el) => {
+      (el as HTMLInputElement & { __probe?: string }).__probe = 'same-input';
+    });
+    await inputBefore.fill('沙盘');
     paletteGate.release();
-    await expect(loading).toHaveCount(0);
+    await expect(dialog.getByText('正在加载搜索面板…', { exact: true })).toHaveCount(0);
     const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
     await expect(box).toHaveValue('沙盘');
-    await expect(list.getByRole('option').filter({ hasText: '沙盘' }).first()).toBeVisible();
+    expect(await box.evaluate((el) => (el as HTMLInputElement & { __probe?: string }).__probe)).toBe('same-input');
+    await expect(dialog.getByRole('option').filter({ hasText: '沙盘' }).first()).toBeVisible();
   } finally {
     await paletteGate.dispose();
   }
@@ -65,6 +69,10 @@ test('全局搜索懒加载：分包未到时占位非 option、提前输入不�
     await expect(page.locator('#home h1')).toBeVisible();
     const { dialog, box } = await openPalette(page, '和尚');
     await coreGate.wait();
+    await expect(dialog.getByRole('status')).toHaveText('正在加载百科资料…');
+    await expect(dialog.getByRole('listbox')).toHaveCount(0);
+    await expect(dialog.locator('.cmdk-empty')).toHaveCount(0);
+    await expect(box).toHaveAttribute('aria-expanded', 'false');
     const unitOptions = dialog.getByRole('option').filter({ has: page.locator('.tag', { hasText: /^单位$/ }) });
     await expect(unitOptions).toHaveCount(0);
     coreGate.release();
@@ -83,7 +91,7 @@ test('全局搜索空态 6 项高频直达、键盘导航与焦点归还、已�
   const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
   const options = dialog.getByRole('listbox', { name: '搜索结果', exact: true }).getByRole('option');
   await expect(options).toHaveCount(6);
-  await expect(dialog.locator('[role="option"] .cmdk-t b')).toHaveText(['沙盘', '单位 PK', '生产与费用', '科技模拟器', '文明对比', '文明']);
+  await expect(dialog.locator('[role="option"] .cmdk-t b')).toHaveText(['沙盘', '单位 PK', '阵容推荐', '生产与费用', '科技模拟器', '文明']);
 
   // 已退役入口零命中
   for (const retired of ['开一局', '手填复盘', '团战分工', '对局助手', '侦察辨析']) {
@@ -91,6 +99,15 @@ test('全局搜索空态 6 项高频直达、键盘导航与焦点归还、已�
     const titles = await dialog.locator('[role="option"] .cmdk-t b').allTextContents();
     for (const t of titles) expect(['开一局', '手填复盘', '团战分工', '对局助手', '侦察情报辨析卡']).not.toContain(t.trim());
   }
+
+  // 同一会话改写查询时选中项回到首个结果，避免沿用旧查询的 ArrowDown 位置
+  await box.fill('a');
+  await expect(options.first()).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  expect(await box.getAttribute('aria-activedescendant')).not.toBe(await options.first().getAttribute('id'));
+  await box.fill('持续');
+  await expect(options.filter({ hasText: '持续生产' }).first()).toBeVisible();
+  await expect(box).toHaveAttribute('aria-activedescendant', (await options.first().getAttribute('id'))!);
 
   // 键盘 ArrowDown / ArrowUp / aria-activedescendant 与 Enter 跳转
   for (const [q, label, path] of [
@@ -365,8 +382,14 @@ test('全局搜索加成截断跳转 #/bonuses?q=、主满 0/N 与纯拼音降�
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/#\/bonuses\?q=%E5%9F%8E%E5%A0%A1$/);
   await expect(page.locator('#bq')).toHaveValue('城堡');
-  await expect(page.getByRole('radiogroup', { name: '类别', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('radiogroup', { name: '计入', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radiogroup', { name: '类别', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(page.getByRole('radiogroup', { name: '计入', exact: true }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await expect(page.locator('#blist li')).toHaveCount(castleBonusTotal);
 
   // 手动修改与清空 #bq 绝不被 URL 参数回写覆盖
@@ -376,11 +399,23 @@ test('全局搜索加成截断跳转 #/bonuses?q=、主满 0/N 与纯拼音降�
   await expect(page.locator('#bq')).toHaveValue('');
   await expect(page.locator('#blist li')).toHaveCount(281);
 
-  // 已在 #/bonuses?q=%E5%9F%8E%E5%A0%A1 页内二次唤起 ⌘K 再跳同一词，因 location.key 变化仍生效
+  // 已在编码等价的同址页面二次唤起再选同一目标：只关闭面板，不改历史索引、地址或已清空筛选
+  const historyBefore = await page.evaluate(() => ({
+    idx: (history.state as { idx?: number } | null)?.idx ?? null,
+    url: location.hash,
+    length: history.length,
+  }));
   const second = await openPalette(page, '城堡');
   await second.dialog.locator('[data-cmdk-action="bonus-more"]').click();
-  await expect(page.locator('#bq')).toHaveValue('城堡');
-  await expect(page.locator('#blist li')).toHaveCount(castleBonusTotal);
+  await expect(second.dialog).toHaveCount(0);
+  const historyAfter = await page.evaluate(() => ({
+    idx: (history.state as { idx?: number } | null)?.idx ?? null,
+    url: location.hash,
+    length: history.length,
+  }));
+  expect(historyAfter).toEqual(historyBefore);
+  await expect(page.locator('#bq')).toHaveValue('');
+  await expect(page.locator('#blist li')).toHaveCount(281);
 
   // 步兵主结果占满 30 条 -> 0 / N 跳转
   const inf = await openPalette(page, '步兵');
@@ -408,7 +443,7 @@ test('全局搜索键盘回顶、Tab 焦点循环、清空/关闭钮与 390px �
   const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
   const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
   const clearBtn = dialog.getByRole('button', { name: '清空搜索', exact: true });
-  const closeBtn = dialog.getByRole('button', { name: '关闭搜索', exact: true });
+  const closeBtn = dialog.getByRole('button', { name: '关闭搜索 Esc', exact: true });
 
   await expect(box).toHaveAttribute('placeholder', '搜索文明、单位、科技或工具');
   await expect(clearBtn).toHaveCount(0);

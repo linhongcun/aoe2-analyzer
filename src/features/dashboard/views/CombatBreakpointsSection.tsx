@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { formatCombatNumber, type BreakpointCard } from '../../../domain/dashboardCombatBreakpoints';
 import { formatBdrPercent } from '../../../domain/damageCore';
@@ -34,9 +34,15 @@ function BreakpointMetric({ label, before, after, unit }: { label: string; befor
     <div className={`combat-metric ${changed ? 'changed' : ''}`}>
       <span className="combat-metric-label ds-text2-xs">{label}</span>
       <span className="combat-metric-values ds-row">
-        <span className="num nw">{formatCombatNumber(before)}{unit}</span>
+        <span className="num nw">
+          {formatCombatNumber(before)}
+          {unit}
+        </span>
         <Icon name="arrow-right" />
-        <strong className="num nw">{formatCombatNumber(after)}{unit}</strong>
+        <strong className="num nw">
+          {formatCombatNumber(after)}
+          {unit}
+        </strong>
       </span>
     </div>
   );
@@ -76,8 +82,8 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       </div>
 
       <div className="combat-metrics-grid ds-grid-2">
-        <BreakpointMetric label="满命中理论次数（100% 命中）" before={card.before.hitThreshold} after={card.after.hitThreshold} unit={` ${word}`} />
-        <BreakpointMetric label="含命中率期望出手（对齐 PK 结果表）" before={card.before.expectedHits} after={card.after.expectedHits} unit=" 次" />
+        <BreakpointMetric label="全命中所需次数（100% 命中）" before={card.before.hitThreshold} after={card.after.hitThreshold} unit={` ${word}`} />
+        <BreakpointMetric label="计入命中率的期望出手（对齐 PK 结果表）" before={card.before.expectedHits} after={card.after.expectedHits} unit=" 次" />
         <BreakpointMetric label="每次伤害" before={card.before.damagePerHit} after={card.after.damagePerHit} unit=" 点" />
         <BreakpointMetric label="含命中率平均伤害" before={card.before.expectedDamage} after={card.after.expectedDamage} unit=" 点" />
       </div>
@@ -101,27 +107,67 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       <p className="combat-change-summary ds-text2-sm">{card.changeSummary}</p>
 
       <dl className="combat-mini-stats ds-grid-2-sm">
-        <div><dt>防守血量</dt><dd className="num nw">{formatCombatNumber(defender.hp)}</dd></div>
-        <div><dt>近防 / 远防</dt><dd className="num nw">{defender.ma} / {defender.pa}</dd></div>
-        <div><dt>命中率</dt><dd className="num nw">{attacker.accPercent}%</dd></div>
-        <div><dt>对比侧科技</dt><dd><TechNames card={card} /></dd></div>
+        <div>
+          <dt>防守血量</dt>
+          <dd className="num nw">{formatCombatNumber(defender.hp)}</dd>
+        </div>
+        <div>
+          <dt>近防 / 远防</dt>
+          <dd className="num nw">
+            {defender.ma} / {defender.pa}
+          </dd>
+        </div>
+        <div>
+          <dt>命中率</dt>
+          <dd className="num nw">{attacker.accPercent}%</dd>
+        </div>
+        <div>
+          <dt>对比侧科技</dt>
+          <dd>
+            <TechNames card={card} />
+          </dd>
+        </div>
       </dl>
 
       <div className="combat-actions ds-wrap" aria-label={`${card.title} 复核入口`}>
-        <Link className="combat-action" to={card.duelBefore1v1Href}>变化前 PK 1v1</Link>
-        <Link className="combat-action primary" to={card.duel1v1Href}>变化后 PK 1v1</Link>
-        <Link className="combat-action" to={card.duel5v5Href}>5v5</Link>
-        <Link className="combat-action" to={card.duelBudgetHref}>资源 1000</Link>
-        <Link className="combat-action" to={card.simHref}>属性模拟器</Link>
-        {card.bonusDetailHref && <Link className="combat-action" to={card.bonusDetailHref}>加成证据</Link>}
+        <Link className="combat-action" to={card.duelBefore1v1Href}>
+          变化前 PK
+        </Link>
+        <Link className="combat-action primary" to={card.duel1v1Href}>
+          变化后 PK
+        </Link>
+        <Link className="combat-action" to={card.duel5v5Href}>
+          5v5
+        </Link>
+        <Link className="combat-action" to={card.duelBudgetHref}>
+          资源 1000
+        </Link>
+        <Link className="combat-action" to={card.simHref}>
+          属性模拟器
+        </Link>
+        {card.bonusDetailHref && (
+          <Link className="combat-action" to={card.bonusDetailHref}>
+            加成证据
+          </Link>
+        )}
       </div>
     </article>
   );
 }
 
-export function CombatBreakpointsSection({ cards }: { cards: readonly BreakpointCard[] }) {
-  const [era, setEra] = useState<EraFilter>(0);
-  const [result, setResult] = useState<ResultFilter>('all');
+export function CombatBreakpointsSection({
+  cards,
+  era,
+  result,
+  onEraChange,
+  onResultChange,
+}: {
+  cards: readonly BreakpointCard[];
+  era: EraFilter;
+  result: ResultFilter;
+  onEraChange: (era: EraFilter) => void;
+  onResultChange: (result: ResultFilter) => void;
+}) {
   const filtered = useMemo(
     () =>
       cards.filter((card) => {
@@ -136,7 +182,10 @@ export function CombatBreakpointsSection({ cards }: { cards: readonly Breakpoint
     <section className="dash-topic combat-topic" id="dash-combat-breakpoints" aria-labelledby="combat-breakpoints-title" data-testid="combat-breakpoints">
       <header className="dash-topic-head">
         <div>
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />01 BREAKPOINTS</p>
+          <p className="ds-kicker">
+            <span className="ds-diamond" aria-hidden="true" />
+            01 BREAKPOINTS
+          </p>
           <h2 id="combat-breakpoints-title">关键升级少打几下</h2>
           <p>
             只改一项科技、团队加成或防守条件，对比「全命中少打几下」与「算上命中率平均要打几次」。<strong>单挑次数不能直接推演成群胜负。</strong>
@@ -145,16 +194,14 @@ export function CombatBreakpointsSection({ cards }: { cards: readonly Breakpoint
       </header>
       <div className="combat-redline" role="note">
         <Icon name="triangle-alert" />
-        <p>
-          单挑次数只看一对一打死对手要几下；实战里移速、射程、拉扯、数量与造价都会改变结果，建议点卡片下方 5v5 或 1000 资源 PK 复测。
-        </p>
+        <p>单挑次数只看一对一打死对手要几下；实战里移速、射程、拉扯、数量与造价都会改变结果，建议点卡片下方 5v5 或 1000 资源 PK 复测。</p>
       </div>
       <div className="combat-filter-panel" aria-label="断点筛选">
         <DashboardAgeSegmented
           label="时代"
           value={String(era)}
           options={[{ value: '0', label: '全部' }, ...buildAgeOptions([2, 3, 4], { short: true })]}
-          onChange={(v) => setEra(Number(v) as EraFilter)}
+          onChange={(v) => onEraChange(Number(v) as EraFilter)}
         />
         <DashboardSegmented<ResultFilter>
           label="效果"
@@ -164,16 +211,26 @@ export function CombatBreakpointsSection({ cards }: { cards: readonly Breakpoint
             { value: 'crossed', label: '少打至少 1 下' },
             { value: 'unchanged', label: '没少打 / 防守更耐打' },
           ]}
-          onChange={setResult}
+          onChange={onResultChange}
         />
-        <span className="combat-count" role="status">显示 <span className="num nw">{filtered.length} / {cards.length}</span> 张对比卡</span>
+        <p className="combat-count" role="status">
+          显示{' '}
+          <span className="num nw">
+            {filtered.length} / {cards.length}
+          </span>{' '}
+          张对比卡
+        </p>
       </div>
       {filtered.length ? (
         <div className="combat-card-grid combat-breakpoint-grid ds-grid-2">
-          {filtered.map((card) => <BreakpointCardView key={card.id} card={card} />)}
+          {filtered.map((card) => (
+            <BreakpointCardView key={card.id} card={card} />
+          ))}
         </div>
       ) : (
-        <p className="combat-empty" role="status">当前筛选没有对比卡片。</p>
+        <p className="combat-empty" role="status">
+          当前筛选没有对比卡片。
+        </p>
       )}
     </section>
   );

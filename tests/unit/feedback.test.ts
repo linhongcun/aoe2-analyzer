@@ -23,6 +23,14 @@ describe('feedback link', () => {
       expect(b).toContain(s);
   });
 
+  it('畸形百分号编码路径不抛 URIError 且仍生成有效反馈链接', () => {
+    expect(() => entityOf('/civ/%ZZ/extra/unknown')).not.toThrow();
+    expect(entityOf('/civ/%ZZ/extra/unknown')).toEqual({ type: '文明', id: '%ZZ' });
+    const u = new URL(feedbackUrl({ pathname: '/civ/%ZZ/extra/unknown', search: '', href: 'https://x/#/civ/%ZZ/extra/unknown', ua: 'TestUA/1.0' }));
+    expect(u.origin + u.pathname).toBe(ISSUES_NEW);
+    expect(u.searchParams.get('body')).toContain('https://x/#/civ/%ZZ/extra/unknown');
+  });
+
   it('#555 攻城页带 unit 时标题和类型/ID 写单位中文名与编号，正文仍有地址、数据版本和构建', () => {
     const href = 'https://x/#/siege?unit=36&n=4&bldg=82';
     const ctx = { pathname: '/siege', search: '?unit=36&n=4&bldg=82', href, ua: 'TestUA/1.0', unitName: '手推炮' };

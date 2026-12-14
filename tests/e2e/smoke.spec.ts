@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const PINS = JSON.parse(
   readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
@@ -37,7 +37,7 @@ const ROUTES: [string, string][] = [
   ['#tree', '#grid .card'],
   ['#tree/Britons', '.tree .tcell'],
   ['#dlc', '#grid .card'],
-  ['#compare', '#ctab tr'],
+  ['#compare', '#home [data-testid="home-catalog"]'],
   ['#/duel', '#duel-res .duel-win'],
   ['#/bonuses', '#blist li'],
   ['#/civ/Franks/bonus/2', '#bonus h1'],
@@ -69,11 +69,14 @@ test('Franks Paladin full tech = 192 HP', async ({ page }) => {
 
 test('civ card click opens detail, unique unit link opens unit page', async ({ page }) => {
   await page.goto('./#list');
-  const card = page.locator('#grid .card', { hasText: 'Armenians' });
-  await card.locator('.civ-preview-btn').click();
-  await expect(page.getByRole('complementary', { name: '文明速览' })).toBeVisible();
+  const franks = page.locator('#grid .card[data-civ="Franks"]');
+  await franks.locator('.civ-preview-btn').click();
+  const preview = page.getByRole('complementary', { name: '文明速览' });
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText('法兰克');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('complementary', { name: '文明速览' })).toBeHidden();
+  await expect(preview).toBeHidden();
+  const card = page.locator('#grid .card', { hasText: 'Armenians' });
   await card.locator('.civ-card-link').click();
   await expect(page.locator('#detail h1')).toContainText('Armenians');
   await page.locator('[data-testid="civ-unique-units"] a').first().click();
@@ -123,15 +126,15 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/units', '#ugrid .unit-row'],
     ['#/buildings', '#bgrid .card'],
     ['#/techs', '#tgrid .tech-row'],
-    ['#/compare', '#ctab tr'],
+    ['#/formations', '[data-testid="formations-page"]'],
     ['#/simulator', '#simwork .simtab'],
     ['#/duel', '#duel-res .duel-win'],
     ['#/sandbox', '#builds .cbo-layout'],
     ['#/production', '[data-testid="production-page"]'],
   ];
   await page.goto('./');
-  await page.getByRole('button', { name: '工具' }).click();
-  // #272 起「工具」菜单按分组收录全部已上线页面，与顶部快捷入口会有重复链接。
+  await page.getByRole('button', { name: '工具', exact: true }).click();
+  // 工具菜单按分组收录全部已上线页面，与顶部快捷入口会有重复链接。
   const hrefs = [...new Set(await page.locator('nav.mainnav a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!)))];
   for (const [href] of PAGES) expect(hrefs).toContain(href);
   for (const [href, sel] of PAGES) {
@@ -141,7 +144,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
   }
   for (const href of hrefs.filter((h) => !PAGES.some(([p]) => p === h))) {
     await page.goto('./' + href);
-    await expect(page.locator('main :is(h1, h2)').first(), href).toBeVisible(); // 部分页面缺 h1 见 #296
+    await expect(page.locator('main :is(h1, h2)').first(), href).toBeVisible(); // 部分页面缺 h1
     await expect(page.locator('.planned-page'), href).toHaveCount(0);
   }
 });
@@ -172,12 +175,12 @@ test('old #/tree redirects to #/civs and #/tree/Franks opens the civ tech tree',
 
 test('nav: 工具 dropdown toggles on click, closes on outside click and Esc', async ({ page }) => {
   await page.goto('./');
-  const tools = page.getByRole('button', { name: '工具' });
+  const tools = page.getByRole('button', { name: '工具', exact: true });
   const panel = page.locator('#tools-menu');
   await expect(panel).toBeHidden();
   await tools.click();
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
-  await expect(panel.getByRole('link', { name: '文明对比' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: '科技模拟器' })).toBeVisible();
   // 分组面板较大，会盖住首页正文；点面板以外的页面空白处。
   await page.mouse.click(4, 890);
   await expect(panel).toBeHidden();
@@ -230,7 +233,7 @@ test('building detail tabs + links from tree and unit page', async ({ page }) =>
 
 test('buildings list filters by type', async ({ page }) => {
   await page.goto('./#buildings');
-  await page.getByRole('group', { name: '类型' }).getByRole('button', { name: '防御', exact: true }).click();
+  await page.getByRole('group', { name: '类别' }).getByRole('button', { name: '防御', exact: true }).click();
   await expect(page.locator('#bgrid .card', { hasText: 'Keep' })).toBeVisible();
   await expect(page.locator('#bgrid .card', { hasText: 'Barracks' })).toHaveCount(0);
 });
@@ -272,16 +275,16 @@ test('bonus damage is a separate section from self stats (unit + building sim)',
 test('tech affects tab: Bracer lists archers + Keep; civ filter narrows', async ({ page }) => {
   await page.goto('./#/tech/201');
   await expect(page.locator('#affects')).toContainText('弓兵');
+  await page.locator('#affects [data-group="building"]').click();
   await expect(page.locator('#affects a[href*="building/"]').first()).toBeVisible();
-  const all = await page.locator('#affects [data-t="affect-objects"] a').count();
+  await page.locator('#affects .td-chip-btn', { hasText: '全部' }).click();
+  const allText = await page.locator('[data-t="affects-count"]').innerText();
   await pickCiv(page, 'affciv', 'Britons');
-  await expect.poll(() => page.locator('#affects [data-t="affect-objects"] a').count()).toBeLessThan(all);
-  await expect(page).toHaveURL(/#\/tech\/201$/);
+  await expect(page).toHaveURL(/#\/tech\/201\?.*civ=Britons/);
+  await expect(page.locator('[data-t="affects-count"]')).not.toHaveText(allText);
   await page.goto('./#/tech/435');
-  await page.locator('#affciv').click();
-  await page.locator('.cp-panel [data-civ="__none"]').click();
   await expect(page.locator('#affects')).toContainText('骑兵');
-  await expect(page.locator('#affects h3', { hasText: '步兵' })).toHaveCount(0);
+  await expect(page.locator('#affects [data-group="infantry"]')).toHaveCount(0);
 });
 
 test('elite dedup: civ chips, unit list, toggle keeps URL working', async ({ page }) => {
@@ -311,23 +314,30 @@ test('elite toggle preserves simulator state', async ({ page }) => {
 
 test('tech affects groups upgrade lines into one chip', async ({ page }) => {
   await page.goto('./#/tech/435');
-  await expect(page.locator('#affects .lchip', { hasText: '重装骑士' })).toHaveCount(1);
+  const expandAll = page.locator('#affects .td-expand-all-btn');
+  await expect(expandAll).toBeVisible();
+  await expandAll.click();
+  const knightRow = page.locator('#affects [data-row-key*=":u:38-283"]');
+  await expect(knightRow).toHaveCount(1);
+  await expect(knightRow.locator('.lchip .td-tier-toggle')).toContainText(/另\d+档/);
   await expect(page.locator('#affects a', { hasText: /^精锐/ })).toHaveCount(0);
+  await knightRow.locator('.td-tier-toggle').click();
+  await expect(knightRow.locator('[data-t="tiers-drawer"]')).toContainText('重装骑士');
 });
 
 test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ page }) => {
-  await page.goto('./#/compare');
-  await page.locator('#ca').click();
+  await page.goto('./#/duel?a=4.Franks.4.f.');
+  await page.locator('#duel-a-civ').click();
   await expect(page.locator('.cp-panel [role="option"]')).toHaveCount(56);
   await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
-  await page.keyboard.type('法兰');
-  // 等列表过滤出 Franks 再选，避免 Enter 抢在过滤前选中第一项
-  const franks = page.locator('.cp-panel [data-civ="Franks"]');
-  await expect(franks).toBeVisible();
-  await franks.click();
-  await expect(page.locator('#ca')).toHaveAttribute('data-value', 'Franks');
-  await expect(page.locator('#ca')).toBeFocused();
-  await page.locator('#cb').click();
+  await page.keyboard.type('不列颠');
+  // 等列表过滤出 Britons 再选，避免 Enter 抢在过滤前选中第一项
+  const britons = page.locator('.cp-panel [data-civ="Britons"]');
+  await expect(britons).toBeVisible();
+  await britons.click();
+  await expect(page.locator('#duel-a-civ')).toHaveAttribute('data-value', 'Britons');
+  await expect(page.locator('#duel-a-civ')).toBeFocused();
+  await page.locator('#duel-b-civ').click();
   await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.cp-panel')).toHaveCount(0);
@@ -346,8 +356,8 @@ test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ 
 
 test('CivPicker opens as bottom sheet on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/compare');
-  await page.locator('#cb').click();
+  await page.goto('./#/duel');
+  await page.locator('#duel-b-civ').click();
   const box = await page.locator('.cp-panel').boundingBox();
   expect(box!.width).toBeGreaterThan(380);
   expect(Math.round(box!.y + box!.height)).toBeGreaterThanOrEqual(843);
@@ -365,13 +375,13 @@ test('unit duel: default Paladin vs Halberdier, URL state, modes', async ({ page
   await page.locator('#duel-b-unit').click();
   await page.locator('.cp-panel .cp-q').fill('Champion');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#duel-b .duel-side-title')).toContainText('冠军剑士');
+  await expect(page.locator('[data-t="duel-compare-b"]')).toContainText('冠军剑士');
   await page.locator('#duel-b').getByRole('radio', { name: '无科技', exact: true }).click();
   await expect(page).toHaveURL(/b=\d+\.[A-Za-z]+\.\d\.(?:&|$)/);
   const url = page.url();
   await page.reload();
   expect(page.url()).toBe(url);
-  await expect(page.locator('#duel-b .duel-side-title')).toContainText('冠军剑士');
+  await expect(page.locator('[data-t="duel-compare-b"]')).toContainText('冠军剑士');
   // 等资源
   await page.getByRole('radio', { name: '等资源' }).click();
   await expect(page.locator('#duel-res')).toContainText('预算 3000');
@@ -412,7 +422,7 @@ test('civ bonus rows open evidence dialog and link to bonus detail', async ({ pa
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.locator('.brow[data-bonus="1"] .brow-action').click();
-  // #358：法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。
+  // 法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('已计入');
   await expect(dialog.locator('[data-usage="sim"]')).toContainText('开局模拟');
@@ -501,104 +511,6 @@ test('sandbox defaults to free planner without preset catalog and degrades legac
   await page.goto('./#/builds?bo=scouts-18');
   await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线');
   await expect(page).toHaveURL(/#\/sandbox$/);
-});
-
-test('rating help: beside 能力评分, opens/closes by click, outside click and Esc, focus moves in and back', async ({ page }) => {
-  await page.goto('./#/compare');
-  const basis = page.getByTestId('compare-rating-basis');
-  await expect(basis).toContainText('DE 188329');
-  await expect(basis).toContainText('不是胜率或精确战力');
-  await expect(basis).not.toContainText('规则待核');
-  const head = page.locator('#compare .ratehead');
-  await expect(head).toContainText('客观能力评估（陆战 7 维）');
-  await expect(head).toContainText('DE 188329 数据派生');
-  const btn = head.getByRole('button', { name: '评估口径说明' });
-  const box = await btn.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  const pop = page.getByRole('dialog', { name: '客观评估口径说明' });
-  await expect(pop).toBeHidden();
-  await btn.click();
-  await expect(pop).toBeVisible();
-  await expect(pop).toBeFocused();
-  await expect(pop).toContainText('不是胜率或精确战力');
-  await expect(pop).toContainText('DE 188329');
-  await expect(pop).toContainText('陆战 7 维与海战 6 维');
-  await expect(pop.getByRole('link', { name: /数据来源与反馈/ })).toHaveAttribute('href', /issues\/new/);
-  await expect(btn).toHaveAttribute('aria-expanded', 'true');
-  await page.locator('#compare .lhead h1').click();
-  await expect(pop).toBeHidden();
-  await btn.click();
-  await expect(pop).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(pop).toBeHidden();
-  await expect(btn).toBeFocused();
-  await btn.click();
-  await btn.click();
-  await expect(pop).toBeHidden();
-});
-
-test('rating help on mobile: 44px target, popover spans the card width', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./#/compare');
-  const head = page.locator('#compare .ratehead');
-  const btn = head.getByRole('button', { name: '评估口径说明' });
-  const b = await btn.boundingBox();
-  expect(b!.width).toBeGreaterThanOrEqual(44);
-  expect(b!.height).toBeGreaterThanOrEqual(44);
-  await btn.click();
-  const pop = page.getByRole('dialog', { name: '客观评估口径说明' });
-  const h = await head.boundingBox();
-  const p = await pop.boundingBox();
-  expect(Math.abs(p!.x - h!.x)).toBeLessThan(1);
-  expect(Math.abs(p!.width - h!.width)).toBeLessThan(1);
-});
-
-test('rating label stays on compare', async ({ page }) => {
-  const pageErrors: string[] = [];
-  const failedRequests: { url: string; error: string }[] = [];
-  const recordError = (error: Error) => {
-    if (pageErrors.length < 20) pageErrors.push(error.message.slice(0, 500));
-  };
-  const recordRequest = (request: Request) => {
-    if (failedRequests.length < 20) failedRequests.push({ url: request.url().slice(0, 500), error: (request.failure()?.errorText ?? '').slice(0, 500) });
-  };
-  page.on('pageerror', recordError);
-  page.on('requestfailed', recordRequest);
-  try {
-    await page.goto('./#/compare');
-    await expect(page.locator('#compare .ratehead')).toContainText('DE 188329 数据派生');
-  } catch (error) {
-    // Keep the original failure; a stalled renderer must not prevent a bounded log snapshot.
-    try {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let state: unknown;
-      try {
-        state = await Promise.race([
-          page.evaluate(() => ({
-            url: location.href.slice(0, 500),
-            readyState: document.readyState,
-            compare: !!document.querySelector('#compare'),
-            mainText: (document.querySelector('main')?.innerText ?? '').slice(0, 1600),
-          })),
-          new Promise((resolve) => {
-            timer = setTimeout(() => resolve({ snapshot: 'unavailable after 500ms' }), 500);
-          }),
-        ]);
-      } catch (snapshotError) {
-        state = { snapshotError: snapshotError instanceof Error ? snapshotError.message.slice(0, 500) : 'snapshot rejected' };
-      } finally {
-        if (timer !== undefined) clearTimeout(timer);
-      }
-      console.info('rating-label-failure-diagnostic ' + JSON.stringify({ currentURL: page.url().slice(0, 500), state, pageErrors, failedRequests }));
-    } catch {
-      // Diagnostic errors must not replace the assertion or navigation error.
-    }
-    throw error;
-  } finally {
-    page.off('pageerror', recordError);
-    page.off('requestfailed', recordRequest);
-  }
 });
 
 test('#31 Ctrl+K 搜到开局流程与开局名', async ({ page }) => {

@@ -45,7 +45,7 @@ test('等资源与等采集时间：文明费用折扣、.5 半价、来源浮�
 
   // 高丽弩手 .5 折后价（12.5）与马扎尔来源浮层 Esc 关闭
   await openHash('/duel?m=r&bud=3000&a=24.Koreans.3.c.&b=569.Franks.4.f.', { ready: '[data-t="pk-cost-a"]' });
-  await expect(page.locator('#duel-a [data-t="pk-price"]')).toContainText('12.5');
+  await expect(page.locator('[data-t="duel-compare-a"] [data-t="pk-price"]')).toContainText('12.5');
   await openHash('/duel?m=r&bud=3000&a=441.Magyars.4.f.&b=359.Japanese.4.f.', { ready: '[data-t="pk-cost-a"]' });
   await costA.locator('[data-t="pk-src-btn"]').click();
   await expect(costA.locator('[data-t="pk-pop"]')).toBeVisible();
@@ -120,7 +120,16 @@ test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）�
   // 群战远程先手齐射 + 倍速键盘切换
   await openHash('/duel?a=546.Chinese.4.f.&b=492.Britons.4.f.&m=r&bud=3000', { ready: '[data-t="battle-replay"]', viewport: { width: 1280, height: 900 } });
   const replay = page.locator('[data-t="battle-replay"]');
-  await replay.locator('[data-t="replay-marker-opening-start"]').click();
+  const clickMarker = async (kind: string) => {
+    const inline = replay.locator(`[data-t="replay-marker-${kind}"]`);
+    if (await inline.count()) {
+      await inline.first().click();
+      return;
+    }
+    await replay.locator('[data-t="replay-marker-more"]').click();
+    await replay.locator(`[data-t="replay-marker-dialog-${kind}"]`).first().click();
+  };
+  await clickMarker('opening-start');
   await expect(replay.locator('[data-t="replay-phase"]')).toContainText(/远程先手齐射 · 第 \d+ 轮/);
   const speedGroup = replay.getByRole('radiogroup', { name: '回放倍速' });
   await speedGroup.getByRole('radio', { name: '1×', exact: true }).focus();
@@ -129,8 +138,8 @@ test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）�
 
   // 1v1 最小射程盲区（中国轻骑 vs 条顿手推炮）：2D Canvas + 盲区停火胶囊 + 舞台语义属性
   await openHash('/duel?a=546.Chinese.4.f.&b=36.Teutons.4.f.&m=1', { ready: '[data-t="battle-replay"]' });
-  await expect(page.locator('#duel-res .duel-win')).toContainText('先手受击 1 轮');
-  await replay.locator('[data-t="replay-marker-min-range-enter"]').click();
+  await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('先手受击 1 轮');
+  await clickMarker('min-range-enter');
   await expect(replay.locator('.br-stage-wrap')).toHaveAttribute('data-blind-zone', 'b');
   await expect(replay.locator('[data-t="replay-blind-pill-b"]')).toContainText('盲区停火');
   const hasPixels = await replay.locator('[data-t="replay-stage-canvas"]').evaluate((el) => {
@@ -153,7 +162,7 @@ test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）�
   await expect(page.locator('.br-stage-wrap[data-retreat-cap-a="true"]')).toHaveCount(1);
 
   await openHash('/duel?a=474.Magyars.4.f.&b=492.Britons.4.f.&m=n&na=30&nb=42&ka=1&kb=1', { ready: '[data-t="duel-disengaged-notice"]' });
-  await expect(page.locator('#duel-res .duel-win')).toContainText('双方脱离接战，暂无胜者');
+  await expect(page.locator('#duel-res .duel-win')).toContainText('未分 · 脱离接战');
   await page.locator('[data-t="duel-kite-toggle-b"] [role="radio"]').first().click();
   await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
   await expect(page).toHaveURL(/kb=1/);

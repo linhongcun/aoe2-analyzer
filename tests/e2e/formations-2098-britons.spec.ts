@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Page } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
@@ -15,7 +16,7 @@ const ROUTES = [
     ageLabel: '封建时代',
     weakness: '封建无射程优势，成群近战逼近时依赖阵地与拉扯操作',
     units: [{ id: 4, zh: '步弓手' }],
-    duelTechs: [] as string[],
+    enemyUid: '448',
     productionRows: [{ unit: 4, building: 87, count: '1' }],
   },
   {
@@ -28,7 +29,7 @@ const ROUTES = [
       { id: 24, zh: '弩手' },
       { id: 358, zh: '长枪兵' },
     ],
-    duelTechs: ['3', '67', '68', '74', '76', '199', '200', '211', '212', '215', '602'],
+    enemyUid: '38',
     productionRows: [
       { unit: 24, building: 87, count: '1' },
       { unit: 358, building: 12, count: '1' },
@@ -44,7 +45,7 @@ const ROUTES = [
       { id: 492, zh: '劲弩手' },
       { id: 359, zh: '长戟兵' },
     ],
-    duelTechs: ['3', '47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '602'],
+    enemyUid: '569',
     productionRows: [
       { unit: 492, building: 87, count: '1' },
       { unit: 359, building: 12, count: '1' },
@@ -56,6 +57,14 @@ type BritonsRoute = (typeof ROUTES)[number];
 
 function directRoute(route: BritonsRoute): string {
   return `/formations?civ=Britons&route=${route.id}`;
+}
+
+function enemyRoute(route: BritonsRoute): string {
+  return `/formations?civ=Britons&route=${route.id}&kind=rush&eg=1`;
+}
+
+function enemyUrlPattern(route: BritonsRoute): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Britons&route=${route.id}&kind=rush&eg=1$`);
 }
 
 function directUrlPattern(route: BritonsRoute): RegExp {
@@ -70,25 +79,20 @@ function queryFromHref(href: string): URLSearchParams {
 }
 
 function expectBritonsDuelQuery(params: URLSearchParams, route: BritonsRoute): void {
-  if (route.id === FEUDAL_ROUTE.id) {
-    expect(params.get('m')).toBe('r');
-    expect(params.get('a')).toBe('4.Britons.2.c');
-    expect(params.get('b')).toBe('4.Franks.2.c');
-    expect(params.get('bud')).toBeNull();
-    return;
-  }
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Britons');
   expect(decoded.input.a.age).toBe(String(route.age));
-  expect(decoded.input.a.techs).toEqual([...route.duelTechs]);
-  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }) => ({ uid: String(id), qty: '10' })));
+  expect(decoded.input.a.techs).toEqual([]);
+  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })));
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('41');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('331');
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe(String(route.age));
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: route.enemyUid, qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -122,52 +126,41 @@ function expectBritonsProductionQuery(params: URLSearchParams, route: BritonsRou
   expect(decoded.config.rows.map((row) => row.unit)).not.toContain(331);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Britons formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Britons formation production href');
   return { duel, production };
 }
 
-async function expectTabOrder(page: Page): Promise<void> {
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(FEUDAL_ROUTE.title);
-  await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(CASTLE_ROUTE.title);
-  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(IMPERIAL_ROUTE.title);
-  await expect(tabs.nth(0).locator('.formation-tab-age')).toHaveText(FEUDAL_ROUTE.ageLabel);
-  await expect(tabs.nth(1).locator('.formation-tab-age')).toHaveText(CASTLE_ROUTE.ageLabel);
-  await expect(tabs.nth(2).locator('.formation-tab-age')).toHaveText(IMPERIAL_ROUTE.ageLabel);
+async function expectNoRouteTabs(page: Page): Promise<void> {
+  await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
+  await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
 }
 
-async function expectSelectedTab(page: Page, route: BritonsRoute): Promise<void> {
-  const result = page.getByTestId('formations-result');
-  const tab = page.locator(`#formation-tab-${route.id}`);
-  await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
-  await expect(tab).toHaveAttribute('tabindex', '0');
-  await expect(tab).toHaveAttribute('aria-controls', `formation-panel-${route.id}`);
-  for (const other of ROUTES) {
-    if (other.id !== route.id) {
-      await expect(page.locator(`#formation-tab-${other.id}`)).toHaveAttribute('aria-selected', 'false');
-      await expect(page.locator(`#formation-tab-${other.id}`)).toHaveAttribute('tabindex', '-1');
-    }
-  }
+function ageRadio(page: Page, age: 2 | 3 | 4) {
+  return page.getByTestId('formations-age-picker').getByRole('radio', { name: { 2: '封建', 3: '城堡', 4: '帝王' }[age], exact: true });
+}
+
+async function expectSelectedAge(page: Page, route: BritonsRoute): Promise<void> {
+  await expectNoRouteTabs(page);
+  await expect(ageRadio(page, route.age)).toHaveAttribute('aria-checked', 'true');
+  for (const other of ROUTES) if (other.age !== route.age) await expect(ageRadio(page, other.age)).toHaveAttribute('aria-checked', 'false');
 }
 
 async function expectRoutePanel(page: Page, route: BritonsRoute): Promise<void> {
-  await expectTabOrder(page);
-  await expectSelectedTab(page, route);
+  await expectSelectedAge(page, route);
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
-  await expect(panel).toHaveAttribute('role', 'tabpanel');
-  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${route.id}`);
+  expect(await panel.getAttribute('id')).toBeNull();
+  expect(await panel.getAttribute('role')).toBeNull();
+  expect(await panel.getAttribute('aria-labelledby')).toBeNull();
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('主力兵种');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.units.map(({ id }) => `formation-${route.id}-unit-${id}`));
@@ -177,10 +170,9 @@ async function expectRoutePanel(page: Page, route: BritonsRoute): Promise<void> 
     await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText(
-    route.id === FEUDAL_ROUTE.id ? '按本文明与当前时代带入主力单兵等资源 PK 与持续生产。' : '按本文明与当前时代带入主力混编 PK 与持续生产。',
-  );
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectWeaknessComplete(page: Page, route: BritonsRoute, label: string): Promise<void> {
@@ -238,35 +230,34 @@ async function expectResponsiveFormation(page: Page, route: BritonsRoute, label:
   );
 }
 
-async function expectFocusedSelectedTab(page: Page, route: BritonsRoute): Promise<void> {
-  await expect(page).toHaveURL(directUrlPattern(route));
-  await expect(page.locator(`#formation-tab-${route.id}`)).toBeFocused();
-  await expectSelectedTab(page, route);
+async function expectFocusedAge(page: Page, route: BritonsRoute): Promise<void> {
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Britons&age=${route.age}$`));
+  await expect(ageRadio(page, route.age)).toBeFocused();
+  await expectSelectedAge(page, route);
   await expect(page.getByTestId('formation-route-panel').locator(`#formation-${route.id}`)).toHaveText(route.title);
 }
 
-async function exerciseKeyboardTabs(page: Page): Promise<void> {
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await tabs.nth(0).focus();
+async function exerciseKeyboardAges(page: Page): Promise<void> {
+  await ageRadio(page, 2).focus();
   await page.keyboard.press('ArrowRight');
-  await expectFocusedSelectedTab(page, CASTLE_ROUTE);
+  await expectFocusedAge(page, CASTLE_ROUTE);
   await page.keyboard.press('ArrowRight');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
   await page.keyboard.press('ArrowRight');
-  await expectFocusedSelectedTab(page, FEUDAL_ROUTE);
+  await expectFocusedAge(page, FEUDAL_ROUTE);
   await page.keyboard.press('ArrowLeft');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
   await page.keyboard.press('Home');
-  await expectFocusedSelectedTab(page, FEUDAL_ROUTE);
+  await expectFocusedAge(page, FEUDAL_ROUTE);
   await page.keyboard.press('End');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
   await page.keyboard.press('ArrowUp');
-  await expectFocusedSelectedTab(page, CASTLE_ROUTE);
+  await expectFocusedAge(page, CASTLE_ROUTE);
   await page.keyboard.press('ArrowDown');
-  await expectFocusedSelectedTab(page, IMPERIAL_ROUTE);
+  await expectFocusedAge(page, IMPERIAL_ROUTE);
 }
 
-async function expectEntityRoundTrip(page: Page, route: BritonsRoute, unit: { id: number; zh: string }, initialActions: { duel: string; production: string }): Promise<void> {
+async function expectEntityRoundTrip(page: Page, route: BritonsRoute, unit: { id: number; zh: string }, initialActions: { duel: string | null; production: string }): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Britons`);
@@ -292,7 +283,7 @@ async function expectEntityRoundTrip(page: Page, route: BritonsRoute, unit: { id
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
 
-test('不列颠三路线旧锚点单向落地、中性入口、标签键盘循环与单位资料精准回焦', async ({ page, openHash }) => {
+test('不列颠三时代旧锚点单向落地、中性入口、时代键盘循环与单位资料精准回焦', async ({ page, openHash }) => {
   test.setTimeout(360_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: 'main', viewport });
@@ -312,14 +303,13 @@ test('不列颠三路线旧锚点单向落地、中性入口、标签键盘循�
 
   await openHash(directRoute(FEUDAL_ROUTE), { ready: `#formation-${FEUDAL_ROUTE.id}`, viewport });
   await expectRoutePanel(page, FEUDAL_ROUTE);
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await tabs.nth(1).click();
+  await ageRadio(page, 3).click();
   await expectRoutePanel(page, CASTLE_ROUTE);
-  await tabs.nth(2).click();
+  await ageRadio(page, 4).click();
   await expectRoutePanel(page, IMPERIAL_ROUTE);
-  await tabs.nth(0).click();
+  await ageRadio(page, 2).click();
   await expectRoutePanel(page, FEUDAL_ROUTE);
-  await exerciseKeyboardTabs(page);
+  await exerciseKeyboardAges(page);
 
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport });
@@ -333,40 +323,11 @@ test('不列颠三路线单位 PK 与持续生产实点带入、参数解码和�
   test.setTimeout(360_000);
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-    const actions = await readActionHrefs(page);
-    expectBritonsDuelQuery(queryFromHref(actions.duel), route);
-    expectBritonsProductionQuery(queryFromHref(actions.production), route);
-
-    await page.locator('.formation-action-primary').click();
-    await expect(page).toHaveURL(/#\/duel\?/);
-    if (route.id === FEUDAL_ROUTE.id) {
-      await expect.poll(() => hashParams(page).get('bud'), { timeout: 15_000 }).toBe('3000');
-      expect(hashParams(page).get('a')).toBe('4.Britons.2.c');
-      expect(hashParams(page).get('b')).toBe('4.Franks.2.c');
-      expect(hashParams(page).get('m')).toBe('r');
-      const costA = page.locator('[data-t="pk-cost-a"]');
-      await expect(costA).toBeVisible({ timeout: 15_000 });
-      await expect(costA.locator('[data-t="pk-count"] b')).toHaveText('42');
-      await expect(costA.locator('[data-t="pk-spent"]')).toContainText('2940 / 3000');
-    } else {
-      await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
-      expectBritonsDuelQuery(hashParams(page), route);
-      await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Britons');
-      await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', String(route.age));
-      await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
-      await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', String(route.units[0]!.id));
-      await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', String(route.units[1]!.id));
-      await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-      await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
-      await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
-      await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
-    }
-    await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
-
-    await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route));
-    await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-    await page.locator('.formation-action-secondary').click();
+    await expect(page.locator('#fm-duel')).toHaveCount(0);
+    const prodHref = await readConfirmedProductionHref(page);
+    expect(prodHref).toBeTruthy();
+    expectBritonsProductionQuery(queryFromHref(prodHref!), route);
+    await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectBritonsProductionQuery(hashParams(page), route);
@@ -382,6 +343,27 @@ test('不列颠三路线单位 PK 与持续生产实点带入、参数解码和�
     await expect(page.getByTestId('production-total')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('production-total')).toContainText('合计');
     await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
+
+    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    const actions = await readActionHrefs(page);
+    expect(actions.duel).toBeTruthy();
+    expectBritonsDuelQuery(queryFromHref(actions.duel!), route);
+    await page.locator('#fm-duel').click();
+    await expect(page).toHaveURL(/#\/duel\?/);
+    await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+    expectBritonsDuelQuery(hashParams(page), route);
+    await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Britons');
+    await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', String(route.age));
+    await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.units.length);
+    const expectedQtys = expectedBaselineQtys(route.units.length);
+    for (const [index, unit] of route.units.entries()) {
+      await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', String(unit.id));
+      await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expectedQtys[index]!);
+    }
+    await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(enemyUrlPattern(route));
   }
 });
 

@@ -17,7 +17,7 @@ test('数据看板各时代强势、海战懒加载、390px Top 5 键盘展开�
   const feudal = page.locator('#dash-age-windows .dash-subcard').first();
   await expect(feudal.locator('.dash-mini-ranking > li').first().getByRole('link', { name: '库曼，文明详情' })).toHaveAttribute('href', '#/civ/Cumans');
   await feudal.getByRole('button', { name: /展开全部/ }).click();
-  await expect(feudal.getByRole('button', { name: '收起至 Top 8' })).toBeVisible();
+  await expect(feudal.getByRole('button', { name: /收起至前 \d+ 国/ })).toBeVisible();
 
   await page
     .locator('#dash-polarization')
@@ -34,6 +34,8 @@ test('数据看板各时代强势、海战懒加载、390px Top 5 键盘展开�
 
   // 390px 移动端 Top 5 折叠 + Tab 跳过隐藏行
   await openHash('/dashboard', { ready: '#dash-age-windows', viewport: { width: 390, height: 844 } });
+  await page.reload();
+  await expect(page.locator('#dash-age-windows')).toBeVisible({ timeout: 15_000 });
   const visibleRows = () => feudal.locator('.dash-mini-ranking > li').evaluateAll((nodes) => nodes.filter((n) => n.getBoundingClientRect().height > 0).length);
   expect(await visibleRows()).toBe(5);
   await feudal.locator('.dash-expand-btn').click();

@@ -1,15 +1,23 @@
 /**
- * issue 2016：2D 战场回放控件（1× / 2× / 5× 倍速、播放/暂停/重播、滑块拖拽与冻结关键事件节点跳转）。
+ * issue 2016 / 2230：2D 战场回放控件（1× / 2× / 5× 倍速、播放/暂停/重播、滑块拖拽、冻结关键事件节点跳转与窄屏节点列表）。
  */
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
 import type { Sim2dReplayMarker } from '../logic/sim2dViewModel';
+import { formatGameSeconds } from '../logic/duelTime';
 import { radioKeyboard } from './radioKeyboard';
 
 const SPEEDS = [1, 2, 5] as const;
 
+const markerBaseLabel = (label: string) => label.replace(/\s\d+(?:\.\d+)?s$/u, '');
+const markerEventDiffers = (marker: Sim2dReplayMarker) => marker.eventT !== undefined && Math.abs(marker.eventT - marker.t) > 0.001;
+const markerEventText = (marker: Sim2dReplayMarker) =>
+  markerEventDiffers(marker) ? `事件 ${formatGameSeconds(marker.eventT!)} 秒 · 画面 ${formatGameSeconds(marker.t)} 秒` : null;
+
 interface BattleReplayControlsProps {
   readonly duration: number;
   readonly time: number;
+  readonly frameTimes: ReadonlyArray<number> | Float64Array;
   readonly playing: boolean;
   readonly speed: number;
   readonly phaseLabel: string;
@@ -21,9 +29,102 @@ interface BattleReplayControlsProps {
   readonly onSpeedChange: (speed: number) => void;
 }
 
+function MarkerDialog({
+  markers,
+  activeMarkerIndex,
+  onSeek,
+  onClose,
+}: {
+  readonly markers: readonly Sim2dReplayMarker[];
+  readonly activeMarkerIndex: number;
+  readonly onSeek: (t: number) => void;
+  readonly onClose: () => void;
+}) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const target =
+      listRef.current?.querySelector<HTMLButtonElement>('button[aria-current="step"]') ?? listRef.current?.querySelector<HTMLButtonElement>('button');
+    target?.focus();
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        onClose();
+        return;
+      }
+      if (ev.key !== 'Tab') return;
+      const focusables = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
+      if (!focusables.length) {
+        ev.preventDefault();
+        return;
+      }
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      if (ev.shiftKey && (document.activeElement === first || !listRef.current?.contains(document.activeElement))) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="br-marker-dialog-backdrop"
+      data-t="replay-marker-dialog-backdrop"
+      onMouseDown={(ev) => {
+        if (ev.target === ev.currentTarget) onClose();
+      }}
+    >
+      <div className="br-marker-dialog" role="dialog" aria-modal="true" aria-label="关键节点" ref={listRef}>
+        <div className="br-marker-dialog-head">
+          <h3>关键节点</h3>
+          <button type="button" className="br-sub-btn ds-surface" data-t="replay-marker-dialog-close" onClick={onClose}>
+            <Icon name="x" />
+            <span>关闭</span>
+          </button>
+        </div>
+        <p className="br-marker-dialog-note">按画面时间跳转，选择后暂停。方向上更早、方向下更晚，Enter 跳转，Esc 关闭</p>
+        <ul
+          className="br-marker-dialog-list"
+          onKeyDown={(ev) => {
+            if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+            const buttons = Array.from(ev.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
+            const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            if (!buttons.length) return;
+            ev.preventDefault();
+            const delta = ev.key === 'ArrowDown' ? 1 : -1;
+            buttons[(current + delta + buttons.length) % buttons.length]?.focus();
+          }}
+        >
+          {markers.map((marker, idx) => (
+            <li key={marker.id}>
+              <button
+                type="button"
+                aria-current={idx === activeMarkerIndex ? 'step' : undefined}
+                data-t={`replay-marker-dialog-${marker.kind}`}
+                onClick={() => {
+                  onSeek(marker.t);
+                  onClose();
+                }}
+              >
+                <span className="num nw">{formatGameSeconds(marker.t)} 秒</span> · {markerBaseLabel(marker.label)}
+                {markerEventText(marker) && <small className="br-marker-event-time">{markerEventText(marker)}</small>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export function BattleReplayControls({
   duration,
   time,
+  frameTimes,
   playing,
   speed,
   phaseLabel,
@@ -35,27 +136,118 @@ export function BattleReplayControls({
   onSpeedChange,
 }: BattleReplayControlsProps) {
   const disabled = duration <= 0;
+  const [markerDialogOpen, setMarkerDialogOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeDialog = useCallback(() => {
+    setMarkerDialogOpen(false);
+    requestAnimationFrame(() => moreButtonRef.current?.focus());
+  }, []);
+  const visibleMarkers = (() => {
+    if (markers.length <= 4) return markers;
+    const pinned = new Set(['start', 'end']);
+    const middle = markers.filter((m) => !pinned.has(m.kind));
+    const chosen = new Set<string>();
+    const active = markers[activeMarkerIndex];
+    if (active && !pinned.has(active.kind)) chosen.add(active.id);
+    if (!chosen.size && time >= duration - 0.001) {
+      for (const marker of middle.slice(-2)) chosen.add(marker.id);
+    } else {
+      const priorityKinds = ['building-collapsed', 'melee-contact', 'first-kill', 'first-fire', 'opening-start'];
+      for (const kind of priorityKinds) {
+        if (chosen.size >= 2) break;
+        const marker = middle.find((m) => m.kind === kind && !chosen.has(m.id));
+        if (marker) chosen.add(marker.id);
+      }
+      const startIndex = active && !pinned.has(active.kind) ? middle.findIndex((m) => m.id === active.id) + 1 : middle.findIndex((m) => m.t > time + 0.001);
+      const from = startIndex >= 0 ? startIndex : 0;
+      for (const marker of middle.slice(from, from + Math.max(0, 2 - chosen.size))) chosen.add(marker.id);
+    }
+    return markers.filter((m) => pinned.has(m.kind) || chosen.has(m.id));
+  })();
+  const stepFrame = (direction: -1 | 0 | 1) => {
+    if (!frameTimes.length) return;
+    if (direction === 0) {
+      onSeek(frameTimes[0]!);
+      return;
+    }
+    let nearest = 0;
+    for (let i = 1; i < frameTimes.length; i++) {
+      if (Math.abs(frameTimes[i]! - time) < Math.abs(frameTimes[nearest]! - time)) nearest = i;
+    }
+    const nextIndex = direction < 0 ? Math.max(0, nearest - 1) : Math.min(frameTimes.length - 1, nearest + 1);
+    onSeek(frameTimes[nextIndex]!);
+  };
+  const onRangeKeyDown = (ev: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (!frameTimes.length) return;
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      stepFrame(-1);
+    } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      stepFrame(1);
+    } else if (ev.key === 'Home') {
+      ev.preventDefault();
+      onSeek(frameTimes[0]!);
+    } else if (ev.key === 'End') {
+      ev.preventDefault();
+      onSeek(frameTimes[frameTimes.length - 1]!);
+    }
+  };
+
   return (
-    <>
+    <div className="br-playback">
       {markers.length > 0 && (
         <div className="br-markers ds-wrap-sm" role="group" aria-label="关键节点跳转">
-          {markers.map((marker, idx) => {
-            const active = idx === activeMarkerIndex;
-            return (
-              <button
-                key={marker.id}
-                type="button"
-                className={`ds-surface br-marker${active ? ' is-active' : ''}`}
-                aria-current={active ? 'step' : undefined}
-                data-t={`replay-marker-${marker.kind}`}
-                onClick={() => onSeek(marker.t)}
-              >
-                {marker.label}
-              </button>
-            );
-          })}
+          <div className="br-marker-list ds-inline-sm">
+            {visibleMarkers.map((marker) => {
+              const idx = markers.indexOf(marker);
+              const active = idx === activeMarkerIndex;
+              return (
+                <button
+                  key={marker.id}
+                  type="button"
+                  className={`ds-surface br-marker${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'step' : undefined}
+                  data-t={`replay-marker-${marker.kind}`}
+                  onClick={() => onSeek(marker.t)}
+                >
+                  <span className="br-marker-label">{markerBaseLabel(marker.label)}</span>{' '}
+                  {markerEventText(marker) ? (
+                    <span className="br-marker-event-time num nw">{markerEventText(marker)}</span>
+                  ) : (
+                    <span className="br-marker-time num nw">{formatGameSeconds(marker.t)} 秒</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            ref={moreButtonRef}
+            className="ds-surface br-marker br-marker-more"
+            data-t="replay-marker-more"
+            aria-haspopup="dialog"
+            aria-expanded={markerDialogOpen}
+            onClick={() => {
+              onSeek(time);
+              setMarkerDialogOpen(true);
+            }}
+          >
+            全部节点 <span className="num nw">{markers.length}</span>
+          </button>
         </div>
       )}
+
+      {markers.length > 0 && (() => {
+        const currentMarker = markers[activeMarkerIndex] ?? markers[0]!;
+        const eventNote = markerEventText(currentMarker);
+        return (
+          <p className="br-current-node" data-t="replay-current-node">
+            当前节点 {markerBaseLabel(currentMarker.label)} ·{' '}
+            <span className="num nw">{eventNote ?? `${formatGameSeconds(currentMarker.t)} 秒`}</span>
+          </p>
+        );
+      })()}
 
       <div className="br-scrubber">
         <input
@@ -67,7 +259,8 @@ export function BattleReplayControls({
           value={time}
           disabled={disabled}
           aria-label="回放时间进度"
-          aria-valuetext={`${time.toFixed(2)} 秒，${phaseLabel}`}
+          aria-valuetext={`${formatGameSeconds(time)} 秒，${phaseLabel}`}
+          onKeyDown={onRangeKeyDown}
           onChange={(e) => onSeek(Number(e.target.value))}
         />
         <div className="br-ticks" aria-hidden="true">
@@ -110,6 +303,7 @@ export function BattleReplayControls({
           })}
         </div>
       </div>
-    </>
+      {markerDialogOpen && <MarkerDialog markers={markers} activeMarkerIndex={activeMarkerIndex} onSeek={onSeek} onClose={closeDialog} />}
+    </div>
   );
 }

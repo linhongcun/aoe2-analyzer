@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Locator, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const TARGET_ID = 'armenians-composite-bowman-infantry';
 const SECOND_ID = 'armenians-fereters-champion-skirmisher';
@@ -10,8 +11,10 @@ const TARGET_TITLE = '精锐复合弓箭手＋长戟兵／费雷特斯冠军剑�
 const SECOND_TITLE = '费雷特斯冠军剑士＋精锐掷矛手';
 const WEAKNESS = '复合弓射程仅7，怕强弓，难打高抗攻城器。金紧或抗重骑用长戟，金足可换冠军。城堡研究费雷特斯给冠军加血，长戟不受益';
 const TARGET_ROUTE = `/formations?civ=Armenians&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Armenians&route=${TARGET_ID}$`);
-const SECOND_URL = new RegExp(`#\\/formations\\?civ=Armenians&route=${SECOND_ID}$`);
+const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${TARGET_ID}$`);
+const SECOND_TAB_URL = new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${SECOND_ID}$`);
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -29,12 +32,14 @@ function expectArmeniansDuelQuery(params: URLSearchParams): void {
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Armenians');
   expect(decoded.input.a.age).toBe('4');
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '1802', qty: '10' },
-    { uid: '359', qty: '10' },
+    { uid: '1802', qty: '15' },
+    { uid: '359', qty: '15' },
   ]);
   expect(decoded.input.a.techs).not.toContain('921');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('567');
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 type DecodedProduction = {
@@ -167,6 +172,9 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await openHash('/civ/Armenians#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians$/);
+  await expect(page.locator('#formation-armenians-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Armenians&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
 
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport });
@@ -198,19 +206,21 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await expectTabPanelSameTitle(page, SECOND_TITLE);
 
   await tabs.nth(0).click();
-  await expect(page).toHaveURL(TARGET_URL);
+  await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectTabPanelSameTitle(page, TARGET_TITLE);
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
   await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   await expectWeaknessComplete(page, '1280 首条结构');
 
   for (const [uid, zh, method] of [
@@ -221,18 +231,18 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
     const entity = page.locator(`#formation-${TARGET_ID}-unit-${uid}`);
     await expect(entity).toContainText(zh);
     await expect(entity).toHaveAttribute('href', `#/unit/${uid}?civ=Armenians`);
-    await expectEntityRoundTrip(page, entity, uid, TARGET_URL, method);
+    await expectEntityRoundTrip(page, entity, uid, TARGET_TAB_URL, method);
   }
 
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(SECOND_URL);
+  await expect(page).toHaveURL(SECOND_TAB_URL);
   for (const [uid, method] of [
     [567, 'click'],
     [6, 'enter'],
   ] as const) {
     const entity = page.locator(`#formation-${SECOND_ID}-unit-${uid}`);
     await expect(entity).toHaveCount(1);
-    await expectEntityRoundTrip(page, entity, uid, SECOND_URL, method);
+    await expectEntityRoundTrip(page, entity, uid, SECOND_TAB_URL, method);
     await expect(page.locator(`#formation-${TARGET_ID}-unit-${uid}`)).toHaveCount(0);
   }
 });
@@ -240,20 +250,23 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
 test('亚美尼亚默认双工具带入与手动换冠军、费雷特斯作用对象核验', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 } });
-  const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-  const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-  expect(duelHref).toBeTruthy();
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  const productionHref = await readConfirmedProductionHref(page);
   expect(productionHref).toBeTruthy();
-  expectArmeniansDuelQuery(queryFromHref(duelHref!));
   expectArmeniansProductionQuery(queryFromHref(productionHref!));
 
-  await page.locator('.formation-action-primary').click();
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 } });
+  const duelHref = await page.locator('#fm-duel').getAttribute('href');
+  expect(duelHref).toBeTruthy();
+  expectArmeniansDuelQuery(queryFromHref(duelHref!));
+
+  await page.locator('#fm-duel').click();
   await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
   expectArmeniansDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1802');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
 
   await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '冠军剑士', '567');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1802');
@@ -279,7 +292,7 @@ test('亚美尼亚默认双工具带入与手动换冠军、费雷特斯作用�
   await expect(mixedRowHp(page, 0)).toHaveText('50');
 
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 } });
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectArmeniansProductionQuery(hashParams(page));
   for (const [index, unit, building] of [

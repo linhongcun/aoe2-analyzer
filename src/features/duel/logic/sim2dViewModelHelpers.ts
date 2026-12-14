@@ -77,11 +77,7 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
   for (let i = 0; i < unitCount; i++) {
     const u = units[i]!;
     const mr =
-      u.entityKind === 'building'
-        ? (u.minRange ?? 0)
-        : u.rowIndex >= 0
-          ? ((u.side === 'a' ? aRows : bRows)[u.rowIndex]?.fighter.contact?.minRange ?? 0)
-          : 0;
+      u.entityKind === 'building' ? (u.minRange ?? 0) : u.rowIndex >= 0 ? ((u.side === 'a' ? aRows : bRows)[u.rowIndex]?.fighter.contact?.minRange ?? 0) : 0;
     unitMinRanges[i] = mr;
     if ((u.ranged || (u.entityKind === 'building' && u.rng > 0)) && mr > 0) hasAnyMinRange = true;
   }
@@ -225,16 +221,16 @@ export function buildReplayMarkersAndBanners(params: {
       if (addedFirstFire) return;
       if (opening && ev.side === opening.side) {
         addedFirstFire = true;
-        markers.push({ id: `opening-start-${f}`, kind: 'opening-start', frameIndex: f, t, label: `先手齐射 ${ts}s`, side: opening.side });
+        markers.push({ id: `opening-start-${f}`, kind: 'opening-start', frameIndex: f, t, label: `先手齐射 ${ts}s`, side: opening.side, eventT: ev.t });
       } else if (!(allMelee && meleeContactAt !== null && Math.abs(ev.t - meleeContactAt) <= 0.15)) {
         addedFirstFire = true;
-        markers.push({ id: `first-fire-${f}`, kind: 'first-fire', frameIndex: f, t, label: `首次开火 ${ts}s` });
+        markers.push({ id: `first-fire-${f}`, kind: 'first-fire', frameIndex: f, t, label: `首次开火 ${ts}s`, eventT: ev.t });
       }
       return;
     }
     if (ev.kind === 'melee_contact' && !addedMelee && f > 0 && f < lastFrame) {
       addedMelee = true;
-      markers.push({ id: `melee-contact-${f}`, kind: 'melee-contact', frameIndex: f, t, label: `近战接敌 ${ts}s` });
+      markers.push({ id: `melee-contact-${f}`, kind: 'melee-contact', frameIndex: f, t, label: `近战接敌 ${ts}s`, eventT: ev.t });
       return;
     }
     if (ev.kind === 'row_depleted' && kind === 'mixed' && (ev.side === 'a' || ev.side === 'b') && ev.rowIndex !== undefined) {

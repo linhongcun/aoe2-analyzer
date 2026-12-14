@@ -1,7 +1,6 @@
 /**
  * Issue 1564 (pinned): 6-slice (age 2|3|4 x full|none) land evaluation invariants,
- * 4 free-gold UTs, non-trade gold profiles, age-isolated UnitRankCache, compare URL codec,
- * NumWrappedText wrapping & zero-eviction slice caching.
+ * 4 free-gold UTs, non-trade gold profiles, age-isolated UnitRankCache,  * NumWrappedText wrapping & zero-eviction slice caching.
  */
 import { createElement as h } from 'react';
 import { readFileSync } from 'node:fs';
@@ -12,11 +11,7 @@ import { buildLandRubric, buildSliceSummary, evaluateCivs } from '../../src/doma
 import { evaluateEconomyAxis } from '../../src/domain/civEvaluationEco';
 import { EVAL_AGE_SHORT_ZH, EVAL_AGE_ZH, EVAL_GOLD_SHORT_ZH, EVAL_GOLD_ZH } from '../../src/domain/civEvaluationMeta';
 import { evaluateMilitaryAxes } from '../../src/domain/civEvaluationMilitary';
-import {
-  buildFreeGoldTechPrereqs,
-  FREE_GOLD_CONVERSION_TECHS,
-  militaryEmptyReason,
-} from '../../src/domain/civEvaluationMilitaryEvidence';
+import { buildFreeGoldTechPrereqs, FREE_GOLD_CONVERSION_TECHS, militaryEmptyReason } from '../../src/domain/civEvaluationMilitaryEvidence';
 import { buildNonTradeGoldProfile } from '../../src/domain/civEvaluationNonTradeGold';
 import { effectiveBuildingAge, evaluateDefenseAxis, evaluateMonkAxis } from '../../src/domain/civEvaluationSystems';
 import {
@@ -29,7 +24,6 @@ import {
   type LandEvalSliceKey,
   type UnitRankCache,
 } from '../../src/domain/civEvaluationTypes';
-import { resolveCompareQuery, selectCompareCivilization, selectCompareEvalSlice, swapCompareCivilizations } from '../../src/domain/compare';
 import { civStatus, makeSimContext } from '../../src/domain/simulator';
 import { NumWrappedText } from '../../src/shared/ui/widgets';
 import { civEvaluationDestForSlice, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
@@ -42,8 +36,17 @@ const pinnedSlices = Object.fromEntries(
 
 describe('Issue 1564: 6 切面守恒、4 项免金 UT、时代门控与非贸易金流', () => {
   it('6 切片 56 国零污染、43 标准封建掷矛/38 非炮塔守恒与 4 项免金 UT 校验', () => {
-    expect([LAND_SLICE_KEYS.length, landSliceFilename(4, 'full'), landSliceFilename(3, 'none')]).toEqual([6, 'civ_evaluation.json', 'civ_evaluation_a3_none.json']);
-    expect([EVAL_AGE_ZH[2], EVAL_AGE_SHORT_ZH[3], EVAL_GOLD_ZH.none, EVAL_GOLD_SHORT_ZH.none]).toEqual(['封建时代', '城堡', '后期缺金（无贸易线）', '后期缺金']);
+    expect([LAND_SLICE_KEYS.length, landSliceFilename(4, 'full'), landSliceFilename(3, 'none')]).toEqual([
+      6,
+      'civ_evaluation.json',
+      'civ_evaluation_a3_none.json',
+    ]);
+    expect([EVAL_AGE_ZH[2], EVAL_AGE_SHORT_ZH[3], EVAL_GOLD_ZH.none, EVAL_GOLD_SHORT_ZH.none]).toEqual([
+      '封建时代',
+      '城堡',
+      '后期缺金（无贸易线）',
+      '后期缺金',
+    ]);
     const milA2 = evaluateMilitaryAxes(ctx, simCtx, 2, 'full');
     expect(milA2.ranged.Franks!.score).toBe(pinnedSlices.a2_full.civs.Franks!.axes.ranged.score);
     expect(milA2.cavalry.Franks!.lines.length).toBeGreaterThan(0);
@@ -54,7 +57,10 @@ describe('Issue 1564: 6 切面守恒、4 项免金 UT、时代门控与非贸易
     for (const c of stdSkirms) expect(pinnedSlices.a2_none.civs[c]!.deltas![1]).toBeLessThanOrEqual(0);
     const bbtCivs = new Set(ctx.core.buildingById[236]!.civs);
     const a4Def = Object.entries(pinnedSlices.a4_none.civs);
-    expect([a4Def.filter(([c, e]) => !bbtCivs.has(c) && e.deltas![5] === 0).length, a4Def.filter(([c, e]) => bbtCivs.has(c) && e.deltas![5]! >= -0.9 && e.deltas![5]! <= -0.4).length]).toEqual([38, 18]);
+    expect([
+      a4Def.filter(([c, e]) => !bbtCivs.has(c) && e.deltas![5] === 0).length,
+      a4Def.filter(([c, e]) => bbtCivs.has(c) && e.deltas![5]! >= -0.9 && e.deltas![5]! <= -0.4).length,
+    ]).toEqual([38, 18]);
 
     // Zero-gold pool leak guard & exact 4 free-gold UTs
     const forbidden = new Set([1260, 83, 13, 545, 1786, 1787, 1788]);
@@ -65,7 +71,8 @@ describe('Issue 1564: 6 切面守恒、4 项免金 UT、时代门控与非贸易
           for (const line of entry.axes[ax].lines) expect(forbidden.has(line.id), `${age} ${civ} #${line.id}`).toBe(false);
           for (const ft of entry.axes[ax].freeGoldTechs ?? []) seenUt.add(ft.techId);
         }
-        for (const ax of ['cavalry', 'ranged', 'infantry'] as const) expect(entry.axes[ax].gaps.join(' ')).not.toMatch(/游侠|劲弩手|冠军剑士|手推炮|重型投石车|重型冲车/);
+        for (const ax of ['cavalry', 'ranged', 'infantry'] as const)
+          expect(entry.axes[ax].gaps.join(' ')).not.toMatch(/游侠|劲弩手|冠军剑士|手推炮|重型投石车|重型冲车/);
       }
     }
     expect([...seenUt].sort((a, b) => a - b)).toEqual([488, 514, 625, 785]);
@@ -78,7 +85,11 @@ describe('Issue 1564: 6 切面守恒、4 项免金 UT、时代门控与非贸易
   it('时代边界、非贸易金流、age:id 缓存隔离与 evaluateCivs 自动 fullRef 计算', () => {
     expect(pinnedSlices.a3_full.civs.Turks!.axes.siege.gaps).toEqual([]);
     expect(pinnedSlices.a3_full.civs.Bohemians!.axes.ranged.score).toBe(9.4);
-    expect([pinnedSlices.a2_full.civs.Cumans!.axes.siege.status, pinnedSlices.a2_full.civs.Turks!.axes.siege.status, pinnedSlices.a2_none.civs.Cumans!.axes.siege.status]).toEqual(['ok', 'locked', 'no-free-unit']);
+    expect([
+      pinnedSlices.a2_full.civs.Cumans!.axes.siege.status,
+      pinnedSlices.a2_full.civs.Turks!.axes.siege.status,
+      pinnedSlices.a2_none.civs.Cumans!.axes.siege.status,
+    ]).toEqual(['ok', 'locked', 'no-free-unit']);
     expect([
       effectiveBuildingAge(ctx.core.buildingById[1665]!, 'Sicilians', ctx.trees),
       effectiveBuildingAge(ctx.core.buildingById[1251]!, 'Bulgarians', ctx.trees),
@@ -107,22 +118,14 @@ describe('Issue 1564: 6 切面守恒、4 项免金 UT、时代门控与非贸易
   });
 });
 
-describe('Issue 1564: compare URL 编解码、NumWrappedText 与切片缓存隔离', () => {
+describe('Issue 1564: NumWrappedText 与切片缓存隔离', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     clearCivEvaluationSlice('a4_full');
     clearCivEvaluationSlice('a4_none');
   });
 
-  it('compare.ts ?age=&gold= 编解码与 NumWrappedText 14 类数字/单位包裹正确', () => {
-    expect(resolveCompareQuery('?a=Turks&b=Byzantines&age=4&gold=full')).toMatchObject({ age: 4, gold: 'full', search: '?a=Turks&b=Byzantines', needsReplace: true });
-    const slice = resolveCompareQuery('?a=Turks&b=Byzantines&age=3&gold=none&theater=land&extra=1');
-    expect(slice.search).toBe('?a=Turks&b=Byzantines&age=3&gold=none&extra=1');
-    expect(swapCompareCivilizations(slice.search)).toBe('?a=Byzantines&b=Turks&age=3&gold=none&extra=1');
-    expect(selectCompareCivilization(slice.search, 'a', 'Persians')).toBe('?a=Persians&b=Byzantines&age=3&gold=none&extra=1');
-    expect(selectCompareEvalSlice(slice.search, { age: 4 })).toBe('?a=Turks&b=Byzantines&gold=none&extra=1');
-    expect(resolveCompareQuery('?a=Turks&b=Byzantines&age=99&gold=abc')).toMatchObject({ age: 4, gold: 'full', invalidEval: true });
-
+  it('NumWrappedText 14 类数字/单位包裹正确', () => {
     for (const s of ['30 金/分', '×1.33', '39.9 金/分', '100 金', '20 人口', '1 枚圣物', '0–10', '1–5 箭', '+20 黄金', '4 项']) {
       expect(renderToStaticMarkup(h(NumWrappedText, { text: `前缀 ${s} 后缀` })), s).toContain(`<span class="num nw">${s}</span>`);
     }

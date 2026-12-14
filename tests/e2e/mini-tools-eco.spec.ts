@@ -32,15 +32,15 @@ test('经济科技收益（#214）：回本估算、分享往返、0 村民边�
 test('市场买卖预算（#215）：顺序失败提示、A/B 双方案萨拉森 5% 税率、分享往返、行会与坏链重置', async ({ page, context, openHash }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openHash('/market', { ready: '[data-testid="market-summary-0"]', viewport: { width: 1280, height: 900 } });
-  await expect(page.getByTestId('market-summary-0')).toContainText('全部交易可执行');
+  await expect(page.getByTestId('market-summary-0')).toContainText('全部成交');
 
   // 上移导致库存不足报错 -> 恢复 -> 复制到 B 切萨拉森（5% 锁定行会）-> 分享还原
-  await page.getByRole('button', { name: '上移第 2 项', exact: true }).click();
-  await expect(page.getByTestId('market-failure')).toContainText('第 1 项的第 1 笔无法成交');
-  await page.getByRole('button', { name: '下移第 1 项', exact: true }).click();
+  await page.getByRole('button', { name: '上移第 2 单', exact: true }).click();
+  await expect(page.getByTestId('market-failure')).toContainText('第 1 单第 1 组未成交');
+  await page.getByRole('button', { name: '下移第 1 单', exact: true }).click();
   await expect(page.getByTestId('market-failure')).toHaveCount(0);
 
-  await page.getByRole('button', { name: '复制当前方案到 B', exact: true }).click();
+  await page.getByRole('button', { name: '用 A 覆盖 B', exact: true }).click();
   await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
   await pickCiv(page, '#market-civ-b', 'Saracens');
   await expect(page.getByRole('checkbox', { name: /已研究行会/ })).toBeDisabled();
@@ -56,7 +56,7 @@ test('市场买卖预算（#215）：顺序失败提示、A/B 双方案萨拉森
   // 坏链拦截与重置
   await openHash('/market?v=2&state=bad', { ready: '[role="alert"]' });
   await expect(page.getByRole('alert')).toContainText('方案链接无效');
-  await page.getByRole('button', { name: '重置', exact: true }).click();
+  await page.getByRole('button', { name: '重置两案', exact: true }).click();
   await expect(page.getByTestId('market-result')).toBeVisible();
 });
 

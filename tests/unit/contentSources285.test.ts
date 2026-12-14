@@ -5,6 +5,7 @@ import { validateDocument } from '../../scripts/content-schema.mjs';
 const directory = 'data/content/';
 const fixedStructureCases: readonly { name: string; path: readonly (string | number)[] }[] = [
   { name: 'civ-formations', path: [0, 'privateCsv'] },
+  { name: 'civ-formation-counters', path: ['privateCsv'] },
   { name: 'timelines/civs', path: ['privateCsv'] },
   { name: 'timelines/units', path: ['privateCsv'] },
   { name: 'timelines/buildings', path: ['privateCsv'] },

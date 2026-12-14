@@ -22,7 +22,7 @@ import {
   type MarkerShape,
   type VillagerShape,
 } from './timelineChartModel';
-import { mmss, rowTime, type Bottleneck, type TimelineView } from './timelineModel';
+import { mmss, type Bottleneck, type TimelineView } from './timelineModel';
 
 export type ChartKeyAction = 'left' | 'right' | 'shift-left' | 'shift-right' | 'home' | 'end' | 'escape';
 
@@ -81,7 +81,7 @@ export function TimelineChartSvg({
   onKeyStep,
 }: TimelineChartSvgProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const draggingPointerId = useRef<number | null>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; locked: 'none' | 'horizontal' | 'vertical'; isMouse: boolean } | null>(null);
   const [chartW, setChartW] = useState(680);
   const uid = useId().replace(/:/g, '');
 
@@ -148,7 +148,7 @@ export function TimelineChartSvg({
     const topMeta = new Map<string, { text: string; tone: 'focus' | 'accent' | 'warn' | 'bad' | 'link' }>();
     const topCands: LabelCandidate[] = [];
     const selStepObj = selectedStep !== null ? tl.steps[selectedStep] : undefined;
-    const selStepSec = selStepObj ? Math.min(axisEnd, rowTime(selStepObj)) : null;
+    const selStepSec = selStepObj ? Math.min(axisEnd, selStepObj.startAt) : null;
     if (selStepSec !== null && selectedStep !== null) {
       const text = `第 ${selectedStep + 1} 步`;
       topMeta.set('sel-step', { text, tone: 'focus' });
@@ -199,26 +199,46 @@ export function TimelineChartSvg({
 
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    onLockSec(secFromClientX(e.clientX, e.currentTarget));
-    if (e.pointerType !== 'mouse') {
-      draggingPointerId.current = e.pointerId;
+    if (e.pointerType === 'mouse') {
+      dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'horizontal', isMouse: true };
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 合成事件兜底 */ }
+      onLockSec(secFromClientX(e.clientX, e.currentTarget));
+      return;
     }
+    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'none', isMouse: false };
   };
 
   const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType === 'mouse') {
-      if (cursorMode !== 'locked') onHoverSec(secFromClientX(e.clientX, e.currentTarget));
-    } else if (draggingPointerId.current === e.pointerId) {
+    const d = dragRef.current;
+    if (d && d.pointerId === e.pointerId) {
+      if (d.locked === 'vertical') return;
+      if (d.locked === 'none') {
+        const dx = Math.abs(e.clientX - d.startX);
+        const dy = Math.abs(e.clientY - d.startY);
+        if (Math.max(dx, dy) < 7) return;
+        if (dy > dx) {
+          d.locked = 'vertical';
+          return;
+        }
+        d.locked = 'horizontal';
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 合成事件兜底 */ }
+      }
       onLockSec(secFromClientX(e.clientX, e.currentTarget));
+      return;
+    }
+    if (e.pointerType === 'mouse' && cursorMode !== 'locked') {
+      onHoverSec(secFromClientX(e.clientX, e.currentTarget));
     }
   };
 
   const handlePointerEnd = (e: PointerEvent<SVGSVGElement>) => {
-    if (draggingPointerId.current === e.pointerId) {
-      draggingPointerId.current = null;
-      try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 忽略 */ }
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    if (!d.isMouse && d.locked === 'none' && e.type === 'pointerup') {
+      onLockSec(secFromClientX(e.clientX, e.currentTarget));
     }
+    try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 忽略 */ }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -272,6 +292,7 @@ export function TimelineChartSvg({
     >
       <svg
         className="tlc-svg"
+        style={{ touchAction: 'pan-y' }}
         viewBox={`0 0 ${chartW} ${SVG_H}`}
         width="100%"
         height={SVG_H}

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Locator, type Page } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const BOLAS_ID = 'mapuche-kona-bolas';
 const SLINGER_ID = 'mapuche-kona-slinger';
@@ -14,14 +15,14 @@ const BOLAS_WEAKNESS = '科那缺血统与全部骑甲，开伤员增伤仍忌�
 const SLINGER_WEAKNESS = '科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯';
 const TARGET_WEAKNESS = '长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。';
 const TARGET_ROUTE = `/formations?civ=Mapuche&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
-const IMPERIAL_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '211', '212', '219', '602'];
-const CASTLE_DUEL_TECHS = ['67', '68', '199', '200', '211', '212'];
 const FULL_PRESET_EXTRA = ['93', '1379', '1380'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const routeUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Mapuche&route=${id}$`);
+const tabUrl = (id: string, age: 3 | 4) => new RegExp(`#\\/formations\\?civ=Mapuche&age=${age}&route=${id}$`);
 
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
@@ -36,16 +37,16 @@ function expectImperialDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Mapuche');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(IMPERIAL_DUEL_TECHS);
-  expect(decoded.input.a.techs).toHaveLength(13);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.techs).not.toContain('1379');
   expect(decoded.input.a.techs).not.toContain('1380');
   expect(decoded.input.a.rows).toEqual([
-    { uid: '2571', qty: '10' },
-    { uid: '359', qty: '10' },
+    { uid: '2571', qty: '15' },
+    { uid: '359', qty: '15' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('2568');
   expect(decoded.input.a.buildings).toBeUndefined();
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 function expectCastleDuelQuery(params: URLSearchParams, secondUid: string): void {
@@ -54,11 +55,12 @@ function expectCastleDuelQuery(params: URLSearchParams, secondUid: string): void
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Mapuche');
   expect(decoded.input.a.age).toBe('3');
-  expect(decoded.input.a.techs).toEqual(CASTLE_DUEL_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '2566', qty: '10' },
-    { uid: secondUid, qty: '10' },
+    { uid: '2566', qty: '15' },
+    { uid: secondUid, qty: '15' },
   ]);
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '3', techs: [], rows: [{ uid: '38', qty: '10' }] });
 }
 
 type DecodedProduction = {
@@ -106,10 +108,11 @@ function expectCastleProductionQuery(params: URLSearchParams, secondUid: number)
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Mapuche formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Mapuche formation production href');
   return { duel, production };
 }
 
@@ -162,29 +165,24 @@ async function expectNoClippedKeyText(page: Page, label: string): Promise<void> 
 
 async function expectImperialPanel(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
-  const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(BOLAS_TITLE);
-  await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SLINGER_TITLE);
-  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(TARGET_TITLE);
-  await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
+  await expect(result.getByRole('tab')).toHaveCount(0);
   await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
 
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel).toHaveAttribute('id', `formation-panel-${TARGET_ID}`);
-  await expect(panel).toHaveAttribute('role', 'tabpanel');
-  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${TARGET_ID}`);
-  await expect(page.locator('[role="tabpanel"]')).toHaveCount(1);
+  expect(await panel.getAttribute('id')).toBeNull();
+  expect(await panel.getAttribute('role')).toBeNull();
+  expect(await panel.getAttribute('aria-labelledby')).toBeNull();
+  await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
   await expect(panel.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('必配主力');
+  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
   await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
   const choices = panel.locator('.formation-choice');
   await expect(choices).toHaveCount(2);
   await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
   await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
   await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
@@ -196,10 +194,9 @@ async function expectImperialPanel(page: Page): Promise<void> {
   expect(entityIds).toEqual([`formation-${TARGET_ID}-unit-2571`, `formation-${TARGET_ID}-unit-359`, `formation-${TARGET_ID}-unit-2568`]);
   expect(new Set(entityIds).size).toBe(entityIds.length);
   await expect(panel.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-primary')).toContainText('单位 PK 实算');
-  await expect(panel.locator('.formation-action-secondary')).toContainText('持续生产测算');
-  await expect(panel.locator('.formation-action-hint')).toContainText('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm')).toContainText('确认生产建筑');
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
 async function expectEntityRoundTrip(page: Page, entity: Locator, uid: number, zh: string, routePattern: RegExp): Promise<void> {
@@ -249,7 +246,7 @@ async function mixedCombatSnapshot(page: Page): Promise<string[]> {
 
 const mixedATechs = (page: Page) => decodeMixedDuel(hashParams(page)).input.a.techs;
 
-test('马普切三条旧锚点单向落地、中性入口、三路线键盘循环与帝王卡结构回焦', async ({ page, openHash }) => {
+test('马普切三条旧锚点单向落地、封建默认入口、城堡双签键盘循环与帝王单卡回焦', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   const viewport = { width: 1280, height: 900 };
   for (const id of [TARGET_ID, BOLAS_ID, SLINGER_ID]) {
@@ -265,36 +262,35 @@ test('马普切三条旧锚点单向落地、中性入口、三路线键盘循�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Mapuche$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
-  await expect(page.locator(`#formation-${BOLAS_ID}`)).toBeVisible();
+  await expect(page.locator('#formation-mapuche-feudal-archers')).toBeVisible();
 
-  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport });
-  await expectImperialPanel(page);
+  await openHash(`/formations?civ=Mapuche&route=${BOLAS_ID}`, { ready: `#formation-${BOLAS_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(BOLAS_TITLE);
+  await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SLINGER_TITLE);
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(SLINGER_ID));
+  await expect(page).toHaveURL(tabUrl(SLINGER_ID, 3));
   await expect(tabs.nth(1)).toBeFocused();
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(TARGET_ID));
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(routeUrl(BOLAS_ID));
+  await expect(page).toHaveURL(tabUrl(BOLAS_ID, 3));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(routeUrl(TARGET_ID));
-  await expect(tabs.nth(2)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(SLINGER_ID, 3));
+  await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page).toHaveURL(routeUrl(BOLAS_ID));
+  await expect(page).toHaveURL(tabUrl(BOLAS_ID, 3));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(routeUrl(TARGET_ID));
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-  await expectImperialPanel(page);
+  await expect(page).toHaveURL(tabUrl(SLINGER_ID, 3));
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
 
+  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport });
+  await expectImperialPanel(page);
   const initialActions = await readActionHrefs(page);
   for (const [uid, zh] of [
     [2571, '精锐掷石绳骑兵'],
@@ -324,7 +320,7 @@ test('马普切两条旧城堡线双宽冷开、等价带入与单位往返独�
       const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
       expect(entityIds).toEqual([`formation-${route.id}-unit-2566`, `formation-${route.id}-unit-${route.second}`]);
       const actions = await readActionHrefs(page);
-      expectCastleDuelQuery(queryFromHref(actions.duel), String(route.second));
+      expect(actions.duel).toBeNull();
       expectCastleProductionQuery(queryFromHref(actions.production), route.second);
       if (width === 1280) {
         for (const [uid, zh] of [
@@ -334,6 +330,10 @@ test('马普切两条旧城堡线双宽冷开、等价带入与单位往返独�
           await expectEntityRoundTrip(page, page.locator(`#formation-${route.id}-unit-${uid}`), uid, zh, routeUrl(route.id));
           await expect(page.locator(`#formation-${route.other}-unit-${uid}`)).toHaveCount(0);
         }
+        await openHash(`/formations?civ=Mapuche&route=${route.id}&kind=rush&eg=1`, { ready: '#fm-duel', viewport });
+        const enemyActions = await readActionHrefs(page);
+        expect(enemyActions.duel).toBeTruthy();
+        expectCastleDuelQuery(queryFromHref(enemyActions.duel!), String(route.second));
       }
     }
   }
@@ -341,10 +341,11 @@ test('马普切两条旧城堡线双宽冷开、等价带入与单位往返独�
 
 test('马普切帝王路线单位 PK 实点带入、布图马普独立勾选与三档科技预设', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const actions = await readActionHrefs(page);
-  expectImperialDuelQuery(queryFromHref(actions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(actions.duel).toBeTruthy();
+  expectImperialDuelQuery(queryFromHref(actions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectImperialDuelQuery(hashParams(page));
@@ -353,8 +354,8 @@ test('马普切帝王路线单位 PK 实点带入、布图马普独立勾选与�
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '2571');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
   const beforeCostOnly = await mixedCombatSnapshot(page);
@@ -369,13 +370,10 @@ test('马普切帝王路线单位 PK 实点带入、布图马普独立勾选与�
   await expect(ballistics).not.toBeChecked();
 
   await butalmapu.check();
-  await expect.poll(() => mixedATechs(page)).toHaveLength(14);
-  expect(mixedATechs(page)).toContain('1380');
-  expect(mixedATechs(page)).not.toContain('1379');
-  expect(mixedATechs(page)).not.toContain('93');
+  await expect.poll(() => mixedATechs(page)).toEqual(['1380']);
   expect(await mixedCombatSnapshot(page)).toEqual(beforeCostOnly);
   await butalmapu.uncheck();
-  await expect.poll(() => mixedATechs(page)).toHaveLength(13);
+  await expect.poll(() => mixedATechs(page)).toEqual([]);
 
   await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expect.poll(() => mixedATechs(page)).toHaveLength(16);
@@ -400,7 +398,7 @@ test('马普切帝王路线持续生产实点带入、布图马普价格边界�
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
   expectImperialProductionQuery(queryFromHref(initialActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectImperialProductionQuery(hashParams(page));
@@ -443,7 +441,7 @@ test('马普切帝王路线持续生产实点带入、布图马普价格边界�
   const restoredActions = await readActionHrefs(page);
   expect(restoredActions).toEqual(initialActions);
   expectImperialProductionQuery(queryFromHref(restoredActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectImperialProductionQuery(hashParams(page));
 });
@@ -480,7 +478,7 @@ test.describe('马普切阵容分包失败与重试恢复', () => {
     await openHash(TARGET_ROUTE, { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留马普切和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留马普切、封建时代和所选路线。');
     await expect(page.getByRole('button', { name: '重试', exact: true })).toBeEnabled();
     failMod = false;
     await page.getByRole('button', { name: '重试', exact: true }).click();

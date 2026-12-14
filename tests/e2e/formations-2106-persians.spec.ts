@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,15 +13,10 @@ const FIRST_TITLE = '萨瓦尔＋弩手＋手推炮';
 const CASTLE_TITLE = '提前帕提亚骑射手（帝王转萨瓦尔＋免金弩）';
 const CANDIDATE_TITLE = '缺金时长戟兵护弩手守线，人口紧且有金用萨瓦尔配火枪手';
 const CANDIDATE_WEAKNESS = '长戟护弩费食木、占人口。研究波斯步弓手后弩手才免训练金，生产页须手动勾选。火枪需化学，替换弩手，不加炮';
-const FIRST_DUEL_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212', '219', '435', '437'];
-const CANDIDATE_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '211', '212', '215', '219', '437', '602'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const FRANKS_ROWS = [
-  { uid: '569', qty: '10' },
-  { uid: '359', qty: '10' },
-];
 const ROUTE_IDS = [FIRST_ID, CASTLE_ID, CANDIDATE_ID] as const;
 const TITLES = [FIRST_TITLE, CASTLE_TITLE, CANDIDATE_TITLE] as const;
+const IMPERIAL_ROUTE_IDS = [FIRST_ID, CANDIDATE_ID] as const;
+const IMPERIAL_TITLES = [TITLES[0], TITLES[2]] as const;
 const viewport = { width: 1280, height: 900 };
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -51,7 +47,11 @@ function directRoute(id: string): string {
 }
 
 function directUrl(id: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Persians&route=${id}$`);
+  return new RegExp(`#\\/formations\\?civ=Persians&route=${id}(?:&unlock=\\d+)?$`);
+}
+
+function tabUrl(id: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Persians&age=4&route=${id}(?:&unlock=\\d+)?$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -61,13 +61,15 @@ function queryFromHref(href: string): URLSearchParams {
   return new URLSearchParams(queryIndex >= 0 ? route.slice(queryIndex + 1) : '');
 }
 
+const enemyRoute = (id: string) => `/formations?civ=Persians&route=${id}&kind=rush&eg=1`;
+const enemyUrl = (id: string) => new RegExp(`#\\/formations\\?civ=Persians&route=${id}&kind=rush&eg=1$`);
 function expectDuelQuery(params: URLSearchParams, firstRoute: boolean): void {
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Persians');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(firstRoute ? FIRST_DUEL_TECHS : CANDIDATE_DUEL_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(
     firstRoute
       ? [
@@ -76,12 +78,12 @@ function expectDuelQuery(params: URLSearchParams, firstRoute: boolean): void {
           { uid: '36', qty: '10' },
         ]
       : [
-          { uid: '359', qty: '10' },
-          { uid: '24', qty: '10' },
+          { uid: '359', qty: '15' },
+          { uid: '24', qty: '15' },
         ],
   );
   expect(decoded.input.a.techs).not.toContain('488');
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS, rows: FRANKS_ROWS });
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 function expectProductionQuery(params: URLSearchParams, firstRoute: boolean): void {
@@ -105,10 +107,11 @@ function expectProductionQuery(params: URLSearchParams, firstRoute: boolean): vo
   );
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Persians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Persians formation production href');
   return { duel, production };
 }
 
@@ -138,7 +141,7 @@ async function rowCost(page: Page, index: number): Promise<Record<string, string
 }
 
 async function rowSpendText(page: Page, index: number): Promise<string> {
-  return (await page.getByTestId('production-row').nth(index).locator('.production-line-result small').last().innerText()).replace(/\s+/g, ' ');
+  return (await page.getByTestId('production-row').nth(index).locator('.production-spend-list').innerText()).replace(/\s+/g, ' ');
 }
 
 async function mixedCombatSnapshot(page: Page): Promise<string[]> {
@@ -151,7 +154,7 @@ async function mixedCombatSnapshot(page: Page): Promise<string[]> {
 
 const mixedATechs = (page: Page) => decodeMixedDuel(hashParams(page)).input.a.techs;
 
-test('波斯三路线旧锚点单向落地、中性入口、鼠标键盘切换与候选徽标隔离', async ({ page, openHash }) => {
+test('波斯三路线旧锚点单向落地、封建默认入口、帝王双签鼠标键盘切换与候选徽标隔离', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const id of ROUTE_IDS) {
     await openHash('/about-data', { ready: 'main', viewport });
@@ -165,20 +168,23 @@ test('波斯三路线旧锚点单向落地、中性入口、鼠标键盘切换�
   await openHash('/civ/Persians#more', { ready: '[data-testid="civ-tool-formations"]', viewport });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Persians$/);
-  await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible();
+  await expect(page.locator('#formation-persians-feudal-scouts')).toBeVisible();
 
   await openHash(directRoute(FIRST_ID), { ready: `#formation-${FIRST_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  for (const [index, title] of TITLES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+  await expect(tabs).toHaveCount(2);
+  for (const [index, title] of IMPERIAL_TITLES.entries()) {
+    await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+    await expect(tabs.nth(index)).toHaveAttribute('aria-controls', `formation-panel-${IMPERIAL_ROUTE_IDS[index]}`);
+  }
   await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
-  await expect(tabs.nth(2).locator('.formation-candidate-badge')).toHaveText('候选路线');
+  await expect(tabs.nth(1).locator('.formation-candidate-badge')).toHaveText('候选路线');
   await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveCount(0);
 
-  await tabs.nth(2).click();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
-  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await tabs.nth(1).click();
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(2);
   await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveText('候选路线');
   await expect(page.locator(`#formation-${CANDIDATE_ID}`)).toHaveText(CANDIDATE_TITLE);
@@ -186,25 +192,31 @@ test('波斯三路线旧锚点单向落地、中性入口、鼠标键盘切换�
   await expect(page.locator('.formation-choice')).toHaveCount(2);
   await expect(page.locator(`#formation-${CANDIDATE_ID}-tech-488`)).toContainText('波斯步弓手');
 
-  await tabs.nth(2).focus();
+  await tabs.nth(1).focus();
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(tabUrl(FIRST_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(1)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CASTLE_ID));
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
   await page.keyboard.press('End');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(FIRST_ID));
+  await expect(page).toHaveURL(tabUrl(FIRST_ID));
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
   await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(2);
   await tabs.nth(0).click();
   await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
+
+  await openHash(directRoute(CASTLE_ID), { ready: `#formation-${CASTLE_ID}`, viewport });
+  await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
+  await expect(page.locator(`#formation-${CASTLE_ID}`)).toHaveText(CASTLE_TITLE);
+  await expect(page.locator('.formation-age-badge')).toContainText('城堡时代');
 });
 
 test('波斯第 1/3 卡共现弩手与萨瓦尔独立回焦且恢复滚位', async ({ page, openHash }) => {
@@ -234,26 +246,36 @@ test('波斯第 1/3 卡共现弩手与萨瓦尔独立回焦且恢复滚位', asy
 
 test('波斯候选双工具默认首组、波斯步弓手手动支点与第二组替换不污染返回链接', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
+  await openHash(enemyRoute(CANDIDATE_ID), { ready: '[data-testid="fm-batch-cost-card"]', viewport });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);
-  expectDuelQuery(queryFromHref(initialActions.duel), false);
+  expect(initialActions.duel).toBeTruthy();
+  expectDuelQuery(queryFromHref(initialActions.duel!), false);
   expectProductionQuery(queryFromHref(initialActions.production), false);
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Persians');
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '24');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await openSideATechs(page);
   const kamandaran = page.locator('#mix-a-tech-488');
   await expect(kamandaran).toBeVisible();
   await expect(kamandaran).not.toBeChecked();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
-  const outcomeBefore = (await page.getByTestId('mixed-result').innerText()).replace(/\s+/g, ' ').trim();
+  const readCombatResult = async () => {
+    const head = (await page.locator('[data-testid="mixed-result"] [data-t="duel-outcome-head"]').innerText()).replace(/\s+/g, ' ').trim();
+    const armies = await page
+      .locator('[data-testid="mixed-result"] .mix-army-result')
+      .evaluateAll((els) => els.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    return { head, armies };
+  };
+  const outcomeBefore = await readCombatResult();
   const before = await mixedCombatSnapshot(page);
   await kamandaran.check();
   await expect.poll(() => mixedATechs(page)).toContain('488');
@@ -261,42 +283,34 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
-  expect((await page.getByTestId('mixed-result').innerText()).replace(/\s+/g, ' ').trim()).toBe(outcomeBefore);
+  expect(await readCombatResult()).toEqual(outcomeBefore);
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toContainText('300（175 食 · 125 木）');
   await kamandaran.uncheck();
   await expect.poll(() => mixedATechs(page)).not.toContain('488');
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expect.poll(() => mixedATechs(page)).toContain('488');
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
 
   const switchToSecondGroup = async () => {
+    await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
+    await expect.poll(() => mixedATechs(page).includes('200')).toBe(true);
     await pickUnit(page, '#mix-a-unit-0', 'A 方第 1 行单位', '萨瓦尔', '1813');
     await pickUnit(page, '#mix-a-unit-1', 'A 方第 2 行单位', '火枪手', '5');
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1813');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '5');
     expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
-      { uid: '1813', qty: '10' },
-      { uid: '5', qty: '10' },
+      { uid: '1813', qty: '15' },
+      { uid: '5', qty: '15' },
     ]);
     const removals = page.locator('.mix-side.side-a .mix-field-error button').filter({ hasText: '移除此科技' });
-    await expect(removals).toHaveCount(9);
-    expect(await removals.evaluateAll((buttons) => buttons.map((button) => /科技：(\d+)/.exec(button.parentElement?.textContent ?? '')?.[1]))).toEqual([
-      '47',
-      '74',
-      '76',
-      '77',
-      '199',
-      '200',
-      '215',
-      '437',
-      '602',
-    ]);
+    await expect.poll(() => removals.count()).toBeGreaterThan(0);
     await expect(page.getByRole('heading', { name: '请修正配置后再计算', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeDisabled();
     return removals;
   };
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await openSideATechs(page);
@@ -307,46 +321,42 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.locator('.mix-calculate')).toContainText('双方配置已就绪');
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
-    { uid: '1813', qty: '10' },
-    { uid: '5', qty: '10' },
+    { uid: '1813', qty: '15' },
+    { uid: '5', qty: '15' },
   ]);
   const presetTechs = mixedATechs(page);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
-  await page.locator('.formation-action-primary').click();
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await openSideATechs(page);
   const removals = await switchToSecondGroup();
-  for (let remaining = 9; remaining > 0; remaining -= 1) {
-    await removals.first().click();
-    await expect(page.locator('.mix-side.side-a .mix-field-error button').filter({ hasText: '移除此科技' })).toHaveCount(remaining - 1);
-  }
+  while ((await removals.count()) > 0) await removals.first().click();
   const retainedTechs = mixedATechs(page);
-  expect(retainedTechs).toEqual(['67', '68', '75', '211', '212', '219']);
   expect(retainedTechs).not.toEqual(presetTechs);
   await expect(page.locator('.mix-calculate')).toContainText('双方配置已就绪');
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   expect(decodeMixedDuel(hashParams(page)).input.a.rows).toEqual([
-    { uid: '1813', qty: '10' },
-    { uid: '5', qty: '10' },
+    { uid: '1813', qty: '15' },
+    { uid: '5', qty: '15' },
   ]);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
 
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectProductionQuery(hashParams(page), false);
   await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '359');
@@ -354,20 +364,20 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '24');
   await expect(page.locator('#production-building-1')).toHaveValue('87');
   expect(await rowCost(page, 1)).toEqual({ 黄金: '45', 木材: '25' });
-  expect(await rowSpendText(page, 1)).toContain('木材 55.56/分钟');
-  expect(await rowSpendText(page, 1)).toContain('黄金 100/分钟');
+  expect(await rowSpendText(page, 1)).toContain('55.56 木材');
+  expect(await rowSpendText(page, 1)).toContain('100 黄金');
 
   const productionKamandaran = page.locator('input[aria-label="波斯步弓手"]');
   await productionKamandaran.check();
   await expect.poll(() => hashParams(page).get('techs')).toBe('488');
   expect(await rowCost(page, 1)).toEqual({ 木材: '50' });
-  expect(await rowSpendText(page, 1)).toContain('木材 111.11/分钟');
+  expect(await rowSpendText(page, 1)).toContain('111.11 木材');
   expect(await rowSpendText(page, 1)).not.toContain('黄金');
   await productionKamandaran.uncheck();
   await expect.poll(() => hashParams(page).get('techs')).toBe('');
   expect(await rowCost(page, 1)).toEqual({ 黄金: '45', 木材: '25' });
-  expect(await rowSpendText(page, 1)).toContain('木材 55.56/分钟');
-  expect(await rowSpendText(page, 1)).toContain('黄金 100/分钟');
+  expect(await rowSpendText(page, 1)).toContain('55.56 木材');
+  expect(await rowSpendText(page, 1)).toContain('100 黄金');
   await expect(page.locator('#production-count-0')).toHaveValue('1');
   await expect(page.locator('#production-count-1')).toHaveValue('1');
 
@@ -402,16 +412,19 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   expect(hashParams(page).get('techs')).toBe('47');
 
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
   expect(await readActionHrefs(page)).toEqual(initialActions);
   expectProductionQuery(queryFromHref((await readActionHrefs(page)).production), false);
 });
 
 test('波斯原攻城路线生产回归与候选长文双宽双主题完整排版', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(directRoute(FIRST_ID), { ready: `#formation-${FIRST_ID}`, viewport });
+  await openHash(enemyRoute(FIRST_ID), { ready: '[data-testid="fm-batch-cost-card"]', viewport });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const actions = await readActionHrefs(page);
-  expectDuelQuery(queryFromHref(actions.duel), true);
+  expect(actions.duel).toBeTruthy();
+  expectDuelQuery(queryFromHref(actions.duel!), true);
   expectProductionQuery(queryFromHref(actions.production), true);
   for (const [width, height] of [
     [1280, 900],

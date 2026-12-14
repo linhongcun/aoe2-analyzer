@@ -1,7 +1,7 @@
 /**
  * issue 2016：2D 战场回放总控组件（渲染期派生播放头重置 P1-1、零外层 key 卸载、超限/静态降级卡、复试与多局均值条）。
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
@@ -12,6 +12,7 @@ import { BattleReplayControls } from './BattleReplayControls';
 import { BattleReplayRetryBar } from './BattleReplayRetryBar';
 import { BattleReplaySides } from './BattleReplaySides';
 import { BattleStageCanvas } from './BattleStageCanvas';
+import { formatGameSeconds } from '../logic/duelTime';
 import '../battle-replay.css';
 
 const REPLAY_NOTE_2D =
@@ -52,11 +53,12 @@ export type BattleReplayProps =
       readonly isCustomSeed: boolean;
       readonly friendlyFireOnAllies?: boolean;
       readonly hasModeledSplash?: boolean;
-      readonly budgetMode?: 'r' | 'w';
+      readonly budgetMode?: 'r' | 'w' | 't';
       readonly showPendingOverlay?: boolean;
       readonly onRetrySeed?: () => void;
       readonly onResetSeed?: () => void;
       readonly batch?: UseSim2dBatchController;
+      readonly onSeekReady?: (seek: ((t: number) => void) | undefined) => void;
       readonly fallback?: never;
       readonly hasConfiguredBuildings?: never;
       readonly onRetry?: never;
@@ -66,6 +68,8 @@ export type BattleReplayProps =
       readonly envView?: DuelBattleEnvView;
       readonly hasConfiguredBuildings?: boolean;
       readonly onRetry?: () => void;
+      readonly onEditConfig?: () => void;
+      readonly editLabel?: string;
       readonly vm?: never;
       readonly activeSig?: never;
       readonly unitById?: never;
@@ -78,6 +82,7 @@ export type BattleReplayProps =
       readonly onRetrySeed?: never;
       readonly onResetSeed?: never;
       readonly batch?: never;
+      readonly onSeekReady?: never;
     };
 
 export function BattleReplay(props: BattleReplayProps) {
@@ -87,6 +92,8 @@ export function BattleReplay(props: BattleReplayProps) {
     const isWorkerError = fb.kind === 'worker-error';
     const isTimeout = Boolean(fb.isTimeout);
     const fbEnv = props.envView;
+    const overSide = fb.side ?? (fb.na > fb.limit ? 'a' : fb.nb > fb.limit ? 'b' : undefined);
+    const overCount = overSide === 'a' ? fb.na : overSide === 'b' ? fb.nb : Math.max(fb.na, fb.nb);
     return (
       <section className="battle-replay br-fallback ds-card" aria-label="2D 战场回放" data-t="battle-replay">
         <div className="br-head ds-row-wrap-between">
@@ -114,42 +121,55 @@ export function BattleReplay(props: BattleReplayProps) {
           {isOverCap ? (
             <>
               <strong>
-                单侧人数超过 2D 逐单位仿真上限（每侧最多 <span className="num nw">{fb.limit} 人</span>），暂不绘制 2D 战场回放
+                {overSide ? `${overSide.toUpperCase()} 方` : '单侧'} <span className="num nw">{overCount}</span>{' '}
+                {props.hasConfiguredBuildings ? '个实体' : '人'}，超过每侧 <span className="num nw">{fb.limit}</span> 个实体的上限。
               </strong>
               <p>
-                当前对阵规模为 <span className="num nw">A {fb.na} vs B {fb.nb}</span>，已超过 2D 逐单位仿真单侧上限（每侧最多{' '}
-                <span className="num nw">{fb.limit} 个单位</span>）。
+                当前对阵规模为{' '}
+                <span className="num nw">
+                  A {fb.na} vs B {fb.nb}
+                </span>
+                ，本局未取得 2D 轨迹，暂不绘制 2D 战场回放。
               </p>
               <p>
-                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地坡度、散阵/窄口与复杂微操）即时算出；将单侧人数调至{' '}
+                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似；不计高地、阵型地形、友伤与 2D 专属机制）即时算出；将单侧人数调至{' '}
                 <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放、真实远程溅射友伤与战场环境实算。
               </p>
               {props.hasConfiguredBuildings && (
                 <p className="br-fallback-bldg-warn" data-t="replay-fallback-buildings">
-                  当前已回落快速解析引擎，所配防御建筑与驻军未计入本场战果，调至 <span className="num nw">≤ {fb.limit} 人</span>
+                  仅计算野战部队，建筑和驻军未计入；调至 <span className="num nw">≤ {fb.limit} 人</span>
                   （含可战斗驻军与建筑座数）可启用含建筑 2D 仿真。
                 </p>
               )}
               {fbEnv && !fbEnv.isDefault && (
-                <p data-t="replay-fallback-env">
-                  当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。
-                </p>
+                <p data-t="replay-fallback-env">当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。</p>
+              )}
+              {props.onEditConfig && (
+                <div className="br-fallback-actions">
+                  <button type="button" className="br-sub-btn ds-surface" data-t="replay-fallback-edit" onClick={props.onEditConfig}>
+                    <Icon name="arrow-up" />
+                    <span>{props.editLabel ?? `修改 ${overSide?.toUpperCase() ?? '当前'} 方数量`}</span>
+                  </button>
+                </div>
               )}
             </>
           ) : isWorkerError ? (
             <>
-              <strong>{isTimeout ? '2D 后台推演超时，已回落快速解析引擎' : '2D 后台推演异常，已回落快速解析引擎'}</strong>
+              <strong>{isTimeout ? '后台计算超时，已使用开阔平地快速解析。' : '后台异常，已使用开阔平地快速解析。'}</strong>
               <p>
-                当前对阵规模为 <span className="num nw">A {fb.na} vs B {fb.nb}</span>，本次 2D 逐单位推演
-                {isTimeout ? '未在保护时限内完成' : '未能正常完成'}，暂不绘制 2D 战场回放，后台计算线程已自动重置。
+                当前对阵规模为{' '}
+                <span className="num nw">
+                  A {fb.na} vs B {fb.nb}
+                </span>
+                ，本次 2D 逐单位推演
+                {isTimeout ? '未在保护时限内完成' : '未能正常完成'}。本局未取得 2D 轨迹，后台计算线程已自动重置。
               </p>
               <p>
-                上方胜负、残兵与战损已自动改由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地、窄口与复杂微操）即时算出；可重新尝试 2D 推演，或适当减少兵力规模后重算。
+                上方胜负、残兵与战损已自动改由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地、窄口与复杂微操）即时算出；可重新尝试 2D
+                推演，或适当减少兵力规模后重算。
               </p>
               {fbEnv && !fbEnv.isDefault && (
-                <p data-t="replay-fallback-env">
-                  当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。
-                </p>
+                <p data-t="replay-fallback-env">当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。</p>
               )}
               {props.onRetry && (
                 <div className="br-fallback-actions">
@@ -164,11 +184,17 @@ export function BattleReplay(props: BattleReplayProps) {
             <>
               <strong>当前对阵暂不适用 2D 逐单位战场仿真</strong>
               <p>{fb.detailText}</p>
-              <p>下方保留既有伤害拆解与对照结果；更换为具正常碰撞与重复普攻的战斗单位即可启用 2D 逐单位仿真与回放。</p>
+              <p>静态对照为平地理论攻击，不计接近、治疗与招降；下方保留既有伤害拆解与对照结果。更换为有普通攻击的常规单位即可重新尝试 2D。</p>
               {fbEnv && !fbEnv.isDefault && (
-                <p data-t="replay-fallback-env">
-                  当前已选战场环境（{fbEnv.shortLabel}）在静态对照回落口径下暂不计入（分享链接已保留所选参数）。
-                </p>
+                <p data-t="replay-fallback-env">当前已选战场环境（{fbEnv.shortLabel}）在静态对照回落口径下暂不计入（分享链接已保留所选参数）。</p>
+              )}
+              {props.onEditConfig && (
+                <div className="br-fallback-actions">
+                  <button type="button" className="br-sub-btn ds-surface" data-t="replay-fallback-edit" onClick={props.onEditConfig}>
+                    <Icon name="arrow-up" />
+                    <span>{props.editLabel ?? '修改当前配置'}</span>
+                  </button>
+                </div>
               )}
             </>
           )}
@@ -191,6 +217,7 @@ export function BattleReplay(props: BattleReplayProps) {
       onRetrySeed={props.onRetrySeed}
       onResetSeed={props.onResetSeed}
       batch={props.batch}
+      onSeekReady={props.onSeekReady}
     />
   );
 }
@@ -208,6 +235,7 @@ function BattleReplay2DStage({
   onRetrySeed,
   onResetSeed,
   batch,
+  onSeekReady,
 }: {
   readonly vm: Sim2dReplayViewModel;
   readonly activeSig: string;
@@ -216,16 +244,18 @@ function BattleReplay2DStage({
   readonly isCustomSeed: boolean;
   readonly friendlyFireOnAllies?: boolean;
   readonly hasModeledSplash?: boolean;
-  readonly budgetMode?: 'r' | 'w';
+  readonly budgetMode?: 'r' | 'w' | 't';
   readonly showPendingOverlay?: boolean;
   readonly onRetrySeed?: () => void;
   readonly onResetSeed?: () => void;
   readonly batch?: UseSim2dBatchController;
+  readonly onSeekReady?: (seek: ((t: number) => void) | undefined) => void;
 }) {
   // P1-1：渲染期派生播放头重置（零外层 key 卸载，零 set-state-in-effect）
   const [playback, setPlayback] = useState<{ sig: string; time: number; playing: boolean }>({ sig: activeSig, time: 0, playing: false });
   const [speed, setSpeed] = useState(1);
   const [showBuildingRanges, setShowBuildingRanges] = useState(true);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const activePlayback = playback.sig === activeSig ? playback : { sig: activeSig, time: 0, playing: false };
   const duration = vm.summary.duration;
@@ -253,6 +283,19 @@ function BattleReplay2DStage({
   const frameIndex = findSim2dFrameIndex(vm.replay.times, clampedTime);
   const metrics = getSim2dFrameMetrics(vm, frameIndex);
 
+  const seekTo = useCallback(
+    (nextT: number) => {
+      const clamped = Math.max(0, Math.min(duration, nextT));
+      setPlayback({ sig: activeSig, time: clamped, playing: false });
+    },
+    [activeSig, duration],
+  );
+
+  useEffect(() => {
+    onSeekReady?.(seekTo);
+    return () => onSeekReady?.(undefined);
+  }, [onSeekReady, seekTo]);
+
   const togglePlay = () =>
     setPlayback((prev) => {
       const curTime = prev.sig === activeSig ? prev.time : 0;
@@ -265,7 +308,7 @@ function BattleReplay2DStage({
     });
 
   return (
-    <section className="battle-replay ds-card" aria-label="2D 战场回放" data-t="battle-replay">
+    <section className={`battle-replay ds-card${detailsOpen ? ' is-details-open' : ''}`} aria-label="2D 战场回放" data-t="battle-replay">
       <div className="br-head ds-row-wrap-between">
         <div className="br-head-left ds-row-wrap">
           <h3 className="duel-replay-title">2D 战场回放</h3>
@@ -296,9 +339,13 @@ function BattleReplay2DStage({
             )}
           </span>
           <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs">
-            时刻{' '}
+            当前{' '}
             <span className="num nw" data-t="replay-time">
-              {Number(metrics.t.toFixed(2))} / {Number(duration.toFixed(2))} 秒
+              {formatGameSeconds(metrics.t)} 秒
+            </span>{' '}
+            / 终局{' '}
+            <span className="num nw" data-t="replay-duration">
+              {formatGameSeconds(duration)} 秒
             </span>
           </span>
         </div>
@@ -306,15 +353,33 @@ function BattleReplay2DStage({
 
       <BattleStageCanvas vm={vm} metrics={metrics} showBuildingRanges={showBuildingRanges} showPendingOverlay={showPendingOverlay} />
       <BattleReplaySides vm={vm} metrics={metrics} unitById={unitById} budgetMode={budgetMode} />
+      <button
+        type="button"
+        className="br-details-toggle"
+        data-t="replay-details-toggle"
+        aria-expanded={detailsOpen}
+        aria-controls="br-frame-details"
+        onClick={() => {
+          setPlayback((prev) => ({ sig: activeSig, time: prev.sig === activeSig ? prev.time : 0, playing: false }));
+          setDetailsOpen((open) => {
+            const next = !open;
+            if (!next) requestAnimationFrame(() => document.querySelector('[data-t="replay-stage-canvas"]')?.scrollIntoView({ block: 'center' }));
+            return next;
+          });
+        }}
+      >
+        {detailsOpen ? '收起并返回战场' : '当前帧明细与图例'}
+      </button>
       <BattleReplayControls
         duration={duration}
         time={metrics.t}
+        frameTimes={vm.replay.times}
         playing={playing}
         speed={speed}
         phaseLabel={metrics.phase.label}
         markers={vm.markers}
         activeMarkerIndex={metrics.activeMarkerIndex}
-        onSeek={(nextT) => setPlayback({ sig: activeSig, time: nextT, playing: false })}
+        onSeek={seekTo}
         onTogglePlay={togglePlay}
         onReplay={() => setPlayback({ sig: activeSig, time: 0, playing: true })}
         onSpeedChange={setSpeed}

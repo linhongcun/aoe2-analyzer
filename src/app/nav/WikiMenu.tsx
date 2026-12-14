@@ -2,9 +2,16 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { WIKI_MENU_KEYS, WIKI_MENU_SECTIONS, sectionOf } from '../../shared/nav/sections';
 import { moveRovingFocus } from '../../shared/ui/focusTrap';
+import { requestInAppLeave } from '../../shared/utils/inAppLeaveGuard';
 import { Icon } from '../../shared/ui/Icon';
 
-export function WikiMenu({ path }: { path: string }) {
+export function WikiMenu({
+  path,
+  onNavigateForward,
+}: {
+  path: string;
+  onNavigateForward?: (targetPath: string, options?: { readonly skipLeaveGuard?: boolean }) => void;
+}) {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
   const ref = useRef<HTMLDivElement>(null);
@@ -13,8 +20,7 @@ export function WikiMenu({ path }: { path: string }) {
   const activeSec = sectionOf(path);
   const on = Boolean(activeSec && WIKI_MENU_KEYS.has(activeSec.key));
 
-  const visibleItems = () =>
-    [...(panel.current?.querySelectorAll<HTMLElement>('a[href]') ?? [])].filter((item) => item.getClientRects().length > 0);
+  const visibleItems = () => [...(panel.current?.querySelectorAll<HTMLElement>('a[href]') ?? [])].filter((item) => item.getClientRects().length > 0);
 
   useEffect(() => {
     if (!open) return;
@@ -74,9 +80,25 @@ export function WikiMenu({ path }: { path: string }) {
         id="wiki-menu"
         className="wiki-panel"
         hidden={!open}
+        data-inapp-leave-managed="true"
         onKeyDown={move}
-        onClick={(event) => {
-          if ((event.target as Element).closest('a[href]')) {
+        onClickCapture={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+          if (!anchor) return;
+          event.preventDefault();
+          const rawHref = anchor.getAttribute('href') ?? '';
+          const targetPath = rawHref.startsWith('#/') ? rawHref.slice(1) : rawHref;
+          if (targetPath && targetPath !== path) {
+            requestInAppLeave(
+              targetPath,
+              () => {
+                setOpenAt(null);
+                onNavigateForward?.(targetPath, { skipLeaveGuard: true });
+              },
+              { triggerEl: trigger.current },
+            );
+          } else {
             setOpenAt(null);
             trigger.current?.focus();
           }

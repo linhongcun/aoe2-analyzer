@@ -1,10 +1,11 @@
 /** issue 1795：满科数据视图编排；核心目录与领域引擎全部按需加载。 */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { DominanceCategoryFilter, DominanceMetricFilter, RangeCategoryFilter } from '../../../domain/dashboardCeilings';
 import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
 import { Icon } from '../../../shared/ui/Icon';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
-import { scrollToDashboardSection } from '../components/DashboardPrimitives';
+import { DashboardSliceError, scrollToDashboardSection } from '../components/DashboardPrimitives';
+import type { DashboardViewProps } from '../dashboardRegistry';
 import CeilingsDominanceSection, { dominanceMetricColsForCategory } from './CeilingsDominanceSection';
 import CeilingsRangeSection from './CeilingsRangeSection';
 import './ceilings.css';
@@ -26,17 +27,22 @@ function loadCeilingsEngine(): Promise<CeilingsEngineModule> {
 
 const AGE_LABEL: Record<CeilingsAge, string> = { 4: '帝王时代', 3: '城堡时代', 2: '封建时代' };
 
-export default function CeilingsView() {
+export default function CeilingsView({ search, onViewParamsChange }: DashboardViewProps) {
   const coreTrees = useCoreTrees();
   const engineRes = useLazyResource(engineCache, loadCeilingsEngine);
-  const [rangeAge, setRangeAge] = useState<CeilingsAge>(4);
-  const [rangeCategory, setRangeCategory] = useState<RangeCategoryFilter>('all');
-  const [rangeShowLower, setRangeShowLower] = useState(false);
-  const [dominanceAge, setDominanceAge] = useState<CeilingsAge>(4);
-  const [dominanceCategory, setDominanceCategory] = useState<DominanceCategoryFilter>('land');
-  const [metricCol, setMetricCol] = useState<DominanceMetricFilter>('all');
-  const [selectedCiv, setSelectedCiv] = useState<string | null>(null);
-  const [dominanceShowLower, setDominanceShowLower] = useState(false);
+  const params = new URLSearchParams(search);
+  const ageOf = (value: string | null): CeilingsAge => (value === '2' || value === '3' ? (Number(value) as CeilingsAge) : 4);
+  const categoryOf = (value: string | null): RangeCategoryFilter => (value === 'land' || value === 'naval' || value === 'building' ? value : 'all');
+  const dominanceCategoryOf = (value: string | null): DominanceCategoryFilter =>
+    value === 'all' || value === 'naval' || value === 'building' ? value : 'land';
+  const rangeAge = ageOf(params.get('ra'));
+  const rangeCategory = categoryOf(params.get('rc'));
+  const rangeShowLower = params.get('rl') === '1';
+  const dominanceAge = ageOf(params.get('da'));
+  const dominanceCategory = dominanceCategoryOf(params.get('dc'));
+  const metricCol = (params.get('metric') ?? 'all') as DominanceMetricFilter;
+  const selectedCiv = params.get('civ');
+  const dominanceShowLower = params.get('dl') === '1';
 
   const engine = engineRes.data;
   const core = coreTrees.core.data;
@@ -56,49 +62,43 @@ export default function CeilingsView() {
     [engine, dominanceDataset, dominanceCategory, metricCol, selectedCiv, dominanceShowLower],
   );
   const cachedRangeCounts = useMemo(
-    () => (engine && pool && range ? { 4: engine.getCachedRangeCount(pool, 4), 3: engine.getCachedRangeCount(pool, 3), 2: engine.getCachedRangeCount(pool, 2) } : {}),
+    () =>
+      engine && pool && range ? { 4: engine.getCachedRangeCount(pool, 4), 3: engine.getCachedRangeCount(pool, 3), 2: engine.getCachedRangeCount(pool, 2) } : {},
     [engine, pool, range],
   );
 
-  const changeDominanceCategory = useCallback((next: DominanceCategoryFilter) => {
-    setDominanceCategory(next);
-    setMetricCol((current) => (current === 'all' || dominanceMetricColsForCategory(next).includes(current as never) ? current : 'all'));
-  }, []);
-  const resetDominanceFilters = useCallback(() => {
-    setMetricCol('all');
-    setSelectedCiv(null);
-  }, []);
+  const update = useCallback((updates: Record<string, string | undefined>) => onViewParamsChange(updates), [onViewParamsChange]);
+  const changeDominanceCategory = useCallback(
+    (next: DominanceCategoryFilter) => {
+      const metricStillValid = metricCol === 'all' || dominanceMetricColsForCategory(next).includes(metricCol as Exclude<DominanceMetricFilter, 'all'>);
+      update({ dc: next === 'land' ? undefined : next, metric: metricStillValid ? (metricCol === 'all' ? undefined : metricCol) : undefined });
+    },
+    [metricCol, update],
+  );
+  const resetDominanceFilters = useCallback(() => update({ da: undefined, dc: undefined, metric: undefined, civ: undefined, dl: undefined }), [update]);
 
-  if (coreTrees.core.error || coreTrees.trees.error || engineRes.error) {
-    return (
-      <div className="dash-error ceil-error" role="alert">
-        <div className="dash-error-copy">
-          <h3>
-            <Icon name="triangle-alert" /> 数据加载失败
-          </h3>
-          <p>核心目录或科技树数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。</p>
-        </div>
-        <div className="dash-error-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              coreTrees.retry();
-              engineRes.retry();
-            }}
-          >
-            <Icon name="rotate-ccw" /> 重新加载
-          </button>
-        </div>
-      </div>
-    );
+  const failure = coreTrees.core.error
+    ? {
+        label: '核心目录',
+        retry: () => {
+          coreTrees.core.retry();
+          if (coreTrees.trees.error) coreTrees.trees.retry();
+        },
+      }
+    : coreTrees.trees.error
+      ? { label: '科技树', retry: coreTrees.trees.retry }
+      : engineRes.error
+        ? { label: '满科计算模块', retry: engineRes.retry }
+        : null;
+  if (failure) {
+    return <DashboardSliceError sliceLabel={failure.label} onRetry={failure.retry} />;
   }
   if (coreTrees.core.pending || coreTrees.trees.pending || engineRes.pending || !range || !dominance) {
     return (
       <div className="dash-skeleton ceil-skeleton" role="status" aria-live="polite" aria-busy="true">
         <span className="dash-skeleton-bar" />
         <span className="dash-skeleton-bar short" />
-        <p>正在加载「满科之最」数据…</p>
+        <p>正在读取满科之最数据…</p>
       </div>
     );
   }
@@ -135,9 +135,9 @@ export default function CeilingsView() {
         category={rangeCategory}
         showLowerForms={rangeShowLower}
         cachedCounts={cachedRangeCounts}
-        onAgeChange={setRangeAge}
-        onCategoryChange={setRangeCategory}
-        onShowLowerFormsChange={setRangeShowLower}
+        onAgeChange={(next) => update({ ra: next === 4 ? undefined : String(next) })}
+        onCategoryChange={(next) => update({ rc: next === 'all' ? undefined : next })}
+        onShowLowerFormsChange={(next) => update({ rl: next ? '1' : undefined })}
       />
       <CeilingsDominanceSection
         view={dominance}
@@ -146,11 +146,11 @@ export default function CeilingsView() {
         metricCol={metricCol}
         selectedCiv={selectedCiv}
         showLowerForms={dominanceShowLower}
-        onAgeChange={setDominanceAge}
+        onAgeChange={(next) => update({ da: next === 4 ? undefined : String(next) })}
         onCategoryChange={changeDominanceCategory}
-        onMetricChange={setMetricCol}
-        onSelectedCivChange={setSelectedCiv}
-        onShowLowerFormsChange={setDominanceShowLower}
+        onMetricChange={(next) => update({ metric: next === 'all' ? undefined : next })}
+        onSelectedCivChange={(next) => update({ civ: next ?? undefined })}
+        onShowLowerFormsChange={(next) => update({ dl: next ? '1' : undefined })}
         onResetFilters={resetDominanceFilters}
       />
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { loadCore, loadTrees, type Core } from '../../../data';
 import type { DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import type { Trees } from '../../../domain/types';
@@ -6,11 +6,19 @@ import { Icon } from '../../../shared/ui/Icon';
 import { LazyBoundary } from '../../../shared/ui/LazyBoundary';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 
+export type SandboxEnvChangeGuard = (apply: () => void, triggerEl?: HTMLElement | null) => void;
+
 type PlannerModule = typeof import('./CustomBuildPlanner');
 type Loaded = { core: Core; trees: Trees; mod: PlannerModule; datCivs?: Readonly<Record<string, DatCivLike>> };
 
 /** 自由推演规划器冷载边界（延迟加载 CORE、trees、规划器与 datEffects，issue 2014）。 */
-export default function CustomBuildLoader() {
+export default function CustomBuildLoader({
+  environment,
+  registerEnvChangeGuard,
+}: {
+  environment?: ReactNode;
+  registerEnvChangeGuard?: (guard: SandboxEnvChangeGuard | null) => void;
+}) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -37,7 +45,7 @@ export default function CustomBuildLoader() {
 
   if (failed)
     return (
-      <div className="cbo-load-error ds-inset ds-row ds-tone-bad" role="alert">
+      <div className="cbo-load-error ds-inset ds-row ds-tone-bad" role="alert" data-sandbox-replay-state="error">
         <Icon name="triangle-alert" />
         <span>自定义开局规划器加载失败，请检查网络后重试。</span>
         <button type="button" onClick={retry}>
@@ -47,14 +55,14 @@ export default function CustomBuildLoader() {
     );
   if (!loaded)
     return (
-      <p className="note" role="status">
+      <p className="note" role="status" data-sandbox-replay-state="loading">
         正在加载自由推演规划器…
       </p>
     );
   const Planner = loaded.mod.default;
   return (
     <LazyBoundary key={attempt} onError={() => setFailed(true)}>
-      <Planner core={loaded.core} trees={loaded.trees} datCivs={loaded.datCivs} />
+      <Planner core={loaded.core} trees={loaded.trees} datCivs={loaded.datCivs} environment={environment} registerEnvChangeGuard={registerEnvChangeGuard} />
     </LazyBoundary>
   );
 }

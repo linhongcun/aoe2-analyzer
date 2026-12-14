@@ -1,4 +1,5 @@
 /** 报错/反馈：根据当前页面生成预填的 GitHub issue 链接（纯函数，便于测试） */
+import { safeDecodeSegment } from './safePath';
 
 export const ISSUES_NEW = 'https://github.com/linhongcun/aoe2-analyzer/issues/new';
 
@@ -9,7 +10,7 @@ const ENTITY: [RegExp, string][] = [
   [/^\/tech\/([^/]+)/, '科技'],
   [/^\/building\/([^/]+)/, '建筑'],
   [/^\/tree\/([^/]+)/, '科技树'],
-  [/^\/(compare|duel|formations|simulator|dlc|bonuses|units|techs|buildings|civs)\b/, '页面'],
+  [/^\/(duel|formations|simulator|dlc|bonuses|units|techs|buildings|civs)\b/, '页面'],
 ];
 
 export interface FeedbackCtx {
@@ -40,7 +41,7 @@ export const dataVersion = (): string => __DATA_VERSION__;
 export function entityOf(pathname: string): { type: string; id: string } | null {
   for (const [re, type] of ENTITY) {
     const m = re.exec(pathname);
-    if (m) return { type, id: decodeURIComponent(m.slice(1).filter(Boolean).join('/')) };
+    if (m) return { type, id: m.slice(1).filter(Boolean).map(safeDecodeSegment).join('/') };
   }
   return null;
 }

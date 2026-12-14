@@ -40,10 +40,16 @@ import {
   ALL_DROP_OFF_BUILDING_IDS,
   calibratedFarmTrip,
   dropOffWalkTiles,
+  hasAnyDropOffForTask,
   normalizeSiteDistanceOverrides,
   resolveSiteDistances,
   type SiteDistances,
 } from './buildSimPhysics';
+import type { OpeningLedgerSummary, SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
+import { createBuildSimObservationRecorder, type MutableStepActionHandle, type MutableUnitHandle } from './buildSimObservation';
+import type { BuildSimObservationTrace } from './buildSimObservationTypes';
+import { computeDeduplicatedPostTcGrant, createCashflowRecorder, partitionAge1RowsForZeroTc, type CashflowEventMeta } from './buildSimOpening';
+import type { ResolvedOpeningState } from './sandboxStartConfig';
 import { createWorkerPool, TASK_INDEX, type TaskPhysicsEntry, type WorkerAgent, type WorkerFoodDraw } from './buildSimWorkers';
 import {
   classifyAllocFastBuckets,
@@ -109,11 +115,16 @@ export {
   type TimelineSeriesVillagers,
 } from './buildSimTimelineSeries';
 
+export type { OpeningLedgerSummary, SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
+export type { BuildSimObservationTrace, SimBuildingLifecycleRecord, SimStepActionRecord, SimUnitLifecycleRecord } from './buildSimObservationTypes';
+
 const VARANGIAN_INCOME = SPECIAL_INCOME.find((rule) => rule.flag === 'varangianGold');
 
 export interface BuildSimRunOptions extends BuildSimLedgerOptions {
   includeAgeClickPop?: true;
   mineCaps?: MineCapsInput;
+  opening?: ResolvedOpeningState;
+  recordCashflow?: boolean;
 }
 export type SimulateBuildCustom = CustomSimOptions | BuildSimRunOptions;
 
@@ -272,6 +283,8 @@ export interface CombatUnitUpgradeEvent {
 }
 export interface CombatTimelineTrace {
   readonly startVillagers: number;
+  readonly startTcCount?: number;
+  readonly startScouts?: number;
   readonly armyBatches: readonly CombatArmyBatch[];
   readonly unitUpgrades: readonly CombatUnitUpgradeEvent[];
   readonly techDoneAt: Readonly<Record<number, number>>;
@@ -333,6 +346,9 @@ export interface BuildTimeline {
   combatTrace?: CombatTimelineTrace;
   macroTrace?: MacroHorizonTrace;
   readonly timelineSeries?: TimelineSeriesTrace;
+  readonly cashflowEvents?: readonly SimCashflowEvent[];
+  readonly openingLedger?: OpeningLedgerSummary;
+  readonly observationTrace?: BuildSimObservationTrace;
   model: { version: string; assumptions: string[] };
 }
 
@@ -411,6 +427,7 @@ interface Pending {
   startedAt?: number;
   queuedAt?: number;
   queuedBusy?: 'vil' | 'research';
+  obsAction?: MutableStepActionHandle;
 }
 interface Construction {
   building: number;
@@ -524,6 +541,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const { weiRewards: weiFamily, bengaliRewards: bengaliFamily, armenians, georgians } = scope;
   m.farmNoWalk = !!mechanism.farmNoWalk?.(scope);
   const rows = filterTimelineRows(eco, civ, scope, P.team);
+  const opening = custom?.opening;
+  const isZeroTcStart = opening?.townCenterCount === 0;
+  const zeroTcPartition = isZeroTcStart ? partitionAge1RowsForZeroTc(rows, builderMultiplier) : null;
+  let deferredFirstTcApplied = !isZeroTcStart;
 
   let age = 1,
     ageUpClickedMask = 0,
@@ -547,12 +568,16 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     tickHuntYieldMul = m.huntFoodMul * (m.mayanProductivity.hunt ?? 1);
     tickBerriesYieldMul = m.mayanProductivity.berries ?? 1;
   };
-  const applyAge = () => {
-    for (const r of rows) {
-      if (r.age === age && !mechanism.deferAgeTechs?.includes(r.tech ?? -1)) {
+  const applyRowList = (list: readonly EffectRow[]) => {
+    for (const r of list) {
+      if (!mechanism.deferAgeTechs?.includes(r.tech ?? -1)) {
         applyEffects(m, r.effects.filter((e) => e.kind !== 'freeTech'), rowApplication(civ, r, scope, 'timeline', () => true));
       }
     }
+  };
+  const applyAge = () => {
+    if (age === 1 && zeroTcPartition) applyRowList(zeroTcPartition.immediateRows);
+    else applyRowList(rows.filter((r) => r.age === age));
     resetRateCache();
   };
   applyAge();
@@ -564,10 +589,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
     return (eco.buildings[id]?.buildTime ?? fallback) * (m.timeMul['unit:' + id] ?? 1);
   };
-  const startRes = new Set(rows.flatMap((r) => r.effects.filter((e) => e.kind === 'res' && e.res !== undefined && RES_START[e.res]).map((e) => RES_START[e.res!]!)));
+  const activeAge1Rows = zeroTcPartition ? zeroTcPartition.immediateRows : rows;
+  const startRes = new Set(activeAge1Rows.flatMap((r) => r.effects.filter((e) => e.kind === 'res' && e.res !== undefined && RES_START[e.res]).map((e) => RES_START[e.res!]!)));
   for (const r of RES_LIST) if (!startRes.has(r)) m.start[r] += m.grant[r];
   m.grant = zeroStock();
-  const mineTracker = mineCaps !== undefined ? createMineExtractionTracker(mineCaps, bo.steps.length, { gold: m.start.gold - 100, stone: m.start.stone - 200 }) : null;
+  if (opening) m.start = { ...opening.stock };
+  const mineTracker =
+    mineCaps !== undefined
+      ? createMineExtractionTracker(
+          mineCaps,
+          bo.steps.length,
+          opening ? { gold: opening.nonMineStartingDelta.gold, stone: opening.nonMineStartingDelta.stone } : { gold: m.start.gold - 100, stone: m.start.stone - 200 },
+        )
+      : null;
 
   const freeNames = new Set(rows.flatMap((r) => r.effects.filter((e) => e.kind === 'freeTech').map((e) => (e.techName ?? '').toLowerCase())));
   const freeChemistry = freeNames.has(((eco.techs[47] as { en?: string } | undefined)?.en ?? 'chemistry').toLowerCase());
@@ -621,32 +655,54 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (customRuntime) pool.markScheduleDirty();
     steadyObserverVils++;
   };
-  const startVils = mechanism.startingVillagers?.(scope) ?? 3;
+  const startVils = opening ? opening.villagers : (mechanism.startingVillagers?.(scope) ?? 3);
+  const startScouts = opening ? opening.scouts : 1;
+  const startTcCount = opening ? opening.townCenterCount : 1;
   const macroLedger = fullCustom?.recordMacroTrace && fullCustom?.horizonSec !== undefined ? createMacroLedgerRecorder({ horizonSec: fullCustom.horizonSec, startVillagers: startVils }) : null;
   const seriesRecorder = recordTimelineSeries ? createTimelineSeriesRecorder() : null;
   let completedCombatArmy = 0;
   let landingCapturedAt: number | null = null;
   for (let i = 0; i < startVils; i++) assign(0);
   const tcPopulation = mechanism.townCenterPopulation?.(scope) ?? 5;
-  let popCap = Math.min(200, tcPopulation + m.popBonus);
+  let popCap = Math.min(200, startTcCount * tcPopulation + m.popBonus);
+  const postTcOpeningWood = opening
+    ? opening.townCenterCount === 0
+      ? Math.max(0, opening.stock.wood - opening.firstTcEffectiveCost.wood)
+      : opening.stock.wood
+    : 200;
+  const needOpeningPopReady = Boolean(opening && P.autoHouses && !opening.noHouses && (opening.popUsed >= opening.popCap || postTcOpeningWood < 25));
+  const openingPopReadyTarget = opening
+    ? Math.max(
+        opening.popUsed + 1,
+        (opening.townCenterCount === 0 ? tcPopulation : opening.popCap) + (postTcOpeningWood < 25 ? 5 : 0),
+      )
+    : 0;
+  let firstPopReadyAt: number | null = needOpeningPopReady ? (popCap >= openingPopReadyTarget ? 0 : null) : null;
   let fishingShips = 0,
-    military = 1,
-    tcBuiltCount = 1;
-  const built = new Map<number, number>([[TC, 1]]);
+    military = startScouts,
+    tcBuiltCount = startTcCount;
+  const built = new Map<number, number>(startTcCount > 0 ? [[TC, startTcCount]] : []);
   const constructions: Construction[] = [];
   const buildingsDone: { building: number; at: number }[] = [];
-  for (const building of mechanism.startingBuildings?.(scope) ?? []) {
+  const wantCashflow = Boolean(custom?.recordCashflow || recordTimelineSeries);
+  const cashflow = wantCashflow ? createCashflowRecorder(stock, { used: startVils + startScouts, cap: popCap }) : null;
+  const obsRecorder = recordTimelineSeries ? createBuildSimObservationRecorder(stock, bo.steps.length) : null;
+  if (obsRecorder) {
+    for (let k = 0; k < startTcCount; k++) obsRecorder.addInitialBuilding(TC);
+  }
+  for (const building of opening ? opening.startingBuildings : (mechanism.startingBuildings?.(scope) ?? [])) {
     built.set(building, (built.get(building) ?? 0) + 1);
     if (building === TC) tcBuiltCount++;
     buildingsDone.push({ building, at: 0 });
+    obsRecorder?.addInitialBuilding(building);
   }
   const housePaidAt: number[] = [];
-  const unitQueues = new Map<number, { p: Pending; left: number; unit: number; transitionIndex?: number }[]>();
+  const unitQueues = new Map<number, { p: Pending; left: number; unit: number; transitionIndex?: number; obsUnit?: MutableUnitHandle }[]>();
   const unitBusy = new Map<
     number,
-    { job: { p?: Pending; left: number; unit: number; transitionIndex?: number; startedAt?: number; combatBatch?: (typeof combatArmyBatches)[number] }; left: number }
+    { job: { p?: Pending; left: number; unit: number; transitionIndex?: number; startedAt?: number; combatBatch?: (typeof combatArmyBatches)[number]; obsUnit?: MutableUnitHandle }; left: number }
   >();
-  let tcState: { kind: 'vil' | 'research'; left: number; p?: Pending; age?: number; tech?: number } | null = null;
+  let tcState: { kind: 'vil' | 'research'; left: number; p?: Pending; age?: number; tech?: number; obsUnit?: MutableUnitHandle } | null = null;
   const tcResearch: Pending[] = [];
   const villagerEvents: VillagerEvent[] = [];
   const bonusVillagerEvents: BonusVillagerEvent[] = [];
@@ -672,6 +728,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
   };
   let tickNow = 0;
+  let cashflowAtSec = 0;
   const snap: (Omit<TimelineStep, 'errSec' | 'anomalies' | 'index' | 'vils' | 'action' | 'entity' | 'startAt' | 'doneAt'> | null)[] = Array(nSteps).fill(null);
   const stepAnoms: Anomaly[][] = bo.steps.map(() => []);
   const stepPending: Pending[][] = bo.steps.map(() => []);
@@ -730,16 +787,23 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   };
   const techTimeOf = (tech: number) => Math.max(0, applyMod(eco.techs[tech]?.researchTime ?? 0, m.techTime[tech]));
   const afford = (c: Stock) => stock.food + 1e-9 >= c.food && stock.wood + 1e-9 >= c.wood && stock.gold + 1e-9 >= c.gold && stock.stone + 1e-9 >= c.stone;
-  const pay = (c: Stock, spendKind: 'eco' | 'military' | 'secondary_camp' = 'eco') => {
+  const pay = (
+    c: Stock,
+    spendKind: 'eco' | 'military' | 'secondary_camp' = 'eco',
+    cf?: { stepIndex: number | null; kind: SimCashflowEventKind; meta: CashflowEventMeta },
+  ): number | null => {
+    const before = cashflow && cf ? { ...stock } : null;
     stock.food -= c.food;
     stock.wood -= c.wood;
     stock.gold -= c.gold;
     stock.stone -= c.stone;
+    const seq = before && cf ? (cashflow?.recordSpend(cashflowAtSec, cf.stepIndex, cf.kind, before, c, cf.meta) ?? null) : null;
     ledger?.onSpend(c, spendKind === 'secondary_camp');
     if (macroLedger) {
       if (spendKind === 'eco') macroLedger.addSpentEco(c, tickNow);
       else if (spendKind === 'military') macroLedger.addSpentMilitary(c);
     }
+    return seq;
   };
   const popUsed = () => born + military;
   const extraPendingVillagers = () => {
@@ -802,6 +866,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         pop: { used: popUsed(), cap: popCap },
         task: tasks.every((task) => task === tasks[0]) ? tasks[0]! : 'mixed',
       });
+      if (obsRecorder) {
+        for (let bk = 0; bk < reward.count; bk++) {
+          obsRecorder.addUnitQueued({ unitId: VILLAGER_UNIT_ID, buildingId: TC, stepIndex: step, source: 'bonus_vil', queuedAt: t, startedAt: t, doneAt: t });
+        }
+      }
       if (checkDrainPaidBirth && born >= finalVils && tcState?.kind === 'vil') drainPaidBirth = true;
     }
   };
@@ -837,21 +906,63 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     );
     grantBonusVillagers(bengaliRewardsForReachedAge(bengaliFamily ?? null, p.a.age, built.get(TC) ?? 0, rewardedBengalis), rewardedBengalis, p.step, t, useDynamic, false);
   };
-  const recordSpanishTechGold = () => {
-    stock.gold += m.techReward;
+  const recordSpanishTechGold = (stepIdx: number = activeStep()) => {
+    if (Math.abs(m.techReward) > 1e-9) {
+      const before = cashflow ? { ...stock } : null;
+      stock.gold += m.techReward;
+      if (before) cashflow?.recordGain(cashflowAtSec, stepIdx, 'tech_reward', before, { food: 0, wood: 0, gold: m.techReward, stone: 0 }, { entityKind: 'resource', labelZh: '科技返金' });
+    } else {
+      stock.gold += m.techReward;
+    }
     ledger?.onTechReward(m.techReward);
     if (mineTracker && m.techReward > 0) mineTracker.addSpanishTechGold(m.techReward);
+  };
+  const applyDeferredFirstTc = (at: number) => {
+    if (deferredFirstTcApplied) return;
+    deferredFirstTcApplied = true;
+    cashflow?.recordMarker(cashflowAtSec, activeStep(), 'first_tc_complete', stock, { entityKind: 'building', entityId: TC, count: 1, labelZh: '首座城镇中心' });
+    const prevStart = { ...m.start };
+    if (zeroTcPartition) {
+      if (zeroTcPartition.deferredPairedEffects.length) applyEffects(m, [...zeroTcPartition.deferredPairedEffects]);
+      applyRowList(zeroTcPartition.deferredRows);
+    }
+    const grant = computeDeduplicatedPostTcGrant(m.start, prevStart, m.grant);
+    m.grant = zeroStock();
+    if (grant.food > 0 || grant.wood > 0 || grant.gold > 0 || grant.stone > 0) {
+      const before = cashflow ? { ...stock } : null;
+      for (const r of RES_LIST) stock[r] += grant[r];
+      ledger?.onGrant(grant);
+      if (before) cashflow?.recordGain(cashflowAtSec, activeStep(), 'post_tc_grant', before, grant, { entityKind: 'resource', labelZh: '首城赠资' });
+    }
+    const defVils = opening?.deferredOnFirstTc.bonusVillagers ?? [];
+    if (defVils.length > 0) {
+      const useDynamic = Boolean(fullCustom?.dynamicPool && customRuntime?.isSteadyObserving() && (fullCustom.horizonSec === undefined || at <= fullCustom.horizonSec + 1e-9));
+      grantBonusVillagers(
+        defVils.map((x) => ({ count: x.count, tech: x.tech, trigger: 307 })),
+        new Set<number>(),
+        activeStep(),
+        at,
+        useDynamic,
+        false,
+      );
+    }
+    for (const bid of opening?.deferredOnFirstTc.bonusBuildings ?? []) {
+      built.set(bid, (built.get(bid) ?? 0) + 1);
+      buildingsDone.push({ building: bid, at: r1(at) });
+    }
+    resetRateCache();
   };
 
   let harassmentRt: ReturnType<typeof createHarassmentRuntime> | null = null;
   const computeTaskPhysics = (task: Task): TaskPhysicsEntry => {
     const { workRate: wr, carry } = calcGatherWorkCarry(eco, m, ECO_TASK[task]);
     const spd = villagerSpeed();
+    const canDeposit = hasAnyDropOffForTask(built, task, m.farmNoWalk);
     if (task === 'farm') {
       const rawTrip = calibratedFarmTrip({ workRate: wr, carry, speed: spd, nearTiles: P.nearTiles, farmNoWalk: m.farmNoWalk, supplyCap: Number.POSITIVE_INFINITY });
       const effRate = mechanismFarmRate(scope, 'farm', rawTrip.rawRate);
       const gatherSec = Math.max(1e-9, (effRate > 1e-9 ? carry / effRate : 0) - 2 * rawTrip.dropSec);
-      return { fillRate: effRate > 1e-9 ? (m.farmNoWalk ? effRate : carry / gatherSec) : 0, carryCap: carry, dropSec: rawTrip.dropSec, directDeposit: m.farmNoWalk };
+      return { fillRate: effRate > 1e-9 ? (m.farmNoWalk ? effRate : carry / gatherSec) : 0, carryCap: carry, dropSec: rawTrip.dropSec, directDeposit: m.farmNoWalk, canDeposit };
     }
     const dTiles =
       task === 'gold' && harassmentRt?.isSecondaryGoldActive()
@@ -859,12 +970,18 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           ? P.walkTiles
           : harassmentRt.secondaryGoldToTcTiles()
         : dropOffWalkTiles(task, built, P.walkTiles, P.nearTiles, sd, m.farmNoWalk);
-    return { fillRate: wr, carryCap: carry, dropSec: spd > 1e-9 ? dTiles / spd : 0, directDeposit: false };
+    return { fillRate: wr, carryCap: carry, dropSec: spd > 1e-9 ? dTiles / spd : 0, directDeposit: false, canDeposit };
   };
   const depositResource = (task: Task, res: Res, amount: number, insideGoldPart?: number) => {
     const depBonus = 1 + (m.depositBonus[res] ?? 0);
     const netAmount = amount * depBonus;
+    const before = cashflow ? { ...stock } : null;
     stock[res] += netAmount;
+    if (before && netAmount > 1e-9) {
+      const gain = zeroStock();
+      gain[res] = netAmount;
+      cashflow?.recordGain(cashflowAtSec, null, 'gather_deposit', before, gain, { entityKind: 'resource', labelZh: `${ZH[res]}交存` });
+    }
     ledger?.onDeposit(res, netAmount);
     macroLedger?.onDeposit(res, netAmount);
     seriesRecorder?.onDeposit(res, netAmount);
@@ -887,7 +1004,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const extra = rule.income?.(m, ECO_TASK[task], amount, scope);
         if (!extra) continue;
         for (const [extraRes, value] of Object.entries(extra) as [SpecialRes, number][]) {
+          const exBefore = cashflow ? { ...stock } : null;
           stock[extraRes] += value;
+          if (exBefore && value > 1e-9) {
+            const exGain = zeroStock();
+            exGain[extraRes] = value;
+            cashflow?.recordGain(cashflowAtSec, null, 'gather_deposit', exBefore, exGain, { entityKind: 'resource', labelZh: `${ZH[extraRes]}副产` });
+          }
           ledger?.onDeposit(extraRes, value);
           macroLedger?.onDeposit(extraRes, value);
           seriesRecorder?.onDeposit(extraRes, value);
@@ -932,10 +1055,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       getBuilderMultiplier: () => builderMultiplier,
       getSettlementPopBonus: () => mechanism.buildingPopulation?.(scope, 2556) ?? 0,
       afford,
-      pay: (cost) => pay(cost, 'secondary_camp'),
+      pay: (cost, buildingId, builderCount) => {
+        const bid = buildingId ?? 584;
+        pay(
+          cost,
+          'secondary_camp',
+          cashflow ? { stepIndex: null, kind: 'build_foundation', meta: { entityKind: 'building', entityId: bid, count: 1, labelZh: bid === 2556 ? '次金聚落' : '次金采矿营地' } } : undefined,
+        );
+        obsRecorder?.startSecondaryCamp(bid, cashflowAtSec, builderCount ?? 1);
+      },
       onCampBuildingBuilt: (id, popAdded) => {
         built.set(id, (built.get(id) ?? 0) + 1);
         buildingsDone.push({ building: id, at: r1(tickNow + TICK) });
+        obsRecorder?.completeSecondaryCamp(cashflowAtSec);
         if (popAdded > 0) popCap = Math.min(200, popCap + popAdded);
       },
       onDeposit: depositResource,
@@ -962,6 +1094,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   };
   const finish = (p: Pending, t: number) => {
     p.done = true;
+    obsRecorder?.noteActionDone(p.obsAction, t);
     if (stepPending[p.step]!.every((x) => x.done) && startAt[p.step] !== null && doneAt[p.step] === null) markStepDone(p.step, t);
   };
   const unitTrainCycle = (unit: number, b: number, checkTcRate: boolean) => {
@@ -987,11 +1120,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     key: number,
     b: number,
     slot: number,
-    active: { job: { p?: Pending; left: number; unit: number; transitionIndex?: number; startedAt?: number; combatBatch?: (typeof combatArmyBatches)[number] }; left: number },
+    active: { job: { p?: Pending; left: number; unit: number; transitionIndex?: number; startedAt?: number; combatBatch?: (typeof combatArmyBatches)[number]; obsUnit?: MutableUnitHandle }; left: number },
     t: number,
     horizonActive: boolean,
   ) => {
     unitBusy.delete(key);
+    obsRecorder?.noteUnitDone(active.job.obsUnit, t);
     if (active.job.combatBatch) {
       active.job.combatBatch.doneAt = r1(t);
       if (isTimelineCombatUnit(active.job.unit)) completedCombatArmy++;
@@ -1027,8 +1161,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     const st = bo.steps[i]!;
     const reached = ageUps.find((x) => x.reachAt > 0 && t - x.reachAt > 1e-9 && t - x.reachAt <= TICK + 1e-9);
     startAt[i] = reached ? reached.reachAt : r1(t);
+    obsRecorder?.recordStepPreStock(i, stock);
     pool.ensureCache(computeTaskPhysics);
-    for (const a of st.actions) {
+    for (let ai = 0; ai < st.actions.length; ai++) {
+      const a = st.actions[ai]!;
       if (a.type === 'gather') {
         if (a.from) pool.transfer(a.from === 'hunt' ? ['hunt', 'sheep', 'boar', 'deer'] : [a.from], a.task, a.count, t, villagerSpeed(), customRuntime?.releaseFarmPlot);
         continue;
@@ -1037,15 +1173,20 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (a.target === 'boar') pool.startLureBoar(villagerSpeed());
         continue;
       }
+      const rawCost = a.type === 'train' ? actionCost(a) : actionCost(a);
+      const totalCost = a.type === 'train'
+        ? { food: rawCost.food * (a.count ?? 1), wood: rawCost.wood * (a.count ?? 1), gold: rawCost.gold * (a.count ?? 1), stone: rawCost.stone * (a.count ?? 1) }
+        : rawCost;
+      const obsAction = obsRecorder?.registerStepAction(i, ai, a, startAt[i]!, totalCost) ?? undefined;
       if (a.type === 'train') {
         for (let k = 0; k < (a.count ?? 1); k++) {
-          const p: Pending = { step: i, a: { ...a, count: 1 } };
+          const p: Pending = { step: i, a: { ...a, count: 1 }, ...(obsAction ? { obsAction } : {}) };
           stepPending[i]!.push(p);
           payQ.push(p);
         }
         continue;
       }
-      const p: Pending = { step: i, a };
+      const p: Pending = { step: i, a, ...(obsAction ? { obsAction } : {}) };
       stepPending[i]!.push(p);
       payQ.push(p);
     }
@@ -1071,13 +1212,24 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           const c = costOf('unit', unit);
           const pendingVils = steadySlotDriver!.horizonActive || unit === VILLAGER_UNIT_ID ? steadySlotDriver!.tcVilBusy + extraPendingVillagers() : 0;
           if (popUsed() + pendingVils + 1 > popCap || !canPayWithForceDrop(c, unit === VILLAGER_UNIT_ID)) return null;
-          pay(c, macroLedger ? classifySpendCategory('unit', unit, eco) : 'eco');
+          pay(
+            c,
+            macroLedger ? classifySpendCategory('unit', unit, eco) : 'eco',
+            cashflow
+              ? {
+                  stepIndex: null,
+                  kind: 'train_start',
+                  meta: { entityKind: 'unit', entityId: unit, count: 1, labelZh: unit === VILLAGER_UNIT_ID ? '村民 ×1' : `单位 ${unit} ×1` },
+                }
+              : undefined,
+          );
           if (unit !== VILLAGER_UNIT_ID) military++;
           const left = unitTrainCycle(unit, b, true);
           const startedAt = r1(steadySlotDriver!.at);
           let combatBatch: (typeof combatArmyBatches)[number] | undefined;
           if (unit !== VILLAGER_UNIT_ID) combatArmyBatches.push((combatBatch = { unitId: unit, buildingId: b, startedAt, doneAt: null, source: 'steady' }));
-          unitBusy.set(b * 1024 + slot, { job: { left: 1, unit, startedAt, ...(combatBatch ? { combatBatch } : {}) }, left });
+          const obsUnit = obsRecorder?.addUnitQueued({ unitId: unit, buildingId: b, stepIndex: null, source: 'steady', queuedAt: cashflowAtSec, startedAt });
+          unitBusy.set(b * 1024 + slot, { job: { left: 1, unit, startedAt, ...(combatBatch ? { combatBatch } : {}), ...(obsUnit ? { obsUnit } : {}) }, left });
           return left;
         },
       }
@@ -1107,12 +1259,18 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const trainingBuildings = new Set<number>();
   const depositFishingShip = (amount: number) => {
     const shipFoodNet = amount * (1 + (m.depositBonus.food ?? 0));
+    if (cashflow && shipFoodNet > 1e-9) {
+      cashflow.recordGain(cashflowAtSec, null, 'gather_deposit', { ...stock }, { food: shipFoodNet, wood: 0, gold: 0, stone: 0 }, { entityKind: 'resource', labelZh: '食物交存' });
+    }
     stock.food += shipFoodNet;
     ledger?.onDeposit('food', shipFoodNet);
     macroLedger?.onDeposit('food', shipFoodNet);
     seriesRecorder?.onDeposit('food', shipFoodNet);
     const shipGold = VARANGIAN_INCOME?.income?.(m, 'fish', amount, scope)?.gold ?? 0;
     if (shipGold) {
+      if (cashflow && shipGold > 1e-9) {
+        cashflow.recordGain(cashflowAtSec, null, 'gather_deposit', { ...stock }, { food: 0, wood: 0, gold: shipGold, stone: 0 }, { entityKind: 'resource', labelZh: '黄金副产' });
+      }
       stock.gold += shipGold;
       ledger?.onDeposit('gold', shipGold);
       macroLedger?.onDeposit('gold', shipGold);
@@ -1130,6 +1288,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   for (let tick = 0; ; tick++) {
     t = tick * TICK;
     tickNow = t;
+    cashflowAtSec = r1(t);
     let didSimEvent = false;
     const horizonActive = useDynamicPool && customRuntime!.isSteadyObserving() && (horizonLimit === undefined || t <= horizonLimit + 1e-9);
     const multiTcOrdered = horizonActive || tcBuiltCount >= 2;
@@ -1137,6 +1296,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const st = bo.steps[nextStep]!;
       if (born < st.vils) break;
       if (st.phase && !st.phase.endsWith('-click') && age < PHASE_AGE[st.phase as 'feudal' | 'castle' | 'imperial']) break;
+      if (st.waitForBuilt?.some((bid) => (built.get(bid) ?? 0) <= 0)) break;
       if (nextStep > 0 && stepPending[nextStep - 1]!.some((x) => !x.paid)) break;
       startStep(nextStep, t);
       nextStep++;
@@ -1146,9 +1306,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (customRuntime) {
       if (cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
       const woodBefore = stock.wood;
-      if (customRuntime.tickFarms(alloc.farm, cachedFarmWood, stock, TICK, macroLedger ? (w) => macroLedger.noteFarmReseedWood(w, t) : undefined)) pool.markScheduleDirty();
+      const onReseedWood =
+        macroLedger || cashflow || obsRecorder
+          ? (w: number) => {
+              macroLedger?.noteFarmReseedWood(w, t);
+              if (cashflow && w > 1e-9) {
+                const before = { ...stock, wood: stock.wood + w };
+                cashflow.recordSpend(cashflowAtSec, null, 'auto_farm', before, { food: 0, wood: w, gold: 0, stone: 0 }, { entityKind: 'building', entityId: 50, count: 1, labelZh: '自动续田' });
+              }
+            }
+          : undefined;
+      if (customRuntime.tickFarms(alloc.farm, cachedFarmWood, stock, TICK, onReseedWood)) pool.markScheduleDirty();
       const reseedWood = woodBefore - stock.wood;
-      if (ledger && reseedWood > 1e-9) ledger.onSpend({ food: 0, wood: reseedWood, gold: 0, stone: 0 });
+      if (reseedWood > 1e-9) ledger?.onSpend({ food: 0, wood: reseedWood, gold: 0, stone: 0 });
     }
     const payQLenBefore = payQ.length;
     const skipPay = (p: Pending, markEvent = false) => {
@@ -1168,12 +1338,35 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             p.prereq = false;
             p.blockedSince = p.missing = undefined;
           }
-          const mktBefore = ledger || macroLedger ? { ...stock } : null;
+          const mktBefore = ledger || macroLedger || cashflow || obsRecorder ? { ...stock } : null;
+          const tradesBeforeLen = marketState.trades.length;
           const tradeRes = marketState.execute({ step: p.step, at: t, resource: a.resource, direction: a.direction, lots: a.lots, civ, doneTechs, stock });
           if (mktBefore) {
             const mktDelta: Stock = { food: stock.food - mktBefore.food, wood: stock.wood - mktBefore.wood, gold: stock.gold - mktBefore.gold, stone: stock.stone - mktBefore.stone };
             ledger?.onMarketTrade(mktDelta);
             macroLedger?.onMarketTrade(mktDelta);
+            obsRecorder?.noteActionCostDelta(p.obsAction, mktDelta);
+            obsRecorder?.noteActionStarted(p.obsAction, t);
+            if (cashflow) {
+              const cur = { ...mktBefore };
+              for (let ti = tradesBeforeLen; ti < marketState.trades.length; ti++) {
+                const tr = marketState.trades[ti]!;
+                const resKey: Res = tr.resource === 'Food' ? 'food' : tr.resource === 'Wood' ? 'wood' : 'stone';
+                const lotDelta = zeroStock();
+                lotDelta.gold = tr.goldDelta;
+                lotDelta[resKey] = tr.resourceDelta;
+                const dirZh = tr.direction === 'buy' ? '买入' : '卖出';
+                const lotSeq = cashflow.recordSignedDelta(cashflowAtSec, p.step, 'market_trade', cur, lotDelta, {
+                  entityKind: 'building',
+                  entityId: 84,
+                  count: 1,
+                  labelZh: `市场${dirZh}${ZH[resKey]}（第 ${tr.lot} 手）`,
+                });
+                cur.gold += tr.goldDelta;
+                cur[resKey] += tr.resourceDelta;
+                obsRecorder?.noteActionPaid(p.obsAction, cashflowAtSec, lotSeq);
+              }
+            }
           }
           if (tradeRes.failure) {
             stepAnoms[p.step]!.push({
@@ -1202,6 +1395,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       }
       if (a.type === 'research' && (a.tech === 47 || a.tech === 15) && doneTechs.has(a.tech)) {
         p.startedAt = r1(t);
+        obsRecorder?.noteActionStarted(p.obsAction, t);
         skipPay(p, true);
         continue;
       }
@@ -1305,6 +1499,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         }
         break;
       }
+      if ((a.type === 'ageUp' || (a.type === 'research' && eco.techs[a.tech]?.at === TC)) && tcBuiltCount === 0) {
+        p.prereq = true;
+        p.blockedSince ??= t;
+        p.missing = ['城镇中心'];
+        break;
+      }
       if (p.prereq) {
         const wait = r1(t - (p.blockedSince ?? t));
         if (wait > 1e-9 && a.type === 'ageUp') {
@@ -1341,7 +1541,35 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               : a.type === 'upgrade'
                 ? classifySpendCategory('up', a.unit, eco)
                 : 'eco';
-      pay(c, spendKind);
+      const cfEntry: { stepIndex: number | null; kind: SimCashflowEventKind; meta: CashflowEventMeta } | undefined = cashflow
+        ? a.type === 'build'
+          ? {
+              stepIndex: p.step,
+              kind: 'build_foundation',
+              meta: {
+                entityKind: 'building',
+                entityId: a.building,
+                count: a.count ?? 1,
+                labelZh:
+                  a.building === TC && tcBuiltCount === 0
+                    ? '首座城镇中心'
+                    : a.building === HOUSE_ID
+                      ? `房屋 ×${a.count ?? 1}`
+                      : `建筑 ${a.building}${(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}`,
+              },
+            }
+          : a.type === 'train'
+            ? { stepIndex: p.step, kind: 'train_start', meta: { entityKind: 'unit', entityId: a.unit, count: a.count ?? 1, labelZh: `单位 ${a.unit} ×${a.count ?? 1}` } }
+            : a.type === 'research'
+              ? { stepIndex: p.step, kind: 'research_start', meta: { entityKind: 'tech', entityId: a.tech, labelZh: a.tech === 22 ? '织布机' : `科技 ${a.tech}` } }
+              : a.type === 'ageUp'
+                ? { stepIndex: p.step, kind: 'age_up_start', meta: { entityKind: 'tech', entityId: 100 + a.age - 1, labelZh: a.age === 2 ? '封建时代' : a.age === 3 ? '城堡时代' : '帝王时代' } }
+                : a.type === 'upgrade'
+                  ? { stepIndex: p.step, kind: 'research_start', meta: { entityKind: 'unit', entityId: a.unit, labelZh: `升级 ${a.unit}` } }
+                  : undefined
+        : undefined;
+      const cfSeq = pay(c, spendKind, cfEntry);
+      obsRecorder?.noteActionPaid(p.obsAction, cashflowAtSec, cfSeq);
       p.paid = true;
       if ((a.type === 'train' || a.type === 'build') && !stepCost[p.step]) stepCost[p.step] = c;
       payQ.shift();
@@ -1349,7 +1577,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       if (a.type === 'build') {
         const n = a.count ?? 1,
           bt = buildingTime(a.building);
-        if (a.building === TC) macroLedger?.noteExtraTcStart(t);
+        obsRecorder?.noteActionStarted(p.obsAction, t);
+        if (a.building === TC && (tcBuiltCount > 0 || constructions.some((x) => x.building === TC))) macroLedger?.noteExtraTcStart(t);
         customRuntime?.noteBuildPaid(a.building, t, p);
         const locked = customRuntime?.startBuild({ pending: p, building: a.building, count: n, bt, alloc, at: t, ...(harassmentRt ? { availableForLock: pool.countAvailableForLock } : {}) }) as
           | Construction[]
@@ -1359,21 +1588,50 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           for (const item of locked) {
             const origins = customRuntime!.lockedOriginsOf(item);
             if (origins) pool.lockForConstruction(item, origins, customRuntime!.releaseFarmPlot);
+            obsRecorder?.bindBuildingConstruction(item, {
+              buildingId: a.building,
+              stepIndex: p.step,
+              source: 'step',
+              queuedAt: startAt[p.step] ?? cashflowAtSec,
+              paidAt: cashflowAtSec,
+              builders: Math.max(1, customRuntime!.lockedBuilderCountOf(item)),
+            });
           }
           constructions.push(...locked);
-        } else for (let k = 0; k < n; k++) constructions.push({ building: a.building, progress: 0, bt, step: p.step, p });
+        } else {
+          for (let k = 0; k < n; k++) {
+            const item: Construction = { building: a.building, progress: 0, bt, step: p.step, p };
+            constructions.push(item);
+            obsRecorder?.bindBuildingConstruction(item, {
+              buildingId: a.building,
+              stepIndex: p.step,
+              source: 'step',
+              queuedAt: startAt[p.step] ?? cashflowAtSec,
+              paidAt: cashflowAtSec,
+              builders: Math.max(1, alloc.build),
+            });
+          }
+        }
         if (a.building === HOUSE_ID) for (let k = 0; k < n; k++) housePaidAt.push(r1(t));
       } else if (a.type === 'train') {
         military++;
         const sites = customRuntime?.trainingSitesFor(a.unit) ?? eco.units[a.unit]?.at ?? [];
         const at = sites.find((b) => (built.get(b) ?? 0) > 0)!;
         const transitionIndex = customRuntime?.noteTransitionQueued(a.unit, at, t);
+        const obsUnit = obsRecorder?.addUnitQueued({
+          unitId: a.unit,
+          buildingId: at,
+          stepIndex: p.step,
+          source: transitionIndex !== undefined ? 'transition' : 'order_step',
+          queuedAt: cashflowAtSec,
+        });
         const q = unitQueues.get(at) ?? [];
-        q.push({ p, left: 1, unit: a.unit, ...(transitionIndex !== undefined ? { transitionIndex } : {}) });
+        q.push({ p, left: 1, unit: a.unit, ...(transitionIndex !== undefined ? { transitionIndex } : {}), ...(obsUnit ? { obsUnit } : {}) });
         unitQueues.set(at, q);
       } else if (a.type === 'research' || a.type === 'ageUp') {
         if (a.type === 'research' && eco.techs[a.tech]?.at !== TC) {
           p.startedAt = r1(t);
+          obsRecorder?.noteActionStarted(p.obsAction, t);
           constructions.push({ building: -a.tech, progress: 0, bt: techTimeOf(a.tech), step: p.step, p, borrowed: undefined });
         } else {
           p.queuedAt = t;
@@ -1382,6 +1640,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         }
       } else if (a.type === 'upgrade') {
         p.startedAt = r1(t);
+        obsRecorder?.noteActionStarted(p.obsAction, t);
         constructions.push({ building: -100000 - a.unit, progress: 0, bt: ups[a.unit]?.[1] ?? 0, step: p.step, p });
       }
     }
@@ -1393,14 +1652,16 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     const payAutoHouse = () => {
       const c = costOf('building', HOUSE_ID);
       if (!afford(c)) return false;
-      pay(c, 'eco');
+      pay(c, 'eco', cashflow ? { stepIndex: null, kind: 'auto_house', meta: { entityKind: 'building', entityId: HOUSE_ID, count: 1, labelZh: '自动补房 ×1' } } : undefined);
       housePaidAt.push(r1(t));
-      constructions.push({ building: HOUSE_ID, progress: 0, bt: buildingTime(HOUSE_ID, 25), step: -1, auto: true });
+      const autoHouseItem: Construction = { building: HOUSE_ID, progress: 0, bt: buildingTime(HOUSE_ID, 25), step: -1, auto: true };
+      constructions.push(autoHouseItem);
+      obsRecorder?.bindBuildingConstruction(autoHouseItem, { buildingId: HOUSE_ID, stepIndex: null, source: 'auto_house', queuedAt: cashflowAtSec, paidAt: cashflowAtSec, builders: 1 });
       didSimEvent = true;
       return true;
     };
     if (horizonActive) {
-      if (P.autoHouses && popCap < 200) {
+      if (tcBuiltCount > 0 && P.autoHouses && popCap < 200) {
         let activeAutoHouses = 0;
         for (let i = 0; i < constructions.length; i++) if (constructions[i]!.building === HOUSE_ID) activeAutoHouses++;
         const effectivePopPerMin = Math.max(customRuntime?.steadyPopPerMin() ?? 0, tcBuiltCount * 2.4);
@@ -1421,15 +1682,17 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const { pendingFarms, borrowedFarmBuilders } = countPendingFarms();
         let deficit = alloc.farm + borrowedFarmBuilders - (customRuntime.farmPlotCount() + pendingFarms);
         while (deficit > 0 && stock.wood + 1e-9 >= cachedFarmWood) {
-          pay({ food: 0, wood: cachedFarmWood, gold: 0, stone: 0 }, 'eco');
+          pay({ food: 0, wood: cachedFarmWood, gold: 0, stone: 0 }, 'eco', cashflow ? { stepIndex: null, kind: 'auto_farm', meta: { entityKind: 'building', entityId: 50, count: 1, labelZh: '自动铺田 ×1' } } : undefined);
           customRuntime.noteBuildPaid(50, t);
-          constructions.push({ building: 50, progress: 0, bt: buildingTime(50, 15), step: -1, auto: true });
+          const autoFarmItem: Construction = { building: 50, progress: 0, bt: buildingTime(50, 15), step: -1, auto: true };
+          constructions.push(autoFarmItem);
+          obsRecorder?.bindBuildingConstruction(autoFarmItem, { buildingId: 50, stepIndex: null, source: 'auto_farm', queuedAt: cashflowAtSec, paidAt: cashflowAtSec, builders: 1 });
           macroLedger?.noteAutoFarmBuilt();
           didSimEvent = true;
           deficit--;
         }
       }
-    } else if (P.autoHouses && popCap < 200 && popCap - popUsed() <= autoHouseMargin && !constructions.some((c) => c.building === HOUSE_ID)) {
+    } else if (tcBuiltCount > 0 && P.autoHouses && popCap < 200 && popCap - popUsed() <= autoHouseMargin && !constructions.some((c) => c.building === HOUSE_ID)) {
       payAutoHouse();
     }
 
@@ -1442,6 +1705,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         else if (c.building > 0) {
           if (builders > 0 && !c.auto) {
             if (i !== firstBuild) continue;
+            obsRecorder?.updateConstructionBuilders(c, builders);
             c.progress += c.bt > 0 ? (TICK * (builders + 2) * builderMultiplier) / (3 * c.bt) : 1;
           } else {
             if (!c.borrowed) {
@@ -1463,6 +1727,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         constructions.splice(i, 1);
         if (c.borrowed) pool.releaseBorrowed(c.borrowed, t, villagerSpeed());
         if (c.building > 0) {
+          obsRecorder?.completeBuildingConstruction(c, t);
           const returned = customRuntime?.completeConstruction(c, t, alloc);
           if (returned) pool.releaseLocked(c, returned, t, villagerSpeed());
           built.set(c.building, (built.get(c.building) ?? 0) + 1);
@@ -1471,16 +1736,21 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           if (!c.auto) buildingsDone.push({ building: c.building, at: r1(t) });
           if (c.building === HOUSE_ID) popCap = Math.min(200, popCap + 5);
           if (c.building === TC) {
+            const wasZeroTc = tcBuiltCount === 0;
             tcBuiltCount++;
             popCap = Math.min(200, popCap + tcPopulation);
+            if (wasZeroTc && !deferredFirstTcApplied) applyDeferredFirstTc(t);
           }
           const extraPopulation = (mechanism.buildingPopulation?.(scope, c.building) ?? 0) + (customRuntime?.extraPopulation(c.building) ?? 0);
           if (extraPopulation) popCap = Math.min(200, popCap + extraPopulation);
+          if (firstPopReadyAt === null && needOpeningPopReady && popCap >= openingPopReadyTarget) {
+            firstPopReadyAt = r1(t);
+          }
           if (c.p && !constructions.some((x) => x.p === c.p)) finish(c.p, t);
         } else if (c.p) {
           if (c.building > -100000 && c.p.a.type === 'research') completeResearch(c.p, t);
           else if (c.building <= -100000 && c.p.a.type === 'upgrade') combatUnitUpgrades.push({ toUnitId: c.p.a.unit, doneAt: r1(t) });
-          recordSpanishTechGold();
+          recordSpanishTechGold(c.p.step);
           finish(c.p, t);
         }
       }
@@ -1511,6 +1781,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
                     (combatBatch = { unitId: job.unit, buildingId: b, startedAt, doneAt: null, source: job.transitionIndex !== undefined ? 'transition' : 'order_step' }),
                   );
                 }
+                obsRecorder?.noteUnitStarted(job.obsUnit, t);
+                obsRecorder?.noteActionStarted(job.p.obsAction, t);
                 active = { job: { ...job, startedAt, ...(combatBatch ? { combatBatch } : {}) }, left: unitTrainCycle(job.unit, b, false) };
                 unitBusy.set(key, active);
                 if (job.transitionIndex !== undefined) customRuntime?.noteTransitionStarted(job.transitionIndex, t);
@@ -1544,6 +1816,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (tcState.left <= 1e-9) {
           didSimEvent = true;
           if (tcState.kind === 'vil') {
+            obsRecorder?.noteUnitDone(tcState.obsUnit, t);
             customRuntime?.slotFinished(109, 0, VILLAGER_UNIT_ID, t);
             spawnPaidVillager(villagerStartedAt, tcBuiltCount >= 2 || horizonLimit !== undefined ? 0 : undefined, t, horizonActive);
           } else if (tcState.p) {
@@ -1553,6 +1826,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               researching = false;
               ageUps.find((x) => x.age === a.age)!.reachAt = r1(t);
               applyAge();
+              if (cashflow && (Math.abs(m.techReward) > 1e-9 || m.grant.food !== 0 || m.grant.wood !== 0 || m.grant.gold !== 0 || m.grant.stone !== 0)) {
+                const ageBefore = { ...stock };
+                const netGrant: Stock = { food: m.grant.food, wood: m.grant.wood, gold: m.grant.gold + m.techReward, stone: m.grant.stone };
+                cashflow.recordSignedDelta(cashflowAtSec, tcState.p.step, 'age_up_grant', ageBefore, netGrant, { entityKind: 'resource', labelZh: '升代赠资' });
+              }
               stock.gold += m.techReward;
               ledger?.onTechReward(m.techReward);
               for (const r of RES_LIST) stock[r] += m.grant[r];
@@ -1581,7 +1859,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             } else if (a.type === 'research') {
               if (tcState.p.startedAt !== undefined) customRuntime?.noteTcResearchInterval(tcState.p.startedAt, r1(t));
               completeResearch(tcState.p, t);
-              recordSpanishTechGold();
+              recordSpanishTechGold(tcState.p.step);
             }
             finish(tcState.p, t);
           }
@@ -1590,7 +1868,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       }
     }
     let tcWaitingFood = false;
-    if (!tcState) {
+    if (tcBuiltCount > 0 && !tcState) {
       let cause: 'pop' | 'food' | 'other' | null = null;
       if (tcResearch.length) {
         const p = tcResearch.shift()!,
@@ -1603,6 +1881,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           ageUps.push({ age: a.age, clickAt: r1(t), reachAt: 0, ...(includeAgeClickPop ? { clickVils: born, clickPop: popUsed() } : {}) });
         } else if (a.type === 'research') time = techTimeOf(a.tech);
         p.startedAt = r1(t);
+        obsRecorder?.noteActionStarted(p.obsAction, t);
         if (p.queuedAt !== undefined && t - p.queuedAt > 1e-9) {
           const wait = r1(t - p.queuedAt),
             busy = p.queuedBusy ?? 'vil';
@@ -1626,8 +1905,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           if (popUsed() + pendingVils + 1 > popCap) cause = 'pop';
           else if (!canPayWithForceDrop(c, true)) cause = 'food';
           else {
-            pay(c, 'eco');
-            tcState = { kind: 'vil', left: trainingCycle(eco.villager.trainTime, [{ kind: 'train', op: 'mul', v: m.timeMul[`unit:${VILLAGER_UNIT_ID}`] ?? 1 }]).cycle };
+            pay(c, 'eco', cashflow ? { stepIndex: null, kind: 'train_start', meta: { entityKind: 'unit', entityId: VILLAGER_UNIT_ID, count: 1, labelZh: '村民 ×1' } } : undefined);
+            cashflow?.noteFirstPaidVillagerQueued(t);
+            const tcVilObs = obsRecorder?.addUnitQueued({ unitId: VILLAGER_UNIT_ID, buildingId: TC, stepIndex: null, source: 'tc_vil', queuedAt: cashflowAtSec, startedAt: r1(t) });
+            tcState = { kind: 'vil', left: trainingCycle(eco.villager.trainTime, [{ kind: 'train', op: 'mul', v: m.timeMul[`unit:${VILLAGER_UNIT_ID}`] ?? 1 }]).cycle, ...(tcVilObs ? { obsUnit: tcVilObs } : {}) };
             villagerStartedAt = r1(t);
             didSimEvent = true;
             customRuntime?.slotStarted(109, 0, VILLAGER_UNIT_ID, t, 'steady');
@@ -1689,6 +1970,20 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       });
     }
     const atHorizonBreak = Boolean(macroLedger && horizonLimit !== undefined && t <= horizonLimit + 1e-9 && atHorizon && stepsFinished);
+    if (tick === 0 && cashflow) {
+      const lockedBuilders = customRuntime?.lockedBuilderCount() ?? 0;
+      const zeroVils = harassmentRt
+        ? classifyWorkerPoolBuckets(pool.peekWorkers(), lockedBuilders, idleVils, steadyObserverVils)
+        : classifyAllocFastBuckets(alloc, lockedBuilders, getBorrowedBuilders(), idleVils, steadyObserverVils);
+      cashflow.captureZeroSecEnd(stock, {
+        food: zeroVils.food,
+        wood: zeroVils.wood,
+        gold: zeroVils.gold,
+        stone: zeroVils.stone,
+        build: zeroVils.build,
+        idle: zeroVils.idle,
+      });
+    }
     if (seriesRecorder) {
       const normalBreak = stepsFinished && (!customRuntime || customRuntime.steadyWindowFinished(t));
       const timeoutBreak = t >= (fullCustom?.maxTimeSec ?? MAX_T);
@@ -1716,6 +2011,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     tickNow = t;
     if (customRuntime && cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
     const tickEnd = r1(t + TICK);
+    cashflowAtSec = tickEnd;
     let didWorkerEvent = true;
     if (harassmentRt) {
       const stepCtx = harassmentRt.makeWorkerTickCtx(tickEnd);
@@ -1816,7 +2112,21 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               } else c.progress += c.bt > 0 ? dt / c.bt : jump;
             }
           }
-          if (seriesRecorder) {
+          if (tick === 0 && cashflow) {
+      const lockedBuilders = customRuntime?.lockedBuilderCount() ?? 0;
+      const zeroVils = harassmentRt
+        ? classifyWorkerPoolBuckets(pool.peekWorkers(), lockedBuilders, idleVils, steadyObserverVils)
+        : classifyAllocFastBuckets(alloc, lockedBuilders, getBorrowedBuilders(), idleVils, steadyObserverVils);
+      cashflow.captureZeroSecEnd(stock, {
+        food: zeroVils.food,
+        wood: zeroVils.wood,
+        gold: zeroVils.gold,
+        stone: zeroVils.stone,
+        build: zeroVils.build,
+        idle: zeroVils.idle,
+      });
+    }
+    if (seriesRecorder) {
             const jumpAt = r1(tick * TICK);
             if (jumpAt - seriesRecorder.lastAtSec() >= 1.0 - 1e-9) seriesRecorder.recordJumpAnchor(jumpAt);
           }
@@ -1842,7 +2152,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     const xs = ps.filter((p) => p.a.type === 'ageUp' || p.a.type === 'research' || p.a.type === 'upgrade').map((p) => p.startedAt);
     return xs.length && xs.every((x) => x !== undefined) ? Math.max(...(xs as number[])) : null;
   });
-  customRuntime?.noteMetrics(idleList, stepAnoms.flat());
+  customRuntime?.noteMetrics(idleList, stepAnoms.flat(), villagerEvents, firstPopReadyAt);
   const customTrace = customRuntime?.finish(t, steadyObserverVils, { food: FOOD.reduce((s, k) => s + alloc[k], 0), wood: alloc.wood, gold: alloc.gold, stone: alloc.stone });
   if (mineTracker) {
     let marketGoldNet = 0,
@@ -1856,11 +2166,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const mineralExtraction = mineTracker?.finish();
   const harassmentReport = harassmentRt?.finish(r1(t), stock);
   if (ledger && requestedLedgerAt !== undefined && ledgerAtRequestedSec === undefined) ledgerAtRequestedSec = ledger.snapshot(r1(t), stock, pool.sumCarriedByRes());
-  const combatTrace: CombatTimelineTrace = { startVillagers: startVils, armyBatches: combatArmyBatches, unitUpgrades: combatUnitUpgrades, techDoneAt: combatTechDoneAt };
+  const combatTrace: CombatTimelineTrace = { startVillagers: startVils, startTcCount, startScouts, armyBatches: combatArmyBatches, unitUpgrades: combatUnitUpgrades, techDoneAt: combatTechDoneAt };
   const macroTrace = macroLedger?.finish();
+  const openingLedger = cashflow?.buildSummary();
+  const cashflowEvents = cashflow?.events();
+  const observationTrace = obsRecorder && cashflowEvents ? obsRecorder.finish(cashflowEvents, true) : undefined;
   return {
     villagerEvents,
-    ...(mechanism.bonusVillagerEvents ? { bonusVillagerEvents } : {}),
+    ...(mechanism.bonusVillagerEvents || bonusVillagerEvents.length > 0 ? { bonusVillagerEvents } : {}),
     startAt,
     doneAt,
     snap,
@@ -1877,6 +2190,9 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     huntFoodMul: m.huntFoodMul,
     combatTrace,
     ...(seriesRecorder ? { seriesSamples: seriesRecorder.rawSamples() } : {}),
+    ...(cashflowEvents ? { cashflowEvents } : {}),
+    ...(openingLedger ? { openingLedger } : {}),
+    ...(observationTrace ? { observationTrace } : {}),
     ...(macroTrace ? { macroTrace } : {}),
     ...(customTrace ? { customTrace } : {}),
     ...(marketState.trades.length ? { marketTrades: marketState.trades } : {}),
@@ -1939,10 +2255,15 @@ function stripErrorBandCustom(custom: SimulateBuildCustom | undefined): Simulate
       builderPlans: custom.builderPlans,
       ...(custom.initialCompletedTechs !== undefined ? { initialCompletedTechs: custom.initialCompletedTechs } : {}),
       ...(custom.feudalTransition !== undefined ? { feudalTransition: custom.feudalTransition } : {}),
+      ...(custom.opening !== undefined ? { opening: custom.opening } : {}),
       ...(pureHooks ? { multiTcHooks: pureHooks } : {}),
     };
   }
-  const out: BuildSimRunOptions = { ...(custom.includeAgeClickPop ? { includeAgeClickPop: true as const } : {}), ...(pureHooks ? { multiTcHooks: pureHooks } : {}) };
+  const out: BuildSimRunOptions = {
+    ...(custom.includeAgeClickPop ? { includeAgeClickPop: true as const } : {}),
+    ...(custom.opening !== undefined ? { opening: custom.opening } : {}),
+    ...(pureHooks ? { multiTcHooks: pureHooks } : {}),
+  };
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -1964,7 +2285,7 @@ export function simulateBuild(
     !fullCustom?.mineCaps &&
     !fullCustom?.multiTcHooks &&
     !(P.harassmentEvents && P.harassmentEvents.length > 0) &&
-    (!wantTimelineSeries || Boolean(fullCustom?.reuseMainTimeline?.timelineSeries))
+    (!wantTimelineSeries || Boolean(fullCustom?.reuseMainTimeline?.timelineSeries && fullCustom?.reuseMainTimeline?.openingLedger && fullCustom?.reuseMainTimeline?.observationTrace))
       ? fullCustom?.reuseMainTimeline
       : undefined;
   const near = skipErrorBand ? undefined : runOnce(preparedBo, civ, eco, ups, { ...P, walkTiles: WALK.presets.near }, errCustom);
@@ -1985,6 +2306,15 @@ export function simulateBuild(
     }
     if (reuse.timelineSeries && !Object.prototype.propertyIsEnumerable.call(reusedOut, 'timelineSeries')) {
       Object.defineProperty(reusedOut, 'timelineSeries', { value: reuse.timelineSeries, enumerable: Boolean(reuse.customTrace || reuse.macroTrace), configurable: true, writable: true });
+    }
+    if (reuse.cashflowEvents && !Object.prototype.propertyIsEnumerable.call(reusedOut, 'cashflowEvents')) {
+      Object.defineProperty(reusedOut, 'cashflowEvents', { value: reuse.cashflowEvents, enumerable: Boolean(reuse.customTrace || reuse.macroTrace), configurable: true, writable: true });
+    }
+    if (reuse.openingLedger && !Object.prototype.propertyIsEnumerable.call(reusedOut, 'openingLedger')) {
+      Object.defineProperty(reusedOut, 'openingLedger', { value: reuse.openingLedger, enumerable: Boolean(reuse.customTrace || reuse.macroTrace), configurable: true, writable: true });
+    }
+    if (reuse.observationTrace && !Object.prototype.propertyIsEnumerable.call(reusedOut, 'observationTrace')) {
+      Object.defineProperty(reusedOut, 'observationTrace', { value: reuse.observationTrace, enumerable: Boolean(reuse.customTrace || reuse.macroTrace), configurable: true, writable: true });
     }
     return reusedOut;
   }
@@ -2044,6 +2374,9 @@ export function simulateBuild(
     ...(R.customTrace || R.macroTrace ? { combatTrace: R.combatTrace } : {}),
     ...(R.macroTrace ? { macroTrace: R.macroTrace } : {}),
     ...(timelineSeries && (R.customTrace || R.macroTrace) ? { timelineSeries } : {}),
+    ...(R.cashflowEvents && (R.customTrace || R.macroTrace) ? { cashflowEvents: R.cashflowEvents } : {}),
+    ...(R.openingLedger && (R.customTrace || R.macroTrace) ? { openingLedger: R.openingLedger } : {}),
+    ...(R.observationTrace && (R.customTrace || R.macroTrace) ? { observationTrace: R.observationTrace } : {}),
     ...(R.customTrace ? { customTrace: R.customTrace } : {}),
     ...(R.marketTrades ? { marketTrades: R.marketTrades } : {}),
     ...(R.marketFailures ? { marketFailures: R.marketFailures } : {}),
@@ -2065,6 +2398,9 @@ export function simulateBuild(
   if (!R.customTrace && !R.macroTrace) {
     Object.defineProperty(out, 'combatTrace', { value: R.combatTrace, enumerable: false, configurable: true, writable: true });
     if (timelineSeries) Object.defineProperty(out, 'timelineSeries', { value: timelineSeries, enumerable: false, configurable: true, writable: true });
+    if (R.cashflowEvents) Object.defineProperty(out, 'cashflowEvents', { value: R.cashflowEvents, enumerable: false, configurable: true, writable: true });
+    if (R.openingLedger) Object.defineProperty(out, 'openingLedger', { value: R.openingLedger, enumerable: false, configurable: true, writable: true });
+    if (R.observationTrace) Object.defineProperty(out, 'observationTrace', { value: R.observationTrace, enumerable: false, configurable: true, writable: true });
   }
   return out;
 }

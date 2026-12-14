@@ -7,6 +7,7 @@ import { parseSide, type SideSpec } from '../../src/domain/duelState';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HANDCANNON_ID = 'hindustani-handcannon-hussar';
 const CAMEL_GHULAM_ID = 'hindustani-camel-ghulam-field';
@@ -27,6 +28,9 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [5, 441, 36] },
     weakness: HANDCANNON_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    when: '骑压减轻再从骆驼转翼骑掩护火枪，炮按需。遇长戟护弓有城堡可试古拉姆配火枪，换重骑护弓才改帝王骆驼，双金吃紧就停新线。',
   },
   {
     id: CAMEL_GHULAM_ID,
@@ -34,19 +38,22 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [], choices: [[207], [1749]] },
     weakness: CAMEL_GHULAM_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2105,
   },
 ];
 
 function requireHindustanis() {
   const hindustanis = civFormationContent.find((entry) => entry.civ === 'Hindustanis');
-  const [handcannon, camelGhulam, escort] = hindustanis?.routes ?? [];
+  const [handcannon, camelGhulam, escort] = legacyFormationRoutes(hindustanis?.routes ?? []);
   if (!hindustanis || !handcannon || !camelGhulam || !escort) throw new Error('missing Hindustanis formation routes');
   return { hindustanis, handcannon, camelGhulam, escort };
 }
 
 async function requireViews() {
   const { hindustanis } = requireHindustanis();
-  const [handcannon, camelGhulam, escort] = await projectFormationRoutes('Hindustanis', hindustanis.routes, catalog);
+  const [handcannon, camelGhulam, escort] = await projectFormationRoutes('Hindustanis', legacyFormationRoutes(hindustanis.routes), catalog);
   if (
     !handcannon?.duelHref ||
     !handcannon.productionHref ||
@@ -78,8 +85,14 @@ function expectProduction(view: FormationRouteView, href: string, techs: number[
 describe('Hindustanis ghulam escort formation', () => {
   it('locks exact three-route order, zero candidates, full deep equality of the first two routes and the appended route field by field', () => {
     const { hindustanis, handcannon, camelGhulam, escort } = requireHindustanis();
-    expect(hindustanis.routes.map((route) => route.id)).toEqual([HANDCANNON_ID, CAMEL_GHULAM_ID, ESCORT_ID]);
-    expect(hindustanis.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(hindustanis.routes.map((route) => route.id)).toEqual([
+      'hindustani-handcannon-hussar',
+      'hindustani-camel-ghulam-field',
+      'hindustani-ghulam-escort',
+      'hindustanis-feudal-scouts',
+      'hindustanis-castle-camels',
+    ]);
+    expect(hindustanis.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(handcannon).toEqual(BASELINE_ROUTES[0]);
     expect(camelGhulam).toEqual(BASELINE_ROUTES[1]);
     expect(escort).toEqual({
@@ -88,6 +101,9 @@ describe('Hindustanis ghulam escort formation', () => {
       age: 4,
       units: { core: [1749], choices: [[5], [207]] },
       weakness: ESCORT_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2105,
     });
     expect([ESCORT_TITLE.length, ESCORT_WEAKNESS.length]).toEqual([15, 43]);
     expect('candidate' in escort).toBe(false);
@@ -107,7 +123,7 @@ describe('Hindustanis ghulam escort formation', () => {
     const hrefs = [...escort.coreUnits, ...escort.choiceGroups.flat()].map((entity) => entity.href);
     expect(hrefs).toEqual(['/unit/1749?civ=Hindustanis', '/unit/5?civ=Hindustanis', '/unit/207?civ=Hindustanis']);
     expect(hrefs.every((href) => href.includes('?civ=Hindustanis'))).toBe(true);
-    expect(escort.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(escort.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
   it('decodes route one as handcannon,hussar and bombard-cannon mixed duel plus chemistry production', async () => {

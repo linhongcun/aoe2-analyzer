@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { civs } from '../data';
 import { catalogCivByRouteEn } from '../domain/civRoute';
@@ -6,13 +6,18 @@ import { searchShortcutLabel } from '../domain/platform';
 import CivAboutFeedback from '../features/civs/components/CivAboutFeedback';
 import { PAGES } from '../shared/nav/pageRegistry';
 import { DRAWER_QUICK_SECTIONS, TOPBAR_DIRECT_SECTIONS, WIKI_MENU_SECTIONS } from '../shared/nav/sections';
-import { CommandPaletteShell } from '../shared/search/CommandPaletteShell';
-import { bindGlobalSearch } from '../shared/search/globalSearch';
+import { CommandPaletteShell, usePaletteShell } from '../shared/search/CommandPaletteShell';
+import { bindGlobalSearch, type GlobalSearchOpenOptions } from '../shared/search/globalSearch';
 import '../shared/styles/community-tools.css';
 import '../shared/styles/editorial-shell.css';
 import { Icon } from '../shared/ui/Icon';
 import { Loading } from '../shared/ui/widgets';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
+import { resolveDesktopFocusSelector } from '../domain/portalNavigation';
+import { hasActiveInAppLeaveDialog, requestInAppLeave } from '../shared/utils/inAppLeaveGuard';
+import { lockBodyScroll } from '../shared/utils/bodyScrollLock';
+import { usePortalNavigationCoordinator } from './navigation/usePortalNavigationCoordinator';
+import { useCommandPaletteLoader } from './search/useCommandPaletteLoader';
 import { NavItem } from './nav/NavItem';
 import { MobileTheme, ThemeSwitch } from './nav/ThemeControls';
 import { ToolsMenu } from './nav/ToolsMenu';
@@ -20,55 +25,47 @@ import { WikiMenu } from './nav/WikiMenu';
 import { SiteFooter } from './SiteFooter';
 import { useTheme } from './theme/useTheme';
 
-const loadCommandPalette = () => import('../features/search/components/CommandPalette');
-const CommandPalette = lazy(loadCommandPalette);
 const civDetailPath = PAGES.find((page) => page.key === 'civ-detail')!.path;
 
-function PalettePending({
-  initialQuery = '',
-  onType,
-  onClose,
-}: {
-  initialQuery?: string;
-  onType: (value: string) => void;
-  onClose: () => void;
-}) {
-  const [value, setValue] = useState(initialQuery);
+type DrawerCloseMode = 'cancel' | 'navigate' | 'search' | 'viewport-expand';
+
+function focusFirstVisible(selectors: readonly string[]): boolean {
+  for (const selector of selectors) {
+    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+      if (el.getClientRects().length > 0) {
+        el.focus();
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function PaletteLoading() {
   return (
-    <CommandPaletteShell
-      onClose={onClose}
-      onClear={() => {
-        setValue('');
-        onType('');
-      }}
-      inputProps={{
-        value,
-        onChange: (e) => {
-          setValue(e.target.value);
-          onType(e.target.value);
-        },
-        onKeyDown: (e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            onClose();
-          }
-        },
-      }}
-    >
-      <ul className="cmdk-list" role="listbox" aria-label="搜索结果">
-        <li className="note" role="presentation">
-          加载中
-        </li>
-      </ul>
-    </CommandPaletteShell>
+    <p className="cmdk-status" role="status">
+      正在加载搜索面板…
+    </p>
   );
 }
 
-function returnFocusAfterClose(target: HTMLElement | null) {
-  requestAnimationFrame(() => {
-    const dialogOpen = [...document.querySelectorAll<HTMLElement>('[role="dialog"], dialog[open]')].some((d) => d.getClientRects().length > 0);
-    if (!dialogOpen) target?.focus();
-  });
+function PaletteLoadError({ retry }: { retry: () => void }) {
+  const shell = usePaletteShell();
+  return (
+    <div className="cmdk-error" role="alert">
+      <p>搜索面板加载失败。请检查网络后重试。</p>
+      <button
+        type="button"
+        className="cmdk-retry"
+        onClick={() => {
+          retry();
+          requestAnimationFrame(() => shell.focusInput());
+        }}
+      >
+        <Icon name="refresh-cw" /> 重试加载
+      </button>
+    </div>
+  );
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -79,30 +76,43 @@ export function Layout({ children }: { children: ReactNode }) {
   const { resolved, select } = useTheme();
   const nav = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
-  const searchTrigger = useRef<HTMLElement | null>(null);
   const main = useRef<HTMLElement>(null);
+  const pathnameRef = useRef(pathname);
+  const drawerCloseMode = useRef<DrawerCloseMode>('cancel');
   const [menuAt, setMenuAt] = useState<string | null>(null);
-  const [cmdk, setCmdk] = useState(false);
-  const [cmdkSeq, setCmdkSeq] = useState(0);
-  const [pendingQuery, setPendingQuery] = useState('');
   const menu = menuAt === pathname;
-  const closeSearch = useCallback(() => setCmdk(false), []);
-  const openSearch = useCallback((initialQuery?: string) => {
-    searchTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setPendingQuery(initialQuery ?? '');
-    setCmdkSeq((n) => n + 1);
-    setMenuAt(null);
-    setCmdk(true);
-  }, []);
-  useEffect(() => bindGlobalSearch({ open: openSearch, preload: () => void loadCommandPalette() }), [openSearch]);
+  const {
+    cmdk,
+    cmdkSeq,
+    pendingQuery,
+    setPendingQuery,
+    openSearch: openCoordinatorSearch,
+    closeSearch,
+    selectSearchResult,
+    navigateForward,
+    focusMain,
+  } = usePortalNavigationCoordinator({ mainRef: main });
+  const palette = useCommandPaletteLoader(cmdk);
 
-  const focusMain = useCallback((options?: FocusOptions) => {
-    const target = main.current;
-    if (!target) return;
-    target.setAttribute('tabindex', '-1');
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
-    target.focus(options);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+
+  const closeDrawer = useCallback((mode: DrawerCloseMode = 'cancel') => {
+    drawerCloseMode.current = mode;
+    setMenuAt(null);
   }, []);
+
+  const openSearch = useCallback(
+    (initialQuery?: string, options?: GlobalSearchOpenOptions) => {
+      closeDrawer('search');
+      openCoordinatorSearch(initialQuery, options);
+    },
+    [closeDrawer, openCoordinatorSearch],
+  );
+
+  useEffect(() => bindGlobalSearch({ open: openSearch, preload: palette.preload }), [openSearch, palette.preload]);
+
   const skipToMain = useCallback(() => {
     focusMain({ preventScroll: true });
     const target = main.current;
@@ -113,27 +123,17 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [focusMain]);
 
   useEffect(() => {
-    if (cmdk || !searchTrigger.current) return;
-    const target = searchTrigger.current;
-    const frame = requestAnimationFrame(() => {
-      if (target.isConnected) target.focus();
-      if (!(target.isConnected && document.activeElement === target && target !== document.body)) focusMain();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [cmdk, focusMain]);
-
-  useEffect(() => {
     if (!menu) return;
     const mobile = window.matchMedia('(max-width: 900px)');
     if (!mobile.matches) return;
     const menuTrigger = burger.current;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseBodyScrollLock = lockBodyScroll();
     const frame = requestAnimationFrame(() => nav.current?.querySelector<HTMLButtonElement>('.drawer-close')?.focus());
     const key = (event: KeyboardEvent) => {
+      if (hasActiveInAppLeaveDialog()) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        setMenuAt(null);
+        closeDrawer('cancel');
       } else if (event.key === 'Tab') {
         const items = [...(nav.current?.querySelectorAll<HTMLElement>('a[href], summary, button:not([disabled]):not([tabindex="-1"])') ?? [])].filter(
           (item) => item.getClientRects().length > 0 && !item.closest('details:not([open]) > :not(summary)'),
@@ -150,35 +150,66 @@ export function Layout({ children }: { children: ReactNode }) {
       }
     };
     const pointer = (event: PointerEvent) => {
-      if (!nav.current?.contains(event.target as Node) && !burger.current?.contains(event.target as Node)) setMenuAt(null);
+      if (hasActiveInAppLeaveDialog()) return;
+      if (!nav.current?.contains(event.target as Node) && !burger.current?.contains(event.target as Node)) closeDrawer('cancel');
     };
     const resize = () => {
-      if (!mobile.matches) setMenuAt(null);
+      if (!mobile.matches) closeDrawer('viewport-expand');
     };
     document.addEventListener('keydown', key);
     document.addEventListener('pointerdown', pointer);
     mobile.addEventListener('change', resize);
     return () => {
       cancelAnimationFrame(frame);
-      document.body.style.overflow = previousOverflow;
+      releaseBodyScrollLock();
       document.removeEventListener('keydown', key);
       document.removeEventListener('pointerdown', pointer);
       mobile.removeEventListener('change', resize);
-      returnFocusAfterClose(menuTrigger);
+      const mode = drawerCloseMode.current;
+      if (mode === 'cancel') {
+        requestAnimationFrame(() => menuTrigger?.focus());
+      } else if (mode === 'viewport-expand') {
+        requestAnimationFrame(() => {
+          if (!focusFirstVisible(resolveDesktopFocusSelector(pathnameRef.current))) focusMain({ preventScroll: true });
+        });
+      }
     };
-  }, [menu]);
+  }, [menu, closeDrawer, focusMain]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (e.isComposing || e.keyCode === 229) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !hasActiveInAppLeaveDialog()) {
         e.preventDefault();
-        if (cmdk) setCmdk(false);
-        else openSearch();
+        if (cmdk) closeSearch('cancel');
+        else {
+          const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          openSearch(undefined, { kind: 'hotkey', triggerEl: active });
+        }
       }
     };
     addEventListener('keydown', h);
     return () => removeEventListener('keydown', h);
-  }, [cmdk, openSearch]);
+  }, [cmdk, closeSearch, openSearch]);
+
+  const handleNavClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+    const href = anchor?.getAttribute('href');
+    if (!menu || !href?.startsWith('#/')) return;
+    event.preventDefault();
+    const targetPath = href.slice(1);
+    requestInAppLeave(
+      targetPath,
+      () => {
+        closeDrawer('navigate');
+        navigateForward(targetPath, { skipLeaveGuard: true });
+      },
+      { triggerEl: anchor },
+    );
+  };
+
+  const PaletteBody = palette.state.status === 'ready' ? palette.state.Component : null;
 
   return (
     <>
@@ -195,7 +226,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </a>
       <header className={`topbar editorial-topbar${isHome ? ' is-home' : ''}`}>
         <div className="topbar-inner">
-          <Link to="/" className="brand" aria-label="帝国时代 II 分析器">
+          <Link to="/" className="brand" aria-label="帝国时代 II 分析器" data-t="home-brand">
             <span className="brand-badge" aria-hidden="true">
               <Icon name="crown" />
             </span>
@@ -209,9 +240,8 @@ export function Layout({ children }: { children: ReactNode }) {
             aria-label="主导航"
             role={menu ? 'dialog' : undefined}
             aria-modal={menu || undefined}
-            onClick={(e) => {
-              if ((e.target as Element).closest('a[href]')) setMenuAt(null);
-            }}
+            data-inapp-leave-managed={menu ? 'true' : undefined}
+            onClickCapture={handleNavClickCapture}
           >
             <div className="drawer-head">
               <span className="drawer-brand" aria-hidden="true">
@@ -220,23 +250,14 @@ export function Layout({ children }: { children: ReactNode }) {
                 </span>
                 <span>AoE2 分析器</span>
               </span>
-              <button type="button" className="iconbtn drawer-close" aria-label="关闭菜单" onClick={() => setMenuAt(null)}>
+              <button type="button" className="iconbtn drawer-close" aria-label="关闭菜单" onClick={() => closeDrawer('cancel')}>
                 <Icon name="x" />
               </button>
             </div>
-            {menu && <MobileTheme resolved={resolved} onSelect={select} />}
             <div className="ngroup">
               {menu ? (
                 <>
-                  <span className="nav-group-label">01 百科目录</span>
-                  <Link to="/" className={`nitem${isHome ? ' on' : ''}`} aria-current={isHome ? 'page' : undefined} data-t="home">
-                    <Icon name="home" />
-                    首页
-                  </Link>
-                  {WIKI_MENU_SECTIONS.map((s) => (
-                    <NavItem key={s.key} s={s} path={pathname} />
-                  ))}
-                  <span className="nav-group-label">02 常用工具</span>
+                  <span className="nav-group-label">常用工具</span>
                   <div className="drawer-quick">
                     {DRAWER_QUICK_SECTIONS.map((s) => (
                       <Link
@@ -251,8 +272,16 @@ export function Layout({ children }: { children: ReactNode }) {
                       </Link>
                     ))}
                   </div>
-                  <span className="nav-group-label">03 更多工具</span>
-                  <ToolsMenu key={`drawer:${pathname}`} path={pathname} drawerOpen />
+                  <Link to="/" className={`nitem${isHome ? ' on' : ''}`} aria-current={isHome ? 'page' : undefined} data-t="home">
+                    <Icon name="home" />
+                    首页
+                  </Link>
+                  <span className="nav-group-label">百科目录</span>
+                  {WIKI_MENU_SECTIONS.map((s) => (
+                    <NavItem key={s.key} s={s} path={pathname} />
+                  ))}
+                  <span className="nav-group-label">更多工具</span>
+                  <ToolsMenu key={`drawer:${pathname}`} path={pathname} drawerOpen onNavigateForward={navigateForward} />
                 </>
               ) : (
                 <>
@@ -260,19 +289,21 @@ export function Layout({ children }: { children: ReactNode }) {
                     <Icon name="home" />
                     首页
                   </Link>
-                  <WikiMenu path={pathname} />
+                  <WikiMenu path={pathname} onNavigateForward={navigateForward} />
                   {TOPBAR_DIRECT_SECTIONS.map((s) => (
                     <NavItem key={s.key} s={s} path={pathname} />
                   ))}
-                  <ToolsMenu key={`bar:${pathname}`} path={pathname} drawerOpen={false} />
+                  <ToolsMenu key={`bar:${pathname}`} path={pathname} drawerOpen={false} onNavigateForward={navigateForward} />
                 </>
               )}
             </div>
+            {menu && <MobileTheme resolved={resolved} onSelect={select} />}
             {menu && (
               <div className="drawer-footer">
                 <Link
                   to="/about-data"
                   className={`drawer-data-link${pathname === '/about-data' ? ' on' : ''}`}
+                  aria-current={pathname === '/about-data' ? 'page' : undefined}
                   aria-label={`关于数据（DE ${DATA_SOURCES.patch.build}），数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
                 >
                   <Icon name="database" />
@@ -292,25 +323,24 @@ export function Layout({ children }: { children: ReactNode }) {
             <button
               type="button"
               className="searchbtn"
-              onClick={() => openSearch()}
-              onPointerEnter={() => void loadCommandPalette()}
-              onFocus={() => void loadCommandPalette()}
+              onClick={(event) => openSearch(undefined, { kind: 'topbar-search', triggerEl: event.currentTarget })}
+              onPointerEnter={palette.preload}
+              onFocus={palette.preload}
               aria-label="全局搜索"
             >
               <Icon name="search" />
               <span>全局搜索</span>
               <kbd>{searchShortcutLabel()}</kbd>
             </button>
-            {!isHome && (
-              <Link
-                to="/about-data"
-                className="topbar-ver"
-                aria-label={`数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
-              >
-                <span className="topbar-ver-dot" aria-hidden="true" />
-                <span className="num nw">DE {DATA_SOURCES.patch.build}</span>
-              </Link>
-            )}
+            <Link
+              to="/about-data"
+              className={`topbar-ver${pathname === '/about-data' ? ' on' : ''}`}
+              aria-current={pathname === '/about-data' ? 'page' : undefined}
+              aria-label={`数据版本：${versionLabel(DATA_SOURCES)}，查看数据来源与补丁说明`}
+            >
+              <span className="topbar-ver-dot" aria-hidden="true" />
+              <span className="num nw">DE {DATA_SOURCES.patch.build}</span>
+            </Link>
             <ThemeSwitch resolved={resolved} onSelect={select} />
             <a
               href={REPO}
@@ -331,7 +361,13 @@ export function Layout({ children }: { children: ReactNode }) {
             aria-label="菜单"
             aria-expanded={menu}
             aria-controls="main-navigation"
-            onClick={() => setMenuAt(menu ? null : pathname)}
+            onClick={() => {
+              if (menu) closeDrawer('cancel');
+              else {
+                drawerCloseMode.current = 'cancel';
+                setMenuAt(pathname);
+              }
+            }}
           >
             <Icon name={menu ? 'x' : 'menu'} />
           </button>
@@ -341,9 +377,27 @@ export function Layout({ children }: { children: ReactNode }) {
         <Suspense fallback={<Loading />}>{children}</Suspense>
       </main>
       {cmdk && (
-        <Suspense fallback={<PalettePending key={cmdkSeq} initialQuery={pendingQuery} onType={setPendingQuery} onClose={closeSearch} />}>
-          <CommandPalette key={cmdkSeq} open onClose={closeSearch} initialQuery={pendingQuery} />
-        </Suspense>
+        <CommandPaletteShell
+          key={cmdkSeq}
+          onClose={() => closeSearch('cancel')}
+          onClear={() => setPendingQuery('')}
+          inputProps={{
+            value: pendingQuery,
+            onChange: (event) => setPendingQuery(event.target.value),
+          }}
+        >
+          {palette.state.status === 'error' && <PaletteLoadError retry={palette.retry} />}
+          {(palette.state.status === 'idle' || palette.state.status === 'loading') && <PaletteLoading />}
+          {PaletteBody && (
+            <PaletteBody
+              key={cmdkSeq}
+              query={pendingQuery}
+              onQueryChange={setPendingQuery}
+              onNavigateSelect={selectSearchResult}
+              onCancelClose={() => closeSearch('cancel')}
+            />
+          )}
+        </CommandPaletteShell>
       )}
       {footerCiv ? <CivAboutFeedback key={footerCiv.en} civ={footerCiv.en} /> : <SiteFooter />}
     </>

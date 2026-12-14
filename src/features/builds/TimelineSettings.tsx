@@ -1,4 +1,4 @@
-import type { ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
+import type { SandboxMapCapability } from '../../domain/sandboxMapCapability';
 import { WALK } from '../../domain/buildSim';
 
 const PRESETS = [
@@ -9,16 +9,16 @@ const PRESETS = [
 
 /** 时间线经济设置：走路距离与自动造房。文明是页面主流程控件，不进抽屉。 */
 export function TimelineSettings({
-  q, noHouses = false, noNeedZh = '', set, mapEnv,
+  q, noHouses = false, noNeedZh = '', set, mapCapability,
 }: {
   q: { readonly dist: number; readonly house: boolean };
   noHouses?: boolean;
   noNeedZh?: string;
   set: (key: string, value: string | null) => void;
-  mapEnv?: ResolvedBuildMapEnv | null;
+  mapCapability?: SandboxMapCapability | null;
 }) {
   const dot = (on: boolean) => on && <span className="tl-dot" aria-label="非默认" />;
-  const isModeled = Boolean(mapEnv?.mapId && mapEnv.model);
+  const isModeled = Boolean(mapCapability?.model && (mapCapability.kind === 'full_plan' || mapCapability.kind === 'single_match_trial'));
   return (
     <div className="tl-settings-economy">
       <div className="tl-seg" role="radiogroup" aria-label="走路距离预设">
@@ -48,7 +48,7 @@ export function TimelineSettings({
       {noHouses && <span className="tl-no-need" data-t="no-need">{noNeedZh}</span>}
       <span className="note tl-setnote">
         同步调整资源回仓距离（TC 旁羊与农田按近距计）{!q.house && ' · 关闭后可查看卡人口位置'}
-        {isModeled && ` · 已应用${mapEnv?.model?.name ?? '地图'}站距`}
+        {isModeled && ` · 已应用${mapCapability?.mapNameZh ?? '地图'}站距`}
       </span>
     </div>
   );

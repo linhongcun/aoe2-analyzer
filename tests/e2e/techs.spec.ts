@@ -16,11 +16,14 @@ test('科技目录：总数、类别/时代/首发筛选、拼音与同名消歧
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(page.locator('#tcnt')).toHaveText(`${total} / ${total} 项科技`);
 
-  // 拼音检索 -> 进详情 -> 返回保留筛选
+  // 拼音检索 -> 卡面速览不导航、名称进详情 -> 返回保留筛选
   await page.locator('#tq').fill('yhsw');
   await expect(page.locator('#tgrid .tech-row')).toHaveCount(1);
   await expect(page.locator('#tgrid .tech-row')).toHaveAttribute('data-tech-id', '3');
-  await page.locator('#tgrid .tech-row').click();
+  await page.locator('#tgrid .tech-row .tech-preview-btn').click();
+  await expect(page).toHaveURL(/#\/techs/);
+  await expect(page.locator('#tech-preview')).toBeVisible();
+  await page.locator('#tgrid .tech-row .tech-name-link').click();
   await expect(page).toHaveURL(/#\/tech\/3$/);
   await page.locator('nav.crumbs a', { hasText: '科技' }).click();
   await expect(page.locator('#tq')).toHaveValue('yhsw');
@@ -48,24 +51,33 @@ test('科技详情概览、效果摘要、区域科技与按文明筛选受影�
   await expect(page.locator('[data-t="catalog-type"]')).toHaveText('区域科技');
   await expect(page.locator('#tech')).toContainText('又名：绞盘弩');
 
-  // 血统（435）：纯文字摘要、按文明筛选只缩名单不改费用、无法研究的文明不退回全量
+  // 血统（435）：新版结构化效果（生命值 / 加法 +20 点 / 全目录 45 组）、目录恒定、按文明筛选与不可研究态、静态 /tech/435/ 入口
   await openHash('/tech/435', { ready: '#tech h1' });
-  const summary = page.locator('[data-t="effect-summary"]');
-  await expect(summary).toHaveText('+20 生命值（作用于下方完整名单）');
+  const hl = page.locator('[data-t="effect-highlights"]');
+  await expect(hl.locator('[data-hl="attr"]')).toContainText('生命值');
+  await expect(hl.locator('[data-hl="op"]')).toContainText('加法 +20 点');
+  await expect(hl.locator('[data-hl="scope"]')).toContainText('全目录 45 组');
   await expect(page.locator('[data-t="catalog-cost"]')).toContainText('150');
-  await expect(page.locator('[data-t="catalog-time"]')).toHaveText(/50秒/);
+  await expect(page.locator('[data-t="catalog-cost"]')).toContainText('100');
+  await expect(page.locator('[data-t="catalog-time"]')).toHaveText(/50\s*秒/);
 
-  const objects = page.locator('#affects [data-t="affect-objects"] a');
-  const allCount = await objects.count();
-  expect(allCount).toBeGreaterThan(0);
+  await expect(page.locator('[data-t="affects-count"]')).toContainText('45 / 45 组');
   const costBefore = await page.locator('[data-t="catalog-cost"]').innerText();
   await pickCiv(page, '#affciv', 'Mongols');
-  await expect.poll(() => objects.count()).toBeLessThan(allCount);
+  await expect(page.locator('[data-t="affects-count"]')).toContainText('6 / 6 组');
   expect(await page.locator('[data-t="catalog-cost"]').innerText()).toBe(costBefore);
 
   const blocked = civs.find((c) => !techs.find((t) => t.id === 435)!.civs.includes(c.en))!;
   await pickCiv(page, '#affciv', blocked.en);
-  await expect(objects).toHaveCount(0);
+  await expect(page.locator('#affects [data-t="affect-objects"] a')).toHaveCount(0);
+  await expect(page.locator('[data-t="cond-unavailable"]')).toBeVisible();
+
+  // 正式静态入口 /tech/435/ 等价直达
+  await page.goto('./tech/435/?tab=affects&civ=Chinese&age=3');
+  await expect(page.locator('#tech h1')).toContainText('血统');
+  await expect(page.locator('[data-t="affects-count"]')).toContainText('3 / 3 组');
+  await expect(page.locator('[data-t="cond-price-bands"]')).toContainText('135');
+  await expect(page.locator('[data-t="cond-price-bands"]')).toContainText('90');
 });
 
 test('科技结构化费用变化（#1448）与人口空间变化（#1499）及直达阵容账本试算', async ({ page, openHash }) => {
@@ -98,8 +110,8 @@ test('专项科技规则：扳指精确攻击间隔（#709）与罗马野战军�
   await expect(page).toHaveURL(/tab=affects/);
   const source = page.locator('[data-t="effect-source"]');
   if ((await source.getAttribute('open')) === null) await source.locator('summary').click();
-  await expect(page.locator('#affects')).toContainText('v:0.176471');
-  await expect(page.locator('#affects')).toContainText('s:rof');
+  await expect(source).toContainText('v:0.176471');
+  await expect(source).toContainText('s:rof');
 
   await openHash('/unit/24/Chinese/4/437/?tab=sim', { ready: '[data-t="thumb-ring-interval"]' });
   await expect(page.locator('[data-t="thumb-ring-interval"]')).toContainText('1.70s');

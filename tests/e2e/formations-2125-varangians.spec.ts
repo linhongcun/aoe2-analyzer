@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const CIV = 'Varangians';
 const JARL_ID = 'varangians-jarl-hussar-siege';
@@ -12,9 +13,6 @@ const JARL_TITLE = '精锐首领＋高血翼骑兵（混合图可接养鱼场供
 const VG_TITLE = '哥瑟砍精锐瓦兰吉卫队＋精锐掷矛手';
 const JARL_WEAKNESS = '无冠军劲弩火枪炮重投游侠与钻井采金；混合图靠养鱼场配圣物供金须另计续建伐木工，黄金容错极薄';
 const VG_WEAKNESS = '重骑压线别让掷矛挤掉前排，每补一名卫队耗45金。定期投斧须在城堡研究哥瑟砍，默认混编未选这项科技';
-const JARL_TECHS = ['39', '67', '68', '75', '80', '81', '82', '435'];
-const VG_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '602', '875'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
@@ -25,7 +23,6 @@ type RouteDef = {
   id: string;
   title: string;
   weakness: string;
-  techs: readonly string[];
   rows: readonly { uid: string; qty: string }[];
   productionRows: readonly { unit: number; building: number; count: string }[];
 };
@@ -35,10 +32,9 @@ const ROUTES: readonly RouteDef[] = [
     id: JARL_ID,
     title: JARL_TITLE,
     weakness: JARL_WEAKNESS,
-    techs: JARL_TECHS,
     rows: [
-      { uid: '2709', qty: '10' },
-      { uid: '441', qty: '10' },
+      { uid: '2709', qty: '15' },
+      { uid: '441', qty: '15' },
     ],
     productionRows: [
       { unit: 2709, building: 82, count: '1' },
@@ -49,10 +45,9 @@ const ROUTES: readonly RouteDef[] = [
     id: VG_ID,
     title: VG_TITLE,
     weakness: VG_WEAKNESS,
-    techs: VG_TECHS,
     rows: [
-      { uid: '2704', qty: '10' },
-      { uid: '6', qty: '10' },
+      { uid: '2704', qty: '15' },
+      { uid: '6', qty: '15' },
     ],
     productionRows: [
       { unit: 2704, building: 12, count: '1' },
@@ -66,8 +61,16 @@ function directRoute(route: RouteDef): string {
   return `/formations?civ=${CIV}&route=${route.id}`;
 }
 
+function enemyRoute(route: RouteDef): string {
+  return `/formations?civ=${CIV}&route=${route.id}&kind=rush&eg=1`;
+}
+
 function directUrlPattern(route: RouteDef): RegExp {
   return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}$`);
+}
+
+function tabUrlPattern(route: RouteDef): RegExp {
+  return new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${route.id}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -83,17 +86,14 @@ function expectVarangiansDuelQuery(params: URLSearchParams, route: RouteDef) {
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(CIV);
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.techs).not.toContain('1474');
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
   return decoded;
 }
 
@@ -132,10 +132,11 @@ function expectVarangiansProductionQuery(params: URLSearchParams, route: RouteDe
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Varangians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Varangians formation production href');
   return { duel, production };
 }
 
@@ -148,7 +149,7 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+  await expect(page).toHaveURL(tabUrlPattern(route), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
 }
@@ -175,6 +176,9 @@ test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场
     await openHash(`/civ/${CIV}#more`, { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
+    await expect(page.locator('#formation-varangians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await expect(page).toHaveURL(/#\/formations\?civ=Varangians&age=4$/);
     await expectRoutePanel(page, JARL_ROUTE);
     await expect(page.getByTestId('formation-route-panel').locator('.formation-block h4').nth(1)).toHaveText('关键支点');
     await expect(page.locator(`#formation-${JARL_ID}-building-199`)).toHaveAttribute('href', '#/building/199?civ=Varangians');
@@ -184,12 +188,12 @@ test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场
     await expect(tabs.nth(0)).toContainText(JARL_TITLE);
     await expect(tabs.nth(1)).toContainText(VG_TITLE);
     await tabs.nth(1).click();
-    await expect(page).toHaveURL(directUrlPattern(VG_ROUTE));
+    await expect(page).toHaveURL(tabUrlPattern(VG_ROUTE));
     await expectRoutePanel(page, VG_ROUTE);
     await expect(page.locator('.formation-weakness p')).not.toContainText('1473');
     await expect(page.locator('.formation-weakness p')).not.toContainText('文德尔传承');
     await tabs.nth(0).click();
-    await expect(page).toHaveURL(directUrlPattern(JARL_ROUTE));
+    await expect(page).toHaveURL(tabUrlPattern(JARL_ROUTE));
 
     if (viewport.width === 1280) {
       await expectEntityRoundTrip(page, JARL_ROUTE, { id: 2709, zh: '精锐首领' });
@@ -204,11 +208,16 @@ test('瓦兰吉双工具默认解码且哥瑟砍手动勾选、取消与重算�
   test.setTimeout(300_000);
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    expect((await readActionHrefs(page)).duel).toBeNull();
+    await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
+
+    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
-    expectVarangiansDuelQuery(queryFromHref(initialActions.duel), route);
+    expect(initialActions.duel).toBeTruthy();
+    expectVarangiansDuelQuery(queryFromHref(initialActions.duel!), route);
     expectVarangiansProductionQuery(queryFromHref(initialActions.production), route);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectVarangiansDuelQuery(hashParams(page), route);
     for (const [index, expected] of route.rows.entries()) {
@@ -232,10 +241,10 @@ test('瓦兰吉双工具默认解码且哥瑟砍手动勾选、取消与重算�
       await expect(page.locator('[data-t="pk-modeled-card"]')).toHaveCount(0);
     }
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
 
-    await page.locator('.formation-action-secondary').click();
+    await openProductionViaConfirm(page);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectVarangiansProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {
@@ -244,9 +253,9 @@ test('瓦兰吉双工具默认解码且哥瑟砍手动勾选、取消与重算�
       await expect(page.locator(`#production-count-${index}`)).toHaveValue(expected.count);
     }
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
-    expectVarangiansDuelQuery(queryFromHref(initialActions.duel), route);
+    expectVarangiansDuelQuery(queryFromHref(initialActions.duel!), route);
     expectVarangiansProductionQuery(queryFromHref(initialActions.production), route);
   }
 });

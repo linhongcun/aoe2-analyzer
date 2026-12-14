@@ -324,9 +324,9 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     expect(weRuntime).toMatchObject({ kind: 'worker-error', reason: 'worker-error', isTimeout: false, limit: 120, na: 120, nb: 120 });
     expect(formatSim2dWorkerErrorFallback('request timeout', 10, 10).isTimeout).toBe(true);
     expect(MIXED_ENGINE_MODEL_LABEL).toEqual({
-      sim2d: '开阔平地 2D 逐单位仿真',
-      'analytic-fallback': '开阔平地快速解析模型',
-      'static-fallback': '静态对照回落',
+      sim2d: '2D 逐单位仿真',
+      'analytic-fallback': '快速解析',
+      'static-fallback': '静态对照',
     });
     const shareWorker = buildShareNote('analytic-fallback', false, 188329, true, false, null, 'worker-error');
     expect(shareWorker).toBe('快速解析估算（2D 后台推演超时或异常回落；开阔平地近似，不含友伤）；不含建筑与治疗。');
@@ -383,7 +383,7 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     // Collapsed building + ejected garrison merged into single building-collapsed marker & aligned to Dead frame
     const collapseMarkers = vm.markers.filter((m) => m.kind === 'building-collapsed');
     expect(collapseMarkers).toHaveLength(1);
-    expect(collapseMarkers[0]!.label).toContain('爆塔弹兵（5人）');
+    expect(collapseMarkers[0]!.label).toContain('瞭望箭塔倒塌 · 驻军弹出（5 人）');
     const mCollapse = getSim2dFrameMetrics(vm, collapseMarkers[0]!.frameIndex);
     expect(mCollapse.b.buildingsAlive).toBe(0);
     expect(mCollapse.b.garrisonEjected).toBe(5);
@@ -481,7 +481,7 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     const vm = buildSim2dReplayViewModel({ kind: 'mixed', summary, replay, aRows, bRows: [], aCivZh: '法兰克', bCivZh: '不列颠' });
     const collapse = vm.markers.find((m) => m.kind === 'building-collapsed');
     const firstKill = vm.markers.find((m) => m.kind === 'first-kill');
-    expect(collapse).toMatchObject({ frameIndex: 1, t: 10.05, label: 'B 爆塔弹兵（2人） 10.05s' });
+    expect(collapse).toMatchObject({ frameIndex: 1, t: 10.05, label: 'B 瞭望箭塔倒塌 · 驻军弹出（2 人） 10.05s' });
     expect(firstKill).toMatchObject({ frameIndex: 1, t: 10.05 });
     const m1 = getSim2dFrameMetrics(vm, 1);
     expect(m1.b.buildingsAlive).toBe(0);

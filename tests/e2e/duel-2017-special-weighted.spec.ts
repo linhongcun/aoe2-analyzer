@@ -95,8 +95,10 @@ test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例
   await expectCanvasNonEmpty(page);
   await expect(page.locator('[data-t="replay-legend-dismount"]')).toBeVisible();
   await expect(page.locator('[data-t="replay-legend-charge-attack"]')).toBeVisible();
-  await expect(page.locator('[data-t="replay-marker-first-dismount"]').first()).toBeVisible();
-  await expect(page.locator('[data-t="replay-marker-first-charge-hit"]').first()).toBeVisible();
+  await page.locator('[data-t="replay-marker-more"]').click();
+  await expect(page.locator('[data-t="replay-marker-dialog-first-dismount"]').first()).toBeVisible();
+  await expect(page.locator('[data-t="replay-marker-dialog-first-charge-hit"]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // 2. 波兰奥布奇（撕裂护甲）vs 维京精锐狂战士（战斗回血）
   await openHash('/duel?a=1701.Poles.4.f.&b=692.Vikings.4.f.&m=n&na=8&nb=8', { ready: '#duel-res' });
@@ -114,7 +116,9 @@ test('首批 7 类特色机制 2D 实算绿卡、零黄卡误报、Canvas 图例
   await openHash('/duel?a=1753.Gurjaras.4.f.&b=492.Britons.4.f.&m=n&na=8&nb=12', { ready: '#duel-res' });
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('充能躲箭盾');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
-  await expect(page.locator('[data-t="replay-marker-first-shield-break"]').first()).toBeVisible();
+  await page.locator('[data-t="replay-marker-more"]').click();
+  await expect(page.locator('[data-t="replay-marker-dialog-first-shield-break"]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.locator('[data-t="replay-legend-dodge-shield"]')).toBeVisible();
 
   // 5. 混编波希米亚：胡斯派战车 + 火枪手 vs 凯尔特重型弩炮 → 后排远程减伤 50% + 独立副弹丸同时进入绿卡

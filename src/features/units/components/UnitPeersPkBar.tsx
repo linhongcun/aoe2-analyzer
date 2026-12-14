@@ -1,4 +1,4 @@
-/** Issue 1811 同类对照表下单位 PK 一键带入操作条。 */
+/** 同类对照表下单位 PK 一键带入操作条（切换对手完全隔离于雷达参照，不带入画像自选科技）。 */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
@@ -52,7 +52,7 @@ export function UnitPeersPkBar({
       <div className="upeers-pk upeers-pk-unavailable ds-inset ds-row-between" data-t="peers-duel-unavailable">
         <p className="upeers-pk-note ds-text2-sm">
           {isWarriorPriest
-            ? '牧师战士具备近战攻击，但同组僧侣与传教士无普通攻击、模型不计算招降胜负，组内暂不提供一键 PK。'
+            ? '同类中没有可与当前单位进行普通攻击对照的组合。'
             : '当前单位无普通攻击，单位 PK 模型无法计算招降胜负。'}
         </p>
         {isWarriorPriest && manualHref && (
@@ -71,7 +71,7 @@ export function UnitPeersPkBar({
     <div className="upeers-pk ds-inset" data-t="peers-pk">
       <div className="upeers-pk-main ds-row-between">
         <div className="upeers-pk-left">
-          <div className="upeers-pk-opponents ds-wrap" role="radiogroup" aria-label="选择带入单位 PK 的参照对手" onKeyDown={radioKeyboard}>
+          <div className="upeers-pk-opponents ds-wrap" role="radiogroup" aria-label="选择 PK 对手" onKeyDown={radioKeyboard}>
             {candidates.map((column: PeerColumn) => {
               const checked = column.id === selected.id;
               return (
@@ -101,7 +101,8 @@ export function UnitPeersPkBar({
             <span className="nw">
               {civBZh} {selected.unit.zh}
             </span>{' '}
-            · <span className="nw">{AGE_SHORT_ZH[spec.age as 1 | 2 | 3 | 4]}满科技</span> · <span className="num nw">{modeText(spec.mode, spec.budget)}</span>
+            · <span className="nw">{AGE_SHORT_ZH[spec.age as 1 | 2 | 3 | 4]}满科技</span> ·{' '}
+            <span className="num nw">{modeText(spec.mode, spec.budget)}</span>。不带入自选科技。
           </p>
           {data.freeSummonUnitId === 1260 && (
             <p className="upeers-free-note ds-tone-warn" data-t="peers-free-summon-note">

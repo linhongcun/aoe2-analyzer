@@ -1,21 +1,29 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { civs } from '../../../data';
 import type { CivEvaluationState } from '../../../data/civEvaluation';
 import { formatAvgFromSum10, formatTenth } from '../../../domain/dashboardRank';
-import { buildCompareEvalHref } from '../../../domain/dashboardUrl';
 import { computePolarization, type PolarizationResult, type PolarizationRow } from '../../../domain/dashboardWindows';
 import {
-  DashboardMiniRankingCard, DashboardRepresentativeLink, DashboardSegmented, DashboardSliceError, DashboardSliceSkeleton, landAxisZh,
+  DashboardMiniRankingCard,
+  DashboardScoreVisual,
+  DashboardSegmented,
+  DashboardSliceError,
+  DashboardSliceSkeleton,
+  landAxisZh,
 } from '../components/DashboardPrimitives';
+import { useDashboardEntryState, useDashboardRetryFocus } from '../components/useDashboardFocus';
 
 type PolarKind = 'noShortage' | 'balanced' | 'polarized';
 type Sample = 'allOk' | 'all';
+type UrlSample = 'full' | 'all';
 
 function metricText(kind: PolarKind, row: PolarizationRow) {
   if (kind === 'noShortage') {
     return (
       <>
-        <span className="num nw">最弱 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）</span>
+        <DashboardScoreVisual value10={row.min10}>
+          最弱 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）
+        </DashboardScoreVisual>
         <span className="num nw">高低分差 {formatTenth(row.spread10)}</span>
         <span className="num nw">7 项均分 {formatAvgFromSum10(row.sum10, 7)}</span>
       </>
@@ -24,7 +32,7 @@ function metricText(kind: PolarKind, row: PolarizationRow) {
   if (kind === 'balanced') {
     return (
       <>
-        <span className="num nw">高低分差 {formatTenth(row.spread10)}</span>
+        <DashboardScoreVisual value10={row.spread10}>高低分差 {formatTenth(row.spread10)}</DashboardScoreVisual>
         <span className="num nw">最弱 {formatTenth(row.min10)}</span>
         <span className="num nw">7 项均分 {formatAvgFromSum10(row.sum10, 7)}</span>
       </>
@@ -32,19 +40,38 @@ function metricText(kind: PolarKind, row: PolarizationRow) {
   }
   return (
     <>
-      <span className="num nw">高低分差 {formatTenth(row.spread10)}</span>
-      <span className="num nw">最强 {formatTenth(row.max10)}（{row.maxAxes.map(landAxisZh).join('、')}）</span>
-      <span className="num nw">最弱 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）</span>
+      <DashboardScoreVisual value10={row.spread10}>高低分差 {formatTenth(row.spread10)}</DashboardScoreVisual>
+      <span className="num nw">
+        最强 {formatTenth(row.max10)}（{row.maxAxes.map(landAxisZh).join('、')}）
+      </span>
+      <span className="num nw">
+        最弱 {formatTenth(row.min10)}（{row.minAxes.map(landAxisZh).join('、')}）
+      </span>
     </>
   );
 }
 
 const renderMissingBadges = (row: PolarizationRow) =>
-  row.missingAxes.length > 0 && row.missingAxes.map((axis) => <span key={axis.key} className="dash-status-badge">无骑兵线 (<span className="num nw">{formatTenth(0)}</span>)</span>);
+  row.missingAxes.length > 0 &&
+  row.missingAxes.map((axis) => (
+    <span key={axis.key} className="dash-status-badge">
+      无骑兵线 · <span className="num nw">{formatTenth(0)}</span> 分
+    </span>
+  ));
 
-export default function PolarizationSection({ state }: { state: CivEvaluationState }) {
-  const [sample, setSample] = useState<Sample>('allOk');
-  const [expanded, setExpanded] = useState<Record<PolarKind, boolean>>({ noShortage: false, balanced: false, polarized: false });
+export default function PolarizationSection({
+  state,
+  sample: urlSample,
+  onSampleChange,
+}: {
+  state: CivEvaluationState;
+  sample: UrlSample;
+  onSampleChange: (sample: UrlSample) => void;
+}) {
+  const sample: Sample = urlSample === 'all' ? 'all' : 'allOk';
+  const [noShortageExpanded, setNoShortageExpanded] = useDashboardEntryState('windows.polarization.expanded.noShortage', false);
+  const [balancedExpanded, setBalancedExpanded] = useDashboardEntryState('windows.polarization.expanded.balanced', false);
+  const [polarizedExpanded, setPolarizedExpanded] = useDashboardEntryState('windows.polarization.expanded.polarized', false);
   const computed = useMemo(() => {
     if (!state.data) return { result: null as PolarizationResult | null, computeError: null as string | null };
     try {
@@ -54,51 +81,90 @@ export default function PolarizationSection({ state }: { state: CivEvaluationSta
     }
   }, [state.data]);
   const { result } = computed;
-  const toggle = (kind: PolarKind) => setExpanded((current) => ({ ...current, [kind]: !current[kind] }));
-  const compareHref = (en: string) => buildCompareEvalHref({ a: en });
-  const representative = result ? (sample === 'allOk' ? result.representativeAllOk : result.representativeAll) : null;
+  const markRetryFocus = useDashboardRetryFocus('dash-polarization-title', Boolean(!state.error && !computed.computeError && result));
 
   return (
     <section id="dash-polarization" className="dash-topic" aria-labelledby="dash-polarization-title">
       <div className="dash-topic-head">
         <div>
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" /> 02</p>
-          <h2 id="dash-polarization-title">帝王全能与偏科排行（有金）</h2>
+          <p className="ds-kicker">
+            <span className="ds-diamond" aria-hidden="true" /> 02
+          </p>
+          <h2 id="dash-polarization-title" tabIndex={-1}>
+            帝王全能与偏科 · 有金
+          </h2>
           <p>分开看最没短板、各项最接近与强弱最悬殊的文明：各项分数接近不代表综合一定强。</p>
         </div>
-        {representative && <DashboardRepresentativeLink href={buildCompareEvalHref({ a: representative.a, b: representative.b })} a={representative.a} b={representative.b} />}
       </div>
       {state.error || computed.computeError ? (
-        <DashboardSliceError sliceLabel="帝王陆战" onRetry={state.retry} />
+        <DashboardSliceError
+          sliceLabel="帝王陆战"
+          incomplete={Boolean(computed.computeError)}
+          detail={computed.computeError}
+          onRetry={() => {
+            markRetryFocus();
+            state.retry();
+          }}
+        />
       ) : !result ? (
         <DashboardSliceSkeleton label="帝王陆战" />
       ) : (
         <div className="dash-subcard-grid ds-grid-3">
           <DashboardMiniRankingCard
-            title="最没短板（最弱项最高）" caption="最弱的一项依然拿高分，最难被针对；不代表综合均分第一。"
-            ranked={result.noShortage} expanded={expanded.noShortage} onToggle={() => toggle('noShortage')}
-            scopeLabel="帝王" compareHref={compareHref} renderExtraBadges={renderMissingBadges} renderMetrics={(r) => metricText('noShortage', r)}
+            title="最没短板（最弱项最高）"
+            caption="最弱的一项依然拿高分，最难被针对；不代表综合均分第一。"
+            ranked={result.noShortage}
+            expanded={noShortageExpanded}
+            onToggle={() => setNoShortageExpanded((current) => !current)}
+            boardId="polar-no-shortage"
+            renderExtraBadges={renderMissingBadges}
+            renderMetrics={(r) => metricText('noShortage', r)}
           />
           <DashboardMiniRankingCard
-            title="最均衡（各项最接近）" caption="同列展示 7 项均分：分数接近也可能整体偏低。"
-            ranked={result.balanced} expanded={expanded.balanced} onToggle={() => toggle('balanced')}
-            scopeLabel="帝王" compareHref={compareHref} renderExtraBadges={renderMissingBadges} renderMetrics={(r) => metricText('balanced', r)}
+            title="最均衡（各项最接近）"
+            caption="同列展示 7 项均分。七项接近也可能整体偏低。"
+            ranked={result.balanced}
+            expanded={balancedExpanded}
+            onToggle={() => setBalancedExpanded((current) => !current)}
+            boardId="polar-balanced"
+            renderExtraBadges={renderMissingBadges}
+            renderMetrics={(r) => metricText('balanced', r)}
           />
           <DashboardMiniRankingCard
-            className="dash-polarized-card" title="最偏科（强弱差距最大）"
+            className="dash-polarized-card"
+            title="最偏科（强弱差距最大）"
             headerExtra={
               <DashboardSegmented<Sample>
-                label="范围" value={sample}
+                label="范围"
+                value={sample}
                 options={[
-                  { value: 'allOk', label: <>7 项齐全 (<span className="num nw">{result.allOkCount}</span>)</> },
-                  { value: 'all', label: <>含无骑兵全 <span className="num nw">{result.totalCount}</span> 国</> },
+                  {
+                    value: 'allOk',
+                    label: (
+                      <>
+                        7 项齐全（<span className="num nw">{result.allOkCount}</span>）
+                      </>
+                    ),
+                  },
+                  {
+                    value: 'all',
+                    label: (
+                      <>
+                        含无骑兵全 <span className="num nw">{result.totalCount}</span> 国
+                      </>
+                    ),
+                  },
                 ]}
-                onChange={(next) => { setExpanded((c) => ({ ...c, polarized: false })); setSample(next); }}
+                onChange={(next) => onSampleChange(next === 'all' ? 'all' : 'full')}
               />
             }
-            caption={sample === 'allOk' ? '默认排除 5 个无骑兵的美洲文明，方便看传统偏科强国。' : '无骑兵文明会明确标出「无骑兵线 (0.0)」，不隐藏缺线事实。'}
-            ranked={sample === 'allOk' ? result.polarizedAllOk : result.polarizedAll} expanded={expanded.polarized} onToggle={() => toggle('polarized')}
-            scopeLabel="帝王" compareHref={compareHref} renderExtraBadges={renderMissingBadges} renderMetrics={(r) => metricText('polarized', r)}
+            caption={sample === 'allOk' ? '默认排除 5 个无骑兵的美洲文明，方便看传统偏科强国。' : '无骑兵文明会明确标出「无骑兵线 · 0.0 分」，不隐藏缺线事实。'}
+            ranked={sample === 'allOk' ? result.polarizedAllOk : result.polarizedAll}
+            expanded={polarizedExpanded}
+            onToggle={() => setPolarizedExpanded((current) => !current)}
+            boardId="polar-polarized"
+            renderExtraBadges={renderMissingBadges}
+            renderMetrics={(r) => metricText('polarized', r)}
           />
         </div>
       )}

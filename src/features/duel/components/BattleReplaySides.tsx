@@ -7,6 +7,7 @@ import { formatWeighted } from '../../../domain/weightedCost';
 import { UnitIcon } from '../../../shared/ui/art';
 import { effectiveOneMaxHp, formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
 import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildings';
+import { costBreakdownParts, getSim2dFrameLossBreakdown } from '../logic/sim2dFrameCost';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BuildingThumb } from './BuildingOptionPicker';
 
@@ -14,7 +15,7 @@ interface BattleReplaySidesProps {
   readonly vm: Sim2dReplayViewModel;
   readonly metrics: Sim2dFrameMetrics;
   readonly unitById: Record<number, Unit>;
-  readonly budgetMode?: 'r' | 'w';
+  readonly budgetMode?: 'r' | 'w' | 't';
 }
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
@@ -26,12 +27,18 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
     { key: 'b' as const, label: 'B', civZh: vm.bCivZh, rowMetas: vm.bRows, data: metrics.b },
   ];
 
+  const hasGarrison = (vm.summary.a.garrison ?? []).some((g) => g.initial > 0) || (vm.summary.b.garrison ?? []).some((g) => g.initial > 0);
   return (
-    <div className="br-sides ds-grid-2">
+    <div id="br-frame-details" className="br-sides ds-grid-2">
+      <p className="br-loss-rule" data-t="replay-loss-rule">
+        损失只计阵亡或损毁。{hasGarrison ? '驻军弹出时不计损失。' : '存活单位掉血不计损失。'}
+      </p>
       {sides.map(({ key, label, civZh, rowMetas, data }) => {
         const firstMeta = rowMetas[0];
         const firstUnit = firstMeta ? unitById[firstMeta.uid] : undefined;
         const hasDis = data.dismountedAlive > 0;
+        const frameLoss = getSim2dFrameLossBreakdown(vm, metrics.frameIndex, key);
+        const frameLossParts = costBreakdownParts(frameLoss).join(' · ');
         const oneMaxHp = effectiveOneMaxHp(data.aliveMaxHp, data.maxHp, data.dismountedAlive);
         const pct =
           vm.kind === 'one'
@@ -59,7 +66,9 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
               <span className="br-side-val" data-t={`replay-${label}`}>
                 {vm.kind === 'one' && hasDis && (
                   <>
-                    <span className="br-dismount-chip" data-t={`replay-dismount-chip-${key}`}>下马存活</span>{' '}
+                    <span className="br-dismount-chip" data-t={`replay-dismount-chip-${key}`}>
+                      下马存活
+                    </span>{' '}
                   </>
                 )}
                 <span className="num nw">
@@ -149,6 +158,11 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                 ) : (
                   <dd className="br-live-sub num nw">{data.dead > 0 ? `阵亡 ${data.dead}` : '无阵亡'}</dd>
                 )}
+                {frameLoss.total > 0 && (
+                  <dd className="br-live-sub br-loss-breakdown num nw" data-t={`replay-live-lost-breakdown-${key}`}>
+                    {frameLossParts}
+                  </dd>
+                )}
               </div>
             </dl>
 
@@ -177,11 +191,7 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                 </span>
               )}
               {data.specialPills.map((pill) => (
-                <span
-                  key={pill.key}
-                  className={`br-fact is-special is-${pill.tone} ds-surface ds-inline-sm`}
-                  data-t={`replay-special-pill-${key}-${pill.key}`}
-                >
+                <span key={pill.key} className={`br-fact is-special is-${pill.tone} ds-surface ds-inline-sm`} data-t={`replay-special-pill-${key}-${pill.key}`}>
                   {pill.label}
                 </span>
               ))}
@@ -244,12 +254,16 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                             <span className="num nw">0 / {rm.initial} · 已清空</span>
                           ) : rowHasDis && rs ? (
                             <>
-                              <span className="num nw">{rowAlive} / {rm.initial}</span>{' '}
+                              <span className="num nw">
+                                {rowAlive} / {rm.initial}
+                              </span>{' '}
                               <span className="br-mix-dismount is-good num nw">（{formatMountedShort(rowAlive, rs.dismountedAlive)}）</span>{' '}
                               <span className="num nw">· 交战 {rowEngaged}</span>
                             </>
                           ) : (
-                            <span className="num nw">{rowAlive} / {rm.initial} · 交战 {rowEngaged}</span>
+                            <span className="num nw">
+                              {rowAlive} / {rm.initial} · 交战 {rowEngaged}
+                            </span>
                           )}
                         </span>
                       </div>

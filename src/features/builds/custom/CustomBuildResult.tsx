@@ -1,107 +1,110 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { civByEn, type Core } from '../../../data';
-import { BUILD_MAP_TIER_LABELS, clampStrategyAge, getSandboxMapPhysicalModel } from '../../../domain/buildMapEnv';
+/**
+ * 沙盘单方案同刻阅读视图主容器：
+ * 串联五定位结果头、双页签（沙盘动画 / 步骤清单）、右栏共用计划时间播放器、受控四维曲线、
+ * 延展终点快照与同刻单位 PK 导出，并预留可选 practiceSlot 与只读桥接出口。
+ */
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { civByEn } from '../../../data';
+import { clampStrategyAge, getSandboxEconomyMapModel, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
+import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
-import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import {
-  extractSandboxSnapshotAt, netEcoSurplusOf, symmetricRound, total4Stock,
-  type SandboxSnapshotLookup, type SandboxTimeSnapshot,
+  evaluateUnitCombatEligibility,
+  findFirstCombatUnitTime,
+  formatSandboxClock,
+  lastCombatBatchDoneAt,
+} from '../../../domain/sandboxDuelExport';
+import { describeDeltaNarrative, resolveMilestones } from '../../../domain/sandboxReadingModel';
+import { resolveBaseStateAt } from '../../../domain/sandboxRollingLedger';
+import {
+  effectiveTimelineEndSec,
+  extractSandboxSnapshotAt,
 } from '../../../domain/sandboxSnapshot';
-import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
-import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { BuildMineDepletionCard } from '../BuildMineDepletionCard';
 import { HarassmentReceiptStrip } from '../HarassmentReceiptStrip';
 import { TimelineChart } from '../TimelineChart';
-import { TimelineSteps } from '../TimelineSteps';
-import { buildView, mmss, rangeText, rowTime, summaryText } from '../timelineModel';
-import { countDraftOverrides, customBuildShareUrl, hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
-import { targetAgeTiming, type BaselineRecommendations, type PlannerContext } from './plannerAdapter';
-import { formatClockSec } from './sandboxHorizonCodec';
+import { fallbackTimelineSeriesFromSteps, resolveDefaultCursor } from '../timelineChartModel';
+import { buildView } from '../timelineModel';
+import { BlackForestTrialPanel } from './BlackForestTrialPanel';
+import { countDraftOverrides, customBuildConfigKey, customBuildShareUrl, hasCustomOverrides } from './customBuildCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
+import { previewSteadyState, targetAgeTiming } from './plannerAdapter';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
+import { SandboxBaseStage } from './SandboxBaseStage';
 import { SandboxDuelExportModal } from './SandboxDuelExportModal';
-import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
+import { buildSandboxReturnMapHref, formatOriginBannerZh } from './sandboxMapCodec';
+import { SandboxPlanHeader } from './SandboxPlanHeader';
+import { SandboxResourceLedger } from './SandboxResourceLedger';
+import {
+  evaluateSandboxMineDepletion,
+  SandboxHorizonSnapCard,
+  SandboxMobileResultBar,
+  SandboxResultBanners,
+  summarizeDraftBuildingCost,
+} from './SandboxResultFooter';
+import { resolveSandboxStartState } from './sandboxStartState';
+import { SandboxPracticePreviewBar } from './SandboxPracticePreviewBar';
+import { SandboxResultTimePlayer } from './SandboxResultTimePlayer';
+import { SandboxReadingTabs } from './SandboxReadingTabs';
+import { SandboxStepList } from './SandboxStepList';
+import type { CustomBuildResultProps } from './customBuildResultTypes';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
+import { useSandboxReadingState } from './useSandboxReadingState';
 
 const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
-const RES4 = ['food', 'wood', 'gold', 'stone'] as const;
-const RES_SHORT = { food: '食', wood: '木', gold: '金', stone: '石' } as const;
-const fmt = (t: number | null) => (t === null ? '不适用' : `约 ${mmss(t)}`);
-const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
+const AGE_SHORT: Record<2 | 3 | 4, string> = { 2: '封建', 3: '城堡', 4: '帝王' };
 
-/** 自由推演实算结果区：2 按钮精简页头与手机底栏、延展快照、默认折叠标量微调与三大硬红线锚点（issue 2004 / issue 2014）。 */
-export function CustomBuildResult({
-  draft,
-  result,
-  baseline,
-  recommendations,
-  shareQuery,
-  core,
-  ctx,
-  snapshotLookup,
-  hasInvalidHorizon = false,
-  suppressAlert = false,
-  isDirty = false,
-  isSolving = false,
-  previewOk = true,
-  onGenerate,
-  renderSnapshotActions,
-  updateOverrides,
-  resetOverrides,
-  setStep,
-  onEdit,
-  onAddGoldRelocate,
-  onRevealHarassment,
-}: {
-  draft: CustomBuildDraft;
-  result: CustomBuildPlanResult;
-  baseline: CustomBuildPlanResult;
-  recommendations: BaselineRecommendations;
-  shareQuery: string;
-  core: Core;
-  ctx: PlannerContext;
-  snapshotLookup?: SandboxSnapshotLookup;
-  hasInvalidHorizon?: boolean;
-  suppressAlert?: boolean;
-  isDirty?: boolean;
-  isSolving?: boolean;
-  previewOk?: boolean;
-  onGenerate?: () => void;
-  renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
-  updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
-  resetOverrides: () => void;
-  setStep: (step: number | null) => void;
-  onEdit: () => void;
-  onAddGoldRelocate?: () => void;
-  onRevealHarassment?: () => void;
-}) {
+export function CustomBuildResult(props: CustomBuildResultProps) {
+  const {
+    draft, resultGeneration, result, baseline, recommendations, shareQuery, core, ctx, snapshotLookup,
+    trialKind = null, blackForestChoke = null, hasInvalidHorizon = false, hasOpeningBlocked = false,
+    suppressAlert = false, isDirty = false, isSolving = false, solverError = false, previewOk = true,
+    onGenerate, onAdjustStartField, onRecoverStandard, renderSnapshotActions, updateOverrides,
+    resetOverrides, setStep, onEdit, summaryTotalVillagers = null, summaryTargetAge, onOpenSummary,
+    onAddGoldRelocate, onRevealHarassment, restoredReading, onSaveReading, onBridgeReady,
+    chartPrefs, onChartPrefsChange, practiceSlot, practicePanel, practiceMobileBar, practiceDecoration, onDuelOpenChange,
+  } = props;
+
   const timeline = result.timeline ?? null;
   const order = result.order ?? result.bestAttempt?.order ?? null;
   const unitNames = useMemo(() => Object.fromEntries(core.units.map((u) => [String(u.id), u.zh])), [core]);
   const v = useMemo(() => (timeline ? buildView(timeline, (id) => unitNames[id] ?? id) : null), [timeline, unitNames]);
   const [showAssume, setShowAssume] = useState(false);
   const duel = useSandboxDuelModal();
-  const blocked = result.status !== 'feasible' || hasInvalidHorizon || isDirty;
-  const canRegenerate = !isSolving && previewOk && !hasInvalidHorizon && Boolean(onGenerate);
+
+  const previewInvalid = hasInvalidHorizon || hasOpeningBlocked || !previewOk;
+  const blocked = result.status !== 'feasible' || previewInvalid || isDirty || isSolving || solverError;
+  const canRegenerate = !isSolving && !previewInvalid && Boolean(onGenerate);
   const wasInfeasible = result.status !== 'feasible';
-  const staleTitle = wasInfeasible ? '上方条件已变更，下方旧方案未通过可行性门槛' : '上方条件已变更，下方为旧方案结果';
-  const staleBody = hasInvalidHorizon
-    ? '推演观察终点参数有误，请先在高级设置中修正或收起高级设置后再重新生成；导出与微调已暂停。'
-    : !previewOk
-      ? '当前上方配置存在冲突，请先修正目标配置后再重新生成；导出与微调已暂停。'
-      : wasInfeasible
-        ? '已暂停导出与结果内恢复操作，点击重新生成以验证修改后的条件是否可行。'
-        : '已暂停复制链接、送入单位 PK 与结果内微调，重新生成后恢复；浏览器地址栏仍保持旧方案链接。';
-  const mobileStaleMessage = hasInvalidHorizon
-    ? '观察终点有误，修正后可重算'
-    : !previewOk
-      ? '上方配置有冲突，修正后可重算'
-      : wasInfeasible
-        ? '条件已变更，旧方案未通过门槛'
-        : '条件已变更，旧结果已过期';
-  const share = useShareLink({ stateKey: shareQuery, maxLength: 1000, successMessage: '链接已复制' });
+  const isBfTrial = trialKind === 'bf_1v1';
+  const goal = result.goal as { targetAge: 2 | 3 | 4; civ: string };
+  const targetZh = AGE_SHORT_ZH[goal.targetAge]!;
+  const summaryTargetZh = AGE_SHORT_ZH[summaryTargetAge ?? goal.targetAge]!;
+  const civ = civByEn(goal.civ);
+
+  const resultOpening = useMemo(
+    () => resolveSandboxStartState(draft.civ, draft.mapId, core, ctx.trees, draft.opening).resolved,
+    [draft.civ, draft.mapId, draft.opening, core, ctx.trees],
+  );
+  const startScouts = result.milestones?.startingMilitary ?? resultOpening.scouts;
+  const resultHeadingText = `${civByEn(draft.civ)?.zh ?? '通用文明'} · ${AGE_SHORT[draft.targetAge]} · ${resultOpening.displayTitleZh}`;
+
+  const share = useShareLink({
+    stateKey: shareQuery,
+    maxLength: 1000,
+    successMessage: isBfTrial ? '已复制黑森林 1v1 单局样本试算。' : '已复制方案链接。',
+    failureMessage: isBfTrial ? '未能自动复制。黑森林 1v1 单局样本试算。已选中完整链接，请手动复制。' : '未能自动复制。已选中完整链接，请手动复制。',
+  });
+  const shareReset = share.reset;
+  const duelOpen = duel.open;
+  const duelClose = duel.close;
+  useEffect(() => {
+    if (!blocked) return;
+    shareReset();
+    if (duelOpen) duelClose(false);
+  }, [blocked, shareReset, duelOpen, duelClose]);
   useEffect(() => {
     if (!share.copied) return;
     const timer = setTimeout(share.reset, 2000);
@@ -111,309 +114,399 @@ export function CustomBuildResult({
     if (!blocked) void share.copy(customBuildShareUrl(shareQuery, document.baseURI));
   };
 
-  const goal = result.goal as { targetAge: 2 | 3 | 4; civ: string };
-  const targetZh = AGE_SHORT_ZH[goal.targetAge]!;
+  const series = useMemo(
+    () => (timeline && v ? (timeline.timelineSeries ?? fallbackTimelineSeriesFromSteps(timeline, v)) : null),
+    [timeline, v],
+  );
+  const effectiveEndSec = useMemo(() => (timeline ? effectiveTimelineEndSec(timeline) : 0), [timeline]);
+  const defaultAnchorSec = useMemo(() => (v && series ? resolveDefaultCursor(v, series).sec : effectiveEndSec), [v, series, effectiveEndSec]);
+  const configKey = useMemo(() => customBuildConfigKey(draft), [draft]);
+
+  const reading = useSandboxReadingState({
+    timeline,
+    order,
+    resultGeneration,
+    configKey,
+    hasOverrides: hasCustomOverrides(draft.overrides),
+    isFeasible: result.status === 'feasible',
+    isStale: isDirty,
+    defaultAnchorSec,
+    urlStep: draft.step,
+    setUrlStep: setStep,
+    restoredSnapshot: restoredReading,
+    onSaveSnapshot: onSaveReading,
+  });
+
+  useEffect(() => {
+    onBridgeReady?.(reading.bridge);
+  }, [onBridgeReady, reading.bridge]);
+
+  useEffect(() => {
+    onDuelOpenChange?.(duel.open);
+  }, [duel.open, onDuelOpenChange]);
+
+  const firstCombatUnitAt = useMemo(
+    () =>
+      timeline
+        ? findFirstCombatUnitTime(timeline, { core, trees: ctx.trees, civ: goal.civ, lookup: snapshotLookup, maxSec: effectiveEndSec })
+        : null,
+    [timeline, core, ctx.trees, goal.civ, snapshotLookup, effectiveEndSec],
+  );
+  const lastCombatUnitAt = useMemo(
+    () =>
+      timeline
+        ? lastCombatBatchDoneAt(timeline, { core, trees: ctx.trees, civ: goal.civ, lookup: snapshotLookup, maxSec: effectiveEndSec })
+        : null,
+    [timeline, core, ctx.trees, goal.civ, snapshotLookup, effectiveEndSec],
+  );
+  const hasMilitaryLine = Boolean(result.goal.steadyProduction?.some((line) => line.unitId !== 83));
+  const milestones = useMemo(
+    () =>
+      timeline
+        ? resolveMilestones({
+            timeline,
+            targetAge: goal.targetAge,
+            effectiveEndSec,
+            firstCombatUnitAt,
+            lastCombatUnitAt,
+            hasMilitaryLine,
+          })
+        : [],
+    [timeline, goal.targetAge, effectiveEndSec, firstCombatUnitAt, lastCombatUnitAt, hasMilitaryLine],
+  );
+
+  const currentSnap = useMemo(
+    () => (timeline ? extractSandboxSnapshotAt(timeline, reading.displaySec, { lookup: snapshotLookup, civ: goal.civ, maxSec: effectiveEndSec }) : null),
+    [timeline, reading.displaySec, snapshotLookup, goal.civ, effectiveEndSec],
+  );
+  const currentSample = useMemo(
+    () => (series ? findTimelineSeriesSampleAt(series.samples, reading.displaySec) : null),
+    [series, reading.displaySec],
+  );
+  const currentStock = currentSample?.stock ?? currentSnap?.economy.stock ?? { food: 0, wood: 0, gold: 0, stone: 0 };
+
+  const concreteCiv = goal.civ !== 'Generic' && civByEn(goal.civ) && ctx.trees.t[goal.civ] ? goal.civ : undefined;
+  const baseState = useMemo(
+    () =>
+      resolveBaseStateAt(timeline?.observationTrace, series, currentSnap, reading.displaySec, {
+        isFightableUnit: (uid) =>
+          evaluateUnitCombatEligibility(core.unitById[uid], {
+            core,
+            trees: ctx.trees,
+            civ: concreteCiv,
+            reachedAge: currentSnap?.reachedAge ?? 1,
+          }).eligible,
+      }),
+    [timeline?.observationTrace, series, currentSnap, reading.displaySec, core, ctx.trees, concreteCiv],
+  );
+
+  const narrative = useMemo(
+    () =>
+      timeline
+        ? describeDeltaNarrative({
+            orderedSteps: reading.orderedSteps,
+            activeStep: reading.focusedStep,
+            timeline,
+            currentSec: reading.displaySec,
+            effectiveEndSec,
+            firstCombatUnitAt,
+            lastCombatUnitAt,
+          })
+        : { phaseTagZh: null, currentHeadlineZh: '', currentDetailZh: '', nextEvent: null, atEnd: true },
+    [timeline, reading.orderedSteps, reading.focusedStep, reading.displaySec, effectiveEndSec, firstCombatUnitAt, lastCombatUnitAt],
+  );
+
+  const sameTickSiblings = useMemo(() => {
+    if (!reading.focusedStep || reading.focusedStep.sameTickTotal <= 1) return [];
+    return reading.orderedSteps.filter((s) => s.sameTickGroupKey === reading.focusedStep!.sameTickGroupKey);
+  }, [reading.orderedSteps, reading.focusedStep]);
+
   const timing = targetAgeTiming(result);
-  const ageView = v?.ages.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : goal.targetAge === 3 ? 'castle' : 'imperial'));
-  const milestone = result.milestones;
-  const heavy = (result.trace?.buildingEvents ?? []).find((x) => [82, 109, 1251].includes(x.building));
-  const builders = heavy?.builders ?? 0;
-  const buildSeconds = heavy ? Math.round(heavy.doneAt - heavy.startedAt) : 0;
-  const firstMilitary = draft.militaryProduction[0];
-  const firstUnitZh = firstMilitary ? (core.unitById[firstMilitary.unitId]?.zh ?? '兵种') : '兵种';
-  const sumT = v ? summaryText(v.top, targetZh) : { main: '没有卡点', sub: '' };
-  const civ = civByEn(goal.civ);
-  const bonusCount = timeline?.bonusVillagerEvents?.reduce((s, x) => s + x.count, 0) ?? 0;
+  const targetSample = timing.at !== null && series ? findTimelineSeriesSampleAt(series.samples, timing.at) : null;
+  const targetPreview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
+  const targetSteady = targetPreview.mode === 'plan' && targetPreview.ok ? targetPreview.steady : null;
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
   const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴不需要' : draft.house ? '开' : '关';
   const overrideCount = countDraftOverrides(draft.overrides);
-  const mapModel = getSandboxMapPhysicalModel(draft.mapId);
+  const mapModel = getSandboxEconomyMapModel(draft.mapId);
+  const isFullPlanMap = isSandboxFullPlanMapModel(mapModel);
   const herdPreset = mapModel && hasMapHerdChoice(mapModel) ? resolveMapHerdPreset(mapModel, draft.herd) : null;
+  const originBanner = formatOriginBannerZh(draft.mapOrigin ?? null, draft.mapId);
+  const originHref = draft.mapOrigin ? buildSandboxReturnMapHref({ origin: draft.mapOrigin, mapId: draft.mapId }) : null;
 
-  const mineReport = useMemo(() => {
-    if (!mapModel || !timeline?.mineralExtraction) return null;
-    return evaluateBuildMineDepletion({
-      mapId: mapModel.mapId, mapName: mapModel.name, extraction: timeline.mineralExtraction, allowExtrapolation: true,
-      observationEndAt: result.trace?.observationEndAt ?? timeline.steps.at(-1)?.doneAt ?? 0,
-      landingMiners: result.milestones?.landingVillagers ?? result.steadyState?.landingVillagers,
-      grossDrainPerVilPerMin: result.steadyState?.mineGrossDrainPerVilPerMin,
-    });
-  }, [mapModel, timeline, result]);
-  const depletedSteps = useMemo(() => {
-    if (!mineReport) return undefined;
-    const goldStep = mineReport.gold.status === 'depleted' ? mineReport.gold.depletedStep : null;
-    const stoneStep = mineReport.stone.status === 'depleted' ? mineReport.stone.depletedStep : null;
-    return goldStep !== null || stoneStep !== null ? { goldStep, stoneStep, isOpenMap: mapModel?.topology.enclosedKind === 'open' } : undefined;
-  }, [mineReport, mapModel]);
-  const buildingCostSummary = useMemo(() => {
-    const totals = { food: 0, wood: 0, gold: 0, stone: 0 };
-    for (const row of draft.buildings) {
-      const c = core.buildingById[row.buildingId]?.cost;
-      if (!c) continue;
-      totals.food += (c.Food ?? 0) * row.count;
-      totals.wood += (c.Wood ?? 0) * row.count;
-      totals.gold += (c.Gold ?? 0) * row.count;
-      totals.stone += (c.Stone ?? 0) * row.count;
-    }
-    return RES4.filter((r) => totals[r] > 0).map((r) => `${totals[r]}${RES_SHORT[r]}`).join(' ');
-  }, [draft.buildings, core]);
+  const { mineReport, depletedSteps } = useMemo(
+    () => evaluateSandboxMineDepletion(mapModel, timeline, result),
+    [mapModel, timeline, result],
+  );
+  const buildingCostSummary = useMemo(() => summarizeDraftBuildingCost(draft.buildings, core), [draft.buildings, core]);
 
-  const jump = (index: number) => {
-    setStep(index);
+  const horizonEndSnap = useMemo(
+    () => (timeline?.macroTrace ? extractSandboxSnapshotAt(timeline, effectiveEndSec, { lookup: snapshotLookup, civ: goal.civ, maxSec: effectiveEndSec }) : null),
+    [timeline, effectiveEndSec, snapshotLookup, goal.civ],
+  );
+  const shareDescribed = blocked ? 'cbo-share-disabled-note' : undefined;
+  const mobileStaleMessage = hasInvalidHorizon ? '观察终点有误，修正后可重算' : !previewOk ? '上方配置有冲突，修正后可重算' : '旧结果已过期';
+
+  const handleEditClick = () => {
+    reading.notifyEnterEdit();
+    onEdit();
+  };
+  const openDuelCurrent = (el: HTMLElement | null) => {
+    reading.notifyOpenDuelModal();
+    duel.openAt(el, reading.currentSec, 'current');
+  };
+  const openDuelEndpoint = (el: HTMLElement | null) => {
+    reading.notifyOpenDuelModal();
+    duel.openAt(el, horizonEndSnap?.atSec ?? effectiveEndSec, 'endpoint');
+  };
+  const jumpToStep = (stepIndex: number) => {
+    reading.selectStep(stepIndex, { switchToSteps: true, seekToStart: true });
     requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-step="${index}"] .tl-step`);
+      const el = document.querySelector<HTMLElement>(`[data-step="${stepIndex}"] .tl-step`);
       el?.scrollIntoView({ block: 'center' });
       el?.focus({ preventScroll: true });
     });
   };
-  const roam = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number, chart = false) => {
-    if (!order) return;
-    if (event.key === 'Escape') { event.preventDefault(); setStep(null); return; }
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const next = Math.max(0, Math.min(order.steps.length - 1, index + (event.key === 'ArrowRight' ? 1 : -1)));
-    document.querySelector<HTMLButtonElement>(chart ? `[data-node="${next}"]` : `[data-step="${next}"] .tl-step`)?.focus();
-  };
-  const nodeLabel = (i: number) => [String(i + 1), timeline?.steps[i] ? `约 ${mmss(rowTime(timeline.steps[i]!))}` : '', order?.steps[i]?.note ?? ''].filter(Boolean).join(' ');
-  const horizonEndSnap = useMemo(
-    () => (timeline?.macroTrace ? extractSandboxSnapshotAt(timeline, timeline.macroTrace.horizonSec, { lookup: snapshotLookup, civ: goal.civ }) : null),
-    [timeline, snapshotLookup, goal.civ],
+  const practiceOpen = Boolean(practicePanel);
+  const timePlayer = (
+    <SandboxResultTimePlayer
+      reading={reading}
+      canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
+      sameTickSiblings={sameTickSiblings}
+      narrative={narrative}
+    />
   );
-  const shareDescribed = blocked ? 'cbo-share-disabled-note' : undefined;
 
   return (
-    <section className={`cbo-result${isDirty ? ' is-stale' : ''}`} aria-labelledby="cbo-result-heading">
-      <header className="cbo-result-head ds-row-wrap">
-        <div>
-          <h3 id="cbo-result-heading" tabIndex={-1}>{civ?.zh ?? '通用'} · {targetZh}自定义开局</h3>
-          <p className="note">
-            {mapModel && <>{mapModel.name} 1v1 · {BUILD_MAP_TIER_LABELS[draft.tier]} · {herdPreset && <><span className="num nw">{herdPreset.shortLabelZh}</span> · </>}</>}
-            数据 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 走距 <span className="num nw">{walkLabel}</span> · <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
-          </p>
-        </div>
-        <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">{overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}</span>
-        {isDirty ? (
-          <>
-            <span className="cbo-status is-stale" data-testid="cbo-stale-badge">
-              <Icon name="clock" /> 方案已过期
-            </span>
-            {wasInfeasible && (
-              <span className="cbo-status is-stale-prev" data-testid="cbo-stale-prev-status">
-                原未通过门槛
-              </span>
-            )}
-          </>
-        ) : (
-          <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>{result.status === 'feasible' ? '实算可行' : '未通过可行性门槛'}</span>
-        )}
-        <div className="cbo-actions">
-          <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}>
-            <Icon name="copy" /> 复制链接
-          </button>
-          <SandboxDuelLaunchButton
-            testId="cbo-steady-duel-btn"
-            variant="action"
-            label="送入单位 PK"
-            disabled={blocked || !timeline}
-            ariaDescribedBy={shareDescribed}
-            onOpen={(el) => duel.openAt(el, horizonEndSnap?.atSec)}
-          />
-        </div>
-      </header>
+    <section className={`cbo-result sbx-reading-shell${isDirty ? ' is-stale' : ''}`} aria-labelledby="cbo-result-heading">
+      <SandboxPlanHeader
+        draft={draft}
+        result={result}
+        timeline={timeline}
+        v={v}
+        core={core}
+        resultHeadingText={resultHeadingText}
+        targetZh={targetZh}
+        walkLabel={walkLabel}
+        houseLabel={houseLabel}
+        overrideCount={overrideCount}
+        mapModel={mapModel}
+        herdShortLabelZh={herdPreset?.shortLabelZh ?? null}
+        isBfTrial={isBfTrial}
+        solverError={solverError}
+        isDirty={isDirty}
+        wasInfeasible={wasInfeasible}
+        blocked={blocked}
+        shareCopied={share.copied}
+        shareDescribed={shareDescribed}
+        originBanner={originBanner}
+        originHref={originHref}
+        milestones={milestones}
+        activeSec={reading.displaySec}
+        timing={timing}
+        startScouts={startScouts}
+        targetSample={targetSample}
+        targetSteady={targetSteady}
+        buildingCostSummary={buildingCostSummary}
+        onEdit={handleEditClick}
+        onCopy={copy}
+        onOpenDuelCurrent={openDuelCurrent}
+        onSeekMilestone={(item) => item.atSec !== null && reading.seekSec(item.atSec, { announce: `已定位至${item.labelZh} ${formatSandboxClock(item.atSec)}` })}
+        onJumpBottleneck={jumpToStep}
+      />
 
-      {isDirty && (
-        <div className="cbo-stale-banner" role="status" data-testid="cbo-stale-banner">
-          <Icon name="clock" />
-          <div className="cbo-stale-banner-content">
-            <strong>{staleTitle}</strong>
-            <p id="cbo-share-disabled-note">{staleBody}</p>
-          </div>
-          <button
-            type="button"
-            className="cbo-stale-regenerate"
-            data-testid="cbo-stale-regenerate"
-            disabled={!canRegenerate}
-            aria-describedby={!canRegenerate ? 'cbo-share-disabled-note' : undefined}
-            onClick={onGenerate}
-          >
-            <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新生成方案'}
-          </button>
-        </div>
-      )}
-      {!isDirty && blocked && (
-        <p id="cbo-share-disabled-note" className="note">
-          {hasInvalidHorizon ? '推演观察终点参数有误，修正后可复制分享链接。' : '当前方案阻断不可行，修正约束后可复制分享链接。'}
-        </p>
-      )}
-      {!isDirty && share.status && <p {...share.statusProps} className="cbo-share-status">{share.status}</p>}
-      {!isDirty && share.manualLink && <textarea aria-label="手动复制开局链接" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />}
+      <SandboxResultBanners
+        draft={draft}
+        result={result}
+        civZh={civ?.zh ?? goal.civ}
+        isBfTrial={isBfTrial}
+        isDirty={isDirty}
+        isSolving={isSolving}
+        solverError={solverError}
+        hasInvalidHorizon={hasInvalidHorizon}
+        previewOk={previewOk}
+        blocked={blocked}
+        canRegenerate={canRegenerate}
+        suppressAlert={suppressAlert}
+        outOfRangeNotice={reading.outOfRangeNotice}
+        shareStatus={share.status}
+        shareStatusProps={share.statusProps}
+        shareManualLink={share.manualLink}
+        onGenerate={onGenerate}
+        onEdit={handleEditClick}
+        onResetOverrides={resetOverrides}
+        onAdjustStartField={onAdjustStartField}
+        onRecoverStandard={onRecoverStandard}
+      />
 
       <div className={`cbo-result-body${isDirty ? ' is-stale' : ''}`} data-testid="cbo-result-body">
-        {isDirty && <p className="cbo-stale-body-note">旧方案快照（仅供参考，仍可滚动查阅曲线与步骤）</p>}
-        {result.civSupport && !result.civSupport.supported && (
-        <div className="cbo-banner is-warn ds-row" role="status">
-          <Icon name="triangle-alert" />
-          <span>{`${civ?.zh ?? goal.civ}部分经济机制未计入模拟（按通用经济估算）。未计入：${result.civSupport.reasons.join('；')}。仍成立：${result.civSupport.stillValidNotes.join('；')}`}</span>
-        </div>
-      )}
-      {result.status !== 'feasible' && (
-        <div className="cbo-banner is-alert ds-row" role={suppressAlert ? 'status' : 'alert'}>
-          <Icon name="circle-alert" />
-          <div>
-            <strong>{result.status === 'invalid_goal' ? '当前目标配置存在冲突，无法求解' : `当前约束下无法生成可行开局（已尝试 ${result.iterations} 轮收敛）`}</strong>
-            <p>用户微调锁定的参数不会被静默覆盖；请放宽约束或恢复引擎推荐值。</p>
-            <ul>
-              {(result.errors.length ? result.errors.map((x) => x.messageZh) : result.blockers.map((x) => `${x.reasonZh} ${x.suggestionZh}`)).slice(0, 5).map((x) => <li key={x}>{x}</li>)}
-            </ul>
-            <div className="cbo-banner-actions ds-wrap">
-              <button type="button" onClick={onEdit}>返回修改目标</button>
-              {hasCustomOverrides(draft.overrides) && (
-                <button type="button" disabled={isDirty} aria-describedby={isDirty ? 'cbo-share-disabled-note' : undefined} onClick={resetOverrides}>
-                  恢复引擎推荐值
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+        {isDirty && <p className="cbo-stale-body-note">旧方案快照 · 输入已变更，复制、送入 PK 和微调已暂停。</p>}
 
-      {v && timeline && order && (
-        <>
-          {result.status !== 'feasible' && <p className="cbo-best-attempt">未通过可行性门槛（仅供排查卡点）</p>}
-          <div className="cbo-summary-grid ds-grid-2-sm">
-            <section>
-              <h4>到达{targetZh}</h4>
-              <strong className="num nw">{fmt(timing.at)}</strong>
-              {ageView && rangeText(ageView.reachAt, ageView.errSec) && <span>误差带 <span className="num nw">{rangeText(ageView.reachAt, ageView.errSec)}</span></span>}
-              <span>点{targetZh} <span className="num nw">{timing.clickPop?.villagers ?? '?'} 村民</span></span>
-              <span>
-                总人口 <span className="num nw">{timing.clickPop?.totalPop ?? '?'}</span>
-                {timing.clickPop && timing.clickPop.military > 1 ? <>（含 <span className="num nw">{timing.clickPop.military} 军事</span>，含 <span className="num nw">1 斥候</span>）</> : <>（含 <span className="num nw">1 斥候</span>）</>}
-              </span>
-            </section>
-            <section>
-              <h4>落地里程碑</h4>
-              <span>备齐开工{buildingCostSummary ? `（${buildingCostSummary}）` : ''} <span className="num nw">{fmt(milestone?.milestonesStartedAt ?? null)}</span></span>
-              <span>{builders ? <><span className="num nw">{builders} 民</span>施工竣工（<span className="num nw">{buildSeconds} 秒</span>） <span className="num nw">{fmt(milestone?.milestonesCompletedAt ?? null)}</span></> : '施工竣工：不适用'}</span>
-              <span>{firstMilitary ? <>首{firstUnitZh}与<span className="num nw">连续 3 批</span> <span className="num nw">{fmt(milestone?.firstUnitDoneAt ?? null)}</span></> : '持续产兵：不适用'}</span>
-            </section>
-            <section>
-              <h4>主要卡点与闲置</h4>
-              {v.top ? <button type="button" className="tl-jump" onClick={() => jump(v.top!.step)}>{sumT.main}<small>{sumT.sub}</small></button> : <strong>没有卡点</strong>}
-              <span>城镇中心总闲置 <span className="num nw">约 {mmss(v.tcIdleTotal)}</span></span>
-              {bonusCount > 0 && <span>时代赠村 <span className="num nw">+{bonusCount} 村民</span></span>}
-            </section>
-            <section>
-              <h4>落地分民核对</h4>
-              <span>目标稳态 <span className="num nw">{RES4.map((r) => result.steadyState?.requiredVillagersCeil[r] ?? 0).join('/')}</span></span>
-              <span>末步实算 <span className="num nw">{RES4.map((r) => result.steadyState?.landingVillagers[r] ?? 0).join('/')}</span></span>
-              <span className={`cbo-status ${result.steadyState?.coversSteadySpend ? 'is-good' : 'is-bad'}`}>{result.steadyState?.coversSteadySpend ? '已接轨' : '存在缺口'}</span>
-            </section>
-          </div>
+        {v && timeline && order && (
+          <>
+            {practiceSlot}
 
-          {horizonEndSnap && timeline.macroTrace && (
-            <section className="cbo-horizon-snap ds-card ds-grid" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
-              <div className="cbo-horizon-snap-head ds-row-wrap">
-                <h4 id="cbo-horizon-snap-title">
-                  <Icon name="trending-up" />
-                  <span>延展终点状态（<span className="num nw">约 {formatClockSec(horizonEndSnap.atSec)}</span>）</span>
-                </h4>
-                <div className="sbx-slot-actions ds-row-wrap" data-slot="result-snapshot-actions">
-                  {renderSnapshotActions ? renderSnapshotActions({ atSec: horizonEndSnap.atSec, snapshot: horizonEndSnap }) : (
-                    <SandboxDuelLaunchButton testId="cbo-horizon-duel-btn" sec={horizonEndSnap.atSec} labelPrefix="将" labelSuffix="部队送入单位 PK" disabled={blocked} ariaDescribedBy={shareDescribed} onOpen={(el) => duel.openAt(el, horizonEndSnap.atSec)} />
-                  )}
-                </div>
+            <SandboxReadingTabs
+              activeTab={reading.activeTab}
+              onSwitch={(next) => {
+                if (practiceDecoration) reading.setAutoFollow(false);
+                reading.setActiveTab(next);
+              }}
+            />
+
+            <div className={`sbx-read-grid${practiceOpen ? ' is-practice-open' : ''}`}>
+              <div className="sbx-read-main">
+                {practiceOpen ? (
+                  <SandboxPracticePreviewBar
+                    currentSec={reading.displaySec}
+                    activeStepLabel={reading.focusedStep ? `（第 ${reading.focusedStep.displayStepNo} 步）` : null}
+                    player={timePlayer}
+                  />
+                ) : null}
+                {reading.activeTab === 'animation' ? (
+                  <div id="sbx-panel-animation" role="tabpanel" aria-labelledby="sbx-tab-animation" className="ds-grid">
+                    <SandboxBaseStage
+                      base={baseState}
+                      activeStep={reading.focusedStep}
+                      core={core}
+                      onInspectStep={(stepIdx) => jumpToStep(stepIdx)}
+                    />
+                    <SandboxResourceLedger
+                      obs={timeline.observationTrace}
+                      series={series}
+                      currentSec={reading.displaySec}
+                      core={core}
+                      onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
+                    />
+                  </div>
+                ) : (
+                  <div id="sbx-panel-steps" role="tabpanel" aria-labelledby="sbx-tab-steps">
+                    <SandboxStepList
+                      order={order}
+                      timeline={timeline}
+                      v={v}
+                      core={core}
+                      orderedSteps={reading.orderedSteps}
+                      currentSec={reading.displaySec}
+                      effectiveEndSec={effectiveEndSec}
+                      selectedStepIndex={reading.selectedStepIndex}
+                      focusedStep={reading.focusedStep}
+                      filter={reading.filter}
+                      autoFollow={reading.autoFollow}
+                      currentStock={currentStock}
+                      openingLedger={result.openingLedger ?? timeline.openingLedger ?? null}
+                      depletedSteps={depletedSteps}
+                      onFilterChange={reading.setFilter}
+                      onAutoFollowChange={reading.setAutoFollow}
+                      onSelectStep={(idx) => reading.selectStep(idx, { seekToStart: true })}
+                      onSeekKeepStep={(sec, announce) => reading.seekSec(sec, { keepSelectedStep: true, announce })}
+                      practiceDecoration={practiceDecoration}
+                    />
+                  </div>
+                )}
               </div>
-              <dl className="cbo-horizon-snap-grid ds-grid-2-sm">
-                <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>村民与城镇中心</dt>
-                  <dd><span className="num nw">{horizonEndSnap.villagers.alive} 民</span> · <span className="num nw">{horizonEndSnap.activeTcCount} TC</span></dd>
-                  <dd className="cbo-horizon-snap-sub">食/木/金/石/建 <span className="num nw">{`${horizonEndSnap.villagers.byTask.food}/${horizonEndSnap.villagers.byTask.wood}/${horizonEndSnap.villagers.byTask.gold}/${horizonEndSnap.villagers.byTask.stone}/${horizonEndSnap.villagers.byTask.build}`}</span></dd>
-                </div>
-                <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>累计总采集</dt>
-                  <dd className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.cumulativeGathered))}</dd>
-                  <dd className="cbo-horizon-snap-sub">当前可用库存 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.stock))}</span></dd>
-                </div>
-                <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>扣除经济投入后净余</dt>
-                  <dd className="num nw">{fmtInt(netEcoSurplusOf(horizonEndSnap.economy))}</dd>
-                  <dd className="cbo-horizon-snap-sub">经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span> · 新田 <span className="num nw">{timeline.macroTrace.autoFarmsBuilt}</span> / 补房 <span className="num nw">{timeline.macroTrace.autoHousesBuilt}</span></dd>
-                </div>
-                <div className="cbo-horizon-snap-item ds-subcard">
-                  <dt>已成军部队</dt>
-                  <dd>
-                    {horizonEndSnap.army.length > 0 ? horizonEndSnap.army.map((r, i) => (
-                      <span key={r.unitId}>{i > 0 ? '、' : ''}{core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`} <span className="num nw">×{r.count}</span></span>
-                    )) : '无战斗成军'}
-                  </dd>
-                  <dd className="cbo-horizon-snap-sub">军事投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentMilitary))}</span></dd>
-                </div>
-              </dl>
-            </section>
-          )}
-          {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
-          <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
-          {result.feasibilityNotes.length > 0 && <ol className="cbo-turning ds-grid-sm">{result.feasibilityNotes.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ol>}
-          <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} disabled={isDirty} updateOverrides={updateOverrides} resetOverrides={resetOverrides} />
-          {timeline.harassmentReport && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} />}
-          <TimelineChart v={v} tl={timeline} selectedStep={draft.step} showAssume={showAssume} setShowAssume={setShowAssume} chartMode="custom" onSelectStep={jump} />
-          <TimelineSteps
-            bo={order} tl={timeline} v={v} q={{ bo: null, civ: draft.civ, dist: draft.dist, house: draft.house, step: draft.step, variant: null }}
-            noHouses={timeline.noHouses} noNeedZh="匈奴不需要" hint={null} hideHint={() => undefined} nodeLabel={nodeLabel} roam={roam} jump={jump}
-            set={(key, value) => key === 'step' && setStep(value === null ? null : Number(value) - 1)} depletedSteps={depletedSteps}
-          />
-          {mapModel && (
-            <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
-              <LazySandboxMapStrategySlot
-                model={mapModel}
+
+              {practiceOpen && practicePanel ? practicePanel : timePlayer}
+            </div>
+
+            <TimelineChart
+              v={v}
+              tl={timeline}
+              selectedStep={reading.selectedStepIndex}
+              showAssume={showAssume}
+              setShowAssume={setShowAssume}
+              chartMode="custom"
+              onSelectStep={jumpToStep}
+              controlledSec={reading.currentSec}
+              controlledHoverSec={reading.hoverTenth !== null ? reading.hoverTenth / 10 : null}
+              isControlledLocked={reading.isCursorLocked}
+              onSeekSec={(sec) => reading.seekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` })}
+              onHoverChange={reading.setHoverSec}
+              onUnlockCursor={reading.unlockCursor}
+              onAnnounce={reading.announce}
+              prefs={chartPrefs}
+              onPrefsChange={onChartPrefsChange}
+            />
+
+            {horizonEndSnap && timeline.macroTrace && (
+              <SandboxHorizonSnapCard
+                horizonEndSnap={horizonEndSnap}
+                timeline={timeline}
                 core={core}
-                trees={ctx.trees}
-                civ={goal.civ}
-                tier={draft.tier}
-                herd={draft.herd}
-                planTargetAge={clampStrategyAge(draft.targetAge)}
-                suppressAlert={suppressAlert || result.status !== 'feasible'}
-                hasInvalidHarassment={false}
-                harassmentEvents={draft.harassmentEvents}
-                onAddGoldRelocate={onAddGoldRelocate}
-                onRevealHarassment={onRevealHarassment}
+                isBfTrial={isBfTrial}
+                blocked={blocked}
+                shareDescribed={shareDescribed}
+                renderSnapshotActions={renderSnapshotActions}
+                onOpenDuelEndpoint={openDuelEndpoint}
               />
-            </Suspense>
-          )}
-          <p className="cbo-provenance ds-muted-xs">
-            目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
-          </p>
-        </>
-      )}
-      </div>
-      <div className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}`} data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}>
-        {isDirty ? (
-          <>
-            <span className="cbo-mobile-stale-copy">
-              <Icon name="clock" />
-              <span id="cbo-mobile-stale-msg">{mobileStaleMessage}</span>
-            </span>
-            <button
-              type="button"
-              className="cbo-mobile-primary"
-              data-testid="cbo-mobile-regenerate"
-              disabled={!canRegenerate}
-              aria-describedby={!canRegenerate ? 'cbo-mobile-stale-msg' : undefined}
-              onClick={onGenerate}
-            >
-              <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新生成方案'}
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={copy}><Icon name="copy" /> 复制链接</button>
-            <button type="button" className="cbo-mobile-primary" disabled={blocked || !timeline} aria-describedby={shareDescribed} onClick={(e) => duel.openAt(e.currentTarget, horizonEndSnap?.atSec)}><Icon name="swords" /> 送入 PK</button>
+            )}
+
+            {isBfTrial && mapModel && blackForestChoke && (
+              <BlackForestTrialPanel model={mapModel} choke={blackForestChoke} deerCount={draft.deer} civZh={civ?.zh ?? '通用文明'} />
+            )}
+            {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
+            <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
+            {result.feasibilityNotes.length > 0 && <ol className="cbo-turning ds-grid-sm">{result.feasibilityNotes.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ol>}
+            <CustomBuildOverrides draft={draft} result={result} baseline={baseline} recommendations={recommendations} disabled={isDirty} updateOverrides={updateOverrides} resetOverrides={resetOverrides} />
+            {timeline.harassmentReport && <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} />}
+            {isFullPlanMap && mapModel && (
+              <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
+                <LazySandboxMapStrategySlot
+                  model={mapModel}
+                  core={core}
+                  trees={ctx.trees}
+                  civ={goal.civ}
+                  tier={draft.tier}
+                  herd={draft.herd}
+                  planTargetAge={clampStrategyAge(draft.targetAge)}
+                  startingScoutCount={startScouts}
+                  suppressAlert={suppressAlert || result.status !== 'feasible'}
+                  hasInvalidHarassment={false}
+                  harassmentEvents={draft.harassmentEvents}
+                  onAddGoldRelocate={onAddGoldRelocate}
+                  onRevealHarassment={onRevealHarassment}
+                />
+              </Suspense>
+            )}
+            <p className="cbo-provenance ds-muted-xs">
+              目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
+            </p>
           </>
         )}
       </div>
-      {!isDirty && duel.open && timeline && (
-        <SandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={`${civ?.zh ?? '通用'} · ${targetZh}自定义开局`} />
+
+      <div className="sr-only" aria-live="polite" data-testid="sbx-reading-live">
+        {reading.liveAnnouncement}
+      </div>
+
+      {practiceMobileBar ?? (
+        <SandboxMobileResultBar
+        isDirty={isDirty}
+        previewInvalid={previewInvalid}
+        hasInvalidHorizon={hasInvalidHorizon}
+        solverError={solverError}
+        isSolving={isSolving}
+        canRegenerate={canRegenerate}
+        blocked={blocked}
+        shareCopied={share.copied}
+        shareDescribed={shareDescribed}
+        isBfTrial={isBfTrial}
+        duelOpen={duel.open}
+        hasTimeline={Boolean(timeline)}
+        resultStatus={result.status}
+        mobileStaleMessage={mobileStaleMessage}
+        summaryTargetZh={summaryTargetZh}
+        summaryTotalVillagers={summaryTotalVillagers}
+        onEdit={handleEditClick}
+        onGenerate={onGenerate}
+        onOpenSummary={onOpenSummary}
+        onCopy={copy}
+        onOpenDuelCurrent={openDuelCurrent}
+        />
+      )}
+
+      {!isBfTrial && !isDirty && duel.open && timeline && (
+        <SandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={resultHeadingText} />
       )}
     </section>
   );

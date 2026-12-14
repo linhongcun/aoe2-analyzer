@@ -9,7 +9,7 @@ export type FixtureGroup = { file: string; keys: string[]; golden: Record<string
  * 静态页精确总数（排除另测的 /about-data 后）与必含核心静态路由。
  * 后续增删或改名静态入口时，变更作者须在同一 PR 对账路由差异、精确总数、双宽实测与主基准登记，并由复核者核对（issue 2194）。
  */
-export const EXPECTED_STATIC_PAGE_COUNT = 847;
+export const EXPECTED_STATIC_PAGE_COUNT = 846;
 export const REQUIRED_STATIC_ROUTES = ['/formations', '/market', '/relic-income'] as const;
 export const STATIC_TABLE_WIDTHS = [360, 1280] as const;
 

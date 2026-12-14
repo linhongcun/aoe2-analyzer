@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'huns-hussar-hca';
 const FIRST_ROUTE_ID = 'huns-paladin-hca';
@@ -31,13 +32,14 @@ function expectHunsDuelQuery(params: URLSearchParams): void {
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Huns');
   expect(decoded.input.a.age).toBe('4');
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '441', qty: '10' },
-    { uid: '474', qty: '10' },
+    { uid: '441', qty: '15' },
+    { uid: '474', qty: '15' },
   ]);
-  expect(decoded.input.a.techs).not.toContain('483');
   expect(decoded.input.a.rows.map((row) => row.uid).filter((uid) => FORBIDDEN_DUEL_UNITS.includes(uid))).toEqual([]);
   expect(decoded.input.a.buildings).toBeUndefined();
+  expect(decoded.input.b.techs).toEqual([]);
 }
 
 type DecodedProduction = {
@@ -98,13 +100,13 @@ test('匈奴翼骑线新旧入口单向落地、双骑射线切换与 53 字短�
       await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&route=${FIRST_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('游侠＋折价重装骑射手');
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('翼骑兵＋折价重装骑射手');
       const weakness = page.locator('.formation-weakness p');
@@ -154,23 +156,22 @@ test('匈奴翼骑线单位资料回焦与双工具等价带入（双宽双主�
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
-      const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-      const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-      expect(duelHref).toBeTruthy();
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
-      expectHunsDuelQuery(queryFromHref(duelHref!));
       expectHunsProductionQuery(queryFromHref(productionHref!));
 
-      await page.locator('.formation-action-primary').click();
-      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
-      expectHunsDuelQuery(hashParams(page));
-
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&route=${ROUTE_ID}$`));
-      await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-      await page.locator('.formation-action-secondary').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectHunsProductionQuery(hashParams(page));
+
+      await openHash(`${DIRECT_ROUTE}&kind=rush&eg=1`, { ready: '#fm-duel', viewport, theme });
+      const duelHref = await page.locator('#fm-duel').getAttribute('href');
+      expect(duelHref).toBeTruthy();
+      expectHunsDuelQuery(queryFromHref(duelHref!));
+      await page.locator('#fm-duel').click();
+      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
+      expectHunsDuelQuery(hashParams(page));
     }
   }
 });

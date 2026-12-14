@@ -20,7 +20,7 @@ import {
   type GeneralGarrisonData,
   type GeneralGarrisonResult,
 } from './types';
-import { buildingProductionScope, candidate, getStaticIndex, snapshot } from './snapshot';
+import { buildingProductionScope, candidate, getGarrisonCandidates, getStaticIndex, snapshot } from './snapshot';
 import { computeGarrisonTechs } from './techFilter';
 
 // Issue 1593 / Issue 1262: .dat float32 负偏上限约 1.37e-6，全库单兵种最小真实数学负间隙为 1.6454e-3，
@@ -331,4 +331,57 @@ export function readGeneralGarrison(params: URLSearchParams, b: Building): { con
   } else if ([TC_BY_AGE[0]!, 79, 234, 235].includes(b.id)) rows.push({ unitId: VILLAGER_UNIT_ID, count: '0', entry: 'enter' });
   if (rows.length > GENERAL_GARRISON_LIMIT) errors.push(`驻军列表最多 ${GENERAL_GARRISON_LIMIT} 项。`);
   return { config: { civ: params.get('civ') ?? b.civs[0]!, age: age === null ? Math.max(3, b.age) : Number(age), techs: unique(techs), rows }, errors };
+}
+
+/** 切换文明或时代时保留仍合法的驻军科技与编组行，仅剔除失效项并反馈是否发生清理。 */
+export function retainLegalGarrisonConfig(
+  ctx: GeneralGarrisonContext,
+  b: Building,
+  prevConfig: GeneralGarrisonConfig,
+  nextCiv: string,
+  nextAge: number,
+  data = GENERAL_GARRISON_DATA,
+): { config: GeneralGarrisonConfig; removedAny: boolean } {
+  const minAge = getGarrisonBuildingAge(b, nextCiv, ctx.trees);
+  const age = Math.max(minAge, Math.min(4, Math.floor(Number.isFinite(nextAge) ? nextAge : minAge)));
+  const status = civStatus(ctx.trees, nextCiv);
+  const index = getStaticIndex(data);
+  const probe: GeneralGarrisonConfig = { civ: nextCiv, age, techs: [], rows: [] };
+  const available = new Set(computeGarrisonTechs(ctx, b, probe, data, status).map((t) => t.id));
+  const baseFree = new Set(freeGarrisonTechs(ctx, b, probe, technologyData(data), status, index.shapeUpgrades));
+
+  const keptSet = new Set(prevConfig.techs.filter((id) => available.has(id) && !baseFree.has(id)));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const snap = snapshot(ctx, b, { civ: nextCiv, age, techs: unique([...keptSet]), rows: [] }, data, status, index);
+    for (const id of [...keptSet]) {
+      const pre = ctx.core.techById[id]?.pre;
+      if (pre != null && available.has(pre) && !snap.known.has(pre)) {
+        keptSet.delete(id);
+        changed = true;
+      }
+    }
+  }
+  const finalFree = new Set(
+    freeGarrisonTechs(ctx, b, { civ: nextCiv, age, techs: unique([...keptSet]), rows: [] }, technologyData(data), status, index.shapeUpgrades),
+  );
+  const keptTechs = unique([...keptSet].filter((id) => !finalFree.has(id)));
+  const techRemoved = prevConfig.techs.some((id) => !keptSet.has(id) && !finalFree.has(id));
+
+  const candidates = getGarrisonCandidates(ctx, b, { civ: nextCiv, age, techs: keptTechs, rows: [] }, data);
+  const byId = new Map(candidates.map((item) => [item.id, item]));
+  const keptRows = prevConfig.rows.filter((row) => {
+    const item = byId.get(row.unitId);
+    if (!item) return false;
+    if (row.entry === 'enter') return item.canEnter;
+    if (row.entry === 'created') return item.canCreate;
+    return item.canDeposit;
+  });
+  const rowsRemoved = keptRows.length < prevConfig.rows.length;
+
+  return {
+    config: { civ: nextCiv, age, techs: keptTechs, rows: keptRows },
+    removedAny: techRemoved || rowsRemoved,
+  };
 }

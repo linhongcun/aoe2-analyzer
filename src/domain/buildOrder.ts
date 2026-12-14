@@ -50,6 +50,8 @@ export interface Step {
   houseText?: string[];
   /** 本站补充、来源未列出的步骤（界面会标注「本站补充，来源未列」） */
   siteAdded?: boolean;
+  /** 须等待指定建筑 ID 至少完工 1 座后才启动此步骤（用于无城前置交存营与首城完工门控） */
+  waitForBuilt?: readonly number[];
 }
 
 export interface Source {
@@ -95,7 +97,8 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const isInt = (x: unknown, min = 0): x is number => typeof x === 'number' && Number.isInteger(x) && x >= min;
 
 /** 结构校验（不依赖游戏数据）。返回错误列表 */
-export function checkShape(bo: unknown): string[] {
+export function checkShape(bo: unknown, options: { minStartVils?: number } = {}): string[] {
+  const minVils = options.minStartVils ?? 3;
   const e: string[] = [];
   if (!isObj(bo)) return ['不是对象'];
   const s = (k: string) => typeof bo[k] === 'string' && (bo[k] as string).length > 0;
@@ -121,7 +124,7 @@ export function checkShape(bo: unknown): string[] {
     bo.steps.forEach((st, i) => {
       const p = `steps[${i}]`;
       if (!isObj(st)) return e.push(`${p} 不是对象`);
-      if (!isInt(st.vils, 3) || (st.vils as number) > 200) e.push(`${p}.vils 必须为 3–200 的整数`);
+      if (!isInt(st.vils, minVils) || (st.vils as number) > 200) e.push(`${p}.vils 必须为 ${minVils}–200 的整数`);
       if (st.phase !== undefined && !PHASES.includes(st.phase as Phase)) e.push(`${p}.phase 无效`);
       if (st.siteAdded !== undefined && typeof st.siteAdded !== 'boolean') e.push(`${p}.siteAdded 必须为布尔值`);
       if (st.note !== undefined && typeof st.note !== 'string') e.push(`${p}.note 必须为字符串`);
@@ -178,7 +181,9 @@ export function checkShape(bo: unknown): string[] {
 export interface CheckSemanticsOptions {
   /** 允许开局零造房步骤（如匈奴自定义开局） */
   allowNoHouses?: boolean;
-  /** 起始村民数（默认 3；中国 6、玛雅 4） */
+  /** 允许无城/低木/全零/1 民等特殊开局延后建造首座房屋 */
+  allowDelayedOpeningHouse?: boolean;
+  /** 起始村民数（默认 3；中国 6、玛雅 4，可被自定义开局覆盖） */
   startVils?: number;
 }
 
@@ -279,7 +284,7 @@ export function checkSemantics(bo: BuildOrder, ref: RefData, options: CheckSeman
   });
   // 开局规则：前 3 个村民（vils = 3 的步骤）必须包含盖房子
   const opening = bo.steps.filter((s) => s.vils === startVils);
-  if (!options.allowNoHouses && !opening.some((s) => s.actions.some((a) => a.type === 'build' && a.building === HOUSE_ID)))
+  if (!options.allowNoHouses && !options.allowDelayedOpeningHouse && !opening.some((s) => s.actions.some((a) => a.type === 'build' && a.building === HOUSE_ID)))
     e.push('开局（前 3 个村民）缺少盖房子步骤');
   if (age < bo.target.age) e.push(`未到达目标时代 ${bo.target.age}`);
   const reach = bo.steps.find((s) => s.phase === (['', '', 'feudal-click', 'castle-click', 'imperial-click'] as const)[bo.target.age]);

@@ -54,6 +54,7 @@ export interface Sim2dReplayMarker {
   readonly kind: Sim2dMarkerKind;
   readonly frameIndex: number;
   readonly t: number;
+  readonly eventT?: number;
   readonly label: string;
   readonly side?: Sim2dSide;
   readonly rowIndex?: number;

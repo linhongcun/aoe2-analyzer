@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test } from './fixtures';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const LIGHT_CAV_ID = 'vietnamese-light-cav-rattan';
 const HALBERDIER_ID = 'vietnamese-halberdier-rattan';
@@ -13,7 +14,6 @@ const DIRECT_TARGET_ROUTE = `/formations?civ=Vietnamese&route=${HALBERDIER_ID}`;
 const TARGET_WEAKNESS = '骑兵封路时换长戟守线。藤弓等量时训练用金相同，仍需城堡和木金。长戟另需食木、兵营升级和人口。';
 const ROUTE_IDS = [LIGHT_CAV_ID, HALBERDIER_ID, ELEPHANT_ID, DEFENSIVE_ID] as const;
 const ROUTE_TITLES = ['转场 · 轻骑＋精锐藤弓兵', '守线 · 长戟兵＋精锐藤弓兵', '正面主路 · 象兵＋帝王掷矛手', '守点补充 · 火矛驻塔'] as const;
-const FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   {
     id: LIGHT_CAV_ID,
@@ -22,7 +22,6 @@ const ROUTES = [
       { id: 546, zh: '轻型骑兵' },
       { id: 1131, zh: '精锐藤弓兵' },
     ],
-    duelTechs: ['39', '47', '67', '68', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'],
     productionRows: [
       { unit: 546, building: 101, count: '1' },
       { unit: 1131, building: 82, count: '1' },
@@ -40,7 +39,6 @@ const ROUTES = [
       { id: 359, zh: '长戟兵' },
       { id: 1131, zh: '精锐藤弓兵' },
     ],
-    duelTechs: ['47', '67', '68', '74', '76', '77', '199', '200', '201', '211', '212', '215', '219', '437', '602'],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
       { unit: 1131, building: 82, count: '1' },
@@ -66,8 +64,16 @@ function directRoute(routeId: string): string {
   return `/formations?civ=Vietnamese&route=${routeId}`;
 }
 
+function enemyRoute(routeId: string): string {
+  return `/formations?civ=Vietnamese&route=${routeId}&kind=rush&eg=1`;
+}
+
 function directUrlPattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Vietnamese&route=${routeId}$`);
+}
+
+function tabUrlPattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Vietnamese&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -84,16 +90,13 @@ function expectVietnameseDuelQuery(params: URLSearchParams, route: VietnameseRou
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Vietnamese');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.duelTechs]);
-  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }) => ({ uid: String(id), qty: '10' })));
+  expect(decoded.input.a.techs).toEqual([]);
+  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_DUEL_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -170,8 +173,8 @@ async function expectCandidateBadgeState(page: Page, selectedIndex: number): Pro
   }
 }
 
-async function expectRouteState(page: Page, index: number, focused = false): Promise<void> {
-  await expect(page).toHaveURL(directUrlPattern(ROUTE_IDS[index]));
+async function expectRouteState(page: Page, index: number, focused = false, useTabUrl = false): Promise<void> {
+  await expect(page).toHaveURL(useTabUrl ? tabUrlPattern(ROUTE_IDS[index]) : directUrlPattern(ROUTE_IDS[index]));
   await expectSelectedTab(page, index);
   await expectCandidateBadgeState(page, index);
   if (focused) await expect(page.getByTestId('formations-result').getByRole('tab').nth(index)).toBeFocused();
@@ -205,7 +208,7 @@ async function expectEntityReturn(page: Page, route: VietnameseRoute, unit: { id
 
 async function expectMixedOutput(page: Page, route: VietnameseRoute): Promise<void> {
   await expect(page.locator('[data-testid="mixed-result"]')).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator('#mix-result-title')).toContainText(/方在此规则下获胜|双方同刻全部阵亡/);
+  await expect(page.locator('#mix-result-title')).toContainText(/获胜|双方同刻全部阵亡/);
   const armies = page.locator('.mix-army-result');
   await expect(armies).toHaveCount(2);
   await expect(armies.nth(0)).toContainText('A 方 · 越南');
@@ -213,15 +216,13 @@ async function expectMixedOutput(page: Page, route: VietnameseRoute): Promise<vo
   const rowsA = armies.nth(0).locator('tbody tr');
   const rowsB = armies.nth(1).locator('tbody tr');
   await expect(rowsA).toHaveCount(2);
-  await expect(rowsB).toHaveCount(2);
+  await expect(rowsB).toHaveCount(1);
   for (const [index, unit] of route.units.entries()) {
     await expect(rowsA.nth(index)).toContainText(unit.zh);
-    await expect(rowsA.nth(index).locator('td').first()).toHaveText('10');
+    await expect(rowsA.nth(index).locator('td').first()).toHaveText('15');
   }
   await expect(rowsB.nth(0)).toContainText('游侠');
-  await expect(rowsB.nth(1)).toContainText('长戟兵');
   await expect(rowsB.nth(0).locator('td').first()).toHaveText('10');
-  await expect(rowsB.nth(1).locator('td').first()).toHaveText('10');
 }
 
 async function expectProductionOutput(page: Page, route: VietnameseRoute): Promise<void> {
@@ -278,9 +279,14 @@ test('越南新旧锚点单向 replace、页末入口回焦、四签键盘循环
   const neutralEntry = page.getByTestId('civ-tool-formations');
   await neutralEntry.click();
   await expect(page).toHaveURL(/#\/formations\?civ=Vietnamese$/);
+  await expect(page.locator('#formation-vietnamese-feudal-archers')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Vietnamese&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
   await page.getByTestId('formations-result').getByRole('tab').nth(1).click();
-  await expect(page).toHaveURL(directUrlPattern(HALBERDIER_ID));
+  await expect(page).toHaveURL(tabUrlPattern(HALBERDIER_ID));
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/formations\?civ=Vietnamese$/, { timeout: 10_000 });
   await page.goBack();
   await expect(page).toHaveURL(/#\/civ\/Vietnamese#more$/);
   await expect(neutralEntry).toBeFocused();
@@ -292,31 +298,32 @@ test('越南新旧锚点单向 replace、页末入口回焦、四签键盘循环
   for (const [index, title] of ROUTE_TITLES.entries()) await expect(tabs.nth(index)).toContainText(title);
   await expect(page.locator(`#formation-${HALBERDIER_ID}`)).toHaveText(ROUTE_TITLES[1]);
   await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(page.locator('.formation-action')).toHaveCount(2);
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
   await expectRouteState(page, 1);
 
   await tabs.nth(0).click();
-  await expectRouteState(page, 0);
+  await expectRouteState(page, 0, false, true);
 
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 1, true);
+  await expectRouteState(page, 1, true, true);
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 2, true);
+  await expectRouteState(page, 2, true, true);
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await page.keyboard.press('ArrowRight');
-  await expectRouteState(page, 0, true);
+  await expectRouteState(page, 0, true, true);
   await page.keyboard.press('ArrowLeft');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await page.keyboard.press('Home');
-  await expectRouteState(page, 0, true);
+  await expectRouteState(page, 0, true, true);
   await page.keyboard.press('End');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await page.keyboard.press('ArrowUp');
-  await expectRouteState(page, 2, true);
+  await expectRouteState(page, 2, true, true);
   await page.keyboard.press('ArrowDown');
-  await expectRouteState(page, 3, true);
+  await expectRouteState(page, 3, true, true);
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 });
 
@@ -329,28 +336,25 @@ test('越南两条藤弓路线单位资料独立回焦、混编 PK 与持续生�
         await expect(page.locator('[role="alert"]')).toHaveCount(0);
         for (const unit of route.units) await expectEntityReturn(page, route, unit);
 
-        const primary = page.locator('.formation-action-primary');
-        const secondary = page.locator('.formation-action-secondary');
-        const duelHref = await primary.getAttribute('href');
-        const productionHref = await secondary.getAttribute('href');
-        expect(duelHref).toBeTruthy();
+        await expect(page.locator('#fm-duel')).toHaveCount(0);
+        const productionHref = await readConfirmedProductionHref(page);
         expect(productionHref).toBeTruthy();
-        expectVietnameseDuelQuery(queryFromHref(duelHref!), route);
         expectVietnameseProductionQuery(queryFromHref(productionHref!), route);
+        await openProductionViaConfirm(page);
+        await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
+        expectVietnameseProductionQuery(hashParams(page), route);
+        await expectProductionOutput(page, route);
+        await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
+        await openHash(enemyRoute(route.id), { ready: '#fm-duel', viewport, theme });
+        const primary = page.locator('#fm-duel');
+        const duelHref = await primary.getAttribute('href');
+        expect(duelHref).toBeTruthy();
+        expectVietnameseDuelQuery(queryFromHref(duelHref!), route);
         await primary.click();
         await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
         expectVietnameseDuelQuery(hashParams(page), route);
         await expectMixedOutput(page, route);
-        await expect(page.locator('[role="alert"]')).toHaveCount(0);
-
-        await page.goBack();
-        await expect(page).toHaveURL(directUrlPattern(route.id));
-        await expect(secondary).toBeVisible({ timeout: 10_000 });
-        await secondary.click();
-        await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
-        expectVietnameseProductionQuery(hashParams(page), route);
-        await expectProductionOutput(page, route);
         await expect(page.locator('[role="alert"]')).toHaveCount(0);
       }
     }
@@ -373,7 +377,8 @@ test('越南四路在 7 个宽度双主题完整换行、无横滚无截断且�
       await expectRouteState(page, 1);
       await expect(page.locator(`#formation-tab-${HALBERDIER_ID} .formation-candidate-badge`)).toHaveText('候选路线');
       await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-      await expect(page.locator('.formation-action')).toHaveCount(2);
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
       expect(await visibleTextProblems(page), `${label} 文本完整无裁切`).toEqual([]);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);

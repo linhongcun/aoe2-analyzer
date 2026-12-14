@@ -1,6 +1,19 @@
 import { unitCountLabel } from '../utils/unitCountLabel';
 import type { IconName } from '../ui/Icon';
 
+type CatalogCountKey = keyof typeof __CATALOG_COUNTS__;
+
+/** Playwright 等 Node 侧测试会直接执行登记表；浏览器与 Vitest 经 Vite define 拿到真实计数。 */
+function catalogCountPrefix(key: CatalogCountKey): string {
+  if (typeof __CATALOG_COUNTS__ === 'undefined') return '';
+  return `${__CATALOG_COUNTS__[key]} `;
+}
+
+function unitCountDescription(): string {
+  if (typeof __UNIT_COUNT__ === 'undefined') return '单位';
+  return unitCountLabel(__UNIT_COUNT__);
+}
+
 export interface SectionSubgroupDef {
   readonly key: string;
   readonly title: string;
@@ -26,23 +39,20 @@ export const SECTION_GROUPS = [
   },
   {
     key: 'reference',
-    title: '资料与对比',
-    desc: '对照文明差异与能力评估，查文明、单位、建筑、科技、加成与地图。',
-    order: ['compare', 'dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
+    title: '资料与数据',
+    desc: '看 1v1 数据，查文明、单位、建筑、科技、地图与加成。',
+    order: ['dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
   },
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
 
 /** 全局搜索空态直达的高频页面（Issue 1282），名称与图标均从 PAGES 单源派生。 */
-export const SEARCH_QUICK_KEYS = ['sandbox', 'duel', 'production', 'simulator', 'compare', 'civs'] as const;
-
-/** 首页核心入口 01-04 的 UX 选择顺序；路径、名称、图标和说明仍全部由 PAGES 单源派生（issue 1777）。 */
-export const HOME_CORE_KEYS = ['civs', 'units', 'production', 'compare'] as const;
+export const SEARCH_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production', 'simulator', 'civs'] as const;
 
 /** 懒加载页面组件 id。真正的 import() 在 src/app/pageRegistry.tsx（shared 不能引用 features）。 */
 export const LAZY_COMPONENTS = [
   'CivList', 'CivDetail', 'BonusDetail', 'BonusList', 'UnitList', 'UnitDetail', 'TechList', 'TechDetail',
-  'Compare', 'Dashboard', 'BuildingList', 'BuildingDetail', 'Duel', 'Siege', 'Production', 'EcoPayoff',
+  'Dashboard', 'BuildingList', 'BuildingDetail', 'Duel', 'Siege', 'Production', 'EcoPayoff',
   'Market', 'Construction', 'GarrisonHealing', 'RelicIncome', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps', 'Formations',
 ] as const;
 export type LazyComponentId = (typeof LAZY_COMPONENTS)[number];
@@ -112,35 +122,35 @@ const ACTIVE_PAGES: readonly PageDef[] = [
   {
     key: 'civs', path: '/civs', kind: 'page', lane: 'wiki', group: 'reference',
     label: '文明', en: 'Civilizations', icon: 'shield',
-    desc: `${__CATALOG_COUNTS__.civs} 个文明的定位、加成、特色单位与科技`,
-    homeCoreDesc: '查文明加成、特色单位和科技', match: /^\/(civs|civ\/.*)$/, component: 'CivList',
+    desc: `${catalogCountPrefix('civs')}个文明的定位、加成、特色单位与科技`,
+    homeCoreDesc: '查文明加成、特色单位和科技', match: /^\/(?:civs|civ\/[^/]+(?:\/bonus\/[^/]+)?)$/, component: 'CivList',
     metaTitle: '文明百科', metaDescription: '查看全部文明的定位、加成、特色单位、科技与科技树。',
   },
   {
     key: 'units', path: '/units', kind: 'page', lane: 'wiki', group: 'reference',
     label: '单位', en: 'Units', icon: 'users',
-    desc: `${unitCountLabel(__UNIT_COUNT__)}的属性、克制与升级路线`,
+    desc: `${unitCountDescription()}的属性、克制与升级路线`,
     homeCoreDesc: '查属性、克制和升级路线', match: /^\/units?(\/.*)?$/, component: 'UnitList',
     metaTitle: '单位百科', metaDescription: '查询单位属性、费用、克制关系与升级路线。',
   },
   {
     key: 'buildings', path: '/buildings', kind: 'page', lane: 'wiki', group: 'reference',
     label: '建筑', en: 'Buildings', icon: 'castle',
-    desc: `${__CATALOG_COUNTS__.buildings} 种建筑的属性、可生产单位与科技`,
+    desc: `${catalogCountPrefix('buildings')}种建筑的属性、可生产单位与科技`,
     match: /^\/buildings?(\/.*)?$/, component: 'BuildingList',
     metaTitle: '建筑百科', metaDescription: '查询建筑属性、可生产单位和科技。',
   },
   {
     key: 'techs', path: '/techs', kind: 'page', lane: 'wiki', group: 'reference',
     label: '科技', en: 'Technologies', icon: 'flask-conical',
-    desc: `${__CATALOG_COUNTS__.techs} 项科技的效果、费用与前置`,
+    desc: `${catalogCountPrefix('techs')}项科技的效果、费用与前置`,
     match: /^\/techs?(\/.*)?$/, component: 'TechList',
     metaTitle: '科技百科', metaDescription: '查询科技效果、费用、前置要求与适用文明。',
   },
   {
     key: 'maps', path: '/maps', kind: 'page', lane: 'wiki', group: 'reference',
     label: '地图', en: 'Maps', icon: 'map',
-    desc: `${__CATALOG_COUNTS__.maps} 张标准随机地图的预览、地形与特点`,
+    desc: `${catalogCountPrefix('maps')}张标准随机地图的预览、地形与特点`,
     match: /^\/maps$/, component: 'Maps',
     metaTitle: '标准随机地图',
     metaDescription: '按中英文名称、缩写或地形分类查找 83 张标准随机地图，查看预览图、地图特点、地形侦察与已建模地图物理空间模型。',
@@ -164,14 +174,6 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     metaDescription: '基于 DE 188329 固定数据的 1v1 经济与开局沙盘：按文明、地图与目标自由推演开局流程与经济曲线。',
   },
   {
-    key: 'compare', path: '/compare', kind: 'page', lane: 'tool', group: 'reference',
-    label: '文明对比', en: 'Compare', icon: 'scale',
-    desc: '对照文明差异、参考开局与陆战、海战客观能力',
-    homeCoreDesc: '对照文明差异、开局与陆海能力', match: /^\/compare$/, component: 'Compare',
-    metaTitle: '文明对比',
-    metaDescription: '对照两个文明的资料差异、特色兵种、科技、团队加成、参考开局与基于游戏数据派生的陆战 7 维与海战 6 维客观能力及证据明细。各项指数不是胜率或精确战力。',
-  },
-  {
     key: 'dashboard', path: '/dashboard', kind: 'page', lane: 'tool', group: 'reference',
     label: '1v1 数据看板', en: '1v1 Dashboard', icon: 'chart-scatter',
     desc: '按 6 个常用专题速查 1v1 各时代强势、后期缺金、满科第一、提前解锁、经济爆兵与实战冷知识',
@@ -192,16 +194,17 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     metaTitle: '科技模拟器', metaDescription: '计算文明与科技作用后的单位属性和投入费用。',
   },
   {
-    key: 'duel', path: '/duel', kind: 'page', lane: 'tool', group: 'combat',
+    key: 'duel', path: '/duel', kind: 'page', lane: 'tool', group: 'combat', primaryNav: true,
     label: '单位 PK', en: 'Unit Duel', icon: 'swords',
     desc: '两个单位（含科技与文明加成）对战：击杀次数、用时、群战与等资源',
     match: /^\/duel$/, component: 'Duel',
     metaTitle: '单位 PK', metaDescription: '设置单位、文明、科技和数量，比较击杀时间与模拟结果。',
   },
   {
-    key: 'formations', path: '/formations', kind: 'page', lane: 'tool', group: 'combat',
+    key: 'formations', path: '/formations', kind: 'page', lane: 'tool', group: 'combat', primaryNav: true,
     label: '阵容推荐', en: 'Formations', icon: 'users',
     desc: '按文明查看配兵建议、核心短板和测算入口',
+    homeCoreDesc: '按文明查配兵建议和阵容短板',
     searchSub: '按文明查看配兵建议、核心短板和测算入口',
     match: /^\/formations\/?$/,
     aliases: ['civ-formations', 'formation', 'comp', 'comps'],
@@ -270,6 +273,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
 ];
 
 const REDIRECT_TUPLES: readonly RedirectTuple[] = [
+  ['compare', '/compare', '/', '文明对比已下线，旧书签回到首页'],
   ['events', '/events', '/', '赛事公告已移除，旧地址回到首页'],
   ['players', '/players', '/', '职业选手资料已移除，旧地址回到首页'],
   ['player-detail', '/players/:id', '/', '选手详情已移除，旧地址回到首页'],

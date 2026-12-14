@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { civByEn } from '../../data';
 import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
 import {
   BUILDING_LIMIT,
   DEFAULT_PRODUCTION,
-  DEFAULT_PRODUCTION_COUNT,
-  PRODUCTION_LIMIT,
   calculateProduction,
   decodeProduction,
   effectiveProductionTechs,
@@ -14,28 +13,23 @@ import {
   productionBuildings,
   productionTechs,
   productionUnits,
-  toggleProductionTech,
   type ProductionConfig,
   type ProductionContext,
-  type ProductionRow,
 } from '../../domain/production';
-import { isCivSupplyTech } from '../../domain/productionCivSupply';
-import { pruneCivSupplyForContext } from '../../domain/productionCivSupplyCodec';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode } from '../../domain/productionMode';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { normalizeProductionSupplyForContext } from '../../domain/productionSupplyCodec';
-import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
-import { CalcDock } from '../../shared/ui/CalcDock';
-import { Icon } from '../../shared/ui/Icon';
+import { DEFAULT_PRODUCTION_SUPPLY, type SupplyFieldErrors } from '../../domain/productionSupplyTypes';
+import { CalcDock, type CalcDockAction } from '../../shared/ui/CalcDock';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
-import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { ToolGrid } from '../../shared/ui/ToolShell';
+import { ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
+import { useBelowViewport } from '../../shared/ui/useBelowViewport';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { Loading } from '../../shared/ui/widgets';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
-import { ProductionRelicPendingCard, RelicLiveAnnouncement, SUPPLY_PENDING_BADGE } from './ProductionRelicStatus';
 import { ProductionCompareError } from './ProductionCompareError';
+import { ProductionDemandsSection } from './ProductionDemandsSection';
 import {
   markLegacyProductionEdit,
   readProductionDrafts,
@@ -45,9 +39,9 @@ import {
   type ProductionDrafts,
 } from './productionDrafts';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
-import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
-import { ProductionFooter, ProductionRowCard, ProductionSettingsCard, type ProductionRowState } from './ProductionRowCard';
-import { ProductionSupplyLedger } from './ProductionSupplyLedger';
+import { ProductionFooter, ProductionSettingsCard, type ProductionRowState } from './ProductionRowCard';
+import { matchProductionLines } from './productionStepDiff';
+import { ProductionSummaryPanel } from './ProductionSummaryPanel';
 import { relicSupplyReadiness } from './productionSupplyCopy';
 import { ProductionSupplyPanel, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
 import { buildProductionTargets } from './productionTargets';
@@ -55,20 +49,57 @@ import { ProductionTechs } from './ProductionTechs';
 import { ProductionTrainCompare } from './ProductionTrainCompare';
 import { decodeTrainCompare } from './trainCompareCodec';
 import { TrainTotal, TrainTotalLinkError } from './TrainTotal';
+import { stripSupplyGtr, useProductionActions } from './useProductionActions';
 import { useProductionContext } from './useProductionContext';
 import { useProductionFieldReveal } from './useProductionFieldReveal';
 import { useProductionMigration } from './useProductionMigration';
+import { useProductionStepHistory, type ProductionFieldJumpTarget } from './useProductionStepHistory';
 import { useRelicIncomeData } from './useRelicIncomeData';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './production.css';
 import './productionSupply.css';
 import './trainCompare.css';
 import './production-d2.css';
+import './production-workspace.css';
 import './productionQtyStepper.css';
 
 export { ProductionModeNav };
 const ArmyCost = lazy(() => import('./ArmyCost'));
 const ArmySupply = lazy(() => import('./ArmySupply'));
+
+const SUPPLY_JUMP_LABELS: readonly [keyof SupplyFieldErrors, string, string][] = [
+  ['relics', 'production-supply-relics', '修正圣物数量'],
+  ['ships', 'production-supply-ships', '修正捕鱼船数量'],
+  ['feitoria', 'production-supply-feitoria', '修正大商站座数'],
+  ['millSheep', 'production-supply-mill-sheep', '修正磨坊绵羊数量'],
+  ['millCows', 'production-supply-mill-cows', '修正磨坊牛数量'],
+  ['tuntianSoldiers', 'production-supply-tuntian-soldiers', '修正屯田陆军存量'],
+];
+
+function useElementById(id: string): HTMLElement | null {
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      if (typeof document === 'undefined') return () => {};
+      let current = document.getElementById(id);
+      const check = () => {
+        const next = document.getElementById(id);
+        if (next !== current) {
+          current = next;
+          onStoreChange();
+        }
+      };
+      const observer = new MutationObserver(check);
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
+      return () => observer.disconnect();
+    },
+    [id],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => (typeof document !== 'undefined' ? document.getElementById(id) : null),
+    () => null,
+  );
+}
 
 export default function Production() {
   const location = useLocation();
@@ -157,23 +188,23 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
     successMessage: '链接已复制，包含当前全部设置。',
     failureMessage: '自动复制失败，请手动复制下方链接。',
   });
-  useEffect(() => {
-    if (!decoded.errors.length) saveProductionDraft(config);
-  }, [config, decoded.errors.length]);
-  const update = (next: ProductionConfig, reset = false) => {
-    const nextDrafts: Record<number, string> = {};
-    const urlConfig: ProductionConfig = {
-      ...next,
-      rows: next.rows.map((r, i) => (/[,:]/.test(r.count) ? ((nextDrafts[i] = r.count), { ...r, count: '' }) : r)),
-    };
-    const nextSearch = '?' + encodeProduction(urlConfig);
-    if (reset) resetProductionDraft(config);
-    else markLegacyProductionEdit(nextSearch, config, next);
-    setRawCounts({ search: nextSearch, drafts: nextDrafts });
-    if (nextSearch !== location.search) navigate({ pathname: '/production', search: nextSearch }, { replace: true, state: location.state });
-    else syncProductionControlledArrival(nextSearch);
-    resetShare();
-  };
+  const update = useCallback(
+    (next: ProductionConfig, reset = false, explicitSearch?: string) => {
+      const nextDrafts: Record<number, string> = {};
+      const urlConfig: ProductionConfig = {
+        ...next,
+        rows: next.rows.map((r, i) => (/[,:]/.test(r.count) ? ((nextDrafts[i] = r.count), { ...r, count: '' }) : r)),
+      };
+      const nextSearch = explicitSearch !== undefined ? explicitSearch : '?' + encodeProduction(urlConfig);
+      if (reset) resetProductionDraft(config);
+      else markLegacyProductionEdit(nextSearch, config, next);
+      setRawCounts({ search: nextSearch, drafts: nextDrafts });
+      if (nextSearch !== location.search) navigate({ pathname: '/production', search: nextSearch }, { replace: true, state: location.state });
+      else syncProductionControlledArrival(nextSearch);
+      resetShare();
+    },
+    [config, location.search, location.state, navigate, resetShare],
+  );
   return (
     <ProductionBody
       context={context}
@@ -211,24 +242,14 @@ function ProductionBody({
   config: ProductionConfig;
   linkErrors: string[];
   supplyNotices: string[];
-  update: (next: ProductionConfig, reset?: boolean) => void;
+  update: (next: ProductionConfig, reset?: boolean, explicitSearch?: string) => void;
   share: () => Promise<void>;
   shareStatus: string;
   manualLink: string;
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const productionTargets = useMemo(
-    () =>
-      buildProductionTargets({
-        ctx,
-        current: 'legacy',
-        search: location.search,
-        productionConfig: config,
-        drafts: { ...readProductionDrafts(), lastContextChange: migration },
-      }),
-    [ctx, config, location.search, migration],
-  );
+  const isNarrow = useMediaQuery('(max-width: 720px)');
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(config.supply?.enabled === true, location.search, navigationType);
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
   const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
@@ -243,6 +264,23 @@ function ProductionBody({
     relicReadiness.state === 'pending' || relicReadiness.state === 'loading' || relicReadiness.state === 'retrying' || relicReadiness.state === 'error'
       ? relicReadiness.state
       : undefined;
+  const errors = useMemo(() => [...linkErrors, ...result.errors], [linkErrors, result.errors]);
+
+  useEffect(() => {
+    if (!linkErrors.length && !result.errors.length) saveProductionDraft(config);
+  }, [config, linkErrors.length, result.errors.length]);
+
+  const productionTargets = useMemo(
+    () =>
+      buildProductionTargets({
+        ctx,
+        current: 'legacy',
+        search: location.search,
+        productionConfig: config,
+        drafts: { ...readProductionDrafts(), lastContextChange: migration },
+      }),
+    [ctx, config, location.search, migration],
+  );
   const relicRetryHandlers = useRelicRetryFocus({ relic, expanded: supplyExpanded, search: location.search, summaryTitleId: 'production-summary-title' });
   const units = useMemo(() => productionUnits(ctx, config), [ctx, config]);
   const unitEntries = useMemo(() => units.map((u) => ({ u })), [units]);
@@ -263,10 +301,48 @@ function ProductionBody({
       }),
     [ctx, config, units],
   );
-  const applyUpdate = useProductionFieldReveal(config, rowStates, supplyValidation.fieldErrors, update);
+  const rowLines = useMemo(() => matchProductionLines(config, result, rowStates), [config, result, rowStates]);
+  const applyUpdate = useProductionFieldReveal(config, rowStates, supplyValidation.fieldErrors, (next) => update(next));
+
+  const stepHistory = useProductionStepHistory({
+    ctx,
+    config,
+    locationSearch: location.search,
+    locationKey: location.key,
+    navigationType,
+    linkErrors,
+    relicData: relic.data,
+    relicBlocked: Boolean(relicSurfaceState),
+    onRestoreUndo: (prevConfig, prevSearch) => update(prevConfig, false, prevSearch),
+    onExpandSupply: () => setSupplyExpanded(true),
+  });
+
   const available = productionTechs(ctx, config),
     free = freeProductionTechs(ctx, config);
-  const errors = [...linkErrors, ...result.errors];
+  const availableIdSet = useMemo(() => new Set(available.map((t) => t.id)), [available]);
+  const invalidTechNames = useMemo(
+    () => config.techs.filter((id) => !availableIdSet.has(id)).map((id) => ctx.core.techById[id]?.zh ?? `科技 ${id}`),
+    [availableIdSet, config.techs, ctx.core.techById],
+  );
+
+  const fieldErrorTargets = useMemo<ProductionFieldJumpTarget[]>(() => {
+    const list: ProductionFieldJumpTarget[] = [];
+    if (civByEn(config.civ) === undefined) list.push({ id: 'production-civ', label: '修正文明' });
+    if (![1, 2, 3, 4].includes(config.age)) list.push({ id: 'production-age', label: '修正时代' });
+    for (const s of rowStates) {
+      if (s.unitInvalid) list.push({ id: `production-unit-${s.index}`, label: `修正需求 ${s.index + 1} 单位` });
+      if (s.buildingInvalid) list.push({ id: `production-building-${s.index}`, label: `修正需求 ${s.index + 1} 专用生产建筑` });
+      if (s.countInvalid) list.push({ id: `production-count-${s.index}`, label: `修正需求 ${s.index + 1} 建筑数量` });
+    }
+    for (const [key, id, label] of SUPPLY_JUMP_LABELS) {
+      if (supplyValidation.fieldErrors[key]) list.push({ id, label, inSupply: true });
+    }
+    if (invalidTechNames.length > 0) list.push({ id: 'production-techs-remove-invalid', label: '移除不可用科技' });
+    return list;
+  }, [config.age, config.civ, invalidTechNames.length, rowStates, supplyValidation.fieldErrors]);
+
+  const summaryTitleEl = useElementById('production-summary-title');
+  const summaryBelowViewport = useBelowViewport(summaryTitleEl, isNarrow);
   const ledgerVisible = errors.length === 0 && !relicSurfaceState ? result.supply : undefined;
   const hasDemandErrors = result.errors.some((e) => !supplyValidation.errors.includes(e));
   const dockNote =
@@ -282,36 +358,28 @@ function ProductionBody({
     config.civ === 'Hindustanis' && config.age >= 3 && config.supply?.enabled === true && config.supply.grandTrunkRoad === true && !selected.has(506);
   const techSelected = gtrSyncedOnly ? new Set([...selected, 506]) : selected;
   const syncedSupplyTechs = gtrSyncedOnly ? new Set([506]) : undefined;
-  const stripSupplyGtr = (supply: ProductionConfig['supply'] | undefined): ProductionConfig['supply'] | undefined => {
-    if (!supply || supply.grandTrunkRoad === undefined) return supply;
-    const next = { ...supply };
-    delete next.grandTrunkRoad;
-    return next;
-  };
-  const editRow = (index: number, fields: Partial<ProductionRow>, forceKey?: string) =>
-    applyUpdate({ ...config, rows: config.rows.map((r, i) => (i === index ? { ...r, ...fields } : r)) }, forceKey);
-  const updateSupply = (supply: ProductionConfig['supply'] | undefined) => {
-    const next: ProductionConfig = { ...config };
-    if (supply?.enabled) next.supply = supply;
-    else delete next.supply;
-    applyUpdate(next);
-  };
-  const normalizeContextUpdate = (part: Partial<ProductionConfig>) => applyUpdate(normalizeProductionSupplyForContext(ctx, { ...config, ...part }).config);
-  const toggleTechWithSupply = (id: number) => {
-    if (id === 506 && gtrSyncedOnly) return updateSupply(stripSupplyGtr(config.supply));
-    const nextTechs = toggleProductionTech(ctx, config, id);
-    const baseSupply =
-      isCivSupplyTech(id, config.civ) && nextTechs.includes(id) ? { ...(config.supply ?? DEFAULT_PRODUCTION_SUPPLY), enabled: true } : config.supply;
-    const pruned = pruneCivSupplyForContext(config.civ, config.age, nextTechs, id === 506 ? stripSupplyGtr(baseSupply) : baseSupply).supply;
-    const next: ProductionConfig = { ...config, techs: nextTechs };
-    if (pruned?.enabled) next.supply = pruned;
-    else delete next.supply;
-    applyUpdate(next);
-  };
+
+  const actions = useProductionActions({
+    ctx,
+    config,
+    locationSearch: location.search,
+    gtrSyncedOnly,
+    stepHistory,
+    update,
+    applyUpdate,
+  });
+
   const related = [
     { to: '/market', label: '市场买卖预算' },
     ...civAgeRelatedItems('/eco-payoff', '经济科技收益：固定村民对比研究投入与增量', config.civ, config.age, errors.length === 0),
     { to: '/relic-income', label: '另查固定圣物收益' },
+  ];
+  const handleReturnEdit = () => stepHistory.focusReturnEdit(fieldErrorTargets);
+  const dockActions: CalcDockAction[] = [
+    ...(isNarrow && !summaryBelowViewport
+      ? [{ label: errors.length > 0 ? '去修正' : '返回编辑', icon: (errors.length > 0 ? 'triangle-alert' : 'arrow-up') as CalcDockAction['icon'], onClick: handleReturnEdit }]
+      : []),
+    { label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() },
   ];
 
   return (
@@ -322,13 +390,7 @@ function ProductionBody({
         description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
         top={<ProductionCrumbs />}
         subnav={<ProductionModeNav targets={productionTargets} />}
-        dock={
-          <CalcDock
-            note={dockNote}
-            resultId="production-summary-title"
-            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() }]}
-          />
-        }
+        dock={<CalcDock note={dockNote} resultId="production-summary-title" actions={dockActions} />}
       />
       <ProductionTransferBanner />
       {manualLink && (
@@ -347,38 +409,35 @@ function ProductionBody({
           }}
         />
       )}
-      <ToolGrid>
+      <ProductionSettingsCard
+        config={config}
+        onContextChange={actions.normalizeContextUpdate}
+        onDistanceChange={(part) => actions.applyGlobalUpdate({ ...config, ...part })}
+      />
+      {actions.activeContextNotice && (
+        <p className="production-context-notice" role="status">
+          {actions.activeContextNotice}
+        </p>
+      )}
+      <ToolGrid className="production-workspace-grid">
         <div className="production-conditions">
-          <ProductionSettingsCard config={config} onContextChange={normalizeContextUpdate} onDistanceChange={(part) => update({ ...config, ...part })} />
-          <section className="production-demands" aria-labelledby="production-demands-title">
-            <div className="production-section-title">
-              <h2 id="production-demands-title">生产需求</h2>
-              <button
-                type="button"
-                className="btn"
-                disabled={config.rows.length >= PRODUCTION_LIMIT}
-                onClick={() => update({ ...config, rows: [...config.rows, { unit: 83, building: 109, count: DEFAULT_PRODUCTION_COUNT }] })}
-              >
-                <Icon name="plus" />
-                添加需求
-              </button>
-            </div>
-            <p className="note">
-              最多 {PRODUCTION_LIMIT} 条，每条建筑数量上限 {BUILDING_LIMIT}；填 0 可暂停。单位列表随文明、时代和解锁科技变化。
-            </p>
-            {rowStates.map((state) => (
-              <ProductionRowCard
-                key={state.index}
-                ctx={ctx}
-                config={config}
-                state={state as ProductionRowState}
-                unitEntries={unitEntries}
-                line={result.lines.find((l) => l.unit.id === state.row.unit && l.building === state.row.building && l.count === +state.row.count)}
-                onEdit={editRow}
-                onDelete={(index) => update({ ...config, rows: config.rows.filter((_, i) => i !== index) })}
-              />
-            ))}
-          </section>
+          <ProductionDemandsSection
+            ctx={ctx}
+            config={config}
+            rowStates={rowStates as ProductionRowState[]}
+            rowKeys={stepHistory.rowKeys}
+            rowLines={rowLines}
+            unitEntries={unitEntries}
+            buildingHints={actions.activeBuildingHints}
+            onAddRow={actions.handleAddRow}
+            onUnitChange={actions.handleUnitChange}
+            onBuildingChange={actions.handleBuildingChange}
+            onCountStep={actions.handleCountStep}
+            onCountInput={actions.handleCountInput}
+            onCountCommit={stepHistory.commitManualCount}
+            onControlFocus={(idx, control) => stepHistory.recordFocusTarget(idx, control)}
+            onDelete={actions.handleDeleteRow}
+          />
           <ProductionSupplyPanel
             ctx={ctx}
             config={config}
@@ -386,7 +445,7 @@ function ProductionBody({
             relic={relic}
             expanded={supplyExpanded}
             onExpandedChange={setSupplyExpanded}
-            onSupply={updateSupply}
+            onSupply={actions.updateSupply}
             mode="legacy"
             relicRetryHandlers={relicRetryHandlers}
             extraSection={
@@ -396,8 +455,8 @@ function ProductionBody({
                 selected={selected}
                 ledger={ledgerVisible}
                 netLedgerUnknown={Boolean(relicSurfaceState)}
-                onSupply={updateSupply}
-                onToggleCivTech={toggleTechWithSupply}
+                onSupply={actions.updateSupply}
+                onToggleCivTech={actions.toggleTechWithSupply}
                 mode="legacy"
               />
             }
@@ -407,91 +466,56 @@ function ProductionBody({
             free={free}
             selected={techSelected}
             syncedSupplyTechs={syncedSupplyTechs}
+            invalidTechNames={invalidTechNames}
+            techNotice={actions.activeTechNotice}
             onSelectEco={(techs) =>
-              normalizeContextUpdate({ techs, ...(config.supply && techs.includes(506) ? { supply: stripSupplyGtr(config.supply) } : {}) })
+              actions.applyGlobalUpdate(
+                normalizeProductionSupplyForContext(ctx, {
+                  ...config,
+                  techs,
+                  ...(config.supply && techs.includes(506) ? { supply: stripSupplyGtr(config.supply) } : {}),
+                }).config,
+              )
             }
-            onClear={() => normalizeContextUpdate({ techs: [], ...(config.supply ? { supply: stripSupplyGtr(config.supply) } : {}) })}
-            onToggle={toggleTechWithSupply}
+            onClear={() =>
+              actions.applyGlobalUpdate(
+                normalizeProductionSupplyForContext(ctx, {
+                  ...config,
+                  techs: [],
+                  ...(config.supply ? { supply: stripSupplyGtr(config.supply) } : {}),
+                }).config,
+              )
+            }
+            onRemoveInvalid={() =>
+              actions.applyGlobalUpdate(
+                normalizeProductionSupplyForContext(ctx, { ...config, techs: config.techs.filter((id) => availableIdSet.has(id)) }).config,
+              )
+            }
+            onToggle={actions.toggleTechWithSupply}
           />
         </div>
-        <section
-          className={`production-summary is-sticky${errors.length > 0 ? ' is-error' : result.warnings.length > 0 ? ' is-warn' : ''}`}
-          aria-labelledby="production-summary-title"
-        >
-          <div className="production-section-title">
-            <h2 id="production-summary-title" className="calc-dock-target" tabIndex={-1}>
-              村民配置摘要
-            </h2>
-            {!errors.length &&
-              (relicSurfaceState ? (
-                <strong data-testid="production-pending-badge" className="production-number production-pending-badge">
-                  {SUPPLY_PENDING_BADGE}
-                </strong>
-              ) : (
-                <strong data-testid="production-total" className="production-number">
-                  合计 {num(result.total)} 人
-                </strong>
-              ))}
-            <RelicLiveAnnouncement state={errors.length ? 'not-required' : relicReadiness.state} count={relicReadiness.count} total={result.total} />
-          </div>
-          {errors.length > 0 ? (
-            <div className="production-errors" role="alert">
-              <p>当前方案无法计算，请先修正以下项目：</p>
-              <ul>
-                {errors.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-              <div className="production-actions">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    update(
-                      normalizeProductionSupplyForContext(ctx, { ...config, techs: config.techs.filter((id) => available.some((t) => t.id === id)) }).config,
-                    )
-                  }
-                >
-                  清除无效链接与不可用科技
-                </button>
-                {config.supply?.enabled && (
-                  <button type="button" className="btn" onClick={() => updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}>
-                    恢复供给默认值
-                  </button>
-                )}
-                <button type="button" className="btn" onClick={() => update({ ...DEFAULT_PRODUCTION }, true)}>
-                  重置方案
-                </button>
-              </div>
-            </div>
-          ) : !config.rows.length ? (
-            <p className="note" data-testid="production-empty">
-              添加生产需求后查看配置。
-            </p>
-          ) : relicSurfaceState && relicReadiness.count !== null ? (
-            <ProductionRelicPendingCard
-              state={relicSurfaceState}
-              count={relicReadiness.count}
-              resources={result.resources}
-              relic={relic}
-              handlers={relicRetryHandlers}
-            />
-          ) : result.supply && config.supply ? (
-            <ProductionSupplyLedger result={result.supply} supply={config.supply} />
-          ) : (
-            <ProductionResources resources={result.resources} />
-          )}
-          {!relicSurfaceState && <p className="note">先合计每种资源的开销，再分别向上取整。每行建筑专用于该单位，不模拟同一建筑混排。</p>}
-          {result.warnings.length > 0 && (
-            <ul className="production-warnings">
-              {result.warnings.map((w) => (
-                <li key={w}>
-                  <ProductionWarningText text={w} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <ProductionSummaryPanel
+          config={config}
+          result={result}
+          errors={errors}
+          fieldErrorTargets={fieldErrorTargets}
+          relic={relic}
+          relicReadiness={relicReadiness}
+          relicSurfaceState={relicSurfaceState}
+          relicRetryHandlers={relicRetryHandlers}
+          stepDiff={stepHistory.stepDiff}
+          stepAnnouncement={stepHistory.announcement}
+          onUndoStep={stepHistory.undo}
+          onJumpError={stepHistory.focusFieldTarget}
+          onReturnEdit={handleReturnEdit}
+          onClearInvalid={() =>
+            actions.applyGlobalUpdate(
+              normalizeProductionSupplyForContext(ctx, { ...config, techs: config.techs.filter((id) => availableIdSet.has(id)) }).config,
+            )
+          }
+          onResetSupply={() => actions.updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}
+          onResetAll={() => actions.applyGlobalUpdate({ ...DEFAULT_PRODUCTION }, { reset: true })}
+        />
       </ToolGrid>
       <ProductionFooter config={config} result={result} related={related} />
     </section>

@@ -3,7 +3,8 @@ import { civByEn } from '../../data';
 import { ECO } from '../../data/eco';
 import { getMapPhysicalModel } from '../../data/mapModels';
 import { buildingAge, litTreeIds } from '../availabilityAge';
-import { FISHING_SHIP_UNIT_ID, isSandboxSupportedMapModel, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
+import { FISHING_SHIP_UNIT_ID, isSandboxEconomyMapModel, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
+import { validateBlackForestTrialGoal } from '../blackForestTrial';
 import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId, resolveLivestockUnitFood, resolveMapHerdPreset } from '../mapHerdPresets';
 import type { MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
 import { productionBuildings, productionTechAge, type ProductionConfig } from '../production';
@@ -11,6 +12,7 @@ import { trainingAtBuilding } from '../unitTrainingSites';
 import type { EcoData, SimParams } from '../buildSim';
 import { validateSiteDistances } from '../buildSimPhysics';
 import { extractMapGoldRelocateDefaults, validateHarassmentEvents } from '../buildHarassment';
+import { resolveOpeningState } from '../sandboxStartConfig';
 import type {
   CustomBuildMapContext,
   CustomBuildPlannerContext,
@@ -92,23 +94,34 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       else errors.push(err('invalid_map_food', 'mapContext.herd', `起始牲畜预设「${String(goal.mapContext.herd)}」无效，仅支持 sheep 或 cow。`));
     }
     const rawMapId = typeof goal.mapContext.mapId === 'string' ? goal.mapContext.mapId.trim() : '';
-    const model = rawMapId ? getMapPhysicalModel(rawMapId) : undefined;
-    if (!isSandboxSupportedMapModel(model)) {
+    const model =
+      ctx.mapModelOverride && ctx.mapModelOverride.mapId === rawMapId
+        ? ctx.mapModelOverride
+        : rawMapId
+          ? getMapPhysicalModel(rawMapId)
+          : undefined;
+    if (!isSandboxEconomyMapModel(model)) {
       errors.push(err('invalid_sim_params', 'mapContext.mapId', `地图环境「${rawMapId || '空'}」暂未建立物理模型。`));
     } else {
       mapModel = model;
+      const isForestChoke = model.topology.enclosedKind === 'forest_choke';
       const parsedTier = parseDistanceTier(goal.mapContext.tier);
       if (parsedTier.invalid) {
         errors.push(err('invalid_sim_params', 'mapContext.tier', `地图布局档位「${String(goal.mapContext.tier)}」无效。`));
       }
+      const effectiveTier = isForestChoke ? 'typical' : parsedTier.tier;
       const derivedCaps = mapNominalMineCaps(model) ?? { gold: null, stone: null };
       mapContext = {
         mapId: model.mapId,
-        tier: parsedTier.tier,
+        tier: effectiveTier,
         ...(validContextHerd !== undefined ? { herd: validContextHerd } : {}),
         hasWater: goal.mapContext.hasWater ?? model.topology.hasWater,
         mineCaps: goal.mapContext.mineCaps ?? derivedCaps,
       };
+      if (isForestChoke) {
+        const bfErrors = validateBlackForestTrialGoal(ctx, goal, model, eco);
+        errors.push(...bfErrors);
+      }
     }
   }
   const effectiveHasWater = mapContext?.hasWater ?? goal.mapContext?.hasWater ?? true;
@@ -352,6 +365,13 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const market = validateMarketGoal(goal.market, targetAge, milestones, requiredList, eco, goal.civ, errors, notes);
   const feudalTransition = validateFeudalTransition(ctx, eco, goal.civ, targetAge, goal.feudalTransition, errors, notes);
   if (errors.length) return { ok: false, errors };
+  const opening = resolveOpeningState({
+    config: goal.opening,
+    civ: goal.civ,
+    effectiveMapId: mapContext?.mapId ?? null,
+    core: ctx.core,
+    eco,
+  });
   if (goal.civ === 'Khitans') notes.push('契丹使用牧场而非普通农田，当前规划器按通用农田近似处理。');
   if (goal.civ === 'Cumans' && targetAge === 2 && (required.get(109) ?? 0) > 0) notes.push('库曼封建额外城镇中心按 270 秒基础工期施工。');
 
@@ -375,6 +395,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       requiredBuildings: requiredList,
       notes: [...new Set(notes)],
       ...(horizonSec !== undefined ? { horizonSec } : {}),
+      opening,
     },
   };
 }

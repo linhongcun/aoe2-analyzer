@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { calculateProduction, decodeProduction, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const FIRST_ID = 'persian-savar-crossbow-bombard';
 const CASTLE_ID = 'persians-castle-parthian-cav-archer';
@@ -31,6 +32,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -47,14 +49,14 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
 
 function requirePersians() {
   const entry = civFormationContent.find((item) => item.civ === 'Persians');
-  const [first, castle, candidate] = entry?.routes ?? [];
-  if (!entry || !first || !castle || !candidate || entry.routes.length !== 3) throw new Error('missing Persians formation routes');
+  const [first, castle, candidate] = legacyFormationRoutes(entry?.routes ?? []);
+  if (!entry || !first || !castle || !candidate || entry.routes.length !== 4) throw new Error('missing Persians formation routes');
   return { entry, first, castle, candidate };
 }
 
 async function requireViews() {
   const { entry } = requirePersians();
-  const [first, castle, candidate] = await projectFormationRoutes('Persians', entry.routes, catalog);
+  const [first, castle, candidate] = await projectFormationRoutes('Persians', legacyFormationRoutes(entry.routes), catalog);
   if (!first?.duelHref || !first.productionHref || !castle?.duelHref || !castle.productionHref || !candidate?.duelHref || !candidate.productionHref) {
     throw new Error('missing Persians formation projection links');
   }
@@ -78,8 +80,21 @@ function productionConfig(view: FormationRouteView) {
 describe('Persians conditional imperial formation candidate', () => {
   it('locks the three-route order, exact fields and unchanged original routes', () => {
     const { entry, first, castle, candidate } = requirePersians();
-    expect(entry.routes.map((route) => route.id)).toEqual([FIRST_ID, CASTLE_ID, CANDIDATE_ID]);
-    expect(first).toEqual({ id: FIRST_ID, title: '萨瓦尔＋弩手＋手推炮', age: 4, units: { core: [1813, 24, 36] }, weakness: FIRST_WEAKNESS });
+    expect(entry.routes.map((route) => route.id)).toEqual([
+      'persian-savar-crossbow-bombard',
+      'persians-castle-parthian-cav-archer',
+      'persians-halberdier-crossbow-savar-hand-cannon',
+      'persians-feudal-scouts',
+    ]);
+    expect(first).toEqual({
+      id: FIRST_ID,
+      title: '萨瓦尔＋弩手＋手推炮',
+      age: 4,
+      units: { core: [1813, 24, 36] },
+      weakness: FIRST_WEAKNESS,
+      playbook: 'imperial-main-force',
+      when: '骑射止于过渡，有骑士积累再升萨瓦尔，接弩和化学炮。波斯步弓手只让弩免金、增加木耗，炮与重骑仍耗金，木线失守不硬转。',
+    });
     expect(castle).toEqual({
       id: CASTLE_ID,
       title: '提前帕提亚骑射手（帝王转萨瓦尔＋免金弩）',
@@ -87,6 +102,9 @@ describe('Persians conditional imperial formation candidate', () => {
       units: { core: [39] },
       techs: [436],
       weakness: CASTLE_WEAKNESS,
+
+      playbook: 'castle-ca',
+      when: '有退路先用骑射，帕提亚战术能早研但会停靶场。掷矛集中且侧路通再用骑士或轻骑，升帝别继续挤占转型金。',
     });
     expect(candidate).toEqual({
       id: CANDIDATE_ID,
@@ -102,6 +120,9 @@ describe('Persians conditional imperial formation candidate', () => {
       techs: [488],
       weakness: CANDIDATE_WEAKNESS,
       candidate: true,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2106,
     });
     expect([CANDIDATE_TITLE, CANDIDATE_WEAKNESS].map((text) => text.length)).toEqual([26, 51]);
     expect(candidate.buildings).toBeUndefined();
@@ -114,7 +135,7 @@ describe('Persians conditional imperial formation candidate', () => {
     const { first, castle, candidate } = await requireViews();
     expect([first.unavailable, castle.unavailable, candidate.unavailable]).toEqual([false, false, false]);
     expect([first.candidate, castle.candidate, candidate.candidate]).toEqual([false, false, true]);
-    expect(candidate.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(candidate.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(candidate.supportEntities.map((item) => [item.kind, item.id, item.zh, item.href])).toEqual([['tech', 488, '波斯步弓手', '/tech/488?civ=Persians']]);
     expect(candidate.choiceGroups.map((group) => group.map((item) => item.id))).toEqual([
       [359, 24],

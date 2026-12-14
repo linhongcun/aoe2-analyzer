@@ -126,7 +126,13 @@ export function SandboxDuelSideCard({
             </button>
           ) : (
             <p className="sde-empty-desc">
-              该方案全程未规划可战军事产线（纯经济扩张）；可更换方案，或勾选上方「计入初始侦察单位（<span className="num nw">+1</span>）」仅以侦察单位验算。
+              {plan.startingScout.available && plan.startingScout.count > 0 ? (
+                <>
+                  该方案全程未规划可战军事产线（纯经济扩张）；可更换方案，或勾选上方「计入初始侦察单位（<span className="num nw">+{plan.startingScout.count}</span>）」仅以侦察单位验算。
+                </>
+              ) : (
+                '该方案全程未规划可战军事产线（纯经济扩张）；请更换含军队的方案或在沙盘添加产兵目标后再验算。'
+              )}
             </p>
           )}
         </div>

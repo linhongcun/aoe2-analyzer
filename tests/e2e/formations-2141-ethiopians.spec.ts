@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +8,7 @@ import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures
 const ROUTE_ID = 'ethiopians-arbalester-halberdier-bbc';
 const SECOND_ROUTE_ID = 'ethiopians-siege-onager-skirmisher';
 const DIRECT_ROUTE = `/formations?civ=Ethiopians&route=${ROUTE_ID}`;
+const ENEMY_ROUTE = `${DIRECT_ROUTE}&kind=rush&eg=1`;
 const WEAKNESS = '仅长枪升级免费，长戟须付费升级，正面护弓炮。重骑常绕侧可从马厩补重装骆驼追防，城堡研究龙脉后才少受骑乘单位3点伤害';
 const SECOND_WEAKNESS = '扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸';
 const MATRIX = [
@@ -14,8 +16,6 @@ const MATRIX = [
   { width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const EXPECTED_ETHIOPIANS_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '377', '437', '602'];
-const EXPECTED_FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function queryFromHref(href: string): URLSearchParams {
@@ -31,7 +31,7 @@ function expectEthiopiansDuelQuery(params: URLSearchParams): void {
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Ethiopians');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(EXPECTED_ETHIOPIANS_DUEL_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '492', qty: '10' },
     { uid: '359', qty: '10' },
@@ -43,11 +43,8 @@ function expectEthiopiansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(EXPECTED_FRANKS_DUEL_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -97,14 +94,14 @@ test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线�
       const label = `${viewport.width}px ${theme}`;
       await openHash('/civs', { ready: '#grid .card', viewport, theme });
       await openHash(`/civ/Ethiopians#formation-${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}`, viewport, theme });
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeFocused();
 
       await page.goBack();
       await expect(page).toHaveURL(/#\/civs$/, { timeout: 10_000 });
 
       await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport, theme });
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
       await expect(tabs).toHaveCount(2);
@@ -115,13 +112,13 @@ test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线�
       await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${SECOND_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${SECOND_ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${SECOND_ROUTE_ID}`)).toHaveText('窄口与反高远甲切大溅射重投，按需极速弯刀反制敌炮');
       await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_WEAKNESS);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('高射速劲弩手＋长戟兵＋扭绞机手推炮');
       const weakness = page.locator('.formation-weakness p');
@@ -167,27 +164,27 @@ test('埃塞俄比亚劲弩长戟手推炮单位资料回焦与双工具等价�
         await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
         expect(new URL(page.url()).hash).toBe(`#/unit/${uid}?civ=Ethiopians`);
         await page.goBack();
-        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
+        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
-      const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-      const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-      expect(duelHref).toBeTruthy();
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
-      expectEthiopiansDuelQuery(queryFromHref(duelHref!));
       expectEthiopiansProductionQuery(queryFromHref(productionHref!));
-
-      await page.locator('.formation-action-primary').click();
-      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
-      expectEthiopiansDuelQuery(hashParams(page));
-
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}$`));
-      await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-      await page.locator('.formation-action-secondary').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectEthiopiansProductionQuery(hashParams(page));
+
+      await openHash(ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport, theme });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
+      const duelHref = await page.locator('#fm-duel').getAttribute('href');
+      expect(duelHref).toBeTruthy();
+      expectEthiopiansDuelQuery(queryFromHref(duelHref!));
+      await page.locator('#fm-duel').click();
+      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
+      expectEthiopiansDuelQuery(hashParams(page));
     }
   }
 });

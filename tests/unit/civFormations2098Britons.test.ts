@@ -7,6 +7,7 @@ import { parseSide } from '../../src/domain/duelState';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const CASTLE_WEAKNESS = '骑兵能绕到弩手身边时再补长枪兵。城堡能持续出兵、战线固定且需要射程时再考虑长弓兵';
 const IMPERIAL_WEAKNESS = '弓群有余、经济够再升劲弩手。骑兵压力大时升长戟兵，拆固定防御可留城堡出巨投';
@@ -18,6 +19,9 @@ const expectedRoutes = [
     age: 2,
     units: { core: [4] },
     weakness: '封建无射程优势，成群近战逼近时依赖阵地与拉扯操作',
+
+    playbook: 'feudal-archers',
+    when: '靶场效率高，先积步弓。斥候近身补矛，遇同射程掷矛别假定射程优势。',
   },
   {
     id: 'britons-castle-crossbow-pikeman',
@@ -25,6 +29,9 @@ const expectedRoutes = [
     age: 3,
     units: { core: [24, 358] },
     weakness: CASTLE_WEAKNESS,
+
+    playbook: 'castle-xbow-pike',
+    when: '存弓先升弩，骑能贴才续长枪。对掷矛有侧路可补轻骑，战线固定且城堡有空才另开长弓。',
   },
   {
     id: 'britons-imperial-arbalester-halberdier',
@@ -32,21 +39,32 @@ const expectedRoutes = [
     age: 4,
     units: { core: [492, 359] },
     weakness: IMPERIAL_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    when: '弩群保住、金够才升劲弩，骑能绕才升长戟。城堡要出长弓就少排巨投；没有固定防御目标就不另开攻城线。',
+    priorTechs: [100, 197],
   },
 ] as const;
 
 function requireBritonsRoutes() {
   const britons = civFormationContent.find((entry) => entry.civ === 'Britons');
   if (!britons) throw new Error('missing Britons formation content');
-  const [feudal, castle, imperial] = britons.routes;
+  const [feudal, castle, imperial] = legacyFormationRoutes(britons.routes);
   if (!feudal || !castle || !imperial) throw new Error('missing Britons formation routes');
   return { britons, feudal, castle, imperial };
 }
 
 async function requireBritonsViews() {
   const { britons } = requireBritonsRoutes();
-  const [feudalView, castleView, imperialView] = await projectFormationRoutes('Britons', britons.routes, catalog);
-  if (!feudalView?.duelHref || !feudalView.productionHref || !castleView?.duelHref || !castleView.productionHref || !imperialView?.duelHref || !imperialView.productionHref) {
+  const [feudalView, castleView, imperialView] = await projectFormationRoutes('Britons', legacyFormationRoutes(britons.routes), catalog);
+  if (
+    !feudalView?.duelHref ||
+    !feudalView.productionHref ||
+    !castleView?.duelHref ||
+    !castleView.productionHref ||
+    !imperialView?.duelHref ||
+    !imperialView.productionHref
+  ) {
     throw new Error('missing Britons formation projection links');
   }
   return { feudalView, castleView, imperialView };
@@ -88,12 +106,23 @@ describe('Britons archer progression formations', () => {
   it('locks exact order, ids, titles, ages, units and formal-route shape', () => {
     const { britons, feudal, castle, imperial } = requireBritonsRoutes();
     expect(britons.routes).toEqual(expectedRoutes);
-    expect(britons.routes.map((route) => route.id)).toEqual(['britons-archer-progression', 'britons-castle-crossbow-pikeman', 'britons-imperial-arbalester-halberdier']);
+    expect(britons.routes.map((route) => route.id)).toEqual([
+      'britons-archer-progression',
+      'britons-castle-crossbow-pikeman',
+      'britons-imperial-arbalester-halberdier',
+    ]);
     expect(britons.routes.map((route) => route.title)).toEqual(['步弓系延续', '弩手＋长枪兵', '劲弩手＋长戟兵']);
     expect(britons.routes.map((route) => route.age)).toEqual([2, 3, 4]);
     expect([feudal.candidate, castle.candidate, imperial.candidate]).toEqual([undefined, undefined, undefined]);
     expect([feudal.units.choices, castle.units.choices, imperial.units.choices]).toEqual([undefined, undefined, undefined]);
-    expect([feudal.buildings, feudal.techs, castle.buildings, castle.techs, imperial.buildings, imperial.techs]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect([feudal.buildings, feudal.techs, castle.buildings, castle.techs, imperial.buildings, imperial.techs]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
     expect([feudal.units, castle.units, imperial.units]).toEqual([{ core: [4] }, { core: [24, 358] }, { core: [492, 359] }]);
     expect([feudal.weakness, castle.weakness, imperial.weakness]).toEqual([
       '封建无射程优势，成群近战逼近时依赖阵地与拉扯操作',

@@ -3,6 +3,7 @@
  * 严禁任何 React、features/、app/、CORE、eco.ts 或 datEffects.ts 运行时导入（仅 import type）。
  */
 import type { BuildTimeline, CombatArmyBatch, MacroLedgerSample, Res, Stock } from './buildSim';
+import type { TimelineSeriesSample } from './buildSimTimelineSeries';
 
 const EPS = 1e-6;
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -96,6 +97,8 @@ export interface ExtractSnapshotOptions {
   /** 显式覆写目标文明（经济模型降级至 Generic 仿真时由调用方传入真实 goal.civ / side.civ） */
   readonly civ?: string;
   readonly buildId?: string;
+  /** 可选上限截断时刻（秒）：夹紧查询时刻 t、timelineEndSec 与 firstCombatUnitAt */
+  readonly maxSec?: number;
 }
 
 export function total4Stock(s: Readonly<Stock>): number {
@@ -152,8 +155,22 @@ function fallbackBatchesFromCustomTrace(timeline: BuildTimeline): readonly Comba
   return out;
 }
 
-/** 推导任意 BuildTimeline 的合法结束时刻（解决 BuildTimeline 无公开 .end 字段问题）。 */
-export function timelineEndSec(timeline: BuildTimeline): number {
+function findSeriesSampleAt(samples: readonly TimelineSeriesSample[], t: number): TimelineSeriesSample | null {
+  const n = samples.length;
+  if (n === 0) return null;
+  if (!Number.isFinite(t) || t <= samples[0]!.atSec) return samples[0]!;
+  if (t >= samples[n - 1]!.atSec) return samples[n - 1]!;
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (samples[mid]!.atSec <= t + EPS) lo = mid;
+    else hi = mid - 1;
+  }
+  return samples[lo]!;
+}
+
+function rawTimelineEndSec(timeline: BuildTimeline): number {
   let maxT = 0;
   const bump = (v: number | null | undefined) => {
     if (typeof v === 'number' && Number.isFinite(v) && v > maxT) maxT = v;
@@ -174,6 +191,24 @@ export function timelineEndSec(timeline: BuildTimeline): number {
   for (const v of timeline.villagerEvents ?? []) bump(v.to);
   for (const bd of timeline.buildingsDone) bump(bd.at);
   return r1(Math.max(0, maxT));
+}
+
+/** 唯一有效可读终点 E：优先采用 timelineSeries.endSec，存在观察终点 horizonSec 时严格取二者较小者。 */
+export function effectiveTimelineEndSec(timeline: BuildTimeline): number {
+  const rawEnd =
+    timeline.timelineSeries && Number.isFinite(timeline.timelineSeries.endSec)
+      ? timeline.timelineSeries.endSec
+      : rawTimelineEndSec(timeline);
+  const horizonSec = timeline.macroTrace?.horizonSec;
+  if (typeof horizonSec === 'number' && Number.isFinite(horizonSec) && horizonSec >= 0) {
+    return r1(Math.max(0, Math.min(rawEnd, horizonSec)));
+  }
+  return r1(Math.max(0, rawEnd));
+}
+
+/** 推导任意 BuildTimeline 的合法结束时刻（统一委托至 effectiveTimelineEndSec）。 */
+export function timelineEndSec(timeline: BuildTimeline): number {
+  return effectiveTimelineEndSec(timeline);
 }
 
 function resolveUpgradedUnitId(rawUnitId: number, doneUpgrades: ReadonlySet<number>, childrenByFrom: ReadonlyMap<number, number[]>): number {
@@ -207,20 +242,24 @@ function inferStartVillagers(timeline: BuildTimeline): number {
 
 /** 从任意 BuildTimeline（经典预置 / 常规自定义 / 多 TC 纵深）提取时刻 atSec 的冻结快照。 */
 export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number, options?: ExtractSnapshotOptions): SandboxTimeSnapshot {
-  const endSec = timelineEndSec(timeline);
+  const endSec = effectiveTimelineEndSec(timeline);
+  const capSec =
+    options?.maxSec !== undefined && Number.isFinite(options.maxSec)
+      ? r1(Math.min(endSec, Math.max(0, options.maxSec)))
+      : endSec;
   let t: number;
   let clamped = false;
   if (!Number.isFinite(atSec)) {
-    t = endSec;
+    t = capSec;
     clamped = true;
   } else if (atSec < 0) {
     t = 0;
     clamped = true;
-  } else if (atSec > endSec + EPS) {
-    t = endSec;
+  } else if (atSec > capSec + EPS) {
+    t = capSec;
     clamped = true;
   } else {
-    t = r1(Math.min(endSec, Math.max(0, atSec)));
+    t = r1(Math.min(capSec, Math.max(0, atSec)));
   }
 
   const civ = options?.civ?.trim() || timeline.civ;
@@ -234,7 +273,7 @@ export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number,
     }
   }
 
-  let activeTcCount = 1;
+  let activeTcCount = timeline.combatTrace?.startTcCount ?? 1;
   for (const bd of timeline.buildingsDone) {
     if (bd.building === 109 && bd.at <= t + EPS) activeTcCount++;
   }
@@ -304,7 +343,7 @@ export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number,
   for (let i = 0; i < batches.length; i++) {
     const b = batches[i]!;
     if (isExcludedCombatUnit(b.unitId)) continue;
-    if (b.doneAt !== null && (firstCombatUnitAt === null || b.doneAt < firstCombatUnitAt)) {
+    if (b.doneAt !== null && b.doneAt <= capSec + EPS && (firstCombatUnitAt === null || b.doneAt < firstCombatUnitAt)) {
       firstCombatUnitAt = r1(b.doneAt);
     }
     if (b.doneAt !== null && b.doneAt <= t + EPS) {
@@ -348,6 +387,23 @@ export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number,
   }
   const completedTechIds = [...allTechs].filter((id) => Number.isInteger(id)).sort((a, b) => a - b);
 
+  const seriesSample = timeline.timelineSeries?.samples.length ? findSeriesSampleAt(timeline.timelineSeries.samples, t) : null;
+  const marketNetFallback = zeroStock();
+  if (!macroSample) {
+    const cfList = timeline.observationTrace?.cashflowEvents ?? timeline.cashflowEvents;
+    if (cfList) {
+      for (let i = 0; i < cfList.length; i++) {
+        const ev = cfList[i]!;
+        if (ev.atSec > t + EPS) break;
+        if (ev.kind === 'market_trade') {
+          marketNetFallback.food += ev.delta.food;
+          marketNetFallback.wood += ev.delta.wood;
+          marketNetFallback.gold += ev.delta.gold;
+          marketNetFallback.stone += ev.delta.stone;
+        }
+      }
+    }
+  }
   const economy: SandboxSnapshotEconomy = macroSample
     ? {
         stock: { ...macroSample.stock },
@@ -358,11 +414,11 @@ export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number,
         hasMacroLedger: true,
       }
     : {
-        stock: stepAtT ? { ...stepAtT.stock } : zeroStock(),
-        cumulativeGathered: zeroStock(),
+        stock: seriesSample ? { ...seriesSample.stock } : stepAtT ? { ...stepAtT.stock } : zeroStock(),
+        cumulativeGathered: seriesSample ? { ...seriesSample.cumulativeGathered } : zeroStock(),
         spentEco: zeroStock(),
         spentMilitary: zeroStock(),
-        marketNet: zeroStock(),
+        marketNet: marketNetFallback,
         hasMacroLedger: false,
       };
 
@@ -370,14 +426,14 @@ export function extractSandboxSnapshotAt(timeline: BuildTimeline, atSec: number,
     atSec: t,
     requestedSec: atSec,
     clamped,
-    timelineEndSec: endSec,
+    timelineEndSec: capSec,
     civ,
     buildId,
     reachedAge,
     villagers,
     activeTcCount,
     startingScoutIncluded: false,
-    startingScoutCount: 1,
+    startingScoutCount: timeline.combatTrace?.startScouts ?? 1,
     army,
     inTrainingArmy,
     completedTechIds,

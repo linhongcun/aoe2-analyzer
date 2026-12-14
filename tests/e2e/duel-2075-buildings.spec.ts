@@ -38,7 +38,7 @@ test('场景 1：零建筑默认折叠 + 纯建筑守波 + 科技预设 + 近射
   // 纯建筑守波中性训练提示、无阻断黄卡
   await expect(page.locator('[data-t="mix-training-pure-bldg"]')).toContainText('纯建筑守波不适用野战训练总价');
   await expect(page.locator('.mix-side.side-a .mix-training.is-blocked')).toHaveCount(0);
-  await expect(page.locator('.mix-side.side-a .mix-side-total')).toContainText('0 兵 + 1 建筑（10 驻军）');
+  await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('0 野战 · 1 建筑 · 10 驻军');
 
   // 未点近射孔时折叠摘要栏显示死角短标
   await expect(page.locator('[data-t="mix-a-bldg-deadzone-0"]')).toContainText('死角 1 格');
@@ -153,15 +153,15 @@ test('场景 3：2D 射程圈开关 + 合并爆塔弹兵事件钮 + 单表三段
   await expect(page.locator('[data-t="replay-live-gar-b"]')).toBeVisible();
 
   // 合并后的爆塔弹兵跳转事件钮（点击跳至该帧并确认 B 建筑倒塌且倒塌态无 Axe 对比度违规）
-  const collapseMarker = page.locator('.br-markers button', { hasText: '爆塔弹兵（5人）' });
+  const collapseMarker = page.locator('.br-markers button', { hasText: '瞭望箭塔倒塌 · 驻军弹出（5 人）' });
   await expect(collapseMarker).toHaveCount(1);
   await collapseMarker.click();
   await expect(page.locator('[data-t="replay-live-bldg-b"]')).toContainText('建筑 0/1');
   await expect(page.locator('.br-bldg-row.is-collapsed')).toHaveCount(1);
   await expectAxeClean(page, '#duel');
 
-  // 全结果区严格合计 2 张 table（每方 1 张），B 方为三段零双算账本
-  await expect(page.locator('[data-testid="mixed-result"]').getByRole('table')).toHaveCount(2);
+  // 双方各自保持单表三段零双算账本（另含 #2230 终局战损汇总表）
+  await expect(page.locator('[data-testid="mixed-result"] .mix-army-result').getByRole('table')).toHaveCount(2);
   await expect(page.locator('[data-t="mix-ledger-zero-double-b"]')).toContainText('建筑 + 野战 + 驻军零双算');
   await expect(page.locator('[data-t="mix-ledger-b"]')).toContainText('防御建筑（石 / 木 / 金建造成本）');
   await expect(page.locator('[data-t="mix-ledger-b"]')).toContainText('驻军部队');
@@ -174,7 +174,7 @@ test('场景 3：2D 射程圈开关 + 合并爆塔弹兵事件钮 + 单表三段
   await expect(page.locator('[data-t="replay-multi-gar-b"]')).toContainText('驻军均存');
 
   // 生成 1200x630 分享图并刷新复现一致标题
-  const titleBefore = await page.locator('#mix-result-title').innerText();
+  const titleBefore = (await page.locator('#mix-result-title').textContent()) ?? '';
   await page.getByRole('button', { name: '生成分享图' }).click();
   await expect(page.locator('.share-preview')).toBeVisible();
   await page.reload();
@@ -197,7 +197,7 @@ test('场景 4：超 120 实体回落声明 + 双空 TC 静态不可达 + 交互
   await openHash(overCapUrl, { ready: '[data-testid="mixed-result"]', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="mix-a-bldg-overcap"]')).toContainText('126');
   await expect(page.locator('[data-t="replay-fallback"]')).toContainText('A 126 vs B 50');
-  await expect(page.locator('[data-t="replay-fallback-buildings"]')).toContainText('所配防御建筑与驻军未计入本场战果');
+  await expect(page.locator('[data-t="replay-fallback-buildings"]')).toContainText('仅计算野战部队，建筑和驻军未计入');
   await expect(page.locator('[data-t="mix-ledger-excluded-a"]')).toContainText('超限回落 · 建筑与驻军未计入');
   await expect(page.locator('[data-t="mix-ledger-a"]')).toContainText('超限未计入');
 
@@ -207,7 +207,7 @@ test('场景 4：超 120 实体回落声明 + 双空 TC 静态不可达 + 交互
     { civ: 'Britons', age: '4', techs: [], rows: [], buildings: [{ bid: '109', pos: 'front' }] },
   );
   await openHash(dualEmptyTcUrl, { ready: '[data-t="mix-static-building-fallback"]', viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('#mix-result-title')).toContainText('当前阵地无法交火，未生成 2D 战果');
+  await expect(page.locator('#mix-result-title')).toContainText('当前阵地无法交火');
 
   // 4.3 P1-1 回归：交互切换文明（西西里 -> 法兰克）保留城楼槽位并标红「不可建造」，绝不静默删除
   const sicUrl = mixUrl(
@@ -275,6 +275,12 @@ test('场景 5：360 / 390 / 1280 px × 浅/深双主题零溢出、数字不折
     const sumBtn = page.locator('[data-t="mix-a-bldg-slot-0"] .mix-bldg-summary-btn');
     if ((await sumBtn.getAttribute('aria-expanded')) !== 'true') {
       await sumBtn.click();
+    }
+    if (width <= 720) {
+      const detailsBtn = page.locator('[data-t="replay-details-toggle"]');
+      if ((await detailsBtn.getAttribute('aria-expanded')) !== 'true') {
+        await detailsBtn.click();
+      }
     }
     for (const theme of ['light', 'dark'] as const) {
       await applyTheme(page, theme);

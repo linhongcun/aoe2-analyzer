@@ -97,18 +97,20 @@ describe('地图页标记 #935 / #1757', () => {
     expect(readFileSync('src/features/search/hooks.ts', 'utf8')).not.toContain('mapCatalog');
   });
 
-  it('空地址渲染轻量标准随机地图目录与默认首图，彻底移除 SD3 与战术/路位噪声', () => {
+  it('空地址渲染分级地图目录与默认首图速览，彻底移除 SD3 与战术/路位噪声', () => {
     const html = page();
-    expect(html).toContain('<h1>标准随机地图</h1>');
+    expect(html).toContain('<h1>地图</h1>');
     expect(html).toContain(`<strong class="num nw">${catalog.maps.length}</strong><span>张标准随机地图</span>`);
-    expect(html).toContain('图像与官方说明来自 <a href="https://app.aoe2companion.com/"');
+    expect(html).toContain('按人数查地形、资源、路线和录像样本。');
     expect(html).not.toContain('收录 <span class="num nw">');
     expect(html).toContain('data-map-id="arabia"');
     expect(html).toContain(`${catalog.maps.length} / ${catalog.maps.length}`);
-    expect(html).toContain('黑森林、Black Forest、BF');
-    expect(html).toContain('<details class="map-detail-provenance">');
-    expect(html).not.toMatch(/<details class="map-detail-provenance"[^>]*\sopen/);
-    expect(html).not.toContain('链接里的地图不存在');
+    expect(html).toContain('搜地图、中英文名或缩写');
+    expect(html).toContain('data-coverage-card="all"');
+    expect(html).toContain('data-coverage-card="model"');
+    expect(html).toContain('data-coverage-card="basic"');
+    expect(html).toContain('data-coverage-card="featured"');
+    expect(html).not.toContain('无法打开地图资料');
     expect(html).not.toContain('赛事地图专题（SD3');
     expect(html).not.toContain('map-sd3');
     expect(html).not.toContain('map-tactics');
@@ -118,14 +120,13 @@ describe('地图页标记 #935 / #1757', () => {
     expect(html).not.toContain('map-detail-jump');
   });
 
-  it('全部标准地图采用统一 4 层客观详情，旧战术/统计书签静默回退，无效 ID 告警', () => {
+  it('全部标准地图采用统一客观详情，旧战术/统计书签静默回退，无效 ID 告警', () => {
     for (const id of ['arabia', 'arena', 'nomad', 'black-forest', 'islands', 'four-lakes']) {
       const html = page(`?map=${id}`);
-      const overview = html.slice(html.indexOf('class="map-overview"'), html.indexOf('class="map-detail-provenance"'));
       expect(html, id).toContain(`data-map-id="${id}"`);
-      expect(overview, id).toContain('<h4>地图特点</h4>');
-      expect(overview, id).toContain('<h4>地形与侦察</h4>');
-      expect(overview, id).not.toContain('<h4>开局参考</h4>');
+      expect(html, id).toContain('地图特点');
+      expect(html, id).toContain('地形与侦察');
+      expect(html, id).not.toContain('开局参考');
       expect(html, id).not.toContain('资源特点');
       expect(html, id).not.toContain('码头与渔船经济');
       expect(html, id).not.toContain('入门示例文明');
@@ -138,19 +139,20 @@ describe('地图页标记 #935 / #1757', () => {
 
     const legacyArena = page('?map=arena&civ=Muisca&role=self&tier=framework&age=castle');
     expect(legacyArena).toContain('data-map-id="arena"');
-    expect(legacyArena).not.toContain('链接里的地图不存在');
+    expect(legacyArena).not.toContain('无法打开地图资料');
 
     const legacyStats = page('?map=arabia&statsMode=1v1&statsElo=all&statsPeriod=90d');
     expect(legacyStats).toContain('data-map-id="arabia"');
-    expect(legacyStats).not.toContain('链接里的地图不存在');
+    expect(legacyStats).not.toContain('无法打开地图资料');
 
     const legacyCivOnly = page('?civ=Khmer');
     expect(legacyCivOnly).toContain('data-map-id="arabia"');
-    expect(legacyCivOnly).not.toContain('链接里的地图不存在');
+    expect(legacyCivOnly).not.toContain('无法打开地图资料');
 
     for (const badId of ['not-a-map', 'sd3-thin-ice']) {
       const missing = page(`?map=${badId}`);
-      expect(missing, badId).toContain('链接里的地图不存在');
+      expect(missing, badId).toContain('无法打开地图资料');
+      expect(missing, badId).toContain('未找到这张地图。');
       expect(missing, badId).not.toContain('data-map-id=');
       expect(missing, badId).not.toContain('aria-pressed="true"');
     }

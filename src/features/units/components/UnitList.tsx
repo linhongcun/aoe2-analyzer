@@ -1,262 +1,495 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { civByEn, type Core } from '../../../data';
-import { useCore } from '../../../data/hooks';
-import { entityCivLink } from '../../../domain/civRoute';
-import { DLCS } from '../../../domain/dlc';
-import { civNote, dupIdsIn } from '../../../domain/dupNames';
-import { collapse } from '../../../domain/family';
-import { formatHp } from '../../../domain/hpFormat';
-import { AGE_ZH } from '../../../domain/ratings';
-import type { Unit } from '../../../domain/types';
-import { filterUnitFamilies } from '../../../domain/unitFilters';
-import { sortUnitFamilies } from '../../../domain/unitOrder';
-import { UNIT_ROLE_ZH, type UnitRole } from '../../../domain/unitRoles';
-import { catalogueTrainingUnit, trainingSites } from '../../../domain/unitTrainingSites';
-import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
-import { CostView, UnitIcon, img } from '../../../shared/ui/art';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { CatalogShell, useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
+import { EntityStateBox } from '../../../shared/ui/EntityCatalogParts';
 import {
-  CatalogFilterToggle,
-  CatalogHelp,
-  CatalogResultBar,
-  CatalogShell,
-  CatalogToolbar,
-  CatalogViewToggle,
-  useCatalogFilterFold,
-  type CatalogHelpItem,
-} from '../../../shared/ui/CatalogShell';
-import { CivPicker } from '../../../shared/ui/CivPicker';
-import { Icon } from '../../../shared/ui/Icon';
-import { Loading, SearchInput } from '../../../shared/ui/widgets';
+  getEntityDesktopSnapshot,
+  useEntityCatalogHotkeys,
+  useEntityCatalogReturnRestore,
+  useEntityDesktopSideBySide,
+  useEntityDrawerLock,
+  useEntityPanelFocus,
+  useEntityStickyLayout,
+} from '../../../shared/hooks/useEntityCatalog';
+import { resolveCatalogSelection, transitionCatalogViewport } from '../../../shared/utils/catalogSelection';
+import { findFirstVisibleEntityId, focusCatalogFallback, measureCatalogStickyBottom } from '../../../shared/utils/entityCatalogDom';
+import {
+  captureEntityReturnSnapshot,
+  makeEntityReturnState,
+  readEntityReturnSnapshots,
+  resolveEntityReturnRequest,
+} from '../../../shared/utils/entityCatalogReturn';
+import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
 import { useSticky } from '../../../shared/utils/sticky';
-import { formatCatalogStat } from '../catalogStat';
-import { projectUnitDisplayAges } from '../displayAge';
+import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
+import { buildUnitCatalog, readUnitCatalogQuery, writeUnitCatalogQuery, type UnitCatalogQuery } from '../logic/unitCatalog';
+import UnitCatalogResults from './UnitCatalogResults';
+import UnitCatalogToolbar from './UnitCatalogToolbar';
+import UnitPreviewPanel from './UnitPreviewPanel';
 import './unit-list.css';
 
-const TYPES = [['', '全部'], ['UniqueUnit', '独特单位'], ['Unit', '通用单位'], ['UnitUpgrade', '升级单位'], ['RegionalUnit', '区域单位']] as const;
-const TYPE_ZH: Record<string, string> = { UniqueUnit: '独特单位', Unit: '通用单位', UnitUpgrade: '升级单位', RegionalUnit: '区域单位' };
-const statClass = (v: number) => (v === 0 ? 'num nw is-zero' : 'num nw');
-const STAT_COLS = ['生命', '攻击', '近战护甲', '穿刺护甲', '射程'] as const;
-const UNIT_HELP_ITEMS: readonly CatalogHelpItem[] = [
-  { title: '属性口径', body: '生命、攻击、近战护甲、穿刺护甲、射程和造价是目录基础值，不是满科技或折后结果。' },
-  {
-    title: '排序规则',
-    body: (
-      <>
-        默认顺序：通用单位优先（按建筑与时代）<Icon name="arrow-right" />区域单位<Icon name="arrow-right" />独特单位；选中文明时该文明独特单位排在最前。
-      </>
-    ),
-  },
-  { title: '兵种分类', body: '兵种按护甲类别划分，可以交叉。例如骑射同时属于骑兵和弓兵；战车、骆驼投石机等出现在骑兵中是同一规则。' },
-  { title: '文明范围', body: '文明可用性按当前版本科技树，不计队友解锁。' },
-];
-
-function TrainingLabel({ unit, civ, core }: { unit: Unit; civ: string; core: Core }) {
-  const available = trainingSites(unit, civ);
-  const { primary, conditional, exceptions } = available?.kind === 'available' ? available : {};
-  const prefix = exceptions?.length ? '通常：' : !civ && !conditional && primary?.civ ? `${civByEn(primary.civ)?.zh ?? primary.civ}：` : '';
-  const name = primary ? (core.buildingById[primary.building]?.zh ?? '资料待核') : unit.bz || '—';
-  const tech = conditional && core.techById[conditional.tech];
-  const note = exceptions?.[0]
-    ? `${exceptions.map(({ civ: owner }) => (owner ? (civByEn(owner)?.zh ?? owner) : '')).join('、')}：${core.buildingById[exceptions[0].building]?.zh ?? '资料待核'}`
-    : conditional ? `研究${tech ? tech.zh : '相应科技'}后：${core.buildingById[conditional.building]?.zh ?? '资料待核'}` : null;
-  return (
-    <span className="unit-meta mini">
-      {prefix}{name} ·{' '}
-      <span className="unit-age nw">
-        {AGE_ZH[unit.age] && <img src={img(`ages/${unit.age}.webp`)} alt="" loading="lazy" decoding="async" />}
-        {AGE_ZH[unit.age] ?? ''}
-      </span>
-      {note && <span className="unit-training-condition">{note}</span>}
-    </span>
-  );
-}
-
-const UnitNames = ({ u, dup, elite }: { u: Unit; dup: ReadonlySet<number>; elite?: Unit }) => (
-  <>
-    <UnitIcon u={u} />
-    <span className="unit-names">
-      <span className="unit-zh">
-        {u.zh}
-        {dup.has(u.id) && <span className="civnote nw">{civNote(u, (en) => civByEn(en)?.zh)}</span>}
-        {elite && <span className="elite-mark">含精锐</span>}
-      </span>
-      <span className="unit-en">{u.en}</span>
-    </span>
-  </>
-);
-
-function UnitStatsDl({ u, className, dtClass }: { u: Unit; className: string; dtClass?: string }) {
-  const rows: readonly [string, string, string, string | number][] = [
-    ['hp', '生命', 'num nw', formatHp(u.hp)],
-    ['atk', '攻击', statClass(u.atk), u.atk],
-    ['ma', '近战护甲', statClass(u.ma), formatCatalogStat(u.ma)],
-    ['pa', '穿刺护甲', statClass(u.pa), formatCatalogStat(u.pa)],
-    ['rng', '射程', statClass(u.rng), u.rng],
-  ];
-  return (
-    <dl className={className} aria-label="基础属性">
-      {rows.map(([k, lbl, cls, val]) => <div key={k} data-stat={k}><dt className={dtClass}>{lbl}</dt><dd className={cls}>{val}</dd></div>)}
-    </dl>
-  );
-}
-
 export default function UnitList() {
-  const core = useCore();
-  const [q, setQ] = useSticky('u.q', ''), [t, setT] = useSticky('u.t', ''), [a, setA] = useSticky('u.a', ''), [dlc, setDlc] = useSticky('u.dlc', '');
-  const [civ, setCiv] = useSticky('u.civ', ''), [role, setRole] = useSticky<UnitRole | ''>('u.role', ''), [view, setView] = useSticky<'grid' | 'compact'>('u.view', 'compact');
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const panelId = useId(), toggle = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
-  const all = useMemo(() => (core ? projectUnitDisplayAges(core.units, civ) : []), [core, civ]);
-  const fams = useMemo(() => (core ? collapse(all, core.fam) : []), [core, all]);
-  const r = useMemo(
-    () => (core ? sortUnitFamilies(filterUnitFamilies(all, core.fam, { query: q, type: t, age: a, dlc, civ, role }, catalogueTrainingUnit), { civ }) : []),
-    [core, all, q, t, a, dlc, civ, role],
-  );
-  const dirty = Boolean(q || t || a || dlc || civ || role);
-  const secondaryCount = [t, a, dlc].filter(Boolean).length;
-  const activeFilterCount = [civ, role, t, a, dlc].filter(Boolean).length;
-  const reset = () => {
-    setQ('');
-    setT('');
-    setA('');
-    setDlc('');
-    setCiv('');
-    setRole('');
-    document.getElementById('uq')?.focus();
-  };
-  const summary = [q && `搜索“${q}”`, civ && civByEn(civ)?.zh, role && UNIT_ROLE_ZH[role], t && TYPE_ZH[t], dlc && (dlc === 'none' ? '未标注' : DLCS[+dlc]?.zh), a && AGE_ZH[+a]].filter(Boolean).join(' · ');
-  const dup = dupIdsIn(r.map((x) => x.u));
-  const closeFilters = useCallback(() => setFiltersOpen(false), []);
-  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef: toggle, panelRef: panel });
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const navigate = useNavigate();
+  const resources = useCoreTrees();
+  const core = resources.core.data;
+  const trees = resources.trees.data;
+  const isDesktop = useEntityDesktopSideBySide();
 
-  const toolbar = (
-    <CatalogToolbar
-      className="unit-filters"
-      onKeyDown={onToolbarKeyDown}
-      filterCard={
-        <>
-          <div className="unit-filters-primary">
-            <div className="unit-search">
-              <SearchInput id="uq" value={q} onChange={setQ} placeholder="搜索单位（中文、英文、拼音或别名）" describedBy="unit-search-hint" />
-              <p className="unit-search-hint" id="unit-search-hint">可搜中文、英文、拼音或别名</p>
-            </div>
-            <CivPicker id="uciv" value={civ} onChange={setCiv} none="全部文明" label="可用文明" />
-            <select id="urole" aria-label="兵种" className={role ? 'is-on' : undefined} value={role} onChange={(e) => setRole(e.target.value as UnitRole | '')}>
-              <option value="">全部兵种</option>
-              {(Object.keys(UNIT_ROLE_ZH) as UnitRole[]).map((k) => <option key={k} value={k}>{UNIT_ROLE_ZH[k]}</option>)}
-            </select>
-            <CatalogFilterToggle ref={toggle} count={secondaryCount} open={filtersOpen} controls={panelId} onClick={() => setFiltersOpen((value) => !value)} />
-          </div>
-          {civ && (
-            <p className="unit-civ-note">
-              <Icon name="info" />
-              <span>文明可用性按当前版本科技树，不计队友解锁。</span>
-            </p>
-          )}
-          <div ref={panel} id={panelId} className="cat-filter-panel unit-filters-secondary" data-open={filtersOpen ? 'true' : 'false'}>
-            <div className="unit-filter-row">
-              <div className="unit-filter-label">时代</div>
-              <AgePicker variant="inline" inlineStyle="chips" label="时代快捷筛选" className="unit-chips" value={a} options={[{ value: '', label: '全部' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })]} onChange={setA} />
-            </div>
-            <div className="unit-filter-row">
-              <div className="unit-filter-label">资料片</div>
-              <select id="udlc" aria-label="资料片" className={dlc ? 'is-on' : undefined} value={dlc} onChange={(e) => setDlc(e.target.value)}>
-                <option value="">全部</option>
-                {DLCS.map((item, i) => <option key={item.en} value={String(i)}>{item.zh}</option>)}
-                <option value="none">未标注</option>
-              </select>
-            </div>
-            <div className="unit-filter-row">
-              <div className="unit-filter-label">类别</div>
-              <div className="unit-chips" role="group" aria-label="单位类别">
-                {TYPES.map(([val, lbl]) => <button key={lbl} type="button" data-v={val} className={t === val ? 'on' : undefined} aria-pressed={t === val} onClick={() => setT(val)}>{lbl}</button>)}
-              </div>
-            </div>
-          </div>
-        </>
-      }
-      resultBar={
-        <CatalogResultBar
-          count={
-            <>
-              <span id="ucnt" className="cat-result-cnt num nw" role="status" aria-live="polite">{`${r.length} / ${fams.length}`}</span>
-              <span className="cat-result-unit nw">个系列</span>
-            </>
-          }
-          help={<CatalogHelp items={UNIT_HELP_ITEMS} className="unit-help" listClassName="unit-help-list" />}
-          actions={<CatalogViewToggle value={view} onChange={setView} />}
-          activeBar={
-            dirty ? (
-              <div className="cat-active-bar unit-active-bar" data-cat-toolbar="active-bar">
-                {summary && <p className="cat-active-summary">已选：{summary}</p>}
-                <button type="button" className="cat-reset-btn" onClick={reset}>清空筛选</button>
-              </div>
-            ) : undefined
-          }
-        />
-      }
-    />
+  const parsed = useMemo(() => readUnitCatalogQuery(params), [params]);
+  const { query, invalidParams, sortInvalid, hasInvalidFilters } = parsed;
+  const [view, setView] = useSticky<'grid' | 'compact'>('u.view', 'compact');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortNotice, setSortNotice] = useState(false);
+  const [liveNotice, setLiveNotice] = useState('');
+
+  if (sortInvalid && !hasInvalidFilters && !sortNotice) {
+    setSortNotice(true);
+  }
+
+  const { key: sourceKey, idx: sourceIdx } = readReturnHistoryEntry();
+  const restoreRequest = useMemo(
+    () =>
+      resolveEntityReturnRequest({
+        catalog: 'units',
+        state: location.state,
+        navigationType,
+        locationKey: location.key,
+        locationSearch: location.search,
+        sourceKey,
+        sourceIdx,
+        snapshots: readEntityReturnSnapshots(),
+      }),
+    [location.key, location.search, location.state, navigationType, sourceKey, sourceIdx],
   );
+
+  const [selectedFamilyId, setSelectedFamilyId] = useState<string | null>(() => restoreRequest?.entityId ?? null);
+  const [selectedTierByFamily, setSelectedTierByFamily] = useState<Record<string, number>>(() =>
+    restoreRequest?.actualUnitId ? { [restoreRequest.entityId]: restoreRequest.actualUnitId } : {},
+  );
+  const [previewIntentOpen, setPreviewIntentOpen] = useState<boolean>(() => (restoreRequest ? false : getEntityDesktopSnapshot()));
+  const [userClosed, setUserClosed] = useState<boolean>(() => Boolean(restoreRequest));
+  const [returnTarget, setReturnTarget] = useState<{ familyId: string; tierName?: string } | null>(null);
+  const [observedDesktop, setObservedDesktop] = useState(isDesktop);
+  const [lastKnownSelectedId, setLastKnownSelectedId] = useState<string | null>(null);
+
+  if (observedDesktop !== isDesktop) {
+    setObservedDesktop(isDesktop);
+    const next = transitionCatalogViewport(observedDesktop, isDesktop, {
+      selectedId: selectedFamilyId,
+      previewOpen: previewIntentOpen,
+      userClosed,
+    });
+    setSelectedFamilyId(next.selectedId);
+    setPreviewIntentOpen(next.previewOpen);
+    setUserClosed(next.userClosed);
+  }
+
+  useEffect(() => {
+    const hasViewParam = params.has('view');
+    if (!hasViewParam && !(sortInvalid && !hasInvalidFilters)) return;
+    const next = new URLSearchParams(params);
+    if (hasViewParam) next.delete('view');
+    if (sortInvalid && !hasInvalidFilters) next.delete('sort');
+    setParams(next, { replace: true, state: location.state });
+  }, [params, sortInvalid, hasInvalidFilters, setParams, location.state]);
+
+  const corePending = resources.core.pending && !core;
+  const coreError = resources.core.error && !core;
+  const blockedOrLoading = corePending || coreError || hasInvalidFilters;
+
+  const catalog = useMemo(
+    () => (core && !hasInvalidFilters ? buildUnitCatalog(core, query) : { total: __CATALOG_COUNTS__.units, items: [] }),
+    [core, hasInvalidFilters, query],
+  );
+
+  const selection = resolveCatalogSelection(catalog.items, (item) => item.familyId, {
+    selectedId: selectedFamilyId,
+    previewOpen: previewIntentOpen,
+    userClosed,
+    isDesktop,
+    blockedOrLoading,
+  });
+
+  if (blockedOrLoading || catalog.items.length === 0) {
+    if (selectedFamilyId !== null) setSelectedFamilyId(null);
+    if (lastKnownSelectedId !== null) setLastKnownSelectedId(null);
+    if (returnTarget !== null) setReturnTarget(null);
+    if (!isDesktop && previewIntentOpen) setPreviewIntentOpen(false);
+  } else {
+    if (selection.selectedId !== selectedFamilyId) {
+      const wasTracked = selectedFamilyId !== null && selectedFamilyId === lastKnownSelectedId;
+      const stillExists = selectedFamilyId !== null && catalog.items.some((item) => item.familyId === selectedFamilyId);
+      if (wasTracked && !stillExists) {
+        const nextEntry = catalog.items.find((item) => item.familyId === selection.selectedId);
+        setLiveNotice(nextEntry ? `原选项已不在结果中，已选中${nextEntry.u.zh}。` : '原选项已不在结果中。');
+      }
+      setSelectedFamilyId(selection.selectedId);
+    }
+    if (selection.selectedId !== lastKnownSelectedId) setLastKnownSelectedId(selection.selectedId);
+    if (returnTarget && !catalog.items.some((item) => item.familyId === returnTarget.familyId)) setReturnTarget(null);
+    if (!isDesktop && previewIntentOpen && !selection.selectedId) setPreviewIntentOpen(false);
+  }
+
+  const activeEntry = selection.selectedId
+    ? (catalog.items.find((item) => item.familyId === selection.selectedId) ?? null)
+    : null;
+
+  const preferredTierId = activeEntry ? selectedTierByFamily[activeEntry.familyId] : undefined;
+  if (
+    activeEntry &&
+    preferredTierId !== undefined &&
+    !activeEntry.matchedTiers.some((tier) => tier.unit.id === preferredTierId)
+  ) {
+    setSelectedTierByFamily((prev) => ({ ...prev, [activeEntry.familyId]: activeEntry.u.id }));
+    setLiveNotice(`原兵阶不再符合条件，已切换为${activeEntry.u.zh}。`);
+  }
+
+  const activeUnit = activeEntry
+    ? (activeEntry.matchedTiers.find((tier) => tier.unit.id === selectedTierByFamily[activeEntry.familyId])?.unit ?? activeEntry.u)
+    : null;
+
+  const previewOpen = selection.previewOpen && activeEntry !== null && activeUnit !== null;
+  const narrowModalOpen = !isDesktop && previewOpen;
+
+  const rootRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previewPanelRef = useRef<HTMLElement>(null);
+  const previewCloseRef = useRef<HTMLButtonElement>(null);
+  const focusPreviewCloseRef = useRef(false);
+  const panelId = useId();
+
+  useEntityDrawerLock(narrowModalOpen);
+  useEntityStickyLayout(
+    rootRef,
+    isDesktop,
+    `${filtersOpen}|${previewOpen}|${query.civ}|${query.role}|${query.age}|${query.type}|${query.dlc}|${invalidParams.length}`,
+  );
+
+  const commitQuery = useCallback(
+    (patch: Partial<UnitCatalogQuery>) => {
+      setSortNotice(false);
+      setParams(writeUnitCatalogQuery({ ...query, ...patch }, hasInvalidFilters ? params : undefined), { replace: true });
+    },
+    [query, hasInvalidFilters, params, setParams],
+  );
+
+  const scheduleFocusGuard = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const cur = document.activeElement;
+      if (!cur || cur === document.body || cur === document.documentElement) {
+        focusCatalogFallback(rootRef.current, searchRef.current, resultsHeadingRef.current);
+      }
+    });
+  }, []);
+
+  const removeFilter = useCallback(
+    (patch: Partial<UnitCatalogQuery>) => {
+      commitQuery(patch);
+      scheduleFocusGuard();
+    },
+    [commitQuery, scheduleFocusGuard],
+  );
+
+  const removeInvalidKey = useCallback(
+    (key: string) => {
+      const next = new URLSearchParams(params);
+      next.delete(key);
+      setParams(next, { replace: true });
+      scheduleFocusGuard();
+    },
+    [params, setParams, scheduleFocusGuard],
+  );
+
+  const reset = useCallback(() => {
+    setSortNotice(false);
+    setFiltersOpen(false);
+    setParams(writeUnitCatalogQuery({ q: '', civ: '', role: '', age: '', type: '', dlc: '', sort: query.sort }), { replace: true });
+    window.requestAnimationFrame(() => searchRef.current?.focus());
+  }, [query.sort, setParams]);
+
+  const canonicalShareSearch = useMemo(() => writeUnitCatalogQuery(query).toString(), [query]);
+
+  const captureReturn = useCallback(
+    (familyId: string, actualUnitId: number): string => {
+      const entry = markReturnHistoryEntry();
+      const card = rootRef.current?.querySelector<HTMLElement>(`#ugrid [data-family-id="${CSS.escape(familyId)}"]`);
+      const cardTop = card ? card.getBoundingClientRect().top : undefined;
+      captureEntityReturnSnapshot({
+        id: entry.key,
+        sourceKey: entry.key,
+        sourceIdx: entry.idx,
+        catalog: 'units',
+        search: canonicalShareSearch,
+        entityId: familyId,
+        actualUnitId,
+        listView: view,
+        scrollY: window.scrollY,
+        cardTop,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      });
+      return entry.key;
+    },
+    [canonicalShareSearch, view],
+  );
+
+  const handleOpenDetail = useCallback(
+    (familyId: string, actualUnitId: number, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const originId = captureReturn(familyId, actualUnitId);
+      navigate(to, { state: makeEntityReturnState({ originId, catalog: 'units', entityId: familyId, actualUnitId }) });
+    },
+    [captureReturn, navigate],
+  );
+
+  const handleOpenTool = useCallback(
+    (familyId: string, actualUnitId: number, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      captureReturn(familyId, actualUnitId);
+      navigate(to);
+    },
+    [captureReturn, navigate],
+  );
+
+  const closePreview = useCallback(() => {
+    const restoreFamily = selection.selectedId;
+    setUserClosed(true);
+    setPreviewIntentOpen(false);
+    window.requestAnimationFrame(() => {
+      const btn = restoreFamily
+        ? rootRef.current?.querySelector<HTMLButtonElement>(`#ugrid [data-family-id="${CSS.escape(restoreFamily)}"] .unit-preview-btn`)
+        : null;
+      if (btn && btn.isConnected && btn.getClientRects().length > 0) btn.focus({ preventScroll: true });
+      else focusCatalogFallback(rootRef.current, searchRef.current, resultsHeadingRef.current);
+    });
+  }, [selection.selectedId]);
+
+  const handlePreview = useCallback(
+    (familyId: string, fromKeyboard: boolean) => {
+      focusPreviewCloseRef.current = fromKeyboard || !isDesktop;
+      setSelectedFamilyId(familyId);
+      setReturnTarget(null);
+      setUserClosed(false);
+      setPreviewIntentOpen(true);
+    },
+    [isDesktop],
+  );
+
+  const hasEntity = useCallback((id: string) => catalog.items.some((item) => item.familyId === id), [catalog.items]);
+  const onRestoreMissing = useCallback(() => {
+    setReturnTarget(null);
+    if (!isDesktop) {
+      setSelectedFamilyId(null);
+      setPreviewIntentOpen(false);
+    }
+  }, [isDesktop]);
+  const onRestoreTarget = useCallback(
+    (familyId: string, actualUnitId?: number) => {
+      setPreviewIntentOpen(false);
+      setUserClosed(true);
+      setSelectedFamilyId(familyId);
+      const tierUnit = actualUnitId !== undefined ? core?.unitById[actualUnitId] : undefined;
+      if (actualUnitId !== undefined) setSelectedTierByFamily((prev) => ({ ...prev, [familyId]: actualUnitId }));
+      setReturnTarget({ familyId, tierName: tierUnit?.zh });
+    },
+    [core],
+  );
+
+  useEntityCatalogReturnRestore({
+    restoreRequest,
+    blockedOrLoading,
+    hasEntity,
+    cardSelector: (id) => `#ugrid [data-family-id="${CSS.escape(id)}"]`,
+    linkSelector: '.unit-name-link',
+    view,
+    setView,
+    isDesktop,
+    rootRef,
+    searchRef,
+    resultsHeadingRef,
+    onRestoreMissing,
+    onRestoreTarget,
+  });
+
+  useEntityPanelFocus({
+    rootRef,
+    previewOpen,
+    selectedId: selection.selectedId,
+    isDesktop,
+    focusPreviewCloseRef,
+    previewPanelRef,
+    closeBtnRef: previewCloseRef,
+  });
+
+  useEntityCatalogHotkeys({ previewOpen, narrowModalOpen, searchRef, closePreview });
+
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef, panelRef });
+
+  const toggleMobileView = useCallback(() => {
+    const anchorId = findFirstVisibleEntityId(rootRef.current, '#ugrid [data-family-id]', 'data-family-id');
+    const nextView = view === 'grid' ? 'compact' : 'grid';
+    setView(nextView);
+    if (!anchorId) return;
+    window.requestAnimationFrame(() => {
+      const card = rootRef.current?.querySelector<HTMLElement>(`#ugrid [data-family-id="${CSS.escape(anchorId)}"]`);
+      if (!card) return;
+      const topSafe = measureCatalogStickyBottom(rootRef.current, false) + 8;
+      window.scrollTo({ top: Math.max(0, window.scrollY + card.getBoundingClientRect().top - topSafe), behavior: 'auto' });
+    });
+  }, [view, setView]);
+
+  const activeFilterCount = [query.civ, query.role, query.age, query.type, query.dlc].filter(Boolean).length;
+  const activeTierNameByFamily = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (activeEntry && activeUnit) map[activeEntry.familyId] = activeUnit.zh;
+    return map;
+  }, [activeEntry, activeUnit]);
+
+  const countText = corePending ? '读取中' : coreError ? '加载失败' : hasInvalidFilters ? '条件有误' : `${catalog.items.length} / ${catalog.total}`;
+  const hasSidePanel = isDesktop && previewOpen;
 
   return (
-    <section id="units" className="pane">
+    <section ref={rootRef} id="units" className="pane ec-catalog-pane">
       <CatalogShell
         current="units"
         title="单位"
         en="Units"
         metricUnit="个单位系列"
         metricNote="按升级系列折叠计数"
-        description="查找单位并打开详情。"
-        toolbar={toolbar}
+        description="按系列查属性、造价和训练条件。"
+        toolbar={
+          <UnitCatalogToolbar
+            query={query}
+            invalidParams={invalidParams}
+            view={view}
+            filtersOpen={filtersOpen}
+            panelId={panelId}
+            countText={countText}
+            blockedOrLoading={blockedOrLoading}
+            shareSearch={canonicalShareSearch}
+            searchRef={searchRef}
+            toggleRef={toggleRef}
+            panelRef={panelRef}
+            onKeyDown={onToolbarKeyDown}
+            onToggleFilters={() => setFiltersOpen((v) => !v)}
+            onChangeQuery={commitQuery}
+            onRemoveFilter={removeFilter}
+            onRemoveInvalid={removeInvalidKey}
+            onReset={reset}
+            onChangeView={setView}
+          />
+        }
         mobileQuickBar={{
           current: 'units',
           regionLabel: '快捷搜索与筛选单位',
           searchLabel: '快速搜索单位',
           searchPlaceholder: '搜索单位、拼音或别名',
           primaryInputId: 'uq',
-          query: q,
-          onQueryChange: setQ,
+          query: query.q,
+          onQueryChange: (val) => commitQuery({ q: val }),
           activeFilterCount,
           filterMode: 'scroll-to-panel',
           onFilterTrigger: () => setFiltersOpen(true),
-          primaryFilterRef: toggle,
+          primaryFilterRef: toggleRef,
+          view,
+          onToggleView: toggleMobileView,
         }}
       />
-      {!core ? <Loading /> : !r.length ? (
-        <div className="unit-filter-empty" role="status">
-          <Icon name="search" /><h2>没有符合条件的单位</h2><p>试试减少文明、兵种、时代或资料片等条件。</p>
-          {dirty && <button type="button" onClick={reset}>清空筛选</button>}
-        </div>
-      ) : view === 'grid' ? (
-        <div id="ugrid" data-view="grid">
-          {r.map(({ u, elite }) => (
-            <Link key={u.id} className="unit-card" to={entityCivLink('unit', u.id, civ)} data-unit-id={u.id}>
-              <span className="unit-card-head"><UnitNames u={u} dup={dup} elite={elite} /></span>
-              <span className="unit-card-train"><TrainingLabel unit={u} civ={civ} core={core} /></span>
-              <span className="unit-card-cost"><span className="unit-cost-label">造价</span><CostView c={u.cost} /></span>
-              <UnitStatsDl u={u} className="unit-card-stats" />
-              <Icon name="chevron-right" className="unit-go" />
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <div id="ugrid" data-view="compact">
-          <div className="unit-head" aria-hidden="true">
-            <span>单位</span><span>生产 / 时代</span><span>造价</span>
-            {STAT_COLS.map((c) => <span key={c} className="unit-head-stat">{c}</span>)}
-            <span />
-          </div>
-          {r.map(({ u, elite }) => (
-            <Link key={u.id} className="unit-row" to={entityCivLink('unit', u.id, civ)} data-unit-id={u.id}>
-              <span className="unit-id"><UnitNames u={u} dup={dup} elite={elite} /></span>
-              <span className="unit-mid"><TrainingLabel unit={u} civ={civ} core={core} /><span className="unit-dot" aria-hidden="true">·</span><span className="unit-cost"><CostView c={u.cost} /></span></span>
-              <UnitStatsDl u={u} className="unit-stats" dtClass="stat-label" />
-              <Icon name="chevron-right" className="unit-go" />
-            </Link>
-          ))}
-        </div>
-      )}
+      <span className="ec-sr" role="status" aria-live="polite" aria-atomic="true">
+        {liveNotice}
+      </span>
+      <div className={`ec-layout${hasSidePanel ? ' has-side-panel' : ''}`}>
+        <section className="ec-results-col" aria-labelledby="unit-results-heading">
+          <h2 ref={resultsHeadingRef} id="unit-results-heading" className="ec-sr" tabIndex={-1}>
+            {blockedOrLoading ? '筛选结果' : '单位结果'}
+          </h2>
+          {sortNotice && (
+            <p className="ec-sort-notice" role="status">
+              排序方式无效，已恢复默认顺序。
+            </p>
+          )}
+          {!blockedOrLoading && catalog.items.length > 0 && (
+            <p className="ec-results-hint">
+              <span>点卡面看速览，点名称进详情</span>
+            </p>
+          )}
+          {corePending ? (
+            <EntityStateBox kind="loading" title="正在读取单位资料…" testId="units-loading" />
+          ) : coreError ? (
+            <EntityStateBox
+              kind="error"
+              title="单位资料加载失败"
+              body="已保留筛选条件，请检查网络后重试。"
+              actionLabel="重试"
+              onAction={resources.core.retry}
+              testId="units-error"
+            />
+          ) : hasInvalidFilters ? (
+            <EntityStateBox
+              kind="invalid"
+              title="链接中的筛选条件有误"
+              body="请移除上方无效条件，或清空筛选后再试。"
+              actionLabel="清空筛选"
+              onAction={reset}
+              testId="units-invalid"
+            />
+          ) : catalog.items.length === 0 ? (
+            <EntityStateBox
+              kind="empty"
+              title="没有符合条件的单位"
+              body="移除一项条件，或清空筛选后再试。"
+              actionLabel="清空筛选"
+              onAction={reset}
+              className="unit-filter-empty"
+              testId="units-empty"
+            />
+          ) : core ? (
+            <UnitCatalogResults
+              items={catalog.items}
+              core={core}
+              civ={query.civ}
+              view={view}
+              selectedFamilyId={selection.selectedId}
+              previewOpen={previewOpen}
+              activeTierNameByFamily={activeTierNameByFamily}
+              returnTarget={returnTarget}
+              onOpenDetail={handleOpenDetail}
+              onPreview={handlePreview}
+            />
+          ) : null}
+        </section>
+        <UnitPreviewPanel
+          entry={activeEntry}
+          activeUnit={activeUnit}
+          open={previewOpen}
+          isDesktop={isDesktop}
+          core={core}
+          trees={trees}
+          treesPending={resources.trees.pending}
+          treesError={resources.trees.error}
+          filterCiv={query.civ}
+          filterAge={query.age}
+          panelRef={previewPanelRef}
+          closeRef={previewCloseRef}
+          onClose={closePreview}
+          onSelectTier={(unitId) => {
+            if (!activeEntry) return;
+            setSelectedTierByFamily((prev) => ({ ...prev, [activeEntry.familyId]: unitId }));
+          }}
+          onOpenDetail={handleOpenDetail}
+          onOpenTool={handleOpenTool}
+          onRetryTrees={resources.trees.retry}
+        />
+      </div>
     </section>
   );
 }

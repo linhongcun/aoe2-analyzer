@@ -1,13 +1,4 @@
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  hashParams,
-  test,
-  THEMES,
-} from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, THEMES } from './fixtures';
 
 test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐藏沙盘按钮、四档与边内家切换、零石墙文案与零 relicIncome 懒包（Issue 1997）', async ({
   page,
@@ -22,8 +13,9 @@ test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐�
   await openHash('/maps?map=black-forest', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   const wb = page.getByTestId('map-physical-workbench');
   await expect(page).toHaveURL(/#\/maps\?map=black-forest$/);
-  await expect(page.locator('#map-details .map-tag-model')).toHaveText('1v1–4v4 物理模型');
-  await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
+  await expect(page.locator('#map-details .map-tag-model')).toHaveText('有物理模型');
+  await expect(page.getByTestId('map-sandbox-link')).toContainText('改用 1v1 单局试算');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /#\/sandbox\?map=black-forest&size=1v1&src_map=black-forest&src_size=4v4/);
   await expect(wb.locator('a[href*="/sandbox"]')).toHaveCount(0);
 
   // 默认 4v4 边家满校准绿标 + 2D 树海拓扑 + 林道隘口卡 + 三分区账本
@@ -78,7 +70,7 @@ test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐�
     await expect(wb.locator('[data-topo-slot]')).toHaveCount(2);
     if (state1v1 === 'small_sample') {
       await expect(wb.getByTestId('map-bf-1v1-small-sample-notice')).toBeVisible();
-      await expect(wb.getByRole('group', { name: /小样本实测档位/ })).toBeVisible();
+      await expect(wb.getByRole('group', { name: '样本值' })).toBeVisible();
     }
     await wb.locator('[data-spatial-route="solo_to_relic_nearest"]').click();
     await expect.poll(() => hashParams(page).get('route')).toBe('solo_to_relic_nearest');
@@ -148,27 +140,25 @@ test.describe('黑森林清单异常恢复与 #/sandbox 零污染隔离（Issue 
     await page.getByTestId('map-manifest-retry').click();
     await expect(page.getByTestId('map-manifest-table')).toBeVisible();
 
-    // #/sandbox?map=black-forest 安全回退通用标准陆图，且选择器绝不含黑森林
+    // #/sandbox?map=black-forest 无规模默认按 4v4 仅查资料停住，明示改用 1v1 单局试算后可实算，原资料回程到 4v4
     await openHash('/sandbox?map=black-forest', { ready: '[data-testid="build-map-env-status"]', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);
     const bfSbStatus = page.getByTestId('build-map-env-status');
-    await expect(bfSbStatus).toContainText('「黑森林」暂未接入标准 TC 沙盘模拟，已安全回退为「通用标准陆图」为您模拟。');
-    await expect(bfSbStatus.getByRole('link', { name: /查看黑森林物理模型/ })).toHaveAttribute('href', /#\/maps\?map=black-forest$/);
-
-    await openHash('/sandbox?mode=custom&map=black-forest', { ready: 'main', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);
+    await expect(bfSbStatus).toContainText('本档仅查资料');
+    await expect(bfSbStatus).toContainText('原请求 · 黑森林（未写人数）');
+    await expect(bfSbStatus.getByRole('link', { name: '查看原资料' })).toHaveAttribute('href', /#\/maps\?map=black-forest$/);
+    await bfSbStatus.getByRole('button', { name: '改用 1v1 单局试算' }).click();
+    await expect(page.getByTestId('sbx-origin-banner')).toContainText('黑森林');
+    await page.getByTestId('cbo-generate').click();
+    await expect(page.getByTestId('bf-choke-card')).toBeVisible({ timeout: 20_000 });
 
     await openHash('/sandbox?ab=1&b_map=black-forest', { ready: 'main', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('select option', { hasText: /黑森林/ })).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).hash).not.toContain('b_map=');
 
     expect(pageErrors.filter((e) => !e.includes('ERR_FAILED'))).toEqual([]);
   });
 });
 
-test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不折行、44px 触控、移动返回目录与 Axe WCAG AA 零违规（Issue 1997）', async ({
-  page,
-  openHash,
-}) => {
+test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不折行、44px 触控、移动返回目录与 Axe WCAG AA 零违规（Issue 1997）', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   const viewports = [
     { width: 360, height: 800 },
@@ -179,7 +169,10 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
   ] as const;
 
   const colCount = async (sel: string): Promise<number> =>
-    page.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
 
   await openHash('/maps?map=black-forest&role=pocket', {
     ready: '[data-testid="map-physical-workbench"]',
@@ -212,18 +205,15 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
         expect(await colCount('.map-wb-spatial-grid'), `1280 spatial-grid ${theme}`).toBe(2);
         expect(await colCount('.map-wb-param-grid'), `1280 param-grid ${theme}`).toBe(2);
         expect(await colCount('.map-zone-grid'), `1280 zone-grid ${theme}`).toBe(3);
-        const noteFullSpan = await page.locator('.map-wb-param-grid').evaluate((grid) => {
-          const note = grid.querySelector<HTMLElement>('.map-wb-param-note');
-          if (!note) return true;
-          return note.getBoundingClientRect().width >= grid.getBoundingClientRect().width * 0.85;
-        });
-        expect(noteFullSpan, `1280 param-note spans 2 cols ${theme}`).toBe(true);
       }
       if (vp.width === 901) {
         expect(await colCount('.map-wb-size-row.has-role-choice'), `901 size-row ${theme}`).toBe(1);
         expect(await colCount('.map-wb-param-grid'), `901 param-grid ${theme}`).toBe(1);
         expect(await colCount('.map-wb-spatial-grid'), `901 spatial-grid ${theme}`).toBe(1);
-        const topoPos = await page.locator('.map-topo-card').first().evaluate((el) => getComputedStyle(el).position);
+        const topoPos = await page
+          .locator('.map-topo-card')
+          .first()
+          .evaluate((el) => getComputedStyle(el).position);
         expect(topoPos, `901 topo-card non-sticky ${theme}`).not.toBe('sticky');
       }
       if (vp.width <= 720) {
@@ -250,9 +240,9 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
     await expectAxeClean(page, { include: '[data-testid="map-physical-workbench"]', label: `axe bf 4v4 ${theme}` });
   }
 
-  // 390px 移动目录先行与返回目录按钮
+  // 390px 移动目录先行与名称链接直达详情、返回目录按钮
   await openHash('/maps', { ready: '#map-list', viewport: { width: 390, height: 844 } });
-  await page.getByRole('button', { name: '黑森林 Black Forest', exact: true }).click();
+  await page.locator('[data-map-link="black-forest"]').click();
   await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
   const backBtn = page.getByRole('button', { name: /返回目录/ });
   await expect(backBtn).toBeVisible();

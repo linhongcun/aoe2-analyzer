@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PAGE_META } from '../../src/domain/sharePage';
 import { LAZY_COMPONENTS, PAGES, PLACEMENT_ALLOWLIST, hasEntryPlacement } from '../../src/shared/nav/pageRegistry';
-import { HOME_GROUPS, HOME_QUICK_SECTIONS, WIKI, sectionOf } from '../../src/shared/nav/sections';
+import { HOME_GROUPS, HOME_QUICK_SECTIONS, WIKI, WIKI_MENU_SECTIONS, sectionOf } from '../../src/shared/nav/sections';
 
 const allow = new Set<string>(PLACEMENT_ALLOWLIST);
 const generated = (path: string) => /^\/(unit|tech|building|civ|tree)\//.test(path);
@@ -38,6 +38,20 @@ describe('页面登记表 #283', () => {
     }
     expect(LAZY_COMPONENTS).not.toContain('DlcView');
     expect(LAZY_COMPONENTS).not.toContain('ContentGuide');
+  });
+
+  it('退役的 /compare 是无元数据的声明式首页重定向', () => {
+    const compare = PAGES.find((page) => page.key === 'compare')!;
+    expect(compare).toMatchObject({ path: '/compare', kind: 'redirect', redirectTo: '/', entry: 'none' });
+    expect(compare.component).toBeUndefined();
+    expect(compare.lane).toBeUndefined();
+    expect(compare.metaTitle).toBeUndefined();
+    expect(compare.metaDescription).toBeUndefined();
+    expect(compare.redirectKeepSearch).toBeUndefined();
+    expect(compare.aliases).toBeUndefined();
+    expect(compare.searchAliases).toBeUndefined();
+    expect(LAZY_COMPONENTS).not.toContain('Compare');
+    expect(PAGE_META['/compare']).toBeUndefined();
   });
 
   it('懒加载组件和登记表里的 component 一一对应', () => {
@@ -100,10 +114,12 @@ describe('页面登记表 #283', () => {
     const home = readFileSync('src/features/home/components/Home.tsx', 'utf8');
     expect(home).toContain('HOME_GROUPS.map');
     expect(home).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
-    expect(home).toContain('HOME_QUICK_SECTIONS.map');
-    expect(HOME_QUICK_SECTIONS.map((section) => section.key)).toEqual(['units', 'compare', 'production']);
+    expect(home).toContain('HOME_QUICK_SECTIONS.filter');
+    expect(home).toContain('quickSections.map');
+    expect(HOME_QUICK_SECTIONS.map((section) => section.key)).toEqual(['formations', 'production']);
     const economy = HOME_GROUPS.find((group) => group.key === 'economy')!;
     expect(economy.sections.map((section) => section.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
     expect(WIKI.filter((section) => !section.hideNav).map((section) => section.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
+    expect(WIKI_MENU_SECTIONS.map((section) => section.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
   });
 });

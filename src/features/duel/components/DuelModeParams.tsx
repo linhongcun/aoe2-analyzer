@@ -1,0 +1,122 @@
+/** 单兵种 PK 的群战数量与等资源口径参数条。 */
+import type { DuelNumericKey } from '../../../domain/duelParams';
+import { fmtClock } from '../../../domain/realCost';
+import type { Mode } from '../../../domain/duelState';
+import { Icon } from '../../../shared/ui/Icon';
+import type { DuelNumericDrafts, DuelNumericError } from '../logic/duelNumericDraft';
+import type { SideState } from '../logic/duelSide';
+import { DuelFieldErrors, DuelNumericField } from './DuelNumericFeedback';
+import { DuelNPairHints } from './DuelTradeAndBudget';
+import { radioKeyboard } from './radioKeyboard';
+import { WeightedBudgetBar } from './WeightedBudgetBar';
+
+export function DuelModeParams({
+  mode,
+  eq,
+  na,
+  nb,
+  bud,
+  vils,
+  mins,
+  activeDrafts,
+  numericErrors,
+  hasNumericErrors,
+  groupSourceText,
+  budgetSourceText,
+  timeSourceText,
+  onNumericChange,
+  fieldVal,
+  onEqualMode,
+  onSelectWeightedBudget,
+  A,
+  B,
+  cntA,
+  cntB,
+}: {
+  mode: Mode;
+  eq: boolean;
+  na: number;
+  nb: number;
+  bud: number;
+  vils: number;
+  mins: number;
+  activeDrafts: DuelNumericDrafts;
+  numericErrors: readonly DuelNumericError[];
+  hasNumericErrors: boolean;
+  groupSourceText: string;
+  budgetSourceText: string;
+  timeSourceText: string;
+  onNumericChange: (key: DuelNumericKey, raw: string) => void;
+  fieldVal: (key: DuelNumericKey, cur: number) => string;
+  onEqualMode: (mode: 'r' | 'w' | 't') => void;
+  onSelectWeightedBudget: (nextBud: number) => void;
+  A: SideState;
+  B: SideState;
+  cntA: number | null;
+  cntB: number | null;
+}) {
+  if (mode !== 'n' && !eq) return null;
+  return (
+    <div className="duel-config" data-t="duel-config" role="group" aria-labelledby="duel-config-label">
+      <span id="duel-config-label" className="duel-config-label">{mode === 'n' ? '群战数量' : '等资源口径'}</span>
+      {mode === 'n' && (
+        <>
+          <p className="duel-param-source" data-t="duel-na-source">
+            来源：{groupSourceText} · 当前 <span className="num nw">{na} 对 {nb}</span>
+          </p>
+          <div className="duel-config-row duel-config-counts">
+            <div className="duel-mode-extra">
+              <DuelNumericField fieldKey="na" label="A 数量" value={fieldVal('na', na)} invalid={activeDrafts.na !== undefined} stepper onChange={onNumericChange} />
+              <DuelNumericField fieldKey="nb" label="B 数量" value={fieldVal('nb', nb)} invalid={activeDrafts.nb !== undefined} stepper onChange={onNumericChange} />
+            </div>
+            <DuelFieldErrors errors={numericErrors} />
+          </div>
+          <DuelNPairHints A={A} B={B} na={activeDrafts.na !== undefined ? null : na} nb={activeDrafts.nb !== undefined ? null : nb} />
+        </>
+      )}
+      {eq && (
+        <>
+          <div className="rc-seg">
+            <span className="seg" role="radiogroup" aria-label="比法" data-t="rc-toggle" onKeyDown={radioKeyboard}>
+              <button type="button" id="duel-eq-mode-r" role="radio" aria-checked={mode === 'r'} tabIndex={mode === 'r' ? 0 : -1} className={mode === 'r' ? 'on' : undefined} onClick={() => onEqualMode('r')}>
+                纯总资源
+              </button>
+              <button type="button" id="duel-eq-mode-w" role="radio" aria-checked={mode === 'w'} tabIndex={mode === 'w' ? 0 : -1} className={mode === 'w' ? 'on' : undefined} onClick={() => onEqualMode('w')}>
+                <Icon name="scale" className="ic" />加权性价比
+              </button>
+              <button type="button" id="duel-eq-mode-t" role="radio" aria-checked={mode === 't'} tabIndex={mode === 't' ? 0 : -1} className={mode === 't' ? 'on' : undefined} onClick={() => onEqualMode('t')}>
+                <Icon name="clock" className="ic" />等采集时间
+              </button>
+            </span>
+            <span className="duel-param-source" data-t="duel-eq-source">
+              {mode === 't' ? '按采集时间换算' : '按预算换算'} · {mode === 't' ? timeSourceText : budgetSourceText}
+            </span>
+          </div>
+          {(mode === 'r' || mode === 'w') && (
+            <div className="duel-config-row duel-config-budget">
+              <div className="duel-mode-extra">
+                <DuelNumericField fieldKey="bud" label={mode === 'w' ? '加权预算' : '资源预算'} value={fieldVal('bud', bud)} invalid={activeDrafts.bud !== undefined} stepper onChange={onNumericChange} />
+              </div>
+              <DuelFieldErrors errors={numericErrors} />
+              {mode === 'r' && <p className="note duel-budget-note" data-t="duel-budget-note">按有效训练价整批派出，一次研究费另计。</p>}
+            </div>
+          )}
+          {mode === 'w' && (
+            <WeightedBudgetBar bud={bud} A={A} B={B} cntA={cntA} cntB={cntB} hasInputErrors={hasNumericErrors} onSelectBudget={onSelectWeightedBudget} />
+          )}
+          {mode === 't' && (
+            <div className="rc-budget" data-t="rc-budget">
+              <span className="rc-budget-summary">
+                村民时间{' '}
+                {hasNumericErrors ? <b data-t="rc-budget-text" className="rc-budget-invalid">待修正输入</b> : <b data-t="rc-budget-text">{`${vils} 个村民 × ${fmtClock(mins * 60)}`}</b>}
+              </span>
+              <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} stepper onChange={onNumericChange} />
+              <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} stepper onChange={onNumericChange} />
+              <DuelFieldErrors errors={numericErrors} />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

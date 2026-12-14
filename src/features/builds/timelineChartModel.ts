@@ -4,7 +4,8 @@
  */
 import type { HarassmentTimelineWindow } from '../../domain/buildHarassmentTypes';
 import type { BuildTimeline, TimelineSeriesSample, TimelineSeriesTrace } from '../../domain/buildSim';
-import { pickReason, mmss, type AgeMark, type Bottleneck, type TimelineView } from './timelineModel';
+import { formatSandboxClock } from '../../domain/sandboxDuelCore';
+import { pickReason, type AgeMark, type Bottleneck, type TimelineView } from './timelineModel';
 
 export type ChartDim = 'villagers' | 'stock' | 'pop' | 'gathered';
 export type VillagerShape = 'step' | 'area';
@@ -319,10 +320,12 @@ export function formatSrLiveAnnouncement(
   sample: TimelineSeriesSample,
   bn: Bottleneck | null,
   harass: readonly HarassmentTimelineWindow[],
+  atSecOverride?: number,
 ): string {
   const v = sample.villagers;
+  const clock = formatSandboxClock(atSecOverride ?? sample.atSec);
   const parts: string[] = [
-    `约 ${mmss(sample.atSec)}`,
+    clock,
     AGE_FULL_ZH[sample.reachedAge],
     `总 ${sample.aliveVillagers} 民`,
     `食 ${v.food} 木 ${v.wood} 金 ${v.gold}${v.stone > 0 ? ` 石 ${v.stone}` : ''}`,

@@ -59,10 +59,12 @@ test('D2-1 全部文明官方定位、零目录分类与快捷入口顺序逐项
     const outside = await page.locator('.civ-quick-links').evaluateAll((groups) =>
       groups.flatMap((group) => {
         const box = group.getBoundingClientRect();
-        return [...group.querySelectorAll('a')].filter((link) => {
-          const item = link.getBoundingClientRect();
-          return item.left < box.left - 1 || item.right > box.right + 1;
-        }).map((link) => (link.textContent ?? '').trim());
+        return [...group.querySelectorAll('a')]
+          .filter((link) => {
+            const item = link.getBoundingClientRect();
+            return item.left < box.left - 1 || item.right > box.right + 1;
+          })
+          .map((link) => (link.textContent ?? '').trim());
       }),
     );
     expect(outside, `${en} 特色按钮必须整体在组内换行`).toEqual([]);
@@ -118,7 +120,7 @@ test('D2-2 键盘切换文明、保留/降级返回与单位、科技、比较�
   await openHash('/civ/Franks', { ready: '#detail h1' });
   await expect(page.locator('#civ-list-return-note')).toHaveCount(0);
 
-  // 快捷入口目的地与正文一致；比较页 A 侧预填法兰克。
+  // 快捷入口目的地与正文一致；页头不再提供已下线对比入口。
   await expect(page.locator(heroUnitLinks).first()).toHaveAttribute('href', '#/unit/281?civ=Franks');
   await page.locator(heroUnitLinks).first().click();
   await expect(page).toHaveURL(/#\/unit\/281\?civ=Franks$/);
@@ -131,9 +133,7 @@ test('D2-2 键盘切换文明、保留/降级返回与单位、科技、比较�
   await expect(page.locator('#tech h1')).toBeVisible();
 
   await openHash('/civ/Franks', { ready: '#detail h1' });
-  await expect(page.getByTestId('civ-head-compare')).toHaveAttribute('href', '#/compare?a=Franks');
-  await page.getByTestId('civ-head-compare').click();
-  await expect(page.locator('#ca')).toHaveAttribute('data-value', 'Franks');
+  await expect(page.getByTestId('civ-head-compare')).toHaveCount(0);
 });
 
 test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四类实算参数', async ({ page, openHash }) => {
@@ -150,13 +150,15 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   // 刷新后仍按锚点停在科技树，章节条不遮卡顶。
   await page.reload();
   await expect(page.locator('.tree-pane[data-tree-civ="Franks"] .tree .tcell').first()).toBeVisible({ timeout: 15_000 });
-  await expect.poll(async () =>
-    page.evaluate(() => {
-      const nav = document.querySelector('nav.civ-chapters')!.getBoundingClientRect();
-      const section = document.querySelector('#techtree')!.getBoundingClientRect();
-      return { clear: section.top >= nav.bottom - 1, top: section.top, bottom: nav.bottom };
-    }),
-  ).toMatchObject({ clear: true });
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const nav = document.querySelector('nav.civ-chapters')!.getBoundingClientRect();
+        const section = document.querySelector('#techtree')!.getBoundingClientRect();
+        return { clear: section.top >= nav.bottom - 1, top: section.top, bottom: nav.bottom };
+      }),
+    )
+    .toMatchObject({ clear: true });
 
   // 桌面逐章当前项与同锚重复点击。
   const chapters = [
@@ -165,7 +167,7 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
     ['kit', '兵种与科技'],
     ['techtree', '科技树'],
     ['patches', '更新日志'],
-    ['more', '工具'],
+    ['more', '工具 · 阵容推荐'],
   ] as const;
   for (const [id, label] of chapters) {
     await page.locator('nav.civ-chapters a', { hasText: label }).click();
@@ -181,8 +183,8 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   await openHash('/civ/Franks', { ready: '#detail h1', viewport: { width: 390, height: 760 } });
   const navMetrics = await page.locator('nav.civ-chapters').evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
   expect(navMetrics.scroll).toBeGreaterThan(navMetrics.client);
-  await page.locator('nav.civ-chapters a', { hasText: '工具' }).click();
-  await expect(page.locator('nav.civ-chapters [aria-current="location"]')).toHaveText('工具');
+  await page.locator('nav.civ-chapters a', { hasText: '工具 · 阵容推荐' }).click();
+  await expect(page.locator('nav.civ-chapters [aria-current="location"]')).toHaveText('工具 · 阵容推荐');
   await expectNoHorizontalOverflow(page);
 
   // 加成依据弹窗 Esc 回焦。
@@ -203,16 +205,19 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   // 魏旧阵容锚点单向迁至独立工具 #/formations，文明详情本身不再包含 #formations 章节。
   await openHash('/civ/Wei#formations', { ready: '[data-testid="formations-result"] .formation-action' });
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
+  await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible();
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/);
   const formations = page.getByTestId('formations-result');
-  await expect(formations.getByRole('tab')).toHaveCount(4);
+  await expect(formations.getByRole('tab')).toHaveCount(3);
   await formations.getByRole('tab').nth(1).click();
   await expect(formations).toContainText(/主力兵种|必配主力/);
+  await expect(formations.locator('#fm-duel')).toHaveCount(0);
   const actionHrefs = await formations.locator('.formation-action').evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
-  expect(actionHrefs).toHaveLength(2);
-  expect(decodeURIComponent(actionHrefs[0]!)).toContain('"civ":"Wei"');
-  expect(actionHrefs[1]).toContain('#/production?civ=Wei');
+  expect(actionHrefs).toHaveLength(1);
+  expect(actionHrefs[0]).toContain('#/production?civ=Wei');
 
-  // 页末新增第 5 项「阵容推荐」中性入口，前 4 项与右栏顺序和参数完全一致，右栏不再包含阵容预热区。
+  // 页末工具区 4 项与右栏 3 项顺序和参数完全一致，右栏不再包含阵容预热区或已下线对比入口。
   await openHash('/civ/Franks', { ready: '#detail h1' });
   await expect(page.locator('#formations')).toHaveCount(0);
   await expect(page.locator('[data-testid="civ-profile-prep"]')).toHaveCount(0);
@@ -220,18 +225,21 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
     ['civ-tool-builds', '#/sandbox?civ=Franks'],
     ['civ-tool-production', '#/production?civ=Franks'],
     ['civ-tool-train-total', '#/production?mode=train-total&civ=Franks'],
-    ['civ-tool-compare', '#/compare?a=Franks'],
     ['civ-tool-formations', '#/formations?civ=Franks'],
   ] as const;
+  expect(expectedTools).toHaveLength(4);
   for (const [testId, href] of expectedTools) await expect(page.getByTestId(testId)).toHaveAttribute('href', href);
-  await expect(page.locator('.civ-more-notes p').first()).toHaveText('以上工具只带入法兰克文明。');
+  await expect(page.locator('.civ-more-lead')).toHaveText('只带入法兰克，不预设地图、时代、资源、科技、兵量或敌情。');
+  await expect(page.locator('.civ-more-notes p')).toHaveCount(1);
+  await expect(page.locator('.civ-more-notes p').first()).toHaveText('阵容推荐提供配兵建议，默认时代和路线由工具确定。');
   const expectedProfileTools = [
     ['civ-profile-tool-builds', '#/sandbox?civ=Franks'],
     ['civ-profile-tool-production', '#/production?civ=Franks'],
     ['civ-profile-tool-train-total', '#/production?mode=train-total&civ=Franks'],
-    ['civ-profile-tool-compare', '#/compare?a=Franks'],
   ] as const;
+  expect(expectedProfileTools).toHaveLength(3);
   for (const [testId, href] of expectedProfileTools) await expect(page.getByTestId(testId)).toHaveAttribute('href', href);
+  await expect(page.getByTestId('civ-profile-tool-compare')).toHaveCount(0);
 });
 
 test.describe('D2-4 复制回退与 core/tree 分层失败恢复（允许预期分包错误）', () => {
@@ -274,12 +282,20 @@ test.describe('D2-4 复制回退与 core/tree 分层失败恢复（允许预期�
     const geometry = await page.evaluate(() => {
       const fallbackBox = document.querySelector('.detail-copy-fallback')!.getBoundingClientRect();
       const heroBox = document.querySelector('.civ-identity .dh-hero-body')!.getBoundingClientRect();
-      return { fallbackBottom: fallbackBox.bottom, heroTop: heroBox.top, position: getComputedStyle(document.querySelector('.detail-copy-fallback')!).position };
+      return {
+        fallbackBottom: fallbackBox.bottom,
+        heroTop: heroBox.top,
+        position: getComputedStyle(document.querySelector('.detail-copy-fallback')!).position,
+      };
     });
     expect(geometry.position).toBe('static');
     expect(geometry.fallbackBottom).toBeLessThanOrEqual(geometry.heroTop);
     await input.click();
-    const selection = await input.evaluate((el) => ({ start: (el as HTMLInputElement).selectionStart, end: (el as HTMLInputElement).selectionEnd, length: (el as HTMLInputElement).value.length }));
+    const selection = await input.evaluate((el) => ({
+      start: (el as HTMLInputElement).selectionStart,
+      end: (el as HTMLInputElement).selectionEnd,
+      length: (el as HTMLInputElement).value.length,
+    }));
     expect(selection).toEqual({ start: 0, end: selection.length, length: selection.length });
 
     await pickCiv(page, '#civ-head-switch', 'Japanese');
@@ -365,7 +381,8 @@ test('D2-5 双主题边界宽度零横溢、数字不折行、目标热区与 Ta
         expect(Math.round(heroX), `${width}px 手机页边`).toBe(width <= 374 ? 16 : 20);
       }
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 页面零横溢`);
-      for (const scope of ['.civ-identity', '.civ-profile-card', '.civ-more']) await expectNoWrappedNums(page, scope, `${width}px ${theme} ${scope} 数字与单位不折行`);
+      for (const scope of ['.civ-identity', '.civ-profile-card', '.civ-more'])
+        await expectNoWrappedNums(page, scope, `${width}px ${theme} ${scope} 数字与单位不折行`);
       if (width === 360 || width === 1440) await expectAxeClean(page, { include: '.civ-identity', label: `${width}px ${theme} 身份卡无障碍与对比度` });
       const tooSmall = await page.locator(targetSelector).evaluateAll((els) =>
         els
@@ -389,10 +406,7 @@ test('D2-5 双主题边界宽度零横溢、数字不折行、目标热区与 Ta
         const style = getComputedStyle(el);
         return { outlineWidth: Number.parseFloat(style.outlineWidth), outlineStyle: style.outlineStyle, boxShadow: style.boxShadow };
       });
-      expect(
-        focusRing.outlineStyle !== 'none' && focusRing.outlineWidth >= 2,
-        `${width}px ${theme} 焦点环清晰：${JSON.stringify(focusRing)}`,
-      ).toBe(true);
+      expect(focusRing.outlineStyle !== 'none' && focusRing.outlineWidth >= 2, `${width}px ${theme} 焦点环清晰：${JSON.stringify(focusRing)}`).toBe(true);
     }
   }
 });

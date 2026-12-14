@@ -144,11 +144,13 @@ export function BuildingCatalog({
   unitTraining?: UnitTrainingContext;
 }) {
   const [query, setQuery] = useState('');
+  const [composing, setComposing] = useState(false);
   const [panel, setPanel] = useState<{ civ: string | null; all: boolean; uniqueOpen: boolean }>({
     civ,
     all: false,
     uniqueOpen: false,
   });
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const scopeToggleRef = useRef<HTMLButtonElement>(null);
   if (panel.civ !== civ) {
     setPanel({ civ, all: false, uniqueOpen: false });
@@ -159,17 +161,18 @@ export function BuildingCatalog({
   const isUnits = units !== undefined;
   const civZh = civ ? (civByEn(civ)?.zh ?? civ) : null;
   const requestedCivZh = unitTraining?.requestedCiv ? (civByEn(unitTraining.requestedCiv)?.zh ?? unitTraining.requestedCiv) : null;
-  const hasQuery = query.trim().length > 0;
+  const effectiveQuery = composing ? '' : query;
+  const hasQuery = effectiveQuery.trim().length > 0;
 
   const lines: Line[] = units
-    ? units.map((entry) => unitLine(entry, civ, query, unitTraining))
+    ? units.map((entry) => unitLine(entry, civ, effectiveQuery, unitTraining))
     : (techs ?? []).map((tech) => ({
         key: `t${tech.id}`,
         group: catalogGroup(tech.type),
         membership: rowMembership([tech.civs], civ),
         noElite: false,
         inScope: true,
-        match: catalogQueryMatch([tech], query),
+        match: catalogQueryMatch([tech], effectiveQuery),
         node: <TechLink t={tech} />,
         owners: ownerText(tech.civs),
         soleOwner: soleOwner(tech.civs),
@@ -241,12 +244,31 @@ export function BuildingCatalog({
       </div>
       <div className="bd-find ds-row-wrap">
         <input
+          ref={searchInputRef}
           type="search"
           aria-label={`查找${title}的名称或拼音`}
-          placeholder="名称或拼音"
+          placeholder="中文、英文或拼音"
           value={query}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={(event) => {
+            setComposing(false);
+            setQuery(event.currentTarget.value);
+          }}
           onChange={(event) => setQuery(event.target.value)}
         />
+        {query.length > 0 && (
+          <button
+            type="button"
+            className="bd-btn bd-clear-search"
+            data-t="catalog-clear-search"
+            onClick={() => {
+              setQuery('');
+              searchInputRef.current?.focus();
+            }}
+          >
+            清空
+          </button>
+        )}
         {civZh && (
           <button type="button" ref={scopeToggleRef} className="bd-btn bd-scope-toggle" data-t="catalog-scope-toggle" onClick={handleToggleScope}>
             {showAll ? (

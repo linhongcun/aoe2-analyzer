@@ -15,6 +15,7 @@ import {
   MODELED_BUILD_MAPS,
   resolveBuildMapEnv,
 } from '../../src/domain/buildMapEnv';
+import { resolveSandboxMapCapability } from '../../src/domain/sandboxMapCapability';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../src/domain/mapHerdPresets';
@@ -110,7 +111,7 @@ describe('Issue 1998：标准游牧 1v1-4v4 物理模型与按图懒加载溯源
         viewMode: 'nomad',
         isSupportedViewMode: true,
         isScatteredNomad: true,
-        supportsSandbox: false,
+        supportsSandbox: true,
         supportsRoleChoice: false,
         hasMultiSeedCalibration: true,
       });
@@ -178,14 +179,14 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
     });
     expect(dirtyRole.needsClean).toBe(true);
     expect(dirtyRole.canonicalSearch).toBe('map=nomad&size=4v4');
-    expect(dirtyRole.parsed?.notices).toEqual(['游牧为 3 散民随机分布开局（无固定边家/内家），已忽略链接中的站位参数并按当前规模全岛实测展示。']);
+    expect(dirtyRole.parsed?.notices).toEqual(['站位与当前地图或人数不符，已按有效条件显示。']);
 
-    const silentSolo = parseMapAnalysisParams(new URLSearchParams('size=4v4&role=solo&herd=cow'), {
+    const silentSolo = parseMapAnalysisParams(new URLSearchParams('size=4v4&role=solo'), {
       availableSizes: NOMAD_SIZES,
       mapId: 'nomad',
       mapName: '游牧',
     });
-    expect(silentSolo.state).toEqual({ size: '4v4', role: 'solo', route: null, seed: 'typical', herd: 'cow' });
+    expect(silentSolo.state).toEqual({ size: '4v4', role: 'solo', route: null, seed: 'typical', herd: 'sheep' });
     expect(silentSolo.notices).toEqual([]);
 
     const badSize = parseMapAnalysisParams(new URLSearchParams('map=nomad&size=5v5'), {
@@ -194,7 +195,7 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
       mapName: '游牧',
     });
     expect(badSize.state.size).toBe('1v1');
-    expect(badSize.notices).toEqual([]);
+    expect(badSize.notices).toEqual(['人数与当前地图或人数不符，已按有效条件显示。']);
 
     const ser = serializeMapAnalysisParams('nomad', {
       size: '4v4',
@@ -245,7 +246,22 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
     expect(MODELED_BUILD_MAPS.some((m) => m.mapId === 'nomad')).toBe(false);
     expect(isSandboxSupportedMapId('nomad')).toBe(false);
     expect(getSandboxMapPhysicalModel('nomad')).toBeNull();
-    expect(formatMapEnvLabel('nomad')).toBe('通用标准陆图');
+    expect(formatMapEnvLabel('nomad')).toBe('标准游牧 1v1 · 中档');
+    expect(resolveSandboxMapCapability('nomad', '1v1', { nomadPublicEnabled: true })).toMatchObject({
+      kind: 'nomad_first_vil_trial',
+      trialKind: 'nomad_1v1',
+      canSolveDirectly: true,
+      gatedByReleaseHold: false,
+    });
+    expect(resolveSandboxMapCapability('nomad', '1v1', { nomadPublicEnabled: false })).toMatchObject({
+      kind: 'nomad_first_vil_trial',
+      trialKind: 'nomad_1v1',
+      canSolveDirectly: false,
+      gatedByReleaseHold: true,
+    });
+    for (const sz of ['2v2', '3v3', '4v4'] as const) {
+      expect(resolveSandboxMapCapability('nomad', sz).kind).toBe('reference_only');
+    }
     expect(resolveBuildMapEnv('nomad').unmodeledCatalogMap?.hasPhysicalModel).toBe(true);
     const goalCheck = validateCustomBuildGoal(
       { core: CORE, trees, eco: ECO },

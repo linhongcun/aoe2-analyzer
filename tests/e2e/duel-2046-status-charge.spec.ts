@@ -67,7 +67,8 @@ test('AC-3: 伤员/低血/阵亡动态状态（格查群战与 1v1 诚实态、�
   await expect(page.locator('[data-t="pk-modeled-card"]')).toContainText('次回血圈');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(page.locator('[data-t="replay-legend-death-heal"]')).toBeVisible();
-  const healMarker = page.locator('.br-marker', { hasText: 'A 首次阵亡回血' }).first();
+  await page.locator('[data-t="replay-marker-more"]').click();
+  const healMarker = page.getByRole('dialog', { name: '关键节点' }).locator('button', { hasText: 'A 首次阵亡回血' }).first();
   await expect(healMarker).toBeVisible();
   await healMarker.click();
 
@@ -78,11 +79,11 @@ test('AC-3: 伤员/低血/阵亡动态状态（格查群战与 1v1 诚实态、�
   await expect(green1v1).toContainText('1v1 无友方同伴，本场回复 0 点（群战/混编生效）');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(page.locator('[data-t="replay-legend-death-heal"]')).toHaveCount(0);
-  await expect(page.locator('[data-t="duel-tab-note"]')).toContainText('不含命中特效、动态状态与充能爆发等 2D 特色机制');
+  await expect(page.locator('[data-t="duel-tab-note"]')).toContainText('理论用时与 DPS 不计接近、高地和动态机制');
 
-  // 高地启用态保留「不含高地坡度倍率」锁定子句
+  // 高地启用态保留平地基线说明
   await openHash('/duel?a=2564.Muisca.4.f.&b=492.Britons.4.f.&m=1&el=a', { ready: '#duel-res' });
-  await expect(page.locator('[data-t="duel-tab-note"]')).toContainText('不含高地坡度倍率');
+  await expect(page.locator('[data-t="duel-tab-note"]')).toContainText('仍为平地基线');
 
   // 3. 吴国剑士 vs 日本冠军：低血变身 + 战斗生命回复双绿卡 + 事件节点 + 图例
   await openHash('/duel?a=1974.Wu.4.f.&b=567.Japanese.4.f.&m=n&na=20&nb=20', { ready: '#duel-res' });
@@ -91,7 +92,9 @@ test('AC-3: 伤员/低血/阵亡动态状态（格查群战与 1v1 诚实态、�
   await expect(greenWu).toContainText('战斗生命回复');
   await expect(page.locator('[data-t="pk-unmodeled"]')).toHaveCount(0);
   await expect(page.locator('[data-t="replay-legend-low-hp-transform"]')).toBeVisible();
-  await expect(page.locator('.br-marker', { hasText: 'A 首次低血变身' }).first()).toBeVisible();
+  await page.locator('[data-t="replay-marker-more"]').click();
+  await expect(page.getByRole('dialog', { name: '关键节点' }).locator('button', { hasText: 'A 首次低血变身' }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // 4. 丹麦冠军 + 哈马思克 & 马普切科那
   await openHash('/duel?a=567.Danes.4.f.&b=567.Japanese.4.f.&m=n&na=20&nb=20', { ready: '#duel-res' });

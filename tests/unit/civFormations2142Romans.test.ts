@@ -6,6 +6,7 @@ import { projectFormationRoutes, type FormationRouteView } from '../../src/domai
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const FIRST_WEAKNESS = '罗马无重投和手推炮，重弩怕敌重投与火炮。可转罗马军配百夫长。未建城堡时，已有骑士线且有余金可补重装骑士';
 const SECOND_WEAKNESS = '近战怕枪弓拉扯与分割，百夫长少时难压制。城堡队列忙时先查野战军，未研究就不计训练提速和冲锋';
@@ -53,15 +54,23 @@ function expectRomansProduction(view: FormationRouteView, href: string, rows: { 
 describe('Romans formation transition guidance', () => {
   it('locks route order, exact weaknesses, entity links and unchanged default tool projections', async () => {
     const romans = civFormationContent.find((entry) => entry.civ === 'Romans');
-    const [scorpion, legionary] = romans?.routes ?? [];
+    const [scorpion, legionary] = legacyFormationRoutes(romans?.routes ?? []);
     if (!romans || !scorpion || !legionary) throw new Error('missing Romans formation routes');
-    expect(romans.routes.map((route) => route.id)).toEqual(['romans-halberdier-heavy-scorpion', 'romans-legionary-centurion-push']);
+    expect(romans.routes.map((route) => route.id)).toEqual([
+      'romans-halberdier-heavy-scorpion',
+      'romans-legionary-centurion-push',
+      'romans-feudal-men-at-arms',
+      'romans-castle-swordsman-scorpions',
+    ]);
     expect(scorpion).toMatchObject({
       id: 'romans-halberdier-heavy-scorpion',
       title: '双倍甲长戟兵＋弩炮科技重型弩炮',
       age: 4,
       units: { core: [359, 542] },
       weakness: FIRST_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '保弩炮逐级升级，长戟挡骑。被重投和炮压时分散，已有骑士可补重骑；有城堡再考虑罗马军配百夫长。野战军未研不计提速。',
     });
     expect(FIRST_WEAKNESS).toHaveLength(51);
     expect(legionary).toMatchObject({
@@ -70,6 +79,9 @@ describe('Romans formation transition guidance', () => {
       age: 4,
       units: { core: [1793, 1792] },
       weakness: SECOND_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2142,
     });
     expect(SECOND_WEAKNESS).toHaveLength(45);
     expect([scorpion.techs, scorpion.buildings, scorpion.candidate, legionary.techs, legionary.buildings, legionary.candidate]).toEqual([
@@ -81,7 +93,7 @@ describe('Romans formation transition guidance', () => {
       undefined,
     ]);
 
-    const [scorpionView, legionaryView] = await projectFormationRoutes('Romans', romans.routes, catalog);
+    const [scorpionView, legionaryView] = await projectFormationRoutes('Romans', legacyFormationRoutes(romans.routes), catalog);
     if (!scorpionView?.duelHref || !scorpionView.productionHref || !legionaryView?.duelHref || !legionaryView.productionHref) {
       throw new Error('missing Romans formation projection links');
     }

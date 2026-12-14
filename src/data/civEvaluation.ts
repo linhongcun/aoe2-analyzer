@@ -9,18 +9,27 @@ import evalA3FullUrl from '../../data/game/civ_evaluation_a3_full.json?url';
 import evalA3NoneUrl from '../../data/game/civ_evaluation_a3_none.json?url';
 import evalA4NoneUrl from '../../data/game/civ_evaluation_a4_none.json?url';
 import evalA4FullUrl from '../../data/game/civ_evaluation.json?url';
-import { DEFAULT_LAND_SLICE, landSliceKey, type CivEvaluationData, type EvalAge, type EvalTheater, type GoldState, type LandEvalSliceKey } from '../domain/civEvaluationTypes';
+import {
+  DEFAULT_LAND_SLICE,
+  landSliceKey,
+  type CivEvaluationData,
+  type EvalAge,
+  type EvalTheater,
+  type GoldState,
+  type LandEvalSliceKey,
+} from '../domain/civEvaluationTypes';
 
-export function createEvalSliceStore<K extends string, T>(cfg: {
-  urls: Readonly<Record<K, string>>;
-  theater: EvalTheater;
-  label: string;
-}) {
+export function createEvalSliceStore<K extends string, T>(cfg: { urls: Readonly<Record<K, string>>; theater: EvalTheater; label: string }) {
   const pending = new Map<K, Promise<T>>();
   const resolved = new Map<K, T>();
 
   const assertPayload = (value: unknown, expected: { age: EvalAge; goldState: GoldState }): T => {
-    const v = value as { schemaVersion?: unknown; meta?: { slice?: { age?: unknown; goldState?: unknown; theater?: unknown } }; axes?: unknown; civs?: unknown } | null;
+    const v = value as {
+      schemaVersion?: unknown;
+      meta?: { slice?: { age?: unknown; goldState?: unknown; theater?: unknown } };
+      axes?: unknown;
+      civs?: unknown;
+    } | null;
     if (
       !v ||
       typeof v !== 'object' ||
@@ -56,7 +65,7 @@ export function createEvalSliceStore<K extends string, T>(cfg: {
       const inflight = pending.get(key);
       if (inflight) return inflight;
     }
-    const request = fetch(cfg.urls[key])
+    const request = fetch(cfg.urls[key], reload ? { cache: 'reload' } : undefined)
       .then(async (response) => {
         if (!response.ok) throw new Error(`${cfg.label}读取失败`);
         const parsed = assertPayload(await response.json(), expected);
@@ -87,7 +96,10 @@ export const clearCivEvaluationSlice = (key: LandEvalSliceKey): void => landStor
 
 export function loadCivEvaluation(reload?: boolean): Promise<CivEvaluationData>;
 export function loadCivEvaluation(slice: { age: EvalAge; goldState: GoldState }, reload?: boolean): Promise<CivEvaluationData>;
-export function loadCivEvaluation(sliceOrReload: boolean | { age: EvalAge; goldState: GoldState } = DEFAULT_LAND_SLICE, reload = false): Promise<CivEvaluationData> {
+export function loadCivEvaluation(
+  sliceOrReload: boolean | { age: EvalAge; goldState: GoldState } = DEFAULT_LAND_SLICE,
+  reload = false,
+): Promise<CivEvaluationData> {
   const isBool = typeof sliceOrReload === 'boolean';
   const slice = isBool ? DEFAULT_LAND_SLICE : sliceOrReload;
   return landStore.load(landSliceKey(slice.age, slice.goldState), slice, isBool ? sliceOrReload : reload);
@@ -133,7 +145,7 @@ export function useCivEvaluation(
   useEffect(() => {
     if (!enabled || useInitial || landStore.peek(key)) return;
     let active = true;
-    loadCivEvaluation({ age, goldState }, false).then(
+    loadCivEvaluation({ age, goldState }, sliceRetryCount > 0).then(
       (loaded) => active && setState({ key, data: loaded, error: false }),
       () => active && setState({ key, data: null, error: true }),
     );

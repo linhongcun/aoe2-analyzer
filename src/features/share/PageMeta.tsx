@@ -48,7 +48,7 @@ export default function PageMeta({
     const image = ['civ', 'build'].includes(meta.kind ?? '') ? key.slice(1).replaceAll('/', '-') : 'default';
     set('og:image', new URL(`og/${image}.png`, document.baseURI).href, true);
   }, [meta, pathname, search, key]);
-  if (!['unit', 'tech', 'civ'].includes(meta.kind ?? '')) return null;
+  if (meta.kind !== 'civ') return null;
   return (
     <div className="page-share">
       <ShareImage title={meta.title} stats={meta.stats!} icon={meta.icon} note={meta.note!} />

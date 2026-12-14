@@ -5,9 +5,11 @@
 import type { Core } from '../../data';
 import type { BuildOrder, Task } from '../buildOrder';
 import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from '../buildSim';
+import type { OpeningLedgerSummary, SimCashflowEvent } from '../buildSimLedgerTypes';
 import type { BuildSimLedgerOptions } from '../buildHarassmentTypes';
 import type { MineCapsInput } from '../buildMineDepletion';
-import type { DistanceTier, MapHerdPresetId } from '../mapModelTypes';
+import type { DistanceTier, MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
+import type { InitialSetupConfig, NoLegalActionDiagnosis, ResolvedOpeningState } from '../sandboxStartConfig';
 import type { Trees } from '../types';
 import type {
   CustomMarketGoal,
@@ -41,6 +43,8 @@ export interface CustomBuildPlannerContext {
   eco?: EcoData;
   /** 可选，缺省由 core.units 的 up 字段派生 */
   upgrades?: UpgradeData;
+  /** 可选测试注入钩子：覆盖按 mapId 查询的物理模型，零篡改全局单例 */
+  readonly mapModelOverride?: MapPhysicalModel;
 }
 
 export interface MilestoneBuildingGoal {
@@ -98,8 +102,10 @@ export interface CustomBuildGoal {
   market?: CustomMarketGoal;
   feudalTransition?: FeudalTransitionGoal | null;
   maxIterations?: number;
-  /** 可选两段式纵深观察终点（秒：720–1800，帝王目标可至 2100；缺省走常规 3 批稳态，issue 1955） */
+  /** 可选两段式纵深观察终点（秒：720–1800，帝王目标可至 2100；缺省走常规 3 批稳态） */
   horizonSec?: number;
+  /** 可选开局条件与初态手改覆盖（缺省为标准开局无覆盖） */
+  opening?: InitialSetupConfig;
 }
 
 export interface NormalizedCustomBuildGoal {
@@ -120,6 +126,7 @@ export interface NormalizedCustomBuildGoal {
   requiredBuildings: MilestoneBuildingGoal[];
   notes: string[];
   horizonSec?: number;
+  opening: ResolvedOpeningState;
 }
 
 export interface GoalValidationError {
@@ -140,9 +147,17 @@ export interface GoalValidationError {
     | 'override_conflict'
     | 'invalid_market'
     | 'invalid_feudal_transition'
-    | 'invalid_horizon';
+    | 'invalid_horizon'
+    | 'black_forest_unverified_water'
+    | 'black_forest_unreachable_resource';
   field: string;
   messageZh: string;
+  readonly headlineZh?: string;
+  readonly focusAnchor?: {
+    readonly section: 'buildings' | 'production' | 'techs' | 'targetAge' | 'market';
+    readonly rowIndex?: number;
+    readonly entityId?: number;
+  };
 }
 
 export type ValidationResult = { ok: true; normalized: NormalizedCustomBuildGoal } | { ok: false; errors: GoalValidationError[] };
@@ -161,7 +176,7 @@ export interface PopSnapshot {
 }
 
 export interface CustomMilestones {
-  startingMilitary: 1;
+  startingMilitary: number;
   feudalClick: { at: number; pop: PopSnapshot } | null;
   feudalReach: { at: number; pop: PopSnapshot } | null;
   castleClick: { at: number; pop: PopSnapshot } | null;
@@ -305,7 +320,7 @@ export interface IterationTraceRow {
 
 export interface CustomBuildPlanResult {
   schemaVersion: typeof CUSTOM_BUILD_SCHEMA_VERSION;
-  status: 'feasible' | 'infeasible' | 'invalid_goal';
+  status: 'feasible' | 'infeasible' | 'invalid_goal' | 'no_legal_action';
   goal: NormalizedCustomBuildGoal | CustomBuildGoal;
   errors: GoalValidationError[];
   order: BuildOrder | null;
@@ -322,10 +337,16 @@ export interface CustomBuildPlanResult {
   iterationTrace?: IterationTraceRow[];
   bestAttempt: PlanAttemptSummary | null;
   assumptions: string[];
-  /** 阶段 2 锁定无骚扰基线流程叠加骚扰重放时为 true（issue 1954） */
+  /** 阶段 2 锁定无骚扰基线流程叠加骚扰重放时为 true */
   readonly replayedLockedBaseline?: boolean;
-  /** 终态完整重放所用的 CustomSimOptions，供 A/B 同刻账本补采原样复现（issue 1954 · TRD v2 P1-4） */
+  /** 终态完整重放所用的 CustomSimOptions，供同刻账本补采原样复现 */
   readonly simOptions?: CustomSimOptions;
+  /** 通用无城无法开始时的缺口与恢复诊断 */
+  readonly noLegalAction?: NoLegalActionDiagnosis | null;
+  /** 首步开局收支对账摘要 */
+  readonly openingLedger?: OpeningLedgerSummary | null;
+  /** 完整收支事件账本 */
+  readonly cashflowEvents?: readonly SimCashflowEvent[] | null;
 }
 
 export interface NaturalFoodConfig {
@@ -360,6 +381,8 @@ export interface BuilderPlan {
   builders: number;
   fromPriority: Task[];
   returnPlan?: Partial<Record<Task, number>>;
+  /** 仅作用于 0-TC 首座城镇中心施工，避免与城堡时代额外 TC 共用 buildingId 109 时误覆盖返工岗位 */
+  onlyBeforeFirstTc?: boolean;
 }
 
 export interface CustomSimOptions extends BuildSimLedgerOptions {
@@ -367,6 +390,8 @@ export interface CustomSimOptions extends BuildSimLedgerOptions {
   skipErrorBand?: boolean;
   /** 内部复用主模拟结果（仅当与误差带配置一致时跳过重复主跑）。 */
   reuseMainTimeline?: BuildTimeline;
+  opening?: ResolvedOpeningState;
+  recordCashflow?: boolean;
   maxTimeSec?: number;
   useConstructionTcTime?: boolean;
   constructionTcBuildTime?: number;
@@ -445,6 +470,10 @@ export interface CustomTimelineTrace {
   activeTcCount: number;
   preTargetAgePopBlockSec: number;
   darkMaxSingleTcIdleSec: number;
+  /** 仅非标准开局扣除开场物理必然等待窗口后的有效评估指标（原始字段如实保留） */
+  effectiveTcIdleTotal?: number;
+  effectiveDarkMaxSingleTcIdleSec?: number;
+  effectivePreTargetAgePopBlockSec?: number;
   steadyObserverVils: number;
   observationEndAt: number;
   landingVillagers?: Record<Res, number>;

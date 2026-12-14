@@ -1,31 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildFormationsShareUrl } from '../../../domain/formationRoute';
+import { buildFormationsShareUrl, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { Icon } from '../../../shared/ui/Icon';
 
 interface FormationCopyLinkProps {
-  readonly civ: string;
-  readonly routeId: string;
+  readonly shareParams: FormationsSearchParams;
+  readonly disabled?: boolean;
+  readonly disabledHint?: string;
 }
 
 interface CopyState {
-  readonly targetKey: string;
   readonly mode: 'idle' | 'copied' | 'fallback';
   readonly fallbackUrl: string;
 }
 
-export function FormationCopyLink({ civ, routeId }: FormationCopyLinkProps) {
-  const targetKey = `${civ}:${routeId}`;
-  const [copyState, setCopyState] = useState<CopyState>({ targetKey, mode: 'idle', fallbackUrl: '' });
+export function FormationCopyLink({ shareParams, disabled = false, disabledHint }: FormationCopyLinkProps) {
+  const [copyState, setCopyState] = useState<CopyState>({ mode: 'idle', fallbackUrl: '' });
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const copySeqRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const mode = copyState.targetKey === targetKey ? copyState.mode : 'idle';
-  const fallbackUrl = copyState.targetKey === targetKey ? copyState.fallbackUrl : '';
+  const mode = disabled ? 'idle' : copyState.mode;
+  const fallbackUrl = copyState.fallbackUrl;
 
   useEffect(() => {
-    clearTimeout(timerRef.current);
-    return () => clearTimeout(timerRef.current);
-  }, [targetKey]);
+    return () => {
+      copySeqRef.current += 1;
+      clearTimeout(timerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (mode !== 'fallback') return;
@@ -34,19 +36,25 @@ export function FormationCopyLink({ civ, routeId }: FormationCopyLinkProps) {
   }, [mode, fallbackUrl]);
 
   const handleCopy = async () => {
+    if (disabled) return;
     clearTimeout(timerRef.current);
-    const url = buildFormationsShareUrl(document.baseURI, { civ, route: routeId });
+    const requestSeq = ++copySeqRef.current;
+    setCopyState({ mode: 'idle', fallbackUrl: '' });
+    const url = buildFormationsShareUrl(document.baseURI, shareParams);
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
         throw new Error('Clipboard API unavailable');
       }
       await navigator.clipboard.writeText(url);
-      setCopyState({ targetKey, mode: 'copied', fallbackUrl: '' });
+      if (copySeqRef.current !== requestSeq) return;
+      setCopyState({ mode: 'copied', fallbackUrl: '' });
       timerRef.current = setTimeout(() => {
-        setCopyState((prev) => (prev.targetKey === targetKey ? { targetKey, mode: 'idle', fallbackUrl: '' } : prev));
+        if (copySeqRef.current !== requestSeq) return;
+        setCopyState({ mode: 'idle', fallbackUrl: '' });
       }, 2000);
     } catch {
-      setCopyState({ targetKey, mode: 'fallback', fallbackUrl: url });
+      if (copySeqRef.current !== requestSeq) return;
+      setCopyState({ mode: 'fallback', fallbackUrl: url });
     }
   };
 
@@ -56,23 +64,25 @@ export function FormationCopyLink({ civ, routeId }: FormationCopyLinkProps) {
         type="button"
         className={`formation-copy-btn${mode === 'copied' ? ' is-copied' : ''}`}
         data-testid="formation-copy-link"
+        disabled={disabled}
+        title={disabled ? (disabledHint ?? '请先更正冲突参数后再复制链接') : undefined}
         onClick={() => void handleCopy()}
       >
         <Icon name={mode === 'copied' ? 'check' : 'copy'} />
-        <span>{mode === 'copied' ? '已复制' : '复制路线链接'}</span>
+        <span>{mode === 'copied' ? '已复制方案链接。' : '复制方案链接'}</span>
       </button>
       <span className="sr-only" role="status" aria-live="polite">
-        {mode === 'copied' ? '路线链接已复制' : ''}
+        {mode === 'copied' ? '已复制方案链接。' : ''}
       </span>
       {mode === 'fallback' && (
         <div className="formation-copy-fallback" data-testid="formation-copy-fallback">
-          <p className="formation-copy-fallback-label">自动复制失败，请手动复制</p>
+          <p className="formation-copy-fallback-label">请手动复制</p>
           <input
             ref={inputRef}
             type="text"
             readOnly
             className="formation-copy-input"
-            aria-label="路线链接"
+            aria-label="方案链接"
             value={fallbackUrl}
             onFocus={(event) => event.currentTarget.select()}
             onClick={(event) => event.currentTarget.select()}

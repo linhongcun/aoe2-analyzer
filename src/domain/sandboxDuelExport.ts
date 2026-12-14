@@ -10,7 +10,7 @@ import { planOpponentSide, planSnapshotSide } from './sandboxDuelSidePlan';
 import type { SandboxDuelBlocker, SandboxDuelExportInput, SandboxDuelExportResult } from './sandboxDuelTypes';
 import { makeSimContext } from './simulator';
 
-export { timelineEndSec } from './sandboxSnapshot';
+export { effectiveTimelineEndSec, timelineEndSec } from './sandboxSnapshot';
 export {
   civSupportsSnapshotUnits,
   computeStandardOpponentTechIds,
@@ -28,7 +28,7 @@ export {
   reconcileSandboxDuelOverrides,
   scaleRowsToCap,
 } from './sandboxDuelCore';
-export { extractTimelineKeyNodes, findDefaultSnapshotSec, findFirstCombatUnitTime } from './sandboxDuelTimeline';
+export { extractTimelineKeyNodes, findDefaultSnapshotSec, findFirstCombatUnitTime, lastCombatBatchDoneAt } from './sandboxDuelTimeline';
 export type {
   BenchmarkOpponentPreset,
   CivSnapshotSupportResult,

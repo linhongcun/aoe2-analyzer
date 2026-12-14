@@ -4,6 +4,7 @@
  */
 import type { HarassmentTimelineWindow } from '../../domain/buildHarassmentTypes';
 import type { TimelineSeriesSample } from '../../domain/buildSim';
+import { formatSandboxClock } from '../../domain/sandboxDuelCore';
 import { Icon } from '../../shared/ui/Icon';
 import {
   AGE_FULL_ZH,
@@ -64,7 +65,7 @@ export function TimelineChartReadout({
     <div className="tlc-readout" data-testid="tl-readout">
       <div className="tlc-readout-head">
         <div className="tlc-readout-clock">
-          <strong className="tlc-clock num nw">约 {mmss(activeSec)}</strong>
+          <strong className="tlc-clock num nw">{formatSandboxClock(activeSec)}</strong>
           <span className="tlc-age-badge">{AGE_FULL_ZH[sample.reachedAge]}</span>
           <span className={`tlc-mode-pill${cursorMode === 'locked' ? ' is-locked' : ''}`}>{modeBadgeZh}</span>
           {inHorizonTail && <span className="tlc-ext-pill">纵深延展段（动态配工）</span>}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
 import { isUnmodifiedPrimaryClick, type HistoryState } from './useCivBonusReturn';
@@ -12,6 +12,7 @@ export interface CivToolSnapshot {
   civ: string;
   targetTestId: string;
   destinationPath: string;
+  destinationHash?: string;
   scrollY: number;
 }
 
@@ -56,11 +57,12 @@ function removeConsumedAt(route: RouteIdentity) {
 export function matchesCivToolReturn(
   snapshot: CivToolSnapshot,
   current: { civ: string; key: string; pathname: string; search: string; hash: string },
-  previous: { idx: number | null | undefined; pathname?: string } | undefined,
+  previous: { idx: number | null | undefined; pathname?: string; hash?: string } | undefined,
   history: HistoryState | null,
 ): boolean {
   const currentIdx = typeof history?.idx === 'number' ? history.idx : null;
   const idxMatches = snapshot.sourceIdx === null ? currentIdx === null : currentIdx === snapshot.sourceIdx && previous?.idx === snapshot.sourceIdx + 1;
+  const hashMatches = snapshot.destinationHash ? previous?.hash === snapshot.destinationHash : true;
   return (
     snapshot.civ === current.civ &&
     snapshot.sourceKey === current.key &&
@@ -68,9 +70,12 @@ export function matchesCivToolReturn(
     snapshot.sourceSearch === current.search &&
     snapshot.sourceHash === current.hash &&
     idxMatches &&
-    previous?.pathname === snapshot.destinationPath
+    previous?.pathname === snapshot.destinationPath &&
+    hashMatches
   );
 }
+
+const USER_INTERRUPT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 export function useCivToolReturn(civ: string) {
   const location = useLocation();
@@ -78,6 +83,7 @@ export function useCivToolReturn(civ: string) {
   const previous = usePreviousHistoryEntry();
   const current: RouteIdentity = { civ, key: location.key, pathname: location.pathname, search: location.search, hash: location.hash };
   const currentRoute = useRef<RouteIdentity>(current);
+  const [notice, setNotice] = useState('');
 
   const matching =
     navigation === 'POP'
@@ -92,7 +98,10 @@ export function useCivToolReturn(civ: string) {
   useLayoutEffect(() => {
     const route: RouteIdentity = { civ, key: location.key, pathname: location.pathname, search: location.search, hash: location.hash };
     const priorRoute = currentRoute.current;
-    if (!sameRoute(priorRoute, route)) removeConsumedAt(priorRoute);
+    if (!sameRoute(priorRoute, route)) {
+      removeConsumedAt(priorRoute);
+      setNotice('');
+    }
     currentRoute.current = route;
     if (arrivalOwner && !sameRoute(arrivalOwner.route, route)) {
       removeConsumedAt(arrivalOwner.route);
@@ -102,7 +111,20 @@ export function useCivToolReturn(civ: string) {
     arrivalOwner = { route, snapshot: matching };
     if (consumedSnapshots.has(matching)) return;
 
-    const frame = requestAnimationFrame(() => {
+    let cancelled = false;
+    let settleTimer = 0;
+    let settleObserver: ResizeObserver | undefined;
+    const stopSettle = () => {
+      cancelled = true;
+      settleObserver?.disconnect();
+      settleObserver = undefined;
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = 0;
+      for (const evt of USER_INTERRUPT_EVENTS) window.removeEventListener(evt, stopSettle);
+    };
+
+    const applyPositionAndFocus = (initial: boolean) => {
+      if (cancelled) return;
       const arrived = currentRoute.current;
       const history = window.history.state as HistoryState | null;
       const currentIdx = typeof history?.idx === 'number' ? history.idx : null;
@@ -117,9 +139,18 @@ export function useCivToolReturn(civ: string) {
         return;
       window.scrollTo(0, matching.scrollY);
       const target = document.querySelector<HTMLElement>(`[data-testid="${matching.targetTestId}"]`);
-      const fallback = document.getElementById('civ-more-title') ?? document.querySelector<HTMLElement>('#more h2');
+      const fallback = matching.targetTestId === 'civ-head-techtree'
+        ? document.querySelector<HTMLElement>('#identity h1')
+        : matching.targetTestId.startsWith('civ-profile-tool-')
+          ? (document.getElementById('civ-profile-title') ?? document.getElementById('civ-more-title'))
+          : (document.getElementById('civ-more-title') ?? document.querySelector<HTMLElement>('#more h2'));
       const focusEl = target ?? fallback;
-      focusEl?.focus({ preventScroll: true });
+      if (!target && initial && matching.targetTestId !== 'civ-head-techtree') {
+        setNotice('原入口已不可用，已返回工具。');
+      }
+      if (initial || document.activeElement === document.body || document.activeElement === focusEl) {
+        focusEl?.focus({ preventScroll: true });
+      }
       if (focusEl) {
         const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
         const chapterNav = document.querySelector<HTMLElement>('nav.civ-chapters');
@@ -129,9 +160,30 @@ export function useCivToolReturn(civ: string) {
         if (rect.top < safeTop) window.scrollBy(0, rect.top - safeTop);
         else if (rect.bottom > window.innerHeight - 12) window.scrollBy(0, rect.bottom - window.innerHeight + 12);
       }
+    };
+
+    const frame = requestAnimationFrame(() => {
+      applyPositionAndFocus(true);
       consumedSnapshots.add(matching);
+      if (cancelled || typeof ResizeObserver === 'undefined') return;
+      const readRoot = document.querySelector<HTMLElement>('.civ-read');
+      if (!readRoot) return;
+      for (const evt of USER_INTERRUPT_EVENTS) window.addEventListener(evt, stopSettle, { passive: true, once: true });
+      let lastHeight = readRoot.getBoundingClientRect().height;
+      settleObserver = new ResizeObserver(() => {
+        if (cancelled) return;
+        const nextHeight = readRoot.getBoundingClientRect().height;
+        if (Math.abs(nextHeight - lastHeight) < 1) return;
+        lastHeight = nextHeight;
+        applyPositionAndFocus(false);
+      });
+      settleObserver.observe(readRoot);
+      settleTimer = window.setTimeout(stopSettle, 1200);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      stopSettle();
+    };
   }, [civ, location.hash, location.key, location.pathname, location.search, matching]);
 
   useEffect(() => {
@@ -146,7 +198,7 @@ export function useCivToolReturn(civ: string) {
     };
   }, []);
 
-  const captureClick = useCallback((targetTestId: string, destinationPath: string) => {
+  const captureClick = useCallback((targetTestId: string, destinationPath: string, destinationHash?: string) => {
     return (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.defaultPrevented || !isUnmodifiedPrimaryClick(event)) return;
       const history = window.history.state as HistoryState | null;
@@ -161,6 +213,7 @@ export function useCivToolReturn(civ: string) {
         civ: source.civ,
         targetTestId,
         destinationPath,
+        ...(destinationHash ? { destinationHash } : {}),
         scrollY: window.scrollY,
       };
       const existing = snapshots.findIndex((item) => item.sourceKey === snapshot.sourceKey);
@@ -170,5 +223,5 @@ export function useCivToolReturn(civ: string) {
     };
   }, []);
 
-  return { ownsRestore, captureClick };
+  return { ownsRestore, captureClick, notice };
 }

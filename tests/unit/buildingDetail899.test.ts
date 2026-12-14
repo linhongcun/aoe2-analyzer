@@ -273,11 +273,13 @@ describe('建筑详情视图（#899）', () => {
     expect(techCollapsedIds).toEqual([82]);
   });
 
-  it('建筑详情走统一建筑折后口径，不直接硬编码单位折扣，也不把暂未计算写成结果', () => {
+  it('建筑详情走统一建筑有效造价口径，不直接硬编码单位折扣，也不把暂未计算写成结果', () => {
     const detail = readFileSync('src/features/buildings/components/BuildingDetail.tsx', 'utf8');
+    const condition = readFileSync('src/domain/buildingConditionState.ts', 'utf8');
     const simulator = readFileSync('src/features/buildings/components/BuildingSimulator.tsx', 'utf8');
     expect(simulator).not.toContain('compactApproxNote');
-    expect(detail).toContain('buildingDiscountView');
+    expect(detail).toContain('resolveBuildingCondition');
+    expect(condition).toContain('buildSimEffectiveCost');
     expect(detail).not.toMatch(/discountedCost|costDiscount/);
     expect(detail).not.toContain('features/duel');
     expect(detail).not.toMatch(/civs\.length\s*<=\s*4/);
@@ -309,18 +311,28 @@ describe('建筑详情视图（#899）', () => {
     expect(buildingHealingEntry(82, 'Britons')).toBe('/garrison-healing?from=building&b=82&civ=Britons');
 
     const detail = readFileSync('src/features/buildings/components/BuildingDetail.tsx', 'utf8');
+    const sidebar = readFileSync('src/features/buildings/components/BuildingCostSidebarCard.tsx', 'utf8');
+    const portrait = readFileSync('src/features/buildings/components/BuildingPeakPortrait.tsx', 'utf8');
+    const condition = readFileSync('src/domain/buildingConditionState.ts', 'utf8');
     const detailView = readFileSync('src/domain/buildingDetailView.ts', 'utf8');
     const healingData = readFileSync('src/domain/garrisonHealingData.ts', 'utf8');
-    for (const src of [detail, detailView, healingData]) {
+    for (const src of [detail, sidebar, portrait, condition, detailView, healingData]) {
       const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
-      expect(code).not.toMatch(/useTrees|loadTrees|trees\.json|garrisonGeneral|garrison_general\.json/);
+      expect(code).not.toMatch(/garrisonGeneral|garrison_general\.json/);
+      expect(code).not.toMatch(/import\s+(?!type\b)[^;]*garrisonHealing['"]/);
     }
+    for (const src of [detailView, healingData]) {
+      const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+      expect(code).not.toMatch(/useTrees|loadTrees|trees\.json/);
+    }
+    const detailCode = detail.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    expect(detailCode).not.toMatch(/useTrees|trees\.json/);
+    expect(detailCode).toContain('useLazyResource(treesCache, loadTrees, shouldLoadTrees)');
   });
 });
 
-describe('建筑提供人口锚点（#1751 自 housing743 迁移）', () => {
+describe('建筑提供人口锚点（自 housing743 迁移）', () => {
   it('房屋类建筑人口数据与 #pop 锚点保留，指南互链已移除', () => {
-    // Issue 1751：housing 指南卡随 game-guide 退役；提供人口数据仍在建筑详情页人口卡展示，#pop 锚点定位保留。
     const locked = [
       [70, 5],
       [109, 5],
@@ -330,12 +342,14 @@ describe('建筑提供人口锚点（#1751 自 housing743 迁移）', () => {
       [1251, 20],
     ] as const;
     for (const [id, pop] of locked) expect(building(id).pop, `building ${id}`).toBe(pop);
-    const source = readFileSync('src/features/buildings/components/BuildingDetail.tsx', 'utf8');
-    expect(source).toContain("const POP_ANCHOR = 'pop'");
-    expect(source).toContain('id={POP_ANCHOR}');
-    expect(source).toContain('scrollIntoView');
-    expect(source).not.toContain('HousingGuideLink');
-    expect(source).not.toContain('game-guide');
+    const detailSource = readFileSync('src/features/buildings/components/BuildingDetail.tsx', 'utf8');
+    const controllerSource = readFileSync('src/features/buildings/useBuildingDetailController.ts', 'utf8');
+    const portraitSource = readFileSync('src/features/buildings/components/BuildingPeakPortrait.tsx', 'utf8');
+    expect(portraitSource).toContain("const POP_ANCHOR = 'pop'");
+    expect(portraitSource).toContain('id={POP_ANCHOR}');
+    expect(controllerSource).toContain('scrollIntoView');
+    expect(detailSource + controllerSource + portraitSource).not.toContain('HousingGuideLink');
+    expect(detailSource + controllerSource + portraitSource).not.toContain('game-guide');
   });
 });
 
@@ -384,7 +398,8 @@ describe('建筑基础护甲类别（#1718）', () => {
     expect(armours.map(({ classId }) => classId)).toEqual([26, 999, 0]);
     const html = render(armours);
     expect(html).toContain('<details');
-    expect(html).toContain('<summary aria-label="基础护甲类别">');
+    expect(html).toContain('<summary><span>基础护甲类别</span>');
+    expect(html).not.toMatch(/<summary[^>]*aria-label=/);
     expect(html).toContain('<table class="bd-armour-table" aria-label="基础护甲类别">');
     expect(html).toContain('<th scope="col">编号</th>');
     expect(html).toContain('<th scope="col">类别</th>');

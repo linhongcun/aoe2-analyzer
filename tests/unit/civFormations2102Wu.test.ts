@@ -6,6 +6,7 @@ import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const RANGED_ID = 'wu-ranged-by-opponent';
 const FRONTLINE_ID = 'wu-jian-heiguang-frontline';
@@ -25,6 +26,9 @@ const BASELINE_WU_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [], choices: [[492], [6]] },
     weakness: RANGED_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    when: '存弓升劲弩打步兵；弓压重可整组改精矛。已有劲弩对纯骑可选原单长戟护弓，敌骑有弓掩护时不能照搬。',
   },
   {
     id: FRONTLINE_ID,
@@ -32,19 +36,22 @@ const BASELINE_WU_ROUTES: CivFormationRoute[] = [
     age: 4,
     units: { core: [], choices: [[1974], [1946]] },
     weakness: FRONTLINE_WEAKNESS,
+
+    playbook: 'imperial-main-force',
+    reviewIssue: 2102,
   },
 ];
 
 function requireWu() {
   const wu = civFormationContent.find((entry) => entry.civ === 'Wu');
-  const [ranged, frontline, halbArb] = wu?.routes ?? [];
+  const [ranged, frontline, halbArb] = legacyFormationRoutes(wu?.routes ?? []);
   if (!wu || !ranged || !frontline || !halbArb) throw new Error('missing Wu formation routes');
   return { wu, ranged, frontline, halbArb };
 }
 
 async function requireWuViews() {
   const { wu } = requireWu();
-  const [ranged, frontline, halbArb] = await projectFormationRoutes('Wu', wu.routes, catalog);
+  const [ranged, frontline, halbArb] = await projectFormationRoutes('Wu', legacyFormationRoutes(wu.routes), catalog);
   if (!ranged?.duelHref || !ranged.productionHref || !frontline?.duelHref || !frontline.productionHref || !halbArb?.duelHref || !halbArb.productionHref) {
     throw new Error('missing Wu formation projection links');
   }
@@ -84,9 +91,15 @@ function projectionFacts(view: FormationRouteView) {
 describe('Wu halberdier-arbalester anti-cavalry formation', () => {
   it('locks exact route order, formal status, untouched first two routes and the appended route field by field', () => {
     const { wu, ranged, frontline, halbArb } = requireWu();
-    expect(wu.routes.map((route) => route.id)).toEqual([RANGED_ID, FRONTLINE_ID, HALB_ARB_ID]);
-    expect(wu.routes.map((route) => route.age)).toEqual([4, 4, 4]);
-    expect(wu.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(wu.routes.map((route) => route.id)).toEqual([
+      'wu-ranged-by-opponent',
+      'wu-jian-heiguang-frontline',
+      'wu-halberdier-arbalester',
+      'wu-feudal-archers',
+      'wu-castle-crossbowmen',
+    ]);
+    expect(wu.routes.map((route) => route.age)).toEqual([4, 4, 4, 2, 3]);
+    expect(wu.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(ranged).toEqual(BASELINE_WU_ROUTES[0]);
     expect(frontline).toEqual(BASELINE_WU_ROUTES[1]);
     expect(halbArb).toEqual({
@@ -95,6 +108,9 @@ describe('Wu halberdier-arbalester anti-cavalry formation', () => {
       age: 4,
       units: { core: [359, 492] },
       weakness: HALB_ARB_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2102,
     });
     expect([HALB_ARB_TITLE.length, HALB_ARB_WEAKNESS.length]).toEqual([10, 39]);
     expect('choices' in halbArb.units).toBe(false);

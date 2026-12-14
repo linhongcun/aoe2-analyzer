@@ -221,7 +221,9 @@ export function DetailChapterNav({ items, className, ariaLabel = '本页章节',
       const itemLeft = activeEl.offsetLeft;
       const itemRight = itemLeft + activeEl.offsetWidth;
       let targetLeft: number | null = null;
-      if (itemLeft < nav.scrollLeft + padLeft) {
+      if (resolvedActiveId === lastId) {
+        targetLeft = maxLeft;
+      } else if (itemLeft < nav.scrollLeft + padLeft) {
         targetLeft = Math.max(0, itemLeft - padLeft);
       } else if (itemRight > nav.scrollLeft + nav.clientWidth - padRight) {
         targetLeft = Math.min(maxLeft, itemRight + padRight - nav.clientWidth);

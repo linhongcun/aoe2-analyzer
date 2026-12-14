@@ -511,8 +511,10 @@
   white-space: nowrap;
 }
 #duel .duel-num-input { min-height: 44px; font-family: var(--font-num); }
-#duel #duel-na, #duel #duel-nb, #duel #duel-vil, #duel #duel-min { width: 68px; }
-#duel #duel-bud { width: 96px; }
+@media (min-width: 721px) {
+  #duel #duel-na, #duel #duel-nb, #duel #duel-vil, #duel #duel-min { width: 68px; }
+  #duel #duel-bud { width: 96px; }
+}
 #duel .duel-num-input.is-invalid {
   border-color: var(--color-bad);
   background: var(--color-bad-soft);

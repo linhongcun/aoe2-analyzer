@@ -47,6 +47,8 @@ const BERBERS_BASE = {
 };
 const SHU_BASE = { civ: 'Shu', age: '4', techs: [] as string[], rows: [{ uid: '492', qty: '10' }, { uid: '359', qty: '10' }] };
 const SAXONS_BASE = { civ: 'Saxons', age: '4', techs: [] as string[], rows: [{ uid: '492', qty: '10' }, { uid: '359', qty: '10' }] };
+const calculateName = (width: number) => (width === 1280 ? '计算混编结果' : '计算');
+
 const PORT_BASE = {
   civ: 'Portuguese',
   age: '4',
@@ -139,7 +141,7 @@ test('AC1: 四例双宽勾选/重算/取消还原、逐行对读、键盘聚焦�
       await expect(page.getByTestId('mixed-result')).toHaveCount(0);
 
       // Recompute
-      await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+      await page.getByRole('button', { name: calculateName(width), exact: true }).click();
       await expect(page.getByTestId('mixed-result')).toBeVisible();
       await expect(label.locator('[data-t="mix-tech-pill"]')).toHaveText(c.pill);
 
@@ -182,7 +184,7 @@ test('AC1: 四例双宽勾选/重算/取消还原、逐行对读、键盘聚焦�
       // Uncheck & recompute restores exact initial URL and clears attribution
       await checkbox.click();
       await expect(checkbox).not.toBeChecked();
-      await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+      await page.getByRole('button', { name: calculateName(width), exact: true }).click();
       await expect(page.getByTestId('mixed-result')).toBeVisible();
       expect(page.url()).toBe(initUrl);
       await expect(label.locator('[data-t="mix-tech-pill"]')).toHaveCount(0);
@@ -217,9 +219,9 @@ test('AC2: 120-121-120 超限切换与 Worker 异常/超时回落原地重试', 
     await expect(label579.locator('[data-t="mix-tech-pill"]')).toHaveText('待重算 · 超限，将转快速解析');
 
     // Compute at 121 -> analytic fallback
-    await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+    await page.getByRole('button', { name: calculateName(width), exact: true }).click();
     await expect(page.getByTestId('mixed-result')).toBeVisible();
-    await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
+    await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
     await expect(label579.locator('[data-t="mix-tech-pill"]')).toHaveText('超限，快速解析未计入');
     await expect(page.locator('[data-t="pk-modeled-card"]')).toHaveCount(0);
     const row0 = page.getByTestId('mix-a-row-0').locator('details.mix-row-stats');
@@ -228,7 +230,7 @@ test('AC2: 120-121-120 超限切换与 Worker 异常/超时回落原地重试', 
 
     // 121 -> 120 -> recovers 2D
     await page.locator('#mix-a-qty-0').fill('110');
-    await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+    await page.getByRole('button', { name: calculateName(width), exact: true }).click();
     await expect(page.getByTestId('mixed-result')).toBeVisible();
     await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真');
     await expect(label579.locator('[data-t="mix-tech-pill"]')).toHaveText('A1 已生效');

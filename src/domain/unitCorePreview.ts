@@ -77,6 +77,8 @@ export interface UnitCorePreviewResult {
   minr: number;
   rof: UnitCoreRofPreview;
   dps: UnitPortraitDpsView;
+  rawBaseDps: number | null;
+  rawCurDps: number | null;
   radar: UnitPortraitRadarModel;
   selectableGroups: UnitCoreSelectableGroup[];
   selectedTechIds: number[];
@@ -445,6 +447,8 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
     minr: simStats.minr,
     rof,
     dps,
+    rawBaseDps: dps.baseValue,
+    rawCurDps: dps.value,
     radar,
     selectableGroups,
     selectedTechIds,

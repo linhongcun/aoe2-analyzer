@@ -42,14 +42,18 @@ test('单位目录总数、帮助口径折叠、兵种/文明/拼音筛选、精
   await page.locator('.unit-filter-empty button').click();
   await expect(page.locator('#ucnt')).toHaveText('163 / 163');
 
-  // 选文明 Mongols -> 详情链接携带 ?civ=Mongols -> 返回目录保留筛选状态
+  // 选文明 Mongols -> 卡面速览不导航、名称链携带 ?civ=Mongols -> 返回目录保留筛选状态
   await pickCiv(page, '#uciv', 'Mongols');
   await expect(page.locator('#units .unit-civ-note')).toBeVisible();
   await page.locator('#uq').fill('蒙古突骑');
   const row = page.locator('#ugrid .unit-row');
-  await expect(row).toHaveAttribute('href', '#/unit/11?civ=Mongols');
+  const nameLink = row.locator('.unit-name-link');
+  await expect(nameLink).toHaveAttribute('href', '#/unit/11?civ=Mongols');
   await expect(row.locator('[data-stat="hp"] dd')).toHaveText(String(mangudai.hp));
-  await row.click();
+  await row.locator('.unit-preview-btn').click();
+  await expect(page).toHaveURL(/#\/units/);
+  await expect(page.locator('#unit-preview')).toBeVisible();
+  await nameLink.click();
   await expect(page).toHaveURL(/#\/unit\/11\?civ=Mongols$/);
   await expect(page.locator('#unit h1')).toContainText(mangudai.zh);
   await page.getByRole('link', { name: '单位', exact: true }).first().click();
@@ -98,12 +102,12 @@ test('单位详情页头、首发版本筛选、民兵文案层级与窄屏零�
   expect(await page.locator('#ugrid .unit-row').count()).toBeGreaterThan(20);
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
 
-  // 民兵（74）基础生命 40、未计文明加成仅一处、折扣说明完整
+  // 民兵（74）基础生命 40、基础档说明与折扣说明完整
   await openHash('/unit/74', { ready: '#unit h1' });
   await expect(page.locator('#unit h1')).toContainText('民兵');
-  await expect(page.locator('[data-stat="hp"] .num')).toHaveText('40');
+  await expect(page.locator('#unit-core [data-stat="hp"] .ud-stat-val .num')).toHaveText('40');
   const body = await page.locator('#unit').innerText();
-  expect(body.match(/未计文明加成/g)).toEqual(['未计文明加成']);
+  expect(body).toContain('基础属性 · 未计文明加成');
   expect(body).toContain('目录造价，未计文明折扣，不含交互配置与模拟器科技改价。');
 
   // 390px 窄屏单位详情零溢出

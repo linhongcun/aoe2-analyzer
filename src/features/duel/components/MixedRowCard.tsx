@@ -35,6 +35,8 @@ export function MixedRowCard({
   units,
   formatUnitLabel,
   percentage,
+  qtySourceText,
+  qtyIssueText,
   hasSideErrors,
   hasUnitError,
   hasQtyError,
@@ -58,6 +60,8 @@ export function MixedRowCard({
   units: { u: Unit }[];
   formatUnitLabel: (unit: Unit) => string;
   percentage: string;
+  qtySourceText?: string;
+  qtyIssueText?: string | null;
   hasSideErrors: boolean;
   hasUnitError: boolean;
   hasQtyError: boolean;
@@ -132,19 +136,48 @@ export function MixedRowCard({
         </div>
         <label className="mix-qty" htmlFor={`${prefix}-qty-${index}`}>
           数量
-          <input
-            id={`${prefix}-qty-${index}`}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            value={row.qty}
-            className="num"
-            aria-label={`${label}第 ${index + 1} 行数量`}
-            aria-invalid={hasQtyError}
-            aria-describedby={hasQtyError ? `${prefix}-qty-${index}-error` : undefined}
-            onChange={(e) => onChangeRow({ qty: e.target.value })}
-          />
+          <span className="mix-qty-stepper">
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`减少${label}第 ${index + 1} 行数量`}
+              onClick={() => {
+                const current = /^-?\d+$/.test(row.qty) ? Number(row.qty) : 1;
+                onChangeRow({ qty: String(Math.max(1, current - 1)) });
+              }}
+            >
+              −
+            </button>
+            <input
+              id={`${prefix}-qty-${index}`}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={row.qty}
+              className="num"
+              aria-label={`${label}第 ${index + 1} 行数量`}
+              aria-invalid={hasQtyError}
+              aria-describedby={hasQtyError ? `${prefix}-qty-${index}-error` : undefined}
+              onChange={(e) => onChangeRow({ qty: e.target.value })}
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`增加${label}第 ${index + 1} 行数量`}
+              onClick={() => {
+                const current = /^-?\d+$/.test(row.qty) ? Number(row.qty) : 1;
+                onChangeRow({ qty: String(Math.min(200, current + 1)) });
+              }}
+            >
+              +
+            </button>
+          </span>
         </label>
+        {qtySourceText && (
+          <small className="mix-qty-source" data-t={`${prefix}-qty-source-${index}`}>
+            来源：{qtySourceText}
+          </small>
+        )}
         <div className="mix-ratio">
           <small>单位数占比</small>
           <strong className="num nw">{percentage}</strong>
@@ -176,6 +209,7 @@ export function MixedRowCard({
         {formatMixedIdentitySubtitle(u, row.uid, formatUnitLabel, age, input.civ)}
       </p>
       {unitErrorNode}
+      {qtyIssueText && <p className="mix-field-error" data-t={`${prefix}-qty-convert-${index}`}>{qtyIssueText}</p>}
       {qtyErrorNode}
       <details className="mix-row-stats">
         <summary>生效属性与未计入效果</summary>
@@ -279,7 +313,7 @@ export function MixedRowCard({
           以平地共享接触面与本行接敌距离判断出手资格。前排近战优先占位，后排近战有侧翼空位且完成移位后可协同出手（普通主攻击仍优先命中敌方最前存活行）；后排远程在射程内可越排输出。战斗沿用本站伤害类别、护甲与常规远程命中期望公式（目录准确度为{' '}
           <span className="num nw">0%</span> 的特殊远程攻击按每击命中主目标估算）。
         </p>
-        {hasSideErrors && <p className="mix-field-error">本方配置尚有错误，以上仅供修正时核对；不可据此生成战果。</p>}
+        {index === 0 && hasSideErrors && <p className="mix-field-error">本方配置尚有错误，以上仅供修正时核对；不可据此生成战果。</p>}
       </details>
     </div>
   );

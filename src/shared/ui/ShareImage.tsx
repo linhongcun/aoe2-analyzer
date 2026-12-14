@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { sharePageUrl, SITE_NAME } from '../../domain/sharePage';
 import { Icon } from './Icon';
 import '../styles/share.css';
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 function useDocumentTheme() {
-  const read = () => document.documentElement.dataset.theme || 'light';
+  const read = () => (typeof document === 'undefined' ? 'light' : document.documentElement.dataset.theme || 'light');
   const [theme, setTheme] = useState(read);
   useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
     const observer = new MutationObserver(() => setTheme(read()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();
@@ -20,19 +23,52 @@ export interface ShareImageProps {
   stats: [string, string | number][];
   icon?: string;
   note: string;
+  footerNote?: string;
+  copyLabel?: string;
+  /** 可选查询串覆写（例如详情页遇到非法 URL 参数时传入已清洗的静态查询串），未传时维持当前路由 search。 */
+  searchOverride?: string;
 }
 /** 与页面使用相同的文字/计算结果；只绘图，不重新推导战斗结论。 */
-export default function ShareImage({ title, stats, icon, note }: ShareImageProps) {
-  const { pathname, search } = useLocation();
+export default function ShareImage({ title, stats, icon, note, footerNote, copyLabel = '复制页面链接', searchOverride }: ShareImageProps) {
+  const { pathname, search, key: locationKey } = useLocation();
   const [generated, setGenerated] = useState<{ signature: string; baseSignature: string; data: string }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState('');
+  const [copyReceipt, setCopyReceipt] = useState<{ seq: number; kind: 'success' | 'failure' | 'unavailable'; url: string; key: string } | null>(null);
   const theme = useDocumentTheme();
   const reqIdRef = useRef(0);
-  const url = sharePageUrl(pathname, search, document.baseURI);
-  const baseSignature = JSON.stringify([title, stats, note, url]);
+  const copyReqRef = useRef(0);
+  const baseUri = typeof document === 'undefined' ? 'https://example.invalid/' : document.baseURI;
+  const effectiveSearch = searchOverride !== undefined ? searchOverride : search;
+  const url = sharePageUrl(pathname, effectiveSearch, baseUri);
+  const resolvedFooter = footerNote ?? `数据版本 DE ${__DATA_SOURCES__.patch.build} · 模拟结果仅作参考`;
+  // 复制回执严格绑定当前目标：对象切换产生新 history key、同条目改参改变 url，二者任一不符即绝不展示；目标一旦离开即在 layout 阶段永久作废，切回绝不复活；复制反馈与绘图错误完全分离。
+  const activeCopyReceipt = copyReceipt && copyReceipt.url === url && copyReceipt.key === locationKey ? copyReceipt : null;
+  const copyTargetRef = useRef(url);
+  useIsomorphicLayoutEffect(() => {
+    if (copyTargetRef.current === url) return;
+    copyTargetRef.current = url;
+    copyReqRef.current++;
+    setCopyReceipt(null);
+  }, [url]);
+  const baseSignature = JSON.stringify([title, stats, icon ?? '', note, footerNote ?? '', url]);
   const signature = JSON.stringify([baseSignature, theme]);
+  const baseSigRef = useRef(baseSignature);
+  useIsomorphicLayoutEffect(() => {
+    if (baseSigRef.current === baseSignature) return;
+    baseSigRef.current = baseSignature;
+    reqIdRef.current++;
+    setBusy(false);
+    setError('');
+    setGenerated(undefined);
+  }, [baseSignature]);
+  useEffect(
+    () => () => {
+      reqIdRef.current++;
+      copyReqRef.current++;
+    },
+    [],
+  );
   const preview = generated?.signature === signature ? generated.data : undefined;
   const make = async () => {
     const req = ++reqIdRef.current;
@@ -84,7 +120,7 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
       });
       g.fillStyle = color('--color-muted');
       text(note, 60, 465, 22);
-      text(`数据版本 DE ${__DATA_SOURCES__.patch.build} · 模拟结果仅作参考`, 60, 515, 22);
+      text(resolvedFooter, 60, 515, 22);
       text(url, 60, 578, 20);
       if (req === reqIdRef.current) setGenerated({ signature, baseSignature, data: canvas.toDataURL('image/png') });
     } catch (e) {
@@ -117,20 +153,33 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
         <button
           type="button"
           onClick={() => {
+            const request = ++copyReqRef.current;
+            const current = () => copyReqRef.current === request;
             if (!navigator.clipboard) {
-              setError('浏览器无法自动复制，请使用下方链接');
+              setCopyReceipt({ seq: request, kind: 'unavailable', url, key: locationKey });
               return;
             }
             void navigator.clipboard
               .writeText(url)
-              .then(() => setCopied(url))
-              .catch(() => setError('复制失败，请使用下方链接'));
+              .then(() => {
+                if (!current()) return;
+                setCopyReceipt({ seq: request, kind: 'success', url, key: locationKey });
+              })
+              .catch(() => {
+                if (!current()) return;
+                setCopyReceipt({ seq: request, kind: 'failure', url, key: locationKey });
+              });
           }}
         >
-          {copied === url ? '链接已复制' : '复制页面链接'}
+          {activeCopyReceipt?.kind === 'success' ? '链接已复制' : copyLabel}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
+      {(activeCopyReceipt?.kind === 'failure' || activeCopyReceipt?.kind === 'unavailable') && (
+        <p role="alert" data-t="share-copy-failure">
+          {activeCopyReceipt.kind === 'unavailable' ? '浏览器无法自动复制，请使用下方链接' : '复制失败，请使用下方链接'}
+        </p>
+      )}
       {preview && (
         <div className="share-preview">
           <img src={preview} width="1200" height="630" alt={`${title}分享图`} />
@@ -143,7 +192,7 @@ export default function ShareImage({ title, stats, icon, note }: ShareImageProps
           </p>
         </div>
       )}
-      {error && <a href={url}>{url}</a>}
+      {(error || (activeCopyReceipt && activeCopyReceipt.kind !== 'success')) && <a href={url}>{url}</a>}
     </section>
   );
 }

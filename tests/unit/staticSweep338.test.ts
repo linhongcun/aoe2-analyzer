@@ -26,7 +26,7 @@ const KNOWN_HASHES = loadKnownSha256Set();
 const MARKET_SHA256 = (JSON.parse(readFileSync('data/game/market.json', 'utf8')) as { meta: { datSha256: string } }).meta.datSha256;
 
 describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
-  it('当前主干清单精确 847 页、双宽 1,694 键双向一致，且阵容页显式登记为空表', () => {
+  it('当前主干清单精确 846 页、双宽 1,692 键双向一致，且阵容页显式登记为空表', () => {
     expect(() =>
       assertStaticPageInventory(PAGES, {
         expectedCount: EXPECTED_STATIC_PAGE_COUNT,
@@ -35,8 +35,8 @@ describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
     ).not.toThrow();
 
     const report = assertTableGoldenCoverage(PAGES, STATIC_TABLE_WIDTHS, GOLDEN, { minWithTables: 20 });
-    expect(report.expectedKeyCount).toBe(1694);
-    expect(report.actualKeyCount).toBe(1694);
+    expect(report.expectedKeyCount).toBe(1692);
+    expect(report.actualKeyCount).toBe(1692);
     expect(report.missingKeys).toEqual([]);
     expect(report.invalidValueKeys).toEqual([]);
     expect(report.extraKeys).toEqual([]);
@@ -48,18 +48,18 @@ describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
     const plan = staticSweepPlan(PAGES, 8, false);
     const formationsPlans = plan.filter((p) => p.routes.includes('/formations'));
     expect(formationsPlans.map((p) => [p.width, p.group + 1])).toEqual([
-      [360, 7],
-      [1280, 7],
+      [360, 6],
+      [1280, 6],
     ]);
     const marketPlans = plan.filter((p) => p.routes.includes('/market'));
     expect(marketPlans.map((p) => [p.width, p.group + 1, p.families])).toEqual([
-      [360, 2, ['table']],
-      [1280, 2, ['table', 'hash']],
+      [360, 1, ['table']],
+      [1280, 1, ['table', 'hash']],
     ]);
     const relicPlans = plan.filter((p) => p.routes.includes('/relic-income'));
     expect(relicPlans.map((p) => [p.width, p.group + 1, p.families])).toEqual([
-      [360, 5, ['table']],
-      [1280, 5, ['table', 'hash']],
+      [360, 4, ['table']],
+      [1280, 4, ['table', 'hash']],
     ]);
   });
 
@@ -79,7 +79,7 @@ describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
         expectedCount: EXPECTED_STATIC_PAGE_COUNT,
         requiredRoutes: REQUIRED_STATIC_ROUTES,
       }),
-    ).toThrow(/期望 847 页，实际 848 页/);
+    ).toThrow(/期望 846 页，实际 847 页/);
   });
 
   it('反例：仅新增无关的键，双向覆盖检查失败并定位多余键', () => {
@@ -87,7 +87,7 @@ describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
     expect(() => assertTableGoldenCoverage(PAGES, STATIC_TABLE_WIDTHS, withUnusedKey)).toThrow(/多余表格基准键.*360 \/unused/);
   });
 
-  it('反例：用错键顶替正确键使总键数维持 1,694，仍失败并同时定位缺失键与多余键', () => {
+  it('反例：用错键顶替正确键使总键数维持 1,692，仍失败并同时定位缺失键与多余键', () => {
     for (const [removed, wrong] of [
       ['360 /formations', '360 /formations-typo'],
       ['1280 /formations', '1280 /formations-typo'],
@@ -95,7 +95,7 @@ describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
       const swapped = { ...GOLDEN };
       delete swapped[removed];
       swapped[wrong] = [];
-      expect(Object.keys(swapped)).toHaveLength(1694);
+      expect(Object.keys(swapped)).toHaveLength(1692);
       const report = inspectTableGoldenCoverage(PAGES, STATIC_TABLE_WIDTHS, swapped);
       expect(report.missingKeys).toEqual([removed]);
       expect(report.extraKeys).toEqual([wrong]);
@@ -114,7 +114,7 @@ describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
         expectedCount: EXPECTED_STATIC_PAGE_COUNT,
         requiredRoutes: REQUIRED_STATIC_ROUTES,
       }),
-    ).toThrow(/期望 847 页，实际 848 页/);
+    ).toThrow(/期望 846 页，实际 847 页/);
 
     const removedRoute = PAGES.find((r) => !REQUIRED_STATIC_ROUTES.includes(r as (typeof REQUIRED_STATIC_ROUTES)[number]))!;
     const trimmedPages = PAGES.filter((r) => r !== removedRoute);
@@ -127,7 +127,7 @@ describe('静态页数量与双宽表格基准守卫（issue 2194）', () => {
         expectedCount: EXPECTED_STATIC_PAGE_COUNT,
         requiredRoutes: REQUIRED_STATIC_ROUTES,
       }),
-    ).toThrow(/期望 847 页，实际 846 页/);
+    ).toThrow(/期望 846 页，实际 845 页/);
   });
 
   it('反例：重复路由与同键重复归属仍须失败', () => {

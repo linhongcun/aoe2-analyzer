@@ -21,6 +21,7 @@ import { summarizeGroup, summarizeOneVOne, summarizeSim2dGroup, summarizeSim2dOn
 import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, singleDuelHasModeledSplash } from '../logic/friendlyFireView';
 import {
   buildSim2dKiteSummary,
+  deriveSim2dOpeningSummary,
   formatSim2dFallback,
   formatSim2dWorkerErrorFallback,
   nextRandomSeed,
@@ -41,6 +42,8 @@ interface SingleSimMeta {
   readonly na: number;
   readonly nb: number;
   readonly bud: number;
+  readonly vils: number;
+  readonly mins: number;
   readonly kite?: KiteOptions;
   readonly seed: number;
   readonly isCustomSeed: boolean;
@@ -59,6 +62,9 @@ export function DuelStage({
   cntA,
   cntB,
   bud,
+  vils = 10,
+  mins = 10,
+  economyKey = '',
   kite,
   seed,
   isCustomSeed,
@@ -80,6 +86,9 @@ export function DuelStage({
   cntA: number | null;
   cntB: number | null;
   bud: number;
+  vils?: number;
+  mins?: number;
+  economyKey?: string;
   kite?: KiteOptions;
   seed: number;
   isCustomSeed: boolean;
@@ -119,7 +128,22 @@ export function DuelStage({
   );
 
   const batchBaseSig = bothAvail
-    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, kA, kB, A.relics, B.relics, Number(effectiveFf), envView.elevation, envView.effectiveTf].join('|')
+    ? [
+        mode,
+        fmtSide(A.spec),
+        fmtSide(B.spec),
+        na,
+        nb,
+        economyKey,
+        kA,
+        kB,
+        A.relics,
+        B.relics,
+        Number(effectiveFf),
+        envView.elevation,
+        envView.effectiveTf,
+        seed,
+      ].join('|')
     : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
@@ -134,6 +158,8 @@ export function DuelStage({
         na,
         nb,
         bud: mode === 'r' || mode === 'w' ? bud : 0,
+        vils: mode === 't' ? vils : 0,
+        mins: mode === 't' ? mins : 0,
         kite,
         seed,
         isCustomSeed,
@@ -156,7 +182,7 @@ export function DuelStage({
         },
       },
     };
-  }, [canSim, ctx, mode, A, B, na, nb, bud, kite, seed, isCustomSeed, effectiveFf, envView]);
+  }, [canSim, ctx, mode, A, B, na, nb, bud, vils, mins, kite, seed, isCustomSeed, effectiveFf, envView]);
 
   const runState = useSim2dRun<SingleSimMeta>({
     enabled: Boolean(simSetup),
@@ -168,26 +194,26 @@ export function DuelStage({
 
   const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
 
-  const activeSnap = runState.fresh ?? runState.carryover;
+  const activeSnap = runState.fresh;
 
   const sim2dBundle = useMemo<{ meta: SingleSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
     if (!activeSnap || runState.eligibilityFallback || runState.workerError) return null;
     const { meta, outcome: raw } = activeSnap;
     const replay = raw.replay;
-    if (!replay) return null;
-    const vm = buildSim2dReplayViewModel({
-      kind: meta.mode === '1' ? 'one' : 'group',
-      summary: raw.summary,
-      replay,
-      aRows: meta.aRows,
-      bRows: meta.bRows,
-      aCivZh: civByEn(meta.A.civ)?.zh ?? meta.A.civ,
-      bCivZh: civByEn(meta.B.civ)?.zh ?? meta.B.civ,
-      envView: meta.envView,
-    });
+    const vm = replay
+      ? buildSim2dReplayViewModel({
+          kind: meta.mode === '1' ? 'one' : 'group',
+          summary: raw.summary,
+          replay,
+          aRows: meta.aRows,
+          bRows: meta.bRows,
+          aCivZh: civByEn(meta.A.civ)?.zh ?? meta.A.civ,
+          bCivZh: civByEn(meta.B.civ)?.zh ?? meta.B.civ,
+          envView: meta.envView,
+        })
+      : undefined;
     const kiteSummary = buildSim2dKiteSummary(raw.summary, meta.aRows, meta.bRows, replay);
-    const stickySummary =
-      meta.mode === '1' ? summarizeSim2dOneVOne(meta.A, meta.B, raw.summary) : summarizeSim2dGroup(meta.A, meta.B, raw.summary);
+    const stickySummary = meta.mode === '1' ? summarizeSim2dOneVOne(meta.A, meta.B, raw.summary) : summarizeSim2dGroup(meta.A, meta.B, raw.summary);
     return {
       meta,
       outcome: {
@@ -195,7 +221,15 @@ export function DuelStage({
         configSig: activeSnap.sig,
         seed: meta.seed,
         isCustomSeed: meta.isCustomSeed,
-        sim2d: { summary: raw.summary, replay, viewModel: vm, kiteSummary, opening: vm.opening, activeSim2dMechs: meta.activeMechs },
+        sim2d: {
+          summary: raw.summary,
+          replay,
+          viewModel: vm,
+          kiteSummary,
+          opening: vm?.opening ?? deriveSim2dOpeningSummary(raw.summary, meta.aRows, meta.bRows),
+          replayUnavailable: !replay,
+          activeSim2dMechs: meta.activeMechs,
+        },
         stickySummary,
       },
     };
@@ -244,6 +278,16 @@ export function DuelStage({
   const resolvedBundle = fallbackBundle ?? sim2dBundle;
   const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
   const handleRetrySeed = () => onChangeSeed(nextRandomSeed(seed));
+  const focusConfigControls = () => {
+    const targetId = mode === 'n' ? 'duel-na' : mode === 'r' || mode === 'w' ? 'duel-bud' : mode === 't' ? 'duel-vil' : 'duel-a-unit';
+    const el = document.getElementById(targetId) ?? document.getElementById('duel-a-unit');
+    if (!el) return;
+    el.scrollIntoView({
+      block: 'center',
+      behavior: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+  };
   const envFallbackKind =
     runState.eligibilityFallback?.reason === 'over-unit-cap'
       ? 'over-unit-cap'
@@ -286,16 +330,29 @@ export function DuelStage({
         </div>
       ) : budgetErrorParts ? (
         <div id="duel-res" className="posbox" role="alert" ref={setResEl}>
-          <h2 ref={resHeadingRef} tabIndex={-1}>群战结果未生成</h2>
-          <p>{budgetErrorParts.map((p, i) => (p.num ? <span key={i} className="num nw">{p.text}</span> : p.text))}</p>
+          <h2 ref={resHeadingRef} tabIndex={-1}>
+            群战结果未生成
+          </h2>
+          <p>
+            {budgetErrorParts.map((p, i) =>
+              p.num ? (
+                <span key={i} className="num nw">
+                  {p.text}
+                </span>
+              ) : (
+                p.text
+              ),
+            )}
+          </p>
           <span className="sr-only">{formatDuelBudgetErrorText(budgetErrorParts)}</span>
         </div>
       ) : !resolvedBundle ? (
         <div className="posbox duel-sim2d-boot" data-t="duel-sim2d-boot" role="status">
-          {runState.showPendingOverlay ? '正在后台推演 2D 战场…' : '正在准备 2D 战场…'}
+          正在计算本次对局…
         </div>
       ) : resolvedBundle.meta.mode === '1' ? (
         <OneVOne
+          ctx={ctx}
           A={resolvedBundle.meta.A}
           B={resolvedBundle.meta.B}
           outcome={resolvedBundle.outcome}
@@ -307,15 +364,19 @@ export function DuelStage({
           batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}
+          onBackToConfig={focusConfigControls}
         />
       ) : (
         <Group
+          ctx={ctx}
           A={resolvedBundle.meta.A}
           B={resolvedBundle.meta.B}
           na={resolvedBundle.meta.na}
           nb={resolvedBundle.meta.nb}
           bud={resolvedBundle.meta.bud}
-          budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : 'r'}
+          budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : resolvedBundle.meta.mode === 't' ? 't' : 'r'}
+          vils={resolvedBundle.meta.vils}
+          mins={resolvedBundle.meta.mins}
           outcome={resolvedBundle.outcome}
           envView={resolvedBundle.meta.envView}
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
@@ -327,6 +388,7 @@ export function DuelStage({
           batch={batch}
           resultElRef={setResEl}
           headingRef={resHeadingRef}
+          onBackToConfig={focusConfigControls}
         />
       )}
     </>

@@ -106,7 +106,7 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
       <section className={'be-card' + (stale ? ' is-stale' : '')} aria-label="盈亏平衡点">
         <h2 className="be-title">
           <Icon name="scale" /> 盈亏平衡点{' '}
-          <span className="duel-engine-pill is-fallback">快速解析引擎</span>
+          <span className="duel-engine-pill is-fallback">快速解析</span>
         </h2>
         <p className="note">
           批量反解走开阔平地快速解析引擎，暂不计高地、散阵、窄口与友军误伤；点击「在 N vs M 中打开」将保留当前战场环境并切入 2D 逐单位仿真复核。

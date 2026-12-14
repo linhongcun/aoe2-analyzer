@@ -2,7 +2,9 @@ import type { KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCore } from '../../data/hooks';
 import type { BuildOrder } from '../../domain/buildOrder';
-import type { BuildTimeline } from '../../domain/buildSim';
+import type { BuildTimeline, OpeningLedgerSummary } from '../../domain/buildSim';
+import type { EnclosedKind } from '../../domain/mapModelTypes';
+import { OpeningLedgerSection } from './custom/OpeningLedgerSection';
 import { RowSegs } from './RowSegs';
 import { TimelineSegmentList } from './TimelineChart';
 import { NumUnitText } from './NumUnitText';
@@ -25,6 +27,7 @@ export function TimelineSteps({
   jump,
   set,
   depletedSteps,
+  openingLedger,
 }: {
   bo: BuildOrder;
   tl: BuildTimeline;
@@ -38,7 +41,8 @@ export function TimelineSteps({
   roam: (event: KeyboardEvent<HTMLButtonElement>, index: number, chart?: boolean) => void;
   jump: (index: number) => void;
   set: (key: string, value: string | null) => void;
-  depletedSteps?: { readonly goldStep: number | null; readonly stoneStep: number | null; readonly isOpenMap?: boolean };
+  depletedSteps?: { readonly goldStep: number | null; readonly stoneStep: number | null; readonly isOpenMap?: boolean; readonly enclosedKind?: EnclosedKind };
+  openingLedger?: OpeningLedgerSummary | null;
 }) {
   const core = useCore();
   const bad = new Set(tl.steps.filter((s) => s.anomalies.length).map((s) => s.index));
@@ -139,12 +143,20 @@ export function TimelineSteps({
                   )}
                   {depletedSteps?.goldStep === i && (
                     <span className="tl-mine-depleted-badge nw" data-t="mine-depleted-gold">
-                      {depletedSteps.isOpenMap ? '主金耗尽' : '墙内金耗尽'}
+                      {depletedSteps.enclosedKind === 'forest_choke'
+                        ? '主空地金耗尽'
+                        : depletedSteps.isOpenMap || depletedSteps.enclosedKind === 'open'
+                          ? '主金耗尽'
+                          : '墙内金耗尽'}
                     </span>
                   )}
                   {depletedSteps?.stoneStep === i && (
                     <span className="tl-mine-depleted-badge nw" data-t="mine-depleted-stone">
-                      {depletedSteps.isOpenMap ? '主石耗尽' : '墙内石耗尽'}
+                      {depletedSteps.enclosedKind === 'forest_choke'
+                        ? '主空地石耗尽'
+                        : depletedSteps.isOpenMap || depletedSteps.enclosedKind === 'open'
+                          ? '主石耗尽'
+                          : '墙内石耗尽'}
                     </span>
                   )}
                 </span>
@@ -156,6 +168,7 @@ export function TimelineSteps({
               </button>
               {open && sel && (
                 <div role="region" aria-label="步骤详情" className="tl-detail">
+                  {i === 0 && openingLedger && <OpeningLedgerSection ledger={openingLedger} />}
                   {hint && (
                     <div className="tl-followup" role="status">
                       <span>{hint}</span>

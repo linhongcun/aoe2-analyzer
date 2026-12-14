@@ -3,10 +3,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'dravidians-halberdier-elephant-archer';
 const FIRST_ROUTE_ID = 'dravidians-champion-skirmisher';
 const DIRECT_ROUTE = `/formations?civ=Dravidians&route=${ROUTE_ID}`;
+const ENEMY_ROUTE = `${DIRECT_ROUTE}&kind=rush&eg=1`;
 const WEAKNESS = '怕精锐掷矛手成群。已升冠军剑士和乌兹钢、能贴近且有余金时，可用冠军换掉部分长戟兵，留些长戟反骑。';
 const FIRST_WEAKNESS = '无骑士系、翼骑、骆驼、精锐象兵与冲车系，缺血统、骑兵钢甲、帕提亚战术、攻城技师、轮作与钻井采金法';
 const MATRIX = [
@@ -14,8 +16,6 @@ const MATRIX = [
   { width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const EXPECTED_DRAVIDIANS_DUEL_TECHS = ['39', '47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '437', '602', '832'];
-const EXPECTED_FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function queryFromHref(href: string): URLSearchParams {
@@ -32,23 +32,19 @@ function expectDravidiansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a).toMatchObject({
     civ: 'Dravidians',
     age: '4',
-    techs: EXPECTED_DRAVIDIANS_DUEL_TECHS,
+    techs: [],
     rows: [
-      { uid: '359', qty: '10' },
-      { uid: '875', qty: '10' },
+      { uid: '359', qty: '15' },
+      { uid: '875', qty: '15' },
     ],
   });
-  expect(decoded.input.a.techs).toContain('832');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('567');
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({
     civ: 'Franks',
     age: '4',
-    techs: EXPECTED_FRANKS_DUEL_TECHS,
-    rows: [
-      { uid: '569', qty: '10' },
-      { uid: '359', qty: '10' },
-    ],
+    techs: [],
+    rows: [{ uid: '569', qty: '10' }],
   });
 }
 
@@ -110,13 +106,13 @@ test('达罗毗荼长戟骑象新旧入口单向落地、双路线切换与 48 �
       await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
 
       await tabs.nth(0).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&route=${FIRST_ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('冠军剑士＋精锐掷矛手');
       await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&route=${ROUTE_ID}$`));
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('长戟兵＋精锐骑象射手');
       const weakness = page.locator('.formation-weakness p');
@@ -166,23 +162,21 @@ test('达罗毗荼长戟骑象单位资料回焦与双工具等价带入（双�
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
-      const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-      const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-      expect(duelHref).toBeTruthy();
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
-      expectDravidiansDuelQuery(queryFromHref(duelHref!));
       expectDravidiansProductionQuery(queryFromHref(productionHref!));
-
-      await page.locator('.formation-action-primary').click();
-      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
-      expectDravidiansDuelQuery(hashParams(page));
-
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&route=${ROUTE_ID}$`));
-      await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-      await page.locator('.formation-action-secondary').click();
+      await openProductionViaConfirm(page);
       await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
       expectDravidiansProductionQuery(hashParams(page));
+
+      await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport, theme });
+      const duelHref = await page.locator('#fm-duel').getAttribute('href');
+      expect(duelHref).toBeTruthy();
+      expectDravidiansDuelQuery(queryFromHref(duelHref!));
+      await page.locator('#fm-duel').click();
+      await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
+      expectDravidiansDuelQuery(hashParams(page));
     }
   }
 });

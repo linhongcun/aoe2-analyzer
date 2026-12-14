@@ -7,6 +7,7 @@ import { simulateBuild, type Stock, type UpgradeData } from '../buildSim';
 import { hasActiveHarassmentEvents } from '../buildHarassment';
 import { simSupport } from '../buildSimCoverage';
 import { constructionTownCenterBuildTime } from '../buildTimeFacts';
+import { evaluateZeroTcOpening } from '../sandboxStartConfig';
 import type {
   CustomBuildGoal,
   CustomBuildPlannerContext,
@@ -68,6 +69,44 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const steady = computeSteadyState({ ...ctx, eco }, goal, eco);
   const farm = farmCapacityModel({ ...ctx, eco }, goal);
   const baseBudget = naturalFoodBudget(eco, goal, farm);
+
+  if (goal.opening.townCenterCount === 0) {
+    const zeroCheck = evaluateZeroTcOpening(goal.opening, goal.civ, eco, ctx.trees);
+    if (zeroCheck.kind === 'no_legal_action') {
+      return {
+        schemaVersion: 1,
+        status: 'no_legal_action',
+        goal,
+        errors: [],
+        order: null,
+        timeline: null,
+        trace: null,
+        milestones: null,
+        steadyState: steady,
+        foodBudget: baseBudget,
+        civSupport: { supported: true, degradedToGenericEco: false, simulatedEcoCiv: goal.civ, reasons: [], stillValidNotes: [] },
+        blockers: [makeBlocker('resource_short', zeroCheck.reasonZh, '请调整起始库存或恢复通用标准。', zeroCheck.deficits[0]?.res ?? 'wood')],
+        feasibilityNotes: [...goal.notes, ...steady.warnings],
+        iterations: 0,
+        maxIterations,
+        ...(options.recordIterationTrace === false ? {} : { iterationTrace: [] }),
+        bestAttempt: null,
+        noLegalAction: {
+          kind: 'zero_tc_unaffordable',
+          requiredTcCost: goal.opening.firstTcEffectiveCost,
+          deficits: zeroCheck.deficits,
+          reasonZh: zeroCheck.reasonZh,
+          canAdjustFood: zeroCheck.canAdjustFood,
+          canAdjustWood: zeroCheck.canAdjustWood,
+          canAdjustStone: zeroCheck.canAdjustStone,
+        },
+        openingLedger: null,
+        cashflowEvents: null,
+        assumptions: ['通用无城开局无法支付首座城镇中心或任何前置交存建筑，已直接输出缺口与恢复入口。'],
+      };
+    }
+  }
+
   const { params, conflict } = initialParams(goal, steady, eco, farm.baseCapacity, baseBudget.totalNetFood);
 
   if (conflict) {
@@ -103,7 +142,10 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     ctx.core.buildings.filter((b) => ![70, 109, 1734, 2556].includes(b.id) && (b.pop ?? 0) > 0).map((b) => [b.id, b.pop ?? 0]),
   );
   const buildingAgeMap = Object.fromEntries(ctx.core.buildings.map((b) => [b.id, goal.civ === 'Generic' ? b.age : buildingAge(b, goal.civ, ctx.trees)]));
-  const startVils = startVillagersFor(goal.civ);
+  const startVils = startVillagersFor(goal.civ, goal.opening);
+  const minShapeVils = Math.min(3, startVils);
+  const allowDelayedOpeningHouse =
+    goal.opening.townCenterCount === 0 || goal.opening.stock.wood < (goal.civ === 'Chinese' ? 25 : 50) || startVils < 2 || goal.opening.overPop;
   const notes = [...goal.notes, ...steady.warnings];
 
   let best: PlanAttemptSummary | null = null;
@@ -139,12 +181,14 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   let noImproveStreak = 0;
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     iterations = iteration;
-    const plan = generateCandidatePlan(goal, steady, params, eco, buildingAgeMap);
+    const plan = generateCandidatePlan(goal, steady, params, eco, buildingAgeMap, ctx.trees);
     const support = checkSupport(plan.order);
     const degraded = goal.civ !== 'Generic' && !support.supported;
     const simCiv = degraded ? 'Generic' : goal.civ;
-    const shape = checkShape(plan.order);
-    const semantic = shape.length ? [] : checkSemantics(plan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
+    const shape = checkShape(plan.order, { minStartVils: minShapeVils });
+    const semantic = shape.length
+      ? []
+      : checkSemantics(plan.order, ref, { allowNoHouses: goal.civ === 'Huns', allowDelayedOpeningHouse, startVils }).errors;
     const errors = [...shape, ...semantic];
     const custom = makeCustomSimOptions(goal, steady, params, eco, constructionTcTime, buildingPop, farm, plan.builderPlans);
     custom.skipErrorBand = true;
@@ -214,9 +258,10 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const hasHorizon = goal.horizonSec !== undefined;
   const finalCustom = makeCustomSimOptions(goal, steady, chosenParams, eco, constructionTcTime, buildingPop, farm, chosenPlan.builderPlans);
   finalCustom.skipErrorBand = false;
+  finalCustom.recordCashflow = true;
   if (goal.mapContext?.mineCaps) {
     finalCustom.mineCaps = goal.mapContext.mineCaps;
-  } else if (bestTimeline?.timelineSeries && !hasActiveHarassment && !hasHorizon) {
+  } else if (bestTimeline?.timelineSeries && bestTimeline.openingLedger && bestTimeline.observationTrace && !hasActiveHarassment && !hasHorizon) {
     finalCustom.reuseMainTimeline = bestTimeline;
   }
   if (hasHorizon) {
@@ -225,8 +270,10 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     finalCustom.recordMacroTrace = true;
     finalCustom.maxTimeSec = Math.max(finalCustom.maxTimeSec ?? 1800, goal.horizonSec! + 60);
   }
-  const finalShape = checkShape(chosenPlan.order);
-  const finalSemantic = finalShape.length ? [] : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', startVils }).errors;
+  const finalShape = checkShape(chosenPlan.order, { minStartVils: minShapeVils });
+  const finalSemantic = finalShape.length
+    ? []
+    : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', allowDelayedOpeningHouse, startVils }).errors;
   const finalErrors = [...finalShape, ...finalSemantic];
   const finalTimeline = finalErrors.length ? null : simulateBuild(chosenPlan.order, simCiv, eco, upgrades, goal.simParams, finalCustom);
   const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline) : finalEval;
@@ -241,7 +288,15 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
 
   const foodBudget = finalTimeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), finalTimeline, chosenPlan.transitionFarmsPlanned) : null;
   const targetBIds = new Set((goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).map((x) => x.buildingId));
-  const targetEvents = (finalTimeline?.customTrace?.buildingEvents ?? []).filter((e) => targetBIds.has(e.building));
+  let skippedFirstTc = false;
+  const targetEvents = (finalTimeline?.customTrace?.buildingEvents ?? []).filter((e) => {
+    if (!targetBIds.has(e.building)) return false;
+    if (goal.opening.townCenterCount === 0 && e.building === 109 && !skippedFirstTc) {
+      skippedFirstTc = true;
+      return false;
+    }
+    return true;
+  });
   const targetReachedAt = finalTimeline?.ageUps.find((x) => x.age === targetAgeKey(goal.targetAge))?.reachAt ?? null;
   const hasMilitaryProd = goal.steadyProduction.some((x) => x.unitId !== 83);
   const completedBatches = (finalTimeline?.customTrace?.productionBatches ?? []).filter((b) => b.doneAt !== null);
@@ -256,7 +311,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
 
   const milestones = finalTimeline
     ? {
-        startingMilitary: 1 as const,
+        startingMilitary: goal.opening.scouts,
         feudalClick: milestonePop(finalTimeline, 'feudal', 'clickAt', startVils),
         feudalReach: milestonePop(finalTimeline, 'feudal', 'reachAt', startVils),
         castleClick: milestonePop(finalTimeline, 'castle', 'clickAt', startVils),
@@ -314,6 +369,9 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     bestAttempt: feasible ? null : best,
     ...(hasActiveHarassment ? { replayedLockedBaseline: true } : {}),
     simOptions: finalCustom,
+    noLegalAction: null,
+    openingLedger: finalTimeline?.openingLedger ?? null,
+    cashflowEvents: finalTimeline?.cashflowEvents ?? null,
     assumptions: [
       '本模型是战略开局规划辅助，不构成竞技胜率或最优性保证。',
       '引野猪计入 1 名村民往返行军耗时，推鹿按斥候操作不扣村民工时；建筑摆位与逐帧拉扯等客户端微操未模拟，真实对局会随操作与地图排布波动。',

@@ -1,267 +1,465 @@
-import { useCallback, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useCore } from '../../../data/hooks';
-import { DLCS } from '../../../domain/dlc';
-import { AGE_ZH } from '../../../domain/ratings';
-import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
-import { CostView, TechIcon } from '../../../shared/ui/art';
-import { Icon } from '../../../shared/ui/Icon';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { CatalogShell, useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
+import { EntityStateBox } from '../../../shared/ui/EntityCatalogParts';
 import {
-  CatalogFilterToggle,
-  CatalogHelp,
-  CatalogResultBar,
-  CatalogShell,
-  CatalogToolbar,
-  CatalogViewToggle,
-  useCatalogFilterFold,
-  type CatalogHelpItem,
-} from '../../../shared/ui/CatalogShell';
-import { Loading, SearchInput } from '../../../shared/ui/widgets';
+  getEntityDesktopSnapshot,
+  useEntityCatalogHotkeys,
+  useEntityCatalogReturnRestore,
+  useEntityDesktopSideBySide,
+  useEntityDrawerLock,
+  useEntityPanelFocus,
+  useEntityStickyLayout,
+} from '../../../shared/hooks/useEntityCatalog';
+import { resolveCatalogSelection, transitionCatalogViewport } from '../../../shared/utils/catalogSelection';
+import { findFirstVisibleEntityId, focusCatalogFallback, measureCatalogStickyBottom } from '../../../shared/utils/entityCatalogDom';
+import {
+  captureEntityReturnSnapshot,
+  makeEntityReturnState,
+  readEntityReturnSnapshots,
+  resolveEntityReturnRequest,
+} from '../../../shared/utils/entityCatalogReturn';
+import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
 import { useSticky } from '../../../shared/utils/sticky';
-import { filterTechList, techBuildingOptions, techCivLabel, techReleaseLabel, unlabeledTechCount, type TechListFilters } from './techQuery';
+import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
+import { buildTechCatalog, readTechCatalogQuery, writeTechCatalogQuery, type TechCatalogQuery } from '../logic/techCatalog';
+import TechCatalogResults from './TechCatalogResults';
+import TechCatalogToolbar from './TechCatalogToolbar';
+import TechPreviewPanel from './TechPreviewPanel';
+import { techBuildingOptions, unlabeledTechCount } from './techQuery';
 import './tech-list.css';
 
-const SEARCH_LABEL = '搜索名称、拼音、效果或已收录别名';
-const TECH_HELP_ITEMS: readonly CatalogHelpItem[] = [
-  { title: '费用口径', body: '费用为目录基础值，未计入文明折扣。' },
-  { title: '时代口径', body: '时代按目录字段精确匹配，不代表当前仍可研究。' },
-  { title: '排序规则', body: '默认按首次引入版本排序，同版本保留目录数据顺序；原版首发科技在列表中留空不写「国王时代」。' },
-];
-const TYPES = [
-  ['', '全部'],
-  ['UniqueTech', '独特科技'],
-  ['Research', '通用科技'],
-  ['RegionalTech', '区域科技'],
-] as const;
-const TYPE_ZH: Record<string, string> = { UniqueTech: '独特科技', Research: '通用科技', RegionalTech: '区域科技' };
-
-function releaseSummary(value: string, unlabeled: number): string {
-  if (value === 'update') return '免费更新';
-  if (value === 'none') return `未标注（当前 ${unlabeled}）`;
-  return DLCS[+value]?.zh ?? '';
-}
-
 export default function TechList() {
-  const core = useCore();
-  const [q, setQ] = useSticky('t.q', ''),
-    [ty, setTy] = useSticky('t.t', ''),
-    [a, setA] = useSticky('t.a', ''),
-    [b, setB] = useSticky('t.b', ''),
-    [dlc, setDlc] = useSticky('t.dlc', ''),
-    [view, setView] = useSticky<'grid' | 'compact'>('t.view', 'compact');
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const all = core?.techs ?? [];
-  const filters: TechListFilters = { query: q, type: ty, age: a, building: b, release: dlc };
-  const shown = filterTechList(all, filters);
-  const unlabeled = unlabeledTechCount(all);
-  const buildings = techBuildingOptions(all);
-  const dirty = Boolean(q.trim() || ty || a || b || dlc);
-  const secondary = [a, b, dlc].filter(Boolean).length;
-  const activeFilterCount = [ty, a, b, dlc].filter(Boolean).length;
-  const summary = [q.trim() && `搜索「${q.trim()}」`, ty && TYPE_ZH[ty], a && AGE_ZH[+a], b, dlc && releaseSummary(dlc, unlabeled)].filter(Boolean).join(' · ');
-  const reset = () => {
-    setQ('');
-    setTy('');
-    setA('');
-    setB('');
-    setDlc('');
-    document.getElementById('tq')?.focus();
-  };
-  const closeFilters = useCallback(() => setOpen(false), []);
-  const onToolbarKeyDown = useCatalogFilterFold({ open, close: closeFilters, toggleRef: toggle, panelRef: panel });
-  const toolbar = (
-    <CatalogToolbar
-      className="tech-filters"
-      onKeyDown={onToolbarKeyDown}
-      filterCard={
-        <>
-          <div className="tech-filters-primary">
-            <div className="tech-search">
-              <SearchInput id="tq" value={q} onChange={setQ} placeholder={SEARCH_LABEL} label={SEARCH_LABEL} />
-            </div>
-            <div id="tt" className="tech-chips" role="group" aria-label="科技类别">
-              {TYPES.map(([value, label]) => (
-                <button key={label} type="button" data-v={value} className={ty === value ? 'on' : undefined} aria-pressed={ty === value} onClick={() => setTy(value)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <CatalogFilterToggle ref={toggle} count={secondary} open={open} controls={panelId} onClick={() => setOpen((value) => !value)} />
-          </div>
-          <div ref={panel} id={panelId} className="cat-filter-panel tech-secondary" data-open={open ? 'true' : 'false'}>
-            <div className="tech-field">
-              <label htmlFor="ta">时代</label>
-              <AgePicker
-                variant="popover"
-                id="ta"
-                label="时代"
-                value={a}
-                options={[{ value: '', label: '全部时代' }, ...buildAgeOptions()]}
-                onChange={setA}
-              />
-            </div>
-            <label className="tech-field">
-              <span>研究建筑</span>
-              <select id="tb" className={b ? 'is-on' : undefined} value={b} onChange={(e) => setB(e.target.value)}>
-                <option value="">全部建筑</option>
-                {buildings.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="tech-field">
-              <span>首发版本</span>
-              <select id="tdlc" className={dlc ? 'is-on' : undefined} value={dlc} onChange={(e) => setDlc(e.target.value)}>
-                <option value="">全部</option>
-                {DLCS.map((item, index) => (
-                  <option key={item.en} value={String(index)}>
-                    {item.zh}
-                  </option>
-                ))}
-                <option value="update">免费更新</option>
-                <option value="none">{`未标注（当前 ${unlabeled}）`}</option>
-              </select>
-            </label>
-          </div>
-        </>
-      }
-      resultBar={
-        <CatalogResultBar
-          count={
-            <span id="tcnt" className="cat-result-cnt" role="status" aria-live="polite">
-              <span className="num nw">{`${shown.length} / ${all.length}`}</span>{' '}
-              <span className="cat-result-unit nw">项科技</span>
-            </span>
-          }
-          help={<CatalogHelp items={TECH_HELP_ITEMS} />}
-          actions={<CatalogViewToggle value={view} onChange={setView} />}
-          activeBar={
-            dirty ? (
-              <div className="cat-active-bar tech-active-bar" data-cat-toolbar="active-bar">
-                {summary && <p className="cat-active-summary">已选：{summary}</p>}
-                <button type="button" className="cat-reset-btn" onClick={reset}>
-                  清空筛选
-                </button>
-              </div>
-            ) : undefined
-          }
-        />
-      }
-    />
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const navigate = useNavigate();
+  const resources = useCoreTrees();
+  const core = resources.core.data;
+  const trees = resources.trees.data;
+  const isDesktop = useEntityDesktopSideBySide();
+
+  const validBuildingIdSet = useMemo(() => (core ? new Set(techBuildingOptions(core.techs)) : null), [core]);
+  const parsed = useMemo(() => readTechCatalogQuery(params, validBuildingIdSet), [params, validBuildingIdSet]);
+  const { query, invalidParams, sortInvalid, hasInvalidFilters } = parsed;
+
+  const [view, setView] = useSticky<'grid' | 'compact'>('t.view', 'compact');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortNotice, setSortNotice] = useState(false);
+  const [liveNotice, setLiveNotice] = useState('');
+
+  if (sortInvalid && !hasInvalidFilters && !sortNotice) {
+    setSortNotice(true);
+  }
+
+  const { key: sourceKey, idx: sourceIdx } = readReturnHistoryEntry();
+  const restoreRequest = useMemo(
+    () =>
+      resolveEntityReturnRequest({
+        catalog: 'techs',
+        state: location.state,
+        navigationType,
+        locationKey: location.key,
+        locationSearch: location.search,
+        sourceKey,
+        sourceIdx,
+        snapshots: readEntityReturnSnapshots(),
+      }),
+    [location.key, location.search, location.state, navigationType, sourceKey, sourceIdx],
   );
 
+  const [selectedId, setSelectedId] = useState<string | null>(() => restoreRequest?.entityId ?? null);
+  const [previewIntentOpen, setPreviewIntentOpen] = useState<boolean>(() => (restoreRequest ? false : getEntityDesktopSnapshot()));
+  const [userClosed, setUserClosed] = useState<boolean>(() => Boolean(restoreRequest));
+  const [returnTargetId, setReturnTargetId] = useState<string | null>(null);
+  const [observedDesktop, setObservedDesktop] = useState(isDesktop);
+  const [lastKnownSelectedId, setLastKnownSelectedId] = useState<string | null>(null);
+
+  if (observedDesktop !== isDesktop) {
+    setObservedDesktop(isDesktop);
+    const next = transitionCatalogViewport(observedDesktop, isDesktop, {
+      selectedId,
+      previewOpen: previewIntentOpen,
+      userClosed,
+    });
+    setSelectedId(next.selectedId);
+    setPreviewIntentOpen(next.previewOpen);
+    setUserClosed(next.userClosed);
+  }
+
+  useEffect(() => {
+    const hasViewParam = params.has('view');
+    if (!hasViewParam && !(sortInvalid && !hasInvalidFilters)) return;
+    const next = new URLSearchParams(params);
+    if (hasViewParam) next.delete('view');
+    if (sortInvalid && !hasInvalidFilters) next.delete('sort');
+    setParams(next, { replace: true, state: location.state });
+  }, [params, sortInvalid, hasInvalidFilters, setParams, location.state]);
+
+  const corePending = resources.core.pending && !core;
+  const coreError = resources.core.error && !core;
+  const blockedOrLoading = corePending || coreError || hasInvalidFilters;
+
+  const catalog = useMemo(
+    () =>
+      core && !hasInvalidFilters
+        ? buildTechCatalog(core, query)
+        : { total: __CATALOG_COUNTS__.techs, items: [], buildingIds: core ? techBuildingOptions(core.techs) : [] },
+    [core, hasInvalidFilters, query],
+  );
+
+  const selection = resolveCatalogSelection(catalog.items, (item) => String(item.id), {
+    selectedId,
+    previewOpen: previewIntentOpen,
+    userClosed,
+    isDesktop,
+    blockedOrLoading,
+  });
+
+  if (blockedOrLoading || catalog.items.length === 0) {
+    if (selectedId !== null) setSelectedId(null);
+    if (lastKnownSelectedId !== null) setLastKnownSelectedId(null);
+    if (returnTargetId !== null) setReturnTargetId(null);
+    if (!isDesktop && previewIntentOpen) setPreviewIntentOpen(false);
+  } else {
+    if (selection.selectedId !== selectedId) {
+      const wasTracked = selectedId !== null && selectedId === lastKnownSelectedId;
+      const stillExists = selectedId !== null && catalog.items.some((item) => String(item.id) === selectedId);
+      if (wasTracked && !stillExists) {
+        const nextTech = catalog.items.find((item) => String(item.id) === selection.selectedId);
+        setLiveNotice(nextTech ? `原选项已不在结果中，已选中${nextTech.zh}。` : '原选项已不在结果中。');
+      }
+      setSelectedId(selection.selectedId);
+    }
+    if (selection.selectedId !== lastKnownSelectedId) setLastKnownSelectedId(selection.selectedId);
+    if (returnTargetId && !catalog.items.some((item) => String(item.id) === returnTargetId)) setReturnTargetId(null);
+    if (!isDesktop && previewIntentOpen && !selection.selectedId) setPreviewIntentOpen(false);
+  }
+
+  const activeTech = selection.selectedId
+    ? (catalog.items.find((item) => String(item.id) === selection.selectedId) ?? null)
+    : null;
+  const previewOpen = selection.previewOpen && activeTech !== null;
+  const narrowModalOpen = !isDesktop && previewOpen;
+
+  const rootRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previewPanelRef = useRef<HTMLElement>(null);
+  const previewCloseRef = useRef<HTMLButtonElement>(null);
+  const focusPreviewCloseRef = useRef(false);
+  const panelId = useId();
+
+  useEntityDrawerLock(narrowModalOpen);
+  useEntityStickyLayout(
+    rootRef,
+    isDesktop,
+    `${filtersOpen}|${previewOpen}|${query.type}|${query.age}|${query.building}|${query.release}|${invalidParams.length}`,
+  );
+
+  const commitQuery = useCallback(
+    (patch: Partial<TechCatalogQuery>) => {
+      setSortNotice(false);
+      setParams(writeTechCatalogQuery({ ...query, ...patch }, hasInvalidFilters ? params : undefined), { replace: true });
+    },
+    [query, hasInvalidFilters, params, setParams],
+  );
+
+  const scheduleFocusGuard = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const cur = document.activeElement;
+      if (!cur || cur === document.body || cur === document.documentElement) {
+        focusCatalogFallback(rootRef.current, searchRef.current, resultsHeadingRef.current);
+      }
+    });
+  }, []);
+
+  const removeFilter = useCallback(
+    (patch: Partial<TechCatalogQuery>) => {
+      commitQuery(patch);
+      scheduleFocusGuard();
+    },
+    [commitQuery, scheduleFocusGuard],
+  );
+
+  const removeInvalidKey = useCallback(
+    (key: string) => {
+      const next = new URLSearchParams(params);
+      next.delete(key);
+      setParams(next, { replace: true });
+      scheduleFocusGuard();
+    },
+    [params, setParams, scheduleFocusGuard],
+  );
+
+  const reset = useCallback(() => {
+    setSortNotice(false);
+    setFiltersOpen(false);
+    setParams(writeTechCatalogQuery({ q: '', type: '', age: '', building: '', release: '', sort: query.sort }), { replace: true });
+    window.requestAnimationFrame(() => searchRef.current?.focus());
+  }, [query.sort, setParams]);
+
+  const canonicalShareSearch = useMemo(() => writeTechCatalogQuery(query).toString(), [query]);
+
+  const captureReturn = useCallback(
+    (id: string): string => {
+      const entry = markReturnHistoryEntry();
+      const card = rootRef.current?.querySelector<HTMLElement>(`#tgrid [data-tech-id="${CSS.escape(id)}"]`);
+      const cardTop = card ? card.getBoundingClientRect().top : undefined;
+      captureEntityReturnSnapshot({
+        id: entry.key,
+        sourceKey: entry.key,
+        sourceIdx: entry.idx,
+        catalog: 'techs',
+        search: canonicalShareSearch,
+        entityId: id,
+        listView: view,
+        scrollY: window.scrollY,
+        cardTop,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      });
+      return entry.key;
+    },
+    [canonicalShareSearch, view],
+  );
+
+  const handleOpenDetail = useCallback(
+    (id: string, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const originId = captureReturn(id);
+      navigate(to, { state: makeEntityReturnState({ originId, catalog: 'techs', entityId: id }) });
+    },
+    [captureReturn, navigate],
+  );
+
+  const handleOpenTool = useCallback(
+    (id: string, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      captureReturn(id);
+      navigate(to);
+    },
+    [captureReturn, navigate],
+  );
+
+  const closePreview = useCallback(() => {
+    const restoreId = selection.selectedId;
+    setUserClosed(true);
+    setPreviewIntentOpen(false);
+    window.requestAnimationFrame(() => {
+      const btn = restoreId
+        ? rootRef.current?.querySelector<HTMLButtonElement>(`#tgrid [data-tech-id="${CSS.escape(restoreId)}"] .tech-preview-btn`)
+        : null;
+      if (btn && btn.isConnected && btn.getClientRects().length > 0) btn.focus({ preventScroll: true });
+      else focusCatalogFallback(rootRef.current, searchRef.current, resultsHeadingRef.current);
+    });
+  }, [selection.selectedId]);
+
+  const handlePreview = useCallback(
+    (id: string, fromKeyboard: boolean) => {
+      focusPreviewCloseRef.current = fromKeyboard || !isDesktop;
+      setSelectedId(id);
+      setReturnTargetId(null);
+      setUserClosed(false);
+      setPreviewIntentOpen(true);
+    },
+    [isDesktop],
+  );
+
+  const hasEntity = useCallback((id: string) => catalog.items.some((item) => String(item.id) === id), [catalog.items]);
+  const onRestoreMissing = useCallback(() => {
+    setReturnTargetId(null);
+    if (!isDesktop) {
+      setSelectedId(null);
+      setPreviewIntentOpen(false);
+    }
+  }, [isDesktop]);
+  const onRestoreTarget = useCallback((id: string) => {
+    setPreviewIntentOpen(false);
+    setUserClosed(true);
+    setSelectedId(id);
+    setReturnTargetId(id);
+  }, []);
+
+  useEntityCatalogReturnRestore({
+    restoreRequest,
+    blockedOrLoading,
+    hasEntity,
+    cardSelector: (id) => `#tgrid [data-tech-id="${CSS.escape(id)}"]`,
+    linkSelector: '.tech-name-link',
+    view,
+    setView,
+    isDesktop,
+    rootRef,
+    searchRef,
+    resultsHeadingRef,
+    onRestoreMissing,
+    onRestoreTarget,
+  });
+
+  useEntityPanelFocus({
+    rootRef,
+    previewOpen,
+    selectedId: selection.selectedId,
+    isDesktop,
+    focusPreviewCloseRef,
+    previewPanelRef,
+    closeBtnRef: previewCloseRef,
+  });
+
+  useEntityCatalogHotkeys({ previewOpen, narrowModalOpen, searchRef, closePreview });
+
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef, panelRef });
+
+  const toggleMobileView = useCallback(() => {
+    const anchorId = findFirstVisibleEntityId(rootRef.current, '#tgrid [data-tech-id]', 'data-tech-id');
+    const nextView = view === 'grid' ? 'compact' : 'grid';
+    setView(nextView);
+    if (!anchorId) return;
+    window.requestAnimationFrame(() => {
+      const card = rootRef.current?.querySelector<HTMLElement>(`#tgrid [data-tech-id="${CSS.escape(anchorId)}"]`);
+      if (!card) return;
+      const topSafe = measureCatalogStickyBottom(rootRef.current, false) + 8;
+      window.scrollTo({ top: Math.max(0, window.scrollY + card.getBoundingClientRect().top - topSafe), behavior: 'auto' });
+    });
+  }, [view, setView]);
+
+  const unlabeledCount = unlabeledTechCount(core?.techs ?? []);
+  const activeFilterCount = [query.type, query.age, query.building, query.release].filter(Boolean).length;
+  const countText = corePending ? '读取中' : coreError ? '加载失败' : hasInvalidFilters ? '条件有误' : `${catalog.items.length} / ${catalog.total}`;
+  const hasSidePanel = isDesktop && previewOpen;
+
   return (
-    <section id="techs" className="pane">
+    <section ref={rootRef} id="techs" className="pane ec-catalog-pane">
       <CatalogShell
         current="techs"
         title="科技"
         en="Technologies"
         metricUnit="项科技"
         metricNote="默认按首发版本排序"
-        description="按名称、类别、时代、研究建筑或首发版本查找科技。"
-        toolbar={toolbar}
+        description="查科技效果、研究投入和适用文明。"
+        toolbar={
+          <TechCatalogToolbar
+            query={query}
+            invalidParams={invalidParams}
+            core={core}
+            buildingIds={catalog.buildingIds}
+            unlabeledCount={unlabeledCount}
+            view={view}
+            filtersOpen={filtersOpen}
+            panelId={panelId}
+            countText={countText}
+            blockedOrLoading={blockedOrLoading}
+            shareSearch={canonicalShareSearch}
+            searchRef={searchRef}
+            toggleRef={toggleRef}
+            panelRef={panelRef}
+            onKeyDown={onToolbarKeyDown}
+            onToggleFilters={() => setFiltersOpen((v) => !v)}
+            onChangeQuery={commitQuery}
+            onRemoveFilter={removeFilter}
+            onRemoveInvalid={removeInvalidKey}
+            onReset={reset}
+            onChangeView={setView}
+          />
+        }
         mobileQuickBar={{
           current: 'techs',
           regionLabel: '快捷搜索与筛选科技',
           searchLabel: '快速搜索科技',
           searchPlaceholder: '搜索科技、拼音或效果',
           primaryInputId: 'tq',
-          query: q,
-          onQueryChange: setQ,
+          query: query.q,
+          onQueryChange: (val) => commitQuery({ q: val }),
           activeFilterCount,
           filterMode: 'scroll-to-panel',
-          onFilterTrigger: () => setOpen(true),
-          primaryFilterRef: toggle,
+          onFilterTrigger: () => setFiltersOpen(true),
+          primaryFilterRef: toggleRef,
+          view,
+          onToggleView: toggleMobileView,
         }}
       />
-      {!core ? (
-        <Loading />
-      ) : !shown.length ? (
-        <div className="tech-empty" role="status">
-          <p>没有符合条件的科技。</p>
-          <button type="button" onClick={reset}>
-            清空筛选
-          </button>
-        </div>
-      ) : view === 'grid' ? (
-        <div id="tgrid" data-view="grid">
-          {shown.map((t) => {
-            const civ = techCivLabel(t);
-            const release = techReleaseLabel(t);
-            return (
-              <Link key={t.id} className="tech-card" to={`/tech/${t.id}`} data-tech-id={t.id}>
-                <span className="tech-card-head">
-                  <TechIcon t={t} />
-                  <span className="tech-names">
-                    <span className="tech-zh">{t.zh}</span>
-                    <span className="tech-en">{t.en}</span>
-                  </span>
-                </span>
-                <span className="tech-card-meta">
-                  <span>{t.bz}</span>
-                  <span>{AGE_ZH[t.age] ?? ''}</span>
-                </span>
-                <span className="tech-card-tags">
-                  {civ && <span className="tech-card-tag">{civ}</span>}
-                  {release && <span className="tech-card-tag">{release}</span>}
-                </span>
-                <span className="tech-card-cost">
-                  <span className="tech-cost-label">费用</span>
-                  <CostView c={t.cost} />
-                </span>
-                <Icon name="chevron-right" className="tech-go" />
-              </Link>
-            );
-          })}
-        </div>
-      ) : (
-        <div id="tgrid" data-view="compact">
-          <div className="tech-head">
-            <span>科技</span>
-            <span>研究建筑</span>
-            <span>时代</span>
-            <span>文明</span>
-            <span>费用</span>
-            <span>首发</span>
-          </div>
-          {shown.map((t) => {
-            const civ = techCivLabel(t);
-            const release = techReleaseLabel(t);
-            return (
-              <Link key={t.id} className="tech-row" to={`/tech/${t.id}`} data-tech-id={t.id}>
-                <span className="tech-id">
-                  <TechIcon t={t} />
-                  <span className="tech-names">
-                    <span className="tech-zh">{t.zh}</span>
-                    <span className="tech-en">{t.en}</span>
-                  </span>
-                </span>
-                <span className="tech-pair">
-                  <span className="tech-bz">
-                    <span className="tech-k">建筑</span>
-                    {t.bz}
-                  </span>
-                  <span className="tech-age">
-                    <span className="tech-k">时代</span>
-                    {AGE_ZH[t.age] ?? ''}
-                  </span>
-                </span>
-                <span className="tech-tail">
-                  <span className="tech-civ">{civ}</span>
-                  <span className="tech-release nw">{release}</span>
-                </span>
-                <span className="tech-cost">
-                  <span className="tech-k">费用</span>
-                  <CostView c={t.cost} />
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+      <span className="ec-sr" role="status" aria-live="polite" aria-atomic="true">
+        {liveNotice}
+      </span>
+      <div className={`ec-layout${hasSidePanel ? ' has-side-panel' : ''}`}>
+        <section className="ec-results-col" aria-labelledby="tech-results-heading">
+          <h2 ref={resultsHeadingRef} id="tech-results-heading" className="ec-sr" tabIndex={-1}>
+            {blockedOrLoading ? '筛选结果' : '科技结果'}
+          </h2>
+          {sortNotice && (
+            <p className="ec-sort-notice" role="status">
+              排序方式无效，已恢复默认顺序。
+            </p>
+          )}
+          {!blockedOrLoading && catalog.items.length > 0 && (
+            <p className="ec-results-hint">
+              <span>点卡面看速览，点名称进详情</span>
+            </p>
+          )}
+          {corePending ? (
+            <EntityStateBox kind="loading" title="正在读取科技资料…" testId="techs-loading" />
+          ) : coreError ? (
+            <EntityStateBox
+              kind="error"
+              title="科技资料加载失败"
+              body="已保留筛选条件，请检查网络后重试。"
+              actionLabel="重试"
+              onAction={resources.core.retry}
+              testId="techs-error"
+            />
+          ) : hasInvalidFilters ? (
+            <EntityStateBox
+              kind="invalid"
+              title="链接中的筛选条件有误"
+              body="请移除上方无效条件，或清空筛选后再试。"
+              actionLabel="清空筛选"
+              onAction={reset}
+              testId="techs-invalid"
+            />
+          ) : catalog.items.length === 0 ? (
+            <EntityStateBox
+              kind="empty"
+              title="没有符合条件的科技"
+              body="移除一项条件，或清空筛选后再试。"
+              actionLabel="清空筛选"
+              onAction={reset}
+              className="tech-empty"
+              testId="techs-empty"
+            />
+          ) : core ? (
+            <TechCatalogResults
+              items={catalog.items}
+              core={core}
+              view={view}
+              selectedId={selection.selectedId}
+              previewOpen={previewOpen}
+              returnTargetId={returnTargetId}
+              onOpenDetail={handleOpenDetail}
+              onPreview={handlePreview}
+            />
+          ) : null}
+        </section>
+        <TechPreviewPanel
+          tech={activeTech}
+          open={previewOpen}
+          isDesktop={isDesktop}
+          core={core}
+          trees={trees}
+          treesError={resources.trees.error}
+          panelRef={previewPanelRef}
+          closeRef={previewCloseRef}
+          onClose={closePreview}
+          onOpenDetail={handleOpenDetail}
+          onOpenTool={handleOpenTool}
+          onRetryTrees={resources.trees.retry}
+        />
+      </div>
     </section>
   );
 }

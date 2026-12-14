@@ -16,10 +16,17 @@ describe('Celts halberdier siege formation choices', () => {
     const celts = byCiv.get('Celts');
     expect(celts).toBeDefined();
     if (!celts) throw new Error('missing Celts formations');
-    expect(celts.routes.map((route) => route.id)).toEqual(['celts-halberdier-siege-deathball', 'celts-woad-raider-skirmisher']);
+    expect(celts.routes.map((route) => route.id)).toEqual([
+      'celts-halberdier-siege-deathball',
+      'celts-woad-raider-skirmisher',
+      'celts-feudal-men-at-arms',
+      'celts-castle-pikeman-mangonel',
+    ]);
     expect(celts.routes.map((route) => [route.age, route.candidate === true])).toEqual([
       [4, false],
       [4, false],
+      [2, false],
+      [3, false],
     ]);
     const first = celts.routes[0]!;
     const second = celts.routes[1]!;
@@ -33,7 +40,7 @@ describe('Celts halberdier siege formation choices', () => {
     expect(view).toBeDefined();
     if (!view) throw new Error('missing Celts projected formation');
     expect(view.unavailable).toBe(false);
-    expect(view.actionHint).toBe('默认带入「方案 1」主力，进页后可自由换兵与调量。');
+    expect(view.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
     expect(view.coreUnits.map((item) => item.id)).toEqual([359]);
     expect(view.choiceGroups.map((group) => group.map((item) => item.id))).toEqual([[588], [542]]);
     expect(view.duelHref).toBeTruthy();

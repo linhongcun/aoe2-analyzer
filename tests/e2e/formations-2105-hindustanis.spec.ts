@@ -1,3 +1,4 @@
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,12 +9,13 @@ const HANDCANNON_ID = 'hindustani-handcannon-hussar';
 const CAMEL_GHULAM_ID = 'hindustani-camel-ghulam-field';
 const ESCORT_ID = 'hindustani-ghulam-escort';
 const ESCORT_ROUTE = `/formations?civ=Hindustanis&route=${ESCORT_ID}`;
-const ESCORT_URL = new RegExp(`#\\/formations\\?civ=Hindustanis&route=${ESCORT_ID}$`);
+const ESCORT_ENEMY_ROUTE = `${ESCORT_ROUTE}&kind=rush&eg=1`;
+const ESCORT_URL = new RegExp(`#\\/formations\\?civ=Hindustanis&route=${ESCORT_ID}(?:&unlock=\\d+)?$`);
+const ESCORT_ENEMY_URL = new RegExp(`#\\/formations\\?civ=Hindustanis&route=${ESCORT_ID}&kind=rush&eg=1(?:&unlock=\\d+)?$`);
+const ESCORT_TAB_URL = new RegExp(`#\\/formations\\?civ=Hindustanis&age=4&route=${ESCORT_ID}(?:&unlock=\\d+)?$`);
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const ESCORT_A_TECHS = ['67', '68', '74', '75', '76', '211', '212', '215', '219', '507', '602'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   {
     id: HANDCANNON_ID,
@@ -27,7 +29,7 @@ const ROUTES = [
     ],
     choiceCount: 0,
     defaultCount: 0,
-    mainHeading: '主力兵种',
+    mainHeading: '现在出什么 · 主力兵种',
   },
   {
     id: CAMEL_GHULAM_ID,
@@ -40,7 +42,7 @@ const ROUTES = [
     ],
     choiceCount: 2,
     defaultCount: 1,
-    mainHeading: '主力兵种（按局势择一，不同时必出）',
+    mainHeading: '现在出什么 · 主力兵种（按局势择一，不同时必出）',
   },
   {
     id: ESCORT_ID,
@@ -54,7 +56,7 @@ const ROUTES = [
     ],
     choiceCount: 2,
     defaultCount: 1,
-    mainHeading: '必配主力',
+    mainHeading: '现在出什么 · 必配主力',
   },
 ] as const;
 type HindustaniRoute = (typeof ROUTES)[number];
@@ -65,7 +67,11 @@ function routeUrl(routeId: string): string {
 }
 
 function routePattern(routeId: string): RegExp {
-  return new RegExp(`#\\/formations\\?civ=Hindustanis&route=${routeId}$`);
+  return new RegExp(`#\\/formations\\?civ=Hindustanis&route=${routeId}(?:&unlock=\\d+)?$`);
+}
+
+function tabRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Hindustanis&age=4&route=${routeId}(?:&unlock=\\d+)?$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -81,20 +87,16 @@ function expectEscortDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Hindustanis');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(ESCORT_A_TECHS);
-  expect(decoded.input.a.techs).toContain('507');
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '1749', qty: '10' },
-    { uid: '5', qty: '10' },
+    { uid: '1749', qty: '15' },
+    { uid: '5', qty: '15' },
   ]);
   for (const excluded of ['36', '441', '207']) expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain(excluded);
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -136,10 +138,11 @@ function expectEscortProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Hindustanis formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await readConfirmedProductionHref(page);
+  if (!production) throw new Error('missing Hindustanis formation production href');
   return { duel, production };
 }
 
@@ -168,7 +171,7 @@ async function expectRouteCard(page: Page, route: HindustaniRoute): Promise<void
   await expect(choices).toHaveCount(route.choiceCount);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(route.defaultCount);
   if (route.id === CAMEL_GHULAM_ID || route.id === ESCORT_ID) {
-    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认带入实算');
+    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
     await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   }
   if (route.id === ESCORT_ID) await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
@@ -180,7 +183,8 @@ async function expectRouteCard(page: Page, route: HindustaniRoute): Promise<void
     await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
 }
 
 async function expectReadableCardText(page: Page, route: HindustaniRoute, label: string): Promise<void> {
@@ -211,7 +215,7 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: { id: number; zh: string }): Promise<void> {
+async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: { id: number; zh: string }, useTabUrl = false): Promise<void> {
   const initialActions = await readActionHrefs(page);
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
@@ -222,7 +226,7 @@ async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: {
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Hindustanis`);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -233,8 +237,8 @@ async function expectInitialEscortMixedRows(page: Page): Promise<void> {
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1749');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '5');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
 }
 
@@ -242,13 +246,13 @@ async function replaceSecondRowWithCamel(page: Page): Promise<void> {
   await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '帝王骆驼兵', '207');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1749');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '207');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect
     .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
     .toEqual([
-      { uid: '1749', qty: '10' },
-      { uid: '207', qty: '10' },
+      { uid: '1749', qty: '15' },
+      { uid: '207', qty: '15' },
     ]);
   const sideA = page.locator('.mix-side.side-a');
   const techDetails = sideA.locator('details.mix-techs');
@@ -265,8 +269,8 @@ async function expectRecoveredCamelRows(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1749');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '207');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 }
 
@@ -285,15 +289,18 @@ test('印度斯坦三锚点单向落地、中性入口、三签顺序与三张�
   await openHash('/civ/Hindustanis#more', { ready: '[data-testid="civ-tool-formations"]', viewport, theme: 'light' });
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Hindustanis$/);
+  await expect(page.locator('#formation-hindustanis-feudal-scouts')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Hindustanis&age=4(?:&unlock=\d+)?$/);
   await expect(page.locator(`#formation-${HANDCANNON_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
-  await expect(page).toHaveURL(routePattern(CAMEL_GHULAM_ID));
+  await expect(page).toHaveURL(tabRoutePattern(CAMEL_GHULAM_ID));
   await expectRouteCard(page, ROUTES[1]);
   await tabs.nth(2).click();
-  await expect(page).toHaveURL(ESCORT_URL);
+  await expect(page).toHaveURL(ESCORT_TAB_URL);
   await expectRouteCard(page, ESCORT);
   await expect(ESCORT.weakness).toHaveLength(43);
 });
@@ -308,10 +315,10 @@ test('印度斯坦跨卡同名单位资料后退均精准回焦本卡实体且�
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(1).click();
   await expectRouteCard(page, ROUTES[1]);
-  await expectEntityRoundTrip(page, ROUTES[1], { id: 207, zh: '帝王骆驼兵' });
+  await expectEntityRoundTrip(page, ROUTES[1], { id: 207, zh: '帝王骆驼兵' }, true);
   await tabs.nth(1).click();
   await expectRouteCard(page, ROUTES[1]);
-  await expectEntityRoundTrip(page, ROUTES[1], { id: 1749, zh: '精锐古拉姆' });
+  await expectEntityRoundTrip(page, ROUTES[1], { id: 1749, zh: '精锐古拉姆' }, true);
 
   await tabs.nth(2).click();
   await expectRouteCard(page, ESCORT);
@@ -320,7 +327,7 @@ test('印度斯坦跨卡同名单位资料后退均精准回焦本卡实体且�
     { id: 5, zh: '火枪手' },
     { id: 207, zh: '帝王骆驼兵' },
   ] as const) {
-    await expectEntityRoundTrip(page, ESCORT, unit);
+    await expectEntityRoundTrip(page, ESCORT, unit, true);
     if (unit.id !== 207) {
       await tabs.nth(2).click();
       await expectRouteCard(page, ESCORT);
@@ -330,17 +337,22 @@ test('印度斯坦跨卡同名单位资料后退均精准回焦本卡实体且�
 
 test('印度斯坦混编 PK 手换帝王骆驼后逐项移除失效科技恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(ESCORT_ROUTE, { ready: `#formation-${ESCORT_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ESCORT_ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);
-  expectEscortDuelQuery(queryFromHref(initialActions.duel));
-  await page.locator('.formation-action-primary').click();
+  expect(initialActions.duel).toBeTruthy();
+  expectEscortDuelQuery(queryFromHref(initialActions.duel!));
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectEscortDuelQuery(hashParams(page));
   await expectInitialEscortMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
-  await replaceSecondRowWithCamel(page);
   const sideA = page.locator('.mix-side.side-a');
+  await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('219')).toBe(true);
+  await replaceSecondRowWithCamel(page);
   const techDetails = sideA.locator('details.mix-techs');
   if (!(await techDetails.evaluate((el) => (el as HTMLDetailsElement).open))) await techDetails.locator('summary').click();
   for (const id of ['211', '212', '219']) {
@@ -350,7 +362,16 @@ test('印度斯坦混编 PK 手换帝王骆驼后逐项移除失效科技恢复�
   }
   await expect(sideA.locator('p.mix-field-error').filter({ hasText: '无效或不再适用的科技' })).toHaveCount(0);
   await expectRecoveredCamelRows(page);
-  expect(JSON.parse(hashParams(page).get('ma')!).techs).toEqual(['67', '68', '74', '75', '76', '215', '507', '602']);
+  expect([...(JSON.parse(hashParams(page).get('ma')!).techs as string[])].sort((a, b) => Number(a) - Number(b))).toEqual([
+    '67',
+    '68',
+    '74',
+    '75',
+    '76',
+    '215',
+    '507',
+    '602',
+  ]);
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1749');
@@ -358,22 +379,26 @@ test('印度斯坦混编 PK 手换帝王骆驼后逐项移除失效科技恢复�
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(ESCORT_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(ESCORT_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 
 test('印度斯坦混编 PK 手换帝王骆驼后按当前时代科技一键恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(ESCORT_ROUTE, { ready: `#formation-${ESCORT_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ESCORT_ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await ensureBatchUnlocked(page);
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectEscortDuelQuery(hashParams(page));
   await expectInitialEscortMixedRows(page);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 
-  await replaceSecondRowWithCamel(page);
   const sideA = page.locator('.mix-side.side-a');
+  await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
+  await expect.poll(() => (JSON.parse(hashParams(page).get('ma')!).techs as string[]).includes('219')).toBe(true);
+  await replaceSecondRowWithCamel(page);
   await sideA.getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expectRecoveredCamelRows(page);
   const techs = JSON.parse(hashParams(page).get('ma')!).techs as string[];
@@ -382,13 +407,13 @@ test('印度斯坦混编 PK 手换帝王骆驼后按当前时代科技一键恢�
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
   expect(JSON.parse(hashParams(page).get('ma')!).rows).toEqual([
-    { uid: '1749', qty: '10' },
-    { uid: '207', qty: '10' },
+    { uid: '1749', qty: '15' },
+    { uid: '207', qty: '15' },
   ]);
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(ESCORT_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(ESCORT_ENEMY_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 
@@ -397,7 +422,7 @@ test('印度斯坦持续生产带入化学两行、手换帝王骆驼自动切�
   await openHash(ESCORT_ROUTE, { ready: `#formation-${ESCORT_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
   expectEscortProductionQuery(queryFromHref(initialActions.production));
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectEscortProductionQuery(hashParams(page));
@@ -422,7 +447,7 @@ test('印度斯坦持续生产带入化学两行、手换帝王骆驼自动切�
   await page.goBack();
   await expect(page).toHaveURL(ESCORT_URL, { timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectEscortProductionQuery(hashParams(page));
   await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '5');
@@ -442,7 +467,7 @@ test.describe('印度斯坦阵容读取失败恢复', () => {
     await openHash(ESCORT_ROUTE, { ready: '[data-testid="formations-error"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
-    await expect(page.getByTestId('formations-error')).toContainText('已保留印度斯坦和当前路线，请重试。');
+    await expect(page.getByTestId('formations-error')).toContainText('已保留印度斯坦、封建时代和所选路线。');
     failModule = false;
     await page.getByRole('button', { name: '重试', exact: true }).click();
     await expect(page.locator(`#formation-${ESCORT_ID}`)).toBeVisible({ timeout: 15_000 });

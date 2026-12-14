@@ -57,7 +57,7 @@ test('AC-1 & AC-2: 17v27 四处同源一致、2D Canvas 播放/倍速/滑块/节
   expect(aAliveEnd).toBeGreaterThan(0);
   expect(bAliveEnd).toBe(0);
 
-  await expect(page.locator('#duel-res .duel-win')).toContainText(`剩余 ${aAliveEnd} 个单位`);
+  await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText(`终局存活 ${aAliveEnd} / 17`);
   await expect(page.locator('[data-t="pk-trade-loss-a"]')).toContainText(`A 损失 ${aLostEnd}`);
   await expect(page.locator('[data-t="pk-trade-loss-b"]')).toContainText(`B 损失 ${bLostEnd}`);
   await expect(page.locator('[data-t="pk-trade-value"]')).toHaveText(`1 : ${(bLostEnd / aLostEnd).toFixed(2)}`);
@@ -108,7 +108,7 @@ test('AC-3 & P1-2: 确定性复现、单兵与混编换布阵写 seed、互换�
   const beforeMultiUrl = page.url();
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(page.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-t="replay-multi-panel"]')).toContainText('10 局不同布阵种子');
+  await expect(page.locator('[data-t="replay-multi-panel"]')).toContainText('有效返回 10 / 10 局');
   expect(page.url()).toBe(beforeMultiUrl);
   await page.locator('#duel-na').fill('15');
   await expect(page.locator('[data-t="replay-multi-panel"]')).toHaveCount(0);
@@ -136,20 +136,20 @@ test('AC-4 & P1-1: 150v150 超限回落、自爆兵静态回落、盈亏平衡�
     ready: '#duel-res',
     viewport: { width: 1280, height: 900 },
   });
-  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
+  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
   await expect(page.locator('[data-t="replay-fallback"]')).toHaveAttribute('data-fallback-kind', 'over-unit-cap');
-  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('每侧最多 120 人');
+  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('超过每侧 120 个实体的上限');
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
   // 1v1 爆破兵（440）回落静态对照
   await openHash('/duel?a=440.Franks.4.f.&b=359.Japanese.4.f.&m=1', { ready: '#duel-res' });
-  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('静态对照回落');
+  await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('静态对照');
   await expect(page.locator('[data-t="replay-fallback"]')).toContainText('暂不适用 2D 逐单位战场仿真');
 
   // 盈亏平衡标注快速解析引擎并一键切入 2D
   await openHash('/duel?a=359.Byzantines.4.f.&b=569.Franks.4.f.&m=n&na=10&nb=10', { ready: '#duel-res' });
   await page.getByRole('button', { name: '算盈亏平衡' }).click();
-  await expect(page.locator('#duel-be .duel-engine-pill')).toHaveText('快速解析引擎');
+  await expect(page.locator('#duel-be .duel-engine-pill')).toHaveText('快速解析');
   await page.getByRole('button', { name: /在 N vs M 中打开 18 vs 10/ }).click();
   await expect(page.locator('#duel-res [data-t="duel-engine-pill"]')).toHaveText('2D 逐单位仿真');
 
@@ -221,32 +221,42 @@ test('issue 2044: 61–120 满编直入 2D、120v120 画布与 10 局进度取�
   const errPage = await context.newPage();
   await errPage.addInitScript(() => {
     const NativeWorker = window.Worker;
-    let count = 0;
     class FailFirstWorker extends EventTarget {
-      private native: Worker | null = null;
-      private failThis: boolean;
+      private native: Worker;
+      private pendingFailure: { mode: string; runId: number; timer: number } | null = null;
+      private static failedModes = new Set<string>();
       constructor(url: string | URL, opts?: WorkerOptions) {
         super();
-        count++;
-        this.failThis = count === 1 || count === 3;
-        if (!this.failThis) {
-          this.native = new NativeWorker(url, opts);
-          this.native.addEventListener('message', (e) => this.dispatchEvent(new MessageEvent('message', { data: e.data })));
-          this.native.addEventListener('error', (e) => this.dispatchEvent(new ErrorEvent('error', { message: e.message })));
-        }
+        this.native = new NativeWorker(url, opts);
+        this.native.addEventListener('message', (e) => this.dispatchEvent(new MessageEvent('message', { data: e.data })));
+        this.native.addEventListener('error', (e) => this.dispatchEvent(new ErrorEvent('error', { message: e.message })));
       }
       postMessage(msg: unknown, transfer?: Transferable[]) {
-        if (this.failThis) {
-          setTimeout(() => {
-            this.dispatchEvent(new ErrorEvent('error', { message: '2D 后台推演模拟异常' }));
-          }, 10);
-          return;
+        const req = msg as { type?: string; runId?: number } | null;
+        if (req?.type === 'cancel' && this.pendingFailure?.runId === req.runId) {
+          window.clearTimeout(this.pendingFailure.timer);
+          this.pendingFailure = null;
         }
-        if (transfer) this.native!.postMessage(msg, transfer);
-        else this.native!.postMessage(msg);
+        if ((req?.type === 'run' || req?.type === 'batch') && !this.pendingFailure) {
+          const mode = window.location.hash.includes('m=mix') ? 'mix' : 'single';
+          if (!FailFirstWorker.failedModes.has(mode)) {
+            const runId = req.runId ?? 0;
+            const timer = window.setTimeout(() => {
+              FailFirstWorker.failedModes.add(mode);
+              this.pendingFailure = null;
+              this.dispatchEvent(new ErrorEvent('error', { message: '2D 后台推演模拟异常' }));
+            }, 30);
+            this.pendingFailure = { mode, runId, timer };
+            return;
+          }
+        }
+        if (transfer) this.native.postMessage(msg, transfer);
+        else this.native.postMessage(msg);
       }
       terminate() {
-        this.native?.terminate();
+        if (this.pendingFailure) window.clearTimeout(this.pendingFailure.timer);
+        this.pendingFailure = null;
+        this.native.terminate();
       }
     }
     Object.defineProperty(window, 'Worker', { value: FailFirstWorker, configurable: true, writable: true });
@@ -256,8 +266,8 @@ test('issue 2044: 61–120 满编直入 2D、120v120 画布与 10 局进度取�
   await errPage.setViewportSize({ width: 1280, height: 900 });
   await errPage.goto('./#/duel?a=1227.Bulgarians.4.f.&b=569.Franks.4.f.&m=n&na=120&nb=120');
   await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
-  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
-  await expect(errPage.locator('[data-t="replay-fallback"]')).toContainText('2D 后台推演异常，已回落快速解析引擎');
+  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
+  await expect(errPage.locator('[data-t="replay-fallback"]')).toContainText('后台异常，已使用开阔平地快速解析');
   await expect(errPage.locator('[data-t="pk-unmodeled"]')).toContainText('本次 2D 后台推演超时或异常');
   await expect(errPage.locator('[data-t="pk-unmodeled"]')).not.toContainText('超过 2D 仿真上限');
   await expect(errPage.locator('[role="alert"]')).toHaveCount(0);
@@ -281,16 +291,16 @@ test('issue 2044: 61–120 满编直入 2D、120v120 画布与 10 局进度取�
   });
   await errPage.goto(`./#/duel?${qMix120}`);
   await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
-  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析引擎');
-  await expect(errPage.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 开阔平地快速解析模型');
-  await expect(errPage.locator('[data-t="mix-footer"]')).toContainText('开阔平地快速解析模型');
+  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
+  await expect(errPage.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 快速解析');
+  await expect(errPage.locator('[data-t="mix-footer"]')).toContainText('快速解析');
   await errPage.locator('details.mix-input-snapshot > summary').click();
   await expect(errPage.locator('[data-t="mix-snapshot-rule"]')).toContainText('2D 后台推演超时/异常回落');
   await expect(errPage.locator('[role="alert"]')).toHaveCount(0);
   const mixUrlBefore = errPage.url();
   await errPage.locator('[data-t="replay-worker-retry"]').click();
   await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
-  await expect(errPage.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 开阔平地 2D 逐单位仿真');
+  await expect(errPage.locator('[data-t="mix-result-eyebrow"]')).toHaveText('混编结果 · 2D 逐单位仿真');
   await expect(errPage.locator('[data-t="replay-stage-canvas"]')).toBeVisible();
   expect(errPage.url()).toBe(mixUrlBefore);
   await errPage.close();

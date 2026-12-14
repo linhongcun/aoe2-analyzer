@@ -1,8 +1,23 @@
 import type { Core } from '../../../data/core';
-import type { CivFormationRoute, FormationCatalog, FormationRouteView } from '../../../domain/civFormations';
+import type {
+  CivFormationRoute,
+  DirectedActionSelection,
+  DirectedFormationProjection,
+  FormationBatchProjection,
+  FormationCatalog,
+  FormationRouteView,
+} from '../../../domain/civFormations';
+import type { FormationBatchQuery, FormationQueueQuery } from '../../../domain/formationRoute';
+import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
 import type { Trees } from '../../../domain/types';
 
 export type CivFormationsModule = typeof import('../../../domain/civFormations');
+
+export interface ProjectedFormationBundle {
+  readonly view: FormationRouteView;
+  readonly directed: DirectedFormationProjection;
+  readonly batch?: FormationBatchProjection;
+}
 
 export let civFormationsCache: CivFormationsModule | null = null;
 let civFormationsPromise: Promise<CivFormationsModule> | null = null;
@@ -25,40 +40,142 @@ export function loadCivFormations(): Promise<CivFormationsModule> {
   return civFormationsPromise;
 }
 
-const projectionCache = new WeakMap<Core, WeakMap<Trees, Map<string, FormationRouteView[]>>>();
+const projectionCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
+const lastRouteBundleCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
 
-function civCacheFor(catalog: FormationCatalog): Map<string, FormationRouteView[]> {
+function civCacheFor(catalog: FormationCatalog): Map<string, ProjectedFormationBundle> {
   let byTrees = projectionCache.get(catalog.core);
   if (!byTrees) {
-    byTrees = new WeakMap<Trees, Map<string, FormationRouteView[]>>();
+    byTrees = new WeakMap<Trees, Map<string, ProjectedFormationBundle>>();
     projectionCache.set(catalog.core, byTrees);
   }
-  let byCiv = byTrees.get(catalog.trees);
-  if (!byCiv) {
-    byCiv = new Map<string, FormationRouteView[]>();
-    byTrees.set(catalog.trees, byCiv);
+  let byKey = byTrees.get(catalog.trees);
+  if (!byKey) {
+    byKey = new Map<string, ProjectedFormationBundle>();
+    byTrees.set(catalog.trees, byKey);
   }
-  return byCiv;
+  return byKey;
 }
 
-export function getCachedProjectedRoutes(civ: string, catalog: FormationCatalog): FormationRouteView[] | undefined {
-  return civCacheFor(catalog).get(civ);
+function lastRouteCacheFor(catalog: FormationCatalog): Map<string, ProjectedFormationBundle> {
+  let byTrees = lastRouteBundleCache.get(catalog.core);
+  if (!byTrees) {
+    byTrees = new WeakMap<Trees, Map<string, ProjectedFormationBundle>>();
+    lastRouteBundleCache.set(catalog.core, byTrees);
+  }
+  let byRoute = byTrees.get(catalog.trees);
+  if (!byRoute) {
+    byRoute = new Map<string, ProjectedFormationBundle>();
+    byTrees.set(catalog.trees, byRoute);
+  }
+  return byRoute;
+}
+
+export function formationProjectionKey(
+  civ: string,
+  age: number,
+  routeId: string,
+  pickKey: string,
+  enemyKey = '',
+  actionKey = '',
+  batchKey = '',
+  queueKey = '',
+): string {
+  return `${civ}|${age}|${routeId}|${pickKey}|${enemyKey}|${actionKey}|${batchKey}|${queueKey}`;
+}
+
+export function getCachedProjectedBundle(
+  civ: string,
+  age: number,
+  routeId: string,
+  pickKey: string,
+  enemyKey: string,
+  actionKey: string,
+  catalog: FormationCatalog,
+  batchKey = '',
+  queueKey = '',
+): ProjectedFormationBundle | undefined {
+  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, enemyKey, actionKey, batchKey, queueKey));
+}
+
+export function recordLastRouteBundle(
+  civ: string,
+  age: number,
+  routeId: string,
+  bundle: ProjectedFormationBundle,
+  catalog: FormationCatalog,
+): void {
+  lastRouteCacheFor(catalog).set(`${civ}|${age}|${routeId}|`, bundle);
+}
+
+export function getLastCachedRouteBundle(
+  civ: string,
+  age: number,
+  routeId: string,
+  catalog: FormationCatalog,
+): ProjectedFormationBundle | undefined {
+  const prefix = `${civ}|${age}|${routeId}|`;
+  const recorded = lastRouteCacheFor(catalog).get(prefix);
+  if (recorded) return recorded;
+  let last: ProjectedFormationBundle | undefined;
+  for (const [key, bundle] of civCacheFor(catalog)) {
+    if (key.startsWith(prefix)) last = bundle;
+  }
+  return last;
 }
 
 export function clearCachedProjectedRoutes(civ: string, catalog: FormationCatalog): void {
-  civCacheFor(catalog).delete(civ);
+  const cache = civCacheFor(catalog);
+  for (const key of [...cache.keys()]) if (key.startsWith(`${civ}|`)) cache.delete(key);
+  const lastCache = lastRouteCacheFor(catalog);
+  for (const key of [...lastCache.keys()]) if (key.startsWith(`${civ}|`)) lastCache.delete(key);
 }
 
-export async function projectFormationRoutesCached(
+export async function projectFormationWithEnemyCached(
   mod: CivFormationsModule,
   civ: string,
-  routes: readonly CivFormationRoute[],
+  route: CivFormationRoute,
+  pickKey: string,
+  rawPick: string | null,
+  enemyKey: string,
+  actionKey: string,
+  options: {
+    enemy: EnemyIntel;
+    enemySyntaxError?: string | null;
+    actionSyntaxError?: string | null;
+    selection?: DirectedActionSelection;
+    batchKey?: string;
+    queueKey?: string;
+    batchQuery?: FormationBatchQuery;
+    queueQuery?: FormationQueueQuery;
+    includeBatch?: boolean;
+  },
   catalog: FormationCatalog,
-): Promise<FormationRouteView[]> {
+): Promise<ProjectedFormationBundle> {
   const cache = civCacheFor(catalog);
-  const cached = cache.get(civ);
+  const key = formationProjectionKey(
+    civ,
+    route.age,
+    route.id,
+    pickKey,
+    enemyKey,
+    actionKey,
+    options.batchKey ?? '',
+    options.queueKey ?? '',
+  );
+  const cached = cache.get(key);
   if (cached) return cached;
-  const views = await mod.projectFormationRoutes(civ, routes, catalog);
-  cache.set(civ, views);
-  return views;
+  const bundle = await mod.projectFormationWithEnemy(civ, route, catalog, {
+    pick: rawPick,
+    enemy: options.enemy,
+    enemySyntaxError: options.enemySyntaxError,
+    actionSyntaxError: options.actionSyntaxError,
+    selection: options.selection,
+    batchQuery: options.batchQuery,
+    queueQuery: options.queueQuery,
+    includeBatch: options.includeBatch,
+  });
+  if (!bundle) throw new Error('formation pick rejected');
+  cache.set(key, bundle);
+  return bundle;
 }

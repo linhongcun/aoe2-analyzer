@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { civs, civByEn } from '../../data';
-import { useCore } from '../../data/hooks';
+import { civs, civByEn, coreCache, loadCore } from '../../data';
 import { withSearchPy, type SearchItem } from '../../domain/search';
 import { ALL } from '../../shared/nav/sections';
 import { PAGES } from '../../shared/nav/pageRegistry';
@@ -10,6 +9,7 @@ import { TYPE_ZH } from '../../domain/ratings';
 import { TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
 import { civNote, dupIdsIn } from '../../domain/dupNames';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
+import { useLazyResource } from '../../shared/utils/useCoreTrees';
 
 export { TECH_AKA } from '../../data/aliases';
 
@@ -62,18 +62,6 @@ const MODE_TASKS: SearchItem[] = [
   },
   {
     kind: 'page',
-    id: 'compare-naval-eval',
-    zh: '海战评估',
-    en: 'Naval Evaluation',
-    py: 'haizhanpinggu',
-    pyi: 'hzpg',
-    href: '/compare?theater=naval#compare-eval',
-    sub: '文明对比 · 定位两个文明的海战六维评估。',
-    aliases: ['海战能力', '对比海战', '海战对比', '海战 6 维', 'naval'],
-    badge: '子模式',
-  },
-  {
-    kind: 'page',
     id: 'duel-mixed',
     zh: '混编对战',
     en: 'Mixed Duel',
@@ -86,9 +74,18 @@ const MODE_TASKS: SearchItem[] = [
   },
 ];
 
-export function useSearchIndex(): SearchItem[] {
-  const core = useCore();
-  return useMemo(() => {
+export interface SearchIndexResult {
+  readonly items: readonly SearchItem[];
+  readonly ready: boolean;
+  readonly loading: boolean;
+  readonly error: boolean;
+  readonly retry: () => void;
+}
+
+export function useSearchIndex(needEntities: boolean): SearchIndexResult {
+  const coreRes = useLazyResource(coreCache, loadCore, needEntities);
+  const core = coreRes.data;
+  const items = useMemo(() => {
     const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => ({
       kind: 'page',
       id: s.key,
@@ -184,4 +181,11 @@ export function useSearchIndex(): SearchItem[] {
     );
     return [...items, ...searchEntries, ...MODE_TASKS].map(withSearchPy);
   }, [core]);
+  return {
+    items,
+    ready: !needEntities || Boolean(core),
+    loading: needEntities && coreRes.pending && !core,
+    error: needEntities && coreRes.error && !core,
+    retry: coreRes.retry,
+  };
 }

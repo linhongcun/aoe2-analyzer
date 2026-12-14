@@ -19,7 +19,7 @@ test('AC-1 & AC-4: 混编默认真实友伤反转、按需统计卡、ff=0 即�
 
   // 默认省略 ff，B 胜反转，开关与按需友伤统计卡可见
   expect(hashParams(page).has('ff')).toBe(false);
-  await expect(page.locator('#mix-result-title')).toContainText('B 方在此规则下获胜');
+  await expect(page.locator('#mix-result-title')).toContainText('B 方 · 法兰克获胜');
   await expect(page.locator('[data-t="duel-ff-toggle"]')).toBeVisible();
   await expect(page.locator('[data-t="duel-ff-status"]')).toHaveText('默认开启');
   await expect(page.locator('[data-t="duel-ff-summary"]')).toBeVisible();
@@ -31,7 +31,7 @@ test('AC-1 & AC-4: 混编默认真实友伤反转、按需统计卡、ff=0 即�
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(page.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 20000 });
   await page.locator('[data-t="duel-ff-opt-off"]').click();
-  await expect(page.locator('#mix-result-title')).toContainText('A 方在此规则下获胜');
+  await expect(page.locator('#mix-result-title')).toContainText('A 方 · 斯拉夫获胜');
   expect(hashParams(page).get('ff')).toBe('0');
   await expect(page.locator('[data-t="duel-ff-off-banner"]')).toBeVisible();
   await expect(page.locator('[data-t="duel-ff-summary"]')).toHaveCount(0);
@@ -41,9 +41,9 @@ test('AC-1 & AC-4: 混编默认真实友伤反转、按需统计卡、ff=0 即�
   await page.reload();
   await expect(page.locator('[data-testid="mixed-result"]')).toBeVisible();
   expect(hashParams(page).get('ff')).toBe('0');
-  await expect(page.locator('#mix-result-title')).toContainText('A 方在此规则下获胜');
+  await expect(page.locator('#mix-result-title')).toContainText('A 方 · 斯拉夫获胜');
   await page.locator('[data-t="duel-ff-restore"]').click();
-  await expect(page.locator('#mix-result-title')).toContainText('B 方在此规则下获胜');
+  await expect(page.locator('#mix-result-title')).toContainText('B 方 · 法兰克获胜');
   expect(hashParams(page).has('ff')).toBe(false);
 });
 
@@ -115,7 +115,7 @@ test('AC-3 & AC-5: 女真 -50% 实算披露、掷弹兵 1911 隔离、无溅射�
   await expect(page.locator('[data-t="duel-ff-summary"]')).toHaveCount(0);
   await openHash('/duel?a=588.Slavs.4.f&b=569.Franks.4.f&m=n&na=130&nb=130', { ready: '#duel-res' });
   await expect(page.locator('[data-t="duel-ff-status"]')).toHaveText('超 2D 上限 · 解析暂不计');
-  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('不含远程溅射友军误伤');
+  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('不计高地、阵型地形、友伤与 2D 专属机制');
 });
 
 test('AC-5: 1280/390/360px × 浅深双主题零溢出、数字不折行、44×44 热区与 Axe WCAG AA 0 违规', async ({ page, openHash }) => {

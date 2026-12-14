@@ -1,26 +1,22 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
-import { getSandboxMapPhysicalModel, isSandboxSupportedMapId, resolveBuildMapEnv, type ResolvedBuildMapEnv } from '../../domain/buildMapEnv';
-import { hasMapHerdChoice } from '../../domain/mapHerdPresets';
-import type { DistanceTier, MapHerdPresetId } from '../../domain/mapModelTypes';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
 import { SandboxEnvStep } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
-import CustomBuildLoader from './custom/CustomBuildLoader';
+import CustomBuildLoader, { type SandboxEnvChangeGuard } from './custom/CustomBuildLoader';
 import {
   hasPendingSandboxLegacyClean,
   SANDBOX_CUSTOM_TARGET_KEYS,
   SANDBOX_LEGACY_AB_B_KEYS,
   SANDBOX_LEGACY_CLASSIC_KEYS,
 } from './sandboxLegacyKeys';
-import { useBuildMapNotice } from './useBuildMapNotice';
 import './sandboxPrimitives.css';
 import './sandbox-d2.css';
 
-type SandboxLocationState = { readonly buildsInvalidMapNotice?: string; readonly sandboxLegacyNotice?: string } | null;
+type SandboxLocationState = { readonly sandboxLegacyNotice?: string } | null;
 
 function buildCleanedSearchParams(
   prev: URLSearchParams,
@@ -28,8 +24,6 @@ function buildCleanedSearchParams(
     hasLegacyAb: boolean;
     hasLegacyBo: boolean;
     hasLegacyOtherMode: boolean;
-    needCleanMap: boolean;
-    mapEnv: ResolvedBuildMapEnv;
     hasCustomTargetKeys: boolean;
   },
 ): URLSearchParams {
@@ -41,23 +35,21 @@ function buildCleanedSearchParams(
     next.delete('step');
     next.delete('v');
   }
-  if (opts.needCleanMap) {
-    if (opts.mapEnv.kind === 'unknown') next.delete('map');
-    next.delete('tier');
-    if (opts.mapEnv.kind !== 'modeled') next.delete('herd');
-  }
   return next;
 }
 
-/** #/sandbox：单一自由推演工作区与旧方案对比/经典开局链接优雅降级（issue 2012 / issue 2014 / issue 2146）。 */
+/** #/sandbox：单一自由推演工作区与旧方案对比/经典开局链接优雅降级（父壳仅清洗已退役参数，严禁删改地图或开局参数）。 */
 export default function BuildOrderList() {
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
+  const envChangeGuardRef = useRef<SandboxEnvChangeGuard | null>(null);
+  const registerEnvChangeGuard = useCallback((guard: SandboxEnvChangeGuard | null) => {
+    envChangeGuardRef.current = guard;
+  }, []);
 
-  const mapEnv = useMemo(() => resolveBuildMapEnv(sp.get('map'), sp.get('tier')), [sp]);
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const locState = location.state as SandboxLocationState;
-  const { mapStatusNotice, clearUnmodeledNotice, clearAllMapNotices } = useBuildMapNotice(mapEnv, locState?.buildsInvalidMapNotice ?? null);
+  const hasMapParam = Boolean(sp.get('map')?.trim());
 
   const isLegacyAbMode = sp.get('mode') === 'ab';
   const hasLegacyAbBKeys = SANDBOX_LEGACY_AB_B_KEYS.some((k) => sp.has(k));
@@ -68,67 +60,49 @@ export default function BuildOrderList() {
   const hasLegacyView = sp.has('view');
   const hasLegacyClassicNotice = hasLegacyBo || hasLegacyOtherMode || hasLegacyView;
   const needCleanLegacy = hasPendingSandboxLegacyClean(sp);
-  const needCleanMap = mapEnv.shouldCleanUrl;
   const hasCustomTargetKeys = SANDBOX_CUSTOM_TARGET_KEYS.some((k) => sp.has(k));
-  const hasPreservedSideA = hasCustomTargetKeys || Boolean(activeCiv) || mapEnv.kind === 'modeled';
+  const hasPreservedSideA = hasCustomTargetKeys || Boolean(activeCiv) || hasMapParam;
 
   const pendingLegacyText = hasLegacyAb
     ? hasPreservedSideA
       ? '方案对比功能已下线，已保留方案 A 配置并进入自由推演；如需对比多套方案，可打开两个标签页。'
       : '方案对比功能已下线，已为您进入自由推演；如需对比多套方案，可打开两个标签页。'
     : hasLegacyClassicNotice
-      ? activeCiv || mapEnv.kind === 'modeled'
+      ? activeCiv || hasMapParam
         ? '经典开局预设已下线，已保留文明与地图环境并进入自由推演。'
         : '经典开局预设已下线，已为您进入自由推演。'
       : null;
 
   useEffect(() => {
-    if (!needCleanLegacy && !needCleanMap) return;
+    if (!needCleanLegacy) return;
     const nextState: Record<string, unknown> = { ...((location.state as Record<string, unknown> | null) ?? {}) };
-    if (mapEnv.kind === 'unknown' && mapEnv.notice) nextState.buildsInvalidMapNotice = mapEnv.notice;
     if (pendingLegacyText) nextState.sandboxLegacyNotice = pendingLegacyText;
     else delete nextState.sandboxLegacyNotice;
     setSp(
-      (prev) => buildCleanedSearchParams(prev, { hasLegacyAb, hasLegacyBo, hasLegacyOtherMode, needCleanMap, mapEnv, hasCustomTargetKeys }),
+      (prev) => buildCleanedSearchParams(prev, { hasLegacyAb, hasLegacyBo, hasLegacyOtherMode, hasCustomTargetKeys }),
       { replace: true, state: Object.keys(nextState).length ? nextState : undefined },
     );
-  }, [needCleanLegacy, needCleanMap, hasLegacyAb, hasLegacyBo, hasLegacyOtherMode, mapEnv, hasCustomTargetKeys, pendingLegacyText, setSp, location.state]);
+  }, [needCleanLegacy, hasLegacyAb, hasLegacyBo, hasLegacyOtherMode, hasCustomTargetKeys, pendingLegacyText, setSp, location.state]);
 
   const legacyNotice = pendingLegacyText ?? locState?.sandboxLegacyNotice ?? null;
 
   const selectCiv = (en: string) => {
-    clearUnmodeledNotice();
-    const next = new URLSearchParams(sp);
-    if (en) next.set('civ', en);
-    else next.delete('civ');
-    setSp(next, { replace: true });
+    if ((sp.get('civ') ?? '') === en) return;
+    const apply = () => {
+      setSp((prev) => {
+        const next = new URLSearchParams(prev);
+        if (en) next.set('civ', en);
+        else next.delete('civ');
+        return next;
+      }, { replace: true });
+    };
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const fallback = document.getElementById('bociv');
+    const fromPicker = !active || active === document.body || Boolean(active.closest('.cp-panel'));
+    const trigger = fromPicker && fallback instanceof HTMLElement ? fallback : active;
+    if (envChangeGuardRef.current) envChangeGuardRef.current(apply, trigger);
+    else apply();
   };
-
-  const selectMap = (mapId: string | null) => {
-    clearAllMapNotices();
-    const next = new URLSearchParams(sp);
-    if (mapId && isSandboxSupportedMapId(mapId)) {
-      next.set('map', mapId);
-      if (!hasMapHerdChoice(getSandboxMapPhysicalModel(mapId))) next.delete('herd');
-    } else {
-      next.delete('map');
-      next.delete('tier');
-      next.delete('herd');
-    }
-    setSp(next, { replace: true });
-  };
-
-  const selectTier = (tier: DistanceTier) => {
-    if (!mapEnv.mapId) return;
-    const next = new URLSearchParams(sp);
-    next.set('map', mapEnv.mapId);
-    if (tier === 'typical') next.delete('tier');
-    else next.set('tier', tier);
-    setSp(next, { replace: true });
-  };
-
-  const activeHerd: MapHerdPresetId =
-    mapEnv.kind === 'modeled' && hasMapHerdChoice(mapEnv.model) && sp.get('herd')?.trim() === 'cow' ? 'cow' : 'sheep';
 
   return (
     <section className="pane" id="builds">
@@ -144,17 +118,8 @@ export default function BuildOrderList() {
             <span>{legacyNotice}</span>
           </p>
         )}
-        <SandboxEnvStep
-          activeCiv={activeCiv}
-          mapEnv={mapEnv}
-          activeHerd={activeHerd}
-          mapStatusNotice={mapStatusNotice}
-          onSelectCiv={selectCiv}
-          onSelectMap={selectMap}
-          onSelectTier={selectTier}
-        />
         <h2 className="sr-only">自由推演配置</h2>
-        <CustomBuildLoader />
+        <CustomBuildLoader environment={<SandboxEnvStep activeCiv={activeCiv} onSelectCiv={selectCiv} />} registerEnvChangeGuard={registerEnvChangeGuard} />
         <SandboxScienceFooter />
       </div>
       <p className="bo-feedback-empty">

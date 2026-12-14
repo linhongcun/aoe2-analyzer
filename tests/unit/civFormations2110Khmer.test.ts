@@ -8,6 +8,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { formationWeaknessLock } from './civFormationsWeaknessLocks';
+import { legacyFormationRoutes } from './legacyFormations';
 
 const HUSSAR_ID = 'khmer-hussar-heavy-scorpion';
 const ELEPHANT_ID = 'khmer-elephant-skirmisher';
@@ -32,6 +33,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -48,14 +50,14 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
 
 function requireKhmer() {
   const entry = civFormationContent.find((item) => item.civ === 'Khmer');
-  const [hussar, elephant, halberdier] = entry?.routes ?? [];
-  if (!entry || !hussar || !elephant || !halberdier || entry.routes.length !== 3) throw new Error('missing Khmer formation routes');
+  const [hussar, elephant, halberdier] = legacyFormationRoutes(entry?.routes ?? []);
+  if (!entry || !hussar || !elephant || !halberdier || entry.routes.length !== 5) throw new Error('missing Khmer formation routes');
   return { entry, hussar, elephant, halberdier };
 }
 
 async function requireViews() {
   const { entry } = requireKhmer();
-  const [hussar, elephant, halberdier] = await projectFormationRoutes('Khmer', entry.routes, catalog);
+  const [hussar, elephant, halberdier] = await projectFormationRoutes('Khmer', legacyFormationRoutes(entry.routes), catalog);
   if (!hussar?.duelHref || !hussar.productionHref || !elephant?.duelHref || !elephant.productionHref || !halberdier?.duelHref || !halberdier.productionHref) {
     throw new Error('missing Khmer formation projection links');
   }
@@ -79,13 +81,22 @@ function productionConfig(view: FormationRouteView) {
 describe('Khmer halberdier heavy-scorpion defensive formation', () => {
   it('locks the three-route order, formal status and exact changed copy', () => {
     const { entry, hussar, elephant, halberdier } = requireKhmer();
-    expect(entry.routes.map((route) => route.id)).toEqual([HUSSAR_ID, ELEPHANT_ID, HALBERDIER_ID]);
+    expect(entry.routes.map((route) => route.id)).toEqual([
+      'khmer-hussar-heavy-scorpion',
+      'khmer-elephant-skirmisher',
+      'khmer-halberdier-heavy-scorpion',
+      'khmer-feudal-scouts',
+      'khmer-castle-knights',
+    ]);
     expect(hussar).toEqual({
       id: HUSSAR_ID,
       title: '翼骑兵＋重型弩炮',
       age: 4,
       units: { core: [441, 542] },
       weakness: HUSSAR_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      when: '有弩炮积累先升重弩炮，能绕侧用翼骑。被重骑直冲改长戟。双箭弩另研，缺站位时先停补攻城器。',
     });
     expect(elephant).toEqual({
       id: ELEPHANT_ID,
@@ -93,6 +104,9 @@ describe('Khmer halberdier heavy-scorpion defensive formation', () => {
       age: 4,
       units: { core: [1134, 6] },
       weakness: ELEPHANT_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2110,
     });
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,
@@ -100,9 +114,12 @@ describe('Khmer halberdier heavy-scorpion defensive formation', () => {
       age: 4,
       units: { core: [359, 542] },
       weakness: HALBERDIER_WEAKNESS,
+
+      playbook: 'imperial-main-force',
+      reviewIssue: 2110,
     });
     expect([ELEPHANT_WEAKNESS, HALBERDIER_TITLE, HALBERDIER_WEAKNESS].map((text) => text.length)).toEqual([41, 13, 32]);
-    expect(entry.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined]);
+    expect(entry.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect([halberdier.units.choices, halberdier.techs, halberdier.buildings]).toEqual([undefined, undefined, undefined]);
     expectCanonicalDigest([hussar], '4c8b2918f7463cf370e340d117666345ac010876da5d236284f1a9f81bb4abcf');
   });

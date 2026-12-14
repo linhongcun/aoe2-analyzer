@@ -10,20 +10,20 @@ import { UniqueUnitText } from './uniqueUnitText';
 interface CivCatalogResultsProps {
   civs: Civ[];
   view: 'grid' | 'compact';
-  detailOpen: boolean;
-  detailEn: string | null;
+  selectedEn: string | null;
+  previewOpen: boolean;
   listReturnTargetEn: string | null;
   detailPath: (en: string) => string;
   onOpenDetail: (en: string, event: ReactMouseEvent<HTMLAnchorElement>) => void;
-  onPreview: (en: string) => void;
+  onPreview: (en: string, fromKeyboard: boolean) => void;
   onReset: () => void;
 }
 
 export default function CivCatalogResults({
   civs,
   view,
-  detailOpen,
-  detailEn,
+  selectedEn,
+  previewOpen,
   listReturnTargetEn,
   detailPath,
   onOpenDetail,
@@ -43,13 +43,19 @@ export default function CivCatalogResults({
   }
 
   return (
-    <div id="grid" data-view={view}>
+    <div id="grid" data-view={view} data-count={civs.length}>
       {civs.map((civ) => {
-        const previewing = detailOpen && detailEn === civ.en;
-        const cardClass = `card${listReturnTargetEn === civ.en ? ' is-return-target' : ''}${previewing ? ' is-previewing' : ''}`;
+        const isSelected = selectedEn === civ.en;
+        const previewing = previewOpen && isSelected;
+        const isReturn = listReturnTargetEn === civ.en;
+        const cardClass = `card${isReturn ? ' is-return-target' : ''}${isSelected ? ' is-selected' : ''}${previewing ? ' is-previewing' : ''}`;
+        const crest = (
+          <span className="civ-crest" aria-hidden="true">
+            <CivIcon c={civ} alt="" />
+          </span>
+        );
         const detailLink = (
           <Link className="civ-card-link" to={detailPath(civ.en)} onClick={(event) => onOpenDetail(civ.en, event)}>
-            <CivIcon c={civ} alt="" />
             <span className="civ-names">
               <span className="civ-zh">{civ.zh}</span> <small className="civ-en ds-muted-sm">{civ.en}</small>
             </span>
@@ -61,13 +67,23 @@ export default function CivCatalogResults({
             className="civ-preview-btn"
             aria-label={`速览 ${civ.zh} ${civ.en}`}
             aria-controls="civ-preview"
-            aria-pressed={previewing}
-            onClick={() => onPreview(civ.en)}
+            aria-pressed={isSelected}
+            aria-expanded={previewing}
+            onClick={(event) => onPreview(civ.en, event.detail === 0)}
           >
-            <Icon name="eye" />
-            <span>速览</span>
+            <span className="civ-preview-pill">
+              <Icon name="eye" />
+              <span>速览</span>
+            </span>
           </button>
         );
+        const returnBadge =
+          isReturn && !previewing ? (
+            <span className="civ-return-badge" data-testid="civ-return-badge">
+              <Icon name="check" />
+              <span>刚查看</span>
+            </span>
+          ) : null;
         const uniqueBlock = (
           <span className="civ-unique">
             <span className="civ-unique-label">
@@ -88,6 +104,7 @@ export default function CivCatalogResults({
               <>
                 <div className="civ-card-identity">
                   <div className="civ-card-top">
+                    {crest}
                     {detailLink}
                     {previewButton}
                   </div>
@@ -102,6 +119,7 @@ export default function CivCatalogResults({
                         ))}
                       </span>
                     )}
+                    {returnBadge}
                   </div>
                 </div>
                 <div className="civ-card-playstyle">
@@ -113,8 +131,11 @@ export default function CivCatalogResults({
               </>
             ) : (
               <>
+                {crest}
                 {detailLink}
+                <span className="civ-type">{civ.desc}</span>
                 {uniqueBlock}
+                {returnBadge}
                 {previewButton}
               </>
             )}
