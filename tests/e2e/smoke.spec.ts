@@ -275,16 +275,16 @@ test('bonus damage is a separate section from self stats (unit + building sim)',
 test('tech affects tab: Bracer lists archers + Keep; civ filter narrows', async ({ page }) => {
   await page.goto('./#/tech/201');
   await expect(page.locator('#affects')).toContainText('弓兵');
+  await page.locator('#affects [data-group="building"]').click();
   await expect(page.locator('#affects a[href*="building/"]').first()).toBeVisible();
-  const all = await page.locator('#affects [data-t="affect-objects"] a').count();
+  await page.locator('#affects .td-chip-btn', { hasText: '全部' }).click();
+  const allText = await page.locator('[data-t="affects-count"]').innerText();
   await pickCiv(page, 'affciv', 'Britons');
-  await expect.poll(() => page.locator('#affects [data-t="affect-objects"] a').count()).toBeLessThan(all);
-  await expect(page).toHaveURL(/#\/tech\/201$/);
+  await expect(page).toHaveURL(/#\/tech\/201\?.*civ=Britons/);
+  await expect(page.locator('[data-t="affects-count"]')).not.toHaveText(allText);
   await page.goto('./#/tech/435');
-  await page.locator('#affciv').click();
-  await page.locator('.cp-panel [data-civ="__none"]').click();
   await expect(page.locator('#affects')).toContainText('骑兵');
-  await expect(page.locator('#affects h3', { hasText: '步兵' })).toHaveCount(0);
+  await expect(page.locator('#affects [data-group="infantry"]')).toHaveCount(0);
 });
 
 test('elite dedup: civ chips, unit list, toggle keeps URL working', async ({ page }) => {
@@ -314,8 +314,14 @@ test('elite toggle preserves simulator state', async ({ page }) => {
 
 test('tech affects groups upgrade lines into one chip', async ({ page }) => {
   await page.goto('./#/tech/435');
-  await expect(page.locator('#affects .lchip', { hasText: '重装骑士' })).toHaveCount(1);
+  const expandAll = page.locator('#affects .td-expand-all-btn');
+  if (await expandAll.isVisible()) await expandAll.click();
+  const knightRow = page.locator('#affects [data-row-key*=":u:38-283"]');
+  await expect(knightRow).toHaveCount(1);
+  await expect(knightRow.locator('.lchip .td-tier-toggle')).toContainText(/另\d+档/);
   await expect(page.locator('#affects a', { hasText: /^精锐/ })).toHaveCount(0);
+  await knightRow.locator('.td-tier-toggle').click();
+  await expect(knightRow.locator('[data-t="tiers-drawer"]')).toContainText('重装骑士');
 });
 
 test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ page }) => {
