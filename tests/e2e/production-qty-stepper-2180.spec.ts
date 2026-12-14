@@ -37,8 +37,8 @@ for (const scenario of SCENARIOS) {
           expect(measured.styles.afterContent, `${label} 第二分隔线`).not.toBe('none');
           expect(measured.styles.beforeWidth, `${label} 第一分隔线宽`).toBe('1px');
           expect(measured.styles.afterWidth, `${label} 第二分隔线宽`).toBe('1px');
-          expect(measured.styles.beforeZIndex, `${label} 第一分隔线层级`).toBe('1');
-          expect(measured.styles.afterZIndex, `${label} 第二分隔线层级`).toBe('1');
+          expect(measured.styles.beforeZIndex, `${label} 第一分隔线层级`).toBe('2');
+          expect(measured.styles.afterZIndex, `${label} 第二分隔线层级`).toBe('2');
           expect(measured.styles.decrementBorderRight, `${label} 减号内侧边线移除`).toBe('0px');
           expect(measured.styles.incrementBorderLeft, `${label} 加号内侧边线移除`).toBe('0px');
           expect(measured.styles.buttonBeforeWidth, `${label} 32px 圆底宽`).toBe('32px');
@@ -48,6 +48,10 @@ for (const scenario of SCENARIOS) {
           expect(measured.styles.iconWidth, `${label} 18px 图标宽`).toBe('18px');
           expect(measured.styles.iconHeight, `${label} 18px 图标高`).toBe('18px');
           expect(measured.styles.iconPointerEvents, `${label} 图标不接收指针`).toBe('none');
+          expect(measured.styles.inputPosition, `${label} 输入框层叠定位`).toBe('relative');
+          expect(measured.styles.inputZIndex, `${label} 输入框触控等分优先层级`).toBe('1');
+          expect(measured.styles.inputPaddingLeft, `${label} 输入框左内边距对齐触控候选边界`).toBe('0px');
+          expect(measured.styles.inputPaddingRight, `${label} 输入框右内边距对齐触控候选边界`).toBe('0px');
           expect(measured.targets.map((target) => target.key)).toEqual(['decrement', 'input', 'increment']);
           for (const target of measured.targets) {
             const targetLabel = `${label} ${target.key}`;
@@ -72,7 +76,7 @@ for (const scenario of SCENARIOS) {
 }
 
 for (const scenario of SCENARIOS) {
-  test(`2180 pointer matrix ${scenario.key}`, async ({ page, openHash }, testInfo) => {
+  test(`2180 mouse matrix ${scenario.key}`, async ({ page, openHash }, testInfo) => {
     test.setTimeout(420_000);
     await installPointerProbe(page);
     const report: unknown[] = [];
@@ -198,11 +202,11 @@ test('2180 container breakpoints keep supply grids in the designed column mode w
     [721, false, 591],
     [899, false, 769],
     [900, false, 770],
-    [901, true, 290],
-    [902, true, 290],
-    [1011, true, 327.90625],
-    [1012, false, 328.328125],
-    [1280, false, 440],
+    [901, false, 410.1875],
+    [902, false, 410.765625],
+    [1011, false, 477],
+    [1012, false, 478],
+    [1280, false, 690],
   ] as const) {
     await openScenario(page, openHash, production, width, 'light');
     const mode = await readMode(production);
@@ -214,7 +218,7 @@ test('2180 container breakpoints keep supply grids in the designed column mode w
   await openScenario(page, openHash, army, 901, 'dark');
   const armyMode = await readMode(army);
   expect(armyMode.columns.split(/\s+/).filter(Boolean), '阵容补给 901 保持双列').toHaveLength(2);
-  expect(Math.abs(armyMode.sectionWidth - 423), '阵容补给 901 供给区宽度').toBeLessThanOrEqual(0.51);
+  expect(Math.abs(armyMode.sectionWidth - 378.171875), '阵容补给 901 供给区宽度').toBeLessThanOrEqual(0.51);
   await expectNoHorizontalOverflow(page, '阵容补给 901 无横溢');
   await openScenario(page, openHash, army, 390, 'light');
   const narrowMode = await readMode(army);

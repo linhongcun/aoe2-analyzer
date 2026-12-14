@@ -17,7 +17,7 @@ section.production-page[data-testid='army-supply-page'] .production-supply-panel
 
 /* 两条 1px 分隔线置于各 2px 列隙靠右 1px 内，由无动作外框承接：
  * - 左侧留出 1px 空气缓冲，绝不侵蚀前段右缘；
- * - z-index: 1 位于子控件之上，截断后段向左的亚像素命中盒溢出；
+ * - z-index: 2 位于三段子控件之上，截断后段向左的亚像素命中盒溢出；
  * - 伪元素不进 Tab 序、不改变 group.children，点间隔自然归属 .qty-stepper。 */
 section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel) .qty-stepper::before,
 section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel) .qty-stepper::after,
@@ -29,7 +29,7 @@ section.production-page[data-testid='army-supply-page'] .production-supply-panel
   bottom: 0;
   width: 1px;
   background: var(--color-border);
-  z-index: 1;
+  z-index: 2;
 }
 
 section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel) .qty-stepper::before,
@@ -118,8 +118,11 @@ section.production-page[data-testid='army-supply-page'] .production-supply-panel
 
 section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel) .qty-stepper > input.qty-stepper-input,
 section.production-page[data-testid='army-supply-page'] .production-supply-panel .qty-stepper > input.qty-stepper-input {
+  position: relative;
+  z-index: 1;
   min-width: 45px;
   min-height: 45px;
+  padding-inline: 0;
 }
 
 section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel) .qty-stepper > .qty-stepper-btn:focus-visible,
