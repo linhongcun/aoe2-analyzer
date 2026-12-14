@@ -4,8 +4,7 @@ import type { FormationEntityLink } from '../../../domain/civFormations';
 import { formationAnchor } from '../../../domain/formationRoute';
 import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/utils/navigationEntry';
 
-export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>) =>
-  `formation-${routeId}-${entity.kind}-${entity.id}`;
+export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>) => `formation-${routeId}-${entity.kind}-${entity.id}`;
 
 /** v2 实体/科技树返回快照：精确绑定文明、时代、路线、互斥组和费用展开态。 */
 export interface FormationsEntityReturnSnapshot {
@@ -33,9 +32,8 @@ interface HistoryEntry {
 }
 
 const documentToken =
-  (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function'
-    ? crypto.getRandomValues(new Uint32Array(3)).join('-')
-    : String(Date.now())) + ':';
+  (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function' ? crypto.getRandomValues(new Uint32Array(3)).join('-') : String(Date.now())) +
+  ':';
 let nextToken = 0;
 let arrivalOwner: { arrivalKey: string; token: string } | null = null;
 let hookMount = 0;
@@ -184,35 +182,62 @@ export function useFormationsReturn({
     };
 
     let scrollFrame = 0;
+    let refocusFrame = 0;
     const focusFrame = requestAnimationFrame(() => {
       const latest = window.history.state as HistoryEntry | null;
       const latestSnapshot = readStoredSnapshot(latest, civ, age, pick, location.key, explicitRouteId);
       if (!latestSnapshot || latestSnapshot.token !== matched.token) return;
 
       onRestoreCostNotes(latestSnapshot.costNotesOpen);
-      const entityEl = findInRoot(latestSnapshot.domId);
-      const titleEl = findInRoot(formationAnchor(latestSnapshot.routeId));
-      const focusEl = entityEl ?? titleEl;
-      focusEl?.focus({ preventScroll: true });
+      const resolveFocusEl = () => findInRoot(latestSnapshot.domId) ?? findInRoot(formationAnchor(latestSnapshot.routeId));
+      const initialFocusEl = resolveFocusEl();
+      const initialVisible = Boolean(initialFocusEl?.getClientRects().length);
+      const waitForVisibleTarget = latestSnapshot.costNotesOpen || !initialVisible;
+      initialFocusEl?.focus({ preventScroll: true });
+
+      const consumeSnapshot = () => {
+        const current = window.history.state as HistoryEntry | null;
+        const currentSnapshot = readStoredSnapshot(current, civ, age, pick, location.key, explicitRouteId);
+        if (currentSnapshot?.token !== latestSnapshot.token) return;
+        const usr = { ...current?.usr };
+        delete usr.formationsEntityReturn;
+        window.history.replaceState({ ...current, usr }, '');
+      };
+
+      const refocusAfterCommit = (attempt: number) => {
+        const target = resolveFocusEl();
+        target?.focus({ preventScroll: true });
+        const visible = Boolean(target?.getClientRects().length);
+        if (target && visible) nudgeIntoSafeViewport(target);
+        if (waitForVisibleTarget && !visible && attempt < 8) {
+          refocusFrame = requestAnimationFrame(() => refocusAfterCommit(attempt + 1));
+          return;
+        }
+        consumeSnapshot();
+      };
 
       scrollFrame = requestAnimationFrame(() => {
         window.scrollTo(0, latestSnapshot.scrollY);
-        if (focusEl) nudgeIntoSafeViewport(focusEl);
+        refocusAfterCommit(0);
       });
-
-      const usr = { ...latest?.usr };
-      delete usr.formationsEntityReturn;
-      window.history.replaceState({ ...latest, usr }, '');
     });
 
     return () => {
       cancelAnimationFrame(focusFrame);
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
+      if (refocusFrame) cancelAnimationFrame(refocusFrame);
     };
   }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, matched, onRestoreCostNotes, pick, rootRef]);
 
   const rememberTargetClick = useCallback(
-    (event: MouseEvent<HTMLAnchorElement>, targetCiv: string, routeId: string, entity: FormationEntityLink, to = entity.href, domId = formationEntityDomId(routeId, entity)) => {
+    (
+      event: MouseEvent<HTMLAnchorElement>,
+      targetCiv: string,
+      routeId: string,
+      entity: FormationEntityLink,
+      to = entity.href,
+      domId = formationEntityDomId(routeId, entity),
+    ) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const entry = window.history.state as HistoryEntry | null;
       const sourceIdx = typeof entry?.idx === 'number' ? entry.idx : null;

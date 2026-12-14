@@ -46,6 +46,29 @@ async function expectAgeChecked(page: Page, name: '封建' | '城堡' | '帝王'
   for (const other of ['封建', '城堡', '帝王'] as const) if (other !== name) await expect(ageRadio(page, other)).toHaveAttribute('aria-checked', 'false');
 }
 
+async function expectContinuationCostItems(page: Page, expectedItems: readonly string[], label: string) {
+  const items = await page.locator('.formation-continuation-note').evaluate((note) =>
+    [...note.querySelectorAll<HTMLElement>('.num.nw')].map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+      const lines: { top: number; bottom: number }[] = [];
+      for (const rect of rects) {
+        if (!lines.some((line) => rect.top < line.bottom - 2 && rect.bottom > line.top + 2)) lines.push({ top: rect.top, bottom: rect.bottom });
+      }
+      return { text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(), lines: lines.length, rects: rects.length };
+    }),
+  );
+  expect(
+    items.map((item) => item.text),
+    `${label} 续升费用结构化数字项`,
+  ).toEqual(expectedItems);
+  expect(
+    items.every((item) => item.rects > 0 && item.lines === 1),
+    `${label} 续升费用数字+单位 Range.getClientRects() 单行`,
+  ).toBe(true);
+}
+
 test('封建默认、时代历史、具体路线时代恢复、复制规范与非法参数恢复', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await page.addInitScript(() => {
@@ -214,6 +237,77 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians&age=4&route=armenians-fereters-champion-skirmisher$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/about-data$/);
+});
+
+test('续升费用数字+单位在 360 与 390 窄屏成组单行', async ({ page, openHash }) => {
+  test.setTimeout(240_000);
+  const scenarios = [
+    ['亚美尼亚城堡', '/formations?civ=Armenians&age=3', '#formation-armenians-castle-long-swordsmen', ['150 食物', '65 黄金']],
+    ['不列颠帝王', `/formations?civ=Britons&route=${BRITONS_IMPERIAL}`, `#formation-${BRITONS_IMPERIAL}`, ['750 食物', '950 黄金']],
+    [
+      '亚美尼亚帝王 pick=567',
+      `/formations?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567`,
+      `#formation-${ARMENIAN_ROUTE}`,
+      ['650 食物', '600 木材', '850 黄金'],
+    ],
+  ] as const;
+  for (const width of [360, 390] as const) {
+    for (const [name, path, ready, expected] of scenarios) {
+      await openHash(path, { ready, viewport: { width, height: 844 }, theme: 'light', waitFonts: true });
+      await expectContinuationCostItems(page, expected, `${width}px ${name}`);
+    }
+  }
+});
+
+test('资料返回在双宽下恢复费用展开态并精确回焦科技树、独科、队列建筑与前置链接', async ({ page, openHash }) => {
+  test.setTimeout(300_000);
+  for (const viewport of [DESKTOP, MOBILE] as const) {
+    await openHash(`/formations?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567`, { ready: `#formation-${ARMENIAN_ROUTE}`, viewport, theme: 'light' });
+    const notesToggle = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-button`);
+    const notes = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`);
+    await notesToggle.click();
+    await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(notes).toContainText(
+      '同一座建筑不能同时训练两行。升级费只计当前组合的必要前置，不含升时代、建造、可选科技和战斗强化。每分钟按所列建筑持续训练估算。',
+    );
+    await expect(notes).not.toContainText('混编按每种十名试算，数量可调整。');
+    await expect(notes).not.toContainText('对手仅作示例。进入工具后，请核对研究条件。');
+    await expect(notes).not.toContainText('示例预设可能含未研究独科，未研究或无城堡时请在目标页取消勾选。');
+
+    const techtree = page.locator(`#formation-${ARMENIAN_ROUTE}-techtree`);
+    await techtree.click();
+    await expect(page).toHaveURL(/#\/civ\/Armenians#techtree$/);
+    await expect(page.locator('[data-testid="civ-techtree"]')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(techtree).toBeFocused({ timeout: 10_000 });
+
+    const uniqueTech = page.locator(`#formation-${ARMENIAN_ROUTE}-unique-tech-921`);
+    await expect(uniqueTech).toBeVisible();
+    await uniqueTech.click();
+    await expect(page).toHaveURL(/#\/tech\/921\?civ=Armenians$/);
+    await expect(page.locator('#tech h1')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(uniqueTech).toBeFocused({ timeout: 10_000 });
+
+    await openHash(`/formations?civ=Britons&route=${BRITONS_IMPERIAL}`, { ready: `#formation-${BRITONS_IMPERIAL}`, viewport, theme: 'light' });
+    const queueBuilding = page.locator(`#formation-${BRITONS_IMPERIAL}-queue-492-building-87`);
+    await expect(queueBuilding).toBeVisible();
+    await queueBuilding.click();
+    await expect(page).toHaveURL(/#\/building\/87\?civ=Britons$/);
+    await expect(page.locator('#building h1')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(queueBuilding).toBeFocused({ timeout: 10_000 });
+
+    const prereq = page.locator(`#formation-${BRITONS_IMPERIAL}-prereq-100`);
+    await expect(prereq).toBeVisible();
+    await prereq.click();
+    await expect(page).toHaveURL(/#\/unit\/24\?civ=Britons$/);
+    await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(prereq).toBeFocused({ timeout: 10_000 });
+  }
 });
 
 test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训练地点与勃艮第文明注记', async ({ page, openHash }) => {

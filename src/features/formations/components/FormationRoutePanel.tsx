@@ -1,7 +1,7 @@
-import { useMemo, type MouseEvent } from 'react';
+import { Fragment, useMemo, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data/core';
-import type { FormationCatalog, FormationEntityLink, FormationRouteView } from '../../../domain/civFormations';
+import type { FormationCatalog, FormationEntityLink, FormationReadinessContinuation, FormationRouteView } from '../../../domain/civFormations';
 import { formationAnchor } from '../../../domain/formationRoute';
 import type { Cost } from '../../../domain/types';
 import { AgeImg, BuildingIcon, StatIcon, TechIcon, UnitIcon, RK } from '../../../shared/ui/art';
@@ -10,18 +10,16 @@ import { describeFormationActions } from '../logic/formationActions';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 import { formationPanelId, formationTabId } from './FormationRouteTabs';
 
-type RememberEntityFn = (
-  event: MouseEvent<HTMLAnchorElement>,
-  civ: string,
-  routeId: string,
-  entity: FormationEntityLink,
-  to?: string,
-  domId?: string,
-) => void;
+type RememberEntityFn = (event: MouseEvent<HTMLAnchorElement>, civ: string, routeId: string, entity: FormationEntityLink, to?: string, domId?: string) => void;
 
 const RESOURCES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 const RES_SHORT: Record<(typeof RESOURCES)[number], string> = { Food: '食', Wood: '木', Gold: '金', Stone: '石' };
+const COST_ZH: Record<(typeof RESOURCES)[number], string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
+const COST_BASIS_NOTE = '同一座建筑不能同时训练两行。升级费只计当前组合的必要前置，不含升时代、建造、可选科技和战斗强化。每分钟按所列建筑持续训练估算。';
 const fmt = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+const queueBuildingDomId = (routeId: string, unitId: number, buildingId: number) => `formation-${routeId}-queue-${unitId}-building-${buildingId}`;
+const prereqDomId = (routeId: string, techId: number) => `formation-${routeId}-prereq-${techId}`;
+const uniqueTechDomId = (routeId: string, techId: number) => `formation-${routeId}-unique-tech-${techId}`;
 
 function CostChips({ cost, suffix = '', unavailable = '暂无法核算' }: { cost: Cost | null | undefined; suffix?: string; unavailable?: string }) {
   if (cost === null || cost === undefined) return <span className="formation-cost-missing">{unavailable}</span>;
@@ -37,6 +35,31 @@ function CostChips({ cost, suffix = '', unavailable = '暂无法核算' }: { cos
         </span>
       ))}
     </span>
+  );
+}
+
+function ContinuationNote({ continuation }: { continuation: FormationReadinessContinuation }) {
+  const entries = RESOURCES.map((key) => [key, continuation.remainingCost[key] ?? 0] as const).filter(([, value]) => value > 0);
+  return (
+    <p className="formation-continuation-note">
+      若已完成{continuation.priorLabels.join('、')}升级，
+      {entries.length ? (
+        <>
+          还需{' '}
+          {entries.map(([key, value], index) => (
+            <Fragment key={key}>
+              {index > 0 ? ' ' : null}
+              <span className="num nw">
+                {fmt(value)} {COST_ZH[key]}
+              </span>
+            </Fragment>
+          ))}
+          。
+        </>
+      ) : (
+        '无需另付升级费用。'
+      )}
+    </p>
   );
 }
 
@@ -59,12 +82,7 @@ function EntityCard({
   core: Core;
   onEntityClick: RememberEntityFn;
 }) {
-  const item =
-    entity.kind === 'unit'
-      ? core.unitById[entity.id]
-      : entity.kind === 'building'
-        ? core.buildingById[entity.id]
-        : core.techById[entity.id];
+  const item = entity.kind === 'unit' ? core.unitById[entity.id] : entity.kind === 'building' ? core.buildingById[entity.id] : core.techById[entity.id];
   const icon =
     entity.kind === 'unit' && item ? (
       <UnitIcon u={item as never} />
@@ -104,25 +122,18 @@ function EntityGrid({
   return (
     <div className="formation-entity-grid">
       {entities.map((entity) => (
-        <EntityCard
-          key={`${entity.kind}-${entity.id}`}
-          entity={entity}
-          civ={civ}
-          routeId={routeId}
-          core={core}
-          onEntityClick={onEntityClick}
-        />
+        <EntityCard key={`${entity.kind}-${entity.id}`} entity={entity} civ={civ} routeId={routeId} core={core} onEntityClick={onEntityClick} />
       ))}
     </div>
   );
 }
 
-function TechTreeLink({ civ, routeId, onEntityClick }: { civ: string; routeId: string; onEntityClick: RememberEntityFn }) {
+function TechTreeLink({ civ, routeId, onEntityClick, domId }: { civ: string; routeId: string; onEntityClick: RememberEntityFn; domId?: string }) {
   const href = `/civ/${civ}#techtree`;
-  const domId = `formation-${routeId}-techtree`;
+  const id = domId ?? `formation-${routeId}-techtree`;
   const entity: FormationEntityLink = { id: 0, kind: 'tech', zh: '科技树', href };
   return (
-    <Link id={domId} className="formation-secondary-link" to={href} onClick={(event) => onEntityClick(event, civ, routeId, entity, href, domId)}>
+    <Link id={id} className="formation-secondary-link" to={href} onClick={(event) => onEntityClick(event, civ, routeId, entity, href, id)}>
       <Icon name="git-branch" />
       <span>查看科技树</span>
     </Link>
@@ -148,12 +159,14 @@ function ReadinessSection({
         {readiness.queues.map((queue, index) => {
           const building = catalog.core.buildingById[queue.buildingId];
           const entity: FormationEntityLink = { id: queue.buildingId, kind: 'building', zh: queue.buildingZh, href: queue.href };
+          const domId = queueBuildingDomId(route.id, queue.unitId, queue.buildingId);
           return (
             <Link
               key={`${queue.unitId}-${queue.buildingId}-${index}`}
+              id={domId}
               className="formation-queue-item"
               to={queue.href}
-              onClick={(event) => onEntityClick(event, civ, route.id, entity)}
+              onClick={(event) => onEntityClick(event, civ, route.id, entity, queue.href, domId)}
             >
               {building && <BuildingIcon b={building} />}
               <span>
@@ -167,18 +180,22 @@ function ReadinessSection({
       <dl className="formation-cost-rows">
         <div>
           <dt>各训一批</dt>
-          <dd data-testid="formation-train-batch-cost"><CostChips cost={readiness.trainBatchCost} /></dd>
+          <dd data-testid="formation-train-batch-cost">
+            <CostChips cost={readiness.trainBatchCost} />
+          </dd>
         </div>
         <div>
           <dt>从零升级</dt>
           <dd data-testid="formation-upgrade-cost">
             <CostChips cost={readiness.upgradeFromZeroCost} />
-            {readiness.upgradeContinuationNote && <p className="formation-continuation-note">{readiness.upgradeContinuationNote}</p>}
+            {readiness.continuation && <ContinuationNote continuation={readiness.continuation} />}
           </dd>
         </div>
         <div>
           <dt>满产每分钟</dt>
-          <dd data-testid="formation-sustain-cost"><CostChips cost={readiness.sustainPerMinute} suffix="/分" /></dd>
+          <dd data-testid="formation-sustain-cost">
+            <CostChips cost={readiness.sustainPerMinute} suffix="/分" />
+          </dd>
         </div>
       </dl>
       <p className="formation-prereq-line" data-testid="formation-prerequisites">
@@ -186,9 +203,10 @@ function ReadinessSection({
         {readiness.prerequisites.map((prereq, index) => {
           const label = `${prereq.label}${prereq.free ? '（免费）' : ''}`;
           const entity = entityFromHref(prereq.href, prereq.label);
+          const domId = prereqDomId(route.id, prereq.techId);
           return (
             <span key={prereq.techId}>
-              <Link to={prereq.href} onClick={(event) => onEntityClick(event, civ, route.id, entity)}>
+              <Link id={domId} to={prereq.href} onClick={(event) => onEntityClick(event, civ, route.id, entity, prereq.href, domId)}>
                 {label}
               </Link>
               {index < readiness.prerequisites.length - 1 ? '、' : '。'}
@@ -345,11 +363,16 @@ export function FormationRoutePanel({
         <div className="formation-main-column">
           <section className="formation-block">
             <h4>{pureChoice ? '现在出什么 · 主力兵种（按局势择一，不同时必出）' : mixedChoice ? '现在出什么 · 必配主力' : '现在出什么 · 主力兵种'}</h4>
-            {!!view.coreUnits.length && (
-              <EntityGrid entities={view.coreUnits} civ={civ} routeId={route.id} core={catalog.core} onEntityClick={onEntityClick} />
-            )}
+            {!!view.coreUnits.length && <EntityGrid entities={view.coreUnits} civ={civ} routeId={route.id} core={catalog.core} onEntityClick={onEntityClick} />}
             {!!view.choiceGroups.length && (
-              <ChoiceGroups view={view} civ={civ} catalog={catalog} onEntityClick={onEntityClick} onSelectGroup={onSelectGroup} pickAnnouncement={pickAnnouncement} />
+              <ChoiceGroups
+                view={view}
+                civ={civ}
+                catalog={catalog}
+                onEntityClick={onEntityClick}
+                onSelectGroup={onSelectGroup}
+                pickAnnouncement={pickAnnouncement}
+              />
             )}
           </section>
           {!!view.supportEntities.length && (
@@ -399,7 +422,7 @@ export function FormationRoutePanel({
                 <span>持续生产测算</span>
               </Link>
             )}
-            {!hasAnyAction && <TechTreeLink civ={civ} routeId={route.id} onEntityClick={onEntityClick} />}
+            {!hasAnyAction && <TechTreeLink civ={civ} routeId={route.id} onEntityClick={onEntityClick} domId={`formation-${route.id}-techtree-actions`} />}
           </div>
           {hasAnyAction && (
             <div className="formation-action-hint" data-testid="formation-action-hint">
@@ -428,18 +451,22 @@ export function FormationRoutePanel({
               费用口径与依据 <Icon name="chevron-down" />
             </button>
             <div id={notesId} className="formation-cost-notes" hidden={!costNotesOpen} role="group" aria-labelledby={notesButtonId}>
-              {actionNotes.map((note) => (
-                <p key={note}>{note}</p>
-              ))}
+              <p>{COST_BASIS_NOTE}</p>
               {view.presetUniqueTechs.length > 0 && (
                 <p>
                   本次预设带入的独科：
-                  {view.presetUniqueTechs.map((tech, index) => (
-                    <span key={tech.techId}>
-                      <Link to={tech.href}>{tech.label}</Link>
-                      {index < view.presetUniqueTechs.length - 1 ? '、' : '。'}
-                    </span>
-                  ))}
+                  {view.presetUniqueTechs.map((tech, index) => {
+                    const domId = uniqueTechDomId(route.id, tech.techId);
+                    const entity: FormationEntityLink = { id: tech.techId, kind: 'tech', zh: tech.label, href: tech.href };
+                    return (
+                      <span key={tech.techId}>
+                        <Link id={domId} to={tech.href} onClick={(event) => onEntityClick(event, civ, route.id, entity, tech.href, domId)}>
+                          {tech.label}
+                        </Link>
+                        {index < view.presetUniqueTechs.length - 1 ? '、' : '。'}
+                      </span>
+                    );
+                  })}
                   可选城堡独科，非训练必需。
                 </p>
               )}
