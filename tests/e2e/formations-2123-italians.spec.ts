@@ -12,9 +12,6 @@ const GENOESE_TITLE = '精锐热那亚弩手＋翼骑兵＋折价手推炮';
 const HC_TITLE = '烟火之术折价火枪手＋翼骑兵＋折价手推炮';
 const GENOESE_WEAKNESS = '对纯重骑可用热那亚弩手，靠城堡补兵、翼骑掩护才能持续射击。敌骑配弓别硬接，手推炮按需拆防或压制攻城器。';
 const HC_WEAKNESS = '强步兵护弓可试火枪。化学解锁，烟火之术须在城堡另研。城堡忙可用靶场补兵，没建城别套用满科技表现。';
-const GENOESE_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'];
-const HC_TECHS = ['39', '67', '68', '75', '80', '81', '82', '211', '212', '219', '435', '902'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
@@ -25,7 +22,6 @@ type RouteDef = {
   id: string;
   title: string;
   weakness: string;
-  techs: readonly string[];
   rows: readonly { uid: string; qty: string }[];
   productionRows: readonly { unit: number; building: number; count: string }[];
 };
@@ -35,7 +31,6 @@ const ROUTES: readonly RouteDef[] = [
     id: GENOESE_ID,
     title: GENOESE_TITLE,
     weakness: GENOESE_WEAKNESS,
-    techs: GENOESE_TECHS,
     rows: [
       { uid: '868', qty: '10' },
       { uid: '441', qty: '10' },
@@ -51,7 +46,6 @@ const ROUTES: readonly RouteDef[] = [
     id: HC_ID,
     title: HC_TITLE,
     weakness: HC_WEAKNESS,
-    techs: HC_TECHS,
     rows: [
       { uid: '5', qty: '10' },
       { uid: '441', qty: '10' },
@@ -68,6 +62,10 @@ const [GENOESE_ROUTE, HC_ROUTE] = ROUTES;
 
 function directRoute(route: RouteDef): string {
   return `/formations?civ=${CIV}&route=${route.id}`;
+}
+
+function enemyRoute(route: RouteDef): string {
+  return `/formations?civ=${CIV}&route=${route.id}&kind=rush&eg=1`;
 }
 
 function directUrlPattern(route: RouteDef): RegExp {
@@ -91,16 +89,13 @@ function expectItaliansDuelQuery(params: URLSearchParams, route: RouteDef): void
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(CIV);
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -139,10 +134,11 @@ function expectItaliansProductionQuery(params: URLSearchParams, route: RouteDef)
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Italians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Italians formation production href');
   return { duel, production };
 }
 
@@ -217,15 +213,20 @@ test('意大利原锚点单向 replace、中性入口、双签切换与共现单
   }
 });
 
-test('意大利双工具默认解码、火枪卡 PK 含烟火之术且生产只带化学', async ({ page, openHash }) => {
+test('意大利双工具默认解码、空战斗科技与生产只带化学', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    expect((await readActionHrefs(page)).duel).toBeNull();
+    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+
+    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
-    expectItaliansDuelQuery(queryFromHref(initialActions.duel), route);
+    expect(initialActions.duel).toBeTruthy();
+    expectItaliansDuelQuery(queryFromHref(initialActions.duel!), route);
     expectItaliansProductionQuery(queryFromHref(initialActions.production), route);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectItaliansDuelQuery(hashParams(page), route);
     for (const [index, expected] of route.rows.entries()) {
@@ -233,10 +234,10 @@ test('意大利双工具默认解码、火枪卡 PK 含烟火之术且生产只�
       await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expected.qty);
     }
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
 
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectItaliansProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {
@@ -247,9 +248,9 @@ test('意大利双工具默认解码、火枪卡 PK 含烟火之术且生产只�
     await expect(page.getByRole('checkbox', { name: /化学/ })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: /烟火之术/ })).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
-    expectItaliansDuelQuery(queryFromHref(initialActions.duel), route);
+    expectItaliansDuelQuery(queryFromHref(initialActions.duel!), route);
     expectItaliansProductionQuery(queryFromHref(initialActions.production), route);
   }
 });

@@ -1,11 +1,12 @@
-import { createServer } from 'vite';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
 
 const ROUTE_ID = 'celts-halberdier-siege-deathball';
 const SECOND_ROUTE_ID = 'celts-woad-raider-skirmisher';
 const WEAKNESS = '无手推炮且缺护腕、扳指，阵地怕敌炮点名；重投混近战极易误伤清光己方长戟前排，须手动控火';
-const ACTION_HINT = '当前带入「方案 1」主力，进页后可自由换兵与调量。';
 const EXPLICIT_FORMATIONS_RE = new RegExp(`#\\/formations\\?civ=Celts&route=${ROUTE_ID}$`);
 const TAB_FORMATIONS_RE = new RegExp(`#\\/formations\\?civ=Celts&age=4&route=${ROUTE_ID}$`);
 const UNIT_ROWS = [
@@ -17,9 +18,10 @@ const UNIT_ROWS = [
 const entityDomId = (unitId: number) => `formation-${ROUTE_ID}-unit-${unitId}`;
 
 async function readActionHrefs(page: Page) {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Celt formation action href');
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Celt formation production href');
   return { duel, production };
 }
 
@@ -29,20 +31,27 @@ function actionUrl(href: string): URL {
   return new URL(`https://test.local${path}`);
 }
 
-type DecodeProduction = typeof import('../../src/domain/production').decodeProduction;
-let decodeProductionPromise: Promise<DecodeProduction> | null = null;
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-function loadDecodeProduction(): Promise<DecodeProduction> {
-  decodeProductionPromise ??= (async () => {
-    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
-    try {
-      const mod = (await server.ssrLoadModule('/src/domain/production.ts')) as typeof import('../../src/domain/production');
-      return mod.decodeProduction;
-    } finally {
-      await server.close();
-    }
-  })();
-  return decodeProductionPromise;
+type DecodedProduction = {
+  config: {
+    civ: string;
+    age: number;
+    walk: number;
+    farm: number;
+    techs: number[];
+    rows: { unit: number; building: number; count: string }[];
+  };
+  errors: string[];
+};
+
+function decodeProductionWithDomain(search: string): DecodedProduction {
+  const output = execFileSync(
+    process.execPath,
+    [join(REPO_ROOT, 'node_modules/vite-node/vite-node.mjs'), join(REPO_ROOT, 'tests/e2e/helpers/decodeProductionCli.ts'), search],
+    { cwd: REPO_ROOT, encoding: 'utf8' },
+  );
+  return JSON.parse(output) as DecodedProduction;
 }
 
 async function expectCeltsFirstCard(page: Page) {
@@ -87,9 +96,9 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-entity')).toHaveCount(3);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText(ACTION_HINT);
-  await expect(panel.locator('.formation-action-hint')).toContainText('混编按每种十名试算，数量可调整。对手仅作示例。进入工具后，请核对研究条件。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
 }
 
 async function expectTabRoundTrip(page: Page) {
@@ -103,7 +112,8 @@ async function expectTabRoundTrip(page: Page) {
   await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 主力兵种');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-entity')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
 
   await page.locator(`#formation-tab-${ROUTE_ID}`).click();
   await expect(page).toHaveURL(TAB_FORMATIONS_RE);
@@ -114,25 +124,30 @@ async function expectTabRoundTrip(page: Page) {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
 }
 
-async function expectDecodedActions(page: Page) {
+async function expectDecodedActions(page: Page, expectDuel = false) {
   const { duel, production } = await readActionHrefs(page);
-  const duelUrl = actionUrl(duel);
-  expect(duelUrl.pathname).toBe('/duel');
-  expect(duelUrl.searchParams.get('m')).toBe('mix');
-  const decodedDuel = decodeMixedDuel(duelUrl.searchParams);
-  expect(decodedDuel.errors).toEqual([]);
-  expect(decodedDuel.input.a).toMatchObject({ civ: 'Celts', age: '4' });
-  expect(decodedDuel.input.a.rows).toEqual([
-    { uid: '359', qty: '10' },
-    { uid: '588', qty: '10' },
-  ]);
-  expect(decodedDuel.input.a.rows.map((row) => row.uid)).not.toContain('542');
+  if (expectDuel) {
+    expect(duel).toBeTruthy();
+    const duelUrl = actionUrl(duel!);
+    expect(duelUrl.pathname).toBe('/duel');
+    expect(duelUrl.searchParams.get('m')).toBe('mix');
+    const decodedDuel = decodeMixedDuel(duelUrl.searchParams);
+    expect(decodedDuel.errors).toEqual([]);
+    expect(decodedDuel.input.a).toMatchObject({ civ: 'Celts', age: '4', techs: [] });
+    expect(decodedDuel.input.a.rows).toEqual([
+      { uid: '359', qty: '10' },
+      { uid: '588', qty: '10' },
+    ]);
+    expect(decodedDuel.input.a.rows.map((row) => row.uid)).not.toContain('542');
+    expect(decodedDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
+  } else {
+    expect(duel).toBeNull();
+  }
 
   const productionUrl = actionUrl(production);
   expect(productionUrl.pathname).toBe('/production');
   expect(decodeURIComponent(productionUrl.search)).toBe('?civ=Celts&age=4&walk=3&farm=1&techs=&rows=359:12:1,588:49:1');
-  const decodeProduction = await loadDecodeProduction();
-  const decodedProduction = decodeProduction(productionUrl.search);
+  const decodedProduction = decodeProductionWithDomain(productionUrl.search);
   expect(decodedProduction.errors).toEqual([]);
   expect(decodedProduction.config).toMatchObject({ civ: 'Celts', age: 4, walk: 3, farm: 1, techs: [] });
   expect(decodedProduction.config.rows).toEqual([
@@ -168,8 +183,14 @@ async function expectUnitRoundTrips(page: Page) {
   }
 }
 
-async function exerciseMixedDuelTool(page: Page) {
-  await page.locator('.formation-action-primary').click();
+async function exerciseMixedDuelTool(
+  page: Page,
+  openHash: (hash: string, opts?: { ready?: string; viewport?: { width: number; height: number } }) => Promise<void>,
+  viewport: { width: number; height: number },
+) {
+  await openHash(`/formations?civ=Celts&route=${ROUTE_ID}&kind=rush&eg=1`, { ready: '#fm-duel', viewport });
+  await expectDecodedActions(page, true);
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
@@ -196,7 +217,7 @@ async function exerciseMixedDuelTool(page: Page) {
       { uid: '542', qty: '10' },
     ]);
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
-  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  await page.getByRole('button', { name: viewport.width >= 721 ? '计算混编结果' : '计算', exact: true }).click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
 }
 
@@ -306,7 +327,7 @@ test('凯尔特首条阵容双宽双主题入口、结构、资料回焦与默�
       await openHash(`/formations?civ=Celts&route=${ROUTE_ID}`, { ready: `#formation-${ROUTE_ID}` });
       await expectCeltsFirstCard(page);
       await expectUnitRoundTrips(page);
-      await exerciseMixedDuelTool(page);
+      await exerciseMixedDuelTool(page, openHash, viewport);
       await exerciseProductionTool(page, openHash, viewport);
     }
   }

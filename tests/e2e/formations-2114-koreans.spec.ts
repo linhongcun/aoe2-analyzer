@@ -7,14 +7,13 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 const TARGET_ID = 'koreans-war-wagon-halberdier';
 const SECOND_ID = 'koreans-fire-lancer-garrison';
 const TARGET_ROUTE = `/formations?civ=Koreans&route=${TARGET_ID}`;
+const TARGET_ENEMY_ROUTE = `/formations?civ=Koreans&route=${TARGET_ID}&kind=rush&eg=1`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Koreans&route=${TARGET_ID}$`);
 const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Koreans&age=4&route=${TARGET_ID}$`);
 const TARGET_TITLE = '精锐高丽战车／折扣劲弩手＋长戟兵';
 const SECOND_TITLE = '前线箭塔＋驻扎精锐火矛兵＋攻城器';
 const TARGET_WEAKNESS = '战车出手慢，须靠长戟掩护。遇步兵护弓且城堡忙，靶场可补劲弩，省木但成群更费金。推进按需另补攻城器。';
 const SECOND_WEAKNESS = '驻军占人口且箭塔耗石，前线施工被骚扰时投入难以回收';
-const KOREANS_A_TECHS = ['39', '47', '67', '68', '74', '76', '77', '199', '200', '201', '211', '212', '215', '219', '437', '602'];
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const UNITS = [
   { id: 359, zh: '长戟兵' },
@@ -35,7 +34,7 @@ function expectKoreansDuelQuery(params: URLSearchParams): void {
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Koreans');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(KOREANS_A_TECHS);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
     { uid: '359', qty: '10' },
     { uid: '829', qty: '10' },
@@ -43,11 +42,8 @@ function expectKoreansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('492');
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -89,10 +85,11 @@ function expectKoreansProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Koreans formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Koreans formation production href');
   return { duel, production };
 }
 
@@ -122,11 +119,12 @@ async function expectTargetCard(page: Page): Promise<void> {
     await expect(page.locator(`#formation-${TARGET_ID}-unit-${unit.id}`)).toContainText(unit.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
 }
 
-async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string }, initialActions: { duel: string; production: string }): Promise<void> {
+async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string }, initialActions: { duel: string | null; production: string }): Promise<void> {
   const entity = page.locator(`#formation-${TARGET_ID}-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await entity.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
@@ -177,7 +175,7 @@ test('高丽查看劲弩手资料返回不改默认动作链接并精确回焦',
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectTargetCard(page);
   const initialActions = await readActionHrefs(page);
-  expectKoreansDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeNull();
   expectKoreansProductionQuery(queryFromHref(initialActions.production));
   for (const unit of UNITS) await expectEntityRoundTrip(page, unit, initialActions);
   const arbalester = page.locator(`#formation-${TARGET_ID}-unit-492`);
@@ -187,12 +185,13 @@ test('高丽查看劲弩手资料返回不改默认动作链接并精确回焦',
 
 test('高丽混编 PK 与持续生产默认带入长戟战车且排除劲弩', async ({ page, openHash }) => {
   test.setTimeout(150_000);
-  await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectKoreansDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeTruthy();
+  expectKoreansDuelQuery(queryFromHref(initialActions.duel!));
   expectKoreansProductionQuery(queryFromHref(initialActions.production));
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectKoreansDuelQuery(hashParams(page));
@@ -204,9 +203,9 @@ test('高丽混编 PK 与持续生产默认带入长戟战车且排除劲弩', a
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
   await page.goBack();
-  await expect(page).toHaveURL(TARGET_URL, { timeout: 10_000 });
+  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectKoreansProductionQuery(hashParams(page));

@@ -15,12 +15,7 @@ const THIRD_TITLE = '长戟兵＋折价重型弩炮';
 const FIRST_WEAKNESS = '贵族铁骑怕长戟和骑射，弩炮要护住阵型。换精锐掷矛手能省后排黄金，但会失去弩炮的穿透火力';
 const SECOND_WEAKNESS = '皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火';
 const THIRD_WEAKNESS = '已有弩炮时可用长戟拦骑，省下前排黄金但机动性下降。折价弩炮仍耗木金';
-const FIRST_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '377', '435'];
-const SECOND_TECHS = ['39', '47', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '377', '435', '602', '875'];
-const THIRD_TECHS = ['47', '67', '68', '74', '75', '76', '77', '215', '377', '602'];
-const SKIRMISHER_RECOVERY_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '435'];
 const SKIRMISHER_FULL_TECHS = ['67', '81', '199', '211', '435', '39', '68', '82', '93', '200', '212', '47', '75', '80', '219'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
@@ -31,7 +26,6 @@ type RouteDef = {
   id: string;
   title: string;
   weakness: string;
-  techs: readonly string[];
   rows: readonly { uid: string; qty: string }[];
   productionRows: readonly { unit: number; building: number; count: string }[];
 };
@@ -41,7 +35,6 @@ const ROUTES: readonly RouteDef[] = [
     id: FIRST_ID,
     title: FIRST_TITLE,
     weakness: FIRST_WEAKNESS,
-    techs: FIRST_TECHS,
     rows: [
       { uid: '878', qty: '10' },
       { uid: '542', qty: '10' },
@@ -55,7 +48,6 @@ const ROUTES: readonly RouteDef[] = [
     id: SECOND_ID,
     title: SECOND_TITLE,
     weakness: SECOND_WEAKNESS,
-    techs: SECOND_TECHS,
     rows: [
       { uid: '567', qty: '10' },
       { uid: '441', qty: '10' },
@@ -71,7 +63,6 @@ const ROUTES: readonly RouteDef[] = [
     id: THIRD_ID,
     title: THIRD_TITLE,
     weakness: THIRD_WEAKNESS,
-    techs: THIRD_TECHS,
     rows: [
       { uid: '359', qty: '10' },
       { uid: '542', qty: '10' },
@@ -86,6 +77,14 @@ const [FIRST_ROUTE, , THIRD_ROUTE] = ROUTES;
 
 function directRoute(route: RouteDef): string {
   return `/formations?civ=${CIV}&route=${route.id}`;
+}
+
+function enemyRoute(route: RouteDef): string {
+  return `/formations?civ=${CIV}&route=${route.id}&kind=rush&eg=1`;
+}
+
+function enemyUrlPattern(route: RouteDef): RegExp {
+  return new RegExp(`#\\/formations\\?civ=${CIV}&route=${route.id}&kind=rush&eg=1$`);
 }
 
 function directUrlPattern(route: RouteDef): RegExp {
@@ -109,16 +108,13 @@ function expectSlavsDuelQuery(params: URLSearchParams, route: RouteDef): void {
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(CIV);
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -156,10 +152,11 @@ function expectSlavsProductionQuery(params: URLSearchParams, route: RouteDef): v
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Slavs formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Slavs formation production href');
   return { duel, production };
 }
 
@@ -215,7 +212,9 @@ async function expectFirstChoicePanel(page: Page): Promise<void> {
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
   await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
 }
 
 test('斯拉夫原锚点单向 replace、中性入口、三签切换与共现弩炮双卡独立回焦', async ({ page, openHash }) => {
@@ -270,21 +269,9 @@ test('斯拉夫三卡双工具默认链接逐项解码并实点带入', async ({
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
-    expectSlavsDuelQuery(queryFromHref(initialActions.duel), route);
+    expect(initialActions.duel).toBeNull();
     expectSlavsProductionQuery(queryFromHref(initialActions.production), route);
-
-    await page.locator('.formation-action-primary').click();
-    await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
-    expectSlavsDuelQuery(hashParams(page), route);
-    for (const [index, expected] of route.rows.entries()) {
-      await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', expected.uid);
-      await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expected.qty);
-    }
-    await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
-    expect(await readActionHrefs(page)).toEqual(initialActions);
-
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectSlavsProductionQuery(hashParams(page), route);
     for (const [index, expected] of route.productionRows.entries()) {
@@ -292,9 +279,21 @@ test('斯拉夫三卡双工具默认链接逐项解码并实点带入', async ({
       await expect(page.locator(`#production-building-${index}`)).toHaveValue(String(expected.building));
       await expect(page.locator(`#production-count-${index}`)).toHaveValue(expected.count);
     }
+
+    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    const enemyActions = await readActionHrefs(page);
+    expect(enemyActions.duel).toBeTruthy();
+    expectSlavsDuelQuery(queryFromHref(enemyActions.duel!), route);
+    await page.locator('#fm-duel').click();
+    await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+    expectSlavsDuelQuery(hashParams(page), route);
+    for (const [index, expected] of route.rows.entries()) {
+      await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', expected.uid);
+      await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expected.qty);
+    }
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route), { timeout: 10_000 });
-    expect(await readActionHrefs(page)).toEqual(initialActions);
+    await expect(page).toHaveURL(enemyUrlPattern(route), { timeout: 10_000 });
+    expect(await readActionHrefs(page)).toEqual(enemyActions);
   }
 });
 
@@ -302,17 +301,18 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
   test.setTimeout(300_000);
   for (const viewport of MATRIX) {
     const calculateName = viewport.width === 1280 ? '计算混编结果' : '计算';
-    await openHash(directRoute(FIRST_ROUTE), { ready: `#formation-${FIRST_ID}`, viewport, theme: 'light' });
-    await page.locator('.formation-action-primary').click();
+    await openHash(enemyRoute(FIRST_ROUTE), { ready: '#fm-duel', viewport, theme: 'light' });
+    await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
+    await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
+    await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.techs.includes('377')).toBe(true);
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '精锐掷矛手', '6');
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '878');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '6');
     await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
     await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
     let edited = decodeMixedDuel(hashParams(page));
-    expect(edited.input.a.techs).toEqual([...FIRST_TECHS]);
     expect(edited.input.a.rows).toEqual([
       { uid: '878', qty: '10' },
       { uid: '6', qty: '10' },
@@ -325,8 +325,7 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
     await expect(page.locator('.mix-field-error').filter({ hasText: '无效或不再适用的科技：377' })).toBeVisible();
     if (viewport.width === 1280) {
       await page.getByRole('button', { name: '移除此科技', exact: true }).click();
-      await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.techs).toEqual(SKIRMISHER_RECOVERY_TECHS);
-      expect(decodeMixedDuel(hashParams(page)).input.a.techs).toHaveLength(9);
+      await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.techs.includes('377')).toBe(false);
     } else {
       await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
       await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.techs).toEqual(SKIRMISHER_FULL_TECHS);
@@ -346,10 +345,11 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
     await expect(page.locator('[data-t="replay-stage-canvas"]')).toBeVisible({ timeout: 30_000 });
 
     await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(FIRST_ROUTE), { timeout: 10_000 });
+    await expect(page).toHaveURL(enemyUrlPattern(FIRST_ROUTE), { timeout: 10_000 });
     const restored = await readActionHrefs(page);
-    expectSlavsDuelQuery(queryFromHref(restored.duel), FIRST_ROUTE);
-    expect(queryFromHref(restored.duel).toString()).not.toContain('%226%22');
+    expect(restored.duel).toBeTruthy();
+    expectSlavsDuelQuery(queryFromHref(restored.duel!), FIRST_ROUTE);
+    expect(queryFromHref(restored.duel!).toString()).not.toContain('%226%22');
   }
 });
 

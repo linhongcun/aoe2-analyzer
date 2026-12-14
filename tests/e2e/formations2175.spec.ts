@@ -130,7 +130,7 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
 test('冷开文明页零阵容分包请求；旧链直达后实体回焦不被抢焦；页末中性入口 POP 回焦', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   const blockedHits: string[] = [];
-  await page.route(/(FormationsPage|civFormations|civ-formations|mixedFight|duelFighter|production)[-.]/, (route) => {
+  await page.route(/(FormationsPage|civFormations|formationCounters|civ-formation|armyCost|mixedFight|duelFighter|production)[-.]/, (route) => {
     blockedHits.push(route.request().url());
     return route.abort();
   });
@@ -277,23 +277,24 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
       }
       await expect(page.locator('.formation-weakness')).toContainText('核心短板');
       await expect(page.locator('.formation-weakness')).toContainText(route.weakness);
-      await expect(page.locator('.formation-action')).toHaveCount(2);
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      await expect(page.locator('#fm-production')).toHaveCount(1);
       checked++;
     }
   }
   expect(checked).toBe(CIVS.length * 2 + FORMATIONS.reduce((sum, e) => sum + e.routes.length, 0));
 
-  // 代表路线实点进入单位 PK 与持续生产（含巨投 331 例外提示）
-  await openHash('/formations?civ=Saxons&route=saxons-retainer-tower', { ready: '#formation-saxons-retainer-tower' });
-  await expect(page.locator('.formation-action-hint')).toContainText('巨型投石机只带入生产。');
-  await page.locator('.formation-action-primary').click();
+  // 代表路线显式选用示例后实点进入单位 PK 与持续生产（含巨投 331 仅测野战提示）
+  await openHash('/formations?civ=Saxons&route=saxons-retainer-tower&kind=rush&eg=1', { ready: '#formation-saxons-retainer-tower' });
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机只进生产。');
+  await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.locator('#duel')).toBeVisible();
 
   await openHash('/formations?civ=Armenians&route=armenians-composite-bowman-infantry', {
     ready: '#formation-armenians-composite-bowman-infantry',
   });
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible();
 });

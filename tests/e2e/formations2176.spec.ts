@@ -15,11 +15,16 @@ function queryFromHref(href: string): URLSearchParams {
   return new URLSearchParams(queryIndex >= 0 ? route.slice(queryIndex + 1) : '');
 }
 
-async function actionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing formation action href');
-  return { duel, production };
+async function productionHref(page: Page): Promise<string> {
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing formation production href');
+  return production;
+}
+
+async function duelHref(page: Page): Promise<string> {
+  const duel = await page.locator('#fm-duel').getAttribute('href');
+  if (!duel) throw new Error('missing formation duel href');
+  return duel;
 }
 
 function expectMixedAction(href: string, civ: string, age: number, units: readonly number[], requiredTechs: readonly number[] = []) {
@@ -102,6 +107,7 @@ test('封建默认、时代历史、具体路线时代恢复、复制规范与�
   await expect(page.locator('[role="tab"]')).toHaveCount(0);
   await expect(page.locator('.formations-route-count')).toHaveText('1 条路线');
   await expect(page.locator(`#formation-${BRITONS_FEUDAL}-unit-4`)).toHaveAttribute('href', '#/unit/4?civ=Britons');
+  await page.locator(`#formation-${BRITONS_FEUDAL}-cost-notes-button`).click();
   await expect(page.getByTestId('formation-upgrade-cost')).toContainText('无需另付');
   await expect(page.getByTestId('formation-prerequisites')).toContainText('无需额外升级前置。');
 
@@ -163,10 +169,8 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   await expect(page.locator(`#formation-tab-${ARMENIAN_ROUTE}`)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-tab-${ARMENIAN_ROUTE}`)).toHaveAttribute('aria-controls', `formation-panel-${ARMENIAN_ROUTE}`);
 
-  let actions = await actionHrefs(page);
-  const defaultDuel = expectMixedAction(actions.duel, 'Armenians', 4, [1802, 359]);
-  expect(defaultDuel.input.a.techs).not.toContain('921');
-  expectProductionAction(actions.production, 'Armenians', 4, [
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  expectProductionAction(await productionHref(page), 'Armenians', 4, [
     [1802, 82],
     [359, 12],
   ]);
@@ -176,20 +180,16 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567$`));
   await expect(page.getByRole('button', { name: /已选搭档方案 2：冠军剑士/ })).toBeFocused();
   await expect(page.getByTestId('formation-pick-live')).toContainText('已切换为方案 2：冠军剑士');
-  actions = await actionHrefs(page);
-  const championDuel = expectMixedAction(actions.duel, 'Armenians', 4, [1802, 567], [921]);
-  expect(championDuel.input.a.techs).toContain('921');
-  expectProductionAction(actions.production, 'Armenians', 4, [
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  expectProductionAction(await productionHref(page), 'Armenians', 4, [
     [1802, 82],
     [567, 12],
   ]);
-  await expect(page.getByTestId('formation-action-hint')).toContainText('示例预设可能含未研究独科');
 
   const notesToggle = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-button`);
   await notesToggle.click();
   await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`)).toContainText('费雷特斯');
-  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`)).toContainText('可选城堡独科，非训练必需。');
+  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`)).toContainText('PK 按当前顺序进入混编');
   await page.reload();
   await expect(page.locator(`#formation-${ARMENIAN_ROUTE}`)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: /已选搭档方案 2：冠军剑士/ })).toHaveAttribute('aria-pressed', 'true');
@@ -206,16 +206,24 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-button`)).toHaveAttribute('aria-expanded', 'true');
 
-  await page.locator('.formation-action-primary').click();
+  // 显式指定敌方后验证混编 PK（默认战斗科技空，显式勾选费雷特斯才带 921）
+  await openHash(`/formations?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567&ec=Japanese&ea=4&enemy=567.492&partner=known`, {
+    ready: '#fm-duel',
+  });
+  const baseDuel = expectMixedAction(await duelHref(page), 'Armenians', 4, [1802, 567]);
+  expect(baseDuel.input.a.techs).toEqual([]);
+  await page.getByTestId('fm-toggle-declared-tech').click();
+  await expect(page).toHaveURL(/tech=921/);
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectMixedAction(`#/duel?${hashParams(page).toString()}`, 'Armenians', 4, [1802, 567], [921]);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1802');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '567');
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
   await page.goBack();
-  await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
 
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectProductionAction(`#/production?${hashParams(page).toString()}`, 'Armenians', 4, [
     [1802, 82],
@@ -254,6 +262,7 @@ test('续升费用数字+单位在 360 与 390 窄屏成组单行', async ({ pag
   for (const width of [360, 390] as const) {
     for (const [name, path, ready, expected] of scenarios) {
       await openHash(path, { ready, viewport: { width, height: 844 }, theme: 'light', waitFonts: true });
+      await page.getByTestId('fm-cost-notes-toggle').click();
       await expectContinuationCostItems(page, expected, `${width}px ${name}`);
     }
   }
@@ -267,12 +276,8 @@ test('资料返回在双宽下恢复费用展开态并精确回焦科技树、�
     const notes = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`);
     await notesToggle.click();
     await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(notes).toContainText(
-      '同一座建筑不能同时训练两行。升级费只计当前组合的必要前置，不含升时代、建造、可选科技和战斗强化。每分钟按所列建筑持续训练估算。',
-    );
-    await expect(notes).not.toContainText('混编按每种十名试算，数量可调整。');
-    await expect(notes).not.toContainText('对手仅作示例。进入工具后，请核对研究条件。');
-    await expect(notes).not.toContainText('示例预设可能含未研究独科，未研究或无城堡时请在目标页取消勾选。');
+    await expect(notes).toContainText('同一座建筑不能同时训练两行。升级费不含升代、建筑和未选强化。每分钟按所列建筑持续训练估算。');
+    await expect(notes).toContainText('PK 按当前顺序进入混编。');
 
     const techtree = page.locator(`#formation-${ARMENIAN_ROUTE}-techtree`);
     await techtree.click();
@@ -281,15 +286,6 @@ test('资料返回在双宽下恢复费用展开态并精确回焦科技树、�
     await page.goBack();
     await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(techtree).toBeFocused({ timeout: 10_000 });
-
-    const uniqueTech = page.locator(`#formation-${ARMENIAN_ROUTE}-unique-tech-921`);
-    await expect(uniqueTech).toBeVisible();
-    await uniqueTech.click();
-    await expect(page).toHaveURL(/#\/tech\/921\?civ=Armenians$/);
-    await expect(page.locator('#tech h1')).toBeVisible({ timeout: 15_000 });
-    await page.goBack();
-    await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(uniqueTech).toBeFocused({ timeout: 10_000 });
 
     await openHash(`/formations?civ=Britons&route=${BRITONS_IMPERIAL}`, { ready: `#formation-${BRITONS_IMPERIAL}`, viewport, theme: 'light' });
     const queueBuilding = page.locator(`#formation-${BRITONS_IMPERIAL}-queue-492-building-87`);
@@ -300,12 +296,14 @@ test('资料返回在双宽下恢复费用展开态并精确回焦科技树、�
     await page.goBack();
     await expect(queueBuilding).toBeFocused({ timeout: 10_000 });
 
+    await page.locator(`#formation-${BRITONS_IMPERIAL}-cost-notes-button`).click();
     const prereq = page.locator(`#formation-${BRITONS_IMPERIAL}-prereq-100`);
     await expect(prereq).toBeVisible();
     await prereq.click();
     await expect(page).toHaveURL(/#\/unit\/24\?civ=Britons$/);
     await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
     await page.goBack();
+    await expect(page.locator(`#formation-${BRITONS_IMPERIAL}-cost-notes-button`)).toHaveAttribute('aria-expanded', 'true');
     await expect(prereq).toBeFocused({ timeout: 10_000 });
   }
 });
@@ -321,7 +319,8 @@ test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训�
   await page.locator('#formation-tab-aztecs-eagle-skirmisher').click();
   await expect(page.locator('#formation-aztecs-eagle-skirmisher')).toBeVisible();
   await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveText('候选路线');
-  await expect(page.locator('.formation-action')).toHaveCount(2);
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-production')).toHaveCount(1);
 
   await openHash('/formations?civ=Turks&route=turks-hussar-handcannon', { ready: '#formation-turks-hussar-handcannon' });
   const entityIds = await page
@@ -329,30 +328,29 @@ test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训�
     .locator('.formation-entity')
     .evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds.join('\n')).not.toMatch(/unit-(358|359|6)$/);
+  await page.getByTestId('fm-cost-notes-toggle').click();
   await expect(page.getByTestId('formation-prerequisites')).toContainText('翼骑兵（免费）');
   await expect(page.getByTestId('formation-prerequisites')).toContainText('化学（免费）');
   await expect(page.getByTestId('formation-upgrade-cost')).toContainText('无需另付');
-  const turksActions = await actionHrefs(page);
-  expectProductionAction(turksActions.production, 'Turks', 4, [
+  const turksProd = await productionHref(page);
+  expectProductionAction(turksProd, 'Turks', 4, [
     [441, 101],
     [5, 87],
     [36, 49],
   ]);
-  expect(queryFromHref(turksActions.production).get('techs')).toBe('47');
+  expect(queryFromHref(turksProd).get('techs')).toBe('47');
 
-  await openHash('/formations?civ=Mapuche&route=mapuche-imperial-bolas-hold', { ready: '#formation-mapuche-imperial-bolas-hold' });
-  let mapucheDuel = expectMixedAction((await actionHrefs(page)).duel, 'Mapuche', 4, [2571, 359]);
-  expect(mapucheDuel.input.a.techs).not.toContain('1379');
-  expect(mapucheDuel.input.a.techs).not.toContain('1380');
+  await openHash('/formations?civ=Mapuche&route=mapuche-imperial-bolas-hold&kind=rush&eg=1', { ready: '#formation-mapuche-imperial-bolas-hold' });
+  let mapucheDuel = expectMixedAction(await duelHref(page), 'Mapuche', 4, [2571, 359]);
+  expect(mapucheDuel.input.a.techs).toEqual([]);
   await page.getByRole('button', { name: /选用搭档方案 2：精锐科那/ }).click();
   await expect(page).toHaveURL(/pick=2568/);
   await expect
-    .poll(async () => decodeMixedDuel(queryFromHref((await actionHrefs(page)).duel)).input.a.rows.map((row) => row.uid), { timeout: 10_000 })
+    .poll(async () => decodeMixedDuel(queryFromHref(await duelHref(page))).input.a.rows.map((row) => row.uid), { timeout: 10_000 })
     .toEqual(['2571', '2568']);
-  mapucheDuel = expectMixedAction((await actionHrefs(page)).duel, 'Mapuche', 4, [2571, 2568]);
-  expect(mapucheDuel.input.a.techs).not.toContain('1379');
-  expect(mapucheDuel.input.a.techs).not.toContain('1380');
-  expectProductionAction((await actionHrefs(page)).production, 'Mapuche', 4, [
+  mapucheDuel = expectMixedAction(await duelHref(page), 'Mapuche', 4, [2571, 2568]);
+  expect(mapucheDuel.input.a.techs).toEqual([]);
+  expectProductionAction(await productionHref(page), 'Mapuche', 4, [
     [2571, 87],
     [2568, 82],
   ]);

@@ -2,6 +2,7 @@
 export const SCHEMA_CATALOG = {
   'data/content/civ-formations.json': 'content-civ-formations.json',
   'data/content/civ-formation-playbooks.json': 'content-civ-formation-playbooks.json',
+  'data/content/civ-formation-counters.json': 'content-civ-formation-counters.json',
   'data/content/timelines/civs.json': 'content-entity-timelines.json',
   'data/content/timelines/units.json': 'content-entity-timelines.json',
   'data/content/timelines/buildings.json': 'content-entity-timelines.json',

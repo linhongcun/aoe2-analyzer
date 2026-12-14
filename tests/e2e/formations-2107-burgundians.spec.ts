@@ -9,7 +9,6 @@ const FLEMISH_TAB_URL = new RegExp(`#\\/formations\\?civ=Burgundians&age=4&route
 const FLEMISH_TITLE = '对步骑混编或长戟护弓 · 弗拉芒民兵＋火枪手';
 const FLEMISH_WEAKNESS = '遇斥候步兵混编或长戟护弓且金足时用民兵护火枪，每名35食25金兵营直训无需革命。别靠民兵硬接纯弓';
 const HALBERDIER_WEAKNESS = '长戟怕远射，金紧或抗重骑仍可留。遇斥候步兵混编或长戟护弓且金足可试弗拉芒民兵。火枪手推炮耗金，炮量按需调';
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   {
     id: PALADIN_ID,
@@ -17,7 +16,6 @@ const ROUTES = [
     age: '帝王时代',
     units: ['569', '5', '36'],
     rows: '569:101:1,5:87:1,36:49:1',
-    techs: ['39', '67', '68', '75', '80', '81', '82', '211', '212'],
     weakness: '勃艮第缺血统、扳指、帕提亚、射手锁甲、软甲、攻城技师与重冲/重投/劲弩，手推炮射程12偏短',
   },
   {
@@ -26,7 +24,6 @@ const ROUTES = [
     age: '帝王时代',
     units: ['359', '5', '36'],
     rows: '359:12:1,5:87:1,36:49:1',
-    techs: ['67', '68', '74', '75', '76', '77', '211', '212', '215', '602'],
     weakness: HALBERDIER_WEAKNESS,
   },
   {
@@ -35,7 +32,6 @@ const ROUTES = [
     age: '帝王时代',
     units: ['1699', '5'],
     rows: '1699:12:1,5:87:1',
-    techs: ['67', '68', '74', '75', '76', '77', '211', '212', '215', '602'],
     weakness: FLEMISH_WEAKNESS,
   },
 ] as const;
@@ -43,6 +39,14 @@ type BurgundianRoute = (typeof ROUTES)[number];
 
 function routeUrl(routeId: string): string {
   return `/formations?civ=Burgundians&route=${routeId}`;
+}
+
+function enemyRouteUrl(routeId: string): string {
+  return `/formations?civ=Burgundians&route=${routeId}&kind=rush&eg=1`;
+}
+
+function enemyRoutePattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Burgundians&route=${routeId}&kind=rush&eg=1$`);
 }
 
 function routePattern(routeId: string): RegExp {
@@ -66,15 +70,12 @@ function expectDuelQuery(params: URLSearchParams, route: BurgundianRoute): void 
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Burgundians');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(route.techs);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.units.map((uid) => ({ uid, qty: '10' })));
   expect(decoded.input.a.techs).not.toContain('755');
   expect(decoded.input.a.buildings).toBeUndefined();
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS });
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
   expect(decoded.input.b.buildings).toBeUndefined();
 }
 
@@ -90,10 +91,11 @@ function expectProductionQuery(params: URLSearchParams, route: BurgundianRoute):
   expect(params.get('techs')).not.toContain('755');
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Burgundians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Burgundians formation production href');
   return { duel, production };
 }
 
@@ -121,8 +123,9 @@ async function expectRouteCard(page: Page, route: BurgundianRoute): Promise<void
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.units.map((id) => `formation-${route.id}-unit-${id}`));
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
 }
 
 async function expectHandcannonRoundTrip(page: Page, route: BurgundianRoute): Promise<void> {
@@ -206,16 +209,17 @@ test('勃艮第共现火枪手在三张卡资料往返均独立精准回焦且�
 test('勃艮第三卡混编 PK 实点带入帝王 精确行且双方均无防御建筑配置', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const route of ROUTES) {
-    await openHash(routeUrl(route.id), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await openHash(enemyRouteUrl(route.id), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
     const initialActions = await readActionHrefs(page);
-    expectDuelQuery(queryFromHref(initialActions.duel), route);
-    await page.locator('.formation-action-primary').click();
+    expect(initialActions.duel).toBeTruthy();
+    expectDuelQuery(queryFromHref(initialActions.duel!), route);
+    await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectDuelQuery(hashParams(page), route);
     await expectMixedRows(page, route);
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
     await page.goBack();
-    await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+    await expect(page).toHaveURL(enemyRoutePattern(route.id), { timeout: 10_000 });
     expect(await readActionHrefs(page)).toEqual(initialActions);
   }
 });

@@ -1,3 +1,4 @@
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -13,6 +14,7 @@ const TARGET_ID = 'jurchens-steppe-siege-field';
 const TOWER_ID = 'jurchens-fire-lancer-tower';
 const CASTLE_ID = 'jurchens-castle-steppe-siege';
 const TARGET_URL = `/formations?civ=Jurchens&route=${TARGET_ID}`;
+const TARGET_ENEMY_URL = `${TARGET_URL}&kind=rush&eg=1`;
 const TITLE = '野战前排选草原枪或铁浮屠，火药按需补';
 const WEAKNESS = '开阔地可单用草原枪。先保前排数量，阵地压制再补掷弹兵或重型火箭推车。四种兵都耗金，铁浮屠的近战盾不挡远程攻击。';
 const ROUTES = [
@@ -27,6 +29,10 @@ function directUrlPattern(routeId = TARGET_ID): RegExp {
   return new RegExp(`#\\/formations\\?civ=Jurchens&route=${routeId}$`);
 }
 
+function enemyUrlPattern(routeId = TARGET_ID): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Jurchens&route=${routeId}&kind=rush&eg=1$`);
+}
+
 function tabUrlPattern(routeId = TARGET_ID): RegExp {
   return new RegExp(`#\\/formations\\?civ=Jurchens&age=4&route=${routeId}$`);
 }
@@ -38,19 +44,20 @@ function queryFromHref(href: string): URLSearchParams {
   return new URLSearchParams(queryIndex >= 0 ? route.slice(queryIndex + 1) : '');
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Jurchens formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Jurchens formation production href');
   return { duel, production };
 }
 
-function expectTargetDuelParams(params: URLSearchParams, landed = false): void {
-  expect(params.get('m')).toBe('r');
-  expect(params.get('a')).toBe('1372.Jurchens.4.f');
-  expect(params.get('b')).toBe('569.Franks.4.f');
-  expect(params.get('ma')).toBeNull();
-  expect(params.get('bud')).toBe(landed ? '3000' : null);
+function expectTargetDuelParams(params: URLSearchParams): void {
+  expect(params.get('m')).toBe('mix');
+  const decoded = decodeMixedDuel(params);
+  expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
+  expect(decoded.input.a).toMatchObject({ civ: 'Jurchens', age: '4', techs: [], rows: [{ uid: '1372', qty: '10' }] });
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
 }
 
 function expectTargetProductionParams(params: URLSearchParams): void {
@@ -115,8 +122,9 @@ async function expectTargetRouteCard(page: Page): Promise<void> {
   await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
   await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
   await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('当前带入「方案 1」主力，进页后可自由换兵与调量。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual([`formation-${TARGET_ID}-unit-1372`, `formation-${TARGET_ID}-unit-1910`]);
 }
@@ -226,43 +234,22 @@ test('女真首卡纯择一内容、单位资料 click/Enter 回焦且默认仍�
   await openHash(TARGET_URL, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectTargetRouteCard(page);
   const initialActions = await readActionHrefs(page);
-  expectTargetDuelParams(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeNull();
   expectTargetProductionParams(queryFromHref(initialActions.production));
   await openUnitAndBack(page, 1372, '精锐草原枪兵', 'click');
   expect(await readActionHrefs(page)).toEqual(initialActions);
   await openUnitAndBack(page, 1910, '精锐铁浮屠', 'enter');
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  expectTargetDuelParams(queryFromHref(initialActions.duel));
   expectTargetProductionParams(queryFromHref(initialActions.production));
 });
 
-test('女真单位 PK 等资源与持续生产实点落页初值精确且无告警', async ({ page, openHash }) => {
+test('女真单位 PK 混编定向与持续生产实点落页初值精确且无告警', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(TARGET_URL, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectTargetDuelParams(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeNull();
   expectTargetProductionParams(queryFromHref(initialActions.production));
-
-  await page.locator('.formation-action-primary').click();
-  await expect(page).toHaveURL(/#\/duel\?/);
-  await expect(page.locator('[data-t="pk-cost-a"]')).toBeVisible({ timeout: 15_000 });
-  expectTargetDuelParams(hashParams(page), true);
-  await expect(page.locator('#duel-bud')).toHaveValue('3000');
-  await expect(page.locator('[data-t="pk-cost-a"] [data-t="pk-count"] b')).toHaveText('27');
-  await expect(page.locator('[data-t="pk-cost-b"] [data-t="pk-count"] b')).toHaveText('22');
-  await expect(page.locator('#duel-a-unit')).toHaveAttribute('data-value', '1372');
-  await expect(page.locator('#duel-b-unit')).toHaveAttribute('data-value', '569');
-  await expect(page.locator('#duel-a-civ')).toHaveAttribute('data-value', 'Jurchens');
-  await expect(page.locator('#duel-b-civ')).toHaveAttribute('data-value', 'Franks');
-  await expect(page.locator('#duel-a-age')).toHaveAttribute('data-value', '4');
-  await expect(page.locator('#duel-b-age')).toHaveAttribute('data-value', '4');
-  for (const key of ['a', 'b', 'ma', 'mb']) expect(hashParams(page).get(key) ?? '').not.toMatch(/1910|1911|1907/);
-  await expect(page.getByRole('alert')).toHaveCount(0);
-
-  await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(), { timeout: 10_000 });
-  await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page).toHaveURL(/#\/production\?/);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectTargetProductionParams(hashParams(page));
@@ -274,6 +261,25 @@ test('女真单位 PK 等资源与持续生产实点落页初值精确且无告�
   await expect(page.locator('#production-count-0')).toHaveValue('1');
   expect(hashParams(page).get('rows') ?? '').not.toMatch(/1910|1911|1907/);
   await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await openHash(TARGET_ENEMY_URL, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const enemyActions = await readActionHrefs(page);
+  expect(enemyActions.duel).toBeTruthy();
+  expectTargetDuelParams(queryFromHref(enemyActions.duel!));
+  await page.locator('#fm-duel').click();
+  await expect(page).toHaveURL(/#\/duel\?/);
+  await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+  expectTargetDuelParams(hashParams(page));
+  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1372');
+  await expect(page.locator('#mix-b-unit-0')).toHaveAttribute('data-value', '569');
+  await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Jurchens');
+  await expect(page.locator('#mix-b-civ')).toHaveAttribute('data-value', 'Franks');
+  await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
+  await expect(page.locator('#mix-b-age')).toHaveAttribute('data-value', '4');
+  for (const key of ['a', 'b', 'ma', 'mb']) expect(hashParams(page).get(key) ?? '').not.toMatch(/1910|1911|1907/);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(enemyUrlPattern(), { timeout: 10_000 });
 });
 
 test('女真驻塔与城堡路线可切换并保留关键支点', async ({ page, openHash }) => {

@@ -7,6 +7,7 @@ import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures
 const ROUTE_ID = 'portuguese-cavalier-gunpowder-bbc';
 const FIRST_ROUTE_ID = 'portuguese-arbalest-halberdier-bbc';
 const DIRECT_ROUTE = `/formations?civ=Portuguese&route=${ROUTE_ID}`;
+const ENEMY_ROUTE = `${DIRECT_ROUTE}&kind=rush&eg=1`;
 const WEAKNESS = '耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪';
 const FIRST_WEAKNESS = '葡萄牙无翼骑兵、游侠、重装骑马弩、重冲、重投、重弩炮、重骑射与骆驼系';
 const MATRIX = [
@@ -14,8 +15,6 @@ const MATRIX = [
   { width: 390, height: 844 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const EXPECTED_PORTUGUESE_DUEL_TECHS = ['39', '67', '68', '75', '80', '81', '82', '211', '212', '219', '377', '435'];
-const EXPECTED_FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function queryFromHref(href: string): URLSearchParams {
@@ -32,7 +31,7 @@ function expectPortugueseDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a).toMatchObject({
     civ: 'Portuguese',
     age: '4',
-    techs: EXPECTED_PORTUGUESE_DUEL_TECHS,
+    techs: [],
     rows: [
       { uid: '283', qty: '10' },
       { uid: '5', qty: '10' },
@@ -46,11 +45,8 @@ function expectPortugueseDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.b).toMatchObject({
     civ: 'Franks',
     age: '4',
-    techs: EXPECTED_FRANKS_DUEL_TECHS,
-    rows: [
-      { uid: '569', qty: '10' },
-      { uid: '359', qty: '10' },
-    ],
+    techs: [],
+    rows: [{ uid: '569', qty: '10' }],
   });
 }
 
@@ -172,14 +168,19 @@ test('葡萄牙重骑火枪手推炮单位资料回焦与双工具等价带入�
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
-      const duelHref = await page.locator('.formation-action-primary').getAttribute('href');
-      const productionHref = await page.locator('.formation-action-secondary').getAttribute('href');
-      expect(duelHref).toBeTruthy();
+      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      const productionHref = await page.locator('#fm-production').getAttribute('href');
       expect(productionHref).toBeTruthy();
-      expectPortugueseDuelQuery(queryFromHref(duelHref!));
       expectPortugueseProductionQuery(queryFromHref(productionHref!));
+      await page.locator('#fm-production').click();
+      await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
+      expectPortugueseProductionQuery(hashParams(page));
 
-      await page.locator('.formation-action-primary').click();
+      await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport, theme });
+      const duelHref = await page.locator('#fm-duel').getAttribute('href');
+      expect(duelHref).toBeTruthy();
+      expectPortugueseDuelQuery(queryFromHref(duelHref!));
+      await page.locator('#fm-duel').click();
       await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
       expectPortugueseDuelQuery(hashParams(page));
       const techDetails = page.locator('.mix-side.side-a .mix-techs');
@@ -189,13 +190,6 @@ test('葡萄牙重骑火枪手推炮单位资料回焦与双工具等价带入�
       await expect(arquebus).toBeVisible();
       await expect(arquebus).toBeEnabled();
       await expect(arquebus).not.toBeChecked();
-
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}$`));
-      await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-      await page.locator('.formation-action-secondary').click();
-      await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
-      expectPortugueseProductionQuery(hashParams(page));
     }
   }
 });

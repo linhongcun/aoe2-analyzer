@@ -116,6 +116,8 @@ describe('Formation route URL protocol & legacy redirects', () => {
   it('parses /formations query states including canonicalization and error boundaries', () => {
     const ageDefault = { kind: 'default' } as const;
     const pickDefault = { kind: 'default' } as const;
+    const enemyNone = { kind: 'none' } as const;
+    const actionDefault = { kind: 'valid', values: { tight: false, field: false } } as const;
     expect(parseFormationsQuery('', civs)).toEqual({ kind: 'empty', age: ageDefault });
     expect(parseFormationsQuery('?age=3', civs)).toEqual({ kind: 'empty', age: { kind: 'explicit', age: 3 } });
     expect(parseFormationsQuery('?age=1', civs)).toEqual({ kind: 'invalid-age', age: { kind: 'invalid', reason: 'unknown' } });
@@ -131,49 +133,24 @@ describe('Formation route URL protocol & legacy redirects', () => {
     expect(parseFormationsQuery('?civ=Franks&civ=Franks', civs)).toEqual({ kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: ageDefault });
 
     expect(parseFormationsQuery('?civ=armenians', civs)).toEqual({
-      kind: 'civ',
-      civ: 'Armenians',
-      needsCanonicalize: true,
-      canonicalSearch: '?civ=Armenians',
-      route: { kind: 'default' },
-      age: ageDefault,
-      pick: pickDefault,
+      kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians',
+      route: { kind: 'default' }, age: ageDefault, pick: pickDefault, enemy: enemyNone, action: actionDefault,
     });
     expect(parseFormationsQuery('?civ=armenians&route=&age=3&pick=359', civs)).toEqual({
-      kind: 'civ',
-      civ: 'Armenians',
-      needsCanonicalize: true,
-      canonicalSearch: '?civ=Armenians&route=&age=3&pick=359',
-      route: { kind: 'invalid', reason: 'blank' },
-      age: { kind: 'explicit', age: 3 },
-      pick: { kind: 'explicit', raw: '359' },
+      kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359',
+      route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, enemy: enemyNone, action: actionDefault,
     });
     expect(parseFormationsQuery('?civ=armenians&route=a&route=b', civs)).toEqual({
-      kind: 'civ',
-      civ: 'Armenians',
-      needsCanonicalize: true,
-      canonicalSearch: '?civ=Armenians&route=a&route=b',
-      route: { kind: 'invalid', reason: 'duplicate' },
-      age: ageDefault,
-      pick: pickDefault,
+      kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b',
+      route: { kind: 'invalid', reason: 'duplicate' }, age: ageDefault, pick: pickDefault, enemy: enemyNone, action: actionDefault,
     });
     expect(parseFormationsQuery('?civ=Armenians&route=armenians-composite-bowman-infantry', civs)).toEqual({
-      kind: 'civ',
-      civ: 'Armenians',
-      needsCanonicalize: false,
-      canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry',
-      route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' },
-      age: ageDefault,
-      pick: pickDefault,
+      kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry',
+      route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: ageDefault, pick: pickDefault, enemy: enemyNone, action: actionDefault,
     });
     expect(parseFormationsQuery('?civ=Armenians&age=foo&pick=', civs)).toEqual({
-      kind: 'civ',
-      civ: 'Armenians',
-      needsCanonicalize: false,
-      canonicalSearch: '?civ=Armenians&age=foo&pick=',
-      route: { kind: 'default' },
-      age: { kind: 'invalid', reason: 'unknown' },
-      pick: { kind: 'invalid', reason: 'blank' },
+      kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=',
+      route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, enemy: enemyNone, action: actionDefault,
     });
     expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)?.kind).toBe('civ');
     expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)).toMatchObject({ pick: { kind: 'invalid', reason: 'duplicate' } });
@@ -413,16 +390,15 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
   it('keeps FormationsPage static runtime graph free of civFormations and heavy calculators', () => {
     const staticGraph = buildImportGraph(false);
     const formationsStatic = reachableFrom('src/features/formations/FormationsPage.tsx', staticGraph);
-    for (const forbidden of [
-      'src/domain/civFormations.ts',
-      'src/data/civFormations.ts',
-      'data/content/civ-formations.json',
-      'src/domain/production.ts',
-      'src/domain/mixedFight.ts',
-      'src/domain/duelFighter.ts',
-      'src/domain/simulator.ts',
-      'src/data/core.ts',
-    ]) {
+    const forbiddenList = [
+      'src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json',
+      'src/domain/formationCounters.ts', 'src/domain/formationCounterDerive.ts', 'src/domain/formationDirectedProjector.ts',
+      'src/data/civFormationCounters.ts', 'data/content/civ-formation-counters.json', 'src/domain/formationEconomics.ts',
+      'src/domain/armyCost.ts', 'src/data/armyResearch.ts', 'src/domain/duelBudget.ts', 'src/domain/duelFighter.ts',
+      'src/data/eco.ts', 'data/game/eco.json', 'src/domain/production.ts', 'src/domain/mixedFight.ts',
+      'src/domain/simulator.ts', 'src/data/core.ts',
+    ];
+    for (const forbidden of forbiddenList) {
       expect(formationsStatic.has(forbidden), `FormationsPage 静态图不得直达 ${forbidden}`).toBe(false);
     }
 

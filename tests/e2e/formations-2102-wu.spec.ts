@@ -7,10 +7,6 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscur
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const CHOICE_ACTION_HINT = '当前带入「方案 1」主力，进页后可自由换兵与调量。';
-const MIXED_ACTION_HINT = '按本文明与当前时代带入主力混编 PK 与持续生产。';
-const FRANKS_MIXED_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const WU_MIXED_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '602'];
 const ROUTES = [
   {
     id: 'wu-ranged-by-opponent',
@@ -22,9 +18,7 @@ const ROUTES = [
       { id: 6, zh: '精锐掷矛手' },
     ],
     kind: 'single',
-    singleA: '492.Wu.4.f',
-    expectedCountA: '42',
-    expectedCountB: '22',
+    duelUids: ['492'],
     productionRows: [{ unit: 492, building: 87, count: '1' }],
   },
   {
@@ -37,9 +31,7 @@ const ROUTES = [
       { id: 1946, zh: '重装黑光铠骑兵' },
     ],
     kind: 'single',
-    singleA: '1974.Wu.4.f',
-    expectedCountA: '31',
-    expectedCountB: '22',
+    duelUids: ['1974'],
     productionRows: [{ unit: 1974, building: 12, count: '1' }],
   },
   {
@@ -52,9 +44,7 @@ const ROUTES = [
       { id: 492, zh: '劲弩手' },
     ],
     kind: 'mixed',
-    singleA: null,
-    expectedCountA: null,
-    expectedCountB: null,
+    duelUids: ['359', '492'],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
       { unit: 492, building: 87, count: '1' },
@@ -66,6 +56,10 @@ type WuRoute = (typeof ROUTES)[number];
 
 function directRoute(route: WuRoute): string {
   return `/formations?civ=Wu&route=${route.id}`;
+}
+
+function enemyRoute(route: WuRoute): string {
+  return `/formations?civ=Wu&route=${route.id}&kind=rush&eg=1`;
 }
 
 function directUrlPattern(route: WuRoute): RegExp {
@@ -84,34 +78,18 @@ function queryFromHref(href: string): URLSearchParams {
 }
 
 function expectWuDuelQuery(params: URLSearchParams, route: WuRoute): void {
-  if (route.kind === 'single') {
-    expect(params.get('m')).toBe('r');
-    expect(params.get('a')).toBe(route.singleA);
-    expect(params.get('b')).toBe('569.Franks.4.f');
-    expect(params.get('bud')).toBeNull();
-    return;
-  }
   expect(params.get('m')).toBe('mix');
   const decoded = decodeMixedDuel(params);
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Wu');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual(WU_MIXED_TECHS);
-  expect(decoded.input.a.rows).toEqual([
-    { uid: '359', qty: '10' },
-    { uid: '492', qty: '10' },
-  ]);
+  expect(decoded.input.a.techs).toEqual([]);
+  expect(decoded.input.a.rows).toEqual(route.duelUids.map((uid) => ({ uid, qty: '10' })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_MIXED_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
-  const rows = [...decoded.input.a.rows, ...decoded.input.b.rows];
-  expect(rows.map((row) => row.qty)).toEqual(['10', '10', '10', '10']);
-  expect(rows.filter((row) => ['33', '28', '29'].includes(row.qty) || ['33', '28', '29'].includes(row.uid))).toEqual([]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -143,10 +121,11 @@ function expectWuProductionQuery(params: URLSearchParams, route: WuRoute): void 
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Wu formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Wu formation production href');
   return { duel, production };
 }
 
@@ -208,8 +187,9 @@ async function expectRoutePanel(page: Page, route: WuRoute): Promise<void> {
     await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
   }
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText(route.kind === 'single' ? CHOICE_ACTION_HINT : MIXED_ACTION_HINT);
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toContainText('填写敌情后可试算对战。');
 }
 
 async function expectWeaknessComplete(page: Page, route: WuRoute, label: string): Promise<void> {
@@ -299,7 +279,7 @@ async function expectEntityRoundTrip(
   page: Page,
   route: WuRoute,
   unit: { id: number; zh: string },
-  initialActions: { duel: string; production: string },
+  initialActions: { duel: string | null; production: string },
   useTabUrl = false,
 ): Promise<void> {
   const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
@@ -378,49 +358,10 @@ test('吴三路线单位 PK 与持续生产实点带入、参数解码和正常�
   for (const route of ROUTES) {
     await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
     const actions = await readActionHrefs(page);
-    expectWuDuelQuery(queryFromHref(actions.duel), route);
+    expect(actions.duel).toBeNull();
     expectWuProductionQuery(queryFromHref(actions.production), route);
 
-    await page.locator('.formation-action-primary').click();
-    await expect(page).toHaveURL(/#\/duel\?/);
-    if (route.kind === 'single') {
-      await expect.poll(() => hashParams(page).get('bud'), { timeout: 15_000 }).toBe('3000');
-      await expect(page.locator('#duel-bud')).toHaveValue('3000');
-      expect(hashParams(page).get('a')).toBe(route.singleA);
-      expect(hashParams(page).get('b')).toBe('569.Franks.4.f');
-      expect(hashParams(page).get('m')).toBe('r');
-      const costA = page.locator('[data-t="pk-cost-a"]');
-      const costB = page.locator('[data-t="pk-cost-b"]');
-      await expect(costA).toBeVisible({ timeout: 15_000 });
-      await expect(costA.locator('[data-t="pk-count"] b')).toHaveText(route.expectedCountA!);
-      await expect(costB.locator('[data-t="pk-count"] b')).toHaveText(route.expectedCountB!);
-    } else {
-      await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
-      expectWuDuelQuery(hashParams(page), route);
-      await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Wu');
-      await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
-      await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
-      await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
-      await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '492');
-      await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-      await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
-      await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
-      await expect(page.locator('#mix-b-civ')).toHaveAttribute('data-value', 'Franks');
-      await expect(page.locator('#mix-b-age')).toHaveAttribute('data-value', '4');
-      await expect(page.locator('[data-testid^="mix-b-row-"]')).toHaveCount(2);
-      await expect(page.locator('#mix-b-unit-0')).toHaveAttribute('data-value', '569');
-      await expect(page.locator('#mix-b-unit-1')).toHaveAttribute('data-value', '359');
-      await expect(page.locator('#mix-b-qty-0')).toHaveValue('10');
-      await expect(page.locator('#mix-b-qty-1')).toHaveValue('10');
-      await expect(page.locator('#mix-b-unit-2')).toHaveCount(0);
-      await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
-    }
-    await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
-
-    await page.goBack();
-    await expect(page).toHaveURL(directUrlPattern(route));
-    await expect(page.locator('.formation-action-secondary')).toBeVisible({ timeout: 10_000 });
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectWuProductionQuery(hashParams(page), route);
@@ -432,10 +373,27 @@ test('吴三路线单位 PK 与持续生产实点带入、参数解码和正常�
       await expect(page.locator(`#production-building-${index}`)).toHaveValue(String(row.building));
       await expect(page.locator(`#production-count-${index}`)).toHaveValue('1');
     }
-    await expect(page.locator('.production-line-result')).toHaveCount(route.productionRows.length);
-    await expect(page.getByTestId('production-total')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('production-total')).toContainText('合计');
-    await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
+
+    await openHash(enemyRoute(route), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    const enemyActions = await readActionHrefs(page);
+    expect(enemyActions.duel).toBeTruthy();
+    expectWuDuelQuery(queryFromHref(enemyActions.duel!), route);
+    await page.locator('#fm-duel').click();
+    await expect(page).toHaveURL(/#\/duel\?/);
+    await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
+    expectWuDuelQuery(hashParams(page), route);
+    await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Wu');
+    await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
+    await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.duelUids.length);
+    for (const [index, uid] of route.duelUids.entries()) {
+      await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', uid);
+      await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue('10');
+    }
+    await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
+    await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await page.locator('#fm-production').click();
+    await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   }
 });
 

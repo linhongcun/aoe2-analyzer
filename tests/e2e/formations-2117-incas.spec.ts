@@ -12,12 +12,7 @@ const KAMAYUK_TITLE = '印加枪兵长＋按弓兵压力加入精锐掷矛手';
 const SLINGER_TITLE = '折价长戟兵＋零金安第斯投石手';
 const CHAMPI_TITLE = '精锐蔷琵战士';
 const SLINGER_WEAKNESS = '投石手本就免金，安第斯弹弓加攻击、消除最小射程。长戟拦重骑，遇重投分散换位，有金且侧路通才考虑蔷琵。';
-const SLINGER_DUEL_TECHS = ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '437', '516', '517', '602'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const FRANKS_ROWS = [
-  { uid: '569', qty: '10' },
-  { uid: '359', qty: '10' },
-];
+const FRANKS_ROWS = [{ uid: '569', qty: '10' }];
 const ROUTE_IDS = [KAMAYUK_ID, SLINGER_ID, CHAMPI_ID] as const;
 const TITLES = [KAMAYUK_TITLE, SLINGER_TITLE, CHAMPI_TITLE] as const;
 const IMPERIAL_ROUTE_IDS = [SLINGER_ID, CHAMPI_ID] as const;
@@ -51,6 +46,10 @@ function directRoute(id: string): string {
   return `/formations?civ=Incas&route=${id}`;
 }
 
+function enemyRoute(id: string): string {
+  return `/formations?civ=Incas&route=${id}&kind=rush&eg=1`;
+}
+
 function directUrl(id: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Incas&route=${id}$`);
 }
@@ -73,13 +72,13 @@ function expectSlingerDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a).toMatchObject({
     civ: 'Incas',
     age: '4',
-    techs: SLINGER_DUEL_TECHS,
+    techs: [],
     rows: [
       { uid: '359', qty: '10' },
       { uid: '185', qty: '10' },
     ],
   });
-  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: FRANKS_TECHS, rows: FRANKS_ROWS });
+  expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: FRANKS_ROWS });
 }
 
 function expectSlingerProductionQuery(params: URLSearchParams): void {
@@ -96,10 +95,11 @@ function expectSlingerProductionQuery(params: URLSearchParams): void {
   ]);
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Incas formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Incas formation production href');
   return { duel, production };
 }
 
@@ -177,11 +177,16 @@ test('印加三路线旧锚点单向落地、封建默认入口、关键科技�
 test('印加第 2 路双工具默认带入且持续生产投石手本就零金', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(directRoute(SLINGER_ID), { ready: `#formation-${SLINGER_ID}`, viewport });
+  expect((await readActionHrefs(page)).duel).toBeNull();
+  await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+
+  await openHash(enemyRoute(SLINGER_ID), { ready: '#fm-duel', viewport });
   const initialActions = await readActionHrefs(page);
-  expectSlingerDuelQuery(queryFromHref(initialActions.duel));
+  expect(initialActions.duel).toBeTruthy();
+  expectSlingerDuelQuery(queryFromHref(initialActions.duel!));
   expectSlingerProductionQuery(queryFromHref(initialActions.production));
 
-  await page.locator('.formation-action-primary').click();
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectSlingerDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Incas');
@@ -191,9 +196,9 @@ test('印加第 2 路双工具默认带入且持续生产投石手本就零金',
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
   await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(SLINGER_ID));
+  await expect(page.locator('#fm-production')).toBeVisible();
 
-  await page.locator('.formation-action-secondary').click();
+  await page.locator('#fm-production').click();
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
   expectSlingerProductionQuery(hashParams(page));
   await expect(page.locator('#production-civ')).toHaveAttribute('data-value', 'Incas');
@@ -205,7 +210,7 @@ test('印加第 2 路双工具默认带入且持续生产投石手本就零金',
   expect(await rowCost(page, 1)).toEqual({ 食物: '35', 木材: '25' });
   expect(await rowCost(page, 1)).not.toHaveProperty('黄金');
   await page.goBack();
-  await expect(page).toHaveURL(directUrl(SLINGER_ID));
+  await expect(page.locator('#fm-duel')).toBeVisible();
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 

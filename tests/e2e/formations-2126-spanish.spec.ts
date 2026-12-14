@@ -8,8 +8,6 @@ const CONQUISTADOR_ID = 'conquistador-hussar';
 const PALADIN_ID = 'paladin-skirmisher';
 const HANDCANNON_ID = 'handcannon-halberdier';
 const HMC_ID = 'spanish-hmc-hussar';
-const FRANKS_A_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
-const ARCHER_CAVALRY_A_TECHS = ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   {
@@ -20,7 +18,6 @@ const ROUTES = [
       { uid: '773', qty: '10' },
       { uid: '441', qty: '10' },
     ],
-    techs: ['39', '67', '68', '75', '80', '81', '82', '211', '212', '219', '435'],
     productionRows: [
       { unit: 773, building: 82, count: '1' },
       { unit: 441, building: 101, count: '1' },
@@ -37,7 +34,6 @@ const ROUTES = [
       { uid: '569', qty: '10' },
       { uid: '6', qty: '10' },
     ],
-    techs: ARCHER_CAVALRY_A_TECHS,
     productionRows: [
       { unit: 569, building: 101, count: '1' },
       { unit: 6, building: 87, count: '1' },
@@ -54,7 +50,6 @@ const ROUTES = [
       { uid: '5', qty: '10' },
       { uid: '359', qty: '10' },
     ],
-    techs: ['67', '68', '74', '75', '76', '77', '211', '212', '215', '219', '602'],
     productionRows: [
       { unit: 5, building: 87, count: '1' },
       { unit: 359, building: 12, count: '1' },
@@ -71,7 +66,6 @@ const ROUTES = [
       { uid: '2701', qty: '10' },
       { uid: '441', qty: '10' },
     ],
-    techs: ARCHER_CAVALRY_A_TECHS,
     productionRows: [
       { unit: 2701, building: 87, count: '1' },
       { unit: 441, building: 101, count: '1' },
@@ -105,16 +99,13 @@ function expectSpanishDuelQuery(params: URLSearchParams, route: SpanishRoute): v
   expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b]).toEqual([[], [], [], []]);
   expect(decoded.input.a.civ).toBe('Spanish');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_A_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -153,10 +144,11 @@ function expectSpanishProductionQuery(params: URLSearchParams, route: SpanishRou
   expect(decoded.config.rows).toEqual(route.productionRows.map((row) => ({ ...row })));
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Spanish formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Spanish formation production href');
   return { duel, production };
 }
 
@@ -172,8 +164,9 @@ async function expectRouteCard(page: Page, route: SpanishRoute): Promise<void> {
   await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
   await expect(panel.locator('.formation-choice')).toHaveCount(0);
   await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-action')).toHaveCount(2);
-  await expect(panel.locator('.formation-action-hint')).toContainText('按本文明与当前时代带入主力混编 PK 与持续生产。');
+  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-production')).toHaveCount(1);
+  await expect(panel.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
   const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
 }
@@ -266,20 +259,29 @@ test('西班牙四卡双工具默认带入逐项精确且仅火枪卡生产带�
   test.setTimeout(420_000);
   for (const route of ROUTES) {
     await openHash(`/formations?civ=Spanish&route=${route.id}`, { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    expect((await readActionHrefs(page)).duel).toBeNull();
+    await expect(page.locator('#fm-empty-duel-hint')).toHaveText('填写敌情后可试算对战。');
+
+    await openHash(`/formations?civ=Spanish&route=${route.id}&kind=rush&eg=1`, {
+      ready: '#fm-duel',
+      viewport: { width: 1280, height: 900 },
+      theme: 'light',
+    });
     const actions = await readActionHrefs(page);
-    expectSpanishDuelQuery(queryFromHref(actions.duel), route);
+    expect(actions.duel).toBeTruthy();
+    expectSpanishDuelQuery(queryFromHref(actions.duel!), route);
     expectSpanishProductionQuery(queryFromHref(actions.production), route);
 
-    await page.locator('.formation-action-primary').click();
+    await page.locator('#fm-duel').click();
     await expect(page).toHaveURL(/#\/duel\?/);
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     expectSpanishDuelQuery(hashParams(page), route);
     await expectDefaultDuelControls(page, route);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(routePattern(route.id), { timeout: 10_000 });
+    await expect(page.locator('#fm-production')).toBeVisible({ timeout: 10_000 });
 
-    await page.locator('.formation-action-secondary').click();
+    await page.locator('#fm-production').click();
     await expect(page).toHaveURL(/#\/production\?/);
     await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
     expectSpanishProductionQuery(hashParams(page), route);

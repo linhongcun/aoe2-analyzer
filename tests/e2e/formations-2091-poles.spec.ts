@@ -13,7 +13,6 @@ const ROUTE_TITLES = ['精锐奥布奇＋波兰翼骑', '劲弩手＋波兰翼�
 const ROUTE_IDS = ['poles-obuch-winged-hussar', SECOND_ROUTE_ID, 'poles-discount-knights', TARGET_ROUTE_ID] as const;
 const IMPERIAL_ROUTE_IDS = ['poles-obuch-winged-hussar', SECOND_ROUTE_ID, TARGET_ROUTE_ID] as const;
 const IMPERIAL_ROUTE_TITLES = [ROUTE_TITLES[0], ROUTE_TITLES[1], ROUTE_TITLES[3]] as const;
-const FRANKS_DUEL_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const ROUTES = [
   {
     id: TARGET_ROUTE_ID,
@@ -22,7 +21,6 @@ const ROUTES = [
       { id: 1703, zh: '精锐奥布奇战锤兵' },
       { id: 492, zh: '劲弩手' },
     ],
-    duelTechs: ['47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '437', '602'],
     productionRows: [
       { unit: 1703, building: 82, count: '1' },
       { unit: 492, building: 87, count: '1' },
@@ -40,7 +38,6 @@ const ROUTES = [
       { id: 492, zh: '劲弩手' },
       { id: 1707, zh: '波兰翼骑兵' },
     ],
-    duelTechs: ['39', '47', '67', '68', '75', '81', '82', '199', '200', '201', '211', '212', '435', '437'],
     productionRows: [
       { unit: 492, building: 87, count: '1' },
       { unit: 1707, building: 101, count: '1' },
@@ -66,6 +63,10 @@ function directRoute(routeId: string): string {
   return `/formations?civ=Poles&route=${routeId}`;
 }
 
+function enemyRoute(routeId: string): string {
+  return `/formations?civ=Poles&route=${routeId}&kind=rush&eg=1`;
+}
+
 function directUrlPattern(routeId: string): RegExp {
   return new RegExp(`#\\/formations\\?civ=Poles&route=${routeId}$`);
 }
@@ -87,16 +88,13 @@ function expectPolesDuelQuery(params: URLSearchParams, route: PolesRoute): void 
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe('Poles');
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.duelTechs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.units.map(({ id }) => ({ uid: String(id), qty: '10' })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_DUEL_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -191,15 +189,13 @@ async function expectMixedOutput(page: Page, route: PolesRoute): Promise<void> {
   const rowsA = armies.nth(0).locator('tbody tr');
   const rowsB = armies.nth(1).locator('tbody tr');
   await expect(rowsA).toHaveCount(2);
-  await expect(rowsB).toHaveCount(2);
+  await expect(rowsB).toHaveCount(1);
   for (const [index, unit] of route.units.entries()) {
     await expect(rowsA.nth(index)).toContainText(unit.zh);
     await expect(rowsA.nth(index).locator('td').first()).toHaveText('10');
   }
   await expect(rowsB.nth(0)).toContainText('游侠');
-  await expect(rowsB.nth(1)).toContainText('长戟兵');
   await expect(rowsB.nth(0).locator('td').first()).toHaveText('10');
-  await expect(rowsB.nth(1).locator('td').first()).toHaveText('10');
 }
 
 async function expectProductionOutput(page: Page, route: PolesRoute): Promise<void> {
@@ -271,7 +267,8 @@ test('波兰第 4 条候选直达、两个旧锚点单向 replace、键盘循环
   for (const [index, title] of IMPERIAL_ROUTE_TITLES.entries()) await expect(tabs.nth(index)).toContainText(title);
   await expect(page.locator(`#formation-${TARGET_ROUTE_ID}`)).toHaveText(ROUTE_TITLES[3]);
   await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(page.locator('.formation-action')).toHaveCount(2);
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-production')).toHaveCount(1);
   await expectSelectedTab(page, 2);
   await expectCandidateBadgeState(page, 2);
 
@@ -330,27 +327,25 @@ test('波兰候选与原劲弩路线单位资料回焦、混编 PK 与持续生�
         await openHash(directRoute(route.id), { ready: `#formation-${route.id}`, viewport, theme });
         for (const unit of route.units) await expectEntityReturn(page, route, unit);
 
-        const primary = page.locator('.formation-action-primary');
-        const secondary = page.locator('.formation-action-secondary');
-        const duelHref = await primary.getAttribute('href');
+        await expect(page.locator('#fm-duel')).toHaveCount(0);
+        const secondary = page.locator('#fm-production');
         const productionHref = await secondary.getAttribute('href');
-        expect(duelHref).toBeTruthy();
         expect(productionHref).toBeTruthy();
-        expectPolesDuelQuery(queryFromHref(duelHref!), route);
         expectPolesProductionQuery(queryFromHref(productionHref!), route);
-
-        await primary.click();
-        await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
-        expectPolesDuelQuery(hashParams(page), route);
-        await expectMixedOutput(page, route);
-
-        await page.goBack();
-        await expect(page).toHaveURL(directUrlPattern(route.id));
-        await expect(secondary).toBeVisible({ timeout: 10_000 });
         await secondary.click();
         await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
         expectPolesProductionQuery(hashParams(page), route);
         await expectProductionOutput(page, route);
+
+        await openHash(enemyRoute(route.id), { ready: '#fm-duel', viewport, theme });
+        const primary = page.locator('#fm-duel');
+        const duelHref = await primary.getAttribute('href');
+        expect(duelHref).toBeTruthy();
+        expectPolesDuelQuery(queryFromHref(duelHref!), route);
+        await primary.click();
+        await expect(page.locator('[data-testid="mixed-duel"]')).toBeVisible({ timeout: 15_000 });
+        expectPolesDuelQuery(hashParams(page), route);
+        await expectMixedOutput(page, route);
       }
     }
   }

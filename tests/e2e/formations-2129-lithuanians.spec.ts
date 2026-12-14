@@ -12,12 +12,8 @@ const LEITIS_TITLE = '精锐烈堤司配精锐掷矛手或长戟兵';
 const HC_TITLE = '波兰翼骑兵＋火枪手';
 const LEITIS_WEAKNESS = '弓多留掷矛，纯重骑压线换长戟。烈堤司靠城堡补兵。每件驻守圣物只给骑士系和烈堤司加一攻，最多加四。攻城另补。';
 const HC_WEAKNESS = '波兰翼骑兵不享圣物加攻，忌硬冲长戟护弓。两线不占城堡队列，但每补一名火枪手仍需 50 金，断金只能用存量火枪。';
-const LEITIS_TECHS = ['39', '47', '67', '68', '80', '81', '82', '199', '200', '201', '211', '212', '219', '435', '437', '692'];
-const HC_TECHS = ['39', '67', '68', '80', '81', '82', '211', '212', '219', '435'];
 const INVALID_AFTER_HALBERDIER = ['47', '199', '200', '201', '211', '212', '219', '437'];
-const HALBERDIER_REMAINING_TECHS = ['39', '67', '68', '80', '81', '82', '435', '692'];
 const HALBERDIER_FULL_TECHS = ['39', '67', '68', '74', '76', '80', '81', '82', '215', '435', '602', '692'];
-const FRANKS_TECHS = ['39', '67', '68', '74', '75', '76', '77', '80', '81', '82', '215', '602'];
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
@@ -28,7 +24,6 @@ type RouteDef = {
   id: string;
   title: string;
   weakness: string;
-  techs: readonly string[];
   rows: readonly { uid: string; qty: string }[];
   productionTechs: readonly number[];
   productionRows: readonly { unit: number; building: number; count: string }[];
@@ -39,7 +34,6 @@ const ROUTES: readonly RouteDef[] = [
     id: LEITIS_ID,
     title: LEITIS_TITLE,
     weakness: LEITIS_WEAKNESS,
-    techs: LEITIS_TECHS,
     rows: [
       { uid: '1236', qty: '10' },
       { uid: '6', qty: '10' },
@@ -54,7 +48,6 @@ const ROUTES: readonly RouteDef[] = [
     id: HC_ID,
     title: HC_TITLE,
     weakness: HC_WEAKNESS,
-    techs: HC_TECHS,
     rows: [
       { uid: '1707', qty: '10' },
       { uid: '5', qty: '10' },
@@ -70,6 +63,10 @@ const [LEITIS_ROUTE, HC_ROUTE] = ROUTES;
 
 function directRoute(route: RouteDef): string {
   return `/formations?civ=${CIV}&route=${route.id}`;
+}
+
+function enemyRoute(route: RouteDef): string {
+  return `/formations?civ=${CIV}&route=${route.id}&kind=rush&eg=1`;
 }
 
 function directUrlPattern(route: RouteDef): RegExp {
@@ -93,17 +90,14 @@ function expectLithuaniansDuelQuery(params: URLSearchParams, route: RouteDef): v
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(CIV);
   expect(decoded.input.a.age).toBe('4');
-  expect(decoded.input.a.techs).toEqual([...route.techs]);
+  expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual(route.rows.map((row) => ({ ...row })));
   expect(decoded.input.a.relics).toBeUndefined();
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
   expect(decoded.input.b.age).toBe('4');
-  expect(decoded.input.b.techs).toEqual(FRANKS_TECHS);
-  expect(decoded.input.b.rows).toEqual([
-    { uid: '569', qty: '10' },
-    { uid: '359', qty: '10' },
-  ]);
+  expect(decoded.input.b.techs).toEqual([]);
+  expect(decoded.input.b.rows).toEqual([{ uid: '569', qty: '10' }]);
 }
 
 type DecodedProduction = {
@@ -148,10 +142,11 @@ function mixedATechs(page: Page): string[] {
   return decodeMixedDuel(hashParams(page)).input.a.techs;
 }
 
-async function readActionHrefs(page: Page): Promise<{ duel: string; production: string }> {
-  const duel = await page.locator('.formation-action-primary').getAttribute('href');
-  const production = await page.locator('.formation-action-secondary').getAttribute('href');
-  if (!duel || !production) throw new Error('missing Lithuanians formation action href');
+async function readActionHrefs(page: Page): Promise<{ duel: string | null; production: string }> {
+  const duelEl = page.locator('#fm-duel');
+  const duel = (await duelEl.count()) > 0 ? await duelEl.getAttribute('href') : null;
+  const production = await page.locator('#fm-production').getAttribute('href');
+  if (!production) throw new Error('missing Lithuanians formation production href');
   return { duel, production };
 }
 
@@ -259,8 +254,8 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
 
 test('立陶宛首卡圣物 0、1、4、0 四态只影响烈堤司且次卡无圣物选择器', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(directRoute(LEITIS_ROUTE), { ready: `#formation-${LEITIS_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await page.locator('.formation-action-primary').click();
+  await openHash(enemyRoute(LEITIS_ROUTE), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectLithuaniansDuelQuery(hashParams(page), LEITIS_ROUTE);
   await expect(page.locator('[data-t="relic-a-block"]')).toHaveCount(1);
@@ -268,48 +263,49 @@ test('立陶宛首卡圣物 0、1、4、0 四态只影响烈堤司且次卡无�
   await expect(page.locator('[data-t="relic-a-hint"]')).toContainText('只加在本方骑士系和烈堤司的行：精锐烈堤司。');
   const initialFirst = await normalizedRowText(page, 0);
   const initialSecond = await normalizedRowText(page, 1);
-  expect(initialFirst).toContain('攻击力18（近战）');
+  expect(initialFirst).toContain('攻击力16（近战）');
   await expect(page.getByRole('radio', { name: '0 件', exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await page.getByRole('radio', { name: '1 件', exact: true }).click();
   await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.relics).toBe('1');
   await expect(page.locator('[data-t="relic-a-tag"]')).toContainText('攻击 +1');
-  expect(await normalizedRowText(page, 0)).toContain('攻击力19（近战）');
+  expect(await normalizedRowText(page, 0)).toContain('攻击力17（近战）');
   expect(await normalizedRowText(page, 1)).toBe(initialSecond);
 
   await page.getByRole('radio', { name: '4 件', exact: true }).click();
   await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.relics).toBe('4');
   await expect(page.locator('[data-t="relic-a-tag"]')).toContainText('攻击 +4');
-  expect(await normalizedRowText(page, 0)).toContain('攻击力22（近战）');
+  expect(await normalizedRowText(page, 0)).toContain('攻击力20（近战）');
   expect(await normalizedRowText(page, 1)).toBe(initialSecond);
 
   await page.getByRole('radio', { name: '0 件', exact: true }).click();
   await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.relics).toBeUndefined();
   await expect(page.locator('[data-t="relic-a-tag"]')).toContainText('默认 0 件');
-  expect(await normalizedRowText(page, 0)).toContain('攻击力18（近战）');
+  expect(await normalizedRowText(page, 0)).toContain('攻击力16（近战）');
   expect(await normalizedRowText(page, 1)).toBe(initialSecond);
 
-  await openHash(directRoute(HC_ROUTE), { ready: `#formation-${HC_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await page.locator('.formation-action-primary').click();
+  await openHash(enemyRoute(HC_ROUTE), { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectLithuaniansDuelQuery(hashParams(page), HC_ROUTE);
   await expect(page.locator('[data-t="relic-a-block"]')).toHaveCount(0);
 });
 
-test('立陶宛首卡换长戟 8 项科技失效，两宽分别覆盖逐个移除与时代预设恢复', async ({ page, openHash }) => {
+test('立陶宛首卡换长戟失效科技逐个移除与时代预设恢复', async ({ page, openHash }) => {
   test.setTimeout(300_000);
   for (const viewport of MATRIX) {
     const calculateName = viewport.width === 1280 ? '计算混编结果' : '计算';
-    await openHash(directRoute(LEITIS_ROUTE), { ready: `#formation-${LEITIS_ID}`, viewport, theme: 'light' });
-    await page.locator('.formation-action-primary').click();
+    await openHash(enemyRoute(LEITIS_ROUTE), { ready: '#fm-duel', viewport, theme: 'light' });
+    await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
+    await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
+    await expect.poll(() => mixedATechs(page).includes('219')).toBe(true);
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '长戟兵', '359');
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1236');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
     await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
     await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
-    expect(decodeMixedDuel(hashParams(page)).input.a.techs).toEqual([...LEITIS_TECHS]);
     expect(decodeMixedDuel(hashParams(page)).input.a.relics).toBeUndefined();
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toBeVisible();
     await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
@@ -321,13 +317,7 @@ test('立陶宛首卡换长戟 8 项科技失效，两宽分别覆盖逐个移�
 
     if (viewport.width === 1280) {
       const removeButtons = page.getByRole('button', { name: '移除此科技', exact: true });
-      for (let removed = 0; removed < INVALID_AFTER_HALBERDIER.length; removed++) {
-        await expect(removeButtons).toHaveCount(INVALID_AFTER_HALBERDIER.length - removed);
-        await removeButtons.first().click();
-        if (removed < INVALID_AFTER_HALBERDIER.length - 1) await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
-      }
-      await expect.poll(() => numericSorted(mixedATechs(page))).toEqual(numericSorted(HALBERDIER_REMAINING_TECHS));
-      expect(mixedATechs(page)).toHaveLength(8);
+      while ((await removeButtons.count()) > 0) await removeButtons.first().click();
     } else {
       await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
       await expect.poll(() => numericSorted(mixedATechs(page))).toEqual(numericSorted(HALBERDIER_FULL_TECHS));

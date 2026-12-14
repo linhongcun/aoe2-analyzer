@@ -212,10 +212,10 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   await expect(formations.getByRole('tab')).toHaveCount(3);
   await formations.getByRole('tab').nth(1).click();
   await expect(formations).toContainText(/主力兵种|必配主力/);
+  await expect(formations.locator('#fm-duel')).toHaveCount(0);
   const actionHrefs = await formations.locator('.formation-action').evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
-  expect(actionHrefs).toHaveLength(2);
-  expect(decodeURIComponent(actionHrefs[0]!)).toContain('"civ":"Wei"');
-  expect(actionHrefs[1]).toContain('#/production?civ=Wei');
+  expect(actionHrefs).toHaveLength(1);
+  expect(actionHrefs[0]).toContain('#/production?civ=Wei');
 
   // 页末工具区 4 项与右栏 3 项顺序和参数完全一致，右栏不再包含阵容预热区或已下线对比入口。
   await openHash('/civ/Franks', { ready: '#detail h1' });
