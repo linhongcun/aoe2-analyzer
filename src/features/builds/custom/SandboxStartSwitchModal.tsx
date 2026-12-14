@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { DEFAULT_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
 import { Icon } from '../../../shared/ui/Icon';
 import type { PendingStartSwitch } from './useSandboxStartFlow';
+import { lockBodyScroll } from '../../../shared/utils/bodyScrollLock';
 
 export function SandboxStartSwitchModal({
   pending,
@@ -22,8 +23,7 @@ export function SandboxStartSwitchModal({
   useEffect(() => {
     if (!pending) return;
     closeRef.current?.focus({ preventScroll: true });
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseBodyScrollLock = lockBodyScroll();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -34,7 +34,7 @@ export function SandboxStartSwitchModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseBodyScrollLock();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [pending, onCancel]);

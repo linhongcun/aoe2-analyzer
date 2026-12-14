@@ -1,0 +1,55 @@
+import type { ReactNode } from 'react';
+import type { Core } from '../../../data';
+import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
+import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult, StartOverrideField } from '../../../domain/customBuildPlanner';
+import type { SandboxSnapshotLookup, SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
+import type { SandboxReadingBridge, SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
+import type { TimelineChartPrefs } from '../TimelineChart';
+import type { CustomBuildDraft } from './customBuildCodec';
+import type { BaselineRecommendations, PlannerContext } from './plannerAdapter';
+import type { SandboxPracticeStepDecoration } from './sandboxPracticeTypes';
+
+export interface CustomBuildResultProps {
+  readonly draft: CustomBuildDraft;
+  readonly resultGeneration: number;
+  readonly result: CustomBuildPlanResult;
+  readonly baseline: CustomBuildPlanResult;
+  readonly recommendations: BaselineRecommendations;
+  readonly trialKind?: 'bf_1v1' | null;
+  readonly blackForestChoke?: BlackForestChokeStatus | null;
+  readonly shareQuery: string;
+  readonly core: Core;
+  readonly ctx: PlannerContext;
+  readonly snapshotLookup?: SandboxSnapshotLookup;
+  readonly hasInvalidHorizon?: boolean;
+  readonly hasOpeningBlocked?: boolean;
+  readonly suppressAlert?: boolean;
+  readonly isDirty?: boolean;
+  readonly isSolving?: boolean;
+  readonly solverError?: boolean;
+  readonly previewOk?: boolean;
+  readonly onGenerate?: () => void;
+  readonly onAdjustStartField?: (field: StartOverrideField) => void;
+  readonly onRecoverStandard?: (triggerEl: HTMLElement | null) => void;
+  readonly renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
+  readonly updateOverrides: (patch: Partial<Overrides>, message?: string) => void;
+  readonly resetOverrides: () => void;
+  readonly setStep: (step: number | null) => void;
+  readonly onEdit: () => void;
+  readonly summaryTotalVillagers?: number | null;
+  readonly summaryTargetAge?: 2 | 3 | 4;
+  readonly onOpenSummary?: () => void;
+  readonly onAddGoldRelocate?: () => void;
+  readonly onRevealHarassment?: () => void;
+  readonly restoredReading?: SandboxReadingSnapshot | null;
+  readonly onSaveReading?: (snap: SandboxReadingSnapshot) => void;
+  readonly onBridgeReady?: (bridge: SandboxReadingBridge) => void;
+  readonly chartPrefs?: TimelineChartPrefs;
+  readonly onChartPrefsChange?: (prefs: TimelineChartPrefs) => void;
+  /** 供下游计时跟练挂载的可选轻量插槽（本视图不渲染任何跟练控件或练习状态） */
+  readonly practiceSlot?: ReactNode;
+  readonly practicePanel?: ReactNode;
+  readonly practiceMobileBar?: ReactNode;
+  readonly practiceDecoration?: SandboxPracticeStepDecoration;
+  readonly onDuelOpenChange?: (open: boolean) => void;
+}
