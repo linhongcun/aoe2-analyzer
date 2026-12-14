@@ -117,7 +117,7 @@ export function CustomBuildAdvancedSection({
   setTimelineSetting,
   onHorizonInvalidChange,
 }: CustomBuildAdvancedSectionProps) {
-  const [advOpen, setAdvOpen] = useState(false);
+  const [advOpen, setAdvOpen] = useState(harassmentRevealSignal > 0);
   const [syncedReveal, setSyncedReveal] = useState(harassmentRevealSignal);
   if (harassmentRevealSignal !== syncedReveal) {
     setSyncedReveal(harassmentRevealSignal);
@@ -129,7 +129,7 @@ export function CustomBuildAdvancedSection({
     setAdvOpen((v) => !v);
   };
 
-  const handledRevealRef = useRef(harassmentRevealSignal);
+  const handledRevealRef = useRef(0);
   const harassAnchorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (harassmentRevealSignal <= handledRevealRef.current) return;

@@ -5,8 +5,9 @@ const SANDBOX_READY = '[data-testid="cbo-start-editor"]';
 test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位配置', () => {
   test('五种开局来源标识、标准回归、中高资源首笔对账与中国关织布即时金', async ({ page, openHash }) => {
     await openHash('/sandbox?v=1&civ=Franks&age=3&hz=25', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
-    await expect(page.getByTestId('cbo-opening-title-pill')).toContainText('标准开局');
-    // 展开首步开局收支核对扣费前后
+    await expect(page.locator('.cbo-result-head h3')).toContainText('标准开局');
+    // 切至步骤清单并展开首步开局收支核对扣费前后
+    await page.getByTestId('sbx-tab-steps').click();
     const step0 = page.locator('button.tl-step').first();
     await expect(step0).toBeVisible();
     await step0.click();
@@ -14,7 +15,8 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await expect(page.getByTestId('cbo-ledger-prespend')).toContainText('200');
     await expect(page.getByTestId('cbo-ledger-after')).toContainText('150');
 
-    // 切换中等资源与高资源：展示资料参考标识并展开来源说明
+    // 切编辑态切换中等资源与高资源：展示资料参考标识并展开来源说明
+    await page.getByTestId('sbx-edit-config-btn').click();
     await page.getByTestId('cbo-preset-medium').click();
     await expect(page.getByTestId('cbo-preset-medium')).toContainText('资料参考，可调整');
     await expect(page.getByTestId('cbo-start-input-food')).toHaveValue('500');
@@ -23,18 +25,21 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await expect(page.getByTestId('cbo-start-input-stone')).toHaveValue('400');
     await page.getByTestId('cbo-source-toggle').click();
     await expect(page.getByTestId('cbo-source-panel')).toContainText('随机地图设置资料');
-    await page.getByTestId('cbo-stale-regenerate').click();
+    await page.getByTestId('sbx-edit-regenerate-btn').click();
     await expect(page.locator('.cbo-result-body:not(.is-stale)')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('sbx-tab-steps').click();
     await page.locator('button.tl-step').first().click();
     await expect(page.getByTestId('cbo-ledger-prespend')).toContainText('500');
     await expect(page.getByTestId('cbo-ledger-after')).toContainText('450');
 
+    await page.getByTestId('sbx-edit-config-btn').click();
     await page.getByTestId('cbo-preset-high').click();
     await expect(page.getByTestId('cbo-preset-high')).toContainText('资料参考，可调整');
     await expect(page.getByTestId('cbo-start-input-food')).toHaveValue('1000');
 
     // 中国标准 + 关织布机：0 秒即时金 100，步骤 0 文案不含织布
     await openHash('/sandbox?v=1&civ=Chinese&age=3&loom=0&hz=25', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
+    await page.getByTestId('sbx-tab-steps').click();
     const cnStep0 = page.locator('button.tl-step').first();
     await expect(cnStep0).not.toContainText('织布');
     await cnStep0.click();
@@ -72,10 +77,12 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await page.locator('.cbo-age-seg button').first().click();
     await page.getByTestId('cbo-generate').click();
     await expect(page.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('sbx-tab-steps').click();
     await page.locator('button.tl-step').first().click();
     await expect(page.getByTestId('cbo-opening-ledger')).toBeVisible();
 
     // 13/5 超人口（10 民 + 3 斥候）提示人口超容
+    await page.getByTestId('sbx-edit-config-btn').click();
     await page.getByTestId('cbo-preset-standard').click();
     await page.getByTestId('cbo-start-input-villagers').fill('10');
     await page.getByTestId('cbo-start-input-scouts').fill('3');
@@ -110,6 +117,7 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await page.getByTestId('cbo-nla-recover-standard').click();
     await expect(page.getByTestId('cbo-start-switch-modal')).toBeVisible();
     await page.getByTestId('cbo-start-switch-confirm').click();
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.getByTestId('cbo-start-tc-1')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('标准开局');
 
@@ -158,8 +166,6 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     expect(page.url()).toContain('sv=1');
     expect(page.url()).toContain('sp=mid');
     expect(page.url()).toContain('so_sc=2');
-    await expect(page.getByTestId('cbo-start-input-scouts')).toHaveValue('2');
-    await expect(page.getByTestId('cbo-start-input-wood')).toHaveValue('600');
 
     // 打开送入单位 PK 弹窗核对 2 斥候
     await page.getByRole('button', { name: '送入单位 PK' }).click();
@@ -167,11 +173,16 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await expect(page.getByTestId('sde-modal')).toContainText('2');
     await page.getByTestId('sde-cancel').click();
 
+    await page.getByTestId('sbx-edit-config-btn').click();
+    await expect(page.getByTestId('cbo-start-input-scouts')).toHaveValue('2');
+    await expect(page.getByTestId('cbo-start-input-wood')).toHaveValue('600');
+
     // 重开新页面验证 URL 分享完全复现
     const replay = await context.newPage();
     await replay.setViewportSize({ width: 1280, height: 900 });
     await replay.goto(page.url());
     await expect(replay.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
+    await replay.getByTestId('sbx-edit-config-btn').click();
     await expect(replay.getByTestId('cbo-start-input-scouts')).toHaveValue('2');
     await expect(replay.getByTestId('cbo-start-input-wood')).toHaveValue('600');
     await replay.close();
@@ -215,21 +226,27 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
 
     // 场景 B：修改开局值及非法草稿后点击浏览器 Back / Forward，输入框与 URL/求解状态 100% 同步
     await openHash('/sandbox?v=1&civ=Franks&age=2', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
+    await page.getByTestId('sbx-edit-config-btn').click();
     const woodInput = page.getByTestId('cbo-start-input-wood');
     await expect(woodInput).toHaveValue('200');
 
     await openHash('/sandbox?v=1&civ=Franks&age=2&sv=1&sp=mid', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(woodInput).toHaveValue('500');
     await woodInput.fill('275');
     await expect(woodInput).toHaveValue('275');
 
     await page.goBack();
+    await expect(page.locator('.cbo-result')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('标准开局');
     expect(hashParams(page).get('sp')).toBeNull();
     await expect(woodInput).toHaveValue('200');
     await expect(page.getByTestId('cbo-start-field-wood')).toHaveAttribute('data-overridden', 'false');
 
     await page.goForward();
+    await expect(page.locator('.cbo-result')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('中等资源');
     expect(hashParams(page).get('sp')).toBe('mid');
     await expect(woodInput).toHaveValue('500');
@@ -242,6 +259,8 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
     await expect(page.getByTestId('cbo-generate')).toBeDisabled();
 
     await page.goBack();
+    await expect(page.locator('.cbo-result')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('标准开局');
     expect(hashParams(page).get('sp')).toBeNull();
     await expect(page.getByTestId('cbo-start-err-wood')).toHaveCount(0);
@@ -252,7 +271,8 @@ test.describe('Issue 2233 · 沙盘五种开局条件与可调初始资源单位
 
   test('961px .cbo-fill 按钮单行不折行与 390/1280 浅深双主题零横溢/触控热区', async ({ page, openHash }) => {
     // 1) 961px 宽下触发 .cbo-fill（选马厩兵种不选马厩）核验按钮单行不折行且无横向溢出
-    await openHash('/sandbox?civ=Franks&age=3&prod=38:101:1', { ready: SANDBOX_READY, viewport: { width: 961, height: 900 } });
+    await openHash('/sandbox?civ=Franks&age=3&prod=38:101:1', { ready: '[data-testid="sbx-edit-config-btn"]', viewport: { width: 961, height: 900 } });
+    await page.getByTestId('sbx-edit-config-btn').click();
     const fillBtn = page.locator('.cbo-fill button').first();
     await expect(fillBtn).toBeVisible();
     const fillCheck = await fillBtn.evaluate((el) => {

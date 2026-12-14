@@ -10,7 +10,7 @@ import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
 import { CIV_TECH_EXTRAS } from './effects';
 import { evaluateUnitCombatEligibility, filterExplicitMilitaryTechs, formatSandboxClock } from './sandboxDuelCore';
 import type { SandboxDuelAge, TimelineKeyNode } from './sandboxDuelTypes';
-import { extractSandboxSnapshotAt, NON_COMBAT_ECO_UNIT_IDS, timelineEndSec, VILLAGER_FORM_UNIT_IDS, type SandboxSnapshotLookup } from './sandboxSnapshot';
+import { effectiveTimelineEndSec, extractSandboxSnapshotAt, NON_COMBAT_ECO_UNIT_IDS, timelineEndSec, VILLAGER_FORM_UNIT_IDS, type SandboxSnapshotLookup } from './sandboxSnapshot';
 import { civStatus, makeSimContext, simTechs, type SimContext } from './simulator';
 import type { Trees, Unit } from './types';
 import { unitAvailable } from './unitAvailability';
@@ -94,11 +94,12 @@ function resolveBatchUnitIdAt(
   return cur;
 }
 
-function lastCombatBatchDoneAt(
+export function lastCombatBatchDoneAt(
   timeline: BuildTimeline,
-  ctx: { readonly core: Pick<Core, 'unitById'>; readonly trees: Trees; readonly civ?: string; readonly lookup?: SandboxSnapshotLookup },
+  ctx: { readonly core: Pick<Core, 'unitById'>; readonly trees: Trees; readonly civ?: string; readonly lookup?: SandboxSnapshotLookup; readonly maxSec?: number },
 ): number | null {
-  const endSec = timelineEndSec(timeline);
+  const baseEnd = effectiveTimelineEndSec(timeline);
+  const limit = ctx.maxSec !== undefined && Number.isFinite(ctx.maxSec) ? r1(Math.min(baseEnd, Math.max(0, ctx.maxSec))) : baseEnd;
   const rawCiv = ctx.civ?.trim() || timeline.civ;
   const concreteCiv = rawCiv !== 'Generic' && civByEn(rawCiv) && ctx.trees.t[rawCiv] ? rawCiv : undefined;
   const trace = timeline.combatTrace;
@@ -106,7 +107,7 @@ function lastCombatBatchDoneAt(
 
   let lastDoneAt: number | null = null;
   for (const batch of trace.armyBatches) {
-    if (batch.doneAt === null || !Number.isFinite(batch.doneAt) || batch.doneAt > endSec + EPS) continue;
+    if (batch.doneAt === null || !Number.isFinite(batch.doneAt) || batch.doneAt > limit + EPS) continue;
     if (VILLAGER_FORM_UNIT_IDS.has(batch.unitId) || NON_COMBAT_ECO_UNIT_IDS.has(batch.unitId)) continue;
     const effectiveUid = resolveBatchUnitIdAt(batch.unitId, batch.doneAt, timeline, concreteCiv, ctx.lookup);
     const ageAtBatch = reachedAgeAt(timeline, batch.doneAt);
@@ -131,21 +132,31 @@ export function findFirstCombatUnitTime(
     readonly trees: Trees;
     readonly civ?: string;
     readonly lookup?: SandboxSnapshotLookup;
+    readonly maxSec?: number;
   },
 ): number | null {
+  const baseEnd = effectiveTimelineEndSec(timeline);
+  const limit = ctx.maxSec !== undefined && Number.isFinite(ctx.maxSec) ? r1(Math.min(baseEnd, Math.max(0, ctx.maxSec))) : baseEnd;
   const rawCiv = ctx.civ?.trim() || timeline.civ;
   const concreteCiv = rawCiv !== 'Generic' && civByEn(rawCiv) && ctx.trees.t[rawCiv] ? rawCiv : undefined;
   const batches = timeline.combatTrace?.armyBatches ?? [];
   const uniqueTimes = [
     ...new Set(
       batches
-        .filter((b) => b.doneAt !== null && Number.isFinite(b.doneAt) && !VILLAGER_FORM_UNIT_IDS.has(b.unitId) && !NON_COMBAT_ECO_UNIT_IDS.has(b.unitId))
+        .filter(
+          (b) =>
+            b.doneAt !== null &&
+            Number.isFinite(b.doneAt) &&
+            b.doneAt <= limit + EPS &&
+            !VILLAGER_FORM_UNIT_IDS.has(b.unitId) &&
+            !NON_COMBAT_ECO_UNIT_IDS.has(b.unitId),
+        )
         .map((b) => r1(b.doneAt!)),
     ),
   ].sort((a, b) => a - b);
 
   for (const atSec of uniqueTimes) {
-    const snap = extractSandboxSnapshotAt(timeline, atSec, { lookup: ctx.lookup, civ: rawCiv });
+    const snap = extractSandboxSnapshotAt(timeline, atSec, { lookup: ctx.lookup, civ: rawCiv, maxSec: limit });
     for (const row of snap.army) {
       const elig = evaluateUnitCombatEligibility(ctx.core.unitById[row.unitId], {
         core: ctx.core,
@@ -304,17 +315,17 @@ export function extractTimelineKeyNodes(params: {
   }
 
   const collectSide = (tl: BuildTimeline, civ: string | undefined, prefix: string, tag: string) => {
-    const firstAt = findFirstCombatUnitTime(tl, { core, trees, civ, lookup });
+    const firstAt = findFirstCombatUnitTime(tl, { core, trees, civ, lookup, maxSec: limit });
     if (firstAt !== null) addNode(firstAt, `${prefix}首兵`, 'first_unit', `${tag}-first`);
     for (const up of tl.combatTrace?.unitUpgrades ?? []) {
       const zh = core.unitById[up.toUnitId]?.zh ?? `单位 ${up.toUnitId}`;
       addNode(up.doneAt, `${prefix}升级${zh}`, 'upgrade', `${tag}-up-${up.toUnitId}`);
     }
-    const lastAt = lastCombatBatchDoneAt(tl, { core, trees, civ, lookup });
+    const lastAt = lastCombatBatchDoneAt(tl, { core, trees, civ, lookup, maxSec: limit });
     if (lastAt !== null) addNode(lastAt, `${prefix}末兵`, 'last_unit', `${tag}-last`);
     if (!tl.macroTrace && lastAt !== null) {
       const defAt = findDefaultSnapshotSec(tl, { core, trees, civ, lookup });
-      if (defAt > lastAt + EPS) addNode(defAt, `${prefix}军科就绪`, 'combat_tech', `${tag}-tech`);
+      if (defAt > lastAt + EPS && defAt <= limit + EPS) addNode(defAt, `${prefix}军科就绪`, 'combat_tech', `${tag}-tech`);
     }
   };
 

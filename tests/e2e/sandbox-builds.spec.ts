@@ -68,7 +68,8 @@ test('旧经典与 mode=ab 链接优雅降级：清洗 URL、唯一提示条、�
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Franks');
   await expect(page.getByTestId('bo-legacy-notice')).toHaveText('方案对比功能已下线，已保留方案 A 配置并进入自由推演；如需对比多套方案，可打开两个标签页。');
 
-  // 顶栏切换文明后旧降级提示立即消失
+  // 进入编辑态切换文明后旧降级提示立即消失
+  await page.getByTestId('sbx-edit-config-btn').click();
   await pickCiv(page, '#bociv', 'Britons');
   await expect(page.getByTestId('bo-legacy-notice')).toHaveCount(0);
 
