@@ -210,8 +210,14 @@ export function sampleFromSummary(seed: number, s: Sim2dSummary): Sim2dBatchSamp
   );
 }
 
-export function aggregateBatchSamples(baseSeed: number, samples: readonly Sim2dBatchSample[], computeMs: number): Sim2dBatchSummary {
+export function aggregateBatchSamples(
+  baseSeed: number,
+  samples: readonly Sim2dBatchSample[],
+  computeMs: number,
+  meta?: { deterministic?: boolean; requestedRuns?: number },
+): Sim2dBatchSummary {
   const runs = samples.length;
+  const denom = Math.max(1, runs);
   let aWins = 0;
   let bWins = 0;
   let draws = 0;
@@ -259,30 +265,33 @@ export function aggregateBatchSamples(baseSeed: number, samples: readonly Sim2dB
 
   durations.sort((x, y) => x - y);
   const mid = Math.floor(durations.length / 2);
-  const median = durations.length % 2 === 1 ? durations[mid]! : (durations[mid - 1]! + durations[mid]!) / 2;
+  const median = runs === 0 ? 0 : durations.length % 2 === 1 ? durations[mid]! : (durations[mid - 1]! + durations[mid]!) / 2;
+  const finiteMin = (v: number) => (Number.isFinite(v) ? v : 0);
 
   return augmentBatchSummaryWithBuildings(
     {
       engine: SIM2D_ENGINE_VERSION,
       baseSeed,
       runs,
+      requestedRuns: meta?.requestedRuns ?? runs,
+      deterministic: meta?.deterministic ?? false,
       aWins,
       bWins,
       draws,
       incomplete,
-      aWinRate: aWins / runs,
-      bWinRate: bWins / runs,
-      duration: { mean: durSum / runs, median, min: durations[0]!, max: durations[durations.length - 1]! },
-      aAlive: { mean: aAliveSum / runs, min: aAliveMin, max: aAliveMax },
-      bAlive: { mean: bAliveSum / runs, min: bAliveMin, max: bAliveMax },
-      aHpMean: aHpSum / runs,
-      bHpMean: bHpSum / runs,
-      aLostTotalMean: aLostSum / runs,
-      bLostTotalMean: bLostSum / runs,
-      aDismountedAliveMean: aDisAliveSum / runs,
-      bDismountedAliveMean: bDisAliveSum / runs,
-      aMountedLostTotalMean: aMountedLostSum / runs,
-      bMountedLostTotalMean: bMountedLostSum / runs,
+      aWinRate: aWins / denom,
+      bWinRate: bWins / denom,
+      duration: { mean: durSum / denom, median, min: durations[0] ?? 0, max: durations[durations.length - 1] ?? 0 },
+      aAlive: { mean: aAliveSum / denom, min: finiteMin(aAliveMin), max: aAliveMax },
+      bAlive: { mean: bAliveSum / denom, min: finiteMin(bAliveMin), max: bAliveMax },
+      aHpMean: aHpSum / denom,
+      bHpMean: bHpSum / denom,
+      aLostTotalMean: aLostSum / denom,
+      bLostTotalMean: bLostSum / denom,
+      aDismountedAliveMean: aDisAliveSum / denom,
+      bDismountedAliveMean: bDisAliveSum / denom,
+      aMountedLostTotalMean: aMountedLostSum / denom,
+      bMountedLostTotalMean: bMountedLostSum / denom,
       samples,
       computeMs,
     },

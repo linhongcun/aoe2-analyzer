@@ -75,23 +75,34 @@ test('AC-1 & AC-2: 17v27 四处同源一致、2D Canvas 播放/倍速/滑块/节
   await expectNoHorizontalOverflow(page);
 });
 
-test('AC-3 & P1-2: 确定性复现、单兵与混编换布阵写 seed、互换保 seed 与多局均值参照（10 局）', async ({ page, context, openHash }) => {
-  const url = '/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=17&nb=27';
-  await openHash(url, { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+test('AC-3 & P1-2: 确定性直显、单兵与混编弹道种子写 seed、互换保 seed 与弹道波动参照（10 局）', async ({ page, context, openHash }) => {
+  const meleeUrl = '/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=17&nb=27';
+  await openHash(meleeUrl, { ready: '[data-t="replay-deterministic"]', viewport: { width: 1280, height: 900 } });
   const firstHeadline = await page.locator('#duel-res .duel-win').textContent();
   expect(hashParams(page).has('seed')).toBe(false);
+  await expect(page.locator('[data-t="replay-deterministic"]')).toContainText('本局结果完全确定');
+  await expect(page.locator('[data-t="replay-retry-seed"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="replay-multi-run"]')).toHaveCount(0);
 
-  // 二次打开严格一致
+  // 纯近战二次打开严格一致；残留旧 seed 只显示「无影响」并可清理。
   const tab1 = await context.newPage();
   await tab1.goto(page.url());
   await expect(tab1.locator('#duel-res .duel-win')).toHaveText(firstHeadline ?? '');
   await tab1.close();
+  await openHash(`${meleeUrl}&seed=573671`, { ready: '[data-t="replay-deterministic"]' });
+  await expect(page.locator('[data-t="replay-deterministic"]')).toContainText('种子 #573671 不影响本局结果');
+  await page.locator('[data-t="replay-reset-seed"]').click();
+  await expect(page).not.toHaveURL(/seed=/);
 
-  // 单兵：换一次布阵重试写 ?seed= -> 互换保留 seed -> 新标签复现 -> 恢复默认布阵清 seed
+  // 单兵随机态：20 土耳其火枪手 vs 10 法兰克游侠，重试写 seed、互换保留 seed、新标签严格复现。
+  const stochasticUrl = '/duel?a=5.Turks.4.c.&b=569.Franks.4.c.&m=n&na=20&nb=10';
+  await openHash(stochasticUrl, { ready: '[data-t="replay-retry-seed"]' });
+  await expect(page.locator('[data-t="replay-seed-pill"]')).toContainText('默认弹道种子');
   await page.locator('[data-t="replay-retry-seed"]').click();
   await expect(page).toHaveURL(/seed=\d+/);
   const customSeed = hashParams(page).get('seed');
   expect(customSeed).toBeTruthy();
+  await expect(page.locator('[data-t="replay-seed-pill"]')).toContainText(`弹道种子 #${customSeed}`);
   const seededHeadline = await page.locator('#duel-res .duel-win').textContent();
 
   const tab2 = await context.newPage();
@@ -104,7 +115,7 @@ test('AC-3 & P1-2: 确定性复现、单兵与混编换布阵写 seed、互换�
   await page.locator('[data-t="replay-reset-seed"]').click();
   await expect(page).not.toHaveURL(/seed=/);
 
-  // 多局均值参照（10 局）：完成态不改 URL、改参数自动收起
+  // 10 局弹道波动参照：完成态不改 URL、改参数自动收起。
   const beforeMultiUrl = page.url();
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(page.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 15_000 });
@@ -113,15 +124,26 @@ test('AC-3 & P1-2: 确定性复现、单兵与混编换布阵写 seed、互换�
   await page.locator('#duel-na').fill('15');
   await expect(page.locator('[data-t="replay-multi-panel"]')).toHaveCount(0);
 
-  // 混编：换布阵写 seed、不进 stale，mix-swap 保留 seed（P1-2）
-  const qMix = new URLSearchParams({
+  // 混编纯近战为确定态；混编火枪随机态写 seed、不进 stale，mix-swap 保留 seed（P1-2）。
+  const qMixMelee = new URLSearchParams({
     m: 'mix',
     rule: MIXED_RULE,
     data: CURRENT_DATA,
     ma: JSON.stringify({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] }),
     mb: JSON.stringify({ civ: 'Bulgarians', age: '4', techs: [], rows: [{ uid: '359', qty: '16' }] }),
   });
-  await openHash(`/duel?${qMix}`, { ready: '[data-testid="mixed-result"]' });
+  await openHash(`/duel?${qMixMelee}`, { ready: '[data-t="replay-deterministic"]' });
+  await expect(page.locator('[data-t="replay-retry-seed"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="replay-multi-run"]')).toHaveCount(0);
+
+  const qMix = new URLSearchParams({
+    m: 'mix',
+    rule: MIXED_RULE,
+    data: CURRENT_DATA,
+    ma: JSON.stringify({ civ: 'Turks', age: '4', techs: [], rows: [{ uid: '5', qty: '20' }] }),
+    mb: JSON.stringify({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] }),
+  });
+  await openHash(`/duel?${qMix}`, { ready: '[data-t="replay-retry-seed"]' });
   await page.locator('[data-t="replay-retry-seed"]').click();
   await expect(page).toHaveURL(/seed=\d+/);
   const mixSeed = hashParams(page).get('seed');

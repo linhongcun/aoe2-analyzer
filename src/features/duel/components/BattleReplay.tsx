@@ -15,6 +15,7 @@ import { BattleReplaySides } from './BattleReplaySides';
 import { BattleStageCanvas } from './BattleStageCanvas';
 import { formatGameSeconds } from '../logic/duelTime';
 import '../battle-replay.css';
+import '../battle-replay-retry.css';
 
 const REPLAY_NOTE_2D =
   '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含建筑、僧侣/建筑治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
@@ -179,6 +180,8 @@ function BattleReplay2DStage({
 
   const frameIndex = findSim2dFrameIndex(vm.replay.times, clampedTime);
   const metrics = getSim2dFrameMetrics(vm, frameIndex);
+  const batchDeterministic = batch?.state.status === 'done' && batch.state.batch.deterministic;
+  const isDeterministic = vm.summary.stochasticRolls === 0 || batchDeterministic;
 
   const seekTo = useCallback(
     (nextT: number) => {
@@ -227,12 +230,18 @@ function BattleReplay2DStage({
             </button>
           )}
           <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs" data-t="replay-seed-pill">
-            {isCustomSeed ? (
+            {isDeterministic ? (
+              isCustomSeed ? (
+                '结果确定 · 种子无影响'
+              ) : (
+                '结果确定'
+              )
+            ) : isCustomSeed ? (
               <>
-                布阵 <span className="num nw">#{seed}</span>
+                弹道种子 <span className="num nw">#{seed}</span>
               </>
             ) : (
-              '默认固定布阵'
+              '默认弹道种子'
             )}
           </span>
           <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs">
@@ -300,6 +309,7 @@ function BattleReplay2DStage({
         onRetrySeed={onRetrySeed}
         onResetSeed={onResetSeed}
         batch={batch}
+        isDeterministic={isDeterministic}
       />
 
       <p className="br-note ds-muted-xs">{buildReplayFooterNote(vm.kind, vm.envView, friendlyFireOnAllies, hasModeledSplash)}</p>

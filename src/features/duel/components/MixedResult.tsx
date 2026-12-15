@@ -277,6 +277,7 @@ function MixedResultContent({
     envView,
     outcome.fallbackNotice?.reason,
     buildingTag,
+    sim ? sim.summary.stochasticRolls > 0 : undefined,
   );
   const sideRoleLabel = (s: MixedDuelInput['a']) => {
     const civZh = civByEn(s.civ)?.zh ?? s.civ;

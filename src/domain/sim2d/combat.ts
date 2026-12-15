@@ -110,6 +110,7 @@ export interface CombatContext {
   onRowDepleted: (side: Sim2dSide, rowIndex: number, uid: number) => void;
   onBuildingCollapse?: (victim: Sim2dRuntimeUnit) => void;
   onDamageOccurred: () => void;
+  recordStochasticRoll?: () => void;
 }
 
 function buildRangedChargeHost(ctx: CombatContext): RangedChargeFireHost {
@@ -119,6 +120,7 @@ function buildRangedChargeHost(ctx: CombatContext): RangedChargeFireHost {
     requestForceCapture: () => ctx.hookCtx.requestForceCapture?.(), onRangedRelease: ctx.onRangedRelease,
     incShotsFired: (side, rowIndex) => { const rs = side === 'a' ? ctx.statsA[rowIndex] : ctx.statsB[rowIndex]; if (rs) rs.shotsFired++; },
     specialTelemetry: ctx.specialTelemetry, firstRangedCharge: ctx.firstRangedCharge ?? { a: false, b: false },
+    recordStochasticRoll: ctx.recordStochasticRoll,
   };
 }
 
@@ -232,6 +234,7 @@ function releaseRangedAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Si
     if (rs) rs.shotsFired++;
     const [s0, roll] = nextRand(u.rngState);
     u.rngState = s0;
+    if (u.fighter.accuracyMode !== 'assume-hit' && u.fighter.acc < 1) ctx.recordStochasticRoll?.();
     const isAccurate = u.fighter.accuracyMode === 'assume-hit' || roll < u.fighter.acc;
     let landX = aimX;
     let landY = aimY;

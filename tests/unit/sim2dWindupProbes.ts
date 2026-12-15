@@ -340,6 +340,8 @@ export function runIssue2036KiteScenarios() {
     options: { kite: { a: true } },
   });
 
+  const meta = (out: ReturnType<typeof runSim2dBatch>) =>
+    out.status === 'ok' ? { runs: out.batch.runs, requestedRuns: out.batch.requestedRuns, deterministic: out.batch.deterministic } : null;
   return {
     m1Winner: m1Mir.r1.summary.winner,
     m1BatchBWins: m1Batch.status === 'ok' ? m1Batch.batch.bWins : -1,
@@ -352,6 +354,7 @@ export function runIssue2036KiteScenarios() {
     m4BatchAWins: m4Batch.status === 'ok' ? m4Batch.batch.aWins : -1,
     m4MaxErr: Math.max(m4Mir.dDur, m4Mir.dHpA, m4Mir.dHpB),
     eagleCtrlBWins: eagleCtrl.status === 'ok' ? eagleCtrl.batch.bWins : -1,
+    batchMeta: [m1Batch, m2Batch, m3Batch, m4Batch, eagleCtrl].map(meta),
   };
 }
 
@@ -382,6 +385,8 @@ export function runIssue2036MeleeRangedScenarios() {
   const r5Mir = mirrorMetrics(r5a, r5b);
   const bR5 = runSim2dBatch({ a: r5a, b: r5b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED });
 
+  const meta = (out: ReturnType<typeof runSim2dBatch>) =>
+    out.status === 'ok' ? { runs: out.batch.runs, requestedRuns: out.batch.requestedRuns, deterministic: out.batch.deterministic } : null;
   return {
     m5Winner: m5Mir.r1.summary.winner,
     m5BatchBWins: bM5.status === 'ok' ? bM5.batch.bWins : -1,
@@ -395,6 +400,7 @@ export function runIssue2036MeleeRangedScenarios() {
     r5Alive: r5Mir.r1.summary.a.total.alive,
     r5Duration: r5Mir.r1.summary.duration,
     r5BatchAWins: bR5.status === 'ok' ? bR5.batch.aWins : -1,
+    batchMeta: [bM5, bM6, bM7, bR1, bR5].map(meta),
     maxMirrorErr: Math.max(m5Mir.dDur, m5Mir.dHpA, m5Mir.dHpB, m7Mir.dDur, m7Mir.dHpA, m7Mir.dHpB, r1Mir.dDur, r1Mir.dHpA, r1Mir.dHpB, r5Mir.dDur, r5Mir.dHpA, r5Mir.dHpB),
   };
 }

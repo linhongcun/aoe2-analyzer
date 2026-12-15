@@ -56,15 +56,6 @@ test('AC-1 & AC-4: 17v41 失马零彻底阵亡——全 9 处同源拆解、双�
   await expect(page.locator('[data-t="pk-trade-ref-raw-ratio"]')).toHaveText('原始 1:1:1 参照 1 : 1.18');
   await expect(page.locator('[data-t="pk-trade-ref"]')).toContainText(`DE ${DATA_SOURCES.patch.build}`);
 
-  // ⑦ 10 局均值参照 + .br-link-btn >= 44x44
-  await replay.locator('[data-t="replay-multi-run"]').click();
-  await expect(replay.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 15_000 });
-  await expect(replay.locator('[data-t="replay-multi-dismount-a"]')).toContainText('均 1 骑 + 16 下马');
-  await expect(replay.locator('[data-t="replay-multi-mounted-lost-a"]')).toContainText('失马全损均损 2080');
-  const collapseBox = await replay.locator('[data-t="replay-multi-panel"] .br-link-btn').boundingBox();
-  expect(collapseBox!.width).toBeGreaterThanOrEqual(44);
-  expect(collapseBox!.height).toBeGreaterThanOrEqual(44);
-
   // ⑧ 存活双线折线图：图例位于 svg 前，护 .duel-chart + .tl-axis
   await expect(page.locator('[data-t="duel-chart-legend"]')).toBeVisible();
   await expect(page.locator('[data-t="duel-chart-mounted-a"]')).toBeVisible();
@@ -78,6 +69,21 @@ test('AC-1 & AC-4: 17v41 失马零彻底阵亡——全 9 处同源拆解、双�
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.getByTestId('duel-sticky-result')).toContainText('剩余 17 个（1骑+16下马）');
+
+  // ⑦ 随机弹道场景的 10 局下马拆解 + .br-link-btn >= 44x44
+  await openHash('/duel?a=1225.Bulgarians.3.f&b=24.Britons.3.f&m=n&na=17&nb=30', {
+    ready: '[data-t="replay-multi-run"]',
+    viewport: { width: 1280, height: 900 },
+  });
+  const stochasticReplay = page.locator('[data-t="battle-replay"]');
+  await stochasticReplay.locator('[data-t="replay-multi-run"]').click();
+  await expect(stochasticReplay.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 15_000 });
+  await expect(stochasticReplay.locator('[data-t="replay-multi-panel"]')).toContainText('有效返回 10 / 10 局');
+  await expect(stochasticReplay.locator('[data-t="replay-multi-dismount-a"]')).toContainText('下马');
+  await expect(stochasticReplay.locator('[data-t="replay-multi-mounted-lost-a"]')).toContainText('失马全损均损');
+  const collapseBox = await stochasticReplay.locator('[data-t="replay-multi-panel"] .br-link-btn').boundingBox();
+  expect(collapseBox!.width).toBeGreaterThanOrEqual(44);
+  expect(collapseBox!.height).toBeGreaterThanOrEqual(44);
 });
 
 test('AC-1 补充分支：23v50（有死全失马）、23v35（部分失马零死）、21v52（全灭隐参照保虚线）与 23v22 百科直达', async ({

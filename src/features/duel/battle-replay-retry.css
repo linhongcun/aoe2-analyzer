@@ -1,0 +1,149 @@
+/* 2D 回放弹道种子与弹道波动参照局部样式：所有规则严格限定 #duel。 */
+#duel .br-retry-wrap {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+#duel .br-retry-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+#duel .br-retry-copy {
+  flex: 1 1 360px;
+  min-width: min(100%, 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+#duel .br-retry-title {
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 750;
+  line-height: 1.35;
+}
+#duel .br-retry-desc,
+#duel .br-retry-meta,
+#duel .br-det-single {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+#duel .br-det-single {
+  font-weight: 700;
+}
+#duel .br-retry-bar.is-deterministic {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+#duel .br-retry-bar.is-deterministic:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+#duel .br-retry-actions {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+#duel .br-retry-wrap .br-sub-btn,
+#duel .br-retry-wrap .br-link-btn {
+  min-width: 46px;
+  min-height: 46px;
+}
+#duel .br-retry-actions .br-sub-btn:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  opacity: 1;
+  cursor: not-allowed;
+}
+#duel .br-multi-collapse {
+  min-width: 60px;
+  min-height: 46px;
+}
+#duel .br-count-group {
+  display: inline-block;
+  white-space: nowrap;
+}
+#duel .br-multi-status,
+#duel .br-multi-panel {
+  margin-top: var(--space-2);
+  padding: 10px;
+}
+#duel .br-multi-head-main {
+  min-width: 0;
+}
+#duel .br-multi-lead {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+#duel .br-multi-counts {
+  margin: var(--space-2) 0 0;
+  line-height: 1.5;
+}
+#duel .br-multi-note {
+  color: var(--color-text-2);
+}
+@media (max-width: 900px) {
+  #duel .br-retry-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #duel .br-retry-copy {
+    flex-basis: auto;
+    width: 100%;
+  }
+  #duel .br-multi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  #duel .br-retry-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: var(--space-2);
+    width: 100%;
+  }
+  #duel .br-retry-actions .br-link-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  #duel .br-retry-actions .br-sub-btn,
+  #duel .br-retry-actions .br-link-btn {
+    width: 100%;
+  }
+  #duel .br-multi-status-row,
+  #duel .br-multi-status,
+  #duel .br-multi-head {
+    align-items: stretch;
+  }
+  #duel .br-multi-status-row .br-sub-btn,
+  #duel .br-multi-head .br-link-btn {
+    width: 100%;
+  }
+}
+@media (max-width: 300px) {
+  #duel .br-retry-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #duel .br-multi-status-row,
+  #duel .br-multi-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #duel .br-multi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #duel .br-multi-dist-row {
+    grid-template-columns: 42px minmax(64px, 1fr) auto;
+    gap: 6px;
+  }
+}

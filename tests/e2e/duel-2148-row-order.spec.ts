@@ -280,7 +280,7 @@ test('120/121/120 实体临界同步回落与恢复，快速解析仍保留受�
   await expect(page.getByRole('radiogroup', { name: 'A 方后排远程作战模式' })).toBeVisible();
 });
 
-test('两处折叠逐字呈现新阵型口径且原规则列表保持不变', async ({ page, openHash }) => {
+test('两处折叠逐字呈现新阵型口径且原规则其余列表保持不变', async ({ page, openHash }) => {
   await openHash(mixUrl(reproA('ranged-first'), reproB()), { ready: '[data-testid="mix-a-row-0"]', viewport: VIEWPORT });
   await page.locator('.mix-rules summary').click();
   const body = page.locator('.mix-rules-body');
@@ -292,7 +292,8 @@ test('两处折叠逐字呈现新阵型口径且原规则列表保持不变', as
     '仿真包含防御建筑与驻军齐射、建筑倒塌后驻军出战、碰撞挤压、攻击前摇、弹道飞行、目标分散、溅射、践踏、穿透、高地、散阵、窄口与已接入特色战斗机制。',
   );
   await expect(body).toContainText('任一方超限时自动回落快速解析，按填写顺序估算交锋（每方最多 200 个单位）。');
-  await expect(body.locator('ul li').nth(0)).toContainText('固定种子保证相同配置链接每次打开结果完全一致');
+  await expect(body.locator('ul li').nth(0)).toContainText('初始站位固定。同一版本下，配置和种子相同即可复现战果');
+  await expect(body.locator('ul li').nth(0)).toContainText('无随机波动时，结果完全确定');
   await expect(body.locator('ul li').nth(1)).toContainText('沿用本站伤害类别');
   await expect(body.locator('ul li').nth(1)).toContainText('超 120 人回落解析不计友伤');
 

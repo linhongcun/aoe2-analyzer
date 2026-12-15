@@ -543,7 +543,7 @@ test('后退前进跨局按目标地址重建：页内手填人数村民绝不�
 });
 
 test('多局均值批次参数往返绝不复活旧运行旧统计且取消后立即可重跑出全新统计', async ({ page, openHash }) => {
-  await openHash('/duel?a=569.Franks.4.c.&b=359.Bulgarians.4.c.&m=n&na=60&nb=60', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+  await openHash('/duel?a=492.Britons.4.c.&b=492.Britons.4.c.&m=n&na=60&nb=60', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="replay-multi-run"]')).toBeVisible();
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(page.locator('[data-t="replay-multi-running"]')).toBeVisible();

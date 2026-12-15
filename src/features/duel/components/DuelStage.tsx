@@ -109,6 +109,7 @@ export function DuelStage({
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
+  const pendingDetFocusRef = useRef<string | null>(null);
   const hasInputErrors = inputErrors.length > 0;
   const bothAvail = !isUnavail(A) && !isUnavail(B);
   const canSim = !hasInputErrors && bothAvail && !budgetErrorParts;
@@ -131,7 +132,7 @@ export function DuelStage({
     [env, mode, A, B],
   );
 
-  const buildBatchBaseSig = (sigNa: number, sigNb: number, sigEconomyKey: string) =>
+  const buildNonSeedSig = (sigNa: number, sigNb: number, sigEconomyKey: string) =>
     [
       mode,
       fmtSide(A.spec),
@@ -146,9 +147,9 @@ export function DuelStage({
       Number(effectiveFf),
       envView.elevation,
       envView.effectiveTf,
-      seed,
     ].join('|');
-  const batchBaseSig = bothAvail ? buildBatchBaseSig(na, nb, economyKey) : 'unavail';
+  const nonSeedSig = bothAvail ? buildNonSeedSig(na, nb, economyKey) : 'unavail';
+  const batchBaseSig = bothAvail ? `${nonSeedSig}|${seed}` : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
   const simSetup = useMemo<{ meta: SingleSimMeta; input: Sim2dInput } | null>(() => {
@@ -306,7 +307,47 @@ export function DuelStage({
 
   const resolvedBundle = fallbackBundle ?? sim2dBundle;
   const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
-  const handleRetrySeed = () => onChangeSeed(nextRandomSeed(seed));
+  const resolvedStochasticRolls = resolvedBundle?.outcome.engineKind === 'sim2d' ? resolvedBundle.outcome.sim2d?.summary.stochasticRolls : undefined;
+  const isReadyDeterministic = resolvedStochasticRolls === 0;
+  const handleRetrySeed = () => {
+    if (isReadyDeterministic) return;
+    onChangeSeed(nextRandomSeed(seed));
+  };
+  const handleResetSeed = () => {
+    if (isReadyDeterministic) pendingDetFocusRef.current = nonSeedSig;
+    onResetSeed();
+  };
+
+  useEffect(() => {
+    const pending = pendingDetFocusRef.current;
+    if (pending === null) return;
+    if (pending !== nonSeedSig) {
+      pendingDetFocusRef.current = null;
+      return;
+    }
+    if (!resolvedBundle) return;
+    const outcome = resolvedBundle.outcome;
+    if (outcome.engineKind !== 'sim2d' || !outcome.sim2d) {
+      pendingDetFocusRef.current = null;
+      return;
+    }
+    if (outcome.isCustomSeed || outcome.configSig !== configSig) return;
+    pendingDetFocusRef.current = null;
+    if (outcome.sim2d.summary.stochasticRolls !== 0) return;
+    const detEl = document.querySelector<HTMLElement>('#duel [data-t="replay-deterministic"]');
+    if (!detEl) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body || active === document.documentElement || detEl.contains(active)) {
+      detEl.focus({ preventScroll: true });
+    }
+  }, [resolvedBundle, nonSeedSig, configSig]);
+
+  useEffect(
+    () => () => {
+      pendingDetFocusRef.current = null;
+    },
+    [],
+  );
   const focusConfigControls = () => {
     const capLimit = runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE;
     const overA = Math.max(0, na - capLimit);
@@ -344,7 +385,7 @@ export function DuelStage({
     const targetNb = gear?.refB ?? nb;
     const targetEconomyKey =
       mode === 'r' || mode === 'w' ? `bud=${patch.bud ?? bud}` : mode === 't' ? `vil=${patch.vil ?? vils}|min=${patch.min ?? mins}` : economyKey;
-    capFocusTargetSigRef.current = bothAvail ? `${buildBatchBaseSig(targetNa, targetNb, targetEconomyKey)}|seed=${seed}` : null;
+    capFocusTargetSigRef.current = bothAvail ? `${buildNonSeedSig(targetNa, targetNb, targetEconomyKey)}|${seed}|seed=${seed}` : null;
     onApplyCapPatch?.(patch);
   };
 
@@ -412,7 +453,7 @@ export function DuelStage({
           envView={resolvedBundle.meta.envView}
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
-          onResetSeed={onResetSeed}
+          onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry}
           batch={batch}
           resultElRef={setResEl}
@@ -437,7 +478,7 @@ export function DuelStage({
           onRestoreFriendlyFire={onChangeFriendlyFire ? () => onChangeFriendlyFire(true) : undefined}
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
-          onResetSeed={onResetSeed}
+          onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry}
           batch={batch}
           resultElRef={setResEl}

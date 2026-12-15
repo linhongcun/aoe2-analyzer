@@ -260,7 +260,10 @@ describe('sim2d issue 2023: AC-1 core melee geometry fixes & 10-run batch', () =
     expect(bWe.status).toBe('ok');
     if (bWe.status === 'ok') {
       expect(bWe.batch.aWins).toBe(0);
-      expect(bWe.batch.bWins).toBe(10);
+      expect(bWe.batch.bWins).toBe(1);
+      expect(bWe.batch.runs).toBe(1);
+      expect(bWe.batch.requestedRuns).toBe(10);
+      expect(bWe.batch.deterministic).toBe(true);
     }
 
     const ww = makeFighter(829, 'Koreans', 4);
@@ -269,7 +272,10 @@ describe('sim2d issue 2023: AC-1 core melee geometry fixes & 10-run batch', () =
     expect(bWw.status).toBe('ok');
     if (bWw.status === 'ok') {
       expect(bWw.batch.aWins).toBe(0);
-      expect(bWw.batch.bWins).toBe(10);
+      expect(bWw.batch.bWins).toBe(1);
+      expect(bWw.batch.runs).toBe(1);
+      expect(bWw.batch.requestedRuns).toBe(10);
+      expect(bWw.batch.deterministic).toBe(true);
     }
   });
 });
@@ -561,8 +567,9 @@ describe('sim2d issue 2037: melee target switch & target-lost stuck-state reset 
 describe('issue 2036: M5-M7 melee/mixed, R1/R5 high-windup ranged & mirror symmetry', () => {
   it('recovers M5/M6/M7 melee & mixed wins, R1/R5 high-windup ranged retention & strict A<->B mirror symmetry', () => {
     const res = runIssue2036MeleeRangedScenarios();
-    expect([res.m5Winner, res.m5BatchBWins, res.m6BatchBWins, res.m7Winner, res.m7BatchBWins]).toEqual(['b', 10, 10, 'b', 10]);
-    expect([res.r1Winner, res.r1BatchAWins, res.r5Winner, res.r5BatchAWins]).toEqual(['a', 10, 'a', 10]);
+    expect([res.m5Winner, res.m5BatchBWins, res.m6BatchBWins, res.m7Winner, res.m7BatchBWins]).toEqual(['b', 1, 1, 'b', 1]);
+    expect([res.r1Winner, res.r1BatchAWins, res.r5Winner, res.r5BatchAWins]).toEqual(['a', 1, 'a', 1]);
+    expect(res.batchMeta).toEqual(Array.from({ length: 5 }, () => ({ runs: 1, requestedRuns: 10, deterministic: true })));
     // 合流近战切目标复位后 60 爪刀穿插增压，v0.198.9 高丽 0A-10B 全败 -> 合流后翻盘 10A-0B（战车稳存 >= 2）
     expect(res.r1WarWagonAlive).toBeGreaterThanOrEqual(2);
     expect(res.r5Alive).toBeGreaterThanOrEqual(12);

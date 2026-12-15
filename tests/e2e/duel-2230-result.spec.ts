@@ -232,7 +232,7 @@ test('快速解析、静态对照与同人数预算失效恢复严格分态', as
 });
 
 test('多局样本按实际返回分母展示，1500 改 1501 同人数也立即撤下旧结果与旧统计', async ({ page, openHash }) => {
-  await openHash('/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=r&bud=1500', {
+  await openHash('/duel?a=5.Turks.4.f&b=569.Franks.4.f&m=r&bud=1500', {
     ready: '[data-t="battle-replay"]',
     viewport: { width: 1280, height: 900 },
   });
