@@ -1,6 +1,11 @@
+import type { Locator } from '@playwright/test';
 import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, THEMES } from './fixtures';
 
-test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐藏沙盘按钮、四档与边内家切换、零石墙文案与零 relicIncome 懒包（Issue 1997）', async ({
+const BF_SCOPE_PREFIX = '本页展示黑森林的林道拓扑、最窄隘口格宽、可通行绕行距离（8 邻接加权）和自然资源分布，不含围口教学、兵种移速与行军耗时、文明加成或后期商路。';
+const BF_SAMPLE_BOUNDARY = '沙盘仅根据 1 局实测样本估算开局经济，不支持近远档切换、完整地图策略或单位 PK。';
+const textOf = async (locator: Locator) => ((await locator.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+
+test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、沙盘卡片按档对齐、四档与边内家切换、零石墙文案与零 relicIncome 懒包（Issue 1997）', async ({
   page,
   openHash,
 }) => {
@@ -17,6 +22,20 @@ test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐�
   await expect(page.getByTestId('map-sandbox-link')).toContainText('改用 1v1 单局试算');
   await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /#\/sandbox\?map=black-forest&size=1v1&src_map=black-forest&src_size=4v4/);
   await expect(wb.locator('a[href*="/sandbox"]')).toHaveCount(0);
+
+  const scopeNote = wb.getByTestId('map-wb-forest-scope-note');
+  const assertScopeCopy = async (size: string, expectedButton: string) => {
+    const actualButton = await textOf(page.getByTestId('map-sandbox-link'));
+    const note = await textOf(scopeNote);
+    const guide = size === '1v1' ? '在「用沙盘继续研究」卡片中选「带入 1v1 单局试算」' : `${size} 仅提供物理资料。在「用沙盘继续研究」卡片中选「改用 1v1 单局试算」`;
+    expect(actualButton).toBe(expectedButton);
+    expect(note).toBe(`${BF_SCOPE_PREFIX}${guide}。${BF_SAMPLE_BOUNDARY}`);
+    expect(note).toContain(`「${actualButton}」`);
+    expect(note).not.toContain('黑森林暂未接入沙盘');
+    await expect(scopeNote.locator('a')).toHaveCount(0);
+    await expect(wb.getByTestId('map-zone-ledger')).toContainText('（不含单文明开局特例）');
+  };
+  await assertScopeCopy('4v4', '改用 1v1 单局试算');
 
   // 默认 4v4 边家满校准绿标 + 2D 树海拓扑 + 林道隘口卡 + 三分区账本
   const badge = wb.getByTestId('map-wb-calibration-badge');
@@ -51,15 +70,18 @@ test('黑森林 1v1–4v4 林道隘口工作台：默认 4v4 省略 size、隐�
   await expect.poll(() => hashParams(page).get('size')).toBe('3v3');
   await expect(wb.locator('[data-topo-slot]')).toHaveCount(6);
   await expect(wb.locator('[data-spatial-route="pocket_to_ally_pocket_choke"]')).toHaveCount(0);
+  await assertScopeCopy('3v3', '改用 1v1 单局试算');
 
   await sizeGroup.getByRole('button', { name: /2v2/ }).click();
   await expect.poll(() => hashParams(page).get('size')).toBe('2v2');
   await expect(wb.locator('[data-topo-slot]')).toHaveCount(4);
   await expect(wb.getByRole('group', { name: '己方站位' })).toHaveCount(0);
+  await assertScopeCopy('2v2', '改用 1v1 单局试算');
 
   // 切换 1v1：按真实样本态诚实呈现（满校准 / 小样本 / 0 局 RMS 占位均合法）
   await sizeGroup.getByRole('button', { name: /1v1/ }).click();
   await expect.poll(() => hashParams(page).get('size')).toBe('1v1');
+  await assertScopeCopy('1v1', '带入 1v1 单局试算');
   const state1v1 = await wb.getByTestId('map-wb-calibration-badge').getAttribute('data-cal-state');
   expect(['calibrated', 'small_sample', 'rms_only']).toContain(state1v1);
   if (state1v1 === 'rms_only') {
@@ -200,6 +222,14 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
       });
       expect(stripOverflow, `bf summary-strip ${theme} ${vp.width}px`).toEqual([]);
       await expectNoWrappedNums(page, '[data-testid="map-physical-workbench"]', `bf wrappedNums ${theme} ${vp.width}px`);
+      if (vp.width === 1280 || vp.width === 390) {
+        await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
+        await expectAxeClean(page, {
+          include: '[data-testid="map-physical-workbench"]',
+          tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+          label: `axe bf 4v4 ${theme} ${vp.width}`,
+        });
+      }
 
       if (vp.width === 1280) {
         expect(await colCount('.map-wb-spatial-grid'), `1280 spatial-grid ${theme}`).toBe(2);
@@ -237,7 +267,6 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await expectAxeClean(page, { include: '[data-testid="map-physical-workbench"]', label: `axe bf 4v4 ${theme}` });
   }
 
   // 390px 移动目录先行与名称链接直达详情、返回目录按钮

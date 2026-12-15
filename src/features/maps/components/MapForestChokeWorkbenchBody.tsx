@@ -2,7 +2,7 @@
  * 黑森林 forest_choke 工作台正文容器（Issue 1997）。
  * 100% 复用 Issue 1995 共享原语 MapBaseStatsSection 与 MapZoneLedger；确定性分流态 C（0 局 RMS 占位）vs 态 A/B（完整树海工作台）。
  */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import type { MapZoneResourceSummary } from '../../../domain/mapModel';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -28,6 +28,7 @@ interface MapForestChokeWorkbenchBodyProps {
 
 const renderForestEcoMiniCards = (props: MapSpecificPhysicalSlotProps) => <MapForestChokeEcoMiniCards {...props} />;
 const renderForestPhysicalSlot = (props: MapSpecificPhysicalSlotProps) => <MapForestChokePhysicalSlot {...props} />;
+const Nw = ({ children }: { readonly children: ReactNode }) => <span className="num nw">{children}</span>;
 
 export function MapForestChokeWorkbenchBody({
   model,
@@ -59,6 +60,24 @@ export function MapForestChokeWorkbenchBody({
       calibrationState: calibration.state,
     });
   }, [isRmsOnly, activeCard?.primaryRouteId, state.route, state.role, state.seed, model, calibration.state]);
+
+  const sampleTrialBoundary: ReactNode[] = ['沙盘仅根据 ', <Nw key="sample">1 局实测样本</Nw>, '估算开局经济，不支持近远档切换、完整地图策略或单位 PK。'];
+  const scopeNoteContent: ReactNode[] = isRmsOnly
+    ? ['黑森林 ', <Nw key="size">{model.matchSize}</Nw>, ' 缺少同版实测录像，仅展示地图脚本约束，暂不提供沙盘试算入口。']
+    : [
+        '本页展示黑森林的林道拓扑、最窄隘口格宽、可通行绕行距离（',
+        <Nw key="weighted">8 邻接加权</Nw>,
+        '）和自然资源分布，不含围口教学、兵种移速与行军耗时、文明加成或后期商路。',
+        ...(model.matchSize === '1v1'
+          ? ['在「用沙盘继续研究」卡片中选', <Nw key="direct">「带入 1v1 单局试算」</Nw>, '。', ...sampleTrialBoundary]
+          : [
+              <Nw key="size">{model.matchSize}</Nw>,
+              ' 仅提供物理资料。在「用沙盘继续研究」卡片中选',
+              <Nw key="switch">「改用 1v1 单局试算」</Nw>,
+              '。',
+              ...sampleTrialBoundary,
+            ]),
+      ];
 
   return (
     <>
@@ -105,9 +124,7 @@ export function MapForestChokeWorkbenchBody({
 
       <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-forest-scope-note">
         <Icon name="info" className="ic map-wb-inline-ic" />
-        <span>
-          黑森林 1v1–4v4 工作台专注树海林道拓扑、最窄隘口格宽、8 邻接加权可通行绕行距离与自然资源分布检视，不含围口教学、兵种移速秒数、文明加成或后期商路（黑森林暂未接入沙盘）。
-        </span>
+        <span>{scopeNoteContent}</span>
       </div>
     </>
   );
