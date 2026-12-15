@@ -105,10 +105,9 @@ export function useRelicIncomeData(active: boolean): RelicIncomeLoadState {
   const observerRef = useRef<RelicModuleUrlObserver | null>(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      observerRef.current?.disconnect();
-      observerRef.current = null;
     };
   }, []);
 

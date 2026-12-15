@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 
 const PINS = JSON.parse(
   readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
@@ -7,6 +7,16 @@ const PINS = JSON.parse(
 
 const DATA_VERSION = `DE ${PINS.patch.build}（${PINS.patch.date}）`;
 const PKG_VERSION = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+
+function trackNonWorkerRequests(page: Page) {
+  const pending = new Set<Request>();
+  page.on('request', (request) => {
+    if (!request.url().includes('worker_file&type=module')) pending.add(request);
+  });
+  page.on('requestfinished', (request) => pending.delete(request));
+  page.on('requestfailed', (request) => pending.delete(request));
+  return () => pending.size;
+}
 
 /** CivPicker 选择助手：打开选择器、搜索英文名并点击对应选项 */
 async function pickCiv(page: Page, id: string, en: string) {
@@ -46,13 +56,14 @@ const ROUTES: [string, string][] = [
 for (const [hash, sel] of ROUTES) {
   test(`route ${hash || '(home)'} renders without console errors`, async ({ page }) => {
     const errors: string[] = [];
+    const pendingRequests = trackNonWorkerRequests(page);
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(hash ? './' + hash : './');
     await expect(page.locator(sel).first()).toBeVisible();
-    await page.waitForLoadState('networkidle');
+    await expect.poll(pendingRequests, { timeout: 15_000 }).toBe(0);
     expect(errors).toEqual([]);
   });
 }

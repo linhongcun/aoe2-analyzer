@@ -11,7 +11,7 @@ import {
   type Page,
 } from './fixtures';
 
-const relicChunk = /\/assets\/relicIncome-[^/]+\.js/;
+const relicChunk = /\/(?:assets\/relicIncome-[^/]+\.js|src\/data\/relicIncome\.ts)(?:\?|$)/;
 const sample = '/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=38%3A101%3A2%2C83%3A109%3A1';
 const enabledSample = `${sample}&sup=1&relics=4`;
 
@@ -56,18 +56,10 @@ async function routeRelicOutcomes(page: Page, outcomes: readonly ('fail' | 'succ
       await route.continue();
       return;
     }
-    const response = await route.fetch();
-    const body = await response.text();
-    const exported = body.match(/export\{[^}]*as RELIC_INCOME_RAW[^}]*\};?\s*$/);
-    if (!exported) {
-      await route.abort();
-      return;
-    }
     const invalidBody =
-      body.slice(0, exported.index) +
-      `const invalidRelic2171={};export{invalidRelic2171 as RELIC_INCOME_RAW};` +
+      'const invalidRelic2171={};export{invalidRelic2171 as RELIC_INCOME_RAW};' +
       'const relicModuleUrl2171=import.meta.url;export{relicModuleUrl2171 as RELIC_INCOME_MODULE_URL};';
-    await route.fulfill({ response, body: invalidBody, contentType: 'text/javascript' });
+    await route.fulfill({ status: 200, body: invalidBody, contentType: 'text/javascript' });
   });
   return { count: () => urls.length, urls, release: (requestNumber: number) => gates.get(requestNumber)?.release() };
 }
