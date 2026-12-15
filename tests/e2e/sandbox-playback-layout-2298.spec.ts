@@ -93,7 +93,11 @@ function range(values: number[]): number {
   return Math.max(...values) - Math.min(...values);
 }
 
-function expectStablePlaybackLayout(samples: LayoutSample[], label: string) {
+function expectStablePlaybackLayout(
+  samples: LayoutSample[],
+  label: string,
+  liveStateKeys: readonly string[] = ['step', 'villagers', 'buildings', 'army', 'instant', 'resources'],
+) {
   expect(samples.length, `${label} 采样帧数`).toBeGreaterThan(40);
   expect(range(samples.map((s) => s.scrollY)), `${label} 播放不得滚动补偿`).toBeLessThanOrEqual(0.75);
   for (const [key] of LAYOUT_TARGETS) {
@@ -104,7 +108,7 @@ function expectStablePlaybackLayout(samples: LayoutSample[], label: string) {
     expect(range(rows.map((g) => g.height)), `${label} ${key} 高度`).toBeLessThanOrEqual(0.75);
   }
   expect(clockToSec(samples.at(-1)!.clock) - clockToSec(samples[0]!.clock), `${label} 播放确实前进`).toBeGreaterThan(10);
-  for (const key of ['step', 'villagers', 'buildings', 'army', 'instant', 'resources'] as const) {
+  for (const key of liveStateKeys) {
     expect(new Set(samples.map((s) => s.state[key])).size, `${label} ${key} 内容确实更新`).toBeGreaterThan(1);
   }
 }
@@ -159,6 +163,15 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
     await pauseIfPlaying(page);
     const samples = await stopLayoutSampler(page);
     expectStablePlaybackLayout(samples, '390 12×');
+
+    await seekClock(page, '0:00');
+    await installLayoutSampler(page);
+    await page.getByTestId('sbx-btn-play').click();
+    await page.waitForTimeout(6_500);
+    await pauseIfPlaying(page);
+    const earlySamples = await stopLayoutSampler(page);
+    expect(clockToSec(earlySamples.at(-1)!.clock), '早期播放跨过 1 分钟账本文案边界').toBeGreaterThan(60);
+    expectStablePlaybackLayout(earlySamples, '390 12× 早期账本边界', ['step', 'villagers', 'buildings', 'instant', 'resources']);
 
     await expectNoHorizontalOverflow(page, '390 无横向溢出');
     await expectNoWrappedNums(page, '[data-testid="sbx-base-stage"]', '390 基地数字不折行');

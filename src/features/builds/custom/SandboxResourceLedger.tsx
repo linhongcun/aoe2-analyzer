@@ -98,9 +98,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, onSeekSec
         {RES_META.map((item) => {
           const led = ledgers[item.key];
           const isOpen = expandedRes === item.key;
-          const subLabel = led.includesZeroSec
-            ? `开局至今 ${Number.isInteger(led.windowDurationSec) ? led.windowDurationSec : led.windowDurationSec.toFixed(1)} 秒净变动`
-            : '近 1 分钟净变动';
+          const subLabel = led.includesZeroSec ? '开局至今净变动' : '近 1 分钟净变动';
           return (
             <button
               key={item.key}
