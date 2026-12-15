@@ -952,6 +952,10 @@
   color: var(--color-text);
   font-size: var(--fs-sm);
 }
+#builds.pane .sbx-hidden-step-bar.is-reserved {
+  visibility: hidden;
+  pointer-events: none;
+}
 #builds.pane .sbx-age-group-title {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-sm);
@@ -1140,6 +1144,9 @@
   #builds.pane .sbx-player-col {
     order: -1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #builds.pane .sbx-read-grid.is-steps-tab > .sbx-player-col .sbx-now-card {
+    min-height: 400px;
   }
   #builds.pane .sbx-reading-shell {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));

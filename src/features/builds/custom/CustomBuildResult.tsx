@@ -50,6 +50,7 @@ import { SandboxResultTimePlayer } from './SandboxResultTimePlayer';
 import { SandboxReadingTabs } from './SandboxReadingTabs';
 import { SandboxStepList } from './SandboxStepList';
 import type { CustomBuildResultProps } from './customBuildResultTypes';
+import { useCurveCommitAnchor } from './useCurveCommitAnchor';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
 import { useSandboxReadingState } from './useSandboxReadingState';
 
@@ -136,6 +137,13 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     restoredSnapshot: restoredReading,
     onSaveSnapshot: onSaveReading,
   });
+
+  const {
+    curveCommitNonce,
+    stepsAnchorCompensation,
+    beginCurveCommit,
+    releaseCurveAnchorCompensation,
+  } = useCurveCommitAnchor(reading.activeTab, resultGeneration);
 
   useEffect(() => {
     onBridgeReady?.(reading.bridge);
@@ -260,6 +268,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     duel.openAt(el, horizonEndSnap?.atSec ?? effectiveEndSec, 'endpoint');
   };
   const jumpToStep = (stepIndex: number) => {
+    releaseCurveAnchorCompensation();
+    const target = reading.orderedSteps.find((item) => item.stepIndex === stepIndex);
+    if (reading.filter === 'key' && target && !target.isKeyNode) reading.setFilter('all');
     reading.selectStep(stepIndex, { switchToSteps: true, seekToStart: true });
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-step="${stepIndex}"] .tl-step`);
@@ -276,6 +287,15 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
       narrative={narrative}
     />
   );
+
+  const handleCurveSeek = (sec: number) => {
+    beginCurveCommit();
+    reading.seekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` });
+  };
+  const handleCurveUnlock = () => {
+    beginCurveCommit();
+    reading.unlockCursor();
+  };
 
   return (
     <section className={`cbo-result sbx-reading-shell${isDirty ? ' is-stale' : ''}`} aria-labelledby="cbo-result-heading">
@@ -349,12 +369,13 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
             <SandboxReadingTabs
               activeTab={reading.activeTab}
               onSwitch={(next) => {
+                releaseCurveAnchorCompensation();
                 if (practiceDecoration) reading.setAutoFollow(false);
                 reading.setActiveTab(next);
               }}
             />
 
-            <div className={`sbx-read-grid${practiceOpen ? ' is-practice-open' : ''}`}>
+            <div className={`sbx-read-grid${practiceOpen ? ' is-practice-open' : ''}${reading.activeTab === 'steps' ? ' is-steps-tab' : ''}`}>
               <div className="sbx-read-main">
                 {practiceOpen ? (
                   <SandboxPracticePreviewBar
@@ -380,7 +401,12 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                     />
                   </div>
                 ) : (
-                  <div id="sbx-panel-steps" role="tabpanel" aria-labelledby="sbx-tab-steps">
+                  <div
+                    id="sbx-panel-steps"
+                    role="tabpanel"
+                    aria-labelledby="sbx-tab-steps"
+                    style={{ paddingBottom: stepsAnchorCompensation > 0 ? stepsAnchorCompensation : undefined }}
+                  >
                     <SandboxStepList
                       order={order}
                       timeline={timeline}
@@ -401,6 +427,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                       onSelectStep={(idx) => reading.selectStep(idx, { seekToStart: true })}
                       onSeekKeepStep={(sec, announce) => reading.seekSec(sec, { keepSelectedStep: true, announce })}
                       practiceDecoration={practiceDecoration}
+                      curveCommitNonce={curveCommitNonce}
+                      onCurveAnchorRelease={releaseCurveAnchorCompensation}
                     />
                   </div>
                 )}
@@ -418,11 +446,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
               chartMode="custom"
               onSelectStep={jumpToStep}
               controlledSec={reading.currentSec}
-              controlledHoverSec={reading.hoverTenth !== null ? reading.hoverTenth / 10 : null}
               isControlledLocked={reading.isCursorLocked}
-              onSeekSec={(sec) => reading.seekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` })}
-              onHoverChange={reading.setHoverSec}
-              onUnlockCursor={reading.unlockCursor}
+              onSeekSec={handleCurveSeek}
+              onUnlockCursor={handleCurveUnlock}
               onAnnounce={reading.announce}
               prefs={chartPrefs}
               onPrefsChange={onChartPrefsChange}

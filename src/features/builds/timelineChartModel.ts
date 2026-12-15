@@ -26,6 +26,7 @@ export interface SeriesFeatures {
   readonly hasNonGathering: boolean;
   readonly hasFishingShips: boolean;
   readonly hasStoneGathered: boolean;
+  readonly hasMultipleTcs: boolean;
 }
 
 interface StackedBandPath {
@@ -146,15 +147,17 @@ export function analyzeSeriesFeatures(samples: readonly TimelineSeriesSample[]):
   let hasNonGathering = false;
   let hasFishingShips = false;
   let hasStoneGathered = false;
+  let hasMultipleTcs = false;
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]!;
     if (!hasStoneVillagers && s.villagers.stone > 0) hasStoneVillagers = true;
     if (!hasNonGathering && s.villagers.build + s.villagers.harassed + s.villagers.idle > 0) hasNonGathering = true;
     if (!hasFishingShips && s.fishingShips > 0) hasFishingShips = true;
     if (!hasStoneGathered && s.cumulativeGathered.stone > 1e-6) hasStoneGathered = true;
-    if (hasStoneVillagers && hasNonGathering && hasFishingShips && hasStoneGathered) break;
+    if (!hasMultipleTcs && s.activeTcCount > 1) hasMultipleTcs = true;
+    if (hasStoneVillagers && hasNonGathering && hasFishingShips && hasStoneGathered && hasMultipleTcs) break;
   }
-  return { hasStoneVillagers, hasNonGathering, hasFishingShips, hasStoneGathered };
+  return { hasStoneVillagers, hasNonGathering, hasFishingShips, hasStoneGathered, hasMultipleTcs };
 }
 
 export function getAvailableSeries(dim: ChartDim, shape: VillagerShape, features: SeriesFeatures): readonly ChartSeriesSpec[] {
