@@ -86,7 +86,7 @@ function comparableObservation(replicates: number, evidenceRef = 'observations/c
   return {
     status: 'comparable', reasonZh: '测试用机审溯源样本', gameBuild: 188329,
     sourceKind: 'scenario-editor-recording', replicates,
-    provenance: { observer: 'tester', recordedAt: '2026-01-01T00:00:00Z', evidenceRef },
+    provenance: { observer: 'tester', recordedAt: '2026-12-15', evidenceRef },
     protocolMatch: { ...protocolAllTrue }, metrics: validMetrics(),
   };
 }
@@ -212,7 +212,7 @@ describe('client observation four-state admission gates', () => {
     }
   });
 
-  it('accepts well-formed comparable, mismatch and insufficient control samples', () => {
+  it('accepts well-formed comparable, mismatch, insufficient and date-only control samples', () => {
     const normal = withObservation('B1', comparableObservation(5));
     expect(validateScenarioSchemas(normal)).toEqual([]);
     expect(semanticProblems(normal)).toEqual([]);
@@ -222,7 +222,7 @@ describe('client observation four-state admission gates', () => {
 
     const mismatch = structuredClone(comparableObservation(1)) as ClientObservation;
     Object.assign(mismatch, {
-      status: 'condition-mismatch', unverifiedLabelZh: '未核实 / 未标定', gameBuild: null,
+      status: 'condition-mismatch', unverifiedLabelZh: '条件不匹配', gameBuild: 185872,
       sourceKind: 'third-party-simulator', mismatchReasons: ['第三方模拟器不是 DE 188329 客户端实测'],
     });
     const mismatchFile = withObservation('B1', mismatch);
@@ -230,10 +230,13 @@ describe('client observation four-state admission gates', () => {
     expect(semanticProblems(mismatchFile)).toEqual([]);
 
     const insufficient = structuredClone(comparableObservation(4)) as ClientObservation;
-    Object.assign(insufficient, { status: 'insufficient-replicates', unverifiedLabelZh: '未核实 / 未标定' });
+    Object.assign(insufficient, { status: 'insufficient-replicates', unverifiedLabelZh: '样本不足，不作标定结论' });
     const insufficientFile = withObservation('B1', insufficient);
     expect(validateScenarioSchemas(insufficientFile)).toEqual([]);
     expect(semanticProblems(insufficientFile)).toEqual([]);
+    const extra = comparableObservation(5);
+    Object.assign(extra, { unverifiedLabelZh: '多余标签', mismatchReasons: ['多余原因'] });
+    expect(validateScenarioSchemas(withObservation('B1', extra)).length).toBeGreaterThan(0);
   });
 
   it('schema rejects low replicate counts for normal and high-sensitivity comparable samples', () => {
