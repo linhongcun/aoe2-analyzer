@@ -180,6 +180,20 @@ export function buildRetreatCapLines(summary: Sim2dSummary, replay: Sim2dReplay)
   return lines;
 }
 
+function buildDeployRankByRow(rowMetas: readonly Sim2dRowMeta[]): Map<number, number> {
+  const rankMap = new Map<number, number>();
+  let rank = 0;
+  for (let i = 0; i < rowMetas.length; i++) {
+    const rm = rowMetas[i]!;
+    if (!rm.ranged) rankMap.set(rm.rowIndex, rank++);
+  }
+  for (let i = 0; i < rowMetas.length; i++) {
+    const rm = rowMetas[i]!;
+    if (rm.ranged) rankMap.set(rm.rowIndex, rank++);
+  }
+  return rankMap;
+}
+
 export function buildReplayMarkersAndBanners(params: {
   kind: Sim2dReplayKind;
   summary: Sim2dSummary;
@@ -195,6 +209,8 @@ export function buildReplayMarkersAndBanners(params: {
   const { frameCount, times, aRowCount, bRowCount, events } = replay;
   const lastFrame = Math.max(0, frameCount - 1);
 
+  const deployRankA = buildDeployRankByRow(aRowMetas);
+  const deployRankB = buildDeployRankByRow(bRowMetas);
   const clearedBannersAll: Sim2dClearedBanner[] = [];
   const nonLastRowClearedTimes: number[] = [];
   const markers: Sim2dReplayMarker[] = [{ id: 'start', kind: 'start', frameIndex: 0, t: times[0] ?? 0, label: '初始阵型 0s' }];
@@ -254,7 +270,8 @@ export function buildReplayMarkersAndBanners(params: {
     }
     if (ev.kind === 'row_depleted' && kind === 'mixed' && (ev.side === 'a' || ev.side === 'b') && ev.rowIndex !== undefined) {
       const sideCount = ev.side === 'a' ? aRowCount : bRowCount;
-      if (ev.rowIndex >= sideCount - 1) return;
+      const deployRank = (ev.side === 'a' ? deployRankA : deployRankB).get(ev.rowIndex);
+      if (deployRank === undefined || deployRank < 0 || deployRank >= sideCount - 1) return;
       const key = `${ev.side}:${ev.rowIndex}`;
       if (rowClearedSeen.has(key)) return;
       rowClearedSeen.add(key);

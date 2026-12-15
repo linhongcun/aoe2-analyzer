@@ -30,16 +30,20 @@ function mustResolve(uid: number, civ: string, age: number, techs: 'f' | 'c' | n
   return res;
 }
 
+function prepBundle(aList: readonly { r: Resolved; count: number }[], bList: readonly { r: Resolved; count: number }[]) {
+  return buildSim2dSpecialBundle(
+    ctx,
+    aList.map(({ r, count }) => ({ resolved: r, count })),
+    bList.map(({ r, count }) => ({ resolved: r, count })),
+  );
+}
+
 function runResolved(
   aList: readonly { r: Resolved; count: number }[],
   bList: readonly { r: Resolved; count: number }[],
   opts?: { friendlyFireOnAllies?: boolean; seed?: number },
 ) {
-  const bundle = buildSim2dSpecialBundle(
-    ctx,
-    aList.map(({ r, count }) => ({ resolved: r, count })),
-    bList.map(({ r, count }) => ({ resolved: r, count })),
-  );
+  const bundle = prepBundle(aList, bList);
   const res = runSim2d({
     a: bundle.a,
     b: bundle.b,
@@ -53,6 +57,35 @@ function runResolved(
   expect(res.status).toBe('ok');
   if (res.status !== 'ok') throw new Error(res.message);
   return { summary: res.summary, bundle };
+}
+
+function runAcceptedBundle(bundle: ReturnType<typeof prepBundle>, friendlyFireOnAllies: boolean) {
+  const res = runSim2d({
+    a: bundle.a,
+    b: bundle.b,
+    options: {
+      seed: SIM2D_DEFAULT_SEED,
+      recordReplay: true,
+      friendlyFireOnAllies,
+      ...(bundle.enabledHookIds.length ? { enabledHookIds: bundle.enabledHookIds } : {}),
+    },
+  });
+  expect(res.status).toBe('ok');
+  if (res.status !== 'ok') throw new Error(res.message);
+  return res;
+}
+
+function finalRowState(replay: ReturnType<typeof runAcceptedBundle>['replay']) {
+  expect(replay).toBeDefined();
+  if (!replay) throw new Error('missing replay');
+  const rowCount = replay.aRowCount + replay.bRowCount;
+  const base = (replay.frameCount - 1) * rowCount;
+  return {
+    alive: Array.from(replay.rowAlive.slice(base, base + rowCount)),
+    hp: Array.from(replay.rowHp.slice(base, base + rowCount)),
+    time: replay.times[replay.frameCount - 1]!,
+    activeProjectiles: replay.projFrameOffsets[replay.frameCount]! - replay.projFrameOffsets[replay.frameCount - 1]!,
+  };
 }
 
 describe('issue 2022: 2D ranged splash friendly fire, bal∈{0,1,2} & telemetry conservation', () => {
@@ -149,8 +182,8 @@ describe('issue 2022: 2D ranged splash friendly fire, bal∈{0,1,2} & telemetry 
       [{ r: mustResolve(588, 'Celts', 4, 'f'), count: 5 }],
       [{ r: mustResolve(492, 'Britons', 4, 'f'), count: 30 }],
     );
-    expect(pureRanged.summary.a.total.friendlyFireDamage).toBe(0);
-    expect(pureRanged.summary.a.total.friendlyFireKills).toBe(0);
+    expect(pureRanged.summary.winner).toBe('a');
+    expect(pureRanged.summary.a.total).toMatchObject({ alive: 5, hp: 344, friendlyFireDamage: 0, friendlyFireKills: 0 });
 
     // Pass-through Heavy Scorpion (542), melee trample Cataphract (553), and Fire Archer (1970, bal=6): 0 FF
     const scorp = runResolved(
@@ -256,5 +289,98 @@ describe('issue 2022: 2D ranged splash friendly fire, bal∈{0,1,2} & telemetry 
       }
     }
     expect([...seen].some((p) => p.includes('effects.json') || p.includes('datEffects'))).toBe(false);
+  });
+
+  it('issue 2147 AC1/AC2: exact mixed and Ethiopian Siege Onager tail timelines with replay row consistency', () => {
+    const celtTechs = [67, 74, 602, 68, 76, 5, 47, 75, 77, 377];
+    const frankPaladinTechs = [67, 81, 39, 68, 82, 75, 80];
+    const mixA = [
+      { r: mustResolve(359, 'Celts', 4, celtTechs), count: 4 },
+      { r: mustResolve(588, 'Celts', 4, celtTechs), count: 1 },
+    ];
+    const mixB = [{ r: mustResolve(569, 'Franks', 4, frankPaladinTechs), count: 1 }];
+    const mixBundle = prepBundle(mixA, mixB);
+    const mixOn = runAcceptedBundle(mixBundle, true);
+    const mixOff = runAcceptedBundle(mixBundle, false);
+
+    expect(mixOn.summary).toMatchObject({ duration: 8, ticks: 160, status: 'win', winner: 'a' });
+    expect(mixOn.summary.a.total).toMatchObject({ alive: 1, hp: 98, lost: 4, friendlyFireDamage: 210, friendlyFireKills: 4 });
+    expect(mixOn.summary.a.total.lostCost).toMatchObject({ Food: 140, Wood: 100, total: 240 });
+    const mixOnFinal = finalRowState(mixOn.replay);
+    expect(mixOnFinal.time).toBe(mixOn.summary.duration);
+    expect(mixOnFinal.activeProjectiles).toBe(0);
+    expect(mixOnFinal.alive).toEqual([...mixOn.summary.a.rows.map((r) => r.alive), ...mixOn.summary.b.rows.map((r) => r.alive)]);
+    expect(mixOnFinal.hp).toEqual([...mixOn.summary.a.rows.map((r) => r.hp), ...mixOn.summary.b.rows.map((r) => r.hp)]);
+
+    expect(mixOff.summary).toMatchObject({ duration: 7, ticks: 140, status: 'win', winner: 'a' });
+    expect(mixOff.summary.a.total).toMatchObject({ alive: 5, hp: 308, lost: 0, friendlyFireDamage: 0, friendlyFireKills: 0 });
+    expect(mixOff.summary.a.total.lostCost.total).toBe(0);
+
+    const batch = runSim2dBatch({
+      a: mixBundle.a,
+      b: mixBundle.b,
+      baseSeed: SIM2D_DEFAULT_SEED,
+      runs: 10,
+      options: { friendlyFireOnAllies: true, ...(mixBundle.enabledHookIds.length ? { enabledHookIds: mixBundle.enabledHookIds } : {}) },
+    });
+    expect(batch.status).toBe('ok');
+    if (batch.status !== 'ok') throw new Error(batch.message);
+    expect(batch.batch.samples[0]).toMatchObject({ status: 'win', winner: 'a', duration: 8, aAlive: 1, aHp: 98, aLostTotal: 240 });
+
+    const ethiopianA = [{ r: mustResolve(588, 'Ethiopians', 4, 'f'), count: 6 }];
+    const champion10 = [{ r: mustResolve(567, 'Franks', 4, 'f'), count: 10 }];
+    const champion25 = [{ r: mustResolve(567, 'Franks', 4, 'f'), count: 25 }];
+    const scenarios = [
+      { b: champion10, onDuration: 8.65, onTicks: 173, offDuration: 7.8, offTicks: 156 },
+      { b: champion25, onDuration: 8.55, onTicks: 171, offDuration: 7.75, offTicks: 155 },
+    ] as const;
+    for (const scenario of scenarios) {
+      const bundle = prepBundle(ethiopianA, scenario.b);
+      const on = runAcceptedBundle(bundle, true);
+      const off = runAcceptedBundle(bundle, false);
+      expect(on.summary).toMatchObject({ duration: scenario.onDuration, ticks: scenario.onTicks, status: 'win', winner: 'a' });
+      expect(on.summary.a.total).toMatchObject({ alive: 5, hp: 350, lost: 1, friendlyFireDamage: 70, friendlyFireKills: 1 });
+      expect(on.summary.a.total.lostCost).toMatchObject({ Wood: 160, Gold: 135, total: 295 });
+      const final = finalRowState(on.replay);
+      expect(final.time).toBe(on.summary.duration);
+      expect(final.activeProjectiles).toBe(0);
+      expect(final.alive).toEqual([...on.summary.a.rows.map((r) => r.alive), ...on.summary.b.rows.map((r) => r.alive)]);
+      expect(final.hp).toEqual([...on.summary.a.rows.map((r) => r.hp), ...on.summary.b.rows.map((r) => r.hp)]);
+      expect(off.summary).toMatchObject({ duration: scenario.offDuration, ticks: scenario.offTicks, status: 'win', winner: 'a' });
+      expect(off.summary.a.total).toMatchObject({ alive: 6, hp: 420, lost: 0, friendlyFireDamage: 0, friendlyFireKills: 0 });
+    }
+    const bulgarianBoundary = runResolved([{ r: mustResolve(588, 'Bulgarians', 4, 'f'), count: 3 }], [{ r: mustResolve(492, 'Italians', 4, 'f'), count: 30 }]);
+    expect(bulgarianBoundary.summary).toMatchObject({ duration: 10.1, status: 'win', winner: 'a' });
+    expect(bulgarianBoundary.summary.a.total).toMatchObject({ alive: 3, hp: 132, friendlyFireDamage: 0, friendlyFireKills: 0 });
+
+  });
+
+  it('issue 2147 AC3: mixed timeline is strictly mirror-symmetric when A and B are swapped', () => {
+    const celtTechs = [67, 74, 602, 68, 76, 5, 47, 75, 77, 377];
+    const frankPaladinTechs = [67, 81, 39, 68, 82, 75, 80];
+    const mixA = [
+      { r: mustResolve(359, 'Celts', 4, celtTechs), count: 4 },
+      { r: mustResolve(588, 'Celts', 4, celtTechs), count: 1 },
+    ];
+    const mixB = [{ r: mustResolve(569, 'Franks', 4, frankPaladinTechs), count: 1 }];
+    const forward = runAcceptedBundle(prepBundle(mixA, mixB), true);
+    const mirrored = runAcceptedBundle(prepBundle(mixB, mixA), true);
+    expect(forward.summary.winner).toBe('a');
+    expect(mirrored.summary.winner).toBe('b');
+    expect(Math.abs(forward.summary.duration - mirrored.summary.duration)).toBeLessThan(1e-9);
+    expect(Math.abs(forward.summary.a.total.hp - mirrored.summary.b.total.hp)).toBeLessThan(1e-9);
+    expect(Math.abs(forward.summary.a.total.friendlyFireDamage - mirrored.summary.b.total.friendlyFireDamage)).toBeLessThan(1e-9);
+    expect(forward.summary.a.total.friendlyFireKills).toBe(mirrored.summary.b.total.friendlyFireKills);
+
+    const groupA = [{ r: mustResolve(588, 'Ethiopians', 4, 'f'), count: 6 }];
+    const groupB = [{ r: mustResolve(567, 'Franks', 4, 'f'), count: 10 }];
+    const groupForward = runAcceptedBundle(prepBundle(groupA, groupB), true);
+    const groupMirrored = runAcceptedBundle(prepBundle(groupB, groupA), true);
+    expect(groupForward.summary.winner).toBe('a');
+    expect(groupMirrored.summary.winner).toBe('b');
+    expect(Math.abs(groupForward.summary.duration - groupMirrored.summary.duration)).toBeLessThan(1e-9);
+    expect(Math.abs(groupForward.summary.a.total.hp - groupMirrored.summary.b.total.hp)).toBeLessThan(1e-9);
+    expect(Math.abs(groupForward.summary.a.total.friendlyFireDamage - groupMirrored.summary.b.total.friendlyFireDamage)).toBeLessThan(1e-9);
+    expect(groupForward.summary.a.total.friendlyFireKills).toBe(groupMirrored.summary.b.total.friendlyFireKills);
   });
 });

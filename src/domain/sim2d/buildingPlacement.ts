@@ -4,7 +4,7 @@
  */
 import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
 import { effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
-import { costSum, createRuntimeUnit, type FormationEnvOptions } from './formation';
+import { costSum, createRuntimeUnit, orderFieldRowsForFormation, type FormationEnvOptions, type IndexedFormationRow } from './formation';
 import { unitInitialSeed } from './rng';
 import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './targeting';
 import {
@@ -210,6 +210,7 @@ export function createBuildingRuntimeUnit(
     id,
     side,
     rowIndex: -1,
+    formationRowIndex: -1,
     slotInRow: buildingIndex,
     uid: slot.bid,
     fighter: slot.fighter,
@@ -266,7 +267,7 @@ export function layoutSideBuildingsAndField(
   startId: number,
   layoutFieldSubset: (
     side: Sim2dSide,
-    subset: readonly { row: Sim2dRowInput; rowIndex: number }[],
+    subset: readonly IndexedFormationRow[],
     cursorX: number,
     battleSeed: number,
     nextId: number,
@@ -277,13 +278,7 @@ export function layoutSideBuildingsAndField(
   const sideSign: 1 | -1 = side === 'a' ? 1 : -1;
   const chokeHalfWidth = env?.terrain === 'chokepoint' ? SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH : undefined;
   const groups = indexBuildings(slots);
-  const meleeRows: { row: Sim2dRowInput; rowIndex: number }[] = [];
-  const rangedRows: { row: Sim2dRowInput; rowIndex: number }[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]!;
-    if (row.fighter.ranged) rangedRows.push({ row, rowIndex: i });
-    else meleeRows.push({ row, rowIndex: i });
-  }
+  const { melee: meleeRows, ranged: rangedRows } = orderFieldRowsForFormation(rows);
 
   const units: Sim2dRuntimeUnit[] = [];
   let cursorX = frontEdgeDist;

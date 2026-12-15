@@ -90,7 +90,11 @@ export function buildSim2dRowInput(resolved: Resolved, count: number): Sim2dRowI
 function buildSideKite(side: Sim2dSide, summary: Sim2dSummary, rows: readonly Sim2dRowInput[], replay?: Sim2dReplay): SideKiteSummary {
   const raw = summary[side].kite;
   const firstRangedIdx = rows.findIndex((r) => r.fighter.ranged);
-  const hadMeleeFront = firstRangedIdx > 0;
+  const meleeIndices: number[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (!rows[i]!.fighter.ranged) meleeIndices.push(i);
+  }
+  const hadMeleeFront = firstRangedIdx >= 0 && meleeIndices.length > 0;
 
   let capHitX: number | null = null;
   if (raw.capHit && replay) {
@@ -103,7 +107,7 @@ function buildSideKite(side: Sim2dSide, summary: Sim2dSummary, rows: readonly Si
   const clearedFrontNames: string[] = [];
   let lastClearedMeleeFrontT: number | null = null;
   if (hadMeleeFront) {
-    for (let i = 0; i < firstRangedIdx; i++) {
+    for (const i of meleeIndices) {
       const row = rows[i]!;
       if (!row.fighter.ranged && (summary[side].rows[i]?.alive ?? 0) === 0) {
         if (!clearedFrontNames.includes(row.fighter.name)) {

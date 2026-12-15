@@ -20,6 +20,7 @@ export function createDismountHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
       ctx.spawnUnit({
         side: victim.side,
         rowIndex: victim.rowIndex,
+        formationRowIndex: victim.formationRowIndex,
         slotInRow: 1000 + victim.slotInRow,
         spawnKind: 'dismount',
         uid: cfg.uid,

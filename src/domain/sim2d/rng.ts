@@ -62,8 +62,8 @@ export function normalizeSeed(seed?: number): number {
 }
 
 /** 镜像对称单兵初始种子：不依赖 side 或全局 ID，确保同种镜像对称、异种去相关 */
-export function unitInitialSeed(battleSeed: number, rowIndex: number, slotInRow: number, fighter: Fighter): number {
-  return mix32(battleSeed, ((rowIndex & 0x3f) << 10) | (slotInRow & 0x3ff), fighterFingerprint(fighter));
+export function unitInitialSeed(battleSeed: number, formationRowIndex: number, slotInRow: number, fighter: Fighter): number {
+  return mix32(battleSeed, ((formationRowIndex & 0x3f) << 10) | (slotInRow & 0x3ff), fighterFingerprint(fighter));
 }
 
 /** 多局批跑第 k 局种子 */

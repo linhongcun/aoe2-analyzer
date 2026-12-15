@@ -11,6 +11,7 @@ import {
   sortNeighborsMirrorOrder,
   type ChaseEnemyKiteSnapshot,
 } from './kitePolicy';
+import { computeRangedBuildingDetour } from './rangedBuildingDetour';
 import type { SpatialGrid } from './spatialGrid';
 import {
   combatEdgeDistance,
@@ -48,6 +49,8 @@ export interface SteeringScratch {
   aliveB: Sim2dRuntimeUnit[];
   rangedA: Sim2dRuntimeUnit[];
   rangedB: Sim2dRuntimeUnit[];
+  aliveBuildings: Sim2dRuntimeUnit[];
+  detourDir: [number, number];
 }
 
 export function createSteeringScratch(cap: number): SteeringScratch {
@@ -62,6 +65,8 @@ export function createSteeringScratch(cap: number): SteeringScratch {
     aliveB: [],
     rangedA: [],
     rangedB: [],
+    aliveBuildings: [],
+    detourDir: [0, 0],
   };
 }
 
@@ -149,8 +154,10 @@ export function runPhase1Steering(ctx: Phase1Context): void {
 
   const rangedA = scratch.rangedA;
   const rangedB = scratch.rangedB;
+  const aliveBuildings = scratch.aliveBuildings;
   rangedA.length = 0;
   rangedB.length = 0;
+  aliveBuildings.length = 0;
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
@@ -160,6 +167,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       u.state = SIM2D_UNIT_STATE.Dead;
       continue;
     }
+    if (u.entityKind === 'building') aliveBuildings.push(u);
 
     // 活跃前摇期间原地完成挥击/拉弓（目标仍合法时绝不打断；issue 2046 放行近战先手远程充能前摇窗口）
     if (u.windupEndAt !== null) {
@@ -352,8 +360,17 @@ export function runPhase1Steering(ctx: Phase1Context): void {
           scratch.incomingDmg[target.id]! += estimateRangedDamage(u, target) * SIM2D_PHYSICS.SAME_TICK_RESERVE_WEIGHT;
         }
       } else if (d > fireStopDist + 1e-6 && effSpeed > EPS && dist > EPS) {
-        u.vx = (dx / dist) * effSpeed;
-        u.vy = (dy / dist) * effSpeed;
+        const rawDirX = dx / dist;
+        const rawDirY = dy / dist;
+        let mx = rawDirX;
+        let my = rawDirY;
+        if (aliveBuildings.length > 0) {
+          const detour = computeRangedBuildingDetour(u, target, rawDirX, rawDirY, d, fireStopDist, aliveBuildings, ctx.chokeHalfWidth, scratch.detourDir);
+          mx = detour[0];
+          my = detour[1];
+        }
+        u.vx = mx * effSpeed;
+        u.vy = my * effSpeed;
         u.state = SIM2D_UNIT_STATE.Moving;
       } else {
         u.vx = 0;
@@ -447,10 +464,10 @@ export function runPhase5MoveAndSeparate(
         if (dist <= EPS) {
           if (b.entityKind === 'building' || a.side !== b.side) [nx, ny] = [-a.sideSign, 0];
           else if (chokeHalfWidth !== undefined && Math.abs(a.y) >= Math.max(0, chokeHalfWidth - Math.max(a.collisionRadius, b.collisionRadius)) - 1e-4) {
-            const pushBack = a.slotInRow !== b.slotInRow ? a.slotInRow < b.slotInRow : a.rowIndex < b.rowIndex;
+            const pushBack = a.slotInRow !== b.slotInRow ? a.slotInRow < b.slotInRow : a.formationRowIndex < b.formationRowIndex;
             [nx, ny] = [pushBack ? -a.sideSign : a.sideSign, 0];
           } else if (a.slotInRow !== b.slotInRow) [nx, ny] = [0, a.slotInRow < b.slotInRow ? -1 : 1];
-          else [nx, ny] = [-a.sideSign, a.rowIndex < b.rowIndex ? -1 : 1];
+          else [nx, ny] = [-a.sideSign, a.formationRowIndex < b.formationRowIndex ? -1 : 1];
         } else {
           [nx, ny] = [dx / dist, dy / dist];
         }

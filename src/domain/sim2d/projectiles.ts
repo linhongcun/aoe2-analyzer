@@ -9,7 +9,14 @@ import { isStandardRangedBlastLevel } from '../rangedAoeGeom';
 import type { Fighter } from '../duelFighter';
 import { isOrganicLandTarget } from './specialMechs/targetClassifier';
 import { compareMirrorTie } from './targeting';
-import { SIM2D_EFFECT_KIND, SIM2D_PHYSICS, type Sim2dPreAttackPatch, type Sim2dRuntimeProjectile, type Sim2dRuntimeUnit } from './types';
+import {
+  SIM2D_EFFECT_KIND,
+  SIM2D_PHYSICS,
+  type Sim2dPreAttackPatch,
+  type Sim2dRuntimeProjectile,
+  type Sim2dRuntimeUnit,
+  type Sim2dSide,
+} from './types';
 import {
   computeCachedHitDamage,
   computeRawSingleHitDamage,
@@ -21,6 +28,45 @@ import {
 } from './combat';
 
 const EPS = 1e-9;
+
+export function isValidInFlightProjectile(p: Sim2dRuntimeProjectile): boolean {
+  return p.active && Number.isFinite(p.speed) && p.speed > EPS && Number.isFinite(p.flightDist) && Number.isFinite(p.maxTravelDist);
+}
+
+/**
+ * issue 2147：单侧全灭尾流中仍存在需推进弹丸时返回 true。
+ * 败方在途弹丸沿用既有语义；胜方弹丸须与 resolveRangedSplashDetonation 同源地满足可友伤标准远程溅射门禁。
+ */
+export function hasTailRelevantProjectile(
+  projectiles: readonly Sim2dRuntimeProjectile[],
+  units: readonly Sim2dRuntimeUnit[],
+  survivingSide: Sim2dSide,
+  deadSide: Sim2dSide,
+  friendlyFireOnAllies: boolean,
+): boolean {
+  if (!projectiles.length) return false;
+  let ffVictimCount = 0;
+  let soleFfVictimId = -1;
+  if (friendlyFireOnAllies) {
+    for (let i = 0; i < units.length; i++) {
+      const k = units[i]!;
+      if (k.alive && k.side === survivingSide && k.friendlyFireDamage > 0) {
+        ffVictimCount++;
+        soleFfVictimId = ffVictimCount === 1 ? k.id : -1;
+      }
+    }
+  }
+
+  for (let i = 0; i < projectiles.length; i++) {
+    const p = projectiles[i]!;
+    if (!isValidInFlightProjectile(p)) continue;
+    if (p.attackerSide === deadSide) return true;
+    if (!friendlyFireOnAllies || p.attackerSide !== survivingSide) continue;
+    if (p.tier !== 'ranged-splash' || !isStandardRangedBlastLevel(p.attackerBlastLevel) || activeRangedSplash(p.attackerFighter) === null) continue;
+    if (ffVictimCount > 1 || (ffVictimCount === 1 && p.attackerId !== soleFfVictimId)) return true;
+  }
+  return false;
+}
 
 function pointToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): { dist: number; t: number } {
   const vx = bx - ax;

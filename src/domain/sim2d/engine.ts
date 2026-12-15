@@ -18,7 +18,7 @@ import {
 import { checkSim2dEligibility, effectiveCollisionRadius } from './eligibility';
 import { buildFormations, createRuntimeUnit, toUnitMeta } from './formation';
 import { Sim2dOpeningTracker } from './openingTracker';
-import { projectileBaseDamage, runPhase3Projectiles } from './projectiles';
+import { hasTailRelevantProjectile, projectileBaseDamage, runPhase3Projectiles } from './projectiles';
 import { Sim2dRecorder } from './recorder';
 import { batchRunSeed, normalizeSeed } from './rng';
 import { SpatialGrid } from './spatialGrid';
@@ -86,7 +86,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     }
   }
 
-  const { units, metas } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode }, input.buildings);
+  const { units, metas, formationRowMap } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode }, input.buildings);
   const buildingState = createBuildingRuntimeState(input.buildings);
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];
@@ -127,6 +127,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const openingTracker = new Sim2dOpeningTracker();
   let noProgressTimer = 0;
   let bothKitingTimer = 0;
+  let tailProjTicks = 0;
+  const maxTailProjTicks = Math.round(SIM2D_PHYSICS.TAIL_PROJ_MAX_SEC / dt);
 
   const hookCtx: Sim2dHookContext = {
     get time() {
@@ -143,6 +145,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         id: units.length,
         side: req.side,
         rowIndex: req.rowIndex,
+        formationRowIndex: req.formationRowIndex ?? (req.side === 'a' ? formationRowMap.a[req.rowIndex] : formationRowMap.b[req.rowIndex]) ?? req.rowIndex,
         slotInRow: req.slotInRow ?? dynamicSlotSeq++,
         uid: req.uid,
         fighter: req.fighter,
@@ -308,25 +311,29 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
 
     const bothAlive = aliveA > 0 && aliveB > 0;
     if (!bothAlive) {
-      const hasRelevantProj = projectiles.some((p) => p.active && ((aliveA === 0 && p.attackerSide === 'a') || (aliveB === 0 && p.attackerSide === 'b')));
+      if (aliveA === 0 && aliveB === 0) break;
+      const survivingSide: Sim2dSide = aliveA > 0 ? 'a' : 'b';
+      const deadSide: Sim2dSide = aliveA > 0 ? 'b' : 'a';
+      const hasRelevantProj = tailProjTicks < maxTailProjTicks && hasTailRelevantProjectile(projectiles, units, survivingSide, deadSide, friendlyFireOnAllies);
       const hasRelevantDot = units.some(
-        (u) =>
-          u.alive &&
-          u.special.dotInstances.some((inst) => inst.expiresAt > time + EPS && ((aliveA === 0 && inst.attackerSide === 'a') || (aliveB === 0 && inst.attackerSide === 'b'))),
+        (u) => u.alive && u.special.dotInstances.some((inst) => inst.expiresAt > time + EPS && inst.attackerSide === deadSide),
       );
       if (!hasRelevantProj && !hasRelevantDot) break;
+      tailProjTicks++;
     }
 
     grid.rebuild(units);
-    scratch.incomingDmg.fill(0, 0, units.length);
-    for (let pIdx = 0; pIdx < projectiles.length; pIdx++) {
-      const p = projectiles[pIdx]!;
-      if (!p.active || !p.isAccurate || p.primaryTargetId < 0 || p.primaryTargetId >= units.length) continue;
-      const target = units[p.primaryTargetId]!;
-      if (!target.alive) continue;
-      const atk = p.attackerId >= 0 && p.attackerId < units.length ? units[p.attackerId] : undefined;
-      const eleMult = p.exemptFromElevation ? 1 : elevationCtx.mult(p.attackerSide, target.side);
-      scratch.incomingDmg[target.id]! += projectileBaseDamage(p, target, atk, eleMult, baseDamageCache, overrideFighterCache);
+    if (bothAlive) {
+      scratch.incomingDmg.fill(0, 0, units.length);
+      for (let pIdx = 0; pIdx < projectiles.length; pIdx++) {
+        const p = projectiles[pIdx]!;
+        if (!p.active || !p.isAccurate || p.primaryTargetId < 0 || p.primaryTargetId >= units.length) continue;
+        const target = units[p.primaryTargetId]!;
+        if (!target.alive) continue;
+        const atk = p.attackerId >= 0 && p.attackerId < units.length ? units[p.attackerId] : undefined;
+        const eleMult = p.exemptFromElevation ? 1 : elevationCtx.mult(p.attackerSide, target.side);
+        scratch.incomingDmg[target.id]! += projectileBaseDamage(p, target, atk, eleMult, baseDamageCache, overrideFighterCache);
+      }
     }
 
     if (hooks.length) {
@@ -381,13 +388,11 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     time = Number((ticks * dt).toFixed(6));
 
     if (bothAlive) {
-      let postAliveA = 0;
-      let postAliveB = 0;
+      let postAliveA = 0, postAliveB = 0;
       for (let i = 0; i < units.length; i++) {
         const u = units[i]!;
         if (!u.alive) continue;
-        if (u.side === 'a') postAliveA++;
-        else postAliveB++;
+        if (u.side === 'a') postAliveA++; else postAliveB++;
       }
       if (postAliveA === 0 || postAliveB === 0) openingTracker.markCombatEnded(time);
       runPhase5MoveAndSeparate(
