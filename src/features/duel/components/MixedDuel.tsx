@@ -47,6 +47,7 @@ import { MixedDuelInteraction, type MixedExitMode } from './MixedDuelInteraction
 import type { MixedReceiptPhase } from './MixedTechReceipt';
 import '../mixed-duel.css';
 import '../mixed-buildings.css';
+import '../mixed-formation.css';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
 const EMPTY_MIXED_DECODE = emptyMixedDuelDecode(DATA_VERSION);

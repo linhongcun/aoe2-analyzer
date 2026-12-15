@@ -85,7 +85,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     }
   }
 
-  const { units, metas } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode }, input.buildings);
+  const { units, metas, formationRowMap } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode }, input.buildings);
   const buildingState = createBuildingRuntimeState(input.buildings);
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];
@@ -145,6 +145,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         id: units.length,
         side: req.side,
         rowIndex: req.rowIndex,
+        formationRowIndex: req.formationRowIndex ?? (req.side === 'a' ? formationRowMap.a[req.rowIndex] : formationRowMap.b[req.rowIndex]) ?? req.rowIndex,
         slotInRow: req.slotInRow ?? dynamicSlotSeq++,
         uid: req.uid,
         fighter: req.fighter,
