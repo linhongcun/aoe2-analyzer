@@ -85,11 +85,11 @@ export function sortNeighborsMirrorOrder(nb: number[], units: readonly Sim2dRunt
   for (let p = 1; p < nb.length; p++) {
     const curIdx = nb[p]!;
     const curU = units[curIdx]!;
-    const curKey = (curU.side === selfSide ? 0 : 0x1000000) + (curU.rowIndex << 16) + curU.slotInRow;
+    const curKey = (curU.side === selfSide ? 0 : 0x1000000) + ((curU.formationRowIndex + 1) << 16) + curU.slotInRow;
     let q = p - 1;
     while (q >= 0) {
       const prevU = units[nb[q]!]!;
-      const prevKey = (prevU.side === selfSide ? 0 : 0x1000000) + (prevU.rowIndex << 16) + prevU.slotInRow;
+      const prevKey = (prevU.side === selfSide ? 0 : 0x1000000) + ((prevU.formationRowIndex + 1) << 16) + prevU.slotInRow;
       if (prevKey <= curKey) break;
       nb[q + 1] = nb[q]!;
       q--;

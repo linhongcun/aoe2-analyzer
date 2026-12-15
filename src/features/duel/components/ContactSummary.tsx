@@ -20,6 +20,7 @@ import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { formatMountedLong } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
+import { buildSim2dDeployItems } from '../logic/mixedFormationView';
 import type { Sim2dOpeningSummary } from '../logic/sim2dAdapter';
 import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
 import '../contact-summary.css';
@@ -292,13 +293,56 @@ export function Sim2dMixedSummary({
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
   const brief = formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash, true);
-  const sideFormationText = (lines: readonly Sim2dSummaryLine[], bList: Sim2dSummary['a']['buildings']) => {
-    const parts = lines.map((l) => l.fighter.name);
-    for (const b of bList ?? []) {
-      const gar = b.garrisonInitial > 0 ? `（驻${b.garrisonInitial}）` : b.relicCount > 0 ? `（圣${b.relicCount}）` : '';
-      parts.push(`${b.name}×1${gar}`);
-    }
-    return parts.join(' / ') || '无';
+  const deploySide = (side: 'a' | 'b', lines: readonly Sim2dSummaryLine[], bList: Sim2dSummary['a']['buildings']) => {
+    const items = buildSim2dDeployItems(lines, bList);
+    return (
+      <div className={`mix-deploy-side${side === 'b' ? ' is-b' : ''}`} data-t={`mix-deploy-${side}`}>
+        <span className="mix-deploy-side-label">{side.toUpperCase()} 方</span>
+        <dl className="mix-deploy-list">
+          {items.length ? (
+            items.map((item) => (
+              <div className="mix-deploy-row" key={`${item.layer}-${item.kind === 'field' ? `r${item.origRowIndex}` : `b${item.buildingIndex}`}`}>
+                <dt>{item.layer}</dt>
+                <dd>
+                  <span>
+                    {item.name}
+                    {item.kind === 'building' && (
+                      <>
+                        {' '}
+                        <span className="num nw">×1</span>
+                        {(item.garrisonInitial > 0 || item.relicCount > 0) && (
+                          <>
+                            （
+                            {item.garrisonInitial > 0 && (
+                              <>
+                                驻军 <span className="num nw">{item.garrisonInitial}</span>
+                              </>
+                            )}
+                            {item.garrisonInitial > 0 && item.relicCount > 0 && ' · '}
+                            {item.relicCount > 0 && (
+                              <>
+                                圣物 <span className="num nw">{item.relicCount}</span>
+                              </>
+                            )}
+                            ）
+                          </>
+                        )}
+                      </>
+                    )}
+                  </span>
+                  {item.kind === 'field' && <span className="mix-deploy-meta num nw">第 {item.origRowIndex + 1} 行</span>}
+                </dd>
+              </div>
+            ))
+          ) : (
+            <div className="mix-deploy-row">
+              <dt>无</dt>
+              <dd />
+            </div>
+          )}
+        </dl>
+      </div>
+    );
   };
   return (
     <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 混编仿真摘要">
@@ -308,10 +352,10 @@ export function Sim2dMixedSummary({
         <Card title="接敌与远程先手">
           <Sim2dOpeningBlock summary={summary} opening={opening} />
         </Card>
-        <Card title="阵型行序与2D交锋">
-          <p>A · {sideFormationText(a, summary.a.buildings)}</p>
-          <p>B · {sideFormationText(b, summary.b.buildings)}</p>
-          <p className="contact-order-note">2D 战场按行序分层布阵，前排先接敌承伤、后排自动包抄或越排射击，终局战损与下方战损表严格同源。</p>
+        <Card title="2D 初始布阵（从前到后）">
+          {deploySide('a', a, summary.a.buildings)}
+          {deploySide('b', b, summary.b.buildings)}
+          <p className="contact-order-note">近战在远程前，同类按行序布阵。行号便于核对战损，不决定受击顺序。</p>
         </Card>
       </div>
       <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>
