@@ -11,6 +11,7 @@ import type { SandboxBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
 import { Icon } from '../../../shared/ui/Icon';
 import { formatCashflowLabel } from './sandboxCashflowLabel';
+import { ScrollRegion } from './ScrollRegion';
 import { AGE_FULL_ZH } from '../timelineChartModel';
 
 const VIL_BUCKETS = [
@@ -56,7 +57,7 @@ function aggregateRecentKeyEvents(events: SandboxBaseStateAt['recentKeyEvents'],
     item.lastSeq = Math.max(item.lastSeq, ev.seq);
     byLabel.set(key, item);
   }
-  return [...byLabel.entries()].map(([key, item]) => ({ key, ...item })).sort((a, b) => a.lastSeq - b.lastSeq);
+  return [...byLabel.entries()].map(([key, item]) => ({ key, ...item })).sort((a, b) => b.lastSeq - a.lastSeq);
 }
 
 export interface SandboxBaseStageProps {
@@ -90,19 +91,20 @@ function SandboxStepBar({
     : [];
 
   return (
-    <div className="sbx-base-step-bar" tabIndex={0} aria-label="当前步骤说明">
-      <span className="sbx-base-step-tag num nw">第 {step.displayStepNo} 步</span>
-      <span className="sbx-base-step-note">{step.noteZh || '村民分配'}</span>
-      {deltaParts.length > 0 && (
-        <span className="sbx-base-delta" data-testid="sbx-base-vil-delta">
-          比上一步：
-          {deltaParts.map((part) => (
-            <span key={part} className="num nw">
-              {part}
-            </span>
-          ))}
-        </span>
-      )}
+    <div className="sbx-base-step-bar">
+      <ScrollRegion className="sbx-base-step-copy" label="当前步骤说明" resetKey={step.stepIndex}>
+        <span className="sbx-base-step-tag num nw">第 {step.displayStepNo} 步</span> <span className="sbx-base-step-note">{step.noteZh || '村民分配'}</span>
+        {deltaParts.length > 0 && (
+          <span className="sbx-base-delta" data-testid="sbx-base-vil-delta">
+            比上一步：
+            {deltaParts.map((part) => (
+              <span key={part} className="num nw">
+                {part}
+              </span>
+            ))}
+          </span>
+        )}
+      </ScrollRegion>
       {sameTickSiblings.length > 1 && (
         <div className="sbx-base-sametick" data-testid="sbx-base-same-tick">
           <span>
@@ -233,7 +235,7 @@ export function SandboxBaseStage({
           <div className="sbx-bldg-cols">
             <div className="sbx-bldg-group">
               <span className="sbx-sub-kicker">待建</span>
-              <div className="sbx-bldg-list-slot" tabIndex={0} aria-label="待建建筑列表">
+              <ScrollRegion className="sbx-bldg-list-slot" label="待建建筑列表">
                 {pendingBuildings.length > 0 ? (
                   <div className="sbx-chip-list">
                     {pendingBuildings.map((b) => (
@@ -246,11 +248,11 @@ export function SandboxBaseStage({
                 ) : (
                   <span className="sbx-muted-empty">无</span>
                 )}
-              </div>
+              </ScrollRegion>
             </div>
             <div className="sbx-bldg-group">
               <span className="sbx-sub-kicker">施工中</span>
-              <div className="sbx-bldg-list-slot" tabIndex={0} aria-label="施工建筑列表">
+              <ScrollRegion className="sbx-bldg-list-slot" label="施工建筑列表">
                 {activeBuildings.length > 0 ? (
                   <div className="sbx-chip-list">
                     {activeBuildings.map((b) => (
@@ -263,11 +265,11 @@ export function SandboxBaseStage({
                 ) : (
                   <span className="sbx-muted-empty">无</span>
                 )}
-              </div>
+              </ScrollRegion>
             </div>
             <div className="sbx-bldg-group">
               <span className="sbx-sub-kicker">已建成</span>
-              <div className="sbx-bldg-list-slot" tabIndex={0} aria-label="已建成建筑列表">
+              <ScrollRegion className="sbx-bldg-list-slot" label="已建成建筑列表">
                 {doneBuildings.length > 0 ? (
                   <div className="sbx-chip-list">
                     {doneBuildings.map((b) => (
@@ -280,7 +282,7 @@ export function SandboxBaseStage({
                 ) : (
                   <span className="sbx-muted-empty">无</span>
                 )}
-              </div>
+              </ScrollRegion>
             </div>
           </div>
         </div>
@@ -295,7 +297,7 @@ export function SandboxBaseStage({
               人口 {base.popUsed}/{base.popCap} · 已成军 {base.combatArmyDone} · 可战 {base.fightableCount}
             </span>
           </div>
-          <div className="sbx-army-list-slot" tabIndex={0} aria-label="军队生产列表">
+          <ScrollRegion className="sbx-army-list-slot" label="军队生产列表">
             {base.units.length > 0 ? (
               <div className="sbx-army-rows">
                 {base.units.map((u) => {
@@ -315,7 +317,7 @@ export function SandboxBaseStage({
             ) : (
               <p className="sbx-muted-empty">此刻暂无非村民军事或辅助单位队列与成军。</p>
             )}
-          </div>
+          </ScrollRegion>
           <p className="sbx-scout-note">
             {base.startingScoutCount > 0 ? (
               <>
@@ -332,8 +334,13 @@ export function SandboxBaseStage({
       <div className="sbx-instant-box" data-testid="sbx-base-instant-events">
         <div className="sbx-instant-head">
           <span className="sbx-sub-kicker">近 5 秒关键结算</span>
+          <span className="sbx-instant-count num nw">共 {recentKeyEvents.length} 项</span>
         </div>
-        <div className="sbx-instant-scroll" tabIndex={0} aria-label="近期关键结算列表">
+        <ScrollRegion
+          className="sbx-instant-scroll"
+          label="近期关键结算列表"
+          resetKey={recentKeyEvents.map((ev) => `${ev.key}:${ev.count}:${ev.lastSeq}`).join('|')}
+        >
           {recentKeyEvents.length > 0 ? (
             <ul className="sbx-instant-list">
               {recentKeyEvents.map((ev) => {
@@ -352,7 +359,7 @@ export function SandboxBaseStage({
           ) : (
             <p className="sbx-muted-empty">近 5 秒暂无建造、训练、研究或交易结算；采集交存见资源区。</p>
           )}
-        </div>
+        </ScrollRegion>
       </div>
     </section>
   );

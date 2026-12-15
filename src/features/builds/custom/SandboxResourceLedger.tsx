@@ -12,6 +12,7 @@ import { computeRollingResourceLedger, type RollingResourceLedger } from '../../
 import { StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { formatCashflowLabel } from './sandboxCashflowLabel';
+import { ScrollRegion } from './ScrollRegion';
 
 const RES_META: readonly { readonly key: Res; readonly zh: string; readonly short: string }[] = [
   { key: 'food', zh: '食物', short: '食' },
@@ -134,7 +135,12 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, onSeekSec
       </div>
 
       {activeLedger && activeMeta && (
-        <div className="sbx-res-detail" data-testid={`sbx-res-detail-${activeMeta.key}`} tabIndex={0} aria-label={`${activeMeta.zh}收支核账明细`}>
+        <ScrollRegion
+          className={`sbx-res-detail${showAllEvents ? ' is-events-open' : ''}`}
+          testId={`sbx-res-detail-${activeMeta.key}`}
+          label={`${activeMeta.zh}收支核账明细`}
+          resetKey={`${activeMeta.key}:${showAllEvents ? 'events' : 'summary'}`}
+        >
           <div className="sbx-res-detail-head">
             <strong>
               {activeMeta.zh}收支核账（
@@ -279,7 +285,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, onSeekSec
               )}
             </>
           )}
-        </div>
+        </ScrollRegion>
       )}
     </section>
   );
