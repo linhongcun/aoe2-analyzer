@@ -57,6 +57,8 @@ export interface SandboxStepListProps {
   readonly onSelectStep: (stepIndex: number | null) => void;
   readonly onSeekKeepStep: (sec: number, announce: string) => void;
   readonly practiceDecoration?: SandboxPracticeStepDecoration;
+  readonly curveCommitNonce?: number;
+  readonly onCurveAnchorRelease?: () => void;
 }
 
 export function SandboxStepList(props: SandboxStepListProps) {
@@ -80,9 +82,25 @@ export function SandboxStepList(props: SandboxStepListProps) {
     onSelectStep,
     onSeekKeepStep,
     practiceDecoration,
+    curveCommitNonce = 0,
+    onCurveAnchorRelease,
   } = props;
 
   const listWrapRef = useRef<HTMLDivElement | null>(null);
+  const seenCurveCommitNonceRef = useRef(curveCommitNonce);
+  const releaseCurveAnchor = () => onCurveAnchorRelease?.();
+  const selectStepFromList = (stepIndex: number | null) => {
+    releaseCurveAnchor();
+    onSelectStep(stepIndex);
+  };
+  const changeFilterFromList = (next: SandboxStepFilter) => {
+    releaseCurveAnchor();
+    onFilterChange(next);
+  };
+  const seekKeepStepFromList = (sec: number, announce: string) => {
+    releaseCurveAnchor();
+    onSeekKeepStep(sec, announce);
+  };
   const badSteps = useMemo(() => new Set(timeline.steps.filter((s) => s.anomalies.length > 0).map((s) => s.index)), [timeline.steps]);
   const visibleSteps = useMemo(
     () => (filter === 'key' ? orderedSteps.filter((s) => s.isKeyNode) : orderedSteps),
@@ -108,13 +126,17 @@ export function SandboxStepList(props: SandboxStepListProps) {
 
   // 自动跟随当前高亮步
   useEffect(() => {
+    if (seenCurveCommitNonceRef.current !== curveCommitNonce) {
+      seenCurveCommitNonceRef.current = curveCommitNonce;
+      return;
+    }
     if (!autoFollow || practiceDecoration || activeHighlightIndex === null) return;
     const el = listWrapRef.current?.querySelector<HTMLElement>(`[data-step="${activeHighlightIndex}"] .tl-step`);
     if (!el) return;
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [autoFollow, practiceDecoration, activeHighlightIndex]);
+  }, [autoFollow, practiceDecoration, activeHighlightIndex, curveCommitNonce]);
 
   useEffect(() => {
     const current = practiceDecoration?.currentStepIndex;
@@ -132,7 +154,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
   const handleRowKeyDown = (e: KeyboardEvent<HTMLButtonElement>, stepIndex: number) => {
     if (e.key === 'Escape') {
       e.preventDefault();
-      onSelectStep(null);
+      selectStepFromList(null);
       return;
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -148,7 +170,8 @@ export function SandboxStepList(props: SandboxStepListProps) {
 
   const scrollToActiveRow = () => {
     if (activeHighlightIndex === null) return;
-    if (hiddenSelectedItem) onFilterChange('all');
+    releaseCurveAnchor();
+    if (hiddenSelectedItem) changeFilterFromList('all');
     requestAnimationFrame(() => {
       const el = listWrapRef.current?.querySelector<HTMLElement>(`[data-step="${activeHighlightIndex}"] .tl-step`);
       el?.scrollIntoView({ block: 'center' });
@@ -176,9 +199,11 @@ export function SandboxStepList(props: SandboxStepListProps) {
       className="sbx-steps-wrap"
       data-testid="sbx-step-list"
       onWheel={() => {
+        releaseCurveAnchor();
         if (autoFollow) onAutoFollowChange(false);
       }}
       onTouchStart={() => {
+        releaseCurveAnchor();
         if (practiceDecoration && autoFollow) onAutoFollowChange(false);
       }}
     >
@@ -200,7 +225,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
                 tabIndex={on ? 0 : -1}
                 className={`sbx-filter-btn${on ? ' is-on' : ''}`}
                 data-testid={`sbx-filter-${opt.id}`}
-                onClick={() => { if (practiceDecoration) onAutoFollowChange(false); onFilterChange(opt.id); }}
+                onClick={() => { if (practiceDecoration) onAutoFollowChange(false); changeFilterFromList(opt.id); }}
               >
                 {opt.label}
               </button>
@@ -214,7 +239,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
             aria-checked={autoFollow}
             className={`sbx-follow-switch${autoFollow ? ' is-on' : ''}`}
             data-testid="sbx-autofollow-switch"
-            onClick={() => onAutoFollowChange(!autoFollow)}
+            onClick={() => { releaseCurveAnchor(); onAutoFollowChange(!autoFollow); }}
           >
             <span>{practiceDecoration ? '跟随任务' : '自动跟随'}</span>
           </button>
@@ -236,7 +261,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
             className="sbx-reveal-hidden-btn"
             data-testid="sbx-reveal-hidden-btn"
             onClick={() => {
-              onFilterChange('all');
+              changeFilterFromList('all');
               requestAnimationFrame(() => {
                 listWrapRef.current
                   ?.querySelector<HTMLElement>(`[data-step="${hiddenSelectedItem.stepIndex}"] .tl-step`)
@@ -278,7 +303,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
                     type="button"
                     className="tl-step"
                     onKeyDown={(e) => handleRowKeyDown(e, i)}
-                    onClick={() => { if (practiceDecoration) onAutoFollowChange(false); onSelectStep(isSelected ? null : i); }}
+                    onClick={() => { if (practiceDecoration) onAutoFollowChange(false); selectStepFromList(isSelected ? null : i); }}
                     aria-expanded={isSelected}
                   >
                     <span className="tl-num i">{item.displayStepNo}</span>
@@ -352,7 +377,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
                                 type="button"
                                 className={`sbx-sib-btn num nw${sib.stepIndex === i ? ' is-on' : ''}`}
                                 aria-pressed={sib.stepIndex === i}
-                                onClick={() => { if (practiceDecoration) onAutoFollowChange(false); onSelectStep(sib.stepIndex); }}
+                                onClick={() => { if (practiceDecoration) onAutoFollowChange(false); selectStepFromList(sib.stepIndex); }}
                               >
                                 第 {sib.displayStepNo} 步
                               </button>
@@ -374,7 +399,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
                                 className={`sbx-subev-btn${isAt ? ' is-on' : ''}`}
                                 data-subev-kind={ev.kind}
                                 aria-pressed={isAt}
-                                onClick={() => onSeekKeepStep(ev.atSec, `已定位第 ${item.displayStepNo} 步${ev.labelZh}，${clock}`)}
+                                onClick={() => seekKeepStepFromList(ev.atSec, `已定位第 ${item.displayStepNo} 步${ev.labelZh}，${clock}`)}
                               >
                                 <span>{ev.labelZh}</span> <span className="num nw">{clock}</span>
                               </button>
@@ -393,7 +418,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
                         effectiveEndSec={effectiveEndSec}
                         currentStock={currentStock}
                         core={core}
-                        onSeekKeepStep={onSeekKeepStep}
+                        onSeekKeepStep={seekKeepStepFromList}
                       />
 
                       <div className="sbx-detail-meta">
@@ -481,7 +506,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
                 <ol>
                   {g.map((event, idx) => (
                     <li key={`${event.from}-${event.to}-${event.tcSlot ?? 0}-${idx}`}>
-                      <button type="button" onClick={() => onSelectStep(event.step)}>
+                      <button type="button" onClick={() => selectStepFromList(event.step)}>
                         村民 {idx + 1} · <span className="nw">约 {mmss(event.from)}–{mmss(event.to)}</span> · 第 {event.step + 1} 步
                       </button>
                     </li>

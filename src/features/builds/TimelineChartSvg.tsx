@@ -39,9 +39,9 @@ interface TimelineChartSvgProps {
   readonly selectedStep: number | null;
   readonly activeSec: number;
   readonly activeSample: TimelineSeriesSample;
-  readonly cursorMode: 'default' | 'hover' | 'locked';
-  readonly onHoverSec: (sec: number | null) => void;
-  readonly onLockSec: (sec: number) => void;
+  readonly cursorMode: 'default' | 'hover' | 'drag' | 'locked';
+  readonly onPreviewSec: (sec: number | null, kind?: 'hover' | 'drag') => void;
+  readonly onCommitSec: (sec: number) => void;
   readonly onKeyStep: (action: ChartKeyAction) => void;
 }
 
@@ -76,8 +76,8 @@ export function TimelineChartSvg({
   activeSec,
   activeSample,
   cursorMode,
-  onHoverSec,
-  onLockSec,
+  onPreviewSec,
+  onCommitSec,
   onKeyStep,
 }: TimelineChartSvgProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -197,15 +197,23 @@ export function TimelineChartSvg({
     return Math.round(Math.max(0, Math.min(series.endSec, frac * axisEnd)) * 10) / 10;
   };
 
+  const releaseCapture = (e: PointerEvent<SVGSVGElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // 忽略合成事件或不支持捕获的环境
+    }
+  };
+
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.pointerType === 'mouse') {
-      dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'horizontal', isMouse: true };
+    wrapRef.current?.focus({ preventScroll: true });
+    const isMouse = e.pointerType === 'mouse';
+    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: isMouse ? 'horizontal' : 'none', isMouse };
+    if (isMouse) {
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 合成事件兜底 */ }
-      onLockSec(secFromClientX(e.clientX, e.currentTarget));
-      return;
+      onPreviewSec(secFromClientX(e.clientX, e.currentTarget), 'drag');
     }
-    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'none', isMouse: false };
   };
 
   const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
@@ -223,11 +231,11 @@ export function TimelineChartSvg({
         d.locked = 'horizontal';
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 合成事件兜底 */ }
       }
-      onLockSec(secFromClientX(e.clientX, e.currentTarget));
+      onPreviewSec(secFromClientX(e.clientX, e.currentTarget), 'drag');
       return;
     }
     if (e.pointerType === 'mouse' && cursorMode !== 'locked') {
-      onHoverSec(secFromClientX(e.clientX, e.currentTarget));
+      onPreviewSec(secFromClientX(e.clientX, e.currentTarget), 'hover');
     }
   };
 
@@ -235,10 +243,23 @@ export function TimelineChartSvg({
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    if (!d.isMouse && d.locked === 'none' && e.type === 'pointerup') {
-      onLockSec(secFromClientX(e.clientX, e.currentTarget));
+    if (e.type === 'pointercancel') {
+      onPreviewSec(null);
+      releaseCapture(e);
+      return;
     }
-    try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 忽略 */ }
+    if (d.locked === 'horizontal' || (!d.isMouse && d.locked === 'none')) {
+      onPreviewSec(null);
+      onCommitSec(secFromClientX(e.clientX, e.currentTarget));
+    }
+    releaseCapture(e);
+  };
+
+  const handleLostPointerCapture = (e: PointerEvent<SVGSVGElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    onPreviewSec(null);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -298,9 +319,10 @@ export function TimelineChartSvg({
         height={SVG_H}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerLeave={(e) => { if (e.pointerType === 'mouse' && cursorMode !== 'locked') onHoverSec(null); }}
+        onPointerLeave={(e) => { if (!dragRef.current && e.pointerType === 'mouse' && cursorMode !== 'locked') onPreviewSec(null); }}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={handleLostPointerCapture}
       >
         <defs>
           <pattern id={`${uid}-warn`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

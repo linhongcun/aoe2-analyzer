@@ -26,6 +26,7 @@ import {
   type ChartSeriesSpec,
   type VillagerShape,
 } from './timelineChartModel';
+import { enumerateNonGatherMeasureStates, enumerateTimelineContextMeasureStates } from './timelineReadoutModel';
 import { RES_ZH, mmss, type RowKey, type TimelineView } from './timelineModel';
 import './timeline-labels.css';
 import './harassment.css';
@@ -113,10 +114,8 @@ export function TimelineChart({
   chartMode = 'legacy',
   onSelectStep,
   controlledSec,
-  controlledHoverSec,
   isControlledLocked,
   onSeekSec,
-  onHoverChange,
   onUnlockCursor,
   onAnnounce,
   prefs,
@@ -130,10 +129,8 @@ export function TimelineChart({
   chartMode?: 'legacy' | 'custom';
   onSelectStep?: (step: number) => void;
   controlledSec?: number;
-  controlledHoverSec?: number | null;
   isControlledLocked?: boolean;
   onSeekSec?: (sec: number) => void;
-  onHoverChange?: (sec: number | null) => void;
   onUnlockCursor?: () => void;
   onAnnounce?: (text: string) => void;
   prefs?: TimelineChartPrefs;
@@ -145,7 +142,7 @@ export function TimelineChart({
   const [localShape, setLocalShape] = useState<VillagerShape>('step');
   const [localShowTotalVils, setLocalShowTotalVils] = useState(true);
   const [localHiddenByDim, setLocalHiddenByDim] = useState<Record<ChartDim, readonly string[]>>(EMPTY_HIDDEN);
-  const [hoverSec, setHoverSec] = useState<number | null>(null);
+  const [preview, setPreview] = useState<{ readonly sec: number; readonly kind: 'hover' | 'drag' } | null>(null);
   const [lockedSec, setLockedSec] = useState<number | null>(null);
   const [whiteboardHint, setWhiteboardHint] = useState(false);
   const [srLive, setSrLive] = useState('');
@@ -173,7 +170,7 @@ export function TimelineChart({
       setLocalShowTotalVils(true);
       setLocalHiddenByDim(EMPTY_HIDDEN);
     }
-    setHoverSec(null);
+    setPreview(null);
     setLockedSec(null);
     setWhiteboardHint(false);
     setSrLive('');
@@ -195,15 +192,13 @@ export function TimelineChart({
     : lockedSec !== null && lockedSec <= series.endSec + 1e-6
       ? lockedSec
       : null;
-  const effectiveHoverSec = isControlled
-    ? (controlledHoverSec ?? null)
-    : hoverSec !== null && hoverSec <= series.endSec + 1e-6
-      ? hoverSec
-      : null;
+  const effectivePreviewSec = preview !== null && preview.sec <= series.endSec + 1e-6 ? preview.sec : null;
   const defaultCursor = useMemo(() => resolveDefaultCursor(v, series), [v, series]);
-  const activeSec = isControlled ? (effectiveHoverSec !== null && !isControlledLocked ? effectiveHoverSec : controlledSec!) : (effectiveLockedSec ?? effectiveHoverSec ?? defaultCursor.sec);
-  const cursorMode: 'default' | 'hover' | 'locked' =
-    effectiveLockedSec !== null ? 'locked' : effectiveHoverSec !== null ? 'hover' : 'default';
+  const activeSec = isControlled
+    ? (effectivePreviewSec ?? effectiveLockedSec ?? controlledSec!)
+    : (effectivePreviewSec ?? effectiveLockedSec ?? defaultCursor.sec);
+  const cursorMode: 'default' | 'hover' | 'drag' | 'locked' =
+    effectivePreviewSec !== null && preview ? preview.kind : effectiveLockedSec !== null ? 'locked' : 'default';
 
   const activeSample = useMemo(
     () => findTimelineSeriesSampleAt(series.samples, activeSec) ?? series.samples[0]!,
@@ -213,6 +208,11 @@ export function TimelineChart({
   const harassWindows = useMemo(() => tl.harassmentReport?.windows ?? [], [tl.harassmentReport]);
   const contextBn = useMemo(() => findContextBottleneck(v, activeSec), [v, activeSec]);
   const contextHarass = useMemo(() => findContextHarassWindows(harassWindows, activeSec), [harassWindows, activeSec]);
+  const nonGatherMeasureStates = useMemo(
+    () => (features.hasNonGathering ? enumerateNonGatherMeasureStates(series.samples) : []),
+    [features.hasNonGathering, series.samples],
+  );
+  const contextMeasureStates = useMemo(() => enumerateTimelineContextMeasureStates(v, harassWindows), [v, harassWindows]);
   const finiteAges = useMemo(() => getFiniteAges(v), [v]);
   const hasHorizonExt = series.endSec > series.landingEndSec + 10;
   const inHorizonTail = hasHorizonExt && activeSec > series.landingEndSec + 0.5;
@@ -244,19 +244,17 @@ export function TimelineChart({
   };
 
   const commitLock = (sec: number) => {
+    setPreview(null);
     if (isControlled) onSeekSec!(sec);
     else setLockedSec(sec);
   };
-  const commitHover = (sec: number | null) => {
-    if (isControlled) onHoverChange?.(sec);
-    else setHoverSec(sec);
+  const commitPreview = (sec: number | null, kind: 'hover' | 'drag' = 'hover') => {
+    setPreview(sec !== null && sec <= series.endSec + 1e-6 ? { sec, kind } : null);
   };
   const commitUnlock = () => {
+    setPreview(null);
     if (isControlled) onUnlockCursor?.();
-    else {
-      setLockedSec(null);
-      setHoverSec(null);
-    }
+    else setLockedSec(null);
   };
   const announceLive = (msg: string) => {
     setSrLive(msg);
@@ -350,23 +348,7 @@ export function TimelineChart({
           )}
         </div>
 
-        {/* 分区 2：跨维度实时读数条 */}
-        <TimelineChartReadout
-          dim={dim}
-          activeSec={activeSec}
-          sample={activeSample}
-          features={features}
-          cursorMode={cursorMode}
-          defaultBadgeZh={defaultCursor.badgeZh}
-          inHorizonTail={inHorizonTail}
-          isTimeout={v.timeout || Number.isFinite(v.tOut)}
-          contextBn={contextBn}
-          contextHarass={contextHarass}
-          onUnlock={commitUnlock}
-          onSelectStep={onSelectStep}
-        />
-
-        {/* 分区 3：画布外上方主卡点独立跳步胶囊 */}
+        {/* 分区 2：画布外上方方案级主卡点独立跳步胶囊 */}
         {tagged && (
           <div className="tlc-top-rail">
             <button
@@ -388,7 +370,7 @@ export function TimelineChart({
           </div>
         )}
 
-        {/* 分区 4：SVG 实算曲线与底部紧凑事件微轨 */}
+        {/* 分区 3：SVG 实算曲线与底部紧凑事件微轨 */}
         <TimelineChartSvg
           dim={dim}
           shape={shape}
@@ -403,9 +385,28 @@ export function TimelineChart({
           activeSec={activeSec}
           activeSample={activeSample}
           cursorMode={cursorMode}
-          onHoverSec={commitHover}
-          onLockSec={commitLock}
+          onPreviewSec={commitPreview}
+          onCommitSec={commitLock}
           onKeyStep={handleKeyStep}
+        />
+
+        {/* 分区 4：画布正下方跨维度读数面板 */}
+        <TimelineChartReadout
+          dim={dim}
+          activeSec={activeSec}
+          sample={activeSample}
+          features={features}
+          cursorMode={cursorMode}
+          defaultBadgeZh={defaultCursor.badgeZh}
+          hasHorizonExt={hasHorizonExt}
+          inHorizonTail={inHorizonTail}
+          isTimeout={v.timeout || Number.isFinite(v.tOut)}
+          contextBn={contextBn}
+          contextHarass={contextHarass}
+          nonGatherMeasureStates={nonGatherMeasureStates}
+          contextMeasureStates={contextMeasureStates}
+          onUnlock={commitUnlock}
+          onSelectStep={onSelectStep}
         />
 
         {/* 分区 5：底部交互图例、防白板提示与估算栏 */}
