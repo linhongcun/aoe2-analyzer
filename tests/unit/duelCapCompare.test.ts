@@ -21,6 +21,7 @@ import { buildDuelCapPatchSearch, duelCapActionLabel } from '../../src/features/
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { buildMixedFallbackOutcome } from '../../src/features/duel/logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+// @ts-expect-error CI policy is a native Node module without a declaration.
 import { duelCssOnly } from '../../scripts/ci-scope.mjs';
 import { ctx } from './helpers';
 
