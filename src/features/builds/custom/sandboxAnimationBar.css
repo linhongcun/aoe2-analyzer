@@ -84,7 +84,7 @@
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   height: 76px;
   padding: var(--space-2) var(--space-3);
@@ -299,7 +299,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 6px;
-  height: 78px;
+  height: 92px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
@@ -694,6 +694,11 @@
   #builds.pane .sbx-tbtn,
   #builds.pane .sbx-marker-btn {
     font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  #builds.pane .sbx-base-step-bar {
+    height: 120px;
   }
 }
 @media (max-width: 380px) {
