@@ -20,13 +20,25 @@ export type AxisMeasure = {
   heightUpper?: number;
   thresholdCrossed: boolean;
 };
+export type RectMeasure = { x: number; y: number; width: number; height: number; left: number; right: number; top: number; bottom: number };
 export type TargetMeasure = {
   key: string;
   accessibleName: string;
-  rect: { x: number; y: number; width: number; height: number; left: number; right: number; top: number; bottom: number };
+  rect: RectMeasure;
   horizontal: AxisMeasure;
   vertical: AxisMeasure;
   passLower44: boolean;
+};
+export type SeparatorMeasure = {
+  key: 'left' | 'right';
+  start: number;
+  end: number;
+  width: number;
+  hitCount: number;
+  badCount: number;
+  badHits: { x: number; target: ElementDesc | null }[];
+  endHitNext: boolean;
+  endTarget: ElementDesc | null;
 };
 export type StepperMeasure = {
   inputId: string;
@@ -35,7 +47,9 @@ export type StepperMeasure = {
   visualViewportScale: number;
   scrollX: number;
   scrollY: number;
+  groupRect: RectMeasure;
   styles: Record<string, string>;
+  separators: SeparatorMeasure[];
   targets: TargetMeasure[];
 };
 
@@ -44,7 +58,9 @@ export async function measureStepper(page: Page): Promise<StepperMeasure> {
     .locator('.train-total-page .train-total-row .qty-stepper')
     .first()
     .evaluate((group) => {
-      const STEP = 1 / 65536;
+      const COARSE_STEP = 0.25;
+      const FINE_STEP = 1 / 256;
+      const SEPARATOR_STEP = 1 / 64;
       const bits = new ArrayBuffer(8);
       const f64 = new Float64Array(bits);
       const u64 = new BigUint64Array(bits);
@@ -53,8 +69,8 @@ export async function measureStepper(page: Page): Promise<StepperMeasure> {
         if (x === direction) return direction;
         if (x === 0) return direction > 0 ? Number.MIN_VALUE : -Number.MIN_VALUE;
         f64[0] = x;
-        if (direction > x === x > 0) u64[0] += 1n;
-        else u64[0] -= 1n;
+        if (direction > x === x > 0) u64[0] = u64[0]! + 1n;
+        else u64[0] = u64[0]! - 1n;
         return f64[0];
       };
       const describe = (el: Element | null): ElementDesc | null => {
@@ -68,9 +84,12 @@ export async function measureStepper(page: Page): Promise<StepperMeasure> {
         });
         return { ...one(el), control: control ? one(control) : null };
       };
+      const elementAt = (x: number, y: number) => {
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
+        return document.elementFromPoint(x, y);
+      };
       const hitTarget = (el: Element, x: number, y: number) => {
-        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return { hit: false, target: null as Element | null };
-        const hit = document.elementFromPoint(x, y);
+        const hit = elementAt(x, y);
         return { hit: Boolean(hit && (hit === el || el.contains(hit))), target: hit };
       };
       const scanDirection = (el: Element, rect: DOMRect, horizontal: boolean, direction: -1 | 1): ScanDirection => {
@@ -79,45 +98,36 @@ export async function measureStepper(page: Page): Promise<StepperMeasure> {
         const fixed = horizontal ? cy : cx;
         const center = horizontal ? cx : cy;
         const at = (pos: number) => (horizontal ? hitTarget(el, pos, fixed) : hitTarget(el, fixed, pos));
-        if (!at(center).hit)
-          return {
-            error: 'center-not-hit',
-            lastHit: NaN,
-            firstMiss: NaN,
-            adjacentRepresentable: false,
-            rehitAfterMiss: false,
-            firstMissTarget: null,
-            verifyLastHitHit: false,
-            verifyFirstMissHit: true,
-          };
+        const errorResult = (error: string): ScanDirection => ({
+          error,
+          lastHit: NaN,
+          firstMiss: NaN,
+          adjacentRepresentable: false,
+          rehitAfterMiss: false,
+          firstMissTarget: null,
+          verifyLastHitHit: false,
+          verifyFirstMissHit: true,
+        });
+        if (!at(center).hit) return errorResult('center-not-hit');
         let coarseHit = center;
         let coarseMiss: number | null = null;
-        for (let step = 1; step <= 260; step += 1) {
-          const pos = center + direction * step;
+        const maxCoarseSteps = Math.ceil(260 / COARSE_STEP);
+        for (let step = 1; step <= maxCoarseSteps; step += 1) {
+          const pos = center + direction * step * COARSE_STEP;
           if (at(pos).hit) coarseHit = pos;
           else {
             coarseMiss = pos;
             break;
           }
         }
-        if (coarseMiss === null)
-          return {
-            error: 'no-miss-within-260px',
-            lastHit: NaN,
-            firstMiss: NaN,
-            adjacentRepresentable: false,
-            rehitAfterMiss: false,
-            firstMissTarget: null,
-            verifyLastHitHit: false,
-            verifyFirstMissHit: true,
-          };
+        if (coarseMiss === null) return errorResult('no-miss-within-260px');
         let sampledLastHit = coarseHit;
         let sampledFirstMiss: number | null = null;
         let firstMissTarget: Element | null = null;
         let rehitAfterMiss = false;
-        const maxSteps = Math.ceil(Math.abs(coarseMiss - coarseHit) / STEP) + 2;
-        for (let i = 0; i <= maxSteps; i += 1) {
-          const pos = coarseHit + direction * i * STEP;
+        const maxFineSteps = Math.ceil(Math.abs(coarseMiss - coarseHit) / FINE_STEP) + 2;
+        for (let i = 0; i <= maxFineSteps; i += 1) {
+          const pos = coarseHit + direction * i * FINE_STEP;
           if ((direction > 0 && pos > coarseMiss) || (direction < 0 && pos < coarseMiss)) break;
           const probe = at(pos);
           if (probe.hit) {
@@ -155,6 +165,10 @@ export async function measureStepper(page: Page): Promise<StepperMeasure> {
           verifyFirstMissHit: at(firstMiss).hit,
         };
       };
+      const readRect = (el: Element): RectMeasure => {
+        const rect = el.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      };
       const measureElement = (el: Element, key: string): TargetMeasure => {
         const rect = el.getBoundingClientRect();
         const hn = scanDirection(el, rect, true, -1);
@@ -168,33 +182,104 @@ export async function measureStepper(page: Page): Promise<StepperMeasure> {
         return {
           key,
           accessibleName: el.getAttribute('aria-label') ?? el.id ?? el.tagName,
-          rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+          rect: readRect(el),
           horizontal: { negative: hn, positive: hp, widthLower, widthUpper, thresholdCrossed: widthLower < 44 && widthUpper >= 44 },
           vertical: { negative: vn, positive: vp, heightLower, heightUpper, thresholdCrossed: heightLower < 44 && heightUpper >= 44 },
           passLower44: widthLower >= 44 && heightLower >= 44,
         };
       };
+      const measureSeparator = (key: 'left' | 'right', start: number, end: number, next: Element, y: number): SeparatorMeasure => {
+        const badHits: { x: number; target: ElementDesc | null }[] = [];
+        let badCount = 0;
+        let hitCount = 0;
+        const steps = Math.max(1, Math.ceil((end - start) / SEPARATOR_STEP));
+        for (let i = 0; i < steps; i += 1) {
+          const x = start + i * SEPARATOR_STEP;
+          if (x >= end) continue;
+          hitCount += 1;
+          const hit = elementAt(x, y);
+          const inGroup = Boolean(hit && (hit === group || group.contains(hit)));
+          const childControl = hit?.closest('.qty-stepper-btn,.qty-stepper-input');
+          if (!inGroup || childControl) {
+            badCount += 1;
+            if (badHits.length < 8) badHits.push({ x, target: describe(hit) });
+          }
+        }
+        const endHit = elementAt(end, y);
+        return {
+          key,
+          start,
+          end,
+          width: end - start,
+          hitCount,
+          badCount,
+          badHits,
+          endHitNext: Boolean(endHit && (endHit === next || next.contains(endHit))),
+          endTarget: describe(endHit),
+        };
+      };
       const input = group.querySelector('input.qty-stepper-input');
-      if (!input) throw new Error('missing train-total stepper input');
-      const styles = getComputedStyle(group);
       const firstButton = group.children[0];
+      const inputChild = group.children[1];
       const lastButton = group.children[2];
+      if (!input || !firstButton || !inputChild || !lastButton) throw new Error('missing train-total stepper segment');
+      const styles = getComputedStyle(group);
+      const firstButtonBefore = getComputedStyle(firstButton, '::before');
+      const firstIcon = firstButton.querySelector('.ic');
+      const groupRect = readRect(group);
+      const decRect = readRect(firstButton);
+      const inputRect = readRect(inputChild);
+      const incRect = readRect(lastButton);
+      const separatorY = (groupRect.top + groupRect.bottom) / 2;
+      const groupBefore = getComputedStyle(group, '::before');
+      const groupAfter = getComputedStyle(group, '::after');
       return {
         inputId: input.id,
         viewport: { width: innerWidth, height: innerHeight },
         devicePixelRatio,
-        visualViewportScale: visualViewport.scale,
+        visualViewportScale: visualViewport?.scale ?? 1,
         scrollX,
         scrollY,
+        groupRect,
         styles: {
+          position: styles.position,
           overflow: styles.overflow,
           columnGap: styles.columnGap,
+          minWidth: styles.minWidth,
+          minHeight: styles.minHeight,
           borderRadius: styles.borderRadius,
           background: styles.backgroundColor,
-          decrementBorderRight: firstButton ? getComputedStyle(firstButton).borderRightWidth : '',
-          incrementBorderLeft: lastButton ? getComputedStyle(lastButton).borderLeftWidth : '',
+          beforeContent: groupBefore.content,
+          beforeLeft: groupBefore.left,
+          beforeWidth: groupBefore.width,
+          beforePointerEvents: groupBefore.pointerEvents,
+          beforeZIndex: groupBefore.zIndex,
+          afterContent: groupAfter.content,
+          afterRight: groupAfter.right,
+          afterWidth: groupAfter.width,
+          afterPointerEvents: groupAfter.pointerEvents,
+          afterZIndex: groupAfter.zIndex,
+          decrementBorderRight: getComputedStyle(firstButton).borderRightWidth,
+          incrementBorderLeft: getComputedStyle(lastButton).borderLeftWidth,
+          buttonMinWidth: getComputedStyle(firstButton).minWidth,
+          buttonBeforeWidth: firstButtonBefore.width,
+          buttonBeforeHeight: firstButtonBefore.height,
+          buttonBeforePointerEvents: firstButtonBefore.pointerEvents,
+          buttonBeforeBorderRadius: firstButtonBefore.borderRadius,
+          iconWidth: firstIcon ? getComputedStyle(firstIcon).width : '',
+          iconHeight: firstIcon ? getComputedStyle(firstIcon).height : '',
+          iconPointerEvents: firstIcon ? getComputedStyle(firstIcon).pointerEvents : '',
+          inputMinWidth: getComputedStyle(input).minWidth,
+          inputPosition: getComputedStyle(input).position,
+          inputZIndex: getComputedStyle(input).zIndex,
+          inputPaddingLeft: getComputedStyle(input).paddingLeft,
+          inputPaddingRight: getComputedStyle(input).paddingRight,
           inputBoxShadow: getComputedStyle(input).boxShadow,
         },
+        separators: [
+          measureSeparator('left', decRect.right, inputRect.left, inputChild, separatorY),
+          measureSeparator('right', inputRect.right, incRect.left, lastButton, separatorY),
+        ],
         targets: [...group.children].map((el, index) => measureElement(el, ['decrement', 'input', 'increment'][index] ?? `child-${index}`)),
       };
     });

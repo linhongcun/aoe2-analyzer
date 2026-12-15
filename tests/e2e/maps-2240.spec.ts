@@ -1,5 +1,14 @@
 /** Issue 2240 地图目录分级浏览、双停靠速览、五图带参复开、同图切档、回程卡位与无障碍验收测试。 */
+import type { Locator } from '@playwright/test';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, THEMES } from './fixtures';
+
+const expectNomadProvenanceCopy = async (prov: Locator) => {
+  await expect(prov).toContainText('排位自然样本包含各文明初始资源与建造速度差异（如西班牙造速、波斯/马里初始资源等），落城与首训时刻反映真实排位自然分布。');
+  await expect(prov).toContainText(
+    '本页专注客观空间几何与海陆资源密度，不含抢海攻略、落城选址推荐、水战推演或文明控件。0-TC 游牧不适用标准 TC 完整沙盘经济仿真。可转入沙盘，按标准游牧 1v1 试算至首名新训村民。',
+  );
+  await expect(prov).not.toContainText('0-TC 游牧不纳入标准 TC 沙盘');
+};
 
 test('目录 83 图分级统计（4 建模 / 79 基础 / 30 精选）、筛空零残留、非法条件修正与 forest 到 1v1 复开（#2240）', async ({ page, openHash }) => {
   test.setTimeout(90_000);
@@ -141,6 +150,20 @@ test('双停靠卡键盘 Enter 到 Tab 直达查看详情、预览甲点乙名�
   await expect(page.getByTestId('map-sandbox-link')).toContainText('算至首名新训村民');
   await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=nomad&size=1v1');
 
+  await page.locator('#map-wb-provenance-details > summary').click();
+  const detailProv = page.locator('#map-wb-provenance-details');
+  await expect(detailProv.locator('table').first()).toBeVisible();
+  await expectNomadProvenanceCopy(detailProv);
+
+  await openHash('/maps', { ready: '#map-list', viewport: { width: 390, height: 844 } });
+  await page.locator('[data-map-preview-btn="nomad"]').click();
+  const preview = page.getByTestId('map-quick-preview');
+  await expect(preview).toBeVisible();
+  await preview.locator('#map-wb-provenance-details > summary').click();
+  const previewProv = preview.locator('#map-wb-provenance-details');
+  await expect(previewProv.locator('ul.map-prov-stack-list').first()).toBeVisible();
+  await expectNomadProvenanceCopy(previewProv);
+
   // 5. 四片湖泊 4v4 基础资料 + 主动点击跳转同档目录 + 冲突链接拦截
   await openHash('/maps?map=four-lakes&size=4v4', { ready: '[data-testid="map-basic-detail"]', viewport: { width: 1280, height: 900 } });
   await expect(page.getByTestId('map-unmodeled-size-notice')).toContainText('四片湖泊尚未建立 4v4 物理模型。以下为基础资料。');
@@ -205,12 +228,14 @@ test('390 宽移动端沿海中段回程卡位无偏移、抽屉互斥、剪贴�
       await openHash('/maps', { ready: '#map-list', viewport: vp, theme, waitFonts: true });
       await expectNoHorizontalOverflow(page, `catalog ${theme} ${vp.width}`);
       await expectNoWrappedNums(page, 'main', `catalog nums ${theme} ${vp.width}`);
-      await expectAxeClean(page, { include: 'main', label: `axe catalog ${theme} ${vp.width}` });
+      await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
+      await expectAxeClean(page, { include: 'main', tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], label: `axe catalog ${theme} ${vp.width}` });
 
       await openHash('/maps?map=arabia&size=2v2', { ready: '[data-testid="map-physical-workbench"]', viewport: vp, theme, waitFonts: true });
       await expectNoHorizontalOverflow(page, `detail ${theme} ${vp.width}`);
       await expectNoWrappedNums(page, 'main', `detail nums ${theme} ${vp.width}`);
-      await expectAxeClean(page, { include: 'main', label: `axe detail ${theme} ${vp.width}` });
+      await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
+      await expectAxeClean(page, { include: 'main', tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], label: `axe detail ${theme} ${vp.width}` });
     }
   }
 });

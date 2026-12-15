@@ -7,6 +7,7 @@ import type { ReactNode, Ref, SyntheticEvent } from 'react';
 import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel, MapPlayerRole } from '../../../domain/mapModelTypes';
+import { isNomadTrialPublicEnabled } from '../../../domain/sandboxMapCapability';
 import { EvidenceDisclosure } from '../../../shared/ui/EvidenceDisclosure';
 import { buildNomadProvenanceBasisRows, buildNomadProvenanceSummaryCards } from '../mapNomadProvenanceRows';
 import { buildProvenanceBasisRows, buildProvenanceSummaryCards } from '../mapProvenanceRows';
@@ -34,6 +35,7 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
   const isNomad = Boolean(model.nomadProfile);
   const hasWallEnclosure = Boolean(model.enclosureProfile) || model.startingAssets.initialPresetWall || model.topology.wallThicknessTiles > 0;
   const reveal = model.chokepointProfile?.revealMapBreakdown;
+  const nomadTrialPublicEnabled = isNomadTrialPublicEnabled();
   const tierLabels = getQuantileTierLabels(calibration.state);
   const summaryCards = isNomad ? buildNomadProvenanceSummaryCards(model, calibration) : buildProvenanceSummaryCards(model, calibration);
   const basisRows = isNomad ? buildNomadProvenanceBasisRows(model, calibration) : buildProvenanceBasisRows(model, effRole, calibration);
@@ -49,6 +51,14 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
         : `物理模型来源与脚本约束口径说明（0 局实测 · 仅 ${calibration.scriptFile}）`;
 
   const nomadGridDim = model.nomadProfile?.actualGridDimensionTiles ?? Math.floor(model.topology.widthTiles * 1.05);
+  const nomadBoundaryDesc: ReactNode[] = [
+    `${model.nomadProfile?.civBonusCaveatZh ?? ''} 本页专注客观空间几何与海陆资源密度，不含抢海攻略、落城选址推荐、水战推演或文明控件。`,
+    <Nw key="zero-tc">0-TC</Nw>,
+    ' 游牧不适用标准 TC 完整沙盘经济仿真。',
+    ...(nomadTrialPublicEnabled
+      ? ['可转入沙盘，按标准游牧 ', <Nw key="trial-size">1v1</Nw>, ' 试算至首名新训村民。']
+      : ['当前仅提供物理资料，暂未开放游牧首民试算。']),
+  ];
   const sourceRows: readonly ProvenanceSourceRowItem[] = isNomad
     ? [
         {
@@ -82,7 +92,7 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
           item: '未建模实战变量与 0-TC 纯物理边界',
           badgeTone: 'neutral',
           badgeLabel: '边界声明',
-          desc: `${model.nomadProfile?.civBonusCaveatZh ?? ''} 本页专注客观空间几何与海陆资源密度，不含抢海攻略、落城选址推荐、水战推演或文明控件；0-TC 游牧不纳入标准 TC 沙盘。`,
+          desc: nomadBoundaryDesc,
         },
       ]
     : isOpen

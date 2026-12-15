@@ -3,6 +3,8 @@
  * defaultSize='4v4' URL 往返、1v1 三段诚实态离线全覆盖、非石墙溯源行、全 29 主路段 SVG 0 叠字与全链路沙盘隔离。
  */
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { validateDocument } from '../../scripts/content-schema.mjs';
 import { CORE } from '../../src/data/core';
@@ -23,6 +25,7 @@ import {
 import { resolveSandboxMapCapability } from '../../src/domain/sandboxMapCapability';
 import { validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
+import { summarizeZoneResources } from '../../src/domain/mapModel';
 import { getDefaultMatchSizeForMap } from '../../src/domain/mapMatchSizeSpecs';
 import { getQuantileTierLabels } from '../../src/domain/mapMetricFormat';
 import type { DistanceQuantileSummary, DistanceTier, MapMatchSize, MapPhysicalModel, MapPlayerRole } from '../../src/domain/mapModelTypes';
@@ -30,6 +33,7 @@ import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuil
 import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
 import { supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
 import { canonicalizeMapSearchParams, parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
+import { MapForestChokeWorkbenchBody } from '../../src/features/maps/components/MapForestChokeWorkbenchBody';
 import { computeForestChokeTopologyLayout, detectLabelOverlaps } from '../../src/features/maps/mapForestChokeTopologyLayout';
 import { buildProvenanceBasisRows, buildProvenanceSummaryCards } from '../../src/features/maps/mapProvenanceRows';
 import { allowedPrimaryRoutesFor, buildForestChokeRouteCards, normalizePrimaryRouteId } from '../../src/features/maps/mapSpatialUi';
@@ -232,6 +236,32 @@ function makeBf1v1Fixture(mode: 'stateA' | 'stateB' | 'stateC'): MapPhysicalMode
   return base;
 }
 
+function htmlText(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function renderForestScopeNote(model: MapPhysicalModel): string {
+  const calibration = resolveMapCalibrationSummary(model);
+  const html = renderToStaticMarkup(
+    createElement(MapForestChokeWorkbenchBody, {
+      model,
+      state: { size: model.matchSize, role: model.teamLayout.defaultRole, route: null, seed: 'typical', herd: 'sheep' },
+      actions: { patchState: () => undefined, switchSize: () => undefined, switchRole: () => undefined, selectRoute: () => undefined },
+      calibration,
+      zoneSummary: summarizeZoneResources(model, { herd: 'sheep' }),
+    }),
+  );
+  return htmlText(html.match(/<div[^>]*data-testid="map-wb-forest-scope-note"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '');
+}
+
 describe('Issue 1997：黑森林 1v1–4v4 实测数据、按图清单与 assertGoldPositionSamples 双向校验', () => {
   it('真实 mapModels.json 与 black-forest.json 清单通过严格校验，团战三档 ≥30 局且 thinForestWallTiles 非空', () => {
     const schemaRes = validateDocument('data/game/mapModels.json', MAP_MODELS_DATA);
@@ -395,6 +425,24 @@ describe('Issue 1997：defaultSize=4v4 URL 规范化、1v1 三段诚实态与非
     expect(
       buildProvenanceBasisRows(arena4, 'flank', resolveMapCalibrationSummary(arena4)).some((r) => r.label.includes('城门') || r.label.includes('石墙')),
     ).toBe(true);
+
+    const scopePrefix =
+      '本页展示黑森林的林道拓扑、最窄隘口格宽、可通行绕行距离（8 邻接加权）和自然资源分布，不含围口教学、兵种移速与行军耗时、文明加成或后期商路。';
+    const sampleBoundary = '沙盘仅根据 1 局实测样本估算开局经济，不支持近远档切换、完整地图策略或单位 PK。';
+    const note1v1 = renderForestScopeNote(mA);
+    expect(note1v1).toBe(`${scopePrefix}在「用沙盘继续研究」卡片中选「带入 1v1 单局试算」。${sampleBoundary}`);
+    for (const size of BF_TEAM_SIZES) {
+      const note = renderForestScopeNote(getMapPhysicalModel('black-forest', size)!);
+      expect(note, size).toBe(`${scopePrefix}${size} 仅提供物理资料。在「用沙盘继续研究」卡片中选「改用 1v1 单局试算」。${sampleBoundary}`);
+      expect(note, size).not.toContain('黑森林暂未接入沙盘');
+    }
+    expect(note1v1).not.toContain('黑森林暂未接入沙盘');
+
+    const rmsNote = renderForestScopeNote(mC);
+    expect(rmsNote).toBe('黑森林 1v1 缺少同版实测录像，仅展示地图脚本约束，暂不提供沙盘试算入口。');
+    expect(rmsNote).not.toContain(scopePrefix);
+    expect(rmsNote).not.toContain('用沙盘继续研究');
+    expect(rmsNote).not.toContain('单局试算');
   });
 });
 

@@ -1,5 +1,5 @@
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, test, type Page } from './fixtures';
-import { measureStepper, type ElementDesc, type ScanDirection } from './train-total-2172-hit';
+import { measureStepper, type ElementDesc, type RectMeasure, type ScanDirection } from './train-total-2172-hit';
 
 const ROUTE = '/production?mode=train-total&civ=Chinese&age=4&units=83:2';
 const PAIR_ROUTE = '/production?mode=train-total&civ=Tupi&age=4&units=2579:3';
@@ -41,11 +41,39 @@ test('2172 连续命中：六个宽度双主题的减号、输入框、加号下
       report.push({ width, theme, ...measured });
       expect(measured.devicePixelRatio, `${label} DPR`).toBe(1);
       expect(measured.visualViewportScale, `${label} 缩放`).toBe(1);
+      expect(measured.styles.position, `${label} 外框承载分隔线`).toBe('relative');
       expect(measured.styles.overflow, `${label} 解除组内裁切`).toBe('visible');
-      expect(measured.styles.columnGap, `${label} 两侧 1px 间隔`).toBe('1px');
+      expect(measured.styles.columnGap, `${label} 两侧 2px 分隔带`).toBe('2px');
+      expect(measured.styles.minWidth, `${label} 最小组宽`).toBe('141px');
+      expect(measured.styles.minHeight, `${label} 最小组高`).toBe('47px');
+      expect(measured.styles.beforeWidth, `${label} 第一分隔线宽`).toBe('1px');
+      expect(measured.styles.afterWidth, `${label} 第二分隔线宽`).toBe('1px');
+      expect(measured.styles.beforeZIndex, `${label} 第一分隔线层级`).toBe('2');
+      expect(measured.styles.afterZIndex, `${label} 第二分隔线层级`).toBe('2');
       expect(measured.styles.decrementBorderRight, `${label} 减号内侧边线移除`).toBe('0px');
       expect(measured.styles.incrementBorderLeft, `${label} 加号内侧边线移除`).toBe('0px');
-      expect(measured.styles.inputBoxShadow, `${label} 输入框两侧分隔线`).not.toBe('none');
+      expect(measured.styles.buttonBeforeWidth, `${label} 32px 圆底宽`).toBe('32px');
+      expect(measured.styles.buttonBeforeHeight, `${label} 32px 圆底高`).toBe('32px');
+      expect(measured.styles.buttonBeforePointerEvents, `${label} 圆底不独立命中`).toBe('none');
+      expect(measured.styles.iconWidth, `${label} 18px 图标宽`).toBe('18px');
+      expect(measured.styles.iconHeight, `${label} 18px 图标高`).toBe('18px');
+      expect(measured.styles.iconPointerEvents, `${label} 图标不独立命中`).toBe('none');
+      expect(measured.styles.inputMinWidth, `${label} 输入框最小宽`).toBe('45px');
+      expect(measured.styles.inputPosition, `${label} 输入框层叠定位`).toBe('relative');
+      expect(measured.styles.inputZIndex, `${label} 输入框层级`).toBe('1');
+      expect(measured.styles.inputPaddingLeft, `${label} 输入框左内边距`).toBe('0px');
+      expect(measured.styles.inputPaddingRight, `${label} 输入框右内边距`).toBe('0px');
+      expect(measured.styles.inputBoxShadow, `${label} 输入框不再模拟分隔线`).toBe('none');
+      expect(measured.groupRect.width, `${label} 组布局宽`).toBeGreaterThanOrEqual(141);
+      expect(measured.groupRect.height, `${label} 组布局高`).toBeGreaterThanOrEqual(47);
+      expect(measured.separators.map((separator) => separator.key)).toEqual(['left', 'right']);
+      for (const separator of measured.separators) {
+        const separatorLabel = `${label} ${separator.key} 分隔带`;
+        expect(separator.width, `${separatorLabel} 宽`).toBeCloseTo(2, 5);
+        expect(separator.hitCount, `${separatorLabel} 1/64px 扫描点数`).toBeGreaterThanOrEqual(120);
+        expect(separator.badCount, `${separatorLabel} 全区间归外框`).toBe(0);
+        expect(separator.endHitNext, `${separatorLabel} 右界归下一控件`).toBe(true);
+      }
       expect(measured.targets.map((target) => target.key)).toEqual(['decrement', 'input', 'increment']);
       for (const target of measured.targets) {
         const item = `${label} ${target.key}`;
@@ -57,7 +85,8 @@ test('2172 连续命中：六个宽度双主题的减号、输入框、加号下
         expect(target.vertical.thresholdCrossed, `${item} 纵向不得跨 44 阈值`).toBe(false);
         for (const scan of [target.horizontal.negative, target.horizontal.positive]) {
           expectScan(scan, `${item} 水平`);
-          expect(scan.firstMissTarget?.className ?? '', `${item} 水平首个未命中不得落到相邻子控件`).not.toMatch(/qty-stepper-(btn|input)/);
+          expect(scan.firstMissTarget?.control?.className ?? '', `${item} 水平首个未命中须归外框`).toMatch(/^qty-stepper(?:\s|$)/);
+          expect(scan.firstMissTarget?.control?.className ?? '', `${item} 水平首个未命中不得落到相邻子控件`).not.toMatch(/qty-stepper-(btn|input)/);
         }
         for (const scan of [target.vertical.negative, target.vertical.positive]) expectScan(scan, `${item} 垂直`);
       }
@@ -101,8 +130,7 @@ async function resetPointerScenario(page: Page, openHash: (hash: string, opts?: 
   });
 }
 
-test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧不改量，加号正常计费', async ({ page, openHash }, testInfo) => {
-  test.setTimeout(180_000);
+async function installTapRecorder(page: Page) {
   await page.addInitScript(() => {
     const win = window as TapWindow;
     win.__trainTotal2172Events = [];
@@ -134,20 +162,52 @@ test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧�
       );
     }
   });
+}
+
+type StepperRects = { dec: RectMeasure; input: RectMeasure; inc: RectMeasure };
+async function readStepperRects(page: Page, rowIndex = 0): Promise<StepperRects> {
+  return page
+    .locator('.train-total-page .train-total-row .qty-stepper')
+    .nth(rowIndex)
+    .evaluate((group) => {
+      const read = (el: Element): RectMeasure => {
+        const rect = el.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      };
+      return { dec: read(group.children[0]!), input: read(group.children[1]!), inc: read(group.children[2]!) };
+    });
+}
+
+async function clickBandCenter(page: Page, rowIndex: number, side: 'left' | 'right') {
+  const rects = await readStepperRects(page, rowIndex);
+  const band = side === 'left' ? { left: rects.dec.right, right: rects.input.left } : { left: rects.input.right, right: rects.inc.left };
+  await page.mouse.click((band.left + band.right) / 2, (rects.input.top + rects.input.bottom) / 2);
+}
+
+async function mouseClickCenter(page: Page, locator: ReturnType<Page['locator']>) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('missing clickable box');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+async function readTapOutcome(page: Page) {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    return {
+      events: (window as TapWindow).__trainTotal2172Events ?? [],
+      active: active ? { tag: active.tagName, id: active.id, aria: active.getAttribute('aria-label') } : null,
+    };
+  });
+}
+
+test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧不改量，加号正常计费', async ({ page, openHash }, testInfo) => {
+  test.setTimeout(180_000);
+  await installTapRecorder(page);
   const report: unknown[] = [];
   for (const width of CLICK_WIDTHS) {
     for (const theme of HIT_THEMES) {
       await resetPointerScenario(page, openHash, width, theme);
-      const rects = await page
-        .locator('.train-total-page .train-total-row .qty-stepper')
-        .first()
-        .evaluate((group) => {
-          const read = (el: Element) => {
-            const rect = el.getBoundingClientRect();
-            return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
-          };
-          return { dec: read(group.children[0]!), input: read(group.children[1]!), inc: read(group.children[2]!) };
-        });
+      const rects = await readStepperRects(page);
       const decY = (rects.dec.top + rects.dec.bottom) / 2;
       const inputY = (rects.input.top + rects.input.bottom) / 2;
       const incY = (rects.inc.top + rects.inc.bottom) / 2;
@@ -165,7 +225,7 @@ test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧�
           name,
           x,
           y: ABSOLUTE_POINTS[width].y,
-          expect: name === 'abs-input-neighbor' ? ('input' as const) : ('decrement' as const),
+          expect: name === 'abs-input-neighbor' ? ('group' as const) : ('decrement' as const),
         })),
         controlPoint('dec', 'center', (rects.dec.left + rects.dec.right) / 2, decY, 'decrement'),
         controlPoint('dec', 'left-inner-0.125', rects.dec.left + 0.125, decY, 'decrement'),
@@ -187,10 +247,12 @@ test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧�
         controlPoint('inc', 'bottom-inner-0.0625', (rects.inc.left + rects.inc.right) / 2, rects.inc.bottom - 0.0625, 'increment'),
         controlPoint('dec', 'right-boundary-minus-0.0625', rects.dec.right - 0.0625, decY, 'decrement'),
         controlPoint('dec', 'right-boundary-exact', rects.dec.right, decY, 'group'),
-        controlPoint('dec', 'right-boundary-plus-0.0625', rects.dec.right + 0.0625, decY, 'input'),
+        controlPoint('dec', 'right-boundary-plus-0.0625', rects.dec.right + 0.0625, decY, 'group'),
+        controlPoint('input', 'left-boundary-exact', rects.input.left, inputY, 'input'),
         controlPoint('input', 'right-boundary-minus-0.0625', rects.input.right - 0.0625, inputY, 'input'),
         controlPoint('input', 'right-boundary-exact', rects.input.right, inputY, 'group'),
-        controlPoint('input', 'right-boundary-plus-0.0625', rects.input.right + 0.0625, inputY, 'increment'),
+        controlPoint('input', 'right-boundary-plus-0.0625', rects.input.right + 0.0625, inputY, 'group'),
+        controlPoint('inc', 'left-boundary-exact-from-one', rects.inc.left, incY, 'increment', 'one'),
       ];
       for (const point of points) {
         await resetPointerScenario(page, openHash, width, theme);
@@ -212,15 +274,7 @@ test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧�
             .poll(async () => page.evaluate(() => document.activeElement?.tagName), { message: `${width} ${theme} ${point.name} 禁用焦点退出` })
             .toBe('BODY');
         }
-        const outcome = await page.evaluate(() => {
-          const active = document.activeElement;
-          const mini = document.querySelector('.train-total-mini');
-          return {
-            events: (window as TapWindow).__trainTotal2172Events ?? [],
-            active: active ? { tag: active.tagName, id: active.id, aria: active.getAttribute('aria-label') } : null,
-            mini: mini?.textContent ?? '',
-          };
-        });
+        const outcome = await readTapOutcome(page);
         const down = outcome.events.find((event) => event.type === 'pointerdown');
         const click = outcome.events.find((event) => event.type === 'click');
         const expectedControl =
@@ -257,6 +311,53 @@ test('2172 实点序列：900/901 双主题旧误点改回减号，输入两侧�
   await testInfo.attach('2172-pointer-events.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
 });
 
+test('2274 分隔带：四宽双主题全区间实点无动作、不改价、不改地址', async ({ page, openHash }, testInfo) => {
+  test.setTimeout(180_000);
+  await installTapRecorder(page);
+  const report: unknown[] = [];
+  const offsets = [0, 0.0625, 0.5, 0.9375, 1, 1.5, 1.9375];
+  for (const width of [390, 900, 901, 1280] as const) {
+    for (const theme of HIT_THEMES) {
+      await prepareHitScenario(page, openHash, width, theme);
+      await expect(page.locator('#train-total-qty-0')).toHaveValue('2');
+      await expect(page.getByTestId('train-total-resource-Food')).toContainText('100');
+      const beforeUrl = page.url();
+      const rects = await readStepperRects(page);
+      const y = (rects.input.top + rects.input.bottom) / 2;
+      const bands = [
+        ['left', rects.dec.right, rects.input.left],
+        ['right', rects.input.right, rects.inc.left],
+      ] as const;
+      for (const [side, start, end] of bands) {
+        for (const offset of offsets) {
+          const point = { side, offset, x: start + offset, y };
+          const label = `${width} ${theme} ${side}+${offset}`;
+          expect(end - start, `${label} 分隔带宽`).toBeGreaterThan(1.99);
+          await page.evaluate(() => {
+            const active = document.activeElement;
+            if (active instanceof HTMLElement) active.blur();
+            (window as TapWindow).__trainTotal2172Events = [];
+          });
+          await page.mouse.click(point.x, point.y);
+          const outcome = await readTapOutcome(page);
+          const down = outcome.events.find((event) => event.type === 'pointerdown');
+          const click = outcome.events.find((event) => event.type === 'click');
+          expect(outcome.events.filter((event) => event.type === 'click'), `${label} click 一次`).toHaveLength(1);
+          expect(down?.target?.control?.className ?? '', `${label} pointerdown 归外框`).toMatch(/^qty-stepper(?:\s|$)/);
+          expect(click?.target?.control?.className ?? '', `${label} click 归外框`).toMatch(/^qty-stepper(?:\s|$)/);
+          expect(outcome.active?.tag, `${label} 分隔带不聚焦`).toBe('BODY');
+          await expect(page.locator('#train-total-qty-0'), `${label} 数量不变`).toHaveValue('2');
+          await expect(page.locator('.train-total-mini').first(), `${label} 小计不变`).toContainText(/小计\s*100/);
+          await expect(page.getByTestId('train-total-resource-Food'), `${label} 总价不变`).toContainText('100');
+          expect(page.url(), `${label} 地址不变`).toBe(beforeUrl);
+          report.push({ width, theme, point, outcome });
+        }
+      }
+    }
+  }
+  await testInfo.attach('2274-separator-pointer-events.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
+});
+
 test('2172 键盘、禁用、占位与手填纠错保持原语义', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   for (const theme of HIT_THEMES) {
@@ -289,12 +390,18 @@ test('2172 键盘、禁用、占位与手填纠错保持原语义', async ({ pag
     await expect(inc).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(input).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(dec).toBeFocused();
+    expect(await input.evaluate((el) => el.parentElement?.tabIndex), `${theme} 分隔带所在外框不进 Tab 序`).toBe(-1);
 
     await dec.focus();
     await page.keyboard.press('Enter');
     await expect(input).toHaveValue('1');
     await expect(dec).toBeDisabled();
     await expect(food).toContainText('50');
+    await mouseClickCenter(page, dec);
+    await clickBandCenter(page, 0, 'left');
+    await expect(input, `${theme} 禁用减号与相邻分隔带不穿透`).toHaveValue('1');
     await inc.focus();
     await page.keyboard.press('Space');
     await expect(input).toHaveValue('2');
@@ -305,6 +412,8 @@ test('2172 键盘、禁用、占位与手填纠错保持原语义', async ({ pag
       await expect(input).toHaveValue(raw);
       if (raw === '') await expect(dec).toBeDisabled();
       else await expect(dec).toBeEnabled();
+      for (const side of ['left', 'right'] as const) await clickBandCenter(page, 0, side);
+      await expect(input, `${theme} ${JSON.stringify(raw)} 分隔带不纠错`).toHaveValue(raw);
       await inc.click();
       await expect(input, `${theme} ${JSON.stringify(raw)} 加号纠错`).toHaveValue('1');
       await expect(food).toContainText('50');
@@ -323,6 +432,9 @@ test('2172 键盘、禁用、占位与手填纠错保持原语义', async ({ pag
     await expect(input).toHaveValue('1000');
     await expect(inc).toBeDisabled();
     await expect(food).toContainText('50,000');
+    await mouseClickCenter(page, inc);
+    await clickBandCenter(page, 0, 'right');
+    await expect(input, `${theme} 禁用加号与相邻分隔带不穿透`).toHaveValue('1000');
     await input.fill('0');
     await inc.click();
     await expect(input).toHaveValue('1');
@@ -364,6 +476,9 @@ test('2172 成对计费、多行独立、复制重开、拒写回退与局部无
   await expect(page.locator('[data-t="train-total-pair-hint"]')).toContainText('填了 3 只：按 2 对计费，实得 4 只');
   await expect(page.getByTestId('train-total-resource-Wood')).toContainText('80');
   await expect(page.getByTestId('train-total-resource-Gold')).toContainText('90');
+  for (const side of ['left', 'right'] as const) await clickBandCenter(page, 0, side);
+  await expect(pairInput, '成对行分隔带不改奇数与费用').toHaveValue('3');
+  await expect(page.getByTestId('train-total-resource-Wood')).toContainText('80');
   await pairDec.click();
   await expect(pairInput).toHaveValue('2');
   await expect(page.getByTestId('train-total-resource-Wood')).toContainText('40');
@@ -380,6 +495,11 @@ test('2172 成对计费、多行独立、复制重开、拒写回退与局部无
   await expect(page.getByTestId('train-total-row')).toHaveCount(2);
   await expect(page.getByTestId('train-total-resource-Food')).toContainText('250');
   await expect(page.locator('#train-total-qty-0')).toHaveAttribute('placeholder', '1–1000');
+  await clickBandCenter(page, 0, 'right');
+  await clickBandCenter(page, 1, 'left');
+  await expect(page.locator('#train-total-qty-0'), '多行分隔带不影响第一行').toHaveValue('2');
+  await expect(page.locator('#train-total-qty-1'), '多行分隔带不影响第二行').toHaveValue('3');
+  await expect(page.getByTestId('train-total-resource-Food')).toContainText('250');
   await page.getByRole('button', { name: '兵种 2 数量减 1', exact: true }).click();
   await expect(page.locator('#train-total-qty-0')).toHaveValue('2');
   await expect(page.locator('#train-total-qty-1')).toHaveValue('2');
@@ -438,7 +558,12 @@ test('2172 成对计费、多行独立、复制重开、拒写回退与局部无
     await reopened.close();
   }
 
-  await expectAxeClean(page, { include: '.train-total-row .qty-stepper', label: '2172 数量步进器局部 Axe' });
+  await expectAxeClean(page, {
+    include: '.train-total-row .qty-stepper',
+    tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    label: '2172/2274 数量步进器局部 Axe',
+  });
+  await expect(page.locator('ul[role="status"], ol[role="status"]'), '2172/2274 禁止 ul/ol role=status').toHaveCount(0);
   await expectUnobscured44Targets(page.locator('.train-total-row .qty-stepper > *'), '2172 步进器未遮挡连续热区');
   await expectNoHorizontalOverflow(page, '2172 901px 深色零横溢');
   await expectNoWrappedNums(page, 'main', '2172 数字不折行');

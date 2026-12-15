@@ -2,8 +2,10 @@
  * 标准游牧板块三：全岛海陆离散资源账本、0-TC 开局声明与纯物理/沙盘边界说明（Issue 1998）。
  * 严禁使用 maps935 词面禁区与竞技场石墙/无水体串味文案；继承 .map-zone-grid 容器查询 3 列断点。
  */
+import type { ReactNode } from 'react';
 import { formatMapInt, formatMapPercent, formatMapTiles1 } from '../../../domain/mapMetricFormat';
 import type { DistanceTier, MapPhysicalModel } from '../../../domain/mapModelTypes';
+import { isNomadTrialPublicEnabled } from '../../../domain/sandboxMapCapability';
 import { Icon } from '../../../shared/ui/Icon';
 import { pickNomadQuantile } from '../mapNomadFormat';
 
@@ -12,10 +14,13 @@ export interface MapNomadZoneLedgerProps {
   readonly seed: DistanceTier;
 }
 
+const Nw = ({ children }: { readonly children: ReactNode }) => <span className="num nw">{children}</span>;
+
 export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
   const np = model.nomadProfile;
   if (!np) return null;
 
+  const nomadTrialPublicEnabled = isNomadTrialPublicEnabled();
   const ir = np.islandResourcesPerPlayer;
   const fp = np.fisheryPerPlayer;
   const players = model.playerCount;
@@ -30,6 +35,28 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
   const chickenPerP = ir.chickenPerPlayer ? pickNomadQuantile(ir.chickenPerPlayer, seed) : 0;
   const deepFishPerP = pickNomadQuantile(fp.deepFishPerPlayer, seed);
   const shoreFishPerP = pickNomadQuantile(fp.shoreFishPerPlayer, seed);
+
+  const trialBoundary: ReactNode[] = [
+    '沙盘按 ',
+    <Nw key="trial-size">1v1</Nw>,
+    ' 从散民汇合、建城算到首名新训村民，不含后续开局流程、船坞和渔船经济、地图策略或单位 PK。',
+  ];
+  const scopeNoteContent: ReactNode[] = [
+    '本页展示标准游牧（环海陆岛，不含陆地游牧或水上游牧）的地形与资源实测。游牧为 ',
+    <Nw key="zero-tc">0-TC</Nw>,
+    ' 散民开局，不适用标准 TC 完整沙盘经济仿真。',
+    ...(nomadTrialPublicEnabled
+      ? model.matchSize === '1v1'
+        ? ['在「用沙盘继续研究」卡片中选', <Nw key="direct">「算至首名新训村民」</Nw>, '。', ...trialBoundary]
+        : [
+            <Nw key="size">{model.matchSize}</Nw>,
+            ' 仅提供物理资料。在「用沙盘继续研究」卡片中选',
+            <Nw key="switch">「改用 1v1 算至首民」</Nw>,
+            '。',
+            ...trialBoundary,
+          ]
+      : ['当前仅提供物理资料，暂未开放游牧首民试算。']),
+  ];
 
   const pairText = (perP: number, unit: string) => (
     <>
@@ -159,10 +186,7 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
 
       <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-nomad-scope-note">
         <Icon name="info" className="ic map-wb-inline-ic" />
-        <span>
-          本工作台严格呈现标准游牧（环海陆岛，不含陆地游牧 / 水上游牧）的纯物理空间几何与资源实测；游牧为 0-TC 散民开局，暂不适用标准 TC
-          沙盘经济仿真，因此页头不提供沙盘入口。
-        </span>
+        <span>{scopeNoteContent}</span>
       </div>
     </section>
   );
