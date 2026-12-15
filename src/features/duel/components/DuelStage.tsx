@@ -371,14 +371,19 @@ export function DuelStage({
   const capFocusTargetSigRef = useRef<string | null>(null);
   useEffect(() => {
     const targetSig = capFocusTargetSigRef.current;
-    if (!targetSig || !resolvedBundle || resolvedBundle.outcome.configSig !== targetSig) return;
+    if (!targetSig) return;
+    if (configSig !== targetSig) {
+      capFocusTargetSigRef.current = null;
+      return;
+    }
+    if (!resolvedBundle || resolvedBundle.outcome.configSig !== targetSig) return;
     capFocusTargetSigRef.current = null;
     const heading = resHeadingRef.current;
     if (!heading) return;
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     heading.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
     heading.focus({ preventScroll: true });
-  }, [resolvedBundle]);
+  }, [resolvedBundle, configSig]);
   const applyCapPatchFromResult = (patch: DuelCapPatch) => {
     const gear = resolvedBundle?.outcome.capCompare?.status === 'ok' ? resolvedBundle.outcome.capCompare.gear : null;
     const targetNa = gear?.refA ?? na;

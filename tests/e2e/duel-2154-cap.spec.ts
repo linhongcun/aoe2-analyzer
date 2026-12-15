@@ -124,6 +124,11 @@ test('主动降档后立刻改配置时，旧降档请求不得把焦点拉回�
   await expect(page.locator('[data-t="cap-data"]')).toContainText('A 120 vs B 121');
   await expect(page.locator('#duel-nb')).toBeFocused();
   await expect(page.locator('[data-t="duel-outcome-head"] h2')).not.toBeFocused();
+
+  await page.locator('#duel-nb').fill('120');
+  await expect(page.locator('[data-t="replay-stage-canvas"]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-t="duel-outcome-head"] h2')).not.toBeFocused();
+  await expect(page.locator('#duel-nb')).toBeFocused();
 });
 
 test('图 02：连续步进、互换、无效草稿与编辑回焦均按新快照刷新，双侧超限同时披露', async ({ page, openHash }) => {
