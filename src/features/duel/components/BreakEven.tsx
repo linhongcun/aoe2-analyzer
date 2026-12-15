@@ -1,49 +1,126 @@
-/** #25 PK 盈亏平衡点（v3 样稿：https://github.com/linhongcun/aoe2-analyzer/tree/362f1ed7a7acebbecb08f43dfa04684828eba923/docs/design/mockups/issue25-v3/）。只负责展示，计算见 domain/breakEven.ts */
-import { useEffect, useState } from 'react';
+/** 单兵种盈亏平衡面板：快速解析先出估算，再由独立后台 Worker 复核当前战场 2D 相邻档。 */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { breakEvenSteps, type BreakEvenResult } from '../../../domain/breakEven';
-import type { KiteOptions } from '../../../domain/contactKite';
+import { deriveBreakEven2dAnalysis } from '../../../domain/breakEven2d';
+import type { GroupOutcome } from '../../../domain/duel';
 import { fighterUsesAssumeHit, groupFight, type Fighter } from '../../../domain/duel';
+import { checkSim2dEligibility } from '../../../domain/sim2d/eligibility';
+import type { SimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
-import { CONTACT_MODEL, STOP_LABELS } from './ContactSummary';
-
-const r1 = (x: number) => String(Math.round(x * 10) / 10);
+import { useBreakEven2d, useBreakEvenStageScrollFocus } from '../hooks/useBreakEven2d';
+import {
+  breakEvenEntryNote,
+  buildBreakEvenRowViews,
+  buildBreakEvenSnapshot,
+  buildBreakEvenVerdictView,
+  type BreakEvenBattleInput,
+  type BreakEvenSnapshot,
+} from '../logic/breakEven2dView';
+import type { Resolved } from '../logic/duelSide';
+import { BreakEvenHeaderAndVerdicts } from './BreakEvenHeaderAndVerdicts';
+import { BreakEvenRowList } from './BreakEvenRowList';
+import { NumericText } from './NumericText';
+import '../break-even.css';
 
 export interface BreakEvenProps {
-  a: Fighter;
-  b: Fighter;
-  /** B 固定数量：N vs M 为当前 M，1v1 为 1 */
-  nb: number;
-  /** 参数摘要，如「拜占庭 长戟兵 vs 法兰克 游侠 · 满科技」 */
-  summary: string;
-  /** 参数签名：变化即视为旧结果 */
-  sig: string;
-  /** URL 带 be=1 时打开即计算 */
-  auto: boolean;
-  kite?: KiteOptions;
-  onComputed: () => void;
-  onOpen: (na: number, nb: number) => void;
+  readonly ctx: SimContext;
+  readonly sideA: Resolved;
+  readonly sideB: Resolved;
+  readonly mode: '1' | 'n';
+  readonly currentNa: number | null;
+  readonly nb: number;
+  readonly battle: BreakEvenBattleInput;
+  readonly auto: boolean;
+  readonly onComputed: () => void;
+  readonly onOpen: (na: number, nb: number) => void;
 }
 
-export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOpen }: BreakEvenProps) {
+interface QuickJob {
+  readonly sig: string;
+  readonly snapshot: BreakEvenSnapshot;
+  readonly a: Fighter;
+  readonly b: Fighter;
+}
+
+interface QuickDone {
+  readonly sig: string;
+  readonly snapshot: BreakEvenSnapshot;
+  readonly r: BreakEvenResult;
+  readonly assumeHitSides: readonly string[];
+}
+
+function useCurrentSnapshot(props: BreakEvenProps): BreakEvenSnapshot {
+  const { ctx, sideA, sideB, mode, nb, battle } = props;
+  const { env, friendlyFireOnAllies, seed, kite } = battle;
+  return useMemo(
+    () => buildBreakEvenSnapshot({ ctx, sideA, sideB, mode, nb, battle: { env, friendlyFireOnAllies, seed, ...(kite ? { kite } : {}) } }),
+    [ctx, sideA, sideB, mode, nb, env, friendlyFireOnAllies, seed, kite],
+  );
+}
+
+export function BreakEven(props: BreakEvenProps) {
+  const scheduleOpenFocus = useBreakEvenStageScrollFocus({ mode: props.mode, currentNa: props.currentNa, nb: props.nb });
+  const onOpen = useCallback(
+    (n: number, nb: number) => {
+      scheduleOpenFocus(n, nb);
+      props.onOpen(n, nb);
+    },
+    [scheduleOpenFocus, props],
+  );
+  return (
+    <BreakEvenPanel
+      key={props.mode}
+      ctx={props.ctx}
+      sideA={props.sideA}
+      sideB={props.sideB}
+      mode={props.mode}
+      currentNa={props.currentNa}
+      nb={props.nb}
+      battle={props.battle}
+      auto={props.auto}
+      onComputed={props.onComputed}
+      onOpen={onOpen}
+    />
+  );
+}
+
+function quickFight(job: QuickJob, a: Fighter, na: number, b: Fighter, nb: number) {
+  return job.snapshot.kite ? groupFight(a, na, b, nb, { kite: job.snapshot.kite }) : groupFight(a, na, b, nb);
+}
+
+function BreakEvenPanel(props: BreakEvenProps) {
+  const { sideA, sideB, mode, currentNa, nb, auto, onComputed, onOpen } = props;
   const route = useLocation();
-  const [job, setJob] = useState(() => (auto ? { sig, a, b, nb, summary, kite } : null));
-  const [res, setRes] = useState<{ sig: string; r: BreakEvenResult; aName: string; bName: string; summary: string; assumeHitSides: string[] } | null>(null);
-  if (job && job.sig !== sig) setJob(null);
-  const pending = job?.sig === sig;
+  const currentSnapshot = useCurrentSnapshot(props);
+  const [job, setJob] = useState<QuickJob | null>(() => (auto ? { sig: currentSnapshot.sig, snapshot: currentSnapshot, a: sideA.F, b: sideB.F } : null));
+  const [res, setRes] = useState<QuickDone | null>(null);
+  const panelHeadingRef = useRef<HTMLHeadingElement>(null);
+  const verdictHeadingRef = useRef<HTMLHeadingElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const retryButtonRef = useRef<HTMLButtonElement>(null);
+  const pendingHeadingFocusRef = useRef(false);
+  const pendingCancelFocusRef = useRef(false);
+  const prevTaskStatusRef = useRef('idle');
+  const taskControlHadFocusRef = useRef(false);
+  if (job && job.sig !== currentSnapshot.sig) setJob(null);
+  const pending = job?.sig === currentSnapshot.sig;
+
   useEffect(() => {
-    if (!job || job.sig !== sig) return;
-    const fight = job.kite ? (fa: Fighter, na: number, fb: Fighter, nbCount: number) => groupFight(fa, na, fb, nbCount, { kite: job.kite }) : groupFight;
-    const steps = breakEvenSteps(job.a, job.b, job.nb, undefined, fight);
+    if (!job || job.sig !== currentSnapshot.sig) return;
+    const steps = breakEvenSteps(job.a, job.b, job.snapshot.nb, undefined, (a, na, b, count) => quickFight(job, a, na, b, count));
     let timer: ReturnType<typeof setTimeout>;
     const batch = () => {
       const until = performance.now() + 8;
       do {
         const step = steps.next();
         if (step.done) {
-          const assumeHitSides = [...(fighterUsesAssumeHit(job.a) ? [`A 方${job.a.name}`] : []), ...(fighterUsesAssumeHit(job.b) ? [`B 方${job.b.name}`] : [])];
-          setRes({ sig: job.sig, r: step.value, aName: job.a.name, bName: job.b.name, summary: job.summary, assumeHitSides });
+          const assumeHitSides = [
+            ...(fighterUsesAssumeHit(job.a) ? [`A 方${job.snapshot.aSide.civZh} ${job.snapshot.aSide.unitZh}`] : []),
+            ...(fighterUsesAssumeHit(job.b) ? [`B 方${job.snapshot.bSide.civZh} ${job.snapshot.bSide.unitZh}`] : []),
+          ];
+          setRes({ sig: job.sig, snapshot: job.snapshot, r: step.value, assumeHitSides });
           setJob(null);
           return;
         }
@@ -52,44 +129,167 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
     };
     timer = setTimeout(batch, 0);
     return () => clearTimeout(timer);
-  }, [job, sig]);
+  }, [job, currentSnapshot.sig]);
+
+  const activeSig = res?.sig ?? null;
+  const ctrl = useBreakEven2d({
+    activeSig,
+    currentSig: currentSnapshot.sig,
+    quick: res?.r ?? null,
+    buildInput: res?.snapshot.buildInput ?? currentSnapshot.buildInput,
+  });
+  const stale = !!res && res.sig !== currentSnapshot.sig;
+
+  const analysis = useMemo(() => {
+    if (!res) return null;
+    const quickOutcomes = new Map<number, GroupOutcome>();
+    for (const n of ctrl.samples.keys()) {
+      const outcome = res.snapshot.quickOutcomeAt(n);
+      if (outcome) quickOutcomes.set(n, outcome);
+    }
+    return deriveBreakEven2dAnalysis({
+      quick: res.r,
+      quickOutcomes,
+      tableFallback: ctrl.eligibility.tableFallback,
+      autoEligibleNs: ctrl.eligibility.autoEligibleNs,
+      samples: ctrl.samples,
+      errors: ctrl.errors,
+      taskPhase: ctrl.taskPhase,
+      stale,
+      currentNa: mode === 'n' ? currentNa : null,
+    });
+  }, [res, ctrl.samples, ctrl.errors, ctrl.eligibility, ctrl.taskPhase, stale, mode, currentNa]);
+
+  const rowArgs = useMemo(() => {
+    if (!res || !analysis) return null;
+    const shared = {
+      quick: res.r,
+      quickOutcomeAt: res.snapshot.quickOutcomeAt,
+      samples: ctrl.samples,
+      errors: ctrl.errors,
+      staticRows: ctrl.eligibility.staticRows,
+      autoEligibleNs: ctrl.eligibility.autoEligibleNs,
+      taskPhase: ctrl.taskPhase,
+    };
+    return {
+      rows: buildBreakEvenRowViews({ ...shared, rowNs: analysis.pinnedNs }),
+      overflowRows: buildBreakEvenRowViews({ ...shared, rowNs: analysis.overflowNs }),
+    };
+  }, [res, analysis, ctrl.samples, ctrl.errors, ctrl.eligibility, ctrl.taskPhase]);
+
+  const shareStateKey = JSON.stringify([currentSnapshot.sig, auto, route.pathname, route.search]);
   const {
     copy: copyLink,
     copied,
     status,
     manualLink,
-    statusProps,
   } = useShareLink({
-    stateKey: JSON.stringify([sig, auto, route.pathname, route.search]),
+    stateKey: shareStateKey,
     successMessage: '链接已复制。',
     failureMessage: '自动复制失败，请手动复制下方完整链接。',
   });
+
   const run = () => {
-    setJob({ sig, a, b, nb, summary, kite });
+    taskControlHadFocusRef.current = false;
+    pendingHeadingFocusRef.current = true;
+    setJob({ sig: currentSnapshot.sig, snapshot: currentSnapshot, a: sideA.F, b: sideB.F });
     onComputed();
   };
-  const stale = !!res && res.sig !== sig;
   const copy = () => copyLink(location.href);
+
+  useEffect(() => {
+    if (!res || !pendingHeadingFocusRef.current) return;
+    pendingHeadingFocusRef.current = false;
+    panelHeadingRef.current?.focus({ preventScroll: true });
+  }, [res]);
+
+  useEffect(() => {
+    if (!pendingCancelFocusRef.current) return;
+    if (ctrl.taskPhase.status !== 'probing' && ctrl.taskPhase.status !== 'auto-running') return;
+    pendingCancelFocusRef.current = false;
+    cancelButtonRef.current?.focus({ preventScroll: true });
+  }, [ctrl.taskPhase.status]);
+
+  useEffect(() => {
+    const track = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.closest('#duel-be .bx-task button')) taskControlHadFocusRef.current = true;
+      else if (target !== document.body && target !== document.documentElement) taskControlHadFocusRef.current = false;
+    };
+    document.addEventListener('focusin', track);
+    return () => document.removeEventListener('focusin', track);
+  }, []);
+
+  useEffect(() => {
+    const prev = prevTaskStatusRef.current;
+    const cur = ctrl.taskPhase.status;
+    prevTaskStatusRef.current = cur;
+    const wasRunning = prev === 'auto-running' || prev === 'probing';
+    const nowRunning = cur === 'auto-running' || cur === 'probing';
+    if (!wasRunning || nowRunning) return;
+    const hadTaskControlFocus = taskControlHadFocusRef.current;
+    taskControlHadFocusRef.current = false;
+    if (!hadTaskControlFocus) return;
+    const active = document.activeElement;
+    const root = document.getElementById('duel-be');
+    const focusAllowed = active === document.body || active === document.documentElement || (active instanceof HTMLElement && root?.contains(active));
+    if (!focusAllowed) return;
+    if ((cur === 'cancelled' || cur === 'error') && retryButtonRef.current) retryButtonRef.current.focus({ preventScroll: true });
+    else verdictHeadingRef.current?.focus({ preventScroll: true });
+  }, [ctrl.taskPhase.status]);
+
+  const startProbe = () => {
+    if (!analysis?.probeDirection) return;
+    taskControlHadFocusRef.current = true;
+    pendingCancelFocusRef.current = true;
+    ctrl.startProbe(analysis.probeDirection);
+  };
+  const cancelTask = () => {
+    taskControlHadFocusRef.current = true;
+    ctrl.cancelTask();
+  };
+  const retryTask = () => {
+    taskControlHadFocusRef.current = true;
+    pendingCancelFocusRef.current = true;
+    ctrl.retryTask();
+  };
+
+  const liveMessage = useMemo(() => {
+    if (!res || stale) return '';
+    if (status) return status;
+    const phase = ctrl.taskPhase;
+    if (phase.status === 'auto-running') return `正在复核临界档，已复核 ${phase.completed} / ${phase.total} 档`;
+    if (phase.status === 'probing') return `正在探测，已探测 ${phase.completed} / ${phase.budget} 档`;
+    if (phase.status === 'cancelled') return `${phase.mode === 'probe' ? '已取消探测' : '已取消复核'}，保留 ${ctrl.samples.size} 档结果`;
+    if (phase.status === 'limit-runs') return '已达 12 局上限';
+    if (phase.status === 'limit-timeout') return '已到 15 秒时限';
+    if (phase.status === 'error') return phase.error.errorKind === 'timeout' ? '后台超时，该档未完成' : '后台异常，该档未完成';
+    if (analysis?.verdict) return buildBreakEvenVerdictView(analysis, res.r)?.title ?? '';
+    return '';
+  }, [res, stale, status, ctrl.taskPhase, ctrl.samples.size, analysis]);
+
   if (pending)
     return (
       <p className="note" role="status">
         正在计算盈亏平衡点…
       </p>
     );
-  if (!res)
+  if (!res) {
+    const tableFallback = checkSim2dEligibility(currentSnapshot.buildInput(1));
     return (
       <div className="be-entry" data-t="be-entry">
         <button type="button" className="be-pri" onClick={run}>
           <Icon name="scale" /> 算盈亏平衡
         </button>
         <small className="note">
-          A 至少要多少个才能打赢 <span className="num nw">B × {nb}</span>（批量反解走开阔平地快速解析引擎，暂不计高地、散阵、窄口与友军误伤；点击「在 N vs M 中打开」将保留当前战场环境并切入 2D 逐单位仿真复核）
+          <NumericText text={breakEvenEntryNote(tableFallback, nb)} />
         </small>
       </div>
     );
-  const { r, aName, bName } = res;
-  // 变灰时仍展示计算当时的参数摘要
-  const sumText = res.summary;
+  }
+  if (!analysis || !rowArgs) return null;
+  const displaySnapshot = res.snapshot;
   return (
     <div className="be-wrap" id="duel-be">
       {stale && (
@@ -104,125 +304,40 @@ export function BreakEven({ a, b, nb, summary, sig, auto, kite, onComputed, onOp
         </div>
       )}
       <section className={'be-card' + (stale ? ' is-stale' : '')} aria-label="盈亏平衡点">
-        <h2 className="be-title">
-          <Icon name="scale" /> 盈亏平衡点{' '}
-          <span className="duel-engine-pill is-fallback">快速解析</span>
-        </h2>
-        <p className="note">
-          批量反解走开阔平地快速解析引擎，暂不计高地、散阵、窄口与友军误伤；点击「在 N vs M 中打开」将保留当前战场环境并切入 2D 逐单位仿真复核。
-        </p>
-        {r.interrupted ? (
-          <div className="be-cap" role="status">
-            <b>盈亏平衡计算中止</b>
-            <span>
-              A 方 <span className="num nw">{r.interrupted.n} 个单位</span>一档未完成。
-              {r.interrupted.result.reason}
-            </span>
-          </div>
-        ) : r.n !== null ? (
-          <p className="be-hero">
-            <b className="be-n" data-t="be-n">
-              {r.n}
-            </b>
-            <span>
-              <span className="num nw">个{aName}</span>
-              {r.incomplete ? '起已确认能打赢 ' : '，才能打赢 '}
-              <span className="num nw">{r.nb} 个</span>
-              {bName}
-            </span>
-          </p>
-        ) : (
-          <div className="be-cap" data-t="be-cap">
-            <b>
-              <span className="num nw">{r.cap} 个</span>以内未找到稳定获胜门槛
-            </b>
-            <span>
-              下方显示 A 方 <span className="num nw">{r.cap} 个单位</span>时的战损。
-            </span>
-          </div>
-        )}
-        {r.n !== null && (
-          <p className="be-sub" data-t="be-sub">
-            从 <span className="num nw">{r.n} 个</span>到 <span className="num nw">{r.cap} 个</span>均能获胜
-          </p>
-        )}
-        {r.incomplete && (
-          <p className="note">
-            A 方 <span className="num nw">{r.incomplete.n} 个单位</span>一档{STOP_LABELS[r.incomplete.status]}。
-          </p>
-        )}
-        <p className="note be-sum">
-          {sumText} · {CONTACT_MODEL}
-        </p>
-        {!!r.rows.length && (
-          <div className="be-tw">
-            <table className="stat be-tab">
-              <thead>
-                <tr>
-                  <td>A 数量</td>
-                  <td>结果</td>
-                  <td>A 剩余</td>
-                  <td>B 剩余</td>
-                  <td>用时</td>
-                </tr>
-              </thead>
-              <tbody>
-                {r.rows.map((x) => {
-                  const status = x.r.status;
-                  const unfinished = status === 'timeout' || status === 'limit' || status === 'disengaged';
-                  return (
-                    <tr key={x.n} className={x.n === r.n ? 'on' : undefined} data-n={x.n}>
-                      <td className="num nw">{x.n}</td>
-                      <td className={unfinished ? undefined : x.win ? 'be-w' : 'be-l'}>
-                        <Icon name={unfinished ? 'info' : x.win ? 'check' : 'x'} /> {unfinished ? STOP_LABELS[status] : x.win ? 'A 胜' : 'A 负（含平局）'}
-                      </td>
-                      <td className="num nw">{x.r.aAlive}</td>
-                      <td className="num nw">{x.r.bAlive}</td>
-                      <td className="num nw">{r1(x.r.duration)} 秒</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="be-how">
-          B 方固定 <span className="num nw">{r.nb} 个</span>，从 <span className="num nw">1 个</span>起逐档计算 A 方。
-          取从该数量起、直到计算上限每一档都能获胜的最少数量。平局及未分出胜负的档位不计为胜局。
-        </p>
-        {res.assumeHitSides.length > 0 && (
-          <p className="be-how" data-t="be-assume-hit">
-            {res.assumeHitSides.join('、')} · 按每击命中估算：目录准确度 <span className="num nw">0%</span>{' '}
-            不表示打不中。本场把每次主弹都算作命中主目标，这是主弹对单个目标的输出上限（同上方结果口径）。
-          </p>
-        )}
-        {r.n !== null && (
-          <div className="be-act">
-            <button type="button" className="be-pri" disabled={stale} onClick={() => onOpen(r.n!, r.nb)}>
-              <Icon name="arrow-right" /> 在 N vs M 中打开{' '}
-              <span className="num nw">
-                {r.n} vs {r.nb}
-              </span>
-            </button>
-            <button type="button" className="be-sec" onClick={copy}>
-              {copied ? '已复制' : '复制链接'}
-            </button>
-            <span className="share-link-status" {...statusProps}>
-              {copied ? status : ''}
-            </span>
-          </div>
-        )}
-        {manualLink && (
-          <>
-            <p className="note" {...statusProps}>
-              {status}
-            </p>
-            <label className="note share-link-manual">
-              手动复制盈亏平衡链接
-              <textarea aria-label="手动复制盈亏平衡链接" readOnly value={manualLink} rows={3} onFocus={(e) => e.currentTarget.select()} />
-            </label>
-          </>
-        )}
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-t="be-live">
+          {liveMessage}
+        </div>
+        <BreakEvenHeaderAndVerdicts
+          snapshot={displaySnapshot}
+          quick={res.r}
+          stale={stale}
+          analysis={analysis}
+          samples={ctrl.samples}
+          taskPhase={ctrl.taskPhase}
+          panelHeadingRef={panelHeadingRef}
+          verdictHeadingRef={verdictHeadingRef}
+          cancelButtonRef={cancelButtonRef}
+          retryButtonRef={retryButtonRef}
+          onCancel={cancelTask}
+          onRetry={retryTask}
+          onStartProbe={startProbe}
+        />
+        <BreakEvenRowList
+          snapshot={displaySnapshot}
+          quick={res.r}
+          stale={stale}
+          analysis={analysis}
+          rows={rowArgs.rows}
+          overflowRows={rowArgs.overflowRows}
+          currentNa={mode === 'n' ? currentNa : null}
+          primaryTarget={analysis.primaryTarget}
+          copied={copied}
+          copyStatus={status}
+          manualLink={manualLink || null}
+          assumeHitSides={res.assumeHitSides}
+          onOpen={onOpen}
+          onCopy={copy}
+        />
       </section>
     </div>
   );

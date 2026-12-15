@@ -89,13 +89,16 @@ test('等资源与等采集时间：文明费用折扣、.5 半价、来源浮�
 test('盈亏平衡（#25）：N vs M 18 门槛三档、1v1 2 门槛、改参变灰重算、200 上限与切模式清空', async ({ page, openHash }) => {
   await openHash(`/duel?${AB}&m=n&na=10&nb=10`, { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
   await page.getByRole('button', { name: '算盈亏平衡' }).click();
-  await expect(page.locator('[data-t="be-n"]')).toHaveText('18');
-  const rows = page.locator('.be-tab tbody tr');
+  await expect(page.locator('[data-t="be-n"]')).toHaveText('18 人');
+  const rows = page.locator('#duel-be .be-tab > [data-n]');
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText('A 负（含平局）');
-  await expect(rows.nth(1)).toContainText('A 胜');
+  await expect(rows.nth(0).locator('.bx-quick')).toContainText('A 负');
+  await expect(rows.nth(1).locator('.bx-quick')).toContainText('A 胜');
   await expect(page).toHaveURL(/be=1/);
-  await page.getByRole('button', { name: /在 N vs M 中打开 18 vs 10/ }).click();
+  const row18 = page.locator('#duel-be .be-tab > [data-n="18"]');
+  await expect(row18).toContainText('2D A 胜', { timeout: 15_000 });
+  await expect(row18.locator('.bx-row-open')).toHaveCount(0);
+  await page.locator('[data-t="be-open-primary"]').click();
   await expect(page.locator('#duel-na')).toHaveValue('18');
   await expect(page.locator('#duel-res [data-t="duel-engine-pill"]')).toHaveText('2D 逐单位仿真');
   await expect(page.locator('#duel-res .duel-win')).toBeVisible();
@@ -103,13 +106,20 @@ test('盈亏平衡（#25）：N vs M 18 门槛三档、1v1 2 门槛、改参变�
   // 1v1 入口 + 改参数变灰 + 重算恢复
   await openHash(`/duel?${AB}&m=1`, { ready: '#duel-res' });
   await page.getByRole('button', { name: '算盈亏平衡' }).click();
-  await expect(page.locator('[data-t="be-n"]')).toHaveText('2');
+  await expect(page.locator('[data-t="be-n"]')).toHaveText('2 人');
   await page.getByRole('radio', { name: '无科技' }).first().click();
   await expect(page.locator('[data-t="be-stale"]')).toContainText('参数已变，请重新计算');
   await page.getByRole('button', { name: '重新计算' }).click();
   await expect(page.locator('[data-t="be-stale"]')).toHaveCount(0);
 
+  // 快速解析平局独立成词，不再并入「A 负」（整页重开验证 be=1 深链自动展开）
+  await page.goto('about:blank');
+  await openHash('/duel?a=74.Franks.1.&b=74.Franks.1.&m=n&na=10&nb=10&be=1', { ready: '[data-t="be-n"]' });
+  await expect(page.locator('#duel-be .be-tab > [data-n="10"] .bx-quick')).toContainText('平局');
+  await expect(page.locator('#duel-be .be-tab > [data-n="10"] .bx-quick')).not.toContainText('A 负（含平局）');
+
   // 200 上限与切模式清空 be=1
+  await page.goto('about:blank');
   await openHash('/duel?a=83.Franks.4..&b=569.Franks.4.f.&m=n&na=10&nb=200&be=1', { ready: '[data-t="be-cap"]' });
   await expect(page.locator('[data-t="be-cap"] b')).toHaveText('200 个以内未找到稳定获胜门槛');
   await page.getByRole('radio', { name: '1v1', exact: true }).click();
