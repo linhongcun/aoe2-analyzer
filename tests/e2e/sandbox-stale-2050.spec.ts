@@ -1,12 +1,4 @@
-import {
-  expect,
-  expectNoHorizontalOverflow,
-  hashParams,
-  pickCiv,
-  pickUnitOption,
-  test,
-  type Page,
-} from './fixtures';
+import { ensureSandboxSummaryOpen, expect, expectNoHorizontalOverflow, hashParams, pickCiv, pickUnitOption, test, type Page } from './fixtures';
 
 async function ensureAdvExpanded(page: Page) {
   const toggle = page.getByTestId('cbo-adv-toggle');
@@ -120,6 +112,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
       viewport: { width: 1280, height: 900 },
     });
     await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
+    await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-summary-grid')).toContainText('只产村民，无首兵');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('只产村民，无首兵 不适用');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('650石');
@@ -138,6 +131,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expectStale(page);
     await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
     await expect(page.locator('.cbo-result-head .note')).not.toContainText('3 鹿');
+    await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-summary-grid')).toContainText('只产村民，无首兵');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('首批骑士');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('650石');

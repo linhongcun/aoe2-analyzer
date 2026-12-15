@@ -6,19 +6,11 @@ import { Icon } from '../../../shared/ui/Icon';
 import { LazyBoundary } from '../../../shared/ui/LazyBoundary';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 
-export type SandboxEnvChangeGuard = (apply: () => void, triggerEl?: HTMLElement | null) => void;
-
 type PlannerModule = typeof import('./CustomBuildPlanner');
 type Loaded = { core: Core; trees: Trees; mod: PlannerModule; datCivs?: Readonly<Record<string, DatCivLike>> };
 
 /** 自由推演规划器冷载边界（延迟加载 CORE、trees、规划器与 datEffects，issue 2014）。 */
-export default function CustomBuildLoader({
-  environment,
-  registerEnvChangeGuard,
-}: {
-  environment?: ReactNode;
-  registerEnvChangeGuard?: (guard: SandboxEnvChangeGuard | null) => void;
-}) {
+export default function CustomBuildLoader({ environment }: { environment?: ReactNode }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -62,7 +54,7 @@ export default function CustomBuildLoader({
   const Planner = loaded.mod.default;
   return (
     <LazyBoundary key={attempt} onError={() => setFailed(true)}>
-      <Planner core={loaded.core} trees={loaded.trees} datCivs={loaded.datCivs} environment={environment} registerEnvChangeGuard={registerEnvChangeGuard} />
+      <Planner core={loaded.core} trees={loaded.trees} datCivs={loaded.datCivs} environment={environment} />
     </LazyBoundary>
   );
 }

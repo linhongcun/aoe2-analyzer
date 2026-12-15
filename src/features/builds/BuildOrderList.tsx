@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { Breadcrumbs } from '../../shared/ui/layout';
@@ -6,7 +6,7 @@ import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
 import { SandboxEnvStep } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
-import CustomBuildLoader, { type SandboxEnvChangeGuard } from './custom/CustomBuildLoader';
+import CustomBuildLoader from './custom/CustomBuildLoader';
 import {
   hasPendingSandboxLegacyClean,
   SANDBOX_CUSTOM_TARGET_KEYS,
@@ -42,11 +42,6 @@ function buildCleanedSearchParams(
 export default function BuildOrderList() {
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
-  const envChangeGuardRef = useRef<SandboxEnvChangeGuard | null>(null);
-  const registerEnvChangeGuard = useCallback((guard: SandboxEnvChangeGuard | null) => {
-    envChangeGuardRef.current = guard;
-  }, []);
-
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const locState = location.state as SandboxLocationState;
   const hasMapParam = Boolean(sp.get('map')?.trim());
@@ -88,20 +83,15 @@ export default function BuildOrderList() {
 
   const selectCiv = (en: string) => {
     if ((sp.get('civ') ?? '') === en) return;
-    const apply = () => {
-      setSp((prev) => {
+    setSp(
+      (prev) => {
         const next = new URLSearchParams(prev);
         if (en) next.set('civ', en);
         else next.delete('civ');
         return next;
-      }, { replace: true });
-    };
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const fallback = document.getElementById('bociv');
-    const fromPicker = !active || active === document.body || Boolean(active.closest('.cp-panel'));
-    const trigger = fromPicker && fallback instanceof HTMLElement ? fallback : active;
-    if (envChangeGuardRef.current) envChangeGuardRef.current(apply, trigger);
-    else apply();
+      },
+      { replace: true },
+    );
   };
 
   return (
@@ -119,7 +109,7 @@ export default function BuildOrderList() {
           </p>
         )}
         <h2 className="sr-only">自由推演配置</h2>
-        <CustomBuildLoader environment={<SandboxEnvStep activeCiv={activeCiv} onSelectCiv={selectCiv} />} registerEnvChangeGuard={registerEnvChangeGuard} />
+        <CustomBuildLoader environment={<SandboxEnvStep activeCiv={activeCiv} onSelectCiv={selectCiv} />} />
         <SandboxScienceFooter />
       </div>
       <p className="bo-feedback-empty">

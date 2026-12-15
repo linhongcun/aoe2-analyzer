@@ -1,6 +1,7 @@
 /**
  * 沙盘方案阅读视图顶部：结果头、五定位里程碑条、主卡点一键定位与方案摘要四卡。
  */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
@@ -19,6 +20,8 @@ const RES4 = ['food', 'wood', 'gold', 'stone'] as const;
 const fmtApprox = (t: number | null) => (t === null ? '不适用' : `约 ${mmss(t)}`);
 
 export interface SandboxPlanHeaderProps {
+  readonly resultGeneration: number;
+  readonly targetReachedInWindow: boolean;
   readonly draft: CustomBuildDraft;
   readonly result: CustomBuildPlanResult;
   readonly timeline: BuildTimeline | null;
@@ -56,6 +59,8 @@ export interface SandboxPlanHeaderProps {
 
 export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const {
+    resultGeneration,
+    targetReachedInWindow,
     draft,
     result,
     timeline,
@@ -101,7 +106,9 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const completionEvents = lastBuildingDoneAt === null ? [] : targetBuildingEvents.filter((event) => Math.abs(event.doneAt - lastBuildingDoneAt) < 0.05);
   const builders = completionEvents.reduce((sum, event) => sum + event.builders, 0);
   const buildSeconds = completionEvents.length ? Math.round(Math.max(...completionEvents.map((event) => event.doneAt - event.startedAt))) : 0;
-  const targetProductionKeys = new Set((result.goal.steadyProduction ?? []).filter((line) => line.unitId !== 83).map((line) => `${line.unitId}@${line.buildingId}`));
+  const targetProductionKeys = new Set(
+    (result.goal.steadyProduction ?? []).filter((line) => line.unitId !== 83).map((line) => `${line.unitId}@${line.buildingId}`),
+  );
   const completedBatches = (timeline?.customTrace?.productionBatches ?? []).filter(
     (batch) => batch.doneAt !== null && batch.unitId !== 83 && targetProductionKeys.has(`${batch.unitId}@${batch.buildingId}`),
   );
@@ -109,10 +116,28 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const firstOutputBatches = firstOutputAt === null ? [] : completedBatches.filter((batch) => Math.abs((batch.doneAt ?? 0) - firstOutputAt) < 0.05);
   const firstOutputUnitZh = [...new Set(firstOutputBatches.map((batch) => core.unitById[batch.unitId]?.zh ?? '单位'))].join('、');
   const hasNonVillagerProduction = Boolean(result.goal.steadyProduction?.some((line) => line.unitId !== 83));
-  const firstOutputText =
-    firstOutputAt !== null ? `首批${firstOutputUnitZh}` : hasNonVillagerProduction ? '首批尚未完成' : '只产村民，无首兵';
+  const firstOutputText = firstOutputAt !== null ? `首批${firstOutputUnitZh}` : hasNonVillagerProduction ? '首批尚未完成' : '只产村民，无首兵';
   const sumT = v ? summaryText(v.top, targetZh) : { main: '没有卡点', sub: '' };
   const bonusCount = timeline?.bonusVillagerEvents?.reduce((s, x) => s + x.count, 0) ?? 0;
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [summaryGeneration, setSummaryGeneration] = useState(resultGeneration);
+  if (summaryGeneration !== resultGeneration) {
+    setSummaryGeneration(resultGeneration);
+    setSummaryOpen(false);
+  }
+
+  const steadyText = result.steadyState ? (result.steadyState.coversSteadySpend ? '已接轨' : '存在缺口') : '分民未知';
+  const steadyWindowText =
+    milestone?.steadyWindowVerified === undefined ? '连续 3 批未取得' : milestone.steadyWindowVerified ? '连续 3 批通过' : '连续 3 批未通过';
+  const summaryPreviewItems =
+    solverError || isDirty || result.status !== 'feasible' || !targetReachedInWindow
+      ? [solverError ? '生成失败' : isDirty ? '旧方案快照' : result.status !== 'feasible' ? '未通过门槛' : `观察期内未到达${targetZh}`]
+      : [
+          targetSample ? `到达时 ${targetSample.aliveVillagers} 村民` : '到达人数未知',
+          v ? `城镇中心闲置约 ${mmss(v.tcIdleTotal)}` : '城镇中心闲置未知',
+          steadyWindowText,
+          steadyText,
+        ];
 
   return (
     <>
@@ -133,8 +158,8 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                 )}
               </>
             )}
-            目标 {targetZh}时代 · 数据 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 走距{' '}
-            <span className="num nw">{walkLabel}</span> · <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
+            目标 {targetZh}时代 · 数据 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 走距 <span className="num nw">{walkLabel}</span> ·{' '}
+            <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
           </p>
         </div>
         <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
@@ -224,20 +249,18 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
           </div>
           <div className="sbx-bn-strip" data-testid="sbx-bn-strip">
             {v?.top ? (
-              <button
-                type="button"
-                className="sbx-bn-jump"
-                data-testid="sbx-top-bottleneck-btn"
-                onClick={() => onJumpBottleneck(v.top!.step)}
-              >
+              <button type="button" className="sbx-bn-jump" data-testid="sbx-top-bottleneck-btn" onClick={() => onJumpBottleneck(v.top!.step)}>
                 <Icon name="triangle-alert" />
                 <span>
-                  主卡点 · <span className="num nw">第 {v.top.step + 1} 步</span>{' '}
+                  主卡点{'\u3000'}
+                  <span className="num nw">第 {v.top.step + 1} 步</span>
+                  {'\u3000'}
                   <span className="num nw">{formatSandboxClock(timeline.steps[v.top.step]?.startAt ?? v.top.from)}</span>
+                  {'\u3000'}
                   {v.top.label.split(' · ').map((seg, idx) => (
                     <span key={idx}>
-                      {' '}
-                      · <span className="num nw">{seg}</span>
+                      {idx > 0 ? '\u3000' : ''}
+                      <span className="num nw">{seg}</span>
                     </span>
                   ))}
                 </span>
@@ -253,9 +276,16 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
       )}
 
       {v && timeline && (
-        <details className="sbx-summary-details" open>
+        <details className="sbx-summary-details" open={summaryOpen} onToggle={(e) => setSummaryOpen(e.currentTarget.open)}>
           <summary className="sbx-summary-toggle" data-testid="sbx-summary-toggle">
             <span>方案摘要</span>
+            <span className="sbx-summary-preview" data-testid="sbx-summary-preview">
+              {summaryPreviewItems.map((item, idx) => (
+                <span key={item} className={`num nw sbx-summary-preview-item sbx-summary-preview-item-${idx + 1}`}>
+                  {item}
+                </span>
+              ))}
+            </span>
             <Icon name="chevron-down" />
           </summary>
           <div className="cbo-summary-grid ds-grid-2-sm">
@@ -267,6 +297,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                   误差带 <span className="num nw">{rangeText(ageView.reachAt, ageView.errSec)}</span>
                 </span>
               )}
+              {result.status === 'feasible' && !targetReachedInWindow && <span>完整方案估算，观察期内未到达{targetZh}。</span>}
               <span>
                 点击升级 <span className="num nw">{result.status === 'feasible' ? fmtApprox(timing.click) : '不适用'}</span> ·{' '}
                 <span className="num nw">{timing.clickPop?.villagers ?? '?'} 村民</span>
@@ -275,12 +306,18 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                 点击时总人口 <span className="num nw">{timing.clickPop?.totalPop ?? '?'}</span>
                 {timing.clickPop && timing.clickPop.military > startScouts ? (
                   startScouts > 0 ? (
-                    <>（含 <span className="num nw">{timing.clickPop.military} 军事</span>，含 <span className="num nw">{startScouts} 侦察</span>）</>
+                    <>
+                      （含 <span className="num nw">{timing.clickPop.military} 军事</span>，含 <span className="num nw">{startScouts} 侦察</span>）
+                    </>
                   ) : (
-                    <>（含 <span className="num nw">{timing.clickPop.military} 军事</span>）</>
+                    <>
+                      （含 <span className="num nw">{timing.clickPop.military} 军事</span>）
+                    </>
                   )
                 ) : startScouts > 0 ? (
-                  <>（含 <span className="num nw">{startScouts} 侦察</span>）</>
+                  <>
+                    （含 <span className="num nw">{startScouts} 侦察</span>）
+                  </>
                 ) : null}
               </span>
             </section>
@@ -347,7 +384,10 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                 )}
               </span>
               <span>
-                到达时 <span className="num nw">{targetSample ? RES4.map((r) => targetSample.villagers[r]).join('/') : '不适用'}</span>
+                到达时{' '}
+                <span className="num nw">
+                  {targetSample ? RES4.map((r) => targetSample.villagers[r]).join('/') : result.status === 'feasible' ? '未取得' : '不适用'}
+                </span>
                 {targetSample && (
                   <>
                     {' '}

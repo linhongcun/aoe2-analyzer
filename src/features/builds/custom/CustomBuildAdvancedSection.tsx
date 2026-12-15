@@ -104,7 +104,6 @@ export interface CustomBuildAdvancedSectionProps {
   ) => void;
   readonly setTimelineSetting: (key: string, value: string | null) => void;
   readonly onHorizonInvalidChange: (invalid: boolean) => void;
-  readonly guardHorizonIntent?: (apply: () => void) => void;
 }
 
 export function CustomBuildAdvancedSection({
@@ -117,7 +116,6 @@ export function CustomBuildAdvancedSection({
   updateDraft,
   setTimelineSetting,
   onHorizonInvalidChange,
-  guardHorizonIntent,
 }: CustomBuildAdvancedSectionProps) {
   const [advOpen, setAdvOpen] = useState(harassmentRevealSignal > 0);
   const [syncedReveal, setSyncedReveal] = useState(harassmentRevealSignal);
@@ -346,7 +344,6 @@ export function CustomBuildAdvancedSection({
               idPrefix="cbo-horizon"
               onChange={(next) => updateDraft((d) => ({ ...d, horizonMin: next }), { autosolve: true })}
               onInvalidChange={onHorizonInvalidChange}
-              guardIntent={guardHorizonIntent}
             />
           </div>
 

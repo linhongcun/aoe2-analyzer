@@ -79,7 +79,17 @@ export function SandboxStepFinance({
                       type="button"
                       className="sbx-pay-jump-btn"
                       data-testid="sbx-jump-paid-btn"
-                      onClick={() => onSeekKeepStep(act.paidAt!, `已定位第 ${item.displayStepNo} 步实付时刻 ${formatSandboxClock(act.paidAt!)}`)}
+                      onClick={() => {
+                        onSeekKeepStep(act.paidAt!, `已定位第 ${item.displayStepNo} 步实付时刻 ${formatSandboxClock(act.paidAt!)}`);
+                        requestAnimationFrame(() => {
+                          const row = document.querySelector<HTMLElement>(`[data-step="${item.stepIndex}"]`);
+                          const target =
+                            row?.querySelector<HTMLElement>('[data-subev-kind="pay"]') ??
+                            row?.querySelector<HTMLElement>('[data-subev-kind="click"]') ??
+                            row?.querySelector<HTMLElement>('.tl-step');
+                          target?.focus({ preventScroll: true });
+                        });
+                      }}
                     >
                       <span>
                         待付 · 定位实付 <span className="num nw">{formatSandboxClock(act.paidAt)}</span>

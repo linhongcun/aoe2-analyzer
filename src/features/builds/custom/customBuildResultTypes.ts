@@ -3,11 +3,10 @@ import type { Core } from '../../../data';
 import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
 import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult, StartOverrideField } from '../../../domain/customBuildPlanner';
 import type { SandboxSnapshotLookup, SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
-import type { SandboxReadingBridge, SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
+import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
 import type { TimelineChartPrefs } from '../TimelineChart';
 import type { CustomBuildDraft } from './customBuildCodec';
 import type { BaselineRecommendations, PlannerContext } from './plannerAdapter';
-import type { SandboxPracticeStepDecoration } from './sandboxPracticeTypes';
 
 export interface CustomBuildResultProps {
   readonly draft: CustomBuildDraft;
@@ -43,13 +42,6 @@ export interface CustomBuildResultProps {
   readonly onRevealHarassment?: () => void;
   readonly restoredReading?: SandboxReadingSnapshot | null;
   readonly onSaveReading?: (snap: SandboxReadingSnapshot) => void;
-  readonly onBridgeReady?: (bridge: SandboxReadingBridge) => void;
   readonly chartPrefs?: TimelineChartPrefs;
   readonly onChartPrefsChange?: (prefs: TimelineChartPrefs) => void;
-  /** 供下游计时跟练挂载的可选轻量插槽（本视图不渲染任何跟练控件或练习状态） */
-  readonly practiceSlot?: ReactNode;
-  readonly practicePanel?: ReactNode;
-  readonly practiceMobileBar?: ReactNode;
-  readonly practiceDecoration?: SandboxPracticeStepDecoration;
-  readonly onDuelOpenChange?: (open: boolean) => void;
 }

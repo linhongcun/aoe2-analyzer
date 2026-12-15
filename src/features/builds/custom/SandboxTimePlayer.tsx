@@ -1,17 +1,14 @@
 /**
- * 沙盘阅读视图右栏共用「计划时间」播放器与「现在做 / 接下来」动作卡。
- * 支持精确 0.1 秒输入、7px 触摸方向锁防抢纵滚滑轨、键盘步进、倍速播放与同刻多步快捷切换。
+ * 「沙盘动画」卡片底栏播放器：0.1 秒滑轨、关键时代/首兵节点、内联精确时刻输入、四键控制与倍速。
+ * 触屏滑轨以 7px 位移阈值判向，纵向滑动始终优先交还页面滚动。
  */
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatSandboxClock, parseSandboxTimeInput } from '../../../domain/sandboxDuelCore';
-import type { SandboxNarrativeState } from '../../../domain/sandboxReadingModel';
-import type {
-  SandboxOrderedStepItem,
-  SandboxPlaybackRate,
-  SandboxPlaybackStatus,
-} from '../../../domain/sandboxTimelineContract';
+import type { SandboxPlaybackRate, SandboxPlaybackStatus } from '../../../domain/sandboxTimelineContract';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
+import { layoutTimelineMarkers, uniqueMarkerTenths, type SandboxTimelineKeyMarker } from './sandboxTimelineMarkers';
+import { useAnimationBarAnchor } from './useAnimationBarAnchor';
 
 const RATES: readonly SandboxPlaybackRate[] = [1, 4, 12];
 const DRAG_THRESHOLD_PX = 7;
@@ -20,15 +17,13 @@ export interface SandboxTimePlayerProps {
   readonly currentTenth: number;
   readonly displayTenth: number;
   readonly effectiveEndTenth: number;
-  readonly isHoverPreview: boolean;
+  readonly selectedStepIndex: number | null;
   readonly playback: SandboxPlaybackStatus;
   readonly rate: SandboxPlaybackRate;
   readonly canPlay: boolean;
   readonly canStepPrev: boolean;
   readonly canStepNext: boolean;
-  readonly activeStep: SandboxOrderedStepItem | null;
-  readonly sameTickSiblings: readonly SandboxOrderedStepItem[];
-  readonly narrative: SandboxNarrativeState;
+  readonly keyMarkers: readonly SandboxTimelineKeyMarker[];
   readonly onSeekSec: (sec: number, opts?: { readonly announce?: string }) => void;
   readonly onPause: () => void;
   readonly onTogglePlay: () => void;
@@ -36,7 +31,6 @@ export interface SandboxTimePlayerProps {
   readonly onStepPrev: () => void;
   readonly onStepNext: () => void;
   readonly onRateChange: (rate: SandboxPlaybackRate) => void;
-  readonly onSelectStep: (stepIndex: number) => void;
 }
 
 export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
@@ -44,15 +38,13 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     currentTenth,
     displayTenth,
     effectiveEndTenth,
-    isHoverPreview,
+    selectedStepIndex,
     playback,
     rate,
     canPlay,
     canStepPrev,
     canStepNext,
-    activeStep,
-    sameTickSiblings,
-    narrative,
+    keyMarkers,
     onSeekSec,
     onPause,
     onTogglePlay,
@@ -60,7 +52,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     onStepPrev,
     onStepNext,
     onRateChange,
-    onSelectStep,
   } = props;
 
   const endSec = effectiveEndTenth / 10;
@@ -71,8 +62,14 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
   const [editingClock, setEditingClock] = useState(false);
   const [clockDraft, setClockDraft] = useState(displayClock);
   const [clockError, setClockError] = useState<string | null>(null);
+  const [trackWidth, setTrackWidth] = useState(0);
   const clockInputRef = useRef<HTMLInputElement | null>(null);
   const sliderRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const { barRef, captureAnchor, beginDragAnchor, endDragAnchor, beginPlaybackAnchor, endPlaybackAnchor, releaseAnchor } = useAnimationBarAnchor(
+    currentTenth,
+    selectedStepIndex,
+  );
 
   const dragRef = useRef<{
     pointerId: number;
@@ -80,6 +77,24 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     startY: number;
     locked: 'none' | 'horizontal' | 'vertical';
   } | null>(null);
+
+  useEffect(() => {
+    if (playback === 'playing') beginPlaybackAnchor();
+    else endPlaybackAnchor();
+  }, [playback, beginPlaybackAnchor, endPlaybackAnchor]);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return undefined;
+    const update = () => setTrackWidth(track.getBoundingClientRect().width);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, []);
+
+  const markerLayout = layoutTimelineMarkers(keyMarkers, effectiveEndTenth, trackWidth);
+  const markerDots = uniqueMarkerTenths(keyMarkers);
 
   const commitClockDraft = () => {
     const parsed = parseSandboxTimeInput(clockDraft, endSec);
@@ -89,6 +104,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     }
     setClockError(null);
     setEditingClock(false);
+    captureAnchor();
     onSeekSec(parsed.sec, { announce: `已定位至 ${formatSandboxClock(parsed.sec)}` });
   };
 
@@ -99,7 +115,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
   };
 
   const secFromSliderX = (clientX: number): number => {
-    const el = sliderRef.current;
+    const el = trackRef.current;
     if (!el || effectiveEndTenth <= 0) return 0;
     const rect = el.getBoundingClientRect();
     if (!(rect.width > 0)) return 0;
@@ -109,6 +125,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
 
   const handleSliderDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    beginDragAnchor();
     if (e.pointerType === 'mouse') {
       dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'horizontal' };
       try {
@@ -132,6 +149,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
       if (Math.max(dx, dy) < DRAG_THRESHOLD_PX) return;
       if (dy > dx) {
         d.locked = 'vertical';
+        releaseAnchor();
         return;
       }
       d.locked = 'horizontal';
@@ -144,24 +162,13 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     onSeekSec(secFromSliderX(e.clientX));
   };
 
-  const handleSliderUp = (e: PointerEvent<HTMLDivElement>) => {
+  const finishSliderPointer = (e: PointerEvent<HTMLDivElement>, commitTap: boolean) => {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    if (d.locked === 'none') {
-      onSeekSec(secFromSliderX(e.clientX));
-    }
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // 忽略
-    }
-  };
-
-  const handleSliderCancel = (e: PointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    dragRef.current = null;
+    if (commitTap) endDragAnchor();
+    else releaseAnchor();
+    if (commitTap && d.locked === 'none') onSeekSec(secFromSliderX(e.clientX));
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -179,89 +186,24 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     else if (e.key === 'End') nextTenth = effectiveEndTenth;
     if (nextTenth === null) return;
     e.preventDefault();
+    captureAnchor();
     const sec = nextTenth / 10;
     onSeekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` });
   };
 
   const pct = effectiveEndTenth > 0 ? Math.max(0, Math.min(100, (displayTenth / effectiveEndTenth) * 100)) : 0;
-  const statusLabel = isHoverPreview
-    ? '悬停预览'
-    : playback === 'playing'
-      ? '播放中'
-      : playback === 'ended' || currentTenth >= effectiveEndTenth
-        ? '已到终点'
-        : '已暂停';
-  const playBtnLabel =
-    playback === 'playing' ? '暂停' : playback === 'ended' || currentTenth >= effectiveEndTenth ? '重播' : '播放';
+  const statusLabel = playback === 'playing' ? '播放中' : playback === 'ended' || currentTenth >= effectiveEndTenth ? '已到终点' : '已暂停';
+  const playBtnLabel = playback === 'playing' ? '暂停' : playback === 'ended' || currentTenth >= effectiveEndTenth ? '重播' : '播放';
   const playBtnIcon = playback === 'playing' ? 'pause' : playBtnLabel === '重播' ? 'rotate-ccw' : 'play';
 
+  const anchoredClick = (action: () => void) => () => {
+    captureAnchor();
+    action();
+  };
+
   return (
-    <aside className="sbx-player-col" aria-label="计划时间控制与当前动作">
-      <section className="sbx-card sbx-player-card" data-testid="sbx-time-player">
-        <div className="sbx-player-head">
-          <span className="sbx-kicker">计划时间</span>
-          <span className={`sbx-play-state is-${isHoverPreview ? 'hover' : playback}`} data-testid="sbx-play-status">
-            {statusLabel}
-          </span>
-        </div>
-
-        <div className="sbx-clock-row">
-          <div className="sbx-clock-edit">
-            <input
-              ref={clockInputRef}
-              id="sbx-clock-input"
-              type="text"
-              className={`sbx-clock-input num${clockError ? ' is-invalid' : ''}`}
-              aria-label="计划时刻"
-              aria-invalid={clockError ? true : undefined}
-              aria-describedby={clockError ? 'sbx-clock-err' : undefined}
-              value={editingClock ? clockDraft : displayClock}
-              data-testid="sbx-clock-input"
-              onFocus={(e) => {
-                setEditingClock(true);
-                setClockDraft(displayClock);
-                e.currentTarget.select();
-              }}
-              onChange={(e) => {
-                if (playback === 'playing') onPause();
-                setEditingClock(true);
-                setClockDraft(e.currentTarget.value);
-                setClockError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  commitClockDraft();
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  cancelClockEdit();
-                  e.currentTarget.blur();
-                }
-              }}
-              onBlur={() => {
-                if (!clockError && clockDraft === displayClock) setEditingClock(false);
-              }}
-            />
-            <span className="sbx-clock-sep num nw">/ {endClock}</span>
-          </div>
-          {editingClock && (
-            <button
-              type="button"
-              className="sbx-clock-go"
-              data-testid="sbx-clock-submit"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={commitClockDraft}
-            >
-              定位
-            </button>
-          )}
-        </div>
-        {clockError && (
-          <p id="sbx-clock-err" className="sbx-clock-err" role="status" data-testid="sbx-clock-err">
-            {clockError}
-          </p>
-        )}
-
+    <div ref={barRef} className="sbx-animation-bar" data-testid="sbx-time-player">
+      <div className="sbx-timeline-axis">
         <div
           ref={sliderRef}
           className="sbx-slider"
@@ -275,22 +217,124 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
           data-testid="sbx-timeline-slider"
           onPointerDown={handleSliderDown}
           onPointerMove={handleSliderMove}
-          onPointerUp={handleSliderUp}
-          onPointerCancel={handleSliderCancel}
+          onPointerUp={(e) => finishSliderPointer(e, true)}
+          onPointerCancel={(e) => finishSliderPointer(e, false)}
           onKeyDown={handleSliderKeyDown}
         >
-          <div className="sbx-slider-track">
+          <div ref={trackRef} className="sbx-slider-track">
             <div className="sbx-slider-fill" style={{ width: `${pct}%` }} />
+            {markerDots.map((tenth) => (
+              <span
+                key={tenth}
+                className="sbx-marker-dot"
+                aria-hidden="true"
+                style={{ left: `${effectiveEndTenth > 0 ? (tenth / effectiveEndTenth) * 100 : 0}%` }}
+              />
+            ))}
             <div className="sbx-slider-thumb" style={{ left: `${pct}%` }} />
           </div>
         </div>
+        {markerLayout.length > 0 && (
+          <div className="sbx-marker-row" data-testid="sbx-marker-row">
+            <svg className="sbx-marker-leaders" width="100%" height="32" viewBox={`0 0 ${trackWidth} 32`} preserveAspectRatio="none" aria-hidden="true">
+              {markerLayout
+                .filter((x) => x.needsLeader)
+                .map((x) => (
+                  <line key={x.marker.id} x1={x.anchorX} y1="0" x2={x.centerX} y2="21" />
+                ))}
+            </svg>
+            {markerLayout.map((x) => (
+              <button
+                key={x.marker.id}
+                type="button"
+                className="sbx-marker-btn"
+                style={{ left: x.centerX - x.width / 2, width: x.width }}
+                data-testid={`sbx-marker-${x.marker.id}`}
+                onPointerDown={captureAnchor}
+                onClick={() => {
+                  captureAnchor();
+                  onSeekSec(x.marker.atSec, { announce: `已定位至${x.marker.labelZh} ${formatSandboxClock(x.marker.atSec)}` });
+                }}
+              >
+                <span className="sbx-marker-label">{x.marker.labelZh}</span>
+                <span className="sbx-marker-time num nw">{formatSandboxClock(x.marker.atSec)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="sbx-animation-controls">
+        <div
+          className="sbx-clock-edit-group"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) cancelClockEdit();
+          }}
+        >
+          <span className={`sbx-play-state is-${playback}`} data-testid="sbx-play-status">
+            {statusLabel}
+          </span>
+          <input
+            ref={clockInputRef}
+            id="sbx-clock-input"
+            type="text"
+            className={`sbx-clock-input num${clockError ? ' is-invalid' : ''}`}
+            aria-label="当前时刻"
+            aria-invalid={clockError ? true : undefined}
+            aria-describedby={clockError ? 'sbx-clock-err' : undefined}
+            value={editingClock ? clockDraft : displayClock}
+            data-testid="sbx-clock-input"
+            onFocus={(e) => {
+              if (playback === 'playing') onPause();
+              setEditingClock(true);
+              setClockDraft(displayClock);
+              e.currentTarget.select();
+            }}
+            onChange={(e) => {
+              if (playback === 'playing') onPause();
+              setEditingClock(true);
+              setClockDraft(e.currentTarget.value);
+              setClockError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitClockDraft();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                cancelClockEdit();
+                e.currentTarget.blur();
+              }
+            }}
+          />
+          <span className="sbx-clock-sep num nw" aria-label={`总时长 ${endClock}`}>
+            / {endClock}
+          </span>
+          {editingClock && (
+            <button type="button" className="sbx-clock-go" data-testid="sbx-clock-submit" onMouseDown={(e) => e.preventDefault()} onClick={commitClockDraft}>
+              定位
+            </button>
+          )}
+        </div>
+        {clockError && (
+          <p id="sbx-clock-err" className="sbx-clock-err" role="status" data-testid="sbx-clock-err">
+            {clockError}
+          </p>
+        )}
 
         <div className="sbx-transport-row">
-          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-start" onClick={onResetToStart}>
+          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-start" onPointerDown={captureAnchor} onClick={anchoredClick(onResetToStart)}>
             <Icon name="rotate-ccw" />
             <span>从头</span>
           </button>
-          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-prev" disabled={!canStepPrev} onClick={onStepPrev}>
+          <button
+            type="button"
+            className="sbx-tbtn"
+            data-testid="sbx-btn-prev"
+            disabled={!canStepPrev}
+            onPointerDown={captureAnchor}
+            onClick={anchoredClick(onStepPrev)}
+          >
             <Icon name="chevron-left" />
             <span>上一步</span>
           </button>
@@ -299,12 +343,20 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
             className="sbx-tbtn is-primary"
             data-testid="sbx-btn-play"
             disabled={!canPlay}
-            onClick={onTogglePlay}
+            onPointerDown={captureAnchor}
+            onClick={anchoredClick(onTogglePlay)}
           >
             <Icon name={playBtnIcon} />
             <span>{playBtnLabel}</span>
           </button>
-          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-next" disabled={!canStepNext} onClick={onStepNext}>
+          <button
+            type="button"
+            className="sbx-tbtn"
+            data-testid="sbx-btn-next"
+            disabled={!canStepNext}
+            onPointerDown={captureAnchor}
+            onClick={anchoredClick(onStepNext)}
+          >
             <span>下一步</span>
             <Icon name="chevron-right" />
           </button>
@@ -324,7 +376,11 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
                   tabIndex={on ? 0 : -1}
                   className={`sbx-rate-btn num nw${on ? ' is-on' : ''}`}
                   data-testid={`sbx-rate-${r}`}
-                  onClick={() => onRateChange(r)}
+                  onPointerDown={captureAnchor}
+                  onClick={() => {
+                    captureAnchor();
+                    onRateChange(r);
+                  }}
                 >
                   {r}×
                 </button>
@@ -332,67 +388,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
             })}
           </div>
         </div>
-      </section>
-
-      <section className="sbx-card sbx-now-card" data-testid="sbx-now-next-card">
-        <div className="sbx-now-head">
-          <span className="sbx-kicker">现在做</span>
-          {narrative.phaseTagZh && <span className="sbx-phase-pill">{narrative.phaseTagZh}</span>}
-          <button
-            type="button"
-            className="sbx-focus-clock-btn"
-            onClick={() => clockInputRef.current?.focus()}
-          >
-            调时间
-          </button>
-        </div>
-        <strong className="sbx-now-title">{narrative.currentHeadlineZh}</strong>
-        <p className="sbx-now-detail">{narrative.currentDetailZh}</p>
-
-        {sameTickSiblings.length > 1 && (
-          <div className="sbx-same-tick-bar" data-testid="sbx-now-same-tick">
-            <span className="sbx-same-tick-note">同刻共 <span className="num nw">{sameTickSiblings.length}</span> 步：</span>
-            <div className="sbx-same-tick-btns">
-              {sameTickSiblings.map((sib) => {
-                const selected = activeStep?.stepIndex === sib.stepIndex;
-                return (
-                  <button
-                    key={sib.stepIndex}
-                    type="button"
-                    className={`sbx-sib-btn num nw${selected ? ' is-on' : ''}`}
-                    aria-pressed={selected}
-                    onClick={() => onSelectStep(sib.stepIndex)}
-                  >
-                    第 {sib.displayStepNo} 步
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="sbx-next-box">
-          <span className="sbx-kicker">接下来</span>
-          {narrative.nextEvent ? (
-            <button
-              type="button"
-              className="sbx-next-btn"
-              data-testid="sbx-next-event-btn"
-              onClick={() => {
-                if (narrative.nextEvent!.stepIndex !== null) onSelectStep(narrative.nextEvent!.stepIndex);
-                else onSeekSec(narrative.nextEvent!.atSec, { announce: `已定位至 ${formatSandboxClock(narrative.nextEvent!.atSec)}` });
-              }}
-            >
-              <span className="sbx-next-label">{narrative.nextEvent.labelZh}</span>
-              <span className="sbx-next-meta num nw">
-                {formatSandboxClock(narrative.nextEvent.atSec)} · {narrative.nextEvent.deltaSec} 秒后
-              </span>
-            </button>
-          ) : (
-            <p className="sbx-next-empty">没有后续事件</p>
-          )}
-        </div>
-      </section>
-    </aside>
+      </div>
+    </div>
   );
 }

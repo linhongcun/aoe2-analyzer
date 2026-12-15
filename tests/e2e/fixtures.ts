@@ -61,6 +61,14 @@ export function watchPageErrors(page: Page): () => void {
   return () => expect(errors, '隔离页面不应出现运行时或控制台错误').toEqual([]);
 }
 
+/** 确保方案摘要四卡已展开；同页 hash/主题切换复用 React 树时不会误把已展开摘要再次收起。 */
+export async function ensureSandboxSummaryOpen(page: Page): Promise<void> {
+  const details = page.locator('.sbx-summary-details');
+  await expect(details).toBeVisible();
+  if ((await details.getAttribute('open')) === null) await page.getByTestId('sbx-summary-toggle').click();
+  await expect(page.locator('.cbo-summary-grid')).toBeVisible();
+}
+
 /** 提取 HashRouter URL 中 `?` 后的查询参数（支持传入 URL 字符串或 Playwright Page）。 */
 export function hashParams(target: Page | string): URLSearchParams {
   const raw = typeof target === 'string' ? target : target.url();

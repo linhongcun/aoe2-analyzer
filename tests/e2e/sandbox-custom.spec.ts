@@ -1,4 +1,5 @@
 import {
+  ensureSandboxSummaryOpen,
   expect,
   expectNoHorizontalOverflow,
   hashParams,
@@ -74,6 +75,7 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await expect(page.locator('.cbo-actions button')).toHaveCount(3);
   await expect(page.getByTestId('cbo-lock-ab')).toHaveCount(0);
   await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
+  await ensureSandboxSummaryOpen(page);
   await expect(page.locator('.cbo-summary-grid')).toContainText('时代赠村');
 
   // 切目标时代至封建：先进入编辑态，自动移除城堡与战车并提示脏状态

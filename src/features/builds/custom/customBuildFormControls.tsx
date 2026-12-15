@@ -36,7 +36,6 @@ export interface CustomBuildFormProps {
   updateDraft: UpdateCustomBuildDraft;
   setTimelineSetting: (key: string, value: string | null) => void;
   onHorizonInvalidChange: (invalid: boolean) => void;
-  guardHorizonIntent?: (apply: () => void) => void;
 }
 
 export const QUICK_PRODUCTION_SITES = [12, 87, 101, 82] as const;

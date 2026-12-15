@@ -15,7 +15,6 @@ export function SandboxHorizonControl({
   targetAge,
   onChange,
   onInvalidChange,
-  guardIntent,
   idPrefix = 'sbx-horizon',
   compact = false,
 }: {
@@ -23,7 +22,6 @@ export function SandboxHorizonControl({
   targetAge: CustomTargetAge;
   onChange: (next: number | null) => void;
   onInvalidChange?: (invalid: boolean) => void;
-  guardIntent?: (apply: () => void) => void;
   idPrefix?: string;
   compact?: boolean;
 }) {
@@ -60,24 +58,15 @@ export function SandboxHorizonControl({
     onInvalidChange?.(errorMsg !== null);
   }, [errorMsg, onInvalidChange]);
 
-  const runGuarded = (apply: () => void) => {
-    if (guardIntent) guardIntent(apply);
-    else apply();
-  };
-
   const clearError = () => {
     if (errorMsg !== null) setErrorMsg(null);
   };
 
   const selectPreset = (next: number | null) => {
-    const apply = () => {
-      clearError();
-      setCustomMode(false);
-      if (next !== null) setDraftText(String(next));
-      if (next !== value) onChange(next);
-    };
-    if (errorMsg !== null || next !== value) runGuarded(apply);
-    else apply();
+    clearError();
+    setCustomMode(false);
+    if (next !== null) setDraftText(String(next));
+    if (next !== value) onChange(next);
   };
 
   const enterCustom = () => {
@@ -87,44 +76,32 @@ export function SandboxHorizonControl({
     }
     const seed = value ?? 20;
     const clamped = Math.max(HORIZON_MIN_MIN, Math.min(maxMin, seed));
-    const apply = () => {
-      setCustomMode(true);
-      setDraftText(String(clamped));
-      if (value === null) onChange(clamped);
-    };
-    if (value === null) runGuarded(apply);
-    else apply();
+    setCustomMode(true);
+    setDraftText(String(clamped));
+    if (value === null) onChange(clamped);
   };
 
   const handleInputChange = (raw: string) => {
+    setDraftText(raw);
     const check = validateHorizonDraftInput(raw, targetAge);
-    const apply = () => {
-      setDraftText(raw);
-      if (check.ok) {
-        if (errorMsg !== null) {
-          setErrorMsg(null);
-          onInvalidChange?.(false);
-        }
-        if (check.value !== value) onChange(check.value);
-      } else {
-        setErrorMsg(check.messageZh);
-        onInvalidChange?.(true);
+    if (check.ok) {
+      if (errorMsg !== null) {
+        setErrorMsg(null);
+        onInvalidChange?.(false);
       }
-    };
-    if (check.ok && errorMsg === null && check.value === value) apply();
-    else runGuarded(apply);
+      if (check.value !== value) onChange(check.value);
+    } else {
+      setErrorMsg(check.messageZh);
+      onInvalidChange?.(true);
+    }
   };
 
   const stepCustom = (delta: number) => {
     const base = /^\d+$/.test(draftText.trim()) ? Number(draftText.trim()) : (value ?? 20);
     const next = Math.max(HORIZON_MIN_MIN, Math.min(maxMin, base + delta));
-    const apply = () => {
-      setDraftText(String(next));
-      clearError();
-      if (next !== value) onChange(next);
-    };
-    if (errorMsg !== null || next !== value) runGuarded(apply);
-    else apply();
+    setDraftText(String(next));
+    clearError();
+    if (next !== value) onChange(next);
   };
 
   const activeMode: 'steady' | '16' | '20' | '25' | 'custom' = customMode

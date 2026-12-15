@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
@@ -6,9 +6,8 @@ import { extractMapSiteDistances, getSandboxEconomyMapModel } from '../../../dom
 import type { GoalValidationError } from '../../../domain/customBuildPlanner';
 import { resolveSandboxMapCapability, shouldAutoStripWaterGoals } from '../../../domain/sandboxMapCapability';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
-import type { SandboxReadingBridge, SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
+import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
 import { toggleHarassmentPreset } from '../harassmentPresets';
-import type { SandboxEnvChangeGuard } from './CustomBuildLoader';
 import type { TimelineChartPrefs } from '../TimelineChart';
 import '../sandboxPrimitives.css';
 import './customBuilds.css';
@@ -19,18 +18,13 @@ import './sandboxGoalSummary.css';
 import './sandboxMaps.css';
 import './sandboxStartEditor.css';
 import './sandboxTimelineView.css';
-import './sandboxPractice.css';
-import './sandboxPracticeStepsMobile.css';
-import './sandboxPracticeKeynodesDialog.css';
-import './sandboxPracticePreviewBar.css';
+import './sandboxAnimationBar.css';
 import { createCustomBuildCatalog } from './customBuildCatalog';
-import { customBuildConfigKey } from './customBuildCodec';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildResult } from './CustomBuildResult';
 import { NomadTrialResultCard } from './NomadTrialResultCard';
 import { SandboxMapSelector } from './SandboxMapSelector';
 import { SandboxMobileSetupBar } from './SandboxMobileSetupBar';
-import { SandboxPracticeClearDialog } from './SandboxPracticeClearDialog';
 import { SandboxEditReturnBar, SandboxPlannerStatus } from './SandboxPlannerStatus';
 import { SandboxStartSwitchModal } from './SandboxStartSwitchModal';
 import { SandboxSummarySheet } from './SandboxSummarySheet';
@@ -38,9 +32,7 @@ import { SteadyStateCard } from './SteadyStateCard';
 import { resolveSandboxStartState, sandboxContextLabel } from './sandboxStartState';
 import { useCustomBuildPlanner } from './useCustomBuildPlanner';
 import { useSandboxMapFlow } from './useSandboxMapFlow';
-import { useSandboxPracticeHost, type PracticeClearRequestKind } from './useSandboxPracticeHost';
 import { useSandboxInputFocusVisibility } from './useSandboxInputFocusVisibility';
-import { useSandboxPracticeNodes } from './useSandboxPracticeNodes';
 import { useSandboxStartFlow } from './useSandboxStartFlow';
 
 function focusGoalAnchor(anchor: NonNullable<GoalValidationError['focusAnchor']>): boolean {
@@ -66,42 +58,20 @@ export default function CustomBuildPlanner({
   trees,
   datCivs,
   environment,
-  registerEnvChangeGuard,
 }: {
   core: Core;
   trees: Trees;
   datCivs?: Readonly<Record<string, DatCivLike>>;
   environment?: ReactNode;
-  registerEnvChangeGuard?: (guard: SandboxEnvChangeGuard | null) => void;
 }) {
   const planner = useCustomBuildPlanner(core, trees);
   const { draft, bundle } = planner;
-  const practiceRef = useRef<ReturnType<typeof useSandboxPracticeHost> | null>(null);
-  const guardPracticeAction = (kind: PracticeClearRequestKind, apply: () => void) => {
-    const host = practiceRef.current;
-    if (!host) {
-      apply();
-      return false;
-    }
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return host.guardDestructiveAction(kind, trigger, apply);
-  };
-  const guardedUpdateDraft: typeof planner.updateDraft = (fn, opts) => {
-    const nextDraft = fn(draft);
-    if (nextDraft === draft || customBuildConfigKey(nextDraft) === customBuildConfigKey(draft)) planner.updateDraft(fn, opts);
-    else guardPracticeAction('edit_param', () => planner.updateDraft(fn, opts));
-  };
-  const guardedSetTimelineSetting = (key: string, value: string | null) => {
-    guardPracticeAction('edit_param', () => planner.setTimelineSetting(key, value));
-  };
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const inputFocused = useSandboxInputFocusVisibility();
   const [editingPlan, setEditingPlan] = useState(false);
   const [savedReading, setSavedReading] = useState<SandboxReadingSnapshot | null>(null);
-  const [practiceBridge, setPracticeBridge] = useState<SandboxReadingBridge | null>(null);
-  const [practiceDuelOpen, setPracticeDuelOpen] = useState(false);
   const [prevSyncSeq, setPrevSyncSeq] = useState(planner.externalSyncSeq);
   if (prevSyncSeq !== planner.externalSyncSeq) {
     setPrevSyncSeq(planner.externalSyncSeq);
@@ -114,10 +84,7 @@ export default function CustomBuildPlanner({
     hiddenByDim: { villagers: [], stock: [], pop: [], gathered: [] },
   });
 
-  const capability = useMemo(
-    () => resolveSandboxMapCapability(draft.mapId, draft.mapId ? '1v1' : null),
-    [draft.mapId],
-  );
+  const capability = useMemo(() => resolveSandboxMapCapability(draft.mapId, draft.mapId ? '1v1' : null), [draft.mapId]);
   const startState = useMemo(
     () => resolveSandboxStartState(draft.civ, planner.mapRequestError ? null : draft.mapId, core, trees, draft.opening, draft.tier),
     [draft.civ, draft.mapId, planner.mapRequestError, core, trees, draft.opening, draft.tier],
@@ -131,14 +98,13 @@ export default function CustomBuildPlanner({
     clearMapRequestError: planner.clearMapRequestError,
     clearOpeningDecodeError: planner.clearOpeningDecodeError,
     externalSyncSeq: planner.externalSyncSeq,
-    guardIntent: (apply) => guardPracticeAction('edit_param', apply),
   });
   const mapFlow = useSandboxMapFlow({
     draft,
     opening,
     mapRequestError: planner.mapRequestError,
     hasCompatibleFullPlanBundle: bundle?.kind === 'plan' && bundle.trialKind === null,
-    updateDraft: guardedUpdateDraft,
+    updateDraft: planner.updateDraft,
     clearMapRequestError: planner.clearMapRequestError,
     clearOpeningDecodeError: planner.clearOpeningDecodeError,
     requestSwitchConfirm: startFlow.requestSwitchConfirm,
@@ -164,9 +130,7 @@ export default function CustomBuildPlanner({
   const effectiveInvalidHorizon = isNomadTrial ? false : hasInvalidHorizon;
   const bfValidationError =
     planner.preview.mode === 'plan' && !planner.preview.ok
-      ? (planner.preview.structuredErrors.find(
-          (e) => e.code === 'black_forest_unverified_water' || e.code === 'black_forest_unreachable_resource',
-        ) ?? null)
+      ? (planner.preview.structuredErrors.find((e) => e.code === 'black_forest_unverified_water' || e.code === 'black_forest_unreachable_resource') ?? null)
       : null;
 
   const editStart = () => {
@@ -229,32 +193,28 @@ export default function CustomBuildPlanner({
     setEditingPlan(true);
     setHarassmentRevealSignal((v) => v + 1);
     if (draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate')) return;
-    guardedUpdateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
+    planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
   };
 
   const hasMapRequestError = planner.mapRequestError !== null;
   const hasOpeningDecodeError = planner.openingDecodeError !== null;
-  const openingBlocked =
-    hasMapRequestError || startFlow.hasDraftErrors || hasOpeningDecodeError || opening.playability.kind !== 'playable';
+  const openingBlocked = hasMapRequestError || startFlow.hasDraftErrors || hasOpeningDecodeError || opening.playability.kind !== 'playable';
   const handleGenerate = (opts?: { readonly closeSummaryOnProceed?: boolean }) => {
     if (openingBlocked || effectiveInvalidHorizon || !planner.preview.ok) {
       fixInvalid();
       return;
     }
-    guardPracticeAction('recompute', () => {
-      if (opts?.closeSummaryOnProceed) setSummaryOpen(false);
-      setEditingPlan(false);
-      setHarassmentRevealSignal(0);
-      planner.generate();
-      requestAnimationFrame(() => {
-        document.getElementById('cbo-result-heading')?.focus({ preventScroll: true });
-      });
+    if (opts?.closeSummaryOnProceed) setSummaryOpen(false);
+    setEditingPlan(false);
+    setHarassmentRevealSignal(0);
+    planner.generate();
+    requestAnimationFrame(() => {
+      document.getElementById('cbo-result-heading')?.focus({ preventScroll: true });
     });
   };
   const invalid = openingBlocked || effectiveInvalidHorizon || !planner.preview.ok;
   const totalVillagers = planner.preview.mode === 'plan' && planner.preview.ok ? planner.preview.steady.requiredTotalVillagers : null;
-  const isReadingPlan =
-    bundle?.kind === 'plan' && !editingPlan && !hasMapRequestError && !hasOpeningDecodeError && !bfValidationError;
+  const isReadingPlan = bundle?.kind === 'plan' && !editingPlan && !hasMapRequestError && !hasOpeningDecodeError && !bfValidationError;
   const showSetupBar = !bundle || editingPlan;
   const invalidText = hasMapRequestError
     ? '待处理'
@@ -272,51 +232,12 @@ export default function CustomBuildPlanner({
   const ctaLabelZh = isNomadTrial ? '算至首名新训村民' : isBfTrial ? '生成单局样本试算' : '生成开局方案';
   const hasHigherAlert = Boolean(planner.solveError) || effectiveInvalidHorizon;
   const hasMapAlert =
-    planner.mapRequestError !== null &&
-    planner.mapRequestError.kind !== 'team_size_reference_only' &&
-    planner.mapRequestError.kind !== 'unmodeled_catalog';
+    planner.mapRequestError !== null && planner.mapRequestError.kind !== 'team_size_reference_only' && planner.mapRequestError.kind !== 'unmodeled_catalog';
   const hasStartAlert =
     hasMapAlert ||
     startFlow.hasDraftErrors ||
     (planner.openingDecodeError !== null && planner.openingDecodeError.code !== 'map_conflict') ||
     opening.playability.kind === 'map_conflict';
-  const hasPlanSurface = bundle?.kind === 'plan';
-  const practiceBlockedReason = !hasPlanSurface
-    ? null
-    : planner.isSolving
-      ? 'solving'
-      : effectiveInvalidHorizon
-        ? 'invalid_horizon'
-        : openingBlocked || !planner.preview.ok
-          ? 'invalid_config'
-          : planner.isDirty
-            ? 'stale'
-            : planner.solveError
-              ? 'solve_error'
-              : bundle?.kind === 'plan' && bundle.result.status !== 'feasible'
-                ? 'infeasible'
-                : null;
-  const practice = useSandboxPracticeHost({
-    bridge: practiceBridge,
-    hasPlanSurface,
-    blockedReason: practiceBlockedReason,
-    editingPlan,
-    duelOpen: practiceDuelOpen,
-  });
-  useEffect(() => {
-    practiceRef.current = practice;
-  }, [practice]);
-  useEffect(() => {
-    if (!registerEnvChangeGuard) return undefined;
-    registerEnvChangeGuard((apply, triggerEl) => {
-      const host = practiceRef.current;
-      if (!host) apply();
-      else host.guardDestructiveAction('edit_param', triggerEl ?? null, apply);
-    });
-    return () => registerEnvChangeGuard(null);
-  }, [registerEnvChangeGuard]);
-  const practiceNodes = useSandboxPracticeNodes({ host: practice, core, onModifyGoal: editGoal, onRegenerate: handleGenerate });
-
   return (
     <div
       className={`cbo ds-grid${summaryOpen ? ' is-summary-open' : ''}${inputFocused ? ' is-input-focused' : ''}`}
@@ -330,7 +251,7 @@ export default function CustomBuildPlanner({
         isTrial={capability.kind === 'single_match_trial' || capability.kind === 'nomad_first_vil_trial'}
         isSolving={planner.isSolving}
         statusMessage={planner.statusMessage}
-        onRetry={() => guardPracticeAction('recompute', planner.retrySolve)}
+        onRetry={planner.retrySolve}
         onEdit={editGoal}
       />
       {isReadingPlan && bundle?.kind === 'plan' ? (
@@ -356,8 +277,8 @@ export default function CustomBuildPlanner({
           onGenerate={handleGenerate}
           onAdjustStartField={startFlow.focusField}
           onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
-          updateOverrides={(patch, message) => guardPracticeAction('recompute', () => planner.updateOverrides(patch, message))}
-          resetOverrides={() => guardPracticeAction('recompute', planner.resetOverrides)}
+          updateOverrides={planner.updateOverrides}
+          resetOverrides={planner.resetOverrides}
           setStep={planner.setStep}
           onEdit={editGoal}
           summaryTotalVillagers={totalVillagers}
@@ -367,12 +288,6 @@ export default function CustomBuildPlanner({
           onRevealHarassment={handleRevealHarassment}
           restoredReading={savedReading}
           onSaveReading={setSavedReading}
-          onBridgeReady={setPracticeBridge}
-          onDuelOpenChange={setPracticeDuelOpen}
-          practiceSlot={practiceNodes.entrySlot}
-          practicePanel={practiceNodes.panel}
-          practiceMobileBar={practiceNodes.mobileBar}
-          practiceDecoration={practiceNodes.decoration}
           chartPrefs={chartPrefs}
           onChartPrefsChange={setChartPrefs}
         />
@@ -420,10 +335,9 @@ export default function CustomBuildPlanner({
                 siteDistances={siteDistances}
                 mapGoldDefaults={mapGoldDefaults}
                 harassmentRevealSignal={harassmentRevealSignal}
-                updateDraft={guardedUpdateDraft}
-                setTimelineSetting={guardedSetTimelineSetting}
+                updateDraft={planner.updateDraft}
+                setTimelineSetting={planner.setTimelineSetting}
                 onHorizonInvalidChange={setHasInvalidHorizon}
-                guardHorizonIntent={(apply) => guardPracticeAction('edit_param', apply)}
               />
               {bundle?.kind === 'nomad_trial' && (
                 <NomadTrialResultCard
@@ -498,16 +412,6 @@ export default function CustomBuildPlanner({
           inSheet
         />
       </SandboxSummarySheet>
-      {practice.clearRequest && (
-        <SandboxPracticeClearDialog
-          kind={practice.clearRequest.kind}
-          elapsedTenth={practice.liveElapsedTenth}
-          confirmed={practice.state.derived.confirmedCount}
-          total={practice.state.derived.totalConfirmable}
-          onCancel={practice.cancelClearRequest}
-          onConfirm={practice.confirmClearRequest}
-        />
-      )}
       <SandboxStartSwitchModal pending={startFlow.pendingSwitch} onConfirm={startFlow.confirmSwitch} onCancel={startFlow.cancelSwitch} />
     </div>
   );

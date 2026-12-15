@@ -1,6 +1,6 @@
 /**
- * 沙盘同刻阅读与下游计时跟练共享的冻结契约纯类型（零 React / CORE 依赖）。
- * 由沙盘阅读视图对外提供只读快照、原步身份与受控协作桥接。
+ * 沙盘同刻阅读的冻结契约纯类型（零 React / CORE 依赖）。
+ * 由沙盘阅读视图对外提供只读快照与原步身份。
  */
 import type { Stock } from './buildSim';
 import type { SimCashflowEvent } from './buildSimLedgerTypes';
@@ -32,7 +32,7 @@ export interface SandboxStepSubEvent {
   readonly withinRange: boolean;
 }
 
-/** 沙盘阅读视图与下游计时跟练共用的原步统一描述符（0-based stepIndex，展示与公开 step = stepIndex + 1）。 */
+/** 沙盘阅读视图的原步统一描述符（0-based stepIndex，展示与公开 step = stepIndex + 1）。 */
 export interface SandboxOrderedStepItem {
   readonly resultGeneration: number;
   /** 严格 0-based 原清单下标（唯一步骤键，绝不因筛选改变） */
@@ -50,13 +50,6 @@ export interface SandboxOrderedStepItem {
   readonly sameTickPos: number;
   readonly sameTickTotal: number;
   readonly isKeyNode: boolean;
-  /**
-   * 步序可确认分母判定（覆盖全部 4 处时代到达占位行）：
-   * - phase ∈ {'feudal','castle','imperial'} 且 actions 仅含无 count 的 { type: 'lure', target: 'deer' } → false；
-   * - 其余含可执行安排（分民、真实推鹿 count > 0 / 引猪、建造、升代、研究、交易、启动训练）→ true；
-   * - 空动作或无实操行 → false。
-   */
-  readonly isConfirmable: boolean;
   readonly noteZh: string;
   /** 该步起始时的行内分民（绝不被全局同刻结算值覆盖） */
   readonly stepVillagers: Readonly<TimelineSeriesVillagers>;
@@ -70,41 +63,14 @@ export interface SandboxOrderedStepItem {
   readonly cashflowEvents: readonly SimCashflowEvent[];
 }
 
-/** 对外暴露的只读阅读状态快照（不含任何练习字段）。 */
+/** 阅读状态快照（仅用于同方案编辑返回恢复，不进入 URL）。 */
 export interface SandboxReadingSnapshot {
   readonly plan: SandboxPlanIdentity;
   readonly currentTenth: number;
   readonly currentSec: number;
-  readonly hoverTenth: number | null;
   readonly playback: SandboxPlaybackStatus;
   readonly rate: SandboxPlaybackRate;
   readonly activeTab: SandboxReadingTab;
   readonly selectedStepIndex: number | null;
   readonly filter: SandboxStepFilter;
-  readonly autoFollow: boolean;
-}
-
-export type SandboxBridgeInteractionEvent = {
-  readonly type: 'preview_play' | 'open_duel_modal' | 'enter_edit' | 'plan_invalidated';
-};
-
-/** 提供给下游计时跟练的受控只读/协作桥接接口（默认零练习订阅者，零练习状态）。 */
-export interface SandboxReadingBridge {
-  readonly getSnapshot: () => SandboxReadingSnapshot;
-  readonly getOrderedSteps: () => readonly SandboxOrderedStepItem[];
-  readonly subscribe: (listener: (snap: SandboxReadingSnapshot) => void) => () => void;
-  /** 外部跟练启动或继续时调用：暂停预览播放，保留 t、选步与预览倍速 */
-  readonly pausePreview: (reason: 'external_practice') => void;
-  /**
-   * 外部受控切换阅读视图页签（'animation' | 'steps'）；
-   * 若正在播放先自动暂停，绝不改 currentTenth / selectedStepIndex / URL step，绝不抢行焦点。
-   */
-  readonly setActiveTab: (tab: SandboxReadingTab) => void;
-  /**
-   * 找原行专用：切至步骤清单、必要时将筛选恢复全部、关闭预览追滚并滚动聚焦原行，
-   * 绝不代替玩家点开展开态、绝不改 t、绝不写入 URL step。
-   */
-  readonly revealStepRowWithoutSelecting: (stepIndex: number) => void;
-  /** 主动触发播放、打开 PK 弹层、进入编辑或方案失效前发出的只读拦截通知 */
-  readonly onInteractionEvent: (listener: (ev: SandboxBridgeInteractionEvent) => void) => () => void;
 }
