@@ -3,7 +3,7 @@
  * 防竞态取消控制器与首屏冷加载静态隔离闭环单测（AC-5）。
  */
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { fighterFrom } from '../../src/domain/duelFighter';
 import {
@@ -188,13 +188,51 @@ describe('sim2d AC-5: wire serialization (P1-3), 8-buffer transferables (R2 P2-1
     const prog: number[] = [];
     const batchRes = await fallbackClient.runBatch({ a: inp.a, b: inp.b, runs: 2 }, (c) => prog.push(c)).promise;
     expect(batchRes.status === 'ok' && batchRes.data.status === 'ok').toBe(true);
-    expect(prog).toEqual([2]);
+    expect(prog).toEqual([1]);
+    if (batchRes.status === 'ok' && batchRes.data.status === 'ok') {
+      expect(batchRes.data.batch.runs).toBe(1);
+      expect(batchRes.data.batch.requestedRuns).toBe(2);
+      expect(batchRes.data.batch.deterministic).toBe(true);
+    }
     fallbackClient.dispose();
 
     const strictClient = createSim2dClient({ allowSyncFallback: false });
     const err = await strictClient.run(inp).promise;
     expect(err.status).toBe('error');
     strictClient.dispose();
+  });
+
+  it('runs real worker batch deterministic short-circuit without progress or a second sample', async () => {
+    const inp = sampleInput();
+    const batchInp: Sim2dBatchInput = { a: inp.a, b: inp.b, runs: 2, baseSeed: SIM2D_DEFAULT_SEED };
+    const posted: Sim2dWorkerResponse[] = [];
+    let listener: ((ev: { data: unknown }) => void) | undefined;
+    vi.stubGlobal('self', {
+      postMessage: (msg: Sim2dWorkerResponse) => posted.push(msg),
+      addEventListener: (_type: 'message', fn: (ev: { data: unknown }) => void) => {
+        listener = fn;
+      },
+    });
+    vi.resetModules();
+    try {
+      await import('../../src/domain/sim2d/worker');
+      listener?.({ data: { type: 'batch', runId: 91, input: batchInp } });
+      await vi.waitFor(() => expect(posted.some((msg) => msg.type === 'batch-result')).toBe(true));
+      expect(posted.filter((msg) => msg.type === 'progress')).toEqual([]);
+      const result = posted.find((msg) => msg.type === 'batch-result');
+      expect(result && structuredClone(result)).toEqual(result);
+      if (result?.type === 'batch-result' && result.outcome.status === 'ok') {
+        expect(result.outcome.batch.runs).toBe(1);
+        expect(result.outcome.batch.requestedRuns).toBe(2);
+        expect(result.outcome.batch.deterministic).toBe(true);
+        expect(result.outcome.batch.samples).toHaveLength(1);
+      } else {
+        throw new Error('expected ok batch-result');
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it('isolates main bundle & cold-load entries from any static dependency on src/domain/sim2d/', () => {

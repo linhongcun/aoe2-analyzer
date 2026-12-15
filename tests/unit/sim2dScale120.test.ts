@@ -141,6 +141,7 @@ describe('issue 2044: SIM2D_MAX_PER_SIDE = 120 eligibility, scale-120 performanc
     expect(Math.min(rMir1.summary.computeMs, rMir2.summary.computeMs)).toBeLessThanOrEqual(1500);
     const bMir = runSim2dBatch({ a: mirIn.a, b: mirIn.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED });
     expect(bMir.status === 'ok' && bMir.batch.computeMs <= 12_000).toBe(true);
+    if (bMir.status === 'ok') expect([bMir.batch.runs, bMir.batch.requestedRuns, bMir.batch.deterministic]).toEqual([1, 10, true]);
 
     // Asymmetric 120v120 Goths Halberdier vs Franks Paladin
     const asymIn: Sim2dInput = { a: [row(359, 120, gothHalb)], b: [row(569, 120, pal)], options: { seed: SIM2D_DEFAULT_SEED } };
@@ -153,6 +154,7 @@ describe('issue 2044: SIM2D_MAX_PER_SIDE = 120 eligibility, scale-120 performanc
     assertSwapSymmetry(asymIn.a, asymIn.b);
     const bAsym = runSim2dBatch({ a: asymIn.a, b: asymIn.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED });
     expect(bAsym.status === 'ok' && bAsym.batch.computeMs <= 7000).toBe(true);
+    if (bAsym.status === 'ok') expect([bAsym.batch.runs, bAsym.batch.requestedRuns, bAsym.batch.deterministic]).toEqual([1, 10, true]);
   }, 30_000);
 
   it('scenario 2 (high-projectile ranged): 120v120 Britons Arbalester vs Chinese Elite Chu Ko Nu meets budgets & symmetry', () => {
@@ -168,6 +170,7 @@ describe('issue 2044: SIM2D_MAX_PER_SIDE = 120 eligibility, scale-120 performanc
     assertSwapSymmetry(inp.a, inp.b, { enabledHookIds: inp.options?.enabledHookIds });
     const batch = runSim2dBatch({ a: inp.a, b: inp.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED, options: { enabledHookIds: inp.options?.enabledHookIds } });
     expect(batch.status === 'ok' && batch.batch.computeMs <= 6500).toBe(true);
+    if (batch.status === 'ok') expect([batch.batch.runs, batch.batch.requestedRuns, batch.batch.deterministic]).toEqual([10, 10, false]);
   }, 30_000);
 
   it('scenario 3 (3-row mixed with Hussite Cover & splash friendly fire): 120v120 mixed & heavy-projectile stress stay within budgets', () => {
@@ -193,6 +196,7 @@ describe('issue 2044: SIM2D_MAX_PER_SIDE = 120 eligibility, scale-120 performanc
     assertSwapSymmetry(mixIn.a, mixIn.b, { enabledHookIds: mixIn.options?.enabledHookIds });
     const bMix = runSim2dBatch({ a: mixIn.a, b: mixIn.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED, options: { enabledHookIds: mixIn.options?.enabledHookIds } });
     expect(bMix.status === 'ok' && bMix.batch.computeMs <= 8500).toBe(true);
+    if (bMix.status === 'ok') expect([bMix.batch.runs, bMix.batch.requestedRuns, bMix.batch.deterministic]).toEqual([10, 10, false]);
 
     // Heavy projectile cover stress: Bohemians 40+40+40 vs Chinese 120 Elite Chu Ko Nu
     const heavyIn = buildSpecialInput(
@@ -220,6 +224,7 @@ describe('issue 2044: SIM2D_MAX_PER_SIDE = 120 eligibility, scale-120 performanc
     expect(Math.min(r1.summary.computeMs, r2.summary.computeMs)).toBeLessThanOrEqual(1500);
     const batch = runSim2dBatch({ a: inp.a, b: inp.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED, options: { enabledHookIds: inp.options?.enabledHookIds } });
     expect(batch.status === 'ok' && batch.batch.computeMs <= 12_000).toBe(true);
+    if (batch.status === 'ok') expect([batch.batch.runs, batch.batch.requestedRuns, batch.batch.deterministic]).toEqual([1, 10, true]);
   }, 30_000);
 
   it('guards 300s long battle memory via Layer 1 + Layer 2 compaction and isolates per-run damage cache from Fighter mutations', () => {

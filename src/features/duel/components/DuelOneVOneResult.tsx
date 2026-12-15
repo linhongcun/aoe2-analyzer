@@ -123,7 +123,17 @@ export function OneVOne({
 
   const summary = outcome.stickySummary ?? summarizeOneVOne(A, B, fallback!);
   const wn = summary.headline;
-  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, true, false, envView, outcome.fallbackNotice?.reason);
+  const shareNote = buildShareNote(
+    outcome.engineKind,
+    outcome.isCustomSeed,
+    outcome.seed,
+    true,
+    false,
+    envView,
+    outcome.fallbackNotice?.reason,
+    undefined,
+    sim ? sim.summary.stochasticRolls > 0 : undefined,
+  );
 
   if (sim) {
     const s = sim.summary;

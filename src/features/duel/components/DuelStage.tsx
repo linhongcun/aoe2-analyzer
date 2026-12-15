@@ -3,7 +3,7 @@
  * 接入 useSim2dRun / useSim2dBatch，维护单兵配套输入快照（P1-1），移除外层参数 key 保零 CLS 与 resultElRef 连续，
  * 冷载占位使用 data-t="duel-sim2d-boot"（绝不挂 #duel-res，P2-1）。
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { civByEn } from '../../../data';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, oneVOneFight } from '../../../domain/duel';
@@ -105,6 +105,7 @@ export function DuelStage({
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
+  const pendingDetFocusRef = useRef<string | null>(null);
   const hasInputErrors = inputErrors.length > 0;
   const bothAvail = !isUnavail(A) && !isUnavail(B);
   const canSim = !hasInputErrors && bothAvail && !budgetErrorParts;
@@ -127,7 +128,7 @@ export function DuelStage({
     [env, mode, A, B],
   );
 
-  const batchBaseSig = bothAvail
+  const nonSeedSig = bothAvail
     ? [
         mode,
         fmtSide(A.spec),
@@ -142,9 +143,9 @@ export function DuelStage({
         Number(effectiveFf),
         envView.elevation,
         envView.effectiveTf,
-        seed,
       ].join('|')
     : 'unavail';
+  const batchBaseSig = bothAvail ? `${nonSeedSig}|${seed}` : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
   const simSetup = useMemo<{ meta: SingleSimMeta; input: Sim2dInput } | null>(() => {
@@ -277,7 +278,47 @@ export function DuelStage({
 
   const resolvedBundle = fallbackBundle ?? sim2dBundle;
   const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
-  const handleRetrySeed = () => onChangeSeed(nextRandomSeed(seed));
+  const resolvedStochasticRolls = resolvedBundle?.outcome.engineKind === 'sim2d' ? resolvedBundle.outcome.sim2d?.summary.stochasticRolls : undefined;
+  const isReadyDeterministic = resolvedStochasticRolls === 0;
+  const handleRetrySeed = () => {
+    if (isReadyDeterministic) return;
+    onChangeSeed(nextRandomSeed(seed));
+  };
+  const handleResetSeed = () => {
+    if (isReadyDeterministic) pendingDetFocusRef.current = nonSeedSig;
+    onResetSeed();
+  };
+
+  useEffect(() => {
+    const pending = pendingDetFocusRef.current;
+    if (pending === null) return;
+    if (pending !== nonSeedSig) {
+      pendingDetFocusRef.current = null;
+      return;
+    }
+    if (!resolvedBundle) return;
+    const outcome = resolvedBundle.outcome;
+    if (outcome.engineKind !== 'sim2d' || !outcome.sim2d) {
+      pendingDetFocusRef.current = null;
+      return;
+    }
+    if (outcome.isCustomSeed || outcome.configSig !== configSig) return;
+    pendingDetFocusRef.current = null;
+    if (outcome.sim2d.summary.stochasticRolls !== 0) return;
+    const detEl = document.querySelector<HTMLElement>('#duel [data-t="replay-deterministic"]');
+    if (!detEl) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body || active === document.documentElement || detEl.contains(active)) {
+      detEl.focus({ preventScroll: true });
+    }
+  }, [resolvedBundle, nonSeedSig, configSig]);
+
+  useEffect(
+    () => () => {
+      pendingDetFocusRef.current = null;
+    },
+    [],
+  );
   const focusConfigControls = () => {
     const targetId = mode === 'n' ? 'duel-na' : mode === 'r' || mode === 'w' ? 'duel-bud' : mode === 't' ? 'duel-vil' : 'duel-a-unit';
     const el = document.getElementById(targetId) ?? document.getElementById('duel-a-unit');
@@ -359,7 +400,7 @@ export function DuelStage({
           envView={resolvedBundle.meta.envView}
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
-          onResetSeed={onResetSeed}
+          onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry}
           batch={batch}
           resultElRef={setResEl}
@@ -383,7 +424,7 @@ export function DuelStage({
           onRestoreFriendlyFire={onChangeFriendlyFire ? () => onChangeFriendlyFire(true) : undefined}
           showPendingOverlay={runState.showPendingOverlay}
           onRetrySeed={handleRetrySeed}
-          onResetSeed={onResetSeed}
+          onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry}
           batch={batch}
           resultElRef={setResEl}

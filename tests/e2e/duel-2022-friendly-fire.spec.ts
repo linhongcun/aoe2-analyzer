@@ -27,9 +27,7 @@ test('AC-1 & AC-4: 混编默认真实友伤反转、按需统计卡、ff=0 即�
   await expect(page.locator('[data-t="mix-ff-note-a"]')).toContainText('友军误杀');
   await expect(page.locator('[data-t="mixed-splash-note"]').first()).toContainText('2D 仿真按弹道实际落点半径 1.5 格结算');
 
-  // 运行 10 局均值参照后切换关闭友伤：不进 stale 灰态、立即翻回 A 胜、写 ff=0 且旧 10 局面板自动收起
-  await page.locator('[data-t="replay-multi-run"]').click();
-  await expect(page.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 20000 });
+  // 原纯近战/满命中场景为确定态；直接切换关闭友伤，不进 stale 灰态、立即翻回 A 胜并写 ff=0
   await page.locator('[data-t="duel-ff-opt-off"]').click();
   await expect(page.locator('#mix-result-title')).toContainText('A 方 · 斯拉夫获胜');
   expect(hashParams(page).get('ff')).toBe('0');
@@ -45,6 +43,25 @@ test('AC-1 & AC-4: 混编默认真实友伤反转、按需统计卡、ff=0 即�
   await page.locator('[data-t="duel-ff-restore"]').click();
   await expect(page.locator('#mix-result-title')).toContainText('B 方 · 法兰克获胜');
   expect(hashParams(page).has('ff')).toBe(false);
+
+  // B 方增加 10 名火枪手后存在真实弹道波动：10 局面板在切 ff=0 时立即自动收起
+  const stochasticUrl = mixUrl(
+    { civ: 'Slavs', age: '4', techs: ['47', '67', '68', '74', '75', '76', '77', '215', '377', '513', '602', '875'], rows: [{ uid: '567', qty: '30' }, { uid: '588', qty: '3' }] },
+    {
+      civ: 'Franks',
+      age: '4',
+      techs: ['39', '67', '68', '75', '80', '81', '82'],
+      rows: [
+        { uid: '569', qty: '30' },
+        { uid: '5', qty: '10' },
+      ],
+    },
+  );
+  await openHash(stochasticUrl, { ready: '[data-t="replay-multi-run"]' });
+  await page.locator('[data-t="replay-multi-run"]').click();
+  await expect(page.locator('[data-t="replay-multi-panel"]')).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-t="duel-ff-opt-off"]').click();
+  await expect(page.locator('[data-t="replay-multi-panel"]')).toHaveCount(0);
 });
 
 test('issue 2147: 混编与单兵群战尾流在途溅射友伤开/关对照与战损一致', async ({ page, openHash }) => {

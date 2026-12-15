@@ -133,6 +133,8 @@ export function Group({
     hasModeledSplash,
     envView,
     outcome.fallbackNotice?.reason,
+    undefined,
+    sim ? sim.summary.stochasticRolls > 0 : undefined,
   );
 
   if (sim) {

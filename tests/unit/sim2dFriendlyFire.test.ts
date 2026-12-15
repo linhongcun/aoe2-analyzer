@@ -123,8 +123,10 @@ describe('issue 2022: 2D ranged splash friendly fire, bal∈{0,1,2} & telemetry 
     const batchOff = runSim2dBatch({ a: defRun.bundle.a, b: defRun.bundle.b, baseSeed: SIM2D_DEFAULT_SEED, runs: 10, options: { friendlyFireOnAllies: false, enabledHookIds: defRun.bundle.enabledHookIds } });
     expect(batchOn.status === 'ok' && batchOff.status === 'ok').toBe(true);
     if (batchOn.status === 'ok' && batchOff.status === 'ok') {
-      expect(batchOn.batch.bWins).toBe(10);
-      expect(batchOff.batch.aWins).toBe(10);
+      expect(batchOn.batch.bWins).toBe(1);
+      expect(batchOff.batch.aWins).toBe(1);
+      expect([batchOn.batch.runs, batchOn.batch.requestedRuns, batchOn.batch.deterministic]).toEqual([1, 10, true]);
+      expect([batchOff.batch.runs, batchOff.batch.requestedRuns, batchOff.batch.deterministic]).toEqual([1, 10, true]);
       expect(batchOn.batch.samples[0]!.bAlive).toBe(defRun.summary.b.total.alive);
     }
 

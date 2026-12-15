@@ -30,6 +30,7 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
           const [s1, u1] = nextRand(attacker.rngState);
           const [s2, u2] = nextRand(s1);
           attacker.rngState = s2;
+          ctx.recordStochasticRoll?.();
           const r = scatterR * Math.sqrt(u1);
           const theta = u2 * Math.PI * 2;
           ctx.spawnProjectile({
@@ -53,6 +54,7 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
       for (let k = 1; k <= cfg.count; k++) {
         const [s0, roll] = nextRand(attacker.rngState);
         attacker.rngState = s0;
+        if (attacker.fighter.accuracyMode !== 'assume-hit' && attacker.fighter.acc < 1) ctx.recordStochasticRoll?.();
         const isAccurate = attacker.fighter.accuracyMode === 'assume-hit' || roll < attacker.fighter.acc;
         let targetX = baseX;
         let targetY = baseY;
