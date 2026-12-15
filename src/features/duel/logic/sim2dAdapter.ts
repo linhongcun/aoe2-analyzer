@@ -3,6 +3,7 @@
  */
 import { RETREAT_CAP, type KiteSummary, type SideKiteSummary } from '../../../domain/contactKite';
 import type { GroupResult, OneVOneResult } from '../../../domain/duel';
+import type { DuelCapComparison } from '../../../domain/duelCapCompare';
 import type { MixedFightResult } from '../../../domain/mixedFight';
 import {
   SIM2D_DEFAULT_SEED,
@@ -67,6 +68,7 @@ export interface DuelResolvedOutcome {
   readonly groupFallback?: GroupResult;
   readonly mixedFallback?: MixedFightResult;
   readonly stickySummary: DuelSummary | null;
+  readonly capCompare?: DuelCapComparison | null;
 }
 
 const EPS = 1e-6;

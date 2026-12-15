@@ -9,6 +9,7 @@ import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import type { Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayViewModel, type Sim2dReplayKind } from '../logic/sim2dViewModel';
 import { BattleReplayControls } from './BattleReplayControls';
+import { BattleReplayFallback, type BattleReplayFallbackProps } from './BattleReplayFallback';
 import { BattleReplayRetryBar } from './BattleReplayRetryBar';
 import { BattleReplaySides } from './BattleReplaySides';
 import { BattleStageCanvas } from './BattleStageCanvas';
@@ -64,13 +65,8 @@ export type BattleReplayProps =
       readonly hasConfiguredBuildings?: never;
       readonly onRetry?: never;
     }
-  | {
+  | ({
       readonly fallback: Sim2dFallbackNotice;
-      readonly envView?: DuelBattleEnvView;
-      readonly hasConfiguredBuildings?: boolean;
-      readonly onRetry?: () => void;
-      readonly onEditConfig?: () => void;
-      readonly editLabel?: string;
       readonly vm?: never;
       readonly activeSig?: never;
       readonly unitById?: never;
@@ -84,123 +80,24 @@ export type BattleReplayProps =
       readonly onResetSeed?: never;
       readonly batch?: never;
       readonly onSeekReady?: never;
-    };
+    } & Omit<BattleReplayFallbackProps, 'fb'>);
 
 export function BattleReplay(props: BattleReplayProps) {
   if (props.fallback) {
-    const fb = props.fallback;
-    const isOverCap = fb.kind === 'over-unit-cap';
-    const isWorkerError = fb.kind === 'worker-error';
-    const isTimeout = Boolean(fb.isTimeout);
-    const fbEnv = props.envView;
-    const overSide = fb.side ?? (fb.na > fb.limit ? 'a' : fb.nb > fb.limit ? 'b' : undefined);
-    const overCount = overSide === 'a' ? fb.na : overSide === 'b' ? fb.nb : Math.max(fb.na, fb.nb);
     return (
-      <section className="battle-replay br-fallback ds-card" aria-label="2D 战场回放" data-t="battle-replay">
-        <div className="br-head ds-row-wrap-between">
-          <div className="br-head-left ds-row-wrap">
-            <h3 className="duel-replay-title">2D 战场回放</h3>
-            {isWorkerError ? (
-              <span className="br-phase is-warn ds-pill" data-t="replay-phase">
-                <Icon name="triangle-alert" />
-                {isTimeout ? '推演超时 · 已回落快速解析' : '后台异常 · 已回落快速解析'}
-              </span>
-            ) : (
-              <span className="br-phase is-link ds-pill" data-t="replay-phase">
-                <Icon name="info" />
-                {isOverCap ? '已回落快速解析引擎' : '已回落静态对照'}
-              </span>
-            )}
-          </div>
-        </div>
-        <div
-          className={`br-fallback-box${isWorkerError ? ' is-worker-error' : ''} ds-subcard ds-text2-sm`}
-          role="status"
-          data-t="replay-fallback"
-          data-fallback-kind={fb.kind}
-        >
-          {isOverCap ? (
-            <>
-              <strong>
-                {overSide ? `${overSide.toUpperCase()} 方` : '单侧'} <span className="num nw">{overCount}</span>{' '}
-                {props.hasConfiguredBuildings ? '个实体' : '人'}，超过每侧 <span className="num nw">{fb.limit}</span> 个实体的上限。
-              </strong>
-              <p>
-                当前对阵规模为{' '}
-                <span className="num nw">
-                  A {fb.na} vs B {fb.nb}
-                </span>
-                ，本局未取得 2D 轨迹，暂不绘制 2D 战场回放。
-              </p>
-              <p>
-                为保持浏览器流畅，上方胜负、残兵与战损已自动由快速解析引擎（开阔平地共享接触面近似；不计高地、阵型地形、友伤与 2D 专属机制）即时算出；将单侧人数调至{' '}
-                <span className="num nw">{fb.limit}</span> 以内即可启用 2D 逐单位仿真、2D 战场回放、真实远程溅射友伤与战场环境实算。
-              </p>
-              {props.hasConfiguredBuildings && (
-                <p className="br-fallback-bldg-warn" data-t="replay-fallback-buildings">
-                  仅计算野战部队，建筑和驻军未计入；调至 <span className="num nw">≤ {fb.limit} 人</span>
-                  （含可战斗驻军与建筑座数）可启用含建筑 2D 仿真。
-                </p>
-              )}
-              {fbEnv && !fbEnv.isDefault && (
-                <p data-t="replay-fallback-env">当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。</p>
-              )}
-              {props.onEditConfig && (
-                <div className="br-fallback-actions">
-                  <button type="button" className="br-sub-btn ds-surface" data-t="replay-fallback-edit" onClick={props.onEditConfig}>
-                    <Icon name="arrow-up" />
-                    <span>{props.editLabel ?? `修改 ${overSide?.toUpperCase() ?? '当前'} 方数量`}</span>
-                  </button>
-                </div>
-              )}
-            </>
-          ) : isWorkerError ? (
-            <>
-              <strong>{isTimeout ? '后台计算超时，已使用开阔平地快速解析。' : '后台异常，已使用开阔平地快速解析。'}</strong>
-              <p>
-                当前对阵规模为{' '}
-                <span className="num nw">
-                  A {fb.na} vs B {fb.nb}
-                </span>
-                ，本次 2D 逐单位推演
-                {isTimeout ? '未在保护时限内完成' : '未能正常完成'}。本局未取得 2D 轨迹，后台计算线程已自动重置。
-              </p>
-              <p>
-                上方胜负、残兵与战损已自动改由快速解析引擎（开阔平地共享接触面近似，不含远程溅射友军误伤、高地、窄口与复杂微操）即时算出；可重新尝试 2D
-                推演，或适当减少兵力规模后重算。
-              </p>
-              {fbEnv && !fbEnv.isDefault && (
-                <p data-t="replay-fallback-env">当前已选战场环境（{fbEnv.shortLabel}）在快速解析回落口径下暂不计入（分享链接已保留所选参数）。</p>
-              )}
-              {props.onRetry && (
-                <div className="br-fallback-actions">
-                  <button type="button" className="br-sub-btn ds-surface" data-t="replay-worker-retry" onClick={props.onRetry}>
-                    <Icon name="refresh-cw" />
-                    <span>重新尝试 2D 推演</span>
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <strong>当前对阵暂不适用 2D 逐单位战场仿真</strong>
-              <p>{fb.detailText}</p>
-              <p>静态对照为平地理论攻击，不计接近、治疗与招降；下方保留既有伤害拆解与对照结果。更换为有普通攻击的常规单位即可重新尝试 2D。</p>
-              {fbEnv && !fbEnv.isDefault && (
-                <p data-t="replay-fallback-env">当前已选战场环境（{fbEnv.shortLabel}）在静态对照回落口径下暂不计入（分享链接已保留所选参数）。</p>
-              )}
-              {props.onEditConfig && (
-                <div className="br-fallback-actions">
-                  <button type="button" className="br-sub-btn ds-surface" data-t="replay-fallback-edit" onClick={props.onEditConfig}>
-                    <Icon name="arrow-up" />
-                    <span>{props.editLabel ?? '修改当前配置'}</span>
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </section>
+      <BattleReplayFallback
+        fb={props.fallback}
+        envView={props.envView}
+        hasConfiguredBuildings={props.hasConfiguredBuildings}
+        onRetry={props.onRetry}
+        onEditConfig={props.onEditConfig}
+        editLabel={props.editLabel}
+        capCompare={props.capCompare}
+        capResetKey={props.capResetKey}
+        onApplyCapPatch={props.onApplyCapPatch}
+        mixed={props.mixed}
+        mixedEntityCounts={props.mixedEntityCounts}
+      />
     );
   }
 

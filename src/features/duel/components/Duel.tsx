@@ -55,6 +55,7 @@ import {
   swapDuelGroupMemory,
   type DuelModeMemory,
 } from '../logic/duelModeMemory';
+import { createDuelCapPatchApplier } from '../logic/duelCap';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
 import { singleSideInvestment } from '../logic/duelInvestment';
 import { canonicalizeDuelSide, isUnavail, resolve, type DuelAutoSwitchInfo, type DuelNoticeAction, type SideState } from '../logic/duelSide';
@@ -214,6 +215,7 @@ function DuelCalculator({
     canonSearch,
     linkStateAdjusted,
   });
+  const onApplyCapPatch = createDuelCapPatchApplier(sp, applySearch, modeMemory);
 
   useEffect(() => {
     syncDuelModeMemoryValues(modeMemory, mode, { na, nb, bud, vils, mins }, activeDrafts);
@@ -456,6 +458,7 @@ function DuelCalculator({
             setDuelEqualModeMemory(modeMemory, next);
             set({ m: next }, [], mode !== next);
           }}
+          onApplyCapPatch={onApplyCapPatch}
           onSelectWeightedBudget={(nextBud) => {
             recordDuelNumericEdit(modeMemory, 'bud', nextBud);
             const nextSp = new URLSearchParams(sp);
@@ -493,6 +496,7 @@ function DuelCalculator({
           onResetSeed={() => set({}, ['seed'])}
           budgetErrorParts={hasNumericErrors ? null : budgetErrorParts}
           inputErrors={numericErrors}
+          onApplyCapPatch={onApplyCapPatch}
         >
           <div className="duel-sides">
             <SingleDuelSummaryCard
