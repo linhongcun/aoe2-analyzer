@@ -188,7 +188,7 @@ describe('breakEven2d 常量与样本分类', () => {
 });
 
 describe('breakEven2d 资格预检', () => {
-  it('整表 B 超 120 时只用候选 A=1 预检一次，自动队列为空且不逐行 contamination', () => {
+  it('整表 B 超 120 时只用候选 A=1 预检一次，自动队列为空且逐行标记超限仅估算', () => {
     const calls: number[] = [];
     const result = evaluateBreakEven2dEligibility({
       quick: quick(16, [15, 16, 17]),
@@ -200,7 +200,20 @@ describe('breakEven2d 资格预检', () => {
     expect(calls).toEqual([1]);
     expect(result.tableFallback).toMatchObject({ reason: 'over-unit-cap', side: 'b' });
     expect(result.autoEligibleNs).toEqual([]);
-    expect(result.staticRows.size).toBe(0);
+    expect([...result.staticRows.keys()]).toEqual([15, 16, 17]);
+    expect(result.staticRows.get(15)).toMatchObject({ kind: 'over-cap', side: 'b', limit: 120 });
+  });
+
+  it('整表单位不适用时逐行标记不适用 2D，且不派自动复核', () => {
+    const noAttack = { ...paladin, canAttack: false };
+    const result = evaluateBreakEven2dEligibility({
+      quick: quick(16, [15, 16, 17]),
+      buildInput: (n) => ({ a: [{ uid: 1, count: n, fighter: noAttack }], b: [{ uid: 2, count: 27, fighter: halberdier }] }),
+    });
+    expect(result.tableFallback).toMatchObject({ reason: 'non-repeatable-attack', side: 'a' });
+    expect(result.autoEligibleNs).toEqual([]);
+    expect([...result.staticRows.keys()]).toEqual([15, 16, 17]);
+    expect(result.staticRows.get(16)).toMatchObject({ kind: 'ineligible', fallback: { reason: 'non-repeatable-attack' } });
   });
 
   it('快速三档全部通过时自动复核最多三档', () => {

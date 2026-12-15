@@ -294,7 +294,6 @@ export function useBreakEven2d(params: UseBreakEven2dParams): UseBreakEven2dResu
           ? phase.direction
           : null;
     if (direction) startProbe(direction);
-    else if ((phase.status === 'cancelled' || phase.status === 'error') && phase.mode === 'auto') void runAuto();
   }, [runAuto, startProbe]);
 
   const retryRow = useCallback(

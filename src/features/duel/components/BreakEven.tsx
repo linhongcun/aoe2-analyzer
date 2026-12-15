@@ -103,6 +103,7 @@ function BreakEvenPanel(props: BreakEvenProps) {
   const pendingHeadingFocusRef = useRef(false);
   const pendingCancelFocusRef = useRef(false);
   const prevTaskStatusRef = useRef('idle');
+  const taskControlHadFocusRef = useRef(false);
   if (job && job.sig !== currentSnapshot.sig) setJob(null);
   const pending = job?.sig === currentSnapshot.sig;
 
@@ -189,6 +190,7 @@ function BreakEvenPanel(props: BreakEvenProps) {
   });
 
   const run = () => {
+    taskControlHadFocusRef.current = false;
     pendingHeadingFocusRef.current = true;
     setJob({ sig: currentSnapshot.sig, snapshot: currentSnapshot, a: sideA.F, b: sideB.F });
     onComputed();
@@ -209,12 +211,26 @@ function BreakEvenPanel(props: BreakEvenProps) {
   }, [ctrl.taskPhase.status]);
 
   useEffect(() => {
+    const track = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.closest('#duel-be .bx-task button')) taskControlHadFocusRef.current = true;
+      else if (target !== document.body && target !== document.documentElement) taskControlHadFocusRef.current = false;
+    };
+    document.addEventListener('focusin', track);
+    return () => document.removeEventListener('focusin', track);
+  }, []);
+
+  useEffect(() => {
     const prev = prevTaskStatusRef.current;
     const cur = ctrl.taskPhase.status;
     prevTaskStatusRef.current = cur;
     const wasRunning = prev === 'auto-running' || prev === 'probing';
     const nowRunning = cur === 'auto-running' || cur === 'probing';
     if (!wasRunning || nowRunning) return;
+    const hadTaskControlFocus = taskControlHadFocusRef.current;
+    taskControlHadFocusRef.current = false;
+    if (!hadTaskControlFocus) return;
     const active = document.activeElement;
     const root = document.getElementById('duel-be');
     const focusAllowed = active === document.body || active === document.documentElement || (active instanceof HTMLElement && root?.contains(active));
@@ -225,13 +241,16 @@ function BreakEvenPanel(props: BreakEvenProps) {
 
   const startProbe = () => {
     if (!analysis?.probeDirection) return;
+    taskControlHadFocusRef.current = true;
     pendingCancelFocusRef.current = true;
     ctrl.startProbe(analysis.probeDirection);
   };
   const cancelTask = () => {
+    taskControlHadFocusRef.current = true;
     ctrl.cancelTask();
   };
   const retryTask = () => {
+    taskControlHadFocusRef.current = true;
     pendingCancelFocusRef.current = true;
     ctrl.retryTask();
   };

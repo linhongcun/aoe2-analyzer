@@ -208,6 +208,8 @@ test('高地、地形、种子、圣物、配置、B 人数、互换、友伤与
 test('平地自动复核相反、严格同源、主按钮跳档不重算与桌面无障碍', async ({ page, openHash }) => {
   await openHash(FLAT, { ready: '[data-t="be-verdict"]', viewport: { width: 1280, height: 800 }, theme: 'light' });
   await waitAutoSettled(page);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.locator('.be-cond').filter({ hasText: '种子' }).evaluate((el) => getComputedStyle(el).columnGap)).toBe('4px');
   await expect(page.locator('[data-t="be-verdict"]')).toContainText('与估算相反');
   await expect(page.locator('[data-t="be-verdict"]')).toContainText('16 人负，17 人胜');
   await expect(row(page, 16)).toContainText('2D A 负（B 胜）');
@@ -265,6 +267,7 @@ test('高地与窄口定向探测：8/3/2 局轨迹、真实反转对与主舞�
     await expect(page.locator('[data-t="be-probe-start"]')).toHaveText(item.button);
     await runProbe(page);
     await expect(page.locator('[data-t="be-probe-done"]')).toContainText(item.done);
+    expect(await page.locator('[data-t="be-probe-done"]').evaluate((el) => getComputedStyle(el).display)).toBe('block');
     await expect(page.locator('[data-t="be-verdict"]')).toContainText('与估算相反');
     await expect(page.locator('[data-t="be-verdict"]')).toContainText(item.verdict);
     for (const text of item.rowExpect) await expect(row(page, item.target)).toContainText(text);
@@ -358,6 +361,8 @@ test('超限与不适用诚实边界：nb121 零复核、爆破兵零任务、12
   await expect(page.locator('[data-t="be-verdict"]')).toContainText('B 方 121 人，超过每侧 120 个实体的上限');
   await expect(page.locator('[data-t="be-probe-start"]')).toHaveCount(0);
   await expect(page.locator('[data-t="be-open-primary"]')).toHaveCount(0);
+  await expect(row(page, 200)).toContainText('超 120 上限不可复核');
+  await expect(row(page, 200)).toContainText('仅估算');
 
   await page.goto('about:blank');
   await openHash('/duel?a=440.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10&be=1', { ready: '[data-t="be-verdict"]' });

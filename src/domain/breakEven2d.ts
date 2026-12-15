@@ -182,7 +182,13 @@ export function evaluateBreakEven2dEligibility(params: {
   readonly capLimit?: number;
 }): BreakEven2dEligibilityResult {
   const tableFallback = checkSim2dEligibility(params.buildInput(1));
-  if (tableFallback) return { tableFallback, autoEligibleNs: [], staticRows: new Map() };
+  if (tableFallback) {
+    const entry = (n: number): BreakEven2dStaticRowState =>
+      tableFallback.reason === 'over-unit-cap'
+        ? overCapState(n, tableFallback.limit ?? params.capLimit ?? SIM2D_MAX_PER_SIDE, tableFallback.side === 'b' ? 'b' : 'a', tableFallback.message)
+        : { kind: 'ineligible', n, fallback: tableFallback };
+    return { tableFallback, autoEligibleNs: [], staticRows: new Map(params.quick.rows.map((row) => [row.n, entry(row.n)])) };
+  }
   const rowSelection = selectAutoReviewCandidates(params);
   return { tableFallback: null, autoEligibleNs: rowSelection.autoEligibleNs, staticRows: rowSelection.staticRows };
 }
