@@ -1,0 +1,1955 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "patchBuild": 188329,
+    "datSha256": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f",
+    "aoe2techtreeCommit": "e56728e76b7d08301fba7b18d5f16bc8554c109a",
+    "modelCommitSha": "5028457bd550a17510437a6d4e86df0089e7e46d",
+    "sim2dEngineVersion": "sim2d-v1",
+    "defaultSeed": 188329,
+    "batchRuns": 10,
+    "generatedAt": "2026-12-15T15:48:43Z",
+    "reproduceCommand": "npm run sim2d:validate:check",
+    "scenarioCount": 12,
+    "observationCounts": {
+      "missing-client-sample": 12,
+      "condition-mismatch": 0,
+      "insufficient-replicates": 0,
+      "comparable": 0
+    },
+    "calibrated": false
+  },
+  "scenarios": [
+    {
+      "id": "A1",
+      "category": "A",
+      "role": "micro-probe",
+      "phaseSensitivity": "high",
+      "titleZh": "17 法兰克游侠 对 27 保加利亚长戟兵",
+      "configDigest": "51d1a824db835fd9adbf76f0674176770c0846164acbe9c4e74d2a4e6a07fb05",
+      "initialGapTiles": 1,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "a",
+        "duration": 23.55,
+        "enemyEliminatedAt": 23.55,
+        "enemyEliminatedSide": "b",
+        "stochasticRolls": 0,
+        "deterministic": true,
+        "keyTimes": {
+          "firstFireAt": null,
+          "firstFireSide": null,
+          "firstFireAtA": null,
+          "firstFireAtB": null,
+          "returnFireAt": null,
+          "returnFireSide": null,
+          "meleeContactAt": 0.5,
+          "disengagedAt": null,
+          "firstRangedHitAtA": null,
+          "firstRangedHitAtB": null,
+          "firstHitAtA": 0.55,
+          "firstHitAtB": 0.5
+        },
+        "opening": null,
+        "a": {
+          "initial": 17,
+          "alive": 4,
+          "lost": 13,
+          "hp": 213,
+          "maxHpTotal": 3264,
+          "lostCostTotal": 1755,
+          "damageDealt": 1620,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 17,
+              "alive": 4,
+              "lost": 13,
+              "hp": 213,
+              "lostCostTotal": 1755,
+              "damageDealt": 1620,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 109,
+              "shotsHit": 109,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 27,
+          "alive": 0,
+          "lost": 27,
+          "hp": 0,
+          "maxHpTotal": 1620,
+          "lostCostTotal": 1620,
+          "damageDealt": 3051,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 359,
+              "name": "长戟兵",
+              "initial": 27,
+              "alive": 0,
+              "lost": 27,
+              "hp": 0,
+              "lostCostTotal": 1620,
+              "damageDealt": 3051,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 93,
+              "shotsHit": 93,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 1,
+        "deterministic": true,
+        "aWins": 1,
+        "bWins": 0,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 1,
+        "bWinRate": 0,
+        "duration": {
+          "mean": 23.55,
+          "median": 23.55,
+          "min": 23.55,
+          "max": 23.55
+        },
+        "aAlive": {
+          "mean": 4,
+          "min": 4,
+          "max": 4
+        },
+        "bAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "aHpMean": 213,
+        "bHpMean": 0,
+        "aLostTotalMean": 1755,
+        "bLostTotalMean": 1620
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "a",
+        "duration": 25.086847,
+        "aAlive": 7,
+        "bAlive": 0,
+        "aHp": 1159,
+        "bHp": 0,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "A2",
+      "category": "A",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "85 法兰克游侠 对 120 日本长戟兵",
+      "configDigest": "9de27c309a454dcfc874ed7084dea9b7482fcc601be00220d1c512fe4e25ac52",
+      "initialGapTiles": 1,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "b",
+        "duration": 28.45,
+        "enemyEliminatedAt": 28.45,
+        "enemyEliminatedSide": "a",
+        "stochasticRolls": 0,
+        "deterministic": true,
+        "keyTimes": {
+          "firstFireAt": null,
+          "firstFireSide": null,
+          "firstFireAtA": null,
+          "firstFireAtB": null,
+          "returnFireAt": null,
+          "returnFireSide": null,
+          "meleeContactAt": 0.5,
+          "disengagedAt": null,
+          "firstRangedHitAtA": null,
+          "firstRangedHitAtB": null,
+          "firstHitAtA": 0.5,
+          "firstHitAtB": 0.5
+        },
+        "opening": null,
+        "a": {
+          "initial": 85,
+          "alive": 0,
+          "lost": 85,
+          "hp": 0,
+          "maxHpTotal": 16320,
+          "lostCostTotal": 11475,
+          "damageDealt": 5295,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 85,
+              "alive": 0,
+              "lost": 85,
+              "hp": 0,
+              "lostCostTotal": 11475,
+              "damageDealt": 5295,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 354,
+              "shotsHit": 354,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 120,
+          "alive": 55,
+          "lost": 65,
+          "hp": 1905,
+          "maxHpTotal": 7200,
+          "lostCostTotal": 3900,
+          "damageDealt": 16320,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 359,
+              "name": "长戟兵",
+              "initial": 120,
+              "alive": 55,
+              "lost": 65,
+              "hp": 1905,
+              "lostCostTotal": 3900,
+              "damageDealt": 16320,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 514,
+              "shotsHit": 514,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 1,
+        "deterministic": true,
+        "aWins": 0,
+        "bWins": 1,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 0,
+        "bWinRate": 1,
+        "duration": {
+          "mean": 28.45,
+          "median": 28.45,
+          "min": 28.45,
+          "max": 28.45
+        },
+        "aAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "bAlive": {
+          "mean": 55,
+          "min": 55,
+          "max": 55
+        },
+        "aHpMean": 0,
+        "bHpMean": 1905,
+        "aLostTotalMean": 11475,
+        "bLostTotalMean": 3900
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "a",
+        "duration": 57.386847,
+        "aAlive": 16,
+        "bAlive": 0,
+        "aHp": 3035,
+        "bHp": 0,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "B1",
+      "category": "B",
+      "role": "micro-probe",
+      "phaseSensitivity": "normal",
+      "titleZh": "不列颠劲弩手 对 意大利劲弩手（1v1）",
+      "configDigest": "14e871a48be8b71ac62026f7a84e8fd754742ad6af13d2a7d119d970739ad94e",
+      "initialGapTiles": 12,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "b",
+        "duration": 16.1,
+        "enemyEliminatedAt": 15.4,
+        "enemyEliminatedSide": "a",
+        "stochasticRolls": 8,
+        "deterministic": false,
+        "keyTimes": {
+          "firstFireAt": 0.9,
+          "firstFireSide": "a",
+          "firstFireAtA": 0.9,
+          "firstFireAtB": 4,
+          "returnFireAt": 4,
+          "returnFireSide": "b",
+          "meleeContactAt": null,
+          "disengagedAt": null,
+          "firstRangedHitAtA": 2.25,
+          "firstRangedHitAtB": 5.15,
+          "firstHitAtA": 2.25,
+          "firstHitAtB": 5.15
+        },
+        "opening": {
+          "side": "a",
+          "startAt": 0.9,
+          "endAt": 4,
+          "duration": 3.1,
+          "endReason": "return-fire",
+          "volleys": 2,
+          "volleyTimes": [
+            0.9,
+            2.9
+          ],
+          "releaseCount": 2,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 1,
+          "alive": 0,
+          "lost": 1,
+          "hp": 0,
+          "maxHpTotal": 40,
+          "lostCostTotal": 70,
+          "damageDealt": 35,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 1,
+              "alive": 0,
+              "lost": 1,
+              "hp": 0,
+              "lostCostTotal": 70,
+              "damageDealt": 35,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 8,
+              "shotsHit": 7,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 1,
+          "alive": 1,
+          "lost": 0,
+          "hp": 5,
+          "maxHpTotal": 40,
+          "lostCostTotal": 0,
+          "damageDealt": 40,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 1,
+              "alive": 1,
+              "lost": 0,
+              "hp": 5,
+              "lostCostTotal": 0,
+              "damageDealt": 40,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 7,
+              "shotsHit": 7,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 10,
+        "deterministic": false,
+        "aWins": 0,
+        "bWins": 10,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 0,
+        "bWinRate": 1,
+        "duration": {
+          "mean": 16.1,
+          "median": 16.1,
+          "min": 16.1,
+          "max": 16.1
+        },
+        "aAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "bAlive": {
+          "mean": 1,
+          "min": 1,
+          "max": 1
+        },
+        "aHpMean": 0,
+        "bHpMean": 9,
+        "aLostTotalMean": 70,
+        "bLostTotalMean": 0
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "one-v-one",
+        "winner": "b",
+        "duration": 14.188055,
+        "aAlive": 0,
+        "bAlive": 1,
+        "aHp": 0,
+        "bHp": 8.5,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "B2",
+      "category": "B",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "20 不列颠劲弩手 对 20 意大利劲弩手",
+      "configDigest": "9aedd3241e96abaeb107dbf2c51898e1bf1edfa7f3efaa9c17203ee4873b0c6a",
+      "initialGapTiles": 12,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "b",
+        "duration": 35.65,
+        "enemyEliminatedAt": 35.65,
+        "enemyEliminatedSide": "a",
+        "stochasticRolls": 189,
+        "deterministic": false,
+        "keyTimes": {
+          "firstFireAt": 0.9,
+          "firstFireSide": "a",
+          "firstFireAtA": 0.9,
+          "firstFireAtB": 4,
+          "returnFireAt": 4,
+          "returnFireSide": "b",
+          "meleeContactAt": null,
+          "disengagedAt": null,
+          "firstRangedHitAtA": 2.25,
+          "firstRangedHitAtB": 5.15,
+          "firstHitAtA": 2.25,
+          "firstHitAtB": 5.15
+        },
+        "opening": {
+          "side": "a",
+          "startAt": 0.9,
+          "endAt": 4,
+          "duration": 3.1,
+          "endReason": "return-fire",
+          "volleys": 2,
+          "volleyTimes": [
+            0.9,
+            2.9
+          ],
+          "releaseCount": 38,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 20,
+          "alive": 0,
+          "lost": 20,
+          "hp": 0,
+          "maxHpTotal": 800,
+          "lostCostTotal": 1400,
+          "damageDealt": 650,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 20,
+              "alive": 0,
+              "lost": 20,
+              "hp": 0,
+              "lostCostTotal": 1400,
+              "damageDealt": 650,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 189,
+              "shotsHit": 144,
+              "strayHits": 13
+            }
+          ]
+        },
+        "b": {
+          "initial": 20,
+          "alive": 4,
+          "lost": 16,
+          "hp": 150,
+          "maxHpTotal": 800,
+          "lostCostTotal": 1120,
+          "damageDealt": 800,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 20,
+              "alive": 4,
+              "lost": 16,
+              "hp": 150,
+              "lostCostTotal": 1120,
+              "damageDealt": 800,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 169,
+              "shotsHit": 140,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 10,
+        "deterministic": false,
+        "aWins": 0,
+        "bWins": 10,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 0,
+        "bWinRate": 1,
+        "duration": {
+          "mean": 36.25,
+          "median": 35.5,
+          "min": 31.4,
+          "max": 41.35
+        },
+        "aAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "bAlive": {
+          "mean": 4.3,
+          "min": 2,
+          "max": 7
+        },
+        "aHpMean": 0,
+        "bHpMean": 145.75,
+        "aLostTotalMean": 1400,
+        "bLostTotalMean": 1099
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "b",
+        "duration": 39.688055,
+        "aAlive": 0,
+        "bAlive": 2,
+        "aHp": 0,
+        "bHp": 75.5,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "B3",
+      "category": "B",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "20 土耳其火枪手 对 10 法兰克游侠",
+      "configDigest": "6aab72c22cfd416f840ea36d1e02ab28a36dc77720a2409afe5b7fcbd2e50a5a",
+      "initialGapTiles": 8,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "b",
+        "duration": 27.7,
+        "enemyEliminatedAt": 27.7,
+        "enemyEliminatedSide": "a",
+        "stochasticRolls": 107,
+        "deterministic": false,
+        "keyTimes": {
+          "firstFireAt": 0.8,
+          "firstFireSide": "a",
+          "firstFireAtA": 0.8,
+          "firstFireAtB": null,
+          "returnFireAt": null,
+          "returnFireSide": null,
+          "meleeContactAt": 5.4,
+          "disengagedAt": null,
+          "firstRangedHitAtA": 1.5,
+          "firstRangedHitAtB": null,
+          "firstHitAtA": 1.5,
+          "firstHitAtB": 5.4
+        },
+        "opening": {
+          "side": "a",
+          "startAt": 0.8,
+          "endAt": 5.4,
+          "duration": 4.6,
+          "endReason": "melee-contact",
+          "volleys": 2,
+          "volleyTimes": [
+            0.8,
+            4.25
+          ],
+          "releaseCount": 40,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 20,
+          "alive": 0,
+          "lost": 20,
+          "hp": 0,
+          "maxHpTotal": 1000,
+          "lostCostTotal": 1900,
+          "damageDealt": 848,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 5,
+              "name": "火枪手",
+              "initial": 20,
+              "alive": 0,
+              "lost": 20,
+              "hp": 0,
+              "lostCostTotal": 1900,
+              "damageDealt": 848,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 107,
+              "shotsHit": 93,
+              "strayHits": 13
+            }
+          ]
+        },
+        "b": {
+          "initial": 10,
+          "alive": 6,
+          "lost": 4,
+          "hp": 1072,
+          "maxHpTotal": 1920,
+          "lostCostTotal": 540,
+          "damageDealt": 1000,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 10,
+              "alive": 6,
+              "lost": 4,
+              "hp": 1072,
+              "lostCostTotal": 540,
+              "damageDealt": 1000,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 82,
+              "shotsHit": 82,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 10,
+        "deterministic": false,
+        "aWins": 0,
+        "bWins": 10,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 0,
+        "bWinRate": 1,
+        "duration": {
+          "mean": 28.56,
+          "median": 28.95,
+          "min": 27,
+          "max": 31.15
+        },
+        "aAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "bAlive": {
+          "mean": 6.5,
+          "min": 6,
+          "max": 8
+        },
+        "aHpMean": 0,
+        "bHpMean": 1075,
+        "aLostTotalMean": 1900,
+        "bLostTotalMean": 472.5
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "b",
+        "duration": 27.922803,
+        "aAlive": 0,
+        "bAlive": 7,
+        "aHp": 0,
+        "bHp": 1156.5,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "C1",
+      "category": "C",
+      "role": "micro-probe",
+      "phaseSensitivity": "normal",
+      "titleZh": "凯尔特混编重投 对 法兰克单游侠",
+      "configDigest": "d3af067992c76b4b4e2894b4cf87900baf90a156e8ba6eb4727133328c0acdc8",
+      "initialGapTiles": 10,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "a",
+        "duration": 8,
+        "enemyEliminatedAt": 7,
+        "enemyEliminatedSide": "b",
+        "stochasticRolls": 0,
+        "deterministic": true,
+        "keyTimes": {
+          "firstFireAt": 1.35,
+          "firstFireSide": "a",
+          "firstFireAtA": 1.35,
+          "firstFireAtB": null,
+          "returnFireAt": null,
+          "returnFireSide": null,
+          "meleeContactAt": 3.75,
+          "disengagedAt": null,
+          "firstRangedHitAtA": null,
+          "firstRangedHitAtB": null,
+          "firstHitAtA": 3.75,
+          "firstHitAtB": 3.75
+        },
+        "opening": {
+          "side": "a",
+          "startAt": 1.35,
+          "endAt": 3.75,
+          "duration": 2.4,
+          "endReason": "melee-contact",
+          "volleys": 1,
+          "volleyTimes": [
+            1.35
+          ],
+          "releaseCount": 1,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 5,
+          "alive": 1,
+          "lost": 4,
+          "hp": 98,
+          "maxHpTotal": 338,
+          "lostCostTotal": 240,
+          "damageDealt": 192,
+          "friendlyFireDamage": 210,
+          "friendlyFireKills": 4,
+          "rows": [
+            {
+              "uid": 359,
+              "name": "长戟兵",
+              "initial": 4,
+              "alive": 0,
+              "lost": 4,
+              "hp": 0,
+              "lostCostTotal": 240,
+              "damageDealt": 192,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 6,
+              "shotsHit": 6,
+              "strayHits": 0
+            },
+            {
+              "uid": 588,
+              "name": "重型投石车",
+              "initial": 1,
+              "alive": 1,
+              "lost": 0,
+              "hp": 98,
+              "lostCostTotal": 0,
+              "damageDealt": 0,
+              "friendlyFireDamage": 210,
+              "friendlyFireKills": 4,
+              "shotsFired": 2,
+              "shotsHit": 0,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 1,
+          "alive": 0,
+          "lost": 1,
+          "hp": 0,
+          "maxHpTotal": 192,
+          "lostCostTotal": 135,
+          "damageDealt": 30,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 1,
+              "alive": 0,
+              "lost": 1,
+              "hp": 0,
+              "lostCostTotal": 135,
+              "damageDealt": 30,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 2,
+              "shotsHit": 2,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 1,
+        "deterministic": true,
+        "aWins": 1,
+        "bWins": 0,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 1,
+        "bWinRate": 0,
+        "duration": {
+          "mean": 8,
+          "median": 8,
+          "min": 8,
+          "max": 8
+        },
+        "aAlive": {
+          "mean": 1,
+          "min": 1,
+          "max": 1
+        },
+        "bAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "aHpMean": 98,
+        "bHpMean": 0,
+        "aLostTotalMean": 240,
+        "bLostTotalMean": 135
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "mixed",
+        "winner": "a",
+        "duration": 6.724398,
+        "aAlive": 5,
+        "bAlive": 0,
+        "aHp": 308,
+        "bHp": 0,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "C2",
+      "category": "C",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "埃塞俄比亚混编 对 法兰克混编",
+      "configDigest": "0d61fddca49bf64ecc833475a7d5cf59ccd14cf08bb4cbb69754fbe6dd188312",
+      "initialGapTiles": 14,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "b",
+        "duration": 22.7,
+        "enemyEliminatedAt": 22.7,
+        "enemyEliminatedSide": "a",
+        "stochasticRolls": 45,
+        "deterministic": false,
+        "keyTimes": {
+          "firstFireAt": 4.25,
+          "firstFireSide": "a",
+          "firstFireAtA": 4.25,
+          "firstFireAtB": 4.6,
+          "returnFireAt": 4.6,
+          "returnFireSide": "b",
+          "meleeContactAt": 5.5,
+          "disengagedAt": null,
+          "firstRangedHitAtA": 5.1,
+          "firstRangedHitAtB": 6.75,
+          "firstHitAtA": 5.1,
+          "firstHitAtB": 5.5
+        },
+        "opening": {
+          "side": "a",
+          "startAt": 4.25,
+          "endAt": 4.6,
+          "duration": 0.35,
+          "endReason": "return-fire",
+          "volleys": 1,
+          "volleyTimes": [
+            4.25
+          ],
+          "releaseCount": 10,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 42,
+          "alive": 0,
+          "lost": 42,
+          "hp": 0,
+          "maxHpTotal": 2140,
+          "lostCostTotal": 3190,
+          "damageDealt": 3054,
+          "friendlyFireDamage": 1096.5,
+          "friendlyFireKills": 29,
+          "rows": [
+            {
+              "uid": 359,
+              "name": "长戟兵",
+              "initial": 20,
+              "alive": 0,
+              "lost": 20,
+              "hp": 0,
+              "lostCostTotal": 1200,
+              "damageDealt": 740,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 20,
+              "shotsHit": 20,
+              "strayHits": 0
+            },
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 20,
+              "alive": 0,
+              "lost": 20,
+              "hp": 0,
+              "lostCostTotal": 1400,
+              "damageDealt": 512,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 196,
+              "shotsHit": 180,
+              "strayHits": 12
+            },
+            {
+              "uid": 588,
+              "name": "重型投石车",
+              "initial": 2,
+              "alive": 0,
+              "lost": 2,
+              "hp": 0,
+              "lostCostTotal": 590,
+              "damageDealt": 1802,
+              "friendlyFireDamage": 1096.5,
+              "friendlyFireKills": 29,
+              "shotsFired": 6,
+              "shotsHit": 6,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 37,
+          "alive": 29,
+          "lost": 8,
+          "hp": 1546,
+          "maxHpTotal": 4600,
+          "lostCostTotal": 1080,
+          "damageDealt": 1043.5,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 20,
+              "alive": 12,
+              "lost": 8,
+              "hp": 786,
+              "lostCostTotal": 1080,
+              "damageDealt": 776,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 52,
+              "shotsHit": 52,
+              "strayHits": 0
+            },
+            {
+              "uid": 5,
+              "name": "火枪手",
+              "initial": 15,
+              "alive": 15,
+              "lost": 0,
+              "hp": 600,
+              "lostCostTotal": 0,
+              "damageDealt": 267.5,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 45,
+              "shotsHit": 22,
+              "strayHits": 1
+            },
+            {
+              "uid": 36,
+              "name": "手推炮",
+              "initial": 2,
+              "alive": 2,
+              "lost": 0,
+              "hp": 160,
+              "lostCostTotal": 0,
+              "damageDealt": 0,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 4,
+              "shotsHit": 0,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 10,
+        "deterministic": false,
+        "aWins": 0,
+        "bWins": 10,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 0,
+        "bWinRate": 1,
+        "duration": {
+          "mean": 28.505,
+          "median": 29.325,
+          "min": 22.7,
+          "max": 30.35
+        },
+        "aAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "bAlive": {
+          "mean": 11.9,
+          "min": 8,
+          "max": 29
+        },
+        "aHpMean": 0,
+        "bHpMean": 882.65,
+        "aLostTotalMean": 3190,
+        "bLostTotalMean": 2880.5
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "mixed",
+        "winner": "a",
+        "duration": 20.158044,
+        "aAlive": 25,
+        "bAlive": 0,
+        "aHp": 1066,
+        "bHp": 0,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "D1",
+      "category": "D",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "高地下 30 法兰克游侠 对 27 保加利亚长戟兵",
+      "configDigest": "eec40c0cbd3e2a8b765c82958a39978826ebcf03fbcfbc9e2de0413aaf564a4a",
+      "initialGapTiles": 1,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "a",
+        "duration": 34.3,
+        "enemyEliminatedAt": 34.3,
+        "enemyEliminatedSide": "b",
+        "stochasticRolls": 0,
+        "deterministic": true,
+        "keyTimes": {
+          "firstFireAt": null,
+          "firstFireSide": null,
+          "firstFireAtA": null,
+          "firstFireAtB": null,
+          "returnFireAt": null,
+          "returnFireSide": null,
+          "meleeContactAt": 0.5,
+          "disengagedAt": null,
+          "firstRangedHitAtA": null,
+          "firstRangedHitAtB": null,
+          "firstHitAtA": 0.5,
+          "firstHitAtB": 0.5
+        },
+        "opening": null,
+        "a": {
+          "initial": 30,
+          "alive": 5,
+          "lost": 25,
+          "hp": 220,
+          "maxHpTotal": 5760,
+          "lostCostTotal": 3375,
+          "damageDealt": 1620,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 30,
+              "alive": 5,
+              "lost": 25,
+              "hp": 220,
+              "lostCostTotal": 3375,
+              "damageDealt": 1620,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 164,
+              "shotsHit": 164,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 27,
+          "alive": 0,
+          "lost": 27,
+          "hp": 0,
+          "maxHpTotal": 1620,
+          "lostCostTotal": 1620,
+          "damageDealt": 5540,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 359,
+              "name": "长戟兵",
+              "initial": 27,
+              "alive": 0,
+              "lost": 27,
+              "hp": 0,
+              "lostCostTotal": 1620,
+              "damageDealt": 5540,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 141,
+              "shotsHit": 141,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 1,
+        "deterministic": true,
+        "aWins": 1,
+        "bWins": 0,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 1,
+        "bWinRate": 0,
+        "duration": {
+          "mean": 34.3,
+          "median": 34.3,
+          "min": 34.3,
+          "max": 34.3
+        },
+        "aAlive": {
+          "mean": 5,
+          "min": 5,
+          "max": 5
+        },
+        "bAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "aHpMean": 220,
+        "bHpMean": 0,
+        "aLostTotalMean": 3375,
+        "bLostTotalMean": 1620
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "a",
+        "duration": 19.386847,
+        "aAlive": 23,
+        "bAlive": 0,
+        "aHp": 4305,
+        "bHp": 0,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "D2",
+      "category": "D",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "交错阵型劲弩手 对 重型投石车",
+      "configDigest": "183a7aca1c214447f50c9339dc7aacb326df490b2199889ccf56abfb14ed4fa5",
+      "initialGapTiles": 12,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "a",
+        "duration": 23.5,
+        "enemyEliminatedAt": 23.5,
+        "enemyEliminatedSide": "b",
+        "stochasticRolls": 173,
+        "deterministic": false,
+        "keyTimes": {
+          "firstFireAt": 1,
+          "firstFireSide": "a",
+          "firstFireAtA": 1,
+          "firstFireAtB": 4,
+          "returnFireAt": 4,
+          "returnFireSide": "b",
+          "meleeContactAt": null,
+          "disengagedAt": null,
+          "firstRangedHitAtA": 2.4,
+          "firstRangedHitAtB": 6.75,
+          "firstHitAtA": 2.4,
+          "firstHitAtB": 6.75
+        },
+        "opening": {
+          "side": "a",
+          "startAt": 1,
+          "endAt": 4,
+          "duration": 3,
+          "endReason": "return-fire",
+          "volleys": 2,
+          "volleyTimes": [
+            1,
+            3
+          ],
+          "releaseCount": 32,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 30,
+          "alive": 5,
+          "lost": 25,
+          "hp": 200,
+          "maxHpTotal": 1200,
+          "lostCostTotal": 1750,
+          "damageDealt": 294,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 30,
+              "alive": 5,
+              "lost": 25,
+              "hp": 200,
+              "lostCostTotal": 1750,
+              "damageDealt": 294,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 173,
+              "shotsHit": 147,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 3,
+          "alive": 0,
+          "lost": 3,
+          "hp": 0,
+          "maxHpTotal": 294,
+          "lostCostTotal": 885,
+          "damageDealt": 1000,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 588,
+              "name": "重型投石车",
+              "initial": 3,
+              "alive": 0,
+              "lost": 3,
+              "hp": 0,
+              "lostCostTotal": 885,
+              "damageDealt": 1000,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 7,
+              "shotsHit": 6,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 10,
+        "deterministic": false,
+        "aWins": 10,
+        "bWins": 0,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 1,
+        "bWinRate": 0,
+        "duration": {
+          "mean": 25.97,
+          "median": 26.55,
+          "min": 23.5,
+          "max": 27.75
+        },
+        "aAlive": {
+          "mean": 4.3,
+          "min": 4,
+          "max": 5
+        },
+        "bAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "aHpMean": 172,
+        "bHpMean": 0,
+        "aLostTotalMean": 1799,
+        "bLostTotalMean": 885
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "b",
+        "duration": 3.974359,
+        "aAlive": 0,
+        "bAlive": 2,
+        "aHp": 0,
+        "bHp": 187,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "D3",
+      "category": "D",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "窄口 20 法兰克游侠 对 27 保加利亚长戟兵",
+      "configDigest": "a53fefde6d52a4f275292de73191f6989fab783d4d287918e699e993f37515d5",
+      "initialGapTiles": 1,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "a",
+        "duration": 22.9,
+        "enemyEliminatedAt": 22.9,
+        "enemyEliminatedSide": "b",
+        "stochasticRolls": 0,
+        "deterministic": true,
+        "keyTimes": {
+          "firstFireAt": null,
+          "firstFireSide": null,
+          "firstFireAtA": null,
+          "firstFireAtB": null,
+          "returnFireAt": null,
+          "returnFireSide": null,
+          "meleeContactAt": 0.5,
+          "disengagedAt": null,
+          "firstRangedHitAtA": null,
+          "firstRangedHitAtB": null,
+          "firstHitAtA": 0.5,
+          "firstHitAtB": 0.5
+        },
+        "opening": null,
+        "a": {
+          "initial": 20,
+          "alive": 11,
+          "lost": 9,
+          "hp": 965,
+          "maxHpTotal": 3840,
+          "lostCostTotal": 1215,
+          "damageDealt": 1620,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 20,
+              "alive": 11,
+              "lost": 9,
+              "hp": 965,
+              "lostCostTotal": 1215,
+              "damageDealt": 1620,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 109,
+              "shotsHit": 109,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 27,
+          "alive": 0,
+          "lost": 27,
+          "hp": 0,
+          "maxHpTotal": 1620,
+          "lostCostTotal": 1620,
+          "damageDealt": 2875,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 359,
+              "name": "长戟兵",
+              "initial": 27,
+              "alive": 0,
+              "lost": 27,
+              "hp": 0,
+              "lostCostTotal": 1620,
+              "damageDealt": 2875,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 85,
+              "shotsHit": 85,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 1,
+        "deterministic": true,
+        "aWins": 1,
+        "bWins": 0,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 1,
+        "bWinRate": 0,
+        "duration": {
+          "mean": 22.9,
+          "median": 22.9,
+          "min": 22.9,
+          "max": 22.9
+        },
+        "aAlive": {
+          "mean": 11,
+          "min": 11,
+          "max": 11
+        },
+        "bAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "aHpMean": 965,
+        "bHpMean": 0,
+        "aLostTotalMean": 1215,
+        "bLostTotalMean": 1620
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "a",
+        "duration": 23.186847,
+        "aAlive": 11,
+        "bAlive": 0,
+        "aHp": 2075,
+        "bHp": 0,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "D4",
+      "category": "D",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "阵前城堡驻军 对 法兰克混编推进",
+      "configDigest": "1092452a39512c210c1e38483ec04d94acddd47f25c9727baa6f3ce7d768f6d4",
+      "initialGapTiles": 14,
+      "activeSpecialMechs": [],
+      "singleRun": {
+        "seed": 188329,
+        "status": "win",
+        "winner": "b",
+        "duration": 63.75,
+        "enemyEliminatedAt": 61.9,
+        "enemyEliminatedSide": "a",
+        "stochasticRolls": 101,
+        "deterministic": false,
+        "keyTimes": {
+          "firstFireAt": 2.05,
+          "firstFireSide": "a",
+          "firstFireAtA": 2.05,
+          "firstFireAtB": 7.65,
+          "returnFireAt": 7.65,
+          "returnFireSide": "b",
+          "meleeContactAt": 9.4,
+          "disengagedAt": null,
+          "firstRangedHitAtA": 3.55,
+          "firstRangedHitAtB": 11.5,
+          "firstHitAtA": 3.55,
+          "firstHitAtB": 9.4
+        },
+        "opening": {
+          "side": "a",
+          "startAt": 2.05,
+          "endAt": 7.65,
+          "duration": 5.6,
+          "endReason": "return-fire",
+          "volleys": 3,
+          "volleyTimes": [
+            2.05,
+            4.05,
+            6.05
+          ],
+          "releaseCount": 23,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 21,
+          "alive": 0,
+          "lost": 21,
+          "hp": 0,
+          "maxHpTotal": 7827.68,
+          "lostCostTotal": 2050,
+          "damageDealt": 2177.5,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 10,
+              "alive": 0,
+              "lost": 10,
+              "hp": 0,
+              "lostCostTotal": 700,
+              "damageDealt": 210,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 80,
+              "shotsHit": 74,
+              "strayHits": 8
+            }
+          ],
+          "buildings": [
+            {
+              "buildingIndex": 0,
+              "bid": 82,
+              "name": "城堡",
+              "placement": "front",
+              "alive": false,
+              "hp": 0,
+              "maxHp": 7027.68,
+              "lostCostTotal": 650,
+              "damageDealt": 1909,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 308,
+              "shotsHit": 308,
+              "strayHits": 22,
+              "garrisonInitial": 10,
+              "garrisonEjected": 10,
+              "relicCount": 0,
+              "destroyedAt": 57
+            }
+          ],
+          "garrison": [
+            {
+              "buildingIndex": 0,
+              "bid": 82,
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 10,
+              "shelteredAlive": 0,
+              "ejected": 10,
+              "ejectedAlive": 0,
+              "lost": 10,
+              "alive": 0,
+              "hp": 0,
+              "lostCostTotal": 700,
+              "damageDealt": 58.5,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 21,
+              "shotsHit": 21,
+              "strayHits": 3
+            }
+          ]
+        },
+        "b": {
+          "initial": 32,
+          "alive": 21,
+          "lost": 11,
+          "hp": 3742.5,
+          "maxHpTotal": 5920,
+          "lostCostTotal": 1485,
+          "damageDealt": 7827.68,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 569,
+              "name": "游侠",
+              "initial": 30,
+              "alive": 19,
+              "lost": 11,
+              "hp": 3582.5,
+              "lostCostTotal": 1485,
+              "damageDealt": 4192,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 484,
+              "shotsHit": 484,
+              "strayHits": 0
+            },
+            {
+              "uid": 36,
+              "name": "手推炮",
+              "initial": 2,
+              "alive": 2,
+              "lost": 0,
+              "hp": 160,
+              "lostCostTotal": 0,
+              "damageDealt": 3635.68,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 18,
+              "shotsHit": 16,
+              "strayHits": 0
+            }
+          ]
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 10,
+        "deterministic": false,
+        "aWins": 0,
+        "bWins": 10,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 0,
+        "bWinRate": 1,
+        "duration": {
+          "mean": 63.155,
+          "median": 63.1,
+          "min": 63.1,
+          "max": 63.35
+        },
+        "aAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "bAlive": {
+          "mean": 21,
+          "min": 21,
+          "max": 21
+        },
+        "aHpMean": 0,
+        "bHpMean": 3671.6,
+        "aLostTotalMean": 2050,
+        "bLostTotalMean": 1485,
+        "aBuildingsAliveMean": 0,
+        "bBuildingsAliveMean": 0,
+        "aGarrisonAliveMean": 0,
+        "bGarrisonAliveMean": 0
+      },
+      "analyticReference": {
+        "available": false,
+        "mode": "unsupported-buildings",
+        "winner": null,
+        "duration": null,
+        "aAlive": null,
+        "bAlive": null,
+        "aHp": null,
+        "bHp": null,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    },
+    {
+      "id": "D5",
+      "category": "D",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "施里瓦姆沙骑手 对 不列颠劲弩手",
+      "configDigest": "5dc513cbf126ba3ba7d0108e2fa44294418ea4671c43954d5333604fac19e408",
+      "initialGapTiles": 12,
+      "activeSpecialMechs": [
+        "dodge-shield"
+      ],
+      "singleRun": {
+        "seed": 188329,
+        "status": "timeout",
+        "winner": null,
+        "duration": 69.5,
+        "enemyEliminatedAt": null,
+        "enemyEliminatedSide": null,
+        "stochasticRolls": 388,
+        "deterministic": false,
+        "keyTimes": {
+          "firstFireAt": 0.75,
+          "firstFireSide": "b",
+          "firstFireAtA": null,
+          "firstFireAtB": 0.75,
+          "returnFireAt": null,
+          "returnFireSide": null,
+          "meleeContactAt": 6.8,
+          "disengagedAt": null,
+          "firstRangedHitAtA": null,
+          "firstRangedHitAtB": 3.55,
+          "firstHitAtA": 6.8,
+          "firstHitAtB": 3.55
+        },
+        "opening": {
+          "side": "b",
+          "startAt": 0.75,
+          "endAt": 6.8,
+          "duration": 6.05,
+          "endReason": "melee-contact",
+          "volleys": 4,
+          "volleyTimes": [
+            0.75,
+            2.75,
+            4.75,
+            6.75
+          ],
+          "releaseCount": 98,
+          "isMixedRof": false
+        },
+        "a": {
+          "initial": 18,
+          "alive": 8,
+          "lost": 10,
+          "hp": 715,
+          "maxHpTotal": 1620,
+          "lostCostTotal": 825,
+          "damageDealt": 1160,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 1753,
+              "name": "精锐施里瓦姆沙骑手",
+              "initial": 18,
+              "alive": 8,
+              "lost": 10,
+              "hp": 715,
+              "lostCostTotal": 825,
+              "damageDealt": 1160,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 116,
+              "shotsHit": 116,
+              "strayHits": 0
+            }
+          ]
+        },
+        "b": {
+          "initial": 30,
+          "alive": 2,
+          "lost": 28,
+          "hp": 40,
+          "maxHpTotal": 1200,
+          "lostCostTotal": 1960,
+          "damageDealt": 905,
+          "friendlyFireDamage": 0,
+          "friendlyFireKills": 0,
+          "rows": [
+            {
+              "uid": 492,
+              "name": "劲弩手",
+              "initial": 30,
+              "alive": 2,
+              "lost": 28,
+              "hp": 40,
+              "lostCostTotal": 1960,
+              "damageDealt": 905,
+              "friendlyFireDamage": 0,
+              "friendlyFireKills": 0,
+              "shotsFired": 388,
+              "shotsHit": 186,
+              "strayHits": 3
+            }
+          ]
+        },
+        "specialTelemetry": {
+          "a": {
+            "shieldBlocks": 175
+          },
+          "b": {}
+        }
+      },
+      "batch": {
+        "baseSeed": 188329,
+        "requestedRuns": 10,
+        "runs": 10,
+        "deterministic": false,
+        "aWins": 10,
+        "bWins": 0,
+        "draws": 0,
+        "incomplete": 0,
+        "aWinRate": 1,
+        "bWinRate": 0,
+        "duration": {
+          "mean": 36.12,
+          "median": 35.825,
+          "min": 34.45,
+          "max": 38.1
+        },
+        "aAlive": {
+          "mean": 8.9,
+          "min": 8,
+          "max": 10
+        },
+        "bAlive": {
+          "mean": 0,
+          "min": 0,
+          "max": 0
+        },
+        "aHpMean": 755.75,
+        "bHpMean": 0,
+        "aLostTotalMean": 750.75,
+        "bLostTotalMean": 2100
+      },
+      "analyticReference": {
+        "available": true,
+        "mode": "group",
+        "winner": "b",
+        "duration": 34.709869,
+        "aAlive": 0,
+        "bAlive": 13,
+        "aHp": 0,
+        "bHp": 500,
+        "disclaimerZh": "仅供模型间分歧参照，非 DE 188329 实机真值"
+      },
+      "comparison": {
+        "observationStatus": "missing-client-sample",
+        "statusLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "deltas": null
+      }
+    }
+  ]
+}
