@@ -1,21 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FormationCatalog } from '../../../domain/civFormations';
-import {
-  ENEMY_THREAT_KINDS,
-  ENEMY_THREAT_LABELS,
-  formatEnemyUnitLabel,
-  listEnemyLandUnits,
-  type EnemyIntel,
-  type EnemyPartnerMode,
-  type EnemyThreatKind,
-} from '../../../domain/formationEnemyCatalog';
+import { formatEnemyUnitLabel, listEnemyLandUnits, type EnemyIntel, type EnemyPartnerMode } from '../../../domain/formationEnemyCatalog';
 import type { Unit } from '../../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
-import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
-import { ENEMY_THREAT_META } from './FormationEnemyBar';
 
 const AGE_OPTIONS = buildAgeOptions([2, 3, 4], { short: true });
 const PARTNER_OPTIONS: ReadonlyArray<{ readonly value: EnemyPartnerMode; readonly label: string }> = [
@@ -26,30 +16,22 @@ const PARTNER_OPTIONS: ReadonlyArray<{ readonly value: EnemyPartnerMode; readonl
 
 interface FormationEnemyEditorProps {
   readonly initialEnemy: EnemyIntel;
+  readonly draftCiv: string;
   readonly catalog: FormationCatalog;
-  readonly onSubmitKind: (kind: EnemyThreatKind, wing?: EnemyThreatKind) => void;
   readonly onSubmitSpecific: (enemy: Extract<EnemyIntel, { readonly mode: 'specific' }>) => void;
   readonly onCancel: () => void;
 }
 
-export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSubmitSpecific, onCancel }: FormationEnemyEditorProps) {
+export function FormationEnemyEditor({ initialEnemy, draftCiv, catalog, onSubmitSpecific, onCancel }: FormationEnemyEditorProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const editingSpecific = initialEnemy.mode === 'specific' && !draftCiv;
 
-  const initialKind = initialEnemy.mode === 'kind' ? initialEnemy.kind : undefined;
-  const initialWing = initialEnemy.mode === 'kind' ? initialEnemy.wing : undefined;
+  const [civ] = useState(draftCiv || (editingSpecific ? initialEnemy.civ : ''));
+  const [draftAge, setDraftAge] = useState<string>(editingSpecific ? String(initialEnemy.age) : '');
+  const [draftMainId, setDraftMainId] = useState<number | undefined>(editingSpecific ? initialEnemy.mainUnitId : undefined);
+  const [draftPartnerMode, setDraftPartnerMode] = useState<EnemyPartnerMode | undefined>(editingSpecific ? initialEnemy.partnerMode : undefined);
+  const [draftPartnerId, setDraftPartnerId] = useState<number | undefined>(editingSpecific ? initialEnemy.partnerUnitId : undefined);
 
-  const [wingOpen, setWingOpen] = useState(Boolean(initialWing));
-  const [draftCiv, setDraftCiv] = useState(initialEnemy.mode === 'specific' ? initialEnemy.civ : '');
-  const [draftAge, setDraftAge] = useState<string>(initialEnemy.mode === 'specific' ? String(initialEnemy.age) : '');
-  const [draftMainId, setDraftMainId] = useState<number | undefined>(initialEnemy.mode === 'specific' ? initialEnemy.mainUnitId : undefined);
-  const [draftPartnerMode, setDraftPartnerMode] = useState<EnemyPartnerMode>(
-    initialEnemy.mode === 'specific' ? initialEnemy.partnerMode : 'unknown',
-  );
-  const [draftPartnerId, setDraftPartnerId] = useState<number | undefined>(
-    initialEnemy.mode === 'specific' ? initialEnemy.partnerUnitId : undefined,
-  );
-
-  // Focus editor heading after React commits visible DOM
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       headingRef.current?.focus({ preventScroll: true });
@@ -60,12 +42,12 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
   const parsedAge = draftAge === '2' || draftAge === '3' || draftAge === '4' ? (Number(draftAge) as 2 | 3 | 4) : undefined;
 
   const mainUnits = useMemo(
-    () => (draftCiv && parsedAge ? listEnemyLandUnits(catalog, draftCiv, parsedAge) : []),
-    [catalog, draftCiv, parsedAge],
+    () => (civ && parsedAge ? listEnemyLandUnits(catalog, civ, parsedAge) : []),
+    [catalog, civ, parsedAge],
   );
   const partnerUnits = useMemo(
-    () => (draftCiv && parsedAge && draftMainId !== undefined ? listEnemyLandUnits(catalog, draftCiv, parsedAge, draftMainId) : []),
-    [catalog, draftCiv, draftMainId, parsedAge],
+    () => (civ && parsedAge && draftMainId !== undefined ? listEnemyLandUnits(catalog, civ, parsedAge, draftMainId) : []),
+    [catalog, civ, draftMainId, parsedAge],
   );
 
   const mainEntries = useMemo(() => mainUnits.map((u) => ({ u })), [mainUnits]);
@@ -77,18 +59,10 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
   const formatMainLabel = useCallback((u: Unit) => formatEnemyUnitLabel(catalog, u, mainUnits), [catalog, mainUnits]);
   const formatPartnerLabel = useCallback((u: Unit) => formatEnemyUnitLabel(catalog, u, partnerUnits), [catalog, partnerUnits]);
 
-  const handleCivChange = (nextCiv: string) => {
-    setDraftCiv(nextCiv);
-    setDraftMainId(undefined);
-    setDraftPartnerId(undefined);
-    setDraftPartnerMode('unknown');
-  };
-
   const handleAgeChange = (nextAge: string) => {
     setDraftAge(nextAge);
     setDraftMainId(undefined);
     setDraftPartnerId(undefined);
-    setDraftPartnerMode('unknown');
   };
 
   const handleMainChange = (u: Unit) => {
@@ -101,21 +75,23 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
     if (mode !== 'known') setDraftPartnerId(undefined);
   };
 
-  const validationHint = !draftCiv || !parsedAge
-    ? '先选择敌方文明和时代。'
-    : !selectedMain
-      ? '请按看到的兵阶选择主力。'
-      : draftPartnerMode === 'known' && !selectedPartner
-        ? '还需选择搭档，或改为“还不清楚”。'
-        : null;
+  const validationHint = !civ
+    ? '先在上方选择对手文明。'
+    : !parsedAge
+      ? '先选敌方时代，再按侦察结果选择主力。'
+      : !selectedMain
+        ? '请按看到的兵阶选择主力。'
+        : !draftPartnerMode || (draftPartnerMode === 'known' && !selectedPartner)
+          ? '还需选择搭档，或改为“还不清楚”。'
+          : null;
 
-  const canSubmitSpecific = validationHint === null && Boolean(draftCiv && parsedAge && selectedMain);
+  const canSubmitSpecific = validationHint === null && Boolean(civ && parsedAge && selectedMain && draftPartnerMode);
 
   const handleSpecificSubmit = () => {
-    if (!canSubmitSpecific || !parsedAge || !selectedMain) return;
+    if (!canSubmitSpecific || !parsedAge || !selectedMain || !draftPartnerMode) return;
     onSubmitSpecific({
       mode: 'specific',
-      civ: draftCiv,
+      civ,
       age: parsedAge,
       mainUnitId: selectedMain.id,
       partnerMode: draftPartnerMode,
@@ -127,7 +103,6 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
   const handleEditorKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape') return;
     if (event.defaultPrevented) return;
-    // Layered Esc: if an inner picker dialog (.cp-panel / .up-panel) is open, let the inner picker handle Esc first
     if (document.querySelector('.cp-panel, .up-panel')) return;
     event.preventDefault();
     onCancel();
@@ -136,107 +111,20 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
   return (
     <section className="fm-enemy-editor" data-testid="fm-enemy-editor" aria-labelledby="fm-enemy-editor-title" onKeyDown={handleEditorKeyDown}>
       <div className="fm-enemy-editor-head">
-        <h4 id="fm-enemy-editor-title" ref={headingRef} tabIndex={-1}>
-          对面主要出什么
-        </h4>
+        <div>
+          <h4 id="fm-enemy-editor-title" ref={headingRef} tabIndex={-1}>
+            具体敌情
+          </h4>
+          <p className="fm-editor-sub">不预填敌方时代、主力或搭档；只提交你确认过的兵种。</p>
+        </div>
         <button type="button" className="fm-btn fm-btn-ghost" data-testid="fm-cancel-enemy" onClick={onCancel}>
           <Icon name="x" />
           <span>取消</span>
         </button>
       </div>
 
-      <div className="fm-editor-block">
-        <div className="fm-editor-block-head">
-          <h5>只知道大类</h5>
-          <span className="fm-editor-sub">单击立即查看应对建议，无需猜对方文明。</span>
-        </div>
-        <div className="fm-kind-grid" role="group" aria-label="敌方主要压力大类">
-          {ENEMY_THREAT_KINDS.map((kind) => {
-            const active = initialKind === kind;
-            const meta = ENEMY_THREAT_META[kind];
-            return (
-              <button
-                key={kind}
-                type="button"
-                className={`fm-kind-btn${active ? ' is-selected' : ''}`}
-                data-testid={`fm-kind-${kind}`}
-                aria-pressed={active}
-                onClick={() => onSubmitKind(kind)}
-              >
-                <Icon name={meta.icon} />
-                <span>{ENEMY_THREAT_LABELS[kind]}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {initialKind && (
-          <div className="fm-wing-row">
-            {initialWing ? (
-              <button
-                type="button"
-                className="fm-btn fm-btn-sm"
-                data-testid="fm-remove-wing"
-                onClick={() => {
-                  setWingOpen(false);
-                  onSubmitKind(initialKind);
-                }}
-              >
-                移除搭档（{ENEMY_THREAT_LABELS[initialWing]}）
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="fm-btn fm-btn-sm"
-                data-testid="fm-toggle-wing"
-                aria-expanded={wingOpen}
-                onClick={() => setWingOpen((open) => !open)}
-              >
-                补充搭档
-              </button>
-            )}
-            {wingOpen && (
-              <div className="fm-wing-grid" role="group" aria-label="敌方搭档大类">
-                {ENEMY_THREAT_KINDS.filter((k) => k !== initialKind).map((wing) => {
-                  const selected = initialWing === wing;
-                  return (
-                    <button
-                      key={wing}
-                      type="button"
-                      className={`fm-kind-btn fm-wing-btn${selected ? ' is-selected' : ''}`}
-                      data-testid={`fm-wing-${wing}`}
-                      aria-pressed={selected}
-                      onClick={() => onSubmitKind(initialKind, wing)}
-                    >
-                      {ENEMY_THREAT_LABELS[wing]}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
       <div className="fm-editor-block fm-editor-specific">
-        <div className="fm-editor-block-head">
-          <h5>知道具体兵种</h5>
-          <span className="fm-editor-sub">敌方时代独立校验，不预填我方时代；只列该文明该时代可用陆战兵。</span>
-        </div>
         <div className="fm-specific-grid">
-          <div className="fm-field">
-            <label className="fm-field-label" htmlFor="fm-enemy-civ">
-              敌方文明
-            </label>
-            <CivPicker
-              id="fm-enemy-civ"
-              label="敌方文明"
-              value={draftCiv}
-              emptyText="选择敌方文明"
-              compactTrigger
-              onChange={handleCivChange}
-            />
-          </div>
           <div className="fm-field">
             <span className="fm-field-label" id="fm-enemy-age-label">
               敌方时代
@@ -260,11 +148,11 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
             <UnitPicker
               id="fm-enemy-main"
               label="敌方主力"
-              civ={draftCiv || undefined}
+              civ={civ || undefined}
               value={selectedMain}
               list={mainEntries}
               allowUnavailable={false}
-              disabled={!draftCiv || !parsedAge}
+              disabled={!civ || !parsedAge}
               formatLabel={formatMainLabel}
               onChange={handleMainChange}
             />
@@ -284,7 +172,7 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
                   type="button"
                   role="radio"
                   aria-checked={checked}
-                  tabIndex={checked ? 0 : -1}
+                  tabIndex={checked || (!draftPartnerMode && opt.value === 'unknown') ? 0 : -1}
                   className={`fm-radio-btn${checked ? ' is-checked' : ''}`}
                   data-testid={`fm-partner-${opt.value}`}
                   onClick={() => handlePartnerModeChange(opt.value)}
@@ -303,7 +191,7 @@ export function FormationEnemyEditor({ initialEnemy, catalog, onSubmitKind, onSu
               <UnitPicker
                 id="fm-enemy-partner"
                 label="敌方搭档"
-                civ={draftCiv || undefined}
+                civ={civ || undefined}
                 value={selectedPartner}
                 list={partnerEntries}
                 allowUnavailable={false}

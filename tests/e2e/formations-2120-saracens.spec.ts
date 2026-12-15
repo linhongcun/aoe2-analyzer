@@ -131,23 +131,23 @@ async function expectRouteCard(page: Page, route: SaracensRoute): Promise<void> 
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(FIRST_TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SECOND_TITLE);
   await expect(tabs.nth(route.id === FIRST_ID ? 0 : 1)).toHaveAttribute('aria-selected', 'true');
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   if (route.id === FIRST_ID) {
-    await expect(panel.locator('.formation-choice')).toHaveCount(2);
-    await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-    await expect(panel.locator('.formation-choice').nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-    const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-    expect(entityIds).toEqual([`formation-${FIRST_ID}-unit-556`, `formation-${FIRST_ID}-unit-441`, `formation-${FIRST_ID}-unit-6`]);
+    await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
+    const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+    expect(entityIds).toEqual([`formation-${FIRST_ID}-roster-unit-556`, `formation-${FIRST_ID}-roster-unit-441`]);
+    await expect(panel.locator(`#formation-${FIRST_ID}-roster-unit-6`)).toHaveCount(0);
   } else {
-    await expect(panel.locator('.formation-choice')).toHaveCount(0);
-    const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-    expect(entityIds).toEqual([`formation-${SECOND_ID}-unit-441`, `formation-${SECOND_ID}-unit-492`]);
+    await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+    const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+    expect(entityIds).toEqual([`formation-${SECOND_ID}-roster-unit-441`, `formation-${SECOND_ID}-roster-unit-492`]);
   }
 }
 
@@ -182,8 +182,14 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(page: Page, route: SaracensRoute, unit: { id: number; zh: string }, useTabUrl = false): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+async function expectEntityRoundTrip(
+  page: Page,
+  route: SaracensRoute,
+  unit: { id: number; zh: string },
+  useTabUrl = false,
+  returnPattern?: RegExp,
+): Promise<void> {
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Saracens`);
   await expect(entity).toContainText(unit.zh);
@@ -191,7 +197,7 @@ async function expectEntityRoundTrip(page: Page, route: SaracensRoute, unit: { i
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Saracens`);
   await page.goBack();
-  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern ?? (useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id)), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
@@ -211,7 +217,7 @@ test('萨拉森旧锚点单向落地、中性入口与双签切换', async ({ pa
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Saracens$/);
   await expect(page.locator('#formation-saracens-feudal-archers')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Saracens&age=4$/);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
@@ -234,7 +240,12 @@ test('萨拉森共现翼骑兵双卡独立回焦且查看精锐掷矛手不改�
   expectSaracensProductionQuery(queryFromHref(firstActions.production), ROUTES[0]);
   await expectEntityRoundTrip(page, ROUTES[0], { id: 441, zh: '翼骑兵' });
   expect(await readActionHrefs(page)).toEqual(firstActions);
-  await expectEntityRoundTrip(page, ROUTES[0], { id: 6, zh: '精锐掷矛手' });
+  await expect(page.locator(`#formation-${FIRST_ID}-roster-unit-6`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=6/);
+  await expectEntityRoundTrip(page, ROUTES[0], { id: 6, zh: '精锐掷矛手' }, true, /pick=6/);
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
   expect(await readActionHrefs(page)).toEqual(firstActions);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');

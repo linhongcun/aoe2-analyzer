@@ -107,8 +107,84 @@ export function FormationEnemyBar({
     );
   };
 
+  const quickKindControls = !editorOpen && (
+    <div className="fm-quick-kind-wrap" data-testid="fm-quick-kind-wrap">
+      <div className="fm-quick-kind-grid" role="group" aria-label="快速选择对手主力大类">
+        {ENEMY_THREAT_KINDS.map((kind) => {
+          const active = enemy.mode === 'kind' && enemy.kind === kind;
+          return (
+            <button
+              key={kind}
+              type="button"
+              className={`fm-quick-kind-card${active ? ' is-selected' : ''}`}
+              data-testid={`fm-quick-kind-${kind}`}
+              aria-pressed={active}
+              onClick={() => {
+                setQuickWingOpen(false);
+                onSubmitKind(kind);
+              }}
+            >
+              <span className="fm-quick-kind-icon" aria-hidden="true">
+                <Icon name={ENEMY_THREAT_META[kind].icon} />
+              </span>
+              <span className="fm-quick-kind-copy">
+                <b>{ENEMY_THREAT_LABELS[kind]}</b>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {enemy.mode === 'kind' && (
+        <div className="fm-wing-row">
+          {enemy.wing ? (
+            <button
+              type="button"
+              className="fm-btn fm-btn-sm"
+              data-testid="fm-quick-remove-wing"
+              onClick={() => {
+                setQuickWingOpen(false);
+                onSubmitKind(enemy.kind);
+              }}
+            >
+              移除搭档（{ENEMY_THREAT_LABELS[enemy.wing]}）
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="fm-btn fm-btn-sm"
+              data-testid="fm-quick-toggle-wing"
+              aria-expanded={quickWingOpen}
+              onClick={() => setQuickWingOpen((open) => !open)}
+            >
+              补充搭档
+            </button>
+          )}
+          {quickWingOpen && !enemy.wing && (
+            <div className="fm-wing-grid" role="group" aria-label="快速选择对手搭档大类">
+              {ENEMY_THREAT_KINDS.filter((k) => k !== enemy.kind).map((wing) => (
+                <button
+                  key={wing}
+                  type="button"
+                  className="fm-kind-btn fm-wing-btn"
+                  data-testid={`fm-quick-wing-${wing}`}
+                  onClick={() => {
+                    setQuickWingOpen(false);
+                    onSubmitKind(enemy.kind, wing);
+                  }}
+                >
+                  {ENEMY_THREAT_LABELS[wing]}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <section className="fm-enemy-bar" data-testid="fm-enemy-bar" aria-labelledby="fm-enemy-heading">
+    <section className={`fm-enemy-bar${enemy.mode === 'none' ? ' is-empty' : ' has-intel'}`} data-testid="fm-enemy-bar" aria-labelledby="fm-enemy-heading">
       <div className="fm-enemy-bar-main">
         <div className="fm-enemy-bar-copy">
           <div className="fm-enemy-title-row">
@@ -122,6 +198,9 @@ export function FormationEnemyBar({
           </div>
           {renderSummary()}
         </div>
+
+        {quickKindControls}
+
         <div className="fm-enemy-bar-actions">
           {enemy.mode === 'none' ? (
             <button
@@ -153,84 +232,6 @@ export function FormationEnemyBar({
           )}
         </div>
       </div>
-
-      {!editorOpen && (
-        <div className="fm-quick-kind-wrap" data-testid="fm-quick-kind-wrap">
-          <div className="fm-quick-kind-grid" role="group" aria-label="快速选择对手主力大类">
-            {ENEMY_THREAT_KINDS.map((kind) => {
-              const meta = ENEMY_THREAT_META[kind];
-              const active = enemy.mode === 'kind' && enemy.kind === kind;
-              return (
-                <button
-                  key={kind}
-                  type="button"
-                  className={`fm-quick-kind-card${active ? ' is-selected' : ''}`}
-                  data-testid={`fm-quick-kind-${kind}`}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setQuickWingOpen(false);
-                    onSubmitKind(kind);
-                  }}
-                >
-                  <span className="fm-quick-kind-icon" aria-hidden="true">
-                    <Icon name={meta.icon} />
-                  </span>
-                  <span className="fm-quick-kind-copy">
-                    <b>{ENEMY_THREAT_LABELS[kind]}</b>
-                    <small>{meta.sub}</small>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {enemy.mode === 'kind' && (
-            <div className="fm-wing-row">
-              {enemy.wing ? (
-                <button
-                  type="button"
-                  className="fm-btn fm-btn-sm"
-                  data-testid="fm-quick-remove-wing"
-                  onClick={() => {
-                    setQuickWingOpen(false);
-                    onSubmitKind(enemy.kind);
-                  }}
-                >
-                  移除搭档（{ENEMY_THREAT_LABELS[enemy.wing]}）
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="fm-btn fm-btn-sm"
-                  data-testid="fm-quick-toggle-wing"
-                  aria-expanded={quickWingOpen}
-                  onClick={() => setQuickWingOpen((open) => !open)}
-                >
-                  补充搭档
-                </button>
-              )}
-              {quickWingOpen && !enemy.wing && (
-                <div className="fm-wing-grid" role="group" aria-label="快速选择对手搭档大类">
-                  {ENEMY_THREAT_KINDS.filter((k) => k !== enemy.kind).map((wing) => (
-                    <button
-                      key={wing}
-                      type="button"
-                      className="fm-kind-btn fm-wing-btn"
-                      data-testid={`fm-quick-wing-${wing}`}
-                      onClick={() => {
-                        setQuickWingOpen(false);
-                        onSubmitKind(enemy.kind, wing);
-                      }}
-                    >
-                      {ENEMY_THREAT_LABELS[wing]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
 
       {holdActive && (
         <div className="fm-hold-banner" role="status" data-testid="fm-hold-banner">

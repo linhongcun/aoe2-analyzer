@@ -166,7 +166,7 @@ async function expectRouteState(page: Page, index: number, focused = false, expe
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   if (expectUrl) await expect(page).toHaveURL(tabbed && route.age === 4 ? tabUrlPattern(route.id) : directUrlPattern(route.id));
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   if (route.age === 3) {
     await expect(result.getByRole('tab')).toHaveCount(0);
     expect(await panel.getAttribute('id')).toBeNull();
@@ -193,23 +193,24 @@ async function expectRouteState(page: Page, index: number, focused = false, expe
 async function expectRoutePanel(page: Page, route: RouteDef): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-entity')).toHaveCount(route.units.length);
+  await expect(panel.locator('[aria-current="step"]')).toContainText(route.ageLabel);
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(route.units.length);
   for (const [index, unit] of route.units.entries()) {
-    await expect(panel.locator('.formation-entity').nth(index)).toHaveText(unit.zh);
+    await expect(panel.locator('.fm-roster-unit-link').nth(index)).toContainText(unit.zh);
   }
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production-confirm')).toContainText('确认生产建筑');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(panel.locator('#fm-production-confirm')).toContainText('持续生产');
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   await expect(panel.locator('.formation-partial-notes')).toHaveCount(0);
 }
 
 async function expectEntityReturn(page: Page, route: RouteDef, unit: { id: number; zh: string }): Promise<void> {
-  const entityId = `formation-${route.id}-unit-${unit.id}`;
+  const entityId = `formation-${route.id}-roster-unit-${unit.id}`;
   const entity = page.locator(`#${entityId}`);
-  await expect(entity).toHaveText(unit.zh);
+  await expect(entity).toContainText(unit.zh);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Malay`);
   await entity.click();
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
@@ -261,7 +262,7 @@ async function expectMixedControls(page: Page): Promise<void> {
 
 async function visibleTextProblems(page: Page): Promise<unknown[]> {
   return page
-    .locator('[data-testid="formations-result"] :is(.formation-tab-title, h3, .formation-weakness p, .formation-entity b, .formation-action span)')
+    .locator('[data-testid="formations-result"] :is(.formation-tab-title, h3, .fm-weakness-text, .fm-roster-unit-link b, .fm-btn span)')
     .evaluateAll((els) =>
       els.flatMap((el) => {
         const style = getComputedStyle(el);
@@ -300,7 +301,7 @@ test('马来三条正式路线旧锚点单向落地、封建默认入口、帝�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Malay$/);
   await expect(page.locator('#formation-malay-feudal-archers')).toBeVisible();
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Malay&age=4$/);
   await expect(page.locator(`#formation-${MIXED_ID}`)).toBeVisible();
   await expectRouteState(page, 1, false, false);
@@ -443,7 +444,7 @@ test('马来三路线在 7 个宽度双主题完整换行、无横溢无截断�
           if (route.age === 4) await expect(page.locator(`#formation-tab-${item.id} .formation-tab-title`)).not.toHaveCSS('white-space', 'nowrap');
         }
         const controls = page.locator(
-          '[data-testid="formations-result"] :is(button.formation-route-tab, a.formation-entity, a.formation-action, button.formation-copy-btn)',
+          '[data-testid="formations-result"] :is(button.formation-route-tab, a.fm-roster-unit-link, a.fm-btn, button.formation-copy-btn)',
         );
         await expectUnobscured44Targets(controls, `${label} ${route.id} 热区达到 44×44`);
         await expect(page.locator('[role="alert"]')).toHaveCount(0);

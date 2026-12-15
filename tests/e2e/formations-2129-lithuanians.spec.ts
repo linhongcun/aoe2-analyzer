@@ -180,8 +180,8 @@ async function normalizedRowText(page: Page, index: number): Promise<string> {
   return (await page.getByTestId(`mix-a-row-${index}`).textContent())?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: number; zh: string }): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: number; zh: string }, returnPattern?: RegExp): Promise<void> {
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=${CIV}`);
   await expect(entity).toContainText(unit.zh);
@@ -189,7 +189,7 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(tabUrlPattern(route), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern ?? tabUrlPattern(route), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
 }
@@ -197,15 +197,13 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
 async function expectLeitisChoicePanel(page: Page): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${LEITIS_ID}`)).toHaveText(LEITIS_TITLE);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(LEITIS_WEAKNESS);
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(LEITIS_WEAKNESS);
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
 }
 
 test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三单位精确回焦', async ({ page, openHash }) => {
@@ -224,7 +222,7 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
     await expect(page.locator('#formation-lithuanians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(/#\/formations\?civ=Lithuanians&age=4(?:&unlock=\d+)?$/);
     await expectLeitisChoicePanel(page);
     const tabs = page.getByTestId('formations-result').getByRole('tab');
@@ -234,7 +232,7 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
     await tabs.nth(1).click();
     await expect(page).toHaveURL(tabUrlPattern(HC_ROUTE));
     await expect(page.locator(`#formation-${HC_ID}`)).toHaveText(HC_TITLE);
-    await expect(page.locator('.formation-weakness p')).toHaveText(HC_WEAKNESS);
+    await expect(page.locator('.fm-weakness-text')).toHaveText(HC_WEAKNESS);
     await tabs.nth(0).click();
     await expect(page).toHaveURL(tabUrlPattern(LEITIS_ROUTE));
 
@@ -243,20 +241,28 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
       for (const unit of [
         { id: 1236, zh: '精锐烈堤司' },
         { id: 6, zh: '精锐掷矛手' },
-        { id: 359, zh: '长戟兵' },
       ]) {
         await expectEntityRoundTrip(page, LEITIS_ROUTE, unit);
-        expect(await readActionHrefs(page)).toEqual(initialActions);
-        await expect(page.locator('.formation-choice-head small')).toHaveCount(1);
       }
+      await expect(page.locator(`#formation-${LEITIS_ID}-roster-unit-359`)).toHaveCount(0);
+      await page.getByTestId('fm-choice-1').click();
+      await expect(page).toHaveURL(/pick=359/);
+      await expectEntityRoundTrip(
+        page,
+        LEITIS_ROUTE,
+        { id: 359, zh: '长戟兵' },
+        new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${LEITIS_ID}&pick=359(?:&unlock=\\d+)?$`),
+      );
+      await page.getByTestId('fm-choice-0').click();
+      await expect(page).not.toHaveURL(/pick=/);
+      expect(await readActionHrefs(page)).toEqual(initialActions);
     }
   }
 });
 
 test('立陶宛首卡圣物 0、1、4、0 四态只影响烈堤司且次卡无圣物选择器', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(enemyRoute(LEITIS_ROUTE), { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await ensureBatchUnlocked(page);
+  await openHash(enemyRoute(LEITIS_ROUTE), { ready: `#formation-${LEITIS_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
@@ -287,7 +293,7 @@ test('立陶宛首卡圣物 0、1、4、0 四态只影响烈堤司且次卡无�
   expect(await normalizedRowText(page, 0)).toContain('攻击力16（近战）');
   expect(await normalizedRowText(page, 1)).toBe(initialSecond);
 
-  await openHash(enemyRoute(HC_ROUTE), { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(enemyRoute(HC_ROUTE), { ready: '[data-testid="fm-unlock-gate-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
   await ensureBatchUnlocked(page);
   await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   await page.locator('#fm-duel').click();
@@ -300,9 +306,8 @@ test('立陶宛首卡换长戟失效科技逐个移除与时代预设恢复', as
   test.setTimeout(300_000);
   for (const viewport of MATRIX) {
     const calculateName = viewport.width === 1280 ? '计算混编结果' : '计算';
-    await openHash(enemyRoute(LEITIS_ROUTE), { ready: '[data-testid="fm-batch-cost-card"]', viewport, theme: 'light' });
-  await ensureBatchUnlocked(page);
-  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
+    await openHash(enemyRoute(LEITIS_ROUTE), { ready: `#formation-${LEITIS_ID}`, viewport, theme: 'light' });
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     await page.locator('#fm-duel').click();
     await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
@@ -397,7 +402,7 @@ test('立陶宛双卡双宽双主题 53/55 字短板完整、无横溢且数字�
       for (const route of ROUTES) {
         await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport, theme, waitFonts: true });
         await expect(page.locator(`#formation-${route.id}`)).toHaveText(route.title);
-        await expect(page.locator('.formation-weakness p')).toHaveText(route.weakness);
+        await expect(page.locator('.fm-weakness-text')).toHaveText(route.weakness);
         await expectNoHorizontalOverflow(page, `${viewport.width}px ${theme} 立陶宛阵容页无横向溢出`);
         await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${viewport.width}px ${theme} 立陶宛数字不折行`);
       }

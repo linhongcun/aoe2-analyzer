@@ -160,18 +160,20 @@ async function expectRouteCard(page: Page, route: SpanishRoute): Promise<void> {
   await expect(tabs).toHaveCount(4);
   for (const [index, item] of ROUTES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(item.title);
   await expect(tabs.nth(ROUTES.findIndex((item) => item.id === route.id))).toHaveAttribute('aria-selected', 'true');
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  await expect(panel.locator('[data-testid="fm-unlock-gate-card"]')).toHaveCount(route.productionTechIds.length > 0 ? 1 : 0);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText(
     route.productionTechIds.length > 0 ? '需要先确认训练解锁条件（化学）后再带入单位 PK。' : '尚未确认对手主力',
   );
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-roster-unit-${row.uid}`));
 }
 
 async function expectDefaultDuelControls(page: Page, route: SpanishRoute): Promise<void> {
@@ -197,7 +199,7 @@ async function expectDefaultProductionControls(page: Page, route: SpanishRoute):
 }
 
 async function expectHussarRoundTrip(page: Page, route: SpanishRoute, useTabUrl = false): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-441`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-441`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', '#/unit/441?civ=Spanish');
   await expect(entity).toContainText('翼骑兵');
@@ -225,7 +227,7 @@ test('西班牙四锚点单向落地、中性入口与四签切换', async ({ pa
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Spanish$/);
   await expect(page.locator('#formation-spanish-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Spanish&age=4(?:&unlock=\d+)?$/);
   await expect(page.locator(`#formation-${CONQUISTADOR_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
@@ -266,12 +268,12 @@ test('西班牙四卡双工具默认带入逐项精确且仅火枪卡生产带�
     await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
     await openHash(`/formations?civ=Spanish&route=${route.id}&kind=rush&eg=1`, {
-      ready: '[data-testid="fm-batch-cost-card"]',
+      ready: `#formation-${route.id}`,
       viewport: { width: 1280, height: 900 },
       theme: 'light',
     });
-  await ensureBatchUnlocked(page);
-  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
+    await ensureBatchUnlocked(page);
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     const actions = await readActionHrefs(page);
     expect(actions.duel).toBeTruthy();
     expectSpanishDuelQuery(queryFromHref(actions.duel!), route);
@@ -284,7 +286,7 @@ test('西班牙四卡双工具默认带入逐项精确且仅火枪卡生产带�
     await expectDefaultDuelControls(page, route);
     await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
     await page.goBack();
-    await expect(page.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#fm-production-confirm')).toBeVisible({ timeout: 10_000 });
 
     await openProductionViaConfirm(page);
     await expect(page).toHaveURL(/#\/production\?/);

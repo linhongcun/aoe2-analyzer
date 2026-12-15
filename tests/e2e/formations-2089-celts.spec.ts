@@ -13,10 +13,9 @@ const TAB_FORMATIONS_RE = new RegExp(`#\\/formations\\?civ=Celts&age=4&route=${R
 const UNIT_ROWS = [
   [359, '长戟兵'],
   [588, '重型投石车'],
-  [542, '重型弩炮'],
 ] as const;
 
-const entityDomId = (unitId: number) => `formation-${ROUTE_ID}-unit-${unitId}`;
+const entityDomId = (unitId: number) => `formation-${ROUTE_ID}-roster-unit-${unitId}`;
 
 async function readActionHrefs(page: Page) {
   const duelEl = page.locator('#fm-duel');
@@ -65,39 +64,30 @@ async function expectCeltsFirstCard(page: Page) {
   await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
   await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-tab-${SECOND_ROUTE_ID}`)).toHaveAttribute('aria-selected', 'false');
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
 
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel).toHaveAttribute('id', `formation-panel-${ROUTE_ID}`);
   await expect(panel).toHaveAttribute('role', 'tabpanel');
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${ROUTE_ID}`);
-  const firstBlock = panel.locator('.formation-block').first();
-  await expect(firstBlock.locator('> h4')).toHaveText('现在出什么 · 必配主力');
-  const coreEntities = firstBlock.locator('> .formation-entity-grid .formation-entity');
-  await expect(coreEntities).toHaveCount(1);
-  await expect(page.locator(`#${entityDomId(359)}`)).toHaveAttribute('href', '#/unit/359?civ=Celts');
-  await expect(page.locator(`#${entityDomId(359)}`)).toContainText('长戟兵');
-
-  await expect(firstBlock.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = firstBlock.locator('.formation-choice');
-  await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  for (const [index, unitId, zh] of [
-    [0, 588, '重型投石车'],
-    [1, 542, '重型弩炮'],
-  ] as const) {
-    await expect(choices.nth(index).locator('.formation-entity')).toHaveCount(1);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const activeEntities = panel.locator('.fm-roster-list .fm-roster-unit-link');
+  await expect(activeEntities).toHaveCount(2);
+  for (const [unitId, zh] of UNIT_ROWS) {
     await expect(page.locator(`#${entityDomId(unitId)}`)).toHaveAttribute('href', `#/unit/${unitId}?civ=Celts`);
     await expect(page.locator(`#${entityDomId(unitId)}`)).toContainText(zh);
   }
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(panel.locator('.formation-entity')).toHaveCount(3);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator(`#${entityDomId(542)}`)).toHaveCount(0);
+
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(0)).toContainText('重型投石车');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(choices.nth(1)).toContainText('重型弩炮');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
@@ -110,19 +100,19 @@ async function expectTabRoundTrip(page: Page) {
   await expect(page.locator(`#formation-tab-${SECOND_ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
   await expect(panel).toHaveAttribute('id', `formation-panel-${SECOND_ROUTE_ID}`);
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 主力兵种');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  await expect(panel.locator('.formation-entity')).toHaveCount(2);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(2);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 
   await page.locator(`#formation-tab-${ROUTE_ID}`).click();
   await expect(page).toHaveURL(TAB_FORMATIONS_RE);
   await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${ROUTE_ID}`);
-  await expect(panel.locator('.formation-choice')).toHaveCount(2);
-  await expect(panel.locator('.formation-entity')).toHaveCount(3);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
+  await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(2);
 }
 
 async function expectDecodedActions(page: Page, expectDuel = false) {

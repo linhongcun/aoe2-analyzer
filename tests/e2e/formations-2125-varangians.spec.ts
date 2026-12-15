@@ -141,7 +141,7 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 }
 
 async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: number; zh: string }): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=${CIV}`);
   await expect(entity).toContainText(unit.zh);
@@ -157,8 +157,8 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
 async function expectRoutePanel(page: Page, route: RouteDef): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
 }
 
 test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场支点与资料精确回焦', async ({ page, openHash }) => {
@@ -177,12 +177,12 @@ test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
     await expect(page.locator('#formation-varangians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(/#\/formations\?civ=Varangians&age=4$/);
     await expectRoutePanel(page, JARL_ROUTE);
-    await expect(page.getByTestId('formation-route-panel').locator('.formation-block h4').nth(1)).toHaveText('关键支点');
-    await expect(page.locator(`#formation-${JARL_ID}-building-199`)).toHaveAttribute('href', '#/building/199?civ=Varangians');
-    await expect(page.locator(`#formation-${JARL_ID}-building-199`)).toContainText('养鱼场');
+    await expect(page.getByTestId('formation-route-panel').getByTestId('fm-support-pills')).toContainText('升级前置与关键支点');
+    await expect(page.locator(`#formation-${JARL_ID}-support-building-199`)).toHaveAttribute('href', '#/building/199?civ=Varangians');
+    await expect(page.locator(`#formation-${JARL_ID}-support-building-199`)).toContainText('养鱼场');
     const tabs = page.getByTestId('formations-result').getByRole('tab');
     await expect(tabs).toHaveCount(2);
     await expect(tabs.nth(0)).toContainText(JARL_TITLE);
@@ -190,8 +190,8 @@ test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场
     await tabs.nth(1).click();
     await expect(page).toHaveURL(tabUrlPattern(VG_ROUTE));
     await expectRoutePanel(page, VG_ROUTE);
-    await expect(page.locator('.formation-weakness p')).not.toContainText('1473');
-    await expect(page.locator('.formation-weakness p')).not.toContainText('文德尔传承');
+    await expect(page.locator('.fm-weakness-text')).not.toContainText('1473');
+    await expect(page.locator('.fm-weakness-text')).not.toContainText('文德尔传承');
     await tabs.nth(0).click();
     await expect(page).toHaveURL(tabUrlPattern(JARL_ROUTE));
 

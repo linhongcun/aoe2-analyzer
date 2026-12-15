@@ -144,7 +144,7 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 }
 
 async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: number; zh: string }): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=${CIV}`);
   await expect(entity).toContainText(unit.zh);
@@ -160,10 +160,10 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
 async function expectRoutePanel(page: Page, route: RouteDef): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
 }
 
 test('意大利原锚点单向 replace、中性入口、双签切换与共现单位双卡独立回焦', async ({ page, openHash }) => {
@@ -182,7 +182,7 @@ test('意大利原锚点单向 replace、中性入口、双签切换与共现单
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
     await expect(page.locator('#formation-italians-feudal-archers')).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`));
     await expectRoutePanel(page, GENOESE_ROUTE);
     const tabs = page.getByTestId('formations-result').getByRole('tab');
@@ -221,9 +221,9 @@ test('意大利双工具默认解码、空战斗科技与生产只带化学', as
     expect((await readActionHrefs(page)).duel).toBeNull();
     await expect(page.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 
-    await openHash(enemyRoute(route), { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await ensureBatchUnlocked(page);
-  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
+    await openHash(enemyRoute(route), { ready: '[data-testid="fm-unlock-gate-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await ensureBatchUnlocked(page);
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     const initialActions = await readActionHrefs(page);
     expect(initialActions.duel).toBeTruthy();
     expectItaliansDuelQuery(queryFromHref(initialActions.duel!), route);

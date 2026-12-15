@@ -74,7 +74,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(3);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.age);
   }
 }
 
@@ -85,20 +84,21 @@ async function expectPaladinCard(page: Page): Promise<void> {
   await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
   await expect(page.locator(`#formation-tab-${PALADIN_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${PALADIN_ID}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${PALADIN_ID}`)).toHaveText(PALADIN_TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual([`formation-${PALADIN_ID}-unit-569`, `formation-${PALADIN_ID}-unit-6`, `formation-${PALADIN_ID}-unit-531`]);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(PALADIN_WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(0)).toContainText('精锐掷矛手');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(choices.nth(1)).toContainText('精锐掷斧兵');
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual([`formation-${PALADIN_ID}-roster-unit-569`, `formation-${PALADIN_ID}-roster-unit-6`]);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(PALADIN_WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 }
 
@@ -113,7 +113,7 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
 
 async function expectUnitRoundTrip(page: Page, routeId: string, returnPattern: RegExp): Promise<void> {
   const initialActions = await readActionHrefs(page);
-  const entity = page.locator(`#formation-${routeId}-unit-531`);
+  const entity = page.locator(`#formation-${routeId}-roster-unit-531`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', '#/unit/531?civ=Franks');
   await expect(entity).toContainText('精锐掷斧兵');
@@ -144,10 +144,12 @@ async function replaceSkirmisherWithAxeman(page: Page): Promise<void> {
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '531');
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
   await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
-  await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).rows).toEqual([
-    { uid: '569', qty: '15' },
-    { uid: '531', qty: '15' },
-  ]);
+  await expect
+    .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
+    .toEqual([
+      { uid: '569', qty: '15' },
+      { uid: '531', qty: '15' },
+    ]);
   const sideA = page.locator('.mix-side.side-a');
   const techDetails = sideA.locator('details.mix-techs');
   if (!(await techDetails.evaluate((el) => (el as HTMLDetailsElement).open))) await techDetails.locator('summary').click();
@@ -182,7 +184,7 @@ test('法兰克三锚点单向落地、中性入口、三签顺序与首卡精�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks$/);
   await expect(page.locator('#formation-franks-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4$/);
   await expect(page.locator(`#formation-${PALADIN_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectPaladinCard(page);
@@ -200,12 +202,17 @@ test('法兰克共现精锐掷斧兵在首卡与第三卡资料往返均独立�
   test.setTimeout(210_000);
   await openHash(PALADIN_ROUTE, { ready: `#formation-${PALADIN_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectPaladinCard(page);
-  await expectUnitRoundTrip(page, PALADIN_ID, PALADIN_URL);
+  await expect(page.locator(`#formation-${PALADIN_ID}-roster-unit-531`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=531/);
+  await expectUnitRoundTrip(page, PALADIN_ID, new RegExp(`#\\/formations\\?civ=Franks&age=4&route=${PALADIN_ID}&pick=531$`));
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
   await tabs.nth(2).click();
   await expect(page).toHaveURL(tabRoutePattern(AXEMAN_ID));
   await expect(page.locator(`#formation-${AXEMAN_ID}`)).toHaveText(ROUTES[2].title);
-  await expect(page.locator(`#formation-${AXEMAN_ID}-unit-531`)).toContainText('精锐掷斧兵');
+  await expect(page.locator(`#formation-${AXEMAN_ID}-roster-unit-531`)).toContainText('精锐掷斧兵');
   await expectUnitRoundTrip(page, AXEMAN_ID, tabRoutePattern(AXEMAN_ID));
 });
 
@@ -307,7 +314,7 @@ test('法兰克首卡双宽双主题零横溢、数字零折行与文本无裁�
       await expectPaladinCard(page);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
-      const weak = page.getByTestId('formation-route-panel').locator('.formation-weakness p');
+      const weak = page.getByTestId('formation-route-panel').locator('.fm-weakness-text');
       const metrics = await weak.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight }));
       expect(metrics.sw, `${label} 短板无横向裁切`).toBeLessThanOrEqual(metrics.cw + 1);
       expect(metrics.sh, `${label} 短板无纵向裁切`).toBeLessThanOrEqual(metrics.ch + 1);

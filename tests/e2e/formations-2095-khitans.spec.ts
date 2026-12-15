@@ -72,7 +72,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(2);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.age);
   }
 }
 
@@ -83,20 +82,19 @@ async function expectLiaodaoCard(page: Page): Promise<void> {
   await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
   await expect(page.locator(`#formation-tab-${LIAODAO_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${LIAODAO_ID}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${LIAODAO_ID}`)).toHaveText(LIAODAO_TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual([`formation-${LIAODAO_ID}-unit-1922`, `formation-${LIAODAO_ID}-unit-1907`, `formation-${LIAODAO_ID}-unit-6`]);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(LIAODAO_WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual([`formation-${LIAODAO_ID}-roster-unit-1922`, `formation-${LIAODAO_ID}-roster-unit-1907`]);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(LIAODAO_WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
@@ -112,7 +110,15 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
 
 async function expectSkirmisherRoundTrip(page: Page): Promise<void> {
   const initialActions = await readActionHrefs(page);
-  const entity = page.locator(`#formation-${LIAODAO_ID}-unit-6`);
+  const panel = page.getByTestId('formation-route-panel');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator(`#formation-${LIAODAO_ID}-roster-unit-6`)).toHaveCount(0);
+
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=6/);
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  const entity = page.locator(`#formation-${LIAODAO_ID}-roster-unit-6`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', '#/unit/6?civ=Khitans');
   await expect(entity).toContainText('精锐掷矛手');
@@ -122,12 +128,14 @@ async function expectSkirmisherRoundTrip(page: Page): Promise<void> {
   await expect(page.locator('#unit h1')).toContainText('精锐掷矛手');
   expect(new URL(page.url()).hash).toBe('#/unit/6?civ=Khitans');
   await page.goBack();
-  await expect(page).toHaveURL(LIAODAO_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Khitans&age=4&route=${LIAODAO_ID}&pick=6$`), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
+
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator(`#formation-${LIAODAO_ID}-roster-unit-6`)).toHaveCount(0);
   expect(await readActionHrefs(page)).toEqual(initialActions);
-  const choices = page.getByTestId('formation-route-panel').locator('.formation-choice');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
 }
 
 async function expectInitialMixedRows(page: Page): Promise<void> {
@@ -146,10 +154,12 @@ async function replaceRocketCartWithSkirmisher(page: Page): Promise<void> {
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '6');
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
   await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
-  await expect.poll(() => JSON.parse(hashParams(page).get('ma')!).rows).toEqual([
-    { uid: '1922', qty: '15' },
-    { uid: '6', qty: '15' },
-  ]);
+  await expect
+    .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
+    .toEqual([
+      { uid: '1922', qty: '15' },
+      { uid: '6', qty: '15' },
+    ]);
   const sideA = page.locator('.mix-side.side-a');
   const techDetails = sideA.locator('details.mix-techs');
   if (!(await techDetails.evaluate((el) => (el as HTMLDetailsElement).open))) await techDetails.locator('summary').click();
@@ -184,7 +194,7 @@ test('契丹两锚点单向落地、中性入口、双签顺序与第二卡精�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Khitans$/);
   await expect(page.locator('#formation-khitans-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Khitans&age=4$/);
   await expect(page.locator(`#formation-${STEPPE_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
@@ -311,7 +321,7 @@ test('契丹第二卡双宽双主题零横溢、数字零折行与文本无裁�
       await expectLiaodaoCard(page);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
-      const weak = page.getByTestId('formation-route-panel').locator('.formation-weakness p');
+      const weak = page.getByTestId('formation-route-panel').locator('.fm-weakness-text');
       const metrics = await weak.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight }));
       expect(metrics.sw, `${label} 短板无横向裁切`).toBeLessThanOrEqual(metrics.cw + 1);
       expect(metrics.sh, `${label} 短板无纵向裁切`).toBeLessThanOrEqual(metrics.ch + 1);

@@ -1,14 +1,5 @@
-import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
-import {
-  expect,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  expectUnobscured44Targets,
-  hashParams,
-  test,
-  type Locator,
-  type Page,
-} from './fixtures';
+import { expectCandidateKeyboardRoundTrip, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
+import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Locator, type Page } from './fixtures';
 
 const ROUTE_ID = 'shu-crossbow-arbalester';
 const CANDIDATE_ROUTE_ID = 'shu-arbalester-anti-cavalry';
@@ -125,28 +116,38 @@ async function expectReadableText(locator: Locator, label: string): Promise<void
   expect(metrics.textOverflow, `${label} 无省略截断`).not.toBe('ellipsis');
 }
 
-async function expectSelectedTabState(page: Page, routeId: string): Promise<void> {
+async function expectSingleFormalState(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
-  const selected = result.locator('[role="tab"][aria-selected="true"][tabindex="0"]');
-  await expect(selected).toHaveCount(1);
-  await expect(selected).toHaveAttribute('id', `formation-tab-${routeId}`);
-  await expect(selected).toHaveAttribute('aria-controls', `formation-panel-${routeId}`);
+  await expect(result.getByRole('tab')).toHaveCount(0);
+  await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel).toHaveAttribute('id', `formation-panel-${routeId}`);
-  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${routeId}`);
+  expect(await panel.getAttribute('id')).toBeNull();
+  expect(await panel.getAttribute('role')).toBeNull();
+  expect(await panel.getAttribute('aria-labelledby')).toBeNull();
 }
 
 async function expectCandidateBadgeState(page: Page, candidateSelected: boolean): Promise<void> {
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(2);
-  await expect(tabs.nth(0).locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(tabs.nth(1).locator('.formation-candidate-badge')).toHaveCount(1);
-  await expect(page.locator('.formation-route-tabs .formation-candidate-badge')).toHaveCount(1);
-  await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveCount(candidateSelected ? 1 : 0);
+  await expectSingleFormalState(page);
+  await expect(page.getByTestId('formations-result').locator('.fm-pill-candidate')).toHaveCount(candidateSelected ? 1 : 0);
+  if (candidateSelected) {
+    await expect(page.getByTestId('fm-back-to-formal-route')).toContainText('返回正式路线');
+    await expect(page.getByTestId(`fm-open-candidate-${CANDIDATE_ROUTE_ID}`)).toHaveCount(0);
+  } else {
+    await expect(page.getByTestId(`fm-open-candidate-${CANDIDATE_ROUTE_ID}`)).toContainText('候选路线');
+    await expect(page.getByTestId('fm-back-to-formal-route')).toHaveCount(0);
+  }
 }
 
-async function clickEntityAndBack(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: number, zh: string): Promise<void> {
-  const entity = page.locator(`#formation-${routeId}-${kind}-${id}`);
+async function clickEntityAndBack(
+  page: Page,
+  routeId: string,
+  kind: 'unit' | 'building' | 'tech',
+  id: number,
+  zh: string,
+  returnPattern: RegExp = directUrlPattern(routeId),
+): Promise<void> {
+  const scopedKind = kind === 'unit' ? 'roster-unit' : `support-${kind}`;
+  const entity = page.locator(`#formation-${routeId}-${scopedKind}-${id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/${kind}/${id}?civ=Shu`);
   await expect(entity).toContainText(zh);
@@ -155,7 +156,7 @@ async function clickEntityAndBack(page: Page, routeId: string, kind: 'unit' | 'b
   await expect(page.locator(`#${kind} h1`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(`#${kind} h1`)).toContainText(zh);
   await page.goBack();
-  await expect(page).toHaveURL(directUrlPattern(routeId), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern, { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
@@ -166,52 +167,45 @@ async function openSideATechs(page: Page): Promise<void> {
 
 async function expectFirstRouteCard(page: Page): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
-  await expectSelectedTabState(page, ROUTE_ID);
+  await expectSingleFormalState(page);
   await expectCandidateBadgeState(page, false);
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 主力兵种');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual([
-    `formation-${ROUTE_ID}-unit-492`,
-    `formation-${ROUTE_ID}-unit-546`,
-    `formation-${ROUTE_ID}-building-234`,
-    `formation-${ROUTE_ID}-tech-1069`,
-  ]);
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual([`formation-${ROUTE_ID}-roster-unit-492`, `formation-${ROUTE_ID}-roster-unit-546`]);
+  await expect(panel.locator(`#formation-${ROUTE_ID}-support-building-234`)).toHaveAttribute('href', '#/building/234?civ=Shu');
+  await expect(panel.locator(`#formation-${ROUTE_ID}-support-tech-1069`)).toHaveAttribute('href', '#/tech/1069?civ=Shu');
 }
 
 async function expectCandidateRouteCard(page: Page): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
-  await expectSelectedTabState(page, CANDIDATE_ROUTE_ID);
+  await expectSingleFormalState(page);
   await expectCandidateBadgeState(page, true);
   await expect(panel.locator(`#formation-${CANDIDATE_ROUTE_ID}`)).toHaveText(CANDIDATE_TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block').first().locator('> h4')).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(CANDIDATE_WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(CANDIDATE_WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual([
-    `formation-${CANDIDATE_ROUTE_ID}-unit-492`,
-    `formation-${CANDIDATE_ROUTE_ID}-unit-359`,
-    `formation-${CANDIDATE_ROUTE_ID}-unit-1961`,
-    `formation-${CANDIDATE_ROUTE_ID}-tech-1070`,
-  ]);
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual([`formation-${CANDIDATE_ROUTE_ID}-roster-unit-492`, `formation-${CANDIDATE_ROUTE_ID}-roster-unit-359`]);
+  await expect(panel.locator(`#formation-${CANDIDATE_ROUTE_ID}-support-tech-1070`)).toHaveAttribute('href', '#/tech/1070?civ=Shu');
 }
 
-test('蜀阵容旧锚点单向落地、页末入口回返与双签键盘循环候选标记', async ({ page, openHash }) => {
+test('蜀阵容旧锚点单向落地、页末入口回返与候选入口键盘往返与候选标记', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   for (const routeId of [ROUTE_ID, CANDIDATE_ROUTE_ID] as const) {
     await openHash('/about-data', { ready: '#about-data .src-table', viewport: { width: 1280, height: 900 }, theme: 'light' });
@@ -229,10 +223,10 @@ test('蜀阵容旧锚点单向落地、页末入口回返与双签键盘循环�
   await entry.click();
   await expect(page).toHaveURL(/#\/formations\?civ=Shu$/);
   await expect(page.locator('#formation-shu-feudal-archers')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Shu&age=4$/);
   await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-result').getByRole('tab').nth(1).click();
+  await page.getByTestId(`fm-open-candidate-${CANDIDATE_ROUTE_ID}`).click();
   await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
   await page.goBack();
   await expect(page).toHaveURL(/#\/formations\?civ=Shu$/, { timeout: 10_000 });
@@ -241,36 +235,9 @@ test('蜀阵容旧锚点单向落地、页末入口回返与双签键盘循环�
   await expect(entry).toBeFocused({ timeout: 10_000 });
 
   await openHash('/formations?civ=Shu&age=4', { ready: `#formation-${ROUTE_ID}`, viewport: { width: 390, height: 844 }, theme: 'dark' });
-  const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(2);
-  await expectSelectedTabState(page, ROUTE_ID);
+  await expectSingleFormalState(page);
   await expectCandidateBadgeState(page, false);
-  await tabs.nth(0).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
-  await expect(tabs.nth(1)).toBeFocused();
-  await expectSelectedTabState(page, CANDIDATE_ROUTE_ID);
-  await expectCandidateBadgeState(page, true);
-  await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(tabUrlPattern());
-  await expect(tabs.nth(0)).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
-  await expect(tabs.nth(1)).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(page).toHaveURL(tabUrlPattern());
-  await expect(tabs.nth(0)).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
-  await expect(tabs.nth(1)).toBeFocused();
-  await page.keyboard.press('Home');
-  await expect(page).toHaveURL(tabUrlPattern());
-  await expect(tabs.nth(0)).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(page).toHaveURL(tabUrlPattern(CANDIDATE_ROUTE_ID));
-  await expect(tabs.nth(1)).toBeFocused();
-  await expectSelectedTabState(page, CANDIDATE_ROUTE_ID);
-  await expectCandidateBadgeState(page, true);
+  await expectCandidateKeyboardRoundTrip(page, CANDIDATE_ROUTE_ID, tabUrlPattern(CANDIDATE_ROUTE_ID), tabUrlPattern());
 });
 
 test('蜀既有劲弩轻骑路线内容、四项资料回焦与默认双工具参数保持基线', async ({ page, openHash }) => {
@@ -290,7 +257,7 @@ test('蜀既有劲弩轻骑路线内容、四项资料回焦与默认双工具�
     await clickEntityAndBack(page, ROUTE_ID, kind, id, zh);
     expect(await readActionHrefs(page)).toEqual(initialActions);
   }
-  await expect(page.locator(`#formation-${CANDIDATE_ROUTE_ID}-unit-492`)).toHaveCount(0);
+  await expect(page.locator(`#formation-${CANDIDATE_ROUTE_ID}-roster-unit-492`)).toHaveCount(0);
 
   await openHash(`/formations?civ=Shu&route=${ROUTE_ID}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   await page.locator('#fm-duel').click();
@@ -331,13 +298,26 @@ test('蜀反骑候选路线资料独立回焦、混编手动盘蛇阵与生产�
   for (const [kind, id, zh] of [
     ['unit', 492, '劲弩手'],
     ['unit', 359, '长戟兵'],
-    ['unit', 1961, '精锐白毦兵'],
     ['tech', 1070, '盘蛇阵'],
   ] as const) {
     await clickEntityAndBack(page, CANDIDATE_ROUTE_ID, kind, id, zh);
     expect(await readActionHrefs(page)).toEqual(initialActions);
   }
-  await expect(page.locator(`#formation-${ROUTE_ID}-unit-492`)).toHaveCount(0);
+  await expect(page.locator(`#formation-${ROUTE_ID}-roster-unit-492`)).toHaveCount(0);
+
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=1961/);
+  await clickEntityAndBack(
+    page,
+    CANDIDATE_ROUTE_ID,
+    'unit',
+    1961,
+    '精锐白毦兵',
+    new RegExp(`#\\/formations\\?civ=Shu&age=4&route=${CANDIDATE_ROUTE_ID}&pick=1961$`),
+  );
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
+  expect(await readActionHrefs(page)).toEqual(initialActions);
 
   await openHash(`${CANDIDATE_ROUTE_URL}&kind=rush&eg=1`, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   await page.locator('#fm-duel').click();
@@ -441,12 +421,12 @@ test('蜀反骑候选七档宽度双主题完整排版、零横溢、数字零�
       await expectCandidateRouteCard(page);
       const panel = page.getByTestId('formation-route-panel');
       await expectReadableText(panel.locator(`#formation-${CANDIDATE_ROUTE_ID}`), `${label} 候选标题`);
-      await expectReadableText(panel.locator('.formation-weakness p'), `${label} 候选短板`);
+      await expectReadableText(panel.locator('.fm-weakness-text'), `${label} 候选短板`);
       await expectReadableText(panel.locator('#fm-empty-duel-hint'), `${label} 操作提示`);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
       await expectUnobscured44Targets(
-        page.locator('[data-testid="formations-result"] :is(button, a.formation-action, a.formation-entity)'),
+        page.locator('[data-testid="formations-result"] :is(button, a.fm-btn, a.fm-roster-unit-link)'),
         `${label} 热区无遮挡且不小于 44×44`,
       );
     }

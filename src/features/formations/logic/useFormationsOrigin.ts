@@ -146,6 +146,7 @@ export function useFormationsOrigin({
   const location = useLocation();
   const navigate = useNavigate();
   const transition = useLastRouteTransition();
+  const [startedWithoutValidCiv] = useState(() => queryState.kind !== 'civ');
 
   // Detect authentic entry from CivDetail on first mount
   const [entryCivDetail] = useState<{
@@ -178,7 +179,7 @@ export function useFormationsOrigin({
   } else if (!captureState.captured) {
     if (queryState.kind === 'empty') {
       setCaptureState({ captured: true, origin: null });
-    } else if (queryState.kind === 'civ' && !queryState.needsCanonicalize && ready && activeCivEn) {
+    } else if (!startedWithoutValidCiv && queryState.kind === 'civ' && !queryState.needsCanonicalize && ready && activeCivEn) {
       const civZh = civByEn(activeCivEn)?.zh ?? activeCivEn;
       const fromDetail = entryCivDetail && entryCivDetail.civEn === activeCivEn;
       const explicitRoute = queryState.route.kind === 'explicit' ? queryState.route.routeId : undefined;

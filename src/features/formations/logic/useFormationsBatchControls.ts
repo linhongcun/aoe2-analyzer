@@ -128,7 +128,6 @@ function predictPreservedTier(
 
 interface UseFormationsBatchControlsOptions {
   readonly search: string;
-  readonly baseRouteKey: string;
   readonly displayedBundle: ProjectedFormationBundle | null;
   readonly currentBaseParams: () => FormationsSearchParams;
   readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown) => void;
@@ -137,7 +136,6 @@ interface UseFormationsBatchControlsOptions {
 
 export function useFormationsBatchControls({
   search,
-  baseRouteKey,
   displayedBundle,
   currentBaseParams,
   navigateRouteParams,
@@ -148,10 +146,6 @@ export function useFormationsBatchControls({
     preAdoptSnapshotRef.current = null;
   }, []);
   const [batchAnnouncement, setBatchAnnouncement] = useState('');
-  const [batchCostState, setBatchCostState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
-  const batchCostOpen = batchCostState.key === baseRouteKey && baseRouteKey ? batchCostState.open : false;
-  const setBatchCostOpen = useCallback((open: boolean) => setBatchCostState({ key: baseRouteKey, open }), [baseRouteKey]);
-
   const [modalState, setModalState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
   const productionModalOpen = modalState.key === search && modalState.open;
   const setProductionModalOpen = useCallback((open: boolean) => setModalState({ key: search, open }), [search]);
@@ -268,8 +262,7 @@ export function useFormationsBatchControls({
   const handleStepTotal = useCallback(
     (delta: number) => {
       if (!evaluation) return;
-      const current = totalDraftError ? evaluation.total : evaluation.total;
-      const next = Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, current + delta));
+      const next = Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, evaluation.total + delta));
       if (next === evaluation.total && !totalDraftError) return;
       commitTotal(next);
     },
@@ -501,8 +494,6 @@ export function useFormationsBatchControls({
     clearPreAdoptSnapshot,
     batchAnnouncement,
     setBatchAnnouncement,
-    batchCostOpen,
-    setBatchCostOpen,
     productionModalOpen,
     setProductionModalOpen,
     totalDraft,

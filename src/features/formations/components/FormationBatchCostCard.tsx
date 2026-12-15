@@ -1,15 +1,17 @@
+import { useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { DATA_PATCH } from '../../../data/sources';
 import type {
   BatchTrainTotalAction,
   FormationBatchEvaluation,
-  FormationCatalog,
   FormationEntityLink,
 } from '../../../domain/civFormations';
+import { FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
 import type { Cost } from '../../../domain/types';
 import { RK, StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import type { LocalDraftError } from '../logic/useFormationsBatchControls';
 import type { RememberEntityFn } from './FormationTakeawayCard';
 
 const RESOURCES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
@@ -21,21 +23,35 @@ function fmtVal(value: number): string {
   return value.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 }
 
-function fmtCostInline(cost: Cost | null): string {
-  if (!cost) return '单价未核实';
+function CostInline({ cost }: { readonly cost: Cost | null }) {
+  if (!cost) return <>单价未核实</>;
   const parts = RESOURCES.filter((k) => (cost[k] ?? 0) > 0).map((k) => `${fmtVal(cost[k]!)} ${RES_SHORT[k]}`);
-  return parts.length ? parts.join(' ') : '0 金';
+  if (!parts.length) return <span className="num nw">0 金</span>;
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={part}>
+          <span className="num nw">{part}</span>
+          {index < parts.length - 1 ? ' ' : ''}
+        </span>
+      ))}
+    </>
+  );
 }
 
 interface FormationBatchCostCardProps {
   readonly routeId: string;
   readonly civ: string;
-  readonly catalog: FormationCatalog;
   readonly evaluation: FormationBatchEvaluation;
   readonly trainTotal: BatchTrainTotalAction;
   readonly projectionPending: boolean;
   readonly hasLocalDraftError: boolean;
   readonly batchCostOpen: boolean;
+  readonly totalDraft: string;
+  readonly totalDraftError: LocalDraftError | null;
+  readonly onTotalInputChange: (raw: string) => void;
+  readonly onStepTotal: (delta: number) => void;
+  readonly onResetTotalTo: (value: number) => void;
   readonly onBatchCostOpenChange: (open: boolean) => void;
   readonly onToggleUnlockTech: (techId: number, zh: string) => void;
   readonly onToggleCostTech: (techId: number, zh: string) => void;
@@ -50,48 +66,113 @@ export function FormationBatchCostCard({
   projectionPending,
   hasLocalDraftError,
   batchCostOpen,
+  totalDraft,
+  totalDraftError,
+  onTotalInputChange,
+  onStepTotal,
+  onResetTotalTo,
   onBatchCostOpenChange,
   onToggleUnlockTech,
   onToggleCostTech,
   onEntityClick,
 }: FormationBatchCostCardProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const civZh = civByEn(civ)?.zh ?? civ;
   const activeTier = evaluation.activeTier;
   const detailsId = `formation-${routeId}-batch-cost-details`;
   const toggleId = `formation-${routeId}-batch-cost-toggle`;
   const canLinkTrainTotal = Boolean(trainTotal.href && !hasLocalDraftError && !projectionPending);
+  const inPlaceTotalErr = evaluation.inPlaceError?.kind === 'total-out-of-range' ? evaluation.inPlaceError : null;
+  const activeTotalError = totalDraftError
+    ? { message: totalDraftError.message, suggested: totalDraftError.suggestedValue }
+    : inPlaceTotalErr
+      ? { message: inPlaceTotalErr.message, suggested: inPlaceTotalErr.suggestedTotal }
+      : null;
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      onStepTotal(1);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      onStepTotal(-1);
+    }
+  };
 
   return (
     <section className="fm-batch-card fm-cost-card" data-testid="fm-batch-cost-card" aria-labelledby="fm-batch-cost-heading">
       <div className="fm-cost-head">
         <div>
-          <h4 id="fm-batch-cost-heading">本批训练费</h4>
-          <p className="fm-cost-sub">
-            一次训练 · <span className="num nw">DE {DATA_PATCH.build}</span>
-          </p>
+          <h4 id="fm-batch-cost-heading">成型费用</h4>
+          <p className="fm-cost-sub">一次训练总价 · 不含研究与建筑</p>
         </div>
-        {canLinkTrainTotal && trainTotal.href && (
-          <Link
-            id="fm-train-total"
-            className="fm-btn fm-btn-sm fm-btn-primary"
-            data-testid="fm-train-total-link"
-            to={trainTotal.href}
-            onClick={(event) =>
-              onEntityClick(
-                event,
-                civ,
-                routeId,
-                { id: 0, kind: 'unit', zh: '核对训练总价', href: trainTotal.href! },
-                trainTotal.href,
-                'fm-train-total',
-              )
-            }
-          >
-            <Icon name="calculator" />
-            <span>核对训练总价</span>
-          </Link>
-        )}
       </div>
+
+      <div className="fm-stepper-bar fm-total-stepper">
+        <label className="fm-stepper-label" htmlFor="fm-total-input">
+          总兵量
+        </label>
+        <div className="fm-stepper-control">
+          <button
+            type="button"
+            className="fm-step-btn"
+            data-testid="fm-total-dec"
+            aria-label="减少总兵量"
+            disabled={!totalDraftError && evaluation.total <= evaluation.minTotal}
+            onClick={() => onStepTotal(-1)}
+          >
+            <Icon name="minus" />
+          </button>
+          <input
+            ref={inputRef}
+            id="fm-total-input"
+            type="text"
+            inputMode="numeric"
+            className="fm-step-input num"
+            data-testid="fm-total-input"
+            value={totalDraft}
+            aria-invalid={activeTotalError ? true : undefined}
+            aria-describedby={activeTotalError ? 'fm-total-error' : undefined}
+            onChange={(event) => onTotalInputChange(event.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <span className="fm-step-unit nw" aria-hidden="true">
+            名
+          </span>
+          <button
+            type="button"
+            className="fm-step-btn"
+            data-testid="fm-total-inc"
+            aria-label="增加总兵量"
+            disabled={!totalDraftError && evaluation.total >= FORMATION_BATCH_MAX_TOTAL}
+            onClick={() => onStepTotal(1)}
+          >
+            <Icon name="plus" />
+          </button>
+        </div>
+        <span className="fm-stepper-hint num nw">
+          范围 {evaluation.minTotal}–{FORMATION_BATCH_MAX_TOTAL} 名
+        </span>
+      </div>
+
+      {activeTotalError && (
+        <div id="fm-total-error" className="fm-inline-error" role="alert" data-testid="fm-total-error">
+          <p>{activeTotalError.message}</p>
+          {activeTotalError.suggested !== undefined && (
+            <button
+              type="button"
+              className="fm-btn fm-btn-sm fm-btn-primary"
+              data-testid="fm-fix-total"
+              onClick={() => {
+                onResetTotalTo(activeTotalError.suggested!);
+                requestAnimationFrame(() => inputRef.current?.focus());
+              }}
+            >
+              改为 <span className="num nw">{activeTotalError.suggested} 名</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {projectionPending ? (
         <div className="fm-batch-pending" role="status" data-testid="fm-cost-pending">
@@ -129,9 +210,7 @@ export function FormationBatchCostCard({
       ) : evaluation.pricingStatus === 'estimate' ? (
         <div className="fm-estimate-box" data-testid="fm-batch-estimate">
           <h5>训练费估算</h5>
-          <p className="fm-estimate-lead">
-            含未完整核实的费用减免或科技效果，暂不提供整队精确总额、用金占比和高低档。
-          </p>
+          <p className="fm-estimate-lead">含未完整核实的费用减免或科技效果，暂不提供整队精确总额、用金占比和高低档。</p>
           {evaluation.estimateProblems.length > 0 && (
             <ul className="fm-estimate-problems">
               {evaluation.estimateProblems.map((prob) => (
@@ -152,7 +231,7 @@ export function FormationBatchCostCard({
                   <li key={row.unitId}>
                     <span>
                       {row.unitZh} <span className="num nw">{row.qty} 名</span>：
-                      {row.subtotal ? `已知小计 ${fmtCostInline(row.subtotal)}` : '单价未核实'}
+                      {row.subtotal ? <>已知小计 <CostInline cost={row.subtotal} /></> : '单价未核实'}
                     </span>
                     <Link
                       className="fm-inline-link"
@@ -190,7 +269,7 @@ export function FormationBatchCostCard({
       ) : activeTier ? (
         <>
           <div className="fm-cost-res-grid" data-testid="fm-batch-cost-totals">
-            {RESOURCES.map((key) => (
+            {RESOURCES.filter((key) => key !== 'Stone' || activeTier.total.Stone > 0).map((key) => (
               <div className={`fm-cost-res-item is-res-${key.toLowerCase()}`} key={key}>
                 <span className="fm-cost-res-label">
                   <StatIcon k={RK[key] ?? ''} t="" />
@@ -201,33 +280,6 @@ export function FormationBatchCostCard({
                 </b>
               </div>
             ))}
-          </div>
-
-          <div className="fm-gold-share-block" data-testid="fm-gold-share">
-            <div className="fm-gold-share-head">
-              <span>用金占比</span>
-              <b className="num nw" data-testid="fm-gold-share-pct">
-                {activeTier.goldSharePct !== null ? `${fmtVal(activeTier.goldSharePct)}%` : '—'}
-              </b>
-            </div>
-            {activeTier.goldSharePct !== null ? (
-              <>
-                <div className="fm-res-stacked-bar" aria-hidden="true">
-                  {RESOURCES.map((key) => {
-                    const amount = activeTier.total[key];
-                    if (amount <= 0 || activeTier.unweightedSum <= 0) return null;
-                    const width = `${(amount / activeTier.unweightedSum) * 100}%`;
-                    return <span key={key} className={`fm-res-seg is-res-${key.toLowerCase()}`} style={{ width }} />;
-                  })}
-                </div>
-                <p className="fm-gold-share-denom">
-                  <span className="num nw">{fmtVal(activeTier.total.Gold)} 金</span> / 四项合计{' '}
-                  <span className="num nw">{fmtVal(activeTier.unweightedSum)}</span>
-                </p>
-              </>
-            ) : (
-              <p className="fm-gold-share-denom">四项费用合计为零，无法计算占比。</p>
-            )}
           </div>
 
           {activeTier.totalSurplusQty > 0 && (
@@ -279,6 +331,28 @@ export function FormationBatchCostCard({
             </div>
           )}
 
+          {canLinkTrainTotal && trainTotal.href && (
+            <Link
+              id="fm-train-total"
+              className="fm-train-total-link"
+              data-testid="fm-train-total-link"
+              to={trainTotal.href}
+              onClick={(event) =>
+                onEntityClick(
+                  event,
+                  civ,
+                  routeId,
+                  { id: 0, kind: 'unit', zh: '核对训练总价', href: trainTotal.href! },
+                  trainTotal.href,
+                  'fm-train-total',
+                )
+              }
+            >
+              <Icon name="calculator" />
+              <span>核对训练总价</span>
+            </Link>
+          )}
+
           <div className="fm-batch-details-wrap">
             <button
               type="button"
@@ -290,11 +364,11 @@ export function FormationBatchCostCard({
               onClick={() => onBatchCostOpenChange(!batchCostOpen)}
             >
               <span>逐行核费与来源</span>
-              <Icon name={batchCostOpen ? 'chevron-up' : 'chevron-down'} />
+              <Icon name="chevron-down" />
             </button>
             <div id={detailsId} className="fm-batch-details-body" hidden={!batchCostOpen} data-testid="fm-batch-cost-details">
               <p className="fm-batch-details-meta">
-                适用条件：{civZh} · {AGE_FULL[evaluation.age]}
+                适用条件：<span className="num nw">DE {DATA_PATCH.build}</span> · {civZh} · {AGE_FULL[evaluation.age]}
                 {evaluation.freeUnlocks.length > 0 ? ` · 免费：${evaluation.freeUnlocks.map((u) => u.zh).join('、')}` : ''}
                 {evaluation.activePaidUnlockIds.length > 0
                   ? ` · 已假设研究：${evaluation.requiredUnlocks.filter((u) => u.selected).map((u) => u.zh).join('、')}`
@@ -308,12 +382,12 @@ export function FormationBatchCostCard({
                   <li className="fm-batch-line-item" key={row.unitId} data-testid={`fm-cost-line-${row.unitId}`}>
                     <div className="fm-batch-line-head">
                       <b>{row.unitZh}</b>
-                      <span className="num nw">{fmtCostInline(row.subtotal)}</span>
+                      <CostInline cost={row.subtotal} />
                     </div>
                     <p>
                       目标 <span className="num nw">{row.qty} 名</span>，每批{' '}
                       <span className="num nw">{row.trainCount} 名</span>，每批{' '}
-                      <span className="num nw">{fmtCostInline(row.unitBatchCost)}</span>。
+                      <CostInline cost={row.unitBatchCost} />。
                     </p>
                     <p>
                       实付 <span className="num nw">{row.billedBatches} 批</span>，产出{' '}

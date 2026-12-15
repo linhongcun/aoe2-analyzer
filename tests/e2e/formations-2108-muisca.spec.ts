@@ -140,19 +140,16 @@ test('穆伊斯卡四路线旧锚点单向落地、封建默认入口、帝王�
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
     await expect(tabs.nth(index)).toHaveAttribute('aria-controls', `formation-panel-${IMPERIAL_ROUTE_IDS[index]}`);
   }
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
-  await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(page.locator('.formation-choice')).toHaveCount(2);
-  await expect(page.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(page.locator('.formation-choice').first().locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(result.getByRole('tab', { name: '精锐蔷琵战士 帝王时代', exact: true })).toHaveCount(1);
-  await expect(result.getByRole('tab', { name: '精锐蔷琵战士 帝王时代', exact: true })).toHaveAttribute('id', `formation-tab-${CHAMPI_ID}`);
-  await expect(page.locator(`#formation-${TARGET_ID}-unit-492`)).toHaveText('劲弩手');
-  await expect(page.locator(`#formation-${TARGET_ID}-unit-2587`)).toHaveText('精锐神庙护卫');
-  await expect(page.locator(`#formation-${TARGET_ID}-unit-2554`)).toHaveText('精锐蔷琵战士');
-  await expect(page.locator(`[id^="formation-${TARGET_ID}-tech-"]`)).toHaveCount(0);
+  await expect(page.locator('.fm-weakness-text')).toHaveText(TARGET_WEAKNESS);
+  await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-492`)).toContainText('劲弩手');
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-2587`)).toContainText('精锐神庙护卫');
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-2554`)).toHaveCount(0);
+  await expect(page.locator(`#formation-${TARGET_ID}-support-tech-1365`)).toHaveAttribute('href', '#/tech/1365?civ=Muisca');
+  await expect(page.locator(`#formation-${TARGET_ID}-support-tech-1365`)).toContainText('草药学');
 
   await page.locator(`#formation-tab-${CHAMPI_ID}`).click();
   await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
@@ -184,7 +181,7 @@ test('穆伊斯卡四路线旧锚点单向落地、封建默认入口、帝王�
   await openHash(directRoute(CASTLE_ID), { ready: `#formation-${CASTLE_ID}`, viewport });
   await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
   await expect(page.locator(`#formation-${CASTLE_ID}`)).toHaveText(CASTLE_TITLE);
-  await expect(page.locator('.formation-age-badge')).toContainText('城堡时代');
+  await expect(page.locator('[aria-current="step"]')).toContainText('城堡时代');
 });
 
 test('穆伊斯卡共现劲弩手与精锐蔷琵战士跨卡独立回焦且恢复滚位', async ({ page, openHash }) => {
@@ -192,13 +189,12 @@ test('穆伊斯卡共现劲弩手与精锐蔷琵战士跨卡独立回焦且恢�
   for (const [routeId, otherRouteId, unitId, zh] of [
     [TARGET_ID, SKIRMISHER_ID, 492, '劲弩手'],
     [SKIRMISHER_ID, TARGET_ID, 492, '劲弩手'],
-    [TARGET_ID, CHAMPI_ID, 2554, '精锐蔷琵战士'],
     [CHAMPI_ID, TARGET_ID, 2554, '精锐蔷琵战士'],
   ] as const) {
     await openHash(directRoute(routeId), { ready: `#formation-${routeId}`, viewport });
-    const entity = page.locator(`#formation-${routeId}-unit-${unitId}`);
+    const entity = page.locator(`#formation-${routeId}-roster-unit-${unitId}`);
     await expect(entity).toHaveCount(1);
-    await expect(entity).toHaveText(zh);
+    await expect(entity).toContainText(zh);
     await entity.scrollIntoViewIfNeeded();
     const scrollY = await page.evaluate(() => window.scrollY);
     await entity.click();
@@ -208,8 +204,25 @@ test('穆伊斯卡共现劲弩手与精锐蔷琵战士跨卡独立回焦且恢�
     await expect(page).toHaveURL(directUrl(routeId));
     await expect(entity).toBeFocused({ timeout: 10_000 });
     await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - scrollY)).toBeLessThanOrEqual(48);
-    await expect(page.locator(`#formation-${otherRouteId}-unit-${unitId}`)).toHaveCount(0);
+    await expect(page.locator(`#formation-${otherRouteId}-roster-unit-${unitId}`)).toHaveCount(0);
   }
+
+  await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport });
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-2554`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=2554/);
+  const targetChampi = page.locator(`#formation-${TARGET_ID}-roster-unit-2554`);
+  await expect(targetChampi).toContainText('精锐蔷琵战士');
+  await targetChampi.scrollIntoViewIfNeeded();
+  const targetChampiScrollY = await page.evaluate(() => window.scrollY);
+  await targetChampi.click();
+  await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
+  expect(new URL(page.url()).hash).toBe('#/unit/2554?civ=Muisca');
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Muisca&age=4&route=${TARGET_ID}&pick=2554$`));
+  await expect(targetChampi).toBeFocused({ timeout: 10_000 });
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - targetChampiScrollY)).toBeLessThanOrEqual(48);
+  await expect(page.locator(`#formation-${CHAMPI_ID}-roster-unit-2554`)).toHaveCount(0);
 });
 
 test('穆伊斯卡第 2 路双工具默认神庙护卫、页内手换蔷琵且返回不污染默认链接', async ({ page, openHash }) => {
@@ -290,8 +303,8 @@ test('穆伊斯卡第 2 路 55 字短板双宽双主题完整排版且无横向�
     for (const theme of ['light', 'dark'] as const) {
       await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport: { width, height }, theme, waitFonts: true });
       await expect(page.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
-      await expect(page.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-      await expect(page.locator('.formation-choice')).toHaveCount(2);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(TARGET_WEAKNESS);
+      await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 穆伊斯卡阵容页无横向溢出`);
     }
   }

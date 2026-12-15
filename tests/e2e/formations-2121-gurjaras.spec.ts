@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
-import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
+import { expectCandidateSwitchState, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const HUSSAR_ID = 'gurjaras-hussar-elephant-archer';
 const CHAKRAM_ID = 'gurjaras-camel-chakram';
@@ -156,7 +156,7 @@ async function rowCost(page: Page, index: number): Promise<Record<string, string
   return Object.fromEntries(entries.map((entry) => [entry.name, entry.value]));
 }
 
-test('瞿折罗三路线旧锚点单向落地、中性入口、候选徽标隔离与共现单位独立回焦', async ({ page, openHash }) => {
+test('瞿折罗三路线旧锚点单向落地、中性入口、候选按钮分流与共现单位独立回焦', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const id of ROUTE_IDS) {
     await openHash('/about-data', { ready: 'main', viewport });
@@ -171,43 +171,53 @@ test('瞿折罗三路线旧锚点单向落地、中性入口、候选徽标隔�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras$/);
   await expect(page.locator('#formation-gurjaras-feudal-camel-scout')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras&age=4$/);
   await expect(page.locator(`#formation-${HUSSAR_ID}`)).toBeVisible();
-  await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
+  await expectCandidateSwitchState(page, CANDIDATE_ID, false);
 
   await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  for (const [index, title] of TITLES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
-  await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(2);
-  await expect(tabs.nth(2).locator('.formation-candidate-badge')).toHaveText('候选路线');
-  await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveText('候选路线');
+  await expect(tabs).toHaveCount(2);
+  for (const [index, title] of TITLES.slice(0, 2).entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+  await expectCandidateSwitchState(page, CANDIDATE_ID, true);
   await expect(page.locator(`#formation-${CANDIDATE_ID}`)).toHaveText(CANDIDATE_TITLE);
-  await expect(page.locator('.formation-weakness p')).toHaveText(CANDIDATE_WEAKNESS);
-  await expect(page.locator('.formation-choice')).toHaveCount(0);
-  await expect(page.locator(`[id^="formation-${CANDIDATE_ID}-tech-"]`)).toHaveCount(0);
+  await expect(page.locator('.fm-weakness-text')).toHaveText(CANDIDATE_WEAKNESS);
+  await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  await expect(page.locator(`#formation-${CANDIDATE_ID}-support-tech-836`)).toHaveAttribute('href', '#/tech/836?civ=Gurjaras');
+  await expect(page.locator(`#formation-${CANDIDATE_ID}-support-tech-836`)).toContainText('边防部队');
 
   await tabs.nth(0).click();
   await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
-  await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
+  await expectCandidateSwitchState(page, CANDIDATE_ID, false);
   await tabs.nth(0).focus();
   await page.keyboard.press('End');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
-  await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(1)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(CHAKRAM_ID));
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.nth(0)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(CHAKRAM_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
+
+  const openCandidate = page.getByTestId(`fm-open-candidate-${CANDIDATE_ID}`);
+  await openCandidate.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
+  await expectCandidateSwitchState(page, CANDIDATE_ID, true);
+  await expect(page.locator(`#formation-${CANDIDATE_ID}`)).toBeFocused({ timeout: 10_000 });
+  await tabs.nth(0).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
+  await expectCandidateSwitchState(page, CANDIDATE_ID, false);
 
   for (const [routeId, otherRouteId, unitId, zh] of [
     [HUSSAR_ID, CANDIDATE_ID, 875, '精锐骑象射手'],
@@ -216,10 +226,10 @@ test('瞿折罗三路线旧锚点单向落地、中性入口、候选徽标隔�
     [CANDIDATE_ID, CHAKRAM_ID, 330, '重装骆驼兵'],
   ] as const) {
     await openHash(directRoute(routeId), { ready: `#formation-${routeId}`, viewport });
-    const entity = page.locator(`#formation-${routeId}-unit-${unitId}`);
+    const entity = page.locator(`#formation-${routeId}-roster-unit-${unitId}`);
     await expect(entity).toHaveCount(1);
     await expect(entity).toHaveAttribute('href', `#/unit/${unitId}?civ=Gurjaras`);
-    await expect(entity).toHaveText(zh);
+    await expect(entity).toContainText(zh);
     await entity.scrollIntoViewIfNeeded();
     const scrollY = await page.evaluate(() => window.scrollY);
     await entity.click();
@@ -229,7 +239,7 @@ test('瞿折罗三路线旧锚点单向落地、中性入口、候选徽标隔�
     await expect(page).toHaveURL(directUrl(routeId));
     await expect(entity).toBeFocused({ timeout: 10_000 });
     await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - scrollY)).toBeLessThanOrEqual(48);
-    await expect(page.locator(`#formation-${otherRouteId}-unit-${unitId}`)).toHaveCount(0);
+    await expect(page.locator(`#formation-${otherRouteId}-roster-unit-${unitId}`)).toHaveCount(0);
   }
 });
 
@@ -351,8 +361,8 @@ test('瞿折罗第 2 路投影回归与候选 48 字短板双宽双主题完整�
   ] as const) {
     for (const theme of ['light', 'dark'] as const) {
       await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport: { width, height }, theme, waitFonts: true });
-      await expect(page.locator('.formation-weakness p')).toHaveText(CANDIDATE_WEAKNESS);
-      await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(2);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(CANDIDATE_WEAKNESS);
+      await expect(page.getByTestId('formations-page').locator('.fm-pill-candidate')).toHaveCount(1);
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 瞿折罗阵容页无横向溢出`);
     }
   }

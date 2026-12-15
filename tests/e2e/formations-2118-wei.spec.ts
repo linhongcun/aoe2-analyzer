@@ -182,7 +182,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(3);
   for (const [index, route] of IMPERIAL_ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.ageLabel);
   }
 }
 
@@ -200,19 +199,20 @@ async function expectRouteCard(page: Page, route: WeiRoute): Promise<void> {
     expect(await panel.getAttribute('id')).toBeNull();
     expect(await panel.getAttribute('aria-labelledby')).toBeNull();
   }
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText(route.ageLabel);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(route.units.map(({ id }) => `formation-${route.id}-unit-${id}`));
+  await expect(panel.locator('[aria-current="step"]')).toContainText(route.ageLabel);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(route.units.map(({ id }) => `formation-${route.id}-roster-unit-${id}`));
   for (const unit of route.units) {
-    await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toHaveAttribute('href', `#/unit/${unit.id}?civ=Wei`);
-    await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
+    await expect(page.locator(`#formation-${route.id}-roster-unit-${unit.id}`)).toHaveAttribute('href', `#/unit/${unit.id}?civ=Wei`);
+    await expect(page.locator(`#formation-${route.id}-roster-unit-${unit.id}`)).toContainText(unit.zh);
   }
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
@@ -223,7 +223,7 @@ async function expectEntityRoundTrip(
   unit: { id: number; zh: string },
   initialActions: { duel: string | null; production: string },
 ): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await entity.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
   await entity.click();
@@ -250,7 +250,7 @@ test('魏首卡旧锚点单向落地、中性入口转帝王、三签顺序与�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
   await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);

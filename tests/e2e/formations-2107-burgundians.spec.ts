@@ -106,7 +106,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(3);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.age);
   }
 }
 
@@ -117,22 +116,26 @@ async function expectRouteCard(page: Page, route: BurgundianRoute): Promise<void
   await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
   await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(route.units.map((id) => `formation-${route.id}-unit-${id}`));
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(route.units.map((id) => `formation-${route.id}-roster-unit-${id}`));
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  const unlockGateCount = await panel.locator('[data-testid="fm-unlock-gate-card"]').count();
+  expect(unlockGateCount).toBeLessThanOrEqual(1);
+  if (unlockGateCount > 0) await expect(panel.locator('#fm-production-confirm')).toBeDisabled();
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('需要先确认训练解锁条件（化学）后再带入单位 PK。');
 }
 
 async function expectHandcannonRoundTrip(page: Page, route: BurgundianRoute): Promise<void> {
   const initialActions = await readActionHrefs(page);
-  const entity = page.locator(`#formation-${route.id}-unit-5`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-5`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', '#/unit/5?civ=Burgundians');
   await expect(entity).toContainText('火枪手');
@@ -186,7 +189,7 @@ test('勃艮第三锚点单向落地、中性入口、三签顺序与第三卡�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Burgundians$/);
   await expect(page.locator('#formation-burgundians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Burgundians&age=4(?:&unlock=\d+)?$/);
   await expect(page.locator(`#formation-${PALADIN_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
@@ -212,9 +215,9 @@ test('勃艮第共现火枪手在三张卡资料往返均独立精准回焦且�
 test('勃艮第三卡混编 PK 实点带入帝王 精确行且双方均无防御建筑配置', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const route of ROUTES) {
-    await openHash(enemyRouteUrl(route.id), { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await ensureBatchUnlocked(page);
-  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
+    await openHash(enemyRouteUrl(route.id), { ready: '[data-testid="fm-unlock-gate-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+    await ensureBatchUnlocked(page);
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     const initialActions = await readActionHrefs(page);
     expect(initialActions.duel).toBeTruthy();
     expectDuelQuery(queryFromHref(initialActions.duel!), route);
@@ -258,7 +261,7 @@ test('勃艮第三卡双宽双主题零横溢、数字零折行与文本无裁�
       await expectRouteCard(page, ROUTES[2]);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
-      const weak = page.getByTestId('formation-route-panel').locator('.formation-weakness p');
+      const weak = page.getByTestId('formation-route-panel').locator('.fm-weakness-text');
       const metrics = await weak.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight }));
       expect(metrics.sw, `${label} 短板无横向裁切`).toBeLessThanOrEqual(metrics.cw + 1);
       expect(metrics.sh, `${label} 短板无纵向裁切`).toBeLessThanOrEqual(metrics.ch + 1);

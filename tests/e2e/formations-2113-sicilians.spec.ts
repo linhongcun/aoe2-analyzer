@@ -106,7 +106,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(3);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.age);
   }
 }
 
@@ -117,25 +116,35 @@ async function expectCavalierCard(page: Page): Promise<void> {
   await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
   await expect(page.locator(`#formation-tab-${CAVALIER_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${CAVALIER_ID}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${CAVALIER_ID}`)).toHaveText(CAVALIER_TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual([`formation-${CAVALIER_ID}-unit-283`, `formation-${CAVALIER_ID}-unit-492`, `formation-${CAVALIER_ID}-tech-757`]);
-  await expect(panel.locator(`#formation-${CAVALIER_ID}-unit-283`)).toContainText('重装骑士');
-  await expect(panel.locator(`#formation-${CAVALIER_ID}-unit-492`)).toContainText('劲弩手');
-  await expect(panel.locator(`#formation-${CAVALIER_ID}-tech-757`)).toContainText('锁子甲');
-  await expect(panel.locator(`#formation-${CAVALIER_ID}-building-1665`)).toHaveCount(0);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(CAVALIER_WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual([`formation-${CAVALIER_ID}-roster-unit-283`, `formation-${CAVALIER_ID}-roster-unit-492`]);
+  await expect(panel.locator(`#formation-${CAVALIER_ID}-roster-unit-283`)).toContainText('重装骑士');
+  await expect(panel.locator(`#formation-${CAVALIER_ID}-roster-unit-492`)).toContainText('劲弩手');
+  await expect(panel.locator(`#formation-${CAVALIER_ID}-support-tech-757`)).toContainText('锁子甲');
+  await expect(panel.locator(`#formation-${CAVALIER_ID}-support-building-1665`)).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(CAVALIER_WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 }
 
-async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
+async function expectEntityRoundTrip(
+  page: Page,
+  routeId: string,
+  kind: 'unit' | 'building' | 'tech',
+  id: string,
+  text: string,
+  pageSelector: string,
+  useTabUrl = false,
+): Promise<void> {
   const initialActions = await readActionHrefs(page);
-  const entity = page.locator(`#formation-${routeId}-${kind}-${id}`);
+  const scopedKind = kind === 'unit' ? 'roster-unit' : `support-${kind}`;
+  const entity = page.locator(`#formation-${routeId}-${scopedKind}-${id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/${kind}/${id}?civ=Sicilians`);
   await expect(entity).toContainText(text);
@@ -204,7 +213,7 @@ test('西西里三锚点单向落地、中性入口、三签顺序与第三卡�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Sicilians$/);
   await expect(page.locator('#formation-sicilians-feudal-serjeant-push')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Sicilians&age=4$/);
   await expect(page.locator(`#formation-${SERJEANT_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
@@ -316,7 +325,7 @@ test('西西里第三卡双宽双主题零横溢、数字零折行与文本无�
       await expectCavalierCard(page);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
-      const weak = page.getByTestId('formation-route-panel').locator('.formation-weakness p');
+      const weak = page.getByTestId('formation-route-panel').locator('.fm-weakness-text');
       const metrics = await weak.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight }));
       expect(metrics.sw, `${label} 短板无横向裁切`).toBeLessThanOrEqual(metrics.cw + 1);
       expect(metrics.sh, `${label} 短板无纵向裁切`).toBeLessThanOrEqual(metrics.ch + 1);

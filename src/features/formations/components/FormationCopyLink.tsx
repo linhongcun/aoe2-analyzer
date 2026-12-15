@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { buildFormationsShareUrl, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { Icon } from '../../../shared/ui/Icon';
 
@@ -18,6 +18,7 @@ export function FormationCopyLink({ shareParams, disabled = false, disabledHint 
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
   const copySeqRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const disabledHintId = useId();
 
   const mode = disabled ? 'idle' : copyState.mode;
   const fallbackUrl = copyState.fallbackUrl;
@@ -66,11 +67,17 @@ export function FormationCopyLink({ shareParams, disabled = false, disabledHint 
         data-testid="formation-copy-link"
         disabled={disabled}
         title={disabled ? (disabledHint ?? '请先更正冲突参数后再复制链接') : undefined}
+        aria-describedby={disabled && disabledHint ? disabledHintId : undefined}
         onClick={() => void handleCopy()}
       >
         <Icon name={mode === 'copied' ? 'check' : 'copy'} />
         <span>{mode === 'copied' ? '已复制方案链接。' : '复制方案链接'}</span>
       </button>
+      {disabled && disabledHint && (
+        <span id={disabledHintId} className="sr-only">
+          {disabledHint}
+        </span>
+      )}
       <span className="sr-only" role="status" aria-live="polite">
         {mode === 'copied' ? '已复制方案链接。' : ''}
       </span>

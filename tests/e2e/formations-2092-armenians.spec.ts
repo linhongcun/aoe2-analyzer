@@ -76,7 +76,7 @@ function expectArmeniansProductionQuery(params: URLSearchParams): void {
 }
 
 async function expectWeaknessComplete(page: Page, label: string): Promise<void> {
-  const weakness = page.locator('.formation-weakness p');
+  const weakness = page.locator('.fm-weakness-text');
   await expect(weakness).toHaveText(WEAKNESS);
   const metrics = await weakness.evaluate((el) => {
     const style = getComputedStyle(el);
@@ -106,7 +106,9 @@ async function expectWeaknessComplete(page: Page, label: string): Promise<void> 
 
 async function expectNoClippedKeyText(page: Page, label: string): Promise<void> {
   const clipped = await page
-    .locator('[role="tab"] .formation-tab-title, [role="tabpanel"] h3, .formation-choice-title, .formation-choice-head, .formation-action span')
+    .locator(
+      '[role="tab"] .formation-tab-title, [data-testid="formation-route-panel"] h3, .fm-choice-inline .ux-choice, .fm-weakness-text, .fm-roster-unit-link b, .fm-action-row .fm-btn',
+    )
     .evaluateAll((els) =>
       els
         .filter((el) => {
@@ -173,7 +175,7 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians$/);
   await expect(page.locator('#formation-armenians-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians&age=4$/);
   await expect(page.getByTestId('formations-result')).toBeVisible();
 
@@ -183,7 +185,7 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await expect(tabs).toHaveCount(2);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(TARGET_TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SECOND_TITLE);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expectTabPanelSameTitle(page, TARGET_TITLE);
 
   await tabs.nth(0).focus();
@@ -209,16 +211,15 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectTabPanelSameTitle(page, TARGET_TITLE);
   const panel = page.getByTestId('formation-route-panel');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(0)).toContainText('长戟兵');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(choices.nth(1)).toContainText('冠军剑士');
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   await expectWeaknessComplete(page, '1280 首条结构');
@@ -226,13 +227,20 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   for (const [uid, zh, method] of [
     [1802, '精锐复合弓箭手', 'click'],
     [359, '长戟兵', 'enter'],
-    [567, '冠军剑士', 'click'],
   ] as const) {
-    const entity = page.locator(`#formation-${TARGET_ID}-unit-${uid}`);
+    const entity = page.locator(`#formation-${TARGET_ID}-roster-unit-${uid}`);
     await expect(entity).toContainText(zh);
     await expect(entity).toHaveAttribute('href', `#/unit/${uid}?civ=Armenians`);
     await expectEntityRoundTrip(page, entity, uid, TARGET_TAB_URL, method);
   }
+
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-567`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=567/);
+  const champion = page.locator(`#formation-${TARGET_ID}-roster-unit-567`);
+  await expect(champion).toContainText('冠军剑士');
+  await expect(champion).toHaveAttribute('href', '#/unit/567?civ=Armenians');
+  await expectEntityRoundTrip(page, champion, 567, new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${TARGET_ID}&pick=567$`), 'click');
 
   await tabs.nth(1).click();
   await expect(page).toHaveURL(SECOND_TAB_URL);
@@ -240,17 +248,18 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
     [567, 'click'],
     [6, 'enter'],
   ] as const) {
-    const entity = page.locator(`#formation-${SECOND_ID}-unit-${uid}`);
+    const entity = page.locator(`#formation-${SECOND_ID}-roster-unit-${uid}`);
     await expect(entity).toHaveCount(1);
     await expectEntityRoundTrip(page, entity, uid, SECOND_TAB_URL, method);
-    await expect(page.locator(`#formation-${TARGET_ID}-unit-${uid}`)).toHaveCount(0);
+    await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-${uid}`)).toHaveCount(0);
   }
 });
 
 test('亚美尼亚默认双工具带入与手动换冠军、费雷特斯作用对象核验', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
   const productionHref = await readConfirmedProductionHref(page);
   expect(productionHref).toBeTruthy();
   expectArmeniansProductionQuery(queryFromHref(productionHref!));
@@ -320,10 +329,7 @@ test('亚美尼亚首条七组断点浅深主题完整换行、零横溢、数�
       await expectNoClippedKeyText(page, label);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
-      await expectUnobscured44Targets(
-        page.locator('[data-testid="formations-page"] :is(button, a.formation-action, a.formation-entity)'),
-        `${label} 按钮与链接热区`,
-      );
+      await expectUnobscured44Targets(page.locator('[data-testid="formations-page"] :is(button, a.fm-btn, a.fm-roster-unit-link)'), `${label} 按钮与链接热区`);
     }
   }
 });

@@ -15,7 +15,9 @@ test('文明目录筛选、必备条件、速览抽屉、紧凑视图与名称/�
   await page.locator('#dlc').selectOption({ label: '西方霸主' });
   await page.locator('#option-search').fill('骑士');
   await page.getByRole('checkbox', { name: '添加单位 骑士', exact: true }).check();
-  await expect.poll(() => page.locator('#grid .card').evaluateAll((els) => els.map((e) => e.getAttribute('data-civ')).sort())).toEqual(['Burgundians', 'Sicilians']);
+  await expect
+    .poll(() => page.locator('#grid .card').evaluateAll((els) => els.map((e) => e.getAttribute('data-civ')).sort()))
+    .toEqual(['Burgundians', 'Sicilians']);
   await page.getByRole('button', { name: '移除 DLC 西方霸主', exact: true }).click();
   await expect(page.locator('#dlc')).toHaveValue('');
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
@@ -48,7 +50,9 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await expect(page.locator('.cat-banner-art')).toHaveCount(0);
   await expect(page.locator('[data-testid="civ-quick-filters"] .civ-qchip')).toHaveCount(14);
   const firstRowCount = async () =>
-    page.locator('#grid > .card').evaluateAll((cards) => cards.filter((card) => Math.abs(card.getBoundingClientRect().top - (cards[0]?.getBoundingClientRect().top ?? -999)) < 2).length);
+    page
+      .locator('#grid > .card')
+      .evaluateAll((cards) => cards.filter((card) => Math.abs(card.getBoundingClientRect().top - (cards[0]?.getBoundingClientRect().top ?? -999)) < 2).length);
   await expect(page.locator('#civ-preview')).toBeVisible();
   await expect.poll(firstRowCount).toBe(3);
 
@@ -79,7 +83,9 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  await page.evaluate(() => Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('clipboard denied')) } }));
+  await page.evaluate(() =>
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('clipboard denied')) } }),
+  );
   await copyButton.click();
   const copyFallback = page.locator('.civ-copy-filter .detail-copy-fallback');
   await expect(copyFallback).toBeVisible();
@@ -104,7 +110,11 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   for (const chip of quickReqs) await chip.click();
   const reqLinks = page.locator('[data-testid="requirement-chip"] > a');
   await expect(reqLinks).toHaveCount(quickReqs.length);
-  await expectUnobscured44Targets(page.locator('#list .cat-banner--clean nav.crumbs a, #list .cat-banner--clean .crumbs-row > a.fbbtn, #list [data-testid="requirement-chip"] > a, #list [data-testid="requirement-chip"] button'));
+  await expectUnobscured44Targets(
+    page.locator(
+      '#list .cat-banner--clean nav.crumbs a, #list .cat-banner--clean .crumbs-row > a.fbbtn, #list [data-testid="requirement-chip"] > a, #list [data-testid="requirement-chip"] button',
+    ),
+  );
   await page.locator('[data-testid="requirement-chip"] button').first().click();
   await expect(reqLinks).toHaveCount(quickReqs.length - 1);
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
@@ -116,7 +126,10 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   await page.locator('#option-search').fill(shortestTech.zh);
   await page.getByRole('checkbox', { name: `添加科技 ${shortestTech.zh}`, exact: true }).check();
   await expect(page.locator('[data-testid="requirement-chip"] > a')).toHaveText(shortestTech.zh);
-  await expectUnobscured44Targets(page.locator('#list [data-testid="requirement-chip"] > a, #list [data-testid="requirement-chip"] button'), '最短科技条件链接与移除按钮命中区');
+  await expectUnobscured44Targets(
+    page.locator('#list [data-testid="requirement-chip"] > a, #list [data-testid="requirement-chip"] button'),
+    '最短科技条件链接与移除按钮命中区',
+  );
   await page.locator('[data-testid="requirement-chip"] button').click();
   await expect(page.locator('[data-testid="requirement-chip"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -127,7 +140,12 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
     await page.getByRole('button', { name: '关闭速览', exact: true }).click();
   }
   await expect(page.locator('#civ-preview')).toBeHidden();
-  for (const [width, columns] of [[1440, 4], [1100, 3], [768, 2], [390, 1]] as const) {
+  for (const [width, columns] of [
+    [1440, 4],
+    [1100, 3],
+    [768, 2],
+    [390, 1],
+  ] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expect.poll(firstRowCount).toBe(columns);
   }
@@ -177,19 +195,25 @@ test('文明特色/区域单位与建筑、独特科技、背景艺术、推荐�
   await openHash('/civ/Mayans', { ready: '[data-testid="civ-regional-units"]' });
   await expect(page.getByTestId('civ-regional-units')).toContainText('鹰斥候');
 
-  await openHash('/civ/Wei#formations', { ready: '[data-testid="formations-result"] .formation-action' });
+  await openHash('/civ/Wei#formations', { ready: '#formation-wei-feudal-scouts' });
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
   await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible();
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/);
   const formations = page.getByTestId('formations-result');
   await expect(formations.getByRole('tab')).toHaveCount(3);
   await expect(formations.locator('.formation-weakness')).toContainText('核心短板');
-  await expect(formations.locator('#fm-duel')).toHaveCount(0);
-  await expect(formations.locator('#fm-production-confirm')).toHaveAttribute('data-production-href', /#\/production\?civ=Wei/);
+  await expect(formations.locator('#fm-duel')).toBeDisabled();
+  expect(await formations.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(formations.locator('#fm-production-confirm')).toHaveAttribute('data-production-href', /\/production\?civ=Wei/);
   await formations.getByRole('tab').nth(1).click();
-  await expect(formations).toContainText(/主力兵种|必配主力/);
-  for (const [en, sel, text] of [['Wei', '#detail h1', '魏'], ['Shu', '#detail h1', '蜀'], ['Jurchens', '#detail', '强化堡垒'], ['Tatars', '#detail', '丝护甲']] as const) {
+  await expect(formations.locator('#fm-roster-heading')).toContainText('本批配兵');
+  for (const [en, sel, text] of [
+    ['Wei', '#detail h1', '魏'],
+    ['Shu', '#detail h1', '蜀'],
+    ['Jurchens', '#detail', '强化堡垒'],
+    ['Tatars', '#detail', '丝护甲'],
+  ] as const) {
     await openHash(`/civ/${en}`, { ready: '#detail h1' });
     await expect(page.locator(sel)).toContainText(text);
     if (en === 'Wei') await expect(page.locator('#formations')).toHaveCount(0);
@@ -333,7 +357,11 @@ test('文明目录桌面 Hover 分离、每卡两站与键盘聚焦环无障碍�
   await expect
     .poll(async () => {
       const s = await readCardVisual();
-      return { zhUnderline: s.zhUnderline, borderChanged: s.borderColor !== gridDefault.borderColor, bgChanged: s.backgroundColor !== gridDefault.backgroundColor };
+      return {
+        zhUnderline: s.zhUnderline,
+        borderChanged: s.borderColor !== gridDefault.borderColor,
+        bgChanged: s.backgroundColor !== gridDefault.backgroundColor,
+      };
     })
     .toEqual({ zhUnderline: false, borderChanged: true, bgChanged: true });
 
@@ -393,11 +421,21 @@ test('文明目录桌面 Hover 分离、每卡两站与键盘聚焦环无障碍�
 
   await page.keyboard.press('Tab');
   await expect(firstCard.locator('.civ-preview-btn')).toBeFocused();
-  expect(await readFocus(firstCard)).toMatchObject({ cardOutlineStyle: 'solid', cardOutlineWidth: '3px', cardOutlineOffset: '-4px', btnOutlineStyle: 'none', withinGrid: true });
+  expect(await readFocus(firstCard)).toMatchObject({
+    cardOutlineStyle: 'solid',
+    cardOutlineWidth: '3px',
+    cardOutlineOffset: '-4px',
+    btnOutlineStyle: 'none',
+    withinGrid: true,
+  });
 
   const lastCard = page.locator('#grid > .card').last();
   await lastCard.scrollIntoViewIfNeeded();
-  await page.locator('#grid > .card').nth(civs.length - 2).locator('.civ-preview-btn').focus();
+  await page
+    .locator('#grid > .card')
+    .nth(civs.length - 2)
+    .locator('.civ-preview-btn')
+    .focus();
   await page.keyboard.press('Tab');
   await expect(lastCard.locator('.civ-card-link')).toBeFocused();
   await page.keyboard.press('Tab');
@@ -504,7 +542,10 @@ test('文明目录手机 390 几何边界、逐字提示与双宽双主题全态
   await page.keyboard.press('Escape');
 
   // 双宽 × 双主题 × 双视图 + 空态 Axe 零违规
-  for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  for (const vp of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
     await page.setViewportSize(vp);
     for (const theme of ['light', 'dark'] as const) {
       await applyTheme(page, theme);
