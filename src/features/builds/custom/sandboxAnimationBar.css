@@ -83,12 +83,26 @@
 #builds.pane .sbx-base-step-bar {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   align-items: center;
   gap: var(--space-2);
+  height: 76px;
   padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
   font-size: var(--fs-sm);
+}
+#builds.pane .sbx-base-step-note {
+  min-width: 0;
+}
+#builds.pane .sbx-base-sametick {
+  display: flex;
+  flex-basis: auto;
+  flex-wrap: wrap;
+  align-items: center;
 }
 #builds.pane .sbx-base-step-tag {
   font-weight: 700;
@@ -150,10 +164,20 @@
   font-size: var(--fs-xs);
 }
 #builds.pane .sbx-vil-dots {
+  display: grid;
+  min-width: 0;
+}
+#builds.pane .sbx-vil-dot-row {
+  grid-area: 1 / 1;
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
   align-items: center;
+  min-width: 0;
+}
+#builds.pane .sbx-vil-dot-row.is-layout-measure {
+  visibility: hidden;
+  pointer-events: none;
 }
 #builds.pane .sbx-vil-dot {
   width: 7px;
@@ -187,6 +211,18 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+#builds.pane .sbx-bldg-list-slot {
+  display: flex;
+  flex-direction: column;
+  height: 82px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#builds.pane .sbx-bldg-list-slot > .sbx-muted-empty,
+#builds.pane .sbx-army-list-slot > .sbx-muted-empty {
+  margin: auto;
+}
 #builds.pane .sbx-chip {
   display: inline-flex;
   align-items: center;
@@ -205,6 +241,14 @@
 #builds.pane .sbx-chip.is-warn {
   border-color: var(--color-warn);
   background: var(--color-warn-soft);
+}
+#builds.pane .sbx-army-list-slot {
+  display: flex;
+  flex-direction: column;
+  height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 #builds.pane .sbx-army-rows {
   display: grid;
@@ -253,10 +297,19 @@
 }
 #builds.pane .sbx-instant-box {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 6px;
+  height: 78px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
+  box-sizing: border-box;
+}
+#builds.pane .sbx-instant-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 #builds.pane .sbx-instant-list {
   margin: 0;
@@ -589,9 +642,18 @@
   #builds.pane .sbx-animation-card > .sbx-res-card {
     padding: 12px 0 0;
   }
+  #builds.pane .sbx-base-step-bar {
+    height: 96px;
+  }
+  #builds.pane .sbx-base-sametick {
+    flex-basis: 100%;
+    padding: 0;
+    background: transparent;
+  }
   #builds.pane .sbx-vil-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
+
   #builds.pane .sbx-vil-bucket:nth-child(-n + 4) {
     grid-column: span 3;
   }

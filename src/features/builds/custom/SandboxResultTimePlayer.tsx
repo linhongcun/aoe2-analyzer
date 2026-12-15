@@ -27,7 +27,6 @@ export function SandboxResultTimePlayer({
       currentTenth={reading.currentTenth}
       displayTenth={reading.displayTenth}
       effectiveEndTenth={reading.plan.effectiveEndTenth}
-      selectedStepIndex={reading.selectedStepIndex}
       playback={reading.playback}
       rate={reading.rate}
       canPlay={canPlay}

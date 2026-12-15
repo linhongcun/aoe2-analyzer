@@ -136,7 +136,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, onSeekSec
       </div>
 
       {activeLedger && activeMeta && (
-        <div className="sbx-res-detail" data-testid={`sbx-res-detail-${activeMeta.key}`}>
+        <div className="sbx-res-detail" data-testid={`sbx-res-detail-${activeMeta.key}`} tabIndex={0} aria-label={`${activeMeta.zh}收支核账明细`}>
           <div className="sbx-res-detail-head">
             <strong>
               {activeMeta.zh}收支核账（
