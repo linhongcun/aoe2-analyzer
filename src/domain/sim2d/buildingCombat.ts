@@ -202,7 +202,7 @@ export function releaseBuildingAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, t
   if (totalShots <= 0) return;
 
   const rs = entityStatsOf(ctx, u.id, u.side, -1);
-  ctx.onFirstFire(u.side, u);
+  ctx.onRangedRelease(u.side, u);
 
   let shotIdx = 0;
   if (primaryCount > 0) {

@@ -222,27 +222,31 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
     const meleeRes = runSim2d({ a: [buildSim2dRowInput(pal, 1)], b: [buildSim2dRowInput(halb, 1)], options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } });
     expect(meleeRes.status).toBe('ok');
     if (meleeRes.status === 'ok') {
-      expect(deriveSim2dOpeningSummary(meleeRes.summary, [buildSim2dRowInput(pal, 1)], [buildSim2dRowInput(halb, 1)])).toBeNull();
+      expect(deriveSim2dOpeningSummary(meleeRes.summary)).toBeNull();
     }
   });
 
   it('keeps opening volleys stable for secondary-projectile units in 1v1 and group battles', () => {
-    const runSpecial = (a: { resolved: Resolved; count: number }, b: { resolved: Resolved; count: number }) => {
+    const runSpecial = (a: { resolved: Resolved; count: number }, b: { resolved: Resolved; count: number }, recordReplay = false) => {
       const bundle = buildSim2dSpecialBundle(ctx, [a], [b]);
       const res = runSim2d({
         a: bundle.a,
         b: bundle.b,
-        options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, enabledHookIds: bundle.enabledHookIds },
+        options: { seed: SIM2D_DEFAULT_SEED, recordReplay, enabledHookIds: bundle.enabledHookIds },
       });
       expect(res.status).toBe('ok');
       if (res.status !== 'ok') throw new Error('expected ok');
-      return { bundle, opening: deriveSim2dOpeningSummary(res.summary, bundle.a, bundle.b) };
+      return { bundle, opening: deriveSim2dOpeningSummary(res.summary) };
     };
 
     const one = runSpecial({ resolved: getRes(1003, 'Portuguese', 'f'), count: 1 }, { resolved: getRes(567, 'Goths', 'f'), count: 1 });
     expect(one.bundle.enabledHookIds).toContain('secondary-projectile');
     expect(one.opening).toMatchObject({ side: 'a', volleys: 2 });
-    expect(one.opening?.duration).toBeCloseTo(6.9, 6);
+    expect(one.opening).toMatchObject({ endReason: 'all-blind' });
+    expect(one.opening?.duration).toBeCloseTo(6.0, 6);
+    expect(one.opening?.volleyTimes).toEqual([1.15, 4.6]);
+    const oneReplay = runSpecial({ resolved: getRes(1003, 'Portuguese', 'f'), count: 1 }, { resolved: getRes(567, 'Goths', 'f'), count: 1 }, true);
+    expect(oneReplay.opening).toEqual(one.opening);
 
     const group = runSpecial({ resolved: getRes(559, 'Chinese', 'f'), count: 5 }, { resolved: getRes(569, 'Franks', 'f'), count: 8 });
     expect(group.bundle.enabledHookIds).toContain('secondary-projectile');
@@ -462,7 +466,8 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
       status: 'win',
       winner: 'a',
       duration: 12.0,
-      keyTimes: { firstFireAt: 0, firstFireSide: 'b', meleeContactAt: 1, disengagedAt: null },
+      keyTimes: { firstFireAt: 0, firstFireSide: 'b', firstFireAtA: null, firstFireAtB: 0, returnFireAt: null, returnFireSide: null, meleeContactAt: 1, disengagedAt: null },
+      opening: null,
       computeMs: 1,
       a: {
         rows: [{ uid: 569, name: '游侠', initial: 1, spawned: 0, lost: 0, alive: 1, hp: 192, maxHpTotal: 192, lostCost: zeroCost, damageDealt: 770, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 10, shotsHit: 10, strayHits: 0, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: zeroCost, aliveMaxHpTotal: 192 }],

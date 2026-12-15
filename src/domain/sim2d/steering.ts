@@ -464,10 +464,10 @@ export function runPhase5MoveAndSeparate(
         if (dist <= EPS) {
           if (b.entityKind === 'building' || a.side !== b.side) [nx, ny] = [-a.sideSign, 0];
           else if (chokeHalfWidth !== undefined && Math.abs(a.y) >= Math.max(0, chokeHalfWidth - Math.max(a.collisionRadius, b.collisionRadius)) - 1e-4) {
-            const pushBack = a.slotInRow !== b.slotInRow ? a.slotInRow < b.slotInRow : a.rowIndex < b.rowIndex;
+            const pushBack = a.slotInRow !== b.slotInRow ? a.slotInRow < b.slotInRow : a.formationRowIndex < b.formationRowIndex;
             [nx, ny] = [pushBack ? -a.sideSign : a.sideSign, 0];
           } else if (a.slotInRow !== b.slotInRow) [nx, ny] = [0, a.slotInRow < b.slotInRow ? -1 : 1];
-          else [nx, ny] = [-a.sideSign, a.rowIndex < b.rowIndex ? -1 : 1];
+          else [nx, ny] = [-a.sideSign, a.formationRowIndex < b.formationRowIndex ? -1 : 1];
         } else {
           [nx, ny] = [dx / dist, dy / dist];
         }

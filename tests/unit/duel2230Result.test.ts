@@ -248,7 +248,7 @@ describe('issue 2230 review regressions (P1-3, P1-4, P1-5, P2-1)', () => {
         replay: undefined,
         viewModel: undefined,
         kiteSummary: buildSim2dKiteSummary(res.summary, aRows, bRows, undefined),
-        opening: deriveSim2dOpeningSummary(res.summary, aRows, bRows),
+        opening: deriveSim2dOpeningSummary(res.summary),
         replayUnavailable: true,
       },
       stickySummary: summarizeSim2dGroup(pal, halb, res.summary),

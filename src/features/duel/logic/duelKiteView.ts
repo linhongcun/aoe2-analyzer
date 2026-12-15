@@ -103,11 +103,25 @@ export function mixedSideCanKite(view: MixedSideView): boolean {
   return view.rows.some((row) => Boolean(row.resolved && isKiteEligible(row.resolved.F)));
 }
 
-/** 混编侧首个有效远程行之前是否存在近战前排。 */
+function isValidMixedFieldRow(view: MixedSideView, index: number): boolean {
+  const row = view.rows[index];
+  if (!row?.resolved) return false;
+  const unitSuffix = `-unit-${index}`;
+  const qtySuffix = `-qty-${index}`;
+  return !view.errors.some((e) => e.field.endsWith(unitSuffix) || e.field.endsWith(qtySuffix));
+}
+
+/** 混编侧全侧有效野战行中是否同时存在可拉扯远程与野战近战（不限表单行序先后）。 */
 export function mixedSideHasMeleeFront(view: MixedSideView): boolean {
-  const firstRanged = view.rows.findIndex((row) => Boolean(row.resolved && isKiteEligible(row.resolved.F)));
-  if (firstRanged <= 0) return false;
-  return view.rows.slice(0, firstRanged).some((row) => Boolean(row.resolved && !row.resolved.F.ranged));
+  let hasKiteRanged = false;
+  let hasMelee = false;
+  for (let i = 0; i < view.rows.length; i++) {
+    if (!isValidMixedFieldRow(view, i)) continue;
+    const fighter = view.rows[i]!.resolved!.F;
+    if (isKiteEligible(fighter)) hasKiteRanged = true;
+    else if (!fighter.ranged) hasMelee = true;
+  }
+  return hasKiteRanged && hasMelee;
 }
 
 /** 是否任一方启用了拉扯模式。 */

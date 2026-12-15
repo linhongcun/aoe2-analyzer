@@ -6,6 +6,7 @@ import { formatHp } from '../../../domain/hpFormat';
 import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
 import { isModeledPassThroughTech, isModeledRangedSplashTech } from '../../../domain/rangedAoe';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
+import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import { civBonusNotes, type SimContext } from '../../../domain/simulator';
 import { batchesForQty, unitTrainCount } from '../../../domain/trainBatch';
 import type { Unit } from '../../../domain/types';
@@ -16,6 +17,7 @@ import { NumWrappedText } from '../../../shared/ui/widgets';
 import { mixedRowCivElevationNotes } from '../logic/duelEnvView';
 import { selectedTechsOf } from '../logic/duelSide';
 import { formatMixedIdentitySubtitle, type MixedRowView, type MixedSideView } from '../logic/mixedDuel';
+import type { MixedRowRoleTag } from '../logic/mixedFormationView';
 import { DuelFormToggle } from './DuelFormToggle';
 import { MixedRowTechReceiptGroup, type MixedTechReceiptContext } from './MixedTechReceipt';
 import { formatMixedRowTeamEffects } from './MixedTeamSection';
@@ -42,6 +44,7 @@ export function MixedRowCard({
   hasQtyError,
   unitErrorNode,
   qtyErrorNode,
+  rowRoleTag,
   onMove,
   onDelete,
   onChangeRow,
@@ -67,6 +70,7 @@ export function MixedRowCard({
   hasQtyError: boolean;
   unitErrorNode: ReactNode;
   qtyErrorNode: ReactNode;
+  rowRoleTag?: MixedRowRoleTag | null;
   onMove: (delta: number) => void;
   onDelete: () => void;
   onChangeRow: (value: Partial<MixedSideInput['rows'][number]>) => void;
@@ -95,16 +99,35 @@ export function MixedRowCard({
   return (
     <div className="mix-row" data-testid={`${prefix}-row-${index}`}>
       <div className="mix-row-head">
-        <strong>
-          受击优先级 <span className="num nw">{index + 1}</span>
-        </strong>
+        <div className="mix-row-label">
+          <strong className="mix-row-index num nw">第 {index + 1} 行</strong>
+          {rowRoleTag && (
+            <span className="mix-row-role">
+              {rowRoleTag.kind === 'group' ? (
+                <>
+                  {rowRoleTag.cls}第 <span className="num nw">{rowRoleTag.groupIndex}</span> 组
+                </>
+              ) : (
+                rowRoleTag.label
+              )}
+            </span>
+          )}
+        </div>
         <div className="mix-row-actions">
-          <button type="button" id={`${prefix}-up-${index}`} disabled={index === 0} aria-label={`${label}第 ${index + 1} 行上移`} onClick={() => onMove(-1)}>
+          <button
+            type="button"
+            id={`${prefix}-up-${index}`}
+            className="mix-row-move"
+            disabled={index === 0}
+            aria-label={`${label}第 ${index + 1} 行上移`}
+            onClick={() => onMove(-1)}
+          >
             <Icon name="arrow-up" />
           </button>
           <button
             type="button"
             id={`${prefix}-down-${index}`}
+            className="mix-row-move"
             disabled={index === rowCount - 1}
             aria-label={`${label}第 ${index + 1} 行下移`}
             onClick={() => onMove(1)}
@@ -310,8 +333,9 @@ export function MixedRowCard({
           <p className="note">请先修正本行单位与共享上下文，暂不展示有效属性。</p>
         )}
         <p className="note">
-          以平地共享接触面与本行接敌距离判断出手资格。前排近战优先占位，后排近战有侧翼空位且完成移位后可协同出手（普通主攻击仍优先命中敌方最前存活行）；后排远程在射程内可越排输出。战斗沿用本站伤害类别、护甲与常规远程命中期望公式（目录准确度为{' '}
-          <span className="num nw">0%</span> 的特殊远程攻击按每击命中主目标估算）。
+          2D 仿真中，近战排在远程前，同类按填写顺序布阵。交战时按位置和射程选取目标，行号不决定谁先受击。任一方超过{' '}
+          <span className="num nw">{SIM2D_MAX_PER_SIDE} 个实体</span>时，快速解析按填写顺序估算交锋。目录准确度为 <span className="num nw">0%</span>{' '}
+          的特殊远程攻击按每击命中主目标估算。
         </p>
         {index === 0 && hasSideErrors && <p className="mix-field-error">本方配置尚有错误，以上仅供修正时核对；不可据此生成战果。</p>}
       </details>

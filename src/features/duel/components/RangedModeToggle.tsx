@@ -6,12 +6,14 @@ export interface RangedModeToggleProps {
   side: 'a' | 'b';
   active: boolean;
   hasMeleeFront?: boolean;
+  analyticFallback?: boolean;
   onChange: (kite: boolean) => void;
 }
 
 /** issue 1295：单兵与混编共用的 A/B 独立「远程作战模式」分段开关（不含 <h*> 保护标题大纲）。 */
-export function RangedModeToggle({ side, active, hasMeleeFront = false, onChange }: RangedModeToggleProps) {
-  const title = hasMeleeFront ? '后排远程作战模式' : '远程作战模式';
+export function RangedModeToggle({ side, active, hasMeleeFront = false, analyticFallback = false, onChange }: RangedModeToggleProps) {
+  const showBackline = !analyticFallback && hasMeleeFront;
+  const title = showBackline ? '后排远程作战模式' : '远程作战模式';
   const groupLabel = `${side.toUpperCase()} 方${title}`;
   return (
     <div className={`duel-kite-block${active ? ' is-active' : ''}`} data-t={`duel-kite-block-${side}`}>
@@ -55,9 +57,13 @@ export function RangedModeToggle({ side, active, hasMeleeFront = false, onChange
       </div>
       {active && (
         <p className="duel-kite-hint" data-t={`duel-kite-hint-${side}`}>
-          {hasMeleeFront ? (
+          {showBackline ? (
             <>
-              前排近战存活挡线期间后排保持站桩；前排清空后自动转入边走边射（累计上限 <span className="num nw">40 格</span>）。
+              2D 仿真中，后排远程先站桩输出。己方近战全部阵亡后，远程可边走边射，累计最多后撤 <span className="num nw">40 格</span>。
+            </>
+          ) : analyticFallback ? (
+            <>
+              快速解析按填写顺序估算。远程行在最前方时可拉扯，累计最多后撤 <span className="num nw">40 格</span>。
             </>
           ) : (
             <>

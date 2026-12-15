@@ -138,6 +138,15 @@ export class Sim2dRecorder {
     this.events.push(ev);
   }
 
+  /** 若事件时刻已与上一采样帧精确重合，则原地补记关键帧标记，避免追加非网格帧。 */
+  markLastFrameForced(time: number): boolean {
+    if (!this.enabled || this.frames.length === 0) return false;
+    const last = this.frames[this.frames.length - 1]!;
+    if (Math.abs(last.t - time) > 1e-9) return false;
+    last.forced = true;
+    return true;
+  }
+
   private expandBounds(x: number, y: number, r: number): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const pad = Math.max(1.5, r + 1.0);
@@ -164,7 +173,7 @@ export class Sim2dRecorder {
   ): void {
     if (!this.enabled) return;
     if (!force && time + 1e-9 < this.nextSampleAt) return;
-    if (!force) {
+    if (!force || (time > 1e-9 && time + 1e-9 >= this.nextSampleAt)) {
       const step = this.sampleInterval * this.sampleStride;
       while (this.nextSampleAt <= time + 1e-9) this.nextSampleAt += step;
     }
