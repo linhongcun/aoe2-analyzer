@@ -248,6 +248,21 @@ test('图 03/04：m=r/w/t 边界档精确一致，预算改动但实派不变时
   expect(hashParams(page).get('min')).toBeNull();
   await expect(page.locator('[data-t="replay-stage-canvas"]')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-t="cap-compare"]')).toHaveCount(0);
+
+  await openHash('/duel?a=569.Franks.4.c&b=359.Japanese.4.c&m=t&vil=25&min=10', {
+    ready: '[data-t="cap-compare"]',
+    viewport: { width: 390, height: 844 },
+    theme: 'dark',
+  });
+  if ((await page.locator('[data-t="cap-toggle"]').getAttribute('aria-expanded')) !== 'true') await page.locator('[data-t="cap-toggle"]').click();
+  await expect(page.locator('[data-t="cap-data"]')).toBeVisible();
+  const capTimeSubFontSize = await page
+    .locator('.cap-time-sub')
+    .first()
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+  expect(capTimeSubFontSize, '390×844 m=t 展开明细副表头字号不得低于 12px').toBeGreaterThanOrEqual(12);
+  await expectNoHorizontalOverflow(page, '390×844 m=t 展开明细无横向溢出');
+  await expectNoWrappedNums(page, '[data-t="cap-compare"]', '390×844 m=t 展开明细数字不折行');
 });
 
 test('图 06：混编含建筑披露组成且绝不生成伪对照；纯野战多行给混编警示并按较多实体侧回焦', async ({ page, openHash }) => {
@@ -318,6 +333,8 @@ test('图 07/08：窄屏徽标、折叠开合与重置、平局停止读数、�
   const sticky = page.locator('[data-testid="duel-sticky-result"]');
   await expect(sticky).toContainText('快速解析');
   await expect(sticky).toContainText('A · 游侠 获胜');
+  const stickyModelFontSize = await sticky.locator('[data-t="cap-model"]').evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+  expect(stickyModelFontSize, '390×844 吸顶模型徽标字号不得低于 12px').toBeGreaterThanOrEqual(12);
   const toggle = page.locator('[data-t="cap-toggle"]');
   await expect(toggle).toHaveText('展开两档明细');
   await expect(page.locator('[data-t="cap-data"]')).toBeHidden();

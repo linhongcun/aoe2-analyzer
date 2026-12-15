@@ -1,4 +1,5 @@
 /** issue 2154：超 2D 上限边界档、同模型趋势、停止态与一键降档 URL 纯逻辑回归。 */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { groupFight, type GroupOutcome } from '../../src/domain/duel';
@@ -20,6 +21,7 @@ import { buildDuelCapPatchSearch, duelCapActionLabel } from '../../src/features/
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { buildMixedFallbackOutcome } from '../../src/features/duel/logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { duelCssOnly } from '../../scripts/ci-scope.mjs';
 import { ctx } from './helpers';
 
 const byId = CORE.unitById;
@@ -271,5 +273,13 @@ describe('duelCapCompare URL 写回与混编零伪对照 (#2154)', () => {
     });
     expect(outcomeMixed.engineKind).toBe('analytic-fallback');
     expect('capCompare' in outcomeMixed).toBe(false);
+  });
+});
+
+describe('duelCap 样式作用域锁定 (#2154)', () => {
+  it('cap-compare.css 与 duel-sticky.css 均被 duelCssOnly 识别为 #duel 局部样式', () => {
+    for (const file of ['src/features/duel/cap-compare.css', 'src/features/duel/duel-sticky.css']) {
+      expect(duelCssOnly(null, readFileSync(file, 'utf8')), file).toBe(true);
+    }
   });
 });

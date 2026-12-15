@@ -116,7 +116,7 @@ export function BattleReplayFallback({
         {isOverCap ? (
           <>
             <strong role="status">{overReason}</strong>
-            <p>
+            <p className="br-fallback-scale">
               <Num>A {fb.na}</Num> <Num>vs B {fb.nb}</Num>，本局未取得 2D 轨迹。
             </p>
             {envView && !envView.isDefault && (
