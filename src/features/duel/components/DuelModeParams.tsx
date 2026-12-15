@@ -1,14 +1,18 @@
 /** 单兵种 PK 的群战数量与等资源口径参数条。 */
+import type { DuelCapPatch } from '../../../domain/duelCapCompare';
 import type { DuelNumericKey } from '../../../domain/duelParams';
 import { fmtClock } from '../../../domain/realCost';
 import type { Mode } from '../../../domain/duelState';
 import { Icon } from '../../../shared/ui/Icon';
+import { duelCapActionLabel, fitDuelCapFromSides } from '../logic/duelCap';
 import type { DuelNumericDrafts, DuelNumericError } from '../logic/duelNumericDraft';
 import type { SideState } from '../logic/duelSide';
 import { DuelFieldErrors, DuelNumericField } from './DuelNumericFeedback';
 import { DuelNPairHints } from './DuelTradeAndBudget';
 import { radioKeyboard } from './radioKeyboard';
 import { WeightedBudgetBar } from './WeightedBudgetBar';
+import { CapActionText } from './CapActionText';
+import '../cap-compare.css';
 
 export function DuelModeParams({
   mode,
@@ -28,6 +32,7 @@ export function DuelModeParams({
   fieldVal,
   onEqualMode,
   onSelectWeightedBudget,
+  onApplyCapPatch,
   A,
   B,
   cntA,
@@ -50,11 +55,39 @@ export function DuelModeParams({
   fieldVal: (key: DuelNumericKey, cur: number) => string;
   onEqualMode: (mode: 'r' | 'w' | 't') => void;
   onSelectWeightedBudget: (nextBud: number) => void;
+  onApplyCapPatch?: (patch: DuelCapPatch) => void;
   A: SideState;
   B: SideState;
   cntA: number | null;
   cntB: number | null;
 }) {
+  const capGear = (mode === 'r' || mode === 't') && !hasNumericErrors ? fitDuelCapFromSides({ mode, A, B, cntA, cntB, bud, vils, mins }) : null;
+  const capValid = capGear?.status === 'valid' ? capGear : null;
+  const focusCapInput = () => {
+    requestAnimationFrame(() => {
+      const input = document.getElementById(mode === 't' ? 'duel-vil' : 'duel-bud');
+      if (input instanceof HTMLElement) input.focus({ preventScroll: true });
+    });
+  };
+  const capTop = capValid && onApplyCapPatch && (
+    <div className="cap-top" data-t="cap-top">
+      <span className="cap-top-status" role="status">
+        超 2D 上限 · 每侧 <span className="num nw">≤ 120 个实体</span>
+      </span>
+      <button
+        type="button"
+        className="cap-top-run"
+        data-t="cap-top-run"
+        aria-label={duelCapActionLabel(capValid)}
+        onClick={() => {
+          onApplyCapPatch(capValid.patch);
+          focusCapInput();
+        }}
+      >
+        <CapActionText gear={capValid} />
+      </button>
+    </div>
+  );
   if (mode !== 'n' && !eq) return null;
   return (
     <div className="duel-config" data-t="duel-config" role="group" aria-labelledby="duel-config-label">
@@ -99,6 +132,7 @@ export function DuelModeParams({
               </div>
               <DuelFieldErrors errors={numericErrors} />
               {mode === 'r' && <p className="note duel-budget-note" data-t="duel-budget-note">按有效训练价整批派出，一次研究费另计。</p>}
+              {mode === 'r' && capTop}
             </div>
           )}
           {mode === 'w' && (
@@ -113,6 +147,7 @@ export function DuelModeParams({
               <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} stepper onChange={onNumericChange} />
               <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} stepper onChange={onNumericChange} />
               <DuelFieldErrors errors={numericErrors} />
+              {capTop}
             </div>
           )}
         </>

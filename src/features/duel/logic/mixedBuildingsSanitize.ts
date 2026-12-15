@@ -313,13 +313,15 @@ export function buildMixedFallbackOutcome(params: {
     return { engineKind: 'static-fallback', configSig: raw, seed, isCustomSeed, fallbackNotice: noticeFb, stickySummary: null };
   }
   const mixedFallback = runMixedAnalyticFallback(aView.army!, bView.army!, kite);
+  const engineKind = noticeFb.kind === 'over-unit-cap' || noticeFb.kind === 'worker-error' ? 'analytic-fallback' : 'static-fallback';
+  const sticky = summarizeMixed(mixedFallback, input);
   return {
-    engineKind: noticeFb.kind === 'over-unit-cap' || noticeFb.kind === 'worker-error' ? 'analytic-fallback' : 'static-fallback',
+    engineKind,
     configSig: raw,
     seed,
     isCustomSeed,
     fallbackNotice: noticeFb,
     mixedFallback,
-    stickySummary: summarizeMixed(mixedFallback, input),
+    stickySummary: sticky ? { ...sticky, modelLabel: engineKind === 'analytic-fallback' ? '快速解析' : '静态对照' } : null,
   };
 }
