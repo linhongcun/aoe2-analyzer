@@ -61,6 +61,7 @@ import './productionSupply.css';
 import './trainCompare.css';
 import './production-d2.css';
 import './production-workspace.css';
+import './productionQtyStepper.css';
 
 export { ProductionModeNav };
 const ArmyCost = lazy(() => import('./ArmyCost'));

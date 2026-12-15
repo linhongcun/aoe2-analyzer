@@ -30,6 +30,7 @@ import { useRelicIncomeData } from './useRelicIncomeData';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './armySupply.css';
 import './productionSupply.css';
+import './productionQtyStepper.css';
 
 interface SupplyPendingEdit {
   rowIndex: number;
