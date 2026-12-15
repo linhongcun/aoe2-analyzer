@@ -23,7 +23,6 @@ interface UseFormationsEnemyControlsOptions {
   readonly pendingFocusRef: MutableRefObject<'advice' | 'enemy' | 'trigger' | null>;
   readonly editorSavedScrollYRef: MutableRefObject<number | null>;
   readonly setEditorOpen: (open: boolean) => void;
-  readonly setSetupExpanded: (open: boolean) => void;
   readonly setAdviceAnnouncement: (text: string) => void;
 }
 
@@ -37,7 +36,6 @@ export function useFormationsEnemyControls({
   pendingFocusRef,
   editorSavedScrollYRef,
   setEditorOpen,
-  setSetupExpanded,
   setAdviceAnnouncement,
 }: UseFormationsEnemyControlsOptions) {
   const nextHoldOnTransition = useCallback((): string | undefined => {
@@ -111,7 +109,6 @@ export function useFormationsEnemyControls({
       const hold = nextHoldOnTransition();
       pendingFocusRef.current = 'advice';
       setEditorOpen(false);
-      setSetupExpanded(false);
       navigateRouteParams({
         ...currentBaseParams(),
         kind,
@@ -128,7 +125,6 @@ export function useFormationsEnemyControls({
       preAdoptSnapshotRef,
       preservedBatchOnEnemyTransition,
       setEditorOpen,
-      setSetupExpanded,
     ],
   );
 
@@ -138,7 +134,6 @@ export function useFormationsEnemyControls({
       const hold = nextHoldOnTransition();
       pendingFocusRef.current = 'advice';
       setEditorOpen(false);
-      setSetupExpanded(false);
       navigateRouteParams({
         ...currentBaseParams(),
         ...enemyToSearchParams(enemy),
@@ -154,7 +149,6 @@ export function useFormationsEnemyControls({
       preAdoptSnapshotRef,
       preservedBatchOnEnemyTransition,
       setEditorOpen,
-      setSetupExpanded,
     ],
   );
 
@@ -163,7 +157,6 @@ export function useFormationsEnemyControls({
     const hold = nextHoldOnTransition();
     pendingFocusRef.current = 'enemy';
     setEditorOpen(false);
-    setSetupExpanded(false);
     navigateRouteParams({
       ...currentBaseParams(),
       ...(hold ? { hold } : {}),
@@ -177,7 +170,6 @@ export function useFormationsEnemyControls({
     preAdoptSnapshotRef,
     preservedBatchOnEnemyTransition,
     setEditorOpen,
-    setSetupExpanded,
   ]);
 
   const handleClearInvalidEnemy = useCallback(() => {

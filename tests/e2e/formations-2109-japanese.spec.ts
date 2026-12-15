@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures';
-import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
+import { expectCandidateSwitchState, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const SAMURAI_ID = 'japanese-samurai-light-cavalry';
 const HCA_ID = 'japanese-halberdier-hca-trebuchet';
@@ -133,7 +133,7 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
   return { duel, production };
 }
 
-test('日本四路线旧锚点单向落地、中性入口、候选徽标仅第 4 签与第 4 路面板', async ({ page, openHash }) => {
+test('日本四路线旧锚点单向落地、中性入口、候选按钮分流与第 4 路面板候选徽标', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const id of ROUTE_IDS) {
     await openHash('/about-data', { ready: 'main', viewport });
@@ -148,45 +148,52 @@ test('日本四路线旧锚点单向落地、中性入口、候选徽标仅第 4
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Japanese$/);
   await expect(page.locator('#formation-japanese-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Japanese&age=4$/);
   await expect(page.locator(`#formation-${SAMURAI_ID}`)).toBeVisible();
 
   await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(4);
-  for (const [index, title] of TITLES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
-  await expect(result.getByRole('tab', { name: /兵营冠军剑士配靶场劲弩手\s*帝王时代\s*候选路线/ })).toHaveCount(1);
-  await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(2);
-  await expect(tabs.nth(3).locator('.formation-candidate-badge')).toHaveText('候选路线');
-  await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveText('候选路线');
+  await expect(tabs).toHaveCount(3);
+  for (const [index, title] of TITLES.slice(0, 3).entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+  await expectCandidateSwitchState(page, CANDIDATE_ID, true);
   await expect(page.locator(`#formation-${CANDIDATE_ID}`)).toHaveText(CANDIDATE_TITLE);
-  await expect(page.locator('.formation-weakness p')).toHaveText(CANDIDATE_WEAKNESS);
-  await expect(page.locator('.formation-choice')).toHaveCount(0);
-  await expect(page.locator(`#formation-${CANDIDATE_ID}-unit-567`)).toBeVisible();
-  await expect(page.locator(`#formation-${CANDIDATE_ID}-unit-492`)).toBeVisible();
+  await expect(page.locator('.fm-weakness-text')).toHaveText(CANDIDATE_WEAKNESS);
+  await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  await expect(page.locator(`#formation-${CANDIDATE_ID}-roster-unit-567`)).toBeVisible();
+  await expect(page.locator(`#formation-${CANDIDATE_ID}-roster-unit-492`)).toBeVisible();
 
   await tabs.nth(0).click();
   await expect(page).toHaveURL(tabUrl(SAMURAI_ID));
-  await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(1);
-  await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveCount(0);
+  await expectCandidateSwitchState(page, CANDIDATE_ID, false);
   await tabs.nth(0).focus();
   await page.keyboard.press('End');
-  await expect(tabs.nth(3)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
-  await page.keyboard.press('ArrowLeft');
   await expect(tabs.nth(2)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(TOWER_ID));
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(HCA_ID));
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(SAMURAI_ID));
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(3)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(TOWER_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(SAMURAI_ID));
+
+  const openCandidate = page.getByTestId(`fm-open-candidate-${CANDIDATE_ID}`);
+  await openCandidate.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
+  await expectCandidateSwitchState(page, CANDIDATE_ID, true);
+  await expect(page.locator(`#formation-${CANDIDATE_ID}`)).toBeFocused({ timeout: 10_000 });
+  await tabs.nth(0).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(tabUrl(SAMURAI_ID));
+  await expectCandidateSwitchState(page, CANDIDATE_ID, false);
 });
 
 test('日本第 3/4 卡共现劲弩手唯一锚点独立回焦且恢复滚位', async ({ page, openHash }) => {
@@ -197,10 +204,10 @@ test('日本第 3/4 卡共现劲弩手唯一锚点独立回焦且恢复滚位', 
     [CANDIDATE_ID, TOWER_ID, 567, '冠军剑士'],
   ] as const) {
     await openHash(directRoute(routeId), { ready: `#formation-${routeId}`, viewport });
-    const entity = page.locator(`#formation-${routeId}-unit-${unitId}`);
+    const entity = page.locator(`#formation-${routeId}-roster-unit-${unitId}`);
     await expect(entity).toHaveCount(1);
     await expect(entity).toHaveAttribute('href', `#/unit/${unitId}?civ=Japanese`);
-    await expect(entity).toHaveText(zh);
+    await expect(entity).toContainText(zh);
     await entity.scrollIntoViewIfNeeded();
     const scrollY = await page.evaluate(() => window.scrollY);
     await entity.click();
@@ -210,7 +217,7 @@ test('日本第 3/4 卡共现劲弩手唯一锚点独立回焦且恢复滚位', 
     await expect(page).toHaveURL(directUrl(routeId));
     await expect(entity).toBeFocused({ timeout: 10_000 });
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
-    await expect(page.locator(`#formation-${otherRouteId}-unit-${unitId}`)).toHaveCount(0);
+    await expect(page.locator(`#formation-${otherRouteId}-roster-unit-${unitId}`)).toHaveCount(0);
   }
 });
 
@@ -283,9 +290,9 @@ test('日本第 4 路 47 字短板与候选徽标双宽双主题完整排版', a
   ] as const) {
     for (const theme of ['light', 'dark'] as const) {
       await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport: { width, height }, theme, waitFonts: true });
-      await expect(page.locator('.formation-weakness p')).toHaveText(CANDIDATE_WEAKNESS);
-      await expect(page.locator('.formation-choice')).toHaveCount(0);
-      await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(2);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(CANDIDATE_WEAKNESS);
+      await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+      await expect(page.getByTestId('formation-route-panel').locator('.fm-pill-candidate')).toHaveCount(1);
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 日本阵容页无横向溢出`);
     }
   }

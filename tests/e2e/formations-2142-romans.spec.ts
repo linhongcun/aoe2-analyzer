@@ -121,7 +121,7 @@ function expectRomansProductionQuery(params: URLSearchParams, route: RomansRoute
 }
 
 async function expectWeaknessComplete(page: Page, text: string, label: string): Promise<void> {
-  const weakness = page.locator('.formation-weakness p');
+  const weakness = page.locator('.fm-weakness-text');
   await expect(weakness).toHaveText(text);
   const metrics = await weakness.evaluate((el) => {
     const style = getComputedStyle(el);
@@ -172,8 +172,8 @@ test('罗马双路线新旧入口单向落地、切换与 51/45 字短板双宽�
       await expect(tabs.nth(1)).toContainText(SECOND_ROUTE.title);
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'false');
-      await expect(result.locator('[data-testid="formation-route-panel"] .formation-age-badge')).toContainText('帝王时代');
-      await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
+      await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
+      await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
       await expect(page.locator(`#formation-${FIRST_ROUTE.id}`)).toHaveText(FIRST_ROUTE.title);
       await expectWeaknessComplete(page, FIRST_ROUTE.weakness, `${label} 首卡`);
 
@@ -181,19 +181,19 @@ test('罗马双路线新旧入口单向落地、切换与 51/45 字短板双宽�
       await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${SECOND_ROUTE.id}`)).toHaveText(SECOND_ROUTE.title);
-      await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_ROUTE.weakness);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(SECOND_ROUTE.weakness);
 
       await tabs.nth(0).click();
       await expect(page).toHaveURL(tabUrlPattern(FIRST_ROUTE));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE.id}`)).toHaveText(FIRST_ROUTE.title);
-      await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_ROUTE.weakness);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(FIRST_ROUTE.weakness);
 
       await openHash(directRoute(SECOND_ROUTE), { ready: `#formation-${SECOND_ROUTE.id}`, viewport, theme });
       await expect(page).toHaveURL(directUrlPattern(SECOND_ROUTE));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-      await expect(result.locator('[data-testid="formation-route-panel"] .formation-age-badge')).toContainText('帝王时代');
-      await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
+      await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
+      await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
       await expect(page.locator(`#formation-${SECOND_ROUTE.id}`)).toHaveText(SECOND_ROUTE.title);
       await expectWeaknessComplete(page, SECOND_ROUTE.weakness, `${label} 次卡`);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
@@ -208,8 +208,8 @@ test('罗马双路线单位资料回焦与混编 PK / 持续生产实点解码�
       for (const route of ROUTES) {
         await openHash(directRoute(route), { ready: `#formation-${route.id}`, viewport, theme });
         for (const unit of route.units) {
-          const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
-          await expect(entity).toHaveText(unit.zh);
+          const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
+          await expect(entity).toContainText(unit.zh);
           await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Romans`);
           await entity.click();
           await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
@@ -219,7 +219,8 @@ test('罗马双路线单位资料回焦与混编 PK / 持续生产实点解码�
           await expect(entity).toBeFocused({ timeout: 10_000 });
         }
 
-        await expect(page.locator('#fm-duel')).toHaveCount(0);
+        await expect(page.locator('#fm-duel')).toBeDisabled();
+        expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
         const productionHref = await readConfirmedProductionHref(page);
         expect(productionHref).toBeTruthy();
         expectRomansProductionQuery(queryFromHref(productionHref!), route);

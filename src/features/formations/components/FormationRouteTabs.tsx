@@ -4,12 +4,17 @@ import { Icon } from '../../../shared/ui/Icon';
 export const formationTabId = (id: string) => `formation-tab-${id}`;
 export const formationPanelId = (id: string) => `formation-panel-${id}`;
 
+export interface FormationRouteTabItem {
+  readonly id: string;
+  readonly title: string;
+}
+
 export function FormationRouteTabs({
   routes,
   activeId,
   onSelect,
 }: {
-  routes: readonly { id: string; title: string; ageLabel: string; candidate: boolean }[];
+  routes: readonly FormationRouteTabItem[];
   activeId: string;
   onSelect(id: string): void;
 }) {
@@ -31,9 +36,10 @@ export function FormationRouteTabs({
     tabRefs.current.get(nextId)?.focus();
   }
 
+  const anySelected = routes.some((route) => route.id === activeId);
   return (
     <div className="formation-route-tabs" role="tablist" aria-label="推荐阵容路线">
-      {routes.map((route) => {
+      {routes.map((route, index) => {
         const selected = route.id === activeId;
         return (
           <button
@@ -46,22 +52,74 @@ export function FormationRouteTabs({
             role="tab"
             aria-selected={selected}
             aria-controls={formationPanelId(route.id)}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={selected || (!anySelected && index === 0) ? 0 : -1}
             className={`formation-route-tab${selected ? ' is-active' : ''}`}
             onClick={() => onSelect(route.id)}
             onKeyDown={(event) => onKeyDown(event, route.id)}
           >
-            <span className="formation-tab-head">
-              <span className="formation-tab-title">{route.title}</span>
-              {selected && <Icon name="check" className="formation-tab-check" />}
-            </span>
-            <span className="formation-tab-meta">
-              <span className="formation-tab-age">{route.ageLabel}</span>
-              {route.candidate && <span className="formation-candidate-badge">候选路线</span>}
-            </span>
+            <span className="formation-tab-title">{route.title}</span>
+            {selected && <Icon name="check" className="formation-tab-check" />}
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function focusAfterSelect(selector: string) {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true }));
+}
+
+export function FormationCandidateSwitch({
+  activeRouteId,
+  formalRoutes,
+  candidateRoutes,
+  singleFormal,
+  onSelect,
+}: {
+  readonly activeRouteId: string;
+  readonly formalRoutes: readonly FormationRouteTabItem[];
+  readonly candidateRoutes: readonly FormationRouteTabItem[];
+  readonly singleFormal: boolean;
+  readonly onSelect: (id: string) => void;
+}) {
+  const activeCandidate = candidateRoutes.find((route) => route.id === activeRouteId);
+  if (activeCandidate) {
+    const target = formalRoutes[0];
+    if (!target || !singleFormal) return null;
+    return (
+      <div className="fm-candidate-switch" data-testid="fm-candidate-switch">
+        <button
+          type="button"
+          className="fm-btn fm-btn-sm"
+          data-testid="fm-back-to-formal-route"
+          onClick={() => {
+            onSelect(target.id);
+            focusAfterSelect(`[data-testid="fm-open-candidate-${activeCandidate.id}"]`);
+          }}
+        >
+          返回正式路线 · {target.title}
+        </button>
+      </div>
+    );
+  }
+  if (!candidateRoutes.length) return null;
+  return (
+    <div className="fm-candidate-switch" data-testid="fm-candidate-switch">
+      {candidateRoutes.map((route) => (
+        <button
+          key={route.id}
+          type="button"
+          className="fm-btn fm-btn-sm"
+          data-testid={`fm-open-candidate-${route.id}`}
+          onClick={() => {
+            onSelect(route.id);
+            focusAfterSelect(singleFormal ? '[data-testid="fm-back-to-formal-route"]' : `#formation-${route.id}`);
+          }}
+        >
+          候选路线 · {route.title}
+        </button>
+      ))}
     </div>
   );
 }

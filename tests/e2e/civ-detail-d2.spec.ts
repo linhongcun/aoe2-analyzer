@@ -203,19 +203,18 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   await expect(patches.locator('a.et-vtag.is-link').first()).toHaveAttribute('href', /^https:\/\/www\.ageofempires\.com\/news\//);
 
   // 魏旧阵容锚点单向迁至独立工具 #/formations，文明详情本身不再包含 #formations 章节。
-  await openHash('/civ/Wei#formations', { ready: '[data-testid="formations-result"] .formation-action' });
+  await openHash('/civ/Wei#formations', { ready: '#formation-wei-feudal-scouts' });
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
   await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible();
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/);
   const formations = page.getByTestId('formations-result');
   await expect(formations.getByRole('tab')).toHaveCount(3);
   await formations.getByRole('tab').nth(1).click();
-  await expect(formations).toContainText(/主力兵种|必配主力/);
-  await expect(formations.locator('#fm-duel')).toHaveCount(0);
-  const actionHrefs = await formations.locator('.formation-action').evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
-  expect(actionHrefs).toHaveLength(1);
-  expect(actionHrefs[0]).toContain('#/production?civ=Wei');
+  await expect(formations.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(formations.locator('#fm-duel')).toBeDisabled();
+  expect(await formations.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(formations.locator('#fm-production-confirm')).toHaveAttribute('data-production-href', /\/production\?civ=Wei/);
 
   // 页末工具区 4 项与右栏 3 项顺序和参数完全一致，右栏不再包含阵容预热区或已下线对比入口。
   await openHash('/civ/Franks', { ready: '#detail h1' });

@@ -1,29 +1,6 @@
 /* 阵容推荐对敌调整样式（Issue 2178）：严格限定在 .formations-page 内，全部颜色使用 tokens.css 令牌。 */
 
-.formations-page .formation-card-grid {
-  grid-template-columns: 1.26fr 1fr;
-  gap: 22px;
-}
-
 /* 顶部紧凑我方条（有敌情时收起） */
-.formations-page .fm-compact-setup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.formations-page .fm-compact-setup-label {
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  color: var(--color-text);
-}
-.formations-page .fm-compact-setup-right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
 
 /* 通用按钮（>= 44x44 命中区） */
 .formations-page .fm-btn {
@@ -54,7 +31,6 @@
   outline-offset: 2px;
 }
 .formations-page .fm-btn:disabled {
-  opacity: 0.55;
   cursor: not-allowed;
 }
 .formations-page .fm-btn-primary {
@@ -65,6 +41,14 @@
 .formations-page .fm-btn-primary:hover:not(:disabled) {
   border-color: var(--color-accent-hover);
   background: var(--color-accent-hover);
+}
+.formations-page .fm-btn.fm-btn-primary:disabled,
+.formations-page .fm-btn.fm-btn-secondary:disabled,
+.formations-page .fm-btn:disabled {
+  border-color: var(--color-border);
+  background: var(--color-control);
+  color: var(--color-muted);
+  opacity: 1;
 }
 .formations-page .fm-btn-ghost {
   background: transparent;
@@ -241,25 +225,9 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
 }
-.formations-page .fm-editor-block-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-.formations-page .fm-editor-block-head h5 {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--color-text);
-}
 .formations-page .fm-editor-sub {
   font-size: var(--fs-xs);
   color: var(--color-muted);
-}
-.formations-page .fm-kind-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
 }
 .formations-page .fm-kind-btn {
   display: inline-flex;
@@ -461,41 +429,6 @@
   border-radius: var(--radius-sm);
   background: var(--color-home-hero-btn-bg);
 }
-.formations-page .fm-diff-col {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-}
-.formations-page .fm-diff-label {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--color-home-hero-muted);
-}
-.formations-page .fm-diff-units {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-.formations-page .fm-diff-unit {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--color-home-hero-text);
-}
-.formations-page .fm-diff-unit img {
-  width: 24px;
-  height: 24px;
-}
-.formations-page .fm-diff-notes {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--color-home-hero-line);
-}
 .formations-page .fm-diff-chip {
   font-size: var(--fs-xs);
   padding: 2px 8px;
@@ -563,60 +496,6 @@
 }
 
 /* 右栏「本次带入」 */
-.formations-page .fm-takeaway-wrap {
-  display: grid;
-  gap: var(--space-4);
-}
-.formations-page .fm-takeaway-box {
-  display: grid;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-}
-.formations-page .fm-takeaway-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.formations-page .fm-takeaway-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.formations-page .fm-tag {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-.formations-page .fm-side-summary {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-}
-.formations-page .fm-side-label {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--color-text-2);
-}
-.formations-page .fm-side-units {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
 .formations-page .fm-unit-link {
   display: inline-flex;
   align-items: center;
@@ -638,11 +517,6 @@
   width: 24px;
   height: 24px;
 }
-.formations-page .fm-side-meta {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-  line-height: 1.5;
-}
 .formations-page .fm-example-box {
   display: flex;
   flex-wrap: wrap;
@@ -653,20 +527,6 @@
   border: 1px dashed var(--color-accent-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
-}
-.formations-page .fm-example-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  flex: 1 1 180px;
-}
-.formations-page .fm-example-copy b {
-  font-size: var(--fs-sm);
-  color: var(--color-text);
-}
-.formations-page .fm-example-copy span {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
 }
 .formations-page .fm-empty-duel-hint {
   font-size: var(--fs-xs);
@@ -686,19 +546,11 @@
 
 /* 响应式断点：1040 / 900 / 720 / 360 */
 @media (max-width: 1040px) {
-  .formations-page .fm-kind-grid,
   .formations-page .fm-wing-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .formations-page .fm-specific-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 900px) {
-  .formations-page .formation-card-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
   }
 }
 
@@ -723,11 +575,9 @@
   }
   .formations-page .fm-enemy-bar-copy,
   .formations-page .fm-conflict-copy,
-  .formations-page .fm-example-copy,
   .formations-page .formations-picker-field {
     flex-basis: auto;
   }
-  .formations-page .fm-kind-grid,
   .formations-page .fm-wing-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -735,17 +585,9 @@
   .formations-page .fm-advice-diff {
     grid-template-columns: 1fr;
   }
-  .formations-page .formation-actions,
-  .formations-page .formation-actions.has-two {
-    grid-template-columns: 1fr;
-  }
-  .formations-page .formation-actions .formation-action {
-    width: 100%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .formations-page .formation-cost-notes-toggle .ic,
   .formations-page .fm-btn,
   .formations-page .fm-hero-btn,
   .formations-page .fm-kind-btn {

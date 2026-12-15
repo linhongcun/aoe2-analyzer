@@ -7,7 +7,7 @@ import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/u
 export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>, scope = 'our') =>
   scope === 'our' ? `formation-${routeId}-${entity.kind}-${entity.id}` : `formation-${routeId}-${scope}-${entity.kind}-${entity.id}`;
 
-/** v4 实体/科技树/测算返回快照：绑定完整 25 键 search、核费抽屉、费用依据与预览展开态与目标焦点。 */
+/** v4 实体/科技树/测算返回快照：绑定完整 25 键 search、核费抽屉、费用依据展开态与目标焦点。 */
 export interface FormationsEntityReturnSnapshot {
   readonly version: 4;
   readonly token: string;
@@ -19,7 +19,6 @@ export interface FormationsEntityReturnSnapshot {
   readonly search: string;
   readonly costNotesOpen: boolean;
   readonly batchCostOpen: boolean;
-  readonly previewAges?: readonly (2 | 3 | 4)[];
   readonly domId: string;
   readonly scrollY: number;
   readonly expectedPathname: string;
@@ -135,8 +134,6 @@ interface UseFormationsReturnOptions {
   onRestoreCostNotes: (open: boolean) => void;
   batchCostOpen?: boolean;
   onRestoreBatchCost?: (open: boolean) => void;
-  previewAges?: readonly (2 | 3 | 4)[];
-  onRestorePreviewAges?: (ages: readonly (2 | 3 | 4)[]) => void;
 }
 
 export function useFormationsReturn({
@@ -150,8 +147,6 @@ export function useFormationsReturn({
   onRestoreCostNotes,
   batchCostOpen = false,
   onRestoreBatchCost,
-  previewAges = [],
-  onRestorePreviewAges,
 }: UseFormationsReturnOptions) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -162,12 +157,10 @@ export function useFormationsReturn({
   const currentArrivalKeyRef = useRef(arrivalKey);
   const costNotesOpenRef = useRef(costNotesOpen);
   const batchCostOpenRef = useRef(batchCostOpen);
-  const previewAgesRef = useRef<readonly (2 | 3 | 4)[]>(previewAges);
   useLayoutEffect(() => {
     costNotesOpenRef.current = costNotesOpen;
     batchCostOpenRef.current = batchCostOpen;
-    previewAgesRef.current = previewAges;
-  }, [batchCostOpen, costNotesOpen, previewAges]);
+  }, [batchCostOpen, costNotesOpen]);
 
   const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
   const matchedToken = matched?.token ?? null;
@@ -263,12 +256,6 @@ export function useFormationsReturn({
       if (needsCostNotesToggle) onRestoreCostNotes(latestSnapshot.costNotesOpen);
       const needsBatchCostToggle = latestSnapshot.batchCostOpen !== batchCostOpenRef.current;
       if (needsBatchCostToggle && onRestoreBatchCost) onRestoreBatchCost(latestSnapshot.batchCostOpen);
-      const savedPreview = latestSnapshot.previewAges ?? [];
-      const curPreview = previewAgesRef.current;
-      const needsPreviewRestore =
-        savedPreview.length !== curPreview.length || savedPreview.some((a, idx) => curPreview[idx] !== a);
-      if (needsPreviewRestore && onRestorePreviewAges) onRestorePreviewAges(savedPreview);
-
       const completeRestore = (target: HTMLElement | null) => {
         window.scrollTo(0, latestSnapshot.scrollY);
         if (target) {
@@ -288,7 +275,7 @@ export function useFormationsReturn({
       };
 
       const exactTarget = findInRoot(latestSnapshot.domId);
-      if (!needsCostNotesToggle && !needsBatchCostToggle && !needsPreviewRestore && exactTarget && exactTarget.getClientRects().length) {
+      if (!needsCostNotesToggle && !needsBatchCostToggle && exactTarget && exactTarget.getClientRects().length) {
         completeRestore(exactTarget);
         return;
       }
@@ -313,7 +300,7 @@ export function useFormationsReturn({
     });
 
     return () => cancelAll(false);
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreBatchCost, onRestoreCostNotes, onRestorePreviewAges, rootRef]);
+  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreBatchCost, onRestoreCostNotes, rootRef]);
 
   const navigateWithReturnSnapshot = useCallback(
     (to: string, opts: NavigateReturnOptions) => {
@@ -339,7 +326,6 @@ export function useFormationsReturn({
         search,
         costNotesOpen: costNotesOpenRef.current,
         batchCostOpen: batchCostOpenRef.current,
-        previewAges: [...previewAgesRef.current],
         domId: opts.domId,
         scrollY: window.scrollY,
         expectedPathname: target.pathname,

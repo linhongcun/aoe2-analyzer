@@ -127,20 +127,21 @@ async function expectRouteCard(page: Page, route: TupiRoute): Promise<void> {
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(ROUTES[0].title);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(ROUTES[1].title);
   await expect(tabs.nth(route.id === BLACKWOOD_ID ? 0 : 1)).toHaveAttribute('aria-selected', 'true');
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-roster-unit-${row.uid}`));
 }
 
 async function expectEntityRoundTrip(page: Page, route: TupiRoute, unit: { id: number; zh: string }): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Tupi`);
   await expect(entity).toContainText(unit.zh);
@@ -168,7 +169,7 @@ test('图皮双锚点单向落地、中性入口与双签切换', async ({ page,
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Tupi$/);
   await expect(page.locator('#formation-tupi-feudal-archers')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Tupi&age=4$/);
   await expect(page.locator(`#formation-${BLACKWOOD_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);

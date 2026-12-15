@@ -133,7 +133,7 @@ async function expectReadableText(locator: Locator, label: string, minimumLines:
 }
 
 async function expectFormationHitTargets(page: Page, label: string): Promise<void> {
-  const tooSmall = await page.locator('[data-testid="formations-page"] :is(button, a.formation-action, a.formation-entity)').evaluateAll((els) =>
+  const tooSmall = await page.locator('[data-testid="formations-page"] :is(button, a.fm-btn, a.fm-roster-unit-link)').evaluateAll((els) =>
     els
       .filter((el) => {
         const rect = el.getBoundingClientRect();
@@ -159,24 +159,21 @@ async function expectFirstCardStructure(page: Page): Promise<void> {
   await expect(panel).toHaveAttribute('role', 'tabpanel');
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${ROUTE_ID}`);
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  const firstBlock = panel.locator('.formation-block').first();
-  await expect(firstBlock.locator('> h4')).toHaveText('现在出什么 · 必配主力');
-  await expect(firstBlock.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = firstBlock.locator('.formation-choice');
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(0)).toContainText('轻型骑兵');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(choices.nth(1)).toContainText('冠军剑士');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
-  await expect(panel.locator('.formation-entity')).toHaveCount(3);
+  await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(2);
 }
 
 test('马里飞刀阵容新旧入口单向落地、择一结构与 46 字短板三宽双主题排版', async ({ page, openHash }) => {
@@ -196,12 +193,12 @@ test('马里飞刀阵容新旧入口单向落地、择一结构与 46 字短板�
       await expect(page).toHaveURL(directUrlPattern());
       await expectFirstCardStructure(page);
       const panel = page.getByTestId('formation-route-panel');
-      const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-      expect(entityIds).toEqual([`formation-${ROUTE_ID}-unit-1015`, `formation-${ROUTE_ID}-unit-546`, `formation-${ROUTE_ID}-unit-567`]);
+      const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+      expect(entityIds).toEqual([`formation-${ROUTE_ID}-roster-unit-1015`, `formation-${ROUTE_ID}-roster-unit-546`]);
       expect(new Set(entityIds).size).toBe(entityIds.length);
-      expect(entityIds.filter((id) => id === `formation-${ROUTE_ID}-unit-1015`)).toHaveLength(1);
+      expect(entityIds.filter((id) => id === `formation-${ROUTE_ID}-roster-unit-1015`)).toHaveLength(1);
       await expectReadableText(panel.locator(`#formation-${ROUTE_ID}`), `${label} 卡标题`, 1);
-      await expectReadableText(panel.locator('.formation-weakness p'), `${label} 核心短板`, 2);
+      await expectReadableText(panel.locator('.fm-weakness-text'), `${label} 核心短板`, 2);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
       await expectFormationHitTargets(page, label);
@@ -217,9 +214,8 @@ test('马里飞刀阵容三项单位资料 Enter 回焦、唯一实体 ID 与方
   for (const [unitId, zh] of [
     [1015, '精锐飞刀女兵'],
     [546, '轻型骑兵'],
-    [567, '冠军剑士'],
   ] as const) {
-    const entity = page.locator(`#formation-${ROUTE_ID}-unit-${unitId}`);
+    const entity = page.locator(`#formation-${ROUTE_ID}-roster-unit-${unitId}`);
     await expect(entity).toHaveCount(1);
     await expect(entity).toHaveAttribute('href', `#/unit/${unitId}?civ=Malians`);
     await expect(entity).toContainText(zh);
@@ -269,17 +265,21 @@ test('马里双路线键盘循环切换、次路线原组合与次路线冠军�
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel).toHaveAttribute('id', `formation-panel-${SECOND_ROUTE_ID}`);
   await expect(panel.locator(`#formation-${SECOND_ROUTE_ID}`)).toHaveText(SECOND_TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.getByRole('heading', { name: '现在出什么 · 主力兵种（按局势择一，不同时必出）', exact: true })).toBeVisible();
-  await expect(panel.getByRole('heading', { name: '现在出什么 · 必配主力', exact: true })).toHaveCount(0);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(SECOND_WEAKNESS);
-  const secondEntityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(secondEntityIds).toEqual([`formation-${SECOND_ROUTE_ID}-unit-283`, `formation-${SECOND_ROUTE_ID}-unit-330`, `formation-${SECOND_ROUTE_ID}-unit-567`]);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.locator('.fm-choice-inline [aria-label], .fm-choice-inline')).toHaveCount(1);
+  await expect(panel.locator('.fm-choice-inline-label')).toHaveText('主力方案');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(SECOND_WEAKNESS);
+  const secondEntityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(secondEntityIds).toEqual([`formation-${SECOND_ROUTE_ID}-roster-unit-283`, `formation-${SECOND_ROUTE_ID}-roster-unit-330`]);
   expect(new Set(secondEntityIds).size).toBe(secondEntityIds.length);
-  await expect(page.locator(`#formation-${ROUTE_ID}-unit-567`)).toHaveCount(0);
+  await expect(page.locator(`#formation-${ROUTE_ID}-roster-unit-567`)).toHaveCount(0);
 
-  const champion = page.locator(`#formation-${SECOND_ROUTE_ID}-unit-567`);
+  await expect(page.locator(`#formation-${SECOND_ROUTE_ID}-roster-unit-567`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=567/);
+  const champion = page.locator(`#formation-${SECOND_ROUTE_ID}-roster-unit-567`);
   await expect(champion).toHaveCount(1);
   await expect(champion).toHaveAttribute('href', '#/unit/567?civ=Malians');
   await champion.focus();
@@ -287,7 +287,7 @@ test('马里双路线键盘循环切换、次路线原组合与次路线冠军�
   await expect(page).toHaveURL(/#\/unit\/567\?civ=Malians$/);
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   await page.goBack();
-  await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE_ID));
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Malians&age=4&route=${SECOND_ROUTE_ID}&pick=567$`));
   await expect(champion).toBeFocused({ timeout: 10_000 });
 });
 
@@ -366,14 +366,15 @@ test.describe('马里飞刀阵容加载失败与重试恢复', () => {
     await expect(page.getByTestId('formations-error')).toHaveAttribute('role', 'alert');
     await expect(page.getByTestId('formations-error')).toContainText('配兵建议加载失败');
     await expect(page.getByTestId('formations-error')).toContainText('已保留马里、封建时代和所选路线。');
-    await expect(page.locator('.formation-action')).toHaveCount(0);
+    await expect(page.locator('#fm-production-confirm')).toHaveCount(0);
+    await expect(page.locator('#fm-duel')).toHaveCount(0);
     await expect(page.getByRole('link', { name: '查看科技树', exact: true })).toHaveAttribute('href', '#/civ/Malians#techtree');
 
     failModule = false;
     await page.getByRole('button', { name: '重试', exact: true }).click();
     await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(directUrlPattern());
-    await expect(page.locator('.formation-weakness p')).toHaveText(WEAKNESS);
+    await expect(page.locator('.fm-weakness-text')).toHaveText(WEAKNESS);
     await page.unrouteAll({ behavior: 'wait' });
   });
 });

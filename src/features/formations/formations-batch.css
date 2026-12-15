@@ -1,54 +1,5 @@
 /* 阵容推荐同兵量比用金与三工具实算样式：严格限定在 .formations-page 内，全部颜色使用 tokens.css 令牌。 */
 
-.formations-page .fm-batch-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 434px;
-  gap: 18px;
-  margin-top: var(--space-4);
-  align-items: start;
-}
-
-.formations-page .fm-grid-roster {
-  grid-column: 1;
-  grid-row: 1;
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.formations-page .fm-grid-tiers {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  align-self: start;
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.formations-page .fm-grid-cost {
-  grid-column: 1;
-  grid-row: 2;
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.formations-page .fm-grid-takeaway {
-  grid-column: 1;
-  grid-row: 3;
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.formations-page .fm-grid-extra {
-  grid-column: 1 / -1;
-  grid-row: 4;
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 /* 通用卡片容器 */
 .formations-page .fm-batch-card {
   display: grid;
@@ -72,18 +23,6 @@
   color: var(--color-text-2);
   font-size: var(--fs-xs);
   font-weight: 600;
-}
-
-.formations-page .fm-pill-tier {
-  border-color: var(--color-accent-border);
-  background: var(--color-route-current);
-  color: var(--color-on-route-current);
-}
-
-.formations-page .fm-pill-adopted {
-  border-color: var(--color-good);
-  background: var(--color-good-soft);
-  color: var(--color-good);
 }
 
 .formations-page .fm-pill-candidate {
@@ -111,24 +50,12 @@
 }
 
 /* 主卡头部与步进控件 */
-.formations-page .fm-roster-top {
-  display: grid;
-  gap: 6px;
-}
-
-.formations-page .fm-roster-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 
 .formations-page .fm-roster-title {
   font-size: var(--fs-h3);
   color: var(--color-text);
 }
 
-.formations-page .fm-roster-sub,
-.formations-page .fm-tiers-sub,
 .formations-page .fm-cost-sub,
 .formations-page .fm-modal-sub {
   font-size: var(--fs-sm);
@@ -193,7 +120,7 @@
 }
 
 .formations-page .fm-step-btn:disabled {
-  opacity: 0.45;
+  color: var(--color-muted);
   cursor: not-allowed;
 }
 
@@ -323,8 +250,7 @@
   text-align: right;
 }
 
-.formations-page .fm-locked-badge,
-.formations-page .fm-locked-inline {
+.formations-page .fm-locked-badge {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
@@ -334,10 +260,6 @@
   font-size: var(--fs-xs);
   font-weight: 700;
   white-space: nowrap;
-}
-
-.formations-page .fm-locked-inline {
-  margin-left: 6px;
 }
 
 .formations-page .fm-roster-bar-track {
@@ -376,15 +298,6 @@
   cursor: pointer;
 }
 
-.formations-page .fm-roster-vs-base {
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  background: var(--color-route-current);
-  color: var(--color-on-route-current);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-}
-
 /* 三档用金对照卡 */
 .formations-page .fm-tiers-head {
   display: grid;
@@ -417,13 +330,6 @@
   background: var(--color-route-current);
 }
 
-.formations-page .fm-tier-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .formations-page .fm-tier-title-wrap {
   display: flex;
   align-items: center;
@@ -448,92 +354,24 @@
   font-weight: 700;
 }
 
-.formations-page .fm-tier-gold-wrap {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-}
-
 .formations-page .fm-tier-gold {
   font-size: var(--fs-h3);
   font-weight: 700;
   color: var(--color-text);
 }
 
-.formations-page .fm-tier-gold-delta,
-.formations-page .fm-tier-res-delta {
+.formations-page .fm-tier-gold-delta {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--color-muted);
 }
 
-.formations-page .fm-tier-gold-delta.is-down,
-.formations-page .fm-tier-res-delta.is-down {
+.formations-page .fm-tier-gold-delta.is-down {
   color: var(--color-good);
 }
 
-.formations-page .fm-tier-gold-delta.is-up,
-.formations-page .fm-tier-res-delta.is-up {
+.formations-page .fm-tier-gold-delta.is-up {
   color: var(--color-warn);
-}
-
-.formations-page .fm-tier-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.formations-page .fm-tier-unit-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--fs-sm);
-}
-
-.formations-page .fm-tier-unit-nums {
-  display: inline-flex;
-  gap: 8px;
-}
-
-.formations-page .fm-tier-unit-pct {
-  color: var(--color-muted);
-}
-
-.formations-page .fm-tier-res-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-line);
-}
-
-.formations-page .fm-tier-res-cell {
-  display: grid;
-  gap: 2px;
-  font-size: var(--fs-xs);
-}
-
-.formations-page .fm-tier-res-val {
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.formations-page .fm-tier-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-top: 6px;
-  border-top: 1px solid var(--color-line);
-}
-
-.formations-page .fm-tier-change {
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
 }
 
 .formations-page .fm-tiers-reason,
@@ -590,32 +428,6 @@
   color: var(--color-text);
 }
 
-.formations-page .fm-gold-share-block {
-  display: grid;
-  gap: 6px;
-}
-
-.formations-page .fm-gold-share-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: var(--fs-sm);
-}
-
-.formations-page .fm-res-stacked-bar {
-  display: flex;
-  height: 10px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: var(--color-control);
-}
-
-.formations-page .fm-res-seg.is-res-food { background: var(--res-food); }
-.formations-page .fm-res-seg.is-res-wood { background: var(--res-wood); }
-.formations-page .fm-res-seg.is-res-gold { background: var(--res-gold); }
-.formations-page .fm-res-seg.is-res-stone { background: var(--res-stone); }
-
-.formations-page .fm-gold-share-denom,
 .formations-page .fm-cost-footnote {
   font-size: var(--fs-xs);
   color: var(--color-muted);
@@ -632,8 +444,7 @@
 }
 
 .formations-page .fm-tech-conditions,
-.formations-page .fm-tech-chip-row,
-.formations-page .fm-dest-fix-row {
+.formations-page .fm-tech-chip-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -810,42 +621,10 @@
 }
 
 /* 本次带入两去向网格 */
-.formations-page .fm-destinations-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.formations-page .fm-dest-card {
-  display: grid;
-  gap: var(--space-3);
-  align-content: start;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-2);
-}
-
-.formations-page .fm-dest-card h5 {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--color-text);
-}
-
-.formations-page .fm-dest-copy {
-  font-size: var(--fs-sm);
-  color: var(--color-text-2);
-}
 
 .formations-page .fm-trebuchet-box {
   display: grid;
   gap: 4px;
-}
-
-.formations-page .fm-trebuchet-field-list {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--color-text);
 }
 
 .formations-page .fm-queue-unlock-tag {
@@ -1021,41 +800,13 @@
 
 /* 901–1149px 中等桌面 */
 @media (max-width: 1149px) and (min-width: 901px) {
-  .formations-page .fm-batch-grid {
-    grid-template-columns: minmax(0, 1fr) 386px;
-    gap: 14px;
-  }
-
   .formations-page .fm-roster-unit-copy {
     flex-direction: column;
     gap: 2px;
   }
-
-  .formations-page .fm-destinations-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* <= 900px 单栏自然按 DOM 序纵排 */
-@media (max-width: 900px) {
-  .formations-page .fm-batch-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
-  .formations-page .fm-grid-roster,
-  .formations-page .fm-grid-tiers,
-  .formations-page .fm-grid-cost,
-  .formations-page .fm-grid-takeaway,
-  .formations-page .fm-grid-extra {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .formations-page .fm-destinations-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 /* <= 680px 移动端适配与底部面板 */
 @media (max-width: 680px) {
@@ -1074,10 +825,6 @@
   }
 
   .formations-page .fm-cost-res-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .formations-page .fm-tier-res-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

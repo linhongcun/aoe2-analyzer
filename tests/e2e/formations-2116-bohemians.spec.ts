@@ -131,7 +131,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(2);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText('帝王时代');
   }
 }
 
@@ -141,28 +140,31 @@ async function expectRouteCard(page: Page, routeId: string): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   const route = routeId === FIRST_ID ? ROUTES[0] : ROUTES[1];
   await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(page.locator(`#formation-tab-${routeId}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${routeId}`);
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${routeId}`);
   await expect(panel.locator(`#formation-${routeId}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
   if (routeId === FIRST_ID) {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种');
-    await expect(panel.locator('.formation-choice')).toHaveCount(0);
-    await expect(panel.locator('.formation-entity')).toHaveCount(3);
+    await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+    await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+    await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(3);
   } else {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-    await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-    const choices = panel.locator('.formation-choice');
+    await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+    const choices = panel.locator('.fm-choice-inline .ux-choice');
     await expect(choices).toHaveCount(2);
-    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-    await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-    await expect(panel.locator('.formation-entity')).toHaveCount(4);
+    await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(3);
   }
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  const unlockGateCount = await panel.locator('[data-testid="fm-unlock-gate-card"]').count();
+  expect(unlockGateCount).toBeLessThanOrEqual(1);
+  if (unlockGateCount > 0) await expect(panel.locator('#fm-production-confirm')).toBeDisabled();
 }
 
 async function pickUnitInDialog(page: Page, trigger: string, label: string, query: string, unitId: string): Promise<void> {
@@ -174,13 +176,9 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(
-  page: Page,
-  routeId: string,
-  unit: { id: number; zh: string },
-  initialActions: { duel: string | null; production: string },
-): Promise<void> {
-  const entity = page.locator(`#formation-${routeId}-unit-${unit.id}`);
+async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: number; zh: string }, returnPattern?: RegExp): Promise<void> {
+  const actionsBefore = await readActionHrefs(page);
+  const entity = page.locator(`#formation-${routeId}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Bohemians`);
   await expect(entity).toContainText(unit.zh);
@@ -190,9 +188,9 @@ async function expectEntityRoundTrip(
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Bohemians`);
   await page.goBack();
-  await expect(page).toHaveURL(routePattern(routeId), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern ?? routePattern(routeId), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
-  expect(await readActionHrefs(page)).toEqual(initialActions);
+  expect(await readActionHrefs(page)).toEqual(actionsBefore);
 }
 
 async function expectDefaultDuelControls(page: Page, routeId: string): Promise<void> {
@@ -231,7 +229,7 @@ test('波希米亚两条旧锚点单向落地、中性入口、两签切换与�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Bohemians$/);
   await expect(page.locator('#formation-bohemians-feudal-archers')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Bohemians&age=4(?:&unlock=\d+)?$/);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, FIRST_ID);
@@ -251,12 +249,11 @@ test('波希米亚共现单位双卡独立回焦且查看榴弹炮不改默认�
   const viewport = { width: 1280, height: 900 };
   await openHash(FIRST_ROUTE, { ready: `#formation-${FIRST_ID}`, viewport, theme: 'light' });
   await expectRouteCard(page, FIRST_ID);
-  const firstActions = await readActionHrefs(page);
   for (const unit of [
     { id: 359, zh: '长戟兵' },
     { id: 36, zh: '手推炮' },
   ]) {
-    await expectEntityRoundTrip(page, FIRST_ID, unit, firstActions);
+    await expectEntityRoundTrip(page, FIRST_ID, unit);
   }
 
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport, theme: 'light' });
@@ -266,12 +263,19 @@ test('波希米亚共现单位双卡独立回焦且查看榴弹炮不改默认�
     { id: 359, zh: '长戟兵' },
     { id: 36, zh: '手推炮' },
     { id: 492, zh: '劲弩手' },
-    { id: 1709, zh: '榴弹炮' },
   ]) {
-    await expectEntityRoundTrip(page, TARGET_ID, unit, targetActions);
+    await expectEntityRoundTrip(page, TARGET_ID, unit);
   }
-  await expect(page.locator(`#formation-${TARGET_ID}-unit-1709`)).toBeFocused();
-  expect(await readActionHrefs(page)).toEqual(targetActions);
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-1709`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=1709/);
+  await expectEntityRoundTrip(
+    page,
+    TARGET_ID,
+    { id: 1709, zh: '榴弹炮' },
+    new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${TARGET_ID}&pick=1709(?:&unlock=\\d+)?$`),
+  );
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-1709`)).toBeFocused();
   expect(targetActions.duel).toBeNull();
   expectBohemiansProductionQuery(queryFromHref(targetActions.production), TARGET_ID);
 });
@@ -291,9 +295,13 @@ test('波希米亚新旧两卡双工具默认混编与生产行序精确带入',
     await expectDefaultProductionControls(page, routeId);
     await expect(page.locator('[data-testid="production-page"] [role="alert"]')).toHaveCount(0);
 
-    await openHash(`/formations?civ=Bohemians&route=${routeId}&kind=rush&eg=1`, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await ensureBatchUnlocked(page);
-  await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
+    await openHash(`/formations?civ=Bohemians&route=${routeId}&kind=rush&eg=1`, {
+      ready: '[data-testid="fm-unlock-gate-card"]',
+      viewport: { width: 1280, height: 900 },
+      theme: 'light',
+    });
+    await ensureBatchUnlocked(page);
+    await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
     const enemyActions = await readActionHrefs(page);
     expect(enemyActions.duel).toBeTruthy();
     expectBohemiansDuelQuery(queryFromHref(enemyActions.duel!), routeId);
@@ -311,7 +319,7 @@ test('波希米亚新旧两卡双工具默认混编与生产行序精确带入',
 
 test('波希米亚新卡末行手动换榴弹炮后 PK 重算通过且返回不污染默认链接', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(TARGET_ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(TARGET_ENEMY_ROUTE, { ready: '[data-testid="fm-unlock-gate-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
   await ensureBatchUnlocked(page);
   await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);

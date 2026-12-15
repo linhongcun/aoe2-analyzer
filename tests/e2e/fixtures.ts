@@ -112,6 +112,7 @@ export async function expectUnobscured44Targets(targets: Locator, label = '独�
     els.flatMap((el, index) => {
       el.scrollIntoView({ block: 'center', inline: 'center' });
       const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return [];
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       const hitAt = (x: number, y: number) => {
@@ -339,6 +340,19 @@ export async function expectAxeClean(page: Page, opts: { include?: string | stri
     nodes: v.nodes.map((n) => n.target.join(' ')),
   }));
   expect(summary, opts.label).toEqual([]);
+}
+
+/** 断言范围内所有可见交互控件的渲染热区均达到 44×44px。 */
+export async function expectTouchTargets(page: Page, scope: string, label = '44×44 热区'): Promise<void> {
+  const tooSmall = await page.locator(`${scope} :is(button, a, input)`).evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
+      })
+      .map((el) => (el.textContent ?? '').trim()),
+  );
+  expect(tooSmall, label).toEqual([]);
 }
 
 /** 兼容受保护旧 spec 的钩子：每条用例自动断言无错误且无横向溢出。 */

@@ -105,20 +105,20 @@ test('缅甸冠军掷矛新旧入口单向落地、双路线切换与 55 字短�
       await expect(tabs.nth(0)).toContainText('精锐象兵＋精锐掷矛手');
       await expect(tabs.nth(1)).toContainText('冠军剑士＋精锐掷矛手');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-      await expect(result.locator('[data-testid="formation-route-panel"] .formation-age-badge')).toContainText('帝王时代');
-      await expect(result.locator('[data-testid="formation-route-panel"] .formation-candidate-badge')).toHaveCount(0);
+      await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
+      await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
 
       await tabs.nth(0).click();
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Burmese&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('精锐象兵＋精锐掷矛手');
-      await expect(page.locator('.formation-weakness p')).toHaveText(FIRST_WEAKNESS);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Burmese&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('冠军剑士＋精锐掷矛手');
-      const weakness = page.locator('.formation-weakness p');
+      const weakness = page.locator('.fm-weakness-text');
       await expect(weakness).toHaveText(WEAKNESS);
       const metrics = await weakness.evaluate((el) => {
         const style = getComputedStyle(el);
@@ -155,7 +155,7 @@ test('缅甸冠军掷矛单位资料回焦与双工具等价带入（双宽双�
     for (const theme of THEMES) {
       await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport, theme });
       for (const uid of [567, 6] as const) {
-        const entity = page.locator(`#formation-${ROUTE_ID}-unit-${uid}`);
+        const entity = page.locator(`#formation-${ROUTE_ID}-roster-unit-${uid}`);
         await expect(entity).toHaveAttribute('href', `#/unit/${uid}?civ=Burmese`);
         await entity.click();
         await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
@@ -165,7 +165,8 @@ test('缅甸冠军掷矛单位资料回焦与双工具等价带入（双宽双�
         await expect(entity).toBeFocused({ timeout: 10_000 });
       }
 
-      await expect(page.locator('#fm-duel')).toHaveCount(0);
+      await expect(page.locator('#fm-duel')).toBeDisabled();
+      expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
       const productionHref = await readConfirmedProductionHref(page);
       expect(productionHref).toBeTruthy();
       expectBurmeseProductionQuery(queryFromHref(productionHref!));

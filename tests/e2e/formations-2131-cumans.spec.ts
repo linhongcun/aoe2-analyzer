@@ -137,19 +137,19 @@ async function expectRouteCard(page: Page, route: CumansRoute): Promise<void> {
   await expect(tabs).toHaveCount(3);
   for (const [index, item] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(item.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText('帝王时代');
   }
   await expect(tabs.nth(ROUTES.findIndex((item) => item.id === route.id))).toHaveAttribute('aria-selected', 'true');
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-unit-${row.uid}`));
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(route.rows.map((row) => `formation-${route.id}-roster-unit-${row.uid}`));
   const prodHref = await readConfirmedProductionHref(page);
   expect(prodHref).toBeTruthy();
   expect(prodHref).not.toContain('1260');
@@ -178,7 +178,7 @@ async function expectDefaultProductionControls(page: Page, route: CumansRoute): 
 }
 
 async function expectKipchakRoundTrip(page: Page, route: CumansRoute, useTabUrl = false): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-1233`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-1233`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', '#/unit/1233?civ=Cumans');
   await expect(entity).toContainText('精锐钦察');
@@ -206,7 +206,7 @@ test('库曼三锚点单向落地、三签顺序与零候选徽标', async ({ pa
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Cumans$/);
   await expect(page.locator('#formation-cumans-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Cumans&age=4$/);
   await expect(page.locator(`#formation-${HUSSAR_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);

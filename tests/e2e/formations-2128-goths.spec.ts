@@ -102,8 +102,9 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string }): Promise<void> {
-  const entity = page.locator(`#formation-${ROUTE_ID}-unit-${unit.id}`);
+async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string }, returnPattern?: RegExp): Promise<void> {
+  const actionsBefore = await readActionHrefs(page);
+  const entity = page.locator(`#formation-${ROUTE_ID}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=${CIV}`);
   await expect(entity).toContainText(unit.zh);
@@ -111,25 +112,28 @@ async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string 
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4(?:&route=${ROUTE_ID})?(?:&unlock=\\d+)?$`), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern ?? new RegExp(`#\\/formations\\?civ=${CIV}&age=4(?:&route=${ROUTE_ID})?(?:&unlock=\\d+)?$`), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
+  expect(await readActionHrefs(page)).toEqual(actionsBefore);
 }
 
 async function expectGothsPanel(page: Page): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(WEAKNESS);
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  const unlockGateCount = await panel.locator('[data-testid="fm-unlock-gate-card"]').count();
+  expect(unlockGateCount).toBeLessThanOrEqual(1);
+  if (unlockGateCount > 0) await expect(panel.locator('#fm-production-confirm')).toBeDisabled();
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('需要先确认训练解锁条件（无政府）后再带入单位 PK。');
 }
 
@@ -167,7 +171,7 @@ test('哥特原锚点直达单卡、无路线签 tabpanel 与三单位精确回�
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
     await expect(page.locator('#formation-goths-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`));
     await expectGothsPanel(page);
     await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
@@ -175,23 +179,26 @@ test('哥特原锚点直达单卡、无路线签 tabpanel 与三单位精确回�
     await expect(page.locator('.formation-route-tabs')).toHaveCount(0);
 
     if (viewport.width === 1280) {
-      const initialActions = await readActionHrefs(page);
       for (const unit of [
         { id: 761, zh: '精锐近卫军' },
         { id: 359, zh: '长戟兵' },
-        { id: 567, zh: '冠军剑士' },
       ]) {
         await expectEntityRoundTrip(page, unit);
-        expect(await readActionHrefs(page)).toEqual(initialActions);
-        await expect(page.locator('.formation-choice-head small')).toHaveCount(1);
       }
+      await expect(page.locator(`#formation-${ROUTE_ID}-roster-unit-567`)).toHaveCount(0);
+      await page.getByTestId('fm-choice-1').click();
+      await expect(page).toHaveURL(/pick=567/);
+      await ensureBatchUnlocked(page);
+      await expectEntityRoundTrip(page, { id: 567, zh: '冠军剑士' }, /pick=567/);
+      await page.getByTestId('fm-choice-0').click();
+      await expect(page).not.toHaveURL(/pick=/);
     }
   }
 });
 
 test('哥特混编默认不带无政府，换冠军保留近卫军并重算，且无炮无化学', async ({ page, openHash }) => {
   test.setTimeout(180_000);
-  await openHash(ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ENEMY_ROUTE, { ready: '[data-testid="fm-unlock-gate-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
   await ensureBatchUnlocked(page);
   await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);

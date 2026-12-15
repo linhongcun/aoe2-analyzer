@@ -151,24 +151,23 @@ async function expectRouteCard(page: Page, route: (typeof ROUTES)[number]): Prom
   await expect(tabs).toHaveCount(3);
   for (const [index, item] of ROUTES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(item.title);
   await expect(tabs.nth(ROUTES.findIndex((item) => item.id === route.id))).toHaveAttribute('aria-selected', 'true');
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   if (route.id === EXISTING_ID) {
-    await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种（按局势择一，不同时必出）');
-    await expect(panel.locator('.formation-choice')).toHaveCount(2);
-    await expect(panel.locator('.formation-choice').nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-    await expect(panel.locator('.formation-choice').nth(1).locator('.formation-choice-head small')).toHaveCount(0);
+    await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+    await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
   } else {
-    await expect(panel.locator('.formation-choice')).toHaveCount(0);
+    await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
   }
 }
 
-async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: number; zh: string }, useTabUrl = false): Promise<void> {
-  const entity = page.locator(`#formation-${routeId}-unit-${unit.id}`);
+async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: number; zh: string }, useTabUrl = false, returnPattern?: RegExp): Promise<void> {
+  const entity = page.locator(`#formation-${routeId}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Turks`);
   await expect(entity).toContainText(unit.zh);
@@ -176,7 +175,7 @@ async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Turks`);
   await page.goBack();
-  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(routeId) : routePattern(routeId), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern ?? (useTabUrl ? tabRoutePattern(routeId) : routePattern(routeId)), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
@@ -196,7 +195,7 @@ test('土耳其三锚点单向落地、中性入口与三签切换', async ({ pa
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Turks$/);
   await expect(page.locator('#formation-turks-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Turks&age=4$/);
   await expect(page.locator(`#formation-${HANDCANNON_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
@@ -225,14 +224,26 @@ test('土耳其代表单位详情往返精准回焦且动作链接不污染', as
   const thirdProd = await readProductionHref(page);
   await expectEntityRoundTrip(page, EXISTING_ID, { id: 474, zh: '重装骑射手' }, true);
   expect(await readProductionHref(page)).toEqual(thirdProd);
-  await expectEntityRoundTrip(page, EXISTING_ID, { id: 557, zh: '精锐苏丹亲兵' }, true);
+  await expect(page.locator(`#formation-${EXISTING_ID}-roster-unit-557`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=557/);
+  await expectEntityRoundTrip(
+    page,
+    EXISTING_ID,
+    { id: 557, zh: '精锐苏丹亲兵' },
+    true,
+    new RegExp(`#\\/formations\\?civ=Turks&age=4&route=${EXISTING_ID}&pick=557$`),
+  );
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
   expect(await readProductionHref(page)).toEqual(thirdProd);
 });
 
 test('土耳其首卡混编 PK 三行与化学生产实点带入精确', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(HANDCANNON_ROUTE, { ready: `#formation-${HANDCANNON_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
   expectTurksProductionQuery(queryFromHref(await readProductionHref(page)), HANDCANNON_ID);
 
   await openProductionViaConfirm(page);

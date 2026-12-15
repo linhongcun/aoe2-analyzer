@@ -44,11 +44,12 @@ function expectProductionAction(href: string, civ: string, age: number, rows: re
   expect(params.get('rows')).toBe(rows.map(([unit, building]) => `${unit}:${building}:1`).join(','));
 }
 
-const ageRadio = (page: Page, name: '封建' | '城堡' | '帝王') => page.getByTestId('formations-age-picker').getByRole('radio', { name, exact: true });
+const AGE_STEP_ID = { 封建: 'fm-tri-age-2', 城堡: 'fm-tri-age-3', 帝王: 'fm-tri-age-4' } as const;
+const ageStep = (page: Page, name: keyof typeof AGE_STEP_ID) => page.getByTestId(AGE_STEP_ID[name]);
 
-async function expectAgeChecked(page: Page, name: '封建' | '城堡' | '帝王') {
-  await expect(ageRadio(page, name)).toHaveAttribute('aria-checked', 'true');
-  for (const other of ['封建', '城堡', '帝王'] as const) if (other !== name) await expect(ageRadio(page, other)).toHaveAttribute('aria-checked', 'false');
+async function expectAgeChecked(page: Page, name: keyof typeof AGE_STEP_ID) {
+  await expect(ageStep(page, name)).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('[aria-current="step"]')).toHaveCount(1);
 }
 
 async function expectContinuationCostItems(page: Page, expectedItems: readonly string[], label: string) {
@@ -91,36 +92,30 @@ test('封建默认、时代历史、具体路线时代恢复、复制规范与�
   });
 
   await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
-  await expect(page.getByTestId('formations-empty')).toContainText('当前是封建时代。可以直接切换时代，再选文明查看配兵建议。');
-  await expect(ageRadio(page, '封建')).toHaveCount(1);
-  await expectAgeChecked(page, '封建');
-  await ageRadio(page, '城堡').click();
-  await expect(page).toHaveURL(/#\/formations\?age=3$/);
-  await expect(page.getByTestId('formations-empty')).toContainText('当前是城堡时代。');
-  await page.goBack();
-  await expect(page).toHaveURL(/#\/formations$/);
-  await expectAgeChecked(page, '封建');
+  await expect(page.getByTestId('formations-empty')).toContainText('选好我方文明后，先看封建时代的配兵。可在阵容卡顶部切换时代，再选黄金档位。');
+  await expect(page.locator('[data-testid^="fm-tri-age-"]')).toHaveCount(0);
+  await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
 
   await pickCiv(page, '#formations-civ-picker', 'Britons');
   await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=2$/);
   await expect(page.locator(`#formation-${BRITONS_FEUDAL}`)).toBeVisible();
   await expect(page.locator('[role="tab"]')).toHaveCount(0);
-  await expect(page.locator('.formations-route-count')).toHaveText('1 条路线');
-  await expect(page.locator(`#formation-${BRITONS_FEUDAL}-unit-4`)).toHaveAttribute('href', '#/unit/4?civ=Britons');
-  await page.locator(`#formation-${BRITONS_FEUDAL}-cost-notes-button`).click();
+  await expect(page.locator('.formations-route-count')).toHaveCount(0);
+  await expect(page.locator(`#formation-${BRITONS_FEUDAL}-roster-unit-4`)).toHaveAttribute('href', '#/unit/4?civ=Britons');
+  await page.locator(`#formation-${BRITONS_FEUDAL}-cost-notes-toggle`).click();
   await expect(page.getByTestId('formation-upgrade-cost')).toContainText('无需另付');
   await expect(page.getByTestId('formation-prerequisites')).toContainText('无需额外升级前置。');
 
-  await ageRadio(page, '城堡').click();
+  await ageStep(page, '城堡').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=3$/);
   await expect(page.locator(`#formation-${BRITONS_CASTLE}`)).toBeVisible();
   await expectAgeChecked(page, '城堡');
-  await ageRadio(page, '城堡').focus();
-  await page.keyboard.press('ArrowRight');
+  await ageStep(page, '城堡').focus();
+  await ageStep(page, '帝王').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=4$/);
   await expect(page.locator(`#formation-${BRITONS_IMPERIAL}`)).toBeVisible();
   await expectAgeChecked(page, '帝王');
-  await page.keyboard.press('Home');
+  await ageStep(page, '封建').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=2$/);
   await expectAgeChecked(page, '封建');
   await page.goBack();
@@ -137,7 +132,7 @@ test('封建默认、时代历史、具体路线时代恢复、复制规范与�
 
   await openHash('/formations?civ=Britons&age=1', { ready: '[data-testid="formations-invalid-age"]' });
   await expect(page.getByTestId('formations-invalid-age')).toContainText('请选择封建、城堡或帝王时代');
-  await expect(page.locator('.formation-action')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
   await page.getByRole('button', { name: '从封建时代看起', exact: true }).click();
   await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=2$/);
   await expect(page.locator(`#formation-${BRITONS_FEUDAL}`)).toBeVisible();
@@ -153,7 +148,7 @@ test('封建默认、时代历史、具体路线时代恢复、复制规范与�
 
   await openHash(`/formations?civ=Armenians&route=${ARMENIAN_ROUTE}&pick=1802.567`, { ready: '[data-testid="formations-invalid-pick"]' });
   await expect(page.getByTestId('formations-invalid-pick')).toContainText('链接中的兵种组合已失效，或不属于当前路线。');
-  await expect(page.locator('.formation-action')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toHaveCount(0);
   await page.getByRole('button', { name: '查看当前路线默认组合', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}$`));
   await expect(page.locator(`#formation-${ARMENIAN_ROUTE}`)).toBeVisible();
@@ -169,33 +164,35 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   await expect(page.locator(`#formation-tab-${ARMENIAN_ROUTE}`)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-tab-${ARMENIAN_ROUTE}`)).toHaveAttribute('aria-controls', `formation-panel-${ARMENIAN_ROUTE}`);
 
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
   expectProductionAction(await productionHref(page), 'Armenians', 4, [
     [1802, 82],
     [359, 12],
   ]);
 
-  const secondChoice = page.getByRole('button', { name: /选用搭档方案 2：冠军剑士/ });
+  const secondChoice = page.getByTestId('fm-choice-1');
   await secondChoice.click();
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567$`));
-  await expect(page.getByRole('button', { name: /已选搭档方案 2：冠军剑士/ })).toBeFocused();
-  await expect(page.getByTestId('formation-pick-live')).toContainText('已切换为方案 2：冠军剑士');
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.getByTestId('fm-choice-1')).toBeFocused();
+  await expect(page.getByTestId('fm-pick-live')).toContainText('已切换为方案 2：冠军剑士');
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
   expectProductionAction(await productionHref(page), 'Armenians', 4, [
     [1802, 82],
     [567, 12],
   ]);
 
-  const notesToggle = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-button`);
+  const notesToggle = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-toggle`);
   await notesToggle.click();
   await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`)).toContainText('PK 按当前顺序进入混编');
+  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`)).toContainText('满产每分钟');
   await page.reload();
   await expect(page.locator(`#formation-${ARMENIAN_ROUTE}`)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: /已选搭档方案 2：冠军剑士/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-button`)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('fm-choice-1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-toggle`)).toHaveAttribute('aria-expanded', 'false');
 
-  const entity = page.locator(`#formation-${ARMENIAN_ROUTE}-unit-1802`);
+  const entity = page.locator(`#formation-${ARMENIAN_ROUTE}-roster-unit-1802`);
   await notesToggle.click();
   await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
   await entity.click();
@@ -204,7 +201,7 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567$`));
   await expect(entity).toBeFocused({ timeout: 10_000 });
-  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-button`)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-toggle`)).toHaveAttribute('aria-expanded', 'true');
 
   // 显式指定敌方后验证混编 PK（默认战斗科技空，显式勾选费雷特斯才带 921）
   await openHash(`/formations?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567&ec=Japanese&ea=4&enemy=567.492&partner=known`, {
@@ -236,6 +233,7 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
 
   await openHash('/about-data', { ready: 'main' });
   await openHash('/formations?civ=Armenians&age=4', { ready: `#formation-${ARMENIAN_ROUTE}` });
+  await expect(page.getByTestId('fm-enemy-status-tag')).toHaveText('可选');
   await tabs.first().focus();
   await page.keyboard.press('ArrowRight');
   const secondTab = page.locator('#formation-tab-armenians-fereters-champion-skirmisher');
@@ -271,12 +269,13 @@ test('资料返回在双宽下恢复费用展开态并精确回焦科技树、�
   test.setTimeout(300_000);
   for (const viewport of [DESKTOP, MOBILE] as const) {
     await openHash(`/formations?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}&pick=567`, { ready: `#formation-${ARMENIAN_ROUTE}`, viewport, theme: 'light' });
-    const notesToggle = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-button`);
+    const notesToggle = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes-toggle`);
     const notes = page.locator(`#formation-${ARMENIAN_ROUTE}-cost-notes`);
     await notesToggle.click();
     await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(notes).toContainText('同一座建筑不能同时训练两行。升级费不含升代、建筑和未选强化。每分钟按所列建筑持续训练估算。');
-    await expect(notes).toContainText('PK 按当前顺序进入混编。');
+    await expect(notes).toContainText('训练点');
+    await expect(notes).toContainText('满产每分钟');
+    await expect(notes).toContainText('克制关系与实算按当前内置战斗模型估算');
 
     const techtree = page.locator(`#formation-${ARMENIAN_ROUTE}-techtree`);
     await techtree.click();
@@ -287,7 +286,8 @@ test('资料返回在双宽下恢复费用展开态并精确回焦科技树、�
     await expect(techtree).toBeFocused({ timeout: 10_000 });
 
     await openHash(`/formations?civ=Britons&route=${BRITONS_IMPERIAL}`, { ready: `#formation-${BRITONS_IMPERIAL}`, viewport, theme: 'light' });
-    const queueBuilding = page.locator(`#formation-${BRITONS_IMPERIAL}-queue-492-building-87`);
+    await page.getByTestId('fm-cost-notes-toggle').click();
+    const queueBuilding = page.locator(`#formation-${BRITONS_IMPERIAL}-queue-building-87`);
     await expect(queueBuilding).toBeVisible();
     await queueBuilding.click();
     await expect(page).toHaveURL(/#\/building\/87\?civ=Britons$/);
@@ -295,14 +295,15 @@ test('资料返回在双宽下恢复费用展开态并精确回焦科技树、�
     await page.goBack();
     await expect(queueBuilding).toBeFocused({ timeout: 10_000 });
 
-    await page.locator(`#formation-${BRITONS_IMPERIAL}-cost-notes-button`).click();
-    const prereq = page.locator(`#formation-${BRITONS_IMPERIAL}-prereq-100`);
+    const britonsNotesToggle = page.locator(`#formation-${BRITONS_IMPERIAL}-cost-notes-toggle`);
+    if ((await britonsNotesToggle.getAttribute('aria-expanded')) !== 'true') await britonsNotesToggle.click();
+    const prereq = page.locator(`#formation-${BRITONS_IMPERIAL}-prereq-unit-24`);
     await expect(prereq).toBeVisible();
     await prereq.click();
     await expect(page).toHaveURL(/#\/unit\/24\?civ=Britons$/);
     await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
     await page.goBack();
-    await expect(page.locator(`#formation-${BRITONS_IMPERIAL}-cost-notes-button`)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(`#formation-${BRITONS_IMPERIAL}-cost-notes-toggle`)).toHaveAttribute('aria-expanded', 'true');
     await expect(prereq).toBeFocused({ timeout: 10_000 });
   }
 });
@@ -311,20 +312,22 @@ test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训�
   test.setTimeout(180_000);
   await openHash('/formations?civ=Aztecs&age=3', { ready: '#formation-aztecs-castle-crossbowmen', viewport: DESKTOP, theme: 'light' });
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(2);
-  await expect(page.locator('#formation-tab-aztecs-castle-crossbowmen')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#formation-tab-aztecs-castle-crossbowmen .formation-candidate-badge')).toHaveCount(0);
-  await expect(page.locator('#formation-tab-aztecs-eagle-skirmisher .formation-candidate-badge')).toHaveText('候选路线');
-  await page.locator('#formation-tab-aztecs-eagle-skirmisher').click();
+  await expect(tabs).toHaveCount(0);
+  await expect(page.locator('#formation-tab-aztecs-castle-crossbowmen')).toHaveCount(0);
+  await expect(page.locator('#formation-tab-aztecs-eagle-skirmisher')).toHaveCount(0);
+  const candidateButton = page.getByTestId('fm-open-candidate-aztecs-eagle-skirmisher');
+  await expect(candidateButton).toContainText('候选路线 ·');
+  await candidateButton.click();
   await expect(page.locator('#formation-aztecs-eagle-skirmisher')).toBeVisible();
-  await expect(page.getByTestId('formation-route-panel').locator('.formation-candidate-badge')).toHaveText('候选路线');
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.getByTestId('formation-route-panel').locator('.fm-pill-candidate')).toHaveText('候选路线');
+  await expect(page.getByTestId('fm-back-to-formal-route')).toContainText('返回正式路线');
+  await expect(page.locator('#fm-duel')).toBeDisabled();
   await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
 
   await openHash('/formations?civ=Turks&route=turks-hussar-handcannon', { ready: '#formation-turks-hussar-handcannon' });
   const entityIds = await page
     .getByTestId('formation-route-panel')
-    .locator('.formation-entity')
+    .locator('.fm-roster-unit-link')
     .evaluateAll((els) => els.map((el) => el.id));
   expect(entityIds.join('\n')).not.toMatch(/unit-(358|359|6)$/);
   await page.getByTestId('fm-cost-notes-toggle').click();
@@ -342,7 +345,7 @@ test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训�
   await openHash('/formations?civ=Mapuche&route=mapuche-imperial-bolas-hold&kind=rush&eg=1', { ready: '#formation-mapuche-imperial-bolas-hold' });
   let mapucheDuel = expectMixedAction(await duelHref(page), 'Mapuche', 4, [2571, 359]);
   expect(mapucheDuel.input.a.techs).toEqual([]);
-  await page.getByRole('button', { name: /选用搭档方案 2：精锐科那/ }).click();
+  await page.getByTestId('fm-choice-1').click();
   await expect(page).toHaveURL(/pick=2568/);
   await expect
     .poll(async () => decodeMixedDuel(queryFromHref(await duelHref(page))).input.a.rows.map((row) => row.uid), { timeout: 10_000 })
@@ -355,10 +358,10 @@ test('阿兹特克正式与候选并存、土耳其禁用排除、马普切训�
   ]);
 
   await openHash('/formations?civ=Burgundians&age=2', { ready: '#formation-burgundians-feudal-scouts' });
-  await expect(page.locator('.formation-civ-note')).toContainText('弗拉芒民兵每件 35 食 25 金');
-  await expect(page.locator('.formation-civ-note')).toContainText('不替代零金长矛兵');
+  await expect(page.getByTestId('fm-why-card')).toContainText('弗拉芒民兵每件 35 食 25 金');
+  await expect(page.getByTestId('fm-why-card')).toContainText('不替代零金长矛兵');
   await expect(page.locator('.formation-weakness')).toContainText('不能当作零金反骑替代');
-  await expect(page.locator('.formation-entity[id$="-unit-1699"]')).toHaveCount(0);
+  await expect(page.locator('.fm-roster-unit-link[id$="-unit-1699"]')).toHaveCount(0);
 });
 
 test('复制反馈绑定最新请求，切组清空失败框且乱序回执不覆盖成功', async ({ page, openHash }) => {
@@ -403,11 +406,11 @@ test('复制反馈绑定最新请求，切组清空失败框且乱序回执不�
   expect(manualSelection.start).toBe(0);
   expect(manualSelection.length).toBeGreaterThan(0);
   expect(manualSelection.end).toBe(manualSelection.length);
-  await page.getByRole('button', { name: /选用搭档方案 2：冠军剑士/ }).click();
+  await page.getByTestId('fm-choice-1').click();
   await expect(fallback).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /已选搭档方案 2：冠军剑士/ })).toBeFocused();
-  await page.getByRole('button', { name: /选用搭档方案 1：长戟兵/ }).click();
-  await expect(page.getByRole('button', { name: /已选搭档方案 1：长戟兵/ })).toBeFocused();
+  await expect(page.getByTestId('fm-choice-1')).toBeFocused();
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page.getByTestId('fm-choice-0')).toBeFocused();
   await expect(fallback).toHaveCount(0);
   await expect(manualInput).toHaveCount(0);
 
@@ -416,7 +419,7 @@ test('复制反馈绑定最新请求，切组清空失败框且乱序回执不�
   });
   await copyButton.click();
   await expect.poll(deferredCount).toBe(1);
-  await page.getByRole('button', { name: /选用搭档方案 2：冠军剑士/ }).click();
+  await page.getByTestId('fm-choice-1').click();
   await expect(page).toHaveURL(/pick=567$/);
   await expect(fallback).toHaveCount(0);
   await expect(copyButton).toContainText('复制方案链接');
@@ -439,9 +442,9 @@ test('复制反馈绑定最新请求，切组清空失败框且乱序回执不�
   await expect(copyButton).toContainText('已复制');
   await expect(fallback).toHaveCount(0);
 
-  await page.getByRole('button', { name: /选用搭档方案 1：长戟兵/ }).click();
+  await page.getByTestId('fm-choice-0').click();
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Armenians&age=4&route=${ARMENIAN_ROUTE}$`));
-  await expect(page.getByRole('button', { name: /已选搭档方案 1：长戟兵/ })).toBeFocused();
+  await expect(page.getByTestId('fm-choice-0')).toBeFocused();
   await expect(fallback).toHaveCount(0);
   await expect(copyButton).toContainText('复制方案链接');
   await expect(copyButton).not.toContainText('已复制');

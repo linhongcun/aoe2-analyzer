@@ -104,29 +104,31 @@ async function expectTargetCard(page: Page): Promise<void> {
   await expect(page.locator(`#formation-tab-${TARGET_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${TARGET_ID}`);
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${TARGET_ID}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(UNITS.map(({ id }) => `formation-${TARGET_ID}-unit-${id}`));
-  for (const unit of UNITS) {
-    await expect(page.locator(`#formation-${TARGET_ID}-unit-${unit.id}`)).toHaveAttribute('href', `#/unit/${unit.id}?civ=Koreans`);
-    await expect(page.locator(`#formation-${TARGET_ID}-unit-${unit.id}`)).toContainText(unit.zh);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(UNITS.slice(0, 2).map(({ id }) => `formation-${TARGET_ID}-roster-unit-${id}`));
+  await expect(panel.locator(`#formation-${TARGET_ID}-roster-unit-492`)).toHaveCount(0);
+  for (const unit of UNITS.slice(0, 2)) {
+    await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-${unit.id}`)).toHaveAttribute('href', `#/unit/${unit.id}?civ=Koreans`);
+    await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-${unit.id}`)).toContainText(unit.zh);
   }
-  await expect(panel.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(TARGET_WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
 
-async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string }, initialActions: { duel: string | null; production: string }): Promise<void> {
-  const entity = page.locator(`#formation-${TARGET_ID}-unit-${unit.id}`);
+async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string }, returnPattern: RegExp = TARGET_URL): Promise<void> {
+  const actionsBefore = await readActionHrefs(page);
+  const entity = page.locator(`#formation-${TARGET_ID}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await entity.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
   await entity.click();
@@ -134,9 +136,9 @@ async function expectEntityRoundTrip(page: Page, unit: { id: number; zh: string 
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Koreans`);
   await page.goBack();
-  await expect(page).toHaveURL(TARGET_URL, { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern, { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
-  expect(await readActionHrefs(page)).toEqual(initialActions);
+  expect(await readActionHrefs(page)).toEqual(actionsBefore);
 }
 
 test('高丽战车旧锚点单向落地、中性入口、两签切换与 49 字短板', async ({ page, openHash }) => {
@@ -153,7 +155,7 @@ test('高丽战车旧锚点单向落地、中性入口、两签切换与 49 字�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Koreans$/);
   await expect(page.locator('#formation-koreans-feudal-archers')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Koreans&age=4$/);
   await expect(page.locator(`#formation-${TARGET_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTargetCard(page);
@@ -164,8 +166,8 @@ test('高丽战车旧锚点单向落地、中性入口、两签切换与 49 字�
   await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Koreans&age=4&route=${SECOND_ID}$`));
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-${SECOND_ID}`)).toHaveText(SECOND_TITLE);
-  await expect(page.locator('.formation-weakness p')).toHaveText(SECOND_WEAKNESS);
-  await expect(page.locator(`#formation-${SECOND_ID}-building-235`)).toHaveAttribute('href', '#/building/235?civ=Koreans');
+  await expect(page.locator('.fm-weakness-text')).toHaveText(SECOND_WEAKNESS);
+  await expect(page.locator(`#formation-${SECOND_ID}-support-building-235`)).toHaveAttribute('href', '#/building/235?civ=Koreans');
   await tabs.nth(0).click();
   await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectTargetCard(page);
@@ -178,9 +180,15 @@ test('高丽查看劲弩手资料返回不改默认动作链接并精确回焦',
   const initialActions = await readActionHrefs(page);
   expect(initialActions.duel).toBeNull();
   expectKoreansProductionQuery(queryFromHref(initialActions.production));
-  for (const unit of UNITS) await expectEntityRoundTrip(page, unit, initialActions);
-  const arbalester = page.locator(`#formation-${TARGET_ID}-unit-492`);
+  for (const unit of UNITS.slice(0, 2)) await expectEntityRoundTrip(page, unit);
+  await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-492`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=492/);
+  await expectEntityRoundTrip(page, UNITS[2], new RegExp(`#\\/formations\\?civ=Koreans&age=4&route=${TARGET_ID}&pick=492$`));
+  const arbalester = page.locator(`#formation-${TARGET_ID}-roster-unit-492`);
   await expect(arbalester).toBeFocused();
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
   expect(await readActionHrefs(page)).toEqual(initialActions);
 });
 

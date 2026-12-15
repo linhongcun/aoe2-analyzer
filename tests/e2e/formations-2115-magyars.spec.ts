@@ -23,6 +23,10 @@ const ENTITIES = [
 
 type EntityKind = (typeof ENTITIES)[number]['kind'];
 
+function entityDomId(kind: EntityKind, id: number): string {
+  return `formation-${ROUTE_ID}-${kind === 'unit' ? 'roster-unit' : `support-${kind}`}-${id}`;
+}
+
 function queryFromHref(href: string): URLSearchParams {
   const hashIndex = href.indexOf('#/');
   const route = hashIndex >= 0 ? href.slice(hashIndex + 1) : href;
@@ -101,22 +105,23 @@ async function expectMagyarsCard(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   await expect(result.getByRole('tab')).toHaveCount(0);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel).not.toHaveAttribute('role', 'tabpanel');
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').nth(0)).toHaveText('现在出什么 · 主力兵种');
-  await expect(panel.locator('.formation-block > h4').nth(1)).toHaveText('关键支点');
-  await expect(panel.locator('.formation-choice')).toHaveCount(0);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(ENTITIES.map(({ kind, id }) => `formation-${ROUTE_ID}-${kind}-${id}`));
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  await expect(panel.getByTestId('fm-support-pills')).toContainText('升级前置与关键支点');
+  await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(ENTITIES.filter(({ kind }) => kind === 'unit').map(({ kind, id }) => entityDomId(kind, id)));
   for (const entity of ENTITIES) {
-    const link = page.locator(`#formation-${ROUTE_ID}-${entity.kind}-${entity.id}`);
+    const link = page.locator(`#${entityDomId(entity.kind, entity.id)}`);
     await expect(link).toHaveAttribute('href', `#/${entity.kind}/${entity.id}?civ=Magyars`);
     await expect(link).toContainText(entity.zh);
   }
-  await expect(panel.locator('.formation-weakness p')).toHaveText(WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
 }
@@ -126,7 +131,7 @@ async function expectEntityRoundTrip(
   entity: { kind: EntityKind; id: number; zh: string },
   initialActions: { duel: string | null; production: string },
 ): Promise<void> {
-  const domId = `formation-${ROUTE_ID}-${entity.kind}-${entity.id}`;
+  const domId = entityDomId(entity.kind, entity.id);
   const link = page.locator(`#${domId}`);
   await expect(link).toHaveCount(1);
   await link.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
@@ -156,7 +161,7 @@ test('马扎尔旧锚点直达单卡标题、无签结构、中性入口与 56 �
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Magyars$/);
   await expect(page.locator('#formation-magyars-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Magyars&age=4$/);
   await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectMagyarsCard(page);
@@ -176,7 +181,7 @@ test('马扎尔三单位与城堡双独特科技详情往返均精准回焦且�
 test('马扎尔双工具默认带入：PK 排除巨投、生产三行且 techs 为空', async ({ page, openHash }) => {
   test.setTimeout(150_000);
   await openHash(ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await expect(page.locator('#fm-trebuchet-note')).toContainText('巨型投石机');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机');
   const initialActions = await readActionHrefs(page);
   expect(initialActions.duel).toBeTruthy();
   expectMagyarsDuelQuery(queryFromHref(initialActions.duel!));

@@ -65,7 +65,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(2);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.age);
   }
 }
 
@@ -76,37 +75,40 @@ async function expectFieldCard(page: Page): Promise<void> {
   await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
   await expect(page.locator(`#formation-tab-${FIELD_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${FIELD_ID}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${FIELD_ID}`)).toHaveText(FIELD_TITLE);
-  await expect(panel.locator('.formation-age-badge')).toContainText('帝王时代');
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 主力兵种（按局势择一，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head b')).toHaveText(/^方案 1$/);
-  await expect(choices.nth(1).locator('.formation-choice-head b')).toHaveText(/^方案 2$/);
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual([
-    `formation-${FIELD_ID}-unit-1805`,
-    `formation-${FIELD_ID}-unit-441`,
-    `formation-${FIELD_ID}-unit-474`,
-    `formation-${FIELD_ID}-building-1806`,
-    `formation-${FIELD_ID}-tech-924`,
-  ]);
-  await expect(panel.locator(`#formation-${FIELD_ID}-unit-1805`)).toContainText('精锐莫纳斯帕');
-  await expect(panel.locator(`#formation-${FIELD_ID}-unit-441`)).toContainText('翼骑兵');
-  await expect(panel.locator(`#formation-${FIELD_ID}-unit-474`)).toContainText('重装骑射手');
-  await expect(panel.locator(`#formation-${FIELD_ID}-building-1806`)).toContainText('强化教堂');
-  await expect(panel.locator(`#formation-${FIELD_ID}-tech-924`)).toContainText('阿兹瑙里骑兵');
-  await expect(panel.locator('.formation-weakness p')).toHaveText(FIELD_WEAKNESS);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual([`formation-${FIELD_ID}-roster-unit-1805`]);
+  await expect(panel.locator(`#formation-${FIELD_ID}-roster-unit-441`)).toHaveCount(0);
+  await expect(panel.locator(`#formation-${FIELD_ID}-roster-unit-474`)).toHaveCount(0);
+  await expect(panel.locator(`#formation-${FIELD_ID}-roster-unit-1805`)).toContainText('精锐莫纳斯帕');
+  await expect(choices.nth(1)).toContainText('翼骑兵＋重装骑射手');
+  await expect(panel.locator(`#formation-${FIELD_ID}-support-building-1806`)).toContainText('强化教堂');
+  await expect(panel.locator(`#formation-${FIELD_ID}-support-tech-924`)).toContainText('阿兹瑙里骑兵');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(FIELD_WEAKNESS);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
 }
 
-async function expectEntityRoundTrip(page: Page, routeId: string, kind: 'unit' | 'building' | 'tech', id: string, text: string, pageSelector: string, useTabUrl = false): Promise<void> {
+async function expectEntityRoundTrip(
+  page: Page,
+  routeId: string,
+  kind: 'unit' | 'building' | 'tech',
+  id: string,
+  text: string,
+  pageSelector: string,
+  useTabUrl = false,
+): Promise<void> {
   const initialActions = await readActionHrefs(page);
-  const entity = page.locator(`#formation-${routeId}-${kind}-${id}`);
+  const scopedKind = kind === 'unit' ? 'roster-unit' : `support-${kind}`;
+  const entity = page.locator(`#formation-${routeId}-${scopedKind}-${id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/${kind}/${id}?civ=Georgians`);
   await expect(entity).toContainText(text);
@@ -137,7 +139,7 @@ test('格鲁吉亚双锚点单向落地、中性入口、双签顺序与第二�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Georgians$/);
   await expect(page.locator('#formation-georgians-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Georgians&age=4$/);
   await expect(page.locator(`#formation-${TOWERS_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectTabOrder(page);
@@ -215,7 +217,7 @@ test('格鲁吉亚第二卡双宽双主题零横溢、数字零折行与文本�
       await expectFieldCard(page);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
-      const weak = page.getByTestId('formation-route-panel').locator('.formation-weakness p');
+      const weak = page.getByTestId('formation-route-panel').locator('.fm-weakness-text');
       const metrics = await weak.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight }));
       expect(metrics.sw, `${label} 短板无横向裁切`).toBeLessThanOrEqual(metrics.cw + 1);
       expect(metrics.sh, `${label} 短板无纵向裁切`).toBeLessThanOrEqual(metrics.ch + 1);

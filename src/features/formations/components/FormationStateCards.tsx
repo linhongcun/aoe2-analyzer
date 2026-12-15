@@ -22,7 +22,7 @@ export function EmptyFormationState({ age }: { age: 2 | 3 | 4 }) {
     <section className="formation-state-card formation-empty-card ds-panel" role="status" data-testid="formations-empty" aria-labelledby="formations-empty-title">
       <div className="formation-state-copy">
         <h2 id="formations-empty-title">先选一个文明</h2>
-        <p className="formation-state-lead">当前是{AGE_FULL_LABELS[age]}。可以直接切换时代，再选文明查看配兵建议。</p>
+        <p className="formation-state-lead">选好我方文明后，先看{AGE_FULL_LABELS[age]}的配兵。可在阵容卡顶部切换时代，再选黄金档位。</p>
       </div>
       <ul className="formation-guide-list">
         <li>
@@ -107,12 +107,14 @@ export function ErrorFormationState({
   civEn,
   civZh,
   ageLabel,
+  routeHint,
   retrying,
   onRetry,
 }: {
   civEn: string;
   civZh: string;
   ageLabel: string;
+  routeHint?: string;
   retrying: boolean;
   onRetry: () => void;
 }) {
@@ -120,7 +122,7 @@ export function ErrorFormationState({
     <section className="formation-state-card formation-alert-card ds-panel" role="alert" data-testid="formations-error">
       <div className="formation-state-copy">
         <h2>配兵建议加载失败</h2>
-        <p className="formation-state-lead">已保留{civZh}、{ageLabel}和所选路线。</p>
+        <p className="formation-state-lead">{routeHint ? `已保留${civZh}、${ageLabel}和所选路线。` : `已保留${civZh}和${ageLabel}。`}</p>
       </div>
       <div className="formation-state-actions">
         <button type="button" className="formation-retry" disabled={retrying} onClick={onRetry}>

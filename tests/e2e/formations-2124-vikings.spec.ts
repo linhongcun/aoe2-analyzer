@@ -158,8 +158,8 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: number; zh: string }): Promise<void> {
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: number; zh: string }, returnPattern?: RegExp): Promise<void> {
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=${CIV}`);
   await expect(entity).toContainText(unit.zh);
@@ -167,7 +167,7 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
   await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=${CIV}`);
   await page.goBack();
-  await expect(page).toHaveURL(tabUrlPattern(route), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern ?? tabUrlPattern(route), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   await expect(entity).toBeInViewport();
 }
@@ -175,17 +175,13 @@ async function expectEntityRoundTrip(page: Page, route: RouteDef, unit: { id: nu
 async function expectTargetChoicePanel(page: Page): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
   await expect(panel.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText('现在出什么 · 必配主力');
-  await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(2);
-  await expect(choices.nth(0).locator('.formation-choice-head b')).toContainText('方案 1');
-  await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-  await expect(choices.nth(1).locator('.formation-choice-head b')).toContainText('方案 2');
-  await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(1);
-  await expect(panel.locator('.formation-weakness p')).toHaveText(TARGET_WEAKNESS);
-  await expect(panel.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(TARGET_WEAKNESS);
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
 }
 
 test('维京原锚点单向 replace、中性入口、双签切换与第二卡三单位精确回焦', async ({ page, openHash }) => {
@@ -204,7 +200,7 @@ test('维京原锚点单向 replace、中性入口、双签切换与第二卡三
     await page.getByTestId('civ-tool-formations').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}$`));
     await expect(page.locator('#formation-vikings-feudal-men-at-arms')).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(/#\/formations\?civ=Vikings&age=4$/);
     await expect(page.locator(`#formation-${BERSERK_ID}`)).toBeVisible();
     const tabs = page.getByTestId('formations-result').getByRole('tab');
@@ -218,15 +214,20 @@ test('维京原锚点单向 replace、中性入口、双签切换与第二卡三
     await expectTargetChoicePanel(page);
     await tabs.nth(0).click();
     await expect(page).toHaveURL(tabUrlPattern(BERSERK_ROUTE));
-    await expect(page.locator('.formation-weakness p')).toHaveText(BERSERK_WEAKNESS);
+    await expect(page.locator('.fm-weakness-text')).toHaveText(BERSERK_WEAKNESS);
     await tabs.nth(1).click();
     await expect(page).toHaveURL(tabUrlPattern(TARGET_ROUTE));
 
     if (viewport.width === 1280) {
       const initialActions = await readActionHrefs(page);
-      for (const unit of TARGET_ROUTE.units) await expectEntityRoundTrip(page, TARGET_ROUTE, unit);
+      for (const unit of TARGET_ROUTE.units.slice(0, 2)) await expectEntityRoundTrip(page, TARGET_ROUTE, unit);
+      await expect(page.locator(`#formation-${TARGET_ID}-roster-unit-567`)).toHaveCount(0);
+      await page.getByTestId('fm-choice-1').click();
+      await expect(page).toHaveURL(/pick=567/);
+      await expectEntityRoundTrip(page, TARGET_ROUTE, TARGET_ROUTE.units[2], new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${TARGET_ID}&pick=567$`));
+      await page.getByTestId('fm-choice-0').click();
+      await expect(page).not.toHaveURL(/pick=/);
       expect(await readActionHrefs(page)).toEqual(initialActions);
-      await expect(page.locator('.formation-choice-head small')).toHaveCount(1);
     }
   }
 });

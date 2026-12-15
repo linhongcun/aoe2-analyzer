@@ -139,7 +139,7 @@ test('高棉三路线旧锚点单向落地、中性入口、三签切换且全�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Khmer$/);
   await expect(page.locator('#formation-khmer-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Khmer&age=4$/);
   await expect(page.locator(`#formation-${HUSSAR_ID}`)).toBeVisible();
 
@@ -148,16 +148,16 @@ test('高棉三路线旧锚点单向落地、中性入口、三签切换且全�
   const tabs = result.getByRole('tab');
   await expect(tabs).toHaveCount(3);
   for (const [index, title] of TITLES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
-  await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(page.getByTestId('formations-page').locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-${HALBERDIER_ID}`)).toHaveText(HALBERDIER_TITLE);
-  await expect(page.locator('.formation-weakness p')).toHaveText(HALBERDIER_WEAKNESS);
-  await expect(page.locator(`#formation-${HALBERDIER_ID}-unit-359`)).toHaveText('长戟兵');
-  await expect(page.locator(`#formation-${HALBERDIER_ID}-unit-542`)).toHaveText('重型弩炮');
+  await expect(page.locator('.fm-weakness-text')).toHaveText(HALBERDIER_WEAKNESS);
+  await expect(page.locator(`#formation-${HALBERDIER_ID}-roster-unit-359`)).toContainText('长戟兵');
+  await expect(page.locator(`#formation-${HALBERDIER_ID}-roster-unit-542`)).toContainText('重型弩炮');
 
   await tabs.nth(1).click();
   await expect(page).toHaveURL(tabUrl(ELEPHANT_ID));
-  await expect(page.locator('.formation-weakness p')).toHaveText(ELEPHANT_WEAKNESS);
+  await expect(page.locator('.fm-weakness-text')).toHaveText(ELEPHANT_WEAKNESS);
   await tabs.nth(1).focus();
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
@@ -180,11 +180,11 @@ test('高棉第 1/3 卡共现重型弩炮独立回焦且互不抢焦', async ({ 
     [HALBERDIER_ID, HUSSAR_ID],
   ] as const) {
     await openHash(directRoute(routeId), { ready: `#formation-${routeId}`, viewport });
-    const entity = page.locator(`#formation-${routeId}-unit-542`);
-    const other = page.locator(`#formation-${otherRouteId}-unit-542`);
+    const entity = page.locator(`#formation-${routeId}-roster-unit-542`);
+    const other = page.locator(`#formation-${otherRouteId}-roster-unit-542`);
     await expect(entity).toHaveCount(1);
     await expect(entity).toHaveAttribute('href', '#/unit/542?civ=Khmer');
-    await expect(entity).toHaveText('重型弩炮');
+    await expect(entity).toContainText('重型弩炮');
     await expect(other).toHaveCount(0);
     await entity.scrollIntoViewIfNeeded();
     const scrollY = await page.evaluate(() => window.scrollY);
@@ -241,11 +241,11 @@ test('高棉象兵 41 字与守线 32 字短板双宽双主题完整排版', asy
   ] as const) {
     for (const theme of ['light', 'dark'] as const) {
       await openHash(directRoute(ELEPHANT_ID), { ready: `#formation-${ELEPHANT_ID}`, viewport: { width, height }, theme, waitFonts: true });
-      await expect(page.locator('.formation-weakness p')).toHaveText(ELEPHANT_WEAKNESS);
-      await expect(page.getByTestId('formations-page').locator('.formation-candidate-badge')).toHaveCount(0);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(ELEPHANT_WEAKNESS);
+      await expect(page.getByTestId('formations-page').locator('.fm-pill-candidate')).toHaveCount(0);
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 高棉象兵页无横向溢出`);
       await openHash(directRoute(HALBERDIER_ID), { ready: `#formation-${HALBERDIER_ID}`, viewport: { width, height }, theme, waitFonts: true });
-      await expect(page.locator('.formation-weakness p')).toHaveText(HALBERDIER_WEAKNESS);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(HALBERDIER_WEAKNESS);
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 高棉守线页无横向溢出`);
     }
   }

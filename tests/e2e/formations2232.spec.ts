@@ -20,7 +20,7 @@ test('法兰克 30 名主流程：试换 1/5、省金 10+20、核费与 PK 落�
   await expect(page.getByTestId('fm-tier-gold-high')).toContainText('400 金');
   await expect(page.getByTestId('fm-tier-gold-base')).toContainText('375 金');
   await expect(page.getByTestId('fm-tier-gold-low')).toContainText('350 金');
-  await expect(page.getByTestId('fm-gold-share-pct')).toHaveText('15.625%');
+  await expect(page.getByTestId('fm-tier-share-base')).toHaveText('用金占比 15.625%');
 
   await page.getByTestId('fm-shift-input').fill('5');
   await expect(page).toHaveURL(/k=5/);
@@ -28,12 +28,12 @@ test('法兰克 30 名主流程：试换 1/5、省金 10+20、核费与 PK 落�
   await expect(page.getByTestId('fm-tier-gold-base')).toContainText('375 金');
   await expect(page.getByTestId('fm-tier-gold-low')).toContainText('250 金');
 
-  await page.getByTestId('fm-select-tier-low').click();
+  await page.getByTestId('fm-tier-card-low').click();
   await expect(page).toHaveURL(/tier=low/);
   await expect(page.getByTestId('fm-roster-qty-531')).toContainText('10 名');
   await expect(page.getByTestId('fm-roster-qty-546')).toContainText('20 名');
-  await expect(page.getByTestId('fm-roster-vs-base')).toContainText('少花 125 金');
-  await expect(page.getByTestId('fm-roster-vs-base')).toContainText('多花 125 食');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('较均衡 −125 金');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByTestId('fm-batch-cost-toggle').click();
   await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
@@ -77,7 +77,7 @@ test('图皮整批余出流程：k=1 仅两档与建议步长 2、k=4 省金 11+
 
   await page.getByTestId('fm-shift-input').fill('4');
   await expect(page.getByTestId('fm-tier-card-high')).toHaveCount(1);
-  await page.getByTestId('fm-select-tier-low').click();
+  await page.getByTestId('fm-tier-card-low').click();
   await expect(page.getByTestId('fm-roster-qty-2581')).toContainText('11 名');
   await expect(page.getByTestId('fm-roster-qty-359')).toContainText('19 名');
   await expect(page.getByTestId('fm-batch-total-food')).toContainText('665 食');
@@ -239,8 +239,8 @@ test('付费解锁门控、马普切 1380 估算降级、二类越界与三类�
     theme: 'light',
   });
   await expect(page.locator('#fm-train-total')).toHaveCount(0);
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.locator('#fm-production-confirm')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  await expect(page.locator('#fm-production-confirm')).toBeDisabled();
   await expect(page.getByTestId('fm-queue-unlock-5')).toContainText('需先研究化学');
 
   await page.getByTestId('fm-assume-unlock-47').click();
@@ -259,8 +259,8 @@ test('付费解锁门控、马普切 1380 估算降级、二类越界与三类�
   await page.getByTestId('fm-cost-tech-1380').click();
   await expect(page.getByTestId('fm-batch-estimate')).toBeVisible();
   await expect(page.locator('#fm-train-total')).toHaveCount(0);
-  await expect(page.locator('#fm-duel')).toBeVisible();
-  await expect(page.locator('#fm-production-confirm')).toBeVisible();
+  await expect(page.locator('#fm-duel')).toBeEnabled();
+  await expect(page.locator('#fm-production-confirm')).toBeEnabled();
 
   // 二类原位越界：n=30, k=5 改 n=8 触发原位报错（不弹坏链横幅）
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=8&k=5', {
@@ -293,7 +293,8 @@ test('1280/390/360 浅深双主题核心态、展开核费与弹层态 Axe WCAG 
   for (const viewport of [DESKTOP, MOBILE, { width: 360, height: 844 }]) {
     for (const theme of ['light', 'dark'] as const) {
       await openHash(url, { ready: '[data-testid="fm-gold-tiers-panel"]', viewport, theme, waitFonts: true });
-      await page.getByTestId('fm-batch-cost-toggle').click();
+      const batchToggle = page.getByTestId('fm-batch-cost-toggle');
+      if ((await batchToggle.getAttribute('aria-expanded')) !== 'true') await batchToggle.click();
       await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
       await applyTheme(page, theme);
       const label = `${viewport.width}px ${theme}`;
@@ -305,6 +306,12 @@ test('1280/390/360 浅深双主题核心态、展开核费与弹层态 Axe WCAG 
         tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
         label: `${label} 主态+核费展开 Axe`,
       });
+
+      await batchToggle.click();
+      await expect(page.getByTestId('fm-batch-cost-details')).toBeHidden();
+      await expect(page.getByTestId('fm-batch-cost-details')).toHaveJSProperty('offsetHeight', 0);
+      await batchToggle.click();
+      await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
 
       if (viewport.width !== 360) {
         await page.locator('#fm-production-confirm').click();

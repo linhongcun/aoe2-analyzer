@@ -151,7 +151,6 @@ async function expectTabOrder(page: Page): Promise<void> {
   await expect(tabs).toHaveCount(3);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
-    await expect(tabs.nth(index).locator('.formation-tab-age')).toHaveText(route.age);
   }
 }
 
@@ -163,33 +162,39 @@ async function expectRouteCard(page: Page, route: HindustaniRoute): Promise<void
   await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${route.id}`);
-  await expect(result.locator('.formation-candidate-badge')).toHaveCount(0);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
-  await expect(panel.locator('.formation-age-badge')).toContainText(route.age);
-  await expect(panel.locator('.formation-block > h4').first()).toHaveText(route.mainHeading);
-  const choices = panel.locator('.formation-choice');
+  await expect(panel.locator('[aria-current="step"]')).toContainText(route.age);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(route.choiceCount);
-  await expect(panel.locator('.formation-choice-head small')).toHaveCount(route.defaultCount);
+  const activeUnits = route.id === HANDCANNON_ID ? [...route.units] : route.id === CAMEL_GHULAM_ID ? [route.units[0]] : [route.units[0], route.units[1]];
   if (route.id === CAMEL_GHULAM_ID || route.id === ESCORT_ID) {
-    await expect(choices.nth(0).locator('.formation-choice-head small')).toHaveText('默认');
-    await expect(choices.nth(1).locator('.formation-choice-head small')).toHaveCount(0);
+    await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(choices.nth(0)).toContainText(route.id === CAMEL_GHULAM_ID ? route.units[0].zh : route.units[1].zh);
+    await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    await expect(choices.nth(1)).toContainText(route.id === CAMEL_GHULAM_ID ? route.units[1].zh : route.units[2].zh);
   }
-  if (route.id === ESCORT_ID) await expect(panel.locator('.formation-choice-title')).toHaveText('择一搭档（按局势选一组，不同时必出）');
-  const entityIds = await panel.locator('.formation-entity').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual(route.units.map(({ id }) => `formation-${route.id}-unit-${id}`));
+  const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
+  expect(entityIds).toEqual(activeUnits.map(({ id }) => `formation-${route.id}-roster-unit-${id}`));
   expect(new Set(entityIds).size).toBe(entityIds.length);
-  for (const unit of route.units) {
-    await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toHaveAttribute('href', `#/unit/${unit.id}?civ=Hindustanis`);
-    await expect(page.locator(`#formation-${route.id}-unit-${unit.id}`)).toContainText(unit.zh);
+  for (const unit of activeUnits) {
+    await expect(page.locator(`#formation-${route.id}-roster-unit-${unit.id}`)).toHaveAttribute('href', `#/unit/${unit.id}?civ=Hindustanis`);
+    await expect(page.locator(`#formation-${route.id}-roster-unit-${unit.id}`)).toContainText(unit.zh);
   }
-  await expect(panel.locator('.formation-weakness p')).toHaveText(route.weakness);
-  await expect(panel.locator('#fm-duel')).toHaveCount(0);
-  await expect(panel.locator('#fm-production-confirm, [data-testid="fm-unlock-gate-card"]')).toHaveCount(1);
+  await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  await expect(panel.locator('#fm-duel')).toBeDisabled();
+  expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  const unlockGate = panel.locator('[data-testid="fm-unlock-gate-card"]');
+  const unlockGateCount = await unlockGate.count();
+  expect(unlockGateCount).toBeLessThanOrEqual(1);
+  if (unlockGateCount > 0) await expect(panel.locator('#fm-production-confirm')).toBeDisabled();
 }
 
 async function expectReadableCardText(page: Page, route: HindustaniRoute, label: string): Promise<void> {
   const panel = page.getByTestId('formation-route-panel');
-  for (const locator of [panel.locator(`#formation-${route.id}`), panel.locator('.formation-weakness p')]) {
+  for (const locator of [panel.locator(`#formation-${route.id}`), panel.locator('.fm-weakness-text')]) {
     const metrics = await locator.evaluate((el) => {
       const style = getComputedStyle(el);
       return {
@@ -215,9 +220,15 @@ async function pickUnitInDialog(page: Page, trigger: string, label: string, quer
   await expect(dialog).toHaveCount(0);
 }
 
-async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: { id: number; zh: string }, useTabUrl = false): Promise<void> {
+async function expectEntityRoundTrip(
+  page: Page,
+  route: HindustaniRoute,
+  unit: { id: number; zh: string },
+  useTabUrl = false,
+  returnPattern?: RegExp,
+): Promise<void> {
   const initialActions = await readActionHrefs(page);
-  const entity = page.locator(`#formation-${route.id}-unit-${unit.id}`);
+  const entity = page.locator(`#formation-${route.id}-roster-unit-${unit.id}`);
   await expect(entity).toHaveCount(1);
   await expect(entity).toHaveAttribute('href', `#/unit/${unit.id}?civ=Hindustanis`);
   await entity.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
@@ -226,7 +237,7 @@ async function expectEntityRoundTrip(page: Page, route: HindustaniRoute, unit: {
   await expect(page.locator('#unit h1')).toContainText(unit.zh);
   expect(new URL(page.url()).hash).toBe(`#/unit/${unit.id}?civ=Hindustanis`);
   await page.goBack();
-  await expect(page).toHaveURL(useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id), { timeout: 10_000 });
+  await expect(page).toHaveURL(returnPattern ?? (useTabUrl ? tabRoutePattern(route.id) : routePattern(route.id)), { timeout: 10_000 });
   await expect(entity).toBeFocused({ timeout: 10_000 });
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
@@ -290,7 +301,7 @@ test('印度斯坦三锚点单向落地、中性入口、三签顺序与三张�
   await page.getByTestId('civ-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Hindustanis$/);
   await expect(page.locator('#formation-hindustanis-feudal-scouts')).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Hindustanis&age=4(?:&unlock=\d+)?$/);
   await expect(page.locator(`#formation-${HANDCANNON_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
@@ -316,28 +327,44 @@ test('印度斯坦跨卡同名单位资料后退均精准回焦本卡实体且�
   await tabs.nth(1).click();
   await expectRouteCard(page, ROUTES[1]);
   await expectEntityRoundTrip(page, ROUTES[1], { id: 207, zh: '帝王骆驼兵' }, true);
-  await tabs.nth(1).click();
-  await expectRouteCard(page, ROUTES[1]);
-  await expectEntityRoundTrip(page, ROUTES[1], { id: 1749, zh: '精锐古拉姆' }, true);
+  await expect(page.locator(`#formation-${CAMEL_GHULAM_ID}-roster-unit-1749`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=1749/);
+  await expectEntityRoundTrip(
+    page,
+    ROUTES[1],
+    { id: 1749, zh: '精锐古拉姆' },
+    true,
+    new RegExp(`#\\/formations\\?civ=Hindustanis&age=4&route=${CAMEL_GHULAM_ID}&pick=1749$`),
+  );
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
 
   await tabs.nth(2).click();
   await expectRouteCard(page, ESCORT);
   for (const unit of [
     { id: 1749, zh: '精锐古拉姆' },
     { id: 5, zh: '火枪手' },
-    { id: 207, zh: '帝王骆驼兵' },
   ] as const) {
     await expectEntityRoundTrip(page, ESCORT, unit, true);
-    if (unit.id !== 207) {
-      await tabs.nth(2).click();
-      await expectRouteCard(page, ESCORT);
-    }
+    await tabs.nth(2).click();
+    await expectRouteCard(page, ESCORT);
   }
+  await expect(page.locator(`#formation-${ESCORT_ID}-roster-unit-207`)).toHaveCount(0);
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/pick=207/);
+  await expectEntityRoundTrip(
+    page,
+    ESCORT,
+    { id: 207, zh: '帝王骆驼兵' },
+    true,
+    new RegExp(`#\\/formations\\?civ=Hindustanis&age=4&route=${ESCORT_ID}&pick=207$`),
+  );
 });
 
 test('印度斯坦混编 PK 手换帝王骆驼后逐项移除失效科技恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(ESCORT_ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ESCORT_ENEMY_ROUTE, { ready: '[data-testid="fm-unlock-gate-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
   await ensureBatchUnlocked(page);
   await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);
@@ -385,7 +412,7 @@ test('印度斯坦混编 PK 手换帝王骆驼后逐项移除失效科技恢复�
 
 test('印度斯坦混编 PK 手换帝王骆驼后按当前时代科技一键恢复并可重算', async ({ page, openHash }) => {
   test.setTimeout(300_000);
-  await openHash(ESCORT_ENEMY_ROUTE, { ready: '[data-testid="fm-batch-cost-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openHash(ESCORT_ENEMY_ROUTE, { ready: '[data-testid="fm-unlock-gate-card"]', viewport: { width: 1280, height: 900 }, theme: 'light' });
   await ensureBatchUnlocked(page);
   await expect(page.locator('#fm-duel')).toBeVisible({ timeout: 15_000 });
   const initialActions = await readActionHrefs(page);
@@ -493,7 +520,7 @@ test('印度斯坦三卡七组断点浅深主题完整排版、零横溢、数�
         await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);
         await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${label} 数字不折行`);
         await expectUnobscured44Targets(
-          page.locator('[data-testid="formations-result"] :is(button, a.formation-action, a.formation-entity)'),
+          page.locator('[data-testid="formations-result"] :is(button, a.fm-btn, a.fm-roster-unit-link)'),
           `${label} 热区无遮挡且不小于 44×44`,
         );
       }

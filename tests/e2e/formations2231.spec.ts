@@ -25,7 +25,7 @@ async function expectCivAndAgeInViewport(page: Page, label: string) {
   const check = await page.evaluate(() => {
     const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
     const civEl = document.getElementById('formations-civ-picker');
-    const ageEl = document.querySelector<HTMLElement>('[data-testid="formations-age-picker"]');
+    const ageEl = document.querySelector<HTMLElement>('[data-testid^="fm-tri-age-"][aria-current="step"]');
     if (!civEl || !ageEl) return { ok: false, reason: 'missing controls' };
     const civRect = civEl.getBoundingClientRect();
     const ageRect = ageEl.getBoundingClientRect();
@@ -34,7 +34,8 @@ async function expectCivAndAgeInViewport(page: Page, label: string) {
         civRect.top >= topbarBottom - 1 &&
         civRect.bottom <= window.innerHeight + 1 &&
         ageRect.top >= topbarBottom - 1 &&
-        ageRect.bottom <= window.innerHeight + 1,
+        ageRect.top < window.innerHeight - 1 &&
+        ageRect.bottom > topbarBottom + 1,
       scrollY: window.scrollY,
       topbarBottom,
       civTop: civRect.top,
@@ -62,14 +63,13 @@ test('文明详情首次与返回再新进均可见文明和时代；来源恢�
     await expect(page.getByTestId('fm-restore-origin')).toHaveCount(0);
 
     // 改时代并选大类敌情，核对「已修改」「恢复带入」与返回按钮仍指向法兰克
-    await page.getByTestId('formations-age-picker').getByRole('radio', { name: '帝王', exact: true }).click();
+    await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4$/);
     await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('fm-quick-kind-rush').click();
     await expect(page).toHaveURL(/kind=rush/);
     await expect(page.getByTestId('fm-origin-modified')).toHaveText('已修改');
-    await expect(page.getByTestId('fm-origin-changed')).toContainText('时代');
-    await expect(page.getByTestId('fm-origin-changed')).toContainText('敌情');
+    await expect(page.getByTestId('fm-origin-changed')).toHaveCount(0);
     await expect(page.getByTestId('fm-origin-back')).toContainText('返回法兰克详情');
 
     await page.getByTestId('fm-restore-origin').click();
@@ -109,7 +109,7 @@ test('文明详情首次与返回再新进均可见文明和时代；来源恢�
   await expect(page.locator('#fm-production-confirm')).toHaveCount(0);
 });
 
-test('三时代预览绝不改地址或测算，真正切代显式告知重置且一次后退可回原条件', async ({ page, openHash }) => {
+test('当前格不重置，真正切代显式告知重置且一次后退可回原条件与折叠态', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await page.addInitScript(() => {
     const copied: string[] = [];
@@ -133,57 +133,50 @@ test('三时代预览绝不改地址或测算，真正切代显式告知重置�
   const initialProdHref = await readConfirmedProductionHref(page);
 
   await expect(page.getByTestId('fm-tri-age-3')).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByTestId('fm-tri-preview-badge-2')).toHaveText('预览 · 不计入本次测算');
-  await expect(page.getByTestId('fm-tri-preview-badge-4')).toHaveText('预览 · 不计入本次测算');
+  await expect(page.locator('[aria-current="step"]')).toHaveCount(1);
+  await expect(page.getByTestId('fm-tri-preview-badge-2')).toHaveCount(0);
+  await expect(page.getByTestId('fm-tri-preview-toggle-2')).toHaveCount(0);
 
-  // 同时展开封建与帝王预览，核对 URL / 历史 / 复制链接 / 双测算链接全不变，并校验按钮可访问名称与 WCAG 2.1 A/AA 零违规
-  const toggle2 = page.getByTestId('fm-tri-preview-toggle-2');
-  const toggle4 = page.getByTestId('fm-tri-preview-toggle-4');
-  await expect(toggle2).toHaveText('查看条件');
-  await expect(toggle2).toHaveAttribute('aria-label', /查看条件/);
-  await toggle2.click();
-  await expect(page.getByTestId('fm-tri-preview-body-2')).toBeVisible();
-  await toggle4.click();
-  await expect(page.getByTestId('fm-tri-preview-body-4')).toBeVisible();
-  for (const toggle of [toggle2, toggle4]) {
-    const visibleText = (await toggle.innerText()).trim();
-    const ariaLabel = (await toggle.getAttribute('aria-label')) ?? '';
-    expect(visibleText).toBe('收起预览');
-    expect(ariaLabel).toContain(visibleText);
-  }
-  await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
-  await expectAxeClean(page, {
-    include: '[data-testid="formations-page"]',
-    tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-    label: '三时代双预览展开态 Axe WCAG 2A/2AA/2.1A/2.1AA',
-  });
+  const batchToggle = page.getByTestId('fm-batch-cost-toggle');
+  const researchToggle = page.getByTestId('fm-cost-notes-toggle');
+  if ((await batchToggle.getAttribute('aria-expanded')) !== 'true') await batchToggle.click();
+  if ((await researchToggle.getAttribute('aria-expanded')) !== 'true') await researchToggle.click();
+  await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
+  await expect(page.getByTestId('fm-cost-notes-body')).toBeVisible();
+
+  // 点击当前时代格是无操作：URL / 历史 / 复制链接 / 双测算链接全不变。
+  await page.getByTestId('fm-tri-age-3').click();
   expect(new URL(page.url()).hash).toBe(initialHash);
   expect(await page.evaluate(() => window.history.length)).toBe(initialHistoryLen);
   expect(await page.locator('#fm-duel').getAttribute('href')).toBe(initialDuelHref);
   expect(await readConfirmedProductionHref(page)).toBe(initialProdHref);
+  await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
+  await expectAxeClean(page, {
+    include: '[data-testid="formations-page"]',
+    tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    label: '唯一时代步骤条 Axe WCAG 2A/2AA/2.1A/2.1AA',
+  });
 
   await page.getByTestId('formation-copy-link').click();
   const copied = await page.evaluate(() => (window as unknown as { __copied2231: string[] }).__copied2231);
   expect(copied.at(-1)).toContain('civ=Britons&age=3');
 
-  // 「返回当前路线」聚焦当前路线标题，URL 不变
-  await page.getByTestId('fm-tri-return-current-4').click();
-  await expect(page.locator('#formation-britons-castle-crossbow-pikeman')).toBeFocused();
-  expect(new URL(page.url()).hash).toBe(initialHash);
-
-  // 点击「切换到帝王时代」真正切代：重置敌情、播报提示、无默认 PK、生产切至帝王首路
-  await page.getByTestId('fm-tri-switch-4').click();
+  // 点击另一时代真正切代：重置敌情、播报提示、禁用空对手 PK，生产切至帝王首路。
+  await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=4$/);
-  await expect(page.getByTestId('fm-switch-notice')).toContainText('已切换到帝王时代。切换后将重置路线、对手、调整、研究、人数和生产建筑。');
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.getByTestId('fm-switch-notice')).toContainText('已切换到帝王时代。已重置路线、对手、调整、研究、人数和生产建筑。');
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
   const impProd = await readConfirmedProductionHref(page);
   expect(impProd).toContain('age=4');
   expect(impProd).toContain('492%3A87%3A1');
 
-  // 一次后退回到切代前的跨代敌情条件
+  // 一次后退回到切代前的跨代敌情条件，并恢复两处折叠态。
   await page.goBack();
   expect(new URL(page.url()).hash).toBe(initialHash);
-  await expect(page.locator('#fm-duel')).toHaveCount(1);
+  await expect(page.locator('#fm-duel')).toBeEnabled();
+  await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
+  await expect(page.getByTestId('fm-cost-notes-body')).toBeVisible();
 });
 
 test('未知对手不暗填日本/满科，限制在按钮之前可读，快捷大类/示例/只测所见均须主动选用', async ({ page, openHash }) => {
@@ -194,21 +187,24 @@ test('未知对手不暗填日本/满科，限制在按钮之前可读，快捷�
     viewport: MOBILE,
     theme: 'light',
   });
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
-  await expect(page.getByTestId('fm-takeaway-unknown-enemy')).toContainText('尚未确认对手主力');
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(page.getByTestId('fm-empty-duel-hint')).toHaveText('尚未确认对手主力，请先填写敌情。');
   expect(await readConfirmedProductionHref(page)).toContain('rows=531%3A82%3A1%2C546%3A101%3A1');
 
   // 快捷单击大类卡：仍不自动生成 PK，须主动点「选用这个示例」
   await page.getByTestId('fm-quick-kind-rush').click();
   await expect(page).toHaveURL(/kind=rush/);
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  await expect(page.getByTestId('fm-empty-duel-hint')).toHaveText('只知道对手类型。选用具名示例后才能试算。');
   await page.getByTestId('fm-use-example').click();
-  await expect(page.locator('#fm-duel')).toHaveCount(1);
+  await expect(page.locator('#fm-duel')).toBeEnabled();
   const duel = decodeMixedDuel(queryFromHref((await page.locator('#fm-duel').getAttribute('href'))!));
   expect(duel.input.a.techs).toEqual([]);
   expect(duel.input.b.techs).toEqual([]);
   await page.getByTestId('fm-remove-example').click();
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
 
   // 西西里巨投限制在测算按钮之前可读
   await openHash('/formations?civ=Sicilians&age=4&route=sicilians-serjeant-light-cavalry&kind=skirm&eg=1', {
@@ -229,9 +225,9 @@ test('PK 与生产原位改数后返回，恢复展开态、滚动位置与可�
     const costToggle = page.getByTestId('fm-cost-notes-toggle');
     if ((await costToggle.getAttribute('aria-expanded')) !== 'true') await costToggle.click();
     await expect(costToggle).toHaveAttribute('aria-expanded', 'true');
-    const previewToggle = page.getByTestId('fm-tri-preview-toggle-3');
-    if ((await previewToggle.getAttribute('aria-expanded')) !== 'true') await previewToggle.click();
-    await expect(previewToggle).toHaveAttribute('aria-expanded', 'true');
+    const batchToggle = page.getByTestId('fm-batch-cost-toggle');
+    if ((await batchToggle.getAttribute('aria-expanded')) !== 'true') await batchToggle.click();
+    await expect(batchToggle).toHaveAttribute('aria-expanded', 'true');
 
     // 点进混编 PK 并原地改首行数量 10 -> 12（触发 MixedDuel replace 改参），然后浏览器后退
     await page.locator('#fm-duel').scrollIntoViewIfNeeded();
@@ -247,7 +243,7 @@ test('PK 与生产原位改数后返回，恢复展开态、滚动位置与可�
     await expect(page.locator('#fm-duel')).toBeFocused({ timeout: 10_000 });
     await expect(page.locator('#fm-duel')).toHaveAttribute('data-return-focus', '1');
     await expect(costToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(previewToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(batchToggle).toHaveAttribute('aria-expanded', 'true');
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
     // 原卡仍为 10 名（测算页改数不回写）
     const restoredDuel = decodeMixedDuel(queryFromHref((await page.locator('#fm-duel').getAttribute('href'))!));
@@ -268,7 +264,7 @@ test('PK 与生产原位改数后返回，恢复展开态、滚动位置与可�
     await expect(page.locator('#fm-production-confirm')).toBeFocused({ timeout: 10_000 });
     await expect(page.locator('#fm-production-confirm')).toHaveAttribute('data-return-focus', '1');
     await expect(costToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(previewToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(batchToggle).toHaveAttribute('aria-expanded', 'true');
   }
 });
 
@@ -280,13 +276,11 @@ test('360 / 390 / 1280 浅深双主题 Axe WCAG 2A/2AA/2.1A/2.1AA 0 违规、零
       await openHash(url, { ready: '#fm-duel', viewport, theme, waitFonts: true });
       const helpToggle = page.getByTestId('fm-help-toggle');
       if ((await helpToggle.getAttribute('aria-expanded')) !== 'true') await helpToggle.click();
-      const previewToggle = page.getByTestId('fm-tri-preview-toggle-3');
-      if ((await previewToggle.getAttribute('aria-expanded')) !== 'true') await previewToggle.click();
-      await expect(page.getByTestId('fm-tri-preview-body-3')).toBeVisible();
-      const visibleText = (await previewToggle.innerText()).trim();
-      const ariaLabel = (await previewToggle.getAttribute('aria-label')) ?? '';
-      expect(visibleText).toBe('收起预览');
-      expect(ariaLabel).toContain(visibleText);
+      const researchToggle = page.getByTestId('fm-cost-notes-toggle');
+      if ((await researchToggle.getAttribute('aria-expanded')) !== 'true') await researchToggle.click();
+      await expect(page.getByTestId('fm-cost-notes-body')).toBeVisible();
+      await expect(researchToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(researchToggle).toHaveAttribute('aria-controls', /cost-notes/);
       await applyTheme(page, theme);
       const label = `${viewport.width}px ${theme}`;
       await expectNoHorizontalOverflow(page, `${label} 无横溢`);
@@ -298,7 +292,7 @@ test('360 / 390 / 1280 浅深双主题 Axe WCAG 2A/2AA/2.1A/2.1AA 0 违规、零
         label: `${label} Axe`,
       });
       const tooSmall = await page
-        .locator('[data-testid="formations-page"] :is(button, a.formation-action, a.fm-unit-link, a.fm-origin-link)')
+        .locator('[data-testid="formations-page"] :is(button, a, input)')
         .evaluateAll((els) =>
           els
             .filter((el) => {

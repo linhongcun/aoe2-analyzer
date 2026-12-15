@@ -1,13 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  pickCiv,
-  test,
-} from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, pickCiv, test } from './fixtures';
 import { openProductionViaConfirm } from './helpers/formationActions';
 
 const CIVS = JSON.parse(readFileSync(new URL('../../data/game/civs.json', import.meta.url), 'utf8')) as { en: string; zh: string }[];
@@ -117,7 +109,11 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await expect(fallback).toContainText('请手动复制');
   const input = fallback.locator('input');
   await expect(input).toBeFocused();
-  const sel = await input.evaluate((el) => ({ s: (el as HTMLInputElement).selectionStart, e: (el as HTMLInputElement).selectionEnd, n: (el as HTMLInputElement).value.length }));
+  const sel = await input.evaluate((el) => ({
+    s: (el as HTMLInputElement).selectionStart,
+    e: (el as HTMLInputElement).selectionEnd,
+    n: (el as HTMLInputElement).value.length,
+  }));
   expect(sel).toEqual({ s: 0, e: sel.n, n: sel.n });
 
   // ?tab=formations#techtree 与 #history 保留并规范具体锚点，不误跳 /formations
@@ -147,7 +143,7 @@ test('冷开文明页零阵容分包请求；旧链直达后实体回焦不被�
   const routeHeading = page.locator('#formation-armenians-composite-bowman-infantry');
   await expect(routeHeading).toBeVisible();
   await expect(routeHeading).toBeFocused();
-  const firstEntity = page.locator('[data-testid="formation-route-panel"] .formation-entity').first();
+  const firstEntity = page.locator('[data-testid="formation-route-panel"] .fm-roster-unit-link').first();
   const entityId = await firstEntity.getAttribute('id');
   expect(entityId).toBeTruthy();
   await firstEntity.click();
@@ -232,16 +228,14 @@ test('维京末卡到瓦兰吉人双宽连续切换稳定性、双主题 Axe 与
       await expectNoHorizontalOverflow(page, `${viewport.width}px ${theme} 无横向溢出`);
       await expectNoWrappedNums(page, '[data-testid="formations-page"]', `${viewport.width}px ${theme} 数字不折行`);
       await expectAxeClean(page, { include: '[data-testid="formations-page"]', label: `${viewport.width}px ${theme} Axe` });
-      const tooSmall = await page
-        .locator('[data-testid="formations-page"] :is(button, a.formation-action, a.formation-entity)')
-        .evaluateAll((els) =>
-          els
-            .filter((el) => {
-              const r = el.getBoundingClientRect();
-              return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
-            })
-            .map((el) => (el.textContent ?? '').trim()),
-        );
+      const tooSmall = await page.locator('[data-testid="formations-page"] :is(button, a)').evaluateAll((els) =>
+        els
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
+          })
+          .map((el) => (el.textContent ?? '').trim()),
+      );
       expect(tooSmall, `${viewport.width}px ${theme} 热区 ≥ 44×44`).toEqual([]);
     }
   }
@@ -270,19 +264,25 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
       await page.goto(`./#/civ/${civ.en}#formation-${route.id}`);
       await expect.poll(() => new URL(page.url()).hash).toBe(`#/formations?civ=${civ.en}&route=${route.id}`);
       await expect(page.locator(`#formation-${route.id}`)).toBeVisible({ timeout: 4_000 });
-      const sameAgeRoutes = routes.filter((item) => item.age === route.age);
-      if (sameAgeRoutes.length > 1) {
+      const sameAgeRoutes = routes.filter((item) => item.age === route.age && item.candidate !== true);
+      if (route.candidate === true) {
+        await expect(page.locator(`#formation-tab-${route.id}`)).toHaveCount(0);
+        await expect(page.getByTestId('formation-route-panel').locator('.fm-pill-candidate')).toHaveCount(1);
+      } else if (sameAgeRoutes.length > 1) {
         await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
       } else {
         await expect(page.locator('[role="tab"]')).toHaveCount(0);
       }
       await expect(page.locator('.formation-weakness')).toContainText('核心短板');
       await expect(page.locator('.formation-weakness')).toContainText(route.weakness);
-      await expect(page.locator('#fm-duel')).toHaveCount(0);
       const unlockGateCount = await page.getByTestId('fm-unlock-gate-card').count();
       if (unlockGateCount > 0) {
-        await expect(page.locator('#fm-production-confirm')).toHaveCount(0);
+        await expect(page.locator('#fm-duel')).toBeDisabled();
+        expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
+        await expect(page.locator('#fm-production-confirm')).toBeDisabled();
       } else {
+        await expect(page.locator('#fm-duel')).toBeDisabled();
+        expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
         await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
       }
       checked++;
