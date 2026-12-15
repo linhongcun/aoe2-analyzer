@@ -111,8 +111,9 @@
 .formations-page .fm-origin-modified {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
-  padding: 2px 9px;
+  min-height: 20px;
+  padding: 1px 8px;
+  line-height: 18px;
   border-radius: var(--radius-pill);
   background: var(--color-warn-soft);
   color: var(--color-warn);

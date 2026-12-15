@@ -61,13 +61,17 @@ test('文明详情首次与返回再新进均可见文明和时代；来源恢�
     await expect(page.getByTestId('fm-origin-source')).toContainText('来自文明详情 · 法兰克');
     await expect(page.getByTestId('fm-origin-back')).toContainText('返回法兰克详情');
     await expect(page.getByTestId('fm-restore-origin')).toHaveCount(0);
+    const originHeight = async () => page.getByTestId('fm-origin-bar').evaluate((el) => el.getBoundingClientRect().height);
+    const initialOriginHeight = await originHeight();
 
     // 改时代并选大类敌情，核对「已修改」「恢复带入」与返回按钮仍指向法兰克
     await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4$/);
     await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeVisible({ timeout: 15_000 });
+    expect(await originHeight(), `${viewport.width}px 首次修改来源条不顶推`).toBeCloseTo(initialOriginHeight, 1);
     await page.getByTestId('fm-quick-kind-rush').click();
     await expect(page).toHaveURL(/kind=rush/);
+    expect(await originHeight(), `${viewport.width}px 敌情修改来源条不顶推`).toBeCloseTo(initialOriginHeight, 1);
     await expect(page.getByTestId('fm-origin-modified')).toHaveText('已修改');
     await expect(page.getByTestId('fm-origin-changed')).toHaveCount(0);
     await expect(page.getByTestId('fm-origin-back')).toContainText('返回法兰克详情');
