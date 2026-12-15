@@ -1,9 +1,9 @@
 /**
  * 「步骤清单」页签左栏主内容：
- * 按开始时已达时代分组、全部/关键节点筛选、自动跟随、同刻多步标识、四段收支分离（步骤开始/待付及缺口/已付/当前可用）、
+ * 按开始时已达时代分组、全部/关键节点筛选、同刻多步标识、四段收支分离（步骤开始/待付及缺口/已付/当前可用）、
  * 独立子事件定位与首步开局收支对账（完整保留开局收支组件）。
  */
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { BuildOrder } from '../../../domain/buildOrder';
@@ -17,18 +17,9 @@ import { RowSegs } from '../RowSegs';
 import { TimelineSegmentList } from '../TimelineChart';
 import { AGE_FULL_ZH } from '../timelineChartModel';
 import { stepEntities, villagerGroups } from '../timelineFollowups';
-import {
-  mmss,
-  noteParts,
-  prereqDetail,
-  ROW_SEG_MAX,
-  rowSegments,
-  segLabel,
-  type TimelineView,
-} from '../timelineModel';
+import { mmss, noteParts, prereqDetail, ROW_SEG_MAX, rowSegments, segLabel, type TimelineView } from '../timelineModel';
 import { OpeningLedgerSection } from './OpeningLedgerSection';
 import { SandboxStepFinance } from './SandboxStepFinance';
-import type { SandboxPracticeStepDecoration } from './sandboxPracticeTypes';
 
 const EPS = 1e-6;
 
@@ -43,7 +34,6 @@ export interface SandboxStepListProps {
   readonly selectedStepIndex: number | null;
   readonly focusedStep: SandboxOrderedStepItem | null;
   readonly filter: SandboxStepFilter;
-  readonly autoFollow: boolean;
   readonly currentStock: Readonly<Stock>;
   readonly openingLedger: OpeningLedgerSummary | null;
   readonly depletedSteps?: {
@@ -53,11 +43,8 @@ export interface SandboxStepListProps {
     readonly enclosedKind?: EnclosedKind;
   };
   readonly onFilterChange: (filter: SandboxStepFilter) => void;
-  readonly onAutoFollowChange: (follow: boolean) => void;
   readonly onSelectStep: (stepIndex: number | null) => void;
   readonly onSeekKeepStep: (sec: number, announce: string) => void;
-  readonly practiceDecoration?: SandboxPracticeStepDecoration;
-  readonly curveCommitNonce?: number;
   readonly onCurveAnchorRelease?: () => void;
 }
 
@@ -73,21 +60,16 @@ export function SandboxStepList(props: SandboxStepListProps) {
     selectedStepIndex,
     focusedStep,
     filter,
-    autoFollow,
     currentStock,
     openingLedger,
     depletedSteps,
     onFilterChange,
-    onAutoFollowChange,
     onSelectStep,
     onSeekKeepStep,
-    practiceDecoration,
-    curveCommitNonce = 0,
     onCurveAnchorRelease,
   } = props;
 
   const listWrapRef = useRef<HTMLDivElement | null>(null);
-  const seenCurveCommitNonceRef = useRef(curveCommitNonce);
   const releaseCurveAnchor = () => onCurveAnchorRelease?.();
   const selectStepFromList = (stepIndex: number | null) => {
     releaseCurveAnchor();
@@ -102,16 +84,13 @@ export function SandboxStepList(props: SandboxStepListProps) {
     onSeekKeepStep(sec, announce);
   };
   const badSteps = useMemo(() => new Set(timeline.steps.filter((s) => s.anomalies.length > 0).map((s) => s.index)), [timeline.steps]);
-  const visibleSteps = useMemo(
-    () => (filter === 'key' ? orderedSteps.filter((s) => s.isKeyNode) : orderedSteps),
-    [orderedSteps, filter],
-  );
+  const visibleSteps = useMemo(() => (filter === 'key' ? orderedSteps.filter((s) => s.isKeyNode) : orderedSteps), [orderedSteps, filter]);
   const visibleIndexSet = useMemo(() => new Set(visibleSteps.map((s) => s.stepIndex)), [visibleSteps]);
 
   const activeHighlightIndex = selectedStepIndex ?? focusedStep?.stepIndex ?? null;
   const hiddenSelectedItem =
     activeHighlightIndex !== null && !visibleIndexSet.has(activeHighlightIndex)
-      ? orderedSteps.find((s) => s.stepIndex === activeHighlightIndex) ?? null
+      ? (orderedSteps.find((s) => s.stepIndex === activeHighlightIndex) ?? null)
       : null;
 
   const ageGroups = useMemo(() => {
@@ -124,33 +103,6 @@ export function SandboxStepList(props: SandboxStepListProps) {
     return groups;
   }, [visibleSteps]);
 
-  // 自动跟随当前高亮步
-  useEffect(() => {
-    if (seenCurveCommitNonceRef.current !== curveCommitNonce) {
-      seenCurveCommitNonceRef.current = curveCommitNonce;
-      return;
-    }
-    if (!autoFollow || practiceDecoration || activeHighlightIndex === null) return;
-    const el = listWrapRef.current?.querySelector<HTMLElement>(`[data-step="${activeHighlightIndex}"] .tl-step`);
-    if (!el) return;
-    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [autoFollow, practiceDecoration, activeHighlightIndex, curveCommitNonce]);
-
-  useEffect(() => {
-    const current = practiceDecoration?.currentStepIndex;
-    if (!autoFollow || current === null || current === undefined) return;
-    const wrap = listWrapRef.current;
-    const el = wrap?.querySelector<HTMLElement>(`[data-step="${current}"] .tl-step`);
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!wrap || !el || reduce || !window.matchMedia('(min-width: 961px)').matches) return;
-    const wr = wrap.getBoundingClientRect();
-    const er = el.getBoundingClientRect();
-    if (er.top >= wr.top + 8 && er.bottom <= wr.bottom - 8) return;
-    wrap.scrollBy({ top: er.top - wr.top - Math.max(24, (wr.height - er.height) / 2), behavior: 'smooth' });
-  }, [autoFollow, practiceDecoration?.currentStepIndex]);
-
   const handleRowKeyDown = (e: KeyboardEvent<HTMLButtonElement>, stepIndex: number) => {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -159,24 +111,12 @@ export function SandboxStepList(props: SandboxStepListProps) {
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    if (practiceDecoration) onAutoFollowChange(false);
     const pos = visibleSteps.findIndex((s) => s.stepIndex === stepIndex);
     if (pos < 0) return;
     const delta = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
     const next = visibleSteps[Math.max(0, Math.min(visibleSteps.length - 1, pos + delta))];
     if (!next) return;
     listWrapRef.current?.querySelector<HTMLButtonElement>(`[data-step="${next.stepIndex}"] .tl-step`)?.focus();
-  };
-
-  const scrollToActiveRow = () => {
-    if (activeHighlightIndex === null) return;
-    releaseCurveAnchor();
-    if (hiddenSelectedItem) changeFilterFromList('all');
-    requestAnimationFrame(() => {
-      const el = listWrapRef.current?.querySelector<HTMLElement>(`[data-step="${activeHighlightIndex}"] .tl-step`);
-      el?.scrollIntoView({ block: 'center' });
-      el?.focus({ preventScroll: true });
-    });
   };
 
   const lastStep = orderedSteps[orderedSteps.length - 1] ?? null;
@@ -194,19 +134,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
   }, [orderedSteps]);
 
   return (
-    <div
-      ref={listWrapRef}
-      className="sbx-steps-wrap"
-      data-testid="sbx-step-list"
-      onWheel={() => {
-        releaseCurveAnchor();
-        if (autoFollow) onAutoFollowChange(false);
-      }}
-      onTouchStart={() => {
-        releaseCurveAnchor();
-        if (practiceDecoration && autoFollow) onAutoFollowChange(false);
-      }}
-    >
+    <div ref={listWrapRef} className="sbx-steps-wrap" data-testid="sbx-step-list" onWheel={releaseCurveAnchor} onTouchStart={releaseCurveAnchor}>
       <div className="sbx-steps-toolbar">
         <div className="sbx-filter-seg" role="radiogroup" aria-label="步骤筛选" onKeyDown={radioKeyboard}>
           {(
@@ -225,30 +153,14 @@ export function SandboxStepList(props: SandboxStepListProps) {
                 tabIndex={on ? 0 : -1}
                 className={`sbx-filter-btn${on ? ' is-on' : ''}`}
                 data-testid={`sbx-filter-${opt.id}`}
-                onClick={() => { if (practiceDecoration) onAutoFollowChange(false); changeFilterFromList(opt.id); }}
+                onClick={() => changeFilterFromList(opt.id)}
               >
                 {opt.label}
               </button>
             );
           })}
         </div>
-        <div className="sbx-toolbar-right">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoFollow}
-            className={`sbx-follow-switch${autoFollow ? ' is-on' : ''}`}
-            data-testid="sbx-autofollow-switch"
-            onClick={() => { releaseCurveAnchor(); onAutoFollowChange(!autoFollow); }}
-          >
-            <span>{practiceDecoration ? '跟随任务' : '自动跟随'}</span>
-          </button>
-          {!autoFollow && activeHighlightIndex !== null && (
-            <button type="button" className="sbx-return-row-btn num nw" onClick={scrollToActiveRow}>
-              回到第 {activeHighlightIndex + 1} 步
-            </button>
-          )}
-        </div>
+        <p className="sbx-steps-readonly-note">确定性推演结果，仅供方案分析与比较</p>
       </div>
 
       {filter === 'key' && (
@@ -269,9 +181,9 @@ export function SandboxStepList(props: SandboxStepListProps) {
               if (!hiddenSelectedItem) return;
               changeFilterFromList('all');
               requestAnimationFrame(() => {
-                listWrapRef.current
-                  ?.querySelector<HTMLElement>(`[data-step="${hiddenSelectedItem.stepIndex}"] .tl-step`)
-                  ?.scrollIntoView({ block: 'center' });
+                const el = listWrapRef.current?.querySelector<HTMLElement>(`[data-step="${hiddenSelectedItem.stepIndex}"] .tl-step`);
+                el?.scrollIntoView({ block: 'center' });
+                el?.focus({ preventScroll: true });
               });
             }}
           >
@@ -279,8 +191,6 @@ export function SandboxStepList(props: SandboxStepListProps) {
           </button>
         </div>
       )}
-
-      {practiceDecoration?.recoveryStrip}
 
       {ageGroups.map((grp) => (
         <section key={grp.age} className="sbx-age-group" aria-label={AGE_FULL_ZH[grp.age]}>
@@ -293,23 +203,20 @@ export function SandboxStepList(props: SandboxStepListProps) {
               const isSelected = selectedStepIndex === i;
               const isCurrentHighlight = activeHighlightIndex === i;
               const siblings = item.sameTickTotal > 1 ? (sameTickByGroup.get(item.sameTickGroupKey) ?? []) : [];
-              const practiceRecord = practiceDecoration?.recordByStepIndex[i];
-              const practiceClass = practiceDecoration ? `${practiceRecord ? ' is-practice-recorded' : practiceDecoration.currentStepIndex === i ? ' is-practice-current' : ' is-practice-future'}${item.timePrecision === 'approx' ? ' is-practice-time-approx' : ''}` : '';
-
               return (
                 <li
                   key={i}
                   data-step={i}
                   data-start-at={item.startAtSec}
                   data-same-tick-group={item.sameTickGroupKey}
-                  className={`${badSteps.has(i) ? 'is-bad' : ''}${isSelected ? ' is-sel' : ''}${isCurrentHighlight && !isSelected ? ' is-cur' : ''}${practiceClass}`}
+                  className={`${badSteps.has(i) ? 'is-bad' : ''}${isSelected ? ' is-sel' : ''}${isCurrentHighlight && !isSelected ? ' is-cur' : ''}`}
                   data-selected={isSelected ? 'true' : undefined}
                 >
                   <button
                     type="button"
                     className="tl-step"
                     onKeyDown={(e) => handleRowKeyDown(e, i)}
-                    onClick={() => { if (practiceDecoration) onAutoFollowChange(false); selectStepFromList(isSelected ? null : i); }}
+                    onClick={() => selectStepFromList(isSelected ? null : i)}
                     aria-expanded={isSelected}
                   >
                     <span className="tl-num i">{item.displayStepNo}</span>
@@ -365,8 +272,6 @@ export function SandboxStepList(props: SandboxStepListProps) {
                     )}
                   </button>
 
-                  {practiceDecoration?.renderAfterRow(item)}
-
                   {isSelected && (
                     <div role="region" aria-label={`第 ${item.displayStepNo} 步详情`} className="tl-detail sbx-step-detail">
                       {i === 0 && openingLedger && <OpeningLedgerSection ledger={openingLedger} core={core} />}
@@ -383,7 +288,13 @@ export function SandboxStepList(props: SandboxStepListProps) {
                                 type="button"
                                 className={`sbx-sib-btn num nw${sib.stepIndex === i ? ' is-on' : ''}`}
                                 aria-pressed={sib.stepIndex === i}
-                                onClick={() => { if (practiceDecoration) onAutoFollowChange(false); selectStepFromList(sib.stepIndex); }}
+                                onClick={() => {
+                                  if (!visibleIndexSet.has(sib.stepIndex)) changeFilterFromList('all');
+                                  selectStepFromList(sib.stepIndex);
+                                  requestAnimationFrame(() => {
+                                    listWrapRef.current?.querySelector<HTMLElement>(`[data-step="${sib.stepIndex}"] .tl-step`)?.focus({ preventScroll: true });
+                                  });
+                                }}
                               >
                                 第 {sib.displayStepNo} 步
                               </button>
@@ -429,7 +340,10 @@ export function SandboxStepList(props: SandboxStepListProps) {
 
                       <div className="sbx-detail-meta">
                         <span>
-                          人口 <b className="tl-num">{s.pop.used}/{s.pop.cap}</b>
+                          人口{' '}
+                          <b className="tl-num">
+                            {s.pop.used}/{s.pop.cap}
+                          </b>
                         </span>
                         <span>
                           步始分民：食 <b className="tl-num">{item.stepVillagers.food}</b> · 木 <b className="tl-num">{item.stepVillagers.wood}</b> · 金{' '}
@@ -442,18 +356,14 @@ export function SandboxStepList(props: SandboxStepListProps) {
                         <div className="tl-entities">
                           {stepEntities(st).map((ref) => (
                             <Link className="ulink" key={`${ref.kind}-${ref.id}`} to={`/${ref.kind}/${ref.id}`}>
-                              {(ref.kind === 'unit'
-                                ? core.unitById[ref.id]
-                                : ref.kind === 'tech'
-                                  ? core.techById[ref.id]
-                                  : core.buildingById[ref.id])?.zh ?? `${ref.kind} ${ref.id}`}
+                              {(ref.kind === 'unit' ? core.unitById[ref.id] : ref.kind === 'tech' ? core.techById[ref.id] : core.buildingById[ref.id])?.zh ??
+                                `${ref.kind} ${ref.id}`}
                             </Link>
                           ))}
                         </div>
                       )}
 
-                      {rowSegments(s.anomalies, s.researchAt !== undefined ? { from: s.startAt, to: s.researchAt } : undefined).length >
-                        ROW_SEG_MAX && (
+                      {rowSegments(s.anomalies, s.researchAt !== undefined ? { from: s.startAt, to: s.researchAt } : undefined).length > ROW_SEG_MAX && (
                         <span className="note" data-t="seg-all">
                           {rowSegments(s.anomalies, s.researchAt !== undefined ? { from: s.startAt, to: s.researchAt } : undefined)
                             .map((x) => segLabel(x, v.tOut))
@@ -513,7 +423,11 @@ export function SandboxStepList(props: SandboxStepListProps) {
                   {g.map((event, idx) => (
                     <li key={`${event.from}-${event.to}-${event.tcSlot ?? 0}-${idx}`}>
                       <button type="button" onClick={() => selectStepFromList(event.step)}>
-                        村民 {idx + 1} · <span className="nw">约 {mmss(event.from)}–{mmss(event.to)}</span> · 第 {event.step + 1} 步
+                        村民 {idx + 1} ·{' '}
+                        <span className="nw">
+                          约 {mmss(event.from)}–{mmss(event.to)}
+                        </span>{' '}
+                        · 第 {event.step + 1} 步
                       </button>
                     </li>
                   ))}

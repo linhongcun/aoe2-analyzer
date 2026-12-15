@@ -24,6 +24,8 @@ import { planDraft, previewSteadyState, recommendationsFromResult, stripDraftOve
 
 export type SandboxReplayState = 'idle' | 'solving' | 'ready' | 'error';
 
+type PendingUrlWrite = { readonly query: string; readonly navigationType: 'PUSH' | 'REPLACE' };
+
 export function computeSandboxReplayState(state: {
   hasError: boolean;
   isSolving: boolean;
@@ -106,6 +108,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [initialSolveDone, setInitialSolveDone] = useState(false);
   const didCleanInitialHerd = useRef(false);
   const lastUrl = useRef(sp.toString());
+  const pendingUrlWrites = useRef<PendingUrlWrite[]>([]);
   const solveToken = useRef(0);
   const resultGenRef = useRef(0);
   const lastSolveRef = useRef<{ input: CustomBuildDraft; options: ExecuteSolveOptions } | null>(null);
@@ -135,26 +138,25 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     openingDraftErrorsRef.current = hasErrors;
   }, []);
 
-  const writeUrl = useCallback(
-    (nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
-      const query = encodeCustomBuildQuery(nextDraft, {
-        generated,
-        unknown: unknownRef.current,
-        preservedFutureParams: preservedFutureRef.current,
-      });
-      const replace = options.replace ?? true;
-      const currentQuery = spRef.current.toString();
-      const stateUnchanged = options.preserveLocationState === undefined || Object.is(options.preserveLocationState, locationStateRef.current);
-      if (replace && query === currentQuery && stateUnchanged) {
-        lastUrl.current = query;
-        return;
-      }
+  const writeUrl = useCallback((nextDraft: CustomBuildDraft, generated: boolean, options: { replace?: boolean; preserveLocationState?: unknown } = {}) => {
+    const query = encodeCustomBuildQuery(nextDraft, {
+      generated,
+      unknown: unknownRef.current,
+      preservedFutureParams: preservedFutureRef.current,
+    });
+    const replace = options.replace ?? true;
+    const writeNavigationType: PendingUrlWrite['navigationType'] = replace ? 'REPLACE' : 'PUSH';
+    const currentQuery = spRef.current.toString();
+    const stateUnchanged = options.preserveLocationState === undefined || Object.is(options.preserveLocationState, locationStateRef.current);
+    if (replace && query === currentQuery && stateUnchanged) {
       lastUrl.current = query;
-      const state = options.preserveLocationState;
-      setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
-    },
-    [],
-  );
+      return;
+    }
+    pendingUrlWrites.current = [...pendingUrlWrites.current.filter((item) => item.query !== query), { query, navigationType: writeNavigationType }].slice(-12);
+    lastUrl.current = query;
+    const state = options.preserveLocationState;
+    setSpRef.current(query, state !== undefined ? { replace, state } : { replace });
+  }, []);
 
   const syncMapInUrl = useCallback(
     (nextMapId: string | null) => {
@@ -352,7 +354,17 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   useEffect(() => {
     if (hasPendingParentClean(sp)) return;
     const current = sp.toString();
-    if (current === lastUrl.current) return;
+    if (current === lastUrl.current) {
+      const consumedWriteIndex = pendingUrlWrites.current.findIndex((item) => item.query === current);
+      if (consumedWriteIndex >= 0) pendingUrlWrites.current.splice(0, consumedWriteIndex + 1);
+      return;
+    }
+    const pendingWriteIndex = pendingUrlWrites.current.findIndex((item) => item.query === current && item.navigationType === navigationType);
+    if (pendingWriteIndex >= 0) {
+      pendingUrlWrites.current.splice(0, pendingWriteIndex + 1);
+      lastUrl.current = current;
+      return;
+    }
     const prev = lastUrl.current;
     const pendingInitialSolve = initial.hasPlanKeys && !didInitialSolve.current;
     const isCivOnlyReplace = navigationType === 'REPLACE' && !pendingInitialSolve && onlyCivDiffers(prev, current);
@@ -433,7 +445,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   }, [sp, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone]);
 
   const updateDraft = useCallback(
-    (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean } = {}) => {
+    (
+      mutate: (draft: CustomBuildDraft) => CustomBuildDraft,
+      options: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean } = {},
+    ) => {
       const prevHerd = draftRef.current.herd;
       const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
       const herdChanged = reconciled.draft.herd !== prevHerd;
@@ -519,10 +534,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [updateDraft],
   );
 
-  const preview = useMemo(
-    () => previewSteadyState(ctx, draft, { hasMapRequestError: mapRequestError !== null }),
-    [ctx, draft, mapRequestError],
-  );
+  const preview = useMemo(() => previewSteadyState(ctx, draft, { hasMapRequestError: mapRequestError !== null }), [ctx, draft, mapRequestError]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
   const pendingInitialReplay = initial.hasPlanKeys && !initialSolveDone && !bundle && !hasPendingParentClean(sp);
   const replayState: SandboxReplayState = computeSandboxReplayState({

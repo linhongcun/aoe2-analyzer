@@ -56,7 +56,10 @@ async function geom(page: Page): Promise<Geom> {
       top: r.top,
       doc: r.top + window.scrollY,
       readH: read.height,
-      clock: (document.querySelector<HTMLInputElement>('[data-testid="sbx-clock-input"]')?.value ?? ''),
+      clock:
+        document.querySelector<HTMLInputElement>('[data-testid="sbx-clock-input"]')?.value ??
+        document.querySelector('#sbx-panel-steps')?.getAttribute('data-current-clock') ??
+        '',
       baseH: base?.height ?? 0,
       resH: res?.height ?? 0,
       upperText: `${document.querySelector('[data-testid="sbx-base-clock"]')?.textContent ?? ''}|${document.querySelector('[data-testid="sbx-recon-closing"]')?.textContent ?? ''}`,
@@ -253,9 +256,6 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
     ] as const) {
       await selectTab(page, tabName);
       if (tabId === 'steps') {
-        const follow = page.getByTestId('sbx-autofollow-switch');
-        if ((await follow.getAttribute('aria-checked')) !== 'true') await follow.click();
-        await expect(follow).toHaveAttribute('aria-checked', 'true');
         await page.getByTestId('sbx-filter-all').click();
         await page.locator('[data-step="19"] .tl-step').click();
         await expect(page.locator('[data-step="19"]')).toHaveAttribute('data-selected', 'true');
@@ -326,7 +326,10 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
     };
     const cdp = await context.newCDPSession(page);
     const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', x = 0, y = 0) => {
-      await cdp.send('Input.dispatchTouchEvent', type === 'touchEnd' || type === 'touchCancel' ? { type, touchPoints: [] } : { type, touchPoints: [{ x, y, id: 1 }] });
+      await cdp.send(
+        'Input.dispatchTouchEvent',
+        type === 'touchEnd' || type === 'touchCancel' ? { type, touchPoints: [] } : { type, touchPoints: [{ x, y, id: 1 }] },
+      );
     };
 
     await openMobile();
@@ -385,8 +388,6 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
   test('R1-P1 桌面 1280 只看关键节点：曲线落定后步骤折叠块与曲线卡零重叠', async ({ page, openHash }) => {
     await openHash(HARASS_ROUTE, { ready: '[data-testid="timeline-chart"]', viewport: { width: 1280, height: 800 }, waitFonts: true });
     await selectTab(page, '步骤清单');
-    const follow = page.getByTestId('sbx-autofollow-switch');
-    if ((await follow.getAttribute('aria-checked')) !== 'true') await follow.click();
     await page.getByTestId('sbx-filter-key').click();
     const firstRow = page.locator('.tl-steps li[data-step]').first();
     await firstRow.locator('.tl-step').click();
@@ -401,7 +402,7 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
     await page.waitForTimeout(100);
     const after = await geom(page);
     expect(Math.abs(after.top - before.top), '关键筛选落定 SVG 视口纵坐标').toBeLessThanOrEqual(1);
-    expect(Math.abs(after.scrollY - before.scrollY), '关键筛选落定无 autoFollow 抢滚').toBeLessThanOrEqual(0.011);
+    expect(Math.abs(after.scrollY - before.scrollY), '关键筛选落定无自动抢滚').toBeLessThanOrEqual(0.011);
     expectStepsOverlapClean(await readStepsOverlapGeom(page), '1280 关键筛选落定');
     await expect(page.getByTestId('sbx-hidden-step-bar')).toBeVisible();
     await page.waitForTimeout(420);
@@ -419,8 +420,6 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
     await page.goto(normalizeHashUrl(HARASS_ROUTE));
     await expect(page.locator('[data-testid="timeline-chart"]')).toBeVisible({ timeout: 15_000 });
     await selectTab(page, '步骤清单');
-    const follow = page.getByTestId('sbx-autofollow-switch');
-    if ((await follow.getAttribute('aria-checked')) !== 'true') await follow.click();
     await centerCurve(page);
     const box = await page.locator('svg.tlc-svg').boundingBox();
 
@@ -429,14 +428,14 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
     await page.waitForTimeout(100);
     const afterTap = await geom(page);
     expect(Math.abs(afterTap.top - beforeTap.top), '390 点按落定 SVG 视口纵坐标').toBeLessThanOrEqual(1);
-    expect(Math.abs(afterTap.scrollY - beforeTap.scrollY), '390 点按落定无 autoFollow 抢滚').toBeLessThanOrEqual(0.011);
+    expect(Math.abs(afterTap.scrollY - beforeTap.scrollY), '390 点按落定无自动抢滚').toBeLessThanOrEqual(0.011);
     expectStepsOverlapClean(await readStepsOverlapGeom(page), '390 点按落定');
 
     await page.getByTestId('tlc-unlock').tap();
     await page.waitForTimeout(100);
     const afterUnlock = await geom(page);
     expect(Math.abs(afterUnlock.top - afterTap.top), '390 解锁 SVG 视口纵坐标').toBeLessThanOrEqual(1);
-    expect(Math.abs(afterUnlock.scrollY - afterTap.scrollY), '390 解锁无 autoFollow 抢滚').toBeLessThanOrEqual(0.011);
+    expect(Math.abs(afterUnlock.scrollY - afterTap.scrollY), '390 解锁无自动抢滚').toBeLessThanOrEqual(0.011);
     expectStepsOverlapClean(await readStepsOverlapGeom(page), '390 解锁');
     expect(await page.evaluate(() => document.activeElement === document.querySelector('.tlc-svg-wrap')), '解锁按钮回焦画布').toBe(true);
     await expect(page.getByTestId('tlc-sr-live')).toHaveText('已解除时刻锁定，恢复默认里程碑读数');

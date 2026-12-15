@@ -1,36 +1,39 @@
+import { useMemo } from 'react';
+import type { BuildTimeline } from '../../../domain/buildSim';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
-import type { SandboxNarrativeState } from '../../../domain/sandboxReadingModel';
-import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
+import { resolveTimelineKeyMarkers } from './sandboxTimelineMarkers';
 import { SandboxTimePlayer } from './SandboxTimePlayer';
 import type { SandboxReadingState } from './useSandboxReadingState';
 
 export function SandboxResultTimePlayer({
   reading,
   canPlay,
-  sameTickSiblings,
-  narrative,
+  timeline,
+  firstCombatUnitAt,
 }: {
   readonly reading: SandboxReadingState;
   readonly canPlay: boolean;
-  readonly sameTickSiblings: readonly SandboxOrderedStepItem[];
-  readonly narrative: SandboxNarrativeState;
+  readonly timeline: BuildTimeline | null;
+  readonly firstCombatUnitAt: number | null;
 }) {
   const firstStep = reading.orderedSteps[0];
   const lastStep = reading.orderedSteps[reading.orderedSteps.length - 1];
+  const keyMarkers = useMemo(
+    () => resolveTimelineKeyMarkers(timeline, reading.plan.effectiveEndSec, firstCombatUnitAt),
+    [timeline, reading.plan.effectiveEndSec, firstCombatUnitAt],
+  );
   return (
     <SandboxTimePlayer
       currentTenth={reading.currentTenth}
       displayTenth={reading.displayTenth}
       effectiveEndTenth={reading.plan.effectiveEndTenth}
-      isHoverPreview={reading.hoverTenth !== null && reading.playback !== 'playing' && !reading.isCursorLocked}
+      selectedStepIndex={reading.selectedStepIndex}
       playback={reading.playback}
       rate={reading.rate}
       canPlay={canPlay}
       canStepPrev={Boolean(firstStep && (reading.currentTenth > firstStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== firstStep.stepIndex)))}
       canStepNext={Boolean(lastStep && (reading.currentTenth < lastStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== lastStep.stepIndex)))}
-      activeStep={reading.focusedStep}
-      sameTickSiblings={sameTickSiblings}
-      narrative={narrative}
+      keyMarkers={keyMarkers}
       onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
       onPause={() => reading.pause(`已暂停在 ${formatSandboxClock(reading.currentSec)}`)}
       onTogglePlay={reading.togglePlay}
@@ -38,7 +41,6 @@ export function SandboxResultTimePlayer({
       onStepPrev={() => reading.stepBy('prev')}
       onStepNext={() => reading.stepBy('next')}
       onRateChange={reading.setRate}
-      onSelectStep={(idx) => reading.selectStep(idx, { seekToStart: true })}
     />
   );
 }

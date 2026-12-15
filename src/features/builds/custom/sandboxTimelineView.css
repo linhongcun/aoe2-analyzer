@@ -1,4 +1,4 @@
-/* 沙盘单方案同刻阅读视图：五定位里程碑、双栏 Grid、共用时间播放器、基地状态、滚动核账与步骤清单。
+/* 沙盘单方案同刻阅读视图：五定位里程碑、全宽单栏阅读区、基地状态、滚动核账与步骤清单。
  * 全部颜色走 tokens.css 语义令牌，零硬编码色。 */
 
 #builds.pane .sbx-edit-return-bar {
@@ -121,10 +121,10 @@
   min-height: 44px;
   width: 100%;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-bad);
+  border: 1px solid var(--color-warn);
   border-radius: var(--radius-md);
-  background: var(--color-bad-soft);
-  color: var(--color-bad);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
   font-size: var(--fs-sm);
   font-weight: 600;
   text-align: left;
@@ -171,6 +171,23 @@
 #builds.pane .sbx-summary-details[open] .sbx-summary-toggle .ic {
   transform: rotate(180deg);
 }
+#builds.pane .sbx-summary-preview {
+  display: inline-flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px var(--space-8);
+  min-width: 0;
+  margin-inline: var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+#builds.pane .sbx-summary-preview-item {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #builds.pane .sbx-summary-details .cbo-summary-grid {
   padding: 0 var(--space-3) var(--space-3);
   margin: 0;
@@ -179,6 +196,7 @@
 /* 视图切换页签 */
 #builds.pane .sbx-view-tabs {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1);
@@ -202,36 +220,18 @@
   white-space: nowrap;
 }
 #builds.pane .sbx-tab-btn.is-on {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-accent);
+  border-color: var(--color-selected);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
   box-shadow: var(--shadow-1);
 }
 
-/* 主阅读双栏 Grid（零 flex-basis 空洞） */
-#builds.pane .sbx-read-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--space-5);
-  align-items: start;
-}
+/* 全宽单栏阅读区 */
 #builds.pane .sbx-read-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
-}
-#builds.pane .sbx-player-col {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-@media (min-width: 961px) and (min-height: 831px) {
-  #builds.pane .sbx-player-col {
-    position: sticky;
-    top: 78px;
-    max-height: calc(100dvh - 96px);
-    overflow-y: auto;
-  }
 }
 
 /* 通用卡片 */
@@ -263,481 +263,6 @@
   font-size: var(--fs-xs);
   color: var(--color-muted);
 }
-#builds.pane .sbx-kicker {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--color-muted);
-}
-
-/* 右栏播放器 */
-#builds.pane .sbx-player-head,
-#builds.pane .sbx-now-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-play-state,
-#builds.pane .sbx-phase-pill,
-#builds.pane .sbx-age-pill,
-#builds.pane .sbx-clock-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
-}
-#builds.pane .sbx-play-state.is-playing {
-  background: var(--color-good-soft);
-  color: var(--color-good);
-}
-#builds.pane .sbx-play-state.is-hover {
-  background: var(--color-link-soft);
-  color: var(--color-link);
-}
-#builds.pane .sbx-clock-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-clock-edit {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-#builds.pane .sbx-clock-input {
-  width: 8.2ch;
-  min-height: 44px;
-  padding: 2px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-#builds.pane .sbx-clock-input.is-invalid {
-  border-color: var(--color-bad);
-}
-#builds.pane .sbx-clock-sep {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-clock-go {
-  min-height: 44px;
-  min-width: 56px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 700;
-}
-#builds.pane .sbx-clock-err {
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--color-bad);
-}
-
-/* 方案进度滑轨：touch-action: pan-y + 44px 触区 */
-#builds.pane .sbx-slider {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 8px;
-  cursor: pointer;
-  touch-action: pan-y;
-  user-select: none;
-}
-#builds.pane .sbx-slider:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-#builds.pane .sbx-slider-track {
-  position: relative;
-  width: 100%;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-control);
-}
-#builds.pane .sbx-slider-fill {
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-}
-#builds.pane .sbx-slider-thumb {
-  position: absolute;
-  top: 50%;
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--color-accent);
-  border-radius: 50%;
-  background: var(--color-surface);
-  transform: translate(-50%, -50%);
-  box-shadow: var(--shadow-1);
-}
-
-#builds.pane .sbx-transport-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-#builds.pane .sbx-tbtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 6px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-#builds.pane .sbx-tbtn.is-primary {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-#builds.pane .sbx-tbtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-#builds.pane .sbx-rate-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-rate-lbl {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-rate-seg {
-  display: inline-flex;
-  gap: 4px;
-}
-#builds.pane .sbx-rate-btn {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
-#builds.pane .sbx-rate-btn.is-on {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-}
-
-/* 现在做 / 接下来 */
-#builds.pane .sbx-now-title {
-  font-size: var(--fs-body);
-  color: var(--color-text);
-}
-#builds.pane .sbx-now-detail {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--color-text-2);
-}
-#builds.pane .sbx-focus-clock-btn {
-  display: none;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-#builds.pane .sbx-same-tick-bar,
-#builds.pane .sbx-detail-sametick {
-  display: grid;
-  gap: 6px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
-}
-#builds.pane .sbx-same-tick-btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#builds.pane .sbx-sib-btn {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-#builds.pane .sbx-sib-btn.is-on {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-#builds.pane .sbx-next-box {
-  display: grid;
-  gap: 6px;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-line);
-}
-#builds.pane .sbx-next-btn {
-  display: grid;
-  gap: 2px;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  text-align: left;
-}
-#builds.pane .sbx-next-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-#builds.pane .sbx-next-meta {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-next-empty {
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-
-/* 此刻的基地 */
-#builds.pane .sbx-base-head-left {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-link-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-accent);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
-#builds.pane .sbx-base-step-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  font-size: var(--fs-sm);
-}
-#builds.pane .sbx-base-step-tag {
-  font-weight: 700;
-  color: var(--color-accent);
-}
-#builds.pane .sbx-base-delta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
-}
-#builds.pane .sbx-base-section {
-  display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-line);
-}
-#builds.pane .sbx-sec-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-sec-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--color-text);
-}
-#builds.pane .sbx-sec-meta {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-vil-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: var(--space-2);
-}
-#builds.pane .sbx-vil-bucket {
-  display: grid;
-  gap: 6px;
-  padding: var(--space-2);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-}
-#builds.pane .sbx-vil-bucket.is-zero {
-  opacity: 0.65;
-}
-#builds.pane .sbx-vil-bucket-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  font-size: var(--fs-xs);
-}
-#builds.pane .sbx-vil-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  align-items: center;
-}
-#builds.pane .sbx-vil-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-#builds.pane .sbx-vil-more {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-bldg-cols {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-#builds.pane .sbx-bldg-group {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-}
-#builds.pane .sbx-sub-kicker {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--color-muted);
-}
-#builds.pane .sbx-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#builds.pane .sbx-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--fs-xs);
-}
-#builds.pane .sbx-chip.is-accent {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-soft);
-}
-#builds.pane .sbx-chip.is-warn {
-  border-color: var(--color-warn);
-  background: var(--color-warn-soft);
-}
-#builds.pane .sbx-army-rows {
-  display: grid;
-  gap: 6px;
-}
-#builds.pane .sbx-army-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-}
-#builds.pane .sbx-army-name {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-}
-#builds.pane .sbx-army-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#builds.pane .sbx-army-pill {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-#builds.pane .sbx-army-pill.is-accent {
-  border-color: var(--color-accent-border);
-  color: var(--color-accent);
-}
-#builds.pane .sbx-army-pill.is-warn {
-  border-color: var(--color-warn);
-  color: var(--color-warn);
-}
-#builds.pane .sbx-scout-note,
-#builds.pane .sbx-muted-empty {
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-instant-box {
-  display: grid;
-  gap: 6px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-}
-#builds.pane .sbx-instant-list {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 2px;
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
-}
-
 /* 资源库存卡与滚动核账 */
 #builds.pane .sbx-res-grid {
   display: grid;
@@ -914,8 +439,6 @@
   background: var(--color-surface-2);
 }
 #builds.pane .sbx-filter-btn,
-#builds.pane .sbx-follow-switch,
-#builds.pane .sbx-return-row-btn,
 #builds.pane .sbx-reveal-hidden-btn {
   min-height: 44px;
   min-width: 44px;
@@ -928,16 +451,15 @@
   font-weight: 600;
   white-space: nowrap;
 }
-#builds.pane .sbx-filter-btn.is-on,
-#builds.pane .sbx-follow-switch.is-on {
+#builds.pane .sbx-filter-btn.is-on {
   border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
-#builds.pane .sbx-toolbar-right {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+#builds.pane .sbx-steps-readonly-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
 }
 #builds.pane .sbx-hidden-step-bar {
   display: flex;
@@ -997,8 +519,8 @@
 }
 #builds.pane .sbx-subev-btn.is-on {
   border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 #builds.pane .sbx-step-finance {
   display: grid;
@@ -1130,41 +652,42 @@
 }
 
 /* 响应式断点 */
-@media (max-width: 1140px) and (min-width: 961px) {
-  #builds.pane .sbx-read-grid {
-    grid-template-columns: minmax(0, 1fr) 310px;
-    gap: 14px;
-  }
-}
 @media (max-width: 960px) {
-  #builds.pane .sbx-read-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-  #builds.pane .sbx-player-col {
-    order: -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #builds.pane .sbx-read-grid.is-steps-tab > .sbx-player-col .sbx-now-card {
-    min-height: 400px;
-  }
   #builds.pane .sbx-reading-shell {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 720px) {
-  #builds.pane .sbx-player-col {
-    grid-template-columns: minmax(0, 1fr);
+  #builds.pane .sbx-summary-preview {
+    justify-content: flex-end;
   }
-  #builds.pane .sbx-focus-clock-btn {
-    display: inline-flex;
-    align-items: center;
+  #builds.pane .sbx-summary-preview-item-2,
+  #builds.pane .sbx-summary-preview-item-3 {
+    display: none;
+  }
+  #builds.pane .sbx-view-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  #builds.pane .sbx-tab-btn {
+    justify-content: center;
+    padding-inline: var(--space-2);
+  }
+  #builds.pane .sbx-steps-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+  #builds.pane .sbx-filter-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #builds.pane .sbx-steps-readonly-note {
+    justify-self: start;
   }
   #builds.pane .sbx-res-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #builds.pane .sbx-bldg-cols {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 600px) {
@@ -1187,10 +710,21 @@
   #builds.pane .sbx-card-head h4 {
     font-size: 17px;
   }
-  #builds.pane .sbx-clock-input {
-    font-size: 26px;
+}
+@media (max-width: 400px) {
+  #builds.pane .cbo-actions .ic {
+    display: none;
+  }
+  #builds.pane .sbx-bn-jump > .ic:last-child {
+    display: inline-flex;
   }
 }
+@media (max-width: 380px) {
+  #builds.pane .sbx-summary-toggle {
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #builds.pane .sbx-mile-btn,
   #builds.pane .sbx-summary-toggle .ic,

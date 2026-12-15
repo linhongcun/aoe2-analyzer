@@ -6,7 +6,6 @@ import { BuildingIcon, CostView } from '../../../shared/ui/art';
 import { AgePicker } from '../../../shared/ui/AgePicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitOptionPicker, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
-import { hasActiveInAppLeaveDialog } from '../../../shared/utils/inAppLeaveGuard';
 import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
 import {
   buildingShortfalls,
@@ -47,14 +46,13 @@ export function CustomBuildForm({
   updateDraft,
   setTimelineSetting,
   onHorizonInvalidChange,
-  guardHorizonIntent,
 }: CustomBuildFormProps) {
   const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
   const focusRow = (index: number) => {
-    requestAnimationFrame(() => { if (!hasActiveInAppLeaveDialog()) document.getElementById(`cbo-prod-unit-${index}`)?.focus(); });
+    requestAnimationFrame(() => document.getElementById(`cbo-prod-unit-${index}`)?.focus());
   };
   const focusAdd = () => {
-    requestAnimationFrame(() => { if (!hasActiveInAppLeaveDialog()) document.getElementById('cbo-add-production')?.focus(); });
+    requestAnimationFrame(() => document.getElementById('cbo-add-production')?.focus());
   };
   const setRow = (index: number, patch: Partial<ProductionGoalRow>, message?: string) =>
     updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.map((x, i) => (i === index ? { ...x, ...patch } : x)) }), { message });
@@ -503,7 +501,6 @@ export function CustomBuildForm({
         updateDraft={updateDraft}
         setTimelineSetting={setTimelineSetting}
         onHorizonInvalidChange={onHorizonInvalidChange}
-        guardHorizonIntent={guardHorizonIntent}
       />
     </div>
   );

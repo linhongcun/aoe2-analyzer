@@ -1,6 +1,6 @@
 /**
  * 沙盘同刻阅读模型纯领域模块：
- * 原步稳定排序、同刻多步分组、占位到达行判定、前后步导航、五定位里程碑与当前/下一事件叙述。
+ * 原步稳定排序、同刻多步分组、前后步导航与五定位里程碑。
  * 零 React、零 features/、零静态 CORE 依赖。
  */
 import type { BuildOrder } from './buildOrder';
@@ -10,7 +10,6 @@ type BuildStep = BuildOrder['steps'][number];
 import type { SimCashflowEvent } from './buildSimLedgerTypes';
 import type { SimStepActionRecord } from './buildSimObservationTypes';
 import type { TimelineSeriesVillagers } from './buildSimTimelineSeries';
-import { formatSandboxClock } from './sandboxDuelCore';
 import { effectiveTimelineEndSec } from './sandboxSnapshotCore';
 import type { SandboxOrderedStepItem, SandboxStepSubEvent } from './sandboxTimelineContract';
 
@@ -21,26 +20,6 @@ const zeroStock = (): Stock => ({ food: 0, wood: 0, gold: 0, stone: 0 });
 
 const AGE_ZH: Record<2 | 3 | 4, string> = { 2: '封建', 3: '城堡', 4: '帝王' };
 const ECO_SIMPLE_BUILDINGS = new Set([50, 70, 68, 562, 584, 2556]);
-
-/**
- * 识别规划器全部 4 处同构的时代到达占位行（封建/城堡/帝王占位），保留黑暗时代真实推鹿（count > 0）。
- */
-export function isPlaceholderArrivalStep(step: BuildStep): boolean {
-  if (step.phase !== 'feudal' && step.phase !== 'castle' && step.phase !== 'imperial') return false;
-  if (step.actions.length !== 1) return false;
-  const only = step.actions[0]!;
-  return only.type === 'lure' && only.target === 'deer' && only.count === undefined;
-}
-
-/** 判定某一步是否计入可确认步骤分母。 */
-export function isStepConfirmable(step: BuildStep): boolean {
-  if (isPlaceholderArrivalStep(step)) return false;
-  if (step.actions.length === 0) return false;
-  return step.actions.some((a) => {
-    if (a.type === 'lure') return a.target === 'boar' || (a.target === 'deer' && typeof a.count === 'number' && a.count > 0);
-    return true;
-  });
-}
 
 function reachedAgeAtStart(timeline: BuildTimeline, startAt: number): 1 | 2 | 3 | 4 {
   let age: 1 | 2 | 3 | 4 = 1;
@@ -204,7 +183,6 @@ export function buildOrderedStepItems(
       sameTickPos,
       sameTickTotal,
       isKeyNode: isStepKeyNode(boStep, tlStep.anomalies.length > 0),
-      isConfirmable: isStepConfirmable(boStep),
       noteZh: boStep.note ?? '',
       stepVillagers,
       deltaFromPrevStep,
@@ -271,6 +249,10 @@ export function stepNavigationTarget(
   return null;
 }
 
+export function isWithinEffectiveWindow(atSec: number, effectiveEndSec: number): boolean {
+  return atSec <= effectiveEndSec + 1e-6;
+}
+
 export interface SandboxMilestoneItem {
   readonly id: 'click_age' | 'reach_age' | 'first_unit' | 'last_unit' | 'end';
   readonly labelZh: string;
@@ -308,113 +290,4 @@ export function resolveMilestones(params: {
     { id: 'last_unit', labelZh: '末兵', atSec: lastSec, emptyTextZh: noUnitText },
     { id: 'end', labelZh: '终点', atSec: r1(effectiveEndSec), emptyTextZh: '无终点' },
   ];
-}
-
-export interface SandboxNextEventPreview {
-  readonly atSec: number;
-  readonly deltaSec: number;
-  readonly labelZh: string;
-  readonly stepIndex: number | null;
-}
-
-export interface SandboxNarrativeState {
-  readonly phaseTagZh: string | null;
-  readonly currentHeadlineZh: string;
-  readonly currentDetailZh: string;
-  readonly nextEvent: SandboxNextEventPreview | null;
-  readonly atEnd: boolean;
-}
-
-/** 生成右栏「现在做 / 接下来」文字叙述。 */
-export function describeDeltaNarrative(params: {
-  readonly orderedSteps: readonly SandboxOrderedStepItem[];
-  readonly activeStep: SandboxOrderedStepItem | null;
-  readonly timeline: BuildTimeline;
-  readonly currentSec: number;
-  readonly effectiveEndSec: number;
-  readonly firstCombatUnitAt: number | null;
-  readonly lastCombatUnitAt: number | null;
-}): SandboxNarrativeState {
-  const { orderedSteps, activeStep, timeline, currentSec, effectiveEndSec, firstCombatUnitAt, lastCombatUnitAt } = params;
-  const curTenth = toTenth(currentSec);
-  const endTenth = toTenth(effectiveEndSec);
-  const atEnd = curTenth >= endTenth;
-  const lastStep = orderedSteps[orderedSteps.length - 1] ?? null;
-  const landingEndSec = timeline.timelineSeries?.landingEndSec ?? effectiveEndSec;
-  const inHorizonTail = effectiveEndSec > landingEndSec + 0.5 && currentSec > landingEndSec + EPS;
-  const afterLastStep = lastStep !== null && currentSec > lastStep.startAtSec + EPS;
-
-  let phaseTagZh: string | null = null;
-  if (atEnd) phaseTagZh = '已到方案终点';
-  else if (inHorizonTail) phaseTagZh = '延展段';
-  else if (afterLastStep) phaseTagZh = '末步已开始';
-
-  const currentHeadlineZh = atEnd
-    ? '已到方案终点'
-    : activeStep
-      ? `第 ${activeStep.displayStepNo} 步 · ${activeStep.noteZh || '分配与执行'}`
-      : '方案起始';
-
-  let currentDetailZh = '';
-  if (atEnd) {
-    currentDetailZh = timeline.macroTrace ? '已到观察终点，不计未完成的训练。' : '已到本次时间线终点。';
-  } else if (inHorizonTail) {
-    currentDetailZh = '开局步骤已落地，延展段按稳态产线与动态配工继续推进。';
-  } else if (activeStep) {
-    const pendingAct = activeStep.actions.find((a) => a.paidAt === null || a.paidAt > currentSec + EPS);
-    if (pendingAct?.paidAt !== null && pendingAct?.paidAt !== undefined && pendingAct.paidAt <= effectiveEndSec + EPS) {
-      currentDetailZh = `等待实付，将于 ${formatSandboxClock(pendingAct.paidAt)} 扣款执行。`;
-    } else if (activeStep.sameTickTotal > 1) {
-      currentDetailZh = `同刻共 ${activeStep.sameTickTotal} 步（第 ${activeStep.sameTickPos}/${activeStep.sameTickTotal} 步）。`;
-    } else {
-      currentDetailZh = `始于 ${formatSandboxClock(activeStep.startAtSec)}，全局读数取同刻结算后。`;
-    }
-  }
-
-  let nextEvent: SandboxNextEventPreview | null = null;
-  if (!atEnd) {
-    const candidates: SandboxNextEventPreview[] = [];
-    const nextStep = orderedSteps.find((s) => s.startAtTenth > curTenth);
-    if (nextStep && nextStep.startAtSec <= effectiveEndSec + EPS) {
-      candidates.push({
-        atSec: nextStep.startAtSec,
-        deltaSec: r1(nextStep.startAtSec - currentSec),
-        labelZh: `第 ${nextStep.displayStepNo} 步 · ${nextStep.noteZh || '下一步'}`,
-        stepIndex: nextStep.stepIndex,
-      });
-    }
-    if (firstCombatUnitAt !== null && toTenth(firstCombatUnitAt) > curTenth && firstCombatUnitAt <= effectiveEndSec + EPS) {
-      candidates.push({
-        atSec: firstCombatUnitAt,
-        deltaSec: r1(firstCombatUnitAt - currentSec),
-        labelZh: '首个可战单位成军',
-        stepIndex: null,
-      });
-    }
-    if (lastCombatUnitAt !== null && toTenth(lastCombatUnitAt) > curTenth && lastCombatUnitAt <= effectiveEndSec + EPS) {
-      candidates.push({
-        atSec: lastCombatUnitAt,
-        deltaSec: r1(lastCombatUnitAt - currentSec),
-        labelZh: '观察期内末兵成军',
-        stepIndex: null,
-      });
-    }
-    if (effectiveEndSec > landingEndSec + 0.5 && toTenth(landingEndSec) > curTenth) {
-      candidates.push({
-        atSec: landingEndSec,
-        deltaSec: r1(landingEndSec - currentSec),
-        labelZh: '开局落地分界',
-        stepIndex: null,
-      });
-    }
-    candidates.sort((a, b) => a.atSec - b.atSec);
-    nextEvent = candidates[0] ?? {
-      atSec: effectiveEndSec,
-      deltaSec: r1(effectiveEndSec - currentSec),
-      labelZh: '观察终点',
-      stepIndex: null,
-    };
-  }
-
-  return { phaseTagZh, currentHeadlineZh, currentDetailZh, nextEvent, atEnd };
 }

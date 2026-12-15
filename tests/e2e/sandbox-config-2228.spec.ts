@@ -1,4 +1,5 @@
 import {
+  ensureSandboxSummaryOpen,
   applyTheme,
   expect,
   expectNoHorizontalOverflow,
@@ -59,8 +60,7 @@ async function activeFocusHitInfo(page: Page) {
     const rect = el?.getBoundingClientRect();
     const bar = [...document.querySelectorAll<HTMLElement>('.cbo-mobile-actions')].find((x) => x.getClientRects().length > 0)?.getBoundingClientRect();
     const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
-    const isTextInput =
-      el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+    const isTextInput = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
     return {
       testid: el instanceof HTMLElement ? el.getAttribute('data-testid') : null,
       text: el?.textContent?.trim().slice(0, 40) ?? '',
@@ -129,7 +129,12 @@ async function openVisibleSummary(page: Page, openHash: OpenHash, hash: string, 
     await expect(page.locator('[data-testid="cbo-start-editor"], [data-testid="sbx-edit-config-btn"]').first()).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
   } else {
-    await openHash(hash, { ready: '[data-testid="cbo-start-editor"], [data-testid="sbx-edit-config-btn"]', viewport: { width, height }, theme, waitFonts: true });
+    await openHash(hash, {
+      ready: '[data-testid="cbo-start-editor"], [data-testid="sbx-edit-config-btn"]',
+      viewport: { width, height },
+      theme,
+      waitFonts: true,
+    });
   }
   const editBtn = page.getByTestId('sbx-edit-config-btn');
   if ((await editBtn.count()) > 0 && (await editBtn.isVisible())) {
@@ -255,6 +260,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
   test('法兰克双厩摘要 41/42 分列、建筑目录价与结果三时点同源核对', async ({ page, openHash }) => {
     test.setTimeout(90_000);
     await openHash(DOUBLE_STABLE_HASH, { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
+    await ensureSandboxSummaryOpen(page);
 
     const resultGrid = page.locator('.cbo-summary-grid');
     await expect(resultGrid).toContainText('目标稳态 18/5/18/0 · 共 41 人');
@@ -314,6 +320,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await page.getByTestId('cbo-mobile-regenerate').click();
     await expect(page.getByRole('heading', { name: /法兰克 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('cbo-stale-badge')).toHaveCount(0);
+    await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-summary-grid')).toContainText('约 18:22');
     await expect(page.locator('.cbo-actions .cbo-copy')).toBeEnabled();
     await expect(page.getByTestId('cbo-steady-duel-btn')).toBeEnabled();
@@ -333,12 +340,14 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await page.goBack();
     await expect(page.locator('.cbo')).toHaveAttribute('data-sandbox-replay-state', 'ready', { timeout: 20_000 });
     await expect(page.locator('.cbo-result')).toBeVisible();
+    await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-summary-grid')).toContainText('约 18:22');
 
     const replayContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const replay = await replayContext.newPage();
     await replay.goto(`./#${DOUBLE_STABLE_HASH}`);
     await expect(replay.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
+    await ensureSandboxSummaryOpen(replay);
     await expect(replay.locator('.cbo-summary-grid')).toContainText('约 21:06');
     await replay.getByTestId('sbx-edit-config-btn').click();
     await expect(replay.getByTestId('cbo-start-target')).toContainText(`3 人 ${ARROW} 41 人`);
@@ -351,6 +360,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
       ready: '[data-testid="cbo-steady-duel-btn"]',
       viewport: { width: 1280, height: 900 },
     });
+    await ensureSandboxSummaryOpen(page);
 
     await expect(page.locator('.cbo-summary-grid')).toContainText('首批民兵 约 20:12');
     await page.getByTestId('cbo-steady-duel-btn').click();
@@ -369,6 +379,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
       ready: '.cbo-result',
       viewport: { width: 1280, height: 900 },
     });
+    await ensureSandboxSummaryOpen(page);
 
     await expect(page.locator('.cbo-summary-grid')).toContainText('首批渔船 约');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('首渔船');

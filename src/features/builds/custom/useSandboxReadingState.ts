@@ -1,37 +1,26 @@
 /**
  * 沙盘单方案唯一 0.1 秒阅读状态机：
- * 统一驱动沙盘动画、步骤清单、库存账本、经济曲线游标与通用 PK 导出时刻，并托管下游只读桥接。
+ * 统一驱动沙盘动画、步骤清单、库存账本、经济曲线游标与通用 PK 导出时刻。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BuildOrder } from '../../../domain/buildOrder';
 import type { BuildTimeline } from '../../../domain/buildSim';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
-import {
-  buildOrderedStepItems,
-  resolveActiveStepAt,
-  stepNavigationTarget,
-} from '../../../domain/sandboxReadingModel';
+import { buildOrderedStepItems, resolveActiveStepAt, stepNavigationTarget } from '../../../domain/sandboxReadingModel';
 import { effectiveTimelineEndSec } from '../../../domain/sandboxSnapshot';
 import type {
   SandboxOrderedStepItem,
   SandboxPlanIdentity,
   SandboxPlaybackRate,
   SandboxPlaybackStatus,
-  SandboxReadingBridge,
   SandboxReadingSnapshot,
   SandboxReadingTab,
   SandboxStepFilter,
 } from '../../../domain/sandboxTimelineContract';
-import { createSandboxReadingBridge } from './sandboxReadingBridge';
 
+const DEFAULT_PLAYBACK_RATE: SandboxPlaybackRate = 12;
 const toTenth = (sec: number) => Math.max(0, Math.round(sec * 10));
 const clampTenth = (tenth: number, maxTenth: number) => Math.max(0, Math.min(maxTenth, Math.round(tenth)));
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    : false;
-}
 
 export interface UseSandboxReadingStateInput {
   readonly timeline: BuildTimeline | null;
@@ -53,7 +42,6 @@ export interface SandboxReadingState {
   readonly orderedSteps: readonly SandboxOrderedStepItem[];
   readonly currentTenth: number;
   readonly currentSec: number;
-  readonly hoverTenth: number | null;
   readonly displayTenth: number;
   readonly displaySec: number;
   readonly playback: SandboxPlaybackStatus;
@@ -62,15 +50,15 @@ export interface SandboxReadingState {
   readonly selectedStepIndex: number | null;
   readonly focusedStep: SandboxOrderedStepItem | null;
   readonly filter: SandboxStepFilter;
-  readonly autoFollow: boolean;
   readonly liveAnnouncement: string;
   readonly outOfRangeNotice: string | null;
   readonly isCursorLocked: boolean;
-  readonly bridge: SandboxReadingBridge;
   readonly seekSec: (sec: number, opts?: { readonly keepSelectedStep?: boolean; readonly announce?: string; readonly lock?: boolean }) => void;
-  readonly setHoverSec: (sec: number | null) => void;
   readonly unlockCursor: () => void;
-  readonly selectStep: (stepIndex: number | null, opts?: { readonly switchToSteps?: boolean; readonly seekToStart?: boolean; readonly announce?: string }) => void;
+  readonly selectStep: (
+    stepIndex: number | null,
+    opts?: { readonly switchToSteps?: boolean; readonly seekToStart?: boolean; readonly announce?: string },
+  ) => void;
   readonly stepBy: (dir: 'prev' | 'next') => void;
   readonly togglePlay: () => void;
   readonly pause: (announce?: string) => void;
@@ -78,7 +66,6 @@ export interface SandboxReadingState {
   readonly setRate: (rate: SandboxPlaybackRate) => void;
   readonly setActiveTab: (tab: SandboxReadingTab) => void;
   readonly setFilter: (filter: SandboxStepFilter) => void;
-  readonly setAutoFollow: (follow: boolean) => void;
   readonly announce: (text: string) => void;
   readonly notifyOpenDuelModal: () => void;
   readonly notifyEnterEdit: () => void;
@@ -110,8 +97,7 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
   );
 
   const canRestore = Boolean(restoredSnapshot && restoredSnapshot.plan.resultGeneration === resultGeneration);
-  const validInitialUrlStep =
-    urlStep !== null && orderedSteps.some((s) => s.stepIndex === urlStep) ? urlStep : null;
+  const validInitialUrlStep = urlStep !== null && orderedSteps.some((s) => s.stepIndex === urlStep) ? urlStep : null;
   const initialOutOfRange = urlStep !== null && orderedSteps.length > 0 && validInitialUrlStep === null;
 
   const [currentTenth, setCurrentTenth] = useState<number>(() => {
@@ -122,14 +108,11 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     }
     return defaultAnchorTenth;
   });
-  const [hoverTenth, setHoverTenth] = useState<number | null>(null);
   const [isCursorLocked, setIsCursorLocked] = useState<boolean>(() =>
     canRestore && restoredSnapshot ? restoredSnapshot.currentTenth !== defaultAnchorTenth : validInitialUrlStep !== null,
   );
   const [playback, setPlayback] = useState<SandboxPlaybackStatus>('paused');
-  const [rate, setRateState] = useState<SandboxPlaybackRate>(() =>
-    canRestore && restoredSnapshot ? restoredSnapshot.rate : 1,
-  );
+  const [rate, setRateState] = useState<SandboxPlaybackRate>(() => (canRestore && restoredSnapshot ? restoredSnapshot.rate : DEFAULT_PLAYBACK_RATE));
   const [activeTab, setActiveTabState] = useState<SandboxReadingTab>(() => {
     if (canRestore && restoredSnapshot) return restoredSnapshot.activeTab;
     return validInitialUrlStep !== null ? 'steps' : 'animation';
@@ -138,16 +121,9 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     if (canRestore && restoredSnapshot) return restoredSnapshot.selectedStepIndex;
     return validInitialUrlStep;
   });
-  const [filter, setFilter] = useState<SandboxStepFilter>(() =>
-    canRestore && restoredSnapshot ? restoredSnapshot.filter : 'all',
-  );
-  const [autoFollow, setAutoFollow] = useState<boolean>(() =>
-    canRestore && restoredSnapshot ? restoredSnapshot.autoFollow : !prefersReducedMotion(),
-  );
+  const [filter, setFilter] = useState<SandboxStepFilter>(() => (canRestore && restoredSnapshot ? restoredSnapshot.filter : 'all'));
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
-  const [outOfRangeNotice, setOutOfRangeNotice] = useState<string | null>(() =>
-    initialOutOfRange ? '未找到这一步，已返回默认时刻。' : null,
-  );
+  const [outOfRangeNotice, setOutOfRangeNotice] = useState<string | null>(() => (initialOutOfRange ? '未找到这一步，已返回默认时刻。' : null));
 
   const [prevGen, setPrevGen] = useState(resultGeneration);
   const rafRef = useRef<number | null>(null);
@@ -159,16 +135,18 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
   const selectedStepRef = useRef(selectedStepIndex);
   const urlStepRef = useRef(urlStep);
 
-  // 结果代次变化：重算新方案后在渲染期同步重置时刻、步号与播放态
+  // 结果代次变化：重算新方案后在渲染期同步重置时刻、步号、页签与 12× 回放倍速
   if (prevGen !== resultGeneration) {
     setPrevGen(resultGeneration);
     setPlayback('paused');
-    setHoverTenth(null);
+    setRateState(DEFAULT_PLAYBACK_RATE);
+    setFilter('all');
     const validStep = urlStep !== null && orderedSteps.some((s) => s.stepIndex === urlStep) ? urlStep : null;
     if (validStep !== null) {
       const target = orderedSteps.find((s) => s.stepIndex === validStep)!;
+      const nextTenth = clampTenth(target.startAtTenth, effectiveEndTenth);
       setSelectedStepIndex(validStep);
-      setCurrentTenth(clampTenth(target.startAtTenth, effectiveEndTenth));
+      setCurrentTenth(nextTenth);
       setActiveTabState('steps');
       setIsCursorLocked(true);
       setOutOfRangeNotice(null);
@@ -201,15 +179,13 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
       plan,
       currentTenth,
       currentSec: currentTenth / 10,
-      hoverTenth,
       playback: effectivePlayback,
       rate,
       activeTab,
       selectedStepIndex,
       filter,
-      autoFollow,
     }),
-    [plan, currentTenth, hoverTenth, effectivePlayback, rate, activeTab, selectedStepIndex, filter, autoFollow],
+    [plan, currentTenth, effectivePlayback, rate, activeTab, selectedStepIndex, filter],
   );
 
   const snapshotRef = useRef(snapshot);
@@ -235,18 +211,7 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     [stopRaf],
   );
 
-  // 桥接实例（稳定引用，零 render 期 ref 访问）
-  const [managedBridge] = useState(() =>
-    createSandboxReadingBridge({
-      getSnapshot: () => snapshot,
-      getOrderedSteps: () => orderedSteps,
-      pausePreview: () => {},
-      setActiveTab: () => {},
-      revealStepRowWithoutSelecting: () => {},
-    }),
-  );
-
-  // 同步最新 refs 与桥接控制器
+  // 同步最新 refs，并在非播放状态持续保存同方案阅读快照
   useEffect(() => {
     playbackRef.current = effectivePlayback;
     rateRef.current = rate;
@@ -255,46 +220,17 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     urlStepRef.current = urlStep;
     snapshotRef.current = snapshot;
     orderedStepsRef.current = orderedSteps;
-    managedBridge.bindController({
-      getSnapshot: () => snapshotRef.current,
-      getOrderedSteps: () => orderedStepsRef.current,
-      pausePreview: () => {
-        stopRaf();
-        setPlayback((prev) => (prev === 'playing' ? 'paused' : prev));
-      },
-      setActiveTab: (tab) => {
-        stopRaf();
-        setPlayback((prev) => (prev === 'playing' ? 'paused' : prev));
-        setHoverTenth(null);
-        setActiveTabState(tab);
-      },
-      revealStepRowWithoutSelecting: (stepIndex) => {
-        stopRaf();
-        setPlayback((prev) => (prev === 'playing' ? 'paused' : prev));
-        setActiveTabState('steps');
-        setFilter('all');
-        setAutoFollow(false);
-        requestAnimationFrame(() => {
-          const el = document.querySelector<HTMLElement>(`[data-step="${stepIndex}"] .tl-step`);
-          el?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-          el?.focus({ preventScroll: true });
-        });
-      },
-    });
-    managedBridge.notifySnapshot(snapshot);
     if (effectivePlayback !== 'playing') onSaveSnapshot?.(snapshot);
-  }, [
-    effectivePlayback,
-    rate,
-    currentTenth,
-    selectedStepIndex,
-    urlStep,
-    snapshot,
-    orderedSteps,
-    managedBridge,
-    stopRaf,
-    onSaveSnapshot,
-  ]);
+  }, [effectivePlayback, rate, currentTenth, selectedStepIndex, urlStep, snapshot, orderedSteps, onSaveSnapshot]);
+
+  // 结果代次变化副作用：停表并确保倍速 ref 与新方案 12× 一致
+  const genSideEffectRef = useRef(resultGeneration);
+  useEffect(() => {
+    if (genSideEffectRef.current === resultGeneration) return;
+    genSideEffectRef.current = resultGeneration;
+    stopRaf();
+    rateRef.current = DEFAULT_PLAYBACK_RATE;
+  }, [resultGeneration, stopRaf]);
 
   // 初始化或结果代次切换后清理越界 URL step
   useEffect(() => {
@@ -303,20 +239,9 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     }
   }, [urlStep, orderedSteps, setUrlStep]);
 
-  // 结果代次变化副作用：停表并广播失效
-  const genSideEffectRef = useRef(resultGeneration);
-  useEffect(() => {
-    if (genSideEffectRef.current === resultGeneration) return;
-    genSideEffectRef.current = resultGeneration;
-    stopRaf();
-    managedBridge.emitInteraction({ type: 'plan_invalidated' });
-  }, [resultGeneration, stopRaf, managedBridge]);
-
   // 过期或不可行时立即停止 rAF
   useEffect(() => {
-    if (isStale || !isFeasible) {
-      stopRaf();
-    }
+    if (isStale || !isFeasible) stopRaf();
   }, [isStale, isFeasible, stopRaf]);
 
   // 页面切到后台停表
@@ -363,12 +288,13 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
   const seekSec = useCallback(
     (sec: number, opts?: { readonly keepSelectedStep?: boolean; readonly announce?: string; readonly lock?: boolean }) => {
       stopRaf();
-      setHoverTenth(null);
       const nextTenth = clampTenth(toTenth(sec), effectiveEndTenth);
+      currentTenthRef.current = nextTenth;
       setCurrentTenth(nextTenth);
       setPlayback(nextTenth >= effectiveEndTenth && effectiveEndTenth > 0 ? 'ended' : 'paused');
       setIsCursorLocked(opts?.lock ?? true);
       if (!opts?.keepSelectedStep) {
+        selectedStepRef.current = null;
         setSelectedStepIndex(null);
         clearUrlStepOnce();
       }
@@ -377,24 +303,13 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     [effectiveEndTenth, stopRaf, clearUrlStepOnce],
   );
 
-  const setHoverSec = useCallback(
-    (sec: number | null) => {
-      if (playbackRef.current === 'playing') return;
-      if (sec === null) {
-        setHoverTenth(null);
-      } else {
-        setHoverTenth(clampTenth(toTenth(sec), effectiveEndTenth));
-      }
-    },
-    [effectiveEndTenth],
-  );
-
   const unlockCursor = useCallback(() => {
     stopRaf();
-    setHoverTenth(null);
+    currentTenthRef.current = defaultAnchorTenth;
     setCurrentTenth(defaultAnchorTenth);
     setPlayback('paused');
     setIsCursorLocked(false);
+    selectedStepRef.current = null;
     setSelectedStepIndex(null);
     clearUrlStepOnce();
     setLiveAnnouncement(`已解除锁定，返回默认时刻 ${formatSandboxClock(defaultAnchorTenth / 10)}`);
@@ -403,8 +318,8 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
   const selectStep = useCallback(
     (stepIndex: number | null, opts?: { readonly switchToSteps?: boolean; readonly seekToStart?: boolean; readonly announce?: string }) => {
       stopRaf();
-      setHoverTenth(null);
       setPlayback('paused');
+      selectedStepRef.current = stepIndex;
       setSelectedStepIndex(stepIndex);
       setUrlStep(stepIndex);
       if (opts?.switchToSteps) setActiveTabState('steps');
@@ -412,6 +327,7 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
         const found = orderedStepsRef.current.find((s) => s.stepIndex === stepIndex);
         if (found) {
           const nextTenth = clampTenth(found.startAtTenth, effectiveEndTenth);
+          currentTenthRef.current = nextTenth;
           setCurrentTenth(nextTenth);
           setIsCursorLocked(true);
           setLiveAnnouncement(opts?.announce ?? `已定位第 ${found.displayStepNo} 步，${formatSandboxClock(nextTenth / 10)}`);
@@ -438,40 +354,36 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
       pauseInternal(`已暂停在 ${formatSandboxClock(currentTenthRef.current / 10)}`);
       return;
     }
-    managedBridge.emitInteraction({ type: 'preview_play' });
     const startFrom = currentTenthRef.current >= effectiveEndTenth ? 0 : currentTenthRef.current;
-    setHoverTenth(null);
+    selectedStepRef.current = null;
     setSelectedStepIndex(null);
     clearUrlStepOnce();
+    currentTenthRef.current = startFrom;
     setCurrentTenth(startFrom);
     setIsCursorLocked(true);
     setPlayback('playing');
     setLiveAnnouncement(`开始播放，${formatSandboxClock(startFrom / 10)}`);
     startPlayLoop(startFrom, rateRef.current);
-  }, [isStale, isFeasible, effectiveEndTenth, pauseInternal, clearUrlStepOnce, startPlayLoop, managedBridge]);
+  }, [isStale, isFeasible, effectiveEndTenth, pauseInternal, clearUrlStepOnce, startPlayLoop]);
 
   const resetToStart = useCallback(() => {
     seekSec(0, { announce: '已回到开局 0:00' });
   }, [seekSec]);
 
-  const setRate = useCallback(
-    (nextRate: SandboxPlaybackRate) => {
-      setRateState(nextRate);
-      rateRef.current = nextRate;
-      if (playbackRef.current === 'playing') {
-        playStartPerfRef.current = performance.now();
-        playBaseTenthRef.current = currentTenthRef.current;
-      }
-    },
-    [],
-  );
+  const setRate = useCallback((nextRate: SandboxPlaybackRate) => {
+    setRateState(nextRate);
+    rateRef.current = nextRate;
+    if (playbackRef.current === 'playing') {
+      playStartPerfRef.current = performance.now();
+      playBaseTenthRef.current = currentTenthRef.current;
+    }
+  }, []);
 
   const setActiveTab = useCallback(
     (tab: SandboxReadingTab) => {
       if (playbackRef.current === 'playing') {
         pauseInternal(`已暂停在 ${formatSandboxClock(currentTenthRef.current / 10)}`);
       }
-      setHoverTenth(null);
       setActiveTabState(tab);
     },
     [pauseInternal],
@@ -481,18 +393,14 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     if (playbackRef.current === 'playing') {
       pauseInternal(`已暂停在 ${formatSandboxClock(currentTenthRef.current / 10)}`);
     }
-    managedBridge.emitInteraction({ type: 'open_duel_modal' });
-  }, [pauseInternal, managedBridge]);
+  }, [pauseInternal]);
 
   const notifyEnterEdit = useCallback(() => {
-    if (playbackRef.current === 'playing') {
-      pauseInternal();
-    }
+    if (playbackRef.current === 'playing') pauseInternal();
     onSaveSnapshot?.(snapshotRef.current);
-    managedBridge.emitInteraction({ type: 'enter_edit' });
-  }, [pauseInternal, managedBridge, onSaveSnapshot]);
+  }, [pauseInternal, onSaveSnapshot]);
 
-  const displayTenth = hoverTenth !== null && effectivePlayback !== 'playing' && !isCursorLocked ? hoverTenth : currentTenth;
+  const displayTenth = currentTenth;
   const displaySec = displayTenth / 10;
 
   const focusedStep = useMemo(() => {
@@ -508,7 +416,6 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     orderedSteps,
     currentTenth,
     currentSec: currentTenth / 10,
-    hoverTenth,
     displayTenth,
     displaySec,
     playback: effectivePlayback,
@@ -517,13 +424,10 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     selectedStepIndex,
     focusedStep,
     filter,
-    autoFollow,
     liveAnnouncement,
     outOfRangeNotice,
     isCursorLocked,
-    bridge: managedBridge.bridge,
     seekSec,
-    setHoverSec,
     unlockCursor,
     selectStep,
     stepBy,
@@ -533,7 +437,6 @@ export function useSandboxReadingState(input: UseSandboxReadingStateInput): Sand
     setRate,
     setActiveTab,
     setFilter,
-    setAutoFollow,
     announce: setLiveAnnouncement,
     notifyOpenDuelModal,
     notifyEnterEdit,

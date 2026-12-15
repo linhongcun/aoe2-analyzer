@@ -16,7 +16,7 @@ import {
   type StartConditionPresetId,
   type StartOverrideField,
 } from '../../../domain/sandboxStartConfig';
-import { customBuildConfigKey, type CustomBuildDraft } from './customBuildCodec';
+import type { CustomBuildDraft } from './customBuildCodec';
 import { OVERRIDE_FIELD_LABEL_ZH } from './sandboxStartState';
 
 export type NumericStartField = Exclude<StartOverrideField, 'townCenterCount'>;
@@ -80,9 +80,8 @@ export function useSandboxStartFlow(params: {
   readonly clearMapRequestError?: () => void;
   readonly clearOpeningDecodeError: () => void;
   readonly externalSyncSeq?: number;
-  readonly guardIntent?: (apply: () => void) => void;
 }) {
-  const { draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq, guardIntent } = params;
+  const { draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq } = params;
   const [rawDraft, setRawDraft] = useState<Partial<Record<NumericStartField, string>>>({});
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<NumericStartField, string>>>({});
   const [pendingSwitch, setPendingSwitch] = useState<PendingStartSwitch | null>(null);
@@ -127,18 +126,13 @@ export function useSandboxStartFlow(params: {
 
   const applyOpeningMutation = useCallback(
     (mutate: (prev: CustomBuildDraft) => CustomBuildDraft, message?: string, nextMapId?: string | null, localApply?: () => void) => {
-      const apply = () => {
-        localApply?.();
-        clearOpeningDecodeError();
-        if (nextMapId !== undefined && clearMapRequestError) clearMapRequestError();
-        updateDraft(mutate, { message });
-        if (nextMapId !== undefined && syncMapInUrl) syncMapInUrl(nextMapId);
-      };
-      const changesConfig = customBuildConfigKey(mutate(draft)) !== customBuildConfigKey(draft);
-      if (changesConfig && guardIntent) guardIntent(apply);
-      else apply();
+      localApply?.();
+      clearOpeningDecodeError();
+      if (nextMapId !== undefined && clearMapRequestError) clearMapRequestError();
+      updateDraft(mutate, { message });
+      if (nextMapId !== undefined && syncMapInUrl) syncMapInUrl(nextMapId);
     },
-    [draft, guardIntent, clearOpeningDecodeError, clearMapRequestError, updateDraft, syncMapInUrl],
+    [clearOpeningDecodeError, clearMapRequestError, updateDraft, syncMapInUrl],
   );
 
   const commitFieldValue = useCallback(
@@ -179,17 +173,13 @@ export function useSandboxStartFlow(params: {
       }
       const checked = validateNumericRaw(field, raw);
       if (!checked.ok) {
-        const applyInvalidDraft = () => {
-          setRawDraft((prev) => ({ ...prev, [field]: raw }));
-          setFieldErrors((prev) => ({ ...prev, [field]: checked.error }));
-        };
-        if (guardIntent) guardIntent(applyInvalidDraft);
-        else applyInvalidDraft();
+        setRawDraft((prev) => ({ ...prev, [field]: raw }));
+        setFieldErrors((prev) => ({ ...prev, [field]: checked.error }));
         return;
       }
       commitFieldValue(field, checked.value, () => clearNumericFieldDraft(field));
     },
-    [commitFieldValue, clearNumericFieldDraft, guardIntent],
+    [commitFieldValue, clearNumericFieldDraft],
   );
 
   const handleCompositionStart = useCallback((field: NumericStartField) => {
