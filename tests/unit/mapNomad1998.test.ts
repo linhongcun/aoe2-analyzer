@@ -1,4 +1,4 @@
-// 标准游牧（Nomad）1v1-4v4 物理模型、2D 环海拓扑、URL 清洗、组件 SSR 与 0-TC 沙盘隔离集中单测（Issue 1998）。
+// 标准游牧（Nomad）1v1-4v4 物理模型、2D 环海拓扑、URL 清洗、组件 SSR 与 0-TC 首民试算边界集中单测（Issue 1998）。
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -15,7 +15,7 @@ import {
   MODELED_BUILD_MAPS,
   resolveBuildMapEnv,
 } from '../../src/domain/buildMapEnv';
-import { resolveSandboxMapCapability } from '../../src/domain/sandboxMapCapability';
+import { resolveSandboxMapCapability, setNomadTrialPublicEnabledForTest } from '../../src/domain/sandboxMapCapability';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../src/domain/mapHerdPresets';
@@ -24,6 +24,7 @@ import type { DistanceTier, MapMatchSize } from '../../src/domain/mapModelTypes'
 import { getSpatialRoute } from '../../src/domain/mapSpatial';
 import { MapNomadWorkbenchBody } from '../../src/features/maps/components/MapNomadWorkbenchBody';
 import { MapProvenanceDetails } from '../../src/features/maps/components/MapProvenanceDetails';
+import { MapSandboxCard } from '../../src/features/maps/components/MapSandboxCard';
 import { canonicalizeMapSearchParams, parseMapAnalysisParams, serializeMapAnalysisParams } from '../../src/features/maps/mapAnalysisParams';
 import { formatMapDurationMmSs } from '../../src/features/maps/mapNomadFormat';
 import { buildNomadProvenanceBasisRows } from '../../src/features/maps/mapNomadProvenanceRows';
@@ -38,6 +39,36 @@ const NOMAD_SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
 const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
 const EXPECTED_GRID: Readonly<Record<MapMatchSize, number>> = { '1v1': 126, '2v2': 176, '3v3': 210, '4v4': 231 };
 const EXPECTED_RELICS: Readonly<Record<MapMatchSize, number>> = { '1v1': 5, '2v2': 7, '3v3': 8, '4v4': 9 };
+
+function htmlText(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function renderNomadPublicState(size: MapMatchSize): string {
+  const model = getMapPhysicalModel('nomad', size)!;
+  const calibration = resolveMapCalibrationSummary(model);
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(MapSandboxCard, { mapId: 'nomad', mapName: '标准游牧', size, calibrationState: calibration.state }),
+      createElement(MapNomadWorkbenchBody, { model, seed: 'typical', calibration }),
+      createElement(MapProvenanceDetails, { model, role: 'solo', calibration, open: true }),
+    ),
+  );
+}
+
+function nomadScopeText(html: string): string {
+  return htmlText(html.match(/<div[^>]*data-testid="map-nomad-scope-note"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '');
+}
 
 describe('Issue 1998：标准游牧 1v1-4v4 物理模型与按图懒加载溯源清单不变量', () => {
   it('四档均满校准（>=30 局 DE 188329）、0-TC/scattered_nomad、同源路由、圣物口径与 nomad.json 清单一致', () => {
@@ -207,7 +238,7 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
     expect(ser.toString()).toBe('map=nomad&size=4v4&seed=min');
   });
 
-  it('游牧主工作台与溯源区 SSR 零石墙/城门串味、零双边家误显、零 maps935 禁词且 0-TC 沙盘全链拦截', () => {
+  it('游牧主工作台与溯源区 SSR 零石墙/城门串味、零双边家误显、零 maps935 禁词且 0-TC 完整仿真不入求解器', () => {
     const m4 = getMapPhysicalModel('nomad', '4v4')!;
     const cal4 = resolveMapCalibrationSummary(m4);
     const html = renderToStaticMarkup(
@@ -277,6 +308,55 @@ describe('Issue 1998：2D 环海陆岛拓扑（12 组 0 叠字等比）、URL �
     expect(goalCheck.ok).toBe(false);
     if (!goalCheck.ok) {
       expect(goalCheck.errors.some((e) => e.code === 'invalid_sim_params' && e.field === 'mapContext.mapId')).toBe(true);
+    }
+  });
+
+  it('游牧四档提示与来源行在试算公开态逐字对齐同页按钮', () => {
+    setNomadTrialPublicEnabledForTest(true);
+    try {
+      const scopePrefix = '本页展示标准游牧（环海陆岛，不含陆地游牧或水上游牧）的地形与资源实测。游牧为 0-TC 散民开局，不适用标准 TC 完整沙盘经济仿真。';
+      const trialBoundary = '沙盘按 1v1 从散民汇合、建城算到首名新训村民，不含后续开局流程、船坞和渔船经济、地图策略或单位 PK。';
+      const sourcePrefix = '本页专注客观空间几何与海陆资源密度，不含抢海攻略、落城选址推荐、水战推演或文明控件。';
+      const sourceBoundary = '0-TC 游牧不适用标准 TC 完整沙盘经济仿真。可转入沙盘，按标准游牧 1v1 试算至首名新训村民。';
+      for (const size of NOMAD_SIZES) {
+        const model = getMapPhysicalModel('nomad', size)!;
+        const html = renderNomadPublicState(size);
+        const scope = nomadScopeText(html);
+        const expected =
+          size === '1v1'
+            ? `${scopePrefix}在「用沙盘继续研究」卡片中选「算至首名新训村民」。${trialBoundary}`
+            : `${scopePrefix}${size} 仅提供物理资料。在「用沙盘继续研究」卡片中选「改用 1v1 算至首民」。${trialBoundary}`;
+        expect(scope, size).toBe(expected);
+        expect(scope, size).not.toContain('页头不提供沙盘入口');
+        expect(scope, size).not.toContain('暂不适用标准 TC');
+        expect(htmlText(html), size).toContain(`${model.nomadProfile!.civBonusCaveatZh!} ${sourcePrefix}${sourceBoundary}`);
+        expect(htmlText(html), size).not.toContain('0-TC 游牧不纳入标准 TC 沙盘');
+        expect(html, size).toContain('data-testid="map-sandbox-link"');
+      }
+    } finally {
+      setNomadTrialPublicEnabledForTest(null);
+    }
+  });
+
+  it('游牧试算总闸关闭时四档提示与来源行诚实回落且卡片无链接', () => {
+    setNomadTrialPublicEnabledForTest(false);
+    try {
+      const scopePrefix = '本页展示标准游牧（环海陆岛，不含陆地游牧或水上游牧）的地形与资源实测。游牧为 0-TC 散民开局，不适用标准 TC 完整沙盘经济仿真。';
+      const sourcePrefix = '本页专注客观空间几何与海陆资源密度，不含抢海攻略、落城选址推荐、水战推演或文明控件。';
+      const closedBoundary = '0-TC 游牧不适用标准 TC 完整沙盘经济仿真。当前仅提供物理资料，暂未开放游牧首民试算。';
+      for (const size of NOMAD_SIZES) {
+        const model = getMapPhysicalModel('nomad', size)!;
+        const html = renderNomadPublicState(size);
+        const scope = nomadScopeText(html);
+        expect(scope, size).toBe(`${scopePrefix}当前仅提供物理资料，暂未开放游牧首民试算。`);
+        expect(scope, size).not.toContain('用沙盘继续研究');
+        expect(scope, size).not.toContain('算至首名新训村民');
+        expect(htmlText(html), size).toContain(`${model.nomadProfile!.civBonusCaveatZh!} ${sourcePrefix}${closedBoundary}`);
+        expect(htmlText(html), size).not.toContain('可转入沙盘，按标准游牧 1v1 试算至首名新训村民');
+        expect(html, size).not.toContain('data-testid="map-sandbox-link"');
+      }
+    } finally {
+      setNomadTrialPublicEnabledForTest(null);
     }
   });
 });

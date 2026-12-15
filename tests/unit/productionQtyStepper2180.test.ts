@@ -57,7 +57,7 @@ describe('production quantity stepper scoped stylesheet contract', () => {
     expect(readFileSync('src/features/production/ArmySupply.tsx', 'utf8')).toContain("import './productionQtyStepper.css';");
     expect(readFileSync('src/features/production/production-d2.css', 'utf8')).not.toContain('.production-row .qty-stepper > .qty-stepper-btn');
     expect(readFileSync('src/features/production/TrainTotal.tsx', 'utf8')).not.toContain('productionQtyStepper');
-    expect(readFileSync('src/features/production/trainTotal.css', 'utf8')).toContain('column-gap: 1px');
+    expect(readFileSync('src/features/production/trainTotal.css', 'utf8')).toContain('column-gap: 2px');
   });
 });
 
