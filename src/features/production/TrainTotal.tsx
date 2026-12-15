@@ -192,7 +192,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
               <Icon name="plus" />添加兵种
             </button>
             <p className="note">
-              最多 12 条。填写的是训练数量，不是建筑数量。数量须为 1–1000 的整数。单位列表随文明、时代和化学等解锁科技变化；当前不可用的行会保留，不会自动改成其它形态。没有可训练形态时，新行保持待选，不会自动填入某个单位。
+              最多 12 条。填写的是训练数量，不是建筑数量。数量须为 <span className="num nw">1–1000</span> 的整数。单位列表随文明、时代和化学等解锁科技变化；当前不可用的行会保留，不会自动改成其它形态。没有可训练形态时，新行保持待选，不会自动填入某个单位。
             </p>
             {config.rows.length === 0 && !blocked && (
               <ProdExampleGuide prompt={TRAIN_TOTAL_EXAMPLE_PROMPT} testId="train-total-example" onApply={() => write(TRAIN_TOTAL_EXAMPLE_CONFIG)}>
