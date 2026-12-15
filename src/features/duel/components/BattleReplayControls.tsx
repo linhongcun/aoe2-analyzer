@@ -144,25 +144,47 @@ export function BattleReplayControls({
   }, []);
   const visibleMarkers = (() => {
     if (markers.length <= 4) return markers;
-    const pinned = new Set(['start', 'end']);
-    const middle = markers.filter((m) => !pinned.has(m.kind));
+    const pinnedIds = new Set([markers[0]!.id, markers[markers.length - 1]!.id]);
+    const middle = markers.filter((m) => !pinnedIds.has(m.id));
     const chosen = new Set<string>();
     const active = markers[activeMarkerIndex];
-    if (active && !pinned.has(active.kind)) chosen.add(active.id);
-    if (!chosen.size && time >= duration - 0.001) {
-      for (const marker of middle.slice(-2)) chosen.add(marker.id);
-    } else {
+    const returnFire = middle.find((m) => m.kind === 'return-fire');
+    const fillByPriorityAndTime = () => {
       const priorityKinds = ['building-collapsed', 'melee-contact', 'first-kill', 'first-fire', 'opening-start'];
       for (const kind of priorityKinds) {
         if (chosen.size >= 2) break;
         const marker = middle.find((m) => m.kind === kind && !chosen.has(m.id));
         if (marker) chosen.add(marker.id);
       }
-      const startIndex = active && !pinned.has(active.kind) ? middle.findIndex((m) => m.id === active.id) + 1 : middle.findIndex((m) => m.t > time + 0.001);
+      const startIndex = active && !pinnedIds.has(active.id) ? middle.findIndex((m) => m.id === active.id) + 1 : middle.findIndex((m) => m.t > time + 0.001);
       const from = startIndex >= 0 ? startIndex : 0;
       for (const marker of middle.slice(from, from + Math.max(0, 2 - chosen.size))) chosen.add(marker.id);
+    };
+
+    if (returnFire) {
+      if (active && !pinnedIds.has(active.id)) chosen.add(active.id);
+      chosen.add(returnFire.id);
+      if (chosen.size < 2) {
+        if (active?.id === markers[markers.length - 1]!.id) {
+          for (let i = middle.length - 1; i >= 0 && chosen.size < 2; i--) {
+            const marker = middle[i]!;
+            if (!chosen.has(marker.id) && marker.kind !== 'return-fire') chosen.add(marker.id);
+          }
+        } else {
+          const openingStart = middle.find((m) => m.kind === 'opening-start' && !chosen.has(m.id));
+          if (openingStart) chosen.add(openingStart.id);
+          if (chosen.size < 2) fillByPriorityAndTime();
+        }
+      }
+    } else {
+      if (active && !pinnedIds.has(active.id)) chosen.add(active.id);
+      if (!chosen.size && active?.id === markers[markers.length - 1]!.id) {
+        for (const marker of middle.slice(-2)) chosen.add(marker.id);
+      } else {
+        fillByPriorityAndTime();
+      }
     }
-    return markers.filter((m) => pinned.has(m.kind) || chosen.has(m.id));
+    return markers.filter((m) => pinnedIds.has(m.id) || chosen.has(m.id));
   })();
   const stepFrame = (direction: -1 | 0 | 1) => {
     if (!frameTimes.length) return;
@@ -202,18 +224,21 @@ export function BattleReplayControls({
             {visibleMarkers.map((marker) => {
               const idx = markers.indexOf(marker);
               const active = idx === activeMarkerIndex;
+              const baseLabel = markerBaseLabel(marker.label);
+              const eventNote = markerEventText(marker);
               return (
                 <button
                   key={marker.id}
                   type="button"
-                  className={`ds-surface br-marker${active ? ' is-active' : ''}`}
+                  className={`ds-surface br-marker${marker.kind === 'return-fire' ? ' is-return-fire' : ''}${active ? ' is-active' : ''}`}
                   aria-current={active ? 'step' : undefined}
+                  aria-label={`${baseLabel} ${eventNote ?? `${formatGameSeconds(marker.t)} 秒`}`}
                   data-t={`replay-marker-${marker.kind}`}
                   onClick={() => onSeek(marker.t)}
                 >
-                  <span className="br-marker-label">{markerBaseLabel(marker.label)}</span>{' '}
-                  {markerEventText(marker) ? (
-                    <span className="br-marker-event-time num nw">{markerEventText(marker)}</span>
+                  <span className="br-marker-label">{baseLabel}</span>{' '}
+                  {eventNote ? (
+                    <span className="br-marker-event-time num nw">{eventNote}</span>
                   ) : (
                     <span className="br-marker-time num nw">{formatGameSeconds(marker.t)} 秒</span>
                   )}

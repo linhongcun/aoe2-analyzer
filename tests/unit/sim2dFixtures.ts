@@ -228,7 +228,7 @@ export function runPhase4OverkillProbe() {
     dt: 0.05,
     nextProjId: () => 1,
     emitEffect: () => undefined,
-    onFirstFire: () => undefined,
+    onRangedRelease: () => undefined,
     onMeleeContact: () => undefined,
     onRowDepleted: () => undefined,
     onDamageOccurred: () => undefined,

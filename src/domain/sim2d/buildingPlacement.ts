@@ -249,6 +249,7 @@ export function toBuildingUnitMeta(u: Sim2dRuntimeUnit, slot: Sim2dBuildingSlotI
     entityKind: 'building',
     bid: slot.bid,
     minRange: u.minRange,
+    ...(u.canFire !== undefined ? { canFire: u.canFire } : {}),
     placement: slot.placement,
     garrisonCapacity: slot.capacity,
     initialGarrisonCount: buildingCombatGarrisonCount(slot),

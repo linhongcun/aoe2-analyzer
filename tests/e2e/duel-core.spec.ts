@@ -138,10 +138,14 @@ test('战斗回放舞台（#1294）与远程边走边射拉扯模式（#1295）�
 
   // 1v1 最小射程盲区（中国轻骑 vs 条顿手推炮）：2D Canvas + 盲区停火胶囊 + 舞台语义属性
   await openHash('/duel?a=546.Chinese.4.f.&b=36.Teutons.4.f.&m=1', { ready: '[data-t="battle-replay"]' });
-  await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('先手受击 1 轮');
+  await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('B 方先发 1 轮');
+  await expect(page.locator('[data-t="duel-return-fire"]')).toHaveCount(0);
+  await expect(replay.locator('[data-t="replay-marker-return-fire"]')).toHaveCount(0);
   await clickMarker('min-range-enter');
+  await expect(replay.locator('[data-t="replay-phase"]')).toContainText('盲区停火');
   await expect(replay.locator('.br-stage-wrap')).toHaveAttribute('data-blind-zone', 'b');
   await expect(replay.locator('[data-t="replay-blind-pill-b"]')).toContainText('盲区停火');
+  await expect(replay.locator('[data-t="replay-opening-pill-b"]')).toHaveCount(0);
   const hasPixels = await replay.locator('[data-t="replay-stage-canvas"]').evaluate((el) => {
     const c = el as HTMLCanvasElement;
     const ctx = c.getContext('2d');

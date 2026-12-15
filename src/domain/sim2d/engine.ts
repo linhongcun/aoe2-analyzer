@@ -17,6 +17,7 @@ import {
 } from './combat';
 import { checkSim2dEligibility, effectiveCollisionRadius } from './eligibility';
 import { buildFormations, createRuntimeUnit, toUnitMeta } from './formation';
+import { Sim2dOpeningTracker } from './openingTracker';
 import { hasTailRelevantProjectile, projectileBaseDamage, runPhase3Projectiles } from './projectiles';
 import { Sim2dRecorder } from './recorder';
 import { batchRunSeed, normalizeSeed } from './rng';
@@ -123,10 +124,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   let time = 0;
   let ticks = 0;
   let forceCaptureThisTick = false;
-  let firstFireAt: number | null = null;
-  let firstFireSide: Sim2dSide | 'both' | null = null;
-  let meleeContactAt: number | null = null;
-  let disengagedAt: number | null = null;
+  const openingTracker = new Sim2dOpeningTracker();
   let noProgressTimer = 0;
   let bothKitingTimer = 0;
   let tailProjTicks = 0;
@@ -275,21 +273,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     dt,
     nextProjId: () => projIdSeq++,
     emitEffect: (e) => recorder.emitEffect(e, time),
-    onFirstFire: (side, u) => {
-      if (firstFireAt === null) {
-        firstFireAt = time;
-        firstFireSide = side;
-        recorder.recordEvent({ kind: 'first_fire', t: time, side, rowIndex: u.rowIndex, uid: u.uid, x: u.x, y: u.y });
-      } else if (Math.abs(firstFireAt - time) <= EPS && firstFireSide !== side) {
-        firstFireSide = 'both';
-      }
-    },
-    onMeleeContact: (u) => {
-      if (meleeContactAt === null) {
-        meleeContactAt = time;
-        recorder.recordEvent({ kind: 'melee_contact', t: time, side: u.side, rowIndex: u.rowIndex, uid: u.uid, x: u.x, y: u.y });
-      }
-    },
+    onRangedRelease: (_side, u) => openingTracker.recordRangedRelease(u, time),
+    onMeleeContact: (u) => openingTracker.recordMeleeContact(u, time),
     onRowDepleted: (side, rowIndex, uid) => recorder.recordEvent({ kind: 'row_depleted', t: time, side, rowIndex, uid }),
     onBuildingCollapse: (victim) =>
       handleBuildingCollapse({
@@ -386,6 +371,14 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         onKiteStart: (side) => recorder.recordEvent({ kind: 'kite_start', t: time, side }),
       });
       runPhase2WindupAndFire(combatCtx, true);
+      openingTracker.finishPhase2Tick(
+        time,
+        units,
+        (ev) => recorder.recordEvent(ev),
+        (eventTime) => {
+          if (!recorder.markLastFrameForced(eventTime)) forceCaptureThisTick = true;
+        },
+      );
     }
 
     runPhase3Projectiles(combatCtx);
@@ -395,6 +388,13 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     time = Number((ticks * dt).toFixed(6));
 
     if (bothAlive) {
+      let postAliveA = 0, postAliveB = 0;
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i]!;
+        if (!u.alive) continue;
+        if (u.side === 'a') postAliveA++; else postAliveB++;
+      }
+      if (postAliveA === 0 || postAliveB === 0) openingTracker.markCombatEnded(time);
       runPhase5MoveAndSeparate(
         units,
         grid,
@@ -418,7 +418,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       if (bothKitingTimer >= SIM2D_PHYSICS.DISENGAGE_SEC - EPS) {
         status = 'disengaged';
         winner = null;
-        disengagedAt = time;
+        openingTracker.markDisengaged(time);
         recorder.recordEvent({ kind: 'disengaged', t: time, side: 'both' });
         break;
       }
@@ -426,7 +426,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       if (noProgressTimer >= SIM2D_PHYSICS.NO_PROGRESS_SEC - EPS && projectiles.length === 0 && !hasActiveDot) {
         if ((kiteA.triggered || kiteB.triggered) && (kiteA.enabled || kiteB.enabled)) {
           status = 'disengaged';
-          disengagedAt = time;
+          openingTracker.markDisengaged(time);
           recorder.recordEvent({ kind: 'disengaged', t: time, side: 'both' });
         } else {
           status = 'timeout';
@@ -451,6 +451,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   recorder.recordEvent({ kind: 'battle_end', t: time, ...(winner ? { side: winner === 'draw' ? 'both' : winner } : {}) });
   recorder.capture(time, units, projectiles, true, resolvedSpecial.telemetry);
 
+  const openingResult = openingTracker.finalize(time);
   const summary: Sim2dSummary = {
     engine: SIM2D_ENGINE_VERSION,
     seed,
@@ -465,7 +466,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     b: buildingState.hasBuildingsB
       ? buildSideSummaryWithBuildings('b', input.b, units, statsB, kiteB, buildingState)
       : buildSideSummary('b', input.b, units, statsB, kiteB),
-    keyTimes: { firstFireAt, firstFireSide, meleeContactAt, disengagedAt },
+    keyTimes: openingResult.keyTimes,
+    opening: openingResult.opening,
     ...(resolvedSpecial.hasSpecial && resolvedSpecial.telemetry ? { specialTelemetry: resolvedSpecial.telemetry } : {}),
     computeMs: Math.max(0, nowMs() - t0),
   };

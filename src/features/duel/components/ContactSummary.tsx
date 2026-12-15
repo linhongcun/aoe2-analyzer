@@ -23,6 +23,7 @@ import { hasAnyKiteEnabled } from '../logic/duelKiteView';
 import { buildSim2dDeployItems } from '../logic/mixedFormationView';
 import type { Sim2dOpeningSummary } from '../logic/sim2dAdapter';
 import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
+import { Sim2dOpeningBlock } from './Sim2dOpeningBlock';
 import '../contact-summary.css';
 
 export const CONTACT_MODEL = '开阔平地快速解析模型';
@@ -164,22 +165,6 @@ function ContactDisclosure({ sim2d = false }: { sim2d?: boolean }) {
   );
 }
 
-function Sim2dOpeningBlock({ summary, opening }: { summary: Sim2dSummary; opening: Sim2dOpeningSummary | null }) {
-  const { firstFireSide, meleeContactAt } = summary.keyTimes;
-  return (
-    <>
-      {opening ? (
-        <p>
-          <strong>{opening.side.toUpperCase()} 方射程先手窗口</strong> · <span className="num nw">{formatHp(opening.duration)} 秒</span> ·{' '}
-          <span className="num nw">{opening.volleys} 轮齐射</span>
-        </p>
-      ) : <p>双方无单侧射程先手窗口。</p>}
-      {firstFireSide && firstFireSide !== 'both' && <p>{firstFireSide.toUpperCase()} 方率先出手。</p>}
-      {meleeContactAt !== null && <p>近战开始接敌于 <span className="num nw">{formatHp(meleeContactAt)} 秒</span>。</p>}
-    </>
-  );
-}
-
 export function Sim2dGroupSummary({
   summary,
   kiteSummary,
@@ -207,7 +192,7 @@ export function Sim2dGroupSummary({
       <h3>2D 仿真摘要</h3>
       <div className="contact-cards ds-grid-2-sm">
         {hasKite && <KiteSummaryCard kite={kiteSummary} status={summary.status} headingLevel={4} />}
-        {(ranged || summary.keyTimes.meleeContactAt !== null) && (
+        {(ranged || summary.keyTimes.firstFireAt !== null || summary.keyTimes.meleeContactAt !== null) && (
           <Card title="接敌与远程先手">
             <Sim2dOpeningBlock summary={summary} opening={opening} />
           </Card>
