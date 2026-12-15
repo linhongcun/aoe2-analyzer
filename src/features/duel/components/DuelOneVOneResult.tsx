@@ -282,7 +282,7 @@ export function OneVOne({
             <DuelFinalLosses summary={s} vm={sim.viewModel} onSeekTime={seekReplayTime} />
           </div>
           <div className="duel-result-context">
-            <BattleEnvResultBanner envView={envView} />
+            <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={outcome.fallbackNotice?.kind} />
             <ShareImage
               title={`${A.u.zh} 对 ${B.u.zh}：${wn}`}
               mode="sim2d"

@@ -64,7 +64,13 @@ export function DuelStickyResult({ summary, targetEl, headingRef, action, tone =
     <aside className={asideClass} data-testid="duel-sticky-result" data-state={tone} aria-label={ariaLabel}>
       <div className="duel-sticky-copy">
         <p className={`duel-sticky-title w-${summary.winner}`}>
-          <Icon name={summary.icon} />
+          {summary.modelLabel && tone === 'result' ? (
+            <span className="duel-sticky-model" data-t="cap-model">
+              {summary.modelLabel}
+            </span>
+          ) : (
+            <Icon name={summary.icon} />
+          )}
           <strong>{summary.headline}</strong>
         </p>
         <p className="duel-sticky-metrics">

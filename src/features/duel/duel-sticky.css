@@ -32,6 +32,17 @@
   #duel .duel-sticky-title.w-a { color: var(--color-accent); }
   #duel .duel-sticky-title.w-b { color: var(--color-link); }
   #duel .duel-sticky-title.w-warn { color: var(--color-warn); }
+  #duel .duel-sticky-model {
+    flex: none;
+    padding: 2px 7px;
+    border: 1px solid var(--color-warn);
+    border-radius: var(--radius-pill);
+    background: var(--color-warn-soft);
+    color: var(--color-warn);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    line-height: 1.25;
+  }
   #duel .duel-sticky-metrics {
     display: flex;
     flex-wrap: wrap;

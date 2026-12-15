@@ -27,6 +27,8 @@ export interface DuelSummary {
   icon: DuelSummaryIcon;
   headline: string;
   metrics: DuelSummaryMetric[];
+  /** issue 2154：仅非 2D 回落摘要附带的紧凑模型徽标文字。 */
+  modelLabel?: '快速解析' | '静态对照';
 }
 
 /** issue 1279 / 1294 / 1322：1v1 胜负结论与简明指标单一真源，供结果卡与窄屏定位条共用。 */
