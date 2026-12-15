@@ -262,8 +262,7 @@ export function useFormationsBatchControls({
   const handleStepTotal = useCallback(
     (delta: number) => {
       if (!evaluation) return;
-      const current = totalDraftError ? evaluation.total : evaluation.total;
-      const next = Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, current + delta));
+      const next = Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, evaluation.total + delta));
       if (next === evaluation.total && !totalDraftError) return;
       commitTotal(next);
     },

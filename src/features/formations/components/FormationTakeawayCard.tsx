@@ -94,9 +94,9 @@ export function FormationTakeawayCard({
   const primaryHint = (() => {
     if (projectionPending || editorOpen) return null;
     if (hasLocalDraftError) return actions.duelBlockedReason ?? '请先更正冲突或越界参数后再带入单位 PK。';
-    if (!actions.duelHref && actions.enemyGateHint) return exactEnemyGateHint(directed, actions.enemyGateHint);
-    if (!actions.duelHref && actions.duelBlockedReason) return actions.duelBlockedReason;
     if (actions.partialNotes.length > 0) return actions.partialNotes[0]!;
+    if (!actions.duelHref && actions.duelBlockedReason) return actions.duelBlockedReason;
+    if (!actions.duelHref && actions.enemyGateHint) return exactEnemyGateHint(directed, actions.enemyGateHint);
     if (!actions.canOpenProductionModal && actions.productionBlockedReason) return actions.productionBlockedReason;
     return null;
   })();

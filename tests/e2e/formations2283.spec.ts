@@ -101,6 +101,15 @@ test('成型费用只有核价出口，持续生产独立在行动区；核费�
   await expect(page.getByTestId('fm-production-confirm')).toBeVisible();
   expect(await page.locator('#fm-production-confirm').getAttribute('data-production-href')).toContain('rows=');
 
+  await page.getByTestId('fm-total-input').fill('1');
+  const copyButton = page.getByTestId('formation-copy-link');
+  await expect(copyButton).toBeDisabled();
+  const copyHintId = await copyButton.getAttribute('aria-describedby');
+  expect(copyHintId).toBeTruthy();
+  await expect(page.locator(`[id="${copyHintId}"]`)).toHaveText('当前存在冲突或越界参数，请先更正后再复制链接');
+  await page.getByTestId('fm-fix-total').click();
+  await expect(copyButton).toBeEnabled();
+
   const details = page.getByTestId('fm-batch-cost-details');
   const toggle = page.getByTestId('fm-batch-cost-toggle');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -154,7 +163,7 @@ test('敌情类别不预填具体主力，差量提案内联且研究依据只�
   await expect(page.getByTestId('fm-cost-notes-body')).toContainText('各训一批');
   await expect(page.getByTestId('fm-cost-notes-body')).toContainText('满产每分钟');
   await expect(page.getByTestId('fm-cost-notes-body')).toContainText('克制关系与实算按当前内置战斗模型估算');
-  await expect(page.getByRole('link', { name: /科技树/ })).toBeVisible();
+  await expect(page.getByTestId('fm-cost-notes-body').getByRole('link', { name: '查看科技树', exact: true })).toBeVisible();
   await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
 });
 

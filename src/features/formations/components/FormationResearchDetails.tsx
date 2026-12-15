@@ -226,7 +226,7 @@ export function FormationResearchDetails({ view, evaluation, civ, costNotesOpen,
                   )
                 }
               >
-                科技树核对
+                查看科技树
               </Link>
               <Link className="fm-btn fm-btn-sm" to={guidance.strategyHref}>
                 看完整{guidance.playbookLabel ?? '打法'}
