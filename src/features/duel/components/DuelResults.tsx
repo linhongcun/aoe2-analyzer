@@ -2,9 +2,11 @@
  * issue 2016：单兵 1v1 与群战结果区（四处同源、2D 回放上提、O(1) oneWay 静态伤害表 P2-2、13 字段拉扯卡 P1-3、四态分享图底注）。
  */
 import { useCallback, useMemo, useRef, type Ref, type RefObject } from 'react';
+import type { DuelCapPatch } from '../../../domain/duelCapCompare';
 import { formatHp } from '../../../domain/hpFormat';
 import ShareImage from './DuelShareImage';
 import type { SimContext } from '../../../domain/simulator';
+import type { Mode } from '../../../domain/duelState';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { formatMountedShort, formatShareGroupAlive, mountedAliveOf } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
@@ -12,11 +14,7 @@ import { standingOpeningDelta } from '../logic/duelKiteView';
 import type { Resolved } from '../logic/duelSide';
 import { summarizeGroup } from '../logic/duelSummary';
 import { buildSingleFriendlyFireResultView, singleDuelHasModeledSplash } from '../logic/friendlyFireView';
-import {
-  buildSim2dGroupTimelineMounted,
-  computeSim2dEngagedSeconds,
-  type DuelResolvedOutcome,
-} from '../logic/sim2dAdapter';
+import { buildSim2dGroupTimelineMounted, computeSim2dEngagedSeconds, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { duelOutcomeTitle } from '../logic/duelOutcomeCopy';
 import { formatComputeMs, formatGameSeconds } from '../logic/duelTime';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
@@ -47,6 +45,7 @@ export function Group({
   B,
   na,
   nb,
+  mode,
   bud,
   budgetMode = 'r',
   vils = 0,
@@ -63,12 +62,14 @@ export function Group({
   resultElRef,
   headingRef,
   onBackToConfig,
+  onApplyCapPatch,
 }: {
   ctx: SimContext;
   A: Resolved;
   B: Resolved;
   na: number;
   nb: number;
+  mode: Mode;
   bud: number;
   budgetMode?: 'r' | 'w' | 't';
   vils?: number;
@@ -85,6 +86,7 @@ export function Group({
   resultElRef?: Ref<HTMLDivElement>;
   headingRef?: RefObject<HTMLHeadingElement>;
   onBackToConfig?: () => void;
+  onApplyCapPatch?: (patch: DuelCapPatch) => void;
 }) {
   const sim = outcome.sim2d;
   const g = outcome.groupFallback;
@@ -291,7 +293,7 @@ export function Group({
             <DuelFinalLosses summary={s} vm={sim.viewModel} onSeekTime={seekReplayTime} budgetMode={budgetMode} />
           </div>
           <div className="duel-result-context">
-            <BattleEnvResultBanner envView={envView} />
+            <BattleEnvResultBanner envView={envView} engineKind="sim2d" />
             <ShareImage
               title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`}
               mode="sim2d"
@@ -316,6 +318,23 @@ export function Group({
 
   const fbGroup = g!;
   if (fbGroup.status === 'error') return null;
+  const capLimit = outcome.fallbackNotice?.limit ?? 120;
+  const aCapOver = na > capLimit;
+  const bCapOver = nb > capLimit;
+  const fallbackEditLabel =
+    mode === 'n'
+      ? aCapOver && bCapOver
+        ? '修改双方数量'
+        : bCapOver && !aCapOver
+          ? '修改 B 方数量'
+          : '修改 A 方数量'
+      : mode === 'r'
+        ? '修改资源预算'
+        : mode === 'w'
+          ? '修改加权预算'
+          : mode === 't'
+            ? '修改村民或时间'
+            : '修改当前配置';
   const isDisengaged = fbGroup.status === 'disengaged';
   return (
     <div id="duel-res" className="posbox" ref={resultElRef}>
@@ -342,7 +361,18 @@ export function Group({
         fallbackLimit={outcome.fallbackNotice?.limit}
         fallbackReason={outcome.fallbackNotice?.reason}
       />
-      {outcome.fallbackNotice && <BattleReplay fallback={outcome.fallbackNotice} envView={envView} onRetry={onRetrySim2d} onEditConfig={onBackToConfig} />}
+      {outcome.fallbackNotice && (
+        <BattleReplay
+          fallback={outcome.fallbackNotice}
+          envView={envView}
+          onRetry={onRetrySim2d}
+          onEditConfig={onBackToConfig}
+          editLabel={outcome.fallbackNotice.kind === 'over-unit-cap' ? fallbackEditLabel : undefined}
+          capCompare={outcome.capCompare}
+          capResetKey={outcome.configSig}
+          onApplyCapPatch={onApplyCapPatch}
+        />
+      )}
       <GroupContact
         value={fbGroup.contact}
         status={fbGroup.status}
@@ -371,11 +401,11 @@ export function Group({
             <TradeRow A={A} B={B} na={na} nb={nb} aAlive={fbGroup.aAlive} bAlive={fbGroup.bAlive} budgetMode={budgetMode} />
             <GroupTimeline result={fbGroup} na={na} nb={nb} />
             <DamageBreakdown ctx={ctx} a={A} b={B} />
-              <DuelAnalysisLinks />
+            <DuelAnalysisLinks />
           </section>
         </div>
         <div className="duel-result-context">
-          <BattleEnvResultBanner envView={envView} />
+          <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={outcome.fallbackNotice?.kind} />
           <ShareImage
             title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${wn}`}
             mode={outcome.engineKind === 'analytic-fallback' ? 'analytic-fallback' : 'static-fallback'}

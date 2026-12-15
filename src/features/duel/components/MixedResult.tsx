@@ -68,7 +68,7 @@ export interface MixedResultProps {
   formatUnitLabel: (unit: Unit) => string;
   resultElRef?: Ref<HTMLElement>;
   headingRef: RefObject<HTMLHeadingElement>;
-  onEdit: () => void;
+  onEdit: (capSide?: 'a' | 'b') => void;
   onShare: () => void;
 }
 
@@ -247,6 +247,12 @@ function MixedResultContent({
       passThrough: sideView.rows[i]?.resolved?.passThrough,
     }));
 
+  const capEditSide =
+    outcome.fallbackNotice?.kind === 'over-unit-cap'
+      ? outcome.fallbackNotice.nb - outcome.fallbackNotice.limit > outcome.fallbackNotice.na - outcome.fallbackNotice.limit
+        ? 'b'
+        : 'a'
+      : undefined;
   const isDisengaged = status === 'disengaged';
   const rangedInfo = (army: NonNullable<MixedSideView['army']>, armyData: ArmyTableData, sideView: MixedSideView) => {
     const aliveRows = army.filter((_, i) => (armyData.rows[i]?.alive ?? 0) > 0);
@@ -427,8 +433,10 @@ function MixedResultContent({
               envView={envView}
               hasConfiguredBuildings={hasConfiguredBuildings}
               onRetry={onRetrySim2d}
-              onEditConfig={onEdit}
-              editLabel={hasConfiguredBuildings ? '修改建筑与驻军' : undefined}
+              onEditConfig={() => onEdit(capEditSide)}
+              editLabel={outcome.fallbackNotice.kind === 'over-unit-cap' ? (hasConfiguredBuildings ? '修改建筑与驻军' : '修改混编配置') : undefined}
+              mixed
+              mixedEntityCounts={{ a: a.entityCounts, b: b.entityCounts }}
             />
           )}
           {fb && <MixedContact value={fb.contact} status={fb.status} a={fbLines(a, 'a')} b={fbLines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />}
@@ -464,7 +472,7 @@ function MixedResultContent({
         </div>
 
         <div className="duel-result-context">
-          <BattleEnvResultBanner envView={envView} />
+          <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={outcome.fallbackNotice?.kind} />
           <ShareImage
             title={shareTitle}
             mode={outcome.engineKind}
@@ -492,7 +500,7 @@ function MixedResultContent({
           )}
 
           <div className="bar mix-result-actions">
-            <button type="button" onClick={onEdit}>
+            <button type="button" onClick={() => onEdit()}>
               <Icon name="arrow-left" />
               修改配置
             </button>

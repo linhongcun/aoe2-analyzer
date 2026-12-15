@@ -3,10 +3,11 @@
  * 接入 useSim2dRun / useSim2dBatch，维护单兵配套输入快照（P1-1），移除外层参数 key 保零 CLS 与 resultElRef 连续，
  * 冷载占位使用 data-t="duel-sim2d-boot"（绝不挂 #duel-res，P2-1）。
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { civByEn } from '../../../data';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, oneVOneFight } from '../../../domain/duel';
+import { buildDuelCapComparison, type DuelCapComparison, type DuelCapPatch } from '../../../domain/duelCapCompare';
 import { formatDuelBudgetErrorText, type DuelBudgetPart } from '../../../domain/duelBudget';
 import type { DuelElevation, DuelEnvState, DuelTerrainFormation } from '../../../domain/duelParams';
 import { fmtSide, type Mode } from '../../../domain/duelState';
@@ -14,6 +15,7 @@ import { SIM2D_MAX_PER_SIDE, type Sim2dInput, type Sim2dRowInput, type Sim2dSpec
 import type { SimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
 import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
+import { buildDuelCapSideInput } from '../logic/duelCap';
 import { buildDuelBattleEnvView, buildSim2dEnvOptions, type DuelBattleEnvView } from '../logic/duelEnvView';
 import type { DuelNumericError } from '../logic/duelNumericDraft';
 import { isUnavail, selectedTechsOf, type Resolved, type SideState } from '../logic/duelSide';
@@ -77,6 +79,7 @@ export function DuelStage({
   onResetSeed,
   budgetErrorParts,
   inputErrors = [],
+  onApplyCapPatch,
   children,
 }: {
   ctx: SimContext;
@@ -101,6 +104,7 @@ export function DuelStage({
   onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null;
   inputErrors?: readonly DuelNumericError[];
+  onApplyCapPatch?: (patch: DuelCapPatch) => void;
   children: ReactNode;
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
@@ -127,24 +131,24 @@ export function DuelStage({
     [env, mode, A, B],
   );
 
-  const batchBaseSig = bothAvail
-    ? [
-        mode,
-        fmtSide(A.spec),
-        fmtSide(B.spec),
-        na,
-        nb,
-        economyKey,
-        kA,
-        kB,
-        A.relics,
-        B.relics,
-        Number(effectiveFf),
-        envView.elevation,
-        envView.effectiveTf,
-        seed,
-      ].join('|')
-    : 'unavail';
+  const buildBatchBaseSig = (sigNa: number, sigNb: number, sigEconomyKey: string) =>
+    [
+      mode,
+      fmtSide(A.spec),
+      fmtSide(B.spec),
+      sigNa,
+      sigNb,
+      sigEconomyKey,
+      kA,
+      kB,
+      !isUnavail(A) ? A.relics : 0,
+      !isUnavail(B) ? B.relics : 0,
+      Number(effectiveFf),
+      envView.elevation,
+      envView.effectiveTf,
+      seed,
+    ].join('|');
+  const batchBaseSig = bothAvail ? buildBatchBaseSig(na, nb, economyKey) : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
 
   const simSetup = useMemo<{ meta: SingleSimMeta; input: Sim2dInput } | null>(() => {
@@ -254,13 +258,37 @@ export function DuelStage({
           isCustomSeed: meta.isCustomSeed,
           fallbackNotice: notice,
           oneFallback,
-          stickySummary: summarizeOneVOne(meta.A, meta.B, oneFallback),
+          stickySummary: (() => {
+            const summary = summarizeOneVOne(meta.A, meta.B, oneFallback);
+            return { ...summary, modelLabel: notice.kind === 'worker-error' && oneFallback.mode === 'contact' ? '快速解析' : '静态对照' } as const;
+          })(),
         },
       };
     }
 
     const groupFallback = groupFight(meta.A.F, meta.na, meta.B.F, meta.nb, { recordReplay: false, ...(meta.kite ? { kite: meta.kite } : {}) });
     const engineKind = notice.kind === 'over-unit-cap' || notice.kind === 'worker-error' ? 'analytic-fallback' : 'static-fallback';
+    const sticky = summarizeGroup(meta.A, meta.B, groupFallback, { na: meta.na, nb: meta.nb });
+    let capCompare: DuelCapComparison | null = null;
+    if (notice.kind === 'over-unit-cap' && engineKind === 'analytic-fallback' && groupFallback.status !== 'error') {
+      const capMode = meta.mode;
+      const capA = buildDuelCapSideInput(meta.A, meta.na, capMode);
+      const capB = buildDuelCapSideInput(meta.B, meta.nb, capMode);
+      if (capA && capB) {
+        capCompare = buildDuelCapComparison({
+          mode: capMode,
+          a: capA,
+          b: capB,
+          bud: meta.bud,
+          vils: meta.vils,
+          mins: meta.mins,
+          formation: meta.envView.effectiveTf === 'staggered' ? 'staggered' : 'standard',
+          terrain: meta.envView.effectiveTf === 'chokepoint' ? 'chokepoint' : 'open',
+          current: groupFallback,
+          ...(meta.kite ? { kite: meta.kite } : {}),
+        });
+      }
+    }
     return {
       meta,
       outcome: {
@@ -270,7 +298,8 @@ export function DuelStage({
         isCustomSeed: meta.isCustomSeed,
         fallbackNotice: notice,
         groupFallback,
-        stickySummary: summarizeGroup(meta.A, meta.B, groupFallback, { na: meta.na, nb: meta.nb }),
+        stickySummary: sticky ? { ...sticky, modelLabel: engineKind === 'analytic-fallback' ? '快速解析' : '静态对照' } : null,
+        capCompare,
       },
     };
   }, [simSetup, runState.eligibilityFallback, runState.workerError, runState.workerErrorKind, configSig]);
@@ -279,7 +308,11 @@ export function DuelStage({
   const stickySummary = !hasInputErrors && bothAvail && !budgetErrorParts ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
   const handleRetrySeed = () => onChangeSeed(nextRandomSeed(seed));
   const focusConfigControls = () => {
-    const targetId = mode === 'n' ? 'duel-na' : mode === 'r' || mode === 'w' ? 'duel-bud' : mode === 't' ? 'duel-vil' : 'duel-a-unit';
+    const capLimit = runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE;
+    const overA = Math.max(0, na - capLimit);
+    const overB = Math.max(0, nb - capLimit);
+    const countTarget = overB > overA ? 'duel-nb' : 'duel-na';
+    const targetId = mode === 'n' ? countTarget : mode === 'r' || mode === 'w' ? 'duel-bud' : mode === 't' ? 'duel-vil' : 'duel-a-unit';
     const el = document.getElementById(targetId) ?? document.getElementById('duel-a-unit');
     if (!el) return;
     el.scrollIntoView({
@@ -294,6 +327,26 @@ export function DuelStage({
       : runState.eligibilityFallback || runState.workerError
         ? 'static-fallback'
         : null;
+  const capFocusTargetSigRef = useRef<string | null>(null);
+  useEffect(() => {
+    const targetSig = capFocusTargetSigRef.current;
+    if (!targetSig || !resolvedBundle || resolvedBundle.outcome.configSig !== targetSig) return;
+    capFocusTargetSigRef.current = null;
+    const heading = resHeadingRef.current;
+    if (!heading) return;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    heading.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    heading.focus({ preventScroll: true });
+  }, [resolvedBundle]);
+  const applyCapPatchFromResult = (patch: DuelCapPatch) => {
+    const gear = resolvedBundle?.outcome.capCompare?.status === 'ok' ? resolvedBundle.outcome.capCompare.gear : null;
+    const targetNa = gear?.refA ?? na;
+    const targetNb = gear?.refB ?? nb;
+    const targetEconomyKey =
+      mode === 'r' || mode === 'w' ? `bud=${patch.bud ?? bud}` : mode === 't' ? `vil=${patch.vil ?? vils}|min=${patch.min ?? mins}` : economyKey;
+    capFocusTargetSigRef.current = bothAvail ? `${buildBatchBaseSig(targetNa, targetNb, targetEconomyKey)}|seed=${seed}` : null;
+    onApplyCapPatch?.(patch);
+  };
 
   return (
     <>
@@ -373,6 +426,7 @@ export function DuelStage({
           B={resolvedBundle.meta.B}
           na={resolvedBundle.meta.na}
           nb={resolvedBundle.meta.nb}
+          mode={resolvedBundle.meta.mode}
           bud={resolvedBundle.meta.bud}
           budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : resolvedBundle.meta.mode === 't' ? 't' : 'r'}
           vils={resolvedBundle.meta.vils}
@@ -389,6 +443,7 @@ export function DuelStage({
           resultElRef={setResEl}
           headingRef={resHeadingRef}
           onBackToConfig={focusConfigControls}
+          onApplyCapPatch={onApplyCapPatch ? applyCapPatchFromResult : undefined}
         />
       )}
     </>

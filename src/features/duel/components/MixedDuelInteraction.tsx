@@ -456,12 +456,28 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           formatUnitLabel={formatUnitLabel}
           resultElRef={bindResultEl}
           headingRef={resultHeading}
-          onEdit={() => {
+          onEdit={(capSide) => {
+            if (capSide) {
+              const buildingButton =
+                (input[capSide].buildings?.length ?? 0) > 0 ? document.querySelector<HTMLElement>(`[data-t="mix-${capSide}-bldg-slot-0"] .mix-bldg-summary-btn`) : null;
+              if (buildingButton) {
+                buildingButton.scrollIntoView({
+                  block: 'center',
+                  behavior: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                });
+                buildingButton.focus({ preventScroll: true });
+                return;
+              }
+              if (document.getElementById(`mix-${capSide}-qty-0`)) {
+                focusField(`mix-${capSide}-qty-0`);
+                return;
+              }
+            }
             const edit = lastEditRef.current,
               target = edit?.id ? document.getElementById(edit.id) : null;
             if (target && edit?.id) focusField(edit.id);
             else if (edit?.id) focusField('duel-mode-mix');
-            else focusField(`mix-${edit?.side ?? 'a'}-civ`);
+            else focusField(`mix-${edit?.side ?? capSide ?? 'a'}-civ`);
           }}
           onShare={() => share('result')}
         />

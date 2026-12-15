@@ -258,7 +258,7 @@ describe('issue 2230 review regressions (P1-3, P1-4, P1-5, P2-1)', () => {
         createElement(
           StaticRouter,
           { location: '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10' },
-          createElement(Group, { ctx, A: pal, B: halb, na: 10, nb: 10, bud: 0, outcome }),
+          createElement(Group, { ctx, A: pal, B: halb, na: 10, nb: 10, mode: 'n', bud: 0, outcome }),
         ),
       );
     expect(render).not.toThrow();
