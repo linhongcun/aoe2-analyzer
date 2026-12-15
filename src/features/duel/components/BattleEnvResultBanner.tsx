@@ -41,7 +41,7 @@ export function BattleEnvResultBanner({
           : '换用支持 2D 的单位后生效。';
     return (
       <section
-        className={`ds-subcard env-res-banner${envView.isDefault ? '' : ' is-not-counted'}`}
+        className="ds-subcard env-res-banner"
         role="region"
         aria-label="本场战场环境说明"
         data-t="duel-env-result-banner"

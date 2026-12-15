@@ -218,11 +218,6 @@
   border-left-color: var(--color-good);
 }
 
-#duel .env-res-banner.is-not-counted {
-  border-left-color: var(--color-warn);
-  background: var(--color-warn-soft);
-}
-
 #duel .env-res-head {
   display: flex;
   flex-wrap: wrap;

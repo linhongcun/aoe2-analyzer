@@ -63,6 +63,7 @@ test('图 01/05：冷开 121 单侧超限显示同模型对照、诚实环境摘
   await openHash(`${BASE}&na=85&nb=121&el=b&tf=c`, { ready: '[data-t="cap-compare"]', viewport: { width: 1280, height: 900 } });
 
   const fallback = page.locator('[data-t="replay-fallback"]');
+  await expect(page.locator('[data-t="replay-phase"]')).toHaveClass(/is-warn/);
   await expect(fallback).toContainText('B 方 121 人，超过每侧 120 个实体的上限。');
   await expect(fallback).toContainText('A 85 vs B 121，本局未取得 2D 轨迹。');
   await expect(page.locator('[data-t="replay-fallback-env"]')).toHaveText('B 占高地 · 窄口隘口 本局暂未计入，分享链接已保留所选参数。');
@@ -72,6 +73,8 @@ test('图 01/05：冷开 121 单侧超限显示同模型对照、诚实环境摘
 
   const table = page.locator('[data-t="cap-data"]');
   await expect(page.locator('[data-t="cap-data"] table')).toHaveAttribute('aria-label', '两档均按开阔平地快速解析估算');
+  await expect(table.locator('thead th').first()).toContainText('快速解析');
+  await expect(table).not.toContainText('档位');
   await expect(table).toContainText('参照档');
   await expect(table).toContainText('2D 上限规模');
   await expect(table).toContainText('A 85 vs B 120');
@@ -307,7 +310,8 @@ test('图 07/08：窄屏徽标、折叠开合与重置、平局停止读数、�
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('[data-t="cap-data"]')).toBeVisible();
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('指标');
+  await expect(page.locator('[data-t="cap-data"] thead th').first()).toContainText('快速解析');
+  await expect(page.locator('[data-t="cap-data"]')).not.toContainText('指标');
   await expect(page.locator('[data-t="cap-data"]')).toContainText('A 85 vs B 120');
   await expectNoHorizontalOverflow(page, '390 展开对照无横向溢出');
   await expectNoWrappedNums(page, '[data-t="cap-compare"]', '390 对照数字不折行');

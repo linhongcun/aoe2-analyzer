@@ -102,7 +102,7 @@ export function BattleReplayFallback({
               {isTimeout ? '推演超时 · 已回落快速解析' : '后台异常 · 已回落快速解析'}
             </span>
           ) : (
-            <span className="br-phase is-link ds-pill" data-t="replay-phase">
+            <span className={`br-phase ${isOverCap ? 'is-warn' : 'is-link'} ds-pill`} data-t="replay-phase">
               <Icon name="info" />
               {isOverCap ? '已回落快速解析引擎' : '已回落静态对照'}
             </span>
@@ -121,7 +121,11 @@ export function BattleReplayFallback({
             <p>
               A <Num>{fb.na}</Num> vs B <Num>{fb.nb}</Num>，本局未取得 2D 轨迹。
             </p>
-            {envView && !envView.isDefault && <p data-t="replay-fallback-env">{envView.shortLabel} 本局暂未计入，分享链接已保留所选参数。</p>}
+            {envView && !envView.isDefault && (
+              <p className="br-fallback-env-warn" data-t="replay-fallback-env">
+                <strong>{envView.shortLabel}</strong> 本局暂未计入，分享链接已保留所选参数。
+              </p>
+            )}
             {mixed && (
               <>
                 <CompositionLine side="a" counts={mixedEntityCounts?.a} />

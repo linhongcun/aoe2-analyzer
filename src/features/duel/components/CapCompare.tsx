@@ -134,10 +134,10 @@ export function CapCompare({ compare }: { readonly compare: OkComparison }) {
       <div className="cap-head">
         <span className="cap-title">快速解析对照</span>
         <Delta compare={compare} />
+        <p className="cap-trend" data-t="cap-trend">
+          {trendText(compare.trend, reference, current)}
+        </p>
       </div>
-      <p className="cap-trend" data-t="cap-trend">
-        {trendText(compare.trend, reference, current)}
-      </p>
       <button type="button" className="cap-toggle" data-t="cap-toggle" aria-expanded={open} aria-controls={regionId} onClick={() => setOpen((v) => !v)}>
         <Icon name="chevron-down" className={`ic cap-toggle-ic${open ? ' is-open' : ''}`} />
         {open ? '收起两档明细' : '展开两档明细'}
@@ -145,13 +145,10 @@ export function CapCompare({ compare }: { readonly compare: OkComparison }) {
       <div className="cap-data-wrap" id={regionId} data-t="cap-data" hidden={!detailsVisible}>
         {narrow ? (
           <table className="cap-table cap-table-mobile" aria-label="两档均按开阔平地快速解析估算">
-            <caption>
-              <span className="cap-model">快速解析</span>
-            </caption>
             <thead>
               <tr>
                 <th scope="col" className="cap-metric-col">
-                  指标
+                  <span className="cap-model">快速解析</span>
                 </th>
                 <th scope="col">
                   参照档
@@ -184,12 +181,11 @@ export function CapCompare({ compare }: { readonly compare: OkComparison }) {
           </table>
         ) : (
           <table className="cap-table" aria-label="两档均按开阔平地快速解析估算">
-            <caption>
-              <span className="cap-model">快速解析</span>
-            </caption>
             <thead>
               <tr>
-                <th scope="col">档位</th>
+                <th scope="col">
+                  <span className="cap-model">快速解析</span>
+                </th>
                 {(showBudget || showTime) && <th scope="col">{scaleMetric}</th>}
                 <th scope="col">派出</th>
                 <th scope="col">战果</th>
