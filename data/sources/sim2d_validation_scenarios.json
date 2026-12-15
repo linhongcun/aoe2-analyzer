@@ -1,0 +1,936 @@
+{
+  "schemaVersion": 1,
+  "patchBuild": 188329,
+  "dataSourcePins": {
+    "datSha256": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f",
+    "aoe2techtreeCommit": "e56728e76b7d08301fba7b18d5f16bc8554c109a",
+    "halfonCommit": "7f96c37fc5f63c7141ec7d88e91c627beb375b28"
+  },
+  "defaultSeed": 188329,
+  "batchRuns": 10,
+  "minReplicatesPolicy": {
+    "normal": 5,
+    "high": 10
+  },
+  "scenarios": [
+    {
+      "id": "A1",
+      "category": "A",
+      "categoryLabelZh": "A 近战正交",
+      "role": "micro-probe",
+      "phaseSensitivity": "high",
+      "titleZh": "17 法兰克游侠 对 27 保加利亚长戟兵",
+      "purposeZh": "高相位敏感近战微探针，锁定近战接敌、包围与确定性强短路。",
+      "relatedIssues": [
+        2147,
+        2152
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 17
+            }
+          ]
+        },
+        "b": {
+          "civ": "Bulgarians",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 359,
+              "qty": 27
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": false
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=569.Franks.4.c&b=359.Bulgarians.4.c&m=n&na=17&nb=27",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 1,
+        "initialGapNoteZh": "近战主线场景初始间距为 1 格近战缓冲加最大有效射程 0，合计 1 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 10 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "A2",
+      "category": "A",
+      "categoryLabelZh": "A 近战正交",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "85 法兰克游侠 对 120 日本长戟兵",
+      "purposeZh": "大规模近战原型，提供解析模型与 2D 模型在长时消耗战中的对照锚点。",
+      "relatedIssues": [
+        2152,
+        2154
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 85
+            }
+          ]
+        },
+        "b": {
+          "civ": "Japanese",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 359,
+              "qty": 120
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": false
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=569.Franks.4.c&b=359.Japanese.4.c&m=n&na=85&nb=120",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 1,
+        "initialGapNoteZh": "近战主线场景初始间距为 1 格近战缓冲加最大有效射程 0，合计 1 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "B1",
+      "category": "B",
+      "categoryLabelZh": "B 远程与弹道随机",
+      "role": "micro-probe",
+      "phaseSensitivity": "normal",
+      "titleZh": "不列颠劲弩手 对 意大利劲弩手（1v1）",
+      "purposeZh": "远程 1v1 微探针，分离命中率随机性、首发窗口、还击与尾流弹终局。",
+      "relatedIssues": [
+        2147,
+        2151,
+        2152
+      ],
+      "config": {
+        "mode": "1",
+        "a": {
+          "civ": "Britons",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 492,
+              "qty": 1
+            }
+          ]
+        },
+        "b": {
+          "civ": "Italians",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 492,
+              "qty": 1
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": true
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=492.Britons.4.c&b=492.Italians.4.c&m=1",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 12,
+        "initialGapNoteZh": "开阔阵型初始间距为 1 格近战缓冲加双方最大有效射程 11 格，合计 12 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "B2",
+      "category": "B",
+      "categoryLabelZh": "B 远程与弹道随机",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "20 不列颠劲弩手 对 20 意大利劲弩手",
+      "purposeZh": "等规模远程原型，覆盖弹道散布、集火、先手窗口与批跑分布。",
+      "relatedIssues": [
+        2147,
+        2151,
+        2152
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Britons",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 492,
+              "qty": 20
+            }
+          ]
+        },
+        "b": {
+          "civ": "Italians",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 492,
+              "qty": 20
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": true
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=492.Britons.4.c&b=492.Italians.4.c&m=n&na=20&nb=20",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 12,
+        "initialGapNoteZh": "开阔阵型初始间距为 1 格近战缓冲加双方最大有效射程 11 格，合计 12 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "B3",
+      "category": "B",
+      "categoryLabelZh": "B 远程与弹道随机",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "20 土耳其火枪手 对 10 法兰克游侠",
+      "purposeZh": "低命中率火枪对近战冲锋原型，覆盖远程先手、近战接敌和随机批跑。",
+      "relatedIssues": [
+        2147,
+        2151,
+        2152
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Turks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 5,
+              "qty": 20
+            }
+          ]
+        },
+        "b": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 10
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": true
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=5.Turks.4.c&b=569.Franks.4.c&m=n&na=20&nb=10",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 8,
+        "initialGapNoteZh": "开阔阵型初始间距为 1 格近战缓冲加双方最大有效射程 7 格，合计 8 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "C1",
+      "category": "C",
+      "categoryLabelZh": "C 混编与友伤",
+      "role": "micro-probe",
+      "phaseSensitivity": "normal",
+      "titleZh": "凯尔特混编重投 对 法兰克单游侠",
+      "purposeZh": "小型混编友伤探针，区分敌方全灭时刻与末发友伤落地后的战斗结束时刻。",
+      "relatedIssues": [
+        2147,
+        2148,
+        2152
+      ],
+      "config": {
+        "mode": "mix",
+        "a": {
+          "civ": "Celts",
+          "age": 4,
+          "techs": [
+            67,
+            74,
+            602,
+            68,
+            76,
+            5,
+            47,
+            75,
+            77,
+            377
+          ],
+          "rows": [
+            {
+              "uid": 359,
+              "qty": 4
+            },
+            {
+              "uid": 588,
+              "qty": 1
+            }
+          ]
+        },
+        "b": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": [
+            67,
+            81,
+            39,
+            68,
+            82,
+            75,
+            80
+          ],
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 1
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": false
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v3&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Celts%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22602%22%2C%2268%22%2C%2276%22%2C%225%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22377%22%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%224%22%7D%2C%7B%22uid%22%3A%22588%22%2C%22qty%22%3A%221%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2275%22%2C%2280%22%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%221%22%7D%5D%7D",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 10,
+        "initialGapNoteZh": "开阔阵型初始间距为 1 格近战缓冲加双方最大有效射程 9 格，合计 10 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "C2",
+      "category": "C",
+      "categoryLabelZh": "C 混编与友伤",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "埃塞俄比亚混编 对 法兰克混编",
+      "purposeZh": "大规模跨兵种混编原型，覆盖近战、远程、范围伤害、友伤与跨类行序不变性。",
+      "relatedIssues": [
+        2147,
+        2148,
+        2152
+      ],
+      "config": {
+        "mode": "mix",
+        "a": {
+          "civ": "Ethiopians",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 359,
+              "qty": 20
+            },
+            {
+              "uid": 492,
+              "qty": 20
+            },
+            {
+              "uid": 588,
+              "qty": 2
+            }
+          ]
+        },
+        "b": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 20
+            },
+            {
+              "uid": 5,
+              "qty": 15
+            },
+            {
+              "uid": 36,
+              "qty": 2
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": true
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v3&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Ethiopians%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2274%22%2C%22199%22%2C%22211%22%2C%22602%22%2C%2268%22%2C%2276%22%2C%2293%22%2C%22200%22%2C%22212%22%2C%22215%22%2C%22437%22%2C%2247%22%2C%2275%22%2C%2277%22%2C%22201%22%2C%22219%22%2C%22377%22%2C%22575%22%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22359%22%2C%22qty%22%3A%2220%22%7D%2C%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2220%22%7D%2C%7B%22uid%22%3A%22588%22%2C%22qty%22%3A%222%22%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%22211%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%22212%22%2C%2275%22%2C%2280%22%2C%22377%22%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2220%22%7D%2C%7B%22uid%22%3A%225%22%2C%22qty%22%3A%2215%22%7D%2C%7B%22uid%22%3A%2236%22%2C%22qty%22%3A%222%22%7D%5D%7D",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 14,
+        "initialGapNoteZh": "开阔阵型初始间距为 1 格近战缓冲加双方最大有效射程 13 格，合计 14 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "D1",
+      "category": "D",
+      "categoryLabelZh": "D 环境与扩展机制",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "高地下 30 法兰克游侠 对 27 保加利亚长戟兵",
+      "purposeZh": "高地乘区正交场景，量化 b 方高程优势对近战消耗战的影响。",
+      "relatedIssues": [
+        2152,
+        2153
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 30
+            }
+          ]
+        },
+        "b": {
+          "civ": "Bulgarians",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 359,
+              "qty": 27
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "b",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": false
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=569.Franks.4.c&b=359.Bulgarians.4.c&m=n&na=30&nb=27&el=b",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 1,
+        "initialGapNoteZh": "近战主线场景初始间距为 1 格近战缓冲加最大有效射程 0，合计 1 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "D2",
+      "category": "D",
+      "categoryLabelZh": "D 环境与扩展机制",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "交错阵型劲弩手 对 重型投石车",
+      "purposeZh": "交错阵型与范围伤害友伤场景，覆盖编队展开、弹道随机和重投反制。",
+      "relatedIssues": [
+        2147,
+        2151,
+        2152,
+        2153
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Britons",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 492,
+              "qty": 30
+            }
+          ]
+        },
+        "b": {
+          "civ": "Celts",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 588,
+              "qty": 3
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "staggered",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": true
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=492.Britons.4.c&b=588.Celts.4.c&m=n&na=30&nb=3&tf=s",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "staggered",
+        "formationNoteZh": "双方按交错阵型布置，用于覆盖 staggered 编队寻路与开火秩序。",
+        "initialGapTiles": 12,
+        "initialGapNoteZh": "开阔阵型初始间距为 1 格近战缓冲加双方最大有效射程 11 格，合计 12 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "D3",
+      "category": "D",
+      "categoryLabelZh": "D 环境与扩展机制",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "窄口 20 法兰克游侠 对 27 保加利亚长戟兵",
+      "purposeZh": "4 格窄口近战正交场景，隔离通道宽度对接触面积和阵型展开的影响。",
+      "relatedIssues": [
+        2152,
+        2153
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 20
+            }
+          ]
+        },
+        "b": {
+          "civ": "Bulgarians",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 359,
+              "qty": 27
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "chokepoint",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": false
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=569.Franks.4.c&b=359.Bulgarians.4.c&m=n&na=20&nb=27&tf=c",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "chokepoint-4t",
+        "formationNoteZh": "双方位于 4 格宽窄口两端，按 chokepoint-4t 口径对齐前排。",
+        "initialGapTiles": 1,
+        "initialGapNoteZh": "近战主线场景初始间距为 1 格近战缓冲加最大有效射程 0，合计 1 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "D4",
+      "category": "D",
+      "categoryLabelZh": "D 环境与扩展机制",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "阵前城堡驻军 对 法兰克混编推进",
+      "purposeZh": "防御建筑、驻军弹出、绕行寻路与混编推进综合场景，建筑解析参照必须诚实标为不可用。",
+      "relatedIssues": [
+        2147,
+        2148,
+        2150,
+        2152,
+        2153
+      ],
+      "config": {
+        "mode": "mix",
+        "a": {
+          "civ": "Britons",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 492,
+              "qty": 10
+            }
+          ],
+          "buildings": [
+            {
+              "bid": 82,
+              "pos": "front",
+              "garrison": [
+                {
+                  "uid": 492,
+                  "qty": 10
+                }
+              ]
+            }
+          ]
+        },
+        "b": {
+          "civ": "Franks",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 569,
+              "qty": 30
+            },
+            {
+              "uid": 36,
+              "qty": 2
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [],
+        "expectedStochastic": true
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?m=mix&rule=frontline-v3&data=DE-188329%7Caoe2techtree%3Ae56728e76b7d08301fba7b18d5f16bc8554c109a%7Cdat%3Ad0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f%7Chalfon%3A7f96c37fc5f63c7141ec7d88e91c627beb375b28&ma=%7B%22civ%22%3A%22Britons%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%22199%22%2C%22211%22%2C%223%22%2C%2250%22%2C%2293%22%2C%22200%22%2C%22212%22%2C%22322%22%2C%2247%22%2C%2251%22%2C%22201%22%2C%22219%22%2C%22315%22%2C%22379%22%2C%22461%22%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2210%22%7D%5D%2C%22buildings%22%3A%5B%7B%22bid%22%3A%2282%22%2C%22pos%22%3A%22front%22%2C%22garrison%22%3A%5B%7B%22uid%22%3A%22492%22%2C%22qty%22%3A%2210%22%7D%5D%7D%5D%7D&mb=%7B%22civ%22%3A%22Franks%22%2C%22age%22%3A%224%22%2C%22techs%22%3A%5B%2267%22%2C%2281%22%2C%2239%22%2C%2268%22%2C%2282%22%2C%2275%22%2C%2280%22%2C%22377%22%5D%2C%22rows%22%3A%5B%7B%22uid%22%3A%22569%22%2C%22qty%22%3A%2230%22%7D%2C%7B%22uid%22%3A%2236%22%2C%22qty%22%3A%222%22%7D%5D%7D",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 14,
+        "initialGapNoteZh": "建筑纵深参与前排定位，初始间距按引擎建筑摆位算法复算为 14 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；建筑须同位置、同朝向并同驻军进场；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    },
+    {
+      "id": "D5",
+      "category": "D",
+      "categoryLabelZh": "D 环境与扩展机制",
+      "role": "battle-archetype",
+      "phaseSensitivity": "normal",
+      "titleZh": "施里瓦姆沙骑手 对 不列颠劲弩手",
+      "purposeZh": "闪避护盾特色机制探针，忠实记录默认种子单局超时与批跑分布差异。",
+      "relatedIssues": [
+        2151,
+        2152
+      ],
+      "config": {
+        "mode": "n",
+        "a": {
+          "civ": "Gurjaras",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 1753,
+              "qty": 18
+            }
+          ]
+        },
+        "b": {
+          "civ": "Britons",
+          "age": 4,
+          "techs": "c",
+          "rows": [
+            {
+              "uid": 492,
+              "qty": 30
+            }
+          ]
+        },
+        "kite": {
+          "a": false,
+          "b": false
+        },
+        "elevation": "flat",
+        "terrainFormation": "open",
+        "friendlyFireOnAllies": true,
+        "expectedSpecialMechs": [
+          "dodge-shield"
+        ],
+        "expectedStochastic": true
+      },
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1753.Gurjaras.4.c&b=492.Britons.4.c&m=n&na=18&nb=30",
+      "clientProtocol": {
+        "gameBuild": 188329,
+        "formation": "line",
+        "formationNoteZh": "双方按默认横线阵型布置，前排中心线与场景定义射程一致。",
+        "initialGapTiles": 12,
+        "initialGapNoteZh": "开阔阵型初始间距为 1 格近战缓冲加双方最大有效射程 11 格，合计 12 格。",
+        "command": "attack-move",
+        "micro": "none",
+        "timingZeroZh": "t=0 双方同时收到向前攻击移动指令，无暂停、无额外拉扯、无手动微操。",
+        "recommendedCapture": "scenario-editor-recording",
+        "notesZh": "建议使用 DE 188329 场景编辑器录制；固定阵容、科技、阵型、高程与初始间距，连续重复至少 5 局，逐局记录胜负、时长、存活数、剩余 HP、接敌、首发、还击与敌方全灭时刻。"
+      },
+      "clientObservation": {
+        "status": "missing-client-sample",
+        "unverifiedLabelZh": "未核实 / 未标定",
+        "reasonZh": "当前交付仅建立可复跑模型基线，尚未取得满足版本、阵容、间距、指令与重复局数要求的 DE 188329 客户端观测样本；所有客户端实测字段保持为空。",
+        "gameBuild": null,
+        "sourceKind": null,
+        "replicates": 0,
+        "provenance": null,
+        "protocolMatch": null,
+        "metrics": null
+      }
+    }
+  ]
+}
