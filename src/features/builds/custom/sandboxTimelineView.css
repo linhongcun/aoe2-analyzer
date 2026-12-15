@@ -1145,7 +1145,7 @@
     order: -1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #builds.pane .sbx-read-grid.is-steps-tab .sbx-now-card {
+  #builds.pane .sbx-read-grid.is-steps-tab > .sbx-player-col .sbx-now-card {
     min-height: 400px;
   }
   #builds.pane .sbx-reading-shell {
