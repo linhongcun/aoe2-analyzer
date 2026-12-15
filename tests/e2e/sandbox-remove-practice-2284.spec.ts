@@ -1,4 +1,4 @@
-import { expect, hashParams, pickCiv, test, type Page } from './fixtures';
+import { expect, expectNoHorizontalOverflow, hashParams, pickCiv, test, type Page } from './fixtures';
 
 const FRANKS_25 = '/sandbox?v=1&civ=Franks&age=3&bld=101:1,104:1&tech=14,202&prod=83:109:1,38:101:1,125:104:1&hz=25';
 const SANDBOX_URL = /#\/sandbox\?/;
@@ -96,6 +96,39 @@ test('2284 回归：顶栏/百科/工具/搜索/移动抽屉与 PK 离页全部�
     },
     DUEL_URL,
   );
+});
+
+test('2284 回归：同页 1280->390 缩窄立即零横向溢出且节点时间 12px', async ({ page, openHash }) => {
+  await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 800 } });
+  await expect(page.getByTestId('sbx-marker-feudal')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const immediate = await page.evaluate(() => {
+    const iw = window.innerWidth;
+    const offenders = [...document.querySelectorAll<HTMLElement>('.sbx-marker-btn')]
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { id: el.getAttribute('data-testid'), left: r.left, right: r.right };
+      })
+      .filter((x) => x.right > iw + 0.5 || x.left < -0.5);
+    return { innerWidth: iw, scrollWidth: document.documentElement.scrollWidth, offenders };
+  });
+  expect(immediate.scrollWidth, `1280->390 同页缩窄后立即零横向溢出 ${JSON.stringify(immediate)}`).toBeLessThanOrEqual(immediate.innerWidth);
+  await expectNoHorizontalOverflow(page, '1280->390 同页缩窄后零横向溢出');
+
+  await page.waitForTimeout(100);
+  const settled = await page.evaluate(() => {
+    const iw = window.innerWidth;
+    return [...document.querySelectorAll<HTMLElement>('.sbx-marker-btn')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { id: el.getAttribute('data-testid'), left: r.left, right: r.right, inside: r.left >= -0.5 && r.right <= iw + 0.5 };
+    });
+  });
+  expect(
+    settled.every((x) => x.inside),
+    `390 宽节点按钮均在视口内 ${JSON.stringify(settled)}`,
+  ).toBe(true);
+  await expect(page.getByTestId('sbx-marker-feudal').locator('.sbx-marker-time')).toHaveCSS('font-size', '12px');
 });
 
 test('2284 回归：越界 step 提示默认时刻并从分享 URL 清除', async ({ page, openHash }) => {

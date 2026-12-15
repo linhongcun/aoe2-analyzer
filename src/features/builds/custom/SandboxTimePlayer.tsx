@@ -90,7 +90,11 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     update();
     const observer = new ResizeObserver(update);
     observer.observe(track);
-    return () => observer.disconnect();
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   const markerLayout = layoutTimelineMarkers(keyMarkers, effectiveEndTenth, trackWidth);
@@ -248,7 +252,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
                 key={x.marker.id}
                 type="button"
                 className="sbx-marker-btn"
-                style={{ left: x.centerX - x.width / 2, width: x.width }}
+                style={{ left: `${trackWidth > 0 ? (x.centerX / trackWidth) * 100 : 0}%`, width: x.width, maxWidth: '100%' }}
                 data-testid={`sbx-marker-${x.marker.id}`}
                 onPointerDown={captureAnchor}
                 onClick={() => {
