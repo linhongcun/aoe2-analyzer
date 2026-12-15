@@ -133,7 +133,7 @@ export function FormationRoutePanel({
 
   return (
     <div className="fm-route-panel-root" data-testid="formation-route-panel" {...panelProps}>
-      <h3 id={anchor} tabIndex={-1} className={showRouteTitle ? 'fm-route-title-visible' : 'fm-route-anchor-heading'}>
+      <h3 id={anchor} tabIndex={-1} className="fm-route-anchor-heading">
         {route.title}
       </h3>
 

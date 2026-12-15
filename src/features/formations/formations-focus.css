@@ -1567,7 +1567,7 @@
   }
 }
 
-@media (min-width: 901px) and (max-width: 1100px) {
+@media (min-width: 901px) {
   .formations-page .fm-enemy-bar.has-intel .fm-enemy-bar-main {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -1584,6 +1584,27 @@
   }
 
   .formations-page .fm-enemy-bar.has-intel .fm-enemy-bar-actions {
+    grid-area: actions;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  .formations-page .fm-enemy-bar .fm-enemy-bar-main {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'copy actions'
+      'quick quick';
+  }
+
+  .formations-page .fm-enemy-bar .fm-enemy-bar-copy {
+    grid-area: copy;
+  }
+
+  .formations-page .fm-enemy-bar .fm-quick-kind-wrap {
+    grid-area: quick;
+  }
+
+  .formations-page .fm-enemy-bar .fm-enemy-bar-actions {
     grid-area: actions;
   }
 }
@@ -1760,6 +1781,57 @@
   .formations-page .fm-action-row .fm-btn {
     padding-inline: 7px;
     font-size: var(--fs-sm);
+  }
+}
+
+@media (max-width: 420px) {
+  .formations-page .fm-quick-kind-card {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 1px;
+    min-height: 44px;
+    padding: 3px 4px;
+    text-align: center;
+  }
+
+  .formations-page .fm-quick-kind-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .formations-page .fm-quick-kind-icon .ic {
+    width: 13px;
+    height: 13px;
+  }
+
+  .formations-page .fm-quick-kind-copy {
+    display: block;
+  }
+
+  .formations-page .fm-quick-kind-copy b {
+    line-height: 1.2;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1040px) {
+  .formations-page .fm-age-stepper {
+    gap: 6px;
+  }
+
+  .formations-page .fm-age-step,
+  .formations-page .fm-age-step.is-current {
+    padding-inline: 7px;
+  }
+
+  .formations-page .fm-age-step-top {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .formations-page .fm-age-step-num {
+    width: 20px;
+    height: 20px;
   }
 }
 
