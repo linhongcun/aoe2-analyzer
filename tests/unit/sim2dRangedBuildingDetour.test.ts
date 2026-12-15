@@ -46,6 +46,7 @@ function makeBuilding(
   if (!res.ok || !res.slot) throw new Error(`compile building ${bid} failed: ${res.errors.join(';')}`);
   return res.slot;
 }
+const frontTc = makeBuilding(109, 'Britons', 4, 'front');
 function mustOk(out: Sim2dOutcome): Extract<Sim2dOutcome, { status: 'ok' }> {
   if (out.status !== 'ok') throw new Error(`sim2d fallback: ${out.reason} ${out.message}`);
   return out;
@@ -124,22 +125,11 @@ function expectCleanTraversal(rp: Sim2dReplay, indices: readonly number[], choke
 function scenarioInput(pos: Sim2dBuildingPlacement, count: number, uid = 36, civ = 'Turks'): Sim2dInput {
   const fighter = makeUnitFighter(uid, civ, 4);
   const castle = makeBuilding(82, 'Turks', 4, pos);
-  const tc = makeBuilding(109, 'Britons', 4, 'front');
-  return {
-    a: [{ uid, count, fighter }],
-    b: [],
-    buildings: { a: [castle], b: [tc] },
-    options: { seed: 188329 },
-  };
+  return { a: [{ uid, count, fighter }], b: [], buildings: { a: [castle], b: [frontTc] }, options: { seed: 188329 } };
 }
 
 function mirrorInput(input: Sim2dInput): Sim2dInput {
-  return {
-    a: input.b,
-    b: input.a,
-    ...(input.buildings ? { buildings: { a: input.buildings.b ?? [], b: input.buildings.a ?? [] } } : {}),
-    ...(input.options ? { options: input.options } : {}),
-  };
+  return { ...input, a: input.b, b: input.a, ...(input.buildings ? { buildings: { a: input.buildings.b ?? [], b: input.buildings.a ?? [] } } : {}) };
 }
 
 function expectMirrorRun(ab: Sim2dInput): void {
@@ -152,7 +142,6 @@ function expectMirrorRun(ab: Sim2dInput): void {
   expect(r2.summary.duration).toBe(r1.summary.duration);
   const flipWinner = r1.summary.winner === 'a' ? 'b' : r1.summary.winner === 'b' ? 'a' : r1.summary.winner;
   expect(r2.summary.winner).toBe(flipWinner);
-
   const used = new Set<number>();
   for (let i = 0; i < p.unitCount; i++) {
     const ma = p.units[i]!;
@@ -191,17 +180,7 @@ function synthFighter(ranged: boolean, speed: number): Fighter {
     attack: ranged ? { 穿刺: 5 } : { 近战: 1 },
     armor: { 近战: 0, 穿刺: 0 },
     cost: {},
-    contact: {
-      radiusX: 0.2,
-      radiusY: 0.2,
-      outlineRadiusX: 0.2,
-      outlineRadiusY: 0.2,
-      speed,
-      minRange: 0,
-      firstHitDelay: 0,
-      attackDelaySeconds: 0,
-      repeatableAttack: true,
-    },
+    contact: { speed, minRange: 0, firstHitDelay: 0, repeatableAttack: true },
   };
 }
 
@@ -242,7 +221,6 @@ function castleCivFor(bid: number): string {
 describe('Issue 2150 ranged building detour: pure geometry contracts', () => {
   it('freezes constants, exact raw-direction fast paths, input-order independence and 0-ULP mirror vectors', () => {
     expect(RANGED_DETOUR_CONSTANTS).toEqual({ BLOCK_PAD: 0.02, CLUSTER_PAD: 0.02, DETOUR_PAD: 0.03, TIE_EPS: 1e-6, MAX_DETOUR_ANGLE: Math.PI * 0.72 });
-
     const mkSet = () => ({
       ua: runtimeEntity(0, 'a', -5, 0, 'field', 0.5),
       ta: runtimeEntity(1, 'b', 5, 0, 'building', 2, -1, 0),
@@ -257,7 +235,6 @@ describe('Issue 2150 ranged building detour: pure geometry contracts', () => {
     expect(outA).not.toEqual([1, 0]);
     expect(outB[0]).toBe(-outA[0]);
     expect(outB[1]).toBe(outA[1]);
-
     const legalTarget = runtimeEntity(3, 'b', 5, 0, 'building', 0.5, -1, 1);
     const beyondStop = runtimeEntity(4, 'a', 3.2, 0, 'building', 2, -1, 0);
     const legal = computeRangedBuildingDetour(s.ua, legalTarget, 1, 0, 10, 6.3, [beyondStop]);
@@ -267,7 +244,6 @@ describe('Issue 2150 ranged building detour: pure geometry contracts', () => {
     const rear = computeRangedBuildingDetour(s.ua, legalTarget, 1, 0, 10, 2, [behind]);
     expect(rear[0]).toBe(1);
     expect(rear[1]).toBe(0);
-
     const uVertical = runtimeEntity(6, 'a', 0, 0, 'field', 0.5);
     const targetVertical = runtimeEntity(7, 'b', 0, 20, 'building', 0.5, -1, 2);
     const left = runtimeEntity(8, 'a', -2.515, 3, 'building', 2, 0, 1);
@@ -295,7 +271,6 @@ describe('Issue 2150 AC-1: single ranged units, full defensive-building matrix, 
   it('covers all 9 land defensive buildings with both Arbalester and Bombard Cannon', () => {
     const arb = makeUnitFighter(492, 'Britons', 4);
     const cannon = makeUnitFighter(36, 'Turks', 4);
-    const tc = makeBuilding(109, 'Britons', 4, 'front');
     for (const bid of [79, 234, 235, 82, 109, 236, 1665, 1251, 1806] as const) {
       const civ = castleCivFor(bid);
       const building = makeBuilding(bid, civ, 4, 'front');
@@ -303,14 +278,13 @@ describe('Issue 2150 AC-1: single ranged units, full defensive-building matrix, 
         [492, arb],
         [36, cannon],
       ] as const) {
-        const out = mustOk(
-          runSim2d({
-            a: [{ uid, count: 1, fighter }],
-            b: [],
-            buildings: { a: [building], b: [tc] },
-            options: { seed: 188329, maxTime: 25 },
-          }),
-        );
+        const input: Sim2dInput = {
+          a: [{ uid, count: 1, fighter }],
+          b: [],
+          buildings: { a: [building], b: [frontTc] },
+          options: { seed: 188329, maxTime: 25 },
+        };
+        const out = mustOk(runSim2d(input));
         expect(out.summary.a.rows[0]!.shotsFired, `${bid}/${uid}`).toBeGreaterThan(0);
         expect(out.summary.a.rows[0]!.damageDealt, `${bid}/${uid}`).toBeGreaterThan(0);
         expectCleanTraversal(out.replay!, fieldIndices(out.replay!, 'a'));
@@ -322,7 +296,6 @@ describe('Issue 2150 AC-1: single ranged units, full defensive-building matrix, 
     const pike = makeUnitFighter(358, 'Byzantines', 4);
     const arb = makeUnitFighter(492, 'Britons', 4);
     const castle = makeBuilding(82, 'Britons', 4, 'middle');
-    const tc = makeBuilding(109, 'Britons', 4, 'front');
     const out = mustOk(
       runSim2d({
         a: [
@@ -330,7 +303,7 @@ describe('Issue 2150 AC-1: single ranged units, full defensive-building matrix, 
           { uid: 492, count: 1, fighter: arb },
         ],
         b: [],
-        buildings: { a: [castle], b: [tc] },
+        buildings: { a: [castle], b: [frontTc] },
         options: { seed: 188329, maxTime: 35 },
       }),
     );
@@ -345,7 +318,7 @@ describe('Issue 2150 AC-1: single ranged units, full defensive-building matrix, 
     const castle = makeBuilding(82, 'Britons', 4, 'front');
     const tower = makeBuilding(79, 'Britons', 4, 'middle', [], [{ unitId: 492, count: 3, entry: 'enter', fighter: arb }]);
     const tcBase = makeBuilding(109, 'Britons', 4, 'front');
-    const tc = { ...tcBase, fighter: { ...tcBase.fighter, hp: 20000 } };
+    const hpTc = { ...tcBase, fighter: { ...tcBase.fighter, hp: 20000 } };
     const garrisonShots: Array<readonly [number, number, number]> = [];
     let collapseQueued = false;
     const hook: Sim2dHook = {
@@ -368,7 +341,7 @@ describe('Issue 2150 AC-1: single ranged units, full defensive-building matrix, 
         if (attacker.entityKind === 'garrison') garrisonShots.push([ctx.time, attacker.x, attacker.y]);
       },
     };
-    const out = mustOk(runSim2d({ a: [], b: [], buildings: { a: [castle, tower], b: [tc] }, options: { seed: 188329, maxTime: 40 } }, { hooks: [hook] }));
+    const out = mustOk(runSim2d({ a: [], b: [], buildings: { a: [castle, tower], b: [hpTc] }, options: { seed: 188329, maxTime: 40 } }, { hooks: [hook] }));
     const garrison = out.summary.a.garrison![0]!;
     expect(garrison.ejected).toBe(3);
     expect(garrison.shotsFired).toBeGreaterThan(0);
@@ -379,6 +352,40 @@ describe('Issue 2150 AC-1: single ranged units, full defensive-building matrix, 
     const castleFrontX = rp.unitFrames[castleIdx * SIM2D_UNIT_FRAME_STRIDE]! + rp.units[castleIdx]!.outlineRadius;
     expect(Math.max(...garrisonShots.map((s) => s[1]))).toBeGreaterThan(castleFrontX);
     expectCleanTraversal(rp, fieldIndices(rp, 'a'));
+  });
+
+  it('keeps a firing castle in the obstacle set throughout active windup ticks', () => {
+    const arb = makeUnitFighter(492, 'Britons', 4);
+    const ramBase = makeUnitFighter(1258, 'Franks', 4);
+    const ram = { ...ramBase, hp: 20000 };
+    const castleBase = makeBuilding(82, 'Britons', 4, 'front');
+    const castle = { ...castleBase, fighter: { ...castleBase.fighter, contact: { ...castleBase.fighter.contact!, attackDelaySeconds: 1.5 } } };
+    let windupPrior = false;
+    let sawWindup = false;
+    let minPostWindupClearance = Number.POSITIVE_INFINITY;
+    const hook: Sim2dHook = {
+      id: 'ranged-detour-windup-probe',
+      onBeforeTick(ctx) {
+        const building = ctx.units.find((u) => u.side === 'a' && u.entityKind === 'building')!;
+        const unit = ctx.units.find((u) => u.side === 'a' && u.entityKind !== 'building')!;
+        const clearance = Math.hypot(unit.x - building.x, unit.y - building.y) - unit.combatRadius - building.combatRadius;
+        if (windupPrior) minPostWindupClearance = Math.min(minPostWindupClearance, clearance);
+        windupPrior = building.windupEndAt !== null && ctx.time < building.windupEndAt;
+        sawWindup ||= windupPrior;
+      },
+    };
+    const input: Sim2dInput = {
+      a: [{ uid: 492, count: 1, fighter: arb }],
+      b: [{ uid: 1258, count: 1, fighter: ram }],
+      buildings: { a: [castle], b: [] },
+      options: { seed: 188329, maxTime: 12 },
+    };
+    const out = mustOk(runSim2d(input, { hooks: [hook] }));
+    expect(sawWindup).toBe(true);
+    expect(minPostWindupClearance).toBeGreaterThanOrEqual(-1e-6);
+    expect(out.summary.a.buildings![0]!.shotsFired).toBeGreaterThan(0);
+    expect(out.summary.a.rows[0]!.shotsFired).toBeGreaterThan(0);
+    expectCleanTraversal(out.replay!, fieldIndices(out.replay!, 'a'));
   });
 });
 
@@ -434,18 +441,22 @@ describe('Issue 2150 AC-3: bitwise determinism and strict mirror invariance', ()
     expect(Array.from(r2.replay!.rowHp)).toEqual(Array.from(r1.replay!.rowHp));
   });
 
-  it('satisfies exact (x_B,y_B)=(-x_A,+y_A) mirror identity for single, odd-row and double-building cases', () => {
+  it('satisfies exact (x_B,y_B)=(-x_A,+y_A) mirror identity for single, odd-row, double-building and narrow-tower cases', () => {
     expectMirrorRun({ ...scenarioInput('front', 1), options: { seed: 188329, maxTime: 30 } });
     expectMirrorRun({ ...scenarioInput('front', 3), options: { seed: 188329, maxTime: 30 } });
-
     const wagon = makeUnitFighter(827, 'Koreans', 4);
     const castle = makeBuilding(82, 'Koreans', 4, 'front');
-    const tc = makeBuilding(109, 'Britons', 4, 'front');
     expectMirrorRun({
       a: [{ uid: 827, count: 1, fighter: wagon }],
       b: [],
-      buildings: { a: [castle, castle], b: [tc] },
+      buildings: { a: [castle, castle], b: [frontTc] },
       options: { seed: 188329, maxTime: 30 },
+    });
+    const narrow = scenarioInput('front', 1, 492, 'Britons');
+    expectMirrorRun({
+      ...narrow,
+      buildings: { a: [makeBuilding(79, 'Britons', 4, 'front')], b: [frontTc] },
+      options: { seed: 188329, terrain: 'chokepoint', maxTime: 30 },
     });
   });
 });
@@ -454,8 +465,7 @@ describe('Issue 2150 AC-4: open double-castle gap and chokepoint pass/block boun
   function doubleCastleInput(uid: number, civ: string): Sim2dInput {
     const fighter = makeUnitFighter(uid, civ, 4);
     const castle = makeBuilding(82, civ, 4, 'front');
-    const tc = makeBuilding(109, 'Britons', 4, 'front');
-    return { a: [{ uid, count: 1, fighter }], b: [], buildings: { a: [castle, castle], b: [tc] }, options: { seed: 188329, maxTime: 30 } };
+    return { a: [{ uid, count: 1, fighter }], b: [], buildings: { a: [castle, castle], b: [frontTc] }, options: { seed: 188329, maxTime: 30 } };
   }
 
   it('lets Bombard Cannon and Arbalester pass straight through the legal 1.2-tile gap', () => {
@@ -488,12 +498,11 @@ describe('Issue 2150 AC-4: open double-castle gap and chokepoint pass/block boun
     ] as const) {
       const fighter = makeUnitFighter(uid, unitCiv, 4);
       const tower = makeBuilding(bid, civ, 4, 'front');
-      const tc = makeBuilding(109, 'Britons', 4, 'front');
       const out = mustOk(
         runSim2d({
           a: [{ uid, count, fighter }],
           b: [],
-          buildings: { a: [tower], b: [tc] },
+          buildings: { a: [tower], b: [frontTc] },
           options: { seed: 188329, terrain: 'chokepoint', maxTime: 30 },
         }),
       );
@@ -512,12 +521,11 @@ describe('Issue 2150 AC-4: open double-castle gap and chokepoint pass/block boun
     ] as const) {
       const fighter = makeUnitFighter(uid, unitCiv, 4);
       const blocker = makeBuilding(bid, civ, 4, 'front');
-      const tc = makeBuilding(109, 'Britons', 4, 'front');
       const out = mustOk(
         runSim2d({
           a: [{ uid, count: 1, fighter }],
           b: [],
-          buildings: { a: [blocker], b: [tc] },
+          buildings: { a: [blocker], b: [frontTc] },
           options: { seed: 188329, terrain: 'chokepoint' },
         }),
       );
@@ -546,16 +554,13 @@ describe('Issue 2150 AC-5: no-building zero drift and regression boundaries', ()
     expect(rear.summary.a.rows[0]!.shotsFired).toBeGreaterThan(0);
     const rearScan = scanUnit(rear.replay!, fieldIndices(rear.replay!, 'a')[0]!);
     expect(rearScan.maxAbsY).toBeLessThan(1e-5);
-
     const ram = makeUnitFighter(1258, 'Franks', 4);
     const castle = makeBuilding(82, 'Franks', 4, 'front');
-    const tc = makeBuilding(109, 'Britons', 4, 'front');
     const melee = mustOk(
-      runSim2d({ a: [{ uid: 1258, count: 2, fighter: ram }], b: [], buildings: { a: [castle], b: [tc] }, options: { seed: 188329, maxTime: 60 } }),
+      runSim2d({ a: [{ uid: 1258, count: 2, fighter: ram }], b: [], buildings: { a: [castle], b: [frontTc] }, options: { seed: 188329, maxTime: 60 } }),
     );
     expect(melee.summary.keyTimes.meleeContactAt).not.toBeNull();
     expect(melee.summary.a.rows[0]!.damageDealt).toBeGreaterThan(0);
-
     const cannon = makeUnitFighter(36, 'Turks', 4);
     const knight = makeUnitFighter(38, 'Franks', 4);
     const blind = mustOk(
@@ -563,25 +568,22 @@ describe('Issue 2150 AC-5: no-building zero drift and regression boundaries', ()
     );
     expect(blind.summary.keyTimes.firstFireAt).not.toBeNull();
     expect(blind.summary.b.total.damageDealt).toBeGreaterThan(0);
-
     const arb = makeUnitFighter(492, 'Britons', 4);
     const volleyTower = makeBuilding(79, 'Britons', 4, 'front', [], [{ unitId: 492, count: 3, entry: 'enter', fighter: arb }]);
     expect(volleyTower.primaryShots + (volleyTower.secondary?.count ?? 0)).toBe(4);
-    const volley = mustOk(runSim2d({ a: [], b: [], buildings: { a: [volleyTower], b: [tc] }, options: { seed: 188329, maxTime: 8 } }));
+    const volley = mustOk(runSim2d({ a: [], b: [], buildings: { a: [volleyTower], b: [frontTc] }, options: { seed: 188329, maxTime: 8 } }));
     expect(volley.summary.a.buildings![0]!.shotsFired).toBeGreaterThan(0);
     expect(volley.summary.a.buildings![0]!.damageDealt).toBeGreaterThan(0);
-
     const kite = mustOk(
       runSim2d({
         a: [{ uid: 492, count: 4, fighter: arb }],
         b: [{ uid: 38, count: 2, fighter: knight }],
-        buildings: { a: [castle], b: [tc] },
+        buildings: { a: [castle], b: [frontTc] },
         options: { seed: 188329, maxTime: 40, kite: { a: true } },
       }),
     );
     expect(kite.summary.a.kite.triggered).toBe(true);
     expectCleanTraversal(kite.replay!, fieldIndices(kite.replay!, 'a'));
-
     const seen = new Set<string>();
     const queue = ['src/domain/sim2d/worker.ts'];
     while (queue.length) {
