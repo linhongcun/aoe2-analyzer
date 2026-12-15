@@ -16,7 +16,7 @@ function Num({ children }: { readonly children: ReactNode }) {
 function sideCounts(a: number, b: number) {
   return (
     <>
-      A <Num>{a}</Num> vs B <Num>{b}</Num>
+      <Num>{a}</Num> vs <Num>{b}</Num>
     </>
   );
 }
@@ -39,7 +39,7 @@ function outcomeSurvivors(g: GroupOutcome) {
   if (g.status === 'win' && (g.winner === 'a' || g.winner === 'b')) return <Num>{winSurvivor(g)} 人</Num>;
   return (
     <>
-      A <Num>{g.aAlive}</Num> · B <Num>{g.bAlive}</Num>
+      <Num>A {g.aAlive}</Num> · <Num>B {g.bAlive}</Num>
     </>
   );
 }
@@ -84,13 +84,13 @@ function Delta({ compare }: { readonly compare: OkComparison }) {
     <span className="cap-delta" data-t="cap-delta">
       {incA !== 0 && (
         <span>
-          A <Num>+{incA}</Num>
+          <Num>A +{incA}</Num>
         </span>
       )}
       {incA !== 0 && incB !== 0 && <span className="cap-delta-sep">·</span>}
       {incB !== 0 && (
         <span>
-          B <Num>+{incB}</Num>
+          <Num>B +{incB}</Num>
         </span>
       )}
     </span>
@@ -108,16 +108,16 @@ export function CapCompare({ compare }: { readonly compare: OkComparison }) {
   const refScale = showBudget ? (
     <Num>{gear.fitBud}</Num>
   ) : (
-    <>
-      <Num>{gear.fitVils}</Num> × <Num>{gear.fitMins}</Num>
-    </>
+    <Num>
+      {gear.fitVils} × {gear.fitMins}
+    </Num>
   );
   const currentScale = showBudget ? (
     <Num>{gear.currentBud}</Num>
   ) : (
-    <>
-      <Num>{gear.currentVils}</Num> × <Num>{gear.currentMins}</Num>
-    </>
+    <Num>
+      {gear.currentVils} × {gear.currentMins}
+    </Num>
   );
   const rows = [
     ...(showBudget || showTime ? [{ key: 'scale', label: scaleMetric, ref: refScale, cur: currentScale }] : []),

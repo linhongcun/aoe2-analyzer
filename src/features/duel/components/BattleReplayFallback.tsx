@@ -71,21 +71,19 @@ export function BattleReplayFallback({
   const overReason =
     aOver && bOver ? (
       <>
-        A 方{' '}
         <Num>
-          {fb.na} {unitWord}
+          A 方 {fb.na} {unitWord}
         </Num>
-        、B 方{' '}
+        、
         <Num>
-          {fb.nb} {unitWord}
+          B 方 {fb.nb} {unitWord}
         </Num>
         ，超过每侧 <Num>{fb.limit} 个实体</Num>的上限。
       </>
     ) : (
       <>
-        {overSide ? `${overSide.toUpperCase()} 方` : '单侧'}{' '}
         <Num>
-          {overCount} {unitWord}
+          {overSide ? `${overSide.toUpperCase()} 方` : '单侧'} {overCount} {unitWord}
         </Num>
         ，超过每侧 <Num>{fb.limit} 个实体</Num>的上限。
       </>
@@ -119,7 +117,7 @@ export function BattleReplayFallback({
           <>
             <strong role="status">{overReason}</strong>
             <p>
-              A <Num>{fb.na}</Num> vs B <Num>{fb.nb}</Num>，本局未取得 2D 轨迹。
+              <Num>A {fb.na}</Num> <Num>vs B {fb.nb}</Num>，本局未取得 2D 轨迹。
             </p>
             {envView && !envView.isDefault && (
               <p className="br-fallback-env-warn" data-t="replay-fallback-env">
@@ -133,11 +131,11 @@ export function BattleReplayFallback({
                 {hasConfiguredBuildings ? (
                   <p className="br-fallback-bldg-warn" data-t="replay-fallback-buildings">
                     <strong>仅计算野战部队，建筑和驻军未计入。</strong>
-                    双方防御建筑与驻军全部排除，无法与含建筑的 2D 混编战果直接对照。请将每侧合计调至 120 个实体以内，再用 2D 推演。
+                    双方防御建筑与驻军全部排除，无法与含建筑的 2D 混编战果直接对照。请将每侧合计调至 <Num>{fb.limit} 个实体</Num>以内，再用 2D 推演。
                   </p>
                 ) : (
                   <p className="br-fallback-mix-warn" data-t="replay-fallback-mixed">
-                    自动减兵可能改变混编比例，本局不拆行对照。请将每侧合计调至 120 人以内，再用 2D 推演。
+                    自动减兵可能改变混编比例，本局不拆行对照。请将每侧合计调至 <Num>{fb.limit} 人</Num>以内，再用 2D 推演。
                   </p>
                 )}
               </>

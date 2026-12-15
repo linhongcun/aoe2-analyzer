@@ -1,7 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from '../../src/domain/mixedDuelParams';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
-import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Page } from './fixtures';
+import {
+  expect,
+  expectAxeClean,
+  expectNoHorizontalOverflow,
+  expectNoWrappedNums,
+  expectUnobscured44Targets,
+  hashParams,
+  test,
+  type Page,
+  wrappedFragments,
+} from './fixtures';
 
 const DATA_SOURCES = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'));
 const CURRENT_DATA = mixedDataVersion(DATA_SOURCES);
@@ -54,6 +64,7 @@ async function workerPosts(page: Page): Promise<string[]> {
 async function expectCapA11y(page: Page, label: string): Promise<void> {
   await expectNoHorizontalOverflow(page, `${label} 无横向溢出`);
   await expectNoWrappedNums(page, '[data-t="replay-fallback"]', `${label} 回落卡数字不折行`);
+  expect(await wrappedFragments(page, '[data-t="replay-fallback"]', /[AB] \+?\d+/), `${label} 侧别数字片语不折行`).toEqual([]);
   expect(await page.locator('ul[role="status"],ol[role="status"]').count(), `${label} ul/ol[role=status]=0`).toBe(0);
   await expectAxeClean(page, { include: '#duel', tags: AXE_TAGS, label: `${label} Axe 0 违规` });
 }
@@ -77,13 +88,13 @@ test('图 01/05：冷开 121 单侧超限显示同模型对照、诚实环境摘
   await expect(table).not.toContainText('档位');
   await expect(table).toContainText('参照档');
   await expect(table).toContainText('2D 上限规模');
-  await expect(table).toContainText('A 85 vs B 120');
+  await expect(table).toContainText('85 vs 120');
   await expect(table).toContainText('16 人');
   await expect(table).toContainText('3035');
   await expect(table).toContainText('57.39 游戏秒');
   await expect(table).toContainText('当前档');
   await expect(table).toContainText('本局主战果');
-  await expect(table).toContainText('A 85 vs B 121');
+  await expect(table).toContainText('85 vs 121');
   await expect(table).toContainText('14 人');
   await expect(table).toContainText('2540');
   await expect(table).toContainText('59.29 游戏秒');
@@ -121,7 +132,7 @@ test('主动降档后立刻改配置时，旧降档请求不得把焦点拉回�
   await page.locator('[data-t="cap-run"]').click();
   await page.locator('#duel-nb').fill('121');
   await expect(page.locator('[data-t="cap-compare"]')).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('A 120 vs B 121');
+  await expect(page.locator('[data-t="cap-data"]')).toContainText('120 vs 121');
   await expect(page.locator('#duel-nb')).toBeFocused();
   await expect(page.locator('[data-t="duel-outcome-head"] h2')).not.toBeFocused();
 
@@ -141,13 +152,13 @@ test('图 02：连续步进、互换、无效草稿与编辑回焦均按新快�
   await expect(page.locator('[data-t="cap-trend"]')).toHaveText('胜方从 A 方变为 B 方。', { timeout: 10_000 });
   await expect(page.locator('[data-t="cap-compare"]')).toContainText('B +30');
   const farTable = page.locator('[data-t="cap-data"]');
-  await expect(farTable).toContainText('A 85 vs B 120');
-  await expect(farTable).toContainText('A 85 vs B 150');
+  await expect(farTable).toContainText('85 vs 120');
+  await expect(farTable).toContainText('85 vs 150');
   await expect(farTable).toContainText('61 人');
 
   await page.getByRole('button', { name: '互换 A、B 双方' }).click();
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('A 120 vs B 85', { timeout: 10_000 });
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('A 150 vs B 85');
+  await expect(page.locator('[data-t="cap-data"]')).toContainText('120 vs 85', { timeout: 10_000 });
+  await expect(page.locator('[data-t="cap-data"]')).toContainText('150 vs 85');
   await expect(page.locator('[data-t="cap-compare"]')).toContainText('A +30');
 
   await page.locator('#duel-nb').fill('0');
@@ -156,7 +167,7 @@ test('图 02：连续步进、互换、无效草稿与编辑回焦均按新快�
   await expect(page.locator('[data-t="duel-sticky-result"]')).toHaveCount(0);
   await page.locator('#duel-nb').fill('85');
   await expect(page.locator('[data-t="cap-compare"]')).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('A 150 vs B 85');
+  await expect(page.locator('[data-t="cap-data"]')).toContainText('150 vs 85');
 
   await openHash(`${BASE}&na=130&nb=140`, { ready: '[data-t="cap-compare"]', viewport: { width: 1280, height: 900 } });
   const both = page.locator('[data-t="replay-fallback"]');
@@ -165,10 +176,10 @@ test('图 02：连续步进、互换、无效草稿与编辑回焦均按新快�
   await expect(page.locator('[data-t="cap-compare"]')).toContainText('A +10');
   await expect(page.locator('[data-t="cap-compare"]')).toContainText('B +20');
   await expect(page.locator('[data-t="cap-trend"]')).toHaveText('A 方仍胜，存活减少 2 人。');
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('A 120 vs B 120');
+  await expect(page.locator('[data-t="cap-data"]')).toContainText('120 vs 120');
   await expect(page.locator('[data-t="cap-data"]')).toContainText('67 人');
   await expect(page.locator('[data-t="cap-data"]')).toContainText('12864');
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('A 130 vs B 140');
+  await expect(page.locator('[data-t="cap-data"]')).toContainText('130 vs 140');
   await expect(page.locator('[data-t="cap-data"]')).toContainText('65 人');
   await expect(page.locator('[data-t="cap-data"]')).toContainText('12369');
   await expect(page.locator('[data-t="replay-fallback-edit"]')).toHaveText('修改双方数量');
@@ -185,9 +196,9 @@ test('图 03/04：m=r/w/t 边界档精确一致，预算改动但实派不变时
   const rTable = page.locator('[data-t="cap-data"]');
   await expect(rTable).toContainText('资源预算');
   await expect(rTable).toContainText('7200');
-  await expect(rTable).toContainText('A 53 vs B 120');
+  await expect(rTable).toContainText('53 vs 120');
   await expect(rTable).toContainText('7300');
-  await expect(rTable).toContainText('A 54 vs B 121');
+  await expect(rTable).toContainText('54 vs 121');
   await expect(rTable).toContainText('72 人');
   await expect(page.locator('[data-t="cap-top"]')).toContainText('超 2D 上限 · 每侧 ≤ 120 个实体');
   await expect(page.locator('[data-t="cap-top-run"]')).toHaveText('一键降至 2D 上限（7200）');
@@ -197,8 +208,8 @@ test('图 03/04：m=r/w/t 边界档精确一致，预算改动但实派不变时
 
   await page.locator('#duel-bud').fill('7299');
   await expect(rTable).toContainText('7299', { timeout: 10_000 });
-  await expect(rTable).toContainText('A 54 vs B 121');
-  await expect(rTable).toContainText('A 53 vs B 120');
+  await expect(rTable).toContainText('54 vs 121');
+  await expect(rTable).toContainText('53 vs 120');
   await expect(page.locator('[data-t="cap-top-run"]')).toHaveText('一键降至 2D 上限（7200）');
   await expectUnobscured44Targets(page.locator('[data-t="cap-top-run"],[data-t="cap-run"]'), 'm=r 两处降档按钮 44×44');
 
@@ -208,9 +219,9 @@ test('图 03/04：m=r/w/t 边界档精确一致，预算改动但实派不变时
   const wTable = page.locator('[data-t="cap-data"]');
   await expect(wTable).toContainText('加权预算');
   await expect(wTable).toContainText('6900');
-  await expect(wTable).toContainText('A 48 vs B 120');
+  await expect(wTable).toContainText('48 vs 120');
   await expect(wTable).toContainText('7000');
-  await expect(wTable).toContainText('A 49 vs B 121');
+  await expect(wTable).toContainText('49 vs 121');
   await expect(wTable).toContainText('4695');
   await expect(wTable).toContainText('4740');
   await expect(page.locator('[data-t="cap-run"]')).toHaveText('一键降至 2D 上限（6900）');
@@ -223,9 +234,9 @@ test('图 03/04：m=r/w/t 边界档精确一致，预算改动但实派不变时
   const tTable = page.locator('[data-t="cap-data"]');
   await expect(tTable).toContainText('村民 × 分钟');
   await expect(tTable).toContainText('23 × 10');
-  await expect(tTable).toContainText('A 48 vs B 120');
+  await expect(tTable).toContainText('48 vs 120');
   await expect(tTable).toContainText('25 × 10');
-  await expect(tTable).toContainText('A 52 vs B 130');
+  await expect(tTable).toContainText('52 vs 130');
   await expect(tTable).toContainText('86 人');
   await expect(page.locator('[data-t="cap-top-run"]')).toHaveText('一键降至 2D 上限（23 村民）');
   await expect(page.locator('[data-t="replay-fallback-edit"]')).toHaveText('修改村民或时间');
@@ -317,7 +328,7 @@ test('图 07/08：窄屏徽标、折叠开合与重置、平局停止读数、�
   await expect(page.locator('[data-t="cap-data"]')).toBeVisible();
   await expect(page.locator('[data-t="cap-data"] thead th').first()).toContainText('快速解析');
   await expect(page.locator('[data-t="cap-data"]')).not.toContainText('指标');
-  await expect(page.locator('[data-t="cap-data"]')).toContainText('A 85 vs B 120');
+  await expect(page.locator('[data-t="cap-data"]')).toContainText('85 vs 120');
   await expectNoHorizontalOverflow(page, '390 展开对照无横向溢出');
   await expectNoWrappedNums(page, '[data-t="cap-compare"]', '390 对照数字不折行');
   await expectAxeClean(page, { include: '#duel', tags: AXE_TAGS, label: '390 深色展开 Axe 0 违规' });
