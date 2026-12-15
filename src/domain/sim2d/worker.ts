@@ -62,6 +62,7 @@ async function handleBatch(runId: number, input: Sim2dBatchInput): Promise<void>
   const runs = Math.max(1, Math.min(SIM2D_MAX_BATCH_RUNS, Math.trunc(Number.isFinite(rawRuns) ? rawRuns : SIM2D_DEFAULT_BATCH_RUNS)));
 
   const samples: Sim2dBatchSample[] = [];
+  let deterministic = false;
   for (let k = 0; k < runs; k++) {
     if (cancelledRuns.has(runId)) {
       cancelledRuns.delete(runId);
@@ -80,6 +81,10 @@ async function handleBatch(runId: number, input: Sim2dBatchInput): Promise<void>
       return;
     }
     samples.push(sampleFromSummary(seed, res.summary));
+    if (k === 0 && res.summary.stochasticRolls === 0) {
+      deterministic = true;
+      break;
+    }
     scope?.postMessage({ type: 'progress', runId, completed: k + 1, total: runs });
     if (k + 1 < runs) await yieldMacrotask();
   }
@@ -92,7 +97,7 @@ async function handleBatch(runId: number, input: Sim2dBatchInput): Promise<void>
   scope?.postMessage({
     type: 'batch-result',
     runId,
-    outcome: { status: 'ok', batch: aggregateBatchSamples(baseSeed, samples, Math.max(0, nowMs() - t0)) },
+    outcome: { status: 'ok', batch: aggregateBatchSamples(baseSeed, samples, Math.max(0, nowMs() - t0), { deterministic, requestedRuns: runs }) },
   });
 }
 

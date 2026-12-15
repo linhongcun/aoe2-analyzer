@@ -258,20 +258,29 @@ export function buildDuelEnvShareNote(
   envView?: DuelBattleEnvView | null,
   fallbackReason?: Sim2dFallbackNotice['reason'],
   buildingTag?: string,
+  hasStochasticVariance?: boolean,
 ): string {
+  const isDeterministic = hasStochasticVariance === false;
+  const seedText = isDeterministic
+    ? isCustomSeed
+      ? `种子#${seed}无影响`
+      : '固定种子·结果确定'
+    : isCustomSeed
+      ? `弹道种子#${seed}`
+      : '默认弹道种子';
+  const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '·友伤开' : '·友伤关') : '';
   if (buildingTag) {
     if (engineKind === 'sim2d') {
-      const seedText = isCustomSeed ? `#${seed}` : '固定布阵';
-      const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '；含友伤' : '；已关友伤') : '';
+      const compactSource = buildingTag.replace(/建筑/g, '建');
       if (!envView || envView.isDefault) {
-        const tag = clampShareTag(buildingTag, 14);
-        return `2D 混编含阵地（${tag}；${seedText}${ffText}）；不含维修/进出/回血。`;
+        const tag = clampShareTag(compactSource, 13);
+        return `2D 混编含阵地（${tag}；${seedText}${ffText}）。不含维修/进出/回血。`;
       }
-      const fixedTail = `；${seedText}${ffText}）；不含维修/回血。`;
-      const prefix = `2D 阵地·${envView.shareEnvPhrase}（`;
-      const budget = Math.max(4, Math.min(14, 62 - (prefix.length + fixedTail.length)));
-      const tag = clampShareTag(buildingTag, budget);
-      return `${prefix}${tag}${fixedTail}`;
+      const shortEnv = envView.shareEnvPhrase.replace(/[()]/g, '');
+      const prefix = `2D ${shortEnv}·`;
+      const tail = `·${seedText}${ffText}。无维修/回血`;
+      const tag = clampShareTag(compactSource, Math.max(4, Math.min(13, 62 - prefix.length - tail.length)));
+      return `${prefix}${tag}${tail}`;
     }
     if (engineKind === 'analytic-fallback') {
       if (fallbackReason === 'worker-error') {
@@ -284,15 +293,11 @@ export function buildDuelEnvShareNote(
   if (engineKind === 'sim2d') {
     if (!envView || envView.isDefault) {
       if (!isCustomSeed && !hasModeledSplash) {
-        return '2D 平地开阔逐单位仿真（固定布阵；含碰撞、前摇、弹道与目标分散）；不含建筑、治疗与微操躲箭。';
+        return `2D 平地开阔（${seedText}）。含逐单位碰撞、前摇、弹道与目标分散，不含建筑、治疗与微操躲箭。`;
       }
-      const seedText = isCustomSeed ? `布阵 #${seed}` : '固定布阵';
-      const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '；含友伤' : '；已关友伤') : '';
-      return `2D 平地开阔逐单位仿真（${seedText}${ffText}）；不含建筑、治疗与微操躲箭。`;
+      return `2D 平地开阔逐单位仿真（${seedText}${ffText}）。不含建筑、治疗与微操躲箭。`;
     }
-    const seedText = isCustomSeed ? `#${seed}` : '固定布阵';
-    const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '；含友伤' : '；已关友伤') : '';
-    return `2D 逐单位仿真 · ${envView.shareEnvPhrase}（${seedText}${ffText}）；不含建筑、治疗与微操躲箭。`;
+    return `2D ${envView.shareEnvPhrase}·${seedText}${ffText}。不含建筑、治疗与微操躲箭。`;
   }
   if (engineKind === 'analytic-fallback') {
     const envNote = envView && !envView.isDefault ? `；暂不计${envView.shortLabel}` : '';

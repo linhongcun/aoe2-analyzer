@@ -249,6 +249,7 @@ export interface Sim2dSummary {
   readonly a: Sim2dSideSummary;
   readonly b: Sim2dSideSummary;
   readonly keyTimes: Sim2dKeyTimes;
+  readonly stochasticRolls: number;
   readonly specialTelemetry?: Sim2dSpecialTelemetry;
   readonly computeMs: number;
 }
@@ -389,6 +390,8 @@ export interface Sim2dBatchSummary extends Sim2dBatchBuildingSummaryFields {
   readonly engine: typeof SIM2D_ENGINE_VERSION;
   readonly baseSeed: number;
   readonly runs: number;
+  readonly requestedRuns: number;
+  readonly deterministic: boolean;
   readonly aWins: number;
   readonly bWins: number;
   readonly draws: number;

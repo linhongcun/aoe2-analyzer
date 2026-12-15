@@ -149,8 +149,7 @@
     display: inline-flex;
     margin-top: 0;
   }
-  #duel .battle-replay:not(.is-details-open) .br-range-toggle,
-  #duel .battle-replay:not(.is-details-open) [data-t='replay-seed-pill'] {
+  #duel .battle-replay:not(.is-details-open) .br-range-toggle {
     display: none;
   }
   #duel .battle-replay.is-details-open .br-range-toggle {

@@ -1,6 +1,7 @@
 /**
- * issue 2016：2D 回放次级复试（换一次布阵重试 / 恢复默认布阵）与多局均值参照（10 局异步进度、取消与 4 格汇总卡）。
+ * issue 2016 / issue 2152：2D 回放弹道随机种子重试、确定性说明与多局弹道波动参照（10 局异步进度、取消与汇总卡）。
  */
+import { useEffect, useRef } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
@@ -21,6 +22,7 @@ export interface BattleReplayRetryBarProps {
   readonly onRetrySeed?: () => void;
   readonly onResetSeed?: () => void;
   readonly batch?: UseSim2dBatchController;
+  readonly isDeterministic: boolean;
 }
 
 const r1 = (v: number) => formatGameSeconds(v);
@@ -34,12 +36,19 @@ export function BattleReplayRetryBar({
   onRetrySeed,
   onResetSeed,
   batch,
+  isDeterministic,
 }: BattleReplayRetryBarProps) {
-  if (!onRetrySeed && !batch) return null;
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const runBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pendingRunFocusRef = useRef(false);
+
   const batchState = batch?.state ?? { status: 'idle' as const };
   const batchActive = batchState.status === 'running' || batchState.status === 'done';
   const doneBatch = batchState.status === 'done' ? batchState.batch : null;
   const doneRuns = doneBatch?.runs ?? 0;
+  const doneRequestedRuns = doneBatch?.requestedRuns ?? batch?.runs ?? doneRuns;
+  const detShortCircuit = doneBatch?.deterministic === true;
+  const effectiveDeterministic = isDeterministic || detShortCircuit;
   const doneTimeouts = doneBatch?.samples.filter((sample) => sample.status === 'timeout').length ?? 0;
   const doneDisengaged = doneBatch?.samples.filter((sample) => sample.status === 'disengaged').length ?? 0;
   const pct = (count: number) => (doneRuns > 0 ? Math.round((count / doneRuns) * 100) : 0);
@@ -52,60 +61,124 @@ export function BattleReplayRetryBar({
       ]
     : [];
 
+  useEffect(() => {
+    if (!pendingRunFocusRef.current || batchState.status !== 'idle') return;
+    pendingRunFocusRef.current = false;
+    const btn = runBtnRef.current;
+    if (!btn) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body || active === document.documentElement || (wrapRef.current?.contains(active) ?? false)) {
+      btn.focus({ preventScroll: true });
+    }
+  }, [batchState.status]);
+
+  if (!effectiveDeterministic && !onRetrySeed && !batch) return null;
+
+  const dismissAndRefocusRun = () => {
+    pendingRunFocusRef.current = true;
+    batch?.dismiss();
+  };
+  const guardedRetrySeed = () => {
+    if (effectiveDeterministic) return;
+    onRetrySeed?.();
+  };
+  const detDesc = isCustomSeed ? (
+    <>
+      初始站位固定，无弹道随机波动。链接中的种子 <span className="num nw">#{seed}</span> 不影响本局结果。
+    </>
+  ) : (
+    '初始站位固定，无弹道随机波动。换种子或重复运行，结果都一样。'
+  );
+  const countGroup = (label: string, count: number) => (
+    <span className="br-count-group">
+      {label}{' '}
+      <span className="num nw">
+        {count}（{pct(count)}%）
+      </span>
+    </span>
+  );
+
   return (
-    <div className="br-retry-wrap">
-      <div className="br-retry-bar ds-row-wrap-between">
-        <div className="br-retry-copy ds-row-wrap ds-text2-xs">
-          {isCustomSeed ? (
-            <>
-              <span>
-                当前为复试布阵 <span className="num nw">#{seed}</span>（链接可复现本次布阵）
-              </span>
-              {onResetSeed && (
-                <button type="button" className="br-link-btn" data-t="replay-reset-seed" onClick={onResetSeed}>
-                  恢复默认布阵
-                </button>
-              )}
-            </>
-          ) : (
-            <span>默认固定种子，相同分享链接打开结果一致</span>
-          )}
-          {batch && (
-            <span data-t="replay-multi-intro">
-              从默认种子派生 <span className="num nw">{batch.runs} 局</span>，不计入眼前这局。更换种子不保证站位不同。
-            </span>
+    <div className="br-retry-wrap" ref={wrapRef}>
+      {effectiveDeterministic ? (
+        <div className="br-retry-bar is-deterministic ds-row-wrap-between" data-t="replay-deterministic" role="status" aria-atomic="true" tabIndex={-1}>
+          <div className="br-retry-copy ds-text2-xs">
+            <strong className="br-retry-title">本局结果完全确定</strong>
+            <p className="br-retry-desc">{detDesc}</p>
+            {detShortCircuit && (
+              <p className="br-det-single" data-t="replay-multi-single">
+                只计算了 <span className="num nw">1 局</span>，已停止重复计算。
+              </p>
+            )}
+          </div>
+          {isCustomSeed && onResetSeed && (
+            <div className="br-retry-actions ds-row-wrap">
+              <button type="button" className="br-link-btn" data-t="replay-reset-seed" onClick={onResetSeed}>
+                恢复默认种子
+              </button>
+            </div>
           )}
         </div>
+      ) : (
+        <div className="br-retry-bar ds-row-wrap-between">
+          <div className="br-retry-copy ds-text2-xs">
+            {isCustomSeed ? (
+              <>
+                <strong className="br-retry-title">
+                  弹道随机种子 <span className="num nw">#{seed}</span>
+                </strong>
+                <p className="br-retry-desc">初始站位固定，换种子只影响弹道命中与散射。同一版本下，相同链接可复现本局。</p>
+              </>
+            ) : (
+              <>
+                <strong className="br-retry-title">默认弹道随机种子</strong>
+                <p className="br-retry-desc">初始站位固定，换种子只影响弹道命中与散射。同一版本下，相同链接可复现本局。</p>
+              </>
+            )}
+            {batch && (
+              <p className="br-retry-meta" data-t="replay-multi-intro">
+                从默认种子派生 <span className="num nw">{batch.runs} 局</span>，不含当前局。
+              </p>
+            )}
+          </div>
 
-        <div className="br-retry-actions ds-row-wrap">
-          {onRetrySeed && (
-            <button type="button" className="br-sub-btn ds-surface" data-t="replay-retry-seed" onClick={onRetrySeed}>
-              <Icon name="refresh-cw" />
-              <span>换一次布阵重试</span>
-            </button>
-          )}
-          {batch && (
-            <button
-              type="button"
-              className={`br-sub-btn ds-surface${batchActive ? ' is-on' : ''}`}
-              data-t="replay-multi-run"
-              disabled={batchState.status === 'running'}
-              onClick={batch.start}
-            >
-              <Icon name="chart-scatter" />
-              <span>
-                {batchState.status === 'running' ? '正在运行' : batchState.status === 'done' ? '重新运行' : '运行'} <span className="num nw">{batch.runs} 局</span>
-              </span>
-            </button>
-          )}
+          <div className="br-retry-actions ds-row-wrap">
+            {isCustomSeed && onResetSeed && (
+              <button type="button" className="br-link-btn" data-t="replay-reset-seed" onClick={onResetSeed}>
+                恢复默认种子
+              </button>
+            )}
+            {onRetrySeed && (
+              <button type="button" className="br-sub-btn ds-surface" data-t="replay-retry-seed" onClick={guardedRetrySeed}>
+                <Icon name="refresh-cw" />
+                <span>换弹道随机种子重试</span>
+              </button>
+            )}
+            {batch && (
+              <button
+                type="button"
+                className={`br-sub-btn ds-surface${batchActive ? ' is-on' : ''}`}
+                data-t="replay-multi-run"
+                disabled={batchState.status === 'running'}
+                onClick={batch.start}
+                ref={runBtnRef}
+              >
+                <Icon name="chart-scatter" />
+                <span>
+                  {batchState.status === 'running' ? '正在运行' : batchState.status === 'done' ? '重新运行' : '运行'}{' '}
+                  <span className="num nw">{batch.runs} 局</span>
+                </span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {batch && batchState.status === 'running' && (
-        <div className="br-multi-status ds-subcard" role="status" data-t="replay-multi-running">
+      {!effectiveDeterministic && batch && batchState.status === 'running' && (
+        <div className="br-multi-status ds-subcard" role="status" aria-atomic="true" data-t="replay-multi-running">
           <div className="br-multi-status-row ds-row-wrap-between">
             <span>
-              正在后台计算多局均值（已完成{' '}
+              正在计算弹道波动（已完成{' '}
               <span className="num nw">
                 {batchState.completed} / {batchState.total} 局
               </span>
@@ -125,54 +198,61 @@ export function BattleReplayRetryBar({
         </div>
       )}
 
-      {batch && batchState.status === 'cancelled' && (
-        <div className="br-multi-status ds-subcard ds-row-wrap-between" role="status" data-t="replay-multi-cancelled">
+      {!effectiveDeterministic && batch && batchState.status === 'cancelled' && (
+        <div className="br-multi-status ds-subcard ds-row-wrap-between" role="status" aria-atomic="true" data-t="replay-multi-cancelled">
           <span>计算已取消。本局与回放位置已保留。</span>
           <div className="ds-row-wrap">
             <button type="button" className="br-sub-btn ds-surface" data-t="replay-multi-rerun" onClick={batch.start}>
-              <span>重新运行 10 局</span>
+              <span>
+                重新运行 <span className="num nw">{batch.runs} 局</span>
+              </span>
             </button>
-            <button type="button" className="br-link-btn" onClick={batch.dismiss}>
+            <button type="button" className="br-link-btn" onClick={dismissAndRefocusRun}>
               关闭提示
             </button>
           </div>
         </div>
       )}
 
-      {batch && batchState.status === 'error' && (
-        <div className="br-multi-status ds-subcard ds-row-wrap-between" role="status" data-t="replay-multi-error">
-          <span>多局计算失败。本局与回放位置已保留。{batchState.message ? `（${batchState.message}）` : ''}</span>
+      {!effectiveDeterministic && batch && batchState.status === 'error' && (
+        <div className="br-multi-status ds-subcard ds-row-wrap-between" role="status" aria-atomic="true" data-t="replay-multi-error">
+          <span>
+            多局计算失败。本局与回放位置已保留。
+            {batchState.message && /[\u4e00-\u9fff]/u.test(batchState.message) ? `（${batchState.message.trim()}）` : ''}
+          </span>
           <div className="ds-row-wrap">
             <button type="button" className="br-sub-btn ds-surface" onClick={batch.start}>
               <span>重试多局计算</span>
             </button>
-            <button type="button" className="br-link-btn" onClick={batch.dismiss}>
+            <button type="button" className="br-link-btn" onClick={dismissAndRefocusRun}>
               关闭提示
             </button>
           </div>
         </div>
       )}
 
-      {batch && batchState.status === 'done' && batchState.batch.runs === 0 && (
-        <div className="br-multi-panel ds-subcard" data-t="replay-multi-empty" role="status">
+      {!effectiveDeterministic && batch && batchState.status === 'done' && batchState.batch.runs === 0 && (
+        <div className="br-multi-panel ds-subcard" data-t="replay-multi-empty" role="status" aria-atomic="true">
           <strong>没有有效样本。</strong>
-          <p className="br-multi-note">本局与回放位置已保留。N 为零时不显示百分比或均值。</p>
+          <p className="br-multi-note">本局与回放位置已保留，暂无占比和均值。</p>
           <button type="button" className="br-sub-btn ds-surface" data-t="replay-multi-rerun-empty" onClick={batch.start}>
             <Icon name="chart-scatter" />
-            <span>运行 10 局</span>
+            <span>
+              运行 <span className="num nw">{batch.runs} 局</span>
+            </span>
           </button>
         </div>
       )}
-      {batch && batchState.status === 'done' && batchState.batch.runs > 0 && (
-        <div className="br-multi-panel ds-subcard" data-t="replay-multi-panel" role="status">
+      {!effectiveDeterministic && batch && batchState.status === 'done' && batchState.batch.runs > 0 && (
+        <div className="br-multi-panel ds-subcard" data-t="replay-multi-panel" role="status" aria-atomic="true">
           <div className="br-multi-head ds-row-wrap-between">
             <div className="br-multi-head-main ds-row-wrap">
               <strong>
-                多局均值参照（有效返回{' '}
+                弹道波动参照（有效返回{' '}
                 <span className="num nw">
-                  {batchState.batch.runs} / {batch.runs} 局
+                  {doneRuns} / {doneRequestedRuns} 局
                 </span>
-                ，不含眼前单局）
+                ）
               </strong>
               {envView && !envView.isDefault && (
                 <span className={`br-multi-env${envView.hasAnyCivPassive ? ' is-good' : ''}`} data-t="replay-multi-env">
@@ -180,27 +260,14 @@ export function BattleReplayRetryBar({
                 </span>
               )}
             </div>
-            <button type="button" className="br-link-btn" onClick={batch.dismiss}>
+            <button type="button" className="br-link-btn br-multi-collapse" onClick={dismissAndRefocusRun}>
               收起
             </button>
           </div>
+          <p className="br-multi-lead">初始站位固定，仅对弹道命中与散射抽样。不能推断实战胜率。</p>
           <p className="br-multi-counts" data-t="replay-multi-counts">
-            模型样本 <span className="num nw">{doneRuns}</span> 局：A 胜{' '}
-            <span className="num nw">
-              {batchState.batch.aWins}（{pct(batchState.batch.aWins)}%）
-            </span>{' '}
-            · B 胜{' '}
-            <span className="num nw">
-              {batchState.batch.bWins}（{pct(batchState.batch.bWins)}%）
-            </span>{' '}
-            · 平局{' '}
-            <span className="num nw">
-              {batchState.batch.draws}（{pct(batchState.batch.draws)}%）
-            </span>{' '}
-            · 未分{' '}
-            <span className="num nw">
-              {batchState.batch.incomplete}（{pct(batchState.batch.incomplete)}%）
-            </span>
+            模型样本 <span className="num nw">{doneRuns} 局</span>：{countGroup('A 胜', batchState.batch.aWins)} · {countGroup('B 胜', batchState.batch.bWins)} ·{' '}
+            {countGroup('平局', batchState.batch.draws)} · {countGroup('未分', batchState.batch.incomplete)}
             {batchState.batch.incomplete > 0 && (
               <>
                 ，未分含对局超时 <span className="num nw">{doneTimeouts}</span> 局、脱离接战 <span className="num nw">{doneDisengaged}</span> 局
@@ -208,7 +275,7 @@ export function BattleReplayRetryBar({
             )}
             。
           </p>
-          <div className="br-multi-dist" data-t="replay-multi-dist" aria-label="模型胜负分布">
+          <div className="br-multi-dist" data-t="replay-multi-dist" aria-label="弹道波动分布">
             {outcomeRows.map((row) => (
               <div key={row.key} className="br-multi-dist-row">
                 <span className="br-multi-dist-label">{row.label}</span>
@@ -301,8 +368,8 @@ export function BattleReplayRetryBar({
             ))}
           </dl>
           <p className="br-multi-note ds-muted-xs">
-            各占比与均值按这 <span className="num nw">{doneRuns}</span> 局计算。样本可能重复，不能推断实战胜率。
-            {envView && !envView.isDefault ? `已按当前环境（${envView.envAndMultPhrase}）实算；` : ''}仅作随机布阵与弹道波动参照，不改动当前默认固定种子及分享链接。
+            占比与均值按返回的 <span className="num nw">{doneRuns} 局</span>计算，不含当前局。
+            {envView && !envView.isDefault ? `已按当前环境（${envView.envAndMultPhrase}）实算。` : ''}批量运行不改变本局种子和分享链接。
           </p>
           {Number.isFinite(batchState.batch.computeMs) && (
             <p className="br-multi-compute ds-muted-xs" data-t="replay-multi-compute-ms">

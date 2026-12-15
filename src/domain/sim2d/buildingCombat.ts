@@ -121,6 +121,7 @@ function emitBuildingVolleyShot(
 ): void {
   const [s0, roll] = nextRand(u.rngState);
   u.rngState = s0;
+  if (u.fighter.accuracyMode !== 'assume-hit' && u.fighter.acc < 1) ctx.recordStochasticRoll?.();
   const isAccurate = u.fighter.accuracyMode === 'assume-hit' || roll < u.fighter.acc;
   let landX = aimX;
   let landY = aimY;

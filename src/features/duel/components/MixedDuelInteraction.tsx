@@ -1,4 +1,5 @@
 /** 混编对战交互与结果视图：动作、编辑器、提交条、结果与退出确认（由 MixedDuel 数据/引擎快照驱动）。 */
+import { useEffect, useMemo, useRef } from 'react';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote } from '../../../domain/duelBudget';
@@ -94,6 +95,42 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     setFocusTick, setCalcEl, setNotice, setShareFallback, setExitMode, setTechObjectHints, shareRequestRef, originFocusRef, pendingKeyboardExitRef, shareFallbackRef,
     lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, bindResultEl,
   } = props;
+
+  const nonSeedRaw = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }).toString(), [input]);
+  const pendingDetFocusRef = useRef<string | null>(null);
+  const resolvedStochasticRolls = resolvedBundle?.outcome.engineKind === 'sim2d' ? resolvedBundle.outcome.sim2d?.summary.stochasticRolls : undefined;
+  const isReadyDeterministic = resolvedStochasticRolls === 0;
+
+  useEffect(() => {
+    const pending = pendingDetFocusRef.current;
+    if (pending === null) return;
+    if (pending !== nonSeedRaw || stale || fallbackError) {
+      pendingDetFocusRef.current = null;
+      return;
+    }
+    if (!resolvedBundle) return;
+    const outcome = resolvedBundle.outcome;
+    if (outcome.engineKind !== 'sim2d' || !outcome.sim2d) {
+      pendingDetFocusRef.current = null;
+      return;
+    }
+    if (outcome.isCustomSeed || outcome.configSig !== pending) return;
+    pendingDetFocusRef.current = null;
+    if (outcome.sim2d.summary.stochasticRolls !== 0) return;
+    const detEl = document.querySelector<HTMLElement>('#duel [data-t="replay-deterministic"]');
+    if (!detEl) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body || active === document.documentElement || detEl.contains(active)) {
+      detEl.focus({ preventScroll: true });
+    }
+  }, [resolvedBundle, nonSeedRaw, stale, fallbackError]);
+
+  useEffect(
+    () => () => {
+      pendingDetFocusRef.current = null;
+    },
+    [],
+  );
 
   const rememberEdit = (side?: 'a' | 'b') => {
     const active = document.activeElement as HTMLElement | null,
@@ -449,8 +486,13 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
           onRestoreFriendlyFire={() => updateFriendlyFire(true)}
           showPendingOverlay={runState.showPendingOverlay}
-          onRetrySeed={() => updateSeed(nextRandomSeed(seed))}
-          onResetSeed={() => updateSeed(undefined)}
+          onRetrySeed={() => {
+            if (!isReadyDeterministic) updateSeed(nextRandomSeed(seed));
+          }}
+          onResetSeed={() => {
+            if (isReadyDeterministic && nonSeedRaw !== raw) pendingDetFocusRef.current = nonSeedRaw;
+            updateSeed(undefined);
+          }}
           onRetrySim2d={runState.retry}
           batch={batch}
           formatUnitLabel={formatUnitLabel}

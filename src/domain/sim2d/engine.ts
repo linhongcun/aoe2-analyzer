@@ -130,6 +130,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   let noProgressTimer = 0;
   let bothKitingTimer = 0;
   let tailProjTicks = 0;
+  let stochasticRolls = 0;
   const maxTailProjTicks = Math.round(SIM2D_PHYSICS.TAIL_PROJ_MAX_SEC / dt);
 
   const hookCtx: Sim2dHookContext = {
@@ -226,6 +227,9 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     recordEvent(ev) {
       recorder.recordEvent(ev);
     },
+    recordStochasticRoll() {
+      stochasticRolls++;
+    },
     requestForceCapture() {
       forceCaptureThisTick = true;
     },
@@ -297,6 +301,9 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       }),
     onDamageOccurred: () => {
       noProgressTimer = 0;
+    },
+    recordStochasticRoll: () => {
+      stochasticRolls++;
     },
   };
 
@@ -465,6 +472,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       ? buildSideSummaryWithBuildings('b', input.b, units, statsB, kiteB, buildingState)
       : buildSideSummary('b', input.b, units, statsB, kiteB),
     keyTimes: { firstFireAt, firstFireSide, meleeContactAt, disengagedAt },
+    stochasticRolls,
     ...(resolvedSpecial.hasSpecial && resolvedSpecial.telemetry ? { specialTelemetry: resolvedSpecial.telemetry } : {}),
     computeMs: Math.max(0, nowMs() - t0),
   };
@@ -484,6 +492,7 @@ export function runSim2dBatch(input: Sim2dBatchInput, runtime?: Sim2dRuntimeOpti
   const runs = Math.max(1, Math.min(SIM2D_MAX_BATCH_RUNS, Math.trunc(Number.isFinite(rawRuns) ? rawRuns : SIM2D_DEFAULT_BATCH_RUNS)));
 
   const samples: Sim2dBatchSample[] = [];
+  let deterministic = false;
   for (let k = 0; k < runs; k++) {
     const seed = batchRunSeed(baseSeed, k);
     const res = runSim2d(
@@ -492,6 +501,10 @@ export function runSim2dBatch(input: Sim2dBatchInput, runtime?: Sim2dRuntimeOpti
     );
     if (res.status === 'fallback') return res;
     samples.push(sampleFromSummary(seed, res.summary));
+    if (k === 0 && res.summary.stochasticRolls === 0) {
+      deterministic = true;
+      break;
+    }
   }
-  return { status: 'ok', batch: aggregateBatchSamples(baseSeed, samples, Math.max(0, nowMs() - t0)) };
+  return { status: 'ok', batch: aggregateBatchSamples(baseSeed, samples, Math.max(0, nowMs() - t0), { deterministic, requestedRuns: runs }) };
 }

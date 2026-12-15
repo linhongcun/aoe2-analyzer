@@ -426,7 +426,7 @@ function makeProbeUnit(id: number, side: Sim2dSide, uid: number, fighter: Fighte
   return createRuntimeUnit({ id, side, rowIndex: 0, slotInRow, uid, fighter, x, y, facing, battleSeed: 1, isDynamicSpawn: false });
 }
 
-function directSecondaryProbe(opts: { primaryTargetId: number; accurate?: boolean; withTarget?: boolean }) {
+function directSecondaryProbe(opts: { primaryTargetId: number; accurate?: boolean; withTarget?: boolean; rollCounter?: { value: number } }) {
   const fighter = { ...dispersionShooter(0.33), acc: opts.accurate ? 1 : 0 };
   const targetFighter = dispersionTarget(0.6);
   const attacker = makeProbeUnit(0, 'a', 9101, fighter, -1);
@@ -474,6 +474,7 @@ function directSecondaryProbe(opts: { primaryTargetId: number; accurate?: boolea
       spawnUnit: () => null,
       spawnProjectile: (req) => spawned.push(req),
       emitEffect: () => undefined,
+      ...(opts.rollCounter ? { recordStochasticRoll: () => opts.rollCounter!.value++ } : {}),
     },
     attacker,
     primary,
@@ -484,6 +485,7 @@ function directSecondaryProbe(opts: { primaryTargetId: number; accurate?: boolea
 export const runOrphanSecondaryProbe = (primaryTargetId: number) => directSecondaryProbe({ primaryTargetId });
 export const runTargetMissSecondaryProbe = () => directSecondaryProbe({ primaryTargetId: 1, withTarget: true });
 export const runAccurateSecondaryProbe = () => directSecondaryProbe({ primaryTargetId: 1, accurate: true, withTarget: true });
+export const runCountedTargetMissSecondaryProbe = (rollCounter: { value: number }) => directSecondaryProbe({ primaryTargetId: 1, withTarget: true, rollCounter });
 
 export function specWithoutThumb(uid: number, civ: string): SideSpec {
   const full = mustResolve({ uid, civ, age: 4, techs: 'f' });

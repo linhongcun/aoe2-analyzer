@@ -115,6 +115,14 @@ describe('issue 2016: home bundle static isolation & tokens.css 14 canvas variab
       sideB: { civ: 'Tatars', age: 4 },
     });
     expect(buildDuelEnvShareNote('sim2d', true, 123456, true, true, tatarEnv).length).toBeLessThanOrEqual(62);
+    for (const deterministic of [false, true] as const) {
+      for (const custom of [false, true] as const) {
+        const stateNote = buildDuelEnvShareNote('sim2d', custom, 2147483647, true, true, worstEnv, undefined, undefined, !deterministic);
+        expect(stateNote.length).toBeLessThanOrEqual(62);
+        expect(stateNote).not.toContain('布阵');
+      }
+    }
+    expect(buildDuelEnvShareNote('sim2d', false, 2147483647, true, true, worstEnv)).toContain('默认弹道种子');
   });
 });
 
@@ -336,14 +344,15 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
   });
 
   it('issue 2075: validates building share note <= 62 chars, rowIndex < 0 frame metrics parity, blind zone & batch forwarding', () => {
-    const worstEnv = buildDuelBattleEnvView({
-      env: { elevation: 'a', terrainFormation: 'chokepoint' },
+    const maxEnv = buildDuelBattleEnvView({
+      env: { elevation: 'a', terrainFormation: 'staggered' },
       isOneVOne: false,
-      sideA: { civ: 'Georgians', age: 4 },
-      sideB: { civ: 'Tatars', age: 4 },
+      sideA: { civ: 'Franks', age: 4 },
+      sideB: { civ: 'Japanese', age: 4 },
     });
-    const worstNote = buildDuelEnvShareNote('sim2d', true, 999999, false, true, worstEnv, undefined, 'A3建筑45驻·B3建筑45驻');
-    expect(worstNote.length).toBeLessThanOrEqual(62);
+    const worstNote = buildDuelEnvShareNote('sim2d', true, 2147483647, true, true, maxEnv, undefined, 'A3建筑60驻·B3建筑60驻', false);
+    expect(worstNote).toBe('2D A高地×1.25/×0.75·散阵·A3建60驻·B3建60驻·种子#2147483647无影响·友伤开。无维修/回血');
+    expect(worstNote.length).toBe(62);
     expect(buildDuelEnvShareNote('sim2d', false, 188329, true, false, null, undefined, 'A2建筑25驻').length).toBeLessThanOrEqual(62);
     expect(buildDuelEnvShareNote('analytic-fallback', false, 188329, true, false, null, 'over-unit-cap', 'A1建筑').length).toBeLessThanOrEqual(62);
     expect(buildDuelEnvShareNote('analytic-fallback', false, 188329, true, false, null, 'worker-error', 'A1建筑').length).toBeLessThanOrEqual(62);
@@ -463,6 +472,7 @@ describe('issue 2016: sim2dAdapter, perUnitCost parity, ballistics/guidance & 13
       winner: 'a',
       duration: 12.0,
       keyTimes: { firstFireAt: 0, firstFireSide: 'b', meleeContactAt: 1, disengagedAt: null },
+      stochasticRolls: 0,
       computeMs: 1,
       a: {
         rows: [{ uid: 569, name: '游侠', initial: 1, spawned: 0, lost: 0, alive: 1, hp: 192, maxHpTotal: 192, lostCost: zeroCost, damageDealt: 770, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 10, shotsHit: 10, strayHits: 0, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: zeroCost, aliveMaxHpTotal: 192 }],

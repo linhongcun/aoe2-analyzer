@@ -103,6 +103,7 @@ export interface RangedChargeFireHost {
   readonly incShotsFired: (side: Sim2dSide, rowIndex: number) => void;
   readonly specialTelemetry?: Sim2dSpecialTelemetry;
   readonly firstRangedCharge: { a: boolean; b: boolean };
+  readonly recordStochasticRoll?: () => void;
 }
 
 function recordRangedChargeShot(host: RangedChargeFireHost, u: Sim2dRuntimeUnit): void {
@@ -164,6 +165,7 @@ function spawnChargeProj(
   host.incShotsFired(u.side, u.rowIndex);
   const [s0, roll] = nextRand(u.rngState);
   u.rngState = s0;
+  if (opts.acc < 1 - EPS) host.recordStochasticRoll?.();
   const isAccurate = opts.acc >= 1 - EPS || roll < opts.acc;
   let landX = opts.aimX;
   let landY = opts.aimY;

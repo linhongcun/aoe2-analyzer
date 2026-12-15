@@ -197,7 +197,7 @@ describe('issue 2025: Defect A (slow kite windup cancel) & R1 counter-example re
     });
     expect(b3Batch.status === 'ok').toBe(true);
     if (b3Batch.status === 'ok') {
-      expect(b3Batch.batch.aWins).toBeGreaterThanOrEqual(8);
+      expect([b3Batch.batch.aWins, b3Batch.batch.runs, b3Batch.batch.requestedRuns, b3Batch.batch.deterministic]).toEqual([1, 1, 10, true]);
     }
   });
 
@@ -560,8 +560,10 @@ describe('issue 2037: zero disengaged deadlock on seed=1205738673, 10-run batch 
 describe('issue 2036: M1-M4 melee-vs-kite recovery, zero-delay Eagle control & symmetry', () => {
   it('recovers M1-M4 heavy cavalry vs kiting ranged (default seed & 10-run batch), Eagle control & M1/M4 symmetry', () => {
     const res = runIssue2036KiteScenarios();
-    expect([res.m1Winner, res.m1BatchBWins, res.m2Winner, res.m2BatchBWins]).toEqual(['b', 10, 'b', 10]);
+    expect([res.m1Winner, res.m1BatchBWins, res.m2Winner, res.m2BatchBWins]).toEqual(['b', 1, 'b', 1]);
     expect([res.m3Winner, res.m3BatchBWins, res.m4Winner, res.m4BatchAWins, res.eagleCtrlBWins]).toEqual(['b', 10, 'a', 10, 10]);
+    const det = { runs: 1, requestedRuns: 10, deterministic: true }, stoch = { runs: 10, requestedRuns: 10, deterministic: false };
+    expect(res.batchMeta).toEqual([det, det, stoch, stoch, stoch]);
     expect(Math.max(res.m1MaxErr, res.m4MaxErr)).toBeLessThan(1e-9);
   }, 60_000);
 });

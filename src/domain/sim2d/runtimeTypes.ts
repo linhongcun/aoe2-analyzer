@@ -255,6 +255,7 @@ export interface Sim2dHookContext {
   spawnProjectile(req: Sim2dDynamicProjectileRequest): void;
   emitEffect(effect: Sim2dEffectEmit): void;
   recordEvent?(ev: Sim2dEvent): void;
+  recordStochasticRoll?(): void;
   requestForceCapture?(): void;
   queueReflectionDamage?(req: Sim2dReflectionDamageRequest): void;
   queueDotDamage?(req: Sim2dDotDamageRequest): void;

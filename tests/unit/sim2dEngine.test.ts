@@ -441,8 +441,11 @@ describe('sim2d AC-4: fallback eligibility matrix, batch summary & performance b
     const batch = runSim2dBatch({ a: input.a, b: input.b, runs: 5, baseSeed: SIM2D_DEFAULT_SEED });
     expect(batch.status === 'ok').toBe(true);
     if (batch.status === 'ok') {
-      expect(batch.batch.runs).toBe(5);
-      expect(batch.batch.samples).toHaveLength(5);
+      expect(batch.batch.deterministic).toBe(true);
+      expect(batch.batch.requestedRuns).toBe(5);
+      expect(batch.batch.runs).toBe(1);
+      expect(batch.batch.samples).toHaveLength(1);
+      expect(batch.batch.aWins + batch.batch.bWins + batch.batch.draws + batch.batch.incomplete).toBe(1);
       expect(batch.batch.aWinRate + batch.batch.bWinRate).toBeLessThanOrEqual(1);
     }
   });
