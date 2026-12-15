@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createSchemaCompiler, SCHEMA_ID_BASE } from '../../scripts/content-schema.mjs';
 import { runValidationCli } from '../../scripts/sim2d_validation';
 import {
@@ -71,13 +71,7 @@ function byId<T extends { id: string }>(items: readonly T[], id: string): T {
 const stat = (min: number, median: number, mean: number, max: number): StatRange => ({ min, median, mean, max });
 const validStat = stat(1, 2, 2, 3);
 const protocolAllTrue = {
-  gameBuild: true,
-  civAgeTechs: true,
-  unitCounts: true,
-  formationAndEnv: true,
-  initialGap: true,
-  commandAndMicro: true,
-  noThirdPartyInterference: true,
+  gameBuild: true, civAgeTechs: true, unitCounts: true, formationAndEnv: true, initialGap: true, commandAndMicro: true, noThirdPartyInterference: true,
 } as const;
 
 function validMetrics(): ClientMetrics {
@@ -106,6 +100,10 @@ function withObservation(id: string, observation: ClientObservation): Sim2dValid
 function semanticProblems(file: Sim2dValidationScenariosFile) {
   return validateScenarioSemantics(file, dataSources());
 }
+
+beforeAll(async () => {
+  await fixture();
+}, 30000);
 
 function makeTempRoot(): string {
   const root = mkdtempSync(join(tmpdir(), 'sim2d-validation-'));
