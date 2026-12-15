@@ -99,7 +99,7 @@ export interface RangedChargeFireHost {
   readonly emitEffect: (e: { kind: typeof SIM2D_EFFECT_KIND.RangedChargeBurst; x: number; y: number; radius: number; duration: number }) => void;
   readonly recordEvent: (ev: { kind: 'first_ranged_charge'; t: number; side: Sim2dSide; rowIndex: number; uid: number; x: number; y: number }) => void;
   readonly requestForceCapture: () => void;
-  readonly onFirstFire: (side: Sim2dSide, u: Sim2dRuntimeUnit) => void;
+  readonly onRangedRelease: (side: Sim2dSide, u: Sim2dRuntimeUnit) => void;
   readonly incShotsFired: (side: Sim2dSide, rowIndex: number) => void;
   readonly specialTelemetry?: Sim2dSpecialTelemetry;
   readonly firstRangedCharge: { a: boolean; b: boolean };
@@ -246,7 +246,7 @@ export function releaseMeleeOpenerChargeShot(
   cfg: Sim2dRowRangedChargeConfig,
 ): void {
   u.special.rangedCharge = Math.max(0, u.special.rangedCharge - 1);
-  host.onFirstFire(u.side, u);
+  host.onRangedRelease(u.side, u);
   recordRangedChargeShot(host, u);
   const [aimX, aimY] = solveInterceptForSpeed(u, target, cfg.speed, cfg.hasGuidance);
   const kind = cfg.variant === 'fire-lancer' ? SIM2D_PROJ_KIND.Arrow : SIM2D_PROJ_KIND.Thrown;
@@ -284,7 +284,7 @@ export function tryReleaseRangedBurstShot(
   if (!matchesRangedChargeTarget(target, cfg.targetMask)) return false;
 
   if (cfg.maxCharge > 0) u.special.rangedCharge = Math.max(0, u.special.rangedCharge - 1);
-  host.onFirstFire(u.side, u);
+  host.onRangedRelease(u.side, u);
   recordRangedChargeShot(host, u);
 
   const effAcc = u.fighter.accuracyMode === 'assume-hit' ? 1 : u.fighter.acc;

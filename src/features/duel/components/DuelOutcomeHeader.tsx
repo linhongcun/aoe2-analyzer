@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
 import '../duel-result-2230.css';
 import '../duel-result-2230-mobile.css';
+import '../opening-2151.css';
 
 export interface DuelOutcomeHeaderProps {
   readonly title: string;
@@ -10,6 +11,7 @@ export interface DuelOutcomeHeaderProps {
   readonly durationText?: ReactNode;
   readonly primaryMetric?: ReactNode;
   readonly secondaryMetrics?: ReactNode;
+  readonly showSecondaryOnMobile?: boolean;
   readonly eyebrow?: ReactNode;
   readonly neutral?: boolean;
   readonly headingRef?: RefObject<HTMLHeadingElement>;
@@ -26,6 +28,7 @@ export function DuelOutcomeHeader({
   durationText,
   primaryMetric,
   secondaryMetrics,
+  showSecondaryOnMobile = false,
   eyebrow,
   neutral = false,
   headingRef,
@@ -34,7 +37,7 @@ export function DuelOutcomeHeader({
   backLabel = '返回配置',
 }: DuelOutcomeHeaderProps) {
   return (
-    <header className={`duel-outcome-head is-${tone}`} data-t="duel-outcome-head">
+    <header className={`duel-outcome-head is-${tone}${showSecondaryOnMobile ? ' has-mobile-secondary' : ''}`} data-t="duel-outcome-head">
       <div className="duel-outcome-mainline">
         <span className={`duel-outcome-medal${neutral ? ' is-neutral' : ''}`} aria-hidden="true">
           <Icon name={neutral ? 'flag' : 'trophy'} />

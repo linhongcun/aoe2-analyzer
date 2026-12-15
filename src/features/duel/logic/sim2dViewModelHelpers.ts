@@ -73,13 +73,14 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
   const { frameCount, unitCount, times, unitFrames, units } = replay;
   const deathTimes = new Float64Array(unitCount).fill(-1);
   const unitMinRanges = new Float32Array(unitCount);
+  const isFiringShooter = (u: Sim2dReplay['units'][number]) => (u.entityKind === 'building' ? (u.canFire ?? u.rng > 0) : u.ranged);
   let hasAnyMinRange = false;
   for (let i = 0; i < unitCount; i++) {
     const u = units[i]!;
     const mr =
       u.entityKind === 'building' ? (u.minRange ?? 0) : u.rowIndex >= 0 ? ((u.side === 'a' ? aRows : bRows)[u.rowIndex]?.fighter.contact?.minRange ?? 0) : 0;
     unitMinRanges[i] = mr;
-    if ((u.ranged || (u.entityKind === 'building' && u.rng > 0)) && mr > 0) hasAnyMinRange = true;
+    if (isFiringShooter(u) && mr > 0) hasAnyMinRange = true;
   }
   for (let f = 0; f < frameCount; f++) {
     const t = times[f] ?? 0;
@@ -93,23 +94,26 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
 
   const blindUnitMask = new Uint8Array(frameCount * unitCount);
   const frameBlindSide: (Sim2dSide | 'both' | null)[] = new Array(frameCount).fill(null);
+  const frameAllBlindSide: (Sim2dSide | 'both' | null)[] = new Array(frameCount).fill(null);
   const frameBlindMinRange: (number | null)[] = new Array(frameCount).fill(null);
-  let blindEnterAtA: number | null = null;
-  let blindEnterAtB: number | null = null;
   let firstBlindFrame: number | null = null;
 
   if (hasAnyMinRange) {
     for (let f = 0; f < frameCount; f++) {
       const base = f * unitCount;
-      let aBlind = false;
-      let bBlind = false;
+      let aliveShootersA = 0;
+      let aliveShootersB = 0;
+      let blindShootersA = 0;
+      let blindShootersB = 0;
       let minMr: number | null = null;
       for (let i = 0; i < unitCount; i++) {
-        const mr = unitMinRanges[i]!;
-        if (mr <= 0) continue;
         const u = units[i]!;
         const uOff = (base + i) * SIM2D_UNIT_FRAME_STRIDE;
-        if (!isUnitOnField(unitFrames[uOff + 4])) continue;
+        if (!isUnitOnField(unitFrames[uOff + 4]) || !isFiringShooter(u)) continue;
+        if (u.side === 'a') aliveShootersA++;
+        else aliveShootersB++;
+        const mr = unitMinRanges[i]!;
+        if (mr <= 0) continue;
         const ux = unitFrames[uOff]!;
         const uy = unitFrames[uOff + 1]!;
         let hasTooClose = false;
@@ -119,34 +123,34 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
           if (foe.side === u.side) continue;
           const fOff = (base + j) * SIM2D_UNIT_FRAME_STRIDE;
           if (!isUnitOnField(unitFrames[fOff + 4])) continue;
-          const edgeDist = Math.hypot(unitFrames[fOff]! - ux, unitFrames[fOff + 1]! - uy) - u.collisionRadius - foe.collisionRadius;
-          if (edgeDist >= mr - 1e-3 && edgeDist <= u.rng + 1e-3) {
+          const edgeDist = Math.hypot(unitFrames[fOff]! - ux, unitFrames[fOff + 1]! - uy) - u.outlineRadius - foe.outlineRadius;
+          if (edgeDist >= mr - EPS && edgeDist <= u.rng + EPS) {
             hasInBand = true;
             break;
           }
-          if (edgeDist < mr - 1e-3) hasTooClose = true;
+          if (edgeDist < mr - EPS) hasTooClose = true;
         }
         if (hasTooClose && !hasInBand) {
           blindUnitMask[base + i] = 1;
-          if (u.side === 'a') {
-            aBlind = true;
-            if (blindEnterAtA === null) blindEnterAtA = times[f] ?? 0;
-          } else {
-            bBlind = true;
-            if (blindEnterAtB === null) blindEnterAtB = times[f] ?? 0;
-          }
+          if (u.side === 'a') blindShootersA++;
+          else blindShootersB++;
           if (minMr === null || mr < minMr) minMr = mr;
         }
       }
+      const aBlind = blindShootersA > 0;
+      const bBlind = blindShootersB > 0;
+      const aAllBlind = aliveShootersA > 0 && blindShootersA === aliveShootersA;
+      const bAllBlind = aliveShootersB > 0 && blindShootersB === aliveShootersB;
       if (aBlind || bBlind) {
         frameBlindSide[f] = aBlind && bBlind ? 'both' : aBlind ? 'a' : 'b';
         frameBlindMinRange[f] = minMr;
         if (firstBlindFrame === null) firstBlindFrame = f;
       }
+      if (aAllBlind || bAllBlind) frameAllBlindSide[f] = aAllBlind && bAllBlind ? 'both' : aAllBlind ? 'a' : 'b';
     }
   }
 
-  return { deathTimes, unitMinRanges, blindUnitMask, frameBlindSide, frameBlindMinRange, blindEnterAtA, blindEnterAtB, firstBlindFrame };
+  return { deathTimes, unitMinRanges, blindUnitMask, frameBlindSide, frameAllBlindSide, frameBlindMinRange, firstBlindFrame };
 }
 
 export function buildRetreatCapLines(summary: Sim2dSummary, replay: Sim2dReplay): Sim2dRetreatCapLine[] {
@@ -197,6 +201,7 @@ export function buildReplayMarkersAndBanners(params: {
 
   const meleeContactAt = summary.keyTimes.meleeContactAt;
   let addedFirstFire = false;
+  let addedReturnFire = false;
   let addedMelee = false;
   let addedDisengaged = false;
   const kiteStartSeen = new Set<Sim2dSide>();
@@ -221,11 +226,25 @@ export function buildReplayMarkersAndBanners(params: {
       if (addedFirstFire) return;
       if (opening && ev.side === opening.side) {
         addedFirstFire = true;
-        markers.push({ id: `opening-start-${f}`, kind: 'opening-start', frameIndex: f, t, label: `先手齐射 ${ts}s`, side: opening.side, eventT: ev.t });
+        const openingLabel = opening.isMixedRof ? `远程先手 ${ts}s` : `先手齐射 ${ts}s`;
+        markers.push({ id: `opening-start-${f}`, kind: 'opening-start', frameIndex: f, t, label: openingLabel, side: opening.side, eventT: ev.t });
       } else if (!(allMelee && meleeContactAt !== null && Math.abs(ev.t - meleeContactAt) <= 0.15)) {
         addedFirstFire = true;
         markers.push({ id: `first-fire-${f}`, kind: 'first-fire', frameIndex: f, t, label: `首次开火 ${ts}s`, eventT: ev.t });
       }
+      return;
+    }
+    if (ev.kind === 'return_fire' && opening?.endReason === 'return-fire' && !addedReturnFire) {
+      addedReturnFire = true;
+      markers.push({
+        id: `return-fire-${f}`,
+        kind: 'return-fire',
+        frameIndex: f,
+        t,
+        eventT: ev.t,
+        label: `对方还击 ${ts}s`,
+        side: opening.side === 'a' ? 'b' : 'a',
+      });
       return;
     }
     if (ev.kind === 'melee_contact' && !addedMelee && f > 0 && f < lastFrame) {
@@ -334,6 +353,20 @@ export function buildReplayMarkersAndBanners(params: {
   };
 
   for (const ev of events) pushEvent(ev);
+  if (!addedReturnFire && opening?.endReason === 'return-fire' && summary.keyTimes.returnFireAt !== null) {
+    const f = alignEventFrame(times, summary.keyTimes.returnFireAt);
+    if (f > 0 && f < lastFrame) {
+      const t = times[f] ?? summary.keyTimes.returnFireAt;
+      markers.push({
+        id: `return-fire-${f}`,
+        kind: 'return-fire',
+        frameIndex: f,
+        t,
+        label: `对方还击 ${fmtMarkerSec(t)}s`,
+        side: opening.side === 'a' ? 'b' : 'a',
+      });
+    }
+  }
   for (const m of buildBuildingCollapseMarkers(replay, summary, alignEventFrame, fmtMarkerSec)) {
     markers.push(m);
   }
@@ -372,8 +405,9 @@ export function buildReplayMarkersAndBanners(params: {
     'row-cleared': 15,
     'kite-start': 16,
     'retreat-cap': 17,
-    disengaged: 18,
-    end: 19,
+    'return-fire': 18,
+    disengaged: 19,
+    end: 20,
   };
   const finalMarkers = dedupRangedChargeMarkers(markers);
   finalMarkers.sort((a, b) => a.frameIndex - b.frameIndex || orderRank[a.kind] - orderRank[b.kind]);

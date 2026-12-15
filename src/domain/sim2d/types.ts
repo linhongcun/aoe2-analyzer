@@ -16,6 +16,7 @@ import type {
   Sim2dGarrisonSummary,
 } from './buildingTypes';
 import type { Sim2dRowSpecialConfig, Sim2dSpecialTelemetry } from './specialTypes';
+import type { Sim2dOpeningWindow } from './openingTracker';
 
 export const SIM2D_ENGINE_VERSION = 'sim2d-v1' as const;
 export const SIM2D_MAX_PER_SIDE = 120;
@@ -92,32 +93,16 @@ export type Sim2dEffectKindCode = (typeof SIM2D_EFFECT_KIND)[keyof typeof SIM2D_
 
 export {
   SIM2D_SPECIAL_MECH_ORDER,
-  type Sim2dRangedChargeVariant,
-  type Sim2dRowChargeConfig,
-  type Sim2dRowDamagedBonusConfig,
-  type Sim2dRowDeathHealConfig,
-  type Sim2dRowDismountConfig,
-  type Sim2dRowDodgeShieldConfig,
-  type Sim2dRowFormationAuraConfig,
-  type Sim2dRowKillScalingConfig,
-  type Sim2dRowLowHpTransformConfig,
-  type Sim2dRowMeleeReflectionConfig,
-  type Sim2dRowMeleeShieldConfig,
-  type Sim2dRowOnHitAttackSpeedConfig,
-  type Sim2dRowOnHitDotConfig,
-  type Sim2dRowOnHitSlowConfig,
-  type Sim2dRowProjectileGuidanceConfig,
-  type Sim2dRowRangedChargeConfig,
-  type Sim2dRowRegenConfig,
-  type Sim2dRowSecondaryProjConfig,
-  type Sim2dRowSpecialConfig,
-  type Sim2dRowSpecialTelemetry,
-  type Sim2dRowUnitAuraConfig,
-  type Sim2dSideSpecialTelemetry,
-  type Sim2dSpecialMechId,
-  type Sim2dSpecialTelemetry,
-  type Sim2dUnitAuraKind,
+  type Sim2dRangedChargeVariant, type Sim2dRowChargeConfig, type Sim2dRowDamagedBonusConfig,
+  type Sim2dRowDeathHealConfig, type Sim2dRowDismountConfig, type Sim2dRowDodgeShieldConfig,
+  type Sim2dRowFormationAuraConfig, type Sim2dRowKillScalingConfig, type Sim2dRowLowHpTransformConfig,
+  type Sim2dRowMeleeReflectionConfig, type Sim2dRowMeleeShieldConfig, type Sim2dRowOnHitAttackSpeedConfig,
+  type Sim2dRowOnHitDotConfig, type Sim2dRowOnHitSlowConfig, type Sim2dRowProjectileGuidanceConfig,
+  type Sim2dRowRangedChargeConfig, type Sim2dRowRegenConfig, type Sim2dRowSecondaryProjConfig,
+  type Sim2dRowSpecialConfig, type Sim2dRowSpecialTelemetry, type Sim2dRowUnitAuraConfig,
+  type Sim2dSideSpecialTelemetry, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dUnitAuraKind,
 } from './specialTypes';
+export type { Sim2dOpeningEndReason, Sim2dOpeningWindow } from './openingTracker';
 
 export type Sim2dSide = 'a' | 'b';
 export type Sim2dStatus = 'win' | 'draw' | 'timeout' | 'disengaged';
@@ -232,6 +217,10 @@ export interface Sim2dSideSummary {
 export interface Sim2dKeyTimes {
   readonly firstFireAt: number | null;
   readonly firstFireSide: Sim2dSide | 'both' | null;
+  readonly firstFireAtA: number | null;
+  readonly firstFireAtB: number | null;
+  readonly returnFireAt: number | null;
+  readonly returnFireSide: Sim2dSide | null;
   readonly meleeContactAt: number | null;
   readonly disengagedAt: number | null;
 }
@@ -247,6 +236,7 @@ export interface Sim2dSummary {
   readonly a: Sim2dSideSummary;
   readonly b: Sim2dSideSummary;
   readonly keyTimes: Sim2dKeyTimes;
+  readonly opening: Sim2dOpeningWindow | null;
   readonly specialTelemetry?: Sim2dSpecialTelemetry;
   readonly computeMs: number;
 }
@@ -277,6 +267,7 @@ export interface Sim2dUnitMeta {
   readonly entityKind?: Sim2dEntityKind;
   readonly bid?: number;
   readonly minRange?: number;
+  readonly canFire?: boolean;
   readonly placement?: Sim2dBuildingPlacement;
   readonly garrisonCapacity?: number;
   readonly initialGarrisonCount?: number;
@@ -292,6 +283,7 @@ export interface Sim2dUnitMeta {
 
 export type Sim2dEventKind =
   | 'first_fire'
+  | 'return_fire'
   | 'melee_contact'
   | 'row_depleted'
   | 'kite_start'

@@ -341,7 +341,7 @@ describe('issue 2046: 陆战 6 组充能远程爆发、非目标隔离与火绳�
       const noop = () => {};
       const host: RangedChargeFireHost = {
         projectiles, time: 0, dt: 0.05, nextProjId: () => seq++, emitEffect: noop, recordEvent: noop,
-        requestForceCapture: noop, onFirstFire: noop, incShotsFired: noop, firstRangedCharge: { a: false, b: false },
+        requestForceCapture: noop, onRangedRelease: noop, incShotsFired: noop, firstRangedCharge: { a: false, b: false },
       };
       const shooter = createRuntimeUnit({ id: 0, side: 'a', rowIndex: 0, slotInRow: 0, uid: 2706, fighter: { ...htOn.res.F, acc: 1 }, x: 0, y: 0, facing: 0, battleSeed: 1, isDynamicSpawn: false });
       shooter.special.rangedCharge = 1;

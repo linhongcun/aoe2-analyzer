@@ -105,7 +105,7 @@ export interface CombatContext {
   dt: number;
   nextProjId: () => number;
   emitEffect: (e: Sim2dEffectEmit) => void;
-  onFirstFire: (side: Sim2dSide, u: Sim2dRuntimeUnit) => void;
+  onRangedRelease: (side: Sim2dSide, u: Sim2dRuntimeUnit) => void;
   onMeleeContact: (u: Sim2dRuntimeUnit) => void;
   onRowDepleted: (side: Sim2dSide, rowIndex: number, uid: number) => void;
   onBuildingCollapse?: (victim: Sim2dRuntimeUnit) => void;
@@ -116,7 +116,7 @@ function buildRangedChargeHost(ctx: CombatContext): RangedChargeFireHost {
   return {
     projectiles: ctx.projectiles, time: ctx.time, dt: ctx.dt, nextProjId: ctx.nextProjId,
     emitEffect: ctx.emitEffect, recordEvent: (ev) => ctx.hookCtx.recordEvent?.(ev),
-    requestForceCapture: () => ctx.hookCtx.requestForceCapture?.(), onFirstFire: ctx.onFirstFire,
+    requestForceCapture: () => ctx.hookCtx.requestForceCapture?.(), onRangedRelease: ctx.onRangedRelease,
     incShotsFired: (side, rowIndex) => { const rs = side === 'a' ? ctx.statsA[rowIndex] : ctx.statsB[rowIndex]; if (rs) rs.shotsFired++; },
     specialTelemetry: ctx.specialTelemetry, firstRangedCharge: ctx.firstRangedCharge ?? { a: false, b: false },
   };
@@ -226,7 +226,7 @@ function releaseRangedAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Si
   const count = fighterProjectiles(u.fighter);
   const kind = inferProjectileKind(u.fighter);
   const rs = entityStatsOf(ctx, u.id, u.side, u.rowIndex);
-  ctx.onFirstFire(u.side, u);
+  ctx.onRangedRelease(u.side, u);
 
   for (let k = 0; k < count; k++) {
     if (rs) rs.shotsFired++;

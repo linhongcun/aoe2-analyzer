@@ -352,7 +352,7 @@ export function MixedDuel({
           replay: res.replay,
           viewModel: vm,
           kiteSummary,
-          opening: vm?.opening ?? deriveSim2dOpeningSummary(res.summary, meta.aRows, meta.bRows),
+          opening: vm?.opening ?? deriveSim2dOpeningSummary(res.summary),
           replayUnavailable: !res.replay,
           activeSim2dMechs: meta.activeMechs,
         },

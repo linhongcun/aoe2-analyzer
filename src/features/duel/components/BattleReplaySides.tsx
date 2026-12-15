@@ -175,7 +175,7 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
               </span>
               {data.blind && data.blindMinRange !== null ? (
                 <span className="br-fact is-warn ds-surface ds-inline-sm" data-t={`replay-blind-pill-${key}`}>
-                  盲区停火（<span className="num nw">&lt; {formatHp(data.blindMinRange)} 格</span>）
+                  {data.allBlind ? '盲区停火' : '部分射手盲区停火'}（<span className="num nw">&lt; {formatHp(data.blindMinRange)} 格</span>）
                 </span>
               ) : (
                 vm.kind !== 'mixed' &&
@@ -186,8 +186,8 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                 )
               )}
               {metrics.openingSide === key && metrics.openingVolley >= 1 && (
-                <span className="br-fact is-warn ds-surface ds-inline-sm">
-                  先手齐射 <span className="num nw">第 {metrics.openingVolley} 轮</span>
+                <span className="br-fact is-warn ds-surface ds-inline-sm" data-t={`replay-opening-pill-${key}`}>
+                  {vm.opening?.isMixedRof ? '先手 · 主射手' : '先手齐射'} <span className="num nw">第 {metrics.openingVolley} 轮</span>
                 </span>
               )}
               {data.specialPills.map((pill) => (

@@ -13,6 +13,7 @@ import {
   type Sim2dSpecialMechId,
   type Sim2dSpecialTelemetry,
 } from '../../../domain/sim2d/types';
+import { resolveOpeningVolleyAt } from './sim2dAdapter';
 import type { Sim2dPhaseInfo, Sim2dReplayMarker, Sim2dReplayViewModel, Sim2dSideSpecialPill } from './sim2dViewModel';
 
 const PHASE_EPS = 1e-6;
@@ -59,9 +60,9 @@ export function findSim2dFrameIndex(times: Float64Array, t: number): number {
   return lo;
 }
 
-/** 11 级顶栏实时阶段状态机（严格对齐 TRD）。 */
+/** 顶栏实时阶段状态机：终局、拉扯、先手、接敌、对射、盲区停火与前进接敌。 */
 export function deriveSim2dPhase(vm: Sim2dReplayViewModel, frameIndex: number): Sim2dPhaseInfo {
-  const { summary, replay, kind, opening, openingEndAt, openingMinRof, openingEffDelay, nonLastRowClearedTimes } = vm;
+  const { summary, replay, kind, opening, nonLastRowClearedTimes } = vm;
   const last = Math.max(0, replay.frameCount - 1);
   const f = Math.min(Math.max(0, frameIndex), last);
   const t = replay.times[f] ?? 0;
@@ -75,11 +76,15 @@ export function deriveSim2dPhase(vm: Sim2dReplayViewModel, frameIndex: number): 
   let anyKiting = false,
     anyMoving = false,
     anyMeleeCombat = false,
-    anyRangedCombat = false;
+    anyRangedCombat = false,
+    aliveA = 0,
+    aliveB = 0;
   const base = f * replay.unitCount;
   for (let i = 0; i < replay.unitCount; i++) {
     const state = replay.unitFrames[(base + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
     if (state === SIM2D_UNIT_STATE.Dead || state === SIM2D_UNIT_STATE.Unborn) continue;
+    if (replay.units[i]!.side === 'a') aliveA++;
+    else aliveB++;
     if (state === SIM2D_UNIT_STATE.Kiting) anyKiting = true;
     if (state === SIM2D_UNIT_STATE.Moving) anyMoving = true;
     if (state === SIM2D_UNIT_STATE.Windup || state === SIM2D_UNIT_STATE.Attacking) {
@@ -93,16 +98,22 @@ export function deriveSim2dPhase(vm: Sim2dReplayViewModel, frameIndex: number): 
   if (kind === 'mixed' && nonLastRowClearedTimes.some((ct) => ct <= t + PHASE_EPS) && anyMoving && !anyMeleeCombat) {
     return { label: '前排清空 · 推进换行', tone: 'warn', icon: 'footprints' };
   }
-  const ffAt = summary.keyTimes.firstFireAt;
-  if (opening && ffAt !== null && openingEndAt !== null && t >= ffAt - PHASE_EPS && t < openingEndAt - PHASE_EPS) {
-    const volley = Math.min(opening.volleys, Math.max(1, Math.floor(Math.max(0, t - ffAt - openingEffDelay + PHASE_EPS) / openingMinRof) + 1));
-    return { label: `远程先手齐射 · 第 ${volley} 轮`, tone: 'warn', icon: 'bow-arrow' };
+  const openingVolley = resolveOpeningVolleyAt(opening, t);
+  const openingSideAlive = opening ? (opening.side === 'a' ? aliveA : aliveB) > 0 : false;
+  if (opening && openingVolley >= 1 && openingSideAlive) {
+    const label = opening.isMixedRof ? `远程先手 · 主射手第 ${openingVolley} 轮` : `远程先手齐射 · 第 ${openingVolley} 轮`;
+    return { label, tone: 'warn', icon: 'bow-arrow' };
   }
   if (kind === 'mixed' && anyMeleeCombat && (anyRangedCombat || hasProj)) return { label: '混编接敌 · 前后协同交锋', tone: 'bad', icon: 'swords' };
   const inMelee = (summary.keyTimes.meleeContactAt !== null && t >= summary.keyTimes.meleeContactAt - PHASE_EPS) || anyMeleeCombat;
   if (kind === 'one' && inMelee) return { label: '近战接敌 · 换血中', tone: 'bad', icon: 'swords' };
   if (kind !== 'one' && inMelee) return { label: '近战接敌 · 包抄交锋中', tone: 'bad', icon: 'swords' };
-  if (anyRangedCombat || hasProj || (ffAt !== null && t >= ffAt - PHASE_EPS)) return { label: '远程对射 · 换血中', tone: 'bad', icon: 'bow-arrow' };
+  const ffAt = summary.keyTimes.firstFireAt;
+  const rfAt = summary.keyTimes.returnFireAt;
+  const enteredMutualRanged =
+    (rfAt !== null && t >= rfAt - PHASE_EPS) || (summary.keyTimes.firstFireSide === 'both' && ffAt !== null && t >= ffAt - PHASE_EPS);
+  if (anyRangedCombat || hasProj || enteredMutualRanged) return { label: '远程对射 · 换血中', tone: 'bad', icon: 'bow-arrow' };
+  if (vm.frameAllBlindSide[f] !== null) return { label: '盲区停火', tone: 'warn', icon: 'triangle-alert' };
   return { label: '前进接敌', tone: 'link', icon: 'footprints' };
 }
 
@@ -248,13 +259,13 @@ export function pushStatusReplayMarker(
   return false;
 }
 
-/** 同侧 first-ranged-charge 与 first-fire / opening-start 间隔 <= 0.15s 时合并去重，不出现双按钮。 */
+/** 同侧充能齐射与首次开火、先手或还击节点间隔 <= 0.15s 时合并去重，不出现双按钮。 */
 export function dedupRangedChargeMarkers(markers: Sim2dReplayMarker[]): Sim2dReplayMarker[] {
   return markers.filter((m) => {
     if (m.kind !== 'first-ranged-charge') return true;
     return !markers.some(
       (other) =>
-        (other.kind === 'first-fire' || other.kind === 'opening-start') &&
+        (other.kind === 'first-fire' || other.kind === 'opening-start' || other.kind === 'return-fire') &&
         (other.side === undefined || other.side === m.side) &&
         Math.abs(other.t - m.t) <= 0.15 + 1e-6,
     );

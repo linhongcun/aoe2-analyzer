@@ -68,6 +68,8 @@ export {
   type Sim2dInterceptDecision,
   type Sim2dKeyTimes,
   type Sim2dMeleeInterceptContext,
+  type Sim2dOpeningEndReason,
+  type Sim2dOpeningWindow,
   type Sim2dOptions,
   type Sim2dOutcome,
   type Sim2dPreAttackPatch,

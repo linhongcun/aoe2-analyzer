@@ -12,6 +12,7 @@ import {
   SIM2D_UNIT_STATE,
   type Sim2dFallback,
   type Sim2dFallbackReason,
+  type Sim2dOpeningWindow,
   type Sim2dReplay,
   type Sim2dRowInput,
   type Sim2dSide,
@@ -34,11 +35,7 @@ export const MIXED_ENGINE_MODEL_LABEL: Readonly<Record<DuelEngineKind, string>> 
   'static-fallback': '静态对照',
 };
 
-export interface Sim2dOpeningSummary {
-  readonly side: Sim2dSide;
-  readonly volleys: number;
-  readonly duration: number;
-}
+export type Sim2dOpeningSummary = Sim2dOpeningWindow;
 
 export interface Sim2dFallbackNotice {
   readonly kind: 'over-unit-cap' | 'worker-error' | 'static-fallback';
@@ -171,50 +168,23 @@ export function buildSim2dKiteSummary(
   };
 }
 
-/** 同源推导单侧远程先手轮次（按 shotsFired 与盲区/近战接敌截断约束，1v1 结论行与回放共用）。 */
-export function deriveSim2dOpeningSummary(
-  summary: Sim2dSummary,
-  aRows: readonly Sim2dRowInput[],
-  bRows: readonly Sim2dRowInput[],
-  blindEnterAt?: Partial<Record<Sim2dSide, number | null>>,
-): Sim2dOpeningSummary | null {
-  const { firstFireAt, firstFireSide, meleeContactAt } = summary.keyTimes;
-  if (firstFireAt === null || (firstFireSide !== 'a' && firstFireSide !== 'b')) return null;
-  const rows = firstFireSide === 'a' ? aRows : bRows;
-  const rangedIndices: number[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    if (rows[i]!.fighter.ranged) rangedIndices.push(i);
-  }
-  if (meleeContactAt !== null && firstFireAt >= meleeContactAt - EPS) return null;
+/** 直读 2D 引擎真源先手摘要，消除公式估算、建筑攻速假定与有无回放分歧。 */
+export function deriveSim2dOpeningSummary(summary: Sim2dSummary): Sim2dOpeningSummary | null {
+  return summary.opening ?? null;
+}
 
-  const sideSummary = summary[firstFireSide];
-  let sideShotsFired = 0;
-  let minRof = Infinity;
-  let minDelay = Infinity;
-  if (rangedIndices.length > 0) {
-    for (const idx of rangedIndices) {
-      sideShotsFired += sideSummary.rows[idx]?.shotsFired ?? 0;
-      const f = rows[idx]!.fighter;
-      if (f.rof > 0 && f.rof < minRof) minRof = f.rof;
-      const d = f.contact?.attackDelaySeconds ?? f.contact?.firstHitDelay ?? 0;
-      if (d < minDelay) minDelay = d;
-    }
-  } else {
-    const firingBldgs = (sideSummary.buildings ?? []).filter((b) => b.shotsFired > 0);
-    if (!firingBldgs.length) return null;
-    for (const b of firingBldgs) sideShotsFired += b.shotsFired;
-    minRof = 2;
-    minDelay = 0;
-  }
-  if (sideShotsFired <= 0 || !Number.isFinite(minRof) || minRof <= 0) return null;
+const OPENING_EPS = 1e-6;
 
-  const blindAt = blindEnterAt?.[firstFireSide] ?? null;
-  const openingEnd = Math.min(meleeContactAt ?? summary.duration, blindAt ?? Infinity);
-  const duration = Math.max(0, openingEnd - firstFireAt);
-  const effDelay = Number.isFinite(minDelay) ? Math.max(0, minDelay) : 0;
-  const estimated = Math.max(1, Math.floor(Math.max(0, duration - effDelay + EPS) / minRof) + 1);
-  const volleys = Math.min(sideShotsFired, estimated);
-  return { side: firstFireSide, volleys, duration };
+/** 根据引擎真源轮次时刻查找指定画面时间所处的单边先手轮次；窗口外返回 0。 */
+export function resolveOpeningVolleyAt(opening: Sim2dOpeningSummary | null, t: number): number {
+  if (!opening || opening.volleys <= 0 || opening.volleyTimes.length === 0) return 0;
+  if (t < opening.startAt - OPENING_EPS || t >= opening.endAt - OPENING_EPS) return 0;
+  let volley = 0;
+  for (let i = 0; i < opening.volleyTimes.length; i++) {
+    if (opening.volleyTimes[i]! <= t + OPENING_EPS) volley = i + 1;
+    else break;
+  }
+  return volley;
 }
 
 export function formatSim2dFallback(fb: Sim2dFallback, na: number, nb: number): Sim2dFallbackNotice {
