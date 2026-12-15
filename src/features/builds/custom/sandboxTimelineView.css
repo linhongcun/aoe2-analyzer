@@ -323,11 +323,19 @@
 }
 #builds.pane .sbx-res-detail {
   display: grid;
+  align-content: start;
   gap: var(--space-3);
+  height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: var(--space-3);
   border: 1px solid var(--color-accent-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
+}
+#builds.pane .sbx-res-detail.is-events-open {
+  height: 420px;
 }
 #builds.pane .sbx-res-detail-head {
   display: flex;
@@ -688,6 +696,19 @@
   }
   #builds.pane .sbx-res-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #builds.pane .sbx-res-detail {
+    height: 300px;
+  }
+  #builds.pane .sbx-res-detail.is-events-open {
+    height: 420px;
+  }
+  #builds.pane .sbx-res-net-row {
+    min-height: 48px;
+    align-content: flex-start;
+  }
+  #builds.pane .sbx-res-net-lbl {
+    flex-basis: 100%;
   }
 }
 @media (max-width: 600px) {

@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { civByEn } from '../../../data';
 import { clampStrategyAge, getSandboxEconomyMapModel, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
 import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
+import type { TimelineSeriesVillagers } from '../../../domain/buildSimTimelineSeries';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { evaluateUnitCombatEligibility, findFirstCombatUnitTime, formatSandboxClock, lastCombatBatchDoneAt } from '../../../domain/sandboxDuelExport';
@@ -135,6 +136,20 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   };
 
   const series = useMemo(() => (timeline && v ? (timeline.timelineSeries ?? fallbackTimelineSeriesFromSteps(timeline, v)) : null), [timeline, v]);
+  const villagerPeak = useMemo<TimelineSeriesVillagers>(() => {
+    const peak = { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
+    if (!series) return peak;
+    for (const sample of series.samples) {
+      peak.food = Math.max(peak.food, sample.villagers.food);
+      peak.wood = Math.max(peak.wood, sample.villagers.wood);
+      peak.gold = Math.max(peak.gold, sample.villagers.gold);
+      peak.stone = Math.max(peak.stone, sample.villagers.stone);
+      peak.build = Math.max(peak.build, sample.villagers.build);
+      peak.harassed = Math.max(peak.harassed, sample.villagers.harassed);
+      peak.idle = Math.max(peak.idle, sample.villagers.idle);
+    }
+    return peak;
+  }, [series]);
   const effectiveEndSec = useMemo(() => (timeline ? effectiveTimelineEndSec(timeline) : 0), [timeline]);
   const defaultAnchorSec = useMemo(() => (v && series ? resolveDefaultCursor(v, series).sec : effectiveEndSec), [v, series, effectiveEndSec]);
   const configKey = useMemo(() => customBuildConfigKey(draft), [draft]);
@@ -346,6 +361,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                     activeStep={reading.focusedStep}
                     orderedSteps={reading.orderedSteps}
                     displayTenth={reading.displayTenth}
+                    villagerPeak={villagerPeak}
                     core={core}
                     onInspectStep={(stepIdx) => jumpToStep(stepIdx)}
                     onSelectSameTickStep={(idx) => reading.selectStep(idx, { seekToStart: true })}

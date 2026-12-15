@@ -8,7 +8,6 @@ import type { SandboxPlaybackRate, SandboxPlaybackStatus } from '../../../domain
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { layoutTimelineMarkers, uniqueMarkerTenths, type SandboxTimelineKeyMarker } from './sandboxTimelineMarkers';
-import { useAnimationBarAnchor } from './useAnimationBarAnchor';
 
 const RATES: readonly SandboxPlaybackRate[] = [1, 4, 12];
 const DRAG_THRESHOLD_PX = 7;
@@ -17,7 +16,6 @@ export interface SandboxTimePlayerProps {
   readonly currentTenth: number;
   readonly displayTenth: number;
   readonly effectiveEndTenth: number;
-  readonly selectedStepIndex: number | null;
   readonly playback: SandboxPlaybackStatus;
   readonly rate: SandboxPlaybackRate;
   readonly canPlay: boolean;
@@ -38,7 +36,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     currentTenth,
     displayTenth,
     effectiveEndTenth,
-    selectedStepIndex,
     playback,
     rate,
     canPlay,
@@ -66,10 +63,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
   const clockInputRef = useRef<HTMLInputElement | null>(null);
   const sliderRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const { barRef, captureAnchor, beginDragAnchor, endDragAnchor, beginPlaybackAnchor, endPlaybackAnchor, releaseAnchor } = useAnimationBarAnchor(
-    currentTenth,
-    selectedStepIndex,
-  );
 
   const dragRef = useRef<{
     pointerId: number;
@@ -77,11 +70,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     startY: number;
     locked: 'none' | 'horizontal' | 'vertical';
   } | null>(null);
-
-  useEffect(() => {
-    if (playback === 'playing') beginPlaybackAnchor();
-    else endPlaybackAnchor();
-  }, [playback, beginPlaybackAnchor, endPlaybackAnchor]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -108,7 +96,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     }
     setClockError(null);
     setEditingClock(false);
-    captureAnchor();
     onSeekSec(parsed.sec, { announce: `已定位至 ${formatSandboxClock(parsed.sec)}` });
   };
 
@@ -129,7 +116,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
 
   const handleSliderDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    beginDragAnchor();
     if (e.pointerType === 'mouse') {
       dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'horizontal' };
       try {
@@ -153,7 +139,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
       if (Math.max(dx, dy) < DRAG_THRESHOLD_PX) return;
       if (dy > dx) {
         d.locked = 'vertical';
-        releaseAnchor();
         return;
       }
       d.locked = 'horizontal';
@@ -170,8 +155,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    if (commitTap) endDragAnchor();
-    else releaseAnchor();
     if (commitTap && d.locked === 'none') onSeekSec(secFromSliderX(e.clientX));
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
@@ -190,7 +173,6 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     else if (e.key === 'End') nextTenth = effectiveEndTenth;
     if (nextTenth === null) return;
     e.preventDefault();
-    captureAnchor();
     const sec = nextTenth / 10;
     onSeekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` });
   };
@@ -200,13 +182,8 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
   const playBtnLabel = playback === 'playing' ? '暂停' : playback === 'ended' || currentTenth >= effectiveEndTenth ? '重播' : '播放';
   const playBtnIcon = playback === 'playing' ? 'pause' : playBtnLabel === '重播' ? 'rotate-ccw' : 'play';
 
-  const anchoredClick = (action: () => void) => () => {
-    captureAnchor();
-    action();
-  };
-
   return (
-    <div ref={barRef} className="sbx-animation-bar" data-testid="sbx-time-player">
+    <div className="sbx-animation-bar" data-testid="sbx-time-player">
       <div className="sbx-timeline-axis">
         <div
           ref={sliderRef}
@@ -254,11 +231,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
                 className="sbx-marker-btn"
                 style={{ left: `${trackWidth > 0 ? (x.centerX / trackWidth) * 100 : 0}%`, width: x.width, maxWidth: '100%' }}
                 data-testid={`sbx-marker-${x.marker.id}`}
-                onPointerDown={captureAnchor}
-                onClick={() => {
-                  captureAnchor();
-                  onSeekSec(x.marker.atSec, { announce: `已定位至${x.marker.labelZh} ${formatSandboxClock(x.marker.atSec)}` });
-                }}
+                onClick={() => onSeekSec(x.marker.atSec, { announce: `已定位至${x.marker.labelZh} ${formatSandboxClock(x.marker.atSec)}` })}
               >
                 <span className="sbx-marker-label">{x.marker.labelZh}</span>
                 <span className="sbx-marker-time num nw">{formatSandboxClock(x.marker.atSec)}</span>
@@ -327,40 +300,19 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
         )}
 
         <div className="sbx-transport-row">
-          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-start" onPointerDown={captureAnchor} onClick={anchoredClick(onResetToStart)}>
+          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-start" onClick={onResetToStart}>
             <Icon name="rotate-ccw" />
             <span>从头</span>
           </button>
-          <button
-            type="button"
-            className="sbx-tbtn"
-            data-testid="sbx-btn-prev"
-            disabled={!canStepPrev}
-            onPointerDown={captureAnchor}
-            onClick={anchoredClick(onStepPrev)}
-          >
+          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-prev" disabled={!canStepPrev} onClick={onStepPrev}>
             <Icon name="chevron-left" />
             <span>上一步</span>
           </button>
-          <button
-            type="button"
-            className="sbx-tbtn is-primary"
-            data-testid="sbx-btn-play"
-            disabled={!canPlay}
-            onPointerDown={captureAnchor}
-            onClick={anchoredClick(onTogglePlay)}
-          >
+          <button type="button" className="sbx-tbtn is-primary" data-testid="sbx-btn-play" disabled={!canPlay} onClick={onTogglePlay}>
             <Icon name={playBtnIcon} />
             <span>{playBtnLabel}</span>
           </button>
-          <button
-            type="button"
-            className="sbx-tbtn"
-            data-testid="sbx-btn-next"
-            disabled={!canStepNext}
-            onPointerDown={captureAnchor}
-            onClick={anchoredClick(onStepNext)}
-          >
+          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-next" disabled={!canStepNext} onClick={onStepNext}>
             <span>下一步</span>
             <Icon name="chevron-right" />
           </button>
@@ -380,11 +332,7 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
                   tabIndex={on ? 0 : -1}
                   className={`sbx-rate-btn num nw${on ? ' is-on' : ''}`}
                   data-testid={`sbx-rate-${r}`}
-                  onPointerDown={captureAnchor}
-                  onClick={() => {
-                    captureAnchor();
-                    onRateChange(r);
-                  }}
+                  onClick={() => onRateChange(r)}
                 >
                   {r}×
                 </button>

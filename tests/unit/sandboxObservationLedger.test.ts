@@ -166,6 +166,10 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
     expect(knight11734.done).toBe(0);
     expect(knight11734.training).toBe(1);
     expect(knight11734.queued).toBe(1);
+    expect(base11734.recentKeyEvents.filter((ev) => ev.kind === 'auto_farm')).toHaveLength(2);
+    expect(base11734.recentKeyEvents.some((ev) => ev.kind === 'gather_deposit')).toBe(false);
+    const base11735 = resolveBaseStateAt(obs, series, null, 1173.5);
+    expect(base11735.recentKeyEvents.filter((ev) => ev.kind === 'auto_farm')).toHaveLength(2);
 
     // 首兵 0.1s 边界 19:38.3 -> 19:38.4 骑士 0 -> 1
     const snap11783 = extractSandboxSnapshotAt(tl, 1178.3, { lookup: LOOKUP, civ: 'Franks' });

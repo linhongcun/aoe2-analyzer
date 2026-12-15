@@ -18,6 +18,8 @@ const EPS = 1e-6;
 const ZERO_EPS = 1e-9;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
+export const SANDBOX_RECENT_KEY_EVENT_WINDOW_SEC = 5;
+
 const SPEND_KINDS: ReadonlySet<SimCashflowEventKind> = new Set([
   'build_foundation',
   'auto_house',
@@ -91,7 +93,7 @@ export interface SandboxBaseStateAt {
   readonly startingScoutCount: number;
   readonly buildings: readonly BaseBuildingGroup[];
   readonly units: readonly BaseUnitGroup[];
-  readonly instantEvents: readonly SimCashflowEvent[];
+  readonly recentKeyEvents: readonly SimCashflowEvent[];
   readonly hasObservation: boolean;
 }
 
@@ -362,8 +364,9 @@ export function resolveBaseStateAt(
     })
     .sort((a, b) => a.unitId - b.unitId);
 
-  const instantEvents: SimCashflowEvent[] = obs
-    ? obs.cashflowEvents.filter((ev) => Math.abs(ev.atSec - t) <= EPS)
+  const recentWindowStartSec = Math.max(0, t - SANDBOX_RECENT_KEY_EVENT_WINDOW_SEC);
+  const recentKeyEvents: SimCashflowEvent[] = obs
+    ? obs.cashflowEvents.filter((ev) => ev.kind !== 'gather_deposit' && ev.atSec >= recentWindowStartSec - EPS && ev.atSec <= t + EPS)
     : [];
 
   return {
@@ -379,7 +382,7 @@ export function resolveBaseStateAt(
     startingScoutCount: snap?.startingScoutCount ?? 1,
     buildings,
     units,
-    instantEvents,
+    recentKeyEvents,
     hasObservation: Boolean(obs?.ledgerComplete),
   };
 }
