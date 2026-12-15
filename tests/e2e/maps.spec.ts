@@ -14,6 +14,8 @@ interface MapModelsSnapshot {
 
 const MAP_MODELS_SNAP = JSON.parse(readFileSync(new URL('../../data/game/mapModels.json', import.meta.url), 'utf8')) as MapModelsSnapshot;
 const arabiaSnap = (size: string) => MAP_MODELS_SNAP.maps.find((m) => m.mapId === 'arabia' && m.matchSize === size)!;
+const NOMAD_SCOPE_PREFIX = '本页展示标准游牧（环海陆岛，不含陆地游牧或水上游牧）的地形与资源实测。游牧为 0-TC 散民开局，不适用标准 TC 完整沙盘经济仿真。';
+const NOMAD_TRIAL_BOUNDARY = '沙盘按 1v1 从散民汇合、建城算到首名新训村民，不含后续开局流程、船坞和渔船经济、地图策略或单位 PK。';
 
 test('标准随机地图目录：83 张地图、分级建模微标、双停靠卡与详情、分类筛选与无效深链恢复（#935/#1757/Issue 1988/Issue 1995/#2240）', async ({
   page,
@@ -433,7 +435,7 @@ test('五视口 × 双主题零溢出、@container map-wb 列数守卫、不折�
   await expectNoHorizontalOverflow(page, '360px arabia');
 });
 
-test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑、按图懒加载与 0-TC 沙盘隔离（Issue 1998）', async ({ page, openHash }) => {
+test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑、按图懒加载与首民试算文案对齐（Issue 1998）', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   const nomadManifestReqs: string[] = [];
   const forbiddenReqs: string[] = [];
@@ -443,7 +445,7 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
     if (/\/assets\/(?:relicIncome|trees)-[^/]+\.js(?:\?|$)/u.test(u)) forbiddenReqs.push(u);
   });
 
-  // 1. 默认 1v1 干净 URL、页头隐藏沙盘按钮、零边/内家与零牲畜控件
+  // 1. 默认 1v1 干净 URL、沙盘卡片正向入口、零边/内家与零牲畜控件
   await openHash('/maps?map=nomad', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   expect(new URL(page.url()).hash).toBe('#/maps?map=nomad');
   await expect(page.locator('#map-details .map-tag-model')).toHaveText('有物理模型');
@@ -456,12 +458,33 @@ test('标准游牧（Nomad）1v1-4v4 散民控制区、深链清洗、2D 拓扑�
   await expect(page.getByTestId('map-nomad-zero-tc-declaration')).toContainText('0 座城镇中心');
   await expect(page.getByTestId('map-wb-calibration-badge')).toContainText('DE 188329 排位录像校准');
 
+  const scopeNote = page.getByTestId('map-nomad-scope-note');
+  const checkNomadCopy = async (size: string, expectedButton: string) => {
+    const actualButton = ((await page.getByTestId('map-sandbox-link').textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    const note = ((await scopeNote.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+    const guide = size === '1v1' ? '在「用沙盘继续研究」卡片中选「算至首名新训村民」' : `${size} 仅提供物理资料。在「用沙盘继续研究」卡片中选「改用 1v1 算至首民」`;
+    expect(actualButton).toBe(expectedButton);
+    expect(note).toBe(`${NOMAD_SCOPE_PREFIX}${guide}。${NOMAD_TRIAL_BOUNDARY}`);
+    expect(note).toContain(`「${actualButton}」`);
+    expect(note).not.toContain('页头不提供沙盘入口');
+    expect(note).not.toContain('暂不适用标准 TC');
+    await expect(scopeNote.locator('a')).toHaveCount(0);
+    await expect(page.getByTestId('map-nomad-zero-tc-declaration')).toContainText('（不含单文明开局特例）');
+  };
+  await checkNomadCopy('1v1', '算至首名新训村民');
+
   // 2. 切 2v2 / 4v4 展示只读散民标签（绝无双边家），新增队友 TC 卡
   await page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: /2v2/ }).click();
   expect(new URL(page.url()).hash).toBe('#/maps?map=nomad&size=2v2');
   await expect(page.getByTestId('map-wb-nomad-role-badge')).toContainText('3 散民 · 无固定边家或内家');
   await expect(page.getByTestId('map-wb-2v2-role-badge')).toHaveCount(0);
   await expect(page.getByTestId('map-nomad-ally-tc-card')).toBeVisible();
+  await checkNomadCopy('2v2', '改用 1v1 算至首民');
+  for (const size of ['3v3', '4v4'] as const) {
+    await page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: new RegExp(size) }).click();
+    await expect.poll(() => hashParams(page).get('size')).toBe(size);
+    await checkNomadCopy(size, '改用 1v1 算至首民');
+  }
 
   // 3. 懒加载守卫：首屏与 Layer 1 零请求 nomad-*.json，展开 Layer 2 恰好 1 次并支持分页
   expect(nomadManifestReqs).toHaveLength(0);
@@ -536,6 +559,10 @@ test('标准游牧五视口 × 双主题零溢出、3 列账本级联守卫、�
       await page.setViewportSize(vp);
       await expectNoHorizontalOverflow(page, `nomad 4v4 ${theme} ${vp.width}px`);
       await expectNoWrappedNums(page, '[data-testid="map-physical-workbench"]', `nomad wrappedNums ${theme} ${vp.width}px`);
+      if (vp.width === 1280 || vp.width === 390) {
+        await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
+        await expectAxeClean(page, { include: '[data-testid="map-physical-workbench"]', tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], label: `axe nomad 4v4 ${theme} ${vp.width}` });
+      }
 
       if (vp.width === 1280) {
         expect(await colCount('.map-wb-spatial-grid.is-nomad'), `1280 nomad spatial-grid ${theme}`).toBe(2);
@@ -568,6 +595,5 @@ test('标准游牧五视口 × 双主题零溢出、3 列账本级联守卫、�
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await expectAxeClean(page, { include: '[data-testid="map-physical-workbench"]', label: `axe nomad 4v4 ${theme}` });
   }
 });
