@@ -39,7 +39,7 @@ import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import '../duel-headings.css';
 import '../duel-d2.css';
-import { buildEnterMixedParams, formatBreakEvenSide, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
+import { buildEnterMixedParams, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
 import {
   setDuelEqualModeMemory,
   syncDuelModeMemoryValues,
@@ -565,16 +565,16 @@ function DuelCalculator({
         )}
         {!eq && !hasNumericErrors && !hasUnavail && (
           <BreakEven
-            key={mode}
-            a={A.F}
-            b={B.F}
-            nb={cntB ?? 1}
-            summary={`${formatBreakEvenSide(A, effKiteA)} vs ${formatBreakEvenSide(B, effKiteB)}`}
-            sig={[mode, fmtSide(A.spec), fmtSide(B.spec), cntB ?? 1, Number(effKiteA), Number(effKiteB), A.relics, B.relics].join('|')}
+            ctx={ctx}
+            sideA={A}
+            sideB={B}
+            mode={mode === '1' ? '1' : 'n'}
+            currentNa={mode === 'n' ? cntA : null}
+            nb={mode === '1' ? 1 : (cntB ?? 1)}
+            battle={{ env, friendlyFireOnAllies: friendlyFire, seed, kite: kiteOpt }}
             auto={sp.get('be') === '1'}
-            kite={kiteOpt}
             onComputed={() => set({ be: '1' })}
-            onOpen={(n, m) => set({ m: 'n', na: String(n), nb: String(m) }, mode === 'n' ? [] : ['be'], true)}
+            onOpen={(n, m) => set({ m: 'n', na: String(n), nb: String(m), be: '1' }, [], true)}
           />
         )}
         <DuelModelNote

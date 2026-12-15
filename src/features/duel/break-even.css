@@ -1,0 +1,673 @@
+/** 盈亏平衡 2D 复核面板局部样式；全部限定 #duel.pane，禁用相邻组合符并只消费设计令牌。 */
+
+#duel.pane .be-entry {
+  border-radius: var(--radius-lg);
+}
+
+#duel.pane .be-card {
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+}
+
+#duel.pane .be-card.is-stale > :not(.be-sum) {
+  opacity: 1;
+  filter: saturate(0.45);
+}
+
+#duel.pane .be-card.is-stale .bx-card,
+#duel.pane .be-card.is-stale .bx-row {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
+#duel.pane .be-card.is-stale .be-title,
+#duel.pane .be-card.is-stale .be-list-head,
+#duel.pane .be-card.is-stale .bx-model {
+  color: var(--color-muted);
+}
+
+#duel.pane .be-title {
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-h3);
+  line-height: var(--lh-tight);
+  outline: none;
+}
+
+#duel.pane .be-title:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+#duel.pane .be-title .ic {
+  width: 20px;
+  height: 20px;
+  color: var(--color-accent);
+}
+
+#duel.pane .be-title-side {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+#duel.pane .be-sum {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+}
+
+#duel.pane .be-side-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+#duel.pane .be-side-line .uico {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+}
+
+#duel.pane .be-side-line > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+#duel.pane .be-side-line b,
+#duel.pane .be-side-line small {
+  overflow-wrap: anywhere;
+}
+
+#duel.pane .be-side-line small {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+#duel.pane .be-conditions {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+}
+
+#duel.pane .be-cond {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+#duel.pane .be-result-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+#duel.pane .bx-card {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-2);
+}
+
+#duel.pane .bx-est {
+  background: var(--color-surface);
+}
+
+#duel.pane .bx-2d {
+  background: var(--color-surface-2);
+}
+
+#duel.pane .bx-card h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  color: var(--color-text);
+  font-size: var(--fs-h3);
+  line-height: 1.35;
+  outline: none;
+}
+
+#duel.pane .bx-card h3:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+#duel.pane .bx-card h3 .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--color-accent);
+}
+
+#duel.pane .be-hero {
+  align-items: baseline;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-h3);
+}
+
+#duel.pane .bx-est .be-n {
+  color: var(--color-text);
+  font-family: var(--font-num);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+}
+
+#duel.pane .bx-verdict-copy {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+#duel.pane .bx-verdict-copy p {
+  margin: 0;
+  color: var(--color-text-2);
+  line-height: 1.55;
+}
+
+#duel.pane .bx-verdict-copy p:first-child {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+#duel.pane .bx-verdict-copy.is-ok p:first-child {
+  color: var(--color-good);
+}
+
+#duel.pane .bx-verdict-copy.is-warn p:first-child {
+  color: var(--color-warn);
+}
+
+#duel.pane .bx-verdict-copy.is-bad p:first-child {
+  color: var(--color-bad);
+}
+
+#duel.pane .bx-tested-note {
+  margin: var(--space-2) 0;
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+#duel.pane .bx-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+#duel.pane .bx-task-copy {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 260px;
+  gap: var(--space-1);
+}
+
+#duel.pane .bx-task-copy span,
+#duel.pane .bx-task small {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+#duel.pane .bx-task progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--color-accent);
+}
+
+#duel.pane .bx-task .be-sec,
+#duel.pane .bx-probe-entry .be-sec {
+  min-height: 44px;
+}
+
+#duel.pane .bx-done {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+}
+
+#duel.pane .be-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+#duel.pane .be-list-head h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+#duel.pane .be-list-head > span {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+}
+
+#duel.pane .be-tab {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#duel.pane .bx-row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(74px, 0.65fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(132px, 166px);
+  gap: var(--space-2) var(--space-3);
+  align-items: stretch;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+#duel.pane .bx-row.is-opposite {
+  background: var(--color-warn-soft);
+  border-color: var(--color-warn);
+}
+
+#duel.pane .bx-row.is-reversal {
+  border-color: var(--color-accent-border);
+}
+
+#duel.pane .bx-row.is-current {
+  border-color: var(--color-selected);
+  box-shadow: inset 0 0 0 1px var(--color-selected);
+}
+
+#duel.pane .bx-num,
+#duel.pane .bx-quick,
+#duel.pane .bx-sim,
+#duel.pane .bx-op {
+  min-width: 0;
+}
+
+#duel.pane .bx-num {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+#duel.pane .bx-num b {
+  font-size: var(--fs-h3);
+  line-height: var(--lh-tight);
+}
+
+#duel.pane .bx-src,
+#duel.pane .bx-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-tag);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#duel.pane .bx-src.is-probe {
+  background: var(--color-link-soft);
+  color: var(--color-link);
+}
+
+#duel.pane .bx-quick,
+#duel.pane .bx-sim {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+
+#duel.pane .bx-model {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+#duel.pane .bx-quick strong,
+#duel.pane .bx-sim strong {
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  line-height: 1.35;
+}
+
+#duel.pane .bx-state.is-win-a {
+  color: var(--color-good);
+}
+
+#duel.pane .bx-state.is-win-b,
+#duel.pane .bx-state.is-error {
+  color: var(--color-bad);
+}
+
+#duel.pane .bx-state.is-pending,
+#duel.pane .bx-state.is-unreviewed,
+#duel.pane .bx-state.is-over-cap,
+#duel.pane .bx-state.is-ineligible {
+  color: var(--color-muted);
+}
+
+#duel.pane .bx-detail {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+#duel.pane .bx-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#duel.pane .bx-tag.is-opposite {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+#duel.pane .bx-tag.is-reversal {
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+
+#duel.pane .bx-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+#duel.pane .bx-op {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+#duel.pane .bx-row-open,
+#duel.pane .bx-row-shortcut,
+#duel.pane .bx-current,
+#duel.pane .bx-current-pill {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+}
+
+#duel.pane .bx-row-open {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-control);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+#duel.pane .bx-row-open:hover {
+  border-color: var(--color-accent-border);
+}
+
+#duel.pane .bx-row-open:focus-visible,
+#duel.pane .be-act button:focus-visible,
+#duel.pane .bx-task button:focus-visible,
+#duel.pane .be-how-details summary:focus-visible,
+#duel.pane .be-more summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+#duel.pane .bx-row-shortcut {
+  min-height: 46px;
+  padding: var(--space-2);
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+#duel.pane .bx-row-shortcut .ic {
+  width: 16px;
+  height: 16px;
+}
+
+#duel.pane .bx-current,
+#duel.pane .bx-current-pill {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-route-current);
+  color: var(--color-on-route-current);
+}
+
+#duel.pane .be-more {
+  margin-top: var(--space-2);
+}
+
+#duel.pane .be-more summary,
+#duel.pane .be-how-details summary {
+  min-height: 44px;
+  align-items: center;
+  border-radius: var(--radius-md);
+  color: var(--color-link);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+#duel.pane .be-more summary {
+  display: flex;
+}
+
+#duel.pane .be-more .be-tab {
+  margin-top: var(--space-2);
+}
+
+#duel.pane .be-act {
+  align-items: center;
+  margin-top: var(--space-4);
+}
+
+#duel.pane .be-act .be-pri,
+#duel.pane .be-act .be-sec {
+  min-height: 44px;
+}
+
+#duel.pane .be-act small {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+#duel.pane .be-how-details {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  padding-top: var(--space-2);
+}
+
+#duel.pane .be-how-copy {
+  padding: 0 var(--space-1) var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+#duel.pane .be-how-copy p {
+  margin: var(--space-2) 0;
+}
+
+#duel.pane .share-link-manual {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+#duel.pane .share-link-manual textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+@media (max-width: 939px) {
+  #duel.pane .be-card {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+
+  #duel.pane .be-entry {
+    border-radius: var(--radius-md);
+  }
+
+  #duel.pane .be-result-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #duel.pane .bx-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  #duel.pane .bx-num {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #duel.pane .bx-op {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  #duel.pane .bx-quick {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  #duel.pane .bx-sim {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 671px) {
+  #duel.pane .be-card {
+    padding: var(--space-3);
+  }
+
+  #duel.pane .be-sum {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #duel.pane .be-conditions {
+    grid-column: auto;
+  }
+
+  #duel.pane .bx-est .be-n {
+    font-size: var(--fs-body);
+  }
+
+  #duel.pane .bx-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  #duel.pane .bx-op {
+    justify-content: flex-end;
+  }
+
+  #duel.pane .bx-quick {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  #duel.pane .bx-sim {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  #duel.pane .bx-quick,
+  #duel.pane .bx-sim {
+    grid-template-columns: minmax(36px, auto) minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+
+  #duel.pane .bx-model {
+    grid-row: 1 / 4;
+  }
+
+  #duel.pane .bx-metrics,
+  #duel.pane .bx-tags,
+  #duel.pane .bx-detail {
+    grid-column: 2;
+  }
+
+  #duel.pane .bx-row-open,
+  #duel.pane .bx-row-shortcut,
+  #duel.pane .bx-current {
+    max-width: 150px;
+    white-space: normal;
+  }
+
+  #duel.pane .be-act {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #duel.pane .be-act .be-pri,
+  #duel.pane .be-act .be-sec,
+  #duel.pane .be-act .bx-current-pill {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  #duel.pane .be-act small {
+    flex-basis: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #duel.pane .be-card,
+  #duel.pane .bx-row,
+  #duel.pane .bx-row-open {
+    transition: none;
+  }
+}

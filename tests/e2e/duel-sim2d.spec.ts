@@ -171,8 +171,10 @@ test('AC-4 & P1-1: 150v150 超限回落、自爆兵静态回落、盈亏平衡�
   // 盈亏平衡标注快速解析引擎并一键切入 2D
   await openHash('/duel?a=359.Byzantines.4.f.&b=569.Franks.4.f.&m=n&na=10&nb=10', { ready: '#duel-res' });
   await page.getByRole('button', { name: '算盈亏平衡' }).click();
-  await expect(page.locator('#duel-be .duel-engine-pill')).toHaveText('快速解析');
-  await page.getByRole('button', { name: /在 N vs M 中打开 18 vs 10/ }).click();
+  await expect(page.locator('#duel-be .bx-est .duel-engine-pill')).toHaveText('快速解析');
+  await expect(page.locator('[data-t="be-verdict"]')).toContainText('与估算', { timeout: 15_000 });
+  await expect(page.locator('#duel-be .be-tab > [data-n="18"] .bx-row-open')).toHaveCount(0);
+  await page.locator('[data-t="be-open-primary"]').click();
   await expect(page.locator('#duel-res [data-t="duel-engine-pill"]')).toHaveText('2D 逐单位仿真');
 
   // 快切 na（10 -> 20 -> 30 -> 17）无竞态覆盖、无越界报错

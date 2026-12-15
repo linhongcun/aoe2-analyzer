@@ -140,14 +140,22 @@ test('AC-3 & AC-5: 散阵与窄口 2D Canvas、动态图例/aria-label、10 局�
   expect(hashParams(page).has('tf')).toBe(false);
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 
-  // BreakEven 入口说明 & 在 N vs M 中打开保留当前 el/tf
+  // BreakEven 当前对阵同档去重；改开 14 vs 10 仍保留 el/tf/be 且不标旧
   await openHash('/duel?a=359.Japanese.4.f&b=569.Franks.4.f&m=n&na=15&nb=10&el=a&tf=c', { ready: '#duel-res' });
   await expect(page.locator('[data-t="be-entry"]')).toContainText('保留当前战场环境');
   await page.locator('[data-t="be-entry"] button').click();
   await expect(page.locator('#duel-be')).toBeVisible({ timeout: 20000 });
-  await page.locator('#duel-be .be-act button.be-pri').click();
+  await expect(page.locator('#duel-be .be-tab > [data-n="15"]')).toContainText('2D A 胜', { timeout: 15_000 });
+  await expect(page.locator('#duel-be .be-tab > [data-n="15"] .bx-op')).toHaveText('当前对阵');
+  await expect(page.locator('[data-t="be-primary-current"]')).toContainText('当前对阵 15 vs 10');
+  await expect(page.locator('[data-t="be-open-primary"]')).toHaveCount(0);
+  await page.locator('#duel-be .be-tab > [data-n="14"] .bx-row-open').click();
   expect(hashParams(page).get('el')).toBe('a');
   expect(hashParams(page).get('tf')).toBe('c');
+  expect(hashParams(page).get('be')).toBe('1');
+  expect(hashParams(page).get('na')).toBe('14');
+  await expect(page.locator('#duel-be .be-tab > [data-n="14"] .bx-op')).toHaveText('当前对阵');
+  await expect(page.locator('[data-t="be-stale"]')).toHaveCount(0);
 });
 
 test('AC-4: 超 SIM2D_MAX_PER_SIDE 解析回落与 1v1 静态回落诚实披露并保留参数', async ({ page, openHash }) => {
