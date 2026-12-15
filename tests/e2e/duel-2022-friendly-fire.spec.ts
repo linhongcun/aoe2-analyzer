@@ -47,6 +47,42 @@ test('AC-1 & AC-4: 混编默认真实友伤反转、按需统计卡、ff=0 即�
   expect(hashParams(page).has('ff')).toBe(false);
 });
 
+test('issue 2147: 混编与单兵群战尾流在途溅射友伤开/关对照与战损一致', async ({ page, openHash }) => {
+  const celtMixUrl = mixUrl(
+    {
+      civ: 'Celts',
+      age: '4',
+      techs: ['67', '74', '602', '68', '76', '5', '47', '75', '77', '377'],
+      rows: [
+        { uid: '359', qty: '4' },
+        { uid: '588', qty: '1' },
+      ],
+    },
+    { civ: 'Franks', age: '4', techs: ['67', '81', '39', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '1' }] },
+  );
+  await openHash(celtMixUrl, { ready: '[data-testid="mixed-result"]', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="duel-ff-summary"]')).toBeVisible();
+  await expect(page.locator('[data-t="duel-ff-dmg-a"]')).toContainText('210');
+  await expect(page.locator('[data-t="duel-ff-kills-a"]')).toContainText('4');
+  await expect(page.locator('[data-t="mix-ff-note-a"]')).toContainText('4');
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toContainText('240');
+
+  await page.locator('[data-t="duel-ff-opt-off"]').click();
+  await expect(page.locator('[data-t="duel-ff-summary"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-ff-off-banner"]')).toBeVisible();
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toHaveText('0');
+
+  await openHash('/duel?a=588.Ethiopians.4.f&b=567.Franks.4.f&m=n&na=6&nb=10', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="duel-ff-summary"]')).toBeVisible();
+  await expect(page.locator('[data-t="duel-ff-dmg-a"]')).toContainText('70');
+  await expect(page.locator('[data-t="duel-ff-kills-a"]')).toContainText('1');
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toContainText('295');
+
+  await page.locator('[data-t="duel-ff-opt-off"]').click();
+  await expect(page.locator('[data-t="duel-ff-summary"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toHaveText('0');
+});
+
 test('AC-2 & AC-4: 单兵群战重投/战狼号 bal=0 友伤、对敌累计输出与 A/B 互换/脏参静默清洗', async ({ page, openHash }) => {
   await openHash('/duel?a=588.Slavs.4.f&b=569.Franks.4.f&m=n&na=16&nb=16', { ready: '#duel-res', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#duel-res .duel-win')).toContainText('B · 游侠 获胜');
