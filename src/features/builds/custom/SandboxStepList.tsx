@@ -251,16 +251,22 @@ export function SandboxStepList(props: SandboxStepListProps) {
         </div>
       </div>
 
-      {hiddenSelectedItem && (
-        <div className="sbx-hidden-step-bar" data-testid="sbx-hidden-step-bar">
+      {filter === 'key' && (
+        <div
+          className={`sbx-hidden-step-bar${hiddenSelectedItem ? '' : ' is-reserved'}`}
+          data-testid={hiddenSelectedItem ? 'sbx-hidden-step-bar' : undefined}
+          aria-hidden={hiddenSelectedItem ? undefined : true}
+        >
           <span>
-            第 <span className="num nw">{hiddenSelectedItem.displayStepNo}</span> 步已隐藏
+            第 <span className="num nw">{hiddenSelectedItem?.displayStepNo ?? 9999}</span> 步已隐藏
           </span>
           <button
             type="button"
             className="sbx-reveal-hidden-btn"
-            data-testid="sbx-reveal-hidden-btn"
+            data-testid={hiddenSelectedItem ? 'sbx-reveal-hidden-btn' : undefined}
+            tabIndex={hiddenSelectedItem ? undefined : -1}
             onClick={() => {
+              if (!hiddenSelectedItem) return;
               changeFilterFromList('all');
               requestAnimationFrame(() => {
                 listWrapRef.current

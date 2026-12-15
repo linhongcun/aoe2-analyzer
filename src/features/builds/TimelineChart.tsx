@@ -3,7 +3,7 @@
  * 5 分区（维度形态栏 / 跨维实时读数条 / 顶轨主卡点跳步胶囊 / SVG 实算曲线与微轨 / 交互图例与估算栏），
  * 保留 TimelineSegmentList 导出、.tl-wei-grants 赠村摘要与估算说明弹窗。
  */
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { timelineBottleneckLayout } from '../../domain/buildTimelineLayout';
 import { findTimelineSeriesSampleAt, type BuildTimeline } from '../../domain/buildSim';
 import { Icon } from '../../shared/ui/Icon';
@@ -146,6 +146,10 @@ export function TimelineChart({
   const [lockedSec, setLockedSec] = useState<number | null>(null);
   const [whiteboardHint, setWhiteboardHint] = useState(false);
   const [srLive, setSrLive] = useState('');
+  const svgWrapRef = useRef<HTMLDivElement | null>(null);
+  const handleSvgWrapRef = useCallback((el: HTMLDivElement | null) => {
+    svgWrapRef.current = el;
+  }, []);
 
   const dim = prefs?.dim ?? localDim;
   const shape = prefs?.shape ?? localShape;
@@ -259,6 +263,11 @@ export function TimelineChart({
   const announceLive = (msg: string) => {
     setSrLive(msg);
     onAnnounce?.(msg);
+  };
+  const handleUnlockButton = () => {
+    commitUnlock();
+    svgWrapRef.current?.focus({ preventScroll: true });
+    announceLive('已解除时刻锁定，恢复默认里程碑读数');
   };
 
   const handleKeyStep = (action: ChartKeyAction) => {
@@ -388,6 +397,7 @@ export function TimelineChart({
           onPreviewSec={commitPreview}
           onCommitSec={commitLock}
           onKeyStep={handleKeyStep}
+          onWrapRef={handleSvgWrapRef}
         />
 
         {/* 分区 4：画布正下方跨维度读数面板 */}
@@ -405,7 +415,7 @@ export function TimelineChart({
           contextHarass={contextHarass}
           nonGatherMeasureStates={nonGatherMeasureStates}
           contextMeasureStates={contextMeasureStates}
-          onUnlock={commitUnlock}
+          onUnlock={handleUnlockButton}
           onSelectStep={onSelectStep}
         />
 

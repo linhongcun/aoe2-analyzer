@@ -59,16 +59,23 @@ export function useCurveCommitAnchor(activeTab: SandboxReadingTab, resultGenerat
     }
     if (pending.mode === 'steps') {
       const delta = pending.docTop - anchor.docTop;
+      const currentCompensation = stepsAnchorCompensationRef.current;
       if (Math.abs(delta) > 0.5 && pending.iterations < 4) {
-        const next = Math.max(-1200, Math.min(2400, stepsAnchorCompensationRef.current + delta));
-        if (Math.abs(next - stepsAnchorCompensationRef.current) > 0.5) {
+        const next = Math.max(0, Math.min(2400, currentCompensation + delta));
+        if (Math.abs(next - currentCompensation) > 0.5) {
           pending.iterations += 1;
           stepsAnchorCompensationRef.current = next;
           setStepsAnchorCompensation(next);
           return;
         }
       }
-      if (Math.abs(window.scrollY - pending.scrollY) > 0.5) {
+      if (delta < -0.5 && currentCompensation <= 0.5) {
+        const diff = anchor.rectTop - pending.rectTop;
+        if (Math.abs(diff) > 0.5) {
+          automaticScrollUntilRef.current = performance.now() + 350;
+          window.scrollBy({ top: diff, left: 0, behavior: 'auto' });
+        }
+      } else if (Math.abs(window.scrollY - pending.scrollY) > 0.5) {
         window.scrollTo({ top: pending.scrollY, left: window.scrollX, behavior: 'auto' });
       }
       curveAnchorPendingRef.current = null;

@@ -9,6 +9,7 @@ import {
   watchPageErrors,
   type Page,
 } from './fixtures';
+import { expectStepsOverlapClean, readStepsOverlapGeom } from './sandbox-timeline-jump-2285-r2';
 
 const DEFAULT_ROUTE = '/sandbox?v=1&civ=Franks';
 const HARASS_ROUTE = '/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30';
@@ -307,6 +308,8 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
       await page.waitForTimeout(60);
       after = await geom(page);
       expectCommit(before, after, tabId, `${tabName} 解除锁定`);
+      expect(await page.evaluate(() => document.activeElement === document.querySelector('.tlc-svg-wrap')), `${tabName} 解锁按钮回焦画布`).toBe(true);
+      await expect(page.getByTestId('tlc-sr-live')).toHaveText('已解除时刻锁定，恢复默认里程碑读数');
     }
   });
 
@@ -377,6 +380,81 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
     expect(await readoutText(page), '点按落定').toContain('已锁定');
     assertErrors();
     await context.close();
+  });
+
+  test('R1-P1 桌面 1280 只看关键节点：曲线落定后步骤折叠块与曲线卡零重叠', async ({ page, openHash }) => {
+    await openHash(HARASS_ROUTE, { ready: '[data-testid="timeline-chart"]', viewport: { width: 1280, height: 800 }, waitFonts: true });
+    await selectTab(page, '步骤清单');
+    const follow = page.getByTestId('sbx-autofollow-switch');
+    if ((await follow.getAttribute('aria-checked')) !== 'true') await follow.click();
+    await page.getByTestId('sbx-filter-key').click();
+    const firstRow = page.locator('.tl-steps li[data-step]').first();
+    await firstRow.locator('.tl-step').click();
+    await expect(firstRow.locator('.tl-step')).toHaveAttribute('aria-expanded', 'true');
+    await firstRow.locator('.tl-step').click();
+    await expect(firstRow.locator('.tl-step')).toHaveAttribute('aria-expanded', 'false');
+
+    await centerCurve(page);
+    const before = await geom(page);
+    const box = await page.locator('svg.tlc-svg').boundingBox();
+    await page.mouse.click(box!.x + box!.width * 0.35, box!.y + box!.height * 0.45);
+    await page.waitForTimeout(100);
+    const after = await geom(page);
+    expect(Math.abs(after.top - before.top), '关键筛选落定 SVG 视口纵坐标').toBeLessThanOrEqual(1);
+    expect(Math.abs(after.scrollY - before.scrollY), '关键筛选落定无 autoFollow 抢滚').toBeLessThanOrEqual(0.011);
+    expectStepsOverlapClean(await readStepsOverlapGeom(page), '1280 关键筛选落定');
+    await expect(page.getByTestId('sbx-hidden-step-bar')).toBeVisible();
+    await page.waitForTimeout(420);
+    const late = await geom(page);
+    expect(late.scrollY, '关键筛选无延迟抢滚').toBe(after.scrollY);
+    expect(late.top, '关键筛选无延迟画布位移').toBe(after.top);
+    expectStepsOverlapClean(await readStepsOverlapGeom(page), '1280 关键筛选延迟稳定');
+  });
+
+  test('R1-P1 手机 390 步骤清单：点按落定与解锁后零重叠且回焦画布', async ({ browser }) => {
+    const baseURL = process.env.BASE_URL ?? 'http://localhost:4173/';
+    const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const assertErrors = watchPageErrors(page);
+    await page.goto(normalizeHashUrl(HARASS_ROUTE));
+    await expect(page.locator('[data-testid="timeline-chart"]')).toBeVisible({ timeout: 15_000 });
+    await selectTab(page, '步骤清单');
+    const follow = page.getByTestId('sbx-autofollow-switch');
+    if ((await follow.getAttribute('aria-checked')) !== 'true') await follow.click();
+    await centerCurve(page);
+    const box = await page.locator('svg.tlc-svg').boundingBox();
+
+    const beforeTap = await geom(page);
+    await page.touchscreen.tap(box!.x + box!.width * 0.9, box!.y + box!.height * 0.45);
+    await page.waitForTimeout(100);
+    const afterTap = await geom(page);
+    expect(Math.abs(afterTap.top - beforeTap.top), '390 点按落定 SVG 视口纵坐标').toBeLessThanOrEqual(1);
+    expect(Math.abs(afterTap.scrollY - beforeTap.scrollY), '390 点按落定无 autoFollow 抢滚').toBeLessThanOrEqual(0.011);
+    expectStepsOverlapClean(await readStepsOverlapGeom(page), '390 点按落定');
+
+    await page.getByTestId('tlc-unlock').tap();
+    await page.waitForTimeout(100);
+    const afterUnlock = await geom(page);
+    expect(Math.abs(afterUnlock.top - afterTap.top), '390 解锁 SVG 视口纵坐标').toBeLessThanOrEqual(1);
+    expect(Math.abs(afterUnlock.scrollY - afterTap.scrollY), '390 解锁无 autoFollow 抢滚').toBeLessThanOrEqual(0.011);
+    expectStepsOverlapClean(await readStepsOverlapGeom(page), '390 解锁');
+    expect(await page.evaluate(() => document.activeElement === document.querySelector('.tlc-svg-wrap')), '解锁按钮回焦画布').toBe(true);
+    await expect(page.getByTestId('tlc-sr-live')).toHaveText('已解除时刻锁定，恢复默认里程碑读数');
+    assertErrors();
+    await context.close();
+  });
+
+  test('R1-P2 手机 390 延展态提示为单行「点按或滑动锁定」', async ({ page, openHash }) => {
+    await openHash(HORIZON_ROUTE, { ready: '[data-testid="timeline-chart"]', viewport: { width: 390, height: 844 }, waitFonts: true });
+    const hint = page.locator('.tlc-hint-mob').first();
+    await expect(hint).toHaveText('点按或滑动锁定');
+    const metrics = await hint.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return { lines: el.getClientRects().length, width: rect.width, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+    });
+    expect(metrics.lines, '390 延展提示行数').toBe(1);
+    expect(metrics.scrollWidth, '390 延展提示无内溢').toBeLessThanOrEqual(metrics.clientWidth + 1);
+    await expectNoHorizontalOverflow(page, '390 延展提示横向溢出');
   });
 
   test('AC-4：主卡点和当刻卡点双入口均跳至 URL step=51 并选中第 51 步', async ({ page, openHash }) => {

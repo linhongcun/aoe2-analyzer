@@ -1,7 +1,7 @@
 /**
  * 沙盘多维曲线图 · 分区 4：1:1 CSS px 动态坐标 SVG 画布 + 4 叠加层 + 44px 双泳道紧凑事件微轨（issue 1991）。
  */
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import {
   chooseCurveXAxisTicks,
   formatCurveYAxisTick,
@@ -43,6 +43,7 @@ interface TimelineChartSvgProps {
   readonly onPreviewSec: (sec: number | null, kind?: 'hover' | 'drag') => void;
   readonly onCommitSec: (sec: number) => void;
   readonly onKeyStep: (action: ChartKeyAction) => void;
+  readonly onWrapRef?: (el: HTMLDivElement | null) => void;
 }
 
 const PAD_R = 26;
@@ -79,11 +80,19 @@ export function TimelineChartSvg({
   onPreviewSec,
   onCommitSec,
   onKeyStep,
+  onWrapRef,
 }: TimelineChartSvgProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; locked: 'none' | 'horizontal' | 'vertical'; isMouse: boolean } | null>(null);
   const [chartW, setChartW] = useState(680);
   const uid = useId().replace(/:/g, '');
+  const setWrapRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      wrapRef.current = el;
+      onWrapRef?.(el);
+    },
+    [onWrapRef],
+  );
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -303,7 +312,7 @@ export function TimelineChartSvg({
 
   return (
     <div
-      ref={wrapRef}
+      ref={setWrapRef}
       className="tlc-svg-wrap"
       tabIndex={0}
       role="group"

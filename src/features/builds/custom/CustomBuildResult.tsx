@@ -375,7 +375,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
               }}
             />
 
-            <div className={`sbx-read-grid${practiceOpen ? ' is-practice-open' : ''}`}>
+            <div className={`sbx-read-grid${practiceOpen ? ' is-practice-open' : ''}${reading.activeTab === 'steps' ? ' is-steps-tab' : ''}`}>
               <div className="sbx-read-main">
                 {practiceOpen ? (
                   <SandboxPracticePreviewBar
@@ -405,10 +405,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                     id="sbx-panel-steps"
                     role="tabpanel"
                     aria-labelledby="sbx-tab-steps"
-                    style={{
-                      paddingBottom: stepsAnchorCompensation > 0 ? stepsAnchorCompensation : undefined,
-                      marginBottom: stepsAnchorCompensation < 0 ? stepsAnchorCompensation : undefined,
-                    }}
+                    style={{ paddingBottom: stepsAnchorCompensation > 0 ? stepsAnchorCompensation : undefined }}
                   >
                     <SandboxStepList
                       order={order}

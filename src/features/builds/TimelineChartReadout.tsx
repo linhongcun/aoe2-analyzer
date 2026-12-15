@@ -178,7 +178,7 @@ export function TimelineChartReadout({
           )}
           {isTimeout && <span className="tlc-timeout-pill">超时截断</span>}
           {!hasConditionalFlag && cursorMode !== 'locked' && cursorMode !== 'drag' && (
-            <span className="tlc-hint-mob">点按或左右滑动曲线锁定时刻</span>
+            <span className="tlc-hint-mob">点按或滑动锁定</span>
           )}
         </div>
         <div className="tlc-readout-act">
@@ -192,7 +192,7 @@ export function TimelineChartReadout({
           ) : (
             <>
               <span className="tlc-hint-desk">悬停查任意时刻 · 点击曲线锁定</span>
-              {hasConditionalFlag && <span className="tlc-hint-mob">点按或左右滑动曲线锁定时刻</span>}
+              {hasConditionalFlag && <span className="tlc-hint-mob">点按或滑动锁定</span>}
             </>
           )}
         </div>
