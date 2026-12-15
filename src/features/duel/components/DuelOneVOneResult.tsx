@@ -161,14 +161,15 @@ export function OneVOne({
           neutral={s.status !== 'win'}
           headingRef={headingRef}
           onBackToConfig={onBackToConfig}
+          showSecondaryOnMobile={hasOpening}
           durationText={
             <>
               含接近 <span className="num nw">{formatGameSeconds(s.duration)}</span> 游戏秒
               {hasOpening && opening && s.keyTimes.meleeContactAt !== null && (
-                <>
+                <span className="duel-duration-melee-mobile">
                   {' '}
-                  · <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)}</span> 秒近战接敌
-                </>
+                  · <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)} 秒</span>近战接敌
+                </span>
               )}
             </>
           }
@@ -209,17 +210,22 @@ export function OneVOne({
             <>
               {s.keyTimes.firstFireAt !== null && (
                 <span>
-                  首次开火 <span className="num nw">{formatGameSeconds(s.keyTimes.firstFireAt)}</span> 秒
-                </span>
-              )}
-              {s.keyTimes.meleeContactAt !== null && (
-                <span>
-                  近战接敌 <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)}</span> 秒
+                  首次开火 <span className="num nw">{formatGameSeconds(s.keyTimes.firstFireAt)} 秒</span>
                 </span>
               )}
               {hasOpening && opening && (
-                <span>
-                  {opening.side === s.winner ? '先手齐射' : '先手受击'} <span className="num nw">{opening.volleys} 轮</span>
+                <span data-t="duel-opening">
+                  {opening.side.toUpperCase()} 方先发 <span className="num nw">{opening.volleys} 轮</span>
+                </span>
+              )}
+              {hasOpening && opening && opening.endReason === 'return-fire' && s.keyTimes.returnFireAt !== null && s.keyTimes.returnFireSide !== null && (
+                <span className="duel-return-fire-pill" data-t="duel-return-fire">
+                  {s.keyTimes.returnFireSide.toUpperCase()} 方于 <span className="num nw">{formatGameSeconds(s.keyTimes.returnFireAt)} 秒</span>远程还击
+                </span>
+              )}
+              {s.keyTimes.meleeContactAt !== null && (
+                <span className="duel-secondary-melee-desktop">
+                  近战接敌 <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)} 秒</span>
                 </span>
               )}
             </>

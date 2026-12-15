@@ -1,5 +1,5 @@
 /** 混编对战交互与结果视图：动作、编辑器、提交条、结果与退出确认（由 MixedDuel 数据/引擎快照驱动）。 */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote } from '../../../domain/duelBudget';
@@ -132,6 +132,31 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     [],
   );
 
+  const latestRawRef = useRef(raw);
+  const noticeRafRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    latestRawRef.current = raw;
+  }, [raw]);
+  useLayoutEffect(
+    () => () => {
+      if (noticeRafRef.current !== null) cancelAnimationFrame(noticeRafRef.current);
+    },
+    [],
+  );
+  const cancelPendingNotice = () => {
+    if (noticeRafRef.current !== null) {
+      cancelAnimationFrame(noticeRafRef.current);
+      noticeRafRef.current = null;
+    }
+  };
+  const scheduleStatusNotice = (message: string, targetRaw: string) => {
+    cancelPendingNotice();
+    noticeRafRef.current = requestAnimationFrame(() => {
+      noticeRafRef.current = null;
+      if (latestRawRef.current === targetRaw) setNotice({ kind: 'status', text: message });
+    });
+  };
+
   const rememberEdit = (side?: 'a' | 'b') => {
     const active = document.activeElement as HTMLElement | null,
       sideHost = active?.closest('.mix-side');
@@ -140,6 +165,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     lastEditRef.current = { side: detected ?? lastEditRef.current?.side ?? 'a', ...(active?.id ? { id: active.id } : {}) };
   };
   const update = (next: MixedDuelInput, opts?: { preserveSeed?: boolean; editSide?: 'a' | 'b' }) => {
+    cancelPendingNotice();
     rememberEdit(opts?.editSide);
     setNotice(null);
     let sanitizedNext: MixedDuelInput = opts?.preserveSeed ? next : { ...next, seed: undefined };
@@ -154,13 +180,14 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     }
     const nextParams = encodeMixedDuel(sanitizedNext),
       nextRaw = nextParams.toString();
-    if (nextRaw === raw) return;
+    if (nextRaw === raw) return null;
     if (shouldRun) setHasRun(true);
     setAutoEligible(false);
     setComputeSig(null);
     setPendingUserEditRaw(nextRaw);
     lastSelfWrittenRawRef.current = nextRaw;
     setParams(nextParams, { replace: true });
+    return nextRaw;
   };
   const updateSeed = (nextSeed: number | undefined) => {
     if (!canCompute) return;
@@ -325,12 +352,12 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       techAnalysis={techAnalysis?.[side]}
       techObjectHint={techObjectHints[side] ?? null}
       modeMemory={modeMemory}
-      onChange={(value, message) => {
+      onChange={(value, message, opts) => {
         if (input[side].rows[0]?.qty !== value.rows[0]?.qty) setMixedRowQtySource(modeMemory, side, value.rows[0]?.qty ?? '');
         const objectHint = mixedObjectChangeHint(core!, input[side], value);
         if (objectHint) setTechObjectHints((current) => ({ ...current, [side]: objectHint }));
-        update({ ...input, [side]: value }, { editSide: side });
-        if (message) requestAnimationFrame(() => setNotice({ kind: 'status', text: message }));
+        const nextRaw = update({ ...input, [side]: value }, { editSide: side, preserveSeed: opts?.preserveSeed });
+        if (message) scheduleStatusNotice(message, nextRaw ?? raw);
       }}
     />
   );

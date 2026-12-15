@@ -1,0 +1,127 @@
+/* 远程先手与对方还击展示的局部补强；全规则限定单位 PK 作用域并使用设计令牌。 */
+@media (min-width: 721px) {
+  #duel .duel-duration-melee-mobile {
+    display: none;
+  }
+  #duel .duel-outcome-head .duel-outcome-secondary {
+    gap: 4px 12px;
+  }
+}
+
+#duel .duel-outcome-secondary .duel-return-fire-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+#duel .duel-outcome-secondary .duel-return-fire-pill .num {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+#duel .opening-block {
+  container-type: inline-size;
+  font-size: 13px;
+  line-height: 1.65;
+}
+#duel .opening-block p {
+  margin: 0;
+}
+#duel .opening-block p + p,
+#duel .opening-block .opening-head + .opening-boundary {
+  margin-top: 4px;
+}
+#duel .opening-boundary {
+  margin-top: 8px;
+  color: var(--color-text-2);
+}
+#duel .opening-head .num,
+#duel .opening-mixed-volleys .num {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+#duel .opening-phrase {
+  display: inline-block;
+  max-width: 100%;
+}
+#duel .opening-mixed-volleys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+@container (max-width: 248px) {
+  #duel .opening-head-sep {
+    display: none;
+  }
+  #duel .opening-head-metrics {
+    display: block;
+  }
+}
+
+#duel .br-markers .br-marker {
+  position: relative;
+  min-width: 46px;
+  min-height: 46px;
+}
+#duel .br-markers .br-marker::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--radius-pill);
+}
+#duel .br-markers .br-marker.is-return-fire {
+  background: var(--color-surface);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+}
+#duel .br-markers .br-marker.is-return-fire:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+#duel .br-markers .br-marker.is-return-fire.is-active,
+#duel .br-markers .br-marker.is-return-fire.is-active:hover {
+  background: var(--color-selected);
+  border-color: var(--color-selected);
+  color: var(--color-on-selected);
+}
+#duel .br-markers .br-marker:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+#duel .br-markers .br-marker.is-active:focus-visible {
+  outline-color: var(--color-on-selected);
+}
+#duel .br-marker-dialog-list button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  #duel .duel-duration-melee-mobile {
+    display: inline;
+  }
+  #duel .duel-outcome-head.has-mobile-secondary .duel-outcome-secondary {
+    display: flex;
+    padding-left: 0;
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+    gap: 4px 8px;
+  }
+  #duel .duel-outcome-head.has-mobile-secondary .duel-secondary-melee-desktop {
+    display: none;
+  }
+  #duel .duel-outcome-secondary .duel-return-fire-pill {
+    padding: 2px 6px;
+  }
+  #duel .br-markers .br-marker {
+    min-height: 46px;
+    padding: 4px 6px;
+  }
+}
+@media (max-width: 375px) {
+  #duel .br-markers .br-marker {
+    padding: 4px 3px;
+  }
+}

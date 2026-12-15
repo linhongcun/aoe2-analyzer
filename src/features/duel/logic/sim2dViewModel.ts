@@ -14,7 +14,7 @@ import {
 import { weightedCost } from '../../../domain/weightedCost';
 import type { IconName } from '../../../shared/ui/Icon';
 import type { DuelBattleEnvView } from './duelEnvView';
-import { deriveSim2dOpeningSummary, type Sim2dOpeningSummary } from './sim2dAdapter';
+import { deriveSim2dOpeningSummary, resolveOpeningVolleyAt, type Sim2dOpeningSummary } from './sim2dAdapter';
 import {
   buildShelteredMaxHpBySide,
   extractBuildingFrameDeltas,
@@ -30,6 +30,7 @@ export type Sim2dReplayKind = 'one' | 'group' | 'mixed';
 export type Sim2dMarkerKind =
   | 'start'
   | 'opening-start'
+  | 'return-fire'
   | 'first-fire'
   | 'melee-contact'
   | 'first-kill'
@@ -120,6 +121,7 @@ export interface Sim2dSideFrameMetrics {
   readonly engaged: number;
   readonly moving: number;
   readonly blind: boolean;
+  readonly allBlind: boolean;
   readonly blindMinRange: number | null;
   readonly specialPills: readonly Sim2dSideSpecialPill[];
   readonly buildings?: readonly Sim2dBuildingFrameMetric[];
@@ -177,13 +179,12 @@ export interface Sim2dReplayViewModel {
   readonly allMelee: boolean;
   readonly opening: Sim2dOpeningSummary | null;
   readonly openingEndAt: number | null;
-  readonly openingMinRof: number;
-  readonly openingEffDelay: number;
   readonly markers: readonly Sim2dReplayMarker[];
   readonly deathTimes: Float64Array;
   readonly unitMinRanges: Float32Array;
   readonly blindUnitMask: Uint8Array;
   readonly frameBlindSide: readonly (Sim2dSide | 'both' | null)[];
+  readonly frameAllBlindSide: readonly (Sim2dSide | 'both' | null)[];
   readonly frameBlindMinRange: readonly (number | null)[];
   readonly retreatCapLines: readonly Sim2dRetreatCapLine[];
   readonly nonLastRowClearedTimes: readonly number[];
@@ -262,17 +263,8 @@ export function buildSim2dReplayViewModel(params: {
   const formationKindB = formationKindOf(bRows);
 
   const blind = scanBlindZoneFrames(replay, aRows, bRows);
-  const opening = deriveSim2dOpeningSummary(summary, aRows, bRows, { a: blind.blindEnterAtA, b: blind.blindEnterAtB });
-  const openingEndAt = opening && summary.keyTimes.firstFireAt !== null ? summary.keyTimes.firstFireAt + opening.duration : null;
-  let openingMinRof = 1;
-  let openingEffDelay = 0;
-  if (opening) {
-    const ranged = (opening.side === 'a' ? aRows : bRows).filter((r) => r.fighter.ranged);
-    openingMinRof = ranged.reduce((m, r) => (r.fighter.rof > 0 && r.fighter.rof < m ? r.fighter.rof : m), Infinity);
-    if (!Number.isFinite(openingMinRof) || openingMinRof <= 0) openingMinRof = 1;
-    openingEffDelay = ranged.reduce((m, r) => Math.min(m, r.fighter.contact?.attackDelaySeconds ?? r.fighter.contact?.firstHitDelay ?? 0), Infinity);
-    if (!Number.isFinite(openingEffDelay)) openingEffDelay = 0;
-  }
+  const opening = deriveSim2dOpeningSummary(summary);
+  const openingEndAt = opening ? opening.endAt : null;
 
   const retreatCapLines = buildRetreatCapLines(summary, replay);
   const { markers, clearedBannersAll, nonLastRowClearedTimes } = buildReplayMarkersAndBanners({
@@ -303,13 +295,12 @@ export function buildSim2dReplayViewModel(params: {
     allMelee,
     opening,
     openingEndAt,
-    openingMinRof,
-    openingEffDelay,
     markers,
     deathTimes: blind.deathTimes,
     unitMinRanges: blind.unitMinRanges,
     blindUnitMask: blind.blindUnitMask,
     frameBlindSide: blind.frameBlindSide,
+    frameAllBlindSide: blind.frameAllBlindSide,
     frameBlindMinRange: blind.frameBlindMinRange,
     retreatCapLines,
     nonLastRowClearedTimes,
@@ -330,7 +321,7 @@ export function buildSim2dReplayViewModel(params: {
 
 /** 读取指定帧的实时战损指标与联动状态。 */
 export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: number): Sim2dFrameMetrics {
-  const { replay, aRows, bRows, opening, openingEndAt, openingMinRof, openingEffDelay, summary } = vm;
+  const { replay, aRows, bRows, opening, summary } = vm;
   const f = Math.min(Math.max(0, frameIndex), Math.max(0, replay.frameCount - 1));
   const t = replay.times[f] ?? 0;
   const totalRows = replay.aRowCount + replay.bRowCount;
@@ -445,6 +436,7 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
       engaged,
       moving,
       blind: side === 'a' ? aBlind : bBlind,
+      allBlind: vm.frameAllBlindSide[f] === side || vm.frameAllBlindSide[f] === 'both',
       blindMinRange: side === 'a' ? aBlindMr : bBlindMr,
       specialPills: buildSideSpecialPills(vm, f, side, alive),
       ...(bd && bd.buildingsInitial > 0
@@ -462,13 +454,12 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
     };
   };
 
-  let openingSide: Sim2dSide | null = null;
-  let openingVolley = 0;
-  const ffAt = summary.keyTimes.firstFireAt;
-  if (opening && ffAt !== null && openingEndAt !== null && t >= ffAt - EPS && t < openingEndAt - EPS) {
-    openingSide = opening.side;
-    openingVolley = Math.min(opening.volleys, Math.max(1, Math.floor(Math.max(0, t - ffAt - openingEffDelay + EPS) / openingMinRof) + 1));
-  }
+  const aSide = buildSide('a', aRows, 0);
+  const bSide = buildSide('b', bRows, replay.aRowCount);
+  const rawVolley = resolveOpeningVolleyAt(opening, t);
+  const openingSideAlive = opening ? (opening.side === 'a' ? aSide.alive : bSide.alive) > 0 : false;
+  const openingSide: Sim2dSide | null = opening && rawVolley >= 1 && openingSideAlive ? opening.side : null;
+  const openingVolley = openingSide ? rawVolley : 0;
   let activeMarkerIndex = 0;
   for (let i = 0; i < vm.markers.length; i++) if (vm.markers[i]!.frameIndex <= f) activeMarkerIndex = i;
 
@@ -480,8 +471,8 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
     openingVolley,
     blindSide: vm.frameBlindSide[f] ?? null,
     blindMinRange: vm.frameBlindMinRange[f] ?? null,
-    a: buildSide('a', aRows, 0),
-    b: buildSide('b', bRows, replay.aRowCount),
+    a: aSide,
+    b: bSide,
     clearedBanners: vm.clearedBannersAll.filter((b) => b.t <= t + EPS),
     activeMarkerIndex,
   };

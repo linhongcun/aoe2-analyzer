@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
@@ -28,6 +28,7 @@ import { duelMixedQtySourceText, mixedQtyIssueText, type DuelModeMemory } from '
 import { computeMixedSideEntityTotal } from '../logic/mixedBuildings';
 import { canonicalizeSideBuildingGarrisons } from '../logic/mixedBuildingsSanitize';
 import { mixedSideCanKite, mixedSideHasMeleeFront } from '../logic/duelKiteView';
+import { buildMixedRowMoveFeedback, computeMixedRowRoleTags, isMixedAnalyticFallback, sideHasFieldRowIssue } from '../logic/mixedFormationView';
 import type { MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedBuildingsSection } from './MixedBuildingsSection';
@@ -113,7 +114,7 @@ export function MixedSideEditor({
   techAnalysis?: MixedTechIssueAnalysis;
   techObjectHint?: string | null;
   modeMemory?: DuelModeMemory;
-  onChange: (next: MixedSideInput, announcement?: string) => void;
+  onChange: (next: MixedSideInput, announcement?: string, opts?: { preserveSeed?: boolean }) => void;
 }) {
   const prefix = `mix-${side}`,
     label = `${side.toUpperCase()} 方`;
@@ -129,7 +130,21 @@ export function MixedSideEditor({
   const activePreset = resolveActiveMixedPreset(input, view);
   const validAge = /^[1-4]$/.test(input.age) ? +input.age : null;
   const age = validAge ?? +input.age;
-  const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+  const focusRafRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (focusRafRef.current !== null) cancelAnimationFrame(focusRafRef.current);
+    },
+    [],
+  );
+  const focus = (id: string) => {
+    if (focusRafRef.current !== null) cancelAnimationFrame(focusRafRef.current);
+    focusRafRef.current = requestAnimationFrame(() => {
+      focusRafRef.current = null;
+      const el = document.getElementById(id);
+      if (el && !('disabled' in el && (el as HTMLButtonElement).disabled)) el.focus();
+    });
+  };
   const emitChange = (next: MixedSideInput, announcement?: string) => {
     let out = canonicalizeSideBuildingGarrisons({ core, trees: ctx.trees }, stripIneligibleMixedRelics(core, next));
     if (out.kite === true && !mixedSideCanKite(resolveMixedSide(ctx, core, out, side))) {
@@ -185,11 +200,15 @@ export function MixedSideEditor({
     view.total !== null && view.total > 0 && input.rows.every((r) => /^[1-9]\d*$/.test(r.qty) && Number.isSafeInteger(+r.qty))
       ? `${((+qty / view.total) * 100).toFixed(1)}%`
       : '—';
+  const isAnalyticFallback = isMixedAnalyticFallback(receiptCtx);
+  const sideFieldInvalid = sideHasFieldRowIssue(view, side);
+  const rowRoleTags = computeMixedRowRoleTags(view, side, isAnalyticFallback);
   const move = (index: number, delta: number) => {
     const next = [...input.rows],
       target = index + delta;
     [next[index], next[target]] = [next[target]!, next[index]!];
-    onChange({ ...input, rows: next }, `${label}单位已移至受击优先级 ${target + 1}`);
+    const feedback = buildMixedRowMoveFeedback({ label, view, index, target, analyticFallback: isAnalyticFallback, sideFieldInvalid });
+    onChange({ ...input, rows: next }, feedback.announcement, { preserveSeed: feedback.preserveSeed });
     const direction = delta < 0 ? (target > 0 ? 'up' : 'down') : target < next.length - 1 ? 'down' : 'up';
     focus(`${prefix}-${direction}-${target}`);
   };
@@ -255,7 +274,15 @@ export function MixedSideEditor({
           </button>
         ))}
       </div>
-      {input.rows.length > 1 && <p className="note mix-queue-note">按从上到下顺序承伤；前排清空后由下一行接替承伤，后排近战在侧翼有空位且完成移位后可协同出手。</p>}
+      {input.rows.length > 1 &&
+        (isAnalyticFallback ? (
+          <p className="note mix-queue-note">快速解析按填写顺序估算交锋，调换行序可能改变结果。</p>
+        ) : (
+          <p className="note mix-order-callout">
+            <strong>2D 布阵时，近战自动排在远程前。</strong>
+            近战之间、远程之间，都按填写顺序从前往后排。
+          </p>
+        ))}
       <div id={`${prefix}-rows`} tabIndex={-1}>
         {fieldErrors('rows')}
         {input.rows.map((row, i) => (
@@ -282,6 +309,7 @@ export function MixedSideEditor({
             hasQtyError={!!errors(`qty-${i}`).length}
             unitErrorNode={fieldErrors(`unit-${i}`)}
             qtyErrorNode={fieldErrors(`qty-${i}`)}
+            rowRoleTag={rowRoleTags[i] ?? null}
             onMove={(delta) => move(i, delta)}
             onDelete={() => {
               emitChange({ ...input, rows: input.rows.filter((_, n) => n !== i) }, `${label}已删除第 ${i + 1} 行`);
@@ -364,7 +392,8 @@ export function MixedSideEditor({
         <RangedModeToggle
           side={side}
           active={input.kite === true}
-          hasMeleeFront={mixedSideHasMeleeFront(view)}
+          hasMeleeFront={!isAnalyticFallback && mixedSideHasMeleeFront(view)}
+          analyticFallback={isAnalyticFallback}
           onChange={(k) => onChange(k ? { ...input, kite: true } : { ...input, kite: undefined })}
         />
       )}

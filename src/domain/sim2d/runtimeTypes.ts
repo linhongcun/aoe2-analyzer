@@ -68,6 +68,7 @@ export interface Sim2dRuntimeUnit {
   readonly side: Sim2dSide;
   readonly sideSign: 1 | -1;
   readonly rowIndex: number;
+  readonly formationRowIndex: number;
   readonly slotInRow: number;
   readonly uid: number;
   readonly fighter: Fighter;
@@ -158,6 +159,7 @@ export interface Sim2dRuntimeProjectile {
 export interface Sim2dDynamicSpawnRequest {
   readonly side: Sim2dSide;
   readonly rowIndex: number;
+  readonly formationRowIndex?: number;
   readonly slotInRow?: number;
   readonly spawnKind?: 'dismount' | 'extra' | 'garrison';
   readonly uid: number;

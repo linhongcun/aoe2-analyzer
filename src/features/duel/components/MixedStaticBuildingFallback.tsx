@@ -38,11 +38,19 @@ export function MixedRules() {
         </summary>
         <div className="mix-rules-body">
           <p>
-            按行序配置双方阵型（每方 <span className="num nw">0–3 行</span>野战兵 + <span className="num nw">0–3 座</span>防御建筑，至少{' '}
-            <span className="num nw">1</span> 个参战实体，支持 <span className="num nw">0</span> 兵纯建筑守波）。单侧合计不超过{' '}
-            <span className="num nw">{SIM2D_MAX_PER_SIDE} 个实体</span>（含野战兵、建筑座数与可战斗驻军）时运行确定性 2D
-            逐单位战场仿真（含防御建筑与驻军齐射/爆塔弹兵、碰撞挤压、攻击前摇、弹道飞行、目标分散、空间范围溅射/践踏/穿透、高地/散阵/窄口环境与已接入特色战斗机制）；超过上限（最多{' '}
-            <span className="num nw">{FIGHT_CAP} 个单位</span>）时自动回落快速解析引擎。
+            每方可填 <span className="num nw">0–3 行</span>野战兵、配置 <span className="num nw">0–3 座</span>防御建筑，至少要有{' '}
+            <span className="num nw">1</span> 个参战实体，也可只用建筑守波。双方各不超过 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个实体</span>
+            （野战兵、建筑和可战斗驻军合计）时，采用确定性 2D 逐单位仿真。
+          </p>
+          <p className="mix-order-callout">
+            <strong>从前到后依次为阵前建筑、近战、居中建筑、远程、阵后建筑。</strong>
+            近战之间、远程之间，都按填写顺序从前往后排。只交换相邻的近战和远程，起始站位不变。
+          </p>
+          <p>
+            仿真包含防御建筑与驻军齐射、建筑倒塌后驻军出战、碰撞挤压、攻击前摇、弹道飞行、目标分散、溅射、践踏、穿透、高地、散阵、窄口与已接入特色战斗机制。
+          </p>
+          <p>
+            任一方超限时自动回落快速解析，按填写顺序估算交锋（每方最多 <span className="num nw">{FIGHT_CAP} 个单位</span>）。
           </p>
           <ul>
             <li>

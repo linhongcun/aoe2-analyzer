@@ -36,6 +36,16 @@ function sampleInput(): Sim2dInput {
   };
 }
 
+function sampleRangedInput(): Sim2dInput {
+  const unit = CORE.unitById[492]!;
+  const fighterFor = (civ: string) => fighterFrom(unit, simulate(ctx, unit, civ, 4, presetUpTo(simTechs(ctx, unit, civ), 4, civ), new Set()));
+  return {
+    a: [{ uid: 492, count: 1, fighter: fighterFor('Britons'), pic: unit.pic }],
+    b: [{ uid: 492, count: 1, fighter: fighterFor('Italians'), pic: unit.pic }],
+    options: { seed: SIM2D_DEFAULT_SEED },
+  };
+}
+
 class MockWorker implements Sim2dWorkerLike {
   readonly sent: Sim2dWorkerRequest[] = [];
   terminated = false;
@@ -75,6 +85,15 @@ describe('sim2d AC-5: wire serialization (P1-3), 8-buffer transferables (R2 P2-1
     ];
     for (const req of reqs) {
       expect(structuredClone(req)).toEqual(req);
+    }
+
+    const rangedOut = runSim2d(sampleRangedInput());
+    expect(rangedOut.status === 'ok' && rangedOut.summary.opening !== null).toBe(true);
+    if (rangedOut.status === 'ok') {
+      expect(rangedOut.summary.opening).toMatchObject({ side: 'a', endReason: 'return-fire', volleys: 2 });
+      expect(rangedOut.summary.keyTimes).toMatchObject({ firstFireAtA: 0.9, firstFireAtB: 4, returnFireAt: 4, returnFireSide: 'b' });
+      const response: Sim2dWorkerResponse = { type: 'result', runId: 9, outcome: rangedOut };
+      expect(structuredClone(response)).toEqual(response);
     }
 
     const res = runSim2d(inp);

@@ -27,13 +27,13 @@ export function isAboveMinRange(minRange: number, d: number): boolean {
   return minRange <= EPS || d >= minRange - 1e-6;
 }
 
-/** 严格镜像对称平手比较器：(|y|, y, rowIndex, buildingIndex, slotInRow) */
+/** 严格镜像对称平手比较器：(|y|, y, formationRowIndex, buildingIndex, slotInRow) */
 export function compareMirrorTie(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
   const ay = Math.abs(a.y);
   const by = Math.abs(b.y);
   if (Math.abs(ay - by) > EPS) return ay - by;
   if (Math.abs(a.y - b.y) > EPS) return a.y - b.y;
-  if (a.rowIndex !== b.rowIndex) return a.rowIndex - b.rowIndex;
+  if (a.formationRowIndex !== b.formationRowIndex) return a.formationRowIndex - b.formationRowIndex;
   const ab = a.buildingIndex ?? -1;
   const bb = b.buildingIndex ?? -1;
   if (ab !== bb) return ab - bb;

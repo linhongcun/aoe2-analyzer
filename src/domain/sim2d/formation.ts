@@ -74,6 +74,7 @@ export interface CreateUnitParams {
   id: number;
   side: Sim2dSide;
   rowIndex: number;
+  formationRowIndex?: number;
   slotInRow: number;
   uid: number;
   fighter: Fighter;
@@ -96,6 +97,7 @@ export interface CreateUnitParams {
 }
 
 export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
+  const formationRowIndex = p.formationRowIndex ?? p.rowIndex;
   const c = p.fighter.contact;
   const collisionRadius = p.collisionRadius ?? effectiveCollisionRadius(p.fighter);
   const outlineRadius = p.outlineRadius ?? effectiveOutlineRadius(p.fighter);
@@ -108,6 +110,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     side: p.side,
     sideSign: p.side === 'a' ? 1 : -1,
     rowIndex: p.rowIndex,
+    formationRowIndex,
     slotInRow: p.slotInRow,
     uid: p.uid,
     fighter: p.fighter,
@@ -151,7 +154,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     lastAttackAt: Number.NEGATIVE_INFINITY,
     stuckTime: 0,
     lastProgressDist: Number.POSITIVE_INFINITY,
-    rngState: unitInitialSeed(p.battleSeed, p.rowIndex, p.slotInRow, p.fighter),
+    rngState: unitInitialSeed(p.battleSeed, formationRowIndex, p.slotInRow, p.fighter),
     special: createEmptySpecialState(),
   };
 }
@@ -184,10 +187,45 @@ export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConf
   };
 }
 
+export interface IndexedFormationRow {
+  readonly row: Sim2dRowInput;
+  readonly rowIndex: number;
+  readonly formationRowIndex: number;
+}
+
+export function orderFieldRowsForFormation(rows: readonly Sim2dRowInput[]): {
+  melee: IndexedFormationRow[];
+  ranged: IndexedFormationRow[];
+  all: IndexedFormationRow[];
+  rowMap: number[];
+} {
+  const meleeRaw: { row: Sim2dRowInput; rowIndex: number }[] = [];
+  const rangedRaw: { row: Sim2dRowInput; rowIndex: number }[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    if (row.fighter.ranged) rangedRaw.push({ row, rowIndex: i });
+    else meleeRaw.push({ row, rowIndex: i });
+  }
+  const rowMap = new Array<number>(rows.length).fill(0);
+  const melee: IndexedFormationRow[] = [];
+  const ranged: IndexedFormationRow[] = [];
+  let rank = 0;
+  for (const item of meleeRaw) {
+    rowMap[item.rowIndex] = rank;
+    melee.push({ row: item.row, rowIndex: item.rowIndex, formationRowIndex: rank++ });
+  }
+  for (const item of rangedRaw) {
+    rowMap[item.rowIndex] = rank;
+    ranged.push({ row: item.row, rowIndex: item.rowIndex, formationRowIndex: rank++ });
+  }
+  return { melee, ranged, all: [...melee, ...ranged], rowMap };
+}
+
 export interface FormationResult {
   units: Sim2dRuntimeUnit[];
   metas: Sim2dUnitMeta[];
   initialGap: number;
+  formationRowMap: { a: number[]; b: number[] };
 }
 
 export interface FormationEnvOptions {
@@ -197,7 +235,7 @@ export interface FormationEnvOptions {
 
 function layoutFieldSubset(
   side: Sim2dSide,
-  indexed: readonly { row: Sim2dRowInput; rowIndex: number }[],
+  indexed: readonly IndexedFormationRow[],
   frontEdgeDist: number,
   battleSeed: number,
   startId: number,
@@ -214,7 +252,7 @@ function layoutFieldSubset(
   let cursorX = frontEdgeDist;
   let nextId = startId;
 
-  for (const { row, rowIndex } of indexed) {
+  for (const { row, rowIndex, formationRowIndex } of indexed) {
     const rColl = effectiveCollisionRadius(row.fighter);
     const rOut = effectiveOutlineRadius(row.fighter);
     const pitch = Math.max(2 * rOut, 2 * rColl, SIM2D_PHYSICS.FORMATION_MIN_UNIT_DIAMETER) * spacing;
@@ -241,6 +279,7 @@ function layoutFieldSubset(
             id: nextId++,
             side,
             rowIndex,
+            formationRowIndex,
             slotInRow: slot,
             uid: row.uid,
             fighter: row.fighter,
@@ -269,13 +308,7 @@ function layoutSide(
   startId: number,
   env?: FormationEnvOptions,
 ): Sim2dRuntimeUnit[] {
-  const indexed = rows.map((row, rowIndex) => ({ row, rowIndex }));
-  indexed.sort((x, y) => {
-    const xr = x.row.fighter.ranged ? 1 : 0;
-    const yr = y.row.fighter.ranged ? 1 : 0;
-    return xr !== yr ? xr - yr : x.rowIndex - y.rowIndex;
-  });
-  return layoutFieldSubset(side, indexed, frontEdgeDist, battleSeed, startId, env).units;
+  return layoutFieldSubset(side, orderFieldRowsForFormation(rows).all, frontEdgeDist, battleSeed, startId, env).units;
 }
 
 /** 生成 A/B 严格镜像对称的初始编队（(x_B, y_B) === (-x_A_mirror, +y_A_mirror)） */
@@ -286,6 +319,7 @@ export function buildFormations(
   env?: FormationEnvOptions,
   buildings?: Sim2dBuildingsBySide,
 ): FormationResult {
+  const formationRowMap = { a: orderFieldRowsForFormation(a).rowMap, b: orderFieldRowsForFormation(b).rowMap };
   if (!hasBuildingsInput(buildings)) {
     const initialGap = computeInitialGap(a, b);
     const halfGap = initialGap / 2;
@@ -293,7 +327,7 @@ export function buildFormations(
     const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length, env);
     const units = [...unitsA, ...unitsB];
     const metas = units.map((u) => toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special));
-    return { units, metas, initialGap };
+    return { units, metas, initialGap, formationRowMap };
   }
   const initialGap = computeBuildingInitialGap(a, b, buildings, env);
   const halfGap = initialGap / 2;
@@ -309,5 +343,5 @@ export function buildFormations(
     }
     return toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special);
   });
-  return { units, metas, initialGap };
+  return { units, metas, initialGap, formationRowMap };
 }

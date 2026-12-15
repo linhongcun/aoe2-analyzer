@@ -227,7 +227,7 @@ export function DuelStage({
           replay,
           viewModel: vm,
           kiteSummary,
-          opening: vm?.opening ?? deriveSim2dOpeningSummary(raw.summary, meta.aRows, meta.bRows),
+          opening: vm?.opening ?? deriveSim2dOpeningSummary(raw.summary),
           replayUnavailable: !replay,
           activeSim2dMechs: meta.activeMechs,
         },
