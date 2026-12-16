@@ -9,6 +9,10 @@ import { BuildingIcon, CostView } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { BuildingCatalogEntry } from '../logic/buildingCatalog';
 
+function visibleCostCount(cost: BuildingCatalogEntry['b']['cost']): number {
+  return Object.values(cost).filter(Boolean).length;
+}
+
 function buildingCardFlags(entry: BuildingCatalogEntry): string {
   const { b } = entry;
   const bits: string[] = [];
@@ -58,6 +62,7 @@ export default function BuildingCatalogResults({
         const isPreviewing = previewOpen && isSelected;
         const isReturn = returnTargetId === id;
         const flags = buildingCardFlags(entry);
+        const costItems = visibleCostCount(b.cost);
         const detailHref = `/building/${b.id}`;
         const statusText = isReturn && !isPreviewing ? '刚看过' : isSelected ? '已选中' : null;
         const ariaParts = [`速览${b.zh} ${b.en}`];
@@ -96,7 +101,7 @@ export default function BuildingCatalogResults({
 
         if (view === 'compact') {
           return (
-            <article key={id} className={cardCls} data-building-id={b.id}>
+            <article key={id} className={cardCls} data-building-id={b.id} data-cost-items={costItems}>
               <div className="b-row-id ds-row">
                 <BuildingIcon b={b} />
                 {nameLink}
@@ -111,7 +116,10 @@ export default function BuildingCatalogResults({
                 <CostView c={b.cost} />
               </div>
               <div className="b-row-stats">
-                <span className="num nw">{`${b.bt} 秒`}</span>
+                <span className="num nw">
+                  <span className="b-row-stat-label">工期 </span>
+                  {`${b.bt} 秒`}
+                </span>
                 <span className="num nw">{`生命 ${formatHp(b.hp)}`}</span>
               </div>
               <div className="b-row-roster">
