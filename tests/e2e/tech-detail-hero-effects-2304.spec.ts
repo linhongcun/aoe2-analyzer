@@ -43,6 +43,7 @@ async function expectNoTinyText(page: Page, label: string) {
 
 test('页头效果覆盖、移动三段顺序、窄屏指标与桌面布局边界', async ({ page, openHash }) => {
   await openHash('/tech/202', { ready: '#tech h1', viewport: { width: 390, height: 844 }, theme: 'light' });
+  await expect(page.locator('.td-hero-lead-text').first()).toHaveCSS('-webkit-line-clamp', '4');
   const lead = page.locator('[data-t="hero-effect-lead"]');
   await expect(lead).toHaveAttribute('data-kind', 'description');
   await expect(lead).toContainText('游戏说明');
